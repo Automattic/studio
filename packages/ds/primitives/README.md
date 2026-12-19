@@ -22,31 +22,34 @@ import { Button, Menu, Tooltip, TooltipContent, TooltipTrigger } from '@studio/d
 ## Which primitive
 
 - An action: `Button`. Icon only: `IconButton`, whose `label` is also its tooltip. A link inside copy: `Button variant="inline-link" size="inline"`.
+- For a short list of actions, use `ActionList.Root` with an accessible name and an `ActionList.Item` for each button. Each row has an icon, a label, an optional description and a trailing chevron. Pass `trailing={ null }` to omit the chevron. Use `compact` in narrow popovers to truncate long text and reduce the description size. Keep explanations outside the list and let the surrounding panel supply the surface.
 - A toolbar mode toggle: `ToolbarButton` or `IconButton` with `variant="accent-ghost"` and `aria-pressed`. Use `highlightOnToggle={ false }` for a panel disclosure whose resting appearance stays the same while open. Keep its ARIA state and its pointer and keyboard feedback.
-- A form row: `Field` with `FieldLabel`, `FieldDescription` and `FieldError`, grouped in a `FieldGroup`. Text: `Input` and `Textarea`, or `InputGroup` for buttons and icons inside the border.
+- A form row: `Field` with `FieldLabel`, `FieldDescription` and `FieldError`, grouped in a `FieldGroup`. Text: `Input` and `Textarea`, or `InputGroup` for buttons and icons inside the border. Follow the [field guidelines](field/README.md) for labels, descriptions, `aria-invalid`, and error copy.
 - Dismiss controls: `DismissButton` for the small floating close button on notifications and attachments; its `label` supplies the tooltip. `AttachmentRemoveButton` is its attachment alias.
 - File drops: `DropOverlay` for drag feedback, with a translated action label as its children; `DropZone` for a file picker's resting placeholder, with an icon, title, description, and file-selection controls. `<DropZone compact>` uses text-xs and tighter caption spacing for compact areas. Feature code owns file handling.
 - A choice: `Select`, `Combobox` to check several items in a long, searchable list, `Switch` for on/off, `Checkbox` in forms, `Tabs` for sections or a scope switch, `Slider`. A question with options: `Questionnaire`.
 - A color: `ColorPicker`, with a controlled six-digit hex `value`, `onValueChange` for live previews and `onValueCommitted` for saves. Its editable hex field opens a saturation/brightness and hue popover.
 - A modal: `Dialog` with `DialogContent`. All dialogs share the settings dialog’s popover surface, popover-border outline, small shadow, and rounding. Dialog sidebars use the same background as their content. Settings field groups share the same muted fill in both color schemes. Use `layout="compact"` for small forms and messages. Use the same layout with `AlertDialog` when the confirmation warrants an interruption. Two panes: `DialogPanel`. Its optional `footer` accepts a `DialogFooter` outside the scrolling body, using the standard dialog inset.
 - Dropdowns and context menus follow the [menu guidelines](menu/README.md).
+- Drag-and-drop lists follow the [reorderable list guidelines](reorderable-list/README.md).
 - Floating: `Menu` (right click: `Menu.ContextMenuRoot`), `Popover`, `Tooltip`. Use `Popover.Title` and `Popover.Description` for the shared informational text styles: 14px title at medium weight, 13px muted description, and a 4px gap, matching the empty notification popover.
 - Shortcut hints: `TooltipShortcutContent` lists action labels with right-aligned key labels and a divider between actions, as used by annotation and chat send controls.
 - Feature education: `FeaturePopover` composes `Popover` with an optional badge, dismiss action, and footer. Use `Navigation` for Next/Skip and step text. The caller owns opening, progression, dismissal, and persistence; the card supports both hover hints and controlled onboarding steps.
-- Status: `Alert`, `Empty`, `Skeleton`, `Spinner`, `Progress`, `Badge`, `NotificationDot`. Attachment labels: `AttachmentChip`, with `font="mono"` for element references. Add `AttachmentChipTrigger` to open a preview, with `AttachmentRemoveButton` as its sibling.
+- Status: `Alert`, `Empty`, `Skeleton`, `Spinner`, `Progress`, `Badge`, `NotificationDot`. Follow the [alert guidelines](alert/README.md) for inline alerts and notices. Attachment labels: `AttachmentChip`, with `font="mono"` for element references. Add `AttachmentChipTrigger` to open a preview, with `AttachmentRemoveButton` as its sibling.
+- Use `Badge` without a variant for metadata. Its muted background sits one step above the surrounding surface, including on highlighted rows.
 - Sidebar groups and rows: `SidebarGroup`, `SidebarMenu`, `SidebarMenuButton`.
 - Logos: `LogoTile` frames a brand's logo, an SVG document in its colors, like an app icon `--app-icon-size` wide, or puts an icon on a muted tile when there is none.
-- Image previews: `PreviewFrame` for a 16:10 screenshot. Other image wrappers compose `imageOutline` from the theme recipes: a 1px inset overlay at 12% foreground opacity, following the wrapper's radius. Apply it to a positioned wrapper, rather than the `img`, so the line draws over the pixels. `imagePreviewFrame` adds the shared preview shadow.
+- Pair `PreviewFrame` with `PreviewImage` for a 16:10 screenshot. Keep placeholders flat with a muted fill. The frame adds its inset outline and shadow only when the image loads. For other images, compose `imageOutline` from the theme recipes on a positioned wrapper so the 1px inset overlay follows its radius and draws over the image at 12% foreground opacity. `imagePreviewFrame` adds the shared preview shadow.
 - `Trace` and its line, icon, title, details and collapsible parts present compact activity rows with aligned details. `CodeBlock variant="plain"` keeps highlighted input and diffs on that surface.
 - Also `CodeBlock`, `ResizeHandle`, `MarqueeLabel` (a long label that scrolls on hover), `CommandSheet` (slash commands), `Kbd` and `VisuallyHidden`.
 
 When none fits, add one here rather than styling a `div` in a feature.
 
-See the [dialog guidelines](dialog/README.md) for titles, descriptions, actions, dismissal, and keyboard focus.
+See the [dialog guidelines](dialog/README.md) for titles, descriptions, actions, dismissal, and keyboard focus. See the [field guidelines](field/README.md) for form rows and field errors, and the [alert guidelines](alert/README.md) for inline alerts and notices.
 
 ## Button hierarchy
 
-- Reserve filled `accent` buttons for actions that create something, send something, or save changes. Examples include creating a site, sending a chat message or annotation, and saving a rename.
+- Reserve filled `accent` buttons for top-tier primary actions: create, save, send, log in, and launch. Examples include creating a site, saving a rename, sending a chat message or annotation, **Log in to WordPress.com**, and **Choose a plan and launch**.
 - Review each button by what clicking it does. Use `outline` or `neutral` for **Copy link**, **Continue** when it only advances a step, and **Done** when it only dismisses a dialog. This applies even when the button is the only action in the footer.
 - Use `destructive` for a primary action that deletes, discards, or overwrites work.
 - Use `outline`, the default for `Button`, for supporting actions such as **Cancel** and **Resume**. The header **Publish** menu trigger uses the filled `neutral` variant.

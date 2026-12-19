@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { resetLocaleData, setLocaleData } from '@wordpress/i18n';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { resetPanelLayout, SIDEBAR_PANEL_STORAGE_KEY } from '@/data/resizable-panels';
 import { SessionUIProvider } from '@/data/use-session-ui';
 import { HeaderSidebarToggle } from '@/features/sidebar/sidebar-toggle';
@@ -46,65 +46,58 @@ afterEach( () => {
 } );
 
 describe( 'resizable sidebar', () => {
-	it( 'shows the native window buttons only with the dock or flyout', async () => {
-		const connector = createFakeConnector(
-			{ sites: [ makeSite() ] },
-			{ reservesTrafficLightSpace: true }
+	it( 'omits the app icon in the docked, collapsed and floating hosted sidebar', async () => {
+		const { container } = await setup(
+			createFakeConnector( { sites: [ makeSite() ] }, { capabilities: { localMachine: false } } )
 		);
-		const { unmount } = await setup( connector );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( true );
+		const icon = () => screen.queryByRole( 'img', { name: 'WordPress Studio' } );
+		expect( icon() ).not.toBeInTheDocument();
 		fireEvent.click( toggle() );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( false );
+		expect( icon() ).not.toBeInTheDocument();
+		expect( container.querySelector( `.${ styles.sidebarEdge }` ) ).toBeNull();
 		resize( 800 );
+		expect( container.querySelector( `.${ styles.sidebarEdge }` ) ).toBeNull();
 		fireEvent.click( toggle() );
-		const flyout = screen.getByRole( 'dialog', { name: 'Sidebar' } );
-		vi.spyOn( flyout, 'getBoundingClientRect' ).mockReturnValue( new DOMRect( -64, 6, 256, 600 ) );
-		fireEvent( flyout, new Event( 'transitionrun' ) );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( true, {
-			x: -64,
-			y: 6,
-		} );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Close sidebar' } ) );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( false );
-		unmount();
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( false );
+		expect( screen.getByRole( 'dialog', { name: 'Sidebar' } ) ).toHaveAttribute( 'data-open' );
+		expect( icon() ).not.toBeInTheDocument();
 	} );
 
-	it( 'keeps the native window buttons on the physical left with an RTL flyout', async () => {
-		resize( 1440 );
-		setLocaleData( { 'text direction\u0004ltr': [ 'rtl' ] } );
-		const connector = createFakeConnector(
-			{ sites: [ makeSite() ] },
-			{ reservesTrafficLightSpace: true }
-		);
-		await setup( connector );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( true );
-		fireEvent.click( toggle() );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( false );
-		resize( 800 );
-		fireEvent.click( toggle() );
-		const flyout = screen.getByRole( 'dialog', { name: 'Sidebar' } );
-		vi.spyOn( flyout, 'getBoundingClientRect' ).mockReturnValue( new DOMRect( 544, 0, 256, 600 ) );
-		fireEvent( flyout, new Event( 'transitionrun' ) );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( true );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Close sidebar' } ) );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( false );
-	} );
+	it.each( [ 'ltr', 'rtl' ] )(
+		'keeps the native window buttons fixed in %s',
+		async ( direction ) => {
+			setLocaleData( { 'text direction\u0004ltr': [ direction ] } );
+			const connector = createFakeConnector(
+				{ sites: [ makeSite() ] },
+				{ reservesTrafficLightSpace: true }
+			);
+			const { unmount } = await setup( connector );
+			expect( screen.queryByRole( 'img', { name: 'WordPress Studio' } ) ).not.toBeInTheDocument();
+			expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( true );
 
-	it( 'restores the current sidebar state after leaving fullscreen', async () => {
+			fireEvent.click( toggle() );
+			resize( 800 );
+			fireEvent.click( toggle() );
+			const flyout = screen.getByRole( 'dialog', { name: 'Sidebar' } );
+			fireEvent( flyout, new Event( 'transitionrun' ) );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Close sidebar' } ) );
+			expect( connector.setTrafficLightState.mock.calls ).toEqual( [ [ true ], [ true ] ] );
+
+			unmount();
+			expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( false );
+		}
+	);
+
+	it( 'restores the window buttons after leaving fullscreen with the sidebar collapsed', async () => {
 		const connector = createFakeConnector(
 			{ sites: [ makeSite() ] },
 			{ reservesTrafficLightSpace: true }
 		);
 		await setup( connector );
 		act( () => connector.emit( 'onFullscreenChange', true ) );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( true );
-		act( () => connector.emit( 'onFullscreenChange', false ) );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( true );
-		act( () => connector.emit( 'onFullscreenChange', true ) );
 		fireEvent.click( toggle() );
+		connector.setTrafficLightState.mockClear();
 		act( () => connector.emit( 'onFullscreenChange', false ) );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( false );
+		expect( connector.setTrafficLightState ).toHaveBeenCalledExactlyOnceWith( true );
 	} );
 
 	it( 'resizes with the keyboard, clamps bounds, and persists its width', async () => {

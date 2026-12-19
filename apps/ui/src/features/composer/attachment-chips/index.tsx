@@ -18,7 +18,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { useLayoutEffect, useRef } from 'react';
 import { AnnotationReviewChip } from '@/features/annotations';
 import styles from './style.module.css';
-import type { ComposerAttachment } from '@/data/use-composer-attachments';
+import type { ComposerAttachment, PendingAttachment } from '@/data/use-composer-attachments';
 
 function AttachmentTextPreview( { text }: { text: string } ) {
 	const viewportRef = useRef< HTMLDivElement | null >( null );
@@ -138,24 +138,75 @@ export function ComposerAttachmentChip( {
 	);
 }
 
-export function PendingImageAttachments( { count }: { count: number } ) {
-	return Array.from( { length: count }, ( _, index ) => (
-		<li key={ index } className={ styles.attachment } data-pending>
-			<Spinner aria-label={ __( 'Attaching image…' ) } />
+function PendingAttachmentChip( {
+	item,
+	onReturnFocus,
+}: {
+	item: PendingAttachment;
+	onReturnFocus: () => void;
+} ) {
+	const chipRef = useRef< HTMLLIElement >( null );
+	useLayoutEffect( () => {
+		const chip = chipRef.current;
+		return () => {
+			if ( chip?.contains( document.activeElement ) ) onReturnFocus();
+		};
+	}, [ onReturnFocus ] );
+
+	const cancelLabel = item.label
+		? sprintf(
+				/* translators: %s: file name. */
+				__( 'Cancel attaching %s' ),
+				item.label
+		  )
+		: __( 'Cancel attachment' );
+	const cancel = (
+		<AttachmentRemoveButton
+			label={ cancelLabel }
+			onClick={ () => {
+				onReturnFocus();
+				item.cancel();
+			} }
+		/>
+	);
+	return item.kind === 'image' ? (
+		<li ref={ chipRef } className={ styles.attachment } data-pending>
+			<Spinner aria-hidden="true" />
+			{ cancel }
 		</li>
+	) : (
+		<AttachmentChipSurface render={ <li ref={ chipRef } /> }>
+			<Spinner aria-hidden="true" />
+			<span className={ styles.attachmentName }>{ item.label }</span>
+			{ cancel }
+		</AttachmentChipSurface>
+	);
+}
+
+export function PendingAttachments( {
+	items,
+	onReturnFocus,
+}: {
+	items: PendingAttachment[];
+	onReturnFocus: () => void;
+} ) {
+	return items.map( ( item ) => (
+		<PendingAttachmentChip key={ item.id } item={ item } onReturnFocus={ onReturnFocus } />
 	) );
 }
 
 export function AttachmentChips( {
 	attachments,
-	pendingDroppedImages = 0,
+	pendingAttachments,
+	onReturnFocus,
 	annotationsAttachment,
 	annotationSiteId,
 	onRemove,
 }: {
 	annotationSiteId?: string;
 	attachments: ComposerAttachment[];
-	pendingDroppedImages?: number;
+	pendingAttachments: PendingAttachment[];
+	onReturnFocus: () => void;
 	annotationsAttachment: ComposerAttachment | null;
 	onRemove: ( attachment: ComposerAttachment ) => void;
 } ) {
@@ -183,7 +234,7 @@ export function AttachmentChips( {
 					/>
 				)
 			) }
-			<PendingImageAttachments count={ pendingDroppedImages } />
+			<PendingAttachments items={ pendingAttachments } onReturnFocus={ onReturnFocus } />
 		</ul>
 	);
 }

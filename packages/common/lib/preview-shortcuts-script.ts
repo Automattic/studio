@@ -32,6 +32,7 @@ export const PREVIEW_SHORTCUTS_SCRIPT = `(() => {
 			if (!hostOrigin || event.origin !== hostOrigin || location.pathname.split('/').some((part) => ['wp-admin', 'wp-login.php', 'wp-signup.php', 'wp-activate.php'].includes(part))) return;
 			const login = new URL('/studio-auto-login', location.href);
 			login.searchParams.set('redirect_to', location.href);
+			login.searchParams.set('studio-show-admin-bar', '');
 			location.assign(login.toString());
 			return;
 		}

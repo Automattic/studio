@@ -240,7 +240,8 @@ export async function runCommand(
 						kind: 'error',
 						direction: 'pull',
 						message: pullError instanceof Error ? pullError.message : String( pullError ),
-						localChangesApplied: run.localChangesApplied,
+						localChangesApplied: false,
+						localSiteIncomplete: run.localChangesApplied,
 				  }
 				: run.completed
 				? { kind: 'success', direction: 'pull', warning: run.warning }

@@ -3,7 +3,7 @@ import { MapIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
-import { hasAvailableAiModels, useAiSettings } from '@/data/queries/use-ai-settings';
+import { hasAiProviderChoice, useAiSettings } from '@/data/queries/use-ai-settings';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useResetAppearance, useResetInterface } from '@/data/queries/use-reset-interface';
 import { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
@@ -15,8 +15,7 @@ import { useReplayTour } from '@/features/tour';
 import type { SiteDetails, UserPreferences } from '@/data/core';
 import type { PaletteCommand, SettingToggles } from '@/features/commands/studio-commands';
 
-function useSettingToggles(): SettingToggles {
-	const { data: preferences } = useUserPreferences();
+function useSettingToggles( preferences: UserPreferences | undefined ): SettingToggles {
 	const { showRecentChats, autoCollapseSites } = useSidebarPreferences();
 	const save = useSaveUserPreferences();
 	const toggle = (
@@ -99,7 +98,8 @@ export function useSettingCommands(
 	site?: SiteDetails
 ): PaletteCommand[] {
 	const openSettings = useOpenSettings();
-	const toggles = useSettingToggles();
+	const { data: preferences } = useUserPreferences();
+	const toggles = useSettingToggles( preferences );
 	const user = useAuthUser();
 	const { data: aiSettings } = useAiSettings();
 	const connector = useConnector();
@@ -112,8 +112,10 @@ export function useSettingCommands(
 		scope,
 		site,
 		signedIn: ! user.isSuccess || !! user.data,
-		hasAiModels: hasAvailableAiModels( aiSettings ),
+		hasAiProviderChoice: hasAiProviderChoice( aiSettings ),
 		sessionConfirmations: connector.capabilities.sessionConfirmations === true,
+		chatArchivePreference: preferences?.confirmChatArchive !== undefined,
+		followUpPreference: !! connector.steerAgentRun && preferences?.followUpBehavior !== undefined,
 		localMachine: connector.capabilities.localMachine,
 		loopbackSignIn: connector.capabilities.loopbackSignIn,
 		globalSkills: connector.capabilities.globalSkills,

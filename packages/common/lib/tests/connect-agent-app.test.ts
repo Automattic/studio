@@ -147,6 +147,15 @@ function recordPlugins( apps = [ 'claude-code', 'codex', 'grok-build' ], version
 	}
 }
 
+function recordDirectoryPlugin( name = 'wp-studio' ) {
+	const config = process.env.CODEX_HOME ?? path.join( home, '.codex' );
+	const root = path.join( config, 'plugins', 'cache', 'openai-curated-remote', 'wp-studio' );
+	write(
+		path.join( root, '2.0.0', '.codex-plugin', 'plugin.json' ),
+		JSON.stringify( { name, version: '2.0.0' } )
+	);
+}
+
 const cliCalls = () =>
 	vi
 		.mocked( execFile )
@@ -173,9 +182,19 @@ describe.skipIf( process.platform === 'win32' )( 'connectAgentApp with an app’
 		expect( ( options as { env: NodeJS.ProcessEnv } ).env.PATH ).toContain( SHELL_BIN );
 	} );
 
-	it( 'writes a marketplace whose plugin starts this Studio’s CLI in every app', async () => {
+	it( 'opens the ChatGPT listing without installing a plugin or writing a marketplace', async () => {
 		installCli( `${ SHELL_BIN }/codex` );
 		await connectAgentApp( 'codex', studio );
+		expect( openUrl ).toHaveBeenCalledWith(
+			'https://chatgpt.com/plugins/plugins_6ad3ad9e33f48191b7ee5f08bf3b6e7e?open_in_app'
+		);
+		expect( cliCalls() ).toEqual( [] );
+		expect( fs.existsSync( marketplace() ) ).toBe( false );
+	} );
+
+	it( 'writes a marketplace whose plugin starts this Studio’s CLI in every app', async () => {
+		installCli( `${ SHELL_BIN }/claude` );
+		await connectAgentApp( 'claude-code', studio );
 		const plugin = path.join( marketplace(), 'wp-studio' );
 		const server = {
 			command: '/studio/node',
@@ -211,23 +230,23 @@ describe.skipIf( process.platform === 'win32' )( 'connectAgentApp with an app’
 	} );
 
 	it( 'carries on past a marketplace or plugin the app already has', async () => {
-		installCli( `${ SHELL_BIN }/codex` );
+		installCli( `${ SHELL_BIN }/claude` );
 		mockCli( ( args ) =>
 			args[ 1 ] === 'marketplace'
 				? { error: true, output: 'Marketplace `studio` is already added from https://github.com/x' }
 				: {}
 		);
-		await expect( connectAgentApp( 'codex', studio ) ).resolves.toBeUndefined();
+		await expect( connectAgentApp( 'claude-code', studio ) ).resolves.toBeUndefined();
 		expect( cliCalls() ).toHaveLength( 2 );
 	} );
 
 	it( 'serializes connections to different apps and removes their staging files', async () => {
-		installCli( `${ SHELL_BIN }/claude`, `${ SHELL_BIN }/codex` );
+		installCli( `${ SHELL_BIN }/claude`, `${ SHELL_BIN }/grok` );
 		await Promise.all( [
 			connectAgentApp( 'claude-code', studio ),
-			connectAgentApp( 'codex', studio ),
+			connectAgentApp( 'grok-build', studio ),
 		] );
-		expect( cliCalls() ).toHaveLength( 4 );
+		expect( cliCalls() ).toHaveLength( 3 );
 		expect( fs.readdirSync( path.dirname( marketplace() ) ) ).toEqual( [ 'agent-plugins' ] );
 	} );
 
@@ -244,8 +263,8 @@ describe.skipIf( process.platform === 'win32' )( 'connectAgentApp with an app’
 
 	it( 'reports an app that isn’t installed', async () => {
 		installCli();
-		await expect( connectAgentApp( 'codex', studio ) ).rejects.toThrow(
-			'ChatGPT isn’t installed on this computer.'
+		await expect( connectAgentApp( 'claude-code', studio ) ).rejects.toThrow(
+			'Claude Code isn’t installed on this computer.'
 		);
 		expect( cliCalls() ).toEqual( [] );
 	} );
@@ -269,6 +288,43 @@ describe.skipIf( process.platform === 'win32' )( 'connectAgentApp with an app’
 		} );
 		expect( apps.find( ( app ) => app.id === 'codex' )?.installed ).toBe( false );
 		expect( cliCalls() ).toEqual( [] );
+	} );
+
+	it( 'recognizes the ChatGPT directory plugin without a config entry and leaves it alone', async () => {
+		installCli( `${ SHELL_BIN }/codex` );
+		const config = path.join( home, 'custom-codex' );
+		vi.stubEnv( 'CODEX_HOME', config );
+		recordDirectoryPlugin();
+
+		const apps = await detectAgentApps( studio );
+		expect( apps.find( ( app ) => app.id === 'codex' ) ).toEqual( {
+			id: 'codex',
+			installed: true,
+			connected: true,
+		} );
+		await connectAgentApp( 'codex', studio );
+		expect( openUrl ).not.toHaveBeenCalled();
+		expect( cliCalls() ).toEqual( [] );
+		expect( fs.existsSync( marketplace() ) ).toBe( false );
+	} );
+
+	it( 'ignores a directory cache with the wrong plugin manifest', async () => {
+		installCli( `${ SHELL_BIN }/codex` );
+		recordDirectoryPlugin( 'other-plugin' );
+		const apps = await detectAgentApps( studio );
+		expect( apps.find( ( app ) => app.id === 'codex' )?.connected ).toBe( false );
+	} );
+
+	it( 'updates only the marketplace copy when both Codex plugins are installed', async () => {
+		installCli( `${ SHELL_BIN }/codex` );
+		recordDirectoryPlugin();
+		recordPlugins( [ 'codex' ], '2.0.1' );
+		const apps = await detectAgentApps( studio );
+		expect( apps.find( ( app ) => app.id === 'codex' )?.updateStatus ).toBe( 'available' );
+		await connectAgentApp( 'codex', studio );
+		expect( cliCalls() ).toEqual( [
+			[ `${ SHELL_BIN }/codex`, 'plugin', 'add', 'wp-studio@studio' ],
+		] );
 	} );
 
 	it( 'offers updates for older installed plugins, without downgrading newer versions', async () => {
@@ -390,6 +446,40 @@ describe.skipIf( process.platform === 'win32' )( 'refreshAgentPlugins', () => {
 		expect( manifest.mcpServers[ 'wordpress-studio' ].command ).toBe( '/studio/node' );
 		expect( cliCalls() ).toEqual( [] );
 	} );
+
+	it( 'drops a pending marketplace update after removal without installing from ChatGPT', async () => {
+		installCli( `${ SHELL_BIN }/codex` );
+		write(
+			path.join( marketplace(), '.studio-refresh.json' ),
+			JSON.stringify( { version: '2.1.1', pending: [ 'codex' ] } )
+		);
+		const apps = await detectAgentApps( studio );
+		expect( apps.find( ( app ) => app.id === 'codex' )?.updateStatus ).toBeUndefined();
+		await refreshAgentPlugins( studio );
+		expect( cliCalls() ).toEqual( [] );
+		expect( readJson( marketplace(), '.studio-refresh.json' ).pending ).toEqual( [] );
+	} );
+
+	it.each( [ true, false ] )(
+		'leaves a directory install alone on refresh (pending update: %s)',
+		async ( pending ) => {
+			installCli( `${ SHELL_BIN }/codex` );
+			recordDirectoryPlugin();
+			write(
+				path.join( marketplace(), '.studio-refresh.json' ),
+				JSON.stringify( {
+					version: pending ? '2.1.1' : '2.0.0',
+					pending: pending ? [ 'codex' ] : [],
+				} )
+			);
+			const apps = await detectAgentApps( studio );
+			expect( apps.find( ( app ) => app.id === 'codex' )?.updateStatus ).toBeUndefined();
+			await connectAgentApp( 'codex', studio );
+			await refreshAgentPlugins( studio );
+			expect( cliCalls() ).toEqual( [] );
+			expect( readJson( marketplace(), '.studio-refresh.json' ).pending ).toEqual( [] );
+		}
+	);
 
 	it( 'after an update, rewrites the marketplace and updates the plugin in each app that has it', async () => {
 		installCli( `${ SHELL_BIN }/claude`, `${ SHELL_BIN }/codex`, `${ SHELL_BIN }/grok` );

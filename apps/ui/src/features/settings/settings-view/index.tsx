@@ -29,6 +29,7 @@ import { useSites } from '@/data/queries/use-sites';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { hasCustomPanelLayout } from '@/data/resizable-panels';
+import { getAppSettingLabels } from '@/data/settings-sections';
 import {
 	getSiteConfirmationOption,
 	getSiteConfirmationSettingLabel,
@@ -198,6 +199,9 @@ function PreferencesPanel( {
 	const connector = useConnector();
 	const locale = useUserLocale();
 	const confirmationLabel = getSiteConfirmationSettingLabel();
+	const labels = getAppSettingLabels();
+	const showSiteConfirmations =
+		connector.capabilities.sessionConfirmations && data.agentAutoMode !== undefined;
 	return (
 		<div className={ styles.preferencesPanel }>
 			<AccountSection />
@@ -261,9 +265,9 @@ function PreferencesPanel( {
 			</SettingsGroup>
 			{ connector.capabilities.localMachine && (
 				<SettingsGroup title={ __( 'Default apps' ) }>
-					<SettingsRow settingId="code-editor" title={ __( 'Code editor' ) }>
+					<SettingsRow settingId="code-editor" title={ labels.codeEditor }>
 						<SettingsSelect
-							label={ __( 'Code editor' ) }
+							label={ labels.codeEditor }
 							value={ data.editor }
 							wrapLabel
 							options={ appElements(
@@ -276,9 +280,9 @@ function PreferencesPanel( {
 							onChange={ ( editor ) => onChange( { editor } ) }
 						/>
 					</SettingsRow>
-					<SettingsRow settingId="browser" title={ __( 'Browser' ) }>
+					<SettingsRow settingId="browser" title={ labels.browser }>
 						<SettingsSelect
-							label={ __( 'Browser' ) }
+							label={ labels.browser }
 							value={ data.browser }
 							wrapLabel
 							options={ [
@@ -295,9 +299,9 @@ function PreferencesPanel( {
 							onChange={ ( browser ) => onChange( { browser } ) }
 						/>
 					</SettingsRow>
-					<SettingsRow settingId="terminal" title={ __( 'Terminal' ) }>
+					<SettingsRow settingId="terminal" title={ labels.terminal }>
 						<SettingsSelect
-							label={ __( 'Terminal' ) }
+							label={ labels.terminal }
 							value={ data.terminal === DEFAULT_TERMINAL ? UNSET : data.terminal }
 							wrapLabel
 							options={ appElements(
@@ -338,8 +342,37 @@ function PreferencesPanel( {
 					</SettingsRow>
 				) }
 			</SettingsGroup>
-			{ connector.capabilities.sessionConfirmations && data.agentAutoMode !== undefined && (
-				<SettingsGroup title={ __( 'Chat' ) }>
+
+			<SettingsGroup title={ __( 'Chat' ) }>
+				{ connector.steerAgentRun && data.followUpBehavior !== undefined && (
+					<SettingsRow
+						settingId="follow-up-behavior"
+						title={ __( 'While the agent is working' ) }
+						description={ __( 'Queue a new task or steer the current one.' ) }
+					>
+						<SettingsSelect
+							label={ __( 'While the agent is working' ) }
+							value={ data.followUpBehavior }
+							options={ [
+								{ value: 'queue' as const, label: __( 'Queue' ) },
+								{ value: 'steer' as const, label: __( 'Steer' ) },
+							] }
+							onChange={ ( followUpBehavior ) => onChange( { followUpBehavior } ) }
+						/>
+					</SettingsRow>
+				) }
+				<SettingsRow
+					settingId="batch-notes"
+					title={ __( 'Send annotations together' ) }
+					description={ __( 'Annotations stay in the composer until you send them.' ) }
+				>
+					<SettingsToggle
+						label={ __( 'Send annotations together' ) }
+						checked={ data.batchAnnotations }
+						onChange={ ( batchAnnotations ) => onChange( { batchAnnotations } ) }
+					/>
+				</SettingsRow>
+				{ showSiteConfirmations && (
 					<SettingsRow
 						settingId="site-confirmations"
 						title={ confirmationLabel }
@@ -359,21 +392,22 @@ function PreferencesPanel( {
 							onChange={ ( value ) => onChange( { agentAutoMode: value === 'skip' } ) }
 						/>
 					</SettingsRow>
-				</SettingsGroup>
-			) }
+				) }
+				{ data.confirmChatArchive !== undefined && (
+					<SettingsRow
+						settingId="confirm-chat-archive"
+						title={ __( 'Confirm before archiving chats' ) }
+					>
+						<SettingsToggle
+							label={ __( 'Confirm before archiving chats' ) }
+							checked={ data.confirmChatArchive }
+							onChange={ ( confirmChatArchive ) => onChange( { confirmChatArchive } ) }
+						/>
+					</SettingsRow>
+				) }
+			</SettingsGroup>
 			<SidebarSettings />
 			<SettingsGroup title={ __( 'Interface' ) }>
-				<SettingsRow
-					title={ __( 'Send annotations together' ) }
-					description={ __( 'Annotations stay in the composer until you send them.' ) }
-				>
-					<SettingsToggle
-						label={ __( 'Send annotations together' ) }
-						checked={ data.batchAnnotations }
-						onChange={ ( batchAnnotations ) => onChange( { batchAnnotations } ) }
-					/>
-				</SettingsRow>
-
 				<SettingsRow
 					title={ __( 'Hide WordPress admin bar by default' ) }
 					description={ __( 'Change this for individual local sites in Browser options.' ) }
@@ -550,6 +584,7 @@ export function AppearanceSettings() {
 		return <SettingsLoadState loadFailed={ loadFailed } onRetry={ retry } />;
 	}
 	const tint = getColorTint( saved );
+	const { resetAppearance: resetLabel } = getAppSettingLabels();
 	return (
 		<div className={ styles.preferencesPanel }>
 			{ saveError || savePreferences.isError || resetAppearance.isError ? (
@@ -568,14 +603,14 @@ export function AppearanceSettings() {
 				</SettingsRow>
 				<ColorTintSettings tint={ tint } onCommit={ savePreferences.mutateAsync } />
 				<SettingsRow
-					title={ __( 'Reset appearance' ) }
+					title={ resetLabel }
 					description={ __( 'Reset the theme, accent color, intensity, and contrast.' ) }
 				>
 					<Button
 						disabled={ isDefaultColorTint( tint ) && data.colorScheme === 'system' }
 						onClick={ resetAppearance.reset }
 					>
-						{ __( 'Reset' ) }
+						{ resetLabel }
 					</Button>
 				</SettingsRow>
 			</SettingsGroup>

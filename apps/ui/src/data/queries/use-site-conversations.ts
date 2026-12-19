@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useConnector } from '@/data/core';
+import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 import type { SiteDetails } from '@/data/core';
-
-const SITE_CONVERSATIONS_QUERY_KEY = [ 'site-conversations' ] as const;
 
 // Read on demand, not polled: the list when the site's chats show, a conversation when it opens.
 const STALE_TIME = 30_000;
@@ -10,11 +9,11 @@ const STALE_TIME = 30_000;
 // Whether Studio lists the conversations the site's agent recorded on the site.
 function useHasSiteConversations( site: SiteDetails | undefined ): boolean {
 	const connector = useConnector();
+	const provider = site?.liveRemote?.provider;
 	return (
 		!! connector.capabilities.siteConversations &&
 		!! connector.listSiteConversations &&
-		site?.liveRemote?.provider === 'ssh' &&
-		!! site.agents?.length
+		( provider === 'wpcom' || ( provider === 'ssh' && !! site?.agents?.length ) )
 	);
 }
 

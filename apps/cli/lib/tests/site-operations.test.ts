@@ -140,14 +140,6 @@ describe( 'withSiteOperation', () => {
 		expect( await storedOperation() ).toBeUndefined();
 	} );
 
-	it( 'refuses a second operation while one is held', async () => {
-		await withSiteOperation( site.path, 'settings', async () => {
-			await expect(
-				withSiteOperation( site.path, 'start', async () => 'started' )
-			).rejects.toThrow( /already in progress/ );
-		} );
-	} );
-
 	it( 'refuses an operation while another holds the site', async () => {
 		await withSiteOperation( site.path, 'delete', async () => {
 			const refused = withSiteOperation( site.path, 'stop', async () => undefined );

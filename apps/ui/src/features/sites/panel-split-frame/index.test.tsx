@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useContext } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WindowControlsCornerContext } from '@/data/host/use-window-controls-inset';
@@ -91,25 +91,37 @@ describe( 'PanelSplitFrame', () => {
 		expect( document.body ).not.toHaveStyle( { cursor: 'col-resize' } );
 	} );
 
-	describe( 'closing panel content', () => {
-		beforeEach( () => {
-			vi.useFakeTimers();
-			document.documentElement.style.setProperty( '--motion-duration-layout', '400ms' );
-			document.documentElement.style.setProperty( '--motion-duration-surface', '180ms' );
-		} );
+	it( 'transitions only the drag that closes chat and disables interaction immediately', async () => {
+		const frame = ( hidden: boolean ) => (
+			<PanelSplitFrame
+				panelOpen
+				chatHidden={ hidden }
+				onChatClose={ () => rerender( frame( true ) ) }
+				panel={ () => <aside /> }
+			>
+				<span data-testid="content">Content</span>
+			</PanelSplitFrame>
+		);
+		const { rerender } = render( frame( false ) );
+		const root = getFrameRoot();
+		fireEvent.mouseDown( screen.getByRole( 'separator' ), { button: 0, clientX: 380 } );
+		expect( root ).not.toHaveAttribute( 'data-closing-chat' );
+		fireEvent.mouseUp( document, { clientX: 285 } );
+		expect( root ).toHaveAttribute( 'data-closing-chat' );
+		expect( screen.getByTestId( 'content' ).closest( '[inert]' ) ).not.toBeNull();
+		await waitFor( () => expect( root ).not.toHaveAttribute( 'data-closing-chat' ) );
+		rerender( frame( false ) );
+		rerender( frame( true ) );
+		expect( root ).not.toHaveAttribute( 'data-closing-chat' );
+	} );
 
-		afterEach( () => {
-			vi.useRealTimers();
-			document.documentElement.style.removeProperty( '--motion-duration-layout' );
-			document.documentElement.style.removeProperty( '--motion-duration-surface' );
-		} );
-
-		function frame( site: string, open: boolean, instant = false ) {
+	describe( 'panel visibility', () => {
+		function frame( site: string, open: boolean, chatHidden = false ) {
 			return (
 				<PanelSplitFrame
 					siteId="one"
 					panelOpen={ open }
-					instant={ instant }
+					chatHidden={ chatHidden }
 					panel={ ( { collapsed } ) => (
 						<aside aria-label="Panel" data-collapsed={ collapsed }>
 							{ site }
@@ -121,139 +133,45 @@ describe( 'PanelSplitFrame', () => {
 			);
 		}
 
-		it( 'keeps the resize handle mounted while the panel closes and reopens', async () => {
+		it( 'updates both panes immediately and keeps the preview and resize handle mounted', () => {
 			const { rerender } = render( frame( 'Ready', true ) );
+			const panel = screen.getByRole( 'complementary' );
 			const handle = screen.getByRole( 'separator', { name: 'Resize panel' } );
-			rerender( frame( 'Ready', false ) );
-			expect( handle ).toBeInTheDocument();
+			const content = screen.getByTestId( 'content' );
+
+			rerender( frame( 'Ready', true, true ) );
+			expect( content.closest( '[aria-hidden="true"][inert]' ) ).not.toBeNull();
 			expect( handle.closest( '[inert]' ) ).not.toBeNull();
-			await act( () => vi.advanceTimersByTime( 100 ) );
+
+			rerender( frame( 'Stopped', false ) );
+			expect( content.closest( '[inert]' ) ).toBeNull();
+			expect( panel ).toHaveTextContent( 'Stopped' );
+			expect( panel ).toHaveAttribute( 'data-collapsed', 'true' );
+			expect( panel.closest( '[aria-hidden="true"][inert]' ) ).not.toBeNull();
+			expect( handle.closest( '[inert]' ) ).not.toBeNull();
+
 			rerender( frame( 'Ready', true ) );
-			expect( handle ).toBeInTheDocument();
-			expect( screen.getByRole( 'separator', { name: 'Resize panel' } ) ).toBe( handle );
-			await act( () => vi.advanceTimersByTime( 400 ) );
+			expect( screen.getByRole( 'complementary' ) ).toBe( panel );
+			expect( panel ).toHaveAttribute( 'data-collapsed', 'false' );
 			expect( screen.getByRole( 'separator', { name: 'Resize panel' } ) ).toBe( handle );
 			expect( handle.closest( '[inert]' ) ).toBeNull();
 		} );
 
-		it( 'keeps the slide running when loading changes midway through it', async () => {
-			const { rerender } = render( frame( 'Stopped', false ) );
-			rerender( frame( 'Starting', true ) );
-			await act( () => vi.advanceTimersByTime( 200 ) );
-			rerender( frame( 'Ready', true ) );
-			expect( getFrameRoot() ).toHaveAttribute( 'data-layout-moving', 'true' );
-			expect( screen.getByRole( 'separator', { name: 'Resize panel' } ) ).toBeInTheDocument();
-			await act( () => vi.advanceTimersByTime( 200 ) );
-			expect( getFrameRoot() ).not.toHaveAttribute( 'data-layout-moving' );
-			expect( screen.getByRole( 'separator', { name: 'Resize panel' } ) ).toBeInTheDocument();
-		} );
-
-		it( 'slides the ready panel and header together while allowing resizing', async () => {
-			const { rerender } = render( frame( 'Loading site', false ) );
-			const panel = screen.getByLabelText( 'Panel' );
-			rerender( frame( 'Running site', true ) );
-			expect( screen.getByRole( 'complementary', { name: 'Panel' } ) ).toBe( panel );
-			expect( screen.getByRole( 'separator', { name: 'Resize panel' } ) ).toBeInTheDocument();
-			expect( getFrameRoot().style.getPropertyValue( '--panel-layout-duration' ) ).toBe(
-				'var(--motion-duration-layout)'
-			);
-			await act( () => vi.advanceTimersByTime( 400 ) );
-			expect( screen.getByRole( 'separator', { name: 'Resize panel' } ) ).toBeInTheDocument();
-			expect( screen.getByRole( 'complementary', { name: 'Panel' } ) ).toBe( panel );
-		} );
-
 		it.each( [ 'pointer', 'keyboard' ] )(
-			'interrupts the opening slide when resizing with %s',
+			'can resize immediately after opening with %s',
 			( input ) => {
 				const { rerender } = render( frame( 'Ready', false ) );
 				rerender( frame( 'Ready', true ) );
 				const handle = screen.getByRole( 'separator', { name: 'Resize panel' } );
-				expect( getFrameRoot() ).toHaveAttribute( 'data-layout-moving', 'true' );
-
 				if ( input === 'pointer' ) {
 					fireEvent.mouseDown( handle, { button: 0, clientX: 380 } );
 					fireEvent.mouseUp( document, { clientX: 420 } );
 				} else {
 					fireEvent.keyDown( handle, { key: 'ArrowRight' } );
 				}
-
-				expect( getFrameRoot() ).not.toHaveAttribute( 'data-layout-moving' );
 				expect( Number( handle.getAttribute( 'aria-valuenow' ) ) ).toBeLessThan( 620 );
 			}
 		);
-
-		it( 'keeps the outgoing site through the exit, even when another stopped site is selected', async () => {
-			const { rerender } = render( frame( 'Running site', true ) );
-
-			rerender( frame( 'Stopped site', false ) );
-
-			expect( screen.getByLabelText( 'Panel' ) ).toHaveTextContent( 'Running site' );
-			expect( screen.getByLabelText( 'Panel' ) ).toHaveAttribute( 'data-collapsed', 'true' );
-			expect( screen.queryByRole( 'complementary', { name: 'Panel' } ) ).not.toBeInTheDocument();
-			await act( () => vi.advanceTimersByTime( 200 ) );
-			rerender( frame( 'Another stopped site', false ) );
-			expect( screen.getByLabelText( 'Panel' ) ).toHaveTextContent( 'Running site' );
-
-			await act( () => vi.advanceTimersByTime( 200 ) );
-
-			expect( screen.getByLabelText( 'Panel' ) ).toHaveTextContent( 'Another stopped site' );
-			expect( screen.getByLabelText( 'Panel' ) ).toHaveAttribute( 'data-collapsed', 'true' );
-		} );
-
-		it( 'shows the incoming running site immediately when the exit is reversed', async () => {
-			const { rerender } = render( frame( 'Running site', true ) );
-			rerender( frame( 'Stopped site', false ) );
-			await act( () => vi.advanceTimersByTime( 200 ) );
-
-			rerender( frame( 'Another running site', true ) );
-
-			expect( screen.getByRole( 'complementary', { name: 'Panel' } ) ).toHaveTextContent(
-				'Another running site'
-			);
-			expect( screen.getByLabelText( 'Panel' ) ).toHaveAttribute( 'data-collapsed', 'false' );
-			await act( () => vi.advanceTimersByTime( 400 ) );
-			expect( screen.getByRole( 'complementary', { name: 'Panel' } ) ).toHaveTextContent(
-				'Another running site'
-			);
-		} );
-
-		it( 'finishes a manual slide when an instant layout restoration takes over', () => {
-			const { rerender } = render( frame( 'Stopped site', false ) );
-			rerender( frame( 'Stopped site', true ) );
-			expect( getFrameRoot() ).toHaveAttribute( 'data-layout-moving', 'true' );
-			rerender( frame( 'Starting site', true, true ) );
-			expect( getFrameRoot() ).not.toHaveAttribute( 'data-layout-moving' );
-		} );
-
-		it( 'closes immediately when an instant close interrupts an opening panel', async () => {
-			const { rerender } = render( frame( 'Stopped site', false ) );
-			rerender( frame( 'Running site', true ) );
-			await act( () => vi.advanceTimersByTime( 200 ) );
-
-			rerender( frame( 'Stopped site', false, true ) );
-
-			expect( screen.getByLabelText( 'Panel' ) ).toHaveTextContent( 'Stopped site' );
-			expect( screen.getByLabelText( 'Panel' ) ).toHaveAttribute( 'data-collapsed', 'true' );
-		} );
-	} );
-
-	it( 'lays out the panel immediately when mounted open', async () => {
-		render(
-			<PanelSplitFrame siteId="one" panelOpen panel={ () => <aside aria-label="Panel" /> }>
-				<span data-testid="content">Content</span>
-			</PanelSplitFrame>
-		);
-
-		const root = getFrameRoot();
-
-		await waitFor( () => {
-			expect( root ).toHaveStyle( '--panel-frame-content-width: 380px' );
-		} );
-		expect( screen.getByRole( 'separator', { name: 'Resize panel' } ) ).toHaveAttribute(
-			'aria-valuenow',
-			'620'
-		);
-		expect( screen.getByLabelText( 'Panel' ) ).toBeVisible();
 	} );
 
 	it( 'shares the resized width across sites and reloads without remounting the panel', () => {

@@ -13,6 +13,7 @@ import {
 	Skeleton,
 	VisuallyHidden,
 } from '@studio/ds';
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { CheckIcon, DuplicateIcon, ExternalLinkIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { GiftIcon } from 'lucide-react';
@@ -21,11 +22,22 @@ import { useCopyText } from '@/data/host/use-copy-text';
 import { useStudioReferral } from '@/data/queries/use-studio-referral';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import styles from './style.module.css';
-import type { StudioReferral } from '@/data/core';
+import type { Connector, StudioReferral } from '@/data/core';
 import type { RefObject } from 'react';
 
+function trackInviteShare( connector: Pick< Connector, 'trackEvent' >, method: 'copy' | 'x' ) {
+	void connector
+		.trackEvent( TRACKS_EVENTS.INVITE_LINK_SHARED, { method } )
+		.catch( () => undefined );
+}
+
 function InviteDetails( { referral, locale }: { referral: StudioReferral; locale?: string } ) {
-	const { copied, copy } = useCopyText( referral.inviteUrl );
+	const connector = useConnector();
+	const { copied, copy: copyText } = useCopyText( referral.inviteUrl );
+	const copy = () => {
+		trackInviteShare( connector, 'copy' );
+		void copyText();
+	};
 	const CopyIcon = copied ? CheckIcon : DuplicateIcon;
 	return (
 		<>
@@ -60,14 +72,20 @@ function InviteDetails( { referral, locale }: { referral: StudioReferral; locale
 }
 
 function InviteShareButton( { inviteUrl }: { inviteUrl: string } ) {
-	const { openExternalUrl } = useConnector();
+	const connector = useConnector();
 	const href = `https://x.com/intent/tweet?${ new URLSearchParams( {
 		text: __( 'Build WordPress sites locally with WordPress Studio.' ),
 		url: inviteUrl,
 	} ) }`;
 
 	return (
-		<Button variant="outline" onClick={ () => void openExternalUrl( href ) }>
+		<Button
+			variant="outline"
+			onClick={ () => {
+				trackInviteShare( connector, 'x' );
+				void connector.openExternalUrl( href );
+			} }
+		>
 			{ __( 'Share on X' ) }
 			<ExternalLinkIcon data-icon="inline-end" aria-hidden="true" />
 		</Button>

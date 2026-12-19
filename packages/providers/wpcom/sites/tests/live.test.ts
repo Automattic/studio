@@ -48,7 +48,7 @@ describe( 'wpcomSites.openLive', () => {
 		await live.close();
 
 		expect( openSiteSsh ).toHaveBeenCalledWith( 'token', 42 );
-		expect( openLiveSite ).toHaveBeenCalledWith( connection, site.url );
+		expect( openLiveSite ).toHaveBeenCalledWith( connection, site.url, undefined );
 		expect( server.wpCli ).toHaveBeenCalledWith( [ 'edge-cache', 'purge', '--domain', '--yes' ] );
 		expect( server.close ).toHaveBeenCalled();
 		expect( connection[ Symbol.asyncDispose ] ).toHaveBeenCalled();

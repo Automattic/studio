@@ -22,8 +22,7 @@ function ipcRendererSend< T extends keyof IpcHandlers >(
 
 const api: IpcApi = {
 	deleteSite: ( id, deleteFiles ) => ipcRendererInvoke( 'deleteSite', id, deleteFiles ),
-	copySite: ( sourceSiteId, newSiteId, siteName ) =>
-		ipcRendererInvoke( 'copySite', sourceSiteId, newSiteId, siteName ),
+	copySite: ( sourceSiteId ) => ipcRendererInvoke( 'copySite', sourceSiteId ),
 	createSite: ( path, config ) => ipcRendererInvoke( 'createSite', path, config ),
 	updateSite: ( updatedSite, wpVersion, port ) =>
 		ipcRendererInvoke( 'updateSite', updatedSite, wpVersion, port ),
@@ -46,6 +45,8 @@ const api: IpcApi = {
 	setSiteFrontendAdminBar: ( siteId, hidden ) =>
 		ipcRendererInvoke( 'setSiteFrontendAdminBar', siteId, hidden ),
 	getCheckpoints: ( siteId ) => ipcRendererInvoke( 'getCheckpoints', siteId ),
+	setSiteCheckpointsEnabled: ( siteId, enabled ) =>
+		ipcRendererInvoke( 'setSiteCheckpointsEnabled', siteId, enabled ),
 	createCheckpoint: ( siteId, name ) => ipcRendererInvoke( 'createCheckpoint', siteId, name ),
 	restoreCheckpoint: ( siteId, checkpointId ) =>
 		ipcRendererInvoke( 'restoreCheckpoint', siteId, checkpointId ),
@@ -111,10 +112,13 @@ const api: IpcApi = {
 	getAbsolutePathFromSite: ( siteId, relativePath ) =>
 		ipcRendererInvoke( 'getAbsolutePathFromSite', siteId, relativePath ),
 	getSiteVisibility: ( provider, id ) => ipcRendererInvoke( 'getSiteVisibility', provider, id ),
+	connectLiveSite: ( remoteSite ) => ipcRendererInvoke( 'connectLiveSite', remoteSite ),
 	setSiteVisibility: ( provider, id, value ) =>
 		ipcRendererInvoke( 'setSiteVisibility', provider, id, value ),
 	getRemoteSites: ( provider, localSiteId ) =>
 		ipcRendererInvoke( 'getRemoteSites', provider, localSiteId ),
+	hasSignedOutConnections: ( provider, localSiteId ) =>
+		ipcRendererInvoke( 'hasSignedOutConnections', provider, localSiteId ),
 	listAccountSites: ( provider ) => ipcRendererInvoke( 'listAccountSites', provider ),
 	activateRemoteSite: ( provider, id, step ) =>
 		ipcRendererInvoke( 'activateRemoteSite', provider, id, step ),
@@ -146,8 +150,11 @@ const api: IpcApi = {
 	getDirectorySize: ( id, subdir ) => ipcRendererInvoke( 'getDirectorySize', id, subdir ),
 	getFileSize: ( id, filePath ) => ipcRendererInvoke( 'getFileSize', id, filePath ),
 	getPathForFile: ( file ) => webUtils.getPathForFile( file ),
+	saveUploadedFile: ( name, data ) => ipcRendererInvoke( 'saveUploadedFile', name, data ),
 	downloadChatImage: ( url ) => ipcRendererInvoke( 'downloadChatImage', url ),
 	readLocalMediaFile: ( path ) => ipcRendererInvoke( 'readLocalMediaFile', path ),
+	setWebviewAnnotationEnabled: ( id, enabled ) =>
+		ipcRendererInvoke( 'setWebviewAnnotationEnabled', id, enabled ),
 	openWebviewDevTools: ( webContentsId ) =>
 		ipcRendererInvoke( 'openWebviewDevTools', webContentsId ),
 	setWebviewColorScheme: ( webContentsId, colorScheme ) =>
@@ -215,9 +222,9 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'recordAnalyticsEvent', eventName, props, siteId ),
 	listAiSessions: () => ipcRendererInvoke( 'listAiSessions' ),
 	getSiteConversationsEnabled: () => ipcRendererInvoke( 'getSiteConversationsEnabled' ),
-	listSiteConversations: ( sshSiteId ) => ipcRendererInvoke( 'listSiteConversations', sshSiteId ),
-	getSiteConversation: ( sshSiteId, conversationId ) =>
-		ipcRendererInvoke( 'getSiteConversation', sshSiteId, conversationId ),
+	listSiteConversations: ( siteId ) => ipcRendererInvoke( 'listSiteConversations', siteId ),
+	getSiteConversation: ( siteId, conversationId ) =>
+		ipcRendererInvoke( 'getSiteConversation', siteId, conversationId ),
 	searchAiSessionMessages: ( query, sessionIds, requestId ) =>
 		ipcRendererInvoke( 'searchAiSessionMessages', query, sessionIds, requestId ),
 	cancelAiSessionMessageSearch: ( requestId ) =>
@@ -237,6 +244,8 @@ const api: IpcApi = {
 	listActiveAiAgentRuns: () => ipcRendererInvoke( 'listActiveAiAgentRuns' ),
 	setAiSessionModel: ( sessionId, model ) =>
 		ipcRendererInvoke( 'setAiSessionModel', sessionId, model ),
+	setAiSessionSiteAgentModel: ( sessionId, model ) =>
+		ipcRendererInvoke( 'setAiSessionSiteAgentModel', sessionId, model ),
 	setAiSessionProvider: ( sessionId, provider, model, thinking ) =>
 		ipcRendererInvoke( 'setAiSessionProvider', sessionId, provider, model, thinking ),
 	setAiSessionThinking: ( sessionId, model, thinking ) =>

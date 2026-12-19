@@ -14,6 +14,9 @@ export interface AgentApp {
 	updateStatus?: 'available' | 'failed' | 'updating';
 }
 
+export const CHATGPT_PLUGIN_URL =
+	'https://chatgpt.com/plugins/plugins_6ad3ad9e33f48191b7ee5f08bf3b6e7e?open_in_app';
+
 // Product names, so not translated. Codex plugins install in the ChatGPT app,
 // which people know it by.
 export const AGENT_APP_NAMES: Record< AgentAppId, string > = {

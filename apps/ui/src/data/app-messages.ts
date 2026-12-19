@@ -27,6 +27,7 @@ type ToastInput = {
 	// Zero keeps the notice visible until it is dismissed or replaced.
 	durationMs?: number;
 	dismissible?: boolean;
+	onDismiss?: () => void;
 	processing?: boolean;
 };
 
@@ -39,6 +40,7 @@ export type ToastMessage = {
 	action?: ToastAction;
 	durationMs: number;
 	dismissible?: boolean;
+	onDismiss?: () => void;
 	processing?: boolean;
 	// The renderer removes the toast and promotes the queue after its exit.
 	leaving?: boolean;
@@ -191,6 +193,7 @@ export function showToast( input: ToastInput ): string {
 		action: input.action,
 		actionPending: input.action && pendingActions.has( input.action ) ? true : undefined,
 		dismissible: input.dismissible,
+		onDismiss: input.onDismiss,
 		processing: input.processing,
 		durationMs:
 			input.durationMs ?? ( intent === 'error' || intent === 'warning' ? 0 : DEFAULT_TOAST_TTL_MS ),
@@ -229,6 +232,7 @@ export function dismissToast( id: string ): void {
 	cancelDelayedToast( id );
 	if ( target?.processing ) dismissedProcessingNotices.add( id );
 	beginToastExit( id );
+	if ( target && ! target.leaving ) target.onDismiss?.();
 }
 
 // Programmatic completion also releases a dismissed operation for its next run.

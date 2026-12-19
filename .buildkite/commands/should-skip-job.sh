@@ -25,8 +25,8 @@ set -eu
 #              and the metrics suites never run agent code.
 #   - fastlane: Inverse of the others — only runs when fastlane/ or Ruby setup files change.
 #               Used for the standalone tests in fastlane/test/. App-only PRs skip it.
-#   - ssh-e2e: Like fastlane, runs only when the SSH sites code, the CLI's push and pull, or the
-#              job's own files change.
+#   - ssh-e2e: Like fastlane, runs only when the SSH sites code, the CLI's push and pull, the agent's
+#              browser runtime or the job's own files change.
 
 # Files that don't affect code quality, tests, or builds
 # These are documentation, configuration, and metadata files
@@ -88,13 +88,15 @@ TEST_PATTERNS=(
   "metrics/**"
 )
 
-# Studio Code agent files - the agent's runtime, tools, skills, and eval runner.
-# Lint, unit tests and CLI E2E still run on these; the desktop E2E and metrics
-# suites never start an agent turn.
+# Studio Code agent files - the agent's runtime, tools, skills, and eval runner - and the
+# browser app's backend. Lint, unit tests and CLI E2E still run on these; the desktop E2E and
+# metrics suites never start an agent turn or load the browser app.
 AGENT_PATTERNS=(
+  "apps/live/**"
   "apps/cli/ai/**"
   "packages/agent/node/runtime/**"
-  "packages/agent/shared/**"
+  "packages/agent/core/**"
+  "packages/agent/browser/**"
   "apps/cli/commands/ai/**"
   "scripts/eval/**"
 )
@@ -103,7 +105,7 @@ AGENT_PATTERNS=(
 # with the wp-studio plugin's copies. Validation runs for them, even though
 # COMMON_NON_CODE_PATTERNS matches their Markdown.
 SKILL_PATTERNS=(
-  "packages/agent/node/skills/**"
+  "packages/agent/core/skills/**"
   "plugins/wp-studio/skills/**"
 )
 
@@ -129,6 +131,7 @@ SSH_E2E_PATTERNS=(
   "packages/providers/ssh/**"
   "apps/cli/commands/push*"
   "apps/cli/commands/pull*"
+  "packages/agent/browser/**"
   "apps/cli/commands/tests/ssh.e2e.test.ts"
   ".buildkite/pipeline.yml"
   ".buildkite/shared-pipeline-vars"

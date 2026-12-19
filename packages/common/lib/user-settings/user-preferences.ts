@@ -35,6 +35,8 @@ import { SUPPORTED_BROWSERS, type SupportedBrowser } from './browser';
 import {
 	applySidebarChatOrder,
 	applySidebarSectionChange,
+	applySidebarSiteNameChange,
+	sidebarSiteNameChangeSchema,
 	applySidebarSiteOrder,
 	applyWorkspaceSiteOrder,
 	sidebarSectionChangeSchema,
@@ -90,17 +92,20 @@ export interface UserPreferences extends ColorTint {
 	sidebarSiteOrder?: string[];
 	sidebarChatSort: SidebarChatSort;
 	sidebarMode: SidebarMode;
+	sidebarSiteNames?: Record< string, string >;
 	// Each site's chats in the order the user dragged them into, by site id.
 	sidebarChatOrder: Record< string, string[] >;
 	// The pinned browser shortcuts, in toolbar order.
 	previewToolbar: PreviewToolbarAction[];
 	showRecentChats: boolean;
+	confirmChatArchive: boolean;
 	// Opening a site's chats in the sidebar folds the others.
 	autoCollapseSites: boolean;
 	// Start a stopped local site when a chat message is sent to it.
 	autoStartSiteOnChat: boolean;
 	openChatOnSiteStart: boolean;
 	hideFrontendAdminBar: boolean;
+	followUpBehavior: 'queue' | 'steer';
 	batchAnnotations: boolean;
 	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup. Absent while the
 	// Reprint pull isn't available.
@@ -134,6 +139,7 @@ const previewToolbarSchema = z
 	.array( z.enum( PREVIEW_TOOLBAR_ACTIONS ) )
 	.transform( ( actions ) => [ ...new Set( actions ) ] );
 const sidebarPinsSchema = z.array( z.string() );
+const sidebarSiteNamesSchema = z.record( z.string(), z.string() );
 const sidebarChatOrderSchema = z.record( z.string(), z.array( z.string() ) );
 const sidebarSiteSortSchema = z.enum( SIDEBAR_SITE_SORTS ).catch( 'manual' );
 
@@ -169,12 +175,15 @@ export const userPreferencesPatchSchema = z.object( {
 	sidebarSiteSort: z.enum( SIDEBAR_SITE_SORTS ).nullish(),
 	sidebarChatSort: z.enum( SIDEBAR_CHAT_SORTS ).nullish(),
 	sidebarMode: z.enum( SIDEBAR_MODES ).nullish(),
+	sidebarSiteNameChange: sidebarSiteNameChangeSchema.optional(),
 	sidebarChatOrder: sidebarChatOrderSchema.nullish(),
 	showRecentChats: z.boolean().nullish(),
+	confirmChatArchive: z.boolean().nullish(),
 	autoCollapseSites: z.boolean().nullish(),
 	autoStartSiteOnChat: z.boolean().nullish(),
 	openChatOnSiteStart: z.boolean().nullish(),
 	hideFrontendAdminBar: z.boolean().nullish(),
+	followUpBehavior: z.enum( [ 'queue', 'steer' ] ).nullish(),
 	batchAnnotations: z.boolean().nullish(),
 	reprintPull: z.boolean().nullish(),
 	agentAutoMode: z.boolean().nullish(),
@@ -215,10 +224,12 @@ const STORED_KEYS = [
 	[ 'sidebarChatOrder', 'sidebarChatOrder' ],
 	[ 'sidebarMode', 'sidebarMode' ],
 	[ 'showRecentChats', 'showRecentChats' ],
+	[ 'confirmChatArchive', 'confirmChatArchive' ],
 	[ 'autoCollapseSites', 'autoCollapseSites' ],
 	[ 'autoStartSiteOnChat', 'autoStartSiteOnChat' ],
 	[ 'openChatOnSiteStart', 'openChatOnSiteStart' ],
 	[ 'hideFrontendAdminBar', 'hideFrontendAdminBar' ],
+	[ 'followUpBehavior', 'followUpBehavior' ],
 	[ 'batchAnnotations', 'batchAnnotations' ],
 	[ 'reprintPull', 'reprintPull' ],
 	[ 'agentAutoMode', 'agentAutoMode' ],
@@ -304,6 +315,10 @@ export async function readUserPreferences( {
 			sidebarSiteSort,
 			sidebarChatSort
 		),
+		sidebarSiteNames: sidebarSiteNamesSchema
+			.optional()
+			.catch( undefined )
+			.parse( config.sidebarSiteNames ),
 		sidebarChatOrder,
 		sidebarPinnedSort: z
 			.enum( SIDEBAR_PINNED_SORTS )
@@ -314,6 +329,7 @@ export async function readUserPreferences( {
 		sidebarChatSort,
 		sidebarMode: z.enum( SIDEBAR_MODES ).catch( 'local' ).parse( config.sidebarMode ),
 		showRecentChats: z.boolean().catch( showRecentChats ).parse( config.showRecentChats ),
+		confirmChatArchive: config.confirmChatArchive !== false,
 		autoCollapseSites: z.boolean().catch( autoCollapseSites ).parse( config.autoCollapseSites ),
 		autoStartSiteOnChat: z
 			.boolean()
@@ -325,6 +341,7 @@ export async function readUserPreferences( {
 			.parse( config.openChatOnSiteStart ),
 		batchAnnotations: z.boolean().catch( batchAnnotations ).parse( config.batchAnnotations ),
 		reprintPull: isReprintPullAvailable() ? config.reprintPull !== false : undefined,
+		followUpBehavior: config.followUpBehavior === 'steer' ? 'steer' : 'queue',
 		agentAutoMode: config.agentAutoMode === true,
 		hideFrontendAdminBar: z
 			.boolean()
@@ -446,10 +463,7 @@ export async function writeUserPreferences(
 		await record();
 	}
 
-	// Older servers use the full list. Here the new pin is appended under the config lock.
-	const entries = STORED_KEYS.filter(
-		( [ key ] ) => key in patch && ! ( key === 'sidebarPins' && patch.sidebarPinToAdd )
-	);
+	const entries = STORED_KEYS.filter( ( [ key ] ) => key in patch );
 	const update = 'hideFrontendAdminBar' in patch ? updateConfigAndMuPluginSettings : updateConfig;
 	await update( ( { preferences, sites } ) => {
 		const stored: Preferences = preferences;
@@ -493,6 +507,12 @@ export async function writeUserPreferences(
 			if ( level ) efforts[ key ] = level;
 			else delete efforts[ key ];
 			stored.pinnedModelEfforts = efforts;
+		}
+		if ( patch.sidebarSiteNameChange ) {
+			stored.sidebarSiteNames = applySidebarSiteNameChange(
+				sidebarSiteNamesSchema.catch( {} ).parse( stored.sidebarSiteNames ),
+				patch.sidebarSiteNameChange
+			);
 		}
 		if ( patch.sidebarPinToAdd ) {
 			const pins = sidebarPinsSchema.catch( [] ).parse( stored.sidebarPins );

@@ -1,3 +1,4 @@
+import { WHATS_NEW_VERSION } from '@studio/common/constants';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getVisibleToasts, resetAppMessagesForTests } from '@/data/app-messages';
@@ -60,6 +61,21 @@ afterEach( () => vi.unstubAllGlobals() );
 
 describe( 'command palette', () => {
 	beforeEach( () => localStorage.clear() );
+
+	it( 'keeps new site and settings available without sidebar commands in an empty hosted workspace', async () => {
+		const connector = createFakeConnector(
+			{ user: TEST_USER },
+			{ capabilities: { localMachine: false, remoteChats: true } }
+		);
+		renderApp( { connector, path: '/' } );
+		await screen.findByText( 'WordPress Studio' );
+		await openPalette();
+		expect( option( 'New site…' ) ).toBeVisible();
+		expect( option( 'Settings' ) ).toBeVisible();
+		expect(
+			screen.queryByRole( 'option', { name: /^(Show|Hide) sidebar$/ } )
+		).not.toBeInTheDocument();
+	} );
 
 	it.each( [ true, false ] )(
 		'leaves the unused sidebar unmounted (collapsed: %s)',
@@ -125,6 +141,7 @@ describe( 'command palette', () => {
 		await screen.findByRole( 'dialog', { name: 'Add a new site' } );
 		expect( history.location.pathname ).toBe( '/sites/one/new' );
 		expect( connector.state.tourProgress ).toEqual( {
+			whatsNewSeenVersion: WHATS_NEW_VERSION,
 			step: 'intro',
 			pause: null,
 			gallery: null,
@@ -1122,6 +1139,8 @@ describe( 'Command palette in the Studio workspace', () => {
 		);
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 		await paletteCommand( 'archive chat', /^Archive chat/ );
+		const confirmation = await screen.findByRole( 'dialog', { name: 'Archive chat?' } );
+		fireEvent.click( within( confirmation ).getByRole( 'button', { name: 'Archive' } ) );
 		await waitFor( () =>
 			expect( connector.updateSessionMetadata ).toHaveBeenCalledWith( 'palette-chat', {
 				archived: true,

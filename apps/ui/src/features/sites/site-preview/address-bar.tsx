@@ -9,7 +9,6 @@ import {
 	type CommandGroup,
 } from '@studio/ds';
 import {
-	CloudIcon,
 	DatabaseIcon,
 	DesignSystemIcon,
 	ExternalLinkIcon,
@@ -20,6 +19,7 @@ import {
 } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
+import { getSiteType, siteIcons } from '@/data/site-environment';
 import styles from './address-bar.module.css';
 import { getHistoryEntryPath, getPreviewWebUrl } from './browser-state';
 import { PREVIEW_HISTORY_CLEARED_EVENT, recentPreviewLocations } from './preview-browser-settings';
@@ -368,7 +368,9 @@ export function PreviewAddressBar( {
 			items: recentLocations.map( ( recent ) => ( {
 				value: `recent:${ recent.path }`,
 				label: recent.title || recent.label,
-				icon: remote ? CloudIcon : realmIcons[ getPreviewRealm( recent.path ) ],
+				icon: remote
+					? siteIcons[ getSiteType( site.liveRemote?.site ) ]
+					: realmIcons[ getPreviewRealm( recent.path ) ],
 				trailing: recent.title ? (
 					<span className={ styles.recentUrl }>
 						— { recent.label.replace( /^https?:\/\//, '' ) }
@@ -481,8 +483,8 @@ export function PreviewAddressBar( {
 								focusableWhenDisabled={ false }
 								tooltipSide="bottom"
 								icon={ <SlidersVerticalIcon width={ 12 } height={ 12 } /> }
-								label={ __( 'Site settings' ) }
-								aria-haspopup="dialog"
+								label={ remote ? __( 'Manage on WordPress.com' ) : __( 'Site settings' ) }
+								aria-haspopup={ remote ? undefined : 'dialog' }
 								onClick={ onOpenSiteSettings }
 								disabled={ disabled }
 							/>

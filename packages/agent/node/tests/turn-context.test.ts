@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { findSkill } from '@studio/agent/node/skills';
-import { buildTurnContext } from '@studio/agent/node/system-prompt';
+import { findSkill } from '@studio/agent/core/skills';
+import { buildTurnContext } from '@studio/agent/core/system-prompt';
 
 const LIVE = {
 	name: 'Live',

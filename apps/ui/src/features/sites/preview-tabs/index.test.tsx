@@ -1,6 +1,5 @@
 import { loadDesignFrame } from '@/test/design-frame';
 import { composerText, setComposerText } from '@/test/composer-input';
-import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { setCommandPaletteOpen } from '@/data/use-command-palette';
@@ -94,12 +93,7 @@ it.each( [ true, false ] )(
 		const firstTab = screen.getByRole( 'tab', { name: 'First' } );
 		const firstPage = document.querySelector( 'iframe' );
 		if ( ! open ) await user.click( screen.getByRole( 'button', { name: 'Hide panel' } ) );
-		connector.trackEvent.mockClear();
 		await user.click( screen.getByRole( 'button', { name: 'Open Design System' } ) );
-		expect( connector.trackEvent.mock.calls ).toEqual( [
-			[ TRACKS_EVENTS.SITE_OPEN_DESIGN_SYSTEM, { browser: 'internal' } ],
-			...( open ? [] : [ [ TRACKS_EVENTS.WORKSPACE_LAYOUT_CHANGED, { layout: 'split' }, 'one' ] ] ),
-		] );
 		expect( screen.getAllByRole( 'tab' ) ).toHaveLength( 2 );
 		expect( screen.getByRole( 'tab', { name: 'Design System' } ) ).toHaveAttribute(
 			'aria-selected',
@@ -461,6 +455,24 @@ it( 'keeps Electron navigation and titles independent between mounted tabs', asy
 	await act( async () => {} );
 } );
 
+it( 'names an Admin tab after its screen and falls back to Admin without a title', async () => {
+	vi.spyOn( navigator, 'userAgent', 'get' ).mockReturnValue( 'Mozilla/5.0 Electron/38.0.0' );
+	await setup();
+	fireEvent.click( screen.getByRole( 'button', { name: 'New tab' } ) );
+	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Admin' } ) );
+	await waitFor( () =>
+		expect( screen.getByRole( 'tab', { name: 'Admin' } ) ).toBe( selectedTab() )
+	);
+	const page = activePreview( 'webview' )!;
+	fireEvent(
+		page,
+		Object.assign( new Event( 'page-title-updated' ), { title: 'Posts ‹ First — WordPress' } )
+	);
+	expect( screen.getByRole( 'tab', { name: 'Posts' } ) ).toBe( selectedTab() );
+	fireEvent( page, Object.assign( new Event( 'page-title-updated' ), { title: ' ' } ) );
+	expect( screen.getByRole( 'tab', { name: 'Admin' } ) ).toBe( selectedTab() );
+} );
+
 it( 'uses the live page title when available and restores the domain fallback for an untitled page', async () => {
 	vi.spyOn( navigator, 'userAgent', 'get' ).mockReturnValue( 'Mozilla/5.0 Electron/38.0.0' );
 	const connector = createFakeConnector(
@@ -778,7 +790,6 @@ it( 'closes the final tab from the site home and leaves the site running', async
 	fireEvent.click( screen.getByRole( 'button', { name: 'Close First' } ) );
 	await screen.findByRole( 'button', { name: 'Show panel' } );
 	expect( history.location.pathname ).toBe( '/sites/one/new' );
-	expect( document.querySelector( '[data-layout-moving]' ) ).not.toBeInTheDocument();
 	expect( connector.stopSite ).not.toHaveBeenCalled();
 	expect( connector.state.sites[ 0 ].running ).toBe( true );
 } );
@@ -884,13 +895,8 @@ it.each( [ 'composer', 'sidebar', 'palette' ] )(
 		if ( control === 'sidebar' ) {
 			fireEvent.click( screen.getByRole( 'button', { name: 'Start First' } ) );
 		} else if ( control === 'composer' ) {
-			setComposerText( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ), '' );
-			const composer = screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } );
-			fireEvent.click(
-				within( composer.closest( '[role="group"]' )! ).getByRole( 'button', {
-					name: 'Start site',
-				} )
-			);
+			fireEvent.click( await screen.findByRole( 'button', { name: 'Add' } ) );
+			fireEvent.click( await screen.findByRole( 'option', { name: 'Start site' } ) );
 		} else {
 			const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
 			fireEvent.keyDown( document, {

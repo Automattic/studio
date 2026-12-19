@@ -72,6 +72,9 @@ export const TRACKS_EVENTS = {
 	WPCOM_AUTH_LAUNCH_FAILED: 'studio_wpcom_auth_launch_failed',
 	ONBOARDING_VIEWED: 'studio_onboarding_viewed',
 	ACCOUNT_JOURNEY_COMPLETED: 'studio_account_journey_completed',
+	INVITE_DIALOG_OPENED: 'studio_invite_dialog_opened',
+	// Copying the invite link or opening a share target, which the `method` prop tells apart.
+	INVITE_LINK_SHARED: 'studio_invite_link_shared',
 	SYNC_PULL: 'studio_sync_pull',
 	SYNC_PUSH: 'studio_sync_push',
 	SYNC_CONNECT: 'studio_sync_connect',
@@ -106,15 +109,13 @@ export interface TracksIdentity {
 
 export type TracksProps = Record< string, string | number | boolean | undefined >;
 
-// Which application an event came from: the Electron app, the browser UI served by `studio ui` on
-// the user's own computer, the UI served by `studio serve` on a Studio Cloud machine, a bare
-// terminal invocation, or an agent app running `studio mcp`. Orthogonal to `ui_version`, which
-// is the renderer chrome. See `docs/design-docs/analytics-tracks.md`.
+// Which application an event came from: the Electron app, the browser UI served by `studio ui`, a
+// bare terminal invocation, or an agent app running `studio mcp`. Orthogonal to `ui_version`,
+// which is the renderer chrome. See `docs/design-docs/analytics-tracks.md`.
 export const TRACKS_CHANNELS = [
 	'studio-ui',
 	'studio-cli',
 	'studio-browser',
-	'studio-cloud',
 	'studio-mcp',
 ] as const;
 export type TracksChannel = ( typeof TRACKS_CHANNELS )[ number ];

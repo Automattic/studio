@@ -19,6 +19,7 @@ export * from './circle-help-icon';
 export * from './circle-info-icon';
 export * from './circle-stop-icon';
 export * from './circle-x-icon';
+export * from './clock-alert-icon';
 export * from './clock-icon';
 export * from './cloud-download-icon';
 export * from './cloud-icon';

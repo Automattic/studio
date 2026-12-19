@@ -2,7 +2,6 @@ import {
 	getProvider,
 	getProviderSites,
 	SITES_PROVIDER_IDS,
-	type ProviderSites,
 	type SitesProviderId,
 } from '@studio/providers';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,6 +14,7 @@ import {
 	REMOTE_SITES_QUERY_KEY,
 } from '@/data/queries/user-scoped-query-keys';
 import type { Connector, RemoteSiteConnection } from '@/data/core';
+import type { AccountSite } from '@studio/common/lib/remote-sites';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
 
 export const remoteSitesQueryKey = ( provider: SitesProviderId, localSiteId?: string ) =>
@@ -34,25 +34,25 @@ export function accountSitesQuery< Id extends SitesProviderId >(
 ) {
 	return {
 		queryKey: accountSitesQueryKey( provider ),
-		queryFn: async () => ( await connector.listAccountSites( provider ) ) as ProviderSites[ Id ][],
+		queryFn: async () => ( await connector.listAccountSites( provider ) ) as AccountSite< Id >[],
 		staleTime: 5 * 60 * 1000,
 	};
 }
 
-function allRemoteConnectionsQuery( connector: Connector, provider: SitesProviderId ) {
+export function allRemoteConnectionsQuery( connector: Connector, provider: SitesProviderId ) {
 	return {
 		queryKey: remoteSitesQueryKey( provider ),
 		queryFn: () => connector.getRemoteSites( provider ),
 	};
 }
 
-function excludeConnectedSites< Site extends ProviderSites[ SitesProviderId ] >(
+function pickableSites< Site extends AccountSite >(
 	sites: Site[] | undefined,
 	connections: RemoteSiteConnection< SitesProviderId >[] | undefined
 ) {
 	if ( ! sites ) return undefined;
 	const connectedIds = new Set( ( connections ?? [] ).map( ( site ) => site.id ) );
-	return sites.filter( ( site ) => ! connectedIds.has( site.id ) );
+	return sites.filter( ( site ) => ! site.preview && ! connectedIds.has( site.id ) );
 }
 
 // The providers this app publishes to or pulls from, leaving out those whose sites only the user's
@@ -147,7 +147,7 @@ export function usePickableSitesByProvider( providers: SitesProviderId[] ) {
 			provider,
 			data:
 				account.isSuccess && connected.isSuccess
-					? excludeConnectedSites( account.data, connected.data ) ?? []
+					? pickableSites( account.data, connected.data ) ?? []
 					: [],
 			isLoading: account.isLoading || connected.isLoading,
 			isFetching: account.isFetching || connected.isFetching,

@@ -115,7 +115,7 @@ describe( 'FeedbackDialog', () => {
 		);
 		await screen.findByRole( 'textbox', { name: 'Message' } );
 		expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-			true,
+			false,
 			'settings',
 			expect.objectContaining( { account_choice: 'browser' } )
 		);

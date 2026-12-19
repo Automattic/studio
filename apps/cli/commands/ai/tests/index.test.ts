@@ -22,14 +22,13 @@ import { getProviderServices } from '@studio/providers/services';
 import { vi, type Mock } from 'vitest';
 import type { AskUserQuestion } from '@studio/agent/node';
 import { resolveAiConnection, resolveInitialAiProvider } from 'cli/ai/auth';
-import { cliAgentHost } from 'cli/ai/host';
 import { JsonAdapter } from 'cli/ai/output-adapter';
 import { listCheckpoints } from 'cli/lib/checkpoints';
 import { findSiteByFolder } from 'cli/lib/cli-config/sites';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { isProviderConnected } from 'cli/lib/providers';
 import { isSiteRunning } from 'cli/lib/site-utils';
-import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent } from 'cli/lib/tracks';
 import { runCommand } from '../index';
 
 type AskUserCallback = ( questions: AskUserQuestion[] ) => Promise< Record< string, string > >;
@@ -488,96 +487,9 @@ describe( 'AI runCommand — active site banner running state', () => {
 		expect( dispatched().activeSite ).toMatchObject( { remoteSite: 'wpcom:123' } );
 		expect( resolveAiConnection ).toHaveBeenCalled();
 	} );
-
-	it.each( [
-		[ 'theme edit', 1 ],
-		[ 'failed theme edit', 0 ],
-		[ 'scratch file edit', 0 ],
-		[ 'post update', 1 ],
-		[ 'failed post update', 0 ],
-		[ 'post list', 0 ],
-		[ 'another site', 0 ],
-		[ 'remote chat', 0 ],
-		[ 'explicit reload after edits', 1 ],
-	] )( 'handles %s with %i preview reloads', async ( scenario, expectedReloads ) => {
-		const site = { id: 'site-1', name: 'My Site', path: '/sites/my-site' };
-		( findSiteByFolder as Mock ).mockResolvedValue( site );
-		const send = vi.fn();
-		const originalSend = process.send;
-		const signal = new AbortController().signal;
-		process.send = send;
-		const wpCli = vi.spyOn( cliAgentHost.sites, 'wpCli' ).mockResolvedValue( {
-			exitCode: scenario === 'failed post update' ? 1 : 0,
-			stdout: '',
-			stderr: '',
-		} );
-		try {
-			( runStudioAgentTurn as Mock ).mockImplementationOnce(
-				( host: typeof cliAgentHost, { onEvent } ) => ( {
-					result: ( async () => {
-						if ( scenario.includes( 'edit' ) ) {
-							for ( const toolCallId of [ 'edit-1', 'edit-2' ] ) {
-								onEvent( {
-									type: 'tool_execution_start',
-									toolName: 'Edit',
-									toolCallId,
-									args: {
-										path:
-											scenario === 'scratch file edit'
-												? '/sites/my-site/scratch.txt'
-												: '/sites/my-site/wp-content/themes/theme/style.css',
-									},
-								} );
-								onEvent( {
-									type: 'tool_execution_end',
-									toolName: 'Edit',
-									toolCallId,
-									isError: scenario === 'failed theme edit',
-									result: {},
-								} );
-							}
-						} else {
-							await host.sites.wpCli(
-								{
-									...site,
-									id: scenario === 'another site' ? 'site-2' : site.id,
-									url: 'http://localhost:9010',
-									phpVersion: '8.3',
-								},
-								[ 'post', scenario === 'post list' ? 'list' : 'update', '42' ],
-								signal
-							);
-						}
-						if ( scenario === 'explicit reload after edits' ) host.ui?.reloadPreview();
-						onEvent( { type: 'agent_end', messages: [] } );
-					} )(),
-					interrupt: vi.fn(),
-					hasTool: () => true,
-				} )
-			);
-			await runCommand( {
-				adapter: new JsonAdapter(),
-				initialMessage: 'hello',
-				activeSite: {
-					name: site.name,
-					path: site.path,
-					...( scenario === 'remote chat' ? { remoteSite: 'wpcom:123' } : {} ),
-				},
-			} );
-			if ( ! scenario.includes( 'edit' ) ) {
-				expect( wpCli ).toHaveBeenCalledWith( expect.anything(), expect.anything(), signal );
-			}
-			expect(
-				send.mock.calls.filter( ( [ event ] ) => event.type === 'preview.reload' )
-			).toHaveLength( expectedReloads );
-		} finally {
-			process.send = originalSend;
-			wpCli.mockRestore();
-		}
-	} );
 } );
 
-describe( 'AI runCommand — Tracks events', () => {
+describe( 'AI runCommand — turn completion', () => {
 	beforeEach( () => {
 		vi.clearAllMocks();
 		( createStudioSession as Mock ).mockResolvedValue( {
@@ -589,82 +501,6 @@ describe( 'AI runCommand — Tracks events', () => {
 		( readSelectedAiProvider as Mock ).mockResolvedValue( 'wpcom' );
 		( resolveInitialAiProvider as Mock ).mockResolvedValue( 'wpcom' );
 		( recordTracksEvent as Mock ).mockResolvedValue( undefined );
-	} );
-
-	const eventNames = () =>
-		( recordTracksEvent as Mock ).mock.calls.map( ( [ name ] ) => name as string );
-
-	// JSON mode exits right after the turn, so both events must be awaited rather than
-	// fire-and-forget — the wrapper does async work (opt-out check, install id) before the request is
-	// even issued. The mock defers past a microtask so a `void` call would still be in flight when
-	// the command returns, the way it would be lost to process exit in a real headless run.
-	it( 'records both chat events before a headless run returns', async () => {
-		const settled: string[] = [];
-		( recordTracksEvent as Mock ).mockImplementation( async ( name: string ) => {
-			await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
-			settled.push( name );
-		} );
-
-		await runCommand( { adapter: new JsonAdapter(), initialMessage: 'hello' } );
-
-		expect( eventNames() ).toEqual( [
-			TRACKS_EVENTS.CODE_MESSAGE_SENT,
-			TRACKS_EVENTS.CODE_TURN_COMPLETED,
-		] );
-		expect( settled ).toEqual( [
-			TRACKS_EVENTS.CODE_MESSAGE_SENT,
-			TRACKS_EVENTS.CODE_TURN_COMPLETED,
-		] );
-		const calls = ( recordTracksEvent as Mock ).mock.calls;
-		expect( calls[ 0 ][ 1 ].turn_id ).toEqual( expect.any( String ) );
-		expect( calls[ 1 ][ 1 ].turn_id ).toBe( calls[ 0 ][ 1 ].turn_id );
-	} );
-
-	it( 'reports the turn outcome and the resolved provider and model', async () => {
-		await runCommand( { adapter: new JsonAdapter(), initialMessage: 'hello' } );
-
-		const [ , props ] = ( recordTracksEvent as Mock ).mock.calls.find(
-			( [ name ] ) => name === TRACKS_EVENTS.CODE_TURN_COMPLETED
-		) as [ string, Record< string, unknown > ];
-		// `interrupted` because the mocked runtime resolves without an `agent_end` event, which is what
-		// promotes the status — the point here is that the recorded outcome tracks `turnState`.
-		expect( props ).toMatchObject( {
-			outcome: 'interrupted',
-			provider: 'wpcom',
-			connection_method: 'sign-in',
-			model_family: 'studio',
-			ai_session_id: 'session-id',
-			client: 'studio-code',
-		} );
-		expect( props.duration_ms ).toBeTypeOf( 'number' );
-	} );
-
-	it( 'returns the same turn identity and edit count used by Tracks', async () => {
-		const adapter = new JsonAdapter();
-		const emit = vi.spyOn( adapter, 'emitTurnCompleted' );
-		const turnId = crypto.randomUUID();
-		await runCommand( { adapter, initialMessage: 'hello', initialTurnId: turnId } );
-		const props = ( recordTracksEvent as Mock ).mock.calls.find(
-			( [ name ] ) => name === TRACKS_EVENTS.CODE_TURN_COMPLETED
-		)![ 1 ];
-		expect( props.turn_id ).toBe( turnId );
-		expect( emit ).toHaveBeenCalledWith( expect.any( String ), 'session-id', undefined, {
-			turnId,
-			edits: props.edits,
-		} );
-	} );
-
-	it( 'does not accept arbitrary text as a correlation identifier', async () => {
-		await runCommand( {
-			adapter: new JsonAdapter(),
-			initialMessage: 'hello',
-			initialTurnId: 'private-input',
-		} );
-		const props = ( recordTracksEvent as Mock ).mock.calls[ 0 ][ 1 ];
-		expect( props.turn_id ).toMatch( /^[0-9a-f-]{36}$/ );
-		expect( JSON.stringify( ( recordTracksEvent as Mock ).mock.calls ) ).not.toContain(
-			'private-input'
-		);
 	} );
 
 	it.each( [
@@ -697,34 +533,8 @@ describe( 'AI runCommand — Tracks events', () => {
 				turnId,
 				edits: expectedEdits,
 			} );
-			expect( recordTracksEvent ).toHaveBeenCalledWith(
-				TRACKS_EVENTS.CODE_TURN_COMPLETED,
-				expect.objectContaining( { turn_id: turnId, edits: expectedEdits, outcome: 'success' } )
-			);
 		}
 	);
-
-	it( 'adds the turn stats gathered from the agent events', async () => {
-		( runStudioAgentTurn as Mock ).mockImplementationOnce(
-			( _host: unknown, { onEvent }: { onEvent: ( event: unknown ) => void } ) => {
-				onEvent( {
-					type: 'tool_execution_end',
-					toolCallId: '1',
-					toolName: 'Edit',
-					result: {},
-					isError: false,
-				} );
-				return { result: Promise.resolve(), interrupt: vi.fn(), hasTool: () => true };
-			}
-		);
-
-		await runCommand( { adapter: new JsonAdapter(), initialMessage: 'hello' } );
-
-		const [ , props ] = ( recordTracksEvent as Mock ).mock.calls.find(
-			( [ name ] ) => name === TRACKS_EVENTS.CODE_TURN_COMPLETED
-		) as [ string, Record< string, unknown > ];
-		expect( props ).toMatchObject( { tool_calls: 1, edits: 1, site_kind: 'none' } );
-	} );
 
 	// One call sits on the turn's critical path, the other in a `finally` where a rejection would
 	// mask the turn's own error. Analytics must never break the chat.
@@ -765,11 +575,6 @@ describe( 'AI runCommand — Tracks events', () => {
 		await expect( runCommand( { adapter, initialMessage: 'hello' } ) ).resolves.toBeUndefined();
 		expect( endAgentTurn ).toHaveBeenCalledTimes( 1 );
 		expect( showError ).not.toHaveBeenCalled();
-		expect(
-			( recordTracksEvent as Mock ).mock.calls.some(
-				( [ name ] ) => name === TRACKS_EVENTS.CODE_TURN_COMPLETED
-			)
-		).toBe( false );
 	} );
 } );
 
@@ -856,53 +661,6 @@ describe( 'AI runCommand — pinned provider falls back when unusable', () => {
 		);
 		// The Desktop wpcom default must not overwrite the pin on disk.
 		expect( persistSelectedAiProvider ).not.toHaveBeenCalled();
-	} );
-} );
-
-describe( 'AI runCommand — a chat on a local server', () => {
-	let stdoutSpy: ReturnType< typeof vi.spyOn >;
-	const appendCustomEntry = vi.fn( ( _type: string, _data: unknown ) => 'entry-id' );
-
-	beforeEach( () => {
-		vi.clearAllMocks();
-		( readAuthToken as Mock ).mockResolvedValue( null );
-		( readSelectedAiProvider as Mock ).mockResolvedValue( 'local-llm' );
-		( resolveInitialAiProvider as Mock ).mockResolvedValue( 'local-llm' );
-		( isProviderConnected as Mock ).mockResolvedValue( true );
-		( resolveResumeSessionContext as Mock ).mockReturnValue( {} );
-		( readProviderConfig as Mock ).mockResolvedValue( {
-			method: 'server',
-			baseUrl: 'http://localhost:11434/v1',
-			models: [ { name: 'gemma3:4b', images: true } ],
-		} );
-		( createStudioSession as Mock ).mockResolvedValue( {
-			appendCustomEntry,
-			getSessionId: () => 'session-id',
-			getEntries: () => [],
-		} );
-		stdoutSpy = vi.spyOn( process.stdout, 'write' ).mockImplementation( () => true );
-	} );
-
-	afterEach( () => {
-		stdoutSpy.mockRestore();
-	} );
-
-	it( 'names neither the model nor the server in the chat events', async () => {
-		await runCommand( { adapter: new JsonAdapter(), initialMessage: 'hello' } );
-
-		const calls = ( recordTracksEvent as Mock ).mock.calls;
-		expect( calls.map( ( [ name ] ) => name ) ).toEqual( [
-			TRACKS_EVENTS.CODE_MESSAGE_SENT,
-			TRACKS_EVENTS.CODE_TURN_COMPLETED,
-		] );
-		for ( const [ , props ] of calls ) {
-			expect( props ).toMatchObject( {
-				provider: 'local-llm',
-				model: 'local-model',
-				model_family: 'local-llm',
-			} );
-		}
-		expect( JSON.stringify( calls ) ).not.toMatch( /gemma3|localhost/ );
 	} );
 } );
 

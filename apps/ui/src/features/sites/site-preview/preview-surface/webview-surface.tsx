@@ -15,10 +15,16 @@ import {
 	type BrowserNavigationState,
 } from '@/features/sites/site-preview/browser-state';
 import { getEmbeddedFontData } from '@studio/ds/theme';
-import { buildClearSelectionScript, buildInspectorCommandScript } from './inspector-command';
+import { toSurfaceAnchor } from '../use-preview-annotations';
+import {
+	buildPickAtScript,
+	buildClearSelectionScript,
+	buildInspectorCommandScript,
+} from './inspector-command';
 import styles from './style.module.css';
 import {
 	ERR_ABORTED,
+	subscribePreviewAction,
 	getPreviewIpc,
 	getWebviewContentsId,
 	isOffOriginRedirect,
@@ -54,6 +60,7 @@ interface WebviewSurfaceProps {
 	// Whether to inject the annotation inspector into the guest page. Off for
 	// phpMyAdmin, which can't be annotated.
 	inspector?: boolean;
+	onAnnotate?: () => boolean;
 }
 
 /**
@@ -78,6 +85,7 @@ export function WebviewSurface( {
 	onAdminBarVisibilityChange,
 	onLoad,
 	inspector = true,
+	onAnnotate,
 }: WebviewSurfaceProps ) {
 	const ref = useRef< HTMLElement | null >( null );
 	const [ ready, setReady ] = useState( false );
@@ -260,10 +268,7 @@ export function WebviewSurface( {
 				const box = webview.getBoundingClientRect();
 				const scaleX = webview.clientWidth ? box.width / webview.clientWidth : 1;
 				const scaleY = webview.clientHeight ? box.height / webview.clientHeight : 1;
-				parsed.anchor = {
-					left: box.left + parsed.anchor.left * scaleX,
-					top: box.top + parsed.anchor.top * scaleY,
-				};
+				parsed.anchor = toSurfaceAnchor( parsed.anchor, box, scaleX, scaleY );
 			}
 			onInspectorEventRef.current?.( parsed );
 		};
@@ -426,6 +431,26 @@ export function WebviewSurface( {
 			?.setWebviewColorScheme?.( getWebviewContentsId( webview ), colorScheme )
 			.catch( ( error ) => console.error( 'Failed to set preview appearance:', error ) );
 	}, [ colorScheme, documentVersion ] );
+
+	const annotationEnabled = !! onAnnotate && inspectorReady;
+	useEffect( () => {
+		const webview = ref.current as WebviewTag | null;
+		if ( ! documentVersion || ! webview ) return;
+		void getPreviewIpc()
+			?.setWebviewAnnotationEnabled?.( getWebviewContentsId( webview ), annotationEnabled )
+			.catch( () => undefined );
+	}, [ documentVersion, annotationEnabled ] );
+	useEffect( () => {
+		const webview = ref.current as WebviewTag | null;
+		if ( ! webview || ! inspectorReady || ! onAnnotate ) return;
+		const id = getWebviewContentsId( webview );
+		return subscribePreviewAction( ( _event, request ) => {
+			if ( request.action !== 'annotate' || request.guestId !== id || ! onAnnotate() ) return;
+			void webview
+				.executeJavaScript( buildPickAtScript( request.x, request.y ) )
+				.catch( () => undefined );
+		} );
+	}, [ inspectorReady, onAnnotate ] );
 
 	// Mirrors the notes into the page, in the theme's accent.
 	const appColorScheme = useColorScheme();

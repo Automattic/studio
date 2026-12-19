@@ -44,7 +44,6 @@ const SITE_CREATED_NOTICE_DELAY_MS = 320;
 // component that created it, so a remounted screen would report "idle" while
 // the work is still running. Counting the mutation cache instead is the same
 // trick `useIsSiteStarting` uses.
-const COPY_SITE_MUTATION_KEY = [ 'copySite' ] as const;
 export const EXPORT_FULL_SITE_MUTATION_KEY = [ 'exportFullSite' ] as const;
 export const EXPORT_DATABASE_MUTATION_KEY = [ 'exportDatabase' ] as const;
 
@@ -64,10 +63,7 @@ export function useSites() {
 		queryKey: SITES_QUERY_KEY,
 		queryFn: () => fetchSites( connector, queryClient ),
 		// Also catches running states that changed without a site event (e.g. a daemon crash).
-		// Only while the window has focus: a remote server that sleeps when idle counts each
-		// request as use, so a tab left open in the background would keep it awake. Focusing the
-		// window again refetches anyway.
-		refetchInterval: () => ( document.hasFocus() ? 5 * 60 * 1000 : false ),
+		refetchInterval: 2 * 60 * 1000,
 		// The sidebar mounts another reader once the list stops loading: a failed
 		// list refetched on each new mount would go back to loading, unmount that
 		// reader, fail again and repeat forever.
@@ -136,9 +132,6 @@ export function useCopySite() {
 	const queryClient = useQueryClient();
 	const openSite = useOpenSite();
 	return useMutation( {
-		// Keyed so `useSiteOperation` can spot an in-flight copy. Duplication is
-		// the one kind no CLI command records — see `SITE_OPERATIONS`.
-		mutationKey: COPY_SITE_MUTATION_KEY,
 		mutationFn: ( sourceSiteId: string ) => connector.copySite( sourceSiteId ),
 		onMutate: ( sourceSiteId ) =>
 			toast.processing( __( 'Duplicating site…' ), {
@@ -301,7 +294,7 @@ export function useStartSite() {
 }
 
 // A click can arrive before the start command has claimed the site. Wait for
-// its acknowledgement, or for the start to settle on an older server.
+// its acknowledgement, or for the start to settle.
 function waitForStartToAcceptStop( client: QueryClient, id: string ): Promise< void > {
 	const ready = () =>
 		! isSiteMutating( client, START_SITE_MUTATION_KEY, id ) ||
@@ -530,17 +523,12 @@ export function useIsSiteStopping( siteId: string | undefined ): boolean {
 }
 
 /**
- * The operation currently holding the site, or null. Mostly read from the site
- * record the CLI writes, so it covers work the agent or another Studio window
- * started — not just this client's own mutations.
- *
- * Duplication is the exception: no CLI command performs it, so it's read from
- * the in-flight mutation. That only sees this window, which is enough because
- * a duplicate can't originate anywhere else.
+ * The operation currently holding the site, or null. Read from the site record
+ * the CLI writes, so it covers work the agent or another Studio window started,
+ * not just this client's own mutations.
  */
 export function useSiteOperation( site: SiteDetails | undefined ): SiteOperationKind | null {
-	const isDuplicating = useIsSiteMutating( site?.id, COPY_SITE_MUTATION_KEY );
-	return site?.operation?.kind ?? ( isDuplicating ? 'duplicate' : null );
+	return site?.operation?.kind ?? null;
 }
 
 /**

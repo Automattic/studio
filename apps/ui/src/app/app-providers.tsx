@@ -12,12 +12,12 @@ import { useColorScheme } from '@/data/host/use-color-scheme';
 import { PreviewTabsProvider } from '@/data/preview-tabs';
 import { useSyncAppUpdateStatus } from '@/data/queries/use-app-update';
 import { useAuthChangeToasts, useSyncAuthUserWithEvents } from '@/data/queries/use-auth-user';
+import { useUntrustedCertificateWarning } from '@/data/queries/use-certificate-trust';
 import { useAutoStartSites, useSyncSitesWithEvents } from '@/data/queries/use-sites';
 import { useSyncSnapshotsWithEvents } from '@/data/queries/use-snapshots';
-import { useSyncActivityEvents } from '@/data/queries/use-sync-site';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { SidebarViewProvider } from '@/data/use-sidebar-view';
-import { useSyncConnectSiteListener } from '@/features/sync';
+import { SyncAutoPush, useSyncConnectSiteListener } from '@/features/sync';
 import type { Connector } from '@/data/core';
 import type { QueryClient } from '@tanstack/react-query';
 import type { PropsWithChildren } from 'react';
@@ -30,13 +30,13 @@ interface AppProvidersProps extends PropsWithChildren {
 function SiteEventsBridge() {
 	useSyncSitesWithEvents();
 	useSyncSnapshotsWithEvents();
-	useSyncActivityEvents();
 	useSyncAuthUserWithEvents();
-	useSyncConnectSiteListener();
+	const autoPush = useSyncConnectSiteListener();
 	useAutoStartSites();
 	useSyncAppUpdateStatus();
 	useAuthChangeToasts();
-	return null;
+	useUntrustedCertificateWarning();
+	return autoPush ? <SyncAutoPush request={ autoPush } /> : null;
 }
 
 // Themes the app from the resolved color scheme and the appearance tint. Lives

@@ -243,15 +243,30 @@ export function getNativePhpIniContents( phpVersion: SupportedPHPVersion ): stri
 // of the bundled binary — parent or child — loads the same config. Writes go
 // through `atomically` so concurrent Studio processes (e.g. a CLI invocation
 // while the daemon is already running) can't expose PHP to a half-written
-// config.
+// config. A file that already has the right contents is left alone: every
+// `studio wp` call gets here, and a rewrite fails where the directory can't be
+// written to at that moment (an agent's sandbox, antivirus holding the folder).
 export async function ensureNativePhpIniFiles( phpVersion: SupportedPHPVersion ): Promise< void > {
 	const binDir = getPhpBinaryDir( phpVersion );
-	await writeFile( path.join( binDir, CA_BUNDLE_FILENAME ), rootCertificates.join( os.EOL ), {
-		encoding: 'utf8',
-	} );
-	await writeFile( getNativePhpIniPath( phpVersion ), getNativePhpIniContents( phpVersion ), {
-		encoding: 'utf8',
-	} );
+	await writeFileIfChanged(
+		path.join( binDir, CA_BUNDLE_FILENAME ),
+		rootCertificates.join( os.EOL )
+	);
+	await writeFileIfChanged(
+		getNativePhpIniPath( phpVersion ),
+		getNativePhpIniContents( phpVersion )
+	);
+}
+
+async function writeFileIfChanged( filePath: string, contents: string ): Promise< void > {
+	try {
+		if ( ( await fs.promises.readFile( filePath, 'utf8' ) ) === contents ) {
+			return;
+		}
+	} catch {
+		// Missing or unreadable: write it.
+	}
+	await writeFile( filePath, contents, { encoding: 'utf8' } );
 }
 
 function getXdebugFilename(): string {

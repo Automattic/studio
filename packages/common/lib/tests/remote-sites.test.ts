@@ -8,6 +8,7 @@ import {
 	recordRemoteSitePublish,
 	forgetRemoteSite,
 	getRemoteSites,
+	hasSignedOutConnections,
 	rememberRemoteSite,
 	removeRemoteSite,
 	saveRemoteSite,
@@ -104,6 +105,13 @@ it( 'lists only the signed-in account’s WordPress.com connections', async () =
 		delete providers.configs.wpcom;
 	} );
 	expect( await getRemoteSites( 'wpcom' ) ).toEqual( [] );
+	expect( await hasSignedOutConnections( 'wpcom', 'local-a' ) ).toBe( true );
+} );
+
+it( 'reports signed-out connections only when no account is signed in', async () => {
+	expect( await hasSignedOutConnections( 'wpcom', 'local-a' ) ).toBe( false );
+	await rememberRemoteSite( 'wpcom', 'local-a', listedSite );
+	expect( await hasSignedOutConnections( 'wpcom', 'local-a' ) ).toBe( false );
 } );
 
 it( 'keeps the Spaces a site publishes to, and forgets them', async () => {
@@ -244,6 +252,37 @@ const ssh = { id: 'ssh', sites: { list: async () => [] } } as unknown as Paramet
 	typeof listAccountSites
 >[ 0 ];
 
+it( 'keeps the full account picker and scopes sidebar choices to each signed-in user', async () => {
+	const wpcom = {
+		id: 'wpcom',
+		sites: { list: async () => [ listedSite, { ...listedSite, id: 2 } ] },
+	} as unknown as typeof ssh;
+	const sidebar = async () => ( await listAccountSites( wpcom ) ).map( ( site ) => site.inSidebar );
+
+	await connectPublishingSite( 'wpcom', 'local-a', listedSite );
+	expect( await sidebar() ).toEqual( [ false, false ] );
+	await saveRemoteSite( 'wpcom', listedSite );
+	await saveRemoteSite( 'wpcom', listedSite );
+	expect( ( await readConfig() ).remoteSites ).toHaveLength( 1 );
+	expect( await sidebar() ).toEqual( [ true, false ] );
+
+	await updateConfig( ( { providers } ) => {
+		providers.configs.wpcom = signIn( 8 );
+	} );
+	expect( await sidebar() ).toEqual( [ false, false ] );
+	await saveRemoteSite( 'wpcom', listedSite );
+	await removeRemoteSite( 'wpcom', listedSite.id );
+	expect( await sidebar() ).toEqual( [ false, false ] );
+
+	await updateConfig( ( { providers } ) => {
+		providers.configs.wpcom = signIn( 7 );
+	} );
+	expect( await sidebar() ).toEqual( [ true, false ] );
+	await removeRemoteSite( 'wpcom', listedSite.id );
+	expect( await sidebar() ).toEqual( [ false, false ] );
+	expect( await getRemoteSites( 'wpcom', 'local-a' ) ).toHaveLength( 1 );
+} );
+
 it( 'lists only the servers kept in live mode, and leaves connections when one is removed', async () => {
 	await connectPublishingSite( 'ssh', 'local-a', server );
 	expect( await listAccountSites( ssh ) ).toEqual( [] );
@@ -264,8 +303,93 @@ it( 'opens a site a local site is connected to, by its ID or its URL', async () 
 	await openLiveSite( provider, server.id );
 	await openLiveSite( provider, 'HTTPS://server.example.com/' );
 	expect( openLive ).toHaveBeenCalledTimes( 2 );
-	expect( openLive ).toHaveBeenLastCalledWith( undefined, expect.objectContaining( server ) );
+	expect( openLive ).toHaveBeenLastCalledWith(
+		undefined,
+		expect.objectContaining( server ),
+		undefined
+	);
 	await expect( openLiveSite( provider, 'other.example.com' ) ).rejects.toThrow(
 		'Studio has no SSH site other.example.com.'
 	);
+} );
+
+it( 'falls back to the account’s site list when a connected site can’t be opened', async () => {
+	const fresh = { ...server, name: 'Fresh' };
+	const list = vi.fn( async () => [ fresh ] );
+	const openLive = vi.fn( async ( _config: unknown, site: { name: string } ) =>
+		site.name === 'Fresh' ? ( { close: async () => {} } as never ) : undefined
+	);
+	const provider = { id: 'ssh', sites: { list, openLive } } as unknown as typeof ssh;
+	await connectPublishingSite( 'ssh', 'local-a', server );
+	expect( await openLiveSite( provider, server.id ) ).toBeDefined();
+	expect( list ).toHaveBeenCalledTimes( 1 );
+	expect( openLive ).toHaveBeenLastCalledWith(
+		undefined,
+		expect.objectContaining( fresh ),
+		undefined
+	);
+	// The connection keeps the fresh record, which the next turn opens without the list.
+	await openLiveSite( provider, server.id );
+	expect( list ).toHaveBeenCalledTimes( 1 );
+} );
+
+it( 'shows active cloud previews once and remembers removal per WordPress.com account', async () => {
+	const list = vi.fn().mockResolvedValue( [
+		{ id: 1, originId: 'cloud:abc', expiresAt: Date.now() + 86400000 },
+		{ id: 2, originId: 'local-a', expiresAt: Date.now() + 86400000 },
+		{ id: 3, originId: 'cloud:expired', expiresAt: 1 },
+		{ id: 5, originId: 'cloud:missing' },
+	] );
+	const wpcom = {
+		id: 'wpcom',
+		sites: {
+			list: async () => [ 1, 2, 3, 4 ].map( ( id ) => ( { ...listedSite, id } ) ),
+			previews: { list },
+		},
+	} as unknown as typeof ssh;
+	const visible = async () =>
+		( await listAccountSites( wpcom ) )
+			.filter( ( site ) => site.inSidebar )
+			.map( ( site ) => site.id );
+	expect( await visible() ).toEqual( [ 1 ] );
+	const account = await listAccountSites( wpcom );
+	expect( account[ 1 ] ).toMatchObject( {
+		inSidebar: false,
+		preview: { expired: false, expiresAt: expect.any( Number ) },
+	} );
+	expect( account[ 2 ].preview?.expired ).toBe( true );
+	expect( account[ 3 ].preview ).toBeUndefined();
+	expect( ( await readConfig() ).remoteSites ).toEqual( [] );
+	await removeRemoteSite( 'wpcom', 1 );
+	expect( await visible() ).toEqual( [] );
+	await updateConfig( ( { providers } ) => {
+		providers.configs.wpcom = signIn( 8 );
+	} );
+	expect( await visible() ).toEqual( [ 1 ] );
+	await updateConfig( ( { providers } ) => {
+		providers.configs.wpcom = signIn( 7 );
+	} );
+	expect( await visible() ).toEqual( [] );
+	await saveRemoteSite( 'wpcom', listedSite );
+	expect( await visible() ).toEqual( [ 1 ] );
+	const expiresAt = Date.now() + 86400000;
+	await updateConfig( ( { snapshots } ) => {
+		for ( const userId of [ 7, 8 ] )
+			snapshots.push( {
+				userId,
+				date: Date.now(),
+				localSiteId: 'local-a',
+				atomicSiteId: userId - 5,
+				url: 'site' + userId + '.example',
+				expiresAt,
+			} );
+	} );
+	list.mockRejectedValueOnce( new Error( 'Previews unavailable' ) );
+	const fallback = await listAccountSites( wpcom );
+	expect( fallback[ 0 ].inSidebar ).toBe( true );
+	expect( fallback[ 1 ] ).toMatchObject( {
+		inSidebar: false,
+		preview: { expiresAt, expired: false },
+	} );
+	expect( fallback[ 2 ].preview ).toBeUndefined();
 } );

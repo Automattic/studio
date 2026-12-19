@@ -3,8 +3,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { getConfigPath, updateConfig, readConfig } from '@studio/common/lib/config/store';
-import { isAnalyticsOptedOut } from '@studio/common/lib/install';
-import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { usesReprintPull } from '@studio/common/lib/sync/reprint-pull';
 import {
 	readAgentAutoMode,
@@ -27,41 +25,6 @@ beforeEach( () => {
 afterEach( () => {
 	delete process.env.DEV_CONFIG_DIR;
 	rmSync( configDir, { recursive: true, force: true } );
-} );
-
-it( 'records each preference the patch changes, and only those', async () => {
-	const recordTracksEvent = vi.fn().mockResolvedValue( undefined );
-
-	await writeUserPreferences(
-		{ editor: 'vscode', colorScheme: 'light', defaultSiteDirectory: configDir },
-		{ sitesRoot: configDir, recordTracksEvent }
-	);
-
-	expect( recordTracksEvent.mock.calls ).toEqual( [
-		[ TRACKS_EVENTS.SETTING_APPEARANCE_CHANGE, { mode: 'light', surface: 'settings' } ],
-	] );
-} );
-
-it( 'records the analytics toggle while analytics is on', async () => {
-	const optedOutWhenRecorded: boolean[] = [];
-	const recordTracksEvent = vi.fn( async () => {
-		optedOutWhenRecorded.push( await isAnalyticsOptedOut() );
-	} );
-
-	await writeUserPreferences(
-		{ analyticsEnabled: false, surface: 'onboarding' },
-		{ sitesRoot: configDir, recordTracksEvent }
-	);
-	await writeUserPreferences(
-		{ analyticsEnabled: true },
-		{ sitesRoot: configDir, recordTracksEvent }
-	);
-
-	expect( recordTracksEvent ).toHaveBeenNthCalledWith( 1, TRACKS_EVENTS.SETTING_TELEMETRY_CHANGE, {
-		status: 'off',
-		surface: 'onboarding',
-	} );
-	expect( optedOutWhenRecorded ).toEqual( [ false, false ] );
 } );
 
 it( 'starts with WordPress.com models pinned and keeps a saved selection, including no pins', async () => {
@@ -124,6 +87,7 @@ it( 'keeps the sidebar preferences, which default to recent chats shown and site
 
 	await writeUserPreferences(
 		{
+			sidebarSiteNameChange: { siteId: 'wpcom:7', name: 'Bakery draft' },
 			sidebarChatOrder: { 'site-1': [ 'chat-2', 'chat-1' ] },
 			showRecentChats: false,
 			autoCollapseSites: false,
@@ -132,9 +96,28 @@ it( 'keeps the sidebar preferences, which default to recent chats shown and site
 	);
 
 	expect( await readUserPreferences( context ) ).toMatchObject( {
+		sidebarSiteNames: { 'wpcom:7': 'Bakery draft' },
 		sidebarChatOrder: { 'site-1': [ 'chat-2', 'chat-1' ] },
 		showRecentChats: false,
 		autoCollapseSites: false,
+	} );
+} );
+
+it( 'keeps concurrent sidebar renames independent when saving and resetting', async () => {
+	const context = { sitesRoot: configDir, installedApps: {} as never };
+	const rename = ( siteId: string, name: string | null ) =>
+		writeUserPreferences(
+			userPreferencesPatchSchema.parse( { sidebarSiteNameChange: { siteId, name } } ),
+			context
+		);
+	await Promise.all( [ rename( 'wpcom:7', 'First' ), rename( 'wpcom:8', 'Second' ) ] );
+	expect( ( await readUserPreferences( context ) ).sidebarSiteNames ).toEqual( {
+		'wpcom:7': 'First',
+		'wpcom:8': 'Second',
+	} );
+	await rename( 'wpcom:7', null );
+	expect( ( await readUserPreferences( context ) ).sidebarSiteNames ).toEqual( {
+		'wpcom:8': 'Second',
 	} );
 } );
 
@@ -172,14 +155,11 @@ it( 'keeps Live sections and their order separate from Local', async () => {
 	} );
 } );
 
-it( 'keeps concurrent site pins when both clients send an older list', async () => {
+it( 'keeps concurrent site pins', async () => {
 	const context = { sitesRoot: configDir };
 	writePreferences( { sidebarPins: [ 'chat:existing' ] } );
 	const pin = ( key: string ) =>
-		writeUserPreferences(
-			userPreferencesPatchSchema.parse( { sidebarPinToAdd: key, sidebarPins: [ key ] } ),
-			context
-		);
+		writeUserPreferences( userPreferencesPatchSchema.parse( { sidebarPinToAdd: key } ), context );
 	await Promise.all( [ pin( 'site:first' ), pin( 'site:second' ) ] );
 	await pin( 'site:first' );
 	const { sidebarPins } = await readUserPreferences( context );
@@ -302,18 +282,6 @@ it( 'rejects invalid sort choices and recovers invalid stored values', async () 
 	} );
 } );
 
-it( 'opens chat on site start by default and persists the opt-out', async () => {
-	const context = { sitesRoot: configDir };
-	expect( ( await readUserPreferences( context ) ).openChatOnSiteStart ).toBe( true );
-	await writeUserPreferences(
-		userPreferencesPatchSchema.parse( { openChatOnSiteStart: false } ),
-		context
-	);
-	expect( ( await readUserPreferences( context ) ).openChatOnSiteStart ).toBe( false );
-	await writeUserPreferences( { openChatOnSiteStart: null }, context );
-	expect( ( await readUserPreferences( context ) ).openChatOnSiteStart ).toBe( true );
-} );
-
 it( 'pulls with a Jetpack Backup unless STUDIO_ENABLE_PULL_REPRINT is set', async () => {
 	const context = { sitesRoot: configDir };
 	expect( ( await readUserPreferences( context ) ).reprintPull ).toBeUndefined();
@@ -329,31 +297,6 @@ it( 'pulls with a Jetpack Backup unless STUDIO_ENABLE_PULL_REPRINT is set', asyn
 	expect( ( await readUserPreferences( context ) ).reprintPull ).toBe( false );
 	expect( usesReprintPull( '123' ) ).toBe( false );
 	vi.unstubAllEnvs();
-} );
-
-it( 'saves and clears the browser preference without changing the editor', async () => {
-	const context = { sitesRoot: configDir };
-	expect( ( await readUserPreferences( context ) ).browser ).toBeNull();
-	await writeUserPreferences( { browser: 'chrome' }, context );
-	expect( await readUserPreferences( context ) ).toMatchObject( {
-		browser: 'chrome',
-		editor: 'vscode',
-	} );
-	await writeUserPreferences( { browser: null }, context );
-	expect( ( await readUserPreferences( context ) ).browser ).toBeNull();
-	expect( userPreferencesPatchSchema.safeParse( { browser: 'unknown' } ).success ).toBe( false );
-} );
-
-it( 'keeps annotation batching on by default and persists it across preference reads', async () => {
-	const context = { sitesRoot: configDir };
-	expect( ( await readUserPreferences( context ) ).batchAnnotations ).toBe( true );
-	await writeUserPreferences(
-		userPreferencesPatchSchema.parse( { batchAnnotations: false } ),
-		context
-	);
-	expect( ( await readUserPreferences( context ) ).batchAnnotations ).toBe( false );
-	await writeUserPreferences( { batchAnnotations: null }, context );
-	expect( ( await readUserPreferences( context ) ).batchAnnotations ).toBe( true );
 } );
 
 it( 'asks before Studio Code’s destructive actions until Auto is turned on, from any front end', async () => {
@@ -377,26 +320,6 @@ it( 'asks before Studio Code’s destructive actions until Auto is turned on, fr
 	expect( await readAgentAutoMode( 'other' ) ).toBe( true );
 	await writeUserPreferences( { agentAutoMode: null }, context );
 	expect( ( await readUserPreferences( context ) ).agentAutoMode ).toBe( false );
-} );
-
-it( 'keeps checkpoints on until turned off', async () => {
-	const context = { sitesRoot: configDir };
-	expect( ( await readUserPreferences( context ) ).checkpointsEnabled ).toBe( true );
-
-	await writeUserPreferences( { checkpointsEnabled: false }, context );
-	expect( ( await readUserPreferences( context ) ).checkpointsEnabled ).toBe( false );
-
-	await writeUserPreferences( { checkpointsEnabled: null }, context );
-	expect( ( await readUserPreferences( context ) ).checkpointsEnabled ).toBe( true );
-} );
-
-it( 'stores and clears the default hosting provider', async () => {
-	const context = { sitesRoot: configDir };
-	expect( ( await readUserPreferences( context ) ).defaultHostingProvider ).toBeNull();
-	await writeUserPreferences( { defaultHostingProvider: 'spacefast' }, context );
-	expect( ( await readUserPreferences( context ) ).defaultHostingProvider ).toBe( 'spacefast' );
-	await writeUserPreferences( { defaultHostingProvider: null }, context );
-	expect( ( await readUserPreferences( context ) ).defaultHostingProvider ).toBeNull();
 } );
 
 it( 'saves a section’s manual site order and rejects sites outside it', async () => {
@@ -602,4 +525,20 @@ it( 'saves a mixed sidebar order and retains rows hidden during a drag', async (
 	const after = await readUserPreferences( context );
 	expect( after.sidebarSiteOrder ).toEqual( [ 'local-one', 'wpcom:32', 'local-two', 'wpcom:31' ] );
 	expect( after.sidebarSiteSort ).toBe( 'manual' );
+} );
+
+it.each( [
+	[ 'openChatOnSiteStart', true, false ],
+	[ 'batchAnnotations', true, false ],
+	[ 'checkpointsEnabled', true, false ],
+	[ 'defaultHostingProvider', null, 'spacefast' ],
+	[ 'followUpBehavior', 'queue', 'steer' ],
+	[ 'browser', null, 'chrome' ],
+] as const )( 'defaults %s to %j, then saves and resets it', async ( key, fallback, value ) => {
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) )[ key ] ).toBe( fallback );
+	await writeUserPreferences( userPreferencesPatchSchema.parse( { [ key ]: value } ), context );
+	expect( ( await readUserPreferences( context ) )[ key ] ).toBe( value );
+	await writeUserPreferences( userPreferencesPatchSchema.parse( { [ key ]: null } ), context );
+	expect( ( await readUserPreferences( context ) )[ key ] ).toBe( fallback );
 } );

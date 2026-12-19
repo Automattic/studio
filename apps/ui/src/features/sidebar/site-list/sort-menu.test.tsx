@@ -17,6 +17,10 @@ const sites = [
 	makeSite( { id: 'a', name: 'Alpha', running: false } ),
 	makeSite( { id: 'b', name: 'Beta', running: true } ),
 ];
+const extraSites = ( prefix: string, count: number ) =>
+	Array.from( { length: count }, ( _, index ) =>
+		makeSite( { id: prefix + index, name: prefix + index } )
+	);
 const sessions = [ 'old', 'new' ].map( ( id, index ) => ( {
 	summary: makeSession( {
 		id,
@@ -66,7 +70,7 @@ it( 'sorts sites by confirmed running status and restores manual order through t
 			.getAllByRole( 'button' )
 			.filter( ( button ) => [ 'Alpha', 'Beta' ].includes( button.textContent ?? '' ) )
 			.map( ( button ) => button.textContent );
-	fireEvent.click( group.getByRole( 'button', { name: 'Options for Sites' } ) );
+	fireEvent.click( group.getByRole( 'button', { name: 'Site list options' } ) );
 	fireEvent.click( screen.getByRole( 'menuitem', { name: 'Sort sites by' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'Status' } ) );
 	await waitFor( () => expect( labels() ).toEqual( [ 'Beta', 'Alpha' ] ) );
@@ -77,7 +81,7 @@ it( 'sorts sites by confirmed running status and restores manual order through t
 		);
 	} );
 	await waitFor( () => expect( labels() ).toEqual( [ 'Alpha', 'Beta' ] ) );
-	fireEvent.click( group.getByRole( 'button', { name: 'Options for Sites' } ) );
+	fireEvent.click( group.getByRole( 'button', { name: 'Site list options' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Sort sites by' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'Manual order' } ) );
 	await waitFor( () => expect( connector.state.preferences.sidebarSiteSort ).toBe( 'manual' ) );
@@ -96,7 +100,7 @@ it( 'changes nested chat sorting while preserving saved chat order and Recent', 
 			.getAllByRole( 'button', { name: /^(Older|Newer) chat$/ } )
 			.map( ( button ) => button.textContent );
 	await waitFor( () => expect( labels() ).toEqual( [ 'Older chat', 'Newer chat' ] ) );
-	fireEvent.click( screen.getByRole( 'button', { name: 'Options for Sites' } ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Site list options' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Sort chats by' } ) );
 	expect( await screen.findByRole( 'menuitemradio', { name: 'Manual order' } ) ).toBeChecked();
 	fireEvent.click( screen.getByRole( 'menuitemradio', { name: 'Last updated' } ) );
@@ -109,10 +113,23 @@ it( 'changes nested chat sorting while preserving saved chat order and Recent', 
 	).toEqual( [ 'Newer chat', 'Older chat' ] );
 } );
 
+it( 'hides search in a section with fewer than five sites', async () => {
+	const connector = createFakeConnector( {
+		sites: [ ...sites, ...extraSites( 'Local', 3 ) ],
+		preferences: { sidebarSections: [ { id: 'clients', name: 'Clients', siteIds: [ 'a' ] } ] },
+	} );
+	renderApp( { connector, path: '/sites/a' } );
+	await screen.findByRole( 'button', { name: 'Local2' } );
+	expect( screen.queryAllByRole( 'button', { name: /^Search sites/ } ) ).toHaveLength( 0 );
+} );
+
 it( 'sorts each section independently and scopes search to its members', async () => {
+	const clientsExtra = extraSites( 'Client', 3 );
 	const connector = createFakeConnector( {
 		sites: [
 			...sites,
+			...clientsExtra,
+			...extraSites( 'Main', 3 ),
 			makeSite( { id: 'c', name: 'Acorn', running: false } ),
 			makeSite( { id: 'd', name: 'Birch', running: true } ),
 		],
@@ -121,7 +138,13 @@ it( 'sorts each section independently and scopes search to its members', async (
 			sidebarSiteSort: 'status',
 			sidebarChatSort: 'updated',
 			sidebarChatOrder: { a: [ 'old', 'new' ] },
-			sidebarSections: [ { id: 'clients', name: 'Clients', siteIds: [ 'a', 'b' ] } ],
+			sidebarSections: [
+				{
+					id: 'clients',
+					name: 'Clients',
+					siteIds: [ 'a', 'b', ...clientsExtra.map( ( site ) => site.id ) ],
+				},
+			],
 		},
 	} );
 	renderApp( { connector, path: '/sites/a' } );
@@ -193,7 +216,7 @@ it.each( [
 		setLocaleData( { 'text direction\u0004ltr': [ direction ] } );
 		const user = userEvent.setup();
 		renderApp( { connector: createFakeConnector( { sites } ), path: '/sites/a' } );
-		const trigger = await screen.findByRole( 'button', { name: 'Options for Sites' } );
+		const trigger = await screen.findByRole( 'button', { name: 'Site list options' } );
 		act( () => trigger.focus() );
 		await user.keyboard( '{Enter}' );
 		await waitFor( () =>
@@ -246,7 +269,7 @@ it( 'sorts live sites by their displayed names, including fallback domains', asy
 it( 'sorts the combined list and searches by a live domain', async () => {
 	const connector = createFakeConnector(
 		{
-			sites,
+			sites: [ ...sites, ...extraSites( 'Local', 1 ) ],
 			user: TEST_USER,
 			preferences: { sidebarSiteSort: 'name' },
 		},
@@ -282,7 +305,7 @@ it( 'sorts the combined list and searches by a live domain', async () => {
 			.map( ( button ) => button.textContent )
 			.filter( ( label ) => label === 'Eta' || label === 'Zeta' )
 	).toEqual( [ 'Eta', 'Zeta' ] );
-	fireEvent.click( group.getByRole( 'button', { name: 'Options for Sites' } ) );
+	fireEvent.click( group.getByRole( 'button', { name: 'Site list options' } ) );
 	expect(
 		( await screen.findAllByRole( 'menuitem' ) ).map( ( item ) => item.textContent )
 	).toEqual( [ 'Sort sites by', 'Sort chats by', 'Filter by', 'New section' ] );
@@ -297,7 +320,7 @@ it( 'sorts the combined list and searches by a live domain', async () => {
 					.filter( ( n ) => n === 'Eta' || n === 'Zeta' )
 			).toEqual( [ 'Zeta', 'Eta' ] )
 		);
-		fireEvent.click( group.getByRole( 'button', { name: 'Options for Sites' } ) );
+		fireEvent.click( group.getByRole( 'button', { name: 'Site list options' } ) );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Sort sites by' } ) );
 	}
 	fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'Domain' } ) );
@@ -349,7 +372,7 @@ it( 'filters each section independently and keeps Local sites visible when pagin
 	expect( await main.findByRole( 'button', { name: 'Hosted 13' } ) ).toBeVisible();
 	expect( main.getByRole( 'button', { name: 'Alpha' } ) ).toBeVisible();
 
-	fireEvent.click( main.getByRole( 'button', { name: 'Options for Sites' } ) );
+	fireEvent.click( main.getByRole( 'button', { name: 'Site list options' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Filter by' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'Local' } ) );
 	expect( main.queryByRole( 'button', { name: 'Hosted 13' } ) ).not.toBeInTheDocument();
@@ -373,7 +396,7 @@ it( 'filters each section independently and keeps Local sites visible when pagin
 	expect(
 		clients.queryByRole( 'button', { name: 'Search sites in Clients' } )
 	).not.toBeInTheDocument();
-	fireEvent.click( main.getByRole( 'button', { name: 'Options for Sites' } ) );
+	fireEvent.click( main.getByRole( 'button', { name: 'Site list options' } ) );
 	const localFilter = await screen.findByRole( 'menuitem', { name: 'Filter by' } );
 	expect( within( localFilter ).getByText( 'Local' ) ).toBeVisible();
 	expect( localFilter ).toHaveAccessibleDescription( 'Local' );
@@ -383,7 +406,7 @@ it( 'filters each section independently and keeps Local sites visible when pagin
 	fireEvent.click( reset );
 	expect( main.getByRole( 'button', { name: 'Search sites' } ) ).toBeInTheDocument();
 	expect( clientFilter ).toHaveAccessibleDescription( 'Live' );
-	fireEvent.click( main.getByRole( 'button', { name: 'Options for Sites' } ) );
+	fireEvent.click( main.getByRole( 'button', { name: 'Site list options' } ) );
 	const clearedFilter = await screen.findByRole( 'menuitem', { name: 'Filter by' } );
 	expect( clearedFilter ).not.toHaveAccessibleDescription();
 	expect( within( clearedFilter ).queryByText( 'Local' ) ).not.toBeInTheDocument();
@@ -399,7 +422,7 @@ it( 'filters each section independently and keeps Local sites visible when pagin
 	await waitFor( () => expect( clientFilter ).toHaveFocus() );
 	await user.keyboard( '{Enter}{Home}{Enter}' );
 	await waitFor( () =>
-		expect( clients.getByRole( 'button', { name: 'Search sites in Clients' } ) ).toHaveFocus()
+		expect( clients.getByRole( 'button', { name: 'Add site to Clients' } ) ).toHaveFocus()
 	);
 	expect( clients.getByRole( 'button', { name: 'Client copy' } ) ).toBeVisible();
 } );
@@ -407,11 +430,11 @@ it( 'filters each section independently and keeps Local sites visible when pagin
 it.each( [ 'Settings', 'Command palette' ] )(
 	'clears the current filter and temporary sort through Reset interface in %s',
 	async ( entry ) => {
-		const connector = createFakeConnector( { sites } );
+		const connector = createFakeConnector( { sites: [ ...sites, ...extraSites( 'Local', 3 ) ] } );
 		connector.capabilities.sidebarSiteOrder = false;
 		const { history } = renderApp( { connector, path: '/sites/a' } );
 		const group = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
-		const options = () => group.getByRole( 'button', { name: 'Options for Sites' } );
+		const options = () => group.getByRole( 'button', { name: 'Site list options' } );
 
 		fireEvent.click( options() );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Sort sites by' } ) );
@@ -455,3 +478,36 @@ it.each( [ 'Settings', 'Command palette' ] )(
 		expect( await screen.findByRole( 'menuitemradio', { name: 'Manual order' } ) ).toBeChecked();
 	}
 );
+
+it( 'keeps previews separate from live sites', async () => {
+	const connector = createFakeConnector(
+		{ sites, user: TEST_USER },
+		{
+			listAccountSites: async ( provider ) =>
+				provider === 'wpcom'
+					? ( [ 'Neutral', 'Bakery' ].map( ( name, id ) => ( {
+							id: id + 1,
+							name,
+							url: 'https://' + name + '.example',
+							syncSupport: 'syncable',
+							preview: id === 0 ? { expired: false } : undefined,
+					  } ) ) as never )
+					: [],
+		}
+	);
+	renderApp( { connector, path: '/sites/a' } );
+	const group = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
+	await group.findByRole( 'button', { name: 'Neutral' } );
+	for ( const [ filter, visible, hidden ] of [
+		[ 'Live', 'Bakery', 'Neutral' ],
+		[ 'Previews', 'Neutral', 'Bakery' ],
+	] ) {
+		fireEvent.click( group.getByRole( 'button', { name: 'Site list options' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Filter by' } ) );
+		const option = await screen.findByRole( 'menuitemradio', { name: filter } );
+		fireEvent.click( option );
+		await waitFor( () => expect( option ).not.toBeInTheDocument() );
+		expect( group.getByRole( 'button', { name: visible } ) ).toBeVisible();
+		expect( group.queryByRole( 'button', { name: hidden } ) ).not.toBeInTheDocument();
+	}
+} );

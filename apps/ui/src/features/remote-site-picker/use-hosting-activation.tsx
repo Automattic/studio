@@ -19,7 +19,6 @@ import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { accountSitesQuery } from '@/data/queries/use-remote-sites';
-import { LIVE_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import type {
 	ProviderSites,
@@ -200,7 +199,6 @@ export function useHostingActivation( {
 						track( TRACKS_EVENTS.SYNC_HOSTING_COMPLETED );
 						setState( undefined );
 						client.setQueryData( query.queryKey, sites );
-						void client.invalidateQueries( { queryKey: LIVE_SITES_QUERY_KEY } );
 						return;
 					}
 				}

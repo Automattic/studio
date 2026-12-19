@@ -1,3 +1,4 @@
+import { prepareGalleryEdit } from './gallery-edit';
 import {
 	formatReplyPrompt,
 	validateReplyReference,
@@ -72,6 +73,7 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { refreshActiveSite } from 'cli/ai/active-site';
+import { saveTurnCheckpoint } from 'cli/ai/turn-checkpoint';
 import {
 	resolveAiConnection,
 	resolveSiteAgent,
@@ -82,12 +84,12 @@ import {
 import { cliAgentHost } from 'cli/ai/host';
 import { emitEvent } from 'cli/ai/json-events';
 import { type AiOutputAdapter, JsonAdapter } from 'cli/ai/output-adapter';
-import { createPreviewReloadTracker } from 'cli/ai/preview-reload';
 import { replaySessionHistory } from 'cli/ai/sessions/replay';
 import { getActiveSlashCommands, type SlashCommandContext } from 'cli/ai/slash-commands';
 import { AiChatUI } from 'cli/ai/ui';
-import { hasAutomaticCheckpoints, saveCheckpoint } from 'cli/lib/checkpoints';
+import { hasAutomaticCheckpoints } from 'cli/lib/checkpoints';
 import { findSiteByFolder } from 'cli/lib/cli-config/sites';
+import { notifyTerminal } from 'cli/lib/notify';
 import { connectInTerminal, isProviderConnected } from 'cli/lib/providers';
 import { maybeShowTosNotice } from 'cli/lib/tos-notice';
 import { maybeShowUsageNotice } from 'cli/lib/usage-notice';
@@ -367,12 +369,6 @@ export async function runCommand( options: {
 		fn( sm );
 	};
 
-	if ( ui instanceof JsonAdapter ) {
-		ui.onBeforeExit = async () => {
-			ui.stop();
-		};
-	}
-
 	// Omits `provider` on purpose: an entry carrying one is a user pin
 	// (persistProviderPin), and a per-turn write would overwrite it with the
 	// effective provider.
@@ -600,9 +596,10 @@ export async function runCommand( options: {
 		}
 	}
 
-	async function askUserAndPersistAnswers(
-		questions: AskUserQuestion[]
-	): Promise< Record< string, string > > {
+	async function persistQuestions(
+		questions: AskUserQuestion[],
+		endsTurn = false
+	): Promise< void > {
 		for ( const question of questions ) {
 			await append( ( sm ) =>
 				appendStudioEntry( sm, 'studio.agent_question', {
@@ -613,13 +610,25 @@ export async function runCommand( options: {
 						...( option.image ? { image: option.image } : {} ),
 					} ) ),
 					multiSelect: question.multiSelect,
+					...( endsTurn ? { endsTurn } : {} ),
 					...( question.confirmation ? { confirmation: question.confirmation } : {} ),
 				} )
 			);
 		}
+	}
 
+	async function askUserAndPersistAnswers(
+		questions: AskUserQuestion[]
+	): Promise< Record< string, string > > {
+		await persistQuestions( questions );
+
+		// A declined question is not something the user said.
+		const unattended = ui instanceof JsonAdapter && ui.unattended;
+		if ( ! ( ui instanceof JsonAdapter ) ) {
+			void notifyTerminal( __( 'Studio Code needs your answer' ) );
+		}
 		const answers = await ui.askUser( questions );
-		for ( const question of questions ) {
+		for ( const question of unattended ? [] : questions ) {
 			const answer = answers[ question.question ];
 			if ( typeof answer !== 'string' || ! answer.trim() ) {
 				continue;
@@ -682,20 +691,19 @@ export async function runCommand( options: {
 		let checkpoint: StudioUserPromptData[ 'checkpoint' ];
 		let checkpointError: string | undefined;
 		if ( siteData && ( await hasAutomaticCheckpoints( siteData ) ) ) {
-			try {
-				const saved = await saveCheckpoint( siteData, { kind: 'prompt', prompt: displayMessage } );
-				checkpoint = { siteId: siteData.id, id: saved.id };
-			} catch ( error ) {
-				checkpointError = getErrorMessage( error );
-				if ( ! isJsonMode ) {
-					ui.showInfo(
-						sprintf(
-							/* translators: %s: why the checkpoint couldn't be saved */
-							__( 'No checkpoint was saved for this prompt: %s' ),
-							checkpointError
-						)
-					);
-				}
+			( { checkpoint, error: checkpointError } = await saveTurnCheckpoint(
+				siteData,
+				displayMessage,
+				ui
+			) );
+			if ( checkpointError && ! isJsonMode ) {
+				ui.showInfo(
+					sprintf(
+						/* translators: %s: why the checkpoint couldn't be saved */
+						__( 'No checkpoint was saved for this prompt: %s' ),
+						checkpointError
+					)
+				);
 			}
 		}
 
@@ -712,7 +720,7 @@ export async function runCommand( options: {
 		const turnStartedAt = Date.now();
 		await recordChatTracksEvent( TRACKS_EVENTS.CODE_MESSAGE_SENT, () => ( {
 			...tracksProps,
-			// Raw prompt, before site context is prepended. Only ever a catalog name.
+			// Only ever a catalog name.
 			ability_name: resolveSkillFromPrompt( prompt ),
 			has_images: images.length > 0,
 			has_files: files.length > 0,
@@ -740,36 +748,25 @@ export async function runCommand( options: {
 		let edits: number | undefined;
 		let statsComplete = true;
 
-		const previewUi = host.ui;
-		const previewReload =
-			previewUi && siteData
-				? createPreviewReloadTracker( host.sitesRoot, siteData, () => previewUi.reloadPreview() )
-				: undefined;
-		const turnAgent =
-			previewUi && previewReload
-				? createAgent( {
-						host: {
-							...host,
-							sites: {
-								...host.sites,
-								async wpCli( target, args, signal ) {
-									const result = await host.sites.wpCli( target, args, signal );
-									previewReload.afterWpCli( target.id, args, result.exitCode );
-									return result;
-								},
-							},
-							ui: { ...previewUi, reloadPreview: previewReload.reload },
-						},
-				  } )
-				: agent;
-
 		let initialPromptStarted = false;
 		const steering = new Map<
 			string,
 			{ id: string; payload: StudioAiSessionInputPayload; resolve: ( delivered: boolean ) => void }
 		>();
+		const photo =
+			! remoteSite && ! siteAgent
+				? await prepareGalleryEdit(
+						host,
+						images,
+						reply,
+						sessionId,
+						tracksProps.turn_id,
+						Boolean( visualAnnotations?.length )
+				  )
+				: undefined;
+		if ( photo ) enrichedPrompt += '\n\n' + photo.context;
 		const releaseSession = holdAiSession( sessionId );
-		const agentQuery = turnAgent.runTurn( {
+		const agentQuery = agent.runTurn( {
 			prompt: enrichedPrompt,
 			images,
 			ai,
@@ -777,8 +774,17 @@ export async function runCommand( options: {
 			session: sm,
 			activeSite: site,
 			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
+			// A Studio app shows the questions in the chat and sends the answer as the next message.
+			onShowQuestions:
+				ui instanceof JsonAdapter && ui.showsQuestionsInChat
+					? async ( questions ) => {
+							await persistQuestions( questions, true );
+							ui.showQuestions( questions );
+					  }
+					: undefined,
+			unattended: ui instanceof JsonAdapter && ui.unattended,
+			onConnecting: ( connecting ) => ui.setConnecting( connecting ),
 			onEvent: ( event ) => {
-				previewReload?.onEvent( event );
 				if ( event.type === 'message_start' && event.message.role === 'user' ) {
 					// Pi delivers the initial user message, then steers in submission order.
 					// It can rewrite their text when it resizes an attached image.
@@ -880,13 +886,22 @@ export async function runCommand( options: {
 		try {
 			await consumeAgentTurnResult;
 		} finally {
-			previewReload?.flush();
 			ui.onSteer = null;
+			let galleryImportFailed = false;
+			try {
+				galleryImportFailed =
+					( await photo?.finish( turnState.status === 'success', site?.path ) ) === 'import-failed';
+			} catch ( error ) {
+				turnState.status = 'error';
+				turnState.failure = error;
+				turnState.errorMessage = __( 'Couldn’t save the edited image. The original is unchanged.' );
+			}
 			for ( const item of steering.values() ) item.resolve( false );
 			steering.clear();
 			await append( ( s ) =>
 				appendStudioEntry( s, 'studio.turn_closed', {
 					status: turnState.status,
+					...( galleryImportFailed && { galleryImportFailed } ),
 					...( turnState.status === 'error' && turnState.errorMessage
 						? { errorMessage: turnState.errorMessage }
 						: {} ),
@@ -1201,7 +1216,7 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 				.option( 'permission-response', {
 					type: 'string',
 					hidden: true,
-					description: __( 'JSON-encoded permission response for a paused session' ),
+					description: __( 'JSON-encoded answers to what the agent asks in this run, by question' ),
 				} );
 
 			return chain.check( ( argv ) => {

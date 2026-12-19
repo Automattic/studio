@@ -7,6 +7,7 @@ import { getStudioToolProgress } from '@studio/agent/protocol/tool-progress';
 import { SKIPPED_QUESTION, STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
+import { CONNECTING_ENTRY_ID } from '@/data/live-site-connection';
 import { getAccountJourney, completeAccountJourney } from '@/data/account-analytics';
 import { dismissToast, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
@@ -39,6 +40,9 @@ import type {
 } from '@/data/core';
 import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
 import type { AuthAnalytics } from '@studio/common/lib/auth-tracks';
+
+// The entry a turn has while it saves its checkpoint.
+const CHECKPOINT_SAVING_ENTRY_ID = 'checkpoint-saving';
 
 function nowIso(): string {
 	return new Date().toISOString();
@@ -446,6 +450,46 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 								  } as SessionEntry )
 						);
 					return;
+				case 'site.connecting':
+					// Until the turn has reached its live site, the turn says it is connecting rather
+					// than working: the progress a turn shows until something replaces it.
+					updateCache( payload.sessionId, ( entries ) => {
+						const others = entries.filter( ( entry ) => entry.id !== CONNECTING_ENTRY_ID );
+						return event.connecting
+							? [
+									...others,
+									{
+										type: 'custom',
+										id: CONNECTING_ENTRY_ID,
+										parentId: null,
+										timestamp: event.timestamp,
+										customType: 'studio.tool_progress',
+										data: { message: __( 'Connecting' ) },
+									} as SessionEntry,
+							  ]
+							: others;
+					} );
+					return;
+				case 'checkpoint.saving': {
+					const { saving } = event;
+					updateCache( payload.sessionId, ( entries ) => {
+						const others = entries.filter( ( entry ) => entry.id !== CHECKPOINT_SAVING_ENTRY_ID );
+						return saving
+							? [
+									...others,
+									{
+										type: 'custom',
+										id: CHECKPOINT_SAVING_ENTRY_ID,
+										parentId: null,
+										timestamp: event.timestamp,
+										customType: 'studio.checkpoint_saving',
+										data: saving,
+									} as SessionEntry,
+							  ]
+							: others;
+					} );
+					return;
+				}
 				case 'chat.artifact':
 					updateCache( payload.sessionId, ( entries ) => [
 						...entries,
@@ -471,10 +515,12 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 									parentId: null,
 									timestamp: event.timestamp,
 									customType: 'studio.agent_question',
-									data: q,
+									data: event.endsTurn ? { ...q, endsTurn: true } : q,
 								} ) as SessionEntry
 						),
 					] );
+					// The turn ends with these questions, so no run waits for an answer.
+					if ( event.endsTurn ) return;
 					dispatchSession( payload.sessionId, {
 						type: 'questions_added',
 						questions: event.questions,
@@ -580,13 +626,18 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 				} );
 				subscribedRunIdsBySessionRef.current.set( sessionId, newRunId );
 			} catch ( err ) {
+				const stoppedBeforeStart = interruptPendingStartSessionIdsRef.current.delete( sessionId );
+				if (
+					sessionRevisionsRef.current.get( sessionId ) !== revision &&
+					( ! stoppedBeforeStart || stateStore.getState()[ sessionId ]?.runId )
+				)
+					return;
 				accountJourneysRef.current.delete( sessionId );
 				updateCache( sessionId, ( entries ) => {
 					const idx = entries.lastIndexOf( optimisticEntry );
 					if ( idx === -1 ) return entries;
 					return [ ...entries.slice( 0, idx ), ...entries.slice( idx + 1 ) ];
 				} );
-				interruptPendingStartSessionIdsRef.current.delete( sessionId );
 				dispatchSession( sessionId, { type: 'run_ended' } );
 				toast.error( __( 'Couldn’t send the message' ), {
 					description: getErrorMessage( err ),
@@ -595,7 +646,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 				throw err;
 			}
 		},
-		[ connector, dispatchSession, queryClient, updateCache ]
+		[ connector, dispatchSession, queryClient, updateCache, stateStore ]
 	);
 
 	const startQueuedPrompt = useCallback(
@@ -654,17 +705,18 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			}
 			subscribedRunIdsBySessionRef.current.delete( sessionId );
 			endStreamingReply( sessionId );
-			updateCache( sessionId, ( entries ) => [
-				...entries,
-				{
-					type: 'custom',
-					id: shortEntryId(),
-					parentId: null,
-					timestamp: nowIso(),
-					customType: 'studio.turn_closed',
-					data: { status: 'interrupted' },
-				} as SessionEntry,
-			] );
+			if ( interruptedRunId )
+				updateCache( sessionId, ( entries ) => [
+					...entries,
+					{
+						type: 'custom',
+						id: shortEntryId(),
+						parentId: null,
+						timestamp: nowIso(),
+						customType: 'studio.turn_closed',
+						data: { status: 'interrupted' },
+					} as SessionEntry,
+				] );
 			dispatchSession( sessionId, { type: 'interrupt_requested' } );
 			if ( interruptedRunId ) {
 				await connector.interruptAgentRun( interruptedRunId );

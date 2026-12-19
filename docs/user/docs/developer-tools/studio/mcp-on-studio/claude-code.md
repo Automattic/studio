@@ -4,7 +4,7 @@ Install the WordPress Studio plugin in Claude Code, and Claude Code can create, 
 
 The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named `wordpress-studio`, and the WordPress Studio skills to Claude Code. It carries its own WordPress Studio CLI, so you don’t need anything else. In the Claude desktop app, the plugin works in the **Code** tab and in Cowork tasks on your computer, not in regular chats. For regular chats, see [Connect other AI agents to WordPress Studio](https://wordpress.studio/docs/mcp-on-studio/other-agents/).
 
-**Applies to:** Claude Code in the terminal or in the Claude desktop app, on macOS, Windows, or Linux. The steps match WordPress Studio 2.6.0, and the WordPress Studio app is optional. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
+**Applies to:** Claude Code in the terminal or in the Claude desktop app, on macOS, Windows, or Linux. The steps match WordPress Studio 2.7.0, and the WordPress Studio app is optional. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
 
 ## Before you start
 

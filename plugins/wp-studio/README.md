@@ -7,14 +7,14 @@ checks the result visually. Publish it to WordPress.com when you are ready.
 
 ## Install
 
-With the Studio app, open **Settings** → **MCP** and select **Connect** next to your agent app.
-Or run the steps for your app.
+In WordPress Studio, open **Settings** → **Agents**. If your app shows **Installed**, skip the installation steps below.
+For ChatGPT, click **View plugin** and follow the prompts in [ChatGPT’s plugin directory](https://chatgpt.com/plugins/plugins_6ad3ad9e33f48191b7ee5f08bf3b6e7e?open_in_app).
+For other apps, click the button next to the app’s name.
 
-In Codex:
+To install from the terminal, sign in to Codex with your ChatGPT account and run this command.
 
 ```bash
-codex plugin marketplace add Automattic/studio-plugins
-codex plugin add wp-studio@studio
+codex plugin add wp-studio@openai-curated-remote
 ```
 
 Restart the ChatGPT app afterwards.
@@ -29,7 +29,9 @@ claude plugin install wp-studio@studio
 Claude Code runs the plugin with the Node.js on your `PATH`, version 22 or later. In the Claude app,
 it works in the Code tab and in Cowork tasks on your computer, not in regular chats.
 
-In Cursor:
+In Cursor, type `/add-plugin wp-studio` in a chat with the agent, or add it from
+[Cursor's marketplace](https://cursor.com/marketplace/wordpress/wp-studio). To install it by hand
+instead:
 
 ```bash
 git clone --depth 1 https://github.com/Automattic/studio-plugins

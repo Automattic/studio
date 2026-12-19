@@ -34,7 +34,8 @@ async function runBeforeLoad(
 	sites: SiteDetails[] | Error,
 	sessions: AiSessionSummary[],
 	search: Record< string, string > = {},
-	connected = false
+	connected = false,
+	inSidebar = true
 ) {
 	const context = {
 		queryClient: {
@@ -51,7 +52,15 @@ async function runBeforeLoad(
 			getAiSettings: async () => undefined,
 			listAccountSites: async ( provider: string ) =>
 				connected && provider === 'wpcom'
-					? [ { id: 42, name: 'Live', url: 'https://live.example', syncSupport: 'syncable' } ]
+					? [
+							{
+								id: 42,
+								inSidebar,
+								name: 'Live',
+								url: 'https://live.example',
+								syncSupport: 'syncable',
+							},
+					  ]
 					: [],
 		},
 	};
@@ -167,6 +176,11 @@ describe( 'indexRoute.beforeLoad', () => {
 		);
 		expect( redirect.to ).toBe( '/sites/$siteId/new' );
 		expect( redirect.params ).toEqual( { siteId: 'site-2' } );
+	} );
+
+	it( 'does not open an account site until it has been added, even after a previous visit', async () => {
+		rememberVisit( 'wpcom:42' );
+		expect( await runBeforeLoad( [], [], {}, true, false ) ).toMatchObject( { to: '/sites' } );
 	} );
 
 	it( 'returns to the live site last visited', async () => {

@@ -92,7 +92,7 @@ describe( 'CLI: studio site start', () => {
 			vi.mocked( startWordPressServer ).mockRejectedValue( new Error( 'Server start failed' ) );
 
 			await expect( runCommand( '/test/site' ) ).rejects.toThrow(
-				'WordPress failed to start: Server start failed The site is in recovery on port 8080.'
+				'Failed to start WordPress server'
 			);
 			expect( disconnectFromDaemon ).toHaveBeenCalled();
 		} );

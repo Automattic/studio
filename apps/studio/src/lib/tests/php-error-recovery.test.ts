@@ -22,7 +22,7 @@ function getFreePort(): Promise< number > {
 	return new Promise( ( resolve, reject ) => {
 		const srv = http.createServer();
 		srv.once( 'error', reject );
-		srv.listen( 0, () => {
+		srv.listen( 0, '127.0.0.1', () => {
 			const address = srv.address();
 			const port = typeof address === 'object' && address ? address.port : 0;
 			srv.close( () => resolve( port ) );
@@ -50,17 +50,23 @@ function canBind( port: number ): Promise< boolean > {
 	return new Promise( ( resolve ) => {
 		const srv = http.createServer();
 		srv.once( 'error', () => resolve( false ) );
-		srv.listen( port, () => srv.close( () => resolve( true ) ) );
+		srv.listen( port, '127.0.0.1', () => srv.close( () => resolve( true ) ) );
 	} );
 }
 
-function httpGet( port: number ): Promise< { status?: number; body: string } > {
+function httpGet( port: number ): Promise< { status?: number; owner?: string; body: string } > {
 	return new Promise( ( resolve, reject ) => {
 		http
 			.get( { host: '127.0.0.1', port }, ( res ) => {
 				let body = '';
 				res.on( 'data', ( chunk ) => ( body += chunk ) );
-				res.on( 'end', () => resolve( { status: res.statusCode, body } ) );
+				res.on( 'end', () =>
+					resolve( {
+						status: res.statusCode,
+						owner: res.headers[ 'x-studio-recovery-site' ] as string,
+						body,
+					} )
+				);
 			} )
 			.on( 'error', reject );
 	} );
@@ -205,6 +211,7 @@ describe( 'error recovery port lifecycle', () => {
 			try {
 				const response = await httpGet( port );
 				expect( response.status ).toBe( 200 );
+				expect( response.owner ).toBe( 'test-site' );
 				expect( response.body ).toContain( 'Fatal error: boom' );
 			} finally {
 				nock.disableNetConnect();
@@ -255,7 +262,7 @@ describe( 'error recovery re-bind', () => {
 				startSite.mockImplementationOnce( async () => {
 					await new Promise< void >( ( resolve, reject ) => {
 						blocker.once( 'error', reject );
-						blocker.listen( port, resolve );
+						blocker.listen( port, '127.0.0.1', resolve );
 					} );
 					throw new Error( 'PHP failed to start' );
 				} );

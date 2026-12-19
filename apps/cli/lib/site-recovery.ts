@@ -1,4 +1,5 @@
-import net from 'node:net';
+import { RECOVERY_HEADER } from '@studio/common/lib/php-error-recovery';
+import { __ } from '@wordpress/i18n';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { SITE_EVENTS, type SiteRuntimeState } from '@studio/common/lib/cli-events';
@@ -21,22 +22,21 @@ async function isCliRecoveryRunning( siteId: string ): Promise< boolean > {
 	return Boolean( await isProcessRunning( getRecoveryProcessName( siteId ) ) );
 }
 
-function isPortOpen( port: number ): Promise< boolean > {
-	return new Promise( ( resolve ) => {
-		const socket = net.connect( { port, host: '127.0.0.1' } );
-		socket.setTimeout( 300 );
-		socket.once( 'connect', () => {
-			socket.destroy();
-			resolve( true );
+// A stale desktop record cannot establish ownership of a reused port.
+export async function isDesktopRecoveryRunning( site: ConfigSite ): Promise< boolean > {
+	if ( site.recoveryOwner !== 'desktop' ) {
+		return false;
+	}
+	try {
+		const response = await fetch( `http://127.0.0.1:${ site.port }/`, {
+			method: 'HEAD',
+			redirect: 'manual',
+			signal: AbortSignal.timeout( 500 ),
 		} );
-		socket.once( 'timeout', () => {
-			socket.destroy();
-			resolve( false );
-		} );
-		socket.once( 'error', () => {
-			resolve( false );
-		} );
-	} );
+		return response.headers.get( RECOVERY_HEADER ) === site.id;
+	} catch {
+		return false;
+	}
 }
 
 async function writeRecoveryRecord(
@@ -63,31 +63,14 @@ export async function getSiteRuntimeState( site: ConfigSite ): Promise< {
 	running: boolean;
 	recoveryError?: string;
 } > {
-	if ( await isCliRecoveryRunning( site.id ) ) {
-		return {
-			state: 'recovery',
-			running: true,
-			recoveryError: site.recoveryError,
-		};
+	if ( ( await isCliRecoveryRunning( site.id ) ) || ( await isDesktopRecoveryRunning( site ) ) ) {
+		return { state: 'recovery', running: true, recoveryError: site.recoveryError };
 	}
-
-	if ( site.recoveryOwner === 'desktop' && ( await isPortOpen( site.port ) ) ) {
-		return {
-			state: 'recovery',
-			running: true,
-			recoveryError: site.recoveryError,
-		};
-	}
-
-	if ( site.recoveryOwner || site.recoveryError ) {
-		await writeRecoveryRecord( site.id, undefined );
-	}
-
 	return { state: 'offline', running: false };
 }
 
 export async function startCliRecovery( site: ConfigSite, errorMessage: string ): Promise< void > {
-	await stopCliRecovery( site.id );
+	await stopProcess( getRecoveryProcessName( site.id ) );
 
 	const processName = getRecoveryProcessName( site.id );
 	const readyOrExit = await subscribeForReadyOrExit( processName );
@@ -113,24 +96,21 @@ export async function startCliRecovery( site: ConfigSite, errorMessage: string )
 	}
 }
 
-async function stopCliRecovery( siteId: string ): Promise< void > {
-	if ( await isCliRecoveryRunning( siteId ) ) {
-		await stopProcess( getRecoveryProcessName( siteId ) );
-	}
-}
-
 async function requestDesktopRecoveryStop( siteId: string ): Promise< void > {
 	await emitCliEvent( { event: SITE_EVENTS.RECOVERY_STOP, data: { siteId } } );
 }
 
-async function waitForPortRelease( port: number ): Promise< void > {
+async function waitForPortRelease( site: ConfigSite ): Promise< void > {
 	const deadline = Date.now() + DESKTOP_RECOVERY_STOP_TIMEOUT_MS;
 	while ( Date.now() < deadline ) {
-		if ( ! ( await isPortOpen( port ) ) ) {
+		if ( ! ( await isDesktopRecoveryRunning( site ) ) ) {
 			return;
 		}
 		await delay( PORT_POLL_INTERVAL_MS );
 	}
+	throw new Error(
+		__( 'The recovery listener did not stop. Close WordPress Studio and try again.' )
+	);
 }
 
 /**
@@ -139,15 +119,15 @@ async function waitForPortRelease( port: number ): Promise< void > {
  */
 export async function stopSiteRecovery( site: ConfigSite ): Promise< boolean > {
 	const cliRecovery = await isCliRecoveryRunning( site.id );
-	const desktopRecovery = site.recoveryOwner === 'desktop';
+	const desktopRecovery = await isDesktopRecoveryRunning( site );
 
 	if ( cliRecovery ) {
-		await stopCliRecovery( site.id );
+		await stopProcess( getRecoveryProcessName( site.id ) );
 	}
 
 	if ( desktopRecovery ) {
 		await requestDesktopRecoveryStop( site.id );
-		await waitForPortRelease( site.port );
+		await waitForPortRelease( site );
 	}
 
 	if ( cliRecovery || desktopRecovery || site.recoveryError || site.recoveryOwner ) {
@@ -158,5 +138,13 @@ export async function stopSiteRecovery( site: ConfigSite ): Promise< boolean > {
 }
 
 export async function reconcileSiteRecovery( site: ConfigSite ): Promise< void > {
+	const retryPid = process.env.STUDIO_RECOVERY_RETRY_PID;
+	if ( retryPid ) {
+		delete process.env.STUDIO_RECOVERY_RETRY_PID;
+		const owner = await isProcessRunning( getRecoveryProcessName( site.id ) );
+		if ( owner?.status !== 'online' || String( owner.pid ) !== retryPid ) {
+			throw new Error( __( 'The site recovery session has ended.' ) );
+		}
+	}
 	await stopSiteRecovery( site );
 }

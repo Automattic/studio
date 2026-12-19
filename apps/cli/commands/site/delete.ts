@@ -22,6 +22,7 @@ import { deleteSiteVersionData } from 'cli/lib/site-versions';
 import { getSnapshotsFromConfig, deleteSnapshotFromConfig } from 'cli/lib/snapshots';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { untildify } from 'cli/lib/utils';
+import { stopSiteRecovery } from 'cli/lib/site-recovery';
 import { isServerRunning, stopWordPressServer } from 'cli/lib/wordpress-server-manager';
 import { deleteSiteOpcache } from 'cli/lib/wp-cli-php-ini';
 import { Logger, LoggerError } from 'cli/logger';
@@ -390,11 +391,14 @@ async function deleteSite(
 	logger: Logger< LoggerAction >
 ): Promise< string[] > {
 	const warnings: string[] = [];
+	const stoppedRecovery = await stopSiteRecovery( site );
 	const runningProcess = await isServerRunning( site.id );
 	if ( runningProcess ) {
 		logger.reportStart( LoggerAction.STOP_SITE, __( 'Stopping WordPress server…' ) );
 		await stopWordPressServer( site.id );
 		logger.reportSuccess( __( 'WordPress server stopped' ) );
+	}
+	if ( runningProcess || stoppedRecovery ) {
 		await stopProxyIfNoSitesNeedIt( site.id, logger );
 	}
 

@@ -112,7 +112,7 @@ export enum SNAPSHOT_EVENTS {
 export const siteEventSchema = z.object( {
 	event: z.enum( SITE_EVENTS ),
 	siteId: z.string(),
-	site: siteDetailsSchema.optional(),
+	site: siteListItemSchema.omit( { running: true } ).optional(),
 	running: z.boolean(),
 } );
 

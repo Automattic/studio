@@ -3,12 +3,10 @@ import { readConfig } from '@studio/common/lib/config/store';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import CliTable3 from 'cli-table3';
-import { getSiteUrl } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
-import { getSiteDetails } from 'cli/lib/site-details';
+import { getSiteListItem } from 'cli/lib/site-details';
 import { pickPublicSiteFields } from 'cli/lib/site-public-fields';
-import { getSiteRuntimeState } from 'cli/lib/site-recovery';
-import { getSitesRunningStatus } from 'cli/lib/site-utils';
+import { getSiteRuntimeStates } from 'cli/lib/site-utils';
 import { getColumnWidths, getPrettyPath } from 'cli/lib/utils';
 import { Logger, LoggerError } from 'cli/logger';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
@@ -36,14 +34,11 @@ async function getSiteListData( sites: ConfigSite[] ): Promise< {
 	const tableEntries: SiteListTableEntry[] = [];
 	const jsonEntries: SiteListJsonEntry[] = [];
 
-	const runningStatus = await getSitesRunningStatus();
+	const states = await getSiteRuntimeStates();
 	for ( const site of sites ) {
-		const running = runningStatus.get( site.id ) ?? false;
-		const runtime = running
-			? await getSiteRuntimeState( site )
-			: { state: 'offline' as const, running: false };
-		const state = runtime.state === 'recovery' ? 'recovery' : running ? 'online' : 'offline';
-		const url = getSiteUrl( site );
+		const state = states.get( site.id ) ?? 'offline';
+		const item = getSiteListItem( site, state );
+		const { running, url } = item;
 		const status =
 			state === 'recovery'
 				? `🟠 ${ __( 'Recovery' ) }`
@@ -59,12 +54,7 @@ async function getSiteListData( sites: ConfigSite[] ): Promise< {
 			url,
 		} );
 
-		jsonEntries.push( {
-			...getSiteDetails( site ),
-			running,
-			state,
-			...( runtime.recoveryError ? { recoveryError: runtime.recoveryError } : {} ),
-		} );
+		jsonEntries.push( item );
 	}
 
 	return { tableEntries, jsonEntries };

@@ -7,7 +7,7 @@
 import fs from 'fs';
 import net from 'net';
 import path from 'path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	cleanupCliEnv,
 	cliE2ePrerequisitesMet,
@@ -35,7 +35,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: recovery lifecycle', ()
 	let sqlitePath = '';
 	let sqliteBackup = '';
 
-	beforeAll( async () => {
+	beforeEach( async () => {
 		env = setupCliEnv();
 		sitePath = path.join( env.sitesDir, 'recovery-e2e-site' );
 
@@ -63,7 +63,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: recovery lifecycle', ()
 		fs.copyFileSync( sqlitePath, sqliteBackup );
 	}, 120_000 );
 
-	afterAll( async () => {
+	afterEach( async () => {
 		if ( ! env ) {
 			return;
 		}
@@ -103,6 +103,20 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: recovery lifecycle', ()
 				recoveryError?: string;
 			};
 			expect( statusJson.state ).toBe( 'recovery' );
+			expect( statusJson ).not.toHaveProperty( 'autoLoginUrl' );
+			const listed = await runCli( [ 'list', '--format', 'json' ], env );
+			expect( JSON.parse( listed.stdout ) ).toContainEqual(
+				expect.objectContaining( { state: 'recovery', running: true, port } )
+			);
+			const page = await fetch( `http://127.0.0.1:${ port }/` );
+			expect( await page.text() ).toContain( 'SQLite database connection failed' );
+			const retry = await runCli(
+				[ 'start', '--path', sitePath, '--skip-browser', '--skip-log-details' ],
+				env
+			);
+			expect( retry.code ).toBe( 1 );
+			expect( retry.stderr ).toContain( 'recovery' );
+			expect( retry.stderr ).not.toMatch( /EADDRINUSE|already in use/i );
 			expect( statusJson.isOnline ).toBe( false );
 			expect( statusJson.recoveryError ).toContain( 'SQLite database connection failed' );
 			expect( await canConnect( port ) ).toBe( true );
@@ -131,6 +145,44 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: recovery lifecycle', ()
 				env
 			);
 			expect( JSON.parse( online.stdout.trim() ).state ).toBe( 'online' );
+		}
+	);
+
+	it(
+		'retries on a PHP change and releases the listener on deletion',
+		{ tags: [ 'e2e' ], timeout: 180_000 },
+		async () => {
+			if ( ! env ) throw new Error( 'CLI e2e env was not initialised' );
+			const context = env;
+			const failStart = async () => {
+				const stopped = await runCli( [ 'stop', '--path', sitePath ], context );
+				expect( stopped.code, stopped.stderr ).toBe( 0 );
+				fs.writeFileSync( sqlitePath, 'NOT A SQLITE DATABASE' );
+				const failed = await runCli(
+					[ 'start', '--path', sitePath, '--skip-browser', '--skip-log-details' ],
+					context
+				);
+				expect( failed.stderr ).toContain( 'recovery' );
+			};
+			await failStart();
+			fs.copyFileSync( sqliteBackup, sqlitePath );
+			// A file created during the initial watcher scan can be ignored.
+			const file = path.join( sitePath, 'wp-content', 'recovery-check.php' );
+			await vi.waitFor(
+				async () => {
+					fs.writeFileSync( file, `<?php // ${ Date.now() }` );
+					const status = await runCli(
+						[ 'status', '--path', sitePath, '--format', 'json' ],
+						context
+					);
+					expect( JSON.parse( status.stdout ).state ).toBe( 'online' );
+				},
+				{ timeout: 45000, interval: 3000 }
+			);
+			await failStart();
+			const deleted = await runCli( [ 'delete', '--path', sitePath, '--no-files' ], context );
+			expect( deleted.code, deleted.stderr ).toBe( 0 );
+			expect( await canConnect( port ) ).toBe( false );
 		}
 	);
 } );

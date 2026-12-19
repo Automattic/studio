@@ -24,13 +24,15 @@ export async function getSiteStatus( site: ConfigSite ): Promise< SiteStatus > {
 	const runtime = serverRunning
 		? { state: 'online' as const, running: true }
 		: await getSiteRuntimeState( site );
-	const url = new URL( getSiteUrl( site ) ).toString();
+	const url = new URL(
+		runtime.state === 'recovery' ? `http://localhost:${ site.port }` : getSiteUrl( site )
+	).toString();
 	const autoLoginUrl = new URL( url );
 	autoLoginUrl.pathname = `/studio-auto-login`;
 	autoLoginUrl.searchParams.set( 'redirect_to', `/wp-admin/` );
 	return {
 		url,
-		...( runtime.running ? { autoLoginUrl: autoLoginUrl.toString() } : {} ),
+		...( runtime.state === 'online' ? { autoLoginUrl: autoLoginUrl.toString() } : {} ),
 		path: site.path,
 		emailPath: getSiteEmailDirectory( site.id ),
 		running: runtime.running,
@@ -101,7 +103,6 @@ export async function runCommand( siteFolder: string, format: 'table' | 'json' )
 				value: getPrettyPath( siteStatus.emailPath ),
 			},
 			{ key: __( 'Status' ), jsonKey: 'status', value: status },
-			{ key: __( 'State' ), jsonKey: 'state', value: siteStatus.state },
 			{
 				key: __( 'Recovery error' ),
 				jsonKey: 'recoveryError',
@@ -149,6 +150,7 @@ export async function runCommand( siteFolder: string, format: 'table' | 'json' )
 							? [
 									[ jsonKey, value ],
 									[ 'isOnline', isOnline ],
+									[ 'state', siteStatus.state ],
 							  ]
 							: [ [ jsonKey, value ] ]
 					)

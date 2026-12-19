@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import http from 'node:http';
 import path from 'node:path';
 import { watch as watchPaths } from 'chokidar';
-import { generateErrorPageHtml } from './lib/php-error-recovery';
+import { generateErrorPageHtml } from '@studio/common/lib/php-error-recovery';
 
 const WATCH_POLL_INTERVAL_MS = 2000;
 
@@ -53,26 +53,34 @@ async function closeListener(): Promise< void > {
 	} );
 }
 
-async function retryStart(): Promise< void > {
+function retryStart(): void {
 	if ( shuttingDown || retrying ) {
 		return;
 	}
 	retrying = true;
-	await closeListener();
+	// The retry stops this listener through the daemon, which terminates our whole
+	// process group. Keep serving until the retry acquires the site's start lock.
 	const cliMain = path.resolve( import.meta.dirname, 'main.mjs' );
 	const child = spawn(
 		process.execPath,
 		[ cliMain, 'start', '--path', recoverySitePath, '--skip-browser', '--skip-log-details' ],
 		{
 			stdio: 'ignore',
-			env: process.env,
+			detached: true,
+			windowsHide: true,
+			env: { ...process.env, STUDIO_RECOVERY_RETRY_PID: String( process.pid ) },
 		}
 	);
+	child.once( 'error', ( error ) => {
+		retrying = false;
+		console.error( error );
+	} );
 	child.once( 'exit', () => {
-		process.exit( 0 );
+		retrying = false;
 	} );
 }
 
+watcher.on( 'error', ( error ) => console.error( error ) );
 watcher.on( 'all', ( _event, filename ) => {
 	if ( ! filename.endsWith( '.php' ) || retrying || shuttingDown ) {
 		return;
@@ -81,7 +89,7 @@ watcher.on( 'all', ( _event, filename ) => {
 		clearTimeout( debounceTimer );
 	}
 	debounceTimer = setTimeout( () => {
-		void retryStart();
+		retryStart();
 	}, 500 );
 } );
 
@@ -108,6 +116,6 @@ errorServer.once( 'error', ( error ) => {
 	console.error( error );
 	process.exit( 1 );
 } );
-errorServer.listen( recoverySitePort, () => {
+errorServer.listen( recoverySitePort, '127.0.0.1', () => {
 	process.send?.( { topic: 'ready' } );
 } );

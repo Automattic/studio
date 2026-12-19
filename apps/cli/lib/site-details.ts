@@ -2,6 +2,7 @@ import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { getSiteUrl } from 'cli/lib/cli-config/sites';
 import { isPhpMyAdminSupported } from 'cli/lib/native-php/phpmyadmin';
 import { getLiveSiteOperation } from 'cli/lib/site-operations';
+import type { SiteRuntimeState } from '@studio/common/lib/cli-events';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 // A site as Studio shows it, built once for both `site list` and the events
@@ -23,5 +24,17 @@ export function getSiteDetails( {
 		url: getSiteUrl( site ),
 		emailPath: getSiteEmailDirectory( site.id ),
 		phpMyAdminSupported: isPhpMyAdminSupported( site ),
+	};
+}
+
+export function getSiteListItem( site: ConfigSite, state: SiteRuntimeState ) {
+	const details = getSiteDetails( site );
+	return {
+		...details,
+		running: state !== 'offline',
+		state,
+		...( state === 'recovery'
+			? { url: `http://localhost:${ site.port }`, recoveryError: site.recoveryError }
+			: {} ),
 	};
 }

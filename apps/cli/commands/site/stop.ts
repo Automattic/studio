@@ -80,6 +80,9 @@ async function stopSites(
 			const runningProcess = await isServerRunning( site.id );
 			const stoppedRecovery = await stopSiteRecovery( site );
 			if ( ! runningProcess ) {
+				if ( stoppedRecovery ) {
+					await stopProxyIfNoSitesNeedIt( site.id, logger );
+				}
 				logger.reportSuccess(
 					stoppedRecovery
 						? __( 'WordPress recovery listener stopped' )

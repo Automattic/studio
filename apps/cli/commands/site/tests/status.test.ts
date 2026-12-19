@@ -213,6 +213,7 @@ describe( 'CLI: studio site status', () => {
 			await runCommand( '/path/to/site', 'json' );
 
 			expect( consoleSpy ).toHaveBeenCalledWith( expect.stringContaining( '"state": "recovery"' ) );
+			expect( consoleSpy ).not.toHaveBeenCalledWith( expect.stringContaining( 'autoLoginUrl' ) );
 			expect( consoleSpy ).toHaveBeenCalledWith(
 				expect.stringContaining(
 					'"recoveryError": "SQLite database connection failed: file is not a database"'

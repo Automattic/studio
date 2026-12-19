@@ -61,7 +61,6 @@ export function buildTurnContext( options: TurnContextOptions = {} ): string {
 }
 
 export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): string {
-	const tools = options.tools ?? [];
 	const intro = options.external
 		? buildExternalIntro( options.hostSkills )
 		: `${ AGENT_IDENTITY } You manage and modify local WordPress sites and the user's WordPress.com sites using your Studio tools, and generate content for these sites.`;
@@ -71,11 +70,12 @@ export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): str
 ## General rules
 
 - You MUST use your Studio tools to manage WordPress sites. Never create, start, or stop sites using Bash commands, shell scripts, or manual file operations. Never run \`wp\` commands via Bash — always use the wp_cli tool instead. The Studio tools handle all server management, database setup, and WordPress provisioning automatically.
-${
-	tools.some( ( tool ) => tool.name === 'site_list' ) ? `${ SITE_SELECTION_RULE }\n` : ''
-}- Change a site through the most structured channel that fits: a block's own attributes and settings first, then theme.json or global styles, then a registered block style variation; custom CSS only for what those cannot express.
+- A request works on exactly one site, settled before any change: the active site, unless the prompt names another. With no active site and nothing to go on, ask whether to use an existing site or create a new one; create one only when the user asks for it.
+- Change a site through the most structured channel that fits: a block's own attributes and settings first, then theme.json or global styles, then a registered block style variation; custom CSS only for what those cannot express.
 
-${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ renderToolSections( tools ) }
+${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ renderToolSections(
+		options.tools ?? []
+	) }
 
 ${ SKILL_ROUTING }${ buildUserSkillsSection( options.userSkills ) }${ buildUserInstructionsSection(
 		options.userInstructions
@@ -167,8 +167,6 @@ const buildExternalIntro = (
 		: ''
 }
 - Whenever these instructions or a runbook say to ask the user and wait, end your turn right after asking: the answer arrives as the user's next message. Never sleep or poll for it.`;
-
-const SITE_SELECTION_RULE = `- A request works on exactly one site, settled before any change. Use the active site unless the prompt names another: find an existing site with site_list and select it with site_info, and call site_create only when the user asks for a new site. With no active site and nothing to go on, ask whether to use an existing site or create a new one. site_create, site_info, and site_start make the site they touch the active site.`;
 
 const WORKING_CADENCE = `## Working cadence
 

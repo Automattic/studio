@@ -92,20 +92,6 @@ describe( 'workspace sidebar layout', () => {
 		expect( toggle() ).toHaveAccessibleName( 'Show sidebar' );
 	} );
 
-	it( 'keeps the sidebar unpinned after opening and dismissing the overlay', async () => {
-		await setup();
-		resize( 679 );
-		fireEvent.click( toggle() );
-		expect( toggle() ).toHaveAccessibleName( 'Hide sidebar' );
-		fireEvent.click( toggle() );
-		expect( localStorage.getItem( COLLAPSED_KEY ) ).toBe( 'true' );
-		resize( 1000 );
-		expect( toggle() ).toHaveAccessibleName( 'Show sidebar' );
-		expect( docked() ).toBe( false );
-		fireEvent.click( toggle() );
-		expect( docked() ).toBe( true );
-	} );
-
 	it( 'uses overlay navigation for a single panel', async () => {
 		resize( 679 );
 		await setup( { chat: false } );

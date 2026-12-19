@@ -521,8 +521,7 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				method: 'DELETE',
 			} );
 		},
-		// Duplicate a site; the server picks the numbered name + new id and copies
-		// the files, mirroring the desktop's copy flow.
+		// Duplicate a site through the CLI's `site copy`, like the desktop.
 		async copySite( sourceSiteId ): Promise< SiteDetails > {
 			return api< SiteDetails >( `/sites/${ encodeURIComponent( sourceSiteId ) }/copy`, {
 				method: 'POST',
@@ -544,6 +543,13 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			await api( `/sites/${ encodeURIComponent( siteId ) }/frontend-admin-bar`, {
 				method: 'PATCH',
 				body: JSON.stringify( { hidden } ),
+			} );
+		},
+
+		async setSiteCheckpointsEnabled( siteId, enabled ) {
+			await api( `/sites/${ encodeURIComponent( siteId ) }/checkpoints-enabled`, {
+				method: 'PATCH',
+				body: JSON.stringify( { enabled } ),
 			} );
 		},
 

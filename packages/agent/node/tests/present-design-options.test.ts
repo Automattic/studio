@@ -108,6 +108,25 @@ describe( 'present_design_options', () => {
 		expect( textOf( result ) ).toContain( 'make new variations' );
 	} );
 
+	it( 'shows variations on a live site page as its administrator, even at an address on this machine', async () => {
+		const live = { url: 'http://localhost:64655', wpCli: vi.fn() } as unknown as LiveSiteAccess;
+
+		await presentDesignOptions( {}, live ).rawHandler( {
+			question: 'Which heading font?',
+			page: 'http://localhost:64655/',
+			options: [
+				{ label: 'Fraunces', description: 'Soft serif.', preview: 'body { --a: 1 }' },
+				{ label: 'Syne', description: 'Wide sans.', preview: 'body { --a: 2 }' },
+			],
+		} );
+
+		expect( captureScreenshotBuffer ).toHaveBeenCalledWith(
+			{ url: 'http://localhost:64655/', signIn: expect.any( Function ) },
+			expect.anything(),
+			expect.anything()
+		);
+	} );
+
 	it( 'asks for the page when previews are CSS', async () => {
 		await expect(
 			presentDesignOptions().rawHandler( {

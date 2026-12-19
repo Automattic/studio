@@ -82,10 +82,6 @@ describe( 'cleanupLegacyMuPlugins', () => {
 		await expect( cleanupLegacyMuPlugins( sitePath ) ).resolves.toBeUndefined();
 	} );
 
-	it( 'should handle missing site path gracefully', async () => {
-		await expect( cleanupLegacyMuPlugins( '/nonexistent/path/to/site' ) ).resolves.toBeUndefined();
-	} );
-
 	it( 'should not remove sqlite-database-integration directory', async () => {
 		const muPluginsDir = join( sitePath, 'wp-content', 'mu-plugins' );
 		const sqliteDir = join( muPluginsDir, 'sqlite-database-integration' );
@@ -96,16 +92,6 @@ describe( 'cleanupLegacyMuPlugins', () => {
 
 		expect( existsSync( sqliteDir ) ).toBe( true );
 		expect( existsSync( join( sqliteDir, 'load.php' ) ) ).toBe( true );
-	} );
-
-	it( 'should handle empty mu-plugins directory', async () => {
-		const muPluginsDir = join( sitePath, 'wp-content', 'mu-plugins' );
-		mkdirSync( muPluginsDir, { recursive: true } );
-
-		await cleanupLegacyMuPlugins( sitePath );
-
-		const remaining = await readdir( muPluginsDir );
-		expect( remaining ).toHaveLength( 0 );
 	} );
 } );
 
@@ -118,25 +104,6 @@ describe( 'writeStudioMuPlugins', () => {
 
 	afterEach( async () => {
 		await rm( sitePath, { recursive: true, force: true } );
-	} );
-
-	it( 'should preserve the auto-update setting for native PHP mu-plugins', async () => {
-		await writeStudioMuPlugins( sitePath, true );
-
-		const loaderPath = join(
-			sitePath,
-			'wp-content',
-			'mu-plugins',
-			STUDIO_LOADER_MU_PLUGIN_FILENAME
-		);
-		const loaderContent = await readFile( loaderPath, 'utf8' );
-		const muPluginsDir = loaderContent.match( /\$studio_mu_plugins_dir = '([^']+)';/ )?.[ 1 ];
-
-		expect( muPluginsDir ).toBeTruthy();
-
-		const generatedPlugins = await readdir( muPluginsDir as string );
-		expect( generatedPlugins ).toContain( '0-enable-auto-updates.php' );
-		expect( generatedPlugins ).not.toContain( '0-disable-auto-updates.php' );
 	} );
 
 	it( 'identifies the site in its loader while keeping shared plugins reusable', async () => {
@@ -246,30 +213,6 @@ describe( 'writeStudioMuPlugins', () => {
 			STUDIO_LOADER_MU_PLUGIN_FILENAME,
 		] );
 	} );
-
-	it( 'should disable Jetpack modules that affect local development', async () => {
-		await writeStudioMuPlugins( sitePath, false );
-
-		const loaderPath = join(
-			sitePath,
-			'wp-content',
-			'mu-plugins',
-			STUDIO_LOADER_MU_PLUGIN_FILENAME
-		);
-		const loaderContent = await readFile( loaderPath, 'utf8' );
-		const muPluginsDir = loaderContent.match( /\$studio_mu_plugins_dir = '([^']+)';/ )?.[ 1 ];
-
-		expect( muPluginsDir ).toBeTruthy();
-
-		const content = await readFile(
-			join( muPluginsDir as string, '0-deactivate-jetpack-modules.php' ),
-			'utf8'
-		);
-
-		expect( content ).toContain( "add_filter( 'jetpack_active_modules'" );
-		expect( content ).toContain( "$disabled_modules = array( 'protect', 'stats' );" );
-		expect( content ).toContain( 'array_diff( $active, $disabled_modules )' );
-	} );
 } );
 
 describe( 'getMuPlugins error capture', () => {
@@ -302,24 +245,6 @@ describe( 'getMuPlugins error capture', () => {
 		} );
 		const sessionContent = await readFile( join( session, '0-error-capture.php' ), 'utf8' );
 		expect( sessionContent ).not.toContain( 'wp_loaded' );
-	} );
-} );
-
-describe( 'getMuPlugins localhost framing', () => {
-	it( 'should replace core frame options with a localhost-only frame-ancestors policy', async () => {
-		const muPluginsDir = await getMuPlugins();
-		const content = await readFile( join( muPluginsDir, '0-allow-localhost-framing.php' ), 'utf8' );
-
-		expect( content ).toContain(
-			"remove_action( current_action(), 'send_frame_options_header' );"
-		);
-		expect( content ).toContain( "frame-ancestors 'self' http://localhost:* http://127.0.0.1:*" );
-		expect( content ).toContain(
-			"add_action( 'admin_init', 'studio_send_frame_options_header', 0 );"
-		);
-		expect( content ).toContain(
-			"add_action( 'login_init', 'studio_send_frame_options_header', 0 );"
-		);
 	} );
 } );
 

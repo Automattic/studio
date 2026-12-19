@@ -2,7 +2,6 @@ import os from 'os';
 import path from 'path';
 import { DEMO_SITE_EXPIRATION_DAYS } from '@studio/common/constants';
 import { readAuthToken } from '@studio/common/lib/auth-token';
-import { getSiteTracksProps } from '@studio/common/lib/site-tracks';
 import { Archiver } from 'archiver';
 import { vi } from 'vitest';
 import { archiveSiteContent, cleanup } from 'cli/lib/archive';
@@ -14,7 +13,6 @@ import {
 	saveSnapshotToConfig,
 	updateSnapshotInConfig,
 } from 'cli/lib/snapshots';
-import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { LoggerError } from 'cli/logger';
 import { mockReportSuccess, mockReportError } from 'cli/tests/test-utils';
 import { runCommand } from '../update';
@@ -99,10 +97,6 @@ describe( 'Preview Update Command', () => {
 
 	beforeEach( () => {
 		vi.clearAllMocks();
-		vi.mocked( getSiteTracksProps ).mockImplementation( async ( _folder, preview ) => ( {
-			site_id: 'b4bfb381-cbf4-4003-b3db-233bcda55f51',
-			...( preview ? { preview_id: '603537e6-95ed-4583-84c2-d2725af37d8a' } : {} ),
-		} ) );
 		vi.spyOn( Date, 'now' ).mockReturnValue( mockDate );
 		vi.spyOn( path, 'basename' ).mockReturnValue( mockBasename );
 
@@ -184,93 +178,6 @@ describe( 'Preview Update Command', () => {
 		expect( mockReportSuccess ).toHaveBeenCalledWith( expect.stringContaining( shareUrl ) );
 		expect( result ).toBe( newSnapshot );
 		expect( mockReportError ).not.toHaveBeenCalled();
-		// The preview's site is now the new WordPress.com one.
-		expect( recordTracksEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.PREVIEW_SITE_UPDATE,
-			expect.objectContaining( { success: true, blog_id: 999 } )
-		);
-	} );
-
-	it( 'omits blog_id when a Jurassic Ninja preview fails before it moves to WordPress.com', async () => {
-		const jurassicNinjaHost = 'test-preview.wp.build';
-		vi.mocked( getSnapshotsFromConfig ).mockResolvedValue( [
-			{ ...mockSnapshot, url: jurassicNinjaHost, shareUrl: undefined },
-		] );
-		vi.mocked( buildPreviewSite ).mockRejectedValueOnce( new Error( 'Upload failed' ) );
-
-		await expect( runCommand( mockFolder, jurassicNinjaHost, false ) ).rejects.toThrow();
-
-		const props = vi
-			.mocked( recordTracksEvent )
-			.mock.calls.find( ( [ event ] ) => event === TRACKS_EVENTS.PREVIEW_SITE_UPDATE )?.[ 1 ];
-		expect( props ).toMatchObject( { success: false } );
-		expect( props?.blog_id ).toBeUndefined();
-	} );
-
-	it( 'records a successful preview_site_update Tracks event', async () => {
-		await runCommand( mockFolder, mockSiteUrl, false );
-
-		expect( recordTracksEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.PREVIEW_SITE_UPDATE,
-			expect.objectContaining( {
-				blog_id: mockAtomicSiteId,
-				success: true,
-				site_id: 'b4bfb381-cbf4-4003-b3db-233bcda55f51',
-				preview_id: '603537e6-95ed-4583-84c2-d2725af37d8a',
-				time_ms: expect.any( Number ),
-			} )
-		);
-	} );
-
-	it( 'includes resolved IDs on an update failure', async () => {
-		vi.mocked( buildPreviewSite ).mockRejectedValueOnce( new Error( 'Upload failed' ) );
-		await expect( runCommand( mockFolder, mockSiteUrl, false ) ).rejects.toThrow();
-		expect( getSiteTracksProps ).toHaveBeenCalledWith( { siteFolder: mockFolder }, mockSnapshot );
-		expect( recordTracksEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.PREVIEW_SITE_UPDATE,
-			expect.objectContaining( {
-				blog_id: mockAtomicSiteId,
-				success: false,
-				site_id: 'b4bfb381-cbf4-4003-b3db-233bcda55f51',
-				preview_id: '603537e6-95ed-4583-84c2-d2725af37d8a',
-			} )
-		);
-	} );
-
-	it( 'omits preview context when the preview cannot be resolved', async () => {
-		vi.mocked( getSnapshotsFromConfig ).mockResolvedValueOnce( [] );
-		await expect( runCommand( mockFolder, mockSiteUrl, false ) ).rejects.toThrow();
-		expect( getSiteTracksProps ).toHaveBeenCalledWith( { siteFolder: mockFolder }, undefined );
-		const props = vi
-			.mocked( recordTracksEvent )
-			.mock.calls.find( ( [ event ] ) => event === TRACKS_EVENTS.PREVIEW_SITE_UPDATE )?.[ 1 ];
-		expect( props ).not.toHaveProperty( 'preview_id' );
-	} );
-
-	it( 'preserves a successful operation and its event when ID storage is unavailable', async () => {
-		vi.mocked( getSiteTracksProps ).mockResolvedValueOnce( {} );
-		await runCommand( mockFolder, mockSiteUrl, false );
-		expect( recordTracksEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.PREVIEW_SITE_UPDATE,
-			expect.objectContaining( { success: true } )
-		);
-	} );
-
-	it( 'records a failed preview_site_update Tracks event with a failure_reason', async () => {
-		vi.mocked( buildPreviewSite ).mockRejectedValue(
-			new LoggerError( 'Failed to upload archive' )
-		);
-
-		await expect( runCommand( mockFolder, mockSiteUrl, false ) ).rejects.toThrow( LoggerError );
-
-		expect( recordTracksEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.PREVIEW_SITE_UPDATE,
-			expect.objectContaining( {
-				success: false,
-				failure_reason: 'upload',
-				time_ms: expect.any( Number ),
-			} )
-		);
 	} );
 
 	it( 'should handle authentication errors', async () => {

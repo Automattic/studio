@@ -140,6 +140,7 @@ export const configSiteSchema = siteDetailsSchema
 		sortOrder: optional( z.number() ),
 		autoStart: optional( z.boolean() ),
 		hideFrontendAdminBar: optional( z.boolean() ),
+		checkpointsEnabled: optional( z.boolean() ),
 		connections: z.array( siteConnectionSchema ).catch( [] ).optional(),
 		// The day's runtime adoption stat, so it's bumped once a day per site.
 		runtimeStat: optional( z.object( { bumpedAt: z.number(), stat: z.string() } ) ),

@@ -744,7 +744,15 @@ function getSiteSections(): Section[] {
 			label: __( 'Checkpoints' ),
 			aliases: [ __( 'Restore' ), __( 'Rollback' ), __( 'Undo changes' ) ],
 			icon: FlagIcon,
-			settings: [ setting( 'section', __( 'Saved checkpoints' ), '', 'site-checkpoint-list' ) ],
+			settings: [
+				setting(
+					'navigate',
+					__( 'Save checkpoints automatically' ),
+					__( 'Save this site before a chat message, a pull or an import.' ),
+					'site-checkpoints-enabled'
+				),
+				setting( 'section', __( 'Saved checkpoints' ), '', 'site-checkpoint-list' ),
+			],
 		},
 	];
 }
@@ -773,7 +781,11 @@ const LOCAL_MACHINE_IDS = new Set( [
 	...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => `${ id }-provider` ),
 ] );
 
-const CHECKPOINT_IDS = new Set( [ 'site-checkpoints', 'checkpoints-enabled' ] );
+const CHECKPOINT_IDS = new Set( [
+	'site-checkpoints',
+	'checkpoints-enabled',
+	'site-checkpoints-enabled',
+] );
 
 export interface SectionCapabilities {
 	signedIn?: boolean;

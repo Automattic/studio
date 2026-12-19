@@ -31,7 +31,8 @@ it( "opens the design system in the preview when a site's DESIGN.md is written",
 				.fn< ( id: string, params: { path?: unknown } ) => Promise< AgentToolResult< unknown > > >()
 				.mockResolvedValue( result ),
 		},
-		{ ...createFakeHost( sitesRoot ), ui }
+		{ ...createFakeHost( sitesRoot ), ui },
+		sitesRoot
 	);
 
 	await expect( write.execute( 'call-1', { path: 'bakery/notes/DESIGN.md' } ) ).resolves.toBe(
@@ -65,7 +66,8 @@ it( 'keeps a failed file result unchanged without offering the design system', a
 	};
 	const write = withDesignSystemPreview(
 		{ execute: vi.fn().mockResolvedValue( result ) },
-		{ ...createFakeHost( sitesRoot ), ui }
+		{ ...createFakeHost( sitesRoot ), ui },
+		sitesRoot
 	);
 	await expect( write.execute( 'failed', { path: 'bakery/DESIGN.md' } ) ).resolves.toBe( result );
 	expect( ui.showArtifact ).not.toHaveBeenCalled();
@@ -73,6 +75,6 @@ it( 'keeps a failed file result unchanged without offering the design system', a
 
 it( 'keeps file tools unchanged when no Studio UI is attached', () => {
 	const tool = { description: 'Write a file.', execute: vi.fn() };
-	expect( withDesignSystemPreview( tool, createFakeHost( sitesRoot ) ) ).toBe( tool );
+	expect( withDesignSystemPreview( tool, createFakeHost( sitesRoot ), sitesRoot ) ).toBe( tool );
 	expect( tool.description ).not.toContain( 'studio:design-system' );
 } );

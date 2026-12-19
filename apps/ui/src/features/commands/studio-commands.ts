@@ -144,7 +144,7 @@ export function getAppCommands( {
 	openSite: ( site: SiteDetails, session?: AiSessionSummary ) => void;
 	openChat: ( session: AiSessionSummary ) => void;
 	savePreferences: ( preferences: Partial< WritableUserPreferences > ) => void;
-	toggleSidebar: () => void;
+	toggleSidebar?: () => void;
 	// Absent where the host can't send feedback.
 	openFeedback?: () => void;
 	// Set while the sidebar has more than one site unfolded.
@@ -224,14 +224,18 @@ export function getAppCommands( {
 			run: () => savePreferences( { colorScheme: colorScheme === 'dark' ? 'light' : 'dark' } ),
 		},
 		...settingCommands,
-		{
-			id: 'sidebar',
-			group: 'commands',
-			label: sidebarOpen ? __( 'Hide sidebar' ) : __( 'Show sidebar' ),
-			icon: createElement( WorkspaceNavigationIcon, { glyph: 'panel' } ),
-			keywords: [ __( 'Toggle sidebar' ) ],
-			run: toggleSidebar,
-		},
+		...( toggleSidebar
+			? [
+					{
+						id: 'sidebar',
+						group: 'commands' as const,
+						label: sidebarOpen ? __( 'Hide sidebar' ) : __( 'Show sidebar' ),
+						icon: createElement( WorkspaceNavigationIcon, { glyph: 'panel' } ),
+						keywords: [ __( 'Toggle sidebar' ) ],
+						run: toggleSidebar,
+					},
+			  ]
+			: [] ),
 		...( panelCommand
 			? [
 					{

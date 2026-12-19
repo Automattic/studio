@@ -18,6 +18,7 @@ import { useResponsivePreview, updateResponsivePreview } from '@/data/responsive
 import { useIsSiteRestarting } from '@/data/site-restarts';
 import {
 	AnnotationOverlay,
+	AnnotationTools,
 	discardAnnotations,
 	isBatchedAnnotation,
 	getSiteAnnotations,
@@ -49,7 +50,6 @@ import {
 	type BrowserNavigationState,
 } from './browser-state';
 import { PreviewHeader } from './preview-header';
-import { AnnotationTools } from './preview-header/annotation-tools';
 import {
 	FrameSurface,
 	isElectron,
@@ -257,12 +257,11 @@ function SitePreviewContent( {
 			return;
 		}
 		const currentPath = activeSurface?.path ?? safePath;
-		const loginPath = currentPath.startsWith( '/studio-auto-login' )
-			? currentPath
-			: getPathFromPreviewUrl( getSiteBrowserUrl( { url: siteUrl }, currentPath ), siteUrl );
+		const login = new URL( getSiteBrowserUrl( { url: siteUrl }, currentPath ) );
+		login.searchParams.set( 'studio-show-admin-bar', '' );
+		const loginPath = getPathFromPreviewUrl( login.toString(), siteUrl );
 		if ( ! loginPath ) return;
-		if ( currentPath === loginPath ) sendSurfaceCommand( 'site', 'reload' );
-		else patchSurface( 'site', { path: loginPath, requestedPath: loginPath } );
+		patchSurface( 'site', { path: loginPath, requestedPath: loginPath } );
 		onPathChange?.( loginPath );
 	}, [
 		activeSurface?.path,

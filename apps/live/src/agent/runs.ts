@@ -16,6 +16,7 @@ import {
 } from '@studio/common/lib/studio-assistant-quota';
 import { getProvider, parseRemoteSite, type AiModelId, type ProviderId } from '@studio/providers';
 import { createSiteAgentConnection, wpcomAi } from '@studio/providers/wpcom/browser';
+import { isUnlaunchedPreview } from '../sites';
 import { readAgentSettings } from '../user-settings';
 import { openSite, type WpCliAsset } from '../ssh';
 import { createLiveAgentHost } from './host';
@@ -253,12 +254,22 @@ export class LiveAgentRuns {
 			const remoteSite = selected?.remoteSite ?? chat.site?.id;
 			const siteAgent = remoteSite ? getSessionSiteAgent( chat.entries, remoteSite ) : undefined;
 			const url = selected?.url ?? chat.site?.url;
+			const [ settings, unlaunchedPreview ] = await Promise.all( [
+				readAgentSettings(),
+				remoteSite && url ? isUnlaunchedPreview( signIn.token, remoteSite ) : false,
+			] );
 			const activeSite: SiteInfo | undefined =
 				remoteSite && url
-					? { name: selected?.name ?? chat.site!.name, path: '', running: true, remoteSite, url }
+					? {
+							name: selected?.name ?? chat.site!.name,
+							path: '',
+							running: true,
+							remoteSite,
+							url,
+							unlaunchedPreview,
+					  }
 					: undefined;
 
-			const settings = await readAgentSettings();
 			const userSkills: UserSkill[] = settings.skills.map( ( { name, description } ) => ( {
 				name,
 				description,

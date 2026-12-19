@@ -55,6 +55,7 @@ import type {
 	SidebarSection,
 	SidebarSectionChange,
 	SidebarSectionEdit,
+	SidebarSiteNameChange,
 } from '@studio/common/lib/user-settings/sidebar-sections';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
 import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
@@ -377,9 +378,8 @@ export interface Connector {
 	downloadChatImage?( url: string, signal?: AbortSignal ): Promise< Blob | 'too-large' | null >;
 	readLocalMediaFile( path: string ): Promise< LocalMediaFile >;
 
-	// Reads a picked Blueprint file (JSON or zip bundle) or path for the add-site preview,
-	// without keeping anything: `createSite` opens the same source again.
-	readBlueprint( source: File | string ): Promise< Blueprint >;
+	// A ZIP without a Blueprint returns null so Add site can offer to import it as a backup.
+	readBlueprint( source: File | string ): Promise< Blueprint | null >;
 
 	// Imports a backup into an already-created site and starts the usable site.
 	// `backupPath` comes from `getFilePath` for the currently selected file.
@@ -971,6 +971,7 @@ export interface UserPreferences {
 	sidebarChatSort?: SidebarChatSort;
 	// Which sites the sidebar lists: the local ones, or the account's remote ones.
 	sidebarMode?: SidebarMode;
+	sidebarSiteNames?: Record< string, string >;
 	// Each site's chats in the order the user dragged them into, by site id.
 	sidebarChatOrder?: Record< string, string[] >;
 	// The pinned browser shortcuts, in toolbar order.
@@ -1017,6 +1018,7 @@ export type WritableUserPreferences = Omit<
 	| 'studioCliExternallyManaged'
 	| 'sidebarSections'
 	| 'sidebarLiveSections'
+	| 'sidebarSiteNames'
 	| 'pinnedModelEfforts'
 	| 'pinnedModels'
 > & {
@@ -1024,6 +1026,7 @@ export type WritableUserPreferences = Omit<
 	pinnedModelChange: PinnedModelChange;
 	pinnedEffortChange: { key: string; level: Exclude< ThinkingSetting, 'default' > | null };
 	sidebarPinToAdd: string;
+	sidebarSiteNameChange: SidebarSiteNameChange;
 	sidebarSectionChange: SidebarSectionChange;
 	sidebarLiveSectionChange: SidebarSectionEdit;
 };

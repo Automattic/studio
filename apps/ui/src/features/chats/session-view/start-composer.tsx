@@ -73,7 +73,7 @@ export function StartComposer( {
 				composer={
 					<div className={ styles.column }>
 						{ ! submitted && (
-							<h1 className={ styles.startTitle }>{ __( 'What will you build?' ) }</h1>
+							<h1 className={ styles.startTitle }>{ __( 'What will you make?' ) }</h1>
 						) }
 						<div className={ styles.composerColumn } inert={ !! submitted }>
 							<Composer

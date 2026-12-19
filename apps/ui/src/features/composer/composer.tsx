@@ -1,3 +1,5 @@
+import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
+import { findReplyImage, type ReplyImage } from '@/data/image-reply';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { resolveSkillFromPrompt } from '@studio/agent/protocol/slash-commands';
 import { type ThinkingSetting } from '@studio/agent/protocol/thinking';
@@ -16,7 +18,7 @@ import {
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
 import { FileImageIcon, ModelsIcon, PaperclipIcon, PlusIcon } from '@studio/ds/icons';
-import { findAiModel, getAiModels, type ProviderId, type SiteAgent } from '@studio/providers';
+import { type ProviderId, type SiteAgent } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { isAppleOS } from '@wordpress/keycodes';
 import {
@@ -25,6 +27,7 @@ import {
 	useEffect,
 	useId,
 	useLayoutEffect,
+	useMemo,
 	useRef,
 	useState,
 	useSyncExternalStore,
@@ -33,7 +36,7 @@ import {
 	type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { useAiSettings } from '@/data/queries/use-ai-settings';
+import { modelSupportsImages, useAiSettings } from '@/data/queries/use-ai-settings';
 import type { ChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
 import { useUserSkillCommands } from '@/data/queries/use-site-agent-files';
@@ -48,11 +51,7 @@ import { AttachmentChips } from '@/features/composer/attachment-chips';
 import { applyCommandToDraft, getComposerCommands } from '@/features/composer/composer-commands';
 import { composerSubmission } from '@/features/composer/composer-submission';
 import { ComposerTray } from '@/features/composer/composer-tray';
-import {
-	getComposerDraft,
-	saveComposerDraft,
-	usePendingDraftAttachments,
-} from '@/features/composer/draft-store';
+import { getComposerDraft, saveComposerDraft } from '@/features/composer/draft-store';
 import { FamilySwitchConfirmDialog } from '@/features/composer/family-switch-confirm-dialog';
 import { ModelPicker } from '@/features/composer/model-picker';
 import { PickerOptions } from './picker-menu';
@@ -103,6 +102,7 @@ export function ComposerSkeleton() {
 }
 
 interface ComposerProps {
+	contextImage?: ReplyImage;
 	busy: boolean;
 	sendWhileWaitingForAnswer?: boolean;
 	startingChat?: boolean;
@@ -180,6 +180,7 @@ function shouldShellFocusTextarea( target: EventTarget ) {
 const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function ComposerContent(
 	{
 		busy,
+		contextImage,
 		sendWhileWaitingForAnswer = false,
 		startingChat = false,
 		steeringAvailable = false,
@@ -255,6 +256,11 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const { feedback: noticeFeedback, shake: shakeNotice } = useSubmitFeedback();
 	const { feedback: submitFeedback, shake: showSubmitError } = useSubmitFeedback();
 	const [ shellNode, setShellNode ] = useState< HTMLDivElement | null >( null );
+	const shellRef = useRef< HTMLDivElement | null >( null );
+	const attachShell = useCallback( ( node: HTMLDivElement | null ) => {
+		shellRef.current = node;
+		setShellNode( node );
+	}, [] );
 	const [ rootNode, setRootNode ] = useState< HTMLDivElement | null >( null );
 	const textareaRef = useRef< ComposerEditorHandle | null >( null );
 	const fileInputRef = useRef< HTMLInputElement | null >( null );
@@ -413,6 +419,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		focusComposer,
 		onFileInputChange,
 	} = useDraftAttachments( {
+		draftKey,
 		initialAttachments: initialDraft.attachments,
 		editing: draftEdit.editing,
 		siteId: isField ? undefined : ownerSiteId,
@@ -420,24 +427,30 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		dropTarget: fileDropTarget,
 		textareaRef,
 	} );
+	const explicitImage = useMemo(
+		() =>
+			reply && reply.sessionId === sessionId ? findReplyImage( reply.entryId, entries ) : undefined,
+		[ reply, sessionId, entries ]
+	);
+	const image = reply ? explicitImage : ! draftEdit.editing ? contextImage : undefined;
+	const reference =
+		image &&
+		! attachments.some( ( item ) => item.kind === 'image' && item.dataBase64 === image.dataBase64 )
+			? image
+			: undefined;
+	const imageEntryId = capabilities.messageReplies && sessionId && image?.entryId;
 	const hasAttachments = attachments.length > 0;
 	const isAttachingFile = pendingAttachments.length > 0;
-	usePendingDraftAttachments( draftKey, isAttachingFile || hasFailedAttachment );
 	// The account's models say whether one picked from a catalog reads images.
 	const { data: aiSettings } = useAiSettings();
-	const account = aiSettings?.accounts[ sessionProvider ];
-	// Before sign-in the account's model is still unknown.
-	const supportsImages =
-		! siteAgent && account?.connected
-			? (
-					getAiModels( sessionProvider, account ).find( ( { id } ) => id === model ) ??
-					findAiModel( model )?.model
-			  )?.supportsImages
-			: undefined;
+	const supportsImages = ! siteAgent
+		? modelSupportsImages( aiSettings, sessionProvider, model )
+		: undefined;
 	const answerQuestion =
 		! draftEdit.editing &&
 		onAnswer &&
 		! reply &&
+		! reference &&
 		! hasAttachments &&
 		! resolveSkillFromPrompt( value )
 			? onAnswer
@@ -445,7 +458,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const imageNotice: ComposerNotice | undefined =
 		supportsImages === false &&
 		! ( answerQuestion && value.trim() ) &&
-		( attachments.some( ( item ) => item.kind === 'image' ) ||
+		( reference ||
+			attachments.some( ( item ) => item.kind === 'image' ) ||
 			stagedNotes.some( ( note ) => note.images.length ) )
 			? {
 					icon: ModelsIcon,
@@ -593,7 +607,13 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			}
 			let submission;
 			try {
-				submission = composerSubmission( trimmed, attachments, sentNotes );
+				submission = composerSubmission(
+					trimmed,
+					reference && ! sentNotes.length ? [ ...attachments, reference ] : attachments,
+					sentNotes,
+					contextImage
+				);
+				if ( reference ) validateStudioChatImages( submission.options.images );
 				if ( submission.options.images?.length && supportsImages === false ) {
 					showSubmitError();
 					return;
@@ -622,9 +642,14 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			setReply( undefined );
 			setSending( true );
 			try {
+				const sentReply =
+					reply ??
+					( imageEntryId && sessionId
+						? { sessionId, entryId: imageEntryId, excerpt: __( 'Sent an image' ) }
+						: undefined );
 				await onSend( submission.prompt, {
 					...submission.options,
-					...( reply ? { reply } : {} ),
+					...( sentReply ? { reply: sentReply } : {} ),
 					...( delivery === 'steer' && canSteerDraft ? { delivery } : {} ),
 				} );
 			} catch {
@@ -658,6 +683,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			savingConfirmations,
 			isAttachingFile,
 			attachments,
+			reference,
+			contextImage,
+			imageEntryId,
+			sessionId,
 			sendBlocked,
 			showSubmitError,
 			answerQuestion,
@@ -736,7 +765,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		! isAttachingFile &&
 		! hasFailedAttachment &&
 		! draftEdit.editing;
-	useInlineComposer( canUseInline && ! value.includes( '\n' ) ? shellNode : null );
+	useInlineComposer( canUseInline && ! value.includes( '\n' ) ? shellRef : null );
 
 	return (
 		<Popover.Root
@@ -782,7 +811,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					</NoticeTab>
 				) : null }
 				<InputGroup
-					ref={ setShellNode }
+					ref={ attachShell }
 					data-control-shape="round"
 					variant="composer"
 					data-chat={ ! isField || undefined }

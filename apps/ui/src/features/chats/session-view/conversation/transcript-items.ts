@@ -1,3 +1,5 @@
+import { __ } from '@wordpress/i18n';
+import { imageReplyContent } from '@/data/image-reply';
 import { getBranchOrigin } from '@studio/agent/protocol/branching';
 import {
 	getNewChatOffer,
@@ -47,6 +49,7 @@ type RenderItem =
 			key: string;
 			text: string;
 			attachments?: StudioChatAttachmentSummary[];
+			replyPreview?: string;
 			annotation?: StudioVisualAnnotationSummary;
 			checkpointError?: string;
 	  }
@@ -268,6 +271,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 			const data = ( entry as StudioCustomEntry< 'studio.user_prompt' > ).data;
 			if ( ! data || ( data.source !== 'prompt' && data.source !== 'steer' ) ) continue;
 			const timestamp = getTimestamp( entry );
+			const { attachments, source, previews } = imageReplyContent( data );
 			if ( data.visualAnnotations?.length ) {
 				// Each note shows its own images; the first bubble takes the rest.
 				const noteImageIds = new Set(
@@ -283,7 +287,9 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 						reply: data.reply,
 						key: `${ entryIndex }:annotation:${ annotationIndex }`,
 						text: annotation.comment,
-						attachments: data.attachments?.filter( ( attachment ) =>
+						replyPreview:
+							annotation.imageIds?.map( ( id ) => previews?.get( id ) ).find( Boolean ) ?? source,
+						attachments: attachments?.filter( ( attachment ) =>
 							attachment.kind === 'image' && noteImageIds.has( attachment.id )
 								? annotation.imageIds?.includes( attachment.id )
 								: annotationIndex === 0
@@ -301,7 +307,8 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				reply: data.reply,
 				key: `${ entryIndex }:user`,
 				text: data.text,
-				attachments: data.attachments,
+				attachments,
+				replyPreview: source,
 				checkpointError: data.checkpointError,
 			} );
 			continue;
@@ -393,7 +400,15 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 
 		if ( isStudioCustomEntryOfType( entry, 'studio.turn_closed' ) ) {
 			const data = ( entry as StudioCustomEntry< 'studio.turn_closed' > ).data;
-			if ( data?.status === 'error' ) {
+			if ( data?.galleryImportFailed ) {
+				items.push( {
+					kind: 'error-marker',
+					key: `${ entryIndex }:gallery-import`,
+					message: __(
+						'The edited image was saved in chat, but couldn’t be added to the Media Library.'
+					),
+				} );
+			} else if ( data?.status === 'error' ) {
 				items.push( {
 					kind: 'error-marker',
 					key: `${ entryIndex }:error`,

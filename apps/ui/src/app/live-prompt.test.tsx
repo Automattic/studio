@@ -7,12 +7,14 @@ import { createGuestConnector } from '@/data/core/connectors/live';
 import { PreviewStart, StartComposer, pendingPreviewChat } from '@/features/chats';
 import { StartPageContext, StartSiteContext } from '@/features/cloud';
 import { composerText, setComposerText } from '@/test/composer-input';
+import { deferred } from '@/test/deferred';
 import { createFakeConnector, TEST_USER } from '@/test/fake-connector';
 import { createTestQueryClient, renderApp, renderWithProviders } from '@/test/render';
 import {
 	createPromptPreview,
 	openPreviewChat,
 	readPreviewRequest,
+	redirectLegacyNewSiteLink,
 	rememberPreviewRequest,
 } from './live-prompt';
 
@@ -76,10 +78,17 @@ describe( 'Live preview links', () => {
 		expect( connector.getSessions ).not.toHaveBeenCalled();
 		expect( connector.getUserPreferences ).not.toHaveBeenCalled();
 	} );
-	it( 'keeps existing sites accessible alongside a new hosted prompt', async () => {
+	it( 'keeps edits to a hosted prompt when existing sites load into the sidebar', async () => {
 		const { connector, queryClient } = setupPreview();
+		const sites = await connector.listAccountSites( 'wpcom' );
+		const pending = deferred< typeof sites >();
+		connector.listAccountSites.mockImplementation( async ( provider ) =>
+			provider === 'wpcom' ? pending.promise : []
+		);
 		render(
-			<StartPageContext.Provider value={ <div>Start a new site</div> }>
+			<StartPageContext.Provider
+				value={ <StartComposer initial={ { prompt: 'Build' } } onSend={ vi.fn() } /> }
+			>
 				<App
 					connector={ connector }
 					queryClient={ queryClient }
@@ -87,10 +96,33 @@ describe( 'Live preview links', () => {
 				/>
 			</StartPageContext.Provider>
 		);
-		expect( await screen.findByText( 'Start a new site' ) ).toBeVisible();
+		const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
+		setComposerText( input, 'Build a bakery' );
+		pending.resolve( sites );
 		expect( await screen.findByText( 'Lather' ) ).toBeVisible();
+		expect(
+			composerText( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ) )
+		).toBe( 'Build a bakery' );
 	} );
-	it( 'offers the composer instead of opening Add site in the empty hosted workspace', async () => {
+	it( 'reopens an existing hosted site on the home route', async () => {
+		const { connector, queryClient } = setupPreview();
+		const history = createMemoryHistory( { initialEntries: [ '/' ] } );
+		render(
+			<StartSiteContext.Provider value={ vi.fn() }>
+				<App connector={ connector } queryClient={ queryClient } history={ history } />
+			</StartSiteContext.Provider>
+		);
+		await waitFor( () =>
+			expect( decodeURIComponent( history.location.pathname ) ).toBe( '/sites/wpcom:7/new' )
+		);
+		const sites = await screen.findByRole( 'group', { name: 'Sites' } );
+		expect( within( sites ).getByText( 'Lather' ) ).toBeVisible();
+		expect(
+			screen.queryByRole( 'heading', { name: 'What will you make?' } )
+		).not.toBeInTheDocument();
+	} );
+
+	it( 'shows the guest layout with signed-in actions in an empty hosted workspace', async () => {
 		const { connector, queryClient } = setupPreview();
 		connector.listAccountSites.mockResolvedValue( [] );
 		const send = vi.fn();
@@ -105,6 +137,12 @@ describe( 'Live preview links', () => {
 		);
 		const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
 		expect( composerText( input ) ).toBe( '' );
+		expect( screen.getByText( 'WordPress Studio' ) ).toBeVisible();
+		expect( screen.getByRole( 'heading', { name: 'What will you make?' } ) ).toBeVisible();
+		expect( screen.queryByRole( 'complementary', { hidden: true } ) ).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'button', { name: /show sidebar|hide sidebar/i } )
+		).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
 		setComposerText( input, 'A store' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
@@ -181,6 +219,30 @@ describe( 'Live preview links', () => {
 
 	it( 'leaves a plain visit to workspace restoration', async () => {
 		history.replaceState( null, '', '/' );
+		expect( await readPreviewRequest() ).toBeUndefined();
+	} );
+
+	it.each( [ '/new', '/new/' ] )(
+		'redirects %s and keeps the prompt for review',
+		async ( path ) => {
+			const search = '?prompt=Activate%20Lather%20%26%20Co&source=themes';
+			history.replaceState( { key: 'original' }, '', path + search + '#draft' );
+			redirectLegacyNewSiteLink();
+			expect( location.pathname ).toBe( '/' );
+			expect( location.search ).toBe( search );
+			expect( location.hash ).toBe( '#draft' );
+			expect( history.state ).toEqual( { key: 'original' } );
+			expect( await readPreviewRequest() ).toEqual( {
+				prompt: 'Activate Lather & Co',
+				approval: 'required',
+			} );
+		}
+	);
+
+	it( 'leaves a new chat on an existing site alone', async () => {
+		history.replaceState( null, '', '/sites/wpcom:7/new?prompt=Build' );
+		redirectLegacyNewSiteLink();
+		expect( location.pathname ).toBe( '/sites/wpcom:7/new' );
 		expect( await readPreviewRequest() ).toBeUndefined();
 	} );
 
@@ -454,7 +516,7 @@ describe( 'Live preview links', () => {
 		expect( await screen.findByRole( 'alert' ) ).toHaveTextContent(
 			'Another site is being created.'
 		);
-		expect( screen.getByRole( 'heading', { name: 'What will you build?' } ) ).toBeVisible();
+		expect( screen.getByRole( 'heading', { name: 'What will you make?' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'button', { name: 'Try again' } ) ).not.toBeInTheDocument();
 		expect( await screen.findByText( 'Lather' ) ).toBeVisible();
 		const input = screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } );

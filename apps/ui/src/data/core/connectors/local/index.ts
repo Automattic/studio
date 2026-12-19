@@ -623,7 +623,7 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			if ( ! ( source instanceof File ) ) {
 				throw new UnsupportedError( 'readBlueprint' );
 			}
-			return api< Blueprint >( '/blueprints/read', {
+			return api< Blueprint | null >( '/blueprints/read', {
 				method: 'POST',
 				body: JSON.stringify( { path: await uploadFile( source ) } ),
 			} );

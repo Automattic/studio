@@ -1,3 +1,4 @@
+import { prepareGalleryEdit } from './gallery-edit';
 import {
 	formatReplyPrompt,
 	validateReplyReference,
@@ -752,6 +753,18 @@ export async function runCommand( options: {
 			string,
 			{ id: string; payload: StudioAiSessionInputPayload; resolve: ( delivered: boolean ) => void }
 		>();
+		const photo =
+			! remoteSite && ! siteAgent
+				? await prepareGalleryEdit(
+						host,
+						images,
+						reply,
+						sessionId,
+						tracksProps.turn_id,
+						Boolean( visualAnnotations?.length )
+				  )
+				: undefined;
+		if ( photo ) enrichedPrompt += '\n\n' + photo.context;
 		const releaseSession = holdAiSession( sessionId );
 		const agentQuery = agent.runTurn( {
 			prompt: enrichedPrompt,
@@ -874,11 +887,21 @@ export async function runCommand( options: {
 			await consumeAgentTurnResult;
 		} finally {
 			ui.onSteer = null;
+			let galleryImportFailed = false;
+			try {
+				galleryImportFailed =
+					( await photo?.finish( turnState.status === 'success', site?.path ) ) === 'import-failed';
+			} catch ( error ) {
+				turnState.status = 'error';
+				turnState.failure = error;
+				turnState.errorMessage = __( 'Couldn’t save the edited image. The original is unchanged.' );
+			}
 			for ( const item of steering.values() ) item.resolve( false );
 			steering.clear();
 			await append( ( s ) =>
 				appendStudioEntry( s, 'studio.turn_closed', {
 					status: turnState.status,
+					...( galleryImportFailed && { galleryImportFailed } ),
 					...( turnState.status === 'error' && turnState.errorMessage
 						? { errorMessage: turnState.errorMessage }
 						: {} ),

@@ -46,20 +46,20 @@ afterEach( () => {
 } );
 
 describe( 'resizable sidebar', () => {
-	it( 'keeps the same WordPress Studio icon when the web sidebar closes or floats', async () => {
+	it( 'omits the app icon in the docked, collapsed and floating hosted sidebar', async () => {
 		const { container } = await setup(
 			createFakeConnector( { sites: [ makeSite() ] }, { capabilities: { localMachine: false } } )
 		);
-		const icon = () => screen.getByRole( 'img', { name: 'WordPress Studio' } );
-		const initial = icon();
+		const icon = () => screen.queryByRole( 'img', { name: 'WordPress Studio' } );
+		expect( icon() ).not.toBeInTheDocument();
 		fireEvent.click( toggle() );
-		expect( icon() ).toBe( initial );
+		expect( icon() ).not.toBeInTheDocument();
 		expect( container.querySelector( `.${ styles.sidebarEdge }` ) ).toBeNull();
 		resize( 800 );
 		expect( container.querySelector( `.${ styles.sidebarEdge }` ) ).toBeNull();
 		fireEvent.click( toggle() );
 		expect( screen.getByRole( 'dialog', { name: 'Sidebar' } ) ).toHaveAttribute( 'data-open' );
-		expect( icon() ).toBe( initial );
+		expect( icon() ).not.toBeInTheDocument();
 	} );
 
 	it.each( [ 'ltr', 'rtl' ] )(

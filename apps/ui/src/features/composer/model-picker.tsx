@@ -307,7 +307,6 @@ export function ModelPicker( {
 					<Menu.SubmenuPopup
 						sideOffset={ MODEL_SUBMENU_OFFSET }
 						alignOffset={ -3 }
-						container={ anchor?.ownerDocument.body }
 						aria-label={ __( 'Connect providers' ) }
 					>
 						<ConnectProviderItems
@@ -371,11 +370,7 @@ export function ModelPicker( {
 								: thinkingOptions.default.description }
 						</span>
 					</Menu.SubmenuTrigger>
-					<Menu.SubmenuPopup
-						container={ anchor?.ownerDocument.body }
-						sideOffset={ MODEL_SUBMENU_OFFSET }
-						alignOffset={ -3 }
-					>
+					<Menu.SubmenuPopup sideOffset={ MODEL_SUBMENU_OFFSET } alignOffset={ -3 }>
 						<Menu.RadioGroup
 							aria-label={ __( 'Effort' ) }
 							value={ currentThinking ?? '' }
@@ -405,7 +400,6 @@ export function ModelPicker( {
 				<Menu.SubmenuPopup
 					sideOffset={ MODEL_SUBMENU_OFFSET }
 					alignOffset={ -3 }
-					container={ anchor?.ownerDocument.body }
 					aria-label={ __( 'Other models' ) }
 					className={ showSearch ? styles.searchableModelMenu : undefined }
 				>

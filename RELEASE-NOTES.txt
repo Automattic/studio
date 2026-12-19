@@ -3,174 +3,36 @@ Unreleased
 
 2.7.0
 =====
-<!-- Release notes generated using configuration in .github/release.yml at HEAD -->
-* Prioritize site actions and streamline command palette search #6549
-* Add section creation to the Pinned menu #6550
-* Standardize dropdown and trailing control feedback #6546
-* Clarify tour actions and completion #6552
-* Narrow command palette search matches #6554
-* Keep site auto-start in Settings #6551
-* Consolidate site stop and preview behavior #6555
-* Show a notice when copying a preview link from Share #6544
-* Add remote sites to the sidebar, replacing the per-chat Live switch #6362
-* Key the /publish site picker by site id and confirm the target URL #6307
-* Limit scaffold_theme names to plain one-line text #6308
-* Run the annotation browser's editor in its own script world #6316
-* MCP: Send tool progress to clients that ask for it #6559
-* Make the agent's live-site handling provider-neutral #6560
-* MCP: Stop site start and WP-CLI when the tool call is cancelled #6561
-* MCP: Tell clients how long they can keep the MCP App pages, and serve a page asked for first #6562
-* MCP: Give site_list and site_info typed results #6564
-* MCP: Stop a push or pull when the tool call is cancelled #6566
-* MCP: Give the tools that people act on a title that agent apps can show #6563
-* MCP Apps: Use the official package for the WordPress library page's bridge #6567
-* MCP Apps: Build the design picker page with the official package #6568
-* Bump unzipper from 0.12.3 to 0.12.5 #6569
-* MCP: Ask the user before a tool deletes a site, pushes or pulls #6565
-* Reduce launch, chat, and site preview overhead #6553
-* Add an invite dialog that shares the user's WordPress Studio invite link #6347
-* Upgrade an imported database to the bundled WordPress #6581
-* Sync: Label WordPress.com staging sites as staging without access to the production site #6577
-* Sync: Align SSH push and pull with WordPress.com, and keep Jetpack’s firewall files on their server #6508
-* Reopen local workspaces faster and shimmer the startup W #6582
-* Studio Code: Scaffold themes for WordPress 7.2 and fix the no-title template's title #6585
-* Fix dismissing centered notifications #6589
-* Refine model picker search and layout #6590
-* Hide unavailable commands in the composer #6575
-* Keep the composer focus ring visible below the command tray #6576
-* Add Rex to the terminal picker #6592
-* Add outcome eval cases for site design, native features, forms and debugging #6584
-* Studio Code: Style eyebrows, badges and pills with block settings #6588
-* Studio Code: Use gradient text and text shadow block settings instead of theme CSS #6587
-* Studio Code: Say where responsive styles and the current menu item go #6586
-* Style form fields in scaffolded themes from DESIGN.md #6605
-* Allow dragging and dropping an image from a browser to Studio #6534
-* Add Copy link to the site preview's link context menu #6606
-* Keep the WordPress.com token and provider keys in the system keychain #6558
-* Show the exact publish time in a tooltip on the Publish panel's last-updated note #6608
-* Update the user docs and screenshots for WordPress Studio 2.6.0 #6557
-* Measure switching between sites and between settings sections in the performance metrics #6613
-* Add site checkpoints that save and restore a local site's files and database #6571
-* Keep Settings responsive by rendering only what a URL change affects #6614
-* Render only the sidebar rows that change when switching sites #6615
-* Keep WordPress Studio's SSH files in WP Engine's private folder, where they outlive the session #6617
-* Paint the site preview's background as a browser does #6619
-* Ask unverified WordPress.com accounts to verify their email, not to add AI credits #6621
-* Let agents choose the WordPress and PHP version when they create a site #6622
-* Refresh the Blueprint picker order #6625
-* Offer Restart once an update is downloaded #6607
-* Let the agent change SSH sites live, with WP-CLI and file tools on the server #6578
-* Record Tracks events when checkpoints are saved, restored and deleted #6628
-* Offer a new chat on a site the agent creates for a new project, instead of moving the chat to it #6638
-* Fix the first-message sidebar test that fails on slow Windows runners #6639
-* Pull: Write WordPress.com sites straight into the site folder with Reprint, so wp-content stays a real directory #6610
-* Consolidate WordPress.com account prompts #6631
-* Clarify the default app choices #6624
-* Say that deleting a site deletes its chats in the agent, MCP and CLI #6632
-* Add studio domain commands and agent tools to find, buy and point domains on WordPress.com #6642
-* Fix previews, push and pull failing on sites with very large integers in the database #6647
-* Use standard typography for site tool buttons #6646
-* Align Local and Live site menus #6635
-* Record Tracks events for domain search, checkout and changes #6651
-* Refine composer actions and chat questions #6637
-* Manage hosted sites from the Live flyout #6636
-* Refine Live preview navigation and annotation #6633
-* Allow retrying pending WordPress.com sign-in #6648
-* Let a provider offer a site's own agent, and let a connection run its own turns #6641
-* Sort live sites by their displayed names #6593
-* Simplify site setup and align dialog headers #6634
-* MCP: hand WordPress.com login back to the user #5774
-* Track the active site across eval turns #6654
-* Show actions on selected site chats #6663
-* Refine settings copy links #6659
-* Hide the chat toggle when the preview panel is closed #6656
-* Use the minimum sidebar width by default #6665
-* Display decoded site names in WordPress Studio #6666
-* Hide model defaults when no models are available #6668
-* Studio Code: State a site's WordPress version and themes on site_create and site_info #6623
-* Keep queued chat messages and composer drafts when the app closes #6662
-* Hide the check screenshot on remote and SSH sites, as on local sites #6673
-* Cache bundled server files across installs #6667
-* Link standalone CLI usage to the WordPress.com account after a one-time notice #6583
-* Include bundled PHP in WordPress Studio’s Windows Defender exclusions #6657
-* Use the standard size for the chat screenshot button #6672
-* Studio Code: Keep the system prompt stable and state the active site as turn context #6595
-* Stop idle Site directory sites on Windows from spinning a CPU core after a plugin folder is rebuilt #6679
-* Let a site offer several agents, each with the models it runs on #6661
-* Skip Imagick's exit sleep in every PHP process #6113
-* CLI: Reuse compiled PHP across studio wp calls through opcache's file cache #6466
-* Simplify the Connect site picker #6676
-* Fix the trunk performance metrics comparison after the Add site dialog rename #6684
-* Point the CLI's hosting-features and upgrade hints at the new dashboard #6685
-* Push WordPress.com sites over SSH instead of a Jetpack Backup import #6579
-* Report the real error when a site's SQLite database connection fails #6687
-* Let the agent work on WordPress.com sites over SSH in live chats #6686
-* Tell the agent a WordPress.com plan without hosting features can't receive a local site #6692
-* Read the export's plugins and themes in one WP-CLI call #6689
-* Stop resetting a site's SQLite database out of WAL mode #6691
-* Publish a plugin build for Cursor's marketplace #6293
-* Use the current WordPress Studio app icon as the plugin's logo #6699
-* Publish the Cursor plugin to its own repository #6700
-* Let users change a local site’s port #6670
-* Match annotation outlines to element corners #6703
-* Run WP-CLI on a live site with studio wp --remote-site #6705
-* Fix Publish over SSH failing on Windows with spawn ENAMETOOLONG #6707
-* Add a generic A2A client for site agents #6683
-* Show the submitting state at once when Add site is clicked while the folder path is still being checked #6704
-* Activate WordPress.com hosting features from Studio #6664
-* Remove switch animation #6710
-* Annotate multiple regions together #6706
-* Make checkpoint actions and settings easier to find #6677
-* Clarify site confirmations and add a per-chat override #6678
-* Unify local and live sites in the sidebar #6675
-* Stop showing a queued submit as under way once its path check fails #6715
-* Round workspace corners and refine resize feedback #6713
-* Speed up the WP-CLI stream test’s large buffer comparison #6711
-* Keep PHP error recovery working through temporary port conflicts #6712
-* Retry transient download failures during site creation #6717
-* Let SSH-connected sites offer their human-facing agents over A2A #6694
-* Allow SSH connections to multisite networks without enabling push or pull #6698
-* Fix command palette keyboard behavior, live-site actions, and labels #6719
-* Open Publish from the sidebar in standalone chats #6718
-* Live sites: chat with the site's own agent, over A2A #6626
-* Scan for committed secrets with Gitleaks in CI #6658
-* Reload the site preview after agent edits #6650
-* Confirm before archiving chats #6722
-* Use Rich Review for agent code reviews #6727
-* Wait for attachments before sending a chat message #6723
-* Fix app settings navigation and accessibility #6720
-* Ask before downloading an app update on a network that saves data #6618
-* Decide preview reloads from tool annotations instead of a WP-CLI command list #6735
-* Show design variations as rendered previews for the user to pick from #6721
-* Warn when an HTTPS site runs on an untrusted certificate #6736
-* Record Tracks events for the invite dialog #6737
-* Document installing the WordPress Studio plugin from Cursor's marketplace #6739
-* Let agents create sites from a Blueprint and change site settings #6740
-* Fail a test when an agent tool falls behind the CLI command it runs #6741
-* Align the sidebar navigation arrows to the right #6742
-* Use standard menu colors for sidebar Stop icons #6743
-* Offer static site import in the Add site Import tab #6728
-* Show the database in the publish file picker and selection label #6750
-* Add a Blueprint mode to studio export that copies the whole site #6752
-* Fix ChatGPT sign-in failing when signing in again #6754
-* Keep the annotation composer clear of selected regions #6745
-* Update pi to 1.10.0 and add GPT-6.3 Astra to OpenAI models #6755
-* Keep extra PHP workers through short pauses and stop leaking a temp folder per site start #6758
-* Retry Windows update checks when Update.exe fails without printing why #6432
-* Keep the desktop app running when its console output pipe is closed #6603
-* MCP: Report a bug in a tool to Sentry, in the trace the agent app names #6570
-* Explain an unreachable database when a site folder has its own wp-config.php #6733
-* Decline the agent's questions in standalone headless Studio Code runs #6573
-* Align settings controls with their labels #6756
-* Remove PHP builds that are no longer used #6760
-* Leave php.ini and the CA bundle alone when they are already up to date #6747
-* Stop a local site request from waiting behind a busy PHP worker while others are free #6753
-* Fall back to English when the system reports an empty or malformed locale #6627
-* Make live-site Grep work with brace globs and globs with a folder #6761
-* Stop the Studio Code agent from loading the same skill on every turn #6762
-* Clarify pull and preview notifications #6729
-* Choose where to work when adding an existing site #6730
-* Show what’s new in WordPress Studio after an update #6766
+* Live sites: Work on WordPress.com, Pressable, and SSH sites from the same sidebar as local sites, sorted and filtered together, with one site menu for both #6362, #6675, #6635, #6593
+* Live sites: Let Studio Code change a live site over SSH with WP-CLI and file tools on the server, on SSH sites and on WordPress.com sites with hosting features, and start each turn faster by keeping the connection open #6578, #6686, #6560, #6761, #6775, #6783
+* Live sites: Chat with a site's own agents and pick the models they run on, over A2A #6626, #6641, #6661, #6683, #6694
+* Live sites: Manage a hosted site from the Live flyout, activate WordPress.com hosting features from WordPress Studio, and navigate and annotate the live preview #6636, #6664, #6633, #6673
+* Checkpoints: Save a checkpoint of a local site's files and database before each chat message, pull, and import, and restore one from the chat or from Settings #6571, #6677
+* Domains: Find, buy, and point domains on WordPress.com with `studio domain` and from Studio Code #6642
+* Workspace: See what's new after an update, share your invite link, confirm before archiving chats, and act on selected site chats #6766, #6347, #6722, #6663
+* Workspace: Put the current site's actions first in the command palette, create sections from the Pinned menu, and decide where to work when adding an existing site #6549, #6554, #6719, #6550, #6730
+* Workspace: Close a site's preview when it stops, keep auto-start in Settings, and reopen workspaces, switch sites, and open Settings faster #6555, #6551, #6553, #6582, #6614, #6615
+* Workspace: Rounded workspace corners, a narrower default sidebar, simpler site setup and account prompts, and consistent menus, dialogs, and settings controls #6713, #6665, #6634, #6676, #6631, #6546, #6552, #6624, #6659, #6720, #6756, #6772, #6742, #6743, #6710
+* Studio Code: Choose whether the agent asks before changing a site, with a per-chat override #6678
+* Studio Code: Pick from design variations rendered on your own site, annotate several regions in one note, and drag an image from a browser into the composer #6721, #6706, #6745, #6703, #6534
+* Studio Code: Keep queued messages and composer drafts when the app closes, wait for attachments before sending, and reload the preview after the agent edits the site #6662, #6723, #6650, #6735
+* Studio Code: Let the agent create sites on a chosen WordPress and PHP version or from a Blueprint, change site settings, and start a new chat on a site it creates for a separate project #6622, #6740, #6638, #6623
+* Studio Code: Scaffold themes for WordPress 7.2, and style eyebrows, badges, gradient text, text shadows, and form fields with block settings #6585, #6588, #6587, #6586, #6605
+* Studio Code: Refine composer actions, chat questions, and the model picker, hide unavailable commands, keep the system prompt stable between turns, and cap the image history per image #6637, #6590, #6575, #6576, #6668, #6595, #6762, #6782
+* Publish & Pull: Publish to WordPress.com over SSH instead of a Jetpack Backup import, align SSH push and pull with WordPress.com, and write pulled WordPress.com sites straight into the site folder #6579, #6508, #6610, #6692
+* Publish & Pull: Show the database in the publish file picker, the exact publish time, clearer pull and preview notifications, and staging sites labeled as staging #6750, #6608, #6729, #6577, #6718, #6544
+* SSH: Connect to multisite networks without push or pull, keep WordPress Studio's files in WP Engine's private folder, and fix Publish over SSH failing on Windows with many files #6698, #6617, #6707
+* Sites: Import a static site from a folder or URL, change a local site's port, and get a warning when an HTTPS site runs on an untrusted certificate #6728, #6670, #6736
+* Sites: Keep extra PHP workers through short pauses, stop requests waiting behind a busy worker, retry failed downloads during site creation, and explain database connection failures #6758, #6753, #6717, #6687, #6733, #6691, #6712
+* Sites: Refresh the Blueprint picker order, add Rex to the terminal picker, add Copy link to the preview's link menu, and include bundled PHP in the Windows Defender exclusions #6625, #6592, #6606, #6657, #6619
+* Accounts & Providers: Keep the WordPress.com token and provider keys in the system keychain, ask unverified accounts to verify their email, retry a pending sign-in, and add GPT-6.3 Astra #6558, #6621, #6648, #6755, #6754
+* CLI: Run WP-CLI on a live site with `studio wp --remote-site`, export a whole site as a Blueprint with `studio export`, and reuse compiled PHP across `studio wp` calls #6705, #6752, #6466, #6685
+* CLI: Decline the agent's questions in headless Studio Code runs, and link standalone CLI usage to the WordPress.com account after a one-time notice #6573, #6583
+* MCP: Ask before a tool deletes a site, pushes, or pulls, stop site starts, WP-CLI, pushes, and pulls when a tool call is cancelled, and hand WordPress.com login back to the user #6565, #6561, #6566, #5774, #6632
+* MCP: Send tool progress and titles to agent apps, give `site_list` and `site_info` typed results, and publish the WordPress Studio plugin to Cursor's marketplace #6559, #6563, #6564, #6562, #6567, #6568, #6570, #6293, #6700, #6699
+* Updates: Offer Restart once an update is downloaded, ask before downloading on a network that saves data, and retry Windows update checks that fail #6607, #6618, #6432
+* Security: Run the annotation browser's editor in its own script world, key the `/publish` site picker by site id, and limit `scaffold_theme` names to plain text #6316, #6307, #6308
+* Fixed previews, push, and pull on sites with very large integers in the database, dismissing centered notifications, the app quitting when its console output closes, a CPU core spinning on idle Windows sites, undecoded site names, and falling back to English on a malformed system locale #6647, #6589, #6603, #6679, #6666, #6627, #6715, #6704, #6656, #6672, #6646, #6113, #6667, #6689, #6747, #6760
 **Full Changelog**: https://github.com/Automattic/studio/compare/v2.6.0...v2.7.0
 
 2.6.0

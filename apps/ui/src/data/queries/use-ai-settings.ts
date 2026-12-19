@@ -1,5 +1,6 @@
 import {
 	AI_PROVIDER_IDS,
+	findAiModel,
 	getAiModels,
 	getConnectMethod,
 	getProvider,
@@ -27,20 +28,34 @@ export function useAiSettings() {
 	} );
 }
 
+export function modelSupportsImages(
+	settings: AiSettings | undefined,
+	provider: ProviderId,
+	model: string
+) {
+	const account = settings?.accounts[ provider ];
+	// Before sign-in the account's model is still unknown.
+	if ( ! account?.connected ) return;
+	return (
+		getAiModels( provider, account ).find( ( { id } ) => id === model ) ??
+		findAiModel( model )?.model
+	)?.supportsImages;
+}
+
 // Whether a provider that serves AI models is connected.
 export function hasConnectedProvider( settings: AiSettings | undefined ): boolean {
 	return AI_PROVIDER_IDS.some( ( id ) => settings?.accounts[ id ].connected );
 }
 
-export function hasAvailableAiModels( settings: AiSettings | undefined ): boolean {
+// Whether more than one connected provider serves chat or image models, so there is a default to choose.
+export function hasAiProviderChoice( settings: AiSettings | undefined ): boolean {
 	if ( ! settings ) return false;
-	return (
-		( settings.imageProviders?.length ?? 0 ) > 0 ||
-		AI_PROVIDER_IDS.some( ( id ) => {
-			const account = settings.accounts[ id ];
-			return account?.connected && getAiModels( id, account ).length > 0;
-		} )
-	);
+	const providers = new Set< AiProviderId >( settings.imageProviders );
+	for ( const id of AI_PROVIDER_IDS ) {
+		const account = settings.accounts[ id ];
+		if ( account?.connected && getAiModels( id, account ).length > 0 ) providers.add( id );
+	}
+	return providers.size > 1;
 }
 
 // The sites of the account a provider was connected to are no longer the ones it has.

@@ -1,5 +1,4 @@
 import path from 'node:path';
-import { ConfigTooNewError, readConfig } from '@studio/common/lib/config/store';
 import { suppressPunycodeWarning } from '@studio/common/lib/suppress-punycode-warning';
 import { ownKeptSshConnections } from '@studio/providers/ssh-owner';
 import { __, sprintf } from '@wordpress/i18n';
@@ -11,6 +10,7 @@ import { registerCommand as registerImportCommand } from 'cli/commands/import.co
 import { registerCommand as registerMcpCommand } from 'cli/commands/mcp.command';
 import { registerCommand as registerPullCommand } from 'cli/commands/pull.command';
 import { registerCommand as registerPushCommand } from 'cli/commands/push.command';
+import { registerCommand as registerSiteCopyCommand } from 'cli/commands/site/copy.command';
 import { registerCommand as registerSiteCreateCommand } from 'cli/commands/site/create.command';
 import { registerCommand as registerSiteDeleteCommand } from 'cli/commands/site/delete.command';
 import { registerCommand as registerSiteListCommand } from 'cli/commands/site/list.command';
@@ -21,12 +21,13 @@ import { registerCommand as registerTelemetryCommand } from 'cli/commands/teleme
 import { registerCommand as registerUiCommand } from 'cli/commands/ui.command';
 import { registerCommand as registerUninstallCommand } from 'cli/commands/uninstall.command';
 import { recordLaunchStats } from 'cli/lib/bump-stat';
+import { prepareConfig } from 'cli/lib/config-startup';
 import { getWpCliPharPath } from 'cli/lib/dependency-management/paths';
 import { setupServerFiles } from 'cli/lib/dependency-management/setup';
 import { loadTranslations } from 'cli/lib/i18n';
 import { keepStdoutForMcp } from 'cli/lib/mcp-stdout';
 import { setupTosNotice } from 'cli/lib/tos-notice';
-import { getUpdateInstruction, setupUpdateNotifier } from 'cli/lib/update-notifier';
+import { setupUpdateNotifier } from 'cli/lib/update-notifier';
 import { setupUsageNotice } from 'cli/lib/usage-notice';
 import { untildify } from 'cli/lib/utils';
 import { StudioArgv } from 'cli/types';
@@ -57,14 +58,9 @@ export async function main() {
 		process.exit( 1 );
 	}
 
-	// Brings the config file up to date, and stops a CLI older than the file before it reads it.
-	try {
-		await readConfig();
-	} catch ( error ) {
-		if ( ! ( error instanceof ConfigTooNewError ) ) {
-			throw error;
-		}
-		console.error( `${ error.message } ${ getUpdateInstruction( version ) }` );
+	const configError = await prepareConfig( version );
+	if ( configError ) {
+		console.error( configError );
 		process.exit( 1 );
 	}
 
@@ -239,6 +235,7 @@ export async function main() {
 	// `studio start`, `studio list`). These used to live under the `site` group,
 	// which is kept hidden below for backward compatibility.
 	registerSiteCreateCommand( studioArgv );
+	registerSiteCopyCommand( studioArgv );
 	registerSiteListCommand( studioArgv );
 	registerSiteStartCommand( studioArgv );
 	registerSiteStopCommand( studioArgv );
@@ -428,6 +425,7 @@ export async function main() {
 
 			registerSiteStatusCommand( sitesYargs );
 			registerSiteCreateCommand( sitesYargs );
+			registerSiteCopyCommand( sitesYargs );
 			registerSiteListCommand( sitesYargs );
 			registerSiteStartCommand( sitesYargs );
 			registerSiteStopCommand( sitesYargs );

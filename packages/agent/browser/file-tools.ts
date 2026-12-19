@@ -89,17 +89,17 @@ export function createFileTools(
 		},
 		async ( args ) => {
 			const file = resolve( args.path );
-			await files.check( file );
+			const bytes = await files.read( file );
 			const mimeType = IMAGE_TYPES[ path.extname( file ).toLowerCase() ];
 			if ( mimeType ) {
 				return {
 					content: [
 						{ type: 'text', text: `Read image file [${ mimeType }]` },
-						{ type: 'image', data: toBase64( await files.read( file ) ), mimeType },
+						{ type: 'image', data: toBase64( bytes ), mimeType },
 					],
 				};
 			}
-			const lines = toText( await files.read( file ) ).split( '\n' );
+			const lines = toText( bytes ).split( '\n' );
 			const start = args.offset ? Math.max( 0, args.offset - 1 ) : 0;
 			const end =
 				args.limit === undefined ? lines.length : Math.min( start + args.limit, lines.length );
@@ -190,8 +190,9 @@ export function createFileTools(
 				);
 			}
 			const file = resolve( args.path );
+			let bytes;
 			try {
-				await files.check( file, true );
+				bytes = await files.read( file, true );
 			} catch ( error ) {
 				const reason =
 					error instanceof Error && 'code' in error
@@ -199,7 +200,7 @@ export function createFileTools(
 						: String( error );
 				throw new Error( `Could not edit file: ${ args.path }. ${ reason }.` );
 			}
-			const { bom, text: content } = stripBom( toText( await files.read( file ) ) );
+			const { bom, text: content } = stripBom( toText( bytes ) );
 			const normalized = normalizeToLF( content );
 			const { baseContent, newContent, replacements } = applyEditsToNormalizedContent(
 				normalized,

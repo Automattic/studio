@@ -69,8 +69,7 @@ type ServerEvent =
 	  }
 	| { channel: 'site-event'; payload: SiteEvent }
 	| { channel: 'snapshot-event'; payload: SnapshotEvent }
-	| { channel: 'auth-event'; payload: unknown }
-	| { channel: 'live-site-connecting'; payload: { remoteSite: string } };
+	| { channel: 'auth-event'; payload: unknown };
 
 /**
  * The `studio ui` data source: the browser analog of the Electron IPC
@@ -89,7 +88,6 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 
 	const agentListeners = new Set< ( event: AgentRunEvent ) => void >();
 	const syncActivityListeners = new Set< ( event: SyncEvent ) => void >();
-	const liveSiteConnectingListeners = new Set< ( remoteSite: string ) => void >();
 	const syncConnectListeners = new Set<
 		( event: { remoteSiteId: number; studioSiteId: string } ) => void
 	>();
@@ -204,10 +202,6 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				snapshotEventListeners.forEach( ( listener ) => listener( parsed.payload ) );
 			} else if ( parsed.channel === 'auth-event' ) {
 				authListeners.forEach( ( listener ) => listener() );
-			} else if ( parsed.channel === 'live-site-connecting' ) {
-				liveSiteConnectingListeners.forEach( ( listener ) =>
-					listener( parsed.payload.remoteSite )
-				);
 			}
 		};
 	}
@@ -528,8 +522,7 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				method: 'DELETE',
 			} );
 		},
-		// Duplicate a site; the server picks the numbered name + new id and copies
-		// the files, mirroring the desktop's copy flow.
+		// Duplicate a site through the CLI's `site copy`, like the desktop.
 		async copySite( sourceSiteId ): Promise< SiteDetails > {
 			return api< SiteDetails >( `/sites/${ encodeURIComponent( sourceSiteId ) }/copy`, {
 				method: 'POST',
@@ -551,6 +544,13 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			await api( `/sites/${ encodeURIComponent( siteId ) }/frontend-admin-bar`, {
 				method: 'PATCH',
 				body: JSON.stringify( { hidden } ),
+			} );
+		},
+
+		async setSiteCheckpointsEnabled( siteId, enabled ) {
+			await api( `/sites/${ encodeURIComponent( siteId ) }/checkpoints-enabled`, {
+				method: 'PATCH',
+				body: JSON.stringify( { enabled } ),
 			} );
 		},
 
@@ -630,7 +630,7 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			if ( ! ( source instanceof File ) ) {
 				throw new UnsupportedError( 'readBlueprint' );
 			}
-			return api< Blueprint >( '/blueprints/read', {
+			return api< Blueprint | null >( '/blueprints/read', {
 				method: 'POST',
 				body: JSON.stringify( { path: await uploadFile( source ) } ),
 			} );
@@ -722,6 +722,11 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				method: 'POST',
 				body: JSON.stringify( { visibility } ),
 			} );
+		},
+		async hasSignedOutConnections( provider, localSiteId ) {
+			return api(
+				`/sites/${ encodeURIComponent( localSiteId ) }/remote-sites/${ provider }/signed-out`
+			);
 		},
 		async listAccountSites( provider ) {
 			return api( `/remote-sites/${ provider }/account` );
@@ -928,6 +933,12 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				body: JSON.stringify( { model } ),
 			} );
 		},
+		async setSessionSiteAgentModel( sessionId, model ) {
+			await api( `/sessions/${ encodeURIComponent( sessionId ) }/site-agent-model`, {
+				method: 'POST',
+				body: JSON.stringify( { model } ),
+			} );
+		},
 		async setSessionProvider( sessionId, provider, model, thinking ) {
 			await api( `/sessions/${ encodeURIComponent( sessionId ) }/provider`, {
 				method: 'POST',
@@ -1123,10 +1134,6 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				body: JSON.stringify( { remoteSite } ),
 			} );
 			return connected;
-		},
-		onLiveSiteConnecting( listener ) {
-			liveSiteConnectingListeners.add( listener );
-			return () => liveSiteConnectingListeners.delete( listener );
 		},
 
 		prefetchBlueprintPackages( blueprint ) {

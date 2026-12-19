@@ -7,9 +7,11 @@ import type { AgentApp, AgentAppId } from '@/data/core';
 
 async function setup( {
 	connected = [],
+	missing,
 	updates = {},
 }: {
 	connected?: AgentAppId[];
+	missing?: AgentAppId;
 	updates?: Partial< Record< AgentAppId, AgentApp[ 'updateStatus' ] > >;
 } = {} ) {
 	const connector = createFakeConnector();
@@ -17,11 +19,16 @@ async function setup( {
 	connector.getAgentApps.mockImplementation( async () => [
 		{
 			id: 'claude-code',
-			installed: true,
+			installed: missing !== 'claude-code',
 			connected: plugins.has( 'claude-code' ),
 			updateStatus: updates[ 'claude-code' ],
 		},
-		{ id: 'codex', installed: false, connected: false },
+		{
+			id: 'codex',
+			installed: missing !== 'codex',
+			connected: plugins.has( 'codex' ),
+			updateStatus: updates.codex,
+		},
 		{
 			id: 'cursor',
 			installed: true,
@@ -116,11 +123,44 @@ describe( 'Agent apps setting', () => {
 		expect( claude.queryByRole( 'alert' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'disables an app that isn’t installed', async () => {
-		const { connector, row } = await setup();
+	it( 'links to ChatGPT and waits for the plugin to be detected on return', async () => {
+		const { connector, plugins, row } = await setup();
 		const chatgpt = await row( 'ChatGPT' );
-		expect( chatgpt.getByText( 'OpenAI’s coding agent in the ChatGPT app.' ) ).toBeVisible();
-		const button = chatgpt.getByRole( 'button', { name: 'Not installed' } );
+		fireEvent.click( chatgpt.getByRole( 'button', { name: 'View plugin' } ) );
+		expect( connector.openExternalUrl ).toHaveBeenCalledWith(
+			'https://chatgpt.com/plugins/plugins_6ad3ad9e33f48191b7ee5f08bf3b6e7e?open_in_app'
+		);
+		expect( connector.connectAgentApp ).not.toHaveBeenCalled();
+		expect( chatgpt.queryByText( 'Installed' ) ).not.toBeInTheDocument();
+
+		plugins.add( 'codex' );
+		fireEvent.focus( window );
+		expect( await chatgpt.findByText( 'Installed' ) ).toBeVisible();
+		expect( chatgpt.queryByRole( 'button', { name: 'View plugin' } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'keeps the directory accessible even when Codex cannot be found', async () => {
+		const { row } = await setup( { missing: 'codex' } );
+		expect(
+			( await row( 'ChatGPT' ) ).getByRole( 'button', { name: 'View plugin' } )
+		).toBeEnabled();
+	} );
+
+	it( 'can still update a legacy ChatGPT installation', async () => {
+		const { connector, row } = await setup( {
+			connected: [ 'codex' ],
+			updates: { codex: 'available' },
+		} );
+		const chatgpt = await row( 'ChatGPT' );
+		fireEvent.click( chatgpt.getByRole( 'button', { name: 'Update' } ) );
+		await waitFor( () => expect( connector.connectAgentApp ).toHaveBeenCalledWith( 'codex' ) );
+		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+	} );
+
+	it( 'disables an app that isn’t installed', async () => {
+		const { connector, row } = await setup( { missing: 'claude-code' } );
+		const claude = await row( 'Claude Code' );
+		const button = claude.getByRole( 'button', { name: 'Not installed' } );
 		expect( button ).toBeDisabled();
 		fireEvent.click( button );
 		expect( connector.connectAgentApp ).not.toHaveBeenCalled();

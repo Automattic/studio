@@ -1,9 +1,10 @@
-import { setTimeout as delay } from 'node:timers/promises';
-import { createAssistantMessageEventStream } from '@earendil-works/pi-ai';
+import { createAssistantMessageEventStream } from '@earendil-works/pi-ai/utils/event-stream';
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import type { AiConnection } from '../types';
 import type { AssistantMessage, TextContent, TranscriptContext } from '@earendil-works/pi-ai';
+
+export { readAgentIcon } from './icon';
 
 const agentCard = z.object( {
 	url: z.url( { protocol: /^https?$/ } ),
@@ -40,32 +41,6 @@ export async function readAgentCard( url: string | URL, options: RequestOptions 
 		throw new Error( `A2A Agent Card: HTTP ${ response.status }` );
 	}
 	return agentCard.parse( await response.json() );
-}
-
-const ICON_TYPES = /^image\/(png|jpeg|gif|webp|svg\+xml)$/;
-const ICON_MAX_BYTES = 256 * 1024;
-
-// An agent's avatar as a data: URL, so the UI shows it without loading remote images. Undefined
-// when the image can't be read.
-export async function readAgentIcon( url: string ): Promise< string | undefined > {
-	try {
-		if ( new URL( url ).protocol !== 'https:' ) {
-			return undefined;
-		}
-		const response = await fetch( url, { signal: AbortSignal.timeout( 5000 ) } );
-		const type = response.headers.get( 'content-type' )?.split( ';' )[ 0 ].trim() ?? '';
-		const length = Number( response.headers.get( 'content-length' ) ?? 0 );
-		if ( ! response.ok || ! ICON_TYPES.test( type ) || length > ICON_MAX_BYTES ) {
-			await response.body?.cancel();
-			return undefined;
-		}
-		const bytes = Buffer.from( await response.arrayBuffer() );
-		return bytes.length > ICON_MAX_BYTES
-			? undefined
-			: `data:${ type };base64,${ bytes.toString( 'base64' ) }`;
-	} catch {
-		return undefined;
-	}
 }
 
 const parts = z.array( z.object( { kind: z.string(), text: z.string().optional() } ) );
@@ -374,7 +349,18 @@ async function runTurn(
 	if ( ! taskId ) throw new Error( __( 'The site’s agent ended the turn without a task ID.' ) );
 
 	for ( let backoff = 250; ; backoff = Math.min( backoff * 2, 4_000 ) ) {
-		await delay( backoff, undefined, { signal } );
+		await new Promise< void >( ( resolve, reject ) => {
+			signal?.throwIfAborted();
+			const timer = setTimeout( resolve, backoff );
+			signal?.addEventListener(
+				'abort',
+				() => {
+					clearTimeout( timer );
+					reject( signal.reason );
+				},
+				{ once: true }
+			);
+		} );
 		const poll = await call( 'tasks/get', { id: taskId }, 'application/json' );
 		const snapshot = task.parse( rpcResult( await poll.json() ) );
 		if (

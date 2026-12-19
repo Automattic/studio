@@ -41,6 +41,8 @@ export interface ToolResult {
 	pending?: Promise< string | undefined >;
 	// Data for the app alongside the result, such as an edit's diff.
 	details?: Record< string, unknown >;
+	// Ends the turn after this call. Pi only stops when every call of the batch asks for it.
+	terminate?: boolean;
 }
 
 export interface StudioToolResultDetails {
@@ -231,7 +233,11 @@ export function bindTool< TProps extends TProperties >(
 				result.details || result.studioArtifacts?.length || result.pending
 					? { ...result.details, studioArtifacts: result.studioArtifacts, pending: result.pending }
 					: undefined;
-			return { content: result.content, details };
+			return {
+				content: result.content,
+				details,
+				...( result.terminate ? { terminate: true } : {} ),
+			};
 		},
 	};
 }

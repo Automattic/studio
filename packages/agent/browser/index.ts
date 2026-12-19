@@ -5,6 +5,7 @@ import {
 	type AgentTool,
 } from '@earendil-works/pi-agent-core';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
+import { chatMediaContext } from '@studio/agent/core/chat-media';
 import { PendingWork, runWithPendingWork } from '@studio/agent/core/pending-work';
 import { buildSystemPrompt, buildTurnContext } from '@studio/agent/core/system-prompt';
 import { getPayloadLimitViolation } from '@studio/agent/core/tool-safety';
@@ -24,7 +25,7 @@ import type { Message } from '@earendil-works/pi-ai';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type { StudioAgentHost } from '@studio/agent/core/host';
 import type { AnyStudioAgentTool } from '@studio/agent/core/tools/define-tool';
-import type { AskUserHandler, SiteInfo } from '@studio/agent/core/types';
+import type { AskUserHandler, ShowQuestionsHandler, SiteInfo } from '@studio/agent/core/types';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type { UserSkill } from '@studio/common/lib/user-skills';
 import type { AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/providers';
@@ -59,6 +60,7 @@ export interface BrowserAgentTurnConfig {
 	userSkills?: UserSkill[];
 	autoMode?: boolean;
 	onAskUser?: AskUserHandler;
+	onShowQuestions?: ShowQuestionsHandler;
 	onEvent( event: BrowserAgentEvent ): void;
 }
 
@@ -72,6 +74,27 @@ export interface BrowserAgentTurnHandle {
 // A message Studio adds to the conversation, which the store keeps as a `custom_message` entry
 // and the model reads as the user's.
 const customTypes = new WeakMap< object, string >();
+
+// Only messages delivered in this turn own uploads. History and undelivered
+// corrections must never publish images.
+const uploads = new WeakMap< object, StudioChatImage[] >();
+
+function userMessage( text: string, images: StudioChatImage[] = [] ): Message {
+	const message: Message = {
+		role: 'user',
+		content: [
+			{ type: 'text', text },
+			...images.map( ( image ) => ( {
+				type: 'image' as const,
+				data: image.dataBase64,
+				mimeType: image.mimeType,
+			} ) ),
+		],
+		timestamp: Date.now(),
+	};
+	if ( images.length ) uploads.set( message, images );
+	return message;
+}
 
 function customMessage( customType: string, content: string ): Message {
 	const message: Message = {
@@ -195,12 +218,16 @@ async function runTurn(
 ): Promise< { failure?: string } > {
 	const { model } = config.ai;
 	const visionEnabled = model.input.includes( 'image' );
+	const declinedActions = new Set< string >();
 	const tools = [
 		...bindConversationTools( SITE_TOOL_DEFINITIONS, host, {
 			imageGeneration: Boolean( await host.imageGenerator?.() ),
 			visionEnabled,
 			onAskUser: config.onAskUser,
+			declinedActions,
+			onShowQuestions: config.onShowQuestions,
 			autoMode: config.autoMode,
+			unlaunchedPreview: config.activeSite?.unlaunchedPreview,
 			tracks: getAiTracksIdentity( config.sessionId ),
 			userSkills: config.userSkills,
 			liveSite: live,
@@ -245,6 +272,15 @@ async function runTurn(
 	let emptyStopContinues = 0;
 	let continuation: string | undefined;
 	agent.subscribe( async ( event ) => {
+		if ( event.type === 'message_start' && event.message.role === 'user' ) {
+			declinedActions.clear();
+			const images = uploads.get( event.message );
+			if ( images && Array.isArray( event.message.content ) ) {
+				uploads.delete( event.message );
+				const media = await chatMediaContext( { host, liveSite: live }, config.activeSite, images );
+				if ( media ) event.message.content.push( { type: 'text', text: media } );
+			}
+		}
 		if ( event.type === 'message_end' && event.message.role !== 'system' ) {
 			const customType = customTypes.get( event.message );
 			ids.push(
@@ -286,18 +322,7 @@ async function runTurn(
 		} ) || ( stated ? NO_ACTIVE_SITE : '' );
 	await agent.prompt( [
 		...( context && context !== stated ? [ customMessage( TURN_CONTEXT_TYPE, context ) ] : [] ),
-		{
-			role: 'user',
-			content: [
-				{ type: 'text', text: config.prompt },
-				...( config.images ?? [] ).map( ( image ) => ( {
-					type: 'image' as const,
-					data: image.dataBase64,
-					mimeType: image.mimeType,
-				} ) ),
-			],
-			timestamp: Date.now(),
-		},
+		userMessage( config.prompt, config.images ),
 	] );
 	while ( continuation && ! isInterrupted() ) {
 		const message = continuation;
@@ -363,18 +388,7 @@ export function createBrowserAgent( { host }: { host: StudioAgentHost } ) {
 					if ( ! agent || interrupted ) {
 						return false;
 					}
-					agent.steer( {
-						role: 'user',
-						content: [
-							{ type: 'text', text },
-							...images.map( ( image ) => ( {
-								type: 'image' as const,
-								data: image.dataBase64,
-								mimeType: image.mimeType,
-							} ) ),
-						],
-						timestamp: Date.now(),
-					} );
+					agent.steer( userMessage( text, images ) );
 					return true;
 				},
 			};
@@ -393,4 +407,9 @@ export {
 	type PageJobs,
 } from '@studio/agent/core/page-jobs';
 export type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
-export type { AskUserHandler, AskUserQuestion, SiteInfo } from '@studio/agent/core/types';
+export type {
+	AskUserHandler,
+	AskUserQuestion,
+	ShowQuestionsHandler,
+	SiteInfo,
+} from '@studio/agent/core/types';

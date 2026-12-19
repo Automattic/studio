@@ -41,7 +41,7 @@ The active site names its remote site as `<provider>:<id>` (`SiteInfo.remoteSite
 
 ### Working on the server
 
-A provider whose agent works on the site's own files offers `SitesServices.openLive`, which returns a `LiveSiteAccess`: WP-CLI, the site's files, and the folders the prompt names (the site's, and one for drafts the site doesn't serve). SSH's (`packages/providers/ssh/live.ts`) runs Studio's WP-CLI with the site's plugins and theme loaded, and the file operations as commands, over one connection. A turn leaves that connection open, and the next turn, which runs in a new CLI process, reuses it rather than signing in again. It belongs to the process that started the CLI: WordPress Studio, `studio ui`, or a CLI run in a terminal, each with connections of its own (`ownKeptSshConnections`). It closes when that process quits or a signal stops it, or once no turn has used it for 10 minutes. Every chat on the site shares it: a process that reaches the server while another signs in waits for that sign-in (a lock beside the socket) rather than signing in too. Opening a chat on the site, or coming back to its window, opens the connection ahead of the turn (`Connector.connectLiveSite`, which runs `studio code connect`), at most once a minute. Only signing in to the server counts as connecting (`LiveSiteOpenOptions.onConnecting`), not finding the connection still open: then a chat with messages says Connecting, and a turn that signs in sends `site.connecting` and says it is connecting rather than working. WordPress.com's opens a site with hosting features the same way, over SSH with the key a push uses ([SSH sites](ssh-sites.md#live-mode)), turning SSH on for a site set to SFTP only, as a push does. It resolves undefined for a site whose plan has no SSH, whose chat works through `wpcom_request`.
+A provider whose agent works on the site's own files offers `SitesServices.openLive`, which returns a `LiveSiteAccess`: WP-CLI, the site's files, and the folders the prompt names (the site's, and one for drafts the site doesn't serve). SSH's (`packages/providers/ssh/live.ts`) runs Studio's WP-CLI with the site's plugins and theme loaded, and the file operations as commands, over one connection. A turn leaves that connection open, and the next turn, which runs in a new CLI process, reuses it rather than signing in again. It belongs to the process that started the CLI: WordPress Studio, `studio ui`, or a CLI run in a terminal, each with connections of its own (`ownKeptSshConnections`). It closes when that process quits or a signal stops it, or once no turn has used it for 10 minutes. Every chat on the site shares it: a process that reaches the server while another signs in waits for that sign-in (a lock beside the socket) rather than signing in too. Opening a chat on the site, or coming back to its window, opens the connection ahead of the turn (`Connector.connectLiveSite`, which runs `studio code connect`), at most once a minute. Only signing in to the server counts as connecting (`LiveSiteOpenOptions.onConnecting`), not finding the connection still open: a turn that signs in sends `site.connecting` and says it is connecting rather than working. Opening a chat shows nothing while it connects ahead. WordPress.com's opens a site with hosting features the same way, over SSH with the key a push uses ([SSH sites](ssh-sites.md#live-mode)), turning SSH on for a site set to SFTP only, as a push does. It resolves undefined for a site whose plan has no SSH, whose chat works through `wpcom_request`.
 
 A provider can also say what the user does before the agent works on one of its live sites (`ProviderSitesInfo.liveIssue`): the site's chat shows it in place of sending, with a link. WordPress.com's asks a site without hosting features to activate them.
 
@@ -54,6 +54,19 @@ A provider can also say what the user does before the agent works on one of its 
 ### Surfaces
 
 WordPress Studio checks the host’s `remoteChats` capability before offering direct access; the Desktop app and `studio ui` have it. The SSH form also requires local machine access.
+
+### In the browser
+
+Studio Cloud is live mode with nothing else: `apps/ui` built as a static site (`build:live`), with `apps/live` as its backend in the page. Its host has no local machine, so every site is a WordPress.com site of the account.
+
+- **SSH** is a client compiled to WebAssembly, which reaches the site's server through a WebSocket relay. Each browser has its own key, which never leaves it and which WordPress.com attaches to the site.
+- **The agent** is the browser runtime of `@studio/agent`, in a worker the app's tabs share: a turn outlives the tab that started it and ends with the last one.
+- **Chats** are written in the browser first and synced to the app's service, which is the record. A lease says which browser runs a chat; the others follow it and can't send until it ends.
+- **The preview** frames the site: a small plugin, written over SSH, swaps a one-time token for a session the browser keeps for the app alone.
+- **A link** (`/?prompt=…`) fills the workspace composer. Sending creates a preview and starts its chat. Only a one-time ID travels through sign-in.
+- **The service** sees the user's session, their chats and their settings. The WordPress.com token and the SSH key stay in the browser.
+
+`apps/live/README.md` has the modules.
 
 ### What the per-chat switch left
 

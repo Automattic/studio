@@ -22,8 +22,7 @@ function ipcRendererSend< T extends keyof IpcHandlers >(
 
 const api: IpcApi = {
 	deleteSite: ( id, deleteFiles ) => ipcRendererInvoke( 'deleteSite', id, deleteFiles ),
-	copySite: ( sourceSiteId, newSiteId, siteName ) =>
-		ipcRendererInvoke( 'copySite', sourceSiteId, newSiteId, siteName ),
+	copySite: ( sourceSiteId ) => ipcRendererInvoke( 'copySite', sourceSiteId ),
 	createSite: ( path, config ) => ipcRendererInvoke( 'createSite', path, config ),
 	updateSite: ( updatedSite, wpVersion, port ) =>
 		ipcRendererInvoke( 'updateSite', updatedSite, wpVersion, port ),
@@ -46,6 +45,8 @@ const api: IpcApi = {
 	setSiteFrontendAdminBar: ( siteId, hidden ) =>
 		ipcRendererInvoke( 'setSiteFrontendAdminBar', siteId, hidden ),
 	getCheckpoints: ( siteId ) => ipcRendererInvoke( 'getCheckpoints', siteId ),
+	setSiteCheckpointsEnabled: ( siteId, enabled ) =>
+		ipcRendererInvoke( 'setSiteCheckpointsEnabled', siteId, enabled ),
 	createCheckpoint: ( siteId, name ) => ipcRendererInvoke( 'createCheckpoint', siteId, name ),
 	restoreCheckpoint: ( siteId, checkpointId ) =>
 		ipcRendererInvoke( 'restoreCheckpoint', siteId, checkpointId ),
@@ -116,6 +117,8 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'setSiteVisibility', provider, id, value ),
 	getRemoteSites: ( provider, localSiteId ) =>
 		ipcRendererInvoke( 'getRemoteSites', provider, localSiteId ),
+	hasSignedOutConnections: ( provider, localSiteId ) =>
+		ipcRendererInvoke( 'hasSignedOutConnections', provider, localSiteId ),
 	listAccountSites: ( provider ) => ipcRendererInvoke( 'listAccountSites', provider ),
 	activateRemoteSite: ( provider, id, step ) =>
 		ipcRendererInvoke( 'activateRemoteSite', provider, id, step ),
@@ -150,6 +153,8 @@ const api: IpcApi = {
 	saveUploadedFile: ( name, data ) => ipcRendererInvoke( 'saveUploadedFile', name, data ),
 	downloadChatImage: ( url ) => ipcRendererInvoke( 'downloadChatImage', url ),
 	readLocalMediaFile: ( path ) => ipcRendererInvoke( 'readLocalMediaFile', path ),
+	setWebviewAnnotationEnabled: ( id, enabled ) =>
+		ipcRendererInvoke( 'setWebviewAnnotationEnabled', id, enabled ),
 	openWebviewDevTools: ( webContentsId ) =>
 		ipcRendererInvoke( 'openWebviewDevTools', webContentsId ),
 	setWebviewColorScheme: ( webContentsId, colorScheme ) =>
@@ -235,6 +240,8 @@ const api: IpcApi = {
 	listActiveAiAgentRuns: () => ipcRendererInvoke( 'listActiveAiAgentRuns' ),
 	setAiSessionModel: ( sessionId, model ) =>
 		ipcRendererInvoke( 'setAiSessionModel', sessionId, model ),
+	setAiSessionSiteAgentModel: ( sessionId, model ) =>
+		ipcRendererInvoke( 'setAiSessionSiteAgentModel', sessionId, model ),
 	setAiSessionProvider: ( sessionId, provider, model, thinking ) =>
 		ipcRendererInvoke( 'setAiSessionProvider', sessionId, provider, model, thinking ),
 	setAiSessionThinking: ( sessionId, model, thinking ) =>

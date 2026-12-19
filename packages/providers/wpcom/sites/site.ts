@@ -202,13 +202,8 @@ function wpcomSiteLinks( site: SyncSite ): SiteLink[] {
 }
 
 export function wpcomVisibilityLink( site: SyncSite ): SiteLink | undefined {
-	return site.isPressable || ! URL.canParse( site.url )
-		? undefined
-		: {
-				title: __( 'Manage on WordPress.com' ),
-				url: new URL( 'wp-admin/admin.php?page=jetpack_modules', site.url.replace( /\/?$/, '/' ) )
-					.href,
-		  };
+	const dashboard = wpcomSiteDashboard( site );
+	return dashboard && { title: __( 'Manage on WordPress.com' ), url: dashboard.url };
 }
 
 // Where the site's paid plan is managed; undefined without one.

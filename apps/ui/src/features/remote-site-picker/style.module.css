@@ -139,7 +139,15 @@
 	color: var( --muted-foreground );
 }
 
-.siteChevron:dir( rtl ) {
+.siteRow[aria-expanded='false'] .siteChevron {
+	rotate: 90deg;
+}
+
+.siteRow[aria-expanded='true'] .siteChevron {
+	rotate: -90deg;
+}
+
+.siteRow:not( [aria-expanded] ) .siteChevron:dir( rtl ) {
 	transform: scaleX( -1 );
 }
 

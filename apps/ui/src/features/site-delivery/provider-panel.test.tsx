@@ -1,5 +1,4 @@
 import { SNAPSHOT_EVENTS } from '@studio/common/lib/cli-events';
-import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { getProvider } from '@studio/providers';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
@@ -13,6 +12,7 @@ import {
 import { requestHeaderPanel } from '@/data/use-open-header-panel';
 import { AppToasts } from '@/features/notifications';
 import { createFakeConnector, makeSite, TEST_USER, aiSettings } from '@/test/fake-connector';
+import { SITE_READY_TIMEOUT_MS } from '@/features/sync';
 import { renderWithProviders } from '@/test/render';
 import pressableLogo from './pressable-logo.svg?raw';
 import { PublishButton } from './publish-button';
@@ -2534,11 +2534,6 @@ it.each( [ false, true ] )(
 			site.id,
 			destination
 		);
-		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.SYNC_CONNECT,
-			{ success: true, num_of_sites: 1, sync_type: 'wpcom', blog_id: 42 },
-			site.id
-		);
 		expect( connector.pushSite ).not.toHaveBeenCalled();
 		expect( connector.pullSite ).not.toHaveBeenCalled();
 	}
@@ -2796,23 +2791,66 @@ it( 'retries a delayed checkout connection without reopening the browser', async
 	await user.click( await screen.findByRole( 'option', { name: 'Everyone' } ) );
 	await user.click( screen.getByRole( 'button', { name: 'Continue on WordPress.com' } ) );
 	await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 1 ) );
-	act( () =>
-		connector.emit( 'onSyncConnectSite', {
-			studioSiteId: site.id,
-			remoteSiteId: live.id,
-			autoOpenPush: true,
-		} )
-	);
-	const retry = await screen.findByRole( 'button', { name: 'Try again' } );
-	connector.listAccountSites.mockResolvedValue( [ destination ] );
-	await user.click( retry );
-	await waitFor( () => expect( connector.connectRemoteSite ).toHaveBeenCalledOnce() );
-	await user.keyboard( '{Escape}{Escape}' );
-	await openShare();
-	await user.click( screen.getByRole( 'button', { name: live.name } ) );
-	expect( await screen.findByRole( 'button', { name: 'Update' } ) ).toBeVisible();
+	vi.useFakeTimers( { shouldAdvanceTime: true } );
+	try {
+		act( () =>
+			connector.emit( 'onSyncConnectSite', {
+				studioSiteId: site.id,
+				remoteSiteId: live.id,
+				autoOpenPush: true,
+			} )
+		);
+		await act( () => vi.advanceTimersByTimeAsync( SITE_READY_TIMEOUT_MS ) );
+		const retry = await screen.findByRole( 'button', { name: 'Try again' } );
+		connector.listAccountSites.mockResolvedValue( [ destination ] );
+		await user.click( retry );
+		await waitFor( () => expect( connector.connectRemoteSite ).toHaveBeenCalledOnce() );
+		await waitFor( () =>
+			expect( connector.pushSite ).toHaveBeenCalledExactlyOnceWith( 'wpcom', site.id, live.id, {
+				optionsToSync: [ 'all' ],
+			} )
+		);
+	} finally {
+		vi.useRealTimers();
+	}
 	expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 1 );
-	expect( connector.pushSite ).not.toHaveBeenCalled();
+} );
+
+it( 'waits for WordPress.com to finish setting up the new site before connecting it', async () => {
+	const destination = {
+		...live,
+		lastPushTimestamp: null,
+		launchAfterPush: true,
+		launchStatus: 'unlaunched' as const,
+	};
+	const { connector } = setup( {
+		listAccountSites: async () => [],
+		connectRemoteSite: async () => {},
+	} );
+	await openFirstDestination();
+	vi.useFakeTimers( { shouldAdvanceTime: true } );
+	try {
+		act( () =>
+			connector.emit( 'onSyncConnectSite', {
+				studioSiteId: site.id,
+				remoteSiteId: live.id,
+				autoOpenPush: true,
+			} )
+		);
+		await act( () => vi.advanceTimersByTimeAsync( 5_000 ) );
+		connector.listAccountSites.mockResolvedValue( [
+			{ ...destination, syncSupport: 'needs-transfer' },
+		] );
+		await act( () => vi.advanceTimersByTimeAsync( 5_000 ) );
+		expect( connector.connectRemoteSite ).not.toHaveBeenCalled();
+		connector.listAccountSites.mockResolvedValue( [ destination ] );
+		await act( () => vi.advanceTimersByTimeAsync( 5_000 ) );
+		await waitFor( () => expect( connector.pushSite ).toHaveBeenCalledOnce() );
+	} finally {
+		vi.useRealTimers();
+	}
+	expect( connector.connectRemoteSite ).toHaveBeenCalledOnce();
+	expect( screen.queryByRole( 'button', { name: 'Try again' } ) ).not.toBeInTheDocument();
 } );
 
 it( 'uses the shared visibility picker with Spacefast options and saves restricted access', async () => {
@@ -3221,11 +3259,6 @@ it.each( [
 		expect(
 			screen.queryByRole( 'alertdialog', { name: 'Activate hosting features for Simple blog?' } )
 		).not.toBeInTheDocument();
-		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.SYNC_HOSTING_FAILED,
-			expect.objectContaining( { blog_id: 99 } ),
-			site.id
-		);
 		await user.click( picker.getByRole( 'button', { name: 'Activate on WordPress.com' } ) );
 		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
 			'https://wordpress.com/hosting-features/99'
@@ -3260,11 +3293,6 @@ it.each( [
 	await user.click( row );
 	expect( connector.connectRemoteSite ).toHaveBeenCalledExactlyOnceWith( 'wpcom', site.id, ready );
 	expect( connector.openExternalUrl ).not.toHaveBeenCalled();
-	expect( connector.trackEvent ).toHaveBeenCalledWith(
-		TRACKS_EVENTS.SYNC_HOSTING_COMPLETED,
-		expect.objectContaining( { blog_id: 99 } ),
-		site.id
-	);
 } );
 
 it( 'finds and connects a Space from a WordPress.com preview', async () => {

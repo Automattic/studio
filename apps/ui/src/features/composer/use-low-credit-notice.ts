@@ -4,7 +4,7 @@ import {
 	getStudioCodeAiAccessState,
 } from '@studio/common/lib/studio-assistant-quota';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { _n, sprintf } from '@wordpress/i18n';
 import {
 	creditNoticeDismissalKey,
 	useStudioAssistantQuota,
@@ -13,10 +13,7 @@ import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import type { ComposerNotice } from './notice-tab';
 
-export function useLowCreditNotice(
-	enabled: boolean,
-	addCredits: () => void
-): ComposerNotice | undefined {
+export function useLowCreditNotice( enabled: boolean ): ComposerNotice | undefined {
 	const queryClient = useQueryClient();
 	const { data: user } = useAuthUser();
 	const { data: quota, isError } = useStudioAssistantQuota();
@@ -51,10 +48,9 @@ export function useLowCreditNotice(
 			? formatFreeAllowanceLeft( status.fraction, locale )
 			: /* translators: %s: number of purchased WordPress.com credits remaining. */
 			  sprintf(
-					_n( '%s credit', '%s credits', status.pool.remaining ),
+					_n( '%s credit left', '%s credits left', status.pool.remaining ),
 					new Intl.NumberFormat( locale ).format( status.pool.remaining )
 			  ),
-		action: { label: __( 'Add credits' ), onClick: addCredits },
 		onDismiss: () => queryClient.setQueryData( key, true ),
 	};
 }

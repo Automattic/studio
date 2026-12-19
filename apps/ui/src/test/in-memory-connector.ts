@@ -11,6 +11,7 @@ import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
 import {
 	applySidebarSiteOrder,
+	applySidebarSiteNameChange,
 	applySidebarChatOrder,
 	withSidebarSectionSorts,
 	applyWorkspaceSiteOrder,
@@ -165,6 +166,7 @@ const defaultPreferences = (): UserPreferences => ( {
 	studioCliExternallyManaged: false,
 	showRecentChats: true,
 	confirmChatArchive: true,
+	followUpBehavior: 'queue',
 	previewToolbar: [ ...DEFAULT_PREVIEW_TOOLBAR ],
 	agentAutoMode: false,
 } );
@@ -277,6 +279,9 @@ export function createInMemoryConnector(
 			emitSiteEvent( SITE_EVENTS.CREATED, site );
 			return site;
 		},
+		createLiveSite: async ( name ) => `wpcom:${ name }`,
+		removeLiveSite: async () => {},
+		signInLivePreview: async () => null,
 		deleteSite: async ( id ) => {
 			const site = state.sites.find( ( entry ) => entry.id === id );
 			state.sites = state.sites.filter( ( entry ) => entry.id !== id );
@@ -298,6 +303,8 @@ export function createInMemoryConnector(
 		updateSite: async ( site ) => updateSite( site.id, site ),
 		setSiteFrontendAdminBar: async ( siteId, hidden ) =>
 			updateSite( siteId, { hideFrontendAdminBar: hidden ?? undefined } ),
+		setSiteCheckpointsEnabled: async ( siteId, enabled ) =>
+			updateSite( siteId, { checkpointsEnabled: enabled ? undefined : false } ),
 		getCheckpoints: async ( siteId ) => state.checkpoints[ siteId ] ?? [],
 		createCheckpoint: async ( siteId, name ) => {
 			const checkpoint = makeCheckpoint( {
@@ -381,6 +388,7 @@ export function createInMemoryConnector(
 			throw new Error( 'Visibility unavailable' );
 		},
 		getRemoteSites: async () => [],
+		hasSignedOutConnections: async () => false,
 		listAccountSites: async () => [],
 		addRemoteSite: async () => {},
 		removeRemoteSite: async () => {},
@@ -483,6 +491,7 @@ export function createInMemoryConnector(
 		},
 		getActiveAgentRuns: async () => [ ...activeRuns.values() ],
 		setSessionModel: async () => {},
+		setSessionSiteAgentModel: async () => {},
 		setSessionProvider: async () => {},
 		setSessionThinking: async () => {},
 		steerAgentRun: async () => false,
@@ -508,6 +517,7 @@ export function createInMemoryConnector(
 			sidebarSectionChange,
 			sidebarLiveSectionChange,
 			sidebarPinToAdd,
+			sidebarSiteNameChange,
 			pinnedModelChange,
 			pinnedEffortChange,
 			...partial
@@ -538,6 +548,11 @@ export function createInMemoryConnector(
 					preferences.pinnedModelEfforts[ pinnedEffortChange.key ] = pinnedEffortChange.level;
 				else delete preferences.pinnedModelEfforts[ pinnedEffortChange.key ];
 			}
+			if ( sidebarSiteNameChange )
+				preferences.sidebarSiteNames = applySidebarSiteNameChange(
+					preferences.sidebarSiteNames,
+					sidebarSiteNameChange
+				);
 			if ( sidebarPinToAdd )
 				preferences.sidebarPins = [
 					...new Set( [ ...( state.preferences.sidebarPins ?? [] ), sidebarPinToAdd ] ),
@@ -660,7 +675,6 @@ export function createInMemoryConnector(
 		openStudioLogs: async () => {},
 		prefetchBlueprintPackages: () => {},
 		connectLiveSite: async () => true,
-		onLiveSiteConnecting: subscribe( 'onLiveSiteConnecting' ),
 		trackEvent: async () => {},
 		openExternalUrl: async () => {},
 		sendFeedback: async () => ( { feedbackId: 1 } ),

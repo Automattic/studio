@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { confirm, input } from '@inquirer/prompts';
+import { input } from '@inquirer/prompts';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { updateConfig } from '@studio/common/lib/config/store';
 import { writeProviderConfig } from '@studio/common/lib/provider-config';
@@ -10,8 +10,6 @@ import nock from 'nock';
 import { vi } from 'vitest';
 import { openBrowser } from 'cli/lib/browser';
 import { getAppLocale } from 'cli/lib/i18n';
-import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
-import { requireAuthToken } from 'cli/lib/wpcom-auth';
 import { LoggerError } from 'cli/logger';
 import {
 	mockReportStart,
@@ -30,11 +28,6 @@ vi.mock( 'cli/lib/daemon-client', () => ( {
 	emitCliEvent: vi.fn(),
 } ) );
 vi.mock( 'cli/lib/i18n' );
-vi.mock( 'cli/lib/tracks', async ( importOriginal ) => ( {
-	...( await importOriginal< typeof import('cli/lib/tracks') >() ),
-	recordTracksEvent: vi.fn( async () => undefined ),
-	getTracksOrigin: () => ( { channel: 'studio-cli' } ),
-} ) );
 vi.mock( 'cli/logger', () => ( {
 	Logger: class {
 		reportStart = mockReportStart;
@@ -334,177 +327,5 @@ describe( 'Auth Login Command', () => {
 		await runCommand();
 
 		expect( new URL( authUrl() ).searchParams.get( 'locale' ) ).toBe( 'fr' );
-	} );
-
-	describe( 'Tracks event', () => {
-		const authEvents = () =>
-			vi
-				.mocked( recordTracksEvent )
-				.mock.calls.filter( ( [ name ] ) => name === TRACKS_EVENTS.WPCOM_AUTH )
-				.map( ( [ name, props ] ) => [
-					name,
-					Object.fromEntries(
-						Object.entries( props ?? {} ).filter(
-							( [ key, value ] ) =>
-								! [ 'placement', 'intent', 'auth_flow', 'auth_attempt_id' ].includes( key ) &&
-								value !== undefined
-						)
-					),
-				] );
-
-		// `account_type` is absent throughout — the CLI has no signup path.
-		it( 'records a successful login', async () => {
-			await runCommand();
-
-			expect( authEvents() ).toEqual( [
-				[ TRACKS_EVENTS.WPCOM_AUTH, { source: 'cli', success: true } ],
-			] );
-		} );
-
-		it( 'correlates login start and success without including the pasted token', async () => {
-			await runCommand();
-
-			const calls = vi.mocked( recordTracksEvent ).mock.calls;
-			const started = calls.find( ( [ name ] ) => name === TRACKS_EVENTS.WPCOM_AUTH_STARTED );
-			const succeeded = calls.find( ( [ name ] ) => name === TRACKS_EVENTS.WPCOM_AUTH );
-			expect( started?.[ 1 ] ).toEqual(
-				expect.objectContaining( {
-					auth_attempt_id: expect.any( String ),
-					source: 'cli',
-					placement: 'cli',
-					intent: 'account',
-				} )
-			);
-			expect( succeeded?.[ 1 ] ).toEqual(
-				expect.objectContaining( {
-					...started?.[ 1 ],
-					success: true,
-				} )
-			);
-			expect( JSON.stringify( calls ) ).not.toContain( mockAccessToken );
-		} );
-
-		it( 'retains attribution when the browser fails and the pasted token succeeds', async () => {
-			vi.mocked( openBrowser ).mockRejectedValue( new Error( 'browser unavailable' ) );
-			await runCommand();
-
-			const calls = vi.mocked( recordTracksEvent ).mock.calls;
-			const started = calls.find( ( [ name ] ) => name === TRACKS_EVENTS.WPCOM_AUTH_STARTED );
-			expect( calls ).toContainEqual( [ TRACKS_EVENTS.WPCOM_AUTH_LAUNCH_FAILED, started?.[ 1 ] ] );
-			expect( calls ).toContainEqual( [
-				TRACKS_EVENTS.WPCOM_AUTH,
-				{ ...started?.[ 1 ], success: true },
-			] );
-		} );
-
-		it( 'records a cancelled prompt against the started attempt', async () => {
-			const error = new Error( 'cancelled' );
-			error.name = 'ExitPromptError';
-			vi.mocked( input ).mockRejectedValue( error );
-			await runCommand();
-
-			const calls = vi.mocked( recordTracksEvent ).mock.calls;
-			const started = calls.find( ( [ name ] ) => name === TRACKS_EVENTS.WPCOM_AUTH_STARTED );
-			expect( calls ).toContainEqual( [ TRACKS_EVENTS.WPCOM_AUTH_CANCELLED, started?.[ 1 ] ] );
-			expect( authEvents() ).toEqual( [] );
-		} );
-
-		it.each( [ true, false ] )(
-			'records the visible terminal offer before the user accepts=%s',
-			async ( accepts ) => {
-				await withTerminal( true, async () => {
-					vi.mocked( confirm ).mockResolvedValue( accepts );
-					if ( accepts ) await requireAuthToken();
-					else await expect( requireAuthToken() ).rejects.toThrow();
-					const calls = vi.mocked( recordTracksEvent ).mock.calls;
-					const exposure = calls.find(
-						( [ event ] ) => event === TRACKS_EVENTS.ACCOUNT_PROMPT_VIEWED
-					)?.[ 1 ];
-					expect( exposure ).toEqual( {
-						source: 'cli',
-						placement: 'cli',
-						intent: 'account',
-						journey_id: expect.stringMatching( /^[0-9a-f-]{36}$/ ),
-					} );
-					if ( accepts ) {
-						const started = calls.find(
-							( [ event ] ) => event === TRACKS_EVENTS.WPCOM_AUTH_STARTED
-						)?.[ 1 ];
-						expect( started?.journey_id ).toBe( exposure?.journey_id );
-						expect(
-							calls.find( ( [ event ] ) => event === TRACKS_EVENTS.WPCOM_AUTH )?.[ 1 ]?.journey_id
-						).toBe( exposure?.journey_id );
-					} else
-						expect( calls.map( ( [ event ] ) => event ) ).toEqual( [
-							TRACKS_EVENTS.ACCOUNT_PROMPT_VIEWED,
-						] );
-				} );
-			}
-		);
-
-		it( 'does not record a prompt or an attempt for non-interactive auth-required errors', async () => {
-			await withTerminal( false, async () => {
-				await expect( requireAuthToken() ).rejects.toThrow(
-					'Run `studio auth login` in your own terminal'
-				);
-				expect( confirm ).not.toHaveBeenCalled();
-				expect( recordTracksEvent ).not.toHaveBeenCalled();
-			} );
-		} );
-
-		// `is_a11n` is derived from the stored token, so the event must follow the write.
-		it( 'records the success only after the token is stored', async () => {
-			const order: string[] = [];
-			const { writeProviderConfig: write } = await vi.importActual<
-				typeof import('@studio/common/lib/provider-config')
-			>( '@studio/common/lib/provider-config' );
-			vi.mocked( writeProviderConfig ).mockImplementation( async ( ...args ) => {
-				await write( ...args );
-				order.push( 'write' );
-			} );
-			vi.mocked( recordTracksEvent ).mockImplementation( async () => {
-				order.push( 'record' );
-			} );
-
-			await runCommand();
-
-			expect( order ).toEqual( [ 'record', 'write', 'record' ] );
-		} );
-
-		it( 'records a failure when the token is rejected', async () => {
-			me.mockRejectedValue( new Error( 'nope' ) );
-
-			await runCommand();
-
-			expect( authEvents() ).toEqual( [
-				[
-					TRACKS_EVENTS.WPCOM_AUTH,
-					{
-						source: 'cli',
-						success: false,
-						failure_reason: 'profile_fetch_failed',
-					},
-				],
-			] );
-		} );
-
-		it( 'records a failure when the token cannot be stored', async () => {
-			vi.mocked( writeProviderConfig ).mockRejectedValue( new LoggerError( 'disk full' ) );
-
-			await runCommand();
-
-			expect( authEvents() ).toEqual( [
-				[ TRACKS_EVENTS.WPCOM_AUTH, { source: 'cli', success: false, failure_reason: 'unknown' } ],
-			] );
-		} );
-
-		// Nothing was authenticated, so there is no outcome to record.
-		it( 'records nothing when already authenticated', async () => {
-			await signIn();
-
-			await runCommand();
-
-			expect( authEvents() ).toEqual( [] );
-		} );
 	} );
 } );

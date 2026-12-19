@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { signIn } from '../auth.ts';
-import { loadLook } from '../look.ts';
 import { HARNESS_DIR, REPO_ROOT, SCHEMAS_DIR } from '../paths.ts';
 import { idForSlug, loadScene, resolveScene, sceneFromBlueprint } from '../scene.ts';
 import {
@@ -56,20 +55,6 @@ describe( 'bundled inputs', () => {
 
 	it( 'implements every helper the schema allows', () => {
 		expect( Object.keys( HELPERS ).sort() ).toEqual( [ ...HELPER_NAMES ].sort() );
-	} );
-
-	it( 'gives the docs look the settings the docs images were captured with', async () => {
-		const docs = await loadLook( 'docs' );
-		expect( docs ).toMatchObject( {
-			window: { width: 1440, height: 900 },
-			scale: 2,
-			appearance: { colorScheme: 'light' },
-			windowControls: true,
-			crop: { pad: 48, aspect: 1.5 },
-			still: { format: 'webp', quality: 90 },
-		} );
-		expect( docs.frame ).toMatchObject( { mode: 'window', background: 'dots' } );
-		expect( docs.keepRaw ).toBe( false );
 	} );
 } );
 

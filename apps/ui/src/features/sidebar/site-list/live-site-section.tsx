@@ -10,20 +10,17 @@ import {
 	ThumbnailPreviewTrigger,
 	type createThumbnailPreviewHandle,
 } from '@studio/ds';
-import {
-	CloudIcon,
-	EllipsisVerticalIcon,
-	SquarePenIcon,
-	TriangleAlertIcon,
-} from '@studio/ds/icons';
+import { EllipsisVerticalIcon, SquarePenIcon, TriangleAlertIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { useState, type MouseEvent, type PointerEvent } from 'react';
 import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
-import { getEnvironmentLabel } from '@/data/site-environment';
+import { describePreviewExpiry } from '@/data/live-preview';
+import { getEnvironmentLabel, getSiteType, siteIcons } from '@/data/site-environment';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey } from '@/data/queries/use-sidebar-pins';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
+import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useOpenSite } from '@/data/use-open-site';
 import { LiveSiteMenuItems, SiteSectionSubmenu, useLiveSiteActions } from '@/features/sites';
 import { BulkMenu, useIsBulkTarget, useRowPressed, useSelectableRow } from './selection';
@@ -43,12 +40,14 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	thumbnailPreview,
 	row,
 	chats,
+	ownsActiveChat,
 	isChatActive,
 	activeSessionId,
+	revealChatId,
 	expanded,
 	loadError,
 	reorderable,
-	onOpen,
+	onToggle,
 	onReorderChats,
 	onSiteOpen,
 	itemProps,
@@ -57,17 +56,20 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	thumbnailPreview: ReturnType< typeof createThumbnailPreviewHandle< string > >;
 	row: SiteRow;
 	chats: AiSessionSummary[];
+	ownsActiveChat: boolean;
 	isChatActive: boolean;
 	activeSessionId?: string;
+	revealChatId?: string;
 	expanded: boolean;
 	loadError: boolean;
 	reorderable: boolean;
-	onOpen?: ( siteId: string, openSite?: () => void ) => void;
+	onToggle?: ( siteId: string ) => void;
 	onReorderChats: ( row: SiteRow, ids: string[] ) => void;
 	onSiteOpen?: () => void;
 	itemProps?: ReorderableItemProps;
 } ) {
 	const { site } = row;
+	const SiteIcon = siteIcons[ getSiteType( site.liveRemote?.site ) ];
 	const selectable = useSelectableRow( sitePinKey( site.id ) );
 	const bulk = useIsBulkTarget( sitePinKey( site.id ) );
 	const pressed = useRowPressed( sitePinKey( site.id ) );
@@ -77,7 +79,10 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 		setMenuOpen( open ? menu : null );
 	};
 	const environment = getEnvironmentLabel( site.liveRemote?.site );
-	const sectionRef = useRef< HTMLLIElement >( null );
+	const locale = useUserLocale();
+	const preview = site.liveRemote?.site.preview;
+	const expiry = preview && describePreviewExpiry( preview, { format: 'date', locale } );
+	const note = expiry ?? environment;
 	const { draft } = useSiteChatDraft( site.id );
 	const pendingChat =
 		draft.pendingPrompt !== undefined && ! chats.some( ( chat ) => chat.id === draft.sessionId );
@@ -85,16 +90,14 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	const agentActivity = useSiteAgentActivity( row.sessionIds );
 	const needsInput = ! expanded && agentActivity === 'pending-question';
 	const highlighted = isChatActive && ( ! showChats || ( ! activeSessionId && ! pendingChat ) );
-	useEffect( () => {
-		if ( isChatActive ) sectionRef.current?.scrollIntoView?.( { block: 'nearest' } );
-	}, [ isChatActive ] );
-	const openSite = useOpenSite( { animateSelection: ! ( onOpen && isChatActive && expanded ) } );
+	const openSite = useOpenSite();
 	const handleOpenSite = () => {
-		if ( onOpen ) {
-			onOpen( site.id, isChatActive ? undefined : () => openSite( site ) );
-			return;
+		if ( onToggle ) {
+			onToggle( site.id );
+			if ( ownsActiveChat ) return;
+		} else {
+			onSiteOpen?.();
 		}
-		onSiteOpen?.();
 		openSite( site );
 	};
 	const actions = useLiveSiteActions( site, { onOpen: onSiteOpen } );
@@ -102,11 +105,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	const sectionMenu = <SiteSectionSubmenu siteIds={ [ site.id ] } pinned={ actions.pinned } />;
 
 	return (
-		<SidebarMenuItem
-			{ ...itemProps }
-			ref={ sectionRef }
-			className={ clsx( styles.site, itemProps?.className ) }
-		>
+		<SidebarMenuItem { ...itemProps } className={ clsx( styles.site, itemProps?.className ) }>
 			<ThumbnailPreviewTrigger
 				handle={ thumbnailPreview }
 				payload={ site.id }
@@ -125,25 +124,25 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 										{ ...selectable }
 										active={ highlighted }
 										className={ styles.siteRow }
+										data-has-expiry={ !! expiry || undefined }
 										data-needs-input={ needsInput || undefined }
 										onClick={ handleOpenSite }
 									>
-										<CloudIcon />
+										<SiteIcon />
 										<div className={ styles.siteText }>
 											<SidebarMenuLabel
 												render={ <button type="button" /> }
-												aria-description={ environment ?? __( 'Live site' ) }
+												aria-description={ note ?? __( 'Live site' ) }
 												aria-current={ isChatActive ? 'page' : undefined }
 												aria-pressed={ pressed }
+												aria-keyshortcuts={ itemProps?.[ 'data-reorder-keys' ] }
 												aria-expanded={
-													onOpen && ( chats.length > 0 || pendingChat ) ? showChats : undefined
+													onToggle && ( chats.length > 0 || pendingChat ) ? showChats : undefined
 												}
 											>
 												{ rowLabel }
 											</SidebarMenuLabel>
-											{ environment && (
-												<span className={ styles.environment }>{ environment }</span>
-											) }
+											{ note && <span className={ styles.environment }>{ note }</span> }
 										</div>
 									</SidebarMenuButton>
 								}
@@ -183,7 +182,6 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 								</Badge>
 							) : null }
 							<SidebarIconButton
-								size="compact"
 								icon={ <SquarePenIcon /> }
 								label={ sprintf( __( 'New chat for %s' ), rowLabel ) }
 								onClick={ actions.newChat }
@@ -195,7 +193,6 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 								<Menu.Trigger
 									render={
 										<SidebarIconButton
-											size="compact"
 											icon={ <EllipsisVerticalIcon /> }
 											label={ sprintf( __( 'Actions for %s' ), rowLabel ) }
 											tooltipLabel={ __( 'Site menu' ) }
@@ -211,24 +208,26 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 					</SidebarMenuRow>
 				}
 			/>
+			{ actions.renameDialog }
 			{ actions.removeDialog }
-			<SiteChats
-				site={ site }
-				chats={ chats }
-				open={ showChats }
-				expanded={ expanded }
-				loadError={ loadError }
-				reorderable={ reorderable }
-				activeSessionId={ activeSessionId }
-				pendingChat={
-					pendingChat
-						? { label: draft.pendingPrompt ?? '', active: isChatActive && ! activeSessionId }
-						: undefined
-				}
-				onOpenDraft={ actions.newChat }
-				onReorderChats={ ( ids ) => onReorderChats( row, ids ) }
-				onSiteOpen={ onSiteOpen }
-			/>
+			{ showChats && (
+				<SiteChats
+					site={ site }
+					chats={ chats }
+					loadError={ loadError }
+					reorderable={ reorderable }
+					activeSessionId={ activeSessionId }
+					revealChatId={ revealChatId }
+					pendingChat={
+						pendingChat
+							? { label: draft.pendingPrompt ?? '', active: isChatActive && ! activeSessionId }
+							: undefined
+					}
+					onOpenDraft={ actions.newChat }
+					onReorderChats={ ( ids ) => onReorderChats( row, ids ) }
+					onSiteOpen={ onSiteOpen }
+				/>
+			) }
 		</SidebarMenuItem>
 	);
 } );

@@ -17,7 +17,7 @@ import { useAutoStartSites, useSyncSitesWithEvents } from '@/data/queries/use-si
 import { useSyncSnapshotsWithEvents } from '@/data/queries/use-snapshots';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { SidebarViewProvider } from '@/data/use-sidebar-view';
-import { useSyncConnectSiteListener } from '@/features/sync';
+import { SyncAutoPush, useSyncConnectSiteListener } from '@/features/sync';
 import type { Connector } from '@/data/core';
 import type { QueryClient } from '@tanstack/react-query';
 import type { PropsWithChildren } from 'react';
@@ -31,12 +31,12 @@ function SiteEventsBridge() {
 	useSyncSitesWithEvents();
 	useSyncSnapshotsWithEvents();
 	useSyncAuthUserWithEvents();
-	useSyncConnectSiteListener();
+	const autoPush = useSyncConnectSiteListener();
 	useAutoStartSites();
 	useSyncAppUpdateStatus();
 	useAuthChangeToasts();
 	useUntrustedCertificateWarning();
-	return null;
+	return autoPush ? <SyncAutoPush request={ autoPush } /> : null;
 }
 
 // Themes the app from the resolved color scheme and the appearance tint. Lives

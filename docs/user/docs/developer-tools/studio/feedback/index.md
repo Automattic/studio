@@ -20,7 +20,7 @@ You need to be [logged in to WordPress.com](https://wordpress.studio/docs/#conne
 
 ![The Send feedback dialog in WordPress Studio, with a Topic menu, Area buttons for New site, Blueprints, Import, Agent, Preview, Sync, and Publishing with Preview selected, a Message field with feedback typed in, and Cancel and Send buttons.](../../../../screenshots/images/send-feedback.webp)
 
-If you’re logged out, the dialog offers two choices. **Continue with WordPress.com** lets you log in or create an account, and then opens the feedback form in the same dialog. **Report an issue on GitHub** opens GitHub instead.
+If you’re logged out, the dialog offers two choices. **Log in or create account** opens WordPress.com in your browser, where you log in or create an account, and then shows the feedback form in the same dialog. **Report an issue on GitHub** opens GitHub instead.
 
 ## Send feedback from a chat
 
@@ -49,7 +49,7 @@ While we don’t commit to specific release dates, we aim to ship **two releases
 
 ### Why can’t I send feedback from the app?
 
-You’re logged out of WordPress.com. In the **Send feedback** dialog, click **Continue with WordPress.com** to log in, or click **Report an issue on GitHub** to report it there.
+You’re logged out of WordPress.com. In the **Send feedback** dialog, click **Log in or create account** to log in, or click **Report an issue on GitHub** to report it there.
 
 ## Related
 

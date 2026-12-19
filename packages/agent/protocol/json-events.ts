@@ -31,10 +31,19 @@ export type JsonEvent =
 				// Studio's confirmation card: `options` are approve then decline.
 				confirmation?: { details: string[] };
 			} >;
+			// The questions end the turn: the user's next message answers them, so no run waits.
+			endsTurn?: boolean;
 	  }
 	| { type: 'preview.reload'; timestamp: string }
 	// A turn on a live site starts connecting to it, before the agent starts, and is connected.
 	| { type: 'site.connecting'; timestamp: string; connecting: boolean }
+	// The turn saves a checkpoint of this site before the agent starts, its first when `first`.
+	// Null once it's done.
+	| {
+			type: 'checkpoint.saving';
+			timestamp: string;
+			saving: { siteId: string; first: boolean } | null;
+	  }
 	| { type: 'turn.started'; timestamp: string }
 	| {
 			type: 'turn.completed';

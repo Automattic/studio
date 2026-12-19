@@ -120,6 +120,7 @@ export function ChatRow( {
 						<SidebarMenuItem { ...itemProps } { ...selectable } { ...actions.shortcuts }>
 							<SidebarMenuButton
 								active={ active && ! isPreview }
+								aria-keyshortcuts={ itemProps?.[ 'data-reorder-keys' ] }
 								inset={ nested }
 								className={ needsInput ? styles.chatNeedsInput : undefined }
 								aria-current={ active ? 'page' : undefined }
@@ -173,7 +174,6 @@ export function ChatRow( {
 								>
 									{ ! actions.archiveBlocked && (
 										<SidebarIconButton
-											size="compact"
 											icon={ <ArchiveIcon /> }
 											label={ __( 'Archive chat' ) }
 											onClick={ actions.archive }
@@ -183,7 +183,6 @@ export function ChatRow( {
 										<Menu.Trigger
 											render={
 												<SidebarIconButton
-													size="compact"
 													icon={
 														actions.archiveBlocked ? (
 															<Spinner aria-hidden="true" />

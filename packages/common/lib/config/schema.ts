@@ -68,6 +68,8 @@ const providersSchema = z.looseObject( {
 
 // Read field by field in `../user-settings/user-preferences.ts`, which falls back to each default.
 const preferencesSchema = z.looseObject( {
+	// WordPress.com site IDs removed from the sidebar, by account.
+	hiddenWpcomSites: optional( z.record( z.string(), z.array( z.number() ) ) ),
 	locale: optional( z.string() ),
 	analyticsOptOut: optional( z.boolean() ),
 	selectedSkills: optional( z.array( z.string() ) ),
@@ -135,6 +137,7 @@ export const configSiteSchema = siteDetailsSchema
 		sortOrder: optional( z.number() ),
 		autoStart: optional( z.boolean() ),
 		hideFrontendAdminBar: optional( z.boolean() ),
+		checkpointsEnabled: optional( z.boolean() ),
 		connections: z.array( siteConnectionSchema ).catch( [] ).optional(),
 		// The day's runtime adoption stat, so it's bumped once a day per site.
 		runtimeStat: optional( z.object( { bumpedAt: z.number(), stat: z.string() } ) ),

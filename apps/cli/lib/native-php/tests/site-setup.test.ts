@@ -61,17 +61,12 @@ describe( 'ensureWpConfig', () => {
 		expect( constants ).not.toHaveProperty( 'DB_NAME' );
 	} );
 
-	it( 'writes SCRIPT_DEBUG when script debug is enabled', async () => {
-		const constants = await getWrittenConstants( { enableScriptDebug: true } );
-
-		expect( constants.SCRIPT_DEBUG ).toBe( true );
-	} );
-
 	// SCRIPT_DEBUG is independent of WP_DEBUG in WordPress. Enabling it must not
 	// turn on WP_DEBUG as a side effect.
 	it( 'does not enable WP_DEBUG when only SCRIPT_DEBUG is enabled', async () => {
 		const constants = await getWrittenConstants( { enableScriptDebug: true } );
 
+		expect( constants.SCRIPT_DEBUG ).toBe( true );
 		expect( constants.WP_DEBUG ).toBe( false );
 		expect( constants.WP_DEBUG_LOG ).toBe( false );
 		expect( constants.WP_DEBUG_DISPLAY ).toBe( false );

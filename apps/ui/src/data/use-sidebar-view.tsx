@@ -3,7 +3,7 @@ import { createStoredValue } from '@/lib/stored-map';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import type { SidebarSiteSort } from '@studio/common/lib/user-settings/preferences';
 
-export type SiteFilter = 'all' | 'local' | 'live';
+export type SiteFilter = 'all' | 'local' | 'live' | 'preview';
 export type SiteFilters = Partial< Record< string, SiteFilter > >;
 
 type SidebarView = {
@@ -20,7 +20,7 @@ export function SidebarViewProvider( { children }: { children: ReactNode } ) {
 	const [ filters, setFilters ] = useState< SiteFilters >( () =>
 		Object.fromEntries(
 			Object.entries( storedFilters.get() ?? {} ).filter(
-				( [ , filter ] ) => filter === 'local' || filter === 'live'
+				( [ , filter ] ) => filter === 'local' || filter === 'live' || filter === 'preview'
 			)
 		)
 	);

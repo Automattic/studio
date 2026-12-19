@@ -1,5 +1,5 @@
 import { emitChatArtifactWidgets } from '@studio/agent/core/chat-artifacts';
-import { createAskUserQuestionTool } from './ask-user-question';
+import { createAskUserQuestionTool, createShowQuestionsTool } from './ask-user-question';
 import { createConfirmActionTool } from './confirm-action';
 import { bindTool } from './define-tool';
 import { domainChangeTool, domainLookupTool } from './domains';
@@ -25,7 +25,7 @@ import type {
 } from './define-tool';
 import type { DesignTracksContext } from '@studio/agent/core/design-tracks';
 import type { StudioAgentHost, StudioAgentUi } from '@studio/agent/core/host';
-import type { AskUserHandler } from '@studio/agent/core/types';
+import type { AskUserHandler, ShowQuestionsHandler } from '@studio/agent/core/types';
 import type { UserSkill } from '@studio/common/lib/user-skills';
 import type { LiveSiteAccess } from '@studio/providers';
 
@@ -71,12 +71,17 @@ export interface StudioToolsOptions {
 
 export interface ConversationToolsOptions
 	extends Pick< StudioToolsOptions, 'imageGeneration' | 'visionEnabled' | 'liveSite' > {
+	declinedActions?: Set< string >;
 	onAskUser?: AskUserHandler;
+	// The host shows AskUserQuestion's questions in the chat: the call ends the turn and the
+	// user's next message answers it. Without it, the call waits for `onAskUser`.
+	onShowQuestions?: ShowQuestionsHandler;
 	// Nobody is there to answer in this run: the agent gets no way to ask a question, and
 	// confirm_action stays, declined, so it still stops before what needs approval.
 	unattended?: boolean;
 	// The user's Auto setting, which narrows what confirm_action asks about.
 	autoMode?: boolean;
+	unlaunchedPreview?: boolean;
 	tracks: DesignTracksContext;
 	// The user's own skills, for the active site and for all sites, offered next to Studio's.
 	userSkills?: UserSkill[];
@@ -142,8 +147,11 @@ export function bindConversationTools(
 	host: StudioAgentHost,
 	{
 		onAskUser,
+		onShowQuestions,
+		declinedActions,
 		unattended = false,
 		autoMode = false,
+		unlaunchedPreview,
 		tracks,
 		userSkills,
 		chatTools = [],
@@ -162,11 +170,28 @@ export function bindConversationTools(
 	return [
 		...bindStudioTools( definitions, host, { ...options, canAskUser, tracks } ),
 		...( onAskUser && canAskUser
-			? [ bindTool( createAskUserQuestionTool( onAskUser ), host ) ]
+			? [
+					bindTool(
+						onShowQuestions
+							? createShowQuestionsTool( onShowQuestions )
+							: createAskUserQuestionTool( onAskUser ),
+						host
+					),
+			  ]
 			: [] ),
 		...chatTools.map( ( tool ) => bindTool( tool, host ) ),
 		...( onAskUser
-			? [ bindTool( createConfirmActionTool( onAskUser, { autoMode, unattended } ), host ) ]
+			? [
+					bindTool(
+						createConfirmActionTool( onAskUser, {
+							autoMode,
+							unlaunchedPreview,
+							unattended,
+							declinedActions,
+						} ),
+						host
+					),
+			  ]
 			: [] ),
 		...( onAskUser && canAskUser && host.ui
 			? [

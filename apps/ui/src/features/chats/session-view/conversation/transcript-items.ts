@@ -1,3 +1,5 @@
+import { __ } from '@wordpress/i18n';
+import { imageReplyContent } from '@/data/image-reply';
 import { getBranchOrigin } from '@studio/agent/protocol/branching';
 import {
 	getNewChatOffer,
@@ -26,6 +28,10 @@ export interface AgentQuestionRenderItem {
 	entryId?: string;
 	key: string;
 	question: string;
+	// The question ended its turn: the user answers it with a message.
+	endsTurn?: boolean;
+	// The user went on with a message of their own, which the agent read as the answer.
+	answeredInChat?: boolean;
 	options: Array< { label: string; description: string; image?: string } >;
 	multiSelect?: boolean;
 	pickedLabel?: string;
@@ -37,18 +43,20 @@ type RenderItem =
 	| { kind: 'branch-origin'; key: string; sessionId: string; entryId: string }
 	| {
 			kind: 'user-text';
+			timestamp: number | null;
 			entryId?: string;
 			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
 			key: string;
 			text: string;
 			attachments?: StudioChatAttachmentSummary[];
+			replyPreview?: string;
 			annotation?: StudioVisualAnnotationSummary;
-			// The checkpoint saved as the prompt started, or why none could be.
-			checkpoint?: { siteId: string; id: string };
 			checkpointError?: string;
 	  }
 	| {
 			kind: 'assistant-text';
+			timestamp?: number | null;
+			checkpoint?: { siteId: string; id: string };
 			entryId?: string;
 			key: string;
 			text: string;
@@ -71,10 +79,12 @@ type RenderItem =
 	  }
 	| {
 			kind: 'chat-artifact';
+			artifactId: string;
 			key: string;
 			widgets: StudioChatArtifactWidgetDraft[];
 	  }
 	| { kind: 'progress'; key: string; text: string }
+	| { kind: 'checkpoint-saving'; key: string; siteId: string; first: boolean }
 	| { kind: 'error-marker'; key: string; message: string };
 
 // A turn’s collapsible activity and elapsed time.
@@ -117,7 +127,7 @@ const HIDDEN_TOOL_ROWS = new Set( [
 ] );
 const ANSI_STYLE_SEQUENCE = new RegExp( `${ String.fromCharCode( 27 ) }\\[[\\d;]*m`, 'g' );
 
-function isPromptEntry( entry: SessionEntry ): boolean {
+function isPromptEntry( entry: SessionEntry ): entry is StudioCustomEntry< 'studio.user_prompt' > {
 	return (
 		isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) &&
 		( entry as StudioCustomEntry< 'studio.user_prompt' > ).data?.source === 'prompt'
@@ -144,6 +154,7 @@ function collectAssistantMessageItems(
 		.map( ( block ) => ( block.text as string ).trim() )
 		.join( '\n\n' );
 	const lastTextBlock = textBlocks[ textBlocks.length - 1 ];
+	const streaming = isStreamingReply( entry );
 
 	message.content.forEach( ( block, blockIndex ) => {
 		if ( block.type === 'text' && typeof block.text === 'string' ) {
@@ -151,13 +162,13 @@ function collectAssistantMessageItems(
 			if ( text ) {
 				items.push( {
 					kind: 'assistant-text',
-					entryId:
-						isStreamingReply( entry ) || 'pendingPersistence' in entry ? undefined : entry.id,
+					timestamp: block === lastTextBlock && ! streaming ? getTimestamp( entry ) : undefined,
+					entryId: streaming || 'pendingPersistence' in entry ? undefined : entry.id,
 					key: `${ entryIndex }:${ blockIndex }:text`,
 					text,
 					messageText: fullMessageText,
 					copyText: block === lastTextBlock ? fullMessageText : undefined,
-					streaming: isStreamingReply( entry ) || undefined,
+					streaming: streaming || undefined,
 				} );
 			}
 		} else if (
@@ -260,6 +271,8 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 		if ( isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) {
 			const data = ( entry as StudioCustomEntry< 'studio.user_prompt' > ).data;
 			if ( ! data || ( data.source !== 'prompt' && data.source !== 'steer' ) ) continue;
+			const timestamp = getTimestamp( entry );
+			const { attachments, source, previews } = imageReplyContent( data );
 			if ( data.visualAnnotations?.length ) {
 				// Each note shows its own images; the first bubble takes the rest.
 				const noteImageIds = new Set(
@@ -268,33 +281,35 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				data.visualAnnotations.forEach( ( annotation, annotationIndex ) => {
 					items.push( {
 						kind: 'user-text',
+						timestamp,
 						entryId: annotationIndex
 							? `${ data.inputId ?? entry.id }:annotation:${ annotationIndex }`
 							: data.inputId ?? entry.id,
 						reply: data.reply,
 						key: `${ entryIndex }:annotation:${ annotationIndex }`,
 						text: annotation.comment,
-						attachments: data.attachments?.filter( ( attachment ) =>
+						replyPreview:
+							annotation.imageIds?.map( ( id ) => previews?.get( id ) ).find( Boolean ) ?? source,
+						attachments: attachments?.filter( ( attachment ) =>
 							attachment.kind === 'image' && noteImageIds.has( attachment.id )
 								? annotation.imageIds?.includes( attachment.id )
 								: annotationIndex === 0
 						),
 						annotation,
-						...( annotationIndex === 0
-							? { checkpoint: data.checkpoint, checkpointError: data.checkpointError }
-							: {} ),
+						...( annotationIndex === 0 ? { checkpointError: data.checkpointError } : {} ),
 					} );
 				} );
 				continue;
 			}
 			items.push( {
 				kind: 'user-text',
+				timestamp,
 				entryId: data.inputId ?? entry.id,
 				reply: data.reply,
 				key: `${ entryIndex }:user`,
 				text: data.text,
-				attachments: data.attachments,
-				checkpoint: data.checkpoint,
+				attachments,
+				replyPreview: source,
 				checkpointError: data.checkpointError,
 			} );
 			continue;
@@ -329,6 +344,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 					question: data.question,
 					options: data.options,
 					multiSelect: data.multiSelect,
+					...( data.endsTurn ? { endsTurn: true } : {} ),
 					pickedLabel: data.selectedLabel ?? resolveBatchedAnswerForQuestion( entries, entryIndex ),
 					...( data.confirmation ? { confirmation: data.confirmation } : {} ),
 				} );
@@ -336,6 +352,15 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 			entryIndex -= 1;
 			if ( questions.length === 0 ) {
 				continue;
+			}
+			if ( questions[ 0 ].endsTurn ) {
+				const next = entries
+					.slice( entryIndex + 1 )
+					.find( ( later ) => isStudioCustomEntryOfType( later, 'studio.user_prompt' ) );
+				const repliedTo = next?.data?.reply?.entryId;
+				if ( next && ! questions.some( ( question ) => question.entryId === repliedTo ) ) {
+					for ( const question of questions ) question.answeredInChat = true;
+				}
 			}
 			items.push( {
 				kind: 'agent-question-batch',
@@ -359,7 +384,21 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				items.push( {
 					kind: 'chat-artifact',
 					key: `${ entryIndex }:chat-artifact`,
+					artifactId: data.id,
 					widgets,
+				} );
+			}
+			continue;
+		}
+
+		if ( isStudioCustomEntryOfType( entry, 'studio.checkpoint_saving' ) ) {
+			const data = ( entry as StudioCustomEntry< 'studio.checkpoint_saving' > ).data;
+			if ( data?.siteId ) {
+				items.push( {
+					kind: 'checkpoint-saving',
+					key: `${ entryIndex }:checkpoint`,
+					siteId: data.siteId,
+					first: data.first,
 				} );
 			}
 			continue;
@@ -375,7 +414,15 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 
 		if ( isStudioCustomEntryOfType( entry, 'studio.turn_closed' ) ) {
 			const data = ( entry as StudioCustomEntry< 'studio.turn_closed' > ).data;
-			if ( data?.status === 'error' ) {
+			if ( data?.galleryImportFailed ) {
+				items.push( {
+					kind: 'error-marker',
+					key: `${ entryIndex }:gallery-import`,
+					message: __(
+						'The edited image was saved in chat, but couldn’t be added to the Media Library.'
+					),
+				} );
+			} else if ( data?.status === 'error' ) {
 				items.push( {
 					kind: 'error-marker',
 					key: `${ entryIndex }:error`,
@@ -394,6 +441,8 @@ function getTimestamp( entry: SessionEntry | undefined ): number | null {
 	return Number.isFinite( timestamp ) ? timestamp : null;
 }
 
+const entryIndexOf = ( item: RenderItem ) => Number.parseInt( item.key, 10 );
+
 /**
  * Groups each turn beneath its elapsed-time header. Assistant messages, questions and
  * chat artifacts stay visible; only tool details collapse.
@@ -403,7 +452,6 @@ export function entriesToTranscriptItems(
 	run: { running: boolean; startedAt: number | null } = { running: false, startedAt: null }
 ): TranscriptItem[] {
 	const items = entriesToRenderItems( entries );
-	const entryIndexOf = ( item: RenderItem ) => Number.parseInt( item.key, 10 );
 	const turns: Array< [ number, number ] > = [];
 	let turnStart = 0;
 	entries.forEach( ( entry, index ) => {
@@ -451,13 +499,24 @@ export function entriesToTranscriptItems(
 			return visible;
 		}
 		const status = closed?.data?.status;
+		const openingIndex = prompt ? start + turnEntries.indexOf( prompt ) : -1;
 		const activityItems = visible.filter(
 			( item ) =>
+				( item.kind === 'user-text' && entryIndexOf( item ) !== openingIndex ) ||
 				item.kind === 'tool-use' ||
 				item.kind === 'agent-question-batch' ||
 				item.kind === 'assistant-text' ||
 				item.kind === 'chat-artifact'
 		);
+		const lastActivityItem = activityItems.at( -1 );
+		if (
+			lastActivityItem?.kind === 'assistant-text' &&
+			prompt?.data?.checkpoint &&
+			! running &&
+			! lastActivityItem.streaming
+		) {
+			lastActivityItem.checkpoint = prompt.data.checkpoint;
+		}
 		const activityKeys = new Set( activityItems.map( ( item ) => item.key ) );
 		const outside = visible.filter( ( item ) => ! activityKeys.has( item.key ) );
 		const activity: TurnActivity = {

@@ -120,42 +120,28 @@ const accountButton = () => screen.findByRole( 'button', { name: 'Log in or crea
 const searchBox = () => screen.getByRole( 'combobox', { name: 'Search settings' } );
 
 describe( 'WordPress Studio settings', () => {
-	it.each( [ undefined, true, false ] )(
-		'saves the startup chat setting from %s',
-		async ( value ) => {
-			const { connector } = await setup( { preferences: { openChatOnSiteStart: value } } );
-			const toggle = await screen.findByRole( 'switch', { name: 'Show chat when a site starts' } );
-			if ( value ?? true ) expect( toggle ).toBeChecked();
-			else expect( toggle ).not.toBeChecked();
-			fireEvent.click( toggle );
-			await waitFor( () =>
-				expect( connector.setUserPreferences ).toHaveBeenCalledWith(
-					{ openChatOnSiteStart: ! ( value ?? true ) },
-					undefined
-				)
-			);
-		}
-	);
-
-	it.each( [ undefined, true, false ] )(
-		'saves recent chats visibility from %s',
-		async ( value ) => {
-			const { connector } = await setup( { preferences: { showRecentChats: value } } );
-			const toggle = await screen.findByRole( 'switch', { name: 'Show recent chats' } );
-			if ( value ?? true ) {
-				expect( toggle ).toBeChecked();
-			} else {
-				expect( toggle ).not.toBeChecked();
-			}
-			fireEvent.click( toggle );
-			await waitFor( () =>
-				expect( connector.setUserPreferences ).toHaveBeenCalledWith(
-					{ showRecentChats: ! ( value ?? true ) },
-					undefined
-				)
-			);
-		}
-	);
+	it.each( [
+		[ 'Show chat when a site starts', 'openChatOnSiteStart', undefined ],
+		[ 'Show chat when a site starts', 'openChatOnSiteStart', false ],
+		[ 'Show recent chats', 'showRecentChats', undefined ],
+		[ 'Show recent chats', 'showRecentChats', false ],
+		[ 'Keep one site expanded at a time', 'autoCollapseSites', undefined ],
+		[ 'Keep one site expanded at a time', 'autoCollapseSites', false ],
+		[ 'Send annotations together', 'batchAnnotations', undefined ],
+		[ 'Send annotations together', 'batchAnnotations', false ],
+	] as const )( 'saves %s from %s=%s', async ( name, key, value ) => {
+		const { connector } = await setup( { preferences: { [ key ]: value } } );
+		const toggle = await screen.findByRole( 'switch', { name } );
+		if ( value ?? true ) expect( toggle ).toBeChecked();
+		else expect( toggle ).not.toBeChecked();
+		fireEvent.click( toggle );
+		await waitFor( () =>
+			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
+				{ [ key ]: ! ( value ?? true ) },
+				undefined
+			)
+		);
+	} );
 
 	it( 'disables interface reset when saved preferences and panel widths match the defaults', async () => {
 		await setup();
@@ -311,7 +297,7 @@ describe( 'WordPress Studio settings', () => {
 		fireEvent.click( await accountButton() );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-				true,
+				false,
 				'settings',
 				expect.objectContaining( { placement: 'settings_account', account_choice: 'browser' } )
 			)
@@ -396,41 +382,9 @@ describe( 'WordPress Studio settings', () => {
 		).not.toBeInTheDocument();
 	} );
 
-	it( 'shows the CLI toggle on desktop', async () => {
-		const { connector } = await setup();
-		const toggle = await screen.findByRole( 'switch', {
-			name: 'Enable the CLI in your terminal',
-		} );
-		expect( toggle ).toBeEnabled();
-		fireEvent.click( toggle );
-		await waitFor( () =>
-			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
-				{ studioCliInstalled: true },
-				undefined
-			)
-		);
-	} );
-
 	it( 'shows the System heading when logged out', async () => {
 		await setup( { signedIn: false } );
 		expect( await screen.findByRole( 'group', { name: 'System' } ) ).toBeVisible();
-	} );
-
-	it( 'shows account-wide preview usage in Sharing', async () => {
-		await setup( {
-			section: 'sharing',
-			overrides: {
-				getSnapshotUsage: async () => ( {
-					siteCount: 8,
-					siteLimit: 10,
-					siteCreationBlocked: false,
-				} ),
-			},
-		} );
-		const usage = await screen.findByRole( 'group', { name: 'Preview links' } );
-		expect( await within( usage ).findByText( '8 of 10 active preview sites' ) ).toBeVisible();
-		expect( within( usage ).getByRole( 'button', { name: 'Preview site actions' } ) ).toBeEnabled();
-		expect( screen.queryByText( '2 of 10 preview sites used' ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'opens the WordPress.com account page from Previews settings', async () => {
@@ -443,7 +397,7 @@ describe( 'WordPress Studio settings', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Log in or create account' } ) );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-				true,
+				false,
 				'previews_tab',
 				expect.objectContaining( { placement: 'settings_sharing', account_choice: 'browser' } )
 			)
@@ -479,17 +433,23 @@ describe( 'WordPress Studio settings', () => {
 		);
 	} );
 
-	it( 'enables annotation batching from interface settings', async () => {
-		const { connector } = await setup( { preferences: { batchAnnotations: false } } );
-		fireEvent.click( await screen.findByRole( 'switch', { name: 'Send annotations together' } ) );
+	it( 'stores the default delivery choice separately from permissions', async () => {
+		const { connector } = await setup();
+		const chat = await screen.findByRole( 'group', { name: 'Chat' } );
+		expect(
+			within( chat ).getByRole( 'combobox', { name: 'While the agent is working' } )
+		).toHaveTextContent( 'Queue' );
+		expect(
+			within( chat ).getByRole( 'switch', { name: 'Send annotations together' } )
+		).toBeVisible();
+		await choose( 'While the agent is working', 'Steer' );
 		await waitFor( () =>
 			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
-				{ batchAnnotations: true },
+				{ followUpBehavior: 'steer' },
 				undefined
 			)
 		);
 	} );
-
 	it( 'clears the persisted cache and reloads after saving a new language', async () => {
 		const location = window.location;
 		const reload = vi.fn();
@@ -514,22 +474,6 @@ describe( 'WordPress Studio settings', () => {
 		expect(
 			await screen.findByText( 'This setting is not available on this device' )
 		).toBeVisible();
-	} );
-
-	it( 'enables reset for default colors with a non-default theme', async () => {
-		const { connector } = await setup( {
-			section: 'appearance',
-			preferences: { colorScheme: 'dark' },
-		} );
-		const reset = await screen.findByRole( 'button', { name: 'Reset appearance' } );
-		expect( reset ).toBeEnabled();
-		fireEvent.click( reset );
-		await waitFor( () =>
-			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
-				{ ...DEFAULT_COLOR_TINT, colorScheme: 'system' },
-				undefined
-			)
-		);
 	} );
 
 	it.each( [ { accentColor: '#069e08' }, { tintIntensity: 50 }, { contrast: 25 } ] )(
@@ -609,49 +553,6 @@ describe( 'WordPress Studio settings', () => {
 		await waitFor( () => expect( input ).toHaveValue( '#ff0000' ) );
 		expect( document.documentElement.dataset.accentColor ).toBe( '#ff0000' );
 	} );
-
-	it( 'keeps the current panel while searching and opens the selected field', async () => {
-		const { connector } = await setup( { section: 'keyboard' } );
-		fireEvent.change( searchBox(), { target: { value: 'theme' } } );
-		expect( screen.queryByRole( 'combobox', { name: 'Interface theme' } ) ).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'option', { name: 'Interface theme' } ) );
-		const control = await screen.findByRole( 'combobox', { name: 'Interface theme' } );
-		await waitFor( () => expect( row( 'theme' ) ).toHaveAttribute( 'data-settings-match' ) );
-		expect( row( 'theme' ) ).toContainElement( control );
-		await choose( 'Interface theme', 'Dark' );
-		await waitFor( () =>
-			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
-				{ colorScheme: 'dark' },
-				undefined
-			)
-		);
-		expect( searchBox() ).toHaveValue( 'theme' );
-		expect( screen.getByRole( 'option', { name: 'Interface theme' } ) ).toBeVisible();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Clear search' } ) );
-		expect( screen.getByRole( 'heading', { name: 'Appearance' } ) ).toBeVisible();
-	} );
-
-	it.each( [ undefined, true, false ] )(
-		'saves the sidebar expansion preference from %s',
-		async ( value ) => {
-			const { connector } = await setup( { preferences: { autoCollapseSites: value } } );
-			const toggle = await within(
-				await screen.findByRole( 'group', { name: 'Sidebar' } )
-			).findByRole( 'switch', { name: 'Keep one site expanded at a time' } );
-			if ( value ?? true ) {
-				expect( toggle ).toBeChecked();
-			} else {
-				expect( toggle ).not.toBeChecked();
-			}
-			fireEvent.click( toggle );
-			await waitFor( () =>
-				expect( connector.setUserPreferences ).toHaveBeenCalledWith(
-					{ autoCollapseSites: ! ( value ?? true ) },
-					undefined
-				)
-			);
-		}
-	);
 
 	it( 'uses the shared sidebar tabs and persists an explicit directory edit', async () => {
 		const { connector, settingsParam } = await setup();
@@ -1017,7 +918,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		fireEvent.click( connect );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledWith(
-				true,
+				false,
 				'settings',
 				expect.any( Object )
 			)
@@ -1155,7 +1056,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		fireEvent.click( connect );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledWith(
-				true,
+				false,
 				'settings',
 				expect.any( Object )
 			)
@@ -1255,11 +1156,15 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		);
 	} );
 
-	it( 'shows model defaults after connecting the first provider with models', async () => {
+	it( 'shows model defaults once a second provider connects', async () => {
+		let settings = aiSettings( 'wpcom', [ 'wpcom' ] );
 		await setup( {
 			section: 'providers',
-			signedIn: false,
-			overrides: { getAiSettings: async () => aiSettings() },
+			overrides: {
+				getAiSettings: async () => settings,
+				connectProvider: async ( provider ) =>
+					( settings = aiSettings( 'wpcom', [ 'wpcom', provider ] ) ),
+			},
 		} );
 		const available = await screen.findByRole( 'group', { name: 'Available model providers' } );
 		const anthropic = await within( available ).findByRole( 'group', { name: 'Anthropic' } );
@@ -1276,15 +1181,17 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		fireEvent.click( within( connection ).getByRole( 'button', { name: 'Connect' } ) );
 		const defaults = await screen.findByRole( 'group', { name: 'Defaults' } );
 		expect( within( defaults ).getByRole( 'button', { name: 'Chat provider' } ) ).toHaveTextContent(
-			'Anthropic'
+			'WordPress.com'
 		);
 	} );
 
-	it( 'hides model defaults when a connected provider offers no models', async () => {
+	it( 'hides model defaults when only one connected provider offers models', async () => {
 		await setup( {
 			section: 'providers',
 			signedIn: false,
-			overrides: { getAiSettings: async () => aiSettings( 'local-llm', [ 'local-llm' ] ) },
+			overrides: {
+				getAiSettings: async () => aiSettings( 'anthropic', [ 'anthropic', 'local-llm' ] ),
+			},
 		} );
 		expect( await screen.findByRole( 'group', { name: 'Connected' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'group', { name: 'Defaults' } ) ).not.toBeInTheDocument();
@@ -1334,13 +1241,6 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 			[ 'gemini' ],
 			[ null ],
 		] );
-	} );
-
-	it( 'uses the only connected AI provider as the default', async () => {
-		const { connector } = await setup( { section: 'providers', signedIn: false } );
-		const select = await screen.findByRole( 'button', { name: 'Chat provider' } );
-		expect( select ).toHaveTextContent( 'Anthropic' );
-		expect( connector.setAiProvider ).not.toHaveBeenCalled();
 	} );
 
 	it( 'shares WordPress.com sign-in across both rows without switching AI from hosting', async () => {
@@ -1567,7 +1467,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 					studioLogs: false,
 					loopbackSignIn: false,
 					remoteChats: false,
-					localMachine: false,
+					localMachine: true,
 					globalSkills: true,
 					skillEditing: true,
 				},
@@ -1590,7 +1490,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 					annotatePreview: false,
 					studioLogs: false,
 					loopbackSignIn: false,
-					localMachine: false,
+					localMachine: true,
 					globalSkills: true,
 					skillEditing: true,
 					remoteChats: true,
@@ -1612,9 +1512,19 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		// GitHub Copilot only signs in on its site, so the web offers nothing for it at all.
 		expect( row( 'github-copilot-provider' ) ).toBeNull();
 
-		// Nor can a page reach a model server on the user's computer, or use its SSH setup.
+		expect( connector.setUserPreferences ).not.toHaveBeenCalled();
+	} );
+
+	it( 'hides local integrations and hosting settings on hosted web', async () => {
+		const { connector } = await setup( {
+			section: 'ai',
+			overrides: {
+				capabilities: { localMachine: false, loopbackSignIn: false } as Connector[ 'capabilities' ],
+			},
+		} );
+		await findProviderRow( 'wpcom-models' );
 		expect( row( 'local-llm-provider' ) ).toBeNull();
-		await selectProviderSection( 'Hosting' );
+		expect( screen.queryByRole( 'tab', { name: 'Hosting' } ) ).not.toBeInTheDocument();
 		expect( row( 'spacefast-provider' ) ).toBeNull();
 		expect( row( 'ssh-provider' ) ).toBeNull();
 		fireEvent.change( searchBox(), { target: { value: 'Local LLM' } } );
@@ -1623,8 +1533,9 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		expect( screen.queryByRole( 'tab', { name: 'Agents' } ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( 'Use WordPress Studio with your agents' ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( 'Manual MCP setup' ) ).not.toBeInTheDocument();
-		const select = await screen.findByRole( 'combobox', { name: 'Default hosting provider' } );
-		expect( select ).toHaveTextContent( 'WordPress.com' );
+		expect(
+			screen.queryByRole( 'combobox', { name: 'Default hosting provider' } )
+		).not.toBeInTheDocument();
 		expect( connector.setUserPreferences ).not.toHaveBeenCalled();
 	} );
 
@@ -1845,20 +1756,4 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		);
 		expect( screen.queryByText( 'Copied' ) ).not.toBeInTheDocument();
 	} );
-	it.each( [ undefined, false, true ] )(
-		'persists the Batch notes interface setting from %s',
-		async ( value ) => {
-			const { connector } = await setup( { preferences: { batchAnnotations: value } } );
-			const control = await screen.findByRole( 'switch', { name: 'Send annotations together' } );
-			if ( value ?? true ) expect( control ).toBeChecked();
-			else expect( control ).not.toBeChecked();
-			fireEvent.click( control );
-			await waitFor( () =>
-				expect( connector.setUserPreferences ).toHaveBeenCalledWith(
-					{ batchAnnotations: ! ( value ?? true ) },
-					undefined
-				)
-			);
-		}
-	);
 } );

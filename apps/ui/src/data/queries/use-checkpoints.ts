@@ -101,3 +101,23 @@ export function useDeleteAllCheckpoints( siteId: string ) {
 		onSuccess: refresh,
 	} );
 }
+
+/** Switches automatic checkpoints on or off for one site. */
+export function useSetSiteCheckpointsEnabled( siteId: string ) {
+	const connector = useConnector();
+	const queryClient = useQueryClient();
+	return useMutation( {
+		mutationKey: [ 'site-checkpoints-enabled', siteId ],
+		mutationFn: ( enabled: boolean ) => connector.setSiteCheckpointsEnabled( siteId, enabled ),
+		onSuccess: async ( _result, enabled ) => {
+			await queryClient.cancelQueries( { queryKey: SITES_QUERY_KEY } );
+			queryClient.setQueryData< SiteDetails[] >(
+				SITES_QUERY_KEY,
+				( sites ) =>
+					sites?.map( ( site ) =>
+						site.id === siteId ? { ...site, checkpointsEnabled: enabled ? undefined : false } : site
+					)
+			);
+		},
+	} );
+}

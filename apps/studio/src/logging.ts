@@ -2,11 +2,35 @@ import { app } from 'electron';
 import path from 'path';
 import * as FileStreamRotator from 'file-stream-rotator';
 
-let logStream: ReturnType< typeof FileStreamRotator.getStream > | null = null;
+const originalWarningLog = console.warn;
+let logStream: ReturnType< typeof createLogStream > | null = null;
 let currentLogFile = '';
 
 // Intentional typo of 'erro' so all levels the same number of characters
 export type LogLevel = 'info' | 'warn' | 'erro';
+
+export function createLogStream( logDir: string ) {
+	const stream = FileStreamRotator.getStream( {
+		filename: path.join( logDir, 'studio-%DATE%' ),
+		date_format: 'YYYYMMDD',
+		frequency: 'daily',
+		size: '5M',
+		// By default, rotation destroys the stream before queued writes finish.
+		end_stream: true,
+		max_logs: '10',
+		audit_file: path.join( logDir, 'log-rotator.json' ),
+		extension: '.log',
+		create_symlink: false,
+		audit_hash_type: 'sha256',
+		verbose: true, // file-stream-rotator itself will log to console too
+	} );
+
+	// The wrapped console would send the error back to the same failing stream.
+	stream.on( 'error', ( error: Error ) =>
+		originalWarningLog( 'Failed to write to the log file', error )
+	);
+	return stream;
+}
 
 export function setupLogging( {
 	isForkedProcess = false,
@@ -25,20 +49,8 @@ export function setupLogging( {
 		app.setAppLogsPath();
 	}
 
-	logStream = FileStreamRotator.getStream( {
-		filename: path.join( logDir, 'studio-%DATE%' ),
-		date_format: 'YYYYMMDD',
-		frequency: 'daily',
-		size: '5M',
-		max_logs: '10',
-		audit_file: path.join( logDir, 'log-rotator.json' ),
-		extension: '.log',
-		create_symlink: false,
-		audit_hash_type: 'sha256',
-		verbose: true, // file-stream-rotator itself will log to console too
-	} );
-
-	logStream?.on( 'open', ( logFile: string ) => {
+	logStream = createLogStream( logDir );
+	logStream.on( 'open', ( logFile: string ) => {
 		currentLogFile = logFile;
 	} );
 
@@ -74,7 +86,6 @@ export function setupLogging( {
 	}
 }
 
-const originalWarningLog = console.warn;
 export function writeLogToFile(
 	level: LogLevel,
 	processId: string,

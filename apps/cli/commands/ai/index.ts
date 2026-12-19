@@ -720,7 +720,7 @@ export async function runCommand( options: {
 		const turnStartedAt = Date.now();
 		await recordChatTracksEvent( TRACKS_EVENTS.CODE_MESSAGE_SENT, () => ( {
 			...tracksProps,
-			// Raw prompt, before site context is prepended. Only ever a catalog name.
+			// Only ever a catalog name.
 			ability_name: resolveSkillFromPrompt( prompt ),
 			has_images: images.length > 0,
 			has_files: files.length > 0,

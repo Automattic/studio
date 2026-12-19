@@ -1,11 +1,13 @@
 # WordPress Studio review standards
 
-Follow the root `AGENTS.md` and more specific guidance for the changed path. Component, dialog, menu, theme, settings, notification, clipboard, composer, and keyboard rules live in those `README.md` files. Read them fresh on each review. Use this reference for mapping and for WordPress Studio rules that do not live in a README.
+Follow the root `AGENTS.md` and more specific guidance for the changed path. Component, dialog, field, alert, menu, theme, settings, notification, clipboard, composer, and keyboard rules live in those `README.md` files. Read them fresh on each review. Use this reference for mapping and for WordPress Studio rules that do not live in a README.
 
 ## Sources to read for the touched surface
 
 - Primitives, button hierarchy, control size, feedback, and restyling: `packages/ds/primitives/README.md`
 - Dialogs: `packages/ds/primitives/dialog/README.md`
+- Fields: `packages/ds/primitives/field/README.md`
+- Alerts and notices: `packages/ds/primitives/alert/README.md`
 - Menus: `packages/ds/primitives/menu/README.md`
 - Theme tokens, motion, and contrast: `packages/ds/theme/README.md`
 - Keyboard helpers: `apps/ui/src/lib/keyboard/README.md`
@@ -40,9 +42,9 @@ Also read a `README.md` in the touched folder or its parents when one exists. Ci
 - Look for unnecessary steps when a button names a definite action and the next screen repeats the same choice. For example, compare a WordPress.com account action with the established account flow before proposing a new chooser. Confirm that the next step genuinely duplicates a decision. A chooser for multiple available methods can serve a distinct purpose.
 - Verify that a copy action confirms only after success and uses the shared clipboard feedback for that surface. Consult `apps/ui/src/features/clipboard/README.md`.
 
-## Notifications
+## Errors, alerts, and notifications
 
-Read the [notification guidelines](../../../../apps/ui/src/features/notifications/README.md) and trace the caller through `apps/ui/src/data/app-messages.ts` and the rendered surface. Include operation changes that affect when a notice fires, even if the card itself is untouched.
+Read the [field guidelines](../../../../packages/ds/primitives/field/README.md), [alert guidelines](../../../../packages/ds/primitives/alert/README.md), and [notification guidelines](../../../../apps/ui/src/features/notifications/README.md). Check changed copy against the README for its surface. Flag multi-sentence field errors, redundant **Try again** instructions beside a submit button, and raw `error.message` strings shown to users. For notifications, trace the caller through `apps/ui/src/data/app-messages.ts` and the rendered surface. Include operation changes that affect when a notice fires, even if the card itself is untouched.
 
 Check what the person already sees where they took the action. Keep feedback in that surface when it can communicate the outcome clearly, and flag global toasts that repeat it. Keep routine background checks quiet. Use a toast for an outcome or recovery step the person could otherwise miss. Review the notice with its details collapsed: the visible notice needs to identify what failed and keep any required recovery control reachable without expansion.
 

@@ -14,7 +14,7 @@ export function isPreviewFindShortcut(
 ) {
 	return (
 		input.type === 'keyDown' &&
-		( input.code === 'KeyF' || input.key.toLowerCase() === 'f' ) &&
+		( /^[a-z]$/i.test( input.key ) ? input.key.toLowerCase() === 'f' : input.code === 'KeyF' ) &&
 		! input.isAutoRepeat &&
 		! input.isComposing &&
 		! input.alt &&

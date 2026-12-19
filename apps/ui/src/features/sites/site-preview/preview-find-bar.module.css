@@ -1,4 +1,5 @@
 .bar {
+	--surface: var( --popover );
 	position: absolute;
 	top: var( --space-2 );
 	inset-inline-end: var( --space-2 );
@@ -10,7 +11,7 @@
 	padding: var( --space-1 );
 	border: 1px solid var( --border );
 	border-radius: var( --radius-popup );
-	background-color: var( --popover );
+	background-color: var( --surface );
 	box-shadow: var( --shadow-floating );
 	color: var( --foreground );
 }
@@ -28,8 +29,4 @@
 	font-size: var( --text-2xs );
 	text-align: end;
 	white-space: nowrap;
-}
-
-.status[data-empty] {
-	color: var( --muted-foreground );
 }

@@ -175,6 +175,8 @@ test.describe( 'Sites', () => {
 		await page.keyboard.press( 'Enter' );
 		await page.keyboard.press( 'Escape' );
 		await expect( find ).toBeHidden();
+		await expect( page.getByRole( 'textbox', { name: 'Address' } ) ).toBeFocused();
+		await expect( page.getByRole( 'dialog', { name: 'Recent pages' } ) ).toBeHidden();
 
 		const openFindInGuest = async () => {
 			await page.locator( 'webview' ).click();

@@ -1,11 +1,13 @@
-import { IconButton, InputGroup, InputGroupInput } from '@studio/ds';
+import { IconButton, Input } from '@studio/ds';
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { isImeComposing } from '@/lib/keyboard';
 import styles from './preview-find-bar.module.css';
 
 export function PreviewFindBar( {
 	query,
+	pending,
 	matches,
 	activeMatch,
 	focusNonce,
@@ -15,6 +17,7 @@ export function PreviewFindBar( {
 	onClose,
 }: {
 	query: string;
+	pending?: boolean;
 	matches: number;
 	activeMatch: number;
 	focusNonce: number;
@@ -31,20 +34,22 @@ export function PreviewFindBar( {
 		input.select();
 	}, [ focusNonce ] );
 
-	const status = ! query
-		? ''
-		: matches
-		? sprintf( __( '%1$d of %2$d' ), activeMatch, matches )
-		: __( 'No results' );
+	const status =
+		! query || pending
+			? ''
+			: matches
+			? sprintf( __( '%1$d of %2$d' ), activeMatch, matches )
+			: __( 'No results' );
 
 	const handleKeyDown = ( event: KeyboardEvent< HTMLElement > ) => {
+		if ( isImeComposing( event ) ) return;
 		if ( event.key === 'Escape' ) {
 			event.preventDefault();
 			event.stopPropagation();
 			onClose();
 			return;
 		}
-		if ( event.key === 'Enter' ) {
+		if ( event.key === 'Enter' && event.target === inputRef.current ) {
 			event.preventDefault();
 			if ( event.shiftKey ) onPrevious();
 			else onNext();
@@ -55,20 +60,21 @@ export function PreviewFindBar( {
 		<div
 			className={ styles.bar }
 			role="search"
+			data-preview-find
 			aria-label={ __( 'Find in page' ) }
 			data-control-size="compact"
+			onKeyDownCapture={ handleKeyDown }
 		>
-			<InputGroup className={ styles.field }>
-				<InputGroupInput
-					ref={ inputRef }
-					value={ query }
-					placeholder={ __( 'Find in page' ) }
-					aria-label={ __( 'Find in page' ) }
-					onChange={ ( event ) => onQueryChange( event.target.value ) }
-					onKeyDown={ handleKeyDown }
-				/>
-			</InputGroup>
-			<span className={ styles.status } data-empty={ ! query || undefined } aria-live="polite">
+			<Input
+				className={ styles.field }
+				ref={ inputRef }
+				value={ query }
+				placeholder={ __( 'Find in page' ) }
+				aria-label={ __( 'Find in page' ) }
+				onChange={ ( event ) => onQueryChange( event.target.value ) }
+			/>
+
+			<span className={ styles.status } aria-live="polite">
 				{ status }
 			</span>
 			<IconButton

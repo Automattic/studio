@@ -417,6 +417,7 @@ function SitePreviewContent( {
 		sendBrowserCommand
 	);
 	const previewFind = usePreviewFind( {
+		surfaceId: `${ site.id }-${ activeSurfaceKey }`,
 		enabled:
 			canUseWebview &&
 			canPreview &&
@@ -802,6 +803,7 @@ function SitePreviewContent( {
 						<PreviewFindBar
 							query={ previewFind.query }
 							matches={ previewFind.matches }
+							pending={ previewFind.pending }
 							activeMatch={ previewFind.activeMatch }
 							focusNonce={ previewFind.focusNonce }
 							onQueryChange={ previewFind.updateQuery }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { isDialogOpen, isShortcut } from '@/lib/keyboard';
 import { startPreviewFind, stopPreviewFind } from './preview-find';
 import {
@@ -6,150 +6,117 @@ import {
 	getWebviewContentsId,
 	subscribePreviewFind,
 	type WebviewFoundInPageEvent,
+	type WebviewTag,
 } from './preview-surface/webview';
-
-function previewOwnsTarget( root: HTMLElement | null, target: EventTarget | null ) {
-	return !! root && target instanceof Node && root.contains( target );
-}
 
 export function usePreviewFind( {
 	enabled,
+	surfaceId,
 	rootRef,
 	viewportRef,
 }: {
 	enabled: boolean;
+	surfaceId: string;
 	rootRef: RefObject< HTMLElement | null >;
 	viewportRef: RefObject< HTMLElement | null >;
 } ) {
-	const [ open, setOpen ] = useState( false );
+	const [ guest, setGuest ] = useState< WebviewTag | null >( null );
 	const [ query, setQuery ] = useState( '' );
-	const [ matches, setMatches ] = useState( 0 );
-	const [ activeMatch, setActiveMatch ] = useState( 0 );
+	const [ result, setResult ] = useState< WebviewFoundInPageEvent[ 'result' ] | null >( null );
 	const [ focusNonce, setFocusNonce ] = useState( 0 );
-	const getWebview = useCallback(
-		() => getActivePreviewWebview( viewportRef.current ),
-		[ viewportRef ]
-	);
+	const request = useRef( 0 );
+	const returnFocus = useRef< HTMLElement | null >( null );
 
-	const resetResults = useCallback( () => {
-		setMatches( 0 );
-		setActiveMatch( 0 );
-	}, [] );
-
-	const runFind = useCallback(
-		( text: string, findNext: boolean, forward: boolean ) => {
-			const webview = getWebview();
-			if ( ! webview ) {
-				resetResults();
-				return;
-			}
-			if ( ! text ) {
-				stopPreviewFind( webview );
-				resetResults();
-				return;
-			}
-			startPreviewFind( webview, text, { findNext: ! findNext, forward } );
-		},
-		[ getWebview, resetResults ]
-	);
-
-	const closeFind = useCallback( () => {
-		stopPreviewFind( getWebview() );
-		setOpen( false );
-		resetResults();
-		getWebview()?.focus();
-	}, [ getWebview, resetResults ] );
-
-	const openFind = useCallback( () => {
-		setOpen( true );
-		setFocusNonce( ( nonce ) => nonce + 1 );
-		if ( query ) {
-			runFind( query, false, true );
-		}
-	}, [ query, runFind ] );
-
-	const updateQuery = useCallback(
-		( next: string ) => {
-			setQuery( next );
-			runFind( next, false, true );
-		},
-		[ runFind ]
-	);
-
-	useEffect( () => {
-		if ( enabled ) return;
-		if ( open ) {
-			stopPreviewFind( getWebview() );
-			setOpen( false );
-			resetResults();
-		}
-	}, [ enabled, getWebview, open, resetResults ] );
+	const closeFind = () => {
+		setGuest( null );
+		const trigger = returnFocus.current;
+		( trigger?.isConnected ? trigger : guest )?.focus();
+	};
 
 	useEffect( () => {
 		if ( ! enabled ) return;
+		const open = ( webview: WebviewTag, trigger: HTMLElement ) => {
+			if ( ! guest ) returnFocus.current = trigger;
+			setGuest( webview );
+			setFocusNonce( ( nonce ) => nonce + 1 );
+		};
 		const handleKeyDown = ( event: KeyboardEvent ) => {
 			if ( ! isShortcut( event, 'f' ) || isDialogOpen() ) return;
-			const root = rootRef.current;
-			if (
-				! previewOwnsTarget( root, event.target ) &&
-				! previewOwnsTarget( root, document.activeElement )
-			) {
-				return;
-			}
+			const target = event.target;
+			if ( ! ( target instanceof HTMLElement ) || ! rootRef.current?.contains( target ) ) return;
+			const webview = getActivePreviewWebview( viewportRef.current );
+			if ( ! webview ) return;
 			event.preventDefault();
 			event.stopPropagation();
-			openFind();
+			open( webview, target );
 		};
-		document.addEventListener( 'keydown', handleKeyDown, { capture: true } );
-		return () => document.removeEventListener( 'keydown', handleKeyDown, { capture: true } );
-	}, [ enabled, openFind, rootRef ] );
-
-	useEffect( () => {
-		if ( ! enabled ) return;
-		return subscribePreviewFind( ( _event, request ) => {
-			const webview = getWebview();
-			if ( ! webview ) return;
+		const unsubscribe = subscribePreviewFind( ( _event, { guestId } ) => {
+			const webview = getActivePreviewWebview( viewportRef.current );
+			if ( ! webview || isDialogOpen() ) return;
 			try {
-				if ( getWebviewContentsId( webview ) !== request.guestId ) return;
+				if ( getWebviewContentsId( webview ) === guestId ) open( webview, webview );
 			} catch {
-				return;
+				// The guest detached while its shortcut was in flight.
 			}
-			openFind();
 		} );
-	}, [ enabled, getWebview, openFind ] );
+		document.addEventListener( 'keydown', handleKeyDown, { capture: true } );
+		return () => {
+			unsubscribe?.();
+			document.removeEventListener( 'keydown', handleKeyDown, { capture: true } );
+		};
+	}, [ enabled, guest, rootRef, viewportRef ] );
+
+	// Switching surfaces keeps the old guest mounted but inert. Clear its selection.
+	useEffect( () => {
+		setGuest( null );
+	}, [ enabled, surfaceId ] );
 
 	useEffect( () => {
-		if ( ! open ) return;
-		const webview = getWebview();
-		if ( ! webview ) return;
+		if ( ! guest ) return;
 		const handleFound = ( event: Event ) => {
-			const { result } = event as WebviewFoundInPageEvent;
-			if ( ! result?.finalUpdate ) return;
-			setMatches( result.matches );
-			setActiveMatch( result.matches ? result.activeMatchOrdinal : 0 );
+			const { result: update } = event as WebviewFoundInPageEvent;
+			if ( update?.finalUpdate && request.current && update.requestId === request.current ) {
+				setResult( update );
+			}
 		};
-		const handleNavigate = () => {
-			if ( query ) runFind( query, false, true );
-			else resetResults();
-		};
-		webview.addEventListener( 'found-in-page', handleFound );
-		webview.addEventListener( 'did-navigate', handleNavigate );
+		guest.addEventListener( 'found-in-page', handleFound );
 		return () => {
-			webview.removeEventListener( 'found-in-page', handleFound );
-			webview.removeEventListener( 'did-navigate', handleNavigate );
+			request.current = 0;
+			guest.removeEventListener( 'found-in-page', handleFound );
+			stopPreviewFind( guest );
 		};
-	}, [ getWebview, open, query, resetResults, runFind ] );
+	}, [ guest ] );
+
+	const search = useCallback(
+		( forward?: boolean ) => {
+			if ( ! guest ) return;
+			if ( forward === undefined ) setResult( null );
+			request.current = startPreviewFind( guest, query, {
+				findNext: forward === undefined,
+				forward,
+			} );
+		},
+		[ guest, query ]
+	);
+
+	useEffect( () => {
+		if ( ! guest ) return;
+		const refresh = () => search();
+		refresh();
+		guest.addEventListener( 'did-finish-load', refresh );
+		return () => guest.removeEventListener( 'did-finish-load', refresh );
+	}, [ guest, search ] );
 
 	return {
-		open,
+		open: !! guest,
 		query,
-		matches,
-		activeMatch,
+		matches: result?.matches ?? 0,
+		activeMatch: result?.activeMatchOrdinal ?? 0,
+		pending: !! query && ! result,
 		focusNonce,
-		openFind,
 		closeFind,
-		updateQuery,
-		findNext: () => runFind( query, true, true ),
-		findPrevious: () => runFind( query, true, false ),
+		updateQuery: setQuery,
+		findNext: () => search( true ),
+		findPrevious: () => search( false ),
 	};
 }

@@ -171,6 +171,11 @@ describe( 'isPreviewFindShortcut', () => {
 		}
 	);
 
+	it( 'uses the typed Latin letter on remapped keyboards and the physical key on other layouts', () => {
+		expect( isPreviewFindShortcut( { ...find, meta: true, key: 'u' }, 'darwin' ) ).toBe( false );
+		expect( isPreviewFindShortcut( { ...find, meta: true, key: 'а' }, 'darwin' ) ).toBe( true );
+	} );
+
 	it( 'ignores find chords with the wrong modifier, extra keys, or repeats', () => {
 		expect( isPreviewFindShortcut( { ...find, meta: true }, 'darwin' ) ).toBe( true );
 		expect( isPreviewFindShortcut( { ...find, meta: true }, 'win32' ) ).toBe( false );

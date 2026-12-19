@@ -1806,6 +1806,46 @@ it( 'opens find in the desktop preview with Ctrl+F and searches the guest page',
 	expect( frame.stopFindInPage ).toHaveBeenCalledWith( 'clearSelection' );
 } );
 
+it( 'ignores late match counts and closes from the toolbar back to the address', async () => {
+	const { user } = await renderPreview( 'desktop' );
+	let id = 0;
+	const frame = guest( { findInPage: vi.fn( () => ++id ), stopFindInPage: vi.fn() } );
+	fireEvent( frame, new Event( 'dom-ready' ) );
+	finishLoading( 'desktop' );
+	const trigger = screen.getByRole( 'textbox', { name: 'Address' } );
+	trigger.focus();
+	await user.keyboard( '{Control>}f{/Control}' );
+	const find = await screen.findByRole( 'textbox', { name: 'Find in page' } );
+	await user.type( find, 'ab' );
+	const report = ( requestId: number, matches: number ) =>
+		fireEvent(
+			frame,
+			Object.assign( new Event( 'found-in-page' ), {
+				result: { requestId, activeMatchOrdinal: 1, matches, finalUpdate: true },
+			} )
+		);
+	expect( screen.queryByText( 'No results' ) ).not.toBeInTheDocument();
+	report( 2, 3 );
+	report( 1, 9 );
+	expect( screen.getByText( '1 of 3' ) ).toBeVisible();
+	fireEvent.keyDown( find, { key: 'Escape', isComposing: true } );
+	expect( find ).toHaveFocus();
+	fireEvent.keyDown( find, { key: 'Enter', isComposing: true } );
+	expect( id ).toBe( 2 );
+	await user.clear( find );
+	report( 2, 3 );
+	expect( screen.queryByText( '1 of 3' ) ).not.toBeInTheDocument();
+	await user.type( find, 'c' );
+	fireEvent( frame, new Event( 'did-finish-load' ) );
+	expect( id ).toBe( 4 );
+	report( 4, 2 );
+	await user.tab();
+	expect( screen.getByRole( 'button', { name: 'Previous match' } ) ).toHaveFocus();
+	await user.keyboard( '{Escape}' );
+	expect( find ).not.toBeInTheDocument();
+	expect( trigger ).toHaveFocus();
+} );
+
 it( 'opens find when the preview guest asks for it, and ignores Ctrl+F outside the preview', async () => {
 	const listeners = new Map< string, ( event: unknown, request: { guestId: number } ) => void >();
 	vi.stubGlobal( 'ipcListener', {
@@ -1817,7 +1857,7 @@ it( 'opens find when the preview guest asks for it, and ignores Ctrl+F outside t
 			return () => listeners.delete( channel );
 		},
 	} );
-	await renderPreview( 'desktop' );
+	const { update } = await renderPreview( 'desktop' );
 	const frame = guest( {
 		findInPage: vi.fn( () => 1 ),
 		stopFindInPage: vi.fn(),
@@ -1836,6 +1876,10 @@ it( 'opens find when the preview guest asks for it, and ignores Ctrl+F outside t
 	expect( screen.queryByRole( 'search', { name: 'Find in page' } ) ).not.toBeInTheDocument();
 	act( () => listeners.get( 'preview-find' )?.( undefined, { guestId: 42 } ) );
 	expect( await screen.findByRole( 'search', { name: 'Find in page' } ) ).toBeVisible();
+	frame.stopFindInPage.mockClear();
+	update( { collapsed: true } );
+	await waitFor( () => expect( frame.stopFindInPage ).toHaveBeenCalledWith( 'clearSelection' ) );
+	expect( screen.queryByRole( 'search', { name: 'Find in page' } ) ).not.toBeInTheDocument();
 	outside.remove();
 } );
 

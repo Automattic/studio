@@ -39,7 +39,10 @@ describe.runIf( posixUser )( 'installSqliteIntegration from a read-only Studio i
 		root = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-sqlite-' ) );
 		const source = path.join( root, 'install', 'sqlite-database-integration' );
 		fs.mkdirSync( path.join( source, 'wp-includes' ), { recursive: true } );
-		fs.writeFileSync( path.join( source, 'db.copy' ), "<?php\n// '{SQLITE_IMPLEMENTATION_FOLDER_PATH}'\n" );
+		fs.writeFileSync(
+			path.join( source, 'db.copy' ),
+			"<?php\n// '{SQLITE_IMPLEMENTATION_FOLDER_PATH}'\n"
+		);
 		fs.writeFileSync( path.join( source, 'load.php' ), '<?php\n/**\n * Version: 2.2.0\n */\n' );
 		fs.writeFileSync( path.join( source, 'wp-includes', 'db.php' ), '<?php\n' );
 		makeTree( path.join( root, 'install' ), 0o444 );

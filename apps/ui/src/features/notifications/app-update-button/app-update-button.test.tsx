@@ -66,7 +66,7 @@ describe( 'AppUpdateButton', () => {
 		} );
 		await screen.findByText( 'Couldn’t update WordPress Studio' );
 		await user.click(
-			screen.getByRole( 'button', { name: 'Dismiss Couldn’t update WordPress Studio' } )
+			screen.getByRole( 'button', { name: 'Dismiss “Couldn’t update WordPress Studio”' } )
 		);
 		await waitFor( () =>
 			expect( screen.queryByText( 'Couldn’t update WordPress Studio' ) ).not.toBeInTheDocument()
@@ -100,7 +100,7 @@ describe( 'AppUpdateButton', () => {
 		} );
 		await screen.findByText( 'Couldn’t update WordPress Studio' );
 		await user.click(
-			screen.getByRole( 'button', { name: 'Dismiss Couldn’t update WordPress Studio' } )
+			screen.getByRole( 'button', { name: 'Dismiss “Couldn’t update WordPress Studio”' } )
 		);
 		await waitFor( () =>
 			expect( screen.queryByText( 'Couldn’t update WordPress Studio' ) ).not.toBeInTheDocument()

@@ -195,7 +195,7 @@ export function NoticeCard( {
 					icon={ <XIcon width={ 12 } height={ 12 } /> }
 					label={ sprintf(
 						/* translators: %s: notification title. */
-						__( 'Dismiss %s' ),
+						__( 'Dismiss “%s”' ),
 						notice.title
 					) }
 					onClick={ onDismiss }

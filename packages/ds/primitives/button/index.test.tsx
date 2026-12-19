@@ -9,14 +9,15 @@ it( 'defaults Button to type="button"', () => {
 	expect( screen.getByRole( 'button', { name: 'Save' } ) ).toHaveAttribute( 'type', 'button' );
 } );
 
-it( 'keeps IconButton named by label when a caller spreads aria-label', async () => {
+it( 'keeps the action name when a caller spreads conflicting ARIA attributes', async () => {
 	const user = userEvent.setup();
 	render(
 		<TooltipProvider delay={ 0 }>
+			<span id="other">Other</span>
 			<IconButton
 				icon={ <span aria-hidden="true">★</span> }
 				label="Copy"
-				{ ...( { 'aria-label': 'Override' } as object ) }
+				{ ...{ 'aria-label': 'Override', 'aria-labelledby': 'other' } }
 			/>
 		</TooltipProvider>
 	);
@@ -29,4 +30,23 @@ it( 'keeps IconButton named by label when a caller spreads aria-label', async ()
 	expect(
 		await screen.findByText( 'Copy', { selector: '[data-slot=tooltip-content]' } )
 	).toBeVisible();
+} );
+
+it( 'keeps the copy action named while the tooltip confirms success', async () => {
+	const user = userEvent.setup();
+	render(
+		<TooltipProvider delay={ 0 }>
+			<IconButton
+				icon={ <span aria-hidden="true">★</span> }
+				label="Copy invite link"
+				tooltipLabel="Copied"
+			/>
+		</TooltipProvider>
+	);
+	const button = screen.getByRole( 'button', { name: 'Copy invite link' } );
+	await user.hover( button );
+	expect(
+		await screen.findByText( 'Copied', { selector: '[data-slot=tooltip-content]' } )
+	).toBeVisible();
+	expect( button ).toHaveAccessibleName( 'Copy invite link' );
 } );

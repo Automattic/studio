@@ -211,7 +211,7 @@ describe( 'interactive tour', () => {
 		const tip = await screen.findByRole( 'dialog', { name: 'Publish your WordPress' } );
 		within( tip ).getByRole( 'button', { name: 'Next' } ).focus();
 		await user.keyboard( '{Escape}' );
-		const dismiss = await screen.findByRole( 'button', { name: 'Dismiss Tour paused' } );
+		const dismiss = await screen.findByRole( 'button', { name: 'Dismiss “Tour paused”' } );
 		expect( connector.trackEvent ).not.toHaveBeenCalledWith(
 			TRACKS_EVENTS.TOUR_ACTION,
 			expect.objectContaining( { outcome: 'abandoned' } )

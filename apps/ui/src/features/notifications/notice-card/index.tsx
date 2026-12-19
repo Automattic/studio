@@ -198,6 +198,7 @@ export function NoticeCard( {
 						__( 'Dismiss “%s”' ),
 						notice.title
 					) }
+					tooltipLabel={ __( 'Dismiss' ) }
 					onClick={ onDismiss }
 				/>
 			) : null }

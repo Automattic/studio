@@ -161,7 +161,7 @@ type Shortcut = { displayShortcut: string; ariaKeyShortcut: string };
 type IconButtonProps = Omit< ButtonProps, 'size' | 'layout' | 'aria-label' | 'aria-labelledby' > & {
 	size?: 'compact' | 'sm';
 	icon: ReactNode;
-	/** The accessible name, also shown in the tooltip. */
+	/** The accessible name and default tooltip text. */
 	label: string;
 	shortcut?: Shortcut;
 	tooltip?: boolean;

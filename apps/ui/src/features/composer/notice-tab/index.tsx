@@ -87,6 +87,7 @@ function NoticeTabRow( {
 					shape="round"
 					variant="muted-ghost"
 					label={ creditIndicator !== undefined ? __( 'Dismiss credit notice' ) : __( 'Close' ) }
+					tooltipLabel={ creditIndicator !== undefined ? __( 'Dismiss' ) : undefined }
 					icon={ <XIcon /> }
 					onClick={ onDismiss }
 				/>

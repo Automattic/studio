@@ -1484,8 +1484,13 @@ describe( 'WordPress.com credit notices', () => {
 	it( 'keeps a dismissal across chats and re-arms after a top-up', async () => {
 		let balance = low;
 		const connector = createFakeConnector( {}, { getStudioAssistantQuota: async () => balance } );
-		const { queryClient, unmount } = await setup( {}, connector );
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Dismiss credit notice' } ) );
+		const { queryClient, unmount, user } = await setup( {}, connector );
+		const dismiss = await screen.findByRole( 'button', { name: 'Dismiss credit notice' } );
+		await user.hover( dismiss );
+		expect(
+			await screen.findByText( 'Dismiss', { selector: '[data-slot="tooltip-content"]' } )
+		).toBeVisible();
+		await user.click( dismiss );
 		await waitFor( () => expect( screen.queryByText( label ) ).not.toBeInTheDocument() );
 		unmount();
 		renderWithProviders(

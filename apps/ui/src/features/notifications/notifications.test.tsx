@@ -87,7 +87,12 @@ describe( 'notification details', () => {
 		await user.click( screen.getByRole( 'button', { name: 'Retry' } ) );
 		expect( onAction ).toHaveBeenCalledOnce();
 		expect( disclosure ).toHaveAttribute( 'aria-expanded', 'true' );
-		await user.click( screen.getByRole( 'button', { name: `Dismiss “${ title }”` } ) );
+		const dismiss = screen.getByRole( 'button', { name: `Dismiss “${ title }”` } );
+		await user.hover( dismiss );
+		expect(
+			await screen.findByText( 'Dismiss', { selector: '[data-slot="tooltip-content"]' } )
+		).toBeVisible();
+		await user.click( dismiss );
 		expect( disclosure ).toHaveAttribute( 'aria-expanded', 'true' );
 		await waitFor( () => expect( card ).not.toBeInTheDocument() );
 	} );

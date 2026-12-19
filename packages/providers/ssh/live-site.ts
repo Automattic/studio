@@ -145,6 +145,11 @@ cat > "$f"`,
 				{ stdin: typeof content === 'string' ? new TextEncoder().encode( content ) : content }
 			);
 		},
+		remove: async ( file ) => {
+			const target = resolve( file, true );
+			types.delete( target );
+			await ssh.run( `rm -f -- ${ shellQuote( target ) }` );
+		},
 		mkdir: async ( folder ) => {
 			await ssh.run( `mkdir -p -- ${ shellQuote( resolve( folder, true ) ) }` );
 		},

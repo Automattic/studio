@@ -18,6 +18,15 @@ export async function handleStudioActionDeeplink( url: URL ): Promise< void > {
 		await handleImportSite( target, window );
 	} else if ( target.action === 'new-site' ) {
 		await sendIpcEventToRenderer( 'add-site' );
+	} else if ( target.action === 'connect-ssh-site' ) {
+		const { server, port, path, wpUser } = target;
+		await sendIpcEventToRenderer( 'add-site', {
+			ssh: {
+				host: port ? `${ server }:${ port }` : server,
+				...( path ? { path } : {} ),
+				...( wpUser ? { wpUser } : {} ),
+			},
+		} );
 	} else if ( target.action === 'pull-site' ) {
 		await sendIpcEventToRenderer( 'pull-site', { remoteSiteId: target.remoteSiteId } );
 	} else {

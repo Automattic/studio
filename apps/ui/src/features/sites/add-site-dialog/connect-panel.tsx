@@ -1,7 +1,21 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
-import { ActionList, Badge, Empty, Button, Spinner } from '@studio/ds';
+import {
+	ActionList,
+	Alert,
+	AlertDescription,
+	AlertTitle,
+	Badge,
+	Empty,
+	Button,
+	Spinner,
+} from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
-import { ExternalLinkIcon, CloudIcon, GlobeIcon, TerminalPromptIcon } from '@studio/ds/icons';
+import {
+	ExternalLinkIcon,
+	GlobeIcon,
+	TerminalPromptIcon,
+	TriangleAlertIcon,
+} from '@studio/ds/icons';
 import { getProviderSites, type ProviderSites, type SitesProviderId } from '@studio/providers';
 import { __, _x, sprintf } from '@wordpress/i18n';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -13,6 +27,8 @@ import { getRemoteSiteName } from '@/data/remote-site-name';
 import {
 	canCreateLocalCopy,
 	getEnvironmentLabel,
+	getSiteType,
+	siteIcons,
 	siteAddress,
 	getWorkRemoteLabel,
 } from '@/data/site-environment';
@@ -53,6 +69,28 @@ type SiteActions = {
 	isDialogOpen?: () => boolean;
 };
 
+function getChoices(
+	provider: SitesProviderId,
+	site: Remote,
+	capabilities: ReturnType< typeof useConnector >[ 'capabilities' ],
+	lookup: ReturnType< typeof useLocalCopies >
+) {
+	const { remoteChats, localMachine } = capabilities;
+	const { byRemote, retry } = lookup;
+	const loading = localMachine && lookup.loading;
+	const error = localMachine && lookup.error;
+	const copies = byRemote.get( site.id ) ?? [];
+	const descriptor = getProviderSites( provider );
+	const showLive = !! (
+		remoteChats &&
+		descriptor.live?.( site ) &&
+		! descriptor.liveIssue?.( site )
+	);
+	const existing = ! localMachine || error ? [] : copies;
+	const setupLocal = localMachine && ! error && ! copies.length && canCreateLocalCopy( site );
+	return { localMachine, existing, setupLocal, showLive, loading, error, retry };
+}
+
 function SiteChoices( {
 	provider,
 	site,
@@ -60,9 +98,14 @@ function SiteChoices( {
 	placeNewSite,
 	save,
 	isDialogOpen,
-}: SiteActions & { provider: SitesProviderId; site: Remote; save?: boolean } ) {
-	const { capabilities } = useConnector();
-	const { copies, loading, error, retry } = useLocalCopies( provider, site.id );
+	options,
+}: SiteActions & {
+	provider: SitesProviderId;
+	site: Remote;
+	save?: boolean;
+	options: ReturnType< typeof getChoices >;
+} ) {
+	const { existing, setupLocal, showLive, loading, error, retry } = options;
 	const openSite = useOpenSite();
 	const openHosted = useOpenHostedSite();
 	const choices = useRef< HTMLDivElement >( null );
@@ -75,14 +118,8 @@ function SiteChoices( {
 		};
 	}, [] );
 	const [ opening, setOpening ] = useState( false );
-	const descriptor = getProviderSites( provider );
-	const showLive =
-		capabilities.remoteChats && descriptor.live?.( site ) && ! descriptor.liveIssue?.( site );
+	const SiteIcon = siteIcons[ getSiteType( site ) ];
 	const multisite = 'multisite' in site && site.multisite;
-	const localSitesReady = ! loading && ! error;
-	const setupLocal =
-		capabilities.localMachine && localSitesReady && ! copies.length && canCreateLocalCopy( site );
-	const existing = localSitesReady ? copies : [];
 
 	async function workOnServer() {
 		setOpening( true );
@@ -111,7 +148,7 @@ function SiteChoices( {
 						} }
 					/>
 				</div>
-			) : capabilities.localMachine && ! loading && multisite && ! copies.length ? (
+			) : options.localMachine && ! loading && multisite && ! existing.length ? (
 				<p className={ styles.detail }>
 					{ __( 'WordPress Studio can’t pull a multisite network over SSH.' ) }
 				</p>
@@ -133,7 +170,8 @@ function SiteChoices( {
 							}
 							description={ siteAddress( getSiteUrl( copy ) ) }
 							onClick={ () => openSite( copy ) }
-							disabled={ opening }
+							disabled={ opening || loading }
+							aria-busy={ loading || undefined }
 						/>
 					) ) }
 					{ setupLocal && (
@@ -142,12 +180,13 @@ function SiteChoices( {
 							label={ __( 'Work locally' ) }
 							description={ __( 'Edit on your computer. Publish when you’re ready.' ) }
 							onClick={ () => onConnect( provider, site ) }
-							disabled={ opening }
+							disabled={ opening || loading }
+							aria-busy={ loading || undefined }
 						/>
 					) }
 					{ showLive && (
 						<ActionList.Item
-							icon={ <CloudIcon /> }
+							icon={ <SiteIcon /> }
 							label={ getWorkRemoteLabel( site ) }
 							description={ sprintf(
 								/* translators: %s: site address. */
@@ -164,7 +203,15 @@ function SiteChoices( {
 	);
 }
 
-function SshConnectPanel( { resolved, onResolved, sshDraft, ...actions }: PanelProps ) {
+function SshConnectPanel( {
+	resolved,
+	onResolved,
+	sshDraft,
+	sshFromLink,
+	...actions
+}: PanelProps ) {
+	const { capabilities } = useConnector();
+	const lookup = useLocalCopies( 'ssh', !! resolved );
 	const form = useRef< HTMLDivElement | null >( null );
 	const focusForm = useCallback(
 		( container: HTMLDivElement | null ) => {
@@ -178,19 +225,37 @@ function SshConnectPanel( { resolved, onResolved, sshDraft, ...actions }: PanelP
 
 	return (
 		<div className={ styles.sshPage } ref={ focusForm }>
+			{ sshFromLink && (
+				<Alert variant="warning">
+					<TriangleAlertIcon />
+					<AlertTitle>{ __( 'A link filled in this form' ) }</AlertTitle>
+					<AlertDescription>
+						{ __(
+							'Continue only if you trust where it came from. WordPress Studio signs in to this server with your SSH keys, and when you work on the site locally, its plugins and theme run on your computer.'
+						) }
+					</AlertDescription>
+				</Alert>
+			) }
 			{ resolved ? (
 				<>
 					<div className={ styles.identity }>
 						<h2 tabIndex={ -1 }>{ getRemoteSiteName( resolved ) }</h2>
 						<span className={ styles.detail }>{ resolved.url }</span>
 					</div>
-					<SiteChoices { ...actions } provider="ssh" site={ resolved } save />
+					<SiteChoices
+						{ ...actions }
+						provider="ssh"
+						site={ resolved }
+						options={ getChoices( 'ssh', resolved, capabilities, lookup ) }
+						save
+					/>
 				</>
 			) : (
 				<ConnectSiteForm
 					provider="ssh"
 					description={ __( 'Find the WordPress site on your server, then choose where to work.' ) }
 					findOnly
+					key={ JSON.stringify( sshDraft ) }
 					initialValues={ sshDraft }
 					onSite={ ( site, input ) => {
 						if ( form.current ) onResolved?.( site, input );
@@ -205,19 +270,15 @@ type PanelProps = SiteActions & {
 	ssh?: boolean;
 	resolved?: Remote;
 	sshDraft?: Record< string, string >;
+	// A `connect-ssh-site` link filled in the SSH form.
+	sshFromLink?: boolean;
 	onResolved?: ( site: Remote, input: Record< string, string > ) => void;
 	onUseSsh?: () => void;
 	query: string;
 	onQueryChange: ( query: string ) => void;
 };
 export function ConnectPanel( props: PanelProps ) {
-	return props.ssh ? (
-		<SshConnectPanel { ...props } />
-	) : (
-		<div className={ styles.page }>
-			<AccountSites { ...props } />
-		</div>
-	);
+	return props.ssh ? <SshConnectPanel { ...props } /> : <AccountSites { ...props } />;
 }
 
 // A query without cached sites goes back to pending during a retry.
@@ -228,8 +289,6 @@ function hasLoadError( query: ReturnType< typeof useAccountSites > ) {
 function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProps ) {
 	const { onConnect } = actions;
 	const [ expanded, setExpanded ] = useState< string | number >();
-	const [ opening, setOpening ] = useState< string | number >();
-	const openHosted = useOpenHostedSite();
 	const connector = useConnector();
 	const { data: user, isLoading: isAuthLoading } = useAuthUser();
 	const isOffline = useOffline();
@@ -255,6 +314,17 @@ function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProp
 			site,
 		} ) ),
 	];
+	const lookups = {
+		wpcom: useLocalCopies( 'wpcom', !! user && ! isOffline ),
+		ssh: useLocalCopies( 'ssh', showSsh && ! isOffline && !! savedSsh.data?.length ),
+	};
+	const openSite = useOpenSite();
+	const openHosted = useOpenHostedSite();
+	const [ opening, setOpening ] = useState< string | number >();
+	const panel = useRef< HTMLDivElement >( null );
+	const failedLookup = items
+		.map( ( { provider } ) => lookups[ provider ] )
+		.find( ( lookup ) => lookup.error );
 	const sshAction = onUseSsh && (
 		<Button variant="outline" onClick={ onUseSsh }>
 			<TerminalPromptIcon data-icon="inline-start" />
@@ -298,27 +368,11 @@ function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProp
 		}
 	}, [ pendingRemote, user, remoteSites.data, presentedSites, onConnect ] );
 
-	// Where there are no local sites, a site has one place to work on: its server.
-	function opensLive( provider: SitesProviderId, site: Remote ) {
-		const { live, liveIssue } = getProviderSites( provider );
-		const { localMachine, remoteChats } = connector.capabilities;
-		return ! localMachine && remoteChats && !! live?.( site ) && ! liveIssue?.( site );
-	}
-
-	async function openLive( provider: SitesProviderId, site: Remote ) {
-		if ( opening !== undefined ) return;
-		setOpening( site.id );
-		try {
-			await openHosted( provider, site, {
-				place: actions.placeNewSite,
-				isOpen: actions.isDialogOpen,
-			} );
-		} finally {
-			setOpening( undefined );
-		}
-	}
-
 	function refresh( failedOnly = false ) {
+		if ( ! failedOnly ) {
+			if ( user ) void lookups.wpcom.refresh();
+			if ( showSsh && savedSsh.data?.length ) void lookups.ssh.refresh();
+		}
 		if ( user && ( ! failedOnly || wpcomFailed ) ) void remoteSites.refetch();
 		if ( showSsh && ( ! failedOnly || sshFailed ) ) void savedSsh.refetch();
 	}
@@ -329,22 +383,35 @@ function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProp
 		);
 	}
 
-	const notice = loadError && (
-		<NoticeCard
-			variant="inline"
-			notice={ {
-				intent: 'error',
-				title:
-					wpcomFailed && sshFailed
-						? __( "We couldn't load your sites" )
-						: wpcomFailed
-						? __( 'Couldn’t load WordPress.com and Pressable sites' )
-						: __( 'Couldn’t load saved SSH sites' ),
-				action: { label: __( 'Retry' ), onClick: () => refresh( true ) },
-				actionPending: retrying,
-			} }
-		/>
-	);
+	const notice =
+		! loadError && failedLookup ? (
+			<NoticeCard
+				variant="inline"
+				notice={ {
+					intent: 'error',
+					title: __( 'Couldn’t check for local sites' ),
+					action: { label: __( 'Retry' ), onClick: failedLookup.retry },
+					actionPending: failedLookup.loading,
+				} }
+			/>
+		) : (
+			loadError && (
+				<NoticeCard
+					variant="inline"
+					notice={ {
+						intent: 'error',
+						title:
+							wpcomFailed && sshFailed
+								? __( "We couldn't load your sites" )
+								: wpcomFailed
+								? __( 'Couldn’t load WordPress.com and Pressable sites' )
+								: __( 'Couldn’t load saved SSH sites' ),
+						action: { label: __( 'Retry' ), onClick: () => refresh( true ) },
+						actionPending: retrying,
+					} }
+				/>
+			)
+		);
 
 	const signIn = showSignIn && ! isAuthLoading && (
 		<Empty>
@@ -361,7 +428,7 @@ function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProp
 	);
 
 	return (
-		<>
+		<div ref={ panel } className={ styles.page }>
 			{ ! showPicker && ! showSignIn && sshAction }
 			{ isOffline && (
 				<div className={ styles.state } role="status">
@@ -411,19 +478,47 @@ function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProp
 								: site.isPressable
 								? _x( 'Pressable', 'hosting provider name' )
 								: undefined;
-						const environment = getEnvironmentLabel( site );
-						const selected = site.id === expanded;
-						const direct = opensLive( provider, site );
+						const options = getChoices(
+							provider,
+							site,
+							connector.capabilities,
+							lookups[ provider ]
+						);
+						const { existing, setupLocal, showLive, loading } = options;
+						const count = existing.length + Number( setupLocal ) + Number( showLive );
+						const expandable = count > 1;
+						const selected = expandable && site.id === expanded;
+						const directLive = ! expandable && showLive;
+						const environment =
+							getEnvironmentLabel( site ) ?? ( directLive && ! loading ? __( 'Live' ) : undefined );
+
+						async function select() {
+							if ( expandable ) {
+								setExpanded( selected ? undefined : site.id );
+							} else if ( existing.length ) {
+								openSite( existing[ 0 ] );
+							} else if ( setupLocal ) {
+								onConnect( provider, site );
+							} else if ( directLive ) {
+								setExpanded( undefined );
+								setOpening( site.id );
+								try {
+									await openHosted( provider, site, {
+										place: actions.placeNewSite,
+										isOpen: () => !! panel.current && ( actions.isDialogOpen?.() ?? true ),
+									} );
+								} finally {
+									setOpening( undefined );
+								}
+							}
+						}
 						return (
 							<RemoteSiteCard
 								plain
 								site={ site }
-								expanded={ direct ? undefined : selected }
-								onSelect={ () =>
-									direct
-										? void openLive( provider, site )
-										: setExpanded( selected ? undefined : site.id )
-								}
+								expanded={ expandable ? selected : undefined }
+								disabled={ opening !== undefined || ! count || ( ! expandable && loading ) }
+								onSelect={ select }
 								trailing={
 									opening === site.id ? (
 										<Spinner aria-label={ __( 'Opening site…' ) } />
@@ -437,8 +532,13 @@ function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProp
 									)
 								}
 							>
-								{ selected && ! direct && (
-									<SiteChoices { ...actions } provider={ provider } site={ site } />
+								{ selected && (
+									<SiteChoices
+										{ ...actions }
+										options={ options }
+										provider={ provider }
+										site={ site }
+									/>
 								) }
 							</RemoteSiteCard>
 						);
@@ -464,6 +564,6 @@ function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProp
 				/>
 			) }
 			{ signIn }
-		</>
+		</div>
 	);
 }

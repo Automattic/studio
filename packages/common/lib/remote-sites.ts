@@ -87,6 +87,22 @@ export async function getRemoteSites< Id extends SitesProviderId >(
 		);
 }
 
+// Whether the local site has connections that only an account the user is signed out of lists.
+export async function hasSignedOutConnections(
+	provider: SitesProviderId,
+	localSiteId: string
+): Promise< boolean > {
+	const config = await readConfig();
+	if ( getAccount( config, provider ) !== null ) {
+		return false;
+	}
+	return !! config.sites
+		.find( ( site ) => site.id === localSiteId )
+		?.connections?.some(
+			( connection ) => connection.provider === provider && ! connection.preview
+		);
+}
+
 async function updateConnections(
 	provider: SitesProviderId,
 	localSiteId: string,

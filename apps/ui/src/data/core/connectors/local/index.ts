@@ -623,7 +623,7 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			if ( ! ( source instanceof File ) ) {
 				throw new UnsupportedError( 'readBlueprint' );
 			}
-			return api< Blueprint >( '/blueprints/read', {
+			return api< Blueprint | null >( '/blueprints/read', {
 				method: 'POST',
 				body: JSON.stringify( { path: await uploadFile( source ) } ),
 			} );
@@ -715,6 +715,11 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				method: 'POST',
 				body: JSON.stringify( { visibility } ),
 			} );
+		},
+		async hasSignedOutConnections( provider, localSiteId ) {
+			return api(
+				`/sites/${ encodeURIComponent( localSiteId ) }/remote-sites/${ provider }/signed-out`
+			);
 		},
 		async listAccountSites( provider ) {
 			return api( `/remote-sites/${ provider }/account` );
@@ -917,6 +922,12 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		},
 		async setSessionModel( sessionId, model ) {
 			await api( `/sessions/${ encodeURIComponent( sessionId ) }/model`, {
+				method: 'POST',
+				body: JSON.stringify( { model } ),
+			} );
+		},
+		async setSessionSiteAgentModel( sessionId, model ) {
+			await api( `/sessions/${ encodeURIComponent( sessionId ) }/site-agent-model`, {
 				method: 'POST',
 				body: JSON.stringify( { model } ),
 			} );

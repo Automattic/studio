@@ -5,8 +5,6 @@ import { createSelectedBlueprint } from '@/features/sites/blueprint-selection';
 import type { Connector } from '@/data/core';
 import type { SelectedBlueprint } from '@/features/sites/blueprint-selection';
 
-export class MissingBlueprintError extends Error {}
-
 export function isBlueprintFile( file: File ): boolean {
 	return (
 		/\.(zip|json)$/i.test( file.name ) ||
@@ -18,7 +16,7 @@ export function isBlueprintFile( file: File ): boolean {
 export async function loadBlueprintFile(
 	file: File,
 	connector: Connector
-): Promise< SelectedBlueprint > {
+): Promise< SelectedBlueprint | null > {
 	const lowerName = file.name.toLowerCase();
 	const isJson = file.type === 'application/json' || lowerName.endsWith( '.json' );
 	const isZip = file.type === 'application/zip' || lowerName.endsWith( '.zip' );
@@ -42,10 +40,7 @@ export async function loadBlueprintFile(
 
 	const blueprint = await connector.readBlueprint( file ).catch( ( error: unknown ) => {
 		const message = stripIpcErrorPrefix( getErrorMessage( error ) ?? '' );
-		if ( message.includes( 'No blueprint.json found in the ZIP.' ) ) {
-			throw new MissingBlueprintError( message );
-		}
 		throw new Error( message || __( 'Couldn’t read the Blueprint ZIP' ) );
 	} );
-	return createSelectedBlueprint( blueprint, file, file );
+	return blueprint ? createSelectedBlueprint( blueprint, file, file ) : null;
 }

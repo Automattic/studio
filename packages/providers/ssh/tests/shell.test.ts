@@ -57,6 +57,18 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			);
 		} );
 
+		it( 'never forwards the agent or the display to the server', async () => {
+			await withSsh( site(), ( ssh ) => ssh.run( 'true' ) );
+			const connections = readFileSync( path.join( server.dir, 'args.log' ), 'utf8' )
+				.trim()
+				.split( '\n' )
+				.filter( ( call ) => ! call.startsWith( '-O' ) );
+			expect( connections ).not.toHaveLength( 0 );
+			for ( const call of connections ) {
+				expect( call ).toContain( '-o ForwardAgent=no -o ForwardX11=no' );
+			}
+		} );
+
 		it( 'runs a script longer than a command line may be on Windows', async () => {
 			const output = await withSsh( site(), ( ssh ) =>
 				ssh.run( `: '${ 'x'.repeat( 40_000 ) }'\nprintf done` )

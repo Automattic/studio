@@ -28,13 +28,18 @@
 	pointer-events: none;
 }
 
-.commandTray {
+.commandTray,
+.traySurface[data-has-queue] {
+	--surface: var( --popover );
+	--tray-inset: var( --composer-chat-action-inset );
+	--tray-radius: calc( var( --radius-menu-row ) + var( --tray-inset ) );
 	position: relative;
-	border-radius: var( --radius-popup ) var( --radius-popup ) 0 0;
+	border-radius: var( --tray-radius ) var( --tray-radius ) 0 0;
 	box-shadow: none;
 }
 
-.commandTray::after {
+.commandTray::after,
+.traySurface[data-has-queue]::after {
 	content: '';
 	position: absolute;
 	inset: 0;
@@ -45,8 +50,6 @@
 }
 
 .traySurface {
-	--tray-inset: var( --space-command-inset );
-	--tray-radius: calc( var( --radius-menu-row ) + var( --tray-inset ) );
 	--surface: var( --composer-tray-surface );
 	border-radius: var( --radius-composer ) var( --radius-composer ) 0 0;
 	background-color: var( --surface );
@@ -81,6 +84,14 @@
 	border-color: inherit;
 	border-radius: inherit;
 	pointer-events: none;
+}
+
+.shell[data-submit-error] {
+	--ring: var( --destructive-fill );
+
+	border-color: var( --ring );
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: calc( -1 * var( --focus-width ) );
 }
 
 .shell[data-inline] {

@@ -7,7 +7,8 @@
 	composes: resizeHighlight from '@studio/ds/theme/recipes.module.css';
 
 	--motion-ease-layout: var( --motion-ease-drawer );
-	--sidebar-flyout-inset: var( --space-1_5 );
+	--sidebar-toggle-start: var( --band-inset );
+	--sidebar-flyout-inset: 0px;
 	--sidebar-flyout-top: var( --sidebar-flyout-inset );
 	--workspace-radius: calc( var( --radius-control ) + var( --band-inset ) );
 	--studio-sidebar-bg: var( --sidebar-background, var( --sidebar-surface ) );
@@ -16,31 +17,21 @@
 	display: flex;
 	height: 100vh;
 	overflow: hidden;
-	/* Carry the sidebar's surface behind the workspace corners. */
+	/* Carry the sidebar's surface behind the workspace corner. */
 	background-image: linear-gradient( var( --studio-sidebar-bg ), var( --studio-sidebar-bg ) );
 	background-color: var( --window-background, var( --chat ) );
+}
+
+.root[data-sidebar-overlay] {
+	--sidebar-flyout-inset: var( --space-1_5 );
 }
 
 .root[data-sidebar-below-header] {
 	--sidebar-flyout-top: var( --band-height );
 }
 
-.appIcon {
-	position: absolute;
-	inset-inline-start: var( --space-3_5 );
-	inset-block-start: calc( ( var( --band-height ) - var( --space-7 ) ) / 2 );
-	width: var( --space-7 );
-	height: var( --space-7 );
-	z-index: calc( var( --z-sidebar ) + 1 );
-	pointer-events: none;
-}
-
-.appIcon ~ .main [data-sidebar-header-slot] {
-	transition: padding-inline-start var( --motion-duration-layout ) var( --motion-ease-layout );
-}
-
-.appIcon ~ .sidebarCollapsed + .main [data-sidebar-header-slot] {
-	padding-inline-start: calc( var( --control-size ) + var( --band-inset ) );
+.root[data-mac-title-bar]:dir( ltr ) {
+	--sidebar-toggle-start: var( --traffic-light-space );
 }
 
 .windowDragStrip {
@@ -59,7 +50,7 @@
 
 .sidebar {
 	--surface: var( --sidebar-surface );
-	width: var( --sidebar-width, 320px );
+	width: var( --sidebar-width );
 	/* Both bounds are owned by useResizablePanel, which clamps --sidebar-width
 	   on every path. CSS min/max widths would compete with that single source
 	   of truth and can crush the sidebar below its minimum width on narrow windows. */
@@ -88,11 +79,13 @@
    own, anchored to the main-side edge, so it slides out rather than squeezing
    its rows. */
 .sidebarFrame {
+	/* Keep the sliding header below the stationary toggle. */
+	isolation: isolate;
 	position: relative;
 	display: flex;
 	justify-content: flex-end;
 	flex-shrink: 0;
-	width: var( --sidebar-width, 320px );
+	width: var( --sidebar-width );
 	overflow: hidden;
 	transition: width var( --motion-duration-layout ) var( --motion-ease-layout );
 }
@@ -146,8 +139,9 @@
 }
 
 .main:where( :has( > .resizeHandle ) ) {
+	/* The sidebar divider is painted inside the workspace. */
+	--band-start-inset: calc( var( --band-inset ) + var( --border-width ) );
 	border-start-start-radius: var( --workspace-radius );
-	border-end-start-radius: var( --workspace-radius );
 }
 
 .main:where( :has( > .resizeHandle ) )::before,
@@ -165,13 +159,13 @@
 	border: var( --workspace-edge-width, var( --border-width ) ) solid
 		var( --workspace-edge-color, var( --border ) );
 	border-inline-end: 0;
+	border-block-end: 0;
 	border-start-start-radius: inherit;
-	border-end-start-radius: inherit;
 }
 
-/* The macOS window already draws the top and bottom edge pixels. */
+/* The macOS window already draws the top edge pixels. */
 .root[data-mac-title-bar] .main::before {
-	clip-path: inset( var( --border-width ) 0 );
+	clip-path: inset( var( --border-width ) 0 0 );
 }
 
 .main:has( > .resizeHandle:focus-visible )::before {
@@ -190,7 +184,7 @@
 }
 
 .main:where( :has( > .resizeHandle ) )::after {
-	inset-block: var( --workspace-radius );
+	inset-block: var( --workspace-radius ) 0;
 	inline-size: var( --border-width );
 	background-image: var( --resize-highlight );
 	opacity: 0;
@@ -240,14 +234,15 @@
 .sidebarFlyout {
 	--surface: var( --chrome );
 
-	width: 240px;
+	width: var( --sidebar-width );
 	max-width: calc( 100vw - 2 * var( --sidebar-flyout-inset ) );
-	border-radius: var( --radius-2xl );
+	border-radius: var( --workspace-radius );
 	overflow: visible;
 }
 
-.root[data-mac-title-bar] .sidebarFlyout {
-	border-radius: calc( var( --radius-2xl ) - var( --sidebar-flyout-inset ) );
+.root:not( [data-sidebar-overlay] ) .sidebarFlyout {
+	border-start-start-radius: 0;
+	border-end-start-radius: 0;
 }
 
 .sidebarFlyoutContents {
@@ -303,7 +298,7 @@
 	position: absolute;
 	inset-block: var( --band-height ) 0;
 	inset-inline-start: 0;
-	width: var( --sidebar-flyout-inset );
+	width: var( --space-1_5 );
 	z-index: var( --z-sidebar );
 	-webkit-app-region: no-drag;
 }

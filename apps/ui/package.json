@@ -41,6 +41,7 @@
 		"@wordpress/react-i18n": "4.57.0",
 		"clsx": "^2.1.1",
 		"entities": "^6.0.0",
+		"fflate": "^0.8.3",
 		"html-to-image": "^1.11.13",
 		"lucide-react": "1.48.0",
 		"react": "^19.2.6",
@@ -58,6 +59,6 @@
 		"@vitejs/plugin-react": "^6.1.2",
 		"@wp-playground/blueprints": "3.1.53",
 		"typescript": "~7.0.2",
-		"vite": "^8.3.5"
+		"vite": "^8.4.4"
 	}
 }

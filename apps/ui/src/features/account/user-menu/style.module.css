@@ -54,6 +54,7 @@
 }
 
 .itemDetail {
+	color: var( --item-detail-foreground, var( --muted-foreground ) );
 	font: inherit;
 }
 

@@ -880,7 +880,7 @@ describe( 'interactive tour', () => {
 		const low = { ...availableQuota, allowanceRemaining: 8, purchasedRemaining: 0 };
 		connector.getStudioAssistantQuota.mockResolvedValue( low );
 		const { queryClient, user } = renderApp( { connector, path: '/sites/site-1/new' } );
-		expect( await screen.findByText( '8% free left' ) ).toBeVisible();
+		expect( await screen.findByText( '8% free left.' ) ).toBeVisible();
 		expect(
 			await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } )
 		).toBeVisible();
@@ -901,9 +901,9 @@ describe( 'interactive tour', () => {
 			message: 'WordPress.com AI needs a payment method on file',
 		},
 		{
-			title: 'WordPress.com AI access',
+			title: 'Switch providers',
 			quota: { studioCodeAiHasAccess: false },
-			message: 'access',
+			message: 'Your current provider isn’t available here.',
 		},
 		{
 			title: 'Switch providers',

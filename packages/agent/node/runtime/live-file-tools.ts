@@ -33,6 +33,7 @@ function withServerPaths( files: LiveSiteFiles ): LiveSiteFiles {
 	return {
 		read: ( file, write ) => files.read( serverPath( file ), write ),
 		write: ( file, content ) => files.write( serverPath( file ), content ),
+		remove: ( file ) => files.remove( serverPath( file ) ),
 		mkdir: ( folder ) => files.mkdir( serverPath( folder ) ),
 		type: ( file ) => files.type( serverPath( file ) ),
 		list: ( folder ) => files.list( serverPath( folder ) ),

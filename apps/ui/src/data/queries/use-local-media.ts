@@ -1,5 +1,5 @@
 import { readBlobAsDataUrl } from '@studio/agent/protocol/composer-attachments';
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useConnector } from '@/data/core';
 
 const LOCAL_MEDIA_QUERY_KEY = [ 'local-media' ] as const;
@@ -7,9 +7,8 @@ const LOCAL_MEDIA_QUERY_KEY = [ 'local-media' ] as const;
 // Resolves a local media file to a `data:` URL. A data URL needs no
 // revocation lifecycle (unlike object URLs, which break under StrictMode's
 // double-invoked effects) and is allowed by the desktop renderer CSP.
-export function useLocalMediaDataUrl( path: string | null ) {
-	const connector = useConnector();
-	return useQuery( {
+function mediaQuery( connector: ReturnType< typeof useConnector >, path: string | null ) {
+	return queryOptions( {
 		queryKey: [ ...LOCAL_MEDIA_QUERY_KEY, path ],
 		queryFn: async () => {
 			const file = await connector.readLocalMediaFile( path! );
@@ -26,4 +25,14 @@ export function useLocalMediaDataUrl( path: string | null ) {
 		// Too large to write to localStorage on every cache change.
 		meta: { persist: false },
 	} );
+}
+
+export function useLocalMediaDataUrl( path: string | null ) {
+	return useQuery( mediaQuery( useConnector(), path ) );
+}
+
+export function useLoadLocalMedia() {
+	const connector = useConnector();
+	const client = useQueryClient();
+	return ( path: string ) => client.fetchQuery( mediaQuery( connector, path ) );
 }

@@ -10,7 +10,7 @@ Use `layout="illustrated"` for prompts with artwork above a centered title, desc
 
 ## Actions
 
-When a step needs a primary button, follow the shared [button hierarchy](../README.md#button-hierarchy). Reserve filled **accent** buttons for creating, sending, or saving. In **Invite a friend**, use **outline** or **neutral** for **Copy link** because it copies an existing URL. Use **destructive** for a primary action that deletes, discards, or overwrites work.
+When a step needs a primary button, follow the shared [button hierarchy](../README.md#button-hierarchy). Reserve filled **accent** buttons for creating, saving, sending, logging in, and launching. In **Invite a friend**, use **outline** or **neutral** for **Copy link** because it copies an existing URL. Use **destructive** for a primary action that deletes, discards, or overwrites work.
 
 | Title                         | Primary action | Why                                                          |
 | ----------------------------- | -------------- | ------------------------------------------------------------ |

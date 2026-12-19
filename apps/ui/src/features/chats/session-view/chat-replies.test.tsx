@@ -1,8 +1,9 @@
 import { STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
+import { clearComposerDrafts } from '@/features/composer';
 import { composerText, setComposerText } from '@/test/composer-input';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
+import { aiSettings, createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 import {
 	promptEntry,
@@ -16,11 +17,15 @@ import {
 } from '@/test/session-entries';
 import type { AgentRunEvent, SessionEntry } from '@/data/core';
 
-beforeEach( () => localStorage.clear() );
+beforeEach( () => {
+	localStorage.clear();
+	clearComposerDrafts();
+} );
 async function setup(
 	prompt = promptEntry( 'Help with the palette' ),
 	messageReplies = true,
-	additionalEntries: SessionEntry[] = []
+	additionalEntries: SessionEntry[] = [],
+	withImages = false
 ) {
 	const site = makeSite( { id: 'one', path: '/sites/one', running: true } );
 	const entries = [
@@ -37,13 +42,45 @@ async function setup(
 	} );
 	const connector = createFakeConnector(
 		{ sites: [ site ], sessions: [ { summary, entries } ] },
-		{ capabilities: { messageReplies } }
+		{
+			capabilities: { messageReplies },
+			...( withImages
+				? { getAiSettings: async () => aiSettings( 'anthropic', [ 'wpcom', 'anthropic' ] ) }
+				: {} ),
+		}
 	);
 	renderApp( { connector, path: '/sessions/interactions-chat' } );
 	await screen.findByText( 'Use a coral palette for the header.' );
 	const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
 	return { connector, input, entries, summary };
 }
+it( 'keeps two actions inline in a narrow chat and reserves a slot for overflow when needed', async ( {
+	onTestFinished,
+} ) => {
+	const width = vi.spyOn( HTMLElement.prototype, 'clientWidth', 'get' ).mockReturnValue( 360 );
+	onTestFinished( () => width.mockRestore() );
+	await setup();
+	const actionsFor = ( text: string ) =>
+		within( screen.getByText( text ).closest< HTMLElement >( '[data-message-id]' )! );
+	const prompt = actionsFor( 'Help with the palette' );
+	expect( prompt.getAllByRole( 'button' ) ).toEqual( [
+		prompt.getByRole( 'button', { name: 'Copy message' } ),
+		prompt.getByRole( 'button', { name: 'Reply' } ),
+	] );
+	const excerpt = 'Use a coral palette for the header.';
+	const response = actionsFor( excerpt );
+	const menu = response.getByRole( 'button', { name: 'Message actions' } );
+	expect( response.getAllByRole( 'button' ) ).toEqual( [
+		response.getByRole( 'button', { name: 'Copy message' } ),
+		menu,
+	] );
+	fireEvent.click( menu );
+	expect( await screen.findByRole( 'menuitem', { name: 'Branch in new chat' } ) ).toBeVisible();
+	fireEvent.click( screen.getByRole( 'menuitem', { name: 'Reply' } ) );
+	expect( screen.getByRole( 'button', { name: 'Remove reply' } ).parentElement ).toHaveTextContent(
+		excerpt
+	);
+} );
 it.each( [
 	{ sender: 'user', messageIndex: 0, excerpt: 'Help with the palette' },
 	{ sender: 'assistant', messageIndex: 1, excerpt: 'Use a coral palette for the header.' },
@@ -172,11 +209,27 @@ it( 'sends an answer to a stopped question as a new reply to the saved question'
 	const chosen = within( questionGroup() ).getByRole( 'radio', { name: 'Blue' } );
 	expect( chosen ).toBeChecked();
 	expect( chosen ).toBeDisabled();
-	const alternative = within( questionGroup() ).getByRole( 'radio', { name: 'Coral' } );
-	expect( alternative ).toBeVisible();
-	expect( alternative ).toBeDisabled();
+	expect( within( questionGroup() ).getByRole( 'radio', { name: 'Coral' } ) ).toBeDisabled();
 	fireEvent.click( screen.getByRole( 'link', { name: question } ) );
 	await waitFor( () => expect( questionGroup().parentElement ).toHaveFocus() );
+} );
+
+it( 'shows just the question when the user follows up with a regular message', async () => {
+	const question = 'Which palette would you pick?';
+	const entry = agentQuestionEntry( question, [ 'Coral', 'Blue' ] ) as SessionEntry & {
+		data: object;
+	};
+	await setup( undefined, true, [
+		{ ...entry, data: { ...entry.data, endsTurn: true } } as SessionEntry,
+		turnClosedEntry( 'success' ),
+		promptEntry( 'Use green instead.' ),
+	] );
+
+	expect( screen.getByText( question ) ).toBeVisible();
+	expect( screen.getByText( 'Use green instead.' ) ).toBeVisible();
+	expect( screen.queryByRole( 'radio' ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( 'Answered in the chat' ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( 'Not answered' ) ).not.toBeInTheDocument();
 } );
 
 it( 'answers questions that ended the turn with a message, not inside the run', async () => {
@@ -279,7 +332,29 @@ it( 'drafts selections from an older question in the composer and sends them as 
 	);
 } );
 
-it( 'replies to an image-only message with its filename as context', async () => {
+it( 'keeps reply actions off image galleries', async () => {
+	await setup( {
+		...promptEntry( '' ),
+		data: {
+			source: 'prompt',
+			text: '',
+			attachments: [ 'header.png', 'footer.png' ].map( ( name ) => ( {
+				kind: 'image',
+				name,
+				previewDataUrl: 'data:image/png;base64,eA==',
+			} ) ),
+		},
+	} as SessionEntry );
+	expect( screen.getByRole( 'img', { name: 'footer.png' } ) ).toBeVisible();
+	// Only the assistant response has a reply action.
+	expect( screen.getAllByRole( 'button', { name: 'Reply' } ) ).toHaveLength( 1 );
+} );
+
+it( 'keeps Reply directly available on an image-only message in a narrow chat', async ( {
+	onTestFinished,
+} ) => {
+	const width = vi.spyOn( HTMLElement.prototype, 'clientWidth', 'get' ).mockReturnValue( 360 );
+	onTestFinished( () => width.mockRestore() );
 	const prompt = {
 		...promptEntry( '' ),
 		data: {
@@ -294,9 +369,20 @@ it( 'replies to an image-only message with its filename as context', async () =>
 			],
 		},
 	} as SessionEntry;
-	const { connector, input } = await setup( prompt );
-	fireEvent.click( screen.getAllByRole( 'button', { name: 'Reply' } )[ 0 ] );
-	expect( screen.getByText( 'header.png' ) ).toBeVisible();
+	const { connector, input } = await setup( prompt, true, [], true );
+	const image = within(
+		screen
+			.getByRole( 'img', { name: 'header.png' } )
+			.closest< HTMLElement >( '[data-message-id]' )!
+			.parentElement!.closest< HTMLElement >( '[data-message-id]' )!
+	);
+	const reply = image.getByRole( 'button', { name: 'Reply' } );
+	expect( image.getAllByRole( 'button' ) ).toEqual( [
+		image.getByRole( 'button', { name: 'View header.png' } ),
+		reply,
+	] );
+	fireEvent.click( reply );
+	expect( screen.getByText( 'Sent an image' ) ).toBeVisible();
 	setComposerText( input, 'Make this heading larger' );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 	await waitFor( () =>
@@ -304,8 +390,108 @@ it( 'replies to an image-only message with its filename as context', async () =>
 			'interactions-chat',
 			'Make this heading larger',
 			expect.objectContaining( {
-				reply: { sessionId: 'interactions-chat', entryId: prompt.id, excerpt: 'header.png' },
+				reply: {
+					sessionId: 'interactions-chat',
+					entryId: prompt.id + ':images:0-0',
+					excerpt: 'Sent an image',
+				},
+				images: [ expect.objectContaining( { name: 'header.png', dataBase64: 'eA==' } ) ],
 			} )
+		)
+	);
+} );
+
+it( 'links a saved image reply to the original photo without repeating the attachment or caption', async () => {
+	const image = {
+		kind: 'image',
+		id: 'original',
+		mimeType: 'image/png',
+		size: 1,
+		name: 'header.png',
+		previewDataUrl: 'data:image/png;base64,eA==',
+	};
+	const source = {
+		...promptEntry( 'ddd' ),
+		data: { source: 'prompt', text: 'ddd', inputId: 'original-turn', attachments: [ image ] },
+	} as SessionEntry;
+	const entryId = 'original-turn:images:0-0';
+	const response = {
+		...promptEntry( 'test' ),
+		data: {
+			source: 'prompt',
+			text: 'test',
+			reply: { sessionId: 'interactions-chat', entryId, excerpt: 'Sent an image' },
+			attachments: [ { ...image, id: 'reply-image:' + entryId } ],
+		},
+	} as SessionEntry;
+	await setup( source, true, [ response ] );
+	const reference = await screen.findByRole( 'link', { name: 'Sent an image' } );
+	const original = screen.getByRole( 'img', { name: 'header.png' } );
+	fireEvent.click( reference );
+	await waitFor( () => expect( original.parentElement ).toHaveAttribute( 'data-highlighted' ) );
+	const message = screen.getByText( 'ddd' ).closest< HTMLElement >( '[data-message-id]' )!;
+	fireEvent.click( within( message ).getByRole( 'button', { name: 'Reply' } ) );
+	expect( screen.getByRole( 'button', { name: 'Remove reply' } ).parentElement ).toHaveTextContent(
+		'Sent an image'
+	);
+} );
+
+it( 'uses a small linked crop for a photo note and preserves independently attached images', async () => {
+	const photo = {
+		kind: 'image',
+		id: 'original',
+		mimeType: 'image/png',
+		size: 1,
+		name: 'rose.png',
+		previewDataUrl: 'data:image/png;base64,YQ==',
+	};
+	const original = {
+		...promptEntry( 'original' ),
+		data: { source: 'prompt', text: 'original', inputId: 'source', attachments: [ photo ] },
+	} as SessionEntry;
+	const entryId = 'source:images:0-0';
+	const crop = {
+		...photo,
+		name: 'crop.png',
+		id: 'photo-capture:crop',
+		previewDataUrl: 'data:image/png;base64,Yg==',
+	};
+	const response = {
+		...promptEntry( 'edit' ),
+		data: {
+			source: 'prompt',
+			text: 'edit',
+			reply: { sessionId: 'interactions-chat', entryId, excerpt: 'Sent an image' },
+			attachments: [
+				{ ...photo, id: 'manual', name: 'manual.png' },
+				crop,
+				{ ...photo, id: 'pasted', name: 'pasted.png' },
+				{ ...photo, id: 'gallery-image:' + entryId },
+			],
+			visualAnnotations: [
+				{ comment: 'Use this palette', imageIds: [ 'manual' ] },
+				{
+					comment: 'Brighten here',
+					elementLabel: 'Selected area',
+					imageIds: [ crop.id, 'pasted' ],
+				},
+			],
+		},
+	} as SessionEntry;
+	await setup( original, true, [ response ] );
+	const links = await screen.findAllByRole( 'link', { name: 'Sent an image' } );
+	expect( links ).toHaveLength( 2 );
+	expect( links[ 0 ].querySelector( 'img' ) ).toHaveAttribute( 'src', photo.previewDataUrl );
+	expect( links[ 1 ].querySelector( 'img' ) ).toHaveAttribute( 'src', crop.previewDataUrl );
+	expect( screen.queryByText( 'Sent an image' ) ).not.toBeInTheDocument();
+	expect( screen.getByText( 'Brighten here' ) ).toBeVisible();
+	expect( screen.getByRole( 'button', { name: 'View manual.png' } ) ).toBeVisible();
+	expect( screen.getByRole( 'button', { name: 'View pasted.png' } ) ).toBeVisible();
+	expect( screen.queryByRole( 'button', { name: 'View crop.png' } ) ).not.toBeInTheDocument();
+	fireEvent.click( links[ 1 ] );
+	await waitFor( () =>
+		expect( screen.getByRole( 'img', { name: 'rose.png' } ).parentElement ).toHaveAttribute(
+			'data-highlighted'
 		)
 	);
 } );
@@ -399,6 +585,8 @@ it( 'jumps to the original message every time the same reply reference is clicke
 		expect( target ).toHaveFocus();
 	}
 	jump.mockRestore();
+	expect( screen.queryByRole( 'button', { name: 'Return to reply' } ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( /^\d+ repl(?:y|ies)$/ ) ).not.toBeInTheDocument();
 } );
 
 it( 'follows an earlier assistant message without expanding its tool details', async () => {
@@ -469,13 +657,19 @@ it( 'uses the durable prompt identity after the entry is persisted', async () =>
 	);
 } );
 
-it( 'shows one action row on the last message from each speaker, even across tool activity', async () => {
+it( 'offers actions on every completed message across tool activity', async () => {
 	const site = makeSite( { id: 'actions-site', path: '/sites/actions', running: true } );
 	const summary = makeSession( {
 		id: 'consecutive-actions',
 		ownerSiteId: site.id,
 		ownerSitePath: site.path,
 	} );
+	const firstUser = promptEntry( 'Update the heading' );
+	const firstAssistant = assistantToolCallEntry(
+		'Read',
+		{ path: 'index.html' },
+		'I will check the heading.'
+	);
 	const lastUser = promptEntry( 'Make it shorter' );
 	const lastAssistant = assistantTextEntry( 'The heading is updated.' );
 	const connector = createFakeConnector(
@@ -485,9 +679,9 @@ it( 'shows one action row on the last message from each speaker, even across too
 				{
 					summary,
 					entries: [
-						promptEntry( 'Update the heading' ),
+						firstUser,
 						lastUser,
-						assistantToolCallEntry( 'Read', { path: 'index.html' }, 'I will check the heading.' ),
+						firstAssistant,
 						toolResultEntry( 'Current heading' ),
 						lastAssistant,
 						turnClosedEntry( 'success' ),
@@ -503,8 +697,185 @@ it( 'shows one action row on the last message from each speaker, even across too
 		screen
 			.getAllByRole( 'button', { name } )
 			.map( ( button ) => button.closest< HTMLElement >( '[data-message-id]' )?.dataset.messageId );
-	expect( messagesWithAction( 'Reply' ) ).toEqual( [ lastUser.id, lastAssistant.id ] );
+	expect( messagesWithAction( 'Reply' ) ).toEqual( [
+		firstUser.id,
+		lastUser.id,
+		firstAssistant.id,
+		lastAssistant.id,
+	] );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Worked' } ) );
-	expect( messagesWithAction( 'Reply' ) ).toEqual( [ lastUser.id, lastAssistant.id ] );
-	expect( messagesWithAction( 'Copy message' ) ).toEqual( [ lastUser.id, lastAssistant.id ] );
+	expect( messagesWithAction( 'Reply' ) ).toEqual( [
+		firstUser.id,
+		lastUser.id,
+		firstAssistant.id,
+		lastAssistant.id,
+	] );
+	expect( messagesWithAction( 'Copy message' ) ).toEqual( [
+		firstUser.id,
+		lastUser.id,
+		firstAssistant.id,
+		lastAssistant.id,
+	] );
+} );
+
+it.each( [ 'focus', 'grid', 'closed', 'reply' ] )(
+	'keeps the composer mounted for a gallery and sends the intended context (%s)',
+	async ( mode ) => {
+		const site = makeSite( { id: 'photos', running: true } );
+		const summary = makeSession( {
+			id: 'photos-chat',
+			ownerSiteId: site.id,
+			ownerSitePath: site.path,
+		} );
+		const prompt = {
+			...promptEntry( 'Choose a flower' ),
+			data: {
+				source: 'prompt',
+				text: 'Choose a flower',
+				attachments: [ 'rose.png', 'daisy.png' ].map( ( name, index ) => ( {
+					kind: 'image',
+					name,
+					previewDataUrl: 'data:image/png;base64,' + ( index ? 'Yg==' : 'YQ==' ),
+				} ) ),
+			},
+		} as SessionEntry;
+		const connector = createFakeConnector(
+			{
+				sites: [ site ],
+				sessions: [
+					{
+						summary,
+						entries: [ prompt, assistantTextEntry( 'Which one?' ), turnClosedEntry( 'success' ) ],
+					},
+				],
+			},
+			{
+				getAiSettings: async () => aiSettings( 'anthropic', [ 'wpcom', 'anthropic' ] ),
+				capabilities: { messageReplies: true },
+			}
+		);
+		renderApp( { connector, path: '/sessions/photos-chat' } );
+		const stack = await screen.findByRole( 'button', { name: 'Open gallery of 2 images' } );
+		const input = screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } );
+		setComposerText( input, 'Use this' );
+		if ( mode === 'reply' )
+			fireEvent.click( screen.getAllByRole( 'button', { name: 'Reply' } ).at( -1 )! );
+		fireEvent.click( stack );
+		const dialog = within( await screen.findByRole( 'dialog' ) );
+		expect( dialog.getByRole( 'combobox' ) ).toBe( input );
+		expect( composerText( input ) ).toBe( 'Use this' );
+		fireEvent.click( dialog.getByRole( 'button', { name: 'View rose.png' } ) );
+		expect( dialog.getByRole( 'button', { name: 'Edit' } ) ).toHaveTextContent( 'Edit' );
+		const thumbnails = within( dialog.getByRole( 'group', { name: 'Image thumbnails' } ) );
+		fireEvent.click( thumbnails.getByRole( 'button', { name: 'View daisy.png' } ) );
+		setComposerText( input, 'Use this one.' );
+		expect(
+			dialog.queryByRole( 'button', { name: /Remove image reference/ } )
+		).not.toBeInTheDocument();
+		if ( mode === 'reply' )
+			expect( dialog.getByRole( 'button', { name: 'Remove reply' } ) ).toBeVisible();
+		if ( mode === 'grid' )
+			fireEvent.click( dialog.getByRole( 'button', { name: 'Back to gallery' } ) );
+		if ( mode === 'closed' ) {
+			fireEvent.click( dialog.getByRole( 'button', { name: 'Close' } ) );
+			await waitFor( () => expect( stack ).toHaveFocus() );
+			expect( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ) ).toBe( input );
+			expect( composerText( input ) ).toBe( 'Use this one.' );
+		}
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 1 ) );
+		const [ id, text, options ] = connector.continueSession.mock.calls[ 0 ];
+		expect( [ id, text ] ).toEqual( [ 'photos-chat', 'Use this one.' ] );
+		expect( options?.images ?? [] ).toEqual(
+			mode === 'focus'
+				? [
+						expect.objectContaining( {
+							name: 'daisy.png',
+							dataBase64: 'Yg==',
+							mimeType: 'image/png',
+						} ),
+				  ]
+				: []
+		);
+		if ( mode === 'focus' ) {
+			expect( options?.reply ).toEqual( {
+				sessionId: id,
+				entryId: prompt.id + ':images:0-1',
+				excerpt: 'Sent an image',
+			} );
+			const activity = await dialog.findByLabelText( 'Editing image…' );
+			await waitFor( () => expect( activity ).toHaveAttribute( 'data-visible' ) );
+			expect( activity ).toHaveAttribute( 'inert' );
+			expect( activity ).toHaveAttribute( 'data-shape', 'round' );
+			expect( within( activity ).getByRole( 'status', { hidden: true } ) ).toBeInTheDocument();
+			expect( dialog.queryByLabelText( 'Jump to latest' ) ).not.toBeInTheDocument();
+			fireEvent.click( thumbnails.getByRole( 'button', { name: 'View rose.png' } ) );
+			await waitFor( () => expect( activity ).not.toHaveAttribute( 'data-visible' ) );
+			fireEvent.click( thumbnails.getByRole( 'button', { name: 'View daisy.png' } ) );
+			await waitFor( () => expect( activity ).toHaveAttribute( 'data-visible' ) );
+			fireEvent.click( dialog.getByRole( 'button', { name: 'Close' } ) );
+			const reference = await screen.findByRole( 'link', { name: 'Sent an image' } );
+			expect( screen.getAllByRole( 'img', { name: 'daisy.png' } ) ).toHaveLength( 1 );
+			fireEvent.click( reference );
+			await waitFor( () =>
+				expect( screen.getByRole( 'img', { name: 'daisy.png' } ).parentElement ).toHaveAttribute(
+					'data-highlighted'
+				)
+			);
+		} else if ( mode === 'reply' ) expect( options?.reply?.excerpt ).toBe( 'Which one?' );
+		else expect( options?.reply ).toBeUndefined();
+	}
+);
+
+it( 'keeps AVIF photos viewable and downloadable without offering an unsendable annotation', async () => {
+	const entry = {
+		...promptEntry( 'Photo' ),
+		data: {
+			source: 'prompt',
+			text: 'Photo',
+			attachments: [
+				{ kind: 'image', name: 'rose.avif', previewDataUrl: 'data:image/avif;base64,eA==' },
+			],
+		},
+	} as SessionEntry;
+	await setup( entry, true, [], true );
+	fireEvent.click( screen.getByRole( 'button', { name: 'View rose.avif' } ) );
+	const viewer = within( await screen.findByRole( 'dialog' ) );
+	expect( viewer.getByRole( 'button', { name: 'Download' } ) ).toBeEnabled();
+	expect( viewer.queryByRole( 'button', { name: 'Edit' } ) ).not.toBeInTheDocument();
+	expect( viewer.getByRole( 'button', { name: 'Close' } ) ).toBeEnabled();
+} );
+
+it( 'keeps the model picker and its submenus above the gallery when the composer moves', async () => {
+	const source = {
+		...promptEntry( 'Photos' ),
+		data: {
+			source: 'prompt',
+			text: 'Photos',
+			attachments: [ 'rose.png', 'daisy.png' ].map( ( name ) => ( {
+				kind: 'image',
+				name,
+				previewDataUrl: 'data:image/png;base64,eA==',
+			} ) ),
+		},
+	} as SessionEntry;
+	const { input } = await setup( source, true, [], true );
+	setComposerText( input, 'Keep this draft' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Open gallery of 2 images' } ) );
+	const gallery = await screen.findByRole( 'dialog', { name: 'Image gallery' } );
+	const trigger = within( gallery ).getByRole( 'button', { name: 'Model' } );
+	fireEvent.click( trigger );
+	const menu = await screen.findByRole( 'menu', { name: 'Choose a model' } );
+	expect( gallery.parentElement ).toContainElement( menu );
+	const other = within( menu ).getByRole( 'menuitem', { name: 'Other models' } );
+	other.focus();
+	fireEvent.keyDown( other, { key: 'ArrowRight' } );
+	const submenu = await screen.findByRole( 'menu', { name: 'Other models' } );
+	expect( gallery.parentElement ).toContainElement( submenu );
+	fireEvent.keyDown( submenu, { key: 'Escape' } );
+	await waitFor( () => expect( submenu ).not.toBeInTheDocument() );
+	fireEvent.keyDown( menu, { key: 'Escape' } );
+	await waitFor( () => expect( trigger ).toHaveFocus() );
+	expect( gallery ).toBeVisible();
+	expect( composerText( input ) ).toBe( 'Keep this draft' );
 } );

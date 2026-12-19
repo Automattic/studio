@@ -6,6 +6,7 @@ import {
 	loadHydratedAiSession,
 	readChatQueues,
 	searchSessionMessages,
+	setSessionSiteAgentModel,
 	updateHydratedAiSessionMetadata,
 	writeChatQueue,
 } from '@studio/agent/node/sessions/manage';
@@ -36,7 +37,7 @@ import { RESERVED_SKILL_NAMES } from '@studio/agent/protocol/reserved-skill-name
 import { expandSkillCommandPrompt } from '@studio/agent/protocol/slash-commands';
 import { THINKING_SETTINGS } from '@studio/agent/protocol/thinking';
 import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
-import { openBlueprint } from '@studio/blueprints/node';
+import { readBlueprintPreview } from '@studio/blueprints/node';
 import type { Blueprint } from '@studio/blueprints';
 import { DEBUG_LOG_RELATIVE_PATH } from '@studio/common/constants';
 import { isAgentAppId } from '@studio/common/lib/agent-apps';
@@ -126,6 +127,7 @@ import {
 import {
 	forgetRemoteSite,
 	getRemoteSites,
+	hasSignedOutConnections,
 	connectPublishingSite,
 	removeRemoteSite,
 	saveRemoteSite,
@@ -1677,8 +1679,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			}
 			uploads.delete( upload.path );
 			try {
-				await using opened = await openBlueprint( upload.path );
-				res.json( opened.blueprint );
+				res.json( await readBlueprintPreview( upload.path ) );
 			} finally {
 				rm( upload.directory, { recursive: true, force: true }, () => undefined );
 			}
@@ -2230,6 +2231,16 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
+	api.get(
+		'/sites/:id/remote-sites/:provider/signed-out',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( provider ) {
+				res.json( await hasSignedOutConnections( provider, req.params.id ) );
+			}
+		} )
+	);
+
 	api.post(
 		'/sites/:id/remote-sites/:provider',
 		asyncHandler( async ( req: Request, res: Response ) => {
@@ -2640,6 +2651,19 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				return;
 			}
 			await appendModelChangeEntry( sessionsRoot, req.params.id, '', model );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.post(
+		'/sessions/:id/site-agent-model',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const { model } = req.body as { model?: unknown };
+			if ( typeof model !== 'string' || ! model ) {
+				res.status( 400 ).json( { error: 'model is required' } );
+				return;
+			}
+			await setSessionSiteAgentModel( sessionsRoot, req.params.id, model );
 			res.sendStatus( 204 );
 		} )
 	);

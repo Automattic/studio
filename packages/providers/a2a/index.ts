@@ -1,5 +1,4 @@
-import { setTimeout as delay } from 'node:timers/promises';
-import { createAssistantMessageEventStream } from '@earendil-works/pi-ai';
+import { createAssistantMessageEventStream } from '@earendil-works/pi-ai/utils/event-stream';
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import type { AiConnection } from '../types';
@@ -350,7 +349,18 @@ async function runTurn(
 	if ( ! taskId ) throw new Error( __( 'The site’s agent ended the turn without a task ID.' ) );
 
 	for ( let backoff = 250; ; backoff = Math.min( backoff * 2, 4_000 ) ) {
-		await delay( backoff, undefined, { signal } );
+		await new Promise< void >( ( resolve, reject ) => {
+			signal?.throwIfAborted();
+			const timer = setTimeout( resolve, backoff );
+			signal?.addEventListener(
+				'abort',
+				() => {
+					clearTimeout( timer );
+					reject( signal.reason );
+				},
+				{ once: true }
+			);
+		} );
 		const poll = await call( 'tasks/get', { id: taskId }, 'application/json' );
 		const snapshot = task.parse( rpcResult( await poll.json() ) );
 		if (

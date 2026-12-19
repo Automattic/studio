@@ -30,7 +30,8 @@ export function designTarget( key: string, label: string, value?: string, token?
 	};
 }
 
-export function DesignAnnotationFrame( {
+export function AnnotationFrame( {
+	photo = false,
 	children,
 	fontsUrl,
 	siteId,
@@ -41,6 +42,7 @@ export function DesignAnnotationFrame( {
 	onInspectorEvent,
 	onReadyChange,
 }: DesignAnnotationProps & {
+	photo?: boolean;
 	children: ReactNode;
 	fontsUrl?: string | null;
 	siteId: string;
@@ -56,7 +58,9 @@ export function DesignAnnotationFrame( {
 	const sync = useEffectEvent( () => {
 		if ( ! frame || ! win || ! doc ) return;
 		const notes = annotations.notes
-			.filter( ( note ) => note.path === 'DESIGN.md' || note.path === DESIGN_SYSTEM_PREVIEW_PATH )
+			.filter(
+				( note ) => photo || note.path === 'DESIGN.md' || note.path === DESIGN_SYSTEM_PREVIEW_PATH
+			)
 			.map( ( note ) => ( {
 				...note,
 				url: doc.URL,
@@ -71,6 +75,41 @@ export function DesignAnnotationFrame( {
 			frame,
 			tool
 		);
+		if ( photo ) {
+			for ( const [ index, note ] of detail.notes.entries() ) {
+				const original = notes[ index ];
+				const viewport = original.viewport;
+				if ( ! viewport ) continue;
+				const scale = frame.clientWidth / viewport.width;
+				const scaled = ( rect: NonNullable< typeof note.documentRect >, ratio = scale ) => ( {
+					left: rect.left * ratio,
+					top: rect.top * ratio,
+					width: rect.width * ratio,
+					height: rect.height * ratio,
+				} );
+				if ( note.documentRect ) note.documentRect = scaled( note.documentRect );
+				if ( note.regionMarker )
+					note.regionMarker = {
+						left: note.regionMarker.left * scale,
+						top: note.regionMarker.top * scale,
+					};
+				note.regions?.forEach( ( area, i ) => {
+					area.documentRect = scaled(
+						area.documentRect,
+						frame.clientWidth / ( original.regions?.[ i ].viewport.width ?? viewport.width )
+					);
+				} );
+				if ( note.drawing ) {
+					const resize = ( stroke: { x: number; y: number }[] ) =>
+						stroke.map( ( p ) => ( { x: p.x * scale, y: p.y * scale } ) );
+					note.drawing = {
+						...note.drawing,
+						strokes: note.drawing.strokes.map( resize ),
+						originalStroke: note.drawing.originalStroke && resize( note.drawing.originalStroke ),
+					};
+				}
+			}
+		}
 		detail.fontFamily = getComputedStyle( frame ).getPropertyValue( '--font-sans' ).trim();
 		win.dispatchEvent( new CustomEvent( INSPECTOR_COMMAND_EVENT, { detail } ) );
 	} );
@@ -81,7 +120,10 @@ export function DesignAnnotationFrame( {
 			frame.getBoundingClientRect()
 		);
 		if ( ! event ) return;
-		if ( event.type === 'pick' ) {
+		if ( photo ) {
+			if ( event.type === 'selection' && event.selection ) event.selection.target.path = path;
+			if ( event.type === 'pick' ) event.target = { ...event.target, path };
+		} else if ( event.type === 'pick' ) {
 			const element =
 				event.target.selector &&
 				doc
@@ -126,6 +168,12 @@ export function DesignAnnotationFrame( {
 		observer.observe( document.documentElement, { attributes: true } );
 		doc.documentElement.style.setProperty( 'overflow', 'auto' );
 		doc.body.setAttribute( 'style', 'display:block;margin:0;height:auto;overflow:visible' );
+		const resize = photo ? new ResizeObserver( () => sync() ) : null;
+		if ( photo ) {
+			doc.documentElement.style.setProperty( 'overflow', 'hidden' );
+			doc.body.style.setProperty( 'height', '100%' );
+			resize?.observe( frame );
+		}
 		const script = doc.createElement( 'script' );
 		script.src = new URL( inspectorUrl, document.baseURI ).href;
 		script.onload = () => {
@@ -141,6 +189,7 @@ export function DesignAnnotationFrame( {
 		win.addEventListener( DESIGN_INSPECTOR_EVENT, receive );
 		doc.head.append( script );
 		return () => {
+			resize?.disconnect();
 			observer.disconnect();
 			doc.removeEventListener( 'keydown', onKeyDown );
 			win.removeEventListener( DESIGN_INSPECTOR_EVENT, receive );
@@ -151,7 +200,7 @@ export function DesignAnnotationFrame( {
 			setReady( false );
 			onReadyChange?.( false );
 		};
-	}, [ doc, win, frame, onReadyChange ] );
+	}, [ doc, win, frame, onReadyChange, photo ] );
 	useEffect( () => {
 		if ( ! doc || ! fontsUrl ) return;
 		const link = doc.createElement( 'link' );
@@ -173,11 +222,14 @@ export function DesignAnnotationFrame( {
 		<>
 			<iframe
 				className={ styles.frame }
-				title={ __( 'Design System' ) }
+				title={ photo ? __( 'Annotate image' ) : __( 'Design System' ) }
 				ref={ setFrame }
-				data-design-annotation-frame
+				data-design-annotation-frame={ photo ? undefined : true }
+				data-annotation-surface={ photo || undefined }
 			/>
 			{ doc && createPortal( children, doc.body ) }
 		</>
 	);
 }
+
+export { AnnotationFrame as DesignAnnotationFrame };

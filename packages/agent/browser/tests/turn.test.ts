@@ -28,11 +28,19 @@ afterEach( async () => {
 	await rm( root, { recursive: true, force: true } );
 } );
 
-function turn( prompt: string, events: string[] = [] ) {
-	const host = { ...createFakeHost( root ), openLiveSite: async () => createDiskLiveSite( root ) };
+function startTurn(
+	prompt: string,
+	events: string[] = [],
+	onAskUser?: BrowserAgentTurnConfig[ 'onAskUser' ],
+	unlaunchedPreview = false,
+	images: BrowserAgentTurnConfig[ 'images' ] = [],
+	live = createDiskLiveSite( root )
+) {
+	const host = { ...createFakeHost( root ), openLiveSite: async () => live };
 	const config: BrowserAgentTurnConfig = {
 		sessionId: 'chat',
 		prompt,
+		images,
 		entries,
 		append: async ( entry ) => {
 			const id = `entry-${ entries.length }`;
@@ -40,14 +48,21 @@ function turn( prompt: string, events: string[] = [] ) {
 			return id;
 		},
 		ai: { model: faux.getModel() } as BrowserAgentTurnConfig[ 'ai' ],
-		activeSite: { name: 'Bakery', path: '', running: true, remoteSite: 'wpcom:1' },
+		activeSite: {
+			name: 'Bakery',
+			path: '',
+			running: true,
+			remoteSite: 'wpcom:1',
+			unlaunchedPreview,
+		},
+		onAskUser,
 		onEvent: ( event ) => {
 			if ( event.type === 'message_end' ) {
 				events.push( event.message.role );
 			}
 		},
 	};
-	return createBrowserAgent( { host } ).runTurn( config ).result;
+	return createBrowserAgent( { host } ).runTurn( config );
 }
 
 it( 'runs a turn on the site’s server and records it in the entries the Node runtime writes', async () => {
@@ -68,7 +83,7 @@ it( 'runs a turn on the site’s server and records it in the entries the Node r
 	] );
 	const events: string[] = [];
 
-	expect( await turn( 'Write a note', events ) ).toEqual( {} );
+	expect( await startTurn( 'Write a note', events ).result ).toEqual( {} );
 
 	expect( await readFile( path.join( root, 'wp-content/note.txt' ), 'utf8' ) ).toBe( 'hello' );
 	expect(
@@ -91,7 +106,7 @@ it( 'runs a turn on the site’s server and records it in the entries the Node r
 	expect( JSON.stringify( context ) ).toContain( DISK_LIVE_SITE_PATH );
 
 	// The next turn reads the conversation from its entries, and states the same site only once.
-	await turn( 'And now?' );
+	await startTurn( 'And now?' ).result;
 	expect( entries.slice( 5 ).map( ( entry ) => entry.type ) ).toEqual( [ 'message', 'message' ] );
 	expect( requests[ 1 ].messages.map( ( message ) => message.role ) ).toEqual( [
 		'system',
@@ -104,6 +119,118 @@ it( 'runs a turn on the site’s server and records it in the entries the Node r
 	] );
 } );
 
+it.each( [ true, false ] )(
+	'imports sent images on the chat server before the model sees them (preview: %s)',
+	async ( preview ) => {
+		const live = createDiskLiveSite( root );
+		const write = vi.spyOn( live.files, 'write' );
+		const wpCli = vi.spyOn( live, 'wpCli' ).mockResolvedValue( {
+			exitCode: 0,
+			stderr: '',
+			stdout: JSON.stringify( [
+				{ id: 17, url: 'https://example.com/snow.jpg' },
+				{ id: 18, url: 'https://example.com/arch.jpg' },
+			] ),
+		} );
+		const snow = {
+			id: 'snow',
+			name: 'snow.jpg',
+			mimeType: 'image/jpeg' as const,
+			dataBase64: 'YQ==',
+			size: 1,
+		};
+		const arch = { ...snow, id: 'arch', name: 'arch.jpg', dataBase64: 'Yg==' };
+		const messages: string[] = [];
+		faux.setResponses( [
+			( context ) => {
+				messages.push( JSON.stringify( context.messages.at( -1 ) ) );
+				turn.steer( 'Use this too', [ snow ] );
+				return fauxAssistantMessage( 'OK.' );
+			},
+			( context ) => {
+				messages.push( JSON.stringify( context.messages.at( -1 ) ) );
+				return fauxAssistantMessage( 'Done.' );
+			},
+			fauxAssistantMessage( 'Ready.' ),
+		] );
+		const turn = startTurn(
+			'Add these',
+			[],
+			undefined,
+			preview,
+			[ snow, { ...snow, id: 'crop', annotationCapture: true }, arch ],
+			live
+		);
+		await turn.result;
+		expect( write ).toHaveBeenCalledTimes( 3 );
+		expect( write ).toHaveBeenNthCalledWith(
+			1,
+			expect.stringContaining( live.drafts ),
+			new Uint8Array( [ 97 ] )
+		);
+		expect( write ).toHaveBeenNthCalledWith(
+			2,
+			expect.stringContaining( live.drafts ),
+			new Uint8Array( [ 98 ] )
+		);
+		expect( messages[ 0 ] ).toContain(
+			'Image 1: attachment ID 17, URL https://example.com/snow.jpg'
+		);
+		expect( messages[ 0 ] ).toContain(
+			'Image 3: attachment ID 18, URL https://example.com/arch.jpg'
+		);
+		expect( messages[ 1 ] ).toContain( 'Image 1: attachment ID 17' );
+		await startTurn( 'Next', [], undefined, preview, [], live ).result;
+		expect( wpCli ).toHaveBeenCalledTimes( 2 );
+	}
+);
+
+it( 'cleans up live drafts after a failed import and keeps the chat working', async () => {
+	const live = createDiskLiveSite( root );
+	vi.spyOn( live, 'wpCli' ).mockRejectedValue( new Error( 'WordPress failed to start' ) );
+	faux.setResponses( [ fauxAssistantMessage( 'Done.' ) ] );
+	const turn = startTurn(
+		'Add photo',
+		[],
+		undefined,
+		false,
+		[ { id: 'photo', name: 'photo.png', dataBase64: 'YQ==', size: 1, mimeType: 'image/png' } ],
+		live
+	);
+	expect( await turn.result ).toEqual( {} );
+	expect( await live.files.list( live.drafts ) ).toEqual( [] );
+} );
+
+it( 'switches from local approvals to live approvals in the same chat after launch', async () => {
+	const requests: TranscriptContext[] = [];
+	function capture( context: TranscriptContext ) {
+		requests.push( context );
+		return fauxAssistantMessage( 'Done.' );
+	}
+	faux.setResponses( [ capture, capture ] );
+	const ask = vi.fn();
+	await startTurn( 'Activate Lather', [], ask, true ).result;
+	await startTurn( 'Redesign the homepage', [], ask ).result;
+
+	const [ preview, launched ] = requests.map( ( { messages } ) => {
+		const system = messages[ 0 ];
+		return system.role === 'system'
+			? system.toolsAdded?.find( ( tool ) => tool.name === 'confirm_action' )?.description
+			: undefined;
+	} );
+	expect( preview ).toContain( 'unlaunched preview like a local site' );
+	expect( preview ).toContain( 'activating a requested theme' );
+	expect( preview ).toContain( 'before launching' );
+	expect( preview ).toContain( 'delete or overwrite' );
+	expect( preview ).not.toContain( 'a big change' );
+	expect( launched ).toContain( 'a big change' );
+	expect( launched ).not.toContain( 'unlaunched preview' );
+	expect( JSON.stringify( requests[ 0 ].messages.at( -2 ) ) ).toContain(
+		'an unlaunched preview on WordPress.com'
+	);
+	expect( JSON.stringify( requests[ 1 ].messages.at( -2 ) ) ).toContain( 'live on WordPress.com' );
+} );
+
 it( 'offers the Node runtime’s tools for a live site, minus the ones for sites on a computer', async () => {
 	const requests: TranscriptContext[] = [];
 	faux.setResponses( [
@@ -112,7 +239,7 @@ it( 'offers the Node runtime’s tools for a live site, minus the ones for sites
 			return fauxAssistantMessage( 'Hi.' );
 		},
 	] );
-	await turn( 'Hi' );
+	await startTurn( 'Hi' ).result;
 
 	const offered = (
 		requests[ 0 ].messages[ 0 ] as { toolsAdded: { name: string }[] }
@@ -152,4 +279,31 @@ it( 'offers the Node runtime’s tools for a live site, minus the ones for sites
 		  "save_skill",
 		]
 	` );
+} );
+
+it( 'asks again for a declined action after the user steers the turn', async () => {
+	const ask = vi
+		.fn()
+		.mockResolvedValueOnce( { 'Replace homepage': 'Decline' } )
+		.mockResolvedValueOnce( { 'Replace homepage': 'Approve' } );
+	const proposal = () =>
+		fauxAssistantMessage(
+			fauxToolCall( 'confirm_action', {
+				action: 'Replace homepage',
+				details: [ 'Replace the headline' ],
+			} ),
+			{ stopReason: 'toolUse' }
+		);
+	faux.setResponses( [
+		proposal(),
+		() => {
+			expect( turn.steer( 'Reconsider the headline' ) ).toBe( true );
+			return fauxAssistantMessage( 'I left the homepage alone.' );
+		},
+		proposal(),
+		fauxAssistantMessage( 'Done.' ),
+	] );
+	const turn = startTurn( 'Update my site', [], ask );
+	expect( await turn.result ).toEqual( {} );
+	expect( ask ).toHaveBeenCalledTimes( 2 );
 } );

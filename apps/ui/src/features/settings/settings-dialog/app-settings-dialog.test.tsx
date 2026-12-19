@@ -311,7 +311,7 @@ describe( 'WordPress Studio settings', () => {
 		fireEvent.click( await accountButton() );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-				true,
+				false,
 				'settings',
 				expect.objectContaining( { placement: 'settings_account', account_choice: 'browser' } )
 			)
@@ -443,7 +443,7 @@ describe( 'WordPress Studio settings', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Log in or create account' } ) );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-				true,
+				false,
 				'previews_tab',
 				expect.objectContaining( { placement: 'settings_sharing', account_choice: 'browser' } )
 			)
@@ -479,7 +479,24 @@ describe( 'WordPress Studio settings', () => {
 		);
 	} );
 
-	it( 'enables annotation batching from interface settings', async () => {
+	it( 'stores the default delivery choice separately from permissions', async () => {
+		const { connector } = await setup();
+		const chat = await screen.findByRole( 'group', { name: 'Chat' } );
+		expect(
+			within( chat ).getByRole( 'combobox', { name: 'While the agent is working' } )
+		).toHaveTextContent( 'Queue' );
+		expect(
+			within( chat ).getByRole( 'switch', { name: 'Send annotations together' } )
+		).toBeVisible();
+		await choose( 'While the agent is working', 'Steer' );
+		await waitFor( () =>
+			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
+				{ followUpBehavior: 'steer' },
+				undefined
+			)
+		);
+	} );
+	it( 'enables annotation batching from chat settings', async () => {
 		const { connector } = await setup( { preferences: { batchAnnotations: false } } );
 		fireEvent.click( await screen.findByRole( 'switch', { name: 'Send annotations together' } ) );
 		await waitFor( () =>
@@ -1017,7 +1034,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		fireEvent.click( connect );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledWith(
-				true,
+				false,
 				'settings',
 				expect.any( Object )
 			)
@@ -1155,7 +1172,7 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		fireEvent.click( connect );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledWith(
-				true,
+				false,
 				'settings',
 				expect.any( Object )
 			)
@@ -1255,11 +1272,15 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		);
 	} );
 
-	it( 'shows model defaults after connecting the first provider with models', async () => {
+	it( 'shows model defaults once a second provider connects', async () => {
+		let settings = aiSettings( 'wpcom', [ 'wpcom' ] );
 		await setup( {
 			section: 'providers',
-			signedIn: false,
-			overrides: { getAiSettings: async () => aiSettings() },
+			overrides: {
+				getAiSettings: async () => settings,
+				connectProvider: async ( provider ) =>
+					( settings = aiSettings( 'wpcom', [ 'wpcom', provider ] ) ),
+			},
 		} );
 		const available = await screen.findByRole( 'group', { name: 'Available model providers' } );
 		const anthropic = await within( available ).findByRole( 'group', { name: 'Anthropic' } );
@@ -1276,15 +1297,17 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		fireEvent.click( within( connection ).getByRole( 'button', { name: 'Connect' } ) );
 		const defaults = await screen.findByRole( 'group', { name: 'Defaults' } );
 		expect( within( defaults ).getByRole( 'button', { name: 'Chat provider' } ) ).toHaveTextContent(
-			'Anthropic'
+			'WordPress.com'
 		);
 	} );
 
-	it( 'hides model defaults when a connected provider offers no models', async () => {
+	it( 'hides model defaults when only one connected provider offers models', async () => {
 		await setup( {
 			section: 'providers',
 			signedIn: false,
-			overrides: { getAiSettings: async () => aiSettings( 'local-llm', [ 'local-llm' ] ) },
+			overrides: {
+				getAiSettings: async () => aiSettings( 'anthropic', [ 'anthropic', 'local-llm' ] ),
+			},
 		} );
 		expect( await screen.findByRole( 'group', { name: 'Connected' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'group', { name: 'Defaults' } ) ).not.toBeInTheDocument();
@@ -1334,13 +1357,6 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 			[ 'gemini' ],
 			[ null ],
 		] );
-	} );
-
-	it( 'uses the only connected AI provider as the default', async () => {
-		const { connector } = await setup( { section: 'providers', signedIn: false } );
-		const select = await screen.findByRole( 'button', { name: 'Chat provider' } );
-		expect( select ).toHaveTextContent( 'Anthropic' );
-		expect( connector.setAiProvider ).not.toHaveBeenCalled();
 	} );
 
 	it( 'shares WordPress.com sign-in across both rows without switching AI from hosting', async () => {

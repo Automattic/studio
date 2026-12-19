@@ -20,6 +20,16 @@ const siteSchema = z.object( {
 	is_wpcom_atomic: z.boolean().optional(),
 } );
 
+// Jetpack refuses WordPress.com's requests to the site while its JSON API module is off.
+function isJsonApiDisabled( error: unknown ) {
+	return (
+		error instanceof Error &&
+		'error' in error &&
+		error.error === 'unauthorized' &&
+		error.message === 'API calls to this blog have been disabled.'
+	);
+}
+
 async function readVisibility( token: string, remoteSiteId: number ) {
 	siteIdSchema.parse( remoteSiteId );
 	const wpcom = wpcomClient( token );
@@ -39,9 +49,28 @@ async function readVisibility( token: string, remoteSiteId: number ) {
 		};
 		return { details };
 	}
-	const { settings } = settingsSchema.parse(
-		await wpcom.req.get( { path: `/sites/${ remoteSiteId }/settings`, apiVersion: '1.4' } )
-	);
+	let response: unknown;
+	try {
+		response = await wpcom.req.get( {
+			path: `/sites/${ remoteSiteId }/settings`,
+			apiVersion: '1.4',
+		} );
+	} catch ( error ) {
+		if ( ! isJsonApiDisabled( error ) ) throw error;
+		const details: SiteVisibilityDetails = {
+			visibility: 'unknown',
+			availableValues: [],
+			url: site.URL,
+			message: __( 'Turn on the JSON API in Jetpack to manage access from WordPress Studio.' ),
+			link: {
+				title: __( 'Open Jetpack settings' ),
+				url: new URL( 'wp-admin/admin.php?page=jetpack_modules', site.URL.replace( /\/?$/, '/' ) )
+					.href,
+			},
+		};
+		return { details };
+	}
+	const { settings } = settingsSchema.parse( response );
 	const visibility: SiteVisibility =
 		settings.wpcom_coming_soon === 1 || settings.wpcom_public_coming_soon === 1
 			? 'coming-soon'

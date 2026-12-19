@@ -262,7 +262,7 @@ These models come from WordPress.com. Click **Log in or create account** next to
 
 ### Why does WordPress Studio ask me to verify my email?
 
-WordPress.com gives no AI credits to an account whose email address isn’t verified, so the composer shows “Verify your email to use WordPress.com AI.” Open the verification email from WordPress.com and follow its link, then come back to WordPress Studio. If the notice is still there, click **Refresh**.
+WordPress.com gives no AI credits to an account whose email address isn’t verified, so the composer shows “Verify your WordPress.com email.” Open the verification email from WordPress.com and follow its link, then come back to WordPress Studio. If the notice is still there, click **Retry**.
 
 ### Why doesn’t the agent make images?
 

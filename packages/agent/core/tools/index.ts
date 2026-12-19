@@ -71,6 +71,7 @@ export interface StudioToolsOptions {
 
 export interface ConversationToolsOptions
 	extends Pick< StudioToolsOptions, 'imageGeneration' | 'visionEnabled' | 'liveSite' > {
+	declinedActions?: Set< string >;
 	onAskUser?: AskUserHandler;
 	// The host shows AskUserQuestion's questions in the chat: the call ends the turn and the
 	// user's next message answers it. Without it, the call waits for `onAskUser`.
@@ -80,6 +81,7 @@ export interface ConversationToolsOptions
 	unattended?: boolean;
 	// The user's Auto setting, which narrows what confirm_action asks about.
 	autoMode?: boolean;
+	unlaunchedPreview?: boolean;
 	tracks: DesignTracksContext;
 	// The user's own skills, for the active site and for all sites, offered next to Studio's.
 	userSkills?: UserSkill[];
@@ -146,8 +148,10 @@ export function bindConversationTools(
 	{
 		onAskUser,
 		onShowQuestions,
+		declinedActions,
 		unattended = false,
 		autoMode = false,
+		unlaunchedPreview,
 		tracks,
 		userSkills,
 		chatTools = [],
@@ -177,7 +181,17 @@ export function bindConversationTools(
 			: [] ),
 		...chatTools.map( ( tool ) => bindTool( tool, host ) ),
 		...( onAskUser
-			? [ bindTool( createConfirmActionTool( onAskUser, { autoMode, unattended } ), host ) ]
+			? [
+					bindTool(
+						createConfirmActionTool( onAskUser, {
+							autoMode,
+							unlaunchedPreview,
+							unattended,
+							declinedActions,
+						} ),
+						host
+					),
+			  ]
 			: [] ),
 		...( onAskUser && canAskUser && host.ui
 			? [

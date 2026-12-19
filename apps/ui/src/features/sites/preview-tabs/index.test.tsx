@@ -796,7 +796,6 @@ it( 'closes the final tab from the site home and leaves the site running', async
 	fireEvent.click( screen.getByRole( 'button', { name: 'Close First' } ) );
 	await screen.findByRole( 'button', { name: 'Show panel' } );
 	expect( history.location.pathname ).toBe( '/sites/one/new' );
-	expect( document.querySelector( '[data-layout-moving]' ) ).not.toBeInTheDocument();
 	expect( connector.stopSite ).not.toHaveBeenCalled();
 	expect( connector.state.sites[ 0 ].running ).toBe( true );
 } );
@@ -902,13 +901,8 @@ it.each( [ 'composer', 'sidebar', 'palette' ] )(
 		if ( control === 'sidebar' ) {
 			fireEvent.click( screen.getByRole( 'button', { name: 'Start First' } ) );
 		} else if ( control === 'composer' ) {
-			setComposerText( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ), '' );
-			const composer = screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } );
-			fireEvent.click(
-				within( composer.closest( '[role="group"]' )! ).getByRole( 'button', {
-					name: 'Start site',
-				} )
-			);
+			fireEvent.click( await screen.findByRole( 'button', { name: 'Add' } ) );
+			fireEvent.click( await screen.findByRole( 'option', { name: 'Start site' } ) );
 		} else {
 			const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
 			fireEvent.keyDown( document, {

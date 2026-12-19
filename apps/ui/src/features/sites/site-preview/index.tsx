@@ -177,12 +177,21 @@ function SitePreviewContent( {
 		publish: ! inactive && ! blank,
 	} );
 	// A live site's front end shows at once, as its visitors see it, and again signed in; WP Admin
-	// has nothing to show before that.
-	const { signingIn, signedIn, signInFrame } = useLivePreviewSignIn(
-		site.id,
-		live && ! canUseWebview
-	);
-	const awaitingSignIn = signingIn && activeRealm === 'admin';
+	// has nothing to show before that. The Desktop preview reloads once its session cookies are set,
+	// so a private site never needs WordPress.com login inside the webview.
+	const { pending, signingIn, signedIn, signInFrame } = useLivePreviewSignIn( site.id, live );
+	const awaitingSignIn = ( signingIn && activeRealm === 'admin' ) || ( pending && canUseWebview );
+	const wasSignedIn = useRef( false );
+	useEffect( () => {
+		if ( ! canUseWebview || ! live ) {
+			wasSignedIn.current = signedIn;
+			return;
+		}
+		if ( signedIn && ! wasSignedIn.current ) {
+			sendSurfaceCommand( 'site', 'reload' );
+		}
+		wasSignedIn.current = signedIn;
+	}, [ canUseWebview, live, signedIn, sendSurfaceCommand ] );
 	const [ restartReveal, setRestartReveal ] = useState( false );
 	useEffect( () => {
 		if ( isRestarting ) setRestartReveal( true );

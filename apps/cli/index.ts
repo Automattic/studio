@@ -152,12 +152,14 @@ export async function main() {
 		const [
 			{ registerCommand: registerAiCommand },
 			{ registerCommand: registerAiConnectCommand },
+			{ registerCommand: registerAiPreviewSignInCommand },
 			{ setSshAgentHost },
 			{ getSavedRemoteSites },
 			{ getKeychain },
 		] = await Promise.all( [
 			import( 'cli/commands/ai' ),
 			import( 'cli/commands/ai/connect' ),
+			import( 'cli/commands/ai/preview-sign-in' ),
 			import( '@studio/providers/services' ),
 			import( '@studio/common/lib/remote-sites' ),
 			import( '@studio/common/lib/keychain' ),
@@ -169,6 +171,7 @@ export async function main() {
 		} );
 		registerAiCommand( aiYargs );
 		registerAiConnectCommand( aiYargs );
+		registerAiPreviewSignInCommand( aiYargs );
 		aiYargs.command(
 			'sessions',
 			__( 'List, resume, and delete code sessions' ),

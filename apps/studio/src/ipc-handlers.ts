@@ -1789,6 +1789,7 @@ export {
 	setWebviewColorScheme,
 	clearWebviewBrowsingData,
 } from 'src/lib/preview-browser';
+export { signInLivePreview } from 'src/lib/live-preview-sign-in';
 
 export async function sendFeedback( _event: IpcMainInvokeEvent, feedback: StudioFeedback ) {
 	const token = await readAuthToken();

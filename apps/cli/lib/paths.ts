@@ -1,22 +1,18 @@
 import { createHash } from 'crypto';
 import os from 'os';
 import path from 'path';
+import { getProcessManagerHome } from '@studio/common/lib/well-known-paths';
 
-export const STUDIO_CLI_HOME = path.join( os.homedir(), '.studio' );
-
-/**
- * Where a process-manager daemon keeps its files and listens. `customHome` is the
- * STUDIO_PROCESS_MANAGER_HOME it runs with, if any.
- */
-export function getProcessManagerPaths( customHome?: string ) {
-	const home = customHome ?? path.join( STUDIO_CLI_HOME, 'daemon' );
+/** Where a process-manager daemon keeps its files and listens. */
+export function getProcessManagerPaths( home = getProcessManagerHome() ) {
 	// Named pipes on Windows share one system-wide namespace, unlike the Unix sockets inside the
 	// home. A daemon with its own home gets pipe names keyed to that home, so it never shares pipes
 	// with another daemon. The default home keeps the original names, which already-running daemons
 	// listen on.
-	const windowsPipePrefix = customHome
-		? `studio-${ createHash( 'sha256' ).update( home ).digest( 'hex' ).slice( 0, 12 ) }-`
-		: 'studio-';
+	const windowsPipePrefix =
+		home === path.join( os.homedir(), '.studio', 'daemon' )
+			? 'studio-'
+			: `studio-${ createHash( 'sha256' ).update( home ).digest( 'hex' ).slice( 0, 12 ) }-`;
 	const socketPath = ( name: string ) =>
 		process.platform === 'win32'
 			? `\\\\.\\pipe\\${ windowsPipePrefix }${ name }.sock`
@@ -29,7 +25,7 @@ export function getProcessManagerPaths( customHome?: string ) {
 	};
 }
 
-const processManagerPaths = getProcessManagerPaths( process.env.STUDIO_PROCESS_MANAGER_HOME );
+const processManagerPaths = getProcessManagerPaths();
 
 export const PROCESS_MANAGER_HOME = processManagerPaths.home;
 export const PROCESS_MANAGER_LOGS_DIR = path.join( PROCESS_MANAGER_HOME, 'logs' );

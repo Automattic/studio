@@ -8,6 +8,7 @@ const originalPlatform = process.platform;
 async function loadPathsOnWindows( processManagerHome?: string ) {
 	vi.resetModules();
 	Object.defineProperty( process, 'platform', { value: 'win32' } );
+	vi.stubEnv( 'DEV_CONFIG_DIR', undefined );
 	if ( processManagerHome ) {
 		vi.stubEnv( 'STUDIO_PROCESS_MANAGER_HOME', processManagerHome );
 	} else {

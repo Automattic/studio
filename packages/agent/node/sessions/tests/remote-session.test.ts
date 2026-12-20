@@ -5,6 +5,7 @@ import { readSessionMetadata } from '@studio/common/lib/session-metadata';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
 	createHydratedAiSession,
+	setSessionSiteAgent,
 	setSessionSiteAgentModel,
 } from '@studio/agent/node/sessions/manage';
 import { loadAiSession } from '@studio/agent/node/sessions/store';
@@ -70,6 +71,26 @@ describe( 'createHydratedAiSession with a remote site', () => {
 			);
 		}
 	);
+
+	it( 'records the new site agent without changing the remote context', async () => {
+		const site = { id: 'wpcom:42', name: 'Live', url: 'https://live.example' };
+		const summary = await createHydratedAiSession( root, {
+			remoteSite: {
+				...site,
+				siteAgent: { agentId: 'editor', model: 'strong' },
+				continuation: { contextId: 'existing-context', title: 'Shared chat', messages: [] },
+			},
+		} );
+		await setSessionSiteAgent( root, summary.id, { agentId: 'reviewer' } );
+		const { entries } = await loadAiSession( root, summary.id );
+		expect( getSessionSiteAgent( entries, site.id ) ).toEqual( {
+			siteId: site.id,
+			agentId: 'reviewer',
+		} );
+		await expect( readSessionMetadata( summary.id ) ).resolves.toMatchObject( {
+			siteAgentContextId: 'existing-context',
+		} );
+	} );
 
 	it( 'switches the site agent model from the next turn', async () => {
 		const site = { id: 'wpcom:42', name: 'Live', url: 'https://live.example' };

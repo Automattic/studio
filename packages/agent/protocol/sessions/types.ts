@@ -52,6 +52,7 @@ export interface RemoteSessionSite {
 export interface SiteConversationMessage {
 	role: 'user' | 'assistant';
 	content: string;
+	agent?: string;
 	createdAt?: string;
 }
 

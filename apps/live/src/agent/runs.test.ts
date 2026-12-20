@@ -17,7 +17,7 @@ vi.mock( '../ssh', () => ( {
 
 afterEach( () => vi.unstubAllGlobals() );
 
-it( 'sends only the new prompt to the continued site agent context', async () => {
+it( 'sends only the new prompt to the switched agent in the continued context', async () => {
 	const site = { id: 'wpcom:123', name: 'Bakery', url: 'https://example.test' };
 	const contextId = 'u7-0123456789abcdef0123456789abcdef';
 	const entries: LoadedAiSession[ 'entries' ] = [];
@@ -62,7 +62,7 @@ it( 'sends only the new prompt to the continued site agent context', async () =>
 	const requests: Array< { contextId: string; parts: Array< { kind: string; text: string } > } > =
 		[];
 	vi.stubGlobal( 'fetch', async ( url: string, init?: RequestInit ) => {
-		if ( ! String( url ).endsWith( '/ai/agent/site-agent' ) )
+		if ( ! String( url ).endsWith( '/ai/agent/reviewer' ) )
 			return new Response( null, { status: 404 } );
 		const rpc = JSON.parse( String( init?.body ) );
 		requests.push( rpc.params.message );
@@ -101,6 +101,7 @@ it( 'sends only the new prompt to the continued site agent context', async () =>
 			data: { role: 'user', content: 'Old prompt' },
 		} )
 	);
+	await runs.setSessionSiteAgent( chat.id, { agentId: 'reviewer' } );
 	await runs.continueSession( chat.id, 'New prompt' );
 	await vi.waitFor( () =>
 		expect( emit ).toHaveBeenCalledWith(
@@ -108,6 +109,13 @@ it( 'sends only the new prompt to the continued site agent context', async () =>
 				event: expect.objectContaining( { type: 'turn.completed', status: 'success' } ),
 			} )
 		)
+	);
+	expect( chats.append ).toHaveBeenCalledWith(
+		chat.id,
+		expect.objectContaining( {
+			type: 'message',
+			message: expect.objectContaining( { role: 'assistant', agent: 'reviewer' } ),
+		} )
 	);
 	expect( requests ).toHaveLength( 1 );
 	expect( requests[ 0 ].contextId ).toBe( contextId );

@@ -6,6 +6,7 @@ import {
 	loadHydratedAiSession,
 	readChatQueues,
 	searchSessionMessages,
+	setSessionSiteAgent,
 	setSessionSiteAgentModel,
 	updateHydratedAiSessionMetadata,
 	writeChatQueue,
@@ -145,6 +146,7 @@ import {
 	readSitePreview,
 	writeSitePreview,
 } from '@studio/common/lib/site-preview-cache';
+import { isSiteConversationsEnabled } from '@studio/common/lib/site-conversations';
 import { resolveSiteTracksEventProps } from '@studio/common/lib/site-tracks';
 import { fetchSnapshotUsage } from '@studio/common/lib/snapshots';
 import { requestStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
@@ -614,6 +616,10 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 
 	api.get( '/health', ( _req: Request, res: Response ) => {
 		res.json( { status: 'ok' } );
+	} );
+
+	api.get( '/features/site-conversations', ( _req: Request, res: Response ) => {
+		res.json( isSiteConversationsEnabled() );
 	} );
 
 	// --- Analytics — the browser UI's equivalent of the desktop's IPC handler --
@@ -2630,6 +2636,23 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				return;
 			}
 			await appendModelChangeEntry( sessionsRoot, req.params.id, '', model );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.post(
+		'/sessions/:id/site-agent',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const { agentId, model } = req.body as { agentId?: unknown; model?: unknown };
+			if (
+				typeof agentId !== 'string' ||
+				! agentId ||
+				( model !== undefined && typeof model !== 'string' )
+			) {
+				res.status( 400 ).json( { error: 'A valid site agent selection is required' } );
+				return;
+			}
+			await setSessionSiteAgent( sessionsRoot, req.params.id, { agentId, model } );
 			res.sendStatus( 204 );
 		} )
 	);

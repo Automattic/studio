@@ -381,6 +381,8 @@ export interface SiteConversation {
 		content: string;
 		// The display name of who wrote a user message, on the platform it came from.
 		author?: string;
+		// The slug of the agent that wrote an assistant message.
+		agent?: string;
 		createdAt?: string;
 	} >;
 }

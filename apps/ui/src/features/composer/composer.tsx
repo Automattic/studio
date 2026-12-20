@@ -983,11 +983,15 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								label={ __( 'Agent' ) }
 								menuLabel={ __( 'Choose an agent' ) }
 								options={ [
-									{
-										id: '',
-										name: __( 'Studio' ),
-										icon: <StudioIcon className={ styles.agentIcon } />,
-									},
+									...( ! sessionId || ! siteAgent || ! onAgentChange
+										? [
+												{
+													id: '',
+													name: __( 'Studio' ),
+													icon: <StudioIcon className={ styles.agentIcon } />,
+												},
+										  ]
+										: [] ),
 									...( siteAgents ?? [] ).map( ( { id, name, icon } ) => ( {
 										id: `site:${ id }`,
 										name,

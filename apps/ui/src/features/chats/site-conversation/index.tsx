@@ -167,6 +167,10 @@ export function SiteConversationView( {
 											entryId={ message.id }
 											text={ message.content }
 											messageText={ message.content }
+											agentName={
+												site?.agents?.find( ( agent ) => agent.id === message.agent )?.name ||
+												message.agent
+											}
 											copyText={ message.content }
 										/>
 									)

@@ -275,6 +275,7 @@ export const AssistantText = memo( function AssistantText( {
 	onReply,
 	text,
 	messageText,
+	agentName,
 	copyText,
 	streaming,
 	...joined
@@ -285,7 +286,7 @@ export const AssistantText = memo( function AssistantText( {
 	onReply?: ( entryId: string, text: string ) => void;
 	text: string;
 	messageText: string;
-
+	agentName?: string;
 	copyText?: string;
 	streaming?: boolean;
 } & MessageMenuProps &
@@ -301,6 +302,7 @@ export const AssistantText = memo( function AssistantText( {
 			} }
 		>
 			<div className={ styles.assistantText } { ...joinedAttributes( joined ) }>
+				{ agentName && <div className={ styles.agentName }>{ agentName }</div> }
 				<Markdown streaming={ streaming }>{ text }</Markdown>
 			</div>
 			{ showActions && (

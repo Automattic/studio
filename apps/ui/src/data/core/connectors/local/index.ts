@@ -253,6 +253,9 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 	return {
 		async init() {
 			openEvents( false );
+			capabilities.siteConversations = await api< boolean >( '/features/site-conversations' ).catch(
+				() => false
+			);
 		},
 
 		capabilities,
@@ -930,6 +933,12 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			await api( `/sessions/${ encodeURIComponent( sessionId ) }/model`, {
 				method: 'POST',
 				body: JSON.stringify( { model } ),
+			} );
+		},
+		async setSessionSiteAgent( sessionId, selection ) {
+			await api( `/sessions/${ encodeURIComponent( sessionId ) }/site-agent`, {
+				method: 'POST',
+				body: JSON.stringify( selection ),
 			} );
 		},
 		async setSessionSiteAgentModel( sessionId, model ) {

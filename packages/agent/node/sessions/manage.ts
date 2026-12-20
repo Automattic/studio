@@ -27,6 +27,7 @@ import type {
 	AiSessionSummary,
 	LoadedAiSession,
 	RemoteSessionSite,
+	SiteAgentSelection,
 } from '@studio/agent/protocol/sessions/types';
 import type { SessionPlacement } from '@studio/common/lib/config/schema';
 
@@ -231,7 +232,23 @@ async function createRemoteAiSession(
 	return hydrateAiSessionSummary( summary, metadata );
 }
 
-// Switch the model a chat's site agent uses from its next turn. The agent itself stays.
+export async function setSessionSiteAgent(
+	rootDirectory: string,
+	sessionId: string,
+	selection: SiteAgentSelection
+): Promise< void > {
+	const { summary, entries } = await loadAiSession( rootDirectory, sessionId );
+	const remoteSite = resolveActiveSiteFromEntries( entries )?.remoteSite;
+	if ( ! remoteSite || ! getSessionSiteAgent( entries, remoteSite ) ) {
+		throw new Error( `Session ${ summary.id } has no site agent` );
+	}
+	await appendStudioEntry( rootDirectory, summary.id, 'studio.site_agent', {
+		...selection,
+		siteId: remoteSite,
+	} );
+}
+
+// Switch only the model of the currently selected site agent.
 export async function setSessionSiteAgentModel(
 	rootDirectory: string,
 	sessionId: string,

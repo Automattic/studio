@@ -10,6 +10,7 @@ import type {
 	ChatQueue,
 	LoadedAiSession,
 	RemoteSessionSite,
+	SiteAgentSelection,
 } from '@studio/agent/protocol/sessions/types';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
@@ -614,6 +615,7 @@ export interface Connector {
 	// session JSONL.
 	setSessionModel( sessionId: string, model: AiModelId ): Promise< void >;
 	// Switch the model of the chat's site agent from its next turn.
+	setSessionSiteAgent?( sessionId: string, selection: SiteAgentSelection ): Promise< void >;
 	setSessionSiteAgentModel?( sessionId: string, model: string ): Promise< void >;
 	// Pin the session to an AI provider, with the model it should use there.
 	// Same mechanism as setSessionModel: an entry in the session JSONL the CLI

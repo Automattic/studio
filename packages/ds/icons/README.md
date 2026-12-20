@@ -16,11 +16,17 @@ import { PinIcon } from '@studio/ds/icons';
 
 Code that draws without React, such as the annotation script injected into the site preview, reads the shared paths from `@studio/ds/icons/paths`, so its pencil and plus match the components.
 
+## Color
+
+By default, an icon and the label it describes share one foreground color. Set `color` on their common parent and let the icon inherit it through `currentColor`. This keeps the pair in sync on hover, focus, press and selection.
+
+Match the text the icon belongs to. For example, a warning icon beside a muted status uses the status color, even when the row title is brighter. Brand artwork can keep its own colors. Standalone indicators such as submenu chevrons follow the [control feedback rules](../primitives/README.md#control-feedback).
+
 ## Constraints
 
 - One file per icon, named `<name>-icon.tsx`, re-exported from `index.ts`.
 - Use the internal `Icon` component for stroked artwork on a 24px grid. It supplies the shared size, stroke, rounded caps and joins, and `aria-hidden`. Filled artwork keeps its original viewBox and uses `currentColor`.
-- `ICON_SIZE` sets the 16px default for `Icon` and the app's `LucideProvider`; a component's CSS (or `size` on a lucide icon) sets another size. Color comes from CSS.
+- `ICON_SIZE` sets the 16px default for `Icon` and the app's `LucideProvider`; a component's CSS (or `size` on a lucide icon) sets another size.
 
 `ReplyIcon`, `ChecklistIcon` and `FileImageIcon` use [Solar Linear](https://github.com/480-Design/Solar-Icon-Set) artwork by 480 Design, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). They preserve Solar's 1.5px stroke.
 

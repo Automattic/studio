@@ -28,7 +28,7 @@ export const sidebarSectionsSchema = z.array(
 	} )
 );
 
-export const DEFAULT_SECTION_SORT = { siteSort: 'manual', chatSort: 'updated' } as const;
+const DEFAULT_SECTION_SORT = { siteSort: 'manual', chatSort: 'updated' } as const;
 
 const reorderSite = z.object( {
 	type: z.literal( 'reorderSite' ),
@@ -39,7 +39,7 @@ const reorderSite = z.object( {
 	insertion: z.object( { anchorSiteId: id, position: z.enum( [ 'before', 'after' ] ) } ).optional(),
 } );
 
-export const sidebarSectionEditSchema = z.discriminatedUnion( 'type', [
+const sidebarSectionEditSchema = z.discriminatedUnion( 'type', [
 	z.object( {
 		type: z.literal( 'create' ),
 		sectionId: id,
@@ -74,7 +74,6 @@ export const sidebarSectionChangeSchema = z.discriminatedUnion( 'type', [
 ] );
 
 export type SidebarSection = z.infer< typeof sidebarSectionsSchema >[ number ];
-export type SidebarSectionEdit = z.infer< typeof sidebarSectionEditSchema >;
 export type SidebarSectionChange = z.infer< typeof sidebarSectionChangeSchema >;
 
 export function withSidebarSectionSorts(

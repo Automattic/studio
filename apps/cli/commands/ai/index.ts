@@ -956,7 +956,7 @@ export async function runCommand( options: {
 				options.initialReply
 			);
 			const jsonStatus = result.status === 'interrupted' ? 'error' : result.status;
-			( ui as JsonAdapter ).emitTurnCompleted( jsonStatus, result.sessionId, undefined, {
+			( ui as JsonAdapter ).emitTurnCompleted( jsonStatus, result.sessionId, {
 				turnId: result.turnId,
 				edits: result.edits,
 			} );

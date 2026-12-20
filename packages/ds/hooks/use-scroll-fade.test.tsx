@@ -2,15 +2,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { useScrollFade } from './use-scroll-fade';
 
-function ScrollArea( { inset = false }: { inset?: boolean } ) {
-	const ref = useScrollFade< HTMLDivElement >( { inset } );
+function ScrollArea() {
+	const ref = useScrollFade< HTMLDivElement >();
 	return (
-		<div
-			ref={ ref }
-			role="region"
-			aria-label="Content"
-			style={ { paddingTop: 52, paddingBottom: 120 } }
-		>
+		<div ref={ ref } role="region" aria-label="Content">
 			<p>Content</p>
 		</div>
 	);
@@ -25,38 +20,24 @@ function setScroll( node: HTMLElement, top: number, height = 1000 ) {
 	fireEvent.scroll( node );
 }
 
-const fade = ( node: HTMLElement, edge: string ) =>
-	node.style.getPropertyValue( `--scroll-fade-${ edge }` );
+const bottomFade = ( node: HTMLElement ) => node.style.getPropertyValue( '--scroll-fade-bottom' );
 
 describe( 'scroll fades', () => {
 	it( 'leaves short content clear and fades only overflowing edges', async () => {
 		render( <ScrollArea /> );
 		const node = screen.getByRole( 'region', { name: 'Content' } );
 		setScroll( node, 0, 300 );
-		await waitFor( () => expect( fade( node, 'bottom' ) ).toBe( '0px' ) );
-		expect( fade( node, 'top' ) ).toBe( '0px' );
+		await waitFor( () => expect( bottomFade( node ) ).toBe( '0px' ) );
+		expect( node ).not.toHaveAttribute( 'data-scroll-top' );
 		expect( node ).not.toHaveAttribute( 'data-scroll-bottom' );
 		setScroll( node, 0 );
 		await waitFor( () => expect( node ).toHaveAttribute( 'data-scroll-bottom' ) );
-		expect( fade( node, 'top' ) ).toBe( '0px' );
+		expect( node ).not.toHaveAttribute( 'data-scroll-top' );
 		setScroll( node, 300 );
-		await waitFor( () => expect( fade( node, 'top' ) ).toBe( '24px' ) );
-		expect( fade( node, 'bottom' ) ).toBe( '24px' );
+		await waitFor( () => expect( node ).toHaveAttribute( 'data-scroll-top' ) );
+		expect( bottomFade( node ) ).toBe( '24px' );
 		setScroll( node, 600 );
-		await waitFor( () => expect( fade( node, 'bottom' ) ).toBe( '0px' ) );
-		expect( node ).not.toHaveAttribute( 'data-scroll-bottom' );
-	} );
-
-	it( 'keeps content behind fixed chrome and releases the bottom fade at the final message', async () => {
-		render( <ScrollArea inset /> );
-		const node = screen.getByRole( 'region', { name: 'Content' } );
-		setScroll( node, 300 );
-		await waitFor( () => expect( fade( node, 'top' ) ).toBe( '52px' ) );
-		expect( fade( node, 'top-inset' ) ).toBe( '0px' );
-		expect( fade( node, 'bottom' ) ).toBe( '144px' );
-		expect( fade( node, 'bottom-inset' ) ).toBe( '120px' );
-		setScroll( node, 600 );
-		await waitFor( () => expect( fade( node, 'bottom' ) ).toBe( '120px' ) );
+		await waitFor( () => expect( bottomFade( node ) ).toBe( '0px' ) );
 		expect( node ).not.toHaveAttribute( 'data-scroll-bottom' );
 	} );
 } );

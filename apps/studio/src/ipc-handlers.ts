@@ -67,7 +67,6 @@ import {
 import { SITE_EVENTS, type SiteListItem } from '@studio/common/lib/cli-events';
 import { CliCommandError } from '@studio/common/lib/cli-process';
 import { downloadImage } from '@studio/common/lib/download-image';
-import { stripIpcErrorPrefix } from '@studio/common/lib/error-formatting';
 import { sendStudioFeedback, type StudioFeedback } from '@studio/common/lib/feedback';
 import {
 	calculateDirectorySizeForArchive,
@@ -171,10 +170,7 @@ import { sendIpcEventToRenderer } from 'src/ipc-utils';
 import { setPendingAuthContext, takePendingAuthContext } from 'src/lib/auth-tracks-context';
 import { bumpStat, getBlueprintMetric, StatsGroup } from 'src/lib/bump-stats';
 import { markDeeplinkListener } from 'src/lib/deeplink';
-import {
-	extractErrorFromProcessManagerLogs,
-	simplifyErrorForDisplay,
-} from 'src/lib/error-formatting';
+import { extractErrorFromProcessManagerLogs } from 'src/lib/error-formatting';
 import { getUserLocaleWithFallback } from 'src/lib/locale-node';
 import { setSentryWpcomUserIdMain } from 'src/lib/main-sentry-utils';
 import * as oauthClient from 'src/lib/oauth';
@@ -1484,41 +1480,33 @@ export async function openTerminalAtPath( _event: IpcMainInvokeEvent, targetPath
 export async function openAppAtPath(
 	event: IpcMainInvokeEvent,
 	editorKey: SupportedEditor,
-	filePath: string,
-	otherFiles: string[] = []
+	filePath: string
 ): Promise< void > {
 	const platform = process.platform;
 	const editor = supportedEditorConfig[ editorKey ];
-	const allPaths = [ filePath, ...otherFiles ];
 
 	if ( platform === 'darwin' ) {
-		return promiseExecFile( 'open', [ '-b', editor.macOSBundleId, ...allPaths ] );
+		return promiseExecFile( 'open', [ '-b', editor.macOSBundleId, filePath ] );
 	}
 
 	if ( platform === 'win32' ) {
 		const editorPath = await winFindEditorPath( editorKey );
 		if ( ! editorPath ) {
-			// Fall back to URL scheme for each path
-			for ( const p of allPaths ) {
-				void shellOpenExternalWrapper( editor.url( p ) );
-			}
+			void shellOpenExternalWrapper( editor.url( filePath ) );
 			return;
 		}
 
-		return promiseExecFile( editorPath, allPaths );
+		return promiseExecFile( editorPath, [ filePath ] );
 	}
 
 	if ( platform === 'linux' ) {
 		const editorPath = await linuxFindEditorPath( editorKey );
 		if ( ! editorPath ) {
-			// Fall back to URL scheme for each path
-			for ( const p of allPaths ) {
-				void shellOpenExternalWrapper( editor.url( p ) );
-			}
+			void shellOpenExternalWrapper( editor.url( filePath ) );
 			return;
 		}
 
-		return promiseExecFile( editorPath, allPaths );
+		return promiseExecFile( editorPath, [ filePath ] );
 	}
 
 	throw new Error( `Platform ${ platform } is not supported` );
@@ -1530,39 +1518,6 @@ export function showMessageBox( event: IpcMainInvokeEvent, options: Electron.Mes
 		return dialog.showMessageBox( parentWindow, options );
 	}
 	return dialog.showMessageBox( options );
-}
-
-export async function showErrorMessageBox(
-	event: IpcMainInvokeEvent,
-	{
-		title,
-		message,
-		error,
-		showOpenLogs = false,
-	}: { title: string; message: string; error?: unknown; showOpenLogs?: boolean }
-) {
-	let detail = message;
-
-	if ( error ) {
-		const simplifiedError = simplifyErrorForDisplay( error );
-		const filteredError = stripIpcErrorPrefix( simplifiedError?.message ?? '' );
-		detail = `${ message }\n\n${ filteredError }`;
-	}
-
-	const response = await showMessageBox( event, {
-		type: 'error',
-		message: title,
-		detail,
-		buttons: [ ...( showOpenLogs ? [ __( 'Open WordPress Studio Logs' ) ] : [] ), __( 'OK' ) ],
-	} );
-
-	if ( showOpenLogs && response.response === 0 ) {
-		const logFilePath = getLogsFilePath();
-		const err = await shell.openPath( logFilePath );
-		if ( err ) {
-			console.error( `Error opening logs file: ${ logFilePath } ${ err }` );
-		}
-	}
 }
 
 export async function setupAppMenu() {
@@ -1628,14 +1583,18 @@ export async function trustCertificate( event: IpcMainInvokeEvent ): Promise< vo
 	if ( platform === 'win32' || platform === 'linux' ) {
 		try {
 			await trustRootCA();
-		} catch ( error ) {
-			await showErrorMessageBox( event, {
-				title: __( 'Certificate Trust Failed' ),
-				message: __(
+		} catch {
+			const { response } = await showMessageBox( event, {
+				type: 'error',
+				message: __( 'Certificate Trust Failed' ),
+				detail: __(
 					'WordPress Studio was unable to trust the certificate automatically. You may need to trust it manually using certificate manager.'
 				),
-				showOpenLogs: true,
+				buttons: [ __( 'Open WordPress Studio Logs' ), __( 'OK' ) ],
 			} );
+			if ( response === 0 ) {
+				await shell.openPath( getLogsFilePath() );
+			}
 		}
 	} else {
 		shell.showItemInFolder( ROOT_CA_CERT_PATH );

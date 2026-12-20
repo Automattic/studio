@@ -22,10 +22,8 @@ import {
 	getColorTint,
 	getDefaultSidebarChatSort,
 	SIDEBAR_PINNED_SORTS,
-	LIVE_SITE_SORTS,
 	SIDEBAR_SITE_SORTS,
 	SIDEBAR_CHAT_SORTS,
-	SIDEBAR_MODES,
 	INTERFACE_PREFERENCE_DEFAULTS,
 	QUIT_SITES_BEHAVIORS,
 	SUPPORTED_COLOR_SCHEMES,
@@ -40,7 +38,6 @@ import {
 	applySidebarSiteOrder,
 	applyWorkspaceSiteOrder,
 	sidebarSectionChangeSchema,
-	sidebarSectionEditSchema,
 	sidebarSectionsSchema,
 	withSidebarSectionSorts,
 	type SidebarSection,
@@ -53,10 +50,8 @@ import type {
 	PreviewToolbarAction,
 	QuitSitesBehavior,
 	SidebarPinnedSort,
-	LiveSiteSort,
 	SidebarSiteSort,
 	SidebarChatSort,
-	SidebarMode,
 } from '@studio/common/lib/user-settings/preferences';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
 
@@ -82,16 +77,11 @@ export interface UserPreferences extends ColorTint {
 	// The sidebar's Pinned group, in order, as site and chat keys.
 	sidebarPins: string[];
 	sidebarSections: SidebarSection[];
-	sidebarLiveSections: SidebarSection[];
-	sidebarLiveGroupOrder: string[];
-	sidebarLiveSiteSort?: LiveSiteSort;
-	sidebarLiveSiteOrder: string[];
 	sidebarGroupOrder: string[];
 	sidebarPinnedSort: SidebarPinnedSort;
 	sidebarSiteSort: SidebarSiteSort;
 	sidebarSiteOrder?: string[];
 	sidebarChatSort: SidebarChatSort;
-	sidebarMode: SidebarMode;
 	sidebarSiteNames?: Record< string, string >;
 	// Each site's chats in the order the user dragged them into, by site id.
 	sidebarChatOrder: Record< string, string[] >;
@@ -166,15 +156,10 @@ export const userPreferencesPatchSchema = z.object( {
 	sidebarPinToAdd: z.string().min( 1 ).optional(),
 	previewToolbar: previewToolbarSchema.nullish(),
 	sidebarSectionChange: sidebarSectionChangeSchema.optional(),
-	sidebarLiveSectionChange: sidebarSectionEditSchema.optional(),
-	sidebarLiveGroupOrder: z.array( z.string() ).optional(),
-	sidebarLiveSiteSort: z.enum( LIVE_SITE_SORTS ).optional(),
-	sidebarLiveSiteOrder: z.array( z.string() ).optional(),
 	sidebarGroupOrder: z.array( z.string() ).optional(),
 	sidebarPinnedSort: z.enum( SIDEBAR_PINNED_SORTS ).nullish(),
 	sidebarSiteSort: z.enum( SIDEBAR_SITE_SORTS ).nullish(),
 	sidebarChatSort: z.enum( SIDEBAR_CHAT_SORTS ).nullish(),
-	sidebarMode: z.enum( SIDEBAR_MODES ).nullish(),
 	sidebarSiteNameChange: sidebarSiteNameChangeSchema.optional(),
 	sidebarChatOrder: sidebarChatOrderSchema.nullish(),
 	showRecentChats: z.boolean().nullish(),
@@ -215,14 +200,10 @@ const STORED_KEYS = [
 	[ 'sidebarPins', 'sidebarPins' ],
 	[ 'previewToolbar', 'previewToolbar' ],
 	[ 'sidebarPinnedSort', 'sidebarPinnedSort' ],
-	[ 'sidebarLiveGroupOrder', 'sidebarLiveGroupOrder' ],
-	[ 'sidebarLiveSiteSort', 'sidebarLiveSiteSort' ],
-	[ 'sidebarLiveSiteOrder', 'sidebarLiveSiteOrder' ],
 	[ 'sidebarGroupOrder', 'sidebarGroupOrder' ],
 	[ 'sidebarSiteSort', 'sidebarSiteSort' ],
 	[ 'sidebarChatSort', 'sidebarChatSort' ],
 	[ 'sidebarChatOrder', 'sidebarChatOrder' ],
-	[ 'sidebarMode', 'sidebarMode' ],
 	[ 'showRecentChats', 'showRecentChats' ],
 	[ 'confirmChatArchive', 'confirmChatArchive' ],
 	[ 'autoCollapseSites', 'autoCollapseSites' ],
@@ -302,14 +283,6 @@ export async function readUserPreferences( {
 			.catch( [ ...DEFAULT_PREVIEW_TOOLBAR ] )
 			.parse( config.previewToolbar ),
 		sidebarGroupOrder: z.array( z.string() ).catch( [] ).parse( config.sidebarGroupOrder ),
-		sidebarLiveGroupOrder: z.array( z.string() ).catch( [] ).parse( config.sidebarLiveGroupOrder ),
-		sidebarLiveSiteSort: z
-			.enum( LIVE_SITE_SORTS )
-			.optional()
-			.catch( undefined )
-			.parse( config.sidebarLiveSiteSort ),
-		sidebarLiveSiteOrder: z.array( z.string() ).catch( [] ).parse( config.sidebarLiveSiteOrder ),
-		sidebarLiveSections: sidebarSectionsSchema.catch( [] ).parse( config.sidebarLiveSections ),
 		sidebarSections: withSidebarSectionSorts(
 			sidebarSectionsSchema.catch( [] ).parse( config.sidebarSections ),
 			sidebarSiteSort,
@@ -327,7 +300,6 @@ export async function readUserPreferences( {
 		sidebarSiteSort,
 		sidebarSiteOrder: sidebarSiteOrderSchema.parse( config.sidebarSiteOrder ),
 		sidebarChatSort,
-		sidebarMode: z.enum( SIDEBAR_MODES ).catch( 'local' ).parse( config.sidebarMode ),
 		showRecentChats: z.boolean().catch( showRecentChats ).parse( config.showRecentChats ),
 		confirmChatArchive: config.confirmChatArchive !== false,
 		autoCollapseSites: z.boolean().catch( autoCollapseSites ).parse( config.autoCollapseSites ),
@@ -467,7 +439,7 @@ export async function writeUserPreferences(
 	const update = 'hideFrontendAdminBar' in patch ? updateConfigAndMuPluginSettings : updateConfig;
 	await update( ( { preferences, sites } ) => {
 		const stored: Preferences = preferences;
-		const change = patch.sidebarLiveSectionChange ?? patch.sidebarSectionChange;
+		const change = patch.sidebarSectionChange;
 		if (
 			Array.isArray( stored.sidebarSections ) &&
 			( 'sidebarSiteSort' in patch ||
@@ -520,8 +492,7 @@ export async function writeUserPreferences(
 				stored.sidebarPins = [ ...pins, patch.sidebarPinToAdd ];
 		}
 		if ( change ) {
-			const key = patch.sidebarLiveSectionChange ? 'sidebarLiveSections' : 'sidebarSections';
-			const sections = sidebarSectionsSchema.catch( [] ).parse( stored[ key ] );
+			const sections = sidebarSectionsSchema.catch( [] ).parse( stored.sidebarSections );
 			const pins = sidebarPinsSchema.catch( [] ).parse( stored.sidebarPins );
 			if ( change.type === 'reorderSite' ) {
 				const sort = sections.find( ( section ) => section.id === change.sectionId )?.siteSort;
@@ -551,7 +522,7 @@ export async function writeUserPreferences(
 				);
 			} else {
 				const result = applySidebarSectionChange( sections, pins, change );
-				stored[ key ] = result.sidebarSections;
+				stored.sidebarSections = result.sidebarSections;
 				stored.sidebarPins = result.sidebarPins;
 			}
 		}

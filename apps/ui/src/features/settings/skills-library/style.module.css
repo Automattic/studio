@@ -65,7 +65,6 @@
 	color: var( --muted-foreground );
 	font-family: var( --font-mono );
 	font-size: var( --text-xxs );
-	font-weight: var( --font-weight-regular );
 	line-height: 18px;
 	white-space: nowrap;
 	max-width: 100%;

@@ -7,7 +7,7 @@
 /**
  * The server. It reads each command as three lines, its id and its script and stdin as `printf`
  * formats, runs the commands at once, and writes each one's id, exit code and the lengths of its
- * output, then the output. A lock folder keeps two commands from writing at once, since some hosts,
+ * output, then the output. A lock file keeps two commands from writing at once, since some hosts,
  * such as WordPress.com, have no FIFO. `$STUDIO_SHELL` holds each running command's process id.
  * It first removes the folders of servers that a host killed, which couldn't remove their own.
  */
@@ -27,10 +27,11 @@ while IFS= read -r id && IFS= read -r script && IFS= read -r input; do
 		echo $! > "$tmp/$id.pid"
 		wait $!
 		code=$?
-		until mkdir "$tmp/lock" 2>/dev/null; do sleep 0.02 2>/dev/null || sleep 1; done
+		set -C
+		until { :; } 2>/dev/null > "$tmp/lock"; do sleep 0.02 2>/dev/null || sleep 1; done
 		printf '%s %s %s %s\\n' "$id" "$code" $(wc -c < "$tmp/$id.out") $(wc -c < "$tmp/$id.err")
 		cat "$tmp/$id.out" "$tmp/$id.err"
-		rm -rf "$tmp/$id.sh" "$tmp/$id.in" "$tmp/$id.out" "$tmp/$id.err" "$tmp/$id.pid" "$tmp/lock"
+		rm -f "$tmp/$id.sh" "$tmp/$id.in" "$tmp/$id.out" "$tmp/$id.err" "$tmp/$id.pid" "$tmp/lock"
 	) &
 done`;
 }

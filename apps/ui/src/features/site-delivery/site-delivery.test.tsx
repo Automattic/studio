@@ -8,7 +8,7 @@ import { applySyncActivity } from '@/data/sync-activity';
 import { requestHeaderPanel } from '@/data/use-open-header-panel';
 import { createFakeConnector, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
-import { PublishButton, ShareButton } from './index';
+import { PublishButton } from './index';
 import type { Connector, Snapshot, SyncSite } from '@/data/core';
 
 let siteCount = 0;
@@ -64,13 +64,7 @@ function setup( overrides: Partial< Connector > = {}, signedIn = true ) {
 			provider === 'wpcom' ? connector.listAccountSites( provider ) : Promise.resolve( [] )
 		),
 	};
-	renderWithProviders(
-		<>
-			<ShareButton site={ site } />
-			<PublishButton site={ site } />
-		</>,
-		{ connector: publishConnector }
-	);
+	renderWithProviders( <PublishButton site={ site } />, { connector: publishConnector } );
 	return connector;
 }
 
@@ -79,7 +73,7 @@ async function selectDestination( actions: ReturnType< typeof userEvent.setup >,
 	const back = screen.queryByRole( 'button', { name: 'Back' } );
 	if ( back ) await actions.click( back );
 	else if ( ! screen.queryByRole( 'dialog' ) )
-		await actions.click( screen.getByRole( 'button', { name: 'Share' } ) );
+		act( () => requestHeaderPanel( { panel: 'share', siteId: `delivery-${ siteCount }` } ) );
 	const destination = await screen.findByRole( 'button', { name } );
 	await waitFor( () => expect( destination ).toBeEnabled() );
 	await actions.click( destination );
@@ -91,13 +85,6 @@ async function choosePreviewAccess( actions: ReturnType< typeof userEvent.setup 
 	await actions.click( await screen.findByRole( 'option', { name } ) );
 }
 
-it( 'opens the replacement panel from the Share entry point without creating anything', async () => {
-	const connector = setup();
-	fireEvent.click( await screen.findByRole( 'button', { name: 'Share' } ) );
-	expect( await screen.findByRole( 'dialog', { name: publishPanelName } ) ).toBeVisible();
-	expect( screen.queryByRole( 'button', { name: 'Previews' } ) ).not.toBeInTheDocument();
-	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
-} );
 async function openPreviewMenu( actions: ReturnType< typeof userEvent.setup >, name: string ) {
 	const rowName = `Preview: ${ name }`;
 	if ( ! screen.queryByRole( 'group', { name: rowName } ) ) {

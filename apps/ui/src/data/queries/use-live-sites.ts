@@ -29,8 +29,6 @@ export function getLiveSiteDomain( site: Pick< SiteDetails, 'url' > ) {
 // The providers whose sites the agent works on directly, which live mode lists.
 const LIVE_PROVIDER_IDS = SITES_PROVIDER_IDS.filter( ( id ) => !! getProviderSites( id ).live );
 
-const NO_SITES: SiteDetails[] = [];
-
 // A remote site in live mode stands in for a local site: its id is `<provider>:<id>`, which no
 // local site's UUID looks like, and it is always running, at its own address.
 export function isLiveSiteId( id: string | undefined ): boolean {
@@ -81,10 +79,9 @@ function combineLiveSites( results: UseQueryResult< SiteDetails[] >[] ) {
 export function useLiveSites( providers: SitesProviderId[] = LIVE_PROVIDER_IDS ) {
 	const connector = useConnector();
 	const { connected, isPending } = useConnectedHostingProviders( providers );
-	const supported = connector.capabilities.remoteChats;
 	const sites = useQueries( {
 		queries: liveProviders
-			.filter( ( { provider } ) => supported && connected.includes( provider ) )
+			.filter( ( { provider } ) => connected.includes( provider ) )
 			.map( ( { provider, select } ) => ( {
 				...accountSitesQuery( connector, provider ),
 				// The empty sidebar remounts readers when loading ends. Retrying on
@@ -96,13 +93,12 @@ export function useLiveSites( providers: SitesProviderId[] = LIVE_PROVIDER_IDS )
 	} );
 	return {
 		...sites,
-		isPending: supported && ( isPending || sites.isPending ),
+		isPending: isPending || sites.isPending,
 		signedIn: isPending ? undefined : connected.length > 0,
 	};
 }
 
 export async function fetchWorkspaceLiveSites( queryClient: QueryClient, connector: Connector ) {
-	if ( ! connector.capabilities.remoteChats ) return NO_SITES;
 	const [ user, settings ] = await Promise.all( [
 		queryClient
 			.fetchQuery( {

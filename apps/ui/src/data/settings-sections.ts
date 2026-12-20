@@ -796,7 +796,6 @@ export interface SectionCapabilities {
 	globalSkills?: boolean;
 	// The host saves and restores sites' checkpoints.
 	checkpoints?: boolean;
-	sessionConfirmations?: boolean;
 	chatArchivePreference?: boolean;
 	followUpPreference?: boolean;
 }
@@ -810,7 +809,6 @@ export function getSections(
 		loopbackSignIn = true,
 		globalSkills = true,
 		checkpoints = true,
-		sessionConfirmations = true,
 		chatArchivePreference = true,
 		followUpPreference = true,
 	}: SectionCapabilities = {}
@@ -822,7 +820,6 @@ export function getSections(
 		loopbackSignIn &&
 		globalSkills &&
 		checkpoints &&
-		sessionConfirmations &&
 		followUpPreference &&
 		chatArchivePreference
 	) {
@@ -832,7 +829,6 @@ export function getSections(
 		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) &&
 		( globalSkills || id !== 'skills' ) &&
 		( checkpoints || ! CHECKPOINT_IDS.has( id ) ) &&
-		( sessionConfirmations || id !== 'site-confirmations' ) &&
 		( followUpPreference || id !== 'follow-up-behavior' ) &&
 		( chatArchivePreference || id !== 'confirm-chat-archive' );
 	return sections

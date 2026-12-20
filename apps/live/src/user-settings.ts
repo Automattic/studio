@@ -15,7 +15,6 @@ import {
 	withSidebarSectionSorts,
 	type SidebarSection,
 	type SidebarSectionChange,
-	type SidebarSectionEdit,
 	type SidebarSiteNameChange,
 } from '@studio/common/lib/user-settings/sidebar-sections';
 import { __ } from '@wordpress/i18n';
@@ -143,7 +142,6 @@ interface StoredPreferences {
 	pinnedModelEfforts?: Record< string, string >;
 	sidebarPins?: string[];
 	sidebarSections?: SidebarSection[];
-	sidebarLiveSections?: SidebarSection[];
 	sidebarSiteOrder?: string[];
 	sidebarSiteSort?: SidebarSiteSort;
 	sidebarChatSort?: SidebarChatSort;
@@ -152,7 +150,6 @@ interface StoredPreferences {
 
 export interface PreferencesChange {
 	sidebarSectionChange?: SidebarSectionChange;
-	sidebarLiveSectionChange?: SidebarSectionEdit;
 	sidebarPinToAdd?: string;
 	sidebarSiteNameChange?: SidebarSiteNameChange;
 	pinnedModelChange?: PinnedModelChange;
@@ -195,7 +192,6 @@ export async function updatePreferences< T extends StoredPreferences >(
 	}
 	const {
 		sidebarSectionChange,
-		sidebarLiveSectionChange,
 		sidebarPinToAdd,
 		pinnedModelChange,
 		pinnedEffortChange,
@@ -218,15 +214,6 @@ export async function updatePreferences< T extends StoredPreferences >(
 		next.sidebarPins = [ ...new Set( [ ...( next.sidebarPins ?? [] ), sidebarPinToAdd ] ) ];
 	}
 	const pins = next.sidebarPins ?? [];
-	if ( sidebarLiveSectionChange ) {
-		const result = applySidebarSectionChange(
-			next.sidebarLiveSections ?? [],
-			pins,
-			sidebarLiveSectionChange
-		);
-		next.sidebarLiveSections = result.sidebarSections;
-		next.sidebarPins = result.sidebarPins;
-	}
 	const sections = next.sidebarSections ?? [];
 	if ( sidebarSectionChange?.type === 'reorderChats' ) {
 		Object.assign(

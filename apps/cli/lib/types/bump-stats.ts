@@ -20,7 +20,6 @@ export enum StatsGroup {
 
 export enum StatsMetric {
 	SUCCESS = 'success',
-	FAILURE = 'failure',
 	// Platforms
 	DARWIN = 'darwin',
 	LINUX = 'linux',

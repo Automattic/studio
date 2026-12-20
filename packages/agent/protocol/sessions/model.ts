@@ -51,7 +51,7 @@ export function readRecordedSessionModel( entries: SessionEntry[] ): AiModelId |
 }
 
 /** `readRecordedSessionModel` with a fallback for sessions without one. */
-export function resolveSessionModel(
+function resolveSessionModel(
 	entries: SessionEntry[],
 	defaultModel: AiModelId = getDefaultAiModel( DEFAULT_PROVIDER_ID )
 ): AiModelId {

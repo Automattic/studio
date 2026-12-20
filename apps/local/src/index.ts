@@ -45,10 +45,7 @@ import {
 	createSiteSkill,
 	getSiteAgentFiles,
 	getSiteSkillDetails,
-	getSkillsStatusForAllSites,
-	installSkillToAllSites,
 	removeSiteAgentFile,
-	removeSkillFromAllSites,
 	setSiteAgentFileEnabled,
 	updateSiteSkill,
 	type SiteAgentFileKind,
@@ -2747,26 +2744,10 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	// --- Skills ---------------------------------------------------------------
-	api.get(
-		'/skills',
-		asyncHandler( async ( _req: Request, res: Response ) => {
-			res.json( await getSkillsStatusForAllSites() );
-		} )
-	);
-
+	// --- A site's skills and instruction files ---------------------------------
 	// Bundled next to the CLI entry, as the desktop app finds them.
 	const bundledSkillsPath = path.join( path.dirname( cliBinary ), 'wp-files', 'skills' );
 
-	api.post(
-		'/skills/:id',
-		asyncHandler( async ( req: Request, res: Response ) => {
-			await installSkillToAllSites( bundledSkillsPath, req.params.id );
-			res.sendStatus( 204 );
-		} )
-	);
-
-	// --- A site's skills and instruction files ---------------------------------
 	const readAgentFileRequest = async ( req: Request, res: Response ) => {
 		const kind = req.params.kind;
 		const sitePath = await readSitePath( req.params.id );
@@ -2912,14 +2893,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					id: await updateSiteSkill( sitePath, req.params.skillId, draft, RESERVED_SKILL_NAMES ),
 				} );
 			}
-		} )
-	);
-
-	api.delete(
-		'/skills/:id',
-		asyncHandler( async ( req: Request, res: Response ) => {
-			await removeSkillFromAllSites( req.params.id );
-			res.sendStatus( 204 );
 		} )
 	);
 

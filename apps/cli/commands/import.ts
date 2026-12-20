@@ -79,9 +79,6 @@ function forwardImportEvents(
 	emitter.on( ValidatorEvents.IMPORT_VALIDATION_COMPLETE, () => {
 		send( [ ValidatorEvents.IMPORT_VALIDATION_COMPLETE, undefined ] );
 	} );
-	emitter.on( ValidatorEvents.IMPORT_VALIDATION_ERROR, ( error ) => {
-		send( [ ValidatorEvents.IMPORT_VALIDATION_ERROR, error ] );
-	} );
 	emitter.on( BackupExtractEvents.BACKUP_EXTRACT_START, () => {
 		send( [ BackupExtractEvents.BACKUP_EXTRACT_START, undefined ] );
 	} );
@@ -156,13 +153,6 @@ export function handleImportEvents(
 
 	emitter.on( ValidatorEvents.IMPORT_VALIDATION_COMPLETE, () => {
 		logger.reportSuccess( __( 'Backup validated' ) );
-	} );
-
-	emitter.on( ValidatorEvents.IMPORT_VALIDATION_ERROR, ( error ) => {
-		throw new LoggerError(
-			__( 'Backup validation failed' ),
-			error instanceof Error ? error : undefined
-		);
 	} );
 
 	emitter.on( BackupExtractEvents.BACKUP_EXTRACT_START, () => {

@@ -184,29 +184,6 @@ it( 'sorts each section independently and scopes search to its members', async (
 	expect( await screen.findByRole( 'option', { name: 'Birch' } ) ).toBeVisible();
 } );
 
-it( 'keeps shared sorting on servers without section sorting', async () => {
-	const connector = createFakeConnector( {
-		sites,
-		preferences: {
-			sidebarSiteSort: 'status',
-			sidebarSections: [
-				{ id: 'clients', name: 'Clients', siteIds: [ 'a', 'b' ], siteSort: 'name' },
-			],
-		},
-	} );
-	connector.capabilities.sidebarSectionSort = false;
-	renderApp( { connector, path: '/sites/a' } );
-	const clients = within( await screen.findByRole( 'group', { name: 'Clients' } ) );
-	expect(
-		clients
-			.getAllByRole( 'button', { name: /^(Alpha|Beta)$/ } )
-			.map( ( button ) => button.textContent )
-	).toEqual( [ 'Beta', 'Alpha' ] );
-	fireEvent.click( clients.getByRole( 'button', { name: 'Options for Clients' } ) );
-	expect( await screen.findByRole( 'menuitem', { name: 'Filter by' } ) ).toBeVisible();
-	expect( screen.queryByRole( 'menuitem', { name: 'Sort sites by' } ) ).not.toBeInTheDocument();
-} );
-
 it.each( [
 	[ 'ltr', 'ArrowRight' ],
 	[ 'rtl', 'ArrowLeft' ],
@@ -431,7 +408,6 @@ it.each( [ 'Settings', 'Command palette' ] )(
 	'clears the current filter and temporary sort through Reset interface in %s',
 	async ( entry ) => {
 		const connector = createFakeConnector( { sites: [ ...sites, ...extraSites( 'Local', 3 ) ] } );
-		connector.capabilities.sidebarSiteOrder = false;
 		const { history } = renderApp( { connector, path: '/sites/a' } );
 		const group = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
 		const options = () => group.getByRole( 'button', { name: 'Site list options' } );

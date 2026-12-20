@@ -47,7 +47,7 @@ interface AgentRun {
 
 // Everything a run produces for the UI. The host maps it to its transport
 // (desktop → the `ai-agent-event` IPC channel; server → the SSE `agent` channel).
-export type RunManagerOutput = { kind: 'agent'; runId: string; event: AgentRunEvent };
+type RunManagerOutput = { kind: 'agent'; runId: string; event: AgentRunEvent };
 
 export interface AgentRunManagerConfig {
 	// Absolute path to the CLI entry to fork (e.g. `.../cli/main.mjs`).
@@ -64,7 +64,7 @@ export interface AgentRunManagerConfig {
 	getTracksOrigin?: () => string;
 }
 
-export interface StartAgentRunOptions {
+interface StartAgentRunOptions {
 	reply?: ReplyReference;
 	turnId?: string;
 	sessionId: string;

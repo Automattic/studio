@@ -168,9 +168,6 @@
 	font-weight: var( --font-weight-semibold );
 }
 
-.h1 {
-	font-size: var( --text-lg );
-}
 .h2 {
 	font-size: var( --text-base );
 }

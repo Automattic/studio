@@ -1,9 +1,7 @@
 import path from 'path';
 import { DEFAULT_PHP_VERSION } from '@studio/common/constants';
-import { createDeployIgnoreFilter } from '@studio/common/lib/deploy-ignore';
 import { ExportEvents, ExportIpcEvent } from '@studio/common/lib/import-export-events';
 import { getSiteTracksProps } from '@studio/common/lib/site-tracks';
-import { SYNC_IGNORE_DEFAULTS } from '@studio/common/lib/sync/constants';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
@@ -53,12 +51,6 @@ function handleExportIpc( emitter: ImportExportEventEmitter ) {
 	} );
 	emitter.on( ExportEvents.BACKUP_CREATE_COMPLETE, () => {
 		sendIpcEvent( [ ExportEvents.BACKUP_CREATE_COMPLETE, undefined ] );
-	} );
-	emitter.on( ExportEvents.CONFIG_EXPORT_START, () => {
-		sendIpcEvent( [ ExportEvents.CONFIG_EXPORT_START, undefined ] );
-	} );
-	emitter.on( ExportEvents.CONFIG_EXPORT_COMPLETE, () => {
-		sendIpcEvent( [ ExportEvents.CONFIG_EXPORT_COMPLETE, undefined ] );
 	} );
 	emitter.on( ExportEvents.EXPORT_COMPLETE, () => {
 		sendIpcEvent( [ ExportEvents.EXPORT_COMPLETE, undefined ] );
@@ -110,14 +102,6 @@ export function handleExportEvents(
 		logger.reportSuccess( __( 'Backup file created' ) );
 	} );
 
-	emitter.on( ExportEvents.CONFIG_EXPORT_START, () => {
-		logger.reportStart( LoggerAction.EXPORT_CONFIG, __( 'Exporting configuration…' ) );
-	} );
-
-	emitter.on( ExportEvents.CONFIG_EXPORT_COMPLETE, () => {
-		logger.reportSuccess( __( 'Configuration exported' ) );
-	} );
-
 	emitter.on( ExportEvents.EXPORT_COMPLETE, () => {
 		logger.reportSuccess( __( 'Site exported successfully' ) );
 	} );
@@ -130,23 +114,10 @@ export async function runCommand(
 	siteFolder: string,
 	exportPath: string,
 	mode: ExportMode = 'full',
-	splitDbDumpByTable = false,
-	includeOnlyPaths?: string[],
-	applyDeployIgnore = false,
-	suppressTracksEvent = false,
 	logger: Logger< LoggerAction > = defaultLogger
 ): Promise< void > {
 	return withSiteOperation( siteFolder, 'export', () =>
-		exportSite(
-			siteFolder,
-			exportPath,
-			mode,
-			splitDbDumpByTable,
-			includeOnlyPaths,
-			applyDeployIgnore,
-			suppressTracksEvent,
-			logger
-		)
+		exportSite( siteFolder, exportPath, mode, logger )
 	);
 }
 
@@ -154,10 +125,6 @@ async function exportSite(
 	siteFolder: string,
 	exportPath: string,
 	mode: ExportMode,
-	splitDbDumpByTable: boolean,
-	includeOnlyPaths: string[] | undefined,
-	applyDeployIgnore: boolean,
-	suppressTracksEvent: boolean,
 	logger: Logger< LoggerAction >
 ): Promise< void > {
 	const startedAt = Date.now();
@@ -189,18 +156,11 @@ async function exportSite(
 				includes.database = false;
 			}
 
-			const ignoreFilter = applyDeployIgnore
-				? await createDeployIgnoreFilter( site.path, SYNC_IGNORE_DEFAULTS )
-				: undefined;
-
 			const exporter = await getExporter( {
 				site,
 				backupFile: exportPath,
 				phpVersion: DEFAULT_PHP_VERSION,
 				includes,
-				splitDatabaseDumpByTable: splitDbDumpByTable,
-				specificSelectionPaths: includeOnlyPaths,
-				ignoreFilter,
 			} );
 
 			if ( ! exporter ) {
@@ -221,22 +181,18 @@ async function exportSite(
 
 		logger.reportSuccess( sprintf( __( '%s successfully exported' ), exportPath ) );
 
-		if ( ! suppressTracksEvent ) {
-			await recordSiteExportEvent( siteFolder, {
-				success: true,
-				export_type: mode,
-				time_ms: Date.now() - startedAt,
-			} );
-		}
+		await recordSiteExportEvent( siteFolder, {
+			success: true,
+			export_type: mode,
+			time_ms: Date.now() - startedAt,
+		} );
 	} catch ( error ) {
-		if ( ! suppressTracksEvent ) {
-			await recordSiteExportEvent( siteFolder, {
-				success: false,
-				export_type: mode,
-				failure_reason: classifyExportFailure( error ),
-				time_ms: Date.now() - startedAt,
-			} );
-		}
+		await recordSiteExportEvent( siteFolder, {
+			success: false,
+			export_type: mode,
+			failure_reason: classifyExportFailure( error ),
+			time_ms: Date.now() - startedAt,
+		} );
 		throw error;
 	} finally {
 		await disconnectFromDaemon();
@@ -304,15 +260,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 			);
 		}
 
-		await runCommand(
-			argv.path,
-			exportFile,
-			argv.mode,
-			argv.splitDbDumpByTable,
-			argv.includeOnly,
-			argv.applyDeployIgnore,
-			argv.suppressTracksEvent
-		);
+		await runCommand( argv.path, exportFile, argv.mode );
 	} catch ( error ) {
 		if ( error instanceof LoggerError ) {
 			defaultLogger.reportError( error );

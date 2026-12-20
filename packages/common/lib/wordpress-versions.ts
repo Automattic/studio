@@ -43,7 +43,7 @@ function extractShortName( version: string ): string {
 	return match ? match[ 1 ] : version;
 }
 
-export function generateVersionLabel(
+function generateVersionLabel(
 	version: string,
 	shortName: string,
 	duplicateCount: number

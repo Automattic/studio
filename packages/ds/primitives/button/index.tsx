@@ -158,10 +158,10 @@ export function ToolbarButton( { className, ...props }: ButtonProps ) {
 
 type Shortcut = { displayShortcut: string; ariaKeyShortcut: string };
 
-type IconButtonProps = Omit< ButtonProps, 'size' | 'layout' > & {
+type IconButtonProps = Omit< ButtonProps, 'size' | 'layout' | 'aria-label' | 'aria-labelledby' > & {
 	size?: 'compact' | 'sm';
 	icon: ReactNode;
-	/** The accessible name, also shown in the tooltip. */
+	/** The accessible name and default tooltip text. */
 	label: string;
 	shortcut?: Shortcut;
 	tooltip?: boolean;
@@ -170,7 +170,7 @@ type IconButtonProps = Omit< ButtonProps, 'size' | 'layout' > & {
 	tooltipSide?: ComponentProps< typeof TooltipContent >[ 'side' ];
 };
 
-/** An icon-only Button, named by a tooltip. */
+/** An icon-only Button with a stable accessible name, even while its tooltip changes. */
 export function IconButton( {
 	icon,
 	label,
@@ -188,10 +188,11 @@ export function IconButton( {
 		<Button
 			variant={ variant }
 			data-icon-button={ size ?? '' }
-			aria-label={ label }
 			aria-keyshortcuts={ shortcut?.ariaKeyShortcut }
 			focusableWhenDisabled
 			{ ...props }
+			aria-labelledby={ undefined }
+			aria-label={ label }
 		>
 			{ icon }
 			{ children }

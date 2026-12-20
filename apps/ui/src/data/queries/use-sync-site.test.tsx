@@ -25,6 +25,7 @@ import { createTestQueryClient } from '@/test/render';
 import { ConnectorProvider } from '@/data/core';
 import { subscribeHeaderPanelRequest } from '@/data/use-open-header-panel';
 import { PanelCommandContext } from '@/data/use-panel-command';
+import { usePublishPreviewSite } from './use-preview-site';
 import {
 	usePullSite,
 	usePushSite,

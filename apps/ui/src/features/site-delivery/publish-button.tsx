@@ -1352,7 +1352,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 				( preview.canCancel ? (
 					<p className={ styles.previewExpiry }>
 						<Button variant="inline-accent" size="inline" onClick={ preview.cancelPreview }>
-							{ preview.waitingForImport ? __( 'Stop waiting' ) : __( 'Cancel' ) }
+							{ preview.waitingForImport ? __( 'Dismiss' ) : __( 'Cancel' ) }
 						</Button>
 					</p>
 				) : (

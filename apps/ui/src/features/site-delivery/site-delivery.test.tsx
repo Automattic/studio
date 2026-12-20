@@ -1764,7 +1764,7 @@ it.each( [ false, true ] )(
 					action: 'ready',
 				} )
 			);
-			expect( cancel ).toHaveAccessibleName( 'Stop waiting' );
+			expect( cancel ).toHaveAccessibleName( 'Dismiss' );
 		}
 		await actions.click( cancel );
 		await waitFor( () =>

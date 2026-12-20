@@ -152,7 +152,7 @@ export function useSettleSync() {
 							: previous.remoteSiteId === remoteSiteId )
 							? visibleNotice?.action
 							: undefined ) ?? {
-							label: waitingForImport ? __( 'Stop waiting' ) : __( 'Cancel' ),
+							label: waitingForImport ? __( 'Dismiss' ) : __( 'Cancel' ),
 							dismissOnSuccess: false,
 							onClick: () => {
 								const latest = getSyncActivity( siteId );

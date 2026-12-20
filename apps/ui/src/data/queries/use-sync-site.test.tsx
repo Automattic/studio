@@ -399,7 +399,7 @@ describe( 'cancelling a live sync', () => {
 		);
 	}
 
-	it( 'cancels an in-progress preview update from the notice', async () => {
+	it( 'dismisses the wait for a preview rebuild from the notice', async () => {
 		function PreviewHarness() {
 			const publish = usePublishPreviewSite();
 			return (
@@ -435,7 +435,7 @@ describe( 'cancelling a live sync', () => {
 		await waitFor( () =>
 			expect(
 				getVisibleToasts().find( ( notice ) => notice.id === 'preview-site-1' )?.action?.label
-			).toBe( 'Stop waiting' )
+			).toBe( 'Dismiss' )
 		);
 		await getVisibleToasts()
 			.find( ( notice ) => notice.id === 'preview-site-1' )!

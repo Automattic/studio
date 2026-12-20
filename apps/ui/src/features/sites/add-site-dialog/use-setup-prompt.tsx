@@ -244,7 +244,13 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 					{ notice.action && (
 						<>
 							{ ' ' }
-							<Button variant="inline-link" size="inline" onClick={ notice.action.onClick }>
+							<Button
+								variant="inline-link"
+								size="inline"
+								loading={ notice.action.loading }
+								loadingMode="replace"
+								onClick={ notice.action.onClick }
+							>
 								{ notice.action.label }
 							</Button>
 						</>

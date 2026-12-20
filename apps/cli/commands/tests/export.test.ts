@@ -14,10 +14,6 @@ import { runCommand } from '../export';
 import { registerCommand } from '../export.command';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
-vi.mock( '@studio/common/lib/deploy-ignore', () => ( {
-	createDeployIgnoreFilter: vi.fn().mockResolvedValue( { ignores: vi.fn() } ),
-} ) );
-
 function getYargsArgvMock() {
 	return yargs().option( 'path', {
 		type: 'string',
@@ -111,16 +107,6 @@ describe( 'CLI: studio export', () => {
 			testSitePath,
 			'export',
 			expect.any( Function )
-		);
-	} );
-
-	it( 'applies deploy-ignore filter when applyDeployIgnore is set', async () => {
-		await runCommand( testSitePath, testExportPath, 'full', false, undefined, true );
-
-		expect( getExporter ).toHaveBeenCalledWith(
-			expect.objectContaining( {
-				ignoreFilter: expect.objectContaining( { ignores: expect.any( Function ) } ),
-			} )
 		);
 	} );
 

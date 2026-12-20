@@ -104,7 +104,7 @@ export enum SNAPSHOT_EVENTS {
 	DELETED_ALL = 'snapshot-deleted-all',
 }
 
-export const siteEventSchema = z.object( {
+const siteEventSchema = z.object( {
 	event: z.enum( SITE_EVENTS ),
 	siteId: z.string(),
 	site: siteDetailsSchema.optional(),
@@ -113,7 +113,7 @@ export const siteEventSchema = z.object( {
 
 export type SiteEvent = z.infer< typeof siteEventSchema >;
 
-export const snapshotEventSchema = z.union( [
+const snapshotEventSchema = z.union( [
 	z.object( {
 		event: z.literal( SNAPSHOT_EVENTS.DELETED_ALL ),
 	} ),
@@ -126,7 +126,7 @@ export const snapshotEventSchema = z.union( [
 
 export type SnapshotEvent = z.infer< typeof snapshotEventSchema >;
 
-export const authEventSchema = z.object( {
+const authEventSchema = z.object( {
 	event: z.enum( AUTH_EVENTS ),
 	token: authTokenSchema.optional(),
 } );

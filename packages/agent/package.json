@@ -13,7 +13,6 @@
 		"./node/local-media": "./node/local-media.ts",
 		"./node/run-manager": "./node/run-manager.ts",
 		"./node/sessions/manage": "./node/sessions/manage.ts",
-		"./node/sessions/placement": "./node/sessions/placement.ts",
 		"./node/sessions/root-migration": "./node/sessions/root-migration.ts",
 		"./node/sessions/store": "./node/sessions/store.ts"
 	},

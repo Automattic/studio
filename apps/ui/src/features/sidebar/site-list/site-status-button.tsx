@@ -67,7 +67,6 @@ export function SiteStatusButton( {
 						<SidebarIconButton
 							icon={ <EllipsisVerticalIcon /> }
 							label={ sprintf( __( 'Actions for %s' ), siteName ) }
-							tooltipLabel={ __( 'Site menu' ) }
 							data-state="running"
 							{ ...actions.shortcuts }
 						/>

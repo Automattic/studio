@@ -112,9 +112,11 @@ describe.skipIf( process.platform === 'win32' )( 'pushing over SSH', () => {
 		expect( existsSync( path.join( content, 'object-cache.php' ) ) ).toBe( false );
 
 		expect( readFileSync( path.join( server.dir, 'imported.sql' ), 'utf8' ) ).toBe(
-			'CREATE TABLE `studio_new_bp_xprofile_options` (\n  `id` int\n);\n' +
+			"SET @STUDIO_TIME_ZONE=@@TIME_ZONE, TIME_ZONE='+00:00';\n" +
+				'CREATE TABLE `studio_new_bp_xprofile_options` (\n  `id` int\n);\n' +
 				'INSERT INTO `studio_new_options` VALUES (1);\n' +
-				"INSERT INTO `studio_new_posts` VALUES ('INSERT INTO `wp_x`');\n"
+				"INSERT INTO `studio_new_posts` VALUES ('INSERT INTO `wp_x`');\n" +
+				'SET TIME_ZONE=@STUDIO_TIME_ZONE;\n'
 		);
 
 		const run = readdirSync( path.join( server.dir, '.studio-sync' ) ).find( ( name ) =>

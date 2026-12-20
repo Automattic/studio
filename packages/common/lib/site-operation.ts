@@ -13,7 +13,7 @@ import { z } from 'zod';
  * broken until repaired), whereas an operation is transient and reclaimed as
  * soon as its owning process dies.
  */
-export const SITE_OPERATIONS = [
+const SITE_OPERATIONS = [
 	'start',
 	'stop',
 	'delete',

@@ -91,7 +91,6 @@ export function DialogDismissButton( {
 export function DialogContent( {
 	className,
 	children,
-	showCloseButton: _showCloseButton,
 	layout = 'default',
 	backdrop = 'dimmed',
 	backdropMotion = 'none',
@@ -99,8 +98,6 @@ export function DialogContent( {
 	motion = 'default',
 	...props
 }: ComponentProps< typeof BaseDialog.Popup > & {
-	/** @deprecated Custom headers such as the onboarding guide supply their own close button. */
-	showCloseButton?: false;
 	layout?: Layout;
 	backdrop?: 'dimmed' | 'transparent' | 'solid';
 	backdropMotion?: 'none' | 'fade';

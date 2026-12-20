@@ -20,16 +20,3 @@ export function presentRemoteSites( remoteSites: SyncSite[] ): PresentedRemoteSi
 		return { site, group };
 	} );
 }
-
-export function searchRemoteSites(
-	sites: PresentedRemoteSite[],
-	query: string
-): PresentedRemoteSite[] {
-	const needle = query.trim().toLowerCase();
-	if ( ! needle ) return sites;
-	return sites.filter( ( { site } ) =>
-		[ site.name, site.url, site.isPressable ? 'Pressable' : 'WordPress.com', site.environmentType ]
-			.filter( Boolean )
-			.some( ( value ) => value?.toLowerCase().includes( needle ) )
-	);
-}

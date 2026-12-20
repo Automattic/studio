@@ -42,7 +42,7 @@ export interface IpcEvents {
 	'toggle-sidebar': [ void ];
 	'toggle-panel': [ void ];
 	'set-workspace-layout': [ WorkspaceLayout ];
-	'user-settings': [ { tabName?: string; settingId?: string } ];
+	'user-settings': [ { settingId?: string } ];
 	'window-fullscreen-change': [ boolean ];
 	'ai-agent-event': [ AgentRunEvent ];
 	'app-update-status': [ AppUpdateStatus ];

@@ -193,10 +193,13 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 
 		it( 'says so when the server has no PHP', async () => {
 			rmSync( path.join( server.dir, 'php' ) );
-			vi.stubEnv( 'PATH', `${ server.dir }${ path.delimiter }/usr/bin${ path.delimiter }/bin` );
+			// Look for PHP only in the fake server's home, without changing PATH for its shell.
+			const noPhpSite = { ...site(), php: '"$HOME/php"' };
 			await expect(
-				withSsh( site(), ( ssh ) => uploadWpCli( ssh, site() ) )
-			).rejects.toMatchObject( { code: 'ssh_php' } );
+				withSsh( noPhpSite, ( ssh ) => uploadWpCli( ssh, noPhpSite ) )
+			).rejects.toMatchObject( {
+				code: 'ssh_php',
+			} );
 		} );
 	}
 );

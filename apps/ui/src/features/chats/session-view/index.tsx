@@ -160,10 +160,10 @@ function SessionViewContent( {
 	const siteAgent = sessionId ? recordedSiteAgent : resolveDraftSiteAgent( agents, draft );
 	const canChooseAgent = ! sessionId && ! draft.sessionId;
 	const changeSiteModel =
-		sessionId && siteAgent && connector.setSessionSiteAgentModel
+		sessionId && siteAgent
 			? async ( model: string ) => {
 					try {
-						await connector.setSessionSiteAgentModel?.( sessionId, model );
+						await connector.setSessionSiteAgentModel( sessionId, model );
 						await queryClient.invalidateQueries( {
 							queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ],
 						} );
@@ -345,14 +345,14 @@ function SessionViewContent( {
 		() =>
 			watchComposerTextQuote( ( text, reply ) => {
 				if ( reply ) {
-					if ( reply.sessionId !== sessionId || ! connector.capabilities.messageReplies ) return;
+					if ( reply.sessionId !== sessionId ) return;
 					setArmedFreeFormQuestion( null );
 					composerRef.current?.setReply( reply );
 					return;
 				}
 				composerRef.current?.appendDraft( formatComposerTextQuote( text ) );
 			} ),
-		[ sessionId, connector ]
+		[ sessionId ]
 	);
 	const chooseFreeFormAnswer = useCallback(
 		( question: string ) => {
@@ -620,10 +620,9 @@ function SessionViewContent( {
 			if ( ! note || ! hasAnnotationContent( note ) ) return;
 			try {
 				const { prompt, options } = annotationSubmission( '', [], [ note ], image );
-				const reply =
-					image.entryId && connector.capabilities.messageReplies
-						? { sessionId, entryId: image.entryId, excerpt: __( 'Sent an image' ) }
-						: undefined;
+				const reply = image.entryId
+					? { sessionId, entryId: image.entryId, excerpt: __( 'Sent an image' ) }
+					: undefined;
 				return sendWithAutoStart( prompt, { ...options, reply } )
 					.then( () => removeAnnotations( scope, [ note.id ] ) )
 					.catch( () => undefined );
@@ -633,7 +632,7 @@ function SessionViewContent( {
 				} );
 			}
 		} );
-	}, [ gallery, sessionId, sendWithAutoStart, connector.capabilities.messageReplies ] );
+	}, [ gallery, sessionId, sendWithAutoStart ] );
 
 	// Notes sent from the preview land in the composer, then go out with its
 	// draft, or alone when they were sent directly. Direct sends join the queue
@@ -948,9 +947,7 @@ function SessionViewContent( {
 						queuedPrompts={ queuedPrompts }
 						pendingSteers={ pendingSteers }
 						sendingPrompt={ sendingPrompt }
-						onQuestionReply={
-							connector.capabilities.messageReplies && isChatReady ? replyToQuestion : undefined
-						}
+						onQuestionReply={ isChatReady ? replyToQuestion : undefined }
 						branchTitle={ branchSource?.title || branchSource?.firstPrompt }
 						onOpenChat={ switchSession }
 						onStartChat={ startOfferedChat }
@@ -981,7 +978,7 @@ function SessionViewContent( {
 								: undefined
 						}
 						onOpenReply={ openMessage }
-						onReply={ connector.capabilities.messageReplies ? replyToMessage : undefined }
+						onReply={ replyToMessage }
 					/>
 				) : null }
 			</div>

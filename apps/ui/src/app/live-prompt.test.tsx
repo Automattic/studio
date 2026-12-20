@@ -365,7 +365,7 @@ describe( 'Live preview links', () => {
 		const connector = createFakeConnector(
 			{ user: TEST_USER },
 			{
-				capabilities: { localMachine: false, remoteChats: true },
+				capabilities: { localMachine: false },
 				createLiveSite: async () => 'wpcom:7',
 				listAccountSites: async ( provider ) =>
 					provider === 'wpcom'

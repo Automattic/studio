@@ -1,8 +1,6 @@
 import {
 	resolveSupportedPhpVersion,
 	getConfiguredPhpBinaryPackageId,
-	getConfiguredPhpBinaryPackageVersion,
-	getConfiguredPhpBinaryVersion,
 	getPhpBinaryDownloadInfo,
 } from '@studio/common/lib/php-binary-metadata';
 import fs from 'node:fs';
@@ -20,9 +18,7 @@ describe( 'getPhpBinaryDownloadInfo', () => {
 	it( 'uses checked-in CDN metadata for a matching URL and SHA', () => {
 		expect( getPhpBinaryDownloadInfo( '8.4', 'darwin', 'arm64' ) ).toEqual(
 			expect.objectContaining( {
-				patchVersion: getConfiguredPhpBinaryVersion( '8.4' ),
 				packageId: getConfiguredPhpBinaryPackageId( '8.4' ),
-				packageVersion: getConfiguredPhpBinaryPackageVersion( '8.4' ),
 				url: expect.stringContaining( '/downloads/wordpress-com-studio-php-cli/mac-silicon/' ),
 				sha: expect.stringMatching( /^[a-f0-9]{64}$/ ),
 			} )
@@ -32,9 +28,7 @@ describe( 'getPhpBinaryDownloadInfo', () => {
 	it( 'uses the Windows x64 CDN binary on Windows ARM64', () => {
 		expect( getPhpBinaryDownloadInfo( '8.4', 'win32', 'arm64' ) ).toEqual(
 			expect.objectContaining( {
-				patchVersion: getConfiguredPhpBinaryVersion( '8.4' ),
 				packageId: getConfiguredPhpBinaryPackageId( '8.4' ),
-				packageVersion: getConfiguredPhpBinaryPackageVersion( '8.4' ),
 				url: expect.stringContaining( '/downloads/wordpress-com-studio-php-cli/windows-x64/' ),
 				sha: expect.stringMatching( /^[a-f0-9]{64}$/ ),
 			} )

@@ -250,12 +250,10 @@ export function ModelPicker( {
 						<ModelProviderIcon provider={ item.provider } method={ item.method } />
 						<span className={ styles.modelLabel }>{ item.label }</span>
 						{ item.locked && (
-							<>
-								<span className={ styles.lockedReason } aria-hidden="true">
-									{ __( 'Needs credits' ) }
-								</span>
-								<TriangleAlertIcon data-icon="inline-end" className={ styles.lockedIcon } />
-							</>
+							<span data-icon="inline-end" className={ styles.lockedReason } aria-hidden="true">
+								{ __( 'Needs credits' ) }
+								<TriangleAlertIcon />
+							</span>
 						) }
 					</Menu.RadioItem>
 				);

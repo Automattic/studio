@@ -84,7 +84,8 @@ Use the same row styling for workspace sidebar items and vertical sidebar tabs. 
 
 ## Control feedback
 
-- A button, trigger, or menu item has one hit area. Its icon, chevron, selection check, and shortcut hint are part of that area. Use the parent control’s shared hover, pressed, and keyboard states. Keep passive elements free of their own hover fill, ring, motion, or pointer target. Mark trailing icons with `data-icon="inline-end"` to get the shared muted foreground, including on highlighted rows. Selection checks use foreground. Filled buttons derive their trailing icon color from the button’s own foreground and fill.
+- A button, trigger, or menu item has one hit area. Its icon, chevron, selection check, and shortcut hint are part of that area. Use the parent control’s shared hover, pressed, and keyboard states. Keep passive elements free of their own hover fill, ring, motion, or pointer target.
+- [Match an icon to its label](../icons/README.md#color) in every control state. Mark passive trailing indicators such as chevrons with `data-icon="inline-end"` to get the shared muted foreground, including on highlighted rows. Selection checks use foreground. Filled buttons derive their trailing icon color from the button’s own foreground and fill.
 - Give an affordance that runs its own action a separate control with an accessible name and its own hover and focus states. Place it beside the primary action in the DOM, as with Copy and Show password in an input group. Keep both actions reachable by keyboard and touch.
 
 ## Spacing and corners

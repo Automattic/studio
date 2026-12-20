@@ -280,16 +280,12 @@
 }
 
 .lockedReason {
+	display: flex;
+	align-items: center;
+	gap: inherit;
 	margin-inline-start: auto;
 	flex-shrink: 0;
-	color: var( --muted-foreground );
-	font-size: var( --text-xs );
 	white-space: nowrap;
-}
-
-.lockedIcon {
-	flex-shrink: 0;
-	color: var( --destructive );
 }
 
 .modelEmpty {

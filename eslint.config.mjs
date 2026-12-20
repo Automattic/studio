@@ -84,12 +84,10 @@ export default defineConfig(
 		},
 	},
 	{
-		// Tokens are defined in the theme. The onboarding illustrations and Wapuu World
-		// are artwork drawn with their own values, and the design system view renders
-		// a site's own type, colors and radii.
+		// Tokens are defined in the theme. Wapuu World is artwork drawn with its own
+		// values, and the design system view renders a site's own type, colors and radii.
 		files: [
 			'packages/ds/theme/**',
-			'apps/ui/src/features/onboarding/onboarding-guide/illustrations/**',
 			'apps/ui/src/features/settings/wapuu-world/**',
 			'apps/ui/src/features/sites/design-system-view/**',
 		],

@@ -54,16 +54,7 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 					</Badge>
 				) : null
 			}
-			icon={
-				<AppIcon
-					app={ app.id }
-					fallback={
-						<span className={ styles.appIconFallback }>
-							<PlugIcon />
-						</span>
-					}
-				/>
-			}
+			icon={ <AppIcon app={ app.id } fallback={ <PlugIcon /> } /> }
 			description={
 				<>
 					{ description }

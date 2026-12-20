@@ -6,7 +6,9 @@ Plugins that bring [WordPress Studio](https://wordpress.studio/) to agent apps.
   from Claude Code, from Cursor, from Grok Build, and from Google Antigravity.
 
 In WordPress Studio, open **Settings** → **Agents**. If your app shows **Installed**, skip the installation steps below.
-For ChatGPT, click **View plugin** and follow the prompts in [ChatGPT’s plugin directory](https://chatgpt.com/plugins/plugins_6ad3ad9e33f48191b7ee5f08bf3b6e7e?open_in_app).
+For ChatGPT or Cursor, click **View plugin** and finish installing in
+[ChatGPT’s plugin directory](https://chatgpt.com/plugins/plugins_6ad3ad9e33f48191b7ee5f08bf3b6e7e?open_in_app)
+or [Cursor’s marketplace](https://cursor.com/marketplace/wordpress/wp-studio).
 For other apps, click the button next to the app’s name.
 
 ## Install in Codex

@@ -40,6 +40,7 @@ import { getProviderUi } from '@studio/providers/ui';
 import { useConnector, type SiteDetails, type Snapshot, SyncSite } from '@/data/core';
 import { useAiSettings, useSpacefastConnection } from '@/data/queries/use-ai-settings';
 import { useAuthUser, useLogin } from '@/data/queries/use-auth-user';
+import { getLiveSiteDomain } from '@/data/queries/use-live-sites';
 import {
 	accountSitesQueryKey,
 	publishTargetQueryKey,
@@ -53,6 +54,7 @@ import { usePushSite, useSyncNoticeVisibility } from '@/data/queries/use-sync-si
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { SNAPSHOTS_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import { trackPreviewLink } from '@/data/preview-link-tracks';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSnapshotHostname, getSnapshotUrl } from '@/data/snapshot-url';
 import { useSiteSyncActivity } from '@/data/sync-activity';
 import { subscribeHeaderPanelRequest } from '@/data/use-open-header-panel';
@@ -552,7 +554,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 	const hasChanges = targets.targets.some( targets.hasChanges );
 	const upToDate = ! newDestination && targets.selectedStatus?.data?.localChanged === false;
 	const url = snapshot ? getSnapshotUrl( snapshot ) : remoteUrl;
-	const hostname = url ? new URL( url ).hostname : undefined;
+	const hostname = getLiveSiteDomain( { url } );
 	const publicDestination = snapshot ? selected!.provider : emptyDestination;
 	const publicDescriptor = getProviderSites( publicDestination );
 	const publicProviderLabel = getProvider( publicDestination ).label;
@@ -1601,7 +1603,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 								{ value: 'none', label: __( 'None' ) },
 								...liveSites.map( ( live ) => ( {
 									value: String( live.id ),
-									label: live.name || live.url,
+									label: getRemoteSiteName( live ),
 								} ) ),
 							] }
 							onValueChange={ ( value ) => setPreviewLiveSite( value ?? 'none' ) }
@@ -1615,9 +1617,9 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 									<SelectItem
 										key={ live.id }
 										value={ String( live.id ) }
-										description={ live.name ? new URL( live.url ).hostname : undefined }
+										description={ live.name ? getLiveSiteDomain( live ) : undefined }
 									>
-										{ live.name || live.url }
+										{ getRemoteSiteName( live ) }
 									</SelectItem>
 								) ) }
 							</SelectContent>

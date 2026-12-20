@@ -1,7 +1,9 @@
 import { ActionList, NotificationDot } from '@studio/ds';
 import { ChevronRightIcon } from '@studio/ds/icons';
+import { getProviderSites } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useRef, type ReactNode } from 'react';
+import { getLiveSiteDomain } from '@/data/queries/use-live-sites';
 import { getSnapshotHostname } from '@/data/snapshot-url';
 import { DestinationRow } from './destination-row';
 import { isNewDestination } from './new-destination';
@@ -36,8 +38,14 @@ export function DestinationChooser( {
 	const previews = targets.filter( ( target ) => target.snapshot );
 	const renderTarget = ( target: PublishTarget ) => {
 		const { remote, snapshot, provider } = target;
-		const hostname = snapshot ? getSnapshotHostname( snapshot ) : new URL( remote!.url ).hostname;
+		const hostname = snapshot ? getSnapshotHostname( snapshot ) : getLiveSiteDomain( remote! );
+		const description =
+			hostname ||
+			( remote && getProviderSites( provider ).issue?.( remote, 'push' )
+				? __( 'Unavailable' )
+				: undefined );
 		const live =
+			!! hostname &&
 			remote &&
 			! isNewDestination( remote ) &&
 			( !! remote.lastPushTimestamp || remote.launchStatus === 'launched' );
@@ -48,7 +56,7 @@ export function DestinationChooser( {
 					__( '%s · Live site' ),
 					hostname
 			  )
-			: hostname;
+			: description;
 		return (
 			<DestinationRow
 				key={ target.key }
@@ -61,7 +69,7 @@ export function DestinationChooser( {
 				labelAdornment={
 					changed ? <NotificationDot position="inline" tone="current" /> : undefined
 				}
-				description={ hostname !== target.label ? hostname : undefined }
+				description={ description !== target.label ? description : undefined }
 				data-site
 				aria-label={ target.label }
 				aria-description={
@@ -69,7 +77,7 @@ export function DestinationChooser( {
 						? sprintf(
 								/* translators: %s describes the destination. */
 								__( '%s · Local changes' ),
-								siteDescription
+								siteDescription || target.label
 						  )
 						: siteDescription
 				}

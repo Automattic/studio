@@ -18,9 +18,11 @@ import { getProviderSites, type RemoteSite, type SitesProviderId } from '@studio
 import { __, sprintf } from '@wordpress/i18n';
 import { useId, useRef, useState, type RefObject } from 'react';
 import { useAuthUser } from '@/data/queries/use-auth-user';
+import { getLiveSiteDomain } from '@/data/queries/use-live-sites';
 import { usePreviewStatus } from '@/data/queries/use-preview-status';
 import { useSnapshots } from '@/data/queries/use-snapshots';
 import { usePushSite, usePullSite } from '@/data/queries/use-sync-site';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { useTransferSelection, FilePicker } from '@/features/sync';
 import { PublishFilesDialog, PublishOptionsControl } from './publish-options-control';
@@ -168,6 +170,7 @@ export function LiveSiteAction( {
 				onClose={ () => setConfirmationView( 'review-files' ) }
 			/>
 		);
+	const address = getLiveSiteDomain( remote ) || getRemoteSiteName( remote );
 	if ( confirmation )
 		return (
 			<AlertDialog open onOpenChange={ ( open ) => ! open && onBack?.() }>
@@ -182,7 +185,7 @@ export function LiveSiteAction( {
 								/* translators: %s: live site's domain. */ confirmation === 'again'
 									? __( 'Publish to %s again?' )
 									: __( 'Publish to %s?' ),
-								new URL( remote.url ).hostname
+								address
 							) }
 						</DialogTitle>
 						<DialogDescription render={ <div /> }>
@@ -223,7 +226,6 @@ export function LiveSiteAction( {
 				{ publishMessage }
 			</div>
 		);
-	const hostname = new URL( remote.url ).hostname;
 	return (
 		<AlertDialog open onOpenChange={ ( open ) => ! open && onBack?.() }>
 			<DialogContent layout="compact" initialFocus={ cancel } finalFocus={ false }>
@@ -242,7 +244,7 @@ export function LiveSiteAction( {
 								__(
 									'This replaces the selected parts of your local site with what’s on %s. Any local changes in those parts will be lost.'
 								),
-								hostname
+								address
 							) }
 						</p>
 						{ descriptor.hasBackups &&

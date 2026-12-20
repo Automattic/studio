@@ -3703,6 +3703,27 @@ it.each( [
 	}
 );
 
+it.each( [ '', 'invalid url' ] )(
+	'lets you choose a live site when a deleted connection has URL %j',
+	async ( url ) => {
+		const deleted = { ...live, id: 43, name: '', url, syncSupport: 'deleted' as const };
+		const { user } = setup( {
+			getSnapshots: async () => [],
+			getSiteVisibility: async () => null,
+			getRemoteSites: async ( provider ) => ( provider === 'wpcom' ? [ deleted, live ] : [] ),
+		} );
+		const panel = await openShare();
+		expect( panel ).toHaveAccessibleName( 'Choose a site' );
+		const unavailable = within( panel ).getByRole( 'button', { name: url || 'WordPress site' } );
+		expect( unavailable ).toHaveAccessibleDescription( 'Unavailable' );
+		await user.click( unavailable );
+		expect( await within( panel ).findByText( /This website has been deleted/ ) ).toBeVisible();
+		await user.click( within( panel ).getByRole( 'button', { name: 'Back' } ) );
+		await user.click( within( panel ).getByRole( 'button', { name: 'Live' } ) );
+		expect( await within( panel ).findByRole( 'link', { name: 'Open lente.blog' } ) ).toBeVisible();
+	}
+);
+
 it( 'opens on Destination and keeps the Publish name when the provider changes', async () => {
 	const { user } = setup( {
 		getSnapshots: async () => [],

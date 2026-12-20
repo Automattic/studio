@@ -105,8 +105,12 @@ export async function openServerShell( start: StartShellSession ): Promise< Serv
 	let frame: { id: number; exitCode: number; out: number; err: number } | undefined;
 	let opened: ( () => void ) | undefined;
 	let failure: Error | undefined;
-	let closeSession: ( () => void ) | undefined = undefined;
-	let lastSentId = 0;
+	// Output can arrive before start returns the session handle.
+	let closeWhenStarted = false;
+	let closeSession = () => {
+		closeWhenStarted = true;
+	};
+	let nextId = 0;
 
 	const failShell = ( error: Error ) => {
 		if ( failure ) {
@@ -145,19 +149,17 @@ export async function openServerShell( start: StartShellSession ): Promise< Serv
 					}
 					continue;
 				}
-				const fields = line.split( /\s+/ ).map( Number );
+				const fields = line.split( ' ' ).map( Number );
 				const [ id, exitCode, out, err ] = fields;
 				// IDs are sent in order, including the kill commands that have no waiter.
 				if (
-					! /^-?\d+(?:\s+-?\d+){3}$/.test( line ) ||
+					! /^\d+ -?\d+ \d+ \d+$/.test( line ) ||
 					! fields.every( Number.isSafeInteger ) ||
 					id < 1 ||
-					id > lastSentId ||
-					out < 0 ||
-					err < 0
+					id > nextId
 				) {
 					failShell( new ServerShellGarbled() );
-					closeSession?.();
+					closeSession();
 					return;
 				}
 				frame = { id, exitCode, out, err };
@@ -183,14 +185,14 @@ export async function openServerShell( start: StartShellSession ): Promise< Serv
 
 	const starting = new Promise< void >( ( resolve ) => ( opened = resolve ) );
 	const session = await start( shellServer( ready ), { onOutput, onEnd } );
+	closeSession = () => session.close();
+	if ( closeWhenStarted ) {
+		closeSession();
+	}
 	await starting;
 	if ( failure ) {
-		if ( failure instanceof ServerShellGarbled ) {
-			session.close();
-		}
 		throw failure;
 	}
-	closeSession = () => session.close();
 	const send = ( id: number, script: string, stdin: Uint8Array = new Uint8Array( 0 ) ) =>
 		session.write(
 			encoder.encode(
@@ -208,7 +210,7 @@ export async function openServerShell( start: StartShellSession ): Promise< Serv
 						// Its place stays taken until the server says it ended.
 						waiting.set( id, { id, done: () => undefined, fail: () => undefined } );
 						send(
-							++lastSentId,
+							++nextId,
 							`pid=$(cat "$STUDIO_SHELL/${ id }.pid") && { pkill -P "$pid"; kill "$pid"; }`
 						);
 					}
@@ -221,7 +223,7 @@ export async function openServerShell( start: StartShellSession ): Promise< Serv
 					} else if ( signal?.aborted ) {
 						queue.shift()?.();
 					} else {
-						id = ++lastSentId;
+						id = ++nextId;
 						waiting.set( id, {
 							id,
 							done: ( result ) => ( settle(), resolve( result ) ),
@@ -230,10 +232,6 @@ export async function openServerShell( start: StartShellSession ): Promise< Serv
 						send( id, script, stdin );
 					}
 				};
-				if ( failure instanceof ServerShellGarbled ) {
-					reject( failure );
-					return;
-				}
 				if ( signal?.aborted ) {
 					reject( signal.reason );
 					return;

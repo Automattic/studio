@@ -1665,6 +1665,68 @@ it( 'keeps the preview update action and acknowledges the changes dot', async ()
 	expect( share.querySelector( '[data-pulse]' ) ).not.toBeInTheDocument();
 } );
 
+it.each( [ false, true ] )(
+	'cancels a preview update from Publish (remote edits: %s)',
+	async ( previewChanged ) => {
+		let finish!: () => void;
+		const connector = setup( {
+			listAccountSites: async () => [ pullablePreview( 123 ) ],
+			getPreviewStatus: async () => ( {
+				localSiteId: null,
+				localChanged: true,
+				previewChanged,
+			} ),
+			publishPreviewSite: async () => {
+				await new Promise< void >( ( resolve ) => {
+					finish = resolve;
+				} );
+				return { url: 'https://inline.example.com' };
+			},
+		} );
+		connector.getSnapshots.mockResolvedValue( [
+			{
+				atomicSiteId: 123,
+				localSiteId: connector.state.sites[ 0 ].id,
+				userId: TEST_USER.id,
+				date: Date.now(),
+				url: 'inline.example.com',
+			},
+		] );
+		const actions = userEvent.setup();
+		await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
+		await actions.click( await screen.findByRole( 'button', { name: /^Update…?$/ } ) );
+		if ( previewChanged )
+			await actions.click( await screen.findByRole( 'button', { name: 'Replace preview' } ) );
+		expect( await screen.findByRole( 'button', { name: 'Updating…' } ) ).toBeVisible();
+		const cancel = await screen.findByRole( 'button', { name: 'Cancel' } );
+		expect( screen.queryByRole( 'button', { name: 'Expires' } ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'group', { name: 'Preview actions' } ) ).not.toContainElement(
+			cancel
+		);
+		if ( previewChanged ) {
+			expect( screen.getByRole( 'button', { name: 'Pull from preview…' } ) ).toBeDisabled();
+			await act( () =>
+				applySyncActivity( connector.state.sites[ 0 ].id, {
+					kind: 'pending',
+					direction: 'preview',
+					hostname: 'inline.example.com',
+					action: 'ready',
+				} )
+			);
+			expect( cancel ).toHaveAccessibleName( 'Dismiss' );
+		}
+		await actions.click( cancel );
+		await waitFor( () =>
+			expect( connector.cancelSync ).toHaveBeenCalledWith(
+				connector.state.sites[ 0 ].id,
+				'preview'
+			)
+		);
+		await act( async () => finish() );
+		expect( await screen.findByRole( 'button', { name: 'Expires' } ) ).toBeVisible();
+	}
+);
+
 it( 'refreshes the primary address and launch state after checkout without publishing', async () => {
 	const remote = {
 		id: 42,

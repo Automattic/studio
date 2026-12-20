@@ -36,7 +36,8 @@ export const syncActivitySchema = z.discriminatedUnion( 'kind', [
 		progress: z.number().optional(),
 		// How far a push has got; gates cancelling it (`canCancelPush`).
 		phase: z.enum( PUSH_PHASES ).optional(),
-		// The CLI logger action behind a pull's message; gates cancelling it (`canCancelPull`).
+		// The CLI logger action behind a pull or preview message; gates cancelling it
+		// (`canCancelPull` / `canCancelPreview`).
 		action: z.string().optional(),
 		// The preview site a preview update is refreshing; absent while creating one.
 		hostname: z.string().optional(),

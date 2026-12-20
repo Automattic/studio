@@ -53,7 +53,11 @@ vi.mock( '@studio/common/lib/studio-referral', () => ( {
 		inviteUrl: 'https://wordpress.studio/invite/abc',
 	} ) ),
 } ) );
-vi.mock( 'cli/lib/sync-activity' );
+vi.mock( 'cli/lib/sync-activity', () => ( {
+	reportSyncActivity: vi.fn(),
+	onCancel: vi.fn( () => vi.fn() ),
+	exitOnCancel: vi.fn( () => vi.fn() ),
+} ) );
 vi.mock( 'cli/lib/edited-default-themes', () => ( {
 	findEditedDefaultThemes: vi.fn().mockResolvedValue( [] ),
 } ) );
@@ -218,7 +222,8 @@ describe( 'Preview Create Command', () => {
 					mockArchivePath,
 					{ name: 'Preview' },
 					{ originId: 'site-123', liveSiteId: expected },
-					expect.any( Function )
+					expect.any( Function ),
+					undefined
 				);
 			}
 		}
@@ -255,7 +260,8 @@ describe( 'Preview Create Command', () => {
 			mockArchivePath,
 			{ name: 'Test Site Preview 1' },
 			{ originId: 'site-123', liveSiteId: undefined },
-			expect.any( Function )
+			expect.any( Function ),
+			undefined
 		);
 		expect( saveSnapshotToConfig ).toHaveBeenCalledWith(
 			mockFolder,

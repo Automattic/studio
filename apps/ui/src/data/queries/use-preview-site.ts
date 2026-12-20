@@ -1,7 +1,11 @@
 import { useMutation } from '@tanstack/react-query';
 import { getAccountJourney, completeAccountJourney } from '@/data/account-analytics';
 import { useConnector } from '@/data/core';
-import { useSettleSync, useSettleFromMutation } from '@/data/queries/use-sync-site';
+import {
+	PUBLISH_PREVIEW_MUTATION_KEY,
+	useSettleSync,
+	useSettleFromMutation,
+} from '@/data/queries/use-sync-site';
 import { getSyncActivityRunId } from '@/data/sync-activity';
 
 type PublishPreviewVariables = {
@@ -17,6 +21,7 @@ export function usePublishPreviewSite() {
 	const settleFromMutation = useSettleFromMutation();
 	const recordActivity = useSettleSync();
 	return useMutation( {
+		mutationKey: PUBLISH_PREVIEW_MUTATION_KEY,
 		mutationFn: ( {
 			siteId,
 			existingHostname,

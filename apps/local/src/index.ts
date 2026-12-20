@@ -229,7 +229,6 @@ import {
 	deletePreviewSite,
 	fetchSnapshots,
 	getPreviewStatus,
-	publishPreviewSite,
 	renamePreviewSite,
 } from '@studio/common/sites/snapshots';
 import { createSyncRunner } from '@studio/common/sites/sync';
@@ -2323,10 +2322,11 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post(
 		'/sites/:id/preview',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const { hostname, name, liveSite } = req.body as {
+			const { hostname, name, liveSite, allowCopy } = req.body as {
 				hostname?: string;
 				name?: string;
 				liveSite?: string;
+				allowCopy?: boolean;
 			};
 			const site = ( await listSites( execute ) ).find( ( s ) => s.id === req.params.id );
 			if ( ! site ) {
@@ -2334,7 +2334,9 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				return;
 			}
 			// A hostname means "refresh this existing preview"; otherwise create one.
-			res.json( await publishPreviewSite( execute, site.path, hostname, name, liveSite ) );
+			res.json(
+				await syncRunner.preview( req.params.id, site.path, hostname, name, liveSite, allowCopy )
+			);
 		} )
 	);
 
@@ -2415,9 +2417,9 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post( '/sites/:id/remote-sites/:provider/:remoteSiteId/push', syncRoute( 'push' ) );
 	api.post( '/sites/:id/remote-sites/:provider/:remoteSiteId/pull', syncRoute( 'pull' ) );
 
-	// Stop an in-flight push or pull. No-op when nothing is running for the site,
+	// Stop an in-flight push, pull or preview. No-op when nothing is running for the site,
 	// and the operation itself refuses to stop once it has moved past its point
-	// of no return (see `canCancelPush` / `canCancelPull`).
+	// of no return (see `canCancelPush` / `canCancelPull` / `canCancelPreview`).
 	api.post(
 		'/sites/:id/sync/cancel',
 		asyncHandler( async ( req: Request, res: Response ) => {

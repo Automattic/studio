@@ -19,7 +19,7 @@ import { exportBlueprint } from 'cli/lib/blueprint-export';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { getSiteVersion } from 'cli/lib/site-versions';
 import { getSnapshotsFromConfig, saveSnapshotToConfig } from 'cli/lib/snapshots';
-import { reportSyncActivity } from 'cli/lib/sync-activity';
+import { exitOnCancel, onCancel, reportSyncActivity } from 'cli/lib/sync-activity';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { classifyPreviewFailure } from 'cli/lib/utils';
 import { validateSiteSize } from 'cli/lib/validation';
@@ -113,6 +113,7 @@ export async function buildWpcomPreview( {
 	liveSiteSelection,
 	existingPreview,
 	allowCopy,
+	signal,
 }: {
 	siteId: string;
 	siteFolder: string;
@@ -125,6 +126,7 @@ export async function buildWpcomPreview( {
 	liveSiteSelection?: string;
 	existingPreview?: import('@studio/common/types/snapshot').Snapshot;
 	allowCopy: boolean;
+	signal?: AbortSignal;
 } ): Promise< {
 	preview: PreviewSite;
 	versionId: string;
@@ -170,7 +172,8 @@ export async function buildWpcomPreview( {
 				'name' in target ? __( 'Creating preview site…' ) : __( 'Updating preview site…' ),
 				60
 			);
-		}
+		},
+		signal
 	);
 	return { preview, versionId, liveSite, warning };
 }
@@ -180,12 +183,14 @@ export async function runCommand(
 	name?: string,
 	logger: Logger< LoggerAction > = new Logger< LoggerAction >(),
 	liveSiteSelection?: string,
-	allowCopy = false
+	allowCopy = false,
+	signal?: AbortSignal
 ): Promise< Snapshot > {
 	const archivePath = path.join(
 		os.tmpdir(),
 		`${ path.basename( siteFolder ) }-${ Date.now() }.zip`
 	);
+	const forgetArchive = onCancel( () => cleanup( archivePath ) );
 	const startedAt = Date.now();
 	let siteId: string | undefined;
 	let snapshot: Snapshot | undefined;
@@ -204,9 +209,11 @@ export async function runCommand(
 				direction: 'preview',
 				message,
 				progress,
+				action,
 			} );
 		};
 		const token = await requireAuthToken();
+		signal?.throwIfAborted();
 		reportStep( LoggerAction.VALIDATE, __( 'Validating…' ), 0 );
 
 		let snapshotName = name;
@@ -232,7 +239,9 @@ export async function runCommand(
 			logger,
 			reportStep,
 			onArchiveBytes: ( bytes ) => ( archiveBytes = bytes ),
+			signal,
 		} );
+		signal?.throwIfAborted();
 		blogId = Number( preview.id );
 		const link = preview.shareUrl ?? preview.url;
 		logger.reportSuccess( sprintf( __( 'Preview site available at: %s' ), link ) );
@@ -274,6 +283,8 @@ export async function runCommand(
 		logger.reportResult( { name: snapshot.name, url: snapshot.url } );
 		return snapshot;
 	} catch ( error ) {
+		// exitOnCancel reports the outcome and exits after cleaning up the archive.
+		if ( signal?.aborted ) throw error;
 		if ( siteId ) {
 			await reportSyncActivity( siteId, {
 				kind: 'error',
@@ -292,6 +303,7 @@ export async function runCommand(
 			? error
 			: new LoggerError( __( 'Failed to create preview site' ), error );
 	} finally {
+		forgetArchive();
 		void cleanup( archivePath );
 	}
 }
@@ -343,10 +355,21 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 		},
 		handler: async ( argv ) => {
 			const logger = new Logger< LoggerAction >();
+			const abort = new AbortController();
+			const stopListeningForCancel = exitOnCancel( abort );
 			try {
-				await runCommand( argv.path, argv.name, logger, argv.liveSite, argv.allowCopy );
+				await runCommand(
+					argv.path,
+					argv.name,
+					logger,
+					argv.liveSite,
+					argv.allowCopy,
+					abort.signal
+				);
 			} catch ( error ) {
-				logger.reportError( error as LoggerError );
+				if ( ! abort.signal.aborted ) logger.reportError( error as LoggerError );
+			} finally {
+				stopListeningForCancel();
 			}
 		},
 	} );

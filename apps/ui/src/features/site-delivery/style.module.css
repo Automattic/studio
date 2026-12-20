@@ -397,6 +397,11 @@
 	flex: 1;
 }
 
+/* Keep the expiry link and the inline cancel action the same height. */
+.previewExpiry > button {
+	border-block: var( --border-width ) solid transparent;
+}
+
 .previewExpiryPopover {
 	padding: var( --space-4 );
 }

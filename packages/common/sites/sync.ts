@@ -1,7 +1,13 @@
-import { killChild } from '@studio/common/lib/cli-process';
+import { z } from 'zod';
+import {
+	cliResultMessageSchema,
+	isCliCommandDone,
+	killChild,
+} from '@studio/common/lib/cli-process';
 import {
 	CANCEL_SYNC_MESSAGE,
 	isSyncCancelledError,
+	PREVIEW_SYNC_ID,
 	SyncCancelledError,
 } from '@studio/common/lib/sync/cancel';
 import type { ExecuteCliCommand } from '@studio/common/lib/cli-process';
@@ -56,7 +62,12 @@ export function runSyncCommand(
 		};
 
 		if ( onMessage ) {
-			emitter.on( 'data', ( { data } ) => onMessage( data ) );
+			emitter.on( 'data', ( { data } ) => {
+				onMessage( data );
+				// Preview commands can still be flushing telemetry after reporting completion.
+				if ( args[ 0 ] === 'preview' && ! cancelRequested && isCliCommandDone( data ) )
+					settle( resolve );
+			} );
 		}
 		emitter.on( 'success', () => settle( resolve ) );
 		emitter.on( 'failure', ( { error } ) =>
@@ -122,28 +133,63 @@ export function pullSite(
 
 export type SyncResult = { cancelled: boolean };
 
+const previewResultSchema = z.object( { name: z.string().optional(), url: z.string() } );
+
+// Creates or updates a preview through the CLI, so the host can cancel it the same way as a push.
+async function previewSite(
+	executeCliCommand: ExecuteCliCommand,
+	siteFolder: string,
+	hostname?: string,
+	name?: string,
+	liveSite?: string,
+	allowCopy?: boolean,
+	signal?: AbortSignal
+): Promise< { url: string } > {
+	const args = [
+		...( hostname
+			? [ 'preview', 'update', '--path', siteFolder, hostname ]
+			: [ 'preview', 'create', '--path', siteFolder, ...( name ? [ '--name', name ] : [] ) ] ),
+		...( liveSite !== undefined ? [ '--live-site', liveSite ] : [] ),
+		...( allowCopy !== undefined ? [ allowCopy ? '--allow-copy' : '--no-allow-copy' ] : [] ),
+	];
+	let result: z.infer< typeof previewResultSchema > | undefined;
+	await runSyncCommand( executeCliCommand, args, signal, ( data ) => {
+		const message = cliResultMessageSchema.safeParse( data );
+		if ( message.success ) {
+			const parsed = previewResultSchema.safeParse( message.data.value );
+			if ( parsed.success ) {
+				result = parsed.data;
+			}
+		}
+	} );
+	if ( ! result ) {
+		throw new Error( `\`studio ${ args.slice( 0, 2 ).join( ' ' ) }\` reported no result.` );
+	}
+	return { url: result.url };
+}
+
 /**
- * Runs pushes and pulls so the host can cancel one by site and remote site. A cancel resolves
+ * Runs pushes, pulls and previews so the host can cancel one by site and remote site. A cancel resolves
  * `{ cancelled: true }` rather than rejecting, since it's an intentional stop and not a failure.
  */
 export function createSyncRunner( execute: ExecuteCliCommand ) {
 	const controllers = new Map< string, AbortController >();
 	const key = ( siteId: string, remoteSiteId: string | number ) => `${ siteId }-${ remoteSiteId }`;
 
-	async function run(
+	async function run< T extends { url: string } | void >(
 		siteId: string,
 		remoteSiteId: string | number,
-		sync: ( signal: AbortSignal ) => Promise< void >
-	): Promise< SyncResult > {
+		sync: ( signal: AbortSignal ) => Promise< T >
+	) {
 		const id = key( siteId, remoteSiteId );
 		const controller = new AbortController();
 		controllers.set( id, controller );
 		try {
-			await sync( controller.signal );
-			return { cancelled: false };
+			const result = await sync( controller.signal );
+			return { ...result, cancelled: false as const };
 		} catch ( error ) {
 			if ( isSyncCancelledError( error ) ) {
-				return { cancelled: true };
+				return { cancelled: true as const };
 			}
 			throw error;
 		} finally {
@@ -171,6 +217,17 @@ export function createSyncRunner( execute: ExecuteCliCommand ) {
 		): Promise< SyncResult > =>
 			run( siteId, remote.id, ( signal ) =>
 				pullSite( execute, sitePath, remote, options, signal )
+			),
+		preview: (
+			siteId: string,
+			sitePath: string,
+			hostname?: string,
+			name?: string,
+			liveSite?: string,
+			allowCopy?: boolean
+		) =>
+			run( siteId, PREVIEW_SYNC_ID, ( signal ) =>
+				previewSite( execute, sitePath, hostname, name, liveSite, allowCopy, signal )
 			),
 		cancel: ( siteId: string, remoteSiteId: string | number ): void => {
 			controllers.get( key( siteId, remoteSiteId ) )?.abort();

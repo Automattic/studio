@@ -17,7 +17,7 @@ When a project README or `AGENTS.md` states a more specific rule, follow that ru
 ## Icon-only controls and tooltips
 
 - **ICN-1** (P2) Give each icon-only control an accessible name. [WCAG 4.1.2](https://www.w3.org/TR/WCAG22/#name-role-value)
-- **ICN-2** (P3) Use the same action wording in the accessible name and tooltip. The tooltip can also supply a shortcut or useful context.
+- **ICN-2** (P3) Use the same action verb in the accessible name and tooltip. The tooltip can omit the target when the surrounding UI makes it clear, or add a shortcut or useful context.
 - **ICN-3** (P2) Include the visible label text in the accessible name when the control has a visible text label. [WCAG 2.5.3](https://www.w3.org/TR/WCAG22/#label-in-name)
 - **ICN-4** (P2) Make tooltips available on keyboard focus and hover. Support Escape and keep the tooltip available while the pointer moves onto it. Place information needed to use the control where people who cannot access the tooltip can get it. [WAI-ARIA tooltip pattern](https://www.w3.org/WAI/ARIA/apg/patterns/tooltip/) · [WCAG 1.4.13](https://www.w3.org/TR/WCAG22/#content-on-hover-or-focus)
 - **ICN-5** (P3) Hide decorative icons from assistive technology, including icons that duplicate the adjacent label.

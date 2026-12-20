@@ -33,8 +33,16 @@ const api: IpcApi = {
 	getAuthenticationToken: () => ipcRendererInvoke( 'getAuthenticationToken' ),
 	clearAuthenticationToken: () => ipcRendererInvoke( 'clearAuthenticationToken' ),
 	fetchSnapshots: () => ipcRendererInvoke( 'fetchSnapshots' ),
-	publishPreviewSite: ( siteFolder, hostname, name, liveSite, allowCopy ) =>
-		ipcRendererInvoke( 'publishPreviewSite', siteFolder, hostname, name, liveSite, allowCopy ),
+	publishPreviewSite: ( siteId, siteFolder, hostname, name, liveSite, allowCopy ) =>
+		ipcRendererInvoke(
+			'publishPreviewSite',
+			siteId,
+			siteFolder,
+			hostname,
+			name,
+			liveSite,
+			allowCopy
+		),
 	deletePreviewSite: ( hostname ) => ipcRendererInvoke( 'deletePreviewSite', hostname ),
 	renamePreviewSite: ( hostname, name ) => ipcRendererInvoke( 'renamePreviewSite', hostname, name ),
 	getSitePublishStatus: ( siteId, remoteSiteId, provider ) =>

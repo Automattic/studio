@@ -674,13 +674,21 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			siteId,
 			existingHostname,
 			name,
-			liveSite
+			liveSite,
+			allowCopy
 		): Promise< { url: string } > {
 			// A hostname means "refresh this preview"; otherwise create a new one.
-			return api< { url: string } >( `/sites/${ encodeURIComponent( siteId ) }/preview`, {
-				method: 'POST',
-				body: JSON.stringify( { hostname: existingHostname, name, liveSite } ),
-			} );
+			const result = await api< { url: string; cancelled: false } | { cancelled: true } >(
+				`/sites/${ encodeURIComponent( siteId ) }/preview`,
+				{
+					method: 'POST',
+					body: JSON.stringify( { hostname: existingHostname, name, liveSite, allowCopy } ),
+				}
+			);
+			if ( result?.cancelled ) {
+				throw new SyncCancelledError();
+			}
+			return { url: result.url };
 		},
 		async deleteSnapshot( hostname ) {
 			await api( `/snapshots/${ encodeURIComponent( hostname ) }`, { method: 'DELETE' } );

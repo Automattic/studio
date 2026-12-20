@@ -15,6 +15,7 @@ import {
 	runNoticeAction,
 	notifyRendererMounted,
 } from '@/data/app-messages';
+import { usePublishPreviewSite } from '@/data/queries/use-preview-site';
 import { siteThumbnailQueryKey } from '@/data/queries/use-site-thumbnail';
 import { SITES_QUERY_KEY } from '@/data/queries/use-sites';
 import { WP_VERSION_QUERY_KEY } from '@/data/queries/use-wordpress-versions';
@@ -329,6 +330,56 @@ describe( 'cancelling a live sync', () => {
 			</>
 		);
 	}
+
+	it( 'dismisses the wait for a preview rebuild from the notice', async () => {
+		function PreviewHarness() {
+			const publish = usePublishPreviewSite();
+			return (
+				<button
+					type="button"
+					onClick={ () =>
+						publish.mutate( { siteId: 'site-1', existingHostname: 'preview.example.com' } )
+					}
+				>
+					Update preview
+				</button>
+			);
+		}
+		const { connector, publish } = setup(
+			<>
+				<PreviewHarness />
+				<SyncActivityEvents />
+			</>
+		);
+		connector.publishPreviewSite.mockImplementation( () => new Promise( () => {} ) );
+
+		fireEvent.click( screen.getByRole( 'button', { name: 'Update preview' } ) );
+		publish( {
+			siteId: 'site-1',
+			activity: {
+				kind: 'pending',
+				direction: 'preview',
+				hostname: 'preview.example.com',
+				action: 'ready',
+				message: 'Updating preview site…',
+			},
+		} );
+		await waitFor( () =>
+			expect(
+				getVisibleToasts().find( ( notice ) => notice.id === 'preview-site-1' )?.action?.label
+			).toBe( 'Dismiss' )
+		);
+		await getVisibleToasts()
+			.find( ( notice ) => notice.id === 'preview-site-1' )!
+			.action!.onClick();
+		expect( connector.cancelSync ).toHaveBeenCalledWith( 'site-1', 'preview' );
+		act( () =>
+			publish( { siteId: 'site-1', activity: { kind: 'cancelled', direction: 'preview' } } )
+		);
+		expect(
+			getVisibleToasts().find( ( notice ) => notice.id === 'preview-site-1' )?.description
+		).toMatch( /may still finish/ );
+	} );
 
 	it.each( [
 		[ 'Pull', 'pullSite' ],

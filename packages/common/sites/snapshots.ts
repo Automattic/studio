@@ -9,35 +9,6 @@ import { snapshotSchema, type Snapshot } from '@studio/common/types/snapshot';
 // What `preview create` and `preview update` report as their result.
 const previewResultSchema = z.object( { name: z.string().optional(), url: z.string() } );
 
-/**
- * Creates a preview site (named `name`, when given), or refreshes the one at `hostname`, and
- * resolves with its URL once the CLI command finishes. The command publishes its progress as sync
- * activity. `allowCopy` lets visitors download a copy of the site; an update without it keeps the
- * preview's choice.
- */
-export async function publishPreviewSite(
-	executeCliCommand: ExecuteCliCommand,
-	siteFolder: string,
-	hostname?: string,
-	name?: string,
-	liveSite?: string,
-	allowCopy?: boolean
-): Promise< { url: string } > {
-	const { url } = await runCliCommand(
-		executeCliCommand,
-		[
-			...( hostname
-				? [ 'preview', 'update', '--path', siteFolder, hostname ]
-				: [ 'preview', 'create', '--path', siteFolder, ...( name ? [ '--name', name ] : [] ) ] ),
-			...( liveSite !== undefined ? [ '--live-site', liveSite ] : [] ),
-			...( allowCopy !== undefined ? [ allowCopy ? '--allow-copy' : '--no-allow-copy' ] : [] ),
-		],
-		previewResultSchema,
-		{ logPrefix: 'preview' }
-	);
-	return { url };
-}
-
 export async function deletePreviewSite(
 	executeCliCommand: ExecuteCliCommand,
 	hostname: string

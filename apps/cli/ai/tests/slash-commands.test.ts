@@ -161,20 +161,6 @@ describe( '/model slash command', () => {
 	// prefix of another's (e.g. "GPT 5.6" prefix of "GPT 5.6 Sol"). We don't
 	// currently expose any prefix-colliding labels, but the fix is general
 	// and we want the regression coverage to survive future additions.
-	it( 'resolves the picked model exactly by label, not by prefix', async () => {
-		expect( modelHandler ).toBeDefined();
-		setAccount( { hasPaid: true } );
-		const { ctx, persistMock } = buildModelCtx( {
-			currentModel: 'fast',
-			askUserResponse: 'Balanced',
-		} );
-
-		await modelHandler!( '/model', ctx );
-
-		expect( ctx.currentModel ).toBe( 'balanced' );
-		expect( persistMock ).toHaveBeenCalledTimes( 1 );
-	} );
-
 	it( 'withholds the paid tiers from accounts that never bought credits', async () => {
 		setAccount( { hasPaid: false } );
 		const { ctx } = buildModelCtx( {

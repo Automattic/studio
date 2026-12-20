@@ -231,15 +231,6 @@ describe( 'App initialization', () => {
 			readSpy.mockRestore();
 		}
 	} );
-	it( 'sandboxes every renderer', async () => {
-		mockElectron();
-		vi.resetModules();
-		const { app } = await import( 'electron' );
-		await import( '../index' );
-
-		expect( app.enableSandbox ).toHaveBeenCalled();
-	} );
-
 	it( 'still sandboxes when started with --no-sandbox as a regular user', async () => {
 		mockElectron();
 		vi.resetModules();

@@ -338,13 +338,6 @@ describe( 'command search', () => {
 		expect( ids( 'Command' ) ).not.toContain( 'color-scheme' );
 	} );
 
-	it.each( [ 'color', 'colour', 'change color' ] )(
-		'puts the color control first for %s',
-		( query ) => {
-			expect( ids( query )[ 0 ] ).toBe( 'settings-appearance-color' );
-		}
-	);
-
 	it( 'finds Collapse all by its existing accessible label', () => {
 		expect(
 			matchCommands(

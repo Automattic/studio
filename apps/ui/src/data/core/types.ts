@@ -162,6 +162,8 @@ export interface SiteDetails {
 	// "Stop, restart on next launch" behavior; the renderer starts them on boot.
 	autoStart?: boolean;
 	hideFrontendAdminBar?: boolean;
+	// False when the user switched automatic checkpoints off for this site.
+	checkpointsEnabled?: boolean;
 	// The Studio operation currently holding the site, from the CLI. Present
 	// regardless of who started it — the user, the desktop app, or the agent.
 	operation?: SiteOperation;
@@ -326,6 +328,8 @@ export interface Connector {
 	deleteAllCheckpoints( siteId: string ): Promise< void >;
 	// The bytes the site's checkpoints use.
 	getCheckpointStorage( siteId: string ): Promise< number >;
+	// Switches automatic checkpoints on or off for one site.
+	setSiteCheckpointsEnabled( siteId: string, enabled: boolean ): Promise< void >;
 	// The last page of the site captured in a preview, shown while it's stopped.
 	// Null when the site has not been captured yet.
 	getSiteThumbnail( siteId: string ): Promise< string | null >;
@@ -517,9 +521,9 @@ export interface Connector {
 	): Promise< void >;
 	// Every push, pull and preview, whoever started it, as published by the CLI.
 	onSyncActivity( listener: ( event: SyncEvent ) => void ): () => void;
-	// Stops an in-flight push or pull, rejecting the operation with a cancelled
+	// Stops an in-flight push, pull or preview, rejecting the operation with a cancelled
 	// error. A no-op once the operation is past the point where stopping is safe
-	// (`canCancelPush` / `canCancelPull`), and when nothing is running.
+	// (`canCancelPush` / `canCancelPull` / `canCancelPreview`), and when nothing is running.
 	cancelSync( siteId: string, remoteSiteId: string | number ): Promise< void >;
 	// For a selective pull: the remote site's latest backup, or `null` when it has none, and
 	// the raw entries of one of its folders, which the UI validates and maps to tree nodes.

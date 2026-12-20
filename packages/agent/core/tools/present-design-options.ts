@@ -7,6 +7,7 @@ import { DESIGN_OPTIONS } from '@studio/agent/core/design-catalog';
 import { pageJobs } from '@studio/agent/core/page-jobs';
 import { checkPageUrl, isStudioSiteUrl } from '@studio/agent/core/page-urls';
 import { platform } from '@studio/agent/core/platform';
+import { liveSignIn } from '@studio/agent/core/site-access';
 import {
 	recordDesignTracksEvent,
 	type DesignTracksContext,
@@ -266,7 +267,8 @@ export function createPresentDesignOptionsTool( {
 			const page = args.page
 				? {
 						url: args.page,
-						allowUrl: await checkPageUrl( args.page, context.host ),
+						allowUrl: await checkPageUrl( args.page, context.host, context.liveSite?.url ),
+						signIn: liveSignIn( context, args.page ),
 						siteCertificate: await isStudioSiteUrl( args.page, context.host ),
 				  }
 				: undefined;
@@ -292,13 +294,17 @@ export function createPresentDesignOptionsTool( {
 							deviceScaleFactor: picker ? 0.5 : undefined,
 						};
 						capture = page
-							? await pageJobs.screenshot( { url: page.url }, PREVIEW_VIEWPORT, {
-									...captureOptions,
-									allowUrl: page.allowUrl,
-									siteCertificate: page.siteCertificate,
-									css: option.preview,
-									scrollTo: args.section,
-							  } )
+							? await pageJobs.screenshot(
+									{ url: page.url, signIn: page.signIn },
+									PREVIEW_VIEWPORT,
+									{
+										...captureOptions,
+										allowUrl: page.allowUrl,
+										siteCertificate: page.siteCertificate,
+										css: option.preview,
+										scrollTo: args.section,
+									}
+							  )
 							: await pageJobs.screenshot(
 									{
 										html: await inlineLocalImages(

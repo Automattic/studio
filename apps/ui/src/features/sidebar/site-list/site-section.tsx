@@ -155,6 +155,7 @@ export const SiteSection = memoRow( function SiteSection( {
 								aria-description={ __( 'Local site' ) }
 								aria-current={ isChatActive ? 'page' : undefined }
 								aria-pressed={ pressed }
+								aria-keyshortcuts={ itemProps?.[ 'data-reorder-keys' ] }
 								aria-expanded={
 									onToggle && ( chats.length > 0 || pendingChat ) ? showChats : undefined
 								}

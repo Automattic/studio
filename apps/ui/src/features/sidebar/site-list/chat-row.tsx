@@ -120,6 +120,7 @@ export function ChatRow( {
 						<SidebarMenuItem { ...itemProps } { ...selectable } { ...actions.shortcuts }>
 							<SidebarMenuButton
 								active={ active && ! isPreview }
+								aria-keyshortcuts={ itemProps?.[ 'data-reorder-keys' ] }
 								inset={ nested }
 								className={ needsInput ? styles.chatNeedsInput : undefined }
 								aria-current={ active ? 'page' : undefined }

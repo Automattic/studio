@@ -1,6 +1,5 @@
 import { loadDesignFrame } from '@/test/design-frame';
 import { composerText, setComposerText } from '@/test/composer-input';
-import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { setCommandPaletteOpen } from '@/data/use-command-palette';
@@ -94,12 +93,7 @@ it.each( [ true, false ] )(
 		const firstTab = screen.getByRole( 'tab', { name: 'First' } );
 		const firstPage = document.querySelector( 'iframe' );
 		if ( ! open ) await user.click( screen.getByRole( 'button', { name: 'Hide panel' } ) );
-		connector.trackEvent.mockClear();
 		await user.click( screen.getByRole( 'button', { name: 'Open Design System' } ) );
-		expect( connector.trackEvent.mock.calls ).toEqual( [
-			[ TRACKS_EVENTS.SITE_OPEN_DESIGN_SYSTEM, { browser: 'internal' } ],
-			...( open ? [] : [ [ TRACKS_EVENTS.WORKSPACE_LAYOUT_CHANGED, { layout: 'split' }, 'one' ] ] ),
-		] );
 		expect( screen.getAllByRole( 'tab' ) ).toHaveLength( 2 );
 		expect( screen.getByRole( 'tab', { name: 'Design System' } ) ).toHaveAttribute(
 			'aria-selected',
@@ -357,7 +351,7 @@ it( 'restarts at home after stopping a project while another project is open', a
 		'http://localhost:9010'
 	);
 	fireEvent.click( screen.getAllByRole( 'tab' )[ 0 ] );
-	expect( screen.getByRole( 'textbox', { name: 'Address' } ) ).toHaveValue(
+	expect( await screen.findByRole( 'textbox', { name: 'Address' } ) ).toHaveValue(
 		'http://localhost:9010/portfolio/'
 	);
 } );

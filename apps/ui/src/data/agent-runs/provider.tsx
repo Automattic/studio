@@ -41,6 +41,9 @@ import type {
 import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
 import type { AuthAnalytics } from '@studio/common/lib/auth-tracks';
 
+// The entry a turn has while it saves its checkpoint.
+const CHECKPOINT_SAVING_ENTRY_ID = 'checkpoint-saving';
+
 function nowIso(): string {
 	return new Date().toISOString();
 }
@@ -467,6 +470,26 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 							: others;
 					} );
 					return;
+				case 'checkpoint.saving': {
+					const { saving } = event;
+					updateCache( payload.sessionId, ( entries ) => {
+						const others = entries.filter( ( entry ) => entry.id !== CHECKPOINT_SAVING_ENTRY_ID );
+						return saving
+							? [
+									...others,
+									{
+										type: 'custom',
+										id: CHECKPOINT_SAVING_ENTRY_ID,
+										parentId: null,
+										timestamp: event.timestamp,
+										customType: 'studio.checkpoint_saving',
+										data: saving,
+									} as SessionEntry,
+							  ]
+							: others;
+					} );
+					return;
+				}
 				case 'chat.artifact':
 					updateCache( payload.sessionId, ( entries ) => [
 						...entries,

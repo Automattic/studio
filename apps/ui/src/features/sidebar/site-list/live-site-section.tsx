@@ -135,6 +135,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 												aria-description={ note ?? __( 'Live site' ) }
 												aria-current={ isChatActive ? 'page' : undefined }
 												aria-pressed={ pressed }
+												aria-keyshortcuts={ itemProps?.[ 'data-reorder-keys' ] }
 												aria-expanded={
 													onToggle && ( chats.length > 0 || pendingChat ) ? showChats : undefined
 												}
@@ -194,7 +195,6 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 										<SidebarIconButton
 											icon={ <EllipsisVerticalIcon /> }
 											label={ sprintf( __( 'Actions for %s' ), rowLabel ) }
-											tooltipLabel={ __( 'Site menu' ) }
 											{ ...actions.shortcuts }
 										/>
 									}

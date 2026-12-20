@@ -12,12 +12,6 @@ import { z } from 'zod';
  * damage that must survive a crash (a half-written `pull-failed` site stays
  * broken until repaired), whereas an operation is transient and reclaimed as
  * soon as its owning process dies.
- *
- * `duplicate` is the one kind no CLI command writes — the desktop and the
- * local server each copy the directory themselves, and neither the CLI nor
- * the agent can trigger it. It's tracked client-side from the in-flight
- * mutation instead, which is sufficient precisely because the UI is the only
- * thing that can start one.
  */
 export const SITE_OPERATIONS = [
 	'start',
@@ -26,6 +20,7 @@ export const SITE_OPERATIONS = [
 	// `config set` restarts the server to apply a PHP/WordPress version or
 	// domain change, so it owns the site for the duration just like a start.
 	'settings',
+	// `site copy` holds the source site while it copies its files.
 	'duplicate',
 	'import',
 	'export',

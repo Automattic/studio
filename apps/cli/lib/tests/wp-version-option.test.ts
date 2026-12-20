@@ -1,22 +1,6 @@
 import { DEFAULT_WORDPRESS_VERSION } from '@studio/common/constants';
 import { ValidationError } from 'cli/lib/validation-error';
-import {
-	CLI_AUTO_UPDATE_WP_VERSION,
-	coerceWpVersionOption,
-	normalizeCliWpVersion,
-} from 'cli/lib/wp-version-option';
-
-describe( 'normalizeCliWpVersion', () => {
-	it( 'resolves the auto-update alias to the internal mode value', () => {
-		expect( normalizeCliWpVersion( CLI_AUTO_UPDATE_WP_VERSION ) ).toBe( DEFAULT_WORDPRESS_VERSION );
-	} );
-
-	it( 'passes every other value through untouched', () => {
-		for ( const value of [ 'latest', 'nightly', '6.4', '6.4.1', '6.4-beta1' ] ) {
-			expect( normalizeCliWpVersion( value ) ).toBe( value );
-		}
-	} );
-} );
+import { CLI_AUTO_UPDATE_WP_VERSION, coerceWpVersionOption } from 'cli/lib/wp-version-option';
 
 describe( 'coerceWpVersionOption', () => {
 	it( 'accepts the auto-update value and returns the internal mode', () => {

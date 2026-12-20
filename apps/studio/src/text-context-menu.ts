@@ -63,7 +63,7 @@ function toLookUpLabel( selection: string ): string {
 
 // Electron normalizes clipboard formats to W3C MIME types, so plain text is
 // reported as `text/plain` on every platform rather than the native spellings.
-export function hasTextClipboardFormat(): Promise< boolean > {
+function hasTextClipboardFormat(): Promise< boolean > {
 	return clipboard.has( 'text/plain' );
 }
 

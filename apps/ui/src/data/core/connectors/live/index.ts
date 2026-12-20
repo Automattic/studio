@@ -224,6 +224,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		deleteCheckpoint: local( 'deleteCheckpoint' ),
 		deleteAllCheckpoints: local( 'deleteAllCheckpoints' ),
 		getCheckpointStorage: async () => 0,
+		setSiteCheckpointsEnabled: async () => {},
 		getSiteThumbnail: async () => null,
 		captureAnnotationRegion: local( 'captureAnnotationRegion' ),
 		captureSitePreview: async () => null,

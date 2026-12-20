@@ -15,7 +15,6 @@ export {
 	type TracksUiVersion,
 	type TracksSiteCreateFlowType,
 	type TracksAuthSource,
-	type TracksAuthFailureReason,
 } from '@studio/common/lib/record-tracks-event';
 
 async function commonProps(): Promise< TracksProps > {

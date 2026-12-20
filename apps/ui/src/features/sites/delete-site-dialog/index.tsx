@@ -168,9 +168,8 @@ export function DeleteSiteDialog( {
 									count > 1 ? (
 										<IconButton
 											icon={ <XIcon /> }
-											label={ __( 'Exclude' ) }
-											/* translators: %s: site name. */
-											aria-label={ sprintf(
+											label={ sprintf(
+												/* translators: %s: site name. */
 												__( 'Exclude “%s” from removal' ),
 												getSiteDisplayName( site.name )
 											) }

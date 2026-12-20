@@ -90,6 +90,18 @@ test.describe( 'Sites', () => {
 		).toBe( true );
 		expect( await pathExists( path.join( site.path, 'wp-config.php' ) ) ).toBe( true );
 		await expect.poll( () => session.previewText() ).toContain( 'Hello world!' );
+		await expect
+			.poll( () =>
+				session.mainWindow.evaluate( async ( siteId ) => {
+					const thumbnail = await window.ipcApi.getThumbnailData( siteId );
+					if ( ! thumbnail ) return 0;
+					const image = new Image();
+					image.src = thumbnail;
+					await image.decode().catch( () => undefined );
+					return image.naturalHeight ? image.naturalWidth / image.naturalHeight : 0;
+				}, site.id )
+			)
+			.toBeCloseTo( 16 / 10 );
 
 		const siteUrl = await session.getSiteUrl( siteName );
 		await page.goto( getUrlWithAutoLogin( `${ siteUrl }/wp-admin` ) );
@@ -246,7 +258,7 @@ test.describe( 'Site settings', () => {
 		const settings = new SiteSettings( page );
 		await settings.open( siteName );
 		await settings.siteNameInput.fill( newSiteName );
-		await settings.showSection( 'Debug' );
+		await settings.showSection( 'Development' );
 		await page.getByRole( 'button', { name: 'Save', exact: true } ).click();
 		await page.getByRole( 'switch', { name: 'Debug log', exact: true } ).click();
 		await page.getByRole( 'button', { name: 'Save', exact: true } ).click();
@@ -264,7 +276,7 @@ test.describe( 'Site settings', () => {
 		siteName = newSiteName;
 
 		await settings.open( siteName );
-		await settings.showSection( 'Debug' );
+		await settings.showSection( 'Development' );
 		await expect( page.getByRole( 'switch', { name: 'Debug log', exact: true } ) ).toBeChecked();
 		await settings.showSection( 'Instructions' );
 		const agentsFile = path.join( ( await session.waitForSite( siteName ) ).path, 'AGENTS.md' );
@@ -284,7 +296,7 @@ test.describe( 'Site settings', () => {
 
 		const settings = new SiteSettings( session.mainWindow );
 		await settings.open( siteName );
-		await settings.showSection( 'PHP' );
+		await settings.showSection( 'Development' );
 		await expect( settings.phpVersionSelect ).toHaveText( DEFAULT_PHP_VERSION );
 
 		await settings.selectPhpVersion( newPhpVersion );

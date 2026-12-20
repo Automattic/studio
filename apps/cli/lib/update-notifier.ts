@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import chalk from '@studio/common/lib/chalk';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { __, sprintf } from '@wordpress/i18n';
@@ -20,14 +21,14 @@ const CLI_PRODUCT_SLUG = 'wordpress-com-studio-cli';
 const STUDIO_INSTALL_BASE = 'https://wordpress.studio';
 
 const NPM_UPDATE_COMMAND = 'npm update -g wp-studio';
+const NPM_UNINSTALL_COMMAND = 'npm uninstall -g wp-studio';
 
 type UpdateCheck = NonNullable< Config[ 'cli' ][ 'updateCheck' ] >;
 type CliConfigUpdateCheckField = 'updateCheck' | 'standaloneUpdateCheck';
 export type CliInstallKind = 'npm' | 'standalone' | 'embedded';
 
-const npmRegistryResponseSchema = z.object( { version: z.string() } );
-const updatesEndpointResponseSchema = z.object( {
-	version: z.string(),
+const versionSchema = z.object( { version: z.string() } );
+const updatesEndpointResponseSchema = versionSchema.extend( {
 	downloadUrl: z.string().optional(),
 } );
 
@@ -94,6 +95,15 @@ export async function setupUpdateNotifier(
 		return;
 	}
 
+	if ( installKind === 'npm' ) {
+		// An npm install usually comes first on PATH, hiding the app's newer command.
+		const desktopVersion = await getDesktopCliVersion();
+		if ( isNewerVersion( desktopVersion, currentVersion ) ) {
+			process.stderr.write( formatDesktopCliBanner( currentVersion, desktopVersion ) );
+			return;
+		}
+	}
+
 	const update = await getAvailableCliUpdate( currentVersion, installKind );
 	if ( update ) {
 		process.stderr.write(
@@ -126,8 +136,18 @@ async function fetchNpmLatestVersion(): Promise< string | null > {
 			return null;
 		}
 
-		const data = npmRegistryResponseSchema.parse( await response.json() );
+		const data = versionSchema.parse( await response.json() );
 		return data.version;
+	} catch {
+		return null;
+	}
+}
+
+// The version of the `studio` command the Desktop app installed, while the app is still there.
+async function getDesktopCliVersion(): Promise< string | null > {
+	try {
+		const { desktopCli } = ( await readConfig() ).install;
+		return desktopCli && fs.existsSync( desktopCli.launcherPath ) ? desktopCli.version : null;
 	} catch {
 		return null;
 	}
@@ -136,7 +156,7 @@ async function fetchNpmLatestVersion(): Promise< string | null > {
 async function checkNpm( currentVersion: string, force: boolean ): Promise< CliUpdate | null > {
 	const updateCheck = await readUpdateCheck( 'updateCheck' );
 	const now = Date.now();
-	let latestVersion = updateCheck?.latestVersion;
+	let latestVersion = updateCheck?.latestVersion ?? null;
 
 	// Fetch and cache if stale or missing (up to FETCH_TIMEOUT_MS)
 	if ( force || ! updateCheck || now - updateCheck.lastChecked >= UPDATE_CHECK_INTERVAL_MS ) {
@@ -153,14 +173,19 @@ async function checkNpm( currentVersion: string, force: boolean ): Promise< CliU
 		}
 	}
 
-	if (
-		latestVersion &&
-		semver.valid( latestVersion ) &&
-		semver.gt( latestVersion, currentVersion )
-	) {
+	if ( isNewerVersion( latestVersion, currentVersion ) ) {
 		return { latestVersion, updateCommand: NPM_UPDATE_COMMAND };
 	}
 	return null;
+}
+
+function isNewerVersion( version: string | null, currentVersion: string ): version is string {
+	return (
+		!! version &&
+		!! semver.valid( version ) &&
+		!! semver.valid( currentVersion ) &&
+		semver.gt( version, currentVersion )
+	);
 }
 
 type StandaloneCheckResult =
@@ -218,7 +243,9 @@ async function checkStandalone(
 	} else {
 		const result = await fetchStandaloneUpdate( currentVersion );
 		if ( force && result.kind === 'error' ) {
-			throw new Error( __( 'Could not check for Studio CLI updates. Please try again.' ) );
+			throw new Error(
+				__( 'Could not check for WordPress Studio CLI updates. Please try again.' )
+			);
 		}
 
 		if ( result.kind === 'update' ) {
@@ -245,10 +272,8 @@ async function checkStandalone(
 	}
 
 	if (
-		latestVersion &&
-		semver.valid( latestVersion ) &&
-		isUpdateChannelCompatible( currentVersion, latestVersion ) &&
-		semver.gt( latestVersion, currentVersion )
+		isNewerVersion( latestVersion, currentVersion ) &&
+		isUpdateChannelCompatible( currentVersion, latestVersion )
 	) {
 		return {
 			latestVersion,
@@ -321,7 +346,7 @@ export function getUpdateInstruction( currentVersion: string ): string {
 	}
 }
 
-export function formatUpdateBanner(
+function formatUpdateBanner(
 	currentVersion: string,
 	latestVersion: string,
 	updateCommand: string
@@ -346,4 +371,21 @@ export function formatUpdateBanner(
 	);
 
 	return renderBannerBox( [ '', updateLine, commandLine, '', changelogLine, '' ], chalk.yellow );
+}
+
+function formatDesktopCliBanner( currentVersion: string, desktopVersion: string ): string {
+	const versionLine = sprintf(
+		/* translators: 1: version of this CLI, 2: version of the CLI in the WordPress Studio app */
+		__( 'WordPress Studio has a newer studio command: %1$s → %2$s' ),
+		chalk.dim( currentVersion ),
+		chalk.green( desktopVersion )
+	);
+
+	const commandLine = sprintf(
+		/* translators: %s is the command that removes the npm copy of the CLI */
+		__( 'Run %s to use it, so it updates with the app' ),
+		chalk.cyan( NPM_UNINSTALL_COMMAND )
+	);
+
+	return renderBannerBox( [ '', versionLine, commandLine, '' ], chalk.yellow );
 }

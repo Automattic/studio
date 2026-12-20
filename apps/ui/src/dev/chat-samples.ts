@@ -22,15 +22,15 @@ const START = Date.parse( '2026-10-24T09:00:00Z' );
 
 // Builds a transcript the way the agent writes it: entries a few seconds
 // apart, tool results following their calls.
-function transcript( build: ( t: ReturnType< typeof writer > ) => void ): SessionEntry[] {
-	const t = writer();
+function transcript( build: ( t: ReturnType< typeof createChatWriter > ) => void ): SessionEntry[] {
+	const t = createChatWriter();
 	build( t );
 	return t.entries;
 }
 
-function writer() {
+export function createChatWriter( start = START ) {
 	const entries: SessionEntry[] = [];
-	let clock = START;
+	let clock = start;
 	let callCount = 0;
 	const add = ( entry: Record< string, unknown >, seconds = 1 ) => {
 		clock += seconds * 1000;
@@ -46,6 +46,11 @@ function writer() {
 
 	return {
 		entries,
+		resumeAt: ( time: number ) => {
+			clock = time;
+		},
+		branch: ( sessionId: string, entryId: string ) =>
+			custom( 'studio.branch_origin', { sessionId, entryId } ),
 		prompt: ( text: string, extra: Record< string, unknown > = {} ) =>
 			custom( 'studio.user_prompt', { text, source: 'prompt', ...extra } ),
 		/** Strings are text blocks, objects tool calls; a call with a `result` gets it paired. */
@@ -94,7 +99,12 @@ function writer() {
 					widgetProps: {
 						mediaKind: 'image',
 						alt: 'Screenshot',
-						source: { type: 'local', path, name: path, mimeType: 'image/svg+xml' },
+						source: {
+							type: 'local',
+							path,
+							name: path,
+							mimeType: path.endsWith( '.png' ) ? 'image/png' : 'image/svg+xml',
+						},
 					},
 				} ) ),
 			} ),
@@ -167,6 +177,115 @@ https://example.com/a/deliberately/long/path/that/should/wrap/within/the/message
 That's everything. Shall I start with the hero?`;
 
 export const chatSamples: ChatSample[] = [
+	{
+		title: 'Interrupted work with an AI update',
+		entries: transcript( ( t ) => {
+			t.prompt( 'Change the header name to Rich Tabor on mobile and desktop.' );
+			t.assistant(
+				{
+					name: 'Read',
+					args: { path: 'wp-content/themes/bistro-lune/DESIGN.md' },
+					result: 'Keep the header simple and use the existing type styles.',
+				},
+				{
+					name: 'wp_cli',
+					args: { command: 'post list --post_type=wp_template_part --fields=ID,post_title' },
+					result: 'ID\tpost_title\n42\tHeader',
+				}
+			);
+			t.assistant(
+				'I’ll update the header name to “Rich Tabor” on both mobile and desktop.',
+				{
+					name: 'Bash',
+					args: { command: 'cat wp-content/themes/bistro-lune/parts/header.html' },
+					result: '<!-- wp:site-title /-->',
+				},
+				{
+					name: 'wp_cli',
+					args: { command: 'option update blogname "Rich Tabor"' },
+					result: "Success: Updated 'blogname' option.",
+				},
+				{ name: 'take_screenshot', result: 'Screenshot saved.' }
+			);
+			t.closed( 'interrupted' );
+		} ),
+	},
+	{
+		title: 'Code blocks',
+		entries: transcript( ( t ) => {
+			t.prompt( 'Can you show me the menu price helper?' );
+			t.assistant(
+				`Here’s the helper, keeping the prices in cents:
+
+\`\`\`php
+<?php
+function menu_price( $cents ) {
+    return sprintf( '€%.2f', $cents / 100 );
+}
+\`\`\``
+			);
+			t.closed();
+			t.prompt( 'And the menu layout?' );
+			t.assistant(
+				`Use a simple grid that adjusts to the available space:
+
+\`\`\`css
+.menu {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: 1.5rem;
+}
+\`\`\`
+
+The columns stack naturally on smaller screens.`
+			);
+			t.closed();
+		} ),
+	},
+	{
+		title: 'Media with and without captions',
+		entries: transcript( ( t ) => {
+			const image = ( id: string, name: string ) => ( {
+				kind: 'image',
+				id,
+				name,
+				mimeType: 'image/svg+xml',
+				size: 1200,
+				previewDataUrl: ATTACHMENT_PREVIEW,
+			} );
+			t.prompt( '', { attachments: [ image( 'reference', 'Reference.png' ) ] } );
+			t.assistant( 'What would you like to change?' );
+			t.closed();
+			t.prompt( '1 annotation submitted', {
+				attachments: [ image( 'annotation', 'Heading.png' ) ],
+				visualAnnotations: [
+					{
+						comment: 'Change this heading.',
+						tag: 'h1',
+						elementLabel: 'Heading',
+						imageIds: [ 'annotation' ],
+					},
+				],
+			} );
+			t.assistant( 'I can make the heading clearer.' );
+			t.closed();
+			t.prompt( 'Keep the layout simple.', {
+				attachments: [
+					image( 'layout', 'Layout.png' ),
+					{ kind: 'file', name: 'brief.pdf', mimeType: 'application/pdf', size: 20480 },
+				],
+			} );
+			t.assistant( 'I’ll use the layout and brief together.' );
+			t.closed();
+			t.prompt( '', {
+				attachments: [
+					{ kind: 'file', name: 'brief.md', mimeType: 'text/markdown', size: 1024 },
+					{ kind: 'file', name: 'notes.md', mimeType: 'text/markdown', size: 512 },
+				],
+			} );
+			t.closed();
+		} ),
+	},
 	{
 		title: 'Back-and-forth conversation',
 		entries: transcript( ( t ) => {
@@ -264,6 +383,17 @@ export const chatSamples: ChatSample[] = [
 		title: 'Tool calls: read, edit with a diff, commands, an error',
 		entries: transcript( ( t ) => {
 			t.prompt( 'Tidy the header and set the tagline.' );
+			t.assistant( {
+				name: 'Skill',
+				args: { name: 'lookbook-post' },
+				result: '# Lookbook post\n\n1. Ask for the season.\n2. Use the gallery pattern.',
+				details: {
+					skill: {
+						name: 'lookbook-post',
+						description: 'Lay out a seasonal lookbook post with the gallery pattern.',
+					},
+				},
+			} );
 			t.assistant( 'Let me read the header first.', {
 				name: 'Read',
 				args: { path: 'wp-content/themes/bistro-lune/parts/header.html' },
@@ -354,6 +484,31 @@ export const chatSamples: ChatSample[] = [
 		} ),
 	},
 	{
+		title: 'Pending confirmation card',
+		running: true,
+		pendingQuestions: [ 'Push “Bistro” to https://bistro.wordpress.com' ],
+		entries: transcript( ( t ) => {
+			t.prompt( 'Publish my site.' );
+			t.assistant( 'Bistro has one connected site. I’ll confirm it before publishing.' );
+			t.question(
+				'Push “Bistro” to https://bistro.wordpress.com',
+				[
+					{ label: 'Approve', description: '' },
+					{ label: 'Decline', description: '' },
+				],
+				{
+					confirmation: {
+						details: [
+							'Replaces the remote site’s database with the local site’s.',
+							'Overwrites files in the remote site’s wp-content with the local site’s, including the custom “bistro-lune” theme at /Users/demo/Studio/bistro/wp-content/themes/bistro-lune.',
+							'The remote site keeps its domain and its users.',
+						],
+					},
+				}
+			);
+		} ),
+	},
+	{
 		title: 'Skipped question',
 		entries: transcript( ( t ) => {
 			t.question(
@@ -382,6 +537,60 @@ export const chatSamples: ChatSample[] = [
 				{ label: 'Terracotta', description: 'Warm and earthy.', image: '/shots/mobile.svg' },
 				{ label: 'Plain', description: 'No image for this one.' },
 			] );
+		} ),
+	},
+	{
+		title: 'Image picker left unanswered when the run ended',
+		entries: transcript( ( t ) => {
+			t.prompt( 'Show me some looks.' );
+			t.assistant( 'Here are two looks.', { name: 'present_design_options' } );
+			t.question( 'Which look should I build?', [
+				{ label: 'Garden', description: 'Green and calm.', image: '/shots/desktop.svg' },
+				{ label: 'Terracotta', description: 'Warm and earthy.', image: '/shots/mobile.svg' },
+			] );
+		} ),
+	},
+	{
+		title: 'Questions that end the turn',
+		entries: transcript( ( t ) => {
+			t.prompt( 'Ask me what to build next.' );
+			t.assistant( 'Two quick questions before I start.', { name: 'AskUserQuestion' } );
+			t.question(
+				'Which page should I add next?',
+				[
+					{ label: 'Reservations', description: 'A booking form with opening hours.' },
+					{ label: 'Gallery', description: 'Photos of the dining room and dishes.' },
+				],
+				{ endsTurn: true }
+			);
+			t.question(
+				'How should the gallery be laid out?',
+				[
+					{ label: 'Masonry', description: 'Mixed heights in columns.' },
+					{ label: 'Grid', description: 'Even squares.' },
+				],
+				{ endsTurn: true }
+			);
+			t.closed();
+		} ),
+	},
+	{
+		title: 'A question that ended the turn, answered in the user’s own words',
+		entries: transcript( ( t ) => {
+			t.prompt( 'Ask me what to build next.' );
+			t.assistant( 'One quick question before I start.', { name: 'AskUserQuestion' } );
+			t.question(
+				'Which page should I add next?',
+				[
+					{ label: 'Reservations', description: 'A booking form with opening hours.' },
+					{ label: 'Gallery', description: 'Photos of the dining room and dishes.' },
+				],
+				{ endsTurn: true }
+			);
+			t.closed();
+			t.prompt( 'A page for our wine list, please.' );
+			t.assistant( 'A **Wine list** page. I will build it now.' );
+			t.closed();
 		} ),
 	},
 	{

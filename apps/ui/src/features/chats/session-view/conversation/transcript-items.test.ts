@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { streamingReplyEntry } from '@/data/agent-runs/streaming-reply';
 import {
+	appendStreamingReply,
 	entriesToRenderItems,
 	entriesToTranscriptItems,
 	getProgressMessage,
 	getSender,
+	getStreamingTail,
 } from '@/features/chats/session-view/conversation/transcript-items';
 import {
 	agentQuestionEntry,
@@ -16,6 +19,49 @@ import {
 	visualAnnotationsEntry,
 } from '@/test/session-entries';
 import type { SessionEntry } from '@/data/core';
+
+it( 'reports a failed gallery import without marking the edit as failed', () => {
+	const items = entriesToTranscriptItems( [
+		promptEntry( 'Edit the photo' ),
+		{
+			...turnClosedEntry( 'success' ),
+			data: { status: 'success', galleryImportFailed: true },
+		} as SessionEntry,
+	] );
+	expect( items ).toMatchObject( [
+		{ kind: 'user-text' },
+		{ kind: 'activity', status: 'success' },
+		{ kind: 'error-marker', message: expect.stringContaining( 'saved in chat' ) },
+	] );
+} );
+
+it.each( [ '', 'A partial reply' ] )(
+	'reuses completed conversation items while streaming %j',
+	( text ) => {
+		const completed = [
+			promptEntry( 'First question' ),
+			assistantTextEntry( 'First answer' ),
+			turnClosedEntry( 'success' ),
+		];
+		const reply = streamingReplyEntry( {
+			entryId: 'live-reply',
+			timestamp: '2026-06-05T12:00:04.000Z',
+			message: { role: 'assistant', content: [ { type: 'text', text } ] },
+		} );
+		const run = { running: true, startedAt: 1 };
+		for ( const prefix of [ completed, [ ...completed, promptEntry( 'Next question' ) ] ] ) {
+			const base = entriesToTranscriptItems( prefix, run );
+			const updated = appendStreamingReply( base, reply, prefix.length, run.startedAt );
+			expect( updated ).toEqual( entriesToTranscriptItems( [ ...prefix, reply ], run ) );
+			expect( updated[ 0 ] ).toBe( base[ 0 ] );
+			expect( updated[ 1 ] ).toBe( base[ 1 ] );
+			expect( getStreamingTail( [ ...prefix, reply ] ) ).toBe( reply );
+			expect(
+				getStreamingTail( [ ...prefix, reply, turnClosedEntry( 'success' ) ] )
+			).toBeUndefined();
+		}
+	}
+);
 
 describe( 'entriesToRenderItems', () => {
 	it( 'shows each annotation with its own images, and the rest on the first bubble', () => {
@@ -50,6 +96,19 @@ describe( 'entriesToRenderItems', () => {
 					: null
 			)
 		).toEqual( [ [ 'own.png', 'brief.md' ], [ 'note.png' ] ] );
+	} );
+
+	it( 'leaves no transcript row for an inline design system preview', () => {
+		const entry = {
+			type: 'custom',
+			customType: 'studio.chat_artifact',
+			data: {
+				version: 1,
+				id: 'design-system',
+				widgets: [ { type: 'site-preview', widgetProps: { path: 'studio:design-system' } } ],
+			},
+		} as SessionEntry;
+		expect( entriesToRenderItems( [ entry ] ) ).toEqual( [] );
 	} );
 
 	it( 'skips malformed chat artifact entries without crashing', () => {
@@ -123,6 +182,18 @@ describe( 'entriesToRenderItems', () => {
 			{ kind: 'tool-use', name: 'Edit', result: { text: 'Edited', isError: false, diff } },
 		] );
 		expect( edit( true ) ).toMatchObject( [ { result: { isError: true, diff: undefined } } ] );
+	} );
+
+	it( 'reads the skill a Skill call loaded', () => {
+		const skill = { name: 'lookbook-post', description: 'Lay out a lookbook post.' };
+		const result = toolResultEntry( 'Ask for the season.' ) as { message: object };
+
+		expect(
+			entriesToRenderItems( [
+				assistantToolCallEntry( 'Skill', { name: skill.name } ),
+				{ ...result, message: { ...result.message, details: { skill } } } as SessionEntry,
+			] )
+		).toMatchObject( [ { kind: 'tool-use', name: 'Skill', result: { skill } } ] );
 	} );
 
 	it( 'hangs one copy of the whole message off its last text block', () => {
@@ -218,7 +289,7 @@ describe( 'Turn-closed markers', () => {
 } );
 
 describe( 'entriesToTranscriptItems', () => {
-	it( 'preserves question positions and keeps the final reply persistent within the turn', () => {
+	it( 'preserves question positions and keeps replies in order within the turn', () => {
 		const items = entriesToTranscriptItems( [
 			promptEntry( 'Go' ),
 			assistantToolCallEntry( 'Read', { file_path: '/tmp/a.txt' }, 'Let me look.' ),
@@ -237,7 +308,7 @@ describe( 'entriesToTranscriptItems', () => {
 					{ kind: 'assistant-text', text: 'Let me look.' },
 					{ kind: 'tool-use' },
 					{ kind: 'agent-question-batch' },
-					{ kind: 'assistant-text', text: 'Done.', persistent: true },
+					{ kind: 'assistant-text', text: 'Done.' },
 				],
 				startedAt: Date.parse( '2026-06-05T12:00:00.000Z' ),
 				endedAt: Date.parse( '2026-06-05T12:00:03.000Z' ),
@@ -487,3 +558,28 @@ describe( 'turn activity', () => {
 		).toEqual( [ 'success', 'running' ] );
 	} );
 } );
+
+it.each( [ true, false ] )(
+	'preserves corrections inside the same activity (running %s)',
+	( running ) => {
+		const steer = ( id: string ) =>
+			( {
+				...promptEntry( id ),
+				data: { source: 'steer', inputId: id, text: id },
+			} ) as SessionEntry;
+		const entries = [
+			promptEntry( 'Start' ),
+			assistantTextEntry( 'Before' ),
+			steer( 'First' ),
+			steer( 'Second' ),
+			assistantTextEntry( 'After' ),
+		];
+		if ( ! running ) entries.push( turnClosedEntry( 'success' ) );
+		const rows = entriesToTranscriptItems( entries, { running, startedAt: 1 } );
+		expect( rows.map( ( row ) => row.kind ) ).toEqual( [ 'user-text', 'activity' ] );
+		const activity = rows[ 1 ];
+		expect(
+			activity.kind === 'activity' && activity.items.map( ( row ) => 'text' in row && row.text )
+		).toEqual( [ 'Before', 'First', 'Second', 'After' ] );
+	}
+);

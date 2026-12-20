@@ -1,67 +1,136 @@
+import { MessageSquareTextIcon } from '@studio/ds/icons';
+import { __ } from '@wordpress/i18n';
+import { useConnector } from '@/data/core';
+import { useSessions } from '@/data/queries/use-sessions';
+import { getSessionTitle } from '@/lib/chat-mention';
 import {
 	getAiSkillCommands,
 	getSlashCommandMatches,
 	type SkillSlashCommand,
 } from '@studio/agent/protocol/slash-commands';
+import { getActiveCommand } from '@studio/ds';
 import { useState } from 'react';
-import { getCommandGroups } from '@/features/composer/composer-commands';
-import { getActiveCommand } from '@/lib/ui';
+import {
+	getChatFragment,
+	getCommandGroups,
+	type ComposerCommand,
+} from '@/features/composer/composer-commands';
 
-// The sheet of commands and skills: the add button opens suggestions, a
-// `/fragment` in the draft its matches, until Escape dismisses that text.
+// The sheet of commands and skills: the add button opens suggestions, a slash, dollar or @
+// fragment in the draft its matches, until Escape dismisses that text.
 export function useCommandSheet( {
+	siteId,
+	sessionId,
 	value,
 	commands,
+	userSkills: ownSkills = [],
 	isDisabled,
 }: {
+	siteId?: string;
+	sessionId?: string;
 	value: string;
-	commands: SkillSlashCommand[];
+	commands: ComposerCommand[];
+	// The user's own skills, for the site and for all sites. They show ahead of Studio's.
+	userSkills?: SkillSlashCommand[];
 	isDisabled: ( name: string ) => boolean;
 } ) {
-	const [ addOpen, setAddOpen ] = useState( false );
+	const [ addSearch, setAddSearch ] = useState< {
+		start: number;
+		end: number;
+		fragment: string;
+	} >();
 	const [ dismissedText, setDismissedText ] = useState< string | null >( null );
 	const [ highlight, setHighlight ] = useState< string >();
-	const skills = getAiSkillCommands().filter(
-		( skill ) => ! commands.some( ( command ) => command.name === skill.name )
+	// Studio's names are reserved: a skill of the user's with one of them never loads.
+	const userSkills = ownSkills.filter(
+		( skill ) =>
+			! [ ...commands, ...getAiSkillCommands() ].some( ( command ) => command.name === skill.name )
 	);
-	const slash = getSlashCommandMatches( value, null, commands );
-	const open = addOpen || ( slash.open && dismissedText !== value );
-	const groups = getCommandGroups( {
-		addOpen,
-		commands,
-		skills,
-		matches: slash.matches.filter(
-			( match ) =>
-				! commands.some( ( command ) => command.name === match.name && command !== match )
+	const skills = [
+		...userSkills,
+		...getAiSkillCommands().filter(
+			( skill ) => ! commands.some( ( command ) => command.name === skill.name )
 		),
-		searching: ! addOpen && slash.open && ! value.endsWith( '/' ),
-		isDisabled,
+	];
+	const searchText = addSearch ? `/${ addSearch.fragment }` : value;
+	const availableCommands = commands.filter( ( command ) => ! isDisabled( command.name ) );
+	const suggestions = getSlashCommandMatches( searchText, null, availableCommands, skills );
+	const { data: sessions } = useSessions();
+	const { capabilities } = useConnector();
+	const mention =
+		capabilities.chatMentions && siteId && ! addSearch
+			? getChatFragment( value, skills )
+			: undefined;
+	const query = mention?.slice( 1 ).toLocaleLowerCase() ?? '';
+	const date = mention
+		? new Intl.DateTimeFormat( undefined, {
+				month: 'short',
+				day: 'numeric',
+				hour: 'numeric',
+				minute: '2-digit',
+		  } )
+		: undefined;
+	const chats = mention
+		? ( sessions ?? [] ).flatMap( ( chat ) => {
+				if (
+					chat.ownerSiteId !== siteId ||
+					chat.id === sessionId ||
+					chat.archived ||
+					! ( chat.title || chat.firstPrompt )
+				)
+					return [];
+				const label = getSessionTitle( chat ).replace( /\s+/g, ' ' ).trim();
+				if ( ! label.toLocaleLowerCase().includes( query ) ) return [];
+				const title = label.replace( /\]/g, '］' ).slice( 0, 100 );
+				return [
+					{
+						value: 'chat:' + chat.id,
+						label,
+						description: date?.format( new Date( chat.updatedAt ) ),
+						icon: MessageSquareTextIcon,
+						token: '@[' + title + '](chat:' + chat.id + ')',
+					},
+				];
+		  } )
+		: [];
+	const open =
+		( chats.length > 0 || suggestions.open ) && ( !! addSearch || dismissedText !== value );
+	const groups = getCommandGroups( {
+		skills,
+		matches: suggestions.matches,
+		searching: suggestions.open && ! searchText.endsWith( '/' ),
 	} );
+	if ( chats.length ) {
+		groups.push( {
+			label: __( 'Chats' ),
+			heading: groups.some( ( group ) => group.items.length ) ? __( 'Chats' ) : undefined,
+			items: chats,
+		} );
+	}
 
 	return {
 		open,
-		addOpen,
+		addSearch,
+		openAdd( start: number, end: number ) {
+			setAddSearch( { start, end, fragment: '' } );
+			setHighlight( undefined );
+		},
+		updateAdd( fragment: string ) {
+			setAddSearch( ( current ) => current && { ...current, fragment } );
+			setHighlight( undefined );
+		},
 		skills,
+		chats,
 		groups,
 		highlight,
 		setHighlight,
 		activeCommand: open ? getActiveCommand( groups, highlight ) : undefined,
 		close() {
-			setAddOpen( false );
+			setAddSearch( undefined );
 			setDismissedText( value );
 		},
-		onOpenChange( next: boolean, details: { reason: string } ) {
-			if ( details.reason === 'trigger-press' && ! addOpen ) {
-				setAddOpen( true );
-				return;
-			}
-			setAddOpen( next );
-			if ( ! next ) {
-				setDismissedText( value );
-			}
-		},
-		onDraftChange() {
-			setDismissedText( null );
+		onDraftChange( dismissed: string | null = null ) {
+			setDismissedText( dismissed );
 			setHighlight( undefined );
 		},
 	};

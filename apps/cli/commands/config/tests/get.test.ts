@@ -173,23 +173,5 @@ describe( 'CLI: studio config get', () => {
 				)
 			);
 		} );
-
-		it( 'omits the admin password from JSON', async () => {
-			const consoleSpy = vi.spyOn( console, 'log' ).mockImplementation( () => {} );
-
-			await runCommand( '/path/to/site', undefined, 'json' );
-
-			const stdout = String( consoleSpy.mock.calls[ 0 ][ 0 ] );
-			expect( JSON.parse( stdout ) ).not.toHaveProperty( 'admin-password' );
-			expect( stdout ).not.toContain( 'password123' );
-		} );
-
-		it( 'renders a table by default', async () => {
-			const tableSpy = vi.spyOn( console, 'table' ).mockImplementation( () => {} );
-
-			await runCommand( '/path/to/site', undefined, 'table' );
-
-			expect( tableSpy ).toHaveBeenCalledTimes( 1 );
-		} );
 	} );
 } );

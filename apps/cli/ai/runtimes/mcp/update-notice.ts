@@ -21,7 +21,7 @@ export function createMcpUpdateNotice(
 		return update
 			? {
 					version: update.latestVersion,
-					text: `WordPress Studio CLI update available: ${ version } → ${ update.latestVersion }. Tell the user an update is available. They can run \`${ update.updateCommand }\` in a terminal, then reconnect the Studio MCP server to use the new version.`,
+					text: `WordPress Studio CLI update available: ${ version } → ${ update.latestVersion }. Tell the user an update is available. They can run \`${ update.updateCommand }\` in a terminal, then reconnect the WordPress Studio MCP server to use the new version.`,
 			  }
 			: null;
 	};

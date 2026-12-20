@@ -10,6 +10,7 @@ async function renderFrame( src = origin ) {
 	const onNavigate = vi.fn();
 	const onSettle = vi.fn();
 	const onLoadingChange = vi.fn();
+	const onOpenLinkInTab = vi.fn();
 	const view = renderWithProviders(
 		<FrameSurface
 			src={ src }
@@ -18,6 +19,7 @@ async function renderFrame( src = origin ) {
 			onSettle={ onSettle }
 			onNavigate={ onNavigate }
 			onLoadingChange={ onLoadingChange }
+			onOpenLinkInTab={ onOpenLinkInTab }
 			onAdminBarVisibilityChange={ onAdminBarVisibilityChange }
 		/>
 	);
@@ -39,11 +41,32 @@ async function renderFrame( src = origin ) {
 		onNavigate,
 		onSettle,
 		onLoadingChange,
+		onOpenLinkInTab,
 		navigationId,
 	};
 }
 
 describe( 'preview iframe shortcuts', () => {
+	it( 'opens links in a new tab only for the current document of its own frame', async () => {
+		const { frame, onOpenLinkInTab, navigationId } = await renderFrame();
+		const url = `${ origin }/sample-page/`;
+		const report = ( id: number, source = frame.contentWindow, from = origin ) =>
+			fireEvent(
+				window,
+				new MessageEvent( 'message', {
+					source,
+					origin: from,
+					data: { type: 'studio:preview:open-link', url, navigationId: id },
+				} )
+			);
+		report( navigationId - 1 );
+		report( navigationId, window );
+		report( navigationId, frame.contentWindow, 'https://other.test' );
+		expect( onOpenLinkInTab ).not.toHaveBeenCalled();
+		report( navigationId );
+		expect( onOpenLinkInTab ).toHaveBeenCalledExactlyOnceWith( url );
+	} );
+
 	it( 'probes the site root instead of replaying a logout or other action URL', async () => {
 		await renderFrame( `${ origin }/wp-login.php?action=logout&_wpnonce=example` );
 		expect( fetch ).toHaveBeenCalledExactlyOnceWith(

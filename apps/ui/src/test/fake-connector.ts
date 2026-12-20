@@ -9,6 +9,7 @@ import {
 
 export {
 	aiSettings,
+	makeCheckpoint,
 	makeSession,
 	makeSite,
 	TEST_USER,

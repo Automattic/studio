@@ -119,11 +119,102 @@ describe( 'ai settings', () => {
 		} );
 	} );
 
+	it( 'retains saved Anthropic models in order across credential changes and falls back to available recommendations', async () => {
+		const ids = [ 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-sonnet-5-5' ];
+		writeProviders( {
+			configs: {
+				anthropic: {
+					method: 'api-key',
+					apiKey: 'old',
+					models: ids.map( ( id ) => ( { id, label: id } ) ),
+				},
+			},
+		} );
+		let available = [ ids[ 2 ], ids[ 0 ] ];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(
+				async () =>
+					new Response( JSON.stringify( { data: available.map( ( id ) => ( { id } ) ) } ) )
+			)
+		);
+		await connectProvider( anthropic, 'api-key', { apiKey: 'new-key' } );
+		expect(
+			( await readProviderConfig( 'anthropic' ) )?.models?.map( ( model ) => model.id )
+		).toEqual( [ ids[ 0 ], ids[ 2 ] ] );
+		available = [ 'claude-fable-5-2' ];
+		await connectProvider( anthropic, 'setup-token', { token: 'sk-ant-oat01-new-token' } );
+		expect(
+			( await readProviderConfig( 'anthropic' ) )?.models?.map( ( model ) => model.id )
+		).toEqual( available );
+	} );
+
+	it( 'keeps a selected Gemini model when the replacement key can still use it', async () => {
+		const id = 'gemini-3.1-flash-lite';
+		writeProviders( {
+			configs: { gemini: { method: 'api-key', apiKey: 'old', models: [ { id, label: id } ] } },
+		} );
+		vi.stubGlobal(
+			'fetch',
+			vi.fn( async () =>
+				Response.json( {
+					models: [ { name: 'models/gemini-3.8-flash' }, { name: 'models/' + id } ],
+				} )
+			)
+		);
+		await connectProvider( getProviderServices( 'gemini' ), 'api-key', { apiKey: 'new-key' } );
+		expect( await readProviderConfig( 'gemini' ) ).toMatchObject( {
+			apiKey: 'new-key',
+			models: [ { id, label: 'Gemini 3.1 Flash Lite' } ],
+		} );
+	} );
+
+	it( 'matches a saved OpenRouter slug to its catalog ID and refreshes its metadata', async () => {
+		const slug = 'example/chat';
+		writeProviders( {
+			configs: {
+				openrouter: {
+					method: 'api-key',
+					apiKey: 'old',
+					models: [
+						{ slug, label: 'Old name', images: false, reasoning: false, contextWindow: 8192 },
+					],
+				},
+			},
+		} );
+		const available = [ 'another/chat', slug ].map( ( id ) => ( {
+			id,
+			name: id,
+			supported_parameters: [ 'tools' ],
+			context_length: 32000,
+			architecture: { output_modalities: [ 'text' ] },
+		} ) );
+		vi.stubGlobal(
+			'fetch',
+			vi.fn( async () => Response.json( { data: available } ) )
+		);
+		await connectProvider( getProviderServices( 'openrouter' ), 'api-key', { apiKey: 'new-key' } );
+		expect( await readProviderConfig( 'openrouter' ) ).toMatchObject( {
+			apiKey: 'new-key',
+			models: [ { slug, label: slug, contextWindow: 32000 } ],
+		} );
+	} );
+
 	it( 'replaces a ChatGPT sign-in with an OpenAI API key', async () => {
+		const ids = [ 'gpt-6.2-sol', 'gpt-6.1-terra' ];
+		vi.stubGlobal(
+			'fetch',
+			vi.fn().mockResolvedValue( {
+				ok: true,
+				status: 200,
+				json: async () => ( { data: ids.map( ( id ) => ( { id } ) ) } ),
+			} )
+		);
 		writeProviders( {
 			configs: {
 				openai: {
 					method: 'chatgpt',
+					models: ids.map( ( id ) => ( { id, label: id } ) ),
 					clientId: 'oaiapp_1',
 					accessToken: 'access',
 					refreshToken: 'refresh',
@@ -137,10 +228,33 @@ describe( 'ai settings', () => {
 		} );
 
 		expect( settings.accounts.openai ).toMatchObject( { connected: true, method: 'api-key' } );
-		expect( readProviders().configs.openai ).toEqual( {
+		expect(
+			readProviders().configs.openai.models.map( ( model: { id: string } ) => model.id )
+		).toEqual( ids );
+		expect( readProviders().configs.openai ).toMatchObject( {
 			method: 'api-key',
 			apiKey: 'sk-proj-key',
 		} );
+	} );
+
+	it( 'selects an available OpenAI model when the new key has no previous or recommended models', async () => {
+		writeProviders( {
+			configs: {
+				openai: {
+					method: 'api-key',
+					apiKey: 'old',
+					models: [ { id: 'gpt-6.2-sol', label: 'Sol' } ],
+				},
+			},
+		} );
+		vi.stubGlobal(
+			'fetch',
+			vi.fn( async () => new Response( JSON.stringify( { data: [ { id: 'gpt-5.3-codex' } ] } ) ) )
+		);
+		await connectProvider( getProviderServices( 'openai' ), 'api-key', { apiKey: 'new' } );
+		expect(
+			( await readProviderConfig( 'openai' ) )?.models?.map( ( model ) => model.id )
+		).toEqual( [ 'gpt-5.3-codex' ] );
 	} );
 
 	it( 'does not store input the provider rejects', async () => {
@@ -205,6 +319,7 @@ describe( 'ai settings', () => {
 		expect( settings.accounts.wpcom ).toEqual( {
 			connected: true,
 			method: 'sign-in',
+			models: [ { id: 'fast' }, { id: 'balanced' }, { id: 'strong' } ],
 			summary: 'me@example.com',
 		} );
 		expect( readProviders().configs.wpcom ).toEqual( {
@@ -248,7 +363,7 @@ describe( 'ai settings', () => {
 		writeProviders( { configs: { openai: stored } } );
 		const refresh = vi.fn().mockResolvedValueOnce( { ...stored, accessToken: 'new' } );
 		const services = getProviderServices( 'openai' );
-		const openai = { ...services, account: { ...services.account, refresh } };
+		const openai = { ...services, account: { ...services.account!, refresh } };
 
 		await expect( readFreshProviderConfig( openai ) ).resolves.toMatchObject( {
 			accessToken: 'new',
@@ -261,6 +376,18 @@ describe( 'ai settings', () => {
 		const context = await readSignInContext( 'openai' );
 		expect( context.remembered ).toEqual( { clientId: 'oaiapp_1' } );
 		expect( ( await readSignInContext( 'openai' ) ).hostId ).toBe( context.hostId );
+	} );
+
+	it( 'reads no config without waiting for the renewal lock when the provider is not connected', async () => {
+		writeProviders( { configs: {} } );
+		// Held by another process, or out of reach in an agent app's sandbox.
+		fs.mkdirSync( path.join( configDir, 'openai-refresh.lock' ) );
+		const refresh = vi.fn();
+		const services = getProviderServices( 'openai' );
+		const openai = { ...services, account: { ...services.account!, refresh } };
+
+		await expect( readFreshProviderConfig( openai ) ).resolves.toBeUndefined();
+		expect( refresh ).not.toHaveBeenCalled();
 	} );
 
 	it( 'offers the models picked from a provider’s catalog', async () => {

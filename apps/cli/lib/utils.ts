@@ -2,7 +2,7 @@ import os from 'node:os';
 import { parse as parsePath } from 'node:path';
 import { resolveSupportedPhpVersion } from '@studio/common/lib/php-binary-metadata';
 import { __, sprintf } from '@wordpress/i18n';
-import { LoggerError } from 'cli/logger';
+import { LoggerError } from 'cli/lib/logger-error';
 import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 
 // The known import/export/preview failure points throw `LoggerError`s tagged with a machine-readable

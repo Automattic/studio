@@ -1,0 +1,14 @@
+@layer ui {
+	.dropOverlay {
+		position: absolute;
+		inset: 0;
+		z-index: var( --z-sidebar );
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		padding-inline: var( --space-3 );
+		border-radius: inherit;
+		background-color: var( --accent-highlight );
+		pointer-events: none;
+	}
+}

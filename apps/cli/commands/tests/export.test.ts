@@ -1,16 +1,15 @@
-import { readConfig } from '@studio/common/lib/config/store';
 import { ExportEvents } from '@studio/common/lib/import-export-events';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { vi } from 'vitest';
 import yargs from 'yargs';
+import { exportBlueprint } from 'cli/lib/blueprint-export';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { ImportExportEventEmitter } from 'cli/lib/import-export/events';
 import { getExporter } from 'cli/lib/import-export/export/export-manager';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
-import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
-import { Logger, LoggerError } from 'cli/logger';
+import { Logger } from 'cli/logger';
 import { runCommand } from '../export';
 import { registerCommand } from '../export.command';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
@@ -30,24 +29,20 @@ function getYargsArgvMock() {
 vi.mock( 'cli/lib/cli-config/sites', () => ( {
 	getSiteByFolder: vi.fn(),
 } ) );
+vi.mock( 'cli/lib/blueprint-export' );
 vi.mock( 'cli/lib/daemon-client' );
 vi.mock( 'cli/lib/sqlite-integration' );
 vi.mock( import( 'cli/lib/import-export/export/export-manager' ), () => ( {
 	getExporter: vi.fn(),
 } ) );
-vi.mock( 'cli/lib/tracks', async ( importActual ) => {
-	const actual = await importActual< typeof import('cli/lib/tracks') >();
-	return { ...actual, recordTracksEvent: vi.fn() };
-} );
 
 vi.mock( 'cli/lib/site-operations', () => ( {
 	withSiteOperation: vi.fn( ( _folder: string, _kind: string, fn: () => unknown ) => fn() ),
 } ) );
 
-const siteTracksId = '6ad36785-267a-4e6d-b036-0a7460c76497';
 vi.mock( '@studio/common/lib/config/store', () => {
 	const config = () => ( {
-		sites: [ { id: 'site-1', name: 'Private title', path: '/test/site', tracksId: siteTracksId } ],
+		sites: [ { id: 'site-1', name: 'Private title', path: '/test/site' } ],
 		snapshots: [],
 	} );
 	return {
@@ -177,92 +172,6 @@ describe( 'CLI: studio export', () => {
 		);
 		expect( reportErrorSpy ).not.toHaveBeenCalled();
 	} );
-
-	it( 'records a success Tracks event with the export mode', async () => {
-		await runCommand( testSitePath, testExportPath );
-
-		expect( recordTracksEvent ).toHaveBeenCalledTimes( 1 );
-		expect( recordTracksEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.SITE_EXPORT,
-			expect.objectContaining( {
-				success: true,
-				export_type: 'full',
-				time_ms: expect.any( Number ),
-				channel: 'studio-cli',
-				site_id: siteTracksId,
-			} )
-		);
-		expect( vi.mocked( recordTracksEvent ).mock.calls[ 0 ][ 1 ] ).not.toHaveProperty(
-			'failure_reason'
-		);
-	} );
-
-	it( 'records a failure Tracks event when no exporter is found', async () => {
-		vi.mocked( getExporter ).mockResolvedValue( null as never );
-
-		await expect( runCommand( testSitePath, testExportPath ) ).rejects.toThrow(
-			'No suitable exporter'
-		);
-
-		expect( recordTracksEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.SITE_EXPORT,
-			expect.objectContaining( {
-				success: false,
-				export_type: 'full',
-				failure_reason: 'no_exporter_found',
-				site_id: siteTracksId,
-				time_ms: expect.any( Number ),
-			} )
-		);
-	} );
-
-	it( 'records a failure Tracks event when the exporter fails', async () => {
-		vi.mocked( getExporter ).mockResolvedValue(
-			createExporter( async () => {
-				throw new LoggerError( 'Database export failed', undefined, 'database_export' );
-			} ) as never
-		);
-
-		await expect( runCommand( testSitePath, testExportPath ) ).rejects.toThrow(
-			'Database export failed'
-		);
-
-		expect( recordTracksEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.SITE_EXPORT,
-			expect.objectContaining( {
-				success: false,
-				failure_reason: 'database_export',
-				site_id: siteTracksId,
-			} )
-		);
-	} );
-
-	it( 'does not record a Tracks event when suppressed', async () => {
-		await runCommand( testSitePath, testExportPath, 'full', false, undefined, false, true );
-
-		vi.mocked( getExporter ).mockResolvedValue( null as never );
-		await expect(
-			runCommand( testSitePath, testExportPath, 'full', false, undefined, false, true )
-		).rejects.toThrow( 'No suitable exporter' );
-
-		expect( recordTracksEvent ).not.toHaveBeenCalled();
-	} );
-
-	it( 'omits the site UUID when no local record can be resolved', async () => {
-		vi.mocked( getSiteByFolder ).mockRejectedValueOnce( new Error( 'Missing site' ) );
-		await expect( runCommand( '/missing', testExportPath ) ).rejects.toThrow( 'Missing site' );
-		expect( recordTracksEvent ).toHaveBeenCalledTimes( 1 );
-		expect( vi.mocked( recordTracksEvent ).mock.calls[ 0 ][ 1 ] ).not.toHaveProperty( 'site_id' );
-	} );
-	it( 'keeps export and its event when the site ID cannot be read', async () => {
-		vi.mocked( readConfig ).mockRejectedValueOnce( new Error( 'Storage unavailable' ) );
-		await expect( runCommand( testSitePath, testExportPath ) ).resolves.toBeUndefined();
-		expect( recordTracksEvent ).toHaveBeenCalledExactlyOnceWith(
-			TRACKS_EVENTS.SITE_EXPORT,
-			expect.objectContaining( { success: true, export_type: 'full' } )
-		);
-		expect( vi.mocked( recordTracksEvent ).mock.calls[ 0 ][ 1 ] ).not.toHaveProperty( 'site_id' );
-	} );
 	it( 'rejects .sql exports with --mode full', async () => {
 		const reportErrorSpy = vi.spyOn( Logger.prototype, 'reportError' );
 
@@ -276,6 +185,34 @@ describe( 'CLI: studio export', () => {
 			expect.objectContaining( {
 				message:
 					'Invalid export file extension. Must be .zip or .tar.gz when exporting the full site.',
+			} )
+		);
+	} );
+
+	it( 'exports a Blueprint with --mode blueprint', async () => {
+		const argv = getYargsArgvMock();
+		registerCommand( argv );
+
+		await argv.parse( [ 'export', 'site.zip', '--path', testSitePath, '--mode', 'blueprint' ] );
+
+		expect( exportBlueprint ).toHaveBeenCalledWith(
+			expect.objectContaining( { path: testSitePath } ),
+			expect.stringContaining( 'site.zip' )
+		);
+		expect( getExporter ).not.toHaveBeenCalled();
+	} );
+
+	it( 'rejects .tar.gz exports with --mode blueprint', async () => {
+		const reportErrorSpy = vi.spyOn( Logger.prototype, 'reportError' );
+		const argv = getYargsArgvMock();
+		registerCommand( argv );
+
+		await argv.parse( [ 'export', 'site.tar.gz', '--path', testSitePath, '--mode', 'blueprint' ] );
+
+		expect( exportBlueprint ).not.toHaveBeenCalled();
+		expect( reportErrorSpy ).toHaveBeenCalledWith(
+			expect.objectContaining( {
+				message: 'Invalid export file extension. A Blueprint must be a .zip file.',
 			} )
 		);
 	} );

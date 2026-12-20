@@ -1,5 +1,5 @@
 import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failure';
-import { getSyncType } from '@studio/common/lib/sync/sync-type';
+import { getSyncSiteTracksProps } from '@studio/common/lib/sync/sync-type';
 import type {
 	TracksSyncFailureReason,
 	TracksSyncType,
@@ -73,6 +73,7 @@ function isFolderPath( value: string ): boolean {
 export type SyncEventProps = Partial< SyncSelectionProps > & {
 	success: boolean;
 	sync_type: TracksSyncType;
+	blog_id?: number;
 	time_ms: number;
 	failure_reason?: TracksSyncFailureReason;
 };
@@ -81,7 +82,8 @@ export type SyncEventProps = Partial< SyncSelectionProps > & {
  * The shared prop shape for `studio_sync_push` / `studio_sync_pull`, so every
  * command that records them emits identical props instead of drifting apart.
  *
- * `failure_reason` is present only on failures. Cancelled syncs must not reach
+ * `blog_id` is present only when the site is on WordPress.com, and `failure_reason` only on
+ * failures. Cancelled syncs must not reach
  * here at all — they emit no event.
  */
 export function buildSyncEventProps( {
@@ -103,7 +105,7 @@ export function buildSyncEventProps( {
 	return {
 		success,
 		...selection,
-		sync_type: getSyncType( site, provider ),
+		...getSyncSiteTracksProps( site, provider ),
 		time_ms: Date.now() - startedAt,
 		...( success ? {} : { failure_reason: classifySyncFailure( error, hint ) } ),
 	};

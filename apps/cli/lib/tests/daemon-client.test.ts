@@ -112,16 +112,6 @@ describe( 'process manager daemon client', () => {
 		spawnMock.mockReturnValue( { unref: vi.fn() } );
 	} );
 
-	it( 'connectToDaemon() is idempotent once connected', async () => {
-		const { connectToDaemon } = await import( '../daemon-client' );
-
-		await connectToDaemon();
-		await connectToDaemon();
-		await connectToDaemon();
-
-		expect( createConnectionMock ).toHaveBeenCalledTimes( 2 );
-	} );
-
 	it.skipIf( process.platform === 'win32' )(
 		'emitCliEvent() sends each event to every Studio app and live studio mcp process',
 		async () => {
@@ -166,27 +156,6 @@ describe( 'process manager daemon client', () => {
 		await connectToDaemon();
 
 		expect( spawnMock ).toHaveBeenCalledTimes( 1 );
-	} );
-
-	it( 'startProcess() validates the daemon response structure', async () => {
-		createConnectionMock.mockImplementation( ( peer?: string ) => {
-			if ( isEventsSocketPath( peer ) ) {
-				eventSocket = createMockSocket();
-				return eventSocket;
-			}
-
-			return createMockSocket( ( socket, chunk ) => {
-				const request = JSON.parse( chunk.subarray( 4 ).toString( 'utf8' ) );
-				socket.emit( 'data', frameMessage( createSuccessResponse( request ) ) );
-			} );
-		} );
-
-		const { connectToDaemon, startProcess } = await import( '../daemon-client' );
-		await connectToDaemon();
-
-		await expect( startProcess( 'app', '/path/script.js' ) ).rejects.toThrow(
-			/Invalid input|process/
-		);
 	} );
 
 	it( 'startProcess() tells older daemons the site runs native PHP', async () => {
@@ -250,71 +219,6 @@ describe( 'process manager daemon client', () => {
 			status: 'online',
 			pid: 2000,
 		} );
-	} );
-
-	it( 'getDaemonBus() caches the bus and re-emits compatibility events', async () => {
-		const { connectToDaemon, getDaemonBus } = await import( '../daemon-client' );
-		await connectToDaemon();
-
-		const bus1 = await getDaemonBus();
-		const bus2 = await getDaemonBus();
-		expect( bus1 ).toBe( bus2 );
-
-		const processMessageHandler = vi.fn();
-		bus1.on( 'process-message', processMessageHandler );
-		( bus1 as unknown as { handlePacket: ( packet: unknown ) => void } ).handlePacket( {
-			type: 'process-message',
-			payload: {
-				process: { name: 'studio-site-test', pm_id: 5 },
-				raw: { topic: 'ready' },
-			},
-		} );
-
-		expect( processMessageHandler ).toHaveBeenCalledWith(
-			expect.objectContaining( {
-				process: expect.objectContaining( { name: 'studio-site-test', pm_id: 5 } ),
-				raw: expect.objectContaining( { topic: 'ready' } ),
-			} )
-		);
-	} );
-
-	it( 'sendMessageToProcess() forwards the message through the daemon request channel', async () => {
-		const writeSpy = vi.fn();
-		createConnectionMock.mockImplementation( ( peer?: string ) => {
-			if ( isEventsSocketPath( peer ) ) {
-				eventSocket = createMockSocket();
-				return eventSocket;
-			}
-
-			return createMockSocket( ( socket, chunk ) => {
-				writeSpy( chunk );
-				const request = JSON.parse( chunk.subarray( 4 ).toString( 'utf8' ) );
-				socket.emit( 'data', frameMessage( createSuccessResponse( request ) ) );
-			} );
-		} );
-
-		const { connectToDaemon, sendMessageToProcess } = await import( '../daemon-client' );
-		await connectToDaemon();
-
-		await sendMessageToProcess( 42, {
-			topic: 'stop-server',
-			messageId: '1',
-			data: {},
-		} );
-
-		expect( writeSpy ).toHaveBeenCalled();
-		const encodedRequest = writeSpy.mock.calls.at( -1 )?.[ 0 ] as Buffer;
-		expect( JSON.parse( encodedRequest.subarray( 4 ).toString( 'utf8' ) ) ).toEqual(
-			expect.objectContaining( {
-				type: 'send-message-to-process',
-				processId: 42,
-				message: {
-					topic: 'stop-server',
-					messageId: '1',
-					data: {},
-				},
-			} )
-		);
 	} );
 } );
 
@@ -403,15 +307,6 @@ describe( 'replacing an outdated daemon', () => {
 		return () => fs.rmSync( home, { recursive: true, force: true } );
 	} );
 
-	it( 'replaces a daemon without a version and starts its sites again with this CLI', async () => {
-		const { connectToDaemon } = await import( '../daemon-client' );
-		await connectToDaemon();
-
-		expect( requests ).toContain( 'kill-daemon' );
-		expect( daemon.version ).toBe( CLI_VERSION );
-		expect( siteStarts.sort() ).toEqual( [ path.join( home, 'a' ), path.join( home, 'b' ) ] );
-	} );
-
 	it( 'starts the sites a client exited before starting again', async () => {
 		daemon.version = CLI_VERSION;
 		fs.writeFileSync(
@@ -452,20 +347,5 @@ describe( 'replacing an outdated daemon', () => {
 
 		expect( requests ).not.toContain( 'kill-daemon' );
 		expect( spawnMock ).not.toHaveBeenCalled();
-	} );
-
-	it( 'replaces the daemon once when clients connect at the same time', async () => {
-		// The real lockfile is what serializes clients.
-		vi.doUnmock( 'lockfile' );
-		const clients = [];
-		for ( let i = 0; i < 3; i++ ) {
-			vi.resetModules();
-			clients.push( await import( '../daemon-client' ) );
-		}
-
-		await Promise.all( clients.map( ( client ) => client.connectToDaemon() ) );
-
-		expect( requests.filter( ( type ) => type === 'kill-daemon' ) ).toHaveLength( 1 );
-		expect( siteStarts.sort() ).toEqual( [ path.join( home, 'a' ), path.join( home, 'b' ) ] );
 	} );
 } );

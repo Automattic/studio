@@ -1,14 +1,24 @@
-import { authTokenFrom } from './auth-token';
+import { getProvider } from '@studio/providers';
 import { readConfig, updateConfig } from './config/store';
+import { providerAccountFrom } from './provider-config';
 import { destinationConnection, recordTransfer } from './site-connections';
 import type { Config, ConfigSite, SiteConnection } from './config/schema';
 import type { ProviderSites, SitesProviderId } from '@studio/providers';
 
 /**
  * The remote sites each local site syncs with, per provider, kept on the local site's record.
- * Connections are Studio's data, not the provider's. A WordPress.com connection belongs to the
- * account that made it, so only that account's are listed.
+ * Connections are Studio's data, not the provider's. A connection to a provider whose account has
+ * an `owner` belongs to the account that made it, so only that account's are listed.
  */
+
+// `inSidebar` says whether the user keeps an account's site in live mode. A provider without an
+// account, such as SSH, lists only the sites the user keeps and leaves it out.
+export type AccountSite< Id extends SitesProviderId = SitesProviderId > = ProviderSites[ Id ] & {
+	inSidebar?: boolean;
+	// A site that isn't launched yet, which its provider keeps until `expiresAt`: where the owner
+	// launches it, and its address with the code that shows it to a visitor.
+	preview?: { expiresAt?: number; expired: boolean; launchUrl?: string; shareUrl?: string };
+};
 
 export interface SyncTimes {
 	localSiteId: string;
@@ -19,26 +29,31 @@ export interface SyncTimes {
 
 export type RemoteSiteConnection< Id extends SitesProviderId > = ProviderSites[ Id ] & SyncTimes;
 
-// The account a provider's connections belong to; null when it needs one and none is signed in.
+// The account a provider's connections belong to; null when it needs one and none is connected.
 function getAccount( config: Config, provider: SitesProviderId ): string | undefined | null {
-	if ( provider !== 'wpcom' ) {
+	const owner = getProvider( provider )?.account?.owner as
+		| ( ( providerConfig: unknown ) => string | undefined )
+		| undefined;
+	if ( ! owner ) {
 		return undefined;
 	}
-	const userId = authTokenFrom( config )?.id;
-	return userId ? String( userId ) : null;
+	const providerConfig = providerAccountFrom( config, provider );
+	return ( providerConfig && owner( providerConfig ) ) || null;
 }
 
-function isConnection(
-	connection: SiteConnection,
+function matchesAccount(
+	connection: Pick< SiteConnection, 'provider' | 'account' >,
 	provider: SitesProviderId,
 	account: string | undefined
 ): boolean {
 	return connection.provider === provider && connection.account === account;
 }
 
-function withoutUndefined( site: object ): Record< string, unknown > {
+function remoteSiteDetails( site: object ): Record< string, unknown > {
 	return Object.fromEntries(
-		Object.entries( site ).filter( ( [ , value ] ) => value !== undefined )
+		Object.entries( site ).filter(
+			( [ key, value ] ) => key !== 'inSidebar' && key !== 'preview' && value !== undefined
+		)
 	);
 }
 
@@ -57,7 +72,7 @@ export async function getRemoteSites< Id extends SitesProviderId >(
 		.flatMap( ( site ) =>
 			( site.connections ?? [] )
 				.filter(
-					( connection ) => ! connection.preview && isConnection( connection, provider, account )
+					( connection ) => ! connection.preview && matchesAccount( connection, provider, account )
 				)
 				.map(
 					( { site: remote, lastPushTimestamp, lastPullTimestamp, localVersionId } ) =>
@@ -69,6 +84,22 @@ export async function getRemoteSites< Id extends SitesProviderId >(
 							lastPullTimestamp,
 						} ) as RemoteSiteConnection< Id >
 				)
+		);
+}
+
+// Whether the local site has connections that only an account the user is signed out of lists.
+export async function hasSignedOutConnections(
+	provider: SitesProviderId,
+	localSiteId: string
+): Promise< boolean > {
+	const config = await readConfig();
+	if ( getAccount( config, provider ) !== null ) {
+		return false;
+	}
+	return !! config.sites
+		.find( ( site ) => site.id === localSiteId )
+		?.connections?.some(
+			( connection ) => connection.provider === provider && ! connection.preview
 		);
 }
 
@@ -101,7 +132,7 @@ export function setRemoteSiteDetails< Id extends SitesProviderId >(
 		lastPushTimestamp,
 		lastPullTimestamp,
 		...remote
-	} = withoutUndefined( site );
+	} = remoteSiteDetails( site );
 	if ( provider === 'wpcom' ) remote.syncSupport = 'already-connected';
 	delete connection.preview;
 	Object.assign( connection.site, remote );
@@ -122,6 +153,92 @@ export async function rememberRemoteSite< Id extends SitesProviderId >(
 	} );
 }
 
+function savedSites< Id extends SitesProviderId >(
+	config: Config,
+	provider: Id,
+	account: string | undefined
+): ProviderSites[ Id ][] {
+	return config.remoteSites
+		.filter( ( entry ) => matchesAccount( entry, provider, account ) )
+		.map( ( entry ) => entry.site as ProviderSites[ Id ] );
+}
+
+export async function getSidebarSiteIds(
+	provider: SitesProviderId,
+	defaults: ( string | number )[]
+) {
+	const config = await readConfig();
+	const account = getAccount( config, provider );
+	if ( account === null ) return new Set< string | number >();
+	const ids = new Set( savedSites( config, provider, account ).map( ( site ) => site.id ) );
+	if ( provider === 'wpcom' && account ) {
+		const hidden = new Set( config.preferences.hiddenWpcomSites?.[ account ] );
+		for ( const id of defaults ) {
+			if ( typeof id === 'number' && ! hidden.has( id ) ) ids.add( id );
+		}
+	}
+	return ids;
+}
+
+// A publishing connection alone never adds the hosted site to the sidebar.
+export async function getSavedRemoteSites< Id extends SitesProviderId >(
+	provider: Id
+): Promise< ProviderSites[ Id ][] > {
+	const config = await readConfig();
+	const account = getAccount( config, provider );
+	return account === null ? [] : savedSites( config, provider, account );
+}
+
+export async function saveRemoteSite< Id extends SitesProviderId >(
+	provider: Id,
+	site: ProviderSites[ Id ]
+): Promise< void > {
+	const {
+		localSiteId: _local,
+		localVersionId: _version,
+		lastPushTimestamp: _push,
+		lastPullTimestamp: _pull,
+		...details
+	} = remoteSiteDetails( site );
+	await updateConfig( ( config ) => {
+		const account = getAccount( config, provider );
+		if ( account === null ) {
+			throw new Error( 'Sign in to add this site.' );
+		}
+		const hidden = config.preferences.hiddenWpcomSites;
+		if ( provider === 'wpcom' && account && hidden?.[ account ] ) {
+			hidden[ account ] = hidden[ account ].filter( ( id ) => id !== site.id );
+		}
+		const saved = config.remoteSites.find(
+			( entry ) => matchesAccount( entry, provider, account ) && entry.site.id === details.id
+		);
+		if ( saved ) {
+			saved.site = details;
+		} else {
+			config.remoteSites.push( { provider, account, site: details } );
+		}
+	} );
+}
+
+// Takes a site out of live mode. Local sites connected to it stay connected.
+export async function removeRemoteSite< Id extends SitesProviderId >(
+	provider: Id,
+	siteId: ProviderSites[ Id ][ 'id' ]
+): Promise< void > {
+	await updateConfig( ( config ) => {
+		const account = getAccount( config, provider );
+		if ( account === null ) return;
+		if ( provider === 'wpcom' && account && typeof siteId === 'number' ) {
+			const hidden = ( config.preferences.hiddenWpcomSites ??= {} );
+			const ids = ( hidden[ account ] ??= [] );
+			if ( ! ids.includes( siteId ) ) ids.push( siteId );
+		}
+		config.remoteSites = config.remoteSites.filter(
+			( entry ) => ! matchesAccount( entry, provider, account ) || entry.site.id !== siteId
+		);
+	} );
+}
+
 export async function forgetRemoteSite< Id extends SitesProviderId >(
 	provider: Id,
 	localSiteId: string,
@@ -130,21 +247,23 @@ export async function forgetRemoteSite< Id extends SitesProviderId >(
 	await updateConnections( provider, localSiteId, ( local, account ) => {
 		local.connections = local.connections?.filter(
 			( connection ) =>
-				! isConnection( connection, provider, account ) || connection.site.id !== siteId
+				! matchesAccount( connection, provider, account ) || connection.site.id !== siteId
 		);
 	} );
 }
 
+// Another account's connections stay, for when it is connected again.
 function replacePublishingDestination(
+	config: Config,
 	local: ConfigSite,
-	destination: SiteConnection,
-	wpcomAccount: string | null | undefined
+	destination: SiteConnection
 ) {
 	local.connections = ( local.connections ?? [] ).filter(
 		( connection ) =>
 			connection === destination ||
 			connection.preview ||
-			( connection.provider === 'wpcom' && connection.account !== wpcomAccount )
+			( connection.account !== undefined &&
+				connection.account !== getAccount( config, connection.provider as SitesProviderId ) )
 	);
 }
 
@@ -156,7 +275,9 @@ async function savePublishingSite< Id extends SitesProviderId >(
 ): Promise< void > {
 	await updateConfig( ( config ) => {
 		const account = getAccount( config, provider );
-		if ( account === null ) throw new Error( 'Sign in to WordPress.com to connect this site.' );
+		if ( account === null ) {
+			throw new Error( `Sign in to ${ getProvider( provider ).label } to connect this site.` );
+		}
 		const local = config.sites.find( ( candidate ) => candidate.id === localSiteId );
 		if ( ! local ) return;
 		const connection = destinationConnection( local, provider, account, site.id );
@@ -166,8 +287,7 @@ async function savePublishingSite< Id extends SitesProviderId >(
 		if ( published ) {
 			recordTransfer( connection, 'push', localVersionId );
 		}
-		if ( replacing )
-			replacePublishingDestination( local, connection, getAccount( config, 'wpcom' ) );
+		if ( replacing ) replacePublishingDestination( config, local, connection );
 	} );
 }
 

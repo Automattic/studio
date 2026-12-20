@@ -1,3 +1,4 @@
+import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 
@@ -19,6 +20,8 @@ export interface StudioChatImageAttachment {
 	size: number;
 	width?: number;
 	height?: number;
+	// A region or drawing captured by the app as context, not a user file.
+	annotationCapture?: boolean;
 }
 
 export interface StudioChatImage extends StudioChatImageAttachment {
@@ -26,6 +29,7 @@ export interface StudioChatImage extends StudioChatImageAttachment {
 }
 
 export interface StudioAiSessionInputPayload {
+	reply?: ReplyReference;
 	turnId?: string;
 	prompt: string;
 	displayMessage?: string;

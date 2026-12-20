@@ -37,3 +37,15 @@ it( 'reads only Blueprints uploaded to the server', async () => {
 	const response = await post( '/blueprints/read', { path: '/etc/passwd' } );
 	expect( response.status ).toBe( 400 );
 } );
+
+it( 'recognizes a ZIP without a Blueprint without reporting a server error', async () => {
+	const upload = await fetch( `${ server.url }/api/uploads?name=backup.zip`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/octet-stream' },
+		// An empty ZIP.
+		body: Buffer.from( 'UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==', 'base64' ),
+	} );
+	const response = await post( '/blueprints/read', await upload.json() );
+	expect( response.status ).toBe( 200 );
+	expect( await response.json() ).toBeNull();
+} );

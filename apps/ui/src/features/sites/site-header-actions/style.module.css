@@ -30,7 +30,7 @@
 }
 
 .publish {
-	gap: var( --band-gap );
+	margin-inline: calc( var( --band-group-gap ) - var( --band-gap ) );
 	display: flex;
 	flex-shrink: 0;
 }
@@ -38,4 +38,13 @@
 .space {
 	flex-shrink: 0;
 	align-self: stretch;
+}
+
+.cancelStartIcon,
+.lifecycle:not( [data-start-clicked] ):is( :hover, :focus-visible ) .startSpinner {
+	display: none;
+}
+
+.lifecycle:not( [data-start-clicked] ):is( :hover, :focus-visible ) .cancelStartIcon {
+	display: block;
 }

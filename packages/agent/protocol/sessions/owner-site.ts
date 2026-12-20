@@ -1,3 +1,5 @@
+import { formatRemoteSite } from '@studio/providers';
+import type { StudioSiteSelectedData } from '@studio/agent/protocol/sessions/entry-types';
 import type { AiSessionSummary } from '@studio/agent/protocol/sessions/types';
 
 type OwnerRef = Pick< AiSessionSummary, 'ownerSiteId' | 'ownerSitePath' >;
@@ -7,14 +9,14 @@ type OwnerRef = Pick< AiSessionSummary, 'ownerSiteId' | 'ownerSitePath' >;
 // placements written before siteId existed.
 export function aiSessionBelongsToSite(
 	session: OwnerRef,
-	site: { id: string; path: string }
+	site: { id: string; path?: string }
 ): boolean {
 	return session.ownerSiteId
 		? session.ownerSiteId === site.id
-		: session.ownerSitePath === site.path;
+		: site.path !== undefined && session.ownerSitePath === site.path;
 }
 
-export function findAiSessionOwnerSite< T extends { id: string; path: string } >(
+export function findAiSessionOwnerSite< T extends { id: string; path?: string } >(
 	sites: T[] | undefined,
 	session: OwnerRef | undefined
 ): T | undefined {
@@ -22,4 +24,14 @@ export function findAiSessionOwnerSite< T extends { id: string; path: string } >
 		return undefined;
 	}
 	return sites?.find( ( site ) => aiSessionBelongsToSite( session, site ) );
+}
+
+// The remote site a `studio.site_selected` entry names, as `<provider>:<id>`.
+export function remoteSiteIdOf( data: StudioSiteSelectedData ): string | undefined {
+	if ( data.remoteSite ) {
+		return data.remoteSite;
+	}
+	return data.remote && data.wpcomSiteId !== undefined
+		? formatRemoteSite( 'wpcom', data.wpcomSiteId )
+		: undefined;
 }

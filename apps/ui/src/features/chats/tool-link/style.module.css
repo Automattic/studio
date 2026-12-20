@@ -6,6 +6,7 @@
 	color: var( --accent-text );
 	font: inherit;
 	font-weight: var( --font-weight-medium );
+	text-decoration: none;
 	text-underline-offset: 2px;
 	vertical-align: baseline;
 }
@@ -13,6 +14,9 @@
 .toolLink:hover,
 .toolLink:focus-visible {
 	color: var( --accent-text-hover );
+}
+
+.toolLink:focus-visible {
 	text-decoration: underline;
 }
 
@@ -20,6 +24,7 @@
 	display: inline-block;
 	width: 1em;
 	height: 1em;
+	margin-inline-start: var( --space-0_5 );
 	margin-inline-end: var( --space-1 );
 	vertical-align: -0.125em;
 }

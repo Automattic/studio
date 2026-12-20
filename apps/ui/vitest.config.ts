@@ -1,3 +1,5 @@
+import { designInspectorPlugin } from './design-inspector-plugin';
+import { skillDescriptionsPlugin } from './skill-descriptions-plugin';
 import path from 'path';
 import { defineProject, mergeConfig } from 'vitest/config';
 import sharedConfig from '../../vitest.shared.ts';
@@ -7,11 +9,15 @@ const __dirname = import.meta.dirname;
 export default mergeConfig(
 	sharedConfig,
 	defineProject( {
+		plugins: [ designInspectorPlugin(), skillDescriptionsPlugin() ],
 		test: {
 			name: 'ui',
 			testTimeout: 20_000,
 			include: [ 'src/**/*.test.{ts,tsx}' ],
-			setupFiles: [ path.resolve( __dirname, './vitest.setup.ts' ) ],
+			setupFiles: [
+				path.resolve( __dirname, '../../packages/ds/vitest.setup.ts' ),
+				path.resolve( __dirname, './vitest.setup.ts' ),
+			],
 		},
 		resolve: {
 			alias: {

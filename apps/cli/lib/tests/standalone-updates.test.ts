@@ -16,7 +16,7 @@ import {
 
 vi.mock( 'cli/lib/prompts', () => ( { confirm: vi.fn() } ) );
 vi.mock( '@studio/common/lib/download-file', () => ( { downloadFile: vi.fn() } ) );
-vi.unmock( 'lockfile' );
+vi.unmock( 'proper-lockfile' );
 vi.mock( 'node:child_process', async ( original ) => ( {
 	...( await original< typeof import('node:child_process') >() ),
 	spawn: vi.fn(),
@@ -127,6 +127,7 @@ it( 'stages a runnable release for the next launch without replacing the current
 	expect( downloadFile ).toHaveBeenCalledWith(
 		expect.any( String ),
 		expect.any( String ),
+		undefined,
 		undefined,
 		{
 			allowedOrigin: 'https://appscdn.wordpress.com',

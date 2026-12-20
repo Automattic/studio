@@ -1,16 +1,20 @@
-import '@/lib/theme/tokens.css';
-import '@/lib/theme/base.css';
+import '@studio/ds/theme/tokens.css';
+import '@studio/ds/theme/base.css';
 import '@/index.css';
 import { useState } from 'react';
 import { Conversation } from '@/features/chats/session-view/conversation';
 import { chatSamples, sampleImage, type ChatSample } from './chat-samples';
 import { renderPlayground } from './playground';
 import styles from './style.module.css';
+import type { SessionEntry } from '@/data/core';
 
 const startedAt = Date.now();
 
 function Sample( { sample }: { sample: ChatSample } ) {
 	const [ answers, setAnswers ] = useState< Record< string, string > >( {} );
+	const [ shownQuestion, setShownQuestion ] = useState< string | null >( null );
+	const [ replies, setReplies ] = useState< SessionEntry[] >( [] );
+	const entries = [ ...sample.entries, ...replies ];
 	return (
 		<section className={ styles.section } aria-label={ sample.title }>
 			<h2 className={ styles.sectionTitle }>{ sample.title }</h2>
@@ -21,20 +25,39 @@ function Sample( { sample }: { sample: ChatSample } ) {
 						filePath: '',
 						createdAt: '',
 						updatedAt: '',
-						activeEnvironment: 'local',
-						eventCount: sample.entries.length,
+						eventCount: entries.length,
 					},
-					entries: sample.entries,
+					entries,
 				} }
 				isRunning={ !! sample.running }
 				startedAt={ sample.running ? startedAt : null }
 				pendingQuestions={ new Set( sample.pendingQuestions ) }
 				pendingAnswers={ answers }
 				freeFormQuestion={ null }
+				shownQuestion={ shownQuestion }
+				onShowQuestion={ setShownQuestion }
 				onAnswerQuestion={ ( question, label ) =>
 					setAnswers( ( current ) => ( { ...current, [ question ]: label } ) )
 				}
 				onChooseFreeForm={ () => {} }
+				onQuestionReply={ ( entryId, question, text, action ) => {
+					if ( action !== 'send' ) return;
+					setReplies( ( current ) => [
+						...current,
+						{
+							type: 'custom',
+							id: `reply-${ current.length }`,
+							parentId: null,
+							timestamp: new Date().toISOString(),
+							customType: 'studio.user_prompt',
+							data: {
+								text,
+								source: 'prompt',
+								reply: { sessionId: sample.title, entryId, excerpt: question },
+							},
+						} as SessionEntry,
+					] );
+				} }
 			/>
 		</section>
 	);

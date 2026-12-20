@@ -17,8 +17,8 @@ import { buildPreviewSite, getLivePreviewSite } from 'cli/lib/preview-sites';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { getSiteVersion } from 'cli/lib/site-versions';
 import { getSnapshotsFromConfig, saveSnapshotToConfig } from 'cli/lib/snapshots';
-import { reportSyncActivity } from 'cli/lib/sync-activity';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { exitOnCancel, onCancel, reportSyncActivity } from 'cli/lib/sync-activity';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { classifyPreviewFailure } from 'cli/lib/utils';
 import { validateSiteSize } from 'cli/lib/validation';
 import { requireAuthToken } from 'cli/lib/wpcom-auth';
@@ -77,6 +77,7 @@ export async function buildWpcomPreview( {
 	onArchiveBytes,
 	liveSiteSelection,
 	existingPreview,
+	signal,
 }: {
 	siteId: string;
 	siteFolder: string;
@@ -88,6 +89,7 @@ export async function buildWpcomPreview( {
 	onArchiveBytes?: ( bytes: number | undefined ) => void;
 	liveSiteSelection?: string;
 	existingPreview?: import('@studio/common/types/snapshot').Snapshot;
+	signal?: AbortSignal;
 } ): Promise< {
 	preview: PreviewSite;
 	versionId: string;
@@ -127,7 +129,8 @@ export async function buildWpcomPreview( {
 				'name' in target ? __( 'Creating preview site…' ) : __( 'Updating preview site…' ),
 				60
 			);
-		}
+		},
+		signal
 	);
 	return { preview, versionId, liveSite, warning };
 }
@@ -136,17 +139,20 @@ export async function runCommand(
 	siteFolder: string,
 	name?: string,
 	logger: Logger< LoggerAction > = new Logger< LoggerAction >(),
-	liveSiteSelection?: string
+	liveSiteSelection?: string,
+	signal?: AbortSignal
 ): Promise< Snapshot > {
 	const archivePath = path.join(
 		os.tmpdir(),
 		`${ path.basename( siteFolder ) }-${ Date.now() }.zip`
 	);
+	const forgetArchive = onCancel( () => cleanup( archivePath ) );
 	const startedAt = Date.now();
 	let siteId: string | undefined;
 	let snapshot: Snapshot | undefined;
 	let step: LoggerAction | undefined;
 	let archiveBytes: number | undefined;
+	let blogId: number | undefined;
 
 	try {
 		const site = await getSiteByFolder( siteFolder );
@@ -159,9 +165,11 @@ export async function runCommand(
 				direction: 'preview',
 				message,
 				progress,
+				action,
 			} );
 		};
 		const token = await requireAuthToken();
+		signal?.throwIfAborted();
 		reportStep( LoggerAction.VALIDATE, __( 'Validating…' ), 0 );
 
 		let snapshotName = name;
@@ -186,7 +194,10 @@ export async function runCommand(
 			logger,
 			reportStep,
 			onArchiveBytes: ( bytes ) => ( archiveBytes = bytes ),
+			signal,
 		} );
+		signal?.throwIfAborted();
+		blogId = Number( preview.id );
 		const link = preview.shareUrl ?? preview.url;
 		logger.reportSuccess( sprintf( __( 'Preview site available at: %s' ), link ) );
 		if ( liveSite && preview.liveSiteId === liveSite.id ) {
@@ -205,6 +216,7 @@ export async function runCommand(
 		logger.reportSuccess( __( 'Preview site saved to Studio' ) );
 		await emitCliEvent( { event: SNAPSHOT_EVENTS.CREATED, data: { snapshotUrl: snapshot.url } } );
 		await recordPreviewCreateEvent( siteFolder, snapshot, {
+			blog_id: blogId,
 			success: true,
 			time_ms: Date.now() - startedAt,
 			archive_bytes: archiveBytes,
@@ -219,6 +231,8 @@ export async function runCommand(
 		logger.reportResult( { name: snapshot.name, url: snapshot.url } );
 		return snapshot;
 	} catch ( error ) {
+		// exitOnCancel reports the outcome and exits after cleaning up the archive.
+		if ( signal?.aborted ) throw error;
 		if ( siteId ) {
 			await reportSyncActivity( siteId, {
 				kind: 'error',
@@ -227,6 +241,7 @@ export async function runCommand(
 			} );
 		}
 		await recordPreviewCreateEvent( siteFolder, snapshot, {
+			blog_id: blogId,
 			success: false,
 			failure_reason: classifyPreviewFailure( error, step ),
 			time_ms: Date.now() - startedAt,
@@ -236,6 +251,7 @@ export async function runCommand(
 			? error
 			: new LoggerError( __( 'Failed to create preview site' ), error );
 	} finally {
+		forgetArchive();
 		void cleanup( archivePath );
 	}
 }
@@ -244,6 +260,8 @@ async function recordPreviewCreateEvent(
 	siteFolder: string,
 	snapshot: Snapshot | undefined,
 	props: {
+		// The preview's WordPress.com site, once it was built.
+		blog_id: number | undefined;
 		success: boolean;
 		failure_reason?: string;
 		time_ms: number;
@@ -255,7 +273,6 @@ async function recordPreviewCreateEvent(
 		await recordTracksEvent( TRACKS_EVENTS.PREVIEW_SITE_CREATE, {
 			...props,
 			...( await getSiteTracksProps( { siteFolder: siteFolder }, snapshot ) ),
-			...getTracksOrigin(),
 		} );
 	} catch {
 		// Best-effort telemetry — never block or fail preview creation.
@@ -279,10 +296,14 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 		},
 		handler: async ( argv ) => {
 			const logger = new Logger< LoggerAction >();
+			const abort = new AbortController();
+			const stopListeningForCancel = exitOnCancel( abort );
 			try {
-				await runCommand( argv.path, argv.name, logger, argv.liveSite );
+				await runCommand( argv.path, argv.name, logger, argv.liveSite, abort.signal );
 			} catch ( error ) {
-				logger.reportError( error as LoggerError );
+				if ( ! abort.signal.aborted ) logger.reportError( error as LoggerError );
+			} finally {
+				stopListeningForCancel();
 			}
 		},
 	} );

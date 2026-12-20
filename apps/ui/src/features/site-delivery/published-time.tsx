@@ -1,3 +1,4 @@
+import { Tooltip, TooltipContent, TooltipTrigger } from '@studio/ds';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useState } from 'react';
 import { useUserLocale } from '@/data/queries/use-user-locale';
@@ -34,13 +35,25 @@ export function PublishedTime( { timestamp }: { timestamp: string } ) {
 		/* translators: %s is a relative time, e.g. 5 minutes ago. */
 		label = sprintf( __( 'Last updated %s' ), elapsed );
 	}
+	const exactTime = new Intl.DateTimeFormat( locale, {
+		dateStyle: 'full',
+		timeStyle: 'short',
+	} ).format( date );
 	return (
-		<time
-			className={ styles.footerNote }
-			dateTime={ date.toISOString() }
-			title={ date.toLocaleString( locale ) }
-		>
-			{ label }
-		</time>
+		<Tooltip>
+			<TooltipTrigger
+				render={
+					<time
+						className={ styles.publishedTime }
+						dateTime={ date.toISOString() }
+						aria-description={ exactTime }
+						tabIndex={ 0 }
+					/>
+				}
+			>
+				{ label }
+			</TooltipTrigger>
+			<TooltipContent>{ exactTime }</TooltipContent>
+		</Tooltip>
 	);
 }

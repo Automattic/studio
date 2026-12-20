@@ -13,7 +13,11 @@ export interface WebviewTag extends HTMLElement {
 	reload?(): void;
 	stop?(): void;
 	isLoading?(): boolean;
-	capturePage(): Promise< { isEmpty(): boolean; toDataURL(): string } >;
+	capturePage( rect?: { x: number; y: number; width: number; height: number } ): Promise< {
+		isEmpty(): boolean;
+		resize( options: { width: number } ): { toDataURL(): string };
+		toDataURL(): string;
+	} >;
 }
 
 export interface WebviewConsoleEvent extends Event {
@@ -48,8 +52,19 @@ export const isElectron = (): boolean => {
 
 export type PreviewColorScheme = 'system' | 'light' | 'dark';
 
+type PreviewAction =
+	| { guestId: number; action: 'open-link' | 'attach-image'; url: string }
+	| { guestId: number; action: 'annotate'; x: number; y: number };
+
 interface PreviewWindow extends Window {
+	ipcListener?: {
+		subscribe: (
+			channel: 'preview-action',
+			listener: ( event: unknown, request: PreviewAction ) => void
+		) => () => void;
+	};
 	ipcApi?: {
+		setWebviewAnnotationEnabled?: ( id: number, enabled: boolean ) => Promise< void >;
 		openWebviewDevTools?: ( webContentsId: number ) => Promise< void >;
 		setWebviewColorScheme?: (
 			webContentsId: number,
@@ -67,6 +82,12 @@ interface PreviewWindow extends Window {
 
 export function getPreviewIpc() {
 	return ( window as PreviewWindow ).ipcApi;
+}
+
+export function subscribePreviewAction(
+	listener: ( event: unknown, request: PreviewAction ) => void
+) {
+	return ( window as PreviewWindow ).ipcListener?.subscribe( 'preview-action', listener );
 }
 
 export function getWebviewContentsId( webview: WebviewTag ): number {

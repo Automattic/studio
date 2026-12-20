@@ -33,6 +33,9 @@ WP_CLI::add_wp_hook(
 WP_CLI::add_wp_hook(
 	'muplugins_loaded',
 	function () {
+		// Settings the site saved for its own Simply Static (origin URL, server cron, ...) would
+		// change the export. This clears them in the database copy only.
+		delete_option( 'simply-static' );
 		require_once __DIR__ . '/simply-static/simply-static.php';
 	}
 );
@@ -62,10 +65,32 @@ WP_CLI::add_wp_hook(
 	}
 );
 
-// Simply Static's list of asset extensions misses AVIF, so AVIF images were never exported.
+// Simply Static copies assets from disk rather than requesting them, and refuses the ones that
+// resolve outside the site folder, such as the files of a symlinked theme or plugin. It reads the
+// list of asset extensions at the start of each fetch, right after `ss_find_excludable`: an empty
+// list for that one read makes it request the file from the running site, like a page.
+$studio_static_request_asset = false;
+WP_CLI::add_wp_hook(
+	'ss_find_excludable',
+	function ( $excludable, $static_page ) use ( &$studio_static_request_asset ) {
+		$studio_static_request_asset = false;
+		$studio_static_request_asset = false === $excludable
+			&& \Simply_Static\Util::is_local_asset_url( $static_page->url )
+			&& is_wp_error( \Simply_Static\Util::resolve_local_asset_path( $static_page->url ) );
+		return $excludable;
+	},
+	PHP_INT_MAX,
+	2
+);
+
 WP_CLI::add_wp_hook(
 	'simply_static_allowed_local_asset_extensions',
-	function ( $extensions ) {
+	function ( $extensions ) use ( &$studio_static_request_asset ) {
+		if ( $studio_static_request_asset ) {
+			$studio_static_request_asset = false;
+			return array();
+		}
+		// Simply Static's list misses AVIF, so AVIF images were never exported.
 		return array_merge( $extensions, array( 'avif' ) );
 	}
 );
@@ -170,6 +195,10 @@ WP_CLI::add_command(
 					WP_CLI::error( 'Static export failed: ' . $message, false );
 					exit( 1 );
 				}
+				// Pages and files that could not be fetched are left out of a successful export. Simply
+				// Static also queues, and never fetches, the path of the feed redirect file it writes.
+				$skipped = \Simply_Static\Page::query()->where( "error_message IS NOT NULL AND url LIKE 'http%'" )->find();
+				file_put_contents( __DIR__ . '/skipped.json', wp_json_encode( wp_list_pluck( $skipped, 'url' ) ) );
 				WP_CLI::success( 'Static export complete.' );
 			},
 			10,

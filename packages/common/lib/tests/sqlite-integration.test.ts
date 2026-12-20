@@ -113,24 +113,6 @@ platformTestSuite( 'SqliteIntegrationProvider', ( { normalize } ) => {
 			} );
 		} );
 
-		it( 'should create database directory', async () => {
-			await provider.installSqliteIntegration( MOCK_SITE_PATH );
-
-			expect( vi.mocked( fs.promises.mkdir ) ).toHaveBeenCalledWith(
-				normalize( `${ MOCK_SITE_PATH }/wp-content/database` ),
-				{ recursive: true }
-			);
-		} );
-
-		it( 'should write db.php with correct path', async () => {
-			await provider.installSqliteIntegration( MOCK_SITE_PATH );
-
-			expect( vi.mocked( fs.promises.writeFile ) ).toHaveBeenCalledWith(
-				normalize( `${ MOCK_SITE_PATH }/wp-content/db.php` ),
-				`SQLIntegration path: realpath( __DIR__ . '/mu-plugins/${ SQLITE_DIRNAME }' )`
-			);
-		} );
-
 		it( 'should pin the database path in db.php so the plugin does not move the database', async () => {
 			volFromJSON( {
 				[ normalize( `wp-files/${ SQLITE_DIRNAME }/db.copy` ) ]:
@@ -147,6 +129,14 @@ platformTestSuite( 'SqliteIntegrationProvider', ( { normalize } ) => {
 			);
 		} );
 
+		it( 'should end db.php with a check that reports a failed database connection', async () => {
+			await provider.installSqliteIntegration( MOCK_SITE_PATH );
+
+			const dbPhp = vi.mocked( fs.promises.writeFile ).mock.calls[ 0 ][ 1 ] as string;
+			expect( dbPhp ).toMatch( /^SQLIntegration path: .*\nif \( isset\( \$GLOBALS\['wpdb'\] \)/ );
+			expect( dbPhp ).toContain( 'WP_CLI::error( $sqlite_connection_error );' );
+		} );
+
 		it( 'should remove a db-path.php so the pin is the only database path', async () => {
 			await provider.installSqliteIntegration( MOCK_SITE_PATH );
 
@@ -156,35 +146,20 @@ platformTestSuite( 'SqliteIntegrationProvider', ( { normalize } ) => {
 			);
 		} );
 
-		it( 'should keep a db-path.php when keeping a custom drop-in', async () => {
+		it( 'should keep a custom SQLite drop-in and its db-path.php but still copy the mu-plugin', async () => {
 			volFromJSON( {
-				[ normalize( `${ MOCK_SITE_PATH }/wp-content/db.php` ) ]:
-					"<?php\ndefine( 'SQLITE_DB_DROPIN_VERSION', '1.8.0' );",
-			} );
-
-			await provider.installSqliteIntegration( MOCK_SITE_PATH );
-
-			expect( fs.promises.rm ).not.toHaveBeenCalledWith(
-				normalize( `${ MOCK_SITE_PATH }/wp-content/database/db-path.php` ),
-				{ force: true }
-			);
-		} );
-
-		it( 'should still copy the mu-plugin when keeping a custom drop-in', async () => {
-			volFromJSON( {
-				[ normalize( `wp-files/${ SQLITE_DIRNAME }/db.copy` ) ]:
-					"SQLIntegration path: '{SQLITE_IMPLEMENTATION_FOLDER_PATH}'",
 				[ normalize( `${ MOCK_SITE_PATH }/wp-content/db.php` ) ]:
 					"<?php\ndefine( 'SQLITE_DB_DROPIN_VERSION', '1.8.0' );\ndefine( 'MARKDOWN_DB_DROPIN', true );",
 			} );
 
 			await provider.installSqliteIntegration( MOCK_SITE_PATH );
 
-			expect( vi.mocked( fs.promises.cp ) ).toHaveBeenCalledWith(
-				normalize( `wp-files/${ SQLITE_DIRNAME }` ),
-				normalize( `${ MOCK_SITE_PATH }/wp-content/mu-plugins/${ SQLITE_DIRNAME }` ),
-				expect.any( Object )
+			expect( vi.mocked( fs.promises.writeFile ) ).not.toHaveBeenCalled();
+			expect( fs.promises.rm ).not.toHaveBeenCalledWith(
+				normalize( `${ MOCK_SITE_PATH }/wp-content/database/db-path.php` ),
+				{ force: true }
 			);
+			expect( vi.mocked( fs.promises.cp ) ).toHaveBeenCalled();
 		} );
 
 		it( 'should copy SQLite plugin to mu-plugins', async () => {
@@ -197,37 +172,29 @@ platformTestSuite( 'SqliteIntegrationProvider', ( { normalize } ) => {
 			);
 		} );
 
-		it( 'should not overwrite a custom SQLite drop-in', async () => {
-			volFromJSON( {
-				[ normalize( `wp-files/${ SQLITE_DIRNAME }/db.copy` ) ]:
-					"SQLIntegration path: '{SQLITE_IMPLEMENTATION_FOLDER_PATH}'",
-				[ normalize( `${ MOCK_SITE_PATH }/wp-content/db.php` ) ]:
-					"<?php\ndefine( 'SQLITE_DB_DROPIN_VERSION', '1.8.0' );\ndefine( 'MARKDOWN_DB_DROPIN', true );",
-			} );
+		it.each( [
+			[ 'replace an older', '3.0.2', true ],
+			[ 'keep a newer', '3.2', false ],
+		] )(
+			'should %s installed SQLite integration and write the drop-in from the newer copy',
+			async ( _, installedVersion, replaced ) => {
+				const installedPath = `${ MOCK_SITE_PATH }/wp-content/mu-plugins/${ SQLITE_DIRNAME }`;
+				volFromJSON( {
+					[ normalize( `wp-files/${ SQLITE_DIRNAME }/load.php` ) ]: ' * Version: 3.1.3',
+					[ normalize( `${ installedPath }/load.php` ) ]: ` * Version: ${ installedVersion }`,
+					[ normalize( `${ installedPath }/db.copy` ) ]:
+						"Installed: '{SQLITE_IMPLEMENTATION_FOLDER_PATH}'",
+				} );
 
-			await provider.installSqliteIntegration( MOCK_SITE_PATH );
+				await provider.installSqliteIntegration( MOCK_SITE_PATH );
 
-			expect( vi.mocked( fs.promises.writeFile ) ).not.toHaveBeenCalledWith(
-				normalize( `${ MOCK_SITE_PATH }/wp-content/db.php` ),
-				expect.any( String )
-			);
-		} );
-
-		it( 'should overwrite a foreign db.php that is not a SQLite drop-in', async () => {
-			volFromJSON( {
-				[ normalize( `wp-files/${ SQLITE_DIRNAME }/db.copy` ) ]:
-					"SQLIntegration path: '{SQLITE_IMPLEMENTATION_FOLDER_PATH}'",
-				[ normalize( `${ MOCK_SITE_PATH }/wp-content/db.php` ) ]:
-					"<?php\n// Query Monitor database collector drop-in.\nrequire_once 'qm-db.php';",
-			} );
-
-			await provider.installSqliteIntegration( MOCK_SITE_PATH );
-
-			expect( vi.mocked( fs.promises.writeFile ) ).toHaveBeenCalledWith(
-				normalize( `${ MOCK_SITE_PATH }/wp-content/db.php` ),
-				`SQLIntegration path: realpath( __DIR__ . '/mu-plugins/${ SQLITE_DIRNAME }' )`
-			);
-		} );
+				expect( vi.mocked( fs.promises.cp ).mock.calls.length > 0 ).toBe( replaced );
+				expect( vi.mocked( fs.promises.writeFile ) ).toHaveBeenCalledWith(
+					normalize( `${ MOCK_SITE_PATH }/wp-content/db.php` ),
+					expect.stringMatching( replaced ? /^SQLIntegration path:/ : /^Installed:/ )
+				);
+			}
+		);
 
 		it( 'should throw error when SQLite files not available', async () => {
 			provider.isSqliteIntegrationAvailable = vi.fn().mockResolvedValue( false );
@@ -291,28 +258,6 @@ platformTestSuite( 'SqliteIntegrationProvider', ( { normalize } ) => {
 			} );
 		} );
 
-		it( 'should install when db.php exists', async () => {
-			volFromJSON( { [ normalize( `${ MOCK_SITE_PATH }/wp-content/db.php` ) ]: '' } );
-
-			await provider.keepSqliteIntegrationUpdated( MOCK_SITE_PATH );
-
-			expect( vi.mocked( fs.promises.cp ) ).toHaveBeenCalledWith(
-				normalize( `wp-files/${ SQLITE_DIRNAME }` ),
-				normalize( `${ MOCK_SITE_PATH }/wp-content/mu-plugins/${ SQLITE_DIRNAME }` ),
-				expect.any( Object )
-			);
-		} );
-
-		it( 'should install when wp-config.php does not exist', async () => {
-			await provider.keepSqliteIntegrationUpdated( MOCK_SITE_PATH );
-
-			expect( vi.mocked( fs.promises.cp ) ).toHaveBeenCalledWith(
-				normalize( `wp-files/${ SQLITE_DIRNAME }` ),
-				normalize( `${ MOCK_SITE_PATH }/wp-content/mu-plugins/${ SQLITE_DIRNAME }` ),
-				expect.any( Object )
-			);
-		} );
-
 		it( 'should recreate the drop-in when db.php is missing but the SQLite database remains', async () => {
 			// Regression: STU-1821 (Problem 1) — a SQLite site whose db.php went missing
 			// (its .ht.sqlite database is still there) must have the drop-in restored.
@@ -325,7 +270,9 @@ platformTestSuite( 'SqliteIntegrationProvider', ( { normalize } ) => {
 
 			expect( vi.mocked( fs.promises.writeFile ) ).toHaveBeenCalledWith(
 				normalize( `${ MOCK_SITE_PATH }/wp-content/db.php` ),
-				`SQLIntegration path: realpath( __DIR__ . '/mu-plugins/${ SQLITE_DIRNAME }' )`
+				expect.stringContaining(
+					`SQLIntegration path: realpath( __DIR__ . '/mu-plugins/${ SQLITE_DIRNAME }' )`
+				)
 			);
 			expect( vi.mocked( fs.promises.cp ) ).toHaveBeenCalledWith(
 				normalize( `wp-files/${ SQLITE_DIRNAME }` ),

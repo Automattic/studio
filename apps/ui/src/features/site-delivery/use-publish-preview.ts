@@ -1,4 +1,6 @@
 import { isSnapshotExpired } from '@studio/common/lib/snapshots';
+import { canCancelSyncActivity, PREVIEW_SYNC_ID } from '@studio/common/lib/sync/cancel';
+import { useOffline } from '@studio/ds/hooks';
 import { useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -11,7 +13,6 @@ import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { useSnapshots, useSnapshotUsage } from '@/data/queries/use-snapshots';
 import { getSnapshotHostname } from '@/data/snapshot-url';
 import { getSyncActivityRunId, useSiteSyncActivity } from '@/data/sync-activity';
-import { useOffline } from '@/lib/hooks';
 import type { SiteDetails, Snapshot } from '@/data/core';
 
 export function usePublishPreview(
@@ -133,7 +134,9 @@ export function usePublishPreview(
 			return new URL( /^https?:\/\//.test( result.url ) ? result.url : `https://${ result.url }` )
 				.hostname;
 		} catch {
-			toast.error( __( 'Could not open the new preview. Please try again.' ) );
+			toast.error( __( 'Couldn’t open the new preview' ), {
+				description: __( 'The preview link is invalid.' ),
+			} );
 		}
 	};
 	const upload = async ( snapshot: Snapshot ) => {
@@ -144,6 +147,23 @@ export function usePublishPreview(
 		void client.invalidateQueries( {
 			queryKey: previewStatusQuery( connector, snapshot ).queryKey,
 		} );
+	};
+	const canCancel =
+		publishing &&
+		publish.variables?.siteId === site.id &&
+		activity?.kind === 'pending' &&
+		activity.direction === 'preview' &&
+		!! activity.hostname &&
+		activity.hostname === publish.variables.existingHostname &&
+		publish.context?.runId === getSyncActivityRunId( site.id ) &&
+		canCancelSyncActivity( activity );
+	const cancelPreview = async () => {
+		if ( ! canCancel ) return;
+		try {
+			await connector.cancelSync( site.id, PREVIEW_SYNC_ID );
+		} catch {
+			toast.error( __( 'Couldn’t stop the preview update' ) );
+		}
 	};
 	const updatePreview = async ( snapshot = selectedPreview ) => {
 		if ( ! canUpdate || preparingRef.current || ! snapshot ) return;
@@ -180,10 +200,10 @@ export function usePublishPreview(
 		preparingRef.current = true;
 		setPreparing( true );
 		try {
-			await upload( overwrite.snapshot );
 			setOverwrite( undefined );
+			await upload( overwrite.snapshot );
 		} catch {
-			// Keep the confirmation available for retry.
+			// A retry checks for edits again.
 		} finally {
 			preparingRef.current = false;
 			setPreparing( false );
@@ -217,6 +237,9 @@ export function usePublishPreview(
 		canPublishLive: !! user.data && ! offline && ! busy && ! updating,
 		status,
 		updatePreview,
+		cancelPreview,
+		canCancel,
+		waitingForImport: canCancel && activity.action === 'ready',
 		updating,
 		pending: preparing || publishing,
 		loading: waiting,

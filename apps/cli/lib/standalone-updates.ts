@@ -81,6 +81,7 @@ export async function setupStandaloneAutoUpdates(
 			process.stdin.isTTY &&
 			process.stdout.isTTY &&
 			process.stderr.isTTY &&
+			! process.argv.slice( 2 ).includes( 'mcp' ) &&
 			! hasJsonOutput()
 		) {
 			enabled = await confirm(
@@ -144,9 +145,9 @@ export async function updateStandaloneCli(
 	await fs.promises.mkdir( versionsDirectory, { recursive: true } );
 	const lock = path.join( versionsDirectory, 'update.lock' );
 	try {
-		await lockFileAsync( lock, { wait: 0, stale: 60 * 60 * 1000 } );
+		await lockFileAsync( lock, { wait: 0 } );
 	} catch ( error ) {
-		if ( isErrnoException( error ) && error.code === 'EEXIST' ) {
+		if ( isErrnoException( error ) && error.code === 'ELOCKED' ) {
 			throw new CliUpdateInProgressError();
 		}
 		throw error;
@@ -193,7 +194,7 @@ export async function updateStandaloneCli(
 		}
 		stagingDirectory = await fs.promises.mkdtemp( path.join( versionsDirectory, '.download-' ) );
 		const archive = path.join( stagingDirectory, 'studio.tgz' );
-		await downloadFile( url.toString(), archive, undefined, {
+		await downloadFile( url.toString(), archive, undefined, undefined, {
 			allowedOrigin: 'https://appscdn.wordpress.com',
 		} );
 		const extracted = path.join( stagingDirectory, 'extracted' );

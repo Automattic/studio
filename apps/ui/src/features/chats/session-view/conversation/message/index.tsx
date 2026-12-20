@@ -1,138 +1,321 @@
+import { attachmentRows } from '../image-gallery/rows';
+import { galleryId, imageEntry } from '@/data/image-reply';
+import toolStyles from '@/features/chats/tool-link/style.module.css';
+import { chatMentionPattern } from '@/lib/chat-mention';
+import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
+import { AttachmentChip, AttachmentChipTrigger } from '@studio/ds';
+import { MessageSquareTextIcon, AttachmentIcon, CodeIcon, ReplyIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { ImageIcon } from 'lucide-react';
-import { memo } from 'react';
-import { CopyButton } from '@/features/chats/copy-button';
+import { memo, type ReactNode } from 'react';
+import { MessageActions, type MessageMenuProps } from './message-menu';
 import { Markdown } from '@/features/chats/markdown';
-import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
+import { ImageGallery } from '../image-gallery';
+import {
+	joinedAttributes,
+	isThumbnail,
+	hasElementReference,
+	type Joined,
+} from '@/features/chats/session-view/conversation/joined';
 import { SCROLL_ANCHOR_ATTRIBUTE } from '@/features/chats/session-view/use-anchored-scroll';
 import {
 	MESSAGE_TEXT_ATTRIBUTE,
 	QUOTABLE_TEXT_ATTRIBUTE,
 } from '@/features/chats/use-text-context-menu';
-import { FileTextIcon, CodeIcon } from '@/lib/icons';
-import { AttachmentChip } from '@/lib/ui';
 import styles from './style.module.css';
 import type { StudioChatAttachmentSummary } from '@studio/agent/protocol/sessions/entry-types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 
-export const UserTurn = memo( function UserTurn( {
-	text,
-	attachments,
-	annotation,
+function renderUserText( text: string, onOpenChat?: ( sessionId: string ) => void ) {
+	const parts: ReactNode[] = [];
+	let start = 0;
+	for ( const match of text.matchAll( chatMentionPattern ) ) {
+		const [ , title, sessionId ] = match;
+		parts.push(
+			text.slice( start, match.index ),
+			<a
+				key={ match.index }
+				className={ toolStyles.toolLink }
+				href={ `/sessions/${ encodeURIComponent( sessionId ) }` }
+				onClick={ ( event ) => {
+					if ( ! onOpenChat || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey )
+						return;
+					event.preventDefault();
+					onOpenChat( sessionId );
+				} }
+			>
+				<MessageSquareTextIcon aria-hidden="true" />
+				{ title }
+			</a>
+		);
+		start = match.index + match[ 0 ].length;
+	}
+	if ( ! start ) return text;
+	parts.push( text.slice( start ) );
+	return parts;
+}
+
+function ReferenceChip( {
+	label,
+	preview,
+	reply,
+	onOpenReply,
 	...joined
 }: {
+	label: string;
+	preview?: string;
+	reply?: ReplyReference;
+	onOpenReply?: ( reply: ReplyReference ) => void;
+} & Joined ) {
+	const imageReply = Boolean( reply && imageEntry( reply.entryId ) );
+	const content = (
+		<>
+			{ ! reply && <CodeIcon aria-hidden="true" /> }
+			{ imageReply && <ReplyIcon className={ styles.replyIcon } /> }
+			{ preview ? (
+				<span className={ styles.replyPreview }>
+					<img src={ preview } alt="" loading="lazy" />
+				</span>
+			) : (
+				<span className={ styles.referenceText }>{ label }</span>
+			) }
+		</>
+	);
+	return (
+		<AttachmentChip
+			variant="outline"
+			className={ styles.referenceChip }
+			data-image-reply={ imageReply || undefined }
+			data-side="user"
+			font={ reply ? 'default' : 'mono' }
+			title={ reply ? undefined : label }
+			{ ...joinedAttributes( joined ) }
+		>
+			{ reply ? (
+				<AttachmentChipTrigger
+					nativeButton={ false }
+					role="link"
+					aria-label={ preview ? label : undefined }
+					render={
+						<a
+							href={ `/sessions/${ encodeURIComponent(
+								reply.sessionId
+							) }?message=${ encodeURIComponent( reply.entryId ) }` }
+						/>
+					}
+					onClick={ ( event ) => {
+						if (
+							onOpenReply &&
+							! ( event.metaKey || event.ctrlKey || event.shiftKey || event.altKey )
+						) {
+							event.preventDefault();
+							onOpenReply( reply );
+						}
+					} }
+					title={ label }
+				>
+					{ content }
+				</AttachmentChipTrigger>
+			) : (
+				content
+			) }
+		</AttachmentChip>
+	);
+}
+
+export const UserTurn = memo( function UserTurn( {
+	entryId,
+	showActions,
+	compactActions,
+	reply,
+	onReply,
+	onOpenReply,
+	onOpenChat,
+	text,
+	attachments,
+	replyPreview,
+	annotation,
+	checkpointError,
+	...joined
+}: {
+	entryId?: string;
+	showActions: boolean;
+	compactActions?: boolean;
+	reply?: ReplyReference;
+	onReply?: ( entryId: string, text: string, imageId?: string ) => void;
+
+	onOpenReply?: ( reply: ReplyReference ) => void;
+	onOpenChat?: ( sessionId: string ) => void;
 	text: string;
 	attachments?: StudioChatAttachmentSummary[];
+	replyPreview?: string;
 	annotation?: StudioVisualAnnotationSummary;
+	checkpointError?: string;
 } & Joined ) {
-	const hasElementReference = Boolean(
-		annotation?.tag || ( annotation?.elementLabel && ! annotation.imageIds?.length )
-	);
+	const imageReply = reply && imageEntry( reply.entryId );
+	const singleImage =
+		entryId && attachments?.length === 1 && isThumbnail( attachments[ 0 ] )
+			? galleryId( entryId, 0 ) + '-0'
+			: undefined;
+	const referenceLabel = imageReply
+		? __( 'Sent an image' )
+		: reply
+		? getMessagePreview( reply.excerpt )
+		: annotation && hasElementReference( annotation )
+		? [ annotation.elementLabel ?? `<${ annotation.tag }>`, annotation.nearbyText ]
+				.filter( Boolean )
+				.join( ' · ' )
+		: undefined;
+	const attachmentList = attachments?.length ? (
+		<ul className={ styles.userAttachments }>
+			{ attachmentRows( attachments ).map( ( row ) => {
+				const { index } = row;
+				if ( 'images' in row ) {
+					const { images } = row;
+					const sourceId = entryId ? galleryId( entryId, index ) : undefined;
+					return (
+						<li className={ styles.userImageAttachment } key={ index }>
+							<ImageGallery compact sourceId={ sourceId } images={ images } />
+						</li>
+					);
+				}
+				const attachment = row.item;
+				return (
+					<AttachmentChip
+						key={ `${ attachment.name }:${ index }` }
+						render={ <li /> }
+						className={ styles.userAttachment }
+						title={ attachment.name }
+					>
+						<AttachmentIcon kind={ attachment.kind } mimeType={ attachment.mimeType } />
+						<span className={ styles.userAttachmentName }>{ attachment.name }</span>
+					</AttachmentChip>
+				);
+			} ) }
+		</ul>
+	) : null;
+	const galleryOnly =
+		! text && attachments && attachments.length > 1 && attachments.every( isThumbnail );
+	const thumbnailAboveText = isThumbnail( attachments?.at( -1 ) );
+	const referenceJoinedAbove = text && attachmentList ? ! thumbnailAboveText : joined.joinedAbove;
+	const referenceJoinedBelow =
+		text || ! attachmentList
+			? Boolean( text ) || joined.joinedBelow
+			: ! isThumbnail( attachments?.[ 0 ] );
 	return (
 		<div
 			className={ styles.userTurn }
+			data-gallery-only={ galleryOnly || undefined }
+			data-message-id={ entryId }
 			{ ...joinedAttributes( joined ) }
 			{ ...{ [ MESSAGE_TEXT_ATTRIBUTE ]: text, [ SCROLL_ANCHOR_ATTRIBUTE ]: '' } }
 		>
-			{ text || attachments?.length ? (
-				<div className={ styles.userTextRow }>
-					{ text ? (
-						<CopyButton
-							className={ styles.messageActions }
-							size="icon-sm"
-							text={ text }
-							label={ __( 'Copy message' ) }
-						/>
-					) : null }
-					<div className={ styles.userText } data-side="user" { ...joinedAttributes( joined ) }>
-						{ attachments?.length ? (
-							<ul className={ styles.userAttachments }>
-								{ attachments.map( ( attachment, index ) =>
-									attachment.kind === 'image' && attachment.previewDataUrl ? (
-										<li
-											key={ `${ attachment.name }:${ index }` }
-											className={ styles.userImageAttachment }
-											title={ attachment.name }
-										>
-											<img
-												className={ styles.userImageAttachmentContent }
-												src={ attachment.previewDataUrl }
-												alt={ attachment.name }
-											/>
-										</li>
-									) : (
-										<li
-											key={ `${ attachment.name }:${ index }` }
-											className={ styles.userAttachment }
-										>
-											<span className={ styles.userAttachmentPreview }>
-												{ attachment.kind === 'image' ? <ImageIcon /> : <FileTextIcon /> }
-											</span>
-											<span className={ styles.userAttachmentName } title={ attachment.name }>
-												{ attachment.name }
-											</span>
-										</li>
-									)
-								) }
-							</ul>
-						) : null }
-						{ text ? <div className={ styles.userTextBody }>{ text }</div> : null }
+			{ text && attachmentList }
+			{ referenceLabel && (
+				<ReferenceChip
+					label={ referenceLabel }
+					preview={ replyPreview }
+					reply={ reply }
+					onOpenReply={ onOpenReply }
+					joinedAbove={ referenceJoinedAbove }
+					joinedBelow={ referenceJoinedBelow }
+				/>
+			) }
+			<div className={ styles.userMessageRow }>
+				{ text ? (
+					<div
+						className={ styles.userText }
+						data-side="user"
+						{ ...joinedAttributes( {
+							...joined,
+							joinedAbove:
+								Boolean( referenceLabel && ! imageReply ) ||
+								( joined.joinedAbove && ! thumbnailAboveText ),
+						} ) }
+					>
+						<div className={ styles.userTextBody }>{ renderUserText( text, onOpenChat ) }</div>
 					</div>
-				</div>
-			) : null }
-			{ hasElementReference && annotation ? (
-				<AttachmentChip
-					className={ styles.annotationAttachment }
-					font="mono"
-					title={ [ annotation.elementLabel ?? `<${ annotation.tag }>`, annotation.nearbyText ]
-						.filter( Boolean )
-						.join( ' · ' ) }
-				>
-					<CodeIcon aria-hidden="true" />
-					<span className={ styles.annotationElementTag }>
-						{ annotation.elementLabel ?? `<${ annotation.tag }>` }
-					</span>
-					{ annotation.nearbyText ? (
-						<span className={ styles.annotationElementText }>{ annotation.nearbyText }</span>
-					) : null }
-				</AttachmentChip>
+				) : (
+					attachmentList
+				) }
+				{ showActions && (
+					<MessageActions
+						text={ text }
+						compact={ compactActions }
+						onReply={
+							! galleryOnly && entryId && onReply
+								? () =>
+										onReply(
+											entryId,
+											text ||
+												attachments?.map( ( a ) => a.name ).join( ', ' ) ||
+												annotation?.elementLabel ||
+												__( 'Attachment' ),
+											singleImage
+										)
+								: undefined
+						}
+					/>
+				) }
+			</div>
+			{ checkpointError ? (
+				<p className={ styles.checkpointNote }>
+					{ __( 'No checkpoint was saved for this message.' ) }
+				</p>
 			) : null }
 		</div>
 	);
 } );
 
 export const AssistantText = memo( function AssistantText( {
+	showActions = true,
+	compactActions,
+	entryId,
+	onBranch,
+	checkpoint,
+	onReply,
 	text,
 	messageText,
 	copyText,
 	streaming,
 	...joined
 }: {
+	showActions?: boolean;
+	compactActions?: boolean;
+	entryId?: string;
+	onReply?: ( entryId: string, text: string ) => void;
 	text: string;
 	messageText: string;
+
 	copyText?: string;
 	streaming?: boolean;
-} & Joined ) {
+} & MessageMenuProps &
+	Joined ) {
 	return (
 		<div
 			className={ styles.assistantTurn }
+			data-message-id={ entryId }
 			{ ...joinedAttributes( joined ) }
 			{ ...{
 				[ MESSAGE_TEXT_ATTRIBUTE ]: messageText,
 				[ QUOTABLE_TEXT_ATTRIBUTE ]: true,
 			} }
 		>
-			<div className={ styles.assistantBubble } { ...joinedAttributes( joined ) }>
+			<div className={ styles.assistantText } { ...joinedAttributes( joined ) }>
 				<Markdown streaming={ streaming }>{ text }</Markdown>
 			</div>
-			{ copyText ? (
-				<CopyButton
-					className={ styles.messageActions }
-					size="icon-sm"
+			{ showActions && (
+				<MessageActions
 					text={ copyText }
-					label={ __( 'Copy message' ) }
+					compact={ compactActions }
+					onBranch={ onBranch }
+					checkpoint={ checkpoint }
+					onReply={
+						entryId && onReply && messageText && ! streaming && copyText
+							? () => onReply( entryId, messageText )
+							: undefined
+					}
 				/>
-			) : null }
+			) }
 		</div>
 	);
 } );

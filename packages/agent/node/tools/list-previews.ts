@@ -1,8 +1,10 @@
+import { __ } from '@wordpress/i18n';
 import { getSnapshotLink, isSnapshotExpired } from '@studio/common/lib/snapshots';
 import { Type } from 'typebox';
-import { defineTool, READ_ONLY } from './define-tool';
-import { textResult } from './utils';
+import { defineTool, READ_ONLY } from '@studio/agent/core/tools/define-tool';
+import { textResult } from '@studio/agent/core/tools/utils';
 import type { Snapshot } from '@studio/common/types/snapshot';
+import { ToolError } from '@studio/agent/core/tools/tool-error';
 
 // Tags each preview with an explicit category discriminator and an expiry flag,
 // so the agent never mistakes a temporary preview site for a durable connected
@@ -33,14 +35,16 @@ export const listPreviewsTool = defineTool(
 			const site = await context.host.sites.resolve( args.nameOrPath );
 			return textResult( enrichPreviewListOutput( await context.host.previews.list( site ) ) );
 		} catch ( error ) {
-			throw new Error(
+			throw new ToolError(
 				`Failed to list preview sites: ${
 					error instanceof Error ? error.message : String( error )
-				}`
+				}`,
+				error
 			);
 		}
 	},
 	{
+		title: () => __( 'List preview sites' ),
 		annotations: READ_ONLY,
 		promptSnippet:
 			'List preview sites (temporary, expiring hosted previews) for a local site. These are NOT connected WordPress.com remote sites.',

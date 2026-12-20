@@ -1,0 +1,40 @@
+@layer ui {
+	.textarea {
+		composes: field from '../focus.module.css';
+		display: flex;
+		width: 100%;
+		min-height: 64px;
+		padding: var( --space-2 ) var( --space-control-inline );
+		border: var( --border-width ) solid var( --input );
+		border-radius: var( --radius-control );
+		font-size: var( --text-sm );
+		line-height: var( --text-sm--line-height );
+		outline: none;
+		field-sizing: content;
+	}
+
+	.textarea[data-sizing='fixed'] {
+		field-sizing: fixed;
+	}
+
+	.textarea::placeholder {
+		color: var( --placeholder-foreground );
+	}
+
+	.textarea:disabled {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+
+	.textarea[aria-invalid='true'] {
+		border-color: var( --destructive );
+	}
+
+	.textarea[data-variant='group'] {
+		flex: 1;
+		border: 0;
+		border-radius: 0;
+		box-shadow: none;
+		resize: none;
+	}
+}

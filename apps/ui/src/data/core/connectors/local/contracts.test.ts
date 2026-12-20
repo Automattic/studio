@@ -28,64 +28,65 @@ describe( 'createLocalConnector server contracts', () => {
 		await expect( connector().deleteAllSnapshots() ).rejects.toThrow( 'Preview deletion failed' );
 	} );
 
-	it( 'remembers the AI provider through the shared settings endpoint', async () => {
-		fetchMock.mockResolvedValue(
-			new Response( JSON.stringify( { provider: 'anthropic', hasAnthropicApiKey: true } ) )
-		);
-		await expect( connector().setAiProvider( 'anthropic' ) ).resolves.toMatchObject( {
-			provider: 'anthropic',
-		} );
-		expect( fetchMock ).toHaveBeenCalledWith(
-			'http://localhost:8081/api/ai-settings/provider',
-			expect.objectContaining( {
-				method: 'PUT',
-				body: JSON.stringify( { provider: 'anthropic' } ),
-			} )
-		);
-	} );
-
-	it( 'saves and clears custom titles through the existing session metadata endpoint', async () => {
-		fetchMock.mockResolvedValue(
-			new Response( JSON.stringify( { id: 'chat-1', title: 'Homepage polish' } ) )
-		);
-		const local = connector();
-		await expect(
-			local.updateSessionMetadata( 'chat-1', { title: 'Homepage polish' } )
-		).resolves.toMatchObject( { title: 'Homepage polish' } );
-		expect( fetchMock ).toHaveBeenLastCalledWith(
-			'http://localhost:8081/api/sessions/chat-1',
-			expect.objectContaining( {
-				method: 'PATCH',
-				body: JSON.stringify( { title: 'Homepage polish' } ),
-			} )
-		);
-		fetchMock.mockResolvedValue( new Response( JSON.stringify( { id: 'chat-1' } ) ) );
-		await local.updateSessionMetadata( 'chat-1', { title: '' } );
-		expect( fetchMock ).toHaveBeenLastCalledWith(
-			'http://localhost:8081/api/sessions/chat-1',
-			expect.objectContaining( { method: 'PATCH', body: JSON.stringify( { title: '' } ) } )
-		);
-	} );
-
-	it( 'forwards app-wide skill reads, installs and removals to the local server', async () => {
+	it( 'forwards reads, switches, opens and deletes of the skills for all sites to the local server', async () => {
 		fetchMock.mockImplementation( async ( input ) =>
-			String( input ).endsWith( '/api/skills' )
-				? new Response( JSON.stringify( [ { id: 'studio-cli', installed: true } ] ) )
+			String( input ).endsWith( '/api/global-skills' )
+				? new Response( JSON.stringify( [ { id: 'brand-voice', source: 'studio' } ] ) )
 				: new Response( null, { status: 204 } )
 		);
 		const local = connector();
-		await expect( local.getWordPressSkillsStatusAllSites() ).resolves.toEqual( [
-			{ id: 'studio-cli', installed: true },
+		expect( local.capabilities.globalSkills ).toBe( true );
+		await expect( local.getGlobalSkills() ).resolves.toEqual( [
+			{ id: 'brand-voice', source: 'studio' },
 		] );
-		await local.installWordPressSkillToAllSites( 'studio-cli' );
-		await local.removeWordPressSkillFromAllSites( 'studio-cli' );
+		await local.setGlobalSkillEnabled( 'agents', 'changelog', true );
+		await local.openGlobalSkill( 'agents', 'changelog' );
+		await local.removeGlobalSkill( 'brand-voice' );
 		expect( fetchMock ).toHaveBeenCalledWith(
-			'http://localhost:8081/api/skills/studio-cli',
+			'http://localhost:8081/api/global-skills/agents/changelog',
+			expect.objectContaining( { method: 'PUT', body: JSON.stringify( { enabled: true } ) } )
+		);
+		expect( fetchMock ).toHaveBeenCalledWith(
+			'http://localhost:8081/api/global-skills/agents/changelog/open',
 			expect.objectContaining( { method: 'POST' } )
 		);
 		expect( fetchMock ).toHaveBeenCalledWith(
-			'http://localhost:8081/api/skills/studio-cli',
+			'http://localhost:8081/api/global-skills/studio/brand-voice',
 			expect.objectContaining( { method: 'DELETE' } )
+		);
+	} );
+
+	it( 'makes, reads and changes a skill of a site, or of Studio for all sites', async () => {
+		fetchMock.mockImplementation(
+			async () => new Response( JSON.stringify( { id: 'lookbook-post', files: [ 'SKILL.md' ] } ) )
+		);
+		const local = connector();
+		const draft = { name: 'Lookbook post', description: 'Lay out a post.', instructions: 'Steps.' };
+		expect( local.capabilities.skillEditing ).toBe( true );
+		await expect( local.createSkill( 'site one', draft ) ).resolves.toBe( 'lookbook-post' );
+		await expect( local.getSkill( 'site one', 'lookbook-post' ) ).resolves.toMatchObject( {
+			files: [ 'SKILL.md' ],
+		} );
+		await expect( local.updateSkill( 'site one', 'lookbook-post', draft ) ).resolves.toBe(
+			'lookbook-post'
+		);
+		await local.createSkill( null, draft );
+		await local.getSkill( null, 'lookbook-post' );
+		await local.updateSkill( null, 'lookbook-post', draft );
+		const body = JSON.stringify( draft );
+		expect(
+			fetchMock.mock.calls.map( ( [ url, init ] ) => [ ( init?.method ?? 'GET' ) as string, url ] )
+		).toEqual( [
+			[ 'POST', 'http://localhost:8081/api/sites/site%20one/skills' ],
+			[ 'GET', 'http://localhost:8081/api/sites/site%20one/skills/lookbook-post' ],
+			[ 'PUT', 'http://localhost:8081/api/sites/site%20one/skills/lookbook-post' ],
+			[ 'POST', 'http://localhost:8081/api/global-skills/studio' ],
+			[ 'GET', 'http://localhost:8081/api/global-skills/studio/lookbook-post' ],
+			[ 'PUT', 'http://localhost:8081/api/global-skills/studio/lookbook-post/content' ],
+		] );
+		expect( fetchMock ).toHaveBeenCalledWith(
+			'http://localhost:8081/api/global-skills/studio',
+			expect.objectContaining( { method: 'POST', body } )
 		);
 	} );
 
@@ -116,18 +117,6 @@ describe( 'createLocalConnector server contracts', () => {
 		expect( fetchMock ).not.toHaveBeenCalledWith(
 			'http://localhost:8081/api/auth/login',
 			expect.anything()
-		);
-	} );
-
-	it( 'persists session environments through the local server', async () => {
-		fetchMock.mockResolvedValue( new Response( null, { status: 204 } ) );
-		await expect( connector().setSessionEnvironment( 'chat', 'live' ) ).resolves.toBeUndefined();
-		expect( fetchMock ).toHaveBeenCalledWith(
-			'http://localhost:8081/api/sessions/chat/environment',
-			expect.objectContaining( {
-				method: 'POST',
-				body: JSON.stringify( { environment: 'live' } ),
-			} )
 		);
 	} );
 } );

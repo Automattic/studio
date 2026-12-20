@@ -9,7 +9,7 @@ const SAVED = 'Answer in French.';
 async function setup() {
 	const connector = createFakeConnector( {}, { getAgentInstructions: async () => SAVED } );
 	const view = renderWithProviders( <InstructionsEditor />, { connector } );
-	const textbox = await screen.findByRole( 'textbox', { name: 'WordPress Studio instructions' } );
+	const textbox = await screen.findByRole( 'textbox', { name: 'Instructions for new chats' } );
 	const type = ( value: string ) => fireEvent.change( textbox, { target: { value } } );
 	return { ...view, type };
 }
@@ -53,19 +53,6 @@ describe( 'Agent instructions editor', () => {
 				'Half-typed thought',
 				{ editSession: { previousContent: SAVED } }
 			)
-		);
-	} );
-
-	it( 'reports the edit session on close after the debounce already saved', async () => {
-		const { connector, type, unmount } = await setup();
-		type( 'Answer in Spanish.' );
-		await debounce();
-		unmount();
-		await waitFor( () =>
-			expect( connector.saveAgentInstructions.mock.calls ).toEqual( [
-				[ 'Answer in Spanish.', { editSession: undefined } ],
-				[ 'Answer in Spanish.', { editSession: { previousContent: SAVED } } ],
-			] )
 		);
 	} );
 

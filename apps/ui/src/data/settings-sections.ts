@@ -1,23 +1,34 @@
 import { AGENT_APP_IDS, AGENT_APP_NAMES } from '@studio/common/lib/agent-apps';
-import { AI_PROVIDER_IDS, getProvider, SITES_PROVIDER_IDS, needsHost } from '@studio/providers';
-import { __ } from '@wordpress/i18n';
 import {
-	BugIcon,
-	FileTextIcon,
+	CircleHelpIcon,
+	InstructionsIcon,
 	SettingsIcon,
-	PaletteIcon,
+	AppearanceIcon,
 	CodeIcon,
 	ExternalLinkIcon,
+	FlagIcon,
 	SparklesIcon,
 	KeyboardIcon,
 	EarthIcon,
-	PlugIcon,
-	UploadIcon,
+	MapPinIcon,
+	ModelsIcon,
+	ShareIcon,
 	SlidersVerticalIcon,
 	SkillsIcon,
 	TerminalIcon,
-	GaugeIcon,
-} from '@/lib/icons';
+	UsageGaugeIcon,
+} from '@studio/ds/icons';
+import {
+	AI_PROVIDER_IDS,
+	getProviderAccountLabel,
+	getProvider,
+	getProviderSites,
+	SITES_PROVIDER_IDS,
+	type ProviderId,
+	needsHost,
+} from '@studio/providers';
+import { __ } from '@wordpress/i18n';
+import { getSiteConfirmationSettingLabel } from '@/data/site-confirmations';
 import type { AgentAppId } from '@studio/common/lib/agent-apps';
 import type { ComponentType } from 'react';
 
@@ -25,20 +36,38 @@ const STUDIO_SECTIONS = [
 	'general',
 	'appearance',
 	'providers',
+	'hosting',
+	'usage',
 	'mcp',
 	'sharing',
-	'usage',
 	'skills',
 	'instructions',
 	'keyboard',
 ] as const;
-const SITE_SECTIONS = [ 'site', 'debugging', 'php', 'site-skills', 'site-instructions' ] as const;
+const SITE_SECTIONS = [
+	'site',
+	'development',
+	'site-skills',
+	'site-instructions',
+	'site-checkpoints',
+] as const;
 
 export type SettingsSectionId =
 	| ( typeof STUDIO_SECTIONS )[ number ]
 	| 'ai'
 	| ( typeof SITE_SECTIONS )[ number ];
 export type SettingsScope = 'studio' | 'site';
+
+export const AVAILABLE_MODEL_PROVIDERS = 'available-model-providers';
+
+export function getAppSettingLabels() {
+	return {
+		codeEditor: __( 'Code editor' ),
+		browser: __( 'Browser' ),
+		terminal: __( 'Terminal' ),
+		resetAppearance: __( 'Reset appearance' ),
+	};
+}
 
 const AI_PROVIDER_DISPLAY_ORDER: readonly ( typeof AI_PROVIDER_IDS )[ number ][] = [
 	'wpcom',
@@ -68,9 +97,12 @@ type Setting = {
 	title: string;
 	description: string;
 	icon?: SectionIcon;
+	providerLogo?: { provider: ProviderId; method?: string };
+	appIcon?: AgentAppId | ProviderId;
 	aliases?: string[];
-	// Shown only where a provider's sign-in can come back to this computer.
+	// Shown only where the app can reach the user's computer, as a sign-in coming back to it or SSH do.
 	loopbackOnly?: boolean;
+	requiresAiProviderChoice?: boolean;
 };
 
 type SectionIcon = ComponentType< { className?: string } >;
@@ -98,10 +130,6 @@ const setting = (
 	icon,
 } );
 
-export function getAgentAppConnectionName( id: AgentAppId ): string {
-	return id === 'codex' ? 'ChatGPT (Codex)' : AGENT_APP_NAMES[ id ];
-}
-
 export function getAgentAppDescription( id: AgentAppId ): string {
 	switch ( id ) {
 		case 'claude-code':
@@ -116,6 +144,25 @@ export function getAgentAppDescription( id: AgentAppId ): string {
 }
 
 function getStudioSections( signedIn: boolean ): Section[] {
+	const labels = getAppSettingLabels();
+	const previewSettings = [
+		{
+			...setting(
+				'section',
+				__( 'Preview links' ),
+				__( 'Share a temporary copy of your local site with anyone.' ),
+				'preview-sites'
+			),
+			aliases: [ __( 'Snapshots' ), __( 'Sharing previews on WordPress.com' ) ],
+		},
+		setting(
+			'navigate',
+			__( 'Preview sites' ),
+			__( 'Track your preview site usage.' ),
+			'preview-site-usage'
+		),
+		setting( 'section', __( 'Live previews' ) ),
+	];
 	const sections: Section[] = [
 		{
 			command: 'settings',
@@ -123,6 +170,16 @@ function getStudioSections( signedIn: boolean ): Section[] {
 			label: __( 'General' ),
 			icon: SettingsIcon,
 			settings: [
+				setting( 'section', __( 'WordPress.com account' ), '', 'wpcom-account' ),
+				{
+					...setting(
+						'navigate',
+						__( 'Default site folder' ),
+						__( 'The folder where WordPress Studio creates new sites.' ),
+						'default-directory'
+					),
+					aliases: [ __( 'Default directory' ) ],
+				},
 				setting(
 					'navigate',
 					__( 'Language' ),
@@ -130,132 +187,184 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					'language',
 					EarthIcon
 				),
-				setting(
-					'navigate',
-					__( 'Default code editor' ),
-					__( 'The default code editor for your sites.' ),
-					'code-editor',
-					CodeIcon
-				),
-				setting(
-					'navigate',
-					__( 'Default browser' ),
-					__( 'The default browser for your sites.' ),
-					'browser'
-				),
-				setting(
-					'navigate',
-					__( 'Default terminal app' ),
-					__( 'The default terminal for your sites.' ),
-					'terminal',
-					TerminalIcon
-				),
-				setting(
-					'navigate',
-					__( 'Default directory' ),
-					__( 'The folder where WordPress Studio creates new sites.' ),
-					'default-directory'
-				),
-				setting(
-					'action',
-					__( 'Improve WordPress Studio for everyone' ),
-					__( 'Share anonymous usage statistics to improve WordPress Studio.' ),
-					'usage-statistics'
-				),
+				{
+					...setting(
+						'navigate',
+						__( 'Save checkpoints automatically' ),
+						__( 'Save each site before a chat message, a pull or an import, so you can go back.' ),
+						'checkpoints-enabled'
+					),
+					aliases: [ __( 'Checkpoints' ), __( 'Restore' ), __( 'Rollback' ) ],
+				},
+				{
+					...setting(
+						'navigate',
+						labels.codeEditor,
+						__( 'The default code editor for your sites.' ),
+						'code-editor',
+						CodeIcon
+					),
+					aliases: [ __( 'Default code editor' ) ],
+				},
+				{
+					...setting(
+						'navigate',
+						labels.browser,
+						__( 'WordPress Studio opens sites in this browser.' ),
+						'browser'
+					),
+					aliases: [ __( 'Default browser' ) ],
+				},
+				{
+					...setting(
+						'navigate',
+						labels.terminal,
+						__( 'The default terminal for your sites.' ),
+						'terminal',
+						TerminalIcon
+					),
+					aliases: [ __( 'Default terminal app' ) ],
+				},
+				{
+					...setting(
+						'action',
+						__( 'Help improve WordPress Studio' ),
+						__(
+							'Share usage statistics about the features you use. When you’re signed in to WordPress.com, these statistics are linked to your account.'
+						),
+						'usage-statistics'
+					),
+					aliases: [
+						__( 'Share usage statistics' ),
+						__( 'Improve WordPress Studio for everyone' ),
+					],
+				},
 				setting(
 					'navigate',
 					__( 'When WordPress Studio quits' ),
 					__( 'Choose what happens to running sites when you quit WordPress Studio.' ),
 					'quit-behavior'
 				),
-				setting(
-					'action',
-					__( 'Start site when sending a prompt' ),
-					__( 'Automatically start stopped sites when you send a chat message.' ),
-					'auto-start-site'
-				),
-				setting(
-					'action',
-					__( 'Start sites with chat' ),
-					__( 'Show chat beside the panel when starting a site.' ),
-					'open-chat-on-site-start'
-				),
-				setting(
-					'action',
-					__( 'Hide admin bar' ),
-					__(
-						'Hide the WordPress admin bar by default on local sites. Change this for individual sites in Browser options.'
+				{
+					...setting(
+						'navigate',
+						__( 'Start the site when you send a message' ),
+						__( 'Automatically start stopped sites when you send a chat message.' ),
+						'auto-start-site'
 					),
-					'hide-frontend-admin-bar'
+					aliases: [ __( 'Auto-start' ), __( 'Start site when sending a prompt' ) ],
+				},
+				{
+					...setting(
+						'action',
+						__( 'Show chat when a site starts' ),
+						'',
+						'open-chat-on-site-start'
+					),
+					aliases: [ __( 'Start sites with chat' ) ],
+				},
+				setting(
+					'navigate',
+					__( 'While the agent is working' ),
+					__( 'Queue a new task or steer the current one.' ),
+					'follow-up-behavior'
 				),
+				{
+					...setting(
+						'navigate',
+						getSiteConfirmationSettingLabel(),
+						__( 'Choose when WordPress Studio asks for approval in chats.' ),
+						'site-confirmations'
+					),
+					aliases: [
+						__( 'Confirming site changes' ),
+						__( 'Site confirmations' ),
+						__( 'Skip confirmations' ),
+						__( 'Ask for approval' ),
+						__( 'Approve for me' ),
+					],
+				},
+				setting( 'navigate', __( 'Confirm before archiving chats' ), '', 'confirm-chat-archive' ),
+				{
+					...setting(
+						'action',
+						__( 'Hide WordPress admin bar by default' ),
+						__( 'Change this for individual local sites in Browser options.' ),
+						'hide-frontend-admin-bar'
+					),
+					aliases: [ __( 'Hide admin bar' ) ],
+				},
 				setting(
 					'action',
 					__( 'Show recent chats' ),
 					__( 'Show recent chats in the sidebar.' ),
 					'show-recent-chats'
 				),
-				setting(
-					'action',
-					__( 'Collapse sidebar groups' ),
-					__( 'Opening each site closes all others.' ),
-					'collapse-sidebar-groups'
-				),
-				setting(
-					'action',
-					__( 'Batch notes' ),
-					__( 'Collect annotations and send them together instead of one at a time.' ),
-					'batch-notes'
-				),
+				{
+					...setting(
+						'action',
+						__( 'Keep one site expanded at a time' ),
+						__( 'Opening each site closes all others.' ),
+						'collapse-sidebar-groups'
+					),
+					aliases: [ __( 'Collapse sidebar groups' ) ],
+				},
+				{
+					...setting(
+						'action',
+						__( 'Send annotations together' ),
+						__( 'Annotations stay in the composer until you send them.' ),
+						'batch-notes'
+					),
+					aliases: [ __( 'Batch notes' ) ],
+				},
 				setting(
 					'action',
 					__( 'Reset interface' ),
 					__( 'Restore default panel widths, theme, colors, and interface settings.' ),
 					'reset-interface'
 				),
-				setting(
-					'navigate',
-					__( 'WordPress Studio CLI for terminal' ),
-					__( 'Use the studio command in any terminal to manage sites and run WP-CLI.' ),
-					'studio-cli'
-				),
+				{
+					...setting(
+						'navigate',
+						__( 'Enable the CLI in your terminal' ),
+						__( 'Manage sites and run WP-CLI from your terminal.' ),
+						'studio-cli'
+					),
+					aliases: [ __( 'WordPress Studio CLI for terminal' ) ],
+				},
 				setting(
 					'action',
 					__( 'Documentation' ),
 					__( 'Guides for building and managing sites with WordPress Studio.' ),
 					'documentation',
-					ExternalLinkIcon
+					CircleHelpIcon
 				),
 				setting(
 					'action',
 					__( 'Report an issue on GitHub' ),
 					__( 'Report a bug or request a feature.' ),
-					'report-issue'
+					'report-issue',
+					ExternalLinkIcon
 				),
 			],
 		},
 		{
 			id: 'appearance',
 			label: __( 'Appearance' ),
-			icon: PaletteIcon,
+			icon: AppearanceIcon,
 			settings: [
-				setting(
-					'navigate',
-					__( 'Interface theme' ),
-					__( 'Choose light, dark, or system.' ),
-					'theme'
-				),
 				{
-					...setting(
-						'navigate',
-						__( 'Accent' ),
-						__( 'Color may be adapted for your theme.' ),
-						'color'
-					),
+					...setting( 'navigate', __( 'Interface theme' ), '', 'theme' ),
+					aliases: [ __( 'Light' ), __( 'Dark' ), __( 'System' ) ],
+				},
+				{
+					...setting( 'navigate', __( 'Accent color' ), '', 'color' ),
 					aliases: [ __( 'Colour' ), __( 'Change color' ) ],
 				},
 				setting(
 					'navigate',
-					__( 'Intensity' ),
+					__( 'Tint intensity' ),
 					__( 'Adjust the strength of the color tint.' ),
 					'intensity'
 				),
@@ -267,62 +376,89 @@ function getStudioSections( signedIn: boolean ): Section[] {
 				),
 				setting(
 					'action',
-					__( 'Reset appearance' ),
-					__( 'Restore the default interface theme, accent color, intensity, and contrast.' ),
+					labels.resetAppearance,
+					__( 'Reset the theme, accent color, intensity, and contrast.' ),
 					'reset-appearance'
 				),
 			],
 		},
 		{
 			id: 'providers',
-			label: __( 'Providers' ),
-			icon: PlugIcon,
+			label: __( 'Models' ),
+			aliases: [
+				__( 'Pinned models' ),
+				__( 'Effort' ),
+				__( 'Model providers' ),
+				__( 'AI providers' ),
+				__( 'Providers' ),
+				__( 'Connect provider' ),
+				__( 'Connect' ),
+			],
+			icon: ModelsIcon,
 			settings: [
+				{
+					...setting( 'navigate', __( 'Chat provider' ), '', 'default-provider' ),
+					requiresAiProviderChoice: true,
+					aliases: [
+						__( 'Default chat provider' ),
+						__( 'Default AI provider' ),
+						__( 'Default provider' ),
+						__( 'New chats' ),
+					],
+				},
+				{
+					...setting( 'navigate', __( 'Image generation provider' ), '', 'default-image-provider' ),
+					requiresAiProviderChoice: true,
+					aliases: [
+						__( 'Default image generation provider' ),
+						__( 'Image generation' ),
+						__( 'Default image provider' ),
+					],
+				},
+				setting(
+					'navigate',
+					__( 'Available model providers' ),
+					__( 'Connect a provider to use its models in chat.' ),
+					AVAILABLE_MODEL_PROVIDERS
+				),
 				{
 					...setting(
 						'navigate',
-						__( 'AI providers' ),
-						__(
-							'Build and edit sites through chat. Use WordPress.com AI credits or bring your own subscription or API key.'
-						),
-						'ai-providers'
+						__( 'ChatGPT' ),
+						__( 'Use your ChatGPT plan.' ),
+						'chatgpt-provider'
 					),
-					aliases: [ __( 'Connect provider' ), __( 'Connect' ) ],
+					providerLogo: { provider: 'openai', method: 'chatgpt' },
+					loopbackOnly: true,
 				},
 				{
-					...setting( 'navigate', __( 'Default AI provider' ), '', 'default-provider' ),
-					aliases: [ __( 'Default provider' ) ],
+					...setting(
+						'navigate',
+						__( 'Grok Build' ),
+						__( 'Use your Grok Build subscription.' ),
+						'grok-provider'
+					),
+					providerLogo: { provider: 'xai', method: 'grok' },
+					loopbackOnly: true,
 				},
-				setting( 'navigate', __( 'Default image provider' ), '', 'default-image-provider' ),
 				...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => {
 					const { label, description, account } = getProvider( id );
 					return {
 						...setting(
 							'navigate',
-							label,
-							description?.() ?? __( 'Start building with free AI credits.' ),
+							id === 'openai' || id === 'xai' ? getProviderAccountLabel( id, 'api-key' ) : label,
+							id === 'openai'
+								? __( 'Use an OpenAI API key.' )
+								: id === 'xai'
+								? __( 'Use an xAI API key.' )
+								: description?.() ?? __( 'Start building with free AI credits.' ),
 							`${ id }-provider`
 						),
-						loopbackOnly: account.methods.every( needsHost ),
-					};
-				} ),
-				setting(
-					'navigate',
-					__( 'Hosting providers' ),
-					__( 'Publish your site when it’s ready, or share a preview through WordPress.com.' ),
-					'hosting-providers'
-				),
-				setting( 'navigate', __( 'Default hosting provider' ), '', 'default-hosting-provider' ),
-				...SITES_PROVIDER_IDS.map( ( id ) => {
-					const { label, description } = getProvider( id );
-					return {
-						...setting(
-							'navigate',
-							id === 'wpcom' ? __( 'WordPress.com hosting' ) : label,
-							description?.() ??
-								__( 'Publish new sites or update existing ones on WordPress.com or Pressable.' ),
-							id === 'wpcom' ? 'wpcom-hosting' : `${ id }-provider`
-						),
+						providerLogo: { provider: id },
+						aliases: account?.methods.some( ( method ) => method.id === 'api-key' )
+							? [ __( 'API key' ) ]
+							: undefined,
+						loopbackOnly: account?.methods.every( needsHost ),
 					};
 				} ),
 			],
@@ -349,14 +485,16 @@ function getStudioSections( signedIn: boolean ): Section[] {
 						__( 'Plugins' ),
 					],
 				},
-				...AGENT_APP_IDS.map( ( id ) =>
-					setting(
+				...AGENT_APP_IDS.map( ( id ) => ( {
+					...setting(
 						'navigate',
-						getAgentAppConnectionName( id ),
+						AGENT_APP_NAMES[ id ],
 						getAgentAppDescription( id ),
 						`agent-app-${ id }`
-					)
-				),
+					),
+					appIcon: id,
+					aliases: id === 'codex' ? [ 'Codex' ] : undefined,
+				} ) ),
 				setting(
 					'navigate',
 					__( 'Manual MCP setup' ),
@@ -366,26 +504,42 @@ function getStudioSections( signedIn: boolean ): Section[] {
 			],
 		},
 		{
-			id: 'sharing',
-			label: __( 'Sharing' ),
-			icon: UploadIcon,
+			id: 'hosting',
+			label: __( 'Hosting' ),
+			aliases: [ __( 'Hosting providers' ), __( 'Hosts' ) ],
+			icon: MapPinIcon,
 			settings: [
 				{
 					...setting(
-						'section',
-						__( 'Sharing previews on WordPress.com' ),
-						__( 'Share a temporary copy of your local site with anyone.' ),
-						'preview-sites'
+						'navigate',
+						__( 'Default hosting provider' ),
+						'',
+						'default-hosting-provider'
 					),
-					aliases: [ __( 'Snapshots' ) ],
+					aliases: [ __( 'Publishing' ) ],
 				},
-				setting( 'section', __( 'Live previews' ) ),
+				...SITES_PROVIDER_IDS.map( ( id ) => {
+					const { label, description } = getProvider( id );
+					return {
+						...setting(
+							'navigate',
+							id === 'wpcom' ? __( 'WordPress.com hosting' ) : label,
+							description?.() ??
+								__( 'Publish new sites or update existing ones on WordPress.com or Pressable.' ),
+							hostingSettingId( id )
+						),
+						appIcon: id,
+						providerLogo: { provider: id },
+						loopbackOnly: getProviderSites( id ).connect?.hostOnly,
+					};
+				} ),
 			],
 		},
 		{
 			id: 'usage',
 			label: __( 'Usage' ),
-			icon: GaugeIcon,
+			aliases: [ __( 'AI credits' ) ],
+			icon: UsageGaugeIcon,
 			settings: [
 				{
 					...setting(
@@ -402,13 +556,19 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					__( 'Get more WordPress.com AI credits to keep building.' ),
 					'add-credits'
 				),
-				setting(
-					'navigate',
-					__( 'Preview sites' ),
-					__( 'Track your preview site usage.' ),
-					'preview-site-usage'
-				),
 			],
+		},
+		{
+			id: 'sharing',
+			label: __( 'Previews' ),
+			aliases: [
+				__( 'Sharing' ),
+				...( signedIn
+					? []
+					: previewSettings.flatMap( ( { title, aliases } ) => [ title, ...( aliases ?? [] ) ] ) ),
+			],
+			icon: ShareIcon,
+			settings: signedIn ? previewSettings : [],
 		},
 		{
 			id: 'skills',
@@ -417,27 +577,28 @@ function getStudioSections( signedIn: boolean ): Section[] {
 			settings: [
 				setting(
 					'section',
-					__( 'WordPress skills' ),
-					__(
-						'Turn on WordPress skills for existing and new sites. Manage individual skills below.'
-					),
-					'wordpress-skills'
+					__( 'Skills for all sites' ),
+					__( 'Agents use these skills in any site’s chat.' ),
+					'global-skills'
 				),
 			],
 		},
 		{
 			id: 'instructions',
 			label: __( 'Instructions' ),
-			icon: FileTextIcon,
+			icon: InstructionsIcon,
 			settings: [
-				setting(
-					'section',
-					__( 'Agent instructions' ),
-					__(
-						'Set coding standards, preferred tools, and response style for new chats across all sites.'
+				{
+					...setting(
+						'section',
+						__( 'Use custom instructions' ),
+						__(
+							'Set coding standards, preferred tools, and response style for new chats across all sites.'
+						),
+						'agent-instructions'
 					),
-					'agent-instructions'
-				),
+					aliases: [ __( 'Agent instructions' ) ],
+				},
 			],
 		},
 		{
@@ -456,7 +617,8 @@ function getSiteSections(): Section[] {
 		{
 			command: 'site-settings',
 			id: 'site',
-			label: __( 'Settings' ),
+			label: __( 'General' ),
+			aliases: [ __( 'Site settings' ) ],
 			icon: SlidersVerticalIcon,
 			settings: [
 				setting(
@@ -465,17 +627,19 @@ function getSiteSections(): Section[] {
 					__( 'Name shown in WordPress Studio.' ),
 					'site-name'
 				),
+				{
+					...setting( 'navigate', __( 'Site folder' ), '', 'site-folder' ),
+					aliases: [ __( 'Local path' ) ],
+				},
+				{
+					...setting( 'navigate', __( 'WordPress version' ), '', 'wordpress-version' ),
+					aliases: [ __( 'Automatic updates' ), __( 'Auto-update' ) ],
+				},
 				setting(
 					'navigate',
-					__( 'WordPress version' ),
-					__( 'Choose the WordPress release for this site.' ),
-					'wordpress-version'
-				),
-				setting(
-					'navigate',
-					__( 'Automatic updates' ),
-					__( 'Keep WordPress updated to the latest released version.' ),
-					'automatic-updates'
+					__( 'Port' ),
+					__( 'The local port assigned to this site.' ),
+					'site-port'
 				),
 				setting(
 					'navigate',
@@ -510,15 +674,30 @@ function getSiteSections(): Section[] {
 			],
 		},
 		{
-			id: 'debugging',
-			label: __( 'Debug' ),
-			icon: BugIcon,
+			id: 'development',
+			label: __( 'Development' ),
+			aliases: [ __( 'Debugging' ), __( 'Debug' ) ],
+			icon: CodeIcon,
 			settings: [
 				setting(
 					'navigate',
 					__( 'Environment' ),
 					__( 'Sets the value returned by wp_get_environment_type().' ),
 					'environment'
+				),
+				setting(
+					'navigate',
+					__( 'PHP version' ),
+					__( 'The PHP version used to run WordPress on this site.' ),
+					'php-version'
+				),
+				setting(
+					'navigate',
+					__( 'File access' ),
+					__(
+						'Choose whether this site can access only its own folder or other files on your computer.'
+					),
+					'file-access'
 				),
 				setting(
 					'navigate',
@@ -547,27 +726,6 @@ function getSiteSections(): Section[] {
 			],
 		},
 		{
-			id: 'php',
-			label: __( 'PHP' ),
-			icon: CodeIcon,
-			settings: [
-				setting(
-					'navigate',
-					__( 'PHP version' ),
-					__( 'The PHP version used to run WordPress on this site.' ),
-					'php-version'
-				),
-				setting(
-					'navigate',
-					__( 'File access' ),
-					__(
-						'Choose whether this site can access only its own folder or other files on your computer.'
-					),
-					'file-access'
-				),
-			],
-		},
-		{
 			id: 'site-skills',
 			label: __( 'Skills' ),
 			icon: SkillsIcon,
@@ -576,49 +734,116 @@ function getSiteSections(): Section[] {
 		{
 			id: 'site-instructions',
 			label: __( 'Instructions' ),
-			icon: FileTextIcon,
+			icon: InstructionsIcon,
 			settings: [
 				setting( 'section', __( 'Instructions on this site' ), '', 'site-agent-instructions' ),
+			],
+		},
+		{
+			id: 'site-checkpoints',
+			label: __( 'Checkpoints' ),
+			aliases: [ __( 'Restore' ), __( 'Rollback' ), __( 'Undo changes' ) ],
+			icon: FlagIcon,
+			settings: [
+				setting(
+					'navigate',
+					__( 'Save checkpoints automatically' ),
+					__( 'Save this site before a chat message, a pull or an import.' ),
+					'site-checkpoints-enabled'
+				),
+				setting( 'section', __( 'Saved checkpoints' ), '', 'site-checkpoint-list' ),
 			],
 		},
 	];
 }
 
-// Sections and settings for the apps, folders and network of the computer the app runs on, which
-// a Studio running elsewhere (Studio Cloud) doesn't have.
+// Local sites, provider accounts and integrations available on the user’s computer.
 const LOCAL_MACHINE_IDS = new Set( [
 	'code-editor',
 	'browser',
 	'terminal',
 	'default-directory',
+	'site-folder',
+	'wordpress-version',
 	'quit-behavior',
 	'mcp',
 	'custom-domain',
+	'site-port',
 	'https',
 	'xdebug',
+	'hosting',
+	'sharing',
+	'default-provider',
+	'default-image-provider',
+	AVAILABLE_MODEL_PROVIDERS,
+	'chatgpt-provider',
+	'grok-provider',
+	...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => `${ id }-provider` ),
+] );
+
+const CHECKPOINT_IDS = new Set( [
+	'site-checkpoints',
+	'checkpoints-enabled',
+	'site-checkpoints-enabled',
 ] );
 
 export interface SectionCapabilities {
 	signedIn?: boolean;
+	hasAiProviderChoice?: boolean;
 	localMachine?: boolean;
 	loopbackSignIn?: boolean;
+	// The host keeps the user's skills for all sites.
+	globalSkills?: boolean;
+	// The host saves and restores sites' checkpoints.
+	checkpoints?: boolean;
+	sessionConfirmations?: boolean;
+	chatArchivePreference?: boolean;
+	followUpPreference?: boolean;
 }
 
 export function getSections(
 	scope: SettingsScope,
-	{ signedIn = true, localMachine = true, loopbackSignIn = true }: SectionCapabilities = {}
+	{
+		signedIn = true,
+		hasAiProviderChoice = true,
+		localMachine = true,
+		loopbackSignIn = true,
+		globalSkills = true,
+		checkpoints = true,
+		sessionConfirmations = true,
+		chatArchivePreference = true,
+		followUpPreference = true,
+	}: SectionCapabilities = {}
 ): Section[] {
 	const sections = scope === 'studio' ? getStudioSections( signedIn ) : getSiteSections();
-	if ( localMachine && loopbackSignIn ) {
+	if (
+		hasAiProviderChoice &&
+		localMachine &&
+		loopbackSignIn &&
+		globalSkills &&
+		checkpoints &&
+		sessionConfirmations &&
+		followUpPreference &&
+		chatArchivePreference
+	) {
 		return sections;
 	}
-	const shown = ( id = '' ) => localMachine || ! LOCAL_MACHINE_IDS.has( id );
+	const shown = ( id = '' ) =>
+		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) &&
+		( globalSkills || id !== 'skills' ) &&
+		( checkpoints || ! CHECKPOINT_IDS.has( id ) ) &&
+		( sessionConfirmations || id !== 'site-confirmations' ) &&
+		( followUpPreference || id !== 'follow-up-behavior' ) &&
+		( chatArchivePreference || id !== 'confirm-chat-archive' );
 	return sections
 		.filter( ( section ) => shown( section.id ) )
 		.map( ( section ) => ( {
 			...section,
 			settings: section.settings.filter(
-				( entry ) => shown( entry.id ) && ( loopbackSignIn || ! entry.loopbackOnly )
+				( entry ) =>
+					shown( entry.id ) &&
+					( loopbackSignIn || ! entry.loopbackOnly ) &&
+					( hasAiProviderChoice || ! entry.requiresAiProviderChoice )
 			),
 		} ) );
 }
@@ -640,14 +865,25 @@ export function findSettingId(
 	title: string,
 	scope: SettingsScope = 'studio'
 ): string | undefined {
+	if ( scope === 'studio' ) {
+		if ( title === __( 'Hosting' ) || title === __( 'Hosting providers' ) )
+			return 'hosting-providers';
+		if ( title === __( 'Models' ) || title === __( 'Model providers' ) ) return 'ai-providers';
+	}
 	return getSections( scope )
 		.flatMap( ( section ) => section.settings )
 		.find( ( entry ) => entry.title === title )?.id;
 }
 
+function hostingSettingId( provider: ( typeof SITES_PROVIDER_IDS )[ number ] ) {
+	return provider === 'wpcom' ? 'wpcom-hosting' : `${ provider }-provider`;
+}
+
 // Where a settings link opens. An id this version doesn't know opens General,
 // and the dialog reports it.
 export function resolveSettingsLink( id: string ): SettingsSectionId {
+	if ( id === 'ai-providers' ) return 'providers';
+	if ( id === 'hosting-providers' ) return 'hosting';
 	return (
 		getStudioSections( true ).find( ( section ) =>
 			section.settings.some( ( entry ) => entry.id === id )

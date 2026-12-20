@@ -1,8 +1,9 @@
+import { __ } from '@wordpress/i18n';
 import { getProvider } from './registry';
-import type { ConnectMethod, ProviderId } from './types';
+import type { ConnectMethod, FormSchema, ProviderId } from './types';
 
-// One field of a connection form, as a surface renders it.
-export interface ConnectField {
+// One field of a form, as a surface renders it.
+export interface FormField {
 	name: string;
 	title: string;
 	description?: string;
@@ -13,26 +14,56 @@ export interface ConnectField {
 	required: boolean;
 	// An error message for the value, or undefined when it is valid.
 	validate( value: string ): string | undefined;
+	// The value as the provider stores it, such as a pasted token without its line breaks; one
+	// the schema rejects comes back as given.
+	clean( value: string ): string;
 }
 
 // The provider's method with that id, or its first.
 export function getConnectMethod( provider: ProviderId, id?: string ): ConnectMethod {
-	const { methods } = getProvider( provider ).account;
+	const methods = getProvider( provider ).account?.methods;
+	if ( ! methods ) {
+		throw new Error( `${ provider } has no account to connect` );
+	}
 	return methods.find( ( method ) => method.id === id ) ?? methods[ 0 ];
+}
+
+export function getProviderAccountLabel(
+	id: ProviderId,
+	connection?: string | { connected: false } | { connected: true; method?: string }
+) {
+	const method =
+		typeof connection === 'string'
+			? connection
+			: connection?.connected
+			? connection.method
+			: undefined;
+	if ( id === 'openai' ) {
+		if ( method === 'chatgpt' ) return __( 'ChatGPT' );
+		if ( method === 'api-key' ) return __( 'OpenAI API' );
+	}
+	if ( id === 'xai' ) {
+		if ( method === 'grok' ) return __( 'Grok Build' );
+		if ( method === 'api-key' ) return __( 'xAI API' );
+	}
+	return getProvider( id ).label;
 }
 
 // Whether only a process on the user's computer can connect with the method: a sign-in that comes
 // back to it or polls endpoints a browser can't call, or a method that says so.
-export function needsHost( { kind, hostOnly }: ConnectMethod ): boolean {
+export function needsHost( {
+	kind,
+	hostOnly,
+}: {
+	kind?: ConnectMethod[ 'kind' ];
+	hostOnly?: boolean;
+} ): boolean {
 	return kind === 'loopback' || kind === 'device' || hostOnly === true;
 }
 
-// The fields a method's form asks for; empty when it doesn't connect with a form.
-export function getConnectFields( method: ConnectMethod ): ConnectField[] {
-	if ( method.kind !== 'form' ) {
-		return [];
-	}
-	return Object.entries( method.input().shape ).map( ( [ name, schema ] ) => {
+// The fields of a form's schema, with their titles, descriptions and examples from its `meta`.
+export function getFormFields( input: FormSchema ): FormField[] {
+	return Object.entries( input.shape ).map( ( [ name, schema ] ) => {
 		const meta = schema.meta() ?? {};
 		const examples = Array.isArray( meta.examples ) ? meta.examples : [];
 		return {
@@ -45,6 +76,10 @@ export function getConnectFields( method: ConnectMethod ): ConnectField[] {
 			validate: ( value ) => {
 				const result = schema.safeParse( value );
 				return result.success ? undefined : result.error.issues[ 0 ]?.message;
+			},
+			clean: ( value ) => {
+				const result = schema.safeParse( value );
+				return result.success ? result.data : value;
 			},
 		};
 	} );

@@ -15,16 +15,14 @@ export function useSidebarOpen(): boolean {
 	return useContext( SidebarOpenContext );
 }
 
-export const SidebarToggleContext = createContext< () => void >( () => {} );
+export const SidebarToggleContext = createContext< ( () => void ) | undefined >( undefined );
 
-export function useToggleSidebar(): () => void {
+export function useToggleSidebar() {
 	return useContext( SidebarToggleContext );
 }
 
 export const SidebarHoverContext = createContext( {
 	peek: false,
-	onEnter: () => {},
-	onLeave: () => {},
 } );
 
 export function useSidebarHover() {

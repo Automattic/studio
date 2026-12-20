@@ -1348,7 +1348,16 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 				</p>
 			) }
 			{ remote?.lastPushTimestamp && <PublishedTime timestamp={ remote.lastPushTimestamp } /> }
-			{ snapshot && <PreviewExpiry snapshot={ snapshot } /> }
+			{ snapshot &&
+				( preview.canCancel ? (
+					<p className={ styles.previewExpiry }>
+						<Button variant="inline-accent" size="inline" onClick={ preview.cancelPreview }>
+							{ preview.waitingForImport ? __( 'Dismiss' ) : __( 'Cancel' ) }
+						</Button>
+					</p>
+				) : (
+					<PreviewExpiry snapshot={ snapshot } />
+				) ) }
 		</>
 	);
 

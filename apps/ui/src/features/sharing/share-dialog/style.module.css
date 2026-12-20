@@ -1,7 +1,3 @@
-.statusIcon {
-	display: inline-flex;
-}
-
 .error {
 	display: flex;
 	flex-direction: column;

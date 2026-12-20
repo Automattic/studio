@@ -179,10 +179,6 @@
 	}
 }
 
-.apiKeyInput {
-	max-inline-size: 420px;
-}
-
 .cliToggleTrigger {
 	display: inline-flex;
 }
@@ -318,10 +314,6 @@
 
 .previewActions {
 	display: flex;
-}
-
-.dialogError {
-	color: var( --destructive );
 }
 
 .folderPath {

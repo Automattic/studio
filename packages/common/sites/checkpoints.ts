@@ -26,7 +26,7 @@ export const checkpointOriginSchema = z.discriminatedUnion( 'kind', [
 
 export type CheckpointOrigin = z.infer< typeof checkpointOriginSchema >;
 
-export const checkpointSchema = z.object( {
+const checkpointSchema = z.object( {
 	// Never reused for the site, even after its checkpoints are all deleted.
 	id: z.string(),
 	// ISO 8601, when it was saved.

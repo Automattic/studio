@@ -62,7 +62,6 @@ describe( 'createLocalConnector server contracts', () => {
 		);
 		const local = connector();
 		const draft = { name: 'Lookbook post', description: 'Lay out a post.', instructions: 'Steps.' };
-		expect( local.capabilities.skillEditing ).toBe( true );
 		await expect( local.createSkill( 'site one', draft ) ).resolves.toBe( 'lookbook-post' );
 		await expect( local.getSkill( 'site one', 'lookbook-post' ) ).resolves.toMatchObject( {
 			files: [ 'SKILL.md' ],

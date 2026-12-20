@@ -197,9 +197,14 @@ export STUDIO_META="$dir/site/meta.json"
 if [ -d "$dir/site/sql" ]; then
 	export STUDIO_SOURCE_PREFIX="$(source_prefix)"
 	studio_wp eval ${ shellQuote( DROP_STAGING ) }
-	for file in "$dir"/site/sql/*.sql; do
-		sed -E "s/^(DROP TABLE IF EXISTS|CREATE TABLE|INSERT INTO) \${tick}\${STUDIO_SOURCE_PREFIX}/\\1 \${tick}${ STAGING }/" "$file"
-	done | studio_import
+	# Older SQLite exports omit the time zone. Newer ones save it in @OLD_TIME_ZONE.
+	{
+		echo "SET @STUDIO_TIME_ZONE=@@TIME_ZONE, TIME_ZONE='+00:00';"
+		for file in "$dir"/site/sql/*.sql; do
+			sed -E "s/^(DROP TABLE IF EXISTS|CREATE TABLE|INSERT INTO) \${tick}\${STUDIO_SOURCE_PREFIX}/\\1 \${tick}${ STAGING }/" "$file"
+		done
+		echo 'SET TIME_ZONE=@STUDIO_TIME_ZONE;'
+	} | studio_import
 	studio_wp eval ${ shellQuote( FIT_TO_SERVER ) }
 fi
 if [ -d "$dir/site/wp-content" ]; then

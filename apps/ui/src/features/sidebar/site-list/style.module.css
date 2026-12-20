@@ -1,9 +1,5 @@
 /* The rows themselves come from the sidebar kit in @studio/ds. */
 .root {
-	--site-list-chat-status-size: 14px;
-	--site-list-chat-status-start-offset: 0px;
-	--site-list-chat-status-gap: var( --space-1_5 );
-
 	padding: 0 var( --space-3 ) var( --space-5 );
 	display: flex;
 	flex-direction: column;

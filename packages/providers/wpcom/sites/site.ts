@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { SiteLink } from '../../types';
 
 // Whether a WordPress.com site can sync with a local site, and why not.
-export const syncSupportValues = [
+const syncSupportValues = [
 	'unsupported',
 	'syncable',
 	'needs-transfer',

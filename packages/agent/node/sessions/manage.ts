@@ -46,7 +46,7 @@ export interface SessionSite {
 	path: string;
 }
 
-export function hydrateAiSessionSummary(
+function hydrateAiSessionSummary(
 	summary: AiSessionSummary,
 	metadata?: SessionMetadata
 ): AiSessionSummary {

@@ -1,6 +1,11 @@
 import { spawn } from 'node:child_process';
-import { describe, expect, it } from 'vitest';
-import { openServerShell, ServerShellClosed, type StartShellSession } from '../shell-server';
+import { describe, expect, it, vi } from 'vitest';
+import {
+	openServerShell,
+	ServerShellClosed,
+	ServerShellGarbled,
+	type StartShellSession,
+} from '../shell-server';
 
 // An SSH session as this computer's `sh`.
 const session: StartShellSession = async ( script, { onOutput, onEnd } ) => {
@@ -66,6 +71,30 @@ describe.skipIf( process.platform === 'win32' )( 'a shell that stays on the serv
 
 		await expect( running ).rejects.toBeInstanceOf( ServerShellClosed );
 		await expect( shell.run( 'true' ) ).rejects.toBeInstanceOf( ServerShellClosed );
+	} );
+
+	it( 'closes the session and fails commands when a reply header is garbled', async () => {
+		const encoder = new TextEncoder();
+		let reply!: ( line: string ) => void;
+		const close = vi.fn();
+		const write = vi.fn();
+		const shell = await openServerShell( async ( script, { onOutput, onEnd } ) => {
+			reply = ( line ) => onOutput( encoder.encode( `${ line }\n` ) );
+			reply( script.match( /^echo (studio-ready-\S+)$/m )![ 1 ] );
+			close.mockImplementation( onEnd );
+			return { write, close };
+		} );
+		const commands = Array.from( { length: 5 }, () => shell.run( 'true' ) );
+		const rejected = Promise.all(
+			commands.map( ( command ) => expect( command ).rejects.toBeInstanceOf( ServerShellGarbled ) )
+		);
+
+		reply( '1 0 garbled 0' );
+
+		await rejected;
+		await expect( shell.run( 'true' ) ).rejects.toBeInstanceOf( ServerShellGarbled );
+		expect( close ).toHaveBeenCalledOnce();
+		expect( write ).toHaveBeenCalledTimes( 4 );
 	} );
 
 	it( 'says so when the server can’t start', async () => {

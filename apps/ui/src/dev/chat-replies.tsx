@@ -88,7 +88,7 @@ const entries: SessionEntry[] = [
 		  ]
 		: [] ),
 ];
-const short = params.has( 'short' ) || params.has( 'image' ) || params.has( 'legacy' );
+const short = params.has( 'short' ) || params.has( 'image' );
 const sessions = short ? [ { summary, entries } ] : createChatThread();
 const initialId = sessions[ 0 ].summary.id;
 const runs = new Map< string, ActiveAgentRun >();
@@ -109,7 +109,6 @@ const connector = createInMemoryConnector(
 		preferences: { colorScheme: scheme },
 	},
 	{
-		capabilities: { messageReplies: ! params.has( 'legacy' ) },
 		getOnboardingCompleted: async () => true,
 		readLocalMediaFile: readThreadImage,
 		getActiveAgentRuns: async () => [ ...runs.values() ],

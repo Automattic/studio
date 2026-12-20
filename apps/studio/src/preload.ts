@@ -33,8 +33,8 @@ const api: IpcApi = {
 	getAuthenticationToken: () => ipcRendererInvoke( 'getAuthenticationToken' ),
 	clearAuthenticationToken: () => ipcRendererInvoke( 'clearAuthenticationToken' ),
 	fetchSnapshots: () => ipcRendererInvoke( 'fetchSnapshots' ),
-	publishPreviewSite: ( siteFolder, hostname, name, liveSite ) =>
-		ipcRendererInvoke( 'publishPreviewSite', siteFolder, hostname, name, liveSite ),
+	publishPreviewSite: ( siteId, siteFolder, hostname, name, liveSite ) =>
+		ipcRendererInvoke( 'publishPreviewSite', siteId, siteFolder, hostname, name, liveSite ),
 	deletePreviewSite: ( hostname ) => ipcRendererInvoke( 'deletePreviewSite', hostname ),
 	renamePreviewSite: ( hostname, name ) => ipcRendererInvoke( 'renamePreviewSite', hostname, name ),
 	getSitePublishStatus: ( siteId, remoteSiteId, provider ) =>
@@ -101,11 +101,10 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'saveOnboarding', onboardingCompleted, analytics ),
 	getUsageNoticePending: () => ipcRendererInvoke( 'getUsageNoticePending' ),
 	saveUsageNoticeSeen: () => ipcRendererInvoke( 'saveUsageNoticeSeen' ),
-	openAppAtPath: ( editorKey, filePath, otherFiles?: string[] ) =>
-		ipcRendererInvoke( 'openAppAtPath', editorKey, filePath, otherFiles ),
+	openAppAtPath: ( editorKey, filePath ) =>
+		ipcRendererInvoke( 'openAppAtPath', editorKey, filePath ),
 	openTerminalAtPath: ( targetPath ) => ipcRendererInvoke( 'openTerminalAtPath', targetPath ),
 	showMessageBox: ( options ) => ipcRendererInvoke( 'showMessageBox', options ),
-	showErrorMessageBox: ( options ) => ipcRendererSend( 'showErrorMessageBox', options ),
 	setupAppMenu: () => ipcRendererInvoke( 'setupAppMenu' ),
 	popupAppMenu: ( position ) => ipcRendererSend( 'popupAppMenu', position ),
 	readyForDeeplinks: () => ipcRendererSend( 'readyForDeeplinks' ),

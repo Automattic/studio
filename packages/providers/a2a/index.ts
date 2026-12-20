@@ -114,10 +114,15 @@ async function* sseData( body: ReadableStream< Uint8Array > ) {
 }
 
 function messageParts( context: TranscriptContext ) {
-	// The server holds the chat history; only send the latest user message.
-	const message = [ ...context.messages ].reverse().find( ( item ) => item.role === 'user' );
-	const content = message?.content ?? '';
-	if ( typeof content === 'string' ) return [ { kind: 'text', text: content } ];
+	// The server holds the chat history; only send this turn's user input.
+	const { messages } = context;
+	let turnStart = messages.length;
+	while ( turnStart > 0 && messages[ turnStart - 1 ].role !== 'assistant' ) turnStart--;
+	const userMessages = messages.slice( turnStart ).filter( ( message ) => message.role === 'user' );
+	if ( ! userMessages.length ) return [ { kind: 'text', text: '' } ];
+	const content = userMessages.flatMap( ( { content } ) =>
+		typeof content === 'string' ? [ { type: 'text' as const, text: content } ] : content
+	);
 	if ( content.filter( ( part ) => part.type === 'image' ).length > 4 ) {
 		throw new Error( __( 'The site’s agent takes up to 4 images per message.' ) );
 	}

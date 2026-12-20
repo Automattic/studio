@@ -199,7 +199,6 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 										<SidebarIconButton
 											icon={ <EllipsisVerticalIcon /> }
 											label={ sprintf( __( 'Actions for %s' ), rowLabel ) }
-											tooltipLabel={ __( 'Site menu' ) }
 											{ ...actions.shortcuts }
 										/>
 									}

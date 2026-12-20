@@ -169,6 +169,30 @@ describe( 'snapshot store', () => {
 		}
 	);
 
+	it( 'keeps every older snapshot restoring exactly after the latest is deleted and a save takes its place', async () => {
+		const saved = new Map< string, ReturnType< typeof state > >();
+		const keep = async ( label: string ) => saved.set( ( await save( label ) ).id, state() );
+		await keep( 'First' );
+		write( 'index.php', '<?php // second' );
+		await keep( 'Second' );
+		write( 'index.php', '<?php // third' );
+		write( 'theme/style.css', 'body { color: red; }' );
+		write( 'uploads/photo.jpg', randomBytes( 1000 ) );
+		store.delete( [ ( await save( 'Third' ) ).id ] );
+
+		// The first two snapshots' style.css, whose version the deleted snapshot ended.
+		write( 'theme/style.css', 'body { color: black; }\n'.repeat( 200 ) );
+		write( 'index.php', '<?php // fourth' );
+		await keep( 'Fourth' );
+		write( 'uploads/photo.jpg', randomBytes( 1000 ) );
+		await keep( 'Fifth' );
+
+		for ( const [ id, expected ] of saved ) {
+			await restore( id );
+			expect( state() ).toEqual( expected );
+		}
+	} );
+
 	it( 'deletes every snapshot and its data', async () => {
 		write( 'uploads/photo.jpg', randomBytes( MB ) );
 		await save( 'First' );

@@ -1,3 +1,5 @@
+import type { OnShellProblem, ShellProblemReason } from '../types';
+
 /*
  * A server in `sh` at the other end of one SSH session, which runs the commands sent to it. A
  * command then costs one round trip, where a session of its own costs two and the time the host
@@ -85,8 +87,20 @@ export type StartShellSession = (
 	io: { onOutput( chunk: Uint8Array ): void; onEnd(): void }
 ) => Promise< { write( data: Uint8Array ): void; close(): void } >;
 
+// IDs are allocated in order, including for internal kill commands that have no waiter.
+export function isReplyHeader( line: string, lastSentId: number ): boolean {
+	if ( ! /^\d+\s+-?\d+\s+\d+\s+\d+$/.test( line ) ) {
+		return false;
+	}
+	const fields = line.split( /\s+/ ).map( Number );
+	return fields.every( Number.isSafeInteger ) && fields[ 0 ] > 0 && fields[ 0 ] <= lastSentId;
+}
+
 /** Starts the server in a session, and resolves once it takes commands. */
-export async function openServerShell( start: StartShellSession ): Promise< ServerShell > {
+export async function openServerShell(
+	start: StartShellSession,
+	onProblem?: OnShellProblem
+): Promise< ServerShell > {
 	const encoder = new TextEncoder();
 	const decoder = new TextDecoder();
 	const ready = `studio-ready-${ crypto.randomUUID() }`;
@@ -99,9 +113,19 @@ export async function openServerShell( start: StartShellSession ): Promise< Serv
 	let frame: { id: number; exitCode: number; out: number; err: number } | undefined;
 	let opened: ( () => void ) | undefined;
 	let closed = false;
+	let closing = false;
 	let nextId = 0;
+	let reportedGarbledReply = false;
 
+	const report = ( reason: ShellProblemReason ) => {
+		try {
+			onProblem?.( reason );
+		} catch {
+			// Diagnostics must not interrupt the parser or prevent commands from settling.
+		}
+	};
 	const onEnd = () => {
+		const endedWhileRunning = ! closing && ! closed && waiting.size > 0;
 		closed = true;
 		opened?.();
 		for ( const { fail } of waiting.values() ) {
@@ -109,6 +133,9 @@ export async function openServerShell( start: StartShellSession ): Promise< Serv
 		}
 		waiting.clear();
 		queue.splice( 0 ).forEach( ( send ) => send() );
+		if ( endedWhileRunning ) {
+			report( 'closed_while_running' );
+		}
 	};
 	const onOutput = ( chunk: Uint8Array ) => {
 		const joined = new Uint8Array( buffer.length + chunk.length );
@@ -130,6 +157,16 @@ export async function openServerShell( start: StartShellSession ): Promise< Serv
 						opened = undefined;
 					}
 					continue;
+				}
+				if (
+					onProblem &&
+					! closing &&
+					! closed &&
+					! reportedGarbledReply &&
+					! isReplyHeader( line, nextId )
+				) {
+					reportedGarbledReply = true;
+					report( 'garbled_reply' );
 				}
 				const [ id, exitCode, out, err ] = line.split( /\s+/ ).map( Number );
 				frame = { id, exitCode, out, err };
@@ -209,6 +246,7 @@ export async function openServerShell( start: StartShellSession ): Promise< Serv
 				}
 			} ),
 		close: () => {
+			closing = true;
 			session.close();
 			onEnd();
 		},

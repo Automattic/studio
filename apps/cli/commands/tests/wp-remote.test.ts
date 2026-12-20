@@ -43,7 +43,9 @@ it( 'runs the command on the site --remote-site names, with its output and exit 
 	] );
 	await commandHandler( { path: '/sites/local', _: [], $0: 'studio' } );
 
-	expect( openLiveSite ).toHaveBeenCalledWith( { id: 'ssh' }, 'deploy@example.com:/var/www' );
+	expect( openLiveSite ).toHaveBeenCalledWith( { id: 'ssh' }, 'deploy@example.com:/var/www', {
+		onProblem: expect.any( Function ),
+	} );
 	expect( live.wpCli ).toHaveBeenCalledWith( [ 'option', 'get', 'home' ], expect.anything() );
 	expect( process.stdout.write ).toHaveBeenCalledWith(
 		new TextEncoder().encode( 'http://acme.test\n' ),

@@ -53,6 +53,7 @@ import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
 import { parseSyncOptions } from 'cli/lib/sync-api';
+import { trackSshShellProblem } from 'cli/lib/track-ssh-shell-problem';
 import { recordTracksEvent, withTracksProps } from 'cli/lib/tracks';
 import { untildify } from 'cli/lib/utils';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
@@ -143,7 +144,10 @@ export const cliAgentHost: StudioAgentHost = {
 	openLiveSite: async ( remoteSite, options ) => {
 		const { provider, identifier } = parseRemoteSite( remoteSite );
 		return identifier
-			? openLiveSite( getProviderServices( provider ), identifier, options )
+			? openLiveSite( getProviderServices( provider ), identifier, {
+					...options,
+					onProblem: trackSshShellProblem,
+			  } )
 			: undefined;
 	},
 	sites: {

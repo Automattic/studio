@@ -1,6 +1,8 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import net from 'node:net';
+import { isReplyHeader } from './shell-server';
+import type { OnShellProblem, ShellProblemReason } from '../types';
 
 /*
  * Windows' OpenSSH can't keep a master connection for other processes to share. There, a keeper
@@ -39,7 +41,11 @@ export interface Keeper {
  * outside its body, and loads Node's modules with the `require` it's given, which a bundler leaves
  * alone.
  */
-function keeperMain( options: KeeperOptions, load: NodeJS.Require ): void {
+function keeperMain(
+	options: KeeperOptions,
+	load: NodeJS.Require,
+	validHeader: typeof isReplyHeader
+): void {
 	const { spawn: start } = load( 'node:child_process' ) as typeof import('node:child_process');
 	const { randomBytes, timingSafeEqual } = load( 'node:crypto' ) as typeof import('node:crypto');
 	const fs = load( 'node:fs' ) as typeof import('node:fs');
@@ -78,7 +84,7 @@ function keeperMain( options: KeeperOptions, load: NodeJS.Require ): void {
 
 	type Client = import('node:net').Socket;
 	const clients = new Set< Client >();
-	const pending = new Map< number, { client: Client; id: number } >();
+	const pending = new Map< number, { client: Client; id: number; reportProblems?: true } >();
 	let nextId = 0;
 	let ready = false;
 	let closing = false;
@@ -99,6 +105,18 @@ function keeperMain( options: KeeperOptions, load: NodeJS.Require ): void {
 		if ( ! client.destroyed ) {
 			client.write( `${ JSON.stringify( message ) }\n` );
 		}
+	};
+
+	let reportedGarbledReply = false;
+	const reportProblem = ( problem: ShellProblemReason ): boolean => {
+		for ( const { client, reportProblems } of pending.values() ) {
+			if ( reportProblems && ! client.destroyed && ! client.writableEnded ) {
+				// One client reports for the shell even when multiple processes share it.
+				send( client, { problem } );
+				return true;
+			}
+		}
+		return false;
 	};
 
 	const idle = () => {
@@ -154,6 +172,9 @@ function keeperMain( options: KeeperOptions, load: NodeJS.Require ): void {
 					}
 					continue;
 				}
+				if ( ! closing && ! reportedGarbledReply && ! validHeader( line, nextId ) ) {
+					reportedGarbledReply = reportProblem( 'garbled_reply' );
+				}
 				const [ id, status, out, err ] = line.split( /\s+/ ).map( Number );
 				frame = { id, status, out, err };
 			}
@@ -184,6 +205,9 @@ function keeperMain( options: KeeperOptions, load: NodeJS.Require ): void {
 	} );
 	ssh.on( 'close', ( exitCode ) => {
 		report( { exitCode, stderr: sshError } );
+		if ( ! closing ) {
+			reportProblem( 'closed_while_running' );
+		}
 		shutdown();
 	} );
 
@@ -219,11 +243,13 @@ function keeperMain( options: KeeperOptions, load: NodeJS.Require ): void {
 					script,
 					input: data,
 					close,
+					reportProblems,
 				} = JSON.parse( line ) as {
 					id: number;
 					script: string;
 					input: string;
 					close?: true;
+					reportProblems?: true;
 				};
 				if ( close ) {
 					shutdown();
@@ -234,7 +260,7 @@ function keeperMain( options: KeeperOptions, load: NodeJS.Require ): void {
 					continue;
 				}
 				nextId += 1;
-				pending.set( nextId, { client, id } );
+				pending.set( nextId, { client, id, reportProblems } );
 				ssh.stdin!.write(
 					`${ nextId }\n${ format( Buffer.from( script ) ) }\n${ format(
 						Buffer.from( data, 'base64' )
@@ -265,7 +291,12 @@ export function startKeeper( options: KeeperOptions ): Promise< KeeperStart > {
 	return new Promise( ( resolve, reject ) => {
 		const child = spawn(
 			process.execPath,
-			[ '-e', `(${ keeperMain.toString() })(${ JSON.stringify( options ) }, require)` ],
+			[
+				'-e',
+				`(${ keeperMain.toString() })(${ JSON.stringify(
+					options
+				) }, require, ${ isReplyHeader.toString() })`,
+			],
 			{
 				detached: true,
 				stdio: [ 'ignore', 'pipe', 'ignore' ],
@@ -293,7 +324,10 @@ export function startKeeper( options: KeeperOptions ): Promise< KeeperStart > {
 }
 
 /** Connects to the keeper that `info` names, if it still runs. */
-export async function connectKeeper( info: string ): Promise< Keeper | undefined > {
+export async function connectKeeper(
+	info: string,
+	onProblem?: OnShellProblem
+): Promise< Keeper | undefined > {
 	let endpoint: string;
 	let token: string;
 	try {
@@ -326,6 +360,7 @@ export async function connectKeeper( info: string ): Promise< Keeper | undefined
 			for ( let end = input.indexOf( '\n' ); end >= 0; end = input.indexOf( '\n' ) ) {
 				const message = JSON.parse( input.slice( 0, end ) ) as {
 					ok?: true;
+					problem?: unknown;
 					id: number;
 					exitCode: number;
 					stdout: string;
@@ -334,6 +369,14 @@ export async function connectKeeper( info: string ): Promise< Keeper | undefined
 				input = input.slice( end + 1 );
 				if ( message.ok ) {
 					resolve( true );
+					continue;
+				}
+				if ( message.problem === 'garbled_reply' || message.problem === 'closed_while_running' ) {
+					try {
+						onProblem?.( message.problem );
+					} catch {
+						// Diagnostics must not interfere with command replies.
+					}
 					continue;
 				}
 				const done = waiting.get( message.id );
@@ -360,7 +403,12 @@ export async function connectKeeper( info: string ): Promise< Keeper | undefined
 				nextId += 1;
 				waiting.set( nextId, resolve );
 				socket.write(
-					`${ JSON.stringify( { id: nextId, script, input: input.toString( 'base64' ) } ) }\n`
+					`${ JSON.stringify( {
+						id: nextId,
+						script,
+						input: input.toString( 'base64' ),
+						reportProblems: onProblem ? true : undefined,
+					} ) }\n`
 				);
 			} ),
 		close: () => socket.end(),

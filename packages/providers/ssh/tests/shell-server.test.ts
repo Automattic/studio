@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { openServerShell, ServerShellClosed, type StartShellSession } from '../shell-server';
 
 // An SSH session as this computer's `sh`.
@@ -12,6 +12,39 @@ const session: StartShellSession = async ( script, { onOutput, onEnd } ) => {
 };
 
 const text = ( bytes: Uint8Array ) => new TextDecoder().decode( bytes );
+
+describe( 'shell problem reporting', () => {
+	it.each( [
+		{ name: 'malformed headers', headers: 'invalid\nstill invalid\n', reason: 'garbled_reply' },
+		{ name: 'unsent ids', headers: '2 0 0 0\n3 0 0 0\n', reason: 'garbled_reply' },
+		{ name: 'unexpected end', headers: '', reason: 'closed_while_running' },
+		{ name: 'explicit close', headers: '', reason: undefined },
+	] )( 'reports only the expected reason for $name', async ( { headers, reason } ) => {
+		const onProblem = vi.fn();
+		const encoder = new TextEncoder();
+		let io!: Parameters< StartShellSession >[ 1 ];
+		const shell = await openServerShell( async ( script, handlers ) => {
+			io = handlers;
+			const ready = /^echo (studio-ready-.*)$/m.exec( script )![ 1 ];
+			io.onOutput( encoder.encode( `login banner\n${ ready }\n` ) );
+			return { write: () => undefined, close: io.onEnd };
+		}, onProblem );
+		const running = shell.run( 'true' );
+
+		if ( headers ) {
+			io.onOutput( encoder.encode( headers ) );
+			shell.close();
+		} else if ( reason ) {
+			io.onEnd();
+			io.onEnd();
+		} else {
+			shell.close();
+		}
+
+		await expect( running ).rejects.toBeInstanceOf( ServerShellClosed );
+		expect( onProblem.mock.calls ).toEqual( reason ? [ [ reason ] ] : [] );
+	} );
+} );
 
 describe.skipIf( process.platform === 'win32' )( 'a shell that stays on the server', () => {
 	it( 'runs commands at once, each with its own output, errors, exit code and stdin', async () => {
@@ -40,7 +73,8 @@ describe.skipIf( process.platform === 'win32' )( 'a shell that stays on the serv
 	}, 20_000 );
 
 	it( 'stops a command whose signal aborts, and takes the next one', async () => {
-		const shell = await openServerShell( session );
+		const onProblem = vi.fn();
+		const shell = await openServerShell( session, onProblem );
 		const controller = new AbortController();
 		const started = Date.now();
 		const stopped = shell.run( 'sleep 30; echo late', { signal: controller.signal } );
@@ -56,6 +90,7 @@ describe.skipIf( process.platform === 'win32' )( 'a shell that stays on the serv
 		shell.close();
 
 		expect( all ).toEqual( [ 'next\n', 'next\n', 'next\n', 'next\n' ] );
+		expect( onProblem ).not.toHaveBeenCalled();
 		expect( Date.now() - started ).toBeLessThan( 10_000 );
 	} );
 

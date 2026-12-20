@@ -20,6 +20,7 @@ import {
 	type WpCliPhar,
 } from './script';
 import { shellServer } from './shell-server';
+import type { OnShellProblem } from '../types';
 import type { SshTarget } from './address';
 import { connectKeeper, startKeeper, type Keeper } from './keeper';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
@@ -480,12 +481,13 @@ function openKeptMaster(
 function openKeptKeeper(
 	target: SshHost,
 	acceptNewHostKey: boolean,
-	onConnecting?: () => void
+	onConnecting?: () => void,
+	onProblem?: OnShellProblem
 ): Promise< Keeper | undefined > {
 	return openKept(
 		target,
 		onConnecting,
-		( base ) => connectKeeper( `${ base }.json` ),
+		( base ) => connectKeeper( `${ base }.json`, onProblem ),
 		async ( base ) => {
 			const ready = `studio-ready-${ randomBytes( 8 ).toString( 'hex' ) }`;
 			const started = await startKeeper( {
@@ -503,7 +505,7 @@ function openKeptKeeper(
 			if ( ! ( 'ready' in started ) ) {
 				throw sshError( target, started.exitCode, started.stderr );
 			}
-			const keeper = await connectKeeper( `${ base }.json` );
+			const keeper = await connectKeeper( `${ base }.json`, onProblem );
 			if ( ! keeper ) {
 				throw sshError( target, 255, '' );
 			}
@@ -574,10 +576,16 @@ export async function openSsh(
 		acceptNewHostKey = false,
 		keep = false,
 		onConnecting,
-	}: { acceptNewHostKey?: boolean; keep?: boolean; onConnecting?: () => void } = {}
+		onProblem,
+	}: {
+		acceptNewHostKey?: boolean;
+		keep?: boolean;
+		onConnecting?: () => void;
+		onProblem?: OnShellProblem;
+	} = {}
 ): Promise< Ssh & { close(): Promise< void > } > {
 	if ( keep && process.platform === 'win32' ) {
-		const keeper = await openKeptKeeper( target, acceptNewHostKey, onConnecting );
+		const keeper = await openKeptKeeper( target, acceptNewHostKey, onConnecting, onProblem );
 		if ( keeper ) {
 			return keptSsh( target, keeper, acceptNewHostKey );
 		}

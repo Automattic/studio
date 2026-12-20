@@ -74,6 +74,7 @@ export const TRACKS_EVENTS = {
 	INVITE_DIALOG_OPENED: 'studio_invite_dialog_opened',
 	// Copying the invite link or opening a share target, which the `method` prop tells apart.
 	INVITE_LINK_SHARED: 'studio_invite_link_shared',
+	SSH_SHELL_PROBLEM: 'studio_ssh_shell_problem',
 	SYNC_PULL: 'studio_sync_pull',
 	SYNC_PUSH: 'studio_sync_push',
 	SYNC_CONNECT: 'studio_sync_connect',

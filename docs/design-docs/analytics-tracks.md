@@ -543,6 +543,22 @@ The existing events and their success/failure meanings are unchanged; no confirm
 These props add no PII, person-level props, visitor tracking, or person identity joins. The anonymous
 install UUID and existing Tracks privacy, opt-out, and build-disable checks are unchanged.
 
+#### SSH shell diagnostics
+
+| Event                      | Emitted from                        | Event-specific props                               |
+| -------------------------- | ----------------------------------- | -------------------------------------------------- |
+| `studio_ssh_shell_problem` | CLI client of the Windows SSH keeper | `reason` (`garbled_reply` or `closed_while_running`) |
+
+`garbled_reply` is sent at most once per shell on a malformed header or an ID the client never
+sent. `closed_while_running` is sent when the SSH session ends with commands outstanding; an
+explicit close does not count. The keeper forwards only the reason to one waiting CLI client,
+which uses the existing opt-out-aware wrapper. This covers live chat turns from the desktop and
+`studio ui` on Windows, and standalone CLI use of the keeper. Studio Cloud (`apps/live`) has no
+Tracks sender, and Node SSH paths that don't use the keeper don't use the shell server.
+
+Register `reason` as a custom property with the event and its common props. No raw errors, hostnames,
+paths, commands, or output are sent.
+
 #### Sync events
 
 Push/pull with WordPress.com and Pressable, plus the connection funnel. Unlike import/export and

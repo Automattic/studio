@@ -10,9 +10,9 @@ export { expandBraces } from './posix';
 export async function openLiveSite(
 	site: SshConnection,
 	url: string,
-	{ onConnecting }: LiveSiteOpenOptions = {}
+	options: LiveSiteOpenOptions = {}
 ): Promise< LiveSiteAccess > {
-	const ssh = await openSsh( site, { keep: true, onConnecting } );
+	const ssh = await openSsh( site, { ...options, keep: true } );
 	const wpCli = await studioWpCliPhar().catch( async ( error ) => {
 		await ssh.close();
 		throw error;

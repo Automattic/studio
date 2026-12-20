@@ -4,6 +4,7 @@ import { parseRemoteSite } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { __, sprintf } from '@wordpress/i18n';
 import { LoggerError } from 'cli/lib/logger-error';
+import { trackSshShellProblem } from 'cli/lib/track-ssh-shell-problem';
 import { requireAuthToken } from 'cli/lib/wpcom-auth';
 import type { Socket } from 'node:net';
 
@@ -18,7 +19,9 @@ export async function runRemoteCommand( remoteSite: string, args: string[] ): Pr
 	if ( provider === 'wpcom' ) {
 		await requireAuthToken();
 	}
-	const live = await openLiveSite( getProviderServices( provider ), identifier );
+	const live = await openLiveSite( getProviderServices( provider ), identifier, {
+		onProblem: trackSshShellProblem,
+	} );
 	if ( ! live ) {
 		throw new LoggerError(
 			sprintf(

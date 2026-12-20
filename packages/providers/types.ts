@@ -613,10 +613,14 @@ export interface LiveSiteFiles {
 	grep( search: LiveSiteGrep ): Promise< string >;
 }
 
+export type ShellProblemReason = 'garbled_reply' | 'closed_while_running';
+export type OnShellProblem = ( reason: ShellProblemReason ) => void;
+
 export interface LiveSiteOpenOptions {
 	// Opening the site signs in to its server, rather than reusing a connection an earlier process
 	// left open.
 	onConnecting?: () => void;
+	onProblem?: OnShellProblem;
 }
 
 // The agent's way into one of the provider's sites, to change it live: WP-CLI and its files.

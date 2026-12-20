@@ -375,6 +375,35 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			expect( signIns() ).toBe( 2 );
 		} );
 
+		it( 'forwards only shell problem reasons to the waiting client', async () => {
+			const { startKeeper: start } =
+				await vi.importActual< typeof import('../keeper') >( '../keeper' );
+			vi.mocked( startKeeper ).mockImplementationOnce( ( options ) =>
+				start( {
+					...options,
+					command: process.execPath,
+					args: [
+						'-e',
+						`console.log(${ JSON.stringify( options.ready ) });
+						process.stdin.once('data', () => {
+							process.stdout.write('invalid\\n99 0 0 0\\n', () => process.exit(0));
+						});`,
+					],
+				} )
+			);
+			const onProblem = vi.fn();
+			const ssh = await openSsh( site(), { keep: true, onProblem } );
+			try {
+				await expect( ssh.run( 'true' ) ).rejects.toMatchObject( { code: 'ssh_connect' } );
+				expect( onProblem.mock.calls ).toEqual( [
+					[ 'garbled_reply' ],
+					[ 'closed_while_running' ],
+				] );
+			} finally {
+				await ssh.close();
+			}
+		} );
+
 		it( 'reports a connection that closed during a turn', async () => {
 			const ssh = await openSsh( site(), { keep: true } );
 			const [ file ] = keepers();

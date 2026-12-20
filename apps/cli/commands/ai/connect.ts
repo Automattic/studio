@@ -2,6 +2,7 @@ import { openLiveSite } from '@studio/common/sites/remote-sites';
 import { parseRemoteSite } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { __ } from '@wordpress/i18n';
+import { trackSshShellProblem } from 'cli/lib/track-ssh-shell-problem';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
 
@@ -16,7 +17,9 @@ export async function runCommand( remoteSite: string ): Promise< boolean > {
 	if ( ! identifier ) {
 		return false;
 	}
-	const live = await openLiveSite( getProviderServices( provider ), identifier );
+	const live = await openLiveSite( getProviderServices( provider ), identifier, {
+		onProblem: trackSshShellProblem,
+	} );
 	await live?.close();
 	return Boolean( live );
 }

@@ -351,7 +351,7 @@ it( 'restarts at home after stopping a project while another project is open', a
 		'http://localhost:9010'
 	);
 	fireEvent.click( screen.getAllByRole( 'tab' )[ 0 ] );
-	expect( screen.getByRole( 'textbox', { name: 'Address' } ) ).toHaveValue(
+	expect( await screen.findByRole( 'textbox', { name: 'Address' } ) ).toHaveValue(
 		'http://localhost:9010/portfolio/'
 	);
 } );

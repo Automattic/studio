@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import { imageReplyContent } from '@/data/image-reply';
 import { getBranchOrigin } from '@studio/agent/protocol/branching';
 import {
@@ -83,6 +84,7 @@ type RenderItem =
 			widgets: StudioChatArtifactWidgetDraft[];
 	  }
 	| { kind: 'progress'; key: string; text: string }
+	| { kind: 'checkpoint-saving'; key: string; siteId: string; first: boolean }
 	| { kind: 'error-marker'; key: string; message: string };
 
 // A turn’s collapsible activity and elapsed time.
@@ -389,6 +391,19 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 			continue;
 		}
 
+		if ( isStudioCustomEntryOfType( entry, 'studio.checkpoint_saving' ) ) {
+			const data = ( entry as StudioCustomEntry< 'studio.checkpoint_saving' > ).data;
+			if ( data?.siteId ) {
+				items.push( {
+					kind: 'checkpoint-saving',
+					key: `${ entryIndex }:checkpoint`,
+					siteId: data.siteId,
+					first: data.first,
+				} );
+			}
+			continue;
+		}
+
 		if ( isStudioCustomEntryOfType( entry, 'studio.tool_progress' ) ) {
 			const text = ( entry as StudioCustomEntry< 'studio.tool_progress' > ).data?.message?.trim();
 			if ( text ) {
@@ -399,7 +414,15 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 
 		if ( isStudioCustomEntryOfType( entry, 'studio.turn_closed' ) ) {
 			const data = ( entry as StudioCustomEntry< 'studio.turn_closed' > ).data;
-			if ( data?.status === 'error' ) {
+			if ( data?.galleryImportFailed ) {
+				items.push( {
+					kind: 'error-marker',
+					key: `${ entryIndex }:gallery-import`,
+					message: __(
+						'The edited image was saved in chat, but couldn’t be added to the Media Library.'
+					),
+				} );
+			} else if ( data?.status === 'error' ) {
 				items.push( {
 					kind: 'error-marker',
 					key: `${ entryIndex }:error`,

@@ -11,7 +11,13 @@ $write = function ( $text ) use ( $out ) {
 		WP_CLI::error( 'Could not write the database backup.' );
 	}
 };
-$write( "/*!40101 SET NAMES utf8mb4 */;\\n/*!40014 SET FOREIGN_KEY_CHECKS=0 */;\\n" );
+// Match mysqldump's UTC handling on both sides of a TIMESTAMP round trip.
+$utc = "SET @OLD_TIME_ZONE=@@TIME_ZONE, TIME_ZONE='+00:00'";
+$restore = 'SET TIME_ZONE=COALESCE(@OLD_TIME_ZONE, @@TIME_ZONE)';
+if ( ! mysqli_query( $db, $utc ) ) {
+	WP_CLI::error( mysqli_error( $db ) );
+}
+$write( "/*!40101 SET NAMES utf8mb4 */;\\n/*!40014 SET FOREIGN_KEY_CHECKS=0 */;\\n$utc;\\n" );
 foreach ( array_filter( explode( ',', getenv( 'STUDIO_TABLES' ) ) ) as $table ) {
 	$table = str_replace( '\`', '\`\`', $table );
 	$create = mysqli_query( $db, "SHOW CREATE TABLE \`$table\`" );
@@ -47,7 +53,10 @@ foreach ( array_filter( explode( ',', getenv( 'STUDIO_TABLES' ) ) ) as $table ) 
 	}
 	mysqli_free_result( $rows );
 }
-$write( "/*!40014 SET FOREIGN_KEY_CHECKS=1 */;\\n" );
+if ( ! mysqli_query( $db, $restore ) ) {
+	WP_CLI::error( mysqli_error( $db ) );
+}
+$write( "$restore;\\n/*!40014 SET FOREIGN_KEY_CHECKS=1 */;\\n" );
 if ( ! fflush( $out ) || ! fclose( $out ) ) {
 	WP_CLI::error( 'Could not finish writing the database backup.' );
 }`;

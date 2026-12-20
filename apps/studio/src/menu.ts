@@ -58,7 +58,7 @@ export async function popupMenu( position?: { x: number; y: number } ) {
 	menu.popup( { window: window ?? undefined, ...position } );
 }
 
-export function buildViewMenuItems( {
+function buildViewMenuItems( {
 	isDevelopment,
 	isAlwaysOnTop,
 	devTools,

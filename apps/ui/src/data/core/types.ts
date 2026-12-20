@@ -55,6 +55,7 @@ import type {
 	SidebarSection,
 	SidebarSectionChange,
 	SidebarSectionEdit,
+	SidebarSiteNameChange,
 } from '@studio/common/lib/user-settings/sidebar-sections';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
 import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
@@ -161,6 +162,8 @@ export interface SiteDetails {
 	// "Stop, restart on next launch" behavior; the renderer starts them on boot.
 	autoStart?: boolean;
 	hideFrontendAdminBar?: boolean;
+	// False when the user switched automatic checkpoints off for this site.
+	checkpointsEnabled?: boolean;
 	// The Studio operation currently holding the site, from the CLI. Present
 	// regardless of who started it — the user, the desktop app, or the agent.
 	operation?: SiteOperation;
@@ -325,6 +328,8 @@ export interface Connector {
 	deleteAllCheckpoints( siteId: string ): Promise< void >;
 	// The bytes the site's checkpoints use.
 	getCheckpointStorage( siteId: string ): Promise< number >;
+	// Switches automatic checkpoints on or off for one site.
+	setSiteCheckpointsEnabled( siteId: string, enabled: boolean ): Promise< void >;
 	// The last page of the site captured in a preview, shown while it's stopped.
 	// Null when the site has not been captured yet.
 	getSiteThumbnail( siteId: string ): Promise< string | null >;
@@ -377,9 +382,8 @@ export interface Connector {
 	downloadChatImage?( url: string, signal?: AbortSignal ): Promise< Blob | 'too-large' | null >;
 	readLocalMediaFile( path: string ): Promise< LocalMediaFile >;
 
-	// Reads a picked Blueprint file (JSON or zip bundle) or path for the add-site preview,
-	// without keeping anything: `createSite` opens the same source again.
-	readBlueprint( source: File | string ): Promise< Blueprint >;
+	// A ZIP without a Blueprint returns null so Add site can offer to import it as a backup.
+	readBlueprint( source: File | string ): Promise< Blueprint | null >;
 
 	// Imports a backup into an already-created site and starts the usable site.
 	// `backupPath` comes from `getFilePath` for the currently selected file.
@@ -517,9 +521,9 @@ export interface Connector {
 	): Promise< void >;
 	// Every push, pull and preview, whoever started it, as published by the CLI.
 	onSyncActivity( listener: ( event: SyncEvent ) => void ): () => void;
-	// Stops an in-flight push or pull, rejecting the operation with a cancelled
+	// Stops an in-flight push, pull or preview, rejecting the operation with a cancelled
 	// error. A no-op once the operation is past the point where stopping is safe
-	// (`canCancelPush` / `canCancelPull`), and when nothing is running.
+	// (`canCancelPush` / `canCancelPull` / `canCancelPreview`), and when nothing is running.
 	cancelSync( siteId: string, remoteSiteId: string | number ): Promise< void >;
 	// For a selective pull: the remote site's latest backup, or `null` when it has none, and
 	// the raw entries of one of its folders, which the UI validates and maps to tree nodes.
@@ -971,6 +975,7 @@ export interface UserPreferences {
 	sidebarChatSort?: SidebarChatSort;
 	// Which sites the sidebar lists: the local ones, or the account's remote ones.
 	sidebarMode?: SidebarMode;
+	sidebarSiteNames?: Record< string, string >;
 	// Each site's chats in the order the user dragged them into, by site id.
 	sidebarChatOrder?: Record< string, string[] >;
 	// The pinned browser shortcuts, in toolbar order.
@@ -1017,6 +1022,7 @@ export type WritableUserPreferences = Omit<
 	| 'studioCliExternallyManaged'
 	| 'sidebarSections'
 	| 'sidebarLiveSections'
+	| 'sidebarSiteNames'
 	| 'pinnedModelEfforts'
 	| 'pinnedModels'
 > & {
@@ -1024,6 +1030,7 @@ export type WritableUserPreferences = Omit<
 	pinnedModelChange: PinnedModelChange;
 	pinnedEffortChange: { key: string; level: Exclude< ThinkingSetting, 'default' > | null };
 	sidebarPinToAdd: string;
+	sidebarSiteNameChange: SidebarSiteNameChange;
 	sidebarSectionChange: SidebarSectionChange;
 	sidebarLiveSectionChange: SidebarSectionEdit;
 };

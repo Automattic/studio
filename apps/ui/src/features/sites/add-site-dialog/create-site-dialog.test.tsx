@@ -15,8 +15,9 @@ import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app';
-import { createFakeConnector, makeSite } from '@/test/fake-connector';
-import { createTestQueryClient, renderApp } from '@/test/render';
+import { composerText, setComposerText } from '@/test/composer-input';
+import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
+import { createTestQueryClient, mockNarrowWorkspace, renderApp } from '@/test/render';
 import type { AccountSite } from '@studio/common/lib/remote-sites';
 import type { TourProgress, SiteDetails, SyncSite } from '@/data/core';
 
@@ -482,8 +483,11 @@ describe( 'Add site flow', () => {
 		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );
 
-	it( 'keeps the hosted site out of the sidebar when creating a local copy', async () => {
-		const { connector } = setup( { path: '/?addSite=connect' } );
+	it( 'adds just the local copy to the sidebar and waits for the user to open it', async () => {
+		const { connector, history } = setup( {
+			path: '/sites/existing/new?addSite=connect',
+			sites: [ makeSite( { id: 'existing', name: 'Existing site' } ) ],
+		} );
 		fireEvent.click( await screen.findByRole( 'button', { name: /Remote site remote.example/ } ) );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally', busy: false } ) );
 		await submit();
@@ -492,6 +496,13 @@ describe( 'Add site flow', () => {
 		expect( await sidebar.findByRole( 'button', { name: 'New site' } ) ).toBeVisible();
 		expect( sidebar.queryByRole( 'button', { name: 'Remote site' } ) ).not.toBeInTheDocument();
 		expect( connector.addRemoteSite ).not.toHaveBeenCalled();
+		const open = await screen.findByRole( 'button', { name: 'Open site' } );
+		expect( history.location.pathname ).toBe( '/sites/existing/new' );
+		expect(
+			getVisibleToasts().filter( ( notice ) => notice.title === 'Site created: New site' )
+		).toHaveLength( 1 );
+		fireEvent.click( open );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/created' ) );
 	} );
 
 	it( 'adds an account site to the sidebar only when the user opens it live', async () => {
@@ -1096,6 +1107,11 @@ describe( 'Add site flow', () => {
 		await submit();
 		await created( history );
 		expect( connector.createSite ).toHaveBeenCalledTimes( 2 );
+		await waitFor( () =>
+			expect( getVisibleToasts() ).toMatchObject( [
+				{ title: 'Site created: New site', intent: 'success', durationMs: 4_500 },
+			] )
+		);
 	} );
 
 	it( 'shows screenshots before preparing a Blueprint and restores the filtered gallery focus', async () => {
@@ -1571,6 +1587,75 @@ it( 'creates the site from the selected Blueprint bundle', async () => {
 	);
 } );
 
+it.each( [ false, true ] )(
+	'keeps the current chat and draft when creating a site (instructions: %s)',
+	async ( withInstructions ) => {
+		if ( withInstructions ) mockNarrowWorkspace();
+		const connector = createFakeConnector( {
+			sites: [ makeSite( { id: 'existing' } ) ],
+			sessions: [
+				{
+					summary: makeSession( { id: 'current', ownerSiteId: 'existing', title: 'Current chat' } ),
+					entries: [],
+				},
+			],
+		} );
+		const { history } = renderApp( { connector, path: '/sessions/current' } );
+		const composer = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
+		setComposerText( composer, 'Still typing' );
+		composer.focus();
+		expect( composer ).toHaveFocus();
+		await act( async () => history.push( '/sessions/current?addSite=blank' ) );
+		const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
+		if ( withInstructions ) {
+			fireEvent.change( await within( dialog ).findByRole( 'textbox', { name: 'Instructions' } ), {
+				target: { value: 'Create a bakery homepage' },
+			} );
+		}
+		await submit();
+		await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
+		expect( history.location.pathname ).toBe( '/sessions/current' );
+		expect( composer ).toBeInTheDocument();
+		await waitFor( () => expect( composer ).toHaveFocus() );
+		expect( composerText( composer ) ).toBe( 'Still typing' );
+		const action = await screen.findByRole( 'button', {
+			name: withInstructions ? 'Open chat' : 'Open site',
+		} );
+		expect( composer ).toHaveFocus();
+		fireEvent.click( action );
+		const target = withInstructions
+			? '/sessions/' + connector.state.sessions.at( -1 )!.summary.id
+			: '/sites/' + connector.state.sites.at( -1 )!.id + '/new';
+		await waitFor( () => expect( history.location.pathname ).toBe( target ) );
+		if ( withInstructions ) {
+			await waitFor( () => expect( composer ).not.toBeInTheDocument() );
+			expect(
+				await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } )
+			).toBeVisible();
+		}
+	}
+);
+
+it( 'waits for the setup chat before announcing site creation', async () => {
+	const { connector } = setup( {
+		sites: [ makeSite( { id: 'existing' } ) ],
+		path: '/sites/existing/new?addSite=blank',
+	} );
+	const gate = deferred< void >();
+	connector.setSessionProvider.mockReturnValueOnce( gate.promise );
+	fireEvent.change( await screen.findByRole( 'textbox', { name: 'Instructions' } ), {
+		target: { value: 'Create a bakery homepage' },
+	} );
+	await submit();
+	await waitFor( () => expect( connector.setSessionProvider ).toHaveBeenCalledOnce() );
+	expect( getVisibleToasts().some( ( item ) => item.title === 'Site created: New site' ) ).toBe(
+		false
+	);
+	await act( async () => gate.resolve() );
+	const notice = await screen.findByRole( 'dialog', { name: 'Site created: New site' } );
+	expect( within( notice ).getByRole( 'button', { name: 'Open chat' } ) ).toBeVisible();
+} );
+
 it( 'sends the initial brief exactly once after Add site closes', async () => {
 	const { connector, history, site } = setup( {
 		sites: [ makeSite( { id: 'existing' } ) ],
@@ -1588,6 +1673,9 @@ it( 'sends the initial brief exactly once after Add site closes', async () => {
 	await waitFor( () => expect( connector.createSite ).toHaveBeenCalledOnce() );
 	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Close Add a WordPress' } ) );
 	await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
+	const composer = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
+	setComposerText( composer, 'Keep this draft' );
+	composer.focus();
 	await act( async () => {
 		connector.state.sites.push( site );
 		gate.resolve( site );
@@ -1600,6 +1688,8 @@ it( 'sends the initial brief exactly once after Add site closes', async () => {
 		)
 	);
 	expect( history.location.pathname ).toEqual( '/sites/existing/new' );
+	expect( composer ).toHaveFocus();
+	expect( composerText( composer ) ).toBe( 'Keep this draft' );
 } );
 it( 'accepts a second Blueprint while a dismissed creation is pending', async () => {
 	const path = '/sites/existing/new?addSite=create';

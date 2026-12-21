@@ -490,6 +490,7 @@ export function SettingsDialog() {
 		loopbackSignIn,
 		globalSkills,
 		checkpoints,
+		autoSkipQuestions: preferences?.autoSkipQuestions !== undefined,
 		chatArchivePreference: preferences?.confirmChatArchive !== undefined,
 		followUpPreference: preferences?.followUpBehavior !== undefined,
 	};

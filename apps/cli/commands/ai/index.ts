@@ -604,6 +604,7 @@ export async function runCommand( options: {
 			await append( ( sm ) =>
 				appendStudioEntry( sm, 'studio.agent_question', {
 					question: question.question,
+					...( question.recommendationId ? { recommendationId: question.recommendationId } : {} ),
 					options: question.options.map( ( option ) => ( {
 						label: option.label,
 						description: option.description,

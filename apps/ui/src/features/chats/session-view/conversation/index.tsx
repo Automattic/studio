@@ -292,6 +292,8 @@ export const Conversation = memo( function Conversation( {
 	pendingSteers,
 	sendingPrompt,
 	onQuestionReply,
+	questionCountdown,
+	onQuestionInteraction,
 	onStartChat,
 }: {
 	data: LoadedAiSession;
@@ -313,11 +315,14 @@ export const Conversation = memo( function Conversation( {
 	queuedPrompts?: readonly QueuedPrompt[];
 	pendingSteers?: readonly QueuedPrompt[];
 	sendingPrompt?: QueuedPrompt;
+	questionCountdown?: import('@/data/agent-runs/store').QuestionCountdown;
+	onQuestionInteraction?: () => void;
 	onQuestionReply?: (
 		entryId: string,
 		question: string,
 		answer: string,
-		action: 'draft' | 'send'
+		action: 'draft' | 'send',
+		recommendedAnswers?: number[]
 	) => void;
 	onStartChat?: ( offer: NewChatOffer ) => Promise< void >;
 } ) {
@@ -383,7 +388,8 @@ export const Conversation = memo( function Conversation( {
 							live &&
 							( replaceEqualDeep( q.confirmation, live.confirmation ) !== q.confirmation ||
 								replaceEqualDeep( q.options, live.options ) !== q.options ||
-								!! q.multiSelect !== !! live.multiSelect )
+								!! q.multiSelect !== !! live.multiSelect ||
+								q.recommendationId !== live.recommendationId )
 						) {
 							latest.delete( q.question );
 							continue;
@@ -511,6 +517,8 @@ export const Conversation = memo( function Conversation( {
 								onAnswer={ onAnswerQuestion }
 								onReply={ onReply }
 								onQuestionReply={ onQuestionReply }
+								questionCountdown={ questionCountdown }
+								onQuestionInteraction={ onQuestionInteraction }
 								questionReplies={ card.endsTurn ? pendingReplies : questionReplies }
 								{ ...joined }
 							/>
@@ -562,6 +570,8 @@ export const Conversation = memo( function Conversation( {
 			onOpenReply,
 			onReply,
 			onQuestionReply,
+			questionCountdown,
+			onQuestionInteraction,
 			onStartChat,
 			pendingAnswers,
 			sendingAnswers,

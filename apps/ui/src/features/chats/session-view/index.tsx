@@ -180,6 +180,8 @@ function SessionViewContent( {
 		isInterrupting,
 		startedAt,
 		pendingQuestions,
+		questionCountdown,
+		cancelQuestionCountdown,
 		pendingAnswers,
 		queuedPrompts,
 		sendingPrompt,
@@ -200,6 +202,7 @@ function SessionViewContent( {
 		reorderQueuedPrompts,
 		sendQueuedPrompt,
 	} = useAgentRun( sessionId );
+
 	const {
 		data: quota,
 		isLoading: isQuotaPending,
@@ -541,9 +544,20 @@ function SessionViewContent( {
 		[ sessionId ]
 	);
 	const replyToQuestion = useCallback(
-		( entryId: string, question: string, answer: string, action: 'draft' | 'send' ) => {
+		(
+			entryId: string,
+			question: string,
+			answer: string,
+			action: 'draft' | 'send',
+			recommendedAnswers?: number[]
+		) => {
 			if ( ! sessionId ) return;
-			const reply = { sessionId, entryId, excerpt: question.slice( 0, 4000 ) };
+			const reply = {
+				sessionId,
+				entryId,
+				excerpt: question.slice( 0, 4000 ),
+				...( recommendedAnswers?.length ? { recommendedAnswers } : {} ),
+			};
 			if ( action === 'draft' ) {
 				composerRef.current?.setReplyDraft( reply, answer );
 				return;
@@ -721,11 +735,16 @@ function SessionViewContent( {
 				)
 			}
 			composer={
-				<div inert={ !! incoming } className={ clsx( styles.column, styles.composerColumn ) }>
+				<div
+					onCompositionStartCapture={ cancelQuestionCountdown }
+					inert={ !! incoming }
+					className={ clsx( styles.column, styles.composerColumn ) }
+				>
 					{ gallery ? createPortal( activity, gallery.node ) : activity }
 					<Composer
 						ref={ composerRef }
 						contextImage={ gallery?.image }
+						onDraftStarted={ questionCountdown ? cancelQuestionCountdown : undefined }
 						confirmationCommand={ confirmationCommand }
 						savingConfirmations={ savingConfirmations }
 						resumeQueueAction={ resumeQueueAction }
@@ -885,6 +904,8 @@ function SessionViewContent( {
 						isRunning={ isRunning }
 						startedAt={ startedAt }
 						pendingQuestions={ pendingQuestionTexts }
+						questionCountdown={ questionCountdown }
+						onQuestionInteraction={ cancelQuestionCountdown }
 						pendingAnswers={ pendingAnswers }
 						sendingAnswers={ sendingAnswers }
 						questionRequestId={ questionRequestId }

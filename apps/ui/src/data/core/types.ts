@@ -961,8 +961,9 @@ export interface UserPreferences {
 	// The pinned browser shortcuts, in toolbar order.
 	previewToolbar?: PreviewToolbarAction[];
 	showRecentChats?: boolean;
-	// Absent when the host predates the archive confirmation preference.
 	followUpBehavior?: 'queue' | 'steer';
+	autoSkipQuestions?: boolean;
+	// Absent when the host predates the archive confirmation preference.
 	confirmChatArchive?: boolean;
 	// Opening a site's chats in the sidebar folds the others.
 	autoCollapseSites?: boolean;

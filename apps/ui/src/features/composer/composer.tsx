@@ -118,6 +118,7 @@ interface ComposerProps {
 			visualAnnotations?: StudioVisualAnnotationSummary[];
 		}
 	) => Promise< void >;
+	onDraftStarted?: () => void;
 	onOpenReply?: ( reply: ReplyReference ) => void;
 	onInterrupt: () => Promise< void >;
 	sessionId?: string;
@@ -184,6 +185,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		isInterrupting = false,
 		model,
 		onSend,
+		onDraftStarted,
 		onOpenReply,
 		onInterrupt,
 		sessionId,
@@ -486,6 +488,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	useEffect( () => {
 		if ( errorMessage ) shakeNotice();
 	}, [ errorMessage, shakeNotice ] );
+
+	useLayoutEffect( () => {
+		if ( value || attachments.length || reply || isAttachingFile ) onDraftStarted?.();
+	}, [ value, attachments, reply, isAttachingFile, onDraftStarted ] );
 
 	// A layout effect, so the saved draft matches the screen as soon as it changes: the sidebar's
 	// New chat reads it, and a click can land before React runs plain effects.

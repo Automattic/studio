@@ -29,6 +29,21 @@ describe( 'reply references', () => {
 			'> First line\n> Second line\n\nMake it warmer'
 		);
 	} );
+	it( 'preserves which answers were recommended and tells the agent they are not approval', () => {
+		const reference = {
+			sessionId: 'a',
+			entryId: 'b',
+			excerpt: 'Which palette?',
+			recommendedAnswers: [ 0, 2 ],
+		};
+		expect( validateReplyReference( reference ) ).toEqual( reference );
+		expect( formatReplyPrompt( 'Coral', reference ) ).toContain(
+			'1, 3. These choices are not explicit approval.'
+		);
+		expect( () => validateReplyReference( { ...reference, recommendedAnswers: [ 4 ] } ) ).toThrow(
+			'Invalid recommended answers'
+		);
+	} );
 	it( 'keeps older prompts compatible and rejects malformed references at the transport boundary', () => {
 		expect( validateReplyReference( undefined ) ).toBeUndefined();
 		expect( formatReplyPrompt( 'Hello' ) ).toBe( 'Hello' );

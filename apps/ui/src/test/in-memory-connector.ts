@@ -162,6 +162,7 @@ const defaultPreferences = (): UserPreferences => ( {
 	studioCliInstalled: false,
 	studioCliExternallyManaged: false,
 	showRecentChats: true,
+	autoSkipQuestions: false,
 	confirmChatArchive: true,
 	followUpBehavior: 'queue',
 	previewToolbar: [ ...DEFAULT_PREVIEW_TOOLBAR ],
@@ -227,7 +228,13 @@ export function createInMemoryConnector(
 			const { sessionId, runId, event: runEvent } = args[ 0 ] as AgentRunEvent;
 			if ( runEvent.type === 'run.started' )
 				activeRuns.set( sessionId, { sessionId, runId, startedAt: Date.now(), phase: 'running' } );
-			else if ( runEvent.type === 'run.exited' || runEvent.type === 'run.interrupted' )
+			else if ( runEvent.type === 'question.asked' && ! runEvent.endsTurn ) {
+				const active = activeRuns.get( sessionId );
+				if ( active && active.runId === runId ) {
+					active.pendingQuestions = runEvent.questions;
+					active.questionRequestId = runEvent.questionRequestId;
+				}
+			} else if ( runEvent.type === 'run.exited' || runEvent.type === 'run.interrupted' )
 				activeRuns.delete( sessionId );
 		}
 		for ( const listener of listeners.get( event ) ?? [] ) {
@@ -496,7 +503,13 @@ export function createInMemoryConnector(
 			for ( const run of activeRuns.values() )
 				if ( run.runId === runId ) run.phase = 'interrupting';
 		},
-		answerAgentQuestion: async () => {},
+		answerAgentQuestion: async ( runId ) => {
+			for ( const run of activeRuns.values() ) {
+				if ( run.runId !== runId ) continue;
+				run.pendingQuestions = [];
+				run.questionRequestId = undefined;
+			}
+		},
 		onAgentEvent: subscribe( 'onAgentEvent' ),
 		onConnectionRestored: subscribe( 'onConnectionRestored' ),
 		getUserPreferences: async () => ( {

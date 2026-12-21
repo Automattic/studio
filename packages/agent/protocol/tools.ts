@@ -376,6 +376,7 @@ const BASH_DETAIL_MAX_LENGTH = 60;
 // for the rest of the session. Untranslated on purpose — it goes to the model,
 // not the transcript.
 export const STOPPED_WITHOUT_ANSWER = 'The user stopped the run without answering.';
+export const USE_RECOMMENDATION = 'Use the recommended option.';
 export const SKIPPED_QUESTION = 'The user skipped this question.';
 
 // Match model-generated escape hatches without translating their labels.

@@ -1,4 +1,5 @@
 export interface AskUserQuestion {
+	recommendationId?: string;
 	question: string;
 	options: { label: string; description: string; image?: string }[];
 	multiSelect?: boolean;

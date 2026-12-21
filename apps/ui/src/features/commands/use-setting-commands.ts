@@ -113,6 +113,7 @@ export function useSettingCommands(
 		site,
 		signedIn: ! user.isSuccess || !! user.data,
 		hasAiProviderChoice: hasAiProviderChoice( aiSettings ),
+		autoSkipQuestions: preferences?.autoSkipQuestions !== undefined,
 		chatArchivePreference: preferences?.confirmChatArchive !== undefined,
 		followUpPreference: preferences?.followUpBehavior !== undefined,
 		localMachine: connector.capabilities.localMachine,

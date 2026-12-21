@@ -6,7 +6,7 @@ import {
 import { Button, IconButton, VisuallyHidden } from '@studio/ds';
 import { ArrowRightIcon, ArrowUpIcon } from '@studio/ds/icons';
 import { useReducedMotion } from '@studio/ds/hooks';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { isImeComposing } from '@/lib/keyboard';
 import { createStoredMap } from '@/lib/stored-map';
@@ -35,6 +35,26 @@ function getAnswer( draft: Draft ) {
 	return [ ...( draft.choices ?? [] ), draft.text?.trim() ].filter( Boolean ).join( ', ' );
 }
 
+function SkipButton( { deadline, onClick }: { deadline?: number; onClick: () => void } ) {
+	const [ now, setNow ] = useState( Date.now );
+	useEffect( () => {
+		if ( ! deadline ) return;
+		const timer = window.setInterval( () => setNow( Date.now() ), 1000 );
+		return () => window.clearInterval( timer );
+	}, [ deadline ] );
+	return (
+		<Button variant="muted" onClick={ onClick }>
+			{ deadline
+				? sprintf(
+						// translators: %d is the number of seconds before the recommended answers are used.
+						__( 'Skip (%ds)' ),
+						Math.max( 0, Math.ceil( ( deadline - now ) / 1000 ) )
+				  )
+				: __( 'Skip' ) }
+		</Button>
+	);
+}
+
 export function InlineQuestions( {
 	questions,
 	initialPage,
@@ -42,6 +62,8 @@ export function InlineQuestions( {
 	draftKey,
 	sending,
 	onSubmit,
+	deadline,
+	onInteraction,
 	...joined
 }: {
 	questions: AgentQuestionRenderItem[];
@@ -49,7 +71,12 @@ export function InlineQuestions( {
 	answers: Record< string, string >;
 	draftKey?: string;
 	sending?: boolean;
-	onSubmit: ( answers: Record< string, string > ) => Promise< boolean > | void;
+	onSubmit: (
+		answers: Record< string, string >,
+		useRecommendations: boolean
+	) => Promise< boolean > | void;
+	deadline?: number;
+	onInteraction?: () => void;
 } & Joined ) {
 	const [ page, setPage ] = useState( initialPage );
 	const [ drafts, setDrafts ] = useState< Drafts >(
@@ -65,6 +92,13 @@ export function InlineQuestions( {
 	const freeForm = findOwnFreeFormOptionLabel( current.options );
 	const options = current.options.filter( ( option ) => option.label !== freeForm );
 	const batch = questions.length > 1;
+	const recommended =
+		!! current.recommendationId &&
+		( ! batch || !! current.endsTurn ) &&
+		questions.every(
+			( q ) =>
+				q.recommendationId === current.recommendationId && ! q.confirmation && q.options[ 0 ]?.label
+		);
 	const values = questions.map(
 		( item ) => drafts[ item.question ] ?? fromAnswer( item, answers[ item.question ] )
 	);
@@ -99,29 +133,36 @@ export function InlineQuestions( {
 	}, [ index, reducedMotion, openEnded ] );
 
 	function goTo( target: number ) {
+		onInteraction?.();
 		focusRequested.current = true;
 		setPage( target );
 	}
 
 	function update( value: Draft ) {
+		onInteraction?.();
 		const updated = { ...drafts, [ question ]: value };
 		setDrafts( updated );
 		if ( draftKey ) savedDrafts.set( draftKey, updated );
 	}
 
-	async function send( value = draft ) {
+	async function send( value = draft, useRecommendations = false ) {
 		const result = Object.fromEntries(
 			questions.map( ( item, i ) => [
 				item.question,
 				getAnswer( i === index ? value : values[ i ] ),
 			] )
 		);
-		if ( sending || ! Object.values( result ).every( Boolean ) ) return;
-		const accepted = await onSubmit( result );
+		if ( sending || ( ! useRecommendations && ! Object.values( result ).every( Boolean ) ) ) return;
+		onInteraction?.();
+		const accepted = await onSubmit( result, useRecommendations );
 		if ( accepted !== false && draftKey ) savedDrafts.delete( draftKey );
 	}
 
 	function skip() {
+		if ( recommended ) {
+			void send( draft, true );
+			return;
+		}
 		const skipped = { skipped: true };
 		if ( values.every( ( value, i ) => i === index || value.skipped ) ) {
 			void send( skipped );
@@ -155,6 +196,8 @@ export function InlineQuestions( {
 				options={ options }
 				multiSelect={ multiSelect }
 				isInteractive
+				recommended={ recommended }
+				onInteraction={ onInteraction }
 				sending={ sending }
 				pickedLabel={ undefined }
 				selectedLabels={ draft.choices }
@@ -168,6 +211,7 @@ export function InlineQuestions( {
 				answerField={ {
 					ref: field,
 					value: draft.text ?? '',
+					onCompositionStart: onInteraction,
 					onChange: ( event ) =>
 						update( {
 							choices: multiSelect ? draft.choices : undefined,
@@ -193,10 +237,10 @@ export function InlineQuestions( {
 							{ draft.skipped ? (
 								<span className={ styles.skipped }>{ __( 'Skipped' ) }</span>
 							) : (
-								( ! answer || openEnded || draft.text || multiSelect ) && (
-									<Button variant="muted" onClick={ skip }>
-										{ __( 'Skip' ) }
-									</Button>
+								( recommended
+									? ! answer || otherOpen !== -1
+									: ! answer || openEnded || draft.text || multiSelect ) && (
+									<SkipButton deadline={ deadline } onClick={ skip } />
 								)
 							) }
 							{ batch && canFinish ? (

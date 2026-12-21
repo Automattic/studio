@@ -31,6 +31,7 @@ export interface PreferencesFormData {
 	autoStartSiteOnChat: boolean;
 	agentAutoMode?: boolean;
 	followUpBehavior?: 'queue' | 'steer';
+	autoSkipQuestions?: boolean;
 	confirmChatArchive?: boolean;
 	openChatOnSiteStart: boolean;
 	hideFrontendAdminBar: boolean;
@@ -61,6 +62,7 @@ export function toPreferencesFormData( prefs: UserPreferences ): PreferencesForm
 		autoStartSiteOnChat:
 			prefs.autoStartSiteOnChat ?? INTERFACE_PREFERENCE_DEFAULTS.autoStartSiteOnChat,
 		agentAutoMode: prefs.agentAutoMode,
+		autoSkipQuestions: prefs.autoSkipQuestions,
 		confirmChatArchive: prefs.confirmChatArchive,
 		followUpBehavior: prefs.followUpBehavior,
 		openChatOnSiteStart:

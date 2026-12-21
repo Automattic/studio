@@ -42,6 +42,7 @@ interface StudioToolProgressData {
 }
 
 interface StudioAgentQuestionData {
+	recommendationId?: string;
 	question: string;
 	options: Array< { label: string; description: string; image?: string } >;
 	multiSelect?: boolean;

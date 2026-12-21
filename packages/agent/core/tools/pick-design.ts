@@ -20,16 +20,22 @@ import { textResult } from './utils';
 // so the schema offers a single entry and a stray `options: 4` is coerced.
 export function createPickDesignTool( {
 	canAskUser,
+	recommendFirst = false,
 	tracks,
 }: {
 	canAskUser: boolean;
+	recommendFirst?: boolean;
 	tracks?: DesignTracksContext;
 } ) {
 	const shown = { directions: [] as string[], layouts: [] as string[] };
 	return defineTool(
 		'pick_design',
 		canAskUser
-			? `Returns entries from one catalog of the visual-design skill (load it first: names must match its catalogs exactly), each with its full notes: "directions" for the look, "layouts" for the page structure. \`options\` is how many come back: \`options: ${ DESIGN_OPTIONS }\` for the user to pick from, \`options: 1\` to build directly. Directions are drawn at random from the whole catalog, with at least one light and one dark among several: list in \`exclude\` the ones that clearly do not suit this site, keeping at least ${ MIN_DRAW_POOL }. Pass directions in \`chosen\` only when the brief, a reference site, or the user names them; they come back as they are. Layouts mix yours with chance: up to ${ MAX_CHOSEN_LAYOUTS } in \`chosen\`, and the rest are drawn at random and shuffled in so the user cannot tell which is which. Call once per catalog, and again only when the user asks for other options: what they have seen is left out until the catalog runs low. Build what is returned or picked.`
+			? `Returns entries from one catalog of the visual-design skill (load it first: names must match its catalogs exactly), each with its full notes: "directions" for the look, "layouts" for the page structure. \`options\` is how many come back: \`options: ${ DESIGN_OPTIONS }\` for the user to pick from, \`options: 1\` to build directly. Directions are drawn at random from the whole catalog, with at least one light and one dark among several: list in \`exclude\` the ones that clearly do not suit this site, keeping at least ${ MIN_DRAW_POOL }. Pass directions in \`chosen\` only when the brief, a reference site, or the user names them; they come back as they are. Layouts mix yours with chance: up to ${ MAX_CHOSEN_LAYOUTS } in \`chosen\`, and the rest are drawn at random. ${
+					recommendFirst
+						? 'For several layouts, put your best match first in chosen. It stays first as the recommendation. For several directions, choose your recommendation from the returned entries and present it first.'
+						: 'Layouts are shuffled so the user cannot tell which is which.'
+			  } Call once per catalog, and again only when the user asks for other options: what they have seen is left out until the catalog runs low. Build what is returned or picked.`
 			: 'Returns one entry from one catalog of the visual-design skill (load it first: names must match its catalogs exactly), with its full notes: "directions" for the look, "layouts" for the page structure. The user cannot be asked in this session, so there is nothing to pick from: build what is returned. For directions, list in `exclude` the ones that clearly do not suit this site, and one is drawn at random from the rest; pass one in `chosen` only when the brief or a reference site names it. For layouts, pass one in `chosen` only when the brief names it or a reference site points to it; otherwise one is drawn at random. Call once per catalog.',
 		{
 			catalog: Type.Union( [ Type.Literal( 'directions' ), Type.Literal( 'layouts' ) ], {
@@ -74,6 +80,7 @@ export function createPickDesignTool( {
 				chosen: args.chosen?.map( ( entry ) => entry.name ),
 				excluded: args.exclude,
 				shown: seen,
+				recommendFirst,
 			} );
 			seen.push( ...entries.map( ( entry ) => entry.name ) );
 			const chosen = new Set(

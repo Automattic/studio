@@ -6,14 +6,21 @@ export interface ReplyReference {
 	sessionId: string;
 	entryId: string;
 	excerpt: string;
+	// Zero-based positions answered by Skip or its timer, rather than an explicit pick.
+	recommendedAnswers?: number[];
 }
 
 export function formatReplyPrompt( prompt: string, reply?: ReplyReference ): string {
+	const provenance = reply?.recommendedAnswers?.length
+		? 'The following questions used the agent’s recommendations (numbered from 1): ' +
+		  reply.recommendedAnswers.map( ( index ) => index + 1 ).join( ', ' ) +
+		  '. These choices are not explicit approval.\n'
+		: '';
 	return reply
 		? `Replying to this earlier message:\n> ${ reply.excerpt.replace(
 				/\n/g,
 				'\n> '
-		  ) }\n\n${ prompt }`
+		  ) }\n\n${ provenance }${ prompt }`
 		: prompt;
 }
 
@@ -33,7 +40,22 @@ export function validateReplyReference( value: unknown ): ReplyReference | undef
 		reply.excerpt.length > 4000
 	)
 		throw new Error( 'Invalid reply reference.' );
-	return { sessionId: reply.sessionId, entryId: reply.entryId, excerpt: reply.excerpt };
+	const { recommendedAnswers } = reply;
+	if (
+		recommendedAnswers !== undefined &&
+		( ! Array.isArray( recommendedAnswers ) ||
+			recommendedAnswers.length > 4 ||
+			! recommendedAnswers.every(
+				( index ) => Number.isInteger( index ) && index >= 0 && index < 4
+			) )
+	)
+		throw new Error( 'Invalid recommended answers.' );
+	return {
+		sessionId: reply.sessionId,
+		entryId: reply.entryId,
+		excerpt: reply.excerpt,
+		...( recommendedAnswers?.length ? { recommendedAnswers } : {} ),
+	};
 }
 
 function protectCode( text: string, protect: ( code: string ) => string ): string {

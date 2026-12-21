@@ -532,11 +532,15 @@ The columns stack naturally on smaller screens.`
 		entries: transcript( ( t ) => {
 			t.prompt( 'Show me some looks.' );
 			t.assistant( 'Here are three looks.', { name: 'present_design_options' } );
-			t.question( 'Which look should I build?', [
-				{ label: 'Garden', description: 'Green and calm.', image: '/shots/desktop.svg' },
-				{ label: 'Terracotta', description: 'Warm and earthy.', image: '/shots/mobile.svg' },
-				{ label: 'Plain', description: 'No image for this one.' },
-			] );
+			t.question(
+				'Which look should I build?',
+				[
+					{ label: 'Garden', description: 'Green and calm.', image: '/shots/desktop.svg' },
+					{ label: 'Terracotta', description: 'Warm and earthy.', image: '/shots/mobile.svg' },
+					{ label: 'Plain', description: 'No image for this one.' },
+				],
+				{ recommendationId: 'look' }
+			);
 		} ),
 	},
 	{
@@ -544,10 +548,14 @@ The columns stack naturally on smaller screens.`
 		entries: transcript( ( t ) => {
 			t.prompt( 'Show me some looks.' );
 			t.assistant( 'Here are two looks.', { name: 'present_design_options' } );
-			t.question( 'Which look should I build?', [
-				{ label: 'Garden', description: 'Green and calm.', image: '/shots/desktop.svg' },
-				{ label: 'Terracotta', description: 'Warm and earthy.', image: '/shots/mobile.svg' },
-			] );
+			t.question(
+				'Which look should I build?',
+				[
+					{ label: 'Garden', description: 'Green and calm.', image: '/shots/desktop.svg' },
+					{ label: 'Terracotta', description: 'Warm and earthy.', image: '/shots/mobile.svg' },
+				],
+				{ recommendationId: 'look' }
+			);
 		} ),
 	},
 	{
@@ -561,7 +569,7 @@ The columns stack naturally on smaller screens.`
 					{ label: 'Reservations', description: 'A booking form with opening hours.' },
 					{ label: 'Gallery', description: 'Photos of the dining room and dishes.' },
 				],
-				{ endsTurn: true }
+				{ endsTurn: true, recommendationId: 'pages' }
 			);
 			t.question(
 				'How should the gallery be laid out?',
@@ -569,7 +577,7 @@ The columns stack naturally on smaller screens.`
 					{ label: 'Masonry', description: 'Mixed heights in columns.' },
 					{ label: 'Grid', description: 'Even squares.' },
 				],
-				{ endsTurn: true }
+				{ endsTurn: true, recommendationId: 'pages' }
 			);
 			t.closed();
 		} ),

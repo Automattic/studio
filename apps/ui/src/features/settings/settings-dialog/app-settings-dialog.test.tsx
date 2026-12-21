@@ -120,6 +120,19 @@ const accountButton = () => screen.findByRole( 'button', { name: 'Log in or crea
 const searchBox = () => screen.getByRole( 'combobox', { name: 'Search settings' } );
 
 describe( 'WordPress Studio settings', () => {
+	it( 'enables the question timer independently from approvals', async () => {
+		const { connector } = await setup( {} );
+		const toggle = await screen.findByRole( 'switch', { name: 'Automatically skip questions' } );
+		expect( toggle ).not.toBeChecked();
+		fireEvent.click( toggle );
+		await waitFor( () =>
+			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
+				{ autoSkipQuestions: true },
+				undefined
+			)
+		);
+		expect( connector.state.preferences.agentAutoMode ).toBe( false );
+	} );
 	it.each( [
 		[ 'Show chat when a site starts', 'openChatOnSiteStart', undefined ],
 		[ 'Show chat when a site starts', 'openChatOnSiteStart', false ],

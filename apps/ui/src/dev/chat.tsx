@@ -38,7 +38,7 @@ function Sample( { sample }: { sample: ChatSample } ) {
 				onAnswerQuestion={ ( question, label ) =>
 					setAnswers( ( current ) => ( { ...current, [ question ]: label } ) )
 				}
-				onQuestionReply={ ( entryId, question, text, action ) => {
+				onQuestionReply={ ( entryId, question, text, action, recommendedAnswers ) => {
 					if ( action !== 'send' ) return;
 					setReplies( ( current ) => [
 						...current,
@@ -51,7 +51,7 @@ function Sample( { sample }: { sample: ChatSample } ) {
 							data: {
 								text,
 								source: 'prompt',
-								reply: { sessionId: sample.title, entryId, excerpt: question },
+								reply: { sessionId: sample.title, entryId, excerpt: question, recommendedAnswers },
 							},
 						} as SessionEntry,
 					] );

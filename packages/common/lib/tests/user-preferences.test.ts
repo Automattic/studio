@@ -265,9 +265,20 @@ it( 'pulls with a Jetpack Backup unless STUDIO_ENABLE_PULL_REPRINT is set', asyn
 	vi.unstubAllEnvs();
 } );
 
+it( 'defaults automatic question skipping to off and keeps it separate from approvals', async () => {
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).autoSkipQuestions ).toBe( false );
+	await writeUserPreferences(
+		userPreferencesPatchSchema.parse( { autoSkipQuestions: true } ),
+		context
+	);
+	expect( ( await readUserPreferences( context ) ).autoSkipQuestions ).toBe( true );
+	expect( ( await readUserPreferences( context ) ).agentAutoMode ).toBe( false );
+	await writeUserPreferences( { autoSkipQuestions: null }, context );
+	expect( ( await readUserPreferences( context ) ).autoSkipQuestions ).toBe( false );
+} );
 it( 'asks before Studio Code’s destructive actions until Auto is turned on, from any front end', async () => {
 	const context = { sitesRoot: configDir };
-	expect( ( await readUserPreferences( context ) ).agentAutoMode ).toBe( false );
 	expect( await readAgentAutoMode() ).toBe( false );
 	await updateConfig( ( { sessions } ) => {
 		sessions.skip = { skipConfirmations: true };

@@ -16,6 +16,8 @@ import {
 export type { QueuedPrompt, QueuePauseReason } from './store';
 
 interface LiveAgentEvents {
+	questionCountdown?: AgentRunState[ 'questionCountdown' ];
+	cancelQuestionCountdown: () => void;
 	// Agent loop is working - drives the thinking indicator. Clears at
 	// `turn.completed`, before the subprocess has finished winding down.
 	isRunning: boolean;
@@ -200,7 +202,12 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 		[ dispatchSession, sessionId ]
 	);
 
+	const cancelQuestionCountdown = useCallback( () => {
+		if ( sessionId ) stateStore.dispatch( sessionId, { type: 'countdown_cancel' } );
+	}, [ sessionId, stateStore ] );
 	return {
+		questionCountdown: state.questionCountdown,
+		cancelQuestionCountdown,
 		isRunning: phase === 'starting' || phase === 'running',
 		hasActiveRun: phase !== 'idle' || !! state.queueSubmissionId,
 		isInterrupting,

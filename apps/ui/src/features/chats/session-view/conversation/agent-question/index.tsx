@@ -1,6 +1,13 @@
-import { formatQuestionAnswers } from '@studio/agent/protocol/sessions/question-answer';
-import { SKIPPED_QUESTION, STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
-import { __ } from '@wordpress/i18n';
+import {
+	formatQuestionAnswers,
+	recommendedResponse,
+} from '@studio/agent/protocol/sessions/question-answer';
+import {
+	SKIPPED_QUESTION,
+	STOPPED_WITHOUT_ANSWER,
+	USE_RECOMMENDATION,
+} from '@studio/agent/protocol/tools';
+import { __, sprintf } from '@wordpress/i18n';
 import { memo, useState } from 'react';
 import { createStoredMap } from '@/lib/stored-map';
 import { InlineMarkdown } from '@/features/chats/markdown';
@@ -28,19 +35,38 @@ function AnswerSummary( {
 	return (
 		<div className={ styles.summary } { ...joinedAttributes( { joinedAbove, joinedBelow } ) }>
 			<dl>
-				{ questions.map( ( { key, question, entryId, answerEntryId } ) => {
-					const value = answers[ question ];
-					return (
-						<div key={ key } data-message-id={ entryId }>
-							<dt>
-								<InlineMarkdown>{ question }</InlineMarkdown>
-							</dt>
-							<dd data-message-id={ answerEntryId }>
-								{ ! value || value === SKIPPED_QUESTION ? __( 'Skipped' ) : value }
-							</dd>
-						</div>
-					);
-				} ) }
+				{ questions.map(
+					( {
+						key,
+						question,
+						entryId,
+						answerEntryId,
+						options,
+						recommendationId,
+						usedRecommendation,
+					} ) => {
+						const answer = answers[ question ];
+						const recommended =
+							recommendationId && ( usedRecommendation || answer === USE_RECOMMENDATION );
+						const value = recommended
+							? sprintf(
+									// translators: %s is the option selected by skipping the question.
+									__( '%s (Used recommendation)' ),
+									options[ 0 ].label
+							  )
+							: answer;
+						return (
+							<div key={ key } data-message-id={ entryId }>
+								<dt>
+									<InlineMarkdown>{ question }</InlineMarkdown>
+								</dt>
+								<dd data-message-id={ answerEntryId }>
+									{ ! value || value === SKIPPED_QUESTION ? __( 'Skipped' ) : value }
+								</dd>
+							</div>
+						);
+					}
+				) }
 			</dl>
 		</div>
 	);
@@ -57,6 +83,8 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	onAnswerQuestions,
 	onReply,
 	onQuestionReply,
+	questionCountdown,
+	onQuestionInteraction,
 	questionReplies,
 	joinedAbove,
 	joinedBelow,
@@ -70,11 +98,14 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	onAnswer: ( question: string, label: string ) => void;
 	onAnswerQuestions?: ( updates: Record< string, string > ) => Promise< boolean >;
 	onReply?: ( entryId: string, text: string ) => void;
+	questionCountdown?: import('@/data/agent-runs/store').QuestionCountdown;
+	onQuestionInteraction?: () => void;
 	onQuestionReply?: (
 		entryId: string,
 		question: string,
 		answer: string,
-		action: 'draft' | 'send'
+		action: 'draft' | 'send',
+		recommendedAnswers?: number[]
 	) => void;
 	questionReplies: ReadonlyMap< string, string >;
 } & Joined ) {
@@ -114,8 +145,21 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	if ( canReply && ! batchEntryId ) return null;
 
 	if ( firstOpen !== -1 && ( ! first.endsTurn || canReply ) ) {
-		const submit = ( values: Record< string, string > ) => {
+		const submit = ( values: Record< string, string >, useRecommendations: boolean ) => {
 			if ( batchEntryId && progressKey && onQuestionReply ) {
+				if ( useRecommendations ) {
+					const { text, recommendedAnswers } = recommendedResponse( questions, values );
+					setSubmitted(
+						Object.fromEntries(
+							questions.map( ( { question } ) => [
+								question,
+								values[ question ] || USE_RECOMMENDATION,
+							] )
+						)
+					);
+					onQuestionReply( batchEntryId, first.question, text, 'send', recommendedAnswers );
+					return;
+				}
 				const picked = questions.flatMap( ( { question } ) =>
 					values[ question ] === SKIPPED_QUESTION
 						? []
@@ -131,6 +175,7 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 				onQuestionReply( batchEntryId, first.question, message, 'send' );
 				return;
 			}
+			if ( useRecommendations ) values = { [ first.question ]: USE_RECOMMENDATION };
 			if ( onAnswerQuestions ) return onAnswerQuestions( values );
 			for ( const [ question, answer ] of Object.entries( values ) ) onAnswer( question, answer );
 		};
@@ -143,6 +188,12 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 				draftKey={ id ? sessionId + ':' + id : undefined }
 				sending={ sending }
 				onSubmit={ submit }
+				deadline={
+					questionCountdown && questionCountdown.id === first.recommendationId
+						? questionCountdown.deadline
+						: undefined
+				}
+				onInteraction={ onQuestionInteraction }
 				joinedAbove={ joinedAbove }
 				joinedBelow={ joinedBelow }
 			/>

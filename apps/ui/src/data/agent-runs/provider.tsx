@@ -18,6 +18,8 @@ import {
 	SITE_AGENT_FILES_QUERY_KEY,
 } from '@/data/queries/use-site-agent-files';
 import { AgentRunContext, type AgentRunStore } from './context';
+import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/use-user-preferences';
+import { QuestionCountdowns } from './question-countdowns';
 import { QueueDispatchers } from './queue-dispatchers';
 import { persistChatQueues } from './queue-persistence';
 import {
@@ -31,6 +33,7 @@ import {
 } from './store';
 import { streamingReplyEntry, type StreamingReply } from './streaming-reply';
 import type {
+	UserPreferences,
 	AgentEvent,
 	AgentRunEvent,
 	LoadedAiSession,
@@ -210,7 +213,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 	}, [ connector, dispatchSession, queryClient, stateStore ] );
 
 	useEffect( () => {
-		const endRun = ( sessionId: string ) => {
+		const endRun = ( sessionId: string, success = false ) => {
 			subscribedRunIdsBySessionRef.current.delete( sessionId );
 			endStreamingReply( sessionId );
 			// The finished run consumed AI credits; refresh the balance shown
@@ -227,7 +230,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 				queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ],
 				exact: true,
 			} );
-			dispatchSession( sessionId, { type: 'run_ended' } );
+			dispatchSession( sessionId, { type: 'run_ended', success } );
 		};
 
 		return connector.onAgentEvent( ( payload: AgentRunEvent ) => {
@@ -269,6 +272,8 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 					} );
 					return;
 				case 'turn.completed': {
+					if ( event.status !== 'success' )
+						stateStore.dispatch( payload.sessionId, { type: 'countdown_cancel' } );
 					if ( event.status === 'error' || event.status === 'max_turns' )
 						dispatchSession( payload.sessionId, {
 							type: 'queue_pause',
@@ -319,7 +324,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 							} as SessionEntry,
 						] );
 					}
-					endRun( payload.sessionId );
+					endRun( payload.sessionId, event.type === 'run.exited' && event.status === 'success' );
 					return;
 				}
 				case 'message': {
@@ -527,6 +532,27 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 								} ) as SessionEntry
 						),
 					] );
+					const { sessionId } = payload;
+					const id = event.questions[ 0 ].recommendationId;
+					const state = stateStore.getState()[ sessionId ];
+					stateStore.dispatch( sessionId, { type: 'countdown_cancel' } );
+					// Only the window that sent this turn owns its countdown.
+					if (
+						id &&
+						state?.startedHere &&
+						! state.queuedPrompts.length &&
+						! state.isInterrupting &&
+						event.questions.every(
+							( q ) => q.recommendationId === id && ! q.confirmation && q.options[ 0 ]?.label
+						) &&
+						queryClient.getQueryData< UserPreferences >( USER_PREFERENCES_QUERY_KEY )
+							?.autoSkipQuestions
+					) {
+						stateStore.dispatch( sessionId, {
+							type: 'countdown_start',
+							countdown: { id, deadline: Date.now() + 30_000, endsTurn: !! event.endsTurn },
+						} );
+					}
 					// The turn ends with these questions, so no run waits for an answer.
 					if ( event.endsTurn ) return;
 					dispatchSession( payload.sessionId, {
@@ -899,6 +925,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 	return (
 		<AgentRunContext.Provider value={ value }>
 			<QueueDispatchers />
+			<QuestionCountdowns />
 			{ children }
 		</AgentRunContext.Provider>
 	);

@@ -1,3 +1,4 @@
+import { loadDesignCatalog } from '@studio/agent/core/design-catalog';
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'fs/promises';
 import os from 'os';
 import path from 'path';
@@ -292,6 +293,20 @@ describe( 'Studio AI MCP tools', () => {
 		}
 	} );
 
+	it( 'puts the recommended layout first in chat even when filling the rest at random', async () => {
+		const [ best ] = loadDesignCatalog( 'layouts' );
+		const tool = resolveConversationTools( host, {
+			onAskUser: vi.fn(),
+			onShowQuestions: vi.fn(),
+			tracks: {} as never,
+		} ).find( ( t ) => t.name === 'pick_design' )!;
+		const result = await executeTool( tool, {
+			catalog: 'layouts',
+			options: 4,
+			chosen: [ { name: best.name, reason: 'Best match' } ],
+		} );
+		expect( getTextContent( result )?.split( 'Option 2' )[ 0 ] ).toContain( best.name );
+	} );
 	it( 'pick_design offers options only when the user can be asked, and draws one otherwise', async () => {
 		expect( getTool( 'pick_design' ).description ).not.toContain( 'options: 4' );
 		expect(
@@ -742,7 +757,13 @@ describe( 'Studio AI MCP tools', () => {
 
 	describe( 'AskUserQuestion', () => {
 		const questions = [
-			{ question: 'Which palette?', options: [ { label: 'Coral', description: 'Warm.' } ] },
+			{
+				question: 'Which palette?',
+				options: [
+					{ label: 'Coral', description: 'Warm.' },
+					{ label: 'Blue', description: 'Cool.' },
+				],
+			},
 		];
 		const getAskTool = ( onShowQuestions?: () => Promise< void > ) =>
 			resolveConversationTools( host, {
@@ -756,7 +777,12 @@ describe( 'Studio AI MCP tools', () => {
 			const result = await getAskTool( onShowQuestions ).execute( 'call', { questions } as never );
 
 			expect( onShowQuestions ).toHaveBeenCalledWith( [
-				{ ...questions[ 0 ], multiSelect: undefined, allowFreeForm: true },
+				{
+					...questions[ 0 ],
+					multiSelect: undefined,
+					allowFreeForm: true,
+					recommendationId: expect.any( String ),
+				},
 			] );
 			expect( result.terminate ).toBe( true );
 		} );

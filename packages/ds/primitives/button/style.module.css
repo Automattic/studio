@@ -178,6 +178,7 @@
 	}
 
 	.button[data-variant='destructive'] {
+		--ring: var( --destructive );
 		--button-hover-background: var( --destructive-button-hover );
 
 		--button-background: var( --destructive-button-fill );

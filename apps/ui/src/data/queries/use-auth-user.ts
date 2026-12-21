@@ -31,7 +31,7 @@ export function useSyncAuthUserWithEvents(): void {
 	const queryClient = useQueryClient();
 	const removeUserScopedQueries = useRemoveUserScopedQueries();
 	useEffect( () => {
-		return connector.onAuthStateChanged?.( () => {
+		return connector.onAuthStateChanged( () => {
 			removeUserScopedQueries();
 			// Reset, not invalidate: a sign-in can land while the first lookup is
 			// still in flight, and invalidate/refetch dedupe against it — leaving

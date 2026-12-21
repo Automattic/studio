@@ -28,7 +28,7 @@ const remoteSiteId = z.union( [ z.number(), z.string() ] ).optional();
  * What a sync is doing, as published by the CLI command running it. Every UI renders this, so a
  * sync looks the same whether a button, the agent or a terminal started it.
  */
-export const syncActivitySchema = z.discriminatedUnion( 'kind', [
+const syncActivitySchema = z.discriminatedUnion( 'kind', [
 	z.object( {
 		kind: z.literal( 'pending' ),
 		direction: syncDirectionSchema,

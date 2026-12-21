@@ -36,12 +36,12 @@ export interface StudioSiteSelectedData {
 	wpcomSiteId?: number;
 }
 
-export interface StudioToolProgressData {
+interface StudioToolProgressData {
 	message: string;
 	toolCallId?: string;
 }
 
-export interface StudioAgentQuestionData {
+interface StudioAgentQuestionData {
 	question: string;
 	options: Array< { label: string; description: string; image?: string } >;
 	multiSelect?: boolean;
@@ -52,9 +52,9 @@ export interface StudioAgentQuestionData {
 	confirmation?: { details: string[] };
 }
 
-export type StudioTurnStatus = 'success' | 'error' | 'max_turns' | 'interrupted';
+type StudioTurnStatus = 'success' | 'error' | 'max_turns' | 'interrupted';
 
-export interface StudioTurnClosedData {
+interface StudioTurnClosedData {
 	status: StudioTurnStatus;
 	galleryImportFailed?: boolean;
 	// Raw error text for `status: 'error'` turns, so the transcript can
@@ -74,14 +74,14 @@ export interface StudioSessionContextData {
 // Lightweight attachment summaries persisted on a user-prompt entry so the
 // conversation transcript can render chips. Neither the image bytes nor the
 // file's disk path are persisted — only what the chip needs to display.
-export interface StudioChatImageAttachmentSummary extends StudioChatImageAttachment {
+interface StudioChatImageAttachmentSummary extends StudioChatImageAttachment {
 	kind: 'image';
 	// `data:` URL for rendering a thumbnail in the transcript. Persisted so the
 	// preview survives a session reload (the raw bytes are not kept elsewhere).
 	previewDataUrl?: string;
 }
 
-export interface StudioChatFileAttachmentSummary {
+interface StudioChatFileAttachmentSummary {
 	kind: 'file';
 	name: string;
 	mimeType?: string;
@@ -107,7 +107,7 @@ export interface StudioUserPromptData {
 	checkpointError?: string;
 }
 
-export interface StudioMessageEditedData {
+interface StudioMessageEditedData {
 	originalEntryId: string;
 }
 
@@ -134,14 +134,6 @@ export type StudioCustomEntry< T extends StudioCustomEntryType = StudioCustomEnt
 > & {
 	customType: T;
 };
-
-export function isStudioCustomEntry( entry: SessionEntry ): entry is StudioCustomEntry {
-	return (
-		entry.type === 'custom' &&
-		typeof entry.customType === 'string' &&
-		entry.customType.startsWith( 'studio.' )
-	);
-}
 
 export function isStudioCustomEntryOfType< T extends StudioCustomEntryType >(
 	entry: SessionEntry,

@@ -15,7 +15,7 @@ function liveConnector( sites: object[] = [] ) {
 	return createFakeConnector(
 		{ user: TEST_USER },
 		{
-			capabilities: { localMachine: false, remoteChats: true },
+			capabilities: { localMachine: false },
 			listAccountSites: async ( provider ) => ( provider === 'wpcom' ? ( sites as never ) : [] ),
 		}
 	);

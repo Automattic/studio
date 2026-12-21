@@ -155,9 +155,6 @@ export function SiteList( {
 	const {
 		sidebarSiteReorder: canReorderSectionSites,
 		sidebarSiteInsert,
-		sidebarSiteOrder: canSaveWorkspaceOrder,
-		sidebarSectionSort,
-		remoteChats,
 		localMachine,
 	} = useConnector().capabilities;
 	const queryClient = useQueryClient();
@@ -170,7 +167,7 @@ export function SiteList( {
 		pins,
 		chatOrder,
 		pinnedSort,
-		siteSort: savedSiteSort,
+		siteSort,
 		chatSort,
 		showRecentChats,
 		autoCollapseSites,
@@ -178,8 +175,7 @@ export function SiteList( {
 		saveAsync,
 		saveForForm,
 	} = useSidebarPreferences();
-	const { filters, setFilters, sessionSort, setSessionSort } = useSidebarView();
-	const siteSort = sessionSort ?? savedSiteSort;
+	const { filters, setFilters } = useSidebarView();
 	const sectionsById = useMemo(
 		() => new Map( customSections?.map( ( section ) => [ section.id, section ] ) ),
 		[ customSections ]
@@ -193,15 +189,6 @@ export function SiteList( {
 			),
 		[ customSections ]
 	);
-	const onSiteSort = ( sort: SidebarSiteSort ) => {
-		if ( ! canSaveWorkspaceOrder && sort !== 'manual' && sort !== 'status' ) {
-			setSessionSort( sort );
-			return;
-		}
-		setSessionSort( undefined );
-		save( { sidebarSiteSort: sort } );
-	};
-
 	const { local, live } = useWorkspaceSiteLists();
 	const sitesLoading = local.isLoading || live.isPending;
 	const sessionsQuery = useSessions();
@@ -238,14 +225,10 @@ export function SiteList( {
 		[ local.data, live.data, siteNames, siteSort, siteOrder ]
 	);
 	const hasLiveSites = !! live.data?.length;
-	const useWorkspaceOrder = canSaveWorkspaceOrder && ( hasLiveSites || !! siteOrder?.length );
+	const useWorkspaceOrder = hasLiveSites || !! siteOrder?.length;
 	const workspaceRanks = useMemo(
-		() =>
-			( sidebarSectionSort
-				? sortSidebarSites( orderedSites, 'manual', siteOrder )
-				: orderedSites
-			).map( ( site ) => site.id ),
-		[ sidebarSectionSort, orderedSites, siteOrder ]
+		() => sortSidebarSites( orderedSites, 'manual', siteOrder ).map( ( site ) => site.id ),
+		[ orderedSites, siteOrder ]
 	);
 	const rows = useMemo(
 		() => createSiteRows( orderedSites, sessions ),
@@ -267,23 +250,11 @@ export function SiteList( {
 				chatOrder,
 				pinnedSort,
 				chatSort,
-				chatSortForSite:
-					sections && sidebarSectionSort
-						? ( siteId ) => sectionsById.get( sectionBySite.get( siteId ) ?? '' )?.chatSort
-						: undefined,
+				chatSortForSite: sections
+					? ( siteId ) => sectionsById.get( sectionBySite.get( siteId ) ?? '' )?.chatSort
+					: undefined,
 			} ),
-		[
-			rows,
-			sessions,
-			sections,
-			pins,
-			chatOrder,
-			pinnedSort,
-			chatSort,
-			sidebarSectionSort,
-			sectionsById,
-			sectionBySite,
-		]
+		[ rows, sessions, sections, pins, chatOrder, pinnedSort, chatSort, sectionsById, sectionBySite ]
 	);
 	const pinnedIsEmpty =
 		sections &&
@@ -352,7 +323,7 @@ export function SiteList( {
 
 	const getRowLabel = ( { site }: SiteRow ) => getSiteRowName( site );
 	const getFilter = ( sectionId?: string ) =>
-		remoteChats && localMachine ? filters[ sectionId ?? mainGroupId ] ?? 'all' : 'all';
+		localMachine ? filters[ sectionId ?? mainGroupId ] ?? 'all' : 'all';
 	const setFilter = ( filter: SiteFilter, sectionId?: string ) => {
 		const id = sectionId ?? mainGroupId;
 		setFilters( ( current ) => {
@@ -371,41 +342,19 @@ export function SiteList( {
 		return filter === 'all' || filter === siteTypes.get( id );
 	};
 	const reorderChats = useCallback(
-		( row: SiteRow, ids: string[] ) => {
-			const failure = __( 'Couldn’t save the chat order' );
-			if ( sidebarSectionSort ) {
-				return saveAsync(
-					{
-						sidebarSectionChange: {
-							type: 'reorderChats',
-							siteId: row.site.id,
-							chatIds: row.chats.map( ( chat ) => chat.id ),
-							order: ids,
-						},
-					},
-					failure
-				);
-			}
-			return saveAsync(
+		( row: SiteRow, ids: string[] ) =>
+			saveAsync(
 				{
-					sidebarChatSort: 'manual',
-					sidebarChatOrder: {
-						...chatOrder,
-						[ row.site.id ]: mergeVisibleOrder(
-							[
-								...new Set( [
-									...( chatOrder[ row.site.id ] ?? [] ),
-									...row.chats.map( ( chat ) => chat.id ),
-								] ),
-							],
-							ids
-						),
+					sidebarSectionChange: {
+						type: 'reorderChats',
+						siteId: row.site.id,
+						chatIds: row.chats.map( ( chat ) => chat.id ),
+						order: ids,
 					},
 				},
-				failure
-			);
-		},
-		[ chatOrder, saveAsync, sidebarSectionSort ]
+				__( 'Couldn’t save the chat order' )
+			),
+		[ saveAsync ]
 	);
 	const renderSiteRow = ( row: SiteRow, itemProps?: ReorderableItemProps ) => {
 		const ownsActiveChat = row.site.id === activeChatSiteKey;
@@ -440,32 +389,21 @@ export function SiteList( {
 		window.addEventListener( PANEL_WIDTHS_RESET_EVENT, reset );
 		return () => window.removeEventListener( PANEL_WIDTHS_RESET_EVENT, reset );
 	}, [] );
-	const sectionsWithLiveSites = new Set(
-		siteRows
-			.filter( ( { site } ) => isLiveSiteId( site.id ) )
-			.map( ( { site } ) => sectionBySite.get( site.id ) )
-	);
-	const canDragSites = ( sectionId?: string ) =>
-		reorderable &&
-		( ! sessionSort || ( sidebarSectionSort && !! sectionId ) ) &&
-		( useWorkspaceOrder || ! sectionsWithLiveSites.has( sectionId ) );
 	const renderList = ( groupRows: SiteRow[], sectionId?: string, footer?: ReactNode ) => {
 		if ( ! groupRows.length ) {
 			if ( sitesLoading ) return null;
 			const canDrop =
 				sections &&
 				customSections?.length &&
-				siteRows.some( ( { site } ) => {
-					const source = sectionBySite.get( site.id );
-					return matchesFilter( site.id, source ) && canDragSites( source );
-				} );
+				reorderable &&
+				siteRows.some( ( { site } ) => matchesFilter( site.id, sectionBySite.get( site.id ) ) );
 			return (
 				<p className={ clsx( styles.empty, styles.siteDropList ) }>
 					{ canDrop ? __( 'Drop sites here' ) : __( 'No sites yet' ) }
 				</p>
 			);
 		}
-		if ( ! canDragSites( sectionId ) ) {
+		if ( ! reorderable ) {
 			return (
 				<SidebarMenu>
 					{ groupRows.map( ( row ) => renderSiteRow( row ) ) }
@@ -488,11 +426,7 @@ export function SiteList( {
 										section.dataset.siteSection === ( sectionId ?? '' )
 									)
 										return;
-									if (
-										! sidebarSiteInsert ||
-										( hasLiveSites && ! useWorkspaceOrder ) ||
-										hit.closest( `.${ styles.groupHeader }` )
-									) {
+									if ( ! sidebarSiteInsert || hit.closest( `.${ styles.groupHeader }` ) ) {
 										return { element: section };
 									}
 
@@ -732,24 +666,22 @@ export function SiteList( {
 		const addButton = createRef< HTMLButtonElement >();
 		const updateFilter = ( value: SiteFilter ) => setFilter( value, section?.id );
 		const sorts = section
-			? sidebarSectionSort
-				? {
-						siteSort: section.siteSort ?? savedSiteSort,
-						chatSort: section.chatSort ?? chatSort,
-						onSiteSort: ( siteSort: SidebarSiteSort ) =>
-							save( {
-								sidebarSectionChange: { type: 'setSort', sectionId: section.id, siteSort },
-							} ),
-						onChatSort: ( chatSort: SidebarChatSort ) =>
-							save( {
-								sidebarSectionChange: { type: 'setSort', sectionId: section.id, chatSort },
-							} ),
-				  }
-				: undefined
+			? {
+					siteSort: section.siteSort ?? siteSort,
+					chatSort: section.chatSort ?? chatSort,
+					onSiteSort: ( siteSort: SidebarSiteSort ) =>
+						save( {
+							sidebarSectionChange: { type: 'setSort', sectionId: section.id, siteSort },
+						} ),
+					onChatSort: ( chatSort: SidebarChatSort ) =>
+						save( {
+							sidebarSectionChange: { type: 'setSort', sectionId: section.id, chatSort },
+						} ),
+			  }
 			: {
 					siteSort,
 					chatSort,
-					onSiteSort,
+					onSiteSort: ( sidebarSiteSort: SidebarSiteSort ) => save( { sidebarSiteSort } ),
 					onChatSort: ( sidebarChatSort: SidebarChatSort ) => save( { sidebarChatSort } ),
 			  };
 		const addLocal = () => {
@@ -763,7 +695,7 @@ export function SiteList( {
 						name={ section?.name }
 						sorts={ sorts }
 						filter={ filter }
-						onFilter={ remoteChats && localMachine ? updateFilter : undefined }
+						onFilter={ localMachine ? updateFilter : undefined }
 						onCreate={
 							customSections
 								? () =>
@@ -876,7 +808,7 @@ export function SiteList( {
 		...( customSections ?? [] ).map( ( section ) => {
 			const members = siteRows.filter( ( row ) => sectionBySite.get( row.site.id ) === section.id );
 			const ids = members.map( ( row ) => row.site.id );
-			const sort = sidebarSectionSort ? section.siteSort ?? savedSiteSort : siteSort;
+			const sort = section.siteSort ?? siteSort;
 			const sorted =
 				sort === siteSort
 					? members

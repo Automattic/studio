@@ -13,6 +13,11 @@ export interface WebviewTag extends HTMLElement {
 	reload?(): void;
 	stop?(): void;
 	isLoading?(): boolean;
+	findInPage?(
+		text: string,
+		options?: { forward?: boolean; findNext?: boolean; matchCase?: boolean }
+	): number;
+	stopFindInPage?( action: 'clearSelection' | 'keepSelection' | 'activateSelection' ): void;
 	capturePage( rect?: { x: number; y: number; width: number; height: number } ): Promise< {
 		isEmpty(): boolean;
 		resize( options: { width: number } ): { toDataURL(): string };
@@ -39,6 +44,15 @@ export interface WebviewStartNavigationEvent extends Event {
 	isInPlace: boolean;
 }
 
+export interface WebviewFoundInPageEvent extends Event {
+	result: {
+		requestId: number;
+		activeMatchOrdinal: number;
+		matches: number;
+		finalUpdate: boolean;
+	};
+}
+
 // Chromium's ERR_ABORTED: a load replaced by another one, not a failure.
 export const ERR_ABORTED = -3;
 
@@ -61,10 +75,16 @@ type PreviewAction =
 
 interface PreviewWindow extends Window {
 	ipcListener?: {
-		subscribe: (
-			channel: 'preview-action',
-			listener: ( event: unknown, request: PreviewAction ) => void
-		) => () => void;
+		subscribe: {
+			(
+				channel: 'preview-action',
+				listener: ( event: unknown, request: PreviewAction ) => void
+			): () => void;
+			(
+				channel: 'preview-find',
+				listener: ( event: unknown, request: { guestId: number } ) => void
+			): () => void;
+		};
 	};
 	ipcApi?: {
 		setWebviewAnnotationEnabled?: ( id: number, enabled: boolean ) => Promise< void >;
@@ -91,6 +111,21 @@ export function subscribePreviewAction(
 	listener: ( event: unknown, request: PreviewAction ) => void
 ) {
 	return ( window as PreviewWindow ).ipcListener?.subscribe( 'preview-action', listener );
+}
+
+export function subscribePreviewFind(
+	listener: ( event: unknown, request: { guestId: number } ) => void
+) {
+	return ( window as PreviewWindow ).ipcListener?.subscribe( 'preview-find', listener );
+}
+
+export function getActivePreviewWebview( root: ParentNode | null ): WebviewTag | null {
+	if ( ! root ) return null;
+	return (
+		[ ...root.querySelectorAll< WebviewTag >( 'webview' ) ].find(
+			( element ) => ! element.closest( '[inert]' )
+		) ?? null
+	);
 }
 
 export function getWebviewContentsId( webview: WebviewTag ): number {

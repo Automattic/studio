@@ -347,6 +347,46 @@ describe( 'App initialization', () => {
 		} );
 	} );
 
+	describe( 'find in the site preview', () => {
+		it( 'asks the window to open find when the preview guest receives the find shortcut', async () => {
+			const { mockedEvents } = mockElectron();
+			vi.resetModules();
+			await import( '../index' );
+			await mockedEvents.ready();
+
+			const host = { isDestroyed: () => false, send: vi.fn() };
+			const contents = {
+				id: 7,
+				getType: () => 'webview',
+				hostWebContents: host,
+				on: vi.fn(),
+				setWindowOpenHandler: vi.fn(),
+				isDestroyed: vi.fn().mockReturnValue( false ),
+			};
+			await mockedEvents[ 'web-contents-created' ]( {}, contents );
+			const onInput = contents.on.mock.calls.find(
+				( [ event ] ) => event === 'before-input-event'
+			)?.[ 1 ] as ( event: { preventDefault: () => void }, input: Electron.Input ) => void;
+			const event = { preventDefault: vi.fn() };
+			onInput( event, {
+				type: 'keyDown',
+				key: 'f',
+				code: 'KeyF',
+				isAutoRepeat: false,
+				isComposing: false,
+				shift: false,
+				control: process.platform !== 'darwin',
+				alt: false,
+				meta: process.platform === 'darwin',
+				location: 0,
+				modifiers: [],
+			} as Electron.Input );
+
+			expect( event.preventDefault ).toHaveBeenCalled();
+			expect( host.send ).toHaveBeenCalledWith( 'preview-find', { guestId: 7 } );
+		} );
+	} );
+
 	describe( 'unsaved changes in the site preview', () => {
 		// Electron inverts the usual contract here: `preventDefault()` on
 		// `will-prevent-unload` *allows* the page to be unloaded, and doing

@@ -160,6 +160,65 @@ test.describe( 'Sites', () => {
 		await expect.poll( () => session.previewText() ).toContain( 'Hello world!' );
 	} );
 
+	test( 'finds text in the site preview with the find shortcut', async () => {
+		const { siteName } = await launchWithSite( session );
+		await expect.poll( () => session.previewText() ).toContain( 'Hello world!' );
+		const page = session.mainWindow;
+		const findShortcut = process.platform === 'darwin' ? 'Meta+f' : 'Control+f';
+
+		await page.getByRole( 'textbox', { name: 'Address' } ).click();
+		await page.keyboard.press( findShortcut );
+		const find = page.getByRole( 'search', { name: 'Find in page' } );
+		await expect( find ).toBeVisible();
+		await find.getByRole( 'textbox', { name: 'Find in page' } ).fill( 'Hello world' );
+		await expect( find.getByText( /\d+ of \d+/ ) ).toBeVisible();
+		await page.keyboard.press( 'Enter' );
+		await page.keyboard.press( 'Escape' );
+		await expect( find ).toBeHidden();
+		await expect( page.getByRole( 'textbox', { name: 'Address' } ) ).toBeFocused();
+		await expect( page.getByRole( 'dialog', { name: 'Recent pages' } ) ).toBeHidden();
+
+		const openFindInGuest = async () => {
+			await page.locator( 'webview' ).click();
+			const guestId = await page
+				.locator( 'webview' )
+				.evaluate( ( element ) =>
+					( element as HTMLElement & { getWebContentsId: () => number } ).getWebContentsId()
+				);
+			await session.electronApp.evaluate(
+				( { webContents }, { id, modifier } ) => {
+					webContents.fromId( id )?.sendInputEvent( {
+						type: 'keyDown',
+						keyCode: 'F',
+						modifiers: [ modifier ],
+					} );
+				},
+				{
+					id: guestId,
+					modifier: ( process.platform === 'darwin' ? 'meta' : 'control' ) as 'meta' | 'control',
+				}
+			);
+		};
+		await openFindInGuest();
+		await expect( find ).toBeVisible();
+		await page.keyboard.press( 'Escape' );
+		await expect( find ).toBeHidden();
+
+		const siteUrl = await session.getSiteUrl( siteName );
+		await page.getByRole( 'textbox', { name: 'Address' } ).fill( `${ siteUrl }/wp-admin/` );
+		await page.getByRole( 'textbox', { name: 'Address' } ).press( 'Enter' );
+		await expect.poll( () => session.previewText() ).toContain( 'Dashboard' );
+		await openFindInGuest();
+		await expect( find ).toBeVisible();
+		await page.keyboard.press( 'Escape' );
+		await expect( find ).toBeHidden();
+
+		await page.getByRole( 'combobox', { name: 'Message WordPress Studio' } ).click();
+		await page.keyboard.press( findShortcut );
+		await expect( find ).toBeHidden();
+		await new Sidebar( page ).expectRunning( siteName );
+	} );
+
 	skipTestOnWindows( 'delete site but keep directory on disk', async () => {
 		const { siteName, site } = await launchWithSite( session );
 

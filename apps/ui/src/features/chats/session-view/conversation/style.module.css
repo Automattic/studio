@@ -2,6 +2,7 @@
 	--chat-turn-gap: var( --space-4 );
 	--chat-section-gap: var( --space-2 );
 	--chat-item-gap: var( --space-1 );
+	--chat-action-slots: 3;
 	--chat-bubble-width: min( 81.66%, 100% - 4.5rem );
 	--chat-image-max-width: min( 100%, 320px );
 	--chat-image-max-height: 60dvh;
@@ -10,6 +11,10 @@
 	display: flex;
 	flex-direction: column;
 	gap: var( --chat-turn-gap );
+}
+
+.root[data-compact-actions] {
+	--chat-action-slots: 2;
 }
 
 .speakerGroup,

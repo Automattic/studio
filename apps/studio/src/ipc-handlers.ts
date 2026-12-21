@@ -124,6 +124,7 @@ import { openLinuxTerminal } from '@studio/common/lib/user-settings/open-linux-t
 import { openMacosTerminal } from '@studio/common/lib/user-settings/open-macos-terminal';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import { readPreferredTerminal } from '@studio/common/lib/user-settings/user-preferences';
+import { undoSessionImage } from '@studio/common/sites/gallery-edit';
 import { getProcessManagerHome, getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { getSiteEditOptions } from '@studio/common/sites/edit';
@@ -375,6 +376,11 @@ export async function saveAiSessionQueue(
 	queue: Omit< ChatQueue, 'sessionId' >
 ): Promise< void > {
 	await writeChatQueue( getSessionsDirectory(), sessionId, queue );
+}
+
+export async function undoGalleryEdit( _event: IpcMainInvokeEvent, sessionId: string, id: string ) {
+	if ( listActiveAgentRuns().some( ( run ) => run.sessionId === sessionId ) ) return false;
+	return undoSessionImage( executeCliCommand, sessionId, id );
 }
 
 export async function branchAiSession(

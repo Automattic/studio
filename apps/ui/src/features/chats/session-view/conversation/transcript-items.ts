@@ -1,3 +1,4 @@
+import type { GalleryDestination, GalleryUpdate } from '@studio/agent/protocol/gallery-edit';
 import { __ } from '@wordpress/i18n';
 import { imageReplyContent } from '@/data/image-reply';
 import { getBranchOrigin } from '@studio/agent/protocol/branching';
@@ -90,6 +91,7 @@ type RenderItem =
 			key: string;
 			widgets: StudioChatArtifactWidgetDraft[];
 	  }
+	| { kind: 'gallery-update'; key: string; update: GalleryUpdate; undone: string[] }
 	| { kind: 'progress'; key: string; text: string }
 	| { kind: 'checkpoint-saving'; key: string; siteId: string; first: boolean }
 	| { kind: 'error-marker'; key: string; message: string };
@@ -97,6 +99,7 @@ type RenderItem =
 // A turn’s collapsible activity and elapsed time.
 export interface TurnActivity {
 	kind: 'activity';
+	gallery?: { destinations: GalleryDestination[]; undone: string[]; failed?: boolean };
 	items: Exclude< RenderItem, { kind: 'progress' } >[];
 	key: string;
 	startedAt: number | null;
@@ -294,8 +297,12 @@ function foldQuestionReply(
 export function entriesToRenderItems( entries: SessionEntry[], sessionId?: string ): RenderItem[] {
 	// First pass: collect tool_call_id → tool_result pairings so each
 	// `toolCall` row can render its output inline.
+	const undone = new Set< string >();
 	const resultsByToolCallId = new Map< string, NormalizedToolResult >();
 	for ( const entry of entries ) {
+		if ( isStudioCustomEntryOfType( entry, 'studio.gallery_undone' ) && entry.data?.id ) {
+			undone.add( entry.data.id );
+		}
 		if ( entry.type !== 'message' ) continue;
 		const message = ( entry as { message?: unknown } ).message as PiToolResultLike | undefined;
 		if ( ! message || message.role !== 'toolResult' ) continue;
@@ -490,6 +497,17 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 
 		if ( isStudioCustomEntryOfType( entry, 'studio.turn_closed' ) ) {
 			const data = ( entry as StudioCustomEntry< 'studio.turn_closed' > ).data;
+			if ( data?.galleryUpdate ) {
+				const update = data.galleryUpdate;
+				items.push( {
+					kind: 'gallery-update',
+					key: `${ entryIndex }:gallery-update`,
+					update,
+					undone: ( update.destinations ?? ( update.change ? [ update.change ] : [] ) )
+						.map( ( change ) => change.id )
+						.filter( ( id ) => undone.has( id ) ),
+				} );
+			}
 			if ( data?.galleryImportFailed ) {
 				items.push( {
 					kind: 'error-marker',
@@ -609,10 +627,19 @@ export function entriesToTranscriptItems(
 			lastActivityItem.checkpoint = prompt.data.checkpoint;
 		}
 		const activityKeys = new Set( activityItems.map( ( item ) => item.key ) );
+		const gallery = visible.find( ( item ) => item.kind === 'gallery-update' );
+		if ( gallery?.update.destinations?.length ) activityKeys.add( gallery.key );
 		const outside = visible.filter( ( item ) => ! activityKeys.has( item.key ) );
 		const activity: TurnActivity = {
 			kind: 'activity',
 			items: activityItems,
+			...( gallery?.update.destinations?.length && {
+				gallery: {
+					destinations: gallery.update.destinations,
+					undone: gallery.undone,
+					failed: gallery.update.failed,
+				},
+			} ),
 			key: `${ start }:activity`,
 			startedAt: ( running ? run.startedAt : null ) ?? getTimestamp( prompt ),
 			endedAt: running ? null : getTimestamp( closed ?? turnEntries[ turnEntries.length - 1 ] ),

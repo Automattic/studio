@@ -889,6 +889,12 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				body: JSON.stringify( { siteId, remoteSite } ),
 			} );
 		},
+		undoGalleryEdit( sessionId, id ) {
+			return api< boolean >( `/sessions/${ encodeURIComponent( sessionId ) }/undo-image`, {
+				method: 'POST',
+				body: JSON.stringify( { id } ),
+			} );
+		},
 		branchSession( sessionId, entryId ) {
 			return api( `/sessions/${ encodeURIComponent( sessionId ) }/branch`, {
 				method: 'POST',

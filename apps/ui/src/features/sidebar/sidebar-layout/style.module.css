@@ -36,10 +36,21 @@
 	display: flex;
 	height: var( --control-size );
 	align-items: center;
+	gap: var( --space-2 );
 	padding-inline: var( --space-1_5 );
 	font-size: var( --text-base );
 	font-weight: var( --font-weight-medium );
 	letter-spacing: -0.025em;
+}
+
+.brand .brandIcon {
+	--preview-frame-shadow: none;
+	width: var( --space-5 );
+	height: var( --space-5 );
+}
+
+[data-color-scheme='light'] .brandIcon {
+	filter: invert( 1 );
 }
 
 .root[data-mac-title-bar]:dir( ltr ) {
@@ -271,17 +282,26 @@
 @media ( prefers-reduced-motion: no-preference ) {
 	.sidebarFlyout {
 		transition:
-			translate var( --motion-duration-overlay ) var( --motion-ease-drawer ),
-			opacity var( --motion-duration-overlay ) var( --motion-ease-drawer );
+			translate var( --motion-duration-quick ) var( --motion-ease-drawer ),
+			opacity var( --motion-duration-overlay ) ease-out;
+	}
+
+	.sidebarFlyout[data-ending-style] {
+		transition-duration: var( --motion-duration-overlay );
+		transition-timing-function: ease-out;
 	}
 
 	.sidebarFlyout:is( [data-starting-style], [data-ending-style] ) {
-		translate: -100% 0;
+		translate: -16% 0;
 	}
 
 	.sidebarFlyout:dir( rtl ):is( [data-starting-style], [data-ending-style] ) {
-		translate: 100% 0;
+		translate: 16% 0;
 	}
+}
+
+.sidebarFlyout[data-instant='true'] {
+	transition: none;
 }
 
 .sidebarEdge {

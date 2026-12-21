@@ -1,5 +1,6 @@
 import './platform';
-import { createBrowserAgent } from '@studio/agent/browser';
+import { createBrowserAgent, undoGalleryEdit } from '@studio/agent/browser';
+import { pendingGalleryChange } from '@studio/agent/protocol/gallery-edit';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import { collectQuestionAnswers } from '@studio/agent/protocol/agent-events';
 import { formatReplyPrompt } from '@studio/agent/protocol/reply-reference';
@@ -31,7 +32,10 @@ import type {
 } from '@studio/agent/protocol/agent-events';
 import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 import type { StudioAiSessionInputPayload } from '@studio/agent/protocol/chat-images';
-import type { StudioUserPromptData } from '@studio/agent/protocol/sessions/entry-types';
+import type {
+	StudioUserPromptData,
+	StudioTurnClosedData,
+} from '@studio/agent/protocol/sessions/entry-types';
 import type { TurnStatus } from '@studio/agent/protocol/sessions/types';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { UserSkill } from '@studio/common/lib/user-skills';
@@ -188,6 +192,41 @@ export class LiveAgentRuns {
 		return true;
 	}
 
+	async undoGalleryEdit( sessionId: string, id: string ): Promise< boolean > {
+		if ( ! this.signIn || [ ...this.runs.values() ].some( ( run ) => run.sessionId === sessionId ) )
+			return false;
+		await this.chats.takeLease( sessionId );
+		try {
+			const chat = await this.chats.read( sessionId );
+			if ( ! chat ) return false;
+			const saved = pendingGalleryChange( chat.entries, id );
+			const selected = resolveActiveSiteFromEntries( chat.entries );
+			const url = selected?.url ?? chat.site?.url;
+			if ( ! saved || ! url || saved.siteId !== ( selected?.remoteSite ?? chat.site?.id ) )
+				return false;
+			const { provider, identifier } = parseRemoteSite( saved.siteId );
+			if ( provider !== 'wpcom' || ! identifier ) return false;
+			const liveSite = await openSite(
+				this.signIn.token,
+				{ id: Number( identifier ), url },
+				this.wpCli
+			);
+			if ( ! liveSite ) return false;
+			try {
+				if (
+					! ( await undoGalleryEdit( { host: this.host, liveSite }, liveSite.path, saved.change ) )
+				)
+					return false;
+				await this.chats.appendCustom( sessionId, 'studio.gallery_undone', { id } );
+				return true;
+			} finally {
+				await liveSite.close();
+			}
+		} finally {
+			await this.chats.releaseLease( sessionId );
+		}
+	}
+
 	async continueSession(
 		sessionId: string,
 		prompt: string,
@@ -271,6 +310,7 @@ export class LiveAgentRuns {
 		let status: TurnStatus = 'success';
 		let errorMessage: string | undefined;
 		let galleryImportFailed = false;
+		let galleryUpdate: StudioTurnClosedData[ 'galleryUpdate' ];
 		try {
 			const selected = resolveActiveSiteFromEntries( chat.entries );
 			const remoteSite = selected?.remoteSite ?? chat.site?.id;
@@ -329,6 +369,9 @@ export class LiveAgentRuns {
 						? {
 								entryId: options.reply.entryId,
 								turnId: options.turnId,
+								onUpdated: ( update ) => {
+									if ( remoteSite ) galleryUpdate = { ...update, siteId: remoteSite };
+								},
 								onImportFailed: () => {
 									galleryImportFailed = true;
 								},
@@ -405,6 +448,7 @@ export class LiveAgentRuns {
 				.appendCustom( sessionId, 'studio.turn_closed', {
 					status,
 					...( galleryImportFailed ? { galleryImportFailed } : {} ),
+					...( galleryUpdate && { galleryUpdate } ),
 					...( status === 'error' && errorMessage ? { errorMessage } : {} ),
 				} )
 				.catch( () => undefined );

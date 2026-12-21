@@ -118,6 +118,38 @@ export function SessionView( props: SessionViewProps ) {
 	);
 }
 
+function ComposerActivity( {
+	label,
+	visible,
+	running,
+	onJump,
+}: {
+	label: string;
+	visible: boolean;
+	running: boolean;
+	onJump?: () => void;
+} ) {
+	return (
+		<IconButton
+			className={ styles.scrollToLatestButton }
+			icon={
+				<>
+					<Spinner aria-hidden="true" className={ styles.jumpSpinner } />
+					{ onJump && <ArrowDownIcon className={ styles.jumpArrow } /> }
+				</>
+			}
+			label={ label }
+			variant="neutral"
+			shape="round"
+			data-running={ running || undefined }
+			data-visible={ visible || undefined }
+			inert={ ! visible || ! onJump }
+			tooltip={ !! onJump }
+			onClick={ onJump }
+		/>
+	);
+}
+
 function SessionViewContent( {
 	messageId,
 	sessionId,
@@ -675,31 +707,31 @@ function SessionViewContent( {
 			: __( 'Working…' )
 		: null;
 	const activity = gallery ? (
-		<span className={ styles.scrollToLatestWrap } role="status">
-			{ galleryStatus && (
-				<span className={ styles.galleryActivity } data-gallery-activity>
-					{ ! waitingForAnswer && <Spinner aria-hidden="true" /> }
-					{ galleryStatus }
-				</span>
+		<span
+			className={ styles.scrollToLatestWrap }
+			role="status"
+			data-gallery-activity={ galleryStatus ? '' : undefined }
+		>
+			{ waitingForAnswer && ! isInterrupting ? (
+				<span className={ styles.galleryPrompt }>{ galleryStatus }</span>
+			) : (
+				<>
+					<VisuallyHidden>{ galleryStatus }</VisuallyHidden>
+					<ComposerActivity
+						label={ galleryStatus ?? '' }
+						visible={ !! galleryStatus }
+						running={ !! galleryStatus }
+					/>
+				</>
 			) }
 		</span>
 	) : (
 		<span className={ styles.scrollToLatestWrap }>
-			<IconButton
-				className={ styles.scrollToLatestButton }
-				icon={
-					<>
-						<Spinner aria-hidden="true" className={ styles.jumpSpinner } />
-						<ArrowDownIcon className={ styles.jumpArrow } />
-					</>
-				}
+			<ComposerActivity
 				label={ waitingForAnswer ? __( 'Jump to pending decision' ) : __( 'Jump to latest' ) }
-				variant="neutral"
-				shape="round"
-				data-running={ isRunning || undefined }
-				data-visible={ isScrolledAway || undefined }
-				inert={ ! isScrolledAway }
-				onClick={ scrollToLatest }
+				visible={ isScrolledAway }
+				running={ isRunning }
+				onJump={ scrollToLatest }
 			/>
 		</span>
 	);

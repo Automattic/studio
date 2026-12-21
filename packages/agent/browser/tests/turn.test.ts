@@ -126,7 +126,7 @@ it( 'runs a turn on the site’s server and records it in the entries the Node r
 	] );
 } );
 
-it.each( [ 'edit', 'import failure', 'question', 'cancel', 'invalid' ] )(
+it.each( [ 'edit', 'variation', 'import failure', 'question', 'cancel', 'invalid' ] )(
 	'handles a selected gallery photo on a live site (%s)',
 	async ( scenario ) => {
 		const live = createDiskLiveSite( root );
@@ -141,6 +141,7 @@ it.each( [ 'edit', 'import failure', 'question', 'cancel', 'invalid' ] )(
 		const crop = { ...source, id: 'drawing', annotationCapture: true, dataBase64: 'YQ==', size: 1 };
 		const png =
 			'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+		const onUpdated = vi.fn();
 		const onImportFailed = vi.fn();
 		const showArtifact = vi.fn();
 		const imported: string[] = [];
@@ -158,13 +159,33 @@ it.each( [ 'edit', 'import failure', 'question', 'cancel', 'invalid' ] )(
 					scenario === 'import failure' && imported.length === 2
 						? '[{"error":"Upload failed."}]'
 						: '[{"id":6,"url":"https://example.com/rose.jpg"}]';
+			} else if ( args[ 1 ].includes( '_studio_image_edit_' ) ) {
+				stdout = JSON.stringify( {
+					destinations: [
+						{
+							id: '3bab4ca3-cb1c-4262-97cd-5258a89674e5',
+							kind: 'page',
+							title: 'Home',
+							url: 'https://example.com/',
+						},
+					],
+					failed: false,
+				} );
 			} else if ( args[ 1 ].includes( 'wp_getimagesize' ) ) {
 				stdout =
-					scenario === 'question' ? 'absent' : scenario === 'invalid' ? 'invalid' : 'image/png';
+					scenario === 'variation'
+						? 'variation:image/png'
+						: scenario === 'question'
+						? 'absent'
+						: scenario === 'invalid'
+						? 'invalid'
+						: 'image/png';
 			} else if ( args[ 1 ] === 'edit' ) {
 				const [ file ] = await live.files.list( live.drafts );
 				await live.files.write(
-					live.drafts + '/' + file.replace( /\.jpeg$/, '-edited.png' ),
+					live.drafts +
+						'/' +
+						file.replace( /\.jpeg$/, scenario === 'variation' ? '-variation.png' : '-edited.png' ),
 					Buffer.from( png, 'base64' )
 				);
 				if ( scenario === 'cancel' ) turn.interrupt();
@@ -190,7 +211,7 @@ it.each( [ 'edit', 'import failure', 'question', 'cancel', 'invalid' ] )(
 			false,
 			[ crop, source ],
 			live,
-			{ entryId, turnId: 'turn', onImportFailed },
+			{ entryId, turnId: 'turn', onImportFailed, onUpdated },
 			showArtifact
 		);
 		if ( scenario === 'invalid' )
@@ -200,7 +221,27 @@ it.each( [ 'edit', 'import failure', 'question', 'cancel', 'invalid' ] )(
 		expect( prompt ).toContain( 'Image 2: attachment ID 6' );
 		expect( await live.files.list( live.drafts ) ).toEqual( [] );
 		expect( onImportFailed ).toHaveBeenCalledTimes( scenario === 'import failure' ? 1 : 0 );
-		if ( scenario === 'edit' || scenario === 'import failure' ) {
+		if ( scenario === 'edit' ) {
+			expect( onUpdated ).toHaveBeenCalledWith(
+				expect.objectContaining( {
+					count: 1,
+					destinations: [
+						{
+							id: '3bab4ca3-cb1c-4262-97cd-5258a89674e5',
+							attachmentId: 6,
+							kind: 'page',
+							title: 'Home',
+							url: 'https://example.com/',
+						},
+					],
+				} )
+			);
+		} else if ( scenario === 'variation' ) {
+			expect( onUpdated ).toHaveBeenCalledWith( { count: 0 } );
+		} else {
+			expect( onUpdated ).not.toHaveBeenCalled();
+		}
+		if ( scenario === 'edit' || scenario === 'variation' || scenario === 'import failure' ) {
 			expect( imported ).toEqual( [ source.dataBase64, png ] );
 			expect( showArtifact.mock.calls[ 0 ][ 0 ].widgets[ 0 ].widgetProps ).toMatchObject( {
 				galleryParent: entryId,

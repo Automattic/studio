@@ -31,6 +31,8 @@ import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type { UserSkill } from '@studio/common/lib/user-skills';
 import type { AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/providers';
 
+export { undoGalleryEdit } from '@studio/agent/core/gallery-references';
+
 const TURN_CONTEXT_TYPE = 'studio.turn_context';
 const EMPTY_STOP_CONTINUE_TYPE = 'studio.empty_stop_continue';
 const NO_ACTIVE_SITE = '<studio-context>\nNo site is active.\n</studio-context>';

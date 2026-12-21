@@ -234,6 +234,7 @@ const api: IpcApi = {
 	listAiSessionQueues: () => ipcRendererInvoke( 'listAiSessionQueues' ),
 	saveAiSessionQueue: ( sessionId, queue ) =>
 		ipcRendererInvoke( 'saveAiSessionQueue', sessionId, queue ),
+	undoGalleryEdit: ( sessionId, id ) => ipcRendererInvoke( 'undoGalleryEdit', sessionId, id ),
 	branchAiSession: ( sessionId, entryId ) =>
 		ipcRendererInvoke( 'branchAiSession', sessionId, entryId ),
 	createAiSession: ( siteId, remoteSite ) =>

@@ -156,6 +156,7 @@ export function createLiveBackend(
 			runs.createSession( site ),
 		updateSessionMetadata: ( sessionId: string, patch: AiSessionMetadata ) =>
 			chats.updateMetadata( sessionId, patch ),
+		undoGalleryEdit: ( sessionId: string, id: string ) => runs.undoGalleryEdit( sessionId, id ),
 		continueSession: (
 			sessionId: string,
 			prompt: string,

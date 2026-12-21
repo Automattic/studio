@@ -1,6 +1,7 @@
 ---
 title: "Bauhaus"
 description: "Primary colors, elementary shapes, and functional type: the page is composed of circles, triangles, and bars in red, yellow, and blue on white and black, with a geometric sans and an asymmetric grid. The shapes are the ornament and each one does a job — a red disc behind a number, a yellow bar under a headline, a blue triangle pointing at the call to action."
+ground: "light"
 ---
 Palette: white `#ffffff`, black `#141414`, red `#d7261e`, yellow `#f2c318`, blue `#1d4e9e`; flat fields at full strength, one primary dominant per section.
 Type: one geometric sans (Jost, League Spartan, or Josefin Sans — Futura-class) for everything; headlines at `clamp(2.5rem, 8vw, 7rem)`, weight 700, often lowercase; body 1rem/1.5; large numerals used as graphic elements.

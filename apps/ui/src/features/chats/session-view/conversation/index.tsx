@@ -29,6 +29,7 @@ import { getSubmittedInputIds } from '@/data/agent-runs/store';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { GalleryEditActivity, GalleryEditStatus } from './image-gallery/edit-status';
 import { ImageGallery } from './image-gallery';
 import { AgentQuestionBatch } from '@/features/chats/session-view/conversation/agent-question';
 import { ConfirmationCard } from '@/features/chats/session-view/conversation/confirmation-card';
@@ -554,17 +555,36 @@ export const Conversation = memo( function Conversation( {
 								onStartChat={ onStartChat }
 							/>
 						);
-					case 'activity':
-						return (
-							<TurnActivityLine
+					case 'activity': {
+						const props = {
+							activity: item,
+							revealMessage,
+							waitingOnUser: item.status === 'running' && pendingQuestions.size > 0,
+							progressMessage: item.status === 'running' ? progressMessage : null,
+							renderItems: renderRows,
+							lastMessageKey,
+							itemsClassName: styles.activityItems,
+						};
+						return item.gallery ? (
+							<GalleryEditActivity
 								key={ item.key }
-								activity={ item }
-								revealMessage={ revealMessage }
-								waitingOnUser={ item.status === 'running' && pendingQuestions.size > 0 }
-								progressMessage={ item.status === 'running' ? progressMessage : null }
-								renderItems={ renderRows }
-								lastMessageKey={ lastMessageKey }
-								itemsClassName={ styles.activityItems }
+								{ ...props }
+								gallery={ item.gallery }
+								sessionId={ data.summary.id }
+								disabled={ isRunning }
+							/>
+						) : (
+							<TurnActivityLine key={ item.key } { ...props } />
+						);
+					}
+					case 'gallery-update':
+						return (
+							<GalleryEditStatus
+								key={ item.update.change?.id ?? item.key }
+								sessionId={ data.summary.id }
+								update={ item.update }
+								undone={ item.undone.length > 0 }
+								disabled={ isRunning }
 							/>
 						);
 					case 'error-marker':
@@ -614,7 +634,7 @@ export const Conversation = memo( function Conversation( {
 		if ( item.kind === 'activity' ) {
 			// Measure idle time from the end of a run, even if it took a long time.
 			lastActivity = item.endedAt ?? lastActivity;
-			if ( ! item.items.length && ! hasStandaloneStatus( item.status ) ) continue;
+			if ( ! item.gallery && ! item.items.length && ! hasStandaloneStatus( item.status ) ) continue;
 		} else if (
 			( item.kind === 'user-text' || item.kind === 'assistant-text' ) &&
 			item.timestamp != null
@@ -641,6 +661,7 @@ export const Conversation = memo( function Conversation( {
 			<div
 				ref={ measureConversation }
 				className={ styles.root }
+				data-compact-actions={ compactActions || undefined }
 				data-session-id={ data.summary.id }
 			>
 				{ groups.map( ( group ) => (

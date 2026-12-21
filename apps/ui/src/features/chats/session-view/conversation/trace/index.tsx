@@ -151,6 +151,7 @@ export function StartingActivity( { label }: { label: string } ) {
 
 export const TurnActivityLine = memo( function TurnActivityLine( {
 	activity: { startedAt, endedAt, status, items },
+	result,
 	waitingOnUser,
 	progressMessage,
 	renderItems,
@@ -159,6 +160,7 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 	revealMessage,
 }: {
 	activity: TurnActivity;
+	result?: { label: string; details: ReactNode };
 	revealMessage?: { entryId: string; request: number };
 	waitingOnUser: boolean;
 	progressMessage: string | null;
@@ -176,6 +178,7 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 	const panelId = useId();
 	const sections: Array< { key: string; items: TurnActivity[ 'items' ]; persistent: boolean } > =
 		[];
+	if ( result ) sections.push( { key: 'result', items: [], persistent: false } );
 	for ( const item of items ) {
 		const previous = sections[ sections.length - 1 ];
 		const persistent = !! isPersistentItem( item );
@@ -256,8 +259,17 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 			className={ styles.activityHeading }
 			status={ status === 'error' ? 'error' : undefined }
 		>
-			<TraceTitle className={ clsx( running && ! waitingOnUser && 'studio-shimmer' ) }>
-				{ working && hasProgress ? progressMessage : label }
+			<TraceTitle
+				className={ clsx(
+					result && styles.resultLabel,
+					running && ! waitingOnUser && 'studio-shimmer'
+				) }
+			>
+				{ status === 'success' && result
+					? result.label
+					: working && hasProgress
+					? progressMessage
+					: label }
 			</TraceTitle>
 		</TraceLine>
 	);
@@ -279,6 +291,7 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 				const previous = visibleItems[ visibleItems.indexOf( item ) - 1 ];
 				const content = renderItems && (
 					<div className={ itemsClassName } data-persistent={ section.persistent || undefined }>
+						{ index === 0 && result?.details }
 						{ renderItems( section.items, lastMessageKey, visibleItems ) }
 					</div>
 				);

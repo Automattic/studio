@@ -1,6 +1,7 @@
 ---
 title: "Coastal"
 description: "Breezy and bright: a white ground with large fields of sea blue and sea-glass green, navy text, a clean humanist sans, generous air, gentle rounded corners, thin line icons, and sunlit photography of water, sky, and shore. Fresh rather than sweet, calm rather than corporate. For travel, spas, marinas, seaside restaurants and rentals, swimwear, and airlines."
+ground: "light"
 ---
 Palette: white `#ffffff`, sea blue `#2a7fb8` for one or two full section fields and the primary button, powder `#dbeaf5` as a light field for cards and alternate sections, sea glass `#d7efe6` for a single fresh section, navy `#12314f` for headlines and text, one small accent (coral `#ef7d5c`) for a highlight or a tag; the page is mostly white and powder, with sea blue as the strong note.
 Type: a clean humanist sans (Figtree, Hanken Grotesk, or Mulish) at 600 for headlines at `clamp(2.25rem, 5.5vw, 4.5rem)` with `letter-spacing: -0.02em` and `line-height: 1.1`; body at 1.0625rem/1.65.

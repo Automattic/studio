@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLI_CLIENT } from '@studio/agent/core/clients';
+import { APP_CLIENT, CLI_CLIENT } from '@studio/agent/core/clients';
 import { loadSkills } from '@studio/agent/core/skills';
 import { buildSystemPrompt } from '@studio/agent/core/system-prompt';
 import { resolveStudioTools, type StudioToolsOptions } from '@studio/agent/node/tools';
@@ -81,6 +81,10 @@ describe( 'buildSystemPrompt', () => {
 			'generate content for these sites. You are replying in WordPress Studio CLI.'
 		);
 		expect( buildSystemPrompt() ).not.toContain( 'You are replying in' );
+	} );
+
+	it( 'describes the app as the app, not the CLI', () => {
+		expect( buildSystemPrompt( { client: APP_CLIENT } ) ).not.toContain( 'The CLI' );
 	} );
 
 	it( 'appends the user global instructions when set', () => {

@@ -174,7 +174,7 @@ const buildExternalIntro = (
 
 const WORKING_CADENCE = `## Working cadence
 
-- One file per turn: a single \`Write\`, or a single \`Edit\` call (read-only calls, such as \`wp_cli\` queries, may be combined). Short prose between tools — no long design-plan essays. The CLI only renders complete assistant messages, so a turn that batches several files or emits >~200 lines spins silently for minutes and can hit gateway timeouts.`;
+- One file per turn: a single \`Write\`, or a single \`Edit\` call (read-only calls, such as \`wp_cli\` queries, may be combined). Short prose between tools — no long design-plan essays. A tool call shows only once it is complete, so a turn that batches several files or emits >~200 lines looks stalled for minutes and can hit gateway timeouts.`;
 
 const SKILL_ROUTING = `## Skill routing
 

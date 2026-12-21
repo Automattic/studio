@@ -1,5 +1,5 @@
 import { isRetryableAssistantError } from '@earendil-works/pi-ai';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { wpcomAi } from '..';
 import { NotConnectedError } from '../../../errors';
 import type { AiConnection } from '../../../types';
@@ -64,6 +64,42 @@ describe( 'wpcom ai', () => {
 				baseUrl: 'https://public-api.wordpress.com/wpcom/v2/ai-api-proxy',
 				headers: { Authorization: 'Bearer wpcom-token' },
 			},
+		} );
+	} );
+
+	describe( 'WPCOM_AI_LANES', () => {
+		afterEach( () => {
+			vi.unstubAllEnvs();
+		} );
+
+		it( 'sends balanced and strong to the lanes it names, over Messages', async () => {
+			vi.stubEnv( 'WPCOM_AI_LANES', 'balanced:balanced-3, strong:strong-3' );
+
+			for ( const [ tier, lane ] of [
+				[ 'balanced', 'balanced-3' ],
+				[ 'strong', 'strong-3' ],
+			] as const ) {
+				const connection = await connect( tier );
+				expect( connection ).toMatchObject( {
+					requestModelId: lane,
+					model: {
+						id: tier,
+						api: 'anthropic-messages',
+						baseUrl: 'https://public-api.wordpress.com/wpcom/v2/ai-api-proxy',
+						headers: { Authorization: 'Bearer wpcom-token' },
+					},
+				} );
+			}
+		} );
+
+		it( 'ignores lanes it does not know and leaves tiers it does not name alone', async () => {
+			vi.stubEnv( 'WPCOM_AI_LANES', 'balanced:balanced-9' );
+
+			expect( await connect( 'balanced' ) ).toMatchObject( {
+				requestModelId: 'balanced-2',
+				model: { api: 'openai-responses' },
+			} );
+			expect( ( await connect( 'strong' ) ).requestModelId ).toBe( 'strong-2' );
 		} );
 	} );
 

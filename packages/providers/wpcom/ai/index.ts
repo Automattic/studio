@@ -44,6 +44,27 @@ const TIERS: Record< string, Tier > = {
 	strong: { api: 'anthropic-messages', reasoning: false, requestModelId: 'strong-2' },
 };
 
+// Proxy lanes a tier can be pointed at for a benchmark run, with the API each
+// one's upstream speaks. No tier sends them by default.
+const BENCH_LANES: Record< string, Tier > = {
+	'balanced-3': { api: 'anthropic-messages', reasoning: false, requestModelId: 'balanced-3' },
+	'strong-3': { api: 'anthropic-messages', reasoning: false, requestModelId: 'strong-3' },
+};
+
+// `WPCOM_AI_LANES=balanced:balanced-3,strong:strong-3` sends those tiers to
+// the named lanes instead. A lane not listed here is ignored.
+function getTier( modelId: string ): Tier | undefined {
+	const tier = TIERS[ modelId ];
+	const lanes = globalThis.process?.env.WPCOM_AI_LANES?.split( ',' ) ?? [];
+	for ( const entry of lanes ) {
+		const [ name, lane ] = entry.split( ':' ).map( ( part ) => part.trim() );
+		if ( tier && name === modelId && BENCH_LANES[ lane ] ) {
+			return BENCH_LANES[ lane ];
+		}
+	}
+	return tier;
+}
+
 // The proxy reports the account's monthly cost cap as a 429 carrying
 // `cost_cap_exceeded`. pi treats a bare 429 as a transient throttle and
 // retries; "Monthly usage limit reached" is the phrase it classifies as a
@@ -80,7 +101,7 @@ export const wpcomAi: NonNullable< ProviderServices< WpcomConfig >[ 'ai' ] > = {
 			throw new NotConnectedError( 'Log in to WordPress.com to use its models.' );
 		}
 		const model: AiModel | undefined = WPCOM_AI_MODELS.find( ( { id } ) => id === modelId );
-		const tier = TIERS[ modelId ];
+		const tier = getTier( modelId );
 		if ( ! model || ! tier ) {
 			throw new Error( `WordPress.com does not serve ${ modelId }` );
 		}

@@ -157,8 +157,12 @@ describe( 'Live preview links', () => {
 		expect( frame ).toHaveAttribute( 'data-centered' );
 		const dots = frame?.querySelector( 'canvas' );
 		expect( dots ).toBeVisible();
+		const link = screen.getByRole( 'link', { name: 'Powered by WordPress.com' } );
+		expect( link ).toHaveAttribute( 'href', 'https://wordpress.com/' );
+		expect( link ).toHaveAttribute( 'target', '_blank' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 		expect( await screen.findByText( 'Working' ) ).toBeVisible();
+		expect( link ).not.toBeInTheDocument();
 		await waitFor( () => expect( dots ).not.toBeInTheDocument() );
 		expect( frame ).not.toHaveAttribute( 'data-centered' );
 		expect( frame ).toContainElement( input );

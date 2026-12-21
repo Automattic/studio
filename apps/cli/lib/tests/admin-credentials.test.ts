@@ -86,6 +86,110 @@ describe( 'admin credentials', () => {
 			await expect(
 				requestSetAdminCredentials( { port: 8881, adminUsername: 'bad name' } )
 			).rejects.toThrow( 'Invalid username' );
+			expect( fetchMock ).toHaveBeenCalledTimes( 1 );
+		} );
+
+		describe( 'network errors', () => {
+			const config = { port: 8881, adminUsername: 'site-owner' };
+
+			function fetchFailed( cause?: unknown ) {
+				return Object.assign( new TypeError( 'fetch failed' ), { cause } );
+			}
+
+			function errnoError( code: string, message: string ) {
+				return Object.assign( new Error( message ), { code } );
+			}
+
+			// The request reads the admin API secret from disk, so keep real I/O callbacks
+			// running and fast-forward only the retry delays until the request settles.
+			async function settle( promise: Promise< unknown > ) {
+				let settled = false;
+				promise.then(
+					() => ( settled = true ),
+					() => ( settled = true )
+				);
+				for ( let i = 0; i < 100 && ! settled; i++ ) {
+					await new Promise( ( resolve ) => setImmediate( resolve ) );
+					await vi.advanceTimersByTimeAsync( 250 );
+				}
+			}
+
+			beforeEach( () => {
+				vi.useFakeTimers( { toFake: [ 'setTimeout', 'clearTimeout' ] } );
+			} );
+
+			afterEach( () => {
+				vi.useRealTimers();
+			} );
+
+			it( 'retries after a network error', async () => {
+				fetchMock
+					.mockRejectedValueOnce( fetchFailed() )
+					.mockResolvedValueOnce( new Response( '{}', { status: 200 } ) );
+
+				const result = requestSetAdminCredentials( config );
+				await settle( result );
+
+				await expect( result ).resolves.toBeUndefined();
+				expect( fetchMock ).toHaveBeenCalledTimes( 2 );
+			} );
+
+			it( 'gives up after three attempts and reports the cause', async () => {
+				const error = fetchFailed( errnoError( 'ECONNRESET', 'read ECONNRESET' ) );
+				fetchMock.mockRejectedValue( error );
+
+				const result = requestSetAdminCredentials( config );
+				const assertion = expect( result ).rejects.toMatchObject( {
+					message: 'fetch failed (ECONNRESET: read ECONNRESET)',
+					cause: error,
+				} );
+				await settle( result );
+				await assertion;
+				expect( fetchMock ).toHaveBeenCalledTimes( 3 );
+			} );
+
+			it( 'lists the codes of an aggregate cause', async () => {
+				const aggregate = Object.assign( new Error( '' ), {
+					errors: [
+						errnoError( 'ECONNREFUSED', 'connect ECONNREFUSED ::1:8881' ),
+						errnoError( 'ETIMEDOUT', 'connect ETIMEDOUT 127.0.0.1:8881' ),
+					],
+				} );
+				fetchMock.mockRejectedValue( fetchFailed( aggregate ) );
+
+				const result = requestSetAdminCredentials( config );
+				const assertion = expect( result ).rejects.toThrow(
+					'fetch failed (ECONNREFUSED, ETIMEDOUT)'
+				);
+				await settle( result );
+				await assertion;
+			} );
+
+			it( 'does not retry once the signal is aborted', async () => {
+				const controller = new AbortController();
+				const error = fetchFailed();
+				fetchMock.mockImplementation( async () => {
+					controller.abort();
+					throw error;
+				} );
+
+				await expect( requestSetAdminCredentials( config, controller.signal ) ).rejects.toBe(
+					error
+				);
+				expect( fetchMock ).toHaveBeenCalledTimes( 1 );
+			} );
+
+			it( 'stops waiting to retry when the signal aborts', async () => {
+				const controller = new AbortController();
+				fetchMock.mockRejectedValue( fetchFailed() );
+
+				const result = requestSetAdminCredentials( config, controller.signal );
+				const assertion = expect( result ).rejects.toBeDefined();
+				await vi.advanceTimersByTimeAsync( 100 );
+				controller.abort();
+				await assertion;
+				expect( fetchMock ).toHaveBeenCalledTimes( 1 );
+			} );
 		} );
 	} );
 } );

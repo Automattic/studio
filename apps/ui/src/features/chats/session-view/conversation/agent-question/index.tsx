@@ -23,51 +23,55 @@ const replyProgress = createStoredMap< Record< string, string > | 'skipped' >(
 	'studio-ui-question-progress:'
 );
 
+export interface QuestionReply {
+	text: string;
+	recommendedAnswers?: number[];
+}
+
+function answerLabel( item: AgentQuestionRenderItem, value: string, recommended = false ) {
+	if ( ! value || value === SKIPPED_QUESTION ) return __( 'Skipped' );
+	const first = item.options[ 0 ]?.label;
+	const used = item.endsTurn
+		? ( item.usedRecommendation || recommended ) && value === first
+		: value === USE_RECOMMENDATION;
+	return item.recommendationId && first && used
+		? sprintf(
+				// translators: %s is the option selected by skipping the question.
+				__( '%s (Used recommendation)' ),
+				first
+		  )
+		: value;
+}
+
 function AnswerSummary( {
 	questions,
 	answers,
+	recommendedAnswers,
 	joinedAbove,
 	joinedBelow,
 }: {
 	questions: AgentQuestionRenderItem[];
 	answers: Record< string, string >;
+	recommendedAnswers?: number[];
 } & Joined ) {
 	if ( ! questions.length ) return null;
 	return (
 		<div className={ styles.summary } { ...joinedAttributes( { joinedAbove, joinedBelow } ) }>
 			<dl>
-				{ questions.map(
-					( {
-						key,
-						question,
-						entryId,
-						answerEntryId,
-						options,
-						recommendationId,
-						usedRecommendation,
-					} ) => {
-						const answer = answers[ question ];
-						const recommended =
-							recommendationId && ( usedRecommendation || answer === USE_RECOMMENDATION );
-						const value = recommended
-							? sprintf(
-									// translators: %s is the option selected by skipping the question.
-									__( '%s (Used recommendation)' ),
-									options[ 0 ].label
-							  )
-							: answer;
-						return (
-							<div key={ key } data-message-id={ entryId }>
-								<dt>
-									<InlineMarkdown>{ question }</InlineMarkdown>
-								</dt>
-								<dd data-message-id={ answerEntryId }>
-									{ ! value || value === SKIPPED_QUESTION ? __( 'Skipped' ) : value }
-								</dd>
-							</div>
-						);
-					}
-				) }
+				{ questions.map( ( item, index ) => (
+					<div key={ item.key } data-message-id={ item.entryId }>
+						<dt>
+							<InlineMarkdown>{ item.question }</InlineMarkdown>
+						</dt>
+						<dd data-message-id={ item.answerEntryId }>
+							{ answerLabel(
+								item,
+								answers[ item.question ],
+								recommendedAnswers?.includes( index )
+							) }
+						</dd>
+					</div>
+				) ) }
 			</dl>
 		</div>
 	);
@@ -108,7 +112,7 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 		action: 'draft' | 'send',
 		recommendedAnswers?: number[]
 	) => void;
-	questionReplies: ReadonlyMap< string, string >;
+	questionReplies: ReadonlyMap< string, QuestionReply >;
 } & Joined ) {
 	const [ drafts, setDrafts ] = useState< Record< string, string[] > >( {} );
 	const [ first ] = questions;
@@ -117,21 +121,22 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	const [ progress, setProgress ] = useState( () =>
 		progressKey ? replyProgress.get( progressKey ) : undefined
 	);
-	const [ submitted, setSubmitted ] = useState< Record< string, string > >();
-	const pendingReply = batchEntryId && questionReplies.get( batchEntryId );
-	const queued =
-		pendingReply && questions.length > 1
-			? readQuestionAnswers( questions, pendingReply )
-			: undefined;
+	const [ submitted, setSubmitted ] = useState< QuestionReply >();
+	const pendingReply = batchEntryId ? questionReplies.get( batchEntryId ) : undefined;
 	// Once the reply reaches the queue or the transcript, edits and removals there win.
 	if ( submitted && ( pendingReply || first.answerEntryId ) ) setSubmitted( undefined );
+	const batchReply = pendingReply ?? submitted;
+	const queued =
+		batchReply && questions.length > 1
+			? readQuestionAnswers( questions, batchReply.text )
+			: undefined;
 	const answers: Record< string, string > = {};
 	for ( const q of questions ) {
 		const value = batchEntryId
 			? queued?.[ q.question ] ??
-			  ( q.entryId ? questionReplies.get( q.entryId ) : undefined ) ??
+			  ( q.entryId ? questionReplies.get( q.entryId )?.text : undefined ) ??
 			  q.pickedLabel ??
-			  submitted?.[ q.question ] ??
+			  ( q === first ? submitted?.text : undefined ) ??
 			  ( progress === 'skipped' ? SKIPPED_QUESTION : progress?.[ q.question ] )
 			: pendingAnswers[ q.question ] ?? q.pickedLabel;
 		if ( value ) answers[ q.question ] = value;
@@ -150,14 +155,7 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 			if ( batchEntryId && progressKey && onQuestionReply ) {
 				if ( useRecommendations ) {
 					const { text, recommendedAnswers } = recommendedResponse( questions, values );
-					setSubmitted(
-						Object.fromEntries(
-							questions.map( ( { question } ) => [
-								question,
-								values[ question ] || USE_RECOMMENDATION,
-							] )
-						)
-					);
+					setSubmitted( { text, recommendedAnswers } );
 					onQuestionReply( batchEntryId, first.question, text, 'send', recommendedAnswers );
 					return;
 				}
@@ -172,7 +170,7 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 					return;
 				}
 				const message = questions.length > 1 ? formatQuestionAnswers( picked ) : picked[ 0 ].answer;
-				setSubmitted( values );
+				setSubmitted( { text: message } );
 				onQuestionReply( batchEntryId, first.question, message, 'send' );
 				return;
 			}
@@ -211,6 +209,7 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 			<AnswerSummary
 				questions={ questions }
 				answers={ answers }
+				recommendedAnswers={ batchReply?.recommendedAnswers }
 				joinedAbove={ joinedAbove }
 				joinedBelow={ joinedBelow }
 			/>
@@ -224,7 +223,7 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 				const unanswered =
 					! saved || saved === SKIPPED_QUESTION || saved === STOPPED_WITHOUT_ANSWER;
 				const reply =
-					entryId && ! question.answeredInChat ? questionReplies.get( entryId ) : undefined;
+					entryId && ! question.answeredInChat ? questionReplies.get( entryId )?.text : undefined;
 				const showOptions =
 					!! onQuestionReply &&
 					unanswered &&

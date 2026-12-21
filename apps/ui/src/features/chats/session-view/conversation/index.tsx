@@ -26,7 +26,10 @@ import { getSubmittedInputIds } from '@/data/agent-runs/store';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { ImageGallery } from './image-gallery';
-import { AgentQuestionBatch } from '@/features/chats/session-view/conversation/agent-question';
+import {
+	AgentQuestionBatch,
+	type QuestionReply,
+} from '@/features/chats/session-view/conversation/agent-question';
 import { ConfirmationCard } from '@/features/chats/session-view/conversation/confirmation-card';
 import { canJoinBubbles } from '@/features/chats/session-view/conversation/joined';
 import { NewChatOfferCard } from '@/features/chats/session-view/conversation/new-chat-offer';
@@ -355,22 +358,26 @@ export const Conversation = memo( function Conversation( {
 	const locale = useUserLocale();
 	const showSendingPrompt = sendingPrompt && ! submitted?.has( sendingPrompt.id );
 	const pendingReplies = useMemo( () => {
-		const replies = new Map< string, string >();
-		if ( sendingPrompt?.reply?.sessionId === data.summary.id ) {
-			replies.set( sendingPrompt.reply.entryId, sendingPrompt.prompt );
-		}
-		for ( const { reply, prompt } of queuedPrompts ?? [] ) {
-			if ( reply?.sessionId === data.summary.id ) replies.set( reply.entryId, prompt );
+		const replies = new Map< string, QuestionReply >();
+		for ( const item of [ sendingPrompt, ...( queuedPrompts ?? [] ) ] ) {
+			if ( item?.reply?.sessionId !== data.summary.id ) continue;
+			replies.set( item.reply.entryId, {
+				text: item.prompt,
+				recommendedAnswers: item.reply.recommendedAnswers,
+			} );
 		}
 		return replies;
 	}, [ data.summary.id, queuedPrompts, sendingPrompt ] );
 	const questionReplies = useMemo( () => {
-		const answers = new Map< string, string >();
+		const answers = new Map< string, QuestionReply >();
 		for ( const entry of baseEntries ) {
 			if ( ! isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) continue;
 			const reply = entry.data?.reply;
 			if ( reply?.sessionId === data.summary.id && entry.data?.text ) {
-				answers.set( reply.entryId, entry.data.text );
+				answers.set( reply.entryId, {
+					text: entry.data.text,
+					recommendedAnswers: reply.recommendedAnswers,
+				} );
 			}
 		}
 		return new Map( [ ...answers, ...pendingReplies ] );

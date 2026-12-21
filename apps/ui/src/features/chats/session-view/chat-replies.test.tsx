@@ -309,6 +309,25 @@ it( 'leaves the first choice unselected and uses it for the unanswered part of a
 	] );
 } );
 
+it( 'distinguishes a first choice from a recommendation while the reply is queued', async () => {
+	const { connector, summary } = await askWithRecommendations( { timer: false } );
+	act( () =>
+		connector.emit( 'onAgentEvent', {
+			sessionId: summary.id,
+			runId: 'busy',
+			event: { type: 'run.started', timestamp: new Date().toISOString() },
+		} )
+	);
+	fireEvent.click( screen.getByRole( 'radio', { name: 'Coral (Recommended)' } ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Skip' } ) );
+	await advance( 100 );
+	expect( screen.getByRole( 'button', { name: 'Edit queued message' } ) ).toBeInTheDocument();
+	expect( screen.getAllByRole( 'definition' ).map( ( item ) => item.textContent ) ).toEqual( [
+		'Coral',
+		'Sans (Used recommendation)',
+	] );
+} );
+
 it( 'keeps a typed inline answer when using the remaining recommendation', async () => {
 	const { connector } = await askWithRecommendations();
 	const field = screen.getByRole( 'textbox', { name: 'Something else' } );

@@ -766,7 +766,18 @@ export async function runCommand( options: {
 				: undefined;
 		if ( photo ) enrichedPrompt += '\n\n' + photo.context;
 		const releaseSession = holdAiSession( sessionId );
+		let galleryImportFailed = false;
 		const agentQuery = agent.runTurn( {
+			liveGalleryEdit:
+				remoteSite && ! siteAgent && reply?.sessionId === sessionId
+					? {
+							entryId: reply.entryId,
+							turnId: tracksProps.turn_id,
+							onImportFailed: () => {
+								galleryImportFailed = true;
+							},
+					  }
+					: undefined,
 			prompt: enrichedPrompt,
 			images,
 			ai,
@@ -887,7 +898,6 @@ export async function runCommand( options: {
 			await consumeAgentTurnResult;
 		} finally {
 			ui.onSteer = null;
-			let galleryImportFailed = false;
 			try {
 				galleryImportFailed =
 					( await photo?.finish( turnState.status === 'success', site?.path ) ) === 'import-failed';

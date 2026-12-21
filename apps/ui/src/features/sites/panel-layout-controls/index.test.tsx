@@ -49,10 +49,21 @@ it.each( [ true, false ] )(
 			expect( !! screen.queryByRole( 'toolbar', { name: 'Preview browser controls' } ) ).toBe(
 				value !== 'chat' && running
 			);
-			if ( ! running && value !== 'panel' )
+			if ( ! running ) {
+				const preview = await screen.findByRole( 'button', {
+					name: value === 'chat' ? 'Start from preview' : 'Start site B',
+				} );
+				if ( value === 'chat' ) {
+					expect( await screen.findByRole( 'img', { name: 'Saved site preview' } ) ).toBeVisible();
+				} else {
+					expect( preview.querySelector( 'img' ) ).not.toBeInTheDocument();
+				}
 				expect(
-					await screen.findAllByRole( 'button', { name: 'Start from preview' } )
-				).toHaveLength( 1 );
+					screen.queryByRole( 'button', {
+						name: value === 'chat' ? 'Start site B' : 'Start from preview',
+					} )
+				).not.toBeInTheDocument();
+			}
 		}
 		await chooseLayout( 'Split view' );
 		expect( trigger ).toHaveAttribute( 'data-workspace-layout', 'split' );
@@ -187,6 +198,47 @@ it( 'returns to chat using the panel controls while preserving the page and draf
 	expect( connector.stopSite ).not.toHaveBeenCalled();
 } );
 
+it( 'restores the sidebar immediately on panel close even if hidden before opening', async () => {
+	const connector = createFakeConnector( { sites: [ makeSite( { id: 'one', running: false } ) ] } );
+	renderApp( { connector, path: '/sites/one/new' } );
+	const sidebar = () => screen.queryByRole( 'separator', { name: 'Resize sidebar' } );
+	const showPanel = await screen.findByRole( 'button', { name: 'Show panel' } );
+	expect( sidebar() ).toBeVisible();
+	fireEvent.click( showPanel );
+	expect( sidebar() ).not.toBeInTheDocument();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Hide panel' } ) );
+	expect( sidebar() ).toBeVisible();
+
+	act( () => connector.emit( 'onToggleSidebar' ) );
+	expect( sidebar() ).not.toBeInTheDocument();
+	act( () => connector.emit( 'onTogglePanel' ) );
+	act( () => connector.emit( 'onTogglePanel' ) );
+	expect( sidebar() ).toBeVisible();
+} );
+
+it( 'restores the sidebar immediately when hidden while the preview is open', async () => {
+	const connector = createFakeConnector( { sites: [ makeSite( { id: 'one', running: true } ) ] } );
+	renderApp( { connector, path: '/sites/one/new' } );
+	const sidebar = () => screen.queryByRole( 'separator', { name: 'Resize sidebar' } );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Hide panel' } ) );
+	expect( sidebar() ).toBeVisible();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Show panel' } ) );
+	expect( sidebar() ).not.toBeInTheDocument();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Show sidebar' } ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Expand panel' } ) );
+	expect( sidebar() ).toBeVisible();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Show chat' } ) );
+	expect( sidebar() ).toBeVisible();
+	act( () => connector.emit( 'onToggleSidebar' ) );
+	expect( sidebar() ).not.toBeInTheDocument();
+	act( () => connector.emit( 'onTogglePanel' ) );
+	expect( sidebar() ).toBeVisible();
+	act( () => connector.emit( 'onTogglePanel' ) );
+	expect( sidebar() ).not.toBeInTheDocument();
+	act( () => connector.emit( 'onTogglePanel' ) );
+	expect( sidebar() ).toBeVisible();
+} );
+
 it( 'switches full view immediately in both directions', async () => {
 	const connector = createFakeConnector( {
 		sites: [ makeSite( { id: 'one', running: true } ) ],
@@ -194,8 +246,11 @@ it( 'switches full view immediately in both directions', async () => {
 	renderApp( { connector, path: '/sites/one/new' } );
 	const enter = await screen.findByRole( 'button', { name: 'Expand panel' } );
 	fireEvent.click( enter );
-	expect( screen.getByRole( 'button', { name: 'Show chat' } ) ).toBeVisible();
-	fireEvent.click( screen.getByRole( 'button', { name: 'Show chat' } ) );
+	const showChat = screen.getByRole( 'button', { name: 'Show chat' } );
+	expect( showChat ).toHaveTextContent( /^Show chat$/ );
+	expect( showChat.querySelector( 'svg' ) ).toBeVisible();
+	fireEvent.click( showChat );
+	expect( enter ).toHaveTextContent( /^$/ );
 	expect( screen.getByRole( 'button', { name: 'Expand panel' } ) ).toBeVisible();
 	expect( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ) ).toBeVisible();
 } );
@@ -244,6 +299,7 @@ it( 'keeps the layout unchanged when stopping after a manual layout choice', asy
 	renderApp( { connector, path: '/sites/one/new' } );
 	await chooseLayout( 'Chat' );
 	await chooseLayout( 'Split view' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Show sidebar' } ) );
 	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for My site' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
 	await waitFor( () =>
@@ -281,7 +337,7 @@ it.each( [
 		const toggle = await screen.findByRole( 'button', { name: /^(Show|Hide) panel$/ } );
 		if ( toggle.getAttribute( 'aria-label' ) === 'Show panel' ) fireEvent.click( toggle );
 		await screen.findByRole( 'complementary', { name: 'Panel' } );
-		if ( ! running ) await waitFor( () => expect( connector.getSiteThumbnail ).toHaveBeenCalled() );
+		if ( ! running ) await screen.findByRole( 'button', { name: 'Start site B' } );
 		await waitFor( () =>
 			expect( !! screen.queryByRole( 'button', { name: 'Expand panel' } ) ).toBe( expected )
 		);

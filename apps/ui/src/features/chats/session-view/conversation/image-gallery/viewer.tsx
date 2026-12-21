@@ -41,6 +41,7 @@ import { GalleryComposerContext } from './composer-context';
 import { AnnotateButton } from '@/features/sites';
 import { PhotoAnnotations } from './photo-annotations';
 import { GalleryComposer } from './gallery-composer';
+import { usePhotoZoom } from './use-photo-zoom';
 import { animateFrom, spreadImages, tileFrame, type TileFrame } from './motion';
 import { Preview, useImage, type GalleryImage } from './preview';
 import styles from './style.module.css';
@@ -59,6 +60,7 @@ type ViewerProps = {
 export function ImageViewer( props: ViewerProps ) {
 	const { images, open, index, onIndexChange, onClose, stack } = props;
 	const key = useId();
+	const zoom = usePhotoZoom();
 	const scopeFor = ( i: number ) =>
 		`gallery:${ key }:${
 			images[ i ]?.entryId ?? ( props.sourceId ? props.sourceId + '-' + i : i )
@@ -125,7 +127,10 @@ export function ImageViewer( props: ViewerProps ) {
 					escapeAnnotations( scope );
 					return;
 				}
-				if ( canGoBack && ! returning && details.reason === 'escape-key' ) {
+				if ( details.reason === 'escape-key' && zoom.zoomed ) {
+					details.cancel();
+					zoom.fit();
+				} else if ( canGoBack && ! returning && details.reason === 'escape-key' ) {
 					details.cancel();
 					setReturning( true );
 				} else onClose();
@@ -134,7 +139,6 @@ export function ImageViewer( props: ViewerProps ) {
 			<DialogContent
 				className={ clsx( styles.popup, stack && styles.galleryPopup ) }
 				backdrop={ stack ? 'solid' : 'dimmed' }
-				data-grid={ ( stack && index === null ) || undefined }
 				data-preserve-window-drag={ stack ? '' : undefined }
 				backdropMotion={ stack ? 'fade' : 'none' }
 				aria-label={ index === null ? __( 'Image gallery' ) : images[ index ]?.label }
@@ -166,6 +170,7 @@ export function ImageViewer( props: ViewerProps ) {
 				<TooltipPortalContainer.Provider value={ undefined }>
 					<ViewerBody
 						{ ...props }
+						zoom={ zoom }
 						grid={ grid }
 						scope={ scope }
 						step={ step }
@@ -188,6 +193,7 @@ function ViewerBody( {
 	onChoose,
 	sourceId,
 	scope,
+	zoom,
 	stack,
 	grid,
 	step,
@@ -196,6 +202,7 @@ function ViewerBody( {
 	setReturning,
 }: ViewerProps & {
 	scope?: string;
+	zoom: ReturnType< typeof usePhotoZoom >;
 	returning: boolean;
 	setReturning: ( value: boolean ) => void;
 	grid: RefObject< HTMLDivElement | null >;
@@ -218,7 +225,19 @@ function ViewerBody( {
 	useLayoutEffect( () => {
 		if ( scope && annotating && ! loading && ! photo ) setAnnotating( scope, false );
 	}, [ scope, annotating, loading, photo ] );
-	const artwork = useRef< HTMLButtonElement >( null );
+	const { artwork, canZoom, measure, fit } = zoom;
+	useLayoutEffect( () => {
+		const button = artwork.current;
+		if ( ! button ) return;
+		fit();
+		measure();
+		const observer = new ResizeObserver( measure );
+		observer.observe( button );
+		return () => observer.disconnect();
+	}, [ artwork, fit, index, measure, src ] );
+	useLayoutEffect( () => {
+		if ( annotating ) fit();
+	}, [ annotating, fit ] );
 	const tiles = useRef( new Map< Element, TileFrame >() );
 	const pendingTile = useRef< HTMLElement | null >( null );
 	const interrupted = useRef< Keyframe | undefined >( undefined );
@@ -257,7 +276,8 @@ function ViewerBody( {
 		}
 		const frames = tiles.current;
 		tiles.current = new Map();
-		const start = interrupted.current;
+		const crop = ! open || folding ? fit( 'capture' ) : undefined;
+		const start = crop ?? interrupted.current;
 		interrupted.current = undefined;
 		const last = previous.current;
 		previous.current = index;
@@ -277,35 +297,34 @@ function ViewerBody( {
 		}
 		if ( folding && index !== null && grid.current && artwork.current ) {
 			const tile = grid.current.children[ index ];
-			const stage = artwork.current.parentElement;
 			const finish = () => {
 				setReturning( false );
 				onIndexChange( null );
 			};
-			if ( reduced || ! ( tile instanceof HTMLElement ) || ! stage || ! artwork.current.animate ) {
+			if ( reduced || ! ( tile instanceof HTMLElement ) || ! artwork.current.animate ) {
 				if ( open ) finish();
 				return;
 			}
 			tile.scrollIntoView( { block: 'nearest', behavior: 'instant' } );
+			if ( ! open ) {
+				return spreadImages( stack.current, grid.current, false, frames, {
+					index,
+					artwork: artwork.current,
+					interrupted: start,
+				} );
+			}
 			const shrink = animateFrom( artwork.current, tile, {
-				fitted: true,
 				reverse: true,
-				duration: open ? 300 : 185,
 				interrupted: start,
 			} );
-			if ( open && ! shrink ) {
+			if ( ! shrink ) {
 				finish();
 				return;
 			}
-			if ( open && shrink ) shrink.onfinish = finish;
-			const cancelFold =
-				! open && spreadImages( stack.current, grid.current, false, frames, { index, stage } );
+			shrink.onfinish = finish;
 			return () => {
-				if ( shrink ) {
-					shrink.onfinish = null;
-					stopZoom( shrink );
-				}
-				if ( cancelFold ) cancelFold();
+				shrink.onfinish = null;
+				stopZoom( shrink );
 			};
 		}
 		if ( index === null || ! artwork.current || reduced || ( open && last != null ) ) return;
@@ -319,12 +338,23 @@ function ViewerBody( {
 			const animation = animateFrom( artwork.current, origin, {
 				reverse: ! open,
 				sourceFrame: frames.get( origin ),
-				fitted: true,
 				interrupted: start,
 			} );
 			return () => stopZoom( animation );
 		}
-	}, [ grid, index, open, reduced, stack, item?.origin, folding, onIndexChange, setReturning ] );
+	}, [
+		grid,
+		index,
+		open,
+		reduced,
+		stack,
+		item?.origin,
+		folding,
+		onIndexChange,
+		setReturning,
+		artwork,
+		fit,
+	] );
 
 	function selectTile( tile: HTMLElement, selection: number ) {
 		pendingTile.current = tile;
@@ -347,6 +377,7 @@ function ViewerBody( {
 			className={ styles.image }
 			src={ src }
 			alt={ item?.label }
+			onLoad={ measure }
 			onError={ () => setFailed( src ) }
 			{ ...( filename ? { [ SAVE_IMAGE_ATTRIBUTE ]: filename } : {} ) }
 		/>
@@ -395,9 +426,25 @@ function ViewerBody( {
 								variant="unstyled"
 								className={ styles.artwork }
 								ref={ artwork }
+								{ ...zoom.panProps }
 								inert={ annotating }
-								aria-label={ hasGrid ? __( 'Back to gallery' ) : __( 'Close image' ) }
-								onClick={ () => ! annotating && ( hasGrid ? setReturning( true ) : onClose() ) }
+								data-can-zoom={ canZoom || undefined }
+								aria-label={
+									canZoom
+										? __( 'Zoom in' )
+										: zoom.zoomed
+										? __( 'Zoom out' )
+										: hasGrid
+										? __( 'Back to gallery' )
+										: __( 'Close image' )
+								}
+								onClick={ ( event ) => {
+									if ( annotating || folding ) return;
+									if ( canZoom ) zoom.zoomIn( event, reduced );
+									else if ( zoom.zoomed ) fit( ! reduced && event.detail ? 'animate' : 'instant' );
+									else if ( hasGrid ) setReturning( true );
+									else onClose();
+								} }
 							>
 								{ image }
 							</Button>
@@ -425,7 +472,12 @@ function ViewerBody( {
 							</>
 						) }
 						{ hasGrid && index !== null && (
-							<Thumbnails images={ images } index={ index } onSelect={ selectPhoto } />
+							<Thumbnails
+								images={ images }
+								index={ index }
+								onSelect={ selectPhoto }
+								marker={ zoom.marker }
+							/>
 						) }
 					</div>
 				) }
@@ -442,9 +494,7 @@ function ViewerBody( {
 			</div>
 			<span
 				className={ styles.tools }
-				style={
-					stack ? { paddingInlineEnd: `calc(var(--band-inset) + ${ controlsInset }px)` } : undefined
-				}
+				style={ stack ? { paddingInlineEnd: controlsInset } : undefined }
 			>
 				{ stack && index !== null && (
 					<span className={ styles.filenameSpace }>
@@ -462,6 +512,7 @@ function ViewerBody( {
 						annotationCount={ annotations.notes.filter( isBatchedAnnotation ).length }
 						disabled={ isAnnotationsBusy( annotations ) || !! folding }
 						onClick={ () => {
+							fit();
 							artwork.current?.getAnimations?.().forEach( ( animation ) => animation.finish() );
 							setAnnotating( scope, ! annotating );
 						} }
@@ -516,6 +567,7 @@ function ViewerBody( {
 }
 
 function Thumbnails( {
+	marker,
 	images,
 	index,
 	onSelect,
@@ -523,6 +575,7 @@ function Thumbnails( {
 	images: GalleryImage[];
 	index: number;
 	onSelect: ( index: number ) => void;
+	marker: RefObject< HTMLSpanElement | null >;
 } ) {
 	const current = useRef< HTMLButtonElement >( null );
 	useLayoutEffect( () => {
@@ -547,6 +600,7 @@ function Thumbnails( {
 					onClick={ () => onSelect( i ) }
 				>
 					<Preview item={ image } interactive />
+					{ index === i && <span aria-hidden ref={ marker } className={ styles.viewportMarker } /> }
 				</Button>
 			) ) }
 		</div>

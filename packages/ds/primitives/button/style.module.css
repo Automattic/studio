@@ -21,6 +21,18 @@
 		cursor: pointer;
 	}
 
+	.choiceButton:has( > textarea ) {
+		min-width: 0;
+		cursor: text;
+	}
+
+	.choiceButton > textarea {
+		min-width: 0;
+		min-height: 1lh;
+		padding: 0;
+		font: inherit;
+	}
+
 	.choiceButton[data-media] {
 		--control-padding-inline: calc( var( --space-control-inset ) - var( --border-width ) );
 		flex-wrap: wrap;
@@ -125,12 +137,30 @@
 		padding-inline-end: min( var( --control-padding-inline ), var( --control-icon-padding ) );
 	}
 
-	.button:has( > :is( [data-slot='kbd'], [data-slot='kbd-group'] ):last-child ) {
+	.shortcutCheck {
+		display: grid;
+		flex: none;
+		place-items: center;
+		width: var( --control-size-compact );
+		height: var( --control-size-compact );
+		pointer-events: none;
+	}
+
+	.button:has( > .leadingShortcut ) {
+		padding-inline-start: calc( var( --space-control-inset ) - var( --border-width ) );
+	}
+
+	.button > .leadingShortcut {
+		margin-inline-start: 0;
+	}
+
+	.button:has( > :is( [data-slot='kbd'], [data-slot='kbd-group'], .shortcutCheck ):last-child ) {
 		padding-inline-end: calc( var( --space-control-inset ) - var( --border-width ) );
 	}
 
 	/* Variants. Hover only applies to enabled buttons. */
 	.button:is(
+			.choiceButton[data-selected],
 			:is( :hover, :active ):not( :disabled, [data-disabled] ),
 			:is( [aria-expanded='true'], [aria-pressed='true'], .choiceButton:has( > :checked ) ):where(
 					:not( [data-toggle-highlight='false'] )
@@ -146,6 +176,7 @@
 			[data-variant='inline-text'],
 			[data-variant='inline-accent']
 		):is(
+			.choiceButton[data-selected],
 			:is( :hover, :active ):not( :disabled, [data-disabled] ),
 			:is( [aria-expanded='true'], [aria-pressed='true'] ):where(
 					:not( [data-toggle-highlight='false'] )
@@ -159,6 +190,11 @@
 
 		--button-background: var( --primary );
 		color: var( --primary-foreground );
+	}
+
+	.button[data-variant='neutral'] [data-slot='kbd'][data-variant='inset'] {
+		--muted: color-mix( in srgb, var( --primary-foreground ) 10%, transparent );
+		--muted-foreground: var( --primary-foreground );
 	}
 
 	.button:is( [data-variant='neutral'], [data-variant='destructive'], [data-variant='accent'] ) {
@@ -260,8 +296,9 @@
 	}
 
 	.button:is( [data-variant='ghost'], [data-variant='muted-ghost'] ):is(
+			.choiceButton[data-selected],
 			:is( :hover, :active ):not( :disabled, [data-disabled] ),
-			:is( [aria-expanded='true'], [aria-pressed='true'] ):where(
+			:is( [aria-expanded='true'], [aria-pressed='true'], .choiceButton:has( > :checked ) ):where(
 					:not( [data-toggle-highlight='false'] )
 				)
 		) {

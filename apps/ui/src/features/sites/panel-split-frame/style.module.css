@@ -1,11 +1,23 @@
 .root {
 	composes: resizeHighlight from '@studio/ds/theme/recipes.module.css';
 
+	--panel-duration: 0ms;
+	--panel-motion: var( --panel-duration ) var( --motion-ease-layout );
+	--chat-width: calc( var( --panel-frame-content-width ) * ( 1 - var( --chat-collapse ) ) );
+	--panel-width: calc( 100% - var( --chat-width ) );
+	--panel-frame-boundary: calc(
+		var( --chat-width ) + var( --panel-width ) * var( --panel-collapse )
+	);
+
 	height: 100%;
 	min-height: 0;
 	position: relative;
 	overflow: hidden;
 	background-color: var( --chat );
+}
+
+.root[data-panel-moving] {
+	--panel-duration: var( --motion-duration-layout );
 }
 
 /* Taller routes (e.g. settings) scroll inside the fixed-height frame. */
@@ -15,7 +27,12 @@
 	position: absolute;
 	inset-block: 0;
 	inset-inline: 0 auto;
-	width: 100%;
+	width: min( 100%, max( var( --panel-frame-content-width ), var( --panel-frame-boundary ) ) );
+	opacity: calc( 1 - var( --chat-collapse ) );
+	transition:
+		width var( --panel-motion ),
+		opacity var( --panel-motion ),
+		visibility var( --panel-duration );
 	min-width: 0;
 	min-height: 0;
 	z-index: 1;
@@ -27,12 +44,6 @@ main[data-sidebar-flyout-over-header] .contentColumn:has( [data-sidebar-flyout-h
 	z-index: auto;
 }
 
-.rootPanelOpen .contentColumn {
-	--content-column-width: var( --panel-frame-content-width );
-
-	width: var( --content-column-width );
-}
-
 /* The divider separates the workspace panes below the shared header. */
 .root::before,
 .root::after {
@@ -41,6 +52,9 @@ main[data-sidebar-flyout-over-header] .contentColumn:has( [data-sidebar-flyout-h
 	inset-block: 1px 0;
 	inset-inline-start: calc( var( --panel-frame-boundary ) - var( --border-width ) );
 	z-index: 5;
+	transition:
+		inset-inline-start var( --panel-motion ),
+		opacity var( --panel-motion );
 	opacity: 0;
 	pointer-events: none;
 }
@@ -81,9 +95,15 @@ main[data-sidebar-flyout-over-header] .contentColumn:has( [data-sidebar-flyout-h
 .panelSlot {
 	position: absolute;
 	inset-block: 0;
-	inset-inline-end: 0;
+	inset-inline-start: var( --panel-frame-boundary );
 	z-index: 2;
-	width: calc( 100% - var( --panel-frame-visible-content-width ) );
+	width: max( var( --panel-width ), var( --panel-min-width ) );
+	opacity: calc( 1 - var( --panel-collapse ) );
+	transition:
+		inset-inline-start var( --panel-motion ),
+		width var( --panel-motion ),
+		opacity var( --panel-motion ),
+		visibility var( --panel-duration );
 	min-width: 0;
 	overflow: hidden;
 	background-color: var( --chat );
@@ -95,22 +115,6 @@ main[data-sidebar-flyout-over-header] .contentColumn:has( [data-sidebar-flyout-h
 .rootPanelOpen .panelSlot {
 	visibility: visible;
 	pointer-events: auto;
-}
-
-/* Only a drag past the chat edge eases into full view. Keep the chat at its
-   last dragged width until the preview covers it. */
-.root[data-closing-chat] {
-	--chat-close-duration: var( --motion-duration-layout );
-}
-
-.root[data-closing-chat] .panelSlot {
-	transition: width var( --chat-close-duration ) var( --motion-ease-layout );
-}
-
-.root[data-closing-chat] .contentColumn {
-	transition:
-		width 0s var( --chat-close-duration ),
-		visibility 0s var( --chat-close-duration );
 }
 
 /* The split divider sits outside the preview. */
@@ -125,13 +129,15 @@ main[data-sidebar-flyout-over-header] .contentColumn:has( [data-sidebar-flyout-h
 
 @media ( prefers-reduced-motion: no-preference ) {
 	.root::after {
-		transition: opacity var( --motion-duration-surface ) ease-out;
+		transition:
+			inset-inline-start var( --panel-motion ),
+			opacity var( --motion-duration-surface ) ease-out;
 	}
 
 	.rootEdge:not( .rootPanelResizing ):has(
 			> .panelResizeHandle:not( [inert] ) > .panelResizeGrip:is( :hover, :focus-visible )
 		)::after {
-		transition-delay: var( --motion-duration-feedback );
+		transition-delay: 0ms, var( --motion-duration-feedback );
 	}
 }
 
@@ -141,6 +147,7 @@ main[data-sidebar-flyout-over-header] .contentColumn:has( [data-sidebar-flyout-h
 	inset-block: 0;
 	inset-inline-start: var( --panel-frame-boundary );
 	z-index: 3;
+	transition: inset-inline-start var( --panel-motion );
 	display: flex;
 	opacity: 0;
 	transform: translateX( -4px );

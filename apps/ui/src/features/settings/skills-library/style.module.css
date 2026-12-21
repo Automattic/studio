@@ -28,15 +28,7 @@
 		max-inline-size: 100%;
 	}
 
-	.filterList {
-		block-size: auto;
-		min-block-size: var( --control-size );
-		align-items: stretch;
-	}
-
 	.filterOption {
-		block-size: auto;
-		min-block-size: var( --control-size-compact );
 		min-inline-size: 0;
 		white-space: normal;
 		text-align: start;

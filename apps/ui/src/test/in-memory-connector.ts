@@ -420,6 +420,11 @@ export function createInMemoryConnector(
 		getSessions: async () => state.sessions.map( ( session ) => session.summary ),
 		getSession: async ( id ) => findSession( id ),
 		listSiteConversations: async () => [],
+		listSiteConversationMembers: async () => ( { members: [], writable: false } ),
+		updateSiteConversationMember: async () => false,
+		sendSiteConversationMessage: async () => {
+			throw new Error( 'Site sending is not configured' );
+		},
 		getSiteConversation: async () => {
 			throw new Error( 'Site conversations are not available in tests.' );
 		},

@@ -1,3 +1,4 @@
+import type { SiteConversationSend, SiteResponsePolicy } from '@studio/providers';
 import {
 	branchSession,
 	createHydratedAiSession,
@@ -171,7 +172,10 @@ import { sendIpcEventToRenderer } from 'src/ipc-utils';
 import {
 	getSiteConversation as readSiteConversation,
 	listSiteConversations as readSiteConversations,
-} from 'src/lib/site-conversations';
+	listSiteConversationMembers as remoteListSiteConversationMembers,
+	updateSiteConversationMember as remoteUpdateSiteConversationMember,
+	sendSiteConversationMessage as remoteSendSiteConversationMessage,
+} from '@studio/agent/node/sessions/site-conversations';
 import { setPendingAuthContext, takePendingAuthContext } from 'src/lib/auth-tracks-context';
 import { bumpStat, getBlueprintMetric, StatsGroup } from 'src/lib/bump-stats';
 import { markDeeplinkListener } from 'src/lib/deeplink';
@@ -1750,4 +1754,31 @@ export async function sendFeedback( _event: IpcMainInvokeEvent, feedback: Studio
 		accessToken: token.accessToken,
 		userAgent: getStudioUserAgent( app.getVersion() ),
 	} );
+}
+
+export function listSiteConversationMembers(
+	_event: IpcMainInvokeEvent,
+	siteId: string,
+	contextId: string
+) {
+	return remoteListSiteConversationMembers( siteId, contextId );
+}
+
+export function updateSiteConversationMember(
+	_event: IpcMainInvokeEvent,
+	siteId: string,
+	contextId: string,
+	member: string,
+	policy: SiteResponsePolicy
+) {
+	return remoteUpdateSiteConversationMember( siteId, contextId, member, policy );
+}
+
+export function sendSiteConversationMessage(
+	_event: IpcMainInvokeEvent,
+	siteId: string,
+	contextId: string,
+	input: SiteConversationSend
+) {
+	return remoteSendSiteConversationMessage( siteId, contextId, input );
 }

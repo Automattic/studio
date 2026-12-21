@@ -12,12 +12,14 @@ import type { ReactNode } from 'react';
 
 export function SessionHeader( {
 	start,
+	end,
 	siteName,
 	site,
 	live = false,
 	reserveSiteActions = true,
 }: {
 	start?: ReactNode;
+	end?: ReactNode;
 	siteName?: string;
 	site?: SiteDetails;
 	live?: boolean;
@@ -57,6 +59,7 @@ export function SessionHeader( {
 			</div>
 
 			<span className={ styles.headerSpacer } aria-hidden="true" />
+			{ end }
 			{ withSiteActions && reserveSiteActions ? <SiteHeaderSpace /> : null }
 		</header>
 	);

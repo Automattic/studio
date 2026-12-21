@@ -10,6 +10,7 @@ import {
 } from '@studio/agent/protocol/slash-commands';
 import { getActiveCommand } from '@studio/ds';
 import { useState } from 'react';
+import type { SiteAgent } from '@studio/providers';
 import {
 	getChatFragment,
 	getCommandGroups,
@@ -24,6 +25,7 @@ export function useCommandSheet( {
 	value,
 	commands,
 	userSkills: ownSkills = [],
+	mentionAgents,
 	isDisabled,
 }: {
 	siteId?: string;
@@ -32,6 +34,7 @@ export function useCommandSheet( {
 	commands: ComposerCommand[];
 	// The user's own skills, for the site and for all sites. They show ahead of Studio's.
 	userSkills?: SkillSlashCommand[];
+	mentionAgents?: SiteAgent[];
 	isDisabled: ( name: string ) => boolean;
 } ) {
 	const [ addSearch, setAddSearch ] = useState< {
@@ -58,7 +61,7 @@ export function useCommandSheet( {
 	const { data: sessions } = useSessions();
 	const { capabilities } = useConnector();
 	const mention =
-		capabilities.chatMentions && siteId && ! addSearch
+		! mentionAgents && capabilities.chatMentions && siteId && ! addSearch
 			? getChatFragment( value, skills )
 			: undefined;
 	const query = mention?.slice( 1 ).toLocaleLowerCase() ?? '';
@@ -93,13 +96,42 @@ export function useCommandSheet( {
 				];
 		  } )
 		: [];
+	const agentFragment = ! addSearch && mentionAgents && getChatFragment( value, skills );
+	const agents =
+		agentFragment && agentFragment.startsWith( '@' )
+			? mentionAgents
+					.filter( ( { id, name } ) =>
+						[ id, name ].some( ( text ) =>
+							text.toLowerCase().includes( agentFragment.slice( 1 ).toLowerCase() )
+						)
+					)
+					.map( ( { id, name } ) => ( {
+						value: 'agent:' + id,
+						label: name,
+						icon: MessageSquareTextIcon,
+						token:
+							'@[' +
+							name.replace( /\s+/g, ' ' ).replace( /\]/g, '］' ).slice( 0, 100 ) +
+							'](agent:' +
+							id +
+							')',
+					} ) )
+			: [];
 	const open =
-		( chats.length > 0 || suggestions.open ) && ( !! addSearch || dismissedText !== value );
+		( agents.length > 0 || chats.length > 0 || suggestions.open ) &&
+		( !! addSearch || dismissedText !== value );
 	const groups = getCommandGroups( {
 		skills,
 		matches: suggestions.matches,
 		searching: suggestions.open && ! searchText.endsWith( '/' ),
 	} );
+	if ( agents.length ) {
+		groups.push( {
+			label: __( 'Agents' ),
+			heading: chats.length ? __( 'Agents' ) : undefined,
+			items: agents,
+		} );
+	}
 	if ( chats.length ) {
 		groups.push( {
 			label: __( 'Chats' ),
@@ -120,7 +152,7 @@ export function useCommandSheet( {
 			setHighlight( undefined );
 		},
 		skills,
-		chats,
+		mentions: [ ...agents, ...chats ],
 		groups,
 		highlight,
 		setHighlight,

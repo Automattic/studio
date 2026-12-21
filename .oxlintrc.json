@@ -269,6 +269,7 @@
 									"!@studio/agent/node/sessions/manage/**",
 									"!@studio/agent/node/sessions/root-migration",
 									"!@studio/agent/node/sessions/root-migration/**",
+									"!@studio/agent/node/sessions/site-conversations",
 									"!@studio/agent/node/sessions/store",
 									"!@studio/agent/node/sessions/store/**"
 								],

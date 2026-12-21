@@ -10,7 +10,12 @@ const message = z.object( {
 	role: z.enum( [ 'user', 'agent' ] ),
 	parts: z.array( z.object( { kind: z.literal( 'text' ), text: z.string() } ) ),
 	metadata: z
-		.object( { author: z.string().nullish(), createdAt: z.string().nullish() } )
+		.object( {
+			author: z.string().nullish(),
+			createdAt: z.string().nullish(),
+			agent: z.string().trim().min( 1 ).optional().catch( undefined ),
+			agent_slug: z.string().trim().min( 1 ).optional().catch( undefined ),
+		} )
 		.optional(),
 } );
 const task = z.object( {
@@ -133,6 +138,9 @@ export async function getA2AConversation(
 						? withoutStudioContext( text )
 						: text,
 				author: entry.metadata?.author || undefined,
+				...( entry.role === 'agent' && {
+					agent: entry.metadata?.agent_slug ?? entry.metadata?.agent,
+				} ),
 				createdAt: toIsoDate( entry.metadata?.createdAt ),
 			};
 		}

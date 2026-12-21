@@ -13,6 +13,7 @@
 		"./node/local-media": "./node/local-media.ts",
 		"./node/run-manager": "./node/run-manager.ts",
 		"./node/sessions/manage": "./node/sessions/manage.ts",
+		"./node/sessions/site-conversations": "./node/sessions/site-conversations.ts",
 		"./node/sessions/root-migration": "./node/sessions/root-migration.ts",
 		"./node/sessions/store": "./node/sessions/store.ts"
 	},

@@ -15,6 +15,8 @@ import { SessionFrame } from '@/features/chats/session-view/session-frame';
 import { SessionHeader } from '@/features/chats/session-view/session-header';
 import sessionStyles from '@/features/chats/session-view/style.module.css';
 import styles from './style.module.css';
+import { SiteMembers } from './members';
+import { RoutedConversation } from './routed-conversation';
 import type { SiteConversation } from '@/data/core';
 import type { ReactNode } from 'react';
 
@@ -28,7 +30,8 @@ function groupMessages( messages: Message[] ) {
 		if (
 			previous &&
 			previous.role === message.role &&
-			previous.messages[ 0 ].author === message.author
+			previous.messages[ 0 ].author === message.author &&
+			previous.messages[ 0 ].agent === message.agent
 		) {
 			previous.messages.push( message );
 		} else {
@@ -94,7 +97,34 @@ export function SiteConversationView( {
 				description: error.message,
 			} ),
 	} );
-	const header = <SessionHeader start={ headerStart } site={ site } live />;
+	if (
+		canContinue &&
+		connector.capabilities.siteConversations &&
+		connector.sendSiteConversationMessage &&
+		connector.getSiteConversation
+	) {
+		return (
+			<RoutedConversation
+				key={ `${ site.id }:${ data.id }` }
+				site={ site }
+				contextId={ data.id }
+				initialMessages={ data.messages }
+				headerStart={ headerStart }
+			/>
+		);
+	}
+	const header = (
+		<SessionHeader
+			start={ headerStart }
+			site={ site }
+			live
+			end={
+				data && (
+					<SiteMembers siteId={ siteId } contextId={ data.id } agents={ site?.agents } readOnly />
+				)
+			}
+		/>
+	);
 
 	return (
 		<SessionFrame header={ header }>
@@ -167,6 +197,10 @@ export function SiteConversationView( {
 											entryId={ message.id }
 											text={ message.content }
 											messageText={ message.content }
+											agentName={
+												site?.agents?.find( ( agent ) => agent.id === message.agent )?.name ||
+												message.agent
+											}
 											copyText={ message.content }
 										/>
 									)

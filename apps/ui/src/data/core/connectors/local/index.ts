@@ -81,6 +81,11 @@ type ServerEvent =
  * machine (the real site list, start/stop, the agent) are implemented for real;
  * the few a browser can't offer throw `UnsupportedError`.
  */
+function siteChatPath( siteId: string, contextId?: string ) {
+	const base = `/sites/${ encodeURIComponent( siteId ) }/conversations`;
+	return contextId ? `${ base }/${ encodeURIComponent( contextId ) }` : base;
+}
+
 export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): Connector {
 	// The server namespaces its API under /api so the SPA's real-path routes
 	// (also /sessions/:id, /sites/:id) can share the same origin.
@@ -246,6 +251,9 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 	return {
 		async init() {
 			openEvents( false );
+			capabilities.siteConversations = await api< boolean >( '/features/site-conversations' ).catch(
+				() => false
+			);
 		},
 
 		capabilities,
@@ -932,6 +940,20 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				body: JSON.stringify( { model } ),
 			} );
 		},
+		listSiteConversations: ( siteId ) => api( siteChatPath( siteId ) ),
+		getSiteConversation: ( siteId, contextId ) => api( siteChatPath( siteId, contextId ) ),
+		listSiteConversationMembers: ( siteId, contextId ) =>
+			api( `${ siteChatPath( siteId, contextId ) }/members` ),
+		updateSiteConversationMember: ( siteId, contextId, member, policy ) =>
+			api( `${ siteChatPath( siteId, contextId ) }/members`, {
+				method: 'POST',
+				body: JSON.stringify( { member, policy } ),
+			} ),
+		sendSiteConversationMessage: ( siteId, contextId, input ) =>
+			api( `${ siteChatPath( siteId, contextId ) }/messages`, {
+				method: 'POST',
+				body: JSON.stringify( input ),
+			} ),
 		async setSessionSiteAgentModel( sessionId, model ) {
 			await api( `/sessions/${ encodeURIComponent( sessionId ) }/site-agent-model`, {
 				method: 'POST',

@@ -50,6 +50,7 @@ import { AiAccessRequiredNotice, AiBlockedNotice } from '@/features/credits';
 import { SavingCheckpoint } from './saving-checkpoint';
 import styles from './style.module.css';
 import type { PendingQuestion, QueuedPrompt, SendMessageOptions } from '@/data/agent-runs/store';
+import type { SiteAgent } from '@studio/providers';
 import type { LoadedAiSession, SessionEntry } from '@/data/core';
 import type { TranscriptItem } from '@/features/chats/session-view/conversation/transcript-items';
 
@@ -265,6 +266,7 @@ export function PendingTurn( {
 
 export const Conversation = memo( function Conversation( {
 	data,
+	siteAgents,
 	isRunning,
 	startedAt,
 	pendingQuestions,
@@ -290,6 +292,7 @@ export const Conversation = memo( function Conversation( {
 	onStartChat,
 }: {
 	data: LoadedAiSession;
+	siteAgents?: SiteAgent[];
 	isRunning: boolean;
 	startedAt: number | null;
 	pendingQuestions: Set< string >;
@@ -450,6 +453,9 @@ export const Conversation = memo( function Conversation( {
 								onReply={ onReply }
 								text={ item.text }
 								messageText={ item.messageText }
+								agentName={
+									siteAgents?.find( ( agent ) => agent.id === item.agent )?.name || item.agent
+								}
 								copyText={ item.copyText }
 								streaming={ item.streaming }
 								{ ...joined }
@@ -561,6 +567,7 @@ export const Conversation = memo( function Conversation( {
 			questionReplies,
 			revealMessage,
 			shownQuestion,
+			siteAgents,
 		]
 	);
 	const groups: Array< {

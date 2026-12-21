@@ -11,6 +11,9 @@ export {
 	getSiteConversation,
 	isBrowserSiteConversationsEnabled,
 	listSiteConversations,
+	listSiteConversationMembers,
+	updateSiteConversationMember,
+	sendSiteConversationMessage,
 } from './site-conversations';
 export {
 	keepSiteInSidebar,

@@ -371,6 +371,32 @@ export interface SiteConversationSummary {
 	updatedAt: string;
 }
 
+export type SiteResponsePolicy = 'always' | 'mentioned' | 'never' | 'judge';
+
+export interface SiteConversationMember {
+	member: string;
+	policy?: SiteResponsePolicy;
+}
+
+export interface SiteConversationMembers {
+	members: SiteConversationMember[];
+	writable: boolean;
+}
+
+export interface SiteConversationSend {
+	id: string;
+	text: string;
+	mentions?: Array< { type: 'agent' | 'user'; id: string } >;
+	images?: Array< { mimeType: string; data: string } >;
+}
+
+export interface SiteConversationSendResult {
+	contextId: string;
+	queued: boolean;
+	pending: boolean;
+	responders?: Array< { agent_slug: string; status?: string; reply?: string } >;
+}
+
 export interface SiteConversation {
 	id: string;
 	title?: string;
@@ -381,6 +407,8 @@ export interface SiteConversation {
 		content: string;
 		// The display name of who wrote a user message, on the platform it came from.
 		author?: string;
+		// The slug of the agent that wrote an assistant message.
+		agent?: string;
 		createdAt?: string;
 	} >;
 }

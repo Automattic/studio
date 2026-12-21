@@ -142,6 +142,14 @@ import {
 	readSitePreview,
 	writeSitePreview,
 } from '@studio/common/lib/site-preview-cache';
+import { isSiteConversationsEnabled } from '@studio/common/lib/site-conversations';
+import {
+	getSiteConversation,
+	listSiteConversations,
+	listSiteConversationMembers,
+	sendSiteConversationMessage,
+	updateSiteConversationMember,
+} from '@studio/agent/node/sessions/site-conversations';
 import { resolveSiteTracksEventProps } from '@studio/common/lib/site-tracks';
 import { fetchSnapshotUsage } from '@studio/common/lib/snapshots';
 import { requestStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
@@ -610,6 +618,10 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 
 	api.get( '/health', ( _req: Request, res: Response ) => {
 		res.json( { status: 'ok' } );
+	} );
+
+	api.get( '/features/site-conversations', ( _req: Request, res: Response ) => {
+		res.json( isSiteConversationsEnabled() );
 	} );
 
 	// --- Analytics — the browser UI's equivalent of the desktop's IPC handler --
@@ -2627,6 +2639,66 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			}
 			await appendModelChangeEntry( sessionsRoot, req.params.id, '', model );
 			res.sendStatus( 204 );
+		} )
+	);
+
+	const siteChat = '/sites/:siteId/conversations';
+	api.get(
+		siteChat,
+		asyncHandler( async ( req, res ) => {
+			res.json( await listSiteConversations( req.params.siteId ) );
+		} )
+	);
+	api.get(
+		`${ siteChat }/:contextId`,
+		asyncHandler( async ( req, res ) => {
+			res.json( await getSiteConversation( req.params.siteId, req.params.contextId ) );
+		} )
+	);
+	api.get(
+		`${ siteChat }/:contextId/members`,
+		asyncHandler( async ( req, res ) => {
+			res.json( await listSiteConversationMembers( req.params.siteId, req.params.contextId ) );
+		} )
+	);
+	api.post(
+		`${ siteChat }/:contextId/members`,
+		asyncHandler( async ( req, res ) => {
+			const { member, policy } = z
+				.object( {
+					member: z.string().regex( /^agent:[\w.-]+$/ ),
+					policy: z.enum( [ 'always', 'mentioned', 'never', 'judge' ] ),
+				} )
+				.parse( req.body );
+			res.json(
+				await updateSiteConversationMember(
+					req.params.siteId,
+					req.params.contextId,
+					member,
+					policy
+				)
+			);
+		} )
+	);
+	api.post(
+		`${ siteChat }/:contextId/messages`,
+		asyncHandler( async ( req, res ) => {
+			const input = z
+				.object( {
+					id: z.string().uuid(),
+					text: z.string().min( 1 ),
+					mentions: z
+						.array( z.object( { type: z.enum( [ 'agent', 'user' ] ), id: z.string().min( 1 ) } ) )
+						.optional(),
+					images: z
+						.array( z.object( { mimeType: z.string(), data: z.string() } ) )
+						.max( 4 )
+						.optional(),
+				} )
+				.parse( req.body );
+			res.json(
+				await sendSiteConversationMessage( req.params.siteId, req.params.contextId, input )
+			);
 		} )
 	);
 

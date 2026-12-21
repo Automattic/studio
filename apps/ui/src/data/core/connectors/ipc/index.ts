@@ -677,6 +677,9 @@ export function createIpcConnector(): Connector {
 			return ( await ipcApi.loadAiSession( sessionId ) ) as LoadedAiSession;
 		},
 
+		listSiteConversationMembers: ( ...args ) => ipcApi.listSiteConversationMembers( ...args ),
+		updateSiteConversationMember: ( ...args ) => ipcApi.updateSiteConversationMember( ...args ),
+		sendSiteConversationMessage: ( ...args ) => ipcApi.sendSiteConversationMessage( ...args ),
 		async listSiteConversations( siteId ) {
 			return ( await unwrapIpcError(
 				ipcApi.listSiteConversations( siteId )

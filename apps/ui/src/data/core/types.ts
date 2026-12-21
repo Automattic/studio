@@ -83,6 +83,10 @@ import type {
 	SiteAgent,
 	SiteConversation,
 	SiteConversationSummary,
+	SiteConversationMembers,
+	SiteConversationSend,
+	SiteConversationSendResult,
+	SiteResponsePolicy,
 	SiteLink,
 	SitesProviderId,
 } from '@studio/providers';
@@ -565,6 +569,21 @@ export interface Connector {
 	): Promise< MessageSearchResult[] >;
 	updateSessionMetadata( sessionId: string, patch: AiSessionMetadata ): Promise< AiSessionSummary >;
 	// Read-only conversations a live site's agent recorded on the site, by the live site's id.
+	listSiteConversationMembers?(
+		siteId: string,
+		contextId: string
+	): Promise< SiteConversationMembers >;
+	updateSiteConversationMember?(
+		siteId: string,
+		contextId: string,
+		member: string,
+		policy: SiteResponsePolicy
+	): Promise< boolean >;
+	sendSiteConversationMessage?(
+		siteId: string,
+		contextId: string,
+		input: SiteConversationSend
+	): Promise< SiteConversationSendResult >;
 	listSiteConversations?( siteId: string ): Promise< SiteConversationSummary[] >;
 	getSiteConversation?(
 		siteId: string,

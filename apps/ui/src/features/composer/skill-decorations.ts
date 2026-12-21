@@ -1,3 +1,4 @@
+import { agentMentionPattern } from '@/lib/agent-mention';
 import { chatMentionPattern } from '@/lib/chat-mention';
 import { __ } from '@wordpress/i18n';
 import { StateEffect, type Range } from '@codemirror/state';
@@ -42,7 +43,9 @@ export function skillDecorations( getSkills: () => SkillSlashCommand[], mount: M
 	function decorate( editor: EditorView, previous = Decoration.none ) {
 		const text = editor.state.doc.toString();
 		const skills = getSkills();
-		const mentions = Array.from( text.matchAll( chatMentionPattern ) );
+		const chats = Array.from( text.matchAll( chatMentionPattern ) );
+		const agents = Array.from( text.matchAll( agentMentionPattern ) );
+		const mentions = [ ...chats, ...agents ];
 		const ranges: Range< Decoration >[] = [];
 		for ( const match of text.matchAll( /(?<!\S)\/([\w-]+)(?=\s|$)/g ) ) {
 			const from = match.index;
@@ -60,10 +63,11 @@ export function skillDecorations( getSkills: () => SkillSlashCommand[], mount: M
 			);
 		}
 		for ( const match of mentions ) {
+			const agent = agents.includes( match );
 			const chat = {
-				name: 'chat:' + match[ 2 ],
-				displayName: match[ 1 ],
-				description: __( 'Referenced chat' ),
+				name: ( agent ? 'agent:' : 'chat:' ) + match[ 2 ],
+				displayName: agent ? '@' + match[ 1 ] : match[ 1 ],
+				description: agent ? __( 'Mentioned agent' ) : __( 'Referenced chat' ),
 			};
 			ranges.push(
 				Decoration.replace( { widget: new SkillWidget( chat, mount ) } ).range(

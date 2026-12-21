@@ -40,6 +40,7 @@ import {
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
+import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
 import { isLiveSiteId, useSiteExists, useWorkspaceSites } from '@/data/queries/use-live-sites';
 import {
@@ -92,6 +93,8 @@ import { EmptyChatBackground } from './empty-chat-background';
 import { getQueuedPromptDraft, updateQueuedPromptDraft } from './queued-prompts/edit-prompt';
 import { useGalleryComposer } from './conversation/image-gallery/composer-context';
 import { SessionFrame } from './session-frame';
+import { RoutedConversation } from '../site-conversation/routed-conversation';
+import type { SiteConversation } from '@studio/providers';
 import { SessionHeader } from './session-header';
 import styles from './style.module.css';
 import { useAnchoredScroll } from './use-anchored-scroll';
@@ -111,6 +114,41 @@ interface SessionViewProps {
 }
 
 export function SessionView( props: SessionViewProps ) {
+	const connector = useConnector();
+	const sites = useWorkspaceSites();
+	const { data } = useSession( props.sessionId );
+	const site = props.sessionId
+		? findAiSessionOwnerSite( sites, data?.summary )
+		: sites?.find( ( item ) => item.id === props.siteId );
+	const siteAgent = data && site && getSessionSiteAgent( data.entries, site.id );
+	if (
+		connector.capabilities.siteConversations &&
+		connector.sendSiteConversationMessage &&
+		connector.getSiteConversation &&
+		site &&
+		( props.sessionId ? siteAgent : isLiveSiteId( site.id ) && site.agents?.length )
+	) {
+		const initialMessages: SiteConversation[ 'messages' ] = ( data?.entries ?? [] ).flatMap(
+			( entry ) =>
+				isStudioCustomEntryOfType( entry, 'studio.site_conversation_message' ) && entry.data
+					? [ { ...entry.data, id: entry.id } ]
+					: []
+		);
+		return (
+			<RoutedConversation
+				key={ props.sessionId ?? site.id }
+				site={ site }
+				session={ data?.summary }
+				contextId={
+					data?.summary.siteAgentContextId ??
+					( initialMessages.length ? data?.summary.id : undefined )
+				}
+				initialMessages={ initialMessages }
+				headerStart={ props.headerStart }
+				hideHeader={ props.hideHeader }
+			/>
+		);
+	}
 	return (
 		<SessionUIProvider>
 			<SessionViewContent { ...props } />
@@ -927,6 +965,7 @@ function SessionViewContent( {
 				) : data ? (
 					<Conversation
 						data={ data }
+						siteAgents={ agents }
 						isRunning={ isRunning }
 						startedAt={ startedAt }
 						pendingQuestions={ pendingQuestionTexts }

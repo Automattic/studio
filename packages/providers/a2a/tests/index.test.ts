@@ -3,7 +3,8 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { normalizeContext } from '@earendil-works/pi-ai';
 import { describe, expect, it, vi } from 'vitest';
-import { createA2AConnection, readAgentCard } from '..';
+import { createA2AConnection, getA2AConversation, readAgentCard } from '..';
+import { sendA2AConversationMessage } from '../routed-chat';
 import type { AssistantMessage, UserMessage } from '@earendil-works/pi-ai';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
@@ -49,6 +50,83 @@ const final = ( state: string, text?: string ) => ( {
 	result: { kind: 'status-update', taskId, status: status( state, text ), final: true },
 } );
 
+it( 'exposes each history reply’s agent slug', async () => {
+	await withServer(
+		( _request, response ) => {
+			response.setHeader( 'Content-Type', 'application/json' );
+			response.end(
+				JSON.stringify( {
+					result: {
+						tasks: [
+							{
+								...task,
+								contextId: clientContextId,
+								history: [ 'editor', 'reviewer' ].map( ( agent, index ) => ( {
+									kind: 'message',
+									messageId: `reply-${ index }`,
+									role: 'agent',
+									parts: [ textPart( 'Done' ) ],
+									metadata: { agent },
+								} ) ),
+							},
+						],
+						nextPageToken: '',
+						pageSize: 1,
+						totalSize: 1,
+					},
+				} )
+			);
+		},
+		async ( endpoint ) => {
+			const conversation = await getA2AConversation( { endpoint }, clientContextId );
+			expect( conversation?.messages.map( ( { agent } ) => agent ) ).toEqual( [
+				'editor',
+				'reviewer',
+			] );
+		}
+	);
+} );
+
+it.each( [ true, false ] )(
+	'sends structured mentions and reads queued and silent results (queued: %s)',
+	async ( queued ) => {
+		await withServer(
+			async ( request, response ) => {
+				const body = [];
+				for await ( const chunk of request ) body.push( chunk );
+				expect( JSON.parse( Buffer.concat( body ).toString() ) ).toMatchObject( {
+					method: 'message/send',
+					params: {
+						message: {
+							contextId: clientContextId,
+							parts: [ textPart( '@Editor' ) ],
+							metadata: { mentions: [ { type: 'agent', id: 'editor' } ] },
+						},
+					},
+				} );
+				response.writeHead( queued ? 202 : 200, { 'Content-Type': 'application/json' } );
+				response.end(
+					JSON.stringify( {
+						result: {
+							contextId: clientContextId,
+							status: { state: queued ? 'submitted' : 'completed' },
+							metadata: { queued, responders: [], message_appended: true },
+						},
+					} )
+				);
+			},
+			async ( endpoint ) => {
+				expect(
+					await sendA2AConversationMessage( { endpoint }, clientContextId, {
+						id: taskId,
+						text: '@Editor',
+						mentions: [ { type: 'agent', id: 'editor' } ],
+					} )
+				).toMatchObject( { contextId: clientContextId, queued, responders: [] } );
+			}
+		);
+	}
+);
 const previousReply: AssistantMessage = {
 	role: 'assistant',
 	content: [ { type: 'text', text: 'Previous reply' } ],

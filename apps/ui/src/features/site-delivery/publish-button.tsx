@@ -67,6 +67,7 @@ import { DestinationRow } from './destination-row';
 import { DisconnectSiteDialog } from './disconnect-site-dialog';
 import { connectExistingSiteKey, ExistingSiteStep } from './existing-site-step';
 import {
+	getPreviewLaunchLabel,
 	HostedAccessControl,
 	PreviewAccessControl,
 	SiteCreationAccessControl,
@@ -934,11 +935,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 			aria-description={ openingCheckout ? openingDescription : undefined }
 			onClick={ () => void startProvider( publicDestination, { entryPoint: 'launch' } ) }
 		>
-			{ sprintf(
-				/* translators: %s: hosting provider name. */
-				__( 'Launch on %s' ),
-				publicProviderLabel
-			) }
+			{ getPreviewLaunchLabel( publicProviderLabel ) }
 		</Button>
 	);
 	const renderPrimaryAction = () => {

@@ -53,7 +53,7 @@ import {
 	type SiteManagementActionId,
 } from '@/features/sites/use-site-management-actions';
 import { SitePublishMenu } from '@/features/sync';
-import { SiteAdminMenuItem, SiteChatMenuItems, SitePinMenuItem } from './shared-items';
+import { SiteAdminMenuItem, SiteNewChatMenuItem, SitePinMenuItem } from './shared-items';
 import { useSiteSectionMenu } from '../site-section-menu';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
@@ -225,10 +225,7 @@ export function SiteMenuItems( {
 
 	return (
 		<div className={ styles.items }>
-			<SiteChatMenuItems
-				siteId={ site.id }
-				newChat={ ! inSidebar && providerConnected ? actions.newChat : undefined }
-			/>
+			{ ! inSidebar && providerConnected && <SiteNewChatMenuItem newChat={ actions.newChat } /> }
 			{ ! site.running ? (
 				<Menu.Item disabled={ busy } onClick={ actions.toggleRunning }>
 					<PlayIcon />

@@ -9,7 +9,6 @@ export const PanelCommandContext = createContext< {
 	canToggle?: boolean;
 	toggle: () => void;
 	chatHidden: boolean;
-	toggleChat?: () => void;
 } | null >( null );
 
 // Closes the panel when it shows that local site. It never changes, so a caller doesn't render

@@ -2,7 +2,7 @@ import type { ReplyImage } from '@/data/image-reply';
 import { useCallback, useContext, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useReducedMotion } from '@studio/ds/hooks';
 import { createPortal } from 'react-dom';
-import { returnDuration } from './motion';
+import { galleryTiming } from './motion';
 import { GalleryComposerContext } from './composer-context';
 import frameStyles from '../../style.module.css';
 import styles from './style.module.css';
@@ -40,8 +40,7 @@ function moveComposer( column: HTMLElement, from: DOMRect, to: DOMRect, open: bo
 	} );
 	// Animate layout width, not scale, so the editor and its controls keep their size.
 	return column.animate( [ frame( from ), frame( to ) ], {
-		duration: open ? 320 : returnDuration( column ),
-		easing: open ? 'cubic-bezier(0.2, 0.8, 0, 1)' : 'cubic-bezier(0.26, 0.12, 0.18, 1)',
+		...galleryTiming( ! open ),
 		fill: open ? 'none' : 'forwards',
 	} );
 }

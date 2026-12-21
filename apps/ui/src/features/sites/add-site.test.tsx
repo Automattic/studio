@@ -77,7 +77,7 @@ it( 'deletes only the confirmed WordPress.com preview using its synced hostname'
 	const open = async () => {
 		await user.click( await screen.findByRole( 'button', { name: 'Actions for Draft' } ) );
 		const menu = within( await screen.findByRole( 'menu' ) );
-		expect( menu.queryByRole( 'menuitem', { name: 'Hide from sidebar' } ) ).not.toBeInTheDocument();
+		expect( menu.queryByRole( 'menuitem', { name: 'Remove' } ) ).not.toBeInTheDocument();
 		await user.click( menu.getByRole( 'menuitem', { name: 'Delete' } ) );
 		return within( await screen.findByRole( 'alertdialog', { name: 'Delete Bakery?' } ) );
 	};
@@ -150,7 +150,7 @@ describe( 'Add site without local sites', () => {
 		}
 	);
 
-	it( 'offers the preview plan picker once before Delete in the site menu', async () => {
+	it( 'shows preview expiry and keeps the plan picker out of the site menu', async () => {
 		const connector = liveConnector( [ unlaunched ] );
 		const { user } = renderApp( { connector } );
 
@@ -160,16 +160,9 @@ describe( 'Add site without local sites', () => {
 		const menu = within( await screen.findByRole( 'menu' ) );
 		expect( menu.queryByRole( 'menuitem', { name: 'Launch site' } ) ).not.toBeInTheDocument();
 		expect( menu.queryByRole( 'menuitem', { name: 'Copy link' } ) ).not.toBeInTheDocument();
-		const launch = menu.getByRole( 'menuitem', { name: 'Choose a plan and launch' } );
-		expect( menu.getAllByRole( 'menuitem' ).slice( -2 ) ).toEqual( [
-			launch,
-			menu.getByRole( 'menuitem', { name: 'Delete' } ),
-		] );
-		expect( launch.previousElementSibling ).toHaveRole( 'separator' );
-		await user.click( launch );
-		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
-			unlaunched.preview.launchUrl
-		);
+		expect(
+			menu.queryByRole( 'menuitem', { name: 'Choose a plan and launch' } )
+		).not.toBeInTheDocument();
 	} );
 
 	it( 'keeps preview actions identical across the header, context, and ellipsis menus', async () => {
@@ -182,7 +175,6 @@ describe( 'Add site without local sites', () => {
 			expect.stringMatching( /^Pin/ ),
 			'Move to',
 			expect.stringMatching( /^Rename/ ),
-			'Choose a plan and launch',
 			'Delete',
 		];
 		for ( const source of [ 'header', 'context', 'ellipsis' ] ) {
@@ -192,15 +184,11 @@ describe( 'Add site without local sites', () => {
 			} else await user.click( sidebar.getByRole( 'button', { name: 'Actions for Bakery' } ) );
 			const menu = within( await screen.findByRole( 'menu', { name: 'Bakery' } ) );
 			const items = menu.getAllByRole( 'menuitem' );
-			expect(
-				items
-					.map( ( item ) => item.textContent )
-					.filter( ( label ) => ! [ 'New chat', 'Show chat', 'Hide chat' ].includes( label ?? '' ) )
-			).toEqual( shared );
+			expect( items.map( ( item ) => item.textContent ) ).toEqual(
+				source === 'header' ? [ 'New chat', ...shared ] : shared
+			);
 			expect( items.at( -1 ) ).toHaveAccessibleName( 'Delete' );
-			expect(
-				menu.queryByRole( 'menuitem', { name: 'Hide from sidebar' } )
-			).not.toBeInTheDocument();
+			expect( menu.queryByRole( 'menuitem', { name: 'Remove' } ) ).not.toBeInTheDocument();
 			await user.keyboard( '{Escape}' );
 			await waitFor( () => expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument() );
 		}
@@ -218,9 +206,9 @@ describe( 'Add site without local sites', () => {
 				const sites = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
 				await user.hover( await sites.findByRole( 'button', { name: 'Bakery' } ) );
 			} else {
-				const launch = await screen.findByRole( 'button', { name: 'Launch…' } );
-				expect( launch ).toHaveTextContent( /^Launch$/ );
-				await user.click( launch );
+				const publish = await screen.findByRole( 'button', { name: 'Publish…' } );
+				expect( publish ).toHaveTextContent( /^Publish$/ );
+				await user.click( publish );
 				const panel = within( await screen.findByRole( 'dialog', { name: 'Preview' } ) );
 				expect( panel.queryByRole( 'button', { name: 'Site actions' } ) ).not.toBeInTheDocument();
 				expect( panel.queryByRole( 'button', { name: 'Expires' } ) ).not.toBeInTheDocument();
@@ -238,7 +226,16 @@ describe( 'Add site without local sites', () => {
 			await user.click( address );
 			expect( connector.openExternalUrl ).toHaveBeenCalledWith( shareUrl );
 			await user.click( screen.getByRole( 'link', { name: 'Expires in 10 days' } ) );
-			await user.click( screen.getByRole( 'button', { name: 'Choose a plan and launch' } ) );
+			const launch = screen.getByRole( 'button', {
+				name: source === 'sidebar' ? 'Choose a plan and launch' : 'Launch on WordPress.com',
+			} );
+			expect( launch ).toHaveAttribute( 'data-variant', 'accent' );
+			if ( source === 'sidebar' ) {
+				expect(
+					screen.queryByRole( 'combobox', { name: 'Who can view' } )
+				).not.toBeInTheDocument();
+			}
+			await user.click( launch );
 			expect( connector.openExternalUrl.mock.calls ).toEqual( [
 				[ shareUrl ],
 				[ 'https://wordpress.studio/docs/preview-sites/#preview-expiration' ],
@@ -247,6 +244,32 @@ describe( 'Add site without local sites', () => {
 		}
 	);
 
+	it( 'offers public access through checkout without changing preview visibility', async () => {
+		const connector = liveConnector( [ unlaunched ] );
+		const { user } = renderApp( { connector, path: '/sites/wpcom:7/new' } );
+		await user.click( await screen.findByRole( 'button', { name: 'Publish…' } ) );
+		const panel = within( await screen.findByRole( 'dialog', { name: 'Preview' } ) );
+		const access = panel.getByRole( 'combobox', { name: 'Who can view' } );
+		expect( access ).toHaveAccessibleDescription( 'Anyone with the link' );
+		expect(
+			panel.queryByRole( 'button', { name: /^(Create preview|Update)/ } )
+		).not.toBeInTheDocument();
+		await user.click( access );
+		await user.click( await screen.findByRole( 'option', { name: 'Everyone' } ) );
+		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+		const launch = panel.getByRole( 'button', { name: 'Launch on WordPress.com' } );
+		expect( launch.querySelector( 'svg' ) ).toBeNull();
+		connector.openExternalUrl.mockRejectedValueOnce( new Error( 'Could not open browser' ) );
+		await user.click( launch );
+		expect( await panel.findByRole( 'alert' ) ).toHaveTextContent( 'Could not open browser' );
+		expect( access ).toHaveAccessibleDescription( 'Everyone' );
+		await user.click( launch );
+		await waitFor( () => expect( access ).toHaveAccessibleDescription( 'Anyone with the link' ) );
+		expect( connector.openExternalUrl ).toHaveBeenLastCalledWith( unlaunched.preview.launchUrl );
+		expect( connector.setSiteVisibility ).not.toHaveBeenCalled();
+		expect( connector.getPublishCheckoutUrl ).not.toHaveBeenCalled();
+	} );
+
 	it.each( [ { expired: true, launchUrl: unlaunched.preview.launchUrl }, { expired: false } ] )(
 		'shows preview details without offering to publish when launch is unavailable (%o)',
 		async ( preview ) => {
@@ -254,6 +277,10 @@ describe( 'Add site without local sites', () => {
 			const { user } = renderApp( { connector, path: '/sites/wpcom:7/new' } );
 			await user.click( await screen.findByRole( 'button', { name: 'Preview' } ) );
 			const panel = within( await screen.findByRole( 'dialog', { name: 'Preview' } ) );
+			expect( panel.queryByRole( 'combobox', { name: 'Who can view' } ) ).not.toBeInTheDocument();
+			expect(
+				panel.queryByRole( 'button', { name: 'Launch on WordPress.com' } )
+			).not.toBeInTheDocument();
 			expect(
 				panel.getByText(
 					preview.expired ? 'You can still read your chats.' : 'Your site won’t expire with a plan.'

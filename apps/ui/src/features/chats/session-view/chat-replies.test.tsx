@@ -806,6 +806,39 @@ it.each( [ 'focus', 'grid', 'closed', 'reply' ] )(
 	}
 );
 
+it( 'only offers Edit while viewing an individual photo', async () => {
+	const prompt = {
+		...promptEntry( 'Photos' ),
+		data: {
+			source: 'prompt',
+			text: 'Photos',
+			attachments: [ 'rose.png', 'daisy.png' ].map( ( name ) => ( {
+				kind: 'image',
+				name,
+				previewDataUrl: 'data:image/png;base64,eA==',
+			} ) ),
+		},
+	} as SessionEntry;
+	await setup( prompt, [], true );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Open gallery of 2 images' } ) );
+	const gallery = await screen.findByRole( 'dialog', { name: 'Image gallery' } );
+	const button = ( name: string ) => within( gallery ).getByRole( 'button', { name } );
+	expect( within( gallery ).queryByRole( 'button', { name: 'Edit' } ) ).not.toBeInTheDocument();
+	fireEvent.click( button( 'View rose.png' ) );
+	fireEvent.click( button( 'Edit' ) );
+	expect( gallery ).toHaveAccessibleName( 'rose.png' );
+	expect( button( 'Edit' ) ).toHaveAttribute( 'aria-pressed', 'true' );
+	const thumbnails = within( within( gallery ).getByRole( 'group', { name: 'Image thumbnails' } ) );
+	fireEvent.click( thumbnails.getByRole( 'button', { name: 'View daisy.png' } ) );
+	expect( button( 'Edit' ) ).toHaveAttribute( 'aria-pressed', 'true' );
+	fireEvent.click( button( 'Edit' ) );
+	fireEvent.click( button( 'Back to gallery' ) );
+	expect( gallery ).toHaveAccessibleName( 'Image gallery' );
+	expect( within( gallery ).queryByRole( 'button', { name: 'Edit' } ) ).not.toBeInTheDocument();
+	fireEvent.click( button( 'Close' ) );
+	await waitFor( () => expect( gallery ).not.toBeInTheDocument() );
+} );
+
 it( 'keeps AVIF photos viewable and downloadable without offering an unsendable annotation', async () => {
 	const entry = {
 		...promptEntry( 'Photo' ),

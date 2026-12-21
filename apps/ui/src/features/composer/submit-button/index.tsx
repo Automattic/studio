@@ -6,16 +6,18 @@ import { usePrimaryModifier } from '@/lib/keyboard';
 import styles from './style.module.css';
 
 export function SendButton( {
-	label,
-	tooltipLabel = label,
+	busy,
+	answering,
+	addToQueue,
 	canSend,
 	hasError,
 	steeringAvailable,
 	steerFirst,
 	onSend,
 }: {
-	label: string;
-	tooltipLabel?: string;
+	busy: boolean;
+	answering: boolean;
+	addToQueue: boolean;
 	canSend: boolean;
 	hasError: boolean;
 	steeringAvailable: boolean;
@@ -23,11 +25,25 @@ export function SendButton( {
 	onSend: ( event: MouseEvent ) => void;
 } ) {
 	const modifierHeld = usePrimaryModifier();
-	const alternate = steeringAvailable && modifierHeld;
-	const actionLabel = alternate
-		? steerFirst
+	const canQueueAnswer = answering && busy;
+	const alternate = ( steeringAvailable || canQueueAnswer ) && modifierHeld;
+	const label = answering
+		? alternate
 			? __( 'Queue message' )
-			: __( 'Steer message' )
+			: __( 'Send answer' )
+		: busy
+		? steerFirst !== alternate
+			? __( 'Steer message' )
+			: __( 'Queue message' )
+		: addToQueue
+		? __( 'Add to queue' )
+		: __( 'Send message' );
+	const tooltipLabel = answering
+		? __( 'Send answer' )
+		: busy
+		? steerFirst
+			? __( 'Steer' )
+			: __( 'Queue' )
 		: label;
 	return (
 		<Tooltip>
@@ -38,7 +54,7 @@ export function SendButton( {
 						variant={ hasError ? 'destructive' : 'accent' }
 						onClick={ ( event ) => onSend( event.nativeEvent ) }
 						disabled={ ! canSend }
-						label={ actionLabel }
+						label={ label }
 						aria-keyshortcuts={ alternate ? ariaKeyShortcut.primary( 'Enter' ) : 'Enter' }
 						icon={ steerFirst && alternate ? <CheckIcon /> : <ArrowUpIcon /> }
 						tooltip={ false }
@@ -48,10 +64,10 @@ export function SendButton( {
 			<TooltipShortcutContent
 				shortcuts={ [
 					{ label: tooltipLabel, shortcut: '↵' },
-					...( steeringAvailable
+					...( steeringAvailable || canQueueAnswer
 						? [
 								{
-									label: steerFirst ? __( 'Queue' ) : __( 'Steer' ),
+									label: canQueueAnswer || steerFirst ? __( 'Queue' ) : __( 'Steer' ),
 									shortcut: displayShortcut.primary( '↵' ),
 								},
 						  ]

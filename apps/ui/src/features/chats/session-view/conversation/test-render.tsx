@@ -26,7 +26,6 @@ export function renderConversation(
 				startedAt={ null }
 				pendingQuestions={ new Set() }
 				pendingAnswers={ {} }
-				freeFormQuestion={ null }
 				shownQuestion={ null }
 				onShowQuestion={ vi.fn() }
 				onAnswerQuestion={ vi.fn() }
@@ -78,7 +77,6 @@ function InteractiveConversation( {
 			startedAt={ null }
 			pendingQuestions={ new Set( pendingQuestionTexts ) }
 			pendingAnswers={ pendingAnswers }
-			freeFormQuestion={ null }
 			shownQuestion={ shownQuestion }
 			onShowQuestion={ setShownQuestion }
 			onAnswerQuestion={ ( question, label ) => {

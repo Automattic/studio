@@ -4,7 +4,7 @@ import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attach
 import { getAgentEndFailure } from '@studio/agent/protocol/errors';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { getStudioToolProgress } from '@studio/agent/protocol/tool-progress';
-import { SKIPPED_QUESTION, STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
+import { STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
 import { replaceEqualDeep, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 import { CONNECTING_ENTRY_ID } from '@/data/live-site-connection';
@@ -874,50 +874,6 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 		},
 		[ connector, dispatchSession, stateStore, queryClient, setCachedSelectedLabel, submitAnswers ]
 	);
-	// Arming a free-form reply retracts the pick it replaces, so the batch stays
-	// open until the typed answer lands.
-	const clearQuestionAnswer = useCallback(
-		( sessionId: string, question: string ) => {
-			setCachedSelectedLabel( sessionId, question, undefined );
-			dispatchSession( sessionId, { type: 'question_answer_cleared', question } );
-		},
-		[ dispatchSession, setCachedSelectedLabel ]
-	);
-	const dismissUnansweredQuestions = useCallback(
-		async ( sessionId: string ) => {
-			const state = stateStore.getState()[ sessionId ];
-			if ( ! state?.runId || state.isInterrupting || ! state.pendingQuestions.length ) return;
-			const answers = { ...state.pendingAnswers };
-			for ( const { question } of state.pendingQuestions ) {
-				answers[ question ] ??= SKIPPED_QUESTION;
-			}
-			if ( ! ( await answerQuestions( sessionId, answers ) ) ) {
-				throw new Error( __( 'Couldn’t send the answers' ) );
-			}
-		},
-		[ answerQuestions, stateStore ]
-	);
-	const answerQuestion = useCallback(
-		( sessionId: string, question: string, answer: string ) => {
-			const state = stateStore.getState()[ sessionId ] ?? initialAgentRunState;
-			if ( ! state.runId ) {
-				return;
-			}
-			const nextAnswers = { ...state.pendingAnswers, [ question ]: answer };
-			// A single decision can be sent immediately. The existing multi-question
-			// form still allows revising earlier picks before it submits the batch.
-			if (
-				state.pendingQuestions.every( ( q ) => typeof nextAnswers[ q.question ] === 'string' )
-			) {
-				void answerQuestions( sessionId, nextAnswers );
-			} else {
-				setCachedSelectedLabel( sessionId, question, answer );
-				dispatchSession( sessionId, { type: 'question_answered', question, answer } );
-			}
-		},
-		[ dispatchSession, answerQuestions, setCachedSelectedLabel, stateStore ]
-	);
-
 	const value = useMemo< AgentRunStore >(
 		() => ( {
 			stateStore,
@@ -926,15 +882,11 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			startRun,
 			startQueuedPrompt,
 			interrupt,
-			answerQuestion,
-			dismissUnansweredQuestions,
-			clearQuestionAnswer,
+			answerQuestions,
 			syncActiveRuns: () => syncActiveRunsRef.current(),
 		} ),
 		[
-			answerQuestion,
-			dismissUnansweredQuestions,
-			clearQuestionAnswer,
+			answerQuestions,
 			dispatchSession,
 			interrupt,
 			reconcileQueue,

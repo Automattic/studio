@@ -27,7 +27,7 @@ export interface SendMessageOptions {
 
 export interface QueuedPrompt extends SendMessageOptions {
 	pendingDelivery?: boolean;
-	showInTranscript?: boolean;
+
 	id: string;
 	prompt: string;
 }
@@ -85,7 +85,6 @@ export type AgentRunAction =
 	| { type: 'interrupt_requested' }
 	| { type: 'questions_added'; questions: PendingQuestion[]; questionRequestId?: string }
 	| { type: 'question_answered'; question: string; answer: string }
-	| { type: 'question_answer_cleared'; question: string }
 	| { type: 'batch_sending' }
 	| { type: 'batch_dispatched' }
 	| {
@@ -218,10 +217,6 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 				sendingAnswers: false,
 				pendingAnswers: { ...state.pendingAnswers, [ action.question ]: action.answer },
 			};
-		case 'question_answer_cleared': {
-			const { [ action.question ]: _cleared, ...rest } = state.pendingAnswers;
-			return { ...state, pendingAnswers: rest };
-		}
 		case 'batch_sending':
 			return { ...state, sendingAnswers: true };
 		case 'batch_dispatched':

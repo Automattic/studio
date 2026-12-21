@@ -90,27 +90,36 @@ export function Button( {
 
 /** A shortcut row can trigger an action or label a native choice. */
 export function ShortcutButton( {
+	variant = 'muted',
 	children,
 	shortcut,
+	shortcutPosition = 'end',
 	...props
 }: {
 	children: ReactNode;
 	shortcut?: string;
+	shortcutPosition?: 'start' | 'end';
+	variant?: 'muted' | 'ghost';
 } & (
 	| { input: ReactElement< ComponentProps< 'input' > >; media?: ReactNode }
 	| Pick< ButtonProps, 'onClick' | 'aria-describedby' | 'disabled' >
 ) ) {
 	const content = (
 		<>
+			{ shortcut && shortcutPosition === 'start' && (
+				<Kbd variant="inset" className={ styles.leadingShortcut }>
+					{ shortcut }
+				</Kbd>
+			) }
 			{ children }
-			{ shortcut && <Kbd variant="inset">{ shortcut }</Kbd> }
+			{ shortcut && shortcutPosition === 'end' && <Kbd variant="inset">{ shortcut }</Kbd> }
 		</>
 	);
 	if ( 'input' in props ) {
 		return (
 			<label
 				className={ clsx( styles.button, styles.choiceButton ) }
-				data-variant="muted"
+				data-variant={ variant }
 				data-layout="inline"
 				data-disabled={ props.input.props.disabled || undefined }
 				data-media={ props.media ? true : undefined }
@@ -122,7 +131,7 @@ export function ShortcutButton( {
 		);
 	}
 	return (
-		<Button variant="muted" layout="inline" aria-keyshortcuts={ shortcut } { ...props }>
+		<Button variant={ variant } layout="inline" aria-keyshortcuts={ shortcut } { ...props }>
 			{ content }
 		</Button>
 	);

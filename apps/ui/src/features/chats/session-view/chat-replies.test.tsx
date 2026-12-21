@@ -230,6 +230,40 @@ it( 'shows just the question when the user follows up with a regular message', a
 	expect( screen.queryByText( 'Not answered' ) ).not.toBeInTheDocument();
 } );
 
+it( 'copies and replies to individual questions after a regular follow-up', async () => {
+	const questions = [
+		replyQuestion( 'Palette?', [ 'Coral', 'Blue' ] ),
+		replyQuestion( 'Font?', [ 'Serif', 'Sans' ] ),
+	];
+	const { connector, input, summary } = await setup( undefined, [
+		...questions,
+		turnClosedEntry( 'success' ),
+		promptEntry( 'Let’s come back to these.' ),
+	] );
+	for ( const excerpt of [ 'Palette?', 'Font?' ] ) {
+		const row = within(
+			screen.getByText( excerpt ).closest< HTMLElement >( '[data-message-id]' )!
+		);
+		fireEvent.click( row.getByRole( 'button', { name: 'Copy message' } ) );
+		await waitFor( () => expect( connector.copyText ).toHaveBeenCalledWith( excerpt ) );
+		fireEvent.click( row.getByRole( 'button', { name: 'Reply' } ) );
+		expect(
+			screen.getByRole( 'button', { name: 'Remove reply' } ).parentElement
+		).toHaveTextContent( excerpt );
+	}
+	setComposerText( input, 'Serif' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+	await waitFor( () =>
+		expect( connector.continueSession ).toHaveBeenCalledWith(
+			summary.id,
+			'Serif',
+			expect.objectContaining( {
+				reply: { sessionId: summary.id, entryId: questions[ 1 ].id, excerpt: 'Font?' },
+			} )
+		)
+	);
+} );
+
 it( 'answers questions that ended the turn with a message, not inside the run', async () => {
 	const { connector, entries, summary } = await setup();
 	const palette = 'Which palette would you pick?';
@@ -269,23 +303,447 @@ it( 'answers questions that ended the turn with a message, not inside the run', 
 		expect( group( palette ).getByRole( 'radio', { name: 'Blue' } ) ).toBeEnabled()
 	);
 
-	const send = screen.getByRole( 'button', { name: 'Send answers' } );
-	expect( send ).toBeDisabled();
+	expect( screen.getByText( '1 of 2' ) ).toBeVisible();
+	expect( screen.queryByText( font ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'button', { name: 'Send answers' } ) ).not.toBeInTheDocument();
+	fireEvent.click( group( palette ).getByRole( 'radio', { name: 'Coral' } ) );
+	expect( screen.getByText( '2 of 2' ) ).toBeVisible();
+	fireEvent.click( group( font ).getByRole( 'button', { name: 'Back' } ) );
+	expect( group( palette ).getByRole( 'radio', { name: 'Coral' } ) ).toBeChecked();
 	fireEvent.click( group( palette ).getByRole( 'radio', { name: 'Blue' } ) );
 	fireEvent.click( group( font ).getByRole( 'radio', { name: 'Serif' } ) );
-	expect( connector.continueSession ).not.toHaveBeenCalled();
-	fireEvent.click( send );
-
+	expect( screen.queryByRole( 'group', { name: 'Review answers' } ) ).not.toBeInTheDocument();
 	await waitFor( () =>
 		expect( connector.continueSession ).toHaveBeenCalledWith(
 			summary.id,
-			`${ palette } → Blue\n${ font } → Serif`,
+			'Coral',
 			expect.objectContaining( {
 				reply: { sessionId: summary.id, entryId: 'saved-palette', excerpt: palette },
 			} )
 		)
 	);
+	await waitFor( () =>
+		expect( connector.state.chatQueues[ 0 ]?.messages ).toMatchObject( [
+			{ prompt: 'Blue', reply: { entryId: 'saved-palette' } },
+			{ prompt: 'Serif', reply: { entryId: 'saved-font' } },
+		] )
+	);
 	expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
+} );
+
+function replyQuestion( question: string, options: string[], multiSelect = false ) {
+	const entry = agentQuestionEntry( question, options, question ) as SessionEntry & {
+		data: object;
+	};
+	return { ...entry, data: { ...entry.data, endsTurn: true, multiSelect } } as SessionEntry;
+}
+
+it( 'shows each submitted answer in chat and finishes on the last selection', async () => {
+	const { connector, input, summary } = await setup( undefined, [
+		replyQuestion( 'Palette?', [ 'Blue', 'Coral' ] ),
+		replyQuestion( 'Font?', [ 'Serif', 'Sans' ] ),
+		turnClosedEntry( 'success' ),
+	] );
+	const shell = input.closest< HTMLElement >( '[data-slot="input-group"]' )!;
+	const tray = within( await screen.findByRole( 'region', { name: 'Questions' } ) );
+	expect( tray.getByRole( 'group', { name: 'Palette?' } ) ).toBeVisible();
+	expect( within( shell ).queryByRole( 'group', { name: 'Palette?' } ) ).not.toBeInTheDocument();
+	expect( within( shell ).getByText( 'Your answer' ) ).toBeVisible();
+	expect( screen.queryByRole( 'button', { name: 'Write an answer' } ) ).not.toBeInTheDocument();
+	expect(
+		within( screen.getByRole( 'group', { name: 'Palette?' } ) ).queryByRole( 'textbox' )
+	).not.toBeInTheDocument();
+	setComposerText( input, '2 shades of green' );
+	fireEvent.keyDown( input, { key: 'Enter', shiftKey: true } );
+	expect( screen.getByRole( 'group', { name: 'Palette?' } ) ).toBeVisible();
+	fireEvent.keyDown( input, { key: 'Enter' } );
+	expect( composerText( input ) ).toBe( '' );
+	expect( tray.getByText( '2 of 2' ) ).toBeVisible();
+	expect( screen.getByRole( 'definition' ) ).toHaveTextContent( '2 shades of green' );
+	await waitFor( () =>
+		expect( connector.continueSession ).toHaveBeenCalledWith(
+			summary.id,
+			'2 shades of green',
+			expect.objectContaining( { reply: expect.objectContaining( { entryId: 'Palette?' } ) } )
+		)
+	);
+	fireEvent.click(
+		within( screen.getByRole( 'group', { name: 'Font?' } ) ).getByRole( 'button', { name: 'Back' } )
+	);
+	expect( screen.getByText( '2 shades of green' ) ).toBeVisible();
+	expect( composerText( input ) ).toBe( '' );
+	setComposerText( input, 'Olive green' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Send answer' } ) );
+	expect( input ).toHaveFocus();
+	setComposerText( input, 'Keep this draft' );
+	fireEvent.click( screen.getByRole( 'radio', { name: 'Sans' } ) );
+	expect( screen.queryByRole( 'button', { name: 'Send answers' } ) ).not.toBeInTheDocument();
+	await waitFor( () =>
+		expect( connector.state.chatQueues[ 0 ]?.messages ).toMatchObject( [
+			{ prompt: 'Olive green', reply: { entryId: 'Palette?' } },
+			{ prompt: 'Sans', reply: { entryId: 'Font?' } },
+		] )
+	);
+	expect( composerText( input ) ).toBe( 'Keep this draft' );
+	expect(
+		screen.getByText( 'Palette?', { selector: 'dt' } ).closest( 'dt' )?.nextElementSibling
+	).toHaveTextContent( 'Olive green' );
+	expect(
+		screen.getByText( 'Font?', { selector: 'dt' } ).closest( 'dt' )?.nextElementSibling
+	).toHaveTextContent( 'Sans' );
+	expect( screen.queryByText( /Palette\? →/ ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'link', { name: 'Palette?' } ) ).not.toBeInTheDocument();
+} );
+
+it( 'posts consecutive composer answers directly to the chat', async () => {
+	const { connector, input, summary } = await setup( undefined, [
+		replyQuestion( 'Palette?', [ 'Blue', 'Coral' ] ),
+		replyQuestion( 'Font?', [ 'Serif', 'Sans' ] ),
+		turnClosedEntry( 'success' ),
+	] );
+	await screen.findByText( 'Your answer' );
+	const submit = ( text: string ) => {
+		setComposerText( input, text );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+	};
+	submit( 'Forest green' );
+	expect( screen.getByRole( 'definition' ) ).toHaveTextContent( 'Forest green' );
+	submit( 'Monospace' );
+	expect( screen.queryByRole( 'group', { name: 'Review answers' } ) ).not.toBeInTheDocument();
+	await waitFor( () =>
+		expect( connector.continueSession ).toHaveBeenCalledWith(
+			summary.id,
+			'Forest green',
+			expect.objectContaining( { reply: expect.objectContaining( { entryId: 'Palette?' } ) } )
+		)
+	);
+	await waitFor( () =>
+		expect( connector.state.chatQueues[ 0 ]?.messages ).toMatchObject( [
+			{ prompt: 'Monospace', reply: { entryId: 'Font?' } },
+		] )
+	);
+} );
+
+it( 'keeps the summary in sync when editing a queued answer', async () => {
+	const { input } = await setup( undefined, [
+		replyQuestion( 'Palette?', [ 'Blue' ] ),
+		replyQuestion( 'Font?', [ 'Sans' ] ),
+		turnClosedEntry( 'success' ),
+	] );
+	fireEvent.click( await screen.findByRole( 'radio', { name: 'Blue' } ) );
+	fireEvent.click( screen.getByRole( 'radio', { name: 'Sans' } ) );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Edit queued message' } ) );
+	expect( composerText( input ) ).toBe( 'Sans' );
+	setComposerText( input, 'Serif' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+	expect( await screen.findByText( 'Serif', { selector: 'dd' } ) ).toBeVisible();
+	expect( screen.queryByText( 'Sans', { selector: 'dd' } ) ).not.toBeInTheDocument();
+} );
+
+it( 'keeps an answer in chat after replying to an unrelated message', async () => {
+	const { connector, input, summary } = await setup( undefined, [
+		replyQuestion( 'Palette?', [ 'Blue' ] ),
+		replyQuestion( 'Font?', [ 'Sans' ] ),
+		turnClosedEntry( 'success' ),
+	] );
+	fireEvent.click( await screen.findByRole( 'radio', { name: 'Blue' } ) );
+	await waitFor( () =>
+		expect( connector.continueSession ).toHaveBeenCalledWith(
+			summary.id,
+			'Blue',
+			expect.objectContaining( { reply: expect.objectContaining( { entryId: 'Palette?' } ) } )
+		)
+	);
+	setComposerText( input, 'A draft for the font' );
+	const message = screen
+		.getByText( 'Help with the palette' )
+		.closest< HTMLElement >( '[data-message-id]' )!;
+	fireEvent.click( within( message ).getByRole( 'button', { name: 'Reply' } ) );
+	expect( composerText( input ) ).toBe( '' );
+	setComposerText( input, 'Also update the footer' );
+	fireEvent.keyDown( input, { key: 'Enter' } );
+	await waitFor( () =>
+		expect( connector.state.chatQueues[ 0 ]?.messages ).toMatchObject( [
+			{ prompt: 'Also update the footer', reply: { entryId: message.dataset.messageId } },
+		] )
+	);
+	expect( screen.getByRole( 'definition' ) ).toHaveTextContent( 'Blue' );
+	expect( composerText( input ) ).toBe( 'A draft for the font' );
+} );
+
+it( 'accepts number keys in the question tray and preserves digits in a typed answer', async () => {
+	const { input } = await setup( undefined, [
+		replyQuestion( 'Palette?', [ 'Blue', 'Green' ] ),
+		replyQuestion( 'Columns?', [ 'One', 'Three' ] ),
+		turnClosedEntry( 'success' ),
+	] );
+	const first = await screen.findByRole( 'group', { name: 'Palette?' } );
+	expect( first ).toHaveFocus();
+	fireEvent.keyDown( first, { key: '2' } );
+	expect( screen.getByRole( 'definition' ) ).toHaveTextContent( 'Green' );
+	expect( screen.getByRole( 'group', { name: 'Columns?' } ) ).toHaveFocus();
+	input.focus();
+	expect( fireEvent.keyDown( input, { key: '2' } ) ).toBe( true );
+	setComposerText( input, '2 columns' );
+	expect( composerText( input ) ).toBe( '2 columns' );
+	expect( screen.getByText( '2 of 2' ) ).toBeVisible();
+} );
+
+it( 'pages through unanswered questions and returns to open drafts after answering out of order', async () => {
+	const { connector, input } = await setup( undefined, [
+		replyQuestion( 'Palette?', [ 'Blue' ] ),
+		replyQuestion( 'Font?', [ 'Sans' ] ),
+		replyQuestion( 'Layout?', [ 'Grid' ] ),
+		turnClosedEntry( 'success' ),
+	] );
+	const tray = within( await screen.findByRole( 'region', { name: 'Questions' } ) );
+	const next = () => fireEvent.click( tray.getByRole( 'button', { name: 'Next' } ) );
+	expect( tray.getByRole( 'button', { name: 'Back' } ) ).toHaveAttribute( 'aria-disabled', 'true' );
+	setComposerText( input, 'Olive' );
+	next();
+	expect( composerText( input ) ).toBe( '' );
+	next();
+	expect( tray.getByText( '3 of 3' ) ).toBeVisible();
+	expect( tray.getByRole( 'button', { name: 'Next' } ) ).toHaveAttribute( 'aria-disabled', 'true' );
+	expect( screen.queryByRole( 'definition' ) ).not.toBeInTheDocument();
+	expect( connector.continueSession ).not.toHaveBeenCalled();
+	fireEvent.click( tray.getByRole( 'radio', { name: 'Grid' } ) );
+	expect( tray.getByText( '1 of 3' ) ).toBeVisible();
+	expect( composerText( input ) ).toBe( 'Olive' );
+	fireEvent.keyDown( input, { key: 'Enter' } );
+	expect( tray.getByText( '2 of 3' ) ).toBeVisible();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Skip' } ) );
+	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+	expect( tray.queryByRole( 'button', { name: 'Next' } ) ).not.toBeInTheDocument();
+	expect( screen.getAllByRole( 'definition' ).map( ( el ) => el.textContent ) ).toEqual( [
+		'Olive',
+		'Skipped',
+		'Grid',
+	] );
+} );
+
+it( 'scopes drafts to each page, describes the active question and restores focus on close', async () => {
+	const { input } = await setup( undefined, [
+		replyQuestion( 'Palette?', [ 'Blue' ] ),
+		replyQuestion( 'Font?', [ 'Sans' ] ),
+		turnClosedEntry( 'success' ),
+	] );
+	await screen.findByText( '1 of 2' );
+	expect( input ).toHaveAccessibleDescription( 'Palette?' );
+	setComposerText( input, 'Only on Golden Hour' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Skip' } ) );
+	expect( composerText( input ) ).toBe( '' );
+	expect( input ).toHaveAccessibleDescription( 'Font?' );
+	setComposerText( input, 'Font draft' );
+	fireEvent.click(
+		within( screen.getByRole( 'group', { name: 'Font?' } ) ).getByRole( 'button', { name: 'Back' } )
+	);
+	expect( composerText( input ) ).toBe( 'Only on Golden Hour' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Next' } ) );
+	expect( composerText( input ) ).toBe( 'Font draft' );
+	const close = screen.getByRole( 'button', { name: 'Skip remaining questions' } );
+	close.focus();
+	fireEvent.click( close );
+	expect( input ).toHaveFocus();
+	expect( input ).not.toHaveAttribute( 'aria-describedby' );
+} );
+
+it( 'keeps a reply to a different message out of the question pager', async () => {
+	const { connector, input, summary } = await setup( undefined, [
+		replyQuestion( 'Palette?', [ 'Blue', 'Coral' ] ),
+		replyQuestion( 'Font?', [ 'Serif', 'Sans' ] ),
+		turnClosedEntry( 'success' ),
+	] );
+	await screen.findByText( 'Your answer' );
+	const message = screen
+		.getByText( 'Help with the palette' )
+		.closest< HTMLElement >( '[data-message-id]' )!;
+	fireEvent.click( within( message ).getByRole( 'button', { name: 'Reply' } ) );
+	setComposerText( input, 'A separate reply' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+	await waitFor( () =>
+		expect( connector.continueSession ).toHaveBeenCalledExactlyOnceWith(
+			summary.id,
+			'A separate reply',
+			expect.objectContaining( {
+				reply: expect.objectContaining( { entryId: message.dataset.messageId } ),
+			} )
+		)
+	);
+} );
+
+it( 'opens a composer reply for a single question with preset options', async () => {
+	const { input, connector } = await setup( undefined, [
+		replyQuestion( 'Palette?', [ 'Blue', 'Coral' ] ),
+		turnClosedEntry( 'success' ),
+	] );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Write an answer' } ) );
+	expect( screen.getByRole( 'button', { name: 'Remove reply' } ) ).toBeVisible();
+	setComposerText( input, 'Use olive green.' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+	await waitFor( () =>
+		expect( connector.continueSession ).toHaveBeenCalledWith(
+			'interactions-chat',
+			'Use olive green.',
+			expect.objectContaining( { reply: expect.objectContaining( { entryId: 'Palette?' } ) } )
+		)
+	);
+} );
+
+it( 'keeps a single custom answer under the question without repeating the reply', async () => {
+	const { input } = await setup( undefined, [
+		replyQuestion( 'Which color?', [ 'Blue' ] ),
+		turnClosedEntry( 'success' ),
+	] );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Write an answer' } ) );
+	setComposerText( input, 'Dark green' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+	expect( await screen.findByRole( 'definition' ) ).toHaveTextContent( 'Dark green' );
+	expect( screen.getAllByText( 'Dark green' ) ).toHaveLength( 1 );
+	expect( screen.queryByRole( 'button', { name: 'Send answers' } ) ).not.toBeInTheDocument();
+} );
+
+it( 'shows saved replies once, with the original question above each answer', async () => {
+	const text = 'Palette? → Green\nSize? → 24px';
+	const reply = promptEntry( text ) as SessionEntry & { data: object };
+	await setup( undefined, [
+		replyQuestion( 'Palette?', [ 'Blue' ] ),
+		replyQuestion( 'Font?', [ 'Serif' ] ),
+		replyQuestion( 'Size?', [ '24px' ] ),
+		turnClosedEntry( 'success' ),
+		{
+			...reply,
+			data: {
+				...reply.data,
+				reply: { sessionId: 'interactions-chat', entryId: 'Palette?', excerpt: 'Palette?' },
+			},
+		} as SessionEntry,
+		assistantTextEntry( 'I’ll use those settings.' ),
+		turnClosedEntry( 'success' ),
+	] );
+	expect( screen.getAllByRole( 'definition' ).map( ( el ) => el.textContent ) ).toEqual( [
+		'Green',
+		'Skipped',
+		'24px',
+	] );
+	expect( screen.queryByText( /Palette\? →/ ) ).not.toBeInTheDocument();
+	expect( screen.getByText( 'I’ll use those settings.' ) ).toBeVisible();
+} );
+
+it( 'keeps additional prose in a direct reply to a question batch', async () => {
+	const text = 'Palette? → Green\nPlease update the footer too.';
+	const reply = promptEntry( text ) as SessionEntry & { data: object };
+	await setup( undefined, [
+		replyQuestion( 'Palette?', [ 'Blue' ] ),
+		replyQuestion( 'Font?', [ 'Serif' ] ),
+		turnClosedEntry( 'success' ),
+		{
+			...reply,
+			data: {
+				...reply.data,
+				reply: { sessionId: 'interactions-chat', entryId: 'Palette?', excerpt: 'Palette?' },
+			},
+		} as SessionEntry,
+	] );
+	expect( screen.getByText( /Please update the footer too/ ) ).toBeVisible();
+	expect( screen.queryByText( 'Skipped' ) ).not.toBeInTheDocument();
+} );
+
+it( 'shows partial answers and keeps skipped questions out of the message', async () => {
+	const { connector, input, summary } = await setup( undefined, [
+		replyQuestion( 'Which palette?', [ 'Blue', 'Coral' ] ),
+		replyQuestion( 'Which pages?', [ 'Gallery', 'Menu' ], true ),
+		replyQuestion( 'Which font?', [ 'Serif', 'Something else' ] ),
+		turnClosedEntry( 'success' ),
+	] );
+	const click = ( name: string ) => fireEvent.click( screen.getByRole( 'button', { name } ) );
+	click( 'Skip' );
+	fireEvent.click( screen.getByRole( 'checkbox', { name: 'Gallery' } ) );
+	fireEvent.click(
+		within( screen.getByRole( 'group', { name: 'Which pages?' } ) ).getByRole( 'button', {
+			name: 'Back',
+		} )
+	);
+	click( 'Next' );
+	expect( screen.getByRole( 'checkbox', { name: 'Gallery' } ) ).toBeChecked();
+	fireEvent.click( screen.getByRole( 'checkbox', { name: 'Menu' } ) );
+	click( 'Send answer' );
+	fireEvent.click( screen.getByRole( 'radio', { name: 'Something else' } ) );
+	expect( input ).toHaveFocus();
+	setComposerText( input, 'Mono\nfor headings' );
+	click( 'Send answer' );
+	expect( screen.getByText( 'Gallery, Menu', { selector: 'dd' } ) ).toBeVisible();
+	await waitFor( () =>
+		expect( connector.continueSession ).toHaveBeenCalledExactlyOnceWith(
+			summary.id,
+			'Gallery, Menu',
+			expect.objectContaining( { reply: expect.objectContaining( { entryId: 'Which pages?' } ) } )
+		)
+	);
+	await waitFor( () =>
+		expect( connector.state.chatQueues[ 0 ]?.messages ).toMatchObject( [
+			{ prompt: 'Mono\nfor headings', reply: { entryId: 'Which font?' } },
+		] )
+	);
+	expect( screen.queryByRole( 'button', { name: 'Send answers' } ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'checkbox' ) ).not.toBeInTheDocument();
+	expect( screen.getByText( 'Skipped' ) ).toBeVisible();
+} );
+
+it.each( [ 'Skip', 'Skip remaining questions' ] )(
+	'finishes an entirely skipped set with %s and no empty message',
+	async ( action ) => {
+		const { connector, input } = await setup( undefined, [
+			replyQuestion( 'Palette?', [ 'Blue', 'Coral' ] ),
+			replyQuestion( 'Font?', [ 'Serif', 'Sans' ] ),
+			turnClosedEntry( 'success' ),
+		] );
+		if ( action === 'Skip' ) {
+			fireEvent.click( await screen.findByRole( 'button', { name: 'Skip' } ) );
+			expect( screen.getByRole( 'definition' ) ).toHaveTextContent( 'Skipped' );
+			expect( screen.getByText( '2 of 2' ) ).toBeVisible();
+		}
+		fireEvent.click( await screen.findByRole( 'button', { name: action } ) );
+		expect( screen.getAllByText( 'Skipped' ) ).toHaveLength( 2 );
+		expect( screen.queryByRole( 'button', { name: 'Answer questions' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'radio' ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'button', { name: 'Send message' } ) ).toBeVisible();
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+		setComposerText( input, 'A new message' );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		await waitFor( () =>
+			expect( connector.continueSession ).toHaveBeenCalledExactlyOnceWith(
+				'interactions-chat',
+				'A new message',
+				expect.anything()
+			)
+		);
+	}
+);
+
+it( 'closes the tray, keeping submitted answers and skipping the rest without sending the draft', async () => {
+	const { connector, input } = await setup( undefined, [
+		replyQuestion( 'Palette?', [ 'Coral', 'Blue' ] ),
+		replyQuestion( 'Font?', [ 'Serif', 'Sans' ] ),
+		replyQuestion( 'Page?', [ 'Home', 'Contact' ] ),
+		turnClosedEntry( 'success' ),
+	] );
+	const tray = within( await screen.findByRole( 'region', { name: 'Questions' } ) );
+	expect( tray.queryByRole( 'button', { name: 'Skip' } ) ).not.toBeInTheDocument();
+	fireEvent.click( tray.getByRole( 'radio', { name: 'Blue' } ) );
+	expect( screen.getByRole( 'definition' ) ).toHaveTextContent( 'Blue' );
+	setComposerText( input, 'A custom font' );
+	fireEvent.click( tray.getByRole( 'button', { name: 'Skip remaining questions' } ) );
+	await waitFor( () =>
+		expect( connector.continueSession ).toHaveBeenCalledExactlyOnceWith(
+			'interactions-chat',
+			'Blue',
+			expect.anything()
+		)
+	);
+	expect( screen.getAllByText( 'Skipped' ) ).toHaveLength( 2 );
+	expect( screen.queryByRole( 'button', { name: 'Answer questions' } ) ).not.toBeInTheDocument();
+	expect( composerText( input ) ).toBe( 'A custom font' );
 } );
 
 it( 'drafts selections from an older question in the composer and sends them as a reply', async () => {

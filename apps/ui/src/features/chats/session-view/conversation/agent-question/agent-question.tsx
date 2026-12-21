@@ -1,10 +1,11 @@
-import { SearchIcon } from '@studio/ds/icons';
+import { PencilIcon, SearchIcon } from '@studio/ds/icons';
 import {
 	findOwnFreeFormOptionLabel,
 	SKIPPED_QUESTION,
 	STOPPED_WITHOUT_ANSWER,
 } from '@studio/agent/protocol/tools';
 import {
+	Button,
 	IconButton,
 	Questionnaire,
 	QuestionnaireAnswer,
@@ -23,6 +24,8 @@ import { getImageFilename, SAVE_IMAGE_ATTRIBUTE } from '@/features/chats/save-im
 import { ImageViewer } from '@/features/chats/session-view/conversation/image-gallery/viewer';
 import bubbleStyles from '@/features/chats/session-view/conversation/bubble.module.css';
 import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
+import { MessageActions } from '../message/message-menu';
+import messageStyles from '../message/style.module.css';
 import styles from './style.module.css';
 
 export function AgentQuestion( {
@@ -37,7 +40,9 @@ export function AgentQuestion( {
 	selectedLabels = [],
 	onSelectionChange,
 	footer,
-	freeFormActive = false,
+	sending,
+	showWriteAnswer = true,
+	inTray = false,
 	onChooseFreeForm,
 	ref,
 	tabIndex,
@@ -54,8 +59,10 @@ export function AgentQuestion( {
 	selectedLabels?: string[];
 	onSelectionChange?: ( labels: string[] ) => void;
 	footer?: ReactNode;
-	freeFormActive?: boolean;
-	onChooseFreeForm: () => void;
+	sending?: boolean;
+	showWriteAnswer?: boolean;
+	inTray?: boolean;
+	onChooseFreeForm?: () => void;
 	ref?: Ref< HTMLFieldSetElement >;
 	tabIndex?: number;
 } & Joined ) {
@@ -70,11 +77,14 @@ export function AgentQuestion( {
 	if ( inactive && answeredInChat ) {
 		return (
 			<div
-				className={ bubbleStyles.text }
+				className={ messageStyles.assistantTurn }
 				data-message-id={ entryId }
 				{ ...joinedAttributes( joined ) }
 			>
-				<InlineMarkdown>{ question }</InlineMarkdown>
+				<div className={ messageStyles.assistantText } { ...joinedAttributes( joined ) }>
+					<InlineMarkdown>{ question }</InlineMarkdown>
+				</div>
+				<MessageActions text={ question } onReply={ onChooseFreeForm } />
 			</div>
 		);
 	}
@@ -95,11 +105,12 @@ export function AgentQuestion( {
 	const ownFreeFormLabel = findOwnFreeFormOptionLabel( options );
 	const viewable = options.filter( ( option ) => option.image );
 	const hasImages = viewable.length > 0;
+	const trayList = inTray && ! hasImages;
 	const hasTypedAnswer = answered && ! displayedSelection.length;
 	const choose = ( label: string ) => {
 		if ( label === ownFreeFormLabel ) {
 			onSelectionChange?.( [] );
-			onChooseFreeForm();
+			onChooseFreeForm?.();
 		} else {
 			onSelectionChange?.(
 				multiSelect
@@ -132,7 +143,7 @@ export function AgentQuestion( {
 				variant="message"
 				multiple={ multiSelect }
 				shortcuts={ isInteractive }
-				disabled={ inactive }
+				disabled={ inactive || sending }
 				className={ styles.questionnaire }
 			>
 				<QuestionnaireTitle>
@@ -147,24 +158,25 @@ export function AgentQuestion( {
 				) : (
 					<>
 						{ isInteractive && multiSelect ? (
-							<QuestionnaireDescription>
+							<QuestionnaireDescription className={ styles.choiceDescription }>
 								{ __( 'Select all that apply.' ) }
 							</QuestionnaireDescription>
 						) : null }
-						<QuestionnaireChoices layout={ hasImages ? 'grid' : 'list' }>
+						<QuestionnaireChoices
+							layout={ hasImages ? 'grid' : 'list' }
+							className={ trayList ? styles.trayChoices : undefined }
+						>
 							{ options.map( ( option, index ) => {
-								const isOwnFreeForm = option.label === ownFreeFormLabel;
-								const checked =
-									isInteractive && isOwnFreeForm
-										? freeFormActive && selectedLabels.length === 0
-										: displayedSelection.includes( option.label );
 								return (
 									<QuestionnaireChoice
+										variant={ inTray ? 'ghost' : 'muted' }
+										shortcutPosition={ trayList ? 'start' : 'end' }
 										key={ index }
 										label={ option.label }
+										description={ option.image ? option.description : undefined }
 										shortcut={ isInteractive ? shortcut( index ) : undefined }
 										disabled={ ! isInteractive }
-										checked={ checked }
+										checked={ displayedSelection.includes( option.label ) }
 										wide={ hasImages && ! option.image }
 										media={ option.image ? <QuestionOptionImage path={ option.image } /> : null }
 										action={
@@ -187,6 +199,12 @@ export function AgentQuestion( {
 								);
 							} ) }
 						</QuestionnaireChoices>
+						{ isInteractive && ! ownFreeFormLabel && showWriteAnswer && onChooseFreeForm && (
+							<Button layout="inline" className={ styles.writeAnswer } onClick={ onChooseFreeForm }>
+								{ __( 'Write an answer' ) }
+								<PencilIcon data-icon="inline-end" />
+							</Button>
+						) }
 						{ isInteractive && hasImages ? (
 							<ImageViewer
 								images={ viewable }

@@ -36,7 +36,6 @@ async function renderQuestion( pending: boolean ) {
 				startedAt={ null }
 				pendingQuestions={ new Set( pending ? [ question ] : [] ) }
 				pendingAnswers={ {} }
-				freeFormQuestion={ null }
 				shownQuestion={ null }
 				onShowQuestion={ vi.fn() }
 				onAnswerQuestion={ onAnswerQuestion }

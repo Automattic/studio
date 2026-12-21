@@ -11,6 +11,11 @@ export interface ComposerDraft {
 
 const drafts = createStoredMap< ComposerDraft >( 'studio-ui-composer-draft:', { delayMs: 500 } );
 
+export const questionDrafts = createStoredMap< Record< string, string > >(
+	'studio-ui-question-drafts:',
+	{ delayMs: 500 }
+);
+
 // Keep unfinished reads in memory with their own draft across navigation.
 const interruptedFiles = new Map< string, ( File | string )[] >();
 const draftsWithPendingAttachments = new Set< string >();
@@ -76,5 +81,6 @@ export function saveComposerDraft( sessionId: string | undefined, draft: Compose
 export function clearComposerDrafts(): void {
 	interruptedFiles.clear();
 	draftsWithPendingAttachments.clear();
+	questionDrafts.clear();
 	drafts.clear();
 }

@@ -1,7 +1,7 @@
 import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
 import { findReplyImage, type ReplyImage } from '@/data/image-reply';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
-import { resolveSkillFromPrompt } from '@studio/agent/protocol/slash-commands';
+
 import { type ThinkingSetting } from '@studio/agent/protocol/thinking';
 import {
 	AttachmentChip,
@@ -51,7 +51,11 @@ import { AttachmentChips } from '@/features/composer/attachment-chips';
 import { applyCommandToDraft, getComposerCommands } from '@/features/composer/composer-commands';
 import { composerSubmission } from '@/features/composer/composer-submission';
 import { ComposerTray } from '@/features/composer/composer-tray';
-import { getComposerDraft, saveComposerDraft } from '@/features/composer/draft-store';
+import {
+	getComposerDraft,
+	questionDrafts,
+	saveComposerDraft,
+} from '@/features/composer/draft-store';
 import { FamilySwitchConfirmDialog } from '@/features/composer/family-switch-confirm-dialog';
 import { ModelPicker } from '@/features/composer/model-picker';
 import { PickerOptions } from './picker-menu';
@@ -102,9 +106,19 @@ export function ComposerSkeleton() {
 }
 
 interface ComposerProps {
+	questionSlotRef?: ( node: HTMLDivElement | null ) => void;
+	question?: {
+		id: string;
+		text: string;
+		selectedAnswer?: string;
+		sending?: boolean;
+		current: number;
+		total: number;
+		answer: ( text: string ) => void | Promise< boolean >;
+		skip: () => void;
+	} | null;
 	contextImage?: ReplyImage;
 	busy: boolean;
-	sendWhileWaitingForAnswer?: boolean;
 	startingChat?: boolean;
 
 	steeringAvailable?: boolean;
@@ -120,7 +134,7 @@ interface ComposerProps {
 			visualAnnotations?: StudioVisualAnnotationSummary[];
 		}
 	) => Promise< void >;
-	onAnswer?: ( answer: string ) => void;
+
 	onOpenReply?: ( reply: ReplyReference ) => void;
 	onInterrupt: () => Promise< void >;
 	sessionId?: string;
@@ -180,15 +194,16 @@ function shouldShellFocusTextarea( target: EventTarget ) {
 const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function ComposerContent(
 	{
 		busy,
+		question,
+		questionSlotRef,
 		contextImage,
-		sendWhileWaitingForAnswer = false,
 		startingChat = false,
 		steeringAvailable = false,
 		followUpBehavior = 'queue',
 		isInterrupting = false,
 		model,
 		onSend,
-		onAnswer,
+
 		onOpenReply,
 		onInterrupt,
 		sessionId,
@@ -343,9 +358,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	// action runs and leaves the draft without its fragment.
 	const runCommand = ( name: string ) => {
 		closeCommandSheet();
+		const mention = sheet.chats.find( ( chat ) => chat.value === name )?.token;
 		const start = addSearch?.start ?? textareaRef.current?.selectionStart ?? value.length;
 		const end = addSearch?.end ?? textareaRef.current?.selectionEnd ?? start;
-		const mention = sheet.chats.find( ( chat ) => chat.value === name )?.token;
 		const isSkill = sheet.skills.some( ( skill ) => skill.name === name );
 		const draft = applyCommandToDraft( value, start, end, mention ?? name, isSkill );
 		if ( ! isSkill && ! mention ) {
@@ -446,18 +461,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const supportsImages = ! siteAgent
 		? modelSupportsImages( aiSettings, sessionProvider, model )
 		: undefined;
-	const answerQuestion =
-		! draftEdit.editing &&
-		onAnswer &&
-		! reply &&
-		! reference &&
-		! hasAttachments &&
-		! resolveSkillFromPrompt( value )
-			? onAnswer
-			: undefined;
 	const imageNotice: ComposerNotice | undefined =
 		supportsImages === false &&
-		! ( answerQuestion && value.trim() ) &&
 		( reference ||
 			attachments.some( ( item ) => item.kind === 'image' ) ||
 			stagedNotes.some( ( note ) => note.images.length ) )
@@ -502,9 +507,51 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		if ( errorMessage ) shakeNotice();
 	}, [ errorMessage, shakeNotice ] );
 
+	const canAnswer =
+		! reply && ! contextImage && ! hasAttachments && ! stagedNotes.length && ! draftEdit.editing;
+	const answerTarget = canAnswer ? question : null;
+	const questionTray = canAnswer ? questionSlotRef : undefined;
+	const answeringBatch = !! questionTray && !! answerTarget && answerTarget.total > 1;
+	const questionDescriptionId = useId();
+	const activeAnswerId = useRef< string | undefined >( undefined );
+	const answerId = answerTarget?.id;
+	const chatText = useRef( '' );
+	const answerDrafts = useRef< Record< string, string > >( {} );
+	useLayoutEffect( () => {
+		if ( draftEdit.editing ) return;
+		const previous = activeAnswerId.current;
+		if ( previous && ( answerDrafts.current[ previous ] ?? '' ) !== value ) {
+			if ( value ) answerDrafts.current[ previous ] = value;
+			else delete answerDrafts.current[ previous ];
+			if ( draftKey ) questionDrafts.set( draftKey, answerDrafts.current );
+		}
+		if ( previous === answerId ) return;
+		activeAnswerId.current = answerId;
+		if ( answerId ) {
+			if ( ! previous ) {
+				chatText.current = value;
+				if ( draftKey ) answerDrafts.current = questionDrafts.get( draftKey ) ?? {};
+			}
+			setValue( answerDrafts.current[ answerId ] ?? '' );
+		} else {
+			setValue( question ? chatText.current : chatText.current || value );
+			if ( ! question ) {
+				answerDrafts.current = {};
+				if ( draftKey ) questionDrafts.delete( draftKey );
+				if (
+					document.activeElement === document.body ||
+					rootNode?.contains( document.activeElement )
+				) {
+					textareaRef.current?.focus();
+				}
+			}
+		}
+	}, [ answerId, question, rootNode, value, draftKey, draftEdit.editing ] );
+
 	// A layout effect, so the saved draft matches the screen as soon as it changes: the sidebar's
 	// New chat reads it, and a click can land before React runs plain effects.
 	useLayoutEffect( () => {
+		if ( activeAnswerId.current ) return;
 		if ( draftEffectInitializedRef.current ) {
 			saveComposerDraft( draftKey, {
 				...( draftEdit.originalDraft ?? { text: value, reply } ),
@@ -513,7 +560,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		} else {
 			draftEffectInitializedRef.current = true;
 		}
-	}, [ draftAttachments, draftKey, value, reply, draftEdit.originalDraft ] );
+	}, [ draftAttachments, draftKey, value, reply, draftEdit.originalDraft, answerId ] );
 
 	// A draft another screen handed over, such as "Create in chat instead" in Settings.
 	const pendingDraft = useSyncExternalStore(
@@ -573,16 +620,19 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	}, [ autoFocus, sessionId ] );
 
 	const hasContent =
+		!! answerTarget?.selectedAnswer ||
 		value.trim().length > 0 ||
 		hasAttachments ||
 		!! draftEdit.hasAnnotationComments ||
 		( ! draftEdit.editing && stagedNotes.length > 0 );
 	const canSteerDraft =
-		busy && steeringAvailable && ! isField && ! draftEdit.editing && ! answerQuestion;
+		busy && steeringAvailable && ! isField && ! draftEdit.editing && ! answerTarget;
 
 	const send = useCallback(
-		async ( delivery?: 'steer' ) => {
+		async ( delivery?: 'steer' | 'queue' ) => {
 			const trimmed = value.trim();
+			const answer =
+				delivery !== 'queue' && answerTarget && ( trimmed || answerTarget.selectedAnswer );
 			// Read at send time: the preview may have staged notes a moment ago.
 			const sentNotes = draftEdit.editing ? [] : getStagedAnnotations( annotationSiteId );
 			if (
@@ -590,6 +640,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				savingConfirmations ||
 				isAttachingFile ||
 				( ! trimmed &&
+					! answer &&
 					attachments.length === 0 &&
 					sentNotes.length === 0 &&
 					! draftEdit.hasAnnotationComments )
@@ -600,9 +651,16 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				showSubmitError();
 				return;
 			}
-			if ( answerQuestion && trimmed ) {
+			if ( answerTarget && answer && ! sentNotes.length ) {
+				if ( answerTarget.sending ) return;
+				setValidationError( null );
 				setValue( '' );
-				answerQuestion( trimmed );
+				const accepted = answerTarget.answer( answer );
+				if ( answerTarget.current < answerTarget.total ) focusComposer();
+				if ( accepted && ! ( await accepted ) && activeAnswerId.current === answerTarget.id ) {
+					setValue( ( current ) => current || value );
+					showSubmitError();
+				}
 				return;
 			}
 			let submission;
@@ -689,7 +747,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			sessionId,
 			sendBlocked,
 			showSubmitError,
-			answerQuestion,
+			answerTarget,
+			focusComposer,
 			onSend,
 			canSteerDraft,
 			reply,
@@ -729,28 +788,26 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	}, [] );
 
 	const showRunButton = ( busy && ! hasContent ) || ( resumeQueueAction && ! sending );
-	const canSend = hasContent && ! sending && ! savingConfirmations && ! isAttachingFile;
+	const canSend =
+		hasContent &&
+		! answerTarget?.sending &&
+		! sending &&
+		! savingConfirmations &&
+		! isAttachingFile;
 	const steerFirst = canSteerDraft && followUpBehavior === 'steer';
 	const sendFromEvent = ( event: KeyboardEvent | MouseEvent ) => {
+		if ( busy && answerTarget && matchesShortcutModifiers( event ) ) {
+			void send( 'queue' );
+			return;
+		}
 		const steer = canSteerDraft && steerFirst !== matchesShortcutModifiers( event );
 		void send( steer ? 'steer' : undefined );
 	};
-	const queueMessage =
-		busy && ! steerFirst && ! sendWhileWaitingForAnswer && ! ( answerQuestion && value.trim() );
-	const placeholder = answerQuestion
+	const placeholder = answerTarget
 		? __( 'Your answer' )
 		: placeholderOverride ??
 		  /* translators: %s: the product name. */
 		  sprintf( __( 'Work with %s' ), 'WordPress Studio' );
-	const sendLabel = steerFirst
-		? __( 'Steer message' )
-		: queueMessage
-		? __( 'Queue message' )
-		: resumeQueueAction
-		? __( 'Add to queue' )
-		: answerQuestion
-		? __( 'Send answer' )
-		: __( 'Send message' );
 	const addButton = <IconButton label={ __( 'Add' ) } icon={ <PlusIcon /> } />;
 	const trayOpen =
 		sheet.open || ( showModelPicker && modelOpen ) || ( showAgentPicker && agentOpen );
@@ -759,6 +816,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		setOpen( open );
 	};
 	const canUseInline =
+		! answeringBatch &&
 		! isField &&
 		! reply &&
 		! shownAttachments.length &&
@@ -798,9 +856,13 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 				<VisuallyHidden role="status" aria-atomic="true">
 					{ attachmentStatus }
 				</VisuallyHidden>
-				{ notice || queue ? (
+				<VisuallyHidden id={ questionDescriptionId } role="status" aria-atomic="true">
+					{ answerTarget?.text }
+				</VisuallyHidden>
+				{ notice || queue || questionTray ? (
 					<NoticeTab
 						notice={ notice }
+						questionSlotRef={ questionTray }
 						blocking={ !! blocker }
 						role={ alertNotice ? 'alert' : 'status' }
 						feedback={ submitFeedback ?? noticeFeedback }
@@ -815,6 +877,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					data-control-shape="round"
 					variant="composer"
 					data-chat={ ! isField || undefined }
+					data-answering={ answeringBatch || undefined }
 					data-submit-error={ !! submitFeedback || undefined }
 					className={ styles.shell }
 					onMouseDown={ focusTextareaFromShell }
@@ -867,7 +930,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					<div className={ styles.inputArea }>
 						{ editorValue.length === 0 ? (
 							<span className={ styles.placeholder } aria-hidden="true">
-								<span className={ placeholderBusy ? 'studio-shimmer' : undefined }>
+								<span
+									className={ placeholderBusy && ! answerTarget ? 'studio-shimmer' : undefined }
+								>
 									{ placeholder }
 								</span>
 							</span>
@@ -877,16 +942,14 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 							skills={ sheet.skills }
 							placeholder={ placeholder }
 							aria={ {
-								'aria-keyshortcuts': canSteerDraft
-									? isAppleOS()
-										? 'Meta+Enter'
-										: 'Control+Enter'
-									: undefined,
-								'aria-label':
-									ariaLabel ??
-									( answerQuestion
-										? __( 'Answer WordPress Studio' )
-										: __( 'Message WordPress Studio' ) ),
+								'aria-keyshortcuts':
+									canSteerDraft || ( busy && answerTarget )
+										? isAppleOS()
+											? 'Meta+Enter'
+											: 'Control+Enter'
+										: undefined,
+								'aria-describedby': answerTarget ? questionDescriptionId : undefined,
+								'aria-label': ariaLabel ?? __( 'Message WordPress Studio' ),
 								'aria-autocomplete': 'list',
 								'aria-haspopup': 'listbox',
 								'aria-expanded': sheet.open,
@@ -978,7 +1041,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						/>
 					</div>
 					<div className={ styles.rightActions }>
-						{ showAgentPicker && (
+						{ ! answeringBatch && showAgentPicker && (
 							<PickerOptions
 								label={ __( 'Agent' ) }
 								menuLabel={ __( 'Choose an agent' ) }
@@ -1002,7 +1065,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								onOpenChange={ changePickerOpen( setAgentOpen ) }
 							/>
 						) }
-						{ showModelPicker &&
+						{ ! answeringBatch &&
+							showModelPicker &&
 							( siteAgent && siteModels ? (
 								<PickerOptions
 									label={ __( 'Model' ) }
@@ -1045,6 +1109,15 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 							</>
 						) : isField ? null : (
 							<>
+								{ answeringBatch && (
+									<Button
+										variant="muted-ghost"
+										disabled={ answerTarget.sending }
+										onClick={ answerTarget.skip }
+									>
+										{ __( 'Skip' ) }
+									</Button>
+								) }
 								{ showRunButton && (
 									<RunButton
 										isInterrupting={ isInterrupting }
@@ -1055,11 +1128,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								) }
 								{ ( ! showRunButton || hasContent ) && (
 									<SendButton
-										label={ sendLabel }
+										busy={ busy }
+										answering={ !! answerTarget }
 										steerFirst={ steerFirst }
-										tooltipLabel={
-											steerFirst ? __( 'Steer' ) : queueMessage ? __( 'Queue' ) : undefined
-										}
+										addToQueue={ !! resumeQueueAction }
 										canSend={ canSend }
 										hasError={ !! submitFeedback }
 										steeringAvailable={ canSteerDraft }

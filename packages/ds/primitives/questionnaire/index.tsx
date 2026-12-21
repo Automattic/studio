@@ -108,9 +108,11 @@ export function QuestionnaireChoices( {
 }
 
 export function QuestionnaireChoice( {
+	variant,
 	label,
 	description,
 	shortcut,
+	shortcutPosition,
 	checked,
 	disabled,
 	wide = false,
@@ -120,9 +122,11 @@ export function QuestionnaireChoice( {
 	onSelect,
 }: {
 	label: string;
+	variant?: 'muted' | 'ghost';
 	description?: ReactNode;
 	/** A key or list of keys that pick this choice. The first is shown. */
 	shortcut?: string | string[];
+	shortcutPosition?: 'start' | 'end';
 	checked: boolean;
 	disabled?: boolean;
 	/** Spans every column of a grid. */
@@ -145,8 +149,10 @@ export function QuestionnaireChoice( {
 			className={ clsx( styles.item, className ) }
 		>
 			<ShortcutButton
+				variant={ variant }
 				media={ media }
 				shortcut={ keys?.[ 0 ] }
+				shortcutPosition={ shortcutPosition }
 				input={
 					<input
 						type={ multiple ? 'checkbox' : 'radio' }

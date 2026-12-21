@@ -125,6 +125,14 @@
 		padding-inline-end: min( var( --control-padding-inline ), var( --control-icon-padding ) );
 	}
 
+	.button:has( > .leadingShortcut ) {
+		padding-inline-start: calc( var( --space-control-inset ) - var( --border-width ) );
+	}
+
+	.button > .leadingShortcut {
+		margin-inline-start: 0;
+	}
+
 	.button:has( > :is( [data-slot='kbd'], [data-slot='kbd-group'] ):last-child ) {
 		padding-inline-end: calc( var( --space-control-inset ) - var( --border-width ) );
 	}
@@ -266,7 +274,7 @@
 
 	.button:is( [data-variant='ghost'], [data-variant='muted-ghost'] ):is(
 			:is( :hover, :active ):not( :disabled, [data-disabled] ),
-			:is( [aria-expanded='true'], [aria-pressed='true'] ):where(
+			:is( [aria-expanded='true'], [aria-pressed='true'], .choiceButton:has( > :checked ) ):where(
 					:not( [data-toggle-highlight='false'] )
 				)
 		) {

@@ -88,6 +88,7 @@ import { PreviewParticles, StoppedSitePreview } from '@/features/sites';
 import type { QueuedPrompt } from '@/data/agent-runs/store';
 import { pendingPreviewChat } from '../pending-preview-chat';
 import { Conversation, PendingTurn } from './conversation';
+import type { ComposerQuestion } from './conversation/agent-question';
 import { QueuedPrompts } from './queued-prompts';
 import { getQueuedPromptDraft, updateQueuedPromptDraft } from './queued-prompts/edit-prompt';
 import { useGalleryComposer } from './conversation/image-gallery/composer-context';
@@ -181,15 +182,14 @@ function SessionViewContent( {
 		startedAt,
 		pendingQuestions,
 		pendingAnswers,
-		questionRequestId,
-		sendingAnswers,
 		queuedPrompts,
 		sendingPrompt,
-		sendWhileWaitingForAnswer,
+		sendingAnswers,
+		questionRequestId,
 		sendMessage: sendSessionMessage,
 		interrupt,
 		answerQuestion,
-		clearQuestionAnswer,
+		answerQuestions,
 		removeQueuedPrompt,
 		queuePauseReason,
 		steeringAvailable,
@@ -302,13 +302,8 @@ function SessionViewContent( {
 			: ! composerBusy && queuedPrompts.length && queuePauseReason
 			? { label: retrying ? __( 'Retry queue' ) : __( 'Resume queue' ), onClick: resumeQueue }
 			: undefined;
-	// Which question the user chose to answer in their own words. Derived, so a
-	// stale prompt can't outlive the batch it belongs to.
-	const [ armedFreeFormQuestion, setArmedFreeFormQuestion ] = useState< string | null >( null );
-	const freeFormQuestion =
-		armedFreeFormQuestion && pendingQuestionTexts.has( armedFreeFormQuestion )
-			? armedFreeFormQuestion
-			: null;
+	const [ questionSlot, setQuestionSlot ] = useState< HTMLDivElement | null >( null );
+	const [ composerQuestion, setComposerQuestion ] = useState< ComposerQuestion | null >( null );
 	// The scroller only exists in the loaded frame, which can mount well after
 	// the session data arrives (a cold start serves the session from the
 	// persisted cache while the quota check is still pending). Keeping the node
@@ -348,7 +343,6 @@ function SessionViewContent( {
 			watchComposerTextQuote( ( text, reply ) => {
 				if ( reply ) {
 					if ( reply.sessionId !== sessionId ) return;
-					setArmedFreeFormQuestion( null );
 					composerRef.current?.setReply( reply );
 					return;
 				}
@@ -356,50 +350,27 @@ function SessionViewContent( {
 			} ),
 		[ sessionId ]
 	);
-	const chooseFreeFormAnswer = useCallback(
-		( question: string ) => {
-			// Retract any option already picked for this question: the typed reply
-			// replaces it, and leaving it in place would dispatch the stale pick.
-			clearQuestionAnswer( question );
-			setArmedFreeFormQuestion( question );
-			composerRef.current?.focus();
-		},
-		[ clearQuestionAnswer ]
-	);
-	// Picking a listed option supersedes an armed free-form reply for that same
-	// question. Answering a *different* one leaves the arming alone, and
-	// arming again after picking still works, so a pick stays changeable.
-	const answerQuestionFromOption = useCallback(
-		( question: string, label: string ) => {
-			setArmedFreeFormQuestion( ( armed ) => ( armed === question ? null : armed ) );
-			answerQuestion( question, label );
-		},
-		[ answerQuestion ]
-	);
-	// The visible question follows the batch's navigation independently of
-	// whether the composer is armed for a free-form answer.
+	const chooseFreeFormAnswer = useCallback( () => composerRef.current?.focus(), [] );
 	const [ shownQuestion, setShownQuestion ] = useState< string | null >( null );
+	const [ displayedBatch, setDisplayedBatch ] = useState( pendingQuestions );
+	if ( displayedBatch !== pendingQuestions ) {
+		setDisplayedBatch( pendingQuestions );
+		setShownQuestion( null );
+	}
 	const targetQuestion =
 		( shownQuestion && pendingQuestionTexts.has( shownQuestion ) ? shownQuestion : null ) ??
 		pendingQuestions.find( ( q ) => typeof pendingAnswers[ q.question ] !== 'string' )?.question ??
 		null;
-	const answerTargetQuestion = useCallback(
-		( answer: string ) => {
-			if ( ! targetQuestion ) {
-				return;
-			}
-			setArmedFreeFormQuestion( null );
-			answerQuestion( targetQuestion, answer );
-			const index = pendingQuestions.findIndex( ( q ) => q.question === targetQuestion );
-			setShownQuestion( pendingQuestions[ index + 1 ]?.question ?? null );
-		},
-		[ answerQuestion, targetQuestion, pendingQuestions ]
-	);
+
 	const scrollContent = useMemo(
 		() => [ data, sendingPrompt, firstSend, queuedPrompts ],
 		[ data, sendingPrompt, firstSend, queuedPrompts ]
 	);
-	const { isScrolledAway, scrollToLatest, prepareSend } = useAnchoredScroll( {
+	const {
+		isScrolledAway,
+		scrollToLatest: scrollToEnd,
+		prepareSend,
+	} = useAnchoredScroll( {
 		scrollNode,
 		sessionId: draftKey,
 		content: scrollContent,
@@ -467,7 +438,6 @@ function SessionViewContent( {
 		: draft.thinking ?? pinnedThinking;
 	const sendWithAutoStart = useCallback(
 		( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
-			setArmedFreeFormQuestion( null );
 			if (
 				canAutoStart &&
 				preferences?.autoStartSiteOnChat &&
@@ -527,6 +497,24 @@ function SessionViewContent( {
 		! isQuotaLoading &&
 		! notice &&
 		! isOutOfCredits;
+
+	function scrollToLatest() {
+		const decision =
+			questionSlot?.querySelector< HTMLElement >( '[data-pending-decision]' ) ??
+			scrollNode?.querySelector< HTMLElement >( '[data-pending-decision]' );
+		if ( waitingForAnswer && decision ) {
+			if ( questionSlot?.contains( decision ) ) {
+				questionSlot.scrollTo( { top: 0 } );
+				composerRef.current?.focus();
+				return;
+			}
+			decision.scrollIntoView( { block: 'center' } );
+			decision
+				.querySelector< HTMLElement >( 'fieldset[tabindex="-1"]' )
+				?.focus( { preventScroll: true } );
+		} else scrollToEnd();
+	}
+
 	useEffect( () => {
 		const request = pendingPreviewChat.getSnapshot();
 		if (
@@ -597,15 +585,16 @@ function SessionViewContent( {
 			if ( ! sessionId ) return;
 			const reply = { sessionId, entryId, excerpt: question.slice( 0, 4000 ) };
 			if ( action === 'draft' ) {
-				if ( answer ) setArmedFreeFormQuestion( null );
 				composerRef.current?.setReplyDraft( reply, answer );
 				return;
 			}
-			if ( ! answer || sendingQuestionReplies.current.has( entryId ) ) return;
-			sendingQuestionReplies.current.add( entryId );
+			if ( ! answer ) return;
+			const key = JSON.stringify( [ entryId, answer ] );
+			if ( sendingQuestionReplies.current.has( key ) ) return;
+			sendingQuestionReplies.current.add( key );
 			void sendWithAutoStart( answer, { reply } )
 				.catch( () => undefined )
-				.finally( () => sendingQuestionReplies.current.delete( entryId ) );
+				.finally( () => sendingQuestionReplies.current.delete( key ) );
 		},
 		[ sendWithAutoStart, sessionId ]
 	);
@@ -829,19 +818,15 @@ function SessionViewContent( {
 							) : undefined
 						}
 						busy={ composerBusy }
-						sendWhileWaitingForAnswer={ sendWhileWaitingForAnswer }
 						startingChat={ !! firstSend }
 						followUpBehavior={ preferences?.followUpBehavior }
 						steeringAvailable={ steeringAvailable }
 						isInterrupting={ isInterrupting }
 						model={ currentModel }
+						question={ gallery ? null : composerQuestion }
+						questionSlotRef={ gallery ? undefined : setQuestionSlot }
 						onSend={ sendWithAutoStart }
 						onOpenReply={ openMessage }
-						onAnswer={
-							freeFormQuestion && freeFormQuestion === targetQuestion
-								? answerTargetQuestion
-								: undefined
-						}
 						onInterrupt={ interrupt }
 						sessionId={ sessionId }
 						draftKey={ draftKey }
@@ -938,13 +923,15 @@ function SessionViewContent( {
 						startedAt={ startedAt }
 						pendingQuestions={ pendingQuestionTexts }
 						pendingAnswers={ pendingAnswers }
-						liveQuestions={ pendingQuestions }
-						questionRequestId={ questionRequestId }
 						sendingAnswers={ sendingAnswers }
-						freeFormQuestion={ freeFormQuestion }
+						questionRequestId={ questionRequestId }
+						liveQuestions={ pendingQuestions }
+						onComposerQuestion={ setComposerQuestion }
+						questionSlot={ questionSlot }
 						shownQuestion={ targetQuestion }
 						onShowQuestion={ setShownQuestion }
-						onAnswerQuestion={ answerQuestionFromOption }
+						onAnswerQuestion={ answerQuestion }
+						onAnswerQuestions={ answerQuestions }
 						onChooseFreeForm={ chooseFreeFormAnswer }
 						queuedPrompts={ queuedPrompts }
 						pendingSteers={ pendingSteers }

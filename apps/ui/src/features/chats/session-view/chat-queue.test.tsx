@@ -1,4 +1,5 @@
 import { composerText, setComposerText } from '@/test/composer-input';
+
 import { SKIPPED_QUESTION } from '@studio/agent/protocol/tools';
 import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -74,11 +75,15 @@ it( 'keeps an image-only message captionless through queueing, editing, and subm
 async function setupQueue( {
 	chatQueues = [],
 	entries = [ modelChangeEntry( 'balanced' ) ],
-}: { chatQueues?: ChatQueue[]; entries?: SessionEntry[] } = {} ) {
+}: {
+	chatQueues?: ChatQueue[];
+	entries?: SessionEntry[];
+} = {} ) {
 	const site = makeSite( { id: 'one', path: '/sites/my-site' } );
 	const connector = createFakeConnector(
 		{
 			sites: [ site ],
+			preferences: { agentAutoMode: false },
 			chatQueues,
 			sessions: [
 				{
@@ -197,8 +202,68 @@ it( 'shows readable chat references while queued', async () => {
 		'Use @Homepage colors'
 	);
 } );
+it( 'keeps queued messages and the active question together in the tray above the composer', async () => {
+	const { connector, input } = await setupQueue();
+	const timestamp = new Date().toISOString();
+	emitRun( connector, { type: 'run.started', timestamp } );
+	setComposerText( input, 'Later change' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) );
+	const queue = await screen.findByRole( 'region', { name: 'Queued messages' } );
+	emitRun( connector, {
+		type: 'question.asked',
+		timestamp,
+		questions: [
+			{ question: 'Layout?', options: [ { label: 'Grid', description: '' } ] },
+			{ question: 'Color?', options: [ { label: 'Blue', description: '' } ] },
+		],
+	} );
+	const tray = within( queue.parentElement! );
+	fireEvent.click( await tray.findByRole( 'radio', { name: 'Grid' } ) );
+	expect( await tray.findByRole( 'group', { name: 'Color?' } ) ).toBeVisible();
+	setComposerText( input, 'Green' );
+	fireEvent.keyDown( input, { key: 'Enter' } );
+	expect( screen.queryByRole( 'group', { name: 'Review answers' } ) ).not.toBeInTheDocument();
+	expect( connector.answerAgentQuestion ).toHaveBeenNthCalledWith( 1, 'queue-run', {
+		'Layout?': 'Grid',
+	} );
+	expect( connector.answerAgentQuestion ).toHaveBeenNthCalledWith( 2, 'queue-run', {
+		'Color?': 'Green',
+	} );
+	expect( within( queue ).getByText( 'Later change' ) ).toBeVisible();
+} );
+
+it( 'skips just the remaining questions and lets the live run continue when the tray closes', async () => {
+	const { connector } = await setupQueue();
+	const timestamp = new Date().toISOString();
+	emitRun( connector, { type: 'run.started', timestamp } );
+	emitRun( connector, {
+		type: 'question.asked',
+		timestamp,
+		questions: [
+			{ question: 'Layout?', options: [ { label: 'Grid', description: '' } ] },
+			{ question: 'Color?', options: [ { label: 'Blue', description: '' } ] },
+			{ question: 'Font?', options: [ { label: 'Sans', description: '' } ] },
+		],
+	} );
+	fireEvent.click( await screen.findByRole( 'radio', { name: 'Grid' } ) );
+	expect( await screen.findByRole( 'definition' ) ).toHaveTextContent( 'Grid' );
+	expect( screen.getByText( '2 of 3' ) ).toBeVisible();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Skip remaining questions' } ) );
+	expect( connector.answerAgentQuestion ).toHaveBeenNthCalledWith( 1, 'queue-run', {
+		'Layout?': 'Grid',
+	} );
+	expect( connector.answerAgentQuestion ).toHaveBeenNthCalledWith( 2, 'queue-run', {
+		'Color?': SKIPPED_QUESTION,
+		'Font?': SKIPPED_QUESTION,
+	} );
+	expect( connector.interruptAgentRun ).not.toHaveBeenCalled();
+	expect( await screen.findAllByText( 'Skipped' ) ).toHaveLength( 2 );
+	expect( screen.queryByRole( 'button', { name: 'Answer questions' } ) ).not.toBeInTheDocument();
+} );
+
 it( 'leaves the question open when queueing behind another message', async () => {
 	const { connector, input } = await setupQueue();
+	vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( 'MacIntel' );
 	const timestamp = new Date().toISOString();
 	emitRun( connector, { type: 'run.started', timestamp } );
 	setComposerText( input, 'First follow-up' );
@@ -214,9 +279,7 @@ it( 'leaves the question open when queueing behind another message', async () =>
 	const question = await screen.findByRole( 'group', { name: 'Which layout?' } );
 
 	setComposerText( input, 'Second follow-up' );
-	await act( async () =>
-		fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) )
-	);
+	await act( async () => fireEvent.keyDown( input, { key: 'Enter', metaKey: true } ) );
 
 	expect( within( queue ).getAllByRole( 'listitem' ) ).toEqual( [
 		within( queue ).getByText( 'First follow-up' ).closest( 'li' ),
@@ -233,10 +296,44 @@ it( 'leaves the question open when queueing behind another message', async () =>
 	} );
 } );
 
+it.each( [ '', 'Newer draft' ] )(
+	'recovers a failed typed answer without replacing %s',
+	async ( newer ) => {
+		const { connector, input } = await setupQueue();
+		const timestamp = new Date().toISOString();
+		emitRun( connector, { type: 'run.started', timestamp } );
+		emitRun( connector, {
+			type: 'question.asked',
+			timestamp,
+			questions: [
+				{ question: 'Layout?', options: [ { label: 'Grid', description: '' } ] },
+				{ question: 'Color?', options: [] },
+			],
+		} );
+		fireEvent.click( await screen.findByRole( 'radio', { name: 'Grid' } ) );
+		await screen.findByText( '2 of 2' );
+		const final = deferred< void >();
+		connector.answerAgentQuestion.mockReturnValueOnce( final.promise );
+		setComposerText( input, 'Dusty ochre' );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		if ( newer ) setComposerText( input, newer );
+		await act( async () => final.reject( new Error( 'Offline' ) ) );
+		expect( composerText( input ) ).toBe( newer || 'Dusty ochre' );
+		expect( screen.getByText( '2 of 2' ) ).toBeVisible();
+		expect( screen.getByRole( 'definition' ) ).toHaveTextContent( 'Grid' );
+		if ( ! newer ) {
+			await act( async () => fireEvent.keyDown( input, { key: 'Enter' } ) );
+			expect( connector.answerAgentQuestion ).toHaveBeenLastCalledWith( 'queue-run', {
+				'Color?': 'Dusty ochre',
+			} );
+		}
+	}
+);
+
 it( 'keeps a failed send available for retry alongside a newer draft and restores the answers', async () => {
 	const { connector, input } = await setupQueue();
 	const dismissal = deferred< void >();
-	connector.answerAgentQuestion.mockReturnValueOnce( dismissal.promise );
+	vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( 'MacIntel' );
 	const timestamp = new Date().toISOString();
 	emitRun( connector, { type: 'run.started', timestamp } );
 	emitRun( connector, {
@@ -248,38 +345,25 @@ it( 'keeps a failed send available for retry alongside a newer draft and restore
 		],
 	} );
 	fireEvent.click( await screen.findByRole( 'radio', { name: 'Blue' } ) );
+	await screen.findByRole( 'radio', { name: 'Grid' } );
+	connector.answerAgentQuestion.mockReturnValueOnce( dismissal.promise );
 	setComposerText( input, 'Change the footer' );
-	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+	fireEvent.keyDown( input, { key: 'Enter', metaKey: true } );
 	expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'queue-run', {
 		'Which color?': 'Blue',
-		'Which layout?': SKIPPED_QUESTION,
 	} );
-
 	setComposerText( input, 'New draft' );
+	fireEvent.click( screen.getByRole( 'radio', { name: 'Grid' } ) );
 	await act( async () => dismissal.reject( new Error( 'Disconnected' ) ) );
-
-	expect( composerText( input ) ).toBe( 'New draft' );
-	const queue = screen.getByRole( 'region', { name: 'Queued messages' } );
-	expect( within( queue ).getByText( 'Change the footer' ) ).toBeVisible();
-
-	expect( screen.queryByRole( 'button', { name: 'Retry queue' } ) ).not.toBeInTheDocument();
-	const question = screen.getByRole( 'group', { name: 'Which layout?' } );
-	fireEvent.click( within( question ).getByRole( 'radio', { name: 'Grid' } ) );
+	expect(
+		within( screen.getByRole( 'region', { name: 'Queued messages' } ) ).getByText(
+			'Change the footer'
+		)
+	).toBeVisible();
+	fireEvent.click( await screen.findByRole( 'radio', { name: 'Grid' } ) );
 	expect( connector.answerAgentQuestion ).toHaveBeenLastCalledWith( 'queue-run', {
-		'Which color?': 'Blue',
 		'Which layout?': 'Grid',
 	} );
-	emitRun( connector, { type: 'run.exited', timestamp, status: 'success', code: 0 } );
-	expect( within( queue ).getByText( 'Change the footer' ) ).toBeVisible();
-	expect( connector.continueSession ).not.toHaveBeenCalled();
-	fireEvent.click( within( queue ).getByRole( 'button', { name: 'Steer' } ) );
-	await waitFor( () =>
-		expect( connector.continueSession ).toHaveBeenCalledExactlyOnceWith(
-			'queue-chat',
-			'Change the footer',
-			expect.anything()
-		)
-	);
 	expect( composerText( input ) ).toBe( 'New draft' );
 } );
 
@@ -767,6 +851,116 @@ it( 'dispatches the order chosen with the queue handles without changing the com
 	);
 	expect( composerText( input ) ).toBe( 'Keep this separate draft' );
 } );
+
+it( 'queues an unrelated draft without skipping the first question', async () => {
+	const { connector, input } = await setupQueue();
+	vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( 'MacIntel' );
+	const timestamp = new Date().toISOString();
+	emitRun( connector, { type: 'run.started', timestamp } );
+	emitRun( connector, {
+		type: 'question.asked',
+		timestamp,
+		questions: [
+			{
+				question: 'Which layout?',
+				options: [ { label: 'Grid', description: 'Use two columns.' } ],
+			},
+		],
+	} );
+	await screen.findByRole( 'radio', { name: /Grid/ } );
+	setComposerText( input, 'Change the footer too.' );
+	await act( async () => fireEvent.keyDown( input, { key: 'Enter', metaKey: true } ) );
+	expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
+	expect( screen.getByRole( 'radio', { name: /Grid/ } ) ).toBeEnabled();
+	expect(
+		within( screen.getByRole( 'region', { name: 'Queued messages' } ) ).getByText(
+			'Change the footer too.'
+		)
+	).toBeVisible();
+} );
+
+it( 'starts a repeated batch on the first question and keeps the old answers read-only', async () => {
+	const { connector } = await setupQueue();
+	const timestamp = new Date().toISOString();
+	emitRun( connector, { type: 'run.started', timestamp } );
+	const ask = ( questionRequestId: string ) =>
+		emitRun( connector, {
+			type: 'question.asked',
+			timestamp,
+			questionRequestId,
+			questions: [
+				{ question: 'Which color?', options: [ { label: 'Blue', description: '' } ] },
+				{ question: 'Which layout?', options: [ { label: 'Grid', description: '' } ] },
+			],
+		} );
+	ask( 'first' );
+	fireEvent.click( await screen.findByRole( 'radio', { name: 'Blue' } ) );
+	const grid = await screen.findByRole( 'radio', { name: 'Grid' } );
+	await act( async () => fireEvent.click( grid ) );
+	expect( connector.answerAgentQuestion ).toHaveBeenCalledWith(
+		'queue-run',
+		{ 'Which layout?': 'Grid' },
+		'first'
+	);
+	ask( 'second' );
+	expect( await screen.findByText( '1 of 2' ) ).toBeVisible();
+	expect( screen.queryByRole( 'button', { name: 'Send answers' } ) ).not.toBeInTheDocument();
+	expect( screen.getByRole( 'radio', { name: 'Blue' } ) ).toBeEnabled();
+	expect( screen.getAllByRole( 'definition' ).map( ( el ) => el.textContent ) ).toEqual( [
+		'Blue',
+		'Grid',
+	] );
+} );
+
+function requestApproval( connector: FakeConnector ) {
+	const timestamp = new Date().toISOString();
+	emitRun( connector, { type: 'run.started', timestamp } );
+	emitRun( connector, {
+		type: 'question.asked',
+		timestamp,
+		questions: [
+			{
+				question: 'Publish?',
+				options: [
+					{ label: 'Approve', description: '' },
+					{ label: 'Decline', description: '' },
+				],
+				confirmation: { details: [ 'Replace the homepage.' ] },
+			},
+		],
+	} );
+}
+
+it( 'approves only the requested action without changing chat permissions', async () => {
+	const { connector } = await setupQueue();
+	requestApproval( connector );
+	const card = within( await screen.findByRole( 'group', { name: 'Publish?' } ) );
+	expect( card.queryByRole( 'checkbox' ) ).not.toBeInTheDocument();
+	fireEvent.click( card.getByRole( 'button', { name: 'Approve' } ) );
+	await screen.findByText( 'Approved' );
+	expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'queue-run', {
+		'Publish?': 'Approve',
+	} );
+	expect( connector.state.sessions[ 0 ].summary.skipConfirmations ).toBeUndefined();
+	expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( false );
+} );
+
+it( 'keeps permissions unchanged after a failed approval followed by a decline', async () => {
+	const { connector } = await setupQueue();
+	requestApproval( connector );
+	connector.answerAgentQuestion.mockRejectedValueOnce( new Error( 'Offline' ) );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Approve' } ) );
+	await waitFor( () => expect( connector.answerAgentQuestion ).toHaveBeenCalledOnce() );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Decline' } ) );
+	expect( connector.answerAgentQuestion ).toHaveBeenLastCalledWith( 'queue-run', {
+		'Publish?': 'Decline',
+	} );
+	await screen.findByText( 'Declined' );
+	expect( connector.updateSessionMetadata ).not.toHaveBeenCalledWith( 'queue-chat', {
+		skipConfirmations: true,
+	} );
+} );
+
 it( 'shows a steer in chat before confirmation and renders it just once', async () => {
 	vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( 'MacIntel' );
 	const { connector, input } = await setupQueue();

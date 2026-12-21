@@ -29,24 +29,23 @@
 }
 
 .commandTray,
-.traySurface[data-has-queue] {
+.traySurface:is( [data-has-queue], :has( > [data-question-slot] > * ) ) {
 	--surface: var( --popover );
 	--tray-inset: var( --composer-chat-action-inset );
 	--tray-radius: calc( var( --radius-menu-row ) + var( --tray-inset ) );
 	position: relative;
 	border-radius: var( --tray-radius ) var( --tray-radius ) 0 0;
 	box-shadow: none;
-}
 
-.commandTray::after,
-.traySurface[data-has-queue]::after {
-	content: '';
-	position: absolute;
-	inset: 0;
-	border: var( --hairline-width ) solid var( --popover-border );
-	border-block-end: 0;
-	border-radius: inherit;
-	pointer-events: none;
+	&::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border: var( --hairline-width ) solid var( --popover-border );
+		border-block-end: 0;
+		border-radius: inherit;
+		pointer-events: none;
+	}
 }
 
 .traySurface {
@@ -372,4 +371,22 @@ span.agentIcon {
 	width: 16px;
 	height: 16px;
 	border-radius: 50%;
+}
+
+.shell[data-answering] > .leftActions {
+	display: none;
+}
+
+.shell[data-answering] .inputArea {
+	grid-column: 1;
+}
+
+.shell[data-answering] .skillEditor :global( .cm-content ) {
+	padding-block: var( --space-2 );
+	padding-inline-end: 0;
+}
+
+.shell[data-answering] .placeholder {
+	inset-block-start: var( --space-2 );
+	inset-inline-end: 0;
 }

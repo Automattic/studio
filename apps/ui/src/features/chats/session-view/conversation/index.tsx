@@ -26,7 +26,10 @@ import { getSubmittedInputIds } from '@/data/agent-runs/store';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { ImageGallery } from './image-gallery';
-import { AgentQuestionBatch } from '@/features/chats/session-view/conversation/agent-question';
+import {
+	AgentQuestionBatch,
+	type ComposerQuestion,
+} from '@/features/chats/session-view/conversation/agent-question';
 import { ConfirmationCard } from '@/features/chats/session-view/conversation/confirmation-card';
 import { canJoinBubbles } from '@/features/chats/session-view/conversation/joined';
 import { NewChatOfferCard } from '@/features/chats/session-view/conversation/new-chat-offer';
@@ -53,6 +56,9 @@ import type { TranscriptItem } from '@/features/chats/session-view/conversation/
 
 // Three 28px actions and their gap fit beside an 81.66% bubble at this width.
 const INLINE_ACTIONS_MIN_WIDTH = 504;
+
+const noQuestions = new Set< string >();
+const noAnswers = {};
 
 type MessageReply = ( entryId: string, text: string, imageId?: string ) => void;
 const ChatArtifact = memo( function ChatArtifact( {
@@ -118,13 +124,18 @@ function useStableItems< T >( value: T ): T {
 	return next;
 }
 
-function useTranscriptItems( entries: SessionEntry[], running: boolean, startedAt: number | null ) {
+function useTranscriptItems(
+	entries: SessionEntry[],
+	running: boolean,
+	startedAt: number | null,
+	sessionId: string
+) {
 	const streaming = running ? getStreamingTail( entries ) : undefined;
 	const baseEntries = useStableItems( streaming ? entries.slice( 0, -1 ) : entries );
 	const baseItems = useStableItems(
 		useMemo(
-			() => entriesToTranscriptItems( baseEntries, { running, startedAt } ),
-			[ baseEntries, running, startedAt ]
+			() => entriesToTranscriptItems( baseEntries, { running, startedAt, sessionId } ),
+			[ baseEntries, running, startedAt, sessionId ]
 		)
 	);
 	const items = useMemo(
@@ -260,10 +271,12 @@ export const Conversation = memo( function Conversation( {
 	sendingAnswers,
 	questionRequestId,
 	liveQuestions,
-	freeFormQuestion,
+	questionSlot,
+	onComposerQuestion,
 	shownQuestion,
 	onShowQuestion,
 	onAnswerQuestion,
+	onAnswerQuestions,
 	onChooseFreeForm,
 	onBranch,
 	onOpenChat,
@@ -285,14 +298,14 @@ export const Conversation = memo( function Conversation( {
 	sendingAnswers?: boolean;
 	questionRequestId?: string;
 	liveQuestions?: PendingQuestion[];
-	// Question whose "Something else" option is armed; its answer arrives from
-	// the composer rather than from an option click.
-	freeFormQuestion: string | null;
+	questionSlot?: HTMLDivElement | null;
+	onComposerQuestion?: ( target: ComposerQuestion | null ) => void;
 	// Question the open batch shows, after Next or Back; null follows the first
 	// unanswered one.
 	shownQuestion: string | null;
 	onShowQuestion: ( question: string ) => void;
 	onAnswerQuestion: ( question: string, label: string ) => void;
+	onAnswerQuestions?: ( updates: Record< string, string > ) => Promise< boolean >;
 	onChooseFreeForm: ( question: string ) => void;
 	onBranch?: ( entryId: string ) => void;
 	onOpenChat?: ( sessionId: string ) => void;
@@ -324,16 +337,28 @@ export const Conversation = memo( function Conversation( {
 		return () => observer.disconnect();
 	}, [] );
 	const entries = data.entries;
-	const { items, baseEntries, history } = useTranscriptItems( entries, isRunning, startedAt );
+	const { items, baseEntries, history } = useTranscriptItems(
+		entries,
+		isRunning,
+		startedAt,
+		data.summary.id
+	);
 	const submitted = sendingPrompt ? getSubmittedInputIds( entries ) : undefined;
 	const today = useToday();
 	const locale = useUserLocale();
 	const showSendingPrompt = sendingPrompt && ! submitted?.has( sendingPrompt.id );
+	const pendingReplies = useMemo( () => {
+		const replies = new Map< string, string >();
+		if ( sendingPrompt?.reply?.sessionId === data.summary.id ) {
+			replies.set( sendingPrompt.reply.entryId, sendingPrompt.prompt );
+		}
+		for ( const { reply, prompt } of queuedPrompts ?? [] ) {
+			if ( reply?.sessionId === data.summary.id ) replies.set( reply.entryId, prompt );
+		}
+		return replies;
+	}, [ data.summary.id, queuedPrompts, sendingPrompt ] );
 	const questionReplies = useMemo( () => {
 		const answers = new Map< string, string >();
-		for ( const { reply, prompt } of queuedPrompts ?? [] ) {
-			if ( reply?.sessionId === data.summary.id ) answers.set( reply.entryId, prompt );
-		}
 		for ( const entry of baseEntries ) {
 			if ( ! isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) continue;
 			const reply = entry.data?.reply;
@@ -341,11 +366,8 @@ export const Conversation = memo( function Conversation( {
 				answers.set( reply.entryId, entry.data.text );
 			}
 		}
-		return answers;
-	}, [ baseEntries, data.summary.id, queuedPrompts ] );
-	const progressMessage = getProgressMessage( entries );
-	const submittedSteers = pendingSteers?.length ? getSubmittedInputIds( entries ) : undefined;
-
+		return new Map( [ ...answers, ...pendingReplies ] );
+	}, [ baseEntries, data.summary.id, pendingReplies ] );
 	// A repeated heading must never reactivate a card from an earlier request.
 	const activeBatches = useMemo( () => {
 		const latest = new Map< string, string >();
@@ -376,6 +398,9 @@ export const Conversation = memo( function Conversation( {
 		}
 		return new Set( latest.values() );
 	}, [ items, pendingQuestions, questionRequestId, liveQuestions ] );
+	const progressMessage = getProgressMessage( entries );
+	const submittedSteers = pendingSteers?.length ? getSubmittedInputIds( entries ) : undefined;
+
 	const renderItems = useCallback(
 		function renderRows(
 			rows: TranscriptItem[],
@@ -478,18 +503,27 @@ export const Conversation = memo( function Conversation( {
 							/>
 						) : (
 							<AgentQuestionBatch
-								key={ item.key }
+								key={ card.endsTurn && card.entryId ? data.summary.id + ':' + card.entryId : key }
+								sessionId={ data.summary.id }
+								requestId={ active ? questionRequestId : undefined }
+								onAnswerQuestions={ onAnswerQuestions }
 								questions={ item.questions }
-								pendingQuestions={ pendingQuestions }
-								pendingAnswers={ pendingAnswers }
-								freeFormQuestion={ freeFormQuestion }
+								sending={ sendingAnswers }
+								pendingQuestions={ active ? pendingQuestions : noQuestions }
+								pendingAnswers={ active ? pendingAnswers : noAnswers }
+								questionSlot={ active || ! pendingQuestions.size ? questionSlot : null }
+								onComposerQuestion={
+									active || ! pendingQuestions.size ? onComposerQuestion : undefined
+								}
 								shownQuestion={ shownQuestion }
 								onShowQuestion={ onShowQuestion }
 								onAnswer={ onAnswerQuestion }
 								onChooseFreeForm={ onChooseFreeForm }
 								onReply={ onReply }
 								onQuestionReply={ onQuestionReply }
-								questionReplies={ questionReplies }
+								questionReplies={
+									card.endsTurn && item.questions.length > 1 ? pendingReplies : questionReplies
+								}
 								{ ...joined }
 							/>
 						);
@@ -526,16 +560,18 @@ export const Conversation = memo( function Conversation( {
 			} );
 		},
 		[
+			baseEntries,
 			activeBatches,
 			questionRequestId,
-			sendingAnswers,
-			baseEntries,
 			branchTitle,
 			compactActions,
-			freeFormQuestion,
+			questionSlot,
+			onComposerQuestion,
 			isRunning,
 			onAnswerQuestion,
+			onAnswerQuestions,
 			onBranch,
+			data.summary.id,
 			onChooseFreeForm,
 			onOpenChat,
 			onOpenReply,
@@ -544,8 +580,10 @@ export const Conversation = memo( function Conversation( {
 			onShowQuestion,
 			onStartChat,
 			pendingAnswers,
+			sendingAnswers,
 			pendingQuestions,
 			progressMessage,
+			pendingReplies,
 			questionReplies,
 			revealMessage,
 			shownQuestion,

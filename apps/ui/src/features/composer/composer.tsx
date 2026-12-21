@@ -1,7 +1,6 @@
 import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
 import { findReplyImage, type ReplyImage } from '@/data/image-reply';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
-import { resolveSkillFromPrompt } from '@studio/agent/protocol/slash-commands';
 import { type ThinkingSetting } from '@studio/agent/protocol/thinking';
 import {
 	AttachmentChip,
@@ -104,7 +103,6 @@ export function ComposerSkeleton() {
 interface ComposerProps {
 	contextImage?: ReplyImage;
 	busy: boolean;
-	sendWhileWaitingForAnswer?: boolean;
 	startingChat?: boolean;
 
 	steeringAvailable?: boolean;
@@ -120,7 +118,6 @@ interface ComposerProps {
 			visualAnnotations?: StudioVisualAnnotationSummary[];
 		}
 	) => Promise< void >;
-	onAnswer?: ( answer: string ) => void;
 	onOpenReply?: ( reply: ReplyReference ) => void;
 	onInterrupt: () => Promise< void >;
 	sessionId?: string;
@@ -181,14 +178,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	{
 		busy,
 		contextImage,
-		sendWhileWaitingForAnswer = false,
 		startingChat = false,
 		steeringAvailable = false,
 		followUpBehavior = 'queue',
 		isInterrupting = false,
 		model,
 		onSend,
-		onAnswer,
 		onOpenReply,
 		onInterrupt,
 		sessionId,
@@ -446,18 +441,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const supportsImages = ! siteAgent
 		? modelSupportsImages( aiSettings, sessionProvider, model )
 		: undefined;
-	const answerQuestion =
-		! draftEdit.editing &&
-		onAnswer &&
-		! reply &&
-		! reference &&
-		! hasAttachments &&
-		! resolveSkillFromPrompt( value )
-			? onAnswer
-			: undefined;
 	const imageNotice: ComposerNotice | undefined =
 		supportsImages === false &&
-		! ( answerQuestion && value.trim() ) &&
 		( reference ||
 			attachments.some( ( item ) => item.kind === 'image' ) ||
 			stagedNotes.some( ( note ) => note.images.length ) )
@@ -577,8 +562,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		hasAttachments ||
 		!! draftEdit.hasAnnotationComments ||
 		( ! draftEdit.editing && stagedNotes.length > 0 );
-	const canSteerDraft =
-		busy && steeringAvailable && ! isField && ! draftEdit.editing && ! answerQuestion;
+	const canSteerDraft = busy && steeringAvailable && ! isField && ! draftEdit.editing;
 
 	const send = useCallback(
 		async ( delivery?: 'steer' ) => {
@@ -598,11 +582,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			}
 			if ( sendBlocked ) {
 				showSubmitError();
-				return;
-			}
-			if ( answerQuestion && trimmed ) {
-				setValue( '' );
-				answerQuestion( trimmed );
 				return;
 			}
 			let submission;
@@ -689,7 +668,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			sessionId,
 			sendBlocked,
 			showSubmitError,
-			answerQuestion,
 			onSend,
 			canSteerDraft,
 			reply,
@@ -735,21 +713,17 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		const steer = canSteerDraft && steerFirst !== matchesShortcutModifiers( event );
 		void send( steer ? 'steer' : undefined );
 	};
-	const queueMessage =
-		busy && ! steerFirst && ! sendWhileWaitingForAnswer && ! ( answerQuestion && value.trim() );
-	const placeholder = answerQuestion
-		? __( 'Your answer' )
-		: placeholderOverride ??
-		  /* translators: %s: the product name. */
-		  sprintf( __( 'Work with %s' ), 'WordPress Studio' );
+	const queueMessage = busy && ! steerFirst;
+	const placeholder =
+		placeholderOverride ??
+		/* translators: %s: the product name. */
+		sprintf( __( 'Work with %s' ), 'WordPress Studio' );
 	const sendLabel = steerFirst
 		? __( 'Steer message' )
 		: queueMessage
 		? __( 'Queue message' )
 		: resumeQueueAction
 		? __( 'Add to queue' )
-		: answerQuestion
-		? __( 'Send answer' )
 		: __( 'Send message' );
 	const addButton = <IconButton label={ __( 'Add' ) } icon={ <PlusIcon /> } />;
 	const trayOpen =
@@ -882,11 +856,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 										? 'Meta+Enter'
 										: 'Control+Enter'
 									: undefined,
-								'aria-label':
-									ariaLabel ??
-									( answerQuestion
-										? __( 'Answer WordPress Studio' )
-										: __( 'Message WordPress Studio' ) ),
+								'aria-label': ariaLabel ?? __( 'Message WordPress Studio' ),
 								'aria-autocomplete': 'list',
 								'aria-haspopup': 'listbox',
 								'aria-expanded': sheet.open,

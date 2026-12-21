@@ -25,15 +25,14 @@ export function useWindowControlsInset( surface: 'content' | 'toolbar' ): number
 }
 
 /**
- * Width a top-bar control pinned to the inline end must leave for the window
- * controls there: the Windows/Linux controls at the physical right in LTR, the
- * macOS traffic lights at the physical left in RTL.
+ * Inset for the trailing header controls, including the native window buttons
+ * on Windows/Linux in LTR and macOS in RTL.
  */
-export function useInlineEndControlsInset(): number {
+export function useInlineEndControlsInset(): string {
 	const windowControls = useWindowControlsOverlay();
 	const trafficLightSpace = useTrafficLightSpace();
 	if ( isRTL() ) {
-		return trafficLightSpace.end ? 88 : 0;
+		return trafficLightSpace.end ? 'var(--traffic-light-space)' : 'var(--band-inset)';
 	}
-	return windowControls?.controlsWidth ?? 0;
+	return `calc(var(--band-inset) + ${ windowControls?.controlsWidth ?? 0 }px)`;
 }

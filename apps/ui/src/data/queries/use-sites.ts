@@ -255,7 +255,12 @@ export function useStartSite() {
 			const holder = conflict?.holder;
 			if ( conflict?.canChangeSitePort && connector.capabilities.localMachine && openSettings ) {
 				const { port, suggestedPort } = conflict;
-				const title = holder
+				const title = holder?.isStudioSite
+					? /* translators: %d: port number. */ sprintf(
+							__( 'Another site is using port %d' ),
+							port
+					  )
+					: holder
 					? sprintf(
 							/* translators: 1: app name, 2: port number. */ __( '%1$s is using port %2$d' ),
 							holder.name,

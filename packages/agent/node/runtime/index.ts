@@ -67,6 +67,7 @@ import type { StudioAgentHost } from '@studio/agent/core/host';
 import type { AnyStudioAgentTool } from '@studio/agent/core/tools/define-tool';
 import type { AskUserHandler, ShowQuestionsHandler, SiteInfo } from '@studio/agent/core/types';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
+import { attributeSiteAgentReplies } from '@studio/providers';
 import type { AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/providers';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -525,6 +526,15 @@ async function createStudioAgentSession(
 		agentDir: sitesRoot,
 		settingsManager,
 		noExtensions: true,
+		// A connection to an agent attributes other agents' replies itself.
+		extensionFactories: config.ai.stream
+			? []
+			: [
+					( pi ) =>
+						void pi.on( 'context', ( { messages } ) => ( {
+							messages: attributeSiteAgentReplies( messages ),
+						} ) ),
+			  ],
 		noSkills: true,
 		noPromptTemplates: true,
 		noThemes: true,

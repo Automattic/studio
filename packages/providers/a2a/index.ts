@@ -2,7 +2,12 @@ import { createAssistantMessageEventStream } from '@earendil-works/pi-ai/utils/e
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import type { AiConnection } from '../types';
-import type { AssistantMessage, TextContent, TranscriptContext } from '@earendil-works/pi-ai';
+import type {
+	AssistantMessage,
+	TextContent,
+	TranscriptContext,
+	UserMessage,
+} from '@earendil-works/pi-ai';
 
 export { readAgentIcon } from './icon';
 
@@ -116,6 +121,37 @@ async function* sseData( body: ReadableStream< Uint8Array > ) {
 
 const A2A_REPLAY_CHARACTER_BUDGET = 32_000;
 
+function replyText( message: AssistantMessage ) {
+	return message.content
+		.flatMap( ( part ) => ( part.type === 'text' && part.text.trim() ? [ part.text ] : [] ) )
+		.join( '\n\n' );
+}
+
+type SiteAgentReply = AssistantMessage & { agent?: string };
+
+function isSiteAgentReply( message: unknown ): message is SiteAgentReply {
+	return (
+		typeof message === 'object' &&
+		message !== null &&
+		'role' in message &&
+		message.role === 'assistant' &&
+		'provider' in message &&
+		message.provider === PROVIDER
+	);
+}
+
+// Another model would read a site agent's reply as one of its own. It gets the reply as
+// labeled input instead, the way a site agent gets Studio's replies.
+export function attributeSiteAgentReplies< M >( messages: M[] ): ( M | UserMessage )[] {
+	return messages.flatMap( ( message ): ( M | UserMessage )[] => {
+		if ( ! isSiteAgentReply( message ) ) return [ message ];
+		const text = replyText( message );
+		if ( ! text ) return [];
+		const content = `[${ message.agent || 'site-agent' }]: ${ text }`;
+		return [ { role: 'user', content, timestamp: message.timestamp } ];
+	} );
+}
+
 function messageParts( context: TranscriptContext, agentId: string | undefined ) {
 	const { messages } = context;
 	const turns = [];
@@ -126,21 +162,20 @@ function messageParts( context: TranscriptContext, agentId: string | undefined )
 		const message = messages[ index ];
 		let content;
 		if ( message.role === 'assistant' ) {
-			const { agent } = message as AssistantMessage & { agent?: string };
-			const isSiteAgent = message.provider === PROVIDER;
+			const { agent } = message as SiteAgentReply;
+			const isSiteAgent = isSiteAgentReply( message );
 			// Replies saved before agents were recorded came from the chat's only site agent.
 			if ( isSiteAgent && ( agent ?? agentId ) === agentId ) break;
 			replaying = true;
-			const text = message.content
-				.flatMap( ( part ) => ( part.type === 'text' && part.text.trim() ? [ part.text ] : [] ) )
-				.join( '\n\n' );
+			const text = replyText( message );
 			if ( ! text ) continue;
 			const author = isSiteAgent ? `[${ agent || 'site-agent' }]` : '[Studio]';
 			content = [ { type: 'text' as const, text: `${ author }: ${ text }` } ];
 		} else if ( message.role === 'user' ) {
-			content = typeof message.content === 'string'
-				? [ { type: 'text' as const, text: message.content } ]
-				: message.content;
+			content =
+				typeof message.content === 'string'
+					? [ { type: 'text' as const, text: message.content } ]
+					: message.content;
 		} else {
 			continue;
 		}

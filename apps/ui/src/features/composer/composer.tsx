@@ -444,7 +444,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		! attachments.some( ( item ) => item.kind === 'image' && item.dataBase64 === image.dataBase64 )
 			? image
 			: undefined;
-	const imageEntryId = capabilities.messageReplies && sessionId && image?.entryId;
+	const imageEntryId = sessionId && image?.entryId;
 	const hasAttachments = attachments.length > 0;
 	const isAttachingFile = pendingAttachments.length > 0;
 	// The account's models say whether one picked from a catalog reads images.

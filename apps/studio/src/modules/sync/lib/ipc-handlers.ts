@@ -38,7 +38,7 @@ import {
 import { getProviderServices } from '@studio/providers/services';
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
 
-const syncRunner = createSyncRunner( executeCliCommand );
+export const syncRunner = createSyncRunner( executeCliCommand );
 
 function parseProvider( requested: string ): SitesProviderId {
 	const provider = normalizeProviderId( requested, SITES_PROVIDER_IDS );

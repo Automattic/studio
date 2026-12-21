@@ -110,19 +110,19 @@
 }
 
 .referenceChip[data-image-reply] {
-	height: var( --space-5 );
 	border: none;
 	margin-inline-end: var( --space-1 );
 }
-.referenceChip:has( .replyPreview ) {
-	height: var( --space-6 );
+
+.referenceChip[data-image-reply]:has( .referenceText ) {
+	height: var( --space-5 );
 }
 
 .replyPreview {
 	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
 	position: relative;
 	flex: none;
-	width: var( --space-6 );
+	width: var( --control-size );
 	aspect-ratio: 1;
 	overflow: hidden;
 	border-radius: var( --radius-sm );
@@ -178,7 +178,6 @@
 	border-radius: var( --radius-md );
 }
 
-.referenceChip:dir( rtl ) .replyIcon,
 .userTurn:dir( ltr ) .messageActions .replyIcon,
 .assistantTurn:dir( rtl ) .messageActions .replyIcon {
 	scale: -1 1;

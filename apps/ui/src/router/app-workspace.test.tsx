@@ -63,7 +63,8 @@ function withRemoteSite(
 	visibility?: SiteDetails[ 'liveVisibility' ],
 	isPressable = false,
 	hostingFeatures = true,
-	agents?: SiteDetails[ 'agents' ]
+	agents?: SiteDetails[ 'agents' ],
+	isPreview = false
 ) {
 	return {
 		signedIn: true,
@@ -75,6 +76,7 @@ function withRemoteSite(
 							{
 								id: 123,
 								inSidebar: true,
+								preview: isPreview ? { expired: false } : undefined,
 								url: 'https://example.test',
 								name,
 								syncSupport: 'syncable',
@@ -277,8 +279,6 @@ describe( 'Studio workspace', () => {
 					loopbackSignIn: true,
 					localMachine: true,
 					globalSkills: true,
-					skillEditing: true,
-					remoteChats: true,
 				},
 			},
 		} );
@@ -562,18 +562,6 @@ describe( 'Studio workspace', () => {
 		expect(
 			await screen.findByRole( 'option', { name: 'Changes: Approve for me' } )
 		).toBeVisible();
-	} );
-
-	it( 'hides the chat confirmation command when the server does not support overrides', async () => {
-		setup( {
-			signedIn: true,
-			path: '/sites/one/new',
-			overrides: { capabilities: { sessionConfirmations: false } as Connector[ 'capabilities' ] },
-		} );
-		await findComposer();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-		await screen.findByRole( 'option', { name: 'Add files' } );
-		expect( screen.queryByRole( 'option', { name: /^Changes: / } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'centers notices only while chat is the sole workspace pane', async () => {
@@ -866,7 +854,6 @@ describe( 'Studio workspace', () => {
 				...remote.overrides,
 				capabilities: {
 					localMachine: false,
-					remoteChats: true,
 				} as Connector[ 'capabilities' ],
 			},
 		} );
@@ -882,6 +869,22 @@ describe( 'Studio workspace', () => {
 		} );
 		expect( await screen.findByText( 'Existing prompt' ) ).toBeVisible();
 		expect( screen.queryByText( 'Edits here go live immediately.' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'distinguishes a preview from a live site in the sidebar, chat and status panel', async () => {
+		setup( {
+			...withRemoteSite( [ liveChat ], 'Neutral', undefined, false, true, undefined, true ),
+			path: '/sessions/live-chat',
+		} );
+		expect( await findComposer() ).toBeVisible();
+		expect( screen.queryByText( 'Edits here go live immediately.' ) ).not.toBeInTheDocument();
+		const sidebar = within( screen.getByRole( 'group', { name: 'Sites' } ) );
+		expect( sidebar.getByRole( 'button', { name: 'Neutral' } ) ).toHaveAccessibleDescription(
+			'Preview'
+		);
+		fireEvent.click( screen.getByRole( 'button', { name: 'Preview' } ) );
+		expect( await screen.findByRole( 'button', { name: 'Copy link' } ) ).toBeVisible();
+		expect( screen.queryByRole( 'button', { name: 'Live site status' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'previews a live site’s chat at the site’s own address', async () => {
@@ -1077,19 +1080,15 @@ describe( 'Studio workspace', () => {
 			expect.stringMatching( /^Pin/ ),
 			'Move to',
 			expect.stringMatching( /^Rename/ ),
-			'Hide from sidebar',
+			'Remove',
 		];
 
 		await user.click( headerTrigger );
-		expect( await labels() ).toEqual( [ 'New chat', 'Hide chat', ...shared ] );
+		expect( await labels() ).toEqual( [ 'New chat', ...shared ] );
 		expect(
 			( await menu() ).getByRole( 'menuitem', { name: 'Copy link' } ).nextElementSibling
 		).toHaveRole( 'separator' );
-		await user.click( ( await menu() ).getByRole( 'menuitem', { name: 'Hide chat' } ) );
-		expect( getLayoutControl( 'panel' ) ).toBeVisible();
-		await user.click( headerTrigger );
-		await user.click( ( await menu() ).getByRole( 'menuitem', { name: 'Show chat' } ) );
-		expect( getLayoutControl( 'split' ) ).toBeVisible();
+		await user.keyboard( '{Escape}' );
 
 		fireEvent.contextMenu( sidebar.getByRole( 'button', { name } ) );
 		expect( await labels() ).toEqual( shared );
@@ -1343,7 +1342,7 @@ describe( 'Studio workspace', () => {
 		} );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Acme' } ) );
 		expect( screen.queryByRole( 'menuitem', { name: 'Open Dashboard' } ) ).not.toBeInTheDocument();
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Remove from sidebar' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Remove' } ) );
 		const dialog = await screen.findByRole( 'alertdialog', {
 			name: 'Remove Acme from the sidebar?',
 		} );
@@ -1820,6 +1819,7 @@ describe( 'Studio workspace', () => {
 		expect( screen.queryByRole( 'complementary', { name: 'Panel' } ) ).not.toBeInTheDocument();
 		await paletteCommand( 'Toggle panel' );
 		await screen.findByRole( 'complementary', { name: 'Panel' } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Show sidebar' } ) );
 		fireEvent.click( screen.getByRole( 'button', { name: 'My site' } ) );
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/one/new' ) );
 		await waitForFullscreen( true );
@@ -1865,6 +1865,7 @@ describe( 'Studio workspace', () => {
 			fireEvent.click(
 				await screen.findByRole( 'button', { name: running ? 'Hide panel' : 'Show panel' } )
 			);
+			if ( ! running ) fireEvent.click( screen.getByRole( 'button', { name: 'Show sidebar' } ) );
 			fireEvent.click( screen.getByRole( 'button', { name: TEST_USER.displayName } ) );
 			fireEvent.click( await screen.findByRole( 'menuitem', { name: /Settings/ } ) );
 			const settings = await screen.findByRole( 'dialog', { name: 'Settings' } );
@@ -2286,8 +2287,6 @@ describe( 'Studio workspace', () => {
 					loopbackSignIn: true,
 					localMachine: true,
 					globalSkills: true,
-					skillEditing: true,
-					remoteChats: true,
 				},
 			},
 		} );

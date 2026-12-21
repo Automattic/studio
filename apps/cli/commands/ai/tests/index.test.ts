@@ -530,7 +530,7 @@ describe( 'AI runCommand — turn completion', () => {
 			const emit = vi.spyOn( adapter, 'emitTurnCompleted' );
 			const turnId = crypto.randomUUID();
 			await runCommand( { adapter, initialMessage: 'hello', initialTurnId: turnId } );
-			expect( emit ).toHaveBeenCalledWith( 'success', 'session-id', undefined, {
+			expect( emit ).toHaveBeenCalledWith( 'success', 'session-id', {
 				turnId,
 				edits: expectedEdits,
 			} );

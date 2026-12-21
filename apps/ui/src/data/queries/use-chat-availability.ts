@@ -42,7 +42,9 @@ export function useChatAvailability( provider: ProviderId ) {
 		if ( isOffline && needsInternet ) return 'offline';
 		if ( quotaError?.message === STUDIO_ASSISTANT_QUOTA_OFFLINE && needsInternet )
 			return 'quota-offline';
-		if ( settings.isLoading || ( provider === 'wpcom' && isUserLoading ) ) return 'loading';
+		// A failed settings query goes back to loading while Retry runs.
+		if ( settings.isLoading ) return settings.isFetched ? 'settings-error' : 'loading';
+		if ( provider === 'wpcom' && isUserLoading ) return 'loading';
 		if ( settings.isError ) return 'settings-error';
 		if ( provider !== 'wpcom' ) return;
 		if ( ! user ) return 'signed-out';
@@ -65,9 +67,6 @@ export function useChatAvailability( provider: ProviderId ) {
 	return {
 		reason: reason(),
 		quota: quota.data,
-		refresh: () => {
-			void settings.refetch();
-			if ( user ) void quota.refetch();
-		},
+		refresh: () => Promise.all( [ settings.refetch(), user && quota.refetch() ] ),
 	};
 }

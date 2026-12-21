@@ -28,8 +28,8 @@
 	overflow-x: hidden;
 	overflow-y: auto;
 	transition:
-		transform var( --motion-duration-layout ) var( --motion-ease-drawer ),
-		opacity var( --motion-duration-layout ) var( --motion-ease-drawer );
+		transform var( --motion-duration-overlay ) var( --motion-ease-drawer ),
+		opacity var( --motion-duration-overlay ) var( --motion-ease-drawer );
 }
 
 .publishPopover:is( [data-starting-style], [data-ending-style] ) {
@@ -395,6 +395,11 @@
 
 .footerActions > .footerStatus {
 	flex: 1;
+}
+
+/* Keep the expiry link and the inline cancel action the same height. */
+.previewExpiry > button {
+	border-block: var( --border-width ) solid transparent;
 }
 
 .previewExpiryPopover {

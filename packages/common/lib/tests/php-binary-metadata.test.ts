@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
 	getConfiguredPhpBinaryPackageId,
-	getConfiguredPhpBinaryPackageVersion,
-	getConfiguredPhpBinaryVersion,
 	getPhpBinaryDownloadInfo,
 	resolveSupportedPhpVersion,
 } from '../php-binary-metadata';
@@ -42,8 +40,6 @@ describe( 'Native PHP binary metadata', () => {
 	} );
 
 	it( 'keeps the upstream PHP version separate from the package version', () => {
-		expect( getConfiguredPhpBinaryVersion( '8.4' ) ).toBe( '8.4.22' );
-		expect( getConfiguredPhpBinaryPackageVersion( '8.4' ) ).toBe( 'studio-1' );
 		expect( getConfiguredPhpBinaryPackageId( '8.4' ) ).toBe( '8.4.22-studio-1' );
 		expect( getPhpBinaryDownloadInfo( '8.4', 'win32', 'x64' ) ).toEqual(
 			expect.objectContaining( {

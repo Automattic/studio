@@ -113,7 +113,7 @@ export function CreatePanel() {
 				...( blueprint ? { blueprint: blueprint.source } : {} ),
 			} );
 			placeNewSite( site.id );
-			await prompt.finish( site.id );
+			await prompt.finish( site );
 		} catch {
 			setSubmittedInitialValues( null );
 			setProgress( null );

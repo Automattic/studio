@@ -142,7 +142,7 @@ export interface SiteRowsProps< Site extends RemoteSite = RemoteSite > {
 	Row: ComponentType< SiteRowProps >;
 }
 
-export interface SiteRowProps {
+interface SiteRowProps {
 	icon: ReactNode;
 	label: string;
 	trailing?: ReactNode;
@@ -310,7 +310,7 @@ export interface ProviderSitesInfo< Site extends RemoteSite = RemoteSite > {
 }
 
 // How a provider's account connects, and what surfaces show of it.
-export interface ProviderAccount< Config > {
+interface ProviderAccount< Config > {
 	// What Studio stores.
 	configSchema: z.ZodType< Config >;
 	// The first is the default.
@@ -639,7 +639,7 @@ export interface DomainSite extends RemoteSite {
 export type ResolveFrom = { id: string } | { input: Record< string, string > };
 
 // A search of a live site's files, as the agent's Grep asks for it.
-export interface LiveSiteGrep {
+interface LiveSiteGrep {
 	pattern: string;
 	// The file or folder to search, the site's folder when absent.
 	path?: string;

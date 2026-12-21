@@ -5,6 +5,7 @@ import { normalizeContext } from '@earendil-works/pi-ai';
 import { describe, expect, it, vi } from 'vitest';
 import { createA2AConnection, getA2AConversation, readAgentCard } from '..';
 import { sendA2AConversationMessage } from '../routed-chat';
+import type { AssistantMessage, UserMessage } from '@earendil-works/pi-ai';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 async function withServer(
@@ -126,8 +127,60 @@ it.each( [ true, false ] )(
 		);
 	}
 );
+const previousReply: AssistantMessage = {
+	role: 'assistant',
+	content: [ { type: 'text', text: 'Previous reply' } ],
+	api: 'a2a',
+	provider: 'a2a',
+	model: 'a2a',
+	usage: {
+		input: 0,
+		output: 0,
+		cacheRead: 0,
+		cacheWrite: 0,
+		totalTokens: 0,
+		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+	},
+	stopReason: 'stop',
+	timestamp: 2,
+};
 
 describe( 'createA2AConnection', () => {
+	it( 'sends the prompt followed by turn context, when present', async () => {
+		const prompt = {
+			role: 'user',
+			content: 'What did I ask last time?',
+			timestamp: 3,
+		} satisfies UserMessage;
+		const turnContext = {
+			role: 'user',
+			content: '<studio-context>\n## Active site\nFranklin Works\n</studio-context>',
+			timestamp: 4,
+		} satisfies UserMessage;
+		const receivedParts: unknown[] = [];
+		await withServer(
+			async ( request, response ) => {
+				let raw = '';
+				request.setEncoding( 'utf8' );
+				for await ( const chunk of request ) raw += chunk;
+				receivedParts.push( JSON.parse( raw ).params.message.parts );
+				response.writeHead( 200, { 'Content-Type': 'text/event-stream' } );
+				response.end( `data: ${ JSON.stringify( final( 'completed', 'Done' ) ) }\n\n` );
+			},
+			async ( endpoint ) => {
+				const connection = createA2AConnection( { endpoint, contextId: 'studio-chat-1' } );
+				for ( const messages of [ [ previousReply, prompt, turnContext ], [ prompt ] ] ) {
+					const stream = connection.stream!( connection.model, normalizeContext( { messages } ) );
+					expect( ( await stream.result() ).stopReason ).toBe( 'stop' );
+				}
+			}
+		);
+		expect( receivedParts ).toEqual( [
+			[ textPart( prompt.content ), textPart( turnContext.content ) ],
+			[ textPart( prompt.content ) ],
+		] );
+	} );
+
 	it.each( [
 		{
 			name: 'streams artifact chunks',
@@ -234,13 +287,14 @@ describe( 'createA2AConnection', () => {
 					normalizeContext( {
 						messages: [
 							{ role: 'user', content: 'Earlier message', timestamp: 1 },
+							previousReply,
 							{
 								role: 'user',
 								content: [
 									{ type: 'text', text: 'Look at this' },
 									{ type: 'image', mimeType: 'image/png', data: 'AQID' },
 								],
-								timestamp: 2,
+								timestamp: 3,
 							},
 						],
 					} )

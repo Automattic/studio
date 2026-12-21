@@ -10,13 +10,12 @@ export {
 	updateSiteConversationMember,
 	sendSiteConversationMessage,
 } from './sites/conversations';
-export { fetchSyncableSites, launchSite } from './sites/api';
+export { fetchSyncableSites } from './sites/api';
 export { purgeEdgeCacheOnClose } from './sites/edge-cache';
 export { createBlankPreview, deletePreview, listPreviews } from './sites/previews';
 export { getWpcomSiteVisibility, setWpcomSiteVisibility } from './sites/visibility';
 export {
 	attachSiteSshKey,
-	sendSiteSshKey,
 	siteSshConnection,
 	sshPublicKey,
 	SSH_HOST_KEY,
@@ -26,4 +25,4 @@ export { liveSiteOver, type LiveShell } from '../ssh/live-site';
 export { KEPT_IDLE_SECONDS, prepareWpCli, shellQuote } from '../ssh/script';
 export { openServerShell, ServerShellClosed, type ServerShell } from '../ssh/shell-server';
 export type { SyncSite } from './sites/site';
-export type { RunOptions, Ssh, SshConnection, SshInput, SshResult, WpCliPhar } from '../ssh/script';
+export type { RunOptions } from '../ssh/script';

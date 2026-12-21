@@ -4,8 +4,6 @@ import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { getGlobalInstructionsPath } from '@studio/common/lib/well-known-paths';
 
-export { GLOBAL_INSTRUCTIONS_MAX_LENGTH } from '@studio/agent/protocol/global-instructions-length';
-
 export async function getGlobalInstructionsEnabled(): Promise< boolean > {
 	return ( await readConfig() ).preferences.globalInstructionsEnabled !== false;
 }

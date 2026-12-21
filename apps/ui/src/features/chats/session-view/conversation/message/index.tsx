@@ -4,7 +4,7 @@ import toolStyles from '@/features/chats/tool-link/style.module.css';
 import { chatMentionPattern } from '@/lib/chat-mention';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { AttachmentChip, AttachmentChipTrigger } from '@studio/ds';
-import { MessageSquareTextIcon, AttachmentIcon, CodeIcon, ReplyIcon } from '@studio/ds/icons';
+import { MessageSquareTextIcon, AttachmentIcon, CodeIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { memo, type ReactNode } from 'react';
 import { MessageActions, type MessageMenuProps } from './message-menu';
@@ -70,7 +70,6 @@ function ReferenceChip( {
 	const content = (
 		<>
 			{ ! reply && <CodeIcon aria-hidden="true" /> }
-			{ imageReply && <ReplyIcon className={ styles.replyIcon } /> }
 			{ preview ? (
 				<span className={ styles.replyPreview }>
 					<img src={ preview } alt="" loading="lazy" />

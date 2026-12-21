@@ -135,25 +135,18 @@ export function createIpcConnector(): Connector {
 	}
 
 	const capabilities: Connector[ 'capabilities' ] = {
-		messageReplies: true,
 		chatMentions: true,
-		sessionConfirmations: true,
 		sidebarSiteReorder: true,
 		sidebarSiteInsert: true,
-		sidebarSectionSort: true,
-		sidebarSiteOrder: true,
 		siteActivation: true,
 		nativeFolderPicker: true,
 		annotatePreview: true,
 		studioLogs: true,
 		loopbackSignIn: true,
-		providerConnectCancellation: true,
 		localMachine: true,
 		interactiveTour: true,
 		globalSkills: true,
-		skillEditing: true,
 		checkpoints: true,
-		remoteChats: true,
 		staticSiteImport: true,
 	};
 
@@ -344,8 +337,6 @@ export function createIpcConnector(): Connector {
 		async importSiteFromBackup( siteId, backupPath, options ): Promise< void > {
 			await ipcApi.importSite( siteId, backupPath, {
 				alwaysStartServer: true,
-				showErrorModal: false,
-				showNotification: false,
 				suppressTracksEvent: options?.suppressTracksEvent ?? false,
 			} );
 		},
@@ -441,7 +432,6 @@ export function createIpcConnector(): Connector {
 			options?.onStarted?.();
 			await ipcApi.exportSite( site.id, backupFile, {
 				mode: 'full',
-				showErrorModal: false,
 				showItemInFolder: true,
 				showNotification: true,
 			} );
@@ -471,7 +461,6 @@ export function createIpcConnector(): Connector {
 			options?.onStarted?.();
 			await ipcApi.exportSite( site.id, backupFile, {
 				mode: 'db',
-				showErrorModal: false,
 				showItemInFolder: true,
 				showNotification: true,
 			} );
@@ -516,14 +505,17 @@ export function createIpcConnector(): Connector {
 			liveSite
 		): Promise< { url: string } > {
 			const siteFolder = await resolveSiteFolder( siteId );
-			return ( await ipcApi.publishPreviewSite(
+			const result = ( await ipcApi.publishPreviewSite(
+				siteId,
 				siteFolder,
 				existingHostname,
 				name,
 				liveSite
-			) ) as {
-				url: string;
-			};
+			) ) as { url: string; cancelled: false } | { cancelled: true };
+			if ( result?.cancelled ) {
+				throw new SyncCancelledError();
+			}
+			return { url: result.url };
 		},
 
 		async deleteSnapshot( hostname ): Promise< void > {
@@ -748,8 +740,8 @@ export function createIpcConnector(): Connector {
 			await ipcApi.interruptAiAgentRun( runId );
 		},
 
-		async answerAgentQuestion( runId, answers ) {
-			await ipcApi.answerAiAgentQuestion( runId, answers );
+		async answerAgentQuestion( ...args ) {
+			await ipcApi.answerAiAgentQuestion( ...args );
 		},
 
 		onAgentEvent( listener ) {

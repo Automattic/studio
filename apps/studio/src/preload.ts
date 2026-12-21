@@ -2,7 +2,7 @@
 // https://www.electronjs.org/docs/latest/tutorial/process-model#preload-scripts
 
 import '@sentry/electron/preload';
-import { IpcRendererEvent, contextBridge, ipcRenderer, webUtils } from 'electron';
+import { IpcRendererEvent, contextBridge, ipcRenderer, webFrame, webUtils } from 'electron';
 import { IpcEvents } from 'src/ipc-utils';
 
 function ipcRendererInvoke< T extends keyof IpcHandlers >(
@@ -33,8 +33,8 @@ const api: IpcApi = {
 	getAuthenticationToken: () => ipcRendererInvoke( 'getAuthenticationToken' ),
 	clearAuthenticationToken: () => ipcRendererInvoke( 'clearAuthenticationToken' ),
 	fetchSnapshots: () => ipcRendererInvoke( 'fetchSnapshots' ),
-	publishPreviewSite: ( siteFolder, hostname, name, liveSite ) =>
-		ipcRendererInvoke( 'publishPreviewSite', siteFolder, hostname, name, liveSite ),
+	publishPreviewSite: ( siteId, siteFolder, hostname, name, liveSite ) =>
+		ipcRendererInvoke( 'publishPreviewSite', siteId, siteFolder, hostname, name, liveSite ),
 	deletePreviewSite: ( hostname ) => ipcRendererInvoke( 'deletePreviewSite', hostname ),
 	renamePreviewSite: ( hostname, name ) => ipcRendererInvoke( 'renamePreviewSite', hostname, name ),
 	getSitePublishStatus: ( siteId, remoteSiteId, provider ) =>
@@ -101,11 +101,10 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'saveOnboarding', onboardingCompleted, analytics ),
 	getUsageNoticePending: () => ipcRendererInvoke( 'getUsageNoticePending' ),
 	saveUsageNoticeSeen: () => ipcRendererInvoke( 'saveUsageNoticeSeen' ),
-	openAppAtPath: ( editorKey, filePath, otherFiles?: string[] ) =>
-		ipcRendererInvoke( 'openAppAtPath', editorKey, filePath, otherFiles ),
+	openAppAtPath: ( editorKey, filePath ) =>
+		ipcRendererInvoke( 'openAppAtPath', editorKey, filePath ),
 	openTerminalAtPath: ( targetPath ) => ipcRendererInvoke( 'openTerminalAtPath', targetPath ),
 	showMessageBox: ( options ) => ipcRendererInvoke( 'showMessageBox', options ),
-	showErrorMessageBox: ( options ) => ipcRendererSend( 'showErrorMessageBox', options ),
 	setupAppMenu: () => ipcRendererInvoke( 'setupAppMenu' ),
 	popupAppMenu: ( position ) => ipcRendererSend( 'popupAppMenu', position ),
 	readyForDeeplinks: () => ipcRendererSend( 'readyForDeeplinks' ),
@@ -194,8 +193,13 @@ const api: IpcApi = {
 		ipcRenderer.invoke( 'listLocalFileTree', siteId, path, maxDepth ),
 	readBlueprint: ( source ) => ipcRendererInvoke( 'readBlueprint', source ),
 	showTextContextMenu: ( context ) => ipcRendererInvoke( 'showTextContextMenu', context ),
-	setTrafficLightState: ( visible, flyoutOrigin ) =>
-		ipcRendererInvoke( 'setTrafficLightState', visible, flyoutOrigin ),
+	setTrafficLightState: ( visible, flyoutOrigin ) => {
+		document.documentElement.style.setProperty(
+			'--window-zoom',
+			String( webFrame.getZoomFactor() )
+		);
+		return ipcRendererInvoke( 'setTrafficLightState', visible, flyoutOrigin );
+	},
 	setWindowControlsSurface: ( surface ) => ipcRendererInvoke( 'setWindowControlsSurface', surface ),
 	updateSitesSortOrder: ( updates ) => ipcRendererInvoke( 'updateSitesSortOrder', updates ),
 	isStudioCliInstalled: () => ipcRendererInvoke( 'isStudioCliInstalled' ),
@@ -258,8 +262,7 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'setAiSessionThinking', sessionId, model, thinking ),
 	steerAiAgentRun: ( ...args ) => ipcRendererInvoke( 'steerAiAgentRun', ...args ),
 	interruptAiAgentRun: ( runId ) => ipcRendererInvoke( 'interruptAiAgentRun', runId ),
-	answerAiAgentQuestion: ( runId, answers ) =>
-		ipcRendererInvoke( 'answerAiAgentQuestion', runId, answers ),
+	answerAiAgentQuestion: ( ...args ) => ipcRendererInvoke( 'answerAiAgentQuestion', ...args ),
 	sendFeedback: ( feedback ) => ipcRendererInvoke( 'sendFeedback', feedback ),
 };
 

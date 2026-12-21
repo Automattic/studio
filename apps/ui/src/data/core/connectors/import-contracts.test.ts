@@ -20,8 +20,6 @@ describe( 'import connector contracts', () => {
 
 		expect( importSite ).toHaveBeenCalledWith( 'site-1', '/tmp/backup.sql', {
 			alwaysStartServer: true,
-			showErrorModal: false,
-			showNotification: false,
 			suppressTracksEvent: true,
 		} );
 	} );

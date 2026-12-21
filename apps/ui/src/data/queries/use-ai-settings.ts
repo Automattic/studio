@@ -83,12 +83,11 @@ export function useSetAiProvider() {
 }
 
 // The catalog a connected provider's models are picked from (`Provider.ai.catalog`).
-export function useProviderCatalog( provider: ProviderId, { enabled = true } = {} ) {
+export function useProviderCatalog( provider: ProviderId ) {
 	const connector = useConnector();
 	return useQuery( {
 		queryKey: [ ...AI_SETTINGS_QUERY_KEY, provider, 'catalog' ],
 		queryFn: () => connector.listProviderModels( provider ),
-		enabled,
 		staleTime: 10 * 60 * 1000,
 		meta: { persist: false },
 	} );

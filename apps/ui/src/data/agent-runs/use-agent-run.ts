@@ -33,6 +33,8 @@ interface LiveAgentEvents {
 	// The user can re-click an option to change their pick until every
 	// question is answered, at which point the batch is dispatched.
 	pendingAnswers: Record< string, string >;
+	sendingAnswers?: boolean;
+	questionRequestId?: string;
 	// Follow-up prompts the user staged while a turn was in flight. FIFO:
 	// the head auto-dispatches when the current run ends.
 	queuedPrompts: QueuedPrompt[];
@@ -101,7 +103,6 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 			// A message held behind a run is the first sign the run may be over without saying so.
 			if ( live.runId ) void syncActiveRuns();
 			if (
-				connector.steerAgentRun &&
 				options.delivery === 'steer' &&
 				live.phase === 'running' &&
 				live.runId &&
@@ -213,12 +214,15 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 
 	const answerQuestion = useCallback(
 		( question: string, answer: string ) => {
-			if ( ! sessionId ) {
+			if (
+				! sessionId ||
+				stateStore.getState()[ sessionId ]?.pendingQuestions !== pendingQuestions ||
+				state.sendingAnswers
+			)
 				return;
-			}
 			answerRunQuestion( sessionId, question, answer );
 		},
-		[ answerRunQuestion, sessionId ]
+		[ answerRunQuestion, sessionId, pendingQuestions, stateStore, state.sendingAnswers ]
 	);
 
 	const clearQuestionAnswer = useCallback(
@@ -248,6 +252,8 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 		startedAt,
 		pendingQuestions,
 		pendingAnswers,
+		sendingAnswers: state.sendingAnswers,
+		questionRequestId: state.questionRequestId,
 		queuedPrompts,
 		sendingPrompt:
 			state.sendingPrompt ??
@@ -264,11 +270,7 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 			if ( sessionId ) dispatchSession( sessionId, { type: 'queue_edit_end', id } );
 		},
 		steeringAvailable:
-			!! connector.steerAgentRun &&
-			phase === 'running' &&
-			!! state.runId &&
-			! isInterrupting &&
-			! pendingQuestions.length,
+			phase === 'running' && !! state.runId && ! isInterrupting && ! pendingQuestions.length,
 		resumeQueue: () => {
 			if ( ! sessionId ) return;
 			if ( stateStore.getState()[ sessionId ]?.phase !== 'idle' ) {

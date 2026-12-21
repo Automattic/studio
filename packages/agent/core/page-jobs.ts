@@ -18,7 +18,7 @@ const jobs = {
 export type PageJobs = typeof jobs;
 
 // Runs a page job in this runtime's browser, for a runtime that has one.
-export function runPageJob< Name extends keyof PageJobs >(
+function runPageJob< Name extends keyof PageJobs >(
 	name: Name,
 	args: Parameters< PageJobs[ Name ] >
 ): ReturnType< PageJobs[ Name ] > {

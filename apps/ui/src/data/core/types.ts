@@ -44,17 +44,14 @@ import type { OnboardingHints } from '@studio/common/lib/user-settings/user-pref
 import type {
 	PreviewToolbarAction,
 	SidebarPinnedSort,
-	LiveSiteSort,
 	SidebarSiteSort,
 	SidebarChatSort,
-	SidebarMode,
 	ColorScheme,
 	QuitSitesBehavior,
 } from '@studio/common/lib/user-settings/preferences';
 import type {
 	SidebarSection,
 	SidebarSectionChange,
-	SidebarSectionEdit,
 	SidebarSiteNameChange,
 } from '@studio/common/lib/user-settings/sidebar-sections';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
@@ -199,14 +196,10 @@ export interface AuthUser {
 interface ConnectorCapabilities {
 	guest?: boolean;
 	siteActivation?: boolean;
-	messageReplies?: boolean;
 	chatMentions?: boolean;
-	sessionConfirmations?: boolean;
 	/** A site reorder saves its position and the Manual sort setting together. */
 	sidebarSiteReorder?: boolean;
 	sidebarSiteInsert?: boolean;
-	sidebarSectionSort?: boolean;
-	sidebarSiteOrder?: boolean;
 	// A native OS folder picker is available (`selectSiteFolder`). When false,
 	// the UI offers an editable path field instead.
 	nativeFolderPicker: boolean;
@@ -224,7 +217,6 @@ interface ConnectorCapabilities {
 	// A sign-in on a provider's site runs in the host: a `loopback` one comes back to a local port,
 	// which the page can't listen on, and a `device` one waits on endpoints the page can't reach.
 	loopbackSignIn: boolean;
-	providerConnectCancellation?: boolean;
 	// The host runs on the user's computer: its sites are there, so they open in its apps (folder,
 	// editor, terminal) and use what needs it (custom domains, Xdebug), and so are its accounts with
 	// AI providers and hosts. A host without one works on the sites of the user's account only.
@@ -233,13 +225,8 @@ interface ConnectorCapabilities {
 	interactiveTour?: boolean;
 	// The host keeps the user's skills for all sites (`getGlobalSkills`).
 	globalSkills: boolean;
-	// The host makes and changes the user's skills (`createSkill`, `getSkill`, `updateSkill`).
-	skillEditing: boolean;
 	// The host saves, lists and restores sites' checkpoints.
 	checkpoints?: boolean;
-	// The host makes chats that work on a remote site (`createSession`'s `remoteSite`), which
-	// live mode needs.
-	remoteChats: boolean;
 	// The host reads the conversations a remote site's agent recorded on the site.
 	siteConversations?: boolean;
 	// The host creates a site from a static HTML folder or website URL (`createSite`'s
@@ -274,7 +261,7 @@ export interface Connector {
 		analytics?: AuthAnalytics
 	): Promise< void >;
 	logout(): Promise< void >;
-	onAuthStateChanged?( listener: () => void ): () => void;
+	onAuthStateChanged( listener: () => void ): () => void;
 
 	// Onboarding — whether the user has been through (or skipped) the
 	// first-run welcome screen.
@@ -529,9 +516,9 @@ export interface Connector {
 	): Promise< void >;
 	// Every push, pull and preview, whoever started it, as published by the CLI.
 	onSyncActivity( listener: ( event: SyncEvent ) => void ): () => void;
-	// Stops an in-flight push or pull, rejecting the operation with a cancelled
+	// Stops an in-flight push, pull or preview, rejecting the operation with a cancelled
 	// error. A no-op once the operation is past the point where stopping is safe
-	// (`canCancelPush` / `canCancelPull`), and when nothing is running.
+	// (`canCancelPush` / `canCancelPull` / `canCancelPreview`), and when nothing is running.
 	cancelSync( siteId: string, remoteSiteId: string | number ): Promise< void >;
 	// For a selective pull: the remote site's latest backup, or `null` when it has none, and
 	// the raw entries of one of its folders, which the UI validates and maps to tree nodes.
@@ -633,7 +620,7 @@ export interface Connector {
 	// session JSONL.
 	setSessionModel( sessionId: string, model: AiModelId ): Promise< void >;
 	// Switch the model of the chat's site agent from its next turn.
-	setSessionSiteAgentModel?( sessionId: string, model: string ): Promise< void >;
+	setSessionSiteAgentModel( sessionId: string, model: string ): Promise< void >;
 	// Pin the session to an AI provider, with the model it should use there.
 	// Same mechanism as setSessionModel: an entry in the session JSONL the CLI
 	// honors on resume.
@@ -649,13 +636,17 @@ export interface Connector {
 		model: AiModelId,
 		thinking: ThinkingSetting
 	): Promise< void >;
-	steerAgentRun?(
+	steerAgentRun(
 		runId: string,
 		id: string,
 		payload: import('@studio/agent/protocol/chat-images').StudioAiSessionInputPayload
 	): Promise< boolean >;
 	interruptAgentRun( runId: string ): Promise< void >;
-	answerAgentQuestion( runId: string, answers: Record< string, string > ): Promise< void >;
+	answerAgentQuestion(
+		runId: string,
+		answers: Record< string, string >,
+		questionRequestId?: string
+	): Promise< void >;
 	onAgentEvent( listener: ( event: AgentRunEvent ) => void ): () => void;
 	// Fires when a dropped event stream reconnects, so listeners can re-read what they missed.
 	onConnectionRestored?( listener: () => void ): () => void;
@@ -768,8 +759,8 @@ export interface Connector {
 
 	// Opens a live site's connection (`remoteSite` as `<provider>:<id>`) when its chat opens or
 	// regains focus, so the next turn starts without signing in. Resolves with whether the site can
-	// be reached that way. A host without it connects when the turn starts.
-	connectLiveSite?( remoteSite: string ): Promise< boolean >;
+	// be reached that way.
+	connectLiveSite( remoteSite: string ): Promise< boolean >;
 
 	// Analytics — record a Tracks event. The desktop wrapper attaches the surface
 	// params (channel/ui_version); see `docs/design-docs/analytics-tracks.md`.
@@ -993,17 +984,11 @@ export interface UserPreferences {
 	// The sidebar's Pinned group, in order, as site and chat keys.
 	sidebarPins?: string[];
 	sidebarSections?: SidebarSection[];
-	sidebarLiveSections?: SidebarSection[];
-	sidebarLiveGroupOrder?: string[];
-	sidebarLiveSiteSort?: LiveSiteSort;
-	sidebarLiveSiteOrder?: string[];
 	sidebarGroupOrder?: string[];
 	sidebarPinnedSort?: SidebarPinnedSort;
 	sidebarSiteOrder?: string[];
 	sidebarSiteSort?: SidebarSiteSort;
 	sidebarChatSort?: SidebarChatSort;
-	// Which sites the sidebar lists: the local ones, or the account's remote ones.
-	sidebarMode?: SidebarMode;
 	sidebarSiteNames?: Record< string, string >;
 	// Each site's chats in the order the user dragged them into, by site id.
 	sidebarChatOrder?: Record< string, string[] >;
@@ -1050,7 +1035,6 @@ export type WritableUserPreferences = Omit<
 	| 'locale'
 	| 'studioCliExternallyManaged'
 	| 'sidebarSections'
-	| 'sidebarLiveSections'
 	| 'sidebarSiteNames'
 	| 'pinnedModelEfforts'
 	| 'pinnedModels'
@@ -1061,7 +1045,6 @@ export type WritableUserPreferences = Omit<
 	sidebarPinToAdd: string;
 	sidebarSiteNameChange: SidebarSiteNameChange;
 	sidebarSectionChange: SidebarSectionChange;
-	sidebarLiveSectionChange: SidebarSectionEdit;
 };
 
 // Attributes a preference write to an in-app surface for settings-change Tracks

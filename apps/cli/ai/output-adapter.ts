@@ -175,7 +175,7 @@ export class JsonAdapter implements AiOutputAdapter {
 	}
 
 	endAgentTurn(): void {
-		// turn.completed is emitted separately with status and usage
+		// turn.completed is emitted separately with its status
 	}
 
 	addUserMessage( _text: string ): void {
@@ -192,7 +192,6 @@ export class JsonAdapter implements AiOutputAdapter {
 	emitTurnCompleted(
 		status: TurnCompletedStatus,
 		sessionId: string,
-		usage?: { numTurns: number; costUsd?: number },
 		result?: { turnId: string; edits?: number }
 	): void {
 		emitEvent( {
@@ -200,7 +199,6 @@ export class JsonAdapter implements AiOutputAdapter {
 			timestamp: new Date().toISOString(),
 			sessionId,
 			status,
-			usage,
 			...result,
 		} );
 	}

@@ -7,6 +7,9 @@ import { sendIpcEventToRenderer } from 'src/ipc-utils';
 import { getLogsFilePath } from 'src/logging';
 import { getMainWindow } from 'src/main-window';
 
+const MAX_BYTES = 50 * 1024 * 1024;
+const TIMEOUT_MS = 30_000;
+
 function getBlueprintDeeplinkErrorMessage( error: unknown ): string {
 	if ( isNetworkError( error ) ) {
 		return __(
@@ -44,8 +47,14 @@ export async function handleAddSiteWithBlueprint( urlObject: URL ): Promise< voi
 
 	try {
 		if ( blueprintUrl ) {
-			const source = new URL( decodeURIComponent( blueprintUrl ) ).href;
-			await using opened = await openBlueprint( source );
+			const url = new URL( decodeURIComponent( blueprintUrl ) );
+			if ( url.protocol !== 'https:' ) throw new Error( 'Blueprint links must use HTTPS' );
+			const source = url.href;
+			await using opened = await openBlueprint( source, {
+				blueprintOnly: true,
+				maxBytes: MAX_BYTES,
+				signal: AbortSignal.timeout( TIMEOUT_MS ),
+			} );
 			await sendIpcEventToRenderer( 'add-site-with-blueprint', {
 				blueprint: opened.blueprint,
 				source,

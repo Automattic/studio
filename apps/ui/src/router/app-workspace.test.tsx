@@ -4,6 +4,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getVisibleToasts, resetAppMessagesForTests } from '@/data/app-messages';
 import {
+	NARROW_WORKSPACE_QUERY,
 	SITE_CHAT_HIDDEN_STORAGE_KEY,
 	LEGACY_PANEL_LAYOUT_STORAGE_KEY,
 } from '@/data/resizable-panels';
@@ -752,7 +753,7 @@ describe( 'Studio workspace', () => {
 		const matchMedia = window.matchMedia.bind( window );
 		const mediaSpy = vi.spyOn( window, 'matchMedia' ).mockImplementation( ( query ) => ( {
 			...matchMedia( query ),
-			matches: query === '(max-width: 540px)',
+			matches: query === NARROW_WORKSPACE_QUERY,
 		} ) );
 		try {
 			const { connector } = setup( { signedIn: true, path: '/sites/one/new' } );
@@ -767,7 +768,7 @@ describe( 'Studio workspace', () => {
 					screen.queryByRole( 'combobox', { name: 'Message WordPress Studio' } )
 				).not.toBeInTheDocument()
 			);
-			expect( getLayoutControl( 'panel' ) ).toBeVisible();
+			expect( screen.getByRole( 'tab', { name: 'Chat' } ) ).toBeVisible();
 		} finally {
 			mediaSpy.mockRestore();
 		}
@@ -858,6 +859,63 @@ describe( 'Studio workspace', () => {
 		expect( await findComposer() ).toBeVisible();
 		expect( await screen.findByRole( 'button', { name: 'Live site status' } ) ).toBeVisible();
 		expect( screen.queryByText( 'Edits here go live immediately.' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'opens the selected site or chat from the narrow sidebar and keeps the live draft', async () => {
+		const matchMedia = window.matchMedia.bind( window );
+		vi.spyOn( window, 'matchMedia' ).mockImplementation( ( query ) => ( {
+			...matchMedia( query ),
+			matches: query === NARROW_WORKSPACE_QUERY || matchMedia( query ).matches,
+		} ) );
+		vi.spyOn( window, 'innerWidth', 'get' ).mockReturnValue( 390 );
+		const { connector, history } = setup( {
+			...withRemoteSite( [ liveChat ] ),
+			path: '/sites/one/new',
+		} );
+		const openSidebar = async () => {
+			fireEvent.click( await screen.findByRole( 'button', { name: 'Show sidebar' } ) );
+			return within( await screen.findByRole( 'dialog', { name: 'Sidebar' } ) );
+		};
+		await findComposer();
+		const sidebar = await openSidebar();
+		fireEvent.click( await sidebar.findByRole( 'button', { name: 'Chats for Live site' } ) );
+		const chats = within( await sidebar.findByRole( 'group', { name: 'Live site chats' } ) );
+		expect( history.location.pathname ).toBe( '/sites/one/new' );
+		fireEvent.click( chats.getByRole( 'button', { name: 'Live conversation' } ) );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/live-chat' ) );
+		await findComposer();
+		fireEvent.click( ( await openSidebar() ).getByRole( 'button', { name: 'Live site' } ) );
+		await screen.findByRole( 'tab', { name: 'Preview', selected: true } );
+		expect( screen.getByRole( 'tab', { name: 'Chat', selected: false } ) ).toBeVisible();
+		expect(
+			screen.queryByRole( 'tablist', { name: 'Preview tabs', hidden: true } )
+		).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'button', { name: 'New tab' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'button', { name: 'Hide panel' } ) ).not.toBeInTheDocument();
+		const siteSidebar = await openSidebar();
+		expect( siteSidebar.getByRole( 'button', { name: 'Live site' } ) ).toHaveAttribute(
+			'aria-current',
+			'page'
+		);
+		expect(
+			siteSidebar.queryByRole( 'button', { name: 'New chat for Live site' } )
+		).not.toBeInTheDocument();
+		expect(
+			siteSidebar.queryByRole( 'button', { name: 'Actions for Live site' } )
+		).not.toBeInTheDocument();
+		expect(
+			siteSidebar.queryByRole( 'button', { name: 'Start My site' } )
+		).not.toBeInTheDocument();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Close sidebar' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Site menu for Live site' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'New chat' } ) );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/wpcom%3A123/new' ) );
+		const draft = await findComposer();
+		setComposerText( draft, 'Keep this draft' );
+		fireEvent.click( screen.getByRole( 'tab', { name: 'Preview' } ) );
+		fireEvent.click( await screen.findByRole( 'tab', { name: 'Chat' } ) );
+		expect( composerText( await findComposer() ) ).toBe( 'Keep this draft' );
+		expect( connector.startSite ).not.toHaveBeenCalled();
 	} );
 
 	it( 'hides the live site notice once the chat has messages', async () => {
@@ -1518,30 +1576,50 @@ describe( 'Studio workspace', () => {
 		}
 	);
 
-	it( 'reveals the preview full width when Play is pressed in a narrow chat', async () => {
-		const matchMedia = window.matchMedia.bind( window );
-		const media = vi.spyOn( window, 'matchMedia' ).mockImplementation( ( query ) => ( {
-			...matchMedia( query ),
-			matches: query === '(max-width: 540px)' || matchMedia( query ).matches,
-		} ) );
-		try {
-			const { connector } = setup( {
-				signedIn: true,
-				path: '/sites/one/new',
-				overrides: { getSiteThumbnail: async () => 'data:image/png;base64,eA==' },
-			} );
-			const input = await findComposer();
-			fireEvent.click( await screen.findByRole( 'button', { name: 'Start from preview' } ) );
-			await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
-			await waitFor( () => expect( document.querySelector( 'iframe' ) ).toBeInTheDocument() );
-			fireEvent.load( document.querySelector( 'iframe' )! );
-			expect( await findLayoutControl( 'panel' ) ).toBeVisible();
-			await waitFor( () => expect( input.closest( '[aria-hidden="true"]' ) ).not.toBeNull() );
-			expect( getLayoutControl( 'panel' ) ).toHaveAttribute( 'aria-pressed', 'true' );
-		} finally {
-			media.mockRestore();
+	it.each( [ '/sites/one', '/sites/one/new' ] )(
+		'shows one mobile view until the local site starts at %s',
+		async ( path ) => {
+			const matchMedia = window.matchMedia.bind( window );
+			const media = vi.spyOn( window, 'matchMedia' ).mockImplementation( ( query ) => ( {
+				...matchMedia( query ),
+				matches: query === NARROW_WORKSPACE_QUERY || matchMedia( query ).matches,
+			} ) );
+			try {
+				const { connector } = setup( {
+					signedIn: true,
+					path,
+					overrides: { getSiteThumbnail: async () => 'data:image/png;base64,eA==' },
+				} );
+				const input = await findComposer();
+				act( () => connector.emit( 'onTogglePanel' ) );
+				expect(
+					screen.queryByRole( 'tablist', { name: 'Workspace view' } )
+				).not.toBeInTheDocument();
+				expect( screen.queryByRole( 'group', { name: 'Project tools' } ) ).not.toBeInTheDocument();
+				expect( await screen.findByRole( 'img', { name: 'Saved site preview' } ) ).toBeVisible();
+				fireEvent.click( await screen.findByRole( 'button', { name: 'Start from preview' } ) );
+				await waitFor( () =>
+					expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' )
+				);
+				await waitFor( () => expect( document.querySelector( 'iframe' ) ).toBeInTheDocument() );
+				fireEvent.load( document.querySelector( 'iframe' )! );
+				const showChat = await screen.findByRole( 'tab', { name: 'Chat' } );
+				await waitFor( () => expect( input.closest( '[aria-hidden="true"]' ) ).not.toBeNull() );
+				fireEvent.click( showChat );
+				expect( await findComposer() ).toBe( input );
+				expect( screen.getByRole( 'tab', { name: 'Chat', selected: true } ) ).toBeVisible();
+				fireEvent.click( screen.getByRole( 'button', { name: 'Stop site' } ) );
+				await screen.findByRole( 'button', { name: 'Start from preview' } );
+				await waitFor( () =>
+					expect(
+						screen.queryByRole( 'tablist', { name: 'Workspace view' } )
+					).not.toBeInTheDocument()
+				);
+			} finally {
+				media.mockRestore();
+			}
 		}
-	} );
+	);
 
 	it( 'keeps the chat draft while starting a site and recovering from a start failure', async () => {
 		const { connector } = setup( { signedIn: true } );

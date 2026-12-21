@@ -12,3 +12,13 @@
 .fullView[data-visible] {
 	display: flex;
 }
+
+.views {
+	-webkit-app-region: no-drag;
+}
+
+.views [role='tab'] {
+	width: var( --control-size );
+	justify-content: center;
+	padding: 0;
+}

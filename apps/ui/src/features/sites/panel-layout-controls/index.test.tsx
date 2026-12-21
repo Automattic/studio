@@ -49,10 +49,21 @@ it.each( [ true, false ] )(
 			expect( !! screen.queryByRole( 'toolbar', { name: 'Preview browser controls' } ) ).toBe(
 				value !== 'chat' && running
 			);
-			if ( ! running && value !== 'panel' )
+			if ( ! running ) {
+				const preview = await screen.findByRole( 'button', {
+					name: value === 'chat' ? 'Start from preview' : 'Start site B',
+				} );
+				if ( value === 'chat' ) {
+					expect( await screen.findByRole( 'img', { name: 'Saved site preview' } ) ).toBeVisible();
+				} else {
+					expect( preview.querySelector( 'img' ) ).not.toBeInTheDocument();
+				}
 				expect(
-					await screen.findAllByRole( 'button', { name: 'Start from preview' } )
-				).toHaveLength( 1 );
+					screen.queryByRole( 'button', {
+						name: value === 'chat' ? 'Start site B' : 'Start from preview',
+					} )
+				).not.toBeInTheDocument();
+			}
 		}
 		await chooseLayout( 'Split view' );
 		expect( trigger ).toHaveAttribute( 'data-workspace-layout', 'split' );
@@ -325,7 +336,7 @@ it.each( [
 		const toggle = await screen.findByRole( 'button', { name: /^(Show|Hide) panel$/ } );
 		if ( toggle.getAttribute( 'aria-label' ) === 'Show panel' ) fireEvent.click( toggle );
 		await screen.findByRole( 'complementary', { name: 'Panel' } );
-		if ( ! running ) await waitFor( () => expect( connector.getSiteThumbnail ).toHaveBeenCalled() );
+		if ( ! running ) await screen.findByRole( 'button', { name: 'Start site B' } );
 		await waitFor( () =>
 			expect( !! screen.queryByRole( 'button', { name: 'Expand panel' } ) ).toBe( expected )
 		);

@@ -6,6 +6,7 @@ export const PanelCommandContext = createContext< {
 	siteId?: string;
 	isLive: boolean;
 	close: () => void;
+	canToggle?: boolean;
 	toggle: () => void;
 	chatHidden: boolean;
 	toggleChat?: () => void;
@@ -17,7 +18,8 @@ export const CloseSitePanelContext = createContext< ( ( siteId: string ) => void
 
 export function usePanelCommand( siteId?: string ) {
 	const panel = useContext( PanelCommandContext );
-	if ( ! panel || ! siteId || panel.siteId !== siteId ) return undefined;
+	if ( ! panel || panel.canToggle === false || ! siteId || panel.siteId !== siteId )
+		return undefined;
 
 	return {
 		name: 'panel',

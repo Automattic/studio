@@ -1,6 +1,7 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import { VisuallyHidden } from '@studio/ds';
+import { useMediaQuery } from '@studio/ds/hooks';
 import { __ } from '@wordpress/i18n';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
@@ -14,6 +15,7 @@ import {
 	useSiteOperation,
 	useStartSite,
 } from '@/data/queries/use-sites';
+import { NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
 import { useResponsivePreview, updateResponsivePreview } from '@/data/responsive-preview';
 import { useIsSiteRestarting } from '@/data/site-restarts';
 import {
@@ -69,6 +71,7 @@ import { getFrameKey, getSafePath, type PreviewSurfaceKey } from './surfaces';
 import { useAnnotationTools } from './use-annotation-tools';
 import { useBrowserShortcuts } from './use-browser-shortcuts';
 import { useLoadingStage } from './use-loading-stage';
+import { useMobilePreviewHistory } from './use-mobile-preview-history';
 import { usePreviewAnnotations } from './use-preview-annotations';
 import { usePreviewBrowser } from './use-preview-browser';
 import { usePreviewCapture } from './use-preview-capture';
@@ -108,6 +111,7 @@ interface SitePreviewProps {
 }
 
 function SitePreviewContent( {
+	narrow,
 	site,
 	liveUrl,
 	path,
@@ -122,7 +126,7 @@ function SitePreviewContent( {
 	onThumbnail,
 	onTitleChange,
 	onOpenLinkInTab,
-}: SitePreviewProps ) {
+}: SitePreviewProps & { narrow: boolean } ) {
 	const connector = useConnector();
 	const trackOpen = usePreviewOpenTracks();
 	const startSite = useStartSite();
@@ -145,12 +149,12 @@ function SitePreviewContent( {
 		activeRealm,
 		activeSurfaceKey,
 		activeSurface,
-		browserState,
+		browserState: surfaceState,
 		patchSurface,
 		handleSurfaceNavigation,
 		sendSurfaceCommand,
-		sendBrowserCommand,
-		goToHistoryIndex,
+		sendBrowserCommand: sendCommand,
+		goToHistoryIndex: jump,
 	} = usePreviewSurfaces( {
 		siteId: site.id,
 		siteUrl,
@@ -159,6 +163,16 @@ function SitePreviewContent( {
 		reloadNonce,
 		onPathChange,
 		active: ! inactive,
+	} );
+	const { browserState, sendBrowserCommand, goToHistoryIndex } = useMobilePreviewHistory( {
+		enabled: narrow && ! inactive && canPreview,
+		path: safePath,
+		siteUrl,
+		live,
+		onPathChange,
+		surfaceState,
+		sendCommand,
+		jump,
 	} );
 	const siteDesign = useSiteDesign( site );
 	const onDesignReady = useCallback(
@@ -535,7 +549,7 @@ function SitePreviewContent( {
 			data-browser-bar={ showBrowserBar || undefined }
 			aria-label={ __( 'Panel' ) }
 		>
-			{ showBrowserBar && activeSurfaceKey !== 'email' ? header : null }
+			{ showBrowserBar && ( narrow || activeSurfaceKey !== 'email' ) ? header : null }
 			{ showBrowserBar && responsiveEnabled ? (
 				<ResponsiveToolbar
 					siteId={ site.id }
@@ -798,6 +812,7 @@ export function SitePreview( props: SitePreviewProps ) {
 		liveUrl: reviewLiveUrl,
 		onStartAnnotating: onReviewStart,
 	} = props;
+	const narrow = useMediaQuery( NARROW_WORKSPACE_QUERY );
 	const { workspace, selected, patch, select, update, add } = usePreviewTabs(
 		previewTabsKey( props.site.id, props.liveUrl ),
 		hostPath
@@ -806,10 +821,15 @@ export function SitePreview( props: SitePreviewProps ) {
 	const stopping = useIsSiteStopping( props.site.id );
 	const operation = useSiteOperation( props.site );
 	useLayoutEffect( () => {
-		if ( ! props.liveUrl && ! stopping && operation !== 'stop' && selected.path === null ) {
+		if (
+			( narrow || ! props.liveUrl ) &&
+			! stopping &&
+			operation !== 'stop' &&
+			selected.path === null
+		) {
 			patch( selected.id, { path: '/', title: null } );
 		}
-	}, [ props.liveUrl, stopping, operation, selected.id, selected.path, patch ] );
+	}, [ narrow, props.liveUrl, stopping, operation, selected.id, selected.path, patch ] );
 
 	const [ observed, setObserved ] = useState< {
 		host: string;
@@ -868,8 +888,17 @@ export function SitePreview( props: SitePreviewProps ) {
 			if ( observed.forwarded !== hostPath ) {
 				patch( workspace.selectedId, { path: hostPath, title: null } );
 			}
+		} else if (
+			narrow &&
+			selected.path &&
+			selected.path !== hostPath &&
+			observed.forwarded !== selected.path
+		) {
+			// Opening a tool in place changes the path without changing the selected tab.
+			setObserved( { ...observed, forwarded: selected.path } );
+			onHostPathChange?.( selected.path );
 		}
-	}, [ hostPath, onHostPathChange, workspace.selectedId, selected.path, patch, observed ] );
+	}, [ narrow, hostPath, onHostPathChange, workspace.selectedId, selected.path, patch, observed ] );
 
 	useEffect( () => {
 		if ( lastFocusRequest.current === workspace.focusRequest ) return;
@@ -913,7 +942,7 @@ export function SitePreview( props: SitePreviewProps ) {
 				? DESIGN_SYSTEM_PREVIEW_PATH
 				: note.path ?? '/';
 			const match = workspace.tabs.find( ( tab ) => tab.path === path );
-			if ( match ) select( match.id );
+			if ( match && ! narrow ) select( match.id );
 			else navigate( workspace.selectedId, path );
 			setAnnotating( reviewSite.id, true );
 			if ( ! reviewSite.running && ! reviewStarting )
@@ -922,6 +951,7 @@ export function SitePreview( props: SitePreviewProps ) {
 				} );
 		} );
 	}, [
+		narrow,
 		reviewSite,
 		reviewLiveUrl,
 		onReviewStart,
@@ -947,6 +977,7 @@ export function SitePreview( props: SitePreviewProps ) {
 						inert={ ! active }
 					>
 						<SitePreviewContent
+							narrow={ narrow }
 							{ ...props }
 							path={ active && externalNavigation ? hostPath : tab.path ?? '/' }
 							inactive={ ! active }

@@ -1154,7 +1154,6 @@ it( 'selects an existing project tab when reviewing a note on its page', async (
 		sites: [ makeSite( { id: 'one', name: 'First', running: true } ) ],
 		user: TEST_USER,
 	} );
-	connector.capabilities.annotatePreview = true;
 	renderApp( { connector, path: '/sites/one/new' } );
 	await screen.findByRole( 'button', { name: 'Site menu' } );
 	if ( screen.queryByRole( 'button', { name: 'Show panel' } ) )

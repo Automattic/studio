@@ -80,6 +80,8 @@ interface CreateSiteFormProps {
 	requiresCustomDomain?: boolean;
 	submitError?: string | CreateSiteFormError;
 	children?: ReactNode;
+	// Shown above the fields, for a message about the whole form.
+	notice?: ReactNode;
 	sourceControl?: ReactNode;
 	actionsContainer?: HTMLElement | null;
 	// Whether the folder already holds a WordPress site, which Studio adds as it is.
@@ -109,6 +111,7 @@ export function CreateSiteForm( {
 	requiresCustomDomain,
 	submitError,
 	children,
+	notice,
 	sourceControl,
 	actionsContainer,
 	onExistingChange,
@@ -568,6 +571,7 @@ export function CreateSiteForm( {
 	return (
 		<form id={ formId } className={ styles.form } onSubmit={ handleSubmit }>
 			<FieldGroup className={ styles.panel }>
+				{ notice }
 				<TextField
 					label={ __( 'Site name' ) }
 					value={ data.name }

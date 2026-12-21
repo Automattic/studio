@@ -88,7 +88,10 @@
 
 .assistantTurn {
 	position: relative;
-	display: flex;
+	display: grid;
+	grid-template-columns: minmax( 0, max-content ) calc(
+			var( --chat-action-slots ) * var( --control-size-sm )
+		);
 	align-items: center;
 	gap: var( --space-2 );
 }

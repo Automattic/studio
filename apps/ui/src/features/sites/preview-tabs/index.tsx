@@ -257,7 +257,7 @@ export function PreviewTabs( {
 					{ workspace.tabs.map( ( tab ) => {
 						const realm = tab.path === null ? 'frontend' : getPreviewRealm( tab.path );
 						const livePage = live && tab.path !== null;
-						const { Icon } = getSiteTool( livePage ? 'frontend' : realm );
+						const { Icon } = getSiteTool( livePage && realm !== 'admin' ? 'frontend' : realm );
 						const title = getTabTitle( tab, siteName, live );
 						const destination = realm === 'email' ? fileManager : browser;
 						const selected = tab.id === workspace.selectedId;

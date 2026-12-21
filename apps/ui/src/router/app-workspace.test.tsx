@@ -8,6 +8,7 @@ import {
 	SITE_CHAT_HIDDEN_STORAGE_KEY,
 	LEGACY_PANEL_LAYOUT_STORAGE_KEY,
 } from '@/data/resizable-panels';
+import { siteThumbnailQueryKey } from '@/data/queries/use-site-thumbnail';
 import { setCommandPaletteOpen } from '@/data/use-command-palette';
 import {
 	changeAnnotation,
@@ -26,7 +27,7 @@ import {
 	type FakeConnectorInitialState,
 	type FakeConnectorState,
 } from '@/test/fake-connector';
-import { renderApp } from '@/test/render';
+import { mockNarrowWorkspace, renderApp } from '@/test/render';
 import type { AiSessionSummary, Connector, SessionEntry, SiteDetails } from '@/data/core';
 
 const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
@@ -274,7 +275,6 @@ describe( 'Studio workspace', () => {
 			overrides: {
 				authenticate: async () => {},
 				capabilities: {
-					annotatePreview: true,
 					nativeFolderPicker: true,
 					studioLogs: true,
 					loopbackSignIn: true,
@@ -861,6 +861,22 @@ describe( 'Studio workspace', () => {
 		expect( await findComposer() ).toBeVisible();
 		expect( await screen.findByRole( 'button', { name: 'Live site status' } ) ).toBeVisible();
 		expect( screen.queryByText( 'Edits here go live immediately.' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'puts the notes on a live site’s preview in its chat’s composer', async () => {
+		setup( { ...withRemoteSite( [ liveChat ] ), path: '/sessions/live-chat' } );
+		await findComposer();
+		let id = '';
+		act( () => {
+			id = pickAnnotation( 'wpcom:123', { selector: 'h1', path: '/' } )!;
+			changeAnnotation( 'wpcom:123', id, { comment: 'Make the heading smaller' } );
+			stageAnnotations( 'wpcom:123', [ id ], true );
+		} );
+		try {
+			expect( await screen.findByRole( 'button', { name: '1 annotation' } ) ).toBeVisible();
+		} finally {
+			act( () => removeAnnotations( 'wpcom:123', [ id ] ) );
+		}
 	} );
 
 	it( 'opens the selected site or chat from the narrow sidebar and keeps the live draft', async () => {
@@ -1589,6 +1605,20 @@ describe( 'Studio workspace', () => {
 			expect( panel ).toContainElement( document.querySelector( 'iframe' ) );
 		}
 	);
+
+	it( 'offers only the header Start button in a narrow chat without a saved preview', async () => {
+		mockNarrowWorkspace();
+		const { connector, queryClient } = setup( { signedIn: true, path: '/sites/one/new' } );
+		await findComposer();
+		await waitFor( () =>
+			expect( queryClient.getQueryData( siteThumbnailQueryKey( 'one' ) ) ).toBeNull()
+		);
+
+		const start = screen.getByRole( 'button', { name: 'Start site' } );
+		expect( start.closest( '[data-site-header-actions]' ) ).not.toBeNull();
+		fireEvent.click( start );
+		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
+	} );
 
 	it.each( [ '/sites/one', '/sites/one/new' ] )(
 		'shows one mobile view until the local site starts at %s',
@@ -2360,7 +2390,6 @@ describe( 'Studio workspace', () => {
 			overrides: {
 				capabilities: {
 					nativeFolderPicker: true,
-					annotatePreview: true,
 					studioLogs: true,
 					loopbackSignIn: true,
 					localMachine: true,

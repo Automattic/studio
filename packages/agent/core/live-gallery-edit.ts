@@ -1,7 +1,8 @@
 import { __ } from '@wordpress/i18n';
 import { fromBase64, toBase64 } from './bytes';
 import { emitChatArtifactWidgets } from './chat-artifacts';
-import { importChatMedia } from './chat-media';
+import { galleryEditInstructions, saveGalleryEdit } from './gallery-references';
+import type { GalleryUpdate } from '../protocol/gallery-edit';
 import { posixPath } from './posix-path';
 import { evalWithData, openSite, type SiteAccessContext } from './site-access';
 import {
@@ -16,11 +17,13 @@ export interface LiveGalleryEdit {
 	entryId: string;
 	turnId: string;
 	onImportFailed: () => void;
+	onUpdated?: ( update: GalleryUpdate ) => void;
 }
 
 // Check the output on the server before transferring it. A turn that only
 // answered a question will have no output.
-const CHECK_OUTPUT = `$file = $data['file'];
+const CHECK_OUTPUT = `$variation = file_exists( $data['variation'] );
+$file = $variation ? $data['variation'] : $data['file'];
 if ( ! file_exists( $file ) ) {
 	echo 'absent';
 	return;
@@ -30,7 +33,7 @@ if ( ! is_file( $file ) || is_link( $file ) || stat( $file )['nlink'] !== 1 ||
 	echo 'invalid';
 	return;
 }
-echo wp_get_image_mime( $file );`;
+echo ( $variation ? 'variation:' : '' ) . wp_get_image_mime( $file );`;
 
 export async function prepareLiveGalleryEdit(
 	context: SiteAccessContext,
@@ -51,8 +54,13 @@ export async function prepareLiveGalleryEdit(
 	const prefix = site.resolve( `${ liveSite.drafts }/studio-photo-${ crypto.randomUUID() }` );
 	const input = prefix + '.' + source.mimeType.slice( 6 );
 	const output = prefix + '-edited.png';
+	const variation = prefix + '-variation.png';
 	const cleanup = async () => {
-		await Promise.allSettled( [ site.files.remove( input ), site.files.remove( output ) ] );
+		await Promise.allSettled( [
+			site.files.remove( input ),
+			site.files.remove( output ),
+			site.files.remove( variation ),
+		] );
 	};
 	try {
 		await site.files.write( input, fromBase64( source.dataBase64 ) );
@@ -71,21 +79,24 @@ export async function prepareLiveGalleryEdit(
 			'Write the finished PNG (or WebP if needed to stay under 5 MB) to ' +
 				JSON.stringify( output ) +
 				'. Verify the file before reporting success.',
-			'WordPress Studio saves a separate edit in chat and in the Media Library without changing any uses on the site.',
+			galleryEditInstructions( variation ),
 			'Never modify the original, manually replace its uses on the site, upload the copy elsewhere or include private paths in your reply. For questions or site changes leave the output absent. If an edit is impossible explain why.',
 		].join( '\n' ),
 		cleanup,
 		async finish() {
 			const check = await evalWithData( site, CHECK_OUTPUT, {
 				file: output,
+				variation,
 				limit: STUDIO_CHAT_MAX_IMAGE_BYTES,
 			} );
-			const mime = check.trim().split( '\n' ).at( -1 );
+			const result = check.trim().split( '\n' ).at( -1 );
+			const separate = result?.startsWith( 'variation:' );
+			const mime = result?.replace( /^variation:/, '' );
 			if ( mime === 'absent' ) return;
 			if ( mime !== 'image/png' && mime !== 'image/webp' && mime !== 'image/jpeg' ) {
 				throw new Error( __( 'Couldn’t save the edited image. The original is unchanged.' ) );
 			}
-			const bytes = await site.files.read( output );
+			const bytes = await site.files.read( separate ? variation : output );
 			if ( ! bytes.length || bytes.length > STUDIO_CHAT_MAX_IMAGE_BYTES )
 				throw new Error( __( 'Couldn’t save the edited image. The original is unchanged.' ) );
 			const encoded = toBase64( bytes );
@@ -109,13 +120,14 @@ export async function prepareLiveGalleryEdit(
 					},
 				},
 			] );
-			try {
-				const [ result ] = await importChatMedia( context, site.path, [ { name, bytes } ] );
-				if ( ! result || 'error' in result || ! result.id || ! result.url )
-					request.onImportFailed();
-			} catch {
-				request.onImportFailed();
-			}
+			const saved = await saveGalleryEdit(
+				context,
+				site.path,
+				{ name, bytes },
+				separate ? undefined : fromBase64( source.dataBase64 )
+			);
+			if ( saved === 'import-failed' ) request.onImportFailed();
+			else request.onUpdated?.( saved );
 		},
 	};
 }

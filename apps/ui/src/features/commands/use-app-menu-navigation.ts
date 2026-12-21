@@ -216,9 +216,10 @@ export function useAppMenuNavigation() {
 			connector.onAddSiteWithBlueprint( ( { blueprint, source } ) => {
 				const name =
 					( source && new URL( source ).pathname.split( '/' ).pop() ) || 'blueprint.json';
-				pendingBlueprintSlot.set(
-					createSelectedBlueprint( blueprint, { name, size: 0 }, source ?? blueprint )
-				);
+				pendingBlueprintSlot.set( {
+					...createSelectedBlueprint( blueprint, { name, size: 0 }, source ?? blueprint ),
+					fromLink: true,
+				} );
 				openAddSite();
 			} ),
 		[ connector, openAddSite ]

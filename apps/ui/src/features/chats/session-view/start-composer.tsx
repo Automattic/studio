@@ -1,5 +1,7 @@
 import { resolveSessionModelForProvider } from '@studio/agent/protocol/sessions/model';
 import { canUsePaidAiModels } from '@studio/common/lib/studio-assistant-quota';
+import { Button } from '@studio/ds';
+import { createInterpolateElement } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
@@ -11,7 +13,6 @@ import { toComposerSendAttachments } from '@/data/use-composer-attachments';
 import { Composer, type ComposerHandle, toComposerDraftAttachments } from '@/features/composer';
 import type { SitePrompt } from '../pending-preview-chat';
 import { PendingTurn } from './conversation';
-import { EmptyChatBackground } from './empty-chat-background';
 import { SessionFrame } from './session-frame';
 import styles from './style.module.css';
 
@@ -71,7 +72,6 @@ export function StartComposer( {
 		<div className={ styles.start }>
 			<SessionFrame
 				centered={ ! submitted }
-				background={ <EmptyChatBackground visible={ ! submitted } /> }
 				composer={
 					<div className={ styles.column }>
 						{ ! submitted && (
@@ -121,6 +121,23 @@ export function StartComposer( {
 					</div>
 				) }
 			</SessionFrame>
+			{ ! submitted && (
+				<Button
+					className={ styles.poweredBy }
+					variant="ghost"
+					render={ <a href="https://wordpress.com/" target="_blank" rel="noopener noreferrer" /> }
+					nativeButton={ false }
+					role="link"
+				>
+					{ createInterpolateElement(
+						/* translators: <logo/> is the WordPress.com wordmark. */
+						__( 'Powered by <logo/>' ),
+						{
+							logo: <span className={ styles.wordmark } role="img" aria-label="WordPress.com" />,
+						}
+					) }
+				</Button>
+			) }
 		</div>
 	);
 }

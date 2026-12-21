@@ -14,19 +14,27 @@ export function buildPickAtScript( x: number, y: number ) {
 	return dispatchCommand( { pickAt: { x, y } } );
 }
 
-// The page script that mirrors the notes into the page, in the theme's accent
+// The command that mirrors the notes into a site page, in the theme's accent
 // as `element` resolves it.
-export function buildInspectorCommandScript(
+export function getPageInspectorCommand(
 	annotations: SiteAnnotations,
 	element: Element,
 	tool: AnnotationTool
-): string {
+) {
 	// Only notes picked on a page. Told about a note on the design system or
 	// in an email, the page would report it off screen and hide its editor.
 	const notes = annotations.notes.filter(
 		( note ) => note.url && note.url !== DESIGN_SYSTEM_PREVIEW_PATH
 	);
-	return dispatchCommand( getInspectorCommand( { ...annotations, notes }, element, tool ) );
+	return getInspectorCommand( { ...annotations, notes }, element, tool );
+}
+
+export function buildInspectorCommandScript(
+	annotations: SiteAnnotations,
+	element: Element,
+	tool: AnnotationTool
+): string {
+	return dispatchCommand( getPageInspectorCommand( annotations, element, tool ) );
 }
 export function getInspectorCommand(
 	annotations: SiteAnnotations,

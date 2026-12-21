@@ -3,7 +3,7 @@ import { LiveAgentRuns } from './agent/runs';
 import { readSavedImage } from './agent/platform';
 import { applyBlueprint, type LiveBlueprint } from './blueprint';
 import { LiveChats } from './chats';
-import { previewSignInUrl } from './preview';
+import { previewSignInUrl } from '@studio/common/sites/live-preview';
 import { closeSites, openNewSite, openSite, readAsset, type WpCliAsset } from './ssh';
 import type { LiveSignIn } from './auth';
 import type { AgentRunEvent } from '@studio/agent/protocol/agent-events';
@@ -160,6 +160,7 @@ export function createLiveBackend(
 			runs.createSession( site ),
 		updateSessionMetadata: ( sessionId: string, patch: AiSessionMetadata ) =>
 			chats.updateMetadata( sessionId, patch ),
+		undoGalleryEdit: ( sessionId: string, id: string ) => runs.undoGalleryEdit( sessionId, id ),
 		continueSession: (
 			sessionId: string,
 			prompt: string,

@@ -451,6 +451,7 @@ export function createInMemoryConnector(
 				...( queue.messages.length ? [ { sessionId, ...queue } ] : [] ),
 			];
 		},
+		undoGalleryEdit: async () => false,
 		branchSession: async ( sessionId, entryId ) => {
 			const source = state.sessions.find( ( s ) => s.summary.id === sessionId );
 			const boundary = source && getCompletedTurnBoundary( source.entries, entryId );
@@ -738,7 +739,6 @@ export function createInMemoryConnector(
 		capabilities: {
 			nativeFolderPicker: true,
 			chatMentions: true,
-			annotatePreview: true,
 			studioLogs: true,
 			loopbackSignIn: true,
 			localMachine: true,

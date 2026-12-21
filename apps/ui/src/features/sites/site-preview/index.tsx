@@ -194,10 +194,7 @@ function SitePreviewContent( {
 	} );
 	// A live site's front end shows at once, as its visitors see it, and again signed in; WP Admin
 	// has nothing to show before that.
-	const { signingIn, signedIn, signInFrame } = useLivePreviewSignIn(
-		site.id,
-		live && ! canUseWebview
-	);
+	const { signingIn, signedIn, signInFrame } = useLivePreviewSignIn( site.id, live );
 	const awaitingSignIn = signingIn && activeRealm === 'admin';
 	const [ restartReveal, setRestartReveal ] = useState( false );
 	useEffect( () => {
@@ -221,16 +218,12 @@ function SitePreviewContent( {
 		!! activeSurface &&
 		loadedFrames[ activeSurfaceKey ] !== getFrameKey( siteUrl, activeSurface );
 	const navigating = canPreview && ! rendered && ( browserState.loading || activeFrameLoading );
-	// Studio renders the design system and the email itself, so they need no
-	// page injection.
-	const showAnnotate = ! live;
-	const canAnnotateSurface =
-		showAnnotate &&
-		! blank &&
-		activeSurfaceKey !== 'database' &&
-		( connector.capabilities.annotatePreview || rendered );
+	const canAnnotateSurface = ! blank && activeSurfaceKey !== 'database';
 	const canAnnotate =
 		canAnnotateSurface && ( activeSurfaceKey === 'email' || !! activeSurface?.inspectorReady );
+	// A frame's inspector comes from the bridge its site prints, which a page may lack.
+	const missingFrameInspector =
+		! canUseWebview && activeSurfaceKey === 'site' && site.running && ! canAnnotate;
 	const previewRootRef = useRef< HTMLElement | null >( null );
 	const viewportRef = useRef< HTMLDivElement | null >( null );
 	const annotationToolsRef = useRef< HTMLDivElement | null >( null );
@@ -498,30 +491,29 @@ function SitePreviewContent( {
 		}
 	};
 
-	const annotate = showAnnotate
-		? {
-				annotationCount: batchNotes.length,
-				pageTools: pageTools && canAnnotate,
-				active: annotations.active,
-				disabled:
-					! canAnnotateSurface ||
-					isStarting ||
-					isStopping ||
-					( site.running && ( blank || ( activeSurfaceKey !== 'site' && ! canAnnotate ) ) ) ||
-					isAnnotationsBusy( annotations ),
-				disabledReason: blank
-					? __( 'Open a project page to annotate.' )
-					: activeSurfaceKey === 'database'
-					? __( 'Not available for Database' )
-					: ! canAnnotateSurface
-					? __( 'Site annotation is not available in the browser yet' )
-					: undefined,
-				onClick: () => {
-					if ( annotations.active ) setAnnotating( site.id, false );
-					else beginAnnotating();
-				},
-		  }
-		: undefined;
+	const annotate = {
+		annotationCount: batchNotes.length,
+		pageTools: pageTools && canAnnotate,
+		active: annotations.active,
+		disabled:
+			! canAnnotateSurface ||
+			isStarting ||
+			isStopping ||
+			( site.running && ( blank || ( activeSurfaceKey !== 'site' && ! canAnnotate ) ) ) ||
+			( missingFrameInspector && ! annotations.active ) ||
+			isAnnotationsBusy( annotations ),
+		disabledReason: blank
+			? __( 'Open a project page to annotate.' )
+			: activeSurfaceKey === 'database'
+			? __( 'Not available for Database' )
+			: missingFrameInspector && ! navigating
+			? __( 'This page can’t be annotated' )
+			: undefined,
+		onClick: () => {
+			if ( annotations.active ) setAnnotating( site.id, false );
+			else beginAnnotating();
+		},
+	};
 
 	const header = (
 		<PreviewHeader
@@ -695,16 +687,17 @@ function SitePreviewContent( {
 									loading={ loadingStage || ( key === 'site' && awaitingSignIn ) }
 									failed={ surface.browser.failed }
 								>
-									{ canUseWebview ? (
+									{ key === 'site' && awaitingSignIn ? null : canUseWebview ? (
 										<WebviewSurface
-											key={ `${ site.id }-${ key }` }
+											key={ `${ site.id }-${ key }#${ signedIn }` }
 											url={ frameSrc }
 											followRedirects={ live }
 											colorScheme={ previewBrowser.colorScheme }
 											reloadNonce={ surface.reloadNonce }
 											// phpMyAdmin isn't an annotation target, so the
-											// inspector never goes near it.
-											inspector={ key === 'site' && ! inactive }
+											// inspector never goes near it, nor a live site's page
+											// before the preview signs in, as in a frame.
+											inspector={ key === 'site' && ! inactive && ( ! live || signedIn ) }
 											onAnnotate={
 												active &&
 												! inactive &&
@@ -729,8 +722,12 @@ function SitePreviewContent( {
 											}
 											onLoad={ ( url, guestId ) => handleSurfaceLoad( key, url, guestId ) }
 										/>
-									) : key === 'site' && awaitingSignIn ? null : (
+									) : (
 										<FrameSurface
+											inspector={ key === 'site' && ! inactive }
+											{ ...inspectorProps }
+											annotationTool={ annotationTools.tool }
+											clearSelection={ annotationTools.clearSelection }
 											onOpenLinkInTab={
 												! inactive && ! collapsed && active ? onOpenLinkInTab : undefined
 											}

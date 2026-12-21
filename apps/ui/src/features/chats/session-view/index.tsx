@@ -83,7 +83,7 @@ import {
 	type ComposerHandle,
 } from '@/features/composer';
 import { getSiteDisplayName } from '@/data/site-display-name';
-import { canAnnotateSite, StoppedSitePreview } from '@/features/sites';
+import { StoppedSitePreview } from '@/features/sites';
 import type { QueuedPrompt } from '@/data/agent-runs/store';
 import { pendingPreviewChat } from '../pending-preview-chat';
 import { Conversation, PendingTurn } from './conversation';
@@ -835,11 +835,7 @@ function SessionViewContent( {
 						}
 						siteActionDisabled={ isSiteBusy }
 						onAnnotate={ beginAnnotating }
-						annotationDisabled={
-							! ownerSite ||
-							! preview ||
-							! canAnnotateSite( connector, isLiveSiteId( ownerSite?.id ) )
-						}
+						annotationDisabled={ ! ownerSite || ! preview }
 						environment={ effectiveEnvironment }
 						siteAgents={ agents }
 						siteAgent={ siteAgent }

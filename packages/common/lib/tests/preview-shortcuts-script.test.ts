@@ -263,11 +263,6 @@ describe( 'browser preview shortcut bridge', () => {
 		const page = createPage();
 		page.initialize();
 		const code = 'inspector()';
-		page.send( {
-			type: 'studio:inspector:load',
-			src: 'https://unrelated.test/inspector.js',
-			code,
-		} );
 		const src = 'http://localhost:8081/assets/frame-inspector.js';
 		page.send( { type: 'studio:inspector:load', src } );
 		page.send( { type: 'studio:inspector:load', src, code } );

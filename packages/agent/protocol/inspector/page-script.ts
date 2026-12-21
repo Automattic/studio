@@ -1,7 +1,7 @@
 /**
  * Annotation inspector injected into a site page: the Desktop preview's
  * `<webview>` and the CLI's annotation browser both evaluate it after each load,
- * and a framed page's bridge loads it from the app (`FRAME_INSPECTOR_SCRIPT`).
+ * and a framed page's bridge runs it when the app sends it (`FRAME_INSPECTOR_SCRIPT`).
  *
  * The page only handles geometry: hover highlight, picking an element, and the
  * numbered markers. Note text and attachments stay with the host, which draws

@@ -44,8 +44,8 @@ export interface FrameInspectorProps {
 
 /**
  * The annotation inspector in a site page that a cross-origin frame shows. The
- * page's bridge loads it from the app's origin and passes its commands and
- * reports over `postMessage`; a site without the bridge never reports ready.
+ * page's bridge runs the code the app sends and passes its commands and reports
+ * over `postMessage`; a site without the bridge never reports ready.
  */
 export function useFrameInspector(
 	frame: RefObject< HTMLIFrameElement | null >,

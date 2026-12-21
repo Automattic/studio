@@ -68,7 +68,6 @@ import { getFitScale } from './responsive-preview/settings';
 import { ResponsiveToolbar } from './responsive-preview/toolbar';
 import styles from './style.module.css';
 import { getFrameKey, getSafePath, type PreviewSurfaceKey } from './surfaces';
-import { canAnnotateSite } from './can-annotate';
 import { useAnnotationTools } from './use-annotation-tools';
 import { useBrowserShortcuts } from './use-browser-shortcuts';
 import { useLoadingStage } from './use-loading-stage';
@@ -217,8 +216,7 @@ function SitePreviewContent( {
 		!! activeSurface &&
 		loadedFrames[ activeSurfaceKey ] !== getFrameKey( siteUrl, activeSurface );
 	const navigating = canPreview && ! rendered && ( browserState.loading || activeFrameLoading );
-	const showAnnotate = canAnnotateSite( connector, live );
-	const canAnnotateSurface = showAnnotate && ! blank && activeSurfaceKey !== 'database';
+	const canAnnotateSurface = ! blank && activeSurfaceKey !== 'database';
 	const canAnnotate =
 		canAnnotateSurface && ( activeSurfaceKey === 'email' || !! activeSurface?.inspectorReady );
 	// A frame's inspector comes from the bridge its site prints, which a page may lack.
@@ -476,31 +474,29 @@ function SitePreviewContent( {
 		}
 	};
 
-	const annotate = showAnnotate
-		? {
-				annotationCount: batchNotes.length,
-				pageTools: pageTools && canAnnotate,
-				active: annotations.active,
-				disabled:
-					! canAnnotateSurface ||
-					isStarting ||
-					isStopping ||
-					( site.running && ( blank || ( activeSurfaceKey !== 'site' && ! canAnnotate ) ) ) ||
-					( missingFrameInspector && ! annotations.active ) ||
-					isAnnotationsBusy( annotations ),
-				disabledReason: blank
-					? __( 'Open a project page to annotate.' )
-					: activeSurfaceKey === 'database'
-					? __( 'Not available for Database' )
-					: missingFrameInspector && ! navigating
-					? __( 'This page can’t be annotated' )
-					: undefined,
-				onClick: () => {
-					if ( annotations.active ) setAnnotating( site.id, false );
-					else beginAnnotating();
-				},
-		  }
-		: undefined;
+	const annotate = {
+		annotationCount: batchNotes.length,
+		pageTools: pageTools && canAnnotate,
+		active: annotations.active,
+		disabled:
+			! canAnnotateSurface ||
+			isStarting ||
+			isStopping ||
+			( site.running && ( blank || ( activeSurfaceKey !== 'site' && ! canAnnotate ) ) ) ||
+			( missingFrameInspector && ! annotations.active ) ||
+			isAnnotationsBusy( annotations ),
+		disabledReason: blank
+			? __( 'Open a project page to annotate.' )
+			: activeSurfaceKey === 'database'
+			? __( 'Not available for Database' )
+			: missingFrameInspector && ! navigating
+			? __( 'This page can’t be annotated' )
+			: undefined,
+		onClick: () => {
+			if ( annotations.active ) setAnnotating( site.id, false );
+			else beginAnnotating();
+		},
+	};
 
 	const header = (
 		<PreviewHeader

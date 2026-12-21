@@ -17,18 +17,18 @@ export function useLivePreviewSignIn( siteId: string, enabled: boolean ) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	const queryKey = signInKey( siteId );
-	const active = enabled && !! connector.signInLivePreview;
 	const signIn = useQuery( {
 		queryKey,
-		queryFn: () => connector.signInLivePreview!( siteId ),
-		enabled: active,
+		queryFn: () => connector.signInLivePreview( siteId ),
+		enabled,
 		staleTime: Infinity,
 		gcTime: Infinity,
 		retry: false,
 		// Once per app run: the address works once, and each sign-in updates the site's plugin.
 		meta: { persist: false },
 	} );
-	const signingIn = active && ! signIn.isError && signIn.data !== null && signIn.data !== SIGNED_IN;
+	const signingIn =
+		enabled && ! signIn.isError && signIn.data !== null && signIn.data !== SIGNED_IN;
 	const done = useCallback(
 		() => queryClient.setQueryData( signInKey( siteId ), SIGNED_IN ),
 		[ queryClient, siteId ]
@@ -47,9 +47,8 @@ export function useLivePreviewSignIn( siteId: string, enabled: boolean ) {
 
 /** Whether a live site's preview signs in, as far as is known: one that hasn't tried yet may. */
 export function useLivePreviewCanSignIn( siteId: string ) {
-	const connector = useConnector();
 	const { data, isError } = useQuery( { queryKey: signInKey( siteId ), queryFn: skipToken } );
-	return !! connector.signInLivePreview && data !== null && ! isError;
+	return data !== null && ! isError;
 }
 
 function SignInWebview( { src, onDone }: { src: string; onDone: () => void } ) {

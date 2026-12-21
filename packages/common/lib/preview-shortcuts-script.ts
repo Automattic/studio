@@ -17,8 +17,8 @@ export const LOCAL_HOST_ORIGINS = 'http://localhost:* http://127.0.0.1:* http://
 /**
  * The script a site prints in its pages for the app that frames them: it answers only the origins
  * its `data-host-origins` attribute lists (`:*` for any port), since the annotation inspector it
- * loads reports the page's text and markup. The app can load scripts from its own origin into the
- * page, pass the inspector commands and capture an area of the page.
+ * runs reports the page's text and markup. The app can run its scripts in the page, pass the
+ * inspector commands and capture an area of the page.
  */
 export const PREVIEW_SHORTCUTS_SCRIPT = `(() => {
 	if (window.parent === window) return;
@@ -33,15 +33,15 @@ export const PREVIEW_SHORTCUTS_SCRIPT = `(() => {
 		if (hostOrigin) window.parent.postMessage({ ...message, navigationId }, hostOrigin);
 	};
 	const reportAdminBar = () => post({ type: 'studio:preview:admin-bar-state', visible: ${ READ_ADMIN_BAR_VISIBILITY_SCRIPT }, url: location.href, title: document.title });
-	// The app sends a script's code with its address, which names it: a page on the internet can't
-	// load scripts from an app on this computer, so the page runs the code from its own origin.
+	// The app sends a script's code, named by its address: a page on the internet can't load scripts
+	// from an app on this computer, so the page runs the code from its own origin.
 	const load = (src, fontData, code) => {
 		if (typeof fontData === 'string' && !font) {
 			font = true;
 			const bytes = Uint8Array.from(atob(fontData), (character) => character.charCodeAt(0));
 			new FontFace('Studio Annotation', bytes, { weight: '100 900' }).load().then((face) => document.fonts.add(face), () => {});
 		}
-		if (typeof src !== 'string' || typeof code !== 'string' || !URL.canParse(src) || new URL(src).origin !== hostOrigin) return;
+		if (typeof src !== 'string' || typeof code !== 'string') return;
 		if (!scripts.has(src)) {
 			scripts.set(src, new Promise((resolve) => {
 				const script = document.createElement('script');

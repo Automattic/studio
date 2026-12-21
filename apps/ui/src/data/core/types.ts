@@ -272,7 +272,7 @@ export interface Connector {
 	removeLiveSite?( siteId: string ): Promise< void >;
 	// Signs the preview in to a live site as its administrator, where the host frames the site:
 	// resolves the address to load in a frame once, or null when the site can't be signed in to.
-	signInLivePreview?( siteId: string ): Promise< string | null >;
+	signInLivePreview( siteId: string ): Promise< string | null >;
 	// Deletes a site from Studio. When `deleteFiles` is true the site folder is
 	// also removed from disk; otherwise the files stay and only the Studio entry
 	// is dropped. `warnings` names what the delete left behind, such as files it

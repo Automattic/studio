@@ -51,7 +51,7 @@ function studio_live_sign_in() {
 	exit;
 }
 
-// The bridge answers the app alone: shortcuts, navigation and, through scripts it loads from the app, annotations.
+// The bridge answers the app alone: shortcuts, navigation and, through scripts the app sends it, annotations.
 function studio_live_script() {
 	$bridge = __DIR__ . '/js/bridge.js';
 	if ( is_readable( $bridge ) ) {

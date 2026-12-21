@@ -7,14 +7,37 @@ import {
 	type StartShellSession,
 } from '../shell-server';
 
-// An SSH session as this computer's `sh`.
-const session: StartShellSession = async ( script, { onOutput, onEnd } ) => {
-	const child = spawn( 'sh', [ '-c', script ] );
+// An SSH session as this computer's `sh`. Its output closes, and `allEnded` turns true, once the
+// server and every process that it started have ended. `detached` gives them a process group of
+// their own, which `stop` ends.
+const startSh = (
+	script: string,
+	{ onOutput, onEnd }: Parameters< StartShellSession >[ 1 ],
+	detached = false
+) => {
+	const child = spawn( 'sh', [ '-c', script ], { detached } );
+	let closed = false;
 	child.stdout.on( 'data', ( chunk: Buffer ) => onOutput( new Uint8Array( chunk ) ) );
-	child.on( 'close', onEnd );
+	child.on( 'close', () => {
+		closed = true;
+		onEnd();
+	} );
 	child.stdin.on( 'error', () => undefined );
-	return { write: ( data ) => void child.stdin.write( data ), close: () => child.stdin.end() };
+	return {
+		allEnded: () => closed,
+		stop: () => {
+			try {
+				process.kill( -child.pid!, 'SIGKILL' );
+			} catch {
+				// All have ended.
+			}
+		},
+		write: ( data: Uint8Array ) => void child.stdin.write( data ),
+		close: () => child.stdin.end(),
+	};
 };
+
+const session: StartShellSession = async ( script, io ) => startSh( script, io );
 
 const text = ( bytes: Uint8Array ) => new TextDecoder().decode( bytes );
 
@@ -72,6 +95,25 @@ describe.skipIf( process.platform === 'win32' )( 'a shell that stays on the serv
 		await expect( running ).rejects.toBeInstanceOf( ServerShellClosed );
 		await expect( shell.run( 'true' ) ).rejects.toBeInstanceOf( ServerShellClosed );
 	} );
+
+	it( 'leaves nothing running once a session has ended and its commands have too', async () => {
+		let server!: ReturnType< typeof startSh >;
+		const shell = await openServerShell(
+			async ( script, io ) => ( server = startSh( script, io, true ) )
+		);
+		const running = shell.run( 'sleep 0.3' );
+		shell.close();
+		await expect( running ).rejects.toBeInstanceOf( ServerShellClosed );
+
+		try {
+			await vi.waitFor( () => expect( server.allEnded() ).toBe( true ), {
+				timeout: 5000,
+				interval: 100,
+			} );
+		} finally {
+			server.stop();
+		}
+	}, 10_000 );
 
 	it( 'closes the session and fails commands when a reply header is garbled', async () => {
 		const encoder = new TextEncoder();

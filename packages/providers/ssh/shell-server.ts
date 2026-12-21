@@ -10,6 +10,7 @@
  * output, then the output. A lock file keeps two commands from writing at once, since some hosts,
  * such as WordPress.com, have no FIFO. `$STUDIO_SHELL` holds each running command's process id.
  * It first removes the folders of servers that a host killed, which couldn't remove their own.
+ * A command that outlives the server finds its folder gone, and ends without a reply.
  */
 export function shellServer( ready: string ): string {
 	return `find "\${TMPDIR:-/tmp}" -maxdepth 1 -name 'studio-ssh.*' -mmin +60 -exec rm -rf {} + 2>/dev/null
@@ -28,7 +29,10 @@ while IFS= read -r id && IFS= read -r script && IFS= read -r input; do
 		wait $!
 		code=$?
 		set -C
-		until { :; } 2>/dev/null > "$tmp/lock"; do sleep 0.02 2>/dev/null || sleep 1; done
+		until { :; } 2>/dev/null > "$tmp/lock"; do
+			[ -d "$tmp" ] || exit
+			sleep 0.02 2>/dev/null || sleep 1
+		done
 		printf '%s %s %s %s\\n' "$id" "$code" $(wc -c < "$tmp/$id.out") $(wc -c < "$tmp/$id.err")
 		cat "$tmp/$id.out" "$tmp/$id.err"
 		rm -f "$tmp/$id.sh" "$tmp/$id.in" "$tmp/$id.out" "$tmp/$id.err" "$tmp/$id.pid" "$tmp/lock"

@@ -91,7 +91,7 @@ describe( 'PanelSplitFrame', () => {
 		expect( document.body ).not.toHaveStyle( { cursor: 'col-resize' } );
 	} );
 
-	it( 'transitions only the drag that closes chat and disables interaction immediately', async () => {
+	it( 'settles a drag to close chat and disables interaction immediately', async () => {
 		const frame = ( hidden: boolean ) => (
 			<PanelSplitFrame
 				panelOpen
@@ -105,14 +105,58 @@ describe( 'PanelSplitFrame', () => {
 		const { rerender } = render( frame( false ) );
 		const root = getFrameRoot();
 		fireEvent.mouseDown( screen.getByRole( 'separator' ), { button: 0, clientX: 380 } );
-		expect( root ).not.toHaveAttribute( 'data-closing-chat' );
+		expect( root ).not.toHaveAttribute( 'data-panel-moving' );
 		fireEvent.mouseUp( document, { clientX: 285 } );
-		expect( root ).toHaveAttribute( 'data-closing-chat' );
+		expect( root ).toHaveAttribute( 'data-panel-moving' );
 		expect( screen.getByTestId( 'content' ).closest( '[inert]' ) ).not.toBeNull();
-		await waitFor( () => expect( root ).not.toHaveAttribute( 'data-closing-chat' ) );
-		rerender( frame( false ) );
-		rerender( frame( true ) );
-		expect( root ).not.toHaveAttribute( 'data-closing-chat' );
+		await waitFor( () => expect( root ).not.toHaveAttribute( 'data-panel-moving' ) );
+	} );
+
+	it.each( [
+		{ x: 320, property: '--chat-collapse', closed: 'chat' },
+		{ x: 680, property: '--panel-collapse', closed: 'panel' },
+	] )(
+		'yields as the divider is pulled toward $closed and settles on release',
+		async ( { x, property } ) => {
+			const onClose = vi.fn();
+			render(
+				<PanelSplitFrame
+					panelOpen
+					panel={ () => <aside /> }
+					onChatClose={ onClose }
+					onPanelClose={ onClose }
+				>
+					<span data-testid="content">Content</span>
+				</PanelSplitFrame>
+			);
+			const root = getFrameRoot();
+			fireEvent.mouseDown( screen.getByRole( 'separator' ), { button: 0, clientX: 380 } );
+			fireEvent.mouseMove( document, { clientX: x } );
+			await waitFor( () => expect( root.style.getPropertyValue( property ) ).toBe( '0.1' ) );
+			expect( root ).not.toHaveAttribute( 'data-panel-moving' );
+			fireEvent.mouseUp( document, { clientX: x } );
+			expect( onClose ).not.toHaveBeenCalled();
+			expect( root.style.getPropertyValue( property ) ).toBe( '0' );
+			expect( root ).toHaveAttribute( 'data-panel-moving' );
+		}
+	);
+
+	it( 'switches layouts immediately, including reversals and site changes', () => {
+		const frame = ( siteId: string | undefined, open: boolean ) => (
+			<PanelSplitFrame siteId={ siteId } panelOpen={ open } panel={ () => <aside /> }>
+				<span data-testid="content">Content</span>
+			</PanelSplitFrame>
+		);
+		const { rerender } = render( frame( undefined, false ) );
+		const root = getFrameRoot();
+		rerender( frame( 'one', true ) );
+		expect( root ).not.toHaveAttribute( 'data-panel-moving' );
+		rerender( frame( 'two', true ) );
+		expect( root ).not.toHaveAttribute( 'data-panel-moving' );
+		rerender( frame( 'one', false ) );
+		expect( root ).not.toHaveAttribute( 'data-panel-moving' );
+		rerender( frame( 'one', true ) );
+		expect( root ).not.toHaveAttribute( 'data-panel-moving' );
 	} );
 
 	describe( 'panel visibility', () => {

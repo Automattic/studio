@@ -21,6 +21,10 @@ export interface OpenBlueprintOptions {
 	cacheDirectory?: string;
 	// A preview needs only blueprint.json. Other files are unpacked when the Blueprint runs.
 	blueprintOnly?: boolean;
+	// The most bytes it downloads, and the most it unpacks from a bundle. No limit without it.
+	maxBytes?: number;
+	// Stops the download, such as `AbortSignal.timeout()`.
+	signal?: AbortSignal;
 }
 
 const CACHED_DOWNLOAD_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
@@ -131,14 +135,38 @@ async function saveCachedDownload( cachePath: string, contents: Buffer ): Promis
 	}
 }
 
-async function fetchUrl( url: string, cacheDirectory?: string ): Promise< Buffer > {
-	const response = await fetch( url );
+function tooLarge( maxBytes: number ): Error {
+	return new Error(
+		sprintf(
+			/* translators: %d: a size in megabytes */
+			__( 'This Blueprint is larger than %d MB.' ),
+			Math.round( maxBytes / 1024 / 1024 )
+		)
+	);
+}
+
+async function readBody( response: Response, maxBytes: number ): Promise< Buffer > {
+	const chunks: Uint8Array[] = [];
+	let size = 0;
+	for await ( const chunk of response.body ?? [] ) {
+		size += chunk.length;
+		if ( size > maxBytes ) throw tooLarge( maxBytes );
+		chunks.push( chunk );
+	}
+	return Buffer.concat( chunks );
+}
+
+async function fetchUrl(
+	url: string,
+	{ cacheDirectory, maxBytes = Infinity, signal }: OpenBlueprintOptions
+): Promise< Buffer > {
+	const response = await fetch( url, { signal } );
 	if ( ! response.ok ) {
 		throw new Error( sprintf( __( 'Failed to fetch Blueprint: HTTP %d' ), response.status ) );
 	}
 	const cachePath = getCachedDownloadPath( cacheDirectory, url, response.headers );
 	if ( ! cachePath ) {
-		return Buffer.from( await response.arrayBuffer() );
+		return readBody( response, maxBytes );
 	}
 	try {
 		const cached = await fs.promises.readFile( cachePath );
@@ -149,19 +177,16 @@ async function fetchUrl( url: string, cacheDirectory?: string ): Promise< Buffer
 	} catch {
 		// Not downloaded yet.
 	}
-	const contents = Buffer.from( await response.arrayBuffer() );
+	const contents = await readBody( response, maxBytes );
 	// The cache only saves time, so a failure to write it never fails the open.
 	await saveCachedDownload( cachePath, contents ).catch( () => {} );
 	return contents;
 }
 
-async function openUrl(
-	url: string,
-	{ cacheDirectory, blueprintOnly }: OpenBlueprintOptions
-): Promise< OpenedBlueprint > {
-	const contents = await fetchUrl( url, cacheDirectory );
+async function openUrl( url: string, options: OpenBlueprintOptions ): Promise< OpenedBlueprint > {
+	const contents = await fetchUrl( url, options );
 	if ( isZip( contents ) ) {
-		return openZip( contents, blueprintOnly );
+		return openZip( contents, options.blueprintOnly, options.maxBytes );
 	}
 	return inTempDir( async ( tempDir ) => {
 		const filePath = path.join( tempDir, 'blueprint.json' );
@@ -193,9 +218,13 @@ async function openFile( filePath: string ): Promise< OpenedBlueprint > {
 	return { blueprint: parseBlueprint( contents ), path: filePath, ...noCleanup };
 }
 
-function openZip( source: string | Buffer, blueprintOnly = false ): Promise< OpenedBlueprint > {
+function openZip(
+	source: string | Buffer,
+	blueprintOnly = false,
+	maxBytes = Infinity
+): Promise< OpenedBlueprint > {
 	return inTempDir( async ( tempDir ) => {
-		await extractZip( source, tempDir, blueprintOnly ).catch( () => {
+		await extractZip( source, tempDir, blueprintOnly, maxBytes ).catch( () => {
 			throw new Error( __( 'This ZIP could not be read. Check that it is a valid zip file.' ) );
 		} );
 		const opened = await openFile( await findBlueprintInBundle( tempDir ) );
@@ -275,7 +304,8 @@ interface ZipEntry extends yauzl.Entry {
 async function extractZip(
 	source: string | Buffer,
 	directory: string,
-	blueprintOnly: boolean
+	blueprintOnly: boolean,
+	maxBytes: number
 ): Promise< void > {
 	const options = { lazyEntries: true };
 	const zip =
@@ -286,6 +316,7 @@ async function extractZip(
 					options
 			  );
 	const openReadStream = promisify( zip.openReadStream.bind( zip ) );
+	let unpacked = 0;
 	await new Promise< void >( ( resolve, reject ) => {
 		zip.on( 'error', reject );
 		zip.on( 'end', resolve );
@@ -300,6 +331,12 @@ async function extractZip(
 			}
 			if ( blueprintOnly && ! isBlueprintEntry( entry.fileName ) ) {
 				zip.readEntry();
+				return;
+			}
+			// yauzl checks that each entry's data matches the size it declares.
+			unpacked += entry.uncompressedSize;
+			if ( unpacked > maxBytes ) {
+				reject( tooLarge( maxBytes ) );
 				return;
 			}
 			const target = path.join( directory, entry.fileName );

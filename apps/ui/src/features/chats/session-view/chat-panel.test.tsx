@@ -42,7 +42,6 @@ async function setupChat( {
 	entries = [],
 	firstPrompt = 'Hello',
 	running = false,
-	annotatePreview = true,
 	wpcomModels,
 }: {
 	provider?: 'wpcom' | 'anthropic';
@@ -55,7 +54,6 @@ async function setupChat( {
 	entries?: SessionEntry[];
 	firstPrompt?: string;
 	running?: boolean;
-	annotatePreview?: boolean;
 	// The WordPress.com tiers left turned on in Settings.
 	wpcomModels?: ( 'fast' | 'balanced' | 'strong' )[];
 } = {} ) {
@@ -95,7 +93,7 @@ async function setupChat( {
 			],
 		},
 		{
-			capabilities: { annotatePreview, nativeFolderPicker: true, studioLogs: true },
+			capabilities: { nativeFolderPicker: true, studioLogs: true },
 			getAiSettings: async () => {
 				if ( settingsError ) {
 					throw new Error( 'Connections unavailable' );
@@ -173,14 +171,6 @@ describe( 'Composer site controls', () => {
 			);
 		}
 	);
-
-	it( 'omits preview annotation when the connector cannot annotate the site', async () => {
-		const { connector, input } = await setupChat( { running: true, annotatePreview: false } );
-		setComposerText( input, '/annotate' );
-		expect( screen.queryByRole( 'option', { name: 'Annotate' } ) ).not.toBeInTheDocument();
-		expect( getSiteAnnotations( SITE_ID ).active ).toBe( false );
-		expect( connector.continueSession ).not.toHaveBeenCalled();
-	} );
 
 	it.each( [ 'menu', 'slash' ] )(
 		'enables preview annotations through %s without sending the draft',

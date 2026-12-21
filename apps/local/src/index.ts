@@ -174,7 +174,7 @@ import {
 	writeUserPreferences,
 } from '@studio/common/lib/user-settings/user-preferences';
 import { prefetchBlueprintPackages } from '@studio/common/sites/blueprint-prefetch';
-import { connectLiveSite } from '@studio/common/sites/live-connection';
+import { connectLiveSite, signInLivePreview } from '@studio/common/sites/live-connection';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { buildSiteCreateArgs, type SiteCreateOptions } from '@studio/common/sites/create';
 import { buildSiteSetArgs, getSiteEditOptions } from '@studio/common/sites/edit';
@@ -1632,6 +1632,24 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
+	// Signs the preview in to a live site, for the app at `origin`, which frames it.
+	api.post(
+		'/live-sites/sign-in-preview',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const { remoteSite, origin }: { remoteSite?: unknown; origin?: unknown } = req.body ?? {};
+			if ( typeof remoteSite !== 'string' || ! remoteSite.includes( ':' ) ) {
+				res.status( 400 ).json( { error: 'A remote site is required' } );
+				return;
+			}
+			if ( typeof origin !== 'string' ) {
+				res.status( 400 ).json( { error: 'An origin is required' } );
+				return;
+			}
+			const url = await signInLivePreview( execute, remoteSite, origin );
+			res.json( { url } );
+		} )
+	);
+
 	// Starts downloading the plugins and themes a Blueprint installs; answers before they are in.
 	api.post( '/blueprints/prefetch', ( req: Request, res: Response ) => {
 		const blueprint: unknown = req.body?.blueprint;
@@ -3006,9 +3024,16 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	} );
 
 	api.post( '/runs/:runId/answer', ( req: Request, res: Response ) => {
-		const { answers } = req.body as { answers?: Record< string, string > };
-		runManager.answerAgentRun( req.params.runId, answers ?? {} );
-		res.sendStatus( 204 );
+		const { answers, questionRequestId } = req.body as {
+			answers?: Record< string, string >;
+			questionRequestId?: string;
+		};
+		try {
+			runManager.answerAgentRun( req.params.runId, answers ?? {}, questionRequestId );
+			res.sendStatus( 204 );
+		} catch ( error ) {
+			res.status( 409 ).json( { error: ( error as Error ).message } );
+		}
 	} );
 
 	app.use( '/api', api );

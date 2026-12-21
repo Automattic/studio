@@ -39,8 +39,19 @@ export async function captureDesignSelection(
 			},
 		} );
 	}
+	return toSelectionImage( canvas, selection, scale, photo );
+}
+
+// The captured area as a chat image, with the selection's drawing stroked over it.
+export function toSelectionImage(
+	canvas: HTMLCanvasElement,
+	selection: InspectorSelection,
+	scale: number,
+	photo = false
+) {
+	const { left, top } = selection.target.documentRect;
 	const ctx = canvas.getContext( '2d' );
-	if ( ! ctx ) throw new Error( 'Design capture is unavailable' );
+	if ( ! ctx ) throw new Error( 'Capture is unavailable' );
 	if ( selection.drawing ) {
 		const { pathData } = createDrawingGeometry();
 		ctx.scale( scale, scale );

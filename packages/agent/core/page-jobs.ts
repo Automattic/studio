@@ -6,6 +6,18 @@ import { platform } from '@studio/agent/core/platform';
 import { auditSeo } from '@studio/agent/core/seo-audit';
 import { captureScreenshotBuffer } from '@studio/agent/core/tools/screenshot-helpers';
 
+/*
+ * A service that runs the jobs for an agent whose browser is elsewhere builds this module from
+ * source, with what else it needs to run them: WordPress Studio Cloud's edge Worker, in the
+ * studio-cloud repository. What it imports is `@public`, so knip keeps it.
+ */
+/** @public */
+export { createPageBrowser, type PageBrowser } from '@studio/agent/core/pages';
+/** @public */
+export { setPlatform } from '@studio/agent/core/platform';
+/** @public */
+export { posixPath } from '@studio/agent/core/posix-path';
+
 // The work the tools do in a page, each as one call that opens its pages and returns data.
 const jobs = {
 	screenshot: captureScreenshotBuffer,
@@ -17,8 +29,8 @@ const jobs = {
 
 export type PageJobs = typeof jobs;
 
-// Runs a page job in this runtime's browser, for a runtime that has one.
-function runPageJob< Name extends keyof PageJobs >(
+/** @public Runs a page job in this runtime's browser, for a runtime that has one. */
+export function runPageJob< Name extends keyof PageJobs >(
 	name: Name,
 	args: Parameters< PageJobs[ Name ] >
 ): ReturnType< PageJobs[ Name ] > {

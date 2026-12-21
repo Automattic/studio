@@ -8,6 +8,10 @@ export const SENTRY_DSN =
 export const HOUR_MS = 1000 * 60 * 60;
 export const DAY_MS = HOUR_MS * 24;
 
+// Chat and preview share the workspace only when both panes fit.
+export const PANEL_MIN_WIDTH = 360;
+export const PANEL_SPLIT_MIN_WIDTH = 2 * PANEL_MIN_WIDTH;
+
 // Match the 16:10 frame used by site thumbnails.
 export const SITE_THUMBNAIL_VIEWPORT = { width: 1040, height: 650 } as const;
 

@@ -2,6 +2,7 @@ import { loadDesignFrame } from '@/test/design-frame';
 import { composerText, setComposerText } from '@/test/composer-input';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
 import { setCommandPaletteOpen } from '@/data/use-command-palette';
 import {
 	changeAnnotation,
@@ -57,33 +58,37 @@ async function newBrowserTab() {
 	expect( screen.getByRole( 'textbox', { name: 'Address' } ) ).not.toHaveFocus();
 }
 
+function setupToolLink() {
+	const connector = createFakeConnector( {
+		sites: [ makeSite( { id: 'one', name: 'First', running: true } ) ],
+		sessions: [
+			{
+				summary: makeSession( { id: 'chat', ownerSiteId: 'one' } ),
+				entries: [
+					{
+						id: 'reply',
+						type: 'message',
+						message: {
+							role: 'assistant',
+							content: [
+								{
+									type: 'text',
+									text: 'Updated the [design system](studio:design-system) with warmer colors.',
+								},
+							],
+						},
+					} as SessionEntry,
+				],
+			},
+		],
+	} );
+	return { ...renderApp( { connector, path: '/sessions/chat' } ), connector };
+}
+
 it.each( [ true, false ] )(
 	'opens a chat tool link in a new tab (panel open: %s)',
 	async ( open ) => {
-		const connector = createFakeConnector( {
-			sites: [ makeSite( { id: 'one', name: 'First', running: true } ) ],
-			sessions: [
-				{
-					summary: makeSession( { id: 'chat', ownerSiteId: 'one' } ),
-					entries: [
-						{
-							id: 'reply',
-							type: 'message',
-							message: {
-								role: 'assistant',
-								content: [
-									{
-										type: 'text',
-										text: 'Updated the [design system](studio:design-system) with warmer colors.',
-									},
-								],
-							},
-						} as SessionEntry,
-					],
-				},
-			],
-		} );
-		const { user } = renderApp( { connector, path: '/sessions/chat' } );
+		const { user, connector } = setupToolLink();
 		await screen.findByRole( 'button', { name: 'Open Design System' } );
 		if ( screen.queryByRole( 'button', { name: 'Show panel' } ) )
 			await user.click( screen.getByRole( 'button', { name: 'Show panel' } ) );
@@ -1149,7 +1154,6 @@ it( 'selects an existing project tab when reviewing a note on its page', async (
 		sites: [ makeSite( { id: 'one', name: 'First', running: true } ) ],
 		user: TEST_USER,
 	} );
-	connector.capabilities.annotatePreview = true;
 	renderApp( { connector, path: '/sites/one/new' } );
 	await screen.findByRole( 'button', { name: 'Site menu' } );
 	if ( screen.queryByRole( 'button', { name: 'Show panel' } ) )
@@ -1303,4 +1307,122 @@ it( 'opens a preview link in a background tab and ignores messages from other or
 	expect( screen.getByRole( 'textbox', { name: 'Address' } ) ).toHaveValue(
 		`${ origin }/about/?from=preview#team`
 	);
+} );
+
+function mockWorkspaceWidth( narrow = true ) {
+	const matchMedia = window.matchMedia.bind( window );
+	const media = Object.assign( new EventTarget(), {
+		media: NARROW_WORKSPACE_QUERY,
+		matches: narrow,
+		onchange: null,
+		addListener: () => {},
+		removeListener: () => {},
+	} );
+	vi.spyOn( window, 'matchMedia' ).mockImplementation( ( query ) =>
+		query === media.media ? ( media as MediaQueryList ) : matchMedia( query )
+	);
+	return ( matches: boolean ) =>
+		act( () => {
+			media.matches = matches;
+			media.dispatchEvent( new Event( 'change' ) );
+		} );
+}
+
+it( 'uses one preview history across tools and chat on mobile', async () => {
+	const resize = mockWorkspaceWidth();
+	const { user, connector } = await setup();
+	const address = () => screen.getByRole< HTMLInputElement >( 'textbox', { name: 'Address' } );
+	const step = ( name: string ) =>
+		user.click(
+			within( screen.getByRole( 'toolbar', { name: 'Preview browser controls' } ) ).getByRole(
+				'button',
+				{ name }
+			)
+		);
+	const tool = async ( name: string ) => {
+		await user.click( screen.getByRole( 'button', { name: 'Site menu' } ) );
+		if ( name !== 'Open Admin' )
+			await user.click( await screen.findByRole( 'menuitem', { name: 'Tools' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name } ) );
+	};
+	await user.clear( address() );
+	await user.type( address(), '/about/{Enter}' );
+	const about = 'http://localhost:9010/about/';
+	expect( address() ).toHaveValue( about );
+	await tool( 'Email log' );
+	expect( address() ).toHaveValue( 'Email log' );
+	await user.click( screen.getByRole( 'tab', { name: 'Chat' } ) );
+	await user.click( screen.getByRole( 'tab', { name: 'Preview' } ) );
+	expect( address() ).toHaveValue( 'Email log' );
+	await step( 'Back' );
+	expect( address() ).toHaveValue( about );
+	await step( 'Forward' );
+	expect( address() ).toHaveValue( 'Email log' );
+	await step( 'Back' );
+	await tool( 'Database' );
+	expect( screen.getByRole( 'button', { name: 'Forward', hidden: true } ) ).toHaveAttribute(
+		'aria-disabled',
+		'true'
+	);
+	expect( address().value ).toContain( '/phpmyadmin/' );
+	await tool( 'Open Admin' );
+	expect( connector.openSiteUrl ).not.toHaveBeenCalled();
+	expect( address().value ).toContain( '/studio-auto-login' );
+	await step( 'Back' );
+	expect( address().value ).toContain( '/phpmyadmin/' );
+	await step( 'Back' );
+	expect( address() ).toHaveValue( about );
+	resize( false );
+	expect( screen.getAllByRole( 'tab' ) ).toHaveLength( 1 );
+} );
+
+it( 'reuses the selected desktop tab for preview links at phone width', async () => {
+	const resize = mockWorkspaceWidth( false );
+	await setup();
+	const first = activePreview( 'iframe' );
+	await newBrowserTab();
+	resize( true );
+	expect( screen.queryByRole( 'button', { name: 'New tab' } ) ).not.toBeInTheDocument();
+	expect( document.querySelector( '[data-preview-tabs]' ) ).toBeNull();
+	expect( fireEvent.keyDown( document, { key: 't', code: 'KeyT', metaKey: true } ) ).toBe( true );
+	const frame = activePreview( 'iframe' ) as HTMLIFrameElement;
+	const post = vi.spyOn( frame.contentWindow!, 'postMessage' );
+	fireEvent.load( frame );
+	const [ init ] = post.mock.calls.find(
+		( [ message ] ) => message.type === 'studio:preview-shortcuts:init'
+	)!;
+	const origin = new URL( frame.src ).origin;
+	const url = origin + '/contact/';
+	fireEvent(
+		window,
+		new MessageEvent( 'message', {
+			source: frame.contentWindow,
+			origin,
+			data: { type: 'studio:preview:open-link', navigationId: init.navigationId, url },
+		} )
+	);
+	expect( screen.getByRole( 'textbox', { name: 'Address' } ) ).toHaveValue( url );
+	resize( false );
+	const tabs = screen.getAllByRole( 'tab' );
+	expect( tabs ).toHaveLength( 2 );
+	expect( tabs[ 1 ] ).toHaveAttribute( 'aria-selected', 'true' );
+	expect( activePreview( 'iframe' ) ).toHaveAttribute( 'src', url );
+	fireEvent.click( tabs[ 0 ] );
+	expect( activePreview( 'iframe' ) ).toBe( first );
+} );
+
+it( 'opens a chat tool link in place and returns to the previous page on mobile', async () => {
+	const resize = mockWorkspaceWidth();
+	const { user } = setupToolLink();
+	const chat = await screen.findByRole( 'tab', { name: 'Chat' } );
+	await user.click( chat );
+	await user.click( await screen.findByRole( 'button', { name: 'Open Design System' } ) );
+	expect( screen.getByRole( 'tab', { name: 'Preview', selected: true } ) ).toBeVisible();
+	expect( screen.getByRole( 'textbox', { name: 'Address' } ) ).toHaveValue( 'Design System' );
+	await user.click( screen.getByRole( 'button', { name: 'Back' } ) );
+	expect( screen.getByRole( 'textbox', { name: 'Address' } ) ).toHaveValue(
+		'http://localhost:9010'
+	);
+	resize( false );
+	expect( screen.getAllByRole( 'tab' ) ).toHaveLength( 1 );
 } );

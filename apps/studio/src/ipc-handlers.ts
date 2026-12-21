@@ -240,6 +240,7 @@ export {
 	getSitePublishStatus,
 	cancelSyncOperation,
 	connectLiveSite,
+	signInLivePreview,
 	getSiteCreationVisibility,
 	getSiteVisibility,
 	setSiteVisibility,
@@ -540,9 +541,10 @@ export async function interruptAiAgentRun(
 export async function answerAiAgentQuestion(
 	_event: IpcMainInvokeEvent,
 	runId: string,
-	answers: Record< string, string >
+	answers: Record< string, string >,
+	questionRequestId?: string
 ): Promise< void > {
-	answerAgentRun( runId, answers );
+	answerAgentRun( runId, answers, questionRequestId );
 }
 
 export async function getGlobalSkills( _event: IpcMainInvokeEvent ): Promise< GlobalSkill[] > {

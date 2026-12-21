@@ -184,6 +184,8 @@ export function RemoteSitePicker< Item >( {
 		onQueryChange: ( query: string ) => void;
 		empty: ReactNode;
 		action?: ReactNode;
+		// A line under the search, about the list as a whole.
+		description?: ReactNode;
 		notice?: ReactNode;
 		loadingLabel?: string;
 	};
@@ -296,6 +298,7 @@ export function RemoteSitePicker< Item >( {
 					/>
 				) }
 			</div>
+			{ connect?.description }
 			{ showSearch && notice }
 			{ connect?.loadingLabel ? (
 				<div role="status" aria-label={ connect.loadingLabel }>

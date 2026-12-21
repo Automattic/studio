@@ -33,7 +33,7 @@ function Sample( { sample }: { sample: ChatSample } ) {
 				} }
 				isRunning={ !! sample.running && ! complete }
 				startedAt={ sample.running ? startedAt : null }
-				pendingQuestions={ new Set( complete ? [] : sample.pendingQuestions ) }
+				pendingQuestions={ new Set( sample.pendingQuestions ) }
 				pendingAnswers={ answers }
 				onAnswerQuestion={ ( question, label ) =>
 					setAnswers( ( current ) => ( { ...current, [ question ]: label } ) )

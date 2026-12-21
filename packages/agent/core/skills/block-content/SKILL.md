@@ -53,16 +53,16 @@ WordPress supplies horizontal padding in exactly one place: the root gutter (`st
 - Whenever a block paints its own box, give it horizontal padding through its spacing setting — `"style":{"spacing":{"padding":{"left":"var:preset|spacing|40","right":"var:preset|spacing|40"}}}` — or, for a registered block style variation, in its rule in `style.css` — `.is-style-card { padding: 1.5rem; }`.
 - Give a non-constrained full-width section the same gutter as the rest of the page: place its text inside a constrained inner group, which keeps the gutter when it sits directly in a full-width `default` group, or set its left and right padding to `var(--wp--style--root--padding-left)` in its spacing setting.
 
-### Shrink-Wrapped Labels (Eyebrows, Badges, Pills)
+### Shrink-Wrapped Badges and Tags
 
 Constrained layouts keep children in the content column with `max-width` plus `margin-left/right: auto !important`. Auto margins only work on block-level boxes, so setting `display: inline-block` (or any `inline-*` value) on a block's wrapper class detaches it from the content column — it aligns to the edge of the full-width section instead. `width: fit-content` fails differently: the auto margins always center it, so it cannot sit left or right within the column.
 
-Never change the `display` of a block wrapper inside a constrained layout. To make a label hug its text — an eyebrow, badge, tag, or pill — wrap it in a flex row group and let flex do the shrink-wrapping. Give the label its look through the paragraph's own settings — background and text color, padding, border radius, and border width and color for an outlined pill — so it stays editable in the sidebar, with no class or CSS:
+Never change the `display` of a block wrapper inside a constrained layout. To make a badge or tag hug its text — a price, a "Sold out" mark, a category on a card — wrap it in a flex row group and let flex do the shrink-wrapping. Give the label its look through the paragraph's own settings — background and text color, padding, border radius, and border width and color for an outlined pill — so it stays editable in the sidebar, with no class or CSS:
 
 ```html
 <!-- wp:group {"layout":{"type":"flex"}} -->
-<div class="wp-block-group"><!-- wp:paragraph {"style":{"spacing":{"padding":{"top":"var:preset|spacing|20","bottom":"var:preset|spacing|20","left":"var:preset|spacing|30","right":"var:preset|spacing|30"}},"border":{"radius":"999px"},"typography":{"textTransform":"uppercase","letterSpacing":"0.08em"}},"backgroundColor":"accent-1","textColor":"contrast","fontSize":"small"} -->
-<p class="has-contrast-color has-accent-1-background-color has-text-color has-background has-small-font-size" style="border-radius:999px;padding-top:var(--wp--preset--spacing--20);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--20);padding-left:var(--wp--preset--spacing--30);letter-spacing:0.08em;text-transform:uppercase">New for 2026</p>
+<div class="wp-block-group"><!-- wp:paragraph {"style":{"spacing":{"padding":{"top":"var:preset|spacing|20","bottom":"var:preset|spacing|20","left":"var:preset|spacing|30","right":"var:preset|spacing|30"}},"border":{"radius":"999px"}},"backgroundColor":"accent-1","textColor":"contrast","fontSize":"small"} -->
+<p class="has-contrast-color has-accent-1-background-color has-text-color has-background has-small-font-size" style="border-radius:999px;padding-top:var(--wp--preset--spacing--20);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--20);padding-left:var(--wp--preset--spacing--30)">Gluten free</p>
 <!-- /wp:paragraph --></div>
 <!-- /wp:group -->
 ```
@@ -71,7 +71,7 @@ A shadow is `"shadow":"var:preset|shadow|natural"` in `style`, serialized as `bo
 
 ```css
 /* Wrong — never an inline-level display on a block wrapper class */
-.hero-eyebrow { display: inline-block; }
+.card-badge { display: inline-block; }
 ```
 
 This holds even when it looks harmless: inside a flex row an `inline-block` or `inline-flex` declaration changes nothing (flex items blockify), but it becomes a live alignment bug the moment the user moves the block out of the wrapper in the editor. If a label class already carries a `display` rule from an earlier pass, remove it when adding the wrapper.

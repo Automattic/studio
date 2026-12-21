@@ -3,6 +3,7 @@ import { isRTL } from '@wordpress/i18n';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
 	clampResizablePanelWidth,
+	getPanelCollapseProgress,
 	getResizablePanelMaxWidth,
 	getStoredResizablePanelWidth,
 	getViewportWidth,
@@ -48,8 +49,7 @@ export function useResizablePanel( { config, storageKey, onCollapse }: UseResiza
 		onStart: () => width,
 		onMove: ( start, deltaX ) => {
 			const delta = growsWithDeltaX ? deltaX : -deltaX;
-			const nextWidth = clampResizablePanelWidth( start + delta, config, getViewportWidth() );
-			setWidth( nextWidth );
+			setWidth( start + delta );
 			return start + delta;
 		},
 		onCommit: ( latest ) => {
@@ -102,6 +102,8 @@ export function useResizablePanel( { config, storageKey, onCollapse }: UseResiza
 
 	return {
 		width,
+		// The panel keeps its minimum layout width while its frame yields to the drag.
+		collapseProgress: isDragging ? getPanelCollapseProgress( preferredWidth, config.minWidth ) : 0,
 		viewportWidth,
 		minWidth: config.minWidth,
 		maxWidth,

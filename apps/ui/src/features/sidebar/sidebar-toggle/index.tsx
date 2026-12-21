@@ -4,7 +4,6 @@ import { __ } from '@wordpress/i18n';
 import { useContext } from 'react';
 import {
 	SidebarHeaderActionContext,
-	useSidebarCollapsed,
 	useSidebarOpen,
 	useSidebarHover,
 	useToggleSidebar,
@@ -39,16 +38,11 @@ function SidebarToggle() {
 }
 
 export function HeaderSidebarToggle() {
-	const collapsed = useSidebarCollapsed();
 	const action = useContext( SidebarHeaderActionContext );
 	return (
-		<span
-			className={ styles.headerSlot }
-			data-sidebar-header-slot
-			data-collapsed={ collapsed || undefined }
-		>
+		<span className={ styles.headerSlot } data-sidebar-header-slot>
 			<SidebarToggle />
-			{ collapsed ? action : null }
+			{ action }
 		</span>
 	);
 }

@@ -1,3 +1,4 @@
+import type { GalleryUpdate } from '../gallery-edit';
 import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 // Studio metadata rides as `studio.*` `customType` entries on top of pi's
 // `SessionEntry` schema. The renderer never imports pi at runtime — these
@@ -16,6 +17,7 @@ export type StudioCustomEntryType =
 	| 'studio.chat_artifact'
 	| 'studio.agent_question'
 	| 'studio.turn_closed'
+	| 'studio.gallery_undone'
 	| 'studio.session_context'
 	| 'studio.user_prompt'
 	| 'studio.message_edited'
@@ -54,9 +56,10 @@ interface StudioAgentQuestionData {
 
 type StudioTurnStatus = 'success' | 'error' | 'max_turns' | 'interrupted';
 
-interface StudioTurnClosedData {
+export interface StudioTurnClosedData {
 	status: StudioTurnStatus;
 	galleryImportFailed?: boolean;
+	galleryUpdate?: GalleryUpdate & { siteId: string };
 	// Raw error text for `status: 'error'` turns, so the transcript can
 	// render an in-flow failure marker after reload. Absent on older entries.
 	errorMessage?: string;
@@ -120,6 +123,7 @@ export interface StudioCustomEntryDataMap {
 	'studio.chat_artifact': StudioChatArtifactData;
 	'studio.agent_question': StudioAgentQuestionData;
 	'studio.turn_closed': StudioTurnClosedData;
+	'studio.gallery_undone': { id: string };
 	'studio.session_context': StudioSessionContextData;
 	'studio.user_prompt': StudioUserPromptData;
 	'studio.message_edited': StudioMessageEditedData;

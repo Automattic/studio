@@ -560,6 +560,7 @@ export interface Connector {
 	// is omitted, the session is a user chat with no owner site, unless it works on
 	// `remoteSite` directly.
 	createSession( siteId?: string, remoteSite?: RemoteSessionSite ): Promise< AiSessionSummary >;
+	undoGalleryEdit?( sessionId: string, id: string ): Promise< boolean >;
 	branchSession?( sessionId: string, entryId: string ): Promise< AiSessionSummary >;
 	// Absent where the backend can't keep queues: they then live only in memory.
 	getChatQueues?(): Promise< ChatQueue[] >;

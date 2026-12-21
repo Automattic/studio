@@ -17,6 +17,153 @@ import {
 } from '@/test/session-entries';
 import type { SessionEntry } from '@/data/core';
 
+const update = { count: 3, siteId: 'site', change: { id: 'edit', attachmentId: 7 } };
+const closed = {
+	...turnClosedEntry( 'success' ),
+	data: { status: 'success', galleryUpdate: update },
+} as SessionEntry;
+
+const destinations = [ 'Homepage', 'Lookbook', 'About' ].map( ( title ) => ( {
+	id: title,
+	title,
+	kind: 'page',
+	url: 'https://example.com/' + title.toLowerCase() + '/',
+	attachmentId: 7,
+} ) );
+
+function imageUpdate( targets = destinations, failed = false ) {
+	return {
+		...closed,
+		data: {
+			status: 'success',
+			galleryUpdate: { siteId: 'site', count: targets.length, destinations: targets, failed },
+		},
+	} as SessionEntry;
+}
+
+it( 'lists one link and one independent Undo per page in the turn trace', async () => {
+	const connector = createFakeConnector( {}, { undoGalleryEdit: async () => true } );
+	const entries = [ promptEntry( 'Edit this photo' ), imageUpdate() ];
+	const view = renderConversation( loadedSession( entries ), { connector } );
+	const expand = screen.getByRole( 'button', { name: 'Updated images on 3 pages' } );
+	expect( screen.queryByRole( 'link', { name: 'Lookbook' } ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'button', { name: /Worked/ } ) ).not.toBeInTheDocument();
+	fireEvent.click( expand );
+	const lookbook = screen.getByRole( 'link', { name: 'Lookbook' } );
+	expect( lookbook ).toHaveAttribute( 'href', 'https://example.com/lookbook/' );
+	fireEvent.click( lookbook );
+	expect( connector.openExternalUrl ).toHaveBeenCalledWith( 'https://example.com/lookbook/' );
+	const undo = screen.getByRole( 'button', { name: 'Undo image update on Lookbook' } );
+	undo.focus();
+	fireEvent.click( undo );
+	expect( await screen.findByText( 'Undone' ) ).toHaveFocus();
+	expect( connector.undoGalleryEdit ).toHaveBeenCalledWith( 'session-1', 'Lookbook' );
+	expect( expand ).toHaveAccessibleName( 'Updated images on 2 pages' );
+	expect( expand ).toHaveAttribute( 'aria-expanded', 'true' );
+	expect( screen.getAllByRole( 'button', { name: /Undo image update/ } ) ).toHaveLength( 2 );
+	view.unmount();
+	renderConversation(
+		loadedSession( [
+			...entries,
+			{ ...closed, customType: 'studio.gallery_undone', data: { id: 'Lookbook' } } as SessionEntry,
+		] ),
+		{ connector }
+	);
+	fireEvent.click( screen.getByRole( 'button', { name: 'Updated images on 2 pages' } ) );
+	expect(
+		screen.queryByRole( 'button', { name: 'Undo image update on Lookbook' } )
+	).not.toBeInTheDocument();
+	expect( screen.getByText( 'Undone' ) ).toBeVisible();
+	const undoHomepage = screen.getByRole( 'button', { name: 'Undo image update on Homepage' } );
+	undoHomepage.focus();
+	fireEvent.click( undoHomepage );
+	const about = screen.getByRole( 'link', { name: 'About' } );
+	about.focus();
+	await screen.findByRole( 'button', { name: 'Updated image on 1 page' } );
+	expect( about ).toHaveFocus();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Undo image update on About' } ) );
+	await screen.findByRole( 'button', { name: 'Image updates undone' } );
+	expect( screen.getAllByText( 'Undone' ) ).toHaveLength( 3 );
+} );
+
+it( 'keeps the other destinations available after a conflict and preserves ordinary tool calls', async () => {
+	const connector = createFakeConnector(
+		{},
+		{ undoGalleryEdit: async ( _session, id ) => id !== 'Homepage' }
+	);
+	const entries = [
+		promptEntry( 'Edit' ),
+		assistantToolCallEntry( 'Read' ),
+		toolResultEntry( 'ok' ),
+		imageUpdate( [ destinations[ 0 ], { ...destinations[ 1 ], kind: 'post' } ], true ),
+	];
+	renderConversation( loadedSession( entries ), { connector } );
+	expect( screen.getByText( 'Some uses of the image couldn’t be updated.' ) ).toBeVisible();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Updated images on 1 page and 1 post' } ) );
+	expect( screen.getByRole( 'button', { name: 'Read' } ) ).toBeVisible();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Undo image update on Homepage' } ) );
+	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( 'Couldn’t undo this edit.' );
+	expect( screen.getByRole( 'button', { name: 'Undo image update on Homepage' } ) ).toBeEnabled();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Undo image update on Lookbook' } ) );
+	await screen.findByRole( 'button', { name: 'Updated image on 1 page' } );
+	expect( screen.getByRole( 'button', { name: 'Undo image update on Homepage' } ) ).toBeEnabled();
+} );
+
+it( 'disables Undo during another run and never opens an unsafe URL from a saved chat', () => {
+	renderConversation(
+		loadedSession( [
+			imageUpdate( [
+				{ ...destinations[ 0 ], url: 'javascript:void(0)', title: '', kind: 'post' },
+			] ),
+			promptEntry( 'Next' ),
+		] ),
+		{ isRunning: true }
+	);
+	fireEvent.click( screen.getByRole( 'button', { name: 'Updated image on 1 post' } ) );
+	expect( screen.getByText( 'Untitled' ) ).toBeVisible();
+	expect( screen.queryByRole( 'link' ) ).not.toBeInTheDocument();
+	expect( screen.getByRole( 'button', { name: 'Undo image update on Untitled' } ) ).toBeDisabled();
+} );
+
+it( 'undoes only the recorded image edit and keeps the result after reloading', async () => {
+	const connector = createFakeConnector( {}, { undoGalleryEdit: async () => true } );
+	const view = renderConversation( loadedSession( [ closed ] ), { connector } );
+	expect( screen.getByRole( 'status' ) ).toHaveTextContent( 'Updated in 3 places.' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Undo' } ) );
+	await screen.findByText( 'Original image restored.' );
+	expect( connector.undoGalleryEdit ).toHaveBeenCalledWith( 'session-1', 'edit' );
+	expect( screen.queryByRole( 'button', { name: 'Undo' } ) ).not.toBeInTheDocument();
+	view.unmount();
+	renderConversation(
+		loadedSession( [
+			closed,
+			{ ...closed, customType: 'studio.gallery_undone', data: { id: 'edit' } } as SessionEntry,
+		] )
+	);
+	expect( screen.getByText( 'Original image restored.' ) ).toBeVisible();
+	expect( screen.queryByRole( 'button', { name: 'Undo' } ) ).not.toBeInTheDocument();
+} );
+
+it( 'does not report an undo when a later change prevents it', async () => {
+	renderConversation( loadedSession( [ closed ] ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Undo' } ) );
+	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( 'Couldn’t undo this edit.' );
+	expect( screen.getByRole( 'status' ) ).toHaveTextContent( 'Updated in 3 places.' );
+} );
+
+it( 'only shows a save confirmation when the edit has no site uses', () => {
+	renderConversation(
+		loadedSession( [
+			{
+				...closed,
+				data: { status: 'success', galleryUpdate: { count: 0, siteId: 'site' } },
+			} as SessionEntry,
+		] )
+	);
+	expect( screen.getByRole( 'status' ) ).toHaveTextContent( 'Saved to the Media Library.' );
+	expect( screen.queryByRole( 'button', { name: 'Undo' } ) ).not.toBeInTheDocument();
+} );
+
 it( 'shows image notes without a redundant label and keeps actual element references', () => {
 	const previewDataUrl = 'data:image/png;base64,eA==';
 	const image = ( id: string ) => ( {

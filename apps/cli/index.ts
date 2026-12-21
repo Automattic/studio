@@ -193,6 +193,20 @@ export async function main() {
 				registerAiSessionsDeleteCommand( sessionsYargs );
 				registerAiSessionsListCommand( sessionsYargs );
 				registerAiSessionsResumeCommand( sessionsYargs );
+				sessionsYargs.command( {
+					command: '_undo-image <sessionId> <changeId>',
+					describe: false,
+					builder: ( args ) =>
+						args
+							.positional( 'sessionId', { type: 'string', demandOption: true } )
+							.positional( 'changeId', { type: 'string', demandOption: true } ),
+					handler: async ( { sessionId, changeId } ) => {
+						const { undoSessionImage } = await import( 'cli/commands/ai/sessions/undo-image' );
+						const { Logger } = await import( 'cli/logger' );
+						const result = await undoSessionImage( sessionId, changeId );
+						new Logger< string >().reportResult( { restored: result } );
+					},
+				} );
 				sessionsYargs
 					.version( false )
 					.demandCommand( 1, __( 'You must provide a valid code sessions command' ) );

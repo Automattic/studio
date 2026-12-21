@@ -45,7 +45,7 @@ export async function requestSetAdminCredentials(
 	}
 
 	// Setting the credentials is idempotent, so retrying after a network error is safe.
-	// The site's server sometimes drops the first connections right after it starts.
+	// Some starts, mostly on Windows, fail here with a transient "fetch failed".
 	let response: Response;
 	for ( let attempt = 0; ; attempt++ ) {
 		try {

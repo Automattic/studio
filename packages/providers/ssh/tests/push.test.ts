@@ -163,7 +163,9 @@ describe.skipIf( process.platform === 'win32' )( 'pushing over SSH', () => {
 
 		expect( readFileSync( path.join( content, 'uploads/a.jpg' ), 'utf8' ) ).toBe( 'new a' );
 		expect( readFileSync( path.join( server.dir, 'imported.sql' ), 'utf8' ) ).toBe(
-			'INSERT INTO `studio_new_options` VALUES (1);\n'
+			"SET @STUDIO_TIME_ZONE=@@TIME_ZONE, TIME_ZONE='+00:00';\n" +
+				'INSERT INTO `studio_new_options` VALUES (1);\n' +
+				'SET TIME_ZONE=@STUDIO_TIME_ZONE;\n'
 		);
 	} );
 } );

@@ -152,6 +152,7 @@
 /* Anchors the scroll-to-latest button to the composer column, floating it
    above the composer without contributing to the measured composer height. */
 .scrollToLatestWrap {
+	--surface: var( --chat );
 	position: absolute;
 	bottom: calc( 100% + var( --space-2 ) );
 	inset-inline: 0;
@@ -161,11 +162,10 @@
 	-webkit-app-region: no-drag;
 }
 
-.galleryActivity {
+.galleryPrompt {
 	composes: floatingShadow from '@studio/ds/theme/recipes.module.css';
 	display: flex;
 	align-items: center;
-	gap: var( --space-1_5 );
 	padding-inline: var( --space-3 );
 	height: var( --control-size );
 	border-radius: var( --radius-full );

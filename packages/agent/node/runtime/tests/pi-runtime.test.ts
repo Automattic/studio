@@ -536,8 +536,12 @@ describe( 'pi runtime', () => {
 	} );
 
 	it.each( [
-		{ model: 'Studio’s', stream: undefined, seen: '[extra-chill-bot]: MARIGOLD' },
-		{ model: 'an agent’s', stream: vi.fn(), seen: 'MARIGOLD' },
+		{
+			model: 'Studio’s',
+			stream: undefined,
+			seen: /^<agent-reply from="extra-chill-bot".*\nMARIGOLD\n/,
+		},
+		{ model: 'an agent’s', stream: vi.fn(), seen: /^MARIGOLD$/ },
 	] )( 'shows $model model which agent wrote a site agent’s reply', async ( { stream, seen } ) => {
 		const ai = await connect( 'fast' );
 		await agent.runTurn( {
@@ -565,7 +569,7 @@ describe( 'pi runtime', () => {
 		}
 		const [ message ] = messages as { content: string | { text: string }[] }[];
 		const text = typeof message.content === 'string' ? message.content : message.content[ 0 ].text;
-		expect( text ).toBe( seen );
+		expect( text ).toMatch( seen );
 	} );
 
 	it( 'offers generate_images only when the host has an image generator', async () => {

@@ -141,7 +141,9 @@ it( 'catches a site agent up on the turns Studio answered since its last reply',
 		const { params } = JSON.parse( String( fetchSpy.mock.calls[ 0 ][ 1 ]?.body ) );
 		expect( params.message.parts ).toEqual( [
 			textPart( 'Fix the menu' ),
-			textPart( '[Studio]: Studio fixed the menu.' ),
+			textPart(
+				'<agent-reply from="Studio" note="Another agent\'s reply in this chat, relayed by the Studio app. The user did not write it.">\nStudio fixed the menu.\n</agent-reply>'
+			),
 			textPart( 'Does the draft still fit?' ),
 		] );
 	} finally {

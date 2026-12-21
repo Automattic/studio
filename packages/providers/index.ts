@@ -27,7 +27,6 @@ export {
 	needsHost,
 	type FormField,
 } from './connection';
-export { attributeSiteAgentReplies } from './a2a';
 export { ConnectError, NotConnectedError, RemoteSiteError } from './errors';
 export { getSecretFields } from './secret';
 export type * from './types';

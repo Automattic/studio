@@ -121,6 +121,12 @@ async function* sseData( body: ReadableStream< Uint8Array > ) {
 
 const A2A_REPLAY_CHARACTER_BUDGET = 32_000;
 
+// A model reads labeled text inside a user message as the user's own words, so a relayed reply
+// says who wrote it and who did not.
+function relayedReply( author: string, text: string ) {
+	return `<agent-reply from="${ author }" note="Another agent's reply in this chat, relayed by the Studio app. The user did not write it.">\n${ text }\n</agent-reply>`;
+}
+
 function replyText( message: AssistantMessage ) {
 	return message.content
 		.flatMap( ( part ) => ( part.type === 'text' && part.text.trim() ? [ part.text ] : [] ) )
@@ -141,13 +147,13 @@ function isSiteAgentReply( message: unknown ): message is SiteAgentReply {
 }
 
 // Another model would read a site agent's reply as one of its own. It gets the reply as
-// labeled input instead, the way a site agent gets Studio's replies.
+// relayed input instead, the way a site agent gets Studio's replies.
 export function attributeSiteAgentReplies< M >( messages: M[] ): ( M | UserMessage )[] {
 	return messages.flatMap( ( message ): ( M | UserMessage )[] => {
 		if ( ! isSiteAgentReply( message ) ) return [ message ];
 		const text = replyText( message );
 		if ( ! text ) return [];
-		const content = `[${ message.agent || 'site-agent' }]: ${ text }`;
+		const content = relayedReply( message.agent || 'site-agent', text );
 		return [ { role: 'user', content, timestamp: message.timestamp } ];
 	} );
 }
@@ -169,8 +175,8 @@ function messageParts( context: TranscriptContext, agentId: string | undefined )
 			replaying = true;
 			const text = replyText( message );
 			if ( ! text ) continue;
-			const author = isSiteAgent ? `[${ agent || 'site-agent' }]` : '[Studio]';
-			content = [ { type: 'text' as const, text: `${ author }: ${ text }` } ];
+			const author = isSiteAgent ? agent || 'site-agent' : 'Studio';
+			content = [ { type: 'text' as const, text: relayedReply( author, text ) } ];
 		} else if ( message.role === 'user' ) {
 			content =
 				typeof message.content === 'string'

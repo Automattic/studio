@@ -1,4 +1,11 @@
-import { Menu, Popover, ResizeHandle, ResizeOverlay, useHasOpenDialog } from '@studio/ds';
+import {
+	Menu,
+	Popover,
+	ResizeHandle,
+	ResizeOverlay,
+	StudioIcon,
+	useHasOpenDialog,
+} from '@studio/ds';
 import { useMediaQuery, useScrollFade } from '@studio/ds/hooks';
 import { useResizeSettling } from '@/data/use-resize-settling';
 import { __, isRTL } from '@wordpress/i18n';
@@ -398,7 +405,10 @@ export function SidebarLayout( {
 								}
 							>
 								{ hosted && ( ! showSidebar || docked ) && (
-									<span className={ styles.brand }>WordPress Studio</span>
+									<span className={ styles.brand }>
+										{ ! showSidebar && <StudioIcon className={ styles.brandIcon } /> }
+										WordPress Studio
+									</span>
 								) }
 								{ ! hosted && ! docked && ! hasOpenDialog && (
 									<div

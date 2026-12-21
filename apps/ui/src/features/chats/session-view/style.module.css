@@ -262,6 +262,32 @@
 .start {
 	flex: 1;
 	min-height: 0;
+	display: grid;
+	overflow: auto;
+}
+
+.start .root,
+.poweredBy {
+	grid-area: 1 / 1;
+}
+
+.start .root[data-centered] {
+	min-height: calc( var( --composer-height ) + 2 * var( --space-16 ) );
+}
+
+.poweredBy {
+	position: relative;
+	place-self: end center;
+	margin-block-end: max( var( --space-2 ), env( safe-area-inset-bottom ) );
+}
+
+.wordmark {
+	flex: none;
+	height: var( --space-4 );
+	aspect-ratio: 134 / 18;
+	background-color: currentColor;
+	mask: url( ./wordpress-com.svg ) center / contain no-repeat;
+	forced-color-adjust: preserve-parent-color;
 }
 
 .start .headerLayer {

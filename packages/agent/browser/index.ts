@@ -29,7 +29,7 @@ import type { AnyStudioAgentTool } from '@studio/agent/core/tools/define-tool';
 import type { AskUserHandler, ShowQuestionsHandler, SiteInfo } from '@studio/agent/core/types';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type { UserSkill } from '@studio/common/lib/user-skills';
-import type { AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/providers';
+import type { AgentClient, AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/providers';
 
 export { undoGalleryEdit } from '@studio/agent/core/gallery-references';
 
@@ -63,6 +63,8 @@ export interface BrowserAgentTurnConfig {
 	userInstructions?: string;
 	userSkills?: UserSkill[];
 	autoMode?: boolean;
+	// Where the user talks to Studio Code from (`@studio/agent/core/clients`).
+	client?: AgentClient;
 	onAskUser?: AskUserHandler;
 	onShowQuestions?: ShowQuestionsHandler;
 	onEvent( event: BrowserAgentEvent ): void;
@@ -241,6 +243,7 @@ async function runTurn(
 	const systemPrompt = buildSystemPrompt( {
 		userInstructions: config.userInstructions,
 		tools: tools.map( ( tool ) => ( { name: tool.name, promptSnippet: tool.promptSnippet } ) ),
+		client: config.client,
 	} );
 
 	const history = historyFromEntries( config.entries );

@@ -1,5 +1,6 @@
 import './platform';
 import { createBrowserAgent, undoGalleryEdit } from '@studio/agent/browser';
+import { APP_CLIENT } from '@studio/agent/core/clients';
 import { pendingGalleryChange } from '@studio/agent/protocol/gallery-edit';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import { collectQuestionAnswers } from '@studio/agent/protocol/agent-events';
@@ -385,12 +386,13 @@ export class LiveAgentRuns {
 				ai: siteAgent
 					? createSiteAgentConnection(
 							{ token: signIn.token, blogId: Number( parseRemoteSite( remoteSite! ).identifier ) },
-							{ agentId: siteAgent.agentId, sessionId, model: siteAgent.model }
+							{ agentId: siteAgent.agentId, sessionId, model: siteAgent.model, client: APP_CLIENT }
 					  )
 					: await wpcomAi.model( signIn, model, { sessionId } ),
 				thinking: resolveSessionThinking( chat.entries, model ),
 				activeSite,
 				userInstructions: settings.instructions,
+				client: APP_CLIENT,
 				userSkills,
 				autoMode: settings.autoMode,
 				onAskUser: ( questions ) => this.askUser( run, questions ),

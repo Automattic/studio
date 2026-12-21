@@ -1,7 +1,7 @@
 import { createAssistantMessageEventStream } from '@earendil-works/pi-ai/utils/event-stream';
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
-import type { AiConnection } from '../types';
+import type { AgentClient, AiConnection } from '../types';
 import type { AssistantMessage, TextContent, TranscriptContext } from '@earendil-works/pi-ai';
 
 export { readAgentIcon } from './icon';
@@ -150,12 +150,17 @@ interface EndpointOptions extends Pick< RequestInit, 'redirect' > {
 	refreshHeaders?: ( signal?: AbortSignal ) => Promise< HeadersInit >;
 }
 
-type ConnectionOptions = { contextId: string; model?: string } & (
+type ConnectionOptions = { contextId: string; model?: string; client?: AgentClient } & (
 	| EndpointOptions
 	| { resolve: ( signal?: AbortSignal ) => Promise< EndpointOptions > }
 );
 
 const PROVIDER = 'a2a';
+
+// Agents API's A2A client context extension: tells the site's agent which app the user is
+// writing from (the connection's `client`), so it can say where it's replying.
+const CLIENT_CONTEXT_EXTENSION =
+	'https://github.com/Automattic/agents-api/blob/main/docs/external-clients.md#a2a-client-context-v1';
 
 export function createA2AConnection( connection: ConnectionOptions ): AiConnection {
 	return {
@@ -255,6 +260,9 @@ async function runTurn(
 		const send = () => {
 			const headers = requestHeaders( requestAuth, accept );
 			headers.set( 'Content-Type', 'application/json' );
+			if ( connection.client ) {
+				headers.set( 'A2A-Extensions', CLIENT_CONTEXT_EXTENSION );
+			}
 			return fetch( endpoint.endpoint, {
 				method: 'POST',
 				headers,
@@ -339,6 +347,10 @@ async function runTurn(
 				messageId: crypto.randomUUID(),
 				contextId: connection.contextId,
 				parts: messageParts( context ),
+				...( connection.client && {
+					extensions: [ CLIENT_CONTEXT_EXTENSION ],
+					metadata: { [ CLIENT_CONTEXT_EXTENSION ]: { client: connection.client } },
+				} ),
 			},
 			...( connection.model && { metadata: { model: connection.model } } ),
 		},

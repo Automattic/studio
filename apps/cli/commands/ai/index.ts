@@ -19,6 +19,7 @@ import {
 	branchSession,
 	holdAiSession,
 } from '@studio/agent/node/sessions/manage';
+import { CLI_CLIENT } from '@studio/agent/core/clients';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import {
@@ -66,6 +67,7 @@ import {
 	getProvider,
 	servesAiModel,
 	toStoredProviderId,
+	type AgentClient,
 	type AiModelId,
 	type AiProviderId,
 	type ProviderId,
@@ -203,6 +205,8 @@ export async function runCommand( options: {
 	resumeSession?: LoadedAiSession;
 	resumeSessionId?: string;
 	showLegacyCommandNotice?: boolean;
+	// The app the user writes from, as its host declared it; the terminal otherwise.
+	client?: AgentClient;
 	activeSite?: {
 		id?: string;
 		name: string;
@@ -213,6 +217,7 @@ export async function runCommand( options: {
 } ): Promise< void > {
 	const ui = options.adapter;
 	const isJsonMode = ui instanceof JsonAdapter;
+	const client = options.client ?? CLI_CLIENT;
 	const host: StudioAgentHost = {
 		...cliAgentHost,
 		// Persist images next to the session file (`<session>.screenshots/`)
@@ -670,6 +675,7 @@ export async function runCommand( options: {
 						agentId: siteAgent.agentId,
 						sessionId,
 						model: siteAgent.model,
+						client,
 				  } )
 				: await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );
 
@@ -789,6 +795,7 @@ export async function runCommand( options: {
 			thinking,
 			session: sm,
 			activeSite: site,
+			client,
 			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
 			// A Studio app shows the questions in the chat and sends the answer as the next message.
 			onShowQuestions:

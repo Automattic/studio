@@ -5,7 +5,7 @@ import { createA2AConnection, readAgentCard } from '../a2a';
 import { RemoteSiteError } from '../errors';
 import { inSite, shellQuote, uploadWpCli, withSsh, wpJson, type SshConnection } from './shell';
 import type { SshSite } from './descriptor';
-import type { AiConnection } from '../types';
+import type { AiConnection, SiteAgentOptions } from '../types';
 
 interface SshAgentHost {
 	findSite( id: string ): Promise< SshSite | undefined >;
@@ -96,12 +96,13 @@ async function createPassword(
 
 export function connectAgent(
 	id: string,
-	{ agentId, sessionId, model }: { agentId: string; sessionId: string; model?: string },
+	{ agentId, sessionId, model, client }: SiteAgentOptions,
 	connection: ( site: SshSite ) => SshConnection
 ): AiConnection {
 	return createA2AConnection( {
 		contextId: sessionId,
 		model,
+		client,
 		async resolve( signal ) {
 			const runtime = host;
 			const site = await runtime?.findSite( id );

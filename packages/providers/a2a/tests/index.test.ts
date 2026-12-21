@@ -7,6 +7,9 @@ import { createA2AConnection, readAgentCard } from '..';
 import type { AssistantMessage, UserMessage } from '@earendil-works/pi-ai';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
+const clientContext =
+	'https://github.com/Automattic/agents-api/blob/main/docs/external-clients.md#a2a-client-context-v1';
+
 async function withServer(
 	handle: ( request: IncomingMessage, response: ServerResponse ) => void | Promise< void >,
 	test: ( origin: string ) => Promise< void >
@@ -76,7 +79,7 @@ const previousReply: AssistantMessage = {
 };
 
 describe( 'createA2AConnection', () => {
-	it( 'sends the prompt followed by turn context, when present', async () => {
+	it( 'sends the prompt followed by turn context, when present, and no client unless given', async () => {
 		const prompt = {
 			role: 'user',
 			content: 'What did I ask last time?',
@@ -93,7 +96,12 @@ describe( 'createA2AConnection', () => {
 				let raw = '';
 				request.setEncoding( 'utf8' );
 				for await ( const chunk of request ) raw += chunk;
-				receivedParts.push( JSON.parse( raw ).params.message.parts );
+				const { parts, extensions } = JSON.parse( raw ).params.message;
+				receivedParts.push( parts );
+				expect( [ extensions, request.headers[ 'a2a-extensions' ] ] ).toEqual( [
+					undefined,
+					undefined,
+				] );
 				response.writeHead( 200, { 'Content-Type': 'text/event-stream' } );
 				response.end( `data: ${ JSON.stringify( final( 'completed', 'Done' ) ) }\n\n` );
 			},
@@ -162,7 +170,12 @@ describe( 'createA2AConnection', () => {
 			error: 'Agent unavailable',
 		},
 	] )( '$name', async ( { frames, polls = [], text, error, deltas } ) => {
-		const requests: { accept?: string; authorization?: string; body: unknown }[] = [];
+		const requests: {
+			accept?: string;
+			authorization?: string;
+			extensions?: string;
+			body: unknown;
+		}[] = [];
 		await withServer(
 			async ( request, response ) => {
 				let raw = '';
@@ -172,6 +185,7 @@ describe( 'createA2AConnection', () => {
 				requests.push( {
 					accept: request.headers.accept,
 					authorization: request.headers.authorization,
+					extensions: request.headers[ 'a2a-extensions' ] as string | undefined,
 					body,
 				} );
 				if ( body.method === 'message/stream' ) {
@@ -199,6 +213,7 @@ describe( 'createA2AConnection', () => {
 					headers,
 					contextId: 'studio-chat-1',
 					model: 'chosen-model',
+					client: { name: 'acme-desk', label: 'Acme Desk' },
 				} );
 				const stream = connection.stream!(
 					connection.model,
@@ -232,6 +247,7 @@ describe( 'createA2AConnection', () => {
 			{
 				accept: 'text/event-stream',
 				authorization: headers.Authorization,
+				extensions: clientContext,
 				body: {
 					jsonrpc: '2.0',
 					id: expect.any( String ),
@@ -246,6 +262,10 @@ describe( 'createA2AConnection', () => {
 								textPart( 'Look at this' ),
 								{ kind: 'file', file: { mimeType: 'image/png', bytes: 'AQID' } },
 							],
+							extensions: [ clientContext ],
+							metadata: {
+								[ clientContext ]: { client: { name: 'acme-desk', label: 'Acme Desk' } },
+							},
 						},
 						metadata: { model: 'chosen-model' },
 					},
@@ -254,6 +274,7 @@ describe( 'createA2AConnection', () => {
 			...polls.map( () => ( {
 				accept: 'application/json',
 				authorization: headers.Authorization,
+				extensions: clientContext,
 				body: {
 					jsonrpc: '2.0',
 					id: expect.any( String ),

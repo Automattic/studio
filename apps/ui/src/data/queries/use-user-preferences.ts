@@ -113,7 +113,6 @@ export function useSaveUserPreferences( mutationKey?: MutationKey ) {
 				'studioCliInstalled' in partial ||
 				'hideFrontendAdminBar' in partial ||
 				'sidebarSectionChange' in partial ||
-				'sidebarLiveSectionChange' in partial ||
 				'pinnedModelChange' in partial ||
 				'pinnedEffortChange' in partial ||
 				'sidebarSiteNameChange' in partial ||
@@ -163,7 +162,6 @@ export function useSaveUserPreferences( mutationKey?: MutationKey ) {
 			if (
 				'hideFrontendAdminBar' in partial ||
 				'sidebarSectionChange' in partial ||
-				'sidebarLiveSectionChange' in partial ||
 				'pinnedModelChange' in partial ||
 				'pinnedEffortChange' in partial ||
 				'sidebarSiteNameChange' in partial ||

@@ -61,6 +61,7 @@ export function useSidebarPreferences() {
 	};
 
 	return {
+		saveForForm: ( patch: SidebarPreferences ) => mutateAsync( patch ),
 		saveAsync,
 		moveSitesToSection: ( siteIds: string[], sectionId?: string ) =>
 			save( { sidebarSectionChange: { type: 'moveSites', siteIds, sectionId } } ),

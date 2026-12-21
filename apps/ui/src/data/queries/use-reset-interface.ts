@@ -5,14 +5,12 @@ import {
 } from '@studio/common/lib/user-settings/preferences';
 import { __ } from '@wordpress/i18n';
 import { toast } from '@/data/app-messages';
-import { useConnector } from '@/data/core';
 import { resetPanelLayout } from '@/data/resizable-panels';
 import { useSidebarView } from '@/data/use-sidebar-view';
 import { useSaveUserPreferences } from './use-user-preferences';
 
 export function useResetInterface() {
-	const { setFilters, setSessionSort } = useSidebarView();
-	const { sidebarSectionSort } = useConnector().capabilities;
+	const { setFilters } = useSidebarView();
 	const save = useSaveUserPreferences();
 	const reset = () => {
 		if ( save.isPending ) return;
@@ -20,13 +18,12 @@ export function useResetInterface() {
 			{
 				...INTERFACE_PREFERENCE_DEFAULTS,
 				sidebarGroupOrder: [],
-				...( sidebarSectionSort && { sidebarSectionChange: { type: 'resetSorts' as const } } ),
+				sidebarSectionChange: { type: 'resetSorts' },
 			},
 			{
 				onSuccess: () => {
 					resetPanelLayout();
 					setFilters( {} );
-					setSessionSort( undefined );
 					toast.success( __( 'Interface reset.' ) );
 				},
 				onError: ( error ) =>

@@ -291,7 +291,6 @@ export function getSettingCommands( {
 	site,
 	signedIn,
 	hasAiProviderChoice,
-	sessionConfirmations,
 	chatArchivePreference,
 	followUpPreference,
 	localMachine,
@@ -306,7 +305,6 @@ export function getSettingCommands( {
 	site?: SiteDetails;
 	signedIn: boolean;
 	hasAiProviderChoice?: boolean;
-	sessionConfirmations?: boolean;
 	chatArchivePreference?: boolean;
 	followUpPreference?: boolean;
 	localMachine?: boolean;
@@ -324,7 +322,6 @@ export function getSettingCommands( {
 	return getSections( scope, {
 		signedIn,
 		hasAiProviderChoice,
-		sessionConfirmations,
 		chatArchivePreference,
 		followUpPreference,
 		localMachine,

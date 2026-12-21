@@ -282,7 +282,7 @@ function runAsAdmin( command: string ): Promise< void > {
 	} );
 }
 
-export function getConflictPort( errorMessage: string ): number | undefined {
+function getConflictPort( errorMessage: string ): number | undefined {
 	return Number( /EADDRINUSE\b.*:(\d+)\b/.exec( errorMessage )?.[ 1 ] ) || undefined;
 }
 

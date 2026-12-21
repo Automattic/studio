@@ -65,7 +65,7 @@ describe( 'command palette', () => {
 	it( 'keeps new site and settings available without sidebar commands in an empty hosted workspace', async () => {
 		const connector = createFakeConnector(
 			{ user: TEST_USER },
-			{ capabilities: { localMachine: false, remoteChats: true } }
+			{ capabilities: { localMachine: false } }
 		);
 		renderApp( { connector, path: '/' } );
 		await screen.findByText( 'WordPress Studio' );

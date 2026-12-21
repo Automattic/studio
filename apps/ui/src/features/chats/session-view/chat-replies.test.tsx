@@ -23,7 +23,6 @@ beforeEach( () => {
 } );
 async function setup(
 	prompt = promptEntry( 'Help with the palette' ),
-	messageReplies = true,
 	additionalEntries: SessionEntry[] = [],
 	withImages = false
 ) {
@@ -43,7 +42,6 @@ async function setup(
 	const connector = createFakeConnector(
 		{ sites: [ site ], sessions: [ { summary, entries } ] },
 		{
-			capabilities: { messageReplies },
 			...( withImages
 				? { getAiSettings: async () => aiSettings( 'anthropic', [ 'wpcom', 'anthropic' ] ) }
 				: {} ),
@@ -219,7 +217,7 @@ it( 'shows just the question when the user follows up with a regular message', a
 	const entry = agentQuestionEntry( question, [ 'Coral', 'Blue' ] ) as SessionEntry & {
 		data: object;
 	};
-	await setup( undefined, true, [
+	await setup( undefined, [
 		{ ...entry, data: { ...entry.data, endsTurn: true } } as SessionEntry,
 		turnClosedEntry( 'success' ),
 		promptEntry( 'Use green instead.' ),
@@ -299,7 +297,7 @@ it( 'drafts selections from an older question in the composer and sends them as 
 	) as SessionEntry & {
 		data: object;
 	};
-	const { connector, input, summary } = await setup( undefined, true, [
+	const { connector, input, summary } = await setup( undefined, [
 		{ ...entry, data: { ...entry.data, multiSelect: true } } as SessionEntry,
 		askUserAnswerEntry( 'stopped-answer', STOPPED_WITHOUT_ANSWER ),
 		turnClosedEntry( 'interrupted' ),
@@ -369,7 +367,7 @@ it( 'keeps Reply directly available on an image-only message in a narrow chat', 
 			],
 		},
 	} as SessionEntry;
-	const { connector, input } = await setup( prompt, true, [], true );
+	const { connector, input } = await setup( prompt, [], true );
 	const image = within(
 		screen
 			.getByRole( 'img', { name: 'header.png' } )
@@ -424,7 +422,7 @@ it( 'links a saved image reply to the original photo without repeating the attac
 			attachments: [ { ...image, id: 'reply-image:' + entryId } ],
 		},
 	} as SessionEntry;
-	await setup( source, true, [ response ] );
+	await setup( source, [ response ] );
 	const reference = await screen.findByRole( 'link', { name: 'Sent an image' } );
 	const original = screen.getByRole( 'img', { name: 'header.png' } );
 	fireEvent.click( reference );
@@ -478,7 +476,7 @@ it( 'uses a small linked crop for a photo note and preserves independently attac
 			],
 		},
 	} as SessionEntry;
-	await setup( original, true, [ response ] );
+	await setup( original, [ response ] );
 	const links = await screen.findAllByRole( 'link', { name: 'Sent an image' } );
 	expect( links ).toHaveLength( 2 );
 	expect( links[ 0 ].querySelector( 'img' ) ).toHaveAttribute( 'src', photo.previewDataUrl );
@@ -522,21 +520,6 @@ it( 'returns to the annotation that was replied to', async () => {
 	fireEvent.click( await screen.findByRole( 'link', { name: 'Second note' } ) );
 	await waitFor( () =>
 		expect( document.querySelector( '[data-highlighted]' ) ).toHaveTextContent( 'Second note' )
-	);
-} );
-
-it( 'keeps both speakers’ messages copyable on hosts without reply support', async () => {
-	const { connector } = await setup( promptEntry( 'Help with the palette' ), false );
-	expect( screen.queryByRole( 'button', { name: 'Reply' } ) ).not.toBeInTheDocument();
-	const buttons = screen.getAllByRole( 'button', { name: 'Copy message' } );
-	expect( buttons ).toHaveLength( 2 );
-	fireEvent.click( buttons[ 0 ] );
-	await waitFor( () =>
-		expect( connector.copyText ).toHaveBeenCalledWith( 'Help with the palette' )
-	);
-	fireEvent.click( buttons[ 1 ] );
-	await waitFor( () =>
-		expect( connector.copyText ).toHaveBeenCalledWith( 'Use a coral palette for the header.' )
 	);
 } );
 
@@ -672,25 +655,22 @@ it( 'offers actions on every completed message across tool activity', async () =
 	);
 	const lastUser = promptEntry( 'Make it shorter' );
 	const lastAssistant = assistantTextEntry( 'The heading is updated.' );
-	const connector = createFakeConnector(
-		{
-			sites: [ site ],
-			sessions: [
-				{
-					summary,
-					entries: [
-						firstUser,
-						lastUser,
-						firstAssistant,
-						toolResultEntry( 'Current heading' ),
-						lastAssistant,
-						turnClosedEntry( 'success' ),
-					],
-				},
-			],
-		},
-		{ capabilities: { messageReplies: true } }
-	);
+	const connector = createFakeConnector( {
+		sites: [ site ],
+		sessions: [
+			{
+				summary,
+				entries: [
+					firstUser,
+					lastUser,
+					firstAssistant,
+					toolResultEntry( 'Current heading' ),
+					lastAssistant,
+					turnClosedEntry( 'success' ),
+				],
+			},
+		],
+	} );
 	renderApp( { connector, path: '/sessions/consecutive-actions' } );
 	await screen.findByText( 'The heading is updated.' );
 	const messagesWithAction = ( name: string ) =>
@@ -751,7 +731,6 @@ it.each( [ 'focus', 'grid', 'closed', 'reply' ] )(
 			},
 			{
 				getAiSettings: async () => aiSettings( 'anthropic', [ 'wpcom', 'anthropic' ] ),
-				capabilities: { messageReplies: true },
 			}
 		);
 		renderApp( { connector, path: '/sessions/photos-chat' } );
@@ -838,7 +817,7 @@ it( 'keeps AVIF photos viewable and downloadable without offering an unsendable 
 			],
 		},
 	} as SessionEntry;
-	await setup( entry, true, [], true );
+	await setup( entry, [], true );
 	fireEvent.click( screen.getByRole( 'button', { name: 'View rose.avif' } ) );
 	const viewer = within( await screen.findByRole( 'dialog' ) );
 	expect( viewer.getByRole( 'button', { name: 'Download' } ) ).toBeEnabled();
@@ -859,7 +838,7 @@ it( 'keeps the model picker and its submenus above the gallery when the composer
 			} ) ),
 		},
 	} as SessionEntry;
-	const { input } = await setup( source, true, [], true );
+	const { input } = await setup( source, [], true );
 	setComposerText( input, 'Keep this draft' );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Open gallery of 2 images' } ) );
 	const gallery = await screen.findByRole( 'dialog', { name: 'Image gallery' } );

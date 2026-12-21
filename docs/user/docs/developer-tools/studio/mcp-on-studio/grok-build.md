@@ -30,7 +30,7 @@ grok plugin install Automattic/studio-plugins@claude-directory --trust
 
 Then start a new Grok Build session. The command installs the plugin from the `claude-directory` branch, which downloads the WordPress Studio CLI instead of carrying it.
 
-To update the plugin later, run:
+WordPress Studio recognizes this installation and leaves updates to Grok Build. To update it, run this command.
 
 ```bash
 grok plugin update wp-studio

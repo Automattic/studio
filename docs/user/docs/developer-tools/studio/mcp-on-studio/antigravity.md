@@ -45,7 +45,7 @@ Replace Coffee Shop with the name of one of your sites. Previews need a WordPres
 
 ### Why isn’t Antigravity on the Agents page?
 
-The **Agents** page in WordPress Studio installs the plugin for Claude Code, Codex, Cursor, and Grok Build. For Antigravity, run the `agy plugin install` command above.
+The **Agents** page in WordPress Studio supports Claude Code, Codex, Cursor, and Grok Build. For Antigravity, run the `agy plugin install` command above.
 
 ### Why doesn’t Antigravity see WordPress Studio after I install the plugin?
 

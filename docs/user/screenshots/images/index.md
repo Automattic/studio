@@ -81,7 +81,6 @@ No docs page shows these, so their images are not kept here. Capture them into `
 | `settings-ai-providers` | studio-settings | Settings → Models (WordPress.com and Anthropic) |
 | `settings-keyboard` | studio-settings | Settings → Keyboard (shortcuts) |
 | `annotate-toolbar` | signed-in | Annotate turned on above the site preview, before any note |
-| `settings-provider-xai` | signed-in | xAI API key dialog, from Connect on the xAI API row |
 | `blog-settings-appearance` | signed-in-blog | Settings → Appearance, signed in: Theme, Color, Intensity and Contrast over the demo site (the 2026 workspace announcement) |
 
 ## Kept by hand

@@ -107,8 +107,6 @@ const savedRemoteSiteSchema = z.looseObject( {
 	site: z.record( z.string(), z.unknown() ),
 } );
 
-export type SavedRemoteSite = z.infer< typeof savedRemoteSiteSchema >;
-
 export const configSiteSchema = siteDetailsSchema
 	.omit( { emailPath: true, phpMyAdminSupported: true } )
 	.extend( {

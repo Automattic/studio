@@ -9,8 +9,8 @@ import {
 import { StatsGroup, StatsMetric } from 'cli/lib/types/bump-stats';
 import { getCliInstallKind } from 'cli/lib/update-notifier';
 
-export function bumpStat( group: StatsGroup, stat: StatsMetric, bumpInDev = false ) {
-	return __bumpStat( group, stat, bumpInDev );
+export function bumpStat( group: StatsGroup, stat: StatsMetric ) {
+	return __bumpStat( group, stat );
 }
 
 export async function recordLaunchStats() {

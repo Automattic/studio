@@ -27,28 +27,28 @@ const phpVersionsMetadata = {
 			},
 		},
 		8.4: {
-			version: '8.4.28',
+			version: '8.4.29',
 			packageVersion: 'studio-1',
 			artifacts: {
 				'darwin-arm64': {
-					url: 'https://appscdn.wordpress.com/downloads/wordpress-com-studio-php-cli/mac-silicon/8.4.28-studio-1/full-install',
-					sha: 'e40ff596a9c25494a597162dc49c97b5b7117c090e762fa6013728182d2cb3a0',
+					url: 'https://appscdn.wordpress.com/downloads/wordpress-com-studio-php-cli/mac-silicon/8.4.29-studio-1/full-install?build=91435',
+					sha: 'd3d6734cc755f88947412a3bfc31fb5653569ec5d1e4bc7e485b87ed84d4f84c',
 				},
 				'darwin-x64': {
-					url: 'https://appscdn.wordpress.com/downloads/wordpress-com-studio-php-cli/mac-intel/8.4.28-studio-1/full-install',
-					sha: '15f748ea5fb720883e337bc6d78d5ff2c8fd731689a1e0cf81550e640174c819',
+					url: 'https://appscdn.wordpress.com/downloads/wordpress-com-studio-php-cli/mac-intel/8.4.29-studio-1/full-install?build=91437',
+					sha: '6aef4a5a6b83d3036cfc21acdab108aaa444e4c7f8c92d288b0fcc39923a7aba',
 				},
 				'win32-x64': {
-					url: 'https://appscdn.wordpress.com/downloads/wordpress-com-studio-php-cli/windows-x64/8.4.28-studio-1/full-install',
-					sha: 'ec28529b446375229046db2b394a996ce2f0140c65d48335287b746bee68523d',
+					url: 'https://appscdn.wordpress.com/downloads/wordpress-com-studio-php-cli/windows-x64/8.4.29-studio-1/full-install?build=91439',
+					sha: 'aba218e473a5339caaddaa027cf624261bc61b54f69ad635560b00b021a73f4a',
 				},
 				'linux-arm64': {
-					url: 'https://appscdn.wordpress.com/downloads/wordpress-com-studio-php-cli/linux-arm64/8.4.28-studio-1/full-install',
-					sha: '234eeca9844ab187f477344095acc3320ca78d089ece4562c9c940626caaaa53',
+					url: 'https://appscdn.wordpress.com/downloads/wordpress-com-studio-php-cli/linux-arm64/8.4.29-studio-1/full-install?build=91443',
+					sha: 'ebf9fec69fd3f0815650a807cd5518179710467527c2fb771b6a19539cdcf54c',
 				},
 				'linux-x64': {
-					url: 'https://appscdn.wordpress.com/downloads/wordpress-com-studio-php-cli/linux-x64/8.4.28-studio-1/full-install',
-					sha: '4b3d207dc0b2d92f1fbf71c2f3b80faea2867cb697d0cfef1590ceac456e17f1',
+					url: 'https://appscdn.wordpress.com/downloads/wordpress-com-studio-php-cli/linux-x64/8.4.29-studio-1/full-install?build=91441',
+					sha: 'd0dd59d264200e0f1da193ca00004fabb04cf24ce4c50a985c48cd1aa329970c',
 				},
 			},
 		},

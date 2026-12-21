@@ -62,6 +62,11 @@ import {
 	isEmptyStop,
 	MAX_EMPTY_STOP_CONTINUES,
 } from '@studio/agent/protocol/session-events';
+import {
+	AGENT_REPLY_CONTEXT,
+	type ChatAuthor,
+	type ChatMessageAttribution,
+} from '@studio/agent/protocol/sessions/chat-members';
 import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
 import type { StudioAgentHost } from '@studio/agent/core/host';
 import type { AnyStudioAgentTool } from '@studio/agent/core/tools/define-tool';
@@ -182,6 +187,9 @@ function createOverflowEnding( ai: AiConnection ) {
 }
 
 export interface StudioAgentTurnConfig {
+	attribution?: ChatMessageAttribution;
+	person?: ChatAuthor;
+	additionalReply?: boolean;
 	prompt: string;
 	images?: StudioChatImage[];
 	liveGalleryEdit?: LiveGalleryEdit;
@@ -350,7 +358,7 @@ async function runAgentSessionTurn(
 		const media = await chatMediaContext( context, config.activeSite, config.images );
 		// Pi awaits agent listeners before persisting a message and calling the model.
 		// A queued correction may never reach message_start.
-		let initial = true;
+		let initial = ! config.additionalReply;
 		unsubscribeMedia = session.agent.subscribe( async ( event ) => {
 			if ( event.type !== 'message_start' || event.message.role !== 'user' ) return;
 			if ( initial ) {
@@ -374,6 +382,14 @@ async function runAgentSessionTurn(
 		let continuation = '';
 		const overflowEnding = createOverflowEnding( config.ai );
 		unsubscribe = session.subscribe( ( event ) => {
+			if (
+				'message' in event &&
+				( event.message.role === 'assistant' || event.message.role === 'toolResult' )
+			) {
+				Object.assign( event.message, config.attribution );
+			} else if ( 'message' in event && event.message.role === 'user' && config.person ) {
+				Object.assign( event.message, { author: config.person } );
+			}
 			// A delivered steer can change the user's instructions mid-turn.
 			if ( event.type === 'message_start' && event.message.role === 'user' ) {
 				config.declinedActions.clear();
@@ -404,15 +420,24 @@ async function runAgentSessionTurn(
 			return;
 		}
 
-		await session.prompt( config.prompt + media + ( photo ? '\n\n' + photo.prompt : '' ), {
-			expandPromptTemplates: false,
-			source: 'rpc',
-			images: config.images?.map( ( image ) => ( {
-				type: 'image' as const,
-				data: image.dataBase64,
-				mimeType: image.mimeType,
-			} ) ),
-		} );
+		const text = config.prompt + media + ( photo ? '\n\n' + photo.prompt : '' );
+		const images = config.images?.map( ( image ) => ( {
+			type: 'image' as const,
+			data: image.dataBase64,
+			mimeType: image.mimeType,
+		} ) );
+		if ( config.additionalReply ) {
+			await session.sendCustomMessage(
+				{
+					customType: AGENT_REPLY_CONTEXT,
+					content: [ { type: 'text', text }, ...( images ?? [] ) ],
+					display: false,
+				},
+				{ triggerTurn: true }
+			);
+		} else {
+			await session.prompt( text, { expandPromptTemplates: false, source: 'rpc', images } );
+		}
 		while ( continueAfterEmptyStop ) {
 			continueAfterEmptyStop = false;
 			if ( controller.signal.aborted ) {

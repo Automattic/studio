@@ -123,6 +123,8 @@ function ReferenceChip( {
 
 export const UserTurn = memo( function UserTurn( {
 	entryId,
+	authorId,
+	authorName,
 	showActions,
 	compactActions,
 	reply,
@@ -137,6 +139,8 @@ export const UserTurn = memo( function UserTurn( {
 	...joined
 }: {
 	entryId?: string;
+	authorId?: string;
+	authorName?: string;
 	showActions: boolean;
 	compactActions?: boolean;
 	reply?: ReplyReference;
@@ -204,10 +208,14 @@ export const UserTurn = memo( function UserTurn( {
 		<div
 			className={ styles.userTurn }
 			data-gallery-only={ galleryOnly || undefined }
+			data-author-id={ authorId }
 			data-message-id={ entryId }
 			{ ...joinedAttributes( joined ) }
 			{ ...{ [ MESSAGE_TEXT_ATTRIBUTE ]: text, [ SCROLL_ANCHOR_ATTRIBUTE ]: '' } }
 		>
+			{ authorName && ! joined.joinedAbove && (
+				<span className={ styles.authorName }>{ authorName }</span>
+			) }
 			{ text && attachmentList }
 			{ referenceLabel && (
 				<ReferenceChip
@@ -266,6 +274,8 @@ export const UserTurn = memo( function UserTurn( {
 } );
 
 export const AssistantText = memo( function AssistantText( {
+	authorId,
+	authorName,
 	showActions = true,
 	compactActions,
 	entryId,
@@ -278,6 +288,8 @@ export const AssistantText = memo( function AssistantText( {
 	streaming,
 	...joined
 }: {
+	authorId?: string;
+	authorName?: string;
 	showActions?: boolean;
 	compactActions?: boolean;
 	entryId?: string;
@@ -292,6 +304,7 @@ export const AssistantText = memo( function AssistantText( {
 	return (
 		<div
 			className={ styles.assistantTurn }
+			data-author-id={ authorId }
 			data-message-id={ entryId }
 			{ ...joinedAttributes( joined ) }
 			{ ...{
@@ -300,6 +313,9 @@ export const AssistantText = memo( function AssistantText( {
 			} }
 		>
 			<div className={ styles.assistantText } { ...joinedAttributes( joined ) }>
+				{ authorName && ! joined.joinedAbove && (
+					<div className={ styles.authorName }>{ authorName }</div>
+				) }
 				<Markdown streaming={ streaming }>{ text }</Markdown>
 			</div>
 			{ showActions && (

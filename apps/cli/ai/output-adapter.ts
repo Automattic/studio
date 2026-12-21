@@ -11,6 +11,7 @@ import { formatUsageNoticeLines } from 'cli/lib/usage-notice';
 import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent';
 import type { AskUserQuestion, SiteInfo } from '@studio/agent/node';
 import type { StudioAiSessionInputPayload } from '@studio/agent/protocol/chat-images';
+import type { ChatAuthor } from '@studio/agent/protocol/sessions/chat-members';
 
 export interface AiOutputAdapter {
 	currentProvider: ProviderId;
@@ -59,6 +60,7 @@ export class JsonAdapter implements AiOutputAdapter {
 	onSteer: ( ( id: string, payload: StudioAiSessionInputPayload ) => Promise< boolean > ) | null =
 		null;
 	permissionResponse: Record< string, string > | null = null;
+	answeringAgent?: ChatAuthor;
 
 	private ipcMessageListener: ( ( message: unknown ) => void ) | null = null;
 	private activeSessionId = '';
@@ -246,6 +248,7 @@ export class JsonAdapter implements AiOutputAdapter {
 			type: 'question.asked',
 			timestamp: new Date().toISOString(),
 			questions: questions.map( ( q ) => ( {
+				author: this.answeringAgent,
 				question: q.question,
 				options: q.options,
 				multiSelect: q.multiSelect,

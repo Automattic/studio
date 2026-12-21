@@ -275,7 +275,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const showAgentPicker = ! isField && ! draftEdit.editing && !! siteAgents?.length;
 	const showModelPicker =
 		! draftEdit.editing && ( siteAgent ? !! siteModels?.length : providers.length > 0 );
-	const isWpcom = ! siteAgent && sessionProvider === 'wpcom';
+	const isWpcom =
+		( ! siteAgent || siteAgent.includeStudio === true ) && sessionProvider === 'wpcom';
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
 	const lowCreditNotice = useLowCreditNotice(
 		isWpcom && ! isField && ! draftEdit.editing && providers.includes( 'wpcom' )
@@ -958,14 +959,33 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 										name: __( 'Studio' ),
 										icon: <StudioIcon className={ styles.agentIcon } />,
 									},
-									...( siteAgents ?? [] ).map( ( { id, name, icon } ) => ( {
-										id: `site:${ id }`,
-										name,
-										icon: icon && <img className={ styles.agentIcon } src={ icon } alt="" />,
-									} ) ),
+									...( siteAgents ?? [] ).flatMap( ( { id, name, icon } ) => [
+										{
+											id: `site:${ id }`,
+											name,
+											icon: icon && <img className={ styles.agentIcon } src={ icon } alt="" />,
+										},
+										{
+											id: `both:${ id }`,
+											name: sprintf( __( 'WordPress Studio, then %s' ), name ),
+										},
+									] ),
 								] }
-								value={ siteAgent ? `site:${ siteAgent.agentId }` : '' }
-								onChange={ ( id ) => onAgentChange?.( id ? { agentId: id.slice( 5 ) } : null ) }
+								value={
+									siteAgent
+										? `${ siteAgent.includeStudio ? 'both' : 'site' }:${ siteAgent.agentId }`
+										: ''
+								}
+								onChange={ ( id ) =>
+									onAgentChange?.(
+										id
+											? {
+													agentId: id.slice( 5 ),
+													...( id.startsWith( 'both:' ) ? { includeStudio: true } : {} ),
+											  }
+											: null
+									)
+								}
 								disabled={ busy || sending || ! onAgentChange }
 								anchor={ rootNode }
 								open={ agentOpen }
@@ -982,7 +1002,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 									onChange={ ( model ) =>
 										onSiteModelChange
 											? onSiteModelChange( model )
-											: onAgentChange?.( { agentId: siteAgent.agentId, model } )
+											: onAgentChange?.( { ...siteAgent, model } )
 									}
 									disabled={ busy || sending || ! ( onSiteModelChange || onAgentChange ) }
 									anchor={ rootNode }

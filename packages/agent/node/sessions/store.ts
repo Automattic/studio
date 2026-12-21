@@ -9,6 +9,7 @@ import { migrateLegacyFileInPlace } from '@studio/agent/node/sessions/migration'
 import { getAiSessionsDirectoryForDate } from '@studio/agent/node/sessions/paths';
 import { readNonEmptyLines } from '@studio/agent/node/sessions/read-lines';
 import { readAiSessionSummaryFromEntries } from '@studio/agent/node/sessions/summary';
+import { getChatMembers, type ChatMember } from '@studio/agent/protocol/sessions/chat-members';
 import { readCachedSessionSummary } from './summary-cache';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type {
@@ -235,6 +236,7 @@ export async function loadAiSession(
 }
 
 export interface CreateAiSessionOptions {
+	members?: ChatMember[];
 	site?: {
 		id?: string;
 		name: string;
@@ -293,6 +295,16 @@ export async function createAiSession(
 		lines.push( JSON.stringify( entry ) );
 	}
 
+	const roster = {
+		type: 'custom' as const,
+		id: shortId(),
+		parentId: entries.at( -1 )?.id ?? null,
+		timestamp: isoTs,
+		customType: 'studio.chat_members',
+		data: { members: options.members ?? getChatMembers( [] ) },
+	};
+	entries.push( roster );
+	lines.push( JSON.stringify( roster ) );
 	await fs.writeFile( filePath, lines.join( '\n' ) + '\n', { encoding: 'utf8' } );
 
 	const allEntries = [

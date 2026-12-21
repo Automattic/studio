@@ -1,5 +1,13 @@
 import { __ } from '@wordpress/i18n';
 import { imageReplyContent } from '@/data/image-reply';
+import {
+	CHAT_PERSON,
+	STUDIO_AGENT,
+	chatAuthor,
+	messageAttribution,
+	siteChatAgent,
+	type ChatAuthor,
+} from '@studio/agent/protocol/sessions/chat-members';
 import { getBranchOrigin } from '@studio/agent/protocol/branching';
 import {
 	getNewChatOffer,
@@ -31,6 +39,7 @@ import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visua
 
 export interface AgentQuestionRenderItem {
 	answerEntryId?: string;
+	author?: ChatAuthor;
 	entryId?: string;
 	key: string;
 	question: string;
@@ -49,6 +58,7 @@ type RenderItem =
 	| { kind: 'branch-origin'; key: string; sessionId: string; entryId: string }
 	| {
 			kind: 'user-text';
+			author: ChatAuthor;
 			timestamp: number | null;
 			entryId?: string;
 			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
@@ -61,6 +71,8 @@ type RenderItem =
 	  }
 	| {
 			kind: 'assistant-text';
+			author: ChatAuthor;
+			inReplyTo?: string;
 			timestamp?: number | null;
 			checkpoint?: { siteId: string; id: string };
 			entryId?: string;
@@ -144,7 +156,8 @@ function collectAssistantMessageItems(
 	items: RenderItem[],
 	entry: SessionEntry,
 	entryIndex: number,
-	resultsByToolCallId?: Map< string, NormalizedToolResult >
+	resultsByToolCallId?: Map< string, NormalizedToolResult >,
+	fallbackAuthor: ChatAuthor = STUDIO_AGENT
 ): void {
 	const message = ( entry as { message?: unknown } ).message as PiAssistantMessageLike | undefined;
 	if ( ! message || message.role !== 'assistant' || ! Array.isArray( message.content ) ) {
@@ -161,6 +174,7 @@ function collectAssistantMessageItems(
 		.join( '\n\n' );
 	const lastTextBlock = textBlocks[ textBlocks.length - 1 ];
 	const streaming = isStreamingReply( entry );
+	const { author = fallbackAuthor, inReplyTo } = messageAttribution( message );
 
 	message.content.forEach( ( block, blockIndex ) => {
 		if ( block.type === 'text' && typeof block.text === 'string' ) {
@@ -168,6 +182,8 @@ function collectAssistantMessageItems(
 			if ( text ) {
 				items.push( {
 					kind: 'assistant-text',
+					author,
+					inReplyTo,
 					timestamp: block === lastTextBlock && ! streaming ? getTimestamp( entry ) : undefined,
 					entryId: streaming || 'pendingPersistence' in entry ? undefined : entry.id,
 					key: `${ entryIndex }:${ blockIndex }:text`,
@@ -315,6 +331,7 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 	const items: RenderItem[] = [];
 	const foldedReplies = new Set< SessionEntry >();
 	const branchOrigin = getBranchOrigin( entries );
+	let legacyAuthor: ChatAuthor = STUDIO_AGENT;
 	for ( let entryIndex = 0; entryIndex < entries.length; entryIndex += 1 ) {
 		const entry = entries[ entryIndex ];
 		if ( entry === branchOrigin && branchOrigin.data?.sessionId && branchOrigin.data.entryId ) {
@@ -340,6 +357,7 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 				data.visualAnnotations.forEach( ( annotation, annotationIndex ) => {
 					items.push( {
 						kind: 'user-text',
+						author: data.author ?? CHAT_PERSON,
 						timestamp,
 						entryId: annotationIndex
 							? `${ data.inputId ?? entry.id }:annotation:${ annotationIndex }`
@@ -362,6 +380,7 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 			}
 			items.push( {
 				kind: 'user-text',
+				author: data.author ?? CHAT_PERSON,
 				timestamp,
 				entryId: data.inputId ?? entry.id,
 				reply: data.reply,
@@ -374,8 +393,13 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 			continue;
 		}
 
+		if ( isStudioCustomEntryOfType( entry, 'studio.site_agent' ) && entry.data?.siteId ) {
+			legacyAuthor = chatAuthor(
+				siteChatAgent( entry.data.siteId, { agentId: entry.data.agentId || 'site-agent' } )
+			);
+		}
 		if ( entry.type === 'message' ) {
-			collectAssistantMessageItems( items, entry, entryIndex, resultsByToolCallId );
+			collectAssistantMessageItems( items, entry, entryIndex, resultsByToolCallId, legacyAuthor );
 			continue;
 		}
 
@@ -398,13 +422,15 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 					questions.length &&
 					( data.confirmation ||
 						questions[ 0 ].confirmation ||
-						( entryId.startsWith( OPTIMISTIC_QUESTION_ID_PREFIX ) && entryId.endsWith( ':0' ) ) )
+						( entryId.startsWith( OPTIMISTIC_QUESTION_ID_PREFIX ) && entryId.endsWith( ':0' ) ) ||
+						data.author?.id !== questions[ 0 ].author?.id )
 				) {
 					break;
 				}
 				questions.push( {
 					key: `${ entryIndex }:question`,
 					entryId: entryId.startsWith( OPTIMISTIC_QUESTION_ID_PREFIX ) ? undefined : entryId,
+					author: data.author,
 					question: data.question,
 					options: data.options,
 					multiSelect: data.multiSelect,

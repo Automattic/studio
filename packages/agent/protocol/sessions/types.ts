@@ -1,4 +1,5 @@
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
+import type { StudioMessageEntry } from './entry-types';
 
 // Also sent as `outcome` on `studio_code_turn_completed`.
 export type TurnStatus = 'success' | 'error' | 'max_turns' | 'interrupted';
@@ -40,16 +41,20 @@ export interface RemoteSessionSite {
 	name: string;
 	url: string;
 	siteAgent?: SiteAgentSelection;
+	// When supplied, this is the complete reply order, overriding siteAgent.
+	responders?: Array< 'studio' | SiteAgentSelection >;
 }
 
 export interface SiteAgentSelection {
 	agentId: string;
 	model?: string;
+	name?: string;
+	includeStudio?: boolean;
 }
 
 export interface LoadedAiSession {
 	summary: AiSessionSummary;
-	entries: SessionEntry[];
+	entries: Array< Exclude< SessionEntry, { type: 'message' } > | StudioMessageEntry >;
 }
 
 // A chat's queued messages, kept with the chat so they outlive the window that queued them.

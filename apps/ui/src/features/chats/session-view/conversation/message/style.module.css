@@ -21,6 +21,11 @@
 	width: 100%;
 }
 
+.authorName {
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+
 .checkpointNote {
 	margin: 0;
 	color: var( --muted-foreground );

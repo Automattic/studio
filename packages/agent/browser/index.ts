@@ -18,6 +18,11 @@ import {
 	isEmptyStop,
 	MAX_EMPTY_STOP_CONTINUES,
 } from '@studio/agent/protocol/session-events';
+import {
+	AGENT_REPLY_CONTEXT,
+	type ChatAuthor,
+	type ChatMessageAttribution,
+} from '@studio/agent/protocol/sessions/chat-members';
 import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
 import { compactionSummaryMessage, createCompactor } from './compaction';
 import { createFileTools } from './file-tools';
@@ -38,13 +43,21 @@ const NO_ACTIVE_SITE = '<studio-context>\nNo site is active.\n</studio-context>'
 // An entry before the store gives it its id, parent and time.
 type NewEntry =
 	| { type: 'message'; message: AgentMessage }
-	| { type: 'custom_message'; customType: string; content: string; display: boolean }
+	| {
+			type: 'custom_message';
+			customType: string;
+			content: Extract< Message, { role: 'user' } >[ 'content' ];
+			display: boolean;
+	  }
 	| { type: 'compaction'; summary: string; firstKeptEntryId: string; tokensBefore: number };
 
 // The agent's events, as the Node runtime emits them: `agent_end` says whether the turn goes on.
 type BrowserAgentEvent = AgentEvent | ( AgentEvent & { willRetry: boolean } );
 
 export interface BrowserAgentTurnConfig {
+	person?: ChatAuthor;
+	attribution?: ChatMessageAttribution;
+	additionalReply?: boolean;
 	// The conversation the turn belongs to, for the model proxy and Tracks.
 	sessionId: string;
 	prompt: string;
@@ -98,10 +111,13 @@ function userMessage( text: string, images: StudioChatImage[] = [] ): Message {
 	return message;
 }
 
-function customMessage( customType: string, content: string ): Message {
+function customMessage(
+	customType: string,
+	content: Extract< Message, { role: 'user' } >[ 'content' ]
+): Message {
 	const message: Message = {
 		role: 'user',
-		content: [ { type: 'text', text: content } ],
+		content: typeof content === 'string' ? [ { type: 'text', text: content } ] : content,
 		timestamp: Date.now(),
 	};
 	customTypes.set( message, customType );
@@ -160,7 +176,7 @@ function historyFromEntries( entries: SessionEntry[] ): { messages: Message[]; i
 			messages.push( entry.message as Message );
 			ids.push( entry.id );
 		} else if ( entry.type === 'custom_message' ) {
-			messages.push( customMessage( entry.customType, textOf( entry as never ) ) );
+			messages.push( customMessage( entry.customType, entry.content ) );
 			ids.push( entry.id );
 		}
 	}
@@ -274,7 +290,15 @@ async function runTurn(
 	let emptyStopContinues = 0;
 	let continuation: string | undefined;
 	agent.subscribe( async ( event ) => {
+		if (
+			'message' in event &&
+			( event.message.role === 'assistant' || event.message.role === 'toolResult' )
+		) {
+			Object.assign( event.message, config.attribution );
+		}
 		if ( event.type === 'message_start' && event.message.role === 'user' ) {
+			if ( ! customTypes.has( event.message ) && config.person )
+				Object.assign( event.message, { author: config.person } );
 			declinedActions.clear();
 			const images = uploads.get( event.message );
 			if ( images && Array.isArray( event.message.content ) ) {
@@ -291,7 +315,10 @@ async function runTurn(
 						? {
 								type: 'custom_message',
 								customType,
-								content: textOf( event.message ),
+								content:
+									customType === AGENT_REPLY_CONTEXT && event.message.role === 'user'
+										? event.message.content
+										: textOf( event.message ),
 								display: false,
 						  }
 						: { type: 'message', message: event.message }
@@ -322,9 +349,11 @@ async function runTurn(
 			activeSite: config.activeSite,
 			liveSite: { path: live.path, drafts: live.drafts },
 		} ) || ( stated ? NO_ACTIVE_SITE : '' );
+	const input = userMessage( config.prompt, config.images );
+	if ( config.additionalReply ) customTypes.set( input, AGENT_REPLY_CONTEXT );
 	await agent.prompt( [
 		...( context && context !== stated ? [ customMessage( TURN_CONTEXT_TYPE, context ) ] : [] ),
-		userMessage( config.prompt, config.images ),
+		input,
 	] );
 	while ( continuation && ! isInterrupted() ) {
 		const message = continuation;

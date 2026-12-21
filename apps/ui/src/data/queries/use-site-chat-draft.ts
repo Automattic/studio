@@ -47,7 +47,14 @@ export function resolveDraftSiteAgent( agents: SiteAgent[] | undefined, draft: S
 		agent.models?.find( ( item ) => item.id === pickedModel )?.id ??
 		agent.models?.find( ( item ) => item.id === agent.defaultModel )?.id ??
 		agent.models?.[ 0 ]?.id;
-	return { agentId: agent.id, model };
+	return {
+		agentId: agent.id,
+		model,
+		name: agent.name,
+		...( draft.siteAgent?.agentId === agent.id && draft.siteAgent.includeStudio
+			? { includeStudio: true }
+			: {} ),
+	};
 }
 
 export const siteChatDraftKey = ( siteId: string | undefined ) =>

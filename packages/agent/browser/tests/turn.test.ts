@@ -4,6 +4,12 @@ import path from 'node:path';
 import { createFauxCore, fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createBrowserAgent, type BrowserAgentTurnConfig } from '@studio/agent/browser';
+import {
+	CHAT_PERSON,
+	STUDIO_AGENT,
+	siteChatAgent,
+	messageAttribution,
+} from '@studio/agent/protocol/sessions/chat-members';
 import { resolveConversationTools } from '@studio/agent/node/tools';
 import { createFakeHost } from '../../node/tests/fake-host';
 import { createDiskLiveSite, DISK_LIVE_SITE_PATH } from './disk-live-site';
@@ -36,7 +42,8 @@ function startTurn(
 	images: BrowserAgentTurnConfig[ 'images' ] = [],
 	live = createDiskLiveSite( root ),
 	liveGalleryEdit?: BrowserAgentTurnConfig[ 'liveGalleryEdit' ],
-	showArtifact = vi.fn()
+	showArtifact = vi.fn(),
+	overrides: Partial< BrowserAgentTurnConfig > = {}
 ) {
 	const host = {
 		...createFakeHost( root ),
@@ -68,9 +75,49 @@ function startTurn(
 				events.push( event.message.role );
 			}
 		},
+		...overrides,
 	};
 	return createBrowserAgent( { host } ).runTurn( config );
 }
+
+it( 'streams and persists separate replies to one authored user message', async () => {
+	const siteAgent = siteChatAgent( 'wpcom:1', { agentId: 'editor', name: 'Editor' } );
+	faux.setResponses( [
+		fauxAssistantMessage( 'First reply' ),
+		( context ) => {
+			expect( JSON.stringify( context.messages ) ).toContain( 'First reply' );
+			return fauxAssistantMessage( 'Second reply' );
+		},
+	] );
+	const updates: unknown[] = [];
+	for ( const [ index, author ] of [ STUDIO_AGENT, siteAgent ].entries() ) {
+		await startTurn( 'Build', [], undefined, false, [], undefined, undefined, undefined, {
+			person: CHAT_PERSON,
+			additionalReply: index > 0,
+			attribution: { author, inReplyTo: 'original' },
+			onEvent: ( event ) => {
+				if ( event.type === 'message_update' && event.message.role === 'assistant' ) {
+					updates.push( messageAttribution( event.message ) );
+				}
+			},
+		} ).result;
+	}
+	const messages = entries.flatMap( ( entry ) =>
+		entry.type === 'message' ? [ entry.message ] : []
+	);
+	expect( messages.map( ( message ) => message.role ) ).toEqual( [
+		'user',
+		'assistant',
+		'assistant',
+	] );
+	expect( messages.map( messageAttribution ) ).toEqual( [
+		{ author: CHAT_PERSON },
+		{ author: STUDIO_AGENT, inReplyTo: 'original' },
+		{ author: siteAgent, inReplyTo: 'original' },
+	] );
+	expect( updates ).toContainEqual( { author: STUDIO_AGENT, inReplyTo: 'original' } );
+	expect( updates ).toContainEqual( { author: siteAgent, inReplyTo: 'original' } );
+} );
 
 it( 'runs a turn on the site’s server and records it in the entries the Node runtime writes', async () => {
 	const requests: TranscriptContext[] = [];

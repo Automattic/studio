@@ -102,7 +102,14 @@ import type {
 	StudioCustomEntryType,
 	StudioUserPromptData,
 } from '@studio/agent/protocol/sessions/entry-types';
-import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
+import {
+	CHAT_PERSON,
+	chatAuthor,
+	chatPerson,
+	getChatMembers,
+	getChatResponders,
+	type ChatAuthor,
+} from '@studio/agent/protocol/sessions/chat-members';
 import type { LoadedAiSession, TurnStatus } from '@studio/agent/protocol/sessions/types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 import type { TracksProps } from '@studio/common/lib/record-tracks-event';
@@ -596,6 +603,9 @@ export async function runCommand( options: {
 		}
 	}
 
+	let person = CHAT_PERSON as ReturnType< typeof chatPerson >;
+	let answeringAgent: ChatAuthor | undefined;
+
 	async function persistQuestions(
 		questions: AskUserQuestion[],
 		endsTurn = false
@@ -603,6 +613,7 @@ export async function runCommand( options: {
 		for ( const question of questions ) {
 			await append( ( sm ) =>
 				appendStudioEntry( sm, 'studio.agent_question', {
+					author: answeringAgent,
 					question: question.question,
 					options: question.options.map( ( option ) => ( {
 						label: option.label,
@@ -635,6 +646,7 @@ export async function runCommand( options: {
 			}
 			await append( ( sm ) =>
 				appendStudioEntry( sm, 'studio.user_prompt', {
+					author: person,
 					text: answer,
 					source: 'ask_user',
 					sitePath: ui.activeSite?.path,
@@ -662,16 +674,27 @@ export async function runCommand( options: {
 		const thinking = resolveSessionThinking( sm.getEntries(), currentModel );
 		const site = ui.activeSite;
 		const remoteSite = site?.remoteSite;
-		const siteAgent = remoteSite && getSessionSiteAgent( sm.getEntries(), remoteSite );
-		const ai =
-			remoteSite && siteAgent
-				? await resolveSiteAgent( remoteSite, {
-						agentId: siteAgent.agentId,
+		const entries = sm.getEntries();
+		const responders = getChatResponders( entries, remoteSite );
+		const members = getChatMembers( entries, remoteSite );
+		person = chatPerson( await readAuthToken() );
+		if ( ! members.some( ( member ) => member.id === person.id ) ) {
+			await append( ( s ) =>
+				appendStudioEntry( s, 'studio.chat_members', { members: [ ...members, person ] } )
+			);
+		}
+		const connectResponder = ( member: ( typeof responders )[ number ] ) =>
+			member.agent === 'site'
+				? resolveSiteAgent( member.siteId, {
+						agentId: member.agentId,
 						sessionId,
-						model: siteAgent.model,
+						model: member.model,
 				  } )
-				: await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );
+				: resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );
+		const firstConnection = await connectResponder( responders[ 0 ] );
+		const siteAgent = responders.some( ( member ) => member.agent === 'site' );
 
+		if ( ui instanceof AiChatUI ) ui.showAgentNames = responders.length > 1;
 		ui.beginAgentTurn( sessionId );
 
 		// The active site rides to the runtime, which states it in the system
@@ -729,6 +752,7 @@ export async function runCommand( options: {
 		// Studio marker for the typed prompt; pi appends the real UserMessage.
 		await append( ( s ) =>
 			appendStudioEntry( s, 'studio.user_prompt', {
+				author: person,
 				text: displayMessage,
 				source: 'prompt',
 				inputId: tracksProps.turn_id,
@@ -749,6 +773,8 @@ export async function runCommand( options: {
 		let statsComplete = true;
 
 		let initialPromptStarted = false;
+		let interrupted = false;
+		let endsTurn = false;
 		const steering = new Map<
 			string,
 			{ id: string; payload: StudioAiSessionInputPayload; resolve: ( delivered: boolean ) => void }
@@ -767,92 +793,106 @@ export async function runCommand( options: {
 		if ( photo ) enrichedPrompt += '\n\n' + photo.context;
 		const releaseSession = holdAiSession( sessionId );
 		let galleryImportFailed = false;
-		const agentQuery = agent.runTurn( {
-			liveGalleryEdit:
-				remoteSite && ! siteAgent && reply?.sessionId === sessionId
-					? {
-							entryId: reply.entryId,
-							turnId: tracksProps.turn_id,
-							onImportFailed: () => {
-								galleryImportFailed = true;
-							},
-					  }
-					: undefined,
-			prompt: enrichedPrompt,
-			images,
-			ai,
-			thinking,
-			session: sm,
-			activeSite: site,
-			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
-			// A Studio app shows the questions in the chat and sends the answer as the next message.
-			onShowQuestions:
-				ui instanceof JsonAdapter && ui.showsQuestionsInChat
-					? async ( questions ) => {
-							await persistQuestions( questions, true );
-							ui.showQuestions( questions );
-					  }
-					: undefined,
-			unattended: ui instanceof JsonAdapter && ui.unattended,
-			onConnecting: ( connecting ) => ui.setConnecting( connecting ),
-			onEvent: ( event ) => {
-				if ( event.type === 'message_start' && event.message.role === 'user' ) {
-					// Pi delivers the initial user message, then steers in submission order.
-					// It can rewrite their text when it resizes an attached image.
-					const queued = initialPromptStarted ? steering.values().next().value : undefined;
-					initialPromptStarted = true;
-					if ( queued ) {
-						const { payload, id } = queued;
-						steering.delete( id );
-						const data: StudioCustomEntryDataMap[ 'studio.user_prompt' ] = {
-							text: payload.displayMessage ?? payload.prompt,
-							source: 'steer',
-							inputId: id,
-							reply: payload.reply,
-							sitePath: site?.path,
-							attachments: buildChatAttachmentSummaries(
-								payload.images ?? [],
-								payload.files ?? []
-							),
-							visualAnnotations: payload.visualAnnotations,
-						};
-						appendStudioEntry( sm, 'studio.user_prompt', data );
-						if ( ui instanceof JsonAdapter )
-							emitEvent( {
-								type: 'steer.result',
-								timestamp: new Date().toISOString(),
-								id,
-								delivered: true,
-								prompt: data,
-							} );
-						else ui.addUserMessage( data.text );
-						queued.resolve( true );
+		let agentQuery: ReturnType< typeof agent.runTurn > | undefined;
+		const answeredRuns: Array< ReturnType< typeof agent.runTurn > > = [];
+		const runResponder = (
+			member: ( typeof responders )[ number ],
+			ai: typeof firstConnection,
+			additionalReply: boolean
+		) =>
+			agent.runTurn( {
+				person,
+				attribution: { author: chatAuthor( member ), inReplyTo: tracksProps.turn_id },
+				additionalReply,
+				liveGalleryEdit:
+					remoteSite && ! siteAgent && reply?.sessionId === sessionId
+						? {
+								entryId: reply.entryId,
+								turnId: tracksProps.turn_id,
+								onImportFailed: () => {
+									galleryImportFailed = true;
+								},
+						  }
+						: undefined,
+				prompt: enrichedPrompt,
+				images,
+				ai,
+				thinking,
+				session: sm,
+				activeSite: site,
+				onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
+				// A Studio app shows the questions in the chat and sends the answer as the next message.
+				onShowQuestions:
+					ui instanceof JsonAdapter && ui.showsQuestionsInChat
+						? async ( questions ) => {
+								endsTurn = true;
+								await persistQuestions( questions, true );
+								ui.showQuestions( questions );
+						  }
+						: undefined,
+				unattended: ui instanceof JsonAdapter && ui.unattended,
+				onConnecting: ( connecting ) => ui.setConnecting( connecting ),
+				onEvent: ( event ) => {
+					if ( event.type === 'message_start' && event.message.role === 'user' ) {
+						// Pi delivers the initial user message, then steers in submission order.
+						// It can rewrite their text when it resizes an attached image.
+						const queued = initialPromptStarted ? steering.values().next().value : undefined;
+						initialPromptStarted = true;
+						if ( queued ) {
+							const { payload, id } = queued;
+							steering.delete( id );
+							const data: StudioCustomEntryDataMap[ 'studio.user_prompt' ] = {
+								author: person,
+								text: payload.displayMessage ?? payload.prompt,
+								source: 'steer',
+								inputId: id,
+								reply: payload.reply,
+								sitePath: site?.path,
+								attachments: buildChatAttachmentSummaries(
+									payload.images ?? [],
+									payload.files ?? []
+								),
+								visualAnnotations: payload.visualAnnotations,
+							};
+							appendStudioEntry( sm, 'studio.user_prompt', data );
+							if ( ui instanceof JsonAdapter )
+								emitEvent( {
+									type: 'steer.result',
+									timestamp: new Date().toISOString(),
+									id,
+									delivered: true,
+									prompt: data,
+								} );
+							else ui.addUserMessage( data.text );
+							queued.resolve( true );
+						}
 					}
-				}
-				ui.handleEvent( event );
-				try {
-					turnStats.handleEvent( event );
-				} catch {
-					statsComplete = false;
-					// Stats only feed analytics, which must never break the chat.
-				}
-				// An `agent_end` with `willRetry` is not final — the session
-				// restarts the turn after a backoff.
-				if ( event.type !== 'agent_end' || event.willRetry ) {
-					return;
-				}
-				const result = getAgentEndTurnResult( event );
-				if ( result.interrupted ) {
-					turnState.status = 'interrupted';
-				} else {
-					turnState.status = result.success ? 'success' : 'error';
-				}
-				turnState.errorMessage = getAgentEndFailure( event )?.message || undefined;
-				turnState.failure = turnState.errorMessage;
-			},
-		} );
+					ui.handleEvent( event );
+					try {
+						turnStats.handleEvent( event );
+					} catch {
+						statsComplete = false;
+						// Stats only feed analytics, which must never break the chat.
+					}
+					// An `agent_end` with `willRetry` is not final — the session
+					// restarts the turn after a backoff.
+					if ( event.type !== 'agent_end' || event.willRetry ) {
+						return;
+					}
+					const result = getAgentEndTurnResult( event );
+					if ( result.interrupted ) {
+						turnState.status = 'interrupted';
+					} else {
+						turnState.status = result.success ? 'success' : 'error';
+					}
+					turnState.errorMessage = getAgentEndFailure( event )?.message || undefined;
+					turnState.failure = turnState.errorMessage;
+				},
+			} );
 
 		ui.onSteer = async ( id, payload ) => {
+			const active = agentQuery;
+			if ( ! active || interrupted ) return false;
 			const images = validateStudioChatImages( payload.images );
 			const files = validateStudioChatFiles( payload.files );
 			const text =
@@ -860,7 +900,7 @@ export async function runCommand( options: {
 				( files.length ? buildAttachedFilesPromptBlock( files ) : '' );
 			return new Promise< boolean >( ( resolve, reject ) => {
 				steering.set( id, { id, payload, resolve } );
-				void agentQuery.steer( text, images ).then(
+				void active.steer( text, images ).then(
 					( accepted ) => {
 						if ( ! accepted ) {
 							steering.delete( id );
@@ -875,12 +915,31 @@ export async function runCommand( options: {
 			} );
 		};
 		ui.onInterrupt = () => {
-			void agentQuery.interrupt();
+			interrupted = true;
+			void agentQuery?.interrupt();
 		};
 
-		const consumeAgentTurnResult = agentQuery.result.catch( ( error ) => {
-			turnState.status = 'error';
+		const consumeAgentTurnResult = ( async () => {
+			for ( const [ index, member ] of responders.entries() ) {
+				const ai = index === 0 ? firstConnection : await connectResponder( member );
+				if ( interrupted ) break;
+				answeringAgent = chatAuthor( member );
+				if ( ui instanceof JsonAdapter ) ui.answeringAgent = answeringAgent;
+				initialPromptStarted = index > 0;
+				agentQuery = runResponder( member, ai, index > 0 );
+				answeredRuns.push( agentQuery );
+				await agentQuery.result;
+				agentQuery = undefined;
+				for ( const item of steering.values() ) item.resolve( false );
+				steering.clear();
+				if ( interrupted || endsTurn || turnState.status !== 'success' ) break;
+			}
+			if ( interrupted ) turnState.status = 'interrupted';
+		} )().catch( ( error ) => {
+			turnState.status = interrupted ? 'interrupted' : 'error';
 			turnState.failure = error;
+			turnState.errorMessage = interrupted ? undefined : getErrorMessage( error );
+			if ( interrupted ) return;
 			// If the UI already surfaced a descriptive terminal error (e.g.
 			// the AI usage cap was reached), suppress the generic SDK exit
 			// error (e.g. "Claude Code process exited with code 1").
@@ -898,6 +957,8 @@ export async function runCommand( options: {
 			await consumeAgentTurnResult;
 		} finally {
 			ui.onSteer = null;
+			ui.onInterrupt = null;
+			if ( ui instanceof JsonAdapter ) ui.answeringAgent = undefined;
 			try {
 				galleryImportFailed =
 					( await photo?.finish( turnState.status === 'success', site?.path ) ) === 'import-failed';
@@ -927,7 +988,7 @@ export async function runCommand( options: {
 					outcome: turnState.status,
 					failure: turnState.failure,
 					site,
-					hasTool: ( name ) => agentQuery.hasTool( name ),
+					hasTool: ( name ) => answeredRuns.some( ( run ) => run.hasTool( name ) ),
 				} );
 				edits = statsComplete ? stats.edits : undefined;
 				return {

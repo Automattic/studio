@@ -10,7 +10,6 @@ src/
   user-settings.ts  what those settings hold: instructions, skills, preferences, the sidebar's sites
   sites.ts        the account's sites and the ones made here, which start as previews
   ssh.ts          a live site on its server: an SSH client in WebAssembly, through a relay
-  preview.ts      the plugin and one-time token that sign the preview pane in to a site
   chats.ts        chats: entries in IndexedDB first, synced to the service, one runner by lease
   agent/          the agent's browser runtime (`@studio/agent/browser`) over those sites and chats
   backend.ts      the calls the app makes: chats, runs, the preview
@@ -24,7 +23,7 @@ src/
 - **The agent** runs in a shared worker, so a turn outlives the tab that started it and ends with the last tab. It uses the tools, skills and prompt of `@studio/agent`, through the site's `LiveSiteAccess`. Pages (screenshots, design inspection, block validation) open in a hosted browser, as jobs sent to the edge Worker.
 - **SSH** is a client compiled to WebAssembly, loaded from `/ssh/` on first use, which reaches `ssh.wp.com` through a WebSocket relay. Each browser has its own key, which never leaves it, attached to the site through WordPress.com. A site's connection stays open after a turn, for the next turn, the site's other chats and its preview, and closes once unused for 10 minutes, when the site leaves the sidebar, or at sign-out; one that dropped is opened again at the next command. Commands run in one shell kept on the server (`shellServer` in `@studio/providers`), rather than in an SSH session each.
 - **Chats** are written to IndexedDB, then synced to the service, which is the record. A lease says which browser runs a chat; the others follow it by polling and can't send until it ends. A turn whose runner is gone shows as stopped.
-- **The preview pane** frames the site. A small plugin, written over SSH, swaps a one-time token WP-CLI makes for a session whose cookies the browser keeps for the app alone, and lets that app frame the site, its admin included.
+- **The preview pane** frames the site. The plugin in `apps/wordpress-plugin`, installed over SSH when the site has no copy as new as the app needs, swaps a one-time token WP-CLI makes for a session whose cookies the browser keeps for the app alone, and lets that app frame the site, its admin included.
 
 Where a shared worker can't load or reach the app's own server, as on `localhost` in some browsers, the page runs the backend itself.
 

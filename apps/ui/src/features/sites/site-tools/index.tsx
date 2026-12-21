@@ -26,6 +26,7 @@ import {
 	EMAIL_PREVIEW_PATH,
 	getRealmNavigationPath,
 } from '@/features/sites/site-preview/address-bar';
+import { useLivePreviewCanSignIn } from '@/features/sites/site-preview/use-live-preview-sign-in';
 import { usePreviewOpenTracks } from '@/features/sites/site-preview/use-preview-open-tracks';
 import { isDialogOpen, isTextEntry } from '@/lib/keyboard';
 import styles from './style.module.css';
@@ -109,10 +110,14 @@ function useAvailableSiteTools( site: SiteDetails, live: boolean ) {
 			return false;
 		}
 	}, [ design ] );
-	// A live site's preview isn't signed in to its host, so it shows only the site's pages; its
-	// dashboard opens in the user's browser.
+	// A live site's preview shows its pages and, where it signs in, its dashboard.
+	const liveAdmin = useLivePreviewCanSignIn( site.id );
 	return ( [ 'frontend', 'admin', 'design', 'database', 'email' ] as const )
-		.filter( ( id ) => ( ! live || id === 'frontend' ) && ( id !== 'design' || designAvailable ) )
+		.filter(
+			( id ) =>
+				( ! live || id === 'frontend' || ( id === 'admin' && liveAdmin ) ) &&
+				( id !== 'design' || designAvailable )
+		)
 		.map( ( id ) => ( {
 			id,
 			...getSiteTool( id ),

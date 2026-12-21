@@ -1,6 +1,6 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import {
-	DESIGN_INSPECTOR_EVENT,
+	FRAME_INSPECTOR_EVENT,
 	INSPECTOR_COMMAND_EVENT,
 	parseInspectorMessage,
 	type InspectorEvent,
@@ -8,7 +8,7 @@ import {
 import { __ } from '@wordpress/i18n';
 import { useEffect, useEffectEvent, useLayoutEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import inspectorUrl from 'virtual:design-inspector-url';
+import inspectorUrl from 'virtual:frame-inspector-url';
 import { useSiteAnnotations } from '@/features/annotations';
 import { forwardCommandPaletteShortcut, isShortcut } from '@/lib/keyboard';
 import { getInspectorCommand } from '../site-preview/preview-surface/inspector-command';
@@ -186,13 +186,13 @@ export function AnnotationFrame( {
 			forwardCommandPaletteShortcut( frame );
 		};
 		doc.addEventListener( 'keydown', onKeyDown );
-		win.addEventListener( DESIGN_INSPECTOR_EVENT, receive );
+		win.addEventListener( FRAME_INSPECTOR_EVENT, receive );
 		doc.head.append( script );
 		return () => {
 			resize?.disconnect();
 			observer.disconnect();
 			doc.removeEventListener( 'keydown', onKeyDown );
-			win.removeEventListener( DESIGN_INSPECTOR_EVENT, receive );
+			win.removeEventListener( FRAME_INSPECTOR_EVENT, receive );
 			( win as Window & { __studioInspectorDispose?: () => void } ).__studioInspectorDispose?.();
 			script.onload = null;
 			script.remove();

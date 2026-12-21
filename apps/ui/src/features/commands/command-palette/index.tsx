@@ -163,7 +163,6 @@ function SiteCommands( {
 	const siteCommands = getSiteCommands( {
 		site,
 		panelShown: panelShown ?? preview.open,
-		canAnnotate: connector.capabilities.annotatePreview,
 		annotating: annotations.active,
 		actions,
 		destinations,

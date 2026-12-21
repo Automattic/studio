@@ -233,7 +233,6 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		sidebarSiteReorder: true,
 		sidebarSiteInsert: true,
 		nativeFolderPicker: false,
-		annotatePreview: false,
 		studioLogs: false,
 		localMachine: true,
 		loopbackSignIn: true,
@@ -408,9 +407,6 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				`/sites/${ encodeURIComponent( siteId ) }/thumbnail`
 			);
 			return thumbnail;
-		},
-		async captureAnnotationRegion() {
-			throw new Error( 'Annotation screenshots are not available in the browser yet.' );
 		},
 		async captureSitePreview( siteId, { path, width, height } ) {
 			const { thumbnail } = await api< { thumbnail: string | null } >(
@@ -1132,6 +1128,14 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				body: JSON.stringify( { remoteSite } ),
 			} );
 			return connected;
+		},
+
+		async signInLivePreview( siteId ) {
+			const { url } = await api< { url: string | null } >( '/live-sites/sign-in-preview', {
+				method: 'POST',
+				body: JSON.stringify( { remoteSite: siteId, origin: location.origin } ),
+			} );
+			return url;
 		},
 
 		prefetchBlueprintPackages( blueprint ) {

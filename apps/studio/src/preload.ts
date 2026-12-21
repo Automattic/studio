@@ -112,6 +112,7 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'getAbsolutePathFromSite', siteId, relativePath ),
 	getSiteVisibility: ( provider, id ) => ipcRendererInvoke( 'getSiteVisibility', provider, id ),
 	connectLiveSite: ( remoteSite ) => ipcRendererInvoke( 'connectLiveSite', remoteSite ),
+	signInLivePreview: ( remoteSite ) => ipcRendererInvoke( 'signInLivePreview', remoteSite ),
 	setSiteVisibility: ( provider, id, value ) =>
 		ipcRendererInvoke( 'setSiteVisibility', provider, id, value ),
 	getRemoteSites: ( provider, localSiteId ) =>

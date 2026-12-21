@@ -1,4 +1,4 @@
-import { designInspectorPlugin } from './design-inspector-plugin';
+import { frameInspectorPlugin } from './frame-inspector-plugin';
 import { liveAssetsPlugin } from './live-assets-plugin';
 import { skillDescriptionsPlugin } from './skill-descriptions-plugin';
 import { createRequire } from 'module';
@@ -108,7 +108,7 @@ const devEntry =
 
 export default defineConfig( {
 	plugins: [
-		designInspectorPlugin(),
+		frameInspectorPlugin(),
 		skillDescriptionsPlugin(),
 		react(),
 		...( devEntry ? [ browserDevEntryPlugin ] : [] ),

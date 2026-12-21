@@ -50,6 +50,7 @@
 		"cli:package:standalone": "npm -w wp-studio run package:standalone",
 		"cli:bundle": "node --experimental-strip-types scripts/create-standalone-bundle.ts",
 		"cli:bundle:plugin": "node --experimental-strip-types scripts/create-plugin-bundle.ts",
+		"wordpress-plugin:bundle": "node --experimental-strip-types scripts/build-wordpress-plugin.ts",
 		"cli:watch": "npm -w wp-studio run watch",
 		"app:install:bundle": "npm -w studio-app run install:bundle",
 		"compare:perf": "npm -w compare-perf run compare",

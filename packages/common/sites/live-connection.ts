@@ -16,3 +16,21 @@ export async function connectLiveSite(
 	);
 	return connected;
 }
+
+/**
+ * The address that signs an app's preview in to a live site, through `studio code sign-in-preview`:
+ * for the app at `origin`, which frames the site, or for an app that shows the site itself. Resolves
+ * null when the site can't be signed in to.
+ */
+export async function signInLivePreview(
+	execute: ExecuteCliCommand,
+	remoteSite: string,
+	origin?: string
+): Promise< string | null > {
+	const { url } = await runCliCommand(
+		execute,
+		[ 'code', 'sign-in-preview', remoteSite, ...( origin ? [ '--origin', origin ] : [] ) ],
+		z.object( { url: z.string().nullable() } )
+	);
+	return url;
+}

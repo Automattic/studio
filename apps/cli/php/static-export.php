@@ -48,6 +48,15 @@ function studio_static_temp_files_dir( $options ) {
 WP_CLI::add_wp_hook( 'option_simply-static', 'studio_static_temp_files_dir' );
 WP_CLI::add_wp_hook( 'default_option_simply-static', 'studio_static_temp_files_dir' );
 
+// Tells the site's preview bridge to stay out of the exported pages.
+WP_CLI::add_wp_hook(
+	'ss_remote_get_args',
+	function ( $args ) {
+		$args['headers'] = array_merge( isset( $args['headers'] ) ? (array) $args['headers'] : array(), array( 'X-Studio-Static-Export' => '1' ) );
+		return $args;
+	}
+);
+
 // Run the job queue inline in this process instead of through loopback requests.
 WP_CLI::add_wp_hook( 'wp_archive_creation_job_loopback_available', '__return_false' );
 // GET_LOCK()/IS_USED_LOCK() don't exist on SQLite, and this process is the only worker.

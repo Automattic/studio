@@ -499,6 +499,30 @@ describe( 'useAgentRun queued handoff', () => {
 		);
 	} );
 
+	it( 'still stops a run when the question has already closed', async () => {
+		const { connector } = await setup();
+		act( () => {
+			connector.emit( 'onAgentEvent', started( 'run-old' ) );
+			connector.emit(
+				'onAgentEvent',
+				event( 'run-old', {
+					type: 'question.asked',
+					timestamp: '',
+					questionRequestId: 'stale',
+					questions: [ { question: 'Q1', options: [] } ],
+				} )
+			);
+		} );
+		connector.answerAgentQuestion.mockRejectedValueOnce( new Error( 'Already answered' ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Stop' } ) );
+		await waitFor( () => expect( connector.interruptAgentRun ).toHaveBeenCalledWith( 'run-old' ) );
+		expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith(
+			'run-old',
+			{ Q1: STOPPED_WITHOUT_ANSWER },
+			'stale'
+		);
+	} );
+
 	it( 'keeps force stop available and holds queued messages until the interrupted process exits', async () => {
 		const { connector } = await setup();
 		act( () => connector.emit( 'onAgentEvent', started( 'run-old' ) ) );

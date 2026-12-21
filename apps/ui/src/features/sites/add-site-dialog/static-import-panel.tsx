@@ -57,7 +57,7 @@ export function StaticImportPanel( { source, name }: { source: string; name: str
 				staticImportSource: source,
 			} );
 			placeNewSite( site.id );
-			await prompt.finish( site.id );
+			await prompt.finish( site );
 		} catch {
 			// A failure once the importer has started keeps the site so the import can resume.
 			void queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );

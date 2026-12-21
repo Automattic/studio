@@ -593,8 +593,8 @@ function GalleryDownload( {
 					}
 				} }
 			>
-				{ ! busy && <DownloadIcon /> }
-				{ grid ? __( 'Download All' ) : __( 'Download' ) }
+				{ ! busy && <DownloadIcon data-icon="inline-start" /> }
+				{ __( 'Download' ) }
 			</Button>
 		</>
 	);

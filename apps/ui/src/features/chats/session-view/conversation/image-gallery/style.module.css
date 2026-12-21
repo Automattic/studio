@@ -218,6 +218,7 @@ button.stack {
 }
 
 .galleryPopup {
+	--viewer-header-height: calc( var( --band-height ) + var( --border-width ) );
 	--viewer-inset: var( --space-6 );
 	--activity-inset: var( --viewer-inset );
 	--track-height: 0px;
@@ -228,7 +229,7 @@ button.stack {
 	scale: none;
 	opacity: 1;
 	display: grid;
-	grid-template-rows: var( --band-height ) minmax( 0, 1fr ) auto;
+	grid-template-rows: var( --viewer-header-height ) minmax( 0, 1fr ) auto;
 	row-gap: var( --track-gap );
 	grid-template-columns: minmax( 0, 1fr );
 	width: 100%;
@@ -327,14 +328,13 @@ button.stack {
 }
 .galleryPopup .artwork[data-zoomed] {
 	position: absolute;
-	top: 0;
+	top: var( --viewer-header-height );
 	width: max-content;
 	max-width: 100%;
-	height: 100dvh;
+	height: calc( 100dvh - var( --viewer-header-height ) );
 	border-radius: 0;
-	/* Allow the first and last pixels to scroll clear of the floating controls. */
-	padding-block: var( --band-height )
-		calc( 100dvh - 100cqh + var( --track-height ) + var( --activity-inset ) );
+	/* Allow the last pixels to scroll clear of the floating controls. */
+	padding-block-end: calc( 100dvh - 100cqh + var( --track-height ) + var( --activity-inset ) );
 	cursor: grab;
 	user-select: none;
 	overflow: auto;
@@ -377,15 +377,6 @@ button.stack {
 	scroll-padding-inline: var( --space-1 );
 	scrollbar-width: none;
 }
-.canvas:has( .artwork[data-zoomed] ) ~ .tools::before {
-	content: '';
-	position: absolute;
-	z-index: -1;
-	inset: 0 0 calc( -1 * var( --surface-fade-size ) );
-	pointer-events: none;
-	background: var( --background );
-	mask-image: linear-gradient( to top, var( --surface-strong-overlay-fade-stops ) );
-}
 .canvas:has( .artwork[data-zoomed] ) ~ .composer {
 	z-index: var( --z-overlay );
 }
@@ -422,11 +413,14 @@ button.stack {
 	box-shadow: 0 0 0 var( --thumbnail-size ) var( --backdrop );
 }
 .galleryPopup .tools {
+	--surface: var( --chat );
 	position: fixed;
 	z-index: var( --z-dialog );
 	top: 0;
 	inset-inline: 0;
-	height: var( --band-height );
+	height: var( --viewer-header-height );
+	background: var( --surface );
+	border-block-end: var( --border-width ) solid var( --border );
 	align-items: center;
 	justify-content: flex-end;
 	gap: var( --band-gap );

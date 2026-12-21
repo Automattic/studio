@@ -1,7 +1,8 @@
-import { Button, Menu, NotificationDot, Popover } from '@studio/ds';
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
+import { Button, NotificationDot, Popover } from '@studio/ds';
 import { ClockAlertIcon, GlobeIcon } from '@studio/ds/icons';
 import { useOffline } from '@studio/ds/hooks';
-import { getProviderSites, parseRemoteSite } from '@studio/providers';
+import { getProvider, getProviderSites, parseRemoteSite } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useState } from 'react';
@@ -19,7 +20,11 @@ import { useSiteVisibility } from '@/data/queries/use-site-visibility';
 import { CopyButton } from '@/features/clipboard';
 import { HostedSiteMenuItems, SiteAddressActionsMenu } from './destination-actions-menu';
 import { DestinationRow } from './destination-row';
-import { HostedAccessControl } from './hosted-access-control';
+import {
+	getPreviewLaunchLabel,
+	HostedAccessControl,
+	PreviewAccessControl,
+} from './hosted-access-control';
 import { HostedSiteRows } from './hosted-site-rows';
 import { PreviewExpiryHelp } from './preview-expiry';
 import { SiteAddressRow } from './site-address-row';
@@ -33,40 +38,36 @@ function getPreviewLaunchUrl( site: SiteDetails ) {
 	return preview && ! isPreviewExpired( preview ) ? preview.launchUrl : undefined;
 }
 
-export function PreviewLaunchButton( {
+export function PreviewSiteSummary( {
 	site,
-	menuItem,
+	publishPanel = false,
 }: {
 	site: SiteDetails;
-	menuItem?: boolean;
+	publishPanel?: boolean;
 } ) {
 	const connector = useConnector();
-	const launchUrl = getPreviewLaunchUrl( site );
-	if ( ! launchUrl ) return null;
-	const launch = () => void connector.openExternalUrl( launchUrl );
-	const label = __( 'Choose a plan and launch' );
-	return menuItem ? (
-		<>
-			<Menu.Separator />
-			<Menu.ActionButton onClick={ launch }>{ label }</Menu.ActionButton>
-		</>
-	) : (
-		<div className={ styles.shareFooter } data-control-size="lg">
-			<Button variant="accent" onClick={ launch }>
-				{ label }
-			</Button>
-		</div>
-	);
-}
-
-export function PreviewSiteSummary( { site }: { site: SiteDetails } ) {
-	const connector = useConnector();
-	const preview = site.liveRemote?.site.preview;
-	if ( ! preview ) return null;
+	const [ publicSelected, setPublicSelected ] = useState( false );
+	const [ failure, setFailure ] = useState< string >();
+	const offline = useOffline();
+	if ( ! site.liveRemote?.site.preview ) return null;
+	const preview = site.liveRemote.site.preview;
 	const url = preview.shareUrl ?? site.url;
 	const hostname = getLiveSiteDomain( site ) || getLiveSiteDomain( { url } );
 	const expired = isPreviewExpired( preview );
 	const expiry = describePreviewExpiry( preview );
+	const launchUrl = getPreviewLaunchUrl( site );
+	const openCheckout = async () => {
+		if ( ! launchUrl ) return;
+		setFailure( undefined );
+		try {
+			await connector.openExternalUrl( launchUrl );
+			setPublicSelected( false );
+		} catch ( error ) {
+			setFailure(
+				getErrorMessage( error ) ?? __( 'Could not open the setup page. Please try again.' )
+			);
+		}
+	};
 	return (
 		<>
 			<div className={ styles.publishRows }>
@@ -87,6 +88,17 @@ export function PreviewSiteSummary( { site }: { site: SiteDetails } ) {
 						</span>
 					</div>
 				) }
+				{ publishPanel && launchUrl && (
+					<PreviewAccessControl
+						publicSelected={ publicSelected }
+						readOnly={ false }
+						disabled={ offline }
+						onPublicSelectedChange={ ( next ) => {
+							setPublicSelected( next );
+							setFailure( undefined );
+						} }
+					/>
+				) }
 				{ expiry && (
 					<DestinationRow
 						render={
@@ -104,7 +116,20 @@ export function PreviewSiteSummary( { site }: { site: SiteDetails } ) {
 					/>
 				) }
 			</div>
-			<PreviewLaunchButton site={ site } />
+			{ launchUrl && (
+				<div className={ styles.shareFooter } data-control-size="lg">
+					<Button variant="accent" disabled={ publishPanel && offline } onClick={ openCheckout }>
+						{ publishPanel
+							? getPreviewLaunchLabel( getProvider( site.liveRemote.provider ).label )
+							: __( 'Choose a plan and launch' ) }
+					</Button>
+				</div>
+			) }
+			{ failure && (
+				<p role="alert" className={ styles.footerStatus }>
+					{ failure }
+				</p>
+			) }
 		</>
 	);
 }
@@ -132,7 +157,7 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 	return (
 		<Popover.Root open={ open } onOpenChange={ setOpen }>
 			{ getPreviewLaunchUrl( site ) ? (
-				<PublishTrigger launch />
+				<PublishTrigger />
 			) : (
 				<SiteDeliveryTrigger
 					tooltip={ triggerLabel }
@@ -151,7 +176,7 @@ export function LiveSiteStatus( { site }: { site: SiteDetails } ) {
 			<SiteDeliveryPanel label={ title }>
 				<SiteDeliveryStep title={ title }>
 					{ preview ? (
-						<PreviewSiteSummary site={ site } />
+						<PreviewSiteSummary site={ site } publishPanel />
 					) : (
 						<div className={ styles.publishRows }>
 							<SiteAddressRow

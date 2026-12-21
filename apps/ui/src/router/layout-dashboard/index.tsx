@@ -404,13 +404,6 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 		if ( ! fullscreen ) window.dispatchEvent( new Event( CHAT_WIDTH_RESET_EVENT ) );
 		setPanelFullscreen( fullscreen );
 	};
-	const toggleChat = () => {
-		if ( narrow ) {
-			setPanelOpen( ! panelVisible );
-		} else {
-			changePanelFullscreen( ! chatHidden );
-		}
-	};
 	useEffect(
 		() =>
 			connector.onTogglePanel( () => {
@@ -591,7 +584,6 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 		isLive: !! liveUrl,
 		close: closePanel,
 		chatHidden,
-		toggleChat: panelVisible ? toggleChat : undefined,
 		toggle: () => {
 			if ( panelVisible ) closePanel();
 			else setPanelFullscreen( false );

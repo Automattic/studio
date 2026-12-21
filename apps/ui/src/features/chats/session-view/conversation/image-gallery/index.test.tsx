@@ -19,9 +19,7 @@ describe( 'Chat images', () => {
 		await user.keyboard( '{Enter}' );
 		const dialog = await screen.findByRole( 'dialog', { name: 'Image gallery' } );
 		const gallery = within( dialog );
-		expect( gallery.getByRole( 'button', { name: 'Download All' } ) ).toHaveTextContent(
-			'Download All'
-		);
+		expect( gallery.getByRole( 'button', { name: 'Download' } ) ).toHaveTextContent( 'Download' );
 		expect( gallery.queryByText( 'Forest.png' ) ).not.toBeInTheDocument();
 		const first = gallery.getByRole( 'button', { name: 'View Garden' } );
 		await waitFor( () => expect( first ).toHaveFocus() );

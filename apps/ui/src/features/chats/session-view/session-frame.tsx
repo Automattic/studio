@@ -1,13 +1,5 @@
 import { TooltipPortalContainer } from '@studio/ds';
-import { useScrollFade } from '@studio/ds/hooks';
-import {
-	useCallback,
-	useImperativeHandle,
-	useLayoutEffect,
-	useRef,
-	type ReactNode,
-	type Ref,
-} from 'react';
+import { useImperativeHandle, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react';
 import { ActiveChatShortcuts } from '@/features/chats/chat-actions';
 import {
 	GalleryComposerContext,
@@ -29,8 +21,8 @@ interface SessionFrameProps {
 	children?: ReactNode;
 }
 
-// Lays out the chat column as fixed chrome over a full-height conversation
-// scroller. The site preview panel lives in the dashboard layout's
+// The conversation scrolls below the header and behind the composer.
+// The site preview panel lives in the dashboard layout's
 // PanelSplitFrame, which keeps it mounted across routes.
 export function SessionFrame( {
 	session,
@@ -44,14 +36,6 @@ export function SessionFrame( {
 	children,
 }: SessionFrameProps ) {
 	const scroller = useRef< HTMLDivElement >( null );
-	const setFadeElement = useScrollFade< HTMLDivElement >();
-	const setScroller = useCallback(
-		( node: HTMLDivElement | null ) => {
-			scroller.current = node;
-			setFadeElement( node );
-		},
-		[ setFadeElement ]
-	);
 	useImperativeHandle( scrollRef, () => scroller.current!, [] );
 	const rootRef = useRef< HTMLDivElement | null >( null );
 	const headerRef = useRef< HTMLDivElement >( null );
@@ -120,7 +104,7 @@ export function SessionFrame( {
 				>
 					{ header }
 				</div>
-				<div ref={ setScroller } className={ styles.scroll } data-chat-viewport>
+				<div ref={ scroller } className={ styles.scroll } data-chat-viewport>
 					<div>
 						<TooltipPortalContainer.Provider value={ scroller }>
 							<GalleryComposerContext.Provider value={ galleryDock ?? null }>

@@ -14,7 +14,6 @@ import { canUsePaidAiModels } from '@studio/common/lib/studio-assistant-quota';
 import { Button, IconButton, Spinner, VisuallyHidden } from '@studio/ds';
 import { getRemoteEditNotice, getSiteType, siteIcons } from '@/data/site-environment';
 import { ArrowDownIcon } from '@studio/ds/icons';
-import { getMotionDuration } from '@studio/ds/theme';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
@@ -84,11 +83,12 @@ import {
 	type ComposerHandle,
 } from '@/features/composer';
 import { getSiteDisplayName } from '@/data/site-display-name';
-import { PreviewParticles, StoppedSitePreview } from '@/features/sites';
+import { StoppedSitePreview } from '@/features/sites';
 import type { QueuedPrompt } from '@/data/agent-runs/store';
 import { pendingPreviewChat } from '../pending-preview-chat';
 import { Conversation, PendingTurn } from './conversation';
 import { QueuedPrompts } from './queued-prompts';
+import { EmptyChatBackground } from './empty-chat-background';
 import { getQueuedPromptDraft, updateQueuedPromptDraft } from './queued-prompts/edit-prompt';
 import { useGalleryComposer } from './conversation/image-gallery/composer-context';
 import { SessionFrame } from './session-frame';
@@ -272,8 +272,7 @@ function SessionViewContent( {
 		: queuedPrompts;
 	const showEmpty =
 		isEmpty && ! visibleQueuedPrompts.length && ! sendingPrompt && ! firstSend && ! incoming;
-	const centered = showEmpty && ! panelVisible && ! data?.entries.length;
-	const sendDraft = useSendSiteDraft( ownerSite, centered );
+	const sendDraft = useSendSiteDraft( ownerSite );
 	const sendMessage = useCallback(
 		( prompt: string, options?: Parameters< typeof sendSessionMessage >[ 1 ] ) =>
 			sessionId
@@ -403,7 +402,7 @@ function SessionViewContent( {
 		content: scrollContent,
 		paused: waitingForAnswer,
 	} );
-	useSessionCommands( sessionId );
+	useSessionCommands( sessionId, ownerSite?.id );
 	const canTogglePreview = !! ownerSite && effectiveEnvironment === 'local';
 	const annotationSiteId = canTogglePreview ? ownerSite.id : undefined;
 
@@ -507,19 +506,6 @@ function SessionViewContent( {
 		showEmpty && dismissedNoticeKey !== draftKey && effectiveEnvironment === 'live'
 			? getRemoteEditNotice( ownerSite?.liveRemote?.site, connector.capabilities.localMachine )
 			: undefined;
-	// The empty state fades out under the first prompt, then unmounts.
-	const [ emptySessionId, setEmptySessionId ] = useState( showEmpty ? draftKey : null );
-	if ( showEmpty && emptySessionId !== draftKey ) {
-		setEmptySessionId( draftKey );
-	}
-	useEffect( () => {
-		if ( showEmpty || emptySessionId === null ) return;
-		const timeoutId = window.setTimeout(
-			() => setEmptySessionId( null ),
-			getMotionDuration( 'layout' )
-		);
-		return () => window.clearTimeout( timeoutId );
-	}, [ showEmpty, emptySessionId ] );
 	const isChatReady =
 		( !! data || ( ! sessionId && !! ownerSite ) ) &&
 		! isQuotaLoading &&
@@ -746,7 +732,6 @@ function SessionViewContent( {
 		<SessionFrame
 			session={ data?.summary }
 			galleryDock={ dock }
-			centered={ centered }
 			scrollRef={ setScrollNode }
 			rootRef={ setFrameNode }
 			header={
@@ -906,19 +891,16 @@ function SessionViewContent( {
 				</div>
 			}
 			background={
-				emptySessionId === draftKey ? (
-					<div className={ styles.emptyState } data-hidden={ ! showEmpty || undefined }>
-						{ siteLoading && ! panelVisible ? (
-							<VisuallyHidden role="status">{ __( 'Loading site preview' ) }</VisuallyHidden>
-						) : null }
-						<PreviewParticles
-							showDots={ ! panelVisible }
-							active={ siteLoading && ! panelVisible }
-							showLogo={ siteLoading && ! panelVisible }
-						/>
-						{ showStoppedPreview ? <StoppedSitePreview site={ ownerSite } /> : null }
-					</div>
-				) : null
+				<EmptyChatBackground
+					key={ draftKey }
+					visible={ showEmpty }
+					loading={ siteLoading && ! panelVisible }
+				>
+					{ siteLoading && ! panelVisible && (
+						<VisuallyHidden role="status">{ __( 'Loading site preview' ) }</VisuallyHidden>
+					) }
+					{ showStoppedPreview ? <StoppedSitePreview site={ ownerSite } /> : null }
+				</EmptyChatBackground>
 			}
 		>
 			<div data-chat-transcript className={ clsx( styles.column, styles.conversationSpacing ) }>

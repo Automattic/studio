@@ -70,6 +70,15 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	align-items: center;
 }
 
+/* Keep the expiry in place even while the two actions are hidden.
+   The first icon's inset supplies the gap after the date. */
+.siteRow[data-has-expiry]:where( :has( + .siteActions > button ~ button ) ) {
+	padding-inline-end: calc(
+		var( --sidebar-row-action-inset ) + 2 * var( --sidebar-row-action-size ) +
+			var( --sidebar-row-action-gap )
+	);
+}
+
 .siteRow[data-has-expiry] .siteText {
 	flex: 0 1 auto;
 }
@@ -102,6 +111,7 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 }
 
 .needsInputBadge {
+	width: var( --sidebar-row-action-size );
 	background-color: transparent;
 	color: var( --accent );
 }
@@ -168,8 +178,7 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 }
 
 .groupHeader {
-	gap: var( --band-gap );
-	padding-inline-end: var( --space-control-sm-inset );
+	gap: var( --sidebar-action-gap );
 	flex-shrink: 0;
 	position: sticky;
 	top: 0;

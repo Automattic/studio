@@ -378,7 +378,7 @@ describe( 'SessionView scrolling', () => {
 } );
 
 describe( 'First turn', () => {
-	it( 'keeps the composer docked beside the preview and centers it when the panel closes', async () => {
+	it( 'keeps the site composer docked when the preview panel closes', async () => {
 		const connector = chatConnector( { site: { ...SITE, running: true } } );
 		renderApp( { connector, path: '/sites/site-1/new' } );
 		const frame = () => screen.getByRole( 'combobox', COMPOSER ).closest( '[data-chat-frame]' );
@@ -386,7 +386,8 @@ describe( 'First turn', () => {
 		const hide = await screen.findByRole( 'button', { name: 'Hide panel' } );
 		expect( frame() ).not.toHaveAttribute( 'data-centered' );
 		fireEvent.click( hide );
-		await waitFor( () => expect( frame() ).toHaveAttribute( 'data-centered' ) );
+		await screen.findByRole( 'button', { name: 'Show panel' } );
+		expect( frame() ).not.toHaveAttribute( 'data-centered' );
 	} );
 
 	it( 'shows the prompt before the new chat has a session', async () => {
@@ -396,7 +397,7 @@ describe( 'First turn', () => {
 		renderApp( { connector, path: '/sites/site-1/new' } );
 		const input = await screen.findByRole( 'combobox', COMPOSER );
 		const frame = input.closest( '[data-chat-frame]' );
-		expect( frame ).toHaveAttribute( 'data-centered' );
+		expect( frame ).not.toHaveAttribute( 'data-centered' );
 		setComposerText( input, 'Build my homepage' );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		await waitFor( () => expect( connector.createSession ).toHaveBeenCalledOnce() );
@@ -420,6 +421,9 @@ describe( 'SessionView stopped site', () => {
 		await composer();
 
 		expect( await screen.findByRole( 'img', { name: 'Saved site preview' } ) ).toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'heading', { name: 'What will you make?' } )
+		).not.toBeInTheDocument();
 
 		connector.state.sessions = [
 			{ ...connector.state.sessions[ 0 ], entries: [ prompt( 'Hello' ) ] },

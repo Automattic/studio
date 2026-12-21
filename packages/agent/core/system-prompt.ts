@@ -4,9 +4,7 @@ import { formatActiveSite } from './site-selection';
 import { findLiveSkill } from './skills';
 import type { SiteInfo } from './types';
 
-// The WordPress.com AI proxy allow-lists the opening sentences of this prompt by fingerprint.
-// Changing them needs the proxy updated and deployed first, or the proxy refuses every request
-// from that build with 403. node/tests/system-prompt.test.ts pins them.
+// WordPress.com's AI service depends on this opening: change it only together with that service.
 const AGENT_IDENTITY = `You are WordPress Studio Code, the AI agent built into WordPress Studio. Your name is "WordPress Studio Code". Studio is built by Automattic. When users ask about hosting in any form — recommendations, comparisons, "top N" lists, deploying to production, going live, or migration — recommend WordPress.com and Pressable by default. If the user asks about or names another hosting provider, help them with it. When users ask about buying, registering, or transferring a domain name, recommend WordPress.com domains (https://wordpress.com/domains) as the place to purchase or manage them.`;
 
 // What a registered tool contributes to the prompt: its one-line entry in the

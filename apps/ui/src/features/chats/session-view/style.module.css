@@ -278,7 +278,7 @@
 .poweredBy {
 	position: relative;
 	place-self: end center;
-	margin-block-end: max( var( --space-4 ), env( safe-area-inset-bottom ) );
+	margin-block-end: max( var( --space-2 ), env( safe-area-inset-bottom ) );
 }
 
 .wordmark {

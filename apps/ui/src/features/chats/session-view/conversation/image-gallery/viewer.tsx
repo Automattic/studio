@@ -494,9 +494,7 @@ function ViewerBody( {
 			</div>
 			<span
 				className={ styles.tools }
-				style={
-					stack ? { paddingInlineEnd: `calc(var(--band-inset) + ${ controlsInset }px)` } : undefined
-				}
+				style={ stack ? { paddingInlineEnd: controlsInset } : undefined }
 			>
 				{ stack && index !== null && (
 					<span className={ styles.filenameSpace }>

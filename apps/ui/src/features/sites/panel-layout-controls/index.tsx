@@ -1,5 +1,5 @@
-import { IconButton } from '@studio/ds';
-import { FullscreenIcon, PanelRightIcon } from '@studio/ds/icons';
+import { IconButton, ToolbarButton, Tooltip, TooltipContent, TooltipTrigger } from '@studio/ds';
+import { ChatIcon, FullscreenIcon, PanelRightIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import styles from './style.module.css';
 
@@ -16,6 +16,8 @@ export function PanelLayoutControls( {
 	fullscreen: boolean;
 	onFullscreenChange: ( fullscreen: boolean ) => void;
 } ) {
+	const label = fullscreen ? __( 'Show chat' ) : __( 'Expand panel' );
+	const Icon = fullscreen ? ChatIcon : FullscreenIcon;
 	return (
 		<div className={ styles.controls }>
 			<div
@@ -24,12 +26,21 @@ export function PanelLayoutControls( {
 				aria-hidden={ ! showFullView || undefined }
 				inert={ ! showFullView }
 			>
-				<IconButton
-					icon={ <FullscreenIcon inward={ fullscreen } /> }
-					label={ fullscreen ? __( 'Show chat' ) : __( 'Expand panel' ) }
-					onClick={ () => onFullscreenChange( ! fullscreen ) }
-					tooltipSide="bottom"
-				/>
+				<Tooltip disabled={ fullscreen }>
+					<TooltipTrigger
+						render={
+							<ToolbarButton
+								data-icon-button={ fullscreen ? undefined : '' }
+								aria-label={ label }
+								onClick={ () => onFullscreenChange( ! fullscreen ) }
+							/>
+						}
+					>
+						<Icon data-icon="inline-start" />
+						{ fullscreen && label }
+					</TooltipTrigger>
+					<TooltipContent side="bottom">{ label }</TooltipContent>
+				</Tooltip>
 			</div>
 			<IconButton
 				highlightOnToggle={ false }

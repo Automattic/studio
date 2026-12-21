@@ -212,11 +212,12 @@
 	--surface-fade-size: 24px;
 	--surface-fade-low: 0.1;
 	--sidebar-header-fade-size: 14px;
-	/* Where the band's first control starts on macOS, past the traffic lights. */
-	--traffic-light-space: 92px;
+	/* The native macOS buttons stay the same size when the renderer zooms. */
+	--traffic-light-space: calc( 92px / var( --window-zoom, 1 ) );
 
 	--motion-duration-feedback: 50ms;
 	--motion-duration-surface: 100ms;
+	--motion-duration-overlay: 160ms;
 	--motion-duration-quick: 240ms;
 	--motion-duration-disclosure: var( --motion-duration-quick );
 	--motion-duration-layout: 320ms;

@@ -219,7 +219,7 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 		narrow,
 	} );
 	const panelExpanded = showPanel && ( ! narrow || chatHidden );
-	const showFullView = showPanel;
+	const showFullView = showPanel && ! narrow;
 	const [ tabHeader, setTabHeader ] = useState< HTMLDivElement | null >( null );
 	const routeSiteId = routeSite?.id;
 	useLayoutEffect( () => {
@@ -227,8 +227,13 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 		const lead = tabHeader.querySelector< HTMLElement >( '[data-site-header-reserved]' );
 		const actions = tabHeader.querySelector< HTMLElement >( '[data-site-header-delivery]' );
 		const actionsContainer = tabHeader.querySelector< HTMLElement >( '[data-site-header-actions]' );
-		if ( ! lead ) return;
+		const controls = tabHeader.querySelector< HTMLElement >( '[data-layout-controls]' );
+		if ( ! lead || ! controls ) return;
 		const measure = () => {
+			tabHeader.style.setProperty(
+				'--layout-controls-width',
+				`${ controls.getBoundingClientRect().width }px`
+			);
 			const box = tabHeader.getBoundingClientRect();
 			const title = lead.getBoundingClientRect();
 			tabHeader.style.setProperty(
@@ -236,10 +241,7 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 				`${ isRTL() ? box.right - title.left : title.right - box.left }px`
 			);
 			if ( ! actions || ! actionsContainer ) {
-				tabHeader.style.setProperty(
-					'--tabs-actions-width',
-					`calc(var(--band-inset) + ${ inlineEndControlsInset }px)`
-				);
+				tabHeader.style.setProperty( '--tabs-actions-width', inlineEndControlsInset );
 				return;
 			}
 			const buttons = actions.getBoundingClientRect();
@@ -250,6 +252,7 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 		};
 		const observer = new ResizeObserver( measure );
 		observer.observe( lead );
+		observer.observe( controls );
 		if ( actions ) observer.observe( actions );
 		observer.observe( tabHeader );
 		measure();
@@ -339,15 +342,26 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 		setOpen,
 		runLayoutTransition,
 	] );
+	const syncSidebarForPanel = useRef< ( open: boolean ) => void >( null );
 	const setPanelOpen = useCallback(
-		( open: boolean ) => {
+		( open: boolean, { fullscreen }: { fullscreen?: boolean } = {} ) => {
 			runLayoutTransition( () => {
+				if ( open !== panelVisible ) syncSidebarForPanel.current?.( open );
 				setOpen( open, { siteId: previewSiteId } );
+				if ( fullscreen !== undefined ) setChatHidden( fullscreen, previewSiteId );
 				if ( homeSiteId )
 					return navigate( { to: '/sites/$siteId/new', params: { siteId: homeSiteId } } );
 			}, true );
 		},
-		[ setOpen, previewSiteId, homeSiteId, navigate, runLayoutTransition ]
+		[
+			panelVisible,
+			setOpen,
+			setChatHidden,
+			previewSiteId,
+			homeSiteId,
+			navigate,
+			runLayoutTransition,
+		]
 	);
 	const closePanel = () => {
 		if ( panelVisible ) setPanelOpen( false );
@@ -389,20 +403,12 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 		}
 	}, [ homeSiteId, previewSiteId, siteActive, navigate, restarting, restartStates, queryClient ] );
 	const setPanelFullscreen = useCallback(
-		( fullscreen: boolean ) => {
-			runLayoutTransition( () => {
-				setOpen( true );
-				setChatHidden( fullscreen, previewSiteId );
-				if ( homeSiteId ) {
-					return navigate( { to: '/sites/$siteId/new', params: { siteId: homeSiteId } } );
-				}
-			}, true );
-		},
-		[ setOpen, setChatHidden, previewSiteId, homeSiteId, navigate, runLayoutTransition ]
+		( fullscreen: boolean ) => setPanelOpen( true, { fullscreen } ),
+		[ setPanelOpen ]
 	);
 	const changePanelFullscreen = ( fullscreen: boolean ) => {
 		if ( ! fullscreen ) window.dispatchEvent( new Event( CHAT_WIDTH_RESET_EVENT ) );
-		setPanelFullscreen( fullscreen );
+		setPanelOpen( true, { fullscreen } );
 	};
 	useEffect(
 		() =>
@@ -487,6 +493,8 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 
 	const content = (
 		<SidebarLayout
+			panelToggleRef={ syncSidebarForPanel }
+			panelOpen={ panelVisible }
 			showSidebar={ ! emptyHostedWorkspace }
 			chatOnly={ ! panelVisible && !! ( sessionId || newSessionSiteId ) }
 		>
@@ -526,7 +534,6 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 									data-sidebar-flyout-header
 									className={ styles.header }
 									data-panel-open={ showPanel || undefined }
-									data-full-view-control={ showFullView || undefined }
 									data-panel-fullscreen={ ( showPanel && chatHidden ) || undefined }
 								>
 									<div className={ styles.chatHeader }>
@@ -549,11 +556,11 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 											onClosePanel={ closePanel }
 										/>
 									</div>
+
 									<div
+										data-layout-controls
 										className={ styles.layoutControls }
-										style={ {
-											insetInlineEnd: `calc(var(--band-inset) + ${ inlineEndControlsInset }px)`,
-										} }
+										style={ { insetInlineEnd: inlineEndControlsInset } }
 									>
 										<PanelLayoutControls
 											showFullView={ showFullView }

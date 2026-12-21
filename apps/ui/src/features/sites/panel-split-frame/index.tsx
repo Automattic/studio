@@ -1,8 +1,8 @@
 import { ResizeHandle, ResizeOverlay } from '@studio/ds';
-import { getMotionDuration } from '@studio/ds/theme';
+import { useResizeSettling } from '@/data/use-resize-settling';
 import { __, isRTL } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { WindowControlsCornerContext } from '@/data/host/use-window-controls-inset';
 import { PANEL_SPLIT_MIN_WIDTH } from '@/data/resizable-panels';
 import { useSidebarCollapsed } from '@/data/use-sidebar-collapsed';
@@ -38,30 +38,30 @@ export function PanelSplitFrame( {
 }: PanelSplitFrameProps ) {
 	const showPanel = panelOpen && panel != null;
 	const contentCollapsed = showPanel && chatHidden;
-	const [ closingChat, setClosingChat ] = useState( false );
-	const { rootRef, containerWidth, contentWidthVar, isResizing, handleProps } = usePanelSplit( {
+	const {
+		rootRef,
+		containerWidth,
+		contentWidthVar,
+		chatCollapse,
+		panelCollapse,
+		isResizing,
+		handleProps,
+	} = usePanelSplit( {
 		showPanel,
 		siteId,
 		onPanelClose,
-		onChatClose:
-			onChatClose &&
-			( () => {
-				setClosingChat( true );
-				onChatClose();
-			} ),
+		onChatClose,
 	} );
-	useEffect( () => {
-		if ( ! closingChat ) return;
-		const timer = window.setTimeout( () => setClosingChat( false ), getMotionDuration( 'layout' ) );
-		return () => window.clearTimeout( timer );
-	}, [ closingChat ] );
+	const layout = ! showPanel ? 'chat' : contentCollapsed ? 'panel' : 'split';
+	const moving = useResizeSettling( isResizing, layout );
 	const isSidebarCollapsed = useSidebarCollapsed();
 	const resizable = ( containerWidth ?? Infinity ) >= PANEL_SPLIT_MIN_WIDTH;
 
 	const rootStyle = {
-		'--panel-frame-boundary': showPanel ? ( contentCollapsed ? '0px' : contentWidthVar ) : '100%',
+		'--chat-collapse': contentCollapsed ? 1 : chatCollapse,
+		'--panel-collapse': showPanel ? panelCollapse : 1,
 		'--panel-frame-content-width': contentWidthVar,
-		'--panel-frame-visible-content-width': contentCollapsed ? '0px' : contentWidthVar,
+		'--panel-min-width': handleProps.minWidth ? `${ handleProps.minWidth }px` : '100%',
 	} as CSSProperties;
 	// Which pane reaches the window's top-right corner. The panel sits at the
 	// inline end, so in RTL it only gets there when it fills the frame, and the
@@ -82,7 +82,7 @@ export function PanelSplitFrame( {
 					showPanel && ! contentCollapsed && styles.rootEdge
 				) }
 				style={ rootStyle }
-				data-closing-chat={ ( closingChat && contentCollapsed ) || undefined }
+				data-panel-moving={ moving || undefined }
 			>
 				{ header }
 				<div

@@ -49,7 +49,12 @@ import {
 import { AiAccessRequiredNotice, AiBlockedNotice } from '@/features/credits';
 import { SavingCheckpoint } from './saving-checkpoint';
 import styles from './style.module.css';
-import type { PendingQuestion, QueuedPrompt, SendMessageOptions } from '@/data/agent-runs/store';
+import type {
+	PendingQuestion,
+	QuestionCountdown,
+	QueuedPrompt,
+	SendMessageOptions,
+} from '@/data/agent-runs/store';
 import type { LoadedAiSession, SessionEntry } from '@/data/core';
 import type { TranscriptItem } from '@/features/chats/session-view/conversation/transcript-items';
 
@@ -315,7 +320,7 @@ export const Conversation = memo( function Conversation( {
 	queuedPrompts?: readonly QueuedPrompt[];
 	pendingSteers?: readonly QueuedPrompt[];
 	sendingPrompt?: QueuedPrompt;
-	questionCountdown?: import('@/data/agent-runs/store').QuestionCountdown;
+	questionCountdown?: QuestionCountdown;
 	onQuestionInteraction?: () => void;
 	onQuestionReply?: (
 		entryId: string,

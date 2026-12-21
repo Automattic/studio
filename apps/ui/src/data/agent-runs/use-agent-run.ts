@@ -8,6 +8,7 @@ import {
 	hasUnansweredQuestion,
 	initialAgentRunState,
 	type PendingQuestion,
+	type QuestionCountdown,
 	type QueuedPrompt,
 	type QueuePauseReason,
 	type SendMessageOptions,
@@ -16,7 +17,7 @@ import {
 export type { QueuedPrompt, QueuePauseReason } from './store';
 
 interface LiveAgentEvents {
-	questionCountdown?: AgentRunState[ 'questionCountdown' ];
+	questionCountdown?: QuestionCountdown;
 	cancelQuestionCountdown: () => void;
 	// Agent loop is working - drives the thinking indicator. Clears at
 	// `turn.completed`, before the subprocess has finished winding down.

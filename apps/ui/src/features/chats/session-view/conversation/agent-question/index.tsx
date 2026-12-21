@@ -16,6 +16,7 @@ import { readQuestionAnswers, type AgentQuestionRenderItem } from '../transcript
 import { AgentQuestion } from './agent-question';
 import { InlineQuestions } from './inline-questions';
 import styles from './style.module.css';
+import type { QuestionCountdown } from '@/data/agent-runs/store';
 
 // A turn-ending question has no waiting run to hold its answers between visits.
 const replyProgress = createStoredMap< Record< string, string > | 'skipped' >(
@@ -98,7 +99,7 @@ export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
 	onAnswer: ( question: string, label: string ) => void;
 	onAnswerQuestions?: ( updates: Record< string, string > ) => Promise< boolean >;
 	onReply?: ( entryId: string, text: string ) => void;
-	questionCountdown?: import('@/data/agent-runs/store').QuestionCountdown;
+	questionCountdown?: QuestionCountdown;
 	onQuestionInteraction?: () => void;
 	onQuestionReply?: (
 		entryId: string,

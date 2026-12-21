@@ -21,7 +21,7 @@ import { isUnlaunchedPreview } from '../sites';
 import { readAgentSettings } from '../user-settings';
 import { openSite, type WpCliAsset } from '../ssh';
 import { createLiveAgentHost } from './host';
-import type { ChatSite, LiveChats } from '../chats';
+import type { LiveChats } from '../chats';
 import type { LiveSignIn } from '../auth';
 import type { AskUserQuestion, SiteInfo, StudioAgentHost } from '@studio/agent/browser';
 import type {
@@ -32,7 +32,7 @@ import type {
 import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 import type { StudioAiSessionInputPayload } from '@studio/agent/protocol/chat-images';
 import type { StudioUserPromptData } from '@studio/agent/protocol/sessions/entry-types';
-import type { TurnStatus } from '@studio/agent/protocol/sessions/types';
+import type { RemoteSessionSite, TurnStatus } from '@studio/agent/protocol/sessions/types';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { UserSkill } from '@studio/common/lib/user-skills';
 
@@ -77,9 +77,11 @@ export class LiveAgentRuns {
 		this.signIn = signIn;
 	}
 
-	async createSession( site?: ChatSite & { siteAgent?: { agentId: string; model?: string } } ) {
+	async createSession( site?: RemoteSessionSite ) {
+		const continuation = site?.continuation;
 		const summary = await this.chats.create(
-			site && { id: site.id, name: site.name, url: site.url }
+			site && { id: site.id, name: site.name, url: site.url },
+			continuation && { siteAgentContextId: continuation.contextId, title: continuation.title }
 		);
 		if ( site ) {
 			await this.chats.appendCustom( summary.id, 'studio.site_selected', {
@@ -96,6 +98,12 @@ export class LiveAgentRuns {
 					model: site.siteAgent.model,
 				} );
 			}
+		}
+		if ( continuation ) {
+			for ( const message of continuation.messages ) {
+				await this.chats.appendCustom( summary.id, 'studio.site_conversation_message', message );
+			}
+			return ( await this.chats.load( summary.id ) ).summary;
 		}
 		return summary;
 	}
@@ -270,6 +278,7 @@ export class LiveAgentRuns {
 		this.emit( run, { type: 'turn.started', timestamp: nowIso() } );
 		let status: TurnStatus = 'success';
 		let errorMessage: string | undefined;
+		let siteAgentContextId: string | undefined;
 		let galleryImportFailed = false;
 		try {
 			const selected = resolveActiveSiteFromEntries( chat.entries );
@@ -342,7 +351,13 @@ export class LiveAgentRuns {
 				ai: siteAgent
 					? createSiteAgentConnection(
 							{ token: signIn.token, blogId: Number( parseRemoteSite( remoteSite! ).identifier ) },
-							{ agentId: siteAgent.agentId, sessionId, model: siteAgent.model }
+							{
+								agentId: siteAgent.agentId,
+								sessionId:
+									( remoteSite === chat.site?.id && chat.metadata.siteAgentContextId ) || sessionId,
+								model: siteAgent.model,
+								onContextId: ( id ) => ( siteAgentContextId = id ),
+							}
 					  )
 					: await wpcomAi.model( signIn, model, { sessionId } ),
 				thinking: resolveSessionThinking( chat.entries, model ),
@@ -408,6 +423,11 @@ export class LiveAgentRuns {
 					...( status === 'error' && errorMessage ? { errorMessage } : {} ),
 				} )
 				.catch( () => undefined );
+			if ( siteAgentContextId ) {
+				await chats.updateMetadata( sessionId, { siteAgentContextId } ).catch( () => {
+					console.warn( 'Could not save the site agent context ID.' );
+				} );
+			}
 			await chats.releaseLease( sessionId );
 			this.emit( run, {
 				type: 'turn.completed',

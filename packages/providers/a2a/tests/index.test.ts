@@ -2,7 +2,7 @@
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { normalizeContext } from '@earendil-works/pi-ai';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createA2AConnection, readAgentCard } from '..';
 import type { AssistantMessage, UserMessage } from '@earendil-works/pi-ai';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -33,6 +33,7 @@ async function withServer(
 }
 
 const headers = { Authorization: 'Bearer test-token' };
+const clientContextId = 'studio-chat-1';
 const taskId = 'run-1';
 const task = { kind: 'task', id: taskId, status: { state: 'working' } };
 const textPart = ( text: string ) => ( { kind: 'text', text } );
@@ -115,7 +116,15 @@ describe( 'createA2AConnection', () => {
 			deltas: [ 'Draft', 'Hello ', '世界!' ],
 		},
 		{
-			name: 'shows a completed status message',
+			name: 'reports a server-assigned context ID only once',
+			taskContextId: 'server-ctx',
+			frames: [ { result: { ...task, contextId: 'server-ctx' } }, final( 'completed', 'Done' ) ],
+			text: 'Done',
+			reportedContextId: 'server-ctx',
+		},
+		{
+			name: 'does not report an echoed context ID',
+			taskContextId: clientContextId,
 			frames: [ final( 'completed', 'Done' ) ],
 			text: 'Done',
 		},
@@ -124,9 +133,15 @@ describe( 'createA2AConnection', () => {
 			frames: [ chunk( 'Recovered ', false ) ],
 			polls: [
 				task,
-				{ ...task, status: status( 'completed' ), artifacts: [ artifact( 'Recovered reply' ) ] },
+				{
+					...task,
+					contextId: 'polled-ctx',
+					status: status( 'completed' ),
+					artifacts: [ artifact( 'Recovered reply' ) ],
+				},
 			],
 			text: 'Recovered reply',
+			reportedContextId: 'polled-ctx',
 		},
 		{
 			name: 'ends the turn for input-required',
@@ -143,7 +158,9 @@ describe( 'createA2AConnection', () => {
 			frames: [ { error: { code: -32603, message: 'Agent unavailable' } } ],
 			error: 'Agent unavailable',
 		},
-	] )( '$name', async ( { frames, polls = [], text, error, deltas } ) => {
+	] )( '$name', async ( testCase ) => {
+		const { frames, polls = [], text, error, deltas, taskContextId, reportedContextId } = testCase;
+		const onContextId = vi.fn();
 		const requests: { accept?: string; authorization?: string; body: unknown }[] = [];
 		await withServer(
 			async ( request, response ) => {
@@ -160,7 +177,7 @@ describe( 'createA2AConnection', () => {
 					response.writeHead( 200, { 'Content-Type': 'text/event-stream' } );
 					response.write( ': heartbeat\r\n\r\nda' );
 					response.end(
-						[ { result: task }, ...frames ]
+						[ { result: { ...task, contextId: taskContextId } }, ...frames ]
 							.map(
 								( frame ) =>
 									`data: ${ JSON.stringify( { jsonrpc: '2.0', id: body.id, ...frame } ) }\r\n\r\n`
@@ -171,7 +188,11 @@ describe( 'createA2AConnection', () => {
 				} else {
 					response.writeHead( 200, { 'Content-Type': 'application/json' } );
 					response.end(
-						JSON.stringify( { jsonrpc: '2.0', id: body.id, result: polls[ requests.length - 2 ] } )
+						JSON.stringify( {
+							jsonrpc: '2.0',
+							id: body.id,
+							result: polls[ requests.length - 2 ],
+						} )
 					);
 				}
 			},
@@ -179,8 +200,9 @@ describe( 'createA2AConnection', () => {
 				const connection = createA2AConnection( {
 					endpoint,
 					headers,
-					contextId: 'studio-chat-1',
+					contextId: clientContextId,
 					model: 'chosen-model',
+					onContextId,
 				} );
 				const stream = connection.stream!(
 					connection.model,
@@ -210,6 +232,7 @@ describe( 'createA2AConnection', () => {
 				if ( text ) expect( output.content ).toEqual( [ { type: 'text', text } ] );
 			}
 		);
+		expect( onContextId.mock.calls ).toEqual( reportedContextId ? [ [ reportedContextId ] ] : [] );
 		expect( requests ).toEqual( [
 			{
 				accept: 'text/event-stream',
@@ -223,7 +246,7 @@ describe( 'createA2AConnection', () => {
 							kind: 'message',
 							role: 'user',
 							messageId: expect.stringMatching( /^[\da-f-]{36}$/ ),
-							contextId: 'studio-chat-1',
+							contextId: clientContextId,
 							parts: [
 								textPart( 'Look at this' ),
 								{ kind: 'file', file: { mimeType: 'image/png', bytes: 'AQID' } },

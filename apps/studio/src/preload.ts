@@ -225,6 +225,10 @@ const api: IpcApi = {
 	recordAnalyticsEvent: ( eventName, props, siteId ) =>
 		ipcRendererInvoke( 'recordAnalyticsEvent', eventName, props, siteId ),
 	listAiSessions: () => ipcRendererInvoke( 'listAiSessions' ),
+	getSiteConversationsEnabled: () => ipcRendererInvoke( 'getSiteConversationsEnabled' ),
+	listSiteConversations: ( siteId ) => ipcRendererInvoke( 'listSiteConversations', siteId ),
+	getSiteConversation: ( siteId, conversationId ) =>
+		ipcRendererInvoke( 'getSiteConversation', siteId, conversationId ),
 	searchAiSessionMessages: ( query, sessionIds, requestId ) =>
 		ipcRendererInvoke( 'searchAiSessionMessages', query, sessionIds, requestId ),
 	cancelAiSessionMessageSearch: ( requestId ) =>

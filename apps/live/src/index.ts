@@ -8,6 +8,11 @@ export {
 } from './auth';
 export { connectLiveBackend, warnBeforeLastTabCloses } from './client';
 export {
+	getSiteConversation,
+	isBrowserSiteConversationsEnabled,
+	listSiteConversations,
+} from './site-conversations';
+export {
 	keepSiteInSidebar,
 	readAgentInstructions,
 	readPreferences,

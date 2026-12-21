@@ -268,6 +268,28 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 			} );
 			continue;
 		}
+		if ( isStudioCustomEntryOfType( entry, 'studio.site_conversation_message' ) ) {
+			const data = entry.data;
+			if ( ! data?.content.trim() ) continue;
+			const timestamp = data.createdAt ? Date.parse( data.createdAt ) : null;
+			const message = {
+				key: `${ entryIndex }:site-message`,
+				entryId: entry.id,
+				text: data.content,
+				timestamp,
+			};
+			items.push(
+				data.role === 'user'
+					? { ...message, kind: 'user-text' }
+					: {
+							...message,
+							kind: 'assistant-text',
+							messageText: data.content,
+							copyText: data.content,
+					  }
+			);
+			continue;
+		}
 		if ( isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) {
 			const data = ( entry as StudioCustomEntry< 'studio.user_prompt' > ).data;
 			if ( ! data || ( data.source !== 'prompt' && data.source !== 'steer' ) ) continue;

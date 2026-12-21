@@ -6,13 +6,21 @@ import { getSessionTitle } from '@/features/chats';
 import { ChatRow, RetryLoadingChats } from './chat-row';
 import { mergeVisibleOrder } from './sidebar-collections';
 import { SidebarReorderableList } from './sidebar-reorderable-list';
+import { mergeByActivity } from './site-conversation-list';
+import { RetryLoadingSiteConversations, SiteConversationRow } from './site-conversation-row';
 import styles from './style.module.css';
-import type { AiSessionSummary, SiteDetails } from '@/data/core';
+import type { AiSessionSummary, SiteConversationSummary, SiteDetails } from '@/data/core';
 import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
 // Chats listed at first under a site, and how many more each Show more adds.
 const CHATS_INITIAL_COUNT = 5;
 const CHATS_PAGE_SIZE = 10;
+
+interface SiteConversationsList {
+	items: SiteConversationSummary[];
+	error?: string;
+	onRetry: () => void;
+}
 
 // The chats listed under a site's row.
 export function SiteChats( {
@@ -26,6 +34,7 @@ export function SiteChats( {
 	onOpenDraft,
 	onReorderChats,
 	onSiteOpen,
+	siteConversations,
 }: {
 	site: SiteDetails;
 	chats: AiSessionSummary[];
@@ -37,10 +46,15 @@ export function SiteChats( {
 	onOpenDraft: () => void;
 	onReorderChats: ( ids: string[] ) => void | Promise< unknown >;
 	onSiteOpen?: () => void;
+	siteConversations?: SiteConversationsList;
 } ) {
-	// Include the active chat when unfolding. Only Show more or Show in site
-	// should change the list's height after that.
-	const countThrough = ( id?: string ) => chats.findIndex( ( chat ) => chat.id === id ) + 1;
+	const merged = siteConversations?.items.length
+		? mergeByActivity( chats, siteConversations.items )
+		: undefined;
+	const list = merged ?? chats;
+	// Include the active chat when unfolding, even if site conversations arrive later.
+	const [ initialActiveId ] = useState( activeSessionId );
+	const countThrough = ( id?: string ) => list.findIndex( ( item ) => item.id === id ) + 1;
 	const [ visibleCount, setVisibleCount ] = useState( () =>
 		Math.max( CHATS_INITIAL_COUNT, countThrough( activeSessionId ) )
 	);
@@ -48,7 +62,10 @@ export function SiteChats( {
 		const count = countThrough( revealChatId );
 		if ( count > visibleCount ) setVisibleCount( count );
 	}
-	const visibleChats = chats.slice( 0, visibleCount );
+	const shownCount = merged
+		? Math.max( visibleCount, countThrough( initialActiveId ) )
+		: visibleCount;
+	const visibleChats = chats.slice( 0, shownCount );
 	const renderChat = ( session: AiSessionSummary, itemProps?: ReorderableItemProps ) => (
 		<ChatRow
 			key={ session.id }
@@ -60,12 +77,12 @@ export function SiteChats( {
 		/>
 	);
 	const showMore =
-		chats.length > visibleCount ? (
+		list.length > shownCount ? (
 			<SidebarMenuItem>
 				<SidebarMenuButton
 					muted
 					inset
-					onClick={ () => setVisibleCount( visibleCount + CHATS_PAGE_SIZE ) }
+					onClick={ () => setVisibleCount( shownCount + CHATS_PAGE_SIZE ) }
 				>
 					<SidebarMenuLabel>{ __( 'Show more' ) }</SidebarMenuLabel>
 				</SidebarMenuButton>
@@ -103,7 +120,33 @@ export function SiteChats( {
 					<RetryLoadingChats />
 				</SidebarMenu>
 			) : null }
-			{ reorderable ? (
+			{ siteConversations?.error ? (
+				<SidebarMenu>
+					<RetryLoadingSiteConversations
+						message={ siteConversations.error }
+						onRetry={ siteConversations.onRetry }
+					/>
+				</SidebarMenu>
+			) : null }
+			{ merged ? (
+				<SidebarMenu>
+					{ merged
+						.slice( 0, shownCount )
+						.map( ( item ) =>
+							item.kind === 'chat' ? (
+								renderChat( item.session )
+							) : (
+								<SiteConversationRow
+									key={ item.id }
+									siteId={ site.id }
+									conversation={ item.conversation }
+									onOpen={ onSiteOpen }
+								/>
+							)
+						) }
+					{ showMore }
+				</SidebarMenu>
+			) : reorderable ? (
 				<SidebarReorderableList
 					reorderOnDrag
 					items={ visibleChats }

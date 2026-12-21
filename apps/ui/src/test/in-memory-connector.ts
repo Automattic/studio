@@ -419,6 +419,10 @@ export function createInMemoryConnector(
 		watchForPublishedSite: async () => {},
 		getSessions: async () => state.sessions.map( ( session ) => session.summary ),
 		getSession: async ( id ) => findSession( id ),
+		listSiteConversations: async () => [],
+		getSiteConversation: async () => {
+			throw new Error( 'Site conversations are not available in tests.' );
+		},
 		searchMessages: ( query, sessionIds, signal ) =>
 			searchMessagesInSessions(
 				query,

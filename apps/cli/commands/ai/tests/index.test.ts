@@ -461,6 +461,7 @@ describe( 'AI runCommand — active site banner running state', () => {
 					agentId: expectedAgent,
 					sessionId: 'session-id',
 					model,
+					onContextId: expect.any( Function ),
 				} );
 				expect( resolveAiConnection ).not.toHaveBeenCalled();
 			} finally {

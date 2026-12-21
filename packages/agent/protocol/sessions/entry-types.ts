@@ -6,6 +6,7 @@ import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 import type { CustomEntry, SessionEntry } from '@earendil-works/pi-coding-agent';
 import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 import type { StudioChatImageAttachment } from '@studio/agent/protocol/chat-images';
+import type { SiteConversationMessage } from './types';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 
@@ -20,7 +21,8 @@ export type StudioCustomEntryType =
 	| 'studio.user_prompt'
 	| 'studio.message_edited'
 	| 'studio.branch_origin'
-	| 'studio.site_agent';
+	| 'studio.site_agent'
+	| 'studio.site_conversation_message';
 
 export interface StudioSiteSelectedData {
 	siteName: string;
@@ -126,6 +128,8 @@ export interface StudioCustomEntryDataMap {
 	'studio.branch_origin': { sessionId: string; entryId: string };
 	// The chat talks to this remote site's own agent, by its `<provider>:<id>`.
 	'studio.site_agent': { siteId: string; agentId: string; model?: string };
+	// Display only: the site agent already has this history.
+	'studio.site_conversation_message': SiteConversationMessage;
 }
 
 export type StudioCustomEntry< T extends StudioCustomEntryType = StudioCustomEntryType > = Omit<

@@ -244,7 +244,10 @@ function SessionViewContent( {
 	const isEmpty = useMemo(
 		() =>
 			! ( data?.entries ?? [] ).some(
-				( entry ) => entry.type === 'custom' && entry.customType === 'studio.user_prompt'
+				( entry ) =>
+					entry.type === 'custom' &&
+					( entry.customType === 'studio.user_prompt' ||
+						entry.customType === 'studio.site_conversation_message' )
 			),
 		[ data?.entries ]
 	);

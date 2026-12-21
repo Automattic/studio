@@ -359,7 +359,32 @@ export interface Provider< Config = unknown, Site extends RemoteSite = RemoteSit
 	account?: ProviderAccount< Config >;
 }
 
-// Everything the runtime needs to register one model with pi.
+// A conversation a remote site's agent recorded on the site, such as a Discord thread.
+export interface SiteConversationSummary {
+	// The A2A context ID, also used to continue the conversation.
+	id: string;
+	title?: string;
+	// Where it took place, such as "Discord".
+	source?: string;
+	messageCount?: number;
+	createdAt: string;
+	updatedAt: string;
+}
+
+export interface SiteConversation {
+	id: string;
+	title?: string;
+	source?: string;
+	messages: Array< {
+		id: string;
+		role: 'user' | 'assistant';
+		content: string;
+		// The display name of who wrote a user message, on the platform it came from.
+		author?: string;
+		createdAt?: string;
+	} >;
+}
+
 export interface AiConnection {
 	piProvider: string;
 	apiKey: string;
@@ -450,6 +475,13 @@ export interface RemoteSite {
 	// The agents the site runs, which a chat can talk to in place of Studio's
 	// (`SitesServices.agent`).
 	agents?: SiteAgent[];
+}
+
+export interface SiteAgentConnectionOptions {
+	agentId: SiteAgent[ 'id' ];
+	sessionId: string;
+	model?: string;
+	onContextId?: ( contextId: string ) => void;
 }
 
 // An agent a site runs, with its own tools, memory and conversations.
@@ -658,7 +690,7 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 	agent?(
 		config: Config | undefined,
 		id: Site[ 'id' ],
-		options: { agentId: SiteAgent[ 'id' ]; sessionId: string; model?: string }
+		options: SiteAgentConnectionOptions
 	): AiConnection;
 	// The sites the account can sync with. A deleted site stays in the list
 	// while it is connected (`connectedIds`).

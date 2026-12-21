@@ -13,6 +13,7 @@ import {
 	type AiProviderId,
 	type ProviderConfigs,
 	type ProviderId,
+	type SiteAgentConnectionOptions,
 	type ThinkingLevel,
 } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
@@ -123,7 +124,7 @@ export async function resolveAiConnection(
 // The remote site's own agent, which a chat that chose it talks to in place of the model.
 export async function resolveSiteAgent(
 	remoteSite: string,
-	options: { agentId: string; sessionId: string; model?: string }
+	options: SiteAgentConnectionOptions
 ): Promise< AiConnection > {
 	const { provider, identifier } = parseRemoteSite( remoteSite );
 	const agent = getProviderServices( provider ).sites?.agent;

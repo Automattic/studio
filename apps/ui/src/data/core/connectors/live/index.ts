@@ -5,9 +5,12 @@ import { INTERFACE_PREFERENCE_DEFAULTS } from '@studio/common/lib/user-settings/
 import {
 	connectLiveBackend,
 	createSite,
+	getSiteConversation,
 	getSiteVisibility,
+	isBrowserSiteConversationsEnabled,
 	keepSiteInSidebar,
 	listSidebarSites,
+	listSiteConversations,
 	onSignInChanged,
 	readAgentInstructions,
 	readAiSettings,
@@ -143,6 +146,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			studioLogs: false,
 			loopbackSignIn: false,
 			globalSkills: true,
+			siteConversations: isBrowserSiteConversationsEnabled(),
 		},
 
 		agenticRequiresAuth: true,
@@ -168,6 +172,9 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		setUsageNoticeSeen: async () => {},
 
 		getSites: async () => [],
+		listSiteConversations: async ( siteId ) => listSiteConversations( token(), siteId ),
+		getSiteConversation: async ( siteId, conversationId ) =>
+			getSiteConversation( token(), siteId, conversationId ),
 		createSite: local( 'createSite' ),
 		async createLiveSite( name, blueprint ) {
 			const site = await createSite( token(), name );
@@ -483,7 +490,12 @@ export function createGuestConnector( live: Connector ): Connector {
 	return {
 		...live,
 		init: undefined,
-		capabilities: { ...live.capabilities, guest: true, globalSkills: false },
+		capabilities: {
+			...live.capabilities,
+			guest: true,
+			globalSkills: false,
+			siteConversations: false,
+		},
 		getAuthUser: async () => null,
 		getStudioAssistantQuota: async () => null,
 		getAiSettings: async () => readAiSettings( null ),

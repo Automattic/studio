@@ -20,12 +20,14 @@ import { getEnvironmentLabel, getSiteType, siteIcons } from '@/data/site-environ
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey } from '@/data/queries/use-sidebar-pins';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
+import { useSiteConversations } from '@/data/queries/use-site-conversations';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useOpenSite } from '@/data/use-open-site';
 import { LiveSiteMenuItems, SiteSectionSubmenu, useLiveSiteActions } from '@/features/sites';
 import { BulkMenu, useIsBulkTarget, useRowPressed, useSelectableRow } from './selection';
 import { memoRow } from './sidebar-reorderable-list';
 import { SiteChats } from './site-chats';
+import { withoutListedChats } from './site-conversation-list';
 import styles from './style.module.css';
 import type { SiteRow } from './sidebar-collections';
 import type { AiSessionSummary } from '@/data/core';
@@ -86,7 +88,11 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	const { draft } = useSiteChatDraft( site.id );
 	const pendingChat =
 		draft.pendingPrompt !== undefined && ! chats.some( ( chat ) => chat.id === draft.sessionId );
-	const showChats = expanded && ( chats.length > 0 || pendingChat || loadError );
+	const conversations = useSiteConversations( site, expanded );
+	const conversationItems = withoutListedChats( conversations.data ?? [], row.chats );
+	const conversationsError = conversations.error?.message;
+	const hasChats = chats.length > 0 || pendingChat || conversationItems.length > 0;
+	const showChats = expanded && ( hasChats || loadError || !! conversationsError );
 	const agentActivity = useSiteAgentActivity( row.sessionIds );
 	const needsInput = ! expanded && agentActivity === 'pending-question';
 	const highlighted = isChatActive && ( ! showChats || ( ! activeSessionId && ! pendingChat ) );
@@ -136,9 +142,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 												aria-current={ isChatActive ? 'page' : undefined }
 												aria-pressed={ pressed }
 												aria-keyshortcuts={ itemProps?.[ 'data-reorder-keys' ] }
-												aria-expanded={
-													onToggle && ( chats.length > 0 || pendingChat ) ? showChats : undefined
-												}
+												aria-expanded={ onToggle && hasChats ? showChats : undefined }
 											>
 												{ rowLabel }
 											</SidebarMenuLabel>
@@ -225,6 +229,15 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 					onOpenDraft={ actions.newChat }
 					onReorderChats={ ( ids ) => onReorderChats( row, ids ) }
 					onSiteOpen={ onSiteOpen }
+					siteConversations={
+						conversations.data || conversationsError
+							? {
+									items: conversationItems,
+									error: conversationsError,
+									onRetry: () => void conversations.refetch(),
+							  }
+							: undefined
+					}
 				/>
 			) }
 		</SidebarMenuItem>

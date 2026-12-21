@@ -1,9 +1,11 @@
 import { createAssistantMessageEventStream } from '@earendil-works/pi-ai/utils/event-stream';
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
+import { createRpcRequest, requestHeaders, type EndpointOptions } from './request';
 import type { AiConnection } from '../types';
 import type { AssistantMessage, TextContent, TranscriptContext } from '@earendil-works/pi-ai';
 
+export { getA2AConversation, listA2AConversations } from './conversations';
 export { readAgentIcon } from './icon';
 
 const agentCard = z.object( {
@@ -49,6 +51,7 @@ const artifact = z.object( { artifactId: z.string(), parts } );
 const task = z.object( {
 	kind: z.literal( 'task' ),
 	id: z.string(),
+	contextId: z.string().optional(),
 	status,
 	artifacts: z.array( artifact ).optional(),
 } );
@@ -57,6 +60,7 @@ const streamResult = z.discriminatedUnion( 'kind', [
 	z.object( {
 		kind: z.literal( 'artifact-update' ),
 		taskId: z.string(),
+		contextId: z.string().optional(),
 		artifact,
 		append: z.boolean().optional(),
 		lastChunk: z.boolean().optional(),
@@ -64,6 +68,7 @@ const streamResult = z.discriminatedUnion( 'kind', [
 	z.object( {
 		kind: z.literal( 'status-update' ),
 		taskId: z.string(),
+		contextId: z.string().optional(),
 		status,
 		final: z.boolean(),
 	} ),
@@ -76,12 +81,6 @@ const rpcResponse = z.object( {
 function rpcResult( payload: unknown ) {
 	const { result, error } = rpcResponse.parse( payload );
 	if ( error ) throw new Error( error.message );
-	return result;
-}
-
-function requestHeaders( headers: HeadersInit | undefined, accept: string ) {
-	const result = new Headers( headers );
-	result.set( 'Accept', accept );
 	return result;
 }
 
@@ -140,17 +139,11 @@ function messageParts( context: TranscriptContext ) {
 	} );
 }
 
-interface EndpointOptions extends Pick< RequestInit, 'redirect' > {
-	endpoint: string;
-	headers?: HeadersInit;
-	// Refresh rejected credentials without restarting an accepted turn (e.g. during polling).
-	refreshHeaders?: ( signal?: AbortSignal ) => Promise< HeadersInit >;
-}
-
-type ConnectionOptions = { contextId: string; model?: string } & (
-	| EndpointOptions
-	| { resolve: ( signal?: AbortSignal ) => Promise< EndpointOptions > }
-);
+type ConnectionOptions = {
+	contextId: string;
+	model?: string;
+	onContextId?: ( contextId: string ) => void;
+} & ( EndpointOptions | { resolve: ( signal?: AbortSignal ) => Promise< EndpointOptions > } );
 
 const PROVIDER = 'a2a';
 
@@ -245,29 +238,9 @@ async function runTurn(
 ) {
 	signal?.throwIfAborted();
 	const endpoint = 'resolve' in connection ? await connection.resolve( signal ) : connection;
-	let requestAuth = endpoint.headers;
-	let refreshHeaders = endpoint.refreshHeaders;
+	const request = createRpcRequest( endpoint, signal );
 	const call = async ( method: string, params: object, accept: string ) => {
-		const body = JSON.stringify( { jsonrpc: '2.0', id: crypto.randomUUID(), method, params } );
-		const send = () => {
-			const headers = requestHeaders( requestAuth, accept );
-			headers.set( 'Content-Type', 'application/json' );
-			return fetch( endpoint.endpoint, {
-				method: 'POST',
-				headers,
-				body,
-				signal,
-				redirect: endpoint.redirect,
-			} );
-		};
-		let response = await send();
-		if ( refreshHeaders && response.status === 401 ) {
-			await response.body?.cancel();
-			signal?.throwIfAborted();
-			requestAuth = await refreshHeaders( signal );
-			refreshHeaders = undefined;
-			response = await send();
-		}
+		const response = await request( method, params, accept );
 		if ( ! response.ok ) {
 			const payload: unknown = await response.json().catch( () => undefined );
 			const parsed = rpcResponse.safeParse( payload );
@@ -334,10 +307,18 @@ async function runTurn(
 		},
 		'text/event-stream'
 	);
+	let reportedContextId = false;
+	const reportContextId = ( contextId?: string ) => {
+		if ( ! reportedContextId && contextId && contextId !== connection.contextId ) {
+			reportedContextId = true;
+			connection.onContextId?.( contextId );
+		}
+	};
 	let taskId: string | undefined;
 	if ( response.body ) {
 		for await ( const data of sseData( response.body ) ) {
 			const result = streamResult.parse( rpcResult( JSON.parse( data ) ) );
+			reportContextId( result.contextId );
 			taskId = result.kind === 'task' ? result.id : result.taskId;
 			if ( result.kind === 'artifact-update' ) {
 				updateArtifact( result.artifact, result.append, result.lastChunk );
@@ -368,6 +349,7 @@ async function runTurn(
 		} );
 		const poll = await call( 'tasks/get', { id: taskId }, 'application/json' );
 		const snapshot = task.parse( rpcResult( await poll.json() ) );
+		reportContextId( snapshot.contextId );
 		if (
 			[ 'completed', 'failed', 'canceled', 'rejected', 'input-required' ].includes(
 				snapshot.status.state

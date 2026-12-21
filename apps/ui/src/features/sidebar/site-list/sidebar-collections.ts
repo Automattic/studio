@@ -34,7 +34,7 @@ function byMostRecent( a: AiSessionSummary, b: AiSessionSummary ): number {
 export function getListedSessions(
 	sessions: AiSessionSummary[] | undefined
 ): AiSessionSummary[] | undefined {
-	return sessions?.filter( ( session ) => session.firstPrompt );
+	return sessions?.filter( ( session ) => session.firstPrompt || session.siteAgentContextId );
 }
 
 export function createSiteRows(

@@ -165,6 +165,7 @@ export type SessionPlacement = z.infer< typeof sessionPlacementSchema >;
 
 const configSessionSchema = z.looseObject( {
 	archived: optional( z.boolean() ),
+	siteAgentContextId: optional( z.string() ),
 	skipConfirmations: optional( z.boolean() ),
 	// A name the user gave the chat, in place of its first prompt.
 	title: optional( z.string() ),

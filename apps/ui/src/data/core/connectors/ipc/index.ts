@@ -38,6 +38,8 @@ import type {
 	SelectedSiteFolder,
 	SiteDetails,
 	SiteAgentFile,
+	SiteConversation,
+	SiteConversationSummary,
 	GlobalSkill,
 	PreviewStatus,
 	Snapshot,
@@ -132,28 +134,33 @@ export function createIpcConnector(): Connector {
 		return site.path;
 	}
 
+	const capabilities: Connector[ 'capabilities' ] = {
+		chatMentions: true,
+		sidebarSiteReorder: true,
+		sidebarSiteInsert: true,
+		siteActivation: true,
+		nativeFolderPicker: true,
+		annotatePreview: true,
+		studioLogs: true,
+		loopbackSignIn: true,
+		localMachine: true,
+		interactiveTour: true,
+		globalSkills: true,
+		checkpoints: true,
+		staticSiteImport: true,
+	};
+
 	return {
 		async init() {
 			// Install the application menu (View > Toggle DevTools, etc.).
 			await ipcApi.setupAppMenu();
+			capabilities.siteConversations = Boolean(
+				await ipcApi.getSiteConversationsEnabled().catch( () => false )
+			);
 		},
 
 		// Native desktop app: every affordance is available.
-		capabilities: {
-			chatMentions: true,
-			sidebarSiteReorder: true,
-			sidebarSiteInsert: true,
-			siteActivation: true,
-			nativeFolderPicker: true,
-			annotatePreview: true,
-			studioLogs: true,
-			loopbackSignIn: true,
-			localMachine: true,
-			interactiveTour: true,
-			globalSkills: true,
-			checkpoints: true,
-			staticSiteImport: true,
-		},
+		capabilities,
 
 		agenticRequiresAuth: true,
 
@@ -668,6 +675,18 @@ export function createIpcConnector(): Connector {
 		},
 		async getSession( sessionId ): Promise< LoadedAiSession > {
 			return ( await ipcApi.loadAiSession( sessionId ) ) as LoadedAiSession;
+		},
+
+		async listSiteConversations( siteId ) {
+			return ( await unwrapIpcError(
+				ipcApi.listSiteConversations( siteId )
+			) ) as SiteConversationSummary[];
+		},
+
+		async getSiteConversation( siteId, conversationId ) {
+			return ( await unwrapIpcError(
+				ipcApi.getSiteConversation( siteId, conversationId )
+			) ) as SiteConversation | null;
 		},
 
 		async updateSessionMetadata( sessionId, patch ): Promise< AiSessionSummary > {

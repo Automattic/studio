@@ -119,11 +119,12 @@ describe( 'getNativePhpIniContents', () => {
 		}
 
 		function expectJunctionToRealDir( extensionDir: string | undefined ) {
-			const junctionDir = path.dirname( extensionDir ?? '' );
-			expect(
-				junctionDir.startsWith( path.join( root, 'ProgramData', 'Studio', 'php-paths' ) )
-			).toBe( true );
-			expect( fs.realpathSync( junctionDir ) ).toBe( realDir );
+			// extension_dir uses forward slashes, as php.ini wants on Windows.
+			const junctionDir = path.dirname( path.normalize( extensionDir ?? '' ) );
+			expect( path.dirname( junctionDir ) ).toBe(
+				path.join( root, 'ProgramData', 'Studio', 'php-paths' )
+			);
+			expect( fs.realpathSync.native( junctionDir ) ).toBe( fs.realpathSync.native( realDir ) );
 		}
 
 		it( 'rejects a short name cmd printed with ? for unrepresentable characters', () => {
@@ -164,7 +165,7 @@ describe( 'getNativePhpIniContents', () => {
 		it( 'repoints a junction left pointing at another directory', () => {
 			setPlatform( 'win32' );
 			spawnSyncMock.mockReturnValue( { stdout: '' } );
-			const junctionDir = path.dirname( getExtensionDir() ?? '' );
+			const junctionDir = path.dirname( path.normalize( getExtensionDir() ?? '' ) );
 			const otherDir = path.join( root, 'other' );
 			fs.mkdirSync( otherDir );
 			fs.unlinkSync( junctionDir );

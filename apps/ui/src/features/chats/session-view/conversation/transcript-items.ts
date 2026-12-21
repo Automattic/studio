@@ -68,6 +68,7 @@ type RenderItem =
 			text: string;
 			messageText: string;
 			agent?: string;
+			studioReplyStart?: boolean;
 			copyText?: string;
 			streaming?: boolean;
 	  }
@@ -116,6 +117,7 @@ interface PiAssistantContentBlock {
 
 interface PiAssistantMessageLike {
 	role: 'assistant';
+	provider?: string;
 	agent?: string;
 	content: PiAssistantContentBlock[];
 }
@@ -175,7 +177,10 @@ function collectAssistantMessageItems(
 					key: `${ entryIndex }:${ blockIndex }:text`,
 					text,
 					messageText: fullMessageText,
-					...( block === textBlocks[ 0 ] && message.agent && { agent: message.agent } ),
+					...( block === textBlocks[ 0 ] &&
+						( message.provider === 'a2a'
+							? { agent: message.agent || 'site-agent' }
+							: { studioReplyStart: true } ) ),
 					copyText: block === lastTextBlock ? fullMessageText : undefined,
 					streaming: streaming || undefined,
 				} );

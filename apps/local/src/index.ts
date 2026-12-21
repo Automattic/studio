@@ -2634,16 +2634,24 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post(
 		'/sessions/:id/site-agent',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const { agentId, model } = req.body as { agentId?: unknown; model?: unknown };
-			if (
-				typeof agentId !== 'string' ||
-				! agentId ||
-				( model !== undefined && typeof model !== 'string' )
+			const { studio, agentId, model } = req.body as {
+				studio?: unknown;
+				agentId?: unknown;
+				model?: unknown;
+			};
+			if ( studio === true && agentId === undefined && model === undefined ) {
+				await setSessionSiteAgent( sessionsRoot, req.params.id, { studio: true } );
+			} else if (
+				studio === undefined &&
+				typeof agentId === 'string' &&
+				agentId &&
+				( model === undefined || typeof model === 'string' )
 			) {
-				res.status( 400 ).json( { error: 'A valid site agent selection is required' } );
+				await setSessionSiteAgent( sessionsRoot, req.params.id, { agentId, model } );
+			} else {
+				res.status( 400 ).json( { error: 'A valid agent selection is required' } );
 				return;
 			}
-			await setSessionSiteAgent( sessionsRoot, req.params.id, { agentId, model } );
 			res.sendStatus( 204 );
 		} )
 	);

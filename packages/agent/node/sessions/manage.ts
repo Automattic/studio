@@ -27,7 +27,7 @@ import type {
 	AiSessionSummary,
 	LoadedAiSession,
 	RemoteSessionSite,
-	SiteAgentSelection,
+	SessionAgentSelection,
 } from '@studio/agent/protocol/sessions/types';
 import type { SessionPlacement } from '@studio/common/lib/config/schema';
 
@@ -215,12 +215,12 @@ async function createRemoteAiSession(
 export async function setSessionSiteAgent(
 	rootDirectory: string,
 	sessionId: string,
-	selection: SiteAgentSelection
+	selection: SessionAgentSelection
 ): Promise< void > {
 	const { summary, entries } = await loadAiSession( rootDirectory, sessionId );
 	const remoteSite = resolveActiveSiteFromEntries( entries )?.remoteSite;
-	if ( ! remoteSite || ! getSessionSiteAgent( entries, remoteSite ) ) {
-		throw new Error( `Session ${ summary.id } has no site agent` );
+	if ( ! remoteSite ) {
+		throw new Error( `Session ${ summary.id } has no remote site` );
 	}
 	await appendStudioEntry( rootDirectory, summary.id, 'studio.site_agent', {
 		...selection,

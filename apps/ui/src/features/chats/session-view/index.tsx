@@ -41,7 +41,7 @@ import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
 import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
-import type { SiteAgentSelection } from '@studio/agent/protocol/sessions/types';
+import type { SessionAgentSelection } from '@studio/agent/protocol/sessions/types';
 import { isLiveSiteId, useSiteExists, useWorkspaceSites } from '@/data/queries/use-live-sites';
 import {
 	SESSIONS_QUERY_KEY,
@@ -160,7 +160,7 @@ function SessionViewContent( {
 			: undefined;
 	const siteAgent = sessionId ? recordedSiteAgent : resolveDraftSiteAgent( agents, draft );
 	const { mutate: switchSiteAgent, isPending: switchingSiteAgent } = useMutation( {
-		mutationFn: async ( selection: SiteAgentSelection ) => {
+		mutationFn: async ( selection: SessionAgentSelection ) => {
 			if ( ! sessionId ) return;
 			await connector.setSessionSiteAgent( sessionId, selection );
 			await queryClient.invalidateQueries( { queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ] } );
@@ -851,10 +851,10 @@ function SessionViewContent( {
 						siteAgents={ agents }
 						siteAgent={ siteAgent }
 						onAgentChange={
-							sessionId && recordedSiteAgent
+							sessionId && data && agents?.length
 								? ( selection ) => {
-										if ( selection && selection.agentId !== siteAgent?.agentId ) {
-											switchSiteAgent( selection );
+										if ( selection?.agentId !== siteAgent?.agentId ) {
+											switchSiteAgent( selection ?? { studio: true } );
 										}
 								  }
 								: ! sessionId && ! draft.sessionId

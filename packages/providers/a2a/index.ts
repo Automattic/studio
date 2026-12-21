@@ -114,16 +114,45 @@ async function* sseData( body: ReadableStream< Uint8Array > ) {
 	}
 }
 
-function messageParts( context: TranscriptContext ) {
-	// The server holds the chat history; only send this turn's user input.
+const A2A_REPLAY_CHARACTER_BUDGET = 32_000;
+
+function messageParts( context: TranscriptContext, agentId: string | undefined ) {
 	const { messages } = context;
-	let turnStart = messages.length;
-	while ( turnStart > 0 && messages[ turnStart - 1 ].role !== 'assistant' ) turnStart--;
-	const userMessages = messages.slice( turnStart ).filter( ( message ) => message.role === 'user' );
-	if ( ! userMessages.length ) return [ { kind: 'text', text: '' } ];
-	const content = userMessages.flatMap( ( { content } ) =>
-		typeof content === 'string' ? [ { type: 'text' as const, text: content } ] : content
-	);
+	const turns = [];
+	let characters = 0;
+	let replaying = false;
+	// The server already has the transcript through this agent's last reply.
+	for ( let index = messages.length - 1; index >= 0; index-- ) {
+		const message = messages[ index ];
+		let content;
+		if ( message.role === 'assistant' ) {
+			const { agent } = message as AssistantMessage & { agent?: string };
+			const isSiteAgent = message.provider === PROVIDER;
+			// Replies saved before agents were recorded came from the chat's only site agent.
+			if ( isSiteAgent && ( agent ?? agentId ) === agentId ) break;
+			replaying = true;
+			const text = message.content
+				.flatMap( ( part ) => ( part.type === 'text' && part.text.trim() ? [ part.text ] : [] ) )
+				.join( '\n\n' );
+			if ( ! text ) continue;
+			const author = isSiteAgent ? `[${ agent || 'site-agent' }]` : '[Studio]';
+			content = [ { type: 'text' as const, text: `${ author }: ${ text }` } ];
+		} else if ( message.role === 'user' ) {
+			content = typeof message.content === 'string'
+				? [ { type: 'text' as const, text: message.content } ]
+				: message.content;
+		} else {
+			continue;
+		}
+		for ( const part of content ) {
+			if ( part.type === 'text' ) characters += part.text.length;
+		}
+		// Drop the oldest replayed messages first, without cutting the current input.
+		if ( replaying && characters > A2A_REPLAY_CHARACTER_BUDGET ) break;
+		turns.push( content );
+	}
+	if ( ! turns.length ) return [ { kind: 'text', text: '' } ];
+	const content = turns.reverse().flat();
 	if ( content.filter( ( part ) => part.type === 'image' ).length > 4 ) {
 		throw new Error( __( 'The site’s agent takes up to 4 images per message.' ) );
 	}
@@ -329,7 +358,7 @@ async function runTurn(
 				role: 'user',
 				messageId: crypto.randomUUID(),
 				contextId: connection.contextId,
-				parts: messageParts( context ),
+				parts: messageParts( context, connection.agentId ),
 			},
 			...( connection.model && { metadata: { model: connection.model } } ),
 		},

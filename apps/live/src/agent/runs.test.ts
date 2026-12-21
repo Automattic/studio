@@ -57,13 +57,7 @@ it( 'uses the saved agent selection on the next browser turn', async () => {
 		user: { id: 7, email: 'user@example.test', displayName: 'Test' },
 		expiresAt: Date.now() + 60000,
 	} );
-	await expect( runs.setSessionSiteAgent( chat.id, { agentId: 'reviewer' } ) ).rejects.toThrow(
-		'has no site agent'
-	);
-	await chats.appendCustom( chat.id, 'studio.site_agent', {
-		siteId: site.id,
-		agentId: 'site-agent',
-	} );
+	// The chat started with Studio; hand it to one of the site's agents.
 	await runs.setSessionSiteAgent( chat.id, { agentId: 'reviewer' } );
 	await runs.continueSession( chat.id, 'Review the draft' );
 	await vi.waitFor( () =>

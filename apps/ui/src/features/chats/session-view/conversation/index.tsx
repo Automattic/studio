@@ -343,6 +343,10 @@ export const Conversation = memo( function Conversation( {
 		startedAt,
 		data.summary.id
 	);
+	const hasSiteAgentReplies = entries.some(
+		( entry ) =>
+			entry.type === 'message' && entry.message.role === 'assistant' && entry.message.provider === 'a2a'
+	);
 	const submitted = sendingPrompt ? getSubmittedInputIds( entries ) : undefined;
 	const today = useToday();
 	const locale = useUserLocale();
@@ -464,7 +468,11 @@ export const Conversation = memo( function Conversation( {
 								text={ item.text }
 								messageText={ item.messageText }
 								agentName={
-									siteAgents?.find( ( agent ) => agent.id === item.agent )?.name || item.agent
+									item.agent
+										? siteAgents?.find( ( agent ) => agent.id === item.agent )?.name || item.agent
+										: hasSiteAgentReplies && item.studioReplyStart
+										? __( 'Studio' )
+										: undefined
 								}
 								copyText={ item.copyText }
 								streaming={ item.streaming }
@@ -577,6 +585,7 @@ export const Conversation = memo( function Conversation( {
 			questionReplies,
 			revealMessage,
 			siteAgents,
+			hasSiteAgentReplies,
 		]
 	);
 	const groups: Array< {

@@ -32,7 +32,7 @@ import type {
 import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 import type { StudioAiSessionInputPayload } from '@studio/agent/protocol/chat-images';
 import type { StudioUserPromptData } from '@studio/agent/protocol/sessions/entry-types';
-import type { SiteAgentSelection, TurnStatus } from '@studio/agent/protocol/sessions/types';
+import type { SessionAgentSelection, TurnStatus } from '@studio/agent/protocol/sessions/types';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { UserSkill } from '@studio/common/lib/user-skills';
 
@@ -124,12 +124,12 @@ export class LiveAgentRuns {
 		} );
 	}
 
-	async setSessionSiteAgent( sessionId: string, selection: SiteAgentSelection ) {
+	async setSessionSiteAgent( sessionId: string, selection: SessionAgentSelection ) {
 		const chat = await this.chats.read( sessionId );
 		const remoteSite =
 			chat && ( resolveActiveSiteFromEntries( chat.entries )?.remoteSite ?? chat.site?.id );
-		if ( ! chat || ! remoteSite || ! getSessionSiteAgent( chat.entries, remoteSite ) ) {
-			throw new Error( `Session ${ sessionId } has no site agent` );
+		if ( ! remoteSite ) {
+			throw new Error( `Session ${ sessionId } has no remote site` );
 		}
 		await this.chats.appendCustom( sessionId, 'studio.site_agent', {
 			...selection,

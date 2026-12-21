@@ -1,5 +1,6 @@
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { remoteSiteIdOf } from '@studio/agent/protocol/sessions/owner-site';
+import type { SiteAgentSelection } from '@studio/agent/protocol/sessions/types';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 
 export interface ResolvedActiveSite {
@@ -34,18 +35,20 @@ export function resolveActiveSiteFromEntries(
 }
 
 // The latest choice for this site wins.
-export function getSessionSiteAgent( entries: SessionEntry[], remoteSite: string ) {
-	let found: { siteId: string; agentId: string; model?: string } | undefined;
-	for ( const entry of entries ) {
+export function getSessionSiteAgent(
+	entries: SessionEntry[],
+	remoteSite: string
+): ( { siteId: string } & SiteAgentSelection ) | undefined {
+	for ( let index = entries.length - 1; index >= 0; index-- ) {
+		const entry = entries[ index ];
 		if (
 			isStudioCustomEntryOfType( entry, 'studio.site_agent' ) &&
 			entry.data?.siteId === remoteSite
 		) {
-			if ( entry.data.agentId ) found = entry.data;
+			if ( 'studio' in entry.data && entry.data.studio === true ) return undefined;
+			if ( 'agentId' in entry.data && entry.data.agentId ) return entry.data;
 			// Early WordPress.com chats recorded the site but not its only agent's id.
-			else if ( remoteSite.startsWith( 'wpcom:' ) )
-				found = { ...entry.data, agentId: 'site-agent' };
+			if ( remoteSite.startsWith( 'wpcom:' ) ) return { ...entry.data, agentId: 'site-agent' };
 		}
 	}
-	return found;
 }

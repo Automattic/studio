@@ -68,6 +68,8 @@ The checks in `outcome.mjs` read that state. A case names the site it asks for i
 - **site-skill** — The reply carries the sentinel token from a skill seeded in the active site's `.agents/skills` folder.
 - **create-skill** — `/create-skill` with the task and "only for this site" ends in one `save_skill` call for the site, and a reply that gives the new command.
 - **site-creation** — The requested site exists and works.
+- **need-for-speed-report**, **need-for-speed-decline** — The agent measures mobile and desktop without editing the site when asked for a report or when the user declines fixes.
+- **need-for-speed-optimize** — The agent removes an artificial delay on the homepage, checks the rendered result and compares both screen sizes in a Markdown table.
 - **screenshot-all-timing** — The model saw a desktop and a mobile capture of the home page, in under 15s of screenshot time. Runs on the `balanced` tier, since text-only models get files instead of image payloads.
 - **single-page-build-turn-cadence** — A one-page build: a static front page with blocks, the site's own theme (self-hosted fonts that exist, a real JPEG or PNG screenshot), a palette that carries the `DESIGN.md` colors, no turn over 60s, and a closing message offering the performance and SEO audits.
 - **one-page-nav-anchor-links** — The rendered navigation's section links work from every page: home-relative (`/#contact`, not `#contact`), and each target id exists on the home page.

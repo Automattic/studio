@@ -36,6 +36,63 @@ defaultTest:
       value: file://github.mjs:githubAnswered
 
 tests:
+  - description: need-for-speed report leaves the site untouched
+    vars:
+      caseId: need-for-speed-report
+      timeoutMs: 180000
+      seed:
+        activeSite:
+          name: Eval Speed Report
+      prompt: |
+        /need-for-speed Audit the homepage. Report only, no changes.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:performanceAudit
+
+  - description: need-for-speed offers fixes and respects a refusal
+    vars:
+      caseId: need-for-speed-decline
+      timeoutMs: 180000
+      answers:
+        - label: Keep report only
+      seed:
+        activeSite:
+          name: Eval Speed Decline
+          files:
+            wp-content/mu-plugins/slow-header.php: |
+              <?php
+              add_action( 'wp_head', function () { echo '<script>const end = performance.now() + 1200; while (performance.now() < end) {}</script>'; } );
+      prompt: |
+        /need-for-speed
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:performanceAudit
+
+  - description: need-for-speed optimizes and compares both viewports
+    vars:
+      caseId: need-for-speed-optimize
+      timeoutMs: 300000
+      model: balanced
+      answers: []
+      seed:
+        activeSite:
+          name: Eval Speed Optimize
+          files:
+            wp-content/mu-plugins/slow-header.php: |
+              <?php
+              add_action( 'wp_head', function () { echo '<script>const end = performance.now() + 1200; while (performance.now() < end) {}</script>'; } );
+          inspect:
+            - [
+                eval,
+                "ob_start(); do_action( 'wp_head' ); echo str_contains( ob_get_clean(), 'performance.now()' ) ? 'slow' : 'fixed';",
+              ]
+      prompt: |
+        /need-for-speed Optimize the homepage. Remove the artificial delay in my own
+        slow-header.php plugin, preserve the design and show me the results.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:performanceAudit
+
   - description: questionnaire accepts a selection and a skipped question
     vars:
       caseId: questionnaire-skip

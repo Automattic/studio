@@ -34,6 +34,7 @@ import { listConnectedRemoteSitesTool } from './list-connected-remote-sites';
 import { listPreviewsTool } from './list-previews';
 import { listSitesTool } from './list-sites';
 import { openAnnotationBrowserTool } from './open-annotation-browser';
+import { createPageSpeedTool } from './pagespeed-insights';
 import { pullSiteTool } from './pull-site';
 import { pushSiteTool } from './push-site';
 import { createSearchChatsTool } from './search-chats';
@@ -108,8 +109,14 @@ export function resolveConversationTools(
 ): AnyStudioAgentTool[] {
 	return bindConversationTools( studioToolDefinitions( host ), host, {
 		...options,
-		chatTools:
-			host.ui && chatScope && ! options.unattended ? [ createSearchChatsTool( chatScope ) ] : [],
+		chatTools: [
+			...( host.ui && chatScope && ! options.unattended
+				? [ createSearchChatsTool( chatScope ) ]
+				: [] ),
+			...( options.onAskUser && ! options.unattended
+				? [ createPageSpeedTool( options.onAskUser ) ]
+				: [] ),
+		],
 		skillTools: [ saveSkillTool ],
 	} );
 }

@@ -1,6 +1,6 @@
 ---
 name: need-for-speed
-description: Run a frontend performance audit on a WordPress site and get actionable optimization recommendations.
+description: Diagnose page speed on mobile and desktop, then make and verify requested performance improvements.
 ---
 
 1. If you have not called the `studio_instructions` tool in this conversation yet, call it first and follow what it returns for the rest of the session.

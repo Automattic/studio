@@ -1800,3 +1800,50 @@ describe( 'new chat offers', () => {
 		);
 	} );
 } );
+
+describe( 'performance audit', () => {
+	const measurement = { metrics: { lcp: 1200, cls: 0 } };
+	const audit = {
+		toolName: 'need_for_speed',
+		text: JSON.stringify( { mobile: measurement, desktop: measurement } ),
+	};
+	const report = {
+		...outcome( { codeChanges: [] }, { requestSiteChanged: false } ),
+		success: true,
+		toolResults: [ audit ],
+		questions: [ { options: [ 'Apply fixes', 'Keep report only' ], answer: 'Keep report only' } ],
+	};
+
+	test( 'requires both viewports and a real choice when declining fixes', () => {
+		const vars = { caseId: 'need-for-speed-decline' };
+		expect( run( checks.performanceAudit, report, vars ).pass ).toBe( true );
+		expect( run( checks.performanceAudit, { ...report, questions: [] }, vars ).pass ).toBe( false );
+		expect(
+			run( checks.performanceAudit, { ...report, toolResults: [ { ...audit, text: '{}' } ] }, vars )
+				.pass
+		).toBe( false );
+	} );
+
+	test( 'requires a fix, verification and a comparison for optimization', () => {
+		const vars = { caseId: 'need-for-speed-optimize' };
+		const fixed = {
+			...report,
+			...reply( '| Metric | Before | After |\n| --- | --- | --- |\n| Mobile LCP | 2 s | 1 s |' ),
+			inspections: [ { exitCode: 0, stdout: 'fixed' } ],
+			toolResults: [
+				audit,
+				{ toolName: 'take_screenshot' },
+				{ toolName: 'take_screenshot' },
+				audit,
+			],
+		};
+		expect( run( checks.performanceAudit, fixed, vars ).pass ).toBe( true );
+		expect( run( checks.performanceAudit, { ...fixed, textSegments: [] }, vars ).pass ).toBe(
+			false
+		);
+		expect(
+			run( checks.performanceAudit, { ...fixed, toolResults: fixed.toolResults.slice( 1 ) }, vars )
+				.pass
+		).toBe( false );
+	} );
+} );

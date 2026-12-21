@@ -8,6 +8,7 @@ import {
 	SITE_CHAT_HIDDEN_STORAGE_KEY,
 	LEGACY_PANEL_LAYOUT_STORAGE_KEY,
 } from '@/data/resizable-panels';
+import { siteThumbnailQueryKey } from '@/data/queries/use-site-thumbnail';
 import { setCommandPaletteOpen } from '@/data/use-command-palette';
 import {
 	changeAnnotation,
@@ -26,7 +27,7 @@ import {
 	type FakeConnectorInitialState,
 	type FakeConnectorState,
 } from '@/test/fake-connector';
-import { renderApp } from '@/test/render';
+import { mockNarrowWorkspace, renderApp } from '@/test/render';
 import type { AiSessionSummary, Connector, SessionEntry, SiteDetails } from '@/data/core';
 
 const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
@@ -1589,6 +1590,20 @@ describe( 'Studio workspace', () => {
 			expect( panel ).toContainElement( document.querySelector( 'iframe' ) );
 		}
 	);
+
+	it( 'offers only the header Start button in a narrow chat without a saved preview', async () => {
+		mockNarrowWorkspace();
+		const { connector, queryClient } = setup( { signedIn: true, path: '/sites/one/new' } );
+		await findComposer();
+		await waitFor( () =>
+			expect( queryClient.getQueryData( siteThumbnailQueryKey( 'one' ) ) ).toBeNull()
+		);
+
+		const start = screen.getByRole( 'button', { name: 'Start site' } );
+		expect( start.closest( '[data-site-header-actions]' ) ).not.toBeNull();
+		fireEvent.click( start );
+		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
+	} );
 
 	it.each( [ '/sites/one', '/sites/one/new' ] )(
 		'shows one mobile view until the local site starts at %s',

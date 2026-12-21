@@ -1,11 +1,9 @@
 import { useState } from 'react';
-import { IconButton, Menu, PreviewFrame, PreviewImage } from '@studio/ds';
-import { useMediaQuery } from '@studio/ds/hooks';
+import { Menu, PreviewFrame, PreviewImage } from '@studio/ds';
 import { PlayIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
-import { NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { SiteMenuItems, useSiteActions } from '@/features/sites/site-menu';
@@ -63,23 +61,13 @@ function SiteActionsContextMenu( {
 	);
 }
 
+/** Clicking a stopped site's last screenshot starts the site. */
 export function StoppedSitePreview( { site }: { site: SiteDetails } ) {
-	const narrow = useMediaQuery( NARROW_WORKSPACE_QUERY );
-	const { data: thumbnail, isPending } = useSiteThumbnail( site.id );
+	const { data: thumbnail } = useSiteThumbnail( site.id );
 	const startSite = useStartSiteWithChat();
 	const isBusy = useIsSiteBusy( site );
 	if ( ! thumbnail ) {
-		return narrow && ! isPending ? (
-			<IconButton
-				className={ styles.startButton }
-				variant="accent"
-				shape="round"
-				label={ __( 'Start site' ) }
-				icon={ <PlayIcon filled /> }
-				disabled={ isBusy }
-				onClick={ () => startSite.mutate( site.id ) }
-			/>
-		) : null;
+		return null;
 	}
 	return (
 		<button

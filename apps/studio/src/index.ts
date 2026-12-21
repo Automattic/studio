@@ -60,7 +60,7 @@ import { handOffToRunningUpdateInstall } from 'src/lib/macos-update-install';
 import { setSentryWpcomUserIdMain } from 'src/lib/main-sentry-utils';
 import { maybePromptNightlySwitch, startNightlyPromptPoller } from 'src/lib/nightly-prompt';
 import { canAnnotateWebview } from 'src/lib/preview-browser';
-import { forwardPreviewShortcut } from 'src/lib/preview-shortcuts';
+import { forwardPreviewShortcut, isPreviewFindShortcut } from 'src/lib/preview-shortcuts';
 import { parseWebUrl } from 'src/lib/shell-open-external-wrapper';
 import { getSites, stopAllServers } from 'src/lib/sites';
 import { refreshSpotlightIndex, setupSpotlight } from 'src/lib/spotlight';
@@ -398,6 +398,14 @@ async function appBoot() {
 				}
 			} );
 			contents.on( 'before-input-event', ( event, input ) => {
+				if ( isPreviewFindShortcut( input ) ) {
+					event.preventDefault();
+					const host = contents.hostWebContents;
+					if ( host && ! host.isDestroyed() ) {
+						host.send( 'preview-find', { guestId: contents.id } );
+					}
+					return;
+				}
 				if ( forwardPreviewShortcut( contents, input ) ) {
 					event.preventDefault();
 					return;

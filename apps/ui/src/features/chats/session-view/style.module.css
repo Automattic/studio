@@ -26,7 +26,6 @@
 	gap: var( --band-group-gap );
 	padding-inline: var( --band-inset );
 	height: var( --band-height );
-	transition: padding var( --motion-duration-layout ) var( --motion-ease-layout );
 	font-size: var( --text-xxs );
 	color: var( --foreground );
 	-webkit-app-region: drag;
@@ -62,7 +61,7 @@
 .scroll {
 	--chat-bottom-inset: calc( var( --composer-height ) + var( --space-chat-gutter ) );
 	position: absolute;
-	inset: 0;
+	inset: var( --chat-top-inset ) 0 0;
 	display: flex;
 	flex-direction: column;
 	overflow-x: hidden;
@@ -70,23 +69,12 @@
 	scrollbar-gutter: stable both-edges;
 	scrollbar-width: thin;
 	overscroll-behavior-y: contain;
-	padding-block: var( --chat-top-inset ) var( --chat-bottom-inset );
+	padding-block-end: var( --chat-bottom-inset );
 	z-index: 0;
 }
 
 .scroll > :has( > .conversationSpacing ) {
 	flex: none;
-}
-
-@media ( forced-colors: none ) {
-	.scroll[data-scroll-top] {
-		mask-image: linear-gradient(
-			to bottom,
-			transparent calc( var( --chat-top-inset ) - var( --space-3 ) ),
-			rgb( from currentColor r g b / var( --surface-fade-low ) ) var( --chat-top-inset ),
-			currentColor calc( var( --chat-top-inset ) + var( --space-3 ) )
-		);
-	}
 }
 
 .headerLayer {
@@ -95,6 +83,7 @@
 	left: 0;
 	right: 0;
 	z-index: 2;
+	border-block-end: 1px solid var( --border );
 }
 
 .composerOuter {
@@ -130,7 +119,7 @@
 	transition: bottom var( --motion-duration-layout ) var( --motion-ease-layout );
 }
 
-.composerOuter::before {
+.root:not( [data-centered] ) .composerOuter::before {
 	--fade-height: var( --space-10 );
 	content: '';
 	position: absolute;
@@ -163,7 +152,7 @@
 }
 
 .conversationSpacing {
-	padding-block: var( --space-4 ) var( --space-6 );
+	padding-block: var( --space-4 ) var( --space-10 );
 }
 
 /* Anchors the scroll-to-latest button to the composer column, floating it
@@ -176,6 +165,19 @@
 	justify-content: center;
 	pointer-events: none;
 	-webkit-app-region: no-drag;
+}
+
+.galleryActivity {
+	composes: floatingShadow from '@studio/ds/theme/recipes.module.css';
+	display: flex;
+	align-items: center;
+	gap: var( --space-1_5 );
+	padding-inline: var( --space-3 );
+	height: var( --control-size );
+	border-radius: var( --radius-full );
+	background: var( --popover );
+	color: var( --foreground );
+	font-size: var( --text-xs );
 }
 
 .scrollToLatestButton {
@@ -263,14 +265,13 @@
 	pointer-events: none;
 }
 
-.root[data-centered] .emptyState {
-	bottom: calc( ( 100% - var( --chat-top-inset ) + var( --composer-height ) ) / 2 );
-	padding-block: var( --space-4 );
-}
-
 .start {
 	flex: 1;
 	min-height: 0;
+}
+
+.start .headerLayer {
+	border: 0;
 }
 
 .startTranscript {

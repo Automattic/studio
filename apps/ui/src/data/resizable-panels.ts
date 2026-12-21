@@ -1,3 +1,4 @@
+import { PANEL_MIN_WIDTH, PANEL_SPLIT_MIN_WIDTH } from '@studio/common/constants';
 import { createStoredMap } from '@/lib/stored-map';
 
 export interface ResizablePanelConfig {
@@ -27,12 +28,9 @@ export function getDefaultPanelLayout( running = true ): PanelLayout {
 }
 
 export const PANEL_CONTENT_DEFAULT_WIDTH = 380;
-export const PANEL_MIN_WIDTH = 360;
+export { PANEL_MIN_WIDTH, PANEL_SPLIT_MIN_WIDTH };
 export const PANEL_COLLAPSE_OVERSHOOT = 64;
-const PANEL_MIN_CONTENT_WIDTH = 360;
-export const PANEL_SPLIT_MIN_WIDTH = PANEL_MIN_WIDTH + PANEL_MIN_CONTENT_WIDTH;
-const NARROW_WORKSPACE_MAX_WIDTH = 540;
-export const NARROW_WORKSPACE_QUERY = `(max-width: ${ NARROW_WORKSPACE_MAX_WIDTH }px)`;
+export const NARROW_WORKSPACE_QUERY = `(width < ${ PANEL_SPLIT_MIN_WIDTH }px)`;
 
 const SIDEBAR_MIN_WIDTH = 260;
 export const SIDEBAR_PANEL_CONFIG: ResizablePanelConfig = {
@@ -40,6 +38,13 @@ export const SIDEBAR_PANEL_CONFIG: ResizablePanelConfig = {
 	minWidth: SIDEBAR_MIN_WIDTH,
 	maxWidthRatio: 0.25,
 };
+
+// Beyond the minimum, yield less with each pixel of travel. Keep the raw
+// pointer distance for the release threshold.
+export function getPanelCollapseProgress( width: number, minWidth: number ): number {
+	const overshoot = Math.max( 0, minWidth - width );
+	return minWidth > 0 ? overshoot / ( minWidth + overshoot ) : 0;
+}
 
 export function getResizablePanelMaxWidth(
 	viewportWidth: number,
@@ -137,20 +142,13 @@ interface PanelSplitLayout {
 	panelMaxWidth: number;
 }
 
-// The single source of truth for the panel split clamp. Given the measured
-// frame width and the user's preferred content width, returns the content
-// width clamped so the content column keeps PANEL_MIN_CONTENT_WIDTH and
-// the panel keeps PANEL_MIN_WIDTH, plus the derived panel track and
-// the bounds the resize handle reports. At mobile widths, chat fills the frame.
-// Other frames too narrow for both floors split proportionally without resizing.
-// CSS just consumes the
-// content width; it does not re-clamp.
+// Below the split minimum, chat fills the frame and preview can cover it.
 export function getPanelSplitLayout(
 	containerWidth: number,
 	preferredContentWidth: number
 ): PanelSplitLayout {
 	const width = Math.max( 0, Math.round( containerWidth ) );
-	if ( width <= NARROW_WORKSPACE_MAX_WIDTH ) {
+	if ( width < PANEL_SPLIT_MIN_WIDTH ) {
 		return {
 			contentWidth: width,
 			panelWidth: 0,
@@ -158,26 +156,16 @@ export function getPanelSplitLayout(
 			panelMaxWidth: 0,
 		};
 	}
-	if ( width < PANEL_SPLIT_MIN_WIDTH ) {
-		const contentWidth = Math.round( ( width * PANEL_MIN_CONTENT_WIDTH ) / PANEL_SPLIT_MIN_WIDTH );
-		const panelWidth = width - contentWidth;
-		return {
-			contentWidth,
-			panelWidth,
-			panelMinWidth: panelWidth,
-			panelMaxWidth: panelWidth,
-		};
-	}
-	const panelMinWidth = Math.min( PANEL_MIN_WIDTH, width );
-	const panelMaxWidth = Math.max( panelMinWidth, width - PANEL_MIN_CONTENT_WIDTH );
+	const panelMinWidth = PANEL_MIN_WIDTH;
+	const panelMaxWidth = width - PANEL_MIN_WIDTH;
 	const contentWidth = Math.min(
-		width - panelMinWidth,
-		Math.max( width - panelMaxWidth, Math.round( preferredContentWidth ) )
+		panelMaxWidth,
+		Math.max( panelMinWidth, Math.round( preferredContentWidth ) )
 	);
 
 	return {
 		contentWidth,
-		panelWidth: Math.max( 0, width - contentWidth ),
+		panelWidth: width - contentWidth,
 		panelMinWidth,
 		panelMaxWidth,
 	};

@@ -244,6 +244,26 @@ describe( 'site creation', () => {
 		);
 		const dialog = await screen.findByRole( 'dialog' );
 		expect( await within( dialog ).findByText( 'deep-link.json' ) ).toBeVisible();
+		expect( within( dialog ).getByText( 'Blueprint from example.com' ) ).toBeVisible();
+		expect( within( dialog ).getByRole( 'alert' ) ).toHaveTextContent(
+			'A link chose this Blueprint'
+		);
+	} );
+
+	it( 'warns about an inline deep-linked Blueprint, which has no host', async () => {
+		const connector = createFakeConnector( { sites: [ mySite() ] } );
+		renderApp( { connector } );
+		await screen.findByRole( 'button', { name: 'Site menu' } );
+		act( () =>
+			connector.emit( 'onAddSiteWithBlueprint', {
+				blueprint: { meta: { title: 'Inline Blueprint', author: 'Studio' } },
+			} )
+		);
+		const dialog = await screen.findByRole( 'dialog' );
+		expect( await within( dialog ).findByText( 'Blueprint from a link' ) ).toBeVisible();
+		expect( within( dialog ).getByRole( 'alert' ) ).toHaveTextContent(
+			'A link chose this Blueprint'
+		);
 	} );
 
 	it( 'keeps the proposed location when the folder picker is cancelled', async () => {

@@ -360,7 +360,13 @@ async function importBackup(
 		importError = error;
 	} finally {
 		try {
-			if ( site && ( wasServerRunning || alwaysStartServer ) ) {
+			// A failure before the server was stopped, such as a checkpoint that couldn't be saved,
+			// leaves it running: starting it again would wait out the start timeout.
+			if (
+				site &&
+				( wasServerRunning || alwaysStartServer ) &&
+				! ( await isServerRunning( site.id ) )
+			) {
 				logger.reportStart(
 					LoggerAction.INSTALL_SQLITE,
 					__( 'Setting up SQLite integration, if needed…' )

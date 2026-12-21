@@ -33,7 +33,10 @@ export const auditSeoTool = defineTool(
 
 			context.onProgress( `Auditing SEO of ${ siteUrl }${ urlPath }…` );
 
-			const result = await pageJobs.auditSeo( siteUrl, urlPath, site.siteCertificate );
+			const result = await pageJobs.auditSeo( siteUrl, urlPath, {
+				signIn: context.liveSite ? site.signIn : undefined,
+				siteCertificate: site.siteCertificate,
+			} );
 
 			if ( result.error ) {
 				context.onProgress( `Audit failed: ${ result.error.slice( 0, 80 ) }` );

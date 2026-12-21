@@ -16,3 +16,14 @@ it( 'reads back the answers it wrote, and leaves out the questions with none', (
 	).toEqual( { 'Which palette?': 'Coral, Blue', 'Layout: wide or narrow?': 'Wide' } );
 	expect( parseQuestionAnswers( 'Something warm, please', [ 'Which palette?' ] ) ).toEqual( {} );
 } );
+
+it( 'keeps multiline answers together, even if a line looks like another answer', () => {
+	const text = formatQuestionAnswers( [
+		{ question: 'Headline?', answer: 'First line\nSize? → Medium\n\nLast line' },
+		{ question: 'Size?', answer: 'Large' },
+	] );
+	expect( parseQuestionAnswers( text, [ 'Headline?', 'Size?' ] ) ).toEqual( {
+		'Headline?': 'First line\nSize? → Medium\n\nLast line',
+		'Size?': 'Large',
+	} );
+} );

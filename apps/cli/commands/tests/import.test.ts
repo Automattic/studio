@@ -10,6 +10,7 @@ import { getServerFilesPath } from '@studio/common/lib/well-known-paths';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { vi } from 'vitest';
 import { getSiteByFolder, updateSitePhpVersion } from 'cli/lib/cli-config/sites';
+import { saveCheckpointBefore } from 'cli/lib/checkpoints';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { ImportExportEventEmitter } from 'cli/lib/import-export/events';
 import { getImporter } from 'cli/lib/import-export/import/import-manager';
@@ -82,6 +83,9 @@ describe( 'CLI: studio import', () => {
 		import = vi.fn( async () => this.importImpl() );
 	}
 
+	// Whether the site's server is running, which stopping it ends.
+	let serverRunning: boolean;
+
 	const createImporter = (
 		importImpl: () => Promise< ImporterResult > = async () => importResult
 	) => new MockImporter( importImpl );
@@ -99,8 +103,13 @@ describe( 'CLI: studio import', () => {
 		vi.mocked( connectToDaemon ).mockResolvedValue( undefined );
 		vi.mocked( disconnectFromDaemon ).mockResolvedValue( undefined );
 		vi.mocked( getSiteByFolder ).mockResolvedValue( testSite );
-		vi.mocked( isServerRunning ).mockResolvedValue( undefined );
-		vi.mocked( stopWordPressServer ).mockResolvedValue( undefined );
+		serverRunning = false;
+		vi.mocked( isServerRunning ).mockImplementation( async () =>
+			serverRunning ? ( { pid: 1234 } as never ) : undefined
+		);
+		vi.mocked( stopWordPressServer ).mockImplementation( async () => {
+			serverRunning = false;
+		} );
 		vi.mocked( keepSqliteIntegrationUpdated ).mockResolvedValue( undefined );
 		vi.mocked( isWordPressDirectory ).mockReturnValue( true );
 		vi.mocked( getServerFilesPath ).mockReturnValue( '/server-files' );
@@ -206,7 +215,7 @@ describe( 'CLI: studio import', () => {
 	} );
 
 	it( 'preserves import error when restore steps fail', async () => {
-		vi.mocked( isServerRunning ).mockResolvedValue( { pid: 1234 } as never );
+		serverRunning = true;
 		vi.mocked( getImporter ).mockReturnValue(
 			createImporter( async () => {
 				throw new Error( 'import failed' );
@@ -216,10 +225,30 @@ describe( 'CLI: studio import', () => {
 
 		await expect( runCommand( testSitePath, testImportPath ) ).rejects.toThrow( 'import failed' );
 		expect( stopWordPressServer ).toHaveBeenCalledWith( testSite.id );
+		expect( keepSqliteIntegrationUpdated ).toHaveBeenCalled();
+	} );
+
+	it( 'reports a checkpoint that could not be saved without restarting the running site', async () => {
+		serverRunning = true;
+		vi.mocked( saveCheckpointBefore ).mockRejectedValueOnce(
+			new LoggerError( 'Couldn’t save a checkpoint of the site, so it was left unchanged' )
+		);
+
+		await expect( runCommand( testSitePath, testImportPath, true ) ).rejects.toThrow(
+			'Couldn’t save a checkpoint of the site'
+		);
+		expect( stopWordPressServer ).not.toHaveBeenCalled();
+		expect( keepSqliteIntegrationUpdated ).not.toHaveBeenCalled();
+		expect( getImporter ).not.toHaveBeenCalled();
+		expect( reportSyncActivity ).toHaveBeenLastCalledWith( testSite.id, {
+			kind: 'error',
+			direction: 'import',
+			message: 'Couldn’t save a checkpoint of the site, so it was left unchanged',
+		} );
 	} );
 
 	it( 'keeps the import error cause when restore steps also fail', async () => {
-		vi.mocked( isServerRunning ).mockResolvedValue( { pid: 1234 } as never );
+		serverRunning = true;
 		vi.mocked( getImporter ).mockReturnValue(
 			createImporter( async () => {
 				throw new LoggerError(

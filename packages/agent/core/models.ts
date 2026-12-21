@@ -3,6 +3,7 @@ import { googleGenerativeAIApi } from '@earendil-works/pi-ai/api/google-generati
 import { streamSimple as streamOpenAiCompletions } from '@earendil-works/pi-ai/api/openai-completions';
 import { streamSimple as streamOpenAiResponses } from '@earendil-works/pi-ai/api/openai-responses';
 import { contextOverflowStream, fitsContextWindow } from './runtime-guards/context-window';
+import { dropStaleThinking } from './runtime-guards/drop-stale-thinking';
 import { withErrorRewrite } from './runtime-guards/error-rewrite';
 import { withLeakedToolCallMarkupRemoved } from './runtime-guards/leaked-tool-call-markup';
 import { stripStaleImagesFromContext } from './runtime-guards/strip-stale-images';
@@ -14,7 +15,8 @@ const streamGoogleGenerativeAi = googleGenerativeAIApi().streamSimple;
 
 // pi's stock stream for the connection's API, with the connection's error
 // rewrite, the leaked tool-call cleanup, and stale screenshots stripped, which
-// would otherwise bloat requests past the provider's body limit. A connection
+// would otherwise bloat requests past the provider's body limit. On the
+// Messages API, thinking from before a rewritten history is dropped too. A connection
 // whose window is exact never sends a request the window can't hold: the
 // server may cut it without saying.
 export function createConnectionStream( {
@@ -23,7 +25,11 @@ export function createConnectionStream( {
 	exactContextWindow,
 }: AiConnection ) {
 	return ( model: Model< Api >, context: TranscriptContext, options?: SimpleStreamOptions ) => {
-		const transcript = stripStaleImagesFromContext( context );
+		const withoutStaleImages = stripStaleImagesFromContext( context );
+		const transcript =
+			model.api === 'anthropic-messages'
+				? dropStaleThinking( withoutStaleImages, context.messages )
+				: withoutStaleImages;
 		if ( exactContextWindow && ! fitsContextWindow( model, transcript ) ) {
 			return contextOverflowStream( model );
 		}

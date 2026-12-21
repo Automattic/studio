@@ -155,8 +155,11 @@ describe( 'Live preview links', () => {
 		const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
 		const frame = input.closest( '[data-chat-frame]' );
 		expect( frame ).toHaveAttribute( 'data-centered' );
+		const dots = frame?.querySelector( 'canvas' );
+		expect( dots ).toBeVisible();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 		expect( await screen.findByText( 'Working' ) ).toBeVisible();
+		await waitFor( () => expect( dots ).not.toBeInTheDocument() );
 		expect( frame ).not.toHaveAttribute( 'data-centered' );
 		expect( frame ).toContainElement( input );
 		expect( composerText( input ) ).toBe( '' );

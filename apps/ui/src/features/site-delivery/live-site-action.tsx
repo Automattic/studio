@@ -21,6 +21,7 @@ import { useAuthUser } from '@/data/queries/use-auth-user';
 import { usePreviewStatus } from '@/data/queries/use-preview-status';
 import { useSnapshots } from '@/data/queries/use-snapshots';
 import { usePushSite, usePullSite } from '@/data/queries/use-sync-site';
+import { getRemoteSiteHostname, getRemoteSiteName } from '@/data/remote-site-name';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { useTransferSelection, FilePicker } from '@/features/sync';
 import { PublishFilesDialog, PublishOptionsControl } from './publish-options-control';
@@ -81,6 +82,7 @@ export function LiveSiteAction( {
 	const push = usePushSite();
 	const pull = usePullSite();
 	const issue = descriptor.issue?.( remote, direction );
+	const hostname = getRemoteSiteHostname( remote.url ) || getRemoteSiteName( remote );
 	const canAdjustSelection = !! onConfirmPublish && descriptor.selective;
 	const blocked =
 		!! issue ||
@@ -182,7 +184,7 @@ export function LiveSiteAction( {
 								/* translators: %s: live site's domain. */ confirmation === 'again'
 									? __( 'Publish to %s again?' )
 									: __( 'Publish to %s?' ),
-								new URL( remote.url ).hostname
+								hostname
 							) }
 						</DialogTitle>
 						<DialogDescription render={ <div /> }>
@@ -223,7 +225,6 @@ export function LiveSiteAction( {
 				{ publishMessage }
 			</div>
 		);
-	const hostname = new URL( remote.url ).hostname;
 	return (
 		<AlertDialog open onOpenChange={ ( open ) => ! open && onBack?.() }>
 			<DialogContent layout="compact" initialFocus={ cancel } finalFocus={ false }>

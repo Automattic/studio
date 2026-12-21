@@ -720,6 +720,20 @@ it( 'opens View versions for a saved Spacefast connection without a team slug', 
 	);
 } );
 
+it( 'lists a connection to a deleted site that has no address', async () => {
+	const deleted = { ...live, id: 7, name: '', url: '', lastPushTimestamp: null };
+	setup( {
+		getRemoteSites: async ( provider ) => ( provider === 'wpcom' ? [ live, deleted ] : [] ),
+		listAccountSites: async ( provider ) => ( provider === 'wpcom' ? [ live ] : [] ),
+	} );
+	const panel = await openShare();
+	expect( within( panel ).getByRole( 'button', { name: live.name } ) ).toBeVisible();
+	fireEvent.click( within( panel ).getByRole( 'button', { name: 'WordPress site' } ) );
+	expect(
+		await screen.findByText( 'This website has been deleted. Choose another website.' )
+	).toBeVisible();
+} );
+
 it( 'opens the chooser for Share requests and honors explicit Publish destinations', async () => {
 	setup();
 	await screen.findByRole( 'button', { name: 'Publish…' } );

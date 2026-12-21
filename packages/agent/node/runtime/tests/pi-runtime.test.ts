@@ -551,6 +551,87 @@ describe( 'pi runtime', () => {
 		expect( toolNames( 1 ) ).toContain( 'generate_images' );
 	} );
 
+	it.each( [ true, false ] )(
+		'publishes a live gallery edit only after a successful turn (success: %s)',
+		async ( success ) => {
+			const entryId = 'photos:images:0-2';
+			const files = new Map< string, Uint8Array >();
+			const showArtifact = vi.fn();
+			const close = vi.fn( async () => {} );
+			const png =
+				'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+			host.ui = { showArtifact, reloadPreview: vi.fn() };
+			host.openLiveSite = async () => ( {
+				path: '/var/www',
+				url: 'https://example.com',
+				drafts: '/home/deploy/drafts',
+				files: {
+					write: async ( path: string, bytes: Uint8Array ) => {
+						files.set( path, bytes );
+					},
+					remove: async ( path: string ) => {
+						files.delete( path );
+					},
+					read: async ( path: string ) => files.get( path ),
+				} as LiveSiteAccess[ 'files' ],
+				wpCli: async ( args ) => ( {
+					exitCode: 0,
+					stderr: '',
+					stdout: args[ 1 ].includes( 'wp_getimagesize' )
+						? 'image/png'
+						: '[{"id":7,"url":"https://example.com/image.png"}]',
+				} ),
+				close,
+			} );
+			const prompt = vi.spyOn( FakeSession.prototype, 'prompt' );
+			mocks.onPrompt = async () => {
+				const text = prompt.mock.calls[ 0 ][ 0 ];
+				const output = text.match( /"([^"]+-edited\.png)"/ )![ 1 ];
+				files.set( output, Buffer.from( png, 'base64' ) );
+			};
+			if ( ! success ) {
+				const message = assistantMessage( [] ).message;
+				mocks.nextEvents = [
+					{
+						type: 'agent_end',
+						willRetry: false,
+						messages: [
+							{ ...message, stopReason: 'error', errorMessage: 'Failed' } as typeof message,
+						],
+					},
+				];
+			}
+			try {
+				await runRuntime( {
+					prompt: 'Remove this',
+					model: 'balanced',
+					session: newSession(),
+					activeSite: { name: 'Blog', path: '', running: true, remoteSite: 'wpcom:1' },
+					images: [
+						{
+							id: 'gallery-image:' + entryId,
+							name: 'Image.jpg',
+							mimeType: 'image/jpeg',
+							dataBase64: '/9j/2Q==',
+							size: 4,
+						},
+					],
+					liveGalleryEdit: { entryId, turnId: 'turn', onImportFailed: vi.fn() },
+				} );
+				expect( prompt.mock.calls[ 0 ][ 0 ] ).toContain( 'Input copy: "/home/deploy/drafts/' );
+				expect( showArtifact ).toHaveBeenCalledTimes( success ? 1 : 0 );
+				if ( success ) expect( showArtifact ).toHaveBeenCalledBefore( close );
+				expect( close ).toHaveBeenCalledOnce();
+				expect(
+					[ ...files.keys() ].filter( ( file ) => file.includes( 'studio-photo-' ) )
+				).toEqual( [] );
+			} finally {
+				prompt.mockRestore();
+				delete host.openLiveSite;
+			}
+		}
+	);
+
 	it( 'works on a live site’s server, with no shell, and closes it after the turn', async () => {
 		const live = {
 			path: '/var/www',

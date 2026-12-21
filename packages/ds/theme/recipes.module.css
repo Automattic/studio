@@ -95,8 +95,8 @@
 		position: relative;
 		display: flex;
 		flex: none;
-		width: 96px;
-		height: 96px;
+		width: var( --attachment-thumbnail-size );
+		height: var( --attachment-thumbnail-size );
 		border-radius: var( --radius-attachment-thumbnail );
 		background-color: var( --muted );
 		color: var( --foreground );

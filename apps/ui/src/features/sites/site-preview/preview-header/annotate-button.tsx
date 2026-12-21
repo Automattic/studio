@@ -60,7 +60,7 @@ export function AnnotateButton( {
 	}, [ disabled ] );
 
 	const icon = (
-		<span className={ styles.icon }>
+		<span className={ styles.icon } data-icon={ text ? 'inline-start' : undefined }>
 			<AnnotateIcon />
 			{ annotationCount > 0 && <NotificationDot position="icon" /> }
 		</span>

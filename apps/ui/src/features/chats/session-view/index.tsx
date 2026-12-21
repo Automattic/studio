@@ -14,7 +14,6 @@ import { canUsePaidAiModels } from '@studio/common/lib/studio-assistant-quota';
 import { Button, IconButton, Spinner, VisuallyHidden } from '@studio/ds';
 import { getRemoteEditNotice, getSiteType, siteIcons } from '@/data/site-environment';
 import { ArrowDownIcon } from '@studio/ds/icons';
-import { getMotionDuration } from '@studio/ds/theme';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
@@ -84,11 +83,12 @@ import {
 	type ComposerHandle,
 } from '@/features/composer';
 import { getSiteDisplayName } from '@/data/site-display-name';
-import { PreviewParticles, StoppedSitePreview } from '@/features/sites';
+import { StoppedSitePreview } from '@/features/sites';
 import type { QueuedPrompt } from '@/data/agent-runs/store';
 import { pendingPreviewChat } from '../pending-preview-chat';
 import { Conversation, PendingTurn } from './conversation';
 import { QueuedPrompts } from './queued-prompts';
+import { EmptyChatBackground } from './empty-chat-background';
 import { getQueuedPromptDraft, updateQueuedPromptDraft } from './queued-prompts/edit-prompt';
 import { useGalleryComposer } from './conversation/image-gallery/composer-context';
 import { SessionFrame } from './session-frame';
@@ -181,6 +181,8 @@ function SessionViewContent( {
 		startedAt,
 		pendingQuestions,
 		pendingAnswers,
+		questionRequestId,
+		sendingAnswers,
 		queuedPrompts,
 		sendingPrompt,
 		sendWhileWaitingForAnswer,
@@ -272,8 +274,7 @@ function SessionViewContent( {
 		: queuedPrompts;
 	const showEmpty =
 		isEmpty && ! visibleQueuedPrompts.length && ! sendingPrompt && ! firstSend && ! incoming;
-	const centered = showEmpty && ! panelVisible && ! data?.entries.length;
-	const sendDraft = useSendSiteDraft( ownerSite, centered );
+	const sendDraft = useSendSiteDraft( ownerSite );
 	const sendMessage = useCallback(
 		( prompt: string, options?: Parameters< typeof sendSessionMessage >[ 1 ] ) =>
 			sessionId
@@ -317,14 +318,11 @@ function SessionViewContent( {
 		!! siteAgent || modelSupportsImages( aiSettings, sessionProvider, currentModel ) !== false;
 	const { dock, target: gallery } = useGalleryComposer( canSendImages );
 
-	const localPhoto =
-		connector.capabilities.localMachine && effectiveEnvironment === 'local'
-			? gallery?.image
-			: undefined;
+	const galleryPhoto = siteAgent ? undefined : gallery?.image;
 	const editingPhoto =
-		localPhoto?.entryId &&
+		galleryPhoto?.entryId &&
 		hasActiveRun &&
-		pendingGalleryEdit( data?.entries ) === localPhoto.entryId;
+		pendingGalleryEdit( data?.entries ) === galleryPhoto.entryId;
 	const { openMessage, revealMessage } = useMessageNavigation( {
 		messageId,
 		sessionId,
@@ -403,7 +401,7 @@ function SessionViewContent( {
 		content: scrollContent,
 		paused: waitingForAnswer,
 	} );
-	useSessionCommands( sessionId );
+	useSessionCommands( sessionId, ownerSite?.id );
 	const canTogglePreview = !! ownerSite && effectiveEnvironment === 'local';
 	const annotationSiteId = canTogglePreview ? ownerSite.id : undefined;
 
@@ -478,7 +476,7 @@ function SessionViewContent( {
 			const id = crypto.randomUUID();
 			prepareSend( id );
 			const payload =
-				localPhoto && attachments ? gallerySubmission( attachments, localPhoto ) : attachments;
+				galleryPhoto && attachments ? gallerySubmission( attachments, galleryPhoto ) : attachments;
 			return sendMessage( prompt, { ...payload, turnId: id } );
 		},
 		[
@@ -489,7 +487,7 @@ function SessionViewContent( {
 			sendMessage,
 			startSite,
 			prepareSend,
-			localPhoto,
+			galleryPhoto,
 		]
 	);
 	const composerPlaceholder = ownerSite
@@ -507,19 +505,6 @@ function SessionViewContent( {
 		showEmpty && dismissedNoticeKey !== draftKey && effectiveEnvironment === 'live'
 			? getRemoteEditNotice( ownerSite?.liveRemote?.site, connector.capabilities.localMachine )
 			: undefined;
-	// The empty state fades out under the first prompt, then unmounts.
-	const [ emptySessionId, setEmptySessionId ] = useState( showEmpty ? draftKey : null );
-	if ( showEmpty && emptySessionId !== draftKey ) {
-		setEmptySessionId( draftKey );
-	}
-	useEffect( () => {
-		if ( showEmpty || emptySessionId === null ) return;
-		const timeoutId = window.setTimeout(
-			() => setEmptySessionId( null ),
-			getMotionDuration( 'layout' )
-		);
-		return () => window.clearTimeout( timeoutId );
-	}, [ showEmpty, emptySessionId ] );
 	const isChatReady =
 		( !! data || ( ! sessionId && !! ownerSite ) ) &&
 		! isQuotaLoading &&
@@ -714,8 +699,25 @@ function SessionViewContent( {
 		);
 	}
 
-	const showActivity = gallery ? !! editingPhoto : isScrolledAway;
-	const activity = (
+	const galleryStatus = isInterrupting
+		? __( 'Stopping…' )
+		: waitingForAnswer
+		? __( 'Waiting for your answer' )
+		: isRunning || sendingPrompt
+		? editingPhoto
+			? __( 'Editing image…' )
+			: __( 'Working…' )
+		: null;
+	const activity = gallery ? (
+		<span className={ styles.scrollToLatestWrap } role="status">
+			{ galleryStatus && (
+				<span className={ styles.galleryActivity } data-gallery-activity>
+					{ ! waitingForAnswer && <Spinner aria-hidden="true" /> }
+					{ galleryStatus }
+				</span>
+			) }
+		</span>
+	) : (
 		<span className={ styles.scrollToLatestWrap }>
 			<IconButton
 				className={ styles.scrollToLatestButton }
@@ -725,20 +727,14 @@ function SessionViewContent( {
 						<ArrowDownIcon className={ styles.jumpArrow } />
 					</>
 				}
-				label={ gallery ? __( 'Editing image…' ) : __( 'Jump to latest' ) }
+				label={ waitingForAnswer ? __( 'Jump to pending decision' ) : __( 'Jump to latest' ) }
 				variant="neutral"
 				shape="round"
-				tooltip={ ! gallery }
-				data-running={ !! gallery || isRunning || undefined }
-				data-visible={ showActivity || undefined }
-				inert={ !! gallery || ! showActivity }
-				onClick={ gallery ? undefined : scrollToLatest }
+				data-running={ isRunning || undefined }
+				data-visible={ isScrolledAway || undefined }
+				inert={ ! isScrolledAway }
+				onClick={ scrollToLatest }
 			/>
-			{ gallery && (
-				<VisuallyHidden role="status">
-					{ editingPhoto ? __( 'Editing image…' ) : '' }
-				</VisuallyHidden>
-			) }
 		</span>
 	);
 
@@ -746,7 +742,6 @@ function SessionViewContent( {
 		<SessionFrame
 			session={ data?.summary }
 			galleryDock={ dock }
-			centered={ centered }
 			scrollRef={ setScrollNode }
 			rootRef={ setFrameNode }
 			header={
@@ -906,19 +901,16 @@ function SessionViewContent( {
 				</div>
 			}
 			background={
-				emptySessionId === draftKey ? (
-					<div className={ styles.emptyState } data-hidden={ ! showEmpty || undefined }>
-						{ siteLoading && ! panelVisible ? (
-							<VisuallyHidden role="status">{ __( 'Loading site preview' ) }</VisuallyHidden>
-						) : null }
-						<PreviewParticles
-							showDots={ ! panelVisible }
-							active={ siteLoading && ! panelVisible }
-							showLogo={ siteLoading && ! panelVisible }
-						/>
-						{ showStoppedPreview ? <StoppedSitePreview site={ ownerSite } /> : null }
-					</div>
-				) : null
+				<EmptyChatBackground
+					key={ draftKey }
+					visible={ showEmpty }
+					loading={ siteLoading && ! panelVisible }
+				>
+					{ siteLoading && ! panelVisible && (
+						<VisuallyHidden role="status">{ __( 'Loading site preview' ) }</VisuallyHidden>
+					) }
+					{ showStoppedPreview ? <StoppedSitePreview site={ ownerSite } /> : null }
+				</EmptyChatBackground>
 			}
 		>
 			<div data-chat-transcript className={ clsx( styles.column, styles.conversationSpacing ) }>
@@ -936,6 +928,9 @@ function SessionViewContent( {
 						startedAt={ startedAt }
 						pendingQuestions={ pendingQuestionTexts }
 						pendingAnswers={ pendingAnswers }
+						liveQuestions={ pendingQuestions }
+						questionRequestId={ questionRequestId }
+						sendingAnswers={ sendingAnswers }
 						freeFormQuestion={ freeFormQuestion }
 						shownQuestion={ targetQuestion }
 						onShowQuestion={ setShownQuestion }

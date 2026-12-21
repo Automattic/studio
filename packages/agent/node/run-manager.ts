@@ -1,3 +1,4 @@
+import { collectQuestionAnswers } from '@studio/agent/protocol/agent-events';
 import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { fork, type ChildProcess } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -42,6 +43,8 @@ interface AgentRun {
 	startedAt: number;
 	pendingSteers: Map< string, ( delivered?: boolean ) => void >;
 	steeringRequests: Map< string, Promise< boolean > >;
+	questionRequestId?: string;
+	pendingAnswers?: Record< string, string >;
 	pendingQuestions: NonNullable< ActiveAgentRun[ 'pendingQuestions' ] >;
 }
 
@@ -84,7 +87,11 @@ export interface AgentRunManager {
 		payload: StudioAiSessionInputPayload
 	): Promise< boolean >;
 	interruptAgentRun( runId: string ): void;
-	answerAgentRun( runId: string, answers: Record< string, string > ): void;
+	answerAgentRun(
+		runId: string,
+		answers: Record< string, string >,
+		questionRequestId?: string
+	): void;
 }
 
 const INTERRUPT_FORCE_KILL_TIMEOUT_MS = 2000;
@@ -128,7 +135,9 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			run.pendingSteers.delete( event.id );
 		}
 		if ( event.type === 'question.asked' && ! event.endsTurn ) {
+			run.questionRequestId = crypto.randomUUID();
 			run.pendingQuestions.push( ...event.questions );
+			event = { ...event, questionRequestId: run.questionRequestId };
 		}
 		sendEvent( run, event );
 	}
@@ -299,6 +308,8 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			startedAt: run.startedAt,
 			phase: run.interrupted ? 'interrupting' : 'running',
 			pendingQuestions: run.pendingQuestions,
+			pendingAnswers: run.pendingAnswers,
+			questionRequestId: run.questionRequestId,
 		} ) );
 	}
 
@@ -336,13 +347,28 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		run.child.kill( 'SIGKILL' );
 	}
 
-	function answerAgentRun( runId: string, answers: Record< string, string > ): void {
+	function answerAgentRun(
+		runId: string,
+		answers: Record< string, string >,
+		questionRequestId?: string
+	): void {
 		const run = runsById.get( runId );
-		if ( ! run || ! run.child.connected ) {
-			return;
+		// Older clients send only the run ID. A scoped answer never applies to a later request.
+		if (
+			! run ||
+			! run.child.connected ||
+			run.interrupted ||
+			! run.pendingQuestions.length ||
+			( questionRequestId !== undefined && questionRequestId !== run.questionRequestId )
+		) {
+			throw new Error( 'This question is no longer pending.' );
 		}
-		run.child.send( { type: 'answer', answers } );
+		const complete = collectQuestionAnswers( run, answers );
+		if ( ! complete ) return;
+		run.child.send( { type: 'answer', answers: complete } );
+		run.pendingAnswers = undefined;
 		run.pendingQuestions = [];
+		run.questionRequestId = undefined;
 	}
 
 	function steerAgentRun(

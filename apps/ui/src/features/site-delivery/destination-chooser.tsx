@@ -2,6 +2,7 @@ import { ActionList, NotificationDot } from '@studio/ds';
 import { ChevronRightIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useRef, type ReactNode } from 'react';
+import { getRemoteSiteHostname } from '@/data/remote-site-name';
 import { getSnapshotHostname } from '@/data/snapshot-url';
 import { DestinationRow } from './destination-row';
 import { isNewDestination } from './new-destination';
@@ -36,7 +37,9 @@ export function DestinationChooser( {
 	const previews = targets.filter( ( target ) => target.snapshot );
 	const renderTarget = ( target: PublishTarget ) => {
 		const { remote, snapshot, provider } = target;
-		const hostname = snapshot ? getSnapshotHostname( snapshot ) : new URL( remote!.url ).hostname;
+		const hostname = snapshot
+			? getSnapshotHostname( snapshot )
+			: getRemoteSiteHostname( remote!.url );
 		const live =
 			remote &&
 			! isNewDestination( remote ) &&
@@ -46,7 +49,7 @@ export function DestinationChooser( {
 			? sprintf(
 					/* translators: %s is the site's hostname. */
 					__( '%s · Live site' ),
-					hostname
+					hostname || target.label
 			  )
 			: hostname;
 		return (
@@ -61,7 +64,7 @@ export function DestinationChooser( {
 				labelAdornment={
 					changed ? <NotificationDot position="inline" tone="current" /> : undefined
 				}
-				description={ hostname !== target.label ? hostname : undefined }
+				description={ hostname && hostname !== target.label ? hostname : undefined }
 				data-site
 				aria-label={ target.label }
 				aria-description={

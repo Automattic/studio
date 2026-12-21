@@ -370,9 +370,10 @@ describe( 'Chat model picker', () => {
 		expect(
 			screen.getByRole( 'menuitemradio', { name: /^Fast/ } )
 		).not.toHaveAccessibleDescription( 'Needs credits' );
-		expect( screen.getByRole( 'menuitemradio', { name: /^Strong/ } ) ).toHaveAccessibleDescription(
-			'Needs credits'
-		);
+		const strong = screen.getByRole( 'menuitemradio', { name: 'Strong' } );
+		expect( strong ).toHaveAccessibleDescription( 'Needs credits' );
+		expect( strong ).toHaveTextContent( 'Needs credits' );
+		expect( strong ).toBeVisible();
 	} );
 
 	it( 'shows the legacy monthly allowance on the trigger', async () => {

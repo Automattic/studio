@@ -16,7 +16,7 @@ import {
 	getMuPluginSettingsPath,
 } from './well-known-paths.ts';
 
-export interface MuPlugin {
+interface MuPlugin {
 	filename: string;
 	content: string;
 }

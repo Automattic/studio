@@ -32,22 +32,14 @@ export function createLogStream( logDir: string ) {
 	return stream;
 }
 
-export function setupLogging( {
-	isForkedProcess = false,
-	processId = 'main',
+export function setupLogging() {
+	const processId = 'main';
 	// During development logs will be written to ~/Library/Logs/Electron/*.log because technically
 	// the app is still called Electron from the system's point of view (see `CFBundleDisplayName`)
 	// In the release build logs will be written to ~/Library/Logs/Studio/*.log
-	logDir = app.getPath( 'logs' ),
-}: {
-	isForkedProcess?: boolean;
-	processId?: string;
-	logDir?: string;
-} = {} ) {
-	if ( ! isForkedProcess ) {
-		// Set the logging path to the default for the platform.
-		app.setAppLogsPath();
-	}
+	const logDir = app.getPath( 'logs' );
+	// Set the logging path to the default for the platform.
+	app.setAppLogsPath();
 
 	logStream = createLogStream( logDir );
 	logStream.on( 'open', ( logFile: string ) => {
@@ -81,9 +73,7 @@ export function setupLogging( {
 		process.exit();
 	} );
 
-	if ( ! isForkedProcess ) {
-		console.log( 'Starting new session' );
-	}
+	console.log( 'Starting new session' );
 }
 
 export function writeLogToFile(

@@ -74,9 +74,7 @@ export function getInspectorCommand(
 		pendingAnnotationLabel: __( 'Pending annotation' ),
 		fontFamily: '"Studio Annotation", system-ui',
 		accent: theme.getPropertyValue( '--accent' ).trim(),
-		penColor:
-			theme.getPropertyValue( '--accent-solid' ).trim() ||
-			theme.getPropertyValue( '--accent' ).trim(),
+		penColor: theme.getPropertyValue( '--accent' ).trim(),
 		onAccent: theme.getPropertyValue( '--accent-foreground' ).trim(),
 		motionDuration: theme.getPropertyValue( '--motion-duration-surface' ).trim(),
 		motionEasing: theme.getPropertyValue( '--motion-ease-enter' ).trim(),

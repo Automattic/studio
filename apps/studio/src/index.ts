@@ -372,6 +372,23 @@ async function appBoot() {
 	app.on( 'web-contents-created', ( _event, contents ) => {
 		const isSitePreviewWebview = contents.getType() === 'webview';
 		if ( isSitePreviewWebview ) {
+			// A same-site wp-login.php link can redirect to WordPress.com without
+			// another will-navigate. Passkey sign-in needs the system browser.
+			contents.on( 'will-redirect', ( event ) => {
+				if ( ! event.isMainFrame || ! parseWebUrl( contents.getURL() ) ) return;
+				const target = parseWebUrl( event.url );
+				if ( ! target ) return;
+				const { origin, pathname, username, password } = new URL( target );
+				if (
+					origin === 'https://wordpress.com' &&
+					! username &&
+					! password &&
+					/^\/log-in(?:\/|$)/.test( pathname )
+				) {
+					event.preventDefault();
+					void shell.openExternal( target ).catch( () => undefined );
+				}
+			} );
 			contents.on( 'before-input-event', ( event, input ) => {
 				if ( forwardPreviewShortcut( contents, input ) ) {
 					event.preventDefault();

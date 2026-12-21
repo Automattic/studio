@@ -1,5 +1,5 @@
 import { getProviderSites } from '@studio/providers';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { PickerRow, type PickerOption } from './select-row';
@@ -32,6 +32,14 @@ function AccessPicker( {
 			icon={ ( option ) => <VisibilityIcon value={ option } /> }
 			valueLabel={ checking ? __( 'Checking access…' ) : selected?.label ?? __( 'Access unknown' ) }
 		/>
+	);
+}
+
+export function getPreviewLaunchLabel( providerLabel: string ) {
+	return sprintf(
+		/* translators: %s: hosting provider name. */
+		__( 'Launch on %s' ),
+		providerLabel
 	);
 }
 

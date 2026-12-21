@@ -15,7 +15,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
-import { isExcluded, listFolder, type Entry, type Kind } from './folder';
+import { isExcluded, isVanished, listFolder, type Entry, type Kind } from './folder';
 import type { DatabaseSync } from 'node:sqlite';
 
 export interface Snapshot< M > {
@@ -396,7 +396,8 @@ class Store< M > implements SnapshotStore< M > {
 
 	/**
 	 * Lists and reads the folder. A file whose fingerprint matches its version in the latest
-	 * snapshot, or a settled one an earlier pass read, isn't read again.
+	 * snapshot, or a settled one an earlier pass read, isn't read again. A file deleted after it was
+	 * listed and before it was opened is left out, as if it had been deleted before the listing.
 	 */
 	private readFolder( source: Source, held: Map< string, Version >, earlier: Pass ): Pass {
 		const storeChunks = this.chunkStore();
@@ -415,7 +416,14 @@ class Store< M > implements SnapshotStore< M > {
 				} else if ( read?.entry.storable && read.entry.storable === entry.fingerprint ) {
 					content = read.content;
 				} else {
-					content = storeChunks( path.join( source.folder, entry.path ) );
+					try {
+						content = storeChunks( path.join( source.folder, entry.path ) );
+					} catch ( error ) {
+						if ( isVanished( error ) ) {
+							continue;
+						}
+						throw error;
+					}
 				}
 			}
 			pass.set( entry.path, { entry, content } );

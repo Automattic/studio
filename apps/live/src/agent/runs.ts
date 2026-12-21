@@ -1,6 +1,7 @@
 import './platform';
 import { createBrowserAgent } from '@studio/agent/browser';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
+import { collectQuestionAnswers } from '@studio/agent/protocol/agent-events';
 import { formatReplyPrompt } from '@studio/agent/protocol/reply-reference';
 import {
 	getSessionSiteAgent,
@@ -43,6 +44,8 @@ interface Run {
 	steer?: ( text: string, images?: StudioAiSessionInputPayload[ 'images' ] ) => boolean;
 	interrupted: boolean;
 	pendingQuestions: AskUserQuestion[];
+	pendingAnswers?: Record< string, string >;
+	questionRequestId?: string;
 	resolveAnswers?: ( answers: Record< string, string > ) => void;
 	// Messages sent while the turn runs, in the order the agent will read them.
 	steering: { id: string; payload: StudioAiSessionInputPayload; text: string }[];
@@ -111,7 +114,13 @@ export class LiveAgentRuns {
 			sessionId: run.sessionId,
 			startedAt: run.startedAt,
 			phase: run.interrupted ? 'interrupting' : 'running',
-			...( run.pendingQuestions.length ? { pendingQuestions: run.pendingQuestions } : {} ),
+			...( run.pendingQuestions.length
+				? {
+						pendingQuestions: run.pendingQuestions,
+						pendingAnswers: run.pendingAnswers,
+						questionRequestId: run.questionRequestId,
+				  }
+				: {} ),
 		} ) );
 	}
 
@@ -163,8 +172,17 @@ export class LiveAgentRuns {
 		run.interrupt?.();
 	}
 
-	async answer( runId: string, answers: Record< string, string > ) {
-		this.runs.get( runId )?.resolveAnswers?.( answers );
+	async answer( runId: string, answers: Record< string, string >, questionRequestId?: string ) {
+		const run = this.runs.get( runId );
+		if (
+			! run?.resolveAnswers ||
+			run.interrupted ||
+			( questionRequestId && run.questionRequestId !== questionRequestId )
+		) {
+			throw new Error( 'This question is no longer pending.' );
+		}
+		const complete = collectQuestionAnswers( run, answers );
+		if ( complete ) run.resolveAnswers( complete );
 	}
 
 	// Hands the running turn a message to read at its next step. False when the turn can't take it.
@@ -230,7 +248,10 @@ export class LiveAgentRuns {
 
 			// A rejected send restores the composer. Acknowledge only after the prompt is saved,
 			// then let the caller subscribe before the first event.
-			setTimeout( () => void this.execute( run, prompt, options, signIn, chat, model ), 0 );
+			setTimeout(
+				() => void this.execute( run, prompt, { ...options, turnId }, signIn, chat, model ),
+				0
+			);
 			return { runId: run.runId };
 		} catch ( error ) {
 			this.runs.delete( run.runId );
@@ -246,7 +267,7 @@ export class LiveAgentRuns {
 	private async execute(
 		run: Run,
 		prompt: string,
-		options: Omit< StudioAiSessionInputPayload, 'prompt' >,
+		options: Omit< StudioAiSessionInputPayload, 'prompt' > & { turnId: string },
 		signIn: LiveSignIn,
 		chat: NonNullable< Awaited< ReturnType< LiveChats[ 'read' ] > > >,
 		model: AiModelId
@@ -258,6 +279,7 @@ export class LiveAgentRuns {
 		let status: TurnStatus = 'success';
 		let errorMessage: string | undefined;
 		let siteAgentContextId: string | undefined;
+		let galleryImportFailed = false;
 		try {
 			const selected = resolveActiveSiteFromEntries( chat.entries );
 			const remoteSite = selected?.remoteSite ?? chat.site?.id;
@@ -311,6 +333,16 @@ export class LiveAgentRuns {
 			} );
 			let promptStarted = false;
 			const turn = agent.runTurn( {
+				liveGalleryEdit:
+					! siteAgent && options.reply?.sessionId === sessionId
+						? {
+								entryId: options.reply.entryId,
+								turnId: options.turnId,
+								onImportFailed: () => {
+									galleryImportFailed = true;
+								},
+						  }
+						: undefined,
 				sessionId,
 				prompt: formatReplyPrompt( prompt, options.reply ),
 				images: options.images,
@@ -387,6 +419,7 @@ export class LiveAgentRuns {
 			await chats
 				.appendCustom( sessionId, 'studio.turn_closed', {
 					status,
+					...( galleryImportFailed ? { galleryImportFailed } : {} ),
 					...( status === 'error' && errorMessage ? { errorMessage } : {} ),
 				} )
 				.catch( () => undefined );
@@ -425,11 +458,19 @@ export class LiveAgentRuns {
 			await this.chats.appendCustom( run.sessionId, 'studio.agent_question', question );
 		}
 		run.pendingQuestions = questions;
-		this.emit( run, { type: 'question.asked', timestamp: nowIso(), questions } );
+		run.questionRequestId = crypto.randomUUID();
 		const answers = await new Promise< Record< string, string > >( ( resolve ) => {
 			run.resolveAnswers = resolve;
+			this.emit( run, {
+				type: 'question.asked',
+				timestamp: nowIso(),
+				questions,
+				questionRequestId: run.questionRequestId,
+			} );
 		} );
 		run.pendingQuestions = [];
+		run.pendingAnswers = undefined;
+		run.questionRequestId = undefined;
 		run.resolveAnswers = undefined;
 		for ( const question of questions ) {
 			const answer = answers[ question.question ];

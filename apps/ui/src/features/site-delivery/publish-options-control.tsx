@@ -50,7 +50,7 @@ export function PublishOptionsControl( {
 						/>
 					}
 				>
-					<span className={ styles.destinationRowIcon }>
+					<span data-icon="inline-start" className={ styles.destinationRowIcon }>
 						<SlidersVerticalIcon />
 					</span>
 					<span className={ styles.accessTriggerLabel }>{ __( 'What to publish' ) }</span>

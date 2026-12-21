@@ -1,7 +1,12 @@
-import { FloatingSurface, IconButton, Input } from '@studio/ds';
-import { SearchIcon, XIcon } from '@studio/ds/icons';
+import {
+	FloatingSurface,
+	IconButton,
+	InputGroup,
+	InputGroupAddon,
+	InputGroupInput,
+} from '@studio/ds';
+import { RuneChevronDownIcon, RuneChevronUpIcon, SearchIcon, XIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
-import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react';
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { isImeComposing } from '@/lib/keyboard';
 import styles from './preview-find-bar.module.css';
@@ -62,33 +67,33 @@ export function PreviewFindBar( {
 			className={ styles.bar }
 			role="search"
 			data-preview-find
-			data-control-size="compact"
 			aria-label={ __( 'Find in page' ) }
 			onKeyDownCapture={ handleKeyDown }
 		>
-			<label className={ styles.search }>
-				<SearchIcon className={ styles.icon } />
-				<Input
-					variant="group"
+			<InputGroup>
+				<InputGroupAddon>
+					<SearchIcon />
+				</InputGroupAddon>
+				<InputGroupInput
 					ref={ inputRef }
 					value={ query }
 					placeholder={ __( 'Find in page' ) }
 					aria-label={ __( 'Find in page' ) }
 					onChange={ ( event ) => onQueryChange( event.target.value ) }
 				/>
-				<span className={ styles.status } aria-live="polite">
+				<InputGroupAddon align="inline-end" aria-live="polite">
 					{ status }
-				</span>
-			</label>
+				</InputGroupAddon>
+			</InputGroup>
 			<IconButton
-				icon={ <ChevronUpIcon /> }
+				icon={ <RuneChevronUpIcon /> }
 				label={ __( 'Previous match' ) }
 				tooltipSide="bottom"
 				disabled={ ! matches }
 				onClick={ onPrevious }
 			/>
 			<IconButton
-				icon={ <ChevronDownIcon /> }
+				icon={ <RuneChevronDownIcon /> }
 				label={ __( 'Next match' ) }
 				tooltipSide="bottom"
 				disabled={ ! matches }

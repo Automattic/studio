@@ -405,7 +405,7 @@ function SessionViewContent( {
 		content: scrollContent,
 		paused: waitingForAnswer,
 	} );
-	useSessionCommands( sessionId );
+	useSessionCommands( sessionId, ownerSite?.id );
 	const canTogglePreview = !! ownerSite && effectiveEnvironment === 'local';
 	const annotationSiteId = canTogglePreview ? ownerSite.id : undefined;
 

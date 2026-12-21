@@ -1,4 +1,4 @@
-import type { ChatMention } from './sessions/chat-members';
+import type { ChatMention } from './chat-agents';
 import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';

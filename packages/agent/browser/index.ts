@@ -19,12 +19,11 @@ import {
 	MAX_EMPTY_STOP_CONTINUES,
 } from '@studio/agent/protocol/session-events';
 import {
-	AGENT_REPLY_CONTEXT,
 	replyMentions,
 	type ChatAuthor,
 	type ChatMention,
 	type ChatMessageAttribution,
-} from '@studio/agent/protocol/sessions/chat-members';
+} from '@studio/agent/protocol/chat-agents';
 import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
 import { compactionSummaryMessage, createCompactor } from './compaction';
 import { createFileTools } from './file-tools';
@@ -39,6 +38,7 @@ import type { UserSkill } from '@studio/common/lib/user-skills';
 import type { AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/providers';
 
 const TURN_CONTEXT_TYPE = 'studio.turn_context';
+const AGENT_REPLY_CONTEXT = 'studio.agent_reply';
 const EMPTY_STOP_CONTINUE_TYPE = 'studio.empty_stop_continue';
 const NO_ACTIVE_SITE = '<studio-context>\nNo site is active.\n</studio-context>';
 
@@ -59,9 +59,8 @@ type BrowserAgentEvent = AgentEvent | ( AgentEvent & { willRetry: boolean } );
 export interface BrowserAgentTurnConfig {
 	person?: ChatAuthor;
 	mentions?: ChatMention[];
-	attributeAuthors?: boolean;
 	attribution?: ChatMessageAttribution;
-	additionalReply?: boolean;
+	inputAlreadyRecorded?: boolean;
 	// The conversation the turn belongs to, for the model proxy and Tracks.
 	sessionId: string;
 	prompt: string;
@@ -265,7 +264,7 @@ async function runTurn(
 	// The entry behind each of the agent's messages, after the system message that leads them.
 	const ids = history.ids;
 	const preview: PreviewState = { stale: false };
-	const streamFn = createStreamFn( config.ai, config.attributeAuthors );
+	const streamFn = createStreamFn( config.ai );
 	const compactor = createCompactor( model, streamFn, async ( compaction, kept ) => {
 		const firstKeptEntryId = ids[ ids.length - kept ];
 		if ( firstKeptEntryId ) {
@@ -362,7 +361,7 @@ async function runTurn(
 			liveSite: { path: live.path, drafts: live.drafts },
 		} ) || ( stated ? NO_ACTIVE_SITE : '' );
 	const input = userMessage( config.prompt, config.images );
-	if ( config.additionalReply ) customTypes.set( input, AGENT_REPLY_CONTEXT );
+	if ( config.inputAlreadyRecorded ) customTypes.set( input, AGENT_REPLY_CONTEXT );
 	await agent.prompt( [
 		...( context && context !== stated ? [ customMessage( TURN_CONTEXT_TYPE, context ) ] : [] ),
 		input,

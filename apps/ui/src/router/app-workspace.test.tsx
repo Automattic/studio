@@ -1,5 +1,4 @@
-import { wpcomChatAgent } from '@studio/providers';
-import { CHAT_PERSON, STUDIO_AGENT } from '@studio/agent/protocol/sessions/chat-members';
+import { siteChatAgent, CHAT_PERSON, STUDIO_AGENT } from '@studio/agent/protocol/chat-agents';
 import { composerText, setComposerText } from '@/test/composer-input';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -151,7 +150,7 @@ function setup( {
 							members: remoteSite.members ?? [
 								CHAT_PERSON,
 								remoteSite.siteAgent
-									? wpcomChatAgent( remoteSite.id, remoteSite.siteAgent )
+									? siteChatAgent( { siteId: remoteSite.id, ...remoteSite.siteAgent } )
 									: STUDIO_AGENT,
 							],
 						},

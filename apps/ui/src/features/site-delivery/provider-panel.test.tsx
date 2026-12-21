@@ -547,16 +547,16 @@ it( 'keeps a failed disconnect open for retry and preserves the preview after su
 	let connected = true;
 	const { connector, user } = setup( {
 		getRemoteSites: async ( provider ) => ( connected && provider === 'wpcom' ? [ live ] : [] ),
-		disconnectRemoteSite: async () => {
+		disconnectSiteFromRemote: async () => {
 			connected = false;
 		},
 	} );
-	connector.disconnectRemoteSite.mockRejectedValueOnce( new Error( 'Could not disconnect' ) );
+	connector.disconnectSiteFromRemote.mockRejectedValueOnce( new Error( 'Could not disconnect' ) );
 	await openFirstDestination();
 	await openSiteActions( user );
 	await user.click( screen.getByRole( 'menuitem', { name: 'Disconnect site…' } ) );
 	const dialog = await screen.findByRole( 'alertdialog', { name: /^Disconnect .+\?$/ } );
-	expect( connector.disconnectRemoteSite ).not.toHaveBeenCalled();
+	expect( connector.disconnectSiteFromRemote ).not.toHaveBeenCalled();
 	const confirm = within( dialog ).getByRole( 'button', { name: 'Disconnect' } );
 	await user.click( confirm );
 	expect( await within( dialog ).findByRole( 'alert' ) ).toHaveTextContent(
@@ -565,7 +565,11 @@ it( 'keeps a failed disconnect open for retry and preserves the preview after su
 	expect( connected ).toBe( true );
 	await user.click( confirm );
 	await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
-	expect( connector.disconnectRemoteSite ).toHaveBeenLastCalledWith( 'wpcom', site.id, live.id );
+	expect( connector.disconnectSiteFromRemote ).toHaveBeenLastCalledWith(
+		'wpcom',
+		site.id,
+		live.id
+	);
 	expect( connector.deleteSnapshot ).not.toHaveBeenCalled();
 	expect( await screen.findByRole( 'button', { name: 'Publish somewhere else' } ) ).toBeVisible();
 } );
@@ -665,7 +669,7 @@ it( 'navigates between a connected site and its preview without starting an oper
 	await switchTo( 'lente.blog' );
 	expect( within( panel ).getByRole( 'link', { name: 'Open lente.blog' } ) ).toBeVisible();
 	expect( within( panel ).getByRole( 'button', { name: 'Back' } ) ).toHaveFocus();
-	expect( connector.disconnectRemoteSite ).not.toHaveBeenCalled();
+	expect( connector.disconnectSiteFromRemote ).not.toHaveBeenCalled();
 	expect( connector.pushSite ).not.toHaveBeenCalled();
 	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
 } );
@@ -811,7 +815,7 @@ it.each( [ 'Back', 'Escape' ] )(
 		).toBeVisible();
 		expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
 		expect( connector.createRemoteSite ).not.toHaveBeenCalled();
-		expect( connector.disconnectRemoteSite ).not.toHaveBeenCalled();
+		expect( connector.disconnectSiteFromRemote ).not.toHaveBeenCalled();
 	}
 );
 
@@ -1442,7 +1446,7 @@ it.each( [ 'selected', 'only', 'with preview' ] )(
 					? []
 					: sitesOf( provider ),
 			getSnapshots: async () => ( state === 'with preview' ? [ preview ] : [] ),
-			disconnectRemoteSite: async () => {
+			disconnectSiteFromRemote: async () => {
 				removed = true;
 			},
 		} );
@@ -1465,14 +1469,14 @@ it.each( [ 'selected', 'only', 'with preview' ] )(
 		);
 		await user.click( within( cancelled ).getByRole( 'button', { name: 'Cancel' } ) );
 		await waitFor( () => expect( cancelled ).not.toBeInTheDocument() );
-		expect( connector.disconnectRemoteSite ).not.toHaveBeenCalled();
+		expect( connector.disconnectSiteFromRemote ).not.toHaveBeenCalled();
 
 		await openFirstDestination();
 		await switchTo( 'lente.space.fast' );
 		const confirmation = await showConfirmation();
 		await user.click( within( confirmation ).getByRole( 'button', { name: 'Disconnect' } ) );
 		await waitFor( () => expect( confirmation ).not.toBeInTheDocument() );
-		expect( connector.disconnectRemoteSite ).toHaveBeenCalledExactlyOnceWith(
+		expect( connector.disconnectSiteFromRemote ).toHaveBeenCalledExactlyOnceWith(
 			'spacefast',
 			site.id,
 			space.id
@@ -1585,7 +1589,7 @@ it.each( [ false, true ] )(
 			getRemoteSites: async ( provider ) => ( provider === 'wpcom' && connected ? [ live ] : [] ),
 			listAccountSites: async ( provider ) => ( provider === 'wpcom' ? [ live ] : [] ),
 			getSnapshots: async () => [],
-			connectRemoteSite: async () => {
+			connectSiteToRemote: async () => {
 				connected = true;
 			},
 			...( redirect ? { authenticate: async () => new Promise< void >( () => {} ) } : {} ),
@@ -1623,7 +1627,7 @@ it.each( [ false, true ] )(
 		);
 		await first.user.click( await chooser.findByRole( 'button', { name: /Live.*lente.blog/ } ) );
 		expect( await screen.findByRole( 'link', { name: 'Open lente.blog' } ) ).toBeVisible();
-		expect( first.connector.connectRemoteSite ).toHaveBeenCalledExactlyOnceWith(
+		expect( first.connector.connectSiteToRemote ).toHaveBeenCalledExactlyOnceWith(
 			'wpcom',
 			site.id,
 			live
@@ -1715,7 +1719,7 @@ it( 'reconnects a remembered destination without publishing it', async () => {
 		).not.toBeInTheDocument()
 	);
 	expect( screen.getByRole( 'link', { name: 'Open lente.blog' } ) ).toBeVisible();
-	expect( connector.disconnectRemoteSite ).not.toHaveBeenCalled();
+	expect( connector.disconnectSiteFromRemote ).not.toHaveBeenCalled();
 	expect( connector.pushSite ).not.toHaveBeenCalled();
 	expect( connector.pullSite ).not.toHaveBeenCalled();
 } );
@@ -1888,7 +1892,7 @@ it( 'connects a site over SSH from its address, then publishes to it', async () 
 		{ name: 'acme', description: 'deploy@acme.test' },
 	] );
 	connector.resolveRemoteSite.mockResolvedValue( sshSite );
-	connector.connectRemoteSite.mockImplementation( async () => {
+	connector.connectSiteToRemote.mockImplementation( async () => {
 		added = true;
 	} );
 	await openShare();
@@ -1908,7 +1912,7 @@ it( 'connects a site over SSH from its address, then publishes to it', async () 
 		host: 'acme',
 		path: '/srv/www',
 	} );
-	expect( connector.connectRemoteSite ).toHaveBeenCalledWith( 'ssh', site.id, sshSite );
+	expect( connector.connectSiteToRemote ).toHaveBeenCalledWith( 'ssh', site.id, sshSite );
 	expect( await screen.findByRole( 'link', { name: 'Open acme.test' } ) ).toBeVisible();
 
 	await user.click( await screen.findByRole( 'button', { name: 'Update…' } ) );
@@ -2032,10 +2036,10 @@ it( 'keeps first publish steady through creation and upload', async () => {
 	expect(
 		within( panel ).queryByRole( 'button', { name: 'Manage domain' } )
 	).not.toBeInTheDocument();
-	expect( connector.connectRemoteSite ).not.toHaveBeenCalled();
+	expect( connector.connectSiteToRemote ).not.toHaveBeenCalled();
 	finishUpload();
 	await waitFor( () =>
-		expect( connector.connectRemoteSite ).toHaveBeenCalledWith( 'spacefast', site.id, space )
+		expect( connector.connectSiteToRemote ).toHaveBeenCalledWith( 'spacefast', site.id, space )
 	);
 	expect(
 		await within( panel ).findByRole( 'link', { name: 'Open lente.space.fast' }, { timeout: 4000 } )
@@ -2440,7 +2444,7 @@ it( 'connects an existing site directly from the destination list', async () => 
 		getSnapshots: async () => [ preview, second ],
 		getRemoteSites: async ( provider ) => ( provider === 'wpcom' && connected ? [ live ] : [] ),
 		listAccountSites: async ( provider ) => ( provider === 'wpcom' ? [ live ] : [] ),
-		connectRemoteSite: async () => {
+		connectSiteToRemote: async () => {
 			connected = true;
 		},
 	} );
@@ -2461,7 +2465,7 @@ it( 'connects an existing site directly from the destination list', async () => 
 	picker = await screen.findByRole( 'dialog', { name: 'Choose an existing site' } );
 	await user.click( await within( picker ).findByRole( 'button', { name: /Live.*lente.blog/ } ) );
 	expect( await screen.findByRole( 'link', { name: 'Open lente.blog' } ) ).toBeVisible();
-	expect( connector.connectRemoteSite ).toHaveBeenCalledExactlyOnceWith( 'wpcom', site.id, live );
+	expect( connector.connectSiteToRemote ).toHaveBeenCalledExactlyOnceWith( 'wpcom', site.id, live );
 	expect( connector.pushSite ).not.toHaveBeenCalled();
 	expect( connector.pullSite ).not.toHaveBeenCalled();
 } );
@@ -2531,7 +2535,7 @@ it.each( [ false, true ] )(
 				provider === 'wpcom' && connected ? [ destination ] : [],
 			listAccountSites: async ( provider ) => ( provider === 'wpcom' ? [ destination ] : [] ),
 			getSitePublishStatus: async () => ( { localChanged: null } ),
-			connectRemoteSite: async () => {
+			connectSiteToRemote: async () => {
 				connected = true;
 			},
 		} );
@@ -2543,7 +2547,7 @@ it.each( [ false, true ] )(
 		expect( screen.getByRole( 'link', { name: 'Open lente.blog' } ) ).toBeVisible();
 		expect( screen.queryByText( 'Not published yet' ) ).not.toBeInTheDocument();
 		expect( screen.queryByLabelText( 'Local changes' ) ).not.toBeInTheDocument();
-		expect( connector.connectRemoteSite ).toHaveBeenCalledExactlyOnceWith(
+		expect( connector.connectSiteToRemote ).toHaveBeenCalledExactlyOnceWith(
 			'wpcom',
 			site.id,
 			destination
@@ -2795,7 +2799,7 @@ it( 'retries a delayed checkout connection without reopening the browser', async
 		getRemoteSites: async ( provider ) =>
 			provider === 'wpcom' && connected ? [ destination ] : [],
 		listAccountSites: async () => [],
-		connectRemoteSite: async () => {
+		connectSiteToRemote: async () => {
 			connected = true;
 		},
 	} );
@@ -2818,7 +2822,7 @@ it( 'retries a delayed checkout connection without reopening the browser', async
 		const retry = await screen.findByRole( 'button', { name: 'Try again' } );
 		connector.listAccountSites.mockResolvedValue( [ destination ] );
 		await user.click( retry );
-		await waitFor( () => expect( connector.connectRemoteSite ).toHaveBeenCalledOnce() );
+		await waitFor( () => expect( connector.connectSiteToRemote ).toHaveBeenCalledOnce() );
 		await waitFor( () =>
 			expect( connector.pushSite ).toHaveBeenCalledExactlyOnceWith( 'wpcom', site.id, live.id, {
 				optionsToSync: [ 'all' ],
@@ -2839,7 +2843,7 @@ it( 'waits for WordPress.com to finish setting up the new site before connecting
 	};
 	const { connector } = setup( {
 		listAccountSites: async () => [],
-		connectRemoteSite: async () => {},
+		connectSiteToRemote: async () => {},
 	} );
 	await openFirstDestination();
 	vi.useFakeTimers( { shouldAdvanceTime: true } );
@@ -2856,14 +2860,14 @@ it( 'waits for WordPress.com to finish setting up the new site before connecting
 			{ ...destination, syncSupport: 'needs-transfer' },
 		] );
 		await act( () => vi.advanceTimersByTimeAsync( 5_000 ) );
-		expect( connector.connectRemoteSite ).not.toHaveBeenCalled();
+		expect( connector.connectSiteToRemote ).not.toHaveBeenCalled();
 		connector.listAccountSites.mockResolvedValue( [ destination ] );
 		await act( () => vi.advanceTimersByTimeAsync( 5_000 ) );
 		await waitFor( () => expect( connector.pushSite ).toHaveBeenCalledOnce() );
 	} finally {
 		vi.useRealTimers();
 	}
-	expect( connector.connectRemoteSite ).toHaveBeenCalledOnce();
+	expect( connector.connectSiteToRemote ).toHaveBeenCalledOnce();
 	expect( screen.queryByRole( 'button', { name: 'Try again' } ) ).not.toBeInTheDocument();
 } );
 
@@ -3133,7 +3137,7 @@ it( 'searches existing sites and explains unavailable destinations in the shared
 	await user.click( within( dialog ).getByRole( 'button', { name: 'Open Unavailable blog' } ) );
 	expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith( unavailable.url );
 	expect( dialog ).toBeVisible();
-	expect( connector.connectRemoteSite ).not.toHaveBeenCalled();
+	expect( connector.connectSiteToRemote ).not.toHaveBeenCalled();
 } );
 
 it( 'offers View plans when publishing requires a plan upgrade', async () => {
@@ -3156,7 +3160,7 @@ it( 'offers View plans when publishing requires a plan upgrade', async () => {
 	expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
 		'https://wordpress.com/plans/99'
 	);
-	expect( connector.connectRemoteSite ).not.toHaveBeenCalled();
+	expect( connector.connectSiteToRemote ).not.toHaveBeenCalled();
 } );
 
 it.each( [
@@ -3305,7 +3309,11 @@ it.each( [
 	} );
 	expect( row ).toBeEnabled();
 	await user.click( row );
-	expect( connector.connectRemoteSite ).toHaveBeenCalledExactlyOnceWith( 'wpcom', site.id, ready );
+	expect( connector.connectSiteToRemote ).toHaveBeenCalledExactlyOnceWith(
+		'wpcom',
+		site.id,
+		ready
+	);
 	expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 } );
 
@@ -3322,7 +3330,7 @@ it( 'finds and connects a Space from a WordPress.com preview', async () => {
 			provider === 'spacefast' && ! localSiteId ? [ linkedSpace ] : [],
 		listAccountSites: async ( provider ) =>
 			provider === 'wpcom' ? [ live ] : provider === 'spacefast' ? [ space, linkedSpace ] : [],
-		connectRemoteSite: async () => {
+		connectSiteToRemote: async () => {
 			connector.getRemoteSites.mockImplementation( async ( provider, localSiteId ) =>
 				provider === 'spacefast' ? ( localSiteId ? [ space ] : [ space, linkedSpace ] ) : []
 			);
@@ -3344,7 +3352,7 @@ it( 'finds and connects a Space from a WordPress.com preview', async () => {
 	expect( wpcomRow ).not.toBeInTheDocument();
 	await user.click( spacefastRow );
 	expect( await screen.findByRole( 'link', { name: 'Open lente.space.fast' } ) ).toBeVisible();
-	expect( connector.connectRemoteSite ).toHaveBeenCalledExactlyOnceWith(
+	expect( connector.connectSiteToRemote ).toHaveBeenCalledExactlyOnceWith(
 		'spacefast',
 		site.id,
 		space
@@ -3399,8 +3407,8 @@ it( 'offers publishing somewhere else without disconnecting the current site', a
 	await user.keyboard( '{Escape}' );
 	await user.click( screen.getByRole( 'button', { name: 'Publish somewhere else' } ) );
 	expect( await screen.findByRole( 'combobox', { name: 'Destination' } ) ).toBeVisible();
-	expect( connector.disconnectRemoteSite ).not.toHaveBeenCalled();
-	expect( connector.connectRemoteSite ).not.toHaveBeenCalled();
+	expect( connector.disconnectSiteFromRemote ).not.toHaveBeenCalled();
+	expect( connector.connectSiteToRemote ).not.toHaveBeenCalled();
 } );
 
 it.each( [ 'spacefast', 'wpcom' ] as const )(
@@ -3419,7 +3427,7 @@ it.each( [ 'spacefast', 'wpcom' ] as const )(
 				...( id === 'wpcom' ? [ live ] : [] ),
 				...( id === provider ? [ destination ] : [] ),
 			],
-			connectRemoteSite: async () => {
+			connectSiteToRemote: async () => {
 				connected = true;
 			},
 			getSiteVisibility: async () => ( { url: destination.url, visibility: 'public' } ),
@@ -3435,15 +3443,15 @@ it.each( [ 'spacefast', 'wpcom' ] as const )(
 			await screen.findByRole( 'dialog', { name: 'Choose an existing site' } )
 		);
 		expect( dialog.getByText( /Connecting an existing site will disconnect/ ) ).toBeVisible();
-		expect( connector.connectRemoteSite ).not.toHaveBeenCalled();
+		expect( connector.connectSiteToRemote ).not.toHaveBeenCalled();
 		await user.click( await dialog.findByRole( 'button', { name: /Another site.*another.blog/ } ) );
 		expect( await screen.findByRole( 'link', { name: 'Open another.blog' } ) ).toBeVisible();
-		expect( connector.connectRemoteSite ).toHaveBeenCalledExactlyOnceWith(
+		expect( connector.connectSiteToRemote ).toHaveBeenCalledExactlyOnceWith(
 			provider,
 			site.id,
 			destination
 		);
-		expect( connector.disconnectRemoteSite ).not.toHaveBeenCalled();
+		expect( connector.disconnectSiteFromRemote ).not.toHaveBeenCalled();
 		expect( connector.pushSite ).not.toHaveBeenCalled();
 		expect( connector.pullSite ).not.toHaveBeenCalled();
 	}
@@ -4129,7 +4137,7 @@ it( 'disconnects a Space using its newly published URL', async () => {
 	} );
 	await user.click( within( dialog ).getByRole( 'button', { name: 'Disconnect' } ) );
 	await waitFor( () =>
-		expect( connector.disconnectRemoteSite ).toHaveBeenCalledExactlyOnceWith(
+		expect( connector.disconnectSiteFromRemote ).toHaveBeenCalledExactlyOnceWith(
 			'spacefast',
 			site.id,
 			saved.id

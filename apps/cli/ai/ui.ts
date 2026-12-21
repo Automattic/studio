@@ -35,7 +35,7 @@ import {
 	isUsageCapError,
 } from '@studio/agent/protocol/errors';
 import { findLastAssistant } from '@studio/agent/protocol/session-events';
-import { messageAttribution, STUDIO_AGENT } from '@studio/agent/protocol/sessions/chat-members';
+import { messageAttribution, STUDIO_AGENT } from '@studio/agent/protocol/chat-agents';
 import { randomThinkingMessage } from '@studio/agent/protocol/thinking-messages';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { readConfig } from '@studio/common/lib/config/store';

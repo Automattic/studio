@@ -1,11 +1,12 @@
 import {
+	siteAgentSelection,
+	siteChatAgent,
 	isChatMember,
 	type ChatMember,
 	getChatMembers,
 	CHAT_PERSON,
 	STUDIO_AGENT,
-} from '@studio/agent/protocol/sessions/chat-members';
-import { wpcomChatAgent, siteAgentSelection } from '@studio/providers/wpcom-chat-agent';
+} from '@studio/agent/protocol/chat-agents';
 import { parseRemoteSite } from '@studio/providers';
 import { arePathsEqual } from '@studio/common/lib/fs-utils';
 import {
@@ -203,7 +204,7 @@ async function createRemoteAiSession(
 	}
 	const members = roster ?? [
 		CHAT_PERSON,
-		siteAgent ? wpcomChatAgent( id, siteAgent ) : STUDIO_AGENT,
+		siteAgent ? siteChatAgent( { siteId: id, ...siteAgent } ) : STUDIO_AGENT,
 	];
 	const created = await createAiSession( rootDirectory, {
 		site: { id, name, path: '', remoteSite: id, url },

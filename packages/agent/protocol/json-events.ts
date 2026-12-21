@@ -1,4 +1,4 @@
-import type { ChatAuthor } from './sessions/chat-members';
+import type { ChatAuthor } from './chat-agents';
 import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent';
 import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 

@@ -8,6 +8,7 @@
 		"./protocol/*": "./protocol/*.ts",
 		"./browser": "./browser/index.ts",
 		"./core/page-jobs": "./core/page-jobs.ts",
+		"./core/chat-agents": "./core/chat-agents/index.ts",
 		"./node": "./node/index.ts",
 		"./node/annotation-tracks": "./node/annotation-tracks.ts",
 		"./node/global-instructions": "./node/global-instructions.ts",

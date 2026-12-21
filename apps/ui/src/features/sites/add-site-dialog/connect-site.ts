@@ -113,7 +113,7 @@ export function useConnectSite() {
 				},
 				persistConnection: async ( localSiteId ) => {
 					try {
-						await connector.connectRemoteSite( provider, localSiteId, remote );
+						await connector.connectSiteToRemote( provider, localSiteId, remote );
 					} catch ( error ) {
 						await connector
 							.trackEvent(

@@ -1,5 +1,4 @@
-import { wpcomChatAgent } from '@studio/providers';
-import { CHAT_PERSON, STUDIO_AGENT } from '@studio/agent/protocol/sessions/chat-members';
+import { siteChatAgent, CHAT_PERSON, STUDIO_AGENT } from '@studio/agent/protocol/chat-agents';
 import { loadedSession, renderConversation } from './conversation/test-render';
 import { STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
 import { clearComposerDrafts } from '@/features/composer';
@@ -30,7 +29,7 @@ it.each( [ 'light', 'dark' ] as const )(
 		const members = [
 			CHAT_PERSON,
 			STUDIO_AGENT,
-			wpcomChatAgent( 'wpcom:1', { agentId: 'editor', name: 'Site editor' } ),
+			siteChatAgent( { siteId: 'wpcom:1', agentId: 'editor', name: 'Site editor' } ),
 		];
 		const replies = [ assistantTextEntry( 'First reply' ), assistantTextEntry( 'Second reply' ) ];
 		for ( const [ index, reply ] of replies.entries() ) {

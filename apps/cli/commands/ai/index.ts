@@ -1,6 +1,5 @@
-import { runChatAgentTurn, type ChatAgentDefinition } from '@studio/providers/chat-agents';
-import '@studio/providers/wpcom-chat-agent';
-import { prepareGalleryEdit } from './gallery-edit';
+import { runChatResponders } from '@studio/agent/core/chat-agents';
+import 'cli/ai/chat-agents';
 import {
 	formatReplyPrompt,
 	validateReplyReference,
@@ -33,8 +32,6 @@ import {
 	type StudioChatImage,
 	type StudioAiSessionInputPayload,
 } from '@studio/agent/protocol/chat-images';
-import { getAgentEndFailure } from '@studio/agent/protocol/errors';
-import { getAgentEndTurnResult } from '@studio/agent/protocol/session-events';
 import {
 	offersSessionModel,
 	readRecordedSessionModel,
@@ -77,13 +74,12 @@ import { z } from 'zod';
 import { refreshActiveSite } from 'cli/ai/active-site';
 import { saveTurnCheckpoint } from 'cli/ai/turn-checkpoint';
 import {
-	resolveAiConnection,
-	resolveSiteAgent,
 	resolveImageGenerator,
 	resolveInitialAiProvider,
 	resolveUnavailableAiProvider,
 } from 'cli/ai/auth';
 import { cliAgentHost } from 'cli/ai/host';
+import type { CliChatHost } from 'cli/ai/chat-agents';
 import { emitEvent } from 'cli/ai/json-events';
 import { type AiOutputAdapter, JsonAdapter } from 'cli/ai/output-adapter';
 import { replaySessionHistory } from 'cli/ai/sessions/replay';
@@ -108,16 +104,11 @@ import {
 	CHAT_PERSON,
 	chatAuthor,
 	chatPerson,
-	STUDIO_AGENT,
 	getChatMembers,
-	decideResponders,
-	availableChatMembers,
 	withChatPerson,
-	resolveMentionedMembers,
-	replyMentions,
 	type ChatMention,
 	type ChatAuthor,
-} from '@studio/agent/protocol/sessions/chat-members';
+} from '@studio/agent/protocol/chat-agents';
 import type { LoadedAiSession, TurnStatus } from '@studio/agent/protocol/sessions/types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 import type { TracksProps } from '@studio/common/lib/record-tracks-event';
@@ -687,28 +678,9 @@ export async function runCommand( options: {
 		const entries = sm.getEntries();
 		const savedMembers = getChatMembers( entries, remoteSite );
 		person = chatPerson( await readAuthToken() );
-		let members = resolveMentionedMembers(
-			withChatPerson( savedMembers, person ),
-			mentions,
-			remoteSite
-		);
+		const members = withChatPerson( savedMembers, person );
 		if ( members !== savedMembers )
 			await append( ( s ) => appendStudioEntry( s, 'studio.chat_members', { members } ) );
-		const responders = decideResponders( {
-			members: availableChatMembers( members, remoteSite ),
-			author: person,
-			mentions,
-		} ).map( ( member ) => ( { member, depth: 0 } ) );
-		const providerContext = {
-			sessionId,
-			siteId: remoteSite,
-			connectRemote: resolveSiteAgent,
-			connectStudio: () =>
-				resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } ),
-		};
-		const firstConnection =
-			responders[ 0 ] &&
-			( await runChatAgentTurn( responders[ 0 ].member, providerContext, ( ai ) => ai ) );
 		if ( ui instanceof AiChatUI )
 			ui.showAgentNames = members.filter( ( member ) => member.kind === 'agent' ).length > 1;
 
@@ -717,14 +689,7 @@ export async function runCommand( options: {
 		// The active site rides to the runtime, which states it in the system
 		// prompt. Remote (WordPress.com) sites only have a URL and site ID; local
 		// sites have a filesystem path and running state.
-		let enrichedPrompt = formatReplyPrompt( prompt, reply );
 		const siteData = await refreshActiveSite( site );
-
-		// Non-image files ride as absolute-path references the agent reads with
-		// its file tools (images travel separately as multimodal content blocks).
-		if ( files.length > 0 ) {
-			enrichedPrompt = `${ enrichedPrompt }${ buildAttachedFilesPromptBlock( files ) }`;
-		}
 
 		// Before the agent changes anything, so restoring it undoes the whole turn. A turn whose
 		// checkpoint fails still runs, noting why.
@@ -791,138 +756,64 @@ export async function runCommand( options: {
 		let statsComplete = true;
 
 		let initialPromptStarted = false;
-		let interrupted = false;
 		let endsTurn = false;
+		let agentCount = members.filter( ( member ) => member.kind === 'agent' ).length;
+		let activeSteer:
+			| ( ( text: string, images?: StudioChatImage[] ) => boolean | Promise< boolean > )
+			| undefined;
 		const steering = new Map<
 			string,
 			{ id: string; payload: StudioAiSessionInputPayload; resolve: ( delivered: boolean ) => void }
 		>();
-		const photo =
-			! remoteSite && firstConnection && ! firstConnection.stream
-				? await prepareGalleryEdit(
-						host,
-						images,
-						reply,
-						sessionId,
-						tracksProps.turn_id,
-						Boolean( visualAnnotations?.length )
-				  )
-				: undefined;
-		if ( photo ) enrichedPrompt += '\n\n' + photo.context;
 		const releaseSession = holdAiSession( sessionId );
 		let galleryImportFailed = false;
-		let agentQuery: ReturnType< typeof agent.runTurn > | undefined;
-		const answeredRuns: Array< ReturnType< typeof agent.runTurn > > = [];
-		let response: { mentions?: ChatMention[] } = {};
-		const runResponder = (
-			member: ChatAgentDefinition,
-			ai: NonNullable< typeof firstConnection >,
-			additionalReply: boolean
-		) =>
-			agent.runTurn( {
-				person: chatAuthor( person ),
-				mentions,
-				attributeAuthors:
-					members.length > 2 ||
-					members.some( ( member ) => member.kind === 'agent' && member.id !== STUDIO_AGENT.id ),
-				attribution: { author: chatAuthor( member ), inReplyTo: tracksProps.turn_id },
-				additionalReply,
-				liveGalleryEdit:
-					remoteSite && ! ai?.stream && responders.length === 1 && reply?.sessionId === sessionId
-						? {
-								entryId: reply.entryId,
-								turnId: tracksProps.turn_id,
-								onImportFailed: () => {
-									galleryImportFailed = true;
-								},
-						  }
-						: undefined,
-				prompt: enrichedPrompt,
-				images,
-				ai,
-				thinking,
-				session: sm,
-				activeSite: site,
-				onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
-				// A Studio app shows the questions in the chat and sends the answer as the next message.
-				onShowQuestions:
-					ui instanceof JsonAdapter && ui.showsQuestionsInChat
-						? async ( questions ) => {
-								endsTurn = true;
-								await persistQuestions( questions, true );
-								ui.showQuestions( questions );
-						  }
-						: undefined,
-				unattended: ui instanceof JsonAdapter && ui.unattended,
-				onConnecting: ( connecting ) => ui.setConnecting( connecting ),
-				onEvent: ( event ) => {
-					if ( event.type === 'message_end' && event.message.role === 'assistant' )
-						response.mentions = replyMentions( event.message );
-					if ( event.type === 'message_start' && event.message.role === 'user' ) {
-						// Pi delivers the initial user message, then steers in submission order.
-						// It can rewrite their text when it resizes an attached image.
-						const queued = initialPromptStarted ? steering.values().next().value : undefined;
-						initialPromptStarted = true;
-						if ( queued ) {
-							const { payload, id } = queued;
-							steering.delete( id );
-							const data: StudioCustomEntryDataMap[ 'studio.user_prompt' ] = {
-								author: person,
-								text: payload.displayMessage ?? payload.prompt,
-								source: 'steer',
-								inputId: id,
-								reply: payload.reply,
-								sitePath: site?.path,
-								attachments: buildChatAttachmentSummaries(
-									payload.images ?? [],
-									payload.files ?? []
-								),
-								visualAnnotations: payload.visualAnnotations,
-							};
-							appendStudioEntry( sm, 'studio.user_prompt', data );
-							if ( ui instanceof JsonAdapter )
-								emitEvent( {
-									type: 'steer.result',
-									timestamp: new Date().toISOString(),
-									id,
-									delivered: true,
-									prompt: data,
-								} );
-							else ui.addUserMessage( data.text );
-							queued.resolve( true );
-						}
-					}
-					ui.handleEvent( event );
-					try {
-						turnStats.handleEvent( event );
-					} catch {
-						statsComplete = false;
-						// Stats only feed analytics, which must never break the chat.
-					}
-					// An `agent_end` with `willRetry` is not final — the session
-					// restarts the turn after a backoff.
-					if ( event.type !== 'agent_end' || event.willRetry ) {
-						return;
-					}
-					const result = getAgentEndTurnResult( event );
-					if ( result.interrupted ) {
-						turnState.status = 'interrupted';
-					} else {
-						turnState.status = result.success ? 'success' : 'error';
-					}
-					turnState.errorMessage = getAgentEndFailure( event )?.message || undefined;
-					turnState.failure = turnState.errorMessage;
-				},
-			} );
+		const answeredTools: Array< ( name: string ) => boolean > = [];
+		const controller = new AbortController();
+
+		const onMessage = ( event: Parameters< typeof ui.handleEvent >[ 0 ] ) => {
+			if ( event.type === 'message_start' && event.message.role === 'user' ) {
+				// Pi delivers the initial user message, then steers in submission order.
+				// It can rewrite their text when it resizes an attached image.
+				const queued = initialPromptStarted ? steering.values().next().value : undefined;
+				initialPromptStarted = true;
+				if ( queued ) {
+					const { payload, id } = queued;
+					steering.delete( id );
+					const data: StudioCustomEntryDataMap[ 'studio.user_prompt' ] = {
+						author: person,
+						text: payload.displayMessage ?? payload.prompt,
+						source: 'steer',
+						inputId: id,
+						reply: payload.reply,
+						sitePath: site?.path,
+						attachments: buildChatAttachmentSummaries( payload.images ?? [], payload.files ?? [] ),
+						visualAnnotations: payload.visualAnnotations,
+					};
+					appendStudioEntry( sm, 'studio.user_prompt', data );
+					if ( ui instanceof JsonAdapter )
+						emitEvent( {
+							type: 'steer.result',
+							timestamp: new Date().toISOString(),
+							id,
+							delivered: true,
+							prompt: data,
+						} );
+					else ui.addUserMessage( data.text );
+					queued.resolve( true );
+				}
+			}
+			ui.handleEvent( event );
+			try {
+				turnStats.handleEvent( event );
+			} catch {
+				statsComplete = false;
+				// Stats only feed analytics, which must never break the chat.
+			}
+		};
 
 		ui.onSteer = async ( id, payload ) => {
-			const active = agentQuery;
-			if (
-				! active ||
-				interrupted ||
-				payload.mentions?.length ||
-				members.filter( ( member ) => member.kind === 'agent' ).length > 1
-			)
+			const active = activeSteer;
+			if ( ! active || controller.signal.aborted || payload.mentions?.length || agentCount > 1 )
 				return false;
 			const images = validateStudioChatImages( payload.images );
 			const files = validateStudioChatFiles( payload.files );
@@ -931,7 +822,7 @@ export async function runCommand( options: {
 				( files.length ? buildAttachedFilesPromptBlock( files ) : '' );
 			return new Promise< boolean >( ( resolve, reject ) => {
 				steering.set( id, { id, payload, resolve } );
-				void active.steer( text, images ).then(
+				void Promise.resolve( active( text, images ) ).then(
 					( accepted ) => {
 						if ( ! accepted ) {
 							steering.delete( id );
@@ -945,67 +836,99 @@ export async function runCommand( options: {
 				);
 			} );
 		};
-		ui.onInterrupt = () => {
-			interrupted = true;
-			void agentQuery?.interrupt();
-		};
+		ui.onInterrupt = () => controller.abort();
 
-		const consumeAgentTurnResult = ( async () => {
-			for ( const [ index, { member, depth } ] of responders.entries() ) {
-				if ( interrupted ) break;
+		const chatHost: CliChatHost = {
+			agentHost: host,
+			session: sm,
+			provider: currentProvider,
+			model: currentModel,
+			getToken: async () => ( await readAuthToken() )?.accessToken,
+			getActiveSite: async () => site,
+			askUser: ( questions ) => askUserAndPersistAnswers( questions ),
+			// A Studio app shows the questions in the chat and sends the answer as the next message.
+			showQuestions:
+				ui instanceof JsonAdapter && ui.showsQuestionsInChat
+					? async ( questions ) => {
+							endsTurn = true;
+							await persistQuestions( questions, true );
+							ui.showQuestions( questions );
+					  }
+					: undefined,
+			unattended: ui instanceof JsonAdapter && ui.unattended,
+		};
+		const consumeAgentTurnResult = runChatResponders( {
+			members,
+			discovery: { siteId: remoteSite },
+			readEntries: async () => sm.getEntries(),
+			saveMembers: ( roster ) =>
+				append( ( s ) => appendStudioEntry( s, 'studio.chat_members', { members: roster } ) ),
+			context: {
+				sessionId,
+				prompt,
+				images,
+				files,
+				mentions,
+				author: chatAuthor( person ),
+				inReplyTo: tracksProps.turn_id,
+				reply,
+				hasAnnotations: Boolean( visualAnnotations?.length ),
+				signal: controller.signal,
+				append: async ( entry ) => {
+					if ( entry.type === 'message' )
+						return sm.appendMessage( entry.message as Parameters< typeof sm.appendMessage >[ 0 ] );
+					if ( entry.type === 'custom' )
+						return sm.appendCustomEntry( entry.customType, entry.data );
+					if ( entry.type === 'custom_message' )
+						return sm.appendCustomMessageEntry( entry.customType, entry.content, entry.display );
+					return sm.appendCompaction( entry.summary, entry.firstKeptEntryId, entry.tokensBefore );
+				},
+				emit: ( event ) => {
+					if ( event.type === 'message' ) onMessage( event.message );
+					else if ( event.type === 'site.connecting' ) ui.setConnecting( event.connecting );
+					else if ( ui instanceof JsonAdapter ) emitEvent( event );
+				},
+				host: chatHost,
+			},
+			beforeTurn: ( member, roster ) => {
 				answeringAgent = chatAuthor( member );
 				if ( ui instanceof JsonAdapter ) ui.answeringAgent = answeringAgent;
-				initialPromptStarted = index > 0;
-				response = {};
-				agentQuery =
-					index === 0
-						? runResponder( member, firstConnection!, false )
-						: await runChatAgentTurn( member, providerContext, ( ai ) =>
-								runResponder( member, ai, true )
-						  );
-				answeredRuns.push( agentQuery );
-				await agentQuery.result;
-				agentQuery = undefined;
+				initialPromptStarted = false;
+				agentCount = roster.filter( ( item ) => item.kind === 'agent' ).length;
+				return { setSteer: ( steer ) => ( activeSteer = steer ) };
+			},
+			afterTurn: ( result ) => {
+				activeSteer = undefined;
+				if ( result.hasTool ) answeredTools.push( result.hasTool );
+				galleryImportFailed ||= Boolean( result.galleryImportFailed );
 				for ( const item of steering.values() ) item.resolve( false );
 				steering.clear();
-				if ( interrupted || endsTurn || turnState.status !== 'success' ) break;
-				const nextMentions = response.mentions;
-				if ( nextMentions?.length && depth < 3 ) {
-					const roster = resolveMentionedMembers( members, nextMentions, remoteSite );
-					if ( roster !== members )
-						await append( ( s ) =>
-							appendStudioEntry( s, 'studio.chat_members', { members: roster } )
-						);
-					members = roster;
-					responders.push(
-						...decideResponders( {
-							members: availableChatMembers( members, remoteSite ),
-							author: answeringAgent,
-							mentions: nextMentions,
-							depth,
-						} ).map( ( member ) => ( { member, depth: depth + 1 } ) )
-					);
+				return endsTurn;
+			},
+		} )
+			.then( ( result ) => {
+				turnState.status = controller.signal.aborted ? 'interrupted' : result.status;
+				turnState.errorMessage = result.errorMessage;
+				turnState.failure = result.errorMessage;
+			} )
+			.catch( ( error ) => {
+				const interrupted = controller.signal.aborted;
+				turnState.status = interrupted ? 'interrupted' : 'error';
+				turnState.failure = error;
+				turnState.errorMessage = interrupted ? undefined : getErrorMessage( error );
+				if ( interrupted ) return;
+				// If the UI already surfaced a descriptive terminal error (e.g.
+				// the AI usage cap was reached), suppress the generic SDK exit
+				// error (e.g. "Claude Code process exited with code 1").
+				if ( ! ( ui instanceof AiChatUI && ui.hasErrorBeenSurfaced() ) ) {
+					ui.showError( getErrorMessage( error ) );
 				}
-			}
-			if ( ! responders.length ) turnState.status = 'success';
-			if ( interrupted ) turnState.status = 'interrupted';
-		} )().catch( ( error ) => {
-			turnState.status = interrupted ? 'interrupted' : 'error';
-			turnState.failure = error;
-			turnState.errorMessage = interrupted ? undefined : getErrorMessage( error );
-			if ( interrupted ) return;
-			// If the UI already surfaced a descriptive terminal error (e.g.
-			// the AI usage cap was reached), suppress the generic SDK exit
-			// error (e.g. "Claude Code process exited with code 1").
-			if ( ! ( ui instanceof AiChatUI && ui.hasErrorBeenSurfaced() ) ) {
-				ui.showError( getErrorMessage( error ) );
-			}
-			// In JSON mode there's no interactive retry, so re-throw and let
-			// the caller record the error.
-			if ( isJsonMode ) {
-				throw error;
-			}
-		} );
+				// In JSON mode there's no interactive retry, so re-throw and let
+				// the caller record the error.
+				if ( isJsonMode ) {
+					throw error;
+				}
+			} );
 
 		try {
 			await consumeAgentTurnResult;
@@ -1013,14 +936,6 @@ export async function runCommand( options: {
 			ui.onSteer = null;
 			ui.onInterrupt = null;
 			if ( ui instanceof JsonAdapter ) ui.answeringAgent = undefined;
-			try {
-				galleryImportFailed =
-					( await photo?.finish( turnState.status === 'success', site?.path ) ) === 'import-failed';
-			} catch ( error ) {
-				turnState.status = 'error';
-				turnState.failure = error;
-				turnState.errorMessage = __( 'Couldn’t save the edited image. The original is unchanged.' );
-			}
 			for ( const item of steering.values() ) item.resolve( false );
 			steering.clear();
 			await append( ( s ) =>
@@ -1042,7 +957,7 @@ export async function runCommand( options: {
 					outcome: turnState.status,
 					failure: turnState.failure,
 					site,
-					hasTool: ( name ) => answeredRuns.some( ( run ) => run.hasTool( name ) ),
+					hasTool: ( name ) => answeredTools.some( ( hasTool ) => hasTool( name ) ),
 				} );
 				edits = statsComplete ? stats.edits : undefined;
 				return {

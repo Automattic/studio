@@ -19,3 +19,5 @@ export { KEPT_IDLE_SECONDS, prepareWpCli, shellQuote } from '../ssh/script';
 export { openServerShell, ServerShellClosed, type ServerShell } from '../ssh/shell-server';
 export type { SyncSite } from './sites/site';
 export type { RunOptions } from '../ssh/script';
+
+export { createSiteChatRuntime } from './chat-agent';

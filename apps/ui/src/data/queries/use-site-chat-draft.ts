@@ -1,4 +1,4 @@
-import type { ChatMember } from '@studio/agent/protocol/sessions/chat-members';
+import type { ChatMember } from '@studio/agent/protocol/chat-agents';
 import { __ } from '@wordpress/i18n';
 import { toast } from '@/data/app-messages';
 import { createStoredMap } from '@/lib/stored-map';

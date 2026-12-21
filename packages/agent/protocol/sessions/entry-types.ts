@@ -1,4 +1,4 @@
-import type { ChatMention, ChatAuthor, ChatMember, ChatMessageAttribution } from './chat-members';
+import type { ChatMention, ChatAuthor, ChatMember, ChatMessageAttribution } from '../chat-agents';
 import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 // Studio metadata rides as `studio.*` `customType` entries on top of pi's
 // `SessionEntry` schema. The renderer never imports pi at runtime — these

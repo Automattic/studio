@@ -64,12 +64,11 @@ import {
 	MAX_EMPTY_STOP_CONTINUES,
 } from '@studio/agent/protocol/session-events';
 import {
-	AGENT_REPLY_CONTEXT,
 	replyMentions,
 	type ChatAuthor,
 	type ChatMention,
 	type ChatMessageAttribution,
-} from '@studio/agent/protocol/sessions/chat-members';
+} from '@studio/agent/protocol/chat-agents';
 import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
 import type { StudioAgentHost } from '@studio/agent/core/host';
 import type { AnyStudioAgentTool } from '@studio/agent/core/tools/define-tool';
@@ -81,6 +80,7 @@ import type { AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/provid
 type AgentToolAny = AgentTool< any >;
 type ProviderConfigInput = Parameters< ModelRuntime[ 'registerProvider' ] >[ 1 ];
 
+const AGENT_REPLY_CONTEXT = 'studio.agent_reply';
 const EMPTY_STOP_CONTINUE_TYPE = 'studio.empty_stop_continue';
 const STUDIO_COMPACTION_SETTINGS = {
 	enabled: true,
@@ -193,8 +193,7 @@ export interface StudioAgentTurnConfig {
 	attribution?: ChatMessageAttribution;
 	person?: ChatAuthor;
 	mentions?: ChatMention[];
-	attributeAuthors?: boolean;
-	additionalReply?: boolean;
+	inputAlreadyRecorded?: boolean;
 	prompt: string;
 	images?: StudioChatImage[];
 	liveGalleryEdit?: LiveGalleryEdit;
@@ -363,7 +362,7 @@ async function runAgentSessionTurn(
 		const media = await chatMediaContext( context, config.activeSite, config.images );
 		// Pi awaits agent listeners before persisting a message and calling the model.
 		// A queued correction may never reach message_start.
-		let initial = ! config.additionalReply;
+		let initial = ! config.inputAlreadyRecorded;
 		unsubscribeMedia = session.agent.subscribe( async ( event ) => {
 			if ( event.type !== 'message_start' || event.message.role !== 'user' ) return;
 			if ( initial ) {
@@ -439,7 +438,7 @@ async function runAgentSessionTurn(
 			data: image.dataBase64,
 			mimeType: image.mimeType,
 		} ) );
-		if ( config.additionalReply ) {
+		if ( config.inputAlreadyRecorded ) {
 			await session.sendCustomMessage(
 				{
 					customType: AGENT_REPLY_CONTEXT,
@@ -539,7 +538,7 @@ async function createStudioAgentSession(
 	const toolDefinitions = tools.map( ( tool ) =>
 		toToolDefinition( config.host, root, tool, pendingWork, preview, resultNotes )
 	);
-	const modelRuntime = await createModelRuntime( config.ai, config.attributeAuthors );
+	const modelRuntime = await createModelRuntime( config.ai );
 	const settingsManager = createSettingsManager(
 		config.ai.exactContextWindow
 			? getCompactionSettings(
@@ -648,15 +647,12 @@ class InMemoryCredentialStore implements CredentialStore {
 	}
 }
 
-async function createModelRuntime(
-	ai: AiConnection,
-	attributeAuthors = false
-): Promise< ModelRuntime > {
+async function createModelRuntime( ai: AiConnection ): Promise< ModelRuntime > {
 	const modelRuntime = await ModelRuntime.create( {
 		credentials: new InMemoryCredentialStore(),
 		modelsPath: null,
 	} );
-	modelRuntime.registerProvider( ai.piProvider, createProviderConfig( ai, attributeAuthors ) );
+	modelRuntime.registerProvider( ai.piProvider, createProviderConfig( ai ) );
 	return modelRuntime;
 }
 
@@ -674,7 +670,7 @@ function escapePiConfigValue( value: string ): string {
 
 // Each provider only needs pi's stock streaming for its model's API; the
 // registration exists to run it through the connection's stream.
-function createProviderConfig( ai: AiConnection, attributeAuthors: boolean ): ProviderConfigInput {
+function createProviderConfig( ai: AiConnection ): ProviderConfigInput {
 	const { apiKey, headers, model } = ai;
 	const stream = ai.stream ?? createConnectionStream( ai );
 	return {
@@ -682,9 +678,8 @@ function createProviderConfig( ai: AiConnection, attributeAuthors: boolean ): Pr
 		apiKey: escapePiConfigValue( apiKey ),
 		api: model.api,
 		headers,
-		streamSimple: attributeAuthors
-			? ( model, context, options ) => stream( model, attributeTranscript( context ), options )
-			: stream,
+		streamSimple: ( model, context, options ) =>
+			stream( model, attributeTranscript( context ), options ),
 		models: [
 			{
 				id: model.id,

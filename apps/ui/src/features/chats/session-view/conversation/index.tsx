@@ -20,7 +20,7 @@ import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry
 import { formatUsageCapNotice } from '@studio/common/lib/studio-assistant-quota';
 import { VisuallyHidden } from '@studio/ds';
 import { replaceEqualDeep } from '@tanstack/react-query';
-import { getChatMembers, STUDIO_AGENT } from '@studio/agent/protocol/sessions/chat-members';
+import { getChatMembers, STUDIO_AGENT } from '@studio/agent/protocol/chat-agents';
 import { __, sprintf } from '@wordpress/i18n';
 import { Fragment, memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getSubmittedInputIds } from '@/data/agent-runs/store';

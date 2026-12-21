@@ -11,7 +11,7 @@ import { formatUsageNoticeLines } from 'cli/lib/usage-notice';
 import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent';
 import type { AskUserQuestion, SiteInfo } from '@studio/agent/node';
 import type { StudioAiSessionInputPayload } from '@studio/agent/protocol/chat-images';
-import type { ChatAuthor } from '@studio/agent/protocol/sessions/chat-members';
+import type { ChatAuthor } from '@studio/agent/protocol/chat-agents';
 
 export interface AiOutputAdapter {
 	currentProvider: ProviderId;

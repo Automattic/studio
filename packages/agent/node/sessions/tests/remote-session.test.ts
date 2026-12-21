@@ -1,4 +1,10 @@
-import { wpcomChatAgent } from '@studio/providers/wpcom-chat-agent';
+import {
+	siteChatAgent,
+	getChatMembers,
+	decideResponders,
+	CHAT_PERSON,
+	STUDIO_AGENT,
+} from '@studio/agent/protocol/chat-agents';
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,12 +14,6 @@ import {
 	createHydratedAiSession,
 	setSessionSiteAgentModel,
 } from '@studio/agent/node/sessions/manage';
-import {
-	getChatMembers,
-	decideResponders,
-	CHAT_PERSON,
-	STUDIO_AGENT,
-} from '@studio/agent/protocol/sessions/chat-members';
 import { loadAiSession } from '@studio/agent/node/sessions/store';
 import {
 	getSessionSiteAgent,
@@ -83,7 +83,11 @@ describe( 'createHydratedAiSession with a remote site', () => {
 		const summary = await createHydratedAiSession( root, {
 			remoteSite: {
 				...site,
-				members: [ CHAT_PERSON, wpcomChatAgent( site.id, { agentId: 'editor' } ), STUDIO_AGENT ],
+				members: [
+					CHAT_PERSON,
+					siteChatAgent( { siteId: site.id, agentId: 'editor' } ),
+					STUDIO_AGENT,
+				],
 			},
 		} );
 		const { entries } = await loadAiSession( root, summary.id );

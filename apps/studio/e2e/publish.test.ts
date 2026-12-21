@@ -160,7 +160,7 @@ test.describe( 'Publish', () => {
 				getRemoteSites: ( provider ) =>
 					provider === 'wpcom' ? state.publishTest.connections : [],
 				listAccountSites: ( provider ) => ( provider === 'wpcom' ? [ remote ] : [] ),
-				connectRemoteSite: ( _provider, _localSiteId, connection ) => {
+				connectSiteToRemote: ( _provider, _localSiteId, connection ) => {
 					state.publishTest.connections = [ connection as SyncSite ];
 				},
 				getSitePublishStatus: () => ( { localChanged: true } ),

@@ -1,4 +1,3 @@
-import { wpcomChatAgent } from '@studio/providers/wpcom-chat-agent';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -11,8 +10,8 @@ import {
 	CHAT_PERSON,
 	STUDIO_AGENT,
 	messageAttribution,
-	AGENT_REPLY_CONTEXT,
-} from '@studio/agent/protocol/sessions/chat-members';
+	siteChatAgent,
+} from '@studio/agent/protocol/chat-agents';
 import type { StudioAgentTurnConfig } from '../index';
 import { getAgentEndTurnResult } from '@studio/agent/protocol/session-events';
 import { createFakeHost } from '../../tests/fake-host';
@@ -100,7 +99,7 @@ describe( 'a connection whose context window is exact', () => {
 		{
 			interruptWhen,
 			...attribution
-		}: Pick< StudioAgentTurnConfig, 'person' | 'attribution' | 'additionalReply' > & {
+		}: Pick< StudioAgentTurnConfig, 'person' | 'attribution' | 'inputAlreadyRecorded' > & {
 			interruptWhen?: Promise< void >;
 		} = {}
 	) {
@@ -142,12 +141,12 @@ describe( 'a connection whose context window is exact', () => {
 	it( 'persists both responders without recording a second user message', async () => {
 		serve( 40_000 );
 		const session = SessionManager.inMemory( sitesRoot );
-		const editor = wpcomChatAgent( 'wpcom:7', { agentId: 'editor' } );
+		const editor = siteChatAgent( { siteId: 'wpcom:7', agentId: 'editor' } );
 		for ( const [ index, author ] of [ STUDIO_AGENT, editor ].entries() ) {
 			const end = await runTurn( session, {
 				person: CHAT_PERSON,
 				attribution: { author, inReplyTo: 'input' },
-				additionalReply: index > 0,
+				inputAlreadyRecorded: index > 0,
 			} );
 			expect( getAgentEndTurnResult( end ).success ).toBe( true );
 		}
@@ -168,7 +167,7 @@ describe( 'a connection whose context window is exact', () => {
 		expect( entries ).toContainEqual(
 			expect.objectContaining( {
 				type: 'custom_message',
-				customType: AGENT_REPLY_CONTEXT,
+				customType: 'studio.agent_reply',
 				display: false,
 			} )
 		);

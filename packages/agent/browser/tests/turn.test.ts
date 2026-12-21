@@ -1,4 +1,3 @@
-import { wpcomChatAgent } from '@studio/providers/wpcom-chat-agent';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,7 +8,8 @@ import {
 	CHAT_PERSON,
 	STUDIO_AGENT,
 	messageAttribution,
-} from '@studio/agent/protocol/sessions/chat-members';
+	siteChatAgent,
+} from '@studio/agent/protocol/chat-agents';
 import { resolveConversationTools } from '@studio/agent/node/tools';
 import { createFakeHost } from '../../node/tests/fake-host';
 import { createDiskLiveSite, DISK_LIVE_SITE_PATH } from './disk-live-site';
@@ -81,7 +81,7 @@ function startTurn(
 }
 
 it( 'streams and persists separate replies to one authored user message', async () => {
-	const siteAgent = wpcomChatAgent( 'wpcom:1', { agentId: 'editor', name: 'Editor' } );
+	const siteAgent = siteChatAgent( { siteId: 'wpcom:1', agentId: 'editor', name: 'Editor' } );
 	faux.setResponses( [
 		fauxAssistantMessage( 'First reply' ),
 		( context ) => {
@@ -93,7 +93,7 @@ it( 'streams and persists separate replies to one authored user message', async 
 	for ( const [ index, author ] of [ STUDIO_AGENT, siteAgent ].entries() ) {
 		await startTurn( 'Build', [], undefined, false, [], undefined, undefined, undefined, {
 			person: CHAT_PERSON,
-			additionalReply: index > 0,
+			inputAlreadyRecorded: index > 0,
 			attribution: { author, inReplyTo: 'original' },
 			onEvent: ( event ) => {
 				if ( event.type === 'message_update' && event.message.role === 'assistant' ) {

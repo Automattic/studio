@@ -9,12 +9,12 @@ import type { ElectronApplication } from 'playwright';
  */
 const BLOCKED_SIGNED_IN_HANDLERS = [
 	'clearAuthenticationToken',
-	'connectRemoteSite',
+	'connectSiteToRemote',
 	'continueAiSession',
 	'createRemoteSite',
 	'deleteAllSnapshots',
 	'deletePreviewSite',
-	'disconnectRemoteSite',
+	'disconnectSiteFromRemote',
 	'publishPreviewSite',
 	'pullSite',
 	'pushSite',

@@ -1,4 +1,4 @@
-import type { ChatMention } from '@studio/agent/protocol/sessions/chat-members';
+import type { ChatMention } from '@studio/agent/protocol/chat-agents';
 import { collectQuestionAnswers } from '@studio/agent/protocol/agent-events';
 import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { fork, type ChildProcess } from 'node:child_process';

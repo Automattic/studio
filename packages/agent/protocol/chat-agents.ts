@@ -1,13 +1,109 @@
-import {
-	resolveChatAgent,
-	isChatAgentAvailable,
-	STUDIO_AGENT,
-	type ChatAgentDefinition,
-} from '@studio/providers';
-import { isStudioCustomEntryOfType } from './entry-types';
+import { isStudioCustomEntryOfType } from './sessions/entry-types';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
+import type { SiteInfo, AskUserHandler, ShowQuestionsHandler } from '../core/types';
+import type { StudioChatImage } from './chat-images';
+import type { StudioChatFileAttachment } from './chat-files';
+import type { JsonEvent } from './json-events';
+import type { ReplyReference } from './reply-reference';
+import type { TurnStatus } from './sessions/types';
 
-export { STUDIO_AGENT };
+export interface ChatAgentDefinition {
+	id: `agent:${ string }`;
+	kind: 'agent';
+	name: string;
+	avatar?: string;
+	runtime: string;
+	config?: Record< string, unknown >;
+	policy: { respond: 'always' | 'mention' | 'never' };
+}
+
+export const STUDIO_AGENT = {
+	id: 'agent:studio',
+	kind: 'agent',
+	name: 'WordPress Studio',
+	runtime: 'studio',
+	policy: { respond: 'always' },
+} as const satisfies ChatAgentDefinition;
+
+export interface ChatAgentDiscovery {
+	siteId?: string;
+	agents?: readonly { id: string; name: string; icon?: string; defaultModel?: string }[];
+}
+
+export interface ChatAgentHost {
+	getToken(): Promise< string | undefined >;
+	getActiveSite(): Promise< SiteInfo | null | undefined >;
+	listSiteAgents?(): Promise< ChatAgentDiscovery[ 'agents' ] >;
+	askUser?: AskUserHandler;
+	showQuestions?: ShowQuestionsHandler;
+	unattended?: boolean;
+}
+
+type NewEntry< Entry > = Entry extends SessionEntry
+	? Omit< Entry, 'id' | 'parentId' | 'timestamp' >
+	: never;
+type ChatTurnEntry = NewEntry<
+	Extract< SessionEntry, { type: 'message' | 'custom_message' | 'compaction' | 'custom' } >
+>;
+
+export interface ChatTurnContext {
+	sessionId: string;
+	entries: SessionEntry[];
+	prompt: string;
+	images?: StudioChatImage[];
+	files?: StudioChatFileAttachment[];
+	mentions?: ChatMention[];
+	author: ChatAuthor;
+	inReplyTo: string;
+	reply?: ReplyReference;
+	hasAnnotations?: boolean;
+	signal: AbortSignal;
+	append( entry: ChatTurnEntry ): Promise< string >;
+	emit( event: JsonEvent ): void;
+	host: ChatAgentHost;
+	// A runtime may accept messages while it is working. The runner controls when steering is offered.
+	setSteer?(
+		steer: ( text: string, images?: StudioChatImage[] ) => boolean | Promise< boolean >
+	): void;
+}
+
+export interface ChatTurnResult {
+	status: TurnStatus;
+	mentions?: ChatMention[];
+	errorMessage?: string;
+	galleryImportFailed?: boolean;
+	hasTool?( name: string ): boolean;
+}
+
+export interface ChatAgentRuntime {
+	runTurn( member: ChatAgentDefinition, context: ChatTurnContext ): Promise< ChatTurnResult >;
+	listAgents?( context: ChatAgentDiscovery ): ChatAgentDefinition[];
+	resolveAgent?( id: string, context: ChatAgentDiscovery ): ChatAgentDefinition | undefined;
+	isAvailable?( member: ChatAgentDefinition, context: ChatAgentDiscovery ): boolean;
+}
+
+export function siteAgentSelection( member: ChatAgentDefinition, siteId: string | undefined ) {
+	const config = member.config;
+	if (
+		member.runtime !== 'site' ||
+		! siteId ||
+		config?.siteId !== siteId ||
+		typeof config.agentId !== 'string'
+	)
+		return;
+	return {
+		siteId,
+		agentId: config.agentId,
+		model: typeof config.model === 'string' ? config.model : undefined,
+	};
+}
+
+export function hasTurnInput( entries: readonly SessionEntry[], inReplyTo: string ) {
+	return entries.some(
+		( entry ) =>
+			entry.type === 'message' && messageAttribution( entry.message ).inReplyTo === inReplyTo
+	);
+}
 
 export interface ChatAuthor {
 	id: string;
@@ -43,7 +139,7 @@ export function isChatMember( value: unknown ): value is ChatMember {
 		member.kind === 'agent' &&
 		member.id.startsWith( 'agent:' ) &&
 		typeof member.name === 'string' &&
-		typeof member.provider === 'string' &&
+		typeof member.runtime === 'string' &&
 		( member.policy?.respond === 'always' ||
 			member.policy?.respond === 'mention' ||
 			member.policy?.respond === 'never' ) &&
@@ -70,10 +166,11 @@ export function chatPerson(
 		: CHAT_PERSON;
 }
 
-// Decode the old entry at the storage boundary, not in the turn runners.
-export function legacyChatAgent( data: {
+export function siteChatAgent( data: {
 	siteId: string;
 	agentId?: string;
+	name?: string;
+	avatar?: string;
 	model?: string;
 } ): ChatAgent {
 	const { siteId, model } = data;
@@ -81,8 +178,9 @@ export function legacyChatAgent( data: {
 	return {
 		id: `agent:site:${ siteId }:${ agentId }`,
 		kind: 'agent',
-		name: 'Site agent',
-		provider: 'site',
+		name: data.name || 'Site agent',
+		avatar: data.avatar,
+		runtime: 'site',
 		config: { siteId, agentId, model },
 		policy: { respond: 'always' },
 	};
@@ -106,7 +204,7 @@ export function getChatMembers(
 			entry.data?.siteId === remoteSite &&
 			entry.data
 		) {
-			return [ CHAT_PERSON, legacyChatAgent( entry.data ) ];
+			return [ CHAT_PERSON, siteChatAgent( entry.data ) ];
 		}
 	}
 	return [ CHAT_PERSON, STUDIO_AGENT ];
@@ -146,31 +244,6 @@ export function decideResponders( {
 	);
 }
 
-export function resolveMentionedMembers(
-	members: ChatMember[],
-	mentions: readonly ChatMention[] = [],
-	siteId?: string
-) {
-	let roster = members;
-	for ( const { type, id } of mentions ) {
-		if ( type !== 'agent' || roster.some( ( member ) => member.id === id ) ) continue;
-		const agent = resolveChatAgent( id, siteId );
-		if ( agent && isChatAgentAvailable( agent, siteId ) )
-			roster = [ ...roster, { ...agent, policy: { respond: 'mention' } } ];
-	}
-	return roster;
-}
-
-export function availableChatMembers( members: ChatMember[], siteId?: string ) {
-	const available = members.filter(
-		( member ) => member.kind === 'person' || isChatAgentAvailable( member, siteId )
-	);
-	return members.some( ( member ) => member.kind === 'agent' ) &&
-		! available.some( ( member ) => member.kind === 'agent' )
-		? [ ...available, STUDIO_AGENT ]
-		: available;
-}
-
 export function validateChatMentions( value: unknown ): ChatMention[] | undefined {
 	if ( ! Array.isArray( value ) ) return;
 	return value
@@ -195,8 +268,6 @@ export function replyMentions( message: { content: { type: string }[] } ) {
 		} )
 	);
 }
-
-export const AGENT_REPLY_CONTEXT = 'studio.agent_reply';
 
 export interface ChatMessageAttribution {
 	author?: ChatAuthor;

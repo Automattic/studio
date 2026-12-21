@@ -1,4 +1,4 @@
-import type { ChatMember } from '@studio/agent/protocol/sessions/chat-members';
+import type { ChatMember } from '@studio/agent/protocol/chat-agents';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { LiveAgentRuns } from './agent/runs';
 import { readSavedImage } from './agent/platform';

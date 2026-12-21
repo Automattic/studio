@@ -1,4 +1,4 @@
-import { validateChatMentions } from '@studio/agent/protocol/sessions/chat-members';
+import { validateChatMentions } from '@studio/agent/protocol/chat-agents';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
 import fs from 'fs/promises';
 import { listAiSessions, loadAiSession } from '@studio/agent/node/sessions/store';

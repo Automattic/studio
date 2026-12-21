@@ -1,5 +1,4 @@
-import { getChatMembers } from './chat-members';
-import { siteAgentSelection } from '@studio/providers';
+import { getChatMembers, siteAgentSelection } from '../chat-agents';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { remoteSiteIdOf } from '@studio/agent/protocol/sessions/owner-site';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';

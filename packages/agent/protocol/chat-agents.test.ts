@@ -5,7 +5,7 @@ import {
 	STUDIO_AGENT,
 	type ChatAgent,
 	type ChatMention,
-} from './chat-members';
+} from './chat-agents';
 
 const editor = {
 	...STUDIO_AGENT,

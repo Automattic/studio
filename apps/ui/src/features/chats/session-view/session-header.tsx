@@ -1,10 +1,6 @@
 import { Button, Menu } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
-import {
-	STUDIO_AGENT,
-	type ChatAgent,
-	type ChatMember,
-} from '@studio/agent/protocol/sessions/chat-members';
+import { STUDIO_AGENT, type ChatAgent, type ChatMember } from '@studio/agent/protocol/chat-agents';
 import { CloudIcon, GlobeIcon } from '@studio/ds/icons';
 import { clsx } from 'clsx';
 import { useTrafficLightSpace } from '@/data/host/use-traffic-light-space';

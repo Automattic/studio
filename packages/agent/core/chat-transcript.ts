@@ -1,7 +1,17 @@
-import { messageAttribution } from '@studio/agent/protocol/sessions/chat-members';
+import { messageAttribution, STUDIO_AGENT } from '@studio/agent/protocol/chat-agents';
 import type { TranscriptContext } from '@earendil-works/pi-ai';
 
 export function attributeTranscript( context: TranscriptContext ): TranscriptContext {
+	if (
+		! context.messages.some( ( message ) => {
+			const { author, mentions } = messageAttribution( message );
+			return (
+				( author?.kind === 'agent' && author.id !== STUDIO_AGENT.id ) ||
+				mentions?.some( ( mention ) => mention.type === 'agent' && mention.id !== STUDIO_AGENT.id )
+			);
+		} )
+	)
+		return context;
 	return {
 		...context,
 		messages: context.messages.map( ( message ) => {

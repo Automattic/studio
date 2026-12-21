@@ -278,12 +278,12 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			}
 			return loadSites();
 		},
-		connectRemoteSite: local( 'connectRemoteSite' ),
+		connectSiteToRemote: local( 'connectSiteToRemote' ),
 		addRemoteSite: ( _provider, site ) => keepInSidebar( Number( site.id ), true ),
 		removeRemoteSite: ( _provider, id ) => keepInSidebar( Number( id ), false ),
 		resolveRemoteSite: local( 'resolveRemoteSite' ),
 		runSitesAction: local( 'runSitesAction' ),
-		disconnectRemoteSite: local( 'disconnectRemoteSite' ),
+		disconnectSiteFromRemote: local( 'disconnectSiteFromRemote' ),
 		getSiteCreationVisibility: async () => null,
 		createRemoteSite: local( 'createRemoteSite' ),
 		pushSite: local( 'pushSite' ),

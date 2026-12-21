@@ -41,9 +41,11 @@ The active site names its remote site as `<provider>:<id>` (`SiteInfo.remoteSite
 
 ### Chat members and replies
 
-The chat header can add agents from registered providers. The composer's **To:** picker and `@` autocomplete address agents for one message without changing the roster. Without mentions, only agents with an `always` policy reply. The chat keeps its ordered roster in `studio.chat_members`. Older chats resolve their original site-agent selection, or default to WordPress Studio, without rewriting the transcript.
+The chat header can add agents from registered chat agent runtimes. The composer's **To:** picker and `@` autocomplete address agents for one message without changing the roster. Without mentions, only agents with an `always` policy reply. The chat keeps its ordered roster in `studio.chat_members`. Older chats resolve their original site-agent selection, or default to WordPress Studio, without rewriting the transcript.
 
 Each send records one human prompt. The responders run in roster order under the same turn and persist and stream replies with an author and the original input ID. A later responder starts only after the previous one finishes; stopping the turn or a failed reply stops the remaining responders. A chat with only the WordPress Studio agent keeps the same composer and transcript presentation.
+
+A chat agent runtime owns its agents' turns (`ChatAgentRuntime` in `packages/agent/protocol/chat-agents.ts`). It gets the attributed transcript, the prompt and its author, and services such as the sign-in and active site through `host`, runs its own loop, streams Studio's turn events through `emit` and records its attributed entries through `append`. The runners (`apps/live/src/agent/runs.ts`, `apps/cli/commands/ai/index.ts`) only resolve the roster and call `runChatResponders` (`packages/agent/core/chat-agents/`), which picks the responders with `decideResponders`, runs them in order and follows the agents a reply mentions, to a depth of three. The `studio` runtime (`createStudioChatRuntime`) wraps Studio's Pi loop; each app supplies its model connection and Pi runtime. The `site` runtime (`createSiteChatRuntime` in `packages/providers/wpcom/`) talks to the site's agent over A2A itself, with the chat's ID as the A2A context. The apps register both at startup.
 
 ### Working on the server
 

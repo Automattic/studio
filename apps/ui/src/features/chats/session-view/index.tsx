@@ -1,7 +1,16 @@
+import {
+	siteChatAgent,
+	getChatMembers,
+	chatPerson,
+	withChatPerson,
+	STUDIO_AGENT,
+	CHAT_PERSON,
+	type ChatAgent,
+} from '@studio/agent/protocol/chat-agents';
 import { gallerySubmission, pendingGalleryEdit } from './conversation/image-gallery/versions';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
-import { findAiModel, listChatAgents, wpcomChatAgent } from '@studio/providers';
+import { findAiModel } from '@studio/providers';
 import { useQueryClient } from '@tanstack/react-query';
 import {
 	getEffectiveSessionProvider,
@@ -41,14 +50,6 @@ import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
 import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
-import {
-	getChatMembers,
-	chatPerson,
-	withChatPerson,
-	STUDIO_AGENT,
-	CHAT_PERSON,
-	type ChatAgent,
-} from '@studio/agent/protocol/sessions/chat-members';
 import { isLiveSiteId, useSiteExists, useWorkspaceSites } from '@/data/queries/use-live-sites';
 import {
 	SESSIONS_QUERY_KEY,
@@ -222,13 +223,26 @@ function SessionViewContent( {
 			? getChatMembers( data?.entries ?? [], ownerSiteId )
 			: draft.members ?? [
 					CHAT_PERSON,
-					siteAgent && ownerSite ? wpcomChatAgent( ownerSite.id, siteAgent ) : STUDIO_AGENT,
+					siteAgent && ownerSite
+						? siteChatAgent( { siteId: ownerSite.id, ...siteAgent } )
+						: STUDIO_AGENT,
 			  ],
 		chatPerson( authUser )
 	);
-	const availableAgents = listChatAgents( { siteId: ownerSite?.id, agents } ).filter(
-		( agent ) => ! members.some( ( member ) => member.id === agent.id )
-	);
+	const availableAgents = [
+		STUDIO_AGENT,
+		...( ownerSite
+			? ( agents ?? [] ).map( ( agent ) =>
+					siteChatAgent( {
+						siteId: ownerSite.id,
+						agentId: agent.id,
+						name: agent.name,
+						avatar: agent.icon,
+						model: agent.defaultModel,
+					} )
+			  )
+			: [] ),
+	].filter( ( agent ) => ! members.some( ( member ) => member.id === agent.id ) );
 	const usesStudio = members.some( ( member ) => member.id === STUDIO_AGENT.id );
 	const addMember = async ( agent: ChatAgent ) => {
 		const member = { ...agent, policy: { respond: 'mention' as const } };

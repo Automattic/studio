@@ -1,4 +1,4 @@
-import type { ChatMember, ChatMention } from '@studio/agent/protocol/sessions/chat-members';
+import type { ChatMember, ChatMention } from '@studio/agent/protocol/chat-agents';
 import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
 import { findReplyImage, type ReplyImage } from '@/data/image-reply';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';

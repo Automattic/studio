@@ -1240,7 +1240,7 @@ it.each( [ false, true ] )(
 				url: 'existing.wpcomstaging.com',
 			},
 		] );
-		connector.connectRemoteSite.mockImplementation( async ( _provider, _siteId, site ) => {
+		connector.connectSiteToRemote.mockImplementation( async ( _provider, _siteId, site ) => {
 			connector.getRemoteSites.mockResolvedValue( [
 				{ ...remote, ...site, localSiteId: studioSiteId },
 			] );
@@ -1251,7 +1251,7 @@ it.each( [ false, true ] )(
 		await choosePreviewAccess( actions, 'Everyone' );
 		await actions.click( screen.getByRole( 'button', { name: 'Continue on WordPress.com' } ) );
 		await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 1 ) );
-		expect( connector.connectRemoteSite ).not.toHaveBeenCalled();
+		expect( connector.connectSiteToRemote ).not.toHaveBeenCalled();
 		if ( closed ) await actions.keyboard( '{Escape}{Escape}' );
 
 		connector.listAccountSites.mockResolvedValue( [ otherSite, remote ] );
@@ -1270,7 +1270,7 @@ it.each( [ false, true ] )(
 				{ optionsToSync: [ 'all' ] }
 			)
 		);
-		expect( connector.connectRemoteSite ).toHaveBeenCalledExactlyOnceWith(
+		expect( connector.connectSiteToRemote ).toHaveBeenCalledExactlyOnceWith(
 			'wpcom',
 			studioSiteId,
 			expect.objectContaining( { id: remote.id, launchAfterPush: true } )

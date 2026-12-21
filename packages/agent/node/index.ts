@@ -37,3 +37,4 @@ export {
 } from './browser-utils';
 export { captureScreenshotBuffer } from '@studio/agent/core/tools/screenshot-helpers';
 export { validateBlocks } from '@studio/agent/core/block-validator';
+export { prepareGalleryEdit } from './runtime/local-gallery-edit';

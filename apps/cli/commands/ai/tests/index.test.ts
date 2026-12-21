@@ -1,9 +1,9 @@
-import { STUDIO_AGENT } from '@studio/providers/chat-agents';
-import { wpcomChatAgent } from '@studio/providers/wpcom-chat-agent';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { registerChatAgentRuntime } from '@studio/agent/core/chat-agents';
 import { runStudioAgentTurn } from '@studio/agent/node/runtime';
+import { STUDIO_AGENT, type ChatAgentDefinition } from '@studio/agent/protocol/chat-agents';
 import { holdAiSession } from '@studio/agent/node/sessions/manage';
 import { resolveResumeSessionContext } from '@studio/agent/node/sessions/context';
 import {
@@ -478,8 +478,20 @@ describe( 'AI runCommand — active site banner running state', () => {
 			remoteSite: 'wpcom:123',
 			url: 'https://example.wordpress.com',
 		};
-		const sites = getProviderServices( 'wpcom' ).sites!;
-		const connect = vi.spyOn( sites, 'agent' ).mockReturnValue( {} as never );
+		const editor: ChatAgentDefinition = {
+			id: 'agent:editor',
+			kind: 'agent',
+			name: 'Editor',
+			runtime: 'test',
+			policy: { respond: 'always' },
+		};
+		const testTurns: Array< { inReplyTo: string; entries: unknown[] } > = [];
+		const unregister = registerChatAgentRuntime( 'test', {
+			async runTurn( _member, context ) {
+				testTurns.push( { inReplyTo: context.inReplyTo, entries: context.entries } );
+				return { status: 'success' };
+			},
+		} );
 		const appendCustomEntry = vi.fn( ( _type: string, _data: unknown ) => 'entry-id' );
 		( openStudioSession as Mock ).mockResolvedValueOnce( {
 			appendCustomEntry,
@@ -488,12 +500,7 @@ describe( 'AI runCommand — active site banner running state', () => {
 				{
 					type: 'custom',
 					customType: 'studio.chat_members',
-					data: {
-						members: [
-							STUDIO_AGENT,
-							wpcomChatAgent( site.remoteSite, { agentId: 'editor', name: 'Editor' } ),
-						],
-					},
+					data: { members: [ STUDIO_AGENT, editor ] },
 				},
 			],
 		} );
@@ -501,21 +508,14 @@ describe( 'AI runCommand — active site banner running state', () => {
 		const first = new Promise< void >( ( resolve ) => {
 			done = resolve;
 		} );
-		const finish = ( config: Parameters< typeof runStudioAgentTurn >[ 1 ] ) =>
-			config.onEvent( { type: 'agent_end', messages: [], willRetry: false } );
-		vi.mocked( runStudioAgentTurn )
-			.mockImplementationOnce( ( _host, config ) => ( {
-				result: first.then( () => finish( config ) ),
-				interrupt: vi.fn(),
-				steer: vi.fn(),
-				hasTool: () => false,
-			} ) )
-			.mockImplementationOnce( ( _host, config ) => ( {
-				result: Promise.resolve().then( () => finish( config ) ),
-				interrupt: vi.fn(),
-				steer: vi.fn(),
-				hasTool: () => false,
-			} ) );
+		vi.mocked( runStudioAgentTurn ).mockImplementationOnce( ( _host, config ) => ( {
+			result: first.then( () =>
+				config.onEvent( { type: 'agent_end', messages: [], willRetry: false } )
+			),
+			interrupt: vi.fn(),
+			steer: vi.fn(),
+			hasTool: () => false,
+		} ) );
 		try {
 			const turn = runCommand( {
 				adapter: new JsonAdapter(),
@@ -527,26 +527,18 @@ describe( 'AI runCommand — active site banner running state', () => {
 				} as never,
 			} );
 			await vi.waitFor( () => expect( runStudioAgentTurn ).toHaveBeenCalledTimes( 1 ) );
-			expect( connect ).not.toHaveBeenCalled();
+			expect( testTurns ).toHaveLength( 0 );
 			done();
 			await turn;
-			const calls = vi.mocked( runStudioAgentTurn ).mock.calls.map( ( [ , config ] ) => config );
-			const inputId = calls[ 0 ].attribution!.inReplyTo;
-			expect( calls ).toMatchObject( [
-				{
-					prompt: 'Build',
-					additionalReply: false,
-					attribution: { author: { id: 'agent:studio' }, inReplyTo: inputId },
-				},
-				{
-					prompt: 'Build',
-					additionalReply: true,
-					attribution: {
-						author: { id: `agent:site:${ site.remoteSite }:editor`, name: 'Editor' },
-						inReplyTo: inputId,
-					},
-				},
-			] );
+			const [ [ , studio ] ] = vi.mocked( runStudioAgentTurn ).mock.calls;
+			const inputId = studio.attribution!.inReplyTo;
+			expect( studio ).toMatchObject( {
+				prompt: 'Build',
+				inputAlreadyRecorded: false,
+				attribution: { author: { id: 'agent:studio' }, inReplyTo: inputId },
+			} );
+			expect( runStudioAgentTurn ).toHaveBeenCalledTimes( 1 );
+			expect( testTurns ).toMatchObject( [ { inReplyTo: inputId } ] );
 			expect(
 				appendCustomEntry.mock.calls.filter( ( [ type ] ) => type === 'studio.user_prompt' )
 			).toHaveLength( 1 );
@@ -554,7 +546,7 @@ describe( 'AI runCommand — active site banner running state', () => {
 				appendCustomEntry.mock.calls.filter( ( [ type ] ) => type === 'studio.turn_closed' )
 			).toHaveLength( 1 );
 		} finally {
-			connect.mockRestore();
+			unregister();
 		}
 	} );
 

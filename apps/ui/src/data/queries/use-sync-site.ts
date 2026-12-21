@@ -525,12 +525,12 @@ type DisconnectVariables = {
 	remoteSiteId: string | number;
 };
 
-export function useDisconnectRemoteSite() {
+export function useDisconnectSiteFromRemote() {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	return useMutation( {
 		mutationFn: ( { provider, siteId, remoteSiteId }: DisconnectVariables ) =>
-			connector.disconnectRemoteSite( provider, siteId, remoteSiteId ),
+			connector.disconnectSiteFromRemote( provider, siteId, remoteSiteId ),
 		onSuccess: ( _result, { provider, siteId } ) =>
 			Promise.all( [
 				queryClient.invalidateQueries( { queryKey: remoteSitesQueryKey( provider, siteId ) } ),

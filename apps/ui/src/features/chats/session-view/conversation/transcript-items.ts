@@ -5,9 +5,9 @@ import {
 	STUDIO_AGENT,
 	chatAuthor,
 	messageAttribution,
-	legacyChatAgent,
+	siteChatAgent,
 	type ChatAuthor,
-} from '@studio/agent/protocol/sessions/chat-members';
+} from '@studio/agent/protocol/chat-agents';
 import { getBranchOrigin } from '@studio/agent/protocol/branching';
 import {
 	getNewChatOffer,
@@ -394,7 +394,7 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 		}
 
 		if ( isStudioCustomEntryOfType( entry, 'studio.site_agent' ) && entry.data?.siteId ) {
-			legacyAuthor = chatAuthor( legacyChatAgent( entry.data ) );
+			legacyAuthor = chatAuthor( siteChatAgent( entry.data ) );
 		}
 		if ( entry.type === 'message' ) {
 			collectAssistantMessageItems( items, entry, entryIndex, resultsByToolCallId, legacyAuthor );

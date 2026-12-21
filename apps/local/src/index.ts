@@ -1,5 +1,5 @@
-import type { ChatMember } from '@studio/agent/protocol/sessions/chat-members';
-import { validateChatMentions } from '@studio/agent/protocol/sessions/chat-members';
+import type { ChatMember } from '@studio/agent/protocol/chat-agents';
+import { validateChatMentions } from '@studio/agent/protocol/chat-agents';
 import {
 	branchSession,
 	createHydratedAiSession,

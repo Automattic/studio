@@ -1,6 +1,6 @@
-import { registerChatAgentProvider } from '@studio/providers/chat-agents';
+import { registerChatAgentRuntime } from '@studio/agent/core/chat-agents';
 import { describe, expect, it, vi } from 'vitest';
-import { STUDIO_AGENT, type ChatAgent } from '@studio/agent/protocol/sessions/chat-members';
+import { STUDIO_AGENT, type ChatAgent } from '@studio/agent/protocol/chat-agents';
 import { LiveChats } from '../chats';
 import type { LoadedAiSession } from '@studio/agent/protocol/sessions/types';
 import { LiveAgentRuns } from './runs';
@@ -19,23 +19,42 @@ vi.mock( '@studio/common/lib/studio-assistant-quota', () => ( {
 vi.mock( '@studio/providers/wpcom/browser', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/providers/wpcom/browser') >() ),
 	wpcomAi: { model: async () => ( {} ) },
-	createSiteAgentConnection: () => ( {} ),
 } ) );
 
 const editor = {
 	...STUDIO_AGENT,
 	id: 'agent:editor',
 	name: 'Editor',
-	provider: 'test',
+	runtime: 'test',
 	policy: { respond: 'mention' },
 } as const satisfies ChatAgent;
 const mention = ( id: string ) => ( { type: 'agent' as const, id } );
 
-it( 'routes plain and addressed messages and gives the second responder the first reply', async () => {
-	const unregister = registerChatAgentProvider( 'test', {
+it( 'routes plain and addressed messages to Studio and a test runtime in order', async () => {
+	const seen: string[][] = [];
+	const unregister = registerChatAgentRuntime( 'test', {
 		listAgents: () => [ editor ],
-		async runTurn( _member, _context, run ) {
-			return run( {} as never );
+		async runTurn( member, context ) {
+			seen.push(
+				context.entries.flatMap( ( entry ) =>
+					entry.type === 'message' && 'author' in entry.message
+						? [ ( entry.message as { author: { id: string } } ).author.id ]
+						: []
+				)
+			);
+			const message = {
+				role: 'assistant',
+				content: [ { type: 'text', text: 'Edited.' } ],
+				author: { id: member.id, kind: 'agent', name: member.name },
+				inReplyTo: context.inReplyTo,
+			} as never;
+			await context.append( { type: 'message', message } );
+			context.emit( {
+				type: 'message',
+				timestamp: '',
+				message: { type: 'message_end', message },
+			} );
+			return { status: 'success' };
 		},
 	} );
 	try {
@@ -111,14 +130,20 @@ it( 'routes plain and addressed messages and gives the second responder the firs
 		).toMatchObject( {
 			data: { members: expect.arrayContaining( [ editor ] ) },
 		} );
-		expect( runTurn.mock.calls[ 1 ][ 0 ].entries ).toContainEqual(
+		expect( runTurn ).not.toHaveBeenCalledWith(
 			expect.objectContaining( {
-				message: expect.objectContaining( {
-					author: expect.objectContaining( { id: STUDIO_AGENT.id } ),
-					inReplyTo: 'both',
+				attribution: expect.objectContaining( {
+					author: expect.objectContaining( { id: editor.id } ),
 				} ),
 			} )
 		);
+		expect( seen.at( -1 )?.at( -1 ) ).toBe( STUDIO_AGENT.id );
+		expect(
+			emit.mock.calls.some(
+				( [ update ] ) =>
+					update.event.type === 'message' && update.event.message.message?.author?.id === editor.id
+			)
+		).toBe( true );
 	} finally {
 		unregister();
 	}

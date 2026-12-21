@@ -30,5 +30,3 @@ export {
 export { ConnectError, NotConnectedError, RemoteSiteError } from './errors';
 export { getSecretFields } from './secret';
 export type * from './types';
-export * from './chat-agents';
-export { wpcomChatAgent, siteAgentSelection } from './wpcom-chat-agent';

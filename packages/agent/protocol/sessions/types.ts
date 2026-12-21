@@ -1,4 +1,4 @@
-import type { ChatMember } from './chat-members';
+import type { ChatMember } from '../chat-agents';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type { StudioMessageEntry } from './entry-types';
 

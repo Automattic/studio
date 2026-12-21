@@ -1,4 +1,4 @@
-import type { ChatMention } from '@studio/agent/protocol/sessions/chat-members';
+import type { ChatMention } from '@studio/agent/protocol/chat-agents';
 import { createAgentRunManager } from '@studio/agent/node/run-manager';
 import { getTracksOriginEnv } from 'src/modules/cli/lib/execute-command';
 import { getBundledNodeBinaryPath, getCliPath } from 'src/storage/paths';

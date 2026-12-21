@@ -15,17 +15,15 @@ const corsSafeFetch: typeof fetch = ( input, init ) => {
 	return fetch( input, { ...init, headers } );
 };
 
-export function createStreamFn( ai: AiConnection, attributeAuthors = false ): StreamFn {
+export function createStreamFn( ai: AiConnection ): StreamFn {
 	// A connection with its own stream, as a site's agent over A2A has, sends its turns itself.
 	if ( ai.stream ) {
 		const stream = ai.stream;
-		return attributeAuthors
-			? ( model, context, options ) => stream( model, attributeTranscript( context ), options )
-			: stream;
+		return ( model, context, options ) => stream( model, attributeTranscript( context ), options );
 	}
 	const stream = createConnectionStream( ai );
 	return ( model, context, options ) =>
-		stream( model, attributeAuthors ? attributeTranscript( context ) : context, {
+		stream( model, attributeTranscript( context ), {
 			...options,
 			apiKey: ai.apiKey,
 			// Google's SDK refuses a custom fetch, and sends no telemetry headers.

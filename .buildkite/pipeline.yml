@@ -295,6 +295,7 @@ steps:
           - bash
           - zsh
           - gateway
+          - one-session
           - no-tools
           - linked-core
 

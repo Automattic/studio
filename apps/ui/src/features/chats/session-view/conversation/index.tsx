@@ -98,7 +98,11 @@ function AdminLinkArtifact( { widget }: { widget: StudioChatArtifactWidgetDraft 
 		<div className={ styles.adminLinkArtifact }>
 			<span>{ isStaff ? __( 'The staff admin is ready.' ) : __( 'wp-admin is ready.' ) }</span>
 			<Button onClick={ () => preview?.navigate( String( widget.widgetProps.path ) ) }>
-				{ isStaff ? <UserRoundIcon /> : <WordPressIcon /> }
+				{ isStaff ? (
+					<UserRoundIcon data-icon="inline-start" />
+				) : (
+					<WordPressIcon data-icon="inline-start" />
+				) }
 				{ isStaff ? __( 'Open staff admin' ) : __( 'Open wp-admin' ) }
 			</Button>
 		</div>

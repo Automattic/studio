@@ -61,7 +61,6 @@ import {
 } from '@/data/queries/use-sites';
 import { pinnedModelEffort, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
-import { useSiteSelectionTime } from '@/data/use-open-site';
 import { SessionUIProvider, useOptionalSessionPreviewUI } from '@/data/use-session-ui';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import {
@@ -161,10 +160,10 @@ function SessionViewContent( {
 	const siteAgent = sessionId ? recordedSiteAgent : resolveDraftSiteAgent( agents, draft );
 	const canChooseAgent = ! sessionId && ! draft.sessionId;
 	const changeSiteModel =
-		sessionId && siteAgent && connector.setSessionSiteAgentModel
+		sessionId && siteAgent
 			? async ( model: string ) => {
 					try {
-						await connector.setSessionSiteAgentModel?.( sessionId, model );
+						await connector.setSessionSiteAgentModel( sessionId, model );
 						await queryClient.invalidateQueries( {
 							queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ],
 						} );
@@ -346,14 +345,14 @@ function SessionViewContent( {
 		() =>
 			watchComposerTextQuote( ( text, reply ) => {
 				if ( reply ) {
-					if ( reply.sessionId !== sessionId || ! connector.capabilities.messageReplies ) return;
+					if ( reply.sessionId !== sessionId ) return;
 					setArmedFreeFormQuestion( null );
 					composerRef.current?.setReply( reply );
 					return;
 				}
 				composerRef.current?.appendDraft( formatComposerTextQuote( text ) );
 			} ),
-		[ sessionId, connector ]
+		[ sessionId ]
 	);
 	const chooseFreeFormAnswer = useCallback(
 		( question: string ) => {
@@ -458,7 +457,6 @@ function SessionViewContent( {
 		! isSiteStopping && ( isSiteStarting || ( !! ownerSite && revealingSiteId === ownerSite.id ) );
 	const showStoppedPreview =
 		!! ownerSite && ( ! ownerSite.running || isSiteStopping ) && ! isSiteStarting;
-	const selectionTime = useSiteSelectionTime( ownerSite?.id );
 	const isSiteBusy = useIsSiteBusy( ownerSite );
 	const canAutoStart = !! ownerSite && effectiveEnvironment === 'local';
 	const { mutate: setThinking } = useSetSessionThinking( sessionId ?? '' );
@@ -622,10 +620,9 @@ function SessionViewContent( {
 			if ( ! note || ! hasAnnotationContent( note ) ) return;
 			try {
 				const { prompt, options } = annotationSubmission( '', [], [ note ], image );
-				const reply =
-					image.entryId && connector.capabilities.messageReplies
-						? { sessionId, entryId: image.entryId, excerpt: __( 'Sent an image' ) }
-						: undefined;
+				const reply = image.entryId
+					? { sessionId, entryId: image.entryId, excerpt: __( 'Sent an image' ) }
+					: undefined;
 				return sendWithAutoStart( prompt, { ...options, reply } )
 					.then( () => removeAnnotations( scope, [ note.id ] ) )
 					.catch( () => undefined );
@@ -635,7 +632,7 @@ function SessionViewContent( {
 				} );
 			}
 		} );
-	}, [ gallery, sessionId, sendWithAutoStart, connector.capabilities.messageReplies ] );
+	}, [ gallery, sessionId, sendWithAutoStart ] );
 
 	// Notes sent from the preview land in the composer, then go out with its
 	// draft, or alone when they were sent directly. Direct sends join the queue
@@ -663,24 +660,6 @@ function SessionViewContent( {
 			}
 		} );
 	}, [ annotationSiteId, composerBusy, isChatReady, sendMessage ] );
-
-	// Fade the composer and prompts in only right after the entitlement check
-	// resolves; ordinary session loads and switches render instantly. The
-	// render-time latch has the class on from the first post-resolve frame;
-	// the timeout retires it so later remounts don't animate.
-	const [ sawQuotaLoading, setSawQuotaLoading ] = useState( false );
-	if ( isQuotaLoading && ! sawQuotaLoading ) {
-		setSawQuotaLoading( true );
-	}
-	const fadeAfterQuotaCheck = sawQuotaLoading && ! isQuotaLoading;
-	useEffect( () => {
-		if ( ! fadeAfterQuotaCheck ) {
-			return;
-		}
-		// Outlives the 180ms fade so a mid-animation re-render can't strip it.
-		const id = setTimeout( () => setSawQuotaLoading( false ), 300 );
-		return () => clearTimeout( id );
-	}, [ fadeAfterQuotaCheck ] );
 
 	// The open session can vanish out from under this view — most commonly when
 	// its site is deleted, which removes the transcript from disk. Bounce to the
@@ -781,14 +760,7 @@ function SessionViewContent( {
 				)
 			}
 			composer={
-				<div
-					inert={ !! incoming }
-					className={ clsx(
-						styles.column,
-						styles.composerColumn,
-						! showEmpty && fadeAfterQuotaCheck && styles.fadeInQuick
-					) }
-				>
+				<div inert={ !! incoming } className={ clsx( styles.column, styles.composerColumn ) }>
 					{ gallery ? createPortal( activity, gallery.node ) : activity }
 					<Composer
 						ref={ composerRef }
@@ -943,7 +915,6 @@ function SessionViewContent( {
 							showDots={ ! panelVisible }
 							active={ siteLoading && ! panelVisible }
 							showLogo={ siteLoading && ! panelVisible }
-							selectionTime={ ownerSite?.running ? undefined : selectionTime }
 						/>
 						{ showStoppedPreview ? <StoppedSitePreview site={ ownerSite } /> : null }
 					</div>
@@ -973,9 +944,7 @@ function SessionViewContent( {
 						queuedPrompts={ queuedPrompts }
 						pendingSteers={ pendingSteers }
 						sendingPrompt={ sendingPrompt }
-						onQuestionReply={
-							connector.capabilities.messageReplies && isChatReady ? replyToQuestion : undefined
-						}
+						onQuestionReply={ isChatReady ? replyToQuestion : undefined }
 						branchTitle={ branchSource?.title || branchSource?.firstPrompt }
 						onOpenChat={ switchSession }
 						onStartChat={ startOfferedChat }
@@ -1006,7 +975,7 @@ function SessionViewContent( {
 								: undefined
 						}
 						onOpenReply={ openMessage }
-						onReply={ connector.capabilities.messageReplies ? replyToMessage : undefined }
+						onReply={ replyToMessage }
 					/>
 				) : null }
 			</div>

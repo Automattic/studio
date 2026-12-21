@@ -83,7 +83,6 @@ const connector = createInMemoryConnector(
 		],
 	},
 	{
-		capabilities: { messageReplies: true },
 		readLocalMediaFile: async ( path ) => {
 			const img = new Image();
 			img.src = 'data:image/svg+xml,' + encodeURIComponent( sampleImage( path ) );
@@ -110,32 +109,30 @@ const connector = createInMemoryConnector(
 				code: 0,
 			} );
 		},
-		steerAgentRun: params.has( 'legacy' )
-			? undefined
-			: async ( runId, id, payload ) => {
-					await new Promise( ( resolve ) => setTimeout( resolve, 1500 ) );
-					if ( runId !== activeRun ) return false;
-					const prompt = {
-						source: 'steer' as const,
-						text: payload.displayMessage ?? payload.prompt,
-						inputId: id,
-						reply: payload.reply,
-						attachments: buildChatAttachmentSummaries( payload.images, payload.files ),
-						visualAnnotations: payload.visualAnnotations,
-					};
-					appendEntries( {
-						...atNow( promptEntry( prompt.text ) ),
-						data: prompt,
-					} as SessionEntry );
-					emit( runId, {
-						type: 'steer.result',
-						timestamp: new Date().toISOString(),
-						id,
-						delivered: true,
-						prompt,
-					} );
-					return true;
-			  },
+		steerAgentRun: async ( runId, id, payload ) => {
+			await new Promise( ( resolve ) => setTimeout( resolve, 1500 ) );
+			if ( runId !== activeRun ) return false;
+			const prompt = {
+				source: 'steer' as const,
+				text: payload.displayMessage ?? payload.prompt,
+				inputId: id,
+				reply: payload.reply,
+				attachments: buildChatAttachmentSummaries( payload.images, payload.files ),
+				visualAnnotations: payload.visualAnnotations,
+			};
+			appendEntries( {
+				...atNow( promptEntry( prompt.text ) ),
+				data: prompt,
+			} as SessionEntry );
+			emit( runId, {
+				type: 'steer.result',
+				timestamp: new Date().toISOString(),
+				id,
+				delivered: true,
+				prompt,
+			} );
+			return true;
+		},
 		continueSession: async ( _sessionId, prompt, options ) => {
 			if ( params.has( 'error' ) )
 				throw new Error( 'The connection was interrupted. Your message is still queued.' );

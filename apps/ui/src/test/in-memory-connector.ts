@@ -11,6 +11,7 @@ import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
 import {
 	applySidebarSiteOrder,
+	applySidebarSiteNameChange,
 	applySidebarChatOrder,
 	withSidebarSectionSorts,
 	applyWorkspaceSiteOrder,
@@ -150,9 +151,6 @@ export const TEST_USER: AuthUser = { id: 1, email: 'test@example.test', displayN
 const defaultPreferences = (): UserPreferences => ( {
 	pinnedModels: [],
 	sidebarSections: [],
-	sidebarLiveSections: [],
-	sidebarLiveGroupOrder: [],
-	sidebarLiveSiteOrder: [],
 	sidebarGroupOrder: [],
 	editor: 'vscode',
 	browser: null,
@@ -302,6 +300,8 @@ export function createInMemoryConnector(
 		updateSite: async ( site ) => updateSite( site.id, site ),
 		setSiteFrontendAdminBar: async ( siteId, hidden ) =>
 			updateSite( siteId, { hideFrontendAdminBar: hidden ?? undefined } ),
+		setSiteCheckpointsEnabled: async ( siteId, enabled ) =>
+			updateSite( siteId, { checkpointsEnabled: enabled ? undefined : false } ),
 		getCheckpoints: async ( siteId ) => state.checkpoints[ siteId ] ?? [],
 		createCheckpoint: async ( siteId, name ) => {
 			const checkpoint = makeCheckpoint( {
@@ -512,8 +512,8 @@ export function createInMemoryConnector(
 		} ),
 		setUserPreferences: async ( {
 			sidebarSectionChange,
-			sidebarLiveSectionChange,
 			sidebarPinToAdd,
+			sidebarSiteNameChange,
 			pinnedModelChange,
 			pinnedEffortChange,
 			...partial
@@ -544,23 +544,15 @@ export function createInMemoryConnector(
 					preferences.pinnedModelEfforts[ pinnedEffortChange.key ] = pinnedEffortChange.level;
 				else delete preferences.pinnedModelEfforts[ pinnedEffortChange.key ];
 			}
+			if ( sidebarSiteNameChange )
+				preferences.sidebarSiteNames = applySidebarSiteNameChange(
+					preferences.sidebarSiteNames,
+					sidebarSiteNameChange
+				);
 			if ( sidebarPinToAdd )
 				preferences.sidebarPins = [
 					...new Set( [ ...( state.preferences.sidebarPins ?? [] ), sidebarPinToAdd ] ),
 				];
-			if ( sidebarLiveSectionChange ) {
-				const result = applySidebarSectionChange(
-					preferences.sidebarLiveSections ?? [],
-					preferences.sidebarPins ?? [],
-					sidebarLiveSectionChange
-				);
-				state.preferences = {
-					...preferences,
-					sidebarLiveSections: result.sidebarSections,
-					sidebarPins: result.sidebarPins,
-				};
-				return;
-			}
 			const sections = preferences.sidebarSections ?? [];
 			const pins = preferences.sidebarPins ?? [];
 			if ( sidebarSectionChange?.type === 'reorderSite' ) {
@@ -731,7 +723,6 @@ export function createInMemoryConnector(
 		...overrides,
 		capabilities: {
 			nativeFolderPicker: true,
-			sessionConfirmations: true,
 			chatMentions: true,
 			annotatePreview: true,
 			studioLogs: true,
@@ -740,13 +731,9 @@ export function createInMemoryConnector(
 			interactiveTour: true,
 			sidebarSiteReorder: true,
 			sidebarSiteInsert: true,
-			sidebarSectionSort: true,
-			sidebarSiteOrder: true,
 			siteActivation: true,
 			globalSkills: true,
-			skillEditing: true,
 			checkpoints: true,
-			remoteChats: true,
 			staticSiteImport: true,
 			...overrides.capabilities,
 		},

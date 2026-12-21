@@ -113,9 +113,9 @@ export function useSaveUserPreferences( mutationKey?: MutationKey ) {
 				'studioCliInstalled' in partial ||
 				'hideFrontendAdminBar' in partial ||
 				'sidebarSectionChange' in partial ||
-				'sidebarLiveSectionChange' in partial ||
 				'pinnedModelChange' in partial ||
 				'pinnedEffortChange' in partial ||
+				'sidebarSiteNameChange' in partial ||
 				'sidebarPinToAdd' in partial
 			) {
 				return undefined;
@@ -162,9 +162,9 @@ export function useSaveUserPreferences( mutationKey?: MutationKey ) {
 			if (
 				'hideFrontendAdminBar' in partial ||
 				'sidebarSectionChange' in partial ||
-				'sidebarLiveSectionChange' in partial ||
 				'pinnedModelChange' in partial ||
 				'pinnedEffortChange' in partial ||
+				'sidebarSiteNameChange' in partial ||
 				'sidebarPinToAdd' in partial
 			) {
 				return queryClient.invalidateQueries( { queryKey: USER_PREFERENCES_QUERY_KEY } );

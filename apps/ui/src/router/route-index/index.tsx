@@ -48,7 +48,7 @@ async function openLastVisited( {
 	const lastVisited = readLastVisited();
 	const { queryClient, connector } = context;
 	const liveSite =
-		connector.capabilities.remoteChats && lastVisited.siteId && isLiveSiteId( lastVisited.siteId )
+		lastVisited.siteId && isLiveSiteId( lastVisited.siteId )
 			? await fetchLiveSite( queryClient, connector, lastVisited.siteId )
 			: undefined;
 

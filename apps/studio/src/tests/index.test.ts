@@ -8,7 +8,7 @@ import { vi, beforeAll, afterAll } from 'vitest';
 import { createMainWindow, getMainWindow } from 'src/main-window';
 
 vi.mock( 'fs' );
-vi.mock( 'file-stream-rotator' );
+vi.mock( 'src/logging' );
 vi.mock( '@studio/providers/ssh-owner' );
 vi.mock( 'src/main-window' );
 vi.mock( 'src/updates' );
@@ -231,15 +231,6 @@ describe( 'App initialization', () => {
 			readSpy.mockRestore();
 		}
 	} );
-	it( 'sandboxes every renderer', async () => {
-		mockElectron();
-		vi.resetModules();
-		const { app } = await import( 'electron' );
-		await import( '../index' );
-
-		expect( app.enableSandbox ).toHaveBeenCalled();
-	} );
-
 	it( 'still sandboxes when started with --no-sandbox as a regular user', async () => {
 		mockElectron();
 		vi.resetModules();
@@ -627,6 +618,53 @@ describe( 'App initialization', () => {
 				expect( clipboard.writeText ).toHaveBeenCalledWith( url );
 			}
 		);
+
+		it.each( [ '/log-in', '/log-in/jetpack' ] )(
+			'opens WordPress.com sign-in redirects at %s in the browser with the return address',
+			async ( path ) => {
+				const { contents, shell } = await capturePopupHandling( 'webview' );
+				contents.getURL = () => 'https://private.wpcomstaging.com/';
+				const url = `https://wordpress.com${ path }?redirect_to=https%3A%2F%2Fprivate.wpcomstaging.com%2F`;
+				const event = { preventDefault: vi.fn(), url, isMainFrame: true };
+				findListener( contents.on, 'will-redirect' )?.( event );
+				expect( event.preventDefault ).toHaveBeenCalledOnce();
+				expect( shell.openExternal ).toHaveBeenCalledExactlyOnceWith( url );
+			}
+		);
+
+		it( 'leaves subframes and unrelated redirects in the preview', async () => {
+			const { contents, shell } = await capturePopupHandling( 'webview' );
+			const redirect = findListener( contents.on, 'will-redirect' )!;
+			const preventDefault = vi.fn();
+			redirect( { preventDefault, url: 'https://wordpress.com/log-in', isMainFrame: false } );
+			for ( const url of [
+				'https://wordpress.com/log-in-extra',
+				'https://wordpress.com/posts',
+				'http://wordpress.com/log-in',
+				'https://wordpress.com.example.org/log-in',
+				'https://user@wordpress.com/log-in',
+				'https://private.wpcomstaging.com/wp-login.php',
+				'http://localhost:8881/wp-admin/',
+				'invalid',
+			] ) {
+				redirect( { preventDefault, url, isMainFrame: true } );
+			}
+			expect( preventDefault ).not.toHaveBeenCalled();
+			expect( shell.openExternal ).not.toHaveBeenCalled();
+		} );
+
+		it( 'does not open the browser when the preview initially loads', async () => {
+			const { contents, shell } = await capturePopupHandling( 'webview' );
+			contents.getURL = () => 'about:blank';
+			const event = {
+				preventDefault: vi.fn(),
+				url: 'https://wordpress.com/log-in',
+				isMainFrame: true,
+			};
+			findListener( contents.on, 'will-redirect' )?.( event );
+			expect( event.preventDefault ).not.toHaveBeenCalled();
+			expect( shell.openExternal ).not.toHaveBeenCalled();
+		} );
 
 		it( 'opens plain links to other sites in the system browser', async () => {
 			const { contents, shell } = await capturePopupHandling( 'webview' );

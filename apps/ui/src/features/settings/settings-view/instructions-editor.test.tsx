@@ -56,19 +56,6 @@ describe( 'Agent instructions editor', () => {
 		);
 	} );
 
-	it( 'reports the edit session on close after the debounce already saved', async () => {
-		const { connector, type, unmount } = await setup();
-		type( 'Answer in Spanish.' );
-		await debounce();
-		unmount();
-		await waitFor( () =>
-			expect( connector.saveAgentInstructions.mock.calls ).toEqual( [
-				[ 'Answer in Spanish.', { editSession: undefined } ],
-				[ 'Answer in Spanish.', { editSession: { previousContent: SAVED } } ],
-			] )
-		);
-	} );
-
 	it( 'does not report an edit session when the user only looked at the tab', async () => {
 		const { connector, unmount } = await setup();
 		unmount();

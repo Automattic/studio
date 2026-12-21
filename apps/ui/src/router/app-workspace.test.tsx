@@ -277,8 +277,6 @@ describe( 'Studio workspace', () => {
 					loopbackSignIn: true,
 					localMachine: true,
 					globalSkills: true,
-					skillEditing: true,
-					remoteChats: true,
 				},
 			},
 		} );
@@ -416,6 +414,26 @@ describe( 'Studio workspace', () => {
 		}
 	);
 
+	it( 'resumes an unfinished file attachment only in its original draft after navigation', async () => {
+		const { connector, history } = setup( {
+			signedIn: true,
+			sites: [ site(), site( { id: 'two', name: 'Other site' } ) ],
+		} );
+		connector.getFilePath.mockReturnValueOnce( new Promise( () => {} ) );
+		await findComposer();
+		fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
+			target: { files: [ new File( [ 'notes' ], 'draft.txt', { type: 'text/plain' } ) ] },
+		} );
+		await screen.findByRole( 'button', { name: 'Cancel attaching draft.txt' } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Other site' } ) );
+		await waitFor( () =>
+			expect( composer() ).toHaveAttribute( 'aria-placeholder', 'Work with Other site' )
+		);
+		expect( screen.queryByText( 'draft.txt' ) ).not.toBeInTheDocument();
+		await act( () => history.back() );
+		expect( await screen.findByRole( 'button', { name: 'Preview draft.txt' } ) ).toBeVisible();
+	} );
+
 	it( 'preserves each site’s text and attachments without listing unsent chats', async () => {
 		const { connector } = setup( {
 			signedIn: true,
@@ -542,18 +560,6 @@ describe( 'Studio workspace', () => {
 		expect(
 			await screen.findByRole( 'option', { name: 'Changes: Approve for me' } )
 		).toBeVisible();
-	} );
-
-	it( 'hides the chat confirmation command when the server does not support overrides', async () => {
-		setup( {
-			signedIn: true,
-			path: '/sites/one/new',
-			overrides: { capabilities: { sessionConfirmations: false } as Connector[ 'capabilities' ] },
-		} );
-		await findComposer();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-		await screen.findByRole( 'option', { name: 'Add files' } );
-		expect( screen.queryByRole( 'option', { name: /^Changes: / } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'centers notices only while chat is the sole workspace pane', async () => {
@@ -846,7 +852,6 @@ describe( 'Studio workspace', () => {
 				...remote.overrides,
 				capabilities: {
 					localMachine: false,
-					remoteChats: true,
 				} as Connector[ 'capabilities' ],
 			},
 		} );
@@ -1056,6 +1061,7 @@ describe( 'Studio workspace', () => {
 			'Copy link',
 			expect.stringMatching( /^Pin/ ),
 			'Move to',
+			expect.stringMatching( /^Rename/ ),
 			'Hide from sidebar',
 		];
 
@@ -1644,6 +1650,31 @@ describe( 'Studio workspace', () => {
 			expect( composerText( input ) ).toBe( 'Keep my draft' );
 			expect( connector.startSite ).not.toHaveBeenCalled();
 			expect( connector.createSession ).not.toHaveBeenCalled();
+		}
+	);
+
+	it.each( [ 'slash', 'palette' ] )(
+		'shows and hides the panel instantly through %s without changing preferences',
+		async ( source ) => {
+			const { connector } = setup( {
+				path: '/sites/one/new',
+				sites: [ site( { running: true } ) ],
+			} );
+			await findLayoutControl( 'split' );
+			for ( const layout of [ 'chat', 'split' ] as const ) {
+				if ( source === 'palette' ) {
+					await paletteCommand( 'Toggle panel' );
+				} else {
+					setComposerText( await findComposer(), 'Keep this draft /panel' );
+					fireEvent.click( await screen.findByRole( 'option', { name: 'Toggle panel' } ) );
+				}
+				await findLayoutControl( layout );
+				if ( source === 'slash' ) {
+					expect( composerText( composer() ) ).toBe( 'Keep this draft ' );
+				}
+			}
+			expect( connector.continueSession ).not.toHaveBeenCalled();
+			expect( connector.setUserPreferences ).not.toHaveBeenCalled();
 		}
 	);
 
@@ -2240,8 +2271,6 @@ describe( 'Studio workspace', () => {
 					loopbackSignIn: true,
 					localMachine: true,
 					globalSkills: true,
-					skillEditing: true,
-					remoteChats: true,
 				},
 			},
 		} );

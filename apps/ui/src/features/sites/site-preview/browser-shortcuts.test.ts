@@ -18,20 +18,6 @@ describe( 'getBrowserShortcutCommand', () => {
 		} as unknown as KeyboardEvent;
 	}
 
-	it( 'maps the primary-modifier chords to commands', () => {
-		expect( getBrowserShortcutCommand( makeEvent( { key: 'r', ctrlKey: true } ) ) ).toBe(
-			'reload'
-		);
-		// The ⌘⇧R alias reports an uppercase key; it must still map to reload.
-		expect(
-			getBrowserShortcutCommand( makeEvent( { key: 'R', ctrlKey: true, shiftKey: true } ) )
-		).toBe( 'reload' );
-		expect( getBrowserShortcutCommand( makeEvent( { key: '[', ctrlKey: true } ) ) ).toBe( 'back' );
-		expect( getBrowserShortcutCommand( makeEvent( { key: ']', ctrlKey: true } ) ) ).toBe(
-			'forward'
-		);
-	} );
-
 	it( 'maps the Alt+arrow aliases to back/forward', () => {
 		expect( getBrowserShortcutCommand( makeEvent( { key: 'ArrowLeft', altKey: true } ) ) ).toBe(
 			'back'

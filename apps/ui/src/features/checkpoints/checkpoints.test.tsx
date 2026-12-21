@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getVisibleToasts } from '@/data/app-messages';
 import {
 	createFakeConnector,
@@ -195,6 +195,68 @@ describe( 'Restore from a response', () => {
 		expect( await screen.findByText( 'No checkpoint was saved for this message.' ) ).toBeVisible();
 		expect( screen.queryByRole( 'button', MENU ) ).not.toBeInTheDocument();
 	} );
+
+	afterEach( () => vi.useRealTimers() );
+
+	const showSave = async ( first: boolean ) => {
+		vi.useFakeTimers( { shouldAdvanceTime: true } );
+		const { connector } = setup( {
+			sessions: [
+				{
+					summary: makeSession( { id: 'chat', ownerSiteId: SITE.id } ),
+					entries: [ prompt( 'Add a menu page' ) ],
+				},
+			],
+		} );
+		await screen.findByText( 'Add a menu page' );
+		const emit = ( saving: { siteId: string; first: boolean } | null ) =>
+			act( () =>
+				connector.emit( 'onAgentEvent', {
+					sessionId: 'chat',
+					runId: 'run',
+					event: { type: 'checkpoint.saving', timestamp: new Date().toISOString(), saving },
+				} )
+			);
+		act( () =>
+			connector.emit( 'onAgentEvent', {
+				sessionId: 'chat',
+				runId: 'run',
+				event: { type: 'run.started', timestamp: new Date().toISOString() },
+			} )
+		);
+		emit( { siteId: SITE.id, first } );
+		return { emit };
+	};
+
+	it( 'says why the turn waits once its checkpoint has saved for 10 seconds', async () => {
+		const { emit } = await showSave( false );
+		const slow =
+			'Saving a checkpoint of this site is taking a while. You can turn automatic checkpoints off for this site.';
+		await act( () => vi.advanceTimersByTimeAsync( 9_000 ) );
+		expect( screen.queryByText( slow ) ).not.toBeInTheDocument();
+
+		await act( () => vi.advanceTimersByTimeAsync( 1_000 ) );
+		expect( await screen.findByText( slow ) ).toBeVisible();
+		emit( null );
+		await waitFor( () => expect( screen.queryByText( slow ) ).not.toBeInTheDocument() );
+	} );
+
+	it( 'explains a slow first checkpoint and links to the site’s checkpoint setting', async () => {
+		await showSave( true );
+		await act( () => vi.advanceTimersByTimeAsync( 10_000 ) );
+
+		expect(
+			await screen.findByText(
+				'Saving the first checkpoint of this site. The first one takes a while; later ones only save what changed.'
+			)
+		).toBeVisible();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Checkpoint settings' } ) );
+		const panel = await screen.findByRole( 'tabpanel', { name: 'Checkpoints' } );
+		const toggle = await within( panel ).findByRole( 'switch', {
+			name: 'Save checkpoints automatically',
+		} );
+		await waitFor( () => expect( toggle ).toHaveFocus() );
+	} );
 } );
 
 describe( 'a site’s Checkpoints settings', () => {
@@ -369,46 +431,36 @@ it( 'opens checkpoint history for the site whose sidebar menu was used', async (
 	expect( await within( settings ).findByText( 'Before changing themes' ) ).toBeVisible();
 } );
 
-it( 'shares the automatic checkpoint preference between site and app settings', async () => {
+it( 'turns automatic checkpoints off for one site, under the app setting', async () => {
 	const { connector } = setup( {}, { path: `/sites/${ SITE.id }?settings=site-checkpoints` } );
 	const label = 'Save checkpoints automatically';
 	const scope = await screen.findByRole( 'tablist', { name: 'Settings scope' } );
 	const sitePanel = await screen.findByRole( 'tabpanel', { name: 'Checkpoints' } );
 	const siteSwitch = await within( sitePanel ).findByRole( 'switch', { name: label } );
 	expect( siteSwitch ).toBeChecked();
-	expect( siteSwitch ).toHaveAccessibleDescription(
-		expect.stringContaining( 'Applies to all sites.' )
-	);
-	const setPreferences = connector.setUserPreferences.getMockImplementation()!;
-	let finishSaving!: () => void;
-	const saving = new Promise< void >( ( resolve ) => ( finishSaving = resolve ) );
-	connector.setUserPreferences.mockImplementationOnce( async ( ...args ) => {
-		await saving;
-		await setPreferences( ...args );
-	} );
+
 	fireEvent.click( siteSwitch );
 	await waitFor( () => expect( siteSwitch ).not.toBeChecked() );
+	expect( connector.setSiteCheckpointsEnabled ).toHaveBeenCalledWith( SITE.id, false );
+	expect( connector.setUserPreferences ).not.toHaveBeenCalled();
+	fireEvent.click( siteSwitch );
+	await waitFor( () => expect( siteSwitch ).toBeChecked() );
 
-	// Opening General may fetch preferences before the site panel's save finishes.
 	fireEvent.click( within( scope ).getByRole( 'tab', { name: 'App' } ) );
 	const general = await screen.findByRole( 'tabpanel', { name: 'General' } );
 	const appSwitch = await within( general ).findByRole( 'switch', { name: label } );
-	expect( appSwitch ).not.toBeChecked();
-	expect( appSwitch ).toHaveAttribute( 'aria-disabled', 'true' );
-	await act( async () => finishSaving() );
-	await waitFor( () => expect( appSwitch ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
-	await waitFor( () => expect( appSwitch ).not.toBeChecked() );
+	expect( appSwitch ).toBeChecked();
 	fireEvent.click( appSwitch );
+	await waitFor( () => expect( appSwitch ).not.toBeChecked() );
 
-	await waitFor( () =>
-		expect( connector.setUserPreferences ).toHaveBeenLastCalledWith(
-			{ checkpointsEnabled: true },
-			undefined
-		)
-	);
 	fireEvent.click( within( scope ).getByRole( 'tab', { name: 'Site' } ) );
 	const reopened = await screen.findByRole( 'tabpanel', { name: 'Checkpoints' } );
-	expect( await within( reopened ).findByRole( 'switch', { name: label } ) ).toBeChecked();
+	const disabledSwitch = await within( reopened ).findByRole( 'switch', { name: label } );
+	expect( disabledSwitch ).not.toBeChecked();
+	expect( disabledSwitch ).toHaveAttribute( 'aria-disabled', 'true' );
+	expect( disabledSwitch ).toHaveAccessibleDescription(
+		'Turned off for all sites in app settings.'
+	);
 } );
 
 it( 'opens the existing automatic checkpoints link before adding any sites', async () => {

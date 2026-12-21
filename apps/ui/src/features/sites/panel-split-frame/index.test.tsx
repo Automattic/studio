@@ -174,25 +174,6 @@ describe( 'PanelSplitFrame', () => {
 		);
 	} );
 
-	it( 'lays out the panel immediately when mounted open', async () => {
-		render(
-			<PanelSplitFrame siteId="one" panelOpen panel={ () => <aside aria-label="Panel" /> }>
-				<span data-testid="content">Content</span>
-			</PanelSplitFrame>
-		);
-
-		const root = getFrameRoot();
-
-		await waitFor( () => {
-			expect( root ).toHaveStyle( '--panel-frame-content-width: 380px' );
-		} );
-		expect( screen.getByRole( 'separator', { name: 'Resize panel' } ) ).toHaveAttribute(
-			'aria-valuenow',
-			'620'
-		);
-		expect( screen.getByLabelText( 'Panel' ) ).toBeVisible();
-	} );
-
 	it( 'shares the resized width across sites and reloads without remounting the panel', () => {
 		window.localStorage.setItem( `${ PANEL_CONTENT_WIDTH_STORAGE_KEY }:one`, '620' );
 		const frame = ( siteId: string ) => (

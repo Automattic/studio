@@ -114,6 +114,7 @@ describe( 'getDefaultPhpArgs', () => {
 			const args = [ getDefaultPhpArgs( '8.4', { workerIndex: 0 } ), getDefaultPhpArgs( '8.4' ) ];
 
 			expect( args.flat().join( ' ' ) ).not.toContain( 'opcache.file_cache' );
+			expect( args.flat().join( ' ' ) ).not.toContain( 'opcache.enable_cli' );
 		}
 	);
 

@@ -4,12 +4,12 @@ Install the WordPress Studio plugin in Cursor, and Cursor’s agent can create, 
 
 The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named `wordpress-studio`, and the WordPress Studio skills to Cursor. It carries its own WordPress Studio CLI, or downloads it the first time it starts, so you don’t need anything else. Cursor shows a plugin from its marketplace as WordPress Studio, and one installed another way as WordPress-Studio, after the folder it’s installed in.
 
-**Applies to:** the Cursor desktop app on macOS, Windows, or Linux. The steps match WordPress Studio 2.7.0, and the WordPress Studio app is optional. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
+**Applies to:** the Cursor desktop app on macOS, Windows, or Linux. The WordPress Studio app is optional. You don’t need a WordPress.com account for local sites. To work on WordPress.com sites, create previews, or publish, log in to WordPress.com when the agent asks.
 
 ## Before you start
 
 - Cursor, installed.
-- To install from Cursor’s marketplace or from the terminal, Node.js 22 or later on your `PATH`. The terminal steps also need Git. A plugin installed from the WordPress Studio app runs with the app’s own Node.js.
+- Node.js 22 or later on your `PATH`. The terminal steps also need Git.
 
 ## Install the plugin from Cursor’s marketplace
 
@@ -24,11 +24,11 @@ Cursor reviews each new version of a marketplace plugin, so this copy can be a r
 ## Install the plugin from WordPress Studio
 
 1.  In WordPress Studio, open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux).
-2.  Select **Agents**.
-3.  Next to **Cursor**, click **Add to Cursor**. WordPress Studio copies the plugin to `~/.cursor/plugins/local/WordPress-Studio` and opens the plugin’s page in Cursor.
-4.  Restart Cursor, or run **Developer: Reload Window** from the Command Palette.
+2.  Select **Agents**. If the **Cursor** row shows **Installed**, you already have the plugin.
+3.  Click **View plugin** next to **Cursor** to open [WordPress Studio in Cursor’s marketplace](https://cursor.com/marketplace/wordpress/wp-studio).
+4.  Add the plugin in Cursor, then [check that Cursor is connected](#check-that-cursor-is-connected).
 
-A plugin installed this way updates itself when WordPress Studio updates.
+Cursor manages marketplace updates. If an earlier version of WordPress Studio installed a local copy, WordPress Studio continues to update that copy.
 
 ## Install the plugin from the terminal
 
@@ -83,17 +83,17 @@ Replace Coffee Shop with the name of one of your sites.
 
 ## Troubleshooting
 
-### Why does the Agents page say Not installed next to Cursor?
+### Why does the Agents page still show View plugin?
 
-WordPress Studio didn’t find Cursor. On macOS, it looks for `Cursor.app`. On Windows, it looks in the Cursor folders under Program Files and your local programs folder. On Linux, it looks for `cursor` on your `PATH`. Install Cursor, then open the **Agents** page again, or install the plugin from the terminal.
+WordPress Studio can confirm local copies only. **View plugin** stays available after a marketplace installation. Check in Cursor that the plugin is installed and enabled for your project.
 
 ### Why doesn’t Cursor see WordPress Studio after I install the plugin?
 
-Cursor loads a local plugin when its window loads. Restart Cursor, or run **Developer: Reload Window**. Check that the plugin is in `~/.cursor/plugins/local/WordPress-Studio`, not in a folder with another name or behind a symbolic link.
+If you installed the plugin from the terminal, Cursor loads the local copy when its window loads. Restart Cursor, or run **Developer: Reload Window**. Check that the plugin is in `~/.cursor/plugins/local/WordPress-Studio`, not in a folder with another name or behind a symbolic link.
 
 ### Why does the WordPress Studio server fail to start?
 
-A plugin installed from Cursor’s marketplace or from the terminal runs with the Node.js on your `PATH`, which must be version 22 or later. Run `node --version` to check it. Update Node.js, or install the plugin from the WordPress Studio app, which uses the app’s own Node.js.
+A plugin installed from Cursor’s marketplace or from the terminal runs with the Node.js on your `PATH`, which must be version 22 or later. Run `node --version` to check it. If the version is older than 22, update Node.js and restart Cursor.
 
 ### Why doesn’t the server in my mcp.json start?
 

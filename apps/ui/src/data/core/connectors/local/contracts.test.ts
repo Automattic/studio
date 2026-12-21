@@ -28,45 +28,6 @@ describe( 'createLocalConnector server contracts', () => {
 		await expect( connector().deleteAllSnapshots() ).rejects.toThrow( 'Preview deletion failed' );
 	} );
 
-	it( 'remembers the AI provider through the shared settings endpoint', async () => {
-		fetchMock.mockResolvedValue(
-			new Response( JSON.stringify( { provider: 'anthropic', hasAnthropicApiKey: true } ) )
-		);
-		await expect( connector().setAiProvider( 'anthropic' ) ).resolves.toMatchObject( {
-			provider: 'anthropic',
-		} );
-		expect( fetchMock ).toHaveBeenCalledWith(
-			'http://localhost:8081/api/ai-settings/provider',
-			expect.objectContaining( {
-				method: 'PUT',
-				body: JSON.stringify( { provider: 'anthropic' } ),
-			} )
-		);
-	} );
-
-	it( 'saves and clears custom titles through the existing session metadata endpoint', async () => {
-		fetchMock.mockResolvedValue(
-			new Response( JSON.stringify( { id: 'chat-1', title: 'Homepage polish' } ) )
-		);
-		const local = connector();
-		await expect(
-			local.updateSessionMetadata( 'chat-1', { title: 'Homepage polish' } )
-		).resolves.toMatchObject( { title: 'Homepage polish' } );
-		expect( fetchMock ).toHaveBeenLastCalledWith(
-			'http://localhost:8081/api/sessions/chat-1',
-			expect.objectContaining( {
-				method: 'PATCH',
-				body: JSON.stringify( { title: 'Homepage polish' } ),
-			} )
-		);
-		fetchMock.mockResolvedValue( new Response( JSON.stringify( { id: 'chat-1' } ) ) );
-		await local.updateSessionMetadata( 'chat-1', { title: '' } );
-		expect( fetchMock ).toHaveBeenLastCalledWith(
-			'http://localhost:8081/api/sessions/chat-1',
-			expect.objectContaining( { method: 'PATCH', body: JSON.stringify( { title: '' } ) } )
-		);
-	} );
-
 	it( 'forwards reads, switches, opens and deletes of the skills for all sites to the local server', async () => {
 		fetchMock.mockImplementation( async ( input ) =>
 			String( input ).endsWith( '/api/global-skills' )
@@ -101,7 +62,6 @@ describe( 'createLocalConnector server contracts', () => {
 		);
 		const local = connector();
 		const draft = { name: 'Lookbook post', description: 'Lay out a post.', instructions: 'Steps.' };
-		expect( local.capabilities.skillEditing ).toBe( true );
 		await expect( local.createSkill( 'site one', draft ) ).resolves.toBe( 'lookbook-post' );
 		await expect( local.getSkill( 'site one', 'lookbook-post' ) ).resolves.toMatchObject( {
 			files: [ 'SKILL.md' ],
@@ -156,16 +116,6 @@ describe( 'createLocalConnector server contracts', () => {
 		expect( fetchMock ).not.toHaveBeenCalledWith(
 			'http://localhost:8081/api/auth/login',
 			expect.anything()
-		);
-	} );
-
-	it( 'creates a chat on a remote site through the local server', async () => {
-		fetchMock.mockResolvedValue( Response.json( { id: 'chat' } ) );
-		const remoteSite = { id: 'wpcom:42', name: 'Live', url: 'https://live.example' };
-		await connector().createSession( undefined, remoteSite );
-		expect( fetchMock ).toHaveBeenCalledWith(
-			'http://localhost:8081/api/sessions',
-			expect.objectContaining( { method: 'POST', body: JSON.stringify( { remoteSite } ) } )
 		);
 	} );
 } );

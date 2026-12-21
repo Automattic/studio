@@ -12,6 +12,7 @@ type SidebarPreferences = Partial<
 		| 'sidebarPinToAdd'
 		| 'sidebarGroupOrder'
 		| 'sidebarPins'
+		| 'sidebarSiteNameChange'
 		| 'sidebarChatOrder'
 		| 'sidebarPinnedSort'
 		| 'sidebarSiteSort'
@@ -60,12 +61,14 @@ export function useSidebarPreferences() {
 	};
 
 	return {
+		saveForForm: ( patch: SidebarPreferences ) => mutateAsync( patch ),
 		saveAsync,
 		moveSitesToSection: ( siteIds: string[], sectionId?: string ) =>
 			save( { sidebarSectionChange: { type: 'moveSites', siteIds, sectionId } } ),
 		pinSite: ( siteId: string ) => save( { sidebarPinToAdd: sitePinKey( siteId ) } ),
 		customSections: preferences?.sidebarSections,
 		groupOrder: preferences?.sidebarGroupOrder,
+		siteNames: preferences?.sidebarSiteNames,
 		siteOrder: preferences?.sidebarSiteOrder,
 		pins: preferences?.sidebarPins ?? NO_PINS,
 		chatOrder: preferences?.sidebarChatOrder ?? NO_ORDER,

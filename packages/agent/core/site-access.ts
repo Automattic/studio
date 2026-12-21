@@ -1,3 +1,4 @@
+import { toBase64 } from './bytes';
 import { resolve } from '@studio/agent/core/posix-path';
 import { platform } from '@studio/agent/core/platform';
 import type { HostSite, StudioAgentHost, WpCliOutput } from '@studio/agent/core/host';
@@ -16,6 +17,7 @@ export interface SiteAccess {
 	files: {
 		read( file: string ): Promise< Uint8Array >;
 		write( file: string, content: string | Uint8Array ): Promise< void >;
+		remove( file: string ): Promise< void >;
 		mkdir( folder: string ): Promise< void >;
 		// Undefined when nothing is there.
 		type( file: string ): Promise< 'file' | 'directory' | undefined >;
@@ -137,15 +139,20 @@ export async function openSiteOf(
 }
 
 // Runs WP-CLI and gives its output, or throws when it fails.
-export async function runSiteWpCli(
-	site: SiteAccess,
-	args: string[],
-	signal?: AbortSignal
-): Promise< string > {
-	const { exitCode, stdout, stderr } = await site.wpCli( args, signal );
+export async function runSiteWpCli( site: SiteAccess, args: string[] ): Promise< string > {
+	const { exitCode, stdout, stderr } = await site.wpCli( args );
 	if ( exitCode !== 0 ) {
 		const detail = ( stderr || stdout ).trim();
 		throw new Error( `WP-CLI exited with code ${ exitCode }${ detail ? `: ${ detail }` : '' }` );
 	}
 	return stdout;
+}
+
+// Runs `php` through WP-CLI with `data` decoded into `$data`.
+export function evalWithData( site: SiteAccess, php: string, data: unknown ): Promise< string > {
+	const encoded = toBase64( new TextEncoder().encode( JSON.stringify( data ) ) );
+	return runSiteWpCli( site, [
+		'eval',
+		`$data = json_decode( base64_decode( '${ encoded }' ), true );\n${ php }`,
+	] );
 }

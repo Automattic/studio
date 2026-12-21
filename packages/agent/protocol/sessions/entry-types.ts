@@ -12,6 +12,7 @@ import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visua
 export type StudioCustomEntryType =
 	| 'studio.site_selected'
 	| 'studio.tool_progress'
+	| 'studio.checkpoint_saving'
 	| 'studio.chat_artifact'
 	| 'studio.agent_question'
 	| 'studio.turn_closed'
@@ -35,12 +36,12 @@ export interface StudioSiteSelectedData {
 	wpcomSiteId?: number;
 }
 
-export interface StudioToolProgressData {
+interface StudioToolProgressData {
 	message: string;
 	toolCallId?: string;
 }
 
-export interface StudioAgentQuestionData {
+interface StudioAgentQuestionData {
 	question: string;
 	options: Array< { label: string; description: string; image?: string } >;
 	multiSelect?: boolean;
@@ -51,10 +52,11 @@ export interface StudioAgentQuestionData {
 	confirmation?: { details: string[] };
 }
 
-export type StudioTurnStatus = 'success' | 'error' | 'max_turns' | 'interrupted';
+type StudioTurnStatus = 'success' | 'error' | 'max_turns' | 'interrupted';
 
-export interface StudioTurnClosedData {
+interface StudioTurnClosedData {
 	status: StudioTurnStatus;
+	galleryImportFailed?: boolean;
 	// Raw error text for `status: 'error'` turns, so the transcript can
 	// render an in-flow failure marker after reload. Absent on older entries.
 	errorMessage?: string;
@@ -72,14 +74,14 @@ export interface StudioSessionContextData {
 // Lightweight attachment summaries persisted on a user-prompt entry so the
 // conversation transcript can render chips. Neither the image bytes nor the
 // file's disk path are persisted — only what the chip needs to display.
-export interface StudioChatImageAttachmentSummary extends StudioChatImageAttachment {
+interface StudioChatImageAttachmentSummary extends StudioChatImageAttachment {
 	kind: 'image';
 	// `data:` URL for rendering a thumbnail in the transcript. Persisted so the
 	// preview survives a session reload (the raw bytes are not kept elsewhere).
 	previewDataUrl?: string;
 }
 
-export interface StudioChatFileAttachmentSummary {
+interface StudioChatFileAttachmentSummary {
 	kind: 'file';
 	name: string;
 	mimeType?: string;
@@ -105,13 +107,16 @@ export interface StudioUserPromptData {
 	checkpointError?: string;
 }
 
-export interface StudioMessageEditedData {
+interface StudioMessageEditedData {
 	originalEntryId: string;
 }
 
 export interface StudioCustomEntryDataMap {
 	'studio.site_selected': StudioSiteSelectedData;
 	'studio.tool_progress': StudioToolProgressData;
+	// While the turn saves a checkpoint of this site, its first when `first`. Only in the UI's
+	// cache, never in a session file.
+	'studio.checkpoint_saving': { siteId: string; first: boolean };
 	'studio.chat_artifact': StudioChatArtifactData;
 	'studio.agent_question': StudioAgentQuestionData;
 	'studio.turn_closed': StudioTurnClosedData;
@@ -129,14 +134,6 @@ export type StudioCustomEntry< T extends StudioCustomEntryType = StudioCustomEnt
 > & {
 	customType: T;
 };
-
-export function isStudioCustomEntry( entry: SessionEntry ): entry is StudioCustomEntry {
-	return (
-		entry.type === 'custom' &&
-		typeof entry.customType === 'string' &&
-		entry.customType.startsWith( 'studio.' )
-	);
-}
 
 export function isStudioCustomEntryOfType< T extends StudioCustomEntryType >(
 	entry: SessionEntry,

@@ -14,7 +14,7 @@ import {
 	type VisualAnnotation,
 } from '@studio/agent/protocol/visual-annotations';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import type { PreviewAnnotation } from './store';
+import { isAnnotationCapture, type PreviewAnnotation } from './store';
 
 function truncateText( text: string, maxLength: number ): string {
 	if ( text.length <= maxLength ) {
@@ -67,6 +67,10 @@ export function annotationSubmission(
 		...attachments,
 		...notes.flatMap( ( note ) => note.images ),
 	] );
+	for ( const image of all.images ) {
+		if ( notes.some( ( note ) => isAnnotationCapture( note, image.id ) ) )
+			image.annotationCapture = true;
+	}
 	return buildAnnotationSubmission(
 		text,
 		all,

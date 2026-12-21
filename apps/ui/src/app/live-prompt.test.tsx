@@ -118,7 +118,7 @@ describe( 'Live preview links', () => {
 		const sites = await screen.findByRole( 'group', { name: 'Sites' } );
 		expect( within( sites ).getByText( 'Lather' ) ).toBeVisible();
 		expect(
-			screen.queryByRole( 'heading', { name: 'What will you build?' } )
+			screen.queryByRole( 'heading', { name: 'What will you make?' } )
 		).not.toBeInTheDocument();
 	} );
 
@@ -138,7 +138,7 @@ describe( 'Live preview links', () => {
 		const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
 		expect( composerText( input ) ).toBe( '' );
 		expect( screen.getByText( 'WordPress Studio' ) ).toBeVisible();
-		expect( screen.getByRole( 'heading', { name: 'What will you build?' } ) ).toBeVisible();
+		expect( screen.getByRole( 'heading', { name: 'What will you make?' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'complementary', { hidden: true } ) ).not.toBeInTheDocument();
 		expect(
 			screen.queryByRole( 'button', { name: /show sidebar|hide sidebar/i } )
@@ -365,7 +365,7 @@ describe( 'Live preview links', () => {
 		const connector = createFakeConnector(
 			{ user: TEST_USER },
 			{
-				capabilities: { localMachine: false, remoteChats: true },
+				capabilities: { localMachine: false },
 				createLiveSite: async () => 'wpcom:7',
 				listAccountSites: async ( provider ) =>
 					provider === 'wpcom'

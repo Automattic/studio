@@ -73,6 +73,7 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { refreshActiveSite } from 'cli/ai/active-site';
+import { saveTurnCheckpoint } from 'cli/ai/turn-checkpoint';
 import {
 	resolveAiConnection,
 	resolveSiteAgent,
@@ -86,7 +87,7 @@ import { type AiOutputAdapter, JsonAdapter } from 'cli/ai/output-adapter';
 import { replaySessionHistory } from 'cli/ai/sessions/replay';
 import { getActiveSlashCommands, type SlashCommandContext } from 'cli/ai/slash-commands';
 import { AiChatUI } from 'cli/ai/ui';
-import { hasAutomaticCheckpoints, saveCheckpoint } from 'cli/lib/checkpoints';
+import { hasAutomaticCheckpoints } from 'cli/lib/checkpoints';
 import { findSiteByFolder } from 'cli/lib/cli-config/sites';
 import { notifyTerminal } from 'cli/lib/notify';
 import { connectInTerminal, isProviderConnected } from 'cli/lib/providers';
@@ -690,20 +691,19 @@ export async function runCommand( options: {
 		let checkpoint: StudioUserPromptData[ 'checkpoint' ];
 		let checkpointError: string | undefined;
 		if ( siteData && ( await hasAutomaticCheckpoints( siteData ) ) ) {
-			try {
-				const saved = await saveCheckpoint( siteData, { kind: 'prompt', prompt: displayMessage } );
-				checkpoint = { siteId: siteData.id, id: saved.id };
-			} catch ( error ) {
-				checkpointError = getErrorMessage( error );
-				if ( ! isJsonMode ) {
-					ui.showInfo(
-						sprintf(
-							/* translators: %s: why the checkpoint couldn't be saved */
-							__( 'No checkpoint was saved for this prompt: %s' ),
-							checkpointError
-						)
-					);
-				}
+			( { checkpoint, error: checkpointError } = await saveTurnCheckpoint(
+				siteData,
+				displayMessage,
+				ui
+			) );
+			if ( checkpointError && ! isJsonMode ) {
+				ui.showInfo(
+					sprintf(
+						/* translators: %s: why the checkpoint couldn't be saved */
+						__( 'No checkpoint was saved for this prompt: %s' ),
+						checkpointError
+					)
+				);
 			}
 		}
 
@@ -720,7 +720,7 @@ export async function runCommand( options: {
 		const turnStartedAt = Date.now();
 		await recordChatTracksEvent( TRACKS_EVENTS.CODE_MESSAGE_SENT, () => ( {
 			...tracksProps,
-			// Raw prompt, before site context is prepended. Only ever a catalog name.
+			// Only ever a catalog name.
 			ability_name: resolveSkillFromPrompt( prompt ),
 			has_images: images.length > 0,
 			has_files: files.length > 0,
@@ -887,8 +887,10 @@ export async function runCommand( options: {
 			await consumeAgentTurnResult;
 		} finally {
 			ui.onSteer = null;
+			let galleryImportFailed = false;
 			try {
-				await photo?.finish( turnState.status === 'success' );
+				galleryImportFailed =
+					( await photo?.finish( turnState.status === 'success', site?.path ) ) === 'import-failed';
 			} catch ( error ) {
 				turnState.status = 'error';
 				turnState.failure = error;
@@ -899,6 +901,7 @@ export async function runCommand( options: {
 			await append( ( s ) =>
 				appendStudioEntry( s, 'studio.turn_closed', {
 					status: turnState.status,
+					...( galleryImportFailed && { galleryImportFailed } ),
 					...( turnState.status === 'error' && turnState.errorMessage
 						? { errorMessage: turnState.errorMessage }
 						: {} ),
@@ -953,7 +956,7 @@ export async function runCommand( options: {
 				options.initialReply
 			);
 			const jsonStatus = result.status === 'interrupted' ? 'error' : result.status;
-			( ui as JsonAdapter ).emitTurnCompleted( jsonStatus, result.sessionId, undefined, {
+			( ui as JsonAdapter ).emitTurnCompleted( jsonStatus, result.sessionId, {
 				turnId: result.turnId,
 				edits: result.edits,
 			} );

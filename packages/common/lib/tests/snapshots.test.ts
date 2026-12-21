@@ -57,7 +57,8 @@ describe( 'buildPreview', () => {
 			{ id: 7, name: '' },
 			content,
 			{ preview: { originId: 'local' } },
-			onStatus
+			onStatus,
+			undefined
 		);
 	} );
 } );

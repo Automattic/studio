@@ -1,11 +1,16 @@
 import {
 	AlertDialog,
 	Button,
+	Dialog,
+	DialogClose,
 	DialogContent,
 	DialogDescription,
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
+	Field,
+	FieldError,
+	Input,
 	Menu,
 	ToolbarButton,
 } from '@studio/ds';
@@ -14,20 +19,23 @@ import {
 	ExternalLinkIcon,
 	EyeOffIcon,
 	GlobeIcon,
+	PencilIcon,
 	TrashIcon,
 } from '@studio/ds/icons';
 import { getProvider } from '@studio/providers';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
-import { useRef, useState, type ReactNode } from 'react';
+import { displayShortcut } from '@wordpress/keycodes';
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { friendlyErrorMessage, knownErrorDescription, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { deleteLivePreview } from '@/data/live-preview';
 import { getLiveSiteDomain, updateSidebarSite } from '@/data/queries/use-live-sites';
 import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
 import { getEnvironmentLabel, getSiteType, siteIcons } from '@/data/site-environment';
 import { getRemoteSiteName } from '@/data/remote-site-name';
-import { sitePinKey, useSidebarPins } from '@/data/queries/use-sidebar-pins';
+import { sitePinKey, useSidebarPreferences, useSidebarPins } from '@/data/queries/use-sidebar-pins';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
@@ -58,7 +66,9 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 		remote.site.preview &&
 		( connector.capabilities.localMachine || connector.removeLiveSite );
 	const togglePinned = () => togglePin( sitePinKey( site.id ) );
-	const shortcuts = useItemShortcuts( { pin: togglePinned } );
+	const [ renaming, setRenaming ] = useState( false );
+	const rename = () => setRenaming( true );
+	const shortcuts = useItemShortcuts( { pin: togglePinned, rename } );
 	return {
 		site,
 		url,
@@ -76,6 +86,10 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 			? () => void connector.openExternalUrl( wpcomDashboardUrl )
 			: undefined,
 		togglePin: togglePinned,
+		rename,
+		renameDialog: renaming && (
+			<RenameLiveSiteDialog site={ site } onClose={ () => setRenaming( false ) } />
+		),
 		hide:
 			account && remote?.site.inSidebar && ! remote.site.preview
 				? () => setRemoving( 'remove' )
@@ -93,6 +107,89 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 	};
 }
 
+function RenameLiveSiteDialog( { site, onClose }: { site: SiteDetails; onClose: () => void } ) {
+	const { siteNames, saveForForm } = useSidebarPreferences();
+	const original = getRemoteSiteName( site.liveRemote?.site ?? site );
+	const [ name, setName ] = useState( siteNames?.[ site.id ] ?? original );
+	const [ saving, setSaving ] = useState( false );
+	const [ error, setError ] = useState( '' );
+	const errorId = useId();
+	const input = useRef< HTMLInputElement >( null );
+	const revision = useRef( 0 );
+	const failure = __( 'Couldn’t rename site' );
+	const dismiss = () => {
+		revision.current++;
+		onClose();
+	};
+	const save = async ( event: FormEvent< HTMLFormElement > ) => {
+		event.preventDefault();
+		if ( saving ) return;
+		const form = event.currentTarget;
+		const started = revision.current;
+		const stillOpen = () => form.isConnected && revision.current === started;
+		const trimmed = name.trim();
+		const sidebarSiteNameChange = {
+			siteId: site.id,
+			name: trimmed && trimmed !== original ? trimmed : null,
+		};
+		setError( '' );
+		setSaving( true );
+		try {
+			await saveForForm( { sidebarSiteNameChange } );
+			if ( stillOpen() ) dismiss();
+		} catch ( cause ) {
+			if ( stillOpen() ) setError( friendlyErrorMessage( cause, failure ) );
+			else {
+				const description = knownErrorDescription( cause );
+				toast.error( failure, description ? { description } : undefined );
+			}
+		} finally {
+			setSaving( false );
+		}
+	};
+	return (
+		<Dialog open onOpenChange={ ( open ) => ! open && dismiss() }>
+			<DialogContent layout="compact" initialFocus={ input }>
+				<form className={ styles.sectionForm } onSubmit={ save }>
+					<DialogHeader>
+						<DialogTitle>{ __( 'Rename site' ) }</DialogTitle>
+						<DialogDescription>
+							{ __(
+								'This name appears only in your sidebar. Clear it to use the site’s original name.'
+							) }
+						</DialogDescription>
+					</DialogHeader>
+					<Field>
+						<Input
+							ref={ input }
+							aria-label={ __( 'Site name' ) }
+							aria-invalid={ !! error || undefined }
+							aria-describedby={ error ? errorId : undefined }
+							placeholder={ original }
+							value={ name }
+							disabled={ saving }
+							onFocus={ ( event ) => event.target.select() }
+							onChange={ ( event ) => {
+								setName( event.target.value );
+								setError( '' );
+							} }
+						/>
+						{ error && <FieldError id={ errorId }>{ error }</FieldError> }
+					</Field>
+					<DialogFooter>
+						<DialogClose render={ <Button variant="outline" /> } disabled={ saving }>
+							{ __( 'Cancel' ) }
+						</DialogClose>
+						<Button variant="accent" type="submit" loadingMode="replace" loading={ saving }>
+							{ __( 'Save' ) }
+						</Button>
+					</DialogFooter>
+				</form>
+			</DialogContent>
+		</Dialog>
+	);
+}
+
 function RemoveLiveSiteDialog( {
 	remote,
 	deletes,
@@ -106,6 +203,7 @@ function RemoveLiveSiteDialog( {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	const cancel = useRef< HTMLButtonElement >( null );
+	const { saveAsync } = useSidebarPreferences();
 	const { provider, site } = remote;
 	const name = getRemoteSiteName( site );
 	const domain = getLiveSiteDomain( site );
@@ -120,7 +218,10 @@ function RemoveLiveSiteDialog( {
 		},
 		onSuccess: async () => {
 			if ( deletes ) {
-				await queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( provider ) } );
+				await Promise.all( [
+					saveAsync( { sidebarSiteNameChange: { siteId: deletes, name: null } } ),
+					queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( provider ) } ),
+				] );
 			} else {
 				await updateSidebarSite( queryClient, provider, site.id, false );
 			}
@@ -215,6 +316,11 @@ export function LiveSiteMenuItems( {
 			<Menu.Separator />
 			<SitePinMenuItem pinned={ actions.pinned } togglePin={ actions.togglePin } />
 			{ sectionMenu }
+			<Menu.Item onClick={ actions.rename }>
+				<PencilIcon />
+				{ __( 'Rename' ) }
+				<Menu.Shortcut>{ displayShortcut.primaryAlt( 'r' ) }</Menu.Shortcut>
+			</Menu.Item>
 			{ actions.hide && (
 				<Menu.Item onClick={ actions.hide }>
 					<EyeOffIcon />
@@ -273,6 +379,7 @@ export function LiveSiteMenu( { site }: { site: SiteDetails } ) {
 				</Menu.Popup>
 			</Menu.Root>
 			{ sectionDialog }
+			{ actions.renameDialog }
 			{ actions.removeDialog }
 		</>
 	);

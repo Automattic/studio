@@ -66,9 +66,11 @@ function ReferenceChip( {
 	reply?: ReplyReference;
 	onOpenReply?: ( reply: ReplyReference ) => void;
 } & Joined ) {
+	const imageReply = Boolean( reply && imageEntry( reply.entryId ) );
 	const content = (
 		<>
-			{ reply ? <ReplyIcon className={ styles.replyIcon } /> : <CodeIcon aria-hidden="true" /> }
+			{ ! reply && <CodeIcon aria-hidden="true" /> }
+			{ imageReply && <ReplyIcon className={ styles.replyIcon } /> }
 			{ preview ? (
 				<span className={ styles.replyPreview }>
 					<img src={ preview } alt="" loading="lazy" />
@@ -82,7 +84,7 @@ function ReferenceChip( {
 		<AttachmentChip
 			variant="outline"
 			className={ styles.referenceChip }
-			data-image-reply={ reply && imageEntry( reply.entryId ) ? true : undefined }
+			data-image-reply={ imageReply || undefined }
 			data-side="user"
 			font={ reply ? 'default' : 'mono' }
 			title={ reply ? undefined : label }

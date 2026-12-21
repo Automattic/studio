@@ -61,7 +61,6 @@ const defaultPreferences = (): UserPreferences => ( {
 	studioCliExternallyManaged: false,
 	pinnedModels: [],
 	sidebarSections: [],
-	sidebarLiveSections: [],
 	confirmChatArchive: true,
 	agentAutoMode: false,
 } );
@@ -144,12 +143,6 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			studioLogs: false,
 			loopbackSignIn: false,
 			globalSkills: true,
-			skillEditing: true,
-			remoteChats: true,
-			sessionConfirmations: true,
-			messageReplies: true,
-			sidebarSectionSort: true,
-			sidebarSiteOrder: true,
 		},
 
 		agenticRequiresAuth: true,
@@ -224,6 +217,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		deleteCheckpoint: local( 'deleteCheckpoint' ),
 		deleteAllCheckpoints: local( 'deleteAllCheckpoints' ),
 		getCheckpointStorage: async () => 0,
+		setSiteCheckpointsEnabled: async () => {},
 		getSiteThumbnail: async () => null,
 		captureAnnotationRegion: local( 'captureAnnotationRegion' ),
 		captureSitePreview: async () => null,

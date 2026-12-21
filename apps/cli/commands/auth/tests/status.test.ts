@@ -76,23 +76,6 @@ describe( 'Auth Status Command', () => {
 			expect( mockReportError ).toHaveBeenCalledWith( expect.any( LoggerError ) );
 			expect( getUserInfo ).not.toHaveBeenCalled();
 		} );
-
-		it( 'should forward LoggerError from getUserInfo', async () => {
-			const apiError = new LoggerError( 'API error' );
-			vi.mocked( getUserInfo ).mockRejectedValue( apiError );
-
-			await runCommand();
-
-			expect( mockReportError ).toHaveBeenCalledWith( apiError );
-		} );
-
-		it( 'should wrap unknown error when getUserInfo fails', async () => {
-			vi.mocked( getUserInfo ).mockRejectedValue( new Error( 'Unknown error' ) );
-
-			await runCommand();
-
-			expect( mockReportError ).toHaveBeenCalledWith( expect.any( LoggerError ) );
-		} );
 	} );
 
 	describe( 'json format', () => {

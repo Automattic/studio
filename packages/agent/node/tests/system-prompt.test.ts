@@ -18,6 +18,15 @@ const toolsFor = ( options: StudioToolsOptions ) =>
 	} ) );
 
 describe( 'buildSystemPrompt', () => {
+	// The WordPress.com AI proxy allow-lists this opening by fingerprint. Changing it needs the
+	// proxy updated and deployed first, or the proxy refuses every request from that build with 403.
+	it( 'opens with the identity sentences the WordPress.com AI proxy allow-lists', () => {
+		const opening =
+			'You are WordPress Studio Code, the AI agent built into WordPress Studio. Your name is "WordPress Studio Code". Studio is built by Automattic.';
+		expect( buildSystemPrompt().startsWith( opening ) ).toBe( true );
+		expect( buildSystemPrompt( { client: CLI_CLIENT } ).startsWith( opening ) ).toBe( true );
+	} );
+
 	it( 'routes site builds to the build-site skill in every runtime', () => {
 		for ( const prompt of [ buildSystemPrompt( {} ), buildSystemPrompt( { external: true } ) ] ) {
 			expect( prompt ).toContain( 'load the `build-site` skill first' );

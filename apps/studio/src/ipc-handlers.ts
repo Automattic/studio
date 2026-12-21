@@ -154,7 +154,7 @@ import {
 	type SiteEmail,
 	type SiteEmailSummary,
 } from '@studio/common/sites/site-email';
-import { readGlobalStyles, readThemeDetails } from '@studio/common/sites/site-identity';
+import { wpCliSiteStyles } from '@studio/common/sites/site-identity';
 import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
 import { readSiteSource, type SiteSourceFile } from '@studio/common/sites/site-source';
 import {
@@ -1195,18 +1195,13 @@ export async function getWpVersion( _event: IpcMainInvokeEvent, id: string ) {
 	return sitePath ? getWordPressVersion( sitePath ) : '-';
 }
 
-const activeThemeSlug = ( sitePath: string ) => async () =>
-	( await readThemeDetails( executeCliCommand, sitePath ).catch( () => undefined ) )?.slug;
-
 export async function getSiteDesign(
 	_event: IpcMainInvokeEvent,
 	id: string
 ): Promise< SiteDesign | null > {
 	const sitePath = await readSitePath( id );
 	return sitePath
-		? readSiteDesign( sitePath, activeThemeSlug( sitePath ), () =>
-				readGlobalStyles( executeCliCommand, sitePath )
-		  )
+		? readSiteDesign( sitePath, wpCliSiteStyles( executeCliCommand, sitePath ) )
 		: null;
 }
 
@@ -1217,7 +1212,11 @@ export async function fixSiteDesignDrift(
 ): Promise< SiteDesign | null > {
 	const sitePath = await readSitePath( id );
 	return sitePath
-		? fixSiteDesign( sitePath, activeThemeSlug( sitePath ), designFixesSchema.parse( fixes ) )
+		? fixSiteDesign(
+				sitePath,
+				wpCliSiteStyles( executeCliCommand, sitePath ),
+				designFixesSchema.parse( fixes )
+		  )
 		: null;
 }
 

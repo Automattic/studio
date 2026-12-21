@@ -34,7 +34,7 @@ const SPACING_NAMES: Record< string, string > = {
 	xl: 'Extra large',
 };
 
-const titleCase = ( key: string ) =>
+export const titleCase = ( key: string ) =>
 	key.replace( /[-_]+/g, ' ' ).replace( /\b\w/g, ( char ) => char.toUpperCase() );
 
 const slugify = ( name: string ) =>
@@ -424,11 +424,16 @@ export function designSheet( tokens: DesignTokens ): DesignSheet {
 }
 
 export interface DesignDrift {
-	/** `style-font` is the font a theme.json style (body, heading, button) uses. */
-	kind: 'color' | 'font-family' | 'font-size' | 'spacing' | 'style-font';
+	/**
+	 * `style-font` is the font a theme.json style (body, heading, button) uses, and
+	 * `style-color` a color it uses (background, text, button).
+	 */
+	kind: 'color' | 'font-family' | 'font-size' | 'spacing' | 'style-font' | 'style-color';
 	slug: string;
 	design: string;
 	theme?: string;
+	/** The site's value comes from the styles saved in the Site Editor, not theme.json. */
+	siteEditor?: boolean;
 }
 
 export interface DesignFix {
@@ -441,7 +446,7 @@ type Preset = { slug?: unknown; [ key: string ]: unknown };
 type Tree = Record< string, unknown >;
 
 const PRESET_LISTS: Record<
-	Exclude< DesignDrift[ 'kind' ], 'style-font' >,
+	Exclude< DesignDrift[ 'kind' ], 'style-font' | 'style-color' >,
 	[ string, string, string ]
 > = {
 	color: [ 'color', 'palette', 'color' ],
@@ -461,6 +466,95 @@ const STYLE_FONTS: Record< string, { path: string[]; styles: string[] } > = {
 	button: { path: [ 'elements', 'button', 'typography', 'fontFamily' ], styles: [ 'label' ] },
 };
 
+// Where each style's color lives in theme.json `styles`, and the DESIGN.md token
+// themeJsonFromDesign draws it from.
+const STYLE_COLORS: Record< string, { path: string[]; token: string[] } > = {
+	background: { path: [ 'color', 'background' ], token: [ 'colors', 'background' ] },
+	text: { path: [ 'color', 'text' ], token: [ 'colors', 'text' ] },
+	'button-background': {
+		path: [ 'elements', 'button', 'color', 'background' ],
+		token: [ 'components', 'button-primary', 'backgroundColor' ],
+	},
+	'button-text': {
+		path: [ 'elements', 'button', 'color', 'text' ],
+		token: [ 'components', 'button-primary', 'textColor' ],
+	},
+};
+
+const STYLE_PATHS = { 'style-font': STYLE_FONTS, 'style-color': STYLE_COLORS };
+
+function presetSlug( value: unknown, kind: 'color' | 'font-family' ): string | undefined {
+	return String( value ?? '' ).match(
+		new RegExp( `(?:var:preset\\|${ kind }\\||--wp--preset--${ kind }--)([\\w-]+)` )
+	)?.[ 1 ];
+}
+
+const sameValue = ( a: unknown, b: unknown ) =>
+	String( a ).replace( /\s+/g, '' ).toLowerCase() ===
+	String( b ).replace( /\s+/g, '' ).toLowerCase();
+
+const isStyleKind = ( kind: DesignDrift[ 'kind' ] ): kind is keyof typeof STYLE_PATHS =>
+	kind in STYLE_PATHS;
+
+// A style's color as a value: a palette reference resolves through the palette.
+function colorValue( value: unknown, palette: Preset[] ): string | undefined {
+	if ( typeof value !== 'string' ) {
+		return undefined;
+	}
+	const slug = presetSlug( value, 'color' );
+	const color = slug ? palette.find( ( preset ) => preset.slug === slug )?.color : value;
+	return typeof color === 'string' ? color : undefined;
+}
+
+/**
+ * The styles WordPress renders: theme.json with the styles saved in the Site Editor
+ * (its user global styles, as WordPress stores them) laid over it. A preset list
+ * saved for the theme replaces the theme's, and saved custom presets, such as
+ * Font Library fonts, come first, so they win over a theme preset of the same slug.
+ */
+function withSavedStyles( themeJson: ThemeJson, saved?: ThemeJson | null ): ThemeJson {
+	if ( ! saved ) {
+		return themeJson;
+	}
+	let settings = themeJson.settings as Tree | undefined;
+	for ( const [ group, list ] of Object.values( PRESET_LISTS ) ) {
+		const origins = getIn( saved.settings, [ group, list ] ) as Tree | undefined;
+		if ( Array.isArray( origins?.theme ) || Array.isArray( origins?.custom ) ) {
+			settings = setIn(
+				settings,
+				[ group, list ],
+				[
+					...( Array.isArray( origins?.custom ) ? origins.custom : [] ),
+					...( Array.isArray( origins?.theme )
+						? origins.theme
+						: presets( themeJson.settings, group, list ) ),
+				]
+			);
+		}
+	}
+	const styles = mergeTrees( themeJson.styles, saved.styles );
+	return { ...themeJson, ...( settings && { settings } ), ...( styles && { styles } ) };
+}
+
+function mergeTrees( base: unknown, over: unknown ): Tree | undefined {
+	const isTree = ( value: unknown ): value is Tree =>
+		typeof value === 'object' && value !== null && ! Array.isArray( value );
+	if ( ! isTree( over ) ) {
+		return isTree( base ) ? base : undefined;
+	}
+	if ( ! isTree( base ) ) {
+		return over;
+	}
+	return Object.fromEntries(
+		[ ...new Set( [ ...Object.keys( base ), ...Object.keys( over ) ] ) ].map( ( key ) => [
+			key,
+			isTree( base[ key ] ) && isTree( over[ key ] )
+				? mergeTrees( base[ key ], over[ key ] )
+				: over[ key ] ?? base[ key ],
+		] )
+	);
+}
+
 function presets( settings: unknown, group: string, list: string ): Preset[] {
 	const value = ( settings as Record< string, Tree > | undefined )?.[ group ]?.[ list ];
 	return Array.isArray( value ) ? value : [];
@@ -477,15 +571,31 @@ function setIn( tree: Tree | undefined, [ key, ...rest ]: string[], value: unkno
 	};
 }
 
+function unsetIn( tree: Tree | undefined, [ key, ...rest ]: string[] ): Tree | undefined {
+	if ( ! tree || ! ( key in tree ) ) {
+		return tree;
+	}
+	const { [ key ]: child, ...others } = tree;
+	const kept = rest.length ? unsetIn( child as Tree | undefined, rest ) : undefined;
+	return kept && Object.keys( kept ).length ? { ...others, [ key ]: kept } : others;
+}
+
 /**
  * Where a theme.json no longer matches the DESIGN.md it was generated from: every
  * palette color, font family, font size and spacing step that theme.json lacks
- * or sets to a different value, and every body, heading or button style that uses
- * another font. A theme.json that uses fewer than half of DESIGN.md's palette slugs
- * wasn't generated from it (e.g. the default theme before the design is built), so
- * it has no drift.
+ * or sets to a different value, every body, heading or button style that uses
+ * another font, and every background, text or button color that is neither the
+ * same palette slug nor the same value. A theme.json that uses fewer than half of
+ * DESIGN.md's palette slugs wasn't generated from it (e.g. the default theme
+ * before the design is built), so it has no drift. With `saved`, the Site Editor's
+ * styles, it compares the styles WordPress renders and marks the drifts they cause.
  */
-export function designDrift( tokens: DesignTokens, themeJson: ThemeJson ): DesignDrift[] {
+export function designDrift(
+	tokens: DesignTokens,
+	base: ThemeJson,
+	saved?: ThemeJson | null
+): DesignDrift[] {
+	const themeJson = withSavedStyles( base, saved );
 	const expected = themeJsonFromDesign( tokens, {} )?.themeJson;
 	const palette = presets( themeJson.settings, 'color', 'palette' );
 	const colors = presets( expected?.settings, 'color', 'palette' );
@@ -495,10 +605,6 @@ export function designDrift( tokens: DesignTokens, themeJson: ThemeJson ): Desig
 	if ( shared.length * 2 < colors.length ) {
 		return [];
 	}
-	const normalize = ( kind: DesignDrift[ 'kind' ], value: unknown ) =>
-		kind === 'font-family'
-			? fontFamilyName( value ).toLowerCase()
-			: String( value ).replace( /\s+/g, '' ).toLowerCase();
 	const presetDrift = ( Object.keys( PRESET_LISTS ) as Array< keyof typeof PRESET_LISTS > ).flatMap(
 		( kind ): DesignDrift[] => {
 			const [ group, list, field ] = PRESET_LISTS[ kind ];
@@ -512,7 +618,11 @@ export function designDrift( tokens: DesignTokens, themeJson: ThemeJson ): Desig
 						: kind === 'font-family'
 						? fontFamilyName( match[ field ] )
 						: String( match[ field ] );
-				return theme !== undefined && normalize( kind, design ) === normalize( kind, theme )
+				const same =
+					kind === 'font-family'
+						? fontFamilyName( design ).toLowerCase() === theme?.toLowerCase()
+						: sameValue( design, theme );
+				return theme !== undefined && same
 					? []
 					: [ { kind, slug: String( preset.slug ), design, theme } ];
 			} );
@@ -524,9 +634,7 @@ export function designDrift( tokens: DesignTokens, themeJson: ThemeJson ): Desig
 		...presets( expected?.settings, 'typography', 'fontFamilies' ),
 	];
 	const familyName = ( value: unknown ) => {
-		const slug = String( value ?? '' ).match(
-			/(?:var:preset\|font-family\||--wp--preset--font-family--)([\w-]+)/
-		)?.[ 1 ];
+		const slug = presetSlug( value, 'font-family' );
 		const family = slug
 			? families.find( ( candidate ) => candidate.slug === slug )?.fontFamily ?? slug
 			: value;
@@ -541,13 +649,80 @@ export function designDrift( tokens: DesignTokens, themeJson: ThemeJson ): Desig
 				: [ { kind: 'style-font', slug: style, design, theme } ];
 		}
 	);
-	return [ ...presetDrift, ...styleDrift ];
+	const colorDrift = Object.entries( STYLE_COLORS ).flatMap(
+		( [ style, { path } ] ): DesignDrift[] => {
+			const expectedColor = getIn( expected?.styles, path );
+			const actualColor = getIn( themeJson.styles, path );
+			const design = colorValue( expectedColor, colors );
+			const theme = colorValue( actualColor, palette );
+			const expectedSlug = presetSlug( expectedColor, 'color' );
+			const sameSlug =
+				expectedSlug !== undefined && expectedSlug === presetSlug( actualColor, 'color' );
+			return ! design || sameSlug || sameValue( design, theme )
+				? []
+				: [ { kind: 'style-color', slug: style, design, theme } ];
+		}
+	);
+	const savedInSiteEditor = ( { kind, slug }: DesignDrift ) => {
+		if ( isStyleKind( kind ) ) {
+			return getIn( saved?.styles, STYLE_PATHS[ kind ][ slug ].path ) !== undefined;
+		}
+		const [ group, list ] = PRESET_LISTS[ kind ];
+		return [ 'theme', 'custom' ].some( ( origin ) => {
+			const entries = getIn( saved?.settings, [ group, list, origin ] );
+			return Array.isArray( entries ) && entries.some( ( preset: Preset ) => preset.slug === slug );
+		} );
+	};
+	return [ ...presetDrift, ...styleDrift, ...colorDrift ].map( ( drift ) =>
+		savedInSiteEditor( drift ) ? { ...drift, siteEditor: true } : drift
+	);
+}
+
+/**
+ * Takes the Site Editor's say off each drift it causes, once `themeJson` holds the
+ * DESIGN.md values: a style it saved is removed, a theme preset it saved takes the
+ * one `themeJson` has under that slug, and a custom preset of that slug is removed.
+ */
+export function applyThemeJsonToSavedStyles(
+	saved: ThemeJson,
+	themeJson: ThemeJson,
+	drift: DesignDrift[]
+): ThemeJson {
+	let result: Tree = saved;
+	for ( const { kind, slug, siteEditor } of drift ) {
+		if ( ! siteEditor ) {
+			continue;
+		}
+		if ( isStyleKind( kind ) ) {
+			result = {
+				...result,
+				styles: unsetIn( result.styles as Tree | undefined, STYLE_PATHS[ kind ][ slug ].path ),
+			};
+			continue;
+		}
+		const [ group, list ] = PRESET_LISTS[ kind ];
+		const preset = presets( themeJson.settings, group, list ).find(
+			( entry ) => entry.slug === slug
+		);
+		const forOrigin = ( origin: string, entries: Preset[] ) =>
+			origin === 'theme' && preset
+				? entries.map( ( entry ) => ( entry.slug === slug ? preset : entry ) )
+				: entries.filter( ( entry ) => entry.slug !== slug );
+		for ( const origin of [ 'theme', 'custom' ] ) {
+			const path = [ 'settings', group, list, origin ];
+			const entries = getIn( result, path );
+			if ( Array.isArray( entries ) ) {
+				result = setIn( result, path, forOrigin( origin, entries ) );
+			}
+		}
+	}
+	return result;
 }
 
 /**
  * Writes the DESIGN.md value of each drift into theme.json: the preset DESIGN.md
  * generates replaces the one theme.json has under that slug, or is added; a style
- * gets DESIGN.md's font, adding its preset when theme.json lacks it.
+ * gets DESIGN.md's font or color, adding the font's preset when theme.json lacks it.
  * `fontFaces` carries the downloaded font files of the families being written.
  */
 export function applyDesignToThemeJson(
@@ -573,12 +748,14 @@ export function applyDesignToThemeJson(
 		}
 	};
 	for ( const { kind, slug, design } of drift ) {
-		if ( kind === 'style-font' ) {
-			const { path } = STYLE_FONTS[ slug ];
+		if ( isStyleKind( kind ) ) {
+			const { path } = STYLE_PATHS[ kind ][ slug ];
 			styles = setIn( styles, path, getIn( expected?.styles, path ) );
-			const family = presets( expected?.settings, 'typography', 'fontFamilies' ).find(
-				( preset ) => preset.name === design
-			);
+			const family =
+				kind === 'style-font' &&
+				presets( expected?.settings, 'typography', 'fontFamilies' ).find(
+					( preset ) => preset.name === design
+				);
 			if ( family ) {
 				put( 'typography', 'fontFamilies', family, false );
 			}
@@ -598,8 +775,9 @@ export function applyDesignToThemeJson(
 /**
  * Writes the theme.json value of each drift back into the DESIGN.md front matter,
  * leaving the rest of the document as written. A font moves to every typography
- * style using it, or for `style-font` to the styles that style is drawn from.
- * Drifts theme.json has no value for are skipped.
+ * style using it, or for `style-font` to the styles that style is drawn from. A
+ * `style-color` moves to the token it is drawn from, a component referencing the
+ * DESIGN.md color of that value. Drifts theme.json has no value for are skipped.
  */
 export function applyThemeToDesign( design: string, drift: DesignDrift[] ): string {
 	const frontMatter = design.match( /^\s*---\r?\n([\s\S]*?)\r?\n---/ )?.[ 1 ];
@@ -607,12 +785,21 @@ export function applyThemeToDesign( design: string, drift: DesignDrift[] ): stri
 		return design;
 	}
 	const document = parseDocument( frontMatter );
-	const typography = typographyStyles( parseDesignMd( design ) );
+	const tokens = parseDesignMd( design );
+	const typography = typographyStyles( tokens );
 	for ( const { kind, slug, design: value, theme } of drift ) {
 		if ( theme === undefined ) {
 			continue;
 		}
-		if ( kind === 'color' ) {
+		if ( kind === 'style-color' ) {
+			const { token } = STYLE_COLORS[ slug ];
+			const named =
+				token[ 0 ] === 'components' &&
+				Object.entries( tokens.colors ?? {} ).find( ( [ , color ] ) =>
+					sameValue( color, theme )
+				)?.[ 0 ];
+			document.setIn( token, named ? `{colors.${ named }}` : theme );
+		} else if ( kind === 'color' ) {
 			document.setIn( [ 'colors', slug ], theme );
 		} else if ( kind === 'spacing' ) {
 			document.setIn( [ 'spacing', slug ], theme );

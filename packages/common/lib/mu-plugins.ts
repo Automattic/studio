@@ -350,28 +350,6 @@ STUDIO_PREVIEW_SHORTCUTS;
 		}
 
 		/**
-		 * Gets theme details for the current site.
-		 *
-		 * ## EXAMPLES
-		 *
-		 *     wp studio get-theme-details
-		 *
-		 * @when after_wp_load
-		 */
-		WP_CLI::add_command( 'studio get-theme-details', function() {
-			$theme = wp_get_theme();
-			$result = [
-				'name' => $theme->get( 'Name' ),
-				'path' => $theme->get_stylesheet_directory(),
-				'slug' => $theme->get_stylesheet(),
-				'isBlockTheme' => $theme->is_block_theme(),
-				'supportsWidgets' => current_theme_supports( 'widgets' ),
-				'supportsMenus' => (bool) ( get_registered_nav_menus() || current_theme_supports( 'menus' ) ),
-			];
-			echo json_encode( $result );
-		} );
-
-		/**
 		 * Gets merged core, theme and user styles for block themes.
 		 *
 		 * @when after_wp_load
@@ -385,6 +363,53 @@ STUDIO_PREVIEW_SHORTCUTS;
 				'settings' => (object) wp_get_global_settings(),
 				'styles' => (object) wp_get_global_styles( [], [ 'transforms' => [ 'resolve-variables' ] ] ),
 			] );
+		} );
+
+		/**
+		 * Gets the active theme's slug and, for a block theme, the styles saved for it
+		 * in the Site Editor.
+		 *
+		 * @when after_wp_load
+		 */
+		WP_CLI::add_command( 'studio get-theme-styles', function() {
+			echo wp_json_encode( [
+				'slug' => get_stylesheet(),
+				'saved' => wp_is_block_theme()
+					? (object) WP_Theme_JSON_Resolver::get_user_data()->get_raw_data()
+					: null,
+			] );
+		} );
+
+		/**
+		 * Replaces the styles saved in the Site Editor with the JSON in a file.
+		 *
+		 * @when after_wp_load
+		 */
+		WP_CLI::add_command( 'studio set-saved-global-styles', function( $args ) {
+			$styles = json_decode( (string) file_get_contents( $args[0] ), true );
+			if ( ! is_array( $styles ) ) {
+				WP_CLI::error( 'The styles file does not hold a JSON object.' );
+			}
+			// Never creates the post: without a signed-in user, WordPress would not tie it to the theme.
+			$post = WP_Theme_JSON_Resolver::get_user_data_from_wp_global_styles( wp_get_theme() );
+			if ( empty( $post['ID'] ) ) {
+				WP_CLI::error( 'No styles are saved in the Site Editor for this theme.' );
+			}
+			$styles['isGlobalStylesUserThemeJSON'] = true;
+			$styles['version'] = WP_Theme_JSON::LATEST_SCHEMA;
+			$result = wp_update_post(
+				wp_slash(
+					array(
+						'ID'           => $post['ID'],
+						'post_content' => wp_json_encode( $styles ),
+					)
+				),
+				true
+			);
+			if ( is_wp_error( $result ) ) {
+				WP_CLI::error( $result );
+			}
+			echo wp_json_encode( true );
 		} );
 
 		`,

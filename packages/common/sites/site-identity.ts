@@ -1,27 +1,19 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { z } from 'zod';
 import { parseJsonFromPhpOutput } from '@studio/common/lib/php-output-parser';
 import type { ExecuteCliCommand } from '@studio/common/lib/cli-process';
-
-// A site's active theme, read on demand through WP-CLI without starting its server.
-
-export const themeDetailsSchema = z.object( {
-	name: z.string().catch( '' ),
-	path: z.string(),
-	slug: z.string(),
-	isBlockTheme: z.boolean(),
-	supportsWidgets: z.boolean(),
-	supportsMenus: z.boolean(),
-} );
-
-export type ThemeDetails = z.infer< typeof themeDetailsSchema >;
+import type { SiteStyles } from '@studio/common/sites/site-design';
 
 function runStudioWpCommand(
 	execute: ExecuteCliCommand,
 	sitePath: string,
-	command: string
+	command: string,
+	args: string[] = []
 ): Promise< unknown > {
 	return new Promise( ( resolve, reject ) => {
-		const [ emitter ] = execute( [ 'wp', '--path', sitePath, 'studio', command ], {
+		const [ emitter ] = execute( [ 'wp', '--path', sitePath, 'studio', command, ...args ], {
 			output: 'capture',
 		} );
 		// A throw in this listener would escape the promise and crash the host process.
@@ -37,15 +29,6 @@ function runStudioWpCommand(
 	} );
 }
 
-export async function readThemeDetails(
-	execute: ExecuteCliCommand,
-	sitePath: string
-): Promise< ThemeDetails > {
-	return themeDetailsSchema.parse(
-		await runStudioWpCommand( execute, sitePath, 'get-theme-details' )
-	);
-}
-
 export async function readGlobalStyles(
 	execute: ExecuteCliCommand,
 	sitePath: string
@@ -57,4 +40,30 @@ export async function readGlobalStyles(
 		} )
 		.nullable()
 		.parse( await runStudioWpCommand( execute, sitePath, 'get-global-styles' ) );
+}
+
+async function writeSavedGlobalStyles(
+	execute: ExecuteCliCommand,
+	sitePath: string,
+	styles: Record< string, unknown >
+): Promise< void > {
+	const dir = await mkdtemp( path.join( os.tmpdir(), 'studio-styles-' ) );
+	const file = path.join( dir, 'styles.json' );
+	try {
+		await writeFile( file, JSON.stringify( styles ) );
+		await runStudioWpCommand( execute, sitePath, 'set-saved-global-styles', [ file ] );
+	} finally {
+		await rm( dir, { recursive: true, force: true } );
+	}
+}
+
+export function wpCliSiteStyles( execute: ExecuteCliCommand, sitePath: string ): SiteStyles {
+	return {
+		themeStyles: async () =>
+			z
+				.object( { slug: z.string(), saved: z.record( z.string(), z.unknown() ).nullable() } )
+				.parse( await runStudioWpCommand( execute, sitePath, 'get-theme-styles' ) ),
+		globalStyles: () => readGlobalStyles( execute, sitePath ),
+		saveStyles: ( styles ) => writeSavedGlobalStyles( execute, sitePath, styles ),
+	};
 }

@@ -1,13 +1,14 @@
 .gallery {
-	width: min( 100%, 420px );
+	width: fit-content;
+	max-width: var( --chat-image-max-width, 100% );
 	position: relative;
 }
 .gallery[data-compact] {
-	--thumbnail-width: 160px;
-	width: var( --thumbnail-width );
+	width: var( --attachment-thumbnail-size );
 	max-width: 100%;
 }
 .gallery[data-compact][data-multiple] {
+	--thumbnail-width: 160px;
 	width: calc( var( --thumbnail-width ) + var( --space-10 ) );
 	padding-block: var( --space-1 );
 }
@@ -18,19 +19,19 @@
 	position: relative;
 	display: grid;
 	width: 100%;
-	height: clamp( 144px, 48cqw, 300px );
+	height: auto;
 	isolation: isolate;
 	border-radius: var( --radius-attachment-thumbnail );
 }
 .gallery[data-compact] .stack {
-	height: auto;
-	aspect-ratio: 4 / 3;
+	aspect-ratio: 1;
 }
 .card {
 	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
 	position: absolute;
 	inset: 0;
 	display: grid;
+	grid-template: minmax( 0, 1fr ) / minmax( 0, 1fr );
 	place-items: center;
 	background: var( --muted );
 	border-radius: inherit;
@@ -39,12 +40,28 @@
 	font-size: var( --text-sm );
 }
 .card img {
+	display: block;
+	max-width: 100%;
+	max-height: 100%;
+}
+/* The front image sets the stack size, even when the images behind it are taller. */
+.gallery:not( [data-compact], [data-inline] ) .card:first-child {
+	position: relative;
+	min-width: 0;
+}
+.gallery:not( [data-compact], [data-inline] ) .card:first-child img {
+	max-height: var( --chat-image-max-height );
+}
+:where( .gallery[data-compact], .gallery[data-inline] ) .card img {
 	position: absolute;
 	inset: 0;
 	width: 100%;
 	height: 100%;
 	object-fit: cover;
 	object-position: top;
+}
+.gallery[data-compact]:not( [data-multiple] ) .card img {
+	object-position: center;
 }
 .card:nth-child( 2 ) {
 	transform: translate( -2%, -3% ) rotate( -3deg );
@@ -60,37 +77,33 @@
 .gallery[data-compact] .stack:has( > :nth-child( 3 ) ) {
 	aspect-ratio: 1;
 }
-.gallery[data-compact][data-multiple] .card {
+.compactStack .card {
 	inset: auto auto 0 0;
-	width: min( 80%, var( --thumbnail-width ) );
+	width: min( 80%, var( --thumbnail-width, 100% ) );
 	aspect-ratio: 4 / 3;
 	transform: rotate( 0.5deg );
 }
-.gallery[data-compact] .card:nth-child( 2 ) {
+.compactStack .card:nth-child( 2 ) {
 	inset: 19% 0 auto auto;
 	transform: rotate( -1deg );
 }
-.gallery[data-compact] .card:nth-child( 2 ):last-child {
+.compactStack .card:nth-child( 2 ):last-child {
 	top: 0;
 }
-.gallery[data-compact] .card:nth-child( 3 ) {
+.compactStack .card:nth-child( 3 ) {
 	inset: 0 auto auto 3%;
 	transform: rotate( -2deg );
 }
-.gallery[data-compact] .card:nth-child( 2 ):has( ~ :nth-child( 4 ) ) {
+.compactStack .card:nth-child( 2 ):has( ~ :nth-child( 4 ) ) {
 	top: 27%;
 }
-.gallery[data-compact] .card:nth-child( 3 ):not( :last-child ) {
+.compactStack .card:nth-child( 3 ):not( :last-child ) {
 	top: 13%;
 }
-.gallery[data-compact] .card:nth-child( 4 ) {
+.compactStack .card:nth-child( 4 ) {
 	inset: 0 4% auto auto;
 	transform: rotate( 2deg );
 }
-.gallery:has( [data-highlighted] ) .stack {
-	outline: var( --focus-width ) solid var( --ring );
-}
-
 .card:nth-child( n + 4 ) {
 	z-index: -3;
 }
@@ -110,10 +123,8 @@
 .gallery[data-inline] .card:nth-child( 3 ) {
 	transform: translateX( 12% ) rotate( 9deg );
 }
-.card:has( img:focus-visible ) {
+.gallery .card:is( [data-highlighted], :focus-visible, :has( img:focus-visible ) ) {
 	outline: var( --focus-width ) solid var( --ring );
-}
-.gallery .card:is( [data-highlighted], :has( img:focus-visible ) ) {
 	z-index: 1;
 	transform: none;
 }
@@ -127,26 +138,14 @@ button.stack {
 	opacity: 0;
 }
 
-.stack,
-.galleryPopup {
-	--gallery-return-duration: 270ms;
-}
-
-.stack[data-grid],
-.galleryPopup[data-grid] {
-	--gallery-return-duration: 360ms;
-}
-@media ( prefers-reduced-motion: no-preference ) {
-	[data-motion='fade'][data-ending-style]:has( ~ .galleryPopup[data-grid] ) {
-		transition-duration: 360ms;
-		transition-timing-function: cubic-bezier( 0.44, 0, 0.5, 1 );
-	}
+[data-motion='fade'][data-ending-style]:has( ~ .galleryPopup ) {
+	transition-timing-function: var( --motion-ease-soft-close );
 }
 
 /* Restore the real stack under the moving cards before the portal fades out. */
 .stack[data-viewing][aria-expanded='false'] {
 	transition: opacity var( --motion-duration-feedback ) linear
-		calc( var( --gallery-return-duration ) - var( --motion-duration-feedback ) );
+		calc( var( --motion-duration-quick ) - var( --motion-duration-feedback ) );
 }
 
 .popup {
@@ -219,10 +218,10 @@ button.stack {
 }
 
 .galleryPopup {
-	--gallery-zoom-duration: 340ms;
-	--gallery-zoom-ease: cubic-bezier( 0.26, 0.12, 0.18, 1 );
 	--viewer-inset: var( --space-6 );
-	--track-gap: var( --space-3 );
+	--activity-inset: var( --viewer-inset );
+	--track-height: 0px;
+	--track-gap: var( --space-4 );
 	--thumbnail-size: var( --space-12 );
 	inset: 0;
 	translate: none;
@@ -230,6 +229,7 @@ button.stack {
 	opacity: 1;
 	display: grid;
 	grid-template-rows: var( --band-height ) minmax( 0, 1fr ) auto;
+	row-gap: var( --track-gap );
 	grid-template-columns: minmax( 0, 1fr );
 	width: 100%;
 	height: 100%;
@@ -252,7 +252,7 @@ button.stack {
 .galleryPopup[data-ending-style] {
 	--gallery-cards-opacity: 0;
 	transition: --gallery-cards-opacity var( --motion-duration-feedback ) linear
-		var( --gallery-return-duration );
+		var( --motion-duration-quick );
 }
 .canvas {
 	opacity: var( --gallery-cards-opacity );
@@ -299,38 +299,75 @@ button.stack {
 	transition: height var( --motion-duration-surface ) ease-out;
 }
 .galleryPopup:has( .composer ) {
-	/* Keep a control-sized gap above the composer, even when the photo fills the window. */
-	--activity-inset: calc( var( --control-size ) - var( --viewer-inset ) );
+	--activity-inset: var( --control-size );
+}
+/* The dialog gap is enough for the strip unless the gallery status is visible. */
+.galleryPopup:has( .composer ):not( :has( .composer [data-gallery-activity] ) )
+	.stage:has( .thumbnails ) {
+	--activity-inset: 0px;
 }
 .galleryPopup .stage {
-	padding-bottom: var( --activity-inset, 0px );
+	padding-block: var( --viewer-inset ) calc( var( --activity-inset ) + var( --track-height ) );
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	position: absolute;
-	pointer-events: auto;
+	inset: 0;
 	z-index: var( --z-overlay );
-	top: 50%;
-	left: 50%;
-	translate: -50% -50%;
-	width: max-content;
 }
 .galleryPopup .artwork {
+	margin-block: auto;
+	pointer-events: auto;
 	cursor: zoom-out;
 	transition: none;
 	border-radius: var( --radius-attachment-thumbnail );
 }
+.canvas:has( .artwork[data-zoomed] ) {
+	grid-row: 1 / 3;
+}
+.galleryPopup .artwork[data-zoomed] {
+	position: absolute;
+	top: 0;
+	width: max-content;
+	max-width: 100%;
+	height: 100dvh;
+	border-radius: 0;
+	/* Allow the first and last pixels to scroll clear of the floating controls. */
+	padding-block: var( --band-height )
+		calc( 100dvh - 100cqh + var( --track-height ) + var( --activity-inset ) );
+	cursor: grab;
+	user-select: none;
+	overflow: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: none;
+}
+.galleryPopup .artwork[data-can-zoom] {
+	cursor: zoom-in;
+}
+.galleryPopup .artwork[data-zoomed]:active {
+	cursor: grabbing;
+}
+.artwork[data-zoomed]::after {
+	display: none;
+}
+.galleryPopup .artwork[data-zoomed] .image {
+	max-width: none;
+	max-height: none;
+	transform-origin: top left;
+}
 .galleryPopup :is( .image, .status ) {
 	max-width: calc( 100vw - 2 * var( --viewer-inset ) );
 	max-height: calc(
-		100cqh - 2 * var( --viewer-inset ) - var( --activity-inset, 0px ) - var( --track-height, 0px )
+		100cqh - var( --viewer-inset ) - var( --activity-inset ) - var( --track-height )
 	);
 }
 .stage:has( .thumbnails ) {
-	--track-height: calc( var( --thumbnail-size ) + var( --track-gap ) + var( --space-1 ) );
+	--track-height: calc( var( --thumbnail-size ) + 2 * var( --space-1 ) + var( --track-gap ) );
 }
 .thumbnails {
-	margin-top: calc( var( --track-gap ) - var( --space-1 ) );
+	position: absolute;
+	bottom: var( --activity-inset );
+	pointer-events: auto;
 	display: flex;
 	gap: var( --space-2 );
 	padding: var( --space-1 );
@@ -339,6 +376,18 @@ button.stack {
 	overscroll-behavior: contain;
 	scroll-padding-inline: var( --space-1 );
 	scrollbar-width: none;
+}
+.canvas:has( .artwork[data-zoomed] ) ~ .tools::before {
+	content: '';
+	position: absolute;
+	z-index: -1;
+	inset: 0 0 calc( -1 * var( --surface-fade-size ) );
+	pointer-events: none;
+	background: var( --background );
+	mask-image: linear-gradient( to top, var( --surface-strong-overlay-fade-stops ) );
+}
+.canvas:has( .artwork[data-zoomed] ) ~ .composer {
+	z-index: var( --z-overlay );
 }
 .thumbnail {
 	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
@@ -356,6 +405,21 @@ button.stack {
 .thumbnail[aria-current]:not( :focus-visible ) {
 	outline: var( --focus-width ) solid var( --foreground );
 	outline-offset: var( --space-0_5 );
+}
+.thumbnail:not( [aria-current], :hover, :focus-visible ) {
+	opacity: 0.6;
+}
+.viewportMarker {
+	display: none;
+}
+.artwork[data-zoomed] ~ .thumbnails .viewportMarker {
+	display: block;
+	position: absolute;
+	pointer-events: none;
+	border-radius: calc( var( --radius-xs ) / 2 );
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: calc( -1 * var( --focus-width ) );
+	box-shadow: 0 0 0 var( --thumbnail-size ) var( --backdrop );
 }
 .galleryPopup .tools {
 	position: fixed;
@@ -413,6 +477,7 @@ button.stack {
 	--columns: 3;
 	display: flex;
 	flex-wrap: wrap;
+	align-items: center;
 	justify-content: center;
 	flex: none;
 	gap: var( --gap );
@@ -433,7 +498,7 @@ button.stack {
 	visibility: hidden;
 }
 .grid[data-returning] .tile:not( [data-selected] ) {
-	animation: returnTile 170ms ease-out;
+	animation: returnTile var( --motion-duration-surface ) var( --motion-ease-enter );
 }
 @keyframes returnTile {
 	from {
@@ -443,8 +508,8 @@ button.stack {
 .tile {
 	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
 	position: relative;
-	width: calc( ( 100% + var( --gap ) ) / var( --columns ) - var( --gap ) );
-	aspect-ratio: 4/3;
+	display: block;
+	max-width: calc( ( 100% + var( --gap ) ) / var( --columns ) - var( --gap ) );
 	height: auto;
 	overflow: hidden;
 	border-radius: var( --radius-attachment-thumbnail );
@@ -455,14 +520,18 @@ button.stack {
 	cursor: zoom-in;
 	transition: none;
 }
-.thumbnail img,
 .tile img {
+	display: block;
+	max-width: 100%;
+	max-height: min( 100cqh - 2 * var( --viewer-inset ), 150cqw / var( --columns ) );
+}
+.thumbnail > img {
 	position: absolute;
 	inset: 0;
 	width: 100%;
 	height: 100%;
 	object-fit: cover;
-	object-position: top;
+	object-position: center;
 }
 @media ( max-width: 960px ) {
 	.grid:has( > :nth-child( 7 ) ) {
@@ -471,10 +540,7 @@ button.stack {
 }
 @media ( max-width: 680px ) {
 	.filenameSpace {
-		position: absolute;
-		inset-inline: 0;
-		top: var( --band-height );
-		grid-template-columns: minmax( 0, 1fr );
+		display: none;
 	}
 
 	.galleryPopup {
@@ -488,16 +554,20 @@ button.stack {
 	}
 }
 @media ( prefers-reduced-motion: no-preference ) {
+	.thumbnail {
+		transition: opacity var( --motion-duration-surface ) ease-out;
+	}
+
 	.grid[inert]:not( [data-returning] ) {
 		opacity: 0;
 		transition:
-			opacity 120ms ease-out,
-			visibility 120ms;
+			opacity var( --motion-duration-surface ) var( --motion-ease-enter ),
+			visibility var( --motion-duration-surface );
 	}
 
 	.galleryPopup:not( [data-ending-style], :has( .grid[data-returning] ) )
 		:is( .thumbnails, .filename ) {
-		animation: revealTrack var( --gallery-zoom-duration ) var( --gallery-zoom-ease );
+		animation: revealTrack var( --motion-duration-quick ) var( --motion-ease-enter );
 	}
 }
 @keyframes revealTrack {

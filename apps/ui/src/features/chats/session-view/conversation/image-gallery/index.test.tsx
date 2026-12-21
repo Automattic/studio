@@ -4,6 +4,7 @@ import { deferred } from '@/test/deferred';
 import { renderWithProviders } from '@/test/render';
 import { ImageGallery } from './index';
 import { ImageViewer } from './viewer';
+import styles from './style.module.css';
 
 const photos = [ 'Garden', 'Forest', 'Desert' ].map( ( label ) => ( {
 	label,
@@ -54,6 +55,136 @@ describe( 'Chat images', () => {
 		await user.keyboard( '{Escape}' );
 		await waitFor( () => expect( stack ).toHaveFocus() );
 		expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'zooms in two steps on large photos and returns to fit before the grid', async () => {
+		const { user } = renderWithProviders( <ImageGallery images={ photos } /> );
+		await user.click( await screen.findByRole( 'button', { name: 'Open gallery of 3 images' } ) );
+		const gallery = within( await screen.findByRole( 'dialog' ) );
+		const tile = gallery.getByRole( 'button', { name: 'View Forest' } );
+		await user.click( tile );
+		const artwork = gallery.getByRole( 'button', { name: 'Back to gallery' } );
+		const image = within( artwork ).getByRole( 'img' );
+		Object.defineProperties( image, {
+			naturalWidth: { value: 390 },
+			naturalHeight: { value: 3000 },
+			offsetWidth: { value: 78 },
+			offsetHeight: { value: 600 },
+		} );
+		fireEvent.load( image );
+		expect( artwork ).toHaveAccessibleName( 'Zoom in' );
+		await user.click( artwork );
+		expect( artwork ).toHaveAccessibleName( 'Zoom in' );
+		expect( Number.parseFloat( image.style.width ) ).toBeCloseTo( Math.sqrt( 78 * 390 ) );
+		await user.click( artwork );
+		expect( artwork ).toHaveAccessibleName( 'Zoom out' );
+		expect( image ).toHaveStyle( { width: '' } );
+		await user.keyboard( '{Escape}' );
+		expect( artwork ).toHaveAccessibleName( 'Zoom in' );
+		await user.keyboard( '{Enter}' );
+		expect( artwork ).toHaveAccessibleName( 'Zoom in' );
+		await user.keyboard( '{Enter}' );
+		expect( artwork ).toHaveAccessibleName( 'Zoom out' );
+		await user.click( artwork );
+		expect( artwork ).toHaveAccessibleName( 'Zoom in' );
+		await user.click( artwork );
+		await user.keyboard( '{Escape}' );
+		expect( image ).toHaveStyle( { width: '' } );
+		await user.keyboard( '{Escape}' );
+		expect( tile ).toHaveFocus();
+	} );
+
+	it( 'switches from a zoomed photo to another thumbnail and returns focus to its grid tile', async () => {
+		const { user } = renderWithProviders( <ImageGallery images={ photos } /> );
+		await user.click( await screen.findByRole( 'button', { name: 'Open gallery of 3 images' } ) );
+		const gallery = within( await screen.findByRole( 'dialog' ) );
+		const tile = gallery.getByRole( 'button', { name: 'View Forest' } );
+		await user.click( tile );
+		const artwork = gallery.getByRole( 'button', { name: 'Back to gallery' } );
+		const image = within( artwork ).getByRole( 'img' );
+		Object.defineProperties( image, {
+			naturalWidth: { value: 1200 },
+			offsetWidth: { value: 400 },
+		} );
+		fireEvent.load( image );
+		await user.click( artwork );
+		const strip = within( gallery.getByRole( 'group', { name: 'Image thumbnails' } ) );
+		await user.click( strip.getByRole( 'button', { name: 'View Desert' } ) );
+		await user.keyboard( '{Escape}' );
+		expect( gallery.getByRole( 'button', { name: 'View Desert' } ) ).toHaveFocus();
+		expect( gallery.queryByRole( 'group', { name: 'Image thumbnails' } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'zooms slightly oversized photos in one step and pans without triggering a click', async () => {
+		const { user } = renderWithProviders( <ImageGallery images={ photos } /> );
+		await user.click( await screen.findByRole( 'button', { name: 'Open gallery of 3 images' } ) );
+		const gallery = within( await screen.findByRole( 'dialog' ) );
+		const tile = gallery.getByRole( 'button', { name: 'View Garden' } );
+		await user.click( tile );
+		const artwork = gallery.getByRole( 'button', { name: 'Back to gallery' } );
+		const image = within( artwork ).getByRole( 'img' );
+		Object.defineProperties( image, {
+			naturalWidth: { value: 1080 },
+			naturalHeight: { value: 720 },
+			offsetWidth: { value: 900 },
+			offsetHeight: { value: 600 },
+		} );
+		fireEvent.load( image );
+		await user.click( artwork );
+		Object.defineProperties( artwork, {
+			clientWidth: { value: 450 },
+			clientHeight: { value: 360 },
+		} );
+		artwork.scrollLeft = 185;
+		artwork.scrollTop = 100;
+		await user.pointer( [
+			{ target: image, keys: '[MouseLeft>]', coords: { x: 200, y: 200 } },
+			{ coords: { x: 160, y: 250 } },
+			{ keys: '[/MouseLeft]' },
+		] );
+		expect( artwork.scrollLeft ).toBe( 225 );
+		expect( artwork.scrollTop ).toBe( 50 );
+		fireEvent.scroll( artwork );
+		const strip = gallery.getByRole( 'group', { name: 'Image thumbnails' } );
+		const marker = strip.querySelector< HTMLElement >( `.${ styles.viewportMarker }` )!;
+		// The marker maps each axis of the 900 × 600 image onto the square.
+		expect( marker ).toHaveStyle( { left: '25%' } );
+		expect( Number.parseFloat( marker.style.top ) ).toBeCloseTo( ( 50 / 600 ) * 100 );
+		expect( marker ).toHaveStyle( { width: '50%' } );
+		expect( marker ).toHaveStyle( { height: '60%' } );
+
+		// At either end, exclude the space that lets the photo clear the controls.
+		Object.defineProperty( image, 'offsetTop', { value: 45 } );
+		artwork.scrollTop = 0;
+		fireEvent.scroll( artwork );
+		expect( marker ).toHaveStyle( { top: '0%' } );
+		expect( marker ).toHaveStyle( { height: '52.5%' } );
+		artwork.scrollTop = 330;
+		fireEvent.scroll( artwork );
+		expect( marker ).toHaveStyle( { top: '47.5%' } );
+		expect( marker ).toHaveStyle( { height: '52.5%' } );
+		expect( artwork ).toHaveAccessibleName( 'Zoom out' );
+		await user.click( image );
+		expect( artwork ).toHaveAccessibleName( 'Zoom in' );
+	} );
+
+	it( 'skips zoom for a photo that fits at its original size', async () => {
+		const { user } = renderWithProviders( <ImageGallery images={ photos } /> );
+		await user.click( await screen.findByRole( 'button', { name: 'Open gallery of 3 images' } ) );
+		const gallery = within( await screen.findByRole( 'dialog' ) );
+		const tile = gallery.getByRole( 'button', { name: 'View Garden' } );
+		await user.click( tile );
+		const artwork = gallery.getByRole( 'button', { name: 'Back to gallery' } );
+		const image = within( artwork ).getByRole( 'img' );
+		Object.defineProperties( image, {
+			naturalWidth: { value: 240 },
+			naturalHeight: { value: 180 },
+			offsetWidth: { value: 240 },
+			offsetHeight: { value: 180 },
+		} );
+		fireEvent.load( image );
+		await user.click( artwork );
+		expect( tile ).toHaveFocus();
 	} );
 
 	it( 'ignores a late image decode after a different tile was selected', async () => {

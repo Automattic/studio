@@ -635,8 +635,11 @@ function escapePiConfigValue( value: string ): string {
 // registration exists to run it through the connection's stream.
 function createProviderConfig( ai: AiConnection ): ProviderConfigInput {
 	const { apiKey, headers, model } = ai;
+	// pi rejects a provider without a base URL, but a connection that streams itself may
+	// have none up front, such as an SSH site agent that resolves its endpoint each turn.
+	const baseUrl = model.baseUrl || `${ ai.piProvider }:`;
 	return {
-		baseUrl: model.baseUrl,
+		baseUrl,
 		apiKey: escapePiConfigValue( apiKey ),
 		api: model.api,
 		headers,
@@ -646,7 +649,7 @@ function createProviderConfig( ai: AiConnection ): ProviderConfigInput {
 				id: model.id,
 				name: model.name,
 				api: model.api,
-				baseUrl: model.baseUrl,
+				baseUrl,
 				reasoning: model.reasoning,
 				input: model.input,
 				cost: model.cost,

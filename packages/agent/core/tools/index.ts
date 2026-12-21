@@ -81,6 +81,7 @@ export interface ConversationToolsOptions
 	unattended?: boolean;
 	// The user's Auto setting, which narrows what confirm_action asks about.
 	autoMode?: boolean;
+	unlaunchedPreview?: boolean;
 	tracks: DesignTracksContext;
 	// The user's own skills, for the active site and for all sites, offered next to Studio's.
 	userSkills?: UserSkill[];
@@ -150,6 +151,7 @@ export function bindConversationTools(
 		declinedActions,
 		unattended = false,
 		autoMode = false,
+		unlaunchedPreview,
 		tracks,
 		userSkills,
 		chatTools = [],
@@ -181,7 +183,12 @@ export function bindConversationTools(
 		...( onAskUser
 			? [
 					bindTool(
-						createConfirmActionTool( onAskUser, { autoMode, unattended, declinedActions } ),
+						createConfirmActionTool( onAskUser, {
+							autoMode,
+							unlaunchedPreview,
+							unattended,
+							declinedActions,
+						} ),
 						host
 					),
 			  ]

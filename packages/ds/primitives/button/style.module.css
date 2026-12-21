@@ -16,12 +16,18 @@
 		transition-timing-function: ease;
 	}
 
-	.radioButton {
+	.choiceButton {
 		position: relative;
 		cursor: pointer;
 	}
 
-	.radioButton > input {
+	.choiceButton[data-media] {
+		--control-padding-inline: calc( var( --space-control-inset ) - var( --border-width ) );
+		flex-wrap: wrap;
+		align-content: flex-start;
+	}
+
+	.choiceButton > input {
 		position: absolute;
 		inset: 0;
 		width: 100%;
@@ -74,6 +80,7 @@
 	}
 
 	.button:is( :disabled, [data-disabled] ):is(
+			.choiceButton:has( > :checked ),
 			:has( [data-slot='spinner'] ),
 			[data-disabled-appearance]
 		) {
@@ -125,7 +132,7 @@
 	/* Variants. Hover only applies to enabled buttons. */
 	.button:is(
 			:is( :hover, :active ):not( :disabled, [data-disabled] ),
-			:is( [aria-expanded='true'], [aria-pressed='true'], .radioButton:has( > :checked ) ):where(
+			:is( [aria-expanded='true'], [aria-pressed='true'], .choiceButton:has( > :checked ) ):where(
 					:not( [data-toggle-highlight='false'] )
 				)
 		) {
@@ -165,6 +172,11 @@
 		color: var( --accent-foreground );
 	}
 
+	.button[data-variant='accent']:not( :disabled, [data-disabled] ) [data-slot='kbd'] {
+		--muted: var( --accent-surface-inset );
+		--muted-foreground: var( --accent-foreground );
+	}
+
 	.button[data-variant='destructive'] {
 		--button-hover-background: var( --destructive-button-hover );
 
@@ -182,7 +194,7 @@
 
 	.button:is( [data-variant='outline'], [data-variant='segmented'] ):is(
 			:is( :hover, :active ):not( :disabled, [data-disabled] ),
-			:is( [aria-expanded='true'], [aria-pressed='true'], .radioButton:has( > :checked ) ):where(
+			:is( [aria-expanded='true'], [aria-pressed='true'], .choiceButton:has( > :checked ) ):where(
 					:not( [data-toggle-highlight='false'] )
 				)
 		) {
@@ -223,7 +235,7 @@
 
 	.button[data-variant='muted']:is(
 			:is( :hover, :active ):not( :disabled, [data-disabled] ),
-			:is( [aria-expanded='true'], [aria-pressed='true'] ):where(
+			:is( [aria-expanded='true'], [aria-pressed='true'], .choiceButton:has( > :checked ) ):where(
 					:not( [data-toggle-highlight='false'] )
 				)
 		) {
@@ -383,9 +395,13 @@
 		}
 	}
 
+	:where( [data-control-size='sm'] ) .button[data-icon-button=''],
 	.button[data-icon-button='sm'] {
-		--control-height: var( --space-7 );
-		--control-corner-radius: var( --radius-md );
+		--control-height: var( --control-size-sm );
+		--control-corner-radius: max(
+			0px,
+			calc( var( --radius-control ) - var( --space-control-sm-inset ) )
+		);
 
 		& > svg:not( [data-size] ) {
 			max-width: var( --space-4 );
@@ -410,6 +426,9 @@
 
 	.button[data-layout='inline'] {
 		justify-content: flex-start;
+		min-height: var( --control-height );
+		height: auto;
+		padding-block: calc( var( --space-control-inset ) - var( --border-width ) );
 		text-align: start;
 		white-space: normal;
 	}

@@ -1,10 +1,10 @@
 import { z } from 'zod';
 
-export const STUDIO_REFERRAL_URL = 'https://public-api.wordpress.com/wpcom/v2/studio-app/referral';
+const STUDIO_REFERRAL_URL = 'https://public-api.wordpress.com/wpcom/v2/studio-app/referral';
 
 // The signed-in account's invite link and what it has earned (STU-2753). Amounts are in the
 // 1/10000 USD units the AI quota uses.
-export const studioReferralSchema = z
+const studioReferralSchema = z
 	.object( {
 		invite_url: z.string().url(),
 		reward_amount: z.number(),

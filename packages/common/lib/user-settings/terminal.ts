@@ -97,12 +97,6 @@ export const terminalConfig: Record< SupportedTerminal, TerminalConfig > = {
 	},
 };
 
-export function getTerminalsSupportedOnPlatform( platform: TerminalPlatform ): SupportedTerminal[] {
-	return ( Object.keys( terminalConfig ) as SupportedTerminal[] ).filter( ( terminal ) =>
-		terminalConfig[ terminal ].platforms.includes( platform )
-	);
-}
-
 export function getTerminalName(
 	terminal: SupportedTerminal | undefined,
 	platform: TerminalPlatform

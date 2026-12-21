@@ -2,14 +2,13 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { __, sprintf } from '@wordpress/i18n';
 import { writeFile as writeAtomicFile } from 'atomically';
 import { compare, lt, valid } from 'semver';
 import {
 	AGENT_APP_IDS,
 	AGENT_APP_NAMES,
-	CHATGPT_PLUGIN_URL,
+	AGENT_PLUGIN_URLS,
 	type AgentApp,
 	type AgentAppId,
 } from '@studio/common/lib/agent-apps';
@@ -19,9 +18,8 @@ import { isInstalled } from '@studio/common/lib/user-settings/installed-apps';
 import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
 
 /**
- * Shared by the desktop IPC handler and the `studio ui` server. New Codex
- * installs use ChatGPT's directory. Existing marketplace installs and the
- * other apps use the bundled plugin, which starts WordPress Studio's own CLI.
+ * Shared by the desktop IPC handler and the `studio ui` server. ChatGPT and
+ * Cursor handle new installs. We still update copies we installed previously.
  */
 
 const PLUGIN = 'wp-studio@studio';
@@ -55,11 +53,9 @@ export interface StudioCli {
 }
 
 export interface ConnectAgentAppOptions extends StudioCli {
-	// Opens Cursor on the plugin's page.
 	openUrl: ( url: string ) => Promise< void >;
 }
 
-// Cursor names a local plugin after its folder, and gives it the ID `user-local:<folder>`.
 const CURSOR_PLUGIN_FOLDER = 'WordPress-Studio';
 
 type CliAppId = Exclude< AgentAppId, 'cursor' >;
@@ -72,11 +68,10 @@ interface CliPlan {
 	steps: string[][];
 	// Update it to the plugin Studio's marketplace has now.
 	updates: string[][];
-	// Whether the app has the plugin we update, from its records on disk: their list
-	// commands are slow, the ChatGPT app's Codex taking up to a minute.
-	hasManagedPlugin: () => Promise< boolean >;
-	pluginVersion: () => Promise< string | undefined >;
 }
+
+// Read the source and version together from disk. The apps’ list commands can take a minute.
+type InstalledPlugin = { source: 'managed'; version?: string } | { source: 'external' };
 
 // The output of a failed step that still leaves the plugin installed, like a
 // `studio` marketplace the app already has.
@@ -103,22 +98,42 @@ async function editJson< T >( file: string, edit: ( value: T ) => unknown ): Pro
 	await fs.promises.writeFile( file, JSON.stringify( edit( value ), null, 2 ) + '\n' );
 }
 
-async function readClaudePlugins(): Promise< { version?: string }[] > {
+async function readClaudePlugin(): Promise< InstalledPlugin | undefined > {
 	const config = process.env.CLAUDE_CONFIG_DIR ?? path.join( os.homedir(), '.claude' );
 	const record = await readJson< { plugins?: Record< string, { version?: string }[] > } >(
 		path.join( config, 'plugins', 'installed_plugins.json' )
 	);
-	return record?.plugins?.[ PLUGIN ] ?? [];
+	const plugin = record?.plugins?.[ PLUGIN ]?.[ 0 ];
+	return plugin && { source: 'managed', version: plugin.version };
 }
 
-async function readGrokPlugins(): Promise< { version?: string }[] > {
+async function readGrokPlugin(): Promise< InstalledPlugin | undefined > {
 	const config = process.env.GROK_HOME ?? path.join( os.homedir(), '.grok' );
 	const record = await readJson< {
-		repos?: Record< string, { plugins?: Record< string, { version?: string } > } >;
+		repos?: Record<
+			string,
+			{
+				kind?: { type?: string; source_path?: string };
+				plugins?: Record< string, { version?: string } >;
+			}
+		>;
 	} >( path.join( config, 'installed-plugins', 'registry.json' ) );
-	return Object.values( record?.repos ?? {} ).flatMap( ( repo ) =>
-		repo.plugins?.[ 'wp-studio' ] ? [ repo.plugins[ 'wp-studio' ] ] : []
+	const repos = Object.values( record?.repos ?? {} ).filter(
+		( repo ) => repo?.plugins?.[ 'wp-studio' ]
 	);
+	if ( ! repos.length ) {
+		return undefined;
+	}
+	// Grok uninstalls by name, so even one other source makes an update unsafe.
+	const { kind, plugins } = repos[ 0 ];
+	if (
+		repos.length !== 1 ||
+		kind?.type !== 'Local' ||
+		kind.source_path !== path.join( getMarketplacePath(), 'wp-studio' )
+	) {
+		return { source: 'external' };
+	}
+	return { source: 'managed', version: plugins?.[ 'wp-studio' ].version };
 }
 
 async function readCodexPlugin( marketplace: string ) {
@@ -161,8 +176,6 @@ function getCliPlans( marketplace: string ): Record< CliAppId, CliPlan > {
 				[ 'plugin', 'marketplace', 'update', 'studio' ],
 				[ 'plugin', 'update', PLUGIN ],
 			],
-			hasManagedPlugin: async () => !! ( await readClaudePlugins() ).length,
-			pluginVersion: async () => ( await readClaudePlugins() )[ 0 ]?.version,
 		},
 		codex: {
 			command: 'codex',
@@ -175,13 +188,6 @@ function getCliPlans( marketplace: string ): Record< CliAppId, CliPlan > {
 					: [],
 			steps: [],
 			updates: [ [ 'plugin', 'add', PLUGIN ] ],
-			hasManagedPlugin: async () => {
-				const config = process.env.CODEX_HOME ?? path.join( home, '.codex' );
-				return ( await readText( path.join( config, 'config.toml' ) ) ).includes(
-					`[plugins."${ PLUGIN }"]`
-				);
-			},
-			pluginVersion: async () => ( await readCodexPlugin( 'studio' ) )?.version,
 		},
 		'grok-build': {
 			command: 'grok',
@@ -193,8 +199,6 @@ function getCliPlans( marketplace: string ): Record< CliAppId, CliPlan > {
 				[ 'plugin', 'uninstall', 'wp-studio' ],
 				[ 'plugin', 'install', path.join( marketplace, 'wp-studio' ), '--trust' ],
 			],
-			hasManagedPlugin: async () => !! ( await readGrokPlugins() ).length,
-			pluginVersion: async () => ( await readGrokPlugins() )[ 0 ]?.version,
 		},
 	};
 }
@@ -356,69 +360,69 @@ function getCursorPluginPath(): string {
 	return path.join( os.homedir(), '.cursor', 'plugins', 'local', CURSOR_PLUGIN_FOLDER );
 }
 
-function readCursorPlugin(
-	plugin = getCursorPluginPath()
-): Promise< { version?: string } | null > {
-	return readJson( path.join( plugin, '.cursor-plugin', 'plugin.json' ) );
+async function readCursorPlugin(): Promise< InstalledPlugin | undefined > {
+	const local = await readJson< {
+		name?: string;
+		version?: string;
+		mcpServers?: Record< string, { args?: string[]; env?: { STUDIO_PLUGIN_ID?: string } } >;
+	} >( path.join( getCursorPluginPath(), '.cursor-plugin', 'plugin.json' ) );
+	// Cursor can keep a completed marketplace download after uninstall.
+	if ( local?.name !== 'wp-studio' ) {
+		return undefined;
+	}
+	// Manual installs can use the same folder, but launch the plugin’s bootstrap script.
+	const server = local.mcpServers?.[ MCP_SERVER_NAME ];
+	return server?.env?.STUDIO_PLUGIN_ID === PLUGIN && server.args?.[ 1 ] === 'mcp'
+		? { source: 'managed', version: local.version }
+		: { source: 'external' };
 }
 
-function getCursorPluginPage( id: string ): string {
-	return `cursor://anysphere.cursor-deeplink/plugin/add?id=${ encodeURIComponent( id ) }`;
-}
-
-async function installCursorPlugin( marketplace: string ) {
+async function updateCursorPlugin( marketplace: string ) {
 	const target = getCursorPluginPath();
-	// Cursor loads every folder in `local` as it appears, so the copy is made
-	// beside it and moved in once complete.
-	const stagingRoot = path.join(
-		path.dirname( path.dirname( target ) ),
-		'.wordpress-studio-installing'
+	// Keep both copies outside local until the swap. Cursor loads every folder there.
+	const staging = await fs.promises.mkdtemp(
+		path.join( path.dirname( path.dirname( target ) ), '.wordpress-studio-installing.' )
 	);
-	await fs.promises.mkdir( path.dirname( stagingRoot ), { recursive: true } );
-	const staging = await fs.promises.mkdtemp( `${ stagingRoot }.` );
+	const backup = `${ staging }.previous`;
 	try {
 		await fs.promises.cp( path.join( marketplace, 'wp-studio' ), staging, { recursive: true } );
-		await fs.promises.mkdir( path.dirname( target ), { recursive: true } );
-		await fs.promises.rm( target, { recursive: true, force: true } );
-		await fs.promises.rename( staging, target );
+		await fs.promises.rename( target, backup );
+		try {
+			await fs.promises.rename( staging, target );
+		} catch ( error ) {
+			await fs.promises.rename( backup, target );
+			throw error;
+		}
+		await fs.promises.rm( backup, { recursive: true, force: true } );
 	} finally {
 		await fs.promises.rm( staging, { recursive: true, force: true } );
 	}
 }
 
-// Installs the plugin unless Cursor has this one, then opens its page.
-async function connectCursor( options: ConnectAgentAppOptions ) {
-	const marketplace = await writeMarketplace( options );
-	const plugin = await readCursorPlugin( path.join( marketplace, 'wp-studio' ) );
-	if ( JSON.stringify( await readCursorPlugin() ) !== JSON.stringify( plugin ) ) {
-		await installCursorPlugin( marketplace );
-		// Cursor has no page for the plugin until it loads it, a moment after its folder appears.
-		await sleep( 200 );
+async function readInstalledPlugin( id: AgentAppId ): Promise< InstalledPlugin | undefined > {
+	switch ( id ) {
+		case 'cursor':
+			return readCursorPlugin();
+		case 'grok-build':
+			return readGrokPlugin();
+		case 'claude-code':
+			return readClaudePlugin();
+		case 'codex': {
+			const config = process.env.CODEX_HOME ?? path.join( os.homedir(), '.codex' );
+			if (
+				( await readText( path.join( config, 'config.toml' ) ) ).includes(
+					`[plugins."${ PLUGIN }"]`
+				)
+			) {
+				return { source: 'managed', version: ( await readCodexPlugin( 'studio' ) )?.version };
+			}
+			// ChatGPT installs directory plugins in its cache without a config.toml entry.
+			if ( ( await readCodexPlugin( CODEX_DIRECTORY ) )?.name === 'wp-studio' ) {
+				return { source: 'external' };
+			}
+			return undefined;
+		}
 	}
-	await options.openUrl( getCursorPluginPage( `user-local:${ CURSOR_PLUGIN_FOLDER }` ) );
-}
-
-async function getPluginSource(
-	id: AgentAppId,
-	plans: Record< CliAppId, CliPlan >
-): Promise< 'managed' | 'external' | undefined > {
-	const managed =
-		id === 'cursor' ? !! ( await readCursorPlugin() ) : await plans[ id ].hasManagedPlugin();
-	if ( managed ) {
-		return 'managed';
-	}
-	// ChatGPT installs directory plugins in its cache without a config.toml entry.
-	if ( id === 'codex' && ( await readCodexPlugin( CODEX_DIRECTORY ) )?.name === 'wp-studio' ) {
-		return 'external';
-	}
-	return undefined;
-}
-
-async function getInstalledPluginVersion( id: AgentAppId ): Promise< string | undefined > {
-	if ( id === 'cursor' ) {
-		return ( await readCursorPlugin() )?.version;
-	}
-	return getCliPlans( getMarketplacePath() )[ id ].pluginVersion();
 }
 
 function isOlderVersion( installed: string | undefined, bundled: string | undefined ): boolean {
@@ -431,24 +435,34 @@ function isOlderVersion( installed: string | undefined, bundled: string | undefi
 	);
 }
 
-async function getUpdateStatus(
+function canUpdatePlugin(
 	id: AgentAppId,
-	connected: boolean,
+	plugin: InstalledPlugin | undefined,
+	bundled: string | undefined
+): boolean {
+	if ( ! plugin ) {
+		// Only a CLI install can be retried after a failed reinstall.
+		return ! AGENT_PLUGIN_URLS[ id ];
+	}
+	return plugin.source === 'managed' && ! isOlderVersion( bundled, plugin.version );
+}
+
+function getUpdateStatus(
+	id: AgentAppId,
+	plugin: InstalledPlugin | undefined,
 	bundled: string | undefined,
 	state: RefreshState | undefined,
 	busy = false
-): Promise< AgentApp[ 'updateStatus' ] > {
-	if ( id === 'codex' && ! connected ) {
-		return undefined;
-	}
-	const version = connected ? await getInstalledPluginVersion( id ) : undefined;
-	if ( isOlderVersion( bundled, version ) ) {
+): AgentApp[ 'updateStatus' ] {
+	if ( ! canUpdatePlugin( id, plugin, bundled ) ) {
 		return undefined;
 	}
 	if ( state?.pending.includes( id ) ) {
 		return busy ? 'updating' : 'failed';
 	}
-	return connected && isOlderVersion( version, bundled ) ? 'available' : undefined;
+	return plugin?.source === 'managed' && isOlderVersion( plugin.version, bundled )
+		? 'available'
+		: undefined;
 }
 
 export async function detectAgentApps( studio: StudioCli ): Promise< AgentApp[] > {
@@ -463,15 +477,12 @@ export async function detectAgentApps( studio: StudioCli ): Promise< AgentApp[] 
 		AGENT_APP_IDS.map( async ( id ) => {
 			const installed =
 				id === 'cursor' ? isInstalled( 'cursor' ) : !! ( await findCli( plans[ id ] ) );
-			const source = installed || id === 'cursor' ? await getPluginSource( id, plans ) : undefined;
+			const plugin = installed || id === 'cursor' ? await readInstalledPlugin( id ) : undefined;
 			return {
 				id,
 				installed,
-				connected: !! source,
-				updateStatus:
-					installed && source !== 'external'
-						? await getUpdateStatus( id, !! source, bundled, state, busy )
-						: undefined,
+				connected: !! plugin,
+				updateStatus: installed ? getUpdateStatus( id, plugin, bundled, state, busy ) : undefined,
 			};
 		} )
 	);
@@ -490,31 +501,27 @@ async function connectAgentAppUnlocked(
 ): Promise< void > {
 	const state = await readRefreshState( getMarketplacePath() );
 	const bundled = await readPluginVersion( getBundledMarketplacePath( options ) );
-	const plans = getCliPlans( getMarketplacePath() );
-	const source = await getPluginSource( id, plans );
-	if ( id === 'codex' && ! source ) {
-		return options.openUrl( CHATGPT_PLUGIN_URL );
+	const plugin = await readInstalledPlugin( id );
+	const url = AGENT_PLUGIN_URLS[ id ];
+	if ( url && ! plugin ) {
+		return options.openUrl( url );
 	}
-	if ( source === 'external' ) {
-		return;
-	}
-	if ( await getUpdateStatus( id, !! source, bundled, state ) ) {
+	if ( getUpdateStatus( id, plugin, bundled, state ) ) {
 		const marketplace = await writeMarketplace( options );
 		const updateState: RefreshState = state ?? { version: bundled!, pending: [] };
 		if ( ! updateState.pending.includes( id ) ) {
 			updateState.pending.push( id );
 		}
 		await writeRefreshState( marketplace, updateState );
-		await updateAgentPlugin( id, marketplace );
+		await updateAgentPlugin( id, marketplace, bundled );
 		updateState.pending = updateState.pending.filter( ( app ) => app !== id );
 		await writeRefreshState( marketplace, updateState );
 		return;
 	}
-	if ( id === 'cursor' ) {
-		await connectCursor( options );
+	if ( plugin || id === 'cursor' ) {
 		return;
 	}
-	const plan = plans[ id ];
+	const plan = getCliPlans( getMarketplacePath() )[ id ];
 	const cli = await findCli( plan );
 	if ( ! cli ) {
 		throw new Error(
@@ -525,22 +532,23 @@ async function connectAgentAppUnlocked(
 			)
 		);
 	}
-	if ( ! source ) {
-		await installWithCli( id, plan, cli, options );
-	}
+	await installWithCli( id, plan, cli, options );
 }
 
-async function updateAgentPlugin( id: AgentAppId, marketplace: string ): Promise< void > {
-	if ( id === 'cursor' ) {
-		await installCursorPlugin( marketplace );
+async function updateAgentPlugin(
+	id: AgentAppId,
+	marketplace: string,
+	bundled: string | undefined
+): Promise< void > {
+	// A pending update can outlive a managed install or find a different copy in its place.
+	const plugin = await readInstalledPlugin( id );
+	if ( ! canUpdatePlugin( id, plugin, bundled ) ) {
 		return;
+	}
+	if ( id === 'cursor' ) {
+		return updateCursorPlugin( marketplace );
 	}
 	const plan = getCliPlans( marketplace )[ id ];
-	const installed = await plan.hasManagedPlugin();
-	// A pending update can outlive the user's marketplace install.
-	if ( id === 'codex' && ! installed ) {
-		return;
-	}
 	const app = await findCli( plan );
 	if ( ! app ) {
 		throw new Error(
@@ -548,9 +556,9 @@ async function updateAgentPlugin( id: AgentAppId, marketplace: string ): Promise
 		);
 	}
 	const env = { ...process.env, PATH: await getSearchPath() };
-	for ( const args of installed ? plan.updates : plan.steps ) {
+	for ( const args of plugin ? plan.updates : plan.steps ) {
 		const { failed, output } = await runCli( app, args, env );
-		if ( failed && ( installed || ! ALREADY_DONE.test( output ) ) ) {
+		if ( failed && ( plugin || ! ALREADY_DONE.test( output ) ) ) {
 			throw new Error(
 				sprintf(
 					// translators: %1$s: an agent app. %2$s: the app's error message.
@@ -628,14 +636,14 @@ async function refreshAgentPluginsUnlocked( cli: StudioCli ): Promise< void > {
 	};
 	if ( previous.version !== bundled ) {
 		for ( const id of AGENT_APP_IDS ) {
-			if ( isOlderVersion( bundled, await getInstalledPluginVersion( id ) ) ) {
+			const plugin = await readInstalledPlugin( id );
+			if ( ! canUpdatePlugin( id, plugin, bundled ) ) {
 				continue;
 			}
-			const installed =
-				id === 'cursor'
-					? !! ( await readCursorPlugin() )
-					: ( await plans[ id ].hasManagedPlugin() ) && !! ( await findCli( plans[ id ] ) );
-			if ( installed || previous.pending.includes( id ) ) {
+			if (
+				previous.pending.includes( id ) ||
+				( plugin && ( id === 'cursor' || ( await findCli( plans[ id ] ) ) ) )
+			) {
 				state.pending.push( id );
 			}
 		}
@@ -645,9 +653,7 @@ async function refreshAgentPluginsUnlocked( cli: StudioCli ): Promise< void > {
 	const errors: Error[] = [];
 	for ( const id of [ ...state.pending ] ) {
 		try {
-			if ( ! isOlderVersion( bundled, await getInstalledPluginVersion( id ) ) ) {
-				await updateAgentPlugin( id, marketplace );
-			}
+			await updateAgentPlugin( id, marketplace, bundled );
 			state.pending = state.pending.filter( ( app ) => app !== id );
 			await writeRefreshState( marketplace, state );
 		} catch ( error ) {

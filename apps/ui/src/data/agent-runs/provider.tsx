@@ -41,6 +41,9 @@ import type {
 import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
 import type { AuthAnalytics } from '@studio/common/lib/auth-tracks';
 
+// The entry a turn has while it saves its checkpoint.
+const CHECKPOINT_SAVING_ENTRY_ID = 'checkpoint-saving';
+
 function nowIso(): string {
 	return new Date().toISOString();
 }
@@ -467,6 +470,26 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 							: others;
 					} );
 					return;
+				case 'checkpoint.saving': {
+					const { saving } = event;
+					updateCache( payload.sessionId, ( entries ) => {
+						const others = entries.filter( ( entry ) => entry.id !== CHECKPOINT_SAVING_ENTRY_ID );
+						return saving
+							? [
+									...others,
+									{
+										type: 'custom',
+										id: CHECKPOINT_SAVING_ENTRY_ID,
+										parentId: null,
+										timestamp: event.timestamp,
+										customType: 'studio.checkpoint_saving',
+										data: saving,
+									} as SessionEntry,
+							  ]
+							: others;
+					} );
+					return;
+				}
 				case 'chat.artifact':
 					updateCache( payload.sessionId, ( entries ) => [
 						...entries,
@@ -603,13 +626,18 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 				} );
 				subscribedRunIdsBySessionRef.current.set( sessionId, newRunId );
 			} catch ( err ) {
+				const stoppedBeforeStart = interruptPendingStartSessionIdsRef.current.delete( sessionId );
+				if (
+					sessionRevisionsRef.current.get( sessionId ) !== revision &&
+					( ! stoppedBeforeStart || stateStore.getState()[ sessionId ]?.runId )
+				)
+					return;
 				accountJourneysRef.current.delete( sessionId );
 				updateCache( sessionId, ( entries ) => {
 					const idx = entries.lastIndexOf( optimisticEntry );
 					if ( idx === -1 ) return entries;
 					return [ ...entries.slice( 0, idx ), ...entries.slice( idx + 1 ) ];
 				} );
-				interruptPendingStartSessionIdsRef.current.delete( sessionId );
 				dispatchSession( sessionId, { type: 'run_ended' } );
 				toast.error( __( 'Couldn’t send the message' ), {
 					description: getErrorMessage( err ),
@@ -618,7 +646,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 				throw err;
 			}
 		},
-		[ connector, dispatchSession, queryClient, updateCache ]
+		[ connector, dispatchSession, queryClient, updateCache, stateStore ]
 	);
 
 	const startQueuedPrompt = useCallback(
@@ -677,17 +705,18 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			}
 			subscribedRunIdsBySessionRef.current.delete( sessionId );
 			endStreamingReply( sessionId );
-			updateCache( sessionId, ( entries ) => [
-				...entries,
-				{
-					type: 'custom',
-					id: shortEntryId(),
-					parentId: null,
-					timestamp: nowIso(),
-					customType: 'studio.turn_closed',
-					data: { status: 'interrupted' },
-				} as SessionEntry,
-			] );
+			if ( interruptedRunId )
+				updateCache( sessionId, ( entries ) => [
+					...entries,
+					{
+						type: 'custom',
+						id: shortEntryId(),
+						parentId: null,
+						timestamp: nowIso(),
+						customType: 'studio.turn_closed',
+						data: { status: 'interrupted' },
+					} as SessionEntry,
+				] );
 			dispatchSession( sessionId, { type: 'interrupt_requested' } );
 			if ( interruptedRunId ) {
 				await connector.interruptAgentRun( interruptedRunId );

@@ -22,6 +22,7 @@ import { __ } from '@wordpress/i18n';
 import { buildPublishCheckoutUrl } from '../publish-checkout-url';
 import { toPortConflictError } from '@/data/core/port-conflict';
 import type {
+	AddSitePayload,
 	AgentApp,
 	ActiveAgentRun,
 	AiSessionSummary,
@@ -139,25 +140,18 @@ export function createIpcConnector(): Connector {
 
 		// Native desktop app: every affordance is available.
 		capabilities: {
-			messageReplies: true,
 			chatMentions: true,
-			sessionConfirmations: true,
 			sidebarSiteReorder: true,
 			sidebarSiteInsert: true,
-			sidebarSectionSort: true,
-			sidebarSiteOrder: true,
 			siteActivation: true,
 			nativeFolderPicker: true,
 			annotatePreview: true,
 			studioLogs: true,
 			loopbackSignIn: true,
-			providerConnectCancellation: true,
 			localMachine: true,
 			interactiveTour: true,
 			globalSkills: true,
-			skillEditing: true,
 			checkpoints: true,
-			remoteChats: true,
 			staticSiteImport: true,
 		},
 
@@ -261,19 +255,7 @@ export function createIpcConnector(): Connector {
 		},
 
 		async copySite( sourceSiteId ): Promise< SiteDetails > {
-			const sites = ( await ipcApi.getSiteDetails() ) as SiteDetails[];
-			const sourceSite = sites.find( ( site ) => site.id === sourceSiteId );
-			if ( ! sourceSite ) {
-				throw new Error( 'Source site not found.' );
-			}
-			// The helper bumps the suffix (`Copy 2`, `Copy 3`…) when earlier
-			// copies already exist.
-			const baseName = `${ sourceSite.name } Copy`;
-			const newName = ( await ipcApi.generateNumberedNameFromList( baseName, sites ) ) as string;
-			const newSiteId = crypto.randomUUID();
-			return ( await unwrapIpcError(
-				ipcApi.copySite( sourceSiteId, newSiteId, newName )
-			) ) as SiteDetails;
+			return ( await unwrapIpcError( ipcApi.copySite( sourceSiteId ) ) ) as SiteDetails;
 		},
 
 		async generateProposedSiteName( usedSites ): Promise< string > {
@@ -300,15 +282,14 @@ export function createIpcConnector(): Connector {
 		},
 
 		async selectSiteFolder( defaultPath, options ): Promise< SelectedSiteFolder | null > {
-			const response = ( await ipcApi.showOpenFolderDialog(
-				options?.allowSiteFiles
-					? __( 'Choose a site source' )
-					: options?.allowBlueprints
-					? __( 'Open a site or Blueprint' )
-					: __( 'Choose folder for site' ),
-				defaultPath,
-				options
-			) ) as SelectedSiteFolder | null;
+			const title = options?.allowSiteFiles
+				? __( 'Choose a site source' )
+				: options?.allowBlueprints
+				? __( 'Open a site or Blueprint' )
+				: __( 'Choose folder for site' );
+			const response = await unwrapIpcError< SelectedSiteFolder | null >(
+				ipcApi.showOpenFolderDialog( title, defaultPath, options )
+			);
 			return response ?? null;
 		},
 
@@ -341,16 +322,14 @@ export function createIpcConnector(): Connector {
 		},
 
 		async readBlueprint( source ) {
-			return unwrapIpcError(
+			return unwrapIpcError< Blueprint | null >(
 				ipcApi.readBlueprint( source instanceof File ? getBlueprintFilePath( source ) : source )
-			) as Promise< Blueprint >;
+			);
 		},
 
 		async importSiteFromBackup( siteId, backupPath, options ): Promise< void > {
 			await ipcApi.importSite( siteId, backupPath, {
 				alwaysStartServer: true,
-				showErrorModal: false,
-				showNotification: false,
 				suppressTracksEvent: options?.suppressTracksEvent ?? false,
 			} );
 		},
@@ -382,6 +361,10 @@ export function createIpcConnector(): Connector {
 
 		async setSiteFrontendAdminBar( siteId, hidden ) {
 			await ipcApi.setSiteFrontendAdminBar( siteId, hidden );
+		},
+
+		async setSiteCheckpointsEnabled( siteId, enabled ) {
+			await ipcApi.setSiteCheckpointsEnabled( siteId, enabled );
 		},
 
 		async getCheckpoints( siteId ) {
@@ -442,7 +425,6 @@ export function createIpcConnector(): Connector {
 			options?.onStarted?.();
 			await ipcApi.exportSite( site.id, backupFile, {
 				mode: 'full',
-				showErrorModal: false,
 				showItemInFolder: true,
 				showNotification: true,
 			} );
@@ -472,7 +454,6 @@ export function createIpcConnector(): Connector {
 			options?.onStarted?.();
 			await ipcApi.exportSite( site.id, backupFile, {
 				mode: 'db',
-				showErrorModal: false,
 				showItemInFolder: true,
 				showNotification: true,
 			} );
@@ -517,14 +498,17 @@ export function createIpcConnector(): Connector {
 			liveSite
 		): Promise< { url: string } > {
 			const siteFolder = await resolveSiteFolder( siteId );
-			return ( await ipcApi.publishPreviewSite(
+			const result = ( await ipcApi.publishPreviewSite(
+				siteId,
 				siteFolder,
 				existingHostname,
 				name,
 				liveSite
-			) ) as {
-				url: string;
-			};
+			) ) as { url: string; cancelled: false } | { cancelled: true };
+			if ( result?.cancelled ) {
+				throw new SyncCancelledError();
+			}
+			return { url: result.url };
 		},
 
 		async deleteSnapshot( hostname ): Promise< void > {
@@ -555,6 +539,9 @@ export function createIpcConnector(): Connector {
 		},
 		async setSiteVisibility( provider, id, value ) {
 			return ipcApi.setSiteVisibility( provider, id, value );
+		},
+		async hasSignedOutConnections( provider, localSiteId ) {
+			return await ipcApi.hasSignedOutConnections( provider, localSiteId );
 		},
 		async listAccountSites( provider ) {
 			return await ipcApi.listAccountSites( provider );
@@ -710,6 +697,10 @@ export function createIpcConnector(): Connector {
 
 		async setSessionModel( sessionId, model ) {
 			await ipcApi.setAiSessionModel( sessionId, model );
+		},
+
+		async setSessionSiteAgentModel( sessionId, model ) {
+			await ipcApi.setAiSessionSiteAgentModel( sessionId, model );
 		},
 
 		async setSessionProvider( sessionId, provider, model, thinking ) {
@@ -1084,10 +1075,8 @@ export function createIpcConnector(): Connector {
 		onAddSite( listener ) {
 			// eslint-disable-next-line @typescript-eslint/no-explicit-any
 			const ipcListener = ( window as any ).ipcListener;
-			return ipcListener.subscribe(
-				'add-site',
-				( _event: unknown, payload?: { backup?: { path: string; name: string } } ) =>
-					listener( payload )
+			return ipcListener.subscribe( 'add-site', ( _event: unknown, payload?: AddSitePayload ) =>
+				listener( payload )
 			);
 		},
 

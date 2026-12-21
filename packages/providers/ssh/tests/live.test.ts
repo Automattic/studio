@@ -86,6 +86,19 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			} );
 		} );
 
+		it( 'removes staged uploads even if WordPress cannot run', async () => {
+			await withLive( async ( live ) => {
+				const file = path.join( live.drafts, '.studio-photo.tmp' );
+				await live.files.write( file, 'image' );
+				await live.files.remove( file );
+				expect( existsSync( file ) ).toBe( false );
+				await live.files.remove( file );
+				await expect(
+					live.files.remove( path.join( root(), 'wp-config.php' ) )
+				).rejects.toMatchObject( { code: 'ssh_live_core' } );
+			} );
+		} );
+
 		it( 'leaves WordPress itself, its config and other folders alone', async () => {
 			await withLive( async ( live ) => {
 				for ( const file of [ 'wp-includes/version.php', 'wp-config.php', 'index.php' ] ) {

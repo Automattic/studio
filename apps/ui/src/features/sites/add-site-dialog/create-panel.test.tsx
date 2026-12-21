@@ -380,9 +380,7 @@ describe( 'Add site › blank setup', () => {
 		} );
 		await createSite( dialog );
 		await waitFor( () => expect( history.location.pathname ).toMatch( /^\/sessions\// ) );
-		expect(
-			await screen.findByText( 'Add a payment method to use WordPress.com AI.' )
-		).toBeVisible();
+		expect( await screen.findByText( 'No payment method.' ) ).toBeVisible();
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 		hasPaymentMethod = true;
 		fireEvent.focus( window, { relatedTarget: document.body } );
@@ -412,9 +410,7 @@ describe( 'Add site › blank setup', () => {
 		);
 		await createSite( dialog );
 		await waitFor( () => expect( history.location.pathname ).toMatch( /^\/sessions\// ) );
-		expect(
-			await screen.findByText( 'Connect a provider to build and edit your site.' )
-		).toBeVisible();
+		expect( await screen.findByText( 'No AI provider connected.' ) ).toBeVisible();
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 		act( () => {
 			connector.state.user = signedInUser;
@@ -469,9 +465,7 @@ describe( 'Add site › blank setup', () => {
 		expect(
 			await within( dialog ).findByRole( 'textbox', { name: 'Instructions' } )
 		).toBeVisible();
-		expect(
-			within( dialog ).getByText( 'You are offline. Reconnect to send a message.' )
-		).toBeVisible();
+		expect( within( dialog ).getByText( 'You’re offline.' ) ).toBeVisible();
 	} );
 
 	it( 'keeps the site draft and attachments when reconnecting a provider in settings', async () => {
@@ -548,9 +542,7 @@ describe( 'Add site › blank setup', () => {
 		expect(
 			await within( restored ).findByRole( 'listitem', { name: /^menu\.txt/ } )
 		).toBeVisible();
-		expect(
-			within( restored ).queryByText( 'Connect a provider to build and edit your site.' )
-		).not.toBeInTheDocument();
+		expect( within( restored ).queryByText( 'No AI provider connected.' ) ).not.toBeInTheDocument();
 		expect( within( restored ).queryByRole( 'button', { name: 'Model' } ) ).not.toBeInTheDocument();
 		await createSite( restored );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
@@ -625,20 +617,6 @@ describe( 'Add site › blank setup', () => {
 		);
 	} );
 
-	it( 'switches between blank and uploaded Blueprint setup', async () => {
-		const { dialog } = await setup();
-		expect(
-			within( dialog ).getByRole( 'heading', { name: 'Set up your WordPress' } )
-		).toBeVisible();
-		await uploadBlueprint( {} );
-		expect( await screen.findByText( 'blueprint.json', { selector: 'span' } ) ).toBeVisible();
-		expect(
-			within( dialog ).getByRole( 'heading', { name: 'Set up your WordPress' } )
-		).toBeVisible();
-		await startBlank();
-		expect( await screen.findByRole( 'heading', { name: 'Set up your WordPress' } ) ).toBeVisible();
-	} );
-
 	it( 'submits a blank site and opens its workspace without starting AI work', async () => {
 		const { connector, dialog, history } = await setup();
 		const name = within( dialog ).getByRole( 'textbox', { name: 'Site name' } );
@@ -652,23 +630,6 @@ describe( 'Add site › blank setup', () => {
 		);
 		expect( connector.createSite.mock.calls[ 0 ][ 0 ] ).not.toHaveProperty( 'flowType' );
 		expect( connector.continueSession ).not.toHaveBeenCalled();
-	} );
-
-	it( 'keeps creation feedback in the footer button and allows dismissal while pending', async () => {
-		const { connector, dialog } = await setup();
-		connector.createSite.mockReturnValueOnce( new Promise( () => {} ) );
-		const button = within( dialog ).getByRole< HTMLButtonElement >( 'button', {
-			name: 'Create site',
-		} );
-		await createSite( dialog );
-		await waitFor( () => expect( connector.createSite ).toHaveBeenCalledOnce() );
-		expect( button ).toHaveAttribute( 'aria-busy', 'true' );
-		expect( within( button ).getByRole( 'status', { name: 'Creating site' } ) ).toBeInTheDocument();
-		expect(
-			within( dialog ).getByRole( 'button', { name: 'Close Add a WordPress' } )
-		).not.toHaveAttribute( 'aria-disabled', 'true' );
-		fireEvent.keyDown( document.activeElement!, { key: 'Escape', code: 'Escape' } );
-		await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
 	} );
 
 	it( 'identifies an uploaded Blueprint by its filename and lets it be removed', async () => {

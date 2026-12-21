@@ -263,9 +263,7 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 			return {
 				...state,
 				queueSubmissionId: action.id,
-				sendingPrompt: state.queuedPrompts.find(
-					( item ) => item.id === action.id && item.showInTranscript
-				),
+				sendingPrompt: state.queuedPrompts.find( ( item ) => item.id === action.id ),
 				queuedPrompts: state.queuedPrompts.filter( ( item ) => item.id !== action.id ),
 				queuePauseReason: state.queuedPrompts.length > 1 ? state.queuePauseReason : null,
 			};

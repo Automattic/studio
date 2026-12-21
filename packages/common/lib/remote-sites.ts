@@ -20,7 +20,7 @@ export type AccountSite< Id extends SitesProviderId = SitesProviderId > = Provid
 	preview?: { expiresAt?: number; expired: boolean; launchUrl?: string; shareUrl?: string };
 };
 
-export interface SyncTimes {
+interface SyncTimes {
 	localSiteId: string;
 	lastPushTimestamp: string | null;
 	lastPullTimestamp: string | null;
@@ -84,6 +84,22 @@ export async function getRemoteSites< Id extends SitesProviderId >(
 							lastPullTimestamp,
 						} ) as RemoteSiteConnection< Id >
 				)
+		);
+}
+
+// Whether the local site has connections that only an account the user is signed out of lists.
+export async function hasSignedOutConnections(
+	provider: SitesProviderId,
+	localSiteId: string
+): Promise< boolean > {
+	const config = await readConfig();
+	if ( getAccount( config, provider ) !== null ) {
+		return false;
+	}
+	return !! config.sites
+		.find( ( site ) => site.id === localSiteId )
+		?.connections?.some(
+			( connection ) => connection.provider === provider && ! connection.preview
 		);
 }
 

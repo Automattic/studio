@@ -1,4 +1,4 @@
-import { access, constants, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { access, constants, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { LiveSiteAccess } from '@studio/providers';
 
@@ -44,6 +44,7 @@ export function createDiskLiveSite( root: string ): LiveSiteAccess {
 				await mkdir( path.dirname( onDisk( file ) ), { recursive: true } );
 				await writeFile( onDisk( file ), content );
 			},
+			remove: ( file ) => rm( onDisk( file ), { force: true } ),
 			mkdir: async ( folder ) => void ( await mkdir( onDisk( folder ), { recursive: true } ) ),
 			type,
 			list: ( folder ) => readdir( onDisk( folder ) ),

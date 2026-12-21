@@ -56,7 +56,6 @@ const baseComponents: Components = {
 	h2: ( { children } ) => <h2 className={ styles.h2 }>{ children }</h2>,
 	h3: ( { children } ) => <h3 className={ styles.h3 }>{ children }</h3>,
 	h4: ( { children } ) => <h4 className={ styles.h4 }>{ children }</h4>,
-	p: ( { children } ) => <p className={ styles.p }>{ children }</p>,
 	img: ( { src, alt, title } ) => (
 		<span className={ styles.imageFrame }>
 			<img src={ src } alt={ alt } title={ title } />
@@ -111,6 +110,19 @@ const components: Components = {
 		return <ChatLink href={ href }>{ children }</ChatLink>;
 	},
 };
+
+/** Only phrasing content belongs in a question's legend. */
+export function InlineMarkdown( { children }: { children: string } ) {
+	return (
+		<ReactMarkdown
+			allowedElements={ [ 'a', 'strong', 'em', 'code' ] }
+			unwrapDisallowed
+			components={ components }
+		>
+			{ children }
+		</ReactMarkdown>
+	);
+}
 
 const remarkPlugins = [ remarkGfm ];
 

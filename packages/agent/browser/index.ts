@@ -5,6 +5,7 @@ import {
 	type AgentTool,
 } from '@earendil-works/pi-agent-core';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
+import { chatMediaContext } from '@studio/agent/core/chat-media';
 import { PendingWork, runWithPendingWork } from '@studio/agent/core/pending-work';
 import { buildSystemPrompt, buildTurnContext } from '@studio/agent/core/system-prompt';
 import { getPayloadLimitViolation } from '@studio/agent/core/tool-safety';
@@ -40,7 +41,7 @@ type NewEntry =
 	| { type: 'compaction'; summary: string; firstKeptEntryId: string; tokensBefore: number };
 
 // The agent's events, as the Node runtime emits them: `agent_end` says whether the turn goes on.
-export type BrowserAgentEvent = AgentEvent | ( AgentEvent & { willRetry: boolean } );
+type BrowserAgentEvent = AgentEvent | ( AgentEvent & { willRetry: boolean } );
 
 export interface BrowserAgentTurnConfig {
 	// The conversation the turn belongs to, for the model proxy and Tracks.
@@ -73,6 +74,27 @@ export interface BrowserAgentTurnHandle {
 // A message Studio adds to the conversation, which the store keeps as a `custom_message` entry
 // and the model reads as the user's.
 const customTypes = new WeakMap< object, string >();
+
+// Only messages delivered in this turn own uploads. History and undelivered
+// corrections must never publish images.
+const uploads = new WeakMap< object, StudioChatImage[] >();
+
+function userMessage( text: string, images: StudioChatImage[] = [] ): Message {
+	const message: Message = {
+		role: 'user',
+		content: [
+			{ type: 'text', text },
+			...images.map( ( image ) => ( {
+				type: 'image' as const,
+				data: image.dataBase64,
+				mimeType: image.mimeType,
+			} ) ),
+		],
+		timestamp: Date.now(),
+	};
+	if ( images.length ) uploads.set( message, images );
+	return message;
+}
 
 function customMessage( customType: string, content: string ): Message {
 	const message: Message = {
@@ -205,6 +227,7 @@ async function runTurn(
 			declinedActions,
 			onShowQuestions: config.onShowQuestions,
 			autoMode: config.autoMode,
+			unlaunchedPreview: config.activeSite?.unlaunchedPreview,
 			tracks: getAiTracksIdentity( config.sessionId ),
 			userSkills: config.userSkills,
 			liveSite: live,
@@ -251,6 +274,12 @@ async function runTurn(
 	agent.subscribe( async ( event ) => {
 		if ( event.type === 'message_start' && event.message.role === 'user' ) {
 			declinedActions.clear();
+			const images = uploads.get( event.message );
+			if ( images && Array.isArray( event.message.content ) ) {
+				uploads.delete( event.message );
+				const media = await chatMediaContext( { host, liveSite: live }, config.activeSite, images );
+				if ( media ) event.message.content.push( { type: 'text', text: media } );
+			}
 		}
 		if ( event.type === 'message_end' && event.message.role !== 'system' ) {
 			const customType = customTypes.get( event.message );
@@ -293,18 +322,7 @@ async function runTurn(
 		} ) || ( stated ? NO_ACTIVE_SITE : '' );
 	await agent.prompt( [
 		...( context && context !== stated ? [ customMessage( TURN_CONTEXT_TYPE, context ) ] : [] ),
-		{
-			role: 'user',
-			content: [
-				{ type: 'text', text: config.prompt },
-				...( config.images ?? [] ).map( ( image ) => ( {
-					type: 'image' as const,
-					data: image.dataBase64,
-					mimeType: image.mimeType,
-				} ) ),
-			],
-			timestamp: Date.now(),
-		},
+		userMessage( config.prompt, config.images ),
 	] );
 	while ( continuation && ! isInterrupted() ) {
 		const message = continuation;
@@ -370,18 +388,7 @@ export function createBrowserAgent( { host }: { host: StudioAgentHost } ) {
 					if ( ! agent || interrupted ) {
 						return false;
 					}
-					agent.steer( {
-						role: 'user',
-						content: [
-							{ type: 'text', text },
-							...images.map( ( image ) => ( {
-								type: 'image' as const,
-								data: image.dataBase64,
-								mimeType: image.mimeType,
-							} ) ),
-						],
-						timestamp: Date.now(),
-					} );
+					agent.steer( userMessage( text, images ) );
 					return true;
 				},
 			};
@@ -389,20 +396,9 @@ export function createBrowserAgent( { host }: { host: StudioAgentHost } ) {
 	};
 }
 
-export { setPlatform, type AgentPlatform } from '@studio/agent/core/platform';
+export { setPlatform } from '@studio/agent/core/platform';
 export { fromBase64, toBase64 } from '@studio/agent/core/bytes';
 export { posixPath } from '@studio/agent/core/posix-path';
-export { createPageBrowser, type PageBrowser } from '@studio/agent/core/pages';
-export {
-	decodePageJobData,
-	encodePageJobData,
-	runPageJob,
-	type PageJobs,
-} from '@studio/agent/core/page-jobs';
-export type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
-export type {
-	AskUserHandler,
-	AskUserQuestion,
-	ShowQuestionsHandler,
-	SiteInfo,
-} from '@studio/agent/core/types';
+export { decodePageJobData, encodePageJobData } from '@studio/agent/core/page-jobs';
+export type { StudioAgentHost } from '@studio/agent/core/host';
+export type { AskUserQuestion, SiteInfo } from '@studio/agent/core/types';

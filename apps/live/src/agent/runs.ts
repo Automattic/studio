@@ -2,7 +2,10 @@ import './platform';
 import { createBrowserAgent } from '@studio/agent/browser';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import { formatReplyPrompt } from '@studio/agent/protocol/reply-reference';
-import { resolveActiveSiteFromEntries } from '@studio/agent/protocol/sessions/active-site';
+import {
+	getSessionSiteAgent,
+	resolveActiveSiteFromEntries,
+} from '@studio/agent/protocol/sessions/active-site';
 import {
 	resolveSessionModelForProvider,
 	resolveSessionThinking,
@@ -12,7 +15,8 @@ import {
 	fetchStudioAssistantQuota,
 } from '@studio/common/lib/studio-assistant-quota';
 import { getProvider, parseRemoteSite, type AiModelId, type ProviderId } from '@studio/providers';
-import { wpcomAi } from '@studio/providers/wpcom/browser';
+import { createSiteAgentConnection, wpcomAi } from '@studio/providers/wpcom/browser';
+import { isUnlaunchedPreview } from '../sites';
 import { readAgentSettings } from '../user-settings';
 import { openSite, type WpCliAsset } from '../ssh';
 import { createLiveAgentHost } from './host';
@@ -70,8 +74,10 @@ export class LiveAgentRuns {
 		this.signIn = signIn;
 	}
 
-	async createSession( site?: ChatSite ) {
-		const summary = await this.chats.create( site );
+	async createSession( site?: ChatSite & { siteAgent?: { agentId: string; model?: string } } ) {
+		const summary = await this.chats.create(
+			site && { id: site.id, name: site.name, url: site.url }
+		);
 		if ( site ) {
 			await this.chats.appendCustom( summary.id, 'studio.site_selected', {
 				siteName: site.name,
@@ -79,6 +85,14 @@ export class LiveAgentRuns {
 				remoteSite: site.id,
 				url: site.url,
 			} );
+			// The site's own agent answers this chat in place of Studio's model.
+			if ( site.siteAgent ) {
+				await this.chats.appendCustom( summary.id, 'studio.site_agent', {
+					siteId: site.id,
+					agentId: site.siteAgent.agentId,
+					model: site.siteAgent.model,
+				} );
+			}
 		}
 		return summary;
 	}
@@ -99,6 +113,18 @@ export class LiveAgentRuns {
 			provider: '',
 			modelId: model,
 		} );
+	}
+
+	// Switch the model of the chat's site agent from its next turn. The agent itself stays.
+	async setSessionSiteAgentModel( sessionId: string, model: string ) {
+		const chat = await this.chats.read( sessionId );
+		const remoteSite =
+			chat && ( resolveActiveSiteFromEntries( chat.entries )?.remoteSite ?? chat.site?.id );
+		const siteAgent = remoteSite ? getSessionSiteAgent( chat.entries, remoteSite ) : undefined;
+		if ( ! siteAgent ) {
+			throw new Error( `Session ${ sessionId } has no site agent` );
+		}
+		await this.chats.appendCustom( sessionId, 'studio.site_agent', { ...siteAgent, model } );
 	}
 
 	async setSessionProvider(
@@ -161,26 +187,7 @@ export class LiveAgentRuns {
 			steering: [],
 		};
 		this.runs.set( run.runId, run );
-		// The caller subscribes with the run id it gets back, so events start after it has it.
-		setTimeout( () => void this.execute( run, prompt, options ), 0 );
-		return { runId: run.runId };
-	}
-
-	private emit( run: Run, event: AgentEvent ) {
-		this.emitEvent( { runId: run.runId, sessionId: run.sessionId, event } );
-	}
-
-	private async execute(
-		run: Run,
-		prompt: string,
-		options: Omit< StudioAiSessionInputPayload, 'prompt' >
-	) {
-		const { sessionId } = run;
 		const { chats } = this;
-		this.emit( run, { type: 'run.started', timestamp: nowIso() } );
-		this.emit( run, { type: 'turn.started', timestamp: nowIso() } );
-		let status: TurnStatus = 'success';
-		let errorMessage: string | undefined;
 		let leased = false;
 		try {
 			const signIn = this.signIn;
@@ -202,14 +209,6 @@ export class LiveAgentRuns {
 				canUsePaidModels: canUsePaidAiModels( quota, signIn.user.email ),
 				account,
 			} );
-			const selected = resolveActiveSiteFromEntries( chat.entries );
-			const remoteSite = selected?.remoteSite ?? chat.site?.id;
-			const url = selected?.url ?? chat.site?.url;
-			const activeSite: SiteInfo | undefined =
-				remoteSite && url
-					? { name: selected?.name ?? chat.site!.name, path: '', running: true, remoteSite, url }
-					: undefined;
-
 			await chats.appendCustom( sessionId, 'studio.session_context', { model } );
 			const turnId = options.turnId ?? crypto.randomUUID();
 			await chats.appendCustom( sessionId, 'studio.user_prompt', {
@@ -221,7 +220,56 @@ export class LiveAgentRuns {
 				visualAnnotations: options.visualAnnotations,
 			} );
 
-			const settings = await readAgentSettings();
+			// A rejected send restores the composer. Acknowledge only after the prompt is saved,
+			// then let the caller subscribe before the first event.
+			setTimeout( () => void this.execute( run, prompt, options, signIn, chat, model ), 0 );
+			return { runId: run.runId };
+		} catch ( error ) {
+			this.runs.delete( run.runId );
+			if ( leased ) await chats.releaseLease( sessionId );
+			throw error;
+		}
+	}
+
+	private emit( run: Run, event: AgentEvent ) {
+		this.emitEvent( { runId: run.runId, sessionId: run.sessionId, event } );
+	}
+
+	private async execute(
+		run: Run,
+		prompt: string,
+		options: Omit< StudioAiSessionInputPayload, 'prompt' >,
+		signIn: LiveSignIn,
+		chat: NonNullable< Awaited< ReturnType< LiveChats[ 'read' ] > > >,
+		model: AiModelId
+	) {
+		const { sessionId } = run;
+		const { chats } = this;
+		this.emit( run, { type: 'run.started', timestamp: nowIso() } );
+		this.emit( run, { type: 'turn.started', timestamp: nowIso() } );
+		let status: TurnStatus = 'success';
+		let errorMessage: string | undefined;
+		try {
+			const selected = resolveActiveSiteFromEntries( chat.entries );
+			const remoteSite = selected?.remoteSite ?? chat.site?.id;
+			const siteAgent = remoteSite ? getSessionSiteAgent( chat.entries, remoteSite ) : undefined;
+			const url = selected?.url ?? chat.site?.url;
+			const [ settings, unlaunchedPreview ] = await Promise.all( [
+				readAgentSettings(),
+				remoteSite && url ? isUnlaunchedPreview( signIn.token, remoteSite ) : false,
+			] );
+			const activeSite: SiteInfo | undefined =
+				remoteSite && url
+					? {
+							name: selected?.name ?? chat.site!.name,
+							path: '',
+							running: true,
+							remoteSite,
+							url,
+							unlaunchedPreview,
+					  }
+					: undefined;
+
 			const userSkills: UserSkill[] = settings.skills.map( ( { name, description } ) => ( {
 				name,
 				description,
@@ -259,7 +307,12 @@ export class LiveAgentRuns {
 				images: options.images,
 				entries: chat.entries,
 				append: ( entry ) => chats.append( sessionId, entry ),
-				ai: await wpcomAi.model( signIn, model, { sessionId } ),
+				ai: siteAgent
+					? createSiteAgentConnection(
+							{ token: signIn.token, blogId: Number( parseRemoteSite( remoteSite! ).identifier ) },
+							{ agentId: siteAgent.agentId, sessionId, model: siteAgent.model }
+					  )
+					: await wpcomAi.model( signIn, model, { sessionId } ),
 				thinking: resolveSessionThinking( chat.entries, model ),
 				activeSite,
 				userInstructions: settings.instructions,
@@ -322,9 +375,7 @@ export class LiveAgentRuns {
 					...( status === 'error' && errorMessage ? { errorMessage } : {} ),
 				} )
 				.catch( () => undefined );
-			if ( leased ) {
-				await chats.releaseLease( sessionId );
-			}
+			await chats.releaseLease( sessionId );
 			this.emit( run, {
 				type: 'turn.completed',
 				timestamp: nowIso(),

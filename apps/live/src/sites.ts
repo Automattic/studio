@@ -1,3 +1,4 @@
+import { parseRemoteSite, type PreviewSite } from '@studio/providers';
 import {
 	createBlankPreview,
 	deletePreview,
@@ -12,11 +13,27 @@ export {
 	setWpcomSiteVisibility as setSiteVisibility,
 } from '@studio/providers/wpcom/browser';
 import type { AccountSite } from '@studio/common/lib/remote-sites';
-import type { PreviewSite } from '@studio/providers';
 
 // How a preview names the app that made it, so Studio Cloud lists its own and leaves the ones a
 // Studio on a computer made to that Studio.
 const ORIGIN_PREFIX = 'cloud:';
+
+const isCloudPreview = ( preview: PreviewSite ) => preview.originId?.startsWith( ORIGIN_PREFIX );
+
+// A chat can outlast its site's launch. Only a current match can relax live-site approvals.
+export async function isUnlaunchedPreview( token: string, remoteSite: string ): Promise< boolean > {
+	const { provider, identifier } = parseRemoteSite( remoteSite );
+	if ( provider !== 'wpcom' || ! identifier ) {
+		return false;
+	}
+	const previews = await listPreviews( token ).catch( () => [] );
+	return previews.some(
+		( preview ) =>
+			preview.id === Number( identifier ) &&
+			isCloudPreview( preview ) &&
+			( preview.expiresAt === undefined || preview.expiresAt > Date.now() )
+	);
+}
 
 // A site made here is a preview WordPress.com keeps for a while, until its owner launches it.
 export type LiveSite = AccountSite< 'wpcom' >;
@@ -25,7 +42,6 @@ export type LiveSite = AccountSite< 'wpcom' >;
 // that isn't another Studio's preview.
 export function mergeSites( sites: SyncSite[], previews: PreviewSite[], now: number ): LiveSite[] {
 	const previewOf = new Map( previews.map( ( preview ) => [ preview.id, preview ] ) );
-	const ours = ( preview: PreviewSite ) => preview.originId?.startsWith( ORIGIN_PREFIX );
 	const info = ( preview: PreviewSite ): NonNullable< LiveSite[ 'preview' ] > => ( {
 		expiresAt: preview.expiresAt,
 		expired: preview.expiresAt !== undefined && preview.expiresAt <= now,
@@ -38,12 +54,16 @@ export function mergeSites( sites: SyncSite[], previews: PreviewSite[], now: num
 			return [ site ];
 		}
 		// A new site's own address can read `http` for a while; the preview's is the one to open.
-		return ours( preview ) ? [ { ...site, url: preview.url, preview: info( preview ) } ] : [];
+		return isCloudPreview( preview )
+			? [ { ...site, url: preview.url, preview: info( preview ) } ]
+			: [];
 	} );
 	// A preview WordPress.com no longer serves is gone from the account's sites, and stays here
 	// until it is removed.
 	const gone = previews
-		.filter( ( preview ) => ours( preview ) && ! sites.some( ( site ) => site.id === preview.id ) )
+		.filter(
+			( preview ) => isCloudPreview( preview ) && ! sites.some( ( site ) => site.id === preview.id )
+		)
 		.map(
 			( preview ): LiveSite =>
 				( {
@@ -83,13 +103,16 @@ const REFUSALS: Record< string, string > = {
 		'WordPress.com limits how many sites an account makes in an hour, and this account has reached that. Try again later.',
 	preview_site_limit_reached:
 		'This account has as many sites that aren’t launched as WordPress.com allows. Launch or delete one, then try again.',
-	preview_site_busy: 'Another site is being made on this account. Try again in a moment.',
+	preview_site_busy:
+		'WordPress.com is still setting up another site on your account. Try again in a moment.',
 };
+
+export class PreviewCreationRefused extends Error {}
 
 export function creationError( error: unknown ): unknown {
 	const cause = ( error as { cause?: { error?: unknown; code?: unknown } } | undefined )?.cause;
 	const refusal = REFUSALS[ String( cause?.error ?? cause?.code ) ];
-	return refusal ? new Error( refusal ) : error;
+	return typeof refusal === 'string' ? new PreviewCreationRefused( refusal ) : error;
 }
 
 export async function createSite( token: string, name: string ): Promise< LiveSite > {

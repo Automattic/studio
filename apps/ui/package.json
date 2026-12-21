@@ -9,10 +9,8 @@
 		"playground": "STUDIO_TARGET=playground vite --port 5300 --open",
 		"build": "vite build",
 		"build:local": "STUDIO_TARGET=local vite build",
-		"lint:unused": "knip --directory ../.. --workspace @studio/ui",
 		"typecheck": "tsc -p tsconfig.json --noEmit",
 		"preview": "vite preview",
-		"preview:local": "STUDIO_TARGET=local vite preview",
 		"dev:live": "STUDIO_TARGET=live vite",
 		"build:live": "STUDIO_TARGET=live vite build"
 	},
@@ -41,6 +39,7 @@
 		"@wordpress/react-i18n": "4.57.0",
 		"clsx": "^2.1.1",
 		"entities": "^6.0.0",
+		"fflate": "^0.8.3",
 		"html-to-image": "^1.11.13",
 		"lucide-react": "1.48.0",
 		"react": "^19.2.6",

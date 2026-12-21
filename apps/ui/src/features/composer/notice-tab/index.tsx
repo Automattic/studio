@@ -1,43 +1,40 @@
 import { Button, IconButton, MarqueeLabel } from '@studio/ds';
-import { CreditBalanceIcon, CreditIcon, XIcon } from '@studio/ds/icons';
+import { CircleAlertIcon, CreditBalanceIcon, CreditIcon, XIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { clsx } from 'clsx';
-import { useOpenSettings } from '@/data/use-open-settings';
 import styles from './style.module.css';
 import type { SubmitFeedback } from '@studio/ds/hooks';
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 
-export interface ComposerNotice {
+export type ComposerNotice = {
 	message: string;
-	icon?: ReactNode;
+	icon?: ComponentType;
 	tourReason?:
 		| 'offline'
 		| 'provider_error'
 		| 'connect'
 		| 'quota_error'
 		| 'provider_blocked'
-		| 'beta_access'
 		| 'verify_email'
 		| 'payment_method'
 		| 'credits';
 	tourTitle?: string;
 	tourDescription?: string;
 	creditIndicator?: number | 'purchased';
-	onDismiss?: () => void;
-	action?: { label: string; onClick: () => void; ariaLabel?: string };
 	// A dialog the action opens, kept mounted with the notice.
 	dialog?: ReactNode;
-}
+} & (
+	| { action?: { label: string; onClick: () => void; ariaLabel?: string }; onDismiss?: never }
+	| { onDismiss: () => void; action?: never }
+);
 
-export function NoticeTabRow( {
-	className,
+function NoticeTabRow( {
 	message,
-	icon,
+	icon: Icon = CircleAlertIcon,
 	creditIndicator,
 	action,
 	onDismiss,
+	blocking,
 	feedback,
-	quietAction = false,
 	role,
 	tour = false,
 	tourReason,
@@ -45,74 +42,55 @@ export function NoticeTabRow( {
 	tourDescription,
 	dialog,
 }: ComposerNotice & {
-	className?: string;
 	feedback?: SubmitFeedback;
-	quietAction?: boolean;
-	role?: 'alert' | 'status';
+	role: 'alert' | 'status';
+	blocking: boolean;
 	tour?: boolean;
 } ) {
-	const openSettings = useOpenSettings();
+	const text = /[\p{Sentence_Terminal}…]$/u.test( message ) ? message : `${ message }.`;
 	const tourProps = {
 		'data-tour-blocked': tour || undefined,
 		'data-tour-reason': tourReason,
 		'data-tour-title': tourTitle,
-		'data-tour-description': tourDescription ?? message,
+		'data-tour-description': tourDescription ?? text,
 	};
 	return (
 		<div
-			className={ clsx( styles.noticeContent, className ) }
+			className={ styles.noticeContent }
 			data-tour={ tour && ! action ? 'composer' : undefined }
 			{ ...tourProps }
 			role={ role }
 			data-marquee-row
 			data-feedback={ feedback ?? undefined }
 		>
-			{ creditIndicator !== undefined ? (
+			{ creditIndicator === 'purchased' ? (
+				<CreditIcon />
+			) : creditIndicator !== undefined ? (
+				<CreditBalanceIcon remainingFraction={ creditIndicator } />
+			) : (
+				<Icon />
+			) }
+			<MarqueeLabel>{ text }</MarqueeLabel>
+			{ action ? (
+				<Button
+					data-tour={ tour ? 'composer' : undefined }
+					{ ...tourProps }
+					shape="round"
+					variant={ blocking ? 'destructive' : 'outline' }
+					aria-label={ action.ariaLabel }
+					onClick={ action.onClick }
+				>
+					{ action.label }
+				</Button>
+			) : onDismiss ? (
 				<IconButton
-					className={ styles.usageButton }
 					shape="round"
 					variant="muted-ghost"
-					label={ __( 'View usage' ) }
-					onClick={ () => openSettings( 'usage' ) }
-					icon={
-						creditIndicator === 'purchased' ? (
-							<CreditIcon />
-						) : (
-							<CreditBalanceIcon
-								remainingFraction={ creditIndicator }
-								className={ styles.creditBalanceIcon }
-							/>
-						)
-					}
+					label={ creditIndicator !== undefined ? __( 'Dismiss credit notice' ) : __( 'Close' ) }
+					tooltipLabel={ creditIndicator !== undefined ? __( 'Dismiss' ) : undefined }
+					icon={ <XIcon /> }
+					onClick={ onDismiss }
 				/>
-			) : null }
-			{ icon }
-			<MarqueeLabel>{ message }</MarqueeLabel>
-			{ action || onDismiss ? (
-				<div className={ styles.actions }>
-					{ action ? (
-						<Button
-							data-tour={ tour ? 'composer' : undefined }
-							{ ...tourProps }
-							shape={ role ? 'round' : undefined }
-							variant={ feedback ? 'destructive' : quietAction ? 'muted-ghost' : 'outline' }
-							aria-label={ action.ariaLabel }
-							onClick={ action.onClick }
-						>
-							{ action.label }
-						</Button>
-					) : null }
-					{ onDismiss ? (
-						<IconButton
-							className={ styles.dismissButton }
-							shape="round"
-							variant="muted-ghost"
-							label={ __( 'Dismiss credit notice' ) }
-							icon={ <XIcon /> }
-							onClick={ onDismiss }
-						/>
-					) : null }
-				</div>
 			) : null }
 			{ dialog }
 		</div>
@@ -122,12 +100,16 @@ export function NoticeTabRow( {
 // Queued messages and sending notices share the tab above the composer.
 export function NoticeTab( {
 	notice,
+	blocking,
+	role,
 	feedback,
 	hidden,
 	tour = false,
 	children,
 }: {
 	notice?: ComposerNotice;
+	role: 'alert' | 'status';
+	blocking: boolean;
 	feedback: SubmitFeedback;
 	hidden?: boolean;
 	tour?: boolean;
@@ -138,14 +120,15 @@ export function NoticeTab( {
 			className={ styles.notice }
 			data-has-queue={ Boolean( children ) || undefined }
 			hidden={ hidden }
-			data-feedback={ notice ? feedback ?? undefined : undefined }
+			data-blocking={ blocking || undefined }
 		>
 			{ children }
 			{ notice ? (
 				<NoticeTabRow
 					{ ...notice }
-					role={ notice.onDismiss ? 'status' : 'alert' }
-					feedback={ feedback }
+					role={ role }
+					blocking={ blocking }
+					feedback={ role === 'alert' ? feedback : undefined }
 					tour={ tour }
 				/>
 			) : null }

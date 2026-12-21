@@ -53,6 +53,10 @@
 	width: 100%;
 }
 
+.choices button[aria-busy='true'] {
+	opacity: 1;
+}
+
 .page .choices {
 	padding-inline-start: var( --site-text-inset );
 	margin-block-end: var( --space-2 );

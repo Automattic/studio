@@ -35,8 +35,7 @@ export function readSignIn(): LiveSignIn | null {
 
 // Chats run on the account's WordPress.com credits; other providers' keys have no place to be
 // kept here.
-export function readAiSettings(): AiSettings {
-	const signIn = readSignIn();
+export function readAiSettings( signIn = readSignIn() ): AiSettings {
 	return {
 		provider: 'wpcom',
 		imageProviders: signIn ? [ 'wpcom' ] : [],
@@ -65,9 +64,10 @@ export async function hasLiveSession(): Promise< boolean > {
 }
 
 // Leaves for WordPress.com, which comes back to the page the user was on.
-export function startSignIn() {
-	const returnTo = location.pathname + location.search;
-	location.assign( `/auth/sign-in?return=${ encodeURIComponent( returnTo ) }` );
+export function startSignIn( signup = false, returnTo = location.pathname + location.search ) {
+	location.assign(
+		`/auth/sign-in?return=${ encodeURIComponent( returnTo ) }${ signup ? '&signup=1' : '' }`
+	);
 }
 
 export async function signOut() {

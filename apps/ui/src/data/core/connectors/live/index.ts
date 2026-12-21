@@ -61,7 +61,6 @@ const defaultPreferences = (): UserPreferences => ( {
 	studioCliExternallyManaged: false,
 	pinnedModels: [],
 	sidebarSections: [],
-	sidebarLiveSections: [],
 	confirmChatArchive: true,
 	agentAutoMode: false,
 } );
@@ -144,20 +143,14 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			studioLogs: false,
 			loopbackSignIn: false,
 			globalSkills: true,
-			skillEditing: true,
-			remoteChats: true,
-			sessionConfirmations: true,
-			messageReplies: true,
-			sidebarSectionSort: true,
-			sidebarSiteOrder: true,
 		},
 
 		agenticRequiresAuth: true,
 		async getAuthUser() {
 			return readSignIn()?.user ?? null;
 		},
-		async authenticate() {
-			startSignIn();
+		async authenticate( signup ) {
+			startSignIn( signup );
 		},
 		async logout() {
 			await backend.setSignIn( null );
@@ -224,6 +217,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		deleteCheckpoint: local( 'deleteCheckpoint' ),
 		deleteAllCheckpoints: local( 'deleteAllCheckpoints' ),
 		getCheckpointStorage: async () => 0,
+		setSiteCheckpointsEnabled: async () => {},
 		getSiteThumbnail: async () => null,
 		captureAnnotationRegion: local( 'captureAnnotationRegion' ),
 		captureSitePreview: async () => null,
@@ -337,6 +331,8 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			];
 		},
 		setSessionModel: ( sessionId, model ) => backend.setSessionModel( sessionId, model ),
+		setSessionSiteAgentModel: ( sessionId, model ) =>
+			backend.setSessionSiteAgentModel( sessionId, model ),
 		setSessionProvider: ( sessionId, provider, model, thinking ) =>
 			backend.setSessionProvider( sessionId, provider, model, thinking ),
 		setSessionThinking: ( sessionId, model, thinking ) =>
@@ -469,5 +465,48 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		installAppUpdate: async () => {},
 		onAppUpdateStatusChanged: none,
 		onAppUpdateNotAvailable: none,
+	};
+}
+
+// A visitor can use the workspace before signing in. Keep settings in memory and
+// leave the account service and agent worker disconnected.
+export function createGuestConnector( live: Connector ): Connector {
+	const preferences = defaultPreferences();
+	const tour: TourProgress = { step: 'ineligible', whatsNewSeenVersion: WHATS_NEW_VERSION };
+	let instructions = '';
+	let enabled = true;
+	const signIn = async (): Promise< never > => {
+		startSignIn();
+		throw new Error( __( 'Log in to WordPress.com first.' ) );
+	};
+	return {
+		...live,
+		init: undefined,
+		capabilities: { ...live.capabilities, guest: true, globalSkills: false },
+		getAuthUser: async () => null,
+		getStudioAssistantQuota: async () => null,
+		getAiSettings: async () => readAiSettings( null ),
+		listAccountSites: async () => [],
+		getSessions: async () => [],
+		searchMessages: async () => [],
+		getActiveAgentRuns: async () => [],
+		createLiveSite: signIn,
+		getUserPreferences: async () => ( { ...preferences } ),
+		setUserPreferences: async ( change ) => {
+			Object.assign( preferences, change );
+		},
+		getAgentInstructions: async () => instructions,
+		saveAgentInstructions: async ( content ) => {
+			instructions = content;
+		},
+		getAgentInstructionsEnabled: async () => enabled,
+		setAgentInstructionsEnabled: async ( value ) => {
+			enabled = value;
+		},
+		getGlobalSkills: async () => [],
+		getTourProgress: async () => ( { ...tour } ),
+		updateTourProgress: async ( patch ) => {
+			Object.assign( tour, patch );
+		},
 	};
 }

@@ -7,8 +7,14 @@ import type { StoredAuthToken } from '@studio/common/lib/auth-token';
 import type { SyncEvent } from '@studio/common/lib/sync/activity';
 import type { WorkspaceLayout } from '@studio/common/types/workspace-layout';
 
+interface AddSitePayload {
+	backup?: { path: string; name: string };
+	// The SSH form's values: `host` is `user@server` or `user@server:port`.
+	ssh?: { host: string; path?: string; wpUser?: string };
+}
+
 export interface IpcEvents {
-	'add-site': [ { backup?: { path: string; name: string } } | void ];
+	'add-site': [ AddSitePayload | void ];
 	'new-chat': [ void ];
 	'open-folder': [ void ];
 	'open-site': [ { siteId: string } ];
@@ -36,7 +42,7 @@ export interface IpcEvents {
 	'toggle-sidebar': [ void ];
 	'toggle-panel': [ void ];
 	'set-workspace-layout': [ WorkspaceLayout ];
-	'user-settings': [ { tabName?: string; settingId?: string } ];
+	'user-settings': [ { settingId?: string } ];
 	'window-fullscreen-change': [ boolean ];
 	'ai-agent-event': [ AgentRunEvent ];
 	'app-update-status': [ AppUpdateStatus ];

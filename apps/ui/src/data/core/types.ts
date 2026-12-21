@@ -44,17 +44,15 @@ import type { OnboardingHints } from '@studio/common/lib/user-settings/user-pref
 import type {
 	PreviewToolbarAction,
 	SidebarPinnedSort,
-	LiveSiteSort,
 	SidebarSiteSort,
 	SidebarChatSort,
-	SidebarMode,
 	ColorScheme,
 	QuitSitesBehavior,
 } from '@studio/common/lib/user-settings/preferences';
 import type {
 	SidebarSection,
 	SidebarSectionChange,
-	SidebarSectionEdit,
+	SidebarSiteNameChange,
 } from '@studio/common/lib/user-settings/sidebar-sections';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
 import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
@@ -161,6 +159,8 @@ export interface SiteDetails {
 	// "Stop, restart on next launch" behavior; the renderer starts them on boot.
 	autoStart?: boolean;
 	hideFrontendAdminBar?: boolean;
+	// False when the user switched automatic checkpoints off for this site.
+	checkpointsEnabled?: boolean;
 	// The Studio operation currently holding the site, from the CLI. Present
 	// regardless of who started it — the user, the desktop app, or the agent.
 	operation?: SiteOperation;
@@ -188,15 +188,12 @@ export interface AuthUser {
 // between a native flow and a browser-friendly fallback (instead of branching on
 // "am I in Electron"). The desktop app has them all; `studio ui` has fewer.
 interface ConnectorCapabilities {
+	guest?: boolean;
 	siteActivation?: boolean;
-	messageReplies?: boolean;
 	chatMentions?: boolean;
-	sessionConfirmations?: boolean;
 	/** A site reorder saves its position and the Manual sort setting together. */
 	sidebarSiteReorder?: boolean;
 	sidebarSiteInsert?: boolean;
-	sidebarSectionSort?: boolean;
-	sidebarSiteOrder?: boolean;
 	// A native OS folder picker is available (`selectSiteFolder`). When false,
 	// the UI offers an editable path field instead.
 	nativeFolderPicker: boolean;
@@ -214,7 +211,6 @@ interface ConnectorCapabilities {
 	// A sign-in on a provider's site runs in the host: a `loopback` one comes back to a local port,
 	// which the page can't listen on, and a `device` one waits on endpoints the page can't reach.
 	loopbackSignIn: boolean;
-	providerConnectCancellation?: boolean;
 	// The host runs on the user's computer: its sites are there, so they open in its apps (folder,
 	// editor, terminal) and use what needs it (custom domains, Xdebug), and so are its accounts with
 	// AI providers and hosts. A host without one works on the sites of the user's account only.
@@ -223,16 +219,18 @@ interface ConnectorCapabilities {
 	interactiveTour?: boolean;
 	// The host keeps the user's skills for all sites (`getGlobalSkills`).
 	globalSkills: boolean;
-	// The host makes and changes the user's skills (`createSkill`, `getSkill`, `updateSkill`).
-	skillEditing: boolean;
 	// The host saves, lists and restores sites' checkpoints.
 	checkpoints?: boolean;
-	// The host makes chats that work on a remote site (`createSession`'s `remoteSite`), which
-	// live mode needs.
-	remoteChats: boolean;
 	// The host creates a site from a static HTML folder or website URL (`createSite`'s
 	// `staticImportSource`).
 	staticSiteImport?: boolean;
+}
+
+export interface AddSitePayload {
+	// A backup an `import-site` link downloaded.
+	backup?: { path: string; name: string };
+	// The SSH form's values from a `connect-ssh-site` link: `host`, and maybe `path` and `wpUser`.
+	ssh?: Record< string, string >;
 }
 
 export interface Connector {
@@ -255,7 +253,7 @@ export interface Connector {
 		analytics?: AuthAnalytics
 	): Promise< void >;
 	logout(): Promise< void >;
-	onAuthStateChanged?( listener: () => void ): () => void;
+	onAuthStateChanged( listener: () => void ): () => void;
 
 	// Onboarding — whether the user has been through (or skipped) the
 	// first-run welcome screen.
@@ -317,6 +315,8 @@ export interface Connector {
 	deleteAllCheckpoints( siteId: string ): Promise< void >;
 	// The bytes the site's checkpoints use.
 	getCheckpointStorage( siteId: string ): Promise< number >;
+	// Switches automatic checkpoints on or off for one site.
+	setSiteCheckpointsEnabled( siteId: string, enabled: boolean ): Promise< void >;
 	// The last page of the site captured in a preview, shown while it's stopped.
 	// Null when the site has not been captured yet.
 	getSiteThumbnail( siteId: string ): Promise< string | null >;
@@ -369,9 +369,8 @@ export interface Connector {
 	downloadChatImage?( url: string, signal?: AbortSignal ): Promise< Blob | 'too-large' | null >;
 	readLocalMediaFile( path: string ): Promise< LocalMediaFile >;
 
-	// Reads a picked Blueprint file (JSON or zip bundle) or path for the add-site preview,
-	// without keeping anything: `createSite` opens the same source again.
-	readBlueprint( source: File | string ): Promise< Blueprint >;
+	// A ZIP without a Blueprint returns null so Add site can offer to import it as a backup.
+	readBlueprint( source: File | string ): Promise< Blueprint | null >;
 
 	// Imports a backup into an already-created site and starts the usable site.
 	// `backupPath` comes from `getFilePath` for the currently selected file.
@@ -446,6 +445,8 @@ export interface Connector {
 		provider: SitesProviderId,
 		localSiteId?: string
 	): Promise< RemoteSiteConnection< SitesProviderId >[] >;
+	// Whether the local site has connections that only an account the user is signed out of lists.
+	hasSignedOutConnections?( provider: SitesProviderId, localSiteId: string ): Promise< boolean >;
 	// Every site the provider's account can connect a local site to.
 	listAccountSites( provider: SitesProviderId ): Promise< AccountSite[] >;
 	// Connects the local site to a remote one, or updates the connection. The remote site is
@@ -507,9 +508,9 @@ export interface Connector {
 	): Promise< void >;
 	// Every push, pull and preview, whoever started it, as published by the CLI.
 	onSyncActivity( listener: ( event: SyncEvent ) => void ): () => void;
-	// Stops an in-flight push or pull, rejecting the operation with a cancelled
+	// Stops an in-flight push, pull or preview, rejecting the operation with a cancelled
 	// error. A no-op once the operation is past the point where stopping is safe
-	// (`canCancelPush` / `canCancelPull`), and when nothing is running.
+	// (`canCancelPush` / `canCancelPull` / `canCancelPreview`), and when nothing is running.
 	cancelSync( siteId: string, remoteSiteId: string | number ): Promise< void >;
 	// For a selective pull: the remote site's latest backup, or `null` when it has none, and
 	// the raw entries of one of its folders, which the UI validates and maps to tree nodes.
@@ -589,6 +590,8 @@ export interface Connector {
 	// on the next turn; the change survives reloads because it's written to the
 	// session JSONL.
 	setSessionModel( sessionId: string, model: AiModelId ): Promise< void >;
+	// Switch the model of the chat's site agent from its next turn.
+	setSessionSiteAgentModel( sessionId: string, model: string ): Promise< void >;
 	// Pin the session to an AI provider, with the model it should use there.
 	// Same mechanism as setSessionModel: an entry in the session JSONL the CLI
 	// honors on resume.
@@ -604,7 +607,7 @@ export interface Connector {
 		model: AiModelId,
 		thinking: ThinkingSetting
 	): Promise< void >;
-	steerAgentRun?(
+	steerAgentRun(
 		runId: string,
 		id: string,
 		payload: import('@studio/agent/protocol/chat-images').StudioAiSessionInputPayload
@@ -723,8 +726,8 @@ export interface Connector {
 
 	// Opens a live site's connection (`remoteSite` as `<provider>:<id>`) when its chat opens or
 	// regains focus, so the next turn starts without signing in. Resolves with whether the site can
-	// be reached that way. A host without it connects when the turn starts.
-	connectLiveSite?( remoteSite: string ): Promise< boolean >;
+	// be reached that way.
+	connectLiveSite( remoteSite: string ): Promise< boolean >;
 
 	// Analytics — record a Tracks event. The desktop wrapper attaches the surface
 	// params (channel/ui_version); see `docs/design-docs/analytics-tracks.md`.
@@ -845,10 +848,8 @@ export interface Connector {
 	onToggleSidebar( listener: () => void ): () => void;
 
 	// Fires when the user activates "File > Add Site…" (or its keyboard
-	// shortcut) in the application menu.
-	onAddSite(
-		listener: ( payload?: { backup?: { path: string; name: string } } | void ) => void
-	): () => void;
+	// shortcut) in the application menu, or follows a link that adds a site.
+	onAddSite( listener: ( payload?: AddSitePayload | void ) => void ): () => void;
 	onNewChat( listener: () => void ): () => void;
 	onOpenFolder( listener: () => void ): () => void;
 	// Desktop links and Spotlight select a site in the Studio workspace.
@@ -950,23 +951,19 @@ export interface UserPreferences {
 	// The sidebar's Pinned group, in order, as site and chat keys.
 	sidebarPins?: string[];
 	sidebarSections?: SidebarSection[];
-	sidebarLiveSections?: SidebarSection[];
-	sidebarLiveGroupOrder?: string[];
-	sidebarLiveSiteSort?: LiveSiteSort;
-	sidebarLiveSiteOrder?: string[];
 	sidebarGroupOrder?: string[];
 	sidebarPinnedSort?: SidebarPinnedSort;
 	sidebarSiteOrder?: string[];
 	sidebarSiteSort?: SidebarSiteSort;
 	sidebarChatSort?: SidebarChatSort;
-	// Which sites the sidebar lists: the local ones, or the account's remote ones.
-	sidebarMode?: SidebarMode;
+	sidebarSiteNames?: Record< string, string >;
 	// Each site's chats in the order the user dragged them into, by site id.
 	sidebarChatOrder?: Record< string, string[] >;
 	// The pinned browser shortcuts, in toolbar order.
 	previewToolbar?: PreviewToolbarAction[];
 	showRecentChats?: boolean;
 	// Absent when the host predates the archive confirmation preference.
+	followUpBehavior?: 'queue' | 'steer';
 	confirmChatArchive?: boolean;
 	// Opening a site's chats in the sidebar folds the others.
 	autoCollapseSites?: boolean;
@@ -1005,7 +1002,7 @@ export type WritableUserPreferences = Omit<
 	| 'locale'
 	| 'studioCliExternallyManaged'
 	| 'sidebarSections'
-	| 'sidebarLiveSections'
+	| 'sidebarSiteNames'
 	| 'pinnedModelEfforts'
 	| 'pinnedModels'
 > & {
@@ -1013,8 +1010,8 @@ export type WritableUserPreferences = Omit<
 	pinnedModelChange: PinnedModelChange;
 	pinnedEffortChange: { key: string; level: Exclude< ThinkingSetting, 'default' > | null };
 	sidebarPinToAdd: string;
+	sidebarSiteNameChange: SidebarSiteNameChange;
 	sidebarSectionChange: SidebarSectionChange;
-	sidebarLiveSectionChange: SidebarSectionEdit;
 };
 
 // Attributes a preference write to an in-app surface for settings-change Tracks

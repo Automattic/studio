@@ -62,6 +62,21 @@ afterEach( () => vi.unstubAllGlobals() );
 describe( 'command palette', () => {
 	beforeEach( () => localStorage.clear() );
 
+	it( 'keeps new site and settings available without sidebar commands in an empty hosted workspace', async () => {
+		const connector = createFakeConnector(
+			{ user: TEST_USER },
+			{ capabilities: { localMachine: false } }
+		);
+		renderApp( { connector, path: '/' } );
+		await screen.findByText( 'WordPress Studio' );
+		await openPalette();
+		expect( option( 'New site…' ) ).toBeVisible();
+		expect( option( 'Settings' ) ).toBeVisible();
+		expect(
+			screen.queryByRole( 'option', { name: /^(Show|Hide) sidebar$/ } )
+		).not.toBeInTheDocument();
+	} );
+
 	it.each( [ true, false ] )(
 		'leaves the unused sidebar unmounted (collapsed: %s)',
 		async ( collapsed ) => {

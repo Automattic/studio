@@ -1,4 +1,4 @@
-import { AGENT_APP_NAMES, CHATGPT_PLUGIN_URL } from '@studio/common/lib/agent-apps';
+import { AGENT_APP_NAMES, AGENT_PLUGIN_URLS } from '@studio/common/lib/agent-apps';
 import { Badge, Button } from '@studio/ds';
 import { ExternalLinkIcon, PlugIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
@@ -14,7 +14,14 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 	const connector = useConnector();
 	const connect = useConnectAgentApp();
 	const connected = app.installed && app.connected;
-	const showChatGPTLink = app.id === 'codex' && ! connected;
+	const pluginUrl = ! connected && AGENT_PLUGIN_URLS[ app.id ];
+	let description = getAgentAppDescription( app.id );
+	if ( pluginUrl ) {
+		description =
+			app.id === 'cursor'
+				? __( 'Install or manage the WordPress Studio plugin in Cursor.' )
+				: __( 'Install the WordPress Studio plugin in ChatGPT.' );
+	}
 	const isUpdate = !! app.updateStatus;
 	const pending = connect.isPending || app.updateStatus === 'updating';
 	const canRetry = !! connect.error || app.updateStatus === 'failed';
@@ -47,21 +54,10 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 					</Badge>
 				) : null
 			}
-			icon={
-				<AppIcon
-					app={ app.id }
-					fallback={
-						<span className={ styles.appIconFallback }>
-							<PlugIcon />
-						</span>
-					}
-				/>
-			}
+			icon={ <AppIcon app={ app.id } fallback={ <PlugIcon /> } /> }
 			description={
 				<>
-					{ showChatGPTLink
-						? __( 'Install the WordPress Studio plugin in ChatGPT.' )
-						: getAgentAppDescription( app.id ) }
+					{ description }
 					{ connect.error ? (
 						<span role="alert" className={ styles.agentAppError }>
 							{ connect.error.message }
@@ -71,12 +67,9 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 			}
 		>
 			{ ( control ) => {
-				if ( showChatGPTLink ) {
+				if ( pluginUrl ) {
 					return (
-						<Button
-							{ ...control }
-							onClick={ () => void connector.openExternalUrl( CHATGPT_PLUGIN_URL ) }
-						>
+						<Button { ...control } onClick={ () => void connector.openExternalUrl( pluginUrl ) }>
 							{ __( 'View plugin' ) }
 							<ExternalLinkIcon data-icon="inline-end" />
 						</Button>

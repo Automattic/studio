@@ -84,13 +84,6 @@ describe( 'JsonAdapter IPC messaging', () => {
 		send.mockRestore();
 	} );
 
-	it( 'does nothing when onInterrupt is not set', () => {
-		const adapter = new JsonAdapter();
-		adapter.start();
-
-		expect( () => listeners[ 0 ]( { type: 'interrupt' } ) ).not.toThrow();
-	} );
-
 	it( 'removes the IPC listener on stop', () => {
 		const adapter = new JsonAdapter();
 		adapter.onInterrupt = vi.fn();

@@ -12,6 +12,7 @@ import {
 } from '@studio/agent/protocol/chat-images';
 
 export interface ComposerImageAttachment {
+	annotationCapture?: boolean;
 	id: string;
 	kind: 'image';
 	name: string;
@@ -30,9 +31,7 @@ export interface ComposerFileAttachment {
 	preview?: ComposerFilePreview;
 }
 
-export type ComposerFilePreview =
-	| { kind: 'image'; dataUrl: string }
-	| { kind: 'text'; text: string };
+type ComposerFilePreview = { kind: 'image'; dataUrl: string } | { kind: 'text'; text: string };
 
 export type ComposerAttachment = ComposerImageAttachment | ComposerFileAttachment;
 
@@ -73,6 +72,7 @@ export function toComposerSendAttachments(
 				mimeType: attachment.mimeType,
 				size: attachment.size,
 				dataBase64: attachment.dataBase64,
+				...( attachment.annotationCapture && { annotationCapture: true } ),
 			} );
 		} else {
 			files.push( {

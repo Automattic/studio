@@ -174,7 +174,7 @@ describe( 'AccountMenu', () => {
 		await screen.findByRole( 'button', { name: TEST_USER.displayName } );
 		expect( await screen.findByText( 'Logged in to WordPress.com' ) ).toBeVisible();
 		expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-			true,
+			false,
 			'settings',
 			expect.objectContaining( { placement: 'account_menu', account_choice: 'browser' } )
 		);

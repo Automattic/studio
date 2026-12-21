@@ -69,9 +69,13 @@
 			"project": "src/**/*.{ts,tsx}"
 		},
 		"packages/agent": {
+			"includeEntryExports": true,
 			"project": "**/*.ts"
 		},
 		"packages/blueprints": {
+			"project": "**/*.ts"
+		},
+		"packages/snapshots": {
 			"project": "**/*.ts"
 		},
 		"packages/ds": {
@@ -79,6 +83,7 @@
 		},
 		"packages/common": {
 			"entry": [ "globals.ts" ],
+			"includeEntryExports": true,
 			"project": "**/*.ts"
 		},
 		"tools/capture-harness": {

@@ -4,7 +4,7 @@ import { Kbd } from '../kbd';
 import { Spinner } from '../spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../tooltip';
 import styles from './style.module.css';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, ReactElement, ReactNode } from 'react';
 
 export type ButtonVariant =
 	| 'neutral'
@@ -88,6 +88,46 @@ export function Button( {
 	);
 }
 
+/** A shortcut row can trigger an action or label a native choice. */
+export function ShortcutButton( {
+	children,
+	shortcut,
+	...props
+}: {
+	children: ReactNode;
+	shortcut?: string;
+} & (
+	| { input: ReactElement< ComponentProps< 'input' > >; media?: ReactNode }
+	| Pick< ButtonProps, 'onClick' | 'aria-describedby' | 'disabled' >
+) ) {
+	const content = (
+		<>
+			{ children }
+			{ shortcut && <Kbd variant="inset">{ shortcut }</Kbd> }
+		</>
+	);
+	if ( 'input' in props ) {
+		return (
+			<label
+				className={ clsx( styles.button, styles.choiceButton ) }
+				data-variant="muted"
+				data-layout="inline"
+				data-disabled={ props.input.props.disabled || undefined }
+				data-media={ props.media ? true : undefined }
+			>
+				{ props.input }
+				{ props.media }
+				{ content }
+			</label>
+		);
+	}
+	return (
+		<Button variant="muted" layout="inline" aria-keyshortcuts={ shortcut } { ...props }>
+			{ content }
+		</Button>
+	);
+}
+
 /** A native radio choice with the outline button's interaction states. */
 export function RadioButton( {
 	children,
@@ -100,7 +140,7 @@ export function RadioButton( {
 } ) {
 	return (
 		<label
-			className={ clsx( styles.button, styles.radioButton, className ) }
+			className={ clsx( styles.button, styles.choiceButton, className ) }
 			data-variant="outline"
 			data-size={ size }
 		>
@@ -118,10 +158,10 @@ export function ToolbarButton( { className, ...props }: ButtonProps ) {
 
 type Shortcut = { displayShortcut: string; ariaKeyShortcut: string };
 
-type IconButtonProps = Omit< ButtonProps, 'size' | 'layout' > & {
+type IconButtonProps = Omit< ButtonProps, 'size' | 'layout' | 'aria-label' | 'aria-labelledby' > & {
 	size?: 'compact' | 'sm';
 	icon: ReactNode;
-	/** The accessible name, also shown in the tooltip. */
+	/** The accessible name and default tooltip text. */
 	label: string;
 	shortcut?: Shortcut;
 	tooltip?: boolean;
@@ -130,7 +170,7 @@ type IconButtonProps = Omit< ButtonProps, 'size' | 'layout' > & {
 	tooltipSide?: ComponentProps< typeof TooltipContent >[ 'side' ];
 };
 
-/** An icon-only Button, named by a tooltip. */
+/** An icon-only Button with a stable accessible name, even while its tooltip changes. */
 export function IconButton( {
 	icon,
 	label,
@@ -148,10 +188,11 @@ export function IconButton( {
 		<Button
 			variant={ variant }
 			data-icon-button={ size ?? '' }
-			aria-label={ label }
 			aria-keyshortcuts={ shortcut?.ariaKeyShortcut }
 			focusableWhenDisabled
 			{ ...props }
+			aria-labelledby={ undefined }
+			aria-label={ label }
 		>
 			{ icon }
 			{ children }

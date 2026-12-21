@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { describe, expect, it, vi } from 'vitest';
 import {
 	openServerShell,
@@ -72,6 +72,25 @@ describe.skipIf( process.platform === 'win32' )( 'a shell that stays on the serv
 		await expect( running ).rejects.toBeInstanceOf( ServerShellClosed );
 		await expect( shell.run( 'true' ) ).rejects.toBeInstanceOf( ServerShellClosed );
 	} );
+
+	it( 'leaves nothing running once a session ends during a command', async () => {
+		let ready = '';
+		const shell = await openServerShell( ( script, io ) => {
+			ready = script.match( /^echo (studio-ready-\S+)$/m )![ 1 ];
+			return session( script, io );
+		} );
+		// Every process of the server has its script, and so `ready`, in its command line.
+		const left = () => spawnSync( 'pgrep', [ '-f', ready ], { encoding: 'utf8' } ).stdout.trim();
+		const running = shell.run( 'sleep 0.3' );
+		shell.close();
+		await expect( running ).rejects.toBeInstanceOf( ServerShellClosed );
+
+		try {
+			await vi.waitFor( () => expect( left() ).toBe( '' ), { timeout: 5000, interval: 100 } );
+		} finally {
+			spawnSync( 'pkill', [ '-f', ready ] );
+		}
+	}, 10_000 );
 
 	it( 'closes the session and fails commands when a reply header is garbled', async () => {
 		const encoder = new TextEncoder();

@@ -455,7 +455,7 @@ function SessionViewContent( {
 	const siteLoading =
 		! isSiteStopping && ( isSiteStarting || ( !! ownerSite && revealingSiteId === ownerSite.id ) );
 	const showStoppedPreview =
-		! panelVisible && !! ownerSite && ( ! ownerSite.running || isSiteStopping ) && ! isSiteStarting;
+		!! ownerSite && ( ! ownerSite.running || isSiteStopping ) && ! isSiteStarting;
 	const isSiteBusy = useIsSiteBusy( ownerSite );
 	const canAutoStart = !! ownerSite && effectiveEnvironment === 'local';
 	const { mutate: setThinking } = useSetSessionThinking( sessionId ?? '' );

@@ -7,7 +7,13 @@ import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failu
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { useContext, useEffect, useRef } from 'react';
-import { dismissToast, openStudioLogsAction, toast } from '@/data/app-messages';
+import {
+	clearToast,
+	dismissToast,
+	openStudioLogsAction,
+	toast,
+	type ToastAction,
+} from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { PortConflictError } from '@/data/core/port-conflict';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
@@ -71,22 +77,28 @@ export function useSites() {
 	} );
 }
 
+export function notifySiteCreated(
+	{ name, path, running }: { name: string; path?: string; running?: boolean },
+	action?: ToastAction
+) {
+	// translators: %s is the site name.
+	toast.success( sprintf( __( 'Site created: %s' ), getSiteDisplayName( name ) ), {
+		id: path ? `create-site:${ path }` : undefined,
+		action,
+		// Leave time for the preview to open when entering the first site.
+		delayMs: running && ! action ? SITE_CREATED_NOTICE_DELAY_MS : undefined,
+	} );
+}
+
 export function useCreateSite() {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	return useMutation( {
 		mutationFn: ( params: CreateSiteParams ) => connector.createSite( params ),
-		onSuccess: async ( site, { path, flowType } ) => {
+		onSuccess: async ( _site, { path } ) => {
 			await queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
-			// translators: %s is the site name.
-			toast.success( sprintf( __( 'Site created: %s' ), getSiteDisplayName( site.name ) ), {
-				id: `create-site:${ path }`,
-				// Leave time for the dialog to navigate and the preview panel to open.
-				delayMs:
-					site.running && flowType !== 'import' && flowType !== 'sync'
-						? SITE_CREATED_NOTICE_DELAY_MS
-						: undefined,
-			} );
+			// Clear any earlier failure. The dialog announces success after setup finishes.
+			clearToast( `create-site:${ path }` );
 		},
 		onError: ( error, { name, path } ) =>
 			// translators: %s is the site name.

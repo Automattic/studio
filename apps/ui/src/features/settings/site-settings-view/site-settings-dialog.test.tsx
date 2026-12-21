@@ -15,6 +15,7 @@ const site = makeSite( {
 } );
 
 function setup( {
+	colorScheme = 'light',
 	logExists = false,
 	sites = [ site ],
 	signedIn = true,
@@ -22,6 +23,7 @@ function setup( {
 	wpVersion = '6.9',
 	path,
 }: {
+	colorScheme?: 'light' | 'dark';
 	logExists?: boolean;
 	sites?: SiteDetails[];
 	signedIn?: boolean;
@@ -30,7 +32,7 @@ function setup( {
 	path?: string;
 } = {} ) {
 	const connector = createFakeConnector(
-		{ sites, ...( signedIn ? {} : { user: null } ), preferences: { colorScheme: 'light' } },
+		{ sites, ...( signedIn ? {} : { user: null } ), preferences: { colorScheme } },
 		{
 			getWpVersion: async () => wpVersion,
 			siteDebugLogExists: async () => logExists,

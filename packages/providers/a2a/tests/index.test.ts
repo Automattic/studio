@@ -48,6 +48,15 @@ const final = ( state: string, text?: string ) => ( {
 	result: { kind: 'status-update', taskId, status: status( state, text ), final: true },
 } );
 
+const edited = ( state: string, text: string ) => ( {
+	result: {
+		kind: 'status-update',
+		taskId,
+		status: { state, message: { messageId: 'msg-1', parts: [ textPart( text ) ] } },
+		final: false,
+	},
+} );
+
 const previousReply: AssistantMessage = {
 	role: 'assistant',
 	content: [ { type: 'text', text: 'Previous reply' } ],
@@ -113,6 +122,15 @@ describe( 'createA2AConnection', () => {
 			],
 			text: 'Hello 世界!',
 			deltas: [ 'Draft', 'Hello ', '世界!' ],
+		},
+		{
+			name: 'replaces a status message the agent edits, as agents-api sends it',
+			frames: [
+				edited( 'working', '> hello there' ),
+				edited( 'working', 'hello there' ),
+				{ result: { ...edited( 'completed', 'hello there' ).result, final: true } },
+			],
+			text: 'hello there',
 		},
 		{
 			name: 'shows a completed status message',

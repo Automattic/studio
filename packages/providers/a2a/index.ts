@@ -44,7 +44,10 @@ export async function readAgentCard( url: string | URL, options: RequestOptions 
 }
 
 const parts = z.array( z.object( { kind: z.string(), text: z.string().optional() } ) );
-const status = z.object( { state: z.string(), message: z.object( { parts } ).optional() } );
+const status = z.object( {
+	state: z.string(),
+	message: z.object( { messageId: z.string().optional(), parts } ).optional(),
+} );
 const artifact = z.object( { artifactId: z.string(), parts } );
 const task = z.object( {
 	kind: z.literal( 'task' ),
@@ -294,12 +297,19 @@ async function runTurn(
 			if ( lastChunk ) endBlock( index );
 		}
 	};
-	const showMessage = ( text: string ) => {
-		if ( text && ! replies.includes( text ) && text !== replies.join( '' ) ) {
-			const index = replies.length;
-			replies.push( text );
+	// An agent that edits a message, such as while it streams, sends it again under its ID.
+	const messages = new Map< string, number >();
+	const showMessage = ( message: z.infer< typeof status >[ 'message' ] ) => {
+		const text = partsText( message?.parts ?? [] );
+		const id = message?.messageId;
+		const index = id === undefined ? undefined : messages.get( id );
+		if ( index !== undefined ) {
+			replies[ index ] = text;
 			write( text, index );
-			endBlock( index );
+		} else if ( text && ! replies.includes( text ) && text !== replies.join( '' ) ) {
+			if ( id !== undefined ) messages.set( id, replies.length );
+			replies.push( text );
+			write( text, replies.length - 1 );
 		}
 	};
 	const finish = ( current: z.infer< typeof status > ) => {
@@ -316,7 +326,7 @@ async function runTurn(
 		) {
 			write( text, 0 );
 		} else {
-			showMessage( text );
+			showMessage( current.message );
 		}
 	};
 
@@ -347,7 +357,7 @@ async function runTurn(
 			) {
 				return finish( result.status );
 			} else if ( result.status.state === 'submitted' || result.status.state === 'working' ) {
-				showMessage( partsText( result.status.message?.parts ?? [] ) );
+				showMessage( result.status.message );
 			}
 		}
 	}

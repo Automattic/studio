@@ -181,6 +181,8 @@ function SessionViewContent( {
 		startedAt,
 		pendingQuestions,
 		pendingAnswers,
+		questionRequestId,
+		sendingAnswers,
 		queuedPrompts,
 		sendingPrompt,
 		sendWhileWaitingForAnswer,
@@ -918,6 +920,9 @@ function SessionViewContent( {
 						startedAt={ startedAt }
 						pendingQuestions={ pendingQuestionTexts }
 						pendingAnswers={ pendingAnswers }
+						liveQuestions={ pendingQuestions }
+						questionRequestId={ questionRequestId }
+						sendingAnswers={ sendingAnswers }
 						freeFormQuestion={ freeFormQuestion }
 						shownQuestion={ targetQuestion }
 						onShowQuestion={ setShownQuestion }

@@ -69,7 +69,9 @@ describe( 'Live preview links', () => {
 				/>
 			</StartPageContext.Provider>
 		);
-		expect( await screen.findByText( 'WordPress Studio' ) ).toBeVisible();
+		const brand = await screen.findByText( 'WordPress Studio' );
+		expect( brand ).toBeVisible();
+		expect( within( brand ).getByAltText( '' ) ).toBeVisible();
 		expect( screen.queryByRole( 'complementary', { hidden: true } ) ).not.toBeInTheDocument();
 		expect(
 			screen.queryByRole( 'button', { name: /show sidebar|hide sidebar/i } )
@@ -117,6 +119,8 @@ describe( 'Live preview links', () => {
 		);
 		const sites = await screen.findByRole( 'group', { name: 'Sites' } );
 		expect( within( sites ).getByText( 'Lather' ) ).toBeVisible();
+		const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
+		expect( input.closest( '[data-chat-frame]' )?.querySelector( 'canvas' ) ).toBeVisible();
 		expect(
 			screen.queryByRole( 'heading', { name: 'What will you make?' } )
 		).not.toBeInTheDocument();
@@ -155,15 +159,13 @@ describe( 'Live preview links', () => {
 		const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
 		const frame = input.closest( '[data-chat-frame]' );
 		expect( frame ).toHaveAttribute( 'data-centered' );
-		const dots = frame?.querySelector( 'canvas' );
-		expect( dots ).toBeVisible();
+		expect( frame?.querySelector( 'canvas' ) ).toBeNull();
 		const link = screen.getByRole( 'link', { name: 'Powered by WordPress.com' } );
 		expect( link ).toHaveAttribute( 'href', 'https://wordpress.com/' );
 		expect( link ).toHaveAttribute( 'target', '_blank' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 		expect( await screen.findByText( 'Working' ) ).toBeVisible();
 		expect( link ).not.toBeInTheDocument();
-		await waitFor( () => expect( dots ).not.toBeInTheDocument() );
 		expect( frame ).not.toHaveAttribute( 'data-centered' );
 		expect( frame ).toContainElement( input );
 		expect( composerText( input ) ).toBe( '' );

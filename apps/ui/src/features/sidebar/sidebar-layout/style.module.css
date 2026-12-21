@@ -36,10 +36,21 @@
 	display: flex;
 	height: var( --control-size );
 	align-items: center;
+	gap: var( --space-2 );
 	padding-inline: var( --space-1_5 );
 	font-size: var( --text-base );
 	font-weight: var( --font-weight-medium );
 	letter-spacing: -0.025em;
+}
+
+.brand .brandIcon {
+	--preview-frame-shadow: none;
+	width: var( --space-5 );
+	height: var( --space-5 );
+}
+
+[data-color-scheme='light'] .brandIcon {
+	filter: invert( 1 );
 }
 
 .root[data-mac-title-bar]:dir( ltr ) {

@@ -13,7 +13,6 @@ import { toComposerSendAttachments } from '@/data/use-composer-attachments';
 import { Composer, type ComposerHandle, toComposerDraftAttachments } from '@/features/composer';
 import type { SitePrompt } from '../pending-preview-chat';
 import { PendingTurn } from './conversation';
-import { EmptyChatBackground } from './empty-chat-background';
 import { SessionFrame } from './session-frame';
 import styles from './style.module.css';
 
@@ -73,7 +72,6 @@ export function StartComposer( {
 		<div className={ styles.start }>
 			<SessionFrame
 				centered={ ! submitted }
-				background={ <EmptyChatBackground visible={ ! submitted } /> }
 				composer={
 					<div className={ styles.column }>
 						{ ! submitted && (

@@ -20,6 +20,7 @@ import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry
 import { formatUsageCapNotice } from '@studio/common/lib/studio-assistant-quota';
 import { VisuallyHidden } from '@studio/ds';
 import { replaceEqualDeep } from '@tanstack/react-query';
+import { getChatMembers, STUDIO_AGENT } from '@studio/agent/protocol/chat-agents';
 import { __, sprintf } from '@wordpress/i18n';
 import { Fragment, memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getSubmittedInputIds } from '@/data/agent-runs/store';
@@ -397,6 +398,9 @@ export const Conversation = memo( function Conversation( {
 	}, [ items, pendingQuestions, questionRequestId, liveQuestions ] );
 	const progressMessage = getProgressMessage( entries );
 	const submittedSteers = pendingSteers?.length ? getSubmittedInputIds( entries ) : undefined;
+	const members = useMemo( () => getChatMembers( baseEntries ), [ baseEntries ] );
+	const showAgentNames = members.filter( ( member ) => member.kind === 'agent' ).length > 1;
+	const showPersonNames = members.filter( ( member ) => member.kind === 'person' ).length > 1;
 
 	const renderItems = useCallback(
 		function renderRows(
@@ -425,6 +429,9 @@ export const Conversation = memo( function Conversation( {
 							<UserTurn
 								onOpenChat={ onOpenChat }
 								entryId={ item.entryId }
+								authorId={ item.author.id }
+								authorName={ showPersonNames ? item.author.name ?? item.author.id : undefined }
+								authorAvatar={ item.author.avatar }
 								showActions={ true }
 								compactActions={ compactActions }
 								reply={ item.reply }
@@ -447,6 +454,15 @@ export const Conversation = memo( function Conversation( {
 								showActions={ true }
 								compactActions={ compactActions }
 								entryId={ item.entryId }
+								authorId={ item.author.id }
+								authorAvatar={ item.author.avatar }
+								authorName={
+									item.author.id === STUDIO_AGENT.id
+										? showAgentNames
+											? __( 'WordPress Studio' )
+											: undefined
+										: item.author.name ?? item.author.id
+								}
 								onBranch={
 									item.key === lastMessageKey &&
 									item.entryId &&
@@ -551,6 +567,8 @@ export const Conversation = memo( function Conversation( {
 			baseEntries,
 			activeBatches,
 			questionRequestId,
+			showAgentNames,
+			showPersonNames,
 			branchTitle,
 			compactActions,
 			isRunning,

@@ -1,3 +1,12 @@
+import {
+	siteAgentSelection,
+	siteChatAgent,
+	isChatMember,
+	type ChatMember,
+	getChatMembers,
+	CHAT_PERSON,
+	STUDIO_AGENT,
+} from '@studio/agent/protocol/chat-agents';
 import { parseRemoteSite } from '@studio/providers';
 import { arePathsEqual } from '@studio/common/lib/fs-utils';
 import {
@@ -7,10 +16,7 @@ import {
 	updateSessionMetadata,
 	type SessionMetadata,
 } from '@studio/common/lib/session-metadata';
-import {
-	getSessionSiteAgent,
-	resolveActiveSiteFromEntries,
-} from '@studio/agent/protocol/sessions/active-site';
+import { resolveActiveSiteFromEntries } from '@studio/agent/protocol/sessions/active-site';
 import {
 	hydrateAiSessionSummaryWithPlacement,
 	setAiSessionSitePlacement,
@@ -187,7 +193,7 @@ export async function createHydratedAiSession(
 
 async function createRemoteAiSession(
 	rootDirectory: string,
-	{ id, name, url, siteAgent }: RemoteSessionSite
+	{ id, name, url, siteAgent, members: roster }: RemoteSessionSite
 ): Promise< AiSessionSummary > {
 	if (
 		! parseRemoteSite( String( id ) ).identifier ||
@@ -196,16 +202,14 @@ async function createRemoteAiSession(
 	) {
 		throw new Error( `Unsupported remote site: ${ id }` );
 	}
+	const members = roster ?? [
+		CHAT_PERSON,
+		siteAgent ? siteChatAgent( { siteId: id, ...siteAgent } ) : STUDIO_AGENT,
+	];
 	const created = await createAiSession( rootDirectory, {
 		site: { id, name, path: '', remoteSite: id, url },
+		members,
 	} );
-	if ( siteAgent ) {
-		await appendStudioEntry( rootDirectory, created.id, 'studio.site_agent', {
-			siteId: id,
-			agentId: siteAgent.agentId,
-			model: siteAgent.model,
-		} );
-	}
 	const placement: SessionPlacement = { kind: 'remote', siteId: id, siteName: name, url };
 	await updateSessionMetadata( created.id, { placement } );
 	return hydrateAiSessionSummary( created, { placement } );
@@ -219,14 +223,24 @@ export async function setSessionSiteAgentModel(
 ): Promise< void > {
 	const { summary, entries } = await loadAiSession( rootDirectory, sessionId );
 	const remoteSite = resolveActiveSiteFromEntries( entries )?.remoteSite;
-	const siteAgent = remoteSite && getSessionSiteAgent( entries, remoteSite );
-	if ( ! siteAgent ) {
-		throw new Error( `Session ${ summary.id } has no site agent` );
-	}
-	await appendStudioEntry( rootDirectory, summary.id, 'studio.site_agent', {
-		...siteAgent,
-		model,
+	if ( ! remoteSite ) throw new Error( `Session ${ summary.id } has no site agent` );
+	await appendStudioEntry( rootDirectory, summary.id, 'studio.chat_members', {
+		members: getChatMembers( entries, remoteSite ).map( ( member ) =>
+			member.kind === 'agent' && siteAgentSelection( member, remoteSite )
+				? { ...member, config: { ...member.config, model } }
+				: member
+		),
 	} );
 }
 
 export { branchSession } from './branch';
+
+export async function addSessionChatMember( root: string, sessionId: string, member: ChatMember ) {
+	if ( ! isChatMember( member ) ) throw new Error( 'Invalid chat member.' );
+	const { summary, entries } = await loadAiSession( root, sessionId );
+	const members = getChatMembers( entries, resolveActiveSiteFromEntries( entries )?.remoteSite );
+	if ( ! members.some( ( existing ) => existing.id === member.id ) )
+		await appendStudioEntry( root, summary.id, 'studio.chat_members', {
+			members: [ ...members, member ],
+		} );
+}

@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { gallerySourceId } from '@studio/agent/protocol/gallery-edit';
 import { expect, it, vi } from 'vitest';
-import type { StudioAgentHost } from '@studio/agent/node';
-import { prepareGalleryEdit } from '../gallery-edit';
+import type { StudioAgentHost } from '@studio/agent/core/host';
+import { prepareGalleryEdit } from '../local-gallery-edit';
 
 const reply = { sessionId: 'chat', entryId: 'flowers:images:0-1', excerpt: 'Sent an image' };
 const source = {

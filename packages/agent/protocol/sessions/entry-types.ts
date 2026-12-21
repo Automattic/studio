@@ -1,9 +1,14 @@
+import type { ChatMention, ChatAuthor, ChatMember, ChatMessageAttribution } from '../chat-agents';
 import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 // Studio metadata rides as `studio.*` `customType` entries on top of pi's
 // `SessionEntry` schema. The renderer never imports pi at runtime — these
 // types are only used at the type-check boundary (`import type` is erased).
 
-import type { CustomEntry, SessionEntry } from '@earendil-works/pi-coding-agent';
+import type {
+	CustomEntry,
+	SessionEntry,
+	SessionMessageEntry,
+} from '@earendil-works/pi-coding-agent';
 import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 import type { StudioChatImageAttachment } from '@studio/agent/protocol/chat-images';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
@@ -20,6 +25,7 @@ export type StudioCustomEntryType =
 	| 'studio.user_prompt'
 	| 'studio.message_edited'
 	| 'studio.branch_origin'
+	| 'studio.chat_members'
 	| 'studio.site_agent';
 
 export interface StudioSiteSelectedData {
@@ -42,6 +48,7 @@ interface StudioToolProgressData {
 }
 
 interface StudioAgentQuestionData {
+	author?: ChatAuthor;
 	question: string;
 	options: Array< { label: string; description: string; image?: string } >;
 	multiSelect?: boolean;
@@ -95,12 +102,14 @@ export type StudioChatAttachmentSummary =
 // `source` distinguishes a user-typed prompt from an `ask_user` answer the
 // runtime forwarded to the model — the renderer only shows `'prompt'`.
 export interface StudioUserPromptData {
+	author?: ChatAuthor;
 	inputId?: string;
 	reply?: ReplyReference;
 	text: string;
 	source: 'prompt' | 'ask_user' | 'steer';
 	sitePath?: string;
 	attachments?: StudioChatAttachmentSummary[];
+	mentions?: ChatMention[];
 	visualAnnotations?: StudioVisualAnnotationSummary[];
 	// The checkpoint of the chat's local site saved as the prompt started, or why none could be.
 	checkpoint?: { siteId: string; id: string };
@@ -124,9 +133,14 @@ export interface StudioCustomEntryDataMap {
 	'studio.user_prompt': StudioUserPromptData;
 	'studio.message_edited': StudioMessageEditedData;
 	'studio.branch_origin': { sessionId: string; entryId: string };
-	// The chat talks to this remote site's own agent, by its `<provider>:<id>`.
+	'studio.chat_members': { members: ChatMember[] };
+	// Read-only compatibility for chats created before member rosters.
 	'studio.site_agent': { siteId: string; agentId: string; model?: string };
 }
+
+export type StudioMessageEntry = SessionMessageEntry & {
+	message: SessionMessageEntry[ 'message' ] & ChatMessageAttribution;
+};
 
 export type StudioCustomEntry< T extends StudioCustomEntryType = StudioCustomEntryType > = Omit<
 	CustomEntry< StudioCustomEntryDataMap[ T ] >,

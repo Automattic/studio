@@ -1,3 +1,4 @@
+import type { ChatAuthor } from './chat-agents';
 import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent';
 import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 
@@ -26,6 +27,7 @@ export type JsonEvent =
 			questionRequestId?: string;
 			timestamp: string;
 			questions: Array< {
+				author?: ChatAuthor;
 				question: string;
 				options: Array< { label: string; description: string; image?: string } >;
 				multiSelect?: boolean;

@@ -92,7 +92,7 @@ const writeConfig = ( file: string, text: string ) =>
 	writeFile( file, text, existsSync( file ) ? {} : { mode: 0o600 } );
 
 // Puts `Include ~/.ssh/studio_config` first in the user's config, once.
-async function includeStudioConfig() {
+async function ensureStudioSshInclude() {
 	const file = path.join( sshFolder(), 'config' );
 	const text = await readFile( file, 'utf8' ).catch( () => '' );
 	const included = text.split( /\r?\n/ ).some( ( line ) => {
@@ -149,7 +149,7 @@ export async function addSshHost( host: {
 	await mkdir( sshFolder(), { recursive: true, mode: 0o700 } );
 	await writeConfig( file, `${ before.trimEnd() }${ before.trim() ? '\n\n' : '' }${ block }\n` );
 	try {
-		await includeStudioConfig();
+		await ensureStudioSshInclude();
 		await runSsh( { destination: host.name }, 'true', { acceptNewHostKey: true } );
 	} catch ( error ) {
 		await writeConfig( file, before );

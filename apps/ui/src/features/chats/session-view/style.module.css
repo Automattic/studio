@@ -282,3 +282,27 @@
 	font-weight: var( --font-weight-medium );
 	text-align: center;
 }
+
+.chatMembers {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.memberAvatar {
+	display: grid;
+	place-items: center;
+	inline-size: 24px;
+	block-size: 24px;
+	border-radius: 50%;
+	overflow: hidden;
+	background: var( --muted );
+	color: var( --foreground );
+	font-size: var( --text-xs );
+}
+
+.memberAvatar img {
+	inline-size: 100%;
+	block-size: 100%;
+	object-fit: cover;
+}

@@ -9,6 +9,8 @@ import {
 import { resolveResumeSessionContext } from './context';
 import { loadAiSession } from './store';
 import { hydrateAiSessionSummaryWithPlacement } from './placement';
+import { getChatMembers } from '@studio/agent/protocol/chat-agents';
+import { resolveActiveSiteFromEntries } from '@studio/agent/protocol/sessions/active-site';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { resolveSessionThinking } from '@studio/agent/protocol/sessions/model';
@@ -82,6 +84,12 @@ export async function branchSession( root: string, sessionId: string, entryId: s
 			} );
 		if ( latestSite?.type === 'custom' )
 			branch.appendCustomEntry( latestSite.customType, latestSite.data );
+		branch.appendCustomEntry( 'studio.chat_members', {
+			members: getChatMembers(
+				source.entries,
+				resolveActiveSiteFromEntries( source.entries )?.remoteSite
+			),
+		} );
 		branch.appendCustomEntry( 'studio.branch_origin', { sessionId: source.summary.id, entryId } );
 		await fs.writeFile(
 			file,

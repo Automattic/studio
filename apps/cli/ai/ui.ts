@@ -35,6 +35,7 @@ import {
 	isUsageCapError,
 } from '@studio/agent/protocol/errors';
 import { findLastAssistant } from '@studio/agent/protocol/session-events';
+import { messageAttribution, STUDIO_AGENT } from '@studio/agent/protocol/chat-agents';
 import { randomThinkingMessage } from '@studio/agent/protocol/thinking-messages';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { readConfig } from '@studio/common/lib/config/store';
@@ -281,6 +282,8 @@ export class AiChatUI implements AiOutputAdapter {
 	onSteer: ( ( id: string, payload: StudioAiSessionInputPayload ) => Promise< boolean > ) | null =
 		null;
 	private currentResponseText = '';
+	private responseAuthorId?: string;
+	showAgentNames = false;
 	private currentMarkdown: Markdown | null = null;
 	private submitResolve: ( ( text: string ) => void ) | null = null;
 	private loaderVisible = false;
@@ -1685,6 +1688,7 @@ export class AiChatUI implements AiOutputAdapter {
 		this.showLoader( randomThinkingMessage() );
 		this.currentResponseText = '';
 		this.hasShownResponseMarker = false;
+		this.responseAuthorId = undefined;
 		this.wasInterrupted = false;
 		this.interruptionNoticeShown = false;
 		this.usageCapReached = false;
@@ -2188,6 +2192,18 @@ export class AiChatUI implements AiOutputAdapter {
 							continue;
 						}
 						this.hideLoader();
+						const { author } = messageAttribution( message );
+						const authorId = author?.id ?? STUDIO_AGENT.id;
+						if ( authorId !== this.responseAuthorId ) {
+							this.responseAuthorId = authorId;
+							this.currentMarkdown = null;
+							if ( this.showAgentNames || authorId !== STUDIO_AGENT.id ) {
+								this.showInfo(
+									author?.name ??
+										( authorId === STUDIO_AGENT.id ? __( 'WordPress Studio' ) : __( 'Site agent' ) )
+								);
+							}
+						}
 						if ( ! this.currentMarkdown ) {
 							this.currentResponseText = '';
 							this.hasShownResponseMarker = false;

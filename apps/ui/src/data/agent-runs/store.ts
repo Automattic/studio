@@ -1,3 +1,4 @@
+import type { ChatMention } from '@studio/agent/protocol/chat-agents';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
 import type {
@@ -22,6 +23,7 @@ export interface SendMessageOptions {
 	displayMessage?: string;
 	images?: StudioChatImage[];
 	files?: StudioChatFileAttachment[];
+	mentions?: ChatMention[];
 	visualAnnotations?: StudioVisualAnnotationSummary[];
 }
 

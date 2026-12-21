@@ -1,3 +1,4 @@
+import { getChatMembers, siteAgentSelection } from '../chat-agents';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { remoteSiteIdOf } from '@studio/agent/protocol/sessions/owner-site';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
@@ -33,19 +34,11 @@ export function resolveActiveSiteFromEntries(
 	return state;
 }
 
-// The latest choice wins: a chat keeps its agent, and its model can change.
 export function getSessionSiteAgent( entries: SessionEntry[], remoteSite: string ) {
-	let found: { siteId: string; agentId: string; model?: string } | undefined;
-	for ( const entry of entries ) {
-		if (
-			isStudioCustomEntryOfType( entry, 'studio.site_agent' ) &&
-			entry.data?.siteId === remoteSite
-		) {
-			if ( entry.data.agentId ) found = entry.data;
-			// Early WordPress.com chats recorded the site but not its only agent's id.
-			else if ( remoteSite.startsWith( 'wpcom:' ) )
-				found = { ...entry.data, agentId: 'site-agent' };
+	for ( const member of getChatMembers( entries, remoteSite ) ) {
+		if ( member.kind === 'agent' ) {
+			const selection = siteAgentSelection( member, remoteSite );
+			if ( selection ) return selection;
 		}
 	}
-	return found;
 }

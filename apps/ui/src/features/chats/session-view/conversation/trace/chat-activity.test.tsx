@@ -95,7 +95,15 @@ describe( 'turn activity line', () => {
 				line( {
 					status: 'success',
 					endedAt,
-					items: [ { kind: 'assistant-text', key: 'text', text: 'Hi', messageText: 'Hi' } ],
+					items: [
+						{
+							kind: 'assistant-text',
+							author: { id: 'agent:studio', kind: 'agent' },
+							key: 'text',
+							text: 'Hi',
+							messageText: 'Hi',
+						},
+					],
 				} )
 			);
 			expect( screen.queryByText( /^Worked/ ) ).not.toBeInTheDocument();
@@ -233,7 +241,15 @@ it.each( [ 4000, 11000, null ] )(
 			line( {
 				status: 'interrupted',
 				endedAt,
-				items: [ { kind: 'assistant-text', key: 'text', text: 'Hi', messageText: 'Hi' } ],
+				items: [
+					{
+						kind: 'assistant-text',
+						author: { id: 'agent:studio', kind: 'agent' },
+						key: 'text',
+						text: 'Hi',
+						messageText: 'Hi',
+					},
+				],
 			} )
 		);
 		expect( screen.queryByText( /^You stopped/ ) ).not.toBeInTheDocument();

@@ -121,8 +121,22 @@ function ReferenceChip( {
 	);
 }
 
+function MessageAuthor( { name, avatar }: { name: string; avatar?: string } ) {
+	return (
+		<div className={ styles.authorName }>
+			<span className={ styles.authorAvatar } aria-hidden="true">
+				{ avatar ? <img src={ avatar } alt="" /> : name.charAt( 0 ).toUpperCase() }
+			</span>
+			<span>{ name }</span>
+		</div>
+	);
+}
+
 export const UserTurn = memo( function UserTurn( {
 	entryId,
+	authorId,
+	authorName,
+	authorAvatar,
 	showActions,
 	compactActions,
 	reply,
@@ -137,6 +151,9 @@ export const UserTurn = memo( function UserTurn( {
 	...joined
 }: {
 	entryId?: string;
+	authorId?: string;
+	authorName?: string;
+	authorAvatar?: string;
 	showActions: boolean;
 	compactActions?: boolean;
 	reply?: ReplyReference;
@@ -204,10 +221,14 @@ export const UserTurn = memo( function UserTurn( {
 		<div
 			className={ styles.userTurn }
 			data-gallery-only={ galleryOnly || undefined }
+			data-author-id={ authorId }
 			data-message-id={ entryId }
 			{ ...joinedAttributes( joined ) }
 			{ ...{ [ MESSAGE_TEXT_ATTRIBUTE ]: text, [ SCROLL_ANCHOR_ATTRIBUTE ]: '' } }
 		>
+			{ authorName && ! joined.joinedAbove && (
+				<MessageAuthor name={ authorName } avatar={ authorAvatar } />
+			) }
 			{ text && attachmentList }
 			{ referenceLabel && (
 				<ReferenceChip
@@ -266,6 +287,9 @@ export const UserTurn = memo( function UserTurn( {
 } );
 
 export const AssistantText = memo( function AssistantText( {
+	authorId,
+	authorName,
+	authorAvatar,
 	showActions = true,
 	compactActions,
 	entryId,
@@ -278,6 +302,9 @@ export const AssistantText = memo( function AssistantText( {
 	streaming,
 	...joined
 }: {
+	authorId?: string;
+	authorName?: string;
+	authorAvatar?: string;
 	showActions?: boolean;
 	compactActions?: boolean;
 	entryId?: string;
@@ -292,6 +319,7 @@ export const AssistantText = memo( function AssistantText( {
 	return (
 		<div
 			className={ styles.assistantTurn }
+			data-author-id={ authorId }
 			data-message-id={ entryId }
 			{ ...joinedAttributes( joined ) }
 			{ ...{
@@ -300,6 +328,9 @@ export const AssistantText = memo( function AssistantText( {
 			} }
 		>
 			<div className={ styles.assistantText } { ...joinedAttributes( joined ) }>
+				{ authorName && ! joined.joinedAbove && (
+					<MessageAuthor name={ authorName } avatar={ authorAvatar } />
+				) }
 				<Markdown streaming={ streaming }>{ text }</Markdown>
 			</div>
 			{ showActions && (

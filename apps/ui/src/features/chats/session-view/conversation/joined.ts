@@ -34,6 +34,15 @@ export function canJoinBubbles(
 	above: TranscriptItem | undefined,
 	below: TranscriptItem | undefined
 ) {
+	const authorId = ( item: TranscriptItem | undefined ) =>
+		item?.kind === 'agent-question-batch'
+			? item.questions[ 0 ]?.author?.id
+			: item && 'author' in item
+			? item.author.id
+			: undefined;
+	const aboveAuthor = authorId( above );
+	const belowAuthor = authorId( below );
+	if ( aboveAuthor && belowAuthor && aboveAuthor !== belowAuthor ) return false;
 	if ( above?.kind === 'user-text' && below?.kind === 'user-text' ) {
 		if ( ! above.text && isThumbnail( above.attachments?.at( -1 ) ) ) return false;
 		const startsWithAttachments =

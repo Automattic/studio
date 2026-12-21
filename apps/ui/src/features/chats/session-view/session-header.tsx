@@ -1,3 +1,6 @@
+import { Button, Menu } from '@studio/ds';
+import { __ } from '@wordpress/i18n';
+import { STUDIO_AGENT, type ChatAgent, type ChatMember } from '@studio/agent/protocol/chat-agents';
 import { CloudIcon, GlobeIcon } from '@studio/ds/icons';
 import { clsx } from 'clsx';
 import { useTrafficLightSpace } from '@/data/host/use-traffic-light-space';
@@ -16,12 +19,18 @@ export function SessionHeader( {
 	site,
 	live = false,
 	reserveSiteActions = true,
+	members = [],
+	availableAgents = [],
+	onAddMember,
 }: {
 	start?: ReactNode;
 	siteName?: string;
 	site?: SiteDetails;
 	live?: boolean;
 	reserveSiteActions?: boolean;
+	members?: ChatMember[];
+	availableAgents?: ChatAgent[];
+	onAddMember?: ( agent: ChatAgent ) => void;
 } ) {
 	const sidebarCollapsed = useSidebarCollapsed();
 	const reserveTrafficLightSpace = useTrafficLightSpace().start;
@@ -57,6 +66,40 @@ export function SessionHeader( {
 			</div>
 
 			<span className={ styles.headerSpacer } aria-hidden="true" />
+			{ ( members.some( ( member ) => member.kind === 'agent' && member.id !== STUDIO_AGENT.id ) ||
+				members.filter( ( member ) => member.kind === 'person' ).length > 1 ||
+				availableAgents.length > 0 ) && (
+				<div className={ styles.chatMembers }>
+					{ members.map( ( member ) => (
+						<span
+							key={ member.id }
+							className={ styles.memberAvatar }
+							title={ member.name ?? member.id }
+							aria-label={ member.name ?? member.id }
+						>
+							{ member.avatar ? (
+								<img src={ member.avatar } alt="" />
+							) : (
+								( member.name ?? member.id ).slice( 0, 1 ).toUpperCase()
+							) }
+						</span>
+					) ) }
+					{ !! availableAgents.length && (
+						<Menu.Root>
+							<Menu.Trigger render={ <Button variant="ghost" /> }>
+								{ __( 'Add member' ) }
+							</Menu.Trigger>
+							<Menu.Popup>
+								{ availableAgents.map( ( agent ) => (
+									<Menu.Item key={ agent.id } onClick={ () => onAddMember?.( agent ) }>
+										{ agent.name }
+									</Menu.Item>
+								) ) }
+							</Menu.Popup>
+						</Menu.Root>
+					) }
+				</div>
+			) }
 			{ withSiteActions && reserveSiteActions ? <SiteHeaderSpace /> : null }
 		</header>
 	);

@@ -1,3 +1,10 @@
+import {
+	siteChatAgent,
+	getChatMembers,
+	decideResponders,
+	CHAT_PERSON,
+	STUDIO_AGENT,
+} from '@studio/agent/protocol/chat-agents';
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -70,6 +77,41 @@ describe( 'createHydratedAiSession with a remote site', () => {
 			);
 		}
 	);
+
+	it( 'persists responder order and keeps member IDs when a model changes', async () => {
+		const site = { id: 'ssh:me@host:/srv', name: 'Live', url: 'https://live.example' };
+		const summary = await createHydratedAiSession( root, {
+			remoteSite: {
+				...site,
+				members: [
+					CHAT_PERSON,
+					siteChatAgent( { siteId: site.id, agentId: 'editor' } ),
+					STUDIO_AGENT,
+				],
+			},
+		} );
+		const { entries } = await loadAiSession( root, summary.id );
+		const responders = decideResponders( {
+			members: getChatMembers( entries, site.id ),
+			author: CHAT_PERSON,
+		} );
+		expect( responders.map( ( member ) => member.id ) ).toEqual( [
+			`agent:site:${ site.id }:editor`,
+			STUDIO_AGENT.id,
+		] );
+		expect( getChatMembers( entries, site.id )[ 0 ].kind ).toBe( 'person' );
+		await setSessionSiteAgentModel( root, summary.id, 'fast' );
+		const updated = await loadAiSession( root, summary.id );
+		expect(
+			decideResponders( {
+				members: getChatMembers( updated.entries, site.id ),
+				author: CHAT_PERSON,
+			} )
+		).toEqual( [
+			{ ...responders[ 0 ], config: { ...responders[ 0 ].config, model: 'fast' } },
+			...responders.slice( 1 ),
+		] );
+	} );
 
 	it( 'switches the site agent model from the next turn', async () => {
 		const site = { id: 'wpcom:42', name: 'Live', url: 'https://live.example' };

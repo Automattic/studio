@@ -1,3 +1,4 @@
+import type { ChatMember } from '@studio/agent/protocol/chat-agents';
 import { __ } from '@wordpress/i18n';
 import { toast } from '@/data/app-messages';
 import { createStoredMap } from '@/lib/stored-map';
@@ -10,6 +11,7 @@ import type { ProviderId, SiteAgent } from '@studio/providers';
 import type { SiteAgentSelection } from '@studio/agent/protocol/sessions/types';
 
 interface SiteChatDraft {
+	members?: ChatMember[];
 	model?: AiModelId;
 	provider?: ProviderId;
 	thinking?: ThinkingSetting;
@@ -47,7 +49,11 @@ export function resolveDraftSiteAgent( agents: SiteAgent[] | undefined, draft: S
 		agent.models?.find( ( item ) => item.id === pickedModel )?.id ??
 		agent.models?.find( ( item ) => item.id === agent.defaultModel )?.id ??
 		agent.models?.[ 0 ]?.id;
-	return { agentId: agent.id, model };
+	return {
+		agentId: agent.id,
+		model,
+		name: agent.name,
+	};
 }
 
 export const siteChatDraftKey = ( siteId: string | undefined ) =>

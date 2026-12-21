@@ -1,3 +1,5 @@
+import { siteChatAgent, CHAT_PERSON, STUDIO_AGENT } from '@studio/agent/protocol/chat-agents';
+import { loadedSession, renderConversation } from './conversation/test-render';
 import { STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
 import { clearComposerDrafts } from '@/features/composer';
 import { composerText, setComposerText } from '@/test/composer-input';
@@ -21,6 +23,46 @@ beforeEach( () => {
 	localStorage.clear();
 	clearComposerDrafts();
 } );
+it.each( [ 'light', 'dark' ] as const )(
+	'shows separate author labels for ordered replies in %s mode',
+	async ( colorScheme ) => {
+		const members = [
+			CHAT_PERSON,
+			STUDIO_AGENT,
+			siteChatAgent( { siteId: 'wpcom:1', agentId: 'editor', name: 'Site editor' } ),
+		];
+		const replies = [ assistantTextEntry( 'First reply' ), assistantTextEntry( 'Second reply' ) ];
+		for ( const [ index, reply ] of replies.entries() ) {
+			if ( reply.type !== 'message' ) throw new Error( 'Expected a message' );
+			Object.assign( reply.message, { author: members[ index + 1 ], inReplyTo: 'input' } );
+		}
+		const connector = createFakeConnector( { preferences: { colorScheme } } );
+		renderConversation(
+			loadedSession( [
+				{
+					type: 'custom',
+					id: 'roster',
+					parentId: null,
+					timestamp: '',
+					customType: 'studio.chat_members',
+					data: { members },
+				},
+				promptEntry( 'Build' ),
+				...replies,
+				turnClosedEntry( 'success' ),
+			] ),
+			{ connector }
+		);
+		const first = ( await screen.findByText( 'First reply' ) ).closest( '[data-author-id]' )!;
+		const second = ( await screen.findByText( 'Second reply' ) ).closest( '[data-author-id]' )!;
+		expect( within( first as HTMLElement ).getByText( 'WordPress Studio' ) ).toBeVisible();
+		expect( within( second as HTMLElement ).getByText( 'Site editor' ) ).toBeVisible();
+		expect(
+			first.compareDocumentPosition( second ) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+	}
+);
+
 async function setup(
 	prompt = promptEntry( 'Help with the palette' ),
 	additionalEntries: SessionEntry[] = [],

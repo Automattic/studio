@@ -1548,6 +1548,46 @@ describe( 'Composer as a form field', () => {
 } );
 
 describe( 'Composer sending', () => {
+	it.each( [ 'light', 'dark' ] as const )(
+		'addresses one message with To: in %s mode',
+		async ( colorScheme ) => {
+			const { input, onSend, user } = await setup(
+				{
+					members: [
+						{
+							id: 'agent:studio',
+							kind: 'agent',
+							name: 'WordPress Studio',
+							runtime: 'studio',
+							policy: { respond: 'always' },
+						},
+						{
+							id: 'agent:editor',
+							kind: 'agent',
+							name: 'Editor',
+							runtime: 'test',
+							policy: { respond: 'mention' },
+						},
+					],
+				},
+				createFakeConnector( { preferences: { colorScheme } } )
+			);
+			await user.click( screen.getByRole( 'button', { name: 'To: WordPress Studio' } ) );
+			await user.click( await screen.findByRole( 'menuitemcheckbox', { name: 'Editor' } ) );
+			await user.keyboard( '{Escape}' );
+			setComposerText( input, 'First message' );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+			await waitFor( () =>
+				expect( onSend.mock.calls[ 0 ]?.[ 1 ]?.mentions ).toEqual( [
+					{ type: 'agent', id: 'agent:editor' },
+				] )
+			);
+			setComposerText( input, 'Second message' );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+			await waitFor( () => expect( onSend ).toHaveBeenCalledTimes( 2 ) );
+			expect( onSend.mock.calls[ 1 ][ 1 ]?.mentions ).toBeUndefined();
+		}
+	);
 	it.each( [
 		{ label: 'Send message', props: {}, text: 'Build a homepage' },
 		{ label: 'Stop response', props: { busy: true }, text: '' },

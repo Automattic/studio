@@ -6,6 +6,13 @@ import { getProviderServices } from '@studio/providers/services';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAgent } from '@studio/agent/node/agent';
 import { getAgentEndFailure } from '@studio/agent/protocol/errors';
+import {
+	CHAT_PERSON,
+	STUDIO_AGENT,
+	messageAttribution,
+	siteChatAgent,
+} from '@studio/agent/protocol/chat-agents';
+import type { StudioAgentTurnConfig } from '../index';
 import { getAgentEndTurnResult } from '@studio/agent/protocol/session-events';
 import { createFakeHost } from '../../tests/fake-host';
 
@@ -89,7 +96,12 @@ describe( 'a connection whose context window is exact', () => {
 	// Runs a turn to its end, interrupting it once `interruptWhen` settles.
 	async function runTurn(
 		session: SessionManager,
-		{ interruptWhen }: { interruptWhen?: Promise< void > } = {}
+		{
+			interruptWhen,
+			...attribution
+		}: Pick< StudioAgentTurnConfig, 'person' | 'attribution' | 'inputAlreadyRecorded' > & {
+			interruptWhen?: Promise< void >;
+		} = {}
 	) {
 		const ai = await getProviderServices( 'local-llm' ).ai!.model(
 			{ method: 'server', baseUrl: `${ SERVER }/v1`, models: [ { name: 'tiny', images: false } ] },
@@ -99,6 +111,7 @@ describe( 'a connection whose context window is exact', () => {
 		const events: AgentSessionEvent[] = [];
 		const agent = createAgent( { host: createFakeHost( sitesRoot ) } );
 		const turn = agent.runTurn( {
+			...attribution,
 			prompt: 'Add a page about us.',
 			session,
 			ai,
@@ -123,6 +136,42 @@ describe( 'a connection whose context window is exact', () => {
 	afterEach( () => {
 		vi.restoreAllMocks();
 		fs.rmSync( sitesRoot, { recursive: true, force: true } );
+	} );
+
+	it( 'persists both responders without recording a second user message', async () => {
+		serve( 40_000 );
+		const session = SessionManager.inMemory( sitesRoot );
+		const editor = siteChatAgent( { siteId: 'wpcom:7', agentId: 'editor' } );
+		for ( const [ index, author ] of [ STUDIO_AGENT, editor ].entries() ) {
+			const end = await runTurn( session, {
+				person: CHAT_PERSON,
+				attribution: { author, inReplyTo: 'input' },
+				inputAlreadyRecorded: index > 0,
+			} );
+			expect( getAgentEndTurnResult( end ).success ).toBe( true );
+		}
+		const entries = session.getEntries();
+		const messages = entries
+			.flatMap( ( entry ) => ( entry.type === 'message' ? [ entry.message ] : [] ) )
+			.filter( ( message ) => message.role === 'user' || message.role === 'assistant' );
+		expect( messages.map( ( message ) => message.role ) ).toEqual( [
+			'user',
+			'assistant',
+			'assistant',
+		] );
+		expect( messages.map( messageAttribution ) ).toEqual( [
+			{ author: CHAT_PERSON },
+			{ author: STUDIO_AGENT, inReplyTo: 'input' },
+			{ author: editor, inReplyTo: 'input' },
+		] );
+		expect( entries ).toContainEqual(
+			expect.objectContaining( {
+				type: 'custom_message',
+				customType: 'studio.agent_reply',
+				display: false,
+			} )
+		);
+		expect( requests ).toHaveLength( 2 );
 	} );
 
 	it( 'never sends a turn the window can’t hold, and says the context is too small', async () => {

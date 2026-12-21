@@ -1,3 +1,4 @@
+import { canJoinBubbles } from './joined';
 import { describe, expect, it } from 'vitest';
 import { streamingReplyEntry } from '@/data/agent-runs/streaming-reply';
 import {
@@ -64,6 +65,31 @@ it.each( [ '', 'A partial reply' ] )(
 );
 
 describe( 'entriesToRenderItems', () => {
+	it( 'keeps each reply attributed to its author under one prompt', () => {
+		const editor = { id: 'editor', kind: 'agent', name: 'Editor' };
+		const second = assistantTextEntry( 'Second reply' );
+		if ( second.type !== 'message' ) throw new Error( 'Expected an assistant message' );
+		Object.assign( second.message, { author: editor, inReplyTo: 'input' } );
+		const items = entriesToTranscriptItems( [
+			promptEntry( 'Build' ),
+			assistantTextEntry( 'First reply' ),
+			second,
+			turnClosedEntry( 'success' ),
+		] );
+		expect( items ).toMatchObject( [
+			{ kind: 'user-text', author: { kind: 'person' } },
+			{
+				kind: 'activity',
+				items: [
+					{ kind: 'assistant-text', author: { id: 'agent:studio' }, text: 'First reply' },
+					{ kind: 'assistant-text', author: editor, text: 'Second reply', inReplyTo: 'input' },
+				],
+			},
+		] );
+		const activity = items[ 1 ];
+		if ( activity.kind !== 'activity' ) throw new Error( 'Expected an activity' );
+		expect( canJoinBubbles( activity.items[ 0 ], activity.items[ 1 ] ) ).toBe( false );
+	} );
 	it( 'shows each annotation with its own images, and the rest on the first bubble', () => {
 		const image = ( id: string ) => ( {
 			kind: 'image' as const,

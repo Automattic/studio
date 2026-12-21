@@ -698,6 +698,9 @@ export function createIpcConnector(): Connector {
 			await ipcApi.setAiSessionModel( sessionId, model );
 		},
 
+		async addChatMember( sessionId, member ) {
+			await ipcApi.addAiSessionChatMember( sessionId, member );
+		},
 		async setSessionSiteAgentModel( sessionId, model ) {
 			await ipcApi.setAiSessionSiteAgentModel( sessionId, model );
 		},

@@ -1,3 +1,4 @@
+import type { ChatMember } from '@studio/agent/protocol/chat-agents';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { LiveAgentRuns } from './agent/runs';
 import { readSavedImage } from './agent/platform';
@@ -166,6 +167,8 @@ export function createLiveBackend(
 		getChatsRunningElsewhere: () => chats.runningElsewhereIds(),
 		setSessionModel: ( sessionId: string, model: AiModelId ) =>
 			runs.setSessionModel( sessionId, model ),
+		addChatMember: ( sessionId: string, member: ChatMember ) =>
+			runs.addChatMember( sessionId, member ),
 		setSessionSiteAgentModel: ( sessionId: string, model: string ) =>
 			runs.setSessionSiteAgentModel( sessionId, model ),
 		setSessionProvider: (

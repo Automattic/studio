@@ -584,6 +584,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 					inputId: turnId,
 					...( reply ? { reply } : {} ),
 					attachments: buildChatAttachmentSummaries( images, files ),
+					mentions: options.mentions,
 					visualAnnotations,
 				},
 			} as SessionEntry;
@@ -596,6 +597,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 					displayMessage,
 					images,
 					files,
+					mentions: options.mentions,
 					visualAnnotations,
 					...( reply ? { reply } : {} ),
 				} );

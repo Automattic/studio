@@ -1,3 +1,5 @@
+import type { ChatMember } from '@studio/agent/protocol/chat-agents';
+import { validateChatMentions } from '@studio/agent/protocol/chat-agents';
 import {
 	branchSession,
 	createHydratedAiSession,
@@ -6,6 +8,7 @@ import {
 	loadHydratedAiSession,
 	readChatQueues,
 	searchSessionMessages,
+	addSessionChatMember,
 	setSessionSiteAgentModel,
 	updateHydratedAiSessionMetadata,
 	writeChatQueue,
@@ -2649,6 +2652,13 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	api.post(
+		'/sessions/:id/members',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await addSessionChatMember( sessionsRoot, req.params.id, req.body as ChatMember );
+			res.sendStatus( 204 );
+		} )
+	);
+	api.post(
 		'/sessions/:id/site-agent-model',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			const { model } = req.body as { model?: unknown };
@@ -2720,9 +2730,10 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post(
 		'/sessions/:id/messages',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const { prompt, displayMessage, visualAnnotations } = req.body as {
+			const { prompt, displayMessage, mentions, visualAnnotations } = req.body as {
 				prompt?: string;
 				displayMessage?: string;
+				mentions?: unknown;
 				visualAnnotations?: unknown;
 			};
 			if ( ! prompt ) {
@@ -2750,6 +2761,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				displayMessage,
 				images,
 				files,
+				mentions: validateChatMentions( mentions ),
 				visualAnnotations: validatedVisualAnnotations,
 			} );
 			void recordAnnotationSubmitted( {

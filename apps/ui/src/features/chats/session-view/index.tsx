@@ -1,3 +1,12 @@
+import {
+	siteChatAgent,
+	getChatMembers,
+	chatPerson,
+	withChatPerson,
+	STUDIO_AGENT,
+	CHAT_PERSON,
+	type ChatAgent,
+} from '@studio/agent/protocol/chat-agents';
 import { gallerySubmission, pendingGalleryEdit } from './conversation/image-gallery/versions';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
@@ -153,11 +162,12 @@ function SessionViewContent( {
 	}, [ navigate, sessionId, siteExists ] );
 	const effectiveEnvironment = isLiveSiteId( ownerSite?.id ) ? 'live' : 'local';
 	const agents = effectiveEnvironment === 'live' ? ownerSite?.agents : undefined;
-	const recordedSiteAgent =
-		data && sessionSummary?.ownerSiteId
-			? getSessionSiteAgent( data.entries, sessionSummary.ownerSiteId )
-			: undefined;
-	const siteAgent = sessionId ? recordedSiteAgent : resolveDraftSiteAgent( agents, draft );
+	const ownerSiteId = sessionSummary?.ownerSiteId;
+	const siteAgent = ! sessionId
+		? resolveDraftSiteAgent( agents, draft )
+		: data && ownerSiteId
+		? getSessionSiteAgent( data.entries, ownerSiteId )
+		: undefined;
 	const canChooseAgent = ! sessionId && ! draft.sessionId;
 	const changeSiteModel =
 		sessionId && siteAgent
@@ -208,14 +218,53 @@ function SessionViewContent( {
 	const { data: authUser } = useAuthUser();
 	// Refetching a failed check (opening the model picker does) puts the query
 	// back to pending; only the first check holds the chat back.
-	const isQuotaLoading = ! siteAgent && isQuotaPending && ! isQuotaFetched;
+	const members = withChatPerson(
+		sessionId
+			? getChatMembers( data?.entries ?? [], ownerSiteId )
+			: draft.members ?? [
+					CHAT_PERSON,
+					siteAgent && ownerSite
+						? siteChatAgent( { siteId: ownerSite.id, ...siteAgent } )
+						: STUDIO_AGENT,
+			  ],
+		chatPerson( authUser )
+	);
+	const availableAgents = [
+		STUDIO_AGENT,
+		...( ownerSite
+			? ( agents ?? [] ).map( ( agent ) =>
+					siteChatAgent( {
+						siteId: ownerSite.id,
+						agentId: agent.id,
+						name: agent.name,
+						avatar: agent.icon,
+						model: agent.defaultModel,
+					} )
+			  )
+			: [] ),
+	].filter( ( agent ) => ! members.some( ( member ) => member.id === agent.id ) );
+	const usesStudio = members.some( ( member ) => member.id === STUDIO_AGENT.id );
+	const addMember = async ( agent: ChatAgent ) => {
+		const member = { ...agent, policy: { respond: 'mention' as const } };
+		if ( ! sessionId ) {
+			updateDraft( { members: [ ...members, member ] } );
+			return;
+		}
+		try {
+			await connector.addChatMember( sessionId, member );
+			await queryClient.invalidateQueries( { queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ] } );
+		} catch ( error ) {
+			toast.error( __( 'Couldn’t add the member' ), { description: getErrorMessage( error ) } );
+		}
+	};
+	const isQuotaLoading = usesStudio && isQuotaPending && ! isQuotaFetched;
 	const { data: aiSettings } = useAiSettings();
 	const sessionProvider =
 		( ! sessionId && draft.provider ) ||
 		getEffectiveSessionProvider( data?.entries ?? [], aiSettings );
-	const isWpcom = ! siteAgent && sessionProvider === 'wpcom';
+	const isWpcom = usesStudio && sessionProvider === 'wpcom';
 	const studioNotice = useComposerNotice( sessionProvider, ownerSite );
-	const notice = siteAgent ? undefined : studioNotice;
+	const notice = usesStudio ? studioNotice : undefined;
 	// A fresh wpcom session defaults to balanced when the paid tiers are
 	// unlocked, fast otherwise.
 	const defaultModel = useMemo(
@@ -714,6 +763,9 @@ function SessionViewContent( {
 				hideHeader ? null : (
 					<SessionHeader
 						start={ headerStart }
+						members={ members }
+						availableAgents={ availableAgents }
+						onAddMember={ addMember }
 						siteName={ data?.summary.ownerSiteName }
 						site={ ownerSite }
 						live={ isLiveSiteId( sessionSummary?.ownerSiteId ) }
@@ -837,10 +889,14 @@ function SessionViewContent( {
 						onAnnotate={ beginAnnotating }
 						annotationDisabled={ ! ownerSite || ! preview }
 						environment={ effectiveEnvironment }
+						members={ members }
+						usesStudio={ usesStudio }
 						siteAgents={ agents }
 						siteAgent={ siteAgent }
 						onAgentChange={
-							canChooseAgent ? ( siteAgent ) => updateDraft( { siteAgent } ) : undefined
+							canChooseAgent
+								? ( siteAgent ) => updateDraft( { siteAgent, members: undefined } )
+								: undefined
 						}
 						onSiteModelChange={ changeSiteModel }
 						dropTarget={ gallery?.node ?? frameNode }

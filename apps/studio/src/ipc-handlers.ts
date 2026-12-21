@@ -1,3 +1,5 @@
+import type { ChatMember } from '@studio/agent/protocol/chat-agents';
+import { validateChatMentions } from '@studio/agent/protocol/chat-agents';
 import {
 	branchSession,
 	createHydratedAiSession,
@@ -5,6 +7,7 @@ import {
 	loadHydratedAiSession,
 	readChatQueues,
 	searchSessionMessages,
+	addSessionChatMember,
 	setSessionSiteAgentModel,
 	updateHydratedAiSessionMetadata,
 	writeChatQueue,
@@ -429,6 +432,7 @@ export async function continueAiSession(
 		displayMessage?: string;
 		images?: StudioChatImage[];
 		files?: StudioChatFileAttachment[];
+		mentions?: unknown;
 		visualAnnotations?: unknown;
 	} = {}
 ): Promise< { runId: string } > {
@@ -443,6 +447,7 @@ export async function continueAiSession(
 		displayMessage: options.displayMessage,
 		images,
 		files,
+		mentions: validateChatMentions( options.mentions ),
 		visualAnnotations,
 		webContents: event.sender,
 	} );
@@ -1730,4 +1735,12 @@ export async function sendFeedback( _event: IpcMainInvokeEvent, feedback: Studio
 		accessToken: token.accessToken,
 		userAgent: getStudioUserAgent( app.getVersion() ),
 	} );
+}
+
+export async function addAiSessionChatMember(
+	_event: IpcMainInvokeEvent,
+	sessionId: string,
+	member: ChatMember
+) {
+	await addSessionChatMember( getSessionsDirectory(), sessionId, member );
 }

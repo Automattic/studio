@@ -1,7 +1,9 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { registerChatAgentRuntime } from '@studio/agent/core/chat-agents';
 import { runStudioAgentTurn } from '@studio/agent/node/runtime';
+import { STUDIO_AGENT, type ChatAgentDefinition } from '@studio/agent/protocol/chat-agents';
 import { holdAiSession } from '@studio/agent/node/sessions/manage';
 import { resolveResumeSessionContext } from '@studio/agent/node/sessions/context';
 import {
@@ -468,6 +470,85 @@ describe( 'AI runCommand — active site banner running state', () => {
 			}
 		}
 	);
+
+	it( 'waits for each responder and records one turn for the whole roster', async () => {
+		const site = {
+			name: 'Live',
+			path: '',
+			remoteSite: 'wpcom:123',
+			url: 'https://example.wordpress.com',
+		};
+		const editor: ChatAgentDefinition = {
+			id: 'agent:editor',
+			kind: 'agent',
+			name: 'Editor',
+			runtime: 'test',
+			policy: { respond: 'always' },
+		};
+		const testTurns: Array< { inReplyTo: string; entries: unknown[] } > = [];
+		const unregister = registerChatAgentRuntime( 'test', {
+			async runTurn( _member, context ) {
+				testTurns.push( { inReplyTo: context.inReplyTo, entries: context.entries } );
+				return { status: 'success' };
+			},
+		} );
+		const appendCustomEntry = vi.fn( ( _type: string, _data: unknown ) => 'entry-id' );
+		( openStudioSession as Mock ).mockResolvedValueOnce( {
+			appendCustomEntry,
+			getSessionId: () => 'session-id',
+			getEntries: () => [
+				{
+					type: 'custom',
+					customType: 'studio.chat_members',
+					data: { members: [ STUDIO_AGENT, editor ] },
+				},
+			],
+		} );
+		let done!: () => void;
+		const first = new Promise< void >( ( resolve ) => {
+			done = resolve;
+		} );
+		vi.mocked( runStudioAgentTurn ).mockImplementationOnce( ( _host, config ) => ( {
+			result: first.then( () =>
+				config.onEvent( { type: 'agent_end', messages: [], willRetry: false } )
+			),
+			interrupt: vi.fn(),
+			steer: vi.fn(),
+			hasTool: () => false,
+		} ) );
+		try {
+			const turn = runCommand( {
+				adapter: new JsonAdapter(),
+				initialMessage: 'Build',
+				activeSite: site,
+				resumeSession: {
+					summary: { id: 'session-id', filePath: '/sessions/session-id.jsonl' },
+					entries: [],
+				} as never,
+			} );
+			await vi.waitFor( () => expect( runStudioAgentTurn ).toHaveBeenCalledTimes( 1 ) );
+			expect( testTurns ).toHaveLength( 0 );
+			done();
+			await turn;
+			const [ [ , studio ] ] = vi.mocked( runStudioAgentTurn ).mock.calls;
+			const inputId = studio.attribution!.inReplyTo;
+			expect( studio ).toMatchObject( {
+				prompt: 'Build',
+				inputAlreadyRecorded: false,
+				attribution: { author: { id: 'agent:studio' }, inReplyTo: inputId },
+			} );
+			expect( runStudioAgentTurn ).toHaveBeenCalledTimes( 1 );
+			expect( testTurns ).toMatchObject( [ { inReplyTo: inputId } ] );
+			expect(
+				appendCustomEntry.mock.calls.filter( ( [ type ] ) => type === 'studio.user_prompt' )
+			).toHaveLength( 1 );
+			expect(
+				appendCustomEntry.mock.calls.filter( ( [ type ] ) => type === 'studio.turn_closed' )
+			).toHaveLength( 1 );
+		} finally {
+			unregister();
+		}
+	} );
 
 	it( 'skips the daemon check for remote sites', async () => {
 		await runCommand( {

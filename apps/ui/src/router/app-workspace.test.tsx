@@ -1,3 +1,4 @@
+import { siteChatAgent, CHAT_PERSON, STUDIO_AGENT } from '@studio/agent/protocol/chat-agents';
 import { composerText, setComposerText } from '@/test/composer-input';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -137,15 +138,22 @@ function setup( {
 			ownerSitePath: owner?.path,
 			ownerSiteName: remoteSite?.name ?? owner?.name,
 		} );
-		const entries: SessionEntry[] = remoteSite?.siteAgent
+		const entries: SessionEntry[] = remoteSite
 			? [
 					{
 						type: 'custom',
 						id: 'agent-choice',
 						parentId: null,
 						timestamp: summary.createdAt,
-						customType: 'studio.site_agent',
-						data: { siteId: remoteSite.id, ...remoteSite.siteAgent },
+						customType: 'studio.chat_members',
+						data: {
+							members: remoteSite.members ?? [
+								CHAT_PERSON,
+								remoteSite.siteAgent
+									? siteChatAgent( { siteId: remoteSite.id, ...remoteSite.siteAgent } )
+									: STUDIO_AGENT,
+							],
+						},
 					},
 			  ]
 			: [];
@@ -1225,9 +1233,9 @@ describe( 'Studio workspace', () => {
 	} );
 
 	it.each( [
-		{ agent: 'Site agent', selection: { agentId: 'site-agent' } },
-		{ agent: 'Editor', selection: { agentId: 'editor', model: 'fast' } },
-		{ agent: 'Reviewer', selection: { agentId: 'reviewer', model: 'fast' } },
+		{ agent: 'Site agent', selection: { agentId: 'site-agent', name: 'Site agent' } },
+		{ agent: 'Editor', selection: { agentId: 'editor', model: 'fast', name: 'Editor' } },
+		{ agent: 'Reviewer', selection: { agentId: 'reviewer', model: 'fast', name: 'Reviewer' } },
 		{ agent: 'Studio', selection: undefined },
 	] )( 'starts a live chat with $agent', async ( { agent, selection } ) => {
 		const { connector, history, user } = setup( {

@@ -39,6 +39,7 @@ import { chatMediaContext } from '@studio/agent/core/chat-media';
 import { prepareLiveGalleryEdit, type LiveGalleryEdit } from '@studio/agent/core/live-gallery-edit';
 import { getFileToolPrompt } from '@studio/agent/core/file-tool-prompts';
 import { readGlobalInstructions } from '@studio/agent/node/global-instructions';
+import { attributeTranscript } from '@studio/agent/core/chat-transcript';
 import { createConnectionStream } from '@studio/agent/core/models';
 import {
 	getPendingWork,
@@ -62,6 +63,12 @@ import {
 	isEmptyStop,
 	MAX_EMPTY_STOP_CONTINUES,
 } from '@studio/agent/protocol/session-events';
+import {
+	replyMentions,
+	type ChatAuthor,
+	type ChatMention,
+	type ChatMessageAttribution,
+} from '@studio/agent/protocol/chat-agents';
 import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
 import type { StudioAgentHost } from '@studio/agent/core/host';
 import type { AnyStudioAgentTool } from '@studio/agent/core/tools/define-tool';
@@ -73,6 +80,7 @@ import type { AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/provid
 type AgentToolAny = AgentTool< any >;
 type ProviderConfigInput = Parameters< ModelRuntime[ 'registerProvider' ] >[ 1 ];
 
+const AGENT_REPLY_CONTEXT = 'studio.agent_reply';
 const EMPTY_STOP_CONTINUE_TYPE = 'studio.empty_stop_continue';
 const STUDIO_COMPACTION_SETTINGS = {
 	enabled: true,
@@ -182,6 +190,10 @@ function createOverflowEnding( ai: AiConnection ) {
 }
 
 export interface StudioAgentTurnConfig {
+	attribution?: ChatMessageAttribution;
+	person?: ChatAuthor;
+	mentions?: ChatMention[];
+	inputAlreadyRecorded?: boolean;
 	prompt: string;
 	images?: StudioChatImage[];
 	liveGalleryEdit?: LiveGalleryEdit;
@@ -350,7 +362,7 @@ async function runAgentSessionTurn(
 		const media = await chatMediaContext( context, config.activeSite, config.images );
 		// Pi awaits agent listeners before persisting a message and calling the model.
 		// A queued correction may never reach message_start.
-		let initial = true;
+		let initial = ! config.inputAlreadyRecorded;
 		unsubscribeMedia = session.agent.subscribe( async ( event ) => {
 			if ( event.type !== 'message_start' || event.message.role !== 'user' ) return;
 			if ( initial ) {
@@ -374,6 +386,22 @@ async function runAgentSessionTurn(
 		let continuation = '';
 		const overflowEnding = createOverflowEnding( config.ai );
 		unsubscribe = session.subscribe( ( event ) => {
+			if (
+				'message' in event &&
+				( event.message.role === 'assistant' || event.message.role === 'toolResult' )
+			) {
+				Object.assign( event.message, config.attribution );
+				if (
+					config.attribution &&
+					event.type === 'message_end' &&
+					event.message.role === 'assistant'
+				) {
+					const mentions = replyMentions( event.message );
+					if ( mentions.length ) Object.assign( event.message, { mentions } );
+				}
+			} else if ( 'message' in event && event.message.role === 'user' && config.person ) {
+				Object.assign( event.message, { author: config.person, mentions: config.mentions } );
+			}
 			// A delivered steer can change the user's instructions mid-turn.
 			if ( event.type === 'message_start' && event.message.role === 'user' ) {
 				config.declinedActions.clear();
@@ -404,15 +432,24 @@ async function runAgentSessionTurn(
 			return;
 		}
 
-		await session.prompt( config.prompt + media + ( photo ? '\n\n' + photo.prompt : '' ), {
-			expandPromptTemplates: false,
-			source: 'rpc',
-			images: config.images?.map( ( image ) => ( {
-				type: 'image' as const,
-				data: image.dataBase64,
-				mimeType: image.mimeType,
-			} ) ),
-		} );
+		const text = config.prompt + media + ( photo ? '\n\n' + photo.prompt : '' );
+		const images = config.images?.map( ( image ) => ( {
+			type: 'image' as const,
+			data: image.dataBase64,
+			mimeType: image.mimeType,
+		} ) );
+		if ( config.inputAlreadyRecorded ) {
+			await session.sendCustomMessage(
+				{
+					customType: AGENT_REPLY_CONTEXT,
+					content: [ { type: 'text', text }, ...( images ?? [] ) ],
+					display: false,
+				},
+				{ triggerTurn: true }
+			);
+		} else {
+			await session.prompt( text, { expandPromptTemplates: false, source: 'rpc', images } );
+		}
 		while ( continueAfterEmptyStop ) {
 			continueAfterEmptyStop = false;
 			if ( controller.signal.aborted ) {
@@ -635,12 +672,14 @@ function escapePiConfigValue( value: string ): string {
 // registration exists to run it through the connection's stream.
 function createProviderConfig( ai: AiConnection ): ProviderConfigInput {
 	const { apiKey, headers, model } = ai;
+	const stream = ai.stream ?? createConnectionStream( ai );
 	return {
 		baseUrl: model.baseUrl,
 		apiKey: escapePiConfigValue( apiKey ),
 		api: model.api,
 		headers,
-		streamSimple: ai.stream ?? createConnectionStream( ai ),
+		streamSimple: ( model, context, options ) =>
+			stream( model, attributeTranscript( context ), options ),
 		models: [
 			{
 				id: model.id,

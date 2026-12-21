@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { describe, expect, it, vi } from 'vitest';
 import {
 	openServerShell,
@@ -7,14 +7,25 @@ import {
 	type StartShellSession,
 } from '../shell-server';
 
-// An SSH session as this computer's `sh`.
-const session: StartShellSession = async ( script, { onOutput, onEnd } ) => {
-	const child = spawn( 'sh', [ '-c', script ] );
+// An SSH session as this computer's `sh`. `detached` gives the server a process group of its own,
+// with its process id, which holds all that it starts.
+const startSh = (
+	script: string,
+	{ onOutput, onEnd }: Parameters< StartShellSession >[ 1 ],
+	detached = false
+) => {
+	const child = spawn( 'sh', [ '-c', script ], { detached } );
 	child.stdout.on( 'data', ( chunk: Buffer ) => onOutput( new Uint8Array( chunk ) ) );
 	child.on( 'close', onEnd );
 	child.stdin.on( 'error', () => undefined );
-	return { write: ( data ) => void child.stdin.write( data ), close: () => child.stdin.end() };
+	return {
+		pid: child.pid!,
+		write: ( data: Uint8Array ) => void child.stdin.write( data ),
+		close: () => child.stdin.end(),
+	};
 };
+
+const session: StartShellSession = async ( script, io ) => startSh( script, io );
 
 const text = ( bytes: Uint8Array ) => new TextDecoder().decode( bytes );
 
@@ -73,22 +84,31 @@ describe.skipIf( process.platform === 'win32' )( 'a shell that stays on the serv
 		await expect( shell.run( 'true' ) ).rejects.toBeInstanceOf( ServerShellClosed );
 	} );
 
-	it( 'leaves nothing running once a session ends during a command', async () => {
-		let ready = '';
-		const shell = await openServerShell( ( script, io ) => {
-			ready = script.match( /^echo (studio-ready-\S+)$/m )![ 1 ];
-			return session( script, io );
+	it( 'leaves nothing running once a session has ended and its commands have too', async () => {
+		let group = 0;
+		const shell = await openServerShell( async ( script, io ) => {
+			const started = startSh( script, io, true );
+			group = started.pid;
+			return started;
 		} );
-		// Every process of the server has its script, and so `ready`, in its command line.
-		const left = () => spawnSync( 'pgrep', [ '-f', ready ], { encoding: 'utf8' } ).stdout.trim();
+		const signalGroup = ( signal: NodeJS.Signals | 0 ) => {
+			try {
+				return process.kill( -group, signal );
+			} catch {
+				return false;
+			}
+		};
 		const running = shell.run( 'sleep 0.3' );
 		shell.close();
 		await expect( running ).rejects.toBeInstanceOf( ServerShellClosed );
 
 		try {
-			await vi.waitFor( () => expect( left() ).toBe( '' ), { timeout: 5000, interval: 100 } );
+			await vi.waitFor( () => expect( signalGroup( 0 ) ).toBe( false ), {
+				timeout: 5000,
+				interval: 100,
+			} );
 		} finally {
-			spawnSync( 'pkill', [ '-f', ready ] );
+			signalGroup( 'SIGKILL' );
 		}
 	}, 10_000 );
 

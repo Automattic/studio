@@ -126,7 +126,7 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 				suppressTracksEvent: true,
 			} );
 			importCompleted = true;
-			await prompt.finish( site.id );
+			await prompt.finish( site );
 		} catch ( error ) {
 			const failureDetails =
 				getErrorMessage( error ) ?? __( 'Failed to import site. Please try again.' );

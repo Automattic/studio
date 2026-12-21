@@ -87,7 +87,7 @@ Buildkite runs the checks in [`.buildkite/pipeline.yml`](../.buildkite/pipeline.
 | Performance Metrics   | macOS                               | On trunk; on PRs to trunk when someone unblocks it. Skipped when only docs, config, localization, tests or agent files changed |
 | fastlane Helper Tests | Linux                               | Only when `fastlane/` or the Ruby setup changes                                                                                |
 
-- The path rules live in [`should-skip-job.sh`](../.buildkite/commands/should-skip-job.sh). PR builds compare the PR's diff and trunk builds the push. Tag, scheduled and manual builds, and builds with `STUDIO_CI_FULL_BUILD=1`, run everything. Changes to agent skills always run validation.
+- The path rules live in [`should-skip-job.sh`](../.buildkite/commands/should-skip-job.sh). PR builds compare the PR's diff and trunk builds the push. Tags and scheduled builds run everything. Manual builds do too unless a comparison base is supplied. Set `CI_FULL_BUILD=1` to run all checks. Changes to agent skills always run validation.
 - A skipped check still reports its GitHub status, so required checks never hang.
 - Draft PRs skip E2E Tests. Buildkite doesn't start a build when a draft is marked ready for review, so push a commit to run them (`git commit --allow-empty -m "Trigger CI"` if there is nothing new).
 

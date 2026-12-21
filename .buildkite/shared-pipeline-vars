@@ -19,7 +19,7 @@ export NODE_DOCKER_IMAGE="node:${NODE_VERSION}-bookworm"
 export RUBY_DOCKER_IMAGE="ruby:${RUBY_VERSION}-bookworm"
 
 diff_base=''
-if [ "${PIPELINE:-pipeline.yml}" = pipeline.yml ] && [ "${STUDIO_CI_FULL_BUILD:-}" != 1 ] &&
+if [ "${PIPELINE:-pipeline.yml}" = pipeline.yml ] &&
   command -v buildkite_diff_base >/dev/null 2>&1; then
   diff_base=$(buildkite_diff_base) || diff_base=''
 fi

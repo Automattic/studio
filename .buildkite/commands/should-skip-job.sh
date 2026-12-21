@@ -10,7 +10,7 @@ set -eu
 #   should-skip-job.sh <job-type> [diff-base]
 #
 # Prints the reason to skip the job, or `false` to run it. Exits 0 either way, and 15 for invalid arguments.
-# CI_FULL_BUILD=1 disables file-based skips. STUDIO_CI_FULL_BUILD is a legacy alias.
+# CI_FULL_BUILD=1 disables file-based skips.
 # Any error while getting the changed files runs the job.
 #
 # Job types:

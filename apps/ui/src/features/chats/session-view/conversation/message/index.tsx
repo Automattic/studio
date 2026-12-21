@@ -121,10 +121,22 @@ function ReferenceChip( {
 	);
 }
 
+function MessageAuthor( { name, avatar }: { name: string; avatar?: string } ) {
+	return (
+		<div className={ styles.authorName }>
+			<span className={ styles.authorAvatar } aria-hidden="true">
+				{ avatar ? <img src={ avatar } alt="" /> : name.charAt( 0 ).toUpperCase() }
+			</span>
+			<span>{ name }</span>
+		</div>
+	);
+}
+
 export const UserTurn = memo( function UserTurn( {
 	entryId,
 	authorId,
 	authorName,
+	authorAvatar,
 	showActions,
 	compactActions,
 	reply,
@@ -141,6 +153,7 @@ export const UserTurn = memo( function UserTurn( {
 	entryId?: string;
 	authorId?: string;
 	authorName?: string;
+	authorAvatar?: string;
 	showActions: boolean;
 	compactActions?: boolean;
 	reply?: ReplyReference;
@@ -214,7 +227,7 @@ export const UserTurn = memo( function UserTurn( {
 			{ ...{ [ MESSAGE_TEXT_ATTRIBUTE ]: text, [ SCROLL_ANCHOR_ATTRIBUTE ]: '' } }
 		>
 			{ authorName && ! joined.joinedAbove && (
-				<span className={ styles.authorName }>{ authorName }</span>
+				<MessageAuthor name={ authorName } avatar={ authorAvatar } />
 			) }
 			{ text && attachmentList }
 			{ referenceLabel && (
@@ -276,6 +289,7 @@ export const UserTurn = memo( function UserTurn( {
 export const AssistantText = memo( function AssistantText( {
 	authorId,
 	authorName,
+	authorAvatar,
 	showActions = true,
 	compactActions,
 	entryId,
@@ -290,6 +304,7 @@ export const AssistantText = memo( function AssistantText( {
 }: {
 	authorId?: string;
 	authorName?: string;
+	authorAvatar?: string;
 	showActions?: boolean;
 	compactActions?: boolean;
 	entryId?: string;
@@ -314,7 +329,7 @@ export const AssistantText = memo( function AssistantText( {
 		>
 			<div className={ styles.assistantText } { ...joinedAttributes( joined ) }>
 				{ authorName && ! joined.joinedAbove && (
-					<div className={ styles.authorName }>{ authorName }</div>
+					<MessageAuthor name={ authorName } avatar={ authorAvatar } />
 				) }
 				<Markdown streaming={ streaming }>{ text }</Markdown>
 			</div>

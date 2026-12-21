@@ -1,4 +1,5 @@
-import { remoteChatMembers } from '@studio/agent/protocol/sessions/chat-members';
+import { wpcomChatAgent } from '@studio/providers';
+import { CHAT_PERSON, STUDIO_AGENT } from '@studio/agent/protocol/sessions/chat-members';
 import { composerText, setComposerText } from '@/test/composer-input';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -147,11 +148,12 @@ function setup( {
 						timestamp: summary.createdAt,
 						customType: 'studio.chat_members',
 						data: {
-							members: remoteChatMembers(
-								remoteSite.id,
-								remoteSite.siteAgent,
-								remoteSite.responders
-							),
+							members: remoteSite.members ?? [
+								CHAT_PERSON,
+								remoteSite.siteAgent
+									? wpcomChatAgent( remoteSite.id, remoteSite.siteAgent )
+									: STUDIO_AGENT,
+							],
 						},
 					},
 			  ]
@@ -1236,10 +1238,6 @@ describe( 'Studio workspace', () => {
 		{ agent: 'Editor', selection: { agentId: 'editor', model: 'fast', name: 'Editor' } },
 		{ agent: 'Reviewer', selection: { agentId: 'reviewer', model: 'fast', name: 'Reviewer' } },
 		{ agent: 'Studio', selection: undefined },
-		{
-			agent: 'WordPress Studio, then Site agent',
-			selection: { agentId: 'site-agent', name: 'Site agent', includeStudio: true },
-		},
 	] )( 'starts a live chat with $agent', async ( { agent, selection } ) => {
 		const { connector, history, user } = setup( {
 			...withRemoteSite( [], 'Live site', undefined, false, true, [
@@ -1267,11 +1265,8 @@ describe( 'Studio workspace', () => {
 		expect( menu.getAllByRole( 'menuitemradio' ).map( ( item ) => item.textContent ) ).toEqual( [
 			'Studio',
 			'Site agent',
-			'WordPress Studio, then Site agent',
 			'Editor',
-			'WordPress Studio, then Editor',
 			'Reviewer',
-			'WordPress Studio, then Reviewer',
 		] );
 		expect(
 			menu.getByRole( 'menuitemradio', { name: 'Editor' } ).querySelector( 'img' )

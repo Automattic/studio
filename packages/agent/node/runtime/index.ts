@@ -39,6 +39,7 @@ import { chatMediaContext } from '@studio/agent/core/chat-media';
 import { prepareLiveGalleryEdit, type LiveGalleryEdit } from '@studio/agent/core/live-gallery-edit';
 import { getFileToolPrompt } from '@studio/agent/core/file-tool-prompts';
 import { readGlobalInstructions } from '@studio/agent/node/global-instructions';
+import { attributeTranscript } from '@studio/agent/core/chat-transcript';
 import { createConnectionStream } from '@studio/agent/core/models';
 import {
 	getPendingWork,
@@ -64,7 +65,9 @@ import {
 } from '@studio/agent/protocol/session-events';
 import {
 	AGENT_REPLY_CONTEXT,
+	replyMentions,
 	type ChatAuthor,
+	type ChatMention,
 	type ChatMessageAttribution,
 } from '@studio/agent/protocol/sessions/chat-members';
 import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
@@ -189,6 +192,8 @@ function createOverflowEnding( ai: AiConnection ) {
 export interface StudioAgentTurnConfig {
 	attribution?: ChatMessageAttribution;
 	person?: ChatAuthor;
+	mentions?: ChatMention[];
+	attributeAuthors?: boolean;
 	additionalReply?: boolean;
 	prompt: string;
 	images?: StudioChatImage[];
@@ -387,8 +392,16 @@ async function runAgentSessionTurn(
 				( event.message.role === 'assistant' || event.message.role === 'toolResult' )
 			) {
 				Object.assign( event.message, config.attribution );
+				if (
+					config.attribution &&
+					event.type === 'message_end' &&
+					event.message.role === 'assistant'
+				) {
+					const mentions = replyMentions( event.message );
+					if ( mentions.length ) Object.assign( event.message, { mentions } );
+				}
 			} else if ( 'message' in event && event.message.role === 'user' && config.person ) {
-				Object.assign( event.message, { author: config.person } );
+				Object.assign( event.message, { author: config.person, mentions: config.mentions } );
 			}
 			// A delivered steer can change the user's instructions mid-turn.
 			if ( event.type === 'message_start' && event.message.role === 'user' ) {
@@ -526,7 +539,7 @@ async function createStudioAgentSession(
 	const toolDefinitions = tools.map( ( tool ) =>
 		toToolDefinition( config.host, root, tool, pendingWork, preview, resultNotes )
 	);
-	const modelRuntime = await createModelRuntime( config.ai );
+	const modelRuntime = await createModelRuntime( config.ai, config.attributeAuthors );
 	const settingsManager = createSettingsManager(
 		config.ai.exactContextWindow
 			? getCompactionSettings(
@@ -635,12 +648,15 @@ class InMemoryCredentialStore implements CredentialStore {
 	}
 }
 
-async function createModelRuntime( ai: AiConnection ): Promise< ModelRuntime > {
+async function createModelRuntime(
+	ai: AiConnection,
+	attributeAuthors = false
+): Promise< ModelRuntime > {
 	const modelRuntime = await ModelRuntime.create( {
 		credentials: new InMemoryCredentialStore(),
 		modelsPath: null,
 	} );
-	modelRuntime.registerProvider( ai.piProvider, createProviderConfig( ai ) );
+	modelRuntime.registerProvider( ai.piProvider, createProviderConfig( ai, attributeAuthors ) );
 	return modelRuntime;
 }
 
@@ -658,14 +674,17 @@ function escapePiConfigValue( value: string ): string {
 
 // Each provider only needs pi's stock streaming for its model's API; the
 // registration exists to run it through the connection's stream.
-function createProviderConfig( ai: AiConnection ): ProviderConfigInput {
+function createProviderConfig( ai: AiConnection, attributeAuthors: boolean ): ProviderConfigInput {
 	const { apiKey, headers, model } = ai;
+	const stream = ai.stream ?? createConnectionStream( ai );
 	return {
 		baseUrl: model.baseUrl,
 		apiKey: escapePiConfigValue( apiKey ),
 		api: model.api,
 		headers,
-		streamSimple: ai.stream ?? createConnectionStream( ai ),
+		streamSimple: attributeAuthors
+			? ( model, context, options ) => stream( model, attributeTranscript( context ), options )
+			: stream,
 		models: [
 			{
 				id: model.id,

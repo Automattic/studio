@@ -127,6 +127,23 @@ function messageParts( context: TranscriptContext ) {
 	if ( content.filter( ( part ) => part.type === 'image' ).length > 4 ) {
 		throw new Error( __( 'The site’s agent takes up to 4 images per message.' ) );
 	}
+	// Servers keep their own history, but haven't seen replies by other participants.
+	const attributedHistory = messages.slice( 0, turnStart ).flatMap( ( message ) => {
+		if ( message.role !== 'assistant' && message.role !== 'user' ) return [];
+		if ( ! ( 'author' in message ) ) return [];
+		const text =
+			typeof message.content === 'string'
+				? message.content
+				: message.content
+						.flatMap( ( part ) => ( part.type === 'text' ? [ part.text ] : [] ) )
+						.join( '\n' );
+		return /^\[[^\n]+\]: /.test( text ) ? [ text ] : [];
+	} );
+	if ( attributedHistory.length )
+		content.unshift( {
+			type: 'text',
+			text: `Chat transcript:\n${ attributedHistory.join( '\n' ) }\n\nCurrent message:`,
+		} );
 	return content.map( ( part ) => {
 		if ( part.type === 'text' ) return { kind: 'text', text: part.text };
 		// Bound the payload like the site-agent client, but let the server decide which MIME types it accepts.

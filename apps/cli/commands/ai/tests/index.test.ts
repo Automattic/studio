@@ -1,3 +1,5 @@
+import { STUDIO_AGENT } from '@studio/providers/chat-agents';
+import { wpcomChatAgent } from '@studio/providers/wpcom-chat-agent';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -488,15 +490,8 @@ describe( 'AI runCommand — active site banner running state', () => {
 					customType: 'studio.chat_members',
 					data: {
 						members: [
-							{ kind: 'agent', agent: 'studio', id: 'agent:studio' },
-							{
-								kind: 'agent',
-								agent: 'site',
-								id: 'editor',
-								siteId: site.remoteSite,
-								agentId: 'editor',
-								name: 'Editor',
-							},
+							STUDIO_AGENT,
+							wpcomChatAgent( site.remoteSite, { agentId: 'editor', name: 'Editor' } ),
 						],
 					},
 				},
@@ -546,7 +541,10 @@ describe( 'AI runCommand — active site banner running state', () => {
 				{
 					prompt: 'Build',
 					additionalReply: true,
-					attribution: { author: { id: 'editor', name: 'Editor' }, inReplyTo: inputId },
+					attribution: {
+						author: { id: `agent:site:${ site.remoteSite }:editor`, name: 'Editor' },
+						inReplyTo: inputId,
+					},
 				},
 			] );
 			expect(

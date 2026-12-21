@@ -1,3 +1,4 @@
+import { wpcomChatAgent } from '@studio/providers/wpcom-chat-agent';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -10,7 +11,6 @@ import {
 	CHAT_PERSON,
 	STUDIO_AGENT,
 	messageAttribution,
-	siteChatAgent,
 	AGENT_REPLY_CONTEXT,
 } from '@studio/agent/protocol/sessions/chat-members';
 import type { StudioAgentTurnConfig } from '../index';
@@ -142,7 +142,7 @@ describe( 'a connection whose context window is exact', () => {
 	it( 'persists both responders without recording a second user message', async () => {
 		serve( 40_000 );
 		const session = SessionManager.inMemory( sitesRoot );
-		const editor = siteChatAgent( 'wpcom:7', { agentId: 'editor' } );
+		const editor = wpcomChatAgent( 'wpcom:7', { agentId: 'editor' } );
 		for ( const [ index, author ] of [ STUDIO_AGENT, editor ].entries() ) {
 			const end = await runTurn( session, {
 				person: CHAT_PERSON,

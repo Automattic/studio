@@ -1,4 +1,4 @@
-import type { ChatAuthor, ChatMember, ChatMessageAttribution } from './chat-members';
+import type { ChatMention, ChatAuthor, ChatMember, ChatMessageAttribution } from './chat-members';
 import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 // Studio metadata rides as `studio.*` `customType` entries on top of pi's
 // `SessionEntry` schema. The renderer never imports pi at runtime — these
@@ -109,6 +109,7 @@ export interface StudioUserPromptData {
 	source: 'prompt' | 'ask_user' | 'steer';
 	sitePath?: string;
 	attachments?: StudioChatAttachmentSummary[];
+	mentions?: ChatMention[];
 	visualAnnotations?: StudioVisualAnnotationSummary[];
 	// The checkpoint of the chat's local site saved as the prompt started, or why none could be.
 	checkpoint?: { siteId: string; id: string };

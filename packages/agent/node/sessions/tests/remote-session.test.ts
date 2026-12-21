@@ -1,3 +1,4 @@
+import { wpcomChatAgent } from '@studio/providers/wpcom-chat-agent';
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,7 +8,12 @@ import {
 	createHydratedAiSession,
 	setSessionSiteAgentModel,
 } from '@studio/agent/node/sessions/manage';
-import { getChatMembers, getChatResponders } from '@studio/agent/protocol/sessions/chat-members';
+import {
+	getChatMembers,
+	decideResponders,
+	CHAT_PERSON,
+	STUDIO_AGENT,
+} from '@studio/agent/protocol/sessions/chat-members';
 import { loadAiSession } from '@studio/agent/node/sessions/store';
 import {
 	getSessionSiteAgent,
@@ -77,24 +83,28 @@ describe( 'createHydratedAiSession with a remote site', () => {
 		const summary = await createHydratedAiSession( root, {
 			remoteSite: {
 				...site,
-				responders: [
-					{ agentId: 'editor' },
-					'studio',
-					{ agentId: 'reviewer' },
-					{ agentId: 'editor' },
-				],
+				members: [ CHAT_PERSON, wpcomChatAgent( site.id, { agentId: 'editor' } ), STUDIO_AGENT ],
 			},
 		} );
 		const { entries } = await loadAiSession( root, summary.id );
-		const responders = getChatResponders( entries, site.id );
-		expect(
-			responders.map( ( member ) => ( member.agent === 'site' ? member.agentId : member.agent ) )
-		).toEqual( [ 'editor', 'studio', 'reviewer' ] );
+		const responders = decideResponders( {
+			members: getChatMembers( entries, site.id ),
+			author: CHAT_PERSON,
+		} );
+		expect( responders.map( ( member ) => member.id ) ).toEqual( [
+			`agent:site:${ site.id }:editor`,
+			STUDIO_AGENT.id,
+		] );
 		expect( getChatMembers( entries, site.id )[ 0 ].kind ).toBe( 'person' );
 		await setSessionSiteAgentModel( root, summary.id, 'fast' );
 		const updated = await loadAiSession( root, summary.id );
-		expect( getChatResponders( updated.entries, site.id ) ).toEqual( [
-			{ ...responders[ 0 ], model: 'fast' },
+		expect(
+			decideResponders( {
+				members: getChatMembers( updated.entries, site.id ),
+				author: CHAT_PERSON,
+			} )
+		).toEqual( [
+			{ ...responders[ 0 ], config: { ...responders[ 0 ].config, model: 'fast' } },
 			...responders.slice( 1 ),
 		] );
 	} );

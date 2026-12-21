@@ -1,3 +1,4 @@
+import type { ChatMention } from '@studio/agent/protocol/sessions/chat-members';
 import { collectQuestionAnswers } from '@studio/agent/protocol/agent-events';
 import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { fork, type ChildProcess } from 'node:child_process';
@@ -75,6 +76,7 @@ interface StartAgentRunOptions {
 	displayMessage?: string;
 	images?: StudioChatImage[];
 	files?: StudioChatFileAttachment[];
+	mentions?: ChatMention[];
 	visualAnnotations?: StudioVisualAnnotationSummary[];
 }
 
@@ -161,6 +163,7 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			displayMessage,
 			images = [],
 			files = [],
+			mentions,
 			visualAnnotations,
 			turnId,
 			reply,
@@ -177,12 +180,14 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			turnId ||
 			images.length > 0 ||
 			files.length > 0 ||
-			( visualAnnotations?.length ?? 0 ) > 0
+			( visualAnnotations?.length ?? 0 ) > 0 ||
+			mentions?.length
 				? writeInputPayloadFile( {
 						prompt,
 						displayMessage,
 						images,
 						files,
+						mentions,
 						visualAnnotations,
 						turnId,
 						reply,

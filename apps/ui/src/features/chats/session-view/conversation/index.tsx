@@ -400,8 +400,7 @@ export const Conversation = memo( function Conversation( {
 	const submittedSteers = pendingSteers?.length ? getSubmittedInputIds( entries ) : undefined;
 	const members = useMemo( () => getChatMembers( baseEntries ), [ baseEntries ] );
 	const showAgentNames = members.filter( ( member ) => member.kind === 'agent' ).length > 1;
-	const showPersonNames =
-		members.filter( ( member ) => member.kind === 'person' && member.name ).length > 1;
+	const showPersonNames = members.filter( ( member ) => member.kind === 'person' ).length > 1;
 
 	const renderItems = useCallback(
 		function renderRows(
@@ -431,7 +430,8 @@ export const Conversation = memo( function Conversation( {
 								onOpenChat={ onOpenChat }
 								entryId={ item.entryId }
 								authorId={ item.author.id }
-								authorName={ showPersonNames ? item.author.name : undefined }
+								authorName={ showPersonNames ? item.author.name ?? item.author.id : undefined }
+								authorAvatar={ item.author.avatar }
 								showActions={ true }
 								compactActions={ compactActions }
 								reply={ item.reply }
@@ -455,12 +455,13 @@ export const Conversation = memo( function Conversation( {
 								compactActions={ compactActions }
 								entryId={ item.entryId }
 								authorId={ item.author.id }
+								authorAvatar={ item.author.avatar }
 								authorName={
 									item.author.id === STUDIO_AGENT.id
 										? showAgentNames
 											? __( 'WordPress Studio' )
 											: undefined
-										: item.author.name ?? __( 'Site agent' )
+										: item.author.name ?? item.author.id
 								}
 								onBranch={
 									item.key === lastMessageKey &&

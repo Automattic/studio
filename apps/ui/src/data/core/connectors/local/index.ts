@@ -915,6 +915,7 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 					displayMessage: options?.displayMessage,
 					images: options?.images,
 					files: options?.files,
+					mentions: options?.mentions,
 					visualAnnotations: options?.visualAnnotations,
 				} ),
 			} );
@@ -926,6 +927,12 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			await api( `/sessions/${ encodeURIComponent( sessionId ) }/model`, {
 				method: 'POST',
 				body: JSON.stringify( { model } ),
+			} );
+		},
+		async addChatMember( sessionId, member ) {
+			await api( `/sessions/${ encodeURIComponent( sessionId ) }/members`, {
+				method: 'POST',
+				body: JSON.stringify( member ),
 			} );
 		},
 		async setSessionSiteAgentModel( sessionId, model ) {

@@ -1,3 +1,4 @@
+import { validateChatMentions } from '@studio/agent/protocol/sessions/chat-members';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
 import fs from 'fs/promises';
 import { listAiSessions, loadAiSession } from '@studio/agent/node/sessions/store';
@@ -29,6 +30,7 @@ async function readInputPayload( path: string ): Promise< StudioAiSessionInputPa
 		displayMessage: parsed.displayMessage,
 		images,
 		files: validateStudioChatFiles( parsed.files ),
+		mentions: validateChatMentions( parsed.mentions ),
 		visualAnnotations: validateStudioVisualAnnotations( parsed.visualAnnotations, images ),
 	};
 }
@@ -87,6 +89,7 @@ export async function runCommand(
 		initialDisplayMessage: inputPayload?.displayMessage ?? options.displayMessage,
 		initialImages: inputPayload?.images,
 		initialFiles: inputPayload?.files,
+		initialMentions: inputPayload?.mentions,
 		initialVisualAnnotations: inputPayload?.visualAnnotations,
 		activeSite: resolvedSite,
 	} );

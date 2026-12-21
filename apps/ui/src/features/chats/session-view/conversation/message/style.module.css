@@ -21,6 +21,24 @@
 	width: 100%;
 }
 
+.authorAvatar {
+	display: inline-grid;
+	place-items: center;
+	inline-size: 20px;
+	block-size: 20px;
+	margin-inline-end: 6px;
+	border-radius: 50%;
+	overflow: hidden;
+	background: var( --muted );
+	color: var( --foreground );
+}
+
+.authorAvatar img {
+	inline-size: 100%;
+	block-size: 100%;
+	object-fit: cover;
+}
+
 .authorName {
 	color: var( --muted-foreground );
 	font-size: var( --text-xs );

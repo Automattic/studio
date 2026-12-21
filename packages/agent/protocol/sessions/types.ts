@@ -1,3 +1,4 @@
+import type { ChatMember } from './chat-members';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type { StudioMessageEntry } from './entry-types';
 
@@ -41,15 +42,14 @@ export interface RemoteSessionSite {
 	name: string;
 	url: string;
 	siteAgent?: SiteAgentSelection;
-	// When supplied, this is the complete reply order, overriding siteAgent.
-	responders?: Array< 'studio' | SiteAgentSelection >;
+	// When supplied, this is the initial roster, overriding siteAgent.
+	members?: ChatMember[];
 }
 
 export interface SiteAgentSelection {
 	agentId: string;
 	model?: string;
 	name?: string;
-	includeStudio?: boolean;
 }
 
 export interface LoadedAiSession {

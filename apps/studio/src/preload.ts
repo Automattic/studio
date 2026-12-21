@@ -245,6 +245,8 @@ const api: IpcApi = {
 	listActiveAiAgentRuns: () => ipcRendererInvoke( 'listActiveAiAgentRuns' ),
 	setAiSessionModel: ( sessionId, model ) =>
 		ipcRendererInvoke( 'setAiSessionModel', sessionId, model ),
+	addAiSessionChatMember: ( sessionId, member ) =>
+		ipcRendererInvoke( 'addAiSessionChatMember', sessionId, member ),
 	setAiSessionSiteAgentModel: ( sessionId, model ) =>
 		ipcRendererInvoke( 'setAiSessionSiteAgentModel', sessionId, model ),
 	setAiSessionProvider: ( sessionId, provider, model, thinking ) =>

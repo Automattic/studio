@@ -1,3 +1,4 @@
+import type { ChatMember, ChatMention } from '@studio/agent/protocol/sessions/chat-members';
 import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
 import { findReplyImage, type ReplyImage } from '@/data/image-reply';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
@@ -11,6 +12,7 @@ import {
 	handleCommandKey,
 	InputGroup,
 	Popover,
+	Menu,
 	IconButton,
 	StudioIcon,
 	VisuallyHidden,
@@ -115,6 +117,7 @@ interface ComposerProps {
 			delivery?: 'steer';
 			displayMessage?: string;
 			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
+			mentions?: ChatMention[];
 			visualAnnotations?: StudioVisualAnnotationSummary[];
 		}
 	) => Promise< void >;
@@ -145,6 +148,8 @@ interface ComposerProps {
 	// The side of the site the chat works on: a live site has no folder, and no server to start.
 	environment?: 'local' | 'live';
 	siteAgents?: SiteAgent[];
+	members?: ChatMember[];
+	usesStudio?: boolean;
 	siteAgent?: SiteAgentSelection;
 	onAgentChange?: ( selection: SiteAgentSelection | null ) => void;
 	// Switches the site agent's model in a chat that already started, where the agent is fixed.
@@ -205,7 +210,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		siteActionDisabled = false,
 		environment = 'local',
 		siteAgents,
+		members,
 		siteAgent,
+		usesStudio = ! siteAgent,
 		onAgentChange,
 		onSiteModelChange,
 		dropTarget,
@@ -236,6 +243,44 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const [ initialDraft ] = useState( () => getComposerDraft( draftKey ) );
 	const draftEdit = useComposerDraftEdit( draftKey );
 	const [ value, setValue ] = useState( initialDraft.text );
+	const [ mentions, setMentions ] = useState< ChatMention[] >();
+	const [ mentionSearch, setMentionSearch ] = useState< {
+		start: number;
+		end: number;
+		query: string;
+	} >();
+	const defaults =
+		members
+			?.filter( ( member ) => member.kind === 'agent' && member.policy.respond === 'always' )
+			.map( ( { id, kind } ) => ( { id, type: kind } ) ) ?? [];
+	const to = mentions ?? defaults;
+	const showTo =
+		! isField &&
+		! draftEdit.editing &&
+		!! members &&
+		( members.filter( ( member ) => member.kind === 'agent' ).length > 1 ||
+			members.some( ( member ) => member.kind === 'agent' && member.policy.respond !== 'always' ) ||
+			members.filter( ( member ) => member.kind === 'person' ).length > 1 );
+	const suggestions = mentionSearch
+		? members?.filter( ( member ) =>
+				( member.name ?? member.id ).toLowerCase().includes( mentionSearch.query.toLowerCase() )
+		  )
+		: undefined;
+	const selectMention = ( member: ChatMember ) => {
+		if ( ! mentionSearch ) return;
+		setMentions( ( current = [] ) => [
+			...current.filter( ( item ) => item.id !== member.id ),
+			{ type: member.kind, id: member.id },
+		] );
+		setValue(
+			value.slice( 0, mentionSearch.start ) +
+				`@${ member.name ?? member.id } ` +
+				value.slice( mentionSearch.end )
+		);
+		setMentionSearch( undefined );
+		textareaRef.current?.focus();
+	};
+
 	const [ reply, setReply ] = useState( initialDraft.reply );
 	const [ submitting, setSending ] = useState( false );
 	const sending = startingChat || submitting;
@@ -275,8 +320,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const showAgentPicker = ! isField && ! draftEdit.editing && !! siteAgents?.length;
 	const showModelPicker =
 		! draftEdit.editing && ( siteAgent ? !! siteModels?.length : providers.length > 0 );
-	const isWpcom =
-		( ! siteAgent || siteAgent.includeStudio === true ) && sessionProvider === 'wpcom';
+	const isWpcom = usesStudio && sessionProvider === 'wpcom';
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
 	const lowCreditNotice = useLowCreditNotice(
 		isWpcom && ! isField && ! draftEdit.editing && providers.includes( 'wpcom' )
@@ -563,7 +607,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		hasAttachments ||
 		!! draftEdit.hasAnnotationComments ||
 		( ! draftEdit.editing && stagedNotes.length > 0 );
-	const canSteerDraft = busy && steeringAvailable && ! isField && ! draftEdit.editing;
+	const canSteerDraft = ! showTo && busy && steeringAvailable && ! isField && ! draftEdit.editing;
 
 	const send = useCallback(
 		async ( delivery?: 'steer' ) => {
@@ -618,6 +662,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			// doesn't bring the sent draft back; a failed send restores it.
 			setValidationError( null );
 			setValue( '' );
+			setMentions( undefined );
+			setMentionSearch( undefined );
 			restoreAttachments( [] );
 			setReply( undefined );
 			setSending( true );
@@ -629,6 +675,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						: undefined );
 				await onSend( submission.prompt, {
 					...submission.options,
+					...( mentions?.length ? { mentions } : {} ),
 					...( sentReply ? { reply: sentReply } : {} ),
 					...( delivery === 'steer' && canSteerDraft ? { delivery } : {} ),
 				} );
@@ -642,6 +689,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 					reply: currentDraft.reply ?? reply,
 				} );
 				setValue( ( current ) => current || value );
+				setMentions( ( current ) => current ?? mentions );
 				restoreAttachments( ( current ) => [ ...attachments, ...current ] );
 				setReply( ( current ) => current ?? reply );
 				showSubmitError();
@@ -671,6 +719,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			showSubmitError,
 			onSend,
 			canSteerDraft,
+			mentions,
 			reply,
 			restoreAttachments,
 			annotationSiteId,
@@ -889,6 +938,13 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 									sheet.close();
 								}
 								setValue( text );
+								const end = textareaRef.current?.selectionStart ?? text.length;
+								const match = /(?:^|\s)@([^\s@]*)$/.exec( text.slice( 0, end ) );
+								setMentionSearch(
+									showTo && match
+										? { start: end - match[ 1 ].length - 1, end, query: match[ 1 ] }
+										: undefined
+								);
 								sheet.onDraftChange( endsInSkill ? text : null );
 							} }
 							onPaste={ pasteHandlers.onPaste }
@@ -920,6 +976,16 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 									event.preventDefault();
 									return;
 								}
+								if ( mentionSearch && event.key === 'Escape' ) {
+									event.preventDefault();
+									setMentionSearch( undefined );
+									return;
+								}
+								if ( suggestions?.length && event.key === 'Enter' && ! event.shiftKey ) {
+									event.preventDefault();
+									selectMention( suggestions[ 0 ] );
+									return;
+								}
 								if ( event.key === 'Escape' && draftEdit.editing ) {
 									event.preventDefault();
 									finishDraftEdit( false );
@@ -948,6 +1014,48 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 							onChange={ onFileInputChange }
 						/>
 					</div>
+					{ showTo && (
+						<div>
+							<Menu.Root>
+								<Menu.Trigger render={ <Button variant="ghost" /> }>
+									{ __( 'To:' ) }{ ' ' }
+									{ members
+										.filter( ( member ) => to.some( ( item ) => item.id === member.id ) )
+										.map( ( member ) => member.name ?? member.id )
+										.join( ', ' ) }
+								</Menu.Trigger>
+								<Menu.Popup side="top" aria-label={ __( 'Choose recipients' ) }>
+									{ members.map( ( member ) => (
+										<Menu.CheckboxItem
+											key={ member.id }
+											closeOnClick={ false }
+											checked={ !! mentions?.some( ( item ) => item.id === member.id ) }
+											onCheckedChange={ ( checked ) =>
+												setMentions( ( current = [] ) =>
+													checked
+														? [ ...current, { type: member.kind, id: member.id } ]
+														: current.filter( ( item ) => item.id !== member.id )
+												)
+											}
+										>
+											{ member.name ?? member.id }
+										</Menu.CheckboxItem>
+									) ) }
+								</Menu.Popup>
+							</Menu.Root>
+							{ mentionSearch &&
+								suggestions?.map( ( member ) => (
+									<Button
+										key={ member.id }
+										variant="ghost"
+										onClick={ () => selectMention( member ) }
+									>
+										@{ member.name ?? member.id }
+									</Button>
+								) ) }
+						</div>
+					) }
+
 					<div className={ styles.rightActions }>
 						{ showAgentPicker && (
 							<PickerOptions
@@ -959,33 +1067,14 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 										name: __( 'Studio' ),
 										icon: <StudioIcon className={ styles.agentIcon } />,
 									},
-									...( siteAgents ?? [] ).flatMap( ( { id, name, icon } ) => [
-										{
-											id: `site:${ id }`,
-											name,
-											icon: icon && <img className={ styles.agentIcon } src={ icon } alt="" />,
-										},
-										{
-											id: `both:${ id }`,
-											name: sprintf( __( 'WordPress Studio, then %s' ), name ),
-										},
-									] ),
+									...( siteAgents ?? [] ).map( ( { id, name, icon } ) => ( {
+										id,
+										name,
+										icon: icon && <img className={ styles.agentIcon } src={ icon } alt="" />,
+									} ) ),
 								] }
-								value={
-									siteAgent
-										? `${ siteAgent.includeStudio ? 'both' : 'site' }:${ siteAgent.agentId }`
-										: ''
-								}
-								onChange={ ( id ) =>
-									onAgentChange?.(
-										id
-											? {
-													agentId: id.slice( 5 ),
-													...( id.startsWith( 'both:' ) ? { includeStudio: true } : {} ),
-											  }
-											: null
-									)
-								}
+								value={ siteAgent?.agentId ?? '' }
+								onChange={ ( id ) => onAgentChange?.( id ? { agentId: id } : null ) }
 								disabled={ busy || sending || ! onAgentChange }
 								anchor={ rootNode }
 								open={ agentOpen }

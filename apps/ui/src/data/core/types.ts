@@ -1,3 +1,4 @@
+import type { ChatMember, ChatMention } from '@studio/agent/protocol/sessions/chat-members';
 import type { PinnedModelChange } from '@studio/common/lib/user-settings/pinned-models';
 import type { ActiveAgentRun, AgentRunEvent } from '@studio/agent/protocol/agent-events';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
@@ -577,6 +578,7 @@ export interface Connector {
 			displayMessage?: string;
 			images?: StudioChatImage[];
 			files?: StudioChatFileAttachment[];
+			mentions?: ChatMention[];
 			visualAnnotations?: StudioVisualAnnotationSummary[];
 		}
 	): Promise< { runId: string } >;
@@ -586,6 +588,7 @@ export interface Connector {
 	// session JSONL.
 	setSessionModel( sessionId: string, model: AiModelId ): Promise< void >;
 	// Switch the model of the chat's site agent from its next turn.
+	addChatMember( sessionId: string, member: ChatMember ): Promise< void >;
 	setSessionSiteAgentModel( sessionId: string, model: string ): Promise< void >;
 	// Pin the session to an AI provider, with the model it should use there.
 	// Same mechanism as setSessionModel: an entry in the session JSONL the CLI

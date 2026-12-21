@@ -1,3 +1,4 @@
+import type { ChatMention } from '@studio/agent/protocol/sessions/chat-members';
 import { createAgentRunManager } from '@studio/agent/node/run-manager';
 import { getTracksOriginEnv } from 'src/modules/cli/lib/execute-command';
 import { getBundledNodeBinaryPath, getCliPath } from 'src/storage/paths';
@@ -48,6 +49,7 @@ export interface StartAgentRunOptions {
 	displayMessage?: string;
 	images?: StudioChatImage[];
 	files?: StudioChatFileAttachment[];
+	mentions?: ChatMention[];
 	visualAnnotations?: StudioVisualAnnotationSummary[];
 	webContents: WebContents;
 }
@@ -59,6 +61,7 @@ export function startAgentRun( options: StartAgentRunOptions ): { runId: string 
 		displayMessage,
 		images,
 		files,
+		mentions,
 		visualAnnotations,
 		webContents,
 		turnId,
@@ -75,6 +78,7 @@ export function startAgentRun( options: StartAgentRunOptions ): { runId: string 
 		displayMessage,
 		images,
 		files,
+		mentions,
 		visualAnnotations,
 		turnId,
 		reply,

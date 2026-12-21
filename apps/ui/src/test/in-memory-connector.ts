@@ -488,6 +488,7 @@ export function createInMemoryConnector(
 		},
 		getActiveAgentRuns: async () => [ ...activeRuns.values() ],
 		setSessionModel: async () => {},
+		addChatMember: async () => {},
 		setSessionSiteAgentModel: async () => {},
 		setSessionProvider: async () => {},
 		setSessionThinking: async () => {},

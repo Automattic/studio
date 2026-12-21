@@ -4,11 +4,14 @@
 	"version": "1.0.0",
 	"type": "module",
 	"sideEffects": [
-		"*.css"
+		"*.css",
+		"./wpcom-chat-agent.ts"
 	],
 	"description": "The services Studio holds an account with, such as WordPress.com and Anthropic",
 	"exports": {
 		".": "./index.ts",
+		"./chat-agents": "./chat-agents.ts",
+		"./wpcom-chat-agent": "./wpcom-chat-agent.ts",
 		"./services": "./services.ts",
 		"./ssh-owner": "./ssh-owner.ts",
 		"./mysql-backup": "./mysql-backup.ts",

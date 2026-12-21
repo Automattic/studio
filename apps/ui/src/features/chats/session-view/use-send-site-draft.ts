@@ -68,10 +68,16 @@ export function useSendSiteDraft( site: SiteDetails | undefined ) {
 										name: site!.name,
 										url: site!.url ?? '',
 										...( siteAgent ? { siteAgent } : {} ),
+										...( draft.members ? { members: draft.members } : {} ),
 								  } )
 								: connector.createSession( siteId ) )
 						).id;
 					update( { sessionId } );
+					if ( ! isLiveSiteId( siteId ) && ! draft.sessionId ) {
+						for ( const member of draft.members ?? [] ) {
+							if ( member.kind === 'agent' ) await connector.addChatMember( sessionId, member );
+						}
+					}
 					await connector.setSessionProvider( sessionId, provider, model );
 					if ( thinking ) {
 						await connector.setSessionThinking( sessionId, model, thinking );
@@ -121,6 +127,7 @@ export function useSendSiteDraft( site: SiteDetails | undefined ) {
 					failedPrompts: undefined,
 					thinking: undefined,
 					siteAgent: undefined,
+					members: undefined,
 					skipConfirmations: undefined,
 				} );
 			} finally {

@@ -329,6 +329,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			];
 		},
 		setSessionModel: ( sessionId, model ) => backend.setSessionModel( sessionId, model ),
+		addChatMember: ( sessionId, member ) => backend.addChatMember( sessionId, member ),
 		setSessionSiteAgentModel: ( sessionId, model ) =>
 			backend.setSessionSiteAgentModel( sessionId, model ),
 		setSessionProvider: ( sessionId, provider, model, thinking ) =>

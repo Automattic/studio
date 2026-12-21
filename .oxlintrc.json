@@ -682,7 +682,9 @@
 									"packages/providers/*/descriptor.ts",
 									"packages/providers/*/config.ts",
 									"packages/providers/wpcom/sites/site.ts",
-									"packages/providers/ssh/address.ts"
+									"packages/providers/ssh/address.ts",
+									"packages/providers/chat-agents.ts",
+									"packages/providers/wpcom-chat-agent.ts"
 								],
 								"message": "The @studio/providers entry imports only the files it is made of."
 							}

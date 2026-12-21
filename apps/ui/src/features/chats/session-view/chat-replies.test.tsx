@@ -1,4 +1,5 @@
-import { remoteChatMembers } from '@studio/agent/protocol/sessions/chat-members';
+import { wpcomChatAgent } from '@studio/providers';
+import { CHAT_PERSON, STUDIO_AGENT } from '@studio/agent/protocol/sessions/chat-members';
 import { loadedSession, renderConversation } from './conversation/test-render';
 import { STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
 import { clearComposerDrafts } from '@/features/composer';
@@ -26,10 +27,11 @@ beforeEach( () => {
 it.each( [ 'light', 'dark' ] as const )(
 	'shows separate author labels for ordered replies in %s mode',
 	async ( colorScheme ) => {
-		const members = remoteChatMembers( 'wpcom:1', undefined, [
-			'studio',
-			{ agentId: 'editor', name: 'Site editor' },
-		] );
+		const members = [
+			CHAT_PERSON,
+			STUDIO_AGENT,
+			wpcomChatAgent( 'wpcom:1', { agentId: 'editor', name: 'Site editor' } ),
+		];
 		const replies = [ assistantTextEntry( 'First reply' ), assistantTextEntry( 'Second reply' ) ];
 		for ( const [ index, reply ] of replies.entries() ) {
 			if ( reply.type !== 'message' ) throw new Error( 'Expected a message' );

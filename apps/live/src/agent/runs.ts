@@ -1,3 +1,5 @@
+import { runChatAgentTurn } from '@studio/providers/chat-agents';
+import { wpcomChatAgent, siteAgentSelection } from '@studio/providers/wpcom-chat-agent';
 import './platform';
 import { createBrowserAgent } from '@studio/agent/browser';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
@@ -7,10 +9,17 @@ import { resolveActiveSiteFromEntries } from '@studio/agent/protocol/sessions/ac
 import {
 	chatAuthor,
 	chatPerson,
+	isChatMember,
 	getChatMembers,
-	getChatResponders,
-	remoteChatMembers,
-	withSiteAgentModel,
+	decideResponders,
+	availableChatMembers,
+	resolveMentionedMembers,
+	withChatPerson,
+	CHAT_PERSON,
+	STUDIO_AGENT,
+	replyMentions,
+	type ChatMember,
+	type ChatMention,
 	type ChatAuthor,
 } from '@studio/agent/protocol/sessions/chat-members';
 import {
@@ -84,7 +93,13 @@ export class LiveAgentRuns {
 	}
 
 	async createSession( site?: RemoteSessionSite ) {
-		const members = remoteChatMembers( site?.id ?? '', site?.siteAgent, site?.responders );
+		const members = withChatPerson(
+			site?.members ?? [
+				CHAT_PERSON,
+				site?.siteAgent ? wpcomChatAgent( site.id, site.siteAgent ) : STUDIO_AGENT,
+			],
+			chatPerson( this.signIn?.user )
+		);
 		const summary = await this.chats.create(
 			site && { id: site.id, name: site.name, url: site.url }
 		);
@@ -98,6 +113,20 @@ export class LiveAgentRuns {
 		}
 		await this.chats.appendCustom( summary.id, 'studio.chat_members', { members } );
 		return summary;
+	}
+
+	async addChatMember( sessionId: string, member: ChatMember ) {
+		if ( ! isChatMember( member ) ) throw new Error( 'Invalid chat member.' );
+		const chat = await this.chats.read( sessionId );
+		if ( ! chat ) throw new Error( `Session ${ sessionId } not found` );
+		const members = getChatMembers(
+			chat.entries,
+			resolveActiveSiteFromEntries( chat.entries )?.remoteSite ?? chat.site?.id
+		);
+		if ( ! members.some( ( existing ) => existing.id === member.id ) )
+			await this.chats.appendCustom( sessionId, 'studio.chat_members', {
+				members: [ ...members, member ],
+			} );
 	}
 
 	async getActiveRuns(): Promise< ActiveAgentRun[] > {
@@ -131,7 +160,11 @@ export class LiveAgentRuns {
 			chat && ( resolveActiveSiteFromEntries( chat.entries )?.remoteSite ?? chat.site?.id );
 		if ( ! chat || ! remoteSite ) throw new Error( `Session ${ sessionId } has no site agent` );
 		await this.chats.appendCustom( sessionId, 'studio.chat_members', {
-			members: withSiteAgentModel( getChatMembers( chat.entries, remoteSite ), remoteSite, model ),
+			members: getChatMembers( chat.entries, remoteSite ).map( ( member ) =>
+				member.kind === 'agent' && siteAgentSelection( member, remoteSite )
+					? { ...member, config: { ...member.config, model } }
+					: member
+			),
 		} );
 	}
 
@@ -180,7 +213,7 @@ export class LiveAgentRuns {
 	async steer( runId: string, id: string, payload: StudioAiSessionInputPayload ) {
 		const run = this.runs.get( runId );
 		const text = formatReplyPrompt( payload.prompt, payload.reply );
-		if ( ! run?.steer?.( text, payload.images ) ) {
+		if ( payload.mentions?.length || ! run?.steer?.( text, payload.images ) ) {
 			return false;
 		}
 		run.steering.push( { id, payload, text } );
@@ -230,14 +263,17 @@ export class LiveAgentRuns {
 			const remoteSite = resolveActiveSiteFromEntries( chat.entries )?.remoteSite ?? chat.site?.id;
 			const members = getChatMembers( chat.entries, remoteSite );
 			const person = chatPerson( signIn.user );
-			if ( ! members.some( ( member ) => member.id === person.id ) ) {
-				await chats.appendCustom( sessionId, 'studio.chat_members', {
-					members: [ ...members, person ],
-				} );
-			}
+			const roster = resolveMentionedMembers(
+				withChatPerson( members, person ),
+				options.mentions,
+				remoteSite
+			);
+			if ( roster !== members )
+				await chats.appendCustom( sessionId, 'studio.chat_members', { members: roster } );
 			const turnId = options.turnId ?? crypto.randomUUID();
 			await chats.appendCustom( sessionId, 'studio.user_prompt', {
-				author: person,
+				author: chatAuthor( person ),
+				mentions: options.mentions,
 				text: options.displayMessage ?? prompt,
 				source: 'prompt',
 				inputId: turnId,
@@ -249,7 +285,17 @@ export class LiveAgentRuns {
 			// A rejected send restores the composer. Acknowledge only after the prompt is saved,
 			// then let the caller subscribe before the first event.
 			setTimeout(
-				() => void this.execute( run, prompt, { ...options, turnId }, signIn, chat, model, person ),
+				() =>
+					void this.execute(
+						run,
+						prompt,
+						{ ...options, turnId },
+						signIn,
+						chat,
+						model,
+						chatAuthor( person ),
+						roster
+					),
 				0
 			);
 			return { runId: run.runId };
@@ -271,7 +317,8 @@ export class LiveAgentRuns {
 		signIn: LiveSignIn,
 		chat: NonNullable< Awaited< ReturnType< LiveChats[ 'read' ] > > >,
 		model: AiModelId,
-		person: ChatAuthor
+		person: ChatAuthor,
+		members: ChatMember[]
 	) {
 		const { sessionId } = run;
 		const { chats } = this;
@@ -283,7 +330,11 @@ export class LiveAgentRuns {
 		try {
 			const selected = resolveActiveSiteFromEntries( chat.entries );
 			const remoteSite = selected?.remoteSite ?? chat.site?.id;
-			const responders = getChatResponders( chat.entries, remoteSite );
+			const responders = decideResponders( {
+				members: availableChatMembers( members, remoteSite ),
+				author: person,
+				mentions: options.mentions,
+			} ).map( ( member ) => ( { member, depth: 0 } ) );
 			const url = selected?.url ?? chat.site?.url;
 			const [ settings, unlaunchedPreview ] = await Promise.all( [
 				readAgentSettings(),
@@ -331,83 +382,100 @@ export class LiveAgentRuns {
 					},
 				},
 			} );
-			for ( const [ index, member ] of responders.entries() ) {
+			for ( const [ index, response ] of responders.entries() ) {
+				const { member, depth } = response;
 				const author = chatAuthor( member );
 				const latest = index === 0 ? chat : await chats.read( sessionId );
 				if ( ! latest ) throw new Error( `Session ${ sessionId } not found` );
-				const ai =
-					member.agent === 'site'
-						? createSiteAgentConnection(
-								{
-									token: signIn.token,
-									blogId: Number( parseRemoteSite( member.siteId ).identifier ),
-								},
-								{ agentId: member.agentId, sessionId, model: member.model }
-						  )
-						: await wpcomAi.model( signIn, model, { sessionId } );
 				if ( run.interrupted ) {
 					status = 'interrupted';
 					break;
 				}
 				let promptStarted = index > 0;
-				const turn = agent.runTurn( {
-					person,
-					attribution: { author, inReplyTo: options.turnId },
-					additionalReply: index > 0,
-					liveGalleryEdit:
-						responders.length === 1 &&
-						member.agent === 'studio' &&
-						options.reply?.sessionId === sessionId
-							? {
-									entryId: options.reply.entryId,
-									turnId: options.turnId,
-									onImportFailed: () => {
-										galleryImportFailed = true;
-									},
-							  }
-							: undefined,
-					sessionId,
-					prompt: formatReplyPrompt( prompt, options.reply ),
-					images: options.images,
-					entries: latest.entries,
-					append: ( entry ) => chats.append( sessionId, entry ),
-					ai,
-					thinking: resolveSessionThinking( chat.entries, model ),
-					activeSite,
-					userInstructions: settings.instructions,
-					userSkills,
-					autoMode: settings.autoMode,
-					onAskUser: ( questions ) => this.askUser( run, questions, author, person ),
-					onEvent: ( event ) => {
-						// The prompt's own message comes first, then the steers in the order they were sent.
-						if ( event.type === 'message_start' && event.message.role === 'user' ) {
-							const steered = promptStarted ? run.steering.shift() : undefined;
-							promptStarted = true;
-							if ( steered ) {
-								const data: StudioUserPromptData = {
-									author: person,
-									text: steered.payload.displayMessage ?? steered.payload.prompt,
-									source: 'steer',
-									inputId: steered.id,
-									reply: steered.payload.reply,
-									attachments: buildChatAttachmentSummaries( steered.payload.images ?? [], [] ),
-									visualAnnotations: steered.payload.visualAnnotations,
-								};
-								void chats.appendCustom( sessionId, 'studio.user_prompt', data );
-								this.emit( run, {
-									type: 'steer.result',
-									timestamp: nowIso(),
-									id: steered.id,
-									delivered: true,
-									prompt: data,
-								} );
-							}
-						}
-						this.emit( run, { type: 'message', timestamp: nowIso(), message: event as never } );
+				const reply: { mentions?: ChatMention[] } = {};
+				const turn = await runChatAgentTurn(
+					member,
+					{
+						sessionId,
+						siteId: remoteSite,
+						connectStudio: () => wpcomAi.model( signIn, model, { sessionId } ),
+						connectRemote: ( siteId, options ) =>
+							Promise.resolve(
+								createSiteAgentConnection(
+									{ token: signIn.token, blogId: Number( parseRemoteSite( siteId ).identifier ) },
+									options
+								)
+							),
 					},
-				} );
+					( ai ) =>
+						agent.runTurn( {
+							person,
+							mentions: options.mentions,
+							attributeAuthors:
+								members.length > 2 ||
+								members.some(
+									( member ) => member.kind === 'agent' && member.id !== STUDIO_AGENT.id
+								),
+							attribution: { author, inReplyTo: options.turnId },
+							additionalReply: index > 0,
+							liveGalleryEdit:
+								responders.length === 1 && ! ai.stream && options.reply?.sessionId === sessionId
+									? {
+											entryId: options.reply.entryId,
+											turnId: options.turnId,
+											onImportFailed: () => {
+												galleryImportFailed = true;
+											},
+									  }
+									: undefined,
+							sessionId,
+							prompt: formatReplyPrompt( prompt, options.reply ),
+							images: options.images,
+							entries: latest.entries,
+							append: ( entry ) => chats.append( sessionId, entry ),
+							ai,
+							thinking: resolveSessionThinking( chat.entries, model ),
+							activeSite,
+							userInstructions: settings.instructions,
+							userSkills,
+							autoMode: settings.autoMode,
+							onAskUser: ( questions ) => this.askUser( run, questions, author, person ),
+							onEvent: ( event ) => {
+								if ( event.type === 'message_end' && event.message.role === 'assistant' )
+									reply.mentions = replyMentions( event.message );
+								// The prompt's own message comes first, then the steers in the order they were sent.
+								if ( event.type === 'message_start' && event.message.role === 'user' ) {
+									const steered = promptStarted ? run.steering.shift() : undefined;
+									promptStarted = true;
+									if ( steered ) {
+										const data: StudioUserPromptData = {
+											author: person,
+											text: steered.payload.displayMessage ?? steered.payload.prompt,
+											source: 'steer',
+											inputId: steered.id,
+											reply: steered.payload.reply,
+											attachments: buildChatAttachmentSummaries( steered.payload.images ?? [], [] ),
+											visualAnnotations: steered.payload.visualAnnotations,
+										};
+										void chats.appendCustom( sessionId, 'studio.user_prompt', data );
+										this.emit( run, {
+											type: 'steer.result',
+											timestamp: nowIso(),
+											id: steered.id,
+											delivered: true,
+											prompt: data,
+										} );
+									}
+								}
+								this.emit( run, { type: 'message', timestamp: nowIso(), message: event as never } );
+							},
+						} )
+				);
 				run.interrupt = turn.interrupt;
-				run.steer = turn.steer;
+				run.steer =
+					members.filter( ( member ) => member.kind === 'agent' ).length === 1
+						? turn.steer
+						: undefined;
 				// Stopped while the turn was being set up.
 				if ( run.interrupted ) {
 					turn.interrupt();
@@ -425,6 +493,21 @@ export class LiveAgentRuns {
 					errorMessage = failure || undefined;
 				}
 				if ( status !== 'success' ) break;
+				const nextMentions = reply.mentions;
+				if ( nextMentions?.length && depth < 3 ) {
+					const roster = resolveMentionedMembers( members, nextMentions, remoteSite );
+					if ( roster !== members )
+						await chats.appendCustom( sessionId, 'studio.chat_members', { members: roster } );
+					members = roster;
+					responders.push(
+						...decideResponders( {
+							members: availableChatMembers( members, remoteSite ),
+							author,
+							mentions: nextMentions,
+							depth,
+						} ).map( ( member ) => ( { member, depth: depth + 1 } ) )
+					);
+				}
 			}
 		} catch ( error ) {
 			status = run.interrupted ? 'interrupted' : 'error';

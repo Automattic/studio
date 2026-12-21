@@ -20,7 +20,9 @@ import {
 } from '@studio/agent/protocol/session-events';
 import {
 	AGENT_REPLY_CONTEXT,
+	replyMentions,
 	type ChatAuthor,
+	type ChatMention,
 	type ChatMessageAttribution,
 } from '@studio/agent/protocol/sessions/chat-members';
 import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
@@ -56,6 +58,8 @@ type BrowserAgentEvent = AgentEvent | ( AgentEvent & { willRetry: boolean } );
 
 export interface BrowserAgentTurnConfig {
 	person?: ChatAuthor;
+	mentions?: ChatMention[];
+	attributeAuthors?: boolean;
 	attribution?: ChatMessageAttribution;
 	additionalReply?: boolean;
 	// The conversation the turn belongs to, for the model proxy and Tracks.
@@ -261,7 +265,7 @@ async function runTurn(
 	// The entry behind each of the agent's messages, after the system message that leads them.
 	const ids = history.ids;
 	const preview: PreviewState = { stale: false };
-	const streamFn = createStreamFn( config.ai );
+	const streamFn = createStreamFn( config.ai, config.attributeAuthors );
 	const compactor = createCompactor( model, streamFn, async ( compaction, kept ) => {
 		const firstKeptEntryId = ids[ ids.length - kept ];
 		if ( firstKeptEntryId ) {
@@ -295,10 +299,18 @@ async function runTurn(
 			( event.message.role === 'assistant' || event.message.role === 'toolResult' )
 		) {
 			Object.assign( event.message, config.attribution );
+			if (
+				config.attribution &&
+				event.type === 'message_end' &&
+				event.message.role === 'assistant'
+			) {
+				const mentions = replyMentions( event.message );
+				if ( mentions.length ) Object.assign( event.message, { mentions } );
+			}
 		}
 		if ( event.type === 'message_start' && event.message.role === 'user' ) {
 			if ( ! customTypes.has( event.message ) && config.person )
-				Object.assign( event.message, { author: config.person } );
+				Object.assign( event.message, { author: config.person, mentions: config.mentions } );
 			declinedActions.clear();
 			const images = uploads.get( event.message );
 			if ( images && Array.isArray( event.message.content ) ) {

@@ -41,7 +41,7 @@ The active site names its remote site as `<provider>:<id>` (`SiteInfo.remoteSite
 
 ### Chat members and replies
 
-A live site's composer can start a chat with the site agent alone, WordPress Studio alone, or WordPress Studio followed by the site agent. The chat keeps its ordered roster in `studio.chat_members`. Older chats resolve their original site-agent selection, or default to WordPress Studio, without rewriting the transcript.
+The chat header can add agents from registered providers. The composer's **To:** picker and `@` autocomplete address agents for one message without changing the roster. Without mentions, only agents with an `always` policy reply. The chat keeps its ordered roster in `studio.chat_members`. Older chats resolve their original site-agent selection, or default to WordPress Studio, without rewriting the transcript.
 
 Each send records one human prompt. The responders run in roster order under the same turn and persist and stream replies with an author and the original input ID. A later responder starts only after the previous one finishes; stopping the turn or a failed reply stops the remaining responders. A chat with only the WordPress Studio agent keeps the same composer and transcript presentation.
 

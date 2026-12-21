@@ -1,3 +1,4 @@
+import { wpcomChatAgent } from '@studio/providers/wpcom-chat-agent';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,7 +8,6 @@ import { createBrowserAgent, type BrowserAgentTurnConfig } from '@studio/agent/b
 import {
 	CHAT_PERSON,
 	STUDIO_AGENT,
-	siteChatAgent,
 	messageAttribution,
 } from '@studio/agent/protocol/sessions/chat-members';
 import { resolveConversationTools } from '@studio/agent/node/tools';
@@ -81,7 +81,7 @@ function startTurn(
 }
 
 it( 'streams and persists separate replies to one authored user message', async () => {
-	const siteAgent = siteChatAgent( 'wpcom:1', { agentId: 'editor', name: 'Editor' } );
+	const siteAgent = wpcomChatAgent( 'wpcom:1', { agentId: 'editor', name: 'Editor' } );
 	faux.setResponses( [
 		fauxAssistantMessage( 'First reply' ),
 		( context ) => {

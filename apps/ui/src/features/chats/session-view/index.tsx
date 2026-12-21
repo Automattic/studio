@@ -1,7 +1,7 @@
 import { gallerySubmission, pendingGalleryEdit } from './conversation/image-gallery/versions';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
-import { findAiModel } from '@studio/providers';
+import { findAiModel, listChatAgents, wpcomChatAgent } from '@studio/providers';
 import { useQueryClient } from '@tanstack/react-query';
 import {
 	getEffectiveSessionProvider,
@@ -41,7 +41,14 @@ import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
 import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
-import { getChatResponders } from '@studio/agent/protocol/sessions/chat-members';
+import {
+	getChatMembers,
+	chatPerson,
+	withChatPerson,
+	STUDIO_AGENT,
+	CHAT_PERSON,
+	type ChatAgent,
+} from '@studio/agent/protocol/sessions/chat-members';
 import { isLiveSiteId, useSiteExists, useWorkspaceSites } from '@/data/queries/use-live-sites';
 import {
 	SESSIONS_QUERY_KEY,
@@ -155,18 +162,11 @@ function SessionViewContent( {
 	const effectiveEnvironment = isLiveSiteId( ownerSite?.id ) ? 'live' : 'local';
 	const agents = effectiveEnvironment === 'live' ? ownerSite?.agents : undefined;
 	const ownerSiteId = sessionSummary?.ownerSiteId;
-	const siteAgent = useMemo( () => {
-		if ( ! sessionId ) return resolveDraftSiteAgent( agents, draft );
-		if ( ! data || ! ownerSiteId ) return;
-		const recorded = getSessionSiteAgent( data.entries, ownerSiteId );
-		if ( ! recorded ) return;
-		return {
-			...recorded,
-			includeStudio: getChatResponders( data.entries, ownerSiteId ).some(
-				( member ) => member.agent === 'studio'
-			),
-		};
-	}, [ agents, data, draft, ownerSiteId, sessionId ] );
+	const siteAgent = ! sessionId
+		? resolveDraftSiteAgent( agents, draft )
+		: data && ownerSiteId
+		? getSessionSiteAgent( data.entries, ownerSiteId )
+		: undefined;
 	const canChooseAgent = ! sessionId && ! draft.sessionId;
 	const changeSiteModel =
 		sessionId && siteAgent
@@ -217,7 +217,32 @@ function SessionViewContent( {
 	const { data: authUser } = useAuthUser();
 	// Refetching a failed check (opening the model picker does) puts the query
 	// back to pending; only the first check holds the chat back.
-	const usesStudio = ! siteAgent || siteAgent.includeStudio === true;
+	const members = withChatPerson(
+		sessionId
+			? getChatMembers( data?.entries ?? [], ownerSiteId )
+			: draft.members ?? [
+					CHAT_PERSON,
+					siteAgent && ownerSite ? wpcomChatAgent( ownerSite.id, siteAgent ) : STUDIO_AGENT,
+			  ],
+		chatPerson( authUser )
+	);
+	const availableAgents = listChatAgents( { siteId: ownerSite?.id, agents } ).filter(
+		( agent ) => ! members.some( ( member ) => member.id === agent.id )
+	);
+	const usesStudio = members.some( ( member ) => member.id === STUDIO_AGENT.id );
+	const addMember = async ( agent: ChatAgent ) => {
+		const member = { ...agent, policy: { respond: 'mention' as const } };
+		if ( ! sessionId ) {
+			updateDraft( { members: [ ...members, member ] } );
+			return;
+		}
+		try {
+			await connector.addChatMember( sessionId, member );
+			await queryClient.invalidateQueries( { queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ] } );
+		} catch ( error ) {
+			toast.error( __( 'Couldn’t add the member' ), { description: getErrorMessage( error ) } );
+		}
+	};
 	const isQuotaLoading = usesStudio && isQuotaPending && ! isQuotaFetched;
 	const { data: aiSettings } = useAiSettings();
 	const sessionProvider =
@@ -724,6 +749,9 @@ function SessionViewContent( {
 				hideHeader ? null : (
 					<SessionHeader
 						start={ headerStart }
+						members={ members }
+						availableAgents={ availableAgents }
+						onAddMember={ addMember }
 						siteName={ data?.summary.ownerSiteName }
 						site={ ownerSite }
 						live={ isLiveSiteId( sessionSummary?.ownerSiteId ) }
@@ -847,10 +875,14 @@ function SessionViewContent( {
 						onAnnotate={ beginAnnotating }
 						annotationDisabled={ ! ownerSite || ! preview }
 						environment={ effectiveEnvironment }
+						members={ members }
+						usesStudio={ usesStudio }
 						siteAgents={ agents }
 						siteAgent={ siteAgent }
 						onAgentChange={
-							canChooseAgent ? ( siteAgent ) => updateDraft( { siteAgent } ) : undefined
+							canChooseAgent
+								? ( siteAgent ) => updateDraft( { siteAgent, members: undefined } )
+								: undefined
 						}
 						onSiteModelChange={ changeSiteModel }
 						dropTarget={ gallery?.node ?? frameNode }

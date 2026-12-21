@@ -1,4 +1,5 @@
-import { getChatResponders } from './chat-members';
+import { getChatMembers } from './chat-members';
+import { siteAgentSelection } from '@studio/providers';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { remoteSiteIdOf } from '@studio/agent/protocol/sessions/owner-site';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
@@ -34,13 +35,11 @@ export function resolveActiveSiteFromEntries(
 	return state;
 }
 
-// The composer exposes the first site agent's model.
 export function getSessionSiteAgent( entries: SessionEntry[], remoteSite: string ) {
-	const agent = getChatResponders( entries, remoteSite ).find(
-		( member ) => member.agent === 'site'
-	);
-	if ( agent ) {
-		const { siteId, agentId, model } = agent;
-		return { siteId, agentId, model };
+	for ( const member of getChatMembers( entries, remoteSite ) ) {
+		if ( member.kind === 'agent' ) {
+			const selection = siteAgentSelection( member, remoteSite );
+			if ( selection ) return selection;
+		}
 	}
 }

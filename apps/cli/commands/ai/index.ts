@@ -1,3 +1,5 @@
+import { runChatAgentTurn, type ChatAgentDefinition } from '@studio/providers/chat-agents';
+import '@studio/providers/wpcom-chat-agent';
 import { prepareGalleryEdit } from './gallery-edit';
 import {
 	formatReplyPrompt,
@@ -106,8 +108,14 @@ import {
 	CHAT_PERSON,
 	chatAuthor,
 	chatPerson,
+	STUDIO_AGENT,
 	getChatMembers,
-	getChatResponders,
+	decideResponders,
+	availableChatMembers,
+	withChatPerson,
+	resolveMentionedMembers,
+	replyMentions,
+	type ChatMention,
 	type ChatAuthor,
 } from '@studio/agent/protocol/sessions/chat-members';
 import type { LoadedAiSession, TurnStatus } from '@studio/agent/protocol/sessions/types';
@@ -205,6 +213,7 @@ export async function runCommand( options: {
 	initialDisplayMessage?: string;
 	initialImages?: StudioChatImage[];
 	initialFiles?: StudioChatFileAttachment[];
+	initialMentions?: ChatMention[];
 	initialVisualAnnotations?: StudioVisualAnnotationSummary[];
 	resumeSession?: LoadedAiSession;
 	resumeSessionId?: string;
@@ -664,7 +673,8 @@ export async function runCommand( options: {
 		files: StudioChatFileAttachment[] = [],
 		visualAnnotations?: StudioVisualAnnotationSummary[],
 		requestedTurnId?: string,
-		reply?: ReplyReference
+		reply?: ReplyReference,
+		mentions?: ChatMention[]
 	): Promise< { status: TurnStatus; sessionId: string; turnId: string; edits?: number } > {
 		// The quota-based default must land before the turn captures its model.
 		await wpcomDefaultModelResolution;
@@ -675,26 +685,33 @@ export async function runCommand( options: {
 		const site = ui.activeSite;
 		const remoteSite = site?.remoteSite;
 		const entries = sm.getEntries();
-		const responders = getChatResponders( entries, remoteSite );
-		const members = getChatMembers( entries, remoteSite );
+		const savedMembers = getChatMembers( entries, remoteSite );
 		person = chatPerson( await readAuthToken() );
-		if ( ! members.some( ( member ) => member.id === person.id ) ) {
-			await append( ( s ) =>
-				appendStudioEntry( s, 'studio.chat_members', { members: [ ...members, person ] } )
-			);
-		}
-		const connectResponder = ( member: ( typeof responders )[ number ] ) =>
-			member.agent === 'site'
-				? resolveSiteAgent( member.siteId, {
-						agentId: member.agentId,
-						sessionId,
-						model: member.model,
-				  } )
-				: resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );
-		const firstConnection = await connectResponder( responders[ 0 ] );
-		const siteAgent = responders.some( ( member ) => member.agent === 'site' );
+		let members = resolveMentionedMembers(
+			withChatPerson( savedMembers, person ),
+			mentions,
+			remoteSite
+		);
+		if ( members !== savedMembers )
+			await append( ( s ) => appendStudioEntry( s, 'studio.chat_members', { members } ) );
+		const responders = decideResponders( {
+			members: availableChatMembers( members, remoteSite ),
+			author: person,
+			mentions,
+		} ).map( ( member ) => ( { member, depth: 0 } ) );
+		const providerContext = {
+			sessionId,
+			siteId: remoteSite,
+			connectRemote: resolveSiteAgent,
+			connectStudio: () =>
+				resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } ),
+		};
+		const firstConnection =
+			responders[ 0 ] &&
+			( await runChatAgentTurn( responders[ 0 ].member, providerContext, ( ai ) => ai ) );
+		if ( ui instanceof AiChatUI )
+			ui.showAgentNames = members.filter( ( member ) => member.kind === 'agent' ).length > 1;
 
-		if ( ui instanceof AiChatUI ) ui.showAgentNames = responders.length > 1;
 		ui.beginAgentTurn( sessionId );
 
 		// The active site rides to the runtime, which states it in the system
@@ -752,7 +769,8 @@ export async function runCommand( options: {
 		// Studio marker for the typed prompt; pi appends the real UserMessage.
 		await append( ( s ) =>
 			appendStudioEntry( s, 'studio.user_prompt', {
-				author: person,
+				author: chatAuthor( person ),
+				mentions,
 				text: displayMessage,
 				source: 'prompt',
 				inputId: tracksProps.turn_id,
@@ -780,7 +798,7 @@ export async function runCommand( options: {
 			{ id: string; payload: StudioAiSessionInputPayload; resolve: ( delivered: boolean ) => void }
 		>();
 		const photo =
-			! remoteSite && ! siteAgent
+			! remoteSite && firstConnection && ! firstConnection.stream
 				? await prepareGalleryEdit(
 						host,
 						images,
@@ -795,17 +813,22 @@ export async function runCommand( options: {
 		let galleryImportFailed = false;
 		let agentQuery: ReturnType< typeof agent.runTurn > | undefined;
 		const answeredRuns: Array< ReturnType< typeof agent.runTurn > > = [];
+		let response: { mentions?: ChatMention[] } = {};
 		const runResponder = (
-			member: ( typeof responders )[ number ],
-			ai: typeof firstConnection,
+			member: ChatAgentDefinition,
+			ai: NonNullable< typeof firstConnection >,
 			additionalReply: boolean
 		) =>
 			agent.runTurn( {
-				person,
+				person: chatAuthor( person ),
+				mentions,
+				attributeAuthors:
+					members.length > 2 ||
+					members.some( ( member ) => member.kind === 'agent' && member.id !== STUDIO_AGENT.id ),
 				attribution: { author: chatAuthor( member ), inReplyTo: tracksProps.turn_id },
 				additionalReply,
 				liveGalleryEdit:
-					remoteSite && ! siteAgent && reply?.sessionId === sessionId
+					remoteSite && ! ai?.stream && responders.length === 1 && reply?.sessionId === sessionId
 						? {
 								entryId: reply.entryId,
 								turnId: tracksProps.turn_id,
@@ -833,6 +856,8 @@ export async function runCommand( options: {
 				unattended: ui instanceof JsonAdapter && ui.unattended,
 				onConnecting: ( connecting ) => ui.setConnecting( connecting ),
 				onEvent: ( event ) => {
+					if ( event.type === 'message_end' && event.message.role === 'assistant' )
+						response.mentions = replyMentions( event.message );
 					if ( event.type === 'message_start' && event.message.role === 'user' ) {
 						// Pi delivers the initial user message, then steers in submission order.
 						// It can rewrite their text when it resizes an attached image.
@@ -892,7 +917,13 @@ export async function runCommand( options: {
 
 		ui.onSteer = async ( id, payload ) => {
 			const active = agentQuery;
-			if ( ! active || interrupted ) return false;
+			if (
+				! active ||
+				interrupted ||
+				payload.mentions?.length ||
+				members.filter( ( member ) => member.kind === 'agent' ).length > 1
+			)
+				return false;
 			const images = validateStudioChatImages( payload.images );
 			const files = validateStudioChatFiles( payload.files );
 			const text =
@@ -920,20 +951,43 @@ export async function runCommand( options: {
 		};
 
 		const consumeAgentTurnResult = ( async () => {
-			for ( const [ index, member ] of responders.entries() ) {
-				const ai = index === 0 ? firstConnection : await connectResponder( member );
+			for ( const [ index, { member, depth } ] of responders.entries() ) {
 				if ( interrupted ) break;
 				answeringAgent = chatAuthor( member );
 				if ( ui instanceof JsonAdapter ) ui.answeringAgent = answeringAgent;
 				initialPromptStarted = index > 0;
-				agentQuery = runResponder( member, ai, index > 0 );
+				response = {};
+				agentQuery =
+					index === 0
+						? runResponder( member, firstConnection!, false )
+						: await runChatAgentTurn( member, providerContext, ( ai ) =>
+								runResponder( member, ai, true )
+						  );
 				answeredRuns.push( agentQuery );
 				await agentQuery.result;
 				agentQuery = undefined;
 				for ( const item of steering.values() ) item.resolve( false );
 				steering.clear();
 				if ( interrupted || endsTurn || turnState.status !== 'success' ) break;
+				const nextMentions = response.mentions;
+				if ( nextMentions?.length && depth < 3 ) {
+					const roster = resolveMentionedMembers( members, nextMentions, remoteSite );
+					if ( roster !== members )
+						await append( ( s ) =>
+							appendStudioEntry( s, 'studio.chat_members', { members: roster } )
+						);
+					members = roster;
+					responders.push(
+						...decideResponders( {
+							members: availableChatMembers( members, remoteSite ),
+							author: answeringAgent,
+							mentions: nextMentions,
+							depth,
+						} ).map( ( member ) => ( { member, depth: depth + 1 } ) )
+					);
+				}
 			}
+			if ( ! responders.length ) turnState.status = 'success';
 			if ( interrupted ) turnState.status = 'interrupted';
 		} )().catch( ( error ) => {
 			turnState.status = interrupted ? 'interrupted' : 'error';
@@ -1024,7 +1078,8 @@ export async function runCommand( options: {
 				options.initialFiles,
 				options.initialVisualAnnotations,
 				options.initialTurnId,
-				options.initialReply
+				options.initialReply,
+				options.initialMentions
 			);
 			const jsonStatus = result.status === 'interrupted' ? 'error' : result.status;
 			( ui as JsonAdapter ).emitTurnCompleted( jsonStatus, result.sessionId, {
@@ -1052,7 +1107,10 @@ export async function runCommand( options: {
 				displayMessage,
 				options.initialImages,
 				options.initialFiles,
-				options.initialVisualAnnotations
+				options.initialVisualAnnotations,
+				options.initialTurnId,
+				options.initialReply,
+				options.initialMentions
 			);
 		} catch ( error ) {
 			handleAgentTurnError( error );

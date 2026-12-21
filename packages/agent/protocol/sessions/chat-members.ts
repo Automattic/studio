@@ -1,58 +1,91 @@
+import {
+	resolveChatAgent,
+	isChatAgentAvailable,
+	STUDIO_AGENT,
+	type ChatAgentDefinition,
+} from '@studio/providers';
 import { isStudioCustomEntryOfType } from './entry-types';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
+
+export { STUDIO_AGENT };
 
 export interface ChatAuthor {
 	id: string;
 	kind: 'person' | 'agent';
 	name?: string;
+	avatar?: string;
 }
 
-export type ChatMember =
-	| ( ChatAuthor & { kind: 'person' } )
-	| ( ChatAuthor & { kind: 'agent'; agent: 'studio' } )
-	| ( ChatAuthor & {
-			kind: 'agent';
-			agent: 'site';
-			siteId: string;
-			agentId: string;
-			model?: string;
-	  } );
+export type ChatAgent = ChatAgentDefinition;
 
-export type ChatAgent = Extract< ChatMember, { kind: 'agent' } >;
+export type ChatMember = ChatAgent | ( ChatAuthor & { kind: 'person' } );
+export interface ChatMention {
+	type: ChatMember[ 'kind' ];
+	id: string;
+}
 
 export const CHAT_PERSON = { id: 'person:local', kind: 'person' } as const;
-export const STUDIO_AGENT = { id: 'agent:studio', kind: 'agent', agent: 'studio' } as const;
 
-export function siteChatAgent(
-	siteId: string,
-	selection: { agentId: string; model?: string; name?: string }
-): Extract< ChatAgent, { agent: 'site' } > {
-	const { agentId, model, name } = selection;
-	return {
-		id: `agent:site:${ siteId }:${ agentId }`,
-		kind: 'agent',
-		agent: 'site',
-		siteId,
-		agentId,
-		model,
-		name,
-	};
+export function isChatMember( value: unknown ): value is ChatMember {
+	if ( ! value || typeof value !== 'object' ) return false;
+	const member = value as Partial< ChatAgent > & { kind?: unknown };
+	if (
+		typeof member.id !== 'string' ||
+		( member.avatar !== undefined && typeof member.avatar !== 'string' )
+	)
+		return false;
+	if ( ( value as { kind?: unknown } ).kind === 'person' )
+		return (
+			member.id.startsWith( 'person:' ) &&
+			( member.name === undefined || typeof member.name === 'string' )
+		);
+	return (
+		member.kind === 'agent' &&
+		member.id.startsWith( 'agent:' ) &&
+		typeof member.name === 'string' &&
+		typeof member.provider === 'string' &&
+		( member.policy?.respond === 'always' ||
+			member.policy?.respond === 'mention' ||
+			member.policy?.respond === 'never' ) &&
+		( member.config === undefined ||
+			( !! member.config &&
+				typeof member.config === 'object' &&
+				! Array.isArray( member.config ) ) )
+	);
 }
-
-export function chatAuthor( { id, kind, name }: ChatAuthor ): ChatAuthor {
-	return { id, kind, ...( name ? { name } : {} ) };
+export function chatAuthor( { id, kind, name, avatar }: ChatAuthor ): ChatAuthor {
+	return { id, kind, ...( name ? { name } : {} ), ...( avatar ? { avatar } : {} ) };
 }
 
 export function chatPerson(
-	account?: { id: number; displayName?: string } | null
+	account?: { id: number; displayName?: string; avatarUrl?: string } | null
 ): Extract< ChatMember, { kind: 'person' } > {
 	return typeof account?.id === 'number'
 		? {
 				id: `person:wpcom:${ account.id }`,
 				kind: 'person',
-				...( account.displayName ? { name: account.displayName } : {} ),
+				name: account.displayName,
+				avatar: account.avatarUrl,
 		  }
 		: CHAT_PERSON;
+}
+
+// Decode the old entry at the storage boundary, not in the turn runners.
+export function legacyChatAgent( data: {
+	siteId: string;
+	agentId?: string;
+	model?: string;
+} ): ChatAgent {
+	const { siteId, model } = data;
+	const agentId = data.agentId || 'site-agent';
+	return {
+		id: `agent:site:${ siteId }:${ agentId }`,
+		kind: 'agent',
+		name: 'Site agent',
+		provider: 'site',
+		config: { siteId, agentId, model },
+		policy: { respond: 'always' },
+	};
 }
 
 export function getChatMembers(
@@ -64,101 +97,119 @@ export function getChatMembers(
 		if (
 			isStudioCustomEntryOfType( entry, 'studio.chat_members' ) &&
 			Array.isArray( entry.data?.members ) &&
-			entry.data.members.every(
-				( member ) =>
-					typeof member?.id === 'string' &&
-					( member.kind === 'person' ||
-						( member.kind === 'agent' &&
-							( member.agent === 'studio' ||
-								( member.agent === 'site' &&
-									typeof member.siteId === 'string' &&
-									typeof member.agentId === 'string' ) ) ) )
-			)
+			entry.data.members.every( isChatMember )
 		) {
 			return entry.data.members;
 		}
 		if (
 			isStudioCustomEntryOfType( entry, 'studio.site_agent' ) &&
-			remoteSite &&
-			entry.data?.siteId === remoteSite
+			entry.data?.siteId === remoteSite &&
+			entry.data
 		) {
-			const agentId =
-				entry.data.agentId || ( remoteSite.startsWith( 'wpcom:' ) ? 'site-agent' : '' );
-			if ( agentId )
-				return [ CHAT_PERSON, siteChatAgent( remoteSite, { agentId, model: entry.data.model } ) ];
+			return [ CHAT_PERSON, legacyChatAgent( entry.data ) ];
 		}
 	}
 	return [ CHAT_PERSON, STUDIO_AGENT ];
 }
 
-export function getChatResponders(
-	entries: readonly SessionEntry[],
-	remoteSite?: string
-): ChatAgent[] {
-	const responders = getChatMembers( entries, remoteSite ).filter(
+export function withChatPerson(
+	members: ChatMember[],
+	person: Extract< ChatMember, { kind: 'person' } >
+): ChatMember[] {
+	if ( members.some( ( member ) => member.id === person.id ) ) return members;
+	const local = members.findIndex( ( member ) => member.id === CHAT_PERSON.id );
+	return local < 0
+		? [ ...members, person ]
+		: members.map( ( member, index ) => ( index === local ? person : member ) );
+}
+
+export function decideResponders( {
+	members,
+	author,
+	mentions = [],
+	depth = 0,
+}: {
+	members: readonly ChatMember[];
+	author: ChatAuthor;
+	mentions?: readonly ChatMention[];
+	depth?: number;
+} ): ChatAgent[] {
+	if ( author.kind === 'agent' && depth >= 3 ) return [];
+	return members.filter(
 		( member ): member is ChatAgent =>
 			member.kind === 'agent' &&
-			( member.agent === 'studio' || ( member.agent === 'site' && member.siteId === remoteSite ) )
+			member.policy.respond !== 'never' &&
+			member.id !== author.id &&
+			( mentions.length
+				? mentions.some( ( mention ) => mention.type === 'agent' && mention.id === member.id )
+				: author.kind === 'person' && member.policy.respond === 'always' )
 	);
-	// A chat moved off a site must not call the old site's agent.
-	return responders.length ? responders : [ STUDIO_AGENT ];
 }
 
-type SiteSelection = { agentId: string; model?: string; name?: string };
-
-export function remoteChatMembers(
-	siteId: string,
-	siteAgent?: SiteSelection & { includeStudio?: boolean },
-	responders: Array< 'studio' | SiteSelection > = siteAgent
-		? [ ...( siteAgent.includeStudio ? [ 'studio' as const ] : [] ), siteAgent ]
-		: [ 'studio' ]
-): ChatMember[] {
-	const members: ChatMember[] = [ CHAT_PERSON ];
-	if ( ! Array.isArray( responders ) )
-		throw new Error( 'Chat responders must be an ordered list.' );
-	for ( const selection of responders ) {
-		if (
-			selection !== 'studio' &&
-			( typeof selection?.agentId !== 'string' ||
-				! selection.agentId.trim() ||
-				( selection.model !== undefined && typeof selection.model !== 'string' ) ||
-				( selection.name !== undefined && typeof selection.name !== 'string' ) )
-		) {
-			throw new Error( 'Invalid chat agent.' );
-		}
-		const agent = selection === 'studio' ? STUDIO_AGENT : siteChatAgent( siteId, selection );
-		if ( ! members.some( ( member ) => member.id === agent.id ) ) members.push( agent );
-	}
-	if ( members.length === 1 ) throw new Error( 'A chat needs at least one responding agent.' );
-	return members;
-}
-
-export function withSiteAgentModel(
+export function resolveMentionedMembers(
 	members: ChatMember[],
-	siteId: string,
-	model: string
-): ChatMember[] {
-	const agent = members.find(
-		( member ) => member.kind === 'agent' && member.agent === 'site' && member.siteId === siteId
+	mentions: readonly ChatMention[] = [],
+	siteId?: string
+) {
+	let roster = members;
+	for ( const { type, id } of mentions ) {
+		if ( type !== 'agent' || roster.some( ( member ) => member.id === id ) ) continue;
+		const agent = resolveChatAgent( id, siteId );
+		if ( agent && isChatAgentAvailable( agent, siteId ) )
+			roster = [ ...roster, { ...agent, policy: { respond: 'mention' } } ];
+	}
+	return roster;
+}
+
+export function availableChatMembers( members: ChatMember[], siteId?: string ) {
+	const available = members.filter(
+		( member ) => member.kind === 'person' || isChatAgentAvailable( member, siteId )
 	);
-	if ( ! agent ) throw new Error( 'This chat has no site agent.' );
-	return members.map( ( member ) => ( member === agent ? { ...member, model } : member ) );
+	return members.some( ( member ) => member.kind === 'agent' ) &&
+		! available.some( ( member ) => member.kind === 'agent' )
+		? [ ...available, STUDIO_AGENT ]
+		: available;
+}
+
+export function validateChatMentions( value: unknown ): ChatMention[] | undefined {
+	if ( ! Array.isArray( value ) ) return;
+	return value
+		.filter(
+			( item ): item is ChatMention =>
+				( item?.type === 'agent' || item?.type === 'person' ) && typeof item.id === 'string'
+		)
+		.map( ( { type, id } ) => ( { type, id } ) );
+}
+
+// Providers can emit structured mentions; text-only providers can use @agent:<id>.
+export function replyMentions( message: { content: { type: string }[] } ) {
+	return (
+		messageAttribution( message ).mentions ??
+		message.content.flatMap( ( part ) => {
+			if ( part.type !== 'text' || ! ( 'text' in part ) || typeof part.text !== 'string' )
+				return [];
+			return Array.from(
+				part.text.matchAll( /(?:^|\s)@(agent:[\w:@/+-]+)(?=$|[\s.,!?])/g ),
+				( [ , id ] ) => ( { type: 'agent' as const, id } )
+			);
+		} )
+	);
 }
 
 export const AGENT_REPLY_CONTEXT = 'studio.agent_reply';
 
-// An additive extension to pi messages, retained in JSONL and in the streaming events.
 export interface ChatMessageAttribution {
 	author?: ChatAuthor;
-	// The stable input ID of the human message this response belongs to, not a pi entry ID.
 	inReplyTo?: string;
+	mentions?: ChatMention[];
 }
 
 export function messageAttribution( message: object ): ChatMessageAttribution {
-	const { author, inReplyTo } = message as ChatMessageAttribution;
+	const { author, inReplyTo, mentions } = message as ChatMessageAttribution;
 	return {
 		author:
 			author?.id && ( author.kind === 'person' || author.kind === 'agent' ) ? author : undefined,
 		inReplyTo,
+		mentions,
 	};
 }

@@ -33,17 +33,19 @@ export const PREVIEW_SHORTCUTS_SCRIPT = `(() => {
 		if (hostOrigin) window.parent.postMessage({ ...message, navigationId }, hostOrigin);
 	};
 	const reportAdminBar = () => post({ type: 'studio:preview:admin-bar-state', visible: ${ READ_ADMIN_BAR_VISIBILITY_SCRIPT }, url: location.href, title: document.title });
-	const load = (src, fontData) => {
+	// The app sends a script's code with its address, which names it: a page on the internet can't
+	// load scripts from an app on this computer, so the page runs the code from its own origin.
+	const load = (src, fontData, code) => {
 		if (typeof fontData === 'string' && !font) {
 			font = true;
 			const bytes = Uint8Array.from(atob(fontData), (character) => character.charCodeAt(0));
 			new FontFace('Studio Annotation', bytes, { weight: '100 900' }).load().then((face) => document.fonts.add(face), () => {});
 		}
-		if (typeof src !== 'string' || !URL.canParse(src) || new URL(src).origin !== hostOrigin) return;
+		if (typeof src !== 'string' || typeof code !== 'string' || !URL.canParse(src) || new URL(src).origin !== hostOrigin) return;
 		if (!scripts.has(src)) {
 			scripts.set(src, new Promise((resolve) => {
 				const script = document.createElement('script');
-				script.src = src;
+				script.src = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
 				script.onload = () => resolve(true);
 				script.onerror = () => {
 					scripts.delete(src);
@@ -100,7 +102,7 @@ export const PREVIEW_SHORTCUTS_SCRIPT = `(() => {
 			login.searchParams.set('studio-show-admin-bar', '');
 			location.assign(login.toString());
 		} else if (data?.type === 'studio:inspector:load') {
-			load(data.src, data.font);
+			load(data.src, data.font, data.code);
 		} else if (data?.type === 'studio:inspector:command') {
 			window.dispatchEvent(new CustomEvent('${ INSPECTOR_COMMAND_EVENT }', { detail: data.detail }));
 		} else if (data?.type === 'studio:inspector:capture') {

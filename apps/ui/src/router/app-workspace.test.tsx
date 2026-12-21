@@ -859,6 +859,22 @@ describe( 'Studio workspace', () => {
 		expect( screen.queryByText( 'Edits here go live immediately.' ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'puts the notes on a live site’s preview in its chat’s composer', async () => {
+		setup( { ...withRemoteSite( [ liveChat ] ), path: '/sessions/live-chat' } );
+		await findComposer();
+		let id = '';
+		act( () => {
+			id = pickAnnotation( 'wpcom:123', { selector: 'h1', path: '/' } )!;
+			changeAnnotation( 'wpcom:123', id, { comment: 'Make the heading smaller' } );
+			stageAnnotations( 'wpcom:123', [ id ], true );
+		} );
+		try {
+			expect( await screen.findByRole( 'button', { name: '1 annotation' } ) ).toBeVisible();
+		} finally {
+			act( () => removeAnnotations( 'wpcom:123', [ id ] ) );
+		}
+	} );
+
 	it( 'hides the live site notice once the chat has messages', async () => {
 		setup( {
 			...withRemoteSite( [ { ...liveChat, entries: [ prompt( 'Existing prompt' ) ] } ] ),

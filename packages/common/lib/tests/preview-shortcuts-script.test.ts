@@ -36,7 +36,20 @@ function createPage( pathname = '/', apple = true ) {
 		) {}
 	}
 	const location = { pathname, href: `http://localhost:9010${ pathname }`, assign: vi.fn() };
-	runInNewContext( PREVIEW_SHORTCUTS_SCRIPT, { window, document, location, URL, CustomEvent } );
+	const blobUrl = ( blob: { code: string } ) => `blob:${ blob.code }`;
+	runInNewContext( PREVIEW_SHORTCUTS_SCRIPT, {
+		window,
+		document,
+		location,
+		URL: Object.assign( class extends URL {}, { createObjectURL: blobUrl } ),
+		Blob: class {
+			code: string;
+			constructor( parts: string[] ) {
+				this.code = parts.join( '' );
+			}
+		},
+		CustomEvent,
+	} );
 	const send = ( data: object, origin = 'http://localhost:8081' ) =>
 		handlers.get( 'message' )!( { source: parent, origin, data } );
 	const login = ( source: unknown = parent, origin = 'http://localhost:8081' ) =>
@@ -246,14 +259,20 @@ describe( 'browser preview shortcut bridge', () => {
 		);
 	} );
 
-	it( 'loads scripts from its host only, once each', async () => {
+	it( 'runs the scripts its host sends, once each', async () => {
 		const page = createPage();
 		page.initialize();
-		page.send( { type: 'studio:inspector:load', src: 'https://unrelated.test/inspector.js' } );
+		const code = 'inspector()';
+		page.send( {
+			type: 'studio:inspector:load',
+			src: 'https://unrelated.test/inspector.js',
+			code,
+		} );
 		const src = 'http://localhost:8081/assets/frame-inspector.js';
 		page.send( { type: 'studio:inspector:load', src } );
-		page.send( { type: 'studio:inspector:load', src } );
-		expect( page.scripts ).toEqual( [ expect.objectContaining( { src } ) ] );
+		page.send( { type: 'studio:inspector:load', src, code } );
+		page.send( { type: 'studio:inspector:load', src, code } );
+		expect( page.scripts ).toEqual( [ expect.objectContaining( { src: 'blob:inspector()' } ) ] );
 		page.scripts[ 0 ].onload!();
 		await vi.waitFor( () =>
 			expect(

@@ -2,8 +2,8 @@
 /**
  * Builds the WordPress plugin that shows a site in WordPress Studio (`apps/wordpress-plugin`), as
  * WordPress.org takes it: its PHP and readme, and the bridge script the local mu-plugin prints too,
- * unminified, since WordPress.org asks for readable code. Studio Cloud installs the same files over
- * SSH (`apps/live/src/preview.ts`).
+ * unminified, since WordPress.org asks for readable code. WordPress Studio installs the same files over
+ * SSH (`packages/common/sites/live-preview.ts`).
  *
  * Output: standalone-bundles/studio-live-preview-<version>.zip
  */

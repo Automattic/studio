@@ -3,7 +3,7 @@
  * Plugin Name: WordPress Studio preview
  * Plugin URI: https://developer.wordpress.com/studio/
  * Description: Shows this site in WordPress Studio, beside its chats.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Automattic

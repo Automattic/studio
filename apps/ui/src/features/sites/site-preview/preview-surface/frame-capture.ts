@@ -1,6 +1,6 @@
 import { captureLibraryUrl } from 'virtual:frame-inspector-url';
 import { toSelectionImage } from '../../design-system-view/capture';
-import { postToFrame } from './frame-inspector';
+import { loadScriptMessage, postToFrame } from './frame-inspector';
 import type { InspectorSelection } from '@studio/agent/protocol/inspector/selection';
 
 const TIMEOUT_MS = 30_000;
@@ -40,7 +40,7 @@ function request< T >(
 
 /**
  * Captures the selected area of a site page in a cross-origin frame: the page
- * draws it with a library its bridge loads from the app, as Studio can't read
+ * draws it with a library the app sends its bridge, as Studio can't read
  * another origin's pixels.
  */
 export async function captureFrameSelection(
@@ -48,11 +48,8 @@ export async function captureFrameSelection(
 	selection: InspectorSelection
 ) {
 	const library = new URL( captureLibraryUrl, document.baseURI ).href;
-	const loaded = await request(
-		iframe,
-		{ type: 'studio:inspector:load', src: library },
-		( data ) =>
-			data.type === 'studio:inspector:loaded' && data.src === library ? !! data.ok : undefined
+	const loaded = await request( iframe, await loadScriptMessage( library ), ( data ) =>
+		data.type === 'studio:inspector:loaded' && data.src === library ? !! data.ok : undefined
 	);
 	if ( ! loaded ) throw new Error( 'The page couldn’t load the capture library.' );
 	const rect = selection.target.documentRect;

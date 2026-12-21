@@ -63,10 +63,13 @@ describe( 'preview iframe inspector', () => {
 			onInspectorReady,
 			onInspectorEvent,
 		} );
-		const load = postMessage.mock.calls.find(
-			( [ data ] ) => data.type === 'studio:inspector:load'
-		)![ 0 ];
-		expect( load.src ).toMatch( /frame-inspector\.js$/ );
+		vi.mocked( fetch ).mockResolvedValue( new Response( 'inspector()' ) );
+		const load = await vi.waitFor(
+			() =>
+				postMessage.mock.calls.find( ( [ data ] ) => data.type === 'studio:inspector:load' )![ 0 ]
+		);
+		expect( load ).toMatchObject( { src: expect.stringMatching( /frame-inspector\.js$/ ) } );
+		expect( fetch ).toHaveBeenCalledWith( load.src );
 		const report = async ( data: object ) =>
 			act( async () => {
 				fireEvent(

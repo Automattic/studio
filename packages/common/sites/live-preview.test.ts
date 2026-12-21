@@ -1,7 +1,7 @@
-import pluginSource from '../../wordpress-plugin/studio-live-preview.php?raw';
-import readme from '../../wordpress-plugin/readme.txt?raw';
+import pluginSource from '../../../apps/wordpress-plugin/studio-live-preview.php?raw';
+import readme from '../../../apps/wordpress-plugin/readme.txt?raw';
 import { describe, expect, it, vi } from 'vitest';
-import { MIN_PLUGIN_VERSION, pluginVersion, previewSignInUrl } from './preview';
+import { MIN_PLUGIN_VERSION, pluginVersion, previewSignInUrl } from './live-preview';
 import type { LiveSiteAccess } from '@studio/providers';
 
 const PLUGIN = '/srv/site/wp-content/plugins/studio-live-preview/studio-live-preview.php';
@@ -51,6 +51,15 @@ describe( 'previewSignInUrl', () => {
 			expect( write ).not.toHaveBeenCalled();
 		}
 	);
+
+	it.each( [
+		[ 'the app that frames it', 'https://studio.example', "'origin' => 'https://studio.example'" ],
+		[ 'the site itself, without an app origin', undefined, "'origin' => 'https://example.test'" ],
+	] )( 'signs in for %s', async ( _, origin, minted ) => {
+		const { site } = makeSite( header( MIN_PLUGIN_VERSION ) );
+		await previewSignInUrl( site, origin );
+		expect( site.wpCli ).toHaveBeenCalledWith( [ 'eval', expect.stringContaining( minted ) ] );
+	} );
 
 	it( 'bundles a plugin this app can drive, with the version its readme states', () => {
 		const bundled = pluginVersion( pluginSource );

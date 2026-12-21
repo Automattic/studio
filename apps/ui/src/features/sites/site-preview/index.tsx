@@ -179,10 +179,7 @@ function SitePreviewContent( {
 	} );
 	// A live site's front end shows at once, as its visitors see it, and again signed in; WP Admin
 	// has nothing to show before that.
-	const { signingIn, signedIn, signInFrame } = useLivePreviewSignIn(
-		site.id,
-		live && ! canUseWebview
-	);
+	const { signingIn, signedIn, signInFrame } = useLivePreviewSignIn( site.id, live );
 	const awaitingSignIn = signingIn && activeRealm === 'admin';
 	const [ restartReveal, setRestartReveal ] = useState( false );
 	useEffect( () => {
@@ -662,16 +659,17 @@ function SitePreviewContent( {
 									loading={ loadingStage || ( key === 'site' && awaitingSignIn ) }
 									failed={ surface.browser.failed }
 								>
-									{ canUseWebview ? (
+									{ key === 'site' && awaitingSignIn ? null : canUseWebview ? (
 										<WebviewSurface
-											key={ `${ site.id }-${ key }` }
+											key={ `${ site.id }-${ key }#${ signedIn }` }
 											url={ frameSrc }
 											followRedirects={ live }
 											colorScheme={ previewBrowser.colorScheme }
 											reloadNonce={ surface.reloadNonce }
 											// phpMyAdmin isn't an annotation target, so the
-											// inspector never goes near it.
-											inspector={ key === 'site' && ! inactive }
+											// inspector never goes near it, nor a live site's page
+											// before the preview signs in, as in a frame.
+											inspector={ key === 'site' && ! inactive && ( ! live || signedIn ) }
 											onAnnotate={
 												active &&
 												! inactive &&
@@ -696,7 +694,7 @@ function SitePreviewContent( {
 											}
 											onLoad={ ( url, guestId ) => handleSurfaceLoad( key, url, guestId ) }
 										/>
-									) : key === 'site' && awaitingSignIn ? null : (
+									) : (
 										<FrameSurface
 											inspector={ key === 'site' && ! inactive }
 											{ ...inspectorProps }

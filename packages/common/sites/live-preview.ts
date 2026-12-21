@@ -1,12 +1,12 @@
 import { PREVIEW_SHORTCUTS_SCRIPT } from '@studio/common/lib/preview-shortcuts-script';
-import pluginSource from '../../wordpress-plugin/studio-live-preview.php?raw';
+import pluginSource from '../../../apps/wordpress-plugin/studio-live-preview.php?raw';
 import type { LiveSiteAccess } from '@studio/providers';
 
 const PLUGIN_FOLDER = 'studio-live-preview';
 const PREVIEW_PLUGIN = `${ PLUGIN_FOLDER }/studio-live-preview.php`;
 
 // The oldest copy of the plugin whose bridge this app can drive. A site may have a newer one.
-export const MIN_PLUGIN_VERSION = '1.1.0';
+export const MIN_PLUGIN_VERSION = '1.2.0';
 
 export const pluginVersion = ( source: string ) =>
 	/^[\s*]*Version:\s*(\S+)/m.exec( source )?.[ 1 ] ?? '0';
@@ -53,10 +53,15 @@ update_option( 'studio_live_sign_in', array( 'hash' => hash( 'sha256', $token ),
 echo $token;`;
 
 /**
- * The address that signs the app at `origin` in to the site, once and within two minutes. The app
- * loads it in a frame, since the browser keeps the session for the page that frames the site.
+ * The address that signs the app at `origin` in to the site, once and within two minutes. An app
+ * that frames the site loads it in a frame, since the browser keeps the session for the page that
+ * frames the site; one that shows the site itself, such as the Desktop app's webview, leaves
+ * `origin` out and loads it there.
  */
-export async function previewSignInUrl( site: LiveSiteAccess, origin: string ): Promise< string > {
+export async function previewSignInUrl(
+	site: LiveSiteAccess,
+	origin = new URL( site.url ).origin
+): Promise< string > {
 	if ( ! /^https?:\/\/[a-z0-9.:-]+$/.test( origin ) ) {
 		throw new Error( `${ origin } can't show the site.` );
 	}

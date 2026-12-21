@@ -1130,6 +1130,14 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			return connected;
 		},
 
+		async signInLivePreview( siteId ) {
+			const { url } = await api< { url: string | null } >( '/live-sites/sign-in-preview', {
+				method: 'POST',
+				body: JSON.stringify( { remoteSite: siteId, origin: location.origin } ),
+			} );
+			return url;
+		},
+
 		prefetchBlueprintPackages( blueprint ) {
 			void api< void >( '/blueprints/prefetch', {
 				method: 'POST',

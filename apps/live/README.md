@@ -10,7 +10,6 @@ src/
   user-settings.ts  what those settings hold: instructions, skills, preferences, the sidebar's sites
   sites.ts        the account's sites and the ones made here, which start as previews
   ssh.ts          a live site on its server: an SSH client in WebAssembly, through a relay
-  preview.ts      the plugin and one-time token that sign the preview pane in to a site
   chats.ts        chats: entries in IndexedDB first, synced to the service, one runner by lease
   agent/          the agent's browser runtime (`@studio/agent/browser`) over those sites and chats
   backend.ts      the calls the app makes: chats, runs, the preview

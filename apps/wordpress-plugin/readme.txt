@@ -4,7 +4,7 @@ Tags: studio, preview, ai, annotations
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,6 +25,9 @@ Visitors see no difference: the plugin does nothing for a browser that WordPress
 The plugin is developed in the WordPress Studio repository, https://github.com/Automattic/studio, in `apps/wordpress-plugin`. Its script, `js/bridge.js`, is built from `packages/common/lib/preview-shortcuts-script.ts`.
 
 == Changelog ==
+
+= 1.2.0 =
+* Annotations when WordPress Studio runs on your computer: the page runs the code the app sends rather than loading it from the app.
 
 = 1.1.0 =
 * Annotations in the preview.

@@ -2,7 +2,7 @@
 
 ## About this doc
 
-How WordPress Studio's plugin for remote sites grows from the file Studio Cloud writes over SSH to sign its preview in, into a plugin in the WordPress.org directory: one that users find and install themselves, that connects their site to WordPress Studio, and that later lets WordPress Studio work on sites with no SSH.
+How WordPress Studio's plugin for remote sites grows from the file WordPress Studio writes over SSH to sign its preview in, into a plugin in the WordPress.org directory: one that users find and install themselves, that connects their site to WordPress Studio, and that later lets WordPress Studio work on sites with no SSH.
 
 It covers remote sites only. Local sites keep their mu-plugins (`packages/common/lib/mu-plugins.ts`), for the reasons under [Two plugins](#two-plugins-one-bridge).
 
@@ -17,13 +17,11 @@ It covers remote sites only. Local sites keep their mu-plugins (`packages/common
 
 ## Today
 
-The plugin, `studio-live-preview`, is in `apps/wordpress-plugin/`. Studio Cloud installs it in the site's `wp-content/plugins/` over SSH and activates it with WP-CLI (`apps/live/src/preview.ts`). It does three things:
+The plugin, `studio-live-preview`, is in `apps/wordpress-plugin/`. Every WordPress Studio app installs it in the site's `wp-content/plugins/` over SSH and activates it with WP-CLI when a live site's preview opens (`previewSignInUrl` in `packages/common/sites/live-preview.ts`): Studio Cloud in the browser, and the Desktop app and `studio ui` through `studio code sign-in-preview`. It does three things:
 
-- **Signs the preview in.** WP-CLI stores a one-time token for the site's first administrator and the app's origin. The plugin swaps it for a session in partitioned cookies, which the browser keeps for the app alone, and a signed `studio_live_app` cookie that names the app.
+- **Signs the preview in.** WP-CLI stores a one-time token for the site's first administrator and the app's origin, or the site's own for the Desktop app, whose webview shows the site itself rather than in a frame. The plugin swaps it for a session in partitioned cookies, which the browser keeps for the app alone, and a signed `studio_live_app` cookie that names the app.
 - **Lets only that app frame the site**: `frame-ancestors <app origin>`, with core's same-origin framing headers removed from wp-admin and the login screen.
 - **Prints the page bridge** (`PREVIEW_SHORTCUTS_SCRIPT` from `@studio/common`), for that session only. It reports the admin bar and navigation to the app, takes the app's sign-in request, passes Cmd-K to it and runs Annotate.
-
-Only Studio Cloud uses it. Live sites in the Desktop app and `studio ui` aren't signed in and have no Annotate (open questions 1 and 2 of [Live mode](live-mode.md#open-questions)).
 
 ## Two plugins, one bridge
 
@@ -43,10 +41,10 @@ Annotate came first, since it is what users see and it tested the riskiest part,
 
 `apps/wordpress-plugin/` holds the plugin as WordPress.org takes it, less its script: the PHP file and `readme.txt`. The bridge stays in `@studio/common`, where the local mu-plugin prints it inline, and the plugin prints it from `js/bridge.js`:
 
-- **Studio Cloud** writes `js/bridge.js` and the PHP file over SSH, the PHP file last, so a copy cut short keeps its old version and is replaced at the next sign-in.
+- **The apps** write `js/bridge.js` and the PHP file over SSH, the PHP file last, so a copy cut short keeps its old version and is replaced at the next sign-in.
 - **`npm run wordpress-plugin:bundle`** writes the same files to `standalone-bundles/studio-live-preview-<version>.zip`, the zip WordPress.org gets. The bridge is unminified, since WordPress.org asks for readable code, and `readme.txt` says where its source is.
 
-The plugin keeps the `studio-live-preview` slug until WordPress.org agrees to a name (open question 2). PHPCS and PHP tests come with phase 2, when the plugin grows a connect screen; today it is one file, and `apps/live` tests how it is installed.
+The plugin keeps the `studio-live-preview` slug until WordPress.org agrees to a name (open question 2). PHPCS and PHP tests come with phase 2, when the plugin grows a connect screen; today it is one file, and `live-preview.test.ts` tests how it is installed.
 
 ### Versions
 
@@ -64,18 +62,21 @@ Phase 2 adds what a site without SSH needs: the plugin reports its version in th
 
 The inspector (`packages/agent/protocol/inspector/page-script.ts`) builds for several transports: console messages for the Desktop app's webview, a CDP binding for `open_annotation_browser`, and a DOM event for a frame (`FRAME_INSPECTOR_SCRIPT`), which the design system view loads into its own frame. A site page's bridge loads that same script into the page and passes its messages on:
 
-- **Loading**: after each page load, `FrameSurface` sends `studio:inspector:load` with the script's address. The bridge loads a script only from the origin it answers, so the page runs the app's own inspector, never a stale copy, and the plugin needs no change when the inspector does. `apps/ui` emits the script, and the capture library, as assets of its build (`frame-inspector-plugin.ts`).
+- **Loading**: after each page load, `FrameSurface` sends `studio:inspector:load` with the script's address and its code, which the app fetches from its own build (`frame-inspector-plugin.ts` emits the script, and the capture library, as assets). The bridge runs the code from a `blob:` address in the page's own origin, and only for an address on the origin it answers, so the page runs the app's own inspector, never a stale copy, and the plugin needs no change when the inspector does. It doesn't load the address itself: in `studio ui` the app is on this computer, and browsers keep a page on the internet from loading scripts from it.
 - **Page to app**: the inspector reports through `FRAME_INSPECTOR_EVENT`, which the bridge posts to the host as `studio:inspector:event`. The host parses it as it parses the webview's console messages.
 - **App to page**: `studio:inspector:command` messages, which the bridge dispatches as `INSPECTOR_COMMAND_EVENT`.
 - **The frame**: `FrameSurface` takes the inspector props `WebviewSurface` has (`useFrameInspector`), so `use-annotation-tools` drives either. A page whose bridge never answers, such as a live site whose plan has no SSH and so no plugin, never reports ready, and Annotate stays off with "This page can't be annotated".
-- **The crop**: the Desktop app captures with Electron's `capturePage`. In a frame, the bridge loads `html-to-image`, the library the design system view captures with, draws the selected area of the page's `<body>` and posts the PNG back (`studio:inspector:capture`). The host strokes the drawing over it, as for the design system (`captureFrameSelection`). Elements fixed to the viewport show where they sit in the document, not where they are on screen, and images from another domain without CORS headers come out blank.
-- **Which sites**: `canAnnotateSite` replaces the `annotatePreview` capability. Every local site's pages carry the bridge, and of the live sites, those a host signs the preview in to, which is Studio Cloud's.
+- **The crop**: the Desktop app captures with Electron's `capturePage`. In a frame, the app sends the bridge `html-to-image`, the library the design system view captures with, and the bridge draws the selected area of the page's `<body>` and posts the PNG back (`studio:inspector:capture`). The host strokes the drawing over it, as for the design system (`captureFrameSelection`). Elements fixed to the viewport show where they sit in the document, not where they are on screen, and images from another domain without CORS headers come out blank.
+- **Which sites**: `canAnnotateSite` replaces the `annotatePreview` capability. Every local site's pages carry the bridge, and a live site's preview takes the inspector once it signs in: in a frame from the plugin's bridge, and in the Desktop app's webview by injection, as for a local site. A live site whose preview can't sign in, such as one whose plan has no SSH, has Annotate off in every app.
 
-The same bridge brings Annotate to local sites in `studio ui`, whose preview is a frame too. Live sites in the Desktop app keep Annotate off for now, though its webview could inject the inspector into a remote page as it does into a local one.
+The same bridge brings Annotate to local sites in `studio ui`, whose preview is a frame too.
 
-### Live sites in the Desktop app and `studio ui`
+### Signing in in each app
 
-These can sign their preview in the same way, through the plugin, rather than landing on the host's login page. The Desktop app's webview isn't a third-party frame, so whether the partitioned cookies hold there needs a check.
+A live site's preview signs in the same way in every app, and once signed in offers WP Admin and Annotate (`useLivePreviewSignIn`):
+
+- **Studio Cloud and `studio ui`** frame the site, so the sign-in names the app's origin, and a hidden frame loads the address: the browser keeps the partitioned cookies for frames of the site in that app.
+- **The Desktop app** shows the site in a webview, a page of its own rather than a third-party frame. The sign-in names the site's own origin, and a hidden webview in the preview's session (`persist:site-preview`) loads the address, so the cookies, partitioned by the site itself, reach the preview's webview.
 
 ## Phase 2: WordPress.org and the connect screen
 
@@ -114,16 +115,15 @@ Most WordPress sites are on hosts without SSH, or with SSH their owners never se
 
 ## Phases at a glance
 
-| Phase | Ships                                                                                                 | Who it reaches                                                                                    |
-| ----- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| 1     | Plugin folder and build, versions, `postMessage` inspector, in-page crop, bridge locked to one origin | Annotate on live sites in Studio Cloud and on local sites in `studio ui`; signed-in live previews |
-| 2     | WordPress.org release, connect screen, admin bar item, sign-in without WP-CLI                         | Site owners who find the plugin in wp-admin, for sites SSH can reach                              |
-| 3     | REST-backed `LiveSiteAccess` and a provider for it                                                    | Sites without SSH                                                                                 |
+| Phase | Ships                                                                                                 | Who it reaches                                                                                       |
+| ----- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 1     | Plugin folder and build, versions, `postMessage` inspector, in-page crop, bridge locked to one origin | Signed-in live previews with Admin and Annotate in every app; Annotate on local sites in `studio ui` |
+| 2     | WordPress.org release, connect screen, admin bar item, sign-in without WP-CLI                         | Site owners who find the plugin in wp-admin, for sites SSH can reach                                 |
+| 3     | REST-backed `LiveSiteAccess` and a provider for it                                                    | Sites without SSH                                                                                    |
 
 ## Open questions
 
 1. **Capture quality.** How faithful `html-to-image` is on real themes, with fonts and images from other domains (Google Fonts, Photon), and elements fixed to the viewport.
 2. **Name and slug** on WordPress.org.
-3. **Partitioned cookies** in the Desktop app's webview, for signing in its live previews.
-4. **Phase 3's WP-CLI**: which of the candidates covers enough of what the tools do, and on how many hosts.
-5. **Studio Cloud for sites SSH can reach outside WordPress.com.** SSH sites need the computer today (the provider's form is `hostOnly`). Phase 2 sends them to the Desktop app; Studio Cloud could reach them through its WebSocket relay too.
+3. **Phase 3's WP-CLI**: which of the candidates covers enough of what the tools do, and on how many hosts.
+4. **Studio Cloud for sites SSH can reach outside WordPress.com.** SSH sites need the computer today (the provider's form is `hostOnly`). Phase 2 sends them to the Desktop app; Studio Cloud could reach them through its WebSocket relay too.

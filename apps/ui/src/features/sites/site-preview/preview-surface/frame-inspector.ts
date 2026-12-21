@@ -13,6 +13,24 @@ export function postToFrame( iframe: HTMLIFrameElement, message: object ) {
 	iframe.contentWindow?.postMessage( message, new URL( iframe.src ).origin );
 }
 
+const scripts = new Map< string, Promise< string > >();
+
+/**
+ * Asks a frame's bridge to run one of the app's scripts, sending its code: a page on the internet
+ * can't load a script from an app on this computer.
+ */
+export async function loadScriptMessage( src: string ) {
+	if ( ! scripts.has( src ) ) {
+		const code = fetch( src ).then( ( response ) => {
+			if ( ! response.ok ) throw new Error( `${ src } didn’t load.` );
+			return response.text();
+		} );
+		code.catch( () => scripts.delete( src ) );
+		scripts.set( src, code );
+	}
+	return { type: 'studio:inspector:load', src, code: await scripts.get( src )! };
+}
+
 export interface FrameInspectorProps {
 	// Whether to load the annotation inspector into the page, through the bridge
 	// the site prints in it.
@@ -105,10 +123,12 @@ export function useFrameInspector(
 		changeReady( false );
 		const iframe = frame.current;
 		if ( ! inspector || ! iframe ) return;
-		postToFrame( iframe, {
-			type: 'studio:inspector:load',
-			src,
-			font: getEmbeddedFontData( getComputedStyle( iframe ).getPropertyValue( '--font-sans' ) ),
-		} );
+		const font = getEmbeddedFontData(
+			getComputedStyle( iframe ).getPropertyValue( '--font-sans' )
+		);
+		void loadScriptMessage( src ).then(
+			( message ) => postToFrame( iframe, { ...message, font } ),
+			() => undefined
+		);
 	};
 }

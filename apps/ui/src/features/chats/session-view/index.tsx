@@ -404,8 +404,7 @@ function SessionViewContent( {
 		paused: waitingForAnswer,
 	} );
 	useSessionCommands( sessionId, ownerSite?.id );
-	const canTogglePreview = !! ownerSite && effectiveEnvironment === 'local';
-	const annotationSiteId = canTogglePreview ? ownerSite.id : undefined;
+	const annotationSiteId = ownerSite?.id;
 
 	const switchSession = useCallback(
 		( nextSessionId: string ) =>
@@ -881,7 +880,7 @@ function SessionViewContent( {
 						siteActionDisabled={ isSiteBusy }
 						onAnnotate={ beginAnnotating }
 						annotationDisabled={
-							! canTogglePreview ||
+							! ownerSite ||
 							! preview ||
 							! canAnnotateSite( connector, isLiveSiteId( ownerSite?.id ) )
 						}

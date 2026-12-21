@@ -42,6 +42,9 @@ export interface WebviewStartNavigationEvent extends Event {
 // Chromium's ERR_ABORTED: a load replaced by another one, not a failure.
 export const ERR_ABORTED = -3;
 
+// The session the preview's webviews share, signed in to the sites they show.
+export const PREVIEW_PARTITION = 'persist:site-preview';
+
 // Best-effort UA sniff: webview is only meaningful inside Electron. Outside
 // (e.g. running apps/ui standalone in a regular browser) the tag is inert, so
 // we render a plain iframe instead and skip the inspector.

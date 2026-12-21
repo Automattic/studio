@@ -805,6 +805,28 @@ describe( 'site preview controls', () => {
 		expect( connector.signInLivePreview ).toHaveBeenCalledExactlyOnceWith( 'wpcom:456' );
 	} );
 
+	it( 'signs a live site in through a hidden webview in the Desktop app, then loads it again', async () => {
+		const liveUrl = 'https://example.wordpress.com';
+		const site = makeSite( { id: 'wpcom:456', name: 'Live site' } );
+		const connector = createFakeConnector();
+		connector.signInLivePreview.mockResolvedValue( `${ liveUrl }/?studio_live_sign_in=once` );
+		await renderPreview( 'desktop', { liveUrl, site }, connector );
+
+		const signedOut = page();
+		const signIn = await waitFor( () => {
+			const webview = document.querySelector( 'webview[hidden]' );
+			expect( webview ).toHaveAttribute( 'src', expect.stringContaining( 'once' ) );
+			expect( webview ).toHaveAttribute( 'partition', 'persist:site-preview' );
+			return webview!;
+		} );
+		fireEvent( signIn, new Event( 'did-stop-loading' ) );
+
+		await waitFor( () => expect( page() ).not.toBe( signedOut ) );
+		expect( page() ).toHaveAttribute( 'src', `${ liveUrl }/` );
+		expect( document.querySelector( 'webview[hidden]' ) ).not.toBeInTheDocument();
+		expect( connector.signInLivePreview ).toHaveBeenCalledExactlyOnceWith( 'wpcom:456' );
+	} );
+
 	it( 'shows the loading state for WP Admin until a framed live site is signed in', async () => {
 		const liveUrl = 'https://example.wordpress.com';
 		const site = makeSite( { id: 'wpcom:456', name: 'Live site' } );

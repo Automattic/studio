@@ -1,6 +1,7 @@
 ---
 title: "Midnight"
 description: "A deep navy ground instead of black: ink-blue fields with pale blue-white text, one accent — coral or pale aqua — used sparingly, a serif or humanist sans with some elegance, hairline rules in a lighter blue, and photography with cool shadows. Premium and calm after dark, without Art Deco's gilt or Noir's austerity. For finance, hospitality, travel, nautical brands, and anything that wants to feel composed and expensive."
+ground: "dark"
 ---
 Palette: navy `#0f1b33` as the ground, a slightly lighter blue `#172743` for panels and alternate sections, a muted blue `#3a4f78` for rules and secondary text, pale blue-white `#e9eef6` for text, one accent — coral `#f0876a` or pale aqua `#7fd1c7` — for the primary button and links; no black and no pure white.
 Type: a serif with some elegance (Cormorant Garamond at 500 or Playfair Display at 400) for headlines at `clamp(2.5rem, 6.5vw, 5.5rem)` with `line-height: 1.05`, or a humanist sans (Albert Sans or Figtree at 500) for a more modern feel; body in a humanist sans at 1.0625rem/1.6 in a solid `#c9d2e2`.

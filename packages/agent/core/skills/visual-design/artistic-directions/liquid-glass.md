@@ -1,6 +1,7 @@
 ---
 title: "Liquid glass"
 description: "Light through glass: a deep field lit by one or two intense color sources, and a few thin, physical glass elements floating over it — a capsule navigation, the primary button, one hero card — with real blur, a bright refracted edge, and a highlight that moves. Everything else sits flat on the field. The glass is chrome over rich content, never a wrapper for every section."
+ground: "dark"
 ---
 Palette: near-black ink `#0b0d14` as the field, with one or two light sources at full saturation — electric blue `#2f6bff` and hot magenta `#ff3d8a`, or a single hue such as deep violet `#6d3dff` — as large blurred glows behind the content; white `#f4f5f8` for text; glass elements white at 8–12%. Light variant only over a full-bleed photograph, never over a pale field with pastel blobs.
 Type: a tight heavy grotesk with character (Unbounded, Big Shoulders Display, or Archivo at 800) for headlines at `clamp(2.75rem, 7vw, 6.5rem)` with `letter-spacing: -0.04em` and `line-height: 0.95`, set directly on the field, not inside a panel; body in a plain sans (Albert Sans or Work Sans) at 1rem/1.55 in a solid `#c4c7d0`.

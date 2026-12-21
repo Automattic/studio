@@ -1,6 +1,7 @@
 ---
 title: "Lookbook"
 description: "The photographs are the design: a white ground, full-color photography left exactly as shot, one sans at two weights set small and quiet, and almost no chrome — no cards, no icons, no accent color, no decoration. Whatever the pictures bring is the palette. For restaurants, architects, hotels, photographers, makers, and any business whose work is best seen."
+ground: "light"
 ---
 Palette: white `#ffffff`, near-black `#151515` for text, mid gray `#767676` for captions; no accent color — the call to action is black on white or white on a photograph; a brand color from the brief appears once, on the primary button.
 Type: one sans (Figtree, Geist, or Schibsted Grotesk) at two weights: 500 for headlines at `clamp(1.75rem, 3.5vw, 2.75rem)` with `letter-spacing: -0.01em`, deliberately modest so the images stay the loudest thing on the page, and 400 for body at 1rem/1.6; captions at 0.8125rem in the mid gray.

@@ -461,6 +461,7 @@ describe( 'AI runCommand — active site banner running state', () => {
 					agentId: expectedAgent,
 					sessionId: 'session-id',
 					model,
+					client: { name: 'studio', label: 'WordPress Studio' },
 				} );
 				expect( resolveAiConnection ).not.toHaveBeenCalled();
 			} finally {

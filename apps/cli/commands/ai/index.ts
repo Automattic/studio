@@ -19,6 +19,7 @@ import {
 	branchSession,
 	holdAiSession,
 } from '@studio/agent/node/sessions/manage';
+import { APP_CLIENT, CLI_CLIENT } from '@studio/agent/core/clients';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import {
@@ -213,6 +214,8 @@ export async function runCommand( options: {
 } ): Promise< void > {
 	const ui = options.adapter;
 	const isJsonMode = ui instanceof JsonAdapter;
+	// Studio's app runs this command for its chats, and shows their questions; otherwise it's the terminal.
+	const client = ui instanceof JsonAdapter && ui.showsQuestionsInChat ? APP_CLIENT : CLI_CLIENT;
 	const host: StudioAgentHost = {
 		...cliAgentHost,
 		// Persist images next to the session file (`<session>.screenshots/`)
@@ -670,6 +673,7 @@ export async function runCommand( options: {
 						agentId: siteAgent.agentId,
 						sessionId,
 						model: siteAgent.model,
+						client,
 				  } )
 				: await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );
 
@@ -789,6 +793,7 @@ export async function runCommand( options: {
 			thinking,
 			session: sm,
 			activeSite: site,
+			client,
 			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
 			// A Studio app shows the questions in the chat and sends the answer as the next message.
 			onShowQuestions:

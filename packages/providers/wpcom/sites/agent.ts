@@ -1,5 +1,5 @@
 import { createA2AConnection } from '../../a2a';
-import type { AiConnection } from '../../types';
+import type { AiConnection, SiteAgentOptions } from '../../types';
 
 // A WordPress.com site's own agent, the "site agent", which runs on WordPress.com and
 // changes the live site. A live site's chat talks to it over A2A in place of Studio's model, and the
@@ -7,7 +7,7 @@ import type { AiConnection } from '../../types';
 
 export function createSiteAgentConnection(
 	{ token, blogId }: { token: string; blogId: number },
-	{ agentId, sessionId, model }: { agentId: string; sessionId: string; model?: string }
+	{ agentId, sessionId, model, client }: SiteAgentOptions
 ): AiConnection {
 	if ( agentId !== 'site-agent' ) {
 		throw new Error( `Unknown WordPress.com site agent: ${ agentId }` );
@@ -17,5 +17,6 @@ export function createSiteAgentConnection(
 		headers: { Authorization: `Bearer ${ token }` },
 		contextId: sessionId,
 		model,
+		client,
 	} );
 }

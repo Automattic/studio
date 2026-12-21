@@ -166,8 +166,8 @@ describe( 'CLI: studio config set', () => {
 		it( 'should reject an invalid edit without claiming the site', async () => {
 			const { withSiteOperation } = await import( 'cli/lib/site-operations' );
 
-			await expect( runCommand( testSitePath, { php: '8.1' } ) ).rejects.toThrow(
-				'PHP 8.1 is not supported. Supported versions: 8.5, 8.4, 8.3.'
+			await expect( runCommand( testSitePath, { php: '8.2' } ) ).rejects.toThrow(
+				'PHP 8.2 is not supported. Supported versions: 8.5, 8.4, 8.3.'
 			);
 
 			expect( withSiteOperation ).not.toHaveBeenCalled();

@@ -139,7 +139,7 @@ describe( 'getNativePhpIniContents', () => {
 		it( 'rejects a short name that does not exist', () => {
 			setPlatform( 'win32' );
 			spawnSyncMock.mockReturnValue( {
-				stdout: `${ path.join( root, 'JOS~1', 'php-bin', '8.4' ) }\r\n`,
+				stdout: `${ path.join( root, 'MISSING~9', 'php-bin', '8.4' ) }\r\n`,
 			} );
 
 			expectJunctionToRealDir( getExtensionDir() );

@@ -7,19 +7,31 @@ import {
 	type StartShellSession,
 } from '../shell-server';
 
-// An SSH session as this computer's `sh`. `detached` gives the server a process group of its own,
-// with its process id, which holds all that it starts.
+// An SSH session as this computer's `sh`. Its output closes, and `allEnded` turns true, once the
+// server and every process that it started have ended. `detached` gives them a process group of
+// their own, which `stop` ends.
 const startSh = (
 	script: string,
 	{ onOutput, onEnd }: Parameters< StartShellSession >[ 1 ],
 	detached = false
 ) => {
 	const child = spawn( 'sh', [ '-c', script ], { detached } );
+	let closed = false;
 	child.stdout.on( 'data', ( chunk: Buffer ) => onOutput( new Uint8Array( chunk ) ) );
-	child.on( 'close', onEnd );
+	child.on( 'close', () => {
+		closed = true;
+		onEnd();
+	} );
 	child.stdin.on( 'error', () => undefined );
 	return {
-		pid: child.pid!,
+		allEnded: () => closed,
+		stop: () => {
+			try {
+				process.kill( -child.pid!, 'SIGKILL' );
+			} catch {
+				// All have ended.
+			}
+		},
 		write: ( data: Uint8Array ) => void child.stdin.write( data ),
 		close: () => child.stdin.end(),
 	};
@@ -85,30 +97,21 @@ describe.skipIf( process.platform === 'win32' )( 'a shell that stays on the serv
 	} );
 
 	it( 'leaves nothing running once a session has ended and its commands have too', async () => {
-		let group = 0;
-		const shell = await openServerShell( async ( script, io ) => {
-			const started = startSh( script, io, true );
-			group = started.pid;
-			return started;
-		} );
-		const signalGroup = ( signal: NodeJS.Signals | 0 ) => {
-			try {
-				return process.kill( -group, signal );
-			} catch {
-				return false;
-			}
-		};
+		let server!: ReturnType< typeof startSh >;
+		const shell = await openServerShell(
+			async ( script, io ) => ( server = startSh( script, io, true ) )
+		);
 		const running = shell.run( 'sleep 0.3' );
 		shell.close();
 		await expect( running ).rejects.toBeInstanceOf( ServerShellClosed );
 
 		try {
-			await vi.waitFor( () => expect( signalGroup( 0 ) ).toBe( false ), {
+			await vi.waitFor( () => expect( server.allEnded() ).toBe( true ), {
 				timeout: 5000,
 				interval: 100,
 			} );
 		} finally {
-			signalGroup( 'SIGKILL' );
+			server.stop();
 		}
 	}, 10_000 );
 

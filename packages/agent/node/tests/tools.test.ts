@@ -5,6 +5,8 @@ import { type TSchema } from 'typebox';
 import { Value } from 'typebox/value';
 import { vi } from 'vitest';
 import { validateBlocks } from '@studio/agent/core/block-validator';
+import { auditPerformance } from '@studio/agent/core/performance-audit';
+import { auditSeo } from '@studio/agent/core/seo-audit';
 import { getSharedBrowser } from '@studio/agent/node/browser-utils';
 import {
 	resolveConversationTools,
@@ -32,6 +34,14 @@ import type { LiveSiteAccess } from '@studio/providers';
 
 vi.mock( '@studio/agent/core/block-validator', () => ( {
 	validateBlocks: vi.fn(),
+} ) );
+
+vi.mock( '@studio/agent/core/performance-audit', () => ( {
+	auditPerformance: vi.fn(),
+} ) );
+
+vi.mock( '@studio/agent/core/seo-audit', () => ( {
+	auditSeo: vi.fn(),
 } ) );
 
 vi.mock( '@studio/agent/node/browser-utils', () => ( {
@@ -1468,6 +1478,27 @@ describe( 'Studio AI MCP tools', () => {
 				{ ...cookies[ 0 ], url: 'https://acme.test/' },
 			] );
 			expect( wpCli ).toHaveBeenCalledTimes( 1 );
+		} );
+
+		it( 'audits its pages for speed and SEO as its administrator', async () => {
+			const { live } = memoryLive();
+			vi.mocked( auditPerformance ).mockResolvedValue( { url: 'https://acme.test/' } as never );
+			vi.mocked( auditSeo ).mockResolvedValue( { url: 'https://acme.test/' } as never );
+
+			const speed = await getTool( 'need_for_speed', live ).rawHandler( {
+				nameOrPath: 'Acme Production',
+			} as never );
+			await getTool( 'rank_me_up', live ).rawHandler( { nameOrPath: 'Acme Production' } as never );
+
+			const signedIn = expect.objectContaining( {
+				signIn: expect.any( Function ),
+				siteCertificate: false,
+			} );
+			expect( auditPerformance ).toHaveBeenCalledWith( 'https://acme.test', '/', signedIn );
+			expect( auditSeo ).toHaveBeenCalledWith( 'https://acme.test', '/', signedIn );
+			expect( getTextContent( speed ) ).toContain(
+				"Measured signed in as the site's administrator"
+			);
 		} );
 
 		it( 'signs its pages in with session cookies that WP-CLI makes', async () => {

@@ -44,23 +44,23 @@ function abortableSleep( ms: number, signal: AbortSignal ) {
 	} );
 }
 
-// Answers a claimed turn, even when the agent fails, so the site never waits on the run.
-// The claim is acknowledged only once the reply is written; otherwise its lease expires and
-// the site offers the turn again.
-async function answerRuntimeTurn(
-	auth: SiteRuntimeAuth,
+// The site registers the runtime as `user-<id>-…`, naming the user who owns it.
+const ownerOf = ( runtimeId: string ) => /^user-(\d+)-/.exec( runtimeId )?.[ 1 ];
+
+type RuntimeReply = { content: string; status: 'completed' | 'failed' };
+
+async function agentReply(
 	turn: RuntimeTurn,
 	runTurn: SiteRuntimeOptions[ 'runTurn' ],
 	signal: AbortSignal
-) {
-	let reply: { content: string; status: 'completed' | 'failed' };
+): Promise< RuntimeReply > {
 	try {
 		const content = ( await runTurn( turn, signal ) ).trim();
-		reply = content
+		return content
 			? { content, status: 'completed' }
 			: { content: __( 'Studio had no reply to this message.' ), status: 'failed' };
 	} catch ( error ) {
-		reply = {
+		return {
 			content: sprintf(
 				/* translators: %s: the reason the Studio agent couldn't answer */
 				__( 'Studio couldn’t answer: %s' ),
@@ -69,6 +69,26 @@ async function answerRuntimeTurn(
 			status: 'failed',
 		};
 	}
+}
+
+// Answers a claimed turn, even when the agent fails, so the site never waits on the run.
+// The claim is acknowledged only once the reply is written; otherwise its lease expires and
+// the site offers the turn again.
+async function answerRuntimeTurn(
+	auth: SiteRuntimeAuth,
+	runtimeId: string,
+	turn: RuntimeTurn,
+	runTurn: SiteRuntimeOptions[ 'runTurn' ],
+	signal: AbortSignal
+) {
+	// The agent runs with the owner's local tools, so it only acts on the owner's own messages.
+	const fromOwner = !! turn.actorUserId && turn.actorUserId === ownerOf( runtimeId );
+	const reply: RuntimeReply = fromOwner
+		? await agentReply( turn, runTurn, signal )
+		: {
+				content: __( 'Studio answers only the person who added it to this conversation.' ),
+				status: 'failed',
+		  };
 	await writeSiteRuntimeReply( auth, turn, reply );
 	await ackSiteRuntimeTurn( auth, turn );
 }
@@ -85,7 +105,7 @@ export async function runSiteRuntime( options: SiteRuntimeOptions ): Promise< vo
 			const turn = await claimSiteRuntimeTurn( auth, runtimeId, CLAIM_WAIT_SECONDS, signal );
 			failures = 0;
 			if ( turn ) {
-				await answerRuntimeTurn( auth, turn, runTurn, signal );
+				await answerRuntimeTurn( auth, runtimeId, turn, runTurn, signal );
 			} else if ( Date.now() - started < MIN_LONG_POLL_MS ) {
 				await sleep( IDLE_DELAY_MS, signal );
 			}

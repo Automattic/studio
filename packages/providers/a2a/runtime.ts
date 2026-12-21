@@ -31,6 +31,8 @@ export interface RuntimeTurn {
 	conversationId: string;
 	runId: string;
 	claimToken: string;
+	// The site user whose message started the turn.
+	actorUserId?: string;
 	workspace?: { workspace_type: string; workspace_id: string };
 	history: RuntimeHistoryMessage[];
 }
@@ -53,6 +55,7 @@ const claimed = z.union( [
 				attributes: z.looseObject( {
 					run_id: id,
 					claim_token: z.string(),
+					actor_user_id: id.optional(),
 					workspace_type: z.string().optional(),
 					workspace_id: id.optional(),
 				} ),
@@ -127,6 +130,7 @@ export async function claimRuntimeTurn(
 		conversationId: claim.event.conversation_id,
 		runId: attributes.run_id,
 		claimToken: attributes.claim_token,
+		actorUserId: attributes.actor_user_id,
 		workspace:
 			attributes.workspace_type && attributes.workspace_id
 				? { workspace_type: attributes.workspace_type, workspace_id: attributes.workspace_id }

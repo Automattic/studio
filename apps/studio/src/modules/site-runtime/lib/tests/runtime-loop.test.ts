@@ -22,6 +22,7 @@ const turn: RuntimeTurn = {
 	conversationId: 'session-1',
 	runId: 'run-1',
 	claimToken: 'claim-token',
+	actorUserId: '1',
 	history: [ { role: 'user', content: 'Hi' } ],
 };
 
@@ -99,6 +100,28 @@ describe( 'runSiteRuntime', () => {
 			status: 'failed',
 		} );
 		expect( ackSiteRuntimeTurn ).toHaveBeenCalled();
+	} );
+
+	it( 'declines turns from anyone but the owner without running the agent', async () => {
+		const runTurn = vi.fn();
+		const controller = new AbortController();
+		const other = { ...turn, actorUserId: '2' };
+		vi.mocked( claimSiteRuntimeTurn ).mockResolvedValueOnce( other );
+		vi.mocked( ackSiteRuntimeTurn ).mockImplementation( async () => controller.abort() );
+
+		await runSiteRuntime( {
+			runtimeId: 'user-1-studio-me',
+			getAuth: async () => auth,
+			runTurn,
+			signal: controller.signal,
+		} );
+
+		expect( runTurn ).not.toHaveBeenCalled();
+		expect( writeSiteRuntimeReply ).toHaveBeenCalledWith( auth, other, {
+			content: expect.stringContaining( 'only the person' ),
+			status: 'failed',
+		} );
+		expect( ackSiteRuntimeTurn ).toHaveBeenCalledWith( auth, other );
 	} );
 
 	it( 'waits on an empty queue, backs off further after each error and resets on success', async () => {

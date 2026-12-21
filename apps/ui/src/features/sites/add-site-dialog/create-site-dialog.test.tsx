@@ -15,8 +15,10 @@ import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app';
-import { createFakeConnector, makeSite } from '@/test/fake-connector';
-import { createTestQueryClient, renderApp } from '@/test/render';
+import { composerText, setComposerText } from '@/test/composer-input';
+import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
+import { createTestQueryClient, mockNarrowWorkspace, renderApp } from '@/test/render';
+import type { AccountSite } from '@studio/common/lib/remote-sites';
 import type { TourProgress, SiteDetails, SyncSite } from '@/data/core';
 
 const portfolio = {
@@ -49,16 +51,16 @@ function setup( {
 	sites = [],
 	strict = false,
 	tourStep = 'ineligible',
-	remoteChats = false,
 	localMachine = true,
+	accountSites = [ { ...remote, inSidebar: false } ],
 }: {
 	blueprint?: GalleryEntry | null;
 	path?: string;
 	sites?: SiteDetails[];
 	strict?: boolean;
 	tourStep?: TourProgress[ 'step' ];
-	remoteChats?: boolean;
 	localMachine?: boolean;
+	accountSites?: AccountSite[];
 } = {} ) {
 	vi.stubGlobal(
 		'fetch',
@@ -72,13 +74,12 @@ function setup( {
 	const connector = createFakeConnector(
 		{ sites, tourProgress: { step: tourStep } },
 		{
-			capabilities: { remoteChats, localMachine },
+			capabilities: { localMachine },
 			createSite: async () => {
 				connector.state.sites = [ ...connector.state.sites, site ];
 				return site;
 			},
-			listAccountSites: async ( provider ) =>
-				provider === 'wpcom' ? [ { ...remote, inSidebar: false } ] : [],
+			listAccountSites: async ( provider ) => ( provider === 'wpcom' ? accountSites : [] ),
 			getFilePath: async () => '/tmp/upload/backup.zip',
 		}
 	);
@@ -175,6 +176,7 @@ describe( 'Add site flow', () => {
 		await screen.findByRole( 'button', { name: 'Start with Blank site' } );
 		fireEvent.click( screen.getByRole( 'tab', { name: 'Existing site' } ) );
 		fireEvent.click( await screen.findByRole( 'button', { name: /Remote site/ } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally', busy: false } ) );
 		await screen.findByRole( 'heading', { name: 'Set up local site' } );
 		const source = within( screen.getByRole( 'group', { name: 'Copy from' } ) );
 		expect( source.getByRole( 'img', { name: 'Site preview' } ) ).toBeVisible();
@@ -221,7 +223,7 @@ describe( 'Add site flow', () => {
 	}
 
 	it( 'creates the local copy of a site it reaches over SSH, without also adding it live', async () => {
-		const { connector, site } = setup( { remoteChats: true } );
+		const { connector, site } = setup();
 		await connectOverSsh( connector );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally', busy: false } ) );
 		const name = await screen.findByLabelText( 'Site name' );
@@ -242,7 +244,7 @@ describe( 'Add site flow', () => {
 	} );
 
 	it( 'reopens a saved SSH site from the picker without saving it again', async () => {
-		const { connector, history } = setup( { remoteChats: true } );
+		const { connector, history } = setup();
 		connector.listAccountSites.mockImplementation( async ( provider ) =>
 			provider === 'ssh' ? [ sshSite ] : [ remote ]
 		);
@@ -260,7 +262,7 @@ describe( 'Add site flow', () => {
 	} );
 
 	it( 'waits for Retry when neither provider loads in an empty workspace', async () => {
-		const { connector } = setup( { remoteChats: true, path: '/sites?addSite=connect' } );
+		const { connector } = setup( { path: '/sites?addSite=connect' } );
 		const failure = deferred< never >();
 		connector.listAccountSites.mockReturnValue( failure.promise );
 		await screen.findByRole( 'status', { name: 'Loading your sites…' } );
@@ -278,7 +280,6 @@ describe( 'Add site flow', () => {
 
 	it( 'keeps saved SSH sites available while WordPress.com loads and after it fails', async () => {
 		const { connector } = setup( {
-			remoteChats: true,
 			path: '/sites/one/new?addSite=connect',
 			sites: [ makeSite( { id: 'one' } ) ],
 		} );
@@ -312,7 +313,6 @@ describe( 'Add site flow', () => {
 
 	it( 'keeps account sites available when saved SSH sites fail and retries only SSH', async () => {
 		const { connector } = setup( {
-			remoteChats: true,
 			path: '/sites/one/new?addSite=connect',
 			sites: [ makeSite( { id: 'one' } ) ],
 		} );
@@ -331,7 +331,6 @@ describe( 'Add site flow', () => {
 
 	it( 'keeps search and the filtered list available when a provider fails', async () => {
 		const { connector } = setup( {
-			remoteChats: true,
 			path: '/sites/one/new?addSite=connect',
 			sites: [ makeSite( { id: 'one' } ) ],
 		} );
@@ -364,7 +363,7 @@ describe( 'Add site flow', () => {
 	} );
 
 	it( 'stays on the selected tab when saving a previous SSH choice finishes', async () => {
-		const { connector, history } = setup( { remoteChats: true } );
+		const { connector, history } = setup();
 		const saving = deferred< void >();
 		connector.addRemoteSite.mockImplementation( async () => {
 			await saving.promise;
@@ -384,7 +383,7 @@ describe( 'Add site flow', () => {
 	} );
 
 	it( 'opens an SSH site directly without creating or pulling a local copy', async () => {
-		const { connector, history } = setup( { remoteChats: true } );
+		const { connector, history } = setup();
 		const saved: ( typeof sshSite )[] = [];
 		connector.listAccountSites.mockImplementation( async ( provider ) =>
 			provider === 'ssh' ? [ ...saved ] : [ remote ]
@@ -405,7 +404,7 @@ describe( 'Add site flow', () => {
 	} );
 
 	it( 'opens a live-only site directly from its labeled row', async () => {
-		const { connector, history } = setup( { remoteChats: true } );
+		const { connector, history } = setup();
 		connector.listAccountSites.mockImplementation( async ( provider ) =>
 			provider === 'wpcom' ? [ { ...remote, syncSupport: 'needs-upgrade', inSidebar: false } ] : []
 		);
@@ -419,7 +418,7 @@ describe( 'Add site flow', () => {
 		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );
 
-	it( 'offers each local copy when several are connected without live access', async () => {
+	it( 'offers each local copy when several are connected', async () => {
 		const sites = [
 			makeSite( { id: 'one', name: 'First' } ),
 			makeSite( { id: 'two', name: 'Second' } ),
@@ -439,26 +438,11 @@ describe( 'Add site flow', () => {
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/two/new' ) );
 	} );
 
-	it( 'opens the only connected copy directly', async () => {
-		const local = makeSite( { id: 'connected' } );
-		const { connector, history } = setup( { sites: [ local ] } );
-		connector.getRemoteSites.mockResolvedValue( [ { ...remote, localSiteId: local.id } ] );
-		fireEvent.click( await screen.findByRole( 'tab', { name: 'Existing site' } ) );
-		const row = await screen.findByRole( 'button', { name: /Remote site remote.example/ } );
-		await waitFor( () => expect( row ).toBeEnabled() );
-		expect( row ).not.toHaveAttribute( 'aria-expanded' );
-		fireEvent.click( row );
-		await waitFor( () => expect( history.location.search ).not.toContain( 'addSite' ) );
-		expect( history.location.pathname ).toBe( '/sites/connected/new' );
-		expect( connector.createSite ).not.toHaveBeenCalled();
-	} );
-
 	it( 'opens the connected site when choosing Work locally again', async () => {
 		const local = makeSite( { id: 'connected', name: 'Existing', customDomain: 'existing.local' } );
 		const { connector, history } = setup( {
 			sites: [ local ],
 			path: '/?addSite=connect',
-			remoteChats: true,
 		} );
 		connector.getRemoteSites.mockImplementation( async ( provider ) =>
 			provider === 'wpcom' ? [ { ...remote, localSiteId: local.id } ] : []
@@ -479,7 +463,6 @@ describe( 'Add site flow', () => {
 		const { connector, history } = setup( {
 			sites: [ local ],
 			path: '/sites/one/new?addSite=connect',
-			remoteChats: true,
 		} );
 		const lookup = deferred< SyncSite[] >();
 		connector.getRemoteSites.mockImplementation( async ( provider ) =>
@@ -500,8 +483,11 @@ describe( 'Add site flow', () => {
 		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );
 
-	it( 'keeps the hosted site out of the sidebar when creating a local copy', async () => {
-		const { connector } = setup( { path: '/?addSite=connect', remoteChats: true } );
+	it( 'adds just the local copy to the sidebar and waits for the user to open it', async () => {
+		const { connector, history } = setup( {
+			path: '/sites/existing/new?addSite=connect',
+			sites: [ makeSite( { id: 'existing', name: 'Existing site' } ) ],
+		} );
 		fireEvent.click( await screen.findByRole( 'button', { name: /Remote site remote.example/ } ) );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally', busy: false } ) );
 		await submit();
@@ -510,10 +496,17 @@ describe( 'Add site flow', () => {
 		expect( await sidebar.findByRole( 'button', { name: 'New site' } ) ).toBeVisible();
 		expect( sidebar.queryByRole( 'button', { name: 'Remote site' } ) ).not.toBeInTheDocument();
 		expect( connector.addRemoteSite ).not.toHaveBeenCalled();
+		const open = await screen.findByRole( 'button', { name: 'Open site' } );
+		expect( history.location.pathname ).toBe( '/sites/existing/new' );
+		expect(
+			getVisibleToasts().filter( ( notice ) => notice.title === 'Site created: New site' )
+		).toHaveLength( 1 );
+		fireEvent.click( open );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/created' ) );
 	} );
 
 	it( 'adds an account site to the sidebar only when the user opens it live', async () => {
-		const { connector, history } = setup( { path: '/?addSite=connect', remoteChats: true } );
+		const { connector, history } = setup( { path: '/?addSite=connect' } );
 		const nav = within( await screen.findByRole( 'tablist', { name: 'Ways to add a site' } ) );
 		expect( nav.queryByRole( 'tab', { name: /^(Connect|Live|SSH)$/ } ) ).not.toBeInTheDocument();
 		expect( nav.getByRole( 'tab', { name: 'Existing site' } ) ).toHaveAttribute(
@@ -534,11 +527,11 @@ describe( 'Add site flow', () => {
 		const sidebar = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
 		expect( await sidebar.findByRole( 'button', { name: 'Remote site' } ) ).toBeVisible();
 		fireEvent.click( sidebar.getByRole( 'button', { name: 'Actions for Remote site' } ) );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Hide from sidebar' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Remove' } ) );
 		const dialog = within(
-			await screen.findByRole( 'alertdialog', { name: 'Hide Remote site from the sidebar?' } )
+			await screen.findByRole( 'alertdialog', { name: 'Remove Remote site from the sidebar?' } )
 		);
-		fireEvent.click( dialog.getByRole( 'button', { name: 'Hide' } ) );
+		fireEvent.click( dialog.getByRole( 'button', { name: 'Remove' } ) );
 		await waitFor( () => expect( connector.removeRemoteSite ).toHaveBeenCalledWith( 'wpcom', 42 ) );
 		await waitFor( () =>
 			expect( sidebar.queryByRole( 'button', { name: 'Remote site' } ) ).not.toBeInTheDocument()
@@ -546,7 +539,7 @@ describe( 'Add site flow', () => {
 	} );
 
 	it( 'returns from setup to the resolved SSH site without re-entering its address', async () => {
-		const { connector } = setup( { remoteChats: true } );
+		const { connector } = setup();
 		await connectOverSsh( connector );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally', busy: false } ) );
 		await screen.findByLabelText( 'Site name' );
@@ -566,7 +559,7 @@ describe( 'Add site flow', () => {
 	} );
 
 	it( 'retries a failed local lookup without resolving the SSH site again', async () => {
-		const { connector, user } = setup( { remoteChats: true } );
+		const { connector, user } = setup();
 		connector.getRemoteSites.mockImplementation( async ( provider ) => {
 			if ( provider === 'ssh' ) throw new Error( 'Unavailable' );
 			return [];
@@ -591,7 +584,7 @@ describe( 'Add site flow', () => {
 	} );
 
 	it( 'offers only direct access for a multisite network over SSH', async () => {
-		const { connector } = setup( { remoteChats: true } );
+		const { connector } = setup();
 		connector.resolveRemoteSite.mockResolvedValueOnce( { ...sshSite, multisite: true } );
 		await connectOverSsh( connector );
 		expect( await screen.findByText( /can’t pull a multisite network/ ) ).toBeVisible();
@@ -603,7 +596,7 @@ describe( 'Add site flow', () => {
 	} );
 
 	it( 'omits Import, Live and SSH from Add Site on devices without local access', async () => {
-		setup( { path: '/?addSite=connect', localMachine: false, remoteChats: true } );
+		setup( { path: '/?addSite=connect', localMachine: false } );
 		expect(
 			await screen.findByRole( 'button', { name: /Remote site remote.example/ } )
 		).toBeVisible();
@@ -613,12 +606,13 @@ describe( 'Add site flow', () => {
 	} );
 
 	it( 'restores the site search when returning from SSH and setup', async () => {
-		const { connector, user } = setup( { path: '/?addSite=connect' } );
-		connector.listAccountSites.mockImplementation( async ( provider ) =>
-			provider === 'wpcom'
-				? [ remote, { ...remote, id: 43, name: 'Another site', url: 'https://another.example' } ]
-				: []
-		);
+		const { user } = setup( {
+			path: '/?addSite=connect',
+			accountSites: [
+				remote,
+				{ ...remote, id: 43, name: 'Another site', url: 'https://another.example' },
+			],
+		} );
 
 		await user.type(
 			await screen.findByRole( 'searchbox', { name: 'Search sites' } ),
@@ -630,6 +624,7 @@ describe( 'Add site flow', () => {
 		await user.click( screen.getByRole( 'button', { name: 'Back' } ) );
 		expect( await screen.findByRole( 'searchbox' ) ).toHaveValue( 'remote.example' );
 		await user.click( screen.getByRole( 'button', { name: /Remote site remote.example/ } ) );
+		await user.click( await screen.findByRole( 'button', { name: 'Work locally', busy: false } ) );
 		expect( await screen.findByRole( 'textbox', { name: 'Site name' } ) ).toHaveValue(
 			'Remote site'
 		);
@@ -1112,6 +1107,11 @@ describe( 'Add site flow', () => {
 		await submit();
 		await created( history );
 		expect( connector.createSite ).toHaveBeenCalledTimes( 2 );
+		await waitFor( () =>
+			expect( getVisibleToasts() ).toMatchObject( [
+				{ title: 'Site created: New site', intent: 'success', durationMs: 4_500 },
+			] )
+		);
 	} );
 
 	it( 'shows screenshots before preparing a Blueprint and restores the filtered gallery focus', async () => {
@@ -1231,6 +1231,7 @@ describe( 'Add site flow', () => {
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Back to Blueprints' } ) );
 		fireEvent.click( screen.getByRole( 'tab', { name: 'Existing site' } ) );
 		fireEvent.click( await screen.findByRole( 'button', { name: /Remote site/ } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally', busy: false } ) );
 		await submit();
 		await waitFor( () => expect( connector.pullSite ).toHaveBeenCalled() );
 	} );
@@ -1416,6 +1417,7 @@ describe( 'Modal-wide file drops', () => {
 	it( 'replaces a connected source with a Blueprint before submitting', async () => {
 		const { connector } = setup( { path: '/?addSite=connect' } );
 		fireEvent.click( await screen.findByRole( 'button', { name: /Remote site/ } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally', busy: false } ) );
 		await screen.findByLabelText( 'Site name' );
 		connector.readBlueprint.mockResolvedValueOnce( extracted() );
 		drop(
@@ -1585,6 +1587,75 @@ it( 'creates the site from the selected Blueprint bundle', async () => {
 	);
 } );
 
+it.each( [ false, true ] )(
+	'keeps the current chat and draft when creating a site (instructions: %s)',
+	async ( withInstructions ) => {
+		if ( withInstructions ) mockNarrowWorkspace();
+		const connector = createFakeConnector( {
+			sites: [ makeSite( { id: 'existing' } ) ],
+			sessions: [
+				{
+					summary: makeSession( { id: 'current', ownerSiteId: 'existing', title: 'Current chat' } ),
+					entries: [],
+				},
+			],
+		} );
+		const { history } = renderApp( { connector, path: '/sessions/current' } );
+		const composer = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
+		setComposerText( composer, 'Still typing' );
+		composer.focus();
+		expect( composer ).toHaveFocus();
+		await act( async () => history.push( '/sessions/current?addSite=blank' ) );
+		const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
+		if ( withInstructions ) {
+			fireEvent.change( await within( dialog ).findByRole( 'textbox', { name: 'Instructions' } ), {
+				target: { value: 'Create a bakery homepage' },
+			} );
+		}
+		await submit();
+		await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
+		expect( history.location.pathname ).toBe( '/sessions/current' );
+		expect( composer ).toBeInTheDocument();
+		await waitFor( () => expect( composer ).toHaveFocus() );
+		expect( composerText( composer ) ).toBe( 'Still typing' );
+		const action = await screen.findByRole( 'button', {
+			name: withInstructions ? 'Open chat' : 'Open site',
+		} );
+		expect( composer ).toHaveFocus();
+		fireEvent.click( action );
+		const target = withInstructions
+			? '/sessions/' + connector.state.sessions.at( -1 )!.summary.id
+			: '/sites/' + connector.state.sites.at( -1 )!.id + '/new';
+		await waitFor( () => expect( history.location.pathname ).toBe( target ) );
+		if ( withInstructions ) {
+			await waitFor( () => expect( composer ).not.toBeInTheDocument() );
+			expect(
+				await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } )
+			).toBeVisible();
+		}
+	}
+);
+
+it( 'waits for the setup chat before announcing site creation', async () => {
+	const { connector } = setup( {
+		sites: [ makeSite( { id: 'existing' } ) ],
+		path: '/sites/existing/new?addSite=blank',
+	} );
+	const gate = deferred< void >();
+	connector.setSessionProvider.mockReturnValueOnce( gate.promise );
+	fireEvent.change( await screen.findByRole( 'textbox', { name: 'Instructions' } ), {
+		target: { value: 'Create a bakery homepage' },
+	} );
+	await submit();
+	await waitFor( () => expect( connector.setSessionProvider ).toHaveBeenCalledOnce() );
+	expect( getVisibleToasts().some( ( item ) => item.title === 'Site created: New site' ) ).toBe(
+		false
+	);
+	await act( async () => gate.resolve() );
+	const notice = await screen.findByRole( 'dialog', { name: 'Site created: New site' } );
+	expect( within( notice ).getByRole( 'button', { name: 'Open chat' } ) ).toBeVisible();
+} );
+
 it( 'sends the initial brief exactly once after Add site closes', async () => {
 	const { connector, history, site } = setup( {
 		sites: [ makeSite( { id: 'existing' } ) ],
@@ -1602,6 +1673,9 @@ it( 'sends the initial brief exactly once after Add site closes', async () => {
 	await waitFor( () => expect( connector.createSite ).toHaveBeenCalledOnce() );
 	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Close Add a WordPress' } ) );
 	await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
+	const composer = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
+	setComposerText( composer, 'Keep this draft' );
+	composer.focus();
 	await act( async () => {
 		connector.state.sites.push( site );
 		gate.resolve( site );
@@ -1614,6 +1688,8 @@ it( 'sends the initial brief exactly once after Add site closes', async () => {
 		)
 	);
 	expect( history.location.pathname ).toEqual( '/sites/existing/new' );
+	expect( composer ).toHaveFocus();
+	expect( composerText( composer ) ).toBe( 'Keep this draft' );
 } );
 it( 'accepts a second Blueprint while a dismissed creation is pending', async () => {
 	const path = '/sites/existing/new?addSite=create';

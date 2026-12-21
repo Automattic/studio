@@ -37,6 +37,7 @@ export function AnnotateButton( {
 	const [ tooltipOpen, setTooltipOpen ] = useState( false );
 	const toggleShortcut = ariaKeyShortcut.primaryShift( '.' );
 	const label = active ? __( 'Stop annotating' ) : __( 'Annotate' );
+	const accessibleName = text ?? __( 'Annotate' );
 	const description = pageTools
 		? __( 'Point or draw to suggest a change.' )
 		: __( 'Point to something you’d like to change.' );
@@ -59,7 +60,7 @@ export function AnnotateButton( {
 	}, [ disabled ] );
 
 	const icon = (
-		<span className={ styles.icon }>
+		<span className={ styles.icon } data-icon={ text ? 'inline-start' : undefined }>
 			<AnnotateIcon />
 			{ annotationCount > 0 && <NotificationDot position="icon" /> }
 		</span>
@@ -69,7 +70,6 @@ export function AnnotateButton( {
 		'data-tour': 'annotate',
 		className: styles.button,
 		variant,
-		'aria-label': text ?? __( 'Annotate' ),
 		'aria-keyshortcuts': active ? `Escape ${ toggleShortcut }` : toggleShortcut,
 		'aria-pressed': active,
 		'aria-description': disabled
@@ -106,7 +106,7 @@ export function AnnotateButton( {
 			<TooltipTrigger
 				render={
 					text ? (
-						<Button { ...buttonProps }>
+						<Button { ...buttonProps } aria-label={ accessibleName }>
 							{ icon }
 							{ text }
 						</Button>
@@ -115,7 +115,7 @@ export function AnnotateButton( {
 							{ ...buttonProps }
 							tooltip={ false }
 							icon={ icon }
-							label={ disabledReason ?? label }
+							label={ accessibleName }
 						/>
 					)
 				}

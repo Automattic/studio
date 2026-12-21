@@ -8,7 +8,9 @@ checks the result visually. Publish it to WordPress.com when you are ready.
 ## Install
 
 In WordPress Studio, open **Settings** → **Agents**. If your app shows **Installed**, skip the installation steps below.
-For ChatGPT, click **View plugin** and follow the prompts in [ChatGPT’s plugin directory](https://chatgpt.com/plugins/plugins_6ad3ad9e33f48191b7ee5f08bf3b6e7e?open_in_app).
+For ChatGPT or Cursor, click **View plugin** and finish installing in
+[ChatGPT’s plugin directory](https://chatgpt.com/plugins/plugins_6ad3ad9e33f48191b7ee5f08bf3b6e7e?open_in_app)
+or [Cursor’s marketplace](https://cursor.com/marketplace/wordpress/wp-studio).
 For other apps, click the button next to the app’s name.
 
 To install from the terminal, sign in to Codex with your ChatGPT account and run this command.

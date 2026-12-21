@@ -68,11 +68,7 @@ describe( 'sidebar site menu', () => {
 		expect( popup.getByRole( 'menuitem', { name: /^Pin/ } ).nextElementSibling ).toBe(
 			popup.getByRole( 'menuitem', { name: 'Move to' } )
 		);
-		expect( sidebarItems ).toEqual(
-			titleItems.filter(
-				( item ) => ! [ 'New chat', 'Show chat', 'Hide chat' ].includes( item ?? '' )
-			)
-		);
+		expect( sidebarItems ).toEqual( titleItems.filter( ( item ) => item !== 'New chat' ) );
 		await user.keyboard( '{Escape}' );
 		await waitFor( () => expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument() );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Actions for My site' } ) );

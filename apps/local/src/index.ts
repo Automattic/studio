@@ -45,10 +45,7 @@ import {
 	createSiteSkill,
 	getSiteAgentFiles,
 	getSiteSkillDetails,
-	getSkillsStatusForAllSites,
-	installSkillToAllSites,
 	removeSiteAgentFile,
-	removeSkillFromAllSites,
 	setSiteAgentFileEnabled,
 	updateSiteSkill,
 	type SiteAgentFileKind,
@@ -229,7 +226,6 @@ import {
 	deletePreviewSite,
 	fetchSnapshots,
 	getPreviewStatus,
-	publishPreviewSite,
 	renamePreviewSite,
 } from '@studio/common/sites/snapshots';
 import { createSyncRunner } from '@studio/common/sites/sync';
@@ -2334,7 +2330,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				return;
 			}
 			// A hostname means "refresh this existing preview"; otherwise create one.
-			res.json( await publishPreviewSite( execute, site.path, hostname, name, liveSite ) );
+			res.json( await syncRunner.preview( req.params.id, site.path, hostname, name, liveSite ) );
 		} )
 	);
 
@@ -2415,9 +2411,9 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post( '/sites/:id/remote-sites/:provider/:remoteSiteId/push', syncRoute( 'push' ) );
 	api.post( '/sites/:id/remote-sites/:provider/:remoteSiteId/pull', syncRoute( 'pull' ) );
 
-	// Stop an in-flight push or pull. No-op when nothing is running for the site,
+	// Stop an in-flight push, pull or preview. No-op when nothing is running for the site,
 	// and the operation itself refuses to stop once it has moved past its point
-	// of no return (see `canCancelPush` / `canCancelPull`).
+	// of no return (see `canCancelPush` / `canCancelPull` / `canCancelPreview`).
 	api.post(
 		'/sites/:id/sync/cancel',
 		asyncHandler( async ( req: Request, res: Response ) => {
@@ -2748,26 +2744,10 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	// --- Skills ---------------------------------------------------------------
-	api.get(
-		'/skills',
-		asyncHandler( async ( _req: Request, res: Response ) => {
-			res.json( await getSkillsStatusForAllSites() );
-		} )
-	);
-
+	// --- A site's skills and instruction files ---------------------------------
 	// Bundled next to the CLI entry, as the desktop app finds them.
 	const bundledSkillsPath = path.join( path.dirname( cliBinary ), 'wp-files', 'skills' );
 
-	api.post(
-		'/skills/:id',
-		asyncHandler( async ( req: Request, res: Response ) => {
-			await installSkillToAllSites( bundledSkillsPath, req.params.id );
-			res.sendStatus( 204 );
-		} )
-	);
-
-	// --- A site's skills and instruction files ---------------------------------
 	const readAgentFileRequest = async ( req: Request, res: Response ) => {
 		const kind = req.params.kind;
 		const sitePath = await readSitePath( req.params.id );
@@ -2916,14 +2896,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	api.delete(
-		'/skills/:id',
-		asyncHandler( async ( req: Request, res: Response ) => {
-			await removeSkillFromAllSites( req.params.id );
-			res.sendStatus( 204 );
-		} )
-	);
-
 	// --- The user's skills for all sites ---------------------------------------
 	api.get(
 		'/global-skills',
@@ -3034,9 +3006,16 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	} );
 
 	api.post( '/runs/:runId/answer', ( req: Request, res: Response ) => {
-		const { answers } = req.body as { answers?: Record< string, string > };
-		runManager.answerAgentRun( req.params.runId, answers ?? {} );
-		res.sendStatus( 204 );
+		const { answers, questionRequestId } = req.body as {
+			answers?: Record< string, string >;
+			questionRequestId?: string;
+		};
+		try {
+			runManager.answerAgentRun( req.params.runId, answers ?? {}, questionRequestId );
+			res.sendStatus( 204 );
+		} catch ( error ) {
+			res.status( 409 ).json( { error: ( error as Error ).message } );
+		}
 	} );
 
 	app.use( '/api', api );

@@ -21,7 +21,7 @@ export function PreviewTransferActions( {
 } ) {
 	return (
 		<>
-			{ onPull && ! updating && (
+			{ onPull && (
 				<Button ref={ pullButton } disabled={ disabled } onClick={ onPull }>
 					{ __( 'Pull from preview…' ) }
 				</Button>

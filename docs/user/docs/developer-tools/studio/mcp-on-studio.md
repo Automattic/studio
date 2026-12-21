@@ -22,7 +22,7 @@ Each agent has its own setup page, with install steps, a check that it’s conne
 ## Before you start
 
 - An agent app, such as Claude Code, Codex in the ChatGPT app, Cursor, Grok Build, or Google Antigravity, installed on the same computer as WordPress Studio.
-- To install the plugin from the terminal for Claude Code, Cursor, Grok Build, or Google Antigravity, Node.js 22 or later on your `PATH`.
+- Node.js 22 or later on your `PATH` for Cursor’s marketplace and for terminal installations of the Claude Code, Cursor, Grok Build, or Google Antigravity plugin.
 
 ## Install the WordPress Studio plugin
 
@@ -34,12 +34,15 @@ To install the plugin from the app:
 
 1.  Open **Settings** from the account menu at the bottom of the sidebar, or press ⌘, (Ctrl+, on Windows and Linux).
 2.  Select **Agents**.
-3.  Under **Agent apps**, find your app. For **ChatGPT** (Codex), click **View plugin** and follow the prompts in ChatGPT. For **Claude Code**, **Cursor**, or **Grok Build**, click the button named after the app, such as **Add to Claude Code**. If the row shows **Installed**, you already have the plugin.
-4.  Start a new session or chat in that app. For ChatGPT, restart the app. For Cursor, restart it or run **Developer: Reload Window**.
+3.  Under **Agent apps**, find your app. If the row shows **Installed**, you already have the plugin.
+4.  For **ChatGPT** (Codex) or **Cursor**, click **View plugin** and finish installing in that app. For **Claude Code** or **Grok Build**, click **Add to Claude Code** or **Add to Grok Build**.
+5.  Start a new session or chat in that app. For ChatGPT, restart the app.
 
-You can view the ChatGPT listing even if WordPress Studio can’t find ChatGPT on your computer. Other apps that WordPress Studio can’t find show **Not installed**. If WordPress Studio can’t install or update a plugin, the button shows **Retry**, with the error below the app’s name.
+You can open the ChatGPT and Cursor listings even if WordPress Studio can’t find those apps on your computer. Other apps that WordPress Studio can’t find show **Not installed**.
 
-ChatGPT manages updates for new installations from its plugin directory. WordPress Studio keeps existing `studio` marketplace installations and plugins it installs in other apps up to date. When an update is available for one of those plugins, the button shows **Update**.
+ChatGPT and Cursor manage plugins installed from their directories. For Cursor, **View plugin** stays available after installation so you can manage the plugin in Cursor.
+
+WordPress Studio keeps the copies it installed up to date, including earlier ChatGPT and Cursor installations. When an update is available, the button shows **Update**. If an installation or update fails, the button shows **Retry**, with the error below the app’s name.
 
 The **Agents** page doesn’t list Google Antigravity. Install its plugin from the terminal as described below.
 

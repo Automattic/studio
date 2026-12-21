@@ -200,8 +200,7 @@ function PreferencesPanel( {
 	const locale = useUserLocale();
 	const confirmationLabel = getSiteConfirmationSettingLabel();
 	const labels = getAppSettingLabels();
-	const showSiteConfirmations =
-		connector.capabilities.sessionConfirmations && data.agentAutoMode !== undefined;
+	const showSiteConfirmations = data.agentAutoMode !== undefined;
 	return (
 		<div className={ styles.preferencesPanel }>
 			<AccountSection />
@@ -344,7 +343,7 @@ function PreferencesPanel( {
 			</SettingsGroup>
 
 			<SettingsGroup title={ __( 'Chat' ) }>
-				{ connector.steerAgentRun && data.followUpBehavior !== undefined && (
+				{ data.followUpBehavior !== undefined && (
 					<SettingsRow
 						settingId="follow-up-behavior"
 						title={ __( 'While the agent is working' ) }
@@ -522,7 +521,7 @@ function usePreferencesForm() {
 export function GeneralSettings() {
 	const connector = useConnector();
 	const preview = useOptionalSessionPreviewUI();
-	const { filters, sessionSort } = useSidebarView();
+	const { filters } = useSidebarView();
 	const { data: sites } = useSites();
 	const { data: installedApps } = useInstalledApps();
 	const { saved, data, handleChange, resetInterface, saveError, loadFailed, retry } =
@@ -531,17 +530,12 @@ export function GeneralSettings() {
 		return <SettingsLoadState loadFailed={ loadFailed } onRetry={ retry } />;
 	}
 	const hasCustomSidebar =
-		!! sessionSort ||
-		( connector.capabilities.remoteChats &&
-			( !! filters.sites ||
-				saved.sidebarSections?.some( ( section ) => !! filters[ section.id ] ) ) );
-	const hasCustomSectionSorting =
-		connector.capabilities.sidebarSectionSort &&
-		saved.sidebarSections?.some(
-			( section ) =>
-				( section.siteSort ?? saved.sidebarSiteSort ?? 'manual' ) !== 'manual' ||
-				( section.chatSort ?? saved.sidebarChatSort ?? 'updated' ) !== 'updated'
-		);
+		!! filters.sites || !! saved.sidebarSections?.some( ( section ) => !! filters[ section.id ] );
+	const hasCustomSectionSorting = saved.sidebarSections?.some(
+		( section ) =>
+			( section.siteSort ?? saved.sidebarSiteSort ?? 'manual' ) !== 'manual' ||
+			( section.chatSort ?? saved.sidebarChatSort ?? 'updated' ) !== 'updated'
+	);
 	const hasCustomPreview =
 		preview &&
 		( sites ?? [] ).some( ( site ) => {

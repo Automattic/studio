@@ -3,7 +3,7 @@ import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifac
 
 export type TurnCompletedStatus = 'success' | 'error' | 'paused' | 'max_turns';
 
-export interface AgentMessageJsonEvent {
+interface AgentMessageJsonEvent {
 	type: 'message';
 	timestamp: string;
 	message: AgentSessionEvent;
@@ -23,6 +23,7 @@ export type JsonEvent =
 	| { type: 'chat.artifact'; timestamp: string; artifact: StudioChatArtifactData }
 	| {
 			type: 'question.asked';
+			questionRequestId?: string;
 			timestamp: string;
 			questions: Array< {
 				question: string;
@@ -52,5 +53,4 @@ export type JsonEvent =
 			timestamp: string;
 			sessionId: string;
 			status: TurnCompletedStatus;
-			usage?: { numTurns: number; costUsd?: number };
 	  };

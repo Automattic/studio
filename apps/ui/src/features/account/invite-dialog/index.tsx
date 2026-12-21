@@ -62,7 +62,7 @@ function InviteDetails( { referral, locale }: { referral: StudioReferral; locale
 			<DialogFooter>
 				<InviteShareButton inviteUrl={ referral.inviteUrl } />
 				<Button variant="neutral" onClick={ copy }>
-					<CopyIcon />
+					<CopyIcon data-icon="inline-start" />
 					{ __( 'Copy link' ) }
 				</Button>
 			</DialogFooter>

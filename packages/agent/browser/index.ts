@@ -6,6 +6,7 @@ import {
 } from '@earendil-works/pi-agent-core';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import { chatMediaContext } from '@studio/agent/core/chat-media';
+import { prepareLiveGalleryEdit, type LiveGalleryEdit } from '@studio/agent/core/live-gallery-edit';
 import { PendingWork, runWithPendingWork } from '@studio/agent/core/pending-work';
 import { buildSystemPrompt, buildTurnContext } from '@studio/agent/core/system-prompt';
 import { getPayloadLimitViolation } from '@studio/agent/core/tool-safety';
@@ -41,13 +42,14 @@ type NewEntry =
 	| { type: 'compaction'; summary: string; firstKeptEntryId: string; tokensBefore: number };
 
 // The agent's events, as the Node runtime emits them: `agent_end` says whether the turn goes on.
-export type BrowserAgentEvent = AgentEvent | ( AgentEvent & { willRetry: boolean } );
+type BrowserAgentEvent = AgentEvent | ( AgentEvent & { willRetry: boolean } );
 
 export interface BrowserAgentTurnConfig {
 	// The conversation the turn belongs to, for the model proxy and Tracks.
 	sessionId: string;
 	prompt: string;
 	images?: StudioChatImage[];
+	liveGalleryEdit?: LiveGalleryEdit;
 	// The conversation so far, as the session store keeps it, oldest first.
 	entries: SessionEntry[];
 	// Records an entry the turn adds to the conversation, and resolves with its id.
@@ -361,16 +363,25 @@ export function createBrowserAgent( { host }: { host: StudioAgentHost } ) {
 				if ( ! live ) {
 					throw new Error( 'This chat has no site it can work on.' );
 				}
+				let photo: Awaited< ReturnType< typeof prepareLiveGalleryEdit > >;
 				try {
-					return await runTurn(
+					photo = await prepareLiveGalleryEdit(
+						{ host, liveSite: live },
+						config.images,
+						config.liveGalleryEdit
+					);
+					const result = await runTurn(
 						host,
 						pendingWork,
-						config,
+						photo ? { ...config, prompt: config.prompt + '\n\n' + photo.prompt } : config,
 						live,
 						( created ) => ( agent = created ),
 						() => interrupted
 					);
+					if ( ! interrupted && result.failure === undefined ) await photo?.finish();
+					return result;
 				} finally {
+					await photo?.cleanup();
 					await live.close().catch( () => undefined );
 				}
 			};
@@ -396,20 +407,9 @@ export function createBrowserAgent( { host }: { host: StudioAgentHost } ) {
 	};
 }
 
-export { setPlatform, type AgentPlatform } from '@studio/agent/core/platform';
+export { setPlatform } from '@studio/agent/core/platform';
 export { fromBase64, toBase64 } from '@studio/agent/core/bytes';
 export { posixPath } from '@studio/agent/core/posix-path';
-export { createPageBrowser, type PageBrowser } from '@studio/agent/core/pages';
-export {
-	decodePageJobData,
-	encodePageJobData,
-	runPageJob,
-	type PageJobs,
-} from '@studio/agent/core/page-jobs';
-export type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
-export type {
-	AskUserHandler,
-	AskUserQuestion,
-	ShowQuestionsHandler,
-	SiteInfo,
-} from '@studio/agent/core/types';
+export { decodePageJobData, encodePageJobData } from '@studio/agent/core/page-jobs';
+export type { StudioAgentHost } from '@studio/agent/core/host';
+export type { AskUserQuestion, SiteInfo } from '@studio/agent/core/types';

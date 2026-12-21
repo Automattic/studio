@@ -61,7 +61,6 @@ const defaultPreferences = (): UserPreferences => ( {
 	studioCliExternallyManaged: false,
 	pinnedModels: [],
 	sidebarSections: [],
-	sidebarLiveSections: [],
 	confirmChatArchive: true,
 	agentAutoMode: false,
 } );
@@ -144,12 +143,6 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			studioLogs: false,
 			loopbackSignIn: false,
 			globalSkills: true,
-			skillEditing: true,
-			remoteChats: true,
-			sessionConfirmations: true,
-			messageReplies: true,
-			sidebarSectionSort: true,
-			sidebarSiteOrder: true,
 		},
 
 		agenticRequiresAuth: true,
@@ -352,7 +345,8 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			}
 			await backend.interruptRun( runId );
 		},
-		answerAgentQuestion: ( runId, answers ) => backend.answerQuestion( runId, answers ),
+		answerAgentQuestion: ( runId, answers, questionRequestId ) =>
+			backend.answerQuestion( runId, answers, questionRequestId ),
 		onAgentEvent( listener ) {
 			agentListeners.add( listener );
 			return () => agentListeners.delete( listener );

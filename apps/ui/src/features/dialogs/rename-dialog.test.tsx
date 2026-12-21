@@ -21,7 +21,7 @@ it( 'keeps a failed rename editable and reports a later failure after dismissal'
 				title="Rename chat"
 				inputLabel="Chat title"
 				name="Homepage"
-				failure="Couldn’t rename the chat"
+				failure="Couldn’t rename chat"
 				onSave={ save }
 				onClose={ () => setOpen( false ) }
 			/>
@@ -32,17 +32,20 @@ it( 'keeps a failed rename editable and reports a later failure after dismissal'
 	fireEvent.change( input, { target: { value: 'Homepage ideas' } } );
 	await user.click( screen.getByRole( 'button', { name: 'Save' } ) );
 	rejectSave( new Error( 'Try a different name.' ) );
-	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( 'Try a different name.' );
+	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( 'Couldn’t rename chat' );
 	expect( input ).toHaveValue( 'Homepage ideas' );
 	expect( getVisibleToasts() ).toHaveLength( 0 );
+	fireEvent.change( input, { target: { value: 'Homepage notes' } } );
+	await user.click( screen.getByRole( 'button', { name: 'Save' } ) );
+	rejectSave( Object.assign( new Error( 'ENOSPC: no space left on device' ), { code: 'ENOSPC' } ) );
+	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( 'Not enough disk space' );
 	await user.click( screen.getByRole( 'button', { name: 'Save' } ) );
 	await user.keyboard( '{Escape}' );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	rejectSave( new Error( 'Try a different name.' ) );
 	await waitFor( () =>
-		expect( getVisibleToasts().map( ( message ) => message.title ) ).toEqual( [
-			'Couldn’t rename the chat',
-		] )
+		expect( getVisibleToasts() ).toMatchObject( [ { title: 'Couldn’t rename chat' } ] )
 	);
-	expect( save ).toHaveBeenCalledTimes( 2 );
+	expect( getVisibleToasts()[ 0 ]?.description ).toBeUndefined();
+	expect( save ).toHaveBeenCalledTimes( 3 );
 } );

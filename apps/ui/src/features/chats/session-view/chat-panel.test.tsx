@@ -155,20 +155,16 @@ it( 'shows the run resuming next to the composer after a typed answer', async ()
 		questions: [
 			{
 				question,
-				options: [
-					{ label: 'Grid', description: '' },
-					{ label: 'Something else', description: '' },
-				],
+				options: [ { label: 'Grid', description: '' } ],
 			},
 		],
 	} );
 	expect( status() ).toBeEmptyDOMElement();
 
-	fireEvent.click( await screen.findByRole( 'radio', { name: 'Something else' } ) );
-	setComposerText(
-		screen.getByRole( 'combobox', { name: 'Answer WordPress Studio' } ),
-		'Two columns'
-	);
+	const card = within( await screen.findByRole( 'group', { name: question } ) );
+	fireEvent.change( card.getByRole( 'textbox', { name: 'Something else' } ), {
+		target: { value: 'Two columns' },
+	} );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Send answer' } ) );
 	await waitFor( () =>
 		expect( connector.answerAgentQuestion ).toHaveBeenCalledWith( runId, {

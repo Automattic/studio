@@ -1,4 +1,4 @@
-import { IconButton, Tooltip, TooltipTrigger, TooltipContent } from '@studio/ds';
+import { SidebarIconButton, Tooltip, TooltipTrigger, TooltipContent } from '@studio/ds';
 import { WorkspaceNavigationIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useContext } from 'react';
@@ -20,7 +20,7 @@ function SidebarToggle() {
 			<Tooltip>
 				<TooltipTrigger
 					render={
-						<IconButton
+						<SidebarIconButton
 							highlightOnToggle={ false }
 							label={ label }
 							icon={ <WorkspaceNavigationIcon glyph="panel" /> }

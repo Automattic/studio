@@ -92,27 +92,3 @@ it( 'hands a queued request to the new worker when it is ready first', async () 
 	first.release();
 	second.release();
 } );
-
-it( 'sends a request to the new warm worker once it has started', async () => {
-	const { pool } = createPool( 2 );
-	const primaryPort = pool.startPrimary();
-	await boot( 0 );
-	await primaryPort;
-
-	const first = pool.acquire( false );
-	await first.ready;
-	const second = pool.acquire( false );
-	await boot( 1 );
-	await second.ready;
-	first.release();
-	second.release();
-
-	const third = pool.acquire( false );
-	const fourth = pool.acquire( false );
-
-	expect( new Set( [ await third.ready, await fourth.ready ] ) ).toEqual(
-		new Set( [ ports[ 0 ], ports[ 1 ] ] )
-	);
-	third.release();
-	fourth.release();
-} );

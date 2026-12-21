@@ -60,6 +60,7 @@ describe( 'getNativePhpIniContents', () => {
 		setPlatform( 'win32' );
 		phpBinary.path = '/Users/José/.studio/php-bin/8.4/php';
 		spawnSyncMock.mockReturnValue( { stdout: '/Users/JOS~1/.studio/php-bin/8.4\r\n' } );
+		vi.spyOn( fs, 'existsSync' ).mockReturnValue( true );
 
 		const contents = getNativePhpIniContents( '8.4' );
 		const args = getDefaultPhpArgs( '8.4' );
@@ -90,6 +91,97 @@ describe( 'getNativePhpIniContents', () => {
 		} finally {
 			fs.rmSync( root, { recursive: true, force: true } );
 		}
+	} );
+
+	describe( 'without a usable 8.3 short name', () => {
+		let root: string;
+		let realDir: string;
+		const originalProgramData = process.env.ProgramData;
+
+		beforeEach( () => {
+			root = fs.realpathSync( fs.mkdtempSync( path.join( os.tmpdir(), 'studio-php-junction-' ) ) );
+			realDir = path.join( root, 'José', 'php-bin', '8.4' );
+			fs.mkdirSync( realDir, { recursive: true } );
+			process.env.ProgramData = path.join( root, 'ProgramData' );
+			phpBinary.path = path.join( realDir, 'php' );
+		} );
+
+		afterEach( () => {
+			process.env.ProgramData = originalProgramData;
+			fs.rmSync( root, { recursive: true, force: true } );
+		} );
+
+		function getExtensionDir(): string | undefined {
+			const line = getNativePhpIniContents( '8.4' )
+				.split( /\r?\n/ )
+				.find( ( entry ) => entry.startsWith( 'extension_dir=' ) );
+			return line?.slice( 'extension_dir="'.length, -1 );
+		}
+
+		function expectJunctionToRealDir( extensionDir: string | undefined ) {
+			const junctionDir = path.dirname( extensionDir ?? '' );
+			expect(
+				junctionDir.startsWith( path.join( root, 'ProgramData', 'Studio', 'php-paths' ) )
+			).toBe( true );
+			expect( fs.realpathSync( junctionDir ) ).toBe( realDir );
+		}
+
+		it( 'rejects a short name cmd printed with ? for unrepresentable characters', () => {
+			setPlatform( 'win32' );
+			spawnSyncMock.mockReturnValue( {
+				stdout: `${ path.join( root, '????', 'php-bin', '8.4' ) }\r\n`,
+			} );
+
+			expectJunctionToRealDir( getExtensionDir() );
+		} );
+
+		it( 'rejects a short name that does not exist', () => {
+			setPlatform( 'win32' );
+			spawnSyncMock.mockReturnValue( {
+				stdout: `${ path.join( root, 'JOS~1', 'php-bin', '8.4' ) }\r\n`,
+			} );
+
+			expectJunctionToRealDir( getExtensionDir() );
+		} );
+
+		it( 'links an ASCII junction to the real directory when cmd prints the long path', () => {
+			setPlatform( 'win32' );
+			spawnSyncMock.mockReturnValue( { stdout: `${ realDir }\r\n` } );
+
+			expectJunctionToRealDir( getExtensionDir() );
+		} );
+
+		it( 'reuses a junction that already points at the real directory', () => {
+			setPlatform( 'win32' );
+			spawnSyncMock.mockReturnValue( { stdout: '' } );
+			const first = getExtensionDir();
+			const symlinkSpy = vi.spyOn( fs, 'symlinkSync' );
+
+			expect( getExtensionDir() ).toBe( first );
+			expect( symlinkSpy ).not.toHaveBeenCalled();
+		} );
+
+		it( 'repoints a junction left pointing at another directory', () => {
+			setPlatform( 'win32' );
+			spawnSyncMock.mockReturnValue( { stdout: '' } );
+			const junctionDir = path.dirname( getExtensionDir() ?? '' );
+			const otherDir = path.join( root, 'other' );
+			fs.mkdirSync( otherDir );
+			fs.unlinkSync( junctionDir );
+			fs.symlinkSync( otherDir, junctionDir, 'junction' );
+
+			expectJunctionToRealDir( getExtensionDir() );
+		} );
+
+		it( 'keeps the long path when the junction cannot be created', () => {
+			setPlatform( 'win32' );
+			spawnSyncMock.mockReturnValue( { stdout: '' } );
+			vi.spyOn( fs, 'symlinkSync' ).mockImplementation( () => {
+				throw new Error( 'EPERM' );
+			} );
+
+			expect( getExtensionDir() ).toBe( `${ realDir.replace( /\\/g, '/' ) }/ext` );
+		} );
 	} );
 
 	it( 'keeps an ASCII Windows extension_dir as is', () => {

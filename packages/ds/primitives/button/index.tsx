@@ -75,6 +75,7 @@ export function Button( {
 		>
 			{ loading && (
 				<Spinner
+					data-icon={ loadingMode === 'leading' ? 'inline-start' : undefined }
 					aria-hidden={ ! loadingAnnouncement || undefined }
 					aria-label={ loadingAnnouncement }
 				/>

@@ -41,6 +41,13 @@ export const SIDEBAR_PANEL_CONFIG: ResizablePanelConfig = {
 	maxWidthRatio: 0.25,
 };
 
+// Beyond the minimum, yield less with each pixel of travel. Keep the raw
+// pointer distance for the release threshold.
+export function getPanelCollapseProgress( width: number, minWidth: number ): number {
+	const overshoot = Math.max( 0, minWidth - width );
+	return minWidth > 0 ? overshoot / ( minWidth + overshoot ) : 0;
+}
+
 export function getResizablePanelMaxWidth(
 	viewportWidth: number,
 	{ minWidth, maxWidthRatio }: ResizablePanelConfig

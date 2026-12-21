@@ -90,6 +90,21 @@ it( 'keeps the reply link as the only reference when an annotation is also a rep
 } );
 
 describe( 'Conversation copy buttons', () => {
+	it.each( [ '529 {"error":{"message":"Connection lost."}}', 'studio_code_ai_disabled' ] )(
+		'copies the displayed error without exposing the raw response or a reply action (%s)',
+		async ( message ) => {
+			const { connector } = renderConversation(
+				loadedSession( [ turnClosedEntry( 'error', message ) ] ),
+				{ onReply: vi.fn() }
+			);
+			const alert = screen.getByRole( 'alert' );
+			expect( alert ).not.toHaveTextContent( message );
+			expect( screen.queryByRole( 'button', { name: 'Reply' } ) ).not.toBeInTheDocument();
+			fireEvent.click( screen.getByRole( 'button', { name: 'Copy message' } ) );
+			await waitFor( () => expect( connector.copyText ).toHaveBeenCalledWith( alert.textContent ) );
+		}
+	);
+
 	it( 'copies each message from each speaker, including every part of an assistant reply', async () => {
 		const { connector } = renderConversation(
 			loadedSession( [

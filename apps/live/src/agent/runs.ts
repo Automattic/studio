@@ -240,7 +240,10 @@ export class LiveAgentRuns {
 
 			// A rejected send restores the composer. Acknowledge only after the prompt is saved,
 			// then let the caller subscribe before the first event.
-			setTimeout( () => void this.execute( run, prompt, options, signIn, chat, model ), 0 );
+			setTimeout(
+				() => void this.execute( run, prompt, { ...options, turnId }, signIn, chat, model ),
+				0
+			);
 			return { runId: run.runId };
 		} catch ( error ) {
 			this.runs.delete( run.runId );
@@ -256,7 +259,7 @@ export class LiveAgentRuns {
 	private async execute(
 		run: Run,
 		prompt: string,
-		options: Omit< StudioAiSessionInputPayload, 'prompt' >,
+		options: Omit< StudioAiSessionInputPayload, 'prompt' > & { turnId: string },
 		signIn: LiveSignIn,
 		chat: NonNullable< Awaited< ReturnType< LiveChats[ 'read' ] > > >,
 		model: AiModelId
@@ -267,6 +270,7 @@ export class LiveAgentRuns {
 		this.emit( run, { type: 'turn.started', timestamp: nowIso() } );
 		let status: TurnStatus = 'success';
 		let errorMessage: string | undefined;
+		let galleryImportFailed = false;
 		try {
 			const selected = resolveActiveSiteFromEntries( chat.entries );
 			const remoteSite = selected?.remoteSite ?? chat.site?.id;
@@ -320,6 +324,16 @@ export class LiveAgentRuns {
 			} );
 			let promptStarted = false;
 			const turn = agent.runTurn( {
+				liveGalleryEdit:
+					! siteAgent && options.reply?.sessionId === sessionId
+						? {
+								entryId: options.reply.entryId,
+								turnId: options.turnId,
+								onImportFailed: () => {
+									galleryImportFailed = true;
+								},
+						  }
+						: undefined,
 				sessionId,
 				prompt: formatReplyPrompt( prompt, options.reply ),
 				images: options.images,
@@ -390,6 +404,7 @@ export class LiveAgentRuns {
 			await chats
 				.appendCustom( sessionId, 'studio.turn_closed', {
 					status,
+					...( galleryImportFailed ? { galleryImportFailed } : {} ),
 					...( status === 'error' && errorMessage ? { errorMessage } : {} ),
 				} )
 				.catch( () => undefined );

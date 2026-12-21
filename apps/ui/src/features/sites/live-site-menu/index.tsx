@@ -17,7 +17,6 @@ import {
 import {
 	ChevronDownIcon,
 	ExternalLinkIcon,
-	EyeOffIcon,
 	GlobeIcon,
 	PencilIcon,
 	TrashIcon,
@@ -41,10 +40,9 @@ import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { CopyLinkMenuItem } from '@/features/clipboard';
 import { getRemoteSiteScreenshot, SiteCard } from '@/features/site-card';
-import { PreviewLaunchButton } from '@/features/site-delivery';
 import { useItemShortcuts } from '@/features/sites/use-item-shortcuts';
 import { useDeleteBlockedReason } from '../site-menu';
-import { SiteChatMenuItems, SitePinMenuItem } from '../site-menu/shared-items';
+import { SiteNewChatMenuItem, SitePinMenuItem } from '../site-menu/shared-items';
 import styles from '../site-menu/style.module.css';
 import { useSiteSectionMenu } from '../site-section-menu';
 import type { SiteDetails } from '@/data/core';
@@ -60,7 +58,10 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 	const url = site.liveRemote?.site.preview?.shareUrl ?? site.url ?? '';
 	const { wpcomDashboardUrl } = site;
 	const remote = site.liveRemote;
-	const account = remote && getProvider( remote.provider ).account;
+	const removable =
+		remote &&
+		( ! getProvider( remote.provider ).account ||
+			( remote.site.inSidebar && ! remote.site.preview ) );
 	const deletable =
 		remote?.provider === 'wpcom' &&
 		remote.site.preview &&
@@ -90,11 +91,7 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 		renameDialog: renaming && (
 			<RenameLiveSiteDialog site={ site } onClose={ () => setRenaming( false ) } />
 		),
-		hide:
-			account && remote?.site.inSidebar && ! remote.site.preview
-				? () => setRemoving( 'remove' )
-				: undefined,
-		remove: remote && ! account ? () => setRemoving( 'remove' ) : undefined,
+		remove: removable ? () => setRemoving( 'remove' ) : undefined,
 		delete: deletable ? () => setRemoving( 'delete' ) : undefined,
 		// Rendered apart from the menu, which closes when the dialog opens.
 		removeDialog: removing && remote && (
@@ -207,7 +204,6 @@ function RemoveLiveSiteDialog( {
 	const { provider, site } = remote;
 	const name = getRemoteSiteName( site );
 	const domain = getLiveSiteDomain( site );
-	const hide = ! deletes && !! getProvider( provider ).account;
 	const remove = useMutation( {
 		mutationFn: async () => {
 			if ( deletes ) {
@@ -236,8 +232,6 @@ function RemoveLiveSiteDialog( {
 						{ sprintf(
 							deletes
 								? /* translators: %s: site name. */ __( 'Delete %s?' )
-								: hide
-								? /* translators: %s: site name. */ __( 'Hide %s from the sidebar?' )
 								: /* translators: %s: site name. */ __( 'Remove %s from the sidebar?' ),
 							name
 						) }
@@ -247,7 +241,7 @@ function RemoveLiveSiteDialog( {
 							? __(
 									'WordPress.com permanently deletes this preview. You can still read your chats.'
 							  )
-							: hide
+							: getProvider( provider ).account
 							? __(
 									'Your site and chats are saved. To see them again, choose Add site, then Existing site.'
 							  )
@@ -275,7 +269,7 @@ function RemoveLiveSiteDialog( {
 						loading={ remove.isPending }
 						onClick={ () => remove.mutate() }
 					>
-						{ deletes ? __( 'Delete site' ) : hide ? __( 'Hide' ) : __( 'Remove' ) }
+						{ deletes ? __( 'Delete site' ) : __( 'Remove' ) }
 					</Button>
 				</DialogFooter>
 			</DialogContent>
@@ -285,10 +279,10 @@ function RemoveLiveSiteDialog( {
 
 export function LiveSiteMenuItems( {
 	actions,
-	showChatActions = false,
+	showNewChat = false,
 	sectionMenu,
 }: {
-	showChatActions?: boolean;
+	showNewChat?: boolean;
 	sectionMenu?: ReactNode;
 	actions: ReturnType< typeof useLiveSiteActions >;
 } ) {
@@ -296,10 +290,7 @@ export function LiveSiteMenuItems( {
 	const deleteBlocked = useDeleteBlockedReason( [ actions.site ], busy );
 	return (
 		<div className={ styles.items }>
-			<SiteChatMenuItems
-				siteId={ actions.site.id }
-				newChat={ showChatActions ? actions.newChat : undefined }
-			/>
+			{ showNewChat && <SiteNewChatMenuItem newChat={ actions.newChat } /> }
 			<Menu.Item onClick={ actions.openSite }>
 				<ExternalLinkIcon />
 				{ __( 'Open in Browser' ) }
@@ -321,18 +312,11 @@ export function LiveSiteMenuItems( {
 				{ __( 'Rename' ) }
 				<Menu.Shortcut>{ displayShortcut.primaryAlt( 'r' ) }</Menu.Shortcut>
 			</Menu.Item>
-			{ actions.hide && (
-				<Menu.Item onClick={ actions.hide }>
-					<EyeOffIcon />
-					{ __( 'Hide from sidebar' ) }
-				</Menu.Item>
-			) }
-			<PreviewLaunchButton site={ actions.site } menuItem />
 			{ ( actions.remove || actions.delete ) && <Menu.Separator /> }
 			{ actions.remove && (
 				<Menu.Item onClick={ actions.remove }>
 					<TrashIcon />
-					{ __( 'Remove from sidebar' ) }
+					{ __( 'Remove' ) }
 				</Menu.Item>
 			) }
 			{ actions.delete && (
@@ -375,7 +359,7 @@ export function LiveSiteMenu( { site }: { site: SiteDetails } ) {
 					<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 				</Menu.Trigger>
 				<Menu.Popup aria-label={ name } aria-description={ liveLabel } { ...actions.shortcuts }>
-					<LiveSiteMenuItems actions={ actions } showChatActions sectionMenu={ sectionMenu } />
+					<LiveSiteMenuItems actions={ actions } showNewChat sectionMenu={ sectionMenu } />
 				</Menu.Popup>
 			</Menu.Root>
 			{ sectionDialog }

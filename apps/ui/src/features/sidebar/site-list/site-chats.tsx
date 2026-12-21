@@ -1,4 +1,12 @@
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuLabel } from '@studio/ds';
+import { ChevronDownIcon, ChevronRightIcon, TriangleAlertIcon } from '@studio/ds/icons';
+import {
+	SidebarMenuActions,
+	SidebarIconButton,
+	SidebarMenu,
+	SidebarMenuButton,
+	SidebarMenuItem,
+	SidebarMenuLabel,
+} from '@studio/ds';
 import { __, sprintf } from '@wordpress/i18n';
 import { useState } from 'react';
 import { getSiteDisplayName } from '@/data/site-display-name';
@@ -13,6 +21,33 @@ import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 // Chats listed at first under a site, and how many more each Show more adds.
 const CHATS_INITIAL_COUNT = 5;
 const CHATS_PAGE_SIZE = 10;
+
+export function SiteChatsToggle( {
+	name,
+	needsInput,
+	expanded,
+	onToggle,
+}: {
+	name: string;
+	needsInput: boolean;
+	expanded: boolean;
+	onToggle: () => void;
+} ) {
+	return (
+		<SidebarMenuActions data-reorder-exclude>
+			<SidebarIconButton
+				highlightOnToggle={ false }
+				label={ sprintf( /* translators: %s: site name. */ __( 'Chats for %s' ), name ) }
+				aria-expanded={ expanded }
+				aria-description={ needsInput ? __( 'WordPress Studio needs an answer.' ) : undefined }
+				icon={
+					needsInput ? <TriangleAlertIcon /> : expanded ? <ChevronDownIcon /> : <ChevronRightIcon />
+				}
+				onClick={ onToggle }
+			/>
+		</SidebarMenuActions>
+	);
+}
 
 // The chats listed under a site's row.
 export function SiteChats( {

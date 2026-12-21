@@ -36,6 +36,7 @@ import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { type TSchema } from 'typebox';
 import { withDesignSystemPreview } from '@studio/agent/node/design-system-preview';
 import { chatMediaContext } from '@studio/agent/core/chat-media';
+import { prepareLiveGalleryEdit, type LiveGalleryEdit } from '@studio/agent/core/live-gallery-edit';
 import { getFileToolPrompt } from '@studio/agent/core/file-tool-prompts';
 import { readGlobalInstructions } from '@studio/agent/node/global-instructions';
 import { createConnectionStream } from '@studio/agent/core/models';
@@ -56,6 +57,7 @@ import { assertToolCallAllowed } from '@studio/agent/node/tool-safety';
 import { resolveConversationTools } from '@studio/agent/node/tools';
 import {
 	findLastAssistant,
+	getAgentEndTurnResult,
 	getEmptyStopContinuation,
 	isEmptyStop,
 	MAX_EMPTY_STOP_CONTINUES,
@@ -182,6 +184,7 @@ function createOverflowEnding( ai: AiConnection ) {
 export interface StudioAgentTurnConfig {
 	prompt: string;
 	images?: StudioChatImage[];
+	liveGalleryEdit?: LiveGalleryEdit;
 	session: SessionManager;
 	// The model to run on, as the provider serving it connects to it.
 	ai: AiConnection;
@@ -324,6 +327,8 @@ async function runAgentSessionTurn(
 	let unsubscribe: ( () => void ) | undefined;
 	let unsubscribeMedia: ( () => void ) | undefined;
 	let live: LiveSiteAccess | undefined;
+	let photo: Awaited< ReturnType< typeof prepareLiveGalleryEdit > >;
+	let succeeded = false;
 	const preview: PreviewState = { stale: false };
 	try {
 		const remoteSite = config.activeSite?.remoteSite;
@@ -340,11 +345,9 @@ async function runAgentSessionTurn(
 		}
 		session = await createStudioAgentSession( config, live, preview );
 		controller.signal.throwIfAborted();
-		const media = await chatMediaContext(
-			{ host: config.host, liveSite: live },
-			config.activeSite,
-			config.images
-		);
+		const context = { host: config.host, liveSite: live };
+		photo = await prepareLiveGalleryEdit( context, config.images, config.liveGalleryEdit );
+		const media = await chatMediaContext( context, config.activeSite, config.images );
 		// Pi awaits agent listeners before persisting a message and calling the model.
 		// A queued correction may never reach message_start.
 		let initial = true;
@@ -389,6 +392,9 @@ async function runAgentSessionTurn(
 					return;
 				}
 			}
+			if ( event.type === 'agent_end' && ! event.willRetry ) {
+				succeeded = getAgentEndTurnResult( event ).success;
+			}
 			overflowEnding.handle( event ).forEach( ( item ) => config.onEvent( item ) );
 		} );
 
@@ -398,7 +404,7 @@ async function runAgentSessionTurn(
 			return;
 		}
 
-		await session.prompt( config.prompt + media, {
+		await session.prompt( config.prompt + media + ( photo ? '\n\n' + photo.prompt : '' ), {
 			expandPromptTemplates: false,
 			source: 'rpc',
 			images: config.images?.map( ( image ) => ( {
@@ -425,6 +431,7 @@ async function runAgentSessionTurn(
 		}
 		overflowEnding.flush( controller.signal.aborted ).forEach( ( item ) => config.onEvent( item ) );
 		await getPendingWork( config.session ).settle();
+		if ( succeeded && ! controller.signal.aborted ) await photo?.finish();
 	} catch ( error ) {
 		const aborted = controller.signal.aborted;
 		const message = aborted ? '' : error instanceof Error ? error.message : String( error );
@@ -435,6 +442,7 @@ async function runAgentSessionTurn(
 		unsubscribe?.();
 		session?.dispose();
 		setActiveSession( undefined );
+		await photo?.cleanup();
 		await live?.close().catch( () => undefined );
 	}
 }

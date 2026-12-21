@@ -128,22 +128,25 @@ describe( 'workspace navigation', () => {
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/two' ) );
 	} );
 
-	it( 'hides navigation while collapsed and remembers visits made before reopening', async () => {
+	it( 'keeps the same controls mounted across sidebar toggles and preserves history', async () => {
 		const { history } = await setup();
 		await visit( history, '/sites/two' );
-		const sidebar = back().closest( 'aside' )!;
+		const initialBack = back();
 		fireEvent.click(
 			within( screen.getByRole( 'main' ) ).getByRole( 'button', { name: 'Hide sidebar' } )
 		);
-		expect(
-			screen.queryByRole( 'group', { name: 'Workspace navigation' } )
-		).not.toBeInTheDocument();
+		expect( back() ).toBe( initialBack );
+		fireEvent.click( back() );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/one' ) );
+		fireEvent.click( forward() );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/two' ) );
 		await visit( history, '/sessions/first' );
 		await visit( history, '/sites/one/new' );
+		const collapsedForward = forward();
 		fireEvent.click(
 			within( screen.getByRole( 'main' ) ).getByRole( 'button', { name: 'Show sidebar' } )
 		);
-		await waitFor( () => expect( sidebar ).toContainElement( back() ) );
+		expect( forward() ).toBe( collapsedForward );
 		fireEvent.click( back() );
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/first' ) );
 		fireEvent.click( back() );

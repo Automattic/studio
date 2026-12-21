@@ -27,17 +27,41 @@ export function isExcluded( relativePath: string, exclude: readonly string[] ): 
 	);
 }
 
+// Whether the error says a path was deleted after it was listed, as SQLite deletes a database's
+// write-ahead log when its last connection closes.
+export function isVanished( error: unknown ): boolean {
+	return ( error as NodeJS.ErrnoException )?.code === 'ENOENT';
+}
+
+// A path deleted while the folder is listed is left out, as if it had been deleted just before.
 export function listFolder( root: string, exclude: readonly string[] ): Entry[] {
 	const settledBefore = BigInt( Date.now() - SETTLED_AFTER_MS ) * BigInt( 1e6 );
 	const entries: Entry[] = [];
 	const visit = ( folder: string ) => {
-		for ( const name of fs.readdirSync( path.join( root, folder ) ) ) {
+		let names: string[];
+		try {
+			names = fs.readdirSync( path.join( root, folder ) );
+		} catch ( error ) {
+			if ( folder && isVanished( error ) ) {
+				return;
+			}
+			throw error;
+		}
+		for ( const name of names ) {
 			const relativePath = folder ? `${ folder }/${ name }` : name;
 			if ( isExcluded( relativePath, exclude ) ) {
 				continue;
 			}
 			const absolutePath = path.join( root, relativePath );
-			const stat = fs.lstatSync( absolutePath, { bigint: true } );
+			let stat: fs.BigIntStats;
+			try {
+				stat = fs.lstatSync( absolutePath, { bigint: true } );
+			} catch ( error ) {
+				if ( isVanished( error ) ) {
+					continue;
+				}
+				throw error;
+			}
 			const mode = Number( stat.mode ) & 0o7777;
 			if ( stat.isSymbolicLink() ) {
 				entries.push( {

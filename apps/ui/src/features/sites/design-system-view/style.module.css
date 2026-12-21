@@ -411,8 +411,9 @@
 
 .driftBanner {
 	flex: none;
-	width: auto;
-	margin: var( --space-3 ) var( --space-3 ) 0;
+	padding-inline: var( --space-3 );
+	border-width: 0 0 var( --border-width );
+	border-radius: 0;
 }
 
 .driftActions {

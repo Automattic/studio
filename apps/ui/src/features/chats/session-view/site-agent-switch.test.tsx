@@ -58,7 +58,7 @@ it( 'switches agents in an existing site chat and restores the saved selection o
 	expect( picker ).toHaveTextContent( 'Editor' );
 	fireEvent.click( picker );
 	const menu = within( await screen.findByRole( 'menu', { name: 'Choose an agent' } ) );
-	expect( menu.getByRole( 'menuitemradio', { name: 'Studio' } ) ).toBeInTheDocument();
+	expect( menu.queryByRole( 'menuitemradio', { name: 'Studio' } ) ).not.toBeInTheDocument();
 	fireEvent.click( menu.getByRole( 'menuitemradio', { name: 'Reviewer' } ) );
 	await waitFor( () => expect( picker ).toHaveTextContent( 'Reviewer' ) );
 	expect( connector.setSessionSiteAgent ).toHaveBeenCalledWith( 'chat', { agentId: 'reviewer' } );
@@ -72,14 +72,6 @@ it( 'switches agents in an existing site chat and restores the saved selection o
 	expect( await screen.findByRole( 'button', { name: 'Agent' } ) ).toHaveTextContent( 'Reviewer' );
 	expect( screen.getByText( 'Editor' ) ).toBeVisible();
 	expect( screen.getByText( 'retired-agent' ) ).toBeVisible();
-
-	// Hand the chat back to Studio.
-	const reopened = await screen.findByRole( 'button', { name: 'Agent' } );
-	fireEvent.click( reopened );
-	const reopenedMenu = within( await screen.findByRole( 'menu', { name: 'Choose an agent' } ) );
-	fireEvent.click( reopenedMenu.getByRole( 'menuitemradio', { name: 'Studio' } ) );
-	await waitFor( () => expect( reopened ).toHaveTextContent( 'Studio' ) );
-	expect( connector.setSessionSiteAgent ).toHaveBeenLastCalledWith( 'chat', { studio: true } );
 } );
 
 function siteAgentReply( text: string, agent: string ): SessionEntry {

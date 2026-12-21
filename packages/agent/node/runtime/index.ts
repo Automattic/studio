@@ -33,7 +33,6 @@ import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import { type UserSkill } from '@studio/common/lib/user-skills';
 import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
-import { attributeSiteAgentReplies } from '@studio/providers/services';
 import { type TSchema } from 'typebox';
 import { withDesignSystemPreview } from '@studio/agent/node/design-system-preview';
 import { chatMediaContext } from '@studio/agent/core/chat-media';
@@ -526,15 +525,6 @@ async function createStudioAgentSession(
 		agentDir: sitesRoot,
 		settingsManager,
 		noExtensions: true,
-		// A connection to an agent attributes other agents' replies itself.
-		extensionFactories: config.ai.stream
-			? []
-			: [
-					( pi ) =>
-						void pi.on( 'context', ( { messages } ) => ( {
-							messages: attributeSiteAgentReplies( messages ),
-						} ) ),
-			  ],
 		noSkills: true,
 		noPromptTemplates: true,
 		noThemes: true,

@@ -11,7 +11,7 @@ import type { StudioAiSessionInputPayload } from '@studio/agent/protocol/chat-im
 import type {
 	AiSessionMetadata,
 	LoadedAiSession,
-	SessionAgentSelection,
+	SiteAgentSelection,
 } from '@studio/agent/protocol/sessions/types';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { AiModelId, ProviderId } from '@studio/providers';
@@ -171,7 +171,7 @@ export function createLiveBackend(
 		getChatsRunningElsewhere: () => chats.runningElsewhereIds(),
 		setSessionModel: ( sessionId: string, model: AiModelId ) =>
 			runs.setSessionModel( sessionId, model ),
-		setSessionSiteAgent: ( sessionId: string, selection: SessionAgentSelection ) =>
+		setSessionSiteAgent: ( sessionId: string, selection: SiteAgentSelection ) =>
 			runs.setSessionSiteAgent( sessionId, selection ),
 		setSessionSiteAgentModel: ( sessionId: string, model: string ) =>
 			runs.setSessionSiteAgentModel( sessionId, model ),

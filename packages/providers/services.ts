@@ -11,7 +11,6 @@ import { wpcomServices } from './wpcom/services';
 import { xaiServices } from './xai/services';
 import type { ProviderConfigs, ProviderId, ProviderServices, ProviderSite } from './types';
 
-export { attributeSiteAgentReplies } from './a2a';
 export { setSshAgentHost } from './ssh/agent';
 
 const SERVICES: {

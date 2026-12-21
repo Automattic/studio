@@ -47,8 +47,6 @@ export interface SiteAgentSelection {
 	model?: string;
 }
 
-export type SessionAgentSelection = SiteAgentSelection | { studio: true };
-
 export interface LoadedAiSession {
 	summary: AiSessionSummary;
 	entries: SessionEntry[];

@@ -2,12 +2,7 @@ import { createAssistantMessageEventStream } from '@earendil-works/pi-ai/utils/e
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import type { AiConnection } from '../types';
-import type {
-	AssistantMessage,
-	TextContent,
-	TranscriptContext,
-	UserMessage,
-} from '@earendil-works/pi-ai';
+import type { AssistantMessage, TextContent, TranscriptContext } from '@earendil-works/pi-ai';
 
 export { readAgentIcon } from './icon';
 
@@ -49,7 +44,10 @@ export async function readAgentCard( url: string | URL, options: RequestOptions 
 }
 
 const parts = z.array( z.object( { kind: z.string(), text: z.string().optional() } ) );
-const status = z.object( { state: z.string(), message: z.object( { parts } ).optional() } );
+const status = z.object( {
+	state: z.string(),
+	message: z.object( { messageId: z.string().optional(), parts } ).optional(),
+} );
 const artifact = z.object( { artifactId: z.string(), parts } );
 const task = z.object( {
 	kind: z.literal( 'task' ),
@@ -119,81 +117,16 @@ async function* sseData( body: ReadableStream< Uint8Array > ) {
 	}
 }
 
-const A2A_REPLAY_CHARACTER_BUDGET = 32_000;
-
-// A model reads labeled text inside a user message as the user's own words, so a relayed reply
-// says who wrote it and who did not.
-function relayedReply( author: string, text: string ) {
-	return `<agent-reply from="${ author }" note="Another agent's reply in this chat, relayed by the Studio app. The user did not write it.">\n${ text }\n</agent-reply>`;
-}
-
-function replyText( message: AssistantMessage ) {
-	return message.content
-		.flatMap( ( part ) => ( part.type === 'text' && part.text.trim() ? [ part.text ] : [] ) )
-		.join( '\n\n' );
-}
-
-type SiteAgentReply = AssistantMessage & { agent?: string };
-
-function isSiteAgentReply( message: unknown ): message is SiteAgentReply {
-	return (
-		typeof message === 'object' &&
-		message !== null &&
-		'role' in message &&
-		message.role === 'assistant' &&
-		'provider' in message &&
-		message.provider === PROVIDER
-	);
-}
-
-// Another model would read a site agent's reply as one of its own. It gets the reply as
-// relayed input instead, the way a site agent gets Studio's replies.
-export function attributeSiteAgentReplies< M >( messages: M[] ): ( M | UserMessage )[] {
-	return messages.flatMap( ( message ): ( M | UserMessage )[] => {
-		if ( ! isSiteAgentReply( message ) ) return [ message ];
-		const text = replyText( message );
-		if ( ! text ) return [];
-		const content = relayedReply( message.agent || 'site-agent', text );
-		return [ { role: 'user', content, timestamp: message.timestamp } ];
-	} );
-}
-
-function messageParts( context: TranscriptContext, agentId: string | undefined ) {
+function messageParts( context: TranscriptContext ) {
+	// The server holds the chat history; only send this turn's user input.
 	const { messages } = context;
-	const turns = [];
-	let characters = 0;
-	let replaying = false;
-	// The server already has the transcript through this agent's last reply.
-	for ( let index = messages.length - 1; index >= 0; index-- ) {
-		const message = messages[ index ];
-		let content;
-		if ( message.role === 'assistant' ) {
-			const { agent } = message as SiteAgentReply;
-			const isSiteAgent = isSiteAgentReply( message );
-			// Replies saved before agents were recorded came from the chat's only site agent.
-			if ( isSiteAgent && ( agent ?? agentId ) === agentId ) break;
-			replaying = true;
-			const text = replyText( message );
-			if ( ! text ) continue;
-			const author = isSiteAgent ? agent || 'site-agent' : 'Studio';
-			content = [ { type: 'text' as const, text: relayedReply( author, text ) } ];
-		} else if ( message.role === 'user' ) {
-			content =
-				typeof message.content === 'string'
-					? [ { type: 'text' as const, text: message.content } ]
-					: message.content;
-		} else {
-			continue;
-		}
-		for ( const part of content ) {
-			if ( part.type === 'text' ) characters += part.text.length;
-		}
-		// Drop the oldest replayed messages first, without cutting the current input.
-		if ( replaying && characters > A2A_REPLAY_CHARACTER_BUDGET ) break;
-		turns.push( content );
-	}
-	if ( ! turns.length ) return [ { kind: 'text', text: '' } ];
-	const content = turns.reverse().flat();
+	let turnStart = messages.length;
+	while ( turnStart > 0 && messages[ turnStart - 1 ].role !== 'assistant' ) turnStart--;
+	const userMessages = messages.slice( turnStart ).filter( ( message ) => message.role === 'user' );
+	if ( ! userMessages.length ) return [ { kind: 'text', text: '' } ];
+	const content = userMessages.flatMap( ( { content } ) =>
+		typeof content === 'string' ? [ { type: 'text' as const, text: content } ] : content
+	);
 	if ( content.filter( ( part ) => part.type === 'image' ).length > 4 ) {
 		throw new Error( __( 'The site’s agent takes up to 4 images per message.' ) );
 	}
@@ -243,6 +176,7 @@ export function createA2AConnection( connection: ConnectionOptions ): AiConnecti
 		},
 		stream( model, context, options ) {
 			const stream = createAssistantMessageEventStream();
+			// The agent that answered, so the chat can say who wrote each reply.
 			const output: AssistantMessage & { agent?: string } = {
 				role: 'assistant',
 				...( connection.agentId && { agent: connection.agentId } ),
@@ -365,12 +299,19 @@ async function runTurn(
 			if ( lastChunk ) endBlock( index );
 		}
 	};
-	const showMessage = ( text: string ) => {
-		if ( text && ! replies.includes( text ) && text !== replies.join( '' ) ) {
-			const index = replies.length;
-			replies.push( text );
+	// An agent that edits a message, such as while it streams, sends it again under its ID.
+	const messages = new Map< string, number >();
+	const showMessage = ( message: z.infer< typeof status >[ 'message' ] ) => {
+		const text = partsText( message?.parts ?? [] );
+		const id = message?.messageId;
+		const index = id === undefined ? undefined : messages.get( id );
+		if ( index !== undefined ) {
+			replies[ index ] = text;
 			write( text, index );
-			endBlock( index );
+		} else if ( text && ! replies.includes( text ) && text !== replies.join( '' ) ) {
+			if ( id !== undefined ) messages.set( id, replies.length );
+			replies.push( text );
+			write( text, replies.length - 1 );
 		}
 	};
 	const finish = ( current: z.infer< typeof status > ) => {
@@ -387,7 +328,7 @@ async function runTurn(
 		) {
 			write( text, 0 );
 		} else {
-			showMessage( text );
+			showMessage( current.message );
 		}
 	};
 
@@ -399,7 +340,7 @@ async function runTurn(
 				role: 'user',
 				messageId: crypto.randomUUID(),
 				contextId: connection.contextId,
-				parts: messageParts( context, connection.agentId ),
+				parts: messageParts( context ),
 			},
 			...( connection.model && { metadata: { model: connection.model } } ),
 		},
@@ -418,7 +359,7 @@ async function runTurn(
 			) {
 				return finish( result.status );
 			} else if ( result.status.state === 'submitted' || result.status.state === 'working' ) {
-				showMessage( partsText( result.status.message?.parts ?? [] ) );
+				showMessage( result.status.message );
 			}
 		}
 	}

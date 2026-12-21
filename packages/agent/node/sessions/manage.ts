@@ -27,7 +27,7 @@ import type {
 	AiSessionSummary,
 	LoadedAiSession,
 	RemoteSessionSite,
-	SessionAgentSelection,
+	SiteAgentSelection,
 } from '@studio/agent/protocol/sessions/types';
 import type { SessionPlacement } from '@studio/common/lib/config/schema';
 
@@ -215,7 +215,7 @@ async function createRemoteAiSession(
 export async function setSessionSiteAgent(
 	rootDirectory: string,
 	sessionId: string,
-	selection: SessionAgentSelection
+	selection: SiteAgentSelection
 ): Promise< void > {
 	const { summary, entries } = await loadAiSession( rootDirectory, sessionId );
 	const remoteSite = resolveActiveSiteFromEntries( entries )?.remoteSite;

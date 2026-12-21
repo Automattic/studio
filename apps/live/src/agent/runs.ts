@@ -36,7 +36,7 @@ import type {
 	StudioUserPromptData,
 	StudioTurnClosedData,
 } from '@studio/agent/protocol/sessions/entry-types';
-import type { SessionAgentSelection, TurnStatus } from '@studio/agent/protocol/sessions/types';
+import type { SiteAgentSelection, TurnStatus } from '@studio/agent/protocol/sessions/types';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { UserSkill } from '@studio/common/lib/user-skills';
 
@@ -128,7 +128,7 @@ export class LiveAgentRuns {
 		} );
 	}
 
-	async setSessionSiteAgent( sessionId: string, selection: SessionAgentSelection ) {
+	async setSessionSiteAgent( sessionId: string, selection: SiteAgentSelection ) {
 		const chat = await this.chats.read( sessionId );
 		const remoteSite =
 			chat && ( resolveActiveSiteFromEntries( chat.entries )?.remoteSite ?? chat.site?.id );

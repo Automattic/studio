@@ -488,8 +488,7 @@ export async function startServer(
 	const stopSignal = AbortSignal.any( [ signal, startupAbortController.signal ] );
 
 	const deferInstallCheck =
-		! config.blueprint &&
-		fs.existsSync( getSiteDatabasePath( config.sitePath ) );
+		! config.blueprint && fs.existsSync( getSiteDatabasePath( config.sitePath ) );
 	// Set when this start ran the installer, which created the admin user with the
 	// configured credentials, and no Blueprint ran after it that could change them.
 	let credentialsJustInstalled = false;

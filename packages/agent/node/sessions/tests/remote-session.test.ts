@@ -3,7 +3,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { readSessionMetadata } from '@studio/common/lib/session-metadata';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import {
 	createHydratedAiSession,
 	setSessionSiteAgent,
@@ -92,34 +91,6 @@ describe( 'createHydratedAiSession with a remote site', () => {
 				( entry ) => entry.type === 'custom' && entry.customType === 'studio.site_agent'
 			)
 		).toHaveLength( 2 );
-	} );
-
-	it( 'hands a chat between Studio and site agents, latest choice first', async () => {
-		const site = { id: 'wpcom:42', name: 'Live', url: 'https://live.example' };
-		const summary = await createHydratedAiSession( root, { remoteSite: site } );
-		const current = async () =>
-			getSessionSiteAgent( ( await loadAiSession( root, summary.id ) ).entries, site.id );
-		expect( await current() ).toBeUndefined();
-		await setSessionSiteAgent( root, summary.id, { agentId: 'reviewer' } );
-		expect( await current() ).toMatchObject( { agentId: 'reviewer' } );
-		await setSessionSiteAgent( root, summary.id, { studio: true } );
-		expect( await current() ).toBeUndefined();
-		await setSessionSiteAgent( root, summary.id, { agentId: 'editor' } );
-		expect( await current() ).toMatchObject( { agentId: 'editor' } );
-	} );
-
-	it( 'reads an early WordPress.com selection without an agent as the site agent', () => {
-		const legacy = {
-			type: 'custom',
-			id: 'legacy',
-			parentId: null,
-			timestamp: '',
-			customType: 'studio.site_agent',
-			data: { siteId: 'wpcom:42' },
-		} as unknown as SessionEntry;
-		expect( getSessionSiteAgent( [ legacy ], 'wpcom:42' ) ).toMatchObject( {
-			agentId: 'site-agent',
-		} );
 	} );
 
 	it( 'switches the site agent model from the next turn', async () => {

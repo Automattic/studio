@@ -49,6 +49,15 @@ const final = ( state: string, text?: string ) => ( {
 	result: { kind: 'status-update', taskId, status: status( state, text ), final: true },
 } );
 
+const edited = ( state: string, text: string ) => ( {
+	result: {
+		kind: 'status-update',
+		taskId,
+		status: { state, message: { messageId: 'msg-1', parts: [ textPart( text ) ] } },
+		final: false,
+	},
+} );
+
 const previousReply: AssistantMessage = {
 	role: 'assistant',
 	content: [ { type: 'text', text: 'Previous reply' } ],
@@ -105,52 +114,6 @@ it( 'continues the same context on the newly selected agent endpoint', async () 
 	}
 } );
 
-it( 'catches a site agent up on the turns Studio answered since its last reply', async () => {
-	const fetchSpy = vi
-		.spyOn( globalThis, 'fetch' )
-		.mockImplementation(
-			async () => new Response( `data: ${ JSON.stringify( final( 'completed', 'Done' ) ) }\n\n` )
-		);
-	const user = ( content: string, timestamp: number ): UserMessage => ( {
-		role: 'user',
-		content,
-		timestamp,
-	} );
-	const studioReply: AssistantMessage = {
-		...previousReply,
-		content: [ { type: 'text', text: 'Studio fixed the menu.' } ],
-		api: 'anthropic-messages',
-		provider: 'anthropic',
-		model: 'claude',
-	};
-	try {
-		const connection = createA2AConnection( {
-			endpoint: 'https://example.test/a2a',
-			contextId: 'studio-chat-1',
-			agentId: 'editor',
-		} );
-		const messages = [
-			user( 'Write a draft', 0 ),
-			{ ...previousReply, agent: 'editor' } as AssistantMessage,
-			user( 'Fix the menu', 3 ),
-			studioReply,
-			user( 'Does the draft still fit?', 5 ),
-		];
-		const stream = connection.stream!( connection.model, normalizeContext( { messages } ) );
-		expect( ( await stream.result() ).stopReason ).toBe( 'stop' );
-		const { params } = JSON.parse( String( fetchSpy.mock.calls[ 0 ][ 1 ]?.body ) );
-		expect( params.message.parts ).toEqual( [
-			textPart( 'Fix the menu' ),
-			textPart(
-				'<agent-reply from="Studio" note="Another agent\'s reply in this chat, relayed by the Studio app. The user did not write it.">\nStudio fixed the menu.\n</agent-reply>'
-			),
-			textPart( 'Does the draft still fit?' ),
-		] );
-	} finally {
-		fetchSpy.mockRestore();
-	}
-} );
-
 describe( 'createA2AConnection', () => {
 	it( 'sends the prompt followed by turn context, when present', async () => {
 		const prompt = {
@@ -198,6 +161,15 @@ describe( 'createA2AConnection', () => {
 			],
 			text: 'Hello 世界!',
 			deltas: [ 'Draft', 'Hello ', '世界!' ],
+		},
+		{
+			name: 'replaces a status message the agent edits, as agents-api sends it',
+			frames: [
+				edited( 'working', '> hello there' ),
+				edited( 'working', 'hello there' ),
+				{ result: { ...edited( 'completed', 'hello there' ).result, final: true } },
+			],
+			text: 'hello there',
 		},
 		{
 			name: 'shows a completed status message',

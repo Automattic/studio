@@ -41,7 +41,7 @@ import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
 import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
-import type { SessionAgentSelection } from '@studio/agent/protocol/sessions/types';
+import type { SiteAgentSelection } from '@studio/agent/protocol/sessions/types';
 import { isLiveSiteId, useSiteExists, useWorkspaceSites } from '@/data/queries/use-live-sites';
 import {
 	SESSIONS_QUERY_KEY,
@@ -192,7 +192,7 @@ function SessionViewContent( {
 			: undefined;
 	const siteAgent = sessionId ? recordedSiteAgent : resolveDraftSiteAgent( agents, draft );
 	const { mutate: switchSiteAgent, isPending: switchingSiteAgent } = useMutation( {
-		mutationFn: async ( selection: SessionAgentSelection ) => {
+		mutationFn: async ( selection: SiteAgentSelection ) => {
 			if ( ! sessionId ) return;
 			await connector.setSessionSiteAgent( sessionId, selection );
 			await queryClient.invalidateQueries( { queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ] } );
@@ -879,11 +879,13 @@ function SessionViewContent( {
 						environment={ effectiveEnvironment }
 						siteAgents={ agents }
 						siteAgent={ siteAgent }
+						offerStudioAgent={ ! sessionId || ! siteAgent }
 						onAgentChange={
-							sessionId && data && agents?.length
+							// A chat with a site agent can move to another of the site's agents.
+							sessionId && data && siteAgent
 								? ( selection ) => {
-										if ( selection?.agentId !== siteAgent?.agentId ) {
-											switchSiteAgent( selection ?? { studio: true } );
+										if ( selection && selection.agentId !== siteAgent.agentId ) {
+											switchSiteAgent( selection );
 										}
 								  }
 								: ! sessionId && ! draft.sessionId

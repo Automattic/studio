@@ -535,43 +535,6 @@ describe( 'pi runtime', () => {
 		);
 	} );
 
-	it.each( [
-		{
-			model: 'Studio’s',
-			stream: undefined,
-			seen: /^<agent-reply from="extra-chill-bot".*\nMARIGOLD\n/,
-		},
-		{ model: 'an agent’s', stream: vi.fn(), seen: /^MARIGOLD$/ },
-	] )( 'shows $model model which agent wrote a site agent’s reply', async ( { stream, seen } ) => {
-		const ai = await connect( 'fast' );
-		await agent.runTurn( {
-			prompt: 'hi',
-			ai: { ...ai, stream },
-			session: newSession(),
-			onEvent: () => {},
-		} ).result;
-
-		const reply = {
-			role: 'assistant',
-			agent: 'extra-chill-bot',
-			provider: 'a2a',
-			content: [ { type: 'text', text: 'MARIGOLD' } ],
-			timestamp: 1,
-		};
-		const { extensions } = mocks.createdSessions[ 0 ].options.resourceLoader!.getExtensions();
-		let messages: unknown[] = [ reply ];
-		for ( const handler of extensions.flatMap(
-			( { handlers } ) => handlers.get( 'context' ) ?? []
-		) ) {
-			( { messages } = ( await handler( { type: 'context', messages }, {} ) ) as {
-				messages: unknown[];
-			} );
-		}
-		const [ message ] = messages as { content: string | { text: string }[] }[];
-		const text = typeof message.content === 'string' ? message.content : message.content[ 0 ].text;
-		expect( text ).toMatch( seen );
-	} );
-
 	it( 'offers generate_images only when the host has an image generator', async () => {
 		const toolNames = ( index: number ) =>
 			( ( mocks.createdSessions[ index ].options.customTools ?? [] ) as { name: string }[] ).map(

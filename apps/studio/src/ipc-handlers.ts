@@ -228,7 +228,7 @@ import type {
 	AiSessionSummary,
 	LoadedAiSession,
 	RemoteSessionSite,
-	SessionAgentSelection,
+	SiteAgentSelection,
 } from '@studio/agent/protocol/sessions/types';
 import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
 
@@ -483,7 +483,7 @@ export async function setAiSessionModel(
 export async function setAiSessionSiteAgent(
 	_event: IpcMainInvokeEvent,
 	sessionId: string,
-	selection: SessionAgentSelection
+	selection: SiteAgentSelection
 ): Promise< void > {
 	await setSessionSiteAgent( getSessionsDirectory(), sessionId, selection );
 }

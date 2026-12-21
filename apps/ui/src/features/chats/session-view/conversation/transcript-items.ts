@@ -69,7 +69,6 @@ type RenderItem =
 			text: string;
 			messageText: string;
 			agent?: string;
-			studioReplyStart?: boolean;
 			copyText?: string;
 			streaming?: boolean;
 	  }
@@ -181,9 +180,7 @@ function collectAssistantMessageItems(
 					text,
 					messageText: fullMessageText,
 					...( block === textBlocks[ 0 ] &&
-						( message.provider === 'a2a'
-							? { agent: message.agent || 'site-agent' }
-							: { studioReplyStart: true } ) ),
+						message.provider === 'a2a' && { agent: message.agent || 'site-agent' } ),
 					copyText: block === lastTextBlock ? fullMessageText : undefined,
 					streaming: streaming || undefined,
 				} );

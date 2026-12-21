@@ -52,12 +52,15 @@ export function resolveBatchedAnswerForQuestion(
 
 const ANSWER_SEPARATOR = ' → ';
 
-// The message that answers several questions at once: one "question → answer" line each.
+// Indent continuation lines so they cannot be mistaken for the next question.
 export function formatQuestionAnswers(
 	answers: Array< { question: string; answer: string } >
 ): string {
 	return answers
-		.map( ( { question, answer } ) => `${ question }${ ANSWER_SEPARATOR }${ answer }` )
+		.map(
+			( { question, answer } ) =>
+				`${ question }${ ANSWER_SEPARATOR }${ answer.replace( /\n/g, '\n  ' ) }`
+		)
 		.join( '\n' );
 }
 
@@ -66,12 +69,14 @@ export function parseQuestionAnswers(
 	questions: string[]
 ): Record< string, string > {
 	const answers: Record< string, string > = {};
-	for ( const line of text.split( '\n' ) ) {
+	for ( const line of text.split( /\n(?! {2})/ ) ) {
 		const question = questions.find( ( candidate ) =>
 			line.startsWith( candidate + ANSWER_SEPARATOR )
 		);
 		if ( question && ! ( question in answers ) ) {
-			answers[ question ] = line.slice( question.length + ANSWER_SEPARATOR.length );
+			answers[ question ] = line
+				.slice( question.length + ANSWER_SEPARATOR.length )
+				.replace( /\n {2}/g, '\n' );
 		}
 	}
 	return answers;

@@ -71,11 +71,7 @@ export function SiteHeaderActions( { site }: { site: SiteDetails } ) {
 	const inset = useInlineEndControlsInset();
 	const live = isLiveSiteId( site.id );
 	return (
-		<div
-			className={ styles.root }
-			style={ { paddingInlineEnd: `calc( var( --band-inset ) + ${ inset }px )` } }
-			data-site-header-actions
-		>
+		<div className={ styles.root } style={ { paddingInlineEnd: inset } } data-site-header-actions>
 			<div ref={ attachActions } className={ styles.actions }>
 				<div data-site-header-delivery className={ styles.delivery }>
 					<span data-site-header-publish className={ styles.publish }>

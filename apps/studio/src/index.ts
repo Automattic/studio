@@ -16,7 +16,7 @@ import fs from 'fs';
 import path from 'path';
 import * as Sentry from '@sentry/electron/main';
 import { moveAiSessionsToStudioDir } from '@studio/agent/node/sessions/root-migration';
-import { PROTOCOL_PREFIX, SENTRY_DSN } from '@studio/common/constants';
+import { PANEL_SPLIT_MIN_WIDTH, PROTOCOL_PREFIX, SENTRY_DSN } from '@studio/common/constants';
 import { getCurrentUserId } from '@studio/common/lib/auth-token';
 import { ConfigTooNewError, getConfigPath, readConfig } from '@studio/common/lib/config/store';
 import { refreshAgentPlugins } from '@studio/common/lib/connect-agent-app';
@@ -88,6 +88,14 @@ import type { QuitSitesBehavior } from '@studio/common/lib/user-settings/prefere
 import packageJson from '../package.json';
 
 const STOP_ALL_SERVERS_ON_QUIT_TIMEOUT_MS = process.env.E2E ? 20_000 : 6_000;
+
+function previewLinkLabel( contents: WebContents ) {
+	const host = contents.hostWebContents;
+	const owner = host && ! host.isDestroyed() && BrowserWindow.fromWebContents( host );
+	return owner && owner.getContentBounds().width / host.getZoomFactor() < PANEL_SPLIT_MIN_WIDTH
+		? __( 'Open link' )
+		: __( 'Open link in new tab' );
+}
 
 function isOtherSiteThanPreview( contents: WebContents, url: string ) {
 	const currentUrl = parseWebUrl( contents.getURL() );
@@ -178,7 +186,7 @@ function handleSitePreviewPopups( contents: WebContents ) {
 								click: () => void shell.openExternal( url ).catch( () => undefined ),
 						  }
 						: {
-								label: __( 'Open link in new tab' ),
+								label: previewLinkLabel( contents ),
 								click: () => sendPreviewAction( { action: 'open-link', url } ),
 						  },
 					{ label: __( 'Copy link' ), click: () => clipboard.writeText( url ) }

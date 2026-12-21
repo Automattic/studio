@@ -130,11 +130,13 @@ describe( 'site settings', () => {
 		connector.startSite.mockRejectedValueOnce(
 			new PortConflictError( 'Port is in use', {
 				port: site.port,
+				holder: { pid: 4321, name: 'Another WordPress Studio site', isStudioSite: true },
 				canChangeSitePort: true,
 				suggestedPort: 9010,
 			} )
 		);
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Start Example' } ) );
+		expect( await screen.findByText( 'Another site is using port 8881' ) ).toBeVisible();
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Change port…' } ) );
 		const port = await screen.findByRole( 'textbox', { name: 'Port' } );
 		await waitFor( () => expect( port ).toHaveFocus() );

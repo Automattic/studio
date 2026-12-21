@@ -1,7 +1,7 @@
 import { useRouter, type RouterHistory } from '@tanstack/react-router';
 import { useSyncExternalStore } from 'react';
 import { useSessions } from '@/data/queries/use-sessions';
-import { useSites } from '@/data/queries/use-sites';
+import { useWorkspaceSites } from '@/data/queries/use-live-sites';
 
 type Location = RouterHistory[ 'location' ];
 
@@ -57,7 +57,7 @@ export function useWorkspaceHistory() {
 		histories.set( history, store );
 	}
 	const { location, entries } = useSyncExternalStore( store.subscribe, store.getSnapshot );
-	const { data: sites } = useSites();
+	const sites = useWorkspaceSites();
 	const { data: sessions } = useSessions();
 	const index = location.state.__TSR_index;
 

@@ -139,6 +139,7 @@ function mockElectron() {
 			},
 			BrowserWindow: Object.assign( vi.fn(), {
 				getAllWindows: vi.fn().mockReturnValue( [] ),
+				fromWebContents: vi.fn().mockReturnValue( { getContentBounds: () => ( { width: 960 } ) } ),
 				getFocusedWindow: vi.fn().mockReturnValue( null ),
 			} ),
 			ipcMain: {
@@ -433,7 +434,11 @@ describe( 'App initialization', () => {
 				copyImageAt: vi.fn(),
 				inspectElement: vi.fn(),
 				navigationHistory: { canGoBack: () => true, canGoForward: () => false },
-				hostWebContents: { isDestroyed: () => false, send: vi.fn() },
+				hostWebContents: {
+					isDestroyed: () => false,
+					send: vi.fn(),
+					getZoomFactor: () => 1,
+				},
 				getType: () => contentsType,
 				getURL: () => 'http://localhost:8881/wp-admin/post.php?post=1&action=edit',
 				on: vi.fn(),
@@ -590,20 +595,28 @@ describe( 'App initialization', () => {
 			}
 		);
 
-		it( 'offers a Studio tab for a same-site link in the guest context menu', async () => {
-			const { contents } = await capturePopupHandling( 'webview' );
-			const { Menu } = await import( 'electron' );
-			const url = 'http://localhost:8881/hello-world/';
-			findListener( contents.on, 'context-menu' )?.( {}, { linkURL: url } );
-			const [ item ] = vi.mocked( Menu.buildFromTemplate ).mock.lastCall![ 0 ];
-			expect( item.label ).toBe( 'Open link in new tab' );
-			item.click?.( item as Electron.MenuItem, undefined, {} as Electron.KeyboardEvent );
-			expect( contents.hostWebContents.send ).toHaveBeenCalledWith( 'preview-action', {
-				action: 'open-link',
-				guestId: 7,
-				url,
-			} );
-		} );
+		it.each( [
+			[ 1, 'Open link in new tab' ],
+			[ 1.5, 'Open link' ],
+			[ 2, 'Open link' ],
+		] as const )(
+			'uses the workspace width for same-site links at zoom %s',
+			async ( zoom, label ) => {
+				const { contents } = await capturePopupHandling( 'webview' );
+				const { Menu } = await import( 'electron' );
+				const url = 'http://localhost:8881/hello-world/';
+				contents.hostWebContents.getZoomFactor = () => zoom;
+				findListener( contents.on, 'context-menu' )?.( {}, { linkURL: url } );
+				const [ item ] = vi.mocked( Menu.buildFromTemplate ).mock.lastCall![ 0 ];
+				expect( item.label ).toBe( label );
+				item.click?.( item as Electron.MenuItem, undefined, {} as Electron.KeyboardEvent );
+				expect( contents.hostWebContents.send ).toHaveBeenCalledWith( 'preview-action', {
+					action: 'open-link',
+					guestId: 7,
+					url,
+				} );
+			}
+		);
 
 		it.each( [ 'http://localhost:8881/hello-world/', 'https://wordpress.org/' ] )(
 			'offers to copy %s from the guest context menu',

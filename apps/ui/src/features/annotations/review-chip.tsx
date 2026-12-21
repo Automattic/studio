@@ -155,7 +155,7 @@ export function AnnotationReviewChip( {
 									<AnnotationInlineThumbnails images={ note.images } />
 									<SidebarMenuLabel>{ note.comment || __( 'Image annotation' ) }</SidebarMenuLabel>
 								</SidebarMenuButton>
-								<SidebarMenuActions>
+								<SidebarMenuActions data-control-size="sm">
 									<IconButton
 										destructive="always"
 										icon={ <TrashIcon /> }

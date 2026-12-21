@@ -90,6 +90,21 @@ it( 'keeps the reply link as the only reference when an annotation is also a rep
 } );
 
 describe( 'Conversation copy buttons', () => {
+	it.each( [ '529 {"error":{"message":"Connection lost."}}', 'studio_code_ai_disabled' ] )(
+		'copies the displayed error without exposing the raw response or a reply action (%s)',
+		async ( message ) => {
+			const { connector } = renderConversation(
+				loadedSession( [ turnClosedEntry( 'error', message ) ] ),
+				{ onReply: vi.fn() }
+			);
+			const alert = screen.getByRole( 'alert' );
+			expect( alert ).not.toHaveTextContent( message );
+			expect( screen.queryByRole( 'button', { name: 'Reply' } ) ).not.toBeInTheDocument();
+			fireEvent.click( screen.getByRole( 'button', { name: 'Copy message' } ) );
+			await waitFor( () => expect( connector.copyText ).toHaveBeenCalledWith( alert.textContent ) );
+		}
+	);
+
 	it( 'copies each message from each speaker, including every part of an assistant reply', async () => {
 		const { connector } = renderConversation(
 			loadedSession( [
@@ -143,7 +158,8 @@ it( 'groups all agent content between consecutive user messages', () => {
 	] );
 	expect( groups[ 0 ] ).toHaveTextContent( 'Keep the colors.' );
 	expect( groups[ 0 ] ).toHaveTextContent( 'Keep the layout too.' );
-	expect( groups[ 1 ] ).toContainElement( screen.getByRole( 'group', { name: 'Which color?' } ) );
+	expect( groups[ 1 ] ).toContainElement( screen.getByRole( 'term' ) );
+	expect( screen.getByRole( 'term' ) ).toHaveTextContent( 'Which color?' );
 	expect( groups[ 1 ] ).toHaveTextContent( 'Keeping blue.' );
 	expect( groups[ 1 ] ).toHaveTextContent( 'The layout is unchanged.' );
 	expect( groups[ 2 ] ).toHaveTextContent( 'Thank you.' );
@@ -532,7 +548,7 @@ it( 'keeps the chosen answer visible between work sections after completion', as
 	fireEvent.click( header );
 	const before = screen.getByText( 'Checking the palette.' );
 	const after = screen.getByText( 'I’ll use blue.' );
-	const card = question.closest( 'fieldset' )!.parentElement!;
+	const card = question.closest( 'dl' )!.parentElement!;
 	expect( card ).toHaveAttribute( 'data-joined-above' );
 	expect( card ).toHaveAttribute( 'data-joined-below' );
 	expect( before.closest( '[data-message-id]' ) ).toHaveAttribute( 'data-joined-below' );
@@ -554,7 +570,7 @@ it( 'keeps the chosen answer visible between work sections after completion', as
 	expect( screen.getByText( 'Blue', { exact: true } ) ).toBeVisible();
 } );
 
-it( 'joins consecutive question cards with the reply through streaming and completion', () => {
+it( 'joins the answer summary with the reply through streaming and completion', () => {
 	const entries = [
 		promptEntry( 'Ask me two questions' ),
 		agentQuestionEntry( 'Which color?', [ 'Blue', 'Green' ], 'color', 'Blue' ),
@@ -566,11 +582,13 @@ it( 'joins consecutive question cards with the reply through streaming and compl
 		startedAt: Date.now(),
 	} );
 	const expectQuestionGroup = () => {
-		const firstCard = screen.getByRole( 'group', { name: 'Which color?' } ).parentElement!;
-		const card = screen.getByRole( 'group', { name: 'Which season?' } ).parentElement!;
+		const card = screen.getByText( 'Which color?' ).closest( 'dl' )!.parentElement!;
+		expect( card ).toContainElement( screen.getByText( 'Which season?' ) );
+		expect( screen.getByText( 'Which season?' ).closest( '[data-message-id]' ) ).toHaveAttribute(
+			'data-message-id',
+			'season'
+		);
 		const reply = screen.getByText( 'Blue skies in spring.' );
-		expect( firstCard ).toHaveAttribute( 'data-joined-below' );
-		expect( card ).toHaveAttribute( 'data-joined-above' );
 		expect( card ).toHaveAttribute( 'data-joined-below' );
 		expect( reply.closest( '[data-message-id]' ) ).toHaveAttribute( 'data-joined-above' );
 		expect( card.closest( '[data-turn-activity]' ) ).toContainElement( reply );

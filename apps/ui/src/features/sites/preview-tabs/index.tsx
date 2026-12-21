@@ -204,7 +204,10 @@ export function PreviewTabs( {
 			if ( isLastTab ) {
 				document.querySelector< HTMLElement >( '[data-workspace-layout="chat"]' )?.focus();
 			} else {
-				list.current?.querySelector< HTMLElement >( '[data-active]' )?.focus();
+				const selected = list.current?.querySelector< HTMLElement >( '[data-active]' );
+				selected?.focus();
+				// The tab strip disappears when only one tab remains.
+				if ( document.activeElement !== selected ) newTabButton.current?.focus();
 			}
 		} );
 	};
@@ -224,7 +227,11 @@ export function PreviewTabs( {
 		/>
 	);
 	return (
-		<div className={ styles.root } data-preview-tabs>
+		<div
+			className={ styles.root }
+			data-preview-tabs
+			data-multiple={ workspace.tabs.length > 1 || undefined }
+		>
 			<Tabs
 				value={ workspace.selectedId }
 				onValueChange={ ( value ) => {

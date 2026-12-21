@@ -252,6 +252,55 @@ const ssh = { id: 'ssh', sites: { list: async () => [] } } as unknown as Paramet
 	typeof listAccountSites
 >[ 0 ];
 
+it( 'marks only pending preview IDs, even when the preview points to a live site', async () => {
+	const provider = {
+		id: 'wpcom',
+		sites: {
+			list: async () => [
+				{ ...listedSite, id: 1 },
+				{ ...listedSite, id: 2 },
+			],
+			previews: { list: async () => [ { id: 2, liveSiteId: 1 } ] },
+		},
+	} as unknown as typeof ssh;
+	expect( ( await listAccountSites( provider ) ).map( ( site ) => site.preview && true ) ).toEqual(
+		[ undefined, true ]
+	);
+} );
+
+it( 'falls back to this account’s unexpired previews when the preview list fails', async () => {
+	await updateConfig( ( config ) => {
+		const snapshot = {
+			userId: 7,
+			localSiteId: 'local-a',
+			atomicSiteId: 1,
+			date: Date.now(),
+			url: 'example.com',
+		};
+		config.snapshots.push(
+			snapshot,
+			{ ...snapshot, atomicSiteId: 2, userId: 8 },
+			{ ...snapshot, atomicSiteId: 3, expiresAt: 1 }
+		);
+	} );
+	const provider = {
+		id: 'wpcom',
+		sites: {
+			list: async () => [ 1, 2, 3 ].map( ( id ) => ( { ...listedSite, id } ) ),
+			previews: {
+				list: async () => {
+					throw new Error( 'offline' );
+				},
+			},
+		},
+	} as unknown as typeof ssh;
+	expect(
+		( await listAccountSites( provider ) )
+			.filter( ( site ) => site.preview )
+			.map( ( site ) => site.id )
+	).toEqual( [ 1 ] );
+} );
+
 it( 'keeps the full account picker and scopes sidebar choices to each signed-in user', async () => {
 	const wpcom = {
 		id: 'wpcom',

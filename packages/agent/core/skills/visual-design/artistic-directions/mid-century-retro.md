@@ -1,6 +1,7 @@
 ---
 title: "Mid-century retro"
 description: "The optimism of the 1950s and 60s at full strength: saturated teal, tomato red, and avocado as whole section fields, white for breathing room, one dark walnut section, a geometric sans in wide uppercase, a diagonal stripe band in the three colors as the signature motif, atomic starbursts and boomerangs in strong color, and rich warm photography. Like a diner sign or an airline poster, not a faded postcard."
+ground: "light"
 ---
 Palette: white `#ffffff`, teal `#1f7a75`, tomato `#d63a2f`, avocado `#76862b`, walnut `#2e1f15`; each section takes one of teal, tomato, avocado, or walnut as its full background with white text, and white is reserved for one or two text sections — the page is mostly saturated color, never mostly white.
 Type: a geometric sans (Josefin Sans, League Spartan, or Jost) for headlines at `clamp(2.5rem, 6.5vw, 5.5rem)`, weight 700, uppercase with `letter-spacing: 0.06em` for section titles and mixed case for the hero; one script face (Pacifico, Kaushan Script, or Yellowtail) for the tagline only, never inside a heading or for body; body in a humanist sans (Work Sans or Karla) at 1rem/1.6; oversized numerals for prices and hours.

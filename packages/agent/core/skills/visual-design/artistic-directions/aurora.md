@@ -1,6 +1,7 @@
 ---
 title: "Aurora"
 description: "Modern and light: a white ground with one large soft mesh gradient — two or three hues blurred together — glowing behind the hero and once more near the end, a contemporary grotesk in tight lowercase, thin gray rules, pill buttons, and product imagery floating on the glow. The light counterpart of Liquid glass, without the glass. For apps, startups, agencies, and anything that wants to feel new."
+ground: "light"
 ---
 Palette: white `#ffffff`, ink `#0f1222` for text, gray `#6b7080` for secondary text and `#e8eaf0` for rules; two or three gradient hues at full saturation — sky `#4f8cff`, mint `#3ddc97`, and coral `#ff6f61`, or a two-hue pair — used only inside the gradient and on the primary button, never as a flat fill.
 Type: a contemporary grotesk (Instrument Sans, Onest, or Plus Jakarta Sans) at 600 for headlines at `clamp(2.5rem, 7vw, 6rem)` with `letter-spacing: -0.04em` and `line-height: 1`, lowercase; body at 1.0625rem/1.6.

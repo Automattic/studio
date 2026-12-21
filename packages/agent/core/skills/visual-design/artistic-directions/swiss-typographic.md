@@ -1,6 +1,7 @@
 ---
 title: "Swiss typographic"
 description: "The page is set like a 1960s Swiss poster: a white ground, black text, one signal red, and nothing decorative. Hierarchy comes from size and position alone — headlines at poster scale, small text in tight flush-left blocks — and everything snaps to a visible modular grid with hairline rules."
+ground: "light"
 ---
 Palette: paper white `#ffffff`, ink `#111111`, one signal red `#e2231a`; no tints, no gradients, no second accent.
 Type: one neutral grotesk (Archivo, Schibsted Grotesk, or another Helvetica-class face) for everything; headlines at `clamp(3rem, 9vw, 9rem)` with `letter-spacing: -0.03em` and `line-height: 0.95`; body at 1rem/1.5 in narrow flush-left columns; no italics, no serifs.

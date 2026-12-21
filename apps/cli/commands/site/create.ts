@@ -74,7 +74,12 @@ import { assertSiteCapacity } from 'cli/lib/site-capacity';
 import { getPreferredSiteLanguage } from 'cli/lib/site-language';
 import { generateSiteName } from 'cli/lib/site-name';
 import { getDefaultSitePath } from 'cli/lib/site-paths';
-import { logSiteDetails, openSiteInBrowser, setupCustomDomain } from 'cli/lib/site-utils';
+import {
+	logSiteDetails,
+	openSiteInBrowser,
+	setupCustomDomain,
+	shouldOpenSiteInBrowser,
+} from 'cli/lib/site-utils';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import {
 	completeSourceImport,
@@ -450,7 +455,7 @@ export async function runCommand(
 				if ( ! options.skipLogDetails ) {
 					logSiteDetails( siteDetails );
 				}
-				if ( ! options.skipBrowser ) {
+				if ( shouldOpenSiteInBrowser( options.skipBrowser ) ) {
 					await openSiteInBrowser( siteDetails );
 				}
 			} catch ( error ) {

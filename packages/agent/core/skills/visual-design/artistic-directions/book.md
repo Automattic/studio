@@ -1,6 +1,7 @@
 ---
 title: "Book"
 description: "The site is set like a well-made book: a plain white page, one text serif at a comfortable reading size, a measure of about sixty-five characters, real italics and small caps, a drop cap opening each section, and a wide outer margin that holds dates and marginal notes. The body text is the design; nothing competes with it."
+ground: "light"
 ---
 Palette: page `#ffffff`, ink `#1f1c18`, one rubrication accent (deep red `#8e1b2c`) for drop caps, links, and marginal notes; no other color.
 Type: one text serif built for long reading (Literata, Newsreader, Source Serif, or EB Garamond) at 1.125–1.25rem with `line-height: 1.6` and `max-width: 65ch`; headlines in the same face at 2–3rem, never poster scale; running heads and dates in small caps (`font-variant-caps: small-caps; letter-spacing: 0.06em`), emphasis in true italics, old-style numerals (`font-variant-numeric: oldstyle-nums`); a drop cap on the first paragraph of each section via `::first-letter` (`float: left; font-size: 3.4em; line-height: 0.8`).

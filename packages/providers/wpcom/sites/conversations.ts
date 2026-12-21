@@ -1,5 +1,6 @@
 import { getA2AConversation, listA2AConversations } from '../../a2a';
 import {
+	abilityMethod,
 	listMembers,
 	memberAbilityPath,
 	updateMember,
@@ -22,16 +23,16 @@ type SiteAuth = Parameters< typeof siteAgentEndpoint >[ 0 ];
 // The Abilities REST API through the WordPress.com proxy, as the signed-in user.
 function abilityRequest( { token, blogId }: SiteAuth, signal?: AbortSignal ): AbilityRequest {
 	return async ( ability, input ) => {
-		const read = ability === 'agents/list-members';
+		const method = abilityMethod( ability );
 		const response = await fetch(
 			`https://public-api.wordpress.com/wp/v2/sites/${ blogId }${ memberAbilityPath(
 				ability,
 				input
 			) }`,
 			{
-				method: read ? 'GET' : 'POST',
+				method,
 				headers: { Authorization: `Bearer ${ token }`, 'Content-Type': 'application/json' },
-				body: read ? undefined : JSON.stringify( { input } ),
+				body: method === 'POST' ? JSON.stringify( { input } ) : undefined,
 				redirect: 'error',
 				signal,
 			}

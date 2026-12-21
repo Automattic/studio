@@ -7,6 +7,7 @@ import {
 	listSiteConversationMembers,
 	listSiteConversations,
 	updateSiteConversationMember,
+	writeSiteRuntimeReply,
 } from '../../browser';
 
 const auth = { token: 'test-token', blogId: 123 };
@@ -59,6 +60,38 @@ it( 'claims runtime turns through the authenticated WordPress REST proxy', async
 	} );
 	expect( JSON.parse( String( init?.body ) ) ).toEqual( {
 		input: { runtime_id: 'user-1-studio-me', wait_seconds: 25 },
+	} );
+} );
+
+it( 'finishes the run with DELETE, as the Abilities REST API requires for set-chat-run-status', async () => {
+	const request = vi.fn< typeof fetch >().mockResolvedValue( Response.json( {} ) );
+	vi.stubGlobal( 'fetch', request );
+	await writeSiteRuntimeReply(
+		auth,
+		{
+			claimId: 7,
+			leaseToken: 'lease',
+			attempts: 1,
+			message: 'hi',
+			conversationId: 'session-1',
+			runId: 'run-1',
+			claimToken: 'claim-token',
+			workspace: { workspace_type: 'site', workspace_id: '1' },
+			history: [],
+		},
+		{ content: 'Two sites.', status: 'completed' }
+	);
+	const [ [ appendUrl, append ], [ statusUrl, status ] ] = request.mock.calls;
+	expect( appendUrl ).toContain( '/agents/append-chat-run-messages/run' );
+	expect( append?.method ).toBe( 'POST' );
+	expect( status ).toMatchObject( { method: 'DELETE', body: undefined } );
+	const query = new URL( String( statusUrl ) ).searchParams;
+	expect( Object.fromEntries( query ) ).toEqual( {
+		'input[run_id]': 'run-1',
+		'input[claim_token]': 'claim-token',
+		'input[workspace][workspace_type]': 'site',
+		'input[workspace][workspace_id]': '1',
+		'input[status]': 'completed',
 	} );
 } );
 

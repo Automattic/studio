@@ -7,6 +7,9 @@ import { createA2AConnection, readAgentCard } from '..';
 import type { AssistantMessage, UserMessage } from '@earendil-works/pi-ai';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
+const clientContext =
+	'https://github.com/Automattic/agents-api/blob/main/docs/external-clients.md#a2a-client-context-v1';
+
 async function withServer(
 	handle: ( request: IncomingMessage, response: ServerResponse ) => void | Promise< void >,
 	test: ( origin: string ) => Promise< void >
@@ -144,7 +147,12 @@ describe( 'createA2AConnection', () => {
 			error: 'Agent unavailable',
 		},
 	] )( '$name', async ( { frames, polls = [], text, error, deltas } ) => {
-		const requests: { accept?: string; authorization?: string; body: unknown }[] = [];
+		const requests: {
+			accept?: string;
+			authorization?: string;
+			extensions?: string;
+			body: unknown;
+		}[] = [];
 		await withServer(
 			async ( request, response ) => {
 				let raw = '';
@@ -154,6 +162,7 @@ describe( 'createA2AConnection', () => {
 				requests.push( {
 					accept: request.headers.accept,
 					authorization: request.headers.authorization,
+					extensions: request.headers[ 'a2a-extensions' ] as string | undefined,
 					body,
 				} );
 				if ( body.method === 'message/stream' ) {
@@ -214,6 +223,7 @@ describe( 'createA2AConnection', () => {
 			{
 				accept: 'text/event-stream',
 				authorization: headers.Authorization,
+				extensions: clientContext,
 				body: {
 					jsonrpc: '2.0',
 					id: expect.any( String ),
@@ -228,6 +238,10 @@ describe( 'createA2AConnection', () => {
 								textPart( 'Look at this' ),
 								{ kind: 'file', file: { mimeType: 'image/png', bytes: 'AQID' } },
 							],
+							extensions: [ clientContext ],
+							metadata: {
+								[ clientContext ]: { client: { name: 'studio', label: 'WordPress Studio' } },
+							},
 						},
 						metadata: { model: 'chosen-model' },
 					},
@@ -236,6 +250,7 @@ describe( 'createA2AConnection', () => {
 			...polls.map( () => ( {
 				accept: 'application/json',
 				authorization: headers.Authorization,
+				extensions: clientContext,
 				body: {
 					jsonrpc: '2.0',
 					id: expect.any( String ),

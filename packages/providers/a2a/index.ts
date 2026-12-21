@@ -154,6 +154,12 @@ type ConnectionOptions = { contextId: string; model?: string } & (
 
 const PROVIDER = 'a2a';
 
+// Agents API's A2A client context extension: tells the site's agent which app the user is
+// writing from, so it can say where it's replying.
+const CLIENT_CONTEXT_EXTENSION =
+	'https://github.com/Automattic/agents-api/blob/main/docs/external-clients.md#a2a-client-context-v1';
+const CLIENT = { name: 'studio', label: 'WordPress Studio' };
+
 export function createA2AConnection( connection: ConnectionOptions ): AiConnection {
 	return {
 		piProvider: PROVIDER,
@@ -252,6 +258,7 @@ async function runTurn(
 		const send = () => {
 			const headers = requestHeaders( requestAuth, accept );
 			headers.set( 'Content-Type', 'application/json' );
+			headers.set( 'A2A-Extensions', CLIENT_CONTEXT_EXTENSION );
 			return fetch( endpoint.endpoint, {
 				method: 'POST',
 				headers,
@@ -329,6 +336,8 @@ async function runTurn(
 				messageId: crypto.randomUUID(),
 				contextId: connection.contextId,
 				parts: messageParts( context ),
+				extensions: [ CLIENT_CONTEXT_EXTENSION ],
+				metadata: { [ CLIENT_CONTEXT_EXTENSION ]: { client: CLIENT } },
 			},
 			...( connection.model && { metadata: { model: connection.model } } ),
 		},

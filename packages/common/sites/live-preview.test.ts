@@ -26,7 +26,7 @@ function makeSite( installed?: string ) {
 }
 
 const header = ( version: string ) =>
-	`<?php\n/**\n * Plugin Name: WordPress Studio preview\n * Version: ${ version }\n */`;
+	`<?php\n/**\n * Plugin Name: WordPress Studio\n * Version: ${ version }\n */`;
 
 describe( 'previewSignInUrl', () => {
 	it.each( [

@@ -78,6 +78,8 @@ A live site's preview signs in the same way in every app, and once signed in off
 - **Studio Cloud and `studio ui`** frame the site, so the sign-in names the app's origin, and a hidden frame loads the address: the browser keeps the partitioned cookies for frames of the site in that app.
 - **The Desktop app** shows the site in a webview, a page of its own rather than a third-party frame. The sign-in names the site's own origin, and a hidden webview in the preview's session (`persist:site-preview`) loads the address, so the cookies, partitioned by the site itself, reach the preview's webview.
 
+Only sites the user chose to work on live have a preview, so only they get the plugin. The site picker in the add-site dialog says so under its search, above the sites: working on a site live adds the WordPress Studio plugin so the preview shows it signed in.
+
 ## Phase 2: WordPress.org and the connect screen
 
 Released on WordPress.org, the plugin is installed by the user from wp-admin before WordPress Studio knows the site. It needs a screen to start from:

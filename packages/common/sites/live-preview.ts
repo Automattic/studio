@@ -6,7 +6,7 @@ const PLUGIN_FOLDER = 'studio-live-preview';
 const PREVIEW_PLUGIN = `${ PLUGIN_FOLDER }/studio-live-preview.php`;
 
 // The oldest copy of the plugin whose bridge this app can drive. A site may have a newer one.
-export const MIN_PLUGIN_VERSION = '1.2.0';
+export const MIN_PLUGIN_VERSION = '1.2.1';
 
 export const pluginVersion = ( source: string ) =>
 	/^[\s*]*Version:\s*(\S+)/m.exec( source )?.[ 1 ] ?? '0';

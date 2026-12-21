@@ -292,7 +292,7 @@ test.describe( 'Site settings', () => {
 	} );
 
 	test( 'change PHP version', async () => {
-		const newPhpVersion = ALLOWED_PHP_VERSIONS.find( ( v ) => v !== DEFAULT_PHP_VERSION ) || '8.2';
+		const newPhpVersion = ALLOWED_PHP_VERSIONS.find( ( v ) => v !== DEFAULT_PHP_VERSION ) || '8.3';
 
 		const settings = new SiteSettings( session.mainWindow );
 		await settings.open( siteName );

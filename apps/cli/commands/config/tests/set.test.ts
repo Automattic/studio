@@ -167,7 +167,7 @@ describe( 'CLI: studio config set', () => {
 			const { withSiteOperation } = await import( 'cli/lib/site-operations' );
 
 			await expect( runCommand( testSitePath, { php: '8.1' } ) ).rejects.toThrow(
-				'PHP 8.1 is not supported. Supported versions: 8.5, 8.4, 8.3, 8.2.'
+				'PHP 8.1 is not supported. Supported versions: 8.5, 8.4, 8.3.'
 			);
 
 			expect( withSiteOperation ).not.toHaveBeenCalled();
@@ -333,9 +333,9 @@ describe( 'CLI: studio config set', () => {
 
 	describe( 'PHP version changes', () => {
 		it( 'should update PHP version', async () => {
-			await runCommand( testSitePath, { php: '8.2' } );
+			await runCommand( testSitePath, { php: '8.3' } );
 
-			expect( savedSite().phpVersion ).toBe( '8.2' );
+			expect( savedSite().phpVersion ).toBe( '8.3' );
 			expect( stopWordPressServer ).not.toHaveBeenCalled();
 			expect( startWordPressServer ).not.toHaveBeenCalled();
 		} );
@@ -343,7 +343,7 @@ describe( 'CLI: studio config set', () => {
 		it( 'should restart running site when PHP version changes', async () => {
 			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
 
-			await runCommand( testSitePath, { php: '8.2' } );
+			await runCommand( testSitePath, { php: '8.3' } );
 
 			expect( stopWordPressServer ).toHaveBeenCalledWith( 'site-1' );
 			expect( startWordPressServer ).toHaveBeenCalled();
@@ -486,7 +486,7 @@ describe( 'CLI: studio config set', () => {
 
 			await runCommand( testSitePath, {
 				domain: 'new.local',
-				php: '8.2',
+				php: '8.3',
 			} );
 
 			// Should stop once and start once
@@ -588,7 +588,7 @@ describe( 'CLI: studio config set', () => {
 			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
 			vi.mocked( startWordPressServer ).mockRejectedValueOnce( new Error( 'Port unavailable' ) );
 
-			await expect( runCommand( testSitePath, { php: '8.2' } ) ).rejects.toThrow(
+			await expect( runCommand( testSitePath, { php: '8.3' } ) ).rejects.toThrow(
 				'Port unavailable'
 			);
 

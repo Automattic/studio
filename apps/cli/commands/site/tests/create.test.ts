@@ -501,7 +501,7 @@ describe( 'CLI: studio create', () => {
 					...defaultTestOptions,
 					phpVersion: '8.1' as SupportedPHPVersion,
 				} )
-			).rejects.toThrow( 'PHP 8.1 is not supported. Supported versions: 8.5, 8.4, 8.3, 8.2.' );
+			).rejects.toThrow( 'PHP 8.1 is not supported. Supported versions: 8.5, 8.4, 8.3.' );
 
 			expect( storedConfig.sites ).toEqual( [] );
 		} );

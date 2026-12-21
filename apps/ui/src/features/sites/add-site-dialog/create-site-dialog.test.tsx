@@ -1032,7 +1032,7 @@ describe( 'Add site flow', () => {
 			blueprint: {
 				...portfolio,
 				blueprint: {
-					preferredVersions: { php: '8.2', wp: '6.8' },
+					preferredVersions: { php: '8.3', wp: '6.8' },
 					steps: [ { step: 'setSiteOptions', options: { blogname: 'Recipe name' } } ],
 				},
 			},
@@ -1047,7 +1047,7 @@ describe( 'Add site flow', () => {
 				expect.objectContaining( {
 					name: 'Recipe name',
 					path: '/sites/Recipe name',
-					phpVersion: '8.2',
+					phpVersion: '8.3',
 					wpVersion: '6.8',
 				} )
 			)

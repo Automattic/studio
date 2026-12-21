@@ -205,7 +205,7 @@ describe( 'CreateSiteForm suggestions', () => {
 			initialValues: {
 				name: 'First Blueprint',
 				path: '/sites/first-blueprint',
-				phpVersion: '8.2',
+				phpVersion: '8.3',
 				wpVersion: '6.7',
 				customDomain: 'first.local',
 				enableHttps: true,
@@ -815,14 +815,14 @@ describe( 'CreateSiteForm fields', () => {
 		);
 		await user.click( siteName() );
 		expect( control ).toHaveAttribute( 'aria-expanded', 'true' );
-		await chooseOption( 'PHP version', '8.2' );
+		await chooseOption( 'PHP version', '8.3' );
 		fireEvent.click( control );
 		expect( control ).toHaveAttribute( 'aria-expanded', 'false' );
 		await waitFor( () =>
 			expect( screen.queryByRole( 'combobox', { name: 'PHP version' } ) ).not.toBeInTheDocument()
 		);
 		fireEvent.click( control );
-		expect( screen.getByRole( 'combobox', { name: 'PHP version' } ) ).toHaveTextContent( '8.2' );
+		expect( screen.getByRole( 'combobox', { name: 'PHP version' } ) ).toHaveTextContent( '8.3' );
 	} );
 
 	it( 'offers file access choices without a PHP runtime choice', async () => {

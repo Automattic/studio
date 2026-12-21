@@ -569,7 +569,7 @@ describe( 'site settings', () => {
 		setup( { section: 'php', sites: [ { ...site, phpVersion: '7.4' } ] } );
 		const version = await screen.findByRole( 'combobox', { name: 'PHP version' } );
 		expect( version ).toHaveTextContent( '7.4' );
-		expect( version ).toHaveAccessibleDescription( 'This site will use PHP 8.2.' );
+		expect( version ).toHaveAccessibleDescription( 'This site will use PHP 8.3.' );
 	} );
 
 	it( 'pins the installed version when automatic updates are turned off', async () => {

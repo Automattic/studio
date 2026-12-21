@@ -1,5 +1,6 @@
 import {
 	AI_PROVIDER_IDS,
+	findAiModel,
 	getAiModels,
 	getConnectMethod,
 	getProvider,
@@ -25,6 +26,20 @@ export function useAiSettings() {
 		// Read each launch: a saved copy may come from a build with other providers.
 		meta: { persist: false },
 	} );
+}
+
+export function modelSupportsImages(
+	settings: AiSettings | undefined,
+	provider: ProviderId,
+	model: string
+) {
+	const account = settings?.accounts[ provider ];
+	// Before sign-in the account's model is still unknown.
+	if ( ! account?.connected ) return;
+	return (
+		getAiModels( provider, account ).find( ( { id } ) => id === model ) ??
+		findAiModel( model )?.model
+	)?.supportsImages;
 }
 
 // Whether a provider that serves AI models is connected.
@@ -68,12 +83,11 @@ export function useSetAiProvider() {
 }
 
 // The catalog a connected provider's models are picked from (`Provider.ai.catalog`).
-export function useProviderCatalog( provider: ProviderId, { enabled = true } = {} ) {
+export function useProviderCatalog( provider: ProviderId ) {
 	const connector = useConnector();
 	return useQuery( {
 		queryKey: [ ...AI_SETTINGS_QUERY_KEY, provider, 'catalog' ],
 		queryFn: () => connector.listProviderModels( provider ),
-		enabled,
 		staleTime: 10 * 60 * 1000,
 		meta: { persist: false },
 	} );

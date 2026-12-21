@@ -26,6 +26,7 @@ export { toComposerSendAttachments };
 export type { ComposerAttachment, ComposerSendAttachments };
 
 export type PendingAttachment = {
+	source: File | string;
 	id: number;
 	kind: 'file' | 'image';
 	label?: string;
@@ -60,14 +61,17 @@ export function useComposerAttachments(
 	const [ completion, setCompletion ] = useState< 'ready' | 'cancelled' | null >( null );
 	const nextAttachmentId = useRef( 0 );
 	const [ failures, setFailures ] = useState<
-		{ id: number; source: File | string; reason: string }[]
+		{ id: number; reason: string; kind: PendingAttachment[ 'kind' ] }[]
 	>( [] );
 	const order = useRef( new Map< string, number >() );
 
-	const [ error, setErrorMessage ] = useState< string | null >( null );
+	const [ error, setErrorMessage ] = useState< {
+		message: string;
+		kind?: PendingAttachment[ 'kind' ];
+	} | null >( null );
 	const setError = useCallback(
-		( message: string | null ) => {
-			setErrorMessage( message );
+		( message: string | null, kind?: PendingAttachment[ 'kind' ] ) => {
+			setErrorMessage( message ? { message, kind } : null );
 			if ( message ) onError?.();
 		},
 		[ onError ]
@@ -158,18 +162,15 @@ export function useComposerAttachments(
 	);
 
 	const attach = useCallback(
-		async (
-			sources: ( File | string )[],
-			reserved: ComposerAttachment[] = [],
-			retryId?: number
-		) => {
+		async ( sources: ( File | string )[], reserved: ComposerAttachment[] = [] ) => {
 			if ( ! sources.length ) return;
 			const queue = sources.map( ( source ) => {
-				const id = retryId ?? nextAttachmentId.current++;
+				const id = nextAttachmentId.current++;
 				const controller = new AbortController();
 				const finish = () =>
 					setPendingAttachments( ( pending ) => pending.filter( ( item ) => item.id !== id ) );
 				const item: PendingAttachment = {
+					source,
 					id,
 					kind:
 						typeof source === 'string' || isStudioChatImageMimeType( source.type )
@@ -211,14 +212,15 @@ export function useComposerAttachments(
 							toast.error( failure, { id: 'composer-attachment-limit' } );
 							continue;
 						}
-						if ( retainFailures ) {
+						if ( retainFailures && failure !== messages.imageTooLarge ) {
 							setFailures( ( current ) => [
 								...current,
-								{ id: item.id, source, reason: failure },
+								{ id: item.id, reason: failure, kind: item.kind },
 							] );
+							continue;
 						}
 						errors.add( failure );
-						setError( [ ...errors ].join( ' ' ) );
+						setError( [ ...errors ].join( ' ' ), item.kind );
 					} else {
 						setCompletion( 'ready' );
 					}
@@ -260,23 +262,20 @@ export function useComposerAttachments(
 		return '';
 	};
 
+	const failure = failures[ 0 ];
+	const dismissError = () => {
+		if ( failure ) {
+			setFailures( ( current ) => current.filter( ( f ) => f.id !== failure.id ) );
+		} else {
+			setError( null );
+		}
+	};
+
 	return {
-		failedAttachments: failures.map( ( { source, id } ) => {
-			const remove = () => {
-				setError( null );
-				setFailures( ( current ) => current.filter( ( f ) => f.id !== id ) );
-			};
-			return {
-				id,
-				name: typeof source === 'string' ? __( 'Image' ) : source.name,
-				remove,
-				retry: () => {
-					remove();
-					void attach( [ source ], [], id );
-				},
-			};
-		} ),
-		error: failures[ 0 ]?.reason ?? error,
+		error: failure?.reason ?? error?.message ?? null,
+		errorKind: failure?.kind ?? error?.kind,
+		dismissError,
+		hasFailedAttachment: !! failure,
 		setError,
 		attachments,
 		addFiles,

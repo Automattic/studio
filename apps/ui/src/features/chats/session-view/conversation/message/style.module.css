@@ -1,16 +1,16 @@
-.userTurn,
-.assistantTurn {
-	--message-body-width: min( 85cqw, 32rem );
+.userTurn {
+	--message-body-width: min( var( --chat-bubble-width, 82% ), 32rem );
 
 	container-type: inline-size;
-}
-
-.userTurn {
 	position: relative;
 	display: flex;
 	flex-direction: column;
 	align-items: flex-end;
 	row-gap: var( --space-1 );
+}
+
+.userTurn[data-gallery-only] + .userTurn[data-gallery-only] {
+	margin-block-start: var( --chat-section-gap );
 }
 
 .userMessageRow {
@@ -27,16 +27,6 @@
 	font-size: var( --text-xs );
 }
 
-.annotationElementTag {
-	composes: truncate from '@studio/ds/theme/recipes.module.css';
-	min-width: 0;
-}
-
-.annotationElementText {
-	composes: truncate from '@studio/ds/theme/recipes.module.css';
-	color: var( --muted-foreground );
-}
-
 .messageActions {
 	display: flex;
 	width: fit-content;
@@ -46,8 +36,7 @@
 	pointer-events: none;
 }
 
-.assistantTurn[data-actions-visible] > .messageActions,
-.assistantTurn > .messageActions:has( [aria-haspopup='menu'][aria-expanded='true'] ),
+.messageActions:has( [aria-haspopup='menu'][aria-expanded='true'] ),
 .userTurn:is( :hover, :focus-within ) .messageActions,
 .assistantTurn:is( :hover, :focus-within ) > .messageActions {
 	opacity: 1;
@@ -61,30 +50,19 @@
 	}
 }
 
-.userText,
-.assistantText {
-	line-height: var( --leading-normal );
-}
-
 .userText {
-	composes: filled from '../bubble.module.css';
-
+	composes: text from '../bubble.module.css';
 	max-width: var( --message-body-width );
 }
 
 .userText[data-side='user'] {
 	--surface: var( --accent );
+	letter-spacing: -0.007em;
 	color: var( --accent-foreground );
 }
 
 .userTextBody {
 	white-space: pre-wrap;
-}
-
-.assistantText {
-	composes: filled from '../bubble.module.css';
-
-	max-width: 88cqw;
 }
 
 .userAttachments {
@@ -98,11 +76,8 @@
 
 .userImageAttachment {
 	max-width: 100%;
-	width: 144px;
 }
-.userImageAttachment:has( > [data-multiple] ) {
-	width: 240px;
-}
+
 .userAttachment {
 	max-width: min( 100%, 80cqw, 240px );
 }
@@ -115,7 +90,12 @@
 	position: relative;
 	display: flex;
 	align-items: center;
-	gap: var( --chat-section-gap, var( --space-2 ) );
+	gap: var( --space-2 );
+}
+
+.assistantText {
+	composes: text from '../bubble.module.css';
+	width: fit-content;
 }
 
 .referenceChip {
@@ -124,11 +104,45 @@
 	max-width: var( --message-body-width );
 }
 
+.referenceChip[data-image-reply] {
+	border: none;
+	margin-inline-end: var( --space-1 );
+}
+
+.referenceChip[data-image-reply]:has( .referenceText ) {
+	height: var( --space-5 );
+}
+
+.replyPreview {
+	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
+	position: relative;
+	flex: none;
+	width: var( --control-size );
+	aspect-ratio: 1;
+	overflow: hidden;
+	border-radius: var( --radius-sm );
+	background: var( --muted );
+}
+
+.replyPreview img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.referenceChip[data-image-reply] > a {
+	padding-inline: 0;
+}
+.referenceChip[data-image-reply]:hover .referenceText {
+	text-decoration: underline;
+}
+
 .referenceChip + .userMessageRow > .userAttachments > .userAttachment:first-child {
 	border-start-end-radius: var( --radius-lg );
 }
 
-.replyExcerptText {
+.referenceText {
 	composes: truncate from '@studio/ds/theme/recipes.module.css';
 	color: var( --muted-foreground );
 	min-width: 0;
@@ -139,9 +153,13 @@
 	outline: none;
 }
 
-.userTurn:is( [data-highlighted], :focus-visible ) .userText,
-.userTurn:is( [data-highlighted], :focus-visible ):not( :has( .userText ) ),
 .assistantTurn:is( [data-highlighted], :focus-visible ) > .assistantText {
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: var( --space-1 );
+}
+
+.userTurn:is( [data-highlighted], :focus-visible ) .userText,
+.userTurn:is( [data-highlighted], :focus-visible ):not( :has( .userText ) ) {
 	outline: var( --focus-width ) solid var( --ring );
 	outline-offset: var( --space-0_5 );
 }
@@ -155,34 +173,7 @@
 	border-radius: var( --radius-md );
 }
 
-.referenceChip:dir( rtl ) .replyIcon,
 .userTurn:dir( ltr ) .messageActions .replyIcon,
 .assistantTurn:dir( rtl ) .messageActions .replyIcon {
 	scale: -1 1;
-}
-
-@container transcript (width < 28rem) {
-	.messageActions {
-		--icon-inset: calc( ( var( --control-size-sm ) - var( --space-4 ) ) / 2 );
-
-		margin-inline: calc( var( --space-message-inline ) - var( --icon-inset ) );
-	}
-
-	.assistantTurn,
-	.userMessageRow {
-		flex-direction: column;
-		gap: var( --space-1 );
-	}
-
-	.assistantTurn {
-		align-items: flex-start;
-	}
-
-	.assistantText {
-		max-width: 100%;
-	}
-
-	.userMessageRow {
-		align-items: flex-end;
-	}
 }

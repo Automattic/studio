@@ -1,3 +1,4 @@
+import { gallerySubmission, pendingGalleryEdit } from './conversation/image-gallery/versions';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { findAiModel } from '@studio/providers';
@@ -13,17 +14,29 @@ import { canUsePaidAiModels } from '@studio/common/lib/studio-assistant-quota';
 import { Button, IconButton, Spinner, VisuallyHidden } from '@studio/ds';
 import { getRemoteEditNotice, getSiteType, siteIcons } from '@/data/site-environment';
 import { ArrowDownIcon } from '@studio/ds/icons';
-import { getMotionDuration } from '@studio/ds/theme';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import {
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+	useSyncExternalStore,
+	type ReactNode,
+} from 'react';
 import { toComposerSendAttachments } from '@/data/use-composer-attachments';
 import { useConnectLiveSite } from '@/data/live-site-connection';
 import { useAgentRun } from '@/data/agent-runs/use-agent-run';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
-import { hasConnectedProvider, useAiSettings } from '@/data/queries/use-ai-settings';
+import {
+	hasConnectedProvider,
+	modelSupportsImages,
+	useAiSettings,
+} from '@/data/queries/use-ai-settings';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
@@ -47,7 +60,6 @@ import {
 } from '@/data/queries/use-sites';
 import { pinnedModelEffort, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
-import { useSiteSelectionTime } from '@/data/use-open-site';
 import { SessionUIProvider, useOptionalSessionPreviewUI } from '@/data/use-session-ui';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import {
@@ -71,12 +83,14 @@ import {
 	type ComposerHandle,
 } from '@/features/composer';
 import { getSiteDisplayName } from '@/data/site-display-name';
-import { PreviewParticles, StoppedSitePreview } from '@/features/sites';
+import { StoppedSitePreview } from '@/features/sites';
 import type { QueuedPrompt } from '@/data/agent-runs/store';
 import { pendingPreviewChat } from '../pending-preview-chat';
-import { Conversation, SendingPrompt } from './conversation';
+import { Conversation, PendingTurn } from './conversation';
 import { QueuedPrompts } from './queued-prompts';
+import { EmptyChatBackground } from './empty-chat-background';
 import { getQueuedPromptDraft, updateQueuedPromptDraft } from './queued-prompts/edit-prompt';
+import { useGalleryComposer } from './conversation/image-gallery/composer-context';
 import { SessionFrame } from './session-frame';
 import { SessionHeader } from './session-header';
 import styles from './style.module.css';
@@ -137,7 +151,6 @@ function SessionViewContent( {
 			void navigate( { to: '/leave', search: true } );
 		}
 	}, [ navigate, sessionId, siteExists ] );
-	const sendDraft = useSendSiteDraft( ownerSite );
 	const effectiveEnvironment = isLiveSiteId( ownerSite?.id ) ? 'live' : 'local';
 	const agents = effectiveEnvironment === 'live' ? ownerSite?.agents : undefined;
 	const recordedSiteAgent =
@@ -147,10 +160,10 @@ function SessionViewContent( {
 	const siteAgent = sessionId ? recordedSiteAgent : resolveDraftSiteAgent( agents, draft );
 	const canChooseAgent = ! sessionId && ! draft.sessionId;
 	const changeSiteModel =
-		sessionId && siteAgent && connector.setSessionSiteAgentModel
+		sessionId && siteAgent
 			? async ( model: string ) => {
 					try {
-						await connector.setSessionSiteAgentModel?.( sessionId, model );
+						await connector.setSessionSiteAgentModel( sessionId, model );
 						await queryClient.invalidateQueries( {
 							queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ],
 						} );
@@ -170,11 +183,12 @@ function SessionViewContent( {
 		pendingAnswers,
 		queuedPrompts,
 		sendingPrompt,
-		sendWhileWaitingForAnswer,
+		sendingAnswers,
+		questionRequestId,
 		sendMessage: sendSessionMessage,
 		interrupt,
 		answerQuestion,
-		clearQuestionAnswer,
+		answerQuestions,
 		removeQueuedPrompt,
 		queuePauseReason,
 		steeringAvailable,
@@ -221,12 +235,17 @@ function SessionViewContent( {
 	const currentModel = draftModel || defaultModel;
 	const { data: preferences } = useUserPreferences();
 	const pinnedThinking = pinnedModelEffort( preferences, sessionProvider, currentModel );
-	const sendMessage = useCallback(
-		( prompt: string, options?: Parameters< typeof sendSessionMessage >[ 1 ] ) =>
-			sessionId
-				? sendSessionMessage( prompt, options )
-				: sendDraft( prompt, options, sessionProvider, currentModel, pinnedThinking ),
-		[ sessionId, sendSessionMessage, sendDraft, sessionProvider, currentModel, pinnedThinking ]
+	const previewRequest = useSyncExternalStore(
+		pendingPreviewChat.subscribe,
+		pendingPreviewChat.getSnapshot
+	);
+	const incoming = ! sessionId && previewRequest?.siteId === siteId ? previewRequest : null;
+	const isEmpty = useMemo(
+		() =>
+			! ( data?.entries ?? [] ).some(
+				( entry ) => entry.type === 'custom' && entry.customType === 'studio.user_prompt'
+			),
+		[ data?.entries ]
 	);
 	const startOfferedChat = useStartSiteChat( sessionProvider, currentModel, pinnedThinking );
 	const pendingQuestionTexts = useMemo(
@@ -252,6 +271,16 @@ function SessionViewContent( {
 					item.id !== sendingPrompt?.id && ( ! pendingSteers.length || ! item.pendingDelivery )
 		  )
 		: queuedPrompts;
+	const showEmpty =
+		isEmpty && ! visibleQueuedPrompts.length && ! sendingPrompt && ! firstSend && ! incoming;
+	const sendDraft = useSendSiteDraft( ownerSite );
+	const sendMessage = useCallback(
+		( prompt: string, options?: Parameters< typeof sendSessionMessage >[ 1 ] ) =>
+			sessionId
+				? sendSessionMessage( prompt, options )
+				: sendDraft( prompt, options, sessionProvider, currentModel, pinnedThinking ),
+		[ sessionId, sendSessionMessage, sendDraft, sessionProvider, currentModel, pinnedThinking ]
+	);
 	const [ editingFirstId, setEditingFirstId ] = useState< string >();
 	const retryFirst = ( item: QueuedPrompt, resume = false ) => {
 		if ( ! firstSend && ! editingFirstId )
@@ -271,26 +300,21 @@ function SessionViewContent( {
 			: ! composerBusy && queuedPrompts.length && queuePauseReason
 			? { label: retrying ? __( 'Retry queue' ) : __( 'Resume queue' ), onClick: resumeQueue }
 			: undefined;
-	// Which question the user chose to answer in their own words. Derived, so a
-	// stale prompt can't outlive the batch it belongs to.
-	const [ armedFreeFormQuestion, setArmedFreeFormQuestion ] = useState< string | null >( null );
-	const freeFormQuestion =
-		armedFreeFormQuestion && pendingQuestionTexts.has( armedFreeFormQuestion )
-			? armedFreeFormQuestion
-			: null;
-	const isEmpty = useMemo(
-		() =>
-			! ( data?.entries ?? [] ).some(
-				( entry ) => entry.type === 'custom' && entry.customType === 'studio.user_prompt'
-			),
-		[ data?.entries ]
-	);
 	// The scroller only exists in the loaded frame, which can mount well after
 	// the session data arrives (a cold start serves the session from the
 	// persisted cache while the quota check is still pending). Keeping the node
 	// in state lets the scroll effects re-run when it appears; a ref can't.
 	const [ scrollNode, setScrollNode ] = useState< HTMLDivElement | null >( null );
 	const composerRef = useRef< ComposerHandle >( null );
+	const canSendImages =
+		!! siteAgent || modelSupportsImages( aiSettings, sessionProvider, currentModel ) !== false;
+	const { dock, target: gallery } = useGalleryComposer( canSendImages );
+
+	const galleryPhoto = siteAgent ? undefined : gallery?.image;
+	const editingPhoto =
+		galleryPhoto?.entryId &&
+		hasActiveRun &&
+		pendingGalleryEdit( data?.entries ) === galleryPhoto.entryId;
 	const { openMessage, revealMessage } = useMessageNavigation( {
 		messageId,
 		sessionId,
@@ -311,65 +335,29 @@ function SessionViewContent( {
 		() =>
 			watchComposerTextQuote( ( text, reply ) => {
 				if ( reply ) {
-					if ( reply.sessionId !== sessionId || ! connector.capabilities.messageReplies ) return;
-					setArmedFreeFormQuestion( null );
+					if ( reply.sessionId !== sessionId ) return;
 					composerRef.current?.setReply( reply );
 					return;
 				}
 				composerRef.current?.appendDraft( formatComposerTextQuote( text ) );
 			} ),
-		[ sessionId, connector ]
-	);
-	const chooseFreeFormAnswer = useCallback(
-		( question: string ) => {
-			// Retract any option already picked for this question: the typed reply
-			// replaces it, and leaving it in place would dispatch the stale pick.
-			clearQuestionAnswer( question );
-			setArmedFreeFormQuestion( question );
-			composerRef.current?.focus();
-		},
-		[ clearQuestionAnswer ]
-	);
-	// Picking a listed option supersedes an armed free-form reply for that same
-	// question. Answering a *different* one leaves the arming alone, and
-	// arming again after picking still works, so a pick stays changeable.
-	const answerQuestionFromOption = useCallback(
-		( question: string, label: string ) => {
-			setArmedFreeFormQuestion( ( armed ) => ( armed === question ? null : armed ) );
-			answerQuestion( question, label );
-		},
-		[ answerQuestion ]
-	);
-	// The visible question follows the batch's navigation independently of
-	// whether the composer is armed for a free-form answer.
-	const [ shownQuestion, setShownQuestion ] = useState< string | null >( null );
-	const targetQuestion =
-		( shownQuestion && pendingQuestionTexts.has( shownQuestion ) ? shownQuestion : null ) ??
-		pendingQuestions.find( ( q ) => typeof pendingAnswers[ q.question ] !== 'string' )?.question ??
-		null;
-	const answerTargetQuestion = useCallback(
-		( answer: string ) => {
-			if ( ! targetQuestion ) {
-				return;
-			}
-			setArmedFreeFormQuestion( null );
-			answerQuestion( targetQuestion, answer );
-			const index = pendingQuestions.findIndex( ( q ) => q.question === targetQuestion );
-			setShownQuestion( pendingQuestions[ index + 1 ]?.question ?? null );
-		},
-		[ answerQuestion, targetQuestion, pendingQuestions ]
+		[ sessionId ]
 	);
 	const scrollContent = useMemo(
 		() => [ data, sendingPrompt, firstSend, queuedPrompts ],
 		[ data, sendingPrompt, firstSend, queuedPrompts ]
 	);
-	const { isScrolledAway, scrollToLatest, prepareSend } = useAnchoredScroll( {
+	const {
+		isScrolledAway,
+		scrollToLatest: scrollToEnd,
+		prepareSend,
+	} = useAnchoredScroll( {
 		scrollNode,
 		sessionId: draftKey,
 		content: scrollContent,
 		paused: waitingForAnswer,
 	} );
-	useSessionCommands( sessionId );
+	useSessionCommands( sessionId, ownerSite?.id );
 	const canTogglePreview = !! ownerSite && effectiveEnvironment === 'local';
 	const annotationSiteId = canTogglePreview ? ownerSite.id : undefined;
 
@@ -422,8 +410,7 @@ function SessionViewContent( {
 	const siteLoading =
 		! isSiteStopping && ( isSiteStarting || ( !! ownerSite && revealingSiteId === ownerSite.id ) );
 	const showStoppedPreview =
-		!! ownerSite && ( ! ownerSite.running || isSiteStopping ) && ! isSiteStarting;
-	const selectionTime = useSiteSelectionTime( ownerSite?.id );
+		! panelVisible && !! ownerSite && ( ! ownerSite.running || isSiteStopping ) && ! isSiteStarting;
 	const isSiteBusy = useIsSiteBusy( ownerSite );
 	const canAutoStart = !! ownerSite && effectiveEnvironment === 'local';
 	const { mutate: setThinking } = useSetSessionThinking( sessionId ?? '' );
@@ -432,7 +419,6 @@ function SessionViewContent( {
 		: draft.thinking ?? pinnedThinking;
 	const sendWithAutoStart = useCallback(
 		( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
-			setArmedFreeFormQuestion( null );
 			if (
 				canAutoStart &&
 				preferences?.autoStartSiteOnChat &&
@@ -444,9 +430,20 @@ function SessionViewContent( {
 			}
 			const id = crypto.randomUUID();
 			prepareSend( id );
-			return sendMessage( prompt, { ...attachments, turnId: id } );
+			const payload =
+				galleryPhoto && attachments ? gallerySubmission( attachments, galleryPhoto ) : attachments;
+			return sendMessage( prompt, { ...payload, turnId: id } );
 		},
-		[ canAutoStart, isSiteBusy, ownerSite, preferences, sendMessage, startSite, prepareSend ]
+		[
+			canAutoStart,
+			isSiteBusy,
+			ownerSite,
+			preferences,
+			sendMessage,
+			startSite,
+			prepareSend,
+			galleryPhoto,
+		]
 	);
 	const composerPlaceholder = ownerSite
 		? sprintf(
@@ -457,30 +454,28 @@ function SessionViewContent( {
 		  )
 		: undefined;
 
-	// The empty state fades out under the first prompt, then unmounts.
-	const showEmpty = ! firstSend && isEmpty && ! visibleQueuedPrompts.length;
 	const SiteIcon = siteIcons[ getSiteType( ownerSite?.liveRemote?.site ) ];
+	const [ dismissedNoticeKey, setDismissedNoticeKey ] = useState< string >();
 	const remoteEditNotice =
-		showEmpty && effectiveEnvironment === 'live'
+		showEmpty && dismissedNoticeKey !== draftKey && effectiveEnvironment === 'live'
 			? getRemoteEditNotice( ownerSite?.liveRemote?.site, connector.capabilities.localMachine )
 			: undefined;
-	const [ emptySessionId, setEmptySessionId ] = useState( showEmpty ? draftKey : null );
-	if ( showEmpty && emptySessionId !== draftKey ) {
-		setEmptySessionId( draftKey );
-	}
-	useEffect( () => {
-		if ( showEmpty || emptySessionId === null ) return;
-		const timeoutId = window.setTimeout(
-			() => setEmptySessionId( null ),
-			getMotionDuration( 'layout' )
-		);
-		return () => window.clearTimeout( timeoutId );
-	}, [ showEmpty, emptySessionId ] );
 	const isChatReady =
 		( !! data || ( ! sessionId && !! ownerSite ) ) &&
 		! isQuotaLoading &&
 		! notice &&
 		! isOutOfCredits;
+
+	function scrollToLatest() {
+		const decision = scrollNode?.querySelector< HTMLElement >( '[data-pending-decision]' );
+		if ( waitingForAnswer && decision ) {
+			decision.scrollIntoView( { block: 'center' } );
+			decision
+				.querySelector< HTMLElement >( 'fieldset[tabindex="-1"]' )
+				?.focus( { preventScroll: true } );
+		} else scrollToEnd();
+	}
+
 	useEffect( () => {
 		const request = pendingPreviewChat.getSnapshot();
 		if (
@@ -529,16 +524,20 @@ function SessionViewContent( {
 	] );
 	const sendingQuestionReplies = useRef( new Set< string >() );
 	const replyToMessage = useCallback(
-		( entryId: string, text: string ) => {
+		( entryId: string, text: string, imageId?: string ) => {
 			if ( ! sessionId ) return;
 			const selected = window.getSelection();
 			const host =
 				selected?.anchorNode?.parentElement?.closest< HTMLElement >( '[data-message-id]' );
 			const excerpt =
 				host?.dataset.messageId === entryId && host.contains( selected?.focusNode ?? null )
-					? selected?.toString().trim() || text
-					: text;
-			composerRef.current?.setReply( { sessionId, entryId, excerpt: excerpt.slice( 0, 4000 ) } );
+					? selected?.toString().trim()
+					: undefined;
+			composerRef.current?.setReply(
+				imageId && ! excerpt
+					? { sessionId, entryId: imageId, excerpt: __( 'Sent an image' ) }
+					: { sessionId, entryId, excerpt: ( excerpt || text ).slice( 0, 4000 ) }
+			);
 		},
 		[ sessionId ]
 	);
@@ -547,18 +546,45 @@ function SessionViewContent( {
 			if ( ! sessionId ) return;
 			const reply = { sessionId, entryId, excerpt: question.slice( 0, 4000 ) };
 			if ( action === 'draft' ) {
-				if ( answer ) setArmedFreeFormQuestion( null );
 				composerRef.current?.setReplyDraft( reply, answer );
 				return;
 			}
-			if ( ! answer || sendingQuestionReplies.current.has( entryId ) ) return;
-			sendingQuestionReplies.current.add( entryId );
+			if ( ! answer ) return;
+			const key = JSON.stringify( [ entryId, answer ] );
+			if ( sendingQuestionReplies.current.has( key ) ) return;
+			sendingQuestionReplies.current.add( key );
 			void sendWithAutoStart( answer, { reply } )
 				.catch( () => undefined )
-				.finally( () => sendingQuestionReplies.current.delete( entryId ) );
+				.finally( () => sendingQuestionReplies.current.delete( key ) );
 		},
 		[ sendWithAutoStart, sessionId ]
 	);
+
+	// Direct photo sends leave the website batch and composer draft intact.
+	useEffect( () => {
+		const scope = gallery?.scope;
+		const image = gallery?.image;
+		if ( ! scope || ! image || ! sessionId ) return;
+		return subscribeAnnotationSend( scope, ( { noteIds } ) => {
+			const note = getSiteAnnotations( scope ).notes.find(
+				( item ) => noteIds?.includes( item.id )
+			);
+			if ( ! note || ! hasAnnotationContent( note ) ) return;
+			try {
+				const { prompt, options } = annotationSubmission( '', [], [ note ], image );
+				const reply = image.entryId
+					? { sessionId, entryId: image.entryId, excerpt: __( 'Sent an image' ) }
+					: undefined;
+				return sendWithAutoStart( prompt, { ...options, reply } )
+					.then( () => removeAnnotations( scope, [ note.id ] ) )
+					.catch( () => undefined );
+			} catch ( error ) {
+				toast.error( __( 'Couldn’t send the annotations' ), {
+					description: getErrorMessage( error ),
+				} );
+			}
+		} );
+	}, [ gallery, sessionId, sendWithAutoStart ] );
 
 	// Notes sent from the preview land in the composer, then go out with its
 	// draft, or alone when they were sent directly. Direct sends join the queue
@@ -587,24 +613,6 @@ function SessionViewContent( {
 		} );
 	}, [ annotationSiteId, composerBusy, isChatReady, sendMessage ] );
 
-	// Fade the composer and prompts in only right after the entitlement check
-	// resolves; ordinary session loads and switches render instantly. The
-	// render-time latch has the class on from the first post-resolve frame;
-	// the timeout retires it so later remounts don't animate.
-	const [ sawQuotaLoading, setSawQuotaLoading ] = useState( false );
-	if ( isQuotaLoading && ! sawQuotaLoading ) {
-		setSawQuotaLoading( true );
-	}
-	const fadeAfterQuotaCheck = sawQuotaLoading && ! isQuotaLoading;
-	useEffect( () => {
-		if ( ! fadeAfterQuotaCheck ) {
-			return;
-		}
-		// Outlives the 180ms fade so a mid-animation re-render can't strip it.
-		const id = setTimeout( () => setSawQuotaLoading( false ), 300 );
-		return () => clearTimeout( id );
-	}, [ fadeAfterQuotaCheck ] );
-
 	// The open session can vanish out from under this view — most commonly when
 	// its site is deleted, which removes the transcript from disk. Bounce to the
 	// root (the next available site); the skeleton below covers the redirect.
@@ -632,7 +640,7 @@ function SessionViewContent( {
 	if (
 		( sessionId && ( isLoading || notFound || ! data ) ) ||
 		( ! ownerSite && ! data ) ||
-		isQuotaLoading
+		( isQuotaLoading && ! incoming )
 	) {
 		// Match the loaded view's scroll area while the chat is loading.
 		return (
@@ -644,14 +652,63 @@ function SessionViewContent( {
 					</div>
 				}
 			>
-				<div className={ styles.emptyState } />
+				{ incoming ? (
+					<div data-chat-transcript className={ styles.startTranscript }>
+						<PendingTurn
+							prompt={ incoming.prompt }
+							{ ...toComposerSendAttachments( incoming.attachments ?? [] ) }
+						/>
+					</div>
+				) : (
+					<div className={ styles.emptyState } />
+				) }
 			</SessionFrame>
 		);
 	}
 
+	const galleryStatus = isInterrupting
+		? __( 'Stopping…' )
+		: waitingForAnswer
+		? __( 'Waiting for your answer' )
+		: isRunning || sendingPrompt
+		? editingPhoto
+			? __( 'Editing image…' )
+			: __( 'Working…' )
+		: null;
+	const activity = gallery ? (
+		<span className={ styles.scrollToLatestWrap } role="status">
+			{ galleryStatus && (
+				<span className={ styles.galleryActivity } data-gallery-activity>
+					{ ! waitingForAnswer && <Spinner aria-hidden="true" /> }
+					{ galleryStatus }
+				</span>
+			) }
+		</span>
+	) : (
+		<span className={ styles.scrollToLatestWrap }>
+			<IconButton
+				className={ styles.scrollToLatestButton }
+				icon={
+					<>
+						<Spinner aria-hidden="true" className={ styles.jumpSpinner } />
+						<ArrowDownIcon className={ styles.jumpArrow } />
+					</>
+				}
+				label={ waitingForAnswer ? __( 'Jump to pending decision' ) : __( 'Jump to latest' ) }
+				variant="neutral"
+				shape="round"
+				data-running={ isRunning || undefined }
+				data-visible={ isScrolledAway || undefined }
+				inert={ ! isScrolledAway }
+				onClick={ scrollToLatest }
+			/>
+		</span>
+	);
+
 	return (
 		<SessionFrame
 			session={ data?.summary }
+			galleryDock={ dock }
 			scrollRef={ setScrollNode }
 			rootRef={ setFrameNode }
 			header={
@@ -665,27 +722,11 @@ function SessionViewContent( {
 				)
 			}
 			composer={
-				<div
-					className={ clsx(
-						styles.column,
-						styles.composerColumn,
-						! showEmpty && fadeAfterQuotaCheck && styles.fadeInQuick
-					) }
-				>
-					<div className={ styles.scrollToLatestWrap }>
-						<IconButton
-							className={ styles.scrollToLatestButton }
-							icon={ isRunning ? <Spinner aria-hidden="true" /> : <ArrowDownIcon /> }
-							label={ __( 'Jump to latest' ) }
-							variant="outline"
-							shape="round"
-							data-visible={ isScrolledAway || undefined }
-							inert={ ! isScrolledAway }
-							onClick={ scrollToLatest }
-						/>
-					</div>
+				<div inert={ !! incoming } className={ clsx( styles.column, styles.composerColumn ) }>
+					{ gallery ? createPortal( activity, gallery.node ) : activity }
 					<Composer
 						ref={ composerRef }
+						contextImage={ gallery?.image }
 						confirmationCommand={ confirmationCommand }
 						savingConfirmations={ savingConfirmations }
 						resumeQueueAction={ resumeQueueAction }
@@ -700,7 +741,6 @@ function SessionViewContent( {
 											: removeQueuedPrompt
 									}
 									pauseReason={ failed?.length ? 'error' : queuePauseReason }
-									onResume={ resumeQueueAction?.onClick }
 									hasPendingDelivery={ queuedPrompts.some( ( item ) => item.pendingDelivery ) }
 									busy={ hasActiveRun || !! firstSend }
 									steeringAvailable={ steeringAvailable }
@@ -749,7 +789,6 @@ function SessionViewContent( {
 							) : undefined
 						}
 						busy={ composerBusy }
-						sendWhileWaitingForAnswer={ sendWhileWaitingForAnswer }
 						startingChat={ !! firstSend }
 						followUpBehavior={ preferences?.followUpBehavior }
 						steeringAvailable={ steeringAvailable }
@@ -757,11 +796,6 @@ function SessionViewContent( {
 						model={ currentModel }
 						onSend={ sendWithAutoStart }
 						onOpenReply={ openMessage }
-						onAnswer={
-							freeFormQuestion && freeFormQuestion === targetQuestion
-								? answerTargetQuestion
-								: undefined
-						}
 						onInterrupt={ interrupt }
 						sessionId={ sessionId }
 						draftKey={ draftKey }
@@ -805,7 +839,6 @@ function SessionViewContent( {
 						annotationDisabled={
 							! canTogglePreview || ! preview || ! connector.capabilities.annotatePreview
 						}
-						isSiteStarting={ isSiteStarting }
 						environment={ effectiveEnvironment }
 						siteAgents={ agents }
 						siteAgent={ siteAgent }
@@ -813,14 +846,15 @@ function SessionViewContent( {
 							canChooseAgent ? ( siteAgent ) => updateDraft( { siteAgent } ) : undefined
 						}
 						onSiteModelChange={ changeSiteModel }
-						dropTarget={ frameNode }
-						annotationSiteId={ annotationSiteId }
+						dropTarget={ gallery?.node ?? frameNode }
+						annotationSiteId={ gallery ? gallery.scope : annotationSiteId }
 						notice={ notice }
 						fallbackNotice={
 							remoteEditNotice
 								? {
-										icon: <SiteIcon width={ 16 } height={ 16 } aria-hidden="true" />,
+										icon: SiteIcon,
 										message: remoteEditNotice,
+										onDismiss: () => setDismissedNoticeKey( draftKey ),
 								  }
 								: undefined
 						}
@@ -828,25 +862,26 @@ function SessionViewContent( {
 				</div>
 			}
 			background={
-				emptySessionId === draftKey ? (
-					<div className={ styles.emptyState } data-hidden={ ! showEmpty || undefined }>
-						{ siteLoading && ! panelVisible ? (
-							<VisuallyHidden role="status">{ __( 'Loading site preview' ) }</VisuallyHidden>
-						) : null }
-						<PreviewParticles
-							showDots={ ! panelVisible }
-							active={ siteLoading && ! panelVisible }
-							showLogo={ siteLoading && ! panelVisible }
-							selectionTime={ ownerSite?.running ? undefined : selectionTime }
-						/>
-						{ showStoppedPreview ? <StoppedSitePreview site={ ownerSite } /> : null }
-					</div>
-				) : null
+				<EmptyChatBackground
+					key={ draftKey }
+					visible={ showEmpty }
+					loading={ siteLoading && ! panelVisible }
+				>
+					{ siteLoading && ! panelVisible && (
+						<VisuallyHidden role="status">{ __( 'Loading site preview' ) }</VisuallyHidden>
+					) }
+					{ showStoppedPreview ? <StoppedSitePreview site={ ownerSite } /> : null }
+				</EmptyChatBackground>
 			}
 		>
 			<div data-chat-transcript className={ clsx( styles.column, styles.conversationSpacing ) }>
-				{ firstSend && ! sessionId ? (
-					<SendingPrompt onOpenChat={ switchSession } sendingPrompt={ firstSend } />
+				{ incoming ? (
+					<PendingTurn
+						prompt={ incoming.prompt }
+						{ ...toComposerSendAttachments( incoming.attachments ?? [] ) }
+					/>
+				) : firstSend ? (
+					<PendingTurn { ...firstSend } onOpenChat={ switchSession } />
 				) : data ? (
 					<Conversation
 						data={ data }
@@ -854,17 +889,15 @@ function SessionViewContent( {
 						startedAt={ startedAt }
 						pendingQuestions={ pendingQuestionTexts }
 						pendingAnswers={ pendingAnswers }
-						freeFormQuestion={ freeFormQuestion }
-						shownQuestion={ targetQuestion }
-						onShowQuestion={ setShownQuestion }
-						onAnswerQuestion={ answerQuestionFromOption }
-						onChooseFreeForm={ chooseFreeFormAnswer }
+						sendingAnswers={ sendingAnswers }
+						questionRequestId={ questionRequestId }
+						liveQuestions={ pendingQuestions }
+						onAnswerQuestion={ answerQuestion }
+						onAnswerQuestions={ answerQuestions }
 						queuedPrompts={ queuedPrompts }
 						pendingSteers={ pendingSteers }
 						sendingPrompt={ sendingPrompt }
-						onQuestionReply={
-							connector.capabilities.messageReplies && isChatReady ? replyToQuestion : undefined
-						}
+						onQuestionReply={ isChatReady ? replyToQuestion : undefined }
 						branchTitle={ branchSource?.title || branchSource?.firstPrompt }
 						onOpenChat={ switchSession }
 						onStartChat={ startOfferedChat }
@@ -895,7 +928,7 @@ function SessionViewContent( {
 								: undefined
 						}
 						onOpenReply={ openMessage }
-						onReply={ connector.capabilities.messageReplies ? replyToMessage : undefined }
+						onReply={ replyToMessage }
 					/>
 				) : null }
 			</div>

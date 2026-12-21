@@ -1,12 +1,13 @@
+import { attachmentRows } from '../image-gallery/rows';
+import { galleryId, imageEntry } from '@/data/image-reply';
 import toolStyles from '@/features/chats/tool-link/style.module.css';
 import { chatMentionPattern } from '@/lib/chat-mention';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
-import { AttachmentChip, AttachmentChipTrigger, IconButton } from '@studio/ds';
-import { MessageSquareTextIcon, AttachmentIcon, ReplyIcon, CodeIcon } from '@studio/ds/icons';
+import { AttachmentChip, AttachmentChipTrigger } from '@studio/ds';
+import { MessageSquareTextIcon, AttachmentIcon, CodeIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { memo, type ReactNode } from 'react';
-import { MessageMenu, type MessageMenuProps } from './message-menu';
-import { CopyButton } from '@/features/chats/copy-button';
+import { MessageActions, type MessageMenuProps } from './message-menu';
 import { Markdown } from '@/features/chats/markdown';
 import { ImageGallery } from '../image-gallery';
 import {
@@ -23,41 +24,6 @@ import {
 import styles from './style.module.css';
 import type { StudioChatAttachmentSummary } from '@studio/agent/protocol/sessions/entry-types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
-
-function MessageActions( {
-	text,
-	onReply,
-	children,
-}: {
-	text?: string;
-	onReply?: () => void;
-
-	children?: ReactNode;
-} ) {
-	if ( ! text && ! onReply && ! children ) return null;
-	return (
-		<div className={ styles.messageActions }>
-			{ text ? (
-				<CopyButton
-					size="sm"
-					keepTooltipOpenOnCopy={ false }
-					text={ text }
-					label={ __( 'Copy message' ) }
-				/>
-			) : null }
-			{ onReply ? (
-				<IconButton
-					size="sm"
-					variant="muted-ghost"
-					icon={ <ReplyIcon className={ styles.replyIcon } /> }
-					label={ __( 'Reply' ) }
-					onClick={ onReply }
-				/>
-			) : null }
-			{ children }
-		</div>
-	);
-}
 
 function renderUserText( text: string, onOpenChat?: ( sessionId: string ) => void ) {
 	const parts: ReactNode[] = [];
@@ -88,50 +54,130 @@ function renderUserText( text: string, onOpenChat?: ( sessionId: string ) => voi
 	return parts;
 }
 
+function ReferenceChip( {
+	label,
+	preview,
+	reply,
+	onOpenReply,
+	...joined
+}: {
+	label: string;
+	preview?: string;
+	reply?: ReplyReference;
+	onOpenReply?: ( reply: ReplyReference ) => void;
+} & Joined ) {
+	const imageReply = Boolean( reply && imageEntry( reply.entryId ) );
+	const content = (
+		<>
+			{ ! reply && <CodeIcon aria-hidden="true" /> }
+			{ preview ? (
+				<span className={ styles.replyPreview }>
+					<img src={ preview } alt="" loading="lazy" />
+				</span>
+			) : (
+				<span className={ styles.referenceText }>{ label }</span>
+			) }
+		</>
+	);
+	return (
+		<AttachmentChip
+			variant="outline"
+			className={ styles.referenceChip }
+			data-image-reply={ imageReply || undefined }
+			data-side="user"
+			font={ reply ? 'default' : 'mono' }
+			title={ reply ? undefined : label }
+			{ ...joinedAttributes( joined ) }
+		>
+			{ reply ? (
+				<AttachmentChipTrigger
+					nativeButton={ false }
+					role="link"
+					aria-label={ preview ? label : undefined }
+					render={
+						<a
+							href={ `/sessions/${ encodeURIComponent(
+								reply.sessionId
+							) }?message=${ encodeURIComponent( reply.entryId ) }` }
+						/>
+					}
+					onClick={ ( event ) => {
+						if (
+							onOpenReply &&
+							! ( event.metaKey || event.ctrlKey || event.shiftKey || event.altKey )
+						) {
+							event.preventDefault();
+							onOpenReply( reply );
+						}
+					} }
+					title={ label }
+				>
+					{ content }
+				</AttachmentChipTrigger>
+			) : (
+				content
+			) }
+		</AttachmentChip>
+	);
+}
+
 export const UserTurn = memo( function UserTurn( {
 	entryId,
 	showActions,
-	replyCount,
+	compactActions,
 	reply,
 	onReply,
 	onOpenReply,
 	onOpenChat,
 	text,
 	attachments,
+	replyPreview,
 	annotation,
 	checkpointError,
 	...joined
 }: {
 	entryId?: string;
 	showActions: boolean;
-	replyCount?: ReactNode;
+	compactActions?: boolean;
 	reply?: ReplyReference;
-	onReply?: ( entryId: string, text: string ) => void;
+	onReply?: ( entryId: string, text: string, imageId?: string ) => void;
 
 	onOpenReply?: ( reply: ReplyReference ) => void;
 	onOpenChat?: ( sessionId: string ) => void;
 	text: string;
 	attachments?: StudioChatAttachmentSummary[];
+	replyPreview?: string;
 	annotation?: StudioVisualAnnotationSummary;
 	checkpointError?: string;
 } & Joined ) {
+	const imageReply = reply && imageEntry( reply.entryId );
+	const singleImage =
+		entryId && attachments?.length === 1 && isThumbnail( attachments[ 0 ] )
+			? galleryId( entryId, 0 ) + '-0'
+			: undefined;
+	const referenceLabel = imageReply
+		? __( 'Sent an image' )
+		: reply
+		? getMessagePreview( reply.excerpt )
+		: annotation && hasElementReference( annotation )
+		? [ annotation.elementLabel ?? `<${ annotation.tag }>`, annotation.nearbyText ]
+				.filter( Boolean )
+				.join( ' · ' )
+		: undefined;
 	const attachmentList = attachments?.length ? (
 		<ul className={ styles.userAttachments }>
-			{ attachments.map( ( attachment, index ) => {
-				if ( attachment.kind === 'image' && attachment.previewDataUrl ) {
-					if ( isThumbnail( attachments[ index - 1 ] ) ) return null;
-					const images = [];
-					for ( const image of attachments.slice( index ) ) {
-						if ( image.kind !== 'image' || ! image.previewDataUrl ) break;
-						images.push( { name: image.name, label: image.name, src: image.previewDataUrl } );
-					}
-					const sourceId = entryId && images.length > 1 ? entryId + ':images:' + index : undefined;
+			{ attachmentRows( attachments ).map( ( row ) => {
+				const { index } = row;
+				if ( 'images' in row ) {
+					const { images } = row;
+					const sourceId = entryId ? galleryId( entryId, index ) : undefined;
 					return (
 						<li className={ styles.userImageAttachment } key={ index }>
 							<ImageGallery compact sourceId={ sourceId } images={ images } />
 						</li>
 					);
 				}
+				const attachment = row.item;
 				return (
 					<AttachmentChip
 						key={ `${ attachment.name }:${ index }` }
@@ -154,77 +200,25 @@ export const UserTurn = memo( function UserTurn( {
 		text || ! attachmentList
 			? Boolean( text ) || joined.joinedBelow
 			: ! isThumbnail( attachments?.[ 0 ] );
-	const annotationChip =
-		annotation && hasElementReference( annotation ) ? (
-			<AttachmentChip
-				variant="outline"
-				className={ styles.referenceChip }
-				data-side="user"
-				{ ...joinedAttributes( {
-					joinedAbove: referenceJoinedAbove || Boolean( reply ),
-					joinedBelow: referenceJoinedBelow,
-				} ) }
-				font="mono"
-				title={ [ annotation.elementLabel ?? `<${ annotation.tag }>`, annotation.nearbyText ]
-					.filter( Boolean )
-					.join( ' · ' ) }
-			>
-				<CodeIcon aria-hidden="true" />
-				<span className={ styles.annotationElementTag }>
-					{ annotation.elementLabel ?? `<${ annotation.tag }>` }
-				</span>
-				{ annotation.nearbyText ? (
-					<span className={ styles.annotationElementText }>{ annotation.nearbyText }</span>
-				) : null }
-			</AttachmentChip>
-		) : null;
 	return (
 		<div
 			className={ styles.userTurn }
+			data-gallery-only={ galleryOnly || undefined }
 			data-message-id={ entryId }
 			{ ...joinedAttributes( joined ) }
 			{ ...{ [ MESSAGE_TEXT_ATTRIBUTE ]: text, [ SCROLL_ANCHOR_ATTRIBUTE ]: '' } }
 		>
 			{ text && attachmentList }
-			{ reply ? (
-				<AttachmentChip
-					variant="outline"
-					className={ styles.referenceChip }
-					data-side="user"
-					{ ...joinedAttributes( {
-						joinedAbove: referenceJoinedAbove,
-						joinedBelow: referenceJoinedBelow || Boolean( annotationChip ),
-					} ) }
-				>
-					<AttachmentChipTrigger
-						nativeButton={ false }
-						role="link"
-						render={
-							<a
-								href={ `/sessions/${ encodeURIComponent(
-									reply.sessionId
-								) }?message=${ encodeURIComponent( reply.entryId ) }` }
-							/>
-						}
-						onClick={ ( event ) => {
-							if (
-								onOpenReply &&
-								! ( event.metaKey || event.ctrlKey || event.shiftKey || event.altKey )
-							) {
-								event.preventDefault();
-								onOpenReply( reply );
-							}
-						} }
-						title={ getMessagePreview( reply.excerpt ) }
-					>
-						<ReplyIcon className={ styles.replyIcon } />
-						<span className={ styles.replyExcerptText }>
-							{ getMessagePreview( reply.excerpt ) }
-						</span>
-					</AttachmentChipTrigger>
-				</AttachmentChip>
-			) : null }
-			{ ( text || attachmentList ) && annotationChip }
+			{ referenceLabel && (
+				<ReferenceChip
+					label={ referenceLabel }
+					preview={ replyPreview }
+					reply={ reply }
+					onOpenReply={ onOpenReply }
+					joinedAbove={ referenceJoinedAbove }
+					joinedBelow={ referenceJoinedBelow }
+				/>
+			) }
 			<div className={ styles.userMessageRow }>
 				{ text ? (
 					<div
@@ -233,34 +227,35 @@ export const UserTurn = memo( function UserTurn( {
 						{ ...joinedAttributes( {
 							...joined,
 							joinedAbove:
-								Boolean( reply || annotationChip ) ||
+								Boolean( referenceLabel && ! imageReply ) ||
 								( joined.joinedAbove && ! thumbnailAboveText ),
 						} ) }
 					>
 						<div className={ styles.userTextBody }>{ renderUserText( text, onOpenChat ) }</div>
 					</div>
 				) : (
-					attachmentList ?? annotationChip
+					attachmentList
 				) }
-				{ showActions && ! galleryOnly && (
+				{ showActions && (
 					<MessageActions
 						text={ text }
+						compact={ compactActions }
 						onReply={
-							entryId && onReply
+							! galleryOnly && entryId && onReply
 								? () =>
 										onReply(
 											entryId,
 											text ||
 												attachments?.map( ( a ) => a.name ).join( ', ' ) ||
 												annotation?.elementLabel ||
-												__( 'Attachment' )
+												__( 'Attachment' ),
+											singleImage
 										)
 								: undefined
 						}
 					/>
 				) }
 			</div>
-			{ replyCount }
 			{ checkpointError ? (
 				<p className={ styles.checkpointNote }>
 					{ __( 'No checkpoint was saved for this message.' ) }
@@ -272,7 +267,7 @@ export const UserTurn = memo( function UserTurn( {
 
 export const AssistantText = memo( function AssistantText( {
 	showActions = true,
-	actionsVisible = false,
+	compactActions,
 	entryId,
 	onBranch,
 	checkpoint,
@@ -284,7 +279,7 @@ export const AssistantText = memo( function AssistantText( {
 	...joined
 }: {
 	showActions?: boolean;
-	actionsVisible?: boolean;
+	compactActions?: boolean;
 	entryId?: string;
 	onReply?: ( entryId: string, text: string ) => void;
 	text: string;
@@ -297,7 +292,6 @@ export const AssistantText = memo( function AssistantText( {
 	return (
 		<div
 			className={ styles.assistantTurn }
-			data-actions-visible={ actionsVisible || undefined }
 			data-message-id={ entryId }
 			{ ...joinedAttributes( joined ) }
 			{ ...{
@@ -311,16 +305,15 @@ export const AssistantText = memo( function AssistantText( {
 			{ showActions && (
 				<MessageActions
 					text={ copyText }
+					compact={ compactActions }
+					onBranch={ onBranch }
+					checkpoint={ checkpoint }
 					onReply={
 						entryId && onReply && messageText && ! streaming && copyText
 							? () => onReply( entryId, messageText )
 							: undefined
 					}
-				>
-					{ onBranch || checkpoint ? (
-						<MessageMenu onBranch={ onBranch } checkpoint={ checkpoint } />
-					) : null }
-				</MessageActions>
+				/>
 			) }
 		</div>
 	);

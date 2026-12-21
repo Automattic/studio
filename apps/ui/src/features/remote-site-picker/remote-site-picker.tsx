@@ -7,13 +7,7 @@ import {
 	InputGroupInput,
 	Skeleton,
 } from '@studio/ds';
-import {
-	ChevronDownIcon,
-	ChevronRightIcon,
-	ExternalLinkIcon,
-	RotateCwIcon,
-	SearchIcon,
-} from '@studio/ds/icons';
+import { ChevronRightIcon, ExternalLinkIcon, RotateCwIcon, SearchIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { Fragment, useCallback, useRef, useState, type ReactNode } from 'react';
@@ -65,13 +59,7 @@ export function RemoteSiteCard( {
 				fallback={ fallback }
 			/>
 			{ trailing && <span className={ styles.siteDetails }>{ trailing }</span> }
-			{ plain &&
-				! disabled &&
-				( expanded ? (
-					<ChevronDownIcon className={ styles.siteChevron } />
-				) : (
-					<ChevronRightIcon className={ styles.siteChevron } />
-				) ) }
+			{ plain && ! disabled && <ChevronRightIcon className={ styles.siteChevron } /> }
 		</Button>
 	);
 

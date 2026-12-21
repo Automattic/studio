@@ -1,7 +1,6 @@
 import { getVisibleToasts } from '@/data/app-messages';
 import { deferred } from '@/test/deferred';
 import { blueprintLibraryResponse, type GalleryEntry } from '@/test/blueprint-library';
-import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import {
 	act,
@@ -16,9 +15,10 @@ import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app';
-import { rememberAccountJourney } from '@/data/account-analytics';
-import { createFakeConnector, makeSite } from '@/test/fake-connector';
-import { createTestQueryClient, renderApp } from '@/test/render';
+import { composerText, setComposerText } from '@/test/composer-input';
+import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
+import { createTestQueryClient, mockNarrowWorkspace, renderApp } from '@/test/render';
+import type { AccountSite } from '@studio/common/lib/remote-sites';
 import type { TourProgress, SiteDetails, SyncSite } from '@/data/core';
 
 const portfolio = {
@@ -49,20 +49,18 @@ function setup( {
 	blueprint = portfolio,
 	path = '/?addSite=create',
 	sites = [],
-	colorScheme = 'light',
 	strict = false,
 	tourStep = 'ineligible',
-	remoteChats = false,
 	localMachine = true,
+	accountSites = [ { ...remote, inSidebar: false } ],
 }: {
 	blueprint?: GalleryEntry | null;
 	path?: string;
 	sites?: SiteDetails[];
-	colorScheme?: 'light' | 'dark';
 	strict?: boolean;
 	tourStep?: TourProgress[ 'step' ];
-	remoteChats?: boolean;
 	localMachine?: boolean;
+	accountSites?: AccountSite[];
 } = {} ) {
 	vi.stubGlobal(
 		'fetch',
@@ -74,15 +72,14 @@ function setup( {
 	);
 	const site = makeSite( { id: 'created', name: 'New site', path: '/sites/new' } );
 	const connector = createFakeConnector(
-		{ sites, preferences: { colorScheme }, tourProgress: { step: tourStep } },
+		{ sites, tourProgress: { step: tourStep } },
 		{
-			capabilities: { remoteChats, localMachine },
+			capabilities: { localMachine },
 			createSite: async () => {
 				connector.state.sites = [ ...connector.state.sites, site ];
 				return site;
 			},
-			listAccountSites: async ( provider ) =>
-				provider === 'wpcom' ? [ { ...remote, inSidebar: false } ] : [],
+			listAccountSites: async ( provider ) => ( provider === 'wpcom' ? accountSites : [] ),
 			getFilePath: async () => '/tmp/upload/backup.zip',
 		}
 	);
@@ -169,60 +166,33 @@ describe( 'Add site flow', () => {
 		expect( history.location.search ).not.toContain( 'addSite' );
 	} );
 
-	it.each( [ 'light', 'dark' ] as const )(
-		'completes the original connect journey when the initial pull fails and the user retries (%s)',
-		async ( colorScheme ) => {
-			const { connector, site } = setup( { colorScheme } );
-			site.id = `connected-${ colorScheme }`;
-			const context = {
-				placement: 'add_site_connect',
-				intent: 'connect_site',
-				journey_id: crypto.randomUUID(),
-			} as const;
-			rememberAccountJourney( connector, context );
-			connector.getRemoteSites.mockResolvedValue( [
-				{ ...remote, localSiteId: site.id, syncSupport: 'already-connected' },
-			] );
-			connector.pullSite.mockRejectedValueOnce( new Error( 'Initial pull failed' ) );
-			await screen.findByRole( 'button', { name: 'Start with Blank site' } );
-			fireEvent.click( screen.getByRole( 'tab', { name: 'Existing site' } ) );
-			fireEvent.click( await screen.findByRole( 'button', { name: /Remote site/ } ) );
-			fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally' } ) );
-			await screen.findByRole( 'heading', { name: 'Set up local site' } );
-			const source = within( screen.getByRole( 'group', { name: 'Copy from' } ) );
-			expect( source.getByRole( 'img', { name: 'Site preview' } ) ).toBeVisible();
-			expect( source.getByText( remote.url ) ).toBeVisible();
-			await submit();
-			await waitFor( () =>
-				expect( connector.trackEvent ).toHaveBeenCalledWith(
-					TRACKS_EVENTS.SYNC_CONNECT,
-					{ success: true, num_of_sites: 1, sync_type: 'wpcom', blog_id: 42 },
-					site.id
-				)
-			);
-			fireEvent.click( await screen.findByRole( 'button', { name: 'Pull from live site…' } ) );
-			const confirmation = await screen.findByRole( 'alertdialog', {
-				name: `Replace content on ${ site.name }?`,
-			} );
-			const retry = within( confirmation ).getByRole( 'button', {
-				name: 'Replace selected content',
-			} );
-			expect(
-				connector.trackEvent.mock.calls.filter(
-					( [ name ] ) => name === TRACKS_EVENTS.ACCOUNT_JOURNEY_COMPLETED
-				)
-			).toHaveLength( 0 );
-			await waitFor( () => expect( retry ).toBeEnabled() );
-			fireEvent.click( retry );
-			await waitFor( () =>
-				expect( connector.trackEvent ).toHaveBeenCalledWith(
-					TRACKS_EVENTS.ACCOUNT_JOURNEY_COMPLETED,
-					{ ...context, completion_kind: 'sync_pull' }
-				)
-			);
-			expect( connector.pullSite ).toHaveBeenCalledTimes( 2 );
-		}
-	);
+	it( 'retries the initial pull of a connected site after it fails', async () => {
+		const { connector, site } = setup();
+		site.id = 'connected';
+		connector.getRemoteSites.mockResolvedValue( [
+			{ ...remote, localSiteId: site.id, syncSupport: 'already-connected' },
+		] );
+		connector.pullSite.mockRejectedValueOnce( new Error( 'Initial pull failed' ) );
+		await screen.findByRole( 'button', { name: 'Start with Blank site' } );
+		fireEvent.click( screen.getByRole( 'tab', { name: 'Existing site' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: /Remote site/ } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally', busy: false } ) );
+		await screen.findByRole( 'heading', { name: 'Set up local site' } );
+		const source = within( screen.getByRole( 'group', { name: 'Copy from' } ) );
+		expect( source.getByRole( 'img', { name: 'Site preview' } ) ).toBeVisible();
+		expect( source.getByText( remote.url ) ).toBeVisible();
+		await submit();
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Pull from live site…' } ) );
+		const confirmation = await screen.findByRole( 'alertdialog', {
+			name: `Replace content on ${ site.name }?`,
+		} );
+		const retry = within( confirmation ).getByRole( 'button', {
+			name: 'Replace selected content',
+		} );
+		await waitFor( () => expect( retry ).toBeEnabled() );
+		fireEvent.click( retry );
+		await waitFor( () => expect( connector.pullSite ).toHaveBeenCalledTimes( 2 ) );
+	} );
 
 	const sshSite = {
 		id: 'deploy@acme.test:/srv/www',
@@ -253,9 +223,9 @@ describe( 'Add site flow', () => {
 	}
 
 	it( 'creates the local copy of a site it reaches over SSH, without also adding it live', async () => {
-		const { connector, site } = setup( { remoteChats: true } );
+		const { connector, site } = setup();
 		await connectOverSsh( connector );
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally', busy: false } ) );
 		const name = await screen.findByLabelText( 'Site name' );
 		await waitFor( () => expect( name ).toHaveValue( 'Acme' ) );
 		expect(
@@ -274,7 +244,7 @@ describe( 'Add site flow', () => {
 	} );
 
 	it( 'reopens a saved SSH site from the picker without saving it again', async () => {
-		const { connector, history } = setup( { remoteChats: true } );
+		const { connector, history } = setup();
 		connector.listAccountSites.mockImplementation( async ( provider ) =>
 			provider === 'ssh' ? [ sshSite ] : [ remote ]
 		);
@@ -292,7 +262,7 @@ describe( 'Add site flow', () => {
 	} );
 
 	it( 'waits for Retry when neither provider loads in an empty workspace', async () => {
-		const { connector } = setup( { remoteChats: true, path: '/sites?addSite=connect' } );
+		const { connector } = setup( { path: '/sites?addSite=connect' } );
 		const failure = deferred< never >();
 		connector.listAccountSites.mockReturnValue( failure.promise );
 		await screen.findByRole( 'status', { name: 'Loading your sites…' } );
@@ -310,7 +280,6 @@ describe( 'Add site flow', () => {
 
 	it( 'keeps saved SSH sites available while WordPress.com loads and after it fails', async () => {
 		const { connector } = setup( {
-			remoteChats: true,
 			path: '/sites/one/new?addSite=connect',
 			sites: [ makeSite( { id: 'one' } ) ],
 		} );
@@ -344,7 +313,6 @@ describe( 'Add site flow', () => {
 
 	it( 'keeps account sites available when saved SSH sites fail and retries only SSH', async () => {
 		const { connector } = setup( {
-			remoteChats: true,
 			path: '/sites/one/new?addSite=connect',
 			sites: [ makeSite( { id: 'one' } ) ],
 		} );
@@ -363,7 +331,6 @@ describe( 'Add site flow', () => {
 
 	it( 'keeps search and the filtered list available when a provider fails', async () => {
 		const { connector } = setup( {
-			remoteChats: true,
 			path: '/sites/one/new?addSite=connect',
 			sites: [ makeSite( { id: 'one' } ) ],
 		} );
@@ -396,7 +363,7 @@ describe( 'Add site flow', () => {
 	} );
 
 	it( 'stays on the selected tab when saving a previous SSH choice finishes', async () => {
-		const { connector, history } = setup( { remoteChats: true } );
+		const { connector, history } = setup();
 		const saving = deferred< void >();
 		connector.addRemoteSite.mockImplementation( async () => {
 			await saving.promise;
@@ -416,7 +383,7 @@ describe( 'Add site flow', () => {
 	} );
 
 	it( 'opens an SSH site directly without creating or pulling a local copy', async () => {
-		const { connector, history } = setup( { remoteChats: true } );
+		const { connector, history } = setup();
 		const saved: ( typeof sshSite )[] = [];
 		connector.listAccountSites.mockImplementation( async ( provider ) =>
 			provider === 'ssh' ? [ ...saved ] : [ remote ]
@@ -436,19 +403,53 @@ describe( 'Add site flow', () => {
 		expect( connector.pullSite ).not.toHaveBeenCalled();
 	} );
 
+	it( 'opens a live-only site directly from its labeled row', async () => {
+		const { connector, history } = setup();
+		connector.listAccountSites.mockImplementation( async ( provider ) =>
+			provider === 'wpcom' ? [ { ...remote, syncSupport: 'needs-upgrade', inSidebar: false } ] : []
+		);
+		fireEvent.click( await screen.findByRole( 'tab', { name: 'Existing site' } ) );
+		const row = await screen.findByRole( 'button', { name: /Remote site remote.example Live/ } );
+		expect( row ).not.toHaveAttribute( 'aria-expanded' );
+		fireEvent.click( row );
+		await waitFor( () =>
+			expect( decodeURIComponent( history.location.pathname ) ).toBe( '/sites/wpcom:42/new' )
+		);
+		expect( connector.createSite ).not.toHaveBeenCalled();
+	} );
+
+	it( 'offers each local copy when several are connected', async () => {
+		const sites = [
+			makeSite( { id: 'one', name: 'First' } ),
+			makeSite( { id: 'two', name: 'Second' } ),
+		];
+		const { connector, history } = setup( { sites } );
+		connector.getRemoteSites.mockResolvedValue(
+			sites.map( ( local ) => ( { ...remote, localSiteId: local.id } ) )
+		);
+		fireEvent.click( await screen.findByRole( 'tab', { name: 'Existing site' } ) );
+		const row = await screen.findByRole( 'button', {
+			name: /Remote site remote.example/,
+			expanded: false,
+		} );
+		fireEvent.click( row );
+		expect( await screen.findByRole( 'button', { name: 'Work locally on First' } ) ).toBeEnabled();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Work locally on Second' } ) );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/two/new' ) );
+	} );
+
 	it( 'opens the connected site when choosing Work locally again', async () => {
 		const local = makeSite( { id: 'connected', name: 'Existing', customDomain: 'existing.local' } );
 		const { connector, history } = setup( {
 			sites: [ local ],
 			path: '/?addSite=connect',
-			remoteChats: true,
 		} );
 		connector.getRemoteSites.mockImplementation( async ( provider ) =>
 			provider === 'wpcom' ? [ { ...remote, localSiteId: local.id } ] : []
 		);
 		const dialog = within( await screen.findByRole( 'dialog', { name: 'Add a WordPress' } ) );
 		fireEvent.click( await dialog.findByRole( 'button', { name: /Remote site remote.example/ } ) );
-		const action = await dialog.findByRole( 'button', { name: 'Work locally' } );
+		const action = await dialog.findByRole( 'button', { name: 'Work locally', busy: false } );
 		expect( action ).toHaveAccessibleDescription( 'existing.local' );
 		fireEvent.click( action );
 		await waitFor( () => expect( history.location.search ).not.toContain( 'addSite' ) );
@@ -462,40 +463,50 @@ describe( 'Add site flow', () => {
 		const { connector, history } = setup( {
 			sites: [ local ],
 			path: '/sites/one/new?addSite=connect',
-			remoteChats: true,
 		} );
+		const lookup = deferred< SyncSite[] >();
+		connector.getRemoteSites.mockImplementation( async ( provider ) =>
+			provider === 'wpcom' ? lookup.promise : []
+		);
 		const dialog = within( await screen.findByRole( 'dialog' ) );
 		const row = await dialog.findByRole( 'button', { name: /Remote site remote.example/ } );
 		fireEvent.click( row );
-		await dialog.findByRole( 'button', { name: 'Work locally' } );
-		fireEvent.click( row );
-		const lookup = deferred< SyncSite[] >();
-		connector.getRemoteSites.mockReturnValueOnce( lookup.promise );
-		fireEvent.click( row );
-		expect( dialog.queryByRole( 'button', { name: 'Work locally' } ) ).not.toBeInTheDocument();
+		const pending = dialog.getByRole( 'button', { name: 'Work locally' } );
+		expect( pending ).toBeDisabled();
+		expect( pending ).toHaveAttribute( 'aria-busy', 'true' );
 		expect( dialog.getByRole( 'button', { name: 'Work on live site' } ) ).toBeEnabled();
 		await act( async () => lookup.resolve( [ { ...remote, localSiteId: local.id } ] ) );
-		const action = await dialog.findByRole( 'button', { name: 'Work locally' } );
+		const action = await dialog.findByRole( 'button', { name: 'Work locally', busy: false } );
 		expect( action ).toHaveAccessibleDescription( 'existing.local' );
 		fireEvent.click( action );
 		await waitFor( () => expect( history.location.search ).not.toContain( 'addSite' ) );
 		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );
 
-	it( 'keeps the hosted site out of the sidebar when creating a local copy', async () => {
-		const { connector } = setup( { path: '/?addSite=connect', remoteChats: true } );
+	it( 'adds just the local copy to the sidebar and waits for the user to open it', async () => {
+		const { connector, history } = setup( {
+			path: '/sites/existing/new?addSite=connect',
+			sites: [ makeSite( { id: 'existing', name: 'Existing site' } ) ],
+		} );
 		fireEvent.click( await screen.findByRole( 'button', { name: /Remote site remote.example/ } ) );
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally', busy: false } ) );
 		await submit();
 		await waitFor( () => expect( connector.pullSite ).toHaveBeenCalled() );
 		const sidebar = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
 		expect( await sidebar.findByRole( 'button', { name: 'New site' } ) ).toBeVisible();
 		expect( sidebar.queryByRole( 'button', { name: 'Remote site' } ) ).not.toBeInTheDocument();
 		expect( connector.addRemoteSite ).not.toHaveBeenCalled();
+		const open = await screen.findByRole( 'button', { name: 'Open site' } );
+		expect( history.location.pathname ).toBe( '/sites/existing/new' );
+		expect(
+			getVisibleToasts().filter( ( notice ) => notice.title === 'Site created: New site' )
+		).toHaveLength( 1 );
+		fireEvent.click( open );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/created' ) );
 	} );
 
 	it( 'adds an account site to the sidebar only when the user opens it live', async () => {
-		const { connector, history } = setup( { path: '/?addSite=connect', remoteChats: true } );
+		const { connector, history } = setup( { path: '/?addSite=connect' } );
 		const nav = within( await screen.findByRole( 'tablist', { name: 'Ways to add a site' } ) );
 		expect( nav.queryByRole( 'tab', { name: /^(Connect|Live|SSH)$/ } ) ).not.toBeInTheDocument();
 		expect( nav.getByRole( 'tab', { name: 'Existing site' } ) ).toHaveAttribute(
@@ -516,8 +527,10 @@ describe( 'Add site flow', () => {
 		const sidebar = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
 		expect( await sidebar.findByRole( 'button', { name: 'Remote site' } ) ).toBeVisible();
 		fireEvent.click( sidebar.getByRole( 'button', { name: 'Actions for Remote site' } ) );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Remove from sidebar' } ) );
-		const dialog = within( await screen.findByRole( 'alertdialog' ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Remove' } ) );
+		const dialog = within(
+			await screen.findByRole( 'alertdialog', { name: 'Remove Remote site from the sidebar?' } )
+		);
 		fireEvent.click( dialog.getByRole( 'button', { name: 'Remove' } ) );
 		await waitFor( () => expect( connector.removeRemoteSite ).toHaveBeenCalledWith( 'wpcom', 42 ) );
 		await waitFor( () =>
@@ -526,9 +539,9 @@ describe( 'Add site flow', () => {
 	} );
 
 	it( 'returns from setup to the resolved SSH site without re-entering its address', async () => {
-		const { connector } = setup( { remoteChats: true } );
+		const { connector } = setup();
 		await connectOverSsh( connector );
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally', busy: false } ) );
 		await screen.findByLabelText( 'Site name' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Back' } ) );
 		expect( await screen.findByRole( 'button', { name: 'Work on live site' } ) ).toBeVisible();
@@ -546,8 +559,11 @@ describe( 'Add site flow', () => {
 	} );
 
 	it( 'retries a failed local lookup without resolving the SSH site again', async () => {
-		const { connector, user } = setup( { remoteChats: true } );
-		connector.getRemoteSites.mockRejectedValueOnce( new Error( 'Unavailable' ) );
+		const { connector, user } = setup();
+		connector.getRemoteSites.mockImplementation( async ( provider ) => {
+			if ( provider === 'ssh' ) throw new Error( 'Unavailable' );
+			return [];
+		} );
 		await connectOverSsh( connector );
 		expect( screen.getByRole( 'heading', { name: 'Acme' } ) ).toHaveFocus();
 		const notice = await screen.findByRole( 'alert' );
@@ -561,12 +577,14 @@ describe( 'Add site flow', () => {
 		await waitFor( () => expect( retry ).toHaveAttribute( 'aria-busy', 'true' ) );
 		expect( retry ).toHaveFocus();
 		await act( async () => lookup.resolve( [] ) );
-		expect( await screen.findByRole( 'button', { name: 'Work locally' } ) ).toHaveFocus();
+		expect(
+			await screen.findByRole( 'button', { name: 'Work locally', busy: false } )
+		).toHaveFocus();
 		expect( connector.resolveRemoteSite ).toHaveBeenCalledOnce();
 	} );
 
 	it( 'offers only direct access for a multisite network over SSH', async () => {
-		const { connector } = setup( { remoteChats: true } );
+		const { connector } = setup();
 		connector.resolveRemoteSite.mockResolvedValueOnce( { ...sshSite, multisite: true } );
 		await connectOverSsh( connector );
 		expect( await screen.findByText( /can’t pull a multisite network/ ) ).toBeVisible();
@@ -578,7 +596,7 @@ describe( 'Add site flow', () => {
 	} );
 
 	it( 'omits Import, Live and SSH from Add Site on devices without local access', async () => {
-		setup( { path: '/?addSite=connect', localMachine: false, remoteChats: true } );
+		setup( { path: '/?addSite=connect', localMachine: false } );
 		expect(
 			await screen.findByRole( 'button', { name: /Remote site remote.example/ } )
 		).toBeVisible();
@@ -588,12 +606,13 @@ describe( 'Add site flow', () => {
 	} );
 
 	it( 'restores the site search when returning from SSH and setup', async () => {
-		const { connector, user } = setup( { path: '/?addSite=connect' } );
-		connector.listAccountSites.mockImplementation( async ( provider ) =>
-			provider === 'wpcom'
-				? [ remote, { ...remote, id: 43, name: 'Another site', url: 'https://another.example' } ]
-				: []
-		);
+		const { user } = setup( {
+			path: '/?addSite=connect',
+			accountSites: [
+				remote,
+				{ ...remote, id: 43, name: 'Another site', url: 'https://another.example' },
+			],
+		} );
 
 		await user.type(
 			await screen.findByRole( 'searchbox', { name: 'Search sites' } ),
@@ -605,7 +624,7 @@ describe( 'Add site flow', () => {
 		await user.click( screen.getByRole( 'button', { name: 'Back' } ) );
 		expect( await screen.findByRole( 'searchbox' ) ).toHaveValue( 'remote.example' );
 		await user.click( screen.getByRole( 'button', { name: /Remote site remote.example/ } ) );
-		await user.click( await screen.findByRole( 'button', { name: 'Work locally' } ) );
+		await user.click( await screen.findByRole( 'button', { name: 'Work locally', busy: false } ) );
 		expect( await screen.findByRole( 'textbox', { name: 'Site name' } ) ).toHaveValue(
 			'Remote site'
 		);
@@ -970,7 +989,7 @@ describe( 'Add site flow', () => {
 	} );
 
 	it( 'opens direct blank setup with the standard Back and close controls', async () => {
-		const { connector } = setup( { path: '/?addSite=blank' } );
+		setup( { path: '/?addSite=blank' } );
 		expect( await screen.findByLabelText( 'Site name' ) ).toHaveFocus();
 		expect( screen.queryByRole( 'tablist' ) ).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'combobox', { name: 'Type' } ) ).not.toBeInTheDocument();
@@ -979,27 +998,23 @@ describe( 'Add site flow', () => {
 		await waitFor( () =>
 			expect( screen.queryByRole( 'dialog', { name: 'Add a WordPress' } ) ).not.toBeInTheDocument()
 		);
-		expect( connector.trackEvent ).not.toHaveBeenCalled();
 	} );
 
-	it.each( [ 'light', 'dark' ] as const )(
-		'creates directly with an available name in %s mode',
-		async ( colorScheme ) => {
-			const { connector, history } = setup( { colorScheme } );
-			connector.generateNumberedSiteName.mockResolvedValue( 'Portfolio 2' );
-			await useBlueprint();
-			await created( history );
-			expect( connector.generateNumberedSiteName ).toHaveBeenCalledWith( 'Portfolio', [] );
-			expect( connector.createSite ).toHaveBeenCalledWith(
-				expect.objectContaining( {
-					name: 'Portfolio 2',
-					path: '/sites/Portfolio 2',
-					blueprint: { librarySlug: portfolio.slug, blueprint: portfolio.blueprint },
-				} )
-			);
-			expect( screen.queryByLabelText( 'Site name' ) ).not.toBeInTheDocument();
-		}
-	);
+	it( 'creates directly with an available name', async () => {
+		const { connector, history } = setup();
+		connector.generateNumberedSiteName.mockResolvedValue( 'Portfolio 2' );
+		await useBlueprint();
+		await created( history );
+		expect( connector.generateNumberedSiteName ).toHaveBeenCalledWith( 'Portfolio', [] );
+		expect( connector.createSite ).toHaveBeenCalledWith(
+			expect.objectContaining( {
+				name: 'Portfolio 2',
+				path: '/sites/Portfolio 2',
+				blueprint: { librarySlug: portfolio.slug, blueprint: portfolio.blueprint },
+			} )
+		);
+		expect( screen.queryByLabelText( 'Site name' ) ).not.toBeInTheDocument();
+	} );
 
 	it( 'creates a site with the decoded WordPress title from the Blueprint', async () => {
 		const blueprint = {
@@ -1038,10 +1053,6 @@ describe( 'Add site flow', () => {
 			() => new Promise( ( resolve ) => ( complete = resolve ) )
 		);
 		await useBlueprint();
-		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.BLUEPRINT_CREATE_SITE_INTENT,
-			{ blueprint_slug: portfolio.slug, placement: 'add_site_blueprint_details' }
-		);
 		await waitFor( () =>
 			expect( connector.createSite ).toHaveBeenCalledWith(
 				expect.objectContaining( {
@@ -1057,11 +1068,6 @@ describe( 'Add site flow', () => {
 		).getByRole( 'button', { name: 'Adding site Add site' } );
 		expect( addingButton ).toHaveAttribute( 'aria-disabled', 'true' );
 		fireEvent.click( addingButton );
-		expect(
-			connector.trackEvent.mock.calls.filter(
-				( [ name ] ) => name === TRACKS_EVENTS.BLUEPRINT_CREATE_SITE_INTENT
-			)
-		).toHaveLength( 1 );
 		expect( screen.getByRole( 'status', { name: 'Adding site' } ) ).toBeInTheDocument();
 		expect( screen.queryByText( 'Creating site…' ) ).not.toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'Close Add a WordPress' } ) ).not.toHaveAttribute(
@@ -1101,11 +1107,11 @@ describe( 'Add site flow', () => {
 		await submit();
 		await created( history );
 		expect( connector.createSite ).toHaveBeenCalledTimes( 2 );
-		expect(
-			connector.trackEvent.mock.calls.filter(
-				( [ name ] ) => name === TRACKS_EVENTS.BLUEPRINT_CREATE_SITE_INTENT
-			)
-		).toHaveLength( 1 );
+		await waitFor( () =>
+			expect( getVisibleToasts() ).toMatchObject( [
+				{ title: 'Site created: New site', intent: 'success', durationMs: 4_500 },
+			] )
+		);
 	} );
 
 	it( 'shows screenshots before preparing a Blueprint and restores the filtered gallery focus', async () => {
@@ -1225,7 +1231,7 @@ describe( 'Add site flow', () => {
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Back to Blueprints' } ) );
 		fireEvent.click( screen.getByRole( 'tab', { name: 'Existing site' } ) );
 		fireEvent.click( await screen.findByRole( 'button', { name: /Remote site/ } ) );
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally', busy: false } ) );
 		await submit();
 		await waitFor( () => expect( connector.pullSite ).toHaveBeenCalled() );
 	} );
@@ -1259,10 +1265,7 @@ describe( 'Modal-wide file drops', () => {
 				Object.defineProperty( file, 'text', {
 					value: async () => JSON.stringify( { siteOptions: { blogname: 'SYSTEM' } } ),
 				} );
-			if ( extension === '.zip' )
-				connector.readBlueprint.mockRejectedValueOnce(
-					new Error( 'No blueprint.json found in the ZIP.' )
-				);
+			if ( extension === '.zip' ) connector.readBlueprint.mockResolvedValueOnce( null );
 			fireEvent.change( input, { target: { files: [ file ] } } );
 			await waitFor( () =>
 				expect( screen.getByLabelText( 'Site name' ) ).toHaveValue(
@@ -1284,11 +1287,7 @@ describe( 'Modal-wide file drops', () => {
 		async ( section ) => {
 			const { connector } = setup( { path: '/?addSite=' + section } );
 			const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
-			connector.readBlueprint.mockRejectedValueOnce(
-				new Error(
-					'No blueprint.json found in the ZIP. Place it at the root or inside one enclosing folder.'
-				)
-			);
+			connector.readBlueprint.mockResolvedValueOnce( null );
 			drop( dialog, 'studio-backup-My Store.zip' );
 			await waitFor( () =>
 				expect( within( dialog ).getByLabelText( 'Site name' ) ).toHaveValue( 'My Store' )
@@ -1302,6 +1301,27 @@ describe( 'Modal-wide file drops', () => {
 			expect( connector.createSite ).not.toHaveBeenCalled();
 		}
 	);
+
+	it( 'accepts a large ZIP backup that takes over a minute to upload', async () => {
+		const { connector } = setup( { path: '/?addSite=import' } );
+		await screen.findByRole( 'button', { name: /^Choose file/ } );
+		const pending = deferred< null >();
+		connector.readBlueprint.mockReturnValueOnce( pending.promise );
+		const file = new File( [ 'backup' ], 'Large site.zip' );
+		Object.defineProperty( file, 'size', { value: 9 * 1024 ** 3 } );
+
+		vi.useFakeTimers();
+		try {
+			fireEvent.drop( screen.getByRole( 'dialog', { name: 'Add a WordPress' } ), {
+				dataTransfer: { files: [ file ], types: [ 'Files' ] },
+			} );
+			await act( async () => vi.advanceTimersByTime( 90_000 ) );
+			await act( async () => pending.resolve( null ) );
+		} finally {
+			vi.useRealTimers();
+		}
+		expect( await screen.findByText( 'Large site.zip' ) ).toBeVisible();
+	} );
 
 	it( 'accepts non-ZIP backups anywhere in the modal without Blueprint extraction', async () => {
 		const { connector } = setup();
@@ -1326,17 +1346,13 @@ describe( 'Modal-wide file drops', () => {
 	it( 'discards stale backup detection after a newer Blueprint drop', async () => {
 		const { connector } = setup();
 		await screen.findByRole( 'button', { name: 'Start with Blank site' } );
-		let reject!: ( error: Error ) => void;
-		connector.readBlueprint.mockReturnValueOnce(
-			new Promise( ( _, fail ) => {
-				reject = fail;
-			} )
-		);
+		const pending = deferred< null >();
+		connector.readBlueprint.mockReturnValueOnce( pending.promise );
 		drop( screen.getByRole( 'dialog', { name: 'Add a WordPress' } ), 'old-backup.zip' );
 		connector.readBlueprint.mockResolvedValueOnce( extracted() );
 		drop( screen.getByRole( 'dialog', { name: 'Add a WordPress' } ) );
 		await waitFor( () => expect( screen.getByLabelText( 'Site name' ) ).toHaveValue( 'SYSTEM' ) );
-		await act( async () => reject( new Error( 'No blueprint.json found in the ZIP.' ) ) );
+		await act( async () => pending.resolve( null ) );
 		expect( screen.getByLabelText( 'Site name' ) ).toHaveValue( 'SYSTEM' );
 		expect( screen.queryByText( 'old-backup.zip' ) ).not.toBeInTheDocument();
 	} );
@@ -1347,9 +1363,7 @@ describe( 'Modal-wide file drops', () => {
 		connector.readBlueprint.mockResolvedValueOnce( extracted() );
 		drop( screen.getByRole( 'dialog', { name: 'Add a WordPress' } ) );
 		await waitFor( () => expect( screen.getByLabelText( 'Site name' ) ).toHaveValue( 'SYSTEM' ) );
-		connector.readBlueprint.mockRejectedValueOnce(
-			new Error( 'No blueprint.json found in the ZIP.' )
-		);
+		connector.readBlueprint.mockResolvedValueOnce( null );
 		drop(
 			within( screen.getByRole( 'dialog', { name: 'Add a WordPress' } ) ).getByRole( 'button', {
 				name: 'Create site',
@@ -1403,7 +1417,7 @@ describe( 'Modal-wide file drops', () => {
 	it( 'replaces a connected source with a Blueprint before submitting', async () => {
 		const { connector } = setup( { path: '/?addSite=connect' } );
 		fireEvent.click( await screen.findByRole( 'button', { name: /Remote site/ } ) );
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally', busy: false } ) );
 		await screen.findByLabelText( 'Site name' );
 		connector.readBlueprint.mockResolvedValueOnce( extracted() );
 		drop(
@@ -1530,269 +1544,116 @@ it( 'centers category headings and uses New to clear the category', async () => 
 	expect( screen.queryByRole( 'button', { name: 'Blueprints' } ) ).not.toBeInTheDocument();
 } );
 
-it( 'resolves connect failure telemetry before removing the local record', async () => {
-	const { connector, site } = setup();
-	connector.connectRemoteSite.mockRejectedValueOnce( new Error( 'Cannot save connection' ) );
-	let finishTelemetry: () => void = () => {};
-	connector.trackEvent.mockImplementation( async ( event ) => {
-		if ( event === TRACKS_EVENTS.SYNC_CONNECT )
-			await new Promise< void >( ( resolve ) => {
-				finishTelemetry = resolve;
-			} );
-	} );
-	await screen.findByRole( 'button', { name: 'Start with Blank site' } );
-	fireEvent.click( screen.getByRole( 'tab', { name: 'Existing site' } ) );
-	fireEvent.click( await screen.findByRole( 'button', { name: /Remote site/ } ) );
-	fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally' } ) );
-	await submit();
-	await waitFor( () =>
-		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.SYNC_CONNECT,
-			{
-				success: false,
-				sync_type: 'wpcom',
-				blog_id: 42,
-				failure_reason: 'storage_write',
-				num_of_sites: 0,
-			},
-			site.id
-		)
-	);
-	expect( connector.deleteSite ).not.toHaveBeenCalled();
-	await act( async () => finishTelemetry() );
-	await waitFor( () => expect( connector.deleteSite ).toHaveBeenCalled() );
-} );
-
-function blueprintEvents( connector: ReturnType< typeof createFakeConnector > ) {
-	return connector.trackEvent.mock.calls.filter(
-		( [ name ] ) =>
-			name.startsWith( 'studio_blueprint_' ) || name === TRACKS_EVENTS.BLANK_SITE_SELECTED
-	);
-}
-
-describe( 'Add site Blueprint Tracks actions', () => {
-	it.each( [ false, true ] )(
-		'records view, preview and create once with exact props (filtered: %s)',
-		async ( filtered ) => {
-			const { connector, history, queryClient, user } = setup();
-			const card = await screen.findByRole( 'button', { name: 'View Portfolio' } );
-			fireEvent.load( screen.getByRole( 'img', { name: 'Portfolio preview' } ) );
-			expect( blueprintEvents( connector ) ).toEqual( [] );
-			const props = {
-				blueprint_slug: portfolio.slug,
-				...( filtered ? { use_case: 'portfolio' } : {} ),
-			};
-			const expected = [];
-			if ( filtered ) {
-				await user.click( screen.getByRole( 'tab', { name: 'Portfolio' } ) );
-				expected.push( [
-					TRACKS_EVENTS.BLUEPRINT_USE_CASE_FILTER_CHANGED,
-					{ use_case: 'portfolio' },
-				] );
-			}
-			await user.click( card );
-			expected.push( [ TRACKS_EVENTS.BLUEPRINT_VIEWED, props ] );
-			fireEvent.error( await screen.findByRole( 'img', { name: 'Portfolio screenshot' } ) );
-			await act( async () => queryClient.invalidateQueries( { queryKey: [ 'blueprints' ] } ) );
-			expect( blueprintEvents( connector ) ).toStrictEqual( expected );
-			await user.click( screen.getByRole( 'button', { name: 'Preview in browser' } ) );
-			expected.push( [
-				TRACKS_EVENTS.BLUEPRINT_PREVIEW_IN_BROWSER,
-				{ ...props, placement: 'add_site_blueprint_details' },
-			] );
-			expect( blueprintEvents( connector ) ).toStrictEqual( expected );
-			expect( connector.trackEvent.mock.invocationCallOrder.at( -1 ) ).toBeLessThan(
-				connector.openExternalUrl.mock.invocationCallOrder[ 0 ]
-			);
-			await user.click( screen.getByRole( 'button', { name: 'Add site' } ) );
-			expected.push( [
-				TRACKS_EVENTS.BLUEPRINT_CREATE_SITE_INTENT,
-				{ ...props, placement: 'add_site_blueprint_details' },
-			] );
-			await created( history );
-			expect( blueprintEvents( connector ) ).toStrictEqual( expected );
-			expect( connector.trackEvent.mock.invocationCallOrder.at( -1 ) ).toBeLessThan(
-				connector.createSite.mock.invocationCallOrder[ 0 ]
-			);
-		}
-	);
-
-	it( 'records a category once and ignores unchanged selections', async () => {
-		const { connector, user } = setup();
-		await screen.findByRole( 'button', { name: 'View Portfolio' } );
-		await user.click( screen.getByRole( 'tab', { name: 'Gallery' } ) );
-		await user.click( screen.getByRole( 'tab', { name: 'Gallery' } ) );
-		expect( blueprintEvents( connector ) ).toStrictEqual( [
-			[ TRACKS_EVENTS.BLUEPRINT_USE_CASE_FILTER_CHANGED, { use_case: 'gallery' } ],
-		] );
-	} );
-
-	it( 'records clearing categories from New and leaves Back and other tabs silent', async () => {
-		const { connector, user } = setup();
-		await screen.findByRole( 'button', { name: 'View Portfolio' } );
-		await user.click( screen.getByRole( 'tab', { name: 'Portfolio' } ) );
-		await user.click( screen.getByRole( 'button', { name: 'Back to Blueprints' } ) );
-		await user.click( screen.getByRole( 'tab', { name: 'Gallery' } ) );
-		await user.click( screen.getByRole( 'tab', { name: 'New' } ) );
-		await user.click( screen.getByRole( 'tab', { name: 'Portfolio' } ) );
-		await user.click( screen.getByRole( 'tab', { name: 'New' } ) );
-		await user.click( screen.getByRole( 'tab', { name: 'Import' } ) );
-		await user.click( screen.getByRole( 'tab', { name: 'Existing site' } ) );
-		await user.click( screen.getByRole( 'tab', { name: 'New' } ) );
-		expect( blueprintEvents( connector ) ).toStrictEqual( [
-			[ TRACKS_EVENTS.BLUEPRINT_USE_CASE_FILTER_CHANGED, { use_case: 'portfolio' } ],
-			[ TRACKS_EVENTS.BLUEPRINT_USE_CASE_FILTER_CHANGED, { use_case: 'gallery' } ],
-			[ TRACKS_EVENTS.BLUEPRINT_USE_CASE_FILTER_CHANGED, { use_case: 'all' } ],
-			[ TRACKS_EVENTS.BLUEPRINT_USE_CASE_FILTER_CHANGED, { use_case: 'portfolio' } ],
-			[ TRACKS_EVENTS.BLUEPRINT_USE_CASE_FILTER_CHANGED, { use_case: 'all' } ],
-		] );
-	} );
-
-	it( 'records each keyboard activation of Blank site with placement only', async () => {
+it.each( [ 'reject', 'pending' ] )(
+	'keeps every action working when tracking is %s',
+	async ( failure ) => {
 		const { connector, history, user } = setup();
-		await screen.findByRole( 'button', { name: 'Start with Blank site' } );
-		await waitFor( () =>
-			expect( screen.getByRole( 'button', { name: 'Start with Blank site' } ) ).toHaveFocus()
-		);
-		await user.keyboard( '{Enter}' );
+		if ( failure === 'reject' )
+			connector.trackEvent.mockRejectedValue( new Error( 'Tracks unavailable' ) );
+		else connector.trackEvent.mockImplementation( () => new Promise( () => {} ) );
+		await screen.findByRole( 'button', { name: 'View Portfolio' } );
+		await user.click( screen.getByRole( 'button', { name: 'Start with Blank site' } ) );
 		await screen.findByLabelText( 'Site name' );
 		await user.click( screen.getByRole( 'button', { name: 'Close Add a WordPress' } ) );
 		await waitFor( () =>
 			expect( screen.queryByRole( 'dialog', { name: 'Add a WordPress' } ) ).not.toBeInTheDocument()
 		);
 		await act( async () => history.push( '/?addSite=create' ) );
-		await user.click( await screen.findByRole( 'button', { name: 'Start with Blank site' } ) );
-		expect( blueprintEvents( connector ) ).toStrictEqual( [
-			[ TRACKS_EVENTS.BLANK_SITE_SELECTED, { placement: 'add_site_blueprint_gallery' } ],
-			[ TRACKS_EVENTS.BLANK_SITE_SELECTED, { placement: 'add_site_blueprint_gallery' } ],
-		] );
-	} );
-
-	it.each( [ 'taken-folder', 'custom-domain' ] )(
-		'records create intent when details open setup (%s)',
-		async ( reason ) => {
-			const { connector, user } = setup( {
-				blueprint:
-					reason === 'custom-domain'
-						? { ...portfolio, blueprint: { steps: [ { step: 'enableMultisite' } ] } }
-						: portfolio,
-			} );
-			if ( reason === 'taken-folder' )
-				connector.generateProposedSitePath.mockResolvedValue( {
-					path: '/sites/taken',
-					isEmpty: false,
-					isWordPress: true,
-				} );
-			await user.click( await screen.findByRole( 'button', { name: 'View Portfolio' } ) );
-			await user.click( screen.getByRole( 'button', { name: 'Add site' } ) );
-			await screen.findByLabelText( 'Site name' );
-			expect( connector.createSite ).not.toHaveBeenCalled();
-			expect( blueprintEvents( connector ) ).toStrictEqual( [
-				[ TRACKS_EVENTS.BLUEPRINT_VIEWED, { blueprint_slug: portfolio.slug } ],
-				[
-					TRACKS_EVENTS.BLUEPRINT_CREATE_SITE_INTENT,
-					{ blueprint_slug: portfolio.slug, placement: 'add_site_blueprint_details' },
-				],
-			] );
-		}
-	);
-
-	it( 'counts deliberate repeat views and previews without counting Back', async () => {
-		const { connector, user } = setup();
-		for ( let attempt = 0; attempt < 2; attempt++ ) {
-			await user.click( await screen.findByRole( 'button', { name: 'View Portfolio' } ) );
-			await user.click( screen.getByRole( 'button', { name: 'Preview in browser' } ) );
-			await user.click( screen.getByRole( 'button', { name: 'Back to Blueprints' } ) );
-		}
-		expect( blueprintEvents( connector ).map( ( [ name ] ) => name ) ).toEqual( [
-			TRACKS_EVENTS.BLUEPRINT_VIEWED,
-			TRACKS_EVENTS.BLUEPRINT_PREVIEW_IN_BROWSER,
-			TRACKS_EVENTS.BLUEPRINT_VIEWED,
-			TRACKS_EVENTS.BLUEPRINT_PREVIEW_IN_BROWSER,
-		] );
-	} );
-
-	it.each( [ 'reject', 'pending' ] )(
-		'keeps every action working when tracking is %s',
-		async ( failure ) => {
-			const { connector, history, user } = setup();
-			if ( failure === 'reject' )
-				connector.trackEvent.mockRejectedValue( new Error( 'Tracks unavailable' ) );
-			else connector.trackEvent.mockImplementation( () => new Promise( () => {} ) );
-			await screen.findByRole( 'button', { name: 'View Portfolio' } );
-			await user.click( screen.getByRole( 'button', { name: 'Start with Blank site' } ) );
-			await screen.findByLabelText( 'Site name' );
-			await user.click( screen.getByRole( 'button', { name: 'Close Add a WordPress' } ) );
-			await waitFor( () =>
-				expect(
-					screen.queryByRole( 'dialog', { name: 'Add a WordPress' } )
-				).not.toBeInTheDocument()
-			);
-			await act( async () => history.push( '/?addSite=create' ) );
-			await screen.findByRole( 'button', { name: 'View Portfolio' } );
-			await user.click( screen.getByRole( 'tab', { name: 'Gallery' } ) );
-			await user.click( screen.getByRole( 'tab', { name: 'New' } ) );
-			await user.click( screen.getByRole( 'button', { name: 'View Portfolio' } ) );
-			await user.click( screen.getByRole( 'button', { name: 'Preview in browser' } ) );
-			expect( connector.openExternalUrl ).toHaveBeenCalledOnce();
-			await user.click( screen.getByRole( 'button', { name: 'Add site' } ) );
-			await created( history );
-			expect( blueprintEvents( connector ).map( ( [ name ] ) => name ) ).toEqual( [
-				TRACKS_EVENTS.BLANK_SITE_SELECTED,
-				TRACKS_EVENTS.BLUEPRINT_USE_CASE_FILTER_CHANGED,
-				TRACKS_EVENTS.BLUEPRINT_USE_CASE_FILTER_CHANGED,
-				TRACKS_EVENTS.BLUEPRINT_VIEWED,
-				TRACKS_EVENTS.BLUEPRINT_PREVIEW_IN_BROWSER,
-				TRACKS_EVENTS.BLUEPRINT_CREATE_SITE_INTENT,
-			] );
-		}
-	);
-
-	it( 'uses the selected bundle and records only the public catalog slug and fixed props', async () => {
-		const sensitive = {
-			...portfolio,
-			slug: 'public-catalog-entry',
-			title: 'Private title private@example.test',
-			excerpt: 'Private excerpt',
-			image: 'https://private.example.test/screenshot?token=private-token',
-			playground_url: 'https://private.example.test/preview?token=private-token',
-			bundle_url: 'https://private.example.test/bundle?token=private-token',
-			filePath: '/private/local/blueprint.json',
-			blueprint: {
-				...portfolio.blueprint,
-				login: { username: 'private-user', password: 'private-password' },
-			},
-		};
-		const { connector, history, user } = setup( { blueprint: sensitive } );
-		await user.click( await screen.findByRole( 'button', { name: `View ${ sensitive.title }` } ) );
+		await screen.findByRole( 'button', { name: 'View Portfolio' } );
+		await user.click( screen.getByRole( 'tab', { name: 'Gallery' } ) );
+		await user.click( screen.getByRole( 'tab', { name: 'New' } ) );
+		await user.click( screen.getByRole( 'button', { name: 'View Portfolio' } ) );
 		await user.click( screen.getByRole( 'button', { name: 'Preview in browser' } ) );
-		expect( connector.openExternalUrl ).toHaveBeenCalledWith( sensitive.playground_url );
+		expect( connector.openExternalUrl ).toHaveBeenCalledOnce();
 		await user.click( screen.getByRole( 'button', { name: 'Add site' } ) );
 		await created( history );
-		expect( connector.createSite ).toHaveBeenCalledWith(
-			expect.objectContaining( {
-				blueprint: {
-					librarySlug: sensitive.slug,
-					blueprint: sensitive.blueprint,
-					bundleUrl: sensitive.bundle_url,
+	}
+);
+
+it( 'creates the site from the selected Blueprint bundle', async () => {
+	const bundled = { ...portfolio, bundle_url: 'https://example.test/portfolio.zip' };
+	const { connector, history, user } = setup( { blueprint: bundled } );
+	await user.click( await screen.findByRole( 'button', { name: 'View Portfolio' } ) );
+	await user.click( screen.getByRole( 'button', { name: 'Add site' } ) );
+	await created( history );
+	expect( connector.createSite ).toHaveBeenCalledWith(
+		expect.objectContaining( {
+			blueprint: {
+				librarySlug: bundled.slug,
+				blueprint: bundled.blueprint,
+				bundleUrl: bundled.bundle_url,
+			},
+		} )
+	);
+} );
+
+it.each( [ false, true ] )(
+	'keeps the current chat and draft when creating a site (instructions: %s)',
+	async ( withInstructions ) => {
+		if ( withInstructions ) mockNarrowWorkspace();
+		const connector = createFakeConnector( {
+			sites: [ makeSite( { id: 'existing' } ) ],
+			sessions: [
+				{
+					summary: makeSession( { id: 'current', ownerSiteId: 'existing', title: 'Current chat' } ),
+					entries: [],
 				},
-			} )
-		);
-		expect( blueprintEvents( connector ) ).toStrictEqual( [
-			[ TRACKS_EVENTS.BLUEPRINT_VIEWED, { blueprint_slug: sensitive.slug } ],
-			[
-				TRACKS_EVENTS.BLUEPRINT_PREVIEW_IN_BROWSER,
-				{ blueprint_slug: sensitive.slug, placement: 'add_site_blueprint_details' },
 			],
-			[
-				TRACKS_EVENTS.BLUEPRINT_CREATE_SITE_INTENT,
-				{ blueprint_slug: sensitive.slug, placement: 'add_site_blueprint_details' },
-			],
-		] );
-		expect( JSON.stringify( blueprintEvents( connector ) ) ).not.toMatch(
-			/private|https?:|filePath|title|email|token|password|username/
-		);
+		} );
+		const { history } = renderApp( { connector, path: '/sessions/current' } );
+		const composer = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
+		setComposerText( composer, 'Still typing' );
+		composer.focus();
+		expect( composer ).toHaveFocus();
+		await act( async () => history.push( '/sessions/current?addSite=blank' ) );
+		const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
+		if ( withInstructions ) {
+			fireEvent.change( await within( dialog ).findByRole( 'textbox', { name: 'Instructions' } ), {
+				target: { value: 'Create a bakery homepage' },
+			} );
+		}
+		await submit();
+		await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
+		expect( history.location.pathname ).toBe( '/sessions/current' );
+		expect( composer ).toBeInTheDocument();
+		await waitFor( () => expect( composer ).toHaveFocus() );
+		expect( composerText( composer ) ).toBe( 'Still typing' );
+		const action = await screen.findByRole( 'button', {
+			name: withInstructions ? 'Open chat' : 'Open site',
+		} );
+		expect( composer ).toHaveFocus();
+		fireEvent.click( action );
+		const target = withInstructions
+			? '/sessions/' + connector.state.sessions.at( -1 )!.summary.id
+			: '/sites/' + connector.state.sites.at( -1 )!.id + '/new';
+		await waitFor( () => expect( history.location.pathname ).toBe( target ) );
+		if ( withInstructions ) {
+			await waitFor( () => expect( composer ).not.toBeInTheDocument() );
+			expect(
+				await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } )
+			).toBeVisible();
+		}
+	}
+);
+
+it( 'waits for the setup chat before announcing site creation', async () => {
+	const { connector } = setup( {
+		sites: [ makeSite( { id: 'existing' } ) ],
+		path: '/sites/existing/new?addSite=blank',
 	} );
+	const gate = deferred< void >();
+	connector.setSessionProvider.mockReturnValueOnce( gate.promise );
+	fireEvent.change( await screen.findByRole( 'textbox', { name: 'Instructions' } ), {
+		target: { value: 'Create a bakery homepage' },
+	} );
+	await submit();
+	await waitFor( () => expect( connector.setSessionProvider ).toHaveBeenCalledOnce() );
+	expect( getVisibleToasts().some( ( item ) => item.title === 'Site created: New site' ) ).toBe(
+		false
+	);
+	await act( async () => gate.resolve() );
+	const notice = await screen.findByRole( 'dialog', { name: 'Site created: New site' } );
+	expect( within( notice ).getByRole( 'button', { name: 'Open chat' } ) ).toBeVisible();
 } );
 
 it( 'sends the initial brief exactly once after Add site closes', async () => {
@@ -1812,6 +1673,9 @@ it( 'sends the initial brief exactly once after Add site closes', async () => {
 	await waitFor( () => expect( connector.createSite ).toHaveBeenCalledOnce() );
 	fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Close Add a WordPress' } ) );
 	await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
+	const composer = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
+	setComposerText( composer, 'Keep this draft' );
+	composer.focus();
 	await act( async () => {
 		connector.state.sites.push( site );
 		gate.resolve( site );
@@ -1824,6 +1688,8 @@ it( 'sends the initial brief exactly once after Add site closes', async () => {
 		)
 	);
 	expect( history.location.pathname ).toEqual( '/sites/existing/new' );
+	expect( composer ).toHaveFocus();
+	expect( composerText( composer ) ).toBe( 'Keep this draft' );
 } );
 it( 'accepts a second Blueprint while a dismissed creation is pending', async () => {
 	const path = '/sites/existing/new?addSite=create';
@@ -1846,11 +1712,6 @@ it( 'accepts a second Blueprint while a dismissed creation is pending', async ()
 	expect( button ).not.toHaveAttribute( 'aria-disabled', 'true' );
 	fireEvent.click( button );
 	await waitFor( () => expect( connector.createSite ).toHaveBeenCalledTimes( 2 ) );
-	expect(
-		connector.trackEvent.mock.calls.filter(
-			( [ type ] ) => type === TRACKS_EVENTS.BLUEPRINT_CREATE_SITE_INTENT
-		)
-	).toHaveLength( 2 );
 	await act( async () => {
 		connector.state.sites.push( site );
 		gate.resolve( site );

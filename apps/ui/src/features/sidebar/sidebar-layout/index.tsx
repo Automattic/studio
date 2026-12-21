@@ -1,9 +1,16 @@
 import { Menu, Popover, ResizeHandle, ResizeOverlay, useHasOpenDialog } from '@studio/ds';
 import { useMediaQuery, useScrollFade } from '@studio/ds/hooks';
-import { getMotionDuration } from '@studio/ds/theme';
+import { useResizeSettling } from '@/data/use-resize-settling';
 import { __, isRTL } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+	useCallback,
+	useEffect,
+	useImperativeHandle,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from 'react';
 import { useConnector } from '@/data/core';
 import { useTourProgress } from '@/data/queries/use-tour-progress';
 import { useFullscreen } from '@/data/host/use-fullscreen';
@@ -26,16 +33,16 @@ import { UserMenu } from '@/features/account';
 import { AppToasts } from '@/features/notifications';
 import { SidebarHeader } from '@/features/sidebar/sidebar-header';
 import { SiteList } from '@/features/sidebar/site-list';
+import { WorkspaceNavigation } from '@/features/sidebar/workspace-navigation';
 import { useStoredFlag } from '@/lib/stored-map';
-import appIcon from '../../../../../studio/assets/studio-app-icon.ico';
 import styles from './style.module.css';
 import { useResizablePanel } from './use-resizable-panel';
 import { useSidebarWindowButtons } from './use-sidebar-window-buttons';
-import type { CSSProperties, PointerEvent, ReactNode, RefCallback } from 'react';
+import type { CSSProperties, PointerEvent, ReactNode, Ref, RefCallback } from 'react';
 
 const MAC_MENU_PADDING = { top: 48, right: 5, bottom: 5, left: 5 };
 const HOVER_OPEN_DELAY_MS = 180;
-const HOVER_CLOSE_DELAY_MS = 350;
+const HOVER_CLOSE_DELAY_MS = 150;
 
 const findToggle = () =>
 	[ ...document.querySelectorAll< HTMLElement >( '[data-sidebar-toggle]' ) ].find(
@@ -71,22 +78,18 @@ function SidebarContents( {
 
 interface SidebarLayoutProps {
 	children: ReactNode;
-	headerAction?: ReactNode;
+	panelToggleRef?: Ref< ( open: boolean ) => void >;
+	panelOpen?: boolean;
 	chatOnly?: boolean;
+	showSidebar?: boolean;
 }
-export function SidebarLayout( props: SidebarLayoutProps ) {
-	const { capabilities } = useConnector();
-	if ( capabilities.guest ) {
-		return (
-			<div className={ styles.root }>
-				<main className={ styles.main }>{ props.children }</main>
-				<AppToasts topCenter={ props.chatOnly } />
-			</div>
-		);
-	}
-	return <WorkspaceSidebar { ...props } />;
-}
-function WorkspaceSidebar( { children, headerAction, chatOnly = false }: SidebarLayoutProps ) {
+export function SidebarLayout( {
+	children,
+	panelToggleRef,
+	panelOpen = false,
+	chatOnly = false,
+	showSidebar = true,
+}: SidebarLayoutProps ) {
 	const connector = useConnector();
 	const hosted = ! connector.capabilities.localMachine;
 	const fullscreen = useFullscreen();
@@ -98,7 +101,9 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 		! progress.pause &&
 		! hasOpenDialog;
 	const hasCoarsePointer = useMediaQuery( '(any-pointer: coarse)' );
-	const [ collapsed, setCollapsed ] = useStoredFlag( SIDEBAR_COLLAPSED_STORAGE_KEY, false );
+	const [ savedCollapsed, setCollapsed ] = useStoredFlag( SIDEBAR_COLLAPSED_STORAGE_KEY, false );
+	const [ collapsedForPanel, setCollapsedForPanel ] = useState( false );
+	const collapsed = savedCollapsed || collapsedForPanel;
 	const sidebarResize = useResizablePanel( {
 		config: SIDEBAR_PANEL_CONFIG,
 		storageKey: SIDEBAR_PANEL_STORAGE_KEY,
@@ -112,28 +117,19 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 		'closed'
 	);
 	const [ retainFlyout, setRetainFlyout ] = useState( false );
+	if ( ! showSidebar && sidebarFlyoutState !== 'closed' ) setSidebarFlyoutState( 'closed' );
 	const peek = sidebarFlyoutState === 'hover';
 	const sidebarFlyoutOpen = sidebarFlyoutState === 'open';
 	const focusDockedSidebar = useRef( false );
 	const focusHeaderToggle = useRef( false );
-	// Keep the sidebar in place while the dock makes room for it.
-	const [ dockingFromPeek, setDockingFromPeek ] = useState( false );
-	useEffect( () => {
-		if ( ! dockingFromPeek ) return;
-		const timer = window.setTimeout(
-			() => setDockingFromPeek( false ),
-			getMotionDuration( 'layout' )
-		);
-		return () => window.clearTimeout( timer );
-	}, [ dockingFromPeek ] );
 	const dockedSidebarRef = useRef< HTMLElement >( null );
 	const setDockedFade = useScrollFade< HTMLDivElement >();
 	const setFlyoutFade = useScrollFade< HTMLElement >();
 	const dockedSidebarScrollRef = useRef< HTMLDivElement >( null );
 	const dockScrollTop = useRef( 0 );
-	const hoverBlockedUntil = useRef( 0 );
 	const sidebarEdge = useRef< HTMLDivElement >( null );
 	const pointerOnSidebarEdge = useRef( false );
+	const dragRelease = useRef< { x: number; y: number } | null >( null );
 	const restoreSidebarFlyoutFocus = useRef( false );
 	const restoreSidebarDialogFocus = useRef( false );
 	const sidebarFlyoutRef = useRef< HTMLElement >( null );
@@ -146,9 +142,26 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 		setSidebarFlyoutState( 'closed' );
 	}, [ clearHoverTimer ] );
 	useEffect( () => {
+		if ( ! peek ) return;
+		const dismissPeek = ( event: KeyboardEvent ) => {
+			if ( event.target instanceof Element && event.target.closest( `.${ styles.sidebarFlyout }` ) )
+				return;
+			if ( event.key === 'Tab' || event.key.startsWith( 'Arrow' ) ) {
+				closeSidebarFlyout();
+			}
+		};
+		document.addEventListener( 'keydown', dismissPeek, true );
+		return () => document.removeEventListener( 'keydown', dismissPeek, true );
+	}, [ peek, closeSidebarFlyout ] );
+	useLayoutEffect( () => {
+		if ( collapsedForPanel && ! panelOpen ) {
+			closeSidebarFlyout();
+			setCollapsedForPanel( false );
+		}
+	}, [ collapsedForPanel, panelOpen, closeSidebarFlyout ] );
+	useEffect( () => {
 		if ( hasOpenDialog ) {
 			pointerOnSidebarEdge.current = false;
-			setDockingFromPeek( false );
 			if ( sidebarFlyoutState !== 'closed' ) {
 				setRetainFlyout( true );
 				restoreSidebarDialogFocus.current = true;
@@ -165,6 +178,7 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 	useEffect( () => {
 		const reopen = () => {
 			closeSidebarFlyout();
+			setCollapsedForPanel( false );
 			setCollapsed( false );
 		};
 		window.addEventListener( PANEL_WIDTHS_RESET_EVENT, reopen );
@@ -181,18 +195,42 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 		wasEmptyWorkspace.current = emptyWorkspace;
 	}, [ hosted, workspaceLoaded, emptyWorkspace, overlay, setCollapsed ] );
 	useEffect( () => {
-		if ( overlay ) setCollapsed( true );
+		if ( overlay && showSidebar ) setCollapsed( true );
 		return clearHoverTimer;
-	}, [ overlay, setCollapsed, clearHoverTimer ] );
+	}, [ overlay, showSidebar, setCollapsed, clearHoverTimer ] );
 	const [ wasOverlay, setWasOverlay ] = useState( overlay );
 	if ( wasOverlay !== overlay ) {
 		setWasOverlay( overlay );
 		setSidebarFlyoutState( ! overlay && sidebarFlyoutState !== 'closed' ? 'hover' : 'closed' );
 	}
-	const docked = ! overlay && ! collapsed;
+	const docked = showSidebar && ! overlay && ! collapsed;
+	const settling = useResizeSettling( sidebarResize.isResizing, docked ? 'docked' : 'collapsed' );
+	useLayoutEffect( () => {
+		const release = dragRelease.current;
+		dragRelease.current = null;
+		const edge = sidebarEdge.current?.getBoundingClientRect();
+		// A release over the newly exposed edge isn't a fresh hover.
+		pointerOnSidebarEdge.current = !! (
+			edge &&
+			release &&
+			release.x >= edge.left &&
+			release.x < edge.right &&
+			release.y >= edge.top &&
+			release.y < edge.bottom
+		);
+	}, [ docked, sidebarResize.isResizing ] );
+	useImperativeHandle(
+		panelToggleRef,
+		() => ( open ) => {
+			closeSidebarFlyout();
+			setCollapsedForPanel( open && docked );
+			if ( ! open && ! overlay && savedCollapsed ) setCollapsed( false );
+		},
+		[ closeSidebarFlyout, docked, overlay, savedCollapsed, setCollapsed ]
+	);
 	const open = docked || sidebarFlyoutOpen;
 	const sidebarFlyoutVisible = sidebarFlyoutState !== 'closed';
-	const flyoutContentsRef = useSidebarWindowButtons( docked, sidebarFlyoutVisible );
+	useSidebarWindowButtons( fullscreen );
 	useLayoutEffect( () => {
 		if ( docked && focusDockedSidebar.current ) {
 			focusDockedSidebar.current = false;
@@ -216,12 +254,9 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 	const hoverEnter = useCallback( () => {
 		clearHoverTimer();
 		if ( ! hasOpenDialog && ! open && ! peek ) {
-			hoverTimer.current = setTimeout(
-				() => {
-					setSidebarFlyoutState( 'hover' );
-				},
-				Math.max( HOVER_OPEN_DELAY_MS, hoverBlockedUntil.current - performance.now() )
-			);
+			hoverTimer.current = setTimeout( () => {
+				setSidebarFlyoutState( 'hover' );
+			}, HOVER_OPEN_DELAY_MS );
 		}
 	}, [ clearHoverTimer, hasOpenDialog, open, peek ] );
 	const hoverLeave = useCallback( () => {
@@ -234,8 +269,10 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 		}
 	}, [ clearHoverTimer, peek ] );
 	const handleWindowLeave = ( event: PointerEvent ) => {
+		const wasOnEdge = pointerOnSidebarEdge.current;
 		pointerOnSidebarEdge.current = false;
 		if (
+			wasOnEdge ||
 			open ||
 			hasOpenDialog ||
 			event.pointerType !== 'mouse' ||
@@ -279,11 +316,9 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 		const focusedToggle = document.activeElement?.hasAttribute( 'data-sidebar-toggle' );
 		focusDockedSidebar.current = ! overlay && ( peek || ( collapsed && !! focusedToggle ) );
 		focusHeaderToggle.current = ! overlay && ! collapsed && !! focusedToggle;
-		setDockingFromPeek( peek && ! overlay && getMotionDuration( 'layout' ) > 0 );
-		hoverBlockedUntil.current = performance.now() + HOVER_CLOSE_DELAY_MS;
 		clearHoverTimer();
 		if ( overlay ) {
-			restoreSidebarFlyoutFocus.current = ! sidebarFlyoutOpen;
+			restoreSidebarFlyoutFocus.current = true;
 			setSidebarFlyoutState( sidebarFlyoutOpen ? 'closed' : 'open' );
 			if ( peek )
 				sidebarFlyoutRef.current
@@ -291,6 +326,7 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 					?.focus( { preventScroll: true } );
 		} else {
 			setSidebarFlyoutState( 'closed' );
+			setCollapsedForPanel( false );
 			setCollapsed( ! collapsed );
 		}
 	}, [
@@ -304,20 +340,31 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 	] );
 	const sidebarStyle = {
 		'--sidebar-width': `${ sidebarResize.width }px`,
-		'--docked-sidebar-width': docked ? 'var(--sidebar-width)' : '0px',
+		'--sidebar-collapse': docked ? sidebarResize.collapseProgress : 1,
 	} as CSSProperties;
 
-	useEffect( () => connector.onToggleSidebar( toggleSidebar ), [ connector, toggleSidebar ] );
+	const sidebarToggle = showSidebar ? toggleSidebar : undefined;
+	const headerAction = showSidebar ? <WorkspaceNavigation /> : null;
+	useEffect(
+		() => sidebarToggle && connector.onToggleSidebar( sidebarToggle ),
+		[ connector, sidebarToggle ]
+	);
 
 	return (
 		<SidebarHeaderActionContext.Provider value={ headerAction }>
 			<SidebarCollapsedContext.Provider value={ ! docked }>
 				<SidebarOpenContext.Provider value={ open }>
-					<SidebarToggleContext.Provider value={ toggleSidebar }>
+					<SidebarToggleContext.Provider value={ sidebarToggle }>
 						<SidebarHoverContext.Provider value={ { peek } }>
 							<div
 								className={ styles.root }
+								onMouseUpCapture={ ( event ) => {
+									if ( sidebarResize.isResizing ) {
+										dragRelease.current = { x: event.clientX, y: event.clientY };
+									}
+								} }
 								data-mac-title-bar={ hasMacTitleBar || undefined }
+								data-sidebar-settling={ settling || undefined }
 								data-sidebar-below-header={
 									( ( overlay || hosted ) && ! hasMacTitleBar ) || undefined
 								}
@@ -325,26 +372,31 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 								onPointerEnter={ ( event ) => {
 									if ( peek && event.pointerType === 'mouse' ) hoverLeave();
 								} }
-								onPointerLeave={ handleWindowLeave }
-								onPointerMove={ hasCoarsePointer ? handleMouseMoveOnTouchDevice : undefined }
+								onPointerLeave={ hosted ? undefined : handleWindowLeave }
+								onPointerMove={
+									! hosted && hasCoarsePointer ? handleMouseMoveOnTouchDevice : undefined
+								}
 							>
-								{ hosted && (
-									<img
-										className={ styles.appIcon }
-										src={ appIcon }
-										alt="WordPress Studio"
-										draggable={ false }
-									/>
+								{ hosted && ( ! showSidebar || docked ) && (
+									<span className={ styles.brand }>WordPress Studio</span>
 								) }
-								{ ! docked && ! hasOpenDialog && (
+								{ ! hosted && ! docked && ! hasOpenDialog && (
 									<div
 										ref={ sidebarEdge }
 										className={ styles.sidebarEdge }
 										aria-hidden="true"
 										onPointerEnter={ ( event ) => {
-											if ( event.pointerType === 'mouse' && event.buttons === 0 ) hoverEnter();
+											if (
+												! pointerOnSidebarEdge.current &&
+												event.pointerType === 'mouse' &&
+												event.buttons === 0
+											)
+												hoverEnter();
 										} }
-										onPointerLeave={ hoverLeave }
+										onPointerLeave={ () => {
+											pointerOnSidebarEdge.current = false;
+											hoverLeave();
+										} }
 									/>
 								) }
 								<div className={ styles.windowDragStrip } aria-hidden="true" />
@@ -357,7 +409,7 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 									className={ styles.sidebarFlyoutAnchor }
 									aria-hidden
 								/>
-								{ ( ! docked || retainFlyout ) && (
+								{ showSidebar && ( ! docked || retainFlyout ) && (
 									<Popover.Root
 										open={ peek || sidebarFlyoutOpen }
 										onOpenChange={ ( next, details ) => {
@@ -376,7 +428,9 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 												details.cancel();
 												return;
 											}
-											if ( ! next ) closeSidebarFlyout();
+											if ( ! next ) {
+												closeSidebarFlyout();
+											}
 										} }
 									>
 										<Popover.Popup
@@ -413,7 +467,6 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 											className={ styles.sidebarFlyout }
 										>
 											<aside
-												ref={ flyoutContentsRef }
 												className={ styles.sidebarFlyoutContents }
 												onPointerEnter={ clearHoverTimer }
 												onPointerLeave={ hoverLeave }
@@ -431,27 +484,28 @@ function WorkspaceSidebar( { children, headerAction, chatOnly = false }: Sidebar
 										</Popover.Popup>
 									</Popover.Root>
 								) }
-								<div
-									className={ clsx(
-										styles.sidebarFrame,
-										! docked && styles.sidebarCollapsed,
-										dockingFromPeek && styles.sidebarDocking,
-										sidebarResize.isResizing && styles.sidebarResizing
-									) }
-									aria-hidden={ ! docked || undefined }
-								>
-									<aside ref={ dockedSidebarRef } className={ styles.sidebar }>
-										<SidebarHeader action={ docked ? headerAction : undefined } />
-										<SidebarContents
-											active={ docked }
-											hasMacTitleBar={ hasMacTitleBar }
-											scrollRef={ ( node ) => {
-												dockedSidebarScrollRef.current = node;
-												setDockedFade( node );
-											} }
-										/>
-									</aside>
-								</div>
+								{ showSidebar && (
+									<div
+										className={ clsx(
+											styles.sidebarFrame,
+
+											sidebarResize.isResizing && styles.sidebarResizing
+										) }
+										aria-hidden={ ! docked || undefined }
+									>
+										<aside ref={ dockedSidebarRef } className={ styles.sidebar }>
+											<SidebarHeader />
+											<SidebarContents
+												active={ docked }
+												hasMacTitleBar={ hasMacTitleBar }
+												scrollRef={ ( node ) => {
+													dockedSidebarScrollRef.current = node;
+													setDockedFade( node );
+												} }
+											/>
+										</aside>
+									</div>
+								) }
 								<main
 									ref={ workspaceRef }
 									className={ styles.main }

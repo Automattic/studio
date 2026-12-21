@@ -26,20 +26,20 @@ export function closeKeptSshConnections(): void {
 	const prefix = `${ keptConnectionOwner() }-`;
 	let names: string[];
 	try {
-		names = readdirSync( folder );
+		names = readdirSync( folder ).filter( ( name ) => name.startsWith( prefix ) );
 	} catch {
 		return;
 	}
+	closeKeepersSync(
+		names
+			.filter( ( name ) => name.endsWith( '.json' ) )
+			.map( ( name ) => path.join( folder, name ) )
+	);
 	if ( process.platform === 'win32' ) {
-		closeKeepersSync(
-			names
-				.filter( ( name ) => name.startsWith( prefix ) && name.endsWith( '.json' ) )
-				.map( ( name ) => path.join( folder, name ) )
-		);
 		return;
 	}
 	for ( const name of names ) {
-		if ( name.startsWith( prefix ) && ! name.endsWith( '.lock' ) ) {
+		if ( ! name.endsWith( '.lock' ) && ! name.endsWith( '.json' ) ) {
 			spawnSync(
 				'ssh',
 				[ '-O', 'exit', '-o', `ControlPath=${ path.join( folder, name ) }`, '--', 'studio' ],

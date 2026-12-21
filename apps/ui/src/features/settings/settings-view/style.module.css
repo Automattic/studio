@@ -179,10 +179,6 @@
 	}
 }
 
-.apiKeyInput {
-	max-inline-size: 420px;
-}
-
 .cliToggleTrigger {
 	display: inline-flex;
 }
@@ -193,11 +189,13 @@
 }
 
 .errorMessage {
+	--surface: var( --destructive-surface );
+
 	margin-block-end: var( --space-3 );
 	padding: var( --space-2 ) var( --space-3 );
 	border: 1px solid color-mix( in srgb, var( --destructive ) 35%, transparent );
 	border-radius: var( --radius-lg );
-	background: color-mix( in srgb, var( --destructive ) 8%, var( --chrome ) );
+	background: var( --surface );
 	color: var( --destructive );
 	font-size: var( --text-xxs );
 	line-height: 20px;
@@ -316,10 +314,6 @@
 
 .previewActions {
 	display: flex;
-}
-
-.dialogError {
-	color: var( --destructive );
 }
 
 .folderPath {
@@ -597,5 +591,5 @@
 	inline-size: var( --space-1_5 );
 	block-size: var( --space-1_5 );
 	border-radius: var( --radius-full );
-	background-color: var( --success );
+	background-color: var( --status-running );
 }

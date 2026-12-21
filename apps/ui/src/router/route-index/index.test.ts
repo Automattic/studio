@@ -42,7 +42,7 @@ async function runBeforeLoad(
 			fetchQuery: async ( { queryFn }: { queryFn: () => unknown } ) => queryFn(),
 		},
 		connector: {
-			capabilities: { remoteChats: true },
+			capabilities: {},
 			getSites: async () => {
 				if ( sites instanceof Error ) throw sites;
 				return sites;

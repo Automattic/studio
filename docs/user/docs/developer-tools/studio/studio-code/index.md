@@ -17,7 +17,7 @@ WordPress Studio Code creates themes and plugins, edits files, runs WP-CLI comma
 2.  Type your request in the composer at the bottom of the chat, next to the site preview.
 3.  Send the message.
 
-The agent replies in the chat and makes the changes in your site. When a reply changes the site, the site preview reloads once the reply ends, so it shows the result. If you haven’t connected an AI provider yet, the composer shows “Connect a provider to build and edit your site.” Click **Connect** to open **Settings → Models**.
+The agent replies in the chat and makes the changes in your site. When a reply changes the site, the site preview reloads once the reply ends, so it shows the result. If you haven’t connected an AI provider yet, the composer shows “No AI provider connected.” Click **Connect** to open **Settings → Models**.
 
 ![The WordPress Studio window with a site selected: the sidebar, a WordPress Studio Code chat polishing the site’s home page, and the site preview beside it.](../../../../screenshots/images/workspace-chat.webp)
 
@@ -89,6 +89,8 @@ The agent can also make images for your site. See [Image generation in WordPress
 - <span id="uploads"></span>**Desktop:** drag files into the chat, paste them, or click **+** in the composer and choose **Add files**. You can also drag an image from a web page in your browser into the chat. To attach a screenshot of the site preview, choose **Take screenshot** from **Browser options** above the preview.
 - **Terminal:** drag files into the chat, or point to a local file or folder.
 
+When you send images in a site’s chat, WordPress Studio adds them to that site’s **Media Library**. This includes screenshots and reference images you attach. On a live site, anyone with the image URL may be able to view it.
+
 In the desktop app, you can keep typing while a file loads. If you send before it’s ready, the message goes out once every attachment has finished loading. To drop a file that’s still loading, click the close button on its chip.
 
 The Fast tier reads text only. To send an image, choose Balanced or Strong, or another provider’s model, first.
@@ -107,7 +109,7 @@ To change direction during a reply, steer the agent. It can act on your correcti
 
 In the desktop app, each queued message also has **Edit** (the pencil) and **Delete** (the trash can). **Edit** moves the message back into the composer; click **Save** to put it back in the queue or **Cancel** to leave it as it was. To change the order, drag a message, or focus its handle and press the Up and Down arrow keys.
 
-If you stop a reply, or a reply ends with an error, the queue pauses and nothing more is sent. Click **Resume** or **Retry** to continue, or **Steer** to send one queued message. You can edit a failed message without losing a newer draft.
+If you stop a reply, or a reply ends with an error, the queue pauses and nothing more is sent. Click **Resume queue** or **Retry queue** to continue, or **Steer** to send one queued message. You can edit a failed message without losing a newer draft.
 
 In the terminal, run `/queue` to manage the queue. Choose **Pause queue** or **Resume queue**, or pick a message and choose **Steer**, **Edit message**, **Move up**, **Move down**, or **Remove**. `/queue` followed by a message adds it to the queue, and `/queue pause` and `/queue resume` do the same as the menu.
 
@@ -369,16 +371,17 @@ AI responses pause until you add more AI credits. Your local sites keep running,
 
 <span id="when-the-chat-box-cant-send"></span>In the desktop app, when a chat can’t send yet, the composer says why and offers the next step. You can still read the chat while the notice shows.
 
-| The composer shows                                                   | What to do                                                                                                                                                        |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| “Connect a provider to build and edit your site.”                    | Click **Connect** to open **Settings → Models**, and log in with WordPress.com or connect another AI provider.                                                    |
-| “Add a payment method to use WordPress.com AI.”                      | Click **Set up** to add one on WordPress.com. WordPress Studio checks again when you come back to the app.                                                        |
-| “Verify your email to use WordPress.com AI.”                         | Open the verification email from WordPress.com and follow its link, then come back to WordPress Studio or click **Refresh**.                                      |
-| “Studio Code AI is currently available through limited beta access.” | Click **Learn more**.                                                                                                                                             |
-| “Connect a different provider to continue this chat.”                | Click **Connect** to open **Settings → Models**.                                                                                                                  |
-| “You’re out of WordPress.com AI credits.”                            | Click **Add credits** to buy more. See [What happens when you reach the limit](https://wordpress.studio/docs/studio-code/#what-happens-when-you-reach-the-limit). |
-| “The models you turned on need credits.”                             | Click **Add credits** to buy AI credits, or turn on **Fast** for WordPress.com in **Settings → Models**.                                                          |
-| “This site needs hosting features.”                                  | In a chat on a live WordPress.com site, click **Activate** to turn on hosting features for the site.                                                              |
+| The composer shows                        | What to do                                                                                                                                                        |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| “You’re offline.”                         | Reconnect to the internet, then click **Retry**.                                                                                                                  |
+| “This preview is expired.”                | Click **Launch** to choose a plan for the site. If WordPress.com hasn’t provided a launch link, click **Learn more** for details about expiration.                |
+| “No AI provider connected.”               | Click **Connect** to open **Settings → Models**, and log in with WordPress.com or connect another AI provider.                                                    |
+| “No payment method.”                      | Click **Add method** to save one for WordPress.com AI. WordPress Studio checks again when you come back to the app.                                               |
+| “Verify your WordPress.com email.”        | Open the verification email from WordPress.com and follow its link, then come back to WordPress Studio or click **Retry**.                                        |
+| “Use another AI provider.”                | Click **View models** to choose another provider in **Settings → Models**.                                                                                        |
+| “You’re out of WordPress.com AI credits.” | Click **Add credits** to buy more. See [What happens when you reach the limit](https://wordpress.studio/docs/studio-code/#what-happens-when-you-reach-the-limit). |
+| “Paid credits required.”                  | Click **Add credits** to buy AI credits, or turn on **Fast** for WordPress.com in **Settings → Models**.                                                          |
+| “This site needs hosting features.”       | In a chat on a live WordPress.com site, click **Activate** to turn on hosting features for the site.                                                              |
 
 ### Why can’t I choose Balanced or Strong?
 

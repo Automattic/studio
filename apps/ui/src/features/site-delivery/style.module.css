@@ -11,6 +11,12 @@
 	top: var( --band-height );
 }
 
+.publishPopover,
+.publishRows {
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
+}
+
 .publishPopover {
 	--publish-inset: var( --space-2 );
 	--surface: var( --surface-1 );
@@ -19,13 +25,11 @@
 	max-block-size: var( --available-height );
 	padding: var( --publish-inset );
 	border-radius: calc( var( --radius-lg ) + var( --publish-inset ) );
-	font-size: var( --text-xs );
-	line-height: var( --text-xs--line-height );
 	overflow-x: hidden;
 	overflow-y: auto;
 	transition:
-		transform var( --motion-duration-layout ) var( --motion-ease-drawer ),
-		opacity var( --motion-duration-layout ) var( --motion-ease-drawer );
+		transform var( --motion-duration-overlay ) var( --motion-ease-drawer ),
+		opacity var( --motion-duration-overlay ) var( --motion-ease-drawer );
 }
 
 .publishPopover:is( [data-starting-style], [data-ending-style] ) {
@@ -46,7 +50,7 @@
 	transition: none;
 }
 
-.publishPopover :is( .accessTrigger, .destinationRowControl ) {
+:is( .publishPopover, .publishRows ) :is( .accessTrigger, .destinationRowControl ) {
 	font-size: inherit;
 	font-weight: var( --font-weight-normal );
 	line-height: inherit;
@@ -160,6 +164,14 @@
 	margin-inline-start: auto;
 }
 
+.signInMessage {
+	margin: 0;
+	padding: var( --space-1_5 ) var( --space-2 ) 0;
+	font-size: var( --text-sm );
+	line-height: var( --text-sm--line-height );
+	color: var( --muted-foreground );
+}
+
 .changeStatus {
 	margin-top: var( --space-3 );
 	font-size: var( --text-sm );
@@ -230,7 +242,7 @@
 }
 .liveDot {
 	display: flex;
-	color: var( --success );
+	color: var( --status-running );
 }
 .changeDot {
 	display: flex;
@@ -383,6 +395,11 @@
 
 .footerActions > .footerStatus {
 	flex: 1;
+}
+
+/* Keep the expiry link and the inline cancel action the same height. */
+.previewExpiry > button {
+	border-block: var( --border-width ) solid transparent;
 }
 
 .previewExpiryPopover {

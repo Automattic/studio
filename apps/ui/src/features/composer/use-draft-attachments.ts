@@ -18,12 +18,14 @@ import {
 	removeAnnotations,
 	useSiteAnnotations,
 } from '@/features/annotations';
+import { usePendingDraftAttachments } from './draft-store';
 import { pendingComposerFilesSlot } from './pending-files';
 
 // File/image attachments (attach button, drop and paste). Images ride as
 // base64 content blocks; other files are referenced by disk path. The site's
 // staged annotations show first, as one file.
 export function useDraftAttachments( {
+	draftKey,
 	initialAttachments,
 	editing,
 	siteId,
@@ -31,6 +33,7 @@ export function useDraftAttachments( {
 	dropTarget,
 	textareaRef,
 }: {
+	draftKey?: string;
 	initialAttachments: ComposerAttachment[];
 	editing: boolean;
 	siteId?: string;
@@ -39,15 +42,18 @@ export function useDraftAttachments( {
 	textareaRef: RefObject< { focus(): void } | null >;
 } ) {
 	// A read can finish while the user edits a queued message. Keep each
-	// draft's uploads, failures and retry order with the draft that owns them.
+	// draft's uploads and failures with the draft that owns them.
 	const draft = useComposerAttachments( initialAttachments, { retainFailures: true } );
+	usePendingDraftAttachments( draftKey, draft );
 	const edit = useComposerAttachments( [], { retainFailures: true } );
 	const {
 		error: attachmentError,
+		errorKind: attachmentErrorKind,
+		dismissError: dismissAttachmentError,
 		attachments,
 		addFiles,
 		addDroppedImage,
-		failedAttachments,
+		hasFailedAttachment,
 		pendingAttachments,
 		attachmentStatus,
 		removeAttachment,
@@ -119,6 +125,8 @@ export function useDraftAttachments( {
 		),
 		addFiles,
 		attachmentError,
+		attachmentErrorKind,
+		dismissAttachmentError,
 		attachments,
 		restoreAttachments,
 		pasteHandlers,
@@ -127,7 +135,7 @@ export function useDraftAttachments( {
 		shownAttachments,
 		removeShownAttachment,
 		isDraggingFiles,
-		failedAttachments,
+		hasFailedAttachment,
 		pendingAttachments,
 		attachmentStatus,
 		focusComposer,

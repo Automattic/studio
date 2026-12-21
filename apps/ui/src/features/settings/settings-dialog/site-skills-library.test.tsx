@@ -326,14 +326,6 @@ describe( 'site skills library', () => {
 			);
 			expect( await screen.findByRole( 'textbox', { name: 'Search skills' } ) ).toBeVisible();
 		} );
-
-		it( 'offers neither where the server can only list skills', async () => {
-			setup( [ lookbook ], false, { capabilities: { skillEditing: false } as never } );
-			fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Lookbook post' } ) );
-			expect( await screen.findByRole( 'menuitem', { name: 'Delete' } ) ).toBeVisible();
-			expect( screen.queryByRole( 'menuitem', { name: 'Edit' } ) ).not.toBeInTheDocument();
-			expect( screen.queryByRole( 'button', { name: 'Add skill' } ) ).not.toBeInTheDocument();
-		} );
 	} );
 
 	it( 'leaves out the skills for all sites, which the App tab lists', async () => {

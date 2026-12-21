@@ -744,7 +744,15 @@ function getSiteSections(): Section[] {
 			label: __( 'Checkpoints' ),
 			aliases: [ __( 'Restore' ), __( 'Rollback' ), __( 'Undo changes' ) ],
 			icon: FlagIcon,
-			settings: [ setting( 'section', __( 'Saved checkpoints' ), '', 'site-checkpoint-list' ) ],
+			settings: [
+				setting(
+					'navigate',
+					__( 'Save checkpoints automatically' ),
+					__( 'Save this site before a chat message, a pull or an import.' ),
+					'site-checkpoints-enabled'
+				),
+				setting( 'section', __( 'Saved checkpoints' ), '', 'site-checkpoint-list' ),
+			],
 		},
 	];
 }
@@ -773,7 +781,11 @@ const LOCAL_MACHINE_IDS = new Set( [
 	...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => `${ id }-provider` ),
 ] );
 
-const CHECKPOINT_IDS = new Set( [ 'site-checkpoints', 'checkpoints-enabled' ] );
+const CHECKPOINT_IDS = new Set( [
+	'site-checkpoints',
+	'checkpoints-enabled',
+	'site-checkpoints-enabled',
+] );
 
 export interface SectionCapabilities {
 	signedIn?: boolean;
@@ -784,7 +796,6 @@ export interface SectionCapabilities {
 	globalSkills?: boolean;
 	// The host saves and restores sites' checkpoints.
 	checkpoints?: boolean;
-	sessionConfirmations?: boolean;
 	chatArchivePreference?: boolean;
 	followUpPreference?: boolean;
 }
@@ -798,7 +809,6 @@ export function getSections(
 		loopbackSignIn = true,
 		globalSkills = true,
 		checkpoints = true,
-		sessionConfirmations = true,
 		chatArchivePreference = true,
 		followUpPreference = true,
 	}: SectionCapabilities = {}
@@ -810,7 +820,6 @@ export function getSections(
 		loopbackSignIn &&
 		globalSkills &&
 		checkpoints &&
-		sessionConfirmations &&
 		followUpPreference &&
 		chatArchivePreference
 	) {
@@ -820,7 +829,6 @@ export function getSections(
 		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) &&
 		( globalSkills || id !== 'skills' ) &&
 		( checkpoints || ! CHECKPOINT_IDS.has( id ) ) &&
-		( sessionConfirmations || id !== 'site-confirmations' ) &&
 		( followUpPreference || id !== 'follow-up-behavior' ) &&
 		( chatArchivePreference || id !== 'confirm-chat-archive' );
 	return sections

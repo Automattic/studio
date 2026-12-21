@@ -37,6 +37,7 @@ export enum SiteCommandLoggerAction {
 	ASSIGN_PORT = 'assignPort',
 	SETUP_WORDPRESS = 'setupWordPress',
 	SAVE_SITE = 'saveSite',
+	COPY_SITE = 'copySite',
 	APPLY_BLUEPRINT = 'applyBlueprint',
 	EXTRACT_BACKUP = 'extractBackup',
 	IMPORT_SITE = 'importSite',
@@ -47,10 +48,8 @@ export enum SiteCommandLoggerAction {
 	CREATE_BACKUP = 'createBackup',
 	EXPORT_DATABASE = 'exportDatabase',
 	EXPORT_WP_CONTENT = 'exportWpContent',
-	EXPORT_CONFIG = 'exportConfig',
 	DELETE_PREVIEW_SITES = 'deletePreviewSites',
 	DELETE_FILES = 'deleteFiles',
-	CHECKING_DEPENDENCY_UPDATES = 'checkingDependencyUpdates',
 	ENSURE_PHP_BINARY = 'ensurePhpBinary',
 	SAVE_CHECKPOINT = 'saveCheckpoint',
 }
@@ -67,22 +66,16 @@ export enum PullCommandLoggerAction {
 	LOAD_SITES = 'loadSites',
 	PREFLIGHT = 'preflight',
 	LOAD_WPCOM_SITES = 'loadWpComSites',
-	ABORT_IMPORT = 'abortImport',
-	CREATE_SITE = 'createSite',
 	DOWNLOAD_FILES = 'downloadFiles',
 	// Reprint steps that write the site: a re-pull's download, and every pull's steps after it.
 	UPDATE_SITE = 'updateSite',
-	DOWNLOAD_SQL = 'downloadSql',
 	START_SITE = 'startSite',
-	IMPORT_SQL = 'importSql',
-	URL_REWRITE = 'urlRewrite',
 	SAVE_CHECKPOINT = 'saveCheckpoint',
 }
 
 export enum BlueprintCommandLoggerAction {
 	FETCH_BLUEPRINTS = 'fetchBlueprints',
 	FETCH_BLUEPRINT = 'fetchBlueprint',
-	DOWNLOAD_BUNDLE = 'downloadBundle',
 }
 
 export enum SyncCommandLoggerAction {
@@ -93,12 +86,9 @@ export enum SyncCommandLoggerAction {
 	FETCH_REMOTE_SITES = 'fetchRemoteSites',
 	ARCHIVE = 'archive',
 	UPLOAD = 'upload',
-	INITIATE_IMPORT = 'initiateImport',
-	POLL_IMPORT = 'pollImport',
 	INITIATE_BACKUP = 'initiateBackup',
 	POLL_BACKUP = 'pollBackup',
 	START_SITE = 'startSite',
 	DOWNLOAD = 'download',
-	IMPORT = 'import',
 	SAVE_CHECKPOINT = 'saveCheckpoint',
 }

@@ -22,7 +22,7 @@ interface ConnectSiteLifecycle {
 	persistConnection: ( localSiteId: string ) => Promise< void >;
 	pullRemoteSite: ( localSiteId: string ) => Promise< void >;
 	startLocalSite: ( localSiteId: string ) => Promise< void >;
-	openLocalSite: ( localSiteId: string ) => Promise< void >;
+	openLocalSite: ( site: SiteDetails ) => Promise< void >;
 	deleteLocalSite: ( localSiteId: string ) => Promise< void >;
 	onStage?: ( stage: ConnectSiteStage ) => void;
 }
@@ -69,7 +69,7 @@ export async function runConnectSiteLifecycle( {
 			await startLocalSite( localSiteId ).catch( () => undefined );
 		} )();
 		onStage?.( 'open' );
-		await openLocalSite( localSiteId );
+		await openLocalSite( localSite );
 		return localSite;
 	} catch ( error ) {
 		if ( localSite && ! connectionPersisted ) {
@@ -80,9 +80,8 @@ export async function runConnectSiteLifecycle( {
 }
 
 /**
- * Creates the local site for a remote one and connects it, then opens it while
- * the pull runs in the background, in its Publish panel. A failure before the
- * connection is saved removes the local site and throws.
+ * Connects a new local site and starts pulling in the background. A failure
+ * before the connection is saved removes the local site and throws.
  */
 export function useConnectSite() {
 	const connector = useConnector();
@@ -92,7 +91,7 @@ export function useConnectSite() {
 	const deleteSite = useDeleteSite();
 	const pullSite = usePullSite();
 	const startSite = useStartSite();
-	const { isDialogOpen, setProgress, placeNewSite } = useAddSite();
+	const { finishCreation, setProgress, placeNewSite } = useAddSite();
 
 	return async (
 		provider: SitesProviderId,
@@ -154,17 +153,19 @@ export function useConnectSite() {
 				startLocalSite: async ( localSiteId ) => {
 					await startSite.mutateAsync( localSiteId );
 				},
-				openLocalSite: async ( localSiteId ) => {
-					if ( ! isDialogOpen() ) return;
-					requestHeaderPanel( {
-						panel: 'publish',
-						siteId: localSiteId,
-						view: 'publish',
-						provider,
-						remoteSiteId: remote.id,
-					} );
-					return navigate( { to: '/sites/$siteId', params: { siteId: localSiteId } } );
-				},
+				openLocalSite: ( site ) =>
+					finishCreation( site, {
+						openSite: () => {
+							requestHeaderPanel( {
+								panel: 'publish',
+								siteId: site.id,
+								view: 'publish',
+								provider,
+								remoteSiteId: remote.id,
+							} );
+							return navigate( { to: '/sites/$siteId', params: { siteId: site.id } } );
+						},
+					} ),
 				deleteLocalSite: async ( localSiteId ) => {
 					await deleteSite.mutateAsync( { id: localSiteId, deleteFiles: true } );
 				},
@@ -196,8 +197,8 @@ export function useConnectSite() {
 					label
 				),
 			} );
-			if ( error.localSiteId && isDialogOpen() ) {
-				await navigate( { to: '/sites/$siteId', params: { siteId: error.localSiteId } } );
+			if ( error.localSiteId ) {
+				await finishCreation( { id: error.localSiteId, name: params.name, path: params.path } );
 			}
 		}
 	};

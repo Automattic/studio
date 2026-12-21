@@ -93,18 +93,6 @@ describe( 'getSlashCommandMatches', () => {
 		}
 	} );
 
-	it( 'matches a substring in the middle of a name', () => {
-		const result = getSlashCommandMatches( '/speed', null );
-		expect( result.open ).toBe( true );
-		expect( result.matches.map( ( command ) => command.name ) ).toEqual( [ 'need-for-speed' ] );
-	} );
-
-	it( 'keeps matching as a hyphenated name is typed out', () => {
-		const result = getSlashCommandMatches( '/need-for', null );
-		expect( result.open ).toBe( true );
-		expect( result.matches.map( ( command ) => command.name ) ).toEqual( [ 'need-for-speed' ] );
-	} );
-
 	it( 'matches a substring of a command description, including partial input', () => {
 		for ( const input of [ '/migrate', '/mig' ] ) {
 			const result = getSlashCommandMatches( input, null );

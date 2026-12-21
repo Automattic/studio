@@ -65,7 +65,7 @@ export function CheckpointConfirmDialog( {
 		>
 			<DialogContent layout="compact" initialFocus={ cancel }>
 				<DialogHeader>
-					<DialogTitle>{ title }</DialogTitle>
+					<DialogTitle className={ styles.title }>{ title }</DialogTitle>
 					<DialogDescription>{ description }</DialogDescription>
 				</DialogHeader>
 				{ error ? (

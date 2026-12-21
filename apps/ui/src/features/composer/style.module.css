@@ -86,6 +86,14 @@
 	pointer-events: none;
 }
 
+.shell[data-submit-error] {
+	--ring: var( --destructive-fill );
+
+	border-color: var( --ring );
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: calc( -1 * var( --focus-width ) );
+}
+
 .shell[data-inline] {
 	grid-template-columns: auto minmax( 0, 1fr ) auto;
 	reading-flow: grid-rows;
@@ -238,9 +246,17 @@
 	min-width: min( 12.5rem, var( --available-width ) );
 }
 
+.modelMenu:has( [data-locked] ) {
+	min-width: min( 16rem, var( --available-width ) );
+}
+
 .searchableModelMenu {
 	inline-size: min( 12.5rem, var( --available-width ) );
 	min-inline-size: 0;
+}
+
+.searchableModelMenu[data-has-locked-models] {
+	inline-size: min( 19.5rem, var( --available-width ) );
 }
 
 .modelResults {
@@ -263,9 +279,13 @@
 	color: var( --muted-foreground );
 }
 
-.lockedIcon {
+.lockedReason {
+	display: flex;
+	align-items: center;
+	gap: inherit;
 	margin-inline-start: auto;
-	color: var( --destructive );
+	flex-shrink: 0;
+	white-space: nowrap;
 }
 
 .modelEmpty {
@@ -352,44 +372,4 @@ span.agentIcon {
 	width: 16px;
 	height: 16px;
 	border-radius: 50%;
-}
-
-.failedAttachment {
-	display: flex;
-	align-items: center;
-	gap: var( --space-1 );
-	padding: var( --space-2 );
-	font-size: var( --text-sm );
-}
-.failedAttachment span {
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.start {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	justify-content: safe center;
-	gap: var( --space-6 );
-	width: 100%;
-	max-width: calc( 644px + 2 * var( --space-5 ) );
-	min-height: 0;
-	margin-inline: auto;
-	padding: var( --space-5 );
-	overflow: auto;
-}
-
-.startTitle {
-	margin: 0;
-	--start-text-title: clamp( 1.625rem, 3.5vw, 2.125rem );
-	font-size: var( --start-text-title );
-	line-height: 1.15;
-	letter-spacing: -0.04em;
-	text-wrap: balance;
-	font-weight: var( --font-weight-medium );
-	text-align: center;
 }

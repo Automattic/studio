@@ -6,7 +6,6 @@
 	align-items: center;
 	height: var( --band-height );
 	padding-inline: var( --band-inset );
-	transition: padding var( --motion-duration-layout ) var( --motion-ease-layout );
 	-webkit-app-region: drag;
 }
 
@@ -32,19 +31,4 @@
 	inset: calc( -1 * var( --band-height ) ) 0 0;
 	z-index: -1;
 	pointer-events: none;
-}
-
-.brand {
-	display: inline-flex;
-	align-items: center;
-	gap: var( --space-2 );
-	padding-inline: var( --space-1_5 );
-	font-size: var( --text-base );
-	font-weight: var( --font-weight-semibold );
-	letter-spacing: -0.025em;
-}
-
-.brand img {
-	width: var( --space-5 );
-	height: var( --space-5 );
 }

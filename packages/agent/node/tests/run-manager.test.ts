@@ -2,7 +2,7 @@ import { fork } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import { updateSessionMetadata } from '@studio/common/lib/session-metadata';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createAgentRunManager } from '@studio/agent/node/run-manager';
 
 vi.mock( 'node:child_process', () => {
@@ -27,65 +27,6 @@ function createChild() {
 	return child;
 }
 
-function getForkEnv( callIndex = 0 ): NodeJS.ProcessEnv {
-	const options = mockFork.mock.calls[ callIndex ][ 2 ] as { env: NodeJS.ProcessEnv };
-	return options.env;
-}
-
-describe( 'createAgentRunManager fork environment', () => {
-	beforeEach( () => {
-		vi.clearAllMocks();
-		mockFork.mockReset();
-		mockFork.mockImplementation( () => createChild() as never );
-	} );
-
-	// Without this, desktop chat is attributed to `channel: studio-cli`.
-	it( 'passes the resolved tracks origin to the CLI child', () => {
-		const manager = createAgentRunManager( {
-			cliBinary: '/cli.mjs',
-			surface: 'desktop',
-			emit: vi.fn(),
-			getTracksOrigin: () => 'studio-ui:v2',
-		} );
-
-		manager.startAgentRun( { sessionId: 'session-1', prompt: 'hello' } );
-
-		expect( getForkEnv().STUDIO_TRACKS_ORIGIN ).toBe( 'studio-ui:v2' );
-	} );
-
-	// The user can switch renderer without restarting.
-	it( 'resolves the origin per run rather than once', () => {
-		let uiVersion = 'v1';
-		const manager = createAgentRunManager( {
-			cliBinary: '/cli.mjs',
-			surface: 'desktop',
-			emit: vi.fn(),
-			getTracksOrigin: () => `studio-ui:${ uiVersion }`,
-		} );
-
-		manager.startAgentRun( { sessionId: 'session-1', prompt: 'hello' } );
-		expect( getForkEnv().STUDIO_TRACKS_ORIGIN ).toBe( 'studio-ui:v1' );
-
-		uiVersion = 'v2';
-		manager.startAgentRun( { sessionId: 'session-2', prompt: 'hello again' } );
-
-		expect( getForkEnv( 1 ).STUDIO_TRACKS_ORIGIN ).toBe( 'studio-ui:v2' );
-	} );
-
-	// `studio ui` instead sets `STUDIO_TRACKS_ORIGIN` on its own process, which the fork inherits.
-	it( 'omits the origin when the host does not supply one', () => {
-		const manager = createAgentRunManager( {
-			cliBinary: '/cli.mjs',
-			surface: 'cliui',
-			emit: vi.fn(),
-		} );
-
-		manager.startAgentRun( { sessionId: 'session-1', prompt: 'hello' } );
-
-		expect( getForkEnv().STUDIO_TRACKS_ORIGIN ).toBeUndefined();
-	} );
-} );
-
 describe( 'createAgentRunManager active runs', () => {
 	const question = { question: 'Which layout?', options: [ { label: 'Grid', description: '' } ] };
 
@@ -106,6 +47,64 @@ describe( 'createAgentRunManager active runs', () => {
 
 		manager.answerAgentRun( runId, { 'Which layout?': 'Grid' } );
 		expect( manager.listActiveAgentRuns()[ 0 ].pendingQuestions ).toEqual( [] );
+	} );
+
+	it( 'acknowledges individual answers, restores progress and resolves the tool once', async () => {
+		const child = Object.assign( createChild(), { connected: true } );
+		mockFork.mockImplementation( () => child as never );
+		const manager = createAgentRunManager( {
+			cliBinary: '/cli.mjs',
+			surface: 'cliui',
+			emit: vi.fn(),
+		} );
+		const { runId } = manager.startAgentRun( { sessionId: 'session-1', prompt: 'hello' } );
+		const questions = [ question, { question: 'Font?', options: [] } ];
+		child.emit( 'message', { type: 'question.asked', timestamp: '', questions } );
+		await vi.waitFor( () =>
+			expect( manager.listActiveAgentRuns()[ 0 ].pendingQuestions ).toEqual( questions )
+		);
+		const { questionRequestId } = manager.listActiveAgentRuns()[ 0 ];
+		manager.answerAgentRun( runId, { 'Which layout?': 'Grid' }, questionRequestId );
+		expect( manager.listActiveAgentRuns()[ 0 ].pendingAnswers ).toEqual( {
+			'Which layout?': 'Grid',
+		} );
+		manager.answerAgentRun( runId, { 'Which layout?': 'List' }, questionRequestId );
+		expect( child.send ).not.toHaveBeenCalled();
+		manager.answerAgentRun( runId, { 'Font?': 'Sans' }, questionRequestId );
+		expect( child.send ).toHaveBeenCalledExactlyOnceWith( {
+			type: 'answer',
+			answers: { 'Which layout?': 'List', 'Font?': 'Sans' },
+		} );
+		expect( manager.listActiveAgentRuns()[ 0 ].pendingAnswers ).toBeUndefined();
+	} );
+
+	it( 'rejects an answer from an earlier request with identical wording', async () => {
+		const child = Object.assign( createChild(), { connected: true } );
+		mockFork.mockImplementation( () => child as never );
+		const emit = vi.fn();
+		const manager = createAgentRunManager( { cliBinary: '/cli.mjs', surface: 'cliui', emit } );
+		const { runId } = manager.startAgentRun( { sessionId: 'session-1', prompt: 'hello' } );
+		const ask = async () => {
+			child.emit( 'message', { type: 'question.asked', timestamp: '', questions: [ question ] } );
+			await vi.waitFor( () =>
+				expect( manager.listActiveAgentRuns()[ 0 ].questionRequestId ).toBeTruthy()
+			);
+			const { questionRequestId } = manager.listActiveAgentRuns()[ 0 ];
+			expect( emit.mock.calls.at( -1 )?.[ 0 ].event.event.questionRequestId ).toBe(
+				questionRequestId
+			);
+			return questionRequestId;
+		};
+		const first = await ask();
+		const answer = { 'Which layout?': 'Grid' };
+		manager.answerAgentRun( runId, answer, first );
+		const second = await ask();
+		expect( second ).not.toBe( first );
+		expect( () => manager.answerAgentRun( runId, answer, first ) ).toThrow( 'no longer pending' );
+		expect( child.send ).toHaveBeenCalledTimes( 1 );
+		expect( manager.listActiveAgentRuns()[ 0 ].questionRequestId ).toBe( second );
+		manager.answerAgentRun( runId, answer, second );
+		expect( child.send ).toHaveBeenCalledTimes( 2 );
 	} );
 
 	it( 'marks the chat unread when a turn finishes, before reporting the exit', async () => {

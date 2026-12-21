@@ -20,7 +20,8 @@ interface FileWritingTool {
  */
 export function withDesignSystemPreview< TTool extends FileWritingTool >(
 	tool: TTool,
-	host: StudioAgentHost
+	host: StudioAgentHost,
+	root: string
 ): TTool {
 	const { ui } = host;
 	if ( ! ui ) {
@@ -33,7 +34,7 @@ export function withDesignSystemPreview< TTool extends FileWritingTool >(
 		} After successfully updating a site's DESIGN.md, include [Design System](${ DESIGN_SYSTEM_PREVIEW_PATH }) within a natural sentence describing the result in your final reply.`,
 		async execute( toolCallId: string, params: { path?: unknown }, ...rest: unknown[] ) {
 			const result = await tool.execute( toolCallId, params, ...rest );
-			const filePath = path.resolve( host.sitesRoot, String( params.path ) );
+			const filePath = path.resolve( root, String( params.path ) );
 			if (
 				! result.isError &&
 				path.basename( filePath ) === 'DESIGN.md' &&

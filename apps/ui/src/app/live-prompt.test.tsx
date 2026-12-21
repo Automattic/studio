@@ -4,16 +4,17 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app';
 import { createGuestConnector } from '@/data/core/connectors/live';
-import { PreviewStart, pendingPreviewChat } from '@/features/chats';
-import { PromptPage, StartPageContext, StartSiteContext } from '@/features/cloud';
-import { StartComposer } from '@/features/composer';
+import { PreviewStart, StartComposer, pendingPreviewChat } from '@/features/chats';
+import { StartPageContext, StartSiteContext } from '@/features/cloud';
 import { composerText, setComposerText } from '@/test/composer-input';
+import { deferred } from '@/test/deferred';
 import { createFakeConnector, TEST_USER } from '@/test/fake-connector';
 import { createTestQueryClient, renderApp, renderWithProviders } from '@/test/render';
 import {
 	createPromptPreview,
 	openPreviewChat,
 	readPreviewRequest,
+	redirectLegacyNewSiteLink,
 	rememberPreviewRequest,
 } from './live-prompt';
 
@@ -77,10 +78,17 @@ describe( 'Live preview links', () => {
 		expect( connector.getSessions ).not.toHaveBeenCalled();
 		expect( connector.getUserPreferences ).not.toHaveBeenCalled();
 	} );
-	it( 'keeps existing sites accessible alongside a new hosted prompt', async () => {
+	it( 'keeps edits to a hosted prompt when existing sites load into the sidebar', async () => {
 		const { connector, queryClient } = setupPreview();
+		const sites = await connector.listAccountSites( 'wpcom' );
+		const pending = deferred< typeof sites >();
+		connector.listAccountSites.mockImplementation( async ( provider ) =>
+			provider === 'wpcom' ? pending.promise : []
+		);
 		render(
-			<StartPageContext.Provider value={ <div>Start a new site</div> }>
+			<StartPageContext.Provider
+				value={ <StartComposer initial={ { prompt: 'Build' } } onSend={ vi.fn() } /> }
+			>
 				<App
 					connector={ connector }
 					queryClient={ queryClient }
@@ -88,10 +96,33 @@ describe( 'Live preview links', () => {
 				/>
 			</StartPageContext.Provider>
 		);
-		expect( await screen.findByText( 'Start a new site' ) ).toBeVisible();
+		const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
+		setComposerText( input, 'Build a bakery' );
+		pending.resolve( sites );
 		expect( await screen.findByText( 'Lather' ) ).toBeVisible();
+		expect(
+			composerText( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ) )
+		).toBe( 'Build a bakery' );
 	} );
-	it( 'offers the composer instead of opening Add site in the empty hosted workspace', async () => {
+	it( 'reopens an existing hosted site on the home route', async () => {
+		const { connector, queryClient } = setupPreview();
+		const history = createMemoryHistory( { initialEntries: [ '/' ] } );
+		render(
+			<StartSiteContext.Provider value={ vi.fn() }>
+				<App connector={ connector } queryClient={ queryClient } history={ history } />
+			</StartSiteContext.Provider>
+		);
+		await waitFor( () =>
+			expect( decodeURIComponent( history.location.pathname ) ).toBe( '/sites/wpcom:7/new' )
+		);
+		const sites = await screen.findByRole( 'group', { name: 'Sites' } );
+		expect( within( sites ).getByText( 'Lather' ) ).toBeVisible();
+		expect(
+			screen.queryByRole( 'heading', { name: 'What will you make?' } )
+		).not.toBeInTheDocument();
+	} );
+
+	it( 'shows the guest layout with signed-in actions in an empty hosted workspace', async () => {
 		const { connector, queryClient } = setupPreview();
 		connector.listAccountSites.mockResolvedValue( [] );
 		const send = vi.fn();
@@ -106,25 +137,115 @@ describe( 'Live preview links', () => {
 		);
 		const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
 		expect( composerText( input ) ).toBe( '' );
+		expect( screen.getByText( 'WordPress Studio' ) ).toBeVisible();
+		expect( screen.getByRole( 'heading', { name: 'What will you make?' } ) ).toBeVisible();
+		expect( screen.queryByRole( 'complementary', { hidden: true } ) ).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'button', { name: /show sidebar|hide sidebar/i } )
+		).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
 		setComposerText( input, 'A store' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 		expect( send ).toHaveBeenCalledExactlyOnceWith( { prompt: 'A store', attachments: [] } );
 	} );
 
-	it( 'keeps the first message in the chat while the preview starts', () => {
-		const { rerender } = render( <PreviewStart prompt="Build a store" status="Connecting" /> );
-		const message = screen.getByText( 'Build a store' );
-		expect( message.closest( '[data-chat-frame]' ) ).not.toBeNull();
-		rerender( <PreviewStart prompt="Build a store" status="Creating your private preview site" /> );
-		expect( screen.getByText( 'Build a store' ) ).toBe( message );
-		expect( screen.getByRole( 'status' ) ).toHaveTextContent(
-			'Creating your private preview site'
+	it( 'keeps the same composer and shows the submitted turn before sign-in', async () => {
+		const send = vi.fn();
+		renderWithProviders( <StartComposer initial={ { prompt: 'Build a shop' } } onSend={ send } /> );
+		const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
+		const frame = input.closest( '[data-chat-frame]' );
+		expect( frame ).toHaveAttribute( 'data-centered' );
+		const dots = frame?.querySelector( 'canvas' );
+		expect( dots ).toBeVisible();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		expect( await screen.findByText( 'Working' ) ).toBeVisible();
+		await waitFor( () => expect( dots ).not.toBeInTheDocument() );
+		expect( frame ).not.toHaveAttribute( 'data-centered' );
+		expect( frame ).toContainElement( input );
+		expect( composerText( input ) ).toBe( '' );
+		expect( screen.getByText( 'Build a shop' ).closest( '[data-chat-transcript]' ) ).not.toBeNull();
+		expect( send ).toHaveBeenCalledOnce();
+	} );
+
+	it( 'retries login with the edited prompt and its attachments', async () => {
+		const send = vi.fn();
+		renderWithProviders(
+			<StartComposer
+				initial={ { prompt: 'Build a shop', attachments: [ image ], model: 'strong' } }
+				notice={ { message: 'We couldn’t log you in to WordPress.com.', retrySignIn: true } }
+				onSend={ send }
+			/>
 		);
+		const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
+		setComposerText( input, 'Build a bakery' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Try again' } ) );
+		expect( send ).toHaveBeenCalledExactlyOnceWith( {
+			prompt: 'Build a bakery',
+			attachments: [ image ],
+			model: 'strong',
+		} );
+		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+		expect( await screen.findByText( 'Working' ) ).toBeVisible();
+	} );
+
+	it( 'only logs in if the visitor cleared the restored prompt', async () => {
+		const send = vi.fn();
+		const { connector } = renderWithProviders(
+			<StartComposer
+				initial={ { prompt: 'Build a shop' } }
+				notice={ { message: 'We couldn’t log you in to WordPress.com.', retrySignIn: true } }
+				onSend={ send }
+			/>
+		);
+		const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
+		setComposerText( input, '' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Try again' } ) );
+		expect( connector.authenticate ).toHaveBeenCalledOnce();
+		expect( send ).not.toHaveBeenCalled();
+	} );
+
+	it( 'restores the working turn after sign-in without resubmitting the draft', async () => {
+		const send = vi.fn();
+		renderWithProviders(
+			<StartComposer
+				initial={ { prompt: 'Use my logo', attachments: [ image ] } }
+				resuming
+				onSend={ send }
+			/>
+		);
+		expect( await screen.findByText( 'Working' ) ).toBeVisible();
+		expect( screen.getByText( 'Use my logo' ) ).toBeVisible();
+		expect( screen.getByAltText( 'logo.png' ) ).toBeVisible();
+		expect( screen.queryByRole( 'heading' ) ).not.toBeInTheDocument();
+		expect( send ).not.toHaveBeenCalled();
 	} );
 
 	it( 'leaves a plain visit to workspace restoration', async () => {
 		history.replaceState( null, '', '/' );
+		expect( await readPreviewRequest() ).toBeUndefined();
+	} );
+
+	it.each( [ '/new', '/new/' ] )(
+		'redirects %s and keeps the prompt for review',
+		async ( path ) => {
+			const search = '?prompt=Activate%20Lather%20%26%20Co&source=themes';
+			history.replaceState( { key: 'original' }, '', path + search + '#draft' );
+			redirectLegacyNewSiteLink();
+			expect( location.pathname ).toBe( '/' );
+			expect( location.search ).toBe( search );
+			expect( location.hash ).toBe( '#draft' );
+			expect( history.state ).toEqual( { key: 'original' } );
+			expect( await readPreviewRequest() ).toEqual( {
+				prompt: 'Activate Lather & Co',
+				approval: 'required',
+			} );
+		}
+	);
+
+	it( 'leaves a new chat on an existing site alone', async () => {
+		history.replaceState( null, '', '/sites/wpcom:7/new?prompt=Build' );
+		redirectLegacyNewSiteLink();
+		expect( location.pathname ).toBe( '/sites/wpcom:7/new' );
 		expect( await readPreviewRequest() ).toBeUndefined();
 	} );
 
@@ -146,8 +267,14 @@ describe( 'Live preview links', () => {
 		history.replaceState( null, '', '/?prompt=Build+A%26B' );
 		const request = await readPreviewRequest();
 		expect( request ).toEqual( { prompt: 'Build A&B', approval: 'required' } );
-		rememberPreviewRequest( { ...request!, prompt: 'Edited A&B', attachments: [ image ] } );
-		expect( location.search ).not.toContain( 'prompt' );
+		const returnTo = rememberPreviewRequest( {
+			...request!,
+			prompt: 'Edited A&B',
+			attachments: [ image ],
+		} );
+		expect( location.search ).toBe( '?prompt=Build+A%26B' );
+		expect( returnTo ).toMatch( /^\/\?resume=[a-f0-9-]+$/ );
+		history.replaceState( null, '', returnTo );
 		const copy = sessionStorage.getItem( 'studio-live:pending-build' )!;
 		expect( await readPreviewRequest() ).toMatchObject( {
 			prompt: 'Edited A&B',
@@ -160,14 +287,51 @@ describe( 'Live preview links', () => {
 		await expect( readPreviewRequest() ).rejects.toThrow( /already used/ );
 	} );
 
+	it.each( [
+		[ 'access_denied', 'canceled' ],
+		[ 'server_error', 'failed' ],
+	] )( 'restores the draft without authorizing a send on %s', async ( error, result ) => {
+		vi.stubGlobal( 'navigator', {
+			locks: { request: ( _key: string, take: () => boolean ) => take() },
+		} );
+		const url = rememberPreviewRequest( { prompt: 'Build', approval: 'required' } );
+		history.replaceState( null, '', url + '&error=' + error );
+		expect( await readPreviewRequest() ).toMatchObject( {
+			prompt: 'Build',
+			approval: 'required',
+			signInError: result,
+		} );
+		await expect( readPreviewRequest() ).rejects.toThrow( /already used/ );
+	} );
+
+	it( 'restores edits and attachments without sending when going Back during login', async () => {
+		history.replaceState( { key: 'original' }, '', '/?prompt=Original' );
+		rememberPreviewRequest( { prompt: 'Edited', attachments: [ image ], approval: 'required' } );
+		expect( history.state.key ).toBe( 'original' );
+		expect( await readPreviewRequest() ).toMatchObject( {
+			prompt: 'Edited',
+			attachments: [ image ],
+			approval: 'required',
+			signInError: 'canceled',
+		} );
+	} );
+
 	it( 'requires confirmation after sign-in without cross-tab locks', async () => {
 		vi.stubGlobal( 'navigator', {} );
-		rememberPreviewRequest( { prompt: 'Build', approval: 'required' } );
+		history.replaceState(
+			null,
+			'',
+			rememberPreviewRequest( { prompt: 'Build', approval: 'required' } )
+		);
 		expect( await readPreviewRequest() ).toMatchObject( { approval: 'required' } );
 	} );
 
 	it( 'expires a sign-in request instead of starting it later', async () => {
-		rememberPreviewRequest( { prompt: 'Build', approval: 'required' } );
+		history.replaceState(
+			null,
+			'',
+			rememberPreviewRequest( { prompt: 'Build', approval: 'required' } )
+		);
 		const now = vi.spyOn( Date, 'now' ).mockReturnValue( Date.now() + 16 * 60 * 1000 );
 		try {
 			await expect( readPreviewRequest() ).rejects.toThrow();
@@ -204,7 +368,7 @@ describe( 'Live preview links', () => {
 		const connector = createFakeConnector(
 			{ user: TEST_USER },
 			{
-				capabilities: { localMachine: false, remoteChats: true },
+				capabilities: { localMachine: false },
 				createLiveSite: async () => 'wpcom:7',
 				listAccountSites: async ( provider ) =>
 					provider === 'wpcom'
@@ -249,7 +413,7 @@ describe( 'Live preview links', () => {
 
 			const composer = () => screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } );
 			setComposerText( composer(), 'Add a menu' );
-			fireEvent.click( within( queue ).getByRole( 'button', { name: 'Retry' } ) );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Retry queue' } ) );
 			await waitFor( () => expect( view.history.location.pathname ).toMatch( /^\/sessions\// ) );
 			expect( connector.continueSession.mock.calls.at( -1 )?.[ 1 ] ).toBe( 'Build a bakery' );
 			expect( connector.createLiveSite ).toHaveBeenCalledOnce();
@@ -332,8 +496,66 @@ describe( 'Live preview links', () => {
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
 	} );
 
+	it( 'restores a refused draft alongside existing sites and waits for a new send', async () => {
+		const { connector, queryClient } = setupPreview();
+		const send = vi.fn();
+		render(
+			<StartPageContext.Provider
+				value={
+					<StartComposer
+						initial={ { prompt: 'Build a bakery' } }
+						notice={ { message: 'Another site is being created.' } }
+						onSend={ send }
+					/>
+				}
+			>
+				<App
+					connector={ connector }
+					queryClient={ queryClient }
+					history={ createMemoryHistory( { initialEntries: [ '/sites' ] } ) }
+				/>
+			</StartPageContext.Provider>
+		);
+		expect( await screen.findByRole( 'alert' ) ).toHaveTextContent(
+			'Another site is being created.'
+		);
+		expect( screen.getByRole( 'heading', { name: 'What will you make?' } ) ).toBeVisible();
+		expect( screen.queryByRole( 'button', { name: 'Try again' } ) ).not.toBeInTheDocument();
+		expect( await screen.findByText( 'Lather' ) ).toBeVisible();
+		const input = screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } );
+		expect( composerText( input ) ).toBe( 'Build a bakery' );
+		expect( send ).not.toHaveBeenCalled();
+		setComposerText( input, 'Build a shop' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		expect( send ).toHaveBeenCalledExactlyOnceWith( { prompt: 'Build a shop', attachments: [] } );
+		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'keeps the prompt visible while waiting for a created site to appear', () => {
+		const run = vi.fn();
+		render(
+			<PreviewStart
+				prompt="Build a bakery"
+				error="Your preview hasn’t appeared yet."
+				retry={ { label: 'Check again', run } }
+			/>
+		);
+		expect( screen.getByText( 'Build a bakery' ) ).toBeVisible();
+		expect( screen.getByRole( 'alert' ) ).toHaveTextContent( 'Your preview hasn’t appeared yet.' );
+		expect( screen.queryByRole( 'status' ) ).not.toBeInTheDocument();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Check again' } ) );
+		expect( run ).toHaveBeenCalledOnce();
+	} );
+
+	it( 'offers a way home for expired links without a prompt or a retry', () => {
+		render( <PreviewStart error="This request expired." /> );
+		expect( screen.getByRole( 'alert' ) ).toHaveTextContent( 'This request expired.' );
+		expect( screen.queryByRole( 'button' ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'link' ) ).toHaveAttribute( 'href', '/' );
+	} );
+
 	it( 'keeps the instructions visible without offering to duplicate an unconfirmed creation', () => {
-		render( <PromptPage error="Connection lost" prompt="Build a bakery" /> );
+		render( <PreviewStart error="Connection lost" prompt="Build a bakery" /> );
 		expect( screen.getByRole( 'alert' ) ).toHaveTextContent( 'Connection lost' );
 		expect( screen.getByText( 'Build a bakery' ) ).toBeInTheDocument();
 		expect( screen.queryByRole( 'button' ) ).not.toBeInTheDocument();
@@ -341,6 +563,13 @@ describe( 'Live preview links', () => {
 			'href',
 			'/'
 		);
+	} );
+
+	it( 'stays on the composer route while retrying a refused preview', async () => {
+		const connector = createFakeConnector();
+		history.replaceState( null, '', '/sites' );
+		await createPromptPreview( connector, { prompt: 'Build', approval: 'required' } );
+		expect( location.pathname ).toBe( '/sites' );
 	} );
 
 	it( 'does not replay a failed creation on refresh', async () => {

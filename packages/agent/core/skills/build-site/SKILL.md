@@ -10,11 +10,11 @@ Follow these steps in order. Run every step even when the prompt already answers
 
 ## 1. Pick or create the site
 
-The build works on exactly one site, settled before anything else: do not plan a design or write files until it is. The active site is the one announced at the top of the user's message.
+The build works on exactly one site, settled before anything else: do not plan a design or write files until it is. The active site is the one the Active site section names.
 
 - **Active site, and the prompt gives no site or business name, or gives the active site's name** (including "redesign" / "update" / "change this site"): Build on the active site. Do not ask whether to create a new one.
 - **Active site, and the prompt gives a site or business name that differs from the active site's name** (e.g. active site "Test" and "build a site for Joe's Bakery" or "a site named Joe's Bakery"): STOP and ask before doing anything else. The name may be the brand for the active site or a request for a second site, and only the user can tell you which. Never resolve this yourself, and never call site_create or start building before the answer. Use AskUserQuestion when available with options like "Use current site" and "Create new site"; otherwise ask in your text output and end your turn.
-- **Explicit "new" / "separate" / "another" site, or no active site**: Call site_create. If the prompt gives no name, ask for one in your text output and wait for the reply.
+- **Explicit "new" / "separate" / "another" site, or no active site**: Call site_create. If the prompt gives no name, ask for one in your text output and wait for the reply. When there was an active site and `offer_new_chat` is available, the rest of this build happens in the new site's own chat: call offer_new_chat right after site_create, with the whole brief as its `prompt`, and end your turn.
 
 ## 2. Site Spec
 

@@ -10,7 +10,7 @@ Use `layout="illustrated"` for prompts with artwork above a centered title, desc
 
 ## Actions
 
-When a step needs a primary button, follow the shared [button hierarchy](../README.md#button-hierarchy). Reserve filled **accent** buttons for creating, sending, or saving. In **Invite a friend**, use **outline** or **neutral** for **Copy link** because it copies an existing URL. Use **destructive** for a primary action that deletes, discards, or overwrites work.
+When a step needs a primary button, follow the shared [button hierarchy](../README.md#button-hierarchy). Reserve filled **accent** buttons for creating, saving, sending, logging in, and launching. In **Invite a friend**, use **outline** or **neutral** for **Copy link** because it copies an existing URL. Use **destructive** for a primary action that deletes, discards, or overwrites work.
 
 | Title                         | Primary action | Why                                                          |
 | ----------------------------- | -------------- | ------------------------------------------------------------ |
@@ -36,6 +36,6 @@ Group footer buttons at the trailing edge with the shared footer gap. In a form 
 - Show an enabled, accessibly labeled **×** in the header. Before submission, **×**, Escape, and a backdrop click all act as **Cancel**. If leaving would lose substantial edits, each route opens the same discard confirmation. Dismissing that confirmation keeps the draft.
 - Focus the first relevant input and select the existing text for a rename. In destructive confirmations, focus **Cancel** so an immediate Enter is safe. In an informational dialog, focus the close control or, for longer content, the heading. Return focus to the opener or its logical successor.
 - Keep a quick save open until it succeeds or the person dismisses it. Prevent double submission and keep the primary button’s width stable. Once work is accepted, closing the dialog lets it continue. **Cancel** may be disabled when cancellation is impossible. **×**, Escape, and backdrop dismissal stay available.
-- Preserve the draft after a failed save. Put `FieldError` directly below the input inside the same `Field` and connect it with `aria-describedby`. If the person already closed the dialog, report the failure once in a notice. For longer operations, show progress where the person can follow it after dismissal.
+- Preserve the draft after a failed save. Use a [field error](../field/README.md) for one input or an [inline alert](../alert/README.md) for a problem with the whole dialog. If the person already closed the dialog, report the failure once in a notice. For longer operations, show progress where the person can follow it after dismissal.
 
 Use the shared [dialog, field, and button primitives](../README.md). Use the alert-dialog role for confirmations that warrant an interruption.

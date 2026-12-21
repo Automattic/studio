@@ -71,7 +71,7 @@ export function AnnotationReviewChip( {
 	function reviewNote( id: string ) {
 		editing.current = true;
 		setOpen( false );
-		preview?.setOpen( true, { siteId } );
+		if ( ! siteId.startsWith( 'gallery:' ) ) preview?.setOpen( true, { siteId } );
 		requestAnnotationReview( siteId, id );
 	}
 	const singleNote = notes.length === 1 && ! open ? notes[ 0 ] : undefined;
@@ -155,11 +155,10 @@ export function AnnotationReviewChip( {
 									<AnnotationInlineThumbnails images={ note.images } />
 									<SidebarMenuLabel>{ note.comment || __( 'Image annotation' ) }</SidebarMenuLabel>
 								</SidebarMenuButton>
-								<SidebarMenuActions>
+								<SidebarMenuActions data-control-size="sm">
 									<IconButton
 										destructive="always"
 										icon={ <TrashIcon /> }
-										size="compact"
 										tooltipSide="bottom"
 										label={ sprintf(
 											__( 'Delete annotation %1$d: %2$s' ),

@@ -15,7 +15,7 @@ import {
 	withSidebarSectionSorts,
 	type SidebarSection,
 	type SidebarSectionChange,
-	type SidebarSectionEdit,
+	type SidebarSiteNameChange,
 } from '@studio/common/lib/user-settings/sidebar-sections';
 import { __ } from '@wordpress/i18n';
 import { readSetting, readSettings, writeSettings } from './settings';
@@ -29,6 +29,8 @@ const SKILLS = 'skills';
 const PREFERENCES = 'preferences';
 const SIDEBAR_SITES = 'sidebar-sites';
 const TOUR = 'tour';
+// Each site has its own setting so a stale tab cannot replace another site's name.
+const SITE_NAME_PREFIX = 'sidebar-site-name:';
 // A skill's instructions are a setting of their own, so the list stays small.
 const skillInstructions = ( name: string ) => `skill:${ name }`;
 
@@ -140,7 +142,6 @@ interface StoredPreferences {
 	pinnedModelEfforts?: Record< string, string >;
 	sidebarPins?: string[];
 	sidebarSections?: SidebarSection[];
-	sidebarLiveSections?: SidebarSection[];
 	sidebarSiteOrder?: string[];
 	sidebarSiteSort?: SidebarSiteSort;
 	sidebarChatSort?: SidebarChatSort;
@@ -149,8 +150,8 @@ interface StoredPreferences {
 
 export interface PreferencesChange {
 	sidebarSectionChange?: SidebarSectionChange;
-	sidebarLiveSectionChange?: SidebarSectionEdit;
 	sidebarPinToAdd?: string;
+	sidebarSiteNameChange?: SidebarSiteNameChange;
 	pinnedModelChange?: PinnedModelChange;
 	pinnedEffortChange?: { key: string; level: string | null };
 }
@@ -162,8 +163,14 @@ async function storedPreferences< T extends StoredPreferences >( defaults: T ): 
 // The user's preferences over the app's `defaults`, with each sidebar section's sorts filled in.
 export async function readPreferences< T extends StoredPreferences >( defaults: T ): Promise< T > {
 	const preferences = await storedPreferences( defaults );
+	const sidebarSiteNames: Record< string, string > = {};
+	for ( const [ key, value ] of Object.entries( await readSettings() ) ) {
+		if ( key.startsWith( SITE_NAME_PREFIX ) && typeof value === 'string' )
+			sidebarSiteNames[ key.slice( SITE_NAME_PREFIX.length ) ] = value;
+	}
 	return {
 		...preferences,
+		sidebarSiteNames,
 		sidebarSections: withSidebarSectionSorts(
 			preferences.sidebarSections ?? [],
 			preferences.sidebarSiteSort ?? 'manual',
@@ -176,15 +183,20 @@ export async function readPreferences< T extends StoredPreferences >( defaults: 
 // the pinned models and the sidebar's sections as the Desktop app does.
 export async function updatePreferences< T extends StoredPreferences >(
 	defaults: T,
-	{
+	{ sidebarSiteNameChange, ...patch }: PreferencesChange & { [ Name in keyof T ]?: unknown }
+): Promise< void > {
+	const changes: Record< string, unknown > = {};
+	if ( sidebarSiteNameChange ) {
+		changes[ SITE_NAME_PREFIX + sidebarSiteNameChange.siteId ] = sidebarSiteNameChange.name;
+		if ( Object.keys( patch ).length === 0 ) return writeSettings( changes );
+	}
+	const {
 		sidebarSectionChange,
-		sidebarLiveSectionChange,
 		sidebarPinToAdd,
 		pinnedModelChange,
 		pinnedEffortChange,
 		...values
-	}: PreferencesChange & { [ Name in keyof T ]?: unknown }
-): Promise< void > {
+	} = patch;
 	const next: StoredPreferences = { ...( await storedPreferences( defaults ) ) };
 	for ( const [ name, value ] of Object.entries( values ) ) {
 		Object.assign( next, { [ name ]: value ?? defaults[ name as keyof T ] } );
@@ -202,15 +214,6 @@ export async function updatePreferences< T extends StoredPreferences >(
 		next.sidebarPins = [ ...new Set( [ ...( next.sidebarPins ?? [] ), sidebarPinToAdd ] ) ];
 	}
 	const pins = next.sidebarPins ?? [];
-	if ( sidebarLiveSectionChange ) {
-		const result = applySidebarSectionChange(
-			next.sidebarLiveSections ?? [],
-			pins,
-			sidebarLiveSectionChange
-		);
-		next.sidebarLiveSections = result.sidebarSections;
-		next.sidebarPins = result.sidebarPins;
-	}
 	const sections = next.sidebarSections ?? [];
 	if ( sidebarSectionChange?.type === 'reorderChats' ) {
 		Object.assign(
@@ -227,5 +230,5 @@ export async function updatePreferences< T extends StoredPreferences >(
 	} else if ( sidebarSectionChange ) {
 		Object.assign( next, applySidebarSectionChange( sections, pins, sidebarSectionChange ) );
 	}
-	await writeSettings( { [ PREFERENCES ]: next } );
+	await writeSettings( { ...changes, [ PREFERENCES ]: next } );
 }

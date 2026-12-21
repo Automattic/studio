@@ -10,7 +10,8 @@ export function formatActiveSite(
 ): string {
 	if ( site.remoteSite ) {
 		const { provider, identifier } = parseRemoteSite( site.remoteSite );
-		return `"${ site.name }" (ID: ${ identifier }) at ${ site.url }, live on ${
+		const status = site.unlaunchedPreview ? 'an unlaunched preview' : 'live';
+		return `"${ site.name }" (ID: ${ identifier }) at ${ site.url }, ${ status } on ${
 			getProvider( provider ).label
 		}`;
 	}

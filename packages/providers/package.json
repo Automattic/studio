@@ -11,7 +11,6 @@
 		".": "./index.ts",
 		"./services": "./services.ts",
 		"./ssh-owner": "./ssh-owner.ts",
-		"./a2a": "./a2a/index.ts",
 		"./mysql-backup": "./mysql-backup.ts",
 		"./wpcom": "./wpcom.ts",
 		"./wpcom/browser": "./wpcom/browser.ts",

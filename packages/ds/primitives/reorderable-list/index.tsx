@@ -115,23 +115,18 @@ function previewAnchor( row: Element, headerSelector?: string ) {
 	return ( headerSelector && row.querySelector( headerSelector ) ) || row;
 }
 
-function focusRow( row: Element | undefined ) {
-	if ( row && ! row.contains( document.activeElement ) ) {
-		row
-			.querySelector< HTMLElement >( 'button:not(:disabled), a[href], [tabindex]' )
-			?.focus( { preventScroll: true } );
-	}
-}
-
 function prefersReducedMotion() {
 	return window.matchMedia?.( '(prefers-reduced-motion: reduce)' ).matches ?? false;
 }
+
+const REORDER_KEYS = 'ArrowUp ArrowDown';
 
 /** Props for the list item a row renders: its drag state, or the drag preview's placement. */
 export type ReorderableItemProps = {
 	className: string;
 	style?: CSSProperties;
 	'aria-hidden'?: true;
+	'data-reorder-keys'?: string;
 	inert?: boolean;
 } & Record< `data-${ string }`, string | true | undefined >;
 
@@ -147,7 +142,7 @@ export type ReorderableListProps< T > = {
 	className?: string;
 	itemClassName?: string;
 	previewClassName?: string;
-	/** Pointer-downs inside a match of this selector never start a drag. */
+	/** Pointer-downs and keyboard reordering inside a match of this selector are ignored. */
 	excludeSelector?: string;
 	/** Restricts dragging and keyboard reordering to this handle. */
 	handleSelector?: string;
@@ -505,7 +500,7 @@ export function ReorderableList< T >( {
 		updateAutoScroll( event.clientY );
 	};
 
-	const commitMove = ( id: string, target: number, focus = false ) => {
+	const commitMove = ( id: string, target: number ) => {
 		if ( target < 0 || target >= itemIds.length || itemIds.indexOf( id ) === target ) return;
 		const nextIds = insertIdAtIndex( itemIds, id, target );
 		const pending = onReorder( nextIds, id );
@@ -534,14 +529,6 @@ export function ReorderableList< T >( {
 			}, release );
 		} else {
 			announce();
-		}
-		if ( focus ) {
-			requestAnimationFrame( () => {
-				const row = Array.from( containerRef.current?.querySelectorAll( VISIBLE_ROWS ) ?? [] ).find(
-					( el ) => el.getAttribute( 'data-reorder-id' ) === id
-				);
-				focusRow( row );
-			} );
 		}
 	};
 	const handleWindowPointerUp = ( event: PointerEvent ) => {
@@ -690,27 +677,51 @@ export function ReorderableList< T >( {
 		};
 	};
 	const handleKeyDown = ( event: KeyboardEvent< HTMLUListElement > ) => {
+		const focused = event.target;
 		if (
 			disabled ||
 			activeDragRef.current ||
-			! dragHandle ||
-			! ( event.target as Element ).closest( dragHandle ) ||
-			! [ 'ArrowUp', 'ArrowDown' ].includes( event.key )
+			itemIds.length < 2 ||
+			event.defaultPrevented ||
+			event.nativeEvent.isComposing ||
+			event.shiftKey ||
+			event.metaKey ||
+			event.ctrlKey ||
+			event.altKey ||
+			! [ 'ArrowUp', 'ArrowDown' ].includes( event.key ) ||
+			! ( focused instanceof HTMLElement ) ||
+			focused.isContentEditable ||
+			( excludeSelector && focused.closest( excludeSelector ) )
 		)
 			return;
-		const row = ( event.target as Element ).closest( '[data-reorder-id]' );
-		if ( row?.parentElement !== event.currentTarget ) return;
-		event.preventDefault();
-		event.stopPropagation();
+		const row = focused.closest( '[data-reorder-id]' );
+		if ( ! row || row.parentElement !== event.currentTarget ) return;
+		if ( dragHandle ) {
+			if ( ! focused.matches( dragHandle ) ) return;
+		} else if ( focused !== row && focused !== row.querySelector( 'button, a[href]' ) ) {
+			return;
+		}
+		const overlay = focused.closest(
+			'[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"], dialog'
+		);
+		if ( overlay && row.contains( overlay ) ) return;
 		const id = row.getAttribute( 'data-reorder-id' )!;
 		const index = itemIds.indexOf( id );
+		if ( index < 0 ) return;
+		event.preventDefault();
+		event.stopPropagation();
 		const target = Math.max(
 			0,
 			Math.min( itemIds.length - 1, index + ( event.key === 'ArrowUp' ? -1 : 1 ) )
 		);
 		if ( target === index ) return;
-		commitMove( id, target, true );
-		queueMicrotask( () => row.scrollIntoView( { block: 'nearest' } ) );
+		commitMove( id, target );
+		queueMicrotask( () => {
+			if ( document.activeElement === document.body && focused.isConnected ) {
+				focused.focus( { preventScroll: true } );
+			}
+			if ( document.activeElement === focused ) focused.scrollIntoView( { block: 'nearest' } );
+		} );
 	};
 
 	const handleClickCapture = ( event: MouseEvent< HTMLElement > ) => {
@@ -774,6 +785,8 @@ export function ReorderableList< T >( {
 							{ renderItem( item, {
 								className: clsx( styles.itemWrapper, itemClassName ),
 								'data-reorder-id': id,
+								'data-reorder-keys':
+									! disabled && ! dragHandle && itemIds.length > 1 ? REORDER_KEYS : undefined,
 								'data-drag-source':
 									draggingId === id
 										? reorderOnDrag || activeDrag?.pendingExternalDrop

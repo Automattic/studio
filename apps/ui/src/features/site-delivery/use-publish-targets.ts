@@ -44,6 +44,19 @@ function usePublishDestinations( siteId: string, open: boolean ) {
 			queryFn: () => connector.getRemoteSites( provider, siteId ),
 		} ) ),
 	} );
+	const signedOut = useQueries( {
+		queries: providers.map( ( provider ) => ( {
+			queryKey: [ ...remoteSitesQueryKey( provider, siteId ), 'signed-out' ],
+			queryFn: () => connector.hasSignedOutConnections!( provider, siteId ),
+			enabled:
+				!! connector.hasSignedOutConnections &&
+				accounts.data?.accounts[ provider ].connected === false,
+		} ) ),
+	} );
+	const signedOutProviders = providers.filter(
+		( provider, index ) =>
+			accounts.data?.accounts[ provider ].connected === false && signedOut[ index ].data === true
+	);
 	const accountSites = useQueries( {
 		queries: providers.map( ( provider ) => ( {
 			queryKey: accountSitesQueryKey( provider ),
@@ -126,9 +139,11 @@ function usePublishDestinations( siteId: string, open: boolean ) {
 		loadingTargets:
 			user.isPending ||
 			connections.some( ( query ) => query.isPending ) ||
+			signedOut.some( ( query ) => query.isLoading ) ||
 			( !! user.data && snapshots.isPending ),
 		unavailableProviders,
 		previewsUnavailable,
+		signedOutProviders,
 	};
 }
 
@@ -159,6 +174,7 @@ export function usePublishTargets(
 		loadingTargets,
 		unavailableProviders,
 		previewsUnavailable,
+		signedOutProviders,
 	} = usePublishDestinations( siteId, open );
 	const connectedProviders = useConnectedHostingProviders( providers ).connected;
 	const activity = useSiteSyncActivity( siteId );
@@ -284,6 +300,7 @@ export function usePublishTargets(
 		loadingTargets,
 		unavailableProviders,
 		previewsUnavailable,
+		signedOutProviders,
 		refreshingTargets:
 			connections.some(
 				( query, index ) =>

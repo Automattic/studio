@@ -3,7 +3,7 @@ import '@studio/ds/theme/tokens.css';
 import '@studio/ds/theme/base.css';
 import '@/index.css';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
-import { applyTheme, resolveColorScheme } from '@studio/ds/theme';
+import { applyTheme, getMotionDuration, resolveColorScheme } from '@studio/ds/theme';
 import { __ } from '@wordpress/i18n';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -14,6 +14,7 @@ import {
 	createPromptPreview,
 	openPreviewChat,
 	readPreviewRequest,
+	redirectLegacyNewSiteLink,
 	rememberPreviewRequest,
 	type PreviewRequest,
 } from '@/app/live-prompt';
@@ -22,9 +23,14 @@ import { StartupScreen } from '@/app/startup-screen';
 import { persistPromise, queryClient } from '@/data/core';
 import { createGuestConnector, createLiveConnector } from '@/data/core/connectors/live';
 import { accountSitesQueryKey } from '@/data/queries/use-remote-sites';
-import { pendingPreviewChat, PreviewStart } from '@/features/chats';
-import { PromptPage, StartPageContext, StartSiteContext } from '@/features/cloud';
-import { StartComposer, type SitePrompt } from '@/features/composer';
+import {
+	pendingPreviewChat,
+	PreviewStart,
+	StartComposer,
+	type StartNotice,
+	type SitePrompt,
+} from '@/features/chats';
+import { StartPageContext, StartSiteContext } from '@/features/cloud';
 import { hasLiveSession, PreviewCreationRefused, startSignIn } from '@studio/live';
 
 // Studio Cloud's entry point where everything runs in the browser: the page, its service
@@ -33,22 +39,44 @@ import { hasLiveSession, PreviewCreationRefused, startSignIn } from '@studio/liv
 declare const __STUDIO_LIVE_ASSETS__: Parameters< typeof createLiveConnector >[ 0 ][ 'assets' ];
 
 setupBrowserErrorReporting( 'web' );
+redirectLegacyNewSiteLink();
 
 const connector = createLiveConnector( { assets: __STUDIO_LIVE_ASSETS__ } );
 const isHome = location.pathname === '/';
+const returningFromSignIn = isHome && new URLSearchParams( location.search ).has( 'resume' );
 const root = createRoot( document.getElementById( 'root' )!, { onCaughtError } );
 
-function waitForRetry( props: Omit< Parameters< typeof PromptPage >[ 0 ], 'onContinue' > ) {
+function waitForRetry( { name, prompt }: PreviewRequest, error: string, label: string ) {
 	return new Promise< void >( ( resolve ) =>
-		root.render( <PromptPage { ...props } onContinue={ resolve } /> )
+		root.render(
+			<PreviewStart
+				name={ name }
+				prompt={ prompt }
+				error={ error }
+				retry={ { label, run: resolve } }
+			/>
+		)
 	);
 }
 
 async function bootstrap() {
-	root.render( <StartupScreen /> );
-
 	if ( isHome ) applyTheme( resolveColorScheme( 'system' ), {} );
-	const [ request, signedIn ] = await Promise.all( [ readPreviewRequest(), hasLiveSession() ] );
+	if ( ! returningFromSignIn ) root.render( <StartupScreen /> );
+	const session = hasLiveSession();
+	let request: PreviewRequest | undefined;
+	let notice: StartNotice | undefined;
+	try {
+		request = await readPreviewRequest();
+	} catch ( cause ) {
+		notice = {
+			message: getErrorMessage( cause ) || __( 'WordPress Studio couldn’t open this request.' ),
+		};
+	}
+	if ( request?.approval === 'resumed' ) {
+		// Restore the submitted turn while the account and site are loading.
+		await openWorkspace( request, true );
+	}
+	const signedIn = await session;
 	if ( ! signedIn && ! isHome ) {
 		startSignIn();
 		return;
@@ -58,7 +86,15 @@ async function bootstrap() {
 		await startPreview( request );
 		return;
 	}
-	await openWorkspace( request, ! signedIn );
+	if (
+		request &&
+		returningFromSignIn &&
+		request.signInError !== 'canceled' &&
+		( ! signedIn || request.signInError === 'failed' )
+	) {
+		notice = { message: __( 'We couldn’t log you in to WordPress.com.' ), retrySignIn: true };
+	}
+	await openWorkspace( request, ! signedIn, notice );
 }
 
 let initialization: Promise< void > | undefined;
@@ -71,59 +107,56 @@ async function initializeConnector() {
 	await Promise.all( [ applyUserPreferences( connector ), persistPromise ] );
 }
 
-function showError( error: unknown, prompt?: string ) {
+function showError( error: unknown, request?: PreviewRequest ) {
 	root.render(
-		<PromptPage
-			prompt={ prompt }
+		<PreviewStart
+			name={ request?.name }
+			prompt={ request?.prompt }
 			error={ getErrorMessage( error ) || __( 'WordPress Studio couldn’t open this request.' ) }
 		/>
 	);
 }
 
 async function startPreview( request: PreviewRequest ) {
-	const showChat = ( status: string ) =>
-		root.render(
-			<PreviewStart name={ request.name } prompt={ request.prompt } status={ status } />
-		);
 	try {
-		showChat( __( 'Connecting' ) );
 		// The composer may have been open past the session’s expiry.
 		if ( request.approval !== 'resumed' && ! ( await hasLiveSession() ) ) {
+			let returnTo: string;
 			try {
-				rememberPreviewRequest( request );
+				returnTo = rememberPreviewRequest( request );
 			} catch {
-				await openWorkspace(
-					request,
-					true,
-					request.attachments?.length
+				await openWorkspace( request, true, {
+					message: request.attachments?.length
 						? __(
 								'Your browser couldn’t save this draft for sign-in. Remove images and try again.'
 						  )
-						: __( 'Allow site storage in your browser to keep this draft during sign-in.' )
-				);
+						: __( 'Allow site storage in your browser to keep this draft during sign-in.' ),
+				} );
 				return;
 			}
-			startSignIn();
+			const duration = getMotionDuration( 'layout' );
+			if ( duration ) await new Promise( ( resolve ) => setTimeout( resolve, duration ) );
+			// A cached page would otherwise restore the pending turn when the visitor goes Back.
+			window.addEventListener(
+				'pageshow',
+				( event ) => {
+					if ( event.persisted ) location.reload();
+				},
+				{ once: true }
+			);
+			startSignIn( false, returnTo );
 			return;
 		}
 		await initialize();
 		let siteId: string;
-		while ( true ) {
-			showChat( __( 'Creating your private preview site' ) );
-			try {
-				siteId = await createPromptPreview( connector, request );
-				break;
-			} catch ( error ) {
-				// A network failure can arrive after WordPress.com created the site.
-				if ( ! ( error instanceof PreviewCreationRefused ) ) throw error;
-				await waitForRetry( {
-					error: error.message,
-					prompt: request.prompt,
-					retryLabel: __( 'Try creating site again' ),
-				} );
-			}
+		try {
+			siteId = await createPromptPreview( connector, request );
+		} catch ( error ) {
+			// A network failure can arrive after WordPress.com created the site.
+			if ( ! ( error instanceof PreviewCreationRefused ) ) throw error;
+			await openWorkspace( request, false, { message: error.message } );
+			return;
 		}
-		showChat( __( 'Starting chat' ) );
 		let retried = false;
 		while ( ! ( await openPreviewChat( connector, queryClient, siteId, request ) ) ) {
 			if ( ! retried ) {
@@ -131,16 +164,15 @@ async function startPreview( request: PreviewRequest ) {
 				await new Promise( ( resolve ) => setTimeout( resolve, 1000 ) );
 				continue;
 			}
-			await waitForRetry( {
-				error: __( 'Your preview was created, but it hasn’t appeared in your site list yet.' ),
-				prompt: request.prompt,
-				retryLabel: __( 'Check for site again' ),
-			} );
-			showChat( __( 'Starting chat' ) );
+			await waitForRetry(
+				request,
+				__( 'Your preview was created, but it hasn’t appeared in your site list yet.' ),
+				__( 'Check again' )
+			);
 		}
 		await openWorkspace();
 	} catch ( error ) {
-		showError( error, request.prompt );
+		showError( error, request );
 	}
 }
 
@@ -148,7 +180,11 @@ function startFromWorkspace( draft: SitePrompt ) {
 	void startPreview( { ...draft, approval: 'required' } );
 }
 
-async function openWorkspace( request?: PreviewRequest, guest = false, error?: string ) {
+async function openWorkspace( request?: PreviewRequest, guest = false, notice?: StartNotice ) {
+	if ( notice || request?.signInError || ( request && returningFromSignIn ) ) {
+		// The signed-in home route would open the last site instead of the draft.
+		history.replaceState( null, '', guest ? '/' : '/sites' );
+	}
 	const workspace = guest ? createGuestConnector( connector ) : connector;
 	const queries = guest ? new QueryClient() : queryClient;
 	const router = await loadStartupRouter( workspace, queries );
@@ -170,18 +206,24 @@ async function openWorkspace( request?: PreviewRequest, guest = false, error?: s
 			<StartSiteContext.Provider value={ startFromWorkspace }>
 				<StartPageContext.Provider
 					value={
-						request ? (
+						request || notice ? (
 							<StartComposer
+								resuming={ request?.approval === 'resumed' && ! notice }
 								initial={ request }
-								error={ error }
+								notice={ notice }
 								onSend={ ( draft ) =>
-									void startPreview( { ...draft, name: request.name, approval: 'required' } )
+									void startPreview( { ...draft, name: request?.name, approval: 'required' } )
 								}
 							/>
 						) : null
 					}
 				>
-					<App connector={ workspace } queryClient={ queries } router={ router } />
+					<App
+						key={ guest ? 'guest' : 'live' }
+						connector={ workspace }
+						queryClient={ queries }
+						router={ router }
+					/>
 				</StartPageContext.Provider>
 			</StartSiteContext.Provider>
 		</StrictMode>

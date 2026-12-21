@@ -3,6 +3,7 @@ import * as Sentry from '@sentry/electron/main';
 import {
 	forgetRemoteSite,
 	getRemoteSites as readRemoteSites,
+	hasSignedOutConnections as readSignedOutConnections,
 	connectPublishingSite,
 	removeRemoteSite as forgetSavedRemoteSite,
 	saveRemoteSite,
@@ -37,7 +38,7 @@ import {
 import { getProviderServices } from '@studio/providers/services';
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
 
-const syncRunner = createSyncRunner( executeCliCommand );
+export const syncRunner = createSyncRunner( executeCliCommand );
 
 function parseProvider( requested: string ): SitesProviderId {
 	const provider = normalizeProviderId( requested, SITES_PROVIDER_IDS );
@@ -61,6 +62,14 @@ export async function getRemoteSites(
 	localSiteId?: string
 ): Promise< RemoteSiteConnection< SitesProviderId >[] > {
 	return readRemoteSites( parseProvider( provider ), localSiteId );
+}
+
+export async function hasSignedOutConnections(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	localSiteId: string
+): Promise< boolean > {
+	return readSignedOutConnections( parseProvider( provider ), localSiteId );
 }
 
 export async function listAccountSites(

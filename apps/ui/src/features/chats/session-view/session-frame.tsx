@@ -1,14 +1,11 @@
 import { TooltipPortalContainer } from '@studio/ds';
-import { useScrollFade } from '@studio/ds/hooks';
-import {
-	useCallback,
-	useImperativeHandle,
-	useLayoutEffect,
-	useRef,
-	type ReactNode,
-	type Ref,
-} from 'react';
+import { useImperativeHandle, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react';
 import { ActiveChatShortcuts } from '@/features/chats/chat-actions';
+import {
+	GalleryComposerContext,
+	type GalleryDock,
+} from './conversation/image-gallery/composer-context';
+import { ComposerHome } from './conversation/image-gallery/gallery-composer';
 import styles from './style.module.css';
 import type { AiSessionSummary } from '@/data/core';
 
@@ -17,32 +14,28 @@ interface SessionFrameProps {
 	header?: ReactNode;
 	background?: ReactNode;
 	composer?: ReactNode;
+	galleryDock?: GalleryDock;
+	centered?: boolean;
 	scrollRef?: Ref< HTMLDivElement >;
 	rootRef?: ( node: HTMLDivElement | null ) => void;
 	children?: ReactNode;
 }
 
-// Lays out the chat column as fixed chrome over a full-height conversation
-// scroller. The site preview panel lives in the dashboard layout's
+// The conversation scrolls below the header and behind the composer.
+// The site preview panel lives in the dashboard layout's
 // PanelSplitFrame, which keeps it mounted across routes.
 export function SessionFrame( {
 	session,
 	header,
 	background,
 	composer,
+	galleryDock,
+	centered,
 	scrollRef,
 	rootRef: onRootNode,
 	children,
 }: SessionFrameProps ) {
 	const scroller = useRef< HTMLDivElement >( null );
-	const setFadeElement = useScrollFade< HTMLDivElement >();
-	const setScroller = useCallback(
-		( node: HTMLDivElement | null ) => {
-			scroller.current = node;
-			setFadeElement( node );
-		},
-		[ setFadeElement ]
-	);
 	useImperativeHandle( scrollRef, () => scroller.current!, [] );
 	const rootRef = useRef< HTMLDivElement | null >( null );
 	const headerRef = useRef< HTMLDivElement >( null );
@@ -91,6 +84,7 @@ export function SessionFrame( {
 					onRootNode?.( node );
 				} }
 				className={ styles.root }
+				data-centered={ centered || undefined }
 				data-chat-frame
 				onContextMenuCapture={ ( event ) => {
 					if (
@@ -110,16 +104,22 @@ export function SessionFrame( {
 				>
 					{ header }
 				</div>
-				<div ref={ setScroller } className={ styles.scroll } data-chat-viewport>
+				<div ref={ scroller } className={ styles.scroll } data-chat-viewport>
 					<div>
 						<TooltipPortalContainer.Provider value={ scroller }>
-							{ children }
+							<GalleryComposerContext.Provider value={ galleryDock ?? null }>
+								{ children }
+							</GalleryComposerContext.Provider>
 						</TooltipPortalContainer.Provider>
 					</div>
 				</div>
 				{ composer ? (
 					<div data-chat-composer ref={ composerRef } className={ styles.composerOuter }>
-						{ composer }
+						{ galleryDock ? (
+							<ComposerHome host={ galleryDock.host }>{ composer }</ComposerHome>
+						) : (
+							composer
+						) }
 					</div>
 				) : null }
 			</div>

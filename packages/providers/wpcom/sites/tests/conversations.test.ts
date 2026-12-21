@@ -2,6 +2,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { conversationCases } from '../../../a2a/tests/conversation-cases';
 import {
+	claimSiteRuntimeTurn,
 	getSiteConversation,
 	listSiteConversationMembers,
 	listSiteConversations,
@@ -40,6 +41,24 @@ it( 'runs member abilities through the authenticated WordPress REST proxy', asyn
 	);
 	expect( JSON.parse( String( write?.body ) ) ).toMatchObject( {
 		input: { member: 'agent:editor', operation: 'set', policy: { respond: 'never' } },
+	} );
+} );
+
+it( 'claims runtime turns through the authenticated WordPress REST proxy', async () => {
+	const request = vi.fn< typeof fetch >().mockResolvedValue( Response.json( { status: 'empty' } ) );
+	vi.stubGlobal( 'fetch', request );
+	await expect( claimSiteRuntimeTurn( auth, 'user-1-studio-me', 25 ) ).resolves.toBeNull();
+	const [ url, init ] = request.mock.calls[ 0 ];
+	expect( url ).toBe(
+		'https://public-api.wordpress.com/wp/v2/sites/123/wp-abilities/v1/abilities/wp-coding-agents/claim-runtime-turn/run'
+	);
+	expect( init ).toMatchObject( {
+		method: 'POST',
+		headers: { Authorization: 'Bearer test-token' },
+		redirect: 'error',
+	} );
+	expect( JSON.parse( String( init?.body ) ) ).toEqual( {
+		input: { runtime_id: 'user-1-studio-me', wait_seconds: 25 },
 	} );
 } );
 

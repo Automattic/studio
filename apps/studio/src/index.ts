@@ -20,6 +20,7 @@ import { PROTOCOL_PREFIX, SENTRY_DSN } from '@studio/common/constants';
 import { getCurrentUserId } from '@studio/common/lib/auth-token';
 import { ConfigTooNewError, getConfigPath, readConfig } from '@studio/common/lib/config/store';
 import { refreshAgentPlugins } from '@studio/common/lib/connect-agent-app';
+import { isSiteConversationsEnabled } from '@studio/common/lib/site-conversations';
 import { prepareErrorEvent, setErrorReporter } from '@studio/common/lib/error-reporting';
 import { getOrCreateSentryUserId, readSentryUserId } from '@studio/common/lib/install';
 import { getSentryReleaseInfo } from '@studio/common/lib/sentry-release';
@@ -682,6 +683,11 @@ async function appBoot() {
 
 		await startCliEventsSubscriber();
 		void refreshSpotlightIndex();
+		if ( isSiteConversationsEnabled() ) {
+			void import( 'src/modules/site-runtime' )
+				.then( ( runtime ) => runtime.refreshSiteRuntimes() )
+				.catch( ( error ) => console.error( 'Failed to start the Studio agent runtimes', error ) );
+		}
 
 		await initializeTour();
 
@@ -906,6 +912,9 @@ async function appBoot() {
 		markAppQuitting();
 		globalShortcut.unregisterAll();
 		stopCliEventsSubscriber();
+		if ( isSiteConversationsEnabled() ) {
+			void import( 'src/modules/site-runtime' ).then( ( runtime ) => runtime.stopSiteRuntimes() );
+		}
 		stopCliCommands();
 		closeKeptSshConnections();
 

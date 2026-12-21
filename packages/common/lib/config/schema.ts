@@ -215,6 +215,19 @@ const desktopSchema = z.looseObject( {
 	dontShowArm64Warning: optional( z.boolean() ),
 	// The user removed the `studio` command, so Studio doesn't install it again.
 	cliUserUninstalled: optional( z.boolean() ),
+	// WordPress.com sites where the user added the Studio agent to site conversations, by remote
+	// site ID: the agent registered there, and the Studio Code session of each site conversation.
+	siteRuntimeAgents: optional(
+		z.record(
+			z.string(),
+			z.object( {
+				userId: z.number(),
+				agentSlug: z.string(),
+				runtimeId: z.string(),
+				sessions: z.record( z.string(), z.string() ).catch( {} ).default( {} ),
+			} )
+		)
+	),
 } );
 
 // State only the CLI reads.

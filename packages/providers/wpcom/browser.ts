@@ -9,7 +9,13 @@ export {
 	listSiteConversationMembers,
 	updateSiteConversationMember,
 	sendSiteConversationMessage,
+	registerSiteRuntimeAgent,
+	claimSiteRuntimeTurn,
+	writeSiteRuntimeReply,
+	ackSiteRuntimeTurn,
+	getWpcomUsername,
 } from './sites/conversations';
+export type { RuntimeTurn } from '../a2a/runtime';
 export { fetchSyncableSites } from './sites/api';
 export { purgeEdgeCacheOnClose } from './sites/edge-cache';
 export { createBlankPreview, deletePreview, listPreviews } from './sites/previews';

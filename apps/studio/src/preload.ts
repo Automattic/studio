@@ -230,6 +230,10 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'listSiteConversationMembers', ...args ),
 	updateSiteConversationMember: ( ...args ) =>
 		ipcRendererInvoke( 'updateSiteConversationMember', ...args ),
+	getStudioSiteAgent: ( ...args ) => ipcRendererInvoke( 'getStudioSiteAgent', ...args ),
+	addStudioToSiteConversation: ( ...args ) =>
+		ipcRendererInvoke( 'addStudioToSiteConversation', ...args ),
+	removeStudioFromSite: ( ...args ) => ipcRendererInvoke( 'removeStudioFromSite', ...args ),
 	sendSiteConversationMessage: ( ...args ) =>
 		ipcRendererInvoke( 'sendSiteConversationMessage', ...args ),
 	listSiteConversations: ( siteId ) => ipcRendererInvoke( 'listSiteConversations', siteId ),

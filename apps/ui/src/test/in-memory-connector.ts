@@ -422,6 +422,11 @@ export function createInMemoryConnector(
 		listSiteConversations: async () => [],
 		listSiteConversationMembers: async () => ( { members: [], writable: false } ),
 		updateSiteConversationMember: async () => false,
+		getStudioSiteAgent: async () => null,
+		addStudioToSiteConversation: async () => {
+			throw new Error( 'The Studio agent cannot join site conversations in tests.' );
+		},
+		removeStudioFromSite: async () => {},
 		sendSiteConversationMessage: async () => {
 			throw new Error( 'Site sending is not configured' );
 		},

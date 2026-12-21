@@ -29,6 +29,17 @@ export function useSiteMembers( siteId: string, contextId: string | undefined ) 
 	} );
 }
 
+function useStudioSiteAgent( siteId: string ) {
+	const connector = useConnector();
+	return useQuery( {
+		queryKey: [ 'site-conversations', siteId, 'studio-agent' ],
+		queryFn: () => connector.getStudioSiteAgent!( siteId ),
+		enabled: !! connector.capabilities.siteConversations && !! connector.getStudioSiteAgent,
+		retry: false,
+		meta: { persist: false },
+	} );
+}
+
 function policies(): Record< SiteResponsePolicy, string > {
 	return {
 		always: __( 'Always' ),
@@ -64,8 +75,29 @@ export function SiteMembers( {
 		onError: ( error ) =>
 			toast.error( __( 'Couldn’t update the response policy' ), { description: error.message } ),
 	} );
+	const studioAgent = useStudioSiteAgent( siteId ).data;
+	const studio = useMutation( {
+		mutationFn: async ( action: 'add' | 'remove' ) => {
+			if ( action === 'add' ) await connector.addStudioToSiteConversation!( siteId, contextId );
+			else await connector.removeStudioFromSite!( siteId );
+		},
+		onSettled: () => client.invalidateQueries( { queryKey: [ 'site-conversations', siteId ] } ),
+		onError: ( error, action ) =>
+			toast.error(
+				action === 'add' ? __( 'Couldn’t add Studio' ) : __( 'Couldn’t remove Studio' ),
+				{ description: error.message }
+			),
+	} );
 	const members = query.data?.members.filter( ( { member } ) => member.startsWith( 'agent:' ) );
-	if ( ! members?.length ) return null;
+	const studioMember = studioAgent ? `agent:${ studioAgent }` : undefined;
+	const studioIsMember = !! members?.some( ( { member } ) => member === studioMember );
+	const canAddStudio =
+		! readOnly &&
+		!! query.data?.writable &&
+		!! connector.addStudioToSiteConversation &&
+		! studioIsMember;
+	const canRemoveStudio = ! readOnly && studioIsMember && !! connector.removeStudioFromSite;
+	if ( ! members?.length && ! canAddStudio ) return null;
 	const labels = policies();
 	return (
 		<Popover.Root>
@@ -74,9 +106,12 @@ export function SiteMembers( {
 			</Popover.Trigger>
 			<Popover.Popup align="end" aria-label={ __( 'Chat members' ) }>
 				<ul className={ styles.members }>
-					{ members.map( ( { member, policy } ) => {
+					{ members?.map( ( { member, policy } ) => {
 						const id = member.slice( 6 );
-						const name = agents?.find( ( agent ) => agent.id === id )?.name ?? id;
+						const name =
+							member === studioMember
+								? __( 'Studio' )
+								: agents?.find( ( agent ) => agent.id === id )?.name ?? id;
 						return (
 							<li key={ member }>
 								{ name }
@@ -110,6 +145,17 @@ export function SiteMembers( {
 						);
 					} ) }
 				</ul>
+				{ ( canAddStudio || canRemoveStudio ) && (
+					<div className={ styles.memberActions }>
+						<Button
+							variant="outline"
+							disabled={ studio.isPending }
+							onClick={ () => studio.mutate( canAddStudio ? 'add' : 'remove' ) }
+						>
+							{ canAddStudio ? __( 'Add Studio' ) : __( 'Remove Studio' ) }
+						</Button>
+					</div>
+				) }
 			</Popover.Popup>
 		</Popover.Root>
 	);

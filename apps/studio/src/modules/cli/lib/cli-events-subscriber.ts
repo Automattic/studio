@@ -7,6 +7,7 @@ import {
 	SiteEvent,
 	SITE_EVENTS,
 } from '@studio/common/lib/cli-events';
+import { isSiteConversationsEnabled } from '@studio/common/lib/site-conversations';
 import { sequential } from '@studio/common/lib/sequential';
 import { sendIpcEventToRenderer } from 'src/ipc-utils';
 import { trackSyncActivity } from 'src/lib/active-sync-operations';
@@ -99,6 +100,11 @@ export async function startCliEventsSubscriber(): Promise< void > {
 					void sendIpcEventToRenderer( 'auth-updated', { token } );
 				} else {
 					void sendIpcEventToRenderer( 'auth-updated', { token: null } );
+				}
+				if ( isSiteConversationsEnabled() ) {
+					void import( 'src/modules/site-runtime' )
+						.then( ( runtime ) => runtime.refreshSiteRuntimes() )
+						.catch( () => undefined );
 				}
 				return;
 			}

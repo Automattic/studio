@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { requestHeaders, type EndpointOptions } from './request';
 import type { SiteConversationMembers, SiteResponsePolicy } from '../types';
 
-export type MemberAbility = 'agents/list-members' | 'agents/update-member';
+type MemberAbility = 'agents/list-members' | 'agents/update-member';
 export type MemberRequest = (
 	ability: MemberAbility,
 	input: Record< string, unknown >
@@ -26,7 +26,7 @@ const members = z.object( {
 	writable: z.boolean().optional(),
 } );
 
-export function memberAbilityPath( ability: MemberAbility, input: Record< string, unknown > ) {
+export function memberAbilityPath( ability: string, input: Record< string, unknown > ) {
 	const path = `/wp-abilities/v1/abilities/${ ability }/run`;
 	if ( ability !== 'agents/list-members' ) return path;
 	const scope = input.scope as { type: string; id: string };

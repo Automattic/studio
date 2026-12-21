@@ -38,8 +38,7 @@
 		isolation: isolate;
 		align-self: flex-start;
 		border-radius: var( --radius-control );
-		outline: var( --border-width ) solid var( --border );
-		outline-offset: calc( -1 * var( --border-width ) );
+		box-shadow: inset 0 0 0 var( --border-width ) var( --border );
 	}
 
 	.list[data-variant='sidebar'] {
@@ -99,6 +98,14 @@
 		background-color: var( --selected );
 		translate: var( --active-tab-left ) var( --active-tab-top );
 		pointer-events: none;
+	}
+
+	@media ( forced-colors: active ) {
+		.list[data-variant='scope'],
+		.indicator {
+			outline: var( --border-width ) solid var( --border );
+			outline-offset: calc( -1 * var( --border-width ) );
+		}
 	}
 
 	.scopeLabel {

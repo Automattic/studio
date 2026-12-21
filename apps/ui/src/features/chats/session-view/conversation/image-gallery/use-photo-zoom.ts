@@ -124,7 +124,7 @@ export function usePhotoZoom() {
 				transform: `translate(${ x }px, ${ y }px) scale(${ scale })`,
 				borderRadius: '0px',
 			};
-			if ( action === 'capture' ) return start;
+			if ( action === 'capture' ) return { ...start, '--gallery-scale': scale };
 			returning.current =
 				button.animate?.(
 					[ start, { transform: 'none', borderRadius: 'var(--radius-attachment-thumbnail)' } ],

@@ -1,6 +1,7 @@
-import { IconButton, Input } from '@studio/ds';
-import { ArrowDownIcon, ArrowUpIcon, XIcon } from '@studio/ds/icons';
+import { FloatingSurface, IconButton, Input } from '@studio/ds';
+import { SearchIcon, XIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
+import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react';
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { isImeComposing } from '@/lib/keyboard';
 import styles from './preview-find-bar.module.css';
@@ -57,35 +58,37 @@ export function PreviewFindBar( {
 	};
 
 	return (
-		<div
+		<FloatingSurface
 			className={ styles.bar }
 			role="search"
 			data-preview-find
-			aria-label={ __( 'Find in page' ) }
 			data-control-size="compact"
+			aria-label={ __( 'Find in page' ) }
 			onKeyDownCapture={ handleKeyDown }
 		>
-			<Input
-				className={ styles.field }
-				ref={ inputRef }
-				value={ query }
-				placeholder={ __( 'Find in page' ) }
-				aria-label={ __( 'Find in page' ) }
-				onChange={ ( event ) => onQueryChange( event.target.value ) }
-			/>
-
-			<span className={ styles.status } aria-live="polite">
-				{ status }
-			</span>
+			<label className={ styles.search }>
+				<SearchIcon className={ styles.icon } />
+				<Input
+					variant="group"
+					ref={ inputRef }
+					value={ query }
+					placeholder={ __( 'Find in page' ) }
+					aria-label={ __( 'Find in page' ) }
+					onChange={ ( event ) => onQueryChange( event.target.value ) }
+				/>
+				<span className={ styles.status } aria-live="polite">
+					{ status }
+				</span>
+			</label>
 			<IconButton
-				icon={ <ArrowUpIcon /> }
+				icon={ <ChevronUpIcon /> }
 				label={ __( 'Previous match' ) }
 				tooltipSide="bottom"
 				disabled={ ! matches }
 				onClick={ onPrevious }
 			/>
 			<IconButton
-				icon={ <ArrowDownIcon /> }
+				icon={ <ChevronDownIcon /> }
 				label={ __( 'Next match' ) }
 				tooltipSide="bottom"
 				disabled={ ! matches }
@@ -97,6 +100,6 @@ export function PreviewFindBar( {
 				tooltipSide="bottom"
 				onClick={ onClose }
 			/>
-		</div>
+		</FloatingSurface>
 	);
 }

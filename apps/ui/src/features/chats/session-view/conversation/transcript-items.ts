@@ -1,4 +1,4 @@
-import type { GalleryUpdate } from '@studio/agent/protocol/gallery-edit';
+import type { GalleryDestination, GalleryUpdate } from '@studio/agent/protocol/gallery-edit';
 import { __ } from '@wordpress/i18n';
 import { imageReplyContent } from '@/data/image-reply';
 import { getBranchOrigin } from '@studio/agent/protocol/branching';
@@ -90,7 +90,7 @@ type RenderItem =
 			key: string;
 			widgets: StudioChatArtifactWidgetDraft[];
 	  }
-	| { kind: 'gallery-update'; key: string; update: GalleryUpdate; undone: boolean }
+	| { kind: 'gallery-update'; key: string; update: GalleryUpdate; undone: string[] }
 	| { kind: 'progress'; key: string; text: string }
 	| { kind: 'checkpoint-saving'; key: string; siteId: string; first: boolean }
 	| { kind: 'error-marker'; key: string; message: string };
@@ -98,6 +98,7 @@ type RenderItem =
 // A turn’s collapsible activity and elapsed time.
 export interface TurnActivity {
 	kind: 'activity';
+	gallery?: { destinations: GalleryDestination[]; undone: string[]; failed?: boolean };
 	items: Exclude< RenderItem, { kind: 'progress' } >[];
 	key: string;
 	startedAt: number | null;
@@ -498,7 +499,9 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 					kind: 'gallery-update',
 					key: `${ entryIndex }:gallery-update`,
 					update,
-					undone: !! update.change && undone.has( update.change.id ),
+					undone: ( update.destinations ?? ( update.change ? [ update.change ] : [] ) )
+						.map( ( change ) => change.id )
+						.filter( ( id ) => undone.has( id ) ),
 				} );
 			}
 			if ( data?.galleryImportFailed ) {
@@ -608,10 +611,19 @@ export function entriesToTranscriptItems(
 			lastActivityItem.checkpoint = prompt.data.checkpoint;
 		}
 		const activityKeys = new Set( activityItems.map( ( item ) => item.key ) );
+		const gallery = visible.find( ( item ) => item.kind === 'gallery-update' );
+		if ( gallery?.update.destinations?.length ) activityKeys.add( gallery.key );
 		const outside = visible.filter( ( item ) => ! activityKeys.has( item.key ) );
 		const activity: TurnActivity = {
 			kind: 'activity',
 			items: activityItems,
+			...( gallery?.update.destinations?.length && {
+				gallery: {
+					destinations: gallery.update.destinations,
+					undone: gallery.undone,
+					failed: gallery.update.failed,
+				},
+			} ),
 			key: `${ start }:activity`,
 			startedAt: ( running ? run.startedAt : null ) ?? getTimestamp( prompt ),
 			endedAt: running ? null : getTimestamp( closed ?? turnEntries[ turnEntries.length - 1 ] ),

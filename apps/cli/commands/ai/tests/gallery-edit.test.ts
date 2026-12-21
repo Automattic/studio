@@ -59,7 +59,17 @@ it.each( [
 		stdout: ! args[ 1 ].includes( 'media_handle_sideload' )
 			? outcome === 'unused'
 				? '0'
-				: '{"count":3,"failed":false}'
+				: JSON.stringify( {
+						destinations: [
+							{
+								id: '3bab4ca3-cb1c-4262-97cd-5258a89674e5',
+								kind: 'page',
+								title: 'Home',
+								url: 'https://example.com/',
+							},
+						],
+						failed: false,
+				  } )
 			: outcome === 'rejected'
 			? '[{"error":"Upload failed"}]'
 			: '[{"id":42,"url":"http://localhost/rose-edited.png"}]',
@@ -101,8 +111,16 @@ it.each( [
 			await expect( done ).resolves.toBe( 'import-failed' );
 		else if ( [ 'edited', 'reply', 'attached' ].includes( outcome ) ) {
 			await expect( done ).resolves.toMatchObject( {
-				count: 3,
-				change: { id: expect.any( String ), attachmentId: 42 },
+				count: 1,
+				destinations: [
+					{
+						id: '3bab4ca3-cb1c-4262-97cd-5258a89674e5',
+						attachmentId: 42,
+						kind: 'page',
+						title: 'Home',
+						url: 'https://example.com/',
+					},
+				],
 			} );
 		} else if ( outcome === 'variation' || outcome === 'unused' ) {
 			await expect( done ).resolves.toEqual( { count: 0 } );

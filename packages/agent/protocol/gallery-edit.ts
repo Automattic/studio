@@ -6,8 +6,13 @@ export interface GalleryChange {
 	attachmentId: number;
 }
 
+export type GalleryDestination = GalleryChange &
+	( { kind: 'page' | 'post' | 'other'; title: string; url: string } | { kind: 'logo' | 'icon' } );
+
 export interface GalleryUpdate {
 	count: number;
+	destinations?: GalleryDestination[];
+	// Older chats recorded one undo for the whole edit.
 	change?: GalleryChange;
 	failed?: boolean;
 }
@@ -22,12 +27,10 @@ export function pendingGalleryChange( entries: SessionEntry[], id: string ) {
 			return;
 		if ( isStudioCustomEntryOfType( entry, 'studio.turn_closed' ) ) {
 			const update = entry.data?.galleryUpdate;
-			if (
-				update?.change?.id === id &&
-				Number.isSafeInteger( update.change.attachmentId ) &&
-				update.siteId
-			) {
-				return { siteId: update.siteId, change: update.change };
+			if ( ! update?.siteId ) continue;
+			const change = update.destinations?.find( ( entry ) => entry.id === id ) ?? update.change;
+			if ( change?.id === id && Number.isSafeInteger( change.attachmentId ) ) {
+				return { siteId: update.siteId, change: { id, attachmentId: change.attachmentId } };
 			}
 		}
 	}

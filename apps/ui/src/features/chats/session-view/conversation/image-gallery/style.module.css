@@ -607,3 +607,26 @@ button.stack {
 	font-size: var( --text-sm );
 	line-height: var( --text-sm--line-height );
 }
+
+.destination a {
+	color: inherit;
+	text-decoration: none;
+}
+
+.destination a:is( :hover, :focus-visible ) {
+	color: var( --foreground );
+	text-decoration: underline;
+}
+
+.destination .undo {
+	flex: none;
+	padding-inline: var( --space-1 );
+	margin-inline-start: calc( -1 * var( --space-1 ) );
+	border-radius: var( --radius-full );
+}
+
+.undoError {
+	padding-inline-start: var( --space-6 );
+	color: var( --destructive );
+	font-size: var( --text-xs );
+}

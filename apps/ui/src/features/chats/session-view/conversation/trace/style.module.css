@@ -97,3 +97,8 @@
 .activityContent[data-first] {
 	padding-block-start: 0;
 }
+
+.resultLabel {
+	white-space: normal;
+	text-wrap: balance;
+}

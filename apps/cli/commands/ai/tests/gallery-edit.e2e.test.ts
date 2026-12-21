@@ -80,13 +80,13 @@ it.skipIf( ! cliE2ePrerequisitesMet() )(
 			const save = () => saveGalleryEdit( { host }, folder, edited, original );
 			expect( await save() ).toEqual( { count: 0 } );
 
-			const page = async ( html: string ) =>
+			const page = async ( html: string, type = 'page' ) =>
 				wp(
 					'post',
 					'create',
-					'--post_type=page',
+					'--post_type=' + type,
 					'--post_status=publish',
-					'--post_title=Gallery',
+					'--post_title=' + ( type === 'page' ? 'Gallery' : 'Lookbook' ),
 					'--post_content=' + html,
 					'--porcelain'
 				);
@@ -96,14 +96,35 @@ it.skipIf( ! cliE2ePrerequisitesMet() )(
 			const unrelated = `<!-- wp:query {"id":${ source.id }} /--><p>${ source.id }</p><img src="${ source.url }.backup"/>`;
 			const first = await page( block( source ).repeat( 2 ) + unrelated + block( target ) );
 			const second = await page(
-				`<!-- wp:cover {"url":"${ source.url }","id":${ source.id }} /-->`
+				`<!-- wp:cover {"url":"${ source.url }","id":${ source.id }} /-->`,
+				'post'
 			);
 			await wp( 'post', 'meta', 'update', second, '_thumbnail_id', String( source.id ) );
 			const thumbnail = () => wp( 'post', 'meta', 'get', second, '_thumbnail_id' );
 
+			await wp( 'option', 'update', 'site_icon', String( source.id ) );
+			await wp( 'theme', 'mod', 'set', 'custom_logo', String( source.id ) );
 			const result = await save();
-			if ( result === 'import-failed' || ! result.change ) throw new Error( 'Missing change' );
+			if ( result === 'import-failed' || ! result.destinations )
+				throw new Error( 'Missing change' );
 			expect( result.count ).toBe( 4 );
+			const logo = result.destinations.find( ( d ) => d.kind === 'logo' )!;
+			const icon = result.destinations.find( ( d ) => d.kind === 'icon' )!;
+			const branding = () =>
+				wp( 'eval', 'echo get_theme_mod( "custom_logo" ) . ":" . get_option( "site_icon" );' );
+			expect( await branding() ).toBe( target.id + ':' + target.id );
+			const gallery = result.destinations.find( ( d ) => d.kind === 'page' )!;
+			const lookbook = result.destinations.find( ( d ) => d.kind === 'post' )!;
+			expect( gallery ).toMatchObject( {
+				title: 'Gallery',
+				url: await wp( 'post', 'url', first ),
+			} );
+			expect( lookbook ).toMatchObject( {
+				title: 'Lookbook',
+				url: await wp( 'post', 'url', second ),
+			} );
+			expect( gallery.id ).not.toBe( lookbook.id );
+			expect( JSON.stringify( result ) ).not.toContain( 'wp:query' );
 			expect( host.ui!.reloadPreview ).toHaveBeenCalledOnce();
 			expect( await content( first ) ).toBe(
 				block( target ).repeat( 2 ) + unrelated + block( target )
@@ -118,25 +139,37 @@ it.skipIf( ! cliE2ePrerequisitesMet() )(
 				status: 'success',
 				galleryUpdate: { ...result, siteId: site.id },
 			} );
-			const id = result.change.id;
-			const undo = () => runCli( [ 'code', 'sessions', '_undo-image', session.id, id ], env );
-			const pending = async () =>
+			const undo = ( id: string ) =>
+				runCli( [ 'code', 'sessions', '_undo-image', session.id, id ], env );
+			const pending = async ( id: string ) =>
 				pendingGalleryChange( ( await loadAiSession( root, session.id ) ).entries, id );
 			const current = await content( second );
 			await wp( 'post', 'update', second, '--post_content=Newer work' );
-			await undo();
-			expect( await pending() ).toBeDefined();
-			expect( await content( second ) ).toBe( 'Newer work' );
-			expect( await thumbnail() ).toBe( String( target.id ) );
-			await wp( 'post', 'update', second, '--post_content=' + current );
-			const restored = await undo();
+			await undo( lookbook.id );
+			expect( await pending( lookbook.id ) ).toBeDefined();
+			expect( await content( first ) ).toBe(
+				block( target ).repeat( 2 ) + unrelated + block( target )
+			);
+			const restored = await undo( gallery.id );
 			expect( restored.code, restored.stderr ).toBe( 0 );
-			expect( await pending() ).toBeUndefined();
+			expect( await pending( gallery.id ) ).toBeUndefined();
+			expect( await pending( lookbook.id ) ).toBeDefined();
 			expect( await content( first ) ).toBe(
 				block( source ).repeat( 2 ) + unrelated + block( target )
 			);
+			expect( await content( second ) ).toBe( 'Newer work' );
+			expect( await thumbnail() ).toBe( String( target.id ) );
+			await wp( 'post', 'update', second, '--post_content=' + current );
+			const last = await undo( lookbook.id );
+			expect( last.code, last.stderr ).toBe( 0 );
+			expect( await pending( lookbook.id ) ).toBeUndefined();
 			expect( await content( second ) ).toContain( source.url );
 			expect( await thumbnail() ).toBe( String( source.id ) );
+			expect( await branding() ).toBe( target.id + ':' + target.id );
+			await undo( logo.id );
+			expect( await branding() ).toBe( source.id + ':' + target.id );
+			await undo( icon.id );
+			expect( await branding() ).toBe( source.id + ':' + source.id );
 		} finally {
 			cleanupCliEnv( env );
 		}

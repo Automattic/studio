@@ -160,7 +160,17 @@ it.each( [ 'edit', 'variation', 'import failure', 'question', 'cancel', 'invalid
 						? '[{"error":"Upload failed."}]'
 						: '[{"id":6,"url":"https://example.com/rose.jpg"}]';
 			} else if ( args[ 1 ].includes( '_studio_image_edit_' ) ) {
-				stdout = '{"count":2,"failed":false}';
+				stdout = JSON.stringify( {
+					destinations: [
+						{
+							id: '3bab4ca3-cb1c-4262-97cd-5258a89674e5',
+							kind: 'page',
+							title: 'Home',
+							url: 'https://example.com/',
+						},
+					],
+					failed: false,
+				} );
 			} else if ( args[ 1 ].includes( 'wp_getimagesize' ) ) {
 				stdout =
 					scenario === 'variation'
@@ -214,8 +224,16 @@ it.each( [ 'edit', 'variation', 'import failure', 'question', 'cancel', 'invalid
 		if ( scenario === 'edit' ) {
 			expect( onUpdated ).toHaveBeenCalledWith(
 				expect.objectContaining( {
-					count: 2,
-					change: { id: expect.any( String ), attachmentId: 6 },
+					count: 1,
+					destinations: [
+						{
+							id: '3bab4ca3-cb1c-4262-97cd-5258a89674e5',
+							attachmentId: 6,
+							kind: 'page',
+							title: 'Home',
+							url: 'https://example.com/',
+						},
+					],
 				} )
 			);
 		} else if ( scenario === 'variation' ) {

@@ -1,13 +1,12 @@
 import { FIND_ATTACHMENT, importChatMedia } from './chat-media';
 import { evalWithData, openSite, type SiteAccessContext } from './site-access';
-import type { GalleryChange, GallerySave } from '../protocol/gallery-edit';
+import type { GalleryChange, GalleryDestination, GallerySave } from '../protocol/gallery-edit';
 
 // Both actions compare the current value before writing. In particular, undo
 // must not restore a whole checkpoint or replace unrelated uses of the new file.
 const WRITE = String.raw`
 global $wpdb;
 $to = (int) $data['attachmentId'];
-$key = '_studio_image_edit_' . $data['id'];
 $write = static function ( $post_id, $before, $after ) use ( $wpdb ) {
 	// Don't run the surrounding markup through a different user's save filters.
 	$now = current_time( 'mysql' );
@@ -53,9 +52,41 @@ foreach ( $urls as $old => $replacement ) {
 	$urls[ str_replace( '/', '\/', $old ) ] = str_replace( '/', '\/', $replacement );
 }
 $pattern = '~(?<=["\'\s(=,])(' . implode( '|', array_map( static fn( $value ) => preg_quote( $value, '~' ), array_keys( $urls ) ) ) . ')(?=["\'\s),?#]|$)~';
-$pending = array();
-$edits = array();
-$featured = array();
+$destinations = array();
+$failed = false;
+// A page's blocks and featured image share one undo record. Separate keys
+// let another page be restored even if this one has since been edited.
+$apply = static function ( $destination, $parts, $content = null, $after = null ) use ( $from, $to, $write, &$destinations, &$failed ) {
+	$id = wp_generate_uuid4();
+	$key = '_studio_image_edit_' . $id;
+	$record = $parts + array( 'from' => $from, 'edits' => array(), 'featured' => array(), 'logo' => '', 'icon' => false );
+	if ( ! add_post_meta( $to, $key, wp_slash( $record ), true ) ) {
+		$failed = true;
+		return;
+	}
+	$saved = $record;
+	if ( $record['edits'] && ! $write( array_key_first( $record['edits'] ), $content, $after ) ) {
+		$saved['edits'] = array();
+	}
+	if ( $record['featured'] && ! update_post_meta( $record['featured'][0], '_thumbnail_id', $to, $from ) ) {
+		$saved['featured'] = array();
+	}
+	if ( $record['logo'] && ! set_theme_mod( 'custom_logo', $to ) ) {
+		$saved['logo'] = '';
+	}
+	if ( $record['icon'] && ! update_option( 'site_icon', $to ) ) {
+		$saved['icon'] = false;
+	}
+	if ( $record !== $saved ) {
+		$failed = true;
+		if ( ! $saved['edits'] && ! $saved['featured'] ) {
+			delete_post_meta( $to, $key );
+			return;
+		}
+		update_post_meta( $to, $key, wp_slash( $saved ) );
+	}
+	$destinations[] = $destination + compact( 'id' );
+};
 // Avoid loading every page that happens to contain a small attachment number.
 $posts = $wpdb->get_col( $wpdb->prepare(
 	"SELECT DISTINCT p.ID FROM {$wpdb->posts} p
@@ -67,19 +98,18 @@ $posts = $wpdb->get_col( $wpdb->prepare(
 	'%wp-image-' . $from . '%', '%id"%' . $from . '%', '%ids%' . $from . '%', '%data-attachment-id=%' . $from . '%'
 ) );
 foreach ( $posts as $post_id ) {
+	$featured = array();
 	if ( $from === (int) get_post_meta( $post_id, '_thumbnail_id', true ) ) {
 		$featured[] = $post_id;
 	}
 	$content = get_post_field( 'post_content', $post_id, 'raw' );
 	$tokens = array();
-	$uses = 0;
 	// Scope numeric IDs to media attributes. A post, link or query block
 	// can have an unrelated id with the exact same number.
 	preg_match_all( '~<!-- wp:([\w/-]+)\s+.*?-->|<(?:img|source|a|figure|div|video|span)\b[^>]*>|\[gallery\b[^\]]*\]|url\([^)]*\)~is', $content, $parts, PREG_SET_ORDER | PREG_OFFSET_CAPTURE );
 	foreach ( $parts as $part ) {
 		list( $tag, $start ) = $part[0];
 		$block = $part[1][0] ?? '';
-		$previous = count( $tokens );
 		$add = static function ( $regex, $replacement ) use ( &$tokens, $tag, $start ) {
 			preg_match_all( $regex, $tag, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE );
 			foreach ( $matches as $match ) {
@@ -107,72 +137,42 @@ foreach ( $posts as $post_id ) {
 				}
 			}
 		}
-		// One image can have a block ID, an img class and several responsive URLs.
-		if ( count( $tokens ) > $previous && preg_match( '~^<img\b|^\[gallery\b|/-->$~i', $tag ) ) {
-			++$uses;
-		}
 	}
-	if ( ! $tokens ) {
+	if ( ! $tokens && ! $featured ) {
 		continue;
 	}
-	ksort( $tokens );
+	$edits = array();
 	$after = '';
-	$undo = array();
-	$cursor = 0;
-	foreach ( $tokens as $offset => list( $old, $value ) ) {
-		$after .= substr( $content, $cursor, $offset - $cursor );
-		$undo[] = array( strlen( $after ), strlen( $value ), $old );
-		$after .= $value;
-		$cursor = $offset + strlen( $old );
+	if ( $tokens ) {
+		ksort( $tokens );
+		$undo = array();
+		$cursor = 0;
+		foreach ( $tokens as $offset => list( $old, $value ) ) {
+			$after .= substr( $content, $cursor, $offset - $cursor );
+			$undo[] = array( strlen( $after ), strlen( $value ), $old );
+			$after .= $value;
+			$cursor = $offset + strlen( $old );
+		}
+		$after .= substr( $content, $cursor );
+		$edits[ $post_id ] = array( hash( 'sha256', $content ), hash( 'sha256', $after ), array_reverse( $undo ) );
 	}
-	$after .= substr( $content, $cursor );
-	$edits[ $post_id ] = array( hash( 'sha256', $content ), hash( 'sha256', $after ), array_reverse( $undo ) );
-	$pending[ $post_id ] = array( $content, $after, max( 1, $uses ) );
+	$type = get_post_type( $post_id );
+	$kind = in_array( $type, array( 'page', 'post' ), true ) ? $type : 'other';
+	$title = wp_specialchars_decode( wp_strip_all_tags( get_post_field( 'post_title', $post_id, 'raw' ) ), ENT_QUOTES );
+	$link = 'publish' === get_post_status( $post_id ) && is_post_type_viewable( $type ) ? get_permalink( $post_id ) : false;
+	$url = $link ?: admin_url( 'post.php?post=' . $post_id . '&action=edit' );
+	$apply( compact( 'kind', 'title', 'url' ), compact( 'edits', 'featured' ), $content, $after );
 }
-$logo = $from === (int) get_theme_mod( 'custom_logo' ) ? get_stylesheet() : '';
-$icon = $from === (int) get_option( 'site_icon' );
-if ( ! $edits && ! $featured && ! $logo && ! $icon ) {
-	echo '0';
-	return;
+if ( $from === (int) get_theme_mod( 'custom_logo' ) ) {
+	$apply( array( 'kind' => 'logo' ), array( 'logo' => get_stylesheet() ) );
 }
-if ( ! add_post_meta( $to, $key, wp_slash( compact( 'from', 'edits', 'featured', 'logo', 'icon' ) ), true ) ) {
-	WP_CLI::error( 'Could not save the image undo data.' );
+if ( $from === (int) get_option( 'site_icon' ) ) {
+	$apply( array( 'kind' => 'icon' ), array( 'icon' => true ) );
 }
-$count = 0;
-$failed = false;
-foreach ( $pending as $post_id => list( $before, $after, $uses ) ) {
-	if ( $write( $post_id, $before, $after ) ) {
-		$count += $uses;
-	} else {
-		$failed = true;
-		unset( $edits[ $post_id ] );
-	}
-}
-foreach ( $featured as $index => $post_id ) {
-	if ( update_post_meta( $post_id, '_thumbnail_id', $to, $from ) ) {
-		++$count;
-	} else {
-		$failed = true;
-		unset( $featured[ $index ] );
-	}
-}
-if ( $logo && ! set_theme_mod( 'custom_logo', $to ) ) {
-	$failed = true;
-	$logo = '';
-}
-if ( $icon && ! update_option( 'site_icon', $to ) ) {
-	$failed = true;
-	$icon = false;
-}
-$count += (int) (bool) $logo + (int) $icon;
-if ( ! $count ) {
-	delete_post_meta( $to, $key );
-} elseif ( $failed ) {
-	update_post_meta( $to, $key, wp_slash( compact( 'from', 'edits', 'featured', 'logo', 'icon' ) ) );
-}
-echo wp_json_encode( compact( 'count', 'failed' ) );`;
+echo wp_json_encode( compact( 'destinations', 'failed' ) );`;
 
 const UNDO = String.raw`${ WRITE }
+$key = '_studio_image_edit_' . $data['id'];
 $change = get_post_meta( $to, $key, true );
 if ( ! $change || ! wp_attachment_is_image( $change['from'] ) || ! is_file( get_attached_file( $change['from'] ) ) ) {
 	echo 'false';
@@ -235,6 +235,19 @@ if ( $ok ) {
 }
 echo wp_json_encode( $ok );`;
 
+function isDestination( value: GalleryDestination ) {
+	return (
+		typeof value?.id === 'string' &&
+		/^[a-f0-9-]{36}$/i.test( value.id ) &&
+		( value.kind === 'logo' ||
+			value.kind === 'icon' ||
+			( 'url' in value &&
+				[ 'page', 'post', 'other' ].includes( value.kind ) &&
+				typeof value.title === 'string' &&
+				typeof value.url === 'string' ) )
+	);
+}
+
 export function galleryEditInstructions( variation: string ) {
 	return (
 		'WordPress Studio saves the edit in chat and preserves the original. With an active site it also saves to the Media Library and updates existing uses automatically. Do not manually replace references or claim how many uses changed. If the user requests a separate version, a crop for a particular placement, or no site changes, write only to ' +
@@ -263,17 +276,21 @@ export async function saveGalleryEdit(
 		const hash = Array.from( new Uint8Array( digest ), ( byte ) =>
 			byte.toString( 16 ).padStart( 2, '0' )
 		).join( '' );
-		const change = { id: crypto.randomUUID(), attachmentId };
 		const output = await evalWithData( await openSite( context, path ), REPLACE, {
-			...change,
+			attachmentId,
 			hash,
 		} );
 		const result = JSON.parse( output.trim().split( '\n' ).at( -1 )! );
 		if ( result === 0 ) return { count: 0 };
-		if ( ! Number.isSafeInteger( result.count ) || result.count < 1 )
+		if ( ! Array.isArray( result.destinations ) || ! result.destinations.every( isDestination ) )
 			return { count: 0, failed: true };
+		const destinations = result.destinations.map( ( destination: GalleryDestination ) => ( {
+			...destination,
+			attachmentId,
+		} ) );
+		if ( ! destinations.length ) return result.failed ? { count: 0, failed: true } : { count: 0 };
 		context.host.ui?.reloadPreview();
-		return { count: result.count, change, failed: result.failed };
+		return { count: destinations.length, destinations, failed: result.failed };
 	} catch {
 		return { count: 0, failed: true };
 	}

@@ -31,6 +31,8 @@ import { ConfirmationCard } from '@/features/chats/session-view/conversation/con
 import { canJoinBubbles } from '@/features/chats/session-view/conversation/joined';
 import { NewChatOfferCard } from '@/features/chats/session-view/conversation/new-chat-offer';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
+import { MessageActions } from './message/message-menu';
+import messageStyles from './message/style.module.css';
 import {
 	hasStandaloneStatus,
 	StartingActivity,
@@ -82,6 +84,7 @@ const TurnErrorMarker = memo( function TurnErrorMarker( { message }: { message: 
 	const isUsageCap = isUsageCapError( message );
 	const isAccessRequired = isAiAccessRequiredError( message );
 	const { data: quota } = useStudioAssistantQuota( { enabled: isUsageCap || isAccessRequired } );
+	const [ noticeText, setNoticeText ] = useState< string >();
 
 	// Out of credits says nothing here: the purchase card has already taken
 	// the composer's place, and repeating it in the transcript is noise.
@@ -101,8 +104,17 @@ const TurnErrorMarker = memo( function TurnErrorMarker( { message }: { message: 
 			__( 'Something went wrong and this turn was stopped. Please try again.' );
 	}
 	return (
-		<div className={ styles.marker } role="alert">
-			{ text }
+		<div className={ messageStyles.assistantTurn }>
+			<div
+				className={ styles.marker }
+				role="alert"
+				ref={ ( node ) => {
+					if ( node && typeof text !== 'string' ) setNoticeText( node.textContent );
+				} }
+			>
+				{ text }
+			</div>
+			<MessageActions text={ typeof text === 'string' ? text : noticeText } />
 		</div>
 	);
 } );

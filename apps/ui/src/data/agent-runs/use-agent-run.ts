@@ -69,7 +69,6 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 		reconcileQueue,
 		interrupt: interruptRun,
 		answerQuestions: answerRunQuestions,
-
 		syncActiveRuns,
 	} = useAgentRunStore();
 	// Per-session slices keep their identity while other sessions update, so

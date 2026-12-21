@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ASSISTANT_QUOTA_QUERY_KEY } from '@/data/queries/use-assistant-quota';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
-import { setComposerText } from '@/test/composer-input';
+import { composerText, setComposerText } from '@/test/composer-input';
 import { deferred } from '@/test/deferred';
 import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
@@ -437,7 +437,42 @@ describe( 'SessionView stopped site', () => {
 } );
 
 describe( 'SessionView questions', () => {
-	it( 'keeps checkbox choices while paging and sends them from the composer', async () => {
+	it( 'sends a live multi-select inline and leaves the chat draft in place', async () => {
+		const connector = chatConnector();
+		renderApp( { connector, path: PATH } );
+		const input = await screen.findByRole( 'combobox', COMPOSER );
+		setComposerText( input, 'Keep this draft' );
+		const timestamp = new Date().toISOString();
+		const emit = ( event: AgentRunEvent[ 'event' ] ) =>
+			connector.emit( 'onAgentEvent', { sessionId: 'chat', runId: 'test-run', event } );
+		act( () => {
+			emit( { type: 'run.started', timestamp } );
+			emit( {
+				type: 'question.asked',
+				timestamp,
+				questions: [
+					{
+						question: 'Which pages?',
+						options: [ 'Blog', 'Contact' ].map( ( label ) => ( { label, description: '' } ) ),
+						multiSelect: true,
+					},
+				],
+			} );
+		} );
+		const card = within( await screen.findByRole( 'group', { name: 'Which pages?' } ) );
+		expect( composerText( input ) ).toBe( 'Keep this draft' );
+		expect( card.queryByRole( 'button', { name: 'Continue' } ) ).not.toBeInTheDocument();
+		fireEvent.click( card.getByRole( 'checkbox', { name: 'Blog' } ) );
+		fireEvent.click( card.getByRole( 'checkbox', { name: 'Contact' } ) );
+		expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send answer' } ) );
+		expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'test-run', {
+			'Which pages?': 'Blog, Contact',
+		} );
+		await waitFor( () => expect( composerText( input ) ).toBe( 'Keep this draft' ) );
+	} );
+
+	it( 'keeps checkbox choices while paging and sends all answers once', async () => {
 		const connector = chatConnector();
 		renderApp( { connector, path: PATH } );
 		await composer();
@@ -470,12 +505,12 @@ describe( 'SessionView questions', () => {
 		fireEvent.click( within( layout ).getByRole( 'button', { name: 'Back' } ) );
 		expect( screen.getByRole( 'checkbox', { name: 'Blog' } ) ).toBeChecked();
 		expect( screen.getByRole( 'checkbox', { name: 'Contact' } ) ).toBeChecked();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Send answer' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Continue' } ) );
+		fireEvent.click( await screen.findByRole( 'radio', { name: 'Grid' } ) );
+		expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send' } ) );
 		expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'test-run', {
 			'Which pages?': 'Blog, Contact',
-		} );
-		fireEvent.click( await screen.findByRole( 'radio', { name: 'Grid' } ) );
-		expect( connector.answerAgentQuestion ).toHaveBeenNthCalledWith( 2, 'test-run', {
 			'Which layout?': 'Grid',
 		} );
 	} );
@@ -504,14 +539,16 @@ describe( 'SessionView questions', () => {
 		fireEvent.click( await screen.findByRole( 'radio', { name: 'Grid' } ) );
 		await screen.findByText( '3 of 3' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Skip' } ) );
-		expect( connector.answerAgentQuestion.mock.calls ).toEqual( [
-			[ 'test-run', { 'Install Jetpack?': SKIPPED_QUESTION } ],
-			[ 'test-run', { 'Pick a layout?': 'Grid' } ],
-			[ 'test-run', { 'Enable comments?': SKIPPED_QUESTION } ],
-		] );
+		expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send' } ) );
+		expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'test-run', {
+			'Install Jetpack?': SKIPPED_QUESTION,
+			'Pick a layout?': 'Grid',
+			'Enable comments?': SKIPPED_QUESTION,
+		} );
 	} );
 
-	it( 'answers the question on screen after explicitly choosing to type an answer', async () => {
+	it( 'accepts typed answers directly on the current question', async () => {
 		const connector = chatConnector();
 		renderApp( { connector, path: PATH } );
 		await composer();
@@ -538,10 +575,9 @@ describe( 'SessionView questions', () => {
 			}
 		} );
 		const typeAnswer = ( text: string ) => {
-			fireEvent.click( screen.getByRole( 'radio', { name: 'Something else' } ) );
-			const input = screen.getByRole( 'combobox', COMPOSER );
-			expect( input ).toHaveFocus();
-			setComposerText( input, text );
+			const input = screen.getByRole( 'textbox', { name: 'Something else' } );
+			expect( input ).toBeVisible();
+			fireEvent.change( input, { target: { value: text } } );
 			fireEvent.keyDown( input, { key: 'Enter' } );
 		};
 
@@ -564,15 +600,16 @@ describe( 'SessionView questions', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Next' } ) );
 		fireEvent.click( screen.getByRole( 'radio', { name: 'Grid' } ) );
 
-		expect( connector.answerAgentQuestion.mock.calls ).toEqual( [
-			[ 'test-run', { 'Install Jetpack?': 'Yes' } ],
-			[ 'test-run', { 'Activate dark mode?': 'Only at night' } ],
-			[ 'test-run', { 'Install Jetpack?': 'Later' } ],
-			[ 'test-run', { 'Pick a layout?': 'Grid' } ],
-		] );
+		expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send' } ) );
+		expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'test-run', {
+			'Install Jetpack?': 'Later',
+			'Activate dark mode?': 'Only at night',
+			'Pick a layout?': 'Grid',
+		} );
 	} );
 
-	it( 'uses plain composer text for the last question and finishes without review', async () => {
+	it( 'accepts a custom last answer inline without disturbing the regular composer', async () => {
 		const connector = chatConnector( { entries: [ prompt( 'Ask me two questions' ) ] } );
 		renderApp( { connector, path: PATH } );
 		await composer();
@@ -592,14 +629,17 @@ describe( 'SessionView questions', () => {
 		} );
 		fireEvent.click( await screen.findByRole( 'radio', { name: 'Yes' } ) );
 		expect( await screen.findByRole( 'radio', { name: 'Grid' } ) ).not.toBeChecked();
-		setComposerText( screen.getByRole( 'combobox', COMPOSER ), 'Grid' );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Send answer' } ) );
-		expect( screen.queryByRole( 'region', { name: 'Queued messages' } ) ).not.toBeInTheDocument();
-		expect( connector.answerAgentQuestion ).toHaveBeenNthCalledWith( 1, 'waiting-run', {
-			'Install Jetpack?': 'Yes',
+		const input = screen.getByRole( 'combobox', COMPOSER );
+		setComposerText( input, 'Keep the original draft' );
+		fireEvent.change( screen.getByRole( 'textbox', { name: 'Something else' } ), {
+			target: { value: 'Masonry' },
 		} );
-		expect( connector.answerAgentQuestion ).toHaveBeenNthCalledWith( 2, 'waiting-run', {
-			'Pick a layout?': 'Grid',
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send' } ) );
+		expect( composerText( input ) ).toBe( 'Keep the original draft' );
+		expect( screen.queryByRole( 'region', { name: 'Queued messages' } ) ).not.toBeInTheDocument();
+		expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'waiting-run', {
+			'Install Jetpack?': 'Yes',
+			'Pick a layout?': 'Masonry',
 		} );
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 	} );

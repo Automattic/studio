@@ -26,10 +26,7 @@ import { getSubmittedInputIds } from '@/data/agent-runs/store';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { ImageGallery } from './image-gallery';
-import {
-	AgentQuestionBatch,
-	type ComposerQuestion,
-} from '@/features/chats/session-view/conversation/agent-question';
+import { AgentQuestionBatch } from '@/features/chats/session-view/conversation/agent-question';
 import { ConfirmationCard } from '@/features/chats/session-view/conversation/confirmation-card';
 import { canJoinBubbles } from '@/features/chats/session-view/conversation/joined';
 import { NewChatOfferCard } from '@/features/chats/session-view/conversation/new-chat-offer';
@@ -283,13 +280,8 @@ export const Conversation = memo( function Conversation( {
 	sendingAnswers,
 	questionRequestId,
 	liveQuestions,
-	questionSlot,
-	onComposerQuestion,
-	shownQuestion,
-	onShowQuestion,
 	onAnswerQuestion,
 	onAnswerQuestions,
-	onChooseFreeForm,
 	onBranch,
 	onOpenChat,
 	branchTitle,
@@ -310,15 +302,8 @@ export const Conversation = memo( function Conversation( {
 	sendingAnswers?: boolean;
 	questionRequestId?: string;
 	liveQuestions?: PendingQuestion[];
-	questionSlot?: HTMLDivElement | null;
-	onComposerQuestion?: ( target: ComposerQuestion | null ) => void;
-	// Question the open batch shows, after Next or Back; null follows the first
-	// unanswered one.
-	shownQuestion: string | null;
-	onShowQuestion: ( question: string ) => void;
 	onAnswerQuestion: ( question: string, label: string ) => void;
 	onAnswerQuestions?: ( updates: Record< string, string > ) => Promise< boolean >;
-	onChooseFreeForm: ( question: string ) => void;
 	onBranch?: ( entryId: string ) => void;
 	onOpenChat?: ( sessionId: string ) => void;
 	branchTitle?: string;
@@ -523,19 +508,10 @@ export const Conversation = memo( function Conversation( {
 								sending={ sendingAnswers }
 								pendingQuestions={ active ? pendingQuestions : noQuestions }
 								pendingAnswers={ active ? pendingAnswers : noAnswers }
-								questionSlot={ active || ! pendingQuestions.size ? questionSlot : null }
-								onComposerQuestion={
-									active || ! pendingQuestions.size ? onComposerQuestion : undefined
-								}
-								shownQuestion={ shownQuestion }
-								onShowQuestion={ onShowQuestion }
 								onAnswer={ onAnswerQuestion }
-								onChooseFreeForm={ onChooseFreeForm }
 								onReply={ onReply }
 								onQuestionReply={ onQuestionReply }
-								questionReplies={
-									card.endsTurn && item.questions.length > 1 ? pendingReplies : questionReplies
-								}
+								questionReplies={ card.endsTurn ? pendingReplies : questionReplies }
 								{ ...joined }
 							/>
 						);
@@ -577,19 +553,15 @@ export const Conversation = memo( function Conversation( {
 			questionRequestId,
 			branchTitle,
 			compactActions,
-			questionSlot,
-			onComposerQuestion,
 			isRunning,
 			onAnswerQuestion,
 			onAnswerQuestions,
 			onBranch,
 			data.summary.id,
-			onChooseFreeForm,
 			onOpenChat,
 			onOpenReply,
 			onReply,
 			onQuestionReply,
-			onShowQuestion,
 			onStartChat,
 			pendingAnswers,
 			sendingAnswers,
@@ -598,7 +570,6 @@ export const Conversation = memo( function Conversation( {
 			pendingReplies,
 			questionReplies,
 			revealMessage,
-			shownQuestion,
 		]
 	);
 	const groups: Array< {

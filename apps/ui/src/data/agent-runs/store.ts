@@ -27,7 +27,6 @@ export interface SendMessageOptions {
 
 export interface QueuedPrompt extends SendMessageOptions {
 	pendingDelivery?: boolean;
-
 	id: string;
 	prompt: string;
 }

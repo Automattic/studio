@@ -87,7 +87,6 @@ import { StoppedSitePreview } from '@/features/sites';
 import type { QueuedPrompt } from '@/data/agent-runs/store';
 import { pendingPreviewChat } from '../pending-preview-chat';
 import { Conversation, PendingTurn } from './conversation';
-import type { ComposerQuestion } from './conversation/agent-question';
 import { QueuedPrompts } from './queued-prompts';
 import { EmptyChatBackground } from './empty-chat-background';
 import { getQueuedPromptDraft, updateQueuedPromptDraft } from './queued-prompts/edit-prompt';
@@ -301,8 +300,6 @@ function SessionViewContent( {
 			: ! composerBusy && queuedPrompts.length && queuePauseReason
 			? { label: retrying ? __( 'Retry queue' ) : __( 'Resume queue' ), onClick: resumeQueue }
 			: undefined;
-	const [ questionSlot, setQuestionSlot ] = useState< HTMLDivElement | null >( null );
-	const [ composerQuestion, setComposerQuestion ] = useState< ComposerQuestion | null >( null );
 	// The scroller only exists in the loaded frame, which can mount well after
 	// the session data arrives (a cold start serves the session from the
 	// persisted cache while the quota check is still pending). Keeping the node
@@ -346,18 +343,6 @@ function SessionViewContent( {
 			} ),
 		[ sessionId ]
 	);
-	const chooseFreeFormAnswer = useCallback( () => composerRef.current?.focus(), [] );
-	const [ shownQuestion, setShownQuestion ] = useState< string | null >( null );
-	const [ displayedBatch, setDisplayedBatch ] = useState( pendingQuestions );
-	if ( displayedBatch !== pendingQuestions ) {
-		setDisplayedBatch( pendingQuestions );
-		setShownQuestion( null );
-	}
-	const targetQuestion =
-		( shownQuestion && pendingQuestionTexts.has( shownQuestion ) ? shownQuestion : null ) ??
-		pendingQuestions.find( ( q ) => typeof pendingAnswers[ q.question ] !== 'string' )?.question ??
-		null;
-
 	const scrollContent = useMemo(
 		() => [ data, sendingPrompt, firstSend, queuedPrompts ],
 		[ data, sendingPrompt, firstSend, queuedPrompts ]
@@ -482,15 +467,8 @@ function SessionViewContent( {
 		! isOutOfCredits;
 
 	function scrollToLatest() {
-		const decision =
-			questionSlot?.querySelector< HTMLElement >( '[data-pending-decision]' ) ??
-			scrollNode?.querySelector< HTMLElement >( '[data-pending-decision]' );
+		const decision = scrollNode?.querySelector< HTMLElement >( '[data-pending-decision]' );
 		if ( waitingForAnswer && decision ) {
-			if ( questionSlot?.contains( decision ) ) {
-				questionSlot.scrollTo( { top: 0 } );
-				composerRef.current?.focus();
-				return;
-			}
 			decision.scrollIntoView( { block: 'center' } );
 			decision
 				.querySelector< HTMLElement >( 'fieldset[tabindex="-1"]' )
@@ -816,8 +794,6 @@ function SessionViewContent( {
 						steeringAvailable={ steeringAvailable }
 						isInterrupting={ isInterrupting }
 						model={ currentModel }
-						question={ gallery ? null : composerQuestion }
-						questionSlotRef={ gallery ? undefined : setQuestionSlot }
 						onSend={ sendWithAutoStart }
 						onOpenReply={ openMessage }
 						onInterrupt={ interrupt }
@@ -916,13 +892,8 @@ function SessionViewContent( {
 						sendingAnswers={ sendingAnswers }
 						questionRequestId={ questionRequestId }
 						liveQuestions={ pendingQuestions }
-						onComposerQuestion={ setComposerQuestion }
-						questionSlot={ questionSlot }
-						shownQuestion={ targetQuestion }
-						onShowQuestion={ setShownQuestion }
 						onAnswerQuestion={ answerQuestion }
 						onAnswerQuestions={ answerQuestions }
-						onChooseFreeForm={ chooseFreeFormAnswer }
 						queuedPrompts={ queuedPrompts }
 						pendingSteers={ pendingSteers }
 						sendingPrompt={ sendingPrompt }

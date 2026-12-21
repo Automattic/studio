@@ -239,6 +239,22 @@ export function appendStreamingReply(
 	];
 }
 
+// A queued reply and the saved transcript must show the same answers. Leave
+// extra prose in chat if splitting it up would lose part of the message.
+export function readQuestionAnswers( questions: AgentQuestionRenderItem[], text: string ) {
+	const parsed = parseQuestionAnswers(
+		text,
+		questions.map( ( q ) => q.question )
+	);
+	const pairs = questions.flatMap( ( { question } ) =>
+		parsed[ question ] ? [ { question, answer: parsed[ question ] } ] : []
+	);
+	if ( ! pairs.length || formatQuestionAnswers( pairs ) !== text ) return;
+	return Object.fromEntries(
+		questions.map( ( q ) => [ q.question, parsed[ q.question ] ?? SKIPPED_QUESTION ] )
+	);
+}
+
 // Only fold a reply when its full contents can be shown with the original questions.
 function foldQuestionReply(
 	questions: AgentQuestionRenderItem[],
@@ -259,21 +275,14 @@ function foldQuestionReply(
 	)
 		return false;
 
-	// Older chats sent all answers as one reply to the first question.
 	if (
 		questions.length > 1 &&
 		target === questions[ 0 ] &&
 		questions.some( ( q ) => data.text.startsWith( q.question + ' → ' ) )
 	) {
-		const parsed = parseQuestionAnswers(
-			data.text,
-			questions.map( ( q ) => q.question )
-		);
-		const pairs = questions.flatMap( ( { question } ) =>
-			parsed[ question ] ? [ { question, answer: parsed[ question ] } ] : []
-		);
-		if ( formatQuestionAnswers( pairs ) !== data.text ) return false;
-		for ( const q of questions ) q.pickedLabel = parsed[ q.question ] ?? SKIPPED_QUESTION;
+		const answers = readQuestionAnswers( questions, data.text );
+		if ( ! answers ) return false;
+		for ( const q of questions ) q.pickedLabel = answers[ q.question ];
 	} else {
 		target.pickedLabel = data.text;
 	}

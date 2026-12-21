@@ -27,7 +27,6 @@ async function renderQuestion( pending: boolean ) {
 		],
 	} as unknown as LoadedAiSession;
 	const onAnswerQuestion = vi.fn();
-	const onChooseFreeForm = vi.fn();
 	renderWithProviders(
 		<>
 			<Conversation
@@ -36,21 +35,18 @@ async function renderQuestion( pending: boolean ) {
 				startedAt={ null }
 				pendingQuestions={ new Set( pending ? [ question ] : [] ) }
 				pendingAnswers={ {} }
-				shownQuestion={ null }
-				onShowQuestion={ vi.fn() }
 				onAnswerQuestion={ onAnswerQuestion }
-				onChooseFreeForm={ onChooseFreeForm }
 			/>
 			<textarea aria-label="Composer" />
 		</>
 	);
 	await screen.findByRole( 'group', { name: question } );
-	return { onAnswerQuestion, onChooseFreeForm };
+	return { onAnswerQuestion };
 }
 
 describe( 'Agent question keys', () => {
 	it( 'answers immediately with a letter key inside the question', async () => {
-		const { onAnswerQuestion, onChooseFreeForm } = await renderQuestion( true );
+		const { onAnswerQuestion } = await renderQuestion( true );
 		const group = screen.getByRole( 'group', { name: question } );
 
 		fireEvent.keyDown( document.body, { key: 'b' } );
@@ -61,15 +57,20 @@ describe( 'Agent question keys', () => {
 		expect( onAnswerQuestion ).toHaveBeenCalledWith( question, 'List' );
 
 		fireEvent.keyDown( screen.getByRole( 'radio', { name: 'Grid' } ), { key: 'C' } );
-		expect( onChooseFreeForm ).not.toHaveBeenCalled();
+		const field = screen.getByRole( 'textbox', { name: 'Something else' } );
+		expect( field ).toHaveAttribute( 'aria-keyshortcuts', 'C 3' );
+		expect( field ).toHaveFocus();
+		fireEvent.keyDown( field, { key: 'A' } );
+		fireEvent.keyDown( field, { key: '2' } );
+		expect( onAnswerQuestion ).toHaveBeenCalledTimes( 1 );
 	} );
 
-	it( 'uses the displayed number inside the question only', async () => {
+	it( 'keeps number shortcuts working inside the question only', async () => {
 		const { onAnswerQuestion } = await renderQuestion( true );
 		const group = screen.getByRole( 'group', { name: question } );
 		expect( screen.getByRole( 'radio', { name: 'List' } ) ).toHaveAttribute(
 			'aria-keyshortcuts',
-			'2 B'
+			'B 2'
 		);
 		fireEvent.keyDown( screen.getByRole( 'textbox', { name: 'Composer' } ), { key: '2' } );
 		fireEvent.keyDown( group, { key: '2', metaKey: true } );

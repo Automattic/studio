@@ -26,10 +26,7 @@ export function renderConversation(
 				startedAt={ null }
 				pendingQuestions={ new Set() }
 				pendingAnswers={ {} }
-				shownQuestion={ null }
-				onShowQuestion={ vi.fn() }
 				onAnswerQuestion={ vi.fn() }
-				onChooseFreeForm={ vi.fn() }
 				{ ...props }
 			/>
 		</AppProviders>
@@ -68,7 +65,6 @@ function InteractiveConversation( {
 	onAnswerQuestion: ( question: string, label: string ) => void;
 } ) {
 	const [ pendingAnswers, setPendingAnswers ] = useState< Record< string, string > >( {} );
-	const [ shownQuestion, setShownQuestion ] = useState< string | null >( null );
 
 	return (
 		<Conversation
@@ -77,13 +73,10 @@ function InteractiveConversation( {
 			startedAt={ null }
 			pendingQuestions={ new Set( pendingQuestionTexts ) }
 			pendingAnswers={ pendingAnswers }
-			shownQuestion={ shownQuestion }
-			onShowQuestion={ setShownQuestion }
 			onAnswerQuestion={ ( question, label ) => {
 				onAnswerQuestion( question, label );
 				setPendingAnswers( ( answers ) => ( { ...answers, [ question ]: label } ) );
 			} }
-			onChooseFreeForm={ () => {} }
 		/>
 	);
 }

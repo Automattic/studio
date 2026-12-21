@@ -68,7 +68,7 @@ describe( 'Conversation Ask User questions', () => {
 			const firstQuestion = screen.getByRole( 'group', { name: 'Install Jetpack?' } );
 			expect( within( firstQuestion ).getByRole( 'button', { name: 'Skip' } ) ).toBeVisible();
 			fireEvent.click( screen.getByRole( 'radio', { name: 'Yes' } ) );
-			expect( onAnswerQuestion ).toHaveBeenCalledWith( 'Install Jetpack?', 'Yes' );
+			expect( onAnswerQuestion ).not.toHaveBeenCalled();
 			await advance( 20 );
 			expect( screen.getByRole( 'group', { name: 'Activate dark mode?' } ) ).toHaveFocus();
 			fireEvent.click( screen.getByRole( 'radio', { name: 'Yes' } ) );
@@ -89,8 +89,11 @@ describe( 'Conversation Ask User questions', () => {
 			fireEvent.click( screen.getByRole( 'radio', { name: 'No' } ) );
 			expect( screen.getByRole( 'group', { name: 'Activate dark mode?' } ) ).toBeVisible();
 			fireEvent.click( screen.getByRole( 'button', { name: 'Next' } ) );
-			expect( onAnswerQuestion ).toHaveBeenCalledTimes( 3 );
+			expect( onAnswerQuestion ).not.toHaveBeenCalled();
 			fireEvent.click( screen.getByRole( 'radio', { name: 'Grid' } ) );
+			expect( screen.getByRole( 'radio', { name: 'Grid' } ) ).toBeChecked();
+			expect( onAnswerQuestion ).not.toHaveBeenCalled();
+			fireEvent.click( screen.getByRole( 'button', { name: 'Send' } ) );
 			expect( screen.getAllByRole( 'definition' ).map( ( answer ) => answer.textContent ) ).toEqual(
 				[ 'No', 'Yes', 'Grid' ]
 			);
@@ -108,15 +111,14 @@ describe( 'Conversation Ask User questions', () => {
 				onAnswerQuestion
 			);
 			fireEvent.click( screen.getByRole( 'radio', { name: 'Gallery' } ) );
-			expect( onAnswerQuestion ).toHaveBeenCalledWith( 'Page?', 'Gallery' );
+			expect( onAnswerQuestion ).not.toHaveBeenCalled();
 			fireEvent.click( screen.getByRole( 'checkbox', { name: 'Grid' } ) );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Back' } ) );
-			expect( onAnswerQuestion ).toHaveBeenCalledTimes( 1 );
+			expect( onAnswerQuestion ).not.toHaveBeenCalled();
 			fireEvent.click( screen.getByRole( 'radio', { name: 'Contact' } ) );
 			expect( screen.getByRole( 'checkbox', { name: 'Grid' } ) ).toBeChecked();
-			fireEvent.click( screen.getByRole( 'button', { name: 'Continue' } ) );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Send' } ) );
 			expect( onAnswerQuestion.mock.calls ).toEqual( [
-				[ 'Page?', 'Gallery' ],
 				[ 'Page?', 'Contact' ],
 				[ 'Layout?', 'Grid' ],
 			] );
@@ -233,13 +235,57 @@ describe( 'Conversation Ask User questions', () => {
 			}
 		);
 
-		const continueButton = screen.getByRole( 'button', { name: 'Continue' } );
-		expect( continueButton ).toBeDisabled();
+		const send = screen.getByRole( 'button', { name: 'Send answer' } );
+		expect( send ).toHaveAttribute( 'aria-disabled', 'true' );
 		fireEvent.click( screen.getByRole( 'checkbox', { name: 'White' } ) );
 		fireEvent.click( screen.getByRole( 'checkbox', { name: 'Speckle' } ) );
 		expect( onAnswerQuestion ).not.toHaveBeenCalled();
-		fireEvent.click( continueButton );
+		fireEvent.click( send );
 		expect( onAnswerQuestion ).toHaveBeenCalledWith( 'Which finish?', 'White, Speckle' );
+	} );
+
+	it( 'keeps shortcut hints visible for selected and typed answers', () => {
+		renderConversation(
+			loadedSession( [ multiSelectEntry( 'Which pages?', [ 'Gallery', 'Contact' ] ) ] ),
+			{ pendingQuestions: new Set( [ 'Which pages?' ] ), onAnswerQuestion: vi.fn() }
+		);
+		const group = screen.getByRole( 'group', { name: 'Which pages?' } );
+		const gallery = within( group ).getByRole( 'checkbox', { name: 'Gallery' } );
+		const custom = within( group ).getByRole( 'textbox', { name: 'Something else' } );
+
+		expect( within( group ).getByText( 'A' ) ).toBeVisible();
+		fireEvent.keyDown( group, { key: 'a' } );
+		expect( gallery ).toBeChecked();
+		expect( gallery ).toHaveAttribute( 'aria-keyshortcuts', 'A 1' );
+		expect( within( group ).getByText( 'A' ) ).toBeVisible();
+		expect( within( group ).getByText( 'B' ) ).toBeVisible();
+
+		fireEvent.change( custom, { target: { value: 'Journal' } } );
+		expect( within( group ).getByText( 'C' ) ).toBeVisible();
+		fireEvent.change( custom, { target: { value: ' ' } } );
+		expect( within( group ).getByText( 'C' ) ).toBeVisible();
+
+		fireEvent.keyDown( group, { key: '1' } );
+		expect( gallery ).not.toBeChecked();
+		expect( within( group ).getByText( 'A' ) ).toBeVisible();
+	} );
+
+	it( 'combines a typed answer with checked options', () => {
+		const onAnswerQuestion = vi.fn();
+		renderConversation(
+			loadedSession( [ multiSelectEntry( 'Which pages?', [ 'Gallery', 'Contact' ] ) ] ),
+			{ pendingQuestions: new Set( [ 'Which pages?' ] ), onAnswerQuestion }
+		);
+
+		fireEvent.click( screen.getByRole( 'checkbox', { name: 'Gallery' } ) );
+		fireEvent.change( screen.getByRole( 'textbox', { name: 'Something else' } ), {
+			target: { value: 'Journal' },
+		} );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send answer' } ) );
+		expect( onAnswerQuestion ).toHaveBeenCalledExactlyOnceWith(
+			'Which pages?',
+			'Gallery, Journal'
+		);
 	} );
 
 	it( 'allows a reopened batch to retry a cached selection after submission fails', () => {
@@ -270,35 +316,28 @@ describe( 'Conversation Ask User questions', () => {
 	describe( 'free-form answers', () => {
 		const question = 'Install Jetpack?';
 
-		it( 'offers a separate action to write an answer without adding another radio choice', () => {
-			const onChooseFreeForm = vi.fn();
-			renderConversation(
-				loadedSession( [ agentQuestionEntry( question, [ 'Yes', 'No' ], 'q1' ) ] ),
-				{ pendingQuestions: new Set( [ question ] ), onChooseFreeForm }
-			);
-			expect( screen.getAllByRole( 'radio' ) ).toHaveLength( 2 );
-			expect( screen.queryByRole( 'radio', { name: 'Something else' } ) ).not.toBeInTheDocument();
-			expect( screen.queryByRole( 'textbox' ) ).not.toBeInTheDocument();
-			fireEvent.click( screen.getByRole( 'button', { name: 'Write an answer' } ) );
-			expect( onChooseFreeForm ).toHaveBeenCalledWith( question );
-			expect( screen.getByRole( 'button', { name: 'Skip' } ) ).toBeVisible();
-		} );
-
-		it( 'allows a typed answer when the agent offers Something else', () => {
-			const onChooseFreeForm = vi.fn();
+		it.each( [
+			[ 'Yes', 'No' ],
+			[ 'Yes', 'Something else' ],
+			[ 'Yes', 'Other' ],
+		] )( 'shows one editable field alongside %s and %s', ( one, two ) => {
 			const onAnswerQuestion = vi.fn();
-			renderConversation(
-				loadedSession( [ agentQuestionEntry( question, [ 'Yes', 'Something else' ], 'q1' ) ] ),
-				{ pendingQuestions: new Set( [ question ] ), onChooseFreeForm, onAnswerQuestion }
-			);
-
-			const choices = screen.getAllByRole( 'radio', { name: 'Something else' } );
-			expect( choices ).toHaveLength( 1 );
-			expect( screen.queryByRole( 'button', { name: 'Write an answer' } ) ).not.toBeInTheDocument();
-			fireEvent.click( choices[ 0 ] );
-
-			expect( onChooseFreeForm ).toHaveBeenCalledWith( question );
+			renderConversation( loadedSession( [ agentQuestionEntry( question, [ one, two ], 'q1' ) ] ), {
+				pendingQuestions: new Set( [ question ] ),
+				onAnswerQuestion,
+			} );
+			expect(
+				screen.queryByRole( 'radio', { name: /Something else|Other/ } )
+			).not.toBeInTheDocument();
+			const field = screen.getByRole( 'textbox', { name: 'Something else' } );
+			expect( field ).toHaveAttribute( 'placeholder', 'Something else' );
+			expect( screen.getAllByRole( 'textbox' ) ).toHaveLength( 1 );
+			fireEvent.change( field, { target: { value: 'Only on staging' } } );
+			fireEvent.keyDown( field, { key: 'Enter', shiftKey: true } );
+			fireEvent.keyDown( field, { key: 'Enter', isComposing: true } );
 			expect( onAnswerQuestion ).not.toHaveBeenCalled();
+			fireEvent.keyDown( field, { key: 'Enter' } );
+			expect( onAnswerQuestion ).toHaveBeenCalledExactlyOnceWith( question, 'Only on staging' );
 		} );
 	} );
 

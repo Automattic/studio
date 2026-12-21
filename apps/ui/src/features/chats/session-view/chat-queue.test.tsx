@@ -202,7 +202,7 @@ it( 'shows readable chat references while queued', async () => {
 		'Use @Homepage colors'
 	);
 } );
-it( 'keeps queued messages and the active question together in the tray above the composer', async () => {
+it( 'keeps queued messages above the composer and the question in chat', async () => {
 	const { connector, input } = await setupQueue();
 	const timestamp = new Date().toISOString();
 	emitRun( connector, { type: 'run.started', timestamp } );
@@ -217,22 +217,22 @@ it( 'keeps queued messages and the active question together in the tray above th
 			{ question: 'Color?', options: [ { label: 'Blue', description: '' } ] },
 		],
 	} );
-	const tray = within( queue.parentElement! );
-	fireEvent.click( await tray.findByRole( 'radio', { name: 'Grid' } ) );
-	expect( await tray.findByRole( 'group', { name: 'Color?' } ) ).toBeVisible();
-	setComposerText( input, 'Green' );
-	fireEvent.keyDown( input, { key: 'Enter' } );
-	expect( screen.queryByRole( 'group', { name: 'Review answers' } ) ).not.toBeInTheDocument();
-	expect( connector.answerAgentQuestion ).toHaveBeenNthCalledWith( 1, 'queue-run', {
+	const grid = await screen.findByRole( 'radio', { name: 'Grid' } );
+	expect( queue.parentElement ).not.toContainElement( grid );
+	expect( grid.closest( '[data-chat-transcript]' ) ).not.toBeNull();
+	fireEvent.click( grid );
+	const field = screen.getByRole( 'textbox', { name: 'Something else' } );
+	fireEvent.change( field, { target: { value: 'Green' } } );
+	expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Send' } ) );
+	expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'queue-run', {
 		'Layout?': 'Grid',
-	} );
-	expect( connector.answerAgentQuestion ).toHaveBeenNthCalledWith( 2, 'queue-run', {
 		'Color?': 'Green',
 	} );
 	expect( within( queue ).getByText( 'Later change' ) ).toBeVisible();
 } );
 
-it( 'skips just the remaining questions and lets the live run continue when the tray closes', async () => {
+it( 'sends selected and skipped answers together without stopping the run', async () => {
 	const { connector } = await setupQueue();
 	const timestamp = new Date().toISOString();
 	emitRun( connector, { type: 'run.started', timestamp } );
@@ -246,18 +246,18 @@ it( 'skips just the remaining questions and lets the live run continue when the 
 		],
 	} );
 	fireEvent.click( await screen.findByRole( 'radio', { name: 'Grid' } ) );
-	expect( await screen.findByRole( 'definition' ) ).toHaveTextContent( 'Grid' );
 	expect( screen.getByText( '2 of 3' ) ).toBeVisible();
-	fireEvent.click( screen.getByRole( 'button', { name: 'Skip remaining questions' } ) );
-	expect( connector.answerAgentQuestion ).toHaveBeenNthCalledWith( 1, 'queue-run', {
+	fireEvent.click( screen.getByRole( 'button', { name: 'Skip' } ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Skip' } ) );
+	expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Send' } ) );
+	expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'queue-run', {
 		'Layout?': 'Grid',
-	} );
-	expect( connector.answerAgentQuestion ).toHaveBeenNthCalledWith( 2, 'queue-run', {
 		'Color?': SKIPPED_QUESTION,
 		'Font?': SKIPPED_QUESTION,
 	} );
 	expect( connector.interruptAgentRun ).not.toHaveBeenCalled();
-	expect( await screen.findAllByText( 'Skipped' ) ).toHaveLength( 2 );
+	await waitFor( () => expect( screen.getAllByText( 'Skipped' ) ).toHaveLength( 2 ) );
 	expect( screen.queryByRole( 'button', { name: 'Answer questions' } ) ).not.toBeInTheDocument();
 } );
 
@@ -314,19 +314,21 @@ it.each( [ '', 'Newer draft' ] )(
 		await screen.findByText( '2 of 2' );
 		const final = deferred< void >();
 		connector.answerAgentQuestion.mockReturnValueOnce( final.promise );
-		setComposerText( input, 'Dusty ochre' );
-		fireEvent.keyDown( input, { key: 'Enter' } );
+		const field = screen.getByRole( 'textbox', { name: 'Your answer' } );
+		fireEvent.change( field, { target: { value: 'Dusty ochre' } } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send' } ) );
 		if ( newer ) setComposerText( input, newer );
 		await act( async () => final.reject( new Error( 'Offline' ) ) );
-		expect( composerText( input ) ).toBe( newer || 'Dusty ochre' );
+		expect( composerText( input ) ).toBe( newer );
 		expect( screen.getByText( '2 of 2' ) ).toBeVisible();
-		expect( screen.getByRole( 'definition' ) ).toHaveTextContent( 'Grid' );
-		if ( ! newer ) {
-			await act( async () => fireEvent.keyDown( input, { key: 'Enter' } ) );
-			expect( connector.answerAgentQuestion ).toHaveBeenLastCalledWith( 'queue-run', {
-				'Color?': 'Dusty ochre',
-			} );
-		}
+		expect( field ).toHaveValue( 'Dusty ochre' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Back' } ) );
+		expect( screen.getByRole( 'radio', { name: 'Grid' } ) ).toBeChecked();
+		await act( async () => fireEvent.click( screen.getByRole( 'button', { name: 'Send' } ) ) );
+		expect( connector.answerAgentQuestion ).toHaveBeenLastCalledWith( 'queue-run', {
+			'Layout?': 'Grid',
+			'Color?': 'Dusty ochre',
+		} );
 	}
 );
 
@@ -349,19 +351,20 @@ it( 'keeps a failed send available for retry alongside a newer draft and restore
 	connector.answerAgentQuestion.mockReturnValueOnce( dismissal.promise );
 	setComposerText( input, 'Change the footer' );
 	fireEvent.keyDown( input, { key: 'Enter', metaKey: true } );
-	expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'queue-run', {
-		'Which color?': 'Blue',
-	} );
+	expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
 	setComposerText( input, 'New draft' );
 	fireEvent.click( screen.getByRole( 'radio', { name: 'Grid' } ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Send' } ) );
 	await act( async () => dismissal.reject( new Error( 'Disconnected' ) ) );
 	expect(
 		within( screen.getByRole( 'region', { name: 'Queued messages' } ) ).getByText(
 			'Change the footer'
 		)
 	).toBeVisible();
-	fireEvent.click( await screen.findByRole( 'radio', { name: 'Grid' } ) );
+	expect( screen.getByRole( 'radio', { name: 'Grid' } ) ).toBeChecked();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Send' } ) );
 	expect( connector.answerAgentQuestion ).toHaveBeenLastCalledWith( 'queue-run', {
+		'Which color?': 'Blue',
 		'Which layout?': 'Grid',
 	} );
 	expect( composerText( input ) ).toBe( 'New draft' );
@@ -867,7 +870,8 @@ it( 'queues an unrelated draft without skipping the first question', async () =>
 			},
 		],
 	} );
-	await screen.findByRole( 'radio', { name: /Grid/ } );
+	await screen.findByRole( 'radio', { name: 'Grid' } );
+	expect( screen.queryByText( 'Use two columns.' ) ).not.toBeInTheDocument();
 	setComposerText( input, 'Change the footer too.' );
 	await act( async () => fireEvent.keyDown( input, { key: 'Enter', metaKey: true } ) );
 	expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
@@ -896,10 +900,11 @@ it( 'starts a repeated batch on the first question and keeps the old answers rea
 	ask( 'first' );
 	fireEvent.click( await screen.findByRole( 'radio', { name: 'Blue' } ) );
 	const grid = await screen.findByRole( 'radio', { name: 'Grid' } );
-	await act( async () => fireEvent.click( grid ) );
-	expect( connector.answerAgentQuestion ).toHaveBeenCalledWith(
+	fireEvent.click( grid );
+	await act( async () => fireEvent.click( screen.getByRole( 'button', { name: 'Send' } ) ) );
+	expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith(
 		'queue-run',
-		{ 'Which layout?': 'Grid' },
+		{ 'Which color?': 'Blue', 'Which layout?': 'Grid' },
 		'first'
 	);
 	ask( 'second' );

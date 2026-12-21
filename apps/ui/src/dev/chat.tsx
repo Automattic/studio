@@ -15,7 +15,6 @@ function Sample( { sample }: { sample: ChatSample } ) {
 	const complete = sample.pendingQuestions?.every(
 		( question ) => answers[ question ] !== undefined
 	);
-	const [ shownQuestion, setShownQuestion ] = useState< string | null >( null );
 	const [ replies, setReplies ] = useState< SessionEntry[] >( [] );
 	const entries = [ ...sample.entries, ...replies ];
 	return (
@@ -36,12 +35,9 @@ function Sample( { sample }: { sample: ChatSample } ) {
 				startedAt={ sample.running ? startedAt : null }
 				pendingQuestions={ new Set( complete ? [] : sample.pendingQuestions ) }
 				pendingAnswers={ answers }
-				shownQuestion={ shownQuestion }
-				onShowQuestion={ setShownQuestion }
 				onAnswerQuestion={ ( question, label ) =>
 					setAnswers( ( current ) => ( { ...current, [ question ]: label } ) )
 				}
-				onChooseFreeForm={ () => {} }
 				onQuestionReply={ ( entryId, question, text, action ) => {
 					if ( action !== 'send' ) return;
 					setReplies( ( current ) => [

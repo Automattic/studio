@@ -33,25 +33,8 @@
 	margin-inline-start: var( --space-2 );
 }
 
-.noticeContent:not( :first-child ),
-.questionSlot:not( :first-child, :empty ) {
+.noticeContent:not( :first-child ) {
 	margin-block-start: var( --composer-chat-action-inset );
 	padding-block-start: var( --composer-chat-action-inset );
 	border-block-start: var( --border-width ) solid var( --border );
-}
-
-.notice:has( > .questionSlot:only-child:empty ),
-.questionSlot:empty {
-	display: none;
-}
-
-.questionSlot {
-	max-block-size: min( 55dvh, 440px );
-	overflow-y: auto;
-	overscroll-behavior: contain;
-	scrollbar-width: thin;
-}
-
-.notice[data-has-queue] .questionSlot {
-	max-block-size: min( 40dvh, 440px );
 }

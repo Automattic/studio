@@ -102,9 +102,8 @@ function NoticeTabRow( {
 	);
 }
 
-// Queued messages, questions and notices share the tray above the composer.
+// Queued messages and sending notices share the tab above the composer.
 export function NoticeTab( {
-	questionSlotRef,
 	notice,
 	blocking,
 	role,
@@ -113,7 +112,6 @@ export function NoticeTab( {
 	tour = false,
 	children,
 }: {
-	questionSlotRef?: ( node: HTMLDivElement | null ) => void;
 	notice?: ComposerNotice;
 	role: 'alert' | 'status';
 	blocking: boolean;
@@ -139,15 +137,6 @@ export function NoticeTab( {
 					tour={ tour }
 				/>
 			) : null }
-			{ questionSlotRef && (
-				<div
-					role="region"
-					aria-label={ __( 'Questions' ) }
-					className={ styles.questionSlot }
-					data-question-slot
-					ref={ questionSlotRef }
-				/>
-			) }
 		</div>
 	);
 }

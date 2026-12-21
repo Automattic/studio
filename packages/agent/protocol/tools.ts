@@ -552,3 +552,35 @@ export function getToolResultDiff( details: unknown ): string | undefined {
 	const diff = ( details as { diff?: unknown } ).diff;
 	return typeof diff === 'string' && diff.length > 0 ? diff : undefined;
 }
+
+/**
+ * What the assistant is writing right now, from a message whose last tool call
+ * is still streaming in. Only file tools: their calls carry whole files and can
+ * take most of a minute to arrive.
+ */
+export function getFileBeingWritten( message: unknown ): string | undefined {
+	const content = ( message as { content?: unknown } | undefined )?.content;
+	const block = Array.isArray( content ) ? content.at( -1 ) : undefined;
+	if ( block?.type !== 'toolCall' || ( block.name !== 'Write' && block.name !== 'Edit' ) ) {
+		return undefined;
+	}
+	const input = ( block.arguments ?? {} ) as Record< string, unknown >;
+	const file = getToolDetail( block.name, input );
+	if ( ! file ) {
+		return undefined;
+	}
+	const edits = Array.isArray( input.edits ) ? input.edits : [];
+	const lines = [ input.content, ...edits.map( ( edit ) => edit?.newText ) ]
+		.filter( ( text ): text is string => typeof text === 'string' && text !== '' )
+		.reduce( ( total, text ) => total + text.split( '\n' ).length, 0 );
+	const label =
+		block.name === 'Write'
+			? /* translators: %s: file path. */
+			  sprintf( __( 'Writing %s' ), file )
+			: /* translators: %s: file path. */
+			  sprintf( __( 'Editing %s' ), file );
+	return lines
+		? /* translators: 1: what is being written, e.g. "Writing theme/style.css". 2: number of lines so far. */
+		  sprintf( _n( '%1$s (%2$d line)', '%1$s (%2$d lines)', lines ), label, lines )
+		: label;
+}

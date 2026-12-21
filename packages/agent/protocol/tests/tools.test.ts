@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { getToolDetail, getToolDisplayName } from '@studio/agent/protocol/tools';
+import {
+	getFileBeingWritten,
+	getToolDetail,
+	getToolDisplayName,
+} from '@studio/agent/protocol/tools';
 
 describe( 'tool display helpers', () => {
 	it( 'summarizes common WP-CLI commands from their input', () => {
@@ -135,4 +139,29 @@ describe( 'tool display helpers', () => {
 			} )
 		).toBe( 'What kind of visual direction should this site use?' );
 	} );
+} );
+
+it.each( [
+	[ 'Write', {}, undefined ],
+	[ 'Write', { path: '/site/theme/style.css' }, 'Writing theme/style.css' ],
+	[
+		'Write',
+		{ path: '/site/theme/style.css', content: 'a\nb' },
+		'Writing theme/style.css (2 lines)',
+	],
+	[
+		'Edit',
+		{
+			path: '/site/theme/style.css',
+			edits: [ { oldText: 'a', newText: 'a\nb' }, { oldText: 'c' } ],
+		},
+		'Editing theme/style.css (2 lines)',
+	],
+	[ 'Read', { path: '/site/theme/style.css' }, undefined ],
+] )( 'names the file a partial %s call %j is writing', ( name, args, expected ) => {
+	const content = [
+		{ type: 'text', text: 'Now the styles.' },
+		{ type: 'toolCall', name, arguments: args },
+	];
+	expect( getFileBeingWritten( { role: 'assistant', content } ) ).toBe( expected );
 } );

@@ -317,14 +317,11 @@ function SessionViewContent( {
 		!! siteAgent || modelSupportsImages( aiSettings, sessionProvider, currentModel ) !== false;
 	const { dock, target: gallery } = useGalleryComposer( canSendImages );
 
-	const localPhoto =
-		connector.capabilities.localMachine && effectiveEnvironment === 'local'
-			? gallery?.image
-			: undefined;
+	const galleryPhoto = siteAgent ? undefined : gallery?.image;
 	const editingPhoto =
-		localPhoto?.entryId &&
+		galleryPhoto?.entryId &&
 		hasActiveRun &&
-		pendingGalleryEdit( data?.entries ) === localPhoto.entryId;
+		pendingGalleryEdit( data?.entries ) === galleryPhoto.entryId;
 	const { openMessage, revealMessage } = useMessageNavigation( {
 		messageId,
 		sessionId,
@@ -478,7 +475,7 @@ function SessionViewContent( {
 			const id = crypto.randomUUID();
 			prepareSend( id );
 			const payload =
-				localPhoto && attachments ? gallerySubmission( attachments, localPhoto ) : attachments;
+				galleryPhoto && attachments ? gallerySubmission( attachments, galleryPhoto ) : attachments;
 			return sendMessage( prompt, { ...payload, turnId: id } );
 		},
 		[
@@ -489,7 +486,7 @@ function SessionViewContent( {
 			sendMessage,
 			startSite,
 			prepareSend,
-			localPhoto,
+			galleryPhoto,
 		]
 	);
 	const composerPlaceholder = ownerSite
@@ -714,8 +711,25 @@ function SessionViewContent( {
 		);
 	}
 
-	const showActivity = gallery ? !! editingPhoto : isScrolledAway;
-	const activity = (
+	const galleryStatus = isInterrupting
+		? __( 'Stopping…' )
+		: waitingForAnswer
+		? __( 'Waiting for your answer' )
+		: isRunning || sendingPrompt
+		? editingPhoto
+			? __( 'Editing image…' )
+			: __( 'Working…' )
+		: null;
+	const activity = gallery ? (
+		<span className={ styles.scrollToLatestWrap } role="status">
+			{ galleryStatus && (
+				<span className={ styles.galleryActivity } data-gallery-activity>
+					{ ! waitingForAnswer && <Spinner aria-hidden="true" /> }
+					{ galleryStatus }
+				</span>
+			) }
+		</span>
+	) : (
 		<span className={ styles.scrollToLatestWrap }>
 			<IconButton
 				className={ styles.scrollToLatestButton }
@@ -725,20 +739,14 @@ function SessionViewContent( {
 						<ArrowDownIcon className={ styles.jumpArrow } />
 					</>
 				}
-				label={ gallery ? __( 'Editing image…' ) : __( 'Jump to latest' ) }
+				label={ waitingForAnswer ? __( 'Jump to pending decision' ) : __( 'Jump to latest' ) }
 				variant="neutral"
 				shape="round"
-				tooltip={ ! gallery }
-				data-running={ !! gallery || isRunning || undefined }
-				data-visible={ showActivity || undefined }
-				inert={ !! gallery || ! showActivity }
-				onClick={ gallery ? undefined : scrollToLatest }
+				data-running={ isRunning || undefined }
+				data-visible={ isScrolledAway || undefined }
+				inert={ ! isScrolledAway }
+				onClick={ scrollToLatest }
 			/>
-			{ gallery && (
-				<VisuallyHidden role="status">
-					{ editingPhoto ? __( 'Editing image…' ) : '' }
-				</VisuallyHidden>
-			) }
 		</span>
 	);
 

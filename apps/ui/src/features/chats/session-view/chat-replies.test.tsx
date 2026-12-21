@@ -698,10 +698,12 @@ it( 'offers actions on every completed message across tool activity', async () =
 	] );
 } );
 
-it.each( [ 'focus', 'grid', 'closed', 'reply' ] )(
+it.each( [ 'focus', 'live desktop', 'live browser', 'grid', 'closed', 'reply' ] )(
 	'keeps the composer mounted for a gallery and sends the intended context (%s)',
 	async ( mode ) => {
-		const site = makeSite( { id: 'photos', running: true } );
+		const live = mode === 'live desktop' || mode === 'live browser';
+		const focused = mode === 'focus' || live;
+		const site = makeSite( { id: live ? 'wpcom:123' : 'photos', running: true } );
 		const summary = makeSession( {
 			id: 'photos-chat',
 			ownerSiteId: site.id,
@@ -721,6 +723,7 @@ it.each( [ 'focus', 'grid', 'closed', 'reply' ] )(
 		} as SessionEntry;
 		const connector = createFakeConnector(
 			{
+				preferences: { colorScheme: mode === 'live desktop' ? 'dark' : 'light' },
 				sites: [ site ],
 				sessions: [
 					{
@@ -731,6 +734,7 @@ it.each( [ 'focus', 'grid', 'closed', 'reply' ] )(
 			},
 			{
 				getAiSettings: async () => aiSettings( 'anthropic', [ 'wpcom', 'anthropic' ] ),
+				capabilities: { localMachine: mode !== 'live browser' },
 			}
 		);
 		renderApp( { connector, path: '/sessions/photos-chat' } );
@@ -766,9 +770,10 @@ it.each( [ 'focus', 'grid', 'closed', 'reply' ] )(
 		const [ id, text, options ] = connector.continueSession.mock.calls[ 0 ];
 		expect( [ id, text ] ).toEqual( [ 'photos-chat', 'Use this one.' ] );
 		expect( options?.images ?? [] ).toEqual(
-			mode === 'focus'
+			focused
 				? [
 						expect.objectContaining( {
+							id: 'gallery-image:' + prompt.id + ':images:0-1',
 							name: 'daisy.png',
 							dataBase64: 'Yg==',
 							mimeType: 'image/png',
@@ -776,22 +781,24 @@ it.each( [ 'focus', 'grid', 'closed', 'reply' ] )(
 				  ]
 				: []
 		);
-		if ( mode === 'focus' ) {
+		if ( focused ) {
 			expect( options?.reply ).toEqual( {
 				sessionId: id,
 				entryId: prompt.id + ':images:0-1',
 				excerpt: 'Sent an image',
 			} );
-			const activity = await dialog.findByLabelText( 'Editing image…' );
-			await waitFor( () => expect( activity ).toHaveAttribute( 'data-visible' ) );
-			expect( activity ).toHaveAttribute( 'inert' );
-			expect( activity ).toHaveAttribute( 'data-shape', 'round' );
+			const activity = await dialog.findByText( 'Editing image…' );
+			expect( activity ).toBeVisible();
+			expect( activity.closest( '[role="status"]' ) ).toBeInTheDocument();
 			expect( within( activity ).getByRole( 'status', { hidden: true } ) ).toBeInTheDocument();
 			expect( dialog.queryByLabelText( 'Jump to latest' ) ).not.toBeInTheDocument();
 			fireEvent.click( thumbnails.getByRole( 'button', { name: 'View rose.png' } ) );
-			await waitFor( () => expect( activity ).not.toHaveAttribute( 'data-visible' ) );
+			expect( await dialog.findByText( 'Working…' ) ).toBeVisible();
+			expect( dialog.queryByText( 'Editing image…' ) ).not.toBeInTheDocument();
 			fireEvent.click( thumbnails.getByRole( 'button', { name: 'View daisy.png' } ) );
-			await waitFor( () => expect( activity ).toHaveAttribute( 'data-visible' ) );
+			expect( await dialog.findByText( 'Editing image…' ) ).toBeVisible();
+			fireEvent.click( dialog.getByRole( 'button', { name: 'Back to gallery' } ) );
+			expect( await dialog.findByText( 'Working…' ) ).toBeVisible();
 			fireEvent.click( dialog.getByRole( 'button', { name: 'Close' } ) );
 			const reference = await screen.findByRole( 'link', { name: 'Sent an image' } );
 			expect( screen.getAllByRole( 'img', { name: 'daisy.png' } ) ).toHaveLength( 1 );

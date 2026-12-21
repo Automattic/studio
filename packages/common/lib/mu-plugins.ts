@@ -113,6 +113,10 @@ function getStandardMuPlugins( options: MuPluginOptions ): MuPlugin[] {
 		filename: '0-preview-shortcuts.php',
 		content: `<?php
 		function studio_preview_shortcuts() {
+			// A static export's pages leave the app's preview.
+			if ( isset( $_SERVER['HTTP_X_STUDIO_STATIC_EXPORT'] ) ) {
+				return;
+			}
 			echo <<<'STUDIO_PREVIEW_SHORTCUTS'
 <script data-host-origins="${ LOCAL_HOST_ORIGINS }">${ PREVIEW_SHORTCUTS_SCRIPT }</script>
 STUDIO_PREVIEW_SHORTCUTS;

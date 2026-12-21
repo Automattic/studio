@@ -127,7 +127,7 @@ export function useFrameInspector(
 			getComputedStyle( iframe ).getPropertyValue( '--font-sans' )
 		);
 		void loadScriptMessage( src ).then(
-			( message ) => postToFrame( iframe, { ...message, font } ),
+			( message ) => iframe.isConnected && postToFrame( iframe, { ...message, font } ),
 			() => undefined
 		);
 	};

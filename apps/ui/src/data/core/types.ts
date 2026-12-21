@@ -197,12 +197,6 @@ interface ConnectorCapabilities {
 	// A native OS folder picker is available (`selectSiteFolder`). When false,
 	// the UI offers an editable path field instead.
 	nativeFolderPicker: boolean;
-	// The preview can host the annotation inspector (script injection + a bridge
-	// into the previewed page). Only the desktop's <webview> supports this; in a
-	// browser the preview is a cross-origin <iframe> that can't be injected, so
-	// the Annotate control is hidden (except on the design system page, which
-	// Studio renders itself).
-	annotatePreview: boolean;
 	// The host keeps a Studio log file the user can open (`openStudioLogs`).
 	// Only the desktop app does — the CLI writes site server output to
 	// `~/.studio/daemon/logs` and everything else to the terminal that started
@@ -320,8 +314,9 @@ export interface Connector {
 	// The last page of the site captured in a preview, shown while it's stopped.
 	// Null when the site has not been captured yet.
 	getSiteThumbnail( siteId: string ): Promise< string | null >;
-	// Captures the selected area of the visible preview: the Desktop's webview, named by `guestId`.
-	captureAnnotationRegion( request: {
+	// Captures the selected area of the Desktop's preview webview, named by `guestId`. A browser's
+	// preview frame captures it in the page instead.
+	captureAnnotationRegion?( request: {
 		selection: InspectorSelection;
 		guestId: number;
 	} ): Promise< StudioChatImage >;

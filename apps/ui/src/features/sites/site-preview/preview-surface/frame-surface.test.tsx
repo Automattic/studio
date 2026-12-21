@@ -1,11 +1,14 @@
+import { INSPECTOR_BRIDGE_PREFIX } from '@studio/agent/protocol/inspector/page-script';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { getSiteAnnotations } from '@/features/annotations';
 import { renderWithProviders } from '@/test/render';
 import { FrameSurface } from './index';
+import type { FrameInspectorProps } from './frame-inspector';
 
 const origin = 'http://localhost:9010';
 
-async function renderFrame( src = origin ) {
+async function renderFrame( src = origin, inspector: FrameInspectorProps = {} ) {
 	const onAdminBarVisibilityChange = vi.fn();
 	const onNavigate = vi.fn();
 	const onSettle = vi.fn();
@@ -21,6 +24,7 @@ async function renderFrame( src = origin ) {
 			onLoadingChange={ onLoadingChange }
 			onOpenLinkInTab={ onOpenLinkInTab }
 			onAdminBarVisibilityChange={ onAdminBarVisibilityChange }
+			{ ...inspector }
 		/>
 	);
 	const frame = ( await screen.findByTitle( 'Preview' ) ) as HTMLIFrameElement;
@@ -30,7 +34,9 @@ async function renderFrame( src = origin ) {
 		vi.fn( async () => new Response() )
 	);
 	fireEvent.load( frame );
-	const navigationId = postMessage.mock.calls.at( -1 )![ 0 ].navigationId as number;
+	const navigationId = postMessage.mock.calls.find(
+		( [ data ] ) => data.type === 'studio:preview-shortcuts:init'
+	)![ 0 ].navigationId as number;
 	await act( async () => {} );
 	onAdminBarVisibilityChange.mockClear();
 	onSettle.mockClear();
@@ -43,8 +49,58 @@ async function renderFrame( src = origin ) {
 		onLoadingChange,
 		onOpenLinkInTab,
 		navigationId,
+		postMessage,
 	};
 }
+
+describe( 'preview iframe inspector', () => {
+	it( 'loads the inspector through the bridge and passes on its reports', async () => {
+		const onInspectorReady = vi.fn();
+		const onInspectorEvent = vi.fn();
+		const { frame, navigationId, postMessage } = await renderFrame( origin, {
+			inspector: true,
+			annotations: getSiteAnnotations( 'site' ),
+			onInspectorReady,
+			onInspectorEvent,
+		} );
+		const load = postMessage.mock.calls.find(
+			( [ data ] ) => data.type === 'studio:inspector:load'
+		)![ 0 ];
+		expect( load.src ).toMatch( /frame-inspector\.js$/ );
+		const report = async ( data: object ) =>
+			act( async () => {
+				fireEvent(
+					window,
+					new MessageEvent( 'message', {
+						source: frame.contentWindow,
+						origin,
+						data: { ...data, navigationId },
+					} )
+				);
+			} );
+		await report( {
+			type: 'studio:inspector:event',
+			message: `${ INSPECTOR_BRIDGE_PREFIX }{"type":"escape"}`,
+		} );
+		expect( onInspectorEvent ).not.toHaveBeenCalled();
+		await report( { type: 'studio:inspector:loaded', src: load.src, ok: true } );
+		expect( onInspectorReady ).toHaveBeenLastCalledWith( true );
+		expect( postMessage ).toHaveBeenCalledWith(
+			{
+				type: 'studio:inspector:command',
+				detail: expect.objectContaining( { active: false, notes: [] } ),
+			},
+			origin
+		);
+		await report( {
+			type: 'studio:inspector:event',
+			message: `${ INSPECTOR_BRIDGE_PREFIX }{"type":"escape"}`,
+		} );
+		expect( onInspectorEvent ).toHaveBeenCalledExactlyOnceWith( { type: 'escape' } );
+		await report( { type: 'studio:preview:navigating' } );
+		expect( onInspectorReady ).toHaveBeenLastCalledWith( false );
+	} );
+} );
 
 describe( 'preview iframe shortcuts', () => {
 	it( 'opens links in a new tab only for the current document of its own frame', async () => {

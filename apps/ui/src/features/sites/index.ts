@@ -11,6 +11,7 @@ export { pendingRemoteSiteSlot } from './pending-remote-site';
 export { pendingSiteFolderSlot } from './pending-site-folder';
 export { pendingSshSiteSlot } from './pending-ssh-site';
 export { PreviewParticles } from './preview-particles';
+export { canAnnotateSite } from './site-preview/can-annotate';
 export { PanelSplitFrame, type PanelSplitFramePanelProps } from './panel-split-frame';
 export {
 	SiteMenu,

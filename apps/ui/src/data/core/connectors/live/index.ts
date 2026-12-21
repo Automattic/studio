@@ -139,7 +139,6 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		capabilities: {
 			localMachine: false,
 			nativeFolderPicker: false,
-			annotatePreview: false,
 			studioLogs: false,
 			loopbackSignIn: false,
 			globalSkills: true,
@@ -219,7 +218,6 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		getCheckpointStorage: async () => 0,
 		setSiteCheckpointsEnabled: async () => {},
 		getSiteThumbnail: async () => null,
-		captureAnnotationRegion: local( 'captureAnnotationRegion' ),
 		captureSitePreview: async () => null,
 		getSiteDesign: async () => null,
 		fixSiteDesignDrift: async () => null,

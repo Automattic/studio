@@ -15,7 +15,7 @@ How WordPress Studio lets the user work on their remote sites directly: the side
 
 - **Sidebar.** A globe marks a local site and a cloud marks a hosted site. Staging and development sites also show their environment. Hovering shows the address and environment, with the local server status or hosting provider and a saved preview when available.
 - **Chat.** Local and hosted sites keep separate chats. In an empty hosted chat, the composer shows where edits apply. It hides start, stop, auto-start and local skills.
-- **Preview.** It shows the remote address. Reload, navigation, tabs, responsive sizes and Open in browser work as for a local site. It offers only the Browser tool: it isn't signed in to the host, so Admin would land on a login page, and the dashboard opens from the site menu instead. There is no start, stop or restart, and Annotate is off, since the inspector runs in a local site's pages.
+- **Preview.** It shows the remote address. Reload, navigation, tabs, responsive sizes and Open in browser work as for a local site. It offers only the Browser tool: it isn't signed in to the host, so Admin would land on a login page, and the dashboard opens from the site menu instead. There is no start, stop or restart. Annotate works in Studio Cloud, whose preview plugin carries the bridge that runs the inspector ([The WordPress Studio plugin](wordpress-studio-plugin.md#annotate-on-live-sites)), and is off elsewhere.
 
 ## Architecture
 
@@ -75,7 +75,7 @@ Gone: `activeEnvironment` and `lastSelectedWpcomSiteId` on session summaries, `s
 ## Open questions
 
 1. **Signing the preview in.** The preview and `take_screenshot` (anonymous) see a private or coming-soon site's gate, and the site's admin asks for a login. A login in the Desktop app's preview lasts; in `studio ui` the preview frames the site, and WordPress.com's login page refuses that. Should the preview and screenshots sign in with the Studio token? A provider that can would say so through `sites.live`, then an object with the site filter and what its preview offers, such as Admin.
-2. **Annotate on live sites**, which needs the inspector in a remote page.
+2. **Annotate on live sites in the Desktop app and `studio ui`.** Studio Cloud's preview plugin runs the inspector ([The WordPress Studio plugin](wordpress-studio-plugin.md#annotate-on-live-sites)), and could also sign in the previews of question 1.
 3. **Undo**: checkpoints that take back the agent's changes, on local and live sites alike.
 4. **Finding a site** in a long account: a filter, or a search shared with the command palette.
 5. **Tracks**: the site kind on chat events.

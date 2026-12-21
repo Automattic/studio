@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
+import { isLiveSiteId } from '@/data/queries/use-live-sites';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useCopyText } from '@/data/host/use-copy-text';
 import { setCommandPaletteOpen, useCommandPaletteOpen } from '@/data/use-command-palette';
@@ -19,6 +20,7 @@ import { useAppCommands } from '@/features/commands/use-app-commands';
 import { useSettingCommands } from '@/features/commands/use-setting-commands';
 import { usePublishEntryNeedsInput } from '@/features/site-delivery';
 import {
+	canAnnotateSite,
 	useSiteActions,
 	useOpenInDestinations,
 	useSiteManagementActions,
@@ -141,7 +143,7 @@ function SiteCommands( {
 	const siteCommands = getSiteCommands( {
 		site,
 		panelShown: panelShown ?? preview.open,
-		canAnnotate: connector.capabilities.annotatePreview,
+		canAnnotate: canAnnotateSite( connector, isLiveSiteId( site.id ) ),
 		annotating: annotations.active,
 		actions,
 		destinations,

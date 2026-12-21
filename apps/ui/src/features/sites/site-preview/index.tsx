@@ -66,6 +66,7 @@ import { getFitScale } from './responsive-preview/settings';
 import { ResponsiveToolbar } from './responsive-preview/toolbar';
 import styles from './style.module.css';
 import { getFrameKey, getSafePath, type PreviewSurfaceKey } from './surfaces';
+import { canAnnotateSite } from './can-annotate';
 import { useAnnotationTools } from './use-annotation-tools';
 import { useBrowserShortcuts } from './use-browser-shortcuts';
 import { useLoadingStage } from './use-loading-stage';
@@ -205,16 +206,13 @@ function SitePreviewContent( {
 		!! activeSurface &&
 		loadedFrames[ activeSurfaceKey ] !== getFrameKey( siteUrl, activeSurface );
 	const navigating = canPreview && ! rendered && ( browserState.loading || activeFrameLoading );
-	// Studio renders the design system and the email itself, so they need no
-	// page injection.
-	const showAnnotate = ! live;
-	const canAnnotateSurface =
-		showAnnotate &&
-		! blank &&
-		activeSurfaceKey !== 'database' &&
-		( connector.capabilities.annotatePreview || rendered );
+	const showAnnotate = canAnnotateSite( connector, live );
+	const canAnnotateSurface = showAnnotate && ! blank && activeSurfaceKey !== 'database';
 	const canAnnotate =
 		canAnnotateSurface && ( activeSurfaceKey === 'email' || !! activeSurface?.inspectorReady );
+	// A frame's inspector comes from the bridge its site prints, which a page may lack.
+	const missingFrameInspector =
+		! canUseWebview && activeSurfaceKey === 'site' && site.running && ! canAnnotate;
 	const viewportRef = useRef< HTMLDivElement | null >( null );
 	const annotationToolsRef = useRef< HTMLDivElement | null >( null );
 	useTabThumbnail(
@@ -477,13 +475,14 @@ function SitePreviewContent( {
 					isStarting ||
 					isStopping ||
 					( site.running && ( blank || ( activeSurfaceKey !== 'site' && ! canAnnotate ) ) ) ||
+					( missingFrameInspector && ! annotations.active ) ||
 					isAnnotationsBusy( annotations ),
 				disabledReason: blank
 					? __( 'Open a project page to annotate.' )
 					: activeSurfaceKey === 'database'
 					? __( 'Not available for Database' )
-					: ! canAnnotateSurface
-					? __( 'Site annotation is not available in the browser yet' )
+					: missingFrameInspector && ! navigating
+					? __( 'This page can’t be annotated' )
 					: undefined,
 				onClick: () => {
 					if ( annotations.active ) setAnnotating( site.id, false );
@@ -699,6 +698,10 @@ function SitePreviewContent( {
 										/>
 									) : key === 'site' && awaitingSignIn ? null : (
 										<FrameSurface
+											inspector={ key === 'site' && ! inactive }
+											{ ...inspectorProps }
+											annotationTool={ annotationTools.tool }
+											clearSelection={ annotationTools.clearSelection }
 											onOpenLinkInTab={
 												! inactive && ! collapsed && active ? onOpenLinkInTab : undefined
 											}

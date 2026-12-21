@@ -1,88 +1,38 @@
 import { PREVIEW_SHORTCUTS_SCRIPT } from '@studio/common/lib/preview-shortcuts-script';
+import pluginSource from '../../wordpress-plugin/studio-live-preview.php?raw';
 import type { LiveSiteAccess } from '@studio/providers';
 
-const PREVIEW_PLUGIN = 'studio-live-preview/studio-live-preview.php';
+const PLUGIN_FOLDER = 'studio-live-preview';
+const PREVIEW_PLUGIN = `${ PLUGIN_FOLDER }/studio-live-preview.php`;
 
-/**
- * The plugin that lets the app show a site beside its chat, signed in: it swaps a one-time token,
- * which only WP-CLI on the server can make, for a session whose cookies the browser keeps for
- * the app alone, and lets the app that asked, and no other page, frame the site.
- */
-const PREVIEW_PLUGIN_SOURCE = `<?php
-/**
- * Plugin Name: WordPress Studio preview
- * Description: Shows this site in WordPress Studio, beside its chats.
- * Version: 1.0.3
- */
+// The oldest copy of the plugin whose bridge this app can drive. A site may have a newer one.
+export const MIN_PLUGIN_VERSION = '1.1.0';
 
-function studio_live_cookie( $name, $value, $path ) {
-	header( sprintf( 'Set-Cookie: %s=%s; Path=%s; Secure; HttpOnly; SameSite=None; Partitioned', $name, rawurlencode( $value ), $path ), false );
+export const pluginVersion = ( source: string ) =>
+	/^[\s*]*Version:\s*(\S+)/m.exec( source )?.[ 1 ] ?? '0';
+
+function isOlder( version: string, than: string ) {
+	const [ a, b ] = [ version, than ].map( ( v ) =>
+		v.split( '.' ).map( ( n ) => Number( n ) || 0 )
+	);
+	const i = b.findIndex( ( n, index ) => ( a[ index ] ?? 0 ) !== n );
+	return i !== -1 && ( a[ i ] ?? 0 ) < b[ i ];
 }
 
-// The app this browser was signed in for.
-function studio_live_app() {
-	$parts = explode( '|', (string) ( $_COOKIE['studio_live_app'] ?? '' ), 2 );
-	return 2 === count( $parts ) && hash_equals( wp_hash( $parts[0] ), $parts[1] ) ? $parts[0] : null;
-}
-
-function studio_live_sign_in() {
-	$pending = get_option( 'studio_live_sign_in' );
-	$token   = (string) wp_unslash( $_GET['studio_live_sign_in'] );
-	if ( ! is_array( $pending ) || $pending['expires'] < time() || ! hash_equals( $pending['hash'], hash( 'sha256', $token ) ) ) {
-		status_header( 403 );
-		exit;
+// Installs the plugin that signs the preview in, unless the site has a copy this app can drive.
+async function installPlugin( site: LiveSiteAccess ) {
+	const folder = `${ site.path }/wp-content/plugins/${ PLUGIN_FOLDER }`;
+	const installed = await site.files
+		.read( `${ folder }/studio-live-preview.php` )
+		.then( ( content ) => pluginVersion( new TextDecoder().decode( content ) ) )
+		.catch( () => '0' );
+	if ( ! isOlder( installed, MIN_PLUGIN_VERSION ) ) {
+		return;
 	}
-	delete_option( 'studio_live_sign_in' );
-	$user       = (int) $pending['user'];
-	$expiration = time() + 2 * DAY_IN_SECONDS;
-	$session    = WP_Session_Tokens::get_instance( $user )->create( $expiration );
-	$auth       = wp_generate_auth_cookie( $user, $expiration, 'secure_auth', $session );
-	foreach ( array_unique( array( PLUGINS_COOKIE_PATH, ADMIN_COOKIE_PATH ) ) as $path ) {
-		studio_live_cookie( SECURE_AUTH_COOKIE, $auth, $path );
-	}
-	studio_live_cookie( LOGGED_IN_COOKIE, wp_generate_auth_cookie( $user, $expiration, 'logged_in', $session ), COOKIEPATH );
-	studio_live_cookie( 'studio_live_app', $pending['origin'] . '|' . wp_hash( $pending['origin'] ), COOKIEPATH );
-	nocache_headers();
-	header( 'Content-Security-Policy: frame-ancestors ' . $pending['origin'] );
-	echo '<!doctype html><title>WordPress Studio</title>';
-	exit;
+	// The main file goes last, so a copy cut short keeps its old version and is replaced next time.
+	await site.files.write( `${ folder }/js/bridge.js`, PREVIEW_SHORTCUTS_SCRIPT );
+	await site.files.write( `${ folder }/studio-live-preview.php`, pluginSource );
 }
-
-function studio_live_script() {
-	echo '<script>' . <<<'STUDIO_LIVE_JS'
-${ PREVIEW_SHORTCUTS_SCRIPT }
-STUDIO_LIVE_JS . '</script>';
-}
-
-add_action(
-	'plugins_loaded',
-	function () {
-		if ( isset( $_GET['studio_live_sign_in'] ) ) {
-			studio_live_sign_in();
-		}
-		$app = studio_live_app();
-		if ( ! $app ) {
-			return;
-		}
-		// WordPress keeps its admin and login screens out of other pages' frames: the app may show them.
-		remove_action( 'login_init', 'send_frame_options_header' );
-		add_action(
-			'admin_init',
-			function () {
-				remove_action( 'admin_init', 'send_frame_options_header' );
-			},
-			9
-		);
-		header( 'Content-Security-Policy: frame-ancestors ' . $app );
-		// The app has its own way to launch a site that isn't launched yet.
-		add_filter( 'wpcom_preview_site_badge', fn() => 'studio_cloud' );
-		foreach ( array( 'wp_head', 'admin_head', 'login_head' ) as $hook ) {
-			add_action( $hook, 'studio_live_script' );
-		}
-	},
-	0
-);
-`;
 
 // Makes the one-time token, for the site's first administrator and the app at `origin`.
 const mint = ( origin: string ) => `if ( ! function_exists( 'activate_plugin' ) ) {
@@ -110,12 +60,7 @@ export async function previewSignInUrl( site: LiveSiteAccess, origin: string ): 
 	if ( ! /^https?:\/\/[a-z0-9.:-]+$/.test( origin ) ) {
 		throw new Error( `${ origin } can't show the site.` );
 	}
-	const file = `${ site.path }/wp-content/plugins/${ PREVIEW_PLUGIN }`;
-	const current = await site.files.read( file ).catch( () => undefined );
-	if ( ! current || new TextDecoder().decode( current ) !== PREVIEW_PLUGIN_SOURCE ) {
-		await site.files.mkdir( file.slice( 0, file.lastIndexOf( '/' ) ) );
-		await site.files.write( file, PREVIEW_PLUGIN_SOURCE );
-	}
+	await installPlugin( site );
 	const { exitCode, stdout, stderr } = await site.wpCli( [ 'eval', mint( origin ) ] );
 	if ( exitCode !== 0 ) {
 		throw new Error( stderr.trim() || stdout.trim() || 'The site could not be signed in to.' );

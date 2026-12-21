@@ -9,7 +9,7 @@ import { createHash, randomUUID } from 'crypto';
 import { mkdir, readdir, readFile, rename, rm, unlink, writeFile } from 'fs/promises';
 import path from 'path';
 import { syncMuPluginSettings } from './mu-plugin-settings.ts';
-import { PREVIEW_SHORTCUTS_SCRIPT } from './preview-shortcuts-script.ts';
+import { LOCAL_HOST_ORIGINS, PREVIEW_SHORTCUTS_SCRIPT } from './preview-shortcuts-script.ts';
 import {
 	getAdminApiSecretPath,
 	getMuPluginsPath,
@@ -114,7 +114,7 @@ function getStandardMuPlugins( options: MuPluginOptions ): MuPlugin[] {
 		content: `<?php
 		function studio_preview_shortcuts() {
 			echo <<<'STUDIO_PREVIEW_SHORTCUTS'
-<script>${ PREVIEW_SHORTCUTS_SCRIPT }</script>
+<script data-host-origins="${ LOCAL_HOST_ORIGINS }">${ PREVIEW_SHORTCUTS_SCRIPT }</script>
 STUDIO_PREVIEW_SHORTCUTS;
 		}
 		add_action( 'wp_head', 'studio_preview_shortcuts' );

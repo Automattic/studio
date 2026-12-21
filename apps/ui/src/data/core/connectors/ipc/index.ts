@@ -145,7 +145,6 @@ export function createIpcConnector(): Connector {
 			sidebarSiteInsert: true,
 			siteActivation: true,
 			nativeFolderPicker: true,
-			annotatePreview: true,
 			studioLogs: true,
 			loopbackSignIn: true,
 			localMachine: true,

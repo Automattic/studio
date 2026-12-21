@@ -57,7 +57,7 @@ function setup(
 ) {
 	const connector = createFakeConnector(
 		{},
-		{ capabilities: { nativeFolderPicker: true, annotatePreview: true, studioLogs } }
+		{ capabilities: { nativeFolderPicker: true, studioLogs } }
 	);
 	const router = createRouter( {
 		routeTree: createRootRoute(),

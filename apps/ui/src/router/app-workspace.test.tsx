@@ -271,7 +271,6 @@ describe( 'Studio workspace', () => {
 			overrides: {
 				authenticate: async () => {},
 				capabilities: {
-					annotatePreview: true,
 					nativeFolderPicker: true,
 					studioLogs: true,
 					loopbackSignIn: true,
@@ -2266,7 +2265,6 @@ describe( 'Studio workspace', () => {
 			overrides: {
 				capabilities: {
 					nativeFolderPicker: true,
-					annotatePreview: true,
 					studioLogs: true,
 					loopbackSignIn: true,
 					localMachine: true,

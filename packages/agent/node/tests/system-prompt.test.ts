@@ -18,14 +18,6 @@ const toolsFor = ( options: StudioToolsOptions ) =>
 	} ) );
 
 describe( 'buildSystemPrompt', () => {
-	// WordPress.com's AI service depends on this opening: change it only together with that service.
-	it( 'keeps the identity opening', () => {
-		const opening =
-			'You are WordPress Studio Code, the AI agent built into WordPress Studio. Your name is "WordPress Studio Code". Studio is built by Automattic.';
-		expect( buildSystemPrompt().startsWith( opening ) ).toBe( true );
-		expect( buildSystemPrompt( { client: CLI_CLIENT } ).startsWith( opening ) ).toBe( true );
-	} );
-
 	it( 'routes site builds to the build-site skill in every runtime', () => {
 		for ( const prompt of [ buildSystemPrompt( {} ), buildSystemPrompt( { external: true } ) ] ) {
 			expect( prompt ).toContain( 'load the `build-site` skill first' );

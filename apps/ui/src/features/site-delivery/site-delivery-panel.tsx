@@ -22,19 +22,17 @@ export function SiteDeliveryTrigger( {
 }
 
 export function PublishTrigger( {
-	launch = false,
 	tooltip,
 	tooltipDisabled,
 	loading,
 	children,
 	...props
 }: Pick< ComponentProps< typeof Button >, 'ref' | 'aria-description' | 'children' > & {
-	launch?: boolean;
 	tooltip?: string;
 	tooltipDisabled?: boolean;
 	loading?: boolean;
 } ) {
-	const label = launch ? __( 'Launch' ) : __( 'Publish' );
+	const label = __( 'Publish' );
 	return (
 		<SiteDeliveryTrigger
 			tooltip={ tooltip ?? label }
@@ -44,7 +42,7 @@ export function PublishTrigger( {
 					{ ...props }
 					className={ styles.publishTrigger }
 					variant="neutral"
-					aria-label={ launch ? __( 'Launch…' ) : __( 'Publish…' ) }
+					aria-label={ __( 'Publish…' ) }
 				>
 					{ loading && <Spinner data-icon="inline-start" /> }
 					<span>{ label }</span>

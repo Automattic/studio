@@ -128,7 +128,7 @@ it( 'remembers each site’s layout and preserves the draft across layout change
 	);
 } );
 
-it( 'returns to chat using the panel controls and site menu while preserving the page and draft', async () => {
+it( 'returns to chat using the panel controls while preserving the page and draft', async () => {
 	const connector = createFakeConnector( {
 		sites: [ makeSite( { id: 'one', name: 'First', running: true } ) ],
 		user: TEST_USER,
@@ -162,12 +162,11 @@ it( 'returns to chat using the panel controls and site menu while preserving the
 	expect( screen.getByRole( 'button', { name: 'Show chat' } ) ).toBeVisible();
 	expect( screen.getByRole( 'tab', { name: 'First' } ) ).toHaveAttribute( 'aria-selected', 'true' );
 	await user.click( screen.getByRole( 'button', { name: 'Site menu' } ) );
-	const showChat = await screen.findByRole( 'menuitem', { name: 'Show chat' } );
-	expect( showChat.previousElementSibling ).toBe(
-		screen.getByRole( 'menuitem', { name: 'New chat' } )
-	);
-	expect( showChat.nextElementSibling ).toHaveRole( 'separator' );
-	await user.click( showChat );
+	const newChat = await screen.findByRole( 'menuitem', { name: 'New chat' } );
+	expect( newChat.nextElementSibling ).toHaveRole( 'separator' );
+	expect( screen.queryByRole( 'menuitem', { name: 'Show chat' } ) ).not.toBeInTheDocument();
+	await user.keyboard( '{Escape}' );
+	await user.click( screen.getByRole( 'button', { name: 'Show chat' } ) );
 	expect(
 		composerText( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ) )
 	).toBe( 'Keep this draft' );
@@ -176,7 +175,9 @@ it( 'returns to chat using the panel controls and site menu while preserving the
 	expect( screen.getByRole( 'button', { name: 'Site menu' } ) ).toHaveTextContent( 'First' );
 	await user.click( screen.getByRole( 'button', { name: 'Site menu' } ) );
 	expect( await screen.findByRole( 'menuitem', { name: 'New chat' } ) ).toBeVisible();
-	await user.click( screen.getByRole( 'menuitem', { name: 'Hide chat' } ) );
+	expect( screen.queryByRole( 'menuitem', { name: 'Hide chat' } ) ).not.toBeInTheDocument();
+	await user.keyboard( '{Escape}' );
+	await user.click( screen.getByRole( 'button', { name: 'Expand panel' } ) );
 	expect( screen.getByRole( 'button', { name: 'Hide panel' } ) ).toHaveAttribute(
 		'data-workspace-layout',
 		'panel'

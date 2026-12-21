@@ -180,8 +180,11 @@ export function createLiveBackend(
 		steerRun: ( runId: string, id: string, payload: StudioAiSessionInputPayload ) =>
 			runs.steer( runId, id, payload ),
 		interruptRun: ( runId: string ) => runs.interrupt( runId ),
-		answerQuestion: ( runId: string, answers: Record< string, string > ) =>
-			runs.answer( runId, answers ),
+		answerQuestion: (
+			runId: string,
+			answers: Record< string, string >,
+			questionRequestId?: string
+		) => runs.answer( runId, answers, questionRequestId ),
 		readImage: async ( path: string ) => ( await readSavedImage( path ) ) ?? null,
 	};
 }

@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { IconButton, Menu, PreviewFrame, PreviewImage } from '@studio/ds';
+import { useMediaQuery } from '@studio/ds/hooks';
 import { PlayIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
+import { NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { SiteMenuItems, useSiteActions } from '@/features/sites/site-menu';
@@ -61,19 +63,13 @@ function SiteActionsContextMenu( {
 	);
 }
 
-/** A stopped site's last screenshot; clicking it starts the site. Nothing until one exists. */
-export function StoppedSitePreview( {
-	site,
-	showStartButton = false,
-}: {
-	site: SiteDetails;
-	showStartButton?: boolean;
-} ) {
-	const { data: thumbnail } = useSiteThumbnail( site.id );
+export function StoppedSitePreview( { site }: { site: SiteDetails } ) {
+	const narrow = useMediaQuery( NARROW_WORKSPACE_QUERY );
+	const { data: thumbnail, isPending } = useSiteThumbnail( site.id );
 	const startSite = useStartSiteWithChat();
 	const isBusy = useIsSiteBusy( site );
 	if ( ! thumbnail ) {
-		return showStartButton ? (
+		return narrow && ! isPending ? (
 			<IconButton
 				className={ styles.startButton }
 				variant="accent"

@@ -494,9 +494,7 @@ function ViewerBody( {
 			</div>
 			<span
 				className={ styles.tools }
-				style={
-					stack ? { paddingInlineEnd: `calc(var(--band-inset) + ${ controlsInset }px)` } : undefined
-				}
+				style={ stack ? { paddingInlineEnd: controlsInset } : undefined }
 			>
 				{ stack && index !== null && (
 					<span className={ styles.filenameSpace }>
@@ -649,8 +647,8 @@ function GalleryDownload( {
 					}
 				} }
 			>
-				{ ! busy && <DownloadIcon /> }
-				{ grid ? __( 'Download All' ) : __( 'Download' ) }
+				{ ! busy && <DownloadIcon data-icon="inline-start" /> }
+				{ __( 'Download' ) }
 			</Button>
 		</>
 	);

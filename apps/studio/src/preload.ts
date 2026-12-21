@@ -2,7 +2,7 @@
 // https://www.electronjs.org/docs/latest/tutorial/process-model#preload-scripts
 
 import '@sentry/electron/preload';
-import { IpcRendererEvent, contextBridge, ipcRenderer, webUtils } from 'electron';
+import { IpcRendererEvent, contextBridge, ipcRenderer, webFrame, webUtils } from 'electron';
 import { IpcEvents } from 'src/ipc-utils';
 
 function ipcRendererInvoke< T extends keyof IpcHandlers >(
@@ -193,8 +193,13 @@ const api: IpcApi = {
 		ipcRenderer.invoke( 'listLocalFileTree', siteId, path, maxDepth ),
 	readBlueprint: ( source ) => ipcRendererInvoke( 'readBlueprint', source ),
 	showTextContextMenu: ( context ) => ipcRendererInvoke( 'showTextContextMenu', context ),
-	setTrafficLightState: ( visible, flyoutOrigin ) =>
-		ipcRendererInvoke( 'setTrafficLightState', visible, flyoutOrigin ),
+	setTrafficLightState: ( visible, flyoutOrigin ) => {
+		document.documentElement.style.setProperty(
+			'--window-zoom',
+			String( webFrame.getZoomFactor() )
+		);
+		return ipcRendererInvoke( 'setTrafficLightState', visible, flyoutOrigin );
+	},
 	setWindowControlsSurface: ( surface ) => ipcRendererInvoke( 'setWindowControlsSurface', surface ),
 	updateSitesSortOrder: ( updates ) => ipcRendererInvoke( 'updateSitesSortOrder', updates ),
 	isStudioCliInstalled: () => ipcRendererInvoke( 'isStudioCliInstalled' ),
@@ -248,8 +253,7 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'setAiSessionThinking', sessionId, model, thinking ),
 	steerAiAgentRun: ( ...args ) => ipcRendererInvoke( 'steerAiAgentRun', ...args ),
 	interruptAiAgentRun: ( runId ) => ipcRendererInvoke( 'interruptAiAgentRun', runId ),
-	answerAiAgentQuestion: ( runId, answers ) =>
-		ipcRendererInvoke( 'answerAiAgentQuestion', runId, answers ),
+	answerAiAgentQuestion: ( ...args ) => ipcRendererInvoke( 'answerAiAgentQuestion', ...args ),
 	sendFeedback: ( feedback ) => ipcRendererInvoke( 'sendFeedback', feedback ),
 };
 

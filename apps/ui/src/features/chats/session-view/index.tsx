@@ -14,7 +14,6 @@ import { canUsePaidAiModels } from '@studio/common/lib/studio-assistant-quota';
 import { Button, IconButton, Spinner, VisuallyHidden } from '@studio/ds';
 import { getRemoteEditNotice, getSiteType, siteIcons } from '@/data/site-environment';
 import { ArrowDownIcon } from '@studio/ds/icons';
-import { getMotionDuration } from '@studio/ds/theme';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
@@ -84,11 +83,12 @@ import {
 	type ComposerHandle,
 } from '@/features/composer';
 import { getSiteDisplayName } from '@/data/site-display-name';
-import { PreviewParticles, StoppedSitePreview } from '@/features/sites';
+import { StoppedSitePreview } from '@/features/sites';
 import type { QueuedPrompt } from '@/data/agent-runs/store';
 import { pendingPreviewChat } from '../pending-preview-chat';
 import { Conversation, PendingTurn } from './conversation';
 import { QueuedPrompts } from './queued-prompts';
+import { EmptyChatBackground } from './empty-chat-background';
 import { getQueuedPromptDraft, updateQueuedPromptDraft } from './queued-prompts/edit-prompt';
 import { useGalleryComposer } from './conversation/image-gallery/composer-context';
 import { SessionFrame } from './session-frame';
@@ -183,11 +183,12 @@ function SessionViewContent( {
 		pendingAnswers,
 		queuedPrompts,
 		sendingPrompt,
-		sendWhileWaitingForAnswer,
+		sendingAnswers,
+		questionRequestId,
 		sendMessage: sendSessionMessage,
 		interrupt,
 		answerQuestion,
-		clearQuestionAnswer,
+		answerQuestions,
 		removeQueuedPrompt,
 		queuePauseReason,
 		steeringAvailable,
@@ -272,8 +273,7 @@ function SessionViewContent( {
 		: queuedPrompts;
 	const showEmpty =
 		isEmpty && ! visibleQueuedPrompts.length && ! sendingPrompt && ! firstSend && ! incoming;
-	const centered = showEmpty && ! panelVisible && ! data?.entries.length;
-	const sendDraft = useSendSiteDraft( ownerSite, centered );
+	const sendDraft = useSendSiteDraft( ownerSite );
 	const sendMessage = useCallback(
 		( prompt: string, options?: Parameters< typeof sendSessionMessage >[ 1 ] ) =>
 			sessionId
@@ -300,13 +300,6 @@ function SessionViewContent( {
 			: ! composerBusy && queuedPrompts.length && queuePauseReason
 			? { label: retrying ? __( 'Retry queue' ) : __( 'Resume queue' ), onClick: resumeQueue }
 			: undefined;
-	// Which question the user chose to answer in their own words. Derived, so a
-	// stale prompt can't outlive the batch it belongs to.
-	const [ armedFreeFormQuestion, setArmedFreeFormQuestion ] = useState< string | null >( null );
-	const freeFormQuestion =
-		armedFreeFormQuestion && pendingQuestionTexts.has( armedFreeFormQuestion )
-			? armedFreeFormQuestion
-			: null;
 	// The scroller only exists in the loaded frame, which can mount well after
 	// the session data arrives (a cold start serves the session from the
 	// persisted cache while the quota check is still pending). Keeping the node
@@ -343,7 +336,6 @@ function SessionViewContent( {
 			watchComposerTextQuote( ( text, reply ) => {
 				if ( reply ) {
 					if ( reply.sessionId !== sessionId ) return;
-					setArmedFreeFormQuestion( null );
 					composerRef.current?.setReply( reply );
 					return;
 				}
@@ -351,50 +343,15 @@ function SessionViewContent( {
 			} ),
 		[ sessionId ]
 	);
-	const chooseFreeFormAnswer = useCallback(
-		( question: string ) => {
-			// Retract any option already picked for this question: the typed reply
-			// replaces it, and leaving it in place would dispatch the stale pick.
-			clearQuestionAnswer( question );
-			setArmedFreeFormQuestion( question );
-			composerRef.current?.focus();
-		},
-		[ clearQuestionAnswer ]
-	);
-	// Picking a listed option supersedes an armed free-form reply for that same
-	// question. Answering a *different* one leaves the arming alone, and
-	// arming again after picking still works, so a pick stays changeable.
-	const answerQuestionFromOption = useCallback(
-		( question: string, label: string ) => {
-			setArmedFreeFormQuestion( ( armed ) => ( armed === question ? null : armed ) );
-			answerQuestion( question, label );
-		},
-		[ answerQuestion ]
-	);
-	// The visible question follows the batch's navigation independently of
-	// whether the composer is armed for a free-form answer.
-	const [ shownQuestion, setShownQuestion ] = useState< string | null >( null );
-	const targetQuestion =
-		( shownQuestion && pendingQuestionTexts.has( shownQuestion ) ? shownQuestion : null ) ??
-		pendingQuestions.find( ( q ) => typeof pendingAnswers[ q.question ] !== 'string' )?.question ??
-		null;
-	const answerTargetQuestion = useCallback(
-		( answer: string ) => {
-			if ( ! targetQuestion ) {
-				return;
-			}
-			setArmedFreeFormQuestion( null );
-			answerQuestion( targetQuestion, answer );
-			const index = pendingQuestions.findIndex( ( q ) => q.question === targetQuestion );
-			setShownQuestion( pendingQuestions[ index + 1 ]?.question ?? null );
-		},
-		[ answerQuestion, targetQuestion, pendingQuestions ]
-	);
 	const scrollContent = useMemo(
 		() => [ data, sendingPrompt, firstSend, queuedPrompts ],
 		[ data, sendingPrompt, firstSend, queuedPrompts ]
 	);
-	const { isScrolledAway, scrollToLatest, prepareSend } = useAnchoredScroll( {
+	const {
+		isScrolledAway,
+		scrollToLatest: scrollToEnd,
+		prepareSend,
+	} = useAnchoredScroll( {
 		scrollNode,
 		sessionId: draftKey,
 		content: scrollContent,
@@ -453,7 +410,7 @@ function SessionViewContent( {
 	const siteLoading =
 		! isSiteStopping && ( isSiteStarting || ( !! ownerSite && revealingSiteId === ownerSite.id ) );
 	const showStoppedPreview =
-		!! ownerSite && ( ! ownerSite.running || isSiteStopping ) && ! isSiteStarting;
+		! panelVisible && !! ownerSite && ( ! ownerSite.running || isSiteStopping ) && ! isSiteStarting;
 	const isSiteBusy = useIsSiteBusy( ownerSite );
 	const canAutoStart = !! ownerSite && effectiveEnvironment === 'local';
 	const { mutate: setThinking } = useSetSessionThinking( sessionId ?? '' );
@@ -462,7 +419,6 @@ function SessionViewContent( {
 		: draft.thinking ?? pinnedThinking;
 	const sendWithAutoStart = useCallback(
 		( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
-			setArmedFreeFormQuestion( null );
 			if (
 				canAutoStart &&
 				preferences?.autoStartSiteOnChat &&
@@ -504,24 +460,22 @@ function SessionViewContent( {
 		showEmpty && dismissedNoticeKey !== draftKey && effectiveEnvironment === 'live'
 			? getRemoteEditNotice( ownerSite?.liveRemote?.site, connector.capabilities.localMachine )
 			: undefined;
-	// The empty state fades out under the first prompt, then unmounts.
-	const [ emptySessionId, setEmptySessionId ] = useState( showEmpty ? draftKey : null );
-	if ( showEmpty && emptySessionId !== draftKey ) {
-		setEmptySessionId( draftKey );
-	}
-	useEffect( () => {
-		if ( showEmpty || emptySessionId === null ) return;
-		const timeoutId = window.setTimeout(
-			() => setEmptySessionId( null ),
-			getMotionDuration( 'layout' )
-		);
-		return () => window.clearTimeout( timeoutId );
-	}, [ showEmpty, emptySessionId ] );
 	const isChatReady =
 		( !! data || ( ! sessionId && !! ownerSite ) ) &&
 		! isQuotaLoading &&
 		! notice &&
 		! isOutOfCredits;
+
+	function scrollToLatest() {
+		const decision = scrollNode?.querySelector< HTMLElement >( '[data-pending-decision]' );
+		if ( waitingForAnswer && decision ) {
+			decision.scrollIntoView( { block: 'center' } );
+			decision
+				.querySelector< HTMLElement >( 'fieldset[tabindex="-1"]' )
+				?.focus( { preventScroll: true } );
+		} else scrollToEnd();
+	}
+
 	useEffect( () => {
 		const request = pendingPreviewChat.getSnapshot();
 		if (
@@ -592,15 +546,16 @@ function SessionViewContent( {
 			if ( ! sessionId ) return;
 			const reply = { sessionId, entryId, excerpt: question.slice( 0, 4000 ) };
 			if ( action === 'draft' ) {
-				if ( answer ) setArmedFreeFormQuestion( null );
 				composerRef.current?.setReplyDraft( reply, answer );
 				return;
 			}
-			if ( ! answer || sendingQuestionReplies.current.has( entryId ) ) return;
-			sendingQuestionReplies.current.add( entryId );
+			if ( ! answer ) return;
+			const key = JSON.stringify( [ entryId, answer ] );
+			if ( sendingQuestionReplies.current.has( key ) ) return;
+			sendingQuestionReplies.current.add( key );
 			void sendWithAutoStart( answer, { reply } )
 				.catch( () => undefined )
-				.finally( () => sendingQuestionReplies.current.delete( entryId ) );
+				.finally( () => sendingQuestionReplies.current.delete( key ) );
 		},
 		[ sendWithAutoStart, sessionId ]
 	);
@@ -754,7 +709,6 @@ function SessionViewContent( {
 		<SessionFrame
 			session={ data?.summary }
 			galleryDock={ dock }
-			centered={ centered }
 			scrollRef={ setScrollNode }
 			rootRef={ setFrameNode }
 			header={
@@ -835,7 +789,6 @@ function SessionViewContent( {
 							) : undefined
 						}
 						busy={ composerBusy }
-						sendWhileWaitingForAnswer={ sendWhileWaitingForAnswer }
 						startingChat={ !! firstSend }
 						followUpBehavior={ preferences?.followUpBehavior }
 						steeringAvailable={ steeringAvailable }
@@ -843,11 +796,6 @@ function SessionViewContent( {
 						model={ currentModel }
 						onSend={ sendWithAutoStart }
 						onOpenReply={ openMessage }
-						onAnswer={
-							freeFormQuestion && freeFormQuestion === targetQuestion
-								? answerTargetQuestion
-								: undefined
-						}
 						onInterrupt={ interrupt }
 						sessionId={ sessionId }
 						draftKey={ draftKey }
@@ -914,19 +862,16 @@ function SessionViewContent( {
 				</div>
 			}
 			background={
-				emptySessionId === draftKey ? (
-					<div className={ styles.emptyState } data-hidden={ ! showEmpty || undefined }>
-						{ siteLoading && ! panelVisible ? (
-							<VisuallyHidden role="status">{ __( 'Loading site preview' ) }</VisuallyHidden>
-						) : null }
-						<PreviewParticles
-							showDots={ ! panelVisible }
-							active={ siteLoading && ! panelVisible }
-							showLogo={ siteLoading && ! panelVisible }
-						/>
-						{ showStoppedPreview ? <StoppedSitePreview site={ ownerSite } /> : null }
-					</div>
-				) : null
+				<EmptyChatBackground
+					key={ draftKey }
+					visible={ showEmpty }
+					loading={ siteLoading && ! panelVisible }
+				>
+					{ siteLoading && ! panelVisible && (
+						<VisuallyHidden role="status">{ __( 'Loading site preview' ) }</VisuallyHidden>
+					) }
+					{ showStoppedPreview ? <StoppedSitePreview site={ ownerSite } /> : null }
+				</EmptyChatBackground>
 			}
 		>
 			<div data-chat-transcript className={ clsx( styles.column, styles.conversationSpacing ) }>
@@ -944,11 +889,11 @@ function SessionViewContent( {
 						startedAt={ startedAt }
 						pendingQuestions={ pendingQuestionTexts }
 						pendingAnswers={ pendingAnswers }
-						freeFormQuestion={ freeFormQuestion }
-						shownQuestion={ targetQuestion }
-						onShowQuestion={ setShownQuestion }
-						onAnswerQuestion={ answerQuestionFromOption }
-						onChooseFreeForm={ chooseFreeFormAnswer }
+						sendingAnswers={ sendingAnswers }
+						questionRequestId={ questionRequestId }
+						liveQuestions={ pendingQuestions }
+						onAnswerQuestion={ answerQuestion }
+						onAnswerQuestions={ answerQuestions }
 						queuedPrompts={ queuedPrompts }
 						pendingSteers={ pendingSteers }
 						sendingPrompt={ sendingPrompt }

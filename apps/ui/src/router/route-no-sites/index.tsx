@@ -11,7 +11,6 @@ import { createRoute, useNavigate, useSearch } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useContext, useEffect, useRef } from 'react';
-import appIcon from '../../../../studio/assets/studio-app-icon.ico';
 import { useTrafficLightSpace } from '@/data/host/use-traffic-light-space';
 import { useWelcomeOpen } from '@/data/queries/use-onboarding-completed';
 import { useWorkspaceSiteLists } from '@/data/queries/use-live-sites';
@@ -37,14 +36,7 @@ function NoSitesHeader() {
 				sidebarCollapsed && reserveTrafficLightSpace && styles.headerSidebarCollapsed
 			) }
 		>
-			{ toggleSidebar ? (
-				<HeaderSidebarToggle />
-			) : (
-				<span className={ styles.brand }>
-					<img src={ appIcon } alt="" draggable={ false } />
-					WordPress Studio
-				</span>
-			) }
+			{ toggleSidebar && <HeaderSidebarToggle /> }
 		</header>
 	);
 }

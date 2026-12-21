@@ -32,6 +32,8 @@ import { ConfirmationCard } from '@/features/chats/session-view/conversation/con
 import { canJoinBubbles } from '@/features/chats/session-view/conversation/joined';
 import { NewChatOfferCard } from '@/features/chats/session-view/conversation/new-chat-offer';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
+import { MessageActions } from './message/message-menu';
+import messageStyles from './message/style.module.css';
 import {
 	hasStandaloneStatus,
 	StartingActivity,
@@ -48,12 +50,15 @@ import {
 import { AiAccessRequiredNotice, AiBlockedNotice } from '@/features/credits';
 import { SavingCheckpoint } from './saving-checkpoint';
 import styles from './style.module.css';
-import type { QueuedPrompt, SendMessageOptions } from '@/data/agent-runs/store';
+import type { PendingQuestion, QueuedPrompt, SendMessageOptions } from '@/data/agent-runs/store';
 import type { LoadedAiSession, SessionEntry } from '@/data/core';
 import type { TranscriptItem } from '@/features/chats/session-view/conversation/transcript-items';
 
 // Three 28px actions and their gap fit beside an 81.66% bubble at this width.
 const INLINE_ACTIONS_MIN_WIDTH = 504;
+
+const noQuestions = new Set< string >();
+const noAnswers = {};
 
 type MessageReply = ( entryId: string, text: string, imageId?: string ) => void;
 const ChatArtifact = memo( function ChatArtifact( {
@@ -83,6 +88,7 @@ const TurnErrorMarker = memo( function TurnErrorMarker( { message }: { message: 
 	const isUsageCap = isUsageCapError( message );
 	const isAccessRequired = isAiAccessRequiredError( message );
 	const { data: quota } = useStudioAssistantQuota( { enabled: isUsageCap || isAccessRequired } );
+	const [ noticeText, setNoticeText ] = useState< string >();
 
 	// Out of credits says nothing here: the purchase card has already taken
 	// the composer's place, and repeating it in the transcript is noise.
@@ -102,8 +108,17 @@ const TurnErrorMarker = memo( function TurnErrorMarker( { message }: { message: 
 			__( 'Something went wrong and this turn was stopped. Please try again.' );
 	}
 	return (
-		<div className={ styles.marker } role="alert">
-			{ text }
+		<div className={ messageStyles.assistantTurn }>
+			<div
+				className={ styles.marker }
+				role="alert"
+				ref={ ( node ) => {
+					if ( node && typeof text !== 'string' ) setNoticeText( node.textContent );
+				} }
+			>
+				{ text }
+			</div>
+			<MessageActions text={ typeof text === 'string' ? text : noticeText } />
 		</div>
 	);
 } );
@@ -119,13 +134,18 @@ function useStableItems< T >( value: T ): T {
 	return next;
 }
 
-function useTranscriptItems( entries: SessionEntry[], running: boolean, startedAt: number | null ) {
+function useTranscriptItems(
+	entries: SessionEntry[],
+	running: boolean,
+	startedAt: number | null,
+	sessionId: string
+) {
 	const streaming = running ? getStreamingTail( entries ) : undefined;
 	const baseEntries = useStableItems( streaming ? entries.slice( 0, -1 ) : entries );
 	const baseItems = useStableItems(
 		useMemo(
-			() => entriesToTranscriptItems( baseEntries, { running, startedAt } ),
-			[ baseEntries, running, startedAt ]
+			() => entriesToTranscriptItems( baseEntries, { running, startedAt, sessionId } ),
+			[ baseEntries, running, startedAt, sessionId ]
 		)
 	);
 	const items = useMemo(
@@ -258,11 +278,11 @@ export const Conversation = memo( function Conversation( {
 	startedAt,
 	pendingQuestions,
 	pendingAnswers,
-	freeFormQuestion,
-	shownQuestion,
-	onShowQuestion,
+	sendingAnswers,
+	questionRequestId,
+	liveQuestions,
 	onAnswerQuestion,
-	onChooseFreeForm,
+	onAnswerQuestions,
 	onBranch,
 	onOpenChat,
 	branchTitle,
@@ -280,15 +300,11 @@ export const Conversation = memo( function Conversation( {
 	startedAt: number | null;
 	pendingQuestions: Set< string >;
 	pendingAnswers: Record< string, string >;
-	// Question whose "Something else" option is armed; its answer arrives from
-	// the composer rather than from an option click.
-	freeFormQuestion: string | null;
-	// Question the open batch shows, after Next or Back; null follows the first
-	// unanswered one.
-	shownQuestion: string | null;
-	onShowQuestion: ( question: string ) => void;
+	sendingAnswers?: boolean;
+	questionRequestId?: string;
+	liveQuestions?: PendingQuestion[];
 	onAnswerQuestion: ( question: string, label: string ) => void;
-	onChooseFreeForm: ( question: string ) => void;
+	onAnswerQuestions?: ( updates: Record< string, string > ) => Promise< boolean >;
 	onBranch?: ( entryId: string ) => void;
 	onOpenChat?: ( sessionId: string ) => void;
 	branchTitle?: string;
@@ -319,16 +335,28 @@ export const Conversation = memo( function Conversation( {
 		return () => observer.disconnect();
 	}, [] );
 	const entries = data.entries;
-	const { items, baseEntries, history } = useTranscriptItems( entries, isRunning, startedAt );
+	const { items, baseEntries, history } = useTranscriptItems(
+		entries,
+		isRunning,
+		startedAt,
+		data.summary.id
+	);
 	const submitted = sendingPrompt ? getSubmittedInputIds( entries ) : undefined;
 	const today = useToday();
 	const locale = useUserLocale();
 	const showSendingPrompt = sendingPrompt && ! submitted?.has( sendingPrompt.id );
+	const pendingReplies = useMemo( () => {
+		const replies = new Map< string, string >();
+		if ( sendingPrompt?.reply?.sessionId === data.summary.id ) {
+			replies.set( sendingPrompt.reply.entryId, sendingPrompt.prompt );
+		}
+		for ( const { reply, prompt } of queuedPrompts ?? [] ) {
+			if ( reply?.sessionId === data.summary.id ) replies.set( reply.entryId, prompt );
+		}
+		return replies;
+	}, [ data.summary.id, queuedPrompts, sendingPrompt ] );
 	const questionReplies = useMemo( () => {
 		const answers = new Map< string, string >();
-		for ( const { reply, prompt } of queuedPrompts ?? [] ) {
-			if ( reply?.sessionId === data.summary.id ) answers.set( reply.entryId, prompt );
-		}
 		for ( const entry of baseEntries ) {
 			if ( ! isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) continue;
 			const reply = entry.data?.reply;
@@ -336,8 +364,38 @@ export const Conversation = memo( function Conversation( {
 				answers.set( reply.entryId, entry.data.text );
 			}
 		}
-		return answers;
-	}, [ baseEntries, data.summary.id, queuedPrompts ] );
+		return new Map( [ ...answers, ...pendingReplies ] );
+	}, [ baseEntries, data.summary.id, pendingReplies ] );
+	// A repeated heading must never reactivate a card from an earlier request.
+	const activeBatches = useMemo( () => {
+		const latest = new Map< string, string >();
+		if ( pendingQuestions.size ) {
+			for ( const row of items ) {
+				for ( const item of row.kind === 'activity' ? row.items : [ row ] ) {
+					if ( item.kind !== 'agent-question-batch' ) continue;
+					for ( const q of item.questions ) {
+						if ( ! pendingQuestions.has( q.question ) ) continue;
+						// The active snapshot can arrive before the refreshed transcript.
+						// Never arm stale options or approval details under a new request ID.
+						const live =
+							questionRequestId &&
+							liveQuestions?.find( ( pending ) => pending.question === q.question );
+						if (
+							live &&
+							( replaceEqualDeep( q.confirmation, live.confirmation ) !== q.confirmation ||
+								replaceEqualDeep( q.options, live.options ) !== q.options ||
+								!! q.multiSelect !== !! live.multiSelect )
+						) {
+							latest.delete( q.question );
+							continue;
+						}
+						latest.set( q.question, item.key );
+					}
+				}
+			}
+		}
+		return new Set( latest.values() );
+	}, [ items, pendingQuestions, questionRequestId, liveQuestions ] );
 	const progressMessage = getProgressMessage( entries );
 	const submittedSteers = pendingSteers?.length ? getSubmittedInputIds( entries ) : undefined;
 
@@ -420,35 +478,41 @@ export const Conversation = memo( function Conversation( {
 						);
 					case 'agent-question-batch': {
 						const [ card ] = item.questions;
+						const active = activeBatches.has( item.key );
+						const key = active && questionRequestId ? item.key + ':' + questionRequestId : item.key;
 						return card.confirmation ? (
 							<ConfirmationCard
-								key={ item.key }
+								key={ key }
 								question={ card }
+								sending={ sendingAnswers }
 								// An answered card stays read-only when a later card with the same
 								// heading waits: answers travel keyed by the heading.
 								isWaiting={
+									active &&
 									! card.pickedLabel &&
 									pendingQuestions.has( card.question ) &&
 									! pendingAnswers[ card.question ]
 								}
-								pickedLabel={ card.pickedLabel ?? pendingAnswers[ card.question ] }
+								pickedLabel={
+									card.pickedLabel ?? ( active ? pendingAnswers[ card.question ] : undefined )
+								}
 								onAnswer={ onAnswerQuestion }
 								{ ...joined }
 							/>
 						) : (
 							<AgentQuestionBatch
-								key={ item.key }
+								key={ card.endsTurn && card.entryId ? data.summary.id + ':' + card.entryId : key }
+								sessionId={ data.summary.id }
+								requestId={ active ? questionRequestId : undefined }
+								onAnswerQuestions={ onAnswerQuestions }
 								questions={ item.questions }
-								pendingQuestions={ pendingQuestions }
-								pendingAnswers={ pendingAnswers }
-								freeFormQuestion={ freeFormQuestion }
-								shownQuestion={ shownQuestion }
-								onShowQuestion={ onShowQuestion }
+								sending={ sendingAnswers }
+								pendingQuestions={ active ? pendingQuestions : noQuestions }
+								pendingAnswers={ active ? pendingAnswers : noAnswers }
 								onAnswer={ onAnswerQuestion }
-								onChooseFreeForm={ onChooseFreeForm }
 								onReply={ onReply }
 								onQuestionReply={ onQuestionReply }
-								questionReplies={ questionReplies }
+								questionReplies={ card.endsTurn ? pendingReplies : questionReplies }
 								{ ...joined }
 							/>
 						);
@@ -496,26 +560,27 @@ export const Conversation = memo( function Conversation( {
 		},
 		[
 			baseEntries,
+			activeBatches,
+			questionRequestId,
 			branchTitle,
 			compactActions,
-			freeFormQuestion,
 			isRunning,
 			onAnswerQuestion,
+			onAnswerQuestions,
 			onBranch,
 			data.summary.id,
-			onChooseFreeForm,
 			onOpenChat,
 			onOpenReply,
 			onReply,
 			onQuestionReply,
-			onShowQuestion,
 			onStartChat,
 			pendingAnswers,
+			sendingAnswers,
 			pendingQuestions,
 			progressMessage,
+			pendingReplies,
 			questionReplies,
 			revealMessage,
-			shownQuestion,
 		]
 	);
 	const groups: Array< {

@@ -50,11 +50,7 @@
 }
 
 .marker {
-	min-height: 16px;
-	padding-inline: var( --space-message-inline );
-	color: var( --foreground );
-	font-size: var( --text-sm );
-	line-height: var( --text-sm--line-height );
+	composes: assistantText from './message/style.module.css';
 	overflow-wrap: anywhere;
 }
 

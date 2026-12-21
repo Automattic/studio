@@ -62,20 +62,41 @@ describe( 'renderDesignCatalogIndex', () => {
 			}
 		}
 	} );
+
+	it( 'shuffles the entries on every render', () => {
+		const body = findSkill( 'visual-design' )!.body;
+		expect( renderDesignCatalogIndex( body, seededRandom( 1 ) ) ).not.toBe(
+			renderDesignCatalogIndex( body, seededRandom( 2 ) )
+		);
+	} );
 } );
 
 describe( 'drawDesignEntries', () => {
-	it( 'returns the chosen directions as they are, with nothing drawn at random', () => {
-		const directions = loadDesignCatalog( 'directions' ).slice( 0, 4 );
-		const names = directions.map( ( entry ) => entry.name );
-		expect( drawDesignEntries( { kind: 'directions', count: 4, chosen: names } ) ).toEqual(
-			directions
+	it( 'draws directions from a shortlist two longer than needed, and returns named ones as they are', () => {
+		const shortlist = loadDesignCatalog( 'directions' ).slice( 0, 6 );
+		const names = shortlist.map( ( entry ) => entry.name );
+		const drawn = drawDesignEntries(
+			{ kind: 'directions', count: 4, chosen: names },
+			seededRandom( 3 )
 		);
+		expect( drawn ).toHaveLength( 4 );
+		expect( shortlist ).toEqual( expect.arrayContaining( drawn ) );
 		expect( () =>
-			drawDesignEntries( { kind: 'directions', count: 4, chosen: names.slice( 0, 2 ) } )
-		).toThrow( 'Pass 4 in chosen' );
+			drawDesignEntries( { kind: 'directions', count: 4, chosen: names.slice( 0, 5 ) } )
+		).toThrow( 'Pass at least 6' );
 		expect( () =>
-			drawDesignEntries( { kind: 'directions', count: 1, chosen: [ 'Vaporwave' ] } )
+			drawDesignEntries( { kind: 'directions', count: 1, chosen: names.slice( 0, 1 ) } )
+		).toThrow( 'Pass at least 3' );
+		expect(
+			drawDesignEntries( {
+				kind: 'directions',
+				count: 1,
+				chosen: names.slice( 0, 1 ),
+				named: true,
+			} )
+		).toEqual( shortlist.slice( 0, 1 ) );
+		expect( () =>
+			drawDesignEntries( { kind: 'directions', count: 1, chosen: [ 'Vaporwave' ], named: true } )
 		).toThrow( 'design it from the brief' );
 	} );
 

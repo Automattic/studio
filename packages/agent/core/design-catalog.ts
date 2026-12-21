@@ -27,6 +27,7 @@ export const DESIGN_CATALOGS: Record<
 export const DESIGN_CATALOG_KINDS = Object.keys( DESIGN_CATALOGS ) as DesignCatalogKind[];
 export const DESIGN_OPTIONS = 4;
 export const MAX_CHOSEN_LAYOUTS = 2;
+export const MAX_SHORTLIST = 8;
 
 const cachedCatalogs = new Map< DesignCatalogKind, DesignEntry[] >();
 
@@ -58,11 +59,15 @@ function shuffle< T >( items: T[], random: () => number ): T[] {
 	return result;
 }
 
-export function renderDesignCatalogIndex( body: string ): string {
+// Shuffled on every render so no entry gains an edge from its place in the list.
+export function renderDesignCatalogIndex(
+	body: string,
+	random: () => number = Math.random
+): string {
 	for ( const kind of DESIGN_CATALOG_KINDS ) {
 		const { placeholder } = DESIGN_CATALOGS[ kind ];
 		if ( ! body.includes( placeholder ) ) continue;
-		const rendered = loadDesignCatalog( kind )
+		const rendered = shuffle( loadDesignCatalog( kind ), random )
 			.map( ( entry ) => `- **${ entry.name }** — ${ entry.description }` )
 			.join( '\n' );
 		// A function replacer: descriptions may contain `$` sequences that a
@@ -81,6 +86,7 @@ export interface DesignDrawRequest {
 	kind: DesignCatalogKind;
 	count: number;
 	chosen?: string[];
+	named?: boolean;
 	shown?: string[];
 }
 
@@ -101,7 +107,7 @@ function findChosenEntry( kind: DesignCatalogKind, name: string ): DesignEntry {
 }
 
 export function drawDesignEntries(
-	{ kind, count, chosen = [], shown = [] }: DesignDrawRequest,
+	{ kind, count, chosen = [], named = false, shown = [] }: DesignDrawRequest,
 	random: () => number = Math.random
 ): DesignEntry[] {
 	const picked = [ ...new Set( chosen.map( ( name ) => findChosenEntry( kind, name ) ) ) ];
@@ -115,12 +121,21 @@ export function drawDesignEntries(
 		);
 	}
 	if ( kind === 'directions' ) {
-		if ( picked.length < count ) {
+		if ( named ) {
+			if ( picked.length < count ) {
+				throw new Error( `Pass the ${ count } named directions in chosen.` );
+			}
+			return picked.slice( 0, count );
+		}
+		const minimum = count + 2;
+		if ( picked.length < minimum ) {
 			throw new Error(
-				`Pass ${ count } in chosen, each with a reason: every artistic direction is yours to pick, none is drawn at random.`
+				`Pass at least ${ minimum } directions that suit the site in chosen, each with a reason: ${ count } of them ${
+					count === 1 ? 'is' : 'are'
+				} drawn at random. Set named only when the brief, a reference site, or the user names the directions.`
 			);
 		}
-		return picked.slice( 0, count );
+		return shuffle( picked, random ).slice( 0, count );
 	}
 	const kept = picked.slice( 0, Math.min( count, MAX_CHOSEN_LAYOUTS ) );
 	const drawn = shuffle(

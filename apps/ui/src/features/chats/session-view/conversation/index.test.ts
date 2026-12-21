@@ -17,6 +17,51 @@ import {
 } from '@/test/session-entries';
 import type { SessionEntry } from '@/data/core';
 
+const update = { count: 3, siteId: 'site', change: { id: 'edit', attachmentId: 7 } };
+const closed = {
+	...turnClosedEntry( 'success' ),
+	data: { status: 'success', galleryUpdate: update },
+} as SessionEntry;
+
+it( 'undoes only the recorded image edit and keeps the result after reloading', async () => {
+	const connector = createFakeConnector( {}, { undoGalleryEdit: async () => true } );
+	const view = renderConversation( loadedSession( [ closed ] ), { connector } );
+	expect( screen.getByRole( 'status' ) ).toHaveTextContent( 'Updated in 3 places.' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Undo' } ) );
+	await screen.findByText( 'Original image restored.' );
+	expect( connector.undoGalleryEdit ).toHaveBeenCalledWith( 'session-1', 'edit' );
+	expect( screen.queryByRole( 'button', { name: 'Undo' } ) ).not.toBeInTheDocument();
+	view.unmount();
+	renderConversation(
+		loadedSession( [
+			closed,
+			{ ...closed, customType: 'studio.gallery_undone', data: { id: 'edit' } } as SessionEntry,
+		] )
+	);
+	expect( screen.getByText( 'Original image restored.' ) ).toBeVisible();
+	expect( screen.queryByRole( 'button', { name: 'Undo' } ) ).not.toBeInTheDocument();
+} );
+
+it( 'does not report an undo when a later change prevents it', async () => {
+	renderConversation( loadedSession( [ closed ] ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Undo' } ) );
+	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( 'Couldn’t undo this edit.' );
+	expect( screen.getByRole( 'status' ) ).toHaveTextContent( 'Updated in 3 places.' );
+} );
+
+it( 'only shows a save confirmation when the edit has no site uses', () => {
+	renderConversation(
+		loadedSession( [
+			{
+				...closed,
+				data: { status: 'success', galleryUpdate: { count: 0, siteId: 'site' } },
+			} as SessionEntry,
+		] )
+	);
+	expect( screen.getByRole( 'status' ) ).toHaveTextContent( 'Saved to the Media Library.' );
+	expect( screen.queryByRole( 'button', { name: 'Undo' } ) ).not.toBeInTheDocument();
+} );
+
 it( 'shows image notes without a redundant label and keeps actual element references', () => {
 	const previewDataUrl = 'data:image/png;base64,eA==';
 	const image = ( id: string ) => ( {

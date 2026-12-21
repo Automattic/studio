@@ -1,3 +1,4 @@
+import type { GalleryUpdate } from '@studio/agent/protocol/gallery-edit';
 import { __ } from '@wordpress/i18n';
 import { imageReplyContent } from '@/data/image-reply';
 import { getBranchOrigin } from '@studio/agent/protocol/branching';
@@ -83,6 +84,7 @@ type RenderItem =
 			key: string;
 			widgets: StudioChatArtifactWidgetDraft[];
 	  }
+	| { kind: 'gallery-update'; key: string; update: GalleryUpdate; undone: boolean }
 	| { kind: 'progress'; key: string; text: string }
 	| { kind: 'checkpoint-saving'; key: string; siteId: string; first: boolean }
 	| { kind: 'error-marker'; key: string; message: string };
@@ -236,8 +238,12 @@ export function appendStreamingReply(
 export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 	// First pass: collect tool_call_id → tool_result pairings so each
 	// `toolCall` row can render its output inline.
+	const undone = new Set< string >();
 	const resultsByToolCallId = new Map< string, NormalizedToolResult >();
 	for ( const entry of entries ) {
+		if ( isStudioCustomEntryOfType( entry, 'studio.gallery_undone' ) && entry.data?.id ) {
+			undone.add( entry.data.id );
+		}
 		if ( entry.type !== 'message' ) continue;
 		const message = ( entry as { message?: unknown } ).message as PiToolResultLike | undefined;
 		if ( ! message || message.role !== 'toolResult' ) continue;
@@ -414,6 +420,15 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 
 		if ( isStudioCustomEntryOfType( entry, 'studio.turn_closed' ) ) {
 			const data = ( entry as StudioCustomEntry< 'studio.turn_closed' > ).data;
+			if ( data?.galleryUpdate ) {
+				const update = data.galleryUpdate;
+				items.push( {
+					kind: 'gallery-update',
+					key: `${ entryIndex }:gallery-update`,
+					update,
+					undone: !! update.change && undone.has( update.change.id ),
+				} );
+			}
 			if ( data?.galleryImportFailed ) {
 				items.push( {
 					kind: 'error-marker',

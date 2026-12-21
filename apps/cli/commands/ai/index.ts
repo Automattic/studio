@@ -100,6 +100,7 @@ import type { SessionManager } from '@earendil-works/pi-coding-agent';
 import type {
 	StudioCustomEntryDataMap,
 	StudioCustomEntryType,
+	StudioTurnClosedData,
 	StudioUserPromptData,
 } from '@studio/agent/protocol/sessions/entry-types';
 import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
@@ -767,12 +768,16 @@ export async function runCommand( options: {
 		if ( photo ) enrichedPrompt += '\n\n' + photo.context;
 		const releaseSession = holdAiSession( sessionId );
 		let galleryImportFailed = false;
+		let galleryUpdate: StudioTurnClosedData[ 'galleryUpdate' ];
 		const agentQuery = agent.runTurn( {
 			liveGalleryEdit:
 				remoteSite && ! siteAgent && reply?.sessionId === sessionId
 					? {
 							entryId: reply.entryId,
 							turnId: tracksProps.turn_id,
+							onUpdated: ( update ) => {
+								galleryUpdate = { ...update, siteId: remoteSite };
+							},
 							onImportFailed: () => {
 								galleryImportFailed = true;
 							},
@@ -899,8 +904,15 @@ export async function runCommand( options: {
 		} finally {
 			ui.onSteer = null;
 			try {
-				galleryImportFailed =
-					( await photo?.finish( turnState.status === 'success', site?.path ) ) === 'import-failed';
+				if ( photo ) {
+					const result = await photo.finish(
+						turnState.status === 'success',
+						site?.path,
+						!! siteData
+					);
+					if ( result === 'import-failed' ) galleryImportFailed = true;
+					else if ( result && siteData ) galleryUpdate = { ...result, siteId: siteData.id };
+				}
 			} catch ( error ) {
 				turnState.status = 'error';
 				turnState.failure = error;
@@ -912,6 +924,7 @@ export async function runCommand( options: {
 				appendStudioEntry( s, 'studio.turn_closed', {
 					status: turnState.status,
 					...( galleryImportFailed && { galleryImportFailed } ),
+					...( galleryUpdate && { galleryUpdate } ),
 					...( turnState.status === 'error' && turnState.errorMessage
 						? { errorMessage: turnState.errorMessage }
 						: {} ),

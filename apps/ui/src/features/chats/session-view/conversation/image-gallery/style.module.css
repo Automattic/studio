@@ -601,3 +601,15 @@ button.stack {
 	overflow: hidden;
 	pointer-events: auto;
 }
+
+.editStatus {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var( --space-1 ) var( --space-2 );
+	max-width: var( --chat-image-max-width, 100% );
+	color: var( --muted-foreground );
+	font-size: var( --text-sm );
+	line-height: var( --text-sm--line-height );
+}

@@ -681,6 +681,9 @@ export function createIpcConnector(): Connector {
 		getChatQueues: () => ipcApi.listAiSessionQueues(),
 		saveChatQueue: ( sessionId, queue ) => ipcApi.saveAiSessionQueue( sessionId, queue ),
 
+		async undoGalleryEdit( sessionId, id ) {
+			return unwrapIpcError( ipcApi.undoGalleryEdit( sessionId, id ) );
+		},
 		async branchSession( sessionId, entryId ) {
 			return await ipcApi.branchAiSession( sessionId, entryId );
 		},

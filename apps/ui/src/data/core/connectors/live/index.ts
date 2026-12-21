@@ -313,6 +313,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		updateSessionMetadata: ( sessionId, patch ) =>
 			backend.updateSessionMetadata( sessionId, patch ),
 		createSession: ( _siteId, remoteSite ) => backend.createSession( remoteSite ),
+		undoGalleryEdit: ( sessionId, id ) => backend.undoGalleryEdit( sessionId, id ),
 		continueSession: ( sessionId, prompt, options ) =>
 			backend.continueSession( sessionId, prompt, options ),
 		async getActiveAgentRuns() {

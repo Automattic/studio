@@ -25,6 +25,7 @@ import { Fragment, memo, useCallback, useEffect, useMemo, useState, type ReactNo
 import { getSubmittedInputIds } from '@/data/agent-runs/store';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
+import { GalleryEditStatus } from './image-gallery/edit-status';
 import { ImageGallery } from './image-gallery';
 import { AgentQuestionBatch } from '@/features/chats/session-view/conversation/agent-question';
 import { ConfirmationCard } from '@/features/chats/session-view/conversation/confirmation-card';
@@ -474,6 +475,16 @@ export const Conversation = memo( function Conversation( {
 								itemsClassName={ styles.activityItems }
 							/>
 						);
+					case 'gallery-update':
+						return (
+							<GalleryEditStatus
+								key={ item.update.change?.id ?? item.key }
+								sessionId={ data.summary.id }
+								update={ item.update }
+								undone={ item.undone }
+								disabled={ isRunning }
+							/>
+						);
 					case 'error-marker':
 						return <TurnErrorMarker key={ item.key } message={ item.message } />;
 					case 'checkpoint-saving':
@@ -491,6 +502,7 @@ export const Conversation = memo( function Conversation( {
 			isRunning,
 			onAnswerQuestion,
 			onBranch,
+			data.summary.id,
 			onChooseFreeForm,
 			onOpenChat,
 			onOpenReply,

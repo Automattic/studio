@@ -2,7 +2,7 @@ import { fromBase64 } from './bytes';
 import { evalWithData, openSite, type SiteAccessContext } from './site-access';
 import { validateStudioChatImages, type StudioChatImage } from '../protocol/chat-images';
 
-const FIND_ATTACHMENT = `$find_attachment = static function ( $hash ) {
+export const FIND_ATTACHMENT = `$find_attachment = static function ( $hash ) {
 	$existing = get_posts( array(
 		'post_type' => 'attachment',
 		'post_status' => 'inherit',

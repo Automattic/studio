@@ -12,6 +12,7 @@ import {
 	getSitesRunningStatus,
 	openSiteInBrowser,
 	setupCustomDomain,
+	shouldOpenSiteInBrowser,
 	stopProxyIfNoSitesNeedIt,
 } from 'cli/lib/site-utils';
 import { sudoExec } from 'cli/lib/sudo-exec';
@@ -213,6 +214,57 @@ describe( 'setupCustomDomain', () => {
 		await startSiteWithProxyRunning( { enableHttps: true }, undefined );
 
 		expect( stopProxyProcess ).not.toHaveBeenCalled();
+	} );
+} );
+
+describe( 'shouldOpenSiteInBrowser', () => {
+	const originalIsTTY = Object.getOwnPropertyDescriptor( process.stdout, 'isTTY' );
+
+	beforeEach( () => {
+		Object.defineProperty( process.stdout, 'isTTY', { configurable: true, value: true } );
+		vi.stubEnv( 'STUDIO_SKIP_BROWSER', undefined );
+		vi.stubEnv( 'CI', undefined );
+	} );
+
+	afterEach( () => {
+		if ( originalIsTTY ) {
+			Object.defineProperty( process.stdout, 'isTTY', originalIsTTY );
+		} else {
+			Reflect.deleteProperty( process.stdout, 'isTTY' );
+		}
+		vi.unstubAllEnvs();
+	} );
+
+	it( 'allows opening the site in an interactive terminal by default', () => {
+		expect( shouldOpenSiteInBrowser( false ) ).toBe( true );
+	} );
+
+	it.each( [ false, undefined ] )( 'skips when stdout.isTTY is %s', ( isTTY ) => {
+		Object.defineProperty( process.stdout, 'isTTY', { value: isTTY } );
+
+		expect( shouldOpenSiteInBrowser( false ) ).toBe( false );
+	} );
+
+	it( 'honors an explicit skip', () => {
+		expect( shouldOpenSiteInBrowser( true ) ).toBe( false );
+	} );
+
+	it.each( [ '1', 'true', 'TrUe' ] )( 'skips when STUDIO_SKIP_BROWSER is %s', ( value ) => {
+		vi.stubEnv( 'STUDIO_SKIP_BROWSER', value );
+
+		expect( shouldOpenSiteInBrowser( false ) ).toBe( false );
+	} );
+
+	it.each( [ '', '0', 'false' ] )( 'does not skip for STUDIO_SKIP_BROWSER=%j', ( value ) => {
+		vi.stubEnv( 'STUDIO_SKIP_BROWSER', value );
+
+		expect( shouldOpenSiteInBrowser( false ) ).toBe( true );
+	} );
+
+	it( 'skips when CI is set to a nonempty value', () => {
+		vi.stubEnv( 'CI', 'yes' );
+
+		expect( shouldOpenSiteInBrowser( false ) ).toBe( false );
 	} );
 } );
 

@@ -52,7 +52,10 @@ describe( 'First message in the sidebar', () => {
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
 		await act( () => queryClient.invalidateQueries( { queryKey: [ 'sessions' ] } ) );
 		expect( sidebar().getByRole( 'button', { name: 'Build a gallery' } ) ).toBeVisible();
-		connector.state.sessions[ 0 ].summary.firstPrompt = 'Build a gallery';
+		connector.state.sessions[ 0 ].summary = {
+			...connector.state.sessions[ 0 ].summary,
+			firstPrompt: 'Build a gallery',
+		};
 		await act( async () => startup.resolve( { runId: 'gallery-run' } ) );
 		await waitFor( () => expect( history.location.pathname ).toMatch( /^\/sessions\// ) );
 		await waitFor( () =>
@@ -139,7 +142,7 @@ describe( 'First message in the sidebar', () => {
 	} );
 
 	it.each( [ 'createSession', 'setSessionProvider', 'continueSession' ] as const )(
-		'removes the temporary row and restores the message when %s fails',
+		'removes the temporary row and keeps the first message queued for retry when %s fails',
 		async ( operation ) => {
 			const { connector, history } = setup();
 			const failure = deferred< never >();
@@ -148,14 +151,23 @@ describe( 'First message in the sidebar', () => {
 			fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 			expect( await sidebar().findByRole( 'button', { name: 'Keep my message' } ) ).toBeVisible();
 			await waitFor( () => expect( connector[ operation ] ).toHaveBeenCalledOnce() );
+			setComposerText( await composer(), 'My next draft' );
 			await act( async () => failure.reject( new Error( 'Send failed' ) ) );
 			await waitFor( () => {
 				expect(
 					sidebar().queryByRole( 'button', { name: 'Keep my message' } )
 				).not.toBeInTheDocument();
 			} );
-			expect( composerText( await composer() ) ).toBe( 'Keep my message' );
 			expect( history.location.pathname ).toBe( '/sites/one/new' );
+			const queue = within( await screen.findByRole( 'region', { name: 'Queued messages' } ) );
+			expect( queue.getByText( 'Keep my message' ) ).toBeVisible();
+			expect( composerText( await composer() ) ).toBe( 'My next draft' );
+
+			connector.continueSession.mockResolvedValueOnce( { runId: 'retry-run' } );
+			fireEvent.click( queue.getByRole( 'button', { name: 'Steer' } ) );
+			await waitFor( () => expect( history.location.pathname ).toMatch( /^\/sessions\// ) );
+			expect( connector.continueSession.mock.calls.at( -1 )?.[ 1 ] ).toBe( 'Keep my message' );
+			expect( composerText( await composer() ) ).toBe( 'My next draft' );
 		}
 	);
 } );

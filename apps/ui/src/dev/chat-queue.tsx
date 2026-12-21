@@ -32,21 +32,70 @@ const emit = ( runId: string, event: AgentRunEvent[ 'event' ] ) =>
 	connector.emit( 'onAgentEvent', { sessionId: summary.id, runId, event } );
 const connector = createInMemoryConnector(
 	{
-		preferences: { colorScheme: params.get( 'scheme' ) === 'dark' ? 'dark' : 'light' },
+		preferences: {
+			followUpBehavior: params.has( 'steer' ) ? 'steer' : 'queue',
+			colorScheme: params.get( 'scheme' ) === 'dark' ? 'dark' : 'light',
+		},
 		sessions: [
 			{
 				summary,
 				entries: [
 					atNow( modelChangeEntry( 'balanced' ) ),
+					...( params.has( 'long' )
+						? Array.from( { length: 250 }, ( _, i ) => [
+								promptEntry( 'Check section ' + i ),
+								assistantTextEntry(
+									'### Section ' +
+										i +
+										'\n\n' +
+										'A **responsive** layout and a clear heading. '.repeat( 8 )
+								),
+								turnClosedEntry( 'success' ),
+						  ] ).flat()
+						: [] ),
 					atNow( promptEntry( 'Make the homepage easier to scan.' ) ),
 					atNow(
 						assistantTextEntry( 'I’ll simplify the heading and navigation, then check the layout.' )
 					),
+					...( params.has( 'gallery' )
+						? [
+								{
+									type: 'custom',
+									customType: 'studio.chat_artifact',
+									id: 'screens',
+									data: {
+										version: 1,
+										id: 'homepage',
+										widgets: [ 'Desktop', 'Mobile' ].map( ( label ) => ( {
+											type: 'media',
+											widgetProps: {
+												mediaKind: 'image',
+												alt: label + ' homepage',
+												source: { type: 'local', path: '/shots/' + label.toLowerCase() + '.png' },
+											},
+										} ) ),
+									},
+								} as SessionEntry,
+						  ]
+						: [] ),
 				],
 			},
 		],
 	},
 	{
+		readLocalMediaFile: async ( path ) => {
+			const img = new Image();
+			img.src = 'data:image/svg+xml,' + encodeURIComponent( sampleImage( path ) );
+			await img.decode();
+			const canvas = document.createElement( 'canvas' );
+			canvas.width = path.includes( 'mobile' ) ? 390 : 960;
+			canvas.height = 700;
+			canvas.getContext( '2d' )!.drawImage( img, 0, 0, canvas.width, canvas.height );
+			const blob = await new Promise< Blob >( ( resolve ) =>
+				canvas.toBlob( ( result ) => resolve( result! ) )
+			);
+			return { name: path, mimeType: 'image/png', data: await blob.arrayBuffer() };
+		},
 		getActiveAgentRuns: async () =>
 			activeRun ? [ { sessionId: summary.id, runId: activeRun, startedAt, phase: 'running' } ] : [],
 		getOnboardingCompleted: async () => true,
@@ -60,32 +109,30 @@ const connector = createInMemoryConnector(
 				code: 0,
 			} );
 		},
-		steerAgentRun: params.has( 'legacy' )
-			? undefined
-			: async ( runId, id, payload ) => {
-					await new Promise( ( resolve ) => setTimeout( resolve, 1500 ) );
-					if ( runId !== activeRun ) return false;
-					const prompt = {
-						source: 'steer' as const,
-						text: payload.displayMessage ?? payload.prompt,
-						inputId: id,
-						reply: payload.reply,
-						attachments: buildChatAttachmentSummaries( payload.images, payload.files ),
-						visualAnnotations: payload.visualAnnotations,
-					};
-					appendEntries( {
-						...atNow( promptEntry( prompt.text ) ),
-						data: prompt,
-					} as SessionEntry );
-					emit( runId, {
-						type: 'steer.result',
-						timestamp: new Date().toISOString(),
-						id,
-						delivered: true,
-						prompt,
-					} );
-					return true;
-			  },
+		steerAgentRun: async ( runId, id, payload ) => {
+			await new Promise( ( resolve ) => setTimeout( resolve, 1500 ) );
+			if ( runId !== activeRun ) return false;
+			const prompt = {
+				source: 'steer' as const,
+				text: payload.displayMessage ?? payload.prompt,
+				inputId: id,
+				reply: payload.reply,
+				attachments: buildChatAttachmentSummaries( payload.images, payload.files ),
+				visualAnnotations: payload.visualAnnotations,
+			};
+			appendEntries( {
+				...atNow( promptEntry( prompt.text ) ),
+				data: prompt,
+			} as SessionEntry );
+			emit( runId, {
+				type: 'steer.result',
+				timestamp: new Date().toISOString(),
+				id,
+				delivered: true,
+				prompt,
+			} );
+			return true;
+		},
 		continueSession: async ( _sessionId, prompt, options ) => {
 			if ( params.has( 'error' ) )
 				throw new Error( 'The connection was interrupted. Your message is still queued.' );
@@ -131,6 +178,7 @@ function SeedQueue() {
 	useEffect( () => {
 		if ( ! run.hasActiveRun || seeded.current ) return;
 		seeded.current = true;
+		if ( params.has( 'gallery' ) ) return;
 		void ( async () => {
 			const image = new Image();
 			image.src = `data:image/svg+xml,${ encodeURIComponent( sampleImage( 'desktop' ) ) }`;

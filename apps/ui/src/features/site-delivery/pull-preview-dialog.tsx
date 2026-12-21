@@ -13,6 +13,7 @@ import { usePullSite } from '@/data/queries/use-sync-site';
 import { useSiteSyncActivity } from '@/data/sync-activity';
 import type { SiteDetails, Snapshot } from '@/data/core';
 import type { SitesProviderId } from '@studio/providers';
+import { getSiteDisplayName } from '@/data/site-display-name';
 
 export function PullPreviewDialog( {
 	site,
@@ -44,13 +45,13 @@ export function PullPreviewDialog( {
 	const cancel = useRef< HTMLButtonElement >( null );
 	return (
 		<AlertDialog open onOpenChange={ ( open ) => ! open && onClose() }>
-			<DialogContent layout="confirmation" initialFocus={ cancel } finalFocus={ false }>
+			<DialogContent layout="compact" initialFocus={ cancel } finalFocus={ false }>
 				<DialogHeader>
 					<DialogTitle>
 						{ sprintf(
 							/* translators: %s: the local site's name. */
 							__( 'Replace %s?' ),
-							site.name
+							getSiteDisplayName( site.name )
 						) }
 					</DialogTitle>
 					<DialogDescription>

@@ -22,9 +22,12 @@ type ToastInput = {
 	title: string;
 	description?: string;
 	action?: ToastAction;
+	// Delays adding the notice to the visible stack or its queue.
+	delayMs?: number;
 	// Zero keeps the notice visible until it is dismissed or replaced.
 	durationMs?: number;
 	dismissible?: boolean;
+	onDismiss?: () => void;
 	processing?: boolean;
 };
 
@@ -37,6 +40,7 @@ export type ToastMessage = {
 	action?: ToastAction;
 	durationMs: number;
 	dismissible?: boolean;
+	onDismiss?: () => void;
 	processing?: boolean;
 	// The renderer removes the toast and promotes the queue after its exit.
 	leaving?: boolean;
@@ -68,6 +72,7 @@ const dismissedProcessingNotices = new Set< string >();
 const pendingActions = new Set< ToastAction >();
 
 const timers = new Map< string, ReturnType< typeof setTimeout > >();
+const delayedToasts = new Map< string, ReturnType< typeof setTimeout > >();
 const listeners = new Set< () => void >();
 
 let snapshot: readonly ToastMessage[] = visible;
@@ -85,6 +90,11 @@ function clearExpiryTimer( id: string ) {
 		clearTimeout( timer );
 		timers.delete( id );
 	}
+}
+
+function cancelDelayedToast( id: string ) {
+	clearTimeout( delayedToasts.get( id ) );
+	delayedToasts.delete( id );
 }
 
 // Expiry timers live in the store (not the component) so queue promotion is
@@ -167,8 +177,15 @@ export function showToast( input: ToastInput ): string {
 						item.description === input.description
 			  )
 			: undefined;
+	const id = input.id ?? duplicate?.id ?? `toast-${ nextId++ }`;
+	cancelDelayedToast( id );
+	if ( input.delayMs ) {
+		const timer = setTimeout( () => showToast( { ...input, id, delayMs: 0 } ), input.delayMs );
+		delayedToasts.set( id, timer );
+		return id;
+	}
 	const toastMessage: ToastMessage = {
-		id: input.id ?? duplicate?.id ?? `toast-${ nextId++ }`,
+		id,
 		intent,
 		icon: input.icon,
 		title: input.title,
@@ -176,6 +193,7 @@ export function showToast( input: ToastInput ): string {
 		action: input.action,
 		actionPending: input.action && pendingActions.has( input.action ) ? true : undefined,
 		dismissible: input.dismissible,
+		onDismiss: input.onDismiss,
 		processing: input.processing,
 		durationMs:
 			input.durationMs ?? ( intent === 'error' || intent === 'warning' ? 0 : DEFAULT_TOAST_TTL_MS ),
@@ -211,18 +229,63 @@ export function showToast( input: ToastInput ): string {
 export function dismissToast( id: string ): void {
 	const target = [ ...visible, ...queued ].find( ( toast ) => toast.id === id );
 	if ( target?.dismissible === false ) return;
+	cancelDelayedToast( id );
 	if ( target?.processing ) dismissedProcessingNotices.add( id );
 	beginToastExit( id );
+	if ( target && ! target.leaving ) target.onDismiss?.();
 }
 
 // Programmatic completion also releases a dismissed operation for its next run.
 export function clearToast( id: string ): void {
+	cancelDelayedToast( id );
 	dismissedProcessingNotices.delete( id );
 	beginToastExit( id );
 }
 
 export function errorMessage( error: unknown ): string {
 	return error instanceof Error ? error.message : String( error );
+}
+
+function errorCode( error: unknown ): string {
+	if ( error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' ) {
+		return error.code;
+	}
+	return '';
+}
+
+/** Mapped recovery copy for a known failure, or undefined when the cause is unknown. */
+export function knownErrorDescription( error: unknown ): string | undefined {
+	const haystack = `${ errorCode( error ) } ${ errorMessage( error ) }`;
+	if (
+		/\bENOSPC\b/i.test( haystack ) ||
+		/\bdisk (?:is )?full\b/i.test( haystack ) ||
+		/no space left/i.test( haystack )
+	) {
+		return __( 'Not enough disk space' );
+	}
+	if (
+		/\bEACCES\b/i.test( haystack ) ||
+		/\bEPERM\b/i.test( haystack ) ||
+		/permission denied/i.test( haystack )
+	) {
+		return __( 'No folder access' );
+	}
+	if ( /\boffline\b/i.test( haystack ) ) {
+		return __( 'No internet connection' );
+	}
+	if (
+		/\bENOTFOUND\b/i.test( haystack ) ||
+		/\bECONNREFUSED\b/i.test( haystack ) ||
+		/\bETIMEDOUT\b/i.test( haystack ) ||
+		/\b(?:network ?error|network request failed|fetch failed|failed to fetch)\b/i.test( haystack )
+	) {
+		return __( 'Couldn’t connect' );
+	}
+	return undefined;
+}
+
+export function friendlyErrorMessage( error: unknown, fallback: string ): string {
+	return knownErrorDescription( error ) ?? fallback;
 }
 
 function setActionPending( action: ToastAction, actionPending: boolean ) {
@@ -378,6 +441,10 @@ export function resetAppMessagesForTests(): void {
 		clearTimeout( timer );
 	}
 	timers.clear();
+	for ( const timer of delayedToasts.values() ) {
+		clearTimeout( timer );
+	}
+	delayedToasts.clear();
 	visible = [];
 	queued = [];
 	nextId = 1;

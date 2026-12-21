@@ -13,12 +13,12 @@
 	line-height: var( --text-xs--line-height );
 }
 
-.items {
-	min-width: 180px;
+.liveSiteName {
+	composes: siteName;
 }
 
-.externalIndicator {
-	margin-inline-start: auto;
+.items {
+	min-width: 180px;
 }
 
 .stopLabel::before {
@@ -35,8 +35,22 @@
 	font-size: var( --text-xs );
 }
 
-@container site-header ( max-width: 240px ) {
-	.siteName {
-		display: none;
+@container site-header ( max-width: 320px ) {
+	@media ( width < 720px ) {
+		.trigger:has( .siteName:not( .liveSiteName ) ) [data-icon='inline-start'] {
+			display: none;
+		}
 	}
+}
+
+@container site-header ( max-width: 240px ) {
+	@media ( width >= 720px ) {
+		.siteName:not( .liveSiteName ) {
+			display: none;
+		}
+	}
+}
+
+.sectionForm {
+	display: contents;
 }

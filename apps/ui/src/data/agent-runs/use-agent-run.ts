@@ -28,13 +28,14 @@ interface LiveAgentEvents {
 	isInterrupting: boolean;
 	startedAt: number | null;
 	pendingQuestions: PendingQuestion[];
-	// Accumulated answers for the current batch, keyed by question text.
-	// The user can re-click an option to change their pick until every
-	// question is answered, at which point the batch is dispatched.
+	// Answers accepted by the host while other questions are still open.
 	pendingAnswers: Record< string, string >;
 	// Follow-up prompts the user staged while a turn was in flight. FIFO:
 	// the head auto-dispatches when the current run ends.
 	queuedPrompts: QueuedPrompt[];
+	sendingPrompt?: QueuedPrompt;
+	sendingAnswers: boolean;
+	questionRequestId?: string;
 	queuePauseReason: QueuePauseReason | null;
 	editingQueuedPromptId?: string;
 	editQueuedPrompt: ( id: string ) => void;
@@ -46,8 +47,9 @@ interface LiveAgentEvents {
 	sendQueuedPrompt: ( prompt: QueuedPrompt ) => Promise< void >;
 	sendMessage: ( prompt: string, options?: SendMessageOptions ) => Promise< void >;
 	interrupt: () => Promise< void >;
-	answerQuestion: ( question: string, answer: string ) => void;
-	clearQuestionAnswer: ( question: string ) => void;
+	// True when the host accepted this answer.
+	answerQuestions: ( answers: Record< string, string > ) => Promise< boolean >;
+	answerQuestion: ( question: string, answer: string ) => Promise< boolean >;
 	removeQueuedPrompt: ( id: string ) => void;
 }
 
@@ -66,8 +68,8 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 		startQueuedPrompt,
 		reconcileQueue,
 		interrupt: interruptRun,
-		answerQuestion: answerRunQuestion,
-		clearQuestionAnswer: clearRunQuestionAnswer,
+		answerQuestions: answerRunQuestions,
+		syncActiveRuns,
 	} = useAgentRunStore();
 	// Per-session slices keep their identity while other sessions update, so
 	// this only re-renders when this session's state actually changes.
@@ -83,12 +85,14 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 				throw new Error( 'No session selected' );
 			}
 			const live = stateStore.getState()[ sessionId ] ?? initialAgentRunState;
+			// A message held behind a run is the first sign the run may be over without saying so.
+			if ( live.runId && ! live.pendingQuestions.length ) void syncActiveRuns();
 			if (
-				connector.steerAgentRun &&
 				options.delivery === 'steer' &&
 				live.phase === 'running' &&
 				live.runId &&
 				! live.isInterrupting &&
+				! live.sendingAnswers &&
 				! live.pendingQuestions.length
 			) {
 				const item: QueuedPrompt = {
@@ -107,12 +111,19 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 				void connector
 					.steerAgentRun( live.runId, item.id, { ...payload, prompt } )
 					.then( ( delivered ) => {
-						dispatchSession(
-							sessionId,
-							delivered
-								? { type: 'queue_remove', id: item.id }
-								: { type: 'queue_update', prompt: { ...item, pendingDelivery: false } }
-						);
+						// A transport acknowledgement can beat the ordered transcript event.
+						if (
+							! delivered &&
+							stateStore.getState()[ sessionId ]?.queuedPrompts.includes( item )
+						) {
+							toast.info(
+								__( 'The agent couldn’t take the correction. It will stay in the queue.' )
+							);
+							dispatchSession( sessionId, {
+								type: 'queue_update',
+								prompt: { ...item, pendingDelivery: false },
+							} );
+						}
 					} )
 					.catch( () => {
 						const queued = stateStore.getState()[ sessionId ]?.queuedPrompts;
@@ -129,21 +140,30 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 				live.queuePauseReason !== null
 			) {
 				const id = options.turnId ?? newId();
+				const previous = live.queuedPrompts.find( ( queued ) => queued.id === id );
+				const item: QueuedPrompt = {
+					...options,
+					id,
+					prompt,
+				};
 				dispatchSession( sessionId, {
-					type: live.queuedPrompts.some( ( queued ) => queued.id === id )
-						? 'queue_update'
-						: 'queue_append',
-					prompt: {
-						...options,
-						id,
-						prompt,
-					},
+					type: previous ? 'queue_update' : 'queue_append',
+					prompt: item,
 				} );
 				return;
 			}
-			await startRun( sessionId, prompt, options );
+			const id = options.turnId ?? newId();
+			try {
+				await startRun( sessionId, prompt, { ...options, turnId: id } );
+			} catch {
+				dispatchSession( sessionId, {
+					type: 'queue_restore',
+					prompt: { ...options, id, prompt },
+					index: 0,
+				} );
+			}
 		},
-		[ connector, dispatchSession, stateStore, sessionId, startRun ]
+		[ connector, dispatchSession, stateStore, sessionId, startRun, syncActiveRuns ]
 	);
 
 	const interrupt = useCallback( async () => {
@@ -153,24 +173,21 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 		await interruptRun( sessionId );
 	}, [ interruptRun, sessionId ] );
 
-	const answerQuestion = useCallback(
-		( question: string, answer: string ) => {
-			if ( ! sessionId ) {
-				return;
-			}
-			answerRunQuestion( sessionId, question, answer );
+	const answerQuestions = useCallback(
+		async ( answers: Record< string, string > ) => {
+			if (
+				! sessionId ||
+				stateStore.getState()[ sessionId ]?.pendingQuestions !== pendingQuestions
+			)
+				return false;
+			return answerRunQuestions( sessionId, answers );
 		},
-		[ answerRunQuestion, sessionId ]
+		[ answerRunQuestions, sessionId, stateStore, pendingQuestions ]
 	);
 
-	const clearQuestionAnswer = useCallback(
-		( question: string ) => {
-			if ( ! sessionId ) {
-				return;
-			}
-			clearRunQuestionAnswer( sessionId, question );
-		},
-		[ clearRunQuestionAnswer, sessionId ]
+	const answerQuestion = useCallback(
+		( question: string, answer: string ) => answerQuestions( { [ question ]: answer } ),
+		[ answerQuestions ]
 	);
 
 	const removeQueuedPrompt = useCallback(
@@ -191,6 +208,9 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 		pendingQuestions,
 		pendingAnswers,
 		queuedPrompts,
+		sendingPrompt: state.sendingPrompt,
+		sendingAnswers: !! state.sendingAnswers,
+		questionRequestId: state.questionRequestId,
 		queuePauseReason: state.queuePauseReason,
 		editingQueuedPromptId: state.editingQueuedPromptId,
 		editQueuedPrompt: ( id ) => {
@@ -200,10 +220,10 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 			if ( sessionId ) dispatchSession( sessionId, { type: 'queue_edit_end', id } );
 		},
 		steeringAvailable:
-			!! connector.steerAgentRun &&
 			phase === 'running' &&
 			!! state.runId &&
 			! isInterrupting &&
+			! state.sendingAnswers &&
 			! pendingQuestions.length,
 		resumeQueue: () => {
 			if ( ! sessionId ) return;
@@ -237,7 +257,12 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 			)
 				return;
 			if ( live.phase === 'idle' ) {
-				if ( await reconcileQueue( sessionId ) ) await startQueuedPrompt( sessionId, item );
+				if ( await reconcileQueue( sessionId ) ) {
+					const { queuedPrompts: remaining } =
+						stateStore.getState()[ sessionId ] ?? initialAgentRunState;
+					const current = remaining.find( ( q ) => q.id === item.id );
+					if ( current ) await startQueuedPrompt( sessionId, current );
+				}
 			} else {
 				await sendMessage( item.prompt, { ...item, turnId: item.id, delivery: 'steer' } );
 			}
@@ -245,7 +270,7 @@ export function useAgentRun( sessionId: string | undefined ): LiveAgentEvents {
 		sendMessage,
 		interrupt,
 		answerQuestion,
-		clearQuestionAnswer,
+		answerQuestions,
 		removeQueuedPrompt,
 	};
 }

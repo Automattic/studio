@@ -3,9 +3,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { readSessionMetadata } from '@studio/common/lib/session-metadata';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createHydratedAiSession } from '@studio/agent/node/sessions/manage';
+import {
+	createHydratedAiSession,
+	setSessionSiteAgentModel,
+} from '@studio/agent/node/sessions/manage';
 import { loadAiSession } from '@studio/agent/node/sessions/store';
-import { resolveActiveSiteFromEntries } from '@studio/agent/protocol/sessions/active-site';
+import {
+	getSessionSiteAgent,
+	resolveActiveSiteFromEntries,
+} from '@studio/agent/protocol/sessions/active-site';
 
 describe( 'createHydratedAiSession with a remote site', () => {
 	let root: string;
@@ -50,6 +56,32 @@ describe( 'createHydratedAiSession with a remote site', () => {
 		const { entries } = await loadAiSession( root, summary.id );
 		expect( resolveActiveSiteFromEntries( entries ) ).toMatchObject( {
 			remoteSite: 'ssh:me@host:/srv',
+		} );
+	} );
+
+	it.each( [ undefined, { agentId: 'site-agent' }, { agentId: 'editor', model: 'fast' } ] )(
+		'records the site agent selection %j',
+		async ( siteAgent ) => {
+			const site = { id: 'wpcom:42', name: 'Live', url: 'https://live.example' };
+			const summary = await createHydratedAiSession( root, { remoteSite: { ...site, siteAgent } } );
+			const { entries } = await loadAiSession( root, summary.id );
+			expect( getSessionSiteAgent( entries, site.id ) ).toEqual(
+				siteAgent && { siteId: site.id, ...siteAgent }
+			);
+		}
+	);
+
+	it( 'switches the site agent model from the next turn', async () => {
+		const site = { id: 'wpcom:42', name: 'Live', url: 'https://live.example' };
+		const summary = await createHydratedAiSession( root, {
+			remoteSite: { ...site, siteAgent: { agentId: 'site-agent', model: 'strong' } },
+		} );
+		await setSessionSiteAgentModel( root, summary.id, 'fast' );
+		const { entries } = await loadAiSession( root, summary.id );
+		expect( getSessionSiteAgent( entries, site.id ) ).toEqual( {
+			siteId: site.id,
+			agentId: 'site-agent',
+			model: 'fast',
 		} );
 	} );
 } );

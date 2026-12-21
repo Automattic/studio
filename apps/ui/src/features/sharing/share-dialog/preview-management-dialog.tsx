@@ -73,7 +73,7 @@ export function DeletePreviewDialog( {
 			} }
 		>
 			<DialogContent
-				layout="confirmation"
+				layout="compact"
 				initialFocus={ cancel }
 				finalFocus={ site ? false : undefined }
 			>

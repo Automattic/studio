@@ -1,0 +1,611 @@
+.gallery {
+	width: fit-content;
+	max-width: var( --chat-image-max-width, 100% );
+	position: relative;
+}
+.gallery[data-compact] {
+	width: var( --attachment-thumbnail-size );
+	max-width: 100%;
+}
+.gallery[data-compact][data-multiple] {
+	--thumbnail-width: 160px;
+	width: calc( var( --thumbnail-width ) + var( --space-10 ) );
+	padding-block: var( --space-1 );
+}
+.gallery[data-multiple]:not( [data-compact] ) {
+	padding: var( --space-4 ) var( --space-3 ) var( --space-2 );
+}
+.gallery[data-multiple]:not( [data-compact], [data-inline] ) {
+	/* The tilted cards extend 3% of the image height above the stack. */
+	margin-block: calc( var( --space-1 ) + 0.03 * var( --chat-image-max-height ) ) var( --space-2 );
+}
+.stack {
+	position: relative;
+	display: grid;
+	width: 100%;
+	height: auto;
+	isolation: isolate;
+	border-radius: var( --radius-attachment-thumbnail );
+}
+.gallery[data-compact] .stack {
+	aspect-ratio: 1;
+}
+.card {
+	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
+	position: absolute;
+	inset: 0;
+	display: grid;
+	grid-template: minmax( 0, 1fr ) / minmax( 0, 1fr );
+	place-items: center;
+	background: var( --muted );
+	border-radius: inherit;
+	overflow: hidden;
+	color: var( --muted-foreground );
+	font-size: var( --text-sm );
+}
+.card img {
+	display: block;
+	max-width: 100%;
+	max-height: 100%;
+}
+/* The front image sets the stack size, even when the images behind it are taller. */
+.gallery:not( [data-compact], [data-inline] ) .card:first-child {
+	position: relative;
+	min-width: 0;
+}
+.gallery:not( [data-compact], [data-inline] ) .card:first-child img {
+	max-height: var( --chat-image-max-height );
+}
+:where( .gallery[data-compact], .gallery[data-inline] ) .card img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: top;
+}
+.gallery[data-compact]:not( [data-multiple] ) .card img {
+	object-position: center;
+}
+.card:nth-child( 2 ) {
+	transform: translate( -2%, -3% ) rotate( -3deg );
+	z-index: -1;
+}
+.card:nth-child( 3 ) {
+	transform: translate( 2%, -3% ) rotate( 3deg );
+	z-index: -2;
+}
+.gallery[data-compact][data-multiple] .stack {
+	aspect-ratio: 10 / 9;
+}
+.gallery[data-compact] .stack:has( > :nth-child( 3 ) ) {
+	aspect-ratio: 1;
+}
+.compactStack .card {
+	inset: auto auto 0 0;
+	width: min( 80%, var( --thumbnail-width, 100% ) );
+	aspect-ratio: 4 / 3;
+	transform: rotate( 0.5deg );
+}
+.compactStack .card:nth-child( 2 ) {
+	inset: 19% 0 auto auto;
+	transform: rotate( -1deg );
+}
+.compactStack .card:nth-child( 2 ):last-child {
+	top: 0;
+}
+.compactStack .card:nth-child( 3 ) {
+	inset: 0 auto auto 3%;
+	transform: rotate( -2deg );
+}
+.compactStack .card:nth-child( 2 ):has( ~ :nth-child( 4 ) ) {
+	top: 27%;
+}
+.compactStack .card:nth-child( 3 ):not( :last-child ) {
+	top: 13%;
+}
+.compactStack .card:nth-child( 4 ) {
+	inset: 0 4% auto auto;
+	transform: rotate( 2deg );
+}
+.card:nth-child( n + 4 ) {
+	z-index: -3;
+}
+.gallery[data-inline] {
+	flex: none;
+	width: var( --control-size );
+	padding: var( --space-1 );
+}
+.gallery[data-inline] .stack {
+	height: var( --space-5 );
+	width: var( --space-5 );
+	border-radius: var( --radius-sm );
+}
+.gallery[data-inline] .card:nth-child( 2 ) {
+	transform: translateX( -12% ) rotate( -9deg );
+}
+.gallery[data-inline] .card:nth-child( 3 ) {
+	transform: translateX( 12% ) rotate( 9deg );
+}
+.gallery .card:is( [data-highlighted], :focus-visible, :has( img:focus-visible ) ) {
+	outline: var( --focus-width ) solid var( --ring );
+	z-index: 1;
+	transform: none;
+}
+
+button.stack {
+	cursor: zoom-in;
+	white-space: normal;
+}
+
+.stack[data-viewing][aria-expanded='true'] {
+	opacity: 0;
+}
+
+[data-motion='fade'][data-ending-style]:has( ~ .galleryPopup ) {
+	transition-timing-function: var( --motion-ease-soft-close );
+}
+
+/* Restore the real stack under the moving cards before the portal fades out. */
+.stack[data-viewing][aria-expanded='false'] {
+	transition: opacity var( --motion-duration-feedback ) linear
+		calc( var( --motion-duration-quick ) - var( --motion-duration-feedback ) );
+}
+
+.popup {
+	width: fit-content;
+	max-width: none;
+	padding: 0;
+	overflow: hidden;
+	border-radius: var( --radius-attachment-thumbnail );
+}
+
+.artwork {
+	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
+	position: relative;
+	display: block;
+	border-radius: inherit;
+}
+
+.image {
+	display: block;
+	max-width: calc( 100vw - 2 * 24px );
+	max-height: calc( 100dvh - 2 * 24px );
+	border-radius: inherit;
+}
+
+.popup:not( .galleryPopup ) :is( .tools > *, .step ) {
+	box-shadow: var( --shadow-raised );
+	--button-background: var( --chat );
+}
+
+.tools {
+	position: absolute;
+	top: var( --space-2 );
+	inset-inline-end: var( --space-2 );
+	display: flex;
+	gap: var( --space-1 );
+}
+
+.step {
+	position: absolute;
+	top: 50%;
+	translate: 0 -50%;
+}
+
+.previous {
+	inset-inline-start: var( --space-2 );
+}
+
+.next {
+	inset-inline-end: var( --space-2 );
+}
+
+.choose {
+	position: absolute;
+	inset-inline: 0;
+	bottom: var( --space-3 );
+	width: fit-content;
+	margin-inline: auto;
+	box-shadow: var( --shadow-raised );
+}
+
+.status {
+	display: block;
+	padding: var( --space-10 );
+	background: var( --popover );
+	border-radius: inherit;
+}
+.option,
+.stage {
+	display: contents;
+}
+
+.galleryPopup {
+	--viewer-header-height: calc( var( --band-height ) + var( --border-width ) );
+	--viewer-inset: var( --space-6 );
+	--activity-inset: var( --viewer-inset );
+	--track-height: 0px;
+	--track-gap: var( --space-4 );
+	--thumbnail-size: var( --space-12 );
+	inset: 0;
+	translate: none;
+	scale: none;
+	opacity: 1;
+	display: grid;
+	grid-template-rows: var( --viewer-header-height ) minmax( 0, 1fr ) auto;
+	row-gap: var( --track-gap );
+	grid-template-columns: minmax( 0, 1fr );
+	width: 100%;
+	height: 100%;
+	max-height: none;
+	padding: 0;
+	overflow: hidden;
+	overscroll-behavior: contain;
+	background: transparent;
+	border-radius: 0;
+	box-shadow: none;
+	transition: none;
+	-webkit-app-region: no-drag;
+}
+@property --gallery-scale {
+	syntax: '<number>';
+	inherits: false;
+	initial-value: 1;
+}
+@property --gallery-insets {
+	syntax: '<percentage>+';
+	inherits: false;
+	initial-value: 0% 0% 0%;
+}
+/* The portal stays mounted while its cards fade out. Its composer stays opaque. */
+@property --gallery-cards-opacity {
+	syntax: '<number>';
+	inherits: true;
+	initial-value: 1;
+}
+.galleryPopup[data-ending-style] {
+	--gallery-cards-opacity: 0;
+	transition: --gallery-cards-opacity var( --motion-duration-feedback ) linear
+		var( --motion-duration-quick );
+}
+.canvas {
+	opacity: var( --gallery-cards-opacity );
+	grid-row: 2;
+	container-type: size;
+	position: relative;
+	pointer-events: none;
+}
+.scroller {
+	display: flex;
+	height: 100%;
+	padding: var( --viewer-inset ) clamp( 20px, 5vw, 80px );
+	overflow: auto;
+	overscroll-behavior: contain;
+	pointer-events: auto;
+}
+.scroller:has( .grid[inert] ) {
+	overflow: hidden;
+	pointer-events: none;
+}
+.composer {
+	position: relative;
+	grid-row: 3;
+	margin: 0 auto var( --space-chat-gutter );
+	--column-max-width: 644px;
+	width: 100%;
+}
+/* Only the editor scrolls. The floating activity indicator stays above it. */
+.composer:not( [data-moving] ) > div {
+	max-height: 50dvh;
+	overflow: auto;
+	scrollbar-width: thin;
+}
+.composer[data-moving] {
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+	overflow: visible;
+}
+.composer[data-moving] > div {
+	flex: none;
+}
+.galleryPopup:not( [data-ending-style] ) .composer {
+	transition: height var( --motion-duration-surface ) ease-out;
+}
+.galleryPopup:has( .composer ) {
+	--activity-inset: var( --control-size );
+}
+/* The dialog gap is enough for the strip unless the gallery status is visible. */
+.galleryPopup:has( .composer ):not( :has( .composer [data-gallery-activity] ) )
+	.stage:has( .thumbnails ) {
+	--activity-inset: 0px;
+}
+.galleryPopup .stage {
+	padding-block: var( --viewer-inset ) calc( var( --activity-inset ) + var( --track-height ) );
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	position: absolute;
+	inset: 0;
+	z-index: var( --z-overlay );
+}
+.galleryPopup .artwork {
+	margin-block: auto;
+	pointer-events: auto;
+	cursor: zoom-out;
+	transition: none;
+	border-radius: var( --radius-attachment-thumbnail );
+}
+.canvas:has( .artwork[data-zoomed] ) {
+	grid-row: 1 / 3;
+}
+.galleryPopup .artwork[data-zoomed] {
+	position: absolute;
+	top: var( --viewer-header-height );
+	width: max-content;
+	max-width: 100%;
+	height: calc( 100dvh - var( --viewer-header-height ) );
+	border-radius: 0;
+	/* Allow the last pixels to scroll clear of the floating controls. */
+	padding-block-end: calc( 100dvh - 100cqh + var( --track-height ) + var( --activity-inset ) );
+	cursor: grab;
+	user-select: none;
+	overflow: auto;
+	overscroll-behavior: contain;
+	scrollbar-width: none;
+}
+.galleryPopup .artwork[data-can-zoom] {
+	cursor: zoom-in;
+}
+.galleryPopup .artwork[data-zoomed]:active {
+	cursor: grabbing;
+}
+.artwork[data-zoomed]::after {
+	display: none;
+}
+.galleryPopup .artwork[data-zoomed] .image {
+	max-width: none;
+	max-height: none;
+	transform-origin: top left;
+}
+.galleryPopup :is( .image, .status ) {
+	max-width: calc( 100vw - 2 * var( --viewer-inset ) );
+	max-height: calc(
+		100cqh - var( --viewer-inset ) - var( --activity-inset ) - var( --track-height )
+	);
+}
+.stage:has( .thumbnails ) {
+	--track-height: calc( var( --thumbnail-size ) + 2 * var( --space-1 ) + var( --track-gap ) );
+}
+.thumbnails {
+	position: absolute;
+	bottom: var( --activity-inset );
+	pointer-events: auto;
+	display: flex;
+	gap: var( --space-2 );
+	padding: var( --space-1 );
+	max-width: calc( 100vw - 2 * var( --viewer-inset ) );
+	overflow-x: auto;
+	overscroll-behavior: contain;
+	scroll-padding-inline: var( --space-1 );
+	scrollbar-width: none;
+}
+.canvas:has( .artwork[data-zoomed] ) ~ .composer {
+	z-index: var( --z-overlay );
+}
+.thumbnail {
+	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
+	position: relative;
+	flex: none;
+	width: var( --thumbnail-size );
+	height: var( --thumbnail-size );
+	overflow: hidden;
+	border-radius: var( --radius-md );
+	--button-background: var( --muted );
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+	white-space: normal;
+}
+.thumbnail[aria-current]:not( :focus-visible ) {
+	outline: var( --focus-width ) solid var( --foreground );
+	outline-offset: var( --space-0_5 );
+}
+.thumbnail:not( [aria-current], :hover, :focus-visible ) {
+	opacity: 0.6;
+}
+.viewportMarker {
+	display: none;
+}
+.artwork[data-zoomed] ~ .thumbnails .viewportMarker {
+	display: block;
+	position: absolute;
+	pointer-events: none;
+	border-radius: calc( var( --radius-xs ) / 2 );
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: calc( -1 * var( --focus-width ) );
+	box-shadow: 0 0 0 var( --thumbnail-size ) var( --backdrop );
+}
+.galleryPopup .tools {
+	--surface: var( --chat );
+	position: fixed;
+	z-index: var( --z-dialog );
+	top: 0;
+	inset-inline: 0;
+	height: var( --viewer-header-height );
+	background: var( --surface );
+	border-block-end: var( --border-width ) solid var( --border );
+	align-items: center;
+	justify-content: flex-end;
+	gap: var( --band-gap );
+	-webkit-app-region: drag;
+}
+.galleryPopup .tools > [role='alert'] {
+	color: var( --foreground );
+	font-size: var( --text-sm );
+	margin-inline-end: var( --space-2 );
+}
+.galleryPopup .filename {
+	-webkit-app-region: drag;
+}
+.galleryPopup .tools > button {
+	-webkit-app-region: no-drag;
+}
+.galleryPopup[data-ending-style] .thumbnails,
+.canvas:has( .grid[data-returning] ) .thumbnails,
+.canvas:has( .grid[data-returning] ) ~ .tools .filename {
+	opacity: 0;
+}
+.filenameSpace {
+	flex: 1;
+	min-width: 0;
+	display: grid;
+	/* Mirror the actual width of the localized actions to center the filename in the window. */
+	grid-template-columns: calc( 100vw - 100% ) minmax( 0, 1fr );
+}
+.filename {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	grid-column: -2;
+	text-align: center;
+	margin-inline: var( --space-2 );
+	font-size: var( --text-sm );
+	font-weight: var( --font-weight-normal );
+	font-stretch: normal;
+	line-height: var( --text-sm--line-height );
+	--reveal-offset: calc( -1 * var( --space-1_5 ) );
+	color: var( --foreground );
+	pointer-events: none;
+}
+.galleryPopup[data-ending-style] .tools {
+	opacity: 0;
+	transition: opacity var( --motion-duration-feedback );
+}
+.grid {
+	--gap: clamp( 12px, 1.5vw, 24px );
+	--columns: 3;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	gap: var( --gap );
+	width: min( 100%, 1280px );
+	margin: auto;
+	pointer-events: none;
+}
+.grid:has( > :last-child:is( :nth-child( 2 ), :nth-child( 4 ) ) ) {
+	--columns: 2;
+	max-width: min( 1080px, max( 560px, 110dvh ) );
+}
+.grid:has( > :nth-child( 7 ) ) {
+	--columns: 4;
+}
+
+.grid[inert]:not( [data-returning] ),
+.grid[inert] .tile[data-selected] {
+	visibility: hidden;
+}
+.grid[data-returning] .tile:not( [data-selected] ) {
+	animation: returnTile var( --motion-duration-surface ) var( --motion-ease-enter );
+}
+@keyframes returnTile {
+	from {
+		opacity: 0;
+	}
+}
+.tile {
+	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
+	position: relative;
+	display: block;
+	max-width: calc( ( 100% + var( --gap ) ) / var( --columns ) - var( --gap ) );
+	height: auto;
+	overflow: hidden;
+	border-radius: var( --radius-attachment-thumbnail );
+	--button-background: var( --muted );
+	color: var( --muted-foreground );
+	white-space: normal;
+	pointer-events: auto;
+	cursor: zoom-in;
+	transition: none;
+}
+.tile img {
+	display: block;
+	max-width: 100%;
+	max-height: min( 100cqh - 2 * var( --viewer-inset ), 150cqw / var( --columns ) );
+}
+.thumbnail > img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: center;
+}
+@media ( max-width: 960px ) {
+	.grid:has( > :nth-child( 7 ) ) {
+		--columns: 3;
+	}
+}
+@media ( max-width: 680px ) {
+	.filenameSpace {
+		display: none;
+	}
+
+	.galleryPopup {
+		--viewer-inset: var( --space-4 );
+		--thumbnail-size: var( --space-10 );
+	}
+
+	.grid,
+	.grid:has( > :nth-child( 7 ) ) {
+		--columns: 2;
+	}
+}
+@media ( prefers-reduced-motion: no-preference ) {
+	.thumbnail {
+		transition: opacity var( --motion-duration-surface ) ease-out;
+	}
+
+	.grid[inert]:not( [data-returning] ) {
+		opacity: 0;
+		transition:
+			opacity var( --motion-duration-surface ) var( --motion-ease-enter ),
+			visibility var( --motion-duration-surface );
+	}
+
+	.galleryPopup:not( [data-ending-style], :has( .grid[data-returning] ) )
+		:is( .thumbnails, .filename ) {
+		animation: revealTrack var( --motion-duration-quick ) var( --motion-ease-enter );
+	}
+}
+@keyframes revealTrack {
+	from {
+		opacity: 0;
+		transform: translateY( var( --reveal-offset, var( --space-1_5 ) ) );
+	}
+}
+@media ( prefers-reduced-motion: reduce ) {
+	.grid[data-returning] .tile:not( [data-selected] ) {
+		animation: none;
+	}
+	.stack[data-viewing][aria-expanded='false'],
+	.galleryPopup[data-ending-style],
+	.galleryPopup[data-ending-style] .tools {
+		transition: none;
+	}
+}
+
+.annotationLayer {
+	position: absolute;
+	inset: 0;
+	z-index: var( --z-overlay );
+	pointer-events: none;
+	color: var( --accent );
+}
+
+.photoFrame {
+	position: absolute;
+	border-radius: var( --radius-attachment-thumbnail );
+	overflow: hidden;
+	pointer-events: auto;
+}

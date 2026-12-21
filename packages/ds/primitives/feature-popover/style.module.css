@@ -19,8 +19,8 @@
 		--tip-enter-y: 0px;
 		translate: 0 0;
 		transition-property: opacity, translate;
-		transition-duration: var( --motion-duration-surface ), var( --motion-duration-reveal );
-		transition-timing-function: ease-out, var( --motion-ease-spring );
+		transition-duration: var( --motion-duration-surface ), var( --motion-duration-overlay );
+		transition-timing-function: ease-out, var( --motion-ease-enter );
 	}
 
 	.card[data-side='top'] {

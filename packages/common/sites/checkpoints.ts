@@ -14,7 +14,11 @@ import { readSite, readSitePath } from './site-path';
 export const checkpointOriginSchema = z.discriminatedUnion( 'kind', [
 	// Saved at the start of a Studio Code prompt.
 	z.object( { kind: z.literal( 'prompt' ), prompt: z.string() } ),
-	z.object( { kind: z.literal( 'manual' ), name: z.string().optional() } ),
+	z.object( {
+		kind: z.literal( 'manual' ),
+		name: z.string().optional(),
+		savedBy: z.string().optional(),
+	} ),
 	z.object( { kind: z.literal( 'pull' ) } ),
 	z.object( { kind: z.literal( 'import' ) } ),
 	z.object( { kind: z.literal( 'restore' ) } ),
@@ -22,7 +26,7 @@ export const checkpointOriginSchema = z.discriminatedUnion( 'kind', [
 
 export type CheckpointOrigin = z.infer< typeof checkpointOriginSchema >;
 
-export const checkpointSchema = z.object( {
+const checkpointSchema = z.object( {
 	// Never reused for the site, even after its checkpoints are all deleted.
 	id: z.string(),
 	// ISO 8601, when it was saved.
@@ -40,20 +44,20 @@ async function getSiteFolder( siteId: string ): Promise< string > {
 	return siteFolder;
 }
 
-const options = { logPrefix: 'checkpoint' };
-
 /** The site's checkpoints, newest first. */
 export async function getCheckpoints(
 	executeCliCommand: ExecuteCliCommand,
 	siteId: string
 ): Promise< Checkpoint[] > {
+	// Leave stdout out of the logs. The JSON list includes the prompts from the site's chats.
 	return runCliCommand(
 		executeCliCommand,
 		[ 'checkpoint', 'list', '--path', await getSiteFolder( siteId ), '--format', 'json' ],
-		z.array( checkpointSchema ),
-		options
+		z.array( checkpointSchema )
 	);
 }
+
+const options = { logPrefix: 'checkpoint' };
 
 /** Saves a manual checkpoint of the site now, named `name` when given. */
 export async function createCheckpoint(

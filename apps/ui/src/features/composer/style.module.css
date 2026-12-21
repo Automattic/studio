@@ -28,13 +28,18 @@
 	pointer-events: none;
 }
 
-.commandTray {
+.commandTray,
+.traySurface[data-has-queue] {
+	--surface: var( --popover );
+	--tray-inset: var( --composer-chat-action-inset );
+	--tray-radius: calc( var( --radius-menu-row ) + var( --tray-inset ) );
 	position: relative;
-	border-radius: var( --radius-popup ) var( --radius-popup ) 0 0;
+	border-radius: var( --tray-radius ) var( --tray-radius ) 0 0;
 	box-shadow: none;
 }
 
-.commandTray::after {
+.commandTray::after,
+.traySurface[data-has-queue]::after {
 	content: '';
 	position: absolute;
 	inset: 0;
@@ -45,8 +50,6 @@
 }
 
 .traySurface {
-	--tray-inset: var( --space-command-inset );
-	--tray-radius: calc( var( --radius-menu-row ) + var( --tray-inset ) );
 	--surface: var( --composer-tray-surface );
 	border-radius: var( --radius-composer ) var( --radius-composer ) 0 0;
 	background-color: var( --surface );
@@ -81,6 +84,14 @@
 	border-color: inherit;
 	border-radius: inherit;
 	pointer-events: none;
+}
+
+.shell[data-submit-error] {
+	--ring: var( --destructive-fill );
+
+	border-color: var( --ring );
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: calc( -1 * var( --focus-width ) );
 }
 
 .shell[data-inline] {
@@ -235,9 +246,17 @@
 	min-width: min( 12.5rem, var( --available-width ) );
 }
 
+.modelMenu:has( [data-locked] ) {
+	min-width: min( 16rem, var( --available-width ) );
+}
+
 .searchableModelMenu {
 	inline-size: min( 12.5rem, var( --available-width ) );
 	min-inline-size: 0;
+}
+
+.searchableModelMenu[data-has-locked-models] {
+	inline-size: min( 19.5rem, var( --available-width ) );
 }
 
 .modelResults {
@@ -260,9 +279,13 @@
 	color: var( --muted-foreground );
 }
 
-.lockedIcon {
+.lockedReason {
+	display: flex;
+	align-items: center;
+	gap: inherit;
 	margin-inline-start: auto;
-	color: var( --destructive );
+	flex-shrink: 0;
+	white-space: nowrap;
 }
 
 .modelEmpty {
@@ -333,4 +356,20 @@
 		opacity: 0;
 		pointer-events: none;
 	}
+}
+
+.agentIcon {
+	width: 16px;
+	height: 16px;
+	flex: none;
+	border-radius: 50%;
+	object-fit: cover;
+}
+
+/* The Studio logo, cropped like an avatar: beats StudioIcon's own size and shape. */
+span.agentIcon {
+	--preview-frame-shadow: 0 0 0 1px var( --border );
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
 }

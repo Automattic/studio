@@ -1,35 +1,33 @@
-.siteControls {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: var( --space-2 );
-}
-
-.search {
-	width: 100%;
-}
-
-.helperLinks {
-	display: flex;
-	align-items: center;
-	gap: var( --space-0_5 );
-	color: var( --muted-foreground );
-}
-
-.helperLinks button {
-	padding-inline: var( --space-0_5 );
-}
-
-.sections {
-	display: flex;
-	flex-direction: column;
-	gap: var( --space-8 );
-}
-
-.section {
+.picker,
+.unavailable {
 	display: flex;
 	flex-direction: column;
 	gap: var( --space-3 );
+	min-width: 0;
+}
+
+.toolbar,
+.toolbarActions {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 );
+	min-width: 0;
+}
+
+.search {
+	flex: 1;
+	min-width: 0;
+}
+
+.connectToolbar,
+.toolbarActions {
+	justify-content: flex-end;
+	flex-wrap: wrap;
+}
+
+.connectToolbar > :is( .search, .skeletonSearch, .notice ) {
+	flex: 1 1 min( 100%, 24rem );
+	min-width: 0;
 }
 
 .sectionHeader h2 {
@@ -44,93 +42,117 @@
 }
 
 .siteList {
+	--site-thumbnail-width: 56px;
+
+	container-type: inline-size;
 	display: flex;
 	flex-direction: column;
 	gap: var( --space-2 );
 }
 
 .site {
+	--site-text-inset: calc( var( --site-thumbnail-width ) + var( --space-3 ) );
+
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
 	gap: var( --space-1 );
 	min-width: 0;
-}
-
-.siteRow {
-	gap: var( --space-3 );
-}
-
-.siteThumb {
-	flex: none;
-	width: 56px;
-}
-
-.siteText {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	min-width: 0;
-}
-
-.siteName {
-	composes: truncate from '@studio/ds/theme/recipes.module.css';
-}
-
-.siteUrl {
-	composes: siteName;
-	color: var( --muted-foreground );
-	font-weight: var( --font-weight-normal );
-}
-
-.badges {
-	display: flex;
-	flex: none;
-	gap: var( --space-1 );
 }
 
 .state {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: var( --space-3 );
-}
-
-.state h2 {
-	font-size: var( --text-sm );
-	font-weight: var( --font-weight-medium );
-}
-
-.state p {
 	margin: 0;
+	overflow-wrap: anywhere;
 	color: var( --muted-foreground );
 }
 
-.sections,
-.section,
-.siteList,
-.siteControls {
-	min-width: 0;
-}
 .siteRow {
+	gap: var( --space-3 );
 	width: 100%;
 	min-width: 0;
 }
 
-.compactSections {
-	composes: sections;
-	gap: var( --space-3 );
+.siteGroup {
+	--site-list-inset: var( --space-2 );
+
+	padding: var( --site-list-inset );
+	border-radius: calc( var( --radius-menu-row ) + var( --site-list-inset ) );
 }
 
-.compactControls {
+.groupedList {
+	gap: var( --space-row-gap );
+}
+
+.plainSiteRow {
+	padding: var( --space-2 ) var( --space-control-inline );
+	border-radius: var( --radius-menu-row );
+}
+
+.siteDetails {
 	display: flex;
+	flex: none;
+	gap: var( --space-1 );
+	flex-wrap: wrap;
 	align-items: center;
-	gap: var( --space-2 );
+	justify-content: flex-end;
+	max-width: 40%;
 }
 
-.compactControls .search {
-	flex: 1;
-	min-width: 0;
+.siteDetails:empty {
+	display: none;
+}
+
+@container ( width < 340px ) {
+	.siteRow {
+		display: grid;
+		grid-template-columns: minmax( 0, 1fr ) auto;
+		column-gap: var( --space-2 );
+		row-gap: 0;
+	}
+
+	.siteDetails {
+		grid-column: 1;
+		max-width: none;
+		justify-content: flex-start;
+		margin-block-start: var( --space-1 );
+		padding-inline-start: var( --site-text-inset );
+	}
+
+	.siteChevron {
+		grid-column: 2;
+		grid-row: 1 / span 2;
+	}
+}
+
+@container ( width < 260px ) {
+	.site {
+		--site-text-inset: 0px;
+		--site-thumbnail-display: none;
+	}
+
+	.skeletonThumbnail {
+		display: none;
+	}
+}
+
+.siteChevron {
+	color: var( --muted-foreground );
+}
+
+.siteRow[aria-expanded='false'] .siteChevron {
+	rotate: 90deg;
+}
+
+.siteRow[aria-expanded='true'] .siteChevron {
+	rotate: -90deg;
+}
+
+.siteRow:not( [aria-expanded] ) .siteChevron:dir( rtl ) {
+	transform: scaleX( -1 );
+}
+
+.picker > .siteList + .unavailable {
+	margin-block-start: calc( var( --space-8 ) - var( --space-3 ) );
 }
 
 .siteRowWithLink {
@@ -150,17 +172,9 @@
 }
 
 .skeletonSearch {
-	width: 100%;
+	flex: 1;
 	height: var( --control-size );
 	border-radius: var( --radius-control );
-}
-
-.skeletonHeader {
-	--skeleton-line-height: var( --text-sm--line-height );
-
-	display: flex;
-	flex-direction: column;
-	gap: var( --space-0_5 );
 }
 
 /* A bar the height of a line's glyphs, centred in that line. */
@@ -175,13 +189,6 @@
 	border-radius: var( --radius-full );
 }
 
-.skeletonLinks {
-	composes: skeletonText;
-	--skeleton-line-height: var( --control-size );
-
-	width: 35%;
-}
-
 .skeletonRow {
 	display: flex;
 	align-items: center;
@@ -191,17 +198,24 @@
 	border-radius: var( --radius-control );
 }
 
-.skeletonThumb {
-	flex: none;
-	width: 56px;
-	aspect-ratio: 16 / 10;
-	border-radius: var( --radius-sm );
+.plainSkeletonRow {
+	padding-inline: var( --space-control-inline );
+	min-height: calc( var( --control-size ) + var( --space-3 ) );
+	border: 0;
+	border-radius: 0;
 }
 
-.skeletonLogo {
+.skeletonLabels {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.skeletonThumbnail {
 	flex: none;
-	width: 20px;
-	height: 20px;
+	width: var( --site-thumbnail-width );
+	aspect-ratio: 16 / 10;
 	border-radius: var( --radius-sm );
 }
 

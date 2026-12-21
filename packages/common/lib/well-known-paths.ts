@@ -8,6 +8,11 @@ export function getConfigDirectory(): string {
 	return path.join( os.homedir(), '.studio' );
 }
 
+// The process-manager daemon's files, logs and sockets.
+export function getProcessManagerHome(): string {
+	return process.env.STUDIO_PROCESS_MANAGER_HOME ?? path.join( getConfigDirectory(), 'daemon' );
+}
+
 export function getSessionsDirectory(): string {
 	if ( process.env.E2E && process.env.E2E_APP_DATA_PATH ) {
 		return path.join( process.env.E2E_APP_DATA_PATH, 'Studio', 'sessions' );
@@ -44,6 +49,10 @@ export function getCertificatesPath(): string {
 
 export function getServerFilesPath(): string {
 	return path.join( getConfigDirectory(), 'server-files' );
+}
+
+export function getPhpBinaryRoot(): string {
+	return path.join( getConfigDirectory(), 'php-bin' );
 }
 
 export function getMuPluginsPath(): string {

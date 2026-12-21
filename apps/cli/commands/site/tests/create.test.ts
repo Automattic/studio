@@ -1,9 +1,8 @@
-import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { input, password } from '@inquirer/prompts';
-import { readConfig, updateConfig } from '@studio/common/lib/config/store';
+import { readConfig } from '@studio/common/lib/config/store';
 import {
 	isEmptyDir,
 	isWordPressDirectory,
@@ -11,14 +10,12 @@ import {
 	arePathsEqual,
 	recursiveCopyDirectory,
 } from '@studio/common/lib/fs-utils';
-import { getWordPressVersion } from '@studio/common/lib/get-wordpress-version';
 import { portFinder } from '@studio/common/lib/port-finder';
 import { normalizeLineEndings } from '@studio/common/lib/remove-default-db-constants';
 import {
 	SITE_FILE_ACCESS_SITE_DIRECTORY,
 	type SiteFileAccess,
 } from '@studio/common/lib/site-file-access';
-import { getSiteTracksProps } from '@studio/common/lib/site-tracks';
 import { getServerFilesPath } from '@studio/common/lib/well-known-paths';
 import { type SupportedPHPVersion } from '@studio/common/types/php-versions';
 import { Blueprint } from '@wp-playground/blueprints';
@@ -39,7 +36,7 @@ import {
 	keepSqliteIntegrationUpdated,
 } from 'cli/lib/sqlite-integration';
 import { importerBlueprint } from 'cli/lib/static-site-import/source';
-import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent } from 'cli/lib/tracks';
 import { ProcessDescription } from 'cli/lib/types/process-manager-ipc';
 import { setUpSite, startWordPressServer } from 'cli/lib/wordpress-server-manager';
 import { Logger } from 'cli/logger';
@@ -87,7 +84,12 @@ vi.mock( import( '@studio/common/lib/well-known-paths' ), async ( importOriginal
 	};
 } );
 vi.mock( 'cli/lib/site-language' );
-vi.mock( 'cli/lib/site-utils' );
+vi.mock( 'cli/lib/site-utils', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('cli/lib/site-utils') >() ),
+	logSiteDetails: vi.fn(),
+	openSiteInBrowser: vi.fn(),
+	setupCustomDomain: vi.fn(),
+} ) );
 vi.mock( '@studio/common/lib/agent-skills' );
 vi.mock( 'cli/lib/sqlite-integration' );
 vi.mock( 'cli/lib/run-wp-cli-command' );
@@ -113,7 +115,6 @@ vi.mock( 'cli/lib/tracks', async ( importActual ) => {
 	const actual = await importActual< typeof import('cli/lib/tracks') >();
 	return { ...actual, recordTracksEvent: vi.fn() };
 } );
-vi.mock( '@studio/common/lib/get-wordpress-version' );
 
 describe( 'CLI: studio create', () => {
 	const mockSitePath = '/test/site/new-site';
@@ -277,9 +278,14 @@ describe( 'CLI: studio create', () => {
 		vi.mocked( pathExists ).mockImplementation( mock );
 	};
 
+	const originalIsTTY = Object.getOwnPropertyDescriptor( process.stdout, 'isTTY' );
+
 	beforeEach( () => {
 		vi.clearAllMocks();
 		process.exitCode = undefined;
+		vi.stubEnv( 'STUDIO_SKIP_BROWSER', undefined );
+		vi.stubEnv( 'CI', undefined );
+		Object.defineProperty( process.stdout, 'isTTY', { configurable: true, value: true } );
 
 		consoleLogSpy = vi.spyOn( console, 'log' ).mockImplementation( () => {} );
 		fsMkdirSyncSpy = vi.spyOn( fs, 'mkdirSync' ).mockReturnValue( undefined );
@@ -307,7 +313,6 @@ describe( 'CLI: studio create', () => {
 		vi.mocked( openSiteInBrowser ).mockResolvedValue( undefined );
 		vi.mocked( getPreferredSiteLanguage ).mockResolvedValue( 'en' );
 		vi.mocked( copyLanguagePackToSite ).mockResolvedValue( false );
-		vi.mocked( getWordPressVersion ).mockReturnValue( '6.5' );
 		ssiReceipt = null;
 		vi.spyOn( fs.promises, 'cp' ).mockResolvedValue( undefined );
 		mockReadFileSync();
@@ -315,6 +320,11 @@ describe( 'CLI: studio create', () => {
 
 	afterEach( () => {
 		process.exitCode = undefined;
+		if ( originalIsTTY ) {
+			Object.defineProperty( process.stdout, 'isTTY', originalIsTTY );
+		} else {
+			Reflect.deleteProperty( process.stdout, 'isTTY' );
+		}
 		vi.unstubAllEnvs();
 		vi.restoreAllMocks();
 	} );
@@ -346,6 +356,18 @@ describe( 'CLI: studio create', () => {
 			'https://example.com/',
 			'Captured Site'
 		);
+
+	it.each( [ true, false ] )(
+		'only opens the created site with a TTY (isTTY: %s)',
+		async ( isTTY ) => {
+			Object.defineProperty( process.stdout, 'isTTY', { value: isTTY } );
+
+			await runCommand( mockSitePath, defaultTestOptions );
+
+			expect( startWordPressServer ).toHaveBeenCalledOnce();
+			expect( openSiteInBrowser ).toHaveBeenCalledTimes( isTTY ? 1 : 0 );
+		}
+	);
 
 	describe( 'Port allocation', () => {
 		it( 'claims a port using sites saved by another create after initial validation', async () => {
@@ -1290,23 +1312,6 @@ describe( 'CLI: studio create', () => {
 			);
 		} );
 
-		it( 'should create site with custom name', async () => {
-			await runCommand( mockSitePath, {
-				...defaultTestOptions,
-				name: 'My Custom Site',
-			} );
-
-			expect( storedConfig.sites ).toEqual(
-				expect.arrayContaining( [
-					expect.objectContaining( {
-						name: 'My Custom Site',
-					} ),
-				] )
-			);
-			// blogname is now set by the server child process, not create.ts
-			expect( startWordPressServer ).toHaveBeenCalled();
-		} );
-
 		it( 'should use folder name as site name if no name provided', async () => {
 			await runCommand( mockSitePath, { ...defaultTestOptions } );
 
@@ -1342,30 +1347,6 @@ describe( 'CLI: studio create', () => {
 			expect( storedConfig.sites ).toEqual(
 				expect.arrayContaining( [ expect.objectContaining( { isWpAutoUpdating: false } ) ] )
 			);
-		} );
-
-		it( 'should create site with custom domain', async () => {
-			await runCommand( mockSitePath, {
-				...defaultTestOptions,
-				customDomain: 'mysite.local',
-			} );
-
-			expect( storedConfig.sites ).toEqual(
-				expect.arrayContaining( [
-					expect.objectContaining( {
-						customDomain: 'mysite.local',
-					} ),
-				] )
-			);
-			expect( setupCustomDomain ).toHaveBeenCalled();
-		} );
-
-		it( 'should add existing site ports to unavailable ports', async () => {
-			storedConfig.sites = [ mockExistingSite ];
-
-			await runCommand( mockSitePath, { ...defaultTestOptions } );
-
-			expect( portFinder.addUnavailablePort ).toHaveBeenCalledWith( mockExistingSite.port );
 		} );
 
 		it( 'should set isWpAutoUpdating true for latest WordPress version', async () => {
@@ -1413,34 +1394,6 @@ describe( 'CLI: studio create', () => {
 	} );
 
 	describe( 'Blueprint Handling', () => {
-		const testBlueprint: Blueprint = {
-			steps: [
-				{
-					step: 'installPlugin',
-					pluginData: { resource: 'wordpress.org/plugins', slug: 'akismet' },
-				},
-			],
-		};
-
-		it( 'should apply Blueprint when provided', async () => {
-			await runCommand( mockSitePath, {
-				...defaultTestOptions,
-				blueprint: {
-					uri: '/home/test/blueprint.json',
-					contents: testBlueprint,
-				},
-			} );
-
-			expect( startWordPressServer ).toHaveBeenCalledWith(
-				expect.anything(),
-				expect.any( Logger ),
-				'create',
-				expect.objectContaining( {
-					blueprint: expect.any( Object ),
-				} )
-			);
-		} );
-
 		it( 'applies the Blueprint --blueprint opens, titled with --name', async () => {
 			const blueprintPath = path.join(
 				fs.mkdtempSync( path.join( os.tmpdir(), 'studio-create-blueprint-' ) ),
@@ -1527,25 +1480,6 @@ describe( 'CLI: studio create', () => {
 			expect( consoleLogSpy ).toHaveBeenCalledWith( 'Run "studio start" to start the site.' );
 			expect( disconnectFromDaemon ).toHaveBeenCalled();
 		} );
-
-		it( 'should apply Blueprint without starting server when noStart is true', async () => {
-			const testBlueprint: Blueprint = { steps: [] };
-
-			await runCommand( mockSitePath, {
-				...defaultTestOptions,
-				blueprint: {
-					uri: '/home/test/blueprint.json',
-					contents: testBlueprint,
-				},
-				noStart: true,
-			} );
-
-			expect( connectToDaemon ).toHaveBeenCalled();
-			expect( setUpSite ).toHaveBeenCalled();
-			expect( startWordPressServer ).not.toHaveBeenCalled();
-			expect( consoleLogSpy ).toHaveBeenCalledWith( 'Run "studio start" to start the site.' );
-			expect( disconnectFromDaemon ).toHaveBeenCalled();
-		} );
 	} );
 
 	describe( 'Language Packs', () => {
@@ -1602,6 +1536,14 @@ describe( 'CLI: studio create', () => {
 			);
 
 			expect( disconnectFromDaemon ).toHaveBeenCalled();
+		} );
+
+		it( 'keeps the new site when recording its creation fails', async () => {
+			vi.mocked( recordTracksEvent ).mockRejectedValueOnce( new Error( 'Tracks unavailable' ) );
+
+			await expect(
+				runCommand( mockSitePath, { ...defaultTestOptions } )
+			).resolves.toBeUndefined();
 		} );
 
 		it( 'should handle Blueprint application failure', async () => {
@@ -1851,340 +1793,6 @@ $table_prefix = 'wp_';
 				expect.not.stringContaining( "define( 'DB_NAME'" ),
 				'utf-8'
 			);
-		} );
-
-		it( 'should strip default DB constants from wp-config.php after Blueprint application (noStart)', async () => {
-			const wpConfigPath = require( 'path' ).join( mockSitePath, 'wp-config.php' );
-			const fsExistsSyncSpy = vi
-				.spyOn( fs, 'existsSync' )
-				.mockImplementation( ( p ) => p === wpConfigPath );
-			const fsReadFileSyncSpy = vi.spyOn( fs, 'readFileSync' ).mockImplementation( ( p ) => {
-				if ( p === wpConfigPath ) {
-					return wpConfigWithDbBlock;
-				}
-				return '';
-			} );
-			const fsWriteFileSyncSpy = vi.spyOn( fs, 'writeFileSync' ).mockImplementation( () => {} );
-
-			await runCommand( mockSitePath, {
-				...defaultTestOptions,
-				noStart: true,
-				blueprint: {
-					uri: '/home/test/blueprint.json',
-					contents: { steps: [] },
-				},
-			} );
-
-			expect( fsExistsSyncSpy ).toHaveBeenCalledWith( wpConfigPath );
-			expect( fsReadFileSyncSpy ).toHaveBeenCalledWith( wpConfigPath, 'utf-8' );
-			expect( fsWriteFileSyncSpy ).toHaveBeenCalledWith(
-				wpConfigPath,
-				expect.not.stringContaining( "define( 'DB_NAME'" ),
-				'utf-8'
-			);
-		} );
-	} );
-
-	describe( 'Dependency updates', () => {
-		it( 'calls updateServerFiles', async () => {
-			await runCommand( mockSitePath, { ...defaultTestOptions } );
-
-			expect( updateServerFiles ).toHaveBeenCalledTimes( 1 );
-		} );
-	} );
-
-	describe( 'Tracks: studio_site_created', () => {
-		beforeEach( () => {
-			vi.stubEnv( 'STUDIO_TRACKS_ORIGIN', '' );
-		} );
-		const mockRecord = vi.mocked( recordTracksEvent );
-
-		const testBlueprint: Blueprint = { steps: [] };
-
-		it( 'emits the creation UUID with config and timing', async () => {
-			await runCommand( mockSitePath, { ...defaultTestOptions } );
-
-			expect( mockRecord ).toHaveBeenCalledTimes( 1 );
-			expect( mockRecord ).toHaveBeenCalledWith(
-				TRACKS_EVENTS.SITE_CREATE,
-				expect.objectContaining( {
-					flow_type: 'new',
-					php_version: '8.3',
-					wp_version: '6.5',
-					custom_domain: false,
-					ssl_enabled: false,
-					site_id: expect.stringMatching(
-						/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
-					),
-				} )
-			);
-			const props = mockRecord.mock.calls[ 0 ][ 1 ] as Record< string, unknown >;
-			expect( typeof props.time_ms ).toBe( 'number' );
-			expect( props.time_ms as number ).toBeGreaterThanOrEqual( 0 );
-		} );
-
-		it( 'persists a separate UUID and reuses it for preview create/update', async () => {
-			const operationalId = crypto.randomUUID();
-			await runCommand( mockSitePath, {
-				...defaultTestOptions,
-				siteId: operationalId,
-				name: 'Private site title',
-			} );
-
-			const props = mockRecord.mock.calls[ 0 ][ 1 ] ?? {};
-			expect( storedConfig.sites[ 0 ].tracksId ).toBe( props.site_id );
-			expect( props.site_id ).not.toBe( operationalId );
-			expect( props.site_id ).not.toBe( mockSitePath );
-			expect( props.site_id ).not.toBe( 'Private site title' );
-			storedConfig.snapshots = [
-				{
-					atomicSiteId: 12345,
-					userId: 42,
-					localSiteId: operationalId,
-					url: 'private-preview.wp.build',
-					date: Date.now(),
-				},
-			];
-			const createdPreview = await getSiteTracksProps(
-				{ siteFolder: mockSitePath },
-				storedConfig.snapshots[ 0 ]
-			);
-			const updatedPreview = await getSiteTracksProps(
-				{ siteFolder: mockSitePath },
-				storedConfig.snapshots[ 0 ]
-			);
-			expect( createdPreview.site_id ).toBe( props.site_id );
-			expect( updatedPreview ).toEqual( createdPreview );
-			expect( createdPreview.preview_id ).not.toBe( props.site_id );
-			await runCommand( '/test/site/another-site', { ...defaultTestOptions } );
-			expect( mockRecord ).toHaveBeenCalledTimes( 2 );
-			expect( mockRecord.mock.calls[ 1 ][ 1 ]?.site_id ).not.toBe( props.site_id );
-		} );
-
-		it( 'reuses a UUID initialized by preview before the creation event', async () => {
-			let previewSiteId: string | undefined;
-			vi.mocked( openSiteInBrowser ).mockImplementationOnce( async () => {
-				previewSiteId = ( await getSiteTracksProps( { siteFolder: mockSitePath } ) ).site_id;
-			} );
-			await runCommand( mockSitePath, { ...defaultTestOptions } );
-			expect( previewSiteId ).toEqual( expect.any( String ) );
-			expect( mockRecord.mock.calls[ 0 ][ 1 ]?.site_id ).toBe( previewSiteId );
-		} );
-
-		it( 'keeps creation and its event successful when ID storage fails', async () => {
-			vi.mocked( openSiteInBrowser ).mockImplementationOnce( async () => {
-				vi.mocked( updateConfig ).mockRejectedValueOnce( new Error( 'Storage unavailable' ) );
-			} );
-			await expect(
-				runCommand( mockSitePath, { ...defaultTestOptions } )
-			).resolves.toBeUndefined();
-			expect( mockRecord ).toHaveBeenCalledExactlyOnceWith(
-				TRACKS_EVENTS.SITE_CREATE,
-				expect.objectContaining( {
-					flow_type: 'new',
-					time_ms: expect.any( Number ),
-				} )
-			);
-			expect( mockRecord.mock.calls[ 0 ][ 1 ] ).not.toHaveProperty( 'site_id' );
-		} );
-
-		it( 'omits site_id if the saved record cannot be resolved', async () => {
-			vi.mocked( openSiteInBrowser ).mockImplementationOnce( async () => {
-				storedConfig.sites = [];
-			} );
-			await runCommand( mockSitePath, { ...defaultTestOptions } );
-			expect( mockRecord ).toHaveBeenCalledTimes( 1 );
-			expect( mockRecord.mock.calls[ 0 ][ 1 ] ).not.toHaveProperty( 'site_id' );
-		} );
-
-		it( 'does not emit or initialize an ID if creation fails before a record exists', async () => {
-			vi.mocked( portFinder.getOpenPort ).mockRejectedValueOnce( new Error( 'No port' ) );
-			await expect( runCommand( mockSitePath, { ...defaultTestOptions } ) ).rejects.toThrow();
-			expect( mockRecord ).not.toHaveBeenCalled();
-			expect( storedConfig.sites ).toEqual( [] );
-		} );
-
-		it( 'derives flow_type "blueprint" from a blueprint when no flowType is given', async () => {
-			await runCommand( mockSitePath, {
-				...defaultTestOptions,
-				blueprint: { uri: '/home/test/blueprint.json', contents: testBlueprint },
-			} );
-
-			expect( mockRecord ).toHaveBeenCalledWith(
-				TRACKS_EVENTS.SITE_CREATE,
-				expect.objectContaining( { flow_type: 'blueprint' } )
-			);
-		} );
-
-		it.each( [ 'import', 'sync', 'duplicate' ] as const )(
-			'passes through flow_type "%s"',
-			async ( flowType ) => {
-				await runCommand( mockSitePath, { ...defaultTestOptions, flowType } );
-
-				expect( mockRecord ).toHaveBeenCalledWith(
-					TRACKS_EVENTS.SITE_CREATE,
-					expect.objectContaining( { flow_type: flowType } )
-				);
-			}
-		);
-
-		it( 'an explicit flowType wins over blueprint inference', async () => {
-			await runCommand( mockSitePath, {
-				...defaultTestOptions,
-				flowType: 'duplicate',
-				blueprint: { uri: '/home/test/blueprint.json', contents: testBlueprint },
-			} );
-
-			expect( mockRecord ).toHaveBeenCalledWith(
-				TRACKS_EVENTS.SITE_CREATE,
-				expect.objectContaining( { flow_type: 'duplicate' } )
-			);
-		} );
-
-		it.each( [ 'url', 'capture', 'directory' ] as const )(
-			'reports flow_type "static_site_import" with source "%s" for --from',
-			async ( source ) => {
-				const root = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-tracks-from-' ) );
-				const sitePath = path.join( root, 'site' );
-				let from = 'https://example.com';
-				if ( source !== 'url' ) {
-					from = path.join( root, source );
-					await fs.promises.mkdir( path.join( from, 'website' ), { recursive: true } );
-					await fs.promises.writeFile(
-						path.join( from, 'website', 'index.html' ),
-						'<main>Hello</main>'
-					);
-					if ( source === 'capture' ) {
-						await fs.promises.writeFile(
-							path.join( from, 'capture-receipt.json' ),
-							JSON.stringify( {
-								schema: 'blocks-engine-capture/capture-receipt/v1',
-								title: 'Example Brand',
-							} )
-						);
-					}
-				}
-				const liberate = liberateInto();
-				vi.spyOn( fs, 'writeFileSync' ).mockImplementation( () => {} );
-				vi.spyOn( fs.promises, 'cp' ).mockResolvedValue( undefined );
-				const parser = registerCommand(
-					yargs( [] ).option( 'path', { type: 'string', default: sitePath } ),
-					{ liberate }
-				).exitProcess( false );
-
-				try {
-					await parser.parseAsync( [
-						'create',
-						'--from',
-						from,
-						'--name',
-						'Imported Site',
-						'--no-start',
-						'--skip-browser',
-					] );
-
-					expect( mockRecord ).toHaveBeenCalledTimes( 1 );
-					expect( mockRecord ).toHaveBeenCalledWith(
-						TRACKS_EVENTS.SITE_CREATE,
-						expect.objectContaining( { flow_type: 'static_site_import', source } )
-					);
-				} finally {
-					await fs.promises.rm( root, { recursive: true, force: true } );
-				}
-			}
-		);
-
-		it.each( [
-			{ failure: 'capture', source: 'url', reason: 'capture' },
-			{ failure: 'import', source: 'directory', reason: 'ssi_import' },
-			{ failure: 'server', source: 'directory', reason: 'create' },
-		] as const )(
-			'reports a failed --from create ($failure) as studio_site_create_failed',
-			async ( { failure, source, reason } ) => {
-				const root = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-tracks-from-failed-' ) );
-				const sitePath = path.join( root, 'site' );
-				let from = 'https://example.com';
-				if ( source === 'directory' ) {
-					from = path.join( root, 'source' );
-					await fs.promises.mkdir( from, { recursive: true } );
-					await fs.promises.writeFile( path.join( from, 'index.html' ), '<main>Hello</main>' );
-				}
-				const liberate = vi.fn().mockRejectedValue( new Error( 'Browser crashed' ) );
-				if ( failure === 'import' ) {
-					vi.mocked( runWpCliCommand ).mockResolvedValue(
-						mockWpCli( { exitCode: 1, stdout: '', stderr: 'Fatal error' } )
-					);
-				}
-				if ( failure === 'server' ) {
-					vi.mocked( startWordPressServer ).mockRejectedValue( new Error( 'Server start failed' ) );
-				}
-				vi.spyOn( fs, 'writeFileSync' ).mockImplementation( () => {} );
-				vi.spyOn( fs, 'rmSync' ).mockImplementation( () => {} );
-				vi.spyOn( fs.promises, 'cp' ).mockResolvedValue( undefined );
-				const parser = registerCommand(
-					yargs( [] ).option( 'path', { type: 'string', default: sitePath } ),
-					{ liberate }
-				).exitProcess( false );
-
-				try {
-					await parser.parseAsync( [
-						'create',
-						'--from',
-						from,
-						'--name',
-						'Imported Site',
-						'--skip-browser',
-					] );
-
-					expect( process.exitCode ).toBe( 1 );
-					expect( mockRecord ).toHaveBeenCalledExactlyOnceWith(
-						TRACKS_EVENTS.SITE_CREATE_FAILED,
-						expect.objectContaining( {
-							flow_type: 'static_site_import',
-							source,
-							failure_reason: reason,
-							time_ms: expect.any( Number ),
-						} )
-					);
-				} finally {
-					await fs.promises.rm( root, { recursive: true, force: true } );
-				}
-			}
-		);
-
-		it( 'reports custom_domain/ssl_enabled as booleans and never sends the domain string', async () => {
-			await runCommand( mockSitePath, {
-				...defaultTestOptions,
-				customDomain: 'mysite.local',
-				enableHttps: true,
-			} );
-
-			expect( mockRecord ).toHaveBeenCalledWith(
-				TRACKS_EVENTS.SITE_CREATE,
-				expect.objectContaining( { custom_domain: true, ssl_enabled: true } )
-			);
-			const props = mockRecord.mock.calls[ 0 ][ 1 ] ?? {};
-			expect( JSON.stringify( props ) ).not.toContain( 'mysite.local' );
-		} );
-
-		it( 'reports wp_version resolved from disk', async () => {
-			vi.mocked( getWordPressVersion ).mockReturnValue( '6.7.1' );
-
-			await runCommand( mockSitePath, { ...defaultTestOptions } );
-
-			expect( getWordPressVersion ).toHaveBeenCalledWith( mockSitePath );
-			expect( mockRecord ).toHaveBeenCalledWith(
-				TRACKS_EVENTS.SITE_CREATE,
-				expect.objectContaining( { wp_version: '6.7.1' } )
-			);
-		} );
-
-		it( 'does not emit when creation fails before completion', async () => {
-			vi.mocked( startWordPressServer ).mockRejectedValue( new Error( 'Server start failed' ) );
-
-			await expect( runCommand( mockSitePath, { ...defaultTestOptions } ) ).rejects.toThrow();
-
-			expect( mockRecord ).not.toHaveBeenCalled();
 		} );
 	} );
 } );

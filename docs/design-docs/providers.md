@@ -25,19 +25,19 @@ It describes the architecture and the rules, not the exact APIs, which are expec
 
 ## Providers
 
-| Provider                                     | Account                        | AI                                   | Sites      | Previews |
-| -------------------------------------------- | ------------------------------ | ------------------------------------ | ---------- | -------- |
-| WordPress.com (`wpcom`)                      | WordPress Studio sign-in       | `fast`, `balanced`, `strong`; images | push, pull | yes      |
-| Anthropic (`anthropic`)                      | API key, or subscription token | Claude models                        | —          | —        |
-| OpenAI (`openai`)                            | ChatGPT plan, or API key       | GPT models; images with an API key   | —          | —        |
-| Google Gemini (`gemini`)                     | API key                        | Gemini models; images                | —          | —        |
-| GitHub Copilot (`github-copilot`)            | Copilot plan, device sign-in   | Claude, GPT and Gemini models        | —          | —        |
-| Meta (`meta`)                                | API key                        | Muse models; images                  | —          | —        |
-| xAI (`xai`)                                  | Grok plan or API key           | Grok models; images                  | —          | —        |
-| OpenRouter (`openrouter`)                    | Sign-in or API key             | Models from many labs                | —          | —        |
-| Local LLM (`local-llm`)                      | Server address, optional key   | The models the server lists          | —          | —        |
-| Spacefast (`spacefast`)                      | Device sign-in                 | —                                    | publish    | —        |
-| SSH (`ssh`)                                  | None: the user's SSH setup     | —                                    | push, pull | —        |
+| Provider                          | Account                        | AI                                   | Sites      | Previews |
+| --------------------------------- | ------------------------------ | ------------------------------------ | ---------- | -------- |
+| WordPress.com (`wpcom`)           | WordPress Studio sign-in       | `fast`, `balanced`, `strong`; images | push, pull | yes      |
+| Anthropic (`anthropic`)           | API key, or subscription token | Claude models                        | —          | —        |
+| OpenAI (`openai`)                 | ChatGPT plan, or API key       | GPT models; images with an API key   | —          | —        |
+| Google Gemini (`gemini`)          | API key                        | Gemini models; images                | —          | —        |
+| GitHub Copilot (`github-copilot`) | Copilot plan, device sign-in   | Claude, GPT and Gemini models        | —          | —        |
+| Meta (`meta`)                     | API key                        | Muse models; images                  | —          | —        |
+| xAI (`xai`)                       | Grok plan or API key           | Grok models; images                  | —          | —        |
+| OpenRouter (`openrouter`)         | Sign-in or API key             | Models from many labs                | —          | —        |
+| Local LLM (`local-llm`)           | Server address, optional key   | The models the server lists          | —          | —        |
+| Spacefast (`spacefast`)           | Device sign-in                 | —                                    | publish    | —        |
+| SSH (`ssh`)                       | None: the user's SSH setup     | —                                    | push, pull | —        |
 
 The WordPress.com tiers are capability aliases. The proxy's `studio-agent` lane resolves each one to an upstream model server-side, so the mapping can change without a release.
 
@@ -51,7 +51,7 @@ The WordPress.com provider owns how sign-in works: the authorization URL, turnin
 - The user menu in the apps shows the signed-in WordPress.com user, and signing in and out from it is WordPress Studio sign-in.
 - Anything else that needs the signed-in user, such as Tracks identity, gets it the same way.
 
-Receiving the OAuth redirect stays with the shells, because it differs per runtime ([Auth across surfaces](./studio-apps-and-surfaces.md#auth-across-surfaces)): a deep link in the Desktop app, a callback page in `studio ui`, and a token the user pastes in the CLI. Each hands what came back to the provider.
+Receiving the OAuth redirect stays with the shells, because it differs per runtime ([Auth across surfaces](./studio-apps-and-surfaces.md#auth-across-surfaces)): a deep link in the Desktop app and a callback page in `studio ui` and in the CLI. Each hands what came back to the provider.
 
 As a provider, WordPress.com's account is connected exactly when the user is signed in to WordPress Studio. No other provider connects that way.
 
@@ -128,9 +128,9 @@ A connection may say its context window is exactly the one the model runs with, 
 - Each provider has a default model; WordPress.com picks a stronger one when the account has paid AI credits left. Switching provider keeps the conversation's model when the new provider serves it too, and falls back to its default otherwise.
 - The UI gates paid tiers using the WordPress.com quota. The proxy enforces access.
 
-### On another machine
+### Away from the user's computer
 
-Studio Cloud runs WordPress Studio on a machine away from the user's computer, so its settings offer only the connect methods that work from there. A `loopback` sign-in would return to a port on that machine, not the user's, so the settings leave it out, along with `device` sign-ins, and with them the ChatGPT plan and GitHub Copilot. A method marked as one only a host on the user's computer can run is left out too: the Local LLM connector checks a server on the user's computer or network.
+Where WordPress Studio doesn't run on the user's computer (a host without the `loopbackSignIn` capability), its settings offer only the connect methods that work from there. A `loopback` sign-in returns to a port on the user's computer, which such a host can't listen on, so the settings leave it out, along with `device` sign-ins, and with them the ChatGPT plan and GitHub Copilot. A method marked as one only a host on the user's computer can run is left out too: the Local LLM connector checks a server on the user's computer or network.
 
 ### Images
 
@@ -154,7 +154,7 @@ The Local LLM connector is `local-llm`, with no stored alias: builds that don't 
 - `studio push` and `studio pull` stay the commands. `studio push --remote-site spacefast[:<space>]` publishes to Spacefast, and bare WordPress.com site ids and URLs keep working. The Share and Publish panel uses the same provider descriptors and remote-site connections.
 - A provider declares whether it supports selective sync.
 - A provider whose sites the agent works on directly says which (`sites.live`), and the sidebar lists them under Remote sites, where a chat works on one without a local copy. See `live-mode.md`.
-- A provider without an account, such as SSH, has nothing to connect and counts as connected. Its sites aren't listed from an account: the user connects one by describing it in the provider's site form (`sites.connect`), which the provider checks by reaching the site. On pull, such a provider sends the site itself as an archive (`pullArchive`), which the CLI imports like a downloaded backup. A provider whose site form is `hostOnly` is left out where WordPress Studio runs elsewhere, as Studio Cloud does. See `ssh-sites.md`.
+- A provider without an account, such as SSH, has nothing to connect and counts as connected. Its sites aren't listed from an account: the user connects one by describing it in the provider's site form (`sites.connect`), which the provider checks by reaching the site. On pull, such a provider sends the site itself as an archive (`pullArchive`), which the CLI imports like a downloaded backup. A provider whose site form is `hostOnly` is left out where WordPress Studio doesn't run on the user's computer. See `ssh-sites.md`.
 
 ### Share and Publish panel
 
@@ -174,6 +174,14 @@ The destination picker groups connected sites and previews by provider. Removing
 - WordPress Studio owns which local site each preview was made from and which connected site it shows changes to. Previews made on Jurassic Ninja by older builds are left to expire: updating one makes a new WordPress.com preview, and deleting one only drops it from the list.
 - Each transfer records its comparison version on the local site’s connection to that remote ID. A bought preview keeps the same connection. A partial transfer clears the comparison version.
 - `studio preview` stays the command family. WordPress.com is the only provider that offers previews, and the commands use it; naming the provider comes with a second one _(planned)_.
+
+## Domains
+
+- A provider whose sites can have domains offers `sites.domains`: finding the site `--remote-site` names, searching and checking domains, listing a site's or the account's domains, the primary domain, and a domain's DNS records and nameservers.
+- Getting a domain puts it in the site's cart, next to what the cart already holds, and ends at the provider's checkout, which the user completes in a browser. Neither the provider nor the CLI pays.
+- Each domain in the cart says who sold it, recorded on WordPress.com's purchase event: `source` is `studio-cli`, `studio-code` or `studio-mcp`, and an agent adds its `ai_session_id`, so a sale joins to the chat behind it.
+- A site the provider doesn't host (`hostedElsewhere`, such as a Pressable site on WordPress.com) gets its domains on their own, outside any site's cart. The user points them at the host with DNS records or nameservers, since only the host knows the values.
+- `studio domain` is the command family. WordPress.com is the only provider that offers domains, and the commands use it.
 
 ## Surfaces
 

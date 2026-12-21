@@ -49,3 +49,35 @@ export function resolveBatchedAnswerForQuestion(
 	}
 	return answers[ batchPosition ];
 }
+
+const ANSWER_SEPARATOR = ' → ';
+
+// Indent continuation lines so they cannot be mistaken for the next question.
+export function formatQuestionAnswers(
+	answers: Array< { question: string; answer: string } >
+): string {
+	return answers
+		.map(
+			( { question, answer } ) =>
+				`${ question }${ ANSWER_SEPARATOR }${ answer.replace( /\n/g, '\n  ' ) }`
+		)
+		.join( '\n' );
+}
+
+export function parseQuestionAnswers(
+	text: string,
+	questions: string[]
+): Record< string, string > {
+	const answers: Record< string, string > = {};
+	for ( const line of text.split( /\n(?! {2})/ ) ) {
+		const question = questions.find( ( candidate ) =>
+			line.startsWith( candidate + ANSWER_SEPARATOR )
+		);
+		if ( question && ! ( question in answers ) ) {
+			answers[ question ] = line
+				.slice( question.length + ANSWER_SEPARATOR.length )
+				.replace( /\n {2}/g, '\n' );
+		}
+	}
+	return answers;
+}

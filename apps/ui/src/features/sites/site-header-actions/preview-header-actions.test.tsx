@@ -372,26 +372,6 @@ it( 'hides browser controls and Annotate on a stopped preview', async () => {
 	expect( connector.startSite ).not.toHaveBeenCalled();
 } );
 
-it.each( [ true, false ] )(
-	'keeps Annotate visible when host support is %s',
-	async ( annotatePreview ) => {
-		const connector = createFakeConnector(
-			{},
-			{ capabilities: { nativeFolderPicker: true, annotatePreview, studioLogs: true } }
-		);
-		await renderHeader( 'annotate-capability', connector, 1000 );
-		const annotate = screen.getByRole( 'button', { name: 'Annotate' } );
-		expect( annotate ).toBeVisible();
-		if ( ! annotatePreview ) {
-			expect( annotate ).toBeDisabled();
-			expect( annotate ).toHaveAttribute(
-				'aria-description',
-				'Site annotation is not available in the browser yet'
-			);
-		}
-	}
-);
-
 it( 'keeps the address focused when its container narrows', async () => {
 	const { resize } = await renderHeader( 'address-focus', createFakeConnector(), 1000 );
 	const input = screen.getByRole( 'textbox', { name: 'Address' } );

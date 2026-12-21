@@ -1,169 +1,219 @@
+import { formatQuestionAnswers } from '@studio/agent/protocol/sessions/question-answer';
 import { SKIPPED_QUESTION, STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
-import { useReducedMotion } from '@studio/ds/hooks';
-import { __, sprintf } from '@wordpress/i18n';
-import { memo, useEffect, useRef, useState } from 'react';
-import { AgentQuestion } from '@/features/chats/session-view/conversation/agent-question/agent-question';
-import { scrollElementIntoViewIfNeeded } from '@/features/chats/session-view/conversation/agent-question/scroll-into-view';
+import { __ } from '@wordpress/i18n';
+import { memo, useState } from 'react';
+import { createStoredMap } from '@/lib/stored-map';
+import { InlineMarkdown } from '@/features/chats/markdown';
 import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
+import { readQuestionAnswers, type AgentQuestionRenderItem } from '../transcript-items';
+import { AgentQuestion } from './agent-question';
+import { InlineQuestions } from './inline-questions';
 import styles from './style.module.css';
-import type { AgentQuestionRenderItem } from '@/features/chats/session-view/conversation/transcript-items';
 
-export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
+// A turn-ending question has no waiting run to hold its answers between visits.
+const replyProgress = createStoredMap< Record< string, string > | 'skipped' >(
+	'studio-ui-question-progress:'
+);
+
+function AnswerSummary( {
 	questions,
-	pendingQuestions,
-	pendingAnswers,
-	freeFormQuestion,
-	shownQuestion,
-	onShowQuestion,
-	onAnswer,
-	onChooseFreeForm,
+	answers,
 	joinedAbove,
 	joinedBelow,
 }: {
 	questions: AgentQuestionRenderItem[];
+	answers: Record< string, string >;
+} & Joined ) {
+	if ( ! questions.length ) return null;
+	return (
+		<div className={ styles.summary } { ...joinedAttributes( { joinedAbove, joinedBelow } ) }>
+			<dl>
+				{ questions.map( ( { key, question, entryId, answerEntryId } ) => {
+					const value = answers[ question ];
+					return (
+						<div key={ key } data-message-id={ entryId }>
+							<dt>
+								<InlineMarkdown>{ question }</InlineMarkdown>
+							</dt>
+							<dd data-message-id={ answerEntryId }>
+								{ ! value || value === SKIPPED_QUESTION ? __( 'Skipped' ) : value }
+							</dd>
+						</div>
+					);
+				} ) }
+			</dl>
+		</div>
+	);
+}
+
+export const AgentQuestionBatch = memo( function AgentQuestionBatch( {
+	sessionId,
+	requestId,
+	questions,
+	sending,
+	pendingQuestions,
+	pendingAnswers,
+	onAnswer,
+	onAnswerQuestions,
+	onReply,
+	onQuestionReply,
+	questionReplies,
+	joinedAbove,
+	joinedBelow,
+}: {
+	sessionId: string;
+	requestId?: string;
+	questions: AgentQuestionRenderItem[];
+	sending?: boolean;
 	pendingQuestions: Set< string >;
 	pendingAnswers: Record< string, string >;
-	freeFormQuestion: string | null;
-	shownQuestion: string | null;
-	onShowQuestion: ( question: string ) => void;
 	onAnswer: ( question: string, label: string ) => void;
-	onChooseFreeForm: ( question: string ) => void;
+	onAnswerQuestions?: ( updates: Record< string, string > ) => Promise< boolean >;
+	onReply?: ( entryId: string, text: string ) => void;
+	onQuestionReply?: (
+		entryId: string,
+		question: string,
+		answer: string,
+		action: 'draft' | 'send'
+	) => void;
+	questionReplies: ReadonlyMap< string, string >;
 } & Joined ) {
 	const [ drafts, setDrafts ] = useState< Record< string, string[] > >( {} );
-	const prefersReducedMotion = useReducedMotion();
-	const activeQuestionRef = useRef< HTMLFieldSetElement | null >( null );
-	const shouldFocusActiveQuestionRef = useRef( false );
-	const pickedLabel = ( question: AgentQuestionRenderItem ) =>
-		pendingAnswers[ question.question ] ?? question.pickedLabel;
-	const unanswered = questions
-		.map( ( question, index ) =>
-			pendingQuestions.has( question.question ) && ! pendingAnswers[ question.question ]
-				? index
-				: -1
-		)
-		.filter( ( index ) => index !== -1 );
-	const isActive = unanswered.length > 0;
-	const shownIndex = questions.findIndex( ( question ) => question.question === shownQuestion );
-	const activeIndex = isActive ? ( shownIndex === -1 ? unanswered[ 0 ] : shownIndex ) : -1;
+	const [ first ] = questions;
+	const batchEntryId = first.endsTurn ? first.entryId : undefined;
+	const progressKey = batchEntryId ? sessionId + ':' + batchEntryId : undefined;
+	const [ progress, setProgress ] = useState( () =>
+		progressKey ? replyProgress.get( progressKey ) : undefined
+	);
+	const [ submitted, setSubmitted ] = useState< Record< string, string > >();
+	const pendingReply = batchEntryId && questionReplies.get( batchEntryId );
+	const queued =
+		pendingReply && questions.length > 1
+			? readQuestionAnswers( questions, pendingReply )
+			: undefined;
+	// Once the reply reaches the queue or the transcript, edits and removals there win.
+	if ( submitted && ( pendingReply || first.answerEntryId ) ) setSubmitted( undefined );
+	const answers: Record< string, string > = {};
+	for ( const q of questions ) {
+		const value = batchEntryId
+			? queued?.[ q.question ] ??
+			  ( q.entryId ? questionReplies.get( q.entryId ) : undefined ) ??
+			  q.pickedLabel ??
+			  submitted?.[ q.question ] ??
+			  ( progress === 'skipped' ? SKIPPED_QUESTION : progress?.[ q.question ] )
+			: pendingAnswers[ q.question ] ?? q.pickedLabel;
+		if ( value ) answers[ q.question ] = value;
+	}
 
-	useEffect( () => {
-		if ( activeIndex === -1 ) {
-			shouldFocusActiveQuestionRef.current = false;
-			return;
-		}
-		const animationFrameId = window.requestAnimationFrame( () => {
-			const element = activeQuestionRef.current;
-			if ( element ) {
-				scrollElementIntoViewIfNeeded( element, prefersReducedMotion );
-				if ( shouldFocusActiveQuestionRef.current ) {
-					element.focus( { preventScroll: true } );
-					shouldFocusActiveQuestionRef.current = false;
+	const firstOpen = questions.findIndex( ( q ) =>
+		first.endsTurn
+			? ! answers[ q.question ]
+			: pendingQuestions.has( q.question ) && ! pendingAnswers[ q.question ]
+	);
+	const canReply = first.endsTurn && onQuestionReply && ! first.answeredInChat;
+	if ( canReply && ! batchEntryId ) return null;
+
+	if ( firstOpen !== -1 && ( ! first.endsTurn || canReply ) ) {
+		const submit = ( values: Record< string, string > ) => {
+			if ( batchEntryId && progressKey && onQuestionReply ) {
+				const picked = questions.flatMap( ( { question } ) =>
+					values[ question ] === SKIPPED_QUESTION
+						? []
+						: [ { question, answer: values[ question ] } ]
+				);
+				if ( picked.length === 0 ) {
+					replyProgress.set( progressKey, 'skipped' );
+					setProgress( 'skipped' );
+					return;
 				}
+				const message = questions.length > 1 ? formatQuestionAnswers( picked ) : picked[ 0 ].answer;
+				setSubmitted( values );
+				onQuestionReply( batchEntryId, first.question, message, 'send' );
+				return;
 			}
-		} );
-		return () => window.cancelAnimationFrame( animationFrameId );
-	}, [ activeIndex, prefersReducedMotion ] );
-
-	if ( ! isActive ) {
+			if ( onAnswerQuestions ) return onAnswerQuestions( values );
+			for ( const [ question, answer ] of Object.entries( values ) ) onAnswer( question, answer );
+		};
+		const id = requestId ?? first.entryId;
 		return (
-			<div
-				className={ styles.questionBatch }
-				{ ...joinedAttributes( { joinedAbove, joinedBelow } ) }
-			>
-				{ questions.map( ( question, index ) => (
-					<AgentQuestion
-						key={ question.key }
-						question={ question.question }
-						options={ question.options }
-						multiSelect={ question.multiSelect }
-						isInteractive={ false }
-						pickedLabel={ pickedLabel( question ) }
-						onChooseFreeForm={ () => onChooseFreeForm( question.question ) }
-						joinedAbove={ joinedAbove || index > 0 }
-						joinedBelow={ joinedBelow || index < questions.length - 1 }
-					/>
-				) ) }
-			</div>
+			<InlineQuestions
+				questions={ questions }
+				initialPage={ firstOpen }
+				answers={ answers }
+				draftKey={ id ? sessionId + ':' + id : undefined }
+				sending={ sending }
+				onSubmit={ submit }
+				joinedAbove={ joinedAbove }
+				joinedBelow={ joinedBelow }
+			/>
 		);
 	}
 
-	const question = questions[ activeIndex ];
-	const saved = pickedLabel( question );
-	const selection =
-		drafts[ question.key ] ??
-		( ! saved || saved === SKIPPED_QUESTION || saved === STOPPED_WITHOUT_ANSWER
-			? []
-			: question.multiSelect
-			? saved.split( ', ' )
-			: [ saved ] );
-	const isLastQuestion = activeIndex === questions.length - 1;
-	const goToPage = ( index: number ) => {
-		shouldFocusActiveQuestionRef.current = true;
-		onShowQuestion( questions[ index ].question );
-	};
-	const submit = ( answer: string ) => {
-		setDrafts( ( previous ) => {
-			const next = { ...previous };
-			delete next[ question.key ];
-			return next;
-		} );
-		onAnswer( question.question, answer );
-		if ( ! isLastQuestion ) goToPage( activeIndex + 1 );
-	};
-
-	const activeQuestion = (
-		<AgentQuestion
-			key={ question.key }
-			ref={ activeQuestionRef }
-			tabIndex={ -1 }
-			question={ question.question }
-			options={ question.options }
-			multiSelect={ question.multiSelect }
-			isInteractive
-			pickedLabel={ saved }
-			selectedLabels={ selection }
-			onSelectionChange={ ( labels ) => {
-				if ( ! question.multiSelect && labels.length ) {
-					submit( labels[ 0 ] );
-				} else {
-					setDrafts( ( previous ) => ( { ...previous, [ question.key ]: labels } ) );
-				}
-			} }
-			freeFormActive={ freeFormQuestion === question.question }
-			onChooseFreeForm={ () => onChooseFreeForm( question.question ) }
-			onAnswer={ () => submit( selection.length ? selection.join( ', ' ) : SKIPPED_QUESTION ) }
-			onSkip={ () => submit( SKIPPED_QUESTION ) }
-			onBack={ activeIndex > 0 ? () => goToPage( activeIndex - 1 ) : undefined }
-			submitLabel={ isLastQuestion ? __( 'Done' ) : __( 'Next' ) }
-			pager={
-				questions.length > 1 ? (
-					<div
-						className={ styles.questionPager }
-						role="img"
-						aria-label={ sprintf(
-							__( 'Question %1$d of %2$d' ),
-							activeIndex + 1,
-							questions.length
-						) }
-					>
-						{ questions.map( ( item, index ) => (
-							<span
-								key={ item.key }
-								className={ styles.questionDot }
-								data-current={ index === activeIndex || undefined }
-								aria-hidden="true"
-							/>
-						) ) }
-					</div>
-				) : null
-			}
-			joinedAbove={ joinedAbove }
-			joinedBelow={ joinedBelow }
-		/>
-	);
+	if (
+		( batchEntryId && first.answeredInChat && Object.keys( answers ).length > 0 ) ||
+		questions.every(
+			( q ) => answers[ q.question ] && answers[ q.question ] !== STOPPED_WITHOUT_ANSWER
+		)
+	) {
+		return (
+			<AnswerSummary
+				questions={ questions }
+				answers={ answers }
+				joinedAbove={ joinedAbove }
+				joinedBelow={ joinedBelow }
+			/>
+		);
+	}
 	return (
 		<div className={ styles.questionBatch } { ...joinedAttributes( { joinedAbove, joinedBelow } ) }>
-			{ activeQuestion }
+			{ questions.map( ( question, index ) => {
+				const { entryId } = question;
+				const saved = answers[ question.question ];
+				const unanswered =
+					! saved || saved === SKIPPED_QUESTION || saved === STOPPED_WITHOUT_ANSWER;
+				const reply =
+					entryId && ! question.answeredInChat ? questionReplies.get( entryId ) : undefined;
+				const showOptions =
+					!! onQuestionReply &&
+					unanswered &&
+					!! question.options.length &&
+					! question.answeredInChat;
+				const isInteractive = !! entryId && showOptions && ! reply;
+				const selection = drafts[ question.key ];
+
+				return (
+					<AgentQuestion
+						key={ question.key }
+						entryId={ entryId }
+						question={ question.question }
+						options={ question.options }
+						multiSelect={ question.multiSelect }
+						isInteractive={ isInteractive }
+						showUnansweredOptions={ showOptions }
+						answeredInChat={ question.answeredInChat }
+						pickedLabel={ unanswered ? reply ?? saved : saved }
+						selectedLabels={ selection }
+						onSelectionChange={ ( labels ) => {
+							if ( question.multiSelect ) {
+								setDrafts( ( previous ) => ( { ...previous, [ question.key ]: labels } ) );
+							}
+							if ( entryId && isInteractive ) {
+								onQuestionReply?.(
+									entryId,
+									question.question,
+									labels.join( ', ' ),
+									question.multiSelect ? 'draft' : 'send'
+								);
+							}
+						} }
+						onChooseFreeForm={
+							entryId && onReply ? () => onReply( entryId, question.question ) : undefined
+						}
+						joinedAbove={ joinedAbove || index > 0 }
+						joinedBelow={ joinedBelow || index < questions.length - 1 }
+					/>
+				);
+			} ) }
 		</div>
 	);
 } );

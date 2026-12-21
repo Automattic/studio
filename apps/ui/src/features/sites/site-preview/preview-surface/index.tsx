@@ -3,9 +3,13 @@ import { isAppleOS } from '@wordpress/keycodes';
 import { clsx } from 'clsx';
 import { useEffect, useRef } from 'react';
 import { PanelLoadError } from '@/features/sites/panel-load-error';
-import { normalizeDocumentTitle } from '@/features/sites/site-preview/browser-state';
+import {
+	getPreviewWebUrl,
+	normalizeDocumentTitle,
+} from '@/features/sites/site-preview/browser-state';
 import { forwardCommandPaletteShortcut } from '@/lib/keyboard';
 import { ResponsiveViewport } from '../responsive-preview/viewport';
+import { useFrameInspector, type FrameInspectorProps } from './frame-inspector';
 import styles from './style.module.css';
 import type { ResponsivePreviewSettings } from '@/data/responsive-preview';
 import type { BrowserCommand } from '@/features/sites/site-preview/browser-state';
@@ -57,16 +61,19 @@ export function SurfaceLayer( {
 	);
 }
 
-function getIframeTitle( iframe: HTMLIFrameElement ) {
+function getIframePage( iframe: HTMLIFrameElement ) {
 	try {
-		return normalizeDocumentTitle( iframe.contentDocument?.title );
+		const document = iframe.contentDocument;
+		const url = document && getPreviewWebUrl( document.URL );
+		return url && { url: url.href, title: normalizeDocumentTitle( document.title ) };
 	} catch {
 		return null;
 	}
 }
 
 // Non-Electron fallback: plain iframe. Reloads by remounting; back/forward aren't reachable from
-// the host, and the annotation inspector can't reach a cross-origin frame's pages.
+// the host. The bridge the site prints in its pages reports navigation and runs the annotation
+// inspector.
 export function FrameSurface( {
 	src,
 	title,
@@ -78,12 +85,13 @@ export function FrameSurface( {
 	onCommandHandled,
 	onAdminBarVisibilityChange,
 	onOpenLinkInTab,
-}: {
+	...inspectorProps
+}: FrameInspectorProps & {
 	src: string;
 	title: string;
 	onLoad: ( src: string ) => void;
-	// Whether the server answered for the page, once asked.
-	onSettle: ( src: string, title: string | null, failed: boolean ) => void;
+	// Cross-origin frames can settle without exposing their committed URL.
+	onSettle: ( url: string | null, title: string | null, failed: boolean ) => void;
 	onNavigate?: ( url: string ) => void;
 	onLoadingChange?: ( loading: boolean ) => void;
 	browserCommand?: BrowserCommand | null;
@@ -100,6 +108,7 @@ export function FrameSurface( {
 		onOpenLinkInTab,
 	} );
 	const navigationId = useRef( 0 );
+	const loadInspector = useFrameInspector( ref, navigationId, inspectorProps );
 	const pendingProbe = useRef( 0 );
 	const reportedPage = useRef< {
 		navigationId: number;
@@ -197,6 +206,7 @@ export function FrameSurface( {
 		<iframe
 			ref={ ref }
 			className={ styles.iframe }
+			data-annotation-surface={ inspectorProps.inspector ? 'frame' : undefined }
 			src={ src }
 			title={ title }
 			onLoad={ ( event ) => {
@@ -212,7 +222,9 @@ export function FrameSurface( {
 					},
 					new URL( loadedSrc ).origin
 				);
-				const pageTitle = getIframeTitle( event.currentTarget );
+				loadInspector();
+				const page = getIframePage( event.currentTarget );
+				if ( page && page.url !== loadedSrc ) callbacks.current.onNavigate?.( page.url );
 				onLoad( loadedSrc );
 				// A frame fires `load` for the browser's own error page too, and
 				// it's cross-origin, so ask the server whether it's there at all.
@@ -227,7 +239,7 @@ export function FrameSurface( {
 					)
 					.then( ( failed ) => {
 						if ( probe === pendingProbe.current )
-							callbacks.current.onSettle( loadedSrc, pageTitle, failed );
+							callbacks.current.onSettle( page?.url ?? null, page?.title ?? null, failed );
 					} );
 			} }
 		/>

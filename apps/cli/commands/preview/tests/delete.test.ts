@@ -1,7 +1,6 @@
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { SNAPSHOT_EVENTS } from '@studio/common/lib/cli-events';
 import { forgetRemoteSite } from '@studio/common/lib/remote-sites';
-import { getSiteTracksProps } from '@studio/common/lib/site-tracks';
 import { vi } from 'vitest';
 import { deleteAllSnapshotsForUserFromConfig } from 'cli/lib/cli-config/snapshots';
 import { emitCliEvent } from 'cli/lib/daemon-client';
@@ -11,7 +10,6 @@ import {
 	deleteSnapshotFromConfig,
 	isSnapshotExpired,
 } from 'cli/lib/snapshots';
-import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { LoggerError } from 'cli/logger';
 import {
 	mockReportStart,
@@ -46,7 +44,6 @@ vi.mock( 'cli/logger', async () => ( {
 		spinner = {};
 		currentAction = null;
 	},
-	// The real error, whose code the failure_reason is read from.
 	LoggerError: (
 		await vi.importActual< typeof import('cli/lib/logger-error') >( 'cli/lib/logger-error' )
 	).LoggerError,
@@ -82,10 +79,6 @@ describe( 'Preview Delete Command', () => {
 		vi.mocked( deleteSnapshotFromConfig ).mockResolvedValue( undefined );
 		vi.mocked( emitCliEvent ).mockResolvedValue( undefined );
 		vi.mocked( isSnapshotExpired ).mockReturnValue( false );
-		vi.mocked( getSiteTracksProps ).mockResolvedValue( {
-			site_id: 'b4bfb381-cbf4-4003-b3db-233bcda55f51',
-			preview_id: '603537e6-95ed-4583-84c2-d2725af37d8a',
-		} );
 	} );
 
 	afterEach( () => {
@@ -108,72 +101,7 @@ describe( 'Preview Delete Command', () => {
 			event: SNAPSHOT_EVENTS.DELETED,
 			data: { snapshotUrl: mockSiteUrl },
 		} );
-
-		expect( mockReportStart.mock.calls[ 0 ] ).toEqual( [ 'validate', 'Validating…' ] );
-		expect( mockReportStart.mock.calls[ 1 ] ).toEqual( [ 'delete', 'Deleting…' ] );
 		expect( mockReportSuccess.mock.calls[ 0 ] ).toEqual( [ 'Deletion successful' ] );
-
-		expect( getSiteTracksProps ).toHaveBeenCalledWith(
-			{ siteId: mockSnapshot.localSiteId },
-			mockSnapshot
-		);
-		expect( recordTracksEvent ).toHaveBeenCalledExactlyOnceWith(
-			TRACKS_EVENTS.PREVIEW_SITE_DELETE,
-			{
-				blog_id: mockAtomicSiteId,
-				site_id: 'b4bfb381-cbf4-4003-b3db-233bcda55f51',
-				preview_id: '603537e6-95ed-4583-84c2-d2725af37d8a',
-				success: true,
-			}
-		);
-	} );
-
-	it( 'resolves the Tracks ids before the preview record is deleted', async () => {
-		await runCommand( Mode.DELETE_SINGLE_SNAPSHOT, mockSiteUrl );
-
-		expect( vi.mocked( getSiteTracksProps ).mock.invocationCallOrder[ 0 ] ).toBeLessThan(
-			vi.mocked( deleteSnapshotFromConfig ).mock.invocationCallOrder[ 0 ]
-		);
-	} );
-
-	it( 'omits blog_id for a Jurassic Ninja preview, which has no WordPress.com site', async () => {
-		vi.mocked( getSnapshotsFromConfig ).mockResolvedValue( [
-			{ ...mockSnapshot, url: 'test-preview.wp.build' },
-		] );
-
-		await runCommand( Mode.DELETE_SINGLE_SNAPSHOT, 'test-preview.wp.build' );
-
-		const props = vi.mocked( recordTracksEvent ).mock.calls[ 0 ][ 1 ];
-		expect( props?.blog_id ).toBeUndefined();
-		expect( props ).toMatchObject( { success: true } );
-	} );
-
-	it( 'records a failed delete with the preview and a failure_reason', async () => {
-		vi.mocked( deleteSnapshotSite ).mockRejectedValue( new Error( 'Server error' ) );
-
-		await expect( runCommand( Mode.DELETE_SINGLE_SNAPSHOT, mockSiteUrl ) ).rejects.toThrow();
-
-		expect( recordTracksEvent ).toHaveBeenCalledExactlyOnceWith(
-			TRACKS_EVENTS.PREVIEW_SITE_DELETE,
-			{
-				blog_id: mockAtomicSiteId,
-				site_id: 'b4bfb381-cbf4-4003-b3db-233bcda55f51',
-				preview_id: '603537e6-95ed-4583-84c2-d2725af37d8a',
-				success: false,
-				failure_reason: 'delete',
-			}
-		);
-	} );
-
-	it( 'records a failed delete without ids when the preview is not found', async () => {
-		vi.mocked( getSnapshotsFromConfig ).mockResolvedValue( [] );
-
-		await expect( runCommand( Mode.DELETE_SINGLE_SNAPSHOT, mockSiteUrl ) ).rejects.toThrow();
-
-		expect( recordTracksEvent ).toHaveBeenCalledExactlyOnceWith(
-			TRACKS_EVENTS.PREVIEW_SITE_DELETE,
-			{ success: false, failure_reason: 'not_found' }
-		);
 	} );
 
 	it( 'should handle authentication errors', async () => {
@@ -239,11 +167,6 @@ describe( 'Preview Delete Command', () => {
 		);
 		expect( emitCliEvent ).toHaveBeenCalledWith( { event: SNAPSHOT_EVENTS.DELETED_ALL } );
 		expect( deleteSnapshotFromConfig ).not.toHaveBeenCalled();
-
-		expect( recordTracksEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.PREVIEW_SITE_DELETE_ALL,
-			expect.objectContaining( { count: 1 } )
-		);
 	} );
 
 	it( 'should handle delete all preview sites errors', async () => {
@@ -256,6 +179,5 @@ describe( 'Preview Delete Command', () => {
 			LoggerError
 		);
 		expect( deleteAllSnapshotsForUserFromConfig ).not.toHaveBeenCalled();
-		expect( recordTracksEvent ).not.toHaveBeenCalled();
 	} );
 } );

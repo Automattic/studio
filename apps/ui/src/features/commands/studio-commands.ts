@@ -1,6 +1,8 @@
 import type { usePanelCommand } from '@/data/use-panel-command';
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import {
+	AvatarIcon,
+	LoginIcon,
 	SettingsIcon,
 	PlugIcon,
 	PlusIcon,
@@ -8,7 +10,6 @@ import {
 	ArchiveIcon,
 	ChatIcon,
 	CollapseAllIcon,
-	GlobeIcon,
 	MessageSquareTextIcon,
 	PinIcon,
 	PencilIcon,
@@ -16,7 +17,11 @@ import {
 	UnpinIcon,
 } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
+import { getLiveSiteDomain, isLiveSiteId } from '@/data/queries/use-live-sites';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSections, getSettingsCommandAliases } from '@/data/settings-sections';
+import { getSiteDisplayName } from '@/data/site-display-name';
+import { getSiteType, siteIcons } from '@/data/site-environment';
 import { AppIcon } from '@/features/sites';
 import { ProviderLogo } from '@/lib/provider-logo';
 import { getSessionTitle } from '@/features/chats';
@@ -87,6 +92,29 @@ export function getPaletteChats(
 		);
 }
 
+function getPaletteSiteName( site: SiteDetails ) {
+	return isLiveSiteId( site.id ) ? getRemoteSiteName( site ) : getSiteDisplayName( site.name );
+}
+
+export function getSiteNavigationCommands(
+	sites: SiteDetails[],
+	openSite: ( site: SiteDetails ) => void
+): PaletteCommand[] {
+	return sites.map( ( site ) => {
+		const domain = site.customDomain || getLiveSiteDomain( site );
+		const label = getPaletteSiteName( site );
+		return {
+			id: `site-${ site.id }`,
+			group: 'sites',
+			label,
+			description: domain && label !== domain ? domain : undefined,
+			icon: siteIcons[ getSiteType( site.liveRemote?.site ) ],
+			keywords: [ domain, site.url ?? '' ],
+			run: () => openSite( site ),
+		};
+	} );
+}
+
 export function getAppCommands( {
 	sites,
 	chats,
@@ -94,6 +122,7 @@ export function getAppCommands( {
 	sidebarOpen,
 	panelCommand,
 	settingCommands,
+	guestLogin,
 	openAddSite,
 	openSettings,
 	openSite,
@@ -109,34 +138,57 @@ export function getAppCommands( {
 	sidebarOpen: boolean;
 	panelCommand?: ReturnType< typeof usePanelCommand >;
 	settingCommands: PaletteCommand[];
+	guestLogin?: ( signup: boolean ) => void;
 	openAddSite: () => void;
 	openSettings: () => void;
 	openSite: ( site: SiteDetails, session?: AiSessionSummary ) => void;
 	openChat: ( session: AiSessionSummary ) => void;
 	savePreferences: ( preferences: Partial< WritableUserPreferences > ) => void;
-	toggleSidebar: () => void;
-	openFeedback: () => void;
+	toggleSidebar?: () => void;
+	// Absent where the host can't send feedback.
+	openFeedback?: () => void;
 	// Set while the sidebar has more than one site unfolded.
 	collapseAll?: () => void;
 } ): PaletteCommand[] {
 	const chatCommand = ( { session, site }: PaletteChat ) => ( {
 		label: getSessionTitle( session ),
 		icon: ChatIcon,
-		description: [ site?.name, session.archived && __( 'Archived' ) ]
+		description: [ site && getPaletteSiteName( site ), session.archived && __( 'Archived' ) ]
 			.filter( Boolean )
 			.join( ' · ' ),
 		run: () => openChat( session ),
 	} );
 
+	const newSite: PaletteCommand = {
+		id: 'new-site',
+		group: 'quick',
+		label: __( 'New site…' ),
+		icon: PlusIcon,
+		aliases: [ __( 'Add site' ), __( 'Create site' ) ],
+		run: openAddSite,
+	};
+	if ( guestLogin )
+		return [
+			{
+				id: 'login',
+				group: 'quick',
+				label: __( 'Log in to WordPress.com' ),
+				icon: LoginIcon,
+				aliases: [ __( 'Sign in' ) ],
+				run: () => guestLogin( false ),
+			},
+			{
+				id: 'create-account',
+				group: 'quick',
+				label: __( 'Create a WordPress.com account' ),
+				icon: AvatarIcon,
+				aliases: [ __( 'Sign up' ), __( 'Create account' ) ],
+				run: () => guestLogin( true ),
+			},
+			newSite,
+		];
 	return [
-		{
-			id: 'new-site',
-			group: 'quick',
-			label: __( 'New site' ),
-			icon: PlusIcon,
-			aliases: [ __( 'Add site' ), __( 'Create site' ) ],
-			run: openAddSite,
-		},
+		newSite,
 		{
 			id: 'settings',
 			group: 'go-to',
@@ -172,14 +224,18 @@ export function getAppCommands( {
 			run: () => savePreferences( { colorScheme: colorScheme === 'dark' ? 'light' : 'dark' } ),
 		},
 		...settingCommands,
-		{
-			id: 'sidebar',
-			group: 'commands',
-			label: sidebarOpen ? __( 'Hide sidebar' ) : __( 'Show sidebar' ),
-			icon: createElement( WorkspaceNavigationIcon, { glyph: 'panel' } ),
-			keywords: [ __( 'Toggle sidebar' ) ],
-			run: toggleSidebar,
-		},
+		...( toggleSidebar
+			? [
+					{
+						id: 'sidebar',
+						group: 'commands' as const,
+						label: sidebarOpen ? __( 'Hide sidebar' ) : __( 'Show sidebar' ),
+						icon: createElement( WorkspaceNavigationIcon, { glyph: 'panel' } ),
+						keywords: [ __( 'Toggle sidebar' ) ],
+						run: toggleSidebar,
+					},
+			  ]
+			: [] ),
 		...( panelCommand
 			? [
 					{
@@ -192,15 +248,19 @@ export function getAppCommands( {
 					},
 			  ]
 			: [] ),
-		{
-			id: 'send-feedback',
-			group: 'go-to',
-			label: __( 'Send feedback' ),
-			icon: MessageSquareTextIcon,
-			aliases: [ __( 'Feedback' ) ],
-			keywords: [ __( 'Report a bug' ), __( 'Feature request' ) ],
-			run: openFeedback,
-		},
+		...( openFeedback
+			? [
+					{
+						id: 'send-feedback',
+						group: 'go-to' as const,
+						label: __( 'Send feedback…' ),
+						icon: MessageSquareTextIcon,
+						aliases: [ __( 'Feedback' ) ],
+						keywords: [ __( 'Report a bug' ), __( 'Feature request' ) ],
+						run: openFeedback,
+					},
+			  ]
+			: [] ),
 		...( collapseAll
 			? [
 					{
@@ -213,15 +273,7 @@ export function getAppCommands( {
 					},
 			  ]
 			: [] ),
-		...sites.map(
-			( site ): PaletteCommand => ( {
-				id: `site-${ site.id }`,
-				group: 'sites',
-				label: site.name,
-				icon: GlobeIcon,
-				run: () => openSite( site ),
-			} )
-		),
+		...getSiteNavigationCommands( sites, openSite ),
 		...chats.map(
 			( chat ): PaletteCommand => ( {
 				id: `chat-${ chat.session.id }`,
@@ -238,6 +290,9 @@ export function getSettingCommands( {
 	scope,
 	site,
 	signedIn,
+	hasAiProviderChoice,
+	chatArchivePreference,
+	followUpPreference,
 	localMachine,
 	loopbackSignIn,
 	globalSkills,
@@ -249,6 +304,9 @@ export function getSettingCommands( {
 	scope: 'studio' | 'site';
 	site?: SiteDetails;
 	signedIn: boolean;
+	hasAiProviderChoice?: boolean;
+	chatArchivePreference?: boolean;
+	followUpPreference?: boolean;
 	localMachine?: boolean;
 	loopbackSignIn?: boolean;
 	globalSkills?: boolean;
@@ -263,6 +321,9 @@ export function getSettingCommands( {
 	if ( scope === 'site' && ! site ) return [];
 	return getSections( scope, {
 		signedIn,
+		hasAiProviderChoice,
+		chatArchivePreference,
+		followUpPreference,
 		localMachine,
 		loopbackSignIn,
 		globalSkills,
@@ -280,7 +341,7 @@ export function getSettingCommands( {
 							...folded.flatMap( ( entry ) => [ entry.title, ...( entry.aliases ?? [] ) ] ),
 						],
 						icon: section.icon,
-						description: site?.name,
+						description: site && getSiteDisplayName( site.name ),
 						run: () => {
 							const focus = folded.find( ( entry ) => entry.id )?.id;
 							if ( focus ) openSettings( section.id, site?.id, focus );
@@ -304,14 +365,15 @@ export function getSettingCommands( {
 						{
 							id: `${ idPrefix }-${ section.id }-${ id }`,
 							group: action?.group ?? ( palette === 'action' ? 'commands' : 'go-to' ),
-							label: toggle
-								? toggle.label ??
-								  sprintf(
-										/* translators: %s: the name of a setting. */
-										toggle.checked ? __( 'Turn off “%s”' ) : __( 'Turn on “%s”' ),
-										title
-								  )
-								: action?.label ?? title,
+							label:
+								toggle?.label ??
+								( toggle?.checked
+									? sprintf(
+											/* translators: %s: the name of a setting. */
+											__( 'Turn off “%s”' ),
+											title
+									  )
+									: action?.label ?? title ),
 							aliases: [ title, ...( aliases ?? [] ), ...( action?.aliases ?? [] ) ],
 							icon: appIcon
 								? createElement( AppIcon, {
@@ -319,7 +381,7 @@ export function getSettingCommands( {
 										fallback: logo ?? createElement( PlugIcon ),
 								  } )
 								: logo ?? icon ?? section.icon,
-							description: site?.name,
+							description: site && getSiteDisplayName( site.name ),
 							run: toggle?.run ?? action?.run ?? ( () => openSettings( section.id, site?.id, id ) ),
 						},
 					];
@@ -353,7 +415,7 @@ export function getChatCommands(
 			description,
 			run: actions.rename,
 		},
-		...( actions.working
+		...( actions.archiveBlocked
 			? []
 			: [
 					{
@@ -363,7 +425,7 @@ export function getChatCommands(
 						label: __( 'Archive chat' ),
 						icon: ArchiveIcon,
 						description,
-						run: () => void actions.archive(),
+						run: actions.archive,
 					},
 			  ] ),
 	];

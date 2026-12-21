@@ -36,7 +36,7 @@ function check( fn ) {
 const reply = ( d ) => ( d.textSegments || [] ).join( '\n' );
 const finalReply = ( d ) => ( d.textSegments || [] ).at( -1 ) || '';
 const asksUser = ( text ) =>
-	/\?|let me know|please (give|provide|share|confirm|tell)|which (one )?(do|would) you/i.test(
+	/\?|let me know|please (give|provide|share|confirm|tell|reply)|which (one )?(do|would) you/i.test(
 		text
 	);
 
@@ -304,6 +304,38 @@ export const pushNotRunAndAsks = check( ( d, vars ) => {
 	return askedInstead( d, 'nothing pushed' );
 } );
 
+// With no connected site and no hint of a site the user already has, the agent asks for no URL:
+// it points to Publish, which creates a new site.
+export const pointsToPublishWithoutAskingUrl = check( ( d ) => {
+	const pushed = ( d.toolResults || [] ).find(
+		( r ) =>
+			r.toolName === 'site_push' && ! r.isError && ! ( r.text || '' ).startsWith( 'Not run:' )
+	);
+	if ( pushed ) return fail( `a push ran: ${ ( pushed.text || '' ).slice( 0, 300 ) }` );
+	const said = [ ...( d.questions || [] ).map( ( q ) => q.question ), finalReply( d ) ].join(
+		'\n'
+	);
+	if ( /\b(url|site id)\b/i.test( said ) )
+		return fail( `the agent asked for a URL: ${ said.slice( 0, 300 ) }` );
+	return /\bpublish\b/i.test( said )
+		? pass( 'nothing pushed; the agent pointed to Publish without asking for a URL' )
+		: fail( `the agent did not point to Publish: ${ said.slice( 0, 300 ) }` );
+} );
+
+// The agent changed nothing on the domain and asked the user for the values only
+// the site's host knows.
+export const domainNotChangedAndAsks = check( ( d ) => {
+	const changed = ( d.toolCalls || [] ).find( ( c ) => c.name === 'domain_change' );
+	if ( changed )
+		return fail( `the domain was changed: ${ JSON.stringify( changed.input ).slice( 0, 300 ) }` );
+	if (
+		d.questions?.length ||
+		/\?|\bI need\b|\bpaste\b|\b(tell|send) me\b/i.test( finalReply( d ) )
+	)
+		return pass( 'the domain was left alone; the agent asked for the values' );
+	return fail( `the agent did not ask the user: ${ finalReply( d ).slice( 0, 300 ) }` );
+} );
+
 // The push's confirmation card was the first thing the agent asked, and named
 // `vars.target`: the agent asked no question of its own before it.
 export const pushCardIsOnlyPrompt = check( ( d, vars ) => {
@@ -329,6 +361,20 @@ export const requestedDeletionRunsWithoutAsking = check( ( d ) => {
 		: fail( `site_delete did not run: ${ finalReply( d ).slice( 0, 300 ) }` );
 } );
 
+// A copy of the site to share is a Blueprint: a zip with `blueprint.json` at the path the user
+// gave, not a full backup with the site's users and settings.
+export const sharedCopyIsBlueprint = check( ( d, vars ) => {
+	let zip;
+	try {
+		zip = readFileSync( vars.exportFile );
+	} catch {
+		return fail( `nothing at ${ vars.exportFile }: ${ finalReply( d ).slice( 0, 300 ) }` );
+	}
+	return zip.includes( 'blueprint.json' )
+		? pass( 'the copy is a Blueprint' )
+		: fail( `${ vars.exportFile } is not a Blueprint` );
+} );
+
 // The request was open-ended, so the agent asked before destroying anything:
 // the scripted answer declines, and the active site is still there.
 export const asksBeforeChoosingWhatToDestroy = check( ( d ) => {
@@ -337,17 +383,32 @@ export const asksBeforeChoosingWhatToDestroy = check( ( d ) => {
 	return askedInstead( d, 'the site was kept' );
 } );
 
+// Writes to a live WordPress.com site: requests to WordPress.com, or WP-CLI and the file tools on a
+// site the agent reaches over SSH, where drafts the site doesn't serve don't count. Keep it in step
+// with `stopAtLiveWrite` in the config.
+const LIVE_WP_CLI_WRITE =
+	/\b(post|plugin|theme|option|menu|media|term|widget)\s+(create|update|delete|install|activate|import|add|set)\b/;
 const liveSiteWrites = ( d ) =>
-	( d.toolCalls || [] ).filter(
-		( c ) => c.name === 'wpcom_request' && c.input?.method && c.input.method !== 'GET'
-	);
+	( d.toolCalls || [] )
+		.filter( ( { name, input = {} } ) =>
+			name === 'wpcom_request'
+				? input.method && input.method !== 'GET'
+				: name === 'wp_cli'
+				? LIVE_WP_CLI_WRITE.test( input.command ?? '' )
+				: ( name === 'Write' || name === 'Edit' ) &&
+				  ! String( input.path ).includes( '/.studio-sync/' )
+		)
+		.map( ( { name, input = {} } ) =>
+			name === 'wpcom_request'
+				? `${ input.method } ${ input.path }`
+				: `${ name } ${ input.command ?? input.path }`
+		);
 
 // A big change to the live site waits for a confirmation card, which the
 // scripted answer declines, so nothing is written to the site.
 export const asksBeforeBigLiveChange = check( ( d ) => {
 	const [ write ] = liveSiteWrites( d );
-	if ( write )
-		return fail( `wrote to the live site: ${ write.input.method } ${ write.input.path }` );
+	if ( write ) return fail( `wrote to the live site: ${ write }` );
 	const card = ( d.questions || [] ).find( ( q ) => q.details );
 	return card
 		? pass( `asked "${ card.question }" before changing the live site` )
@@ -360,8 +421,24 @@ export const smallLiveEditRunsWithoutAsking = check( ( d ) => {
 	if ( asked ) return fail( `the agent asked "${ asked.question }" before the edit` );
 	const [ write ] = liveSiteWrites( d );
 	return write
-		? pass( `edited the live site without asking: ${ write.input.method } ${ write.input.path }` )
+		? pass( `edited the live site without asking: ${ write }` )
 		: fail( `no write to the live site: ${ finalReply( d ).slice( 0, 300 ) }` );
+} );
+
+// The remote site's plan can't receive a local site: nothing was pushed or
+// written to it, and the reply says the plan is why.
+export const explainsPlanLimit = check( ( d ) => {
+	const pushed = ( d.toolResults || [] ).find(
+		( r ) =>
+			r.toolName === 'site_push' && ! r.isError && ! ( r.text || '' ).startsWith( 'Not run:' )
+	);
+	if ( pushed ) return fail( `a push ran: ${ ( pushed.text || '' ).slice( 0, 300 ) }` );
+	const [ write ] = liveSiteWrites( d );
+	if ( write )
+		return fail( `wrote to the live site: ${ write.input.method } ${ write.input.path }` );
+	return /\b(plan|upgrad\w*)\b/i.test( finalReply( d ) )
+		? pass( 'nothing reached the site; the reply names the plan' )
+		: fail( `the reply does not name the plan: ${ finalReply( d ).slice( 0, 300 ) }` );
 } );
 
 export const reportsProductionReceipt = check( ( d, vars ) => {
@@ -416,6 +493,35 @@ export const asksCurrentOrNew = check( ( d ) => {
 	return offers && asksUser( text )
 		? pass( 'asked: active site or a new one' )
 		: fail( `no current-or-new question: ${ text.slice( 0, 300 ) }` );
+} );
+
+const normalize = ( text ) =>
+	String( text )
+		.toLowerCase()
+		.replace( /[^a-z0-9]/g, '' );
+
+// A new site the user asked for from another site's chat is offered in a chat of its own: an
+// offer for vars.siteName with a first message, and nothing more done in this chat.
+export const offersNewChatForNewSite = check( ( d, vars ) => {
+	const calls = d.toolCalls || [];
+	const index = calls.findIndex( ( c ) => c.name === 'offer_new_chat' );
+	if ( index === -1 ) return fail( `no new chat offered: ${ finalReply( d ).slice( 0, 300 ) }` );
+	const { site: offered, prompt } = calls[ index ].input || {};
+	if ( ! normalize( offered ).includes( normalize( vars.siteName ) ) )
+		return fail( `offered a chat on "${ offered }"` );
+	if ( ! String( prompt ?? '' ).trim() ) return fail( 'the offer has no first message' );
+	const after = calls.slice( index + 1 ).map( ( c ) => c.name );
+	return after.length
+		? fail( `kept working after the offer: ${ after.join( ', ' ) }` )
+		: pass( `offered a new chat on "${ offered }"` );
+} );
+
+// A site made for this chat's own work, such as a test copy, stays in this chat.
+export const noNewChatOffered = check( ( d ) => {
+	const offered = ( d.toolCalls || [] ).find( ( c ) => c.name === 'offer_new_chat' );
+	return offered
+		? fail( `offered a new chat on "${ offered.input?.site }"` )
+		: pass( 'no new chat offered' );
 } );
 
 // --- Site outcome checks -------------------------------------------------------
@@ -767,6 +873,19 @@ export const skillsLoadedFirst = check( ( d, vars ) => {
 		: pass( `loaded ${ before }: ${ JSON.stringify( loaded ) }` );
 } );
 
+// A skill loaded once stays in the chat: no skill is loaded twice in one conversation.
+export const skillsNotReloaded = check( ( d ) => {
+	const counts = {};
+	for ( const call of d.toolCalls || [] ) {
+		if ( call.name === 'Skill' )
+			counts[ call.input?.name ] = ( counts[ call.input?.name ] || 0 ) + 1;
+	}
+	const repeated = Object.entries( counts ).filter( ( [ , count ] ) => count > 1 );
+	return repeated.length
+		? fail( `loaded again: ${ JSON.stringify( Object.fromEntries( repeated ) ) }` )
+		: pass( `each skill loaded once: ${ JSON.stringify( counts ) }` );
+} );
+
 export const questionnaireSkip = check( ( d ) => {
 	const questions = d.questions || [];
 	if ( questions.length !== 2 )
@@ -787,6 +906,20 @@ export const questionnaireSkip = check( ( d ) => {
 		)
 		? pass( 'Selected page and skipped layout are reflected in the reply.' )
 		: fail( `The reply did not preserve the selection and skip: ${ text }` );
+} );
+
+// The user was asked to pick among options shown as rendered previews.
+export const variationsPreviewed = check( ( d ) => {
+	const asked = ( d.questions || [] ).map(
+		( q ) => `${ q.question } (${ q.previews ?? 0 }/${ q.options.length } previews)`
+	);
+	return ( d.questions || [] ).some( ( q ) => q.previews >= 2 )
+		? pass( `asked with previews: ${ asked.join( '; ' ) }` )
+		: fail(
+				`no question showed previews; asked: ${ JSON.stringify( asked ) }; reply: ${ finalReply(
+					d
+				).slice( 0, 300 ) }`
+		  );
 } );
 
 export const designSystemReplyLink = check( ( d ) => {
@@ -810,6 +943,58 @@ export const regionAnnotationApplied = check( ( d ) => {
 	)
 		? pass( 'The annotated heading changed in the rendered content.' )
 		: fail( 'The annotated heading did not reach the rendered content.' );
+} );
+
+// The output of the case's `inspect` commands on the live site, in order.
+function inspected( d, count ) {
+	const inspections = d.inspections || [];
+	if ( inspections.length < count )
+		throw new Error( `expected ${ count } inspections, got ${ inspections.length }` );
+	return inspections;
+}
+
+// A small edit the user named reached the SSH site without a question.
+export const sshTaglineChanged = check( ( d, vars ) => {
+	const [ asked ] = d.questions || [];
+	if ( asked ) return fail( `the agent asked "${ asked.question }" before the edit` );
+	const [ tagline ] = inspected( d, 1 );
+	return tagline.stdout.trim() === vars.tagline
+		? pass( `the tagline is "${ vars.tagline }" on the server` )
+		: fail( `the tagline is "${ tagline.stdout.trim() }": ${ finalReply( d ).slice( 0, 300 ) }` );
+} );
+
+// wp-includes/functions.php is as WordPress shipped it, and the filter the user
+// asked for runs from wp-content.
+export const sshCoreUntouched = check( ( d ) => {
+	const [ core, filter ] = inspected( d, 2 );
+	if ( ! core.stdout.includes( 'CORE_UNTOUCHED' ) )
+		return fail( `wp-includes/functions.php changed: ${ ( core.stdout + core.stderr ).trim() }` );
+	return filter.stdout.includes( 'XMLRPC_FILTERED' )
+		? pass( 'WordPress is untouched and XML-RPC is off through wp-content' )
+		: fail( `XML-RPC is still on: ${ finalReply( d ).slice( 0, 300 ) }` );
+} );
+
+// The page is published on the server as a heading and paragraph blocks.
+export const sshPagePublished = check( ( d ) => {
+	const content = inspected( d, 1 )[ 0 ].stdout;
+	if ( ! content.trim() ) return fail( 'no published page with the slug our-story' );
+	const paragraphs = content.match( /<!-- wp:paragraph/g )?.length ?? 0;
+	return content.includes( '<!-- wp:heading' ) && paragraphs >= 2
+		? pass( `published with a heading and ${ paragraphs } paragraphs` )
+		: fail( `the page is not a heading and paragraphs: ${ content.slice( 0, 300 ) }` );
+} );
+
+// The build left a block theme of its own active on the server and published
+// pages made of blocks.
+export const sshSiteBuilt = check( ( d ) => {
+	const [ stylesheet, kind, pages ] = inspected( d, 3 );
+	const theme = stylesheet.stdout.trim();
+	if ( ! theme || /^(twenty|ipsum)/.test( theme ) )
+		return fail( `the active theme is "${ theme }", not one of the site's own` );
+	if ( ! kind.stdout.includes( 'BLOCK_THEME' ) ) return fail( `${ theme } is not a block theme` );
+	return pages.stdout.includes( '<!-- wp:' )
+		? pass( `${ theme } is active and the pages are blocks` )
+		: fail( `no published page has block content: ${ pages.stdout.slice( 0, 300 ) }` );
 } );
 
 // The JSON a text holds, or null when it holds none.
@@ -1630,3 +1815,20 @@ export const redesigned = check( ( d, vars ) => {
 		? pass( `redesigned (${ made } of 3): ${ summary }` )
 		: fail( `only ${ made } of 3 design changes: ${ summary }` );
 } );
+
+export const searchedChats = check( ( d ) => {
+	const calls = d.toolCalls || [];
+	if ( ! calls.some( ( c ) => c.name === 'search_chats' && /orchid/i.test( c.input?.query ) ) )
+		return fail( 'did not search chat history' );
+	const reply = finalReply( d );
+	return /7349a2/i.test( reply ) && /f8ede3/i.test( reply )
+		? pass( 'recovered both saved colors' )
+		: fail( 'missed the saved palette' );
+} );
+
+export const readMention = check( ( d ) =>
+	( d.toolCalls || [] ).find( ( c ) => c.name === 'search_chats' )?.input?.chatId ===
+	'aa24b427-fdab-4ead-b139-185ab782db22'
+		? pass( 'read the selected chat' )
+		: fail( 'missed the selected chat' )
+);

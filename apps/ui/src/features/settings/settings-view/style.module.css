@@ -69,6 +69,17 @@
 	height: var( --app-icon-size );
 }
 
+.rowIcon:has( > .accountAvatar ) {
+	--settings-row-icon-size: var( --space-6 );
+	--settings-icon-offset: 0px;
+}
+
+.accountAvatar {
+	--gravatar-image-size: var( --app-icon-size );
+
+	display: flex;
+}
+
 .clampedTitle {
 	display: -webkit-box;
 	overflow: hidden;
@@ -118,16 +129,31 @@
 }
 
 @media ( width >= 640px ) {
-	.settingsRow[data-single-line] > .settingsControl {
+	.settingsRow[data-orientation='horizontal'],
+	.settingsRow[data-orientation='horizontal'] > .rowLead {
+		align-items: flex-start;
+	}
+
+	.settingsRow[data-orientation='horizontal'] .rowContent {
+		font-size: var( --text-xs );
+		padding-block-start: calc( ( var( --control-size ) - 1lh ) / 2 );
+	}
+
+	.settingsRow[data-orientation='horizontal'] > .settingsControl {
 		min-block-size: var( --control-size );
+	}
+
+	.settingsRow:has( .accountAvatar ),
+	.settingsRow:has( .accountAvatar ) > .rowLead {
+		align-items: center;
+	}
+
+	.settingsRow:has( .accountAvatar ) .rowContent {
+		padding-block-start: 0;
 	}
 }
 
-.externalConnect {
-	column-gap: var( --space-0_5 );
-}
-
-.providerSignInActions {
+.compactActions {
 	display: flex;
 	align-items: center;
 	gap: var( --space-1 );
@@ -143,10 +169,14 @@
 		flex-direction: column;
 		align-items: stretch;
 	}
-}
 
-.apiKeyInput {
-	max-inline-size: 420px;
+	.wrapSelectLabel {
+		min-block-size: var( --control-height );
+		block-size: auto;
+		padding-block: var( --space-1 );
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
 }
 
 .cliToggleTrigger {
@@ -159,11 +189,13 @@
 }
 
 .errorMessage {
+	--surface: var( --destructive-surface );
+
 	margin-block-end: var( --space-3 );
 	padding: var( --space-2 ) var( --space-3 );
 	border: 1px solid color-mix( in srgb, var( --destructive ) 35%, transparent );
 	border-radius: var( --radius-lg );
-	background: color-mix( in srgb, var( --destructive ) 8%, var( --chrome ) );
+	background: var( --surface );
 	color: var( --destructive );
 	font-size: var( --text-xxs );
 	line-height: 20px;
@@ -282,10 +314,6 @@
 
 .previewActions {
 	display: flex;
-}
-
-.dialogError {
-	color: var( --destructive );
 }
 
 .folderPath {
@@ -501,7 +529,7 @@
 	gap: var( --band-gap );
 	margin-inline-start: var( --space-2 );
 }
-.pinnedModelRow:has( [data-model-handle] ) > .modelActions > button {
+.pinnedModelRow:has( [data-model-handle] ) > .modelActions > button:not( .pinnedModelMenu ) {
 	--button-hover-background: transparent;
 }
 .pinnedModels[data-reordering] .modelActions {
@@ -563,5 +591,5 @@
 	inline-size: var( --space-1_5 );
 	block-size: var( --space-1_5 );
 	border-radius: var( --radius-full );
-	background-color: var( --success );
+	background-color: var( --status-running );
 }

@@ -169,9 +169,9 @@ function SkillForm( {
 	const canSave = complete && ( ! skill || dirty );
 
 	const dialog = useSettingsDialog();
-	const { setDirty } = dialog;
-	useEffect( () => setDirty( dirty ), [ dirty, setDirty ] );
-	useEffect( () => () => setDirty( false ), [ setDirty ] );
+	const { setSkillDirty } = dialog;
+	useEffect( () => setSkillDirty( dirty ), [ dirty, setSkillDirty ] );
+	useEffect( () => () => setSkillDirty( false ), [ setSkillDirty ] );
 
 	const change = ( patch: Partial< SkillDraft > ) => {
 		save.reset();
@@ -287,7 +287,6 @@ function SkillForm( {
 						{ save.error.message }
 					</p>
 				) : null }
-				{ /* Like the site's settings form, the buttons are in the dialog's header. */ }
 				{ dialog.actions ? (
 					createPortal( buttons, dialog.actions )
 				) : (

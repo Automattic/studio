@@ -1,7 +1,6 @@
 import { getVisibleToasts } from '@/data/app-messages';
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
-import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { previewTabsKey, usePreviewTabs } from '@/data/preview-tabs';
@@ -99,42 +98,37 @@ function setup( {
 }
 
 describe( 'Stop other sites', () => {
-	it.each( [ false, true ] )(
-		'promotes external WordPress admin in either site menu (%s)',
-		async ( contextMenu ) => {
-			const { open, connector } = setup( { contextMenu } );
-			await open();
-			const admin = await screen.findByRole( 'menuitem', { name: 'Admin' } );
-			expect( admin.previousElementSibling ).toHaveTextContent( 'Open in' );
-			expect( admin.nextElementSibling ).toHaveRole( 'separator' );
-			expect( admin.lastElementChild ).toHaveAttribute( 'data-icon', 'inline-end' );
-			fireEvent.click( admin );
-			await waitFor( () =>
-				expect( connector.openSiteUrl ).toHaveBeenCalledExactlyOnceWith( 'selected', '/wp-admin/' )
-			);
-			expect( connector.trackEvent ).toHaveBeenCalledWith( TRACKS_EVENTS.SITE_OPEN_WP_ADMIN, {
-				browser: 'external',
-			} );
-			expect( screen.getByRole( 'status', { name: 'Preview' } ) ).toBeEmptyDOMElement();
-			await open();
-			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Tools' } ) );
-			const database = await screen.findByRole( 'menuitem', { name: 'Database' } );
-			expect( database ).toBeVisible();
-			expect(
-				within( database.closest( '[role="menu"]' ) as HTMLElement ).queryByRole( 'menuitem', {
-					name: 'Admin',
-				} )
-			).not.toBeInTheDocument();
-			fireEvent.keyDown( document.activeElement!, { key: 'Escape' } );
-			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Open in' } ) );
-			const browser = await screen.findByRole( 'menuitem', { name: 'Browser' } );
-			expect(
-				within( browser.closest( '[role="menu"]' ) as HTMLElement ).queryByRole( 'menuitem', {
-					name: 'Admin',
-				} )
-			).not.toBeInTheDocument();
-		}
-	);
+	it( 'promotes external WordPress admin in the site menu', async () => {
+		const { open, connector } = setup( {} );
+		await open();
+		const admin = await screen.findByRole( 'menuitem', { name: 'Open Admin' } );
+		expect( admin.previousElementSibling ).toHaveTextContent( 'Open in' );
+		expect( admin.nextElementSibling ).toHaveRole( 'separator' );
+		expect( admin.firstChild ).toBe( admin.querySelector( 'svg' ) );
+		expect( admin.children ).toHaveLength( 1 );
+		fireEvent.click( admin );
+		await waitFor( () =>
+			expect( connector.openSiteUrl ).toHaveBeenCalledExactlyOnceWith( 'selected', '/wp-admin/' )
+		);
+		expect( screen.getByRole( 'status', { name: 'Preview' } ) ).toBeEmptyDOMElement();
+		await open();
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Tools' } ) );
+		const database = await screen.findByRole( 'menuitem', { name: 'Database' } );
+		expect( database ).toBeVisible();
+		expect(
+			within( database.closest( '[role="menu"]' ) as HTMLElement ).queryByRole( 'menuitem', {
+				name: /^(Open )?Admin$/,
+			} )
+		).not.toBeInTheDocument();
+		fireEvent.keyDown( document.activeElement!, { key: 'Escape' } );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Open in' } ) );
+		const browser = await screen.findByRole( 'menuitem', { name: 'Browser' } );
+		expect(
+			within( browser.closest( '[role="menu"]' ) as HTMLElement ).queryByRole( 'menuitem', {
+				name: /^(Open )?Admin$/,
+			} )
+		).not.toBeInTheDocument();
+	} );
 	it.each( [
 		[ false, false, 'wpcom' ],
 		[ false, true, 'anthropic' ],
@@ -159,50 +153,39 @@ describe( 'Stop other sites', () => {
 		}
 	);
 
-	it.each( [ false, true ] )(
-		'hides new chat and its separator without a connected provider (%s)',
-		async ( contextMenu ) => {
-			const { open, queryClient } = setup( { contextMenu } );
-			await open();
-			await waitFor( () => {
-				expect( queryClient.getQueryState( [ 'auth-user' ] )?.status ).toBe( 'success' );
-				expect( queryClient.getQueryState( [ 'ai-settings' ] )?.status ).toBe( 'success' );
-			} );
-			expect( screen.queryByRole( 'menuitem', { name: 'New chat' } ) ).not.toBeInTheDocument();
-			const firstItem = screen.getAllByRole( 'menuitem' )[ 0 ];
-			expect( firstItem ).toHaveTextContent( 'Stop' );
-			expect( firstItem.previousElementSibling ).toBeNull();
-		}
-	);
+	it( 'hides new chat and its separator without a connected provider', async () => {
+		const { open, queryClient } = setup( {} );
+		await open();
+		await waitFor( () => {
+			expect( queryClient.getQueryState( [ 'auth-user' ] )?.status ).toBe( 'success' );
+			expect( queryClient.getQueryState( [ 'ai-settings' ] )?.status ).toBe( 'success' );
+		} );
+		expect( screen.queryByRole( 'menuitem', { name: 'New chat' } ) ).not.toBeInTheDocument();
+		const firstItem = screen.getAllByRole( 'menuitem' )[ 0 ];
+		expect( firstItem ).toHaveTextContent( 'Stop' );
+		expect( firstItem.previousElementSibling ).toBeNull();
+	} );
 
-	it.each( [ false, true ] )(
-		'disables submenus with no available actions in either menu (%s)',
-		async ( contextMenu ) => {
-			const { open } = setup( { contextMenu, busy: true } );
-			await open();
-			for ( const name of [ 'Tools' ] ) {
-				const trigger = await screen.findByRole( 'menuitem', { name } );
-				expect( trigger ).toHaveAttribute( 'aria-disabled', 'true' );
-				fireEvent.click( trigger );
-				expect( screen.getAllByRole( 'menu' ) ).toHaveLength( 1 );
-			}
-			const openIn = screen.getByRole( 'menuitem', { name: 'Open in' } );
-			expect( openIn ).not.toHaveAttribute( 'aria-disabled', 'true' );
-			fireEvent.click( openIn );
-			expect( await screen.findByRole( 'menuitem', { name: 'Finder' } ) ).not.toHaveAttribute(
-				'aria-disabled',
-				'true'
-			);
+	it( 'disables submenus with no available actions in the site menu', async () => {
+		const { open } = setup( { busy: true } );
+		await open();
+		for ( const name of [ 'Tools' ] ) {
+			const trigger = await screen.findByRole( 'menuitem', { name } );
+			expect( trigger ).toHaveAttribute( 'aria-disabled', 'true' );
+			fireEvent.click( trigger );
+			expect( screen.getAllByRole( 'menu' ) ).toHaveLength( 1 );
 		}
-	);
+		const openIn = screen.getByRole( 'menuitem', { name: 'Open in' } );
+		expect( openIn ).not.toHaveAttribute( 'aria-disabled', 'true' );
+		fireEvent.click( openIn );
+		expect( await screen.findByRole( 'menuitem', { name: 'Finder' } ) ).not.toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
+	} );
 
-	it.each( [
-		[ false, false ],
-		[ false, true ],
-		[ true, false ],
-		[ true, true ],
-	] )( 'opens Publish from either menu (context: %s, busy: %s)', async ( contextMenu, busy ) => {
-		const { open, requests, connector } = setup( { contextMenu, busy } );
+	it.each( [ false, true ] )( 'opens Publish from the site menu (busy: %s)', async ( busy ) => {
+		const { open, requests, connector } = setup( { busy } );
 		await open();
 		const share = screen.getByRole( 'menuitem', { name: 'Share' } );
 		if ( busy ) expect( share ).toHaveAttribute( 'aria-disabled', 'true' );
@@ -240,37 +223,30 @@ describe( 'Stop other sites', () => {
 		expect( readMenu() ).toEqual( headerItems );
 	} );
 
-	it.each( [ false, true ] )(
-		'keeps new chat available while the site is busy (%s)',
-		async ( contextMenu ) => {
-			const { open } = setup( {
-				contextMenu,
-				busy: true,
-				providerConnection: 'anthropic',
-			} );
-			await open();
-			expect( await screen.findByRole( 'menuitem', { name: 'New chat' } ) ).not.toHaveAttribute(
-				'aria-disabled',
-				'true'
-			);
-		}
-	);
+	it( 'keeps new chat available while the site is busy', async () => {
+		const { open } = setup( {
+			busy: true,
+			providerConnection: 'anthropic',
+		} );
+		await open();
+		expect( await screen.findByRole( 'menuitem', { name: 'New chat' } ) ).not.toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
+	} );
 
-	it.each( [ false, true ] )(
-		'opens settings focused on the name from either menu (%s)',
-		async ( contextMenu ) => {
-			const { open, history } = setup( { contextMenu } );
-			await open();
-			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Rename' } ) );
-			await waitFor( () =>
-				expect( Object.fromEntries( new URLSearchParams( history.location.search ) ) ).toEqual( {
-					settings: 'site',
-					settingsSite: 'selected',
-					settingsFocus: 'site-name',
-				} )
-			);
-		}
-	);
+	it( 'opens settings focused on the name from the site menu', async () => {
+		const { open, history } = setup( {} );
+		await open();
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Rename' } ) );
+		await waitFor( () =>
+			expect( Object.fromEntries( new URLSearchParams( history.location.search ) ) ).toEqual( {
+				settings: 'site',
+				settingsSite: 'selected',
+				settingsFocus: 'site-name',
+			} )
+		);
+	} );
 
 	it.each( [
 		[ 'Database', DATABASE_PATH ],
@@ -288,21 +264,18 @@ describe( 'Stop other sites', () => {
 		expect( history.location.pathname ).toBe( '/sites/selected' );
 	} );
 
-	it.each( [ false, true ] )(
-		'opens an available design system from either menu (%s)',
-		async ( contextMenu ) => {
-			const { open, history } = setup( { contextMenu, designAvailable: true } );
-			await open();
-			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Tools' } ) );
-			fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Design System' } ) );
-			await waitFor( () =>
-				expect( screen.getByRole( 'status', { name: 'Preview' } ) ).toHaveTextContent(
-					`selected ${ DESIGN_SYSTEM_PREVIEW_PATH }`
-				)
-			);
-			expect( history.location.pathname ).toBe( '/sites/selected' );
-		}
-	);
+	it( 'opens an available design system from the site menu', async () => {
+		const { open, history } = setup( { designAvailable: true } );
+		await open();
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Tools' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Design System' } ) );
+		await waitFor( () =>
+			expect( screen.getByRole( 'status', { name: 'Preview' } ) ).toHaveTextContent(
+				`selected ${ DESIGN_SYSTEM_PREVIEW_PATH }`
+			)
+		);
+		expect( history.location.pathname ).toBe( '/sites/selected' );
+	} );
 
 	it( 'omits the design system when the site has none', async () => {
 		const { open } = setup();
@@ -351,19 +324,16 @@ describe( 'Stop other sites', () => {
 		);
 	} );
 
-	it.each( [ false, true ] )(
-		'stops the selected site directly from the Stop label (%s)',
-		async ( contextMenu ) => {
-			const { open, connector } = setup( { contextMenu } );
-			await open();
-			const item = await screen.findByRole( 'menuitem', { name: 'Stop' } );
-			fireEvent.click( within( item ).getByText( 'Stop' ) );
-			await waitFor( () =>
-				expect( connector.stopSite ).toHaveBeenCalledExactlyOnceWith( 'selected' )
-			);
-			expect( screen.queryByRole( 'menuitem', { name: 'Tools' } ) ).not.toBeInTheDocument();
-		}
-	);
+	it( 'stops the selected site directly from the Stop label', async () => {
+		const { open, connector } = setup( {} );
+		await open();
+		const item = await screen.findByRole( 'menuitem', { name: 'Stop' } );
+		fireEvent.click( within( item ).getByText( 'Stop' ) );
+		await waitFor( () =>
+			expect( connector.stopSite ).toHaveBeenCalledExactlyOnceWith( 'selected' )
+		);
+		expect( screen.queryByRole( 'menuitem', { name: 'Tools' } ) ).not.toBeInTheDocument();
+	} );
 	it( 'stops only other running sites', async () => {
 		const { open, connector } = setup();
 		await open();
@@ -403,56 +373,45 @@ describe( 'Stop other sites', () => {
 		expect( connector.stopSite ).toHaveBeenNthCalledWith( 2, 'also-running' );
 	} );
 
-	it.each( [ false, true ] )(
-		'hides Stop for a stopped site even when multiple other sites are running (%s)',
-		async ( contextMenu ) => {
-			const { open, connector } = setup( { selectedRunning: false, contextMenu } );
-			connector.state.sites.push( makeSite( { id: 'another', running: true } ) );
-			await open();
-			await screen.findByRole( 'menuitem', { name: /^Start(?:\s|$)/ } );
-			await waitFor( () => expect( connector.getSites ).toHaveBeenCalled() );
-			expect( screen.queryByRole( 'menuitem', { name: /^Stop/ } ) ).not.toBeInTheDocument();
-		}
-	);
+	it( 'hides Stop for a stopped site even when multiple other sites are running', async () => {
+		const { open, connector } = setup( { selectedRunning: false } );
+		connector.state.sites.push( makeSite( { id: 'another', running: true } ) );
+		await open();
+		await screen.findByRole( 'menuitem', { name: /^Start(?:\s|$)/ } );
+		await waitFor( () => expect( connector.getSites ).toHaveBeenCalled() );
+		expect( screen.queryByRole( 'menuitem', { name: /^Stop/ } ) ).not.toBeInTheDocument();
+	} );
 
-	it.each( [ false, true ] )(
-		'stops the only running site directly from either menu (%s)',
-		async ( contextMenu ) => {
-			const { open, connector } = setup( { otherRunning: false, contextMenu } );
-			await open();
-			const stop = await screen.findByRole( 'menuitem', { name: /^Stop(?:\s|$)/ } );
-			expect( stop ).not.toHaveAttribute( 'aria-haspopup' );
-			expect( screen.queryByRole( 'menuitem', { name: 'Stop site' } ) ).not.toBeInTheDocument();
-			expect(
-				screen.queryByRole( 'menuitem', { name: 'Stop other sites' } )
-			).not.toBeInTheDocument();
-			expect(
-				screen.queryByRole( 'menuitem', { name: 'Stop all sites' } )
-			).not.toBeInTheDocument();
-			fireEvent.click( stop );
-			await waitFor( () =>
-				expect( connector.stopSite ).toHaveBeenCalledExactlyOnceWith( 'selected' )
-			);
-		}
-	);
+	it( 'stops the only running site directly from the site menu', async () => {
+		const { open, connector } = setup( { otherRunning: false } );
+		await open();
+		const stop = await screen.findByRole( 'menuitem', { name: /^Stop(?:\s|$)/ } );
+		expect( stop ).not.toHaveAttribute( 'aria-haspopup' );
+		expect( screen.queryByRole( 'menuitem', { name: 'Stop site' } ) ).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'menuitem', { name: 'Stop other sites' } )
+		).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'menuitem', { name: 'Stop all sites' } ) ).not.toBeInTheDocument();
+		fireEvent.click( stop );
+		await waitFor( () =>
+			expect( connector.stopSite ).toHaveBeenCalledExactlyOnceWith( 'selected' )
+		);
+	} );
 } );
 
-it.each( [ false, true ] )(
-	'stops all running sites from either submenu (%s)',
-	async ( contextMenu ) => {
-		const { open, connector } = setup( { contextMenu } );
-		await open();
-		expect( screen.queryByRole( 'menuitem', { name: 'Stop site' } ) ).not.toBeInTheDocument();
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
-		const item = await screen.findByRole( 'menuitem', { name: 'Stop all sites' } );
-		expect( item.closest( '[role="menu"]' )?.querySelector( '[role="separator"]' ) ).toBeNull();
-		fireEvent.click( item );
-		await waitFor( () => expect( connector.stopSite ).toHaveBeenCalledTimes( 2 ) );
-		expect( connector.stopSite ).toHaveBeenCalledWith( 'selected' );
-		expect( connector.stopSite ).toHaveBeenCalledWith( 'other' );
-		expect( connector.stopSite ).not.toHaveBeenCalledWith( 'stopped' );
-	}
-);
+it( 'stops all running sites from the Stop submenu', async () => {
+	const { open, connector } = setup( {} );
+	await open();
+	expect( screen.queryByRole( 'menuitem', { name: 'Stop site' } ) ).not.toBeInTheDocument();
+	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
+	const item = await screen.findByRole( 'menuitem', { name: 'Stop all sites' } );
+	expect( item.closest( '[role="menu"]' )?.querySelector( '[role="separator"]' ) ).toBeNull();
+	fireEvent.click( item );
+	await waitFor( () => expect( connector.stopSite ).toHaveBeenCalledTimes( 2 ) );
+	expect( connector.stopSite ).toHaveBeenCalledWith( 'selected' );
+	expect( connector.stopSite ).toHaveBeenCalledWith( 'other' );
+	expect( connector.stopSite ).not.toHaveBeenCalledWith( 'stopped' );
+} );
 
 describe( 'Remove site confirmation', () => {
 	it( 'includes a generic preview warning without loading preview data, and passes the file choice', async () => {
@@ -478,29 +437,26 @@ const publishedWebsite = {
 	lastPushTimestamp: '2026-10-19T14:00:00Z',
 } as SyncSite;
 
-it.each( [ false, true ] )(
-	'opens the publish dialog directly from either connected site menu (%s)',
-	async ( contextMenu ) => {
-		for ( const connections of [
-			[ publishedWebsite ],
-			[ publishedWebsite, { ...publishedWebsite, id: 43, url: 'https://second.com' } ],
-		] ) {
-			const { open, requests } = setup( { contextMenu, connections } );
-			await open();
-			const publish = await screen.findByRole( 'menuitem', { name: 'Publish' } );
-			expect( publish ).not.toHaveAttribute( 'aria-haspopup' );
-			fireEvent.click( publish );
-			expect( requests.publish ).toHaveBeenCalledExactlyOnceWith( {
-				panel: 'publish',
-				siteId: 'selected',
-				view: 'publish',
-			} );
-			expect( screen.queryByRole( 'menuitem', { name: 'Pull changes…' } ) ).not.toBeInTheDocument();
-			cleanup();
-			unsubscribers.splice( 0 ).forEach( ( unsubscribe ) => unsubscribe() );
-		}
+it( 'opens the publish dialog directly from a connected site menu', async () => {
+	for ( const connections of [
+		[ publishedWebsite ],
+		[ publishedWebsite, { ...publishedWebsite, id: 43, url: 'https://second.com' } ],
+	] ) {
+		const { open, requests } = setup( { connections } );
+		await open();
+		const publish = await screen.findByRole( 'menuitem', { name: 'Publish' } );
+		expect( publish ).not.toHaveAttribute( 'aria-haspopup' );
+		fireEvent.click( publish );
+		expect( requests.publish ).toHaveBeenCalledExactlyOnceWith( {
+			panel: 'publish',
+			siteId: 'selected',
+			view: 'publish',
+		} );
+		expect( screen.queryByRole( 'menuitem', { name: 'Pull changes…' } ) ).not.toBeInTheDocument();
+		cleanup();
+		unsubscribers.splice( 0 ).forEach( ( unsubscribe ) => unsubscribe() );
 	}
-);
+} );
 
 it.each( [
 	[ 'backup.txt', 'Can’t import .txt files as backups' ],

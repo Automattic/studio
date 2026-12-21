@@ -15,16 +15,11 @@
 }
 
 .attachment[data-pending] {
+	--image-outline-width: 0px;
+
 	align-items: center;
 	justify-content: center;
 	color: var( --muted-foreground );
-}
-
-@container ( max-width: 400px ) {
-	.attachment {
-		width: 48px;
-		height: 48px;
-	}
 }
 
 .imageTrigger {
@@ -33,6 +28,7 @@
 	width: 100%;
 	height: 100%;
 	padding: 0;
+	border: 0;
 }
 
 .attachmentThumb {

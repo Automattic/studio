@@ -1,5 +1,7 @@
 import {
 	AI_PROVIDER_IDS,
+	findAiModel,
+	getAiModels,
 	getConnectMethod,
 	getProvider,
 	getProviderAccountLabel,
@@ -26,9 +28,34 @@ export function useAiSettings() {
 	} );
 }
 
+export function modelSupportsImages(
+	settings: AiSettings | undefined,
+	provider: ProviderId,
+	model: string
+) {
+	const account = settings?.accounts[ provider ];
+	// Before sign-in the account's model is still unknown.
+	if ( ! account?.connected ) return;
+	return (
+		getAiModels( provider, account ).find( ( { id } ) => id === model ) ??
+		findAiModel( model )?.model
+	)?.supportsImages;
+}
+
 // Whether a provider that serves AI models is connected.
 export function hasConnectedProvider( settings: AiSettings | undefined ): boolean {
 	return AI_PROVIDER_IDS.some( ( id ) => settings?.accounts[ id ].connected );
+}
+
+// Whether more than one connected provider serves chat or image models, so there is a default to choose.
+export function hasAiProviderChoice( settings: AiSettings | undefined ): boolean {
+	if ( ! settings ) return false;
+	const providers = new Set< AiProviderId >( settings.imageProviders );
+	for ( const id of AI_PROVIDER_IDS ) {
+		const account = settings.accounts[ id ];
+		if ( account?.connected && getAiModels( id, account ).length > 0 ) providers.add( id );
+	}
+	return providers.size > 1;
 }
 
 // The sites of the account a provider was connected to are no longer the ones it has.
@@ -56,12 +83,11 @@ export function useSetAiProvider() {
 }
 
 // The catalog a connected provider's models are picked from (`Provider.ai.catalog`).
-export function useProviderCatalog( provider: ProviderId, { enabled = true } = {} ) {
+export function useProviderCatalog( provider: ProviderId ) {
 	const connector = useConnector();
 	return useQuery( {
 		queryKey: [ ...AI_SETTINGS_QUERY_KEY, provider, 'catalog' ],
 		queryFn: () => connector.listProviderModels( provider ),
-		enabled,
 		staleTime: 10 * 60 * 1000,
 		meta: { persist: false },
 	} );

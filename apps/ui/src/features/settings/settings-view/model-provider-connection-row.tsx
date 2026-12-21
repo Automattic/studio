@@ -154,7 +154,7 @@ export function ModelProviderConnectionRow( {
 				}
 			>
 				{ signingIn ? (
-					<div className={ styles.providerSignInActions }>
+					<div className={ styles.compactActions }>
 						{ connect.pending && (
 							<Button
 								disabled={ unavailable }
@@ -167,7 +167,6 @@ export function ModelProviderConnectionRow( {
 								} }
 							>
 								{ __( 'Retry' ) }
-								<ExternalLinkIcon data-icon="inline-end" />
 							</Button>
 						) }
 						<Button
@@ -233,7 +232,6 @@ export function ModelProviderConnectionRow( {
 							: grok
 							? __( 'Sign in with Grok Build' )
 							: __( 'Connect' ) }
-						{ external && <ExternalLinkIcon data-icon="inline-end" /> }
 					</Button>
 				) }
 			</SettingsRow>

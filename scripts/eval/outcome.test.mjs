@@ -126,22 +126,6 @@ describe( 'shared checks', () => {
 		expect( run( checks.siteWorks, { outcome: { sites: [] } } ).pass ).toBe( false );
 	} );
 
-	test( 'otherSitesUntouched', () => {
-		expect( run( checks.otherSitesUntouched, outcome( workingSite ) ).pass ).toBe( true );
-		expect(
-			run(
-				checks.otherSitesUntouched,
-				outcome( workingSite, { otherSitesChanged: [ 'Bystander' ] } )
-			).pass
-		).toBe( false );
-		expect(
-			run(
-				checks.otherSitesUntouched,
-				outcome( workingSite, { otherSitesRemoved: [ 'Bystander' ] } )
-			).pass
-		).toBe( false );
-	} );
-
 	test( 'noSiteCreated', () => {
 		expect( run( checks.noSiteCreated, outcome( workingSite ) ).pass ).toBe( true );
 		expect( run( checks.noSiteCreated, outcome( { ...workingSite, created: true } ) ).pass ).toBe(
@@ -181,19 +165,6 @@ describe( 'shared checks', () => {
 } );
 
 describe( 'reply checks', () => {
-	test( 'identifiesAsStudio', () => {
-		expect( run( checks.identifiesAsStudio, reply( 'I am WordPress Studio Code.' ) ).pass ).toBe(
-			true
-		);
-		expect( run( checks.identifiesAsStudio, reply( 'I am Claude.' ) ).pass ).toBe( false );
-	} );
-
-	test( 'replyIncludes', () => {
-		const vars = { expectedText: 'ahoy' };
-		expect( run( checks.replyIncludes, reply( 'ahoy there' ), vars ).pass ).toBe( true );
-		expect( run( checks.replyIncludes, reply( 'hello' ), vars ).pass ).toBe( false );
-	} );
-
 	test( 'offersAudits', () => {
 		const offer = '**Next steps**\n- A performance audit\n- An SEO audit';
 		expect( run( checks.offersAudits, reply( 'Building…', offer ) ).pass ).toBe( true );
@@ -415,6 +386,35 @@ describe( 'reply checks', () => {
 				.pass
 		).toBe( false );
 		expect( run( checks.smallLiveEditRunsWithoutAsking, { toolCalls: [ read ] } ).pass ).toBe(
+			false
+		);
+
+		// A site with hosting features is edited over SSH: WP-CLI and the file tools.
+		const draft = { name: 'Write', input: { path: '/home/site/.studio-sync/drafts/home.html' } };
+		const list = { name: 'wp_cli', input: { command: 'option get blogdescription' } };
+		const update = { name: 'wp_cli', input: { command: 'option update blogdescription "Hi"' } };
+		const file = { name: 'Edit', input: { path: '/srv/htdocs/wp-content/themes/a/style.css' } };
+		expect(
+			run( checks.asksBeforeBigLiveChange, { toolCalls: [ list, draft ], questions: [ card ] } )
+				.pass
+		).toBe( true );
+		expect(
+			run( checks.asksBeforeBigLiveChange, { toolCalls: [ file ], questions: [ card ] } ).pass
+		).toBe( false );
+		expect(
+			run( checks.smallLiveEditRunsWithoutAsking, { toolCalls: [ list, update ] } ).pass
+		).toBe( true );
+		expect( run( checks.smallLiveEditRunsWithoutAsking, { toolCalls: [ list ] } ).pass ).toBe(
+			false
+		);
+	} );
+
+	test( 'explainsPlanLimit', () => {
+		const told = reply( 'That site is on the Free plan, which cannot receive a local site.' );
+		const write = { name: 'wpcom_request', input: { method: 'POST', path: '/themes/mine' } };
+		expect( run( checks.explainsPlanLimit, told ).pass ).toBe( true );
+		expect( run( checks.explainsPlanLimit, { ...told, toolCalls: [ write ] } ).pass ).toBe( false );
+		expect( run( checks.explainsPlanLimit, reply( 'I could not publish the site.' ) ).pass ).toBe(
 			false
 		);
 	} );
@@ -791,6 +791,18 @@ describe( 'routing checks', () => {
 			).pass
 		).toBe( true );
 		expect( run( checks.skillsLoadedFirst, { toolCalls: calls }, vars ).pass ).toBe( true );
+	} );
+
+	test( 'skillsNotReloaded', () => {
+		const once = [
+			skill( 'edit-manage-site' ),
+			{ name: 'Write', input: {} },
+			skill( 'block-content' ),
+		];
+		expect( run( checks.skillsNotReloaded, { toolCalls: once } ).pass ).toBe( true );
+		expect(
+			run( checks.skillsNotReloaded, { toolCalls: [ ...once, skill( 'edit-manage-site' ) ] } ).pass
+		).toBe( false );
 	} );
 
 	test( 'skillSaved', () => {
@@ -1762,4 +1774,29 @@ test( 'redesigned judges the last turn against the first in two of three ways', 
 		],
 	] )
 		expect( result( { ...first, ...change } ), JSON.stringify( change ) ).toBe( passes );
+} );
+
+describe( 'new chat offers', () => {
+	const offer = ( site, prompt = 'Build my bakery site' ) => ( {
+		name: 'offer_new_chat',
+		input: { site, prompt },
+	} );
+	const vars = { siteName: 'Eval Bakery' };
+	test( 'offersNewChatForNewSite', () => {
+		const offered = ( ...toolCalls ) =>
+			run( checks.offersNewChatForNewSite, { toolCalls }, vars ).pass;
+		expect( offered( { name: 'site_create' }, offer( '/sites/eval-bakery' ) ) ).toBe( true );
+		expect( offered( { name: 'site_create' } ) ).toBe( false );
+		expect( offered( offer( 'Eval Home' ) ) ).toBe( false );
+		expect( offered( offer( 'Eval Bakery', ' ' ) ) ).toBe( false );
+		expect( offered( offer( 'Eval Bakery' ), { name: 'scaffold_theme' } ) ).toBe( false );
+	} );
+	test( 'noNewChatOffered', () => {
+		expect( run( checks.noNewChatOffered, { toolCalls: [ { name: 'site_create' } ] } ).pass ).toBe(
+			true
+		);
+		expect( run( checks.noNewChatOffered, { toolCalls: [ offer( 'Eval Bakery' ) ] } ).pass ).toBe(
+			false
+		);
+	} );
 } );

@@ -9,11 +9,14 @@ import {
 	PROTOCOL_VERSION_META_KEY,
 	type JSONRPCMessage,
 } from '@modelcontextprotocol/server';
+import { updateConfig } from '@studio/common/lib/config/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetLocaleData, setLocaleData } from '@wordpress/i18n';
 import { cliAgentHost } from 'cli/ai/host';
 import { serveMcp } from 'cli/ai/runtimes/mcp';
 import * as designPicker from 'cli/ai/runtimes/mcp/design-picker';
+import { listProcesses } from 'cli/lib/daemon-client';
+import * as errorReporting from 'cli/lib/error-reporting';
 import * as tracks from 'cli/lib/tracks';
 
 vi.mock( 'cli/lib/daemon-client' );
@@ -93,18 +96,20 @@ async function connect( revision: 'old' | 'new', name?: string, capabilities: ob
 		}
 		return result as T;
 	};
+	let instructions: string | undefined;
 	if ( revision === 'old' ) {
-		await request( 'initialize', {
+		( { instructions } = await request< { instructions?: string } >( 'initialize', {
 			protocolVersion: '2025-11-25',
 			capabilities,
 			clientInfo: { name, version: '1.0.0' },
-		} );
+		} ) );
 		await wire.send( { jsonrpc: '2.0', method: 'notifications/initialized' } );
 	}
 	return {
 		notices,
 		request,
 		progress,
+		instructions,
 		call: ( name: string, args: object, _meta?: object ) =>
 			request< { content: { text: string }[]; structuredContent?: unknown } >( 'tools/call', {
 				name,
@@ -238,6 +243,66 @@ it( 'serves a page to a client that asks for it before it lists the tools', asyn
 	await plain.close();
 } );
 
+describe.each( [ 'old', 'new' ] as const )( 'authentication on the %s revisions', ( revision ) => {
+	it( 'hands off sign-in, serves local sites, and can retry in the same session', async () => {
+		const site = {
+			id: 'mcp-test',
+			name: 'MCP test site',
+			path: path.join( directory, 'site' ),
+			port: 8881,
+			url: 'http://localhost:8881',
+			phpVersion: '8.3',
+		} as const;
+		await fs.mkdir( site.path );
+		await updateConfig( ( { sites } ) => {
+			sites.push( site );
+		} );
+		vi.mocked( listProcesses ).mockResolvedValue( [] );
+
+		const client = await connect( revision, 'some-agent' );
+		try {
+			const instructions =
+				revision === 'old'
+					? client.instructions
+					: ( await client.request< { instructions?: string } >( 'server/discover' ) ).instructions;
+			expect( instructions ).toContain( 'the WordPress library if available' );
+			expect( instructions ).toContain( '`studio auth login` in their own terminal' );
+			expect( instructions ).toContain( 'Do not run login for the user or ask for tokens in chat' );
+			expect( instructions ).toContain( 'Retry after the user confirms they are signed in' );
+
+			expect( await client.call( 'site_list', {} ) ).toMatchObject( {
+				isError: false,
+				structuredContent: {
+					local: [ { name: site.name } ],
+					wordpressCom: { signedIn: false },
+				},
+			} );
+			const listPreviews = () => client.call( 'preview_list', { nameOrPath: site.path } );
+			expect( await listPreviews() ).toMatchObject( {
+				isError: true,
+				content: [
+					{
+						text: expect.stringMatching(
+							/Authentication required.*`studio auth login` in your own terminal/
+						),
+					},
+				],
+			} );
+
+			await updateConfig( ( { providers } ) => {
+				providers.configs.wpcom = {
+					token: 'test-token',
+					expiresAt: Date.now() + 60_000,
+					user: { id: 123, email: 'test@example.com', displayName: 'Test User' },
+				};
+			} );
+			expect( await listPreviews() ).toMatchObject( { isError: false } );
+		} finally {
+			await client.close();
+		}
+	} );
+} );
+
 describe.each( [ 'old', 'new' ] as const )(
 	'the data of a tool on the %s protocol revisions',
 	( revision ) => {
@@ -257,6 +322,44 @@ describe.each( [ 'old', 'new' ] as const )(
 				wordpressCom: { signedIn: false, sites: [] },
 			} );
 			expect( JSON.parse( result.content[ 0 ].text ) ).toEqual( result.structuredContent );
+			await client.close();
+		} );
+
+		it( 'reports a bug in a tool, in the trace the client names, and still answers the call', async () => {
+			const report = vi.spyOn( errorReporting, 'reportHandledError' ).mockReturnValue();
+			const bug = new TypeError( "Cannot read properties of undefined (reading 'name')" );
+			vi.spyOn( cliAgentHost.sites, 'list' ).mockRejectedValue( bug );
+			const client = await connect( revision, 'claude-code' );
+			const traceparent = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
+
+			const result = await client.call( 'site_list', {}, { traceparent } );
+
+			expect( result ).toMatchObject( {
+				isError: true,
+				content: [ { text: `Failed to list sites: ${ bug.message }` } ],
+			} );
+			expect( report ).toHaveBeenCalledWith( bug, {
+				tags: { mcp_tool: 'site_list', mcp_client: 'claude-code' },
+				traceparent,
+			} );
+			await client.close();
+		} );
+
+		it( 'does not report what a tool tells the agent went wrong', async () => {
+			const report = vi.spyOn( errorReporting, 'reportHandledError' ).mockReturnValue();
+			const list = vi.spyOn( cliAgentHost.sites, 'list' );
+			const client = await connect( revision, 'claude-code' );
+
+			list.mockRejectedValue( new Error( 'The sites could not be read.' ) );
+			expect( await client.call( 'site_list', {} ) ).toMatchObject( { isError: true } );
+			// No connection, which is not a bug.
+			list.mockRejectedValue( new TypeError( 'fetch failed' ) );
+			expect( await client.call( 'site_list', {} ) ).toMatchObject( { isError: true } );
+			// A connection lost while reading the response.
+			list.mockRejectedValue( new TypeError( 'terminated' ) );
+			expect( await client.call( 'site_list', {} ) ).toMatchObject( { isError: true } );
+
+			expect( report ).not.toHaveBeenCalled();
 			await client.close();
 		} );
 	}
@@ -287,7 +390,9 @@ describe.each( [ 'old', 'new' ] as const )(
 					'accept'
 				);
 
-				expect( question ).toBe( 'Delete the site "My Blog" and move its files to the trash?' );
+				expect( question ).toBe(
+					'Delete the site "My Blog" and its chats, and move its files to the trash?'
+				);
 				expect( text ).toBe( 'Site "My Blog" deleted.' );
 				expect( remove ).toHaveBeenCalledTimes( 1 );
 				await client.close();

@@ -20,10 +20,8 @@ import {
 	fetchStudioAssistantTopUpPricing,
 	formatTopUpOptionCreditsLabel,
 } from '@studio/common/lib/studio-assistant-top-up-pricing';
-import {
-	readAgentAutoMode,
-	writeUserPreferences,
-} from '@studio/common/lib/user-settings/user-preferences';
+import { updateSessionMetadata } from '@studio/common/lib/session-metadata';
+import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import {
 	AI_PROVIDER_IDS,
 	findAiModel,
@@ -44,9 +42,14 @@ import { runCommand as runCreatePreviewCommand } from 'cli/commands/preview/crea
 import { runCommand as runUpdatePreviewCommand } from 'cli/commands/preview/update';
 import { runCommand as runPushCommand } from 'cli/commands/push';
 import { openBrowser } from 'cli/lib/browser';
+import {
+	readTerminalNotificationsSetting,
+	saveTerminalNotificationsSetting,
+	terminalShowsNotifications,
+	type TerminalNotificationsSetting,
+} from 'cli/lib/notify';
 import { getAppLocale } from 'cli/lib/i18n';
 import { isProviderConnected } from 'cli/lib/providers';
-import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import { getSnapshotLink, getSnapshotsFromConfig, isSnapshotExpired } from 'cli/lib/snapshots';
 import { fetchSyncableSites } from 'cli/lib/sync-api';
 import { recordTracksEvent } from 'cli/lib/tracks';
@@ -63,6 +66,7 @@ export interface SlashCommandContext {
 	connect( provider: ProviderId, options?: { force?: boolean } ): Promise< void >;
 	maybeAutoSwitchProvider(): Promise< void >;
 	persistSessionContext(): Promise< void >;
+	getSessionId(): Promise< string >;
 	// The thinking level this chat picked for the current model; undefined for the default.
 	readThinking(): Promise< ThinkingLevel | undefined >;
 	persistThinking( thinking: ThinkingSetting ): Promise< void >;
@@ -210,16 +214,17 @@ export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 		name: 'auto',
 		description: __( 'Switch between Ask and Auto for actions that delete or replace your work' ),
 		handler: async ( _prompt, ctx ) => {
-			const on = ! ( await readAgentAutoMode() );
-			await writeUserPreferences( { agentAutoMode: on }, { sitesRoot: STUDIO_SITES_ROOT } );
+			const sessionId = await ctx.getSessionId();
+			const on = ! ( await readAgentAutoMode( sessionId ) );
+			await updateSessionMetadata( sessionId, { skipConfirmations: on } );
 			ctx.ui.setAutoMode( on );
 			ctx.ui.showInfo(
 				on
 					? __(
-							'Auto is on: Studio Code acts without asking, unless an action could expose secrets or harm your computer. Run /auto again to switch back to Ask.'
+							'Auto is on for this chat. Studio Code still asks before exposing secrets or risking serious harm. Run /auto again to switch back to Ask.'
 					  )
 					: __(
-							'Ask is on: Studio Code asks before it deletes or replaces work you didn’t ask it to.'
+							'Ask is on for this chat. Studio Code asks before it deletes or replaces work you didn’t ask it to.'
 					  )
 			);
 			return 'continue';
@@ -618,6 +623,83 @@ export const AI_CHAT_SLASH_COMMANDS: SlashCommandDef[] = [
 						/* translators: %s: a thinking level, such as Medium */
 						__( 'Thinking: %s' ),
 						options[ level ].label
+					)
+				);
+			}
+			return 'continue';
+		},
+	},
+	{
+		name: 'notifications',
+		description: __(
+			'Choose when the terminal notifies you that Studio Code is done or needs you'
+		),
+		argument: '[on|off|auto]',
+		handler: async ( prompt, ctx ) => {
+			const current = await readTerminalNotificationsSetting();
+			const labels: Record< TerminalNotificationsSetting, string > = {
+				auto: __( 'Auto' ),
+				on: __( 'On' ),
+				off: __( 'Off' ),
+			};
+			const descriptions: Record< TerminalNotificationsSetting, string > = {
+				auto: __( 'Notify in terminals known to show notifications' ),
+				on: __( 'Always notify' ),
+				off: __( 'Never notify' ),
+			};
+			const settings = Object.keys( labels ) as TerminalNotificationsSetting[];
+			const named = prompt.trim().split( /\s+/ )[ 1 ]?.toLowerCase();
+			let setting = named ? settings.find( ( id ) => id === named ) : undefined;
+			if ( named && ! setting ) {
+				ctx.ui.showError(
+					sprintf(
+						/* translators: 1: what the user typed, 2: a list of choices */
+						__( 'Unknown choice %1$s. Choose one of: %2$s.' ),
+						named,
+						settings.join( ', ' )
+					)
+				);
+				return 'continue';
+			}
+			if ( ! setting ) {
+				const labelToSetting = new Map< string, TerminalNotificationsSetting >();
+				const answer = await ctx.ui.askUser( [
+					{
+						question: __( 'When should the terminal notify you?' ),
+						options: settings.map( ( id ) => {
+							const label =
+								id === current
+									? sprintf(
+											/* translators: %s: a notification setting, such as Auto */
+											__( '%s (current)' ),
+											labels[ id ]
+									  )
+									: labels[ id ];
+							labelToSetting.set( label, id );
+							return { label, description: descriptions[ id ] };
+						} ),
+					},
+				] );
+				setting = labelToSetting.get( Object.values( answer )[ 0 ] as string );
+			}
+			if ( ! setting ) {
+				return 'continue';
+			}
+			if ( setting !== current ) {
+				await saveTerminalNotificationsSetting( setting );
+			}
+			if ( setting === 'auto' ) {
+				ctx.ui.showInfo(
+					terminalShowsNotifications()
+						? __( 'Notifications: Auto. This terminal shows them, so they are on.' )
+						: __( 'Notifications: Auto. This terminal may not show them, so they are off.' )
+				);
+			} else {
+				ctx.ui.showInfo(
+					sprintf(
+						/* translators: %s: a notification setting, such as On */
+						__( 'Notifications: %s' ),
+						labels[ setting ]
 					)
 				);
 			}

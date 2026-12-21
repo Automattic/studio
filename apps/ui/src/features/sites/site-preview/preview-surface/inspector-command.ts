@@ -10,19 +10,31 @@ function dispatchCommand( detail: unknown ): string {
 	) }, { detail: ${ JSON.stringify( detail ) } }));`;
 }
 
-// The page script that mirrors the notes into the page, in the theme's accent
+export function buildPickAtScript( x: number, y: number ) {
+	return dispatchCommand( { pickAt: { x, y } } );
+}
+
+// The command that mirrors the notes into a site page, in the theme's accent
 // as `element` resolves it.
-export function buildInspectorCommandScript(
+export function getPageInspectorCommand(
 	annotations: SiteAnnotations,
 	element: Element,
 	tool: AnnotationTool
-): string {
+) {
 	// Only notes picked on a page. Told about a note on the design system or
 	// in an email, the page would report it off screen and hide its editor.
 	const notes = annotations.notes.filter(
 		( note ) => note.url && note.url !== DESIGN_SYSTEM_PREVIEW_PATH
 	);
-	return dispatchCommand( getInspectorCommand( { ...annotations, notes }, element, tool ) );
+	return getInspectorCommand( { ...annotations, notes }, element, tool );
+}
+
+export function buildInspectorCommandScript(
+	annotations: SiteAnnotations,
+	element: Element,
+	tool: AnnotationTool
+): string {
+	return dispatchCommand( getPageInspectorCommand( annotations, element, tool ) );
 }
 export function getInspectorCommand(
 	annotations: SiteAnnotations,
@@ -40,7 +52,19 @@ export function getInspectorCommand(
 			? annotations.editingId
 			: null,
 		notes: notes.map(
-			( { id, number, selector, url, documentRect, point, staged, kind, drawing } ) => ( {
+			( {
+				id,
+				number,
+				selector,
+				url,
+				documentRect,
+				point,
+				staged,
+				kind,
+				drawing,
+				regions,
+				regionMarker,
+			} ) => ( {
 				id,
 				kind,
 				drawing,
@@ -48,6 +72,8 @@ export function getInspectorCommand(
 				selector,
 				url,
 				documentRect,
+				regionMarker,
+				regions: regions?.map( ( { documentRect } ) => ( { documentRect } ) ),
 				point,
 				pending: ! staged,
 			} )
@@ -56,9 +82,7 @@ export function getInspectorCommand(
 		pendingAnnotationLabel: __( 'Pending annotation' ),
 		fontFamily: '"Studio Annotation", system-ui',
 		accent: theme.getPropertyValue( '--accent' ).trim(),
-		penColor:
-			theme.getPropertyValue( '--accent-solid' ).trim() ||
-			theme.getPropertyValue( '--accent' ).trim(),
+		penColor: theme.getPropertyValue( '--accent' ).trim(),
 		onAccent: theme.getPropertyValue( '--accent-foreground' ).trim(),
 		motionDuration: theme.getPropertyValue( '--motion-duration-surface' ).trim(),
 		motionEasing: theme.getPropertyValue( '--motion-ease-enter' ).trim(),

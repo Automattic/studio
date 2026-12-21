@@ -62,6 +62,16 @@ export async function commandHandler( argv: ArgumentsCamelCase< GlobalOptions > 
 		wpCliArgv = removeArgumentFromArgv( wpCliArgv, 'php-version' );
 		wpCliArgv = removeArgumentFromArgv( wpCliArgv, 'avoid-telemetry', false );
 
+		const remoteSite = parsedWpCliArgs[ 'remote-site' ];
+		if ( remoteSite !== undefined ) {
+			// Loaded only here: running WP-CLI on a local site stays free of the providers.
+			const { runRemoteCommand } = await import( 'cli/commands/wp-remote' );
+			await runRemoteCommand(
+				String( remoteSite === true ? '' : remoteSite ),
+				removeArgumentFromArgv( wpCliArgv, 'remote-site' )
+			);
+			return;
+		}
 		await runCommand( argv.path, wpCliArgv, { phpVersion } );
 	} catch ( error ) {
 		const { Logger } = await import( 'cli/logger' );

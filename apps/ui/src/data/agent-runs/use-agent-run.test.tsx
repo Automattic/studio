@@ -1,9 +1,7 @@
 import { SKIPPED_QUESTION, STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
-import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { rememberAccountJourney } from '@/data/account-analytics';
 import { getVisibleToasts } from '@/data/app-messages';
 import { createLocalConnector } from '@/data/core/connectors/local';
 import { ASSISTANT_QUOTA_QUERY_KEY } from '@/data/queries/use-assistant-quota';
@@ -35,6 +33,7 @@ function Harness() {
 	const activity = useSiteAgentActivity( [ 'session-1' ] );
 	return (
 		<>
+			<span>{ run.pendingAnswers.Q1 }</span>
 			<span data-testid="activity">{ activity }</span>
 			<span data-testid="phase">{ run.hasActiveRun ? 'active' : 'idle' }</span>
 			<span data-testid="queue-count">{ run.queuedPrompts.length }</span>
@@ -230,6 +229,7 @@ describe( 'useAgentRun queued handoff', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 		const invalidate = vi.spyOn( queryClient, 'invalidateQueries' );
+		connector.getActiveAgentRuns.mockResolvedValue( [] );
 		await act( async () => connector.emit( 'onConnectionRestored' ) );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
 		expect( invalidate ).toHaveBeenCalledWith(
@@ -259,7 +259,7 @@ describe( 'useAgentRun queued handoff', () => {
 		expect( phase() ).toHaveTextContent( 'idle' );
 	} );
 
-	it( 'dispatches skipped questions with the other answers without stopping the run', async () => {
+	it( 'dispatches answers and skips individually without stopping the run', async () => {
 		const { connector } = await setup();
 		act( () => {
 			connector.emit( 'onAgentEvent', started( 'run-old' ) );
@@ -275,16 +275,102 @@ describe( 'useAgentRun queued handoff', () => {
 				} as AgentRunEvent[ 'event' ] )
 			);
 		} );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Answer Q1' } ) );
-		expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
+		await act( async () => fireEvent.click( screen.getByRole( 'button', { name: 'Answer Q1' } ) ) );
+		expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'run-old', {
+			Q1: 'A1',
+		} );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Skip Q2' } ) );
 		await waitFor( () =>
 			expect( connector.answerAgentQuestion ).toHaveBeenCalledWith( 'run-old', {
-				Q1: 'A1',
 				Q2: SKIPPED_QUESTION,
 			} )
 		);
 		expect( connector.interruptAgentRun ).not.toHaveBeenCalled();
+	} );
+
+	it( 'returns to idle when Stop is followed by a failed start', async () => {
+		const { connector, queryClient } = await setup();
+		queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, 'session-1' ], session() );
+		const start = deferred< void >();
+		connector.continueSession.mockImplementationOnce( async () => {
+			await start.promise;
+			throw new Error( 'Failed to start' );
+		} );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
+		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Stop' } ) );
+		await act( async () => start.resolve() );
+		await waitFor( () => expect( phase() ).toHaveTextContent( 'idle' ) );
+		expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '1' );
+		expect( screen.getByTestId( 'queue-paused' ) ).toHaveTextContent( 'true' );
+		expect(
+			queryClient.getQueryData< LoadedAiSession >( [ ...SESSIONS_QUERY_KEY, 'session-1' ] )?.entries
+		).toEqual( [] );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Resume' } ) );
+		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 2 ) );
+		expect( connector.interruptAgentRun ).not.toHaveBeenCalled();
+	} );
+
+	it( 'reconciles a lost acknowledgement against the request ID even when the question repeats', async () => {
+		const { connector } = await setup();
+		const questions = [ { question: 'Q1', options: [ { label: 'A1', description: '' } ] } ];
+		act( () => {
+			connector.emit( 'onAgentEvent', started( 'run-old' ) );
+			connector.emit(
+				'onAgentEvent',
+				event( 'run-old', {
+					type: 'question.asked',
+					timestamp: '',
+					questionRequestId: 'first',
+					questions,
+				} )
+			);
+		} );
+		connector.answerAgentQuestion.mockRejectedValueOnce( new Error( 'Offline' ) );
+		connector.getActiveAgentRuns.mockResolvedValue( [
+			{
+				sessionId: 'session-1',
+				runId: 'run-old',
+				startedAt: 1,
+				phase: 'running',
+				pendingQuestions: questions,
+				questionRequestId: 'second',
+			},
+		] );
+		await act( async () => fireEvent.click( screen.getByRole( 'button', { name: 'Answer Q1' } ) ) );
+		expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith(
+			'run-old',
+			{ Q1: 'A1' },
+			'first'
+		);
+		await act( async () => fireEvent.click( screen.getByRole( 'button', { name: 'Answer Q1' } ) ) );
+		expect( connector.answerAgentQuestion ).toHaveBeenLastCalledWith(
+			'run-old',
+			{ Q1: 'A1' },
+			'second'
+		);
+	} );
+
+	it( 'keeps the question open when a draft queues', async () => {
+		const { connector } = await setup();
+		act( () => {
+			connector.emit( 'onAgentEvent', started( 'waiting-run' ) );
+			connector.emit(
+				'onAgentEvent',
+				event( 'waiting-run', {
+					type: 'question.asked',
+					timestamp: new Date().toISOString(),
+					questions: [ { question: 'Q1', options: [ { label: 'A1', description: '' } ] } ],
+				} )
+			);
+		} );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
+		expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
+		expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '1' );
+		expect( screen.getByTestId( 'activity' ) ).toHaveTextContent( 'pending-question' );
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Answer Q1' } ) );
+		expect( connector.answerAgentQuestion ).toHaveBeenLastCalledWith( 'waiting-run', { Q1: 'A1' } );
 	} );
 
 	it( 'recovers questions asked during a lost connection', async () => {
@@ -416,6 +502,37 @@ describe( 'useAgentRun queued handoff', () => {
 		);
 	} );
 
+	it( 'restores partial answers and reconciles an acknowledgement lost during a revision', async () => {
+		const connector = createFakeConnector( { sessions: [ session() ] } );
+		const run = {
+			sessionId: 'session-1',
+			runId: 'waiting-run',
+			startedAt: Date.now(),
+			phase: 'running' as const,
+			questionRequestId: 'request',
+			pendingQuestions: [
+				{ question: 'Q1', options: [] },
+				{ question: 'Q2', options: [] },
+			],
+		};
+		connector.getActiveAgentRuns.mockResolvedValueOnce( [
+			{ ...run, pendingAnswers: { Q1: 'First answer' } },
+		] );
+		await setup( { connector } );
+		expect( await screen.findByText( 'First answer' ) ).toBeVisible();
+		connector.answerAgentQuestion.mockRejectedValueOnce( new Error( 'Offline' ) );
+		connector.getActiveAgentRuns.mockResolvedValue( [ { ...run, pendingAnswers: { Q1: 'A1' } } ] );
+		await act( async () => fireEvent.click( screen.getByRole( 'button', { name: 'Answer Q1' } ) ) );
+		expect( screen.getByText( 'A1' ) ).toBeVisible();
+		await act( async () => fireEvent.click( screen.getByRole( 'button', { name: 'Skip Q2' } ) ) );
+		expect( connector.answerAgentQuestion ).toHaveBeenLastCalledWith(
+			'waiting-run',
+			{ Q2: SKIPPED_QUESTION },
+			'request'
+		);
+		expect( screen.getByTestId( 'activity' ) ).toHaveTextContent( 'working' );
+	} );
+
 	it( 'closes a blocked question batch before it interrupts', async () => {
 		const { connector } = await setup();
 		act( () => {
@@ -433,7 +550,7 @@ describe( 'useAgentRun queued handoff', () => {
 			);
 		} );
 		await waitFor( () => expect( phase() ).toHaveTextContent( 'active' ) );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Answer Q1' } ) );
+		await act( async () => fireEvent.click( screen.getByRole( 'button', { name: 'Answer Q1' } ) ) );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Stop' } ) );
 		await waitFor( () =>
 			expect( connector.answerAgentQuestion ).toHaveBeenCalledWith( 'run-old', {
@@ -444,6 +561,30 @@ describe( 'useAgentRun queued handoff', () => {
 		await waitFor( () => expect( connector.interruptAgentRun ).toHaveBeenCalled() );
 		expect( connector.answerAgentQuestion.mock.invocationCallOrder[ 0 ] ).toBeLessThan(
 			connector.interruptAgentRun.mock.invocationCallOrder[ 0 ]
+		);
+	} );
+
+	it( 'still stops a run when the question has already closed', async () => {
+		const { connector } = await setup();
+		act( () => {
+			connector.emit( 'onAgentEvent', started( 'run-old' ) );
+			connector.emit(
+				'onAgentEvent',
+				event( 'run-old', {
+					type: 'question.asked',
+					timestamp: '',
+					questionRequestId: 'stale',
+					questions: [ { question: 'Q1', options: [] } ],
+				} )
+			);
+		} );
+		connector.answerAgentQuestion.mockRejectedValueOnce( new Error( 'Already answered' ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Stop' } ) );
+		await waitFor( () => expect( connector.interruptAgentRun ).toHaveBeenCalledWith( 'run-old' ) );
+		expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith(
+			'run-old',
+			{ Q1: STOPPED_WITHOUT_ANSWER },
+			'stale'
 		);
 	} );
 
@@ -692,177 +833,6 @@ describe( 'useAgentRun queued handoff', () => {
 
 		emit( 'message_end', [ text( 'Updating the header.' ), toolCall ] );
 		expect( contents() ).toEqual( [ [ text( 'Updating the header.' ), toolCall ] ] );
-	} );
-} );
-
-describe( 'account journeys follow the dispatched turn', () => {
-	const journey = () =>
-		( {
-			placement: 'settings_ai',
-			intent: 'build',
-			journey_id: crypto.randomUUID(),
-		} ) as const;
-	const completed = (
-		runId: string,
-		turnId?: string,
-		edits?: number,
-		status: 'success' | 'error' = 'success'
-	) =>
-		event( runId, {
-			type: 'turn.completed',
-			timestamp: new Date().toISOString(),
-			sessionId: 'session-1',
-			status,
-			turnId,
-			edits,
-		} );
-
-	it.each( [
-		[ undefined, 'ai_response' ],
-		[ 0, 'ai_response' ],
-		[ 2, 'ai_edit' ],
-	] as const )( 'keeps edit evidence honest (edits=%s)', async ( edits, kind ) => {
-		const { connector } = await setup();
-		const context = journey();
-		rememberAccountJourney( connector, context );
-		connector.continueSession.mockResolvedValue( { runId: 'run-a' } );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
-		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
-		const turnId = connector.continueSession.mock.calls[ 0 ][ 2 ]!.turnId!;
-		await act( async () =>
-			connector.emit( 'onAgentEvent', completed( 'run-a', crypto.randomUUID(), 3 ) )
-		);
-		expect( connector.trackEvent ).not.toHaveBeenCalledWith(
-			TRACKS_EVENTS.ACCOUNT_JOURNEY_COMPLETED,
-			expect.anything()
-		);
-		await act( async () => connector.emit( 'onAgentEvent', completed( 'run-a', turnId, edits ) ) );
-		expect( connector.trackEvent ).toHaveBeenCalledWith( TRACKS_EVENTS.ACCOUNT_JOURNEY_COMPLETED, {
-			...context,
-			completion_kind: kind,
-			turn_id: turnId,
-		} );
-		await act( async () => connector.emit( 'onAgentEvent', completed( 'run-a', turnId, edits ) ) );
-		expect(
-			connector.trackEvent.mock.calls.filter(
-				( [ name ] ) => name === TRACKS_EVENTS.ACCOUNT_JOURNEY_COMPLETED
-			)
-		).toHaveLength( 1 );
-	} );
-
-	it( 'does not complete a queued journey from the previous turn', async () => {
-		const { connector } = await setup();
-		act( () => connector.emit( 'onAgentEvent', started( 'run-old' ) ) );
-		rememberAccountJourney( connector, journey() );
-		connector.continueSession.mockResolvedValue( { runId: 'run-new' } );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
-		expect( connector.continueSession ).not.toHaveBeenCalled();
-		await act( async () =>
-			connector.emit( 'onAgentEvent', completed( 'run-old', crypto.randomUUID(), 1 ) )
-		);
-		await act( async () => connector.emit( 'onAgentEvent', exited( 'run-old' ) ) );
-		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
-		const turnId = connector.continueSession.mock.calls[ 0 ][ 2 ]!.turnId!;
-		await act( async () => connector.emit( 'onAgentEvent', completed( 'run-old', turnId, 1 ) ) );
-		expect( connector.trackEvent ).not.toHaveBeenCalledWith(
-			TRACKS_EVENTS.ACCOUNT_JOURNEY_COMPLETED,
-			expect.anything()
-		);
-		await act( async () => connector.emit( 'onAgentEvent', completed( 'run-new', turnId, 1 ) ) );
-		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.ACCOUNT_JOURNEY_COMPLETED,
-			expect.objectContaining( { turn_id: turnId, completion_kind: 'ai_edit' } )
-		);
-	} );
-
-	it( 'does not convert failed turns or reconstruct attribution after reload', async () => {
-		const view = await setup();
-		const { connector } = view;
-		rememberAccountJourney( connector, journey() );
-		connector.continueSession.mockResolvedValue( { runId: 'run-a' } );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
-		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
-		const turnId = connector.continueSession.mock.calls[ 0 ][ 2 ]!.turnId!;
-		await act( async () =>
-			connector.emit( 'onAgentEvent', completed( 'run-a', turnId, 1, 'error' ) )
-		);
-		expect( connector.trackEvent ).not.toHaveBeenCalledWith(
-			TRACKS_EVENTS.ACCOUNT_JOURNEY_COMPLETED,
-			expect.anything()
-		);
-		view.unmount();
-		await setup( { connector } );
-		await act( async () => connector.emit( 'onAgentEvent', completed( 'run-a', turnId, 1 ) ) );
-		expect( connector.trackEvent ).not.toHaveBeenCalledWith(
-			TRACKS_EVENTS.ACCOUNT_JOURNEY_COMPLETED,
-			expect.anything()
-		);
-	} );
-} );
-
-it( 'does not cross attribution between overlapping sessions', async () => {
-	function Parallel() {
-		const a = useAgentRun( 'session-1' );
-		const b = useAgentRun( 'session-2' );
-		return (
-			<>
-				<button onClick={ () => void a.sendMessage( 'a' ) }>Send A</button>
-				<button onClick={ () => void b.sendMessage( 'b' ) }>Send B</button>
-			</>
-		);
-	}
-	const first = session();
-	const second = {
-		summary: makeSession( { id: 'session-2', ownerSiteId: 'site-b' } ),
-		entries: [],
-	};
-	first.summary.ownerSiteId = 'site-a';
-	const connector = createFakeConnector( { sessions: [ first, second ] } );
-	const queryClient = createTestQueryClient();
-	queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, 'session-1' ], first );
-	queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, 'session-2' ], second );
-	await setup( { connector, queryClient }, <Parallel /> );
-	const a = { placement: 'settings_ai', intent: 'build', journey_id: crypto.randomUUID() } as const;
-	const b = { ...a, journey_id: crypto.randomUUID() };
-	rememberAccountJourney( connector, a, 'site-a' );
-	rememberAccountJourney( connector, b, 'site-b' );
-	connector.continueSession.mockImplementation( async ( id ) => ( { runId: `run-${ id }` } ) );
-	fireEvent.click( screen.getByRole( 'button', { name: 'Send A' } ) );
-	fireEvent.click( screen.getByRole( 'button', { name: 'Send B' } ) );
-	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledTimes( 2 ) );
-	const idA = connector.continueSession.mock.calls.find( ( [ id ] ) => id === 'session-1' )![ 2 ]!
-		.turnId!;
-	const idB = connector.continueSession.mock.calls.find( ( [ id ] ) => id === 'session-2' )![ 2 ]!
-		.turnId!;
-	const finish = ( sessionId: string, turnId: string ) =>
-		connector.emit( 'onAgentEvent', {
-			sessionId,
-			runId: `run-${ sessionId }`,
-			event: {
-				type: 'turn.completed',
-				sessionId,
-				timestamp: new Date().toISOString(),
-				status: 'success',
-				turnId,
-				edits: 1,
-			},
-		} );
-	await act( async () => finish( 'session-2', idA ) );
-	expect( connector.trackEvent ).not.toHaveBeenCalledWith(
-		TRACKS_EVENTS.ACCOUNT_JOURNEY_COMPLETED,
-		expect.anything()
-	);
-	await act( async () => finish( 'session-2', idB ) );
-	expect( connector.trackEvent ).toHaveBeenCalledWith( TRACKS_EVENTS.ACCOUNT_JOURNEY_COMPLETED, {
-		...b,
-		turn_id: idB,
-		completion_kind: 'ai_edit',
-	} );
-	await act( async () => finish( 'session-1', idA ) );
-	expect( connector.trackEvent ).toHaveBeenCalledWith( TRACKS_EVENTS.ACCOUNT_JOURNEY_COMPLETED, {
-		...a,
-		turn_id: idA,
-		completion_kind: 'ai_edit',
 	} );
 } );
 

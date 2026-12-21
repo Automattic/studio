@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { resetLocaleData, setLocaleData } from '@wordpress/i18n';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { resetPanelLayout, SIDEBAR_PANEL_STORAGE_KEY } from '@/data/resizable-panels';
 import { SessionUIProvider } from '@/data/use-session-ui';
 import { HeaderSidebarToggle } from '@/features/sidebar/sidebar-toggle';
@@ -46,88 +46,99 @@ afterEach( () => {
 } );
 
 describe( 'resizable sidebar', () => {
-	it( 'shows the native window buttons only with the dock or flyout', async () => {
-		const connector = createFakeConnector(
-			{ sites: [ makeSite() ] },
-			{ reservesTrafficLightSpace: true }
+	it( 'shows the hosted app name without an icon only while the sidebar is docked', async () => {
+		const { container } = await setup(
+			createFakeConnector( { sites: [ makeSite() ] }, { capabilities: { localMachine: false } } )
 		);
-		const { unmount } = await setup( connector );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( true );
+		const icon = () => screen.queryByRole( 'img', { name: 'WordPress Studio' } );
+		expect( icon() ).not.toBeInTheDocument();
+		expect( screen.getByText( 'WordPress Studio' ) ).toBeVisible();
 		fireEvent.click( toggle() );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( false );
+		expect( screen.queryByText( 'WordPress Studio' ) ).not.toBeInTheDocument();
+		expect( icon() ).not.toBeInTheDocument();
+		expect( container.querySelector( `.${ styles.sidebarEdge }` ) ).toBeNull();
 		resize( 800 );
+		expect( container.querySelector( `.${ styles.sidebarEdge }` ) ).toBeNull();
 		fireEvent.click( toggle() );
-		const flyout = screen.getByRole( 'dialog', { name: 'Sidebar' } );
-		vi.spyOn( flyout, 'getBoundingClientRect' ).mockReturnValue( new DOMRect( -64, 6, 256, 600 ) );
-		fireEvent( flyout, new Event( 'transitionrun' ) );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( true, {
-			x: -64,
-			y: 6,
-		} );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Close sidebar' } ) );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( false );
-		unmount();
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( false );
+		expect( screen.getByRole( 'dialog', { name: 'Sidebar' } ) ).toHaveAttribute( 'data-open' );
+		expect( icon() ).not.toBeInTheDocument();
 	} );
 
-	it( 'keeps the native window buttons on the physical left with an RTL flyout', async () => {
-		resize( 1440 );
-		setLocaleData( { 'text direction\u0004ltr': [ 'rtl' ] } );
-		const connector = createFakeConnector(
-			{ sites: [ makeSite() ] },
-			{ reservesTrafficLightSpace: true }
-		);
-		await setup( connector );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( true );
-		fireEvent.click( toggle() );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( false );
+	it( 'opens the narrow sidebar instantly from the keyboard and animates the next click', async () => {
 		resize( 800 );
-		fireEvent.click( toggle() );
+		const { connector } = await setup();
+		act( () => connector.emit( 'onToggleSidebar' ) );
 		const flyout = screen.getByRole( 'dialog', { name: 'Sidebar' } );
-		vi.spyOn( flyout, 'getBoundingClientRect' ).mockReturnValue( new DOMRect( 544, 0, 256, 600 ) );
-		fireEvent( flyout, new Event( 'transitionrun' ) );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( true );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Close sidebar' } ) );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( false );
+		expect( flyout ).toHaveAttribute( 'data-instant', 'true' );
+
+		fireEvent.keyDown( flyout, { key: 'Escape' } );
+		await waitFor( () => expect( flyout ).not.toBeInTheDocument() );
+		fireEvent.click( toggle(), { detail: 1 } );
+		expect( screen.getByRole( 'dialog', { name: 'Sidebar' } ) ).not.toHaveAttribute(
+			'data-instant'
+		);
 	} );
 
-	it( 'restores the current sidebar state after leaving fullscreen', async () => {
+	it.each( [ 'ltr', 'rtl' ] )(
+		'keeps the native window buttons fixed in %s',
+		async ( direction ) => {
+			setLocaleData( { 'text direction\u0004ltr': [ direction ] } );
+			const connector = createFakeConnector(
+				{ sites: [ makeSite() ] },
+				{ reservesTrafficLightSpace: true }
+			);
+			const { unmount } = await setup( connector );
+			expect( screen.queryByRole( 'img', { name: 'WordPress Studio' } ) ).not.toBeInTheDocument();
+			expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( true );
+
+			fireEvent.click( toggle() );
+			resize( 800 );
+			fireEvent.click( toggle() );
+			const flyout = screen.getByRole( 'dialog', { name: 'Sidebar' } );
+			fireEvent( flyout, new Event( 'transitionrun' ) );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Close sidebar' } ) );
+			expect( connector.setTrafficLightState.mock.calls ).toEqual( [ [ true ], [ true ] ] );
+
+			unmount();
+			expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( false );
+		}
+	);
+
+	it( 'restores the window buttons after leaving fullscreen with the sidebar collapsed', async () => {
 		const connector = createFakeConnector(
 			{ sites: [ makeSite() ] },
 			{ reservesTrafficLightSpace: true }
 		);
 		await setup( connector );
 		act( () => connector.emit( 'onFullscreenChange', true ) );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( true );
-		act( () => connector.emit( 'onFullscreenChange', false ) );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( true );
-		act( () => connector.emit( 'onFullscreenChange', true ) );
 		fireEvent.click( toggle() );
+		connector.setTrafficLightState.mockClear();
 		act( () => connector.emit( 'onFullscreenChange', false ) );
-		expect( connector.setTrafficLightState ).toHaveBeenLastCalledWith( false );
+		expect( connector.setTrafficLightState ).toHaveBeenCalledExactlyOnceWith( true );
 	} );
 
 	it( 'resizes with the keyboard, clamps bounds, and persists its width', async () => {
 		const { unmount } = await setup();
-		expect( handle() ).toHaveAttribute( 'aria-valuenow', '272' );
+		expect( handle() ).toHaveAttribute( 'aria-valuemin', '260' );
+		expect( handle() ).toHaveAttribute( 'aria-valuenow', '260' );
 		fireEvent.keyDown( handle(), { key: 'ArrowRight' } );
-		expect( handle() ).toHaveAttribute( 'aria-valuenow', '288' );
+		expect( handle() ).toHaveAttribute( 'aria-valuenow', '276' );
 		unmount();
 		await setup();
 		const restored = handle();
-		expect( restored ).toHaveAttribute( 'aria-valuenow', '288' );
+		expect( restored ).toHaveAttribute( 'aria-valuenow', '276' );
 		fireEvent.keyDown( restored, { key: 'Home' } );
 		fireEvent.keyDown( restored, { key: 'ArrowLeft' } );
-		expect( restored ).toHaveAttribute( 'aria-valuenow', '264' );
+		expect( restored ).toHaveAttribute( 'aria-valuenow', '260' );
 		fireEvent.keyDown( restored, { key: 'ArrowRight', shiftKey: true } );
-		expect( restored ).toHaveAttribute( 'aria-valuenow', '304' );
+		expect( restored ).toHaveAttribute( 'aria-valuenow', '300' );
 		fireEvent.keyDown( restored, { key: 'End' } );
 		expect( restored ).toHaveAttribute( 'aria-valuenow', '320' );
 	} );
 
 	it.each( [
-		{ stored: null, expected: '272' },
-		{ stored: '240', expected: '264' },
+		{ stored: null, expected: '260' },
+		{ stored: '240', expected: '260' },
 		{ stored: '288', expected: '288' },
 	] )(
 		'restores the preferred $expected px width after narrowing the window',
@@ -150,7 +161,7 @@ describe( 'resizable sidebar', () => {
 		await setup();
 		resize( 1280 );
 		fireEvent.click( toggle() );
-		expect( handle() ).toHaveAttribute( 'aria-valuenow', '272' );
+		expect( handle() ).toHaveAttribute( 'aria-valuenow', '260' );
 	} );
 
 	it( 'closes on a double-click and keeps its width when reopened', async () => {
@@ -159,7 +170,7 @@ describe( 'resizable sidebar', () => {
 		fireEvent.mouseDown( handle(), { detail: 2 } );
 		expect( screen.queryByRole( 'separator', { name: 'Resize sidebar' } ) ).not.toBeInTheDocument();
 		fireEvent.click( toggle() );
-		expect( handle() ).toHaveAttribute( 'aria-valuenow', '288' );
+		expect( handle() ).toHaveAttribute( 'aria-valuenow', '276' );
 	} );
 
 	it( 'keeps the workspace toggle focused when collapsing and reopening the sidebar', async () => {
@@ -177,17 +188,19 @@ describe( 'resizable sidebar', () => {
 
 	it( 'stays collapsed across restarts until the interface is reset', async () => {
 		const { unmount } = await setup();
+		fireEvent.keyDown( handle(), { key: 'ArrowRight' } );
 		fireEvent.click( toggle() );
 		unmount();
 		await setup();
 		expect( toggle() ).toHaveAccessibleName( 'Show sidebar' );
 		act( () => resetPanelLayout() );
 		expect( toggle() ).toHaveAccessibleName( 'Hide sidebar' );
+		expect( handle() ).toHaveAttribute( 'aria-valuenow', '260' );
 	} );
 
 	it( 'retains width but resets scroll after collapsing and reopening', async () => {
 		await setup();
-		fireEvent.mouseDown( handle(), { button: 0, clientX: 272 } );
+		fireEvent.mouseDown( handle(), { button: 0, clientX: 260 } );
 		fireEvent.mouseUp( document, { clientX: 320 } );
 		expect( handle() ).toHaveAttribute( 'aria-valuenow', '320' );
 		const sidebar = screen
@@ -201,13 +214,26 @@ describe( 'resizable sidebar', () => {
 		expect( sidebar.scrollTop ).toBe( 0 );
 	} );
 
+	it( 'only settles a drag release and cancels it when toggled', async () => {
+		await setup();
+		const root = screen.getByRole( 'main' ).parentElement!;
+		fireEvent.mouseDown( handle(), { button: 0, clientX: 260 } );
+		expect( root ).not.toHaveAttribute( 'data-sidebar-settling' );
+		fireEvent.mouseUp( document, { clientX: 80 } );
+		expect( root ).toHaveAttribute( 'data-sidebar-settling' );
+		fireEvent.click( toggle() );
+		expect( root ).not.toHaveAttribute( 'data-sidebar-settling' );
+		fireEvent.click( toggle() );
+		expect( root ).not.toHaveAttribute( 'data-sidebar-settling' );
+	} );
+
 	it( 'clamps a drag to the maximum and ignores non-primary buttons', async () => {
 		await setup();
-		fireEvent.mouseDown( handle(), { button: 2, clientX: 272 } );
+		fireEvent.mouseDown( handle(), { button: 2, clientX: 260 } );
 		fireEvent.mouseUp( document, { clientX: 900 } );
-		expect( handle() ).toHaveAttribute( 'aria-valuenow', '272' );
+		expect( handle() ).toHaveAttribute( 'aria-valuenow', '260' );
 		expect( localStorage.getItem( SIDEBAR_PANEL_STORAGE_KEY ) ).toBeNull();
-		fireEvent.mouseDown( handle(), { button: 0, clientX: 272 } );
+		fireEvent.mouseDown( handle(), { button: 0, clientX: 260 } );
 		fireEvent.mouseUp( document, { clientX: 900 } );
 		expect( handle() ).toHaveAttribute( 'aria-valuenow', '320' );
 	} );
@@ -218,9 +244,43 @@ describe( 'resizable sidebar', () => {
 		await setup();
 		fireEvent.mouseDown( handle(), { button: 0, clientX: 500 } );
 		fireEvent.mouseUp( document, { clientX: 460 } );
-		expect( handle() ).toHaveAttribute( 'aria-valuenow', '312' );
+		expect( handle() ).toHaveAttribute( 'aria-valuenow', '300' );
 		fireEvent.keyDown( handle(), { key: 'ArrowLeft' } );
-		expect( handle() ).toHaveAttribute( 'aria-valuenow', '328' );
+		expect( handle() ).toHaveAttribute( 'aria-valuenow', '316' );
+	} );
+} );
+
+describe( 'panel visibility', () => {
+	it.each( [ false, true ] )(
+		'reopens the sidebar when the panel closes (sidebar hidden first: %s)',
+		async ( hideFirst ) => {
+			const site = makeSite( { running: false } );
+			renderApp( {
+				connector: createFakeConnector( { sites: [ site ] } ),
+				path: `/sites/${ site.id }/new`,
+			} );
+			const showPanel = await screen.findByRole( 'button', { name: 'Show panel' } );
+			if ( hideFirst ) fireEvent.click( toggle() );
+			fireEvent.click( showPanel );
+			expect( toggle() ).toHaveAccessibleName( 'Show sidebar' );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Hide panel' } ) );
+			expect( handle() ).toBeInTheDocument();
+			fireEvent.click( toggle() );
+			expect( toggle() ).toHaveAccessibleName( 'Show sidebar' );
+		}
+	);
+
+	it( 'keeps the sidebar unpinned when the panel closes in a narrow window', async () => {
+		resize( 800 );
+		const site = makeSite( { running: true } );
+		renderApp( {
+			connector: createFakeConnector( { sites: [ site ] } ),
+			path: `/sites/${ site.id }/new`,
+		} );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Hide panel' } ) );
+		expect( toggle() ).toHaveAccessibleName( 'Show sidebar' );
+		resize( 1280 );
+		expect( toggle() ).toHaveAccessibleName( 'Show sidebar' );
 	} );
 } );
 
@@ -243,18 +303,17 @@ describe( 'overlay sidebar', () => {
 	);
 
 	it( 'overlays the content below the docking width', async () => {
-		localStorage.setItem( SIDEBAR_PANEL_STORAGE_KEY, '264' );
-		resize( 983 );
+		resize( 979 );
 		await setup();
 		expect( toggle() ).toHaveAccessibleName( 'Show sidebar' );
 		fireEvent.click( toggle() );
 		expect( screen.queryByRole( 'separator', { name: 'Resize sidebar' } ) ).not.toBeInTheDocument();
-		resize( 984 );
+		resize( 980 );
 		expect( screen.queryByRole( 'separator', { name: 'Resize sidebar' } ) ).not.toBeInTheDocument();
 		expect( screen.getByRole( 'dialog', { name: 'Sidebar' } ) ).toBeInTheDocument();
 		fireEvent.click( toggle() );
-		expect( handle() ).toHaveAttribute( 'aria-valuenow', '264' );
-		resize( 983 );
+		expect( handle() ).toHaveAttribute( 'aria-valuenow', '260' );
+		resize( 979 );
 		expect( toggle() ).toHaveAccessibleName( 'Show sidebar' );
 	} );
 

@@ -5,11 +5,16 @@
 #   server.sh install                  installs the packages, WordPress and the user
 #   server.sh start <key.pub> <kind>   seeds the site and starts sshd in the background
 #
+# With WEB_URL set, such as http://localhost:8095, the site lives at that address and PHP serves it
+# on port 8080, for the agent evals that open its pages (scripts/eval/ssh.mjs).
+#
 # Kinds of server:
 #   bash         bash login shell
 #   zsh          zsh login shell
 #   gateway      rewrites commands as WP Engine's gateway does: splits them as a shell would, dropping
 #                quotes and backslashes, and runs the words joined by spaces
+#   one-session  runs one session per connection, as 20i's gateway does: a second one on a shared
+#                connection fails
 #   no-tools     no mysql, mysqldump, tar or gzip for `deploy`, so Studio uses its PHP fallbacks
 #   linked-core  WordPress in __wp__, which the site's wp-load.php links to, as on WordPress.com
 set -eu
@@ -56,7 +61,7 @@ start)
 		printf '%s\n' \"define( 'WP_CONTENT_DIR', '$site/wp-content' );\" |
 			wp --path=$core config create --config-file=$site/wp-config.php --dbname=wp --dbuser=wp \
 				--dbpass=wp --dbprefix=acme_ --extra-php --quiet
-		wp --path=$core core install --url=http://acme.test --title='Acme Production' \
+		wp --path=$core core install --url=${WEB_URL:-http://acme.test} --title='Acme Production' \
 			--admin_user=boss --admin_password=boss --admin_email=boss@acme.test --skip-email --quiet
 		wp --path=$core post create --post_title='Only on production' --post_status=publish --quiet"
 
@@ -70,12 +75,44 @@ start)
 		chmod +x /usr/local/bin/gateway
 		printf '\nMatch User deploy\n\tForceCommand /usr/local/bin/gateway\n' >> /etc/ssh/sshd_config
 		;;
+	# The sessions of one connection share its sshd process, their parent, and its address.
+	one-session)
+		install -d -m 1777 /tmp/sessions
+		cat > /usr/local/bin/one-session <<-'EOF'
+			#!/bin/sh
+			connection=$(printf '%s %s' "$PPID" "$SSH_CONNECTION" | cksum | cut -d ' ' -f 1)
+			if ! mkdir "/tmp/sessions/$connection" 2> /dev/null; then
+				echo 'SSH onward connection unavailable; session closed.' >&2
+				exit 255
+			fi
+			[ -n "${SSH_ORIGINAL_COMMAND:-}" ] || exec "$SHELL" -l
+			exec "$SHELL" -c "$SSH_ORIGINAL_COMMAND"
+		EOF
+		chmod +x /usr/local/bin/one-session
+		printf '\nMatch User deploy\n\tForceCommand /usr/local/bin/one-session\n' >> /etc/ssh/sshd_config
+		;;
 	# Out of the PATH sshd gives `deploy`, and still in root's, which the CLI may run as.
 	no-tools) for tool in mysql mysqldump mariadb mariadb-dump tar gzip; do
 		mv "/usr/bin/$tool" /usr/local/sbin/
 	done ;;
 	esac
 	/usr/sbin/sshd -p 2222 -o PasswordAuthentication=no
+	if [ -n "${WEB_URL:-}" ]; then
+		# PHP's own server, sending what isn't a file to WordPress.
+		cat > /usr/local/lib/router.php <<-EOF
+			<?php
+			\$path = parse_url( \$_SERVER['REQUEST_URI'], PHP_URL_PATH );
+			\$file = '$site' . \$path;
+			if ( is_file( \$file ) ) {
+				return false;
+			}
+			\$index = is_dir( \$file ) && is_file( rtrim( \$file, '/' ) . '/index.php' ) ? rtrim( \$path, '/' ) . '/index.php' : '/index.php';
+			\$_SERVER['SCRIPT_NAME'] = \$index;
+			require '$site' . \$index;
+		EOF
+		su deploy -s /bin/sh -c "PHP_CLI_SERVER_WORKERS=8 php -S 0.0.0.0:8080 -t $site \
+			/usr/local/lib/router.php > /tmp/web.log 2>&1 &"
+	fi
 	echo "SSH server ready: $kind"
 	;;
 esac

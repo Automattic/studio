@@ -3,9 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DOTS, dotsTileSvg, edgesOf, framingFor, renderLook, WHOLE_WINDOW } from '../frame.ts';
+import { DOTS, edgesOf, framingFor, renderLook, WHOLE_WINDOW } from '../frame.ts';
 import { loadLook, withBackground } from '../look.ts';
-import { LOOKS_DIR } from '../paths.ts';
 import { cropFor, encodeStill, writeIfChanged } from '../still.ts';
 import { collapseRepeats, encodeVideo, resample } from '../video.ts';
 
@@ -349,16 +348,6 @@ describe( 'dot field', () => {
 			.raw()
 			.toBuffer( { resolveWithObject: true } );
 		expect( [ data[ 0 ], data[ 1 ], data[ 2 ] ] ).toEqual( [ 0x18, 0x18, 0x18 ] );
-	} );
-
-	it( 'keeps the tiles in looks/backgrounds the same as the frame draws', async () => {
-		for ( const scheme of [ 'light', 'dark' ] as const ) {
-			const tile = await readFile(
-				path.join( LOOKS_DIR, 'backgrounds', `dots-${ scheme }.svg` ),
-				'utf8'
-			);
-			expect( tile ).toBe( dotsTileSvg( scheme ) );
-		}
 	} );
 } );
 

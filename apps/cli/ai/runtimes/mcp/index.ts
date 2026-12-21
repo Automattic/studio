@@ -5,6 +5,7 @@ import {
 	CLIENT_INFO_META_KEY,
 	McpServer,
 	ResourceNotFoundError,
+	TRACEPARENT_META_KEY,
 	inputRequired,
 	inputResponse,
 	type ClientCapabilities,
@@ -122,6 +123,12 @@ function appPages(): AppPage[] {
 	return [ designPickerPage(), libraryPage() ].filter( ( page ) => page !== null );
 }
 
+// The trace a request is part of, when its client says so (W3C Trace Context).
+function traceparentOf( meta?: Record< string, unknown > ): string | undefined {
+	const traceparent = meta?.[ TRACEPARENT_META_KEY ];
+	return typeof traceparent === 'string' ? traceparent : undefined;
+}
+
 // The skills for hosts with the Skills extension: the ones users ask Studio for directly, and
 // the user's own for all sites.
 function serveSkills( mcp: McpServer, onRequest: ( context: ServerContext ) => void ) {
@@ -223,7 +230,7 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 		{ name: 'studio', version: '1.0.0' },
 		{
 			instructions:
-				'WordPress Studio builds and manages local WordPress sites. Before any WordPress site task, call studio_instructions and follow what it returns.',
+				'WordPress Studio builds and manages local WordPress sites, which are available without signing in. Before any WordPress site task, call studio_instructions and follow what it returns. If a tool requires WordPress.com authentication, ask the user to complete sign-in through WordPress Studio, the WordPress library if available, or `studio auth login` in their own terminal. Do not run login for the user or ask for tokens in chat. Retry after the user confirms they are signed in.',
 			cacheHints: {
 				'server/discover': BUILD_CACHE_HINT,
 				'resources/list': BUILD_CACHE_HINT,
@@ -359,6 +366,8 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 		return runServedTool( tool, args, {
 			onProgress: progressReporter( context ),
 			signal: context.mcpReq.signal,
+			client: tracks?.agent_name,
+			traceparent: traceparentOf( request.params._meta ),
 		} );
 	} );
 

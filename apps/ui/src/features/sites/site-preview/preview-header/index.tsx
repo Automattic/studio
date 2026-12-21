@@ -38,7 +38,7 @@ interface PreviewHeaderProps {
 	onOpenExternal?: () => void;
 	browserActions?: PreviewBrowserActions;
 	adminBarActions?: ReturnType< typeof useFrontendAdminBar >;
-	onExternalNavigate?: ( url: string ) => void;
+	onExternalNavigate: ( url: string ) => void;
 	responsive?: PreviewResponsiveActions;
 	screenshot?: PreviewScreenshotActions;
 	annotation?: BrowserMenuItemsProps[ 'annotation' ];
@@ -70,6 +70,12 @@ export function PreviewHeader( {
 	const { layout: headerLayout, attachBrowserHeader } = useSiteHeader();
 	const windowControlsInset = useWindowControlsInset( 'toolbar' );
 	const openSettings = useOpenSettings();
+	const { wpcomDashboardUrl } = site;
+	const openSiteSettings = ! live
+		? () => openSettings( 'site', site.id )
+		: wpcomDashboardUrl
+		? () => onExternalNavigate( wpcomDashboardUrl )
+		: undefined;
 	const disabled = ! canPreview || isStarting || isStopping;
 
 	const addressBar = (
@@ -80,10 +86,11 @@ export function PreviewHeader( {
 			remote={ live }
 			onNavigate={ ( nextPath ) => onPathChange?.( nextPath ) }
 			pageTitle={ browserState.title }
+			pageUrl={ browserState.failed ? null : browserState.url }
 			loading={ browserState.loading }
 			compact={ headerLayout === 'mobile-overflow' }
 			onOpenExternal={ onOpenExternal }
-			onOpenSiteSettings={ live ? undefined : () => openSettings( 'site', site.id ) }
+			onOpenSiteSettings={ openSiteSettings }
 			onExternalNavigate={ onExternalNavigate }
 			disabled={ ! canPreview || isStarting || isStopping }
 		/>
@@ -118,6 +125,7 @@ export function PreviewHeader( {
 				<div data-site-header-navigation className={ styles.navigation }>
 					<BrowserHistoryButton
 						direction="back"
+						showFullUrl={ live }
 						browserState={ browserState }
 						shortcut={ shortcuts.back }
 						disabled={ disabled }
@@ -127,6 +135,7 @@ export function PreviewHeader( {
 					<span hidden={ headerLayout === 'mobile-overflow' && ! browserState.canGoForward }>
 						<BrowserHistoryButton
 							direction="forward"
+							showFullUrl={ live }
 							browserState={ browserState }
 							shortcut={ shortcuts.forward }
 							disabled={ disabled }

@@ -1,3 +1,4 @@
+import { readAuthToken } from '@studio/common/lib/auth-token';
 import { CheckpointCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __, sprintf } from '@wordpress/i18n';
 import { saveCheckpoint } from 'cli/lib/checkpoints';
@@ -13,9 +14,12 @@ export async function runCommand( siteFolder: string, name?: string ): Promise< 
 	const site = await getSiteByFolder( siteFolder );
 	logger.reportStart( LoggerAction.SAVE, __( 'Saving checkpoint…' ) );
 	const trimmedName = name?.trim();
+	const account = await readAuthToken().catch( () => null );
+	const savedBy = account?.displayName.trim();
 	const checkpoint = await saveCheckpoint( site, {
 		kind: 'manual',
 		...( trimmedName ? { name: trimmedName } : {} ),
+		...( savedBy ? { savedBy } : {} ),
 	} );
 	/* translators: %s: a checkpoint's id */
 	logger.reportSuccess( sprintf( __( 'Checkpoint %s saved' ), checkpoint.id ) );

@@ -6,12 +6,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { readAuthToken } from '@studio/common/lib/auth-token';
-import * as store from '@studio/common/lib/config/store';
 import { vi } from 'vitest';
 import { sendIpcEventToRenderer } from 'src/ipc-utils';
 import { __resetPendingAuthContext, setPendingAuthContext } from 'src/lib/auth-tracks-context';
 import { handleAuthDeeplink } from 'src/lib/deeplink/handlers/auth';
-import { recordTracksEvent, TRACKS_EVENTS } from 'src/lib/tracks';
 
 // The account WordPress.com's `/me` answers with, or the error it fails with.
 const mockMe = ( me: object | Error ) =>
@@ -97,17 +95,14 @@ describe( 'handleAuthDeeplink', () => {
 		await expectErrorDialog( 'Authentication error' );
 	} );
 
-	describe( 'ignores a link that does not answer a sign-in started in Studio', () => {
+	describe( 'refuses a link that does not answer a sign-in started in Studio', () => {
 		beforeEach( () => {
 			mockMe( { ID: 666, email: 'attacker@example.com', display_name: 'Attacker' } );
 		} );
 
 		const expectIgnored = async () => {
 			expect( fetch ).not.toHaveBeenCalled();
-			expect( sendIpcEventToRenderer ).not.toHaveBeenCalled();
-			expect( dialog.showMessageBox ).not.toHaveBeenCalled();
-			expect( recordTracksEvent ).not.toHaveBeenCalled();
-			await expect( readAuthToken() ).resolves.toBeNull();
+			await expectErrorDialog( 'This sign-in link is no longer valid' );
 		};
 
 		it( 'without a state', async () => {
@@ -139,108 +134,8 @@ describe( 'handleAuthDeeplink', () => {
 			);
 
 			expect( fetch ).not.toHaveBeenCalled();
+			expect( dialog.showMessageBox ).not.toHaveBeenCalled();
 			await expect( readAuthToken() ).resolves.toMatchObject( { accessToken: 'mock-token' } );
-		} );
-	} );
-
-	describe( 'Tracks event', () => {
-		let state: string | undefined;
-		const successUrl = () =>
-			new URL(
-				`wp-studio://auth#access_token=mock-token&expires_in=3600${
-					state ? '&state=' + state : ''
-				}`
-			);
-
-		const lastAuthEventProps = () => {
-			const calls = vi
-				.mocked( recordTracksEvent )
-				.mock.calls.filter( ( [ event ] ) => event === TRACKS_EVENTS.WPCOM_AUTH );
-			return calls.at( -1 )?.[ 1 ];
-		};
-
-		beforeEach( () => {
-			__resetPendingAuthContext();
-			state = undefined;
-			mockMe( { ID: 123, email: 'user@example.com', display_name: 'Test User' } );
-		} );
-
-		it( 'records a successful login with the initiating context', async () => {
-			state = setPendingAuthContext( 'top_bar', 'existing' ).auth_attempt_id;
-
-			await handleAuthDeeplink( successUrl() );
-
-			expect( lastAuthEventProps() ).toMatchObject( {
-				success: true,
-				source: 'top_bar',
-				account_type: 'existing',
-			} );
-		} );
-
-		// `is_a11n` is derived from the stored token, so recording before the write would tag every
-		// Automattician's login as `false`.
-		it( 'records the success only after the token is stored', async () => {
-			state = setPendingAuthContext( 'onboarding', 'new' ).auth_attempt_id;
-			let storedWhenRecorded: unknown;
-			vi.mocked( recordTracksEvent ).mockImplementation( async () => {
-				storedWhenRecorded = store.readConfigSync().providers.configs.wpcom;
-			} );
-
-			await handleAuthDeeplink( successUrl() );
-
-			expect( storedWhenRecorded ).toMatchObject( { token: 'mock-token' } );
-		} );
-
-		it( 'records a denied authorization as a failure', async () => {
-			state = setPendingAuthContext( 'previews_tab', 'existing' ).auth_attempt_id;
-
-			await handleAuthDeeplink(
-				new URL( `wp-studio://auth#error=access_denied&state=${ state }` )
-			);
-
-			expect( lastAuthEventProps() ).toMatchObject( {
-				success: false,
-				source: 'previews_tab',
-				account_type: 'existing',
-				failure_reason: 'access_denied',
-			} );
-		} );
-
-		it( 'classifies a missing token as a token error', async () => {
-			state = setPendingAuthContext( 'settings', 'existing' ).auth_attempt_id;
-
-			await handleAuthDeeplink( new URL( `wp-studio://auth#expires_in=0&state=${ state }` ) );
-
-			expect( lastAuthEventProps() ).toMatchObject( {
-				success: false,
-				failure_reason: 'token_error',
-			} );
-		} );
-
-		it( 'classifies a failing profile fetch', async () => {
-			state = setPendingAuthContext( 'settings', 'existing' ).auth_attempt_id;
-			mockMe( new Error( 'network down' ) );
-
-			await handleAuthDeeplink( successUrl() );
-
-			expect( lastAuthEventProps() ).toMatchObject( {
-				success: false,
-				failure_reason: 'profile_fetch_failed',
-			} );
-		} );
-
-		// Same failure as the CLI's config-write case, so it must classify the same way — otherwise
-		// `profile_fetch_failed` would mean two different things depending on channel.
-		it( 'classifies a failure to store the token as unknown', async () => {
-			state = setPendingAuthContext( 'settings', 'existing' ).auth_attempt_id;
-			vi.spyOn( store, 'updateConfig' ).mockRejectedValue( new Error( 'disk full' ) );
-
-			await handleAuthDeeplink( successUrl() );
-
-			expect( lastAuthEventProps() ).toMatchObject( {
-				success: false,
-				failure_reason: 'unknown',
-			} );
 		} );
 	} );
 } );

@@ -66,14 +66,20 @@ import {
 } from 'cli/lib/dependency-management/paths';
 import { updateServerFiles } from 'cli/lib/dependency-management/setup';
 import { downloadWordPress } from 'cli/lib/dependency-management/wordpress';
+import { getExternalDatabaseError } from 'cli/lib/external-database';
 import { copyLanguagePackToSite } from 'cli/lib/language-packs';
 import { validateSupportedPhpVersion } from 'cli/lib/php-versions';
 import { confirm, input, password, select } from 'cli/lib/prompts';
-import { assertSiteCapacity, assertSiteCountLimit } from 'cli/lib/site-capacity';
+import { assertSiteCapacity } from 'cli/lib/site-capacity';
 import { getPreferredSiteLanguage } from 'cli/lib/site-language';
 import { generateSiteName } from 'cli/lib/site-name';
 import { getDefaultSitePath } from 'cli/lib/site-paths';
-import { logSiteDetails, openSiteInBrowser, setupCustomDomain } from 'cli/lib/site-utils';
+import {
+	logSiteDetails,
+	openSiteInBrowser,
+	setupCustomDomain,
+	shouldOpenSiteInBrowser,
+} from 'cli/lib/site-utils';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import {
 	completeSourceImport,
@@ -196,7 +202,6 @@ async function validateBeforeSourceImport(
 		throw new LoggerError( __( 'The selected directory is already in use.' ) );
 	}
 
-	assertSiteCountLimit( sites );
 	validateCustomDomain( options.customDomain, sites );
 
 	const adminEmail = options.adminEmail?.trim();
@@ -286,7 +291,6 @@ export async function runCommand(
 			throw new LoggerError( __( 'The selected directory is already in use.' ) );
 		}
 
-		assertSiteCountLimit( cliConfig.sites );
 		validateCustomDomain( options.customDomain, cliConfig.sites );
 
 		logger.reportSuccess( __( 'Site configuration validated' ) );
@@ -451,7 +455,7 @@ export async function runCommand(
 				if ( ! options.skipLogDetails ) {
 					logSiteDetails( siteDetails );
 				}
-				if ( ! options.skipBrowser ) {
+				if ( shouldOpenSiteInBrowser( options.skipBrowser ) ) {
 					await openSiteInBrowser( siteDetails );
 				}
 			} catch ( error ) {
@@ -460,6 +464,10 @@ export async function runCommand(
 					if ( ! isWordPressDirResult ) {
 						await fs.promises.rm( sitePath, { recursive: true, force: true } );
 					}
+				}
+				const externalDatabaseError = getExternalDatabaseError( sitePath, error );
+				if ( externalDatabaseError ) {
+					throw externalDatabaseError;
 				}
 				throw new LoggerError(
 					importRun
@@ -499,6 +507,10 @@ export async function runCommand(
 					if ( ! isWordPressDirResult ) {
 						await fs.promises.rm( sitePath, { recursive: true, force: true } );
 					}
+				}
+				const externalDatabaseError = getExternalDatabaseError( sitePath, error );
+				if ( externalDatabaseError ) {
+					throw externalDatabaseError;
 				}
 				let message: string = __( 'Failed to set up WordPress' );
 				if ( importRun ) {

@@ -11,7 +11,6 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { useConnector } from '@/data/core';
-import { getRemoteSiteName } from '@/data/remote-site-name';
 import {
 	remotePublishTargetKey,
 	remoteSitesQueryKey,
@@ -22,6 +21,7 @@ import {
 	RemoteSitePicker,
 	RemoteSitePickerSkeleton,
 	RemoteSiteCard,
+	SiteIssueAction,
 } from '@/features/remote-site-picker';
 import styles from './existing-site-step.module.css';
 import { ProviderLogo } from './provider-logo';
@@ -96,7 +96,8 @@ export function ExistingSiteStep( {
 				key: remotePublishTargetKey( provider, site.id ),
 				label: getProvider( provider ).label,
 				details: descriptor.describe( site ).details,
-				issue: descriptor.issue?.( site, 'pull' ) ?? null,
+				issue: descriptor.issue?.( site, 'push' ) ?? null,
+				issueAction: descriptor.issueAction?.( site ),
 				refreshing: isFetching,
 			};
 		} )
@@ -144,7 +145,7 @@ export function ExistingSiteStep( {
 				</>
 			) }
 			{ loading && eligible.length === 0 && (
-				<RemoteSitePickerSkeleton compact label={ __( 'Loading websites…' ) } />
+				<RemoteSitePickerSkeleton label={ __( 'Loading websites…' ) } />
 			) }
 			{ failed.map( ( { provider } ) => (
 				<p role="alert" key={ provider }>
@@ -160,7 +161,6 @@ export function ExistingSiteStep( {
 			) }
 			{ eligible.length > 0 && (
 				<RemoteSitePicker
-					compactControls
 					items={ eligible }
 					getKey={ ( row ) => row.key }
 					getSearchText={ ( { site, label, details } ) =>
@@ -170,22 +170,28 @@ export function ExistingSiteStep( {
 					refreshing={ refreshing }
 					disabled={ connect.isPending }
 					onRefresh={ refresh }
-					renderItem={ ( { provider, site, label, details, issue, refreshing } ) => (
+					renderItem={ ( { provider, site, label, details, issue, issueAction, refreshing } ) => (
 						<RemoteSiteCard
-							name={ getRemoteSiteName( site ) }
-							url={ site.url }
-							icon={ <ProviderLogo provider={ provider } compact /> }
+							site={ site }
+							fallback={ <ProviderLogo provider={ provider } compact /> }
 							description={ label }
 							disabled={ connect.isPending || refreshing || !! issue }
 							onSelect={ () => connect.mutate( { provider, site } ) }
 							onOpen={ site.url ? () => void connector.openExternalUrl( site.url ) : undefined }
-							badges={ details.map( ( detail ) => (
-								<Badge key={ detail.title } variant="secondary">
+							trailing={ details.map( ( detail ) => (
+								<Badge key={ detail.title } size="xs">
 									{ detail.value }
 								</Badge>
 							) ) }
 						>
-							{ issue && <p>{ issue }</p> }
+							<SiteIssueAction
+								provider={ provider }
+								site={ site }
+								issue={ issue }
+								action={ issue ? issueAction : undefined }
+								disabled={ disabled || connect.isPending || refreshing }
+								localSiteId={ siteId }
+							/>
 						</RemoteSiteCard>
 					) }
 				/>

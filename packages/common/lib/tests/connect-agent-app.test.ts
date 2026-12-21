@@ -141,10 +141,24 @@ function recordPlugins( apps = [ 'claude-code', 'codex', 'grok-build' ], version
 			path.join( home, '.grok', 'installed-plugins', 'registry.json' ),
 			JSON.stringify( {
 				version: 1,
-				repos: { 'wp-studio-8a7854ad': { plugins: { 'wp-studio': { version } } } },
+				repos: {
+					'wp-studio-8a7854ad': {
+						kind: { type: 'Local', source_path: path.join( marketplace(), 'wp-studio' ) },
+						plugins: { 'wp-studio': { version } },
+					},
+				},
 			} )
 		);
 	}
+}
+
+function recordDirectoryPlugin( name = 'wp-studio' ) {
+	const config = process.env.CODEX_HOME ?? path.join( home, '.codex' );
+	const root = path.join( config, 'plugins', 'cache', 'openai-curated-remote', 'wp-studio' );
+	write(
+		path.join( root, '2.0.0', '.codex-plugin', 'plugin.json' ),
+		JSON.stringify( { name, version: '2.0.0' } )
+	);
 }
 
 const cliCalls = () =>
@@ -173,9 +187,19 @@ describe.skipIf( process.platform === 'win32' )( 'connectAgentApp with an app’
 		expect( ( options as { env: NodeJS.ProcessEnv } ).env.PATH ).toContain( SHELL_BIN );
 	} );
 
-	it( 'writes a marketplace whose plugin starts this Studio’s CLI in every app', async () => {
+	it( 'opens the ChatGPT listing without installing a plugin or writing a marketplace', async () => {
 		installCli( `${ SHELL_BIN }/codex` );
 		await connectAgentApp( 'codex', studio );
+		expect( openUrl ).toHaveBeenCalledWith(
+			'https://chatgpt.com/plugins/plugins_6ad3ad9e33f48191b7ee5f08bf3b6e7e?open_in_app'
+		);
+		expect( cliCalls() ).toEqual( [] );
+		expect( fs.existsSync( marketplace() ) ).toBe( false );
+	} );
+
+	it( 'writes a marketplace whose plugin starts this Studio’s CLI in every app', async () => {
+		installCli( `${ SHELL_BIN }/claude` );
+		await connectAgentApp( 'claude-code', studio );
 		const plugin = path.join( marketplace(), 'wp-studio' );
 		const server = {
 			command: '/studio/node',
@@ -211,23 +235,23 @@ describe.skipIf( process.platform === 'win32' )( 'connectAgentApp with an app’
 	} );
 
 	it( 'carries on past a marketplace or plugin the app already has', async () => {
-		installCli( `${ SHELL_BIN }/codex` );
+		installCli( `${ SHELL_BIN }/claude` );
 		mockCli( ( args ) =>
 			args[ 1 ] === 'marketplace'
 				? { error: true, output: 'Marketplace `studio` is already added from https://github.com/x' }
 				: {}
 		);
-		await expect( connectAgentApp( 'codex', studio ) ).resolves.toBeUndefined();
+		await expect( connectAgentApp( 'claude-code', studio ) ).resolves.toBeUndefined();
 		expect( cliCalls() ).toHaveLength( 2 );
 	} );
 
 	it( 'serializes connections to different apps and removes their staging files', async () => {
-		installCli( `${ SHELL_BIN }/claude`, `${ SHELL_BIN }/codex` );
+		installCli( `${ SHELL_BIN }/claude`, `${ SHELL_BIN }/grok` );
 		await Promise.all( [
 			connectAgentApp( 'claude-code', studio ),
-			connectAgentApp( 'codex', studio ),
+			connectAgentApp( 'grok-build', studio ),
 		] );
-		expect( cliCalls() ).toHaveLength( 4 );
+		expect( cliCalls() ).toHaveLength( 3 );
 		expect( fs.readdirSync( path.dirname( marketplace() ) ) ).toEqual( [ 'agent-plugins' ] );
 	} );
 
@@ -244,8 +268,8 @@ describe.skipIf( process.platform === 'win32' )( 'connectAgentApp with an app’
 
 	it( 'reports an app that isn’t installed', async () => {
 		installCli();
-		await expect( connectAgentApp( 'codex', studio ) ).rejects.toThrow(
-			'ChatGPT isn’t installed on this computer.'
+		await expect( connectAgentApp( 'claude-code', studio ) ).rejects.toThrow(
+			'Claude Code isn’t installed on this computer.'
 		);
 		expect( cliCalls() ).toEqual( [] );
 	} );
@@ -269,6 +293,43 @@ describe.skipIf( process.platform === 'win32' )( 'connectAgentApp with an app’
 		} );
 		expect( apps.find( ( app ) => app.id === 'codex' )?.installed ).toBe( false );
 		expect( cliCalls() ).toEqual( [] );
+	} );
+
+	it( 'recognizes the ChatGPT directory plugin without a config entry and leaves it alone', async () => {
+		installCli( `${ SHELL_BIN }/codex` );
+		const config = path.join( home, 'custom-codex' );
+		vi.stubEnv( 'CODEX_HOME', config );
+		recordDirectoryPlugin();
+
+		const apps = await detectAgentApps( studio );
+		expect( apps.find( ( app ) => app.id === 'codex' ) ).toEqual( {
+			id: 'codex',
+			installed: true,
+			connected: true,
+		} );
+		await connectAgentApp( 'codex', studio );
+		expect( openUrl ).not.toHaveBeenCalled();
+		expect( cliCalls() ).toEqual( [] );
+		expect( fs.existsSync( marketplace() ) ).toBe( false );
+	} );
+
+	it( 'ignores a directory cache with the wrong plugin manifest', async () => {
+		installCli( `${ SHELL_BIN }/codex` );
+		recordDirectoryPlugin( 'other-plugin' );
+		const apps = await detectAgentApps( studio );
+		expect( apps.find( ( app ) => app.id === 'codex' )?.connected ).toBe( false );
+	} );
+
+	it( 'updates only the marketplace copy when both Codex plugins are installed', async () => {
+		installCli( `${ SHELL_BIN }/codex` );
+		recordDirectoryPlugin();
+		recordPlugins( [ 'codex' ], '2.0.1' );
+		const apps = await detectAgentApps( studio );
+		expect( apps.find( ( app ) => app.id === 'codex' )?.updateStatus ).toBe( 'available' );
+		await connectAgentApp( 'codex', studio );
+		expect( cliCalls() ).toEqual( [
+			[ `${ SHELL_BIN }/codex`, 'plugin', 'add', 'wp-studio@studio' ],
+		] );
 	} );
 
 	it( 'offers updates for older installed plugins, without downgrading newer versions', async () => {
@@ -332,48 +393,124 @@ describe.skipIf( process.platform === 'win32' )( 'connectAgentApp with an app’
 	} );
 } );
 
+const cursorPlugin = () => path.join( home, '.cursor', 'plugins', 'local', 'WordPress-Studio' );
+
+function recordCursorMarketplacePlugin() {
+	const dir = path.join(
+		home,
+		'.cursor',
+		'plugins',
+		'cache',
+		'cursor-public',
+		'wp-studio',
+		'00b965d6'
+	);
+	write(
+		path.join( dir, '.cursor-plugin', 'plugin.json' ),
+		JSON.stringify( { name: 'wp-studio', version: '2.0.0' } )
+	);
+	write( path.join( dir, '.cache-complete' ), '' );
+	return dir;
+}
+
+// Older versions installed a local copy configured to run the app’s own CLI.
+function recordManagedCursorPlugin() {
+	const plugin = path.join( home, 'cli', 'agent-plugins', 'wp-studio' );
+	fs.cpSync( plugin, cursorPlugin(), { recursive: true } );
+	const manifest = path.join( cursorPlugin(), '.cursor-plugin', 'plugin.json' );
+	write(
+		manifest,
+		JSON.stringify( {
+			...readJson( manifest ),
+			mcpServers: {
+				'wordpress-studio': {
+					command: studio.nodeBinary,
+					args: [ studio.cliBinary, 'mcp' ],
+					env: { STUDIO_PLUGIN_ID: 'wp-studio@studio' },
+				},
+			},
+		} )
+	);
+	write(
+		path.join( marketplace(), '.studio-refresh.json' ),
+		JSON.stringify( { version: '2.1.1', pending: [] } )
+	);
+}
+
 describe( 'connectAgentApp for Cursor', () => {
-	const pluginPage =
-		'cursor://anysphere.cursor-deeplink/plugin/add?id=user-local%3AWordPress-Studio';
-	const cursorPlugin = () => path.join( home, '.cursor', 'plugins', 'local', 'WordPress-Studio' );
-
-	it( 'installs the plugin as a local plugin, then opens its page', async () => {
-		await connectAgentApp( 'cursor', studio );
-		expect( readJson( cursorPlugin(), '.cursor-plugin', 'plugin.json' ).mcpServers ).toEqual(
-			readJson( marketplace(), 'wp-studio', '.cursor-plugin', 'plugin.json' ).mcpServers
-		);
-		expect(
-			fs.readFileSync( path.join( cursorPlugin(), 'skills', 'build-site', 'SKILL.md' ), 'utf8' )
-		).toBe( '# Build a site' );
-		expect( fs.readdirSync( path.join( home, '.cursor', 'plugins' ) ) ).toEqual( [ 'local' ] );
-		expect( openUrl ).toHaveBeenCalledWith( pluginPage );
-		expect(
-			( await detectAgentApps( studio ) ).find( ( app ) => app.id === 'cursor' )?.connected
-		).toBe( true );
-	} );
-
-	it( 'installs Cursor’s own copy even when Claude Code has the plugin', async () => {
+	it( 'opens the listing without writing a local copy, even when Claude Code has the plugin', async () => {
 		recordPlugins( [ 'claude-code' ] );
+		await connectAgentApp( 'cursor', studio );
+		expect( openUrl ).toHaveBeenCalledWith( 'https://cursor.com/marketplace/wordpress/wp-studio' );
+		expect( fs.existsSync( cursorPlugin() ) ).toBe( false );
+		expect( fs.existsSync( marketplace() ) ).toBe( false );
 		expect(
 			( await detectAgentApps( studio ) ).find( ( app ) => app.id === 'cursor' )?.connected
 		).toBe( false );
-
-		await connectAgentApp( 'cursor', studio );
-		expect( fs.existsSync( cursorPlugin() ) ).toBe( true );
-		expect( openUrl ).toHaveBeenLastCalledWith( pluginPage );
 	} );
 
-	it( 'only opens a plugin Cursor already has, and replaces one for another Studio', async () => {
+	it( 'keeps the listing available when only a completed marketplace cache remains', async () => {
+		const dir = recordCursorMarketplacePlugin();
+		write(
+			path.join( marketplace(), '.studio-refresh.json' ),
+			JSON.stringify( { version: '2.1.1', pending: [ 'cursor' ] } )
+		);
+		const cursor = ( await detectAgentApps( studio ) ).find( ( app ) => app.id === 'cursor' );
+		expect( cursor?.connected ).toBe( false );
+		expect( cursor?.updateStatus ).toBeUndefined();
 		await connectAgentApp( 'cursor', studio );
-		const skill = path.join( cursorPlugin(), 'skills', 'build-site', 'SKILL.md' );
-		fs.writeFileSync( skill, 'edited' );
+		expect( openUrl ).toHaveBeenCalledWith( 'https://cursor.com/marketplace/wordpress/wp-studio' );
+		await refreshAgentPlugins( studio );
+		expect( openUrl ).toHaveBeenCalledTimes( 1 );
+		expect( fs.existsSync( cursorPlugin() ) ).toBe( false );
+		expect( readJson( dir, '.cursor-plugin', 'plugin.json' ).version ).toBe( '2.0.0' );
+		expect( readJson( marketplace(), '.studio-refresh.json' ).pending ).toEqual( [] );
+	} );
 
+	it( 'only updates the managed copy when Cursor has both', async () => {
+		const dir = recordCursorMarketplacePlugin();
+		recordManagedCursorPlugin();
+		bundlePlugins( '2.2.0' );
 		await connectAgentApp( 'cursor', studio );
-		expect( fs.readFileSync( skill, 'utf8' ) ).toBe( 'edited' );
+		expect( readJson( cursorPlugin(), '.cursor-plugin', 'plugin.json' ).version ).toBe( '2.2.0' );
+		expect( readJson( dir, '.cursor-plugin', 'plugin.json' ).version ).toBe( '2.0.0' );
+		expect( openUrl ).not.toHaveBeenCalled();
+	} );
 
-		await connectAgentApp( 'cursor', { ...studio, nodeBinary: '/another/node' } );
-		expect( fs.readFileSync( skill, 'utf8' ) ).toBe( '# Build a site' );
-		expect( openUrl ).toHaveBeenCalledTimes( 3 );
+	it( 'restores the local copy when replacement fails and retries on the next refresh', async () => {
+		recordManagedCursorPlugin();
+		bundlePlugins( '2.2.0' );
+		const { rename } = fs.promises;
+		let failOnce = true;
+		vi.spyOn( fs.promises, 'rename' ).mockImplementation( async ( from, to ) => {
+			if ( failOnce && to === cursorPlugin() ) {
+				failOnce = false;
+				throw new Error( 'Replacement failed' );
+			}
+			return rename( from, to );
+		} );
+
+		await expect( refreshAgentPlugins( studio ) ).rejects.toThrow( 'Replacement failed' );
+		expect( readJson( cursorPlugin(), '.cursor-plugin', 'plugin.json' ).version ).toBe( '2.1.1' );
+		expect( readJson( marketplace(), '.studio-refresh.json' ).pending ).toEqual( [ 'cursor' ] );
+
+		await refreshAgentPlugins( studio );
+		expect( readJson( cursorPlugin(), '.cursor-plugin', 'plugin.json' ).version ).toBe( '2.2.0' );
+		expect( readJson( marketplace(), '.studio-refresh.json' ).pending ).toEqual( [] );
+		expect( fs.readdirSync( path.join( home, '.cursor', 'plugins' ) ) ).toEqual( [ 'local' ] );
+	} );
+
+	it( 'leaves a manual copy in the local folder alone', async () => {
+		fs.cpSync( path.join( REPO_PLUGINS, 'wp-studio' ), cursorPlugin(), { recursive: true } );
+		write(
+			path.join( marketplace(), '.studio-refresh.json' ),
+			JSON.stringify( { version: '2.0.0', pending: [] } )
+		);
+		await connectAgentApp( 'cursor', studio );
+		await refreshAgentPlugins( studio );
+		expect( readJson( cursorPlugin(), '.cursor-plugin', 'plugin.json' ) ).toEqual(
+			readJson( REPO_PLUGINS, 'wp-studio', '.cursor-plugin', 'plugin.json' )
+		);
 	} );
 } );
 
@@ -384,16 +521,52 @@ describe.skipIf( process.platform === 'win32' )( 'refreshAgentPlugins', () => {
 		await refreshAgentPlugins( studio );
 		expect( fs.existsSync( path.join( home, '.studio' ) ) ).toBe( false );
 
-		await connectAgentApp( 'cursor', studio );
+		recordManagedCursorPlugin();
 		await refreshAgentPlugins( { ...studio, nodeBinary: '/another/node' } );
-		const manifest = readJson( marketplace(), 'wp-studio', '.claude-plugin', 'plugin.json' );
+		const manifest = readJson( cursorPlugin(), '.cursor-plugin', 'plugin.json' );
 		expect( manifest.mcpServers[ 'wordpress-studio' ].command ).toBe( '/studio/node' );
 		expect( cliCalls() ).toEqual( [] );
 	} );
 
+	it( 'drops pending ChatGPT and Cursor updates when the managed copies are gone', async () => {
+		installCli( `${ SHELL_BIN }/codex` );
+		write(
+			path.join( marketplace(), '.studio-refresh.json' ),
+			JSON.stringify( { version: '2.1.1', pending: [ 'codex', 'cursor' ] } )
+		);
+		const apps = await detectAgentApps( studio );
+		expect( apps.find( ( app ) => app.id === 'codex' )?.updateStatus ).toBeUndefined();
+		expect( apps.find( ( app ) => app.id === 'cursor' )?.updateStatus ).toBeUndefined();
+		await refreshAgentPlugins( studio );
+		expect( fs.existsSync( cursorPlugin() ) ).toBe( false );
+		expect( cliCalls() ).toEqual( [] );
+		expect( readJson( marketplace(), '.studio-refresh.json' ).pending ).toEqual( [] );
+	} );
+
+	it.each( [ true, false ] )(
+		'leaves a directory install alone on refresh (pending update: %s)',
+		async ( pending ) => {
+			installCli( `${ SHELL_BIN }/codex` );
+			recordDirectoryPlugin();
+			write(
+				path.join( marketplace(), '.studio-refresh.json' ),
+				JSON.stringify( {
+					version: pending ? '2.1.1' : '2.0.0',
+					pending: pending ? [ 'codex' ] : [],
+				} )
+			);
+			const apps = await detectAgentApps( studio );
+			expect( apps.find( ( app ) => app.id === 'codex' )?.updateStatus ).toBeUndefined();
+			await connectAgentApp( 'codex', studio );
+			await refreshAgentPlugins( studio );
+			expect( cliCalls() ).toEqual( [] );
+			expect( readJson( marketplace(), '.studio-refresh.json' ).pending ).toEqual( [] );
+		}
+	);
+
 	it( 'after an update, rewrites the marketplace and updates the plugin in each app that has it', async () => {
 		installCli( `${ SHELL_BIN }/claude`, `${ SHELL_BIN }/codex`, `${ SHELL_BIN }/grok` );
-		await connectAgentApp( 'cursor', studio );
+		recordManagedCursorPlugin();
 		recordPlugins( [ 'codex', 'grok-build' ] );
 		bundlePlugins( '2.2.0', '# Build a site, updated' );
 
@@ -413,22 +586,13 @@ describe.skipIf( process.platform === 'win32' )( 'refreshAgentPlugins', () => {
 				'--trust',
 			],
 		] );
-		const skill = path.join(
-			home,
-			'.cursor',
-			'plugins',
-			'local',
-			'WordPress-Studio',
-			'skills',
-			'build-site',
-			'SKILL.md'
-		);
+		const skill = path.join( cursorPlugin(), 'skills', 'build-site', 'SKILL.md' );
 		expect( fs.readFileSync( skill, 'utf8' ) ).toBe( '# Build a site, updated' );
 	} );
 
 	it( 'updates the plugin in Claude Code and in Cursor’s copy', async () => {
 		installCli( `${ SHELL_BIN }/claude` );
-		await connectAgentApp( 'cursor', studio );
+		recordManagedCursorPlugin();
 		recordPlugins( [ 'claude-code' ] );
 		bundlePlugins( '2.2.0' );
 
@@ -438,21 +602,12 @@ describe.skipIf( process.platform === 'win32' )( 'refreshAgentPlugins', () => {
 			[ `${ SHELL_BIN }/claude`, 'plugin', 'marketplace', 'update', 'studio' ],
 			[ `${ SHELL_BIN }/claude`, 'plugin', 'update', 'wp-studio@studio' ],
 		] );
-		expect(
-			fs.existsSync( path.join( home, '.cursor', 'plugins', 'local', 'WordPress-Studio' ) )
-		).toBe( true );
-		expect(
-			readJson(
-				path.join( home, '.cursor', 'plugins', 'local', 'WordPress-Studio' ),
-				'.cursor-plugin',
-				'plugin.json'
-			).version
-		).toBe( '2.2.0' );
+		expect( readJson( cursorPlugin(), '.cursor-plugin', 'plugin.json' ).version ).toBe( '2.2.0' );
 	} );
 
 	it( 'retries only failed apps after an update, then stops once they succeed', async () => {
 		installCli( `${ SHELL_BIN }/claude`, `${ SHELL_BIN }/codex` );
-		await connectAgentApp( 'cursor', studio );
+		recordManagedCursorPlugin();
 		recordPlugins( [ 'claude-code', 'codex' ] );
 		bundlePlugins( '2.2.0' );
 		mockCli( ( args ) =>
@@ -479,9 +634,48 @@ describe.skipIf( process.platform === 'win32' )( 'refreshAgentPlugins', () => {
 		expect( cliCalls() ).toEqual( [] );
 	} );
 
+	it.each( [ 'Git', 'Local', 'unknown', 'mixed' ] )(
+		'never updates an external Grok Build plugin, even on retry (%s)',
+		async ( source ) => {
+			installCli( `${ SHELL_BIN }/grok` );
+			const config = path.join( home, 'custom-grok' );
+			vi.stubEnv( 'GROK_HOME', config );
+			const plugins = { 'wp-studio': { version: '2.0.0' } };
+			const git = { type: 'Git', url: 'https://github.com/Automattic/studio-plugins' };
+			const local = { type: 'Local', source_path: path.join( home, 'other', 'wp-studio' ) };
+			const kind = source === 'Git' ? git : source === 'Local' ? local : undefined;
+			const managed = {
+				kind: { type: 'Local', source_path: path.join( marketplace(), 'wp-studio' ) },
+				plugins,
+			};
+			const repos =
+				source === 'mixed'
+					? { managed, external: { kind: git, plugins } }
+					: { external: { kind, plugins } };
+			write(
+				path.join( config, 'installed-plugins', 'registry.json' ),
+				JSON.stringify( { version: 1, repos } )
+			);
+
+			for ( const pending of [ [], [ 'grok-build' ] ] ) {
+				write(
+					path.join( marketplace(), '.studio-refresh.json' ),
+					JSON.stringify( { version: pending.length ? '2.1.1' : '2.0.0', pending } )
+				);
+				const grok = ( await detectAgentApps( studio ) ).find( ( app ) => app.id === 'grok-build' );
+				expect( grok?.connected ).toBe( true );
+				expect( grok?.updateStatus ).toBeUndefined();
+				await connectAgentApp( 'grok-build', studio );
+				await refreshAgentPlugins( studio );
+				expect( cliCalls() ).toEqual( [] );
+				expect( readJson( marketplace(), '.studio-refresh.json' ).pending ).toEqual( [] );
+			}
+		}
+	);
+
 	it( 'recovers Grok after its uninstall succeeds but reinstall fails', async () => {
 		installCli( `${ SHELL_BIN }/grok` );
-		await connectAgentApp( 'cursor', studio );
+		recordManagedCursorPlugin();
 		recordPlugins( [ 'grok-build' ] );
 		bundlePlugins( '2.2.0' );
 		mockCli( ( args ) => {
@@ -515,7 +709,7 @@ describe.skipIf( process.platform === 'win32' )( 'refreshAgentPlugins', () => {
 
 	it( 'keeps unfinished updates when another app is connected', async () => {
 		installCli( `${ SHELL_BIN }/codex`, `${ SHELL_BIN }/grok` );
-		await connectAgentApp( 'cursor', studio );
+		recordManagedCursorPlugin();
 		recordPlugins( [ 'codex' ] );
 		bundlePlugins( '2.2.0' );
 		mockCli( () => ( { error: true, output: 'Error: temporarily busy' } ) );

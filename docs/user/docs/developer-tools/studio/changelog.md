@@ -4,6 +4,79 @@ WordPress Studio ships fast and often. This changelog highlights what’s new, w
 
 While you can always [view technical release notes on GitHub](https://github.com/Automattic/studio/releases), this page gives you the bigger picture: how each update helps you build faster, safer, and smarter with WordPress.
 
+## [2.7.0](#0-2-7-0)
+
+-   Live sites
+    -   Work on a WordPress.com, Pressable, or SSH site directly: choose **Work on live site** under **Add site → Existing site**, and the site joins your local sites in the sidebar with a cloud icon
+    -   On SSH sites and WordPress.com sites with hosting features, WordPress Studio Code runs WP-CLI and edits files on the server, and asks before big changes your visitors would see at once
+    -   Chat with a site’s own agent: sites that offer agents show an **Agent** menu in the composer
+    -   The **Live** button shows a hosted site’s address, **Site actions**, **Who can view**, and **Plan**
+-   Checkpoints
+    -   WordPress Studio saves a checkpoint of a local site’s files and database before each chat message, pull, and import
+    -   Undo what a message changed with **Restore to before this**, or restore, save, and delete checkpoints in **Settings → Checkpoints**
+-   Workspace
+    -   Local and live sites share one **Sites** list in the sidebar. Sort it by **Name**, **Type**, **Domain**, or **Newest created**, and use **Filter by** to show only **Local** or **Live** sites
+    -   Move a site into a section with **Move to**, now in every site menu, and create a section from **Options for Pinned**
+    -   Stopping a site closes its preview, and closing the last preview tab leaves the site running. Auto-start is set in **Settings → General**
+    -   Archiving a chat asks for confirmation, with **Undo** and **Don’t ask again**
+    -   The command palette puts the current site’s actions first and finds live sites by name or domain
+    -   A **What’s New** dialog shows highlights after an update, and **Help → What’s New** opens it again
+    -   **Invite a friend** in the account menu shares your invite link
+-   WordPress Studio Code
+    -   Choose **Ask for approval** or **Approve for me** under **Confirming changes** in **Settings → General**, and switch a single chat from the composer’s **+** menu or with `/auto`. This replaces the **Auto** chip
+    -   Ask for options of something visual, such as heading fonts or colors, and pick from previews rendered on your own site’s pages
+    -   Annotate several areas in one note with ⌘-drag (Ctrl-drag on Windows and Linux)
+    -   Drag an image from a browser page into the composer, and messages wait for attachments to finish loading
+    -   Queued messages and unsent composer text are kept when you close WordPress Studio, and the site preview reloads after the agent changes the site
+    -   The agent can create sites on a chosen WordPress and PHP version or from a Blueprint, change site settings, and find, buy, and point a domain on WordPress.com
+    -   A new site the agent creates for a separate project gets its own chat
+-   Publishing, pulling, and previews
+    -   Publishing to WordPress.com goes over SSH, with no Jetpack Backup needed and the real error when something fails
+    -   Activate a WordPress.com site’s hosting features from WordPress Studio
+    -   **Choose files** lists **Database**, the **Last updated** note shows the exact time, and a failed pull offers **Open Publish**
+    -   Posts by authors who aren’t users of the live site are credited to an administrator of that site
+    -   Connect to a multisite network over SSH to work on it directly, without publish or pull
+-   Sites
+    -   **Add site → Import** creates a site from a folder of static HTML or a website URL
+    -   Change a local site’s port in **Settings → General → Local address**, or with **Change port…** when another app holds it
+    -   A notification warns when an HTTPS site runs on a certificate your computer doesn’t trust, for example after moving to a new Mac
+    -   The Add site gallery lists a refreshed set of Blueprints first
+    -   Clearer errors when a site’s database can’t be reached
+    -   Extra PHP workers stay ready for 10 minutes, and a request no longer waits behind a busy worker while others are free
+-   Accounts and providers
+    -   Your WordPress.com login and provider keys are kept in the system keychain
+    -   One **Log in or create account** button, an **Account** group in **Settings → General**, and a prompt to verify your email when WordPress.com AI needs it
+    -   GPT-6.3 Astra joins the OpenAI models
+-   CLI
+    -   Find, buy, and point domains on WordPress.com with `studio domain`. Purchases finish at WordPress.com checkout
+    -   Run WP-CLI on a live WordPress.com or SSH site with `studio wp --remote-site`
+    -   `studio export --mode blueprint` exports a whole site as a Blueprint that opens in WordPress Studio as a copy of it
+    -   `studio wp` calls run faster after the first one on a site
+    -   `studio code --json` runs finish without pausing: the agent makes choices itself and declines actions that need confirmation
+    -   `studio telemetry` checks or changes usage data sharing from the terminal
+-   MCP and agent apps
+    -   WordPress Studio asks you before an agent deletes a site, pushes, or pulls, and stops a site start, WP-CLI command, push, or pull when you stop the agent
+    -   Agent apps show readable tool titles and progress for long-running tools
+    -   The agent asks you to log in to WordPress.com yourself instead of doing it for you
+    -   Install the WordPress Studio plugin from Cursor’s marketplace
+-   Usage data
+    -   The standalone CLI shows a one-time notice, then links usage data to your WordPress.com account when you’re logged in
+-   Updates
+    -   A downloaded update offers **Restart** in its notification and the account menu
+    -   On Low Data Mode or a metered connection, WordPress Studio asks before downloading an update
+-   Other Fixes
+    -   Previews, publishing, and pulling work on sites with very large integers in the database
+    -   Publishing over SSH works on Windows for sites with many files
+    -   Signing in to ChatGPT again no longer fails
+    -   WordPress Studio falls back to English when the system reports an empty or malformed language
+    -   Site names with special characters show correctly
+-   Updated multiple dependencies
+-   Misc and maintenance improvements
+
+[View release notes](https://github.com/Automattic/studio/releases/tag/v2.7.0)
+
+*December 16, 2026*
+
 ## [2.6.0](#0-2-6-0)
 
 -   Workspace

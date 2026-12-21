@@ -4,7 +4,6 @@ import {
 	EMPTY_BROWSER_STATE,
 	getDirectionalHistoryEntries,
 	getHistoryEntryPath,
-	normalizeDocumentTitle,
 } from './browser-state';
 
 const ENTRIES = [
@@ -51,13 +50,5 @@ describe( 'areBrowserStatesEqual', () => {
 			} )
 		).toBe( false );
 		expect( areBrowserStatesEqual( state, { ...state, failed: true } ) ).toBe( false );
-	} );
-} );
-
-describe( 'normalizeDocumentTitle', () => {
-	it( 'trims titles and drops blank or non-string values', () => {
-		expect( normalizeDocumentTitle( '  Home  ' ) ).toBe( 'Home' );
-		expect( normalizeDocumentTitle( '   ' ) ).toBe( null );
-		expect( normalizeDocumentTitle( undefined ) ).toBe( null );
 	} );
 } );

@@ -88,18 +88,21 @@ describe( 'turn activity line', () => {
 		);
 	} );
 
-	it( 'drops the header and shows the replies for a quick turn without tools', () => {
-		render(
-			line( {
-				status: 'success',
-				endedAt: 4000,
-				items: [ { kind: 'assistant-text', key: 'text', text: 'Hi', messageText: 'Hi' } ],
-			} )
-		);
-		expect( screen.queryByText( /^Worked/ ) ).not.toBeInTheDocument();
-		expect( screen.queryByRole( 'button' ) ).not.toBeInTheDocument();
-		expect( screen.getByText( 'Reading files' ) ).toBeVisible();
-	} );
+	it.each( [ 4000, 11000, 66000, null ] )(
+		'shows only the reply when there are no details (endedAt %s)',
+		( endedAt ) => {
+			render(
+				line( {
+					status: 'success',
+					endedAt,
+					items: [ { kind: 'assistant-text', key: 'text', text: 'Hi', messageText: 'Hi' } ],
+				} )
+			);
+			expect( screen.queryByText( /^Worked/ ) ).not.toBeInTheDocument();
+			expect( screen.queryByRole( 'button' ) ).not.toBeInTheDocument();
+			expect( screen.getByText( 'Reading files' ) ).toBeVisible();
+		}
+	);
 
 	it( 'omits duration when historical timestamps are unavailable', () => {
 		render( line( { status: 'success', startedAt: null } ) );
@@ -223,13 +226,22 @@ describe( 'waiting activity', () => {
 	} );
 } );
 
-it( 'omits the duration for turns that finish in under 10 seconds', () => {
-	render( line( { status: 'interrupted', endedAt: 1000, items: [] } ) );
-	expect( screen.getByText( 'You stopped' ) ).toBeVisible();
-	expect( screen.queryByRole( 'button' ) ).not.toBeInTheDocument();
-} );
+it.each( [ 4000, 11000, null ] )(
+	'omits the stop label without details (endedAt %s)',
+	( endedAt ) => {
+		render(
+			line( {
+				status: 'interrupted',
+				endedAt,
+				items: [ { kind: 'assistant-text', key: 'text', text: 'Hi', messageText: 'Hi' } ],
+			} )
+		);
+		expect( screen.queryByText( /^You stopped/ ) ).not.toBeInTheDocument();
+		expect( screen.getByText( 'Reading files' ) ).toBeVisible();
+	}
+);
 
-it( 'uses You stopped when historical timestamps are missing', () => {
-	render( line( { status: 'interrupted', startedAt: null, endedAt: null, items: [] } ) );
-	expect( screen.getByText( 'You stopped' ) ).toBeVisible();
+it( 'keeps a failure visible even without details', () => {
+	render( line( { status: 'error', endedAt: 4000, items: [] } ) );
+	expect( screen.getByText( 'Failed' ) ).toBeVisible();
 } );

@@ -1,6 +1,7 @@
 /**
  * Annotation inspector injected into a site page: the Desktop preview's
- * `<webview>` and the CLI's annotation browser both evaluate it after each load.
+ * `<webview>` and the CLI's annotation browser both evaluate it after each load,
+ * and a framed page's bridge runs it when the app sends it (`FRAME_INSPECTOR_SCRIPT`).
  *
  * The page only handles geometry: hover highlight, picking an element, and the
  * numbered markers. Note text and attachments stay with the host, which draws
@@ -16,12 +17,17 @@
  * forwarded too, so the host can handle them.
  */
 
+import {
+	FRAME_INSPECTOR_EVENT,
+	INSPECTOR_COMMAND_EVENT,
+} from '@studio/common/lib/preview-shortcuts-script';
 import { PLUS_ICON, RENAME_ICON } from '@studio/ds/icons/paths';
 import { createDrawingGeometry } from './drawing';
 import {
 	ANNOTATION_PEN_WIDTH,
 	MAX_DRAWING_POINTS,
 	MAX_DRAWING_STROKES,
+	isSameRegionDocument,
 	parseInspectorSelection,
 	type InspectorSelection,
 } from './selection';
@@ -29,15 +35,14 @@ import { getAnnotationToolShortcut, type AnnotationTool } from './shortcuts';
 import type { VisualAnnotationTarget } from '@studio/agent/protocol/visual-annotations';
 
 export const INSPECTOR_BRIDGE_PREFIX = '__studio-inspector__:';
-export const INSPECTOR_COMMAND_EVENT = '__studio-inspector-command';
-
-export const DESIGN_INSPECTOR_EVENT = '__studio-design-inspector';
-function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT ) {
+export { FRAME_INSPECTOR_EVENT, INSPECTOR_COMMAND_EVENT };
+function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, setup = '' ) {
 	return String.raw`
 (() => {
 	const KEY = '__studioInspectorDispose';
 	if (typeof window[KEY] === 'function') window[KEY]();
 	const abort = new AbortController();
+	${ setup }
 	const PREFIX = '${ INSPECTOR_BRIDGE_PREFIX }';
 	const host = document.createElement('div');
 	host.id = '__studio-inspector-host';
@@ -83,6 +88,8 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 	highlight.className = 'highlight';
 	highlight.hidden = true;
 	root.append(highlight);
+	const regionHighlights = document.createElement('div');
+	root.append(regionHighlights);
 	const markers = document.createElement('div');
 	root.append(markers);
 	const markerNodes = new Map();
@@ -110,6 +117,8 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 	let holdTimer = 0;
 	let originalStroke = null;
 	let replacementId = null;
+	const apple = /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent || '');
+	const sameRegionDocument = (${ isSameRegionDocument.toString() });
 	const { pathData, recognizeEllipse } = (${ createDrawingGeometry.toString() })();
 	const annotationToolShortcut = (${ getAnnotationToolShortcut.toString() });
 	function pathFor(points, color, width) {
@@ -162,7 +171,7 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 	function viewportPoint(event) {
 		return { x: Math.round(Math.max(0, Math.min(innerWidth, event.clientX)) * 100) / 100, y: Math.round(Math.max(0, Math.min(innerHeight, event.clientY)) * 100) / 100 };
 	}
-	function selection(rect) {
+	function selection(rect, addsTo) {
 		const result = {
 			id: crypto.randomUUID(),
 			target: {
@@ -175,6 +184,7 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 		};
 		if (strokes.length) result.drawing = { strokes, color: penColor, width: ${ ANNOTATION_PEN_WIDTH }, ...(originalStroke ? { originalStroke } : {}) };
 		if (replacementId) result.replaces = replacementId;
+		if (addsTo) result.addsTo = addsTo;
 		pendingSelection = result;
 		host.dataset.captureId = result.id;
 		return result;
@@ -299,12 +309,12 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 			return false;
 		}
 	}
-	function markerAnchor(point) {
+	function markerAnchor(point, inset = 24) {
 		const width = Math.min(innerWidth, document.documentElement.clientWidth || innerWidth);
 		const height = Math.min(innerHeight, document.documentElement.clientHeight || innerHeight);
 		if (point.left < 0 || point.left > width || point.top < 0 || point.top > height) return null;
-		const insetX = Math.min(24, width / 2);
-		const insetY = Math.min(24, height / 2);
+		const insetX = Math.min(inset, width / 2);
+		const insetY = Math.min(inset, height / 2);
 		return {
 			left: Math.max(insetX, Math.min(point.left, width - insetX)),
 			top: Math.max(insetY, Math.min(point.top, height - insetY)),
@@ -313,6 +323,21 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 	function anchor(note) {
 		const el = resolve(note);
 		if (!el && !note.documentRect) return null;
+		if (note.kind === 'region') {
+			for (const { documentRect: rect } of note.regions ?? [note]) {
+				const left = rect.left - scrollX;
+				const top = rect.top - scrollY;
+				if (left >= innerWidth || top >= innerHeight || left + rect.width <= 0 || top + rect.height <= 0) continue;
+				// The original corner can scroll out of view while the selection is still visible.
+				const right = left + rect.width;
+				const point = markerAnchor({ left: right, top }, 0)
+					|| markerAnchor({ left: right, top: top + rect.height }, 0)
+					|| markerAnchor({ left, top }, 0)
+					|| markerAnchor({ left, top: top + rect.height }, 0);
+				if (point) return { ...point, origin: { left: -scrollX, top: -scrollY } };
+			}
+			return null;
+		}
 		const r = el
 			? el.getBoundingClientRect()
 			: {
@@ -325,6 +350,55 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 			left: r.left + r.width * (note.point ? note.point.x : 1),
 			top: r.top + r.height * (note.point ? note.point.y : 0),
 		});
+	}
+	function placeHighlight(node, rect, borderRadius = '') {
+		if (!rect) { node.hidden = true; return; }
+		const left = Math.max(0, rect.left);
+		const top = Math.max(0, rect.top);
+		const right = Math.min(innerWidth, rect.left + rect.width);
+		const bottom = Math.min(innerHeight, rect.top + rect.height);
+		if (right <= left || bottom <= top) { node.hidden = true; return; }
+		// Keep the full rounded box so the viewport crops its corners in place.
+		const bounds = borderRadius ? rect : { left, top, width: right - left, height: bottom - top };
+		Object.assign(node.style, {
+			left: bounds.left + 'px',
+			top: bounds.top + 'px',
+			width: bounds.width + 'px',
+			height: bounds.height + 'px',
+			borderRadius,
+		});
+		node.hidden = false;
+	}
+	function renderRegions(note) {
+		const regions = note?.kind === 'region' && onPage(note) && note.documentRect
+			? note.regions?.map((region) => region.documentRect) ?? [note.documentRect]
+			: [];
+		while (regionHighlights.children.length > regions.length) regionHighlights.lastElementChild.remove();
+		for (const [index, rect] of regions.entries()) {
+			let node = regionHighlights.children[index];
+			if (!node) {
+				node = document.createElement('div');
+				node.className = 'highlight';
+				node.dataset.region = '';
+				regionHighlights.append(node);
+			}
+			placeHighlight(node, { ...rect, left: rect.left - scrollX, top: rect.top - scrollY });
+		}
+		return regions.length > 0;
+	}
+	function highlightBorderRadius(el, rect) {
+		const radius = getComputedStyle(el).borderRadius;
+		if (!radius || /^(?:0(?:px|%)|[\s/])+$/.test(radius)) return '';
+		const { offsetWidth, offsetHeight } = el;
+		if (!offsetWidth || !offsetHeight) return radius;
+		// Layout dimensions round to whole pixels. The ratio otherwise accounts for scale and zoom.
+		const scaleX = Math.round(rect.width) === offsetWidth ? 1 : rect.width / offsetWidth;
+		const scaleY = Math.round(rect.height) === offsetHeight ? 1 : rect.height / offsetHeight;
+		if (scaleX === 1 && scaleY === 1) return radius;
+		const [horizontal, vertical = horizontal] = radius.split(' / ');
+		// Percentages already resolve against the resized highlight box.
+		const scaleLengths = (values, scale) => values.replace(/-?(?:\d*\.)?\d+px\b/g, (length) => parseFloat(length) * scale + 'px');
+		return scaleLengths(horizontal, scaleX) + ' / ' + scaleLengths(vertical, scaleY);
 	}
 	function render() {
 		frame = 0;
@@ -346,7 +420,7 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 				if (exiting) marker.classList.add('leave');
 			}
 		}
-		if (!state.active) { highlight.hidden = true; return; }
+		if (!state.active) { highlight.hidden = true; renderRegions(null); return; }
 		for (const note of pageNotes) {
 			const p = anchor(note);
 			let marker = markerNodes.get(note.id);
@@ -388,8 +462,17 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 			const number = marker.querySelector('.number');
 			if (number.textContent !== String(note.number)) number.textContent = String(note.number);
 			marker.setAttribute('aria-label', note.pending ? state.pendingAnnotationLabel : state.annotationLabel + ' ' + note.number);
-			marker.style.left = p.left + 'px';
-			marker.style.top = p.top + 'px';
+			// Keep the layout anchor stable when the editor moves the visible marker.
+			const corner = note.regionMarker && {
+				left: note.regionMarker.left - scrollX,
+				top: note.regionMarker.top - scrollY,
+			};
+			// Inset only the painted marker when no corner fits the full 32px circle.
+			const position = note.kind === 'region'
+				? markerAnchor(corner || p, 16) || markerAnchor(p, 16)
+				: p;
+			marker.style.left = position.left + 'px';
+			marker.style.top = position.top + 'px';
 			marker.onclick = (e) => {
 				e.preventDefault();
 				e.stopPropagation();
@@ -402,22 +485,16 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 		replayEntry = false;
 		const note = state.notes.find((n) => n.id === state.editingId);
 		if (note) emit({ type: 'anchor', id: note.id, anchor: onPage(note) ? anchor(note) : null });
+		const hasSelectedRegions = renderRegions(note);
 		const el = hovered || selected;
-		const region = note?.kind === 'region' && onPage(note) ? note.documentRect : null;
-		highlight.toggleAttribute('data-region', Boolean(gesture?.kind === 'region' && gesture.dragged || pendingSelection?.target.kind === 'region' || region));
+		highlight.toggleAttribute('data-region', Boolean(gesture?.kind === 'region' && gesture.dragged || pendingSelection?.target.kind === 'region'));
 		let r = gesture?.rect || (pendingSelection?.target.kind === 'region' ? pendingSelection.rect : null);
-		if (!r && state.tool !== 'draw') {
-			if (region) r = { ...region, left: region.left - scrollX, top: region.top - scrollY };
-			else if (note?.kind !== 'drawing' && el?.isConnected) r = el.getBoundingClientRect();
+		let borderRadius = '';
+		if (!r && state.tool !== 'draw' && !hasSelectedRegions && note?.kind !== 'drawing' && el?.isConnected) {
+			r = el.getBoundingClientRect();
+			borderRadius = highlightBorderRadius(el, r);
 		}
-		if (r) {
-			const left = Math.max(0, r.left);
-			const top = Math.max(0, r.top);
-			const right = Math.min(innerWidth, r.left + r.width);
-			const bottom = Math.min(innerHeight, r.top + r.height);
-			Object.assign(highlight.style, { left: left + 'px', top: top + 'px', width: Math.max(0, right - left) + 'px', height: Math.max(0, bottom - top) + 'px' });
-			highlight.hidden = right <= left || bottom <= top;
-		} else highlight.hidden = true;
+		placeHighlight(highlight, r, borderRadius);
 	}
 	function isOwnUi(e) {
 		return e.composedPath().some((node) => node instanceof Element && node.hasAttribute('data-studio-inspector'));
@@ -430,7 +507,6 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 	}
 	function shortcut(e) {
 		if (e.defaultPrevented || e.repeat) return null;
-		const apple = /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent || '');
 		if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
 			const chord = apple ? e.metaKey && !e.ctrlKey && !e.altKey : e.altKey && !e.ctrlKey && !e.metaKey;
 			if (!chord || e.shiftKey || isTextEntry(e.composedPath()[0])) return null;
@@ -447,6 +523,12 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 		${ JSON.stringify( commandEvent ) },
 		(e) => {
 			if (!e.detail) return;
+			if (e.detail.pickAt) {
+				const { x, y } = e.detail.pickAt;
+				const element = document.elementFromPoint(x, y);
+				if (element && !state.busy && !host.contains(element)) pick(element, x, y);
+				return;
+			}
 			if (typeof e.detail.clearSelection === 'string') {
 				if (!gesture && pendingSelection?.id === e.detail.clearSelection) { clearSelection(); schedule(); }
 				return;
@@ -483,8 +565,11 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 		e.stopImmediatePropagation();
 		const start = viewportPoint(e);
 		if (state.tool !== 'draw') clearSelection();
+		const addsTo = state.tool !== 'draw' && (apple ? e.metaKey : e.ctrlKey)
+			? state.notes.find((note) => note.id === state.editingId && note.kind === 'region' && sameRegionDocument(note.url, location.href))?.id
+			: undefined;
 		suppressClick = false;
-		gesture = { kind: state.tool === 'draw' ? 'drawing' : 'region', pointerId: e.pointerId, scrollX, scrollY, start, element: e.target, dragged: false };
+		gesture = { kind: state.tool === 'draw' ? 'drawing' : 'region', pointerId: e.pointerId, scrollX, scrollY, start, element: e.target, dragged: false, addsTo };
 		try { document.documentElement.setPointerCapture(e.pointerId); } catch {}
 		if (gesture.kind === 'region') return;
 		if (strokes.length >= ${ MAX_DRAWING_STROKES } || pointCount >= ${ MAX_DRAWING_POINTS }) { releaseGesture(); suppressClick = true; return; }
@@ -558,7 +643,7 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 		suppressClick = true;
 		if (done.kind === 'drawing') reportDrawing();
 		else if (done.dragged) {
-			if (done.rect.width >= 2 && done.rect.height >= 2) emit({ type: 'selection', selection: selection(done.rect) });
+			if (done.rect.width >= 2 && done.rect.height >= 2) emit({ type: 'selection', selection: selection(done.rect, done.addsTo) });
 		} else if (done.element instanceof Element && done.element.isConnected) {
 			selected = hovered = done.element;
 			emit({ type: 'pick', target: metadata(selected, e), anchor: markerAnchor({ left: e.clientX, top: e.clientY }) });
@@ -605,6 +690,11 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 		},
 		{ capture: true, signal: abort.signal }
 	);
+	function pick(element, clientX, clientY) {
+		selected = element;
+		hovered = selected;
+		emit({ type: 'pick', target: metadata(selected, { clientX, clientY }), anchor: markerAnchor({ left: clientX, top: clientY }) });
+	}
 	document.addEventListener(
 		'click',
 		(e) => {
@@ -614,9 +704,7 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 			if (suppressClick) { suppressClick = false; return; }
 			if (state.busy || state.tool === 'draw') return;
 			if (!(e.target instanceof Element)) return;
-			selected = e.target;
-			hovered = selected;
-			emit({ type: 'pick', target: metadata(selected, e), anchor: markerAnchor({ left: e.clientX, top: e.clientY }) });
+			pick(e.target, e.clientX, e.clientY);
 		},
 		{ capture: true, signal: abort.signal }
 	);
@@ -678,8 +766,29 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT )
 })();
 `;
 }
+// Electron blurs the guest before the toolbar click can enable Annotate, and again
+// when the note editor takes focus. Keep WordPress's open navigation overlay in place.
+function preservePreviewMenuOnBlur( signal: AbortSignal ) {
+	document.addEventListener(
+		'focusout',
+		( event ) => {
+			if (
+				event.relatedTarget === null &&
+				! document.hasFocus() &&
+				event.target instanceof Element &&
+				event.target.closest( '.wp-block-navigation__responsive-container.is-menu-open' )
+			) {
+				event.stopPropagation();
+			}
+		},
+		{ capture: true, signal }
+	);
+}
+
 export const INSPECTOR_PAGE_SCRIPT = inspectorScript(
-	'console.log(PREFIX + JSON.stringify(event));'
+	'console.log(PREFIX + JSON.stringify(event));',
+	INSPECTOR_COMMAND_EVENT,
+	`(${ preservePreviewMenuOnBlur.toString() })(abort.signal);`
 );
 /**
  * The inspector for an isolated world, where page scripts can't reach it: it
@@ -692,8 +801,9 @@ export function isolatedInspectorScript( binding: string, commandEvent: string )
 		commandEvent
 	);
 }
-export const DESIGN_INSPECTOR_SCRIPT = inspectorScript(
-	`window.dispatchEvent(new CustomEvent('${ DESIGN_INSPECTOR_EVENT }', {detail: PREFIX + JSON.stringify(event)}));`
+// The inspector for a frame: the design system's, and a site page's, whose bridge passes it on.
+export const FRAME_INSPECTOR_SCRIPT = inspectorScript(
+	`window.dispatchEvent(new CustomEvent('${ FRAME_INSPECTOR_EVENT }', {detail: PREFIX + JSON.stringify(event)}));`
 );
 
 export type BrowserShortcutCommand = 'back' | 'forward' | 'reload';
@@ -703,12 +813,17 @@ interface Point {
 	top: number;
 }
 
+interface InspectorAnchor extends Point {
+	// The document origin stays accurate even when the marker is inset from the edge.
+	origin?: Point;
+}
+
 export type InspectorEvent =
 	| { type: 'selection'; selection: InspectorSelection | null }
 	| { type: 'annotation-tool'; tool: AnnotationTool }
-	| { type: 'pick'; target: VisualAnnotationTarget; anchor: Point }
-	| { type: 'edit'; id: string; anchor: Point }
-	| { type: 'anchor'; id: string; anchor: Point | null }
+	| { type: 'pick'; target: VisualAnnotationTarget; anchor: InspectorAnchor }
+	| { type: 'edit'; id: string; anchor: InspectorAnchor }
+	| { type: 'anchor'; id: string; anchor: InspectorAnchor | null }
 	| { type: 'escape' }
 	| { type: 'browser-command'; command: BrowserShortcutCommand };
 
@@ -792,7 +907,11 @@ export function parseInspectorMessage(
 		return null;
 	}
 	if ( ! isData( data ) ) return null;
-	const anchor = point( data.anchor, offset );
+	const anchor: InspectorAnchor | null = point( data.anchor, offset );
+	if ( anchor && isData( data.anchor ) ) {
+		const origin = point( data.anchor.origin, offset );
+		if ( origin ) anchor.origin = origin;
+	}
 	switch ( data.type ) {
 		case 'annotation-tool':
 			return data.tool === 'select' || data.tool === 'draw'

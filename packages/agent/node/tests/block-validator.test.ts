@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { validateBlocks } from '@studio/agent/node/block-validator';
+import { validateBlocks } from '@studio/agent/core/block-validator';
 import { openPage } from '@studio/agent/node/pages';
 
 vi.mock( '@studio/agent/node/pages', () => ( { openPage: vi.fn() } ) );

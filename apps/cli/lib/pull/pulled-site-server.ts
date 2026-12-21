@@ -1,38 +1,15 @@
-import fs from 'fs';
-import path from 'path';
 import { __, sprintf } from '@wordpress/i18n';
 import { postSetAdminCredentials, shouldSetAdminCredentials } from 'cli/lib/admin-credentials';
 import { getSiteUrl, updateSiteLatestCliPid } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon, isProcessRunning } from 'cli/lib/daemon-client';
-import { type PullSession } from 'cli/lib/pull/pull-session';
-import { getPulledSiteStartOptions } from 'cli/lib/pull/pulled-site-start-options';
 import { markSiteRestarting } from 'cli/lib/site-operations';
 import {
 	getProcessName,
 	startWordPressServer,
 	stopWordPressServer,
-	type StartServerOptions,
 } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
-
-/**
- * Saves the pulled site's start options to `start-options.json`, where
- * `studio site start` and the daemon read them, and returns them.
- */
-export function savePulledSiteStartOptions( session: PullSession ): StartServerOptions {
-	const startOptions = getPulledSiteStartOptions( session );
-	if ( ! startOptions ) {
-		throw new LoggerError(
-			`Missing runtime.php in ${ session.runtimeDirectory }. Re-run \`studio pull\` to regenerate the runtime configuration.`
-		);
-	}
-	fs.writeFileSync(
-		path.join( session.runtimeDirectory, 'start-options.json' ),
-		JSON.stringify( startOptions, null, 2 ) + '\n'
-	);
-	return startOptions;
-}
 
 /**
  * Serves the pulled site. `restart` reloads a server still running the blank
@@ -42,7 +19,6 @@ export function savePulledSiteStartOptions( session: PullSession ): StartServerO
 export async function startPulledSite(
 	site: ConfigSite,
 	logger: Logger< string >,
-	runtimeStartOptions: StartServerOptions,
 	{ restart }: { restart: boolean }
 ): Promise< void > {
 	try {
@@ -55,7 +31,7 @@ export async function startPulledSite(
 				await markSiteRestarting( site.id );
 				await stopWordPressServer( site.id );
 			}
-			await startWordPressServer( site, logger, 'pull', runtimeStartOptions );
+			await startWordPressServer( site, logger, 'pull' );
 			logger.reportSuccess( __( 'WordPress server restarted' ) );
 			return;
 		}
@@ -72,7 +48,7 @@ export async function startPulledSite(
 				await updateSiteLatestCliPid( site.id, runningProcess.pid );
 			}
 		} else {
-			await startWordPressServer( site, logger, 'pull', runtimeStartOptions );
+			await startWordPressServer( site, logger, 'pull' );
 			logger.reportSuccess( __( 'WordPress server started' ) );
 		}
 	} catch ( serverError ) {

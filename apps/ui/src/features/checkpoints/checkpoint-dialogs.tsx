@@ -4,6 +4,7 @@ import {
 	useDeleteCheckpoint,
 	useRestoreCheckpoint,
 } from '@/data/queries/use-checkpoints';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { CheckpointConfirmDialog } from './confirm-dialog';
 import type { Checkpoint, SiteDetails } from '@/data/core';
 
@@ -13,29 +14,32 @@ type DialogProps = { open: boolean; onClose: () => void };
 export function RestoreCheckpointDialog( {
 	site,
 	checkpointId,
-	title,
+	fromChat = false,
 	...props
 }: DialogProps & {
 	site: Pick< SiteDetails, 'id' | 'name' >;
 	checkpointId: string;
-	title?: string;
+	fromChat?: boolean;
 } ) {
 	const restore = useRestoreCheckpoint( site );
 	return (
 		<CheckpointConfirmDialog
 			{ ...props }
 			closeFirst
-			title={
-				title ??
-				sprintf(
-					/* translators: %s: site name */
-					__( 'Restore %s to this checkpoint?' ),
-					site.name
-				)
-			}
-			description={ __(
-				'Everything changed in the site since then is undone, including changes made outside the chat, such as in the Site Editor or wp-admin. The site’s current state is saved as a checkpoint first.'
+			title={ sprintf(
+				/* translators: %s: site name */
+				__( 'Restore %s to this checkpoint?' ),
+				getSiteDisplayName( site.name )
 			) }
+			description={
+				fromChat
+					? __(
+							'This undoes site changes made during and after this response, including edits outside the chat. WordPress Studio saves your current site as a checkpoint first.'
+					  )
+					: __(
+							'This undoes all site changes since the checkpoint. WordPress Studio saves your current site as a checkpoint first.'
+					  )
+			}
 			confirmLabel={ __( 'Restore' ) }
 			onConfirm={ () => restore.mutateAsync( checkpointId ) }
 		/>
@@ -70,7 +74,7 @@ export function DeleteAllCheckpointsDialog( {
 			title={ sprintf(
 				/* translators: %s: site name */
 				__( 'Delete all checkpoints of %s?' ),
-				site.name
+				getSiteDisplayName( site.name )
 			) }
 			description={ __(
 				'Checkpoints you saved yourself are deleted too. You won’t be able to restore the site to any of them.'

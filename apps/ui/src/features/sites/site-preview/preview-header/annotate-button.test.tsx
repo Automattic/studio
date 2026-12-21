@@ -47,10 +47,33 @@ describe( 'annotation control', () => {
 		const exitLabel = await screen.findByText( 'Stop annotating' );
 		const activeTooltip = exitLabel.closest< HTMLElement >( '[data-slot="tooltip-content"]' )!;
 		expect( exitLabel ).toBeVisible();
+		expect( button ).toHaveAccessibleName( 'Annotate' );
 		expect( activeTooltip.querySelector( 'kbd' ) ).toHaveTextContent( /^Esc$/ );
 		expect( button ).toHaveAttribute( 'aria-keyshortcuts', expect.stringContaining( 'Escape' ) );
 		await user.click( button );
 		expect( button ).toHaveAttribute( 'aria-pressed', 'false' );
+	} );
+
+	it( 'describes why annotation is unavailable without renaming the toggle', async () => {
+		const { button } = await setup( {
+			disabled: true,
+			disabledReason: 'Open a page to annotate it.',
+		} );
+		expect( button ).toHaveAccessibleName( 'Annotate' );
+		expect( button ).toHaveAccessibleDescription( 'Open a page to annotate it.' );
+	} );
+	it( 'keeps the previously focused element focused on a pointer toggle', async () => {
+		const { button, user } = await setup();
+		const preview = document.createElement( 'iframe' );
+		document.body.append( preview );
+		try {
+			preview.focus();
+			await user.click( button );
+			expect( button ).toHaveAttribute( 'aria-pressed', 'true' );
+			expect( preview ).toHaveFocus();
+		} finally {
+			preview.remove();
+		}
 	} );
 
 	it( 'toggles with the annotation shortcut without opening a tip', async () => {

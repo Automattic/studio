@@ -310,11 +310,9 @@ abstract class BaseBackupImporter extends BaseImporter {
 			await fs.promises.copyFile( wpConfigSamplePath, wpConfigPath );
 		}
 
-		if ( ! site.runtimeBlueprintPath ) {
-			await ensureWpConfig( site.path, this.resolvePhpVersion( site ), undefined, {
-				forceDefaultDatabaseName: true,
-			} );
-		}
+		await ensureWpConfig( site.path, this.resolvePhpVersion( site ), undefined, {
+			forceDefaultDatabaseName: true,
+		} );
 	}
 
 	protected async importWpContent( site: ConfigSite ): Promise< void > {

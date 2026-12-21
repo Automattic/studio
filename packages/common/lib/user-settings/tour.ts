@@ -1,3 +1,4 @@
+import { WHATS_NEW_VERSION } from '@studio/common/constants';
 import { updateConfig } from '@studio/common/lib/config/store';
 import { onboardingHintsSchema } from './user-preferences';
 
@@ -17,6 +18,7 @@ export async function initializeTour(): Promise< void > {
 			snapshots.length > 0;
 		preferences.onboardingHints = {
 			...hints,
+			...( ! usedBefore && { whatsNewSeenVersion: WHATS_NEW_VERSION } ),
 			walkthroughStep: usedBefore ? 'ineligible' : 'create',
 		};
 	} );

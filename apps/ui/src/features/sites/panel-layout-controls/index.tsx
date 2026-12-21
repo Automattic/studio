@@ -1,21 +1,64 @@
-import { IconButton, ToolbarButton, Tooltip, TooltipContent, TooltipTrigger } from '@studio/ds';
-import { ChatIcon, FullscreenIcon, PanelRightIcon } from '@studio/ds/icons';
+import {
+	IconButton,
+	Tabs,
+	TabsList,
+	TabsTrigger,
+	TabsScopeIndicator,
+	ToolbarButton,
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+} from '@studio/ds';
+import { ChatIcon, FullscreenIcon, GlobeIcon, PanelRightIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import styles from './style.module.css';
 
 export function PanelLayoutControls( {
 	open,
+	narrow,
 	showFullView,
 	onOpenChange,
 	fullscreen,
 	onFullscreenChange,
 }: {
 	open: boolean;
+	narrow: boolean;
 	showFullView: boolean;
 	onOpenChange: ( open: boolean ) => void;
 	fullscreen: boolean;
 	onFullscreenChange: ( fullscreen: boolean ) => void;
 } ) {
+	if ( narrow ) {
+		return (
+			<Tabs
+				value={ open ? 'preview' : 'chat' }
+				onValueChange={ ( value ) => onOpenChange( value === 'preview' ) }
+			>
+				<TabsList
+					variant="scope"
+					aria-label={ __( 'Workspace view' ) }
+					className={ styles.views }
+					activateOnFocus
+				>
+					<TabsScopeIndicator />
+					<Tooltip>
+						<TooltipTrigger
+							render={ <TabsTrigger value="preview" aria-label={ __( 'Preview' ) } /> }
+						>
+							<GlobeIcon />
+						</TooltipTrigger>
+						<TooltipContent side="bottom">{ __( 'Preview' ) }</TooltipContent>
+					</Tooltip>
+					<Tooltip>
+						<TooltipTrigger render={ <TabsTrigger value="chat" aria-label={ __( 'Chat' ) } /> }>
+							<ChatIcon />
+						</TooltipTrigger>
+						<TooltipContent side="bottom">{ __( 'Chat' ) }</TooltipContent>
+					</Tooltip>
+				</TabsList>
+			</Tabs>
+		);
+	}
 	const label = fullscreen ? __( 'Show chat' ) : __( 'Expand panel' );
 	const Icon = fullscreen ? ChatIcon : FullscreenIcon;
 	return (

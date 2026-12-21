@@ -175,7 +175,6 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 	// Look up by the route's site so the path is right even before the
 	// `setPreviewSite` effect lands.
 	const previewPath = pathForSite( preview.pathsBySiteId, previewSiteId );
-	// A site's own page always shows its preview.
 	const startPending = useIsSiteStarting( previewSite?.id );
 	const stopPending = useIsSiteStopping( previewSite?.id );
 	const previewOperation = useSiteOperation( previewSite );
@@ -197,7 +196,10 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 		open: false,
 	} );
 	const keepPanelVisible = visiblePanel.siteId === previewSiteId && visiblePanel.open;
+	// On mobile a stopped local site has one view until there's a page to show.
+	const panelAvailable = ! narrow || !! liveUrl || !! previewSite?.running || restarting;
 	const showPanel =
+		panelAvailable &&
 		( ! previewLoading || keepPanelVisible ) &&
 		supportsPreview &&
 		!! previewSite &&
@@ -345,6 +347,7 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 	const syncSidebarForPanel = useRef< ( open: boolean ) => void >( null );
 	const setPanelOpen = useCallback(
 		( open: boolean, { fullscreen }: { fullscreen?: boolean } = {} ) => {
+			if ( ! panelAvailable ) return;
 			runLayoutTransition( () => {
 				if ( open !== panelVisible ) syncSidebarForPanel.current?.( open );
 				setOpen( open, { siteId: previewSiteId } );
@@ -354,6 +357,7 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 			}, true );
 		},
 		[
+			panelAvailable,
 			panelVisible,
 			setOpen,
 			setChatHidden,
@@ -477,19 +481,19 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 			/>
 		) : null;
 
-	const workspaceSiteId = newSessionSiteId ?? sessionSite?.id;
-	const workspace =
-		( sessionId || newSessionSiteId ) && workspaceSiteId ? (
-			<SiteWorkspace
-				key={ workspaceSiteId }
-				sessionId={ sessionId }
-				siteId={ workspaceSiteId }
-				hideHeader
-				panelVisible={ panelExpanded }
-			/>
-		) : (
-			children ?? <Outlet />
-		);
+	const workspaceSiteId =
+		newSessionSiteId ?? sessionSite?.id ?? ( narrow && ! showPanel ? homeSite?.id : undefined );
+	const workspace = workspaceSiteId ? (
+		<SiteWorkspace
+			key={ workspaceSiteId }
+			sessionId={ sessionId }
+			siteId={ workspaceSiteId }
+			hideHeader
+			panelVisible={ panelExpanded }
+		/>
+	) : (
+		children ?? <Outlet />
+	);
 
 	const content = (
 		<SidebarLayout
@@ -544,31 +548,35 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 										/>
 									</div>
 									<SiteHeaderActions site={ routeSite } />
-									<div
-										className={ styles.previewTabs }
-										aria-hidden={ ! showPanel || undefined }
-										inert={ ! showPanel }
-									>
-										<PreviewTabs
-											site={ routeSite }
-											liveUrl={ liveUrl }
-											path={ previewPath }
-											onClosePanel={ closePanel }
-										/>
-									</div>
-
+									{ ! narrow && (
+										<div
+											className={ styles.previewTabs }
+											aria-hidden={ ! showPanel || undefined }
+											inert={ ! showPanel }
+										>
+											<PreviewTabs
+												site={ routeSite }
+												liveUrl={ liveUrl }
+												path={ previewPath }
+												onClosePanel={ closePanel }
+											/>
+										</div>
+									) }
 									<div
 										data-layout-controls
 										className={ styles.layoutControls }
 										style={ { insetInlineEnd: inlineEndControlsInset } }
 									>
-										<PanelLayoutControls
-											showFullView={ showFullView }
-											open={ panelVisible }
-											onOpenChange={ setPanelOpen }
-											fullscreen={ chatHidden }
-											onFullscreenChange={ changePanelFullscreen }
-										/>
+										{ panelAvailable && (
+											<PanelLayoutControls
+												narrow={ narrow }
+												showFullView={ showFullView }
+												open={ panelVisible }
+												onOpenChange={ setPanelOpen }
+												fullscreen={ chatHidden }
+												onFullscreenChange={ changePanelFullscreen }
+											/>
+										) }
 									</div>
 								</div>
 							</WindowControlsCornerContext.Provider>
@@ -587,6 +595,7 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 		</SidebarLayout>
 	);
 	const panelCommand = {
+		canToggle: panelAvailable,
 		siteId: routeSite?.id,
 		isLive: !! liveUrl,
 		close: closePanel,

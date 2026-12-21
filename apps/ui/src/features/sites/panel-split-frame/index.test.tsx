@@ -331,17 +331,22 @@ describe( 'PanelSplitFrame', () => {
 		expect( screen.getByLabelText( 'Panel' ) ).toBeVisible();
 	} );
 
-	it( 'keeps the panel open in a narrow frame, split in proportion and not resizable', async () => {
-		frameWidth = 544;
+	it( 'shows the preview over the full chat width below the split minimum', async () => {
+		frameWidth = 719;
 
 		render(
-			<PanelSplitFrame siteId="one" panelOpen panel={ () => <aside aria-label="Panel" /> }>
+			<PanelSplitFrame
+				siteId="one"
+				panelOpen
+				chatHidden
+				panel={ () => <aside aria-label="Panel" /> }
+			>
 				<span data-testid="content">Content</span>
 			</PanelSplitFrame>
 		);
 
 		await waitFor( () =>
-			expect( getFrameRoot() ).toHaveStyle( '--panel-frame-content-width: 272px' )
+			expect( getFrameRoot() ).toHaveStyle( '--panel-frame-content-width: 719px' )
 		);
 		expect( screen.getByLabelText( 'Panel' ) ).toBeVisible();
 		expect( screen.queryByRole( 'separator' ) ).not.toBeInTheDocument();

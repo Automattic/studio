@@ -23,7 +23,6 @@ import {
 } from '@studio/ds/icons';
 import { getProvider } from '@studio/providers';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -36,8 +35,7 @@ import { getEnvironmentLabel, getSiteType, siteIcons } from '@/data/site-environ
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey, useSidebarPreferences, useSidebarPins } from '@/data/queries/use-sidebar-pins';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
-import { useSessionPreviewActions } from '@/data/use-session-ui';
-import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
+import { useOpenNewChat } from '@/data/use-open-site';
 import { CopyLinkMenuItem } from '@/features/clipboard';
 import { getRemoteSiteScreenshot, SiteCard } from '@/features/site-card';
 import { useItemShortcuts } from '@/features/sites/use-item-shortcuts';
@@ -50,9 +48,7 @@ import type { SiteDetails } from '@/data/core';
 // What a live site offers: its chats, and the site itself on its host.
 export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: () => void } = {} ) {
 	const connector = useConnector();
-	const navigate = useNavigate();
-	const preview = useSessionPreviewActions();
-	const runLayoutTransition = useUserWorkspaceLayoutTransition( site.id );
+	const openNewChat = useOpenNewChat();
 	const { isPinned, togglePin } = useSidebarPins();
 	const [ removing, setRemoving ] = useState< 'remove' | 'delete' >();
 	const url = site.liveRemote?.site.preview?.shareUrl ?? site.url ?? '';
@@ -77,10 +73,7 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 		pinned: isPinned( sitePinKey( site.id ) ),
 		newChat: () => {
 			onOpen?.();
-			runLayoutTransition( () => {
-				preview?.setChatHidden( false, site.id );
-				return navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
-			} );
+			openNewChat( site.id );
 		},
 		openSite: () => void connector.openExternalUrl( url ),
 		manageOnWpcom: wpcomDashboardUrl

@@ -1,6 +1,7 @@
 import { aiSessionBelongsToSite } from '@studio/agent/protocol/sessions/owner-site';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { Tooltip, TooltipContent, TooltipTrigger, Menu, ToolbarButton } from '@studio/ds';
+import { useMediaQuery } from '@studio/ds/hooks';
 import {
 	ChevronDownIcon,
 	ExportIcon,
@@ -29,6 +30,7 @@ import {
 	useStopSiteAction,
 	useRestartSite,
 } from '@/data/queries/use-sites';
+import { NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { useOpenNewChat } from '@/data/use-open-site';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
@@ -195,6 +197,7 @@ export function SiteMenuItems( {
 	const { data: aiSettings } = useAiSettings();
 	const providerConnected = hasConnectedProvider( aiSettings );
 	const destinations = useOpenInDestinations( site );
+	const narrow = useMediaQuery( NARROW_WORKSPACE_QUERY );
 	const admin = destinations.find( ( destination ) => destination.id === 'wp-admin' )!;
 	const databaseReason = getPhpMyAdminUnavailableReason( site );
 	const databaseReasonId = useId();
@@ -315,7 +318,10 @@ export function SiteMenuItems( {
 					) }
 				</Menu.SubmenuPopup>
 			</Menu.SubmenuRoot>
-			<SiteAdminMenuItem open={ admin.open } disabled={ admin.disabled } />
+			<SiteAdminMenuItem
+				open={ narrow ? actions.openAdmin : admin.open }
+				disabled={ narrow ? busy : admin.disabled }
+			/>
 			<Menu.Separator />
 			<SitePinMenuItem pinned={ actions.pinned } togglePin={ actions.togglePin } />
 			{ sectionMenu }

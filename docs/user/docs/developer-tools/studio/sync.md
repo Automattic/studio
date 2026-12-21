@@ -72,7 +72,9 @@ When a WordPress.com site’s plan includes hosting features that aren’t turne
 
 ### Chat with a site’s own agent
 
-Some hosted sites come with agents of their own, which run on the site’s server. When a site has one, a new chat on that site shows an **Agent** picker in the composer, with **Studio** and each of the site’s agents. The chat starts with the site’s first agent, and keeps the agent you chose. The model menu follows the agent: it lists WordPress Studio’s models for **Studio**, the agent’s own models when it offers a choice, and is hidden otherwise.
+Some hosted sites come with agents of their own, which run on the site’s server. When a site has one, a new chat on that site shows an **Agent** picker in the composer, with **Studio** and each of the site’s agents. The chat starts with the site’s first agent. The model menu follows the agent: it lists WordPress Studio’s models for **Studio**, the agent’s own models when it offers a choice, and is hidden otherwise.
+
+If you started the chat with a site agent, use **Agent** to choose which of the site’s agents answers your next message. The chat keeps your choice when you reopen it, and new replies show the name of the agent that wrote them. Switching agents in the same chat requires Agents API 0.33 or later on the site. To switch between **Studio** and a site agent, start a new chat.
 
 - **WordPress.com:** a site with a site agent lists it by its name, or as **Site agent**.
 - **SSH:** a site that runs the Agents API plugin lists its agents. WordPress Studio signs in as the **WordPress user** you entered when you connected the site, or as the site’s only administrator when you left it blank, with an application password that’s limited to agent chat and kept in your system’s keychain.

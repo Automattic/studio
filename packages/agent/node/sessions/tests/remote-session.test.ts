@@ -5,6 +5,7 @@ import { readSessionMetadata } from '@studio/common/lib/session-metadata';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
 	createHydratedAiSession,
+	setSessionSiteAgent,
 	setSessionSiteAgentModel,
 } from '@studio/agent/node/sessions/manage';
 import { loadAiSession } from '@studio/agent/node/sessions/store';
@@ -70,6 +71,36 @@ describe( 'createHydratedAiSession with a remote site', () => {
 			);
 		}
 	);
+
+	it( 'appends a new site agent selection to the same chat', async () => {
+		const site = { id: 'wpcom:42', name: 'Live', url: 'https://live.example' };
+		const summary = await createHydratedAiSession( root, {
+			remoteSite: {
+				...site,
+				siteAgent: { agentId: 'editor', model: 'strong' },
+			},
+		} );
+		await setSessionSiteAgent( root, summary.id, { agentId: 'reviewer' } );
+		const { entries } = await loadAiSession( root, summary.id );
+		expect( getSessionSiteAgent( entries, site.id ) ).toEqual( {
+			siteId: site.id,
+			agentId: 'reviewer',
+		} );
+		expect(
+			entries.filter(
+				( entry ) => entry.type === 'custom' && entry.customType === 'studio.site_agent'
+			)
+		).toHaveLength( 2 );
+	} );
+
+	it( 'refuses to switch a chat without a site agent', async () => {
+		const summary = await createHydratedAiSession( root, {
+			remoteSite: { id: 'wpcom:42', name: 'Live', url: 'https://live.example' },
+		} );
+		await expect(
+			setSessionSiteAgent( root, summary.id, { agentId: 'reviewer' } )
+		).rejects.toThrow( 'has no site agent' );
+	} );
 
 	it( 'switches the site agent model from the next turn', async () => {
 		const site = { id: 'wpcom:42', name: 'Live', url: 'https://live.example' };

@@ -33,7 +33,7 @@ export function resolveActiveSiteFromEntries(
 	return state;
 }
 
-// The latest choice wins: a chat keeps its agent, and its model can change.
+// The latest choice for this site wins.
 export function getSessionSiteAgent( entries: SessionEntry[], remoteSite: string ) {
 	let found: { siteId: string; agentId: string; model?: string } | undefined;
 	for ( const entry of entries ) {

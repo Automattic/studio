@@ -2,8 +2,9 @@
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { normalizeContext } from '@earendil-works/pi-ai';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createA2AConnection, readAgentCard } from '..';
+import { createSiteAgentConnection } from '../../wpcom/sites/agent';
 import type { AssistantMessage, UserMessage } from '@earendil-works/pi-ai';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
@@ -65,6 +66,44 @@ const previousReply: AssistantMessage = {
 	stopReason: 'stop',
 	timestamp: 2,
 };
+
+it( 'continues the same context on the newly selected agent endpoint', async () => {
+	const contextId = 'studio-chat-1';
+	const fetchSpy = vi
+		.spyOn( globalThis, 'fetch' )
+		.mockImplementation(
+			async () => new Response( `data: ${ JSON.stringify( final( 'completed', 'Done' ) ) }\n\n` )
+		);
+	try {
+		for ( const agentId of [ 'site-agent', 'reviewer' ] ) {
+			const connection = createSiteAgentConnection(
+				{ blogId: 42, token: 'test-token' },
+				{ agentId, sessionId: contextId }
+			);
+			const stream = connection.stream!(
+				connection.model,
+				normalizeContext( {
+					messages: [ { role: 'user', content: 'Hello', timestamp: 0 } ],
+				} )
+			);
+			expect( await stream.result() ).toMatchObject( { agent: agentId, stopReason: 'stop' } );
+		}
+		expect(
+			fetchSpy.mock.calls.map( ( [ url, request ] ) => {
+				const { method, params } = JSON.parse( String( request?.body ) );
+				return { url, method, contextId: params.message.contextId };
+			} )
+		).toEqual(
+			[ 'site-agent', 'reviewer' ].map( ( agentId ) => ( {
+				url: `https://public-api.wordpress.com/wpcom/v2/sites/42/ai/agent/${ agentId }`,
+				method: 'message/stream',
+				contextId,
+			} ) )
+		);
+	} finally {
+		fetchSpy.mockRestore();
+	}
+} );
 
 describe( 'createA2AConnection', () => {
 	it( 'sends the prompt followed by turn context, when present', async () => {

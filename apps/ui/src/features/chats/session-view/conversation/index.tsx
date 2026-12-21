@@ -51,6 +51,7 @@ import { SavingCheckpoint } from './saving-checkpoint';
 import styles from './style.module.css';
 import type { PendingQuestion, QueuedPrompt, SendMessageOptions } from '@/data/agent-runs/store';
 import type { LoadedAiSession, SessionEntry } from '@/data/core';
+import type { SiteAgent } from '@studio/providers';
 import type { TranscriptItem } from '@/features/chats/session-view/conversation/transcript-items';
 
 // Three 28px actions and their gap fit beside an 81.66% bubble at this width.
@@ -273,6 +274,7 @@ export function PendingTurn( {
 
 export const Conversation = memo( function Conversation( {
 	data,
+	siteAgents,
 	isRunning,
 	startedAt,
 	pendingQuestions,
@@ -295,6 +297,7 @@ export const Conversation = memo( function Conversation( {
 	onStartChat,
 }: {
 	data: LoadedAiSession;
+	siteAgents?: SiteAgent[];
 	isRunning: boolean;
 	startedAt: number | null;
 	pendingQuestions: Set< string >;
@@ -460,6 +463,9 @@ export const Conversation = memo( function Conversation( {
 								onReply={ onReply }
 								text={ item.text }
 								messageText={ item.messageText }
+								agentName={
+									siteAgents?.find( ( agent ) => agent.id === item.agent )?.name || item.agent
+								}
 								copyText={ item.copyText }
 								streaming={ item.streaming }
 								{ ...joined }
@@ -570,6 +576,7 @@ export const Conversation = memo( function Conversation( {
 			pendingReplies,
 			questionReplies,
 			revealMessage,
+			siteAgents,
 		]
 	);
 	const groups: Array< {

@@ -147,7 +147,7 @@ interface EndpointOptions extends Pick< RequestInit, 'redirect' > {
 	refreshHeaders?: ( signal?: AbortSignal ) => Promise< HeadersInit >;
 }
 
-type ConnectionOptions = { contextId: string; model?: string } & (
+type ConnectionOptions = { contextId: string; agentId?: string; model?: string } & (
 	| EndpointOptions
 	| { resolve: ( signal?: AbortSignal ) => Promise< EndpointOptions > }
 );
@@ -173,8 +173,9 @@ export function createA2AConnection( connection: ConnectionOptions ): AiConnecti
 		},
 		stream( model, context, options ) {
 			const stream = createAssistantMessageEventStream();
-			const output: AssistantMessage = {
+			const output: AssistantMessage & { agent?: string } = {
 				role: 'assistant',
+				...( connection.agentId && { agent: connection.agentId } ),
 				content: [],
 				api: model.api,
 				provider: model.provider,

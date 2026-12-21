@@ -60,7 +60,7 @@ export function ExistingSiteStep( {
 	const connect = useMutation( {
 		mutationKey: connectExistingSiteKey( siteId ),
 		mutationFn: ( { provider, site }: ExistingSite ) =>
-			connector.connectSiteToRemote( provider, siteId, site ),
+			connector.connectRemoteSite( provider, siteId, site ),
 		onSuccess: async ( _, { provider, site } ) => {
 			void connector.trackEvent(
 				TRACKS_EVENTS.SYNC_CONNECT,

@@ -91,7 +91,7 @@ export async function activateRemoteSite(
 	return activateProviderSite( getProviderServices( parseProvider( provider ) ), id, step );
 }
 
-export async function connectSiteToRemote(
+export async function connectRemoteSite(
 	_event: IpcMainInvokeEvent,
 	provider: string,
 	localSiteId: string,
@@ -133,7 +133,7 @@ export async function runSitesAction(
 	return runProviderSitesAction( getProviderServices( parseProvider( provider ) ), action, input );
 }
 
-export async function disconnectSiteFromRemote(
+export async function disconnectRemoteSite(
 	_event: IpcMainInvokeEvent,
 	provider: string,
 	localSiteId: string,

@@ -14,7 +14,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { useRef, type RefObject } from 'react';
 import { useConnector } from '@/data/core';
 import { getRemoteSiteName } from '@/data/remote-site-name';
-import { useDisconnectSiteFromRemote } from '@/data/queries/use-sync-site';
+import { useDisconnectRemoteSite } from '@/data/queries/use-sync-site';
 import type { RemoteSiteConnection } from '@/data/core';
 import type { SitesProviderId } from '@studio/providers';
 
@@ -36,7 +36,7 @@ export function DisconnectSiteDialog( {
 	onDisconnected: () => void;
 } ) {
 	const connector = useConnector();
-	const disconnect = useDisconnectSiteFromRemote();
+	const disconnect = useDisconnectRemoteSite();
 	const cancel = useRef< HTMLButtonElement >( null );
 	return (
 		<AlertDialog open onOpenChange={ ( next ) => ! next && onClose() }>

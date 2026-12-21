@@ -234,7 +234,7 @@ describe( 'Add site flow', () => {
 
 		await submit();
 		await waitFor( () => expect( connector.pullSite ).toHaveBeenCalled() );
-		expect( connector.connectSiteToRemote ).toHaveBeenCalledWith( 'ssh', site.id, sshSite );
+		expect( connector.connectRemoteSite ).toHaveBeenCalledWith( 'ssh', site.id, sshSite );
 		expect( connector.addRemoteSite ).not.toHaveBeenCalled();
 		expect( connector.pullSite.mock.calls[ 0 ].slice( 0, 3 ) ).toEqual( [
 			'ssh',

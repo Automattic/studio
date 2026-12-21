@@ -123,7 +123,7 @@ export function useSyncConnectSiteListener(): AutoPushRequest | null {
 				syncSupport: 'already-connected',
 				...( event.autoOpenPush ? { launchAfterPush: true } : {} ),
 			};
-			await connector.connectSiteToRemote( 'wpcom', studioSiteId, siteToSave );
+			await connector.connectRemoteSite( 'wpcom', studioSiteId, siteToSave );
 			connected = true;
 			setSetupFailure( studioSiteId );
 			dismissToast( noticeId );

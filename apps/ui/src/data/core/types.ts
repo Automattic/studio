@@ -447,7 +447,7 @@ export interface Connector {
 	listAccountSites( provider: SitesProviderId ): Promise< AccountSite[] >;
 	// Connects the local site to a remote one, or updates the connection. The remote site is
 	// unchanged; disconnecting only forgets the connection.
-	connectSiteToRemote(
+	connectRemoteSite(
 		provider: SitesProviderId,
 		localSiteId: string,
 		site: ProviderSites[ SitesProviderId ]
@@ -470,7 +470,7 @@ export interface Connector {
 		action: string,
 		input?: Record< string, string >
 	): Promise< unknown >;
-	disconnectSiteFromRemote(
+	disconnectRemoteSite(
 		provider: SitesProviderId,
 		localSiteId: string,
 		remoteSiteId: string | number

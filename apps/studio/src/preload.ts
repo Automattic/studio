@@ -125,14 +125,14 @@ const api: IpcApi = {
 	addRemoteSite: ( provider, site ) => ipcRendererInvoke( 'addRemoteSite', provider, site ),
 	removeRemoteSite: ( provider, remoteSiteId ) =>
 		ipcRendererInvoke( 'removeRemoteSite', provider, remoteSiteId ),
-	connectSiteToRemote: ( provider, localSiteId, site ) =>
-		ipcRendererInvoke( 'connectSiteToRemote', provider, localSiteId, site ),
+	connectRemoteSite: ( provider, localSiteId, site ) =>
+		ipcRendererInvoke( 'connectRemoteSite', provider, localSiteId, site ),
 	resolveRemoteSite: ( provider, input ) =>
 		ipcRendererInvoke( 'resolveRemoteSite', provider, input ),
 	runSitesAction: ( provider, action, input ) =>
 		ipcRendererInvoke( 'runSitesAction', provider, action, input ),
-	disconnectSiteFromRemote: ( provider, localSiteId, remoteSiteId ) =>
-		ipcRendererInvoke( 'disconnectSiteFromRemote', provider, localSiteId, remoteSiteId ),
+	disconnectRemoteSite: ( provider, localSiteId, remoteSiteId ) =>
+		ipcRendererInvoke( 'disconnectRemoteSite', provider, localSiteId, remoteSiteId ),
 	getSiteCreationVisibility: ( provider, input ) =>
 		ipcRendererInvoke( 'getSiteCreationVisibility', provider, input ),
 	createRemoteSite: ( provider, localSiteId, site, connect ) =>

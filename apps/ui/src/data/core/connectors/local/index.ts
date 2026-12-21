@@ -734,7 +734,7 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				method: 'DELETE',
 			} );
 		},
-		async connectSiteToRemote( provider, localSiteId, site ) {
+		async connectRemoteSite( provider, localSiteId, site ) {
 			await api( `/sites/${ encodeURIComponent( localSiteId ) }/remote-sites/${ provider }`, {
 				method: 'POST',
 				body: JSON.stringify( site ),
@@ -752,7 +752,7 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				body: JSON.stringify( input ),
 			} );
 		},
-		async disconnectSiteFromRemote( provider, localSiteId, remoteSiteId ) {
+		async disconnectRemoteSite( provider, localSiteId, remoteSiteId ) {
 			await api(
 				`/sites/${ encodeURIComponent(
 					localSiteId

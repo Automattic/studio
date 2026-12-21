@@ -552,8 +552,8 @@ export function createIpcConnector(): Connector {
 		async removeRemoteSite( provider, remoteSiteId ): Promise< void > {
 			await ipcApi.removeRemoteSite( provider, remoteSiteId );
 		},
-		async connectSiteToRemote( provider, localSiteId, site ): Promise< void > {
-			await ipcApi.connectSiteToRemote( provider, localSiteId, site );
+		async connectRemoteSite( provider, localSiteId, site ): Promise< void > {
+			await ipcApi.connectRemoteSite( provider, localSiteId, site );
 		},
 
 		async runSitesAction( provider, action, input ) {
@@ -564,8 +564,8 @@ export function createIpcConnector(): Connector {
 			return unwrapIpcError( ipcApi.resolveRemoteSite( provider, input ) );
 		},
 
-		async disconnectSiteFromRemote( provider, localSiteId, remoteSiteId ): Promise< void > {
-			await ipcApi.disconnectSiteFromRemote( provider, localSiteId, remoteSiteId );
+		async disconnectRemoteSite( provider, localSiteId, remoteSiteId ): Promise< void > {
+			await ipcApi.disconnectRemoteSite( provider, localSiteId, remoteSiteId );
 		},
 
 		async getSiteCreationVisibility( provider, input ) {

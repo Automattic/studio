@@ -718,7 +718,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					// The sync activity already reports transfer failures.
 					return;
 				}
-				await connector.connectSiteToRemote( provider, site.id, remote );
+				await connector.connectRemoteSite( provider, site.id, remote );
 				stagedSite.current = undefined;
 				await Promise.all(
 					targets.providers.map( ( id ) =>

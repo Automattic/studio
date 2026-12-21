@@ -389,7 +389,7 @@ export function createInMemoryConnector(
 		listAccountSites: async () => [],
 		addRemoteSite: async () => {},
 		removeRemoteSite: async () => {},
-		connectSiteToRemote: async () => {},
+		connectRemoteSite: async () => {},
 		activateRemoteSite: async () => {
 			throw new Error( 'Mock site activation to use it in this test.' );
 		},
@@ -399,7 +399,7 @@ export function createInMemoryConnector(
 		resolveRemoteSite: async () => {
 			throw new Error( 'resolveRemoteSite is not faked' );
 		},
-		disconnectSiteFromRemote: async () => {},
+		disconnectRemoteSite: async () => {},
 		getSiteCreationVisibility: async () => 'public',
 		createRemoteSite: async () => {
 			throw new Error( 'createRemoteSite is not faked' );

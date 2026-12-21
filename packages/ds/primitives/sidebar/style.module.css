@@ -70,13 +70,18 @@
 	}
 
 	.item {
-		--sidebar-row-action-inset: var( --space-control-sm-inset );
-		--sidebar-row-action-gap: var( --band-gap );
-		--sidebar-row-action-size: var( --control-size-sm );
+		--sidebar-row-action-inset: 0px;
+		--sidebar-row-action-gap: var( --sidebar-action-gap );
+		--sidebar-row-action-size: var( --control-size );
 
 		position: relative;
 		display: flex;
 		flex-direction: column;
+	}
+
+	.item:has( > .actions[data-control-size='sm'] ) {
+		--sidebar-row-action-inset: var( --space-control-sm-inset );
+		--sidebar-row-action-size: var( --control-size-sm );
 	}
 
 	.button {

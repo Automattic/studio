@@ -12,7 +12,13 @@ import { xaiServices } from './xai/services';
 import type { ProviderConfigs, ProviderId, ProviderServices, ProviderSite } from './types';
 
 export { setSshAgentHost } from './ssh/agent';
-export { getSiteConversation, listSiteConversations } from './ssh/conversations';
+export {
+	getSiteConversation,
+	listSiteConversations,
+	listSiteConversationMembers,
+	updateSiteConversationMember,
+	sendSiteConversationMessage,
+} from './ssh/conversations';
 
 const SERVICES: {
 	[ Id in ProviderId ]: ProviderServices< ProviderConfigs[ Id ], ProviderSite< Id > >;

@@ -148,6 +148,7 @@ interface ComposerProps {
 	// The side of the site the chat works on: a live site has no folder, and no server to start.
 	environment?: 'local' | 'live';
 	siteAgents?: SiteAgent[];
+	mentionAgents?: SiteAgent[];
 	siteAgent?: SiteAgentSelection;
 	onAgentChange?: ( selection: SiteAgentSelection | null ) => void;
 	// Switches the site agent's model in a chat that already started, where the agent is fixed.
@@ -210,6 +211,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		siteActionDisabled = false,
 		environment = 'local',
 		siteAgents,
+		mentionAgents,
 		siteAgent,
 		onAgentChange,
 		onSiteModelChange,
@@ -277,10 +279,13 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	} );
 	const selectedAgent = siteAgents?.find( ( agent ) => agent.id === siteAgent?.agentId );
 	const siteModels = selectedAgent?.models;
-	const showAgentPicker = ! isField && ! draftEdit.editing && !! siteAgents?.length;
+	const showAgentPicker =
+		! mentionAgents && ! isField && ! draftEdit.editing && !! siteAgents?.length;
 	const showModelPicker =
-		! draftEdit.editing && ( siteAgent ? !! siteModels?.length : providers.length > 0 );
-	const isWpcom = ! siteAgent && sessionProvider === 'wpcom';
+		! mentionAgents &&
+		! draftEdit.editing &&
+		( siteAgent ? !! siteModels?.length : providers.length > 0 );
+	const isWpcom = ! mentionAgents && ! siteAgent && sessionProvider === 'wpcom';
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
 	const lowCreditNotice = useLowCreditNotice(
 		isWpcom && ! isField && ! draftEdit.editing && providers.includes( 'wpcom' )
@@ -311,6 +316,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		sessionId,
 		value,
 		userSkills,
+		mentionAgents,
 		commands: getComposerCommands( {
 			panelCommand,
 			siteCommand,
@@ -345,7 +351,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		closeCommandSheet();
 		const start = addSearch?.start ?? textareaRef.current?.selectionStart ?? value.length;
 		const end = addSearch?.end ?? textareaRef.current?.selectionEnd ?? start;
-		const mention = sheet.chats.find( ( chat ) => chat.value === name )?.token;
+		const mention = sheet.mentions.find( ( item ) => item.value === name )?.token;
 		const isSkill = sheet.skills.some( ( skill ) => skill.name === name );
 		const draft = applyCommandToDraft( value, start, end, mention ?? name, isSkill );
 		if ( ! isSkill && ! mention ) {
@@ -443,9 +449,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const isAttachingFile = pendingAttachments.length > 0;
 	// The account's models say whether one picked from a catalog reads images.
 	const { data: aiSettings } = useAiSettings();
-	const supportsImages = ! siteAgent
-		? modelSupportsImages( aiSettings, sessionProvider, model )
-		: undefined;
+	const supportsImages =
+		! mentionAgents && ! siteAgent
+			? modelSupportsImages( aiSettings, sessionProvider, model )
+			: undefined;
 	const answerQuestion =
 		! draftEdit.editing &&
 		onAnswer &&
@@ -983,15 +990,11 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								label={ __( 'Agent' ) }
 								menuLabel={ __( 'Choose an agent' ) }
 								options={ [
-									...( ! sessionId || ! siteAgent || ! onAgentChange
-										? [
-												{
-													id: '',
-													name: __( 'Studio' ),
-													icon: <StudioIcon className={ styles.agentIcon } />,
-												},
-										  ]
-										: [] ),
+									{
+										id: '',
+										name: __( 'Studio' ),
+										icon: <StudioIcon className={ styles.agentIcon } />,
+									},
 									...( siteAgents ?? [] ).map( ( { id, name, icon } ) => ( {
 										id: `site:${ id }`,
 										name,

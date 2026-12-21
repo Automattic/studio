@@ -173,7 +173,6 @@ export function connectAgent(
 ): AiConnection {
 	return createA2AConnection( {
 		contextId: sessionId,
-		agentId,
 		model,
 		onContextId,
 		resolve: ( signal ) => resolveSiteAgentAuth( id, { agentId, signal } ),

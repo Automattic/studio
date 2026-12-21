@@ -423,6 +423,11 @@ export function createInMemoryConnector(
 		getSessions: async () => state.sessions.map( ( session ) => session.summary ),
 		getSession: async ( id ) => findSession( id ),
 		listSiteConversations: async () => [],
+		listSiteConversationMembers: async () => ( { members: [], writable: false } ),
+		updateSiteConversationMember: async () => false,
+		sendSiteConversationMessage: async () => {
+			throw new Error( 'Site sending is not configured' );
+		},
 		getSiteConversation: async () => {
 			throw new Error( 'Site conversations are not available in tests.' );
 		},
@@ -495,20 +500,6 @@ export function createInMemoryConnector(
 		},
 		getActiveAgentRuns: async () => [ ...activeRuns.values() ],
 		setSessionModel: async () => {},
-		setSessionSiteAgent: async ( id, selection ) => {
-			const session = findSession( id );
-			session.entries = [
-				...session.entries,
-				{
-					type: 'custom',
-					id: `agent-${ nextId++ }`,
-					parentId: session.entries.at( -1 )?.id ?? null,
-					timestamp: new Date().toISOString(),
-					customType: 'studio.site_agent',
-					data: { ...selection, siteId: session.summary.ownerSiteId },
-				},
-			];
-		},
 		setSessionSiteAgentModel: async () => {},
 		setSessionProvider: async () => {},
 		setSessionThinking: async () => {},

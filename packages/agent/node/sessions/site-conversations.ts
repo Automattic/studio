@@ -1,3 +1,4 @@
+import type { SiteConversationSend, SiteResponsePolicy } from '@studio/providers';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { getKeychain } from '@studio/common/lib/keychain';
 import { getSavedRemoteSites } from '@studio/common/lib/remote-sites';
@@ -7,10 +8,16 @@ import {
 	getSiteConversation as readSshConversation,
 	listSiteConversations as readSshConversations,
 	setSshAgentHost,
+	listSiteConversationMembers as SshListSiteConversationMembers,
+	updateSiteConversationMember as SshUpdateSiteConversationMember,
+	sendSiteConversationMessage as SshSendSiteConversationMessage,
 } from '@studio/providers/services';
 import {
 	getSiteConversation as readWpcomConversation,
 	listSiteConversations as readWpcomConversations,
+	listSiteConversationMembers as WpcomListSiteConversationMembers,
+	updateSiteConversationMember as WpcomUpdateSiteConversationMember,
+	sendSiteConversationMessage as WpcomSendSiteConversationMessage,
 } from '@studio/providers/wpcom/browser';
 import { __ } from '@wordpress/i18n';
 
@@ -52,4 +59,34 @@ export async function getSiteConversation( siteId: string, conversationId: strin
 	return site.provider === 'ssh'
 		? readSshConversation( site.id, conversationId )
 		: readWpcomConversation( site.auth, conversationId );
+}
+
+export async function listSiteConversationMembers( siteId: string, contextId: string ) {
+	const site = await resolveSite( siteId );
+	return site.provider === 'ssh'
+		? SshListSiteConversationMembers( site.id, contextId )
+		: WpcomListSiteConversationMembers( site.auth, contextId );
+}
+
+export async function updateSiteConversationMember(
+	siteId: string,
+	contextId: string,
+	member: string,
+	policy: SiteResponsePolicy
+) {
+	const site = await resolveSite( siteId );
+	return site.provider === 'ssh'
+		? SshUpdateSiteConversationMember( site.id, contextId, member, policy )
+		: WpcomUpdateSiteConversationMember( site.auth, contextId, member, policy );
+}
+
+export async function sendSiteConversationMessage(
+	siteId: string,
+	contextId: string,
+	input: SiteConversationSend
+) {
+	const site = await resolveSite( siteId );
+	return site.provider === 'ssh'
+		? SshSendSiteConversationMessage( site.id, contextId, input )
+		: WpcomSendSiteConversationMessage( site.auth, contextId, input );
 }

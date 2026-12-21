@@ -14,6 +14,7 @@ const message = z.object( {
 			author: z.string().nullish(),
 			createdAt: z.string().nullish(),
 			agent: z.string().trim().min( 1 ).optional().catch( undefined ),
+			agent_slug: z.string().trim().min( 1 ).optional().catch( undefined ),
 		} )
 		.optional(),
 } );
@@ -137,7 +138,9 @@ export async function getA2AConversation(
 						? withoutStudioContext( text )
 						: text,
 				author: entry.metadata?.author || undefined,
-				...( entry.role === 'agent' && entry.metadata?.agent && { agent: entry.metadata.agent } ),
+				...( entry.role === 'agent' && {
+					agent: entry.metadata?.agent_slug ?? entry.metadata?.agent,
+				} ),
 				createdAt: toIsoDate( entry.metadata?.createdAt ),
 			};
 		}

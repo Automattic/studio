@@ -222,6 +222,12 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'recordAnalyticsEvent', eventName, props, siteId ),
 	listAiSessions: () => ipcRendererInvoke( 'listAiSessions' ),
 	getSiteConversationsEnabled: () => ipcRendererInvoke( 'getSiteConversationsEnabled' ),
+	listSiteConversationMembers: ( ...args ) =>
+		ipcRendererInvoke( 'listSiteConversationMembers', ...args ),
+	updateSiteConversationMember: ( ...args ) =>
+		ipcRendererInvoke( 'updateSiteConversationMember', ...args ),
+	sendSiteConversationMessage: ( ...args ) =>
+		ipcRendererInvoke( 'sendSiteConversationMessage', ...args ),
 	listSiteConversations: ( siteId ) => ipcRendererInvoke( 'listSiteConversations', siteId ),
 	getSiteConversation: ( siteId, conversationId ) =>
 		ipcRendererInvoke( 'getSiteConversation', siteId, conversationId ),
@@ -244,8 +250,6 @@ const api: IpcApi = {
 	listActiveAiAgentRuns: () => ipcRendererInvoke( 'listActiveAiAgentRuns' ),
 	setAiSessionModel: ( sessionId, model ) =>
 		ipcRendererInvoke( 'setAiSessionModel', sessionId, model ),
-	setAiSessionSiteAgent: ( sessionId, selection ) =>
-		ipcRendererInvoke( 'setAiSessionSiteAgent', sessionId, selection ),
 	setAiSessionSiteAgentModel: ( sessionId, model ) =>
 		ipcRendererInvoke( 'setAiSessionSiteAgentModel', sessionId, model ),
 	setAiSessionProvider: ( sessionId, provider, model, thinking ) =>

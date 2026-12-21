@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { normalizeContext } from '@earendil-works/pi-ai';
 import { describe, expect, it, vi } from 'vitest';
 import { createA2AConnection, getA2AConversation, readAgentCard } from '..';
-import { createSiteAgentConnection } from '../../wpcom/sites/agent';
+import { sendA2AConversationMessage } from '../routed-chat';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 async function withServer(
@@ -86,42 +86,46 @@ it( 'exposes each history reply’s agent slug', async () => {
 	);
 } );
 
-it( 'continues the existing context on the newly selected agent endpoint', async () => {
-	const fetchSpy = vi
-		.spyOn( globalThis, 'fetch' )
-		.mockImplementation(
-			async () => new Response( `data: ${ JSON.stringify( final( 'completed', 'Done' ) ) }\n\n` )
+it.each( [ true, false ] )(
+	'sends structured mentions and reads queued and silent results (queued: %s)',
+	async ( queued ) => {
+		await withServer(
+			async ( request, response ) => {
+				const body = [];
+				for await ( const chunk of request ) body.push( chunk );
+				expect( JSON.parse( Buffer.concat( body ).toString() ) ).toMatchObject( {
+					method: 'message/send',
+					params: {
+						message: {
+							contextId: clientContextId,
+							parts: [ textPart( '@Editor' ) ],
+							metadata: { mentions: [ { type: 'agent', id: 'editor' } ] },
+						},
+					},
+				} );
+				response.writeHead( queued ? 202 : 200, { 'Content-Type': 'application/json' } );
+				response.end(
+					JSON.stringify( {
+						result: {
+							contextId: clientContextId,
+							status: { state: queued ? 'submitted' : 'completed' },
+							metadata: { queued, responders: [], message_appended: true },
+						},
+					} )
+				);
+			},
+			async ( endpoint ) => {
+				expect(
+					await sendA2AConversationMessage( { endpoint }, clientContextId, {
+						id: taskId,
+						text: '@Editor',
+						mentions: [ { type: 'agent', id: 'editor' } ],
+					} )
+				).toMatchObject( { contextId: clientContextId, queued, responders: [] } );
+			}
 		);
-	try {
-		for ( const agentId of [ 'site-agent', 'reviewer' ] ) {
-			const connection = createSiteAgentConnection(
-				{ blogId: 42, token: 'test-token' },
-				{ agentId, sessionId: clientContextId }
-			);
-			const stream = connection.stream!(
-				connection.model,
-				normalizeContext( {
-					messages: [ { role: 'user', content: 'Hello', timestamp: 0 } ],
-				} )
-			);
-			expect( await stream.result() ).toMatchObject( { agent: agentId, stopReason: 'stop' } );
-		}
-		expect(
-			fetchSpy.mock.calls.map( ( [ url, request ] ) => {
-				const { method, params } = JSON.parse( String( request?.body ) );
-				return { url, method, contextId: params.message.contextId };
-			} )
-		).toEqual(
-			[ 'site-agent', 'reviewer' ].map( ( agentId ) => ( {
-				url: `https://public-api.wordpress.com/wpcom/v2/sites/42/ai/agent/${ agentId }`,
-				method: 'message/stream',
-				contextId: clientContextId,
-			} ) )
-		);
-	} finally {
-		fetchSpy.mockRestore();
 	}
-} );
+);
 
 describe( 'createA2AConnection', () => {
 	it.each( [

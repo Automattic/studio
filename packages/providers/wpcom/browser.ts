@@ -3,7 +3,13 @@
 export { wpcomClient } from './api';
 export { wpcomAi } from './ai';
 export { createSiteAgentConnection } from './sites/agent';
-export { getSiteConversation, listSiteConversations } from './sites/conversations';
+export {
+	getSiteConversation,
+	listSiteConversations,
+	listSiteConversationMembers,
+	updateSiteConversationMember,
+	sendSiteConversationMessage,
+} from './sites/conversations';
 export { fetchSyncableSites, launchSite } from './sites/api';
 export { purgeEdgeCacheOnClose } from './sites/edge-cache';
 export { createBlankPreview, deletePreview, listPreviews } from './sites/previews';

@@ -1,11 +1,47 @@
 // @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
 import { conversationCases } from '../../../a2a/tests/conversation-cases';
-import { getSiteConversation, listSiteConversations } from '../../browser';
+import {
+	getSiteConversation,
+	listSiteConversationMembers,
+	listSiteConversations,
+	updateSiteConversationMember,
+} from '../../browser';
 
 const auth = { token: 'test-token', blogId: 123 };
 
 afterEach( () => vi.unstubAllGlobals() );
+
+it( 'runs member abilities through the authenticated WordPress REST proxy', async () => {
+	const request = vi
+		.fn< typeof fetch >()
+		.mockResolvedValueOnce(
+			Response.json( { members: [ { member: 'agent:editor', policy: { respond: 'always' } } ] } )
+		)
+		.mockResolvedValueOnce(
+			Response.json( { code: 'agents_member_store_disabled' }, { status: 501 } )
+		);
+	vi.stubGlobal( 'fetch', request );
+	await expect( listSiteConversationMembers( auth, 'context' ) ).resolves.toMatchObject( {
+		members: [ { member: 'agent:editor', policy: 'always' } ],
+	} );
+	await expect(
+		updateSiteConversationMember( auth, 'context', 'agent:editor', 'never' )
+	).resolves.toBe( false );
+	const [ [ readUrl, read ], [ writeUrl, write ] ] = request.mock.calls;
+	expect( new URL( String( readUrl ) ).searchParams.get( 'input[scope][id]' ) ).toBe( 'context' );
+	expect( read ).toMatchObject( {
+		method: 'GET',
+		headers: { Authorization: 'Bearer test-token' },
+		redirect: 'error',
+	} );
+	expect( writeUrl ).toBe(
+		'https://public-api.wordpress.com/wp/v2/sites/123/wp-abilities/v1/abilities/agents/update-member/run'
+	);
+	expect( JSON.parse( String( write?.body ) ) ).toMatchObject( {
+		input: { member: 'agent:editor', operation: 'set', policy: { respond: 'never' } },
+	} );
+} );
 
 it.each( conversationCases )( 'WordPress.com ListTasks: $name', async ( testCase ) => {
 	const { contextId, params, reply, expected } = testCase;

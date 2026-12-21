@@ -11,6 +11,9 @@ import {
 	keepSiteInSidebar,
 	listSidebarSites,
 	listSiteConversations,
+	listSiteConversationMembers,
+	updateSiteConversationMember,
+	sendSiteConversationMessage,
 	onSignInChanged,
 	readAgentInstructions,
 	readAiSettings,
@@ -179,6 +182,9 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		setUsageNoticeSeen: async () => {},
 
 		getSites: async () => [],
+		listSiteConversationMembers: ( ...args ) => listSiteConversationMembers( token(), ...args ),
+		updateSiteConversationMember: ( ...args ) => updateSiteConversationMember( token(), ...args ),
+		sendSiteConversationMessage: ( ...args ) => sendSiteConversationMessage( token(), ...args ),
 		listSiteConversations: async ( siteId ) => listSiteConversations( token(), siteId ),
 		getSiteConversation: async ( siteId, conversationId ) =>
 			getSiteConversation( token(), siteId, conversationId ),
@@ -345,8 +351,6 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			];
 		},
 		setSessionModel: ( sessionId, model ) => backend.setSessionModel( sessionId, model ),
-		setSessionSiteAgent: ( sessionId, selection ) =>
-			backend.setSessionSiteAgent( sessionId, selection ),
 		setSessionSiteAgentModel: ( sessionId, model ) =>
 			backend.setSessionSiteAgentModel( sessionId, model ),
 		setSessionProvider: ( sessionId, provider, model, thinking ) =>

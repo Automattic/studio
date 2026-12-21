@@ -685,6 +685,9 @@ export function createIpcConnector(): Connector {
 			return ( await ipcApi.loadAiSession( sessionId ) ) as LoadedAiSession;
 		},
 
+		listSiteConversationMembers: ( ...args ) => ipcApi.listSiteConversationMembers( ...args ),
+		updateSiteConversationMember: ( ...args ) => ipcApi.updateSiteConversationMember( ...args ),
+		sendSiteConversationMessage: ( ...args ) => ipcApi.sendSiteConversationMessage( ...args ),
 		async listSiteConversations( siteId ) {
 			return ( await unwrapIpcError(
 				ipcApi.listSiteConversations( siteId )
@@ -726,9 +729,6 @@ export function createIpcConnector(): Connector {
 			await ipcApi.setAiSessionModel( sessionId, model );
 		},
 
-		async setSessionSiteAgent( sessionId, selection ) {
-			await ipcApi.setAiSessionSiteAgent( sessionId, selection );
-		},
 		async setSessionSiteAgentModel( sessionId, model ) {
 			await ipcApi.setAiSessionSiteAgentModel( sessionId, model );
 		},

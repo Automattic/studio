@@ -10,7 +10,6 @@ import type {
 	ChatQueue,
 	LoadedAiSession,
 	RemoteSessionSite,
-	SiteAgentSelection,
 } from '@studio/agent/protocol/sessions/types';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
@@ -87,6 +86,10 @@ import type {
 	SiteAgent,
 	SiteConversation,
 	SiteConversationSummary,
+	SiteConversationMembers,
+	SiteConversationSend,
+	SiteConversationSendResult,
+	SiteResponsePolicy,
 	SiteLink,
 	SitesProviderId,
 } from '@studio/providers';
@@ -579,6 +582,21 @@ export interface Connector {
 	): Promise< MessageSearchResult[] >;
 	updateSessionMetadata( sessionId: string, patch: AiSessionMetadata ): Promise< AiSessionSummary >;
 	// Read-only conversations a live site's agent recorded on the site, by the live site's id.
+	listSiteConversationMembers?(
+		siteId: string,
+		contextId: string
+	): Promise< SiteConversationMembers >;
+	updateSiteConversationMember?(
+		siteId: string,
+		contextId: string,
+		member: string,
+		policy: SiteResponsePolicy
+	): Promise< boolean >;
+	sendSiteConversationMessage?(
+		siteId: string,
+		contextId: string,
+		input: SiteConversationSend
+	): Promise< SiteConversationSendResult >;
 	listSiteConversations?( siteId: string ): Promise< SiteConversationSummary[] >;
 	getSiteConversation?(
 		siteId: string,
@@ -615,7 +633,6 @@ export interface Connector {
 	// session JSONL.
 	setSessionModel( sessionId: string, model: AiModelId ): Promise< void >;
 	// Switch the model of the chat's site agent from its next turn.
-	setSessionSiteAgent?( sessionId: string, selection: SiteAgentSelection ): Promise< void >;
 	setSessionSiteAgentModel?( sessionId: string, model: string ): Promise< void >;
 	// Pin the session to an AI provider, with the model it should use there.
 	// Same mechanism as setSessionModel: an entry in the session JSONL the CLI

@@ -2,7 +2,7 @@ import { gallerySubmission, pendingGalleryEdit } from './conversation/image-gall
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { findAiModel } from '@studio/providers';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import {
 	getEffectiveSessionProvider,
 	offersSessionModel,
@@ -41,8 +41,8 @@ import {
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
+import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
-import type { SiteAgentSelection } from '@studio/agent/protocol/sessions/types';
 import { isLiveSiteId, useSiteExists, useWorkspaceSites } from '@/data/queries/use-live-sites';
 import {
 	SESSIONS_QUERY_KEY,
@@ -93,6 +93,8 @@ import { QueuedPrompts } from './queued-prompts';
 import { getQueuedPromptDraft, updateQueuedPromptDraft } from './queued-prompts/edit-prompt';
 import { useGalleryComposer } from './conversation/image-gallery/composer-context';
 import { SessionFrame } from './session-frame';
+import { RoutedConversation } from '../site-conversation/routed-conversation';
+import type { SiteConversation } from '@studio/providers';
 import { SessionHeader } from './session-header';
 import styles from './style.module.css';
 import { useAnchoredScroll } from './use-anchored-scroll';
@@ -112,6 +114,41 @@ interface SessionViewProps {
 }
 
 export function SessionView( props: SessionViewProps ) {
+	const connector = useConnector();
+	const sites = useWorkspaceSites();
+	const { data } = useSession( props.sessionId );
+	const site = props.sessionId
+		? findAiSessionOwnerSite( sites, data?.summary )
+		: sites?.find( ( item ) => item.id === props.siteId );
+	const siteAgent = data && site && getSessionSiteAgent( data.entries, site.id );
+	if (
+		connector.capabilities.siteConversations &&
+		connector.sendSiteConversationMessage &&
+		connector.getSiteConversation &&
+		site &&
+		( props.sessionId ? siteAgent : isLiveSiteId( site.id ) && site.agents?.length )
+	) {
+		const initialMessages: SiteConversation[ 'messages' ] = ( data?.entries ?? [] ).flatMap(
+			( entry ) =>
+				isStudioCustomEntryOfType( entry, 'studio.site_conversation_message' ) && entry.data
+					? [ { ...entry.data, id: entry.id } ]
+					: []
+		);
+		return (
+			<RoutedConversation
+				key={ props.sessionId ?? site.id }
+				site={ site }
+				session={ data?.summary }
+				contextId={
+					data?.summary.siteAgentContextId ??
+					( initialMessages.length ? data?.summary.id : undefined )
+				}
+				initialMessages={ initialMessages }
+				headerStart={ props.headerStart }
+				hideHeader={ props.hideHeader }
+			/>
+		);
+	}
 	return (
 		<SessionUIProvider>
 			<SessionViewContent { ...props } />
@@ -159,20 +196,7 @@ function SessionViewContent( {
 			? getSessionSiteAgent( data.entries, sessionSummary.ownerSiteId )
 			: undefined;
 	const siteAgent = sessionId ? recordedSiteAgent : resolveDraftSiteAgent( agents, draft );
-	const setSiteAgent = connector.setSessionSiteAgent;
-	const canSwitchSiteAgent =
-		!! sessionId &&
-		!! recordedSiteAgent &&
-		connector.capabilities.siteConversations &&
-		!! setSiteAgent;
-	const { mutate: switchSiteAgent, isPending: switchingSiteAgent } = useMutation( {
-		mutationFn: async ( selection: SiteAgentSelection ) => {
-			if ( ! sessionId || ! setSiteAgent ) return;
-			await setSiteAgent( sessionId, selection );
-			await queryClient.invalidateQueries( { queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ] } );
-		},
-		onError: () => toast.error( __( 'Couldn’t switch the agent' ) ),
-	} );
+	const canChooseAgent = ! sessionId && ! draft.sessionId;
 	const changeSiteModel =
 		sessionId && siteAgent && connector.setSessionSiteAgentModel
 			? async ( model: string ) => {
@@ -846,7 +870,7 @@ function SessionViewContent( {
 						}
 						busy={ composerBusy }
 						sendWhileWaitingForAnswer={ sendWhileWaitingForAnswer }
-						startingChat={ !! firstSend || switchingSiteAgent }
+						startingChat={ !! firstSend }
 						followUpBehavior={ preferences?.followUpBehavior }
 						steeringAvailable={ steeringAvailable }
 						isInterrupting={ isInterrupting }
@@ -905,15 +929,7 @@ function SessionViewContent( {
 						siteAgents={ agents }
 						siteAgent={ siteAgent }
 						onAgentChange={
-							canSwitchSiteAgent
-								? ( selection ) => {
-										if ( selection && selection.agentId !== siteAgent?.agentId ) {
-											switchSiteAgent( selection );
-										}
-								  }
-								: ! sessionId && ! draft.sessionId
-								? ( selection ) => updateDraft( { siteAgent: selection } )
-								: undefined
+							canChooseAgent ? ( siteAgent ) => updateDraft( { siteAgent } ) : undefined
 						}
 						onSiteModelChange={ changeSiteModel }
 						dropTarget={ gallery?.node ?? frameNode }

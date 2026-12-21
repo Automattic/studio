@@ -359,11 +359,23 @@ describe( 'Composer access notices', () => {
 		expect( alert ).toHaveTextContent( options.message );
 		expect( within( alert ).getAllByRole( 'button' ) ).toHaveLength( 1 );
 		setComposerText( input, 'Preserve this draft' );
-		const calls = connector.getAiSettings.mock.calls.length;
-		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Retry' } ) );
-		await waitFor( () =>
-			expect( connector.getAiSettings.mock.calls.length ).toBeGreaterThan( calls )
-		);
+		const check = deferred< never >();
+		const request = options.settingsError
+			? connector.getAiSettings
+			: connector.getStudioAssistantQuota;
+		request.mockClear().mockReturnValueOnce( check.promise );
+		const retry = within( alert ).getByRole( 'button', { name: 'Retry' } );
+		retry.focus();
+		fireEvent.click( retry );
+		await waitFor( () => expect( retry ).toHaveAttribute( 'aria-busy', 'true' ) );
+		expect( within( retry ).getByRole( 'status', { hidden: true } ) ).toBeInTheDocument();
+		fireEvent.click( retry );
+		expect( request ).toHaveBeenCalledOnce();
+
+		await act( async () => check.reject( new Error( 'Still unavailable' ) ) );
+		await waitFor( () => expect( retry ).not.toHaveAttribute( 'aria-busy' ) );
+		expect( retry ).toHaveFocus();
+		expect( retry ).toHaveAccessibleName( 'Retry' );
 		expect( composerText( input ) ).toBe( 'Preserve this draft' );
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 	} );
@@ -490,10 +502,13 @@ describe( 'Composer access notices', () => {
 			const actions = within( alert.closest( '[role="alert"]' )! );
 			expect( actions.getAllByRole( 'button' ) ).toHaveLength( 1 );
 			const calls = connector.getAiSettings.mock.calls.length;
-			fireEvent.click( actions.getByRole( 'button', { name: 'Retry' } ) );
+			const retry = actions.getByRole( 'button', { name: 'Retry' } );
+			fireEvent.click( retry );
 			await waitFor( () =>
 				expect( connector.getAiSettings.mock.calls.length ).toBeGreaterThan( calls )
 			);
+			expect( retry ).toHaveAttribute( 'aria-busy', 'true' );
+			await waitFor( () => expect( retry ).not.toHaveAttribute( 'aria-busy' ) );
 			expect( connector.continueSession ).not.toHaveBeenCalled();
 		} finally {
 			online.mockRestore();

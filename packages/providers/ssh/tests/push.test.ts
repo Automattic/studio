@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { sshSites } from '../sites';
 import { useFakeServer } from './fake-ssh';
 import type { PushStatus } from '../../types';
@@ -136,5 +136,34 @@ describe.skipIf( process.platform === 'win32' )( 'pushing over SSH', () => {
 		) ) {
 			expect( call.length ).toBeLessThan( 32_767 );
 		}
+	} );
+
+	it( 'pushes through an SSH gateway that runs one session per connection', async () => {
+		vi.stubEnv( 'FAKE_SSH_ONE_SESSION', '1' );
+		const local = path.join( server.dir, 'local' );
+		write( path.join( local, 'sql/wp_options.sql' ), 'INSERT INTO `wp_options` VALUES (1);\n' );
+		write( path.join( local, 'wp-content/uploads/a.jpg' ), 'new a' );
+		const archive = path.join( server.dir, 'site.tar.gz' );
+		execFileSync( 'tar', [ '-czf', archive, '-C', local, '.' ] );
+		const content = path.join( server.dir, 'www/wp-content' );
+		mkdirSync( content, { recursive: true } );
+
+		await sshSites.push(
+			undefined,
+			{ id: `deploy@acme.test:${ server.dir }/www`, name: 'Acme', contentDir: content },
+			{
+				kind: 'archive',
+				file: createReadStream( archive ),
+				name: 'site.tar.gz',
+				size: statSync( archive ).size,
+			},
+			{},
+			() => {}
+		);
+
+		expect( readFileSync( path.join( content, 'uploads/a.jpg' ), 'utf8' ) ).toBe( 'new a' );
+		expect( readFileSync( path.join( server.dir, 'imported.sql' ), 'utf8' ) ).toBe(
+			'INSERT INTO `studio_new_options` VALUES (1);\n'
+		);
 	} );
 } );

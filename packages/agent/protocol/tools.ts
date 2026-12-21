@@ -556,7 +556,8 @@ export function getToolResultDiff( details: unknown ): string | undefined {
 /**
  * What the assistant is writing right now, from a message whose last tool call
  * is still streaming in. Only file tools: their calls carry whole files and can
- * take most of a minute to arrive.
+ * take most of a minute to arrive. The count comes first so that a narrow window
+ * cuts the path, not the progress.
  */
 export function getFileBeingWritten( message: unknown ): string | undefined {
 	const content = ( message as { content?: unknown } | undefined )?.content;
@@ -572,15 +573,25 @@ export function getFileBeingWritten( message: unknown ): string | undefined {
 	const edits = Array.isArray( input.edits ) ? input.edits : [];
 	const lines = [ input.content, ...edits.map( ( edit ) => edit?.newText ) ]
 		.filter( ( text ): text is string => typeof text === 'string' && text !== '' )
-		.reduce( ( total, text ) => total + text.split( '\n' ).length, 0 );
-	const label =
-		block.name === 'Write'
-			? /* translators: %s: file path. */
-			  sprintf( __( 'Writing %s' ), file )
+		.reduce( ( total, text ) => total + text.replace( /\n$/, '' ).split( '\n' ).length, 0 );
+	if ( block.name === 'Write' ) {
+		return lines
+			? sprintf(
+					/* translators: 1: number of lines written so far. 2: file path. */
+					_n( 'Writing %1$d line to %2$s', 'Writing %1$d lines to %2$s', lines ),
+					lines,
+					file
+			  )
 			: /* translators: %s: file path. */
-			  sprintf( __( 'Editing %s' ), file );
+			  sprintf( __( 'Writing %s' ), file );
+	}
 	return lines
-		? /* translators: 1: what is being written, e.g. "Writing theme/style.css". 2: number of lines so far. */
-		  sprintf( _n( '%1$s (%2$d line)', '%1$s (%2$d lines)', lines ), label, lines )
-		: label;
+		? sprintf(
+				/* translators: 1: number of new lines written so far. 2: file path. */
+				_n( 'Editing %1$d line in %2$s', 'Editing %1$d lines in %2$s', lines ),
+				lines,
+				file
+		  )
+		: /* translators: %s: file path. */
+		  sprintf( __( 'Editing %s' ), file );
 }

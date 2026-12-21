@@ -380,7 +380,7 @@ describe( 'AiChatUI.handleEvent', () => {
 		];
 
 		ui.handleEvent( { type: 'message_update', message: { role: 'assistant', content } } );
-		expect( setMessage ).toHaveBeenLastCalledWith( 'Writing theme/style.css (1 line)\n' );
+		expect( setMessage ).toHaveBeenLastCalledWith( 'Writing 1 line to theme/style.css\n' );
 
 		ui.handleEvent( { type: 'message_end', message: { role: 'assistant', content } } );
 		expect( setMessage ).not.toHaveBeenLastCalledWith( expect.stringContaining( 'Writing' ) );

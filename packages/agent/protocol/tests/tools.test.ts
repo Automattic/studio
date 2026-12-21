@@ -146,8 +146,8 @@ it.each( [
 	[ 'Write', { path: '/site/theme/style.css' }, 'Writing theme/style.css' ],
 	[
 		'Write',
-		{ path: '/site/theme/style.css', content: 'a\nb' },
-		'Writing theme/style.css (2 lines)',
+		{ path: '/site/theme/style.css', content: 'a\nb\n' },
+		'Writing 2 lines to theme/style.css',
 	],
 	[
 		'Edit',
@@ -155,7 +155,7 @@ it.each( [
 			path: '/site/theme/style.css',
 			edits: [ { oldText: 'a', newText: 'a\nb' }, { oldText: 'c' } ],
 		},
-		'Editing theme/style.css (2 lines)',
+		'Editing 2 lines in theme/style.css',
 	],
 	[ 'Read', { path: '/site/theme/style.css' }, undefined ],
 ] )( 'names the file a partial %s call %j is writing', ( name, args, expected ) => {

@@ -374,7 +374,7 @@ describe( 'entriesToTranscriptItems', () => {
 			},
 		} );
 		expect( getProgressMessage( [ promptEntry( 'Restyle it' ), reply ] ) ).toBe(
-			'Writing theme/style.css (2 lines)'
+			'Writing 2 lines to theme/style.css'
 		);
 	} );
 

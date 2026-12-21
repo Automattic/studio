@@ -1,6 +1,7 @@
 ---
 title: "Earthy organic"
 description: "Grown rather than made: a white ground, deep olive and moss fields, a berry accent, large fields of strong color, a humanist serif with weight, saturated photography of plants and materials, and a fine grain only where it is dark. Natural, but with real contrast — leaves in sunlight and shade, not beige on beige."
+ground: "light"
 ---
 Palette: white `#ffffff` as the light ground, deep olive `#2f3a2a` on at least one full section (the story or the footer), moss `#5f6f52` as a section field, leaf `#9bb26b` as a supporting tone, berry `#8c2f4b` as the accent for buttons and links, bark `#2b2a24` for text on white and white for text on the deep ground.
 Type: a humanist serif with weight (Lora at 600, Gloock, or Young Serif) for headlines at `clamp(2.5rem, 6.5vw, 5.5rem)`, `line-height: 1.05`, upright throughout; body in a humanist sans (Karla or Work Sans) at 1.0625rem/1.6.

@@ -7,6 +7,7 @@ export interface DesignEntry {
 	name: string;
 	description: string;
 	details: string;
+	ground?: 'light' | 'dark';
 }
 
 // One markdown file per entry: `title` and `description` in the frontmatter
@@ -27,17 +28,22 @@ export const DESIGN_CATALOGS: Record<
 export const DESIGN_CATALOG_KINDS = Object.keys( DESIGN_CATALOGS ) as DesignCatalogKind[];
 export const DESIGN_OPTIONS = 4;
 export const MAX_CHOSEN_LAYOUTS = 2;
-export const MAX_SHORTLIST = 8;
+export const MIN_DRAW_POOL = 6;
 
 const cachedCatalogs = new Map< DesignCatalogKind, DesignEntry[] >();
 
 function parseDesignEntry( contents: string ): DesignEntry | null {
 	const match = contents.match( /^---\n([\s\S]*?)\n---\n([\s\S]*)$/ );
 	if ( ! match ) return null;
-	const { title, description } = parse( match[ 1 ] ) ?? {};
+	const { title, description, ground } = parse( match[ 1 ] ) ?? {};
 	const details = match[ 2 ].trim();
 	if ( ! title || ! description || ! details ) return null;
-	return { name: String( title ), description: String( description ), details };
+	return {
+		name: String( title ),
+		description: String( description ),
+		details,
+		...( ground === 'light' || ground === 'dark' ? { ground } : {} ),
+	};
 }
 
 export function loadDesignCatalog( kind: DesignCatalogKind ): DesignEntry[] {
@@ -86,7 +92,7 @@ export interface DesignDrawRequest {
 	kind: DesignCatalogKind;
 	count: number;
 	chosen?: string[];
-	named?: boolean;
+	excluded?: string[];
 	shown?: string[];
 }
 
@@ -107,7 +113,7 @@ function findChosenEntry( kind: DesignCatalogKind, name: string ): DesignEntry {
 }
 
 export function drawDesignEntries(
-	{ kind, count, chosen = [], named = false, shown = [] }: DesignDrawRequest,
+	{ kind, count, chosen = [], excluded = [], shown = [] }: DesignDrawRequest,
 	random: () => number = Math.random
 ): DesignEntry[] {
 	const picked = [ ...new Set( chosen.map( ( name ) => findChosenEntry( kind, name ) ) ) ];
@@ -121,21 +127,27 @@ export function drawDesignEntries(
 		);
 	}
 	if ( kind === 'directions' ) {
-		if ( named ) {
+		if ( picked.length ) {
 			if ( picked.length < count ) {
-				throw new Error( `Pass the ${ count } named directions in chosen.` );
+				throw new Error( `Pass the ${ count } named directions in chosen, or none to draw.` );
 			}
 			return picked.slice( 0, count );
 		}
-		const minimum = count + 2;
-		if ( picked.length < minimum ) {
+		const ruledOut = new Set( excluded.map( ( name ) => findChosenEntry( kind, name ) ) );
+		const allowed = loadDesignCatalog( kind ).filter( ( entry ) => ! ruledOut.has( entry ) );
+		if ( allowed.length < MIN_DRAW_POOL ) {
 			throw new Error(
-				`Pass at least ${ minimum } directions that suit the site in chosen, each with a reason: ${ count } of them ${
-					count === 1 ? 'is' : 'are'
-				} drawn at random. Set named only when the brief, a reference site, or the user names the directions.`
+				`Only ${ allowed.length } directions are left to draw from. Rule out only the directions that clearly do not suit the site, so at least ${ MIN_DRAW_POOL } remain.`
 			);
 		}
-		return shuffle( picked, random ).slice( 0, count );
+		const fresh = allowed.filter( ( entry ) => unseen.includes( entry ) );
+		const pool = shuffle( fresh.length >= count ? fresh : allowed, random );
+		if ( count < 2 ) return pool.slice( 0, count );
+		const anchors = ( [ 'light', 'dark' ] as const ).flatMap(
+			( ground ) => pool.find( ( entry ) => entry.ground === ground ) ?? []
+		);
+		const rest = pool.filter( ( entry ) => ! anchors.includes( entry ) );
+		return shuffle( [ ...anchors, ...rest ].slice( 0, count ), random );
 	}
 	const kept = picked.slice( 0, Math.min( count, MAX_CHOSEN_LAYOUTS ) );
 	const drawn = shuffle(

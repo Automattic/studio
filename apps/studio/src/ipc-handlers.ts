@@ -240,6 +240,7 @@ export {
 	getSitePublishStatus,
 	cancelSyncOperation,
 	connectLiveSite,
+	signInLivePreview,
 	getSiteCreationVisibility,
 	getSiteVisibility,
 	setSiteVisibility,

@@ -629,6 +629,7 @@ export const Conversation = memo( function Conversation( {
 			<div
 				ref={ measureConversation }
 				className={ styles.root }
+				data-compact-actions={ compactActions || undefined }
 				data-session-id={ data.summary.id }
 			>
 				{ groups.map( ( group ) => (

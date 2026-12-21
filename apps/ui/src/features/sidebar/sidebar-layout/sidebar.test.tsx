@@ -64,6 +64,21 @@ describe( 'resizable sidebar', () => {
 		expect( icon() ).not.toBeInTheDocument();
 	} );
 
+	it( 'opens the narrow sidebar instantly from the keyboard and animates the next click', async () => {
+		resize( 800 );
+		const { connector } = await setup();
+		act( () => connector.emit( 'onToggleSidebar' ) );
+		const flyout = screen.getByRole( 'dialog', { name: 'Sidebar' } );
+		expect( flyout ).toHaveAttribute( 'data-instant', 'true' );
+
+		fireEvent.keyDown( flyout, { key: 'Escape' } );
+		await waitFor( () => expect( flyout ).not.toBeInTheDocument() );
+		fireEvent.click( toggle(), { detail: 1 } );
+		expect( screen.getByRole( 'dialog', { name: 'Sidebar' } ) ).not.toHaveAttribute(
+			'data-instant'
+		);
+	} );
+
 	it.each( [ 'ltr', 'rtl' ] )(
 		'keeps the native window buttons fixed in %s',
 		async ( direction ) => {

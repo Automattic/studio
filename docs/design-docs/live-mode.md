@@ -15,7 +15,7 @@ How WordPress Studio lets the user work on their remote sites directly: the side
 
 - **Sidebar.** A globe marks a local site and a cloud marks a hosted site. Staging and development sites also show their environment. Hovering shows the address and environment, with the local server status or hosting provider and a saved preview when available.
 - **Chat.** Local and hosted sites keep separate chats. In an empty hosted chat, the composer shows where edits apply. It hides start, stop, auto-start and local skills.
-- **Preview.** It shows the remote address. Reload, navigation, tabs, responsive sizes and Open in browser work as for a local site. It offers only the Browser tool: it isn't signed in to the host, so Admin would land on a login page, and the dashboard opens from the site menu instead. There is no start, stop or restart, and Annotate is off, since the inspector runs in a local site's pages.
+- **Preview.** It shows the remote address. Reload, navigation, tabs, responsive sizes and Open in browser work as for a local site. Opening it signs it in to the site as its first administrator, through a plugin WordPress Studio installs over SSH ([The WordPress Studio plugin](wordpress-studio-plugin.md#signing-in-in-each-app)), so a private or coming-soon site shows its pages, and Admin and Annotate work. A site the preview can't sign in to, such as one whose plan has no SSH, shows as its visitors see it, with only the Browser tool; its dashboard opens from the site menu. There is no start, stop or restart.
 
 ## Architecture
 
@@ -61,6 +61,8 @@ A provider can also say what the user does before the agent works on one of its 
 
 Every WordPress Studio app offers direct access. The SSH form also requires local machine access.
 
+A site that more than one app can open behaves the same in each: the preview, its tools and Annotate, the site's menu and the agent. The apps differ in which sites they offer (Studio Cloud, WordPress.com sites only; the SSH form, an app on the computer) and in where they keep chats and settings, not in what a site does once it's open. For now only Studio Cloud creates a new live site.
+
 ### In the browser
 
 Studio Cloud is live mode with nothing else: `apps/ui` built as a static site (`build:live`), with `apps/live` as its backend in the page. Its host has no local machine, so every site is a WordPress.com site of the account.
@@ -68,7 +70,7 @@ Studio Cloud is live mode with nothing else: `apps/ui` built as a static site (`
 - **SSH** is a client compiled to WebAssembly, which reaches the site's server through a WebSocket relay. Each browser has its own key, which never leaves it and which WordPress.com attaches to the site.
 - **The agent** is the browser runtime of `@studio/agent`, in a worker the app's tabs share: a turn outlives the tab that started it and ends with the last one.
 - **Chats** are written in the browser first and synced to the app's service, which is the record. A lease says which browser runs a chat; the others follow it and can't send until it ends.
-- **The preview** frames the site: a small plugin, written over SSH, swaps a one-time token for a session the browser keeps for the app alone.
+- **The preview** frames the site, signed in as in the other apps.
 - **A link** (`/?prompt=…`) fills the workspace composer. Sending creates a preview and starts its chat. Only a one-time ID travels through sign-in.
 - **The service** sees the user's session, their chats and their settings. The WordPress.com token and the SSH key stay in the browser.
 
@@ -80,8 +82,6 @@ Gone: `activeEnvironment` and `lastSelectedWpcomSiteId` on session summaries, `s
 
 ## Open questions
 
-1. **Signing the preview in.** The preview and `take_screenshot` (anonymous) see a private or coming-soon site's gate, and the site's admin asks for a login. A login in the Desktop app's preview lasts; in `studio ui` the preview frames the site, and WordPress.com's login page refuses that. Should the preview and screenshots sign in with the Studio token? A provider that can would say so through `sites.live`, then an object with the site filter and what its preview offers, such as Admin.
-2. **Annotate on live sites**, which needs the inspector in a remote page.
-3. **Undo**: checkpoints that take back the agent's changes, on local and live sites alike.
-4. **Finding a site** in a long account: a filter, or a search shared with the command palette.
-5. **Tracks**: the site kind on chat events.
+1. **Undo**: checkpoints that take back the agent's changes, on local and live sites alike.
+2. **Finding a site** in a long account: a filter, or a search shared with the command palette.
+3. **Tracks**: the site kind on chat events.

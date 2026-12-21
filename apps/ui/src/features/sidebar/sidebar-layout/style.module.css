@@ -271,17 +271,26 @@
 @media ( prefers-reduced-motion: no-preference ) {
 	.sidebarFlyout {
 		transition:
-			translate var( --motion-duration-overlay ) var( --motion-ease-drawer ),
-			opacity var( --motion-duration-overlay ) var( --motion-ease-drawer );
+			translate var( --motion-duration-quick ) var( --motion-ease-drawer ),
+			opacity var( --motion-duration-overlay ) ease-out;
+	}
+
+	.sidebarFlyout[data-ending-style] {
+		transition-duration: var( --motion-duration-overlay );
+		transition-timing-function: ease-out;
 	}
 
 	.sidebarFlyout:is( [data-starting-style], [data-ending-style] ) {
-		translate: -100% 0;
+		translate: -16% 0;
 	}
 
 	.sidebarFlyout:dir( rtl ):is( [data-starting-style], [data-ending-style] ) {
-		translate: 100% 0;
+		translate: 16% 0;
 	}
+}
+
+.sidebarFlyout[data-instant='true'] {
+	transition: none;
 }
 
 .sidebarEdge {

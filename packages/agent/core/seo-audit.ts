@@ -10,7 +10,7 @@
  */
 
 import { sitePageUrl } from '@studio/agent/core/page-urls';
-import { pageBrowser, pageStatus } from '@studio/agent/core/pages';
+import { pageBrowser, pageStatus, type PageSignIn } from '@studio/agent/core/pages';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -92,6 +92,9 @@ export interface SeoAuditResult {
 // ---------------------------------------------------------------------------
 
 function collectSeoScript( origin: string ) {
+	// A page opened signed in has the toolbar, which visitors don't see.
+	document.getElementById( 'wpadminbar' )?.remove();
+
 	function text( el: Element | null ): string {
 		return el?.textContent?.trim() ?? '';
 	}
@@ -335,14 +338,14 @@ const AUDIT_VIEWPORT = { width: 1040, height: 1248 };
 export async function auditSeo(
 	siteUrl: string,
 	urlPath = '/',
-	siteCertificate = true
+	{ signIn, siteCertificate = true }: { signIn?: PageSignIn; siteCertificate?: boolean } = {}
 ): Promise< SeoAuditResult > {
 	const origin = siteUrl.replace( /\/+$/, '' );
 	const targetUrl = sitePageUrl( siteUrl, urlPath );
 
 	try {
 		const page = await pageBrowser().open(
-			{ url: targetUrl },
+			{ url: targetUrl, signIn },
 			{ viewport: AUDIT_VIEWPORT, waitUntil: 'networkidle', siteCertificate }
 		);
 

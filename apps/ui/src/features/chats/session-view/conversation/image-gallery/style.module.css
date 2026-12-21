@@ -15,6 +15,10 @@
 .gallery[data-multiple]:not( [data-compact] ) {
 	padding: var( --space-4 ) var( --space-3 ) var( --space-2 );
 }
+.gallery[data-multiple]:not( [data-compact], [data-inline] ) {
+	/* The tilted cards extend 3% of the image height above the stack. */
+	margin-block: calc( var( --space-1 ) + 0.03 * var( --chat-image-max-height ) ) var( --space-2 );
+}
 .stack {
 	position: relative;
 	display: grid;
@@ -243,6 +247,16 @@ button.stack {
 	box-shadow: none;
 	transition: none;
 	-webkit-app-region: no-drag;
+}
+@property --gallery-scale {
+	syntax: '<number>';
+	inherits: false;
+	initial-value: 1;
+}
+@property --gallery-insets {
+	syntax: '<percentage>+';
+	inherits: false;
+	initial-value: 0% 0% 0%;
 }
 /* The portal stays mounted while its cards fade out. Its composer stays opaque. */
 @property --gallery-cards-opacity {

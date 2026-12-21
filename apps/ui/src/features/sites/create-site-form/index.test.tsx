@@ -28,7 +28,7 @@ async function renderForm(
 	initialProps: Partial< Props > = {},
 	connector: FakeConnector = createFakeConnector(
 		{},
-		{ capabilities: { nativeFolderPicker: true, annotatePreview: false, studioLogs: false } }
+		{ capabilities: { nativeFolderPicker: true, studioLogs: false } }
 	)
 ) {
 	const onSubmit = vi.fn();
@@ -397,7 +397,7 @@ describe( 'CreateSiteForm path', () => {
 	it( 'keeps Change visible and disabled when the host has no folder picker', async () => {
 		const connector = createFakeConnector(
 			{},
-			{ capabilities: { nativeFolderPicker: false, annotatePreview: false, studioLogs: false } }
+			{ capabilities: { nativeFolderPicker: false, studioLogs: false } }
 		);
 		const { user } = await renderForm( { initialValues: { name: 'Bakery' } }, connector );
 		const change = screen.getByRole( 'button', { name: 'Change…' } );

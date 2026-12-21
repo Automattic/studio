@@ -42,7 +42,7 @@ import { AnnotateButton } from '@/features/sites';
 import { PhotoAnnotations } from './photo-annotations';
 import { GalleryComposer } from './gallery-composer';
 import { usePhotoZoom } from './use-photo-zoom';
-import { animateFrom, spreadImages, tileFrame, type TileFrame } from './motion';
+import { animateFrom, currentPose, spreadImages, tileFrame, type TileFrame } from './motion';
 import { Preview, useImage, type GalleryImage } from './preview';
 import styles from './style.module.css';
 
@@ -269,8 +269,7 @@ function ViewerBody( {
 		const target = artwork.current;
 		function stopZoom( animation?: Animation ) {
 			if ( target && animation?.playState === 'running' ) {
-				const { transform, clipPath } = getComputedStyle( target );
-				interrupted.current = { transform, clipPath };
+				interrupted.current = currentPose( target );
 			}
 			animation?.cancel();
 		}
@@ -538,7 +537,7 @@ function ViewerBody( {
 					render={
 						stack ? (
 							<IconButton
-								variant="outline"
+								variant="ghost"
 								icon={ <XIcon /> }
 								label={ __( 'Close' ) }
 								tooltip={ false }

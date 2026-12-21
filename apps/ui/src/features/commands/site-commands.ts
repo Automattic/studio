@@ -30,7 +30,6 @@ import type {
 export function getSiteCommands( {
 	site,
 	panelShown,
-	canAnnotate,
 	annotating,
 	actions,
 	destinations,
@@ -46,7 +45,6 @@ export function getSiteCommands( {
 }: {
 	site: SiteDetails;
 	panelShown: boolean;
-	canAnnotate: boolean;
 	annotating: boolean;
 	actions: ReturnType< typeof useSiteActions >;
 	destinations: ReturnType< typeof useOpenInDestinations >;
@@ -229,7 +227,7 @@ export function getSiteCommands( {
 					},
 			  ]
 			: [] ),
-		...( panelShown && site.running && ( canAnnotate || annotating )
+		...( panelShown && site.running
 			? [
 					{
 						id: 'annotate',

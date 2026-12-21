@@ -437,7 +437,13 @@ export function PreviewAddressBar( {
 								event.currentTarget.select();
 								setRecentLocations( loadRecentLocations( site.id ) );
 								setHighlighted( undefined );
-								setRecentOpen( true );
+								// Returning focus from Find must not put the recent-pages backdrop over the page.
+								setRecentOpen(
+									! (
+										event.relatedTarget instanceof Element &&
+										event.relatedTarget.closest( '[data-preview-find]' )
+									)
+								);
 							} }
 							onBlur={ () => {
 								selectOnMouseUp.current = false;

@@ -145,7 +145,6 @@ export function createIpcConnector(): Connector {
 			sidebarSiteInsert: true,
 			siteActivation: true,
 			nativeFolderPicker: true,
-			annotatePreview: true,
 			studioLogs: true,
 			loopbackSignIn: true,
 			localMachine: true,
@@ -718,8 +717,8 @@ export function createIpcConnector(): Connector {
 			await ipcApi.interruptAiAgentRun( runId );
 		},
 
-		async answerAgentQuestion( runId, answers ) {
-			await ipcApi.answerAiAgentQuestion( runId, answers );
+		async answerAgentQuestion( ...args ) {
+			await ipcApi.answerAiAgentQuestion( ...args );
 		},
 
 		onAgentEvent( listener ) {
@@ -902,6 +901,7 @@ export function createIpcConnector(): Connector {
 		},
 
 		connectLiveSite: ( remoteSite ) => ipcApi.connectLiveSite( remoteSite ),
+		signInLivePreview: ( siteId ) => ipcApi.signInLivePreview( siteId ),
 		prefetchBlueprintPackages( blueprint ) {
 			ipcApi.prefetchBlueprintPackages( blueprint );
 		},

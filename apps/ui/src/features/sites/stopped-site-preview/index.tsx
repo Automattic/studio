@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { IconButton, Menu, PreviewFrame, PreviewImage } from '@studio/ds';
+import { Menu, PreviewFrame, PreviewImage } from '@studio/ds';
 import { PlayIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
@@ -61,29 +61,13 @@ function SiteActionsContextMenu( {
 	);
 }
 
-/** A stopped site's last screenshot; clicking it starts the site. Nothing until one exists. */
-export function StoppedSitePreview( {
-	site,
-	showStartButton = false,
-}: {
-	site: SiteDetails;
-	showStartButton?: boolean;
-} ) {
+/** Clicking a stopped site's last screenshot starts the site. */
+export function StoppedSitePreview( { site }: { site: SiteDetails } ) {
 	const { data: thumbnail } = useSiteThumbnail( site.id );
 	const startSite = useStartSiteWithChat();
 	const isBusy = useIsSiteBusy( site );
 	if ( ! thumbnail ) {
-		return showStartButton ? (
-			<IconButton
-				className={ styles.startButton }
-				variant="accent"
-				shape="round"
-				label={ __( 'Start site' ) }
-				icon={ <PlayIcon filled /> }
-				disabled={ isBusy }
-				onClick={ () => startSite.mutate( site.id ) }
-			/>
-		) : null;
+		return null;
 	}
 	return (
 		<button

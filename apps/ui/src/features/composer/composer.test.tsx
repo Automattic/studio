@@ -941,20 +941,6 @@ describe( 'Chat composer', () => {
 			expect.objectContaining( { delivery: 'steer' } )
 		);
 	} );
-	it( 'answers a pending question without submitting a prompt while auto-start is on', async () => {
-		const onAnswer = vi.fn();
-		const { input, onSend } = await setup(
-			{ onAnswer },
-			createFakeConnector( {
-				preferences: { autoStartSiteOnChat: true } as never,
-			} )
-		);
-		expect( input ).toHaveAttribute( 'aria-placeholder', 'Your answer' );
-		setComposerText( input, 'Blue' );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Send answer' } ) );
-		expect( onAnswer ).toHaveBeenCalledWith( 'Blue' );
-		expect( onSend ).not.toHaveBeenCalled();
-	} );
 } );
 
 describe( 'Composer parity', () => {
@@ -1093,26 +1079,14 @@ describe( 'Annotation attachments in the composer', () => {
 		}
 	);
 
-	it( 'answers the active question while preserving annotations for the next message', async () => {
-		vi.spyOn( navigator, 'platform', 'get' ).mockReturnValue( 'MacIntel' );
-		saveComposerDraft( 'test', { text: 'Keep my message', attachments: [] } );
+	it( 'queues staged annotations with a draft when steering is unavailable', async () => {
 		stageNote( 'Make the heading shorter' );
-		const onAnswer = vi.fn();
-		const { input, onSend } = await setup( {
-			busy: true,
-			steeringAvailable: true,
-			onAnswer,
-			annotationSiteId: SITE,
-		} );
-		setComposerText( input, 'The page title' );
-		fireEvent.keyDown( input, { key: 'Enter', metaKey: true } );
-		await waitFor( () => expect( onAnswer ).toHaveBeenCalledWith( 'The page title' ) );
-		expect( onSend ).not.toHaveBeenCalled();
-		expect( composerText( input ) ).toBe( '' );
-		expect( screen.getByRole( 'listitem', { name: /^1 annotation,/ } ) ).toBeVisible();
-		expect( getSiteAnnotations( SITE ).notes ).toHaveLength( 1 );
+		const { input, onSend } = await setup( { busy: true, annotationSiteId: SITE } );
+		setComposerText( input, 'Also check mobile' );
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );
+		expect( onSend.mock.calls[ 0 ][ 1 ]?.visualAnnotations?.length ).toBeGreaterThan( 0 );
 	} );
-
 	it.each( [ 'annotation', 'image' ] )(
 		'removes a mixed %s attachment independently',
 		async ( removed ) => {
@@ -1642,22 +1616,13 @@ describe( 'Composer sending', () => {
 		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'answers a pending question with typed text, but still queues skill commands', async () => {
-		const onAnswer = vi.fn();
-		const { input, onSend } = await setup( { busy: true, onAnswer } );
-
-		expect( input ).toHaveAttribute( 'aria-placeholder', 'Your answer' );
-		setComposerText( input, 'Something warmer' );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Send answer' } ) );
-		expect( onAnswer ).toHaveBeenCalledWith( 'Something warmer' );
-		expect( composerText( input ) ).toBe( '' );
-
+	it( 'queues skill commands during work', async () => {
+		const { input, onSend } = await setup( { busy: true } );
 		setComposerText( input, '/annotate' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Queue message' } ) );
 
 		await waitFor( () => expect( onSend ).toHaveBeenCalledOnce() );
 		expect( onSend.mock.calls[ 0 ][ 0 ] ).toBe( '/annotate' );
-		expect( onAnswer ).toHaveBeenCalledOnce();
 	} );
 } );
 

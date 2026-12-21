@@ -10,7 +10,7 @@ import {
 	PreviewImage,
 } from '@studio/ds';
 import { FileArchiveIcon, FolderIcon, XIcon, ShuffleIcon } from '@studio/ds/icons';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { FileIcon, GlobeIcon, LayoutTemplateIcon } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { toast } from '@/data/app-messages';
@@ -45,8 +45,17 @@ export function SetupSourceField( { disabled = false }: { disabled?: boolean } )
 		? getRemoteSiteName( remote )
 		: backup?.name ?? folder?.name ?? staticSite?.name;
 	const image = blueprint?.image;
+	const linkHost =
+		blueprint?.fromLink && typeof blueprint.source === 'string'
+			? new URL( blueprint.source ).host
+			: undefined;
 	const description = blueprint
-		? __( 'Blueprint' )
+		? linkHost
+			? /* translators: %s: the host a Blueprint was downloaded from, such as example.com */
+			  sprintf( __( 'Blueprint from %s' ), linkHost )
+			: blueprint.fromLink
+			? __( 'Blueprint from a link' )
+			: __( 'Blueprint' )
 		: backup
 		? backup.name.toLowerCase().endsWith( '.xml' )
 			? __( 'WordPress export' )

@@ -1,13 +1,3 @@
-.startButton {
-	width: var( --space-16 );
-	height: var( --space-16 );
-}
-
-.startButton svg {
-	width: 32px;
-	height: 32px;
-}
-
 .root {
 	position: relative;
 	display: block;

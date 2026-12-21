@@ -1,6 +1,7 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import { VisuallyHidden } from '@studio/ds';
+import { useMediaQuery } from '@studio/ds/hooks';
 import { __ } from '@wordpress/i18n';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
@@ -14,6 +15,7 @@ import {
 	useSiteOperation,
 	useStartSite,
 } from '@/data/queries/use-sites';
+import { NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
 import { useResponsivePreview, updateResponsivePreview } from '@/data/responsive-preview';
 import { useIsSiteRestarting } from '@/data/site-restarts';
 import {
@@ -49,6 +51,7 @@ import {
 	resolvePreviewUrl,
 	type BrowserNavigationState,
 } from './browser-state';
+import { PreviewFindBar } from './preview-find-bar';
 import { PreviewHeader } from './preview-header';
 import {
 	FrameSurface,
@@ -69,6 +72,7 @@ import { getFrameKey, getSafePath, type PreviewSurfaceKey } from './surfaces';
 import { useAnnotationTools } from './use-annotation-tools';
 import { useBrowserShortcuts } from './use-browser-shortcuts';
 import { useLoadingStage } from './use-loading-stage';
+import { useMobilePreviewHistory } from './use-mobile-preview-history';
 import { usePreviewAnnotations } from './use-preview-annotations';
 import { usePreviewBrowser } from './use-preview-browser';
 import { usePreviewCapture } from './use-preview-capture';
@@ -76,6 +80,7 @@ import { usePreviewOpenTracks } from './use-preview-open-tracks';
 import { usePreviewScreenshot } from './use-preview-screenshot';
 import { useTabThumbnail } from './use-tab-thumbnail';
 import { useLivePreviewSignIn } from './use-live-preview-sign-in';
+import { usePreviewFind } from './use-preview-find';
 import { usePreviewSurfaces } from './use-preview-surfaces';
 import type { SiteDetails } from '@/data/core';
 import type { InspectorEvent } from '@studio/agent/protocol/inspector/page-script';
@@ -108,6 +113,7 @@ interface SitePreviewProps {
 }
 
 function SitePreviewContent( {
+	narrow,
 	site,
 	liveUrl,
 	path,
@@ -122,7 +128,7 @@ function SitePreviewContent( {
 	onThumbnail,
 	onTitleChange,
 	onOpenLinkInTab,
-}: SitePreviewProps ) {
+}: SitePreviewProps & { narrow: boolean } ) {
 	const connector = useConnector();
 	const trackOpen = usePreviewOpenTracks();
 	const startSite = useStartSite();
@@ -145,12 +151,12 @@ function SitePreviewContent( {
 		activeRealm,
 		activeSurfaceKey,
 		activeSurface,
-		browserState,
+		browserState: surfaceState,
 		patchSurface,
 		handleSurfaceNavigation,
 		sendSurfaceCommand,
-		sendBrowserCommand,
-		goToHistoryIndex,
+		sendBrowserCommand: sendCommand,
+		goToHistoryIndex: jump,
 	} = usePreviewSurfaces( {
 		siteId: site.id,
 		siteUrl,
@@ -159,6 +165,16 @@ function SitePreviewContent( {
 		reloadNonce,
 		onPathChange,
 		active: ! inactive,
+	} );
+	const { browserState, sendBrowserCommand, goToHistoryIndex } = useMobilePreviewHistory( {
+		enabled: narrow && ! inactive && canPreview,
+		path: safePath,
+		siteUrl,
+		live,
+		onPathChange,
+		surfaceState,
+		sendCommand,
+		jump,
 	} );
 	const siteDesign = useSiteDesign( site );
 	const onDesignReady = useCallback(
@@ -178,10 +194,7 @@ function SitePreviewContent( {
 	} );
 	// A live site's front end shows at once, as its visitors see it, and again signed in; WP Admin
 	// has nothing to show before that.
-	const { signingIn, signedIn, signInFrame } = useLivePreviewSignIn(
-		site.id,
-		live && ! canUseWebview
-	);
+	const { signingIn, signedIn, signInFrame } = useLivePreviewSignIn( site.id, live );
 	const awaitingSignIn = signingIn && activeRealm === 'admin';
 	const [ restartReveal, setRestartReveal ] = useState( false );
 	useEffect( () => {
@@ -205,16 +218,13 @@ function SitePreviewContent( {
 		!! activeSurface &&
 		loadedFrames[ activeSurfaceKey ] !== getFrameKey( siteUrl, activeSurface );
 	const navigating = canPreview && ! rendered && ( browserState.loading || activeFrameLoading );
-	// Studio renders the design system and the email itself, so they need no
-	// page injection.
-	const showAnnotate = ! live;
-	const canAnnotateSurface =
-		showAnnotate &&
-		! blank &&
-		activeSurfaceKey !== 'database' &&
-		( connector.capabilities.annotatePreview || rendered );
+	const canAnnotateSurface = ! blank && activeSurfaceKey !== 'database';
 	const canAnnotate =
 		canAnnotateSurface && ( activeSurfaceKey === 'email' || !! activeSurface?.inspectorReady );
+	// A frame's inspector comes from the bridge its site prints, which a page may lack.
+	const missingFrameInspector =
+		! canUseWebview && activeSurfaceKey === 'site' && site.running && ! canAnnotate;
+	const previewRootRef = useRef< HTMLElement | null >( null );
 	const viewportRef = useRef< HTMLDivElement | null >( null );
 	const annotationToolsRef = useRef< HTMLDivElement | null >( null );
 	useTabThumbnail(
@@ -413,6 +423,20 @@ function SitePreviewContent( {
 		canPreview && ! isStarting && ! isStopping && ! collapsed,
 		sendBrowserCommand
 	);
+	const previewFind = usePreviewFind( {
+		surfaceId: `${ site.id }-${ activeSurfaceKey }`,
+		enabled:
+			canUseWebview &&
+			canPreview &&
+			! blank &&
+			! rendered &&
+			! collapsed &&
+			! inactive &&
+			! isStarting &&
+			! isStopping,
+		rootRef: previewRootRef,
+		viewportRef,
+	} );
 
 	// Matches the realm on screen (front end / WP Admin / phpMyAdmin) rather
 	// than always the front end. Admin screens go through /studio-auto-login so
@@ -470,30 +494,29 @@ function SitePreviewContent( {
 		}
 	};
 
-	const annotate = showAnnotate
-		? {
-				annotationCount: batchNotes.length,
-				pageTools: pageTools && canAnnotate,
-				active: annotations.active,
-				disabled:
-					! canAnnotateSurface ||
-					isStarting ||
-					isStopping ||
-					( site.running && ( blank || ( activeSurfaceKey !== 'site' && ! canAnnotate ) ) ) ||
-					isAnnotationsBusy( annotations ),
-				disabledReason: blank
-					? __( 'Open a project page to annotate.' )
-					: activeSurfaceKey === 'database'
-					? __( 'Not available for Database' )
-					: ! canAnnotateSurface
-					? __( 'Site annotation is not available in the browser yet' )
-					: undefined,
-				onClick: () => {
-					if ( annotations.active ) setAnnotating( site.id, false );
-					else beginAnnotating();
-				},
-		  }
-		: undefined;
+	const annotate = {
+		annotationCount: batchNotes.length,
+		pageTools: pageTools && canAnnotate,
+		active: annotations.active,
+		disabled:
+			! canAnnotateSurface ||
+			isStarting ||
+			isStopping ||
+			( site.running && ( blank || ( activeSurfaceKey !== 'site' && ! canAnnotate ) ) ) ||
+			( missingFrameInspector && ! annotations.active ) ||
+			isAnnotationsBusy( annotations ),
+		disabledReason: blank
+			? __( 'Open a project page to annotate.' )
+			: activeSurfaceKey === 'database'
+			? __( 'Not available for Database' )
+			: missingFrameInspector && ! navigating
+			? __( 'This page can’t be annotated' )
+			: undefined,
+		onClick: () => {
+			if ( annotations.active ) setAnnotating( site.id, false );
+			else beginAnnotating();
+		},
+	};
 
 	const header = (
 		<PreviewHeader
@@ -534,11 +557,12 @@ function SitePreviewContent( {
 
 	return (
 		<aside
+			ref={ previewRootRef }
 			className={ styles.root }
 			data-browser-bar={ showBrowserBar || undefined }
 			aria-label={ __( 'Panel' ) }
 		>
-			{ showBrowserBar && activeSurfaceKey !== 'email' ? header : null }
+			{ showBrowserBar && ( narrow || activeSurfaceKey !== 'email' ) ? header : null }
 			{ showBrowserBar && responsiveEnabled ? (
 				<ResponsiveToolbar
 					siteId={ site.id }
@@ -666,16 +690,17 @@ function SitePreviewContent( {
 									loading={ loadingStage || ( key === 'site' && awaitingSignIn ) }
 									failed={ surface.browser.failed }
 								>
-									{ canUseWebview ? (
+									{ key === 'site' && awaitingSignIn ? null : canUseWebview ? (
 										<WebviewSurface
-											key={ `${ site.id }-${ key }` }
+											key={ `${ site.id }-${ key }#${ signedIn }` }
 											url={ frameSrc }
 											followRedirects={ live }
 											colorScheme={ previewBrowser.colorScheme }
 											reloadNonce={ surface.reloadNonce }
 											// phpMyAdmin isn't an annotation target, so the
-											// inspector never goes near it.
-											inspector={ key === 'site' && ! inactive }
+											// inspector never goes near it, nor a live site's page
+											// before the preview signs in, as in a frame.
+											inspector={ key === 'site' && ! inactive && ( ! live || signedIn ) }
 											onAnnotate={
 												active &&
 												! inactive &&
@@ -700,8 +725,12 @@ function SitePreviewContent( {
 											}
 											onLoad={ ( url, guestId ) => handleSurfaceLoad( key, url, guestId ) }
 										/>
-									) : key === 'site' && awaitingSignIn ? null : (
+									) : (
 										<FrameSurface
+											inspector={ key === 'site' && ! inactive }
+											{ ...inspectorProps }
+											annotationTool={ annotationTools.tool }
+											clearSelection={ annotationTools.clearSelection }
 											onOpenLinkInTab={
 												! inactive && ! collapsed && active ? onOpenLinkInTab : undefined
 											}
@@ -784,6 +813,19 @@ function SitePreviewContent( {
 							onEscape={ annotationTools.escapeDraft }
 						/>
 					) : null }
+					{ previewFind.open ? (
+						<PreviewFindBar
+							query={ previewFind.query }
+							matches={ previewFind.matches }
+							pending={ previewFind.pending }
+							activeMatch={ previewFind.activeMatch }
+							focusNonce={ previewFind.focusNonce }
+							onQueryChange={ previewFind.updateQuery }
+							onNext={ previewFind.findNext }
+							onPrevious={ previewFind.findPrevious }
+							onClose={ previewFind.closeFind }
+						/>
+					) : null }
 				</div>
 			</div>
 		</aside>
@@ -801,6 +843,7 @@ export function SitePreview( props: SitePreviewProps ) {
 		liveUrl: reviewLiveUrl,
 		onStartAnnotating: onReviewStart,
 	} = props;
+	const narrow = useMediaQuery( NARROW_WORKSPACE_QUERY );
 	const { workspace, selected, patch, select, update, add } = usePreviewTabs(
 		previewTabsKey( props.site.id, props.liveUrl ),
 		hostPath
@@ -809,10 +852,15 @@ export function SitePreview( props: SitePreviewProps ) {
 	const stopping = useIsSiteStopping( props.site.id );
 	const operation = useSiteOperation( props.site );
 	useLayoutEffect( () => {
-		if ( ! props.liveUrl && ! stopping && operation !== 'stop' && selected.path === null ) {
+		if (
+			( narrow || ! props.liveUrl ) &&
+			! stopping &&
+			operation !== 'stop' &&
+			selected.path === null
+		) {
 			patch( selected.id, { path: '/', title: null } );
 		}
-	}, [ props.liveUrl, stopping, operation, selected.id, selected.path, patch ] );
+	}, [ narrow, props.liveUrl, stopping, operation, selected.id, selected.path, patch ] );
 
 	const [ observed, setObserved ] = useState< {
 		host: string;
@@ -871,8 +919,17 @@ export function SitePreview( props: SitePreviewProps ) {
 			if ( observed.forwarded !== hostPath ) {
 				patch( workspace.selectedId, { path: hostPath, title: null } );
 			}
+		} else if (
+			narrow &&
+			selected.path &&
+			selected.path !== hostPath &&
+			observed.forwarded !== selected.path
+		) {
+			// Opening a tool in place changes the path without changing the selected tab.
+			setObserved( { ...observed, forwarded: selected.path } );
+			onHostPathChange?.( selected.path );
 		}
-	}, [ hostPath, onHostPathChange, workspace.selectedId, selected.path, patch, observed ] );
+	}, [ narrow, hostPath, onHostPathChange, workspace.selectedId, selected.path, patch, observed ] );
 
 	useEffect( () => {
 		if ( lastFocusRequest.current === workspace.focusRequest ) return;
@@ -916,7 +973,7 @@ export function SitePreview( props: SitePreviewProps ) {
 				? DESIGN_SYSTEM_PREVIEW_PATH
 				: note.path ?? '/';
 			const match = workspace.tabs.find( ( tab ) => tab.path === path );
-			if ( match ) select( match.id );
+			if ( match && ! narrow ) select( match.id );
 			else navigate( workspace.selectedId, path );
 			setAnnotating( reviewSite.id, true );
 			if ( ! reviewSite.running && ! reviewStarting )
@@ -925,6 +982,7 @@ export function SitePreview( props: SitePreviewProps ) {
 				} );
 		} );
 	}, [
+		narrow,
 		reviewSite,
 		reviewLiveUrl,
 		onReviewStart,
@@ -950,6 +1008,7 @@ export function SitePreview( props: SitePreviewProps ) {
 						inert={ ! active }
 					>
 						<SitePreviewContent
+							narrow={ narrow }
 							{ ...props }
 							path={ active && externalNavigation ? hostPath : tab.path ?? '/' }
 							inactive={ ! active }

@@ -43,7 +43,7 @@ Load the `visual-design` skill first — the catalogs, the DESIGN.md format, and
 2. **The layout**: `catalog: "layouts"`, asking "Which layout should I build?".
    - If `present_design_options` is available: pass one sneak peek per option, in the picked look and with the site's image set (see the `visual-design` skill), as its `preview`, with a one-line description of the layout.
    - Otherwise use `AskUserQuestion`, each option with a one-line description of how its first screen would look.
-   - Add the picked layout to the Layout section of `DESIGN.md`, then build it.
+   - Add the picked layout and its spine to the Layout section of `DESIGN.md` and the continuity to Components (see the `visual-design` skill), then build it.
 
 ### The Site Spec
 

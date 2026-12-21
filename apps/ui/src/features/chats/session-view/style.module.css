@@ -161,6 +161,19 @@
 	-webkit-app-region: no-drag;
 }
 
+.galleryActivity {
+	composes: floatingShadow from '@studio/ds/theme/recipes.module.css';
+	display: flex;
+	align-items: center;
+	gap: var( --space-1_5 );
+	padding-inline: var( --space-3 );
+	height: var( --control-size );
+	border-radius: var( --radius-full );
+	background: var( --popover );
+	color: var( --foreground );
+	font-size: var( --text-xs );
+}
+
 .scrollToLatestButton {
 	composes: floatingReveal floatingShadow from '@studio/ds/theme/recipes.module.css';
 	--jump-exit-duration: calc( var( --motion-duration-reveal ) / 2 );

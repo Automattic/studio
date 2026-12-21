@@ -1,5 +1,6 @@
 import { Button as BaseButton } from '@base-ui/react/button';
 import { clsx } from 'clsx';
+import { CheckIcon } from '../../icons';
 import { Kbd } from '../kbd';
 import { Spinner } from '../spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../tooltip';
@@ -89,41 +90,61 @@ export function Button( {
 	);
 }
 
-/** A shortcut row can trigger an action or label a native choice. */
+/** A shortcut row can trigger an action or label a native form control. */
 export function ShortcutButton( {
+	variant = 'muted',
 	children,
 	shortcut,
+	shortcutPosition = 'end',
 	...props
 }: {
-	children: ReactNode;
 	shortcut?: string;
+	shortcutPosition?: 'start' | 'end';
+	variant?: 'muted' | 'ghost' | 'muted-ghost';
 } & (
-	| { input: ReactElement< ComponentProps< 'input' > >; media?: ReactNode }
-	| Pick< ButtonProps, 'onClick' | 'aria-describedby' | 'disabled' >
+	| {
+			input: ReactElement< ComponentProps< 'input' | 'textarea' > >;
+			selected?: boolean;
+			media?: ReactNode;
+			children?: ReactNode;
+	  }
+	| ( { children: ReactNode } & Pick< ButtonProps, 'onClick' | 'aria-describedby' | 'disabled' > )
 ) ) {
+	const selected = 'input' in props && props.selected;
+	const leading = shortcutPosition === 'start';
+	const keycap = shortcut ? (
+		<Kbd variant="inset" className={ leading ? styles.leadingShortcut : undefined }>
+			{ shortcut }
+		</Kbd>
+	) : null;
 	const content = (
 		<>
+			{ leading && keycap }
+			{ 'input' in props && props.input }
 			{ children }
-			{ shortcut && <Kbd variant="inset">{ shortcut }</Kbd> }
+			{ ! leading && ! selected && keycap }
 		</>
 	);
 	if ( 'input' in props ) {
 		return (
 			<label
 				className={ clsx( styles.button, styles.choiceButton ) }
-				data-variant="muted"
+				data-variant={ variant }
 				data-layout="inline"
 				data-disabled={ props.input.props.disabled || undefined }
+				data-selected={ selected || undefined }
 				data-media={ props.media ? true : undefined }
 			>
-				{ props.input }
 				{ props.media }
 				{ content }
+				{ ( leading || selected ) && (
+					<span className={ styles.shortcutCheck }>{ selected && <CheckIcon /> }</span>
+				) }
 			</label>
 		);
 	}
 	return (
-		<Button variant="muted" layout="inline" aria-keyshortcuts={ shortcut } { ...props }>
+		<Button variant={ variant } layout="inline" aria-keyshortcuts={ shortcut } { ...props }>
 			{ content }
 		</Button>
 	);

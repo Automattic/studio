@@ -432,6 +432,15 @@ describe( 'AI runCommand — active site banner running state', () => {
 			message: '@[Ledger](bot:ledger) and @[Editor](bot:editor), hello',
 			mentions: [ 'ledger', 'editor' ],
 		},
+		// Without multiplayer, a mention changes nothing.
+		{
+			agentId: 'editor',
+			model: 'fast',
+			expectedAgent: 'editor',
+			client: undefined,
+			message: '@[Ledger](bot:ledger), hello',
+			multiplayer: '',
+		},
 	] )(
 		'sends "$message" to $expectedAgent when the chat has agent $agentId, model $model and client $client',
 		async ( {
@@ -441,7 +450,9 @@ describe( 'AI runCommand — active site banner running state', () => {
 			client,
 			message = 'hello',
 			mentions = [] as string[],
+			multiplayer = '1',
 		} ) => {
+			vi.stubEnv( 'STUDIO_MULTIPLAYER', multiplayer );
 			const sites = getProviderServices( 'wpcom' ).sites!;
 			const connection = { piProvider: 'site-agent-test', model: {} } as ReturnType<
 				NonNullable< typeof sites.agent >
@@ -486,6 +497,7 @@ describe( 'AI runCommand — active site banner running state', () => {
 				expect( resolveAiConnection ).not.toHaveBeenCalled();
 			} finally {
 				agent.mockRestore();
+				vi.unstubAllEnvs();
 			}
 		}
 	);

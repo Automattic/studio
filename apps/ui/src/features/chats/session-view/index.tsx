@@ -193,9 +193,14 @@ function SessionViewContent( {
 			: undefined;
 	const siteAgent = sessionId ? recordedSiteAgent : resolveDraftSiteAgent( agents, draft );
 	const localBots = useSiteBots( effectiveEnvironment === 'live' ? undefined : ownerSite?.id );
+	const { data: preferences } = useUserPreferences();
 	// WordPress.com runs one agent per site, so a chat there switches agents instead.
 	const mentionsAgents =
-		!! siteAgent && !! agents && agents.length > 1 && ! ownerSite?.id.startsWith( 'wpcom:' );
+		!! preferences?.multiplayer &&
+		!! siteAgent &&
+		!! agents &&
+		agents.length > 1 &&
+		! ownerSite?.id.startsWith( 'wpcom:' );
 	const { mutate: switchSiteAgent, isPending: switchingSiteAgent } = useMutation( {
 		mutationFn: async ( selection: SiteAgentSelection ) => {
 			if ( ! sessionId ) return;
@@ -278,7 +283,6 @@ function SessionViewContent( {
 			? draft.model
 			: undefined;
 	const currentModel = draftModel || defaultModel;
-	const { data: preferences } = useUserPreferences();
 	const pinnedThinking = pinnedModelEffort( preferences, sessionProvider, currentModel );
 	const previewRequest = useSyncExternalStore(
 		pendingPreviewChat.subscribe,

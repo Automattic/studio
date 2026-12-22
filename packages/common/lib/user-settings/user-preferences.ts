@@ -12,6 +12,7 @@ import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { isSupportedLocale } from '@studio/common/lib/locale';
 import { updateConfigAndMuPluginSettings } from '@studio/common/lib/mu-plugin-settings';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
+import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { isReprintPullAvailable } from '@studio/common/lib/sync/reprint-pull';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
 import {
@@ -100,6 +101,8 @@ export interface UserPreferences extends ColorTint {
 	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup. Absent while the
 	// Reprint pull isn't available.
 	reprintPull?: boolean;
+	// Whether a chat can have several bots (`STUDIO_MULTIPLAYER`). Read-only.
+	multiplayer: boolean;
 	// Studio Code acts without asking for confirmation, unless an action could do
 	// grave harm beyond a site. Off is Ask, the default.
 	agentAutoMode: boolean;
@@ -313,6 +316,7 @@ export async function readUserPreferences( {
 			.parse( config.openChatOnSiteStart ),
 		batchAnnotations: z.boolean().catch( batchAnnotations ).parse( config.batchAnnotations ),
 		reprintPull: isReprintPullAvailable() ? config.reprintPull !== false : undefined,
+		multiplayer: isMultiplayerEnabled(),
 		followUpBehavior: config.followUpBehavior === 'steer' ? 'steer' : 'queue',
 		agentAutoMode: config.agentAutoMode === true,
 		hideFrontendAdminBar: z

@@ -53,6 +53,7 @@ import {
 	readSelectedAiProvider,
 } from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
+import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import {
 	canUsePaidAiModels,
@@ -682,7 +683,9 @@ export async function runCommand( options: {
 		const site = ui.activeSite;
 		const remoteSite = site?.remoteSite;
 		const siteAgent = remoteSite ? getSessionSiteAgent( sm.getEntries(), remoteSite ) : undefined;
-		const mentions = getMentionedBots( prompt ).map( ( { id } ) => id );
+		const mentions = isMultiplayerEnabled()
+			? getMentionedBots( prompt ).map( ( { id } ) => id )
+			: [];
 		// A mentioned agent answers this message in the same conversation. The site gets every
 		// mention, to route the message when several of its agents are in the conversation.
 		const ai =
@@ -702,7 +705,7 @@ export async function runCommand( options: {
 		// A local site's bot runs here, on the chat's own model: the one the message mentions, or
 		// the one the chat was started with.
 		const botId =
-			site?.id && ! remoteSite
+			isMultiplayerEnabled() && site?.id && ! remoteSite
 				? mentions[ 0 ] ?? getSessionSiteAgent( sm.getEntries(), site.id )?.agentId
 				: undefined;
 		const bot = site && botId ? await readSiteBot( host, site.path, botId ) : undefined;

@@ -245,6 +245,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		getSiteThumbnail: async () => null,
 		captureSitePreview: async () => null,
 		getSiteDesign: async () => null,
+		getSiteAgents: async () => [],
 		fixSiteDesignDrift: async () => null,
 		exportFullSite: local( 'exportFullSite' ),
 		exportDatabase: local( 'exportDatabase' ),
@@ -462,7 +463,6 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			};
 		},
 		updateSkill: ( _siteId, id, draft ) => saveSkill( id, draft ),
-		getSiteBots: async () => [],
 		getSiteAgentFiles: async () => [],
 		setSiteAgentFileEnabled: local( 'setSiteAgentFileEnabled' ),
 		removeSiteAgentFile: local( 'removeSiteAgentFile' ),

@@ -14,45 +14,13 @@ import { assistantTextEntry, promptEntry, turnClosedEntry } from '@/test/session
 const ICON = 'data:image/png;base64,aWNvbg==';
 const avatar = ( name: HTMLElement ) => name.querySelector( 'img' )?.getAttribute( 'src' );
 
-it( 'mentions a local site’s bot and credits its replies to it', async () => {
-	const connector = createFakeConnector(
-		{
-			user: TEST_USER,
-			preferences: { multiplayer: true },
-			sites: [ makeSite( { id: 'local', name: 'Shop' } ) ],
-			sessions: [
-				{
-					summary: makeSession( { id: 'chat', ownerSiteId: 'local' } ),
-					entries: [
-						promptEntry( '@[Ledger](bot:ledger) who pays on the 9th?' ),
-						assistantTextEntry( 'Blue Heron.' ),
-						turnClosedEntry( 'success' ),
-						promptEntry( 'Thanks' ),
-						assistantTextEntry( 'Any time.' ),
-						turnClosedEntry( 'success' ),
-					],
-				},
-			],
-		},
-		{ getSiteBots: async () => [ { id: 'ledger', name: 'Ledger', icon: ICON } ] }
-	);
-	renderApp( { connector, path: '/sessions/chat' } );
-	expect( await screen.findByText( '@Ledger who pays on the 9th?' ) ).toBeVisible();
-	expect( screen.getAllByText( 'Ledger' ) ).toHaveLength( 1 );
-	// Studio answers a message that mentions no one.
-	expect( screen.getByText( 'Studio' ).nextElementSibling ).toHaveTextContent( 'Any time.' );
-	await waitFor( () => expect( avatar( screen.getByText( 'Ledger' ) ) ).toBe( ICON ) );
-	expect( screen.queryByRole( 'button', { name: 'Agent' } ) ).not.toBeInTheDocument();
+const AGENTS = [
+	{ id: 'ledger', name: 'Ledger', icon: ICON },
+	{ id: 'editor', name: 'Editor' },
+];
+const LIVE = 'ssh:deploy@acme.test:/srv/www';
 
-	const input = await screen.findByRole( 'combobox' );
-	await waitFor( () => expect( connector.getSiteBots ).toHaveBeenCalled() );
-	setComposerText( input, '@led' );
-	fireEvent.click( await screen.findByRole( 'option', { name: /Ledger/ } ) );
-	expect( composerText( input ) ).toBe( '@[Ledger](bot:ledger) ' );
-} );
-
-const liveChat = ( multiplayer: boolean ) => {
-	const siteId = 'ssh:deploy@acme.test:/srv/www';
+const chatOn = ( siteId: string, multiplayer: boolean ) => {
 	const reply = assistantTextEntry( '' );
 	if ( reply.type !== 'message' ) throw new Error( 'Expected a message entry' );
 	const content = [
@@ -63,9 +31,10 @@ const liveChat = ( multiplayer: boolean ) => {
 		{
 			user: TEST_USER,
 			preferences: { multiplayer },
+			sites: [ makeSite( { id: 'local', running: true } ) ],
 			sessions: [
 				{
-					summary: makeSession( { id: 'chat', ownerSiteId: siteId } ),
+					summary: makeSession( { id: siteId, ownerSiteId: siteId } ),
 					entries: [
 						{
 							type: 'custom',
@@ -83,6 +52,7 @@ const liveChat = ( multiplayer: boolean ) => {
 			],
 		},
 		{
+			getSiteAgents: async () => AGENTS,
 			getAiSettings: async () => aiSettings( 'wpcom', [ 'wpcom', 'ssh' ] ),
 			listAccountSites: async ( provider ) =>
 				provider === 'ssh'
@@ -92,10 +62,7 @@ const liveChat = ( multiplayer: boolean ) => {
 								name: 'Acme',
 								url: 'https://acme.test',
 								contentDir: '/srv/www/wp-content',
-								agents: [
-									{ id: 'ledger', name: 'Ledger', icon: ICON },
-									{ id: 'editor', name: 'Editor' },
-								],
+								agents: AGENTS,
 							},
 					  ]
 					: [],
@@ -103,33 +70,45 @@ const liveChat = ( multiplayer: boolean ) => {
 	);
 };
 
-it( 'mentions a live site’s agent and credits each of several replies', async () => {
-	renderApp( { connector: liveChat( true ), path: '/sessions/chat' } );
-	expect( await screen.findByText( '@Ledger @Editor who is due?' ) ).toBeVisible();
-	expect( ( await screen.findByText( 'Editor' ) ).firstElementChild ).toHaveAttribute(
-		'data-initial',
-		'E'
-	);
-	expect( avatar( screen.getAllByText( 'Ledger' )[ 0 ] ) ).toBe( ICON );
-	// The menu says whose chat it is; a mention brings in another.
-	const picker = await screen.findByRole( 'button', { name: 'Agent' } );
-	await waitFor( () => expect( picker ).toHaveTextContent( 'Ledger' ) );
-	expect( picker ).toBeDisabled();
+it.each( [ LIVE, 'local' ] )(
+	'mentions an agent of %s and credits each reply',
+	async ( siteId ) => {
+		renderApp( {
+			connector: chatOn( siteId, true ),
+			path: `/sessions/${ encodeURIComponent( siteId ) }`,
+		} );
+		expect( await screen.findByText( '@Ledger @Editor who is due?' ) ).toBeVisible();
+		expect( ( await screen.findByText( 'Editor' ) ).firstElementChild ).toHaveAttribute(
+			'data-initial',
+			'E'
+		);
+		expect( avatar( screen.getAllByText( 'Ledger' )[ 0 ] ) ).toBe( ICON );
+		// The menu says whose chat it is; a mention brings in another.
+		const picker = await screen.findByRole( 'button', { name: 'Agent' } );
+		await waitFor( () => expect( picker ).toHaveTextContent( 'Ledger' ) );
+		expect( picker ).toBeDisabled();
 
-	const input = await screen.findByRole( 'combobox' );
-	setComposerText( input, '@edi' );
-	fireEvent.click( await screen.findByRole( 'option', { name: /Editor/ } ) );
-	expect( composerText( input ) ).toBe( '@[Editor](bot:editor) ' );
-} );
+		const input = await screen.findByRole( 'combobox' );
+		setComposerText( input, '@edi' );
+		fireEvent.click( await screen.findByRole( 'option', { name: /Editor/ } ) );
+		expect( composerText( input ) ).toBe( '@[Editor](bot:editor) ' );
+	}
+);
 
-it( 'switches a live site’s agent with the menu while multiplayer is off', async () => {
-	renderApp( { connector: liveChat( false ), path: '/sessions/chat' } );
-	const picker = await screen.findByRole( 'button', { name: 'Agent' } );
-	await waitFor( () => expect( picker ).toBeEnabled() );
+it.each( [ LIVE, 'local' ] )(
+	'switches the agent of %s with the menu while multiplayer is off',
+	async ( siteId ) => {
+		renderApp( {
+			connector: chatOn( siteId, false ),
+			path: `/sessions/${ encodeURIComponent( siteId ) }`,
+		} );
+		const picker = await screen.findByRole( 'button', { name: 'Agent' } );
+		await waitFor( () => expect( picker ).toBeEnabled() );
 
-	setComposerText( await screen.findByRole( 'combobox' ), '@edi' );
-	expect( screen.queryByRole( 'option', { name: /Editor/ } ) ).not.toBeInTheDocument();
-	// Replies already in the chat still say who wrote them.
-	expect( screen.getByText( 'Editor' ) ).toBeVisible();
-	expect( screen.getByText( 'Editor' ).childElementCount ).toBe( 0 );
-} );
+		setComposerText( await screen.findByRole( 'combobox' ), '@edi' );
+		expect( screen.queryByRole( 'option', { name: /Editor/ } ) ).not.toBeInTheDocument();
+		// Replies already in the chat still say who wrote them.
+		expect( screen.getByText( 'Editor' ) ).toBeVisible();
+		expect( screen.getByText( 'Editor' ).childElementCount ).toBe( 0 );
+	}
+);

@@ -5,7 +5,7 @@ import { botMentionPattern } from '@studio/agent/protocol/bot-mention';
 import { AgentAvatar } from '@/lib/agent-avatar';
 import { chatMentionPattern } from '@/lib/chat-mention';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
-import { AttachmentChip, AttachmentChipTrigger, StudioIcon } from '@studio/ds';
+import { AttachmentChip, AttachmentChipTrigger } from '@studio/ds';
 import { MessageSquareTextIcon, AttachmentIcon, CodeIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { memo, type ReactNode } from 'react';
@@ -280,7 +280,6 @@ export const AssistantText = memo( function AssistantText( {
 	agentName,
 	agentIcon,
 	showAvatar,
-	byStudio,
 	copyText,
 	streaming,
 	...joined
@@ -294,7 +293,6 @@ export const AssistantText = memo( function AssistantText( {
 	agentName?: string;
 	agentIcon?: string;
 	showAvatar?: boolean;
-	byStudio?: boolean;
 	copyText?: string;
 	streaming?: boolean;
 } & MessageMenuProps &
@@ -314,12 +312,6 @@ export const AssistantText = memo( function AssistantText( {
 					<div className={ styles.agentName }>
 						{ showAvatar && <AgentAvatar name={ agentName } icon={ agentIcon } /> }
 						{ agentName }
-					</div>
-				) }
-				{ byStudio && (
-					<div className={ styles.agentName }>
-						<StudioIcon className={ styles.studioIcon } />
-						{ __( 'Studio' ) }
 					</div>
 				) }
 				<Markdown streaming={ streaming }>{ text }</Markdown>

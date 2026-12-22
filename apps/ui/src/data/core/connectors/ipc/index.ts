@@ -397,6 +397,9 @@ export function createIpcConnector(): Connector {
 		async getSiteDesign( siteId ) {
 			return ipcApi.getSiteDesign( siteId );
 		},
+		async getSiteAgents( siteId ) {
+			return ipcApi.getSiteAgents( siteId );
+		},
 		async fixSiteDesignDrift( siteId, fixes ) {
 			return ipcApi.fixSiteDesignDrift( siteId, fixes );
 		},
@@ -1000,7 +1003,6 @@ export function createIpcConnector(): Connector {
 		async updateSkill( siteId, id, draft ) {
 			return unwrapIpcError( ipcApi.updateSkill( siteId, id, draft ) );
 		},
-		getSiteBots: ( siteId ) => ipcApi.getSiteBots( siteId ),
 		async getSiteAgentFiles( siteId, kind ) {
 			return ( await ipcApi.getSiteAgentFiles( siteId, kind ) ) as SiteAgentFile[];
 		},

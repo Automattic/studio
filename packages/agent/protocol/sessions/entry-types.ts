@@ -128,8 +128,7 @@ export interface StudioCustomEntryDataMap {
 	'studio.user_prompt': StudioUserPromptData;
 	'studio.message_edited': StudioMessageEditedData;
 	'studio.branch_origin': { sessionId: string; entryId: string };
-	// The chat talks to this site's own agent: a remote site's by its `<provider>:<id>`, a local
-	// site's bot by the site's id.
+	// The chat talks to this remote site's own agent, by its `<provider>:<id>`.
 	'studio.site_agent': { siteId: string; agentId: string; model?: string };
 }
 

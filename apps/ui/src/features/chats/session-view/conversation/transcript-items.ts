@@ -1,4 +1,3 @@
-import { getMentionedBots } from '@studio/agent/protocol/bot-mention';
 import type { GalleryDestination, GalleryUpdate } from '@studio/agent/protocol/gallery-edit';
 import { __ } from '@wordpress/i18n';
 import { imageReplyContent } from '@/data/image-reply';
@@ -70,8 +69,6 @@ type RenderItem =
 			text: string;
 			messageText: string;
 			agent?: string;
-			// As the message that asked for this reply named the agent.
-			agentName?: string;
 			copyText?: string;
 			streaming?: boolean;
 	  }
@@ -151,33 +148,11 @@ function isPromptEntry( entry: SessionEntry ): entry is StudioCustomEntry< 'stud
 	);
 }
 
-type MentionedBot = ReturnType< typeof getMentionedBots >[ number ];
-
-/** The local bot answering the latest prompt, when it isn't Studio. */
-export function getAnsweringBot( entries: SessionEntry[] ): MentionedBot | undefined {
-	const prompt = entries.filter( isPromptEntry ).at( -1 );
-	return getMentionedBots( prompt?.data?.text ?? '' )[ 0 ];
-}
-
-/** The first message of each of Studio's replies, in a chat where a bot replied too. */
-export function getStudioReplyKeys( items: TranscriptItem[] ): string[] {
-	const replies = items.flatMap( ( item ) => {
-		const reply = ( item.kind === 'activity' ? item.items : [ item ] ).find(
-			( { kind } ) => kind === 'assistant-text'
-		);
-		return reply?.kind === 'assistant-text' ? [ reply ] : [];
-	} );
-	return replies.some( ( { agent } ) => agent )
-		? replies.filter( ( { agent } ) => ! agent ).map( ( { key } ) => key )
-		: [];
-}
-
 function collectAssistantMessageItems(
 	items: RenderItem[],
 	entry: SessionEntry,
 	entryIndex: number,
-	resultsByToolCallId?: Map< string, NormalizedToolResult >,
-	bot?: MentionedBot
+	resultsByToolCallId?: Map< string, NormalizedToolResult >
 ): void {
 	const message = ( entry as { message?: unknown } ).message as PiAssistantMessageLike | undefined;
 	if ( ! message || message.role !== 'assistant' || ! Array.isArray( message.content ) ) {
@@ -206,14 +181,10 @@ function collectAssistantMessageItems(
 					key: `${ entryIndex }:${ blockIndex }:text`,
 					text,
 					messageText: fullMessageText,
-					agent:
-						block.agent ??
-						( block !== textBlocks[ 0 ]
-							? undefined
-							: message.provider === 'a2a'
-							? message.agent || 'site-agent'
-							: bot?.id ),
-					agentName: message.provider === 'a2a' ? undefined : bot?.name,
+					...( block.agent
+						? { agent: block.agent }
+						: block === textBlocks[ 0 ] &&
+						  message.provider === 'a2a' && { agent: message.agent || 'site-agent' } ),
 					copyText: block === lastTextBlock ? fullMessageText : undefined,
 					streaming: streaming || undefined,
 				} );
@@ -252,11 +223,10 @@ export function appendStreamingReply(
 	items: TranscriptItem[],
 	reply: SessionEntry,
 	entryIndex: number,
-	startedAt: number | null,
-	bot?: MentionedBot
+	startedAt: number | null
 ): TranscriptItem[] {
 	const rendered: RenderItem[] = [];
-	collectAssistantMessageItems( rendered, reply, entryIndex, undefined, bot );
+	collectAssistantMessageItems( rendered, reply, entryIndex );
 	const replyItems = rendered.filter( ( item ) => item.kind === 'assistant-text' );
 	for ( let index = items.length - 1; index >= 0; index-- ) {
 		const item = items[ index ];
@@ -361,8 +331,6 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 	const items: RenderItem[] = [];
 	const foldedReplies = new Set< SessionEntry >();
 	const branchOrigin = getBranchOrigin( entries );
-	// Who answers the current prompt, when it isn't Studio.
-	let bot: MentionedBot | undefined;
 	for ( let entryIndex = 0; entryIndex < entries.length; entryIndex += 1 ) {
 		const entry = entries[ entryIndex ];
 		if ( entry === branchOrigin && branchOrigin.data?.sessionId && branchOrigin.data.entryId ) {
@@ -378,8 +346,6 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 			if ( foldedReplies.has( entry ) ) continue;
 			const data = ( entry as StudioCustomEntry< 'studio.user_prompt' > ).data;
 			if ( ! data || ( data.source !== 'prompt' && data.source !== 'steer' ) ) continue;
-			// A steer joins the turn that is running, whoever it mentions.
-			if ( data.source === 'prompt' ) bot = getMentionedBots( data.text ?? '' )[ 0 ];
 			const timestamp = getTimestamp( entry );
 			const { attachments, source, previews } = imageReplyContent( data );
 			if ( data.visualAnnotations?.length ) {
@@ -425,7 +391,7 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 		}
 
 		if ( entry.type === 'message' ) {
-			collectAssistantMessageItems( items, entry, entryIndex, resultsByToolCallId, bot );
+			collectAssistantMessageItems( items, entry, entryIndex, resultsByToolCallId );
 			continue;
 		}
 

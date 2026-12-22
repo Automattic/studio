@@ -31,7 +31,6 @@ export type { HostSkills } from './tools/studio-instructions';
 
 // Turns as the host records them.
 export { resolveResumeSessionContext } from './sessions/context';
-export { readSiteBot } from './site-bots';
 export { createTurnStatsTracker } from './turn-stats';
 export { addAssistantMessageUsage, createTokenUsage } from '@studio/agent/core/token-usage';
 

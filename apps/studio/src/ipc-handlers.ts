@@ -126,7 +126,6 @@ import { openMacosTerminal } from '@studio/common/lib/user-settings/open-macos-t
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import { readPreferredTerminal } from '@studio/common/lib/user-settings/user-preferences';
 import { undoSessionImage } from '@studio/common/sites/gallery-edit';
-import { getSiteBotChoices } from '@studio/common/sites/site-bots';
 import { getProcessManagerHome, getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { getSiteEditOptions } from '@studio/common/sites/edit';
@@ -156,6 +155,7 @@ import {
 	type SiteEmail,
 	type SiteEmailSummary,
 } from '@studio/common/sites/site-email';
+import { readSiteAgents } from '@studio/common/sites/site-agents';
 import { readGlobalStyles, readThemeDetails } from '@studio/common/sites/site-identity';
 import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
 import { readSiteSource, type SiteSourceFile } from '@studio/common/sites/site-source';
@@ -164,6 +164,7 @@ import {
 	servesAiModel,
 	normalizeProviderId,
 	toStoredProviderId,
+	type SiteAgent,
 } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { getSignInUrl } from '@studio/providers/wpcom';
@@ -620,14 +621,6 @@ export async function updateSkill(
 	return siteId
 		? updateSiteSkill( await requireSitePath( siteId ), id, draft, RESERVED_SKILL_NAMES )
 		: updateGlobalSkill( id, draft, RESERVED_SKILL_NAMES );
-}
-
-export async function getSiteBots(
-	_event: IpcMainInvokeEvent,
-	siteId: string
-): Promise< { id: string; name: string }[] > {
-	const site = await readSite( siteId );
-	return site ? getSiteBotChoices( executeCliCommand, site ) : [];
 }
 
 export async function getSiteAgentFiles(
@@ -1231,6 +1224,13 @@ export async function getSiteDesign(
 				readGlobalStyles( executeCliCommand, sitePath )
 		  )
 		: null;
+}
+
+export async function getSiteAgents(
+	_event: IpcMainInvokeEvent,
+	id: string
+): Promise< SiteAgent[] > {
+	return readSiteAgents( executeCliCommand, id );
 }
 
 export async function fixSiteDesignDrift(

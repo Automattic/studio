@@ -13,17 +13,7 @@ export interface ToolPromptContribution {
 	promptSnippet?: string;
 }
 
-// One of a site's own bots, which Studio Code answers as in its chats.
-export interface SiteBot {
-	name: string;
-	// Who it is and what it knows, in the order its site gives them. Those in the `agent` layer
-	// are its own; the others it shares with the site and its other bots.
-	files: { filename: string; layer: string; path: string; content: string }[];
-}
-
 export interface BuildSystemPromptOptions {
-	// The site's bot the chat is with, in place of Studio Code.
-	bot?: SiteBot;
 	// The tools registered for this session; the prompt lists them instead of
 	// hand-writing the list.
 	tools?: ToolPromptContribution[];
@@ -75,11 +65,7 @@ export function buildTurnContext( options: TurnContextOptions = {} ): string {
 export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): string {
 	const intro = options.external
 		? buildExternalIntro( options.hostSkills )
-		: `${
-				options.bot
-					? `You are ${ options.bot.name }, a bot on the user's WordPress site.`
-					: AGENT_IDENTITY
-		  } You manage and modify local WordPress sites and the user's WordPress.com sites using your Studio tools, and generate content for these sites.${
+		: `${ AGENT_IDENTITY } You manage and modify local WordPress sites and the user's WordPress.com sites using your Studio tools, and generate content for these sites.${
 				options.client ? ` You are replying in ${ options.client.label }.` : ''
 		  }`;
 
@@ -97,32 +83,8 @@ ${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ renderToolSections(
 
 ${ SKILL_ROUTING }${ buildUserSkillsSection( options.userSkills ) }${ buildUserInstructionsSection(
 		options.userInstructions
-	) }${ buildBotSection( options.bot ) }
+	) }
 `;
-}
-
-function buildBotSection( bot?: SiteBot ): string {
-	if ( ! bot ) {
-		return '';
-	}
-	return `
-
-## Who you are
-
-These files say who you are and what you know. You are ${
-		bot.name
-	}, not WordPress Studio Code, whatever the tools are called. Your own files outlast this chat: when you learn something worth keeping, or the user asks you to remember it, change your MEMORY.md with Edit before you say you will remember it.
-
-Others may have written earlier replies in this chat. A message containing @[Name](bot:ID) was answered by that bot; one without was answered by WordPress Studio Code, unless the chat has only ever been with you.
-
-${ bot.files
-	.map(
-		( { filename, layer, path, content } ) =>
-			`<file name="${ filename }" path="${ path }"${
-				layer === 'agent' ? ' yours="true"' : ''
-			}>\n${ content }\n</file>`
-	)
-	.join( '\n\n' ) }`;
 }
 
 function buildActiveSiteSection(

@@ -418,6 +418,9 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		async getSiteDesign( siteId ) {
 			return api( `/sites/${ encodeURIComponent( siteId ) }/design` );
 		},
+		async getSiteAgents( siteId ) {
+			return api( `/sites/${ encodeURIComponent( siteId ) }/agents` );
+		},
 		async fixSiteDesignDrift( siteId, fixes ) {
 			return api( `/sites/${ encodeURIComponent( siteId ) }/design/fixes`, {
 				method: 'POST',
@@ -1232,7 +1235,6 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			);
 			return saved.id;
 		},
-		getSiteBots: ( siteId ) => api( `/sites/${ encodeURIComponent( siteId ) }/bots` ),
 		async getSiteAgentFiles( siteId, kind ) {
 			return api< SiteAgentFile[] >(
 				`/sites/${ encodeURIComponent( siteId ) }/agent-files/${ kind }`

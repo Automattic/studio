@@ -85,7 +85,6 @@ import {
 	siteListItemSchema,
 } from '@studio/common/lib/cli-events';
 import { undoSessionImage } from '@studio/common/sites/gallery-edit';
-import { getSiteBotChoices } from '@studio/common/sites/site-bots';
 import { CliCommandError, createCliRunner, runCliCommand } from '@studio/common/lib/cli-process';
 import {
 	connectAgentApp,
@@ -223,6 +222,7 @@ import {
 	listSiteEmails,
 	readSiteEmail,
 } from '@studio/common/sites/site-email';
+import { readSiteAgents } from '@studio/common/sites/site-agents';
 import { readGlobalStyles } from '@studio/common/sites/site-identity';
 import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
 import { readSiteSource } from '@studio/common/sites/site-source';
@@ -1246,6 +1246,13 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			if ( resolved ) {
 				res.json( isMultisite( resolved.sitePath ) );
 			}
+		} )
+	);
+
+	api.get(
+		'/sites/:id/agents',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( await readSiteAgents( execute, req.params.id ) );
 		} )
 	);
 
@@ -2802,18 +2809,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				record: options.recordTracksEvent,
 			} );
 			res.json( { runId } );
-		} )
-	);
-
-	api.get(
-		'/sites/:id/bots',
-		asyncHandler( async ( req: Request, res: Response ) => {
-			const site = await readSite( req.params.id );
-			if ( ! site ) {
-				res.status( 404 ).json( { error: 'Site not found.' } );
-				return;
-			}
-			res.json( await getSiteBotChoices( execute, site ) );
 		} )
 	);
 

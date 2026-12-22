@@ -72,6 +72,7 @@ const api: IpcApi = {
 	installAppUpdate: () => ipcRendererInvoke( 'installAppUpdate' ),
 	getWpVersion: ( id ) => ipcRendererInvoke( 'getWpVersion', id ),
 	getSiteDesign: ( id ) => ipcRendererInvoke( 'getSiteDesign', id ),
+	getSiteAgents: ( id ) => ipcRendererInvoke( 'getSiteAgents', id ),
 	fixSiteDesignDrift: ( id, fixes ) => ipcRendererInvoke( 'fixSiteDesignDrift', id, fixes ),
 	getSiteEmails: ( id ) => ipcRendererInvoke( 'getSiteEmails', id ),
 	openSiteEmailFolder: ( id ) => ipcRendererInvoke( 'openSiteEmailFolder', id ),
@@ -215,7 +216,6 @@ const api: IpcApi = {
 	createSkill: ( siteId, draft ) => ipcRendererInvoke( 'createSkill', siteId, draft ),
 	getSkill: ( siteId, id ) => ipcRendererInvoke( 'getSkill', siteId, id ),
 	updateSkill: ( siteId, id, draft ) => ipcRendererInvoke( 'updateSkill', siteId, id, draft ),
-	getSiteBots: ( siteId ) => ipcRendererInvoke( 'getSiteBots', siteId ),
 	getSiteAgentFiles: ( siteId, kind ) => ipcRendererInvoke( 'getSiteAgentFiles', siteId, kind ),
 	setSiteAgentFileEnabled: ( siteId, kind, id, enabled ) =>
 		ipcRendererInvoke( 'setSiteAgentFileEnabled', siteId, kind, id, enabled ),

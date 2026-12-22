@@ -335,6 +335,8 @@ export interface Connector {
 	// The site's DESIGN.md and its active theme's theme.json, or null when it
 	// lacks either.
 	getSiteDesign( siteId: string ): Promise< SiteDesign | null >;
+	// The agents a running local site offers through Agents API.
+	getSiteAgents( siteId: string ): Promise< SiteAgent[] >;
 	// Settles drifts between DESIGN.md and theme.json and resolves the result.
 	fixSiteDesignDrift( siteId: string, fixes: DesignFix[] ): Promise< SiteDesign | null >;
 
@@ -772,8 +774,6 @@ export interface Connector {
 
 	// One site's skills and instruction files. Switching one off keeps its
 	// edits, out of the folders agents read.
-	// The bots of a local site that a message in its chats can mention.
-	getSiteBots( siteId: string ): Promise< SiteAgent[] >;
 	getSiteAgentFiles( siteId: string, kind: SiteAgentFileKind ): Promise< SiteAgentFile[] >;
 	setSiteAgentFileEnabled(
 		siteId: string,
@@ -984,7 +984,7 @@ export interface UserPreferences {
 	batchAnnotations?: boolean;
 	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup.
 	reprintPull?: boolean;
-	// Whether a chat can have several bots. Set by the host's environment, not by the user.
+	// Multiplayer mode, in development. Set by the host's environment, not by the user.
 	multiplayer?: boolean;
 	// Studio Code acts without asking, unless an action could do grave harm
 	// beyond a site. Absent when the server predates Auto.

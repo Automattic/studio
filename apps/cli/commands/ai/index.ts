@@ -11,7 +11,6 @@ import {
 	closeSharedBrowser,
 	createAgent,
 	createTurnStatsTracker,
-	readSiteBot,
 	resolveResumeSessionContext,
 	type StudioAgentHost,
 	AskUserQuestion,
@@ -78,6 +77,7 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { refreshActiveSite } from 'cli/ai/active-site';
+import { resolveLocalSiteAgent } from 'cli/ai/local-site-agent';
 import { saveTurnCheckpoint } from 'cli/ai/turn-checkpoint';
 import {
 	resolveAiConnection,
@@ -210,8 +210,6 @@ export async function runCommand( options: {
 	showLegacyCommandNotice?: boolean;
 	// The app the user writes from, as its host declared it; the terminal otherwise.
 	client?: AgentClient;
-	// The active site's bot the chat is with, for a new chat.
-	bot?: string;
 	activeSite?: {
 		id?: string;
 		name: string;
@@ -417,15 +415,6 @@ export async function runCommand( options: {
 			} )
 		);
 	};
-
-	if ( options.bot && options.activeSite?.id ) {
-		const { id: siteId, name: siteName, path: sitePath } = options.activeSite;
-		const agentId = options.bot;
-		await append( ( sm ) => {
-			appendStudioEntry( sm, 'studio.site_selected', { siteId, siteName, sitePath } );
-			appendStudioEntry( sm, 'studio.site_agent', { siteId, agentId } );
-		} );
-	}
 
 	if ( options.resumeSession ) {
 		ui.showInfo(
@@ -682,31 +671,26 @@ export async function runCommand( options: {
 		const thinking = resolveSessionThinking( sm.getEntries(), currentModel );
 		const site = ui.activeSite;
 		const remoteSite = site?.remoteSite;
-		const siteAgent = remoteSite ? getSessionSiteAgent( sm.getEntries(), remoteSite ) : undefined;
+		const siteData = await refreshActiveSite( site );
+		const siteId = remoteSite ?? site?.id;
+		const siteAgent = siteId ? getSessionSiteAgent( sm.getEntries(), siteId ) : undefined;
 		const mentions = isMultiplayerEnabled()
 			? getMentionedBots( prompt ).map( ( { id } ) => id )
 			: [];
 		// The site decides which of its agents answer, from the mentions and its response policies.
-		const ai =
-			remoteSite && siteAgent
-				? await resolveSiteAgent( remoteSite, {
-						agentId: siteAgent.agentId,
-						sessionId,
-						// The model was picked for the chat's own agent.
-						model: mentions.some( ( id ) => id !== siteAgent.agentId )
-							? undefined
-							: siteAgent.model,
-						client,
-						mentions,
-				  } )
-				: await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );
-		// A local site's bot runs here, on the chat's own model: the one the message mentions, or
-		// the one the chat was started with.
-		const botId =
-			isMultiplayerEnabled() && site?.id && ! remoteSite
-				? mentions[ 0 ] ?? getSessionSiteAgent( sm.getEntries(), site.id )?.agentId
-				: undefined;
-		const bot = site && botId ? await readSiteBot( host, site.path, botId ) : undefined;
+		const siteAgentOptions = siteAgent && {
+			agentId: siteAgent.agentId,
+			sessionId,
+			// The model was picked for the chat's own agent.
+			model: mentions.some( ( id ) => id !== siteAgent.agentId ) ? undefined : siteAgent.model,
+			client,
+			mentions,
+		};
+		const ai = ! siteAgentOptions
+			? await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } )
+			: remoteSite
+			? await resolveSiteAgent( remoteSite, siteAgentOptions )
+			: resolveLocalSiteAgent( siteData, !! site?.running, siteAgentOptions );
 
 		ui.beginAgentTurn( sessionId );
 
@@ -717,7 +701,6 @@ export async function runCommand( options: {
 			siteAgent ? prompt.replace( botMentionPattern, '@$1' ) : prompt,
 			reply
 		);
-		const siteData = await refreshActiveSite( site );
 
 		// Non-image files ride as absolute-path references the agent reads with
 		// its file tools (images travel separately as multimodal content blocks).
@@ -729,7 +712,7 @@ export async function runCommand( options: {
 		// checkpoint fails still runs, noting why.
 		let checkpoint: StudioUserPromptData[ 'checkpoint' ];
 		let checkpointError: string | undefined;
-		if ( siteData && ( await hasAutomaticCheckpoints( siteData ) ) ) {
+		if ( siteData && ! siteAgent && ( await hasAutomaticCheckpoints( siteData ) ) ) {
 			( { checkpoint, error: checkpointError } = await saveTurnCheckpoint(
 				siteData,
 				displayMessage,
@@ -827,7 +810,6 @@ export async function runCommand( options: {
 			thinking,
 			session: sm,
 			activeSite: site,
-			bot,
 			client,
 			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
 			// A Studio app shows the questions in the chat and sends the answer as the next message.
@@ -1276,11 +1258,6 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					hidden: true,
 					description: __( 'SDK session ID to resume (for JSON mode multi-turn)' ),
 				} )
-				.option( 'bot', {
-					type: 'string',
-					hidden: true,
-					description: __( 'The bot of the active site to talk to' ),
-				} )
 				.option( 'permission-response', {
 					type: 'string',
 					hidden: true,
@@ -1302,7 +1279,6 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					resumeSession?: string;
 					permissionResponse?: string;
 					siteName?: string;
-					bot?: string;
 				};
 
 				const adapter: AiOutputAdapter = typedArgv.json ? new JsonAdapter() : new AiChatUI();
@@ -1332,7 +1308,6 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					resumeSessionId: typedArgv.resumeSession,
 					showLegacyCommandNotice: argv._[ 0 ] === 'ai',
 					activeSite,
-					bot: typedArgv.bot,
 				} );
 			} catch ( error ) {
 				if ( error instanceof LoggerError ) {

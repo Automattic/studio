@@ -1,5 +1,6 @@
 import { searchMessagesInSessions } from '@studio/agent/protocol/sessions/message-search';
 import { WHATS_NEW_VERSION } from '@studio/common/constants';
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { fetchStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import { INTERFACE_PREFERENCE_DEFAULTS } from '@studio/common/lib/user-settings/preferences';
 import {
@@ -16,6 +17,8 @@ import {
 	readSkillInstructions,
 	readSkills,
 	readTourProgress,
+	recordLiveTracksEvent,
+	recordSignIn,
 	removeSite,
 	removeSkill,
 	saveAgentInstructions,
@@ -55,7 +58,7 @@ const defaultPreferences = (): UserPreferences => ( {
 	browser: null,
 	terminal: null,
 	locale: undefined,
-	analyticsEnabled: false,
+	analyticsEnabled: true,
 	defaultSiteDirectory: '',
 	studioCliInstalled: false,
 	studioCliExternallyManaged: false,
@@ -66,6 +69,9 @@ const defaultPreferences = (): UserPreferences => ( {
 } );
 
 const none = () => () => {};
+
+const track: Connector[ 'trackEvent' ] = ( event, props ) =>
+	recordLiveTracksEvent( readSignIn()?.user, event, props );
 
 /**
  * Studio Cloud's data source: everything runs in the browser. Sites are the WordPress.com
@@ -130,7 +136,10 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 				running.add( run.runId );
 			}
 			warnBeforeLastTabCloses( () => running.size > 0 );
+			recordSignIn( readSignIn() );
+			void track( TRACKS_EVENTS.APP_LAUNCH );
 			onSignInChanged( () => {
+				recordSignIn( readSignIn() );
 				void backend.setSignIn( readSignIn() );
 				authListeners.forEach( ( listener ) => listener() );
 			} );
@@ -169,6 +178,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		getSites: async () => [],
 		createSite: local( 'createSite' ),
 		async createLiveSite( name, blueprint ) {
+			const startedAt = Date.now();
 			const site = await createSite( token(), name );
 			if ( blueprint ) {
 				await backend
@@ -179,6 +189,10 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 					} );
 			}
 			await keepInSidebar( site.id, true );
+			void track( TRACKS_EVENTS.SITE_CREATE, {
+				flow_type: blueprint ? 'blueprint' : 'new',
+				time_ms: Date.now() - startedAt,
+			} );
 			return formatRemoteSite( 'wpcom', site.id );
 		},
 		async removeLiveSite( siteId ) {
@@ -359,7 +373,17 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		},
 
 		getUserPreferences: () => readPreferences( defaultPreferences() ),
-		setUserPreferences: ( change ) => updatePreferences( defaultPreferences(), change ),
+		async setUserPreferences( change, source ) {
+			// Turning usage statistics off is recorded before it applies, and turning them on after.
+			const telemetry = () =>
+				track( TRACKS_EVENTS.SETTING_TELEMETRY_CHANGE, {
+					status: change.analyticsEnabled ? 'on' : 'off',
+					surface: source?.surface,
+				} );
+			if ( change.analyticsEnabled === false ) await telemetry();
+			await updatePreferences( defaultPreferences(), change );
+			if ( change.analyticsEnabled === true ) await telemetry();
+		},
 		selectDefaultSiteDirectory: async () => null,
 		isCertificateTrusted: async () => true,
 		trustCertificate: async () => {},
@@ -392,7 +416,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		siteDebugLogExists: async () => false,
 		openSiteDebugLog: local( 'openSiteDebugLog' ),
 		openStudioLogs: local( 'openStudioLogs' ),
-		trackEvent: async () => {},
+		trackEvent: track,
 		async openExternalUrl( url ) {
 			window.open( url, '_blank', 'noopener,noreferrer' );
 		},
@@ -486,6 +510,7 @@ export function createGuestConnector( live: Connector ): Connector {
 		init: undefined,
 		capabilities: { ...live.capabilities, guest: true, globalSkills: false },
 		getAuthUser: async () => null,
+		trackEvent: async () => {},
 		getStudioAssistantQuota: async () => null,
 		getAiSettings: async () => readAiSettings( null ),
 		listAccountSites: async () => [],

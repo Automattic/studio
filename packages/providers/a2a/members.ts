@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { requestHeaders, type EndpointOptions } from './request';
 import type { SiteConversationMembers, SiteResponsePolicy } from '../types';
 
-export type MemberAbility = 'agents/list-members' | 'agents/update-member';
+type MemberAbility = 'agents/list-members' | 'agents/update-member';
 export type MemberRequest = (
 	ability: MemberAbility,
 	input: Record< string, unknown >
@@ -26,14 +26,29 @@ const members = z.object( {
 	writable: z.boolean().optional(),
 } );
 
-export function memberAbilityPath( ability: MemberAbility, input: Record< string, unknown > ) {
+// The Abilities REST API takes the method from the ability's annotations: GET when read-only,
+// DELETE when destructive and idempotent, POST otherwise. GET and DELETE carry the input in the query.
+export function abilityMethod( ability: string ): 'GET' | 'DELETE' | 'POST' {
+	if ( ability === 'agents/list-members' ) return 'GET';
+	if ( ability === 'agents/set-chat-run-status' ) return 'DELETE';
+	return 'POST';
+}
+
+function inputQuery( value: unknown, key: string, query: URLSearchParams ) {
+	if ( value !== null && typeof value === 'object' ) {
+		for ( const [ name, child ] of Object.entries( value ) ) {
+			inputQuery( child, `${ key }[${ name }]`, query );
+		}
+	} else if ( value !== undefined ) {
+		query.append( key, String( value ) );
+	}
+	return query;
+}
+
+export function memberAbilityPath( ability: string, input: Record< string, unknown > ) {
 	const path = `/wp-abilities/v1/abilities/${ ability }/run`;
-	if ( ability !== 'agents/list-members' ) return path;
-	const scope = input.scope as { type: string; id: string };
-	return `${ path }?${ new URLSearchParams( {
-		'input[scope][type]': scope.type,
-		'input[scope][id]': scope.id,
-	} ) }`;
+	if ( abilityMethod( ability ) === 'POST' ) return path;
+	return `${ path }?${ inputQuery( input, 'input', new URLSearchParams() ) }`;
 }
 
 export function restMemberRequest( endpoint: EndpointOptions ): MemberRequest {
@@ -53,13 +68,13 @@ export function restMemberRequest( endpoint: EndpointOptions ): MemberRequest {
 		for ( const [ key, value ] of new URLSearchParams( query ) ) url.searchParams.set( key, value );
 		const send = ( auth: HeadersInit | undefined ) => {
 			const headers = requestHeaders( auth, 'application/json' );
-			const read = ability === 'agents/list-members';
-			if ( ! read ) headers.set( 'Content-Type', 'application/json' );
+			const method = abilityMethod( ability );
+			if ( method === 'POST' ) headers.set( 'Content-Type', 'application/json' );
 			return fetch( url, {
 				headers,
 				redirect: endpoint.redirect,
-				method: read ? 'GET' : 'POST',
-				body: read ? undefined : JSON.stringify( { input } ),
+				method,
+				body: method === 'POST' ? JSON.stringify( { input } ) : undefined,
 			} );
 		};
 		let response = await send( endpoint.headers );

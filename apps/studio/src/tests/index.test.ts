@@ -71,6 +71,10 @@ vi.mock( 'electron-devtools-installer', () => ( {
 	REACT_DEVELOPER_TOOLS: { id: 'fmkadmapgofadopljbjfkapdkoienihi' },
 } ) );
 
+// Each test imports the whole main process afresh, which takes longer than the default timeout
+// when the suite runs alongside many other test files.
+vi.setConfig( { testTimeout: 30_000 } );
+
 vol.mkdirSync( normalize( '/path/to/app/temp/com.wordpress.studio' ), { recursive: true } );
 
 const mockWatcher = {

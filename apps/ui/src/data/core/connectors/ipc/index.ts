@@ -680,6 +680,9 @@ export function createIpcConnector(): Connector {
 		listSiteConversationMembers: ( ...args ) => ipcApi.listSiteConversationMembers( ...args ),
 		updateSiteConversationMember: ( ...args ) => ipcApi.updateSiteConversationMember( ...args ),
 		sendSiteConversationMessage: ( ...args ) => ipcApi.sendSiteConversationMessage( ...args ),
+		getStudioSiteAgent: ( ...args ) => ipcApi.getStudioSiteAgent( ...args ),
+		addStudioToSiteConversation: ( ...args ) => ipcApi.addStudioToSiteConversation( ...args ),
+		removeStudioFromSite: ( ...args ) => ipcApi.removeStudioFromSite( ...args ),
 		async listSiteConversations( siteId ) {
 			return ( await unwrapIpcError(
 				ipcApi.listSiteConversations( siteId )

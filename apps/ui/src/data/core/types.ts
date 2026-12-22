@@ -584,6 +584,11 @@ export interface Connector {
 		contextId: string,
 		input: SiteConversationSend
 	): Promise< SiteConversationSendResult >;
+	// The Studio agent as a member of a WordPress.com site's conversations, answered from this
+	// computer while the Desktop app runs. `getStudioSiteAgent` resolves to its slug on the site.
+	getStudioSiteAgent?( siteId: string ): Promise< string | null >;
+	addStudioToSiteConversation?( siteId: string, contextId: string ): Promise< { member: string } >;
+	removeStudioFromSite?( siteId: string ): Promise< void >;
 	listSiteConversations?( siteId: string ): Promise< SiteConversationSummary[] >;
 	getSiteConversation?(
 		siteId: string,

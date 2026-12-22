@@ -14,6 +14,11 @@
 	padding: var( --space-3 );
 }
 
+.memberActions {
+	border-top: 1px solid var( --border );
+	padding: var( --space-3 );
+}
+
 .queued {
 	display: block;
 	text-align: end;

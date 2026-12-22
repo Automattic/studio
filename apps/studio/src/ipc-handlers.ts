@@ -1782,3 +1782,25 @@ export function sendSiteConversationMessage(
 ) {
 	return remoteSendSiteConversationMessage( siteId, contextId, input );
 }
+
+export function getStudioSiteAgent( _event: IpcMainInvokeEvent, siteId: string ) {
+	return import( 'src/modules/site-runtime' ).then( ( runtime ) =>
+		runtime.getStudioSiteAgent( siteId )
+	);
+}
+
+export function addStudioToSiteConversation(
+	_event: IpcMainInvokeEvent,
+	siteId: string,
+	contextId: string
+) {
+	return import( 'src/modules/site-runtime' ).then( ( runtime ) =>
+		runtime.addStudioToSiteConversation( siteId, contextId )
+	);
+}
+
+export function removeStudioFromSite( _event: IpcMainInvokeEvent, siteId: string ) {
+	return import( 'src/modules/site-runtime' ).then( ( runtime ) =>
+		runtime.removeStudioFromSite( siteId )
+	);
+}

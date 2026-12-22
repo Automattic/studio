@@ -131,7 +131,7 @@ The contract is the same for all three:
 
 A bot built with another framework, such as Hermes or OpenClaw, can join an organization the same way. It becomes a member of the home, so it can take part in any of the organization's channels it's added to, whether or not the channel is about a site. It keeps its own runtime, memory and model, and the home's policies and permissions decide when it answers and what it can reach.
 
-Adding one in WordPress Studio by its address is a later step _(planned)_; see [Order of work](#order-of-work). Most of the plumbing exists:
+These bots are hosted elsewhere and reached by their web address. The plumbing is supported, and WordPress Studio has no interface for adding one for now; see [Out of scope](#out-of-scope). What exists:
 
 - Hermes and OpenClaw both include an A2A 1.0 server, which is off by default.
 - OpenClaw's doesn't stream replies, so WordPress Studio needs to support agents that don't ([#7024](https://github.com/Automattic/studio/issues/7024)).
@@ -379,7 +379,6 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 2. **Everyday use.** Add bot, the Bots screen, shared knowledge, approvals and automations.
 3. **Live sites and the team.** Channels in the sidebar and the organization switcher. Join a live site's conversations from WordPress Studio, move a bot from the computer to a server, invite teammates in one step, and use the mobile app ([#6731](https://github.com/Automattic/studio/pull/6731), draft) with notifications ([agents-api#643](https://github.com/Automattic/agents-api/issues/643)).
 4. **The WordPress Studio bot in a live site's conversations.** The site keeps the conversation and hands the turn to the app on its owner's computer.
-5. **Bots built elsewhere.** Add one by its address, such as Hermes or OpenClaw ([#6990](https://github.com/Automattic/studio/issues/6990)). Nothing before this waits for it.
 
 ### Bots on a server
 
@@ -402,6 +401,7 @@ One change is needed on WordPress.com before step 3: its site agent endpoint doe
 - **Mirroring conversations between WordPress Studio and Discord or Slack.**
 - **A bot with several homes.** A bot can work on many sites, but it belongs to one organization, which keeps its memory and permissions.
 - **A marketplace of bots.**
+- **An interface for adding a bot by its address.** Bots hosted elsewhere, such as Hermes or OpenClaw, can join through site configuration. WordPress Studio doesn't offer it for now ([#6990](https://github.com/Automattic/studio/issues/6990)).
 - **How bots are hosted.** Running them on a server is its own project; see [Order of work](#order-of-work).
 
 ## Decisions
@@ -421,8 +421,8 @@ Settled on December 22, 2026. Changing one takes a reason, recorded here.
 11. **WordPress Studio's agent joins the same channels as other bots,** and answers only its owner, because it can reach their files.
 12. **Claude Code, Codex and other coding agents on a person's computer can join as bots that person brings.** They follow the same rule as WordPress Studio's agent: they run on their owner's computer and answer only their owner.
 13. **An organization's sites don't have to be WordPress.** Someone who manages the site or account connects it to the organization, and the home decides which bots and people can use that connection.
+14. **Bots hosted elsewhere are supported in the plumbing, not in the interface.** They can join through site configuration, and WordPress Studio has no screen for adding one for now.
 
 ## Open decisions
 
 1. **What does the sidebar look like?** The model is settled, the layout isn't. Try it in a design for both an owner with one site and an agency with many.
-2. **When can people add a bot by its address?** This document plans it as a later step. In review, @youknowriad suggested leaving it out for now.

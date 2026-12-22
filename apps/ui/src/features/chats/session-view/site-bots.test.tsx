@@ -38,6 +38,8 @@ it( 'mentions a local site’s bot and credits its replies to it', async () => {
 	renderApp( { connector, path: '/sessions/chat' } );
 	expect( await screen.findByText( '@Ledger who pays on the 9th?' ) ).toBeVisible();
 	expect( screen.getAllByText( 'Ledger' ) ).toHaveLength( 1 );
+	// Studio answers a message that mentions no one.
+	expect( screen.getByText( 'Studio' ).nextElementSibling ).toHaveTextContent( 'Any time.' );
 	await waitFor( () => expect( avatar( screen.getByText( 'Ledger' ) ) ).toBe( ICON ) );
 	expect( screen.queryByRole( 'button', { name: 'Agent' } ) ).not.toBeInTheDocument();
 

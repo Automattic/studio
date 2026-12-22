@@ -57,6 +57,7 @@ The bots differ in job, tools, model and where they run. To the people using the
 5. **A bot never gains access from the conversation it is in.** What a turn may do is limited by both the bot's own permissions and those of the person who asked. The limit is enforced outside the model.
 6. **Open protocols under the hood.** Clients and remote bots connect over [A2A](https://a2a-protocol.org/), so one client works with bots on WordPress.com and on self-hosted sites. It's plumbing: the interface never mentions it.
 7. **One bot is the simple case.** Someone with one bot sees an ordinary chat. Channels, members and policies appear when there is a reason for them.
+8. **No workarounds in WordPress Studio.** When Agents API is missing something Studio needs, it's added to Agents API and Studio uses it.
 
 ## What a bot is made of
 

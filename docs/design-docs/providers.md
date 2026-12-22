@@ -159,6 +159,7 @@ The Local LLM connector is `local-llm`, with no stored alias: builds that don't 
 ### Local site agents
 
 - A local site isn't a provider's site, but the agents it runs with Agents API answer its chats the way a remote site's do. `packages/providers/site-agent.ts` holds what they share: the PHP that finds them, the agent-scoped password, and the A2A connection. SSH runs that PHP over SSH, and a local site through WordPress Studio's own WP-CLI.
+- The connection follows the agent's card. An agent whose card doesn't declare streaming gets `SendMessage`, and WordPress Studio polls its task with `GetTask` until it ends or waits for the user.
 - WordPress Studio looks for them only while a chat of a running site is open, and again after the site restarts. Finding none, or failing to look, shows nothing.
 - New chats on a local site start with WordPress Studio's agent. One of the site's own answers only when the user picks it, and the chat records it under the local site's ID.
 - The password belongs to the site's administrator and is created on the first message. Before each turn WordPress Studio checks that the site still has it, since restoring a checkpoint, pulling or importing replaces the database, and WordPress answers a missing password with 403 rather than 401.

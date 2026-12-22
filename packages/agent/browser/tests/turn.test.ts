@@ -36,7 +36,8 @@ function startTurn(
 	images: BrowserAgentTurnConfig[ 'images' ] = [],
 	live = createDiskLiveSite( root ),
 	liveGalleryEdit?: BrowserAgentTurnConfig[ 'liveGalleryEdit' ],
-	showArtifact = vi.fn()
+	showArtifact = vi.fn(),
+	stream?: BrowserAgentTurnConfig[ 'ai' ][ 'stream' ]
 ) {
 	const host = {
 		...createFakeHost( root ),
@@ -54,7 +55,7 @@ function startTurn(
 			entries.push( { ...entry, id, parentId: null, timestamp: '' } as SessionEntry );
 			return id;
 		},
-		ai: { model: faux.getModel() } as BrowserAgentTurnConfig[ 'ai' ],
+		ai: { model: faux.getModel(), stream } as BrowserAgentTurnConfig[ 'ai' ],
 		activeSite: {
 			name: 'Bakery',
 			path: '',
@@ -124,6 +125,14 @@ it( 'runs a turn on the site’s server and records it in the entries the Node r
 		'assistant',
 		'user',
 	] );
+} );
+
+it( 'sends a site’s own agent only the user’s words', async () => {
+	faux.setResponses( [ fauxAssistantMessage( 'Hi.' ) ] );
+	const stream = faux.streamSimple;
+	await startTurn( 'Hello', [], undefined, false, [], undefined, undefined, undefined, stream )
+		.result;
+	expect( entries.map( ( entry ) => entry.type ) ).toEqual( [ 'message', 'message' ] );
 } );
 
 it.each( [ 'edit', 'variation', 'import failure', 'question', 'cancel', 'invalid' ] )(

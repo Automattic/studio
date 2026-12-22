@@ -20,24 +20,36 @@ import { siteAgentEndpoint } from './agent';
 
 type SiteAuth = Parameters< typeof siteAgentEndpoint >[ 0 ];
 
-// The Abilities REST API through the WordPress.com proxy, as the signed-in user.
+// The site's Abilities REST API as the signed-in user. WordPress.com passes a hosted site's own REST
+// routes through its Jetpack bridge, which takes the route and its query in `path`, the method in
+// `_method`, and wraps a successful answer in `data`.
 function abilityRequest( { token, blogId }: SiteAuth, signal?: AbortSignal ): AbilityRequest {
+	const bridge = `https://public-api.wordpress.com/rest/v1.1/jetpack-blogs/${ blogId }/rest-api/`;
 	return async ( ability, input ) => {
 		const method = abilityMethod( ability );
+		const path = memberAbilityPath( ability, input ).replace( '?', '&' );
+		const read = method === 'GET';
 		const response = await fetch(
-			`https://public-api.wordpress.com/wp/v2/sites/${ blogId }${ memberAbilityPath(
-				ability,
-				input
-			) }`,
+			read ? `${ bridge }?${ new URLSearchParams( { path, json: 'true' } ) }` : bridge,
 			{
-				method,
+				method: read ? 'GET' : 'POST',
 				headers: { Authorization: `Bearer ${ token }`, 'Content-Type': 'application/json' },
-				body: method === 'POST' ? JSON.stringify( { input } ) : undefined,
+				body: read
+					? undefined
+					: JSON.stringify( {
+							path: method === 'DELETE' ? `${ path }&_method=delete` : path,
+							...( method === 'POST' ? { body: JSON.stringify( { input } ) } : {} ),
+							json: true,
+					  } ),
 				redirect: 'error',
 				signal,
 			}
 		);
-		return { status: response.status, body: await response.json().catch( () => undefined ) };
+		const body: unknown = await response.json().catch( () => undefined );
+		return {
+			status: response.status,
+			body: response.ok ? ( body as { data?: unknown } | undefined )?.data : body,
+		};
 	};
 }
 

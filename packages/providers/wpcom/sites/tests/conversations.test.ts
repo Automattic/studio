@@ -11,14 +11,18 @@ import {
 } from '../../browser';
 
 const auth = { token: 'test-token', blogId: 123 };
+const bridge = 'https://public-api.wordpress.com/rest/v1.1/jetpack-blogs/123/rest-api/';
+const sent = ( init?: RequestInit ) => JSON.parse( String( init?.body ) );
 
 afterEach( () => vi.unstubAllGlobals() );
 
-it( 'runs member abilities through the authenticated WordPress REST proxy', async () => {
+it( 'runs member abilities on the site through the Jetpack bridge', async () => {
 	const request = vi
 		.fn< typeof fetch >()
 		.mockResolvedValueOnce(
-			Response.json( { members: [ { member: 'agent:editor', policy: { respond: 'always' } } ] } )
+			Response.json( {
+				data: { members: [ { member: 'agent:editor', policy: { respond: 'always' } } ] },
+			} )
 		)
 		.mockResolvedValueOnce(
 			Response.json( { code: 'agents_member_store_disabled' }, { status: 501 } )
@@ -31,34 +35,38 @@ it( 'runs member abilities through the authenticated WordPress REST proxy', asyn
 		updateSiteConversationMember( auth, 'context', 'agent:editor', 'never' )
 	).resolves.toBe( false );
 	const [ [ readUrl, read ], [ writeUrl, write ] ] = request.mock.calls;
-	expect( new URL( String( readUrl ) ).searchParams.get( 'input[scope][id]' ) ).toBe( 'context' );
+	const [ route, ...query ] = new URL( String( readUrl ) ).searchParams.get( 'path' )!.split( '&' );
+	expect( route ).toBe( '/wp-abilities/v1/abilities/agents/list-members/run' );
+	expect( new URLSearchParams( query.join( '&' ) ).get( 'input[scope][id]' ) ).toBe( 'context' );
 	expect( read ).toMatchObject( {
 		method: 'GET',
 		headers: { Authorization: 'Bearer test-token' },
 		redirect: 'error',
 	} );
-	expect( writeUrl ).toBe(
-		'https://public-api.wordpress.com/wp/v2/sites/123/wp-abilities/v1/abilities/agents/update-member/run'
-	);
-	expect( JSON.parse( String( write?.body ) ) ).toMatchObject( {
+	expect( writeUrl ).toBe( bridge );
+	expect( sent( write ).path ).toBe( '/wp-abilities/v1/abilities/agents/update-member/run' );
+	expect( JSON.parse( sent( write ).body ) ).toMatchObject( {
 		input: { member: 'agent:editor', operation: 'set', policy: { respond: 'never' } },
 	} );
 } );
 
-it( 'claims runtime turns through the authenticated WordPress REST proxy', async () => {
-	const request = vi.fn< typeof fetch >().mockResolvedValue( Response.json( { status: 'empty' } ) );
+it( 'claims runtime turns through the Jetpack bridge', async () => {
+	const request = vi
+		.fn< typeof fetch >()
+		.mockResolvedValue( Response.json( { data: { status: 'empty' } } ) );
 	vi.stubGlobal( 'fetch', request );
 	await expect( claimSiteRuntimeTurn( auth, 'user-1-studio-me', 25 ) ).resolves.toBeNull();
 	const [ url, init ] = request.mock.calls[ 0 ];
-	expect( url ).toBe(
-		'https://public-api.wordpress.com/wp/v2/sites/123/wp-abilities/v1/abilities/wp-coding-agents/claim-runtime-turn/run'
-	);
+	expect( url ).toBe( bridge );
 	expect( init ).toMatchObject( {
 		method: 'POST',
 		headers: { Authorization: 'Bearer test-token' },
 		redirect: 'error',
 	} );
-	expect( JSON.parse( String( init?.body ) ) ).toEqual( {
+	expect( sent( init ).path ).toBe(
+		'/wp-abilities/v1/abilities/wp-coding-agents/claim-runtime-turn/run'
+	);
+	expect( JSON.parse( sent( init ).body ) ).toEqual( {
 		input: { runtime_id: 'user-1-studio-me', wait_seconds: 25 },
 	} );
 } );
@@ -81,12 +89,15 @@ it( 'finishes the run with DELETE, as the Abilities REST API requires for set-ch
 		},
 		{ content: 'Two sites.', status: 'completed' }
 	);
-	const [ [ appendUrl, append ], [ statusUrl, status ] ] = request.mock.calls;
-	expect( appendUrl ).toContain( '/agents/append-chat-run-messages/run' );
-	expect( append?.method ).toBe( 'POST' );
-	expect( status ).toMatchObject( { method: 'DELETE', body: undefined } );
-	const query = new URL( String( statusUrl ) ).searchParams;
-	expect( Object.fromEntries( query ) ).toEqual( {
+	const [ [ , append ], [ , status ] ] = request.mock.calls;
+	expect( sent( append ).path ).toBe(
+		'/wp-abilities/v1/abilities/agents/append-chat-run-messages/run'
+	);
+	expect( sent( status ).body ).toBeUndefined();
+	const [ route, ...query ] = sent( status ).path.split( '&' );
+	expect( route ).toBe( '/wp-abilities/v1/abilities/agents/set-chat-run-status/run' );
+	expect( Object.fromEntries( new URLSearchParams( query.join( '&' ) ) ) ).toEqual( {
+		_method: 'delete',
 		'input[run_id]': 'run-1',
 		'input[claim_token]': 'claim-token',
 		'input[workspace][workspace_type]': 'site',

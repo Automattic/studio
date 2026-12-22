@@ -16,7 +16,7 @@ Three rules describe the whole model:
 
 1. **An organization lives in one WordPress, its home.** It has people, bots, channels, knowledge and sites.
 2. **Bots and channels belong to the organization.** Either can be tied to a site.
-3. **Each site decides who can do what on it.** Belonging to the organization doesn't give a person or a bot access to a site.
+3. **Each site decides who can do what on it.** Belonging to the organization doesn't give a person or a bot access to a site. For a site that isn't WordPress, the home decides; see [Sites and accounts that aren't WordPress](#sites-and-accounts-that-arent-wordpress).
 
 **For a business with one site, that site is the home.** There is nothing else to set up, and nobody sees the word organization. Any other arrangement is the same system with a different home:
 
@@ -295,7 +295,16 @@ The bot can't approve its own request, and a request that nobody answers expires
 
 The runtime enforces this on every turn. A runtime that can't tell speakers apart must answer only its owner, as the WordPress Studio bot does.
 
-People's accounts on other services stay personal. A bot may use a person's connected account only on that person's own turn.
+People's own accounts on other services stay personal. A bot may use a person's connected account only on that person's own turn.
+
+### Sites and accounts that aren't WordPress
+
+An organization's home is always WordPress, but its public site may not be, and it may have accounts such as Instagram. Those can't check a bot's permissions themselves, so the home does it _(planned)_:
+
+1. Someone who manages the site or account connects it to the organization, for example through its API or its code repository.
+2. The home decides which bots and people can use that connection. An admin can see it and remove it.
+
+This connection belongs to the organization, unlike a person's own account. Tying a channel to a site doesn't create one: it only tells the bots which site is meant.
 
 ## Surfaces
 
@@ -411,6 +420,7 @@ Settled on December 22, 2026. Changing one takes a reason, recorded here.
 10. **An admin of a site grants a bot access to it,** sees it listed there, and can remove it. The bot's own permissions and those of the person asking both still apply.
 11. **WordPress Studio's agent joins the same channels as other bots,** and answers only its owner, because it can reach their files.
 12. **Claude Code, Codex and other coding agents on a person's computer can join as bots that person brings.** They follow the same rule as WordPress Studio's agent: they run on their owner's computer and answer only their owner.
+13. **An organization's sites don't have to be WordPress.** Someone who manages the site or account connects it to the organization, and the home decides which bots and people can use that connection.
 
 ## Open decisions
 

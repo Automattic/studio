@@ -118,6 +118,8 @@ The third row makes WordPress Studio useful to people who don't use WordPress. T
 
 WordPress Studio's built-in agent can join a site as that person's bot, for example `studio-chris` _(in review)_. It brings the tools on their computer: local sites, files and WP-CLI.
 
+This is for reaching a person's own computer from a site's conversation. Nobody needs it to build with a site's own bot, which works on the site directly, so it comes last in the [order of work](#order-of-work).
+
 - **It answers only its owner.** A mention from anyone else gets a short decline, because the bot acts with the owner's local tools. Sharing it can be a deliberate setting later.
 - **It answers while WordPress Studio is running.** Otherwise the turn waits, and is answered when WordPress Studio starts.
 
@@ -250,7 +252,7 @@ WordPress Studio depends only on Agents API and the runtime contract. A site nee
 
 ## Status
 
-As of December 21, 2026.
+As of December 22, 2026.
 
 | Piece                                                       | State                                                                                                      |
 | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -259,9 +261,10 @@ As of December 21, 2026.
 | A2A 1.0 server                                              | Released in Agents API 0.46                                                                                |
 | Runtimes that register themselves and collect turns         | Released in WP Coding Agents 5.2                                                                           |
 | Remote A2A bots as members                                  | Released in WP Coding Agents                                                                               |
+| Switching between a site's bots in a chat                   | Merged in WordPress Studio [#6971](https://github.com/Automattic/studio/pull/6971)                         |
 | Members and mentions in site chats                          | WordPress Studio [#6929](https://github.com/Automattic/studio/pull/6929), draft                            |
 | Several people and bots in local chats                      | WordPress Studio [#6982](https://github.com/Automattic/studio/pull/6982), draft                            |
-| The WordPress Studio bot on WordPress.com sites             | WordPress Studio [#6984](https://github.com/Automattic/studio/pull/6984), draft proof of concept           |
+| The WordPress Studio bot on WordPress.com sites             | WordPress Studio [#6984](https://github.com/Automattic/studio/pull/6984), paused draft                    |
 | A2A 1.0 client; adding any bot by address                   | WordPress Studio [#6992](https://github.com/Automattic/studio/issues/6992), [#6990](https://github.com/Automattic/studio/issues/6990) |
 | Mobile app                                                  | WordPress Studio [#6731](https://github.com/Automattic/studio/pull/6731), draft spike                      |
 | Automations                                                 | Triggers and dispatch released in Data Machine and Agents API; rules and interface not started             |
@@ -270,12 +273,12 @@ As of December 21, 2026.
 ## Order of work
 
 1. **Talk to a site's bots together.** Members, mentions and attribution in WordPress Studio, on A2A 1.0.
-2. **Bring the WordPress Studio bot.** Add it to a site and mention it from anywhere the site's conversations can be reached.
-3. **The first bot and the team.** Add bot, the team channel and one-step invites, shipped together.
-4. **The phone.** The mobile app ([#6731](https://github.com/Automattic/studio/pull/6731), draft), opened straight from an invite, with notifications ([agents-api#643](https://github.com/Automattic/agents-api/issues/643)).
-5. **More channels and bots.** The channel sidebar, the Bots screen and automations.
+2. **The first bot and the team.** Add bot, the team channel and one-step invites, shipped together.
+3. **The phone.** The mobile app ([#6731](https://github.com/Automattic/studio/pull/6731), draft), opened straight from an invite, with notifications ([agents-api#643](https://github.com/Automattic/agents-api/issues/643)).
+4. **More channels and bots.** The channel sidebar, the Bots screen and automations.
+5. **Bring the WordPress Studio bot.** Add it to a site and mention it from the site's conversations, if people ask to reach their own computer that way.
 
-The first two need no new work on the site side beyond fixes, so they are the quickest way to learn whether people want this.
+The first step needs one change on WordPress.com: its site agent endpoint doesn't pass mentions on to the site yet, so the site's main bot answers every message. It matters once a site has a second bot.
 
 ## Out of scope
 
@@ -296,6 +299,6 @@ The first two need no new work on the site side beyond fixes, so they are the qu
 5. **How long does a turn wait for an offline bot?**
    _Recommendation:_ 24 hours, then the conversation says it wasn't answered.
 6. **What happens to the built-in agent when a site gets its own bot?** It could be replaced, or stay alongside.
-   _Recommendation:_ the site's own bot becomes the one that answers by default, and the built-in agent stays available for building and design, by mention or when the bot asks it. People always have one bot to talk to, and nobody loses the site builder.
+   _Recommendation:_ the site's own bot does everything in its conversations, building and design included. WordPress Studio's agent stays available in a separate chat. People have one bot to talk to and nothing to hand over, and nobody loses the site builder. Switching agents in a chat already works this way: it offers only the site's own bots ([#6971](https://github.com/Automattic/studio/pull/6971)).
 7. **Does every local site get a bot, or only the WordPress Studio bot?**
    _Recommendation:_ start with the WordPress Studio bot everywhere. A site gets its own when someone creates one.

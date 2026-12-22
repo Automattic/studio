@@ -164,7 +164,8 @@ Everybody who uses WordPress Studio starts with an organization of their own. It
 - **WordPress Studio's agent lives here.** In another organization's channels it is that person's bot, so their files and memory stay on their computer. See [The WordPress Studio bot](#the-wordpress-studio-bot).
 - **A shared organization needs a hosted home.** Teammates can't reach a WordPress on someone else's computer, so inviting the first one means moving the bots they'll share to the business's site or a private hosted WordPress. A person's own bots can stay.
 - **WordPress Studio works without it.** If it doesn't start, sites and WordPress Studio's agent still work.
-- **Bots can move.** A bot is defined in files, so one made on a computer can later run on a server.
+- **Its bots answer only that person.** They run on the person's computer and can reach their files. A bot answers other people once it runs on a server.
+- **It's useful before anything is live.** Someone can create bots and work with them while building a site or a business, then move them to a server. A bot is defined in files, so it keeps its memory when it moves.
 
 While it is only on one computer, its bots don't follow the person to their phone or the browser.
 
@@ -173,9 +174,20 @@ While it is only on one computer, its bots don't follow the person to their phon
 Memory is what one bot has learned. **Knowledge** is what the whole organization knows: how the business works, its clients, its style, its decisions. Every bot there reads the same documents, so nobody explains the business to each bot in turn _(planned)_.
 
 - It's kept in the home WordPress, as documents people can read and edit.
-- Bots can add to it, with the author and history shown.
+- Bots can add to it. Every change keeps its author and history.
 - A bot sees only the documents the person asking may see.
-- Intelligence, a plugin that keeps a wiki in WordPress and lets bots search it, is the likely starting point.
+
+[Intelligence](https://github.com/Automattic/intelligence) provides it. It's a WordPress plugin that keeps the documents as a wiki in the home, stored as WordPress posts, and gives every bot the same search and read tools. It can also search outside sources that the organization connects. It is its own plugin, installed when a home is set up, so it works on sites that don't use WordPress Studio.
+
+**What exists:** reading, writing, search and revisions. The wiki is private unless a site makes it public, and access is checked on every read. WordPress.com already installs Intelligence with each bot it hosts.
+
+**What's missing** _(planned)_**:**
+
+1. **Members can read it.** Reading takes the Intelligence read capability or the ability to edit pages, so someone invited to chat can't read the wiki, and neither can a bot answering them.
+2. **Restricted documents.** Access is the same for everyone who can read the private wiki. Some documents, such as client records, should be limited to certain people.
+3. **The bot is shown as the author.** A document a bot writes is credited to the WordPress user it acted for.
+4. **Adding files,** such as a PDF ([intelligence#11](https://github.com/Automattic/intelligence/issues/11)).
+5. **A place in WordPress Studio** to read and edit the documents.
 
 ## Channels and threads
 
@@ -257,12 +269,13 @@ Adding a person should take one step, and leave them ready to talk to the bots. 
 - An invite names one channel and the bots the person may talk to, and the owner sees both before sending it. It doesn't open the site's other members-only channels, or any other bot.
 - The default choice is "can chat", which can't change the site.
 - An invite can't carry a role that manages the site or its users.
-- Invite links expire, work once and can be cancelled.
-- A new account comes only from an emailed invite. A link that isn't tied to an email address works only for someone who can already log in, because the site has no proof of who opened it.
+- **There are two kinds.** Anyone with a **link** can join with it until it expires or is cancelled. An **email invite** works once, for that address.
+- A link gives only "can chat". Anything more takes an email invite.
+- Both can create a new account. Someone who joins by link confirms their email address first, and an address that already has an account has to log in.
 - Removing someone from the site ends their access to its channels and bots.
 - A teammate needs no AI account. The organization pays for its bots' turns; see [decision 6](#decisions).
 
-**Today:** Agents API has invites by link or email ([#679](https://github.com/Automattic/agents-api/issues/679)). Accepting one creates the account if it's needed, with the subscriber role by default, joins the channel and gives access to the named bots. Someone removed from a site loses its channels, including on multisite; ending their access to its bots is still being checked. Opening an invite straight in the mobile app is planned.
+**Today:** Agents API has invites by link or email ([#679](https://github.com/Automattic/agents-api/issues/679)). Accepting one creates the account if it's needed, with the subscriber role by default, joins the channel and gives access to the named bots. Someone removed from a site loses its channels, including on multisite; ending their access to its bots is still being checked. Today a link works once, and only for someone who can already log in, so links that anyone can use are planned. So is opening an invite straight in the mobile app.
 
 WordPress Studio's invite link is a referral for new users, not a way to join a site. The mobile app ([#6731](https://github.com/Automattic/studio/pull/6731), draft) already chats with a site's bots on WordPress.com and self-hosted sites.
 
@@ -319,7 +332,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 
 ## In WordPress Studio
 
-- **Sidebar:** an organization's channels and their threads. Channels about a site are grouped under it, and the rest sit at the top. The grouping is only how they're displayed. With one site there is no grouping, and with one bot and no channels there are only chats.
+- **Sidebar:** an organization's channels and their threads. With one bot and no channels there are only chats. It starts simple, and the layout is worked out as it's built.
 - **Organization switcher** _(planned)_: appears only for someone who belongs to two or more.
 - **Conversation header:** its members, people and bots, each bot with its policy and whether it is online.
 - **Composer:** `@` mentions a bot for that message. A chat works like a group chat: people and bots are in it, and each bot's policy decides whether it answers. There is no menu for choosing a bot or a model.
@@ -334,6 +347,7 @@ Local chats use the same model of members, authors and policies _(in review)_, s
 | -------------------- | ------------------------------------------------------------------------------------------ |
 | **Agents API**       | Bot registration, channels, members, policies, transcripts, access, search, the A2A server |
 | **Data Machine**     | Bots created on a site: instructions, memory, tools, automations, and running turns in PHP |
+| **Intelligence**     | Shared knowledge: the organization's documents, and searching them                         |
 | **WP Coding Agents** | Runtimes: queueing turns, runtimes that collect them, calls to remote bots, bridges        |
 | **WordPress Studio** | The interface, and the runtime for its own bot                                             |
 | **WordPress.com**    | Hosting: running a site's bot in the cloud                                                 |
@@ -364,7 +378,8 @@ As of December 22, 2026.
 | Claude Code, Codex and other local coding agents            | Proposed in [#7003](https://github.com/Automattic/studio/issues/7003), not started                                                                                                               |
 | Channels tied to a site, channels without a bot             | In progress in Agents API ([#695](https://github.com/Automattic/agents-api/issues/695)); WordPress Studio side not started                                                                       |
 | Organization switcher                                       | Not started                                                                                                                                                                                      |
-| Studio's own site, shared knowledge, approvals              | Not started                                                                                                                                                                                      |
+| Shared knowledge                                            | Released in Intelligence; gaps are listed under [Shared knowledge](#shared-knowledge); WordPress Studio side not started                                                                         |
+| Studio's own site, approvals                                | Not started                                                                                                                                                                                      |
 | Channels in the sidebar, Bots screen, Add bot, team channel | Not started                                                                                                                                                                                      |
 
 ## Order of work
@@ -418,11 +433,15 @@ Settled on December 22, 2026. Changing one takes a reason, recorded here.
 8. **A message to an offline bot waits 24 hours.** Then the conversation says it wasn't answered.
 9. **Studio's own site starts on the computer.** Hosting is offered when someone invites a teammate, or wants the same bots on their phone and in the browser.
 10. **An admin of a site grants a bot access to it,** sees it listed there, and can remove it. The bot's own permissions and those of the person asking both still apply.
-11. **WordPress Studio's agent joins the same channels as other bots,** and answers only its owner, because it can reach their files.
+11. **A bot that runs on a person's computer answers only that person,** because it can reach their files. Bots that answer several people run on a server. WordPress Studio's agent can join the same channels as other bots, under this rule.
 12. **Claude Code, Codex and other coding agents on a person's computer can join as bots that person brings.** They follow the same rule as WordPress Studio's agent: they run on their owner's computer and answer only their owner.
 13. **An organization's sites don't have to be WordPress.** Someone who manages the site or account connects it to the organization, and the home decides which bots and people can use that connection.
 14. **Bots hosted elsewhere are supported in the plumbing, not in the interface.** They can join through site configuration, and WordPress Studio has no screen for adding one for now.
+15. **Who answers is set by response policies stored in WordPress.** The message box has no menu for choosing a bot. A mention brings one in.
+16. **Intelligence provides shared knowledge.** It stays its own plugin, installed when a home is set up.
+17. **People can be invited by a link that anyone can use, or by email.** A link gives only "can chat".
+18. **Start with the basics and iterate.** Extra screens, such as one list of everything waiting for approval, wait until people are using the basics.
 
 ## Open decisions
 
-1. **What does the sidebar look like?** The model is settled, the layout isn't. Try it in a design for both an owner with one site and an agency with many.
+1. **What does the sidebar look like?** It starts as a simple list and is settled by building and using it. It doesn't block other work.

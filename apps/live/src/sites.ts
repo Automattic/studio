@@ -6,6 +6,7 @@ import {
 	listPreviews,
 	type SyncSite,
 } from '@studio/providers/wpcom/browser';
+import { expectedError } from './error-reporting';
 import { readSidebarSites } from './user-settings';
 
 export {
@@ -155,7 +156,7 @@ function removedSites(): number[] {
 // Discards a preview made here: WordPress.com deletes the site.
 export async function removeSite( token: string, site: LiveSite ): Promise< void > {
 	if ( ! site.preview ) {
-		throw new Error( 'Only a site made here that isn’t launched yet can be removed.' );
+		throw expectedError( 'Only a site made here that isn’t launched yet can be removed.' );
 	}
 	await deletePreview( token, site.id );
 	localStorage.setItem( REMOVED_SITES, JSON.stringify( [ ...removedSites(), site.id ] ) );

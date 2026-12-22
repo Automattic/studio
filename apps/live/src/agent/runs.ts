@@ -5,6 +5,7 @@ import { pendingGalleryChange } from '@studio/agent/protocol/gallery-edit';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import { collectQuestionAnswers } from '@studio/agent/protocol/agent-events';
 import { formatReplyPrompt } from '@studio/agent/protocol/reply-reference';
+import { resolveSkillFromPrompt } from '@studio/agent/protocol/slash-commands';
 import {
 	getSessionSiteAgent,
 	resolveActiveSiteFromEntries,
@@ -13,6 +14,9 @@ import {
 	resolveSessionModelForProvider,
 	resolveSessionThinking,
 } from '@studio/agent/protocol/sessions/model';
+import { captureException } from '@studio/common/lib/error-reporting';
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
+import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import {
 	canUsePaidAiModels,
 	fetchStudioAssistantQuota,
@@ -20,6 +24,7 @@ import {
 import { getProvider, parseRemoteSite, type AiModelId, type ProviderId } from '@studio/providers';
 import { createSiteAgentConnection, wpcomAi } from '@studio/providers/wpcom/browser';
 import { isUnlaunchedPreview } from '../sites';
+import { expectedError } from '../error-reporting';
 import { readAgentSettings } from '../user-settings';
 import { openSite, type WpCliAsset } from '../ssh';
 import { createLiveAgentHost } from './host';
@@ -102,6 +107,10 @@ export class LiveAgentRuns {
 				} );
 			}
 		}
+		void this.host.tracks.record( TRACKS_EVENTS.CODE_SESSION_CREATED, {
+			...getAiTracksIdentity( summary.id ),
+			has_site: Boolean( site ),
+		} );
 		return summary;
 	}
 
@@ -189,7 +198,7 @@ export class LiveAgentRuns {
 			run.interrupted ||
 			( questionRequestId && run.questionRequestId !== questionRequestId )
 		) {
-			throw new Error( 'This question is no longer pending.' );
+			throw expectedError( 'This question is no longer pending.' );
 		}
 		const complete = collectQuestionAnswers( run, answers );
 		if ( complete ) run.resolveAnswers( complete );
@@ -247,7 +256,7 @@ export class LiveAgentRuns {
 		options: Omit< StudioAiSessionInputPayload, 'prompt' > = {}
 	): Promise< { runId: string } > {
 		if ( [ ...this.runs.values() ].some( ( run ) => run.sessionId === sessionId ) ) {
-			throw new Error( 'This conversation is already running.' );
+			throw expectedError( 'This conversation is already running.' );
 		}
 		const run: Run = {
 			runId: crypto.randomUUID(),
@@ -263,7 +272,7 @@ export class LiveAgentRuns {
 		try {
 			const signIn = this.signIn;
 			if ( ! signIn ) {
-				throw new Error( 'Log in to WordPress.com to use Studio Code.' );
+				throw expectedError( 'Log in to WordPress.com to use Studio Code.' );
 			}
 			await chats.takeLease( sessionId );
 			leased = true;
@@ -325,6 +334,17 @@ export class LiveAgentRuns {
 		let errorMessage: string | undefined;
 		let galleryImportFailed = false;
 		let galleryUpdate: StudioTurnClosedData[ 'galleryUpdate' ];
+		const thinking = resolveSessionThinking( chat.entries, model );
+		// The same props as the CLI's chat events. Chats here run on WordPress.com's tiers.
+		const tracksProps = {
+			turn_id: options.turnId,
+			...getAiTracksIdentity( sessionId ),
+			provider: 'wpcom',
+			connection_method: getProvider( 'wpcom' ).account?.methods[ 0 ]?.id,
+			model,
+			model_family: 'studio',
+			thinking: thinking ?? 'default',
+		};
 		try {
 			const selected = resolveActiveSiteFromEntries( chat.entries );
 			const remoteSite = selected?.remoteSite ?? chat.site?.id;
@@ -334,6 +354,12 @@ export class LiveAgentRuns {
 				readAgentSettings(),
 				remoteSite && url ? isUnlaunchedPreview( signIn.token, remoteSite ) : false,
 			] );
+			void this.host.tracks.record( TRACKS_EVENTS.CODE_MESSAGE_SENT, {
+				...tracksProps,
+				ability_name: resolveSkillFromPrompt( prompt ),
+				has_images: Boolean( options.images?.length ),
+				has_files: false,
+			} );
 			const activeSite: SiteInfo | undefined =
 				remoteSite && url
 					? {
@@ -372,7 +398,13 @@ export class LiveAgentRuns {
 						return openSite( signIn.token, { id: Number( identifier ), url }, this.wpCli, () => {
 							signingIn = true;
 							connecting( true );
-						} ).finally( () => signingIn && connecting( false ) );
+						} )
+							.catch( ( error ) => {
+								// The tool that opened it hands the model the message, and nobody else.
+								captureException( error );
+								throw error;
+							} )
+							.finally( () => signingIn && connecting( false ) );
 					},
 				},
 			} );
@@ -402,7 +434,7 @@ export class LiveAgentRuns {
 							{ agentId: siteAgent.agentId, sessionId, model: siteAgent.model, client: APP_CLIENT }
 					  )
 					: await wpcomAi.model( signIn, model, { sessionId } ),
-				thinking: resolveSessionThinking( chat.entries, model ),
+				thinking,
 				activeSite,
 				userInstructions: settings.instructions,
 				client: APP_CLIENT,
@@ -453,6 +485,7 @@ export class LiveAgentRuns {
 			status = run.interrupted ? 'interrupted' : 'error';
 			errorMessage = error instanceof Error ? error.message : String( error );
 			if ( status === 'error' ) {
+				captureException( error );
 				this.emit( run, { type: 'error', timestamp: nowIso(), message: errorMessage } );
 			}
 		} finally {
@@ -468,6 +501,11 @@ export class LiveAgentRuns {
 				} )
 				.catch( () => undefined );
 			await chats.releaseLease( sessionId );
+			void this.host.tracks.record( TRACKS_EVENTS.CODE_TURN_COMPLETED, {
+				...tracksProps,
+				outcome: status,
+				duration_ms: Date.now() - run.startedAt,
+			} );
 			this.emit( run, {
 				type: 'turn.completed',
 				timestamp: nowIso(),

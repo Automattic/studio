@@ -4,6 +4,7 @@ import { LiveChats } from '../chats';
 import { LiveAgentRuns } from './runs';
 
 vi.mock( '../user-settings', () => ( {
+	readAnalyticsOptOut: async () => true,
 	readAgentSettings: async () => ( { skills: [] } ),
 } ) );
 

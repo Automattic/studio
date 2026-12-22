@@ -6,7 +6,9 @@ export {
 	signOut,
 	startSignIn,
 } from './auth';
+export { exportAccountData, forgetBrowserData } from './account';
 export { connectLiveBackend, warnBeforeLastTabCloses } from './client';
+export { recordLiveTracksEvent, recordSignIn } from './tracks';
 export {
 	keepSiteInSidebar,
 	readAgentInstructions,

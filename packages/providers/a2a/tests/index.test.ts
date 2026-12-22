@@ -231,6 +231,18 @@ describe( 'createA2AConnection', () => {
 			text: 'hello there',
 		},
 		{
+			name: 'continues a status message whose last edit arrives only in the artifact',
+			answers: [
+				turn(
+					update( 'WORKING', 'Hello' ),
+					chunk( 'Hello world', false, true ),
+					update( 'COMPLETED' )
+				),
+			],
+			text: 'Hello world',
+			deltas: [ 'Hello', ' world' ],
+		},
+		{
 			name: 'shows a completed status message',
 			answers: [ turn( update( 'COMPLETED', 'Done' ) ) ],
 			text: 'Done',

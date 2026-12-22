@@ -394,10 +394,13 @@ async function runTurn(
 		const text =
 			( append && known !== undefined ? replies[ known ] : '' ) + partsText( value.parts );
 		if ( ! text && known === undefined ) return;
-		// The artifact can repeat a reply a status message already showed.
-		const shown = replies.findIndex(
-			( reply, index ) => reply === text && ! [ ...artifacts.values() ].includes( index )
-		);
+		// The artifact can repeat or complete a reply a status message already showed.
+		const shown = replies
+			.map(
+				( reply, index ) =>
+					reply && text.startsWith( reply ) && ! [ ...artifacts.values() ].includes( index )
+			)
+			.lastIndexOf( true );
 		const index = known ?? ( shown === -1 ? replies.length : shown );
 		artifacts.set( value.artifactId, index );
 		replies[ index ] = text;

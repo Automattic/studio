@@ -48,7 +48,7 @@ Load the `visual-design` skill first — the catalogs, the DESIGN.md format, and
 
 ### The sections
 
-With the layout settled, plan the content before the arrangement. Go page by page and give each section one job no other section does, taken from what a visitor to this business wants to know or do: what it sells or serves, what makes it worth the trip, how it works, where and when to find it. Then write down what it holds: the items by name, the details each one has, the images. The home page has at least four sections below its hero, unless the user asked for a short one, and shows real things from the other pages, such as dishes or products with their details, rather than only linking to them. Then call `compose_sections` once with the whole plan, and build each section as it returns.
+With the layout settled, plan the content before the arrangement. Go page by page and give each section one job no other section does, taken from what a visitor to this business wants to know or do: what it sells or serves, what makes it worth the trip, how it works, where and when to find it. Then write down what it holds: the items by name, the details each one has, the images. The home page has at least four sections below its hero, unless the user asked for a short one, and shows real things from the other pages, such as dishes or products with their details, rather than only linking to them. Then call `plan_sections` once with the whole plan, and build it.
 
 ### The Site Spec
 

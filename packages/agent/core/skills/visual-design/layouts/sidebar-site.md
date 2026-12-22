@@ -1,7 +1,6 @@
 ---
 title: "Sidebar site"
 description: "A slim sidebar stays put down one side of every page and carries the brand and the navigation, while the rest of the viewport belongs to the content: images and color fields run from the sidebar to the far edge, and the first screen fills the full height. The sidebar is a designed object rather than a menu, from a narrow rail with the name turned on its side to a floating panel over the hero."
-compositions: "The composed sections use the full width beside the sidebar."
 ---
 Build: pick the sidebar form the artistic direction suggests, on the left or the right, and keep it on every page:
 - **Rail**, 72–96px: the site name turned to read upward (`writing-mode: vertical-rl; transform: rotate(180deg)`) and a menu button that opens the navigation block's overlay (`"overlayMenu":"always"`). For photography-led and quiet looks.

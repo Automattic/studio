@@ -13,6 +13,7 @@ import {
 	agentQuestionEntry,
 	askUserAnswerEntry,
 	assistantTextEntry,
+	botTurnEntry,
 	assistantToolCallEntry,
 	promptEntry,
 	toolResultEntry,
@@ -52,7 +53,7 @@ it.each( [ '', 'A partial reply' ] )(
 		const run = { running: true, startedAt: 1 };
 		for ( const prefix of [
 			completed,
-			[ ...completed, promptEntry( '@[Ledger](bot:ledger) next?' ) ],
+			[ ...completed, promptEntry( 'Next?' ), botTurnEntry( { id: 'ledger', name: 'Ledger' } ) ],
 		] ) {
 			const base = entriesToTranscriptItems( prefix, run );
 			const updated = appendStreamingReply(

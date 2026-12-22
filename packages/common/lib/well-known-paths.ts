@@ -73,9 +73,9 @@ export function getCheckpointsDirectory(): string {
 	return path.join( getConfigDirectory(), 'checkpoints' );
 }
 
-// Where a local site's bots keep their files, as its WordPress last said.
-export function getSiteBotsPath( siteId: string ): string {
-	return path.join( getConfigDirectory(), 'site-bots', `${ siteId }.json` );
+// The hidden WordPress of someone who works alone, with their organization's bots and chats.
+export function getOrganizationDirectory(): string {
+	return path.join( getConfigDirectory(), 'organization' );
 }
 
 export function getAiPayloadsPath(): string {

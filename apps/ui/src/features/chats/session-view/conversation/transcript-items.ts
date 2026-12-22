@@ -1,4 +1,3 @@
-import { getMentionedBots } from '@studio/agent/protocol/bot-mention';
 import type { GalleryDestination, GalleryUpdate } from '@studio/agent/protocol/gallery-edit';
 import { __ } from '@wordpress/i18n';
 import { imageReplyContent } from '@/data/image-reply';
@@ -12,6 +11,7 @@ import {
 } from '@studio/agent/protocol/chat-artifacts';
 import {
 	isStudioCustomEntryOfType,
+	type StudioBotTurnData,
 	type StudioChatAttachmentSummary,
 	type StudioCustomEntry,
 } from '@studio/agent/protocol/sessions/entry-types';
@@ -70,7 +70,7 @@ type RenderItem =
 			text: string;
 			messageText: string;
 			agent?: string;
-			// As the message that asked for this reply named the agent.
+			// As the chat recorded the agent's name.
 			agentName?: string;
 			copyText?: string;
 			streaming?: boolean;
@@ -151,12 +151,13 @@ function isPromptEntry( entry: SessionEntry ): entry is StudioCustomEntry< 'stud
 	);
 }
 
-type MentionedBot = ReturnType< typeof getMentionedBots >[ number ];
+type Bot = NonNullable< StudioBotTurnData[ 'bot' ] >;
 
-/** The local bot answering the latest prompt, when it isn't Studio. */
-export function getAnsweringBot( entries: SessionEntry[] ): MentionedBot | undefined {
-	const prompt = entries.filter( isPromptEntry ).at( -1 );
-	return getMentionedBots( prompt?.data?.text ?? '' )[ 0 ];
+/** The bot whose turn it is, when it isn't Studio. */
+export function getAnsweringBot( entries: SessionEntry[] ): Bot | undefined {
+	return entries
+		.filter( ( entry ) => isStudioCustomEntryOfType( entry, 'studio.bot_turn' ) )
+		.at( -1 )?.data?.bot;
 }
 
 /** The first message of each of Studio's replies, in a chat where a bot replied too. */
@@ -177,7 +178,7 @@ function collectAssistantMessageItems(
 	entry: SessionEntry,
 	entryIndex: number,
 	resultsByToolCallId?: Map< string, NormalizedToolResult >,
-	bot?: MentionedBot
+	bot?: Bot
 ): void {
 	const message = ( entry as { message?: unknown } ).message as PiAssistantMessageLike | undefined;
 	if ( ! message || message.role !== 'assistant' || ! Array.isArray( message.content ) ) {
@@ -253,7 +254,7 @@ export function appendStreamingReply(
 	reply: SessionEntry,
 	entryIndex: number,
 	startedAt: number | null,
-	bot?: MentionedBot
+	bot?: Bot
 ): TranscriptItem[] {
 	const rendered: RenderItem[] = [];
 	collectAssistantMessageItems( rendered, reply, entryIndex, undefined, bot );
@@ -361,8 +362,8 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 	const items: RenderItem[] = [];
 	const foldedReplies = new Set< SessionEntry >();
 	const branchOrigin = getBranchOrigin( entries );
-	// Who answers the current prompt, when it isn't Studio.
-	let bot: MentionedBot | undefined;
+	// Whose replies these are, when they aren't Studio's.
+	let bot: Bot | undefined;
 	for ( let entryIndex = 0; entryIndex < entries.length; entryIndex += 1 ) {
 		const entry = entries[ entryIndex ];
 		if ( entry === branchOrigin && branchOrigin.data?.sessionId && branchOrigin.data.entryId ) {
@@ -378,8 +379,6 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 			if ( foldedReplies.has( entry ) ) continue;
 			const data = ( entry as StudioCustomEntry< 'studio.user_prompt' > ).data;
 			if ( ! data || ( data.source !== 'prompt' && data.source !== 'steer' ) ) continue;
-			// A steer joins the turn that is running, whoever it mentions.
-			if ( data.source === 'prompt' ) bot = getMentionedBots( data.text ?? '' )[ 0 ];
 			const timestamp = getTimestamp( entry );
 			const { attachments, source, previews } = imageReplyContent( data );
 			if ( data.visualAnnotations?.length ) {
@@ -421,6 +420,11 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 				replyPreview: source,
 				checkpointError: data.checkpointError,
 			} );
+			continue;
+		}
+
+		if ( isStudioCustomEntryOfType( entry, 'studio.bot_turn' ) ) {
+			bot = entry.data?.bot;
 			continue;
 		}
 

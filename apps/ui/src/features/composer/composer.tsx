@@ -283,7 +283,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		offerStudioAgent || siteAgents?.some( ( agent ) => agent.id !== siteAgent?.agentId );
 	const showAgentPicker = ! isField && ! draftEdit.editing && !! siteAgents?.length;
 	const showModelPicker =
-		! draftEdit.editing && ( siteAgent ? !! siteModels?.length : providers.length > 0 );
+		! draftEdit.editing &&
+		// Each of the organization's bots has its own model.
+		( siteAgent ? !! siteModels?.length : providers.length > 0 && ! bots?.length );
 	const isWpcom = ! siteAgent && sessionProvider === 'wpcom';
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
 	const lowCreditNotice = useLowCreditNotice(

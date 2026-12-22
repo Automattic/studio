@@ -22,7 +22,8 @@ export type StudioCustomEntryType =
 	| 'studio.user_prompt'
 	| 'studio.message_edited'
 	| 'studio.branch_origin'
-	| 'studio.site_agent';
+	| 'studio.site_agent'
+	| 'studio.bot_turn';
 
 export interface StudioSiteSelectedData {
 	siteName: string;
@@ -114,6 +115,19 @@ interface StudioMessageEditedData {
 	originalEntryId: string;
 }
 
+// Who writes the replies that follow, in a chat with the organization's bots.
+export interface StudioBotTurnData {
+	// Absent for Studio's own agent.
+	bot?: { id: string; name: string };
+	// The chat in the organization's home, and its turn while that runs. A branch of this chat
+	// carries the entry too, so it says whose it is.
+	home?: {
+		sessionId: string;
+		chat: string;
+		turn?: { agent: string; runId: string; claimToken: string };
+	};
+}
+
 export interface StudioCustomEntryDataMap {
 	'studio.site_selected': StudioSiteSelectedData;
 	'studio.tool_progress': StudioToolProgressData;
@@ -128,9 +142,9 @@ export interface StudioCustomEntryDataMap {
 	'studio.user_prompt': StudioUserPromptData;
 	'studio.message_edited': StudioMessageEditedData;
 	'studio.branch_origin': { sessionId: string; entryId: string };
-	// The chat talks to this site's own agent: a remote site's by its `<provider>:<id>`, a local
-	// site's bot by the site's id.
+	// The chat talks to this remote site's own agent, by its `<provider>:<id>`.
 	'studio.site_agent': { siteId: string; agentId: string; model?: string };
+	'studio.bot_turn': StudioBotTurnData;
 }
 
 export type StudioCustomEntry< T extends StudioCustomEntryType = StudioCustomEntryType > = Omit<

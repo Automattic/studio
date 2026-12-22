@@ -49,7 +49,7 @@ import {
 	useSessions,
 	useSetSessionThinking,
 } from '@/data/queries/use-sessions';
-import { useSiteBots } from '@/data/queries/use-site-bots';
+import { useOrganizationBots } from '@/data/queries/use-organization-bots';
 import { resolveDraftSiteAgent, useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import {
@@ -192,7 +192,7 @@ function SessionViewContent( {
 			? getSessionSiteAgent( data.entries, sessionSummary.ownerSiteId )
 			: undefined;
 	const siteAgent = sessionId ? recordedSiteAgent : resolveDraftSiteAgent( agents, draft );
-	const localBots = useSiteBots( effectiveEnvironment === 'live' ? undefined : ownerSite?.id );
+	const localBots = useOrganizationBots( { enabled: effectiveEnvironment !== 'live' } );
 	const { data: preferences } = useUserPreferences();
 	// WordPress.com runs one agent per site, so a chat there switches agents instead.
 	const mentionsAgents =

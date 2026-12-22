@@ -85,7 +85,7 @@ import {
 	siteListItemSchema,
 } from '@studio/common/lib/cli-events';
 import { undoSessionImage } from '@studio/common/sites/gallery-edit';
-import { getSiteBotChoices } from '@studio/common/sites/site-bots';
+import { getOrganizationBots } from '@studio/common/sites/organization-bots';
 import { CliCommandError, createCliRunner, runCliCommand } from '@studio/common/lib/cli-process';
 import {
 	connectAgentApp,
@@ -2806,14 +2806,9 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	api.get(
-		'/sites/:id/bots',
-		asyncHandler( async ( req: Request, res: Response ) => {
-			const site = await readSite( req.params.id );
-			if ( ! site ) {
-				res.status( 404 ).json( { error: 'Site not found.' } );
-				return;
-			}
-			res.json( await getSiteBotChoices( execute, site ) );
+		'/organization/bots',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( await getOrganizationBots( execute ) );
 		} )
 	);
 

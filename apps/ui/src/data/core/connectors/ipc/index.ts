@@ -1000,7 +1000,7 @@ export function createIpcConnector(): Connector {
 		async updateSkill( siteId, id, draft ) {
 			return unwrapIpcError( ipcApi.updateSkill( siteId, id, draft ) );
 		},
-		getSiteBots: ( siteId ) => ipcApi.getSiteBots( siteId ),
+		getOrganizationBots: () => ipcApi.getOrganizationBots(),
 		async getSiteAgentFiles( siteId, kind ) {
 			return ( await ipcApi.getSiteAgentFiles( siteId, kind ) ) as SiteAgentFile[];
 		},

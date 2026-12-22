@@ -11,7 +11,6 @@ import {
 	closeSharedBrowser,
 	createAgent,
 	createTurnStatsTracker,
-	readSiteBot,
 	resolveResumeSessionContext,
 	type StudioAgentHost,
 	AskUserQuestion,
@@ -63,9 +62,15 @@ import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import {
+	readOrganizationBots,
+	STUDIO_BOT,
+	type OrganizationBot,
+} from '@studio/common/sites/organization-bots';
+import {
 	AI_PROVIDER_IDS,
 	DEFAULT_PROVIDER_ID,
 	getConnectMethod,
+	getAiModels,
 	getDefaultAiModel,
 	getProvider,
 	servesAiModel,
@@ -95,19 +100,27 @@ import { AiChatUI } from 'cli/ai/ui';
 import { hasAutomaticCheckpoints } from 'cli/lib/checkpoints';
 import { findSiteByFolder } from 'cli/lib/cli-config/sites';
 import { notifyTerminal } from 'cli/lib/notify';
+import {
+	readBotFiles,
+	takeHomeTurn,
+	type EndedHomeTurn,
+	type HomeTurn,
+} from 'cli/lib/organization-home';
 import { connectInTerminal, isProviderConnected } from 'cli/lib/providers';
 import { maybeShowTosNotice } from 'cli/lib/tos-notice';
 import { maybeShowUsageNotice } from 'cli/lib/usage-notice';
 import { recordTracksEvent, TRACKS_EVENTS, type TracksEventName } from 'cli/lib/tracks';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
-import type { SessionManager } from '@earendil-works/pi-coding-agent';
+import type { SessionEntry, SessionManager } from '@earendil-works/pi-coding-agent';
 import type {
 	StudioCustomEntryDataMap,
 	StudioCustomEntryType,
+	StudioBotTurnData,
 	StudioTurnClosedData,
 	StudioUserPromptData,
 } from '@studio/agent/protocol/sessions/entry-types';
+import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
 import type { LoadedAiSession, TurnStatus } from '@studio/agent/protocol/sessions/types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
@@ -196,6 +209,44 @@ async function resolveWpcomDefaultModel(): Promise< AiModelId > {
 	} );
 }
 
+// Who writes a reply in a chat with the organization's bots; Studio's own agent without `bot`.
+interface Replier {
+	bot?: OrganizationBot;
+	others: { id: string; name: string }[];
+	// Later repliers have the message and the replies before theirs in the chat already.
+	isFirst: boolean;
+}
+
+// The bot's own model when the person's provider has it, then Sonnet, then the chat's model.
+function getBotModel(
+	bot: OrganizationBot,
+	provider: AiProviderId,
+	chatModel: AiModelId
+): AiModelId {
+	const ids = getAiModels( provider ).map( ( { id } ) => id );
+	return (
+		ids.find( ( id ) => id === bot.model ) ??
+		ids.find( ( id ) => id.includes( 'sonnet' ) ) ??
+		chatModel
+	);
+}
+
+function sumEdits( before?: number, after?: number ) {
+	return before === undefined || after === undefined ? undefined : before + after;
+}
+
+function getLastReplyText( entries: SessionEntry[] ): string {
+	for ( const entry of [ ...entries ].reverse() ) {
+		if ( entry.type !== 'message' || entry.message.role !== 'assistant' ) continue;
+		const text = entry.message.content
+			.flatMap( ( block ) => ( block.type === 'text' ? [ block.text ] : [] ) )
+			.join( '\n\n' )
+			.trim();
+		if ( text ) return text;
+	}
+	return '';
+}
+
 export async function runCommand( options: {
 	adapter: AiOutputAdapter;
 	initialMessage?: string;
@@ -210,8 +261,6 @@ export async function runCommand( options: {
 	showLegacyCommandNotice?: boolean;
 	// The app the user writes from, as its host declared it; the terminal otherwise.
 	client?: AgentClient;
-	// The active site's bot the chat is with, for a new chat.
-	bot?: string;
 	activeSite?: {
 		id?: string;
 		name: string;
@@ -417,15 +466,6 @@ export async function runCommand( options: {
 			} )
 		);
 	};
-
-	if ( options.bot && options.activeSite?.id ) {
-		const { id: siteId, name: siteName, path: sitePath } = options.activeSite;
-		const agentId = options.bot;
-		await append( ( sm ) => {
-			appendStudioEntry( sm, 'studio.site_selected', { siteId, siteName, sitePath } );
-			appendStudioEntry( sm, 'studio.site_agent', { siteId, agentId } );
-		} );
-	}
 
 	if ( options.resumeSession ) {
 		ui.showInfo(
@@ -665,6 +705,15 @@ export async function runCommand( options: {
 		return answers;
 	}
 
+	type AgentTurnResult = {
+		status: TurnStatus;
+		sessionId: string;
+		turnId: string;
+		edits?: number;
+	};
+
+	// Answers a message. In a chat with the organization's bots, its home says who replies, one
+	// after another; without bots, or when the home can't run, Studio's own agent does.
 	async function runAgentTurn(
 		prompt: string,
 		displayMessage = prompt,
@@ -673,13 +722,128 @@ export async function runCommand( options: {
 		visualAnnotations?: StudioVisualAnnotationSummary[],
 		requestedTurnId?: string,
 		reply?: ReplyReference
-	): Promise< { status: TurnStatus; sessionId: string; turnId: string; edits?: number } > {
+	): Promise< AgentTurnResult > {
+		const runTurn = ( replier?: Replier ) =>
+			runReply(
+				prompt,
+				displayMessage,
+				images,
+				files,
+				visualAnnotations,
+				requestedTurnId,
+				reply,
+				replier
+			);
+		const sm = await ensureSession();
+		const sessionId = sm.getSessionId();
+		const lastTurn = sm
+			.getEntries()
+			.filter( ( entry ) => isStudioCustomEntryOfType( entry, 'studio.bot_turn' ) )
+			.at( -1 )?.data;
+		const bots =
+			isMultiplayerEnabled() && ! ui.activeSite?.remoteSite ? await readOrganizationBots() : [];
+		const setTurn = async ( data: StudioBotTurnData ) => {
+			await append( ( s ) => appendStudioEntry( s, 'studio.bot_turn', data ) );
+			if ( ui instanceof JsonAdapter ) ui.setBot( data.bot );
+		};
+		if ( ! bots.length ) {
+			if ( lastTurn?.bot ) await setTurn( {} );
+			return runTurn();
+		}
+
+		const known = lastTurn?.home?.sessionId === sessionId ? lastTurn.home : undefined;
+		const findBot = ( id: string ) => bots.find( ( bot ) => bot.id === id );
+		let next: Awaited< ReturnType< typeof takeHomeTurn > >;
+		try {
+			next = await takeHomeTurn( {
+				chat: known?.chat,
+				// Studio quit during that turn, and the chat waits for it.
+				ended: known?.turn && { turn: known.turn, status: 'cancelled' },
+				message: displayMessage,
+				mentions: getMentionedBots( prompt ).map( ( { id } ) => id ),
+			} );
+			if ( ! next.turn ) throw new Error( 'No one was asked to reply.' );
+		} catch ( error ) {
+			ui.showInfo(
+				sprintf(
+					/* translators: %s: what went wrong */
+					__( 'Your bots can’t be reached, so WordPress Studio answers: %s' ),
+					getErrorMessage( error )
+				)
+			);
+			await setTurn( {} );
+			return runTurn();
+		}
+
+		const home = { sessionId, chat: next.chat };
+		let result: AgentTurnResult | undefined;
+		while ( next.turn ) {
+			const turn: HomeTurn = next.turn;
+			const bot = findBot( turn.agent );
+			await setTurn( { bot: bot && { id: bot.id, name: bot.name }, home: { ...home, turn } } );
+			const firstEntry = sm.getEntries().length;
+			let status: TurnStatus = 'error';
+			try {
+				const taken: AgentTurnResult = await runTurn( {
+					bot,
+					others: [ ...bots, STUDIO_BOT ].filter( ( { id } ) => id !== turn.agent ),
+					isFirst: ! result,
+				} );
+				status = taken.status;
+				result = {
+					...taken,
+					turnId: result?.turnId ?? taken.turnId,
+					edits: result ? sumEdits( result.edits, taken.edits ) : taken.edits,
+				};
+			} finally {
+				const text = getLastReplyText( sm.getEntries().slice( firstEntry ) );
+				const ended: EndedHomeTurn = {
+					turn,
+					status:
+						status === 'success' ? 'completed' : status === 'interrupted' ? 'cancelled' : 'failed',
+					reply: text,
+					mentions: getMentionedBots( text )
+						.map( ( { id } ) => id )
+						.filter( ( id ) => id !== turn.agent && ( id === STUDIO_BOT.id || findBot( id ) ) ),
+				};
+				try {
+					next = await takeHomeTurn( { chat: home.chat, ended } );
+					await append( ( s ) =>
+						appendStudioEntry( s, 'studio.bot_turn', {
+							bot: bot && { id: bot.id, name: bot.name },
+							home,
+						} )
+					);
+				} catch ( error ) {
+					// This reply is in the chat. The next message ends the turn first.
+					next = { chat: home.chat, turn: null };
+					ui.showInfo( getErrorMessage( error ) );
+				}
+			}
+		}
+		return result!;
+	}
+
+	async function runReply(
+		prompt: string,
+		displayMessage: string,
+		images: StudioChatImage[],
+		files: StudioChatFileAttachment[],
+		visualAnnotations: StudioVisualAnnotationSummary[] | undefined,
+		requestedTurnId: string | undefined,
+		reply: ReplyReference | undefined,
+		replier?: Replier
+	): Promise< AgentTurnResult > {
+		const isFirst = replier?.isFirst ?? true;
 		// The quota-based default must land before the turn captures its model.
 		await wpcomDefaultModelResolution;
 		await maybeAutoSwitchProvider();
 		const sm = await ensureSession();
 		const sessionId = sm.getSessionId();
-		const thinking = resolveSessionThinking( sm.getEntries(), currentModel );
+		const model = replier?.bot
+			? getBotModel( replier.bot, currentProvider, currentModel )
+			: currentModel;
+		const thinking = resolveSessionThinking( sm.getEntries(), model );
 		const site = ui.activeSite;
 		const remoteSite = site?.remoteSite;
 		const siteAgent = remoteSite ? getSessionSiteAgent( sm.getEntries(), remoteSite ) : undefined;
@@ -699,37 +863,40 @@ export async function runCommand( options: {
 						client,
 						mentions,
 				  } )
-				: await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );
-		// A local site's bot runs here, on the chat's own model: the one the message mentions, or
-		// the one the chat was started with.
-		const botId =
-			isMultiplayerEnabled() && site?.id && ! remoteSite
-				? mentions[ 0 ] ?? getSessionSiteAgent( sm.getEntries(), site.id )?.agentId
-				: undefined;
-		const bot = site && botId ? await readSiteBot( host, site.path, botId ) : undefined;
+				: await resolveAiConnection( currentProvider, model, { sessionId, thinking } );
+		const bot = replier?.bot && ( await readBotFiles( replier.bot ) );
 
 		ui.beginAgentTurn( sessionId );
 
 		// The active site rides to the runtime, which states it in the system
 		// prompt. Remote (WordPress.com) sites only have a URL and site ID; local
 		// sites have a filesystem path and running state.
-		let enrichedPrompt = formatReplyPrompt(
-			siteAgent ? prompt.replace( botMentionPattern, '@$1' ) : prompt,
-			reply
-		);
+		let enrichedPrompt = isFirst
+			? formatReplyPrompt( siteAgent ? prompt.replace( botMentionPattern, '@$1' ) : prompt, reply )
+			: 'It’s your turn to reply in this chat.';
 		const siteData = await refreshActiveSite( site );
 
 		// Non-image files ride as absolute-path references the agent reads with
 		// its file tools (images travel separately as multimodal content blocks).
-		if ( files.length > 0 ) {
+		if ( isFirst && files.length > 0 ) {
 			enrichedPrompt = `${ enrichedPrompt }${ buildAttachedFilesPromptBlock( files ) }`;
+		}
+
+		if ( replier ) {
+			enrichedPrompt += `\n\n<group_chat>\n${
+				bot?.name ?? STUDIO_BOT.name
+			} writes the reply to this. Also in this chat: ${ replier.others
+				.map( ( { id, name } ) => `@[${ name }](bot:${ id })` )
+				.join(
+					', '
+				) }. Writing one of those exactly like that asks them to reply next, so do it only when they should.\n</group_chat>`;
 		}
 
 		// Before the agent changes anything, so restoring it undoes the whole turn. A turn whose
 		// checkpoint fails still runs, noting why.
 		let checkpoint: StudioUserPromptData[ 'checkpoint' ];
 		let checkpointError: string | undefined;
-		if ( siteData && ( await hasAutomaticCheckpoints( siteData ) ) ) {
+		if ( isFirst && siteData && ( await hasAutomaticCheckpoints( siteData ) ) ) {
 			( { checkpoint, error: checkpointError } = await saveTurnCheckpoint(
 				siteData,
 				displayMessage,
@@ -751,34 +918,37 @@ export async function runCommand( options: {
 		// Sole emitter of the chat events: every surface forks this process, and only this layer holds
 		// the provider, model and outcome together. `channel` separates them.
 		const tracksProps = {
-			turn_id: z.string().uuid().safeParse( requestedTurnId ).data ?? crypto.randomUUID(),
+			turn_id:
+				( isFirst && z.string().uuid().safeParse( requestedTurnId ).data ) || crypto.randomUUID(),
 			...getAiTracksIdentity( sessionId ),
-			...( await getAiTurnTracksProps( currentProvider, currentModel ) ),
+			...( await getAiTurnTracksProps( currentProvider, model ) ),
 			thinking: thinking ?? 'default',
 		};
 		const turnStartedAt = Date.now();
-		await recordChatTracksEvent( TRACKS_EVENTS.CODE_MESSAGE_SENT, () => ( {
-			...tracksProps,
-			// Only ever a catalog name.
-			ability_name: resolveSkillFromPrompt( prompt ),
-			has_images: images.length > 0,
-			has_files: files.length > 0,
-		} ) );
+		if ( isFirst ) {
+			await recordChatTracksEvent( TRACKS_EVENTS.CODE_MESSAGE_SENT, () => ( {
+				...tracksProps,
+				// Only ever a catalog name.
+				ability_name: resolveSkillFromPrompt( prompt ),
+				has_images: images.length > 0,
+				has_files: files.length > 0,
+			} ) );
 
-		// Studio marker for the typed prompt; pi appends the real UserMessage.
-		await append( ( s ) =>
-			appendStudioEntry( s, 'studio.user_prompt', {
-				text: displayMessage,
-				source: 'prompt',
-				inputId: tracksProps.turn_id,
-				reply,
-				sitePath: site?.path,
-				attachments: buildChatAttachmentSummaries( images, files ),
-				visualAnnotations,
-				...( checkpoint ? { checkpoint } : {} ),
-				...( checkpointError ? { checkpointError } : {} ),
-			} )
-		);
+			// Studio marker for the typed prompt; pi appends the real UserMessage.
+			await append( ( s ) =>
+				appendStudioEntry( s, 'studio.user_prompt', {
+					text: displayMessage,
+					source: 'prompt',
+					inputId: tracksProps.turn_id,
+					reply,
+					sitePath: site?.path,
+					attachments: buildChatAttachmentSummaries( images, files ),
+					visualAnnotations,
+					...( checkpoint ? { checkpoint } : {} ),
+					...( checkpointError ? { checkpointError } : {} ),
+				} )
+			);
+		}
 
 		const turnState: { status: TurnStatus; errorMessage?: string; failure?: unknown } = {
 			status: 'interrupted',
@@ -793,7 +963,7 @@ export async function runCommand( options: {
 			{ id: string; payload: StudioAiSessionInputPayload; resolve: ( delivered: boolean ) => void }
 		>();
 		const photo =
-			! remoteSite && ! siteAgent
+			isFirst && ! remoteSite && ! siteAgent
 				? await prepareGalleryEdit(
 						host,
 						images,
@@ -822,7 +992,7 @@ export async function runCommand( options: {
 					  }
 					: undefined,
 			prompt: enrichedPrompt,
-			images,
+			images: isFirst ? images : [],
 			ai,
 			thinking,
 			session: sm,
@@ -1276,11 +1446,6 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					hidden: true,
 					description: __( 'SDK session ID to resume (for JSON mode multi-turn)' ),
 				} )
-				.option( 'bot', {
-					type: 'string',
-					hidden: true,
-					description: __( 'The bot of the active site to talk to' ),
-				} )
 				.option( 'permission-response', {
 					type: 'string',
 					hidden: true,
@@ -1302,7 +1467,6 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					resumeSession?: string;
 					permissionResponse?: string;
 					siteName?: string;
-					bot?: string;
 				};
 
 				const adapter: AiOutputAdapter = typedArgv.json ? new JsonAdapter() : new AiChatUI();
@@ -1332,7 +1496,6 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					resumeSessionId: typedArgv.resumeSession,
 					showLegacyCommandNotice: argv._[ 0 ] === 'ai',
 					activeSite,
-					bot: typedArgv.bot,
 				} );
 			} catch ( error ) {
 				if ( error instanceof LoggerError ) {

@@ -126,7 +126,7 @@ import { openMacosTerminal } from '@studio/common/lib/user-settings/open-macos-t
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import { readPreferredTerminal } from '@studio/common/lib/user-settings/user-preferences';
 import { undoSessionImage } from '@studio/common/sites/gallery-edit';
-import { getSiteBotChoices } from '@studio/common/sites/site-bots';
+import { getOrganizationBots as listOrganizationBots } from '@studio/common/sites/organization-bots';
 import { getProcessManagerHome, getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { getSiteEditOptions } from '@studio/common/sites/edit';
@@ -622,12 +622,10 @@ export async function updateSkill(
 		: updateGlobalSkill( id, draft, RESERVED_SKILL_NAMES );
 }
 
-export async function getSiteBots(
-	_event: IpcMainInvokeEvent,
-	siteId: string
-): Promise< { id: string; name: string }[] > {
-	const site = await readSite( siteId );
-	return site ? getSiteBotChoices( executeCliCommand, site ) : [];
+export async function getOrganizationBots(
+	_event: IpcMainInvokeEvent
+): Promise< { id: string; name: string; icon?: string }[] > {
+	return listOrganizationBots( executeCliCommand );
 }
 
 export async function getSiteAgentFiles(

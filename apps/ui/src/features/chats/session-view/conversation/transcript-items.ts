@@ -151,12 +151,33 @@ function isPromptEntry( entry: SessionEntry ): entry is StudioCustomEntry< 'stud
 	);
 }
 
+type MentionedBot = ReturnType< typeof getMentionedBots >[ number ];
+
+/** The local bot answering the latest prompt, when it isn't Studio. */
+export function getAnsweringBot( entries: SessionEntry[] ): MentionedBot | undefined {
+	const prompt = entries.filter( isPromptEntry ).at( -1 );
+	return getMentionedBots( prompt?.data?.text ?? '' )[ 0 ];
+}
+
+/** The first message of each of Studio's replies, in a chat where a bot replied too. */
+export function getStudioReplyKeys( items: TranscriptItem[] ): string[] {
+	const replies = items.flatMap( ( item ) => {
+		const reply = ( item.kind === 'activity' ? item.items : [ item ] ).find(
+			( { kind } ) => kind === 'assistant-text'
+		);
+		return reply?.kind === 'assistant-text' ? [ reply ] : [];
+	} );
+	return replies.some( ( { agent } ) => agent )
+		? replies.filter( ( { agent } ) => ! agent ).map( ( { key } ) => key )
+		: [];
+}
+
 function collectAssistantMessageItems(
 	items: RenderItem[],
 	entry: SessionEntry,
 	entryIndex: number,
 	resultsByToolCallId?: Map< string, NormalizedToolResult >,
-	bot?: { id: string; name: string }
+	bot?: MentionedBot
 ): void {
 	const message = ( entry as { message?: unknown } ).message as PiAssistantMessageLike | undefined;
 	if ( ! message || message.role !== 'assistant' || ! Array.isArray( message.content ) ) {
@@ -231,10 +252,11 @@ export function appendStreamingReply(
 	items: TranscriptItem[],
 	reply: SessionEntry,
 	entryIndex: number,
-	startedAt: number | null
+	startedAt: number | null,
+	bot?: MentionedBot
 ): TranscriptItem[] {
 	const rendered: RenderItem[] = [];
-	collectAssistantMessageItems( rendered, reply, entryIndex );
+	collectAssistantMessageItems( rendered, reply, entryIndex, undefined, bot );
 	const replyItems = rendered.filter( ( item ) => item.kind === 'assistant-text' );
 	for ( let index = items.length - 1; index >= 0; index-- ) {
 		const item = items[ index ];
@@ -340,7 +362,7 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 	const foldedReplies = new Set< SessionEntry >();
 	const branchOrigin = getBranchOrigin( entries );
 	// Who answers the current prompt, when it isn't Studio.
-	let bot: { id: string; name: string } | undefined;
+	let bot: MentionedBot | undefined;
 	for ( let entryIndex = 0; entryIndex < entries.length; entryIndex += 1 ) {
 		const entry = entries[ entryIndex ];
 		if ( entry === branchOrigin && branchOrigin.data?.sessionId && branchOrigin.data.entryId ) {

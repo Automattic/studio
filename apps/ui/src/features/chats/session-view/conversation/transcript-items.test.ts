@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { streamingReplyEntry } from '@/data/agent-runs/streaming-reply';
 import {
 	appendStreamingReply,
+	getAnsweringBot,
 	entriesToRenderItems,
 	entriesToTranscriptItems,
 	getProgressMessage,
@@ -49,9 +50,18 @@ it.each( [ '', 'A partial reply' ] )(
 			message: { role: 'assistant', content: [ { type: 'text', text } ] },
 		} );
 		const run = { running: true, startedAt: 1 };
-		for ( const prefix of [ completed, [ ...completed, promptEntry( 'Next question' ) ] ] ) {
+		for ( const prefix of [
+			completed,
+			[ ...completed, promptEntry( '@[Ledger](bot:ledger) next?' ) ],
+		] ) {
 			const base = entriesToTranscriptItems( prefix, run );
-			const updated = appendStreamingReply( base, reply, prefix.length, run.startedAt );
+			const updated = appendStreamingReply(
+				base,
+				reply,
+				prefix.length,
+				run.startedAt,
+				getAnsweringBot( prefix )
+			);
 			expect( updated ).toEqual( entriesToTranscriptItems( [ ...prefix, reply ], run ) );
 			expect( updated[ 0 ] ).toBe( base[ 0 ] );
 			expect( updated[ 1 ] ).toBe( base[ 1 ] );

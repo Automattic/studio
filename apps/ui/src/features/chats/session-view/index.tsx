@@ -193,7 +193,7 @@ function SessionViewContent( {
 			: undefined;
 	const siteAgent = sessionId
 		? recordedSiteAgent
-		: resolveDraftSiteAgent( ownerSite?.id, agents, draft );
+		: resolveDraftSiteAgent( ownerSite, agents, draft );
 	const { mutate: switchSiteAgent, isPending: switchingSiteAgent } = useMutation( {
 		mutationFn: async ( selection: SiteAgentSelection ) => {
 			if ( ! sessionId ) return;
@@ -897,7 +897,7 @@ function SessionViewContent( {
 						environment={ effectiveEnvironment }
 						siteAgents={ agents }
 						siteAgent={ siteAgent }
-						offerStudioAgent={ ! sessionId || ! siteAgent }
+						offerStudioAgent={ ! ownerSite?.agentsOnly && ( ! sessionId || ! siteAgent ) }
 						onAgentChange={
 							// A chat with a site agent can move to another of the site's agents.
 							sessionId && data && siteAgent

@@ -317,6 +317,9 @@ export interface ProviderSitesInfo< Site extends RemoteSite = RemoteSite > {
 	// Whether the agent works on the account's site directly, which live mode lists. Without it,
 	// live mode leaves the provider out.
 	live?( site: Site ): boolean;
+	// Whether the account can chat with the site's own agents but not change the site, so Studio's
+	// agent can't work there.
+	agentsOnly?( site: Site ): boolean;
 	// What the user does on the provider before the agent can work on one of the sites `live` lists,
 	// which its chats show in place of sending.
 	liveIssue?( site: Site ): { message: string; link: SiteLink } | undefined;

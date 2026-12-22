@@ -4,7 +4,7 @@ import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fa
 import { setComposerText } from '@/test/composer-input';
 import { renderApp } from '@/test/render';
 import { assistantTextEntry, promptEntry, turnClosedEntry } from '@/test/session-entries';
-import type { SessionEntry } from '@/data/core';
+import type { SessionEntry, SyncSite } from '@/data/core';
 import type { SiteAgent } from '@studio/providers';
 
 const siteId = 'wpcom:123';
@@ -44,6 +44,16 @@ it( 'offers no switch in a chat with the site’s only agent', async () => {
 	const picker = await screen.findByRole( 'button', { name: 'Agent' } );
 	await waitFor( () => expect( picker ).toHaveTextContent( 'Editor' ) );
 	expect( await screen.findByText( 'Draft ready.' ) ).toBeVisible();
+	expect( picker ).toBeDisabled();
+} );
+
+it( 'offers only the site’s agent on a live site the user can chat with but not change', async () => {
+	const connector = connectorWithAgents( [ { id: 'editor', name: 'Editor' } ], {
+		syncSupport: 'missing-permissions',
+	} );
+	renderApp( { connector, path: `/sites/${ siteId }/new` } );
+	const picker = await screen.findByRole( 'button', { name: 'Agent' } );
+	expect( picker ).toHaveTextContent( 'Editor' );
 	expect( picker ).toBeDisabled();
 } );
 
@@ -117,7 +127,7 @@ function localConnector( running: boolean, getSiteAgents: () => Promise< SiteAge
 	return createFakeConnector( { user: TEST_USER, sites }, { getSiteAgents } );
 }
 
-function connectorWithAgents( agents: SiteAgent[] ) {
+function connectorWithAgents( agents: SiteAgent[], overrides: Partial< SyncSite > = {} ) {
 	const timestamp = '2026-06-05T12:00:00.000Z';
 	const entries: SessionEntry[] = [
 		{
@@ -155,6 +165,7 @@ function connectorWithAgents( agents: SiteAgent[] ) {
 					syncSupport: 'syncable',
 					hostingFeatures: true,
 					agents,
+					...overrides,
 				},
 			],
 		}

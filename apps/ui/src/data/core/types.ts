@@ -131,6 +131,8 @@ export interface SiteDetails {
 	agents?: SiteAgent[];
 	// What the user does on the provider before the agent can work on this live site.
 	liveIssue?: { message: string; link: SiteLink };
+	// The user can chat with this live site's agents but can't change the site.
+	agentsOnly?: boolean;
 	wpcomDashboardUrl?: string;
 	// The provider's record of this live site, for actions taken on the provider from Studio.
 	liveRemote?: { provider: SitesProviderId; site: AccountSite };

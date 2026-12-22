@@ -276,6 +276,7 @@ export function PendingTurn( {
 export const Conversation = memo( function Conversation( {
 	data,
 	siteAgents,
+	showAvatars,
 	isRunning,
 	startedAt,
 	pendingQuestions,
@@ -299,6 +300,7 @@ export const Conversation = memo( function Conversation( {
 }: {
 	data: LoadedAiSession;
 	siteAgents?: SiteAgent[];
+	showAvatars?: boolean;
 	isRunning: boolean;
 	startedAt: number | null;
 	pendingQuestions: Set< string >;
@@ -443,7 +445,8 @@ export const Conversation = memo( function Conversation( {
 								{ ...joined }
 							/>
 						);
-					case 'assistant-text':
+					case 'assistant-text': {
+						const agent = siteAgents?.find( ( { id } ) => id === item.agent );
 						return (
 							<AssistantText
 								key={ item.key }
@@ -464,15 +467,15 @@ export const Conversation = memo( function Conversation( {
 								onReply={ onReply }
 								text={ item.text }
 								messageText={ item.messageText }
-								agentName={
-									item.agent &&
-									( siteAgents?.find( ( agent ) => agent.id === item.agent )?.name || item.agent )
-								}
+								agentName={ item.agent && ( agent?.name || item.agent ) }
+								agentIcon={ agent?.icon }
+								showAvatar={ showAvatars }
 								copyText={ item.copyText }
 								streaming={ item.streaming }
 								{ ...joined }
 							/>
 						);
+					}
 					case 'tool-use':
 						return (
 							<ToolUseRow
@@ -597,6 +600,7 @@ export const Conversation = memo( function Conversation( {
 			pendingReplies,
 			questionReplies,
 			revealMessage,
+			showAvatars,
 			siteAgents,
 		]
 	);

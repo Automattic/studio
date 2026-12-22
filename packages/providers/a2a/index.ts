@@ -74,6 +74,15 @@ const messageSchema = z.object( {
 	taskId: z.string().optional(),
 	parts,
 } );
+// Agents API's account of who answered, when the site routed the message among its agents.
+const metadataSchema = z
+	.object( {
+		responders: z
+			.array( z.object( { agent_slug: z.string(), reply: z.string().optional() } ) )
+			.optional()
+			.catch( undefined ),
+	} )
+	.nullish();
 const statusSchema = z.object( { state: z.string(), message: messageSchema.optional() } );
 const artifactSchema = z.object( { artifactId: z.string(), parts } );
 const taskSchema = z.object( {
@@ -81,13 +90,19 @@ const taskSchema = z.object( {
 	contextId: z.string().optional(),
 	status: statusSchema,
 	artifacts: z.array( artifactSchema ).optional(),
+	metadata: metadataSchema,
 } );
 // Each event holds one of these.
 const streamResponse = z.object( {
 	task: taskSchema.optional(),
 	message: messageSchema.optional(),
 	statusUpdate: z
-		.object( { taskId: z.string(), contextId: z.string().optional(), status: statusSchema } )
+		.object( {
+			taskId: z.string(),
+			contextId: z.string().optional(),
+			status: statusSchema,
+			metadata: metadataSchema,
+		} )
 		.optional(),
 	artifactUpdate: z
 		.object( {
@@ -235,6 +250,9 @@ type ConnectionOptions = Partial< A2AConversation > & {
 	agentId?: string;
 	model?: string;
 	client?: AgentClient;
+	// The ids of the agents the message mentions, for a site that routes it among them. Without
+	// this, even empty, the chat has one agent and shows only the task's own reply.
+	mentions?: string[];
 	// Called as each turn settles, including one that fails after the server named its context.
 	onConversation?: ( conversation: A2AConversation ) => void;
 } & ( EndpointOptions | { resolve: ( signal?: AbortSignal ) => Promise< EndpointOptions > } );
@@ -304,8 +322,11 @@ export function createA2AConnection( connection: ConnectionOptions ): AiConnecti
 					previous && text.startsWith( previous.text ) ? text.slice( previous.text.length ) : text;
 				stream.push( { type: 'text_delta', contentIndex, delta, partial: output } );
 			};
+			const credit = ( contentIndex: number, agent: string ) => {
+				Object.assign( output.content[ contentIndex ], { agent } );
+			};
 			stream.push( { type: 'start', partial: output } );
-			void runTurn( connection, context, signal, write, endBlock )
+			void runTurn( connection, context, signal, write, endBlock, credit )
 				.then( () => {
 					signal?.throwIfAborted();
 					for ( const index of openBlocks ) endBlock( index );
@@ -350,7 +371,8 @@ async function runTurn(
 	context: TranscriptContext,
 	signal: AbortSignal | undefined,
 	write: ( text: string, index: number ) => void,
-	endBlock: ( index: number ) => void
+	endBlock: ( index: number ) => void,
+	credit: ( index: number, agent: string ) => void
 ) {
 	signal?.throwIfAborted();
 	const endpoint = 'resolve' in connection ? await connection.resolve( signal ) : connection;
@@ -443,9 +465,13 @@ async function runTurn(
 		}
 	};
 
-	const turn: { taskId?: string; contextId?: string; paused?: boolean; events: number } = {
-		events: 0,
-	};
+	const turn: {
+		taskId?: string;
+		contextId?: string;
+		paused?: boolean;
+		events: number;
+		responders?: { agent_slug: string; reply?: string }[];
+	} = { events: 0 };
 	// Shows an event. Returns the task's status once it ends the turn.
 	const receive = ( {
 		task,
@@ -458,6 +484,7 @@ async function runTurn(
 		turn.taskId = task?.id ?? update?.taskId ?? turn.taskId;
 		turn.contextId = ( task ?? update )?.contextId ?? turn.contextId;
 		const current = ( task ?? statusUpdate )?.status;
+		turn.responders = ( task ?? statusUpdate )?.metadata?.responders ?? turn.responders;
 		if (
 			task &&
 			turn.events === 1 &&
@@ -529,9 +556,16 @@ async function runTurn(
 					contextId: connection.contextId,
 					taskId: connection.taskId,
 					parts: messageParts( context ),
-					...( connection.client && {
-						extensions: [ CLIENT_CONTEXT_EXTENSION ],
-						metadata: { [ CLIENT_CONTEXT_EXTENSION ]: { client: connection.client } },
+					...( connection.client && { extensions: [ CLIENT_CONTEXT_EXTENSION ] } ),
+					...( ( connection.client || connection.mentions?.length ) && {
+						metadata: {
+							...( connection.client && {
+								[ CLIENT_CONTEXT_EXTENSION ]: { client: connection.client },
+							} ),
+							...( connection.mentions?.length && {
+								mentions: connection.mentions.map( ( id ) => ( { type: 'agent', id } ) ),
+							} ),
+						},
 					} ),
 				},
 				...( ! streaming && { configuration: { returnImmediately: true } } ),
@@ -556,6 +590,13 @@ async function runTurn(
 			ended ??= await poll( taskId );
 		}
 		finish( ended );
+		// The task carries the first reply; the others come only with who wrote them.
+		( ( connection.mentions && turn.responders ) || [] )
+			.filter( ( { reply } ) => reply )
+			.forEach( ( { agent_slug, reply = '' }, index ) => {
+				if ( index > 0 || ! replies.length ) write( reply, index );
+				credit( index, agent_slug );
+			} );
 	} finally {
 		if ( signal?.aborted && turn.taskId ) {
 			// The agent keeps working when the connection closes, so tell it to stop. Not every server can.

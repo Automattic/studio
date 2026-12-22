@@ -34,6 +34,8 @@ export interface SiteAgentOptions {
 	sessionId: string;
 	model?: string;
 	client?: AgentClient;
+	// The ids of the agents the message mentions.
+	mentions?: string[];
 }
 
 export interface ProviderConfigs {

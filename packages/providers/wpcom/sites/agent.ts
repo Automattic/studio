@@ -7,7 +7,7 @@ import type { AiConnection, SiteAgentOptions } from '../../types';
 
 export function createSiteAgentConnection(
 	{ token, blogId }: { token: string; blogId: number },
-	{ agentId, sessionId, model, client }: SiteAgentOptions
+	{ agentId, sessionId, model, client, mentions }: SiteAgentOptions
 ): AiConnection {
 	if ( ! /^[a-z0-9_-]+$/i.test( agentId ) ) {
 		throw new Error( `Invalid WordPress.com site agent slug: ${ agentId }` );
@@ -22,5 +22,6 @@ export function createSiteAgentConnection(
 		agentId,
 		model,
 		client,
+		mentions,
 	} );
 }

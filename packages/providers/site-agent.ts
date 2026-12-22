@@ -126,7 +126,7 @@ async function createPassword(
 }
 
 export function createSiteAgentConnection(
-	{ agentId, sessionId, model, client }: SiteAgentOptions,
+	{ agentId, sessionId, model, client, mentions }: SiteAgentOptions,
 	getKeychain: () => Promise< SiteAgentKeychain | undefined >,
 	openSite: ( signal?: AbortSignal ) => Promise< SiteAgentAccess >
 ): AiConnection {
@@ -135,6 +135,7 @@ export function createSiteAgentConnection(
 		agentId,
 		model,
 		client,
+		mentions,
 		async resolve( signal ) {
 			const access = await openSite( signal );
 			const { card, keyPrefix, siteId, wpUser, trustedOrigin } = access;

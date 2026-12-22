@@ -194,6 +194,15 @@ function SessionViewContent( {
 	const siteAgent = sessionId
 		? recordedSiteAgent
 		: resolveDraftSiteAgent( ownerSite, agents, draft );
+	const { data: preferences } = useUserPreferences();
+	const multiplayer = !! preferences?.multiplayer;
+	// WordPress.com runs one agent per site, so a chat there switches agents instead.
+	const mentionsAgents =
+		multiplayer &&
+		!! siteAgent &&
+		!! agents &&
+		agents.length > 1 &&
+		! ownerSite?.id.startsWith( 'wpcom:' );
 	const { mutate: switchSiteAgent, isPending: switchingSiteAgent } = useMutation( {
 		mutationFn: async ( selection: SiteAgentSelection ) => {
 			if ( ! sessionId ) return;
@@ -275,7 +284,6 @@ function SessionViewContent( {
 			? draft.model
 			: undefined;
 	const currentModel = draftModel || defaultModel;
-	const { data: preferences } = useUserPreferences();
 	const pinnedThinking = pinnedModelEffort( preferences, sessionProvider, currentModel );
 	const previewRequest = useSyncExternalStore(
 		pendingPreviewChat.subscribe,
@@ -895,12 +903,15 @@ function SessionViewContent( {
 						onAnnotate={ beginAnnotating }
 						annotationDisabled={ ! ownerSite || ! preview }
 						environment={ effectiveEnvironment }
+						bots={ mentionsAgents ? agents : undefined }
 						siteAgents={ agents }
+						showInitials={ multiplayer }
 						siteAgent={ siteAgent }
 						offerStudioAgent={ ! ownerSite?.agentsOnly && ( ! sessionId || ! siteAgent ) }
 						onAgentChange={
-							// A chat with a site agent can move to another of the site's agents.
-							sessionId && data && siteAgent
+							// A chat with a site agent can move to another of the site's agents, unless
+							// messages mention them.
+							sessionId && data && siteAgent && ! mentionsAgents
 								? ( selection ) => {
 										if ( selection && selection.agentId !== siteAgent.agentId ) {
 											switchSiteAgent( selection );
@@ -951,6 +962,7 @@ function SessionViewContent( {
 					<Conversation
 						data={ data }
 						siteAgents={ agents }
+						showAvatars={ multiplayer }
 						isRunning={ isRunning }
 						startedAt={ startedAt }
 						pendingQuestions={ pendingQuestionTexts }

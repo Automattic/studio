@@ -38,8 +38,8 @@ The bots differ in job, tools, model and where they run. To the people using the
 
 - **Bot**: a named participant that can read a conversation and reply. In code and protocols it is an _agent_ (`agent:<slug>`, `agents/*`, A2A). The interface says bot.
 - **Home site**: the WordPress site a bot is registered on. It can be the business's own site, a private site, or Studio's own site.
-- **Organization**: the people, bots, channels and sites that share one home. Someone with one site never sees the word.
-- **Studio's own site**: a WordPress site that WordPress Studio runs out of sight, as the home for bots and context that aren't about one site.
+- **Organization**: the people, bots, channels and sites that share one home. A person can belong to several, and someone with one site never sees the word.
+- **Studio's own site**: a WordPress site that WordPress Studio runs out of sight, as one person's home for bots and context that aren't about one site.
 - **Runtime**: what runs a bot's turn: the site itself, a coding agent on a server, WordPress Studio on a laptop, or a remote service.
 - **Space**: a top-level group of channels.
 - **Channel**: a named place with members, such as `#general`. It can be about one site, or about anything else.
@@ -130,10 +130,11 @@ The message is saved and the turn waits in the queue. The conversation shows tha
 
 ## Bots that aren't about one site
 
-Some work isn't about a single site: an agency's shared bots, a person's own preferences, or a chat before any site exists. WordPress Studio keeps these on **its own site** _(planned)_, a WordPress it runs out of sight.
+Some work isn't about a single site: a person's own preferences, or a chat before any site exists. WordPress Studio keeps these on **its own site** _(planned)_, a WordPress it runs out of sight.
 
 - **It's the same system.** These bots have a home site like any other, so nothing in this document needs a second version for them.
 - **People never have to know it's there.** They see bots and chats, not another site to set up or look after.
+- **It's personal.** Its bots follow one person across every organization they belong to. Bots a team shares live in the organization's home, so they can be reached when one person's computer is off.
 - **Its bots can work on many sites.** A bot here works on each site it has been given access to, and keeps one memory of its own. WordPress Studio's agent becomes the first of these bots.
 - **It doesn't replace a site's own bots.** Each site can keep its own bots, memory and team.
 - **Bots can move.** A bot is defined in files, so one made on a computer can later run on a hosted site.
@@ -333,7 +334,7 @@ The first step needs one change on WordPress.com: its site agent endpoint doesn'
 7. **Does Studio's own site stay on the computer, or can it be hosted?**
    _Recommendation:_ start on the computer. Offer hosting when people want the same bots on their phone and in the browser.
 8. **What is the top level in WordPress Studio?** Either each site holds its channels (site → channel → thread), or a business does, with its sites listed beside its bots and channels (organization → channel → thread).
-   _Recommendation:_ organization → channel → thread, where a channel can belong to a site. Channels about a site are listed under it, and the rest sit beside the sites. Someone with one site shouldn't have to set up or see an organization: they see site → channel → thread. Try it in a design for both an owner with one site and an agency with many before settling it.
+   _Recommendation:_ WordPress Studio → organization → site → channel → thread. WordPress Studio is the person's app and can hold several organizations. The site level is optional, because a channel can belong to the organization itself. Channels about a site are listed under it, and the rest sit beside the sites. Someone with one site shouldn't have to set up or see an organization: they see site → channel → thread. Try it in a design for both an owner with one site and an agency with many before settling it.
 9. **How does a bot get access to another site?**
    _Recommendation:_ an admin of that site grants it, sees it listed there, and can remove it. The bot's own permissions and those of the person asking still both apply.
 10. **What is WordPress Studio's agent in a conversation other people can see?** It should be a bot like the others, in the same channels, but it can reach its owner's files.

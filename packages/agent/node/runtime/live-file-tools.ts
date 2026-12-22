@@ -29,6 +29,22 @@ const GREP_MAX_CHARACTERS = 50 * 1024;
 const serverPath = ( file: string ) =>
 	path.sep === '/' ? file : file.replace( /^[A-Za-z]:(?=\\)/, '' ).replace( /\\/g, '/' );
 
+// When no spelling of a folder's path exists, pi names it by the path it resolved.
+function namingServerPaths( tool: AgentToolAny ): AgentToolAny {
+	return {
+		...tool,
+		execute: async ( ...call ) => {
+			try {
+				return await tool.execute( ...call );
+			} catch ( error ) {
+				const [ , missing ] =
+					/^Path not found: (.*)$/.exec( error instanceof Error ? error.message : '' ) ?? [];
+				throw missing ? new Error( `Path not found: ${ serverPath( missing ) }` ) : error;
+			}
+		},
+	};
+}
+
 function withServerPaths( files: LiveSiteFiles ): LiveSiteFiles {
 	return {
 		read: ( file, write ) => files.read( serverPath( file ), write ),
@@ -118,24 +134,28 @@ export function createLiveFileTools( live: LiveSiteAccess ): Record< string, Age
 				};
 			},
 		},
-		Glob: createFindTool( cwd, {
-			operations: {
-				exists: ( folder ) => mustExist( folder ),
-				glob: ( pattern, folder, options ) => files.glob( pattern, folder, options ),
-			},
-		} ),
-		Ls: createLsTool( cwd, {
-			operations: {
-				exists: ( folder ) => mustExist( folder, true ),
-				stat: async ( file ) => {
-					const type = await files.type( file );
-					if ( ! type ) {
-						throw new Error( `ENOENT: no such file or directory, stat '${ file }'` );
-					}
-					return { isDirectory: () => type === 'directory' };
+		Glob: namingServerPaths(
+			createFindTool( cwd, {
+				operations: {
+					exists: ( folder ) => mustExist( folder ),
+					glob: ( pattern, folder, options ) => files.glob( pattern, folder, options ),
 				},
-				readdir: ( folder ) => files.list( folder ),
-			},
-		} ),
+			} )
+		),
+		Ls: namingServerPaths(
+			createLsTool( cwd, {
+				operations: {
+					exists: ( folder ) => mustExist( folder, true ),
+					stat: async ( file ) => {
+						const type = await files.type( file );
+						if ( ! type ) {
+							throw new Error( `ENOENT: no such file or directory, stat '${ file }'` );
+						}
+						return { isDirectory: () => type === 'directory' };
+					},
+					readdir: ( folder ) => files.list( folder ),
+				},
+			} )
+		),
 	};
 }

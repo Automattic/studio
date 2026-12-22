@@ -142,7 +142,9 @@ This is for reaching a person's own computer from a site's conversation. Nobody 
 
 ### When a bot is offline
 
-The message is saved and the turn waits in the queue. The conversation shows that the bot is offline and the reply is pending _(planned)_. Other bots carry on. Waiting turns expire, so a laptop opened after a week doesn't answer old questions _(planned)_.
+_(Planned.)_ The message is saved and the turn waits in the queue. The conversation shows that the bot is offline and the reply is pending, and other bots carry on. Waiting turns expire after 24 hours, so a laptop opened after a week doesn't answer old questions.
+
+Today, a bot that can't be reached holds up the whole conversation ([agents-api#710](https://github.com/Automattic/agents-api/issues/710)).
 
 ## Studio's own site
 
@@ -452,9 +454,9 @@ Both follow the same rules as any other bot. An external bot becomes a member of
 
 The plumbing is supported, and WordPress Studio has no interface for adding one for now ([#6990](https://github.com/Automattic/studio/issues/6990)). They can join through site configuration.
 
-- WP Coding Agents can register a remote A2A bot as a member. Automated tests cover this, but it hasn't been tried with a real Hermes or OpenClaw.
+- WP Coding Agents can register a remote A2A bot as a member. Real Hermes and OpenClaw agents have shared a conversation with a local bot on a test site, with mentions, names on replies and follow-ups working. They ran on a stand-in model.
 - Hermes and OpenClaw both include an A2A 1.0 server, which is off by default.
-- OpenClaw's doesn't stream replies, so WordPress Studio needs to support agents that don't ([#7024](https://github.com/Automattic/studio/issues/7024)).
+- OpenClaw's doesn't stream replies. WordPress Studio supports agents that don't since [#7033](https://github.com/Automattic/studio/pull/7033), which isn't released yet.
 
 ### On a person's computer
 

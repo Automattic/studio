@@ -51,7 +51,15 @@ it( 'offers only the site’s agent on a live site the user can chat with but no
 	const connector = connectorWithAgents( [ { id: 'editor', name: 'Editor' } ], {
 		syncSupport: 'missing-permissions',
 	} );
-	renderApp( { connector, path: `/sites/${ siteId }/new` } );
+	const path = `/sites/${ siteId }/new`;
+	const view = renderApp( { connector, path } );
+	await waitFor( () => expect( connector.listAccountSites ).toHaveBeenCalled() );
+	await waitFor( () => expect( view.history.location.pathname ).not.toBe( path ) );
+	expect( screen.queryByText( 'Live site' ) ).not.toBeInTheDocument();
+	view.unmount();
+
+	connector.state.preferences.multiplayer = true;
+	renderApp( { connector, path } );
 	const picker = await screen.findByRole( 'button', { name: 'Agent' } );
 	expect( picker ).toHaveTextContent( 'Editor' );
 	expect( picker ).toBeDisabled();
@@ -151,23 +159,26 @@ function connectorWithAgents( agents: SiteAgent[], overrides: Partial< SyncSite 
 			sessions: [ { summary: makeSession( { id: 'chat', ownerSiteId: siteId } ), entries } ],
 		},
 		{
-			listAccountSites: async () => [
-				{
-					id: 123,
-					name: 'Live site',
-					url: 'https://example.test',
-					inSidebar: true,
-					localSiteId: '',
-					isStaging: false,
-					isPressable: false,
-					lastPullTimestamp: null,
-					lastPushTimestamp: null,
-					syncSupport: 'syncable',
-					hostingFeatures: true,
-					agents,
-					...overrides,
-				},
-			],
+			listAccountSites: async ( provider ) =>
+				provider !== 'wpcom'
+					? []
+					: [
+							{
+								id: 123,
+								name: 'Live site',
+								url: 'https://example.test',
+								inSidebar: true,
+								localSiteId: '',
+								isStaging: false,
+								isPressable: false,
+								lastPullTimestamp: null,
+								lastPushTimestamp: null,
+								syncSupport: 'syncable',
+								hostingFeatures: true,
+								agents,
+								...overrides,
+							},
+					  ],
 		}
 	);
 }

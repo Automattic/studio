@@ -2,7 +2,7 @@
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { normalizeContext } from '@earendil-works/pi-ai';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createA2AConnection, readAgentCard, type A2AConversation } from '..';
 import type { AssistantMessage, UserMessage } from '@earendil-works/pi-ai';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -403,26 +403,29 @@ describe( 'createA2AConnection', () => {
 	} );
 } );
 
-it.each( [ 'SubscribeToTask', 'GetTask' ] )( 'aborts an in-flight %s request', async ( method ) => {
-	const controller = new AbortController();
-	const methods: string[] = [];
-	await withServer(
-		async ( request, response ) => {
-			const body = await readBody( request );
-			methods.push( body.method );
-			if ( body.method === method ) controller.abort();
-			else answer( response, body.id, body.method === 'SubscribeToTask' ? refused : turn() );
-		},
-		async ( endpoint ) => {
-			const connection = createA2AConnection( { endpoint, contextId: 'studio-chat-1' } );
-			const stream = connection.stream!( connection.model, normalizeContext( { messages: [] } ), {
-				signal: controller.signal,
-			} );
-			expect( ( await stream.result() ).stopReason ).toBe( 'aborted' );
-		}
-	);
-	expect( methods.at( -1 ) ).toBe( method );
-} );
+it.each( [ 'SubscribeToTask', 'GetTask' ] )(
+	'cancels the task when aborted during %s',
+	async ( method ) => {
+		const controller = new AbortController();
+		const methods: string[] = [];
+		await withServer(
+			async ( request, response ) => {
+				const body = await readBody( request );
+				methods.push( body.method );
+				if ( body.method === method ) controller.abort();
+				else answer( response, body.id, body.method === 'SubscribeToTask' ? refused : turn() );
+			},
+			async ( endpoint ) => {
+				const connection = createA2AConnection( { endpoint, contextId: 'studio-chat-1' } );
+				const stream = connection.stream!( connection.model, normalizeContext( { messages: [] } ), {
+					signal: controller.signal,
+				} );
+				expect( ( await stream.result() ).stopReason ).toBe( 'aborted' );
+				await vi.waitFor( () => expect( methods.slice( -2 ) ).toEqual( [ method, 'CancelTask' ] ) );
+			}
+		);
+	}
+);
 
 it( 'reads discovery and explicit Agent Card URLs with the supplied headers', async () => {
 	const requests: ( string | undefined )[][] = [];

@@ -351,7 +351,7 @@ async function runTurn(
 	const endpoint = 'resolve' in connection ? await connection.resolve( signal ) : connection;
 	let requestAuth = endpoint.headers;
 	let refreshHeaders = endpoint.refreshHeaders;
-	const call = async ( method: string, params: object, accept: string ) => {
+	const call = async ( method: string, params: object, accept: string, callSignal = signal ) => {
 		const body = JSON.stringify( { jsonrpc: '2.0', id: crypto.randomUUID(), method, params } );
 		const send = () => {
 			const headers = requestHeaders( requestAuth, accept );
@@ -364,15 +364,15 @@ async function runTurn(
 				method: 'POST',
 				headers,
 				body,
-				signal,
+				signal: callSignal,
 				redirect: endpoint.redirect,
 			} );
 		};
 		let response = await send();
 		if ( refreshHeaders && response.status === 401 ) {
 			await response.body?.cancel();
-			signal?.throwIfAborted();
-			requestAuth = await refreshHeaders( signal );
+			callSignal?.throwIfAborted();
+			requestAuth = await refreshHeaders( callSignal );
 			refreshHeaders = undefined;
 			response = await send();
 		}
@@ -543,6 +543,13 @@ async function runTurn(
 		}
 		finish( ended );
 	} finally {
+		if ( signal?.aborted && turn.taskId ) {
+			// The agent keeps working when the connection closes, so tell it to stop. Not every server can.
+			const timeout = AbortSignal.timeout( 30_000 );
+			call( 'CancelTask', { id: turn.taskId }, 'application/json', timeout )
+				.then( ( response ) => response.body?.cancel() )
+				.catch( () => undefined );
+		}
 		if ( turn.contextId ) {
 			connection.onConversation?.( {
 				contextId: turn.contextId,

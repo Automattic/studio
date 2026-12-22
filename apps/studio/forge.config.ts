@@ -1,13 +1,15 @@
 import { execFile } from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import { pipeline } from 'stream/promises';
+import zlib from 'zlib';
 import { MakerDeb } from '@electron-forge/maker-deb';
 import { MakerDMG } from '@electron-forge/maker-dmg';
 import { MakerSquirrel } from '@electron-forge/maker-squirrel';
 import { MakerZIP } from '@electron-forge/maker-zip';
 import { AutoUnpackNativesPlugin } from '@electron-forge/plugin-auto-unpack-natives';
-import { exec as pkgExec } from '@yao-pkg/pkg';
 import { globSync } from 'glob';
+import * as tar from 'tar';
 import { PROTOCOL_PREFIX } from '../../packages/common/constants';
 import { RecommendedPHPVersion } from '../../packages/common/types/php-versions';
 import { dmgLayout } from '../../scripts/dmg-layout';
@@ -20,6 +22,20 @@ const bundledPhpBinaryRoot = path.join( __dirname, 'php-bin' );
 // The name users read. productName stays "Studio" because it names the app
 // bundle, executable, DMG and log and data folders that releases rely on.
 const displayName = 'WordPress Studio';
+
+// A brotli-compressed tarball, which the CLI unpacks on first run with what it already ships.
+async function compressPhpPackage( packageDir: string, archivePath: string ) {
+	await pipeline(
+		tar.c( { cwd: packageDir, portable: true }, fs.readdirSync( packageDir ) ),
+		zlib.createBrotliCompress( {
+			params: {
+				[ zlib.constants.BROTLI_PARAM_QUALITY ]: zlib.constants.BROTLI_MAX_QUALITY,
+				[ zlib.constants.BROTLI_PARAM_LGWIN ]: zlib.constants.BROTLI_MAX_WINDOW_BITS,
+			},
+		} ),
+		fs.createWriteStream( archivePath )
+	);
+}
 
 const config: ForgeConfig = {
 	packagerConfig: {
@@ -105,6 +121,8 @@ const config: ForgeConfig = {
 			/^\/.*\.log$/,
 			// Source maps are uploaded to Sentry at build time and not needed at runtime.
 			/\.map$/,
+			// Type declarations only serve type checking.
+			/\.d\.[cm]?ts$/,
 			// Resources copied separately via extraResource
 			/^\/assets/,
 			/^\/bin/,
@@ -356,25 +374,15 @@ const config: ForgeConfig = {
 					STUDIO_PHP_BINARY_DOWNLOAD_REQUIRED: '1',
 				}
 			);
-
-			// Build CLI launcher executable for Windows AppX (Microsoft Store).
-			// AppX packages require AppExecutionAlias with an .exe target — batch files won't work.
-			if ( platform === 'win32' ) {
-				const pkgArch = arch === 'x64' ? 'x64' : 'arm64';
-				const target = `node22-win-${ pkgArch }`;
-				console.log( `Building CLI launcher executable for ${ target }...` );
-				await pkgExec( [
-					'bin/studio-cli-launcher.js',
-					'--target',
-					target,
-					'--output',
-					'bin/studio-cli.exe',
-					'--compress',
-					'GZip',
-					'--no-bytecode',
-					'--public',
-				] );
-			}
+			// The CLI unpacks the package on first run into `<config>/php-bin/<package-id>/`.
+			const [ packageId ] = fs.readdirSync( bundledPhpBinaryRoot );
+			const packageDir = path.join( bundledPhpBinaryRoot, packageId );
+			console.log( `Compressing PHP package ${ packageId } ...` );
+			await compressPhpPackage(
+				packageDir,
+				path.join( bundledPhpBinaryRoot, `${ packageId }.tar.br` )
+			);
+			fs.rmSync( packageDir, { recursive: true, force: true } );
 		},
 	},
 };

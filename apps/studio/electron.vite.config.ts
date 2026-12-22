@@ -55,7 +55,6 @@ export default defineConfig( {
 	},
 	preload: {
 		build: {
-			externalizeDeps: { exclude: [ '@sentry/electron' ] },
 			rolldownOptions: {
 				input: {
 					preload: resolve( __dirname, 'src/preload.ts' ),

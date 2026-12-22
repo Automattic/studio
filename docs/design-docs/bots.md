@@ -23,7 +23,9 @@ A site can have several bots, each with its own job. People and bots share chann
 
 **One site is the simple case, and the default.** The site is the home, and there is nothing else to set up. Nobody sees the word organization.
 
-**Both are the same system.** A home is a WordPress with bots, people, channels and knowledge. An organization is a home with other sites attached to it, so there is no second kind of bot, permission or storage to build.
+**Both are the same system.** A home is a WordPress with bots, people, channels and knowledge. An organization is a home with more attached to it, so there is no second kind of bot, permission or storage to build.
+
+**What's attached doesn't have to be a site.** A sports club may have one site and an Instagram account. The site can be the home for both, and later WordPress Studio can be where the club manages the two together _(planned)_.
 
 A bot is closer to a teammate than to a chat window: it has a role, a place where it works, and a history other people can read.
 

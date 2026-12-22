@@ -358,26 +358,6 @@ describe( 'entriesToTranscriptItems', () => {
 		expect( getProgressMessage( [ ...entries, assistantTextEntry( 'Done.' ) ] ) ).toBeNull();
 	} );
 
-	it( 'reports the file a reply is writing before its tool call is complete', () => {
-		const reply = streamingReplyEntry( {
-			entryId: 'live-reply',
-			timestamp: '2026-06-05T12:00:04.000Z',
-			message: {
-				role: 'assistant',
-				content: [
-					{
-						type: 'toolCall',
-						name: 'Write',
-						arguments: { path: 'theme/style.css', content: 'a\nb' },
-					},
-				],
-			},
-		} );
-		expect( getProgressMessage( [ promptEntry( 'Restyle it' ), reply ] ) ).toBe(
-			'Writing 2 lines to theme/style.css'
-		);
-	} );
-
 	it.each( [ true, false ] )(
 		'keeps answered questions before subsequent activity (running: %s)',
 		( running ) => {

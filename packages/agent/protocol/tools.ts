@@ -554,19 +554,32 @@ export function getToolResultDiff( details: unknown ): string | undefined {
 }
 
 /**
- * What the assistant is writing right now, from a message whose last tool call
- * is still streaming in. Only file tools: their calls carry whole files and can
- * take most of a minute to arrive. The count comes first so that a narrow window
- * cuts the path, not the progress.
+ * The file tool call at the end of a message that is still streaming in. Only
+ * file tools: their calls carry whole files and can take most of a minute to
+ * arrive.
  */
-export function getFileBeingWritten( message: unknown ): string | undefined {
+export function getStreamingFileCall(
+	message: unknown
+): { name: 'Write' | 'Edit'; input: Record< string, unknown > } | undefined {
 	const content = ( message as { content?: unknown } | undefined )?.content;
 	const block = Array.isArray( content ) ? content.at( -1 ) : undefined;
 	if ( block?.type !== 'toolCall' || ( block.name !== 'Write' && block.name !== 'Edit' ) ) {
 		return undefined;
 	}
-	const input = ( block.arguments ?? {} ) as Record< string, unknown >;
-	const file = getToolDetail( block.name, input );
+	return { name: block.name, input: block.arguments ?? {} };
+}
+
+/**
+ * Which file the assistant is writing and how far it has got. The count comes
+ * first so that a narrow terminal cuts the path, not the progress.
+ */
+export function getFileBeingWritten( message: unknown ): string | undefined {
+	const call = getStreamingFileCall( message );
+	if ( ! call ) {
+		return undefined;
+	}
+	const { name, input } = call;
+	const file = getToolDetail( name, input );
 	if ( ! file ) {
 		return undefined;
 	}
@@ -574,7 +587,7 @@ export function getFileBeingWritten( message: unknown ): string | undefined {
 	const lines = [ input.content, ...edits.map( ( edit ) => edit?.newText ) ]
 		.filter( ( text ): text is string => typeof text === 'string' && text !== '' )
 		.reduce( ( total, text ) => total + text.replace( /\n$/, '' ).split( '\n' ).length, 0 );
-	if ( block.name === 'Write' ) {
+	if ( name === 'Write' ) {
 		return lines
 			? sprintf(
 					/* translators: 1: number of lines written so far. 2: file path. */

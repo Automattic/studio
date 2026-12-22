@@ -26,7 +26,7 @@ import {
 	type NormalizedToolResult,
 } from '@studio/agent/protocol/tools';
 import { OPTIMISTIC_QUESTION_ID_PREFIX } from '@/data/agent-runs/store';
-import { getStreamingFile, isStreamingReply } from '@/data/agent-runs/streaming-reply';
+import { isStreamingReply } from '@/data/agent-runs/streaming-reply';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 
@@ -643,10 +643,9 @@ export function entriesToTranscriptItems(
 // The running tool's latest progress, while it is the last thing in the transcript.
 export function getProgressMessage( entries: SessionEntry[] ): string | null {
 	const last = entries[ entries.length - 1 ];
-	if ( ! last ) return null;
-	return isStudioCustomEntryOfType( last, 'studio.tool_progress' )
+	return last && isStudioCustomEntryOfType( last, 'studio.tool_progress' )
 		? ( last as StudioCustomEntry< 'studio.tool_progress' > ).data?.message ?? null
-		: getStreamingFile( last ) ?? null;
+		: null;
 }
 
 export function getSender( item: TranscriptItem | undefined ) {

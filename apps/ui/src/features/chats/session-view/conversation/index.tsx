@@ -23,6 +23,7 @@ import { replaceEqualDeep } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { Fragment, memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getSubmittedInputIds } from '@/data/agent-runs/store';
+import { getWritingLabel } from '@/data/agent-runs/streaming-reply';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { GalleryEditActivity, GalleryEditStatus } from './image-gallery/edit-status';
@@ -397,6 +398,7 @@ export const Conversation = memo( function Conversation( {
 		return new Set( latest.values() );
 	}, [ items, pendingQuestions, questionRequestId, liveQuestions ] );
 	const progressMessage = getProgressMessage( entries );
+	const writingLabel = getWritingLabel( entries );
 	const submittedSteers = pendingSteers?.length ? getSubmittedInputIds( entries ) : undefined;
 
 	const renderItems = useCallback(
@@ -532,6 +534,7 @@ export const Conversation = memo( function Conversation( {
 							revealMessage,
 							waitingOnUser: item.status === 'running' && pendingQuestions.size > 0,
 							progressMessage: item.status === 'running' ? progressMessage : null,
+							writingLabel,
 							renderItems: renderRows,
 							lastMessageKey,
 							itemsClassName: styles.activityItems,
@@ -587,6 +590,7 @@ export const Conversation = memo( function Conversation( {
 			sendingAnswers,
 			pendingQuestions,
 			progressMessage,
+			writingLabel,
 			pendingReplies,
 			questionReplies,
 			revealMessage,

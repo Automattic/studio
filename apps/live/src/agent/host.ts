@@ -1,4 +1,5 @@
 import { wpcomAi, wpcomClient } from '@studio/providers/wpcom/browser';
+import { expectedError } from '../error-reporting';
 import { recordLiveTracksEvent } from '../tracks';
 import type { StudioAgentHost } from '@studio/agent/browser';
 
@@ -37,7 +38,7 @@ export function createLiveAgentHost(
 			request: async ( method, path, query, body ) => {
 				const token = ( await config() )?.token;
 				if ( ! token ) {
-					throw new Error( 'Log in to WordPress.com first.' );
+					throw expectedError( 'Log in to WordPress.com first.' );
 				}
 				const request = wpcomClient( token ).req;
 				const [ , apiNamespace, rest ] = path.match( /^\/?(wp\/v2|wpcom\/v\d)(\/.*)$/ ) ?? [];

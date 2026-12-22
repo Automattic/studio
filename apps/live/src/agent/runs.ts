@@ -14,6 +14,7 @@ import {
 	resolveSessionModelForProvider,
 	resolveSessionThinking,
 } from '@studio/agent/protocol/sessions/model';
+import { captureException } from '@studio/common/lib/error-reporting';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import {
@@ -23,6 +24,7 @@ import {
 import { getProvider, parseRemoteSite, type AiModelId, type ProviderId } from '@studio/providers';
 import { createSiteAgentConnection, wpcomAi } from '@studio/providers/wpcom/browser';
 import { isUnlaunchedPreview } from '../sites';
+import { expectedError } from '../error-reporting';
 import { readAgentSettings } from '../user-settings';
 import { openSite, type WpCliAsset } from '../ssh';
 import { createLiveAgentHost } from './host';
@@ -196,7 +198,7 @@ export class LiveAgentRuns {
 			run.interrupted ||
 			( questionRequestId && run.questionRequestId !== questionRequestId )
 		) {
-			throw new Error( 'This question is no longer pending.' );
+			throw expectedError( 'This question is no longer pending.' );
 		}
 		const complete = collectQuestionAnswers( run, answers );
 		if ( complete ) run.resolveAnswers( complete );
@@ -254,7 +256,7 @@ export class LiveAgentRuns {
 		options: Omit< StudioAiSessionInputPayload, 'prompt' > = {}
 	): Promise< { runId: string } > {
 		if ( [ ...this.runs.values() ].some( ( run ) => run.sessionId === sessionId ) ) {
-			throw new Error( 'This conversation is already running.' );
+			throw expectedError( 'This conversation is already running.' );
 		}
 		const run: Run = {
 			runId: crypto.randomUUID(),
@@ -270,7 +272,7 @@ export class LiveAgentRuns {
 		try {
 			const signIn = this.signIn;
 			if ( ! signIn ) {
-				throw new Error( 'Log in to WordPress.com to use Studio Code.' );
+				throw expectedError( 'Log in to WordPress.com to use Studio Code.' );
 			}
 			await chats.takeLease( sessionId );
 			leased = true;
@@ -396,7 +398,13 @@ export class LiveAgentRuns {
 						return openSite( signIn.token, { id: Number( identifier ), url }, this.wpCli, () => {
 							signingIn = true;
 							connecting( true );
-						} ).finally( () => signingIn && connecting( false ) );
+						} )
+							.catch( ( error ) => {
+								// The tool that opened it hands the model the message, and nobody else.
+								captureException( error );
+								throw error;
+							} )
+							.finally( () => signingIn && connecting( false ) );
 					},
 				},
 			} );
@@ -477,6 +485,7 @@ export class LiveAgentRuns {
 			status = run.interrupted ? 'interrupted' : 'error';
 			errorMessage = error instanceof Error ? error.message : String( error );
 			if ( status === 'error' ) {
+				captureException( error );
 				this.emit( run, { type: 'error', timestamp: nowIso(), message: errorMessage } );
 			}
 		} finally {

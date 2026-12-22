@@ -88,7 +88,7 @@ The bots differ in job, tools, model and where they run. To the people using the
 | Knowledge    | Documents it shares with the other bots there | Home                          |
 | Policies     | When it answers, per channel or thread        | Home                          |
 
-**Each bot has its own model,** stored in WordPress with its other settings. A bot without one uses its home's default. Whether WordPress Studio also lets someone try a different model in a chat is left to experiments; see [Open decisions](#open-decisions).
+**Each bot has its own model,** set in WordPress with its other settings. A bot without one uses its home's default. The message box has no model switcher.
 
 Only identity is required. A bot that runs elsewhere, such as WordPress Studio's, can keep its instructions, memory and tools there.
 
@@ -348,7 +348,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 - **Sidebar:** the organization at the top, then its sites, bots and people. A site is a channel like any other, with its threads under it, and other channels join the list when they're introduced. A local site and its live version keep separate entries, as they do today.
 - **Organization switcher** _(planned)_: appears only for someone who belongs to two or more.
 - **Conversation header:** its members, people and bots, each bot with its policy and whether it is online.
-- **Composer:** `@` mentions a bot for that message. A chat works like a group chat: people and bots are in it, and each bot's policy decides whether it answers. There is no menu for choosing a bot.
+- **Composer:** `@` mentions a bot for that message. A chat works like a group chat: people and bots are in it, and each bot's policy decides whether it answers. There is no menu for choosing a bot or a model.
 - **Messages:** an author's name and avatar whenever a chat has more than one bot or person.
 - **Bots screen** _(planned)_: the organization's bots, with their job, owner, runtime, access and policies, and the **Add bot** action.
 
@@ -451,7 +451,7 @@ Settled on December 22, 2026. Changing one takes a reason, recorded here.
 12. **Claude Code, Codex and other coding agents on a person's computer can join as external bots that person brings.** They follow the same rule as WordPress Studio's agent: they run on their owner's computer and answer only their owner. This is low priority.
 13. **An organization's sites don't have to be WordPress.** Someone who manages the site or account connects it to the organization, and the home decides which bots and people can use that connection.
 14. **Bots hosted elsewhere are supported in the plumbing, not in the interface.** They can join through site configuration, and WordPress Studio has no screen for adding one for now.
-15. **Who answers is set by response policies stored in WordPress.** The message box has no menu for choosing a bot. A mention brings one in.
+15. **Who answers, and on which model, is set in WordPress.** Response policies decide who answers, and each bot's settings decide its model. The message box has no menu for either. A mention brings a bot in.
 16. **Intelligence provides shared knowledge.** It stays its own plugin, installed when a home is set up.
 17. **People can be invited by a link that anyone can use, or by email.** A link gives only "can chat".
 18. **Start with the basics and iterate.** Extra screens, such as one list of everything waiting for approval, wait until people are using the basics.
@@ -460,4 +460,4 @@ Settled on December 22, 2026. Changing one takes a reason, recorded here.
 
 ## Open decisions
 
-1. **Can someone switch a bot's model in a chat?** WordPress stores each bot's default model. Trying the same bot with different models is worth experimenting with in WordPress Studio, and doesn't block other work.
+None right now.

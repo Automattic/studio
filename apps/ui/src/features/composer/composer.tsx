@@ -275,6 +275,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	} );
 	const selectedAgent = siteAgents?.find( ( agent ) => agent.id === siteAgent?.agentId );
 	const siteModels = selectedAgent?.models;
+	const hasOtherAgent =
+		offerStudioAgent || siteAgents?.some( ( agent ) => agent.id !== siteAgent?.agentId );
 	const showAgentPicker = ! isField && ! draftEdit.editing && !! siteAgents?.length;
 	const showModelPicker =
 		! draftEdit.editing && ( siteAgent ? !! siteModels?.length : providers.length > 0 );
@@ -973,7 +975,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								] }
 								value={ siteAgent ? `site:${ siteAgent.agentId }` : '' }
 								onChange={ ( id ) => onAgentChange?.( id ? { agentId: id.slice( 5 ) } : null ) }
-								disabled={ busy || sending || ! onAgentChange }
+								disabled={ busy || sending || ! onAgentChange || ! hasOtherAgent }
 								anchor={ rootNode }
 								open={ agentOpen }
 								onOpenChange={ changePickerOpen( setAgentOpen ) }

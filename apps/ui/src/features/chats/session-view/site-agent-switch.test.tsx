@@ -4,53 +4,15 @@ import { createFakeConnector, makeSession, TEST_USER } from '@/test/fake-connect
 import { renderApp } from '@/test/render';
 import { assistantTextEntry, promptEntry, turnClosedEntry } from '@/test/session-entries';
 import type { SessionEntry } from '@/data/core';
+import type { SiteAgent } from '@studio/providers';
+
+const siteId = 'wpcom:123';
 
 it( 'switches agents in an existing site chat and restores the saved selection on reopen', async () => {
-	const siteId = 'wpcom:123';
-	const timestamp = '2026-06-05T12:00:00.000Z';
-	const entries: SessionEntry[] = [
-		{
-			type: 'custom',
-			id: 'selection',
-			parentId: null,
-			timestamp,
-			customType: 'studio.site_agent',
-			data: { siteId, agentId: 'editor' },
-		},
-		promptEntry( 'Write a draft' ),
-		siteAgentReply( 'Draft ready.', 'editor' ),
-		turnClosedEntry( 'success' ),
-		promptEntry( 'Review the draft' ),
-		siteAgentReply( 'Looks good.', 'retired-agent' ),
-		turnClosedEntry( 'success' ),
-	];
-	const connector = createFakeConnector(
-		{
-			user: TEST_USER,
-			sessions: [ { summary: makeSession( { id: 'chat', ownerSiteId: siteId } ), entries } ],
-		},
-		{
-			listAccountSites: async () => [
-				{
-					id: 123,
-					name: 'Live site',
-					url: 'https://example.test',
-					inSidebar: true,
-					localSiteId: '',
-					isStaging: false,
-					isPressable: false,
-					lastPullTimestamp: null,
-					lastPushTimestamp: null,
-					syncSupport: 'syncable',
-					hostingFeatures: true,
-					agents: [
-						{ id: 'editor', name: 'Editor' },
-						{ id: 'reviewer', name: 'Reviewer' },
-					],
-				},
-			],
-		}
-	);
+	const connector = connectorWithAgents( [
+		{ id: 'editor', name: 'Editor' },
+		{ id: 'reviewer', name: 'Reviewer' },
+	] );
 	const path = '/sessions/chat';
 	const view = renderApp( { connector, path } );
 	const picker = await screen.findByRole( 'button', { name: 'Agent' } );
@@ -73,6 +35,59 @@ it( 'switches agents in an existing site chat and restores the saved selection o
 	expect( screen.getByText( 'Editor' ) ).toBeVisible();
 	expect( screen.getByText( 'retired-agent' ) ).toBeVisible();
 } );
+
+it( 'offers no switch in a chat with the site’s only agent', async () => {
+	const connector = connectorWithAgents( [ { id: 'editor', name: 'Editor' } ] );
+	renderApp( { connector, path: '/sessions/chat' } );
+	const picker = await screen.findByRole( 'button', { name: 'Agent' } );
+	await waitFor( () => expect( picker ).toHaveTextContent( 'Editor' ) );
+	expect( await screen.findByText( 'Draft ready.' ) ).toBeVisible();
+	expect( picker ).toBeDisabled();
+} );
+
+function connectorWithAgents( agents: SiteAgent[] ) {
+	const timestamp = '2026-06-05T12:00:00.000Z';
+	const entries: SessionEntry[] = [
+		{
+			type: 'custom',
+			id: 'selection',
+			parentId: null,
+			timestamp,
+			customType: 'studio.site_agent',
+			data: { siteId, agentId: 'editor' },
+		},
+		promptEntry( 'Write a draft' ),
+		siteAgentReply( 'Draft ready.', 'editor' ),
+		turnClosedEntry( 'success' ),
+		promptEntry( 'Review the draft' ),
+		siteAgentReply( 'Looks good.', 'retired-agent' ),
+		turnClosedEntry( 'success' ),
+	];
+	return createFakeConnector(
+		{
+			user: TEST_USER,
+			sessions: [ { summary: makeSession( { id: 'chat', ownerSiteId: siteId } ), entries } ],
+		},
+		{
+			listAccountSites: async () => [
+				{
+					id: 123,
+					name: 'Live site',
+					url: 'https://example.test',
+					inSidebar: true,
+					localSiteId: '',
+					isStaging: false,
+					isPressable: false,
+					lastPullTimestamp: null,
+					lastPushTimestamp: null,
+					syncSupport: 'syncable',
+					hostingFeatures: true,
+					agents,
+				},
+			],
+		}
+	);
+}
 
 function siteAgentReply( text: string, agent: string ): SessionEntry {
 	const entry = assistantTextEntry( text );

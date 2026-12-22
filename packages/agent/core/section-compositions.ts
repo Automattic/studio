@@ -9,82 +9,82 @@ const GENERAL_COMPOSITIONS: SectionComposition[] = [
 	{
 		name: 'edge index',
 		brief:
-			'Use a strong edge rail as the organizing anchor, with the main content attached to it in uneven groups rather than centered in the page.',
+			'The heading stands alone in a narrow column on the left, about a quarter of the width, level with the first row. The items run beside it as rows across the other three quarters, with a thin rule between them, and nothing sits under the heading.',
 	},
 	{
 		name: 'oversized anchor',
 		brief:
-			'Make one content role dramatically dominant, then arrange secondary details as small satellites that depend on its scale.',
+			'One thing from the content, such as a price, a time, a number, or a short phrase, is set at the display size or larger and takes at least half the width. Everything else is body text in one narrow column beside it.',
 	},
 	{
 		name: 'unequal split',
 		brief:
-			'Divide the section into two intentionally unequal fields, making the smaller field feel compressed and the larger field feel expansive.',
+			'Two panels share the same top and bottom edges, one about 70% of the width and the other 30%. The wide one holds the main item with a large photograph or heading; the narrow one has another palette color behind it and holds the rest in small text.',
 	},
 	{
 		name: 'ledger sheet',
 		brief:
-			'Borrow only the clarity of a simple ledger: quiet separators, readable rows, and a strong reading order without making the content feel like a database record.',
+			"A full-width list without photographs, a thin rule between its rows. In each row the item's name is on the left at the card heading size, its description is in the middle, and its shortest fact, such as a price or a time, is at the right edge, on the same three columns all the way down.",
 	},
 	{
 		name: 'annotated artifact',
 		brief:
-			'Give one artifact-like content object the visual priority, then attach explanatory notes, labels, or supporting details around it.',
+			'One tall photograph stands in the middle, about half the width. The details are short notes on both sides of it, at different heights, each joined to the photograph by a thin horizontal line.',
 	},
 	{
 		name: 'stepped cascade',
 		brief:
-			'Arrange repeated items as a descending or ascending cascade, using offsets and changing density to make progress feel physical.',
+			'The items form a staircase: each one starts further right and lower than the one before, by about a third of its own size, so their top left corners draw a diagonal across the whole section.',
 	},
 	{
 		name: 'stratified bands',
 		brief:
-			'Separate content roles into horizontal strata with distinct density, so each band performs a different job in the scan.',
+			'Three full-width strips of clearly different heights touch each other: a thin one with the heading, a tall one that is only a photograph, and a medium one with the details side by side.',
 	},
 	{
 		name: 'central spine',
 		brief:
-			'Use a single internal spine as the organizing force, with content modules crossing, hugging, or interrupting it in varied ways.',
+			'A vertical line runs down the middle of the section from top to bottom. The items take turns on either side of it, each one lower than the last, with the space across the line left empty.',
 	},
 	{
 		name: 'modular mosaic',
 		brief:
-			'Build an irregular mosaic where repeated items do not share equal visual weight; at least one module should break the rhythm.',
+			'Tiles fill one rectangle without gaps, and one tile is twice as wide and twice as tall as the others. Photographs fill their tiles to the edges, and text tiles have a palette color behind them.',
 	},
 	{
 		name: 'corner engine',
 		brief:
-			'Concentrate the decisive interaction or summary in one corner, letting the rest of the section create directional tension toward it.',
+			'One photograph or one field of color fills the whole section. A single solid panel sits in its bottom right corner, about a third of the width, and holds all the text and the link.',
 	},
 	{
 		name: 'open field',
 		brief:
-			'Let negative space do real compositional work, with a small amount of content placed deliberately instead of filling the available grid.',
+			'One sentence from the content, at the statement size, sits low on the left of a tall, single-color field, with its details in small text right under it. The upper half and the right half of the field stay empty.',
 	},
 	{
 		name: 'comparison runway',
 		brief:
-			'Create a long scanning path for comparison, where labels, details, and repeated entries line up across a clear axis.',
+			'The items stand side by side as the columns of one full-width table, each with its name at the top. The facts they share are the rows, so the same fact lines up across every item.',
 	},
 	{
 		name: 'nested clusters',
 		brief:
-			'Group related details into compact clusters, then make the distance and alignment between clusters carry the hierarchy.',
+			'The content is two or three tight groups set far apart. The first is large, at the top left; the others are small, at the bottom right. Lines inside a group nearly touch, and at least a quarter of the width is empty between groups.',
 	},
 	{
 		name: 'document fragment',
 		brief:
-			'Borrow the light structure of a familiar document fragment: a clear header, a useful body, a few supporting notes, and a decisive footer action.',
+			'One sheet of paper, like a menu card or a ticket, stands in the middle of a contrasting ground, about half the width. On it are the heading, a rule, the content as short centered lines, another rule, and the link.',
 	},
 	{
 		name: 'scale ladder',
 		brief:
-			'Use a visible ladder of scale from tiny metadata through medium explanation to one large structural statement.',
+			'The items are lines of text that shrink down the section on one left edge: the first at the display size across the full width, the second about half as large, and the rest at body size.',
 	},
 	{
 		name: 'offset panels',
 		brief:
-			'Compose the section from panels that intentionally misalign, overlap in reading order, or create a staggered visual cadence.',
+			"A solid panel of text overlaps a large photograph: it covers about a fifth of the photograph's width and hangs below its bottom edge, so the two never share an edge.",
 	},
 ];
 
@@ -95,52 +95,52 @@ const COMPOSITIONS_BY_KIND = {
 		{
 			name: 'short form anchor',
 			brief:
-				'Let a compact form anchor the section, with only a small amount of supporting context around the controls.',
+				'The form is one narrow panel, no wider than 480px, in the middle of a contrasting ground, with its heading inside. One line of context sits under the button, and nothing stands beside the panel.',
 		},
 		{
 			name: 'contact with context',
 			brief:
-				'Pair a short input path with practical contact context such as email, hours, location, response time, or a direct alternative.',
+				'The form takes about 60% of the width on the left. On the right, the phone number or email is at the statement size, with the hours and the address in small text under it.',
 		},
 	],
 	interactive: [
 		{
 			name: 'control surface',
 			brief:
-				'Treat controls, toggles, or navigation affordances as the organizing surface, with content changing around their placement.',
+				'The tabs or toggles are one full-width row of labels at the section heading size. They touch a single panel below them that fills the width and changes with the choice, and the section holds nothing else.',
 		},
 		{
 			name: 'progressive reveal',
 			brief:
-				'Make the composition imply layered disclosure: one active surface, one preview surface, and one supporting context area.',
+				'One item is open and takes about two thirds of the width, with its photograph and full text. The others stand beside it as narrow closed strips that show only their names.',
 		},
 	],
 	calculator: [
 		{
 			name: 'calculation workspace',
 			brief:
-				'Compose inputs, assumptions, and output as a workspace where the result has a different visual weight than the setup.',
+				'The inputs are stacked in a narrow column on the left. The result fills the other two thirds on a palette color, its number at the display size and the assumptions in small text under it.',
 		},
 	],
 	commerce: [
 		{
 			name: 'selection shelf',
 			brief:
-				'Make the section feel like a selection surface where repeated purchase choices, constraints, and decisive actions are easy to compare.',
+				'The products stand in one row on a single full-width line, like objects on a shelf, without cards around them. Their names, prices, and buttons line up in columns under the line.',
 		},
 	],
 	embed: [
 		{
 			name: 'embedded focal object',
 			brief:
-				'Treat the embedded object as the anchor, with surrounding context arranged to frame, explain, or route from that object.',
+				'The map or video fills the section from edge to edge. One small solid panel lies over a corner of it with the heading, the address or caption, and the link.',
 		},
 	],
 	footer: [
 		{
 			name: 'chrome band',
 			brief:
-				'Compress the section into a purposeful band where alignment, grouping, and density do more work than vertical space.',
+				'One low row, about 120px tall: the name on the left, the contact details in the middle, and the links on the right, all on the same baseline.',
 		},
 	],
 } satisfies Record< string, SectionComposition[] >;
@@ -149,7 +149,7 @@ export type SectionKind = keyof typeof COMPOSITIONS_BY_KIND;
 export const SECTION_KINDS = Object.keys( COMPOSITIONS_BY_KIND ) as SectionKind[];
 
 export const COMPOSITION_RULES =
-	'Make each composition obvious at a glance: someone looking at the page zoomed out should be able to point to it. It arranges the content listed for the section; do not add fields, metadata, steps, filters, or workflow concepts to satisfy it. The plain sections stay quiet and simple, so the composed ones stand out.';
+	'Make each composition obvious at a glance: someone looking at the page zoomed out should be able to point to it. It arranges the content listed for the section; do not add fields, metadata, steps, filters, or workflow concepts to satisfy it. On a phone, stack it in reading order and keep its differences in size. The plain sections stay quiet and simple, so the composed ones stand out.';
 
 const MAX_COMPOSED_SECTIONS = 3;
 

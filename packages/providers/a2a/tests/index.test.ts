@@ -646,3 +646,51 @@ it.each( [
 		}
 	);
 } );
+
+it( 'sends mentions and credits each reply to the agent that wrote it', async () => {
+	let metadata: unknown;
+	const responders = [
+		{ agent_slug: 'ledger', status: 'completed', reply: 'Blue Heron.' },
+		{ agent_slug: 'quiet', status: 'completed', reply: '' },
+		{ agent_slug: 'editor', status: 'completed', reply: 'Reminder drafted.' },
+	];
+	const completed = update( 'COMPLETED' ).result.statusUpdate;
+	await withServer(
+		async ( request, response ) => {
+			const { id, params } = await readBody( request );
+			metadata ??= params.message.metadata;
+			answer(
+				response,
+				id,
+				turn( chunk( 'Blue Heron.', false, true ), {
+					result: { statusUpdate: { ...completed, metadata: { responders } } },
+				} )
+			);
+		},
+		async ( endpoint ) => {
+			const connection = createA2AConnection( {
+				endpoint,
+				agentId: 'ledger',
+				mentions: [ 'ledger', 'editor' ],
+			} );
+			const stream = connection.stream!( connection.model, normalizeContext( { messages: [] } ) );
+			expect( ( await stream.result() ).content ).toEqual( [
+				{ type: 'text', text: 'Blue Heron.', agent: 'ledger' },
+				{ type: 'text', text: 'Reminder drafted.', agent: 'editor' },
+			] );
+
+			// A chat that can't mention agents shows only the task's own reply.
+			const single = createA2AConnection( { endpoint, agentId: 'ledger' } );
+			const reply = single.stream!( single.model, normalizeContext( { messages: [] } ) );
+			expect( ( await reply.result() ).content ).toEqual( [
+				{ type: 'text', text: 'Blue Heron.' },
+			] );
+		}
+	);
+	expect( metadata ).toEqual( {
+		mentions: [
+			{ type: 'agent', id: 'ledger' },
+			{ type: 'agent', id: 'editor' },
+		],
+	} );
+} );

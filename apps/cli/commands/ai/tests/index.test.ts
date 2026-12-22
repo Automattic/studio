@@ -430,9 +430,36 @@ describe( 'AI runCommand — active site banner running state', () => {
 		{ agentId: 'site-agent', model: undefined, expectedAgent: 'site-agent', client: 'studio' },
 		{ agentId: 'editor', model: 'fast', expectedAgent: 'editor', client: undefined },
 		{ agentId: undefined, model: undefined, expectedAgent: 'site-agent', client: 'other' },
+		// The site routes mentions, without the model chosen for the chat's own agent.
+		{
+			agentId: 'editor',
+			model: 'fast',
+			expectedAgent: 'editor',
+			client: undefined,
+			message: '@[Ledger](bot:ledger) and @[Editor](bot:editor), hello',
+			mentions: [ 'ledger', 'editor' ],
+		},
+		// Without multiplayer, a mention changes nothing.
+		{
+			agentId: 'editor',
+			model: 'fast',
+			expectedAgent: 'editor',
+			client: undefined,
+			message: '@[Ledger](bot:ledger), hello',
+			multiplayer: '',
+		},
 	] )(
-		'uses the recorded site agent $agentId with model $model for client $client',
-		async ( { agentId, model, expectedAgent, client } ) => {
+		'sends "$message" to $expectedAgent when the chat has agent $agentId, model $model and client $client',
+		async ( {
+			agentId,
+			model,
+			expectedAgent,
+			client,
+			message = 'hello',
+			multiplayer = '1',
+			mentions = multiplayer ? ( [] as string[] ) : undefined,
+		} ) => {
+			vi.stubEnv( 'STUDIO_MULTIPLAYER', multiplayer );
 			const sites = getProviderServices( 'wpcom' ).sites!;
 			const connection = { piProvider: 'site-agent-test', model: {} } as ReturnType<
 				NonNullable< typeof sites.agent >
@@ -453,7 +480,7 @@ describe( 'AI runCommand — active site banner running state', () => {
 			try {
 				await runCommand( {
 					adapter: new JsonAdapter(),
-					initialMessage: 'hello',
+					initialMessage: message,
 					resumeSession: {
 						summary: { id: 'session-id', filePath: '/sessions/session-id.jsonl' },
 						entries: [],
@@ -470,12 +497,14 @@ describe( 'AI runCommand — active site banner running state', () => {
 				expect( agent ).toHaveBeenCalledExactlyOnceWith( { token: 'inline-token' }, '123', {
 					agentId: expectedAgent,
 					sessionId: 'session-id',
-					model,
+					model: mentions?.length ? undefined : model,
+					mentions,
 					client: client === 'studio' ? APP_CLIENT : CLI_CLIENT,
 				} );
 				expect( resolveAiConnection ).not.toHaveBeenCalled();
 			} finally {
 				agent.mockRestore();
+				vi.unstubAllEnvs();
 			}
 		}
 	);

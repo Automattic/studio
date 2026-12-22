@@ -6,6 +6,7 @@ import {
 	getMessagePreview,
 	type ReplyReference,
 } from '@studio/agent/protocol/reply-reference';
+import { botMentionPattern, getMentionedBots } from '@studio/agent/protocol/bot-mention';
 import {
 	closeSharedBrowser,
 	createAgent,
@@ -51,6 +52,7 @@ import {
 	readSelectedAiProvider,
 } from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
+import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import {
 	canUsePaidAiModels,
@@ -672,11 +674,17 @@ export async function runCommand( options: {
 		const siteData = await refreshActiveSite( site );
 		const siteId = remoteSite ?? site?.id;
 		const siteAgent = siteId ? getSessionSiteAgent( sm.getEntries(), siteId ) : undefined;
+		const mentions = isMultiplayerEnabled()
+			? getMentionedBots( prompt ).map( ( { id } ) => id )
+			: undefined;
+		// The site decides which of its agents answer, from the mentions and its response policies.
 		const siteAgentOptions = siteAgent && {
 			agentId: siteAgent.agentId,
 			sessionId,
-			model: siteAgent.model,
+			// The model was picked for the chat's own agent.
+			model: mentions?.some( ( id ) => id !== siteAgent.agentId ) ? undefined : siteAgent.model,
 			client,
+			mentions,
 		};
 		const ai = ! siteAgentOptions
 			? await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } )
@@ -689,7 +697,10 @@ export async function runCommand( options: {
 		// The active site rides to the runtime, which states it in the system
 		// prompt. Remote (WordPress.com) sites only have a URL and site ID; local
 		// sites have a filesystem path and running state.
-		let enrichedPrompt = formatReplyPrompt( prompt, reply );
+		let enrichedPrompt = formatReplyPrompt(
+			siteAgent ? prompt.replace( botMentionPattern, '@$1' ) : prompt,
+			reply
+		);
 
 		// Non-image files ride as absolute-path references the agent reads with
 		// its file tools (images travel separately as multimodal content blocks).

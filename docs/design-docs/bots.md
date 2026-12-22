@@ -273,9 +273,10 @@ Adding a person should take one step, and leave them ready to talk to the bots. 
 - A link gives only "can chat". Anything more takes an email invite.
 - Both can create a new account. Someone who joins by link confirms their email address first, and an address that already has an account has to log in.
 - Removing someone from the site ends their access to its channels and bots.
+- Someone who joined by link and was removed can't use that link again. They could still join with a different email address, so when an owner removes a person, WordPress Studio offers to cancel the link too.
 - A teammate needs no AI account. The organization pays for its bots' turns; see [decision 6](#decisions).
 
-**Today:** Agents API has invites by link or email ([#679](https://github.com/Automattic/agents-api/issues/679)). Accepting one creates the account if it's needed, with the subscriber role by default, joins the channel and gives access to the named bots. Someone removed from a site loses its channels, including on multisite; ending their access to its bots is still being checked. Today a link works once, and only for someone who can already log in, so links that anyone can use are planned. So is opening an invite straight in the mobile app.
+**Today:** Agents API has invites by link or email ([#679](https://github.com/Automattic/agents-api/issues/679)). Accepting one creates the account if it's needed, with the subscriber role by default, joins the channel and gives access to the named bots. Someone removed from a site loses its channels, including on multisite; ending their access to its bots is still being checked. Today a link works once, and only for someone who can already log in, so links that anyone can use are planned ([#697](https://github.com/Automattic/agents-api/issues/697)). So is opening an invite straight in the mobile app.
 
 WordPress Studio's invite link is a referral for new users, not a way to join a site. The mobile app ([#6731](https://github.com/Automattic/studio/pull/6731), draft) already chats with a site's bots on WordPress.com and self-hosted sites.
 

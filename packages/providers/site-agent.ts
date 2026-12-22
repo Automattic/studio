@@ -138,16 +138,17 @@ export function createSiteAgentConnection(
 		async resolve( signal ) {
 			const access = await openSite( signal );
 			const { card, keyPrefix, siteId, wpUser, trustedOrigin } = access;
-			const { url } = await readAgentCard( card, { signal, redirect: 'error' } ).catch(
-				( error: unknown ) => {
-					throw error instanceof UnsupportedAgentError
-						? new RemoteSiteError(
-								__( 'Update the site’s Agents API to use A2A 1.0.' ),
-								'site_agent_version'
-						  )
-						: error;
-				}
-			);
+			const { url, capabilities } = await readAgentCard( card, {
+				signal,
+				redirect: 'error',
+			} ).catch( ( error: unknown ) => {
+				throw error instanceof UnsupportedAgentError
+					? new RemoteSiteError(
+							__( 'Update the site’s Agents API to use A2A 1.0.' ),
+							'site_agent_version'
+					  )
+					: error;
+			} );
 			const endpoint = new URL( url );
 			if (
 				endpoint.origin !== new URL( card ).origin ||
@@ -191,6 +192,7 @@ export function createSiteAgentConnection(
 				headers: reusable ? headers( reusable ) : await refreshHeaders( signal ),
 				refreshHeaders,
 				redirect: 'error',
+				streaming: capabilities.streaming ?? false,
 			};
 		},
 	} );

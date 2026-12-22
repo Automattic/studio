@@ -986,6 +986,8 @@ export interface UserPreferences {
 	batchAnnotations?: boolean;
 	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup.
 	reprintPull?: boolean;
+	// Multiplayer mode, in development. Set by the host's environment, not by the user.
+	multiplayer?: boolean;
 	// Studio Code acts without asking, unless an action could do grave harm
 	// beyond a site. Absent when the server predates Auto.
 	agentAutoMode?: boolean;
@@ -1012,6 +1014,7 @@ export type WritableUserPreferences = Omit<
 	UserPreferences,
 	| 'locale'
 	| 'studioCliExternallyManaged'
+	| 'multiplayer'
 	| 'sidebarSections'
 	| 'sidebarSiteNames'
 	| 'pinnedModelEfforts'

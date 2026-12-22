@@ -18,6 +18,7 @@ it( 'mentions a local site’s bot and credits its replies to it', async () => {
 	const connector = createFakeConnector(
 		{
 			user: TEST_USER,
+			preferences: { multiplayer: true },
 			sites: [ makeSite( { id: 'local', name: 'Shop' } ) ],
 			sessions: [
 				{
@@ -130,4 +131,5 @@ it( 'switches a live site’s agent with the menu while multiplayer is off', asy
 	expect( screen.queryByRole( 'option', { name: /Editor/ } ) ).not.toBeInTheDocument();
 	// Replies already in the chat still say who wrote them.
 	expect( screen.getByText( 'Editor' ) ).toBeVisible();
+	expect( screen.getByText( 'Editor' ).childElementCount ).toBe( 0 );
 } );

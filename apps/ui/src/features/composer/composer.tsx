@@ -148,6 +148,8 @@ interface ComposerProps {
 	// The bots a message can mention.
 	bots?: SiteAgent[];
 	siteAgents?: SiteAgent[];
+	// Whether an agent without an avatar shows its initial.
+	showInitials?: boolean;
 	siteAgent?: SiteAgentSelection;
 	// Whether Studio's own agent is one of the choices.
 	offerStudioAgent?: boolean;
@@ -211,6 +213,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		environment = 'local',
 		bots,
 		siteAgents,
+		showInitials = false,
 		offerStudioAgent = true,
 		siteAgent,
 		onAgentChange,
@@ -975,7 +978,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 									...( siteAgents ?? [] ).map( ( { id, name, icon } ) => ( {
 										id: `site:${ id }`,
 										name,
-										icon: <AgentAvatar name={ name } icon={ icon } />,
+										icon: ( icon || showInitials ) && <AgentAvatar name={ name } icon={ icon } />,
 									} ) ),
 								] }
 								value={ siteAgent ? `site:${ siteAgent.agentId }` : '' }

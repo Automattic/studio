@@ -285,6 +285,7 @@ export function PendingTurn( {
 export const Conversation = memo( function Conversation( {
 	data,
 	siteAgents,
+	showAvatars,
 	isRunning,
 	startedAt,
 	pendingQuestions,
@@ -308,6 +309,7 @@ export const Conversation = memo( function Conversation( {
 }: {
 	data: LoadedAiSession;
 	siteAgents?: SiteAgent[];
+	showAvatars?: boolean;
 	isRunning: boolean;
 	startedAt: number | null;
 	pendingQuestions: Set< string >;
@@ -476,6 +478,7 @@ export const Conversation = memo( function Conversation( {
 								messageText={ item.messageText }
 								agentName={ item.agent && ( agent?.name || item.agentName || item.agent ) }
 								agentIcon={ agent?.icon }
+								showAvatar={ showAvatars }
 								byStudio={ studioReplyKeys.includes( item.key ) }
 								copyText={ item.copyText }
 								streaming={ item.streaming }
@@ -607,6 +610,7 @@ export const Conversation = memo( function Conversation( {
 			pendingReplies,
 			questionReplies,
 			revealMessage,
+			showAvatars,
 			siteAgents,
 			studioReplyKeys,
 		]

@@ -279,6 +279,7 @@ export const AssistantText = memo( function AssistantText( {
 	messageText,
 	agentName,
 	agentIcon,
+	showAvatar,
 	byStudio,
 	copyText,
 	streaming,
@@ -292,6 +293,7 @@ export const AssistantText = memo( function AssistantText( {
 	messageText: string;
 	agentName?: string;
 	agentIcon?: string;
+	showAvatar?: boolean;
 	byStudio?: boolean;
 	copyText?: string;
 	streaming?: boolean;
@@ -310,7 +312,7 @@ export const AssistantText = memo( function AssistantText( {
 			<div className={ styles.assistantText } { ...joinedAttributes( joined ) }>
 				{ agentName && (
 					<div className={ styles.agentName }>
-						<AgentAvatar name={ agentName } icon={ agentIcon } />
+						{ showAvatar && <AgentAvatar name={ agentName } icon={ agentIcon } /> }
 						{ agentName }
 					</div>
 				) }

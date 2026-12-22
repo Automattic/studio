@@ -249,6 +249,10 @@ export interface Connector {
 	): Promise< void >;
 	logout(): Promise< void >;
 	onAuthStateChanged( listener: () => void ): () => void;
+	// What the host's own service keeps for the signed-in user (Studio Cloud's chats, settings and
+	// images): saving a file of all of it, and its deletion, along with this browser's copy.
+	exportAccountData?(): Promise< void >;
+	deleteAccountData?(): Promise< void >;
 
 	// Onboarding — whether the user has been through (or skipped) the
 	// first-run welcome screen.

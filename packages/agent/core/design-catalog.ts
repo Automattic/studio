@@ -8,6 +8,7 @@ export interface DesignEntry {
 	description: string;
 	details: string;
 	ground?: 'light' | 'dark';
+	compositions?: string;
 }
 
 // One markdown file per entry: `title` and `description` in the frontmatter
@@ -35,7 +36,7 @@ const cachedCatalogs = new Map< DesignCatalogKind, DesignEntry[] >();
 function parseDesignEntry( contents: string ): DesignEntry | null {
 	const match = contents.match( /^---\n([\s\S]*?)\n---\n([\s\S]*)$/ );
 	if ( ! match ) return null;
-	const { title, description, ground } = parse( match[ 1 ] ) ?? {};
+	const { title, description, ground, compositions } = parse( match[ 1 ] ) ?? {};
 	const details = match[ 2 ].trim();
 	if ( ! title || ! description || ! details ) return null;
 	return {
@@ -43,6 +44,7 @@ function parseDesignEntry( contents: string ): DesignEntry | null {
 		description: String( description ),
 		details,
 		...( ground === 'light' || ground === 'dark' ? { ground } : {} ),
+		...( compositions ? { compositions: String( compositions ) } : {} ),
 	};
 }
 
@@ -56,7 +58,7 @@ export function loadDesignCatalog( kind: DesignCatalogKind ): DesignEntry[] {
 	return entries;
 }
 
-function shuffle< T >( items: T[], random: () => number ): T[] {
+export function shuffle< T >( items: T[], random: () => number ): T[] {
 	const result = [ ...items ];
 	for ( let i = result.length - 1; i > 0; i-- ) {
 		const j = Math.floor( random() * ( i + 1 ) );

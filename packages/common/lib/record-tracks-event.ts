@@ -15,6 +15,8 @@ export const TRACKS_EVENTS = {
 	SITE_START: 'studio_site_start',
 	SITE_CREATE: 'studio_site_created',
 	SITE_CREATE_FAILED: 'studio_site_create_failed',
+	// An existing site of a hosting account added to the sidebar.
+	REMOTE_SITE_ADDED: 'studio_remote_site_added',
 	BLUEPRINT_VIEWED: 'studio_blueprint_viewed',
 	BLUEPRINT_USE_CASE_FILTER_CHANGED: 'studio_blueprint_use_case_filter_changed',
 	BLUEPRINT_PREVIEW_IN_BROWSER: 'studio_blueprint_preview_in_browser',
@@ -109,9 +111,15 @@ export interface TracksIdentity {
 export type TracksProps = Record< string, string | number | boolean | undefined >;
 
 // Which application an event came from: the Electron app, the browser UI served by `studio ui`, a
-// bare terminal invocation, or an agent app running `studio mcp`. Orthogonal to `ui_version`,
-// which is the renderer chrome. See `docs/design-docs/analytics-tracks.md`.
-const TRACKS_CHANNELS = [ 'studio-ui', 'studio-cli', 'studio-browser', 'studio-mcp' ] as const;
+// bare terminal invocation, an agent app running `studio mcp`, or Studio Cloud. Orthogonal to
+// `ui_version`, which is the renderer chrome. See `docs/design-docs/analytics-tracks.md`.
+const TRACKS_CHANNELS = [
+	'studio-ui',
+	'studio-cli',
+	'studio-browser',
+	'studio-mcp',
+	'studio-cloud',
+] as const;
 export type TracksChannel = ( typeof TRACKS_CHANNELS )[ number ];
 export type TracksUiVersion = 'v1' | 'v2';
 

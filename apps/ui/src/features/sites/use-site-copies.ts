@@ -1,4 +1,5 @@
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { formatRemoteSite, type SitesProviderId } from '@studio/providers';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
@@ -62,6 +63,7 @@ export function useOpenHostedSite() {
 		try {
 			if ( options?.save || remote.inSidebar === false ) {
 				await connector.addRemoteSite( provider, remote );
+				void connector.trackEvent( TRACKS_EVENTS.REMOTE_SITE_ADDED, { provider } );
 				await options?.place?.( id );
 				await updateSidebarSite( queryClient, provider, remote.id, true );
 			}

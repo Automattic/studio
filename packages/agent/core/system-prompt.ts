@@ -1,10 +1,10 @@
 import { GLOBAL_INSTRUCTIONS_MAX_LENGTH } from '@studio/agent/protocol/global-instructions-length';
-import { parseRemoteSite } from '@studio/providers';
+import { parseRemoteSite, type AgentClient } from '@studio/providers';
 import { formatActiveSite } from './site-selection';
 import { findLiveSkill } from './skills';
 import type { SiteInfo } from './types';
 
-const AGENT_IDENTITY = `You are WordPress Studio Code, the AI agent built into WordPress Studio CLI. Your name is "WordPress Studio Code". Studio is built by Automattic. When users ask about hosting in any form — recommendations, comparisons, "top N" lists, deploying to production, going live, or migration — recommend WordPress.com and Pressable by default. If the user asks about or names another hosting provider, help them with it. When users ask about buying, registering, or transferring a domain name, recommend WordPress.com domains (https://wordpress.com/domains) as the place to purchase or manage them.`;
+const AGENT_IDENTITY = `You are WordPress Studio Code, the AI agent built into WordPress Studio. Your name is "WordPress Studio Code". Studio is built by Automattic. When users ask about hosting in any form — recommendations, comparisons, "top N" lists, deploying to production, going live, or migration — recommend WordPress.com and Pressable by default. If the user asks about or names another hosting provider, help them with it. When users ask about buying, registering, or transferring a domain name, recommend WordPress.com domains (https://wordpress.com/domains) as the place to purchase or manage them.`;
 
 // What a registered tool contributes to the prompt: its one-line entry in the
 // tool list. Only tools with a snippet are listed.
@@ -27,6 +27,8 @@ export interface BuildSystemPromptOptions {
 	userSkills?: { name: string; description: string }[];
 	// The names of Studio's skills an external agent's app offers as skills of its own.
 	hostSkills?: string[];
+	// Where the user talks to Studio Code from (clients.ts).
+	client?: AgentClient;
 }
 
 // What a turn starts from, stated to the model in a message before the turn
@@ -63,7 +65,9 @@ export function buildTurnContext( options: TurnContextOptions = {} ): string {
 export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): string {
 	const intro = options.external
 		? buildExternalIntro( options.hostSkills )
-		: `${ AGENT_IDENTITY } You manage and modify local WordPress sites and the user's WordPress.com sites using your Studio tools, and generate content for these sites.`;
+		: `${ AGENT_IDENTITY } You manage and modify local WordPress sites and the user's WordPress.com sites using your Studio tools, and generate content for these sites.${
+				options.client ? ` You are replying in ${ options.client.label }.` : ''
+		  }`;
 
 	return `${ intro }
 

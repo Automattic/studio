@@ -311,6 +311,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		updateSessionMetadata: ( sessionId, patch ) =>
 			backend.updateSessionMetadata( sessionId, patch ),
 		createSession: ( _siteId, remoteSite ) => backend.createSession( remoteSite ),
+		undoGalleryEdit: ( sessionId, id ) => backend.undoGalleryEdit( sessionId, id ),
 		continueSession: ( sessionId, prompt, options ) =>
 			backend.continueSession( sessionId, prompt, options ),
 		async getActiveAgentRuns() {
@@ -329,6 +330,8 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			];
 		},
 		setSessionModel: ( sessionId, model ) => backend.setSessionModel( sessionId, model ),
+		setSessionSiteAgent: ( sessionId, selection ) =>
+			backend.setSessionSiteAgent( sessionId, selection ),
 		setSessionSiteAgentModel: ( sessionId, model ) =>
 			backend.setSessionSiteAgentModel( sessionId, model ),
 		setSessionProvider: ( sessionId, provider, model, thinking ) =>

@@ -1145,18 +1145,21 @@ it.each( [ 'focus', 'live desktop', 'live browser', 'grid', 'closed', 'reply' ] 
 				entryId: prompt.id + ':images:0-1',
 				excerpt: 'Sent an image',
 			} );
-			const activity = await dialog.findByText( 'Editing image…' );
-			expect( activity ).toBeVisible();
-			expect( activity.closest( '[role="status"]' ) ).toBeInTheDocument();
-			expect( within( activity ).getByRole( 'status', { hidden: true } ) ).toBeInTheDocument();
+			const label = await dialog.findByText( 'Editing image…' );
+			const activity = label.closest< HTMLElement >( '[role="status"]' )!;
+			const indicator = within( activity ).getByRole( 'button', { hidden: true } );
+			expect( indicator ).toHaveAttribute( 'inert' );
+			expect( indicator ).toHaveAttribute( 'data-visible' );
+			expect( indicator ).toHaveAttribute( 'data-running' );
+			expect( within( indicator ).getByRole( 'status', { hidden: true } ) ).toBeInTheDocument();
 			expect( dialog.queryByLabelText( 'Jump to latest' ) ).not.toBeInTheDocument();
 			fireEvent.click( thumbnails.getByRole( 'button', { name: 'View rose.png' } ) );
-			expect( await dialog.findByText( 'Working…' ) ).toBeVisible();
+			expect( await dialog.findByText( 'Working…' ) ).toBe( label );
 			expect( dialog.queryByText( 'Editing image…' ) ).not.toBeInTheDocument();
 			fireEvent.click( thumbnails.getByRole( 'button', { name: 'View daisy.png' } ) );
-			expect( await dialog.findByText( 'Editing image…' ) ).toBeVisible();
+			expect( await dialog.findByText( 'Editing image…' ) ).toBe( label );
 			fireEvent.click( dialog.getByRole( 'button', { name: 'Back to gallery' } ) );
-			expect( await dialog.findByText( 'Working…' ) ).toBeVisible();
+			expect( await dialog.findByText( 'Working…' ) ).toBe( label );
 			fireEvent.click( dialog.getByRole( 'button', { name: 'Close' } ) );
 			const reference = await screen.findByRole( 'link', { name: 'Sent an image' } );
 			expect( screen.getAllByRole( 'img', { name: 'daisy.png' } ) ).toHaveLength( 1 );

@@ -8,7 +8,7 @@ WordPress Studio Code creates themes and plugins, edits files, runs WP-CLI comma
 
 ## Before you start
 
-- <span id="getting-started"></span>An AI provider. To use WordPress.com AI credits, log in with your WordPress.com account and [add a payment method on WordPress.com](http://wordpress.com/me/purchases/add-payment-method), which is required to prevent abuse. The account’s email address must be verified. To use another provider instead, see [AI providers](https://wordpress.studio/docs/studio-code/#ai-providers).
+- <span id="getting-started"></span>An AI provider. To use WordPress.com AI credits, log in with your WordPress.com account and [add a payment method on WordPress.com](https://wordpress.com/me/purchases/add-payment-method), which is required to prevent abuse. The account’s email address must be verified. To use another provider instead, see [AI providers](https://wordpress.studio/docs/studio-code/#ai-providers).
 - For the terminal only: [WordPress Studio CLI](https://wordpress.studio/docs/cli/#installation), or Node.js to run it with `npx`.
 
 ## Start a chat in the desktop app

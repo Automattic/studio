@@ -1,3 +1,4 @@
+import { APP_CLIENT } from '@studio/agent/core/clients';
 import { fork } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
@@ -36,6 +37,7 @@ describe( 'createAgentRunManager active runs', () => {
 		const manager = createAgentRunManager( {
 			cliBinary: '/cli.mjs',
 			surface: 'cliui',
+			client: APP_CLIENT,
 			emit: vi.fn(),
 		} );
 		const { runId } = manager.startAgentRun( { sessionId: 'session-1', prompt: 'hello' } );
@@ -55,6 +57,7 @@ describe( 'createAgentRunManager active runs', () => {
 		const manager = createAgentRunManager( {
 			cliBinary: '/cli.mjs',
 			surface: 'cliui',
+			client: APP_CLIENT,
 			emit: vi.fn(),
 		} );
 		const { runId } = manager.startAgentRun( { sessionId: 'session-1', prompt: 'hello' } );
@@ -82,7 +85,12 @@ describe( 'createAgentRunManager active runs', () => {
 		const child = Object.assign( createChild(), { connected: true } );
 		mockFork.mockImplementation( () => child as never );
 		const emit = vi.fn();
-		const manager = createAgentRunManager( { cliBinary: '/cli.mjs', surface: 'cliui', emit } );
+		const manager = createAgentRunManager( {
+			cliBinary: '/cli.mjs',
+			surface: 'cliui',
+			client: APP_CLIENT,
+			emit,
+		} );
 		const { runId } = manager.startAgentRun( { sessionId: 'session-1', prompt: 'hello' } );
 		const ask = async () => {
 			child.emit( 'message', { type: 'question.asked', timestamp: '', questions: [ question ] } );
@@ -111,7 +119,12 @@ describe( 'createAgentRunManager active runs', () => {
 		const child = createChild();
 		mockFork.mockImplementation( () => child as never );
 		const emit = vi.fn();
-		const manager = createAgentRunManager( { cliBinary: '/cli.mjs', surface: 'cliui', emit } );
+		const manager = createAgentRunManager( {
+			cliBinary: '/cli.mjs',
+			surface: 'cliui',
+			client: APP_CLIENT,
+			emit,
+		} );
 		manager.startAgentRun( { sessionId: 'session-1', prompt: 'hello' } );
 
 		child.emit( 'exit', 0 );
@@ -129,18 +142,20 @@ describe( 'createAgentRunManager active runs', () => {
 	} );
 } );
 
-it( 'passes the exact dispatched turn ID through the existing input payload', () => {
+it( "passes the exact dispatched turn ID and the host's client to the CLI", () => {
 	const child = createChild();
 	mockFork.mockReturnValueOnce( child as never );
 	const manager = createAgentRunManager( {
 		cliBinary: '/cli.mjs',
 		surface: 'desktop',
+		client: APP_CLIENT,
 		emit: vi.fn(),
 	} );
 	const turnId = crypto.randomUUID();
 	const reply = { sessionId: 'source', entryId: 'source-message', excerpt: 'Keep it simple.' };
 	manager.startAgentRun( { sessionId: 'correlated', prompt: 'hello', turnId, reply } );
 	const args = mockFork.mock.calls.at( -1 )![ 1 ] as string[];
+	expect( args ).toContain( '--client=studio' );
 	const input = args[ args.indexOf( '--input-payload' ) + 1 ];
 	expect( JSON.parse( fs.readFileSync( input, 'utf8' ) ) ).toMatchObject( {
 		prompt: 'hello',
@@ -157,6 +172,7 @@ describe( 'steering delivery and run ownership', () => {
 		const manager = createAgentRunManager( {
 			cliBinary: '/cli.mjs',
 			surface: 'cliui',
+			client: APP_CLIENT,
 			emit: vi.fn(),
 		} );
 		const { runId } = manager.startAgentRun( { sessionId: 'steering-test', prompt: 'Start' } );
@@ -207,7 +223,12 @@ describe( 'steering delivery and run ownership', () => {
 		const child = Object.assign( createChild(), { connected: true } );
 		mockFork.mockImplementation( () => child as never );
 		const emit = vi.fn();
-		const manager = createAgentRunManager( { cliBinary: '/cli.mjs', surface: 'cliui', emit } );
+		const manager = createAgentRunManager( {
+			cliBinary: '/cli.mjs',
+			surface: 'cliui',
+			client: APP_CLIENT,
+			emit,
+		} );
 		const { runId } = manager.startAgentRun( { sessionId: 'failed-spawn', prompt: 'Start' } );
 		expect( () =>
 			manager.steerAgentRun( runId, 'input', {

@@ -215,6 +215,7 @@ const api: IpcApi = {
 	createSkill: ( siteId, draft ) => ipcRendererInvoke( 'createSkill', siteId, draft ),
 	getSkill: ( siteId, id ) => ipcRendererInvoke( 'getSkill', siteId, id ),
 	updateSkill: ( siteId, id, draft ) => ipcRendererInvoke( 'updateSkill', siteId, id, draft ),
+	getSiteBots: ( siteId ) => ipcRendererInvoke( 'getSiteBots', siteId ),
 	getSiteAgentFiles: ( siteId, kind ) => ipcRendererInvoke( 'getSiteAgentFiles', siteId, kind ),
 	setSiteAgentFileEnabled: ( siteId, kind, id, enabled ) =>
 		ipcRendererInvoke( 'setSiteAgentFileEnabled', siteId, kind, id, enabled ),

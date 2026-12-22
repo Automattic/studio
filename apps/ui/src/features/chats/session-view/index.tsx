@@ -49,6 +49,7 @@ import {
 	useSessions,
 	useSetSessionThinking,
 } from '@/data/queries/use-sessions';
+import { useSiteBots } from '@/data/queries/use-site-bots';
 import { resolveDraftSiteAgent, useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import {
@@ -185,12 +186,21 @@ function SessionViewContent( {
 		}
 	}, [ navigate, sessionId, siteExists ] );
 	const effectiveEnvironment = isLiveSiteId( ownerSite?.id ) ? 'live' : 'local';
-	const agents = effectiveEnvironment === 'live' ? ownerSite?.agents : undefined;
+	const onLiveSite = isLiveSiteId( sessionId ? sessionSummary?.ownerSiteId : siteId );
+	const siteBots = useSiteBots( onLiveSite ? undefined : ownerSite?.id );
+	const agents = onLiveSite ? ownerSite?.agents : siteBots;
 	const recordedSiteAgent =
 		data && sessionSummary?.ownerSiteId
 			? getSessionSiteAgent( data.entries, sessionSummary.ownerSiteId )
 			: undefined;
-	const siteAgent = sessionId ? recordedSiteAgent : resolveDraftSiteAgent( agents, draft );
+	// A live site's own agent answers by default; a local site's bot only when it's picked.
+	const pickedBot = siteBots?.find( ( bot ) => bot.id === draft.siteAgent?.agentId );
+	const draftSiteAgent = onLiveSite
+		? resolveDraftSiteAgent( agents, draft )
+		: pickedBot && { agentId: pickedBot.id };
+	const siteAgent = sessionId ? recordedSiteAgent : draftSiteAgent;
+	// Runs on its site with its own models, where a local site's bot runs as Studio does.
+	const remoteAgent = onLiveSite ? siteAgent : undefined;
 	const { mutate: switchSiteAgent, isPending: switchingSiteAgent } = useMutation( {
 		mutationFn: async ( selection: SiteAgentSelection ) => {
 			if ( ! sessionId ) return;
@@ -200,7 +210,7 @@ function SessionViewContent( {
 		onError: () => toast.error( __( 'Couldn’t switch the agent' ) ),
 	} );
 	const changeSiteModel =
-		sessionId && siteAgent
+		sessionId && remoteAgent
 			? async ( model: string ) => {
 					try {
 						await connector.setSessionSiteAgentModel( sessionId, model );
@@ -248,14 +258,14 @@ function SessionViewContent( {
 	const { data: authUser } = useAuthUser();
 	// Refetching a failed check (opening the model picker does) puts the query
 	// back to pending; only the first check holds the chat back.
-	const isQuotaLoading = ! siteAgent && isQuotaPending && ! isQuotaFetched;
+	const isQuotaLoading = ! remoteAgent && isQuotaPending && ! isQuotaFetched;
 	const { data: aiSettings } = useAiSettings();
 	const sessionProvider =
 		( ! sessionId && draft.provider ) ||
 		getEffectiveSessionProvider( data?.entries ?? [], aiSettings );
-	const isWpcom = ! siteAgent && sessionProvider === 'wpcom';
+	const isWpcom = ! remoteAgent && sessionProvider === 'wpcom';
 	const studioNotice = useComposerNotice( sessionProvider, ownerSite );
-	const notice = siteAgent ? undefined : studioNotice;
+	const notice = remoteAgent ? undefined : studioNotice;
 	// A fresh wpcom session defaults to balanced when the paid tiers are
 	// unlocked, fast otherwise.
 	const defaultModel = useMemo(
@@ -347,10 +357,10 @@ function SessionViewContent( {
 	const [ scrollNode, setScrollNode ] = useState< HTMLDivElement | null >( null );
 	const composerRef = useRef< ComposerHandle >( null );
 	const canSendImages =
-		!! siteAgent || modelSupportsImages( aiSettings, sessionProvider, currentModel ) !== false;
+		!! remoteAgent || modelSupportsImages( aiSettings, sessionProvider, currentModel ) !== false;
 	const { dock, target: gallery } = useGalleryComposer( canSendImages );
 
-	const galleryPhoto = siteAgent ? undefined : gallery?.image;
+	const galleryPhoto = remoteAgent ? undefined : gallery?.image;
 	const editingPhoto =
 		galleryPhoto?.entryId &&
 		hasActiveRun &&
@@ -413,7 +423,7 @@ function SessionViewContent( {
 	useMarkChatRead( sessionId, data?.summary, hasActiveRun );
 	// Studio Code works on the site's server; a site's own agent needs no connection from here.
 	const liveRemoteSite =
-		effectiveEnvironment === 'live' && ! siteAgent && ! ownerSite?.liveIssue
+		effectiveEnvironment === 'live' && ! remoteAgent && ! ownerSite?.liveIssue
 			? ownerSite?.id
 			: undefined;
 	useConnectLiveSite( liveRemoteSite, hasActiveRun );
@@ -538,7 +548,7 @@ function SessionViewContent( {
 		if (
 			! isChatReady ||
 			composerBusy ||
-			siteAgent ||
+			remoteAgent ||
 			( hasImages && findAiModel( currentModel )?.model.supportsImages === false )
 		) {
 			restore();
@@ -558,7 +568,7 @@ function SessionViewContent( {
 		isChatReady,
 		composerBusy,
 		currentModel,
-		siteAgent,
+		remoteAgent,
 		sendMessage,
 	] );
 	const sendingQuestionReplies = useRef( new Set< string >() );

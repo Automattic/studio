@@ -1232,6 +1232,7 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			);
 			return saved.id;
 		},
+		getSiteBots: ( siteId ) => api( `/sites/${ encodeURIComponent( siteId ) }/bots` ),
 		async getSiteAgentFiles( siteId, kind ) {
 			return api< SiteAgentFile[] >(
 				`/sites/${ encodeURIComponent( siteId ) }/agent-files/${ kind }`

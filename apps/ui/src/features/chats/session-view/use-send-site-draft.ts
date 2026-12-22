@@ -72,6 +72,9 @@ export function useSendSiteDraft( site: SiteDetails | undefined ) {
 								: connector.createSession( siteId ) )
 						).id;
 					update( { sessionId } );
+					if ( draft.siteAgent && ! isLiveSiteId( siteId ) ) {
+						await connector.setSessionSiteAgent( sessionId, draft.siteAgent );
+					}
 					await connector.setSessionProvider( sessionId, provider, model );
 					if ( thinking ) {
 						await connector.setSessionThinking( sessionId, model, thinking );

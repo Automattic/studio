@@ -273,14 +273,16 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		entries,
 		provider,
 	} );
+	// A live site's agent runs there, on its own models; a local site's bot runs here on the chat's.
+	const remoteAgent = environment === 'live' ? siteAgent : undefined;
 	const selectedAgent = siteAgents?.find( ( agent ) => agent.id === siteAgent?.agentId );
 	const siteModels = selectedAgent?.models;
 	const hasOtherAgent =
 		offerStudioAgent || siteAgents?.some( ( agent ) => agent.id !== siteAgent?.agentId );
 	const showAgentPicker = ! isField && ! draftEdit.editing && !! siteAgents?.length;
 	const showModelPicker =
-		! draftEdit.editing && ( siteAgent ? !! siteModels?.length : providers.length > 0 );
-	const isWpcom = ! siteAgent && sessionProvider === 'wpcom';
+		! draftEdit.editing && ( remoteAgent ? !! siteModels?.length : providers.length > 0 );
+	const isWpcom = ! remoteAgent && sessionProvider === 'wpcom';
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
 	const lowCreditNotice = useLowCreditNotice(
 		isWpcom && ! isField && ! draftEdit.editing && providers.includes( 'wpcom' )
@@ -443,7 +445,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const isAttachingFile = pendingAttachments.length > 0;
 	// The account's models say whether one picked from a catalog reads images.
 	const { data: aiSettings } = useAiSettings();
-	const supportsImages = ! siteAgent
+	const supportsImages = ! remoteAgent
 		? modelSupportsImages( aiSettings, sessionProvider, model )
 		: undefined;
 	const imageNotice: ComposerNotice | undefined =
@@ -982,16 +984,16 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 							/>
 						) }
 						{ showModelPicker &&
-							( siteAgent && siteModels ? (
+							( remoteAgent && siteModels ? (
 								<PickerOptions
 									label={ __( 'Model' ) }
 									menuLabel={ __( 'Choose a model' ) }
 									options={ siteModels }
-									value={ siteAgent.model ?? '' }
+									value={ remoteAgent.model ?? '' }
 									onChange={ ( model ) =>
 										onSiteModelChange
 											? onSiteModelChange( model )
-											: onAgentChange?.( { agentId: siteAgent.agentId, model } )
+											: onAgentChange?.( { agentId: remoteAgent.agentId, model } )
 									}
 									disabled={ busy || sending || ! ( onSiteModelChange || onAgentChange ) }
 									anchor={ rootNode }

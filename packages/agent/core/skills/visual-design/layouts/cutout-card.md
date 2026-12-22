@@ -1,0 +1,7 @@
+---
+title: "Cutout card"
+description: "A photograph frames the first screen as a thin border around one very large card, and the name is cut out of the card in huge letters, so the photograph shows through them. A short text and a button share the foot of the card. The closing section cuts its words out the same way."
+compositions: "The composed sections stand between the two cutouts."
+---
+Build: the hero is an `alignfull` group with a background image, one viewport high, and 24–40px of padding around the card, which has a solid palette color and fills the rest. The heading is set as large as the card allows on one or two lines, in the heaviest weight of the display face, and takes the same photograph through its letters: `background: url(…) center / cover; background-clip: text; color: transparent`, sized and positioned to match the frame, plus a solid `color` fallback under `@supports not (background-clip: text)`. Pick a photograph that is lighter than the card all over, or darker all over, so every letter reads. The foot of the card is a row: the text on the left, the button on the right. The sections between use solid surfaces with the same inset, and the last section before the footer repeats the card with a second photograph and two or three words.
+Fallback: on mobile the frame thins to 12px, the name breaks into lines that fill the width, and the foot of the card stacks.

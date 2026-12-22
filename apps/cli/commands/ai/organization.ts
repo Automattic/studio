@@ -1,4 +1,5 @@
 import { __ } from '@wordpress/i18n';
+import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import {
 	ensureOrganizationHome,
 	listOrganizationBots,
@@ -48,6 +49,8 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 						? error
 						: new LoggerError( __( 'Failed to list the organization’s bots' ), error )
 				);
+			} finally {
+				await disconnectFromDaemon();
 			}
 		},
 	} );

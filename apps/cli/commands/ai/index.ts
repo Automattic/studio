@@ -99,6 +99,7 @@ import { getActiveSlashCommands, type SlashCommandContext } from 'cli/ai/slash-c
 import { AiChatUI } from 'cli/ai/ui';
 import { hasAutomaticCheckpoints } from 'cli/lib/checkpoints';
 import { findSiteByFolder } from 'cli/lib/cli-config/sites';
+import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { notifyTerminal } from 'cli/lib/notify';
 import {
 	readBotFiles,
@@ -1200,6 +1201,9 @@ export async function runCommand( options: {
 		} finally {
 			ui.stop();
 			await closeSharedBrowser();
+			// The organization's home is reached through the daemon, and an open connection to it
+			// would keep this process running.
+			await disconnectFromDaemon();
 		}
 		return;
 	}

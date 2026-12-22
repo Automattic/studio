@@ -1,7 +1,6 @@
 import crypto from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { DEFAULT_PHP_VERSION, DEFAULT_WORDPRESS_VERSION } from '@studio/common/constants';
@@ -10,40 +9,60 @@ import { downloadFile } from '@studio/common/lib/download-file';
 import { pathExists, recursiveCopyDirectory } from '@studio/common/lib/fs-utils';
 import { lockFileAsync, unlockFileAsync } from '@studio/common/lib/lockfile';
 import { createPassword } from '@studio/common/lib/passwords';
+import { portFinder } from '@studio/common/lib/port-finder';
+import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
 import { saveOrganizationBots, type OrganizationBot } from '@studio/common/sites/organization-bots';
 import { z } from 'zod';
-import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
+import { connectToDaemon, isProcessRunning, stopProcess } from 'cli/lib/daemon-client';
 import { installFromZip } from 'cli/lib/dependency-management/install-from-zip';
 import { getWordPressVersionPath } from 'cli/lib/dependency-management/paths';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
-import { setUpSite } from 'cli/lib/wordpress-server-manager';
-import { ANSWER_MARKER, HOME_MU_PLUGIN, LIST_BOTS, TAKE_TURN } from './php';
+import { setUpSite, startHiddenServer } from 'cli/lib/wordpress-server-manager';
+import { Logger } from 'cli/logger';
+import { HOME_HEADER, HOME_MU_PLUGIN } from './php';
 import type { SiteBot } from '@studio/agent/core/system-prompt';
-import type { Logger } from 'cli/logger';
 
-// Data Machine brings the Agents API, which keeps the bots, the chats' members and who answers.
-const DATA_MACHINE = {
-	version: '0.259.3',
-	url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.259.3/data-machine.zip',
-	sha256: '699176dceb97c7c43fefc13d7f800864343356e51f5d8c058cdf5039ce04b123',
-};
+// The plugins WordPress.com installs for a site's agent too. Data Machine brings the Agents API,
+// which keeps the bots, the chats' members and who answers. Intelligence keeps the knowledge the
+// bots share.
+const PLUGINS = [
+	{
+		slug: 'data-machine',
+		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.259.4/data-machine.zip',
+		sha256: 'f664acaee857b100211f5639e53830b5585a9b0564947bd056a1f7d8b5a08c37',
+	},
+	{
+		slug: 'intelligence',
+		url: 'https://github.com/Automattic/intelligence/releases/download/v1.1.6/intelligence.zip',
+		sha256: '4667075f5a19e8ba287ca9efee3781e655e2fc9cafa58cc992e450cae8850131',
+	},
+];
+
+// What a finished setup leaves behind. A change to any of it updates the home.
+const SETUP = crypto
+	.createHash( 'sha256' )
+	.update( JSON.stringify( [ PLUGINS, HOME_MU_PLUGIN ] ) )
+	.digest( 'hex' );
+
+const SERVER_PROCESS = 'studio-organization-home';
 
 // WordPress has its own folder, because Data Machine keeps the bots' files beside it.
 const getHomePath = () => path.join( getOrganizationDirectory(), 'wordpress' );
 const getReadyPath = () => path.join( getOrganizationDirectory(), 'ready.json' );
+// The running server's port and the secret its requests carry.
+const getServerPath = () => path.join( getOrganizationDirectory(), 'server.json' );
 
-// Never in Studio's config, so no list of sites has it. Nothing serves it either: Studio runs
-// PHP in it, and the port only completes its address.
+// Never in Studio's config, so no list of sites has it.
 const getHomeSite = (): ConfigSite => ( {
 	id: 'organization-home',
 	name: 'Home',
 	path: getHomePath(),
 	port: 8880,
 	phpVersion: DEFAULT_PHP_VERSION,
-	// Data Machine names the site's default agent after its administrator.
-	adminUsername: 'studio',
+	// The bots' files are beside WordPress, and only Studio reaches the home.
+	fileAccess: SITE_FILE_ACCESS_ALL_FILES,
 	isWpAutoUpdating: false,
 } );
 
@@ -60,29 +79,19 @@ async function runHomeWp(
 	return { stdout, stderr, exitCode };
 }
 
-async function runHomePhp( code: string, env?: NodeJS.ProcessEnv ): Promise< unknown > {
-	const { stdout, stderr } = await runHomeWp( [ 'eval', code ], env );
-	const answer = stdout.split( ANSWER_MARKER )[ 1 ];
-	if ( answer === undefined ) {
-		throw new Error( `The organization's WordPress failed: ${ ( stderr || stdout ).trim() }` );
-	}
-	return JSON.parse( answer );
-}
-
-async function installDataMachine() {
-	const plugins = path.join( getHomePath(), 'wp-content', 'plugins' );
-	const zip = path.join( getOrganizationDirectory(), 'data-machine.zip' );
+async function installPlugin( { slug, url, sha256 }: ( typeof PLUGINS )[ number ] ) {
+	const zip = path.join( getOrganizationDirectory(), `${ slug }.zip` );
 	try {
-		await downloadFile( DATA_MACHINE.url, zip );
+		await downloadFile( url, zip );
 		const hash = crypto.createHash( 'sha256' );
 		await pipeline( createReadStream( zip ), hash );
-		if ( hash.digest( 'hex' ) !== DATA_MACHINE.sha256 ) {
-			throw new Error( 'The Data Machine download is damaged.' );
+		if ( hash.digest( 'hex' ) !== sha256 ) {
+			throw new Error( `The ${ slug } download is damaged.` );
 		}
-		const target = path.join( plugins, 'data-machine' );
+		const target = path.join( getHomePath(), 'wp-content', 'plugins', slug );
 		await fs.rm( target, { recursive: true, force: true } );
-		await installFromZip( zip, 'data-machine', target, ( folder ) =>
-			pathExists( path.join( folder, 'data-machine.php' ) )
+		await installFromZip( zip, slug, target, ( folder ) =>
+			pathExists( path.join( folder, `${ slug }.php` ) )
 		);
 	} finally {
 		await fs.rm( zip, { force: true } );
@@ -96,30 +105,45 @@ async function setUpHome( logger: Logger< string > ) {
 		await fs.rm( site.path, { recursive: true, force: true } );
 		await recursiveCopyDirectory( getWordPressVersionPath( DEFAULT_WORDPRESS_VERSION ), site.path );
 		await keepSqliteIntegrationUpdated( site.path );
-		await connectToDaemon();
-		try {
-			await setUpSite( { ...site, adminPassword: createPassword() }, logger, {
-				wpVersion: DEFAULT_WORDPRESS_VERSION,
-			} );
-		} finally {
-			await disconnectFromDaemon();
-		}
+		await setUpSite(
+			// Data Machine names the site's default agent after its administrator.
+			{ ...site, adminUsername: 'studio', adminPassword: createPassword() },
+			logger,
+			{ wpVersion: DEFAULT_WORDPRESS_VERSION }
+		);
 	}
-	// An update replaces the plugin and Studio's own file. The bots' files are outside WordPress.
-	await installDataMachine();
+	// An update replaces the plugins and Studio's own file. The bots' files are outside WordPress.
+	await stopProcess( SERVER_PROCESS );
+	await Promise.all( PLUGINS.map( installPlugin ) );
 	const muPlugins = path.join( site.path, 'wp-content', 'mu-plugins' );
 	await fs.mkdir( muPlugins, { recursive: true } );
-	await fs.writeFile( path.join( muPlugins, 'studio-organization.php' ), HOME_MU_PLUGIN );
-	const { exitCode, stderr } = await runHomeWp( [ 'plugin', 'activate', 'data-machine' ] );
+	await fs.writeFile( path.join( muPlugins, '0-studio-organization.php' ), HOME_MU_PLUGIN );
+	const { exitCode, stderr } = await runHomeWp( [
+		'plugin',
+		'activate',
+		...PLUGINS.map( ( { slug } ) => slug ),
+	] );
 	if ( exitCode !== 0 ) {
-		throw new Error( `Data Machine didn't start: ${ stderr.trim() }` );
+		throw new Error( `The organization's plugins didn't start: ${ stderr.trim() }` );
 	}
-	await fs.writeFile( getReadyPath(), JSON.stringify( { dataMachine: DATA_MACHINE.version } ) );
+	await fs.writeFile( getReadyPath(), JSON.stringify( { setup: SETUP } ) );
 }
 
 async function isHomeReady(): Promise< boolean > {
 	const ready = await fs.readFile( getReadyPath(), 'utf8' ).catch( () => '{}' );
-	return JSON.parse( ready ).dataMachine === DATA_MACHINE.version;
+	return JSON.parse( ready ).setup === SETUP;
+}
+
+async function withHomeLock< T >( run: () => Promise< T > ): Promise< T > {
+	await fs.mkdir( getOrganizationDirectory(), { recursive: true } );
+	const lock = path.join( getOrganizationDirectory(), 'setup.lock' );
+	// Another process may be setting it up, which takes about a minute.
+	await lockFileAsync( lock, { wait: 5 * 60_000 } );
+	try {
+		return await run();
+	} finally {
+		await unlockFileAsync( lock );
+	}
 }
 
 /** Sets the organization's hidden WordPress up, or updates it, unless that's done. */
@@ -127,17 +151,67 @@ export async function ensureOrganizationHome( logger: Logger< string > ): Promis
 	if ( await isHomeReady() ) {
 		return;
 	}
-	await fs.mkdir( getOrganizationDirectory(), { recursive: true } );
-	const lock = path.join( getOrganizationDirectory(), 'setup.lock' );
-	// Another process may be setting it up, which takes about a minute.
-	await lockFileAsync( lock, { wait: 5 * 60_000 } );
-	try {
+	await withHomeLock( async () => {
 		if ( ! ( await isHomeReady() ) ) {
+			await connectToDaemon();
 			await setUpHome( logger );
 		}
-	} finally {
-		await unlockFileAsync( lock );
+	} );
+}
+
+const serverSchema = z.object( { port: z.number(), secret: z.string() } );
+
+async function readRunningServer() {
+	if ( ! ( await isProcessRunning( SERVER_PROCESS ) ) ) {
+		return undefined;
 	}
+	const file = await fs.readFile( getServerPath(), 'utf8' ).catch( () => 'null' );
+	return serverSchema.safeParse( JSON.parse( file ) ).data;
+}
+
+// Keeps running once started, so a request takes a fraction of starting WordPress for it.
+async function getServer( logger: Logger< string > ) {
+	return (
+		( await readRunningServer() ) ??
+		withHomeLock( async () => {
+			const running = await readRunningServer();
+			if ( running ) {
+				return running;
+			}
+			await connectToDaemon();
+			await stopProcess( SERVER_PROCESS );
+			const server = {
+				port: await portFinder.getOpenPort( getHomeSite().port ),
+				secret: crypto.randomBytes( 32 ).toString( 'hex' ),
+			};
+			await fs.rm( getServerPath(), { force: true } );
+			await startHiddenServer( SERVER_PROCESS, { ...getHomeSite(), port: server.port }, logger );
+			// Last, so another process waits for the lock until the server answers.
+			await fs.writeFile( getServerPath(), JSON.stringify( server ), { mode: 0o600 } );
+			return server;
+		} )
+	);
+}
+
+const answerSchema = z.object( { result: z.unknown(), error: z.string().optional() } );
+
+async function askHome( input: { do: 'bots' | 'turn' } & Record< string, unknown > ) {
+	const { port, secret } = await getServer( new Logger() );
+	const response = await fetch( `http://localhost:${ port }/`, {
+		method: 'POST',
+		headers: { [ HOME_HEADER ]: secret },
+		body: JSON.stringify( input ),
+		signal: AbortSignal.timeout( 60_000 ),
+	} );
+	const body = await response.text();
+	if ( ! response.headers.has( HOME_HEADER ) ) {
+		throw new Error( `The organization's WordPress failed (${ response.status }).` );
+	}
+	const { result, error } = answerSchema.parse( JSON.parse( body ) );
+	if ( error ) {
+		throw new Error( `The organization's WordPress failed: ${ error }` );
+	}
+	return result;
 }
 
 /** Runs WP-CLI in the home, whose folder no command reaches by a site's path. */
@@ -148,7 +222,7 @@ export async function runOrganizationWpCli( args: string[] ): Promise< number > 
 
 /** The organization's bots as its home lists them now. */
 export async function listOrganizationBots(): Promise< OrganizationBot[] > {
-	return saveOrganizationBots( await runHomePhp( LIST_BOTS ) );
+	return saveOrganizationBots( await askHome( { do: 'bots' } ) );
 }
 
 const homeTurnSchema = z.object( {
@@ -174,25 +248,14 @@ export async function takeHomeTurn( input: {
 	message?: string;
 	mentions?: string[];
 } ): Promise< { chat: string; turn: HomeTurn | null } > {
-	// A file, because a long reply doesn't fit in an argument on Windows.
-	const folder = await fs.mkdtemp( path.join( os.tmpdir(), 'studio-organization-' ) );
-	const file = path.join( folder, 'input.json' );
-	try {
-		await fs.writeFile(
-			file,
-			JSON.stringify( {
-				...input,
-				mentions: input.mentions ?? [],
-				ended: input.ended && { ...input.ended, mentions: input.ended.mentions ?? [] },
-			} ),
-			{ mode: 0o600 }
-		);
-		return z
-			.object( { chat: z.string(), turn: homeTurnSchema.nullable() } )
-			.parse( await runHomePhp( TAKE_TURN, { STUDIO_ORGANIZATION_INPUT: file } ) );
-	} finally {
-		await fs.rm( folder, { recursive: true, force: true } );
-	}
+	return z.object( { chat: z.string(), turn: homeTurnSchema.nullable() } ).parse(
+		await askHome( {
+			...input,
+			do: 'turn',
+			mentions: input.mentions ?? [],
+			ended: input.ended && { ...input.ended, mentions: input.ended.mentions ?? [] },
+		} )
+	);
 }
 
 /** One of the bots, with its files as they are now. */

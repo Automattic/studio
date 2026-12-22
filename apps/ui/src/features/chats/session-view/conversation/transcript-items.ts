@@ -32,6 +32,8 @@ import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visua
 
 export interface AgentQuestionRenderItem {
 	answerEntryId?: string;
+	recommendationId?: string;
+	usedRecommendation?: boolean;
 	entryId?: string;
 	key: string;
 	question: string;
@@ -290,9 +292,13 @@ function foldQuestionReply(
 	) {
 		const answers = readQuestionAnswers( questions, data.text );
 		if ( ! answers ) return false;
-		for ( const q of questions ) q.pickedLabel = answers[ q.question ];
+		for ( const [ index, q ] of questions.entries() ) {
+			q.pickedLabel = answers[ q.question ];
+			q.usedRecommendation = data.reply.recommendedAnswers?.includes( index );
+		}
 	} else {
 		target.pickedLabel = data.text;
+		target.usedRecommendation = data.reply.recommendedAnswers?.includes( 0 );
 	}
 	target.answerEntryId = data.inputId ?? entry.id;
 	return true;
@@ -410,6 +416,7 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 					questions.length &&
 					( data.confirmation ||
 						questions[ 0 ].confirmation ||
+						data.recommendationId !== questions[ 0 ].recommendationId ||
 						( entryId.startsWith( OPTIMISTIC_QUESTION_ID_PREFIX ) && entryId.endsWith( ':0' ) ) )
 				) {
 					break;
@@ -418,6 +425,7 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 					key: `${ entryIndex }:question`,
 					entryId: entryId.startsWith( OPTIMISTIC_QUESTION_ID_PREFIX ) ? undefined : entryId,
 					question: data.question,
+					...( data.recommendationId ? { recommendationId: data.recommendationId } : {} ),
 					options: data.options,
 					multiSelect: data.multiSelect,
 					...( data.endsTurn ? { endsTurn: true } : {} ),

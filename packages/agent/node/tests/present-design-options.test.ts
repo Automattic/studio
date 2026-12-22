@@ -1,3 +1,4 @@
+import { USE_RECOMMENDATION } from '@studio/agent/protocol/tools';
 import os from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
 import { bindTool, type ToolResult } from '@studio/agent/core/tools/define-tool';
@@ -39,6 +40,17 @@ const textOf = ( result: ToolResult ) =>
 	result.content.map( ( block ) => ( block.type === 'text' ? block.text : '' ) ).join( '\n' );
 
 describe( 'present_design_options', () => {
+	it( 'returns the first design without attributing a skipped pick to the user', async () => {
+		const onAskUser = vi.fn().mockResolvedValue( { [ args.question ]: USE_RECOMMENDATION } );
+		const result = await presentDesignOptions( { onAskUser, recommendFirst: true } ).rawHandler(
+			args
+		);
+		expect( onAskUser ).toHaveBeenCalledWith( [
+			expect.objectContaining( { recommendationId: expect.any( String ) } ),
+		] );
+		expect( textOf( result ) ).toContain( 'recommended option 1: Broadsheet' );
+		expect( textOf( result ) ).not.toContain( 'user picked' );
+	} );
 	it( 'hands the options back as a numbered grid when it cannot ask the user', async () => {
 		const result = await presentDesignOptions().rawHandler( args );
 

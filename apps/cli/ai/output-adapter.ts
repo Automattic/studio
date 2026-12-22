@@ -247,6 +247,7 @@ export class JsonAdapter implements AiOutputAdapter {
 			timestamp: new Date().toISOString(),
 			questions: questions.map( ( q ) => ( {
 				question: q.question,
+				...( q.recommendationId ? { recommendationId: q.recommendationId } : {} ),
 				options: q.options,
 				multiSelect: q.multiSelect,
 				...( q.confirmation ? { confirmation: q.confirmation } : {} ),

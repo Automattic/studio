@@ -38,6 +38,8 @@ export function AgentQuestion( {
 	showUnansweredOptions = false,
 	answeredInChat = false,
 	pickedLabel,
+	recommended,
+	onInteraction,
 	selectedLabels = [],
 	onSelectionChange,
 	footer,
@@ -56,6 +58,8 @@ export function AgentQuestion( {
 	showUnansweredOptions?: boolean;
 	answeredInChat?: boolean;
 	pickedLabel: string | undefined;
+	recommended?: boolean;
+	onInteraction?: () => void;
 	selectedLabels?: string[];
 	onSelectionChange?: ( labels: string[] ) => void;
 	footer?: ReactNode;
@@ -184,7 +188,15 @@ export function AgentQuestion( {
 										variant={ hasSelection && ! checked ? 'muted-ghost' : 'ghost' }
 										shortcutPosition="start"
 										key={ index }
-										label={ option.label }
+										label={
+											index === 0 && recommended
+												? sprintf(
+														// translators: %s is the recommended option.
+														__( '%s (Recommended)' ),
+														option.label
+												  )
+												: option.label
+										}
 										shortcut={ isInteractive ? shortcut( index ) : undefined }
 										disabled={ ! isInteractive }
 										checked={ checked }
@@ -201,7 +213,10 @@ export function AgentQuestion( {
 														__( 'View %s larger' ),
 														option.label
 													) }
-													onClick={ () => setViewing( viewable.indexOf( option ) ) }
+													onClick={ () => {
+														onInteraction?.();
+														setViewing( viewable.indexOf( option ) );
+													} }
 												/>
 											) : null
 										}

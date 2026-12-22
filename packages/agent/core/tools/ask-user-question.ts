@@ -60,10 +60,21 @@ export function createShowQuestionsTool(
 ): StudioToolDefinition {
 	return defineTool(
 		'AskUserQuestion',
-		'Ask the user 1–4 multiple-choice questions and end your turn. Use this whenever you need a clarification, preference, or selection from the user — instead of asking inline in prose. Each question must include 2–4 short option labels with a one-sentence description for each. Do not add a generic "Other" option; users can reply in their own words. Call it alone, as the last thing in your turn: the questions show in the chat and the user answers in their next message. That message holds the picked option labels, one "question → answer" line per question when there are several, or their own words: match those to the questions yourself, and ask again only about what is still unclear. Set `multiSelect: true` when several options can apply; the answer is then the picked labels joined with ", ".',
+		'Ask the user 1–4 multiple-choice questions and end your turn. Use this for choices you can make on the user’s behalf. Put your best recommendation first for each question, without adding "Recommended" to the label. Skip or a countdown can accept the first option alone, even for multi-select. That is never permission to act. For required input such as which site to change, ask in plain text and wait. Use confirm_action for actions needing approval. Each question must include 2–4 short option labels with a one-sentence description for each. Do not add a generic "Other" option; users can reply in their own words. Call it alone, as the last thing in your turn: the questions show in the chat and the user answers in their next message. That message holds the picked option labels, one "question → answer" line per question when there are several, or their own words: match those to the questions yourself, and ask again only about what is still unclear. Set `multiSelect: true` when several options can apply; the answer is then the picked labels joined with ", ".',
 		QUESTIONS_SCHEMA,
 		async ( args ) => {
-			await onShowQuestions( toQuestions( args.questions ) );
+			if (
+				! args.questions.length ||
+				args.questions.length > 4 ||
+				args.questions.some(
+					( q ) => q.options.length < 2 || q.options.length > 4 || ! q.options[ 0 ].label.trim()
+				)
+			)
+				throw new Error( 'Provide 1–4 questions with 2–4 options each, recommended option first.' );
+			const recommendationId = crypto.randomUUID();
+			await onShowQuestions(
+				toQuestions( args.questions ).map( ( q ) => ( { ...q, recommendationId } ) )
+			);
 			return {
 				content: [
 					{

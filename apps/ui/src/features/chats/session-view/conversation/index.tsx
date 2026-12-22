@@ -27,7 +27,10 @@ import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { GalleryEditActivity, GalleryEditStatus } from './image-gallery/edit-status';
 import { ImageGallery } from './image-gallery';
-import { AgentQuestionBatch } from '@/features/chats/session-view/conversation/agent-question';
+import {
+	AgentQuestionBatch,
+	type QuestionReply,
+} from '@/features/chats/session-view/conversation/agent-question';
 import { ConfirmationCard } from '@/features/chats/session-view/conversation/confirmation-card';
 import { canJoinBubbles } from '@/features/chats/session-view/conversation/joined';
 import { NewChatOfferCard } from '@/features/chats/session-view/conversation/new-chat-offer';
@@ -50,7 +53,12 @@ import {
 import { AiAccessRequiredNotice, AiBlockedNotice } from '@/features/credits';
 import { SavingCheckpoint } from './saving-checkpoint';
 import styles from './style.module.css';
-import type { PendingQuestion, QueuedPrompt, SendMessageOptions } from '@/data/agent-runs/store';
+import type {
+	PendingQuestion,
+	QuestionCountdown,
+	QueuedPrompt,
+	SendMessageOptions,
+} from '@/data/agent-runs/store';
 import type { LoadedAiSession, SessionEntry } from '@/data/core';
 import type { SiteAgent } from '@studio/providers';
 import type { TranscriptItem } from '@/features/chats/session-view/conversation/transcript-items';
@@ -295,6 +303,8 @@ export const Conversation = memo( function Conversation( {
 	pendingSteers,
 	sendingPrompt,
 	onQuestionReply,
+	questionCountdown,
+	onQuestionInteraction,
 	onStartChat,
 }: {
 	data: LoadedAiSession;
@@ -317,11 +327,14 @@ export const Conversation = memo( function Conversation( {
 	queuedPrompts?: readonly QueuedPrompt[];
 	pendingSteers?: readonly QueuedPrompt[];
 	sendingPrompt?: QueuedPrompt;
+	questionCountdown?: QuestionCountdown;
+	onQuestionInteraction?: () => void;
 	onQuestionReply?: (
 		entryId: string,
 		question: string,
 		answer: string,
-		action: 'draft' | 'send'
+		action: 'draft' | 'send',
+		recommendedAnswers?: number[]
 	) => void;
 	onStartChat?: ( offer: NewChatOffer ) => Promise< void >;
 } ) {
@@ -349,22 +362,26 @@ export const Conversation = memo( function Conversation( {
 	const locale = useUserLocale();
 	const showSendingPrompt = sendingPrompt && ! submitted?.has( sendingPrompt.id );
 	const pendingReplies = useMemo( () => {
-		const replies = new Map< string, string >();
-		if ( sendingPrompt?.reply?.sessionId === data.summary.id ) {
-			replies.set( sendingPrompt.reply.entryId, sendingPrompt.prompt );
-		}
-		for ( const { reply, prompt } of queuedPrompts ?? [] ) {
-			if ( reply?.sessionId === data.summary.id ) replies.set( reply.entryId, prompt );
+		const replies = new Map< string, QuestionReply >();
+		for ( const item of [ sendingPrompt, ...( queuedPrompts ?? [] ) ] ) {
+			if ( item?.reply?.sessionId !== data.summary.id ) continue;
+			replies.set( item.reply.entryId, {
+				text: item.prompt,
+				recommendedAnswers: item.reply.recommendedAnswers,
+			} );
 		}
 		return replies;
 	}, [ data.summary.id, queuedPrompts, sendingPrompt ] );
 	const questionReplies = useMemo( () => {
-		const answers = new Map< string, string >();
+		const answers = new Map< string, QuestionReply >();
 		for ( const entry of baseEntries ) {
 			if ( ! isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) continue;
 			const reply = entry.data?.reply;
 			if ( reply?.sessionId === data.summary.id && entry.data?.text ) {
-				answers.set( reply.entryId, entry.data.text );
+				answers.set( reply.entryId, {
+					text: entry.data.text,
+					recommendedAnswers: reply.recommendedAnswers,
+				} );
 			}
 		}
 		return new Map( [ ...answers, ...pendingReplies ] );
@@ -387,7 +404,8 @@ export const Conversation = memo( function Conversation( {
 							live &&
 							( replaceEqualDeep( q.confirmation, live.confirmation ) !== q.confirmation ||
 								replaceEqualDeep( q.options, live.options ) !== q.options ||
-								!! q.multiSelect !== !! live.multiSelect )
+								!! q.multiSelect !== !! live.multiSelect ||
+								q.recommendationId !== live.recommendationId )
 						) {
 							latest.delete( q.question );
 							continue;
@@ -519,6 +537,8 @@ export const Conversation = memo( function Conversation( {
 								onAnswer={ onAnswerQuestion }
 								onReply={ onReply }
 								onQuestionReply={ onQuestionReply }
+								questionCountdown={ questionCountdown }
+								onQuestionInteraction={ onQuestionInteraction }
 								questionReplies={ card.endsTurn ? pendingReplies : questionReplies }
 								{ ...joined }
 							/>
@@ -589,6 +609,8 @@ export const Conversation = memo( function Conversation( {
 			onOpenReply,
 			onReply,
 			onQuestionReply,
+			questionCountdown,
+			onQuestionInteraction,
 			onStartChat,
 			pendingAnswers,
 			sendingAnswers,

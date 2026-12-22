@@ -1,8 +1,17 @@
 import { expect, it } from 'vitest';
 import {
 	formatQuestionAnswers,
+	recommendedResponse,
 	parseQuestionAnswers,
 } from '@studio/agent/protocol/sessions/question-answer';
+
+it( 'uses the first option alone for a single skipped question', () => {
+	expect(
+		recommendedResponse( [
+			{ question: 'Color?', options: [ { label: 'Blue' }, { label: 'Pink' } ] },
+		] )
+	).toEqual( { text: 'Blue', recommendedAnswers: [ 0 ] } );
+} );
 
 it( 'reads back the answers it wrote, and leaves out the questions with none', () => {
 	const text = formatQuestionAnswers( [

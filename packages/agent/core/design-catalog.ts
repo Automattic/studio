@@ -94,6 +94,7 @@ export interface DesignDrawRequest {
 	chosen?: string[];
 	excluded?: string[];
 	shown?: string[];
+	recommendFirst?: boolean;
 }
 
 function findChosenEntry( kind: DesignCatalogKind, name: string ): DesignEntry {
@@ -113,7 +114,7 @@ function findChosenEntry( kind: DesignCatalogKind, name: string ): DesignEntry {
 }
 
 export function drawDesignEntries(
-	{ kind, count, chosen = [], excluded = [], shown = [] }: DesignDrawRequest,
+	{ kind, count, chosen = [], excluded = [], shown = [], recommendFirst }: DesignDrawRequest,
 	random: () => number = Math.random
 ): DesignEntry[] {
 	const picked = [ ...new Set( chosen.map( ( name ) => findChosenEntry( kind, name ) ) ) ];
@@ -154,5 +155,10 @@ export function drawDesignEntries(
 		unseen.filter( ( entry ) => ! kept.includes( entry ) ),
 		random
 	);
-	return shuffle( [ ...kept, ...drawn.slice( 0, count - kept.length ) ], random );
+	const options = [ ...kept, ...drawn.slice( 0, count - kept.length ) ];
+	if ( recommendFirst && count > 1 ) {
+		if ( ! kept.length ) throw new Error( 'Pass your recommended layout first in chosen.' );
+		return [ kept[ 0 ], ...shuffle( options.slice( 1 ), random ) ];
+	}
+	return shuffle( options, random );
 }

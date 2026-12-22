@@ -1,3 +1,4 @@
+import { USE_RECOMMENDATION } from '@studio/agent/protocol/tools';
 import { __ } from '@wordpress/i18n';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { Type } from 'typebox';
@@ -174,10 +175,12 @@ async function handOverOptions(
 // images to unrelated questions.
 export function createPresentDesignOptionsTool( {
 	onAskUser,
+	recommendFirst = false,
 	tracks,
 	imageLink = ( file ) => file,
 	picker = false,
 }: {
+	recommendFirst?: boolean;
 	// Asks the user in Studio's own UI and waits for the pick. Without it, the
 	// options go back to the agent to show.
 	onAskUser?: ( questions: AskUserQuestion[] ) => Promise< Record< string, string > >;
@@ -199,7 +202,11 @@ export function createPresentDesignOptionsTool( {
 				: 'returns them as one numbered grid image for you to show and ask about, since the user does not see tool results'
 		}. Use it whenever the user chooses between things they judge by eye: the look and layout drawn by pick_design, and variations of anything visual, such as fonts, colors, a section, or button styles; ask everything else ${
 			onAskUser ? 'with AskUserQuestion' : 'in your reply'
-		}. Pass 2–4 options, each with a \`preview\` rendered in a ${ PREVIEW_VIEWPORT.width }×${
+		}. ${
+			recommendFirst
+				? 'Put your recommended design first. Skip or a countdown can accept it automatically. '
+				: ''
+		}Pass 2–4 options, each with a \`preview\` rendered in a ${ PREVIEW_VIEWPORT.width }×${
 			PREVIEW_VIEWPORT.height
 		} frame: a DESIGN.md draft for a whole look, rendered as a design board with its generated \`image\` if it has one; with \`page\`, CSS layered on that page of a site, for variations of its existing design; otherwise a complete standalone HTML document, such as a layout sneak peek or a specimen of the options — inline CSS, no scripts, optionally a Google Fonts link with a fallback stack; images referenced by absolute path under the site are inlined, otherwise use solid color shapes, never web URLs. An HTML document must fill the frame to the bottom: ${ FRAME_FILL_RECIPE }; one whose content ends above the bottom of the frame is rejected. The user can also type their own answer, or pick "${ OTHER_OPTIONS }", added for you after the previews: then draw that step again with pick_design, or make new variations.`,
 		{
@@ -358,6 +365,7 @@ export function createPresentDesignOptionsTool( {
 			const answers = await onAskUser( [
 				{
 					question: args.question,
+					...( recommendFirst ? { recommendationId: crypto.randomUUID() } : {} ),
 					options: [
 						...options.map( ( { label, description, image } ) => ( {
 							label,
@@ -370,6 +378,7 @@ export function createPresentDesignOptionsTool( {
 				},
 			] );
 			const answer = answers[ args.question ];
+			const recommended = recommendFirst && answer === USE_RECOMMENDATION;
 			const picked = answer ? options.findIndex( ( option ) => option.label === answer ) : -1;
 			await recordDesignTracksEvent(
 				context.host,
@@ -378,11 +387,17 @@ export function createPresentDesignOptionsTool( {
 				{
 					catalog: args.catalog ?? 'variation',
 					options_count: options.length,
-					answer_type: classifyAnswer( answer, picked ),
+					answer_type: recommended ? 'recommended' : classifyAnswer( answer, picked ),
 					picked: picked === -1 ? undefined : options[ picked ].label,
 					pick_index: picked === -1 ? undefined : picked + 1,
 				}
 			);
+			if ( recommended )
+				return textResult(
+					'Continue with the recommended option 1: ' +
+						options[ 0 ].label +
+						'. The user did not explicitly choose it.'
+				);
 			if ( ! answer ) {
 				return textResult( 'The user did not answer.' );
 			}

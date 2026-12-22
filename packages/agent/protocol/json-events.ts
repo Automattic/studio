@@ -26,6 +26,7 @@ export type JsonEvent =
 			questionRequestId?: string;
 			timestamp: string;
 			questions: Array< {
+				recommendationId?: string;
 				question: string;
 				options: Array< { label: string; description: string; image?: string } >;
 				multiSelect?: boolean;

@@ -284,6 +284,15 @@ function getStudioSections( signedIn: boolean ): Section[] {
 						__( 'Approve for me' ),
 					],
 				},
+				{
+					...setting(
+						'navigate',
+						__( 'Automatically skip questions' ),
+						__( 'Use recommended answers after 30 seconds if you haven’t responded.' ),
+						'auto-skip-questions'
+					),
+					aliases: [ __( 'Countdown' ), __( 'Recommended answers' ) ],
+				},
 				setting( 'navigate', __( 'Confirm before archiving chats' ), '', 'confirm-chat-archive' ),
 				{
 					...setting(
@@ -796,6 +805,7 @@ export interface SectionCapabilities {
 	globalSkills?: boolean;
 	// The host saves and restores sites' checkpoints.
 	checkpoints?: boolean;
+	autoSkipQuestions?: boolean;
 	chatArchivePreference?: boolean;
 	followUpPreference?: boolean;
 }
@@ -809,6 +819,7 @@ export function getSections(
 		loopbackSignIn = true,
 		globalSkills = true,
 		checkpoints = true,
+		autoSkipQuestions = true,
 		chatArchivePreference = true,
 		followUpPreference = true,
 	}: SectionCapabilities = {}
@@ -821,6 +832,7 @@ export function getSections(
 		globalSkills &&
 		checkpoints &&
 		followUpPreference &&
+		autoSkipQuestions &&
 		chatArchivePreference
 	) {
 		return sections;
@@ -830,6 +842,7 @@ export function getSections(
 		( globalSkills || id !== 'skills' ) &&
 		( checkpoints || ! CHECKPOINT_IDS.has( id ) ) &&
 		( followUpPreference || id !== 'follow-up-behavior' ) &&
+		( autoSkipQuestions || id !== 'auto-skip-questions' ) &&
 		( chatArchivePreference || id !== 'confirm-chat-archive' );
 	return sections
 		.filter( ( section ) => shown( section.id ) )

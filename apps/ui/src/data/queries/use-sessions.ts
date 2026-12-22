@@ -173,6 +173,7 @@ function mergeSessionMetadata(
 export function useUpdateSessionMetadata( sessionId?: string, mutationKey?: readonly unknown[] ) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
+	const runs = useContext( AgentRunContext )?.stateStore;
 	return useMutation<
 		AiSessionSummary,
 		Error,
@@ -189,6 +190,7 @@ export function useUpdateSessionMetadata( sessionId?: string, mutationKey?: read
 		scope: sessionId ? { id: `session-metadata-${ sessionId }` } : undefined,
 		mutationFn: ( { sessionId, patch } ) => connector.updateSessionMetadata( sessionId, patch ),
 		onMutate: async ( { sessionId, patch } ) => {
+			if ( patch.archived ) runs?.dispatch( sessionId, { type: 'countdown_cancel' } );
 			const sessionKey = [ ...SESSIONS_QUERY_KEY, sessionId ];
 			await queryClient.cancelQueries( { queryKey: SESSIONS_QUERY_KEY } );
 

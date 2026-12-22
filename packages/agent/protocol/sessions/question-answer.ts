@@ -64,6 +64,23 @@ export function formatQuestionAnswers(
 		.join( '\n' );
 }
 
+// A multi-select question also defaults to its first option alone.
+export function recommendedResponse(
+	questions: { question: string; options: { label: string }[] }[],
+	picks: Record< string, string > = {}
+) {
+	const recommendedAnswers: number[] = [];
+	const answers = questions.map( ( { question, options }, index ) => {
+		const selected = picks[ question ];
+		if ( ! selected ) recommendedAnswers.push( index );
+		return { question, answer: selected || options[ 0 ].label };
+	} );
+	return {
+		text: answers.length === 1 ? answers[ 0 ].answer : formatQuestionAnswers( answers ),
+		recommendedAnswers,
+	};
+}
+
 export function parseQuestionAnswers(
 	text: string,
 	questions: string[]

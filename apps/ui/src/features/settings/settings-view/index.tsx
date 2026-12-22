@@ -360,6 +360,21 @@ function PreferencesPanel( {
 						/>
 					</SettingsRow>
 				) }
+				{ data.autoSkipQuestions !== undefined && (
+					<SettingsRow
+						settingId="auto-skip-questions"
+						title={ __( 'Automatically skip questions' ) }
+						description={ __(
+							'Use recommended answers after 30 seconds if you haven’t responded.'
+						) }
+					>
+						<SettingsToggle
+							label={ __( 'Automatically skip questions' ) }
+							checked={ data.autoSkipQuestions }
+							onChange={ ( autoSkipQuestions ) => onChange( { autoSkipQuestions } ) }
+						/>
+					</SettingsRow>
+				) }
 				<SettingsRow
 					settingId="batch-notes"
 					title={ __( 'Send annotations together' ) }

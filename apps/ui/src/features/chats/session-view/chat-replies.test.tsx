@@ -1,8 +1,9 @@
-import { STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
+import { STOPPED_WITHOUT_ANSWER, USE_RECOMMENDATION } from '@studio/agent/protocol/tools';
+import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/use-user-preferences';
 import { clearComposerDrafts } from '@/features/composer';
 import { composerText, setComposerText } from '@/test/composer-input';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { aiSettings, createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 import {
@@ -24,7 +25,8 @@ beforeEach( () => {
 async function setup(
 	prompt = promptEntry( 'Help with the palette' ),
 	additionalEntries: SessionEntry[] = [],
-	withImages = false
+	withImages = false,
+	autoSkipQuestions = false
 ) {
 	const site = makeSite( { id: 'one', path: '/sites/one', running: true } );
 	const entries = [
@@ -40,17 +42,17 @@ async function setup(
 		title: 'Palette',
 	} );
 	const connector = createFakeConnector(
-		{ sites: [ site ], sessions: [ { summary, entries } ] },
+		{ sites: [ site ], sessions: [ { summary, entries } ], preferences: { autoSkipQuestions } },
 		{
 			...( withImages
 				? { getAiSettings: async () => aiSettings( 'anthropic', [ 'wpcom', 'anthropic' ] ) }
 				: {} ),
 		}
 	);
-	renderApp( { connector, path: '/sessions/interactions-chat' } );
+	const { history, queryClient } = renderApp( { connector, path: '/sessions/interactions-chat' } );
 	await screen.findByText( 'Use a coral palette for the header.' );
 	const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
-	return { connector, input, entries, summary };
+	return { connector, input, entries, summary, history, queryClient };
 }
 it( 'keeps two actions inline in a narrow chat and reserves a slot for overflow when needed', async ( {
 	onTestFinished,
@@ -210,6 +212,240 @@ it( 'sends an answer to a stopped question as a new reply to the saved question'
 	expect( within( questionGroup() ).getByRole( 'radio', { name: 'Coral' } ) ).toBeDisabled();
 	fireEvent.click( screen.getByRole( 'link', { name: question } ) );
 	await waitFor( () => expect( questionGroup().parentElement ).toHaveFocus() );
+} );
+
+afterEach( () => {
+	vi.useRealTimers();
+} );
+
+async function askWithRecommendations( { timer = true, design = false } = {} ) {
+	const view = await setup( undefined, [], false, timer );
+	const { connector, input, entries, summary } = view;
+	setComposerText( input, 'Ask me about the design.' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+	const { runId } = await connector.continueSession.mock.results[ 0 ].value;
+	connector.continueSession.mockClear();
+	const option = ( label: string ) => ( {
+		label,
+		description: '',
+		...( design ? { image: '/preview.png' } : {} ),
+	} );
+	const questions = [
+		{
+			question: 'Which palette?',
+			options: [ option( 'Coral' ), option( 'Blue' ) ],
+			recommendationId: 'choices',
+		},
+		...( design
+			? []
+			: [
+					{
+						question: 'Which fonts?',
+						options: [ option( 'Sans' ), option( 'Serif' ) ],
+						multiSelect: true,
+						recommendationId: 'choices',
+					},
+			  ] ),
+	];
+	const timestamp = new Date().toISOString();
+	const emit = ( event: AgentRunEvent[ 'event' ] ) =>
+		connector.emit( 'onAgentEvent', { sessionId: summary.id, runId, event } );
+	vi.useFakeTimers();
+	await act( async () => {
+		emit( {
+			type: 'question.asked',
+			timestamp,
+			questions,
+			endsTurn: ! design,
+			questionRequestId: design ? 'design-request' : undefined,
+		} );
+		const saved = questions.map(
+			( question, index ) =>
+				( {
+					...agentQuestionEntry( question.question, [], String( index ) ),
+					data: { ...question, endsTurn: ! design },
+				} ) as SessionEntry
+		);
+		connector.state.sessions = [
+			{
+				summary,
+				entries: [ ...entries, ...saved, ...( design ? [] : [ turnClosedEntry( 'success' ) ] ) ],
+			},
+		];
+		if ( ! design ) {
+			emit( { type: 'turn.completed', status: 'success', sessionId: summary.id, timestamp } );
+			emit( { type: 'run.exited', status: 'success', code: 0, timestamp } );
+		}
+		await vi.advanceTimersByTimeAsync( 10 );
+	} );
+	return view;
+}
+
+const advance = async ( ms: number ) => {
+	await act( async () => {
+		await vi.advanceTimersByTimeAsync( ms );
+	} );
+};
+
+it( 'leaves the first choice unselected and uses it for the unanswered part of a manual skip', async () => {
+	const { connector } = await askWithRecommendations( { timer: false } );
+	const coral = screen.getByRole( 'radio', { name: 'Coral (Recommended)' } );
+	expect( coral ).not.toBeChecked();
+	expect( screen.getByText( '1 of 2' ) ).toBeVisible();
+	fireEvent.click( screen.getByRole( 'radio', { name: 'Blue' } ) );
+	expect( screen.getByText( '2 of 2' ) ).toBeVisible();
+	expect( screen.getByRole( 'checkbox', { name: 'Sans (Recommended)' } ) ).not.toBeChecked();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Skip' } ) );
+	await advance( 10 );
+	expect( connector.continueSession ).toHaveBeenCalledExactlyOnceWith(
+		'interactions-chat',
+		'Which palette? → Blue\nWhich fonts? → Sans',
+		expect.objectContaining( { reply: expect.objectContaining( { recommendedAnswers: [ 1 ] } ) } )
+	);
+	expect( screen.getAllByRole( 'definition' ).map( ( item ) => item.textContent ) ).toEqual( [
+		'Blue',
+		'Sans (Used recommendation)',
+	] );
+} );
+
+it( 'distinguishes a first choice from a recommendation while the reply is queued', async () => {
+	const { connector, summary } = await askWithRecommendations( { timer: false } );
+	act( () =>
+		connector.emit( 'onAgentEvent', {
+			sessionId: summary.id,
+			runId: 'busy',
+			event: { type: 'run.started', timestamp: new Date().toISOString() },
+		} )
+	);
+	fireEvent.click( screen.getByRole( 'radio', { name: 'Coral (Recommended)' } ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Skip' } ) );
+	await advance( 100 );
+	expect( screen.getByRole( 'button', { name: 'Edit queued message' } ) ).toBeInTheDocument();
+	expect( screen.getAllByRole( 'definition' ).map( ( item ) => item.textContent ) ).toEqual( [
+		'Coral',
+		'Sans (Used recommendation)',
+	] );
+} );
+
+it( 'keeps a typed inline answer when using the remaining recommendation', async () => {
+	const { connector } = await askWithRecommendations();
+	const field = screen.getByRole( 'textbox', { name: 'Something else' } );
+	fireEvent.change( field, { target: { value: 'Green\nwith cream' } } );
+	await advance( 31000 );
+	expect( connector.continueSession ).not.toHaveBeenCalled();
+	fireEvent.keyDown( field, { key: 'Enter' } );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Skip' } ) );
+	await advance( 10 );
+	expect( connector.continueSession ).toHaveBeenCalledExactlyOnceWith(
+		'interactions-chat',
+		'Which palette? → Green\n  with cream\nWhich fonts? → Sans',
+		expect.objectContaining( { reply: expect.objectContaining( { recommendedAnswers: [ 1 ] } ) } )
+	);
+} );
+
+it( 'continues once after 30 seconds even after switching away from the chat', async () => {
+	const { connector, history } = await askWithRecommendations();
+	expect( screen.getByRole( 'button', { name: 'Skip (30s)' } ) ).toBeVisible();
+	await advance( 1000 );
+	expect( screen.getByRole( 'button', { name: 'Skip (29s)' } ) ).toBeVisible();
+	act( () => history.push( '/' ) );
+	await advance( 28900 );
+	expect( connector.continueSession ).not.toHaveBeenCalled();
+	await advance( 35000 );
+	expect( connector.continueSession ).toHaveBeenCalledExactlyOnceWith(
+		'interactions-chat',
+		'Which palette? → Coral\nWhich fonts? → Sans',
+		expect.objectContaining( {
+			reply: expect.objectContaining( { entryId: '0', recommendedAnswers: [ 0, 1 ] } ),
+		} )
+	);
+} );
+
+it.each( [ 'type', 'pick', 'next', 'archive', 'answered elsewhere', 'disable' ] )(
+	'cancels automatic replies on %s',
+	async ( action ) => {
+		const { connector, input } = await askWithRecommendations();
+		expect( screen.getByRole( 'button', { name: 'Skip (30s)' } ) ).toBeVisible();
+		if ( action === 'type' ) setComposerText( input, 'I want another palette' );
+		if ( action === 'pick' ) fireEvent.click( screen.getByRole( 'radio', { name: 'Blue' } ) );
+		if ( action === 'next' ) fireEvent.click( screen.getByRole( 'button', { name: 'Next' } ) );
+		if ( action === 'archive' ) connector.state.sessions[ 0 ].summary.archived = true;
+		if ( action === 'answered elsewhere' )
+			connector.state.sessions[ 0 ].entries.push( promptEntry( 'Blue' ) );
+		if ( action === 'disable' ) connector.state.preferences.autoSkipQuestions = false;
+		await advance( 31000 );
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+		expect( screen.getByRole( 'button', { name: 'Skip' } ) ).toBeVisible();
+	}
+);
+
+it( 'does not restart the timer when the switch is turned back on', async () => {
+	const { connector, queryClient } = await askWithRecommendations();
+	const change = async ( enabled: boolean ) => {
+		await act( async () => {
+			connector.state.preferences.autoSkipQuestions = enabled;
+			queryClient.setQueryData( USER_PREFERENCES_QUERY_KEY, { ...connector.state.preferences } );
+			await vi.advanceTimersByTimeAsync( 20 );
+		} );
+	};
+	await change( false );
+	expect( screen.getByRole( 'button', { name: 'Skip' } ) ).toBeVisible();
+	await change( true );
+	await advance( 31000 );
+	expect( connector.continueSession ).not.toHaveBeenCalled();
+} );
+it( 'honors manual Skip when the countdown is already checking the transcript', async () => {
+	const { connector } = await askWithRecommendations();
+	const session = connector.state.sessions[ 0 ];
+	let resolve!: ( session: ( typeof connector.state.sessions )[ number ] ) => void;
+	connector.getSession.mockImplementationOnce(
+		() =>
+			new Promise( ( accept ) => {
+				resolve = accept;
+			} )
+	);
+	await advance( 30010 );
+	fireEvent.click( screen.getByRole( 'button', { name: /^Skip/ } ) );
+	resolve( session );
+	await advance( 100 );
+	expect( connector.continueSession ).toHaveBeenCalledTimes( 1 );
+} );
+it( 'uses the in-run answer path for a design timer', async () => {
+	const { connector } = await askWithRecommendations( { design: true } );
+	expect( screen.getByRole( 'radio', { name: 'Coral (Recommended)' } ) ).toBeVisible();
+	await advance( 31000 );
+	expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith(
+		expect.any( String ),
+		{
+			'Which palette?': USE_RECOMMENDATION,
+		},
+		'design-request'
+	);
+	expect( screen.getByText( 'Coral (Used recommendation)', { selector: 'dd' } ) ).toBeVisible();
+	expect( connector.continueSession ).not.toHaveBeenCalled();
+} );
+
+it( 'does not answer a replacement design request when the old timer expires', async () => {
+	const { connector } = await askWithRecommendations( { design: true } );
+	const [ active ] = await connector.getActiveAgentRuns();
+	connector.getActiveAgentRuns.mockResolvedValue( [
+		{ ...active, questionRequestId: 'replacement' },
+	] );
+	await advance( 31000 );
+	expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
+	expect( connector.continueSession ).not.toHaveBeenCalled();
+} );
+
+it( 'stops the countdown while inspecting a preview and still allows Skip', async () => {
+	const { connector } = await askWithRecommendations( { design: true } );
+	fireEvent.click( screen.getByRole( 'button', { name: 'View Coral larger' } ) );
+	await advance( 31000 );
+	expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
+	fireEvent.keyDown( document, { key: 'Escape' } );
+	await advance( 300 );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Skip' } ) );
+	expect( connector.answerAgentQuestion ).toHaveBeenCalledTimes( 1 );
 } );
 
 it( 'shows just the question when the user follows up with a regular message', async () => {

@@ -58,6 +58,7 @@ export interface StudioToolsOptions {
 	wpcomRequest?: boolean;
 	// Lets pick_design offer options to pick from. Defaults to false.
 	canAskUser?: boolean;
+	recommendFirst?: boolean;
 	// The agent session the tools record Tracks events for: the design tools, and the preview tools
 	// through the host. Absent until an MCP client is known.
 	tracks?: DesignTracksContext;
@@ -131,6 +132,7 @@ export function bindStudioTools(
 		if ( candidate.name === pickDesignTool.name && ( options.canAskUser || options.tracks ) ) {
 			tool = createPickDesignTool( {
 				canAskUser: options.canAskUser === true,
+				recommendFirst: options.recommendFirst,
 				tracks: options.tracks,
 			} );
 		}
@@ -168,7 +170,12 @@ export function bindConversationTools(
 	const skillTool = createSkillTool( host.sendFeedback ? [] : [ 'feedback' ], userSkills );
 	const canAskUser = Boolean( onAskUser ) && ! unattended;
 	return [
-		...bindStudioTools( definitions, host, { ...options, canAskUser, tracks } ),
+		...bindStudioTools( definitions, host, {
+			...options,
+			canAskUser,
+			tracks,
+			recommendFirst: !! onShowQuestions,
+		} ),
 		...( onAskUser && canAskUser
 			? [
 					bindTool(
@@ -196,7 +203,11 @@ export function bindConversationTools(
 		...( onAskUser && canAskUser && host.ui
 			? [
 					bindTool(
-						createPresentDesignOptionsTool( { onAskUser, tracks } ),
+						createPresentDesignOptionsTool( {
+							onAskUser,
+							tracks,
+							recommendFirst: !! onShowQuestions,
+						} ),
 						host,
 						undefined,
 						options.liveSite

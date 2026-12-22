@@ -192,14 +192,9 @@ Then show the **full dry run** — a table of every post that would change, show
 
 ## Step 6: Review
 
-**CRITICAL: You MUST use the `AskUserQuestion` tool here to get explicit approval before proceeding.** Do NOT continue to Step 7 without the user's explicit "yes" or approval.
+Ask for explicit approval in your text output and end your turn. Wait for a direct yes before proceeding to Step 7. Never use a skippable question for approval.
 
-Present the plan, then use `AskUserQuestion` with options like:
-- "Approve and apply changes"
-- "I want to adjust some categories first"
-- "Cancel — don't make any changes"
-
-If the user wants adjustments, iterate on the plan and use `AskUserQuestion` again for each revision until they approve.
+If the user wants adjustments, revise the plan and wait for explicit approval again.
 
 ## Step 7: Apply Descriptions
 
@@ -230,7 +225,7 @@ TAXONOMIST_LOG={site_path}/taxonomist-data/logs/changes-{timestamp}.tsv
 TAXONOMIST_MODE=preview
 ```
 
-Show the user the preview results. **Use `AskUserQuestion` to confirm** before applying. After they confirm, run again with:
+Show the user the preview results. Ask in plain text and wait for explicit approval before applying. After they confirm, run again with:
 
 ```
 TAXONOMIST_SUGGESTIONS={site_path}/taxonomist-data/results/suggestions.json

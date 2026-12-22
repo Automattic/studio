@@ -332,7 +332,7 @@ not drift.
 | `outcome`       | How a turn ended                                                                                                       | `success`/`error`/`interrupted`/`max_turns` (mirrors the session log's `TurnStatus`)                                           |
 | `catalog`       | **Custom (Studio-only):** which design catalog a design event is about                                                 | `directions` (artistic direction, the look), `layouts` (signature concept, the page structure), `variation` (other variations the user asked to see; picks only) |
 | `draw_id`       | **Custom (Studio-only):** groups the `option_proposed` rows of one `pick_design` call back into the set shown together | A random UUID per call                                                                                                         |
-| `answer_type`   | **Custom (Studio-only):** how the user answered a design question                                                      | `picked`, `other_options` (asked for a fresh draw), `free_form` (typed their own answer — the text is **never** sent), `none`  |
+| `answer_type`   | **Custom (Studio-only):** how a design question was answered                                                          | `picked`, `recommended` (Skip or timeout), `other_options` (redraw), `free_form` (text is **never** sent), `none`  |
 
 **Provider props.** `provider`, `target_provider` and `previous_provider` are provider ids from
 `@studio/providers` (`wpcom`, `anthropic`, `openai`, `gemini`, `github-copilot`, `meta`, `xai`,

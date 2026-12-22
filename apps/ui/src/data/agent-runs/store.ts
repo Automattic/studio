@@ -38,7 +38,15 @@ export interface QueuedPrompt extends SendMessageOptions {
 type RunPhase = 'idle' | 'starting' | 'running' | 'winding_down';
 export type QueuePauseReason = 'user' | 'stopped' | 'error';
 
+export interface QuestionCountdown {
+	id: string;
+	deadline: number;
+	endsTurn: boolean;
+}
+
 export interface AgentRunState {
+	startedHere?: boolean;
+	questionCountdown?: QuestionCountdown;
 	phase: RunPhase;
 	runId: string | null;
 	startedAt: number | null;
@@ -80,7 +88,9 @@ export type AgentRunAction =
 	| { type: 'send_pending'; startedAt: number; pendingFirstMessage?: boolean }
 	| { type: 'send_start'; runId: string; startedAt: number }
 	| { type: 'turn_completed' }
-	| { type: 'run_ended' }
+	| { type: 'run_ended'; success?: boolean }
+	| { type: 'countdown_start'; countdown: QuestionCountdown }
+	| { type: 'countdown_cancel' }
 	| { type: 'interrupt_requested' }
 	| { type: 'questions_added'; questions: PendingQuestion[]; questionRequestId?: string }
 	| { type: 'question_answered'; question: string; answer: string }
@@ -113,6 +123,10 @@ function resolveRunStartedAt( state: AgentRunState, runId: string, startedAt: nu
 
 function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentRunState {
 	switch ( action.type ) {
+		case 'countdown_start':
+			return { ...state, questionCountdown: action.countdown };
+		case 'countdown_cancel':
+			return state.questionCountdown ? { ...state, questionCountdown: undefined } : state;
 		case 'hydrate_active_run': {
 			const sameRun = state.runId === action.runId;
 			const sameRequest =
@@ -128,6 +142,8 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 				: action.pendingQuestions ?? [];
 			return {
 				...state,
+				startedHere: state.phase === 'starting' || ( sameRun && state.startedHere ),
+				questionCountdown: sameRequest ? state.questionCountdown : undefined,
 				phase:
 					action.interrupting || ( state.runId === action.runId && state.phase === 'winding_down' )
 						? 'winding_down'
@@ -150,7 +166,9 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 		case 'send_pending':
 			return {
 				...state,
+				questionCountdown: undefined,
 				phase: 'starting',
+				startedHere: true,
 				runId: null,
 				startedAt: action.startedAt,
 				pendingFirstMessage: action.pendingFirstMessage,
@@ -177,6 +195,8 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 			// Queue state survives run boundaries, including an edit in progress.
 			return {
 				...initialAgentRunState,
+				questionCountdown:
+					action.success && state.questionCountdown?.endsTurn ? state.questionCountdown : undefined,
 				queuedPrompts: state.queuedPrompts,
 				queuePauseReason: state.queuedPrompts.length ? state.queuePauseReason : null,
 				editingQueuedPromptId: state.editingQueuedPromptId,
@@ -186,6 +206,7 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 		case 'interrupt_requested':
 			return {
 				...state,
+				questionCountdown: undefined,
 				phase: 'winding_down',
 				isInterrupting: true,
 				queuePauseReason: state.queuedPrompts.length
@@ -217,7 +238,7 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 				pendingAnswers: { ...state.pendingAnswers, [ action.question ]: action.answer },
 			};
 		case 'batch_sending':
-			return { ...state, sendingAnswers: true };
+			return { ...state, questionCountdown: undefined, sendingAnswers: true };
 		case 'batch_dispatched':
 			return {
 				...state,
@@ -236,6 +257,7 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 		case 'queue_append':
 			return {
 				...state,
+				questionCountdown: undefined,
 				queuePauseReason: state.queuePauseReason ?? ( state.isInterrupting ? 'stopped' : null ),
 				queuedPrompts: [ ...state.queuedPrompts, action.prompt ],
 			};

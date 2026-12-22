@@ -81,16 +81,8 @@ it( 'rejects when neither the site nor WP-CLI answers, so the UI can offer a ret
 } );
 
 it( 'reads the active theme from the running site, or WP-CLI when it is stopped', async () => {
-	const theme = {
-		name: 'Bakery',
-		path: '/themes/bakery',
-		slug: 'bakery',
-		isBlockTheme: true,
-		supportsWidgets: false,
-		supportsMenus: false,
-	};
 	const { site } = await startSite( 200, '"running"' );
-	const execute = wpCliPrints( theme );
+	const execute = wpCliPrints( { slug: 'bakery' } );
 	expect( await readActiveThemeSlug( execute, site ) ).toBe( 'running' );
 	expect( execute ).not.toHaveBeenCalled();
 	expect( await readActiveThemeSlug( execute, stoppedSite ) ).toBe( 'bakery' );

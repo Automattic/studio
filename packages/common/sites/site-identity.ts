@@ -7,17 +7,6 @@ import type { ExecuteCliCommand } from '@studio/common/lib/cli-process';
 
 type SiteLocation = { path: string; port: number };
 
-const themeDetailsSchema = z.object( {
-	name: z.string().catch( '' ),
-	path: z.string(),
-	slug: z.string(),
-	isBlockTheme: z.boolean(),
-	supportsWidgets: z.boolean(),
-	supportsMenus: z.boolean(),
-} );
-
-export type ThemeDetails = z.infer< typeof themeDetailsSchema >;
-
 export function captureWpCli(
 	execute: ExecuteCliCommand,
 	sitePath: string,
@@ -39,15 +28,6 @@ async function runStudioWpCommand(
 	return parseJsonFromPhpOutput( await captureWpCli( execute, sitePath, [ 'studio', command ] ) );
 }
 
-export async function readThemeDetails(
-	execute: ExecuteCliCommand,
-	sitePath: string
-): Promise< ThemeDetails > {
-	return themeDetailsSchema.parse(
-		await runStudioWpCommand( execute, sitePath, 'get-theme-details' )
-	);
-}
-
 export async function readActiveThemeSlug(
 	execute: ExecuteCliCommand,
 	site: SiteLocation
@@ -55,7 +35,13 @@ export async function readActiveThemeSlug(
 	try {
 		return z.string().parse( await queryRunningSite( site.port, 'get_active_theme' ) );
 	} catch {
-		return ( await readThemeDetails( execute, site.path ).catch( () => undefined ) )?.slug;
+		try {
+			return z
+				.object( { slug: z.string() } )
+				.parse( await runStudioWpCommand( execute, site.path, 'get-theme-details' ) ).slug;
+		} catch {
+			return undefined;
+		}
 	}
 }
 

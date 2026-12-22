@@ -20,7 +20,7 @@ import { loadSshClient, type SshClient, type SshModule } from './ssh-client';
 import { kvGet, kvSet } from './store';
 import type { LiveSiteAccess } from '@studio/providers';
 
-const DEVICE_KEY = 'ssh-device-key';
+export const DEVICE_KEY = 'ssh-device-key';
 
 // A file the app serves for sites' servers, such as Studio's WP-CLI: its name, which carries the
 // start of its hash, and where its bytes are.

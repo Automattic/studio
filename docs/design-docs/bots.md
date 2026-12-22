@@ -14,7 +14,10 @@ It describes the architecture and the rules, not the exact APIs, which are expec
 
 A site can have several bots, each with its own job. People and bots share channels on the site, and a person mentions a bot to bring it in. WordPress Studio is where people create bots, talk to them and manage them.
 
-**The site is the center of the business, not all of it.** A bot's work can reach other sites, apps and services. Its home is still one WordPress site, so its memory, its people and its permissions have one place to live. Most owners have one site, and for them the site and the business are the same thing.
+**One home, access to other sites.** A bot has one home, so its memory, its people and its permissions have one place to live. It can be given access to other sites, apps and services, and works on them from there.
+
+- **An owner with one site:** the site is the home. The site and the business are the same thing, and there is nothing else to set up.
+- **An agency or a business with several sites:** the home is a WordPress of its own, with the sites its bots work on attached to it.
 
 A bot is closer to a teammate than to a chat window: it has a role, a place where it works, and a history other people can read.
 
@@ -34,11 +37,12 @@ The bots differ in job, tools, model and where they run. To the people using the
 ## Terminology
 
 - **Bot**: a named participant that can read a conversation and reply. In code and protocols it is an _agent_ (`agent:<slug>`, `agents/*`, A2A). The interface says bot.
-- **Home site**: the WordPress site a bot is registered on.
+- **Home site**: the WordPress site a bot is registered on. It can be the business's own site, a private site, or Studio's own site.
+- **Organization**: the people, bots, channels and sites that share one home. Someone with one site never sees the word.
 - **Studio's own site**: a WordPress site that WordPress Studio runs out of sight, as the home for bots and context that aren't about one site.
 - **Runtime**: what runs a bot's turn: the site itself, a coding agent on a server, WordPress Studio on a laptop, or a remote service.
 - **Space**: a top-level group of channels.
-- **Channel**: a named place with members, such as `#general`.
+- **Channel**: a named place with members, such as `#general`. It can be about one site, or about anything else.
 - **Thread**: one conversation in a channel. The site stores its transcript.
 - **Member**: a person or a bot that belongs to a channel or thread.
 - **Response policy**: when a bot answers in a given place.
@@ -130,7 +134,8 @@ Some work isn't about a single site: an agency's shared bots, a person's own pre
 
 - **It's the same system.** These bots have a home site like any other, so nothing in this document needs a second version for them.
 - **People never have to know it's there.** They see bots and chats, not another site to set up or look after.
-- **It doesn't replace a site's own bots.** Each site keeps its own bots, memory and team.
+- **Its bots can work on many sites.** A bot here works on each site it has been given access to, and keeps one memory of its own. WordPress Studio's agent becomes the first of these bots.
+- **It doesn't replace a site's own bots.** Each site can keep its own bots, memory and team.
 - **Bots can move.** A bot is defined in files, so one made on a computer can later run on a hosted site.
 
 If Studio's own site is only on one computer, its bots don't follow the person to their phone or the browser. See [open decision 7](#open-decisions).
@@ -244,7 +249,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 
 - **Sidebar:** a site shows its channels and their threads. A site with one bot and no channels shows only chats.
 - **Conversation header:** its members, people and bots, each bot with its policy and whether it is online.
-- **Composer:** `@` mentions a bot for that message.
+- **Composer:** `@` mentions a bot for that message. There is no menu for switching a chat from one bot to another: people open a bot to talk to it, and mention another to bring it in.
 - **Messages:** an author's name and avatar whenever a chat has more than one bot or person.
 - **Bots screen** _(planned)_: a site's bots, with their job, owner, runtime, access and policies, and the **Add bot** action.
 
@@ -273,8 +278,9 @@ As of December 22, 2026.
 | A2A 1.0 server                                              | Released in Agents API 0.46                                                                                |
 | Runtimes that register themselves and collect turns         | Released in WP Coding Agents 5.2                                                                           |
 | Remote A2A bots as members                                  | Released in WP Coding Agents                                                                               |
-| Switching between a site's bots in a chat                   | Merged in WordPress Studio [#6971](https://github.com/Automattic/studio/pull/6971)                         |
+| Switching between a site's bots in a chat                   | Merged in WordPress Studio [#6971](https://github.com/Automattic/studio/pull/6971); mentions replace it    |
 | Members and mentions in site chats                          | WordPress Studio [#6929](https://github.com/Automattic/studio/pull/6929), draft                            |
+| Chatting with a local site's own bots                       | WordPress Studio [#7017](https://github.com/Automattic/studio/pull/7017), draft proof of concept           |
 | Several people and bots in local chats                      | WordPress Studio [#6982](https://github.com/Automattic/studio/pull/6982), draft                            |
 | The WordPress Studio bot on WordPress.com sites             | WordPress Studio [#6984](https://github.com/Automattic/studio/pull/6984), paused draft                    |
 | A2A 1.0 client                                              | Merged in WordPress Studio [#7000](https://github.com/Automattic/studio/pull/7000)                         |
@@ -307,7 +313,7 @@ The first step needs one change on WordPress.com: its site agent endpoint doesn'
 ## Out of scope
 
 - **Mirroring conversations between WordPress Studio and Discord or Slack.**
-- **A bot shared across sites.** A bot has one home site. Another site can connect to it as a remote bot.
+- **A bot with several homes.** A bot can work on many sites, but its memory and permissions live in one.
 - **A marketplace of bots.**
 
 ## Open decisions
@@ -321,10 +327,14 @@ The first step needs one change on WordPress.com: its site agent endpoint doesn'
 4. **How long does a turn wait for an offline bot?**
    _Recommendation:_ 24 hours, then the conversation says it wasn't answered.
 5. **What happens to the built-in agent when a site gets its own bot?** It could be replaced, or stay alongside.
-   _Recommendation:_ the site's own bot does everything in its conversations, building and design included. WordPress Studio's agent stays available in a separate chat. People have one bot to talk to and nothing to hand over, and nobody loses the site builder. Switching agents in a chat already works this way: it offers only the site's own bots ([#6971](https://github.com/Automattic/studio/pull/6971)).
+   _Recommendation:_ the site's own bot answers in its conversations, building and design included, so there is one bot to talk to and nothing to hand over. WordPress Studio's agent is a bot like the others, and a mention brings it in.
 6. **Does every local site get a bot, or only the WordPress Studio bot?**
    _Recommendation:_ start with the WordPress Studio bot everywhere. A site gets its own when someone creates one.
 7. **Does Studio's own site stay on the computer, or can it be hosted?**
    _Recommendation:_ start on the computer. Offer hosting when people want the same bots on their phone and in the browser.
 8. **What is the top level in WordPress Studio?** Either each site holds its channels (site → channel → thread), or a business does, with its sites listed beside its bots and channels (organization → channel → thread).
-   _Recommendation:_ settle it with a design that is tried for both an owner with one site and an agency with many. The data works either way, because every bot has a home site. Someone with one site shouldn't have to set up or see an organization.
+   _Recommendation:_ organization → channel → thread, where a channel can belong to a site. Channels about a site are listed under it, and the rest sit beside the sites. Someone with one site shouldn't have to set up or see an organization: they see site → channel → thread. Try it in a design for both an owner with one site and an agency with many before settling it.
+9. **How does a bot get access to another site?**
+   _Recommendation:_ an admin of that site grants it, sees it listed there, and can remove it. The bot's own permissions and those of the person asking still both apply.
+10. **What is WordPress Studio's agent in a conversation other people can see?** It should be a bot like the others, in the same channels, but it can reach its owner's files.
+   _Recommendation:_ it joins the same channels and uses its owner's files only when its owner asks.

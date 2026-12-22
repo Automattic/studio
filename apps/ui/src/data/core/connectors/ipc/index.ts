@@ -141,6 +141,7 @@ export function createIpcConnector(): Connector {
 		// Native desktop app: every affordance is available.
 		capabilities: {
 			chatMentions: true,
+			selectionReplyShortcut: true,
 			sidebarSiteReorder: true,
 			sidebarSiteInsert: true,
 			siteActivation: true,

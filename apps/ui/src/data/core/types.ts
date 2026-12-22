@@ -192,6 +192,8 @@ interface ConnectorCapabilities {
 	guest?: boolean;
 	siteActivation?: boolean;
 	chatMentions?: boolean;
+	// The host leaves Cmd/Ctrl+L available instead of focusing a browser address bar.
+	selectionReplyShortcut?: boolean;
 	/** A site reorder saves its position and the Manual sort setting together. */
 	sidebarSiteReorder?: boolean;
 	sidebarSiteInsert?: boolean;

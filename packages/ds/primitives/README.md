@@ -33,6 +33,7 @@ import { Button, Menu, Tooltip, TooltipContent, TooltipTrigger } from '@studio/d
 - Dropdowns and context menus follow the [menu guidelines](menu/README.md).
 - Drag-and-drop lists follow the [reorderable list guidelines](reorderable-list/README.md).
 - Floating: `Menu` (right click: `Menu.ContextMenuRoot`), `Popover`, `Tooltip`. Use `Popover.Title` and `Popover.Description` for the shared informational text styles: 14px title at medium weight, 13px muted description, and a 4px gap, matching the empty notification popover.
+- Use `<Popover.Popup variant="compact">` for a short action over selected content. It provides a 4px inset and smaller corners around a 28px `<Button variant="ghost" layout="inline">`.
 - Shortcut hints: `TooltipShortcutContent` lists action labels with right-aligned key labels and a divider between actions, as used by annotation and chat send controls.
 - Feature education: `FeaturePopover` composes `Popover` with an optional badge, dismiss action, and footer. Use `Navigation` for Next/Skip and step text. The caller owns opening, progression, dismissal, and persistence; the card supports both hover hints and controlled onboarding steps.
 - Status: `Alert`, `Empty`, `Skeleton`, `Spinner`, `Progress`, `Badge`, `NotificationDot`. Follow the [alert guidelines](alert/README.md) for inline alerts and notices. Attachment labels: `AttachmentChip`, with `font="mono"` for element references. Add `AttachmentChipTrigger` to open a preview, with `AttachmentRemoveButton` as its sibling.

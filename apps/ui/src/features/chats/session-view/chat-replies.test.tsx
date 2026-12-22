@@ -52,6 +52,86 @@ async function setup(
 	const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
 	return { connector, input, entries, summary };
 }
+
+function selectText( start: Node, end = start, from = 0, to = end.textContent!.length ) {
+	const range = document.createRange();
+	range.setStart( start.firstChild!, from );
+	range.setEnd( end.firstChild!, to );
+	const selection = document.getSelection()!;
+	selection.removeAllRanges();
+	selection.addRange( range );
+	fireEvent( document, new Event( 'selectionchange' ) );
+}
+
+it( 'offers Add to chat after a drag and sends only the selected passage with the existing draft', async () => {
+	const { connector, input, entries, summary } = await setup();
+	setComposerText( input, 'Make it warmer' );
+	const message = screen.getByText( 'Use a coral palette for the header.' );
+	fireEvent.pointerDown( message );
+	selectText( message, message, 6, 19 );
+	expect( screen.queryByRole( 'button', { name: 'Add to chat' } ) ).not.toBeInTheDocument();
+	fireEvent.pointerUp( message );
+	const action = await screen.findByRole( 'button', { name: 'Add to chat' } );
+	expect( document.getSelection()?.toString() ).toBe( 'coral palette' );
+	expect( action ).not.toHaveFocus();
+	fireEvent.click( action );
+	expect( action ).not.toBeInTheDocument();
+	expect( screen.getByRole( 'link', { name: 'coral palette' } ) ).toBeVisible();
+	expect( composerText( input ) ).toBe( 'Make it warmer' );
+	await waitFor( () => expect( input ).toHaveFocus() );
+	expect( connector.continueSession ).not.toHaveBeenCalled();
+	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+	await waitFor( () =>
+		expect( connector.continueSession ).toHaveBeenCalledWith(
+			summary.id,
+			'Make it warmer',
+			expect.objectContaining( {
+				reply: { sessionId: summary.id, entryId: entries[ 1 ].id, excerpt: 'coral palette' },
+			} )
+		)
+	);
+} );
+
+it( 'only offers a reply for text inside one assistant message and dismisses on Escape', async () => {
+	await setup();
+	const prompt = screen.getByText( 'Help with the palette' );
+	const message = screen.getByText( 'Use a coral palette for the header.' );
+	const action = () => screen.queryByRole( 'button', { name: 'Add to chat' } );
+	selectText( prompt );
+	expect( action() ).toBeNull();
+	selectText( prompt, message );
+	expect( action() ).toBeNull();
+	selectText( message );
+	await waitFor( () => expect( action() ).toBeVisible() );
+	fireEvent.keyDown( document.body, { key: 'Tab' } );
+	expect( action() ).toHaveFocus();
+	fireEvent.keyDown( action()!, { key: 'Escape' } );
+	expect( action() ).toBeNull();
+	expect( screen.queryByRole( 'button', { name: 'Remove reply' } ) ).not.toBeInTheDocument();
+} );
+
+it.each( [ true, false ] )(
+	'respects host support for the selection shortcut (%s)',
+	async ( enabled ) => {
+		const { connector } = await setup();
+		connector.capabilities.selectionReplyShortcut = enabled;
+		const message = screen.getByText( 'Use a coral palette for the header.' );
+		selectText( message, message, 6, 19 );
+		const action = await screen.findByRole( 'button', { name: 'Add to chat' } );
+		if ( enabled ) expect( action ).toHaveAttribute( 'aria-keyshortcuts', 'Control+L' );
+		else expect( action ).not.toHaveAttribute( 'aria-keyshortcuts' );
+		expect( fireEvent.keyDown( document, { key: 'l', ctrlKey: true } ) ).toBe( ! enabled );
+		if ( ! enabled ) {
+			expect( action ).toBeVisible();
+			document.getSelection()?.removeAllRanges();
+			fireEvent( document, new Event( 'selectionchange' ) );
+			expect( action ).not.toBeInTheDocument();
+			return;
+		}
+		expect( screen.getByRole( 'link', { name: 'coral palette' } ) ).toBeVisible();
+	}
+);
+
 it( 'keeps two actions inline in a narrow chat and reserves a slot for overflow when needed', async ( {
 	onTestFinished,
 } ) => {

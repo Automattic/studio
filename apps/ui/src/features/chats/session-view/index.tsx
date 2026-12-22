@@ -95,6 +95,7 @@ import { getQueuedPromptDraft, updateQueuedPromptDraft } from './queued-prompts/
 import { useGalleryComposer } from './conversation/image-gallery/composer-context';
 import { SessionFrame } from './session-frame';
 import { SessionHeader } from './session-header';
+import { SelectionReply } from './selection-reply';
 import styles from './style.module.css';
 import { useAnchoredScroll } from './use-anchored-scroll';
 import { useMarkChatRead } from './use-mark-chat-read';
@@ -997,6 +998,14 @@ function SessionViewContent( {
 						onReply={ replyToMessage }
 					/>
 				) : null }
+				{ sessionId && frameNode && scrollNode && ! gallery && (
+					<SelectionReply
+						key={ sessionId }
+						frame={ frameNode }
+						viewport={ scrollNode }
+						onReply={ replyToMessage }
+					/>
+				) }
 			</div>
 		</SessionFrame>
 	);

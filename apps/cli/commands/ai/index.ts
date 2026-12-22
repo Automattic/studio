@@ -686,18 +686,16 @@ export async function runCommand( options: {
 		const mentions = isMultiplayerEnabled()
 			? getMentionedBots( prompt ).map( ( { id } ) => id )
 			: [];
-		// A mentioned agent answers this message in the same conversation. The site gets every
-		// mention, to route the message when several of its agents are in the conversation.
+		// The site decides which of its agents answer, from the mentions and its response policies.
 		const ai =
 			remoteSite && siteAgent
 				? await resolveSiteAgent( remoteSite, {
-						agentId: mentions[ 0 ] ?? siteAgent.agentId,
+						agentId: siteAgent.agentId,
 						sessionId,
 						// The model was picked for the chat's own agent.
-						model:
-							( mentions[ 0 ] ?? siteAgent.agentId ) === siteAgent.agentId
-								? siteAgent.model
-								: undefined,
+						model: mentions.some( ( id ) => id !== siteAgent.agentId )
+							? undefined
+							: siteAgent.model,
 						client,
 						mentions,
 				  } )

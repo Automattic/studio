@@ -423,11 +423,11 @@ describe( 'AI runCommand — active site banner running state', () => {
 		{ agentId: 'site-agent', model: undefined, expectedAgent: 'site-agent', client: 'studio' },
 		{ agentId: 'editor', model: 'fast', expectedAgent: 'editor', client: undefined },
 		{ agentId: undefined, model: undefined, expectedAgent: 'site-agent', client: 'other' },
-		// A mentioned agent answers, without the model chosen for the chat's own agent.
+		// The site routes mentions, without the model chosen for the chat's own agent.
 		{
 			agentId: 'editor',
 			model: 'fast',
-			expectedAgent: 'ledger',
+			expectedAgent: 'editor',
 			client: undefined,
 			message: '@[Ledger](bot:ledger) and @[Editor](bot:editor), hello',
 			mentions: [ 'ledger', 'editor' ],

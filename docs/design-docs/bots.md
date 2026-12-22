@@ -146,6 +146,10 @@ This is for reaching a person's own computer from a site's conversation. Nobody 
 - **It answers only its owner.** A mention from anyone else gets a short decline, because the bot acts with the owner's local tools. Sharing it can be a deliberate setting later.
 - **It answers while WordPress Studio is running.** Otherwise the turn waits, and is answered when WordPress Studio starts.
 
+### Other coding agents on a person's computer
+
+Someone who already uses Claude Code or Codex can bring it into a conversation and mention it _(planned)_. WordPress Studio connects to it over the [Agent Client Protocol](https://agentclientprotocol.com) ([#7003](https://github.com/Automattic/studio/issues/7003)). It follows the same rules as the WordPress Studio bot: it answers only its owner, and only while WordPress Studio is running.
+
 ### When a bot is offline
 
 The message is saved and the turn waits in the queue. The conversation shows that the bot is offline and the reply is pending _(planned)_. Other bots carry on. Waiting turns expire, so a laptop opened after a week doesn't answer old questions _(planned)_.
@@ -348,6 +352,7 @@ As of December 22, 2026.
 | Mobile app                                                  | WordPress Studio [#6731](https://github.com/Automattic/studio/pull/6731), draft spike                                                                                                            |
 | Automations                                                 | Triggers and dispatch released in Data Machine and Agents API; rules and interface not started                                                                                                   |
 | Invites by link or email                                    | Merged in Agents API ([#683](https://github.com/Automattic/agents-api/pull/683), released in 0.50; [#688](https://github.com/Automattic/agents-api/pull/688)); WordPress Studio side not started |
+| Claude Code, Codex and other local coding agents            | Proposed in [#7003](https://github.com/Automattic/studio/issues/7003), not started                                                                                                               |
 | Channels tied to a site, organization switcher              | Not started                                                                                                                                                                                      |
 | Studio's own site, shared knowledge, approvals              | Not started                                                                                                                                                                                      |
 | Channels in the sidebar, Bots screen, Add bot, team channel | Not started                                                                                                                                                                                      |
@@ -404,10 +409,9 @@ Settled on December 22, 2026. Changing one takes a reason, recorded here.
 9. **Studio's own site starts on the computer.** Hosting is offered when someone invites a teammate, or wants the same bots on their phone and in the browser.
 10. **An admin of a site grants a bot access to it,** sees it listed there, and can remove it. The bot's own permissions and those of the person asking both still apply.
 11. **WordPress Studio's agent joins the same channels as other bots,** and answers only its owner, because it can reach their files.
+12. **Claude Code, Codex and other coding agents on a person's computer can join as bots that person brings.** They follow the same rule as WordPress Studio's agent: they run on their owner's computer and answer only their owner.
 
 ## Open decisions
 
 1. **What does the sidebar look like?** The model is settled, the layout isn't. Try it in a design for both an owner with one site and an agency with many.
 2. **When can people add a bot by its address?** This document plans it as a later step. In review, @youknowriad suggested leaving it out for now.
-3. **Can someone mention Claude Code or Codex running on their own computer?** [#7003](https://github.com/Automattic/studio/issues/7003) proposes connecting them to WordPress Studio over the Agent Client Protocol.
-   _Recommendation:_ yes, as bots a person brings. Like WordPress Studio's agent, they run on their owner's computer and answer only their owner.

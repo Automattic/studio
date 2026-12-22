@@ -14,10 +14,10 @@ import type { SendMessageOptions } from '@/data/agent-runs/store';
 import { isLiveSiteId } from '@/data/queries/use-live-sites';
 import type { AiModelId, LoadedAiSession, SiteDetails } from '@/data/core';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
-import type { ProviderId } from '@studio/providers';
+import type { ProviderId, SiteAgent } from '@studio/providers';
 
 // A live site's chat works on it directly; a local site's is placed under it.
-export function useSendSiteDraft( site: SiteDetails | undefined ) {
+export function useSendSiteDraft( site: SiteDetails | undefined, agents: SiteAgent[] | undefined ) {
 	const siteId = site?.id;
 	const connector = useConnector();
 	const queryClient = useQueryClient();
@@ -55,7 +55,7 @@ export function useSendSiteDraft( site: SiteDetails | undefined ) {
 						: [ item, ...failedPrompts ],
 				} ) );
 			const thinking = draft.thinking ?? defaultThinking;
-			const siteAgent = resolveDraftSiteAgent( site?.agents, draft );
+			const siteAgent = resolveDraftSiteAgent( siteId, agents, draft );
 			try {
 				let session: LoadedAiSession;
 				try {
@@ -72,6 +72,9 @@ export function useSendSiteDraft( site: SiteDetails | undefined ) {
 								: connector.createSession( siteId ) )
 						).id;
 					update( { sessionId } );
+					if ( siteAgent && ! isLiveSiteId( siteId ) ) {
+						await connector.setSessionSiteAgent( sessionId, siteAgent );
+					}
 					await connector.setSessionProvider( sessionId, provider, model );
 					if ( thinking ) {
 						await connector.setSessionThinking( sessionId, model, thinking );
@@ -127,6 +130,6 @@ export function useSendSiteDraft( site: SiteDetails | undefined ) {
 				update( { pendingPrompt: undefined, firstSend: undefined } );
 			}
 		},
-		[ connector, queryClient, router, site, siteId, startRun, dispatchSession, update, get ]
+		[ connector, queryClient, router, site, siteId, agents, startRun, dispatchSession, update, get ]
 	);
 }

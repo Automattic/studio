@@ -540,12 +540,6 @@ async function resolveRemoteSite(
 	if ( getProviderSites( provider ).connect ) {
 		return resolveFormConnectedSite( provider, site.id, identifier, logger );
 	}
-	if ( ! identifier ) {
-		const connected = await connectedSites( provider, site.id );
-		if ( connected.length ) {
-			return chooseConnectedSite( provider, connected );
-		}
-	}
 
 	const { label } = getProvider( provider );
 	const service = getProviderServices( provider ).sites!;
@@ -571,6 +565,15 @@ async function resolveRemoteSite(
 			throw new LoggerError( issue );
 		}
 		return { site: remoteSite, picked: false };
+	}
+
+	const connected = await connectedSites( provider, site.id );
+	if ( connected.length ) {
+		// A site's address can change after it was connected, such as when a Space is renamed.
+		return chooseConnectedSite(
+			provider,
+			getProviderSites( provider ).withDetails?.( connected, remoteSites ) ?? connected
+		);
 	}
 
 	if ( ! process.stdin.isTTY ) {

@@ -58,7 +58,7 @@ To use another AI provider instead, type `/connect` and choose one. In the deskt
 
 <span id="using-wordpress-studio-code"></span><span id="example-workflows"></span>Type your request in your own words. The agent creates files, runs commands, and changes your site. Here are some examples:
 
-- **Create a site and customize it:** “Create a new WordPress site called ‘My Portfolio’ with PHP 8.2.” “Build a minimal portfolio theme with a dark color scheme.” “Add a homepage with a hero section and project grid.”
+- **Create a site and customize it:** “Create a new WordPress site called ‘My Portfolio’ with PHP 8.3.” “Build a minimal portfolio theme with a dark color scheme.” “Add a homepage with a hero section and project grid.”
 - **Set up a site your way:** “Create a site on WordPress 6.7 and PHP 8.3.” “Create a site from this Blueprint: https://example.com/blueprint.json.” “Switch this site to PHP 8.4 and turn on the debug log.”
 - **Share your work:** “Create a preview so I can share this with my client.” “Update the preview with my latest changes.”
 - **Publish your work:** “Publish ‘My Portfolio’ site to examplesite.com.”

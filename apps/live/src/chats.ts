@@ -1,5 +1,6 @@
 import { fromBase64, toBase64 } from '@studio/agent/browser';
 import { summarizeAiSessionEntries } from '@studio/agent/protocol/sessions/summarize-entries';
+import { expectedError } from './error-reporting';
 import { service, ServiceError } from './service';
 import { kvGet, kvRange, kvSet, kvUpdate } from './store';
 import type {
@@ -228,7 +229,7 @@ export class LiveChats {
 	async append( id: string, entry: NewEntry ): Promise< string > {
 		// Its entries are the other runner's to write until its turn ends.
 		if ( await this.runningElsewhere( id ) ) {
-			throw new Error( 'This chat is running in another browser. Wait for it to finish.' );
+			throw expectedError( 'This chat is running in another browser. Wait for it to finish.' );
 		}
 		const entryId = shortId();
 		await this.update( id, async ( record ) => {
@@ -284,7 +285,7 @@ export class LiveChats {
 			await take();
 		} catch ( error ) {
 			if ( error instanceof ServiceError && error.code === 'lease_held' ) {
-				throw new Error( 'This chat is running in another browser. Wait for it to finish.' );
+				throw expectedError( 'This chat is running in another browser. Wait for it to finish.' );
 			}
 			// Offline: the turn runs here, and its entries go up when the service is back.
 			if ( error instanceof ServiceError ) {

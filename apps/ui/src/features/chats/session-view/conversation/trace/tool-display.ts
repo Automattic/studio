@@ -56,7 +56,7 @@ const TOOL_ICONS: Record< string, ComponentType< ComponentProps< 'svg' > > > = {
 	refresh_browser: RotateCwIcon,
 	scaffold_theme: CodeIcon,
 	pick_design: PaletteIcon,
-	plan_sections: ChecklistIcon,
+	compose_sections: PaletteIcon,
 	present_design_options: PaletteIcon,
 	inspect_design: PaletteIcon,
 	validate_blocks: CodeIcon,

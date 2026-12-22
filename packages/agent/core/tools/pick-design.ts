@@ -25,7 +25,7 @@ export function createPickDesignTool( {
 	canAskUser: boolean;
 	tracks?: DesignTracksContext;
 } ) {
-	const shown = { directions: [] as string[], layouts: [] as string[] };
+	const shown = { directions: [] as string[], heroes: [] as string[] };
 	return defineTool(
 		'pick_design',
 		canAskUser

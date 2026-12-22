@@ -448,6 +448,15 @@ async function runTurn(
 		turn.events++;
 		turn.taskId = task?.id ?? update?.taskId ?? turn.taskId;
 		turn.contextId = ( task ?? update )?.contextId ?? turn.contextId;
+		const current = ( task ?? statusUpdate )?.status;
+		if (
+			task &&
+			turn.events === 1 &&
+			task.id === connection.taskId &&
+			PAUSED_STATES.includes( task.status.state )
+		) {
+			return; // The task as it was before this message answered it.
+		}
 		if ( message ) {
 			// A message in place of a task is the complete reply.
 			return { state: 'TASK_STATE_COMPLETED', message };
@@ -456,7 +465,6 @@ async function runTurn(
 			updateArtifact( artifactUpdate.artifact, artifactUpdate.append, artifactUpdate.lastChunk );
 		}
 		for ( const item of task?.artifacts ?? [] ) updateArtifact( item );
-		const current = ( task ?? statusUpdate )?.status;
 		if ( ! current ) return;
 		if ( END_STATES.includes( current.state ) ) {
 			turn.paused = PAUSED_STATES.includes( current.state );

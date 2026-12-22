@@ -362,13 +362,20 @@ describe( 'createA2AConnection', () => {
 	it( 'continues the conversation the server started, answering its paused task', async () => {
 		const sent: object[] = [];
 		const conversations: A2AConversation[] = [];
+		const replies: unknown[] = [];
 		await withServer(
 			async ( request, response ) => {
 				const { id, params } = await readBody( request );
 				const { contextId, taskId } = params.message;
 				sent.push( { contextId, taskId } );
-				const frame = taskId ? update( 'COMPLETED', 'Done' ) : update( 'INPUT_REQUIRED', 'Which?' );
-				answer( response, id, turn( frame ) );
+				// An answered task's stream can start with the task as it was: still paused, still asking.
+				const frames = taskId
+					? [
+							{ result: { task: task( 'INPUT_REQUIRED', '', 'Which?' ) } },
+							update( 'COMPLETED', 'Done' ),
+					  ]
+					: [ update( 'INPUT_REQUIRED', 'Which?' ) ];
+				answer( response, id, { frames } );
 			},
 			async ( endpoint ) => {
 				for ( let index = 0; index < 3; index++ ) {
@@ -377,14 +384,16 @@ describe( 'createA2AConnection', () => {
 						...conversations.at( -1 ),
 						onConversation: ( conversation ) => conversations.push( conversation ),
 					} );
-					await connection.stream!(
+					const { content } = await connection.stream!(
 						connection.model,
 						normalizeContext( { messages: [] } )
 					).result();
+					replies.push( content.map( ( part ) => part.type === 'text' && part.text ) );
 				}
 			}
 		);
 		const { contextId, taskId } = ids;
+		expect( replies ).toEqual( [ [ 'Which?' ], [ 'Done' ], [ 'Which?' ] ] );
 		expect( sent ).toEqual( [ {}, { contextId, taskId }, { contextId } ] );
 		expect( conversations ).toEqual( [
 			{ contextId, taskId },

@@ -3,6 +3,7 @@ import { LiveAgentRuns } from './agent/runs';
 import { readSavedImage } from './agent/platform';
 import { applyBlueprint, type LiveBlueprint } from './blueprint';
 import { LiveChats } from './chats';
+import { expectedError } from './error-reporting';
 import { previewSignInUrl } from '@studio/common/sites/live-preview';
 import { closeSites, openNewSite, openSite, readAsset, type WpCliAsset } from './ssh';
 import type { LiveSignIn } from './auth';
@@ -96,7 +97,7 @@ export function createLiveBackend(
 		// The address that signs the app's preview in to a site, or null when its plan has no SSH.
 		async signInPreview( site: { id: number; url: string }, origin: string ) {
 			if ( ! token ) {
-				throw new Error( 'Log in to WordPress.com first.' );
+				throw expectedError( 'Log in to WordPress.com first.' );
 			}
 			const access = await openSite( token, site, options.wpCli );
 			if ( ! access ) {
@@ -116,7 +117,7 @@ export function createLiveBackend(
 			blueprint: LiveBlueprint
 		) {
 			if ( ! token ) {
-				throw new Error( 'Log in to WordPress.com first.' );
+				throw expectedError( 'Log in to WordPress.com first.' );
 			}
 			const signedIn = token;
 			const access = await openNewSite( () => openSite( signedIn, site, options.wpCli ) );

@@ -193,7 +193,7 @@ Memory is what one bot has learned. **Knowledge** is what the whole organization
 
 ## Channels and threads
 
-**Every channel belongs to the organization, and can be about a site** _(planned)_**.** Channels aren't stored inside sites, because some cover several sites or none, and because what a channel is about can change without moving its history.
+**Every channel belongs to the organization, and can be about a site.** Channels aren't stored inside sites, because some cover several sites or none, and because what a channel is about can change without moving its history.
 
 Tying a channel to a site does two things:
 
@@ -393,7 +393,7 @@ As of December 22, 2026.
 | Automations                                                 | Triggers and dispatch released in Data Machine and Agents API; rules and interface not started                                                                                                   |
 | Invites by link or email                                    | Merged in Agents API ([#683](https://github.com/Automattic/agents-api/pull/683), released in 0.50; [#688](https://github.com/Automattic/agents-api/pull/688)); WordPress Studio side not started |
 | Claude Code, Codex and other local coding agents            | Proposed in [#7003](https://github.com/Automattic/studio/issues/7003), not started                                                                                                               |
-| Channels tied to a site, channels without a bot             | In progress in Agents API ([#695](https://github.com/Automattic/agents-api/issues/695)); WordPress Studio side not started                                                                       |
+| Channels tied to a site, channels without a bot             | Released in Agents API 0.52; WordPress Studio side not started                                                                                                                                   |
 | Organization switcher                                       | Not started                                                                                                                                                                                      |
 | Shared knowledge                                            | Released in Intelligence; gaps are listed under [Shared knowledge](#shared-knowledge); WordPress Studio side not started                                                                         |
 | Studio's own site, approvals                                | Not started                                                                                                                                                                                      |
@@ -426,7 +426,7 @@ One change is needed on WordPress.com before step 3: its site agent endpoint doe
 - With the flag off, WordPress Studio looks and behaves as it does today. Each pull request that adds bot interface checks this.
 - The flag hides interface. It is not a permission: the site still decides who can see a channel or talk to a bot.
 - Chatting with a site's own bot was released in WordPress Studio 2.7.0 and appears only on sites that have one. It stays outside the flag.
-- WordPress Studio has no feature flags today, so the first of these pull requests adds this one, for the desktop app and the browser app.
+- The flag is `STUDIO_MULTIPLAYER=1`, for the desktop app, the browser app and the CLI. It's merged ([#7028](https://github.com/Automattic/studio/pull/7028)), so each piece can reach trunk as soon as it's ready.
 - The flag is removed when the feature is released to everyone.
 
 ## Out of scope

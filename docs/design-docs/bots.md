@@ -40,12 +40,12 @@ A bot is closer to a teammate than to a chat window: it has a role, a place wher
 
 Extra Chill is a music publication running on WordPress, with several bots in production:
 
-| Bot             | Its job                                              | What limits it                                                 |
-| --------------- | ---------------------------------------------------- | -------------------------------------------------------------- |
-| Extra Chill Bot | The main bot: builds and runs the site with its team | The permissions of the person speaking                         |
-| Events Bot      | Works on the events site                             | Tied to that site, with web search and image tools turned off  |
-| Events Reviewer | Reviews event submissions                            | Six tools: reading events and venues, and recording a decision |
-| Game Master     | Narrates an interactive story                        | One tool: moving the story forward                             |
+| Bot             | Its job                                | What limits it                                                 |
+| --------------- | -------------------------------------- | -------------------------------------------------------------- |
+| Extra Chill Bot | Builds and runs the site with its team | The permissions of the person speaking                         |
+| Events Bot      | Works on the events site               | Tied to that site, with web search and image tools turned off  |
+| Events Reviewer | Reviews event submissions              | Six tools: reading events and venues, and recording a decision |
+| Game Master     | Narrates an interactive story          | One tool: moving the story forward                             |
 
 The bots differ in job, tools, model and where they run. To the people using them they are the same kind of thing.
 

@@ -107,6 +107,12 @@ function getRequestIsLocalPhp(): string {
 	`;
 }
 
+// PHP for the merged core, theme and user styles, or null for a classic theme.
+const GLOBAL_STYLES_PHP = `( wp_is_block_theme() ? [
+	'settings' => (object) wp_get_global_settings(),
+	'styles' => (object) wp_get_global_styles( [], [ 'transforms' => [ 'resolve-variables' ] ] ),
+] : null )`;
+
 function getStandardMuPlugins( options: MuPluginOptions ): MuPlugin[] {
 	const muPlugins: MuPlugin[] = [];
 	muPlugins.push( {
@@ -381,14 +387,7 @@ STUDIO_PREVIEW_SHORTCUTS;
 		 * @when after_wp_load
 		 */
 		WP_CLI::add_command( 'studio get-global-styles', function() {
-			if ( ! wp_is_block_theme() ) {
-				echo wp_json_encode( null );
-				return;
-			}
-			echo wp_json_encode( [
-				'settings' => (object) wp_get_global_settings(),
-				'styles' => (object) wp_get_global_styles( [], [ 'transforms' => [ 'resolve-variables' ] ] ),
-			] );
+			echo wp_json_encode( ${ GLOBAL_STYLES_PHP } );
 		} );
 
 		`,
@@ -440,7 +439,23 @@ STUDIO_PREVIEW_SHORTCUTS;
 			exit;
 		}
 
-		// The API needs only WordPress core, so the site's plugins are not loaded for it.
+		// These read what the site shows, which its plugins and theme can filter, so they
+		// answer once everything has loaded.
+		$studio_admin_api_action = $_POST['action'] ?? '';
+		if ( in_array( $studio_admin_api_action, [ 'get_global_styles', 'get_active_theme' ], true ) ) {
+			add_action( 'wp_loaded', function() use ( $studio_admin_api_action ) {
+				$result = 'get_active_theme' === $studio_admin_api_action
+					? get_stylesheet()
+					: ${ GLOBAL_STYLES_PHP };
+				status_header( 200 );
+				header( 'Content-Type: application/json' );
+				echo wp_json_encode( $result );
+				exit;
+			}, PHP_INT_MAX );
+			return;
+		}
+
+		// The other actions need only WordPress core, so the site's plugins are not loaded for them.
 		add_filter( 'option_active_plugins', '__return_empty_array' );
 		add_filter( 'site_option_active_sitewide_plugins', '__return_empty_array' );
 

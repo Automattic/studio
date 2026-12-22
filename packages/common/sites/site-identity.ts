@@ -1,8 +1,11 @@
 import { z } from 'zod';
 import { parseJsonFromPhpOutput } from '@studio/common/lib/php-output-parser';
+import { queryRunningSite } from './running-site';
 import type { ExecuteCliCommand } from '@studio/common/lib/cli-process';
 
-// A site's active theme, read on demand through WP-CLI without starting its server.
+// A site's theme, read from its running server, or through WP-CLI when that can't answer.
+
+type SiteLocation = { path: string; port: number };
 
 const themeDetailsSchema = z.object( {
 	name: z.string().catch( '' ),
@@ -45,15 +48,33 @@ export async function readThemeDetails(
 	);
 }
 
+export async function readActiveThemeSlug(
+	execute: ExecuteCliCommand,
+	site: SiteLocation
+): Promise< string | undefined > {
+	try {
+		return z.string().parse( await queryRunningSite( site.port, 'get_active_theme' ) );
+	} catch {
+		return ( await readThemeDetails( execute, site.path ).catch( () => undefined ) )?.slug;
+	}
+}
+
+const globalStylesSchema = z
+	.object( {
+		settings: z.record( z.string(), z.unknown() ),
+		styles: z.record( z.string(), z.unknown() ),
+	} )
+	.nullable();
+
 export async function readGlobalStyles(
 	execute: ExecuteCliCommand,
-	sitePath: string
+	site: SiteLocation
 ): Promise< Record< string, unknown > | null > {
-	return z
-		.object( {
-			settings: z.record( z.string(), z.unknown() ),
-			styles: z.record( z.string(), z.unknown() ),
-		} )
-		.nullable()
-		.parse( await runStudioWpCommand( execute, sitePath, 'get-global-styles' ) );
+	try {
+		return globalStylesSchema.parse( await queryRunningSite( site.port, 'get_global_styles' ) );
+	} catch {
+		return globalStylesSchema.parse(
+			await runStudioWpCommand( execute, site.path, 'get-global-styles' )
+		);
+	}
 }

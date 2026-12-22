@@ -223,7 +223,7 @@ import {
 	readSiteEmail,
 } from '@studio/common/sites/site-email';
 import { readSiteAgents } from '@studio/common/sites/site-agents';
-import { readGlobalStyles } from '@studio/common/sites/site-identity';
+import { readActiveThemeSlug, readGlobalStyles } from '@studio/common/sites/site-identity';
 import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
 import { readSiteSource } from '@studio/common/sites/site-source';
 import {
@@ -1256,29 +1256,19 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	const activeThemeSlug = ( sitePath: string ) => () =>
-		new Promise< string | undefined >( ( resolve ) => {
-			const [ emitter ] = execute( [ 'wp', '--path', sitePath, 'option', 'get', 'stylesheet' ], {
-				output: 'capture',
-			} );
-			emitter.on( 'success', ( { result } ) =>
-				resolve( result?.stdout.trim().split( '\n' ).pop()?.trim() )
-			);
-			emitter.on( 'failure', () => resolve( undefined ) );
-			emitter.on( 'error', () => resolve( undefined ) );
-		} );
-
 	api.get(
 		'/sites/:id/design',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const sitePath = await readSitePath( req.params.id );
-			if ( ! sitePath ) {
+			const site = await readSite( req.params.id );
+			if ( ! site ) {
 				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );
 				return;
 			}
 			res.json(
-				await readSiteDesign( sitePath, activeThemeSlug( sitePath ), () =>
-					readGlobalStyles( execute, sitePath )
+				await readSiteDesign(
+					site.path,
+					() => readActiveThemeSlug( execute, site ),
+					() => readGlobalStyles( execute, site )
 				)
 			);
 		} )
@@ -1287,8 +1277,8 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post(
 		'/sites/:id/design/fixes',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const sitePath = await readSitePath( req.params.id );
-			if ( ! sitePath ) {
+			const site = await readSite( req.params.id );
+			if ( ! site ) {
 				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );
 				return;
 			}
@@ -1297,7 +1287,9 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 400 ).json( { error: 'Invalid design fixes' } );
 				return;
 			}
-			res.json( await fixSiteDesign( sitePath, activeThemeSlug( sitePath ), fixes.data ) );
+			res.json(
+				await fixSiteDesign( site.path, () => readActiveThemeSlug( execute, site ), fixes.data )
+			);
 		} )
 	);
 

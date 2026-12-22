@@ -15,8 +15,13 @@ import { getAgentEndFailure } from '@studio/agent/protocol/errors';
 import {
 	findLastAssistant,
 	getEmptyStopContinuation,
+	getLengthStopContinuation,
+	getLengthStopError,
 	isEmptyStop,
+	isLengthStop,
 	MAX_EMPTY_STOP_CONTINUES,
+	MAX_LENGTH_STOP_CONTINUES,
+	withLengthStopError,
 } from '@studio/agent/protocol/session-events';
 import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
 import { compactionSummaryMessage, createCompactor } from './compaction';
@@ -35,6 +40,7 @@ export { undoGalleryEdit } from '@studio/agent/core/gallery-references';
 
 const TURN_CONTEXT_TYPE = 'studio.turn_context';
 const EMPTY_STOP_CONTINUE_TYPE = 'studio.empty_stop_continue';
+const LENGTH_STOP_CONTINUE_TYPE = 'studio.length_stop_continue';
 const NO_ACTIVE_SITE = '<studio-context>\nNo site is active.\n</studio-context>';
 
 // An entry before the store gives it its id, parent and time.
@@ -278,6 +284,10 @@ async function runTurn(
 	let finalEvent: AgentEvent | undefined;
 	let emptyStopContinues = 0;
 	let continuation: string | undefined;
+	let lengthStops = 0;
+	let lengthStopContinues = 0;
+	let continueAfterLengthStop = false;
+	let lengthStopFailed = false;
 	agent.subscribe( async ( event ) => {
 		if ( event.type === 'message_start' && event.message.role === 'user' ) {
 			declinedActions.clear();
@@ -286,6 +296,17 @@ async function runTurn(
 				uploads.delete( event.message );
 				const media = await chatMediaContext( { host, liveSite: live }, config.activeSite, images );
 				if ( media ) event.message.content.push( { type: 'text', text: media } );
+			}
+		}
+		if (
+			event.type === 'message_end' &&
+			event.message.role === 'assistant' &&
+			event.message.stopReason === 'length'
+		) {
+			lengthStops++;
+			if ( lengthStops > MAX_LENGTH_STOP_CONTINUES ) {
+				lengthStopFailed = true;
+				agent.abort();
 			}
 		}
 		if ( event.type === 'message_end' && event.message.role !== 'system' ) {
@@ -308,11 +329,27 @@ async function runTurn(
 			return;
 		}
 		const lastAssistant = findLastAssistant( event.messages );
-		const willRetry =
+		if (
+			lengthStopFailed ||
+			( isLengthStop( lastAssistant ) && lengthStopContinues >= MAX_LENGTH_STOP_CONTINUES )
+		) {
+			const failed = withLengthStopError( event, getLengthStopError() );
+			finalEvent = failed;
+			config.onEvent( { ...shownEvent( failed ), willRetry: false } );
+			return;
+		}
+		continueAfterLengthStop =
 			! isInterrupted() &&
-			emptyStopContinues < MAX_EMPTY_STOP_CONTINUES &&
-			isEmptyStop( lastAssistant );
-		if ( willRetry ) {
+			lengthStopContinues < MAX_LENGTH_STOP_CONTINUES &&
+			isLengthStop( lastAssistant );
+		const willRetry =
+			continueAfterLengthStop ||
+			( ! isInterrupted() &&
+				emptyStopContinues < MAX_EMPTY_STOP_CONTINUES &&
+				isEmptyStop( lastAssistant ) );
+		if ( continueAfterLengthStop ) {
+			continuation = getLengthStopContinuation();
+		} else if ( willRetry ) {
 			continuation = getEmptyStopContinuation( lastAssistant );
 		}
 		finalEvent = event;
@@ -333,11 +370,20 @@ async function runTurn(
 		...( context && context !== stated ? [ customMessage( TURN_CONTEXT_TYPE, context ) ] : [] ),
 		userMessage( config.prompt, config.images ),
 	] );
-	while ( continuation && ! isInterrupted() ) {
+	while ( continuation && ! isInterrupted() && ! lengthStopFailed ) {
 		const message = continuation;
 		continuation = undefined;
+		if ( continueAfterLengthStop ) {
+			continueAfterLengthStop = false;
+			lengthStopContinues++;
+			await agent.prompt( customMessage( LENGTH_STOP_CONTINUE_TYPE, message ) );
+			continue;
+		}
 		emptyStopContinues++;
 		await agent.prompt( customMessage( EMPTY_STOP_CONTINUE_TYPE, message ) );
+	}
+	if ( lengthStopFailed && finalEvent?.type === 'agent_end' ) {
+		finalEvent = withLengthStopError( finalEvent, getLengthStopError() );
 	}
 	await pendingWork.settle();
 	if ( preview.stale ) {

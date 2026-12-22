@@ -453,3 +453,44 @@ it( 'asks again for a declined action after the user steers the turn', async () 
 	expect( await turn.result ).toEqual( {} );
 	expect( ask ).toHaveBeenCalledTimes( 2 );
 } );
+
+it( 'asks the model to continue after a reply hits the output token limit', async () => {
+	let continues = 0;
+	faux.setResponses( [
+		fauxAssistantMessage(
+			fauxToolCall( 'Write', { path: 'wp-content/note.txt', content: 'hello' } ),
+			{ stopReason: 'length' }
+		),
+		fauxAssistantMessage( [], { stopReason: 'length' } ),
+		() => {
+			continues += 1;
+			return fauxAssistantMessage( 'Wrote a shorter note.' );
+		},
+	] );
+
+	expect( await startTurn( 'Write a note' ).result ).toEqual( {} );
+	expect( continues ).toBe( 1 );
+	expect(
+		entries.some(
+			( entry ) =>
+				entry.type === 'message' &&
+				entry.message.role === 'assistant' &&
+				entry.message.content.some(
+					( block ) => block.type === 'text' && block.text === 'Wrote a shorter note.'
+				)
+		)
+	).toBe( true );
+} );
+
+it( 'ends with an error when length stops keep cutting the reply off', async () => {
+	faux.setResponses( [
+		fauxAssistantMessage( [], { stopReason: 'length' } ),
+		fauxAssistantMessage( [], { stopReason: 'length' } ),
+		fauxAssistantMessage( [], { stopReason: 'length' } ),
+	] );
+
+	const result = await startTurn( 'Write a note' ).result;
+	expect( result.failure ).toBe(
+		'The reply was cut off because it reached the output limit. Try again with a smaller request.'
+	);
+} );

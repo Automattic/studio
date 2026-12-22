@@ -1,3 +1,4 @@
+import { __ } from '@wordpress/i18n';
 import type { AgentMessage } from '@earendil-works/pi-agent-core';
 import type { AssistantMessage } from '@earendil-works/pi-ai';
 import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent';
@@ -42,6 +43,44 @@ export function getEmptyStopContinuation( message: AssistantMessage | undefined 
 	return reasoning
 		? `Your reasoning was cut off before you replied. Continue from where it stopped:\n\n${ reasoning }`
 		: 'continue';
+}
+
+// A reply cut off by the output token limit. pi drops any tool call from that
+// reply and asks the model again; if the turn still ends here, the user sees
+// neither a finished answer nor an error.
+export function isLengthStop( message: AssistantMessage | undefined ): boolean {
+	return message?.stopReason === 'length';
+}
+
+// Resume a length stop with a message the user doesn't see, up to this many
+// times per turn. The same bound stops a model that keeps emitting truncated
+// tool calls.
+export const MAX_LENGTH_STOP_CONTINUES = 2;
+
+export function getLengthStopContinuation(): string {
+	return 'Your previous reply hit the output token limit and was cut off, so any tool call in it was not run. Re-issue the work as a smaller tool call, or split it into smaller steps. Do not repeat the oversized call.';
+}
+
+export function getLengthStopError(): string {
+	return __(
+		'The reply was cut off because it reached the output limit. Try again with a smaller request.'
+	);
+}
+
+export function withLengthStopError< E extends { messages: ReadonlyArray< AgentMessage > } >(
+	event: E,
+	errorMessage: string
+): E {
+	const last = findLastAssistant( event.messages );
+	if ( ! last ) {
+		return event;
+	}
+	return {
+		...event,
+		messages: event.messages.map( ( message ) =>
+			message === last ? { ...last, stopReason: 'error' as const, errorMessage } : message
+		),
+	};
 }
 
 export interface AgentEndTurnResult {

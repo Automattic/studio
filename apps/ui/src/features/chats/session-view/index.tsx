@@ -194,9 +194,10 @@ function SessionViewContent( {
 	const siteAgent = sessionId ? recordedSiteAgent : resolveDraftSiteAgent( agents, draft );
 	const localBots = useOrganizationBots( { enabled: effectiveEnvironment !== 'live' } );
 	const { data: preferences } = useUserPreferences();
+	const multiplayer = !! preferences?.multiplayer;
 	// WordPress.com runs one agent per site, so a chat there switches agents instead.
 	const mentionsAgents =
-		!! preferences?.multiplayer &&
+		multiplayer &&
 		!! siteAgent &&
 		!! agents &&
 		agents.length > 1 &&
@@ -888,6 +889,7 @@ function SessionViewContent( {
 						environment={ effectiveEnvironment }
 						bots={ mentionsAgents ? agents : localBots }
 						siteAgents={ agents }
+						showInitials={ multiplayer }
 						siteAgent={ siteAgent }
 						offerStudioAgent={ ! sessionId || ! siteAgent }
 						onAgentChange={
@@ -944,6 +946,7 @@ function SessionViewContent( {
 					<Conversation
 						data={ data }
 						siteAgents={ agents ?? localBots }
+						showAvatars={ multiplayer }
 						isRunning={ isRunning }
 						startedAt={ startedAt }
 						pendingQuestions={ pendingQuestionTexts }

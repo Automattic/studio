@@ -8,7 +8,7 @@ import {
 	type StudioChatImage,
 } from '@studio/agent/protocol/chat-images';
 import { galleryId, gallerySourceId, replyImageId } from '@studio/agent/protocol/gallery-edit';
-import { importChatMedia, type StudioAgentHost } from '@studio/agent/node';
+import { galleryEditInstructions, saveGalleryEdit, type StudioAgentHost } from '@studio/agent/node';
 import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 
 function format( bytes: Buffer ) {
@@ -44,6 +44,7 @@ export async function prepareGalleryEdit(
 	const work = await mkdtemp( path.join( tmpdir(), 'studio-photo-' ) );
 	const input = path.join( work, 'source.' + source.mimeType.slice( 6 ) );
 	const output = path.join( work, 'edited.png' );
+	const variation = path.join( work, 'variation.png' );
 	const original = Buffer.from( source.dataBase64, 'base64' );
 	const cleanup = () => rm( work, { recursive: true, force: true } );
 	try {
@@ -57,22 +58,25 @@ export async function prepareGalleryEdit(
 			'The full source photo is attachment ' +
 				( images.indexOf( source ) + 1 ) +
 				( selected && hasAnnotations ? '. Any annotated crops refer to this image.' : '.' ),
-			'Only if the user asks to edit the image itself, use local image processing tools on this private copy. Preserve the original and keep everything outside the requested change intact. Do not search for the original or upload the copy. Editing a photo alone does not authorize changing the site.',
+			'Only if the user asks to edit the image itself, use local image processing tools on this private copy. Preserve the original and keep everything outside the requested change intact. Do not search for the original or upload the copy.',
 			'Input copy: ' + JSON.stringify( input ),
 			'Write the finished version as PNG to ' +
 				JSON.stringify( output ) +
 				' (maximum 5 MB). The chat displays this automatically. Do not include temporary paths in your reply.',
+			galleryEditInstructions( variation ),
 			'For questions, site changes or reference images, follow the normal workflow without writing an edited copy. If an image edit is not possible, explain why and leave the output absent.',
 		].join( '\n' ),
-		async finish( success: boolean, sitePath?: string ) {
+		async finish( success: boolean, sitePath?: string, updateUses = true ) {
 			try {
 				if ( ! success ) return;
-				const file = await open(
-					output,
-					constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
-				).catch( ( error: NodeJS.ErrnoException ) => {
-					if ( error.code !== 'ENOENT' ) throw error;
-				} );
+				const readOutput = ( filePath: string ) =>
+					open( filePath, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK ).catch(
+						( error: NodeJS.ErrnoException ) => {
+							if ( error.code !== 'ENOENT' ) throw error;
+						}
+					);
+				const separate = await readOutput( variation );
+				const file = separate ?? ( await readOutput( output ) );
 				if ( ! file ) return;
 				let bytes: Buffer;
 				try {
@@ -112,13 +116,12 @@ export async function prepareGalleryEdit(
 					],
 				} );
 				if ( sitePath ) {
-					try {
-						const [ result ] = await importChatMedia( { host }, sitePath, [ { name, bytes } ] );
-						if ( ! result || 'error' in result || ! result.id || ! result.url )
-							return 'import-failed';
-					} catch {
-						return 'import-failed';
-					}
+					return await saveGalleryEdit(
+						{ host },
+						sitePath,
+						{ name, bytes },
+						updateUses && ! separate && ! source.annotationCapture ? original : undefined
+					);
 				}
 			} finally {
 				await cleanup();

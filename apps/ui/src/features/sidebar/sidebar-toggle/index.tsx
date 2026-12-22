@@ -1,10 +1,9 @@
-import { IconButton, Tooltip, TooltipTrigger, TooltipContent } from '@studio/ds';
+import { SidebarIconButton, Tooltip, TooltipTrigger, TooltipContent } from '@studio/ds';
 import { WorkspaceNavigationIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useContext } from 'react';
 import {
 	SidebarHeaderActionContext,
-	useSidebarCollapsed,
 	useSidebarOpen,
 	useSidebarHover,
 	useToggleSidebar,
@@ -21,7 +20,7 @@ function SidebarToggle() {
 			<Tooltip>
 				<TooltipTrigger
 					render={
-						<IconButton
+						<SidebarIconButton
 							highlightOnToggle={ false }
 							label={ label }
 							icon={ <WorkspaceNavigationIcon glyph="panel" /> }
@@ -39,16 +38,11 @@ function SidebarToggle() {
 }
 
 export function HeaderSidebarToggle() {
-	const collapsed = useSidebarCollapsed();
 	const action = useContext( SidebarHeaderActionContext );
 	return (
-		<span
-			className={ styles.headerSlot }
-			data-sidebar-header-slot
-			data-collapsed={ collapsed || undefined }
-		>
+		<span className={ styles.headerSlot } data-sidebar-header-slot>
 			<SidebarToggle />
-			{ collapsed ? action : null }
+			{ action }
 		</span>
 	);
 }

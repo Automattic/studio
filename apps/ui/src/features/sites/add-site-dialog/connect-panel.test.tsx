@@ -103,6 +103,7 @@ describe( 'ConnectPanel', () => {
 		] );
 		fireEvent.click( await screen.findByText( 'Pressable store' ) );
 		expect( screen.getByRole( 'button', { name: 'Work on staging site' } ) ).toBeVisible();
+		expect( screen.getByText( /adds the WordPress Studio plugin/ ) ).toBeVisible();
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally' } ) );
 		expect( onConnect ).toHaveBeenCalledWith( 'wpcom', pressable );
 		expect( screen.getByText( 'Pressable' ) ).toBeVisible();

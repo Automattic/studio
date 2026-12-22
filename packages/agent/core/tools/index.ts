@@ -1,5 +1,6 @@
 import { emitChatArtifactWidgets } from '@studio/agent/core/chat-artifacts';
 import { createAskUserQuestionTool, createShowQuestionsTool } from './ask-user-question';
+import { composeSectionsTool } from './compose-sections';
 import { createConfirmActionTool } from './confirm-action';
 import { bindTool } from './define-tool';
 import { domainChangeTool, domainLookupTool } from './domains';
@@ -35,6 +36,7 @@ export const SITE_TOOL_DEFINITIONS: StudioToolDefinition[] = [
 	runWpCliTool,
 	scaffoldThemeTool,
 	pickDesignTool,
+	composeSectionsTool,
 	validateBlocksTool,
 	takeScreenshotTool,
 	inspectDesignTool,

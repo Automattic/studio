@@ -28,7 +28,7 @@ async function renderForm(
 	initialProps: Partial< Props > = {},
 	connector: FakeConnector = createFakeConnector(
 		{},
-		{ capabilities: { nativeFolderPicker: true, annotatePreview: false, studioLogs: false } }
+		{ capabilities: { nativeFolderPicker: true, studioLogs: false } }
 	)
 ) {
 	const onSubmit = vi.fn();
@@ -205,7 +205,7 @@ describe( 'CreateSiteForm suggestions', () => {
 			initialValues: {
 				name: 'First Blueprint',
 				path: '/sites/first-blueprint',
-				phpVersion: '8.2',
+				phpVersion: '8.3',
 				wpVersion: '6.7',
 				customDomain: 'first.local',
 				enableHttps: true,
@@ -397,7 +397,7 @@ describe( 'CreateSiteForm path', () => {
 	it( 'keeps Change visible and disabled when the host has no folder picker', async () => {
 		const connector = createFakeConnector(
 			{},
-			{ capabilities: { nativeFolderPicker: false, annotatePreview: false, studioLogs: false } }
+			{ capabilities: { nativeFolderPicker: false, studioLogs: false } }
 		);
 		const { user } = await renderForm( { initialValues: { name: 'Bakery' } }, connector );
 		const change = screen.getByRole( 'button', { name: 'Change…' } );
@@ -815,14 +815,14 @@ describe( 'CreateSiteForm fields', () => {
 		);
 		await user.click( siteName() );
 		expect( control ).toHaveAttribute( 'aria-expanded', 'true' );
-		await chooseOption( 'PHP version', '8.2' );
+		await chooseOption( 'PHP version', '8.3' );
 		fireEvent.click( control );
 		expect( control ).toHaveAttribute( 'aria-expanded', 'false' );
 		await waitFor( () =>
 			expect( screen.queryByRole( 'combobox', { name: 'PHP version' } ) ).not.toBeInTheDocument()
 		);
 		fireEvent.click( control );
-		expect( screen.getByRole( 'combobox', { name: 'PHP version' } ) ).toHaveTextContent( '8.2' );
+		expect( screen.getByRole( 'combobox', { name: 'PHP version' } ) ).toHaveTextContent( '8.3' );
 	} );
 
 	it( 'offers file access choices without a PHP runtime choice', async () => {

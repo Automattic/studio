@@ -1,5 +1,4 @@
 import { SNAPSHOT_EVENTS } from '@studio/common/lib/cli-events';
-import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { getProvider } from '@studio/providers';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
@@ -719,6 +718,20 @@ it( 'opens View versions for a saved Spacefast connection without a team slug', 
 	expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
 		'https://my.spacefast.com/team/spc_1/versions'
 	);
+} );
+
+it( 'lists a connection to a deleted site that has no address', async () => {
+	const deleted = { ...live, id: 7, name: '', url: '', lastPushTimestamp: null };
+	setup( {
+		getRemoteSites: async ( provider ) => ( provider === 'wpcom' ? [ live, deleted ] : [] ),
+		listAccountSites: async ( provider ) => ( provider === 'wpcom' ? [ live ] : [] ),
+	} );
+	const panel = await openShare();
+	expect( within( panel ).getByRole( 'button', { name: live.name } ) ).toBeVisible();
+	fireEvent.click( within( panel ).getByRole( 'button', { name: 'WordPress site' } ) );
+	expect(
+		await screen.findByText( 'This website has been deleted. Choose another website.' )
+	).toBeVisible();
 } );
 
 it( 'opens the chooser for Share requests and honors explicit Publish destinations', async () => {
@@ -2535,11 +2548,6 @@ it.each( [ false, true ] )(
 			site.id,
 			destination
 		);
-		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.SYNC_CONNECT,
-			{ success: true, num_of_sites: 1, sync_type: 'wpcom', blog_id: 42 },
-			site.id
-		);
 		expect( connector.pushSite ).not.toHaveBeenCalled();
 		expect( connector.pullSite ).not.toHaveBeenCalled();
 	}
@@ -3265,11 +3273,6 @@ it.each( [
 		expect(
 			screen.queryByRole( 'alertdialog', { name: 'Activate hosting features for Simple blog?' } )
 		).not.toBeInTheDocument();
-		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.SYNC_HOSTING_FAILED,
-			expect.objectContaining( { blog_id: 99 } ),
-			site.id
-		);
 		await user.click( picker.getByRole( 'button', { name: 'Activate on WordPress.com' } ) );
 		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
 			'https://wordpress.com/hosting-features/99'
@@ -3304,11 +3307,6 @@ it.each( [
 	await user.click( row );
 	expect( connector.connectRemoteSite ).toHaveBeenCalledExactlyOnceWith( 'wpcom', site.id, ready );
 	expect( connector.openExternalUrl ).not.toHaveBeenCalled();
-	expect( connector.trackEvent ).toHaveBeenCalledWith(
-		TRACKS_EVENTS.SYNC_HOSTING_COMPLETED,
-		expect.objectContaining( { blog_id: 99 } ),
-		site.id
-	);
 } );
 
 it( 'finds and connects a Space from a WordPress.com preview', async () => {

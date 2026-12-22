@@ -1,5 +1,7 @@
 import { resolveSessionModelForProvider } from '@studio/agent/protocol/sessions/model';
 import { canUsePaidAiModels } from '@studio/common/lib/studio-assistant-quota';
+import { Button } from '@studio/ds';
+import { createInterpolateElement } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
@@ -119,6 +121,23 @@ export function StartComposer( {
 					</div>
 				) }
 			</SessionFrame>
+			{ ! submitted && (
+				<Button
+					className={ styles.poweredBy }
+					variant="ghost"
+					render={ <a href="https://wordpress.com/" target="_blank" rel="noopener noreferrer" /> }
+					nativeButton={ false }
+					role="link"
+				>
+					{ createInterpolateElement(
+						/* translators: <logo/> is the WordPress.com wordmark. */
+						__( 'Powered by <logo/>' ),
+						{
+							logo: <span className={ styles.wordmark } role="img" aria-label="WordPress.com" />,
+						}
+					) }
+				</Button>
+			) }
 		</div>
 	);
 }

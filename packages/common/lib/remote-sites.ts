@@ -20,7 +20,7 @@ export type AccountSite< Id extends SitesProviderId = SitesProviderId > = Provid
 	preview?: { expiresAt?: number; expired: boolean; launchUrl?: string; shareUrl?: string };
 };
 
-export interface SyncTimes {
+interface SyncTimes {
 	localSiteId: string;
 	lastPushTimestamp: string | null;
 	lastPullTimestamp: string | null;

@@ -1,3 +1,4 @@
+import type { GalleryDestination, GalleryUpdate } from '@studio/agent/protocol/gallery-edit';
 import { __ } from '@wordpress/i18n';
 import { imageReplyContent } from '@/data/image-reply';
 import { getBranchOrigin } from '@studio/agent/protocol/branching';
@@ -13,8 +14,13 @@ import {
 	type StudioChatAttachmentSummary,
 	type StudioCustomEntry,
 } from '@studio/agent/protocol/sessions/entry-types';
-import { resolveBatchedAnswerForQuestion } from '@studio/agent/protocol/sessions/question-answer';
 import {
+	formatQuestionAnswers,
+	parseQuestionAnswers,
+	resolveBatchedAnswerForQuestion,
+} from '@studio/agent/protocol/sessions/question-answer';
+import {
+	SKIPPED_QUESTION,
 	getToolResultDiff,
 	getToolResultSkill,
 	type NormalizedToolResult,
@@ -25,6 +31,7 @@ import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 
 export interface AgentQuestionRenderItem {
+	answerEntryId?: string;
 	entryId?: string;
 	key: string;
 	question: string;
@@ -61,6 +68,7 @@ type RenderItem =
 			key: string;
 			text: string;
 			messageText: string;
+			agent?: string;
 			copyText?: string;
 			streaming?: boolean;
 	  }
@@ -83,12 +91,15 @@ type RenderItem =
 			key: string;
 			widgets: StudioChatArtifactWidgetDraft[];
 	  }
+	| { kind: 'gallery-update'; key: string; update: GalleryUpdate; undone: string[] }
 	| { kind: 'progress'; key: string; text: string }
+	| { kind: 'checkpoint-saving'; key: string; siteId: string; first: boolean }
 	| { kind: 'error-marker'; key: string; message: string };
 
 // A turn’s collapsible activity and elapsed time.
 export interface TurnActivity {
 	kind: 'activity';
+	gallery?: { destinations: GalleryDestination[]; undone: string[]; failed?: boolean };
 	items: Exclude< RenderItem, { kind: 'progress' } >[];
 	key: string;
 	startedAt: number | null;
@@ -108,6 +119,8 @@ interface PiAssistantContentBlock {
 
 interface PiAssistantMessageLike {
 	role: 'assistant';
+	provider?: string;
+	agent?: string;
 	content: PiAssistantContentBlock[];
 }
 
@@ -166,6 +179,8 @@ function collectAssistantMessageItems(
 					key: `${ entryIndex }:${ blockIndex }:text`,
 					text,
 					messageText: fullMessageText,
+					...( block === textBlocks[ 0 ] &&
+						message.provider === 'a2a' && { agent: message.agent || 'site-agent' } ),
 					copyText: block === lastTextBlock ? fullMessageText : undefined,
 					streaming: streaming || undefined,
 				} );
@@ -232,11 +247,66 @@ export function appendStreamingReply(
 	];
 }
 
-export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
+// A queued reply and the saved transcript must show the same answers. Leave
+// extra prose in chat if splitting it up would lose part of the message.
+export function readQuestionAnswers( questions: AgentQuestionRenderItem[], text: string ) {
+	const parsed = parseQuestionAnswers(
+		text,
+		questions.map( ( q ) => q.question )
+	);
+	const pairs = questions.flatMap( ( { question } ) =>
+		parsed[ question ] ? [ { question, answer: parsed[ question ] } ] : []
+	);
+	if ( ! pairs.length || formatQuestionAnswers( pairs ) !== text ) return;
+	return Object.fromEntries(
+		questions.map( ( q ) => [ q.question, parsed[ q.question ] ?? SKIPPED_QUESTION ] )
+	);
+}
+
+// Only fold a reply when its full contents can be shown with the original questions.
+function foldQuestionReply(
+	questions: AgentQuestionRenderItem[],
+	entry: StudioCustomEntry< 'studio.user_prompt' >,
+	sessionId: string
+) {
+	const data = entry.data;
+	const target = questions.find( ( q ) => q.entryId && q.entryId === data?.reply?.entryId );
+	if (
+		! target ||
+		target.confirmation ||
+		! data?.text ||
+		data.source !== 'prompt' ||
+		data.reply?.sessionId !== sessionId ||
+		data.attachments?.length ||
+		data.visualAnnotations?.length ||
+		data.checkpointError
+	)
+		return false;
+
+	if (
+		questions.length > 1 &&
+		target === questions[ 0 ] &&
+		questions.some( ( q ) => data.text.startsWith( q.question + ' → ' ) )
+	) {
+		const answers = readQuestionAnswers( questions, data.text );
+		if ( ! answers ) return false;
+		for ( const q of questions ) q.pickedLabel = answers[ q.question ];
+	} else {
+		target.pickedLabel = data.text;
+	}
+	target.answerEntryId = data.inputId ?? entry.id;
+	return true;
+}
+
+export function entriesToRenderItems( entries: SessionEntry[], sessionId?: string ): RenderItem[] {
 	// First pass: collect tool_call_id → tool_result pairings so each
 	// `toolCall` row can render its output inline.
+	const undone = new Set< string >();
 	const resultsByToolCallId = new Map< string, NormalizedToolResult >();
 	for ( const entry of entries ) {
+		if ( isStudioCustomEntryOfType( entry, 'studio.gallery_undone' ) && entry.data?.id ) {
+			undone.add( entry.data.id );
+		}
 		if ( entry.type !== 'message' ) continue;
 		const message = ( entry as { message?: unknown } ).message as PiToolResultLike | undefined;
 		if ( ! message || message.role !== 'toolResult' ) continue;
@@ -255,6 +325,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 	}
 
 	const items: RenderItem[] = [];
+	const foldedReplies = new Set< SessionEntry >();
 	const branchOrigin = getBranchOrigin( entries );
 	for ( let entryIndex = 0; entryIndex < entries.length; entryIndex += 1 ) {
 		const entry = entries[ entryIndex ];
@@ -268,6 +339,7 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 			continue;
 		}
 		if ( isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) {
+			if ( foldedReplies.has( entry ) ) continue;
 			const data = ( entry as StudioCustomEntry< 'studio.user_prompt' > ).data;
 			if ( ! data || ( data.source !== 'prompt' && data.source !== 'steer' ) ) continue;
 			const timestamp = getTimestamp( entry );
@@ -332,11 +404,16 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				if ( ! data ) {
 					continue;
 				}
-				// A confirmation card stands on its own, never in a batch of questions.
-				if ( questions.length && ( data.confirmation || questions[ 0 ].confirmation ) ) {
+				const entryId = entries[ entryIndex ].id;
+				// Adjacent live requests can have identical questions.
+				if (
+					questions.length &&
+					( data.confirmation ||
+						questions[ 0 ].confirmation ||
+						( entryId.startsWith( OPTIMISTIC_QUESTION_ID_PREFIX ) && entryId.endsWith( ':0' ) ) )
+				) {
 					break;
 				}
-				const entryId = entries[ entryIndex ].id;
 				questions.push( {
 					key: `${ entryIndex }:question`,
 					entryId: entryId.startsWith( OPTIMISTIC_QUESTION_ID_PREFIX ) ? undefined : entryId,
@@ -353,12 +430,20 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 				continue;
 			}
 			if ( questions[ 0 ].endsTurn ) {
-				const next = entries
-					.slice( entryIndex + 1 )
-					.find( ( later ) => isStudioCustomEntryOfType( later, 'studio.user_prompt' ) );
-				const repliedTo = next?.data?.reply?.entryId;
-				if ( next && ! questions.some( ( question ) => question.entryId === repliedTo ) ) {
-					for ( const question of questions ) question.answeredInChat = true;
+				for ( let i = entryIndex + 1; i < entries.length; i++ ) {
+					const later = entries[ i ];
+					if ( isStudioCustomEntryOfType( later, 'studio.agent_question' ) ) {
+						for ( const q of questions ) q.answeredInChat = true;
+						break;
+					}
+					if ( ! isStudioCustomEntryOfType( later, 'studio.user_prompt' ) ) continue;
+					if ( sessionId && foldQuestionReply( questions, later, sessionId ) ) {
+						foldedReplies.add( later );
+					} else if ( ! questions.some( ( q ) => q.answerEntryId ) ) {
+						for ( const q of questions ) q.answeredInChat = true;
+						break;
+					}
+					if ( questions.length === 1 ) break;
 				}
 			}
 			items.push( {
@@ -390,6 +475,19 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 			continue;
 		}
 
+		if ( isStudioCustomEntryOfType( entry, 'studio.checkpoint_saving' ) ) {
+			const data = ( entry as StudioCustomEntry< 'studio.checkpoint_saving' > ).data;
+			if ( data?.siteId ) {
+				items.push( {
+					kind: 'checkpoint-saving',
+					key: `${ entryIndex }:checkpoint`,
+					siteId: data.siteId,
+					first: data.first,
+				} );
+			}
+			continue;
+		}
+
 		if ( isStudioCustomEntryOfType( entry, 'studio.tool_progress' ) ) {
 			const text = ( entry as StudioCustomEntry< 'studio.tool_progress' > ).data?.message?.trim();
 			if ( text ) {
@@ -400,6 +498,17 @@ export function entriesToRenderItems( entries: SessionEntry[] ): RenderItem[] {
 
 		if ( isStudioCustomEntryOfType( entry, 'studio.turn_closed' ) ) {
 			const data = ( entry as StudioCustomEntry< 'studio.turn_closed' > ).data;
+			if ( data?.galleryUpdate ) {
+				const update = data.galleryUpdate;
+				items.push( {
+					kind: 'gallery-update',
+					key: `${ entryIndex }:gallery-update`,
+					update,
+					undone: ( update.destinations ?? ( update.change ? [ update.change ] : [] ) )
+						.map( ( change ) => change.id )
+						.filter( ( id ) => undone.has( id ) ),
+				} );
+			}
 			if ( data?.galleryImportFailed ) {
 				items.push( {
 					kind: 'error-marker',
@@ -435,9 +544,12 @@ const entryIndexOf = ( item: RenderItem ) => Number.parseInt( item.key, 10 );
  */
 export function entriesToTranscriptItems(
 	entries: SessionEntry[],
-	run: { running: boolean; startedAt: number | null } = { running: false, startedAt: null }
+	run: { running: boolean; startedAt: number | null; sessionId?: string } = {
+		running: false,
+		startedAt: null,
+	}
 ): TranscriptItem[] {
-	const items = entriesToRenderItems( entries );
+	const items = entriesToRenderItems( entries, run.sessionId );
 	const turns: Array< [ number, number ] > = [];
 	let turnStart = 0;
 	entries.forEach( ( entry, index ) => {
@@ -504,10 +616,19 @@ export function entriesToTranscriptItems(
 			lastActivityItem.checkpoint = prompt.data.checkpoint;
 		}
 		const activityKeys = new Set( activityItems.map( ( item ) => item.key ) );
+		const gallery = visible.find( ( item ) => item.kind === 'gallery-update' );
+		if ( gallery?.update.destinations?.length ) activityKeys.add( gallery.key );
 		const outside = visible.filter( ( item ) => ! activityKeys.has( item.key ) );
 		const activity: TurnActivity = {
 			kind: 'activity',
 			items: activityItems,
+			...( gallery?.update.destinations?.length && {
+				gallery: {
+					destinations: gallery.update.destinations,
+					undone: gallery.undone,
+					failed: gallery.update.failed,
+				},
+			} ),
 			key: `${ start }:activity`,
 			startedAt: ( running ? run.startedAt : null ) ?? getTimestamp( prompt ),
 			endedAt: running ? null : getTimestamp( closed ?? turnEntries[ turnEntries.length - 1 ] ),

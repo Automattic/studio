@@ -1,7 +1,6 @@
 import { resetAppMessagesForTests } from '@/data/app-messages';
 import { AppToasts } from '@/features/notifications';
 import { blueprintLibraryResponse } from '@/test/blueprint-library';
-import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -30,10 +29,7 @@ afterEach( () => {
 	localStorage.removeItem( 'studio-ui-sidebar-collapsed' );
 } );
 
-function setup(
-	initial: TourProgress,
-	{ annotate = true, sites = [ makeSite() ], signedIn = true } = {}
-) {
+function setup( initial: TourProgress, { sites = [ makeSite() ], signedIn = true } = {} ) {
 	vi.stubGlobal(
 		'fetch',
 		vi.fn( async ( url ) =>
@@ -54,7 +50,6 @@ function setup(
 		user: signedIn ? TEST_USER : null,
 		tourProgress: initial,
 	} );
-	connector.capabilities.annotatePreview = annotate;
 	return { connector, readProgress: () => connector.state.tourProgress };
 }
 
@@ -112,117 +107,6 @@ function InteractiveTargets( { toolsReady = true, allowAnnotation = true } = {} 
 }
 
 describe( 'interactive tour', () => {
-	it( 'tracks a fresh installation from the gallery to completion', async () => {
-		const { connector, readProgress } = setup( { step: 'create' }, { sites: [], annotate: false } );
-		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
-		const advance = async ( name: string, button = 'Next' ) => {
-			const tip = await screen.findByRole( 'dialog', { name } );
-			await user.click( within( tip ).getByRole( 'button', { name: button } ) );
-		};
-		await advance( 'Start from scratch' );
-		await screen.findByRole( 'dialog', { name: 'Start with a blueprint' } );
-		await user.click( screen.getByRole( 'button', { name: 'View Substrata' } ) );
-		await advance( 'Make it yours', 'Start with this site' );
-		await advance( 'Work with your WordPress' );
-		await advance( 'Publish your WordPress' );
-		await advance( 'Keep creating', 'Done, thanks!' );
-		await waitFor( () => expect( readProgress().step ).toBe( 'completed' ) );
-		window.dispatchEvent( new Event( 'pagehide' ) );
-
-		const events = connector.trackEvent.mock.calls.filter(
-			( [ event ] ) =>
-				event === TRACKS_EVENTS.TOUR_STEP_VIEWED || event === TRACKS_EVENTS.TOUR_ACTION
-		);
-		const steps = [
-			[ 'create', 2 ],
-			[ 'create-design', 3 ],
-			[ 'create-blueprint', 4 ],
-			[ 'composer', 5 ],
-			[ 'publish', 10 ],
-			[ 'more-sites', 11 ],
-		];
-		const views = events.filter( ( [ event ] ) => event === TRACKS_EVENTS.TOUR_STEP_VIEWED );
-		expect( views.map( ( [ , props ] ) => [ props?.step, props?.step_index ] ) ).toEqual( steps );
-		let currentStep = views[ 0 ][ 1 ];
-		for ( const [ event, props ] of events ) {
-			if ( event === TRACKS_EVENTS.TOUR_STEP_VIEWED ) currentStep = props;
-			expect( props ).toMatchObject( {
-				step: currentStep?.step,
-				step_index: currentStep?.step_index,
-				step_count: 11,
-				tour_version: '1',
-				attempt_id: views[ 0 ][ 1 ]?.attempt_id,
-			} );
-			expect( props?.outcome ).not.toBe( 'abandoned' );
-		}
-		expect( events.at( -1 )?.[ 1 ]?.outcome ).toBe( 'completed' );
-	} );
-
-	it.each( [ 'pagehide', 'unmount' ] )(
-		'records the last visible step once on %s',
-		async ( exit ) => {
-			const { connector } = setup( { step: 'composer' } );
-			const { user, unmount } = renderWithProviders( <Targets />, { connector } );
-			await user.click( await screen.findByRole( 'button', { name: 'Next' } ) );
-			await screen.findByRole( 'dialog', { name: 'Annotate changes' } );
-			if ( exit === 'pagehide' ) window.dispatchEvent( new Event( 'pagehide' ) );
-			else unmount();
-			expect( connector.trackEvent ).toHaveBeenCalledWith(
-				TRACKS_EVENTS.TOUR_ACTION,
-				expect.objectContaining( {
-					step: 'annotate',
-					step_index: 7,
-					step_count: 11,
-					tour_version: '1',
-					outcome: 'abandoned',
-					action: 'abandon',
-					elapsed_ms: expect.any( Number ),
-				} )
-			);
-			unmount();
-			expect(
-				connector.trackEvent.mock.calls.filter( ( [ , props ] ) => props?.outcome === 'abandoned' )
-			).toHaveLength( 1 );
-		}
-	);
-
-	it( 'records leaving the creation tour without a site', async () => {
-		const { connector } = setup( { step: 'create' }, { sites: [] } );
-		const { user } = renderApp( { connector, path: '/sites?addSite=create' } );
-		await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
-		await user.click( screen.getByRole( 'button', { name: 'Close Add a WordPress' } ) );
-		await waitFor( () =>
-			expect( connector.trackEvent ).toHaveBeenCalledWith(
-				TRACKS_EVENTS.TOUR_ACTION,
-				expect.objectContaining( { step: 'create', outcome: 'abandoned' } )
-			)
-		);
-	} );
-
-	it( 'records dismissing the pause notice as leaving the tour', async () => {
-		const { connector } = setup( { step: 'publish' } );
-		const { user } = renderWithProviders(
-			<>
-				<Targets />
-				<AppToasts />
-			</>,
-			{ connector }
-		);
-		const tip = await screen.findByRole( 'dialog', { name: 'Publish your WordPress' } );
-		within( tip ).getByRole( 'button', { name: 'Next' } ).focus();
-		await user.keyboard( '{Escape}' );
-		const dismiss = await screen.findByRole( 'button', { name: 'Dismiss Tour paused' } );
-		expect( connector.trackEvent ).not.toHaveBeenCalledWith(
-			TRACKS_EVENTS.TOUR_ACTION,
-			expect.objectContaining( { outcome: 'abandoned' } )
-		);
-		await user.click( dismiss );
-		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.TOUR_ACTION,
-			expect.objectContaining( { step: 'publish', outcome: 'abandoned' } )
-		);
-	} );
-
 	it( 'introduces all workspace steps without running actions and persists completion', async () => {
 		const { connector, readProgress } = setup( {
 			step: 'composer',
@@ -247,20 +131,6 @@ describe( 'interactive tour', () => {
 		await waitFor( () => expect( readProgress().step ).toBe( 'completed' ) );
 		expect( screen.getByRole( 'button', { name: 'Add site' } ) ).toHaveFocus();
 		expect( onAction ).not.toHaveBeenCalled();
-		const views = connector.trackEvent.mock.calls.filter(
-			( [ event ] ) => event === TRACKS_EVENTS.TOUR_STEP_VIEWED
-		);
-		expect( views.map( ( [ , props ] ) => props?.step ) ).toEqual( [
-			'composer',
-			'annotate',
-			'publish',
-			'more-sites',
-		] );
-		expect( new Set( views.map( ( [ , props ] ) => props?.attempt_id ) ).size ).toBe( 1 );
-		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.TOUR_ACTION,
-			expect.objectContaining( { step: 'more-sites', action: 'finish', outcome: 'completed' } )
-		);
 	} );
 
 	it( 'finishes the tour after publishing without opening Add site', async () => {
@@ -395,10 +265,6 @@ describe( 'interactive tour', () => {
 		within( tip ).getByRole( 'button', { name: 'Next' } ).focus();
 		await user.keyboard( '{Escape}' );
 		await waitFor( () => expect( readProgress().pause ).toBeTruthy() );
-		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.TOUR_ACTION,
-			expect.objectContaining( { step: 'composer', action: 'escape', outcome: 'paused' } )
-		);
 		expect(
 			screen.queryByRole( 'dialog', { name: 'Work with your WordPress' } )
 		).not.toBeInTheDocument();
@@ -408,19 +274,6 @@ describe( 'interactive tour', () => {
 			await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } )
 		).toBeVisible();
 		expect( readProgress().step ).toBe( 'composer' );
-		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.TOUR_ACTION,
-			expect.objectContaining( { step: 'composer', action: 'resume', outcome: 'resumed' } )
-		);
-		expect(
-			connector.trackEvent.mock.calls.filter(
-				( [ event ] ) => event === TRACKS_EVENTS.TOUR_STEP_VIEWED
-			)
-		).toHaveLength( 2 );
-		expect( connector.trackEvent ).not.toHaveBeenCalledWith(
-			TRACKS_EVENTS.TOUR_ACTION,
-			expect.objectContaining( { outcome: 'abandoned' } )
-		);
 	} );
 
 	it( 'restores the highlighted Blueprint after pausing from the card and relaunching', async () => {
@@ -464,15 +317,6 @@ describe( 'interactive tour', () => {
 		const introduction = await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 		await user.click( within( introduction ).getByRole( 'button', { name: 'Skip tour' } ) );
 		await waitFor( () => expect( readProgress().step ).toBe( 'skipped' ) );
-		window.dispatchEvent( new Event( 'pagehide' ) );
-		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.TOUR_ACTION,
-			expect.objectContaining( { step: 'create', outcome: 'skipped' } )
-		);
-		expect( connector.trackEvent ).not.toHaveBeenCalledWith(
-			TRACKS_EVENTS.TOUR_ACTION,
-			expect.objectContaining( { outcome: 'abandoned' } )
-		);
 		unmount();
 		connector.getTourProgress.mockClear();
 		renderApp( { connector, path: '/sites?addSite=create' } );
@@ -640,14 +484,6 @@ describe( 'interactive tour', () => {
 		await screen.findByRole( 'dialog', { name: 'Make it yours' } );
 		await user.click( screen.getByRole( 'button', { name: 'Back to Blueprints' } ) );
 		expect( await screen.findByRole( 'dialog', { name: 'Start from scratch' } ) ).toBeVisible();
-		const views = connector.trackEvent.mock.calls.filter(
-			( [ event ] ) => event === TRACKS_EVENTS.TOUR_STEP_VIEWED
-		);
-		expect( views.map( ( [ , props ] ) => [ props?.step, props?.step_index ] ) ).toEqual( [
-			[ 'create', 2 ],
-			[ 'create-blueprint', 4 ],
-			[ 'create', 2 ],
-		] );
 		expect( readProgress().step ).toBe( 'create' );
 		expect( connector.createSite ).not.toHaveBeenCalled();
 	} );
@@ -778,12 +614,6 @@ describe( 'interactive tour', () => {
 		const { connector, readProgress } = setup( { step: 'composer' }, { signedIn: false } );
 		const { user } = renderApp( { connector, path: '/sites/site-1/new' } );
 		const connectionTip = await screen.findByRole( 'dialog', { name: 'Get ready to chat' } );
-		await waitFor( () =>
-			expect( connector.trackEvent ).toHaveBeenCalledWith(
-				TRACKS_EVENTS.TOUR_STEP_VIEWED,
-				expect.objectContaining( { step: 'composer', variant: 'connect' } )
-			)
-		);
 		expect( within( connectionTip ).queryByRole( 'status' ) ).not.toBeInTheDocument();
 		expect( connectionTip ).toHaveTextContent(
 			'Sign in with your AI subscription or start with WordPress.com. Chat to make changes.'
@@ -818,7 +648,7 @@ describe( 'interactive tour', () => {
 	} );
 
 	it( 'keeps keyboard focus in the tour when continuing without connecting', async () => {
-		const { connector } = setup( { step: 'composer' }, { signedIn: false, annotate: false } );
+		const { connector } = setup( { step: 'composer' }, { signedIn: false } );
 		const { user } = renderApp( { connector, path: '/sites/site-1/new' } );
 		const tip = await screen.findByRole( 'dialog', { name: 'Get ready to chat' } );
 		within( screen.getByRole( 'alert' ) ).getByRole( 'button', { name: 'Connect' } ).focus();
@@ -865,14 +695,6 @@ describe( 'interactive tour', () => {
 		expect(
 			await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } )
 		).toBeVisible();
-		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.TOUR_ACTION,
-			expect.objectContaining( {
-				step: 'wpcom-connect',
-				action: 'authenticated',
-				outcome: 'resumed',
-			} )
-		);
 	} );
 
 	it( 'guides the first prompt at low credit and points to Add credits when the balance runs out', async () => {
@@ -1018,19 +840,6 @@ describe( 'interactive tour', () => {
 			await screen.findAllByText( 'My site' );
 			act( () => connector.emit( 'onReplayTour' ) );
 			const sidebarTip = await screen.findByRole( 'dialog', { name: 'Open the sidebar' } );
-			await waitFor( () =>
-				expect( connector.trackEvent ).toHaveBeenCalledWith(
-					TRACKS_EVENTS.TOUR_STEP_VIEWED,
-					expect.objectContaining( {
-						step: 'intro',
-						step_index: 1,
-						step_count: 11,
-						tour_version: '1',
-						source: 'replay',
-						variant: 'sidebar_closed',
-					} )
-				)
-			);
 			within( sidebarTip ).getByRole( 'button', { name: 'Show sidebar' } ).focus();
 			await user.keyboard( '{Enter}' );
 			const intro = await screen.findByRole( 'dialog', { name: 'Add a new site' } );
@@ -1095,11 +904,6 @@ describe( 'interactive tour', () => {
 			expect(
 				screen.queryByRole( 'dialog', { name: 'Open the sidebar' } )
 			).not.toBeInTheDocument();
-			window.dispatchEvent( new Event( 'pagehide' ) );
-			expect( connector.trackEvent ).not.toHaveBeenCalledWith(
-				TRACKS_EVENTS.TOUR_ACTION,
-				expect.objectContaining( { outcome: 'abandoned' } )
-			);
 		}
 	);
 

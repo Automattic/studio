@@ -19,11 +19,9 @@ const lastConnect = new Map< string, number >();
 export function useConnectLiveSite( remoteSite: string | undefined, hasActiveRun: boolean ) {
 	const connector = useConnector();
 	const connect = useEffectEvent( () => {
-		const connectLiveSite = connector.connectLiveSite;
 		const now = Date.now();
 		if (
 			! remoteSite ||
-			! connectLiveSite ||
 			hasActiveRun ||
 			document.visibilityState !== 'visible' ||
 			now - ( lastConnect.get( remoteSite ) ?? -Infinity ) < CONNECT_EVERY_MS
@@ -31,7 +29,7 @@ export function useConnectLiveSite( remoteSite: string | undefined, hasActiveRun
 			return;
 		}
 		lastConnect.set( remoteSite, now );
-		void connectLiveSite( remoteSite ).catch( () => undefined );
+		void connector.connectLiveSite( remoteSite ).catch( () => undefined );
 	} );
 
 	useEffect( () => {

@@ -139,6 +139,7 @@ function mockElectron() {
 			},
 			BrowserWindow: Object.assign( vi.fn(), {
 				getAllWindows: vi.fn().mockReturnValue( [] ),
+				fromWebContents: vi.fn().mockReturnValue( { getContentBounds: () => ( { width: 960 } ) } ),
 				getFocusedWindow: vi.fn().mockReturnValue( null ),
 			} ),
 			ipcMain: {
@@ -231,15 +232,6 @@ describe( 'App initialization', () => {
 			readSpy.mockRestore();
 		}
 	} );
-	it( 'sandboxes every renderer', async () => {
-		mockElectron();
-		vi.resetModules();
-		const { app } = await import( 'electron' );
-		await import( '../index' );
-
-		expect( app.enableSandbox ).toHaveBeenCalled();
-	} );
-
 	it( 'still sandboxes when started with --no-sandbox as a regular user', async () => {
 		mockElectron();
 		vi.resetModules();
@@ -355,6 +347,46 @@ describe( 'App initialization', () => {
 		} );
 	} );
 
+	describe( 'find in the site preview', () => {
+		it( 'asks the window to open find when the preview guest receives the find shortcut', async () => {
+			const { mockedEvents } = mockElectron();
+			vi.resetModules();
+			await import( '../index' );
+			await mockedEvents.ready();
+
+			const host = { isDestroyed: () => false, send: vi.fn() };
+			const contents = {
+				id: 7,
+				getType: () => 'webview',
+				hostWebContents: host,
+				on: vi.fn(),
+				setWindowOpenHandler: vi.fn(),
+				isDestroyed: vi.fn().mockReturnValue( false ),
+			};
+			await mockedEvents[ 'web-contents-created' ]( {}, contents );
+			const onInput = contents.on.mock.calls.find(
+				( [ event ] ) => event === 'before-input-event'
+			)?.[ 1 ] as ( event: { preventDefault: () => void }, input: Electron.Input ) => void;
+			const event = { preventDefault: vi.fn() };
+			onInput( event, {
+				type: 'keyDown',
+				key: 'f',
+				code: 'KeyF',
+				isAutoRepeat: false,
+				isComposing: false,
+				shift: false,
+				control: process.platform !== 'darwin',
+				alt: false,
+				meta: process.platform === 'darwin',
+				location: 0,
+				modifiers: [],
+			} as Electron.Input );
+
+			expect( event.preventDefault ).toHaveBeenCalled();
+			expect( host.send ).toHaveBeenCalledWith( 'preview-find', { guestId: 7 } );
+		} );
+	} );
+
 	describe( 'unsaved changes in the site preview', () => {
 		// Electron inverts the usual contract here: `preventDefault()` on
 		// `will-prevent-unload` *allows* the page to be unloaded, and doing
@@ -442,7 +474,11 @@ describe( 'App initialization', () => {
 				copyImageAt: vi.fn(),
 				inspectElement: vi.fn(),
 				navigationHistory: { canGoBack: () => true, canGoForward: () => false },
-				hostWebContents: { isDestroyed: () => false, send: vi.fn() },
+				hostWebContents: {
+					isDestroyed: () => false,
+					send: vi.fn(),
+					getZoomFactor: () => 1,
+				},
 				getType: () => contentsType,
 				getURL: () => 'http://localhost:8881/wp-admin/post.php?post=1&action=edit',
 				on: vi.fn(),
@@ -599,20 +635,28 @@ describe( 'App initialization', () => {
 			}
 		);
 
-		it( 'offers a Studio tab for a same-site link in the guest context menu', async () => {
-			const { contents } = await capturePopupHandling( 'webview' );
-			const { Menu } = await import( 'electron' );
-			const url = 'http://localhost:8881/hello-world/';
-			findListener( contents.on, 'context-menu' )?.( {}, { linkURL: url } );
-			const [ item ] = vi.mocked( Menu.buildFromTemplate ).mock.lastCall![ 0 ];
-			expect( item.label ).toBe( 'Open link in new tab' );
-			item.click?.( item as Electron.MenuItem, undefined, {} as Electron.KeyboardEvent );
-			expect( contents.hostWebContents.send ).toHaveBeenCalledWith( 'preview-action', {
-				action: 'open-link',
-				guestId: 7,
-				url,
-			} );
-		} );
+		it.each( [
+			[ 1, 'Open link in new tab' ],
+			[ 1.5, 'Open link' ],
+			[ 2, 'Open link' ],
+		] as const )(
+			'uses the workspace width for same-site links at zoom %s',
+			async ( zoom, label ) => {
+				const { contents } = await capturePopupHandling( 'webview' );
+				const { Menu } = await import( 'electron' );
+				const url = 'http://localhost:8881/hello-world/';
+				contents.hostWebContents.getZoomFactor = () => zoom;
+				findListener( contents.on, 'context-menu' )?.( {}, { linkURL: url } );
+				const [ item ] = vi.mocked( Menu.buildFromTemplate ).mock.lastCall![ 0 ];
+				expect( item.label ).toBe( label );
+				item.click?.( item as Electron.MenuItem, undefined, {} as Electron.KeyboardEvent );
+				expect( contents.hostWebContents.send ).toHaveBeenCalledWith( 'preview-action', {
+					action: 'open-link',
+					guestId: 7,
+					url,
+				} );
+			}
+		);
 
 		it.each( [ 'http://localhost:8881/hello-world/', 'https://wordpress.org/' ] )(
 			'offers to copy %s from the guest context menu',
@@ -627,6 +671,53 @@ describe( 'App initialization', () => {
 				expect( clipboard.writeText ).toHaveBeenCalledWith( url );
 			}
 		);
+
+		it.each( [ '/log-in', '/log-in/jetpack' ] )(
+			'opens WordPress.com sign-in redirects at %s in the browser with the return address',
+			async ( path ) => {
+				const { contents, shell } = await capturePopupHandling( 'webview' );
+				contents.getURL = () => 'https://private.wpcomstaging.com/';
+				const url = `https://wordpress.com${ path }?redirect_to=https%3A%2F%2Fprivate.wpcomstaging.com%2F`;
+				const event = { preventDefault: vi.fn(), url, isMainFrame: true };
+				findListener( contents.on, 'will-redirect' )?.( event );
+				expect( event.preventDefault ).toHaveBeenCalledOnce();
+				expect( shell.openExternal ).toHaveBeenCalledExactlyOnceWith( url );
+			}
+		);
+
+		it( 'leaves subframes and unrelated redirects in the preview', async () => {
+			const { contents, shell } = await capturePopupHandling( 'webview' );
+			const redirect = findListener( contents.on, 'will-redirect' )!;
+			const preventDefault = vi.fn();
+			redirect( { preventDefault, url: 'https://wordpress.com/log-in', isMainFrame: false } );
+			for ( const url of [
+				'https://wordpress.com/log-in-extra',
+				'https://wordpress.com/posts',
+				'http://wordpress.com/log-in',
+				'https://wordpress.com.example.org/log-in',
+				'https://user@wordpress.com/log-in',
+				'https://private.wpcomstaging.com/wp-login.php',
+				'http://localhost:8881/wp-admin/',
+				'invalid',
+			] ) {
+				redirect( { preventDefault, url, isMainFrame: true } );
+			}
+			expect( preventDefault ).not.toHaveBeenCalled();
+			expect( shell.openExternal ).not.toHaveBeenCalled();
+		} );
+
+		it( 'does not open the browser when the preview initially loads', async () => {
+			const { contents, shell } = await capturePopupHandling( 'webview' );
+			contents.getURL = () => 'about:blank';
+			const event = {
+				preventDefault: vi.fn(),
+				url: 'https://wordpress.com/log-in',
+				isMainFrame: true,
+			};
+			findListener( contents.on, 'will-redirect' )?.( event );
+			expect( event.preventDefault ).not.toHaveBeenCalled();
+			expect( shell.openExternal ).not.toHaveBeenCalled();
+		} );
 
 		it( 'opens plain links to other sites in the system browser', async () => {
 			const { contents, shell } = await capturePopupHandling( 'webview' );

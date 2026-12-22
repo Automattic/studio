@@ -102,6 +102,15 @@ export function buildAutoLoginUrl( siteUrl: string, redirectTo?: string ): strin
 	return `${ base }?redirect_to=${ encodeURIComponent( redirectTo ) }`;
 }
 
+export function shouldOpenSiteInBrowser( skipBrowser: boolean ): boolean {
+	return (
+		! skipBrowser &&
+		!! process.stdout.isTTY &&
+		! /^(1|true)$/i.test( process.env.STUDIO_SKIP_BROWSER ?? '' ) &&
+		! process.env.CI
+	);
+}
+
 /**
  * Opens the site in the browser: the Blueprint `landingPage` when the site has one, logged in so
  * admin landing pages don't bounce to the login screen, and the front page otherwise.

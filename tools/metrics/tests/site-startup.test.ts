@@ -62,6 +62,8 @@ test.describe( 'Startup Metrics', () => {
 				} );
 				// The button can read `stopped` while the stop is still finishing and
 				// the button is disabled; don't count that wait as startup time.
+				// Stopping can close the sidebar, which makes the row inert.
+				await sidebar.ensureOpen();
 				await expect( runButton ).toBeEnabled( { timeout: 120_000 } );
 
 				const startTime = Date.now();

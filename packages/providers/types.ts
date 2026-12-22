@@ -23,6 +23,19 @@ import type { ComponentType, ReactNode } from 'react';
 import type { z } from 'zod';
 
 // What Studio stores for each provider.
+// The app the user writes from, as an agent names it: `label` is shown, such as "WordPress Studio".
+export interface AgentClient {
+	name: string;
+	label: string;
+}
+
+export interface SiteAgentOptions {
+	agentId: string;
+	sessionId: string;
+	model?: string;
+	client?: AgentClient;
+}
+
 export interface ProviderConfigs {
 	wpcom: WpcomConfig;
 	anthropic: AnthropicConfig;
@@ -142,7 +155,7 @@ export interface SiteRowsProps< Site extends RemoteSite = RemoteSite > {
 	Row: ComponentType< SiteRowProps >;
 }
 
-export interface SiteRowProps {
+interface SiteRowProps {
 	icon: ReactNode;
 	label: string;
 	trailing?: ReactNode;
@@ -310,7 +323,7 @@ export interface ProviderSitesInfo< Site extends RemoteSite = RemoteSite > {
 }
 
 // How a provider's account connects, and what surfaces show of it.
-export interface ProviderAccount< Config > {
+interface ProviderAccount< Config > {
 	// What Studio stores.
 	configSchema: z.ZodType< Config >;
 	// The first is the default.
@@ -579,7 +592,7 @@ export interface DomainSite extends RemoteSite {
 export type ResolveFrom = { id: string } | { input: Record< string, string > };
 
 // A search of a live site's files, as the agent's Grep asks for it.
-export interface LiveSiteGrep {
+interface LiveSiteGrep {
 	pattern: string;
 	// The file or folder to search, the site's folder when absent.
 	path?: string;
@@ -654,11 +667,11 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 	};
 	// A connection to one of the site's agents (`RemoteSite.agents`), which a chat can
 	// talk to in place of Studio's. `sessionId` names the chat, under which the agent keeps the
-	// conversation; `model` is one of the agent's `models`.
+	// conversation; `model` is one of the agent's `models`; `client` is the app the user writes from.
 	agent?(
 		config: Config | undefined,
 		id: Site[ 'id' ],
-		options: { agentId: SiteAgent[ 'id' ]; sessionId: string; model?: string }
+		options: SiteAgentOptions & { agentId: SiteAgent[ 'id' ] }
 	): AiConnection;
 	// The sites the account can sync with. A deleted site stays in the list
 	// while it is connected (`connectedIds`).

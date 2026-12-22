@@ -1,4 +1,4 @@
-import { designInspectorPlugin } from './design-inspector-plugin';
+import { frameInspectorPlugin } from './frame-inspector-plugin';
 import { liveAssetsPlugin } from './live-assets-plugin';
 import { skillDescriptionsPlugin } from './skill-descriptions-plugin';
 import { createRequire } from 'module';
@@ -96,9 +96,8 @@ const isLive = process.env.STUDIO_TARGET === 'live';
 // Release builds upload source maps under the app's release. The Electron renderer reports through
 // the desktop app's Sentry client; the browser build (`studio ui`) reports on its own, and doesn't
 // serve its maps.
-const { sentryRelease, isDevEnvironment } = getSentryReleaseInfo(
-	createRequire( import.meta.url )( '../studio/package.json' ).version
-);
+const studioVersion: string = createRequire( import.meta.url )( '../studio/package.json' ).version;
+const { sentryRelease, isDevEnvironment } = getSentryReleaseInfo( studioVersion );
 const uploadSourceMaps = ! isDevEnvironment && !! process.env.SENTRY_AUTH_TOKEN;
 
 // The page the dev server serves for document navigations: the browser app, or
@@ -108,7 +107,7 @@ const devEntry =
 
 export default defineConfig( {
 	plugins: [
-		designInspectorPlugin(),
+		frameInspectorPlugin(),
 		skillDescriptionsPlugin(),
 		react(),
 		...( devEntry ? [ browserDevEntryPlugin ] : [] ),
@@ -126,6 +125,7 @@ export default defineConfig( {
 			} ),
 	],
 	define: {
+		__STUDIO_VERSION__: JSON.stringify( studioVersion ),
 		// The release the browser builds report under, when built in CI: a local build reports nothing.
 		// The Electron renderer reports through the app.
 		__SENTRY_RELEASE__: JSON.stringify(

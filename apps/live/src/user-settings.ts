@@ -15,11 +15,10 @@ import {
 	withSidebarSectionSorts,
 	type SidebarSection,
 	type SidebarSectionChange,
-	type SidebarSectionEdit,
 	type SidebarSiteNameChange,
 } from '@studio/common/lib/user-settings/sidebar-sections';
 import { __ } from '@wordpress/i18n';
-import { readSetting, readSettings, writeSettings } from './settings';
+import { readLatestSettings, readSetting, readSettings, writeSettings } from './settings';
 
 // What the user sets in the app and the agent's worker reads: each setting's name and format,
 // with its reader and its writer.
@@ -137,13 +136,21 @@ export async function updateTourProgress< T >( patch: Partial< T > ): Promise< v
 	await writeSettings( { [ TOUR ]: { ...( await readTourProgress< T >() ), ...patch } } );
 }
 
+// Whether the user turned usage statistics off, kept as the other apps keep it. A stored
+// `analyticsEnabled` is a default saved with other preferences, not the user's choice.
+export async function readAnalyticsOptOut(): Promise< boolean > {
+	const preferences = ( await readLatestSettings() )[ PREFERENCES ];
+	return ( preferences as StoredPreferences | undefined )?.analyticsOptOut === true;
+}
+
 // The preferences this module changes by more than replacing a value.
 interface StoredPreferences {
+	analyticsEnabled?: boolean;
+	analyticsOptOut?: boolean;
 	pinnedModels?: string[];
 	pinnedModelEfforts?: Record< string, string >;
 	sidebarPins?: string[];
 	sidebarSections?: SidebarSection[];
-	sidebarLiveSections?: SidebarSection[];
 	sidebarSiteOrder?: string[];
 	sidebarSiteSort?: SidebarSiteSort;
 	sidebarChatSort?: SidebarChatSort;
@@ -152,7 +159,6 @@ interface StoredPreferences {
 
 export interface PreferencesChange {
 	sidebarSectionChange?: SidebarSectionChange;
-	sidebarLiveSectionChange?: SidebarSectionEdit;
 	sidebarPinToAdd?: string;
 	sidebarSiteNameChange?: SidebarSiteNameChange;
 	pinnedModelChange?: PinnedModelChange;
@@ -173,6 +179,7 @@ export async function readPreferences< T extends StoredPreferences >( defaults: 
 	}
 	return {
 		...preferences,
+		analyticsEnabled: preferences.analyticsOptOut !== true,
 		sidebarSiteNames,
 		sidebarSections: withSidebarSectionSorts(
 			preferences.sidebarSections ?? [],
@@ -195,7 +202,6 @@ export async function updatePreferences< T extends StoredPreferences >(
 	}
 	const {
 		sidebarSectionChange,
-		sidebarLiveSectionChange,
 		sidebarPinToAdd,
 		pinnedModelChange,
 		pinnedEffortChange,
@@ -204,6 +210,9 @@ export async function updatePreferences< T extends StoredPreferences >(
 	const next: StoredPreferences = { ...( await storedPreferences( defaults ) ) };
 	for ( const [ name, value ] of Object.entries( values ) ) {
 		Object.assign( next, { [ name ]: value ?? defaults[ name as keyof T ] } );
+	}
+	if ( typeof values.analyticsEnabled === 'boolean' ) {
+		next.analyticsOptOut = ! values.analyticsEnabled;
 	}
 	if ( pinnedModelChange ) {
 		next.pinnedModels = applyPinnedModelChange( next.pinnedModels ?? [], pinnedModelChange );
@@ -218,15 +227,6 @@ export async function updatePreferences< T extends StoredPreferences >(
 		next.sidebarPins = [ ...new Set( [ ...( next.sidebarPins ?? [] ), sidebarPinToAdd ] ) ];
 	}
 	const pins = next.sidebarPins ?? [];
-	if ( sidebarLiveSectionChange ) {
-		const result = applySidebarSectionChange(
-			next.sidebarLiveSections ?? [],
-			pins,
-			sidebarLiveSectionChange
-		);
-		next.sidebarLiveSections = result.sidebarSections;
-		next.sidebarPins = result.sidebarPins;
-	}
 	const sections = next.sidebarSections ?? [];
 	if ( sidebarSectionChange?.type === 'reorderChats' ) {
 		Object.assign(

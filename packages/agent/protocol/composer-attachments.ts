@@ -31,9 +31,7 @@ export interface ComposerFileAttachment {
 	preview?: ComposerFilePreview;
 }
 
-export type ComposerFilePreview =
-	| { kind: 'image'; dataUrl: string }
-	| { kind: 'text'; text: string };
+type ComposerFilePreview = { kind: 'image'; dataUrl: string } | { kind: 'text'; text: string };
 
 export type ComposerAttachment = ComposerImageAttachment | ComposerFileAttachment;
 

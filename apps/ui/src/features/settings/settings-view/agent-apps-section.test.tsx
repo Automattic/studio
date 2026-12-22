@@ -31,7 +31,7 @@ async function setup( {
 		},
 		{
 			id: 'cursor',
-			installed: true,
+			installed: missing !== 'cursor',
 			connected: plugins.has( 'cursor' ),
 			updateStatus: updates.cursor,
 		},
@@ -75,11 +75,11 @@ describe( 'Agent apps setting', () => {
 					};
 				} )
 		);
-		const cursor = await row( 'Cursor' );
-		fireEvent.click( cursor.getByRole( 'button', { name: 'Add to Cursor' } ) );
-		expect( await cursor.findByRole( 'button', { name: 'Installing' } ) ).toBeDisabled();
+		const claude = await row( 'Claude Code' );
+		fireEvent.click( claude.getByRole( 'button', { name: 'Add to Claude Code' } ) );
+		expect( await claude.findByRole( 'button', { name: 'Installing' } ) ).toBeDisabled();
 		finish();
-		expect( await cursor.findByText( 'Installed' ) ).toBeVisible();
+		expect( await claude.findByText( 'Installed' ) ).toBeVisible();
 	} );
 
 	it( 'shows an app that already has the plugin as connected', async () => {
@@ -123,38 +123,50 @@ describe( 'Agent apps setting', () => {
 		expect( claude.queryByRole( 'alert' ) ).not.toBeInTheDocument();
 	} );
 
-	it( 'links to ChatGPT and waits for the plugin to be detected on return', async () => {
-		const { connector, plugins, row } = await setup();
-		const chatgpt = await row( 'ChatGPT' );
-		fireEvent.click( chatgpt.getByRole( 'button', { name: 'View plugin' } ) );
-		expect( connector.openExternalUrl ).toHaveBeenCalledWith(
-			'https://chatgpt.com/plugins/plugins_6ad3ad9e33f48191b7ee5f08bf3b6e7e?open_in_app'
-		);
-		expect( connector.connectAgentApp ).not.toHaveBeenCalled();
-		expect( chatgpt.queryByText( 'Installed' ) ).not.toBeInTheDocument();
+	describe.each( [
+		{
+			id: 'codex',
+			name: 'ChatGPT',
+			description: 'Install the WordPress Studio plugin in ChatGPT.',
+			url: 'https://chatgpt.com/plugins/plugins_6ad3ad9e33f48191b7ee5f08bf3b6e7e?open_in_app',
+		},
+		{
+			id: 'cursor',
+			name: 'Cursor',
+			description: 'Install or manage the WordPress Studio plugin in Cursor.',
+			url: 'https://cursor.com/marketplace/wordpress/wp-studio',
+		},
+	] as const )( '$name', ( { id, name, description, url } ) => {
+		it( 'opens the listing and waits for the plugin to be detected on return', async () => {
+			const { connector, plugins, row } = await setup();
+			const app = await row( name );
+			expect( app.getByText( description ) ).toBeVisible();
+			fireEvent.click( app.getByRole( 'button', { name: 'View plugin' } ) );
+			expect( connector.openExternalUrl ).toHaveBeenCalledWith( url );
+			expect( connector.connectAgentApp ).not.toHaveBeenCalled();
+			expect( app.queryByText( 'Installed' ) ).not.toBeInTheDocument();
 
-		plugins.add( 'codex' );
-		fireEvent.focus( window );
-		expect( await chatgpt.findByText( 'Installed' ) ).toBeVisible();
-		expect( chatgpt.queryByRole( 'button', { name: 'View plugin' } ) ).not.toBeInTheDocument();
-	} );
-
-	it( 'keeps the directory accessible even when Codex cannot be found', async () => {
-		const { row } = await setup( { missing: 'codex' } );
-		expect(
-			( await row( 'ChatGPT' ) ).getByRole( 'button', { name: 'View plugin' } )
-		).toBeEnabled();
-	} );
-
-	it( 'can still update a legacy ChatGPT installation', async () => {
-		const { connector, row } = await setup( {
-			connected: [ 'codex' ],
-			updates: { codex: 'available' },
+			plugins.add( id );
+			fireEvent.focus( window );
+			expect( await app.findByText( 'Installed' ) ).toBeVisible();
+			expect( app.queryByRole( 'button', { name: 'View plugin' } ) ).not.toBeInTheDocument();
 		} );
-		const chatgpt = await row( 'ChatGPT' );
-		fireEvent.click( chatgpt.getByRole( 'button', { name: 'Update' } ) );
-		await waitFor( () => expect( connector.connectAgentApp ).toHaveBeenCalledWith( 'codex' ) );
-		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+
+		it( 'keeps the listing accessible when the app cannot be found', async () => {
+			const { row } = await setup( { missing: id } );
+			expect( ( await row( name ) ).getByRole( 'button', { name: 'View plugin' } ) ).toBeEnabled();
+		} );
+
+		it( 'can still update a legacy installation', async () => {
+			const { connector, row } = await setup( {
+				connected: [ id ],
+				updates: { [ id ]: 'available' },
+			} );
+			const app = await row( name );
+			fireEvent.click( app.getByRole( 'button', { name: 'Update' } ) );
+			await waitFor( () => expect( connector.connectAgentApp ).toHaveBeenCalledWith( id ) );
+			expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+		} );
 	} );
 
 	it( 'disables an app that isn’t installed', async () => {

@@ -1,11 +1,13 @@
 # WordPress Studio review standards
 
-Follow the root `AGENTS.md` and more specific guidance for the changed path. Component, dialog, menu, theme, settings, notification, clipboard, composer, and keyboard rules live in those `README.md` files. Read them fresh on each review. Use this reference for mapping and for WordPress Studio rules that do not live in a README.
+Follow the root `AGENTS.md` and more specific guidance for the changed path. Component, dialog, field, alert, menu, theme, settings, notification, clipboard, composer, and keyboard rules live in those `README.md` files. Read them fresh on each review. Use this reference for mapping and for WordPress Studio rules that do not live in a README.
 
 ## Sources to read for the touched surface
 
 - Primitives, button hierarchy, control size, feedback, and restyling: `packages/ds/primitives/README.md`
 - Dialogs: `packages/ds/primitives/dialog/README.md`
+- Fields: `packages/ds/primitives/field/README.md`
+- Alerts and notices: `packages/ds/primitives/alert/README.md`
 - Menus: `packages/ds/primitives/menu/README.md`
 - Theme tokens, motion, and contrast: `packages/ds/theme/README.md`
 - Keyboard helpers: `apps/ui/src/lib/keyboard/README.md`
@@ -33,6 +35,7 @@ Also read a `README.md` in the touched folder or its parents when one exists. Ci
 - Feature-level overrides to a shared control's visual styling are exceptions. Use the shared size, variant, and tokens for the role. Flag ad hoc styling that changes the primitive's type, padding, shape, or feedback without a concrete surface requirement. A feature still owns layout around the control. For example, provider and environment badges in the Connect site picker use the shared `Badge`. A new badge font or padding override with the same role as its peers is a P3 finding. A change to the shared primitive itself should be reviewed across callers.
 - Keep visible settings legends and meaningful field labels. A one-field dialog can use the title as its visible context when it clearly identifies the input. The field still needs a translated accessible name. See `apps/ui/src/features/settings/README.md` and `packages/ds/primitives/dialog/README.md`.
 - For button emphasis, destructive treatment, toolbar controls, and icon-only labels, follow `packages/ds/primitives/README.md` and `packages/ds/primitives/dialog/README.md`. Report a newly introduced label mismatch as P3. Assess missing or misleading accessible names by their impact.
+- **Leading icons in labeled buttons.** For a `Button` or `ToolbarButton` with an icon before a visible label, check that the icon or its wrapper is a direct child with `data-icon="inline-start"`. This gives the icon the shared 8px inset. Trace conditional icons and custom components through to the rendered button, including cases the linter cannot see. Report a missing or misplaced attribute as P3. Exclude icon-only buttons and trailing icons. See `packages/ds/primitives/control.module.css`.
 
 ## Copy and task flows
 
@@ -40,9 +43,9 @@ Also read a `README.md` in the touched folder or its parents when one exists. Ci
 - Look for unnecessary steps when a button names a definite action and the next screen repeats the same choice. For example, compare a WordPress.com account action with the established account flow before proposing a new chooser. Confirm that the next step genuinely duplicates a decision. A chooser for multiple available methods can serve a distinct purpose.
 - Verify that a copy action confirms only after success and uses the shared clipboard feedback for that surface. Consult `apps/ui/src/features/clipboard/README.md`.
 
-## Notifications
+## Errors, alerts, and notifications
 
-Read the [notification guidelines](../../../../apps/ui/src/features/notifications/README.md) and trace the caller through `apps/ui/src/data/app-messages.ts` and the rendered surface. Include operation changes that affect when a notice fires, even if the card itself is untouched.
+Read the [field guidelines](../../../../packages/ds/primitives/field/README.md), [alert guidelines](../../../../packages/ds/primitives/alert/README.md), and [notification guidelines](../../../../apps/ui/src/features/notifications/README.md). Check changed copy against the README for its surface. Flag multi-sentence field errors, redundant **Try again** instructions beside a submit button, and raw `error.message` strings shown to users. For notifications, trace the caller through `apps/ui/src/data/app-messages.ts` and the rendered surface. Include operation changes that affect when a notice fires, even if the card itself is untouched.
 
 Check what the person already sees where they took the action. Keep feedback in that surface when it can communicate the outcome clearly, and flag global toasts that repeat it. Keep routine background checks quiet. Use a toast for an outcome or recovery step the person could otherwise miss. Review the notice with its details collapsed: the visible notice needs to identify what failed and keep any required recovery control reachable without expansion.
 

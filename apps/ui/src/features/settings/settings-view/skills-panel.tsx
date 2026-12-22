@@ -34,7 +34,7 @@ export function SkillsPanel( {
 	onCreateInChat?: ( draft: SkillDraft ) => void;
 } ) {
 	const connector = useConnector();
-	const { localMachine, skillEditing } = connector.capabilities;
+	const { localMachine } = connector.capabilities;
 	const { data: skills, isLoading, isError, refetch } = useGlobalSkills();
 	const update = useUpdateGlobalSkills();
 	const fileManager = getFileManager();
@@ -60,9 +60,7 @@ export function SkillsPanel( {
 			name={ skill.displayName }
 			removeLabel={ __( 'Delete' ) }
 			onEdit={
-				canEdit && skillEditing && skill.source === 'studio'
-					? () => setEditing( { id: skill.id } )
-					: undefined
+				canEdit && skill.source === 'studio' ? () => setEditing( { id: skill.id } ) : undefined
 			}
 			onRemove={
 				skill.source === 'studio'
@@ -174,7 +172,7 @@ export function SkillsPanel( {
 					: undefined
 			}
 			error={ update.error && ! deleteOpen ? update.error.message : undefined }
-			onAdd={ skillEditing ? () => setEditing( {} ) : undefined }
+			onAdd={ () => setEditing( {} ) }
 		>
 			{ shown.length ? (
 				<SkillsList>

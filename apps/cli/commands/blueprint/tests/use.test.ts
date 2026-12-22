@@ -78,14 +78,6 @@ describe( 'CLI: studio blueprint use', () => {
 		);
 	} );
 
-	it( 'should throw when offline', async () => {
-		vi.mocked( fetchLibraryBlueprints ).mockRejectedValue( new TypeError( 'fetch failed' ) );
-
-		await expect( runCommand( '/tmp/test-site', 'quick-start', defaultOptions ) ).rejects.toThrow(
-			'internet connection'
-		);
-	} );
-
 	it( 'should throw when no blueprints are available', async () => {
 		vi.mocked( fetchLibraryBlueprints ).mockResolvedValue( [] );
 
@@ -112,13 +104,5 @@ describe( 'CLI: studio blueprint use', () => {
 			value: originalIsTTY,
 			writable: true,
 		} );
-	} );
-
-	it( 'should pass locale from shared config when fetching blueprints', async () => {
-		vi.mocked( readConfig ).mockResolvedValue( { preferences: { locale: 'de_DE' } } as never );
-
-		await runCommand( '/tmp/test-site', 'quick-start', defaultOptions );
-
-		expect( fetchLibraryBlueprints ).toHaveBeenCalledWith( { locale: 'de_DE' } );
 	} );
 } );

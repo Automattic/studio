@@ -175,7 +175,7 @@ Memory is what one bot has learned. **Knowledge** is what the whole organization
 
 **What's missing** _(planned)_**:**
 
-1. **Members can read it.** Reading takes the Intelligence read capability or the ability to edit pages, so someone invited to chat can't read the wiki, and neither can a bot answering them.
+1. **Members can read it.** A site can now let someone read the published documents and nothing else ([intelligence#29](https://github.com/Automattic/intelligence/pull/29), merged, not released yet). Nobody has that by default, so adding someone to an organization still has to grant it.
 2. **Restricted documents.** Access is the same for everyone who can read the private wiki. Some documents, such as client records, should be limited to certain people ([intelligence#27](https://github.com/Automattic/intelligence/issues/27)).
 3. **The bot is shown as the author.** A document a bot writes is credited to the WordPress user it acted for ([intelligence#28](https://github.com/Automattic/intelligence/issues/28)).
 4. **Adding files,** such as a PDF ([intelligence#11](https://github.com/Automattic/intelligence/issues/11)).
@@ -309,7 +309,9 @@ When someone asks for a change they can't make themselves, the bot can prepare i
 2. Someone who is allowed to make that change approves or declines it.
 3. An approved change is made with the approver's permission, exactly as shown. The conversation records who asked and who approved.
 
-The bot can't approve its own request, and a request that nobody answers expires.
+The bot can't approve its own request, and a request can be given a time after which it expires.
+
+Agents API stores requests and carries out approved ones ([#708](https://github.com/Automattic/agents-api/pull/708), merged, not released yet). By default the person who asked and the site's admins can decide. WordPress Studio's side isn't started.
 
 ### How the limits are enforced
 
@@ -350,16 +352,16 @@ Local chats use the same model of members, authors and policies _(in review)_, s
 
 ## Who owns what
 
-| Layer                | Owns                                                                                                                                             |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Agents API**       | Bot registration, channels, members, policies, transcripts, access, search, the A2A server                                                       |
-| **Data Machine**     | The bots themselves: creating and installing them, instructions, memory, tools, models, automations, storing approvals, and running turns in PHP |
-| **Intelligence**     | Shared knowledge: the organization's documents, and searching them                                                                               |
-| **WP Coding Agents** | Runtimes: queueing turns, runtimes that collect them, calls to remote bots, bridges                                                              |
-| **WordPress Studio** | The interface, and the runtime for its own bot                                                                                                   |
-| **WordPress.com**    | Hosting: running a site's bot in the cloud                                                                                                       |
+| Layer                | Owns                                                                                                                          |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **Agents API**       | Bot registration, channels, members, policies, transcripts, access, search, the A2A server                                    |
+| **Data Machine**     | The bots themselves: creating and installing them, instructions, memory, tools, models, automations, and running turns in PHP |
+| **Intelligence**     | Shared knowledge: the organization's documents, and searching them                                                            |
+| **WP Coding Agents** | Runtimes: queueing turns, runtimes that collect them, calls to remote bots, bridges                                           |
+| **WordPress Studio** | The interface, and the runtime for its own bot                                                                                |
+| **WordPress.com**    | Hosting: running a site's bot in the cloud                                                                                    |
 
-**Talking to bots needs only Agents API** and the runtime contract. That covers chats, channels, members and mentions, whatever supplies the bots. The site also needs somewhere to store who may use which bot. Data Machine provides that today, and Agents API has no default of its own.
+**Talking to bots needs only Agents API** and the runtime contract. That covers chats, channels, members and mentions, whatever supplies the bots. Agents API also stores who may use which bot ([#709](https://github.com/Automattic/agents-api/pull/709), merged, not released yet), unless another plugin such as Data Machine does.
 
 **Creating and managing bots needs something that supplies them,** and today that is Data Machine.
 
@@ -373,8 +375,9 @@ Agents API defines what a bot is and how conversations work, and leaves the rest
 - **Instructions and memory,** kept as Markdown files that people and bots can both edit.
 - **Tools and models:** which tools each bot can use, and which model it runs on.
 - **Automations:** schedules, multi-step jobs, retries and history.
-- **Approvals:** storing the actions that wait for a person, and carrying them out once approved. This belongs in Agents API, which already defines them, and is planned to move there ([#703](https://github.com/Automattic/agents-api/issues/703)).
 - **Running turns in PHP,** for bots that work on the site itself.
+
+It also has its own storage for approvals and for who may use which bot. Both now come with Agents API, so Data Machine's versions will be removed _(planned)_.
 
 An organization's home has Data Machine installed, including WordPress Studio's hidden one ([#7030](https://github.com/Automattic/studio/pull/7030)). A site that people only chat on doesn't need it if its bots come from somewhere else.
 
@@ -403,7 +406,8 @@ As of December 22, 2026.
 | Channels tied to a site, channels without a bot             | Released in Agents API 0.52; WordPress Studio side not started                                                                                                                  |
 | Organization switcher                                       | Not started                                                                                                                                                                     |
 | Shared knowledge                                            | Released in Intelligence; gaps are listed under [Shared knowledge](#shared-knowledge); WordPress Studio side not started                                                        |
-| Studio's own site, approvals                                | Not started                                                                                                                                                                     |
+| Studio's own site                                           | Not started                                                                                                                                                                     |
+| Approvals, and who may use which bot                        | Merged in Agents API, not released yet; WordPress Studio side not started                                                                                                       |
 | Channels in the sidebar, Bots screen, Add bot, team channel | Not started                                                                                                                                                                     |
 
 ## Order of work

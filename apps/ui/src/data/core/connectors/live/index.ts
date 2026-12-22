@@ -245,6 +245,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		getSiteThumbnail: async () => null,
 		captureSitePreview: async () => null,
 		getSiteDesign: async () => null,
+		getSiteAgents: async () => [],
 		fixSiteDesignDrift: async () => null,
 		exportFullSite: local( 'exportFullSite' ),
 		exportDatabase: local( 'exportDatabase' ),

@@ -1,6 +1,9 @@
+import { once } from 'events';
 import fs from 'fs';
+import { createServer } from 'http';
 import os from 'os';
 import path from 'path';
+import { normalizeContext } from '@earendil-works/pi-ai';
 import { runStudioAgentTurn } from '@studio/agent/node/runtime';
 import { holdAiSession } from '@studio/agent/node/sessions/manage';
 import { resolveResumeSessionContext } from '@studio/agent/node/sessions/context';
@@ -16,6 +19,7 @@ import {
 } from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { updateConfig } from '@studio/common/lib/config/store';
+import { getKeychain } from '@studio/common/lib/keychain';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import { fetchStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import { getProviderServices } from '@studio/providers/services';
@@ -28,6 +32,7 @@ import { listCheckpoints } from 'cli/lib/checkpoints';
 import { findSiteByFolder } from 'cli/lib/cli-config/sites';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { isProviderConnected } from 'cli/lib/providers';
+import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { isSiteRunning } from 'cli/lib/site-utils';
 import { recordTracksEvent } from 'cli/lib/tracks';
 import { runCommand } from '../index';
@@ -70,6 +75,8 @@ vi.mock( '@studio/common/lib/provider-config', () => ( {
 vi.mock( 'cli/lib/cli-config/sites', () => ( {
 	findSiteByFolder: vi.fn(),
 } ) );
+vi.mock( '@studio/common/lib/keychain', () => ( { getKeychain: vi.fn() } ) );
+vi.mock( 'cli/lib/run-wp-cli-command', () => ( { runWpCliCommand: vi.fn() } ) );
 vi.mock( 'cli/lib/site-utils', () => ( {
 	isSiteRunning: vi.fn(),
 } ) );
@@ -776,6 +783,104 @@ describe( 'AI runCommand — prompt checkpoints', () => {
 		expect( await promptEntry() ).toMatchObject( {
 			checkpoint: { siteId: site.id, id: checkpoint.id },
 		} );
+	} );
+
+	it( 'sends a turn to the local site’s own agent with its password, saving no checkpoint', async () => {
+		const requests: Array< string | undefined > = [];
+		const http = createServer( ( req, res ) => {
+			const origin = `http://${ req.headers.host }`;
+			if ( req.url === '/card.json' ) {
+				res.end(
+					JSON.stringify( {
+						name: 'Editor',
+						supportedInterfaces: [
+							{ url: `${ origin }/agent`, protocolBinding: 'JSONRPC', protocolVersion: '1.0' },
+						],
+						capabilities: { streaming: true },
+						defaultInputModes: [ 'text/plain' ],
+					} )
+				);
+				return;
+			}
+			requests.push( req.headers.authorization );
+			const statusUpdate = {
+				taskId: 'task',
+				contextId: 'session-id',
+				status: {
+					state: 'TASK_STATE_COMPLETED',
+					message: { messageId: 'reply', role: 'ROLE_AGENT', parts: [ { text: 'Hello' } ] },
+				},
+			};
+			res
+				.writeHead( 200, { 'Content-Type': 'text/event-stream' } )
+				.end( `data: ${ JSON.stringify( { result: { statusUpdate } } ) }\n\n` );
+		} );
+		http.listen( 0, 'localhost' );
+		await once( http, 'listening' );
+		const address = http.address();
+		if ( ! address || typeof address === 'string' ) throw new Error( 'Expected TCP address' );
+		site.port = address.port;
+		entries = [
+			{
+				type: 'custom',
+				customType: 'studio.site_agent',
+				data: { siteId: site.id, agentId: 'editor' },
+			},
+		];
+		( isSiteRunning as Mock ).mockResolvedValue( true );
+		const saved = new Map< string, string >();
+		( getKeychain as Mock ).mockResolvedValue( {
+			read: async ( name: string ) => saved.get( name ),
+			write: async ( name: string, value: string ) => void saved.set( name, value ),
+		} );
+		let passwords = 0;
+		let passwordExists = true;
+		( runWpCliCommand as Mock ).mockImplementation( async ( _site, args: string[], { env } ) => {
+			const php = args.at( -1 )!;
+			let output: unknown;
+			if ( php.includes( 'wp_get_agents()' ) ) {
+				const card = `http://localhost:${ site.port }/card.json`;
+				output = { agents: [ { id: 'editor', name: 'Editor', card, icon: '' } ] };
+			} else if ( php.includes( 'wp_create_agent_application_password(' ) ) {
+				output = { user_login: env.STUDIO_WP_USER, password: `token-${ ++passwords }` };
+			} else {
+				output = { found: passwordExists };
+			}
+			return {
+				response: {
+					exitCode: Promise.resolve( 0 ),
+					stdoutText: Promise.resolve( JSON.stringify( output ) ),
+				},
+				[ Symbol.dispose ]: vi.fn(),
+			};
+		} );
+
+		try {
+			await prompt( 'Hi' );
+
+			expect( resolveAiConnection ).not.toHaveBeenCalled();
+			expect( await listCheckpoints( site.id ) ).toHaveLength( 0 );
+			const { ai } = vi.mocked( runStudioAgentTurn ).mock.calls.at( -1 )![ 1 ];
+			const send = () =>
+				ai.stream!(
+					ai.model,
+					normalizeContext( { messages: [ { role: 'user', content: 'Hi', timestamp: 0 } ] } )
+				).result();
+			expect( passwords ).toBe( 0 );
+			await expect( send() ).resolves.toMatchObject( {
+				content: [ { type: 'text', text: 'Hello' } ],
+			} );
+			await send();
+			passwordExists = false;
+			await send();
+
+			const basic = ( password: string ) =>
+				`Basic ${ Buffer.from( `admin:${ password }` ).toString( 'base64' ) }`;
+			expect( requests ).toEqual( [ 'token-1', 'token-1', 'token-2' ].map( basic ) );
+		} finally {
+			http.close();
+			http.closeAllConnections();
+		}
 	} );
 
 	it( 'saves none for an answer or a steered message after the agent changed the site', async () => {

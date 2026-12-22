@@ -14,8 +14,9 @@ import { getSessionTitle } from '@/features/chats';
 import { ChatRow, RetryLoadingChats } from './chat-row';
 import { mergeVisibleOrder } from './sidebar-collections';
 import { SidebarReorderableList } from './sidebar-reorderable-list';
+import { SiteConversationRow } from './site-conversation-row';
 import styles from './style.module.css';
-import type { AiSessionSummary, SiteDetails } from '@/data/core';
+import type { AiSessionSummary, SiteConversationSummary, SiteDetails } from '@/data/core';
 import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
 // Chats listed at first under a site, and how many more each Show more adds.
@@ -58,6 +59,8 @@ export function SiteChats( {
 	activeSessionId,
 	revealChatId,
 	pendingChat,
+	conversations = [],
+	activeConversationId,
 	onOpenDraft,
 	onReorderChats,
 	onSiteOpen,
@@ -69,6 +72,9 @@ export function SiteChats( {
 	activeSessionId?: string;
 	revealChatId?: string;
 	pendingChat?: { label: string; active: boolean };
+	// The conversations the site's own agent keeps on the site.
+	conversations?: SiteConversationSummary[];
+	activeConversationId?: string;
 	onOpenDraft: () => void;
 	onReorderChats: ( ids: string[] ) => void | Promise< unknown >;
 	onSiteOpen?: () => void;
@@ -162,6 +168,19 @@ export function SiteChats( {
 					{ showMore }
 				</SidebarMenu>
 			) }
+			{ conversations.length > 0 ? (
+				<SidebarMenu>
+					{ conversations.map( ( conversation ) => (
+						<SiteConversationRow
+							key={ conversation.id }
+							siteId={ site.id }
+							conversation={ conversation }
+							active={ conversation.id === activeConversationId }
+							onOpen={ onSiteOpen }
+						/>
+					) ) }
+				</SidebarMenu>
+			) : null }
 		</div>
 	);
 }

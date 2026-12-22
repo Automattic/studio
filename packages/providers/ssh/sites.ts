@@ -1,5 +1,6 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
+import { getConversation, listConversations } from '../a2a';
 import { describeSiteAgents, SITE_AGENTS_PHP, siteAgentsSchema } from '../site-agent';
 import { RemoteSiteError } from '../errors';
 import {
@@ -10,7 +11,7 @@ import {
 	sitePath,
 	sshHostInput,
 } from './address';
-import { connectAgent } from './agent';
+import { connectAgent, resolveAgentEndpoint } from './agent';
 import { sshProvider, type SshSite } from './descriptor';
 import { openLiveSite } from './live';
 import { pullOverSsh } from './pull';
@@ -119,6 +120,12 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 	list: async () => [],
 	resolve: ( _config, from ) => resolve( from ),
 	agent: ( _config, id, options ) => connectAgent( id, options, connection ),
+	conversations: {
+		list: async ( _config, id, agentId ) =>
+			listConversations( await resolveAgentEndpoint( id, agentId, connection ) ),
+		get: async ( _config, id, agentId, conversationId ) =>
+			getConversation( await resolveAgentEndpoint( id, agentId, connection ), conversationId ),
+	},
 	action: async ( _config, name, input ) => {
 		if ( name === 'hosts' ) {
 			return listSshHosts();

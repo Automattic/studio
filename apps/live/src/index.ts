@@ -29,8 +29,10 @@ export type { WpCliAsset } from './ssh';
 export {
 	createSite,
 	PreviewCreationRefused,
+	getSiteConversation,
 	getSiteVisibility,
 	listSidebarSites,
+	listSiteConversations,
 	removeSite,
 	setSiteVisibility,
 	type LiveSite,

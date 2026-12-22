@@ -1,0 +1,133 @@
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createFakeConnector, TEST_USER } from '@/test/fake-connector';
+import { createTestQueryClient, renderApp } from '@/test/render';
+import type { SiteConversation, SiteConversationSummary, UserPreferences } from '@/data/core';
+
+const FIRST = '2026-12-22T21:30:18+00:00';
+const LATER = '2026-12-22T21:35:00+00:00';
+const messages: SiteConversation[ 'messages' ] = [
+	{ id: 'm1', role: 'user', text: 'Is the menu live?', author: 'Chris Huber' },
+	{ id: 'm2', role: 'assistant', text: 'It is live.', agent: 'site-agent' },
+	{ id: 'm3', role: 'assistant', text: 'I checked too.', agent: 'franklin' },
+];
+
+beforeEach( () => {
+	localStorage.clear();
+	vi.useFakeTimers( { shouldAdvanceTime: true } );
+} );
+afterEach( () => {
+	vi.useRealTimers();
+} );
+
+function setup( { multiplayer = true, path = '/' } = {} ) {
+	let list: SiteConversationSummary[] = [
+		{ id: 'u1-abc', title: 'Spring menu', updatedAt: FIRST },
+		{ id: 'u1-def', updatedAt: FIRST },
+	];
+	let conversation: SiteConversation = { id: 'u1-abc', updatedAt: FIRST, messages };
+	// The first agent refuses this person.
+	const answer = < T, >( agentId: string, value: T ) => {
+		if ( agentId === 'private-agent' ) throw new Error( 'Forbidden' );
+		return value;
+	};
+	const connector = createFakeConnector(
+		{
+			user: TEST_USER,
+			preferences: { autoCollapseSites: false, multiplayer } as UserPreferences,
+		},
+		{
+			listAccountSites: async ( provider ) =>
+				( provider === 'wpcom'
+					? [
+							{
+								id: 123,
+								inSidebar: true,
+								url: 'https://example.test',
+								name: 'Bakery',
+								syncSupport: 'syncable',
+								agents: [
+									{ id: 'private-agent', name: 'Private Bot' },
+									{ id: 'site-agent', name: 'Baker Bot' },
+								],
+							},
+					  ]
+					: [] ) as never,
+			listSiteConversations: async ( _provider, _id, agentId ) => answer( agentId, list ),
+			getSiteConversation: async ( _provider, _id, agentId ) => answer( agentId, conversation ),
+		}
+	);
+	return {
+		...renderApp( { connector, queryClient: createTestQueryClient(), path } ),
+		receive( text: string ) {
+			list = [
+				{ ...list[ 0 ], updatedAt: LATER },
+				{ id: 'u2-new', title: 'Summer menu', updatedAt: LATER },
+				list[ 1 ],
+			];
+			conversation = {
+				...conversation,
+				updatedAt: LATER,
+				messages: [ ...messages, { id: 'm4', role: 'user', text, author: 'Ana' } ],
+			};
+		},
+	};
+}
+
+const pass = ( ms: number ) => act( () => vi.advanceTimersByTimeAsync( ms ) );
+const row = ( name: RegExp ) => screen.findByRole( 'button', { name } );
+
+it( 'lists a site’s conversations, marks new messages unread, and follows an open one', async () => {
+	const { connector, receive, user } = setup();
+	expect( await row( /^Untitled conversation/ ) ).toBeVisible();
+	const conversation = await row( /^Spring menu/ );
+	expect( within( conversation ).queryByText( 'Unread' ) ).not.toBeInTheDocument();
+
+	receive( 'Thanks both!' );
+	await pass( 30_000 );
+	expect( await row( /^Spring menu.*Unread/ ) ).toBeVisible();
+	// Someone else started this one after the first listing.
+	expect( await row( /^Summer menu.*Unread/ ) ).toBeVisible();
+	expect( await row( /^Untitled conversation/ ) ).not.toHaveAccessibleName( /Unread/ );
+
+	await user.click( await row( /^Spring menu/ ) );
+	expect( await screen.findByText( 'Chris Huber' ) ).toBeVisible();
+	expect( screen.getByText( 'Is the menu live?' ) ).toBeVisible();
+	expect( screen.getByText( 'Baker Bot' ) ).toBeVisible();
+	expect( screen.getByText( 'franklin' ) ).toBeVisible();
+	await waitFor( async () =>
+		expect( await row( /^Spring menu/ ) ).not.toHaveAccessibleName( /Unread/ )
+	);
+	expect( connector.listSiteConversations ).toHaveBeenCalledWith( 'wpcom', 123, 'site-agent' );
+} );
+
+it( 'shows a message that arrives while the conversation is open', async () => {
+	const { receive } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+	expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
+	receive( 'Thanks both!' );
+	await pass( 5_000 );
+	expect( await screen.findByText( 'Thanks both!' ) ).toBeVisible();
+	expect( screen.getByText( 'Ana' ) ).toBeVisible();
+} );
+
+it( 'offers to retry a conversation the site can’t return', async () => {
+	const { connector, user } = setup( { path: '/' } );
+	connector.getSiteConversation
+		.mockRejectedValueOnce( new Error( 'Offline' ) )
+		.mockRejectedValueOnce( new Error( 'Offline' ) );
+	await user.click( await row( /^Spring menu/ ) );
+	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( 'could not load' );
+	await user.click( screen.getByRole( 'button', { name: 'Retry' } ) );
+	expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
+} );
+
+it( 'asks the site for nothing when multiplayer mode is off', async () => {
+	const { connector } = setup( {
+		multiplayer: false,
+		path: '/sites/wpcom:123/conversations/u1-abc',
+	} );
+	expect( ( await screen.findAllByText( 'Bakery' ) )[ 0 ] ).toBeInTheDocument();
+	await pass( 60_000 );
+	expect( connector.listSiteConversations ).not.toHaveBeenCalled();
+	expect( connector.getSiteConversation ).not.toHaveBeenCalled();
+} );

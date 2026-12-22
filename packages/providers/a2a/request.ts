@@ -1,0 +1,49 @@
+export interface EndpointOptions extends Pick< RequestInit, 'redirect' > {
+	endpoint: string;
+	headers?: HeadersInit;
+	// Refresh rejected credentials without restarting an accepted turn (e.g. during polling).
+	refreshHeaders?: ( signal?: AbortSignal ) => Promise< HeadersInit >;
+	// Whether the agent's card declares streaming. Without a card, the agent is taken to stream.
+	streaming?: boolean;
+}
+
+export function requestHeaders( headers: HeadersInit | undefined, accept: string ) {
+	const result = new Headers( headers );
+	result.set( 'Accept', accept );
+	return result;
+}
+
+// Sends JSON-RPC requests with `protocolHeaders`, renewing rejected credentials once.
+export function createRpcRequest(
+	endpoint: EndpointOptions,
+	protocolHeaders: Record< string, string > = {}
+) {
+	let requestAuth = endpoint.headers;
+	let refreshHeaders = endpoint.refreshHeaders;
+	return async ( method: string, params: object, accept: string, signal?: AbortSignal ) => {
+		const body = JSON.stringify( { jsonrpc: '2.0', id: crypto.randomUUID(), method, params } );
+		const send = () => {
+			const headers = requestHeaders( requestAuth, accept );
+			headers.set( 'Content-Type', 'application/json' );
+			for ( const [ name, value ] of Object.entries( protocolHeaders ) ) {
+				headers.set( name, value );
+			}
+			return fetch( endpoint.endpoint, {
+				method: 'POST',
+				headers,
+				body,
+				signal,
+				redirect: endpoint.redirect,
+			} );
+		};
+		let response = await send();
+		if ( refreshHeaders && response.status === 401 ) {
+			await response.body?.cancel();
+			signal?.throwIfAborted();
+			requestAuth = await refreshHeaders( signal );
+			refreshHeaders = undefined;
+			response = await send();
+		}
+		return response;
+	};
+}

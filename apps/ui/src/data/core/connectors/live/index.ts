@@ -8,9 +8,11 @@ import {
 	createSite,
 	exportAccountData,
 	forgetBrowserData,
+	getSiteConversation,
 	getSiteVisibility,
 	keepSiteInSidebar,
 	listSidebarSites,
+	listSiteConversations,
 	onSignInChanged,
 	readAgentInstructions,
 	readAiSettings,
@@ -51,6 +53,8 @@ const ELSEWHERE = 'elsewhere:';
 interface LiveConnectorOptions {
 	// What the page serves besides its code: Studio's WP-CLI and its Blueprint runner.
 	assets: { wpCli: WpCliAsset; blueprints: WpCliAsset };
+	// Whether the build turned multiplayer mode on.
+	multiplayer: boolean;
 }
 
 const defaultPreferences = (): UserPreferences => ( {
@@ -80,7 +84,7 @@ const track: Connector[ 'trackEvent' ] = ( event, props ) =>
  * account's, chats and settings are kept by the page's own service, and the agent runs in a worker
  * shared by the app's tabs (`@studio/live`), working on a site over SSH.
  */
-export function createLiveConnector( { assets }: LiveConnectorOptions ): Connector {
+export function createLiveConnector( { assets, multiplayer }: LiveConnectorOptions ): Connector {
 	const agentListeners = new Set< ( event: AgentRunEvent ) => void >();
 	// The runs of this browser's agent, which ends with the app's last tab.
 	const running = new Set< string >();
@@ -294,6 +298,10 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			previewChanged: null,
 		} ),
 		activateRemoteSite: local( 'activateRemoteSite' ),
+		listSiteConversations: async ( _provider, id, agentId ) =>
+			listSiteConversations( { token: token(), blogId: Number( id ) }, agentId ),
+		getSiteConversation: async ( _provider, id, agentId, conversationId ) =>
+			getSiteConversation( { token: token(), blogId: Number( id ) }, agentId, conversationId ),
 		getSiteVisibility: ( _provider, id ) => getSiteVisibility( token(), Number( id ) ),
 		setSiteVisibility: ( _provider, id, value ) =>
 			setSiteVisibility( token(), Number( id ), value ),
@@ -384,7 +392,10 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			return () => changeListeners.delete( listener );
 		},
 
-		getUserPreferences: () => readPreferences( defaultPreferences() ),
+		getUserPreferences: async () => ( {
+			...( await readPreferences( defaultPreferences() ) ),
+			multiplayer,
+		} ),
 		async setUserPreferences( change, source ) {
 			// Turning usage statistics off is recorded before it applies, and turning them on after.
 			const telemetry = () =>

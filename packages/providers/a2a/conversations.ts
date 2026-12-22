@@ -1,0 +1,96 @@
+import { __ } from '@wordpress/i18n';
+import { z } from 'zod';
+import { RemoteSiteError } from '../errors';
+import { createRpcRequest, type EndpointOptions } from './request';
+import type { SiteConversation, SiteConversationSummary } from '../types';
+
+const text = z.string().nullish().catch( undefined );
+const message = z.object( {
+	messageId: z.string(),
+	role: z.enum( [ 'user', 'agent' ] ),
+	parts: z.array( z.object( { text } ) ),
+	metadata: z.object( { author: text, agent: text } ).nullish(),
+} );
+const listResult = z.object( {
+	tasks: z.array(
+		z.object( {
+			contextId: z.string().min( 1 ),
+			status: z.object( { timestamp: text } ),
+			metadata: z
+				.object( {
+					title: text,
+					// The shared channel the conversation belongs to.
+					channel: z.object( { name: text } ).nullish().catch( undefined ),
+				} )
+				.nullish(),
+			history: z.array( message ).nullish(),
+		} )
+	),
+} );
+const rpcResponse = z.object( {
+	result: z.unknown().optional(),
+	error: z.object( { code: z.unknown() } ).optional(),
+} );
+
+// Method not found, unsupported operation and unsupported version.
+const UNSUPPORTED_CODES: unknown[] = [ -32601, -32004, -32009 ];
+const TIMEOUT_MS = 30_000;
+
+// Sent without an `A2A-Version` header: A2A 0.3 lists whole conversations, and 1.0 single turns.
+async function listTasks( endpoint: EndpointOptions, params: object ) {
+	const response = await createRpcRequest( endpoint )(
+		'ListTasks',
+		params,
+		'application/json',
+		AbortSignal.timeout( TIMEOUT_MS )
+	);
+	const rpc = rpcResponse.safeParse( await response.json().catch( () => undefined ) );
+	if ( rpc.success && UNSUPPORTED_CODES.includes( rpc.data.error?.code ) ) {
+		return [];
+	}
+	const list = listResult.safeParse( rpc.data?.result );
+	if ( ! response.ok || ! list.success ) {
+		throw new RemoteSiteError( __( 'The site’s conversations could not load.' ), 'a2a_list_tasks' );
+	}
+	return list.data.tasks;
+}
+
+// The conversations the user can read, newest first. None when the site can't list them.
+export async function listConversations(
+	endpoint: EndpointOptions
+): Promise< SiteConversationSummary[] > {
+	const tasks = await listTasks( endpoint, { pageSize: 50 } );
+	return tasks.map( ( { contextId, status, metadata } ) => ( {
+		id: contextId,
+		title: metadata?.channel?.name?.trim() || metadata?.title?.trim() || undefined,
+		updatedAt: status.timestamp ?? undefined,
+	} ) );
+}
+
+// A conversation with its latest messages, as many as the site returns at once.
+export async function getConversation(
+	endpoint: EndpointOptions,
+	contextId: string
+): Promise< SiteConversation > {
+	const tasks = await listTasks( endpoint, { contextId, pageSize: 1, historyLength: 100 } );
+	const task = tasks.find( ( candidate ) => candidate.contextId === contextId );
+	if ( ! task ) {
+		throw new RemoteSiteError(
+			__( 'This conversation could not load.' ),
+			'a2a_conversation_missing'
+		);
+	}
+	return {
+		id: contextId,
+		updatedAt: task.status.timestamp ?? undefined,
+		messages: ( task.history ?? [] )
+			.map( ( { messageId, role, parts, metadata } ) => ( {
+				id: messageId,
+				role: role === 'agent' ? ( 'assistant' as const ) : role,
+				text: parts.map( ( part ) => part.text ?? '' ).join( '' ),
+				author: metadata?.author || undefined,
+				agent: metadata?.agent || undefined,
+			} ) )
+			.filter( ( entry ) => entry.text.trim() ),
+	};
+}

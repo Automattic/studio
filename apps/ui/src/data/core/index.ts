@@ -23,6 +23,8 @@ export type {
 	RemoteSiteConnection,
 	SessionEntry,
 	SelectedSiteFolder,
+	SiteConversation,
+	SiteConversationSummary,
 	SiteDesign,
 	SiteDetails,
 	SiteEmail,

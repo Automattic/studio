@@ -536,6 +536,12 @@ export function createIpcConnector(): Connector {
 		async activateRemoteSite( provider, id, step ) {
 			return unwrapIpcError( ipcApi.activateRemoteSite( provider, id, step ) );
 		},
+		async listSiteConversations( provider, id, agentId ) {
+			return ipcApi.listSiteConversations( provider, id, agentId );
+		},
+		async getSiteConversation( provider, id, agentId, conversationId ) {
+			return ipcApi.getSiteConversation( provider, id, agentId, conversationId );
+		},
 		async getSiteVisibility( provider, id ) {
 			return ipcApi.getSiteVisibility( provider, id );
 		},

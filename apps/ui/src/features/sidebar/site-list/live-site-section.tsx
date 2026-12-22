@@ -11,6 +11,7 @@ import {
 	type createThumbnailPreviewHandle,
 } from '@studio/ds';
 import { EllipsisVerticalIcon, SquarePenIcon, TriangleAlertIcon } from '@studio/ds/icons';
+import { useParams } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useState, type MouseEvent, type PointerEvent } from 'react';
@@ -19,8 +20,10 @@ import { describePreviewExpiry } from '@/data/live-preview';
 import { getEnvironmentLabel, getSiteType, siteIcons } from '@/data/site-environment';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey } from '@/data/queries/use-sidebar-pins';
+import { useSiteConversations } from '@/data/queries/use-site-conversations';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useUserLocale } from '@/data/queries/use-user-locale';
+import { useSidebarOpen } from '@/data/use-sidebar-collapsed';
 import { LiveSiteMenuItems, SiteSectionSubmenu, useLiveSiteActions } from '@/features/sites';
 import { BulkMenu, useIsBulkTarget, useRowPressed, useSelectableRow } from './selection';
 import { memoRow } from './sidebar-reorderable-list';
@@ -89,12 +92,22 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	const { draft } = useSiteChatDraft( site.id );
 	const pendingChat =
 		draft.pendingPrompt !== undefined && ! chats.some( ( chat ) => chat.id === draft.sessionId );
-	const showChats = expanded && ( chats.length > 0 || pendingChat || loadError );
+	const conversations = useSiteConversations( site, useSidebarOpen() && expanded );
+	const activeConversationId = useParams( {
+		strict: false,
+		select: ( params ) => ( params.siteId === site.id ? params.conversationId : undefined ),
+	} );
+	const hasChats = chats.length > 0 || pendingChat || conversations.length > 0;
+	const showChats = expanded && ( hasChats || loadError );
 	const agentActivity = useSiteAgentActivity( row.sessionIds );
 	const needsInput = ! expanded && agentActivity === 'pending-question';
 	const highlighted =
 		isContextActive ||
-		( isChatActive && ( ! showChats || ( ! activeSessionId && ! pendingChat ) ) );
+		( isChatActive &&
+			( ! showChats ||
+				( ! activeSessionId &&
+					! pendingChat &&
+					! conversations.some( ( { id } ) => id === activeConversationId ) ) ) );
 	const actions = useLiveSiteActions( site, { onOpen: onSiteOpen } );
 	const siteName = getRemoteSiteName( site );
 	const sectionMenu = <SiteSectionSubmenu siteIds={ [ site.id ] } pinned={ actions.pinned } />;
@@ -131,11 +144,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 												aria-current={ isChatActive || isContextActive ? 'page' : undefined }
 												aria-pressed={ pressed }
 												aria-keyshortcuts={ itemProps?.[ 'data-reorder-keys' ] }
-												aria-expanded={
-													! narrow && onToggle && ( chats.length > 0 || pendingChat )
-														? showChats
-														: undefined
-												}
+												aria-expanded={ ! narrow && onToggle && hasChats ? showChats : undefined }
 											>
 												{ rowLabel }
 											</SidebarMenuLabel>
@@ -165,7 +174,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 						</Menu.ContextMenuRoot>
 						{ narrow ? (
 							onToggle &&
-							( chats.length > 0 || pendingChat || loadError ) && (
+							( hasChats || loadError ) && (
 								<SiteChatsToggle
 									needsInput={ needsInput }
 									name={ rowLabel }
@@ -229,9 +238,14 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 					revealChatId={ revealChatId }
 					pendingChat={
 						pendingChat
-							? { label: draft.pendingPrompt ?? '', active: isChatActive && ! activeSessionId }
+							? {
+									label: draft.pendingPrompt ?? '',
+									active: isChatActive && ! activeSessionId && ! activeConversationId,
+							  }
 							: undefined
 					}
+					conversations={ conversations }
+					activeConversationId={ activeConversationId }
 					onOpenDraft={ actions.newChat }
 					onReorderChats={ ( ids ) => onReorderChats( row, ids ) }
 					onSiteOpen={ onSiteOpen }

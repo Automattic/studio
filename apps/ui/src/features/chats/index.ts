@@ -12,6 +12,7 @@ export {
 } from './session-view/conversation/transcript-items';
 export { SessionHeader } from './session-view/session-header';
 export { getSessionTitle } from './session-view/session-chat-actions';
+export { SiteConversationView } from './site-conversation';
 export { SiteWorkspace } from './site-workspace';
 export { useTextContextMenu } from './use-text-context-menu';
 export { ChatPreview } from './chat-preview';

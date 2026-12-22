@@ -54,18 +54,7 @@ export async function isHttpsUsedByAnySite(): Promise< boolean > {
 	return sites.some( ( site ) => site.customDomain && site.enableHttps );
 }
 
-export function getSiteUrl( site: ConfigSite ): string {
-	if ( site.url ) {
-		return site.url;
-	}
-
-	if ( site.customDomain ) {
-		const protocol = site.enableHttps ? 'https' : 'http';
-		return `${ protocol }://${ site.customDomain }`;
-	}
-
-	return `http://localhost:${ site.port }`;
-}
+export { getSiteUrl } from '@studio/common/sites/site-url';
 
 export async function updateSiteLatestCliPid( siteId: string, pid: number ): Promise< void > {
 	return updateConfig( ( config ) => {

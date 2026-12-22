@@ -2,7 +2,7 @@ import { gallerySubmission, pendingGalleryEdit } from './conversation/image-gall
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { findAiModel } from '@studio/providers';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
 	getEffectiveSessionProvider,
 	offersSessionModel,
@@ -41,6 +41,7 @@ import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
 import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
+import type { SiteAgentSelection } from '@studio/agent/protocol/sessions/types';
 import { isLiveSiteId, useSiteExists, useWorkspaceSites } from '@/data/queries/use-live-sites';
 import {
 	SESSIONS_QUERY_KEY,
@@ -48,6 +49,7 @@ import {
 	useSessions,
 	useSetSessionThinking,
 } from '@/data/queries/use-sessions';
+import { useSiteAgents } from '@/data/queries/use-site-agents';
 import { resolveDraftSiteAgent, useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import {
@@ -118,6 +120,38 @@ export function SessionView( props: SessionViewProps ) {
 	);
 }
 
+function ComposerActivity( {
+	label,
+	visible,
+	running,
+	onJump,
+}: {
+	label: string;
+	visible: boolean;
+	running: boolean;
+	onJump?: () => void;
+} ) {
+	return (
+		<IconButton
+			className={ styles.scrollToLatestButton }
+			icon={
+				<>
+					<Spinner aria-hidden="true" className={ styles.jumpSpinner } />
+					{ onJump && <ArrowDownIcon className={ styles.jumpArrow } /> }
+				</>
+			}
+			label={ label }
+			variant="neutral"
+			shape="round"
+			data-running={ running || undefined }
+			data-visible={ visible || undefined }
+			inert={ ! visible || ! onJump }
+			tooltip={ !! onJump }
+			onClick={ onJump }
+		/>
+	);
+}
+
 function SessionViewContent( {
 	messageId,
 	sessionId,
@@ -152,13 +186,22 @@ function SessionViewContent( {
 		}
 	}, [ navigate, sessionId, siteExists ] );
 	const effectiveEnvironment = isLiveSiteId( ownerSite?.id ) ? 'live' : 'local';
-	const agents = effectiveEnvironment === 'live' ? ownerSite?.agents : undefined;
+	const agents = useSiteAgents( ownerSite );
 	const recordedSiteAgent =
 		data && sessionSummary?.ownerSiteId
 			? getSessionSiteAgent( data.entries, sessionSummary.ownerSiteId )
 			: undefined;
-	const siteAgent = sessionId ? recordedSiteAgent : resolveDraftSiteAgent( agents, draft );
-	const canChooseAgent = ! sessionId && ! draft.sessionId;
+	const siteAgent = sessionId
+		? recordedSiteAgent
+		: resolveDraftSiteAgent( ownerSite?.id, agents, draft );
+	const { mutate: switchSiteAgent, isPending: switchingSiteAgent } = useMutation( {
+		mutationFn: async ( selection: SiteAgentSelection ) => {
+			if ( ! sessionId ) return;
+			await connector.setSessionSiteAgent( sessionId, selection );
+			await queryClient.invalidateQueries( { queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ] } );
+		},
+		onError: () => toast.error( __( 'Couldn’t switch the agent' ) ),
+	} );
 	const changeSiteModel =
 		sessionId && siteAgent
 			? async ( model: string ) => {
@@ -215,7 +258,6 @@ function SessionViewContent( {
 		getEffectiveSessionProvider( data?.entries ?? [], aiSettings );
 	const isWpcom = ! siteAgent && sessionProvider === 'wpcom';
 	const studioNotice = useComposerNotice( sessionProvider, ownerSite );
-	const notice = siteAgent ? undefined : studioNotice;
 	// A fresh wpcom session defaults to balanced when the paid tiers are
 	// unlocked, fast otherwise.
 	const defaultModel = useMemo(
@@ -273,7 +315,7 @@ function SessionViewContent( {
 		: queuedPrompts;
 	const showEmpty =
 		isEmpty && ! visibleQueuedPrompts.length && ! sendingPrompt && ! firstSend && ! incoming;
-	const sendDraft = useSendSiteDraft( ownerSite );
+	const sendDraft = useSendSiteDraft( ownerSite, agents );
 	const sendMessage = useCallback(
 		( prompt: string, options?: Parameters< typeof sendSessionMessage >[ 1 ] ) =>
 			sessionId
@@ -379,7 +421,7 @@ function SessionViewContent( {
 	useConnectLiveSite( liveRemoteSite, hasActiveRun );
 
 	const [ frameNode, setFrameNode ] = useState< HTMLDivElement | null >( null );
-	const { mutate: startSite } = useStartSite();
+	const { mutate: startSite, mutateAsync: startSiteAsync } = useStartSite();
 	const { mutate: startSitePreview } = useStartSiteWithChat();
 	const stopSite = useStopSiteAction();
 	const isSiteStarting = useIsSiteStarting( ownerSite?.id );
@@ -412,19 +454,35 @@ function SessionViewContent( {
 		! panelVisible && !! ownerSite && ( ! ownerSite.running || isSiteStopping ) && ! isSiteStarting;
 	const isSiteBusy = useIsSiteBusy( ownerSite );
 	const canAutoStart = !! ownerSite && effectiveEnvironment === 'local';
+	const hasSiteAgent = !! siteAgent;
+	const startsOnSend =
+		canAutoStart &&
+		!! preferences?.autoStartSiteOnChat &&
+		! ownerSite.running &&
+		! isSiteBusy &&
+		! isSiteIncomplete( ownerSite );
+	// A local site's own agent answers from the site, so it needs the site running.
+	const stoppedAgentNotice =
+		siteAgent && canAutoStart && preferences && ! ownerSite.running && ! startsOnSend
+			? {
+					message: __( 'Start the site to chat with its agent.' ),
+					action: {
+						label: __( 'Start site' ),
+						onClick: () => startSitePreview( ownerSite.id ),
+						loading: isSiteStarting,
+					},
+			  }
+			: undefined;
+	const notice = siteAgent ? stoppedAgentNotice : studioNotice;
 	const { mutate: setThinking } = useSetSessionThinking( sessionId ?? '' );
 	const thinking = sessionId
 		? resolveSessionThinking( data?.entries ?? [], currentModel )
 		: draft.thinking ?? pinnedThinking;
 	const sendWithAutoStart = useCallback(
-		( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
-			if (
-				canAutoStart &&
-				preferences?.autoStartSiteOnChat &&
-				! ownerSite.running &&
-				! isSiteBusy &&
-				! isSiteIncomplete( ownerSite )
-			) {
+		async ( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
+			if ( startsOnSend && hasSiteAgent ) {
+				await startSiteAsync( ownerSite.id );
+			} else if ( startsOnSend ) {
 				startSite( ownerSite.id );
 			}
 			const id = crypto.randomUUID();
@@ -434,12 +492,12 @@ function SessionViewContent( {
 			return sendMessage( prompt, { ...payload, turnId: id } );
 		},
 		[
-			canAutoStart,
-			isSiteBusy,
+			startsOnSend,
+			hasSiteAgent,
 			ownerSite,
-			preferences,
 			sendMessage,
 			startSite,
+			startSiteAsync,
 			prepareSend,
 			galleryPhoto,
 		]
@@ -675,31 +733,31 @@ function SessionViewContent( {
 			: __( 'Working…' )
 		: null;
 	const activity = gallery ? (
-		<span className={ styles.scrollToLatestWrap } role="status">
-			{ galleryStatus && (
-				<span className={ styles.galleryActivity } data-gallery-activity>
-					{ ! waitingForAnswer && <Spinner aria-hidden="true" /> }
-					{ galleryStatus }
-				</span>
+		<span
+			className={ styles.scrollToLatestWrap }
+			role="status"
+			data-gallery-activity={ galleryStatus ? '' : undefined }
+		>
+			{ waitingForAnswer && ! isInterrupting ? (
+				<span className={ styles.galleryPrompt }>{ galleryStatus }</span>
+			) : (
+				<>
+					<VisuallyHidden>{ galleryStatus }</VisuallyHidden>
+					<ComposerActivity
+						label={ galleryStatus ?? '' }
+						visible={ !! galleryStatus }
+						running={ !! galleryStatus }
+					/>
+				</>
 			) }
 		</span>
 	) : (
 		<span className={ styles.scrollToLatestWrap }>
-			<IconButton
-				className={ styles.scrollToLatestButton }
-				icon={
-					<>
-						<Spinner aria-hidden="true" className={ styles.jumpSpinner } />
-						<ArrowDownIcon className={ styles.jumpArrow } />
-					</>
-				}
+			<ComposerActivity
 				label={ waitingForAnswer ? __( 'Jump to pending decision' ) : __( 'Jump to latest' ) }
-				variant="neutral"
-				shape="round"
-				data-running={ isRunning || undefined }
-				data-visible={ isScrolledAway || undefined }
-				inert={ ! isScrolledAway }
-				onClick={ scrollToLatest }
+				visible={ isScrolledAway }
+				running={ isRunning }
+				onJump={ scrollToLatest }
 			/>
 		</span>
 	);
@@ -788,7 +846,7 @@ function SessionViewContent( {
 							) : undefined
 						}
 						busy={ composerBusy }
-						startingChat={ !! firstSend }
+						startingChat={ !! firstSend || switchingSiteAgent }
 						followUpBehavior={ preferences?.followUpBehavior }
 						steeringAvailable={ steeringAvailable }
 						isInterrupting={ isInterrupting }
@@ -839,8 +897,18 @@ function SessionViewContent( {
 						environment={ effectiveEnvironment }
 						siteAgents={ agents }
 						siteAgent={ siteAgent }
+						offerStudioAgent={ ! sessionId || ! siteAgent }
 						onAgentChange={
-							canChooseAgent ? ( siteAgent ) => updateDraft( { siteAgent } ) : undefined
+							// A chat with a site agent can move to another of the site's agents.
+							sessionId && data && siteAgent
+								? ( selection ) => {
+										if ( selection && selection.agentId !== siteAgent.agentId ) {
+											switchSiteAgent( selection );
+										}
+								  }
+								: ! sessionId && ! draft.sessionId
+								? ( selection ) => updateDraft( { siteAgent: selection } )
+								: undefined
 						}
 						onSiteModelChange={ changeSiteModel }
 						dropTarget={ gallery?.node ?? frameNode }
@@ -882,6 +950,7 @@ function SessionViewContent( {
 				) : data ? (
 					<Conversation
 						data={ data }
+						siteAgents={ agents }
 						isRunning={ isRunning }
 						startedAt={ startedAt }
 						pendingQuestions={ pendingQuestionTexts }

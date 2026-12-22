@@ -397,6 +397,9 @@ export function createIpcConnector(): Connector {
 		async getSiteDesign( siteId ) {
 			return ipcApi.getSiteDesign( siteId );
 		},
+		async getSiteAgents( siteId ) {
+			return ipcApi.getSiteAgents( siteId );
+		},
 		async fixSiteDesignDrift( siteId, fixes ) {
 			return ipcApi.fixSiteDesignDrift( siteId, fixes );
 		},
@@ -680,6 +683,9 @@ export function createIpcConnector(): Connector {
 		getChatQueues: () => ipcApi.listAiSessionQueues(),
 		saveChatQueue: ( sessionId, queue ) => ipcApi.saveAiSessionQueue( sessionId, queue ),
 
+		async undoGalleryEdit( sessionId, id ) {
+			return unwrapIpcError( ipcApi.undoGalleryEdit( sessionId, id ) );
+		},
 		async branchSession( sessionId, entryId ) {
 			return await ipcApi.branchAiSession( sessionId, entryId );
 		},
@@ -698,6 +704,9 @@ export function createIpcConnector(): Connector {
 			await ipcApi.setAiSessionModel( sessionId, model );
 		},
 
+		async setSessionSiteAgent( sessionId, selection ) {
+			await ipcApi.setAiSessionSiteAgent( sessionId, selection );
+		},
 		async setSessionSiteAgentModel( sessionId, model ) {
 			await ipcApi.setAiSessionSiteAgentModel( sessionId, model );
 		},

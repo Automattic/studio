@@ -194,7 +194,7 @@ describe( 'WordPress Server Manager', () => {
 			await startWordPressServer( { ...mockSiteData, phpVersion: '7.4' }, mockLogger, 'start' );
 
 			expect( vi.mocked( ensurePhpBinaryAvailable ) ).toHaveBeenCalledWith(
-				'8.2',
+				'8.3',
 				expect.any( Function )
 			);
 			expect( vi.mocked( daemonClient.sendMessageToProcess ) ).toHaveBeenCalledWith(
@@ -202,7 +202,7 @@ describe( 'WordPress Server Manager', () => {
 				expect.objectContaining( {
 					topic: 'start-server',
 					data: expect.objectContaining( {
-						config: expect.objectContaining( { phpVersion: '8.2' } ),
+						config: expect.objectContaining( { phpVersion: '8.3' } ),
 					} ),
 				} )
 			);

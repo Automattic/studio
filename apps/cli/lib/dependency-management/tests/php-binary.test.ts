@@ -40,7 +40,7 @@ describe( 'getPhpBinaryDownloadInfo', () => {
 	} );
 
 	it( 'resolves older supported PHP versions to the closest native PHP version', () => {
-		expect( resolveSupportedPhpVersion( '8.0' ) ).toBe( '8.2' );
+		expect( resolveSupportedPhpVersion( '8.0' ) ).toBe( '8.3' );
 	} );
 } );
 

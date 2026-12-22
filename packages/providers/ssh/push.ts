@@ -114,8 +114,9 @@ foreach ( $pairs as $from => $to ) {
 		array( 'all-tables' => true )
 	);
 }
-// The server keeps its own address, search engine visibility and Jetpack connection.
-foreach ( array( 'home', 'siteurl', 'blog_public', 'jetpack_options', 'jetpack_private_options' ) as $option ) {
+// The server keeps its own address, visibility (search engines and WordPress.com's Coming Soon) and
+// Jetpack connection.
+foreach ( array( 'home', 'siteurl', 'blog_public', 'wpcom_public_coming_soon', 'wpcom_coming_soon', 'jetpack_options', 'jetpack_private_options' ) as $option ) {
 	$live = $wpdb->get_row( $wpdb->prepare( "SELECT option_value, autoload FROM {$wpdb->options} WHERE option_name = %s", $option ), ARRAY_A );
 	$wpdb->delete( "{$staging}options", array( 'option_name' => $option ) );
 	if ( $live ) {

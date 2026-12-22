@@ -1,22 +1,29 @@
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
+import { deleteAccountData } from './account';
 import { LiveAgentRuns } from './agent/runs';
 import { readSavedImage } from './agent/platform';
 import { applyBlueprint, type LiveBlueprint } from './blueprint';
 import { LiveChats } from './chats';
+import { expectedError } from './error-reporting';
 import { previewSignInUrl } from '@studio/common/sites/live-preview';
 import { closeSites, openNewSite, openSite, readAsset, type WpCliAsset } from './ssh';
 import type { LiveSignIn } from './auth';
 import type { AgentRunEvent } from '@studio/agent/protocol/agent-events';
 import type { StudioAiSessionInputPayload } from '@studio/agent/protocol/chat-images';
-import type { AiSessionMetadata, LoadedAiSession } from '@studio/agent/protocol/sessions/types';
+import type {
+	AiSessionMetadata,
+	LoadedAiSession,
+	SiteAgentSelection,
+} from '@studio/agent/protocol/sessions/types';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { AiModelId, ProviderId } from '@studio/providers';
 
 // What the backend tells every page: an agent run's event, or a chat that changed on the service
-// (the list, with no id).
+// (the list, with no id), or that the user's data was deleted.
 export type LiveBackendEvent =
 	| { type: 'agent'; event: AgentRunEvent }
-	| { type: 'chats'; sessionId?: string };
+	| { type: 'chats'; sessionId?: string }
+	| { type: 'data-deleted' };
 
 const APPLY_ATTEMPTS = 3;
 const APPLY_PAUSE_MS = 20_000;
@@ -54,8 +61,15 @@ export function createLiveBackend(
 	let signedIn = false;
 	let token: string | undefined;
 	let timer: ReturnType< typeof setTimeout > | undefined;
+	let refreshing: Promise< void > = Promise.resolve();
 
-	const refresh = async () => {
+	// One at a time: the last to start is the last to write.
+	const refresh = () => {
+		const next = refreshing.then( readChats );
+		refreshing = next.catch( () => undefined );
+		return next;
+	};
+	const readChats = async () => {
 		clearTimeout( timer );
 		if ( ! signedIn ) {
 			return;
@@ -92,7 +106,7 @@ export function createLiveBackend(
 		// The address that signs the app's preview in to a site, or null when its plan has no SSH.
 		async signInPreview( site: { id: number; url: string }, origin: string ) {
 			if ( ! token ) {
-				throw new Error( 'Log in to WordPress.com first.' );
+				throw expectedError( 'Log in to WordPress.com first.' );
 			}
 			const access = await openSite( token, site, options.wpCli );
 			if ( ! access ) {
@@ -112,7 +126,7 @@ export function createLiveBackend(
 			blueprint: LiveBlueprint
 		) {
 			if ( ! token ) {
-				throw new Error( 'Log in to WordPress.com first.' );
+				throw expectedError( 'Log in to WordPress.com first.' );
 			}
 			const signedIn = token;
 			const access = await openNewSite( () => openSite( signedIn, site, options.wpCli ) );
@@ -137,6 +151,22 @@ export function createLiveBackend(
 				await access.close();
 			}
 		},
+		// Deletes everything the service keeps for the user, and this browser's copy.
+		async deleteAccountData() {
+			// Which chats other browsers run, as of now.
+			await refresh();
+			if ( ( await runs.getActiveRuns() ).length || ( await chats.anyRunningElsewhere() ) ) {
+				throw expectedError( 'Stop the chats that are running, then try again.' );
+			}
+			await chats.settledAll();
+			try {
+				await deleteAccountData();
+			} finally {
+				// Also drops what a read under way during the deletion wrote back.
+				await refresh();
+			}
+			emit( { type: 'data-deleted' } );
+		},
 		getSessions: () => chats.list(),
 		async getSession( sessionId: string ) {
 			const loaded = await chats.load( sessionId );
@@ -156,6 +186,7 @@ export function createLiveBackend(
 			runs.createSession( site ),
 		updateSessionMetadata: ( sessionId: string, patch: AiSessionMetadata ) =>
 			chats.updateMetadata( sessionId, patch ),
+		undoGalleryEdit: ( sessionId: string, id: string ) => runs.undoGalleryEdit( sessionId, id ),
 		continueSession: (
 			sessionId: string,
 			prompt: string,
@@ -166,6 +197,8 @@ export function createLiveBackend(
 		getChatsRunningElsewhere: () => chats.runningElsewhereIds(),
 		setSessionModel: ( sessionId: string, model: AiModelId ) =>
 			runs.setSessionModel( sessionId, model ),
+		setSessionSiteAgent: ( sessionId: string, selection: SiteAgentSelection ) =>
+			runs.setSessionSiteAgent( sessionId, selection ),
 		setSessionSiteAgentModel: ( sessionId: string, model: string ) =>
 			runs.setSessionSiteAgentModel( sessionId, model ),
 		setSessionProvider: (

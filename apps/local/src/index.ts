@@ -6,6 +6,7 @@ import {
 	loadHydratedAiSession,
 	readChatQueues,
 	searchSessionMessages,
+	setSessionSiteAgent,
 	setSessionSiteAgentModel,
 	updateHydratedAiSessionMetadata,
 	writeChatQueue,
@@ -24,6 +25,7 @@ import {
 	writeGlobalInstructions,
 } from '@studio/agent/node/global-instructions';
 import { resolveLocalMediaFile } from '@studio/agent/node/local-media';
+import { APP_CLIENT } from '@studio/agent/core/clients';
 import { createAgentRunManager } from '@studio/agent/node/run-manager';
 import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
@@ -74,6 +76,7 @@ import {
 	getAuthFailureReason,
 	getAuthTracksProps,
 } from '@studio/common/lib/auth-tracks';
+import { getBrowserTracksProps } from '@studio/common/lib/browser-tracks';
 import {
 	cliAuthEventSchema,
 	cliSiteEventSchema,
@@ -81,6 +84,7 @@ import {
 	cliSyncEventSchema,
 	siteListItemSchema,
 } from '@studio/common/lib/cli-events';
+import { undoSessionImage } from '@studio/common/sites/gallery-edit';
 import { CliCommandError, createCliRunner, runCliCommand } from '@studio/common/lib/cli-process';
 import {
 	connectAgentApp,
@@ -218,6 +222,7 @@ import {
 	listSiteEmails,
 	readSiteEmail,
 } from '@studio/common/sites/site-email';
+import { readSiteAgents } from '@studio/common/sites/site-agents';
 import { readGlobalStyles } from '@studio/common/sites/site-identity';
 import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
 import { readSiteSource } from '@studio/common/sites/site-source';
@@ -504,6 +509,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		cliBinary,
 		nodeBinary,
 		surface: 'cliui',
+		client: APP_CLIENT,
 		// Agent-run events on `agent`.
 		emit: ( output ) => sseSend( { channel: output.kind, payload: output.event } ),
 	} );
@@ -582,6 +588,15 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		if ( req.method === 'OPTIONS' ) {
 			res.sendStatus( 204 );
 			return;
+		}
+		next();
+	} );
+
+	// For the Tracks events recorded here and by the CLI processes forked from here, which inherit it.
+	app.use( ( req: Request, _res: Response, next ) => {
+		const userAgent = req.headers[ 'user-agent' ];
+		if ( getBrowserTracksProps( userAgent ) ) {
+			process.env.STUDIO_BROWSER_USER_AGENT = userAgent;
 		}
 		next();
 	} );
@@ -1231,6 +1246,13 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			if ( resolved ) {
 				res.json( isMultisite( resolved.sitePath ) );
 			}
+		} )
+	);
+
+	api.get(
+		'/sites/:id/agents',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( await readSiteAgents( execute, req.params.id ) );
 		} )
 	);
 
@@ -2520,6 +2542,17 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	api.post(
+		'/sessions/:id/undo-image',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			if ( runManager.listActiveAgentRuns().some( ( run ) => run.sessionId === req.params.id ) ) {
+				res.json( false );
+				return;
+			}
+			res.json( await undoSessionImage( execute, req.params.id, req.body.id ) );
+		} )
+	);
+
+	api.post(
 		'/sessions/:id/branch',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			if ( typeof req.body.entryId !== 'string' || ! req.body.entryId.trim() ) {
@@ -2644,6 +2677,23 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				return;
 			}
 			await appendModelChangeEntry( sessionsRoot, req.params.id, '', model );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.post(
+		'/sessions/:id/site-agent',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const { agentId, model } = req.body as { agentId?: unknown; model?: unknown };
+			if (
+				typeof agentId !== 'string' ||
+				! agentId ||
+				( model !== undefined && typeof model !== 'string' )
+			) {
+				res.status( 400 ).json( { error: 'An agent ID is required' } );
+				return;
+			}
+			await setSessionSiteAgent( sessionsRoot, req.params.id, { agentId, model } );
 			res.sendStatus( 204 );
 		} )
 	);

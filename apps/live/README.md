@@ -11,6 +11,7 @@ src/
   sites.ts        the account's sites and the ones made here, which start as previews
   ssh.ts          a live site on its server: an SSH client in WebAssembly, through a relay
   chats.ts        chats: entries in IndexedDB first, synced to the service, one runner by lease
+  account.ts      export and deletion of everything the service keeps for the user
   agent/          the agent's browser runtime (`@studio/agent/browser`) over those sites and chats
   backend.ts      the calls the app makes: chats, runs, the preview
   worker.ts       the shared worker all the app's tabs use

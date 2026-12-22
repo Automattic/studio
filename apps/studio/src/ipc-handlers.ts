@@ -5,6 +5,7 @@ import {
 	loadHydratedAiSession,
 	readChatQueues,
 	searchSessionMessages,
+	setSessionSiteAgent,
 	setSessionSiteAgentModel,
 	updateHydratedAiSessionMetadata,
 	writeChatQueue,
@@ -124,6 +125,7 @@ import { openLinuxTerminal } from '@studio/common/lib/user-settings/open-linux-t
 import { openMacosTerminal } from '@studio/common/lib/user-settings/open-macos-terminal';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import { readPreferredTerminal } from '@studio/common/lib/user-settings/user-preferences';
+import { undoSessionImage } from '@studio/common/sites/gallery-edit';
 import { getProcessManagerHome, getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { getSiteEditOptions } from '@studio/common/sites/edit';
@@ -153,6 +155,7 @@ import {
 	type SiteEmail,
 	type SiteEmailSummary,
 } from '@studio/common/sites/site-email';
+import { readSiteAgents } from '@studio/common/sites/site-agents';
 import { readGlobalStyles, readThemeDetails } from '@studio/common/sites/site-identity';
 import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
 import { readSiteSource, type SiteSourceFile } from '@studio/common/sites/site-source';
@@ -161,6 +164,7 @@ import {
 	servesAiModel,
 	normalizeProviderId,
 	toStoredProviderId,
+	type SiteAgent,
 } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { getSignInUrl } from '@studio/providers/wpcom';
@@ -226,6 +230,7 @@ import type {
 	AiSessionSummary,
 	LoadedAiSession,
 	RemoteSessionSite,
+	SiteAgentSelection,
 } from '@studio/agent/protocol/sessions/types';
 import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
 
@@ -377,6 +382,11 @@ export async function saveAiSessionQueue(
 	await writeChatQueue( getSessionsDirectory(), sessionId, queue );
 }
 
+export async function undoGalleryEdit( _event: IpcMainInvokeEvent, sessionId: string, id: string ) {
+	if ( listActiveAgentRuns().some( ( run ) => run.sessionId === sessionId ) ) return false;
+	return undoSessionImage( executeCliCommand, sessionId, id );
+}
+
 export async function branchAiSession(
 	_event: IpcMainInvokeEvent,
 	sessionId: string,
@@ -470,6 +480,14 @@ export async function setAiSessionModel(
 		throw new Error( `Unknown AI model: ${ model }` );
 	}
 	await appendModelChangeEntry( getSessionsDirectory(), sessionId, '', model );
+}
+
+export async function setAiSessionSiteAgent(
+	_event: IpcMainInvokeEvent,
+	sessionId: string,
+	selection: SiteAgentSelection
+): Promise< void > {
+	await setSessionSiteAgent( getSessionsDirectory(), sessionId, selection );
 }
 
 export async function setAiSessionSiteAgentModel(
@@ -1206,6 +1224,13 @@ export async function getSiteDesign(
 				readGlobalStyles( executeCliCommand, sitePath )
 		  )
 		: null;
+}
+
+export async function getSiteAgents(
+	_event: IpcMainInvokeEvent,
+	id: string
+): Promise< SiteAgent[] > {
+	return readSiteAgents( executeCliCommand, id );
 }
 
 export async function fixSiteDesignDrift(

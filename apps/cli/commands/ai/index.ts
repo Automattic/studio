@@ -19,6 +19,7 @@ import {
 	branchSession,
 	holdAiSession,
 } from '@studio/agent/node/sessions/manage';
+import { CLI_CLIENT } from '@studio/agent/core/clients';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import {
@@ -66,6 +67,7 @@ import {
 	getProvider,
 	servesAiModel,
 	toStoredProviderId,
+	type AgentClient,
 	type AiModelId,
 	type AiProviderId,
 	type ProviderId,
@@ -73,6 +75,7 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { refreshActiveSite } from 'cli/ai/active-site';
+import { resolveLocalSiteAgent } from 'cli/ai/local-site-agent';
 import { saveTurnCheckpoint } from 'cli/ai/turn-checkpoint';
 import {
 	resolveAiConnection,
@@ -100,6 +103,7 @@ import type { SessionManager } from '@earendil-works/pi-coding-agent';
 import type {
 	StudioCustomEntryDataMap,
 	StudioCustomEntryType,
+	StudioTurnClosedData,
 	StudioUserPromptData,
 } from '@studio/agent/protocol/sessions/entry-types';
 import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
@@ -202,6 +206,8 @@ export async function runCommand( options: {
 	resumeSession?: LoadedAiSession;
 	resumeSessionId?: string;
 	showLegacyCommandNotice?: boolean;
+	// The app the user writes from, as its host declared it; the terminal otherwise.
+	client?: AgentClient;
 	activeSite?: {
 		id?: string;
 		name: string;
@@ -212,6 +218,7 @@ export async function runCommand( options: {
 } ): Promise< void > {
 	const ui = options.adapter;
 	const isJsonMode = ui instanceof JsonAdapter;
+	const client = options.client ?? CLI_CLIENT;
 	const host: StudioAgentHost = {
 		...cliAgentHost,
 		// Persist images next to the session file (`<session>.screenshots/`)
@@ -662,15 +669,20 @@ export async function runCommand( options: {
 		const thinking = resolveSessionThinking( sm.getEntries(), currentModel );
 		const site = ui.activeSite;
 		const remoteSite = site?.remoteSite;
-		const siteAgent = remoteSite && getSessionSiteAgent( sm.getEntries(), remoteSite );
-		const ai =
-			remoteSite && siteAgent
-				? await resolveSiteAgent( remoteSite, {
-						agentId: siteAgent.agentId,
-						sessionId,
-						model: siteAgent.model,
-				  } )
-				: await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );
+		const siteData = await refreshActiveSite( site );
+		const siteId = remoteSite ?? site?.id;
+		const siteAgent = siteId ? getSessionSiteAgent( sm.getEntries(), siteId ) : undefined;
+		const siteAgentOptions = siteAgent && {
+			agentId: siteAgent.agentId,
+			sessionId,
+			model: siteAgent.model,
+			client,
+		};
+		const ai = ! siteAgentOptions
+			? await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } )
+			: remoteSite
+			? await resolveSiteAgent( remoteSite, siteAgentOptions )
+			: resolveLocalSiteAgent( siteData, !! site?.running, siteAgentOptions );
 
 		ui.beginAgentTurn( sessionId );
 
@@ -678,7 +690,6 @@ export async function runCommand( options: {
 		// prompt. Remote (WordPress.com) sites only have a URL and site ID; local
 		// sites have a filesystem path and running state.
 		let enrichedPrompt = formatReplyPrompt( prompt, reply );
-		const siteData = await refreshActiveSite( site );
 
 		// Non-image files ride as absolute-path references the agent reads with
 		// its file tools (images travel separately as multimodal content blocks).
@@ -690,7 +701,7 @@ export async function runCommand( options: {
 		// checkpoint fails still runs, noting why.
 		let checkpoint: StudioUserPromptData[ 'checkpoint' ];
 		let checkpointError: string | undefined;
-		if ( siteData && ( await hasAutomaticCheckpoints( siteData ) ) ) {
+		if ( siteData && ! siteAgent && ( await hasAutomaticCheckpoints( siteData ) ) ) {
 			( { checkpoint, error: checkpointError } = await saveTurnCheckpoint(
 				siteData,
 				displayMessage,
@@ -767,12 +778,16 @@ export async function runCommand( options: {
 		if ( photo ) enrichedPrompt += '\n\n' + photo.context;
 		const releaseSession = holdAiSession( sessionId );
 		let galleryImportFailed = false;
+		let galleryUpdate: StudioTurnClosedData[ 'galleryUpdate' ];
 		const agentQuery = agent.runTurn( {
 			liveGalleryEdit:
 				remoteSite && ! siteAgent && reply?.sessionId === sessionId
 					? {
 							entryId: reply.entryId,
 							turnId: tracksProps.turn_id,
+							onUpdated: ( update ) => {
+								galleryUpdate = { ...update, siteId: remoteSite };
+							},
 							onImportFailed: () => {
 								galleryImportFailed = true;
 							},
@@ -784,6 +799,7 @@ export async function runCommand( options: {
 			thinking,
 			session: sm,
 			activeSite: site,
+			client,
 			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
 			// A Studio app shows the questions in the chat and sends the answer as the next message.
 			onShowQuestions:
@@ -899,8 +915,15 @@ export async function runCommand( options: {
 		} finally {
 			ui.onSteer = null;
 			try {
-				galleryImportFailed =
-					( await photo?.finish( turnState.status === 'success', site?.path ) ) === 'import-failed';
+				if ( photo ) {
+					const result = await photo.finish(
+						turnState.status === 'success',
+						site?.path,
+						!! siteData
+					);
+					if ( result === 'import-failed' ) galleryImportFailed = true;
+					else if ( result && siteData ) galleryUpdate = { ...result, siteId: siteData.id };
+				}
 			} catch ( error ) {
 				turnState.status = 'error';
 				turnState.failure = error;
@@ -912,6 +935,7 @@ export async function runCommand( options: {
 				appendStudioEntry( s, 'studio.turn_closed', {
 					status: turnState.status,
 					...( galleryImportFailed && { galleryImportFailed } ),
+					...( galleryUpdate && { galleryUpdate } ),
 					...( turnState.status === 'error' && turnState.errorMessage
 						? { errorMessage: turnState.errorMessage }
 						: {} ),

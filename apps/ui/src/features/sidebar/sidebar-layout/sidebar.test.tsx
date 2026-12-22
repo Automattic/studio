@@ -52,7 +52,9 @@ describe( 'resizable sidebar', () => {
 		);
 		const icon = () => screen.queryByRole( 'img', { name: 'WordPress Studio' } );
 		expect( icon() ).not.toBeInTheDocument();
-		expect( screen.getByText( 'WordPress Studio' ) ).toBeVisible();
+		const brand = screen.getByText( 'WordPress Studio' );
+		expect( brand ).toBeVisible();
+		expect( within( brand ).queryByAltText( '' ) ).not.toBeInTheDocument();
 		fireEvent.click( toggle() );
 		expect( screen.queryByText( 'WordPress Studio' ) ).not.toBeInTheDocument();
 		expect( icon() ).not.toBeInTheDocument();

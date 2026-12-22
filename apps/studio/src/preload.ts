@@ -72,6 +72,7 @@ const api: IpcApi = {
 	installAppUpdate: () => ipcRendererInvoke( 'installAppUpdate' ),
 	getWpVersion: ( id ) => ipcRendererInvoke( 'getWpVersion', id ),
 	getSiteDesign: ( id ) => ipcRendererInvoke( 'getSiteDesign', id ),
+	getSiteAgents: ( id ) => ipcRendererInvoke( 'getSiteAgents', id ),
 	fixSiteDesignDrift: ( id, fixes ) => ipcRendererInvoke( 'fixSiteDesignDrift', id, fixes ),
 	getSiteEmails: ( id ) => ipcRendererInvoke( 'getSiteEmails', id ),
 	openSiteEmailFolder: ( id ) => ipcRendererInvoke( 'openSiteEmailFolder', id ),
@@ -234,6 +235,7 @@ const api: IpcApi = {
 	listAiSessionQueues: () => ipcRendererInvoke( 'listAiSessionQueues' ),
 	saveAiSessionQueue: ( sessionId, queue ) =>
 		ipcRendererInvoke( 'saveAiSessionQueue', sessionId, queue ),
+	undoGalleryEdit: ( sessionId, id ) => ipcRendererInvoke( 'undoGalleryEdit', sessionId, id ),
 	branchAiSession: ( sessionId, entryId ) =>
 		ipcRendererInvoke( 'branchAiSession', sessionId, entryId ),
 	createAiSession: ( siteId, remoteSite ) =>
@@ -245,6 +247,8 @@ const api: IpcApi = {
 	listActiveAiAgentRuns: () => ipcRendererInvoke( 'listActiveAiAgentRuns' ),
 	setAiSessionModel: ( sessionId, model ) =>
 		ipcRendererInvoke( 'setAiSessionModel', sessionId, model ),
+	setAiSessionSiteAgent: ( sessionId, selection ) =>
+		ipcRendererInvoke( 'setAiSessionSiteAgent', sessionId, selection ),
 	setAiSessionSiteAgentModel: ( sessionId, model ) =>
 		ipcRendererInvoke( 'setAiSessionSiteAgentModel', sessionId, model ),
 	setAiSessionProvider: ( sessionId, provider, model, thinking ) =>

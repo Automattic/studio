@@ -10,6 +10,7 @@ import type {
 	ChatQueue,
 	LoadedAiSession,
 	RemoteSessionSite,
+	SiteAgentSelection,
 } from '@studio/agent/protocol/sessions/types';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
@@ -248,6 +249,10 @@ export interface Connector {
 	): Promise< void >;
 	logout(): Promise< void >;
 	onAuthStateChanged( listener: () => void ): () => void;
+	// What the host's own service keeps for the signed-in user (Studio Cloud's chats, settings and
+	// images): saving a file of all of it, and its deletion, along with this browser's copy.
+	exportAccountData?(): Promise< void >;
+	deleteAccountData?(): Promise< void >;
 
 	// Onboarding — whether the user has been through (or skipped) the
 	// first-run welcome screen.
@@ -330,6 +335,8 @@ export interface Connector {
 	// The site's DESIGN.md and its active theme's theme.json, or null when it
 	// lacks either.
 	getSiteDesign( siteId: string ): Promise< SiteDesign | null >;
+	// The agents a running local site offers through Agents API.
+	getSiteAgents( siteId: string ): Promise< SiteAgent[] >;
 	// Settles drifts between DESIGN.md and theme.json and resolves the result.
 	fixSiteDesignDrift( siteId: string, fixes: DesignFix[] ): Promise< SiteDesign | null >;
 
@@ -560,6 +567,7 @@ export interface Connector {
 	// is omitted, the session is a user chat with no owner site, unless it works on
 	// `remoteSite` directly.
 	createSession( siteId?: string, remoteSite?: RemoteSessionSite ): Promise< AiSessionSummary >;
+	undoGalleryEdit?( sessionId: string, id: string ): Promise< boolean >;
 	branchSession?( sessionId: string, entryId: string ): Promise< AiSessionSummary >;
 	// Absent where the backend can't keep queues: they then live only in memory.
 	getChatQueues?(): Promise< ChatQueue[] >;
@@ -585,6 +593,8 @@ export interface Connector {
 	// on the next turn; the change survives reloads because it's written to the
 	// session JSONL.
 	setSessionModel( sessionId: string, model: AiModelId ): Promise< void >;
+	// Switch who answers the next turn, without changing the chat context.
+	setSessionSiteAgent( sessionId: string, selection: SiteAgentSelection ): Promise< void >;
 	// Switch the model of the chat's site agent from its next turn.
 	setSessionSiteAgentModel( sessionId: string, model: string ): Promise< void >;
 	// Pin the session to an AI provider, with the model it should use there.

@@ -38,6 +38,7 @@ import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
 import { useSidebarView } from '@/data/use-sidebar-view';
 import { AutomaticCheckpointsRow } from '../automatic-checkpoints-row';
 import { SettingsHelpLink } from '../settings-help-link';
+import { AccountDataSection } from './account-data-section';
 import { AccountSection } from './account-section';
 import { ColorTintSettings } from './color-tint-settings';
 import { InstructionsEditor } from './instructions-editor';
@@ -204,6 +205,7 @@ function PreferencesPanel( {
 	return (
 		<div className={ styles.preferencesPanel }>
 			<AccountSection />
+			<AccountDataSection />
 			{ saveError ? (
 				<div className={ styles.errorMessage }>
 					{ __( 'An error occurred while saving settings. Please try again.' ) }

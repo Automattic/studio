@@ -64,14 +64,14 @@ export async function recordLiveTracksEvent(
 	);
 }
 
-const SIGN_IN_KEY = 'studio-live:tracked-sign-in';
+export const TRACKED_SIGN_IN_KEY = 'studio-live:tracked-sign-in';
 
 // Records each sign-in once, in whichever of the browser's tabs sees it first.
 export function recordSignIn( signIn: LiveSignIn | null ): void {
 	if ( ! signIn ) return;
 	const marker = `${ signIn.user.id }:${ signIn.expiresAt }`;
-	if ( localStorage.getItem( SIGN_IN_KEY ) === marker ) return;
-	localStorage.setItem( SIGN_IN_KEY, marker );
+	if ( localStorage.getItem( TRACKED_SIGN_IN_KEY ) === marker ) return;
+	localStorage.setItem( TRACKED_SIGN_IN_KEY, marker );
 	void recordLiveTracksEvent( signIn.user, TRACKS_EVENTS.WPCOM_AUTH, {
 		success: true,
 		source: 'unknown',

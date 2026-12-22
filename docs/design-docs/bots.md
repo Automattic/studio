@@ -184,8 +184,8 @@ Memory is what one bot has learned. **Knowledge** is what the whole organization
 **What's missing** _(planned)_**:**
 
 1. **Members can read it.** Reading takes the Intelligence read capability or the ability to edit pages, so someone invited to chat can't read the wiki, and neither can a bot answering them.
-2. **Restricted documents.** Access is the same for everyone who can read the private wiki. Some documents, such as client records, should be limited to certain people.
-3. **The bot is shown as the author.** A document a bot writes is credited to the WordPress user it acted for.
+2. **Restricted documents.** Access is the same for everyone who can read the private wiki. Some documents, such as client records, should be limited to certain people ([intelligence#27](https://github.com/Automattic/intelligence/issues/27)).
+3. **The bot is shown as the author.** A document a bot writes is credited to the WordPress user it acted for ([intelligence#28](https://github.com/Automattic/intelligence/issues/28)).
 4. **Adding files,** such as a PDF ([intelligence#11](https://github.com/Automattic/intelligence/issues/11)).
 5. **A place in WordPress Studio** to read and edit the documents.
 

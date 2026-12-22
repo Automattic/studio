@@ -175,10 +175,10 @@ Memory is what one bot has learned. **Knowledge** is what the whole organization
 
 **What's missing** _(planned)_**:**
 
-1. **Members can read it.** A site can now let someone read the published documents and nothing else ([intelligence#29](https://github.com/Automattic/intelligence/pull/29), merged, not released yet). Nobody has that by default, so adding someone to an organization still has to grant it.
+1. **Members can read it.** A site can now let someone read the published documents and nothing else ([intelligence#29](https://github.com/Automattic/intelligence/pull/29), released in 1.2). Nobody has that by default, so adding someone to an organization still has to grant it.
 2. **Restricted documents.** Access is the same for everyone who can read the private wiki. Some documents, such as client records, should be limited to certain people ([intelligence#27](https://github.com/Automattic/intelligence/issues/27)).
-3. **The bot is shown as the author.** A document a bot writes is credited to the WordPress user it acted for ([intelligence#28](https://github.com/Automattic/intelligence/issues/28)).
-4. **Adding files,** such as a PDF ([intelligence#11](https://github.com/Automattic/intelligence/issues/11)).
+3. **Showing the bot as the author.** Intelligence now records the person and the bot behind every change ([intelligence#30](https://github.com/Automattic/intelligence/pull/30), released in 1.3). WordPress Studio has no screen for it yet.
+4. **Adding files,** such as a PDF. Intelligence can now turn a file from the media library into a document people and bots can search ([intelligence#31](https://github.com/Automattic/intelligence/pull/31), released in 1.4). WordPress Studio has no way to add one yet. A PDF is read by the AI model set up on the site, and this hasn't been tried with a live model. The original file can usually be opened by anyone who has its link, even when the knowledge is private.
 5. **A place in WordPress Studio** to read and edit the documents.
 
 ## Channels and threads
@@ -361,7 +361,7 @@ Local chats use the same model of members, authors and policies _(in review)_, s
 | **WordPress Studio** | The interface, and the runtime for its own bot                                                                                |
 | **WordPress.com**    | Hosting: running a site's bot in the cloud                                                                                    |
 
-**Talking to bots needs only Agents API** and the runtime contract. That covers chats, channels, members and mentions, whatever supplies the bots. Agents API also stores who may use which bot ([#709](https://github.com/Automattic/agents-api/pull/709), merged, not released yet), unless another plugin such as Data Machine does.
+**Talking to bots needs only Agents API** and the runtime contract. That covers chats, channels, members and mentions, whatever supplies the bots. Agents API also stores who may use which bot ([#709](https://github.com/Automattic/agents-api/pull/709), merged, not released yet), unless another plugin such as Data Machine does. A site's admins can grant and remove that access ([#712](https://github.com/Automattic/agents-api/pull/712), merged, not released yet).
 
 **Creating and managing bots needs something that supplies them,** and today that is Data Machine.
 

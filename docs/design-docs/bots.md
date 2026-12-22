@@ -72,7 +72,7 @@ The bots differ in job, tools, model and where they run. To the people using the
 5. **A bot never gains access from the conversation it is in.** What a turn may do is limited by both the bot's own permissions and those of the person who asked. The limit is enforced outside the model.
 6. **Open protocols under the hood.** Clients and remote bots connect over [A2A](https://a2a-protocol.org/), so one client works with bots on WordPress.com and on self-hosted sites. It's plumbing: the interface never mentions it.
 7. **One bot is the simple case.** Someone with one bot sees an ordinary chat. Channels, members and policies appear when there is a reason for them.
-8. **WordPress Studio uses the WordPress plugins.** Bots come from Agents API and shared knowledge from Intelligence, each its own plugin. When one is missing something Studio needs, it's added there. Studio carries no copies or workarounds.
+8. **WordPress Studio uses the WordPress plugins.** Agents API provides conversations, Data Machine provides the bots, and Intelligence provides shared knowledge. Each is its own plugin. When one is missing something Studio needs, it's added there. Studio carries no copies or workarounds.
 
 ## What a bot is made of
 
@@ -89,6 +89,8 @@ The bots differ in job, tools, model and where they run. To the people using the
 | Policies     | When it answers, per channel or thread        | Home                          |
 
 **Each bot has its own model,** set in WordPress with its other settings. A bot without one uses its home's default. The message box has no model switcher.
+
+Agents API defines these parts. For bots created in WordPress, [Data Machine](#what-data-machine-adds) stores and manages most of them: instructions, memory, tools and models.
 
 Only identity is required. A bot that runs elsewhere, such as WordPress Studio's, can keep its instructions, memory and tools there.
 
@@ -346,16 +348,35 @@ Local chats use the same model of members, authors and policies _(in review)_, s
 
 ## Who owns what
 
-| Layer                | Owns                                                                                       |
-| -------------------- | ------------------------------------------------------------------------------------------ |
-| **Agents API**       | Bot registration, channels, members, policies, transcripts, access, search, the A2A server |
-| **Data Machine**     | Bots created on a site: instructions, memory, tools, automations, and running turns in PHP |
-| **Intelligence**     | Shared knowledge: the organization's documents, and searching them                         |
-| **WP Coding Agents** | Runtimes: queueing turns, runtimes that collect them, calls to remote bots, bridges        |
-| **WordPress Studio** | The interface, and the runtime for its own bot                                             |
-| **WordPress.com**    | Hosting: running a site's bot in the cloud                                                 |
+| Layer                | Owns                                                                                                                                             |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Agents API**       | Bot registration, channels, members, policies, transcripts, access, search, the A2A server                                                       |
+| **Data Machine**     | The bots themselves: creating and installing them, instructions, memory, tools, models, automations, storing approvals, and running turns in PHP |
+| **Intelligence**     | Shared knowledge: the organization's documents, and searching them                                                                               |
+| **WP Coding Agents** | Runtimes: queueing turns, runtimes that collect them, calls to remote bots, bridges                                                              |
+| **WordPress Studio** | The interface, and the runtime for its own bot                                                                                                   |
+| **WordPress.com**    | Hosting: running a site's bot in the cloud                                                                                                       |
 
-WordPress Studio depends only on Agents API and the runtime contract. A site needs Agents API for channels and members; the other plugins are ways to supply bots.
+**Talking to bots needs only Agents API** and the runtime contract. That covers chats, channels, members and mentions, on any site, whatever supplies its bots.
+
+**Creating and managing bots needs something that supplies them,** and today that is Data Machine.
+
+### What Data Machine adds
+
+[Data Machine](https://github.com/Extra-Chill/data-machine) is an open source plugin from Extra Chill, where it runs the bots in [the example above](#an-example-extra-chill). Agents API began inside it and was split out so that any plugin can build on it.
+
+Agents API defines what a bot is and how conversations work, and leaves the rest to other plugins. Data Machine fills that in:
+
+- **Creating and installing bots,** including the portable bot packages that blueprints will use.
+- **Instructions and memory,** kept as Markdown files that people and bots can both edit.
+- **Tools and models:** which tools each bot can use, and which model it runs on.
+- **Automations:** schedules, multi-step jobs, retries and history.
+- **Approvals:** storing the actions that wait for a person.
+- **Running turns in PHP,** for bots that work on the site itself.
+
+An organization's home has Data Machine installed, including WordPress Studio's hidden one ([#7030](https://github.com/Automattic/studio/pull/7030)). A site that people only chat on doesn't need it if its bots come from somewhere else.
+
+**It's a real dependency.** Without it, a home would have channels and members, but no built-in way to create a bot, give it memory or schedule its work. Another plugin could take its place by registering its bots with Agents API. The parts of WordPress Studio that create and manage bots call Data Machine directly today, so those would need to change too.
 
 ## Status
 

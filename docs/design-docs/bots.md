@@ -4,7 +4,7 @@
 
 This document defines bots in WordPress Studio: what a bot is, how it is created, how it connects, and how people and bots talk together on a WordPress site. It is the reference for work on bots, channels and multiplayer chat across WordPress Studio, Agents API and the runtimes that run bots.
 
-**This is a work in progress.** Much of the foundation is already released: channels, members, response policies, authored replies, an A2A server, and runtimes that connect to a site. Most of what remains is the experience in WordPress Studio, plus invites and the rules around automations. [Status](#status) lists each piece, and [Open decisions](#open-decisions) lists what isn't settled.
+**This is a work in progress.** Much of the foundation is already released: channels, members, response policies, authored replies, an A2A server, and runtimes that connect to a site. Most of what remains is the experience in WordPress Studio and the rules around automations. [Status](#status) lists each piece, and [Open decisions](#open-decisions) lists what isn't settled.
 
 It describes the architecture and the rules, not the exact APIs, which are expected to evolve. Items marked _(in review)_ have an open pull request, often a draft. Items marked _(planned)_ are not built.
 
@@ -199,22 +199,26 @@ After the dispatch it's an ordinary conversation. People can read it, reply and 
 
 ## Bringing in your team
 
-_This section is planned._ Adding a person should take one step, and leave them ready to talk to the bots.
+Adding a person should take one step, and leave them ready to talk to the bots. The site's side of invites is built; the interface in WordPress Studio is _(planned)_.
 
-1. **A team channel comes with the first bot.** Its members are the owner and that bot, so there's always somewhere to invite people to. It looks like an ordinary chat until someone joins.
+1. **A team channel comes with the first bot** _(planned)_**.** Its members are the owner and that bot, so there's always somewhere to invite people to. It looks like an ordinary chat until someone joins.
 2. **Invite by email or link,** from the conversation. The owner picks from plain choices, such as "can chat" or "can also edit the site", and the site maps them to WordPress roles.
 3. **Accepting does everything.** It creates or connects the person's account on the site, adds them to the channel and gives them access to the bots named in the invite. Channel membership and bot access stay two separate things on the site; the invite sets both.
-4. **They land in the conversation,** with its history, and the bot introduces itself and says what it can do for them.
+4. **They land in the conversation** _(planned)_**,** with its history, and the bot introduces itself and says what it can do for them.
 
 **Rules**
 
 - An invite names one channel and the bots the person may talk to, and the owner sees both before sending it. It doesn't open the site's other members-only channels, or any other bot.
 - The default choice is "can chat", which can't change the site.
+- An invite can't carry a role that manages the site or its users.
 - Invite links expire, work once and can be cancelled.
+- A new account comes only from an emailed invite. A link that isn't tied to an email address works only for someone who can already log in, because the site has no proof of who opened it.
 - Removing someone from the site ends their access to its channels and bots.
 - A teammate needs no AI account. The site pays for their turns; see [open decision 2](#open-decisions).
 
-**Today:** Agents API has channel members and access grants, but they are separate steps, and there is no invite that joins them up. WordPress Studio's invite link is a referral for new users, not a way to join a site. The mobile app ([#6731](https://github.com/Automattic/studio/pull/6731), draft) already chats with a site's bots on WordPress.com and self-hosted sites.
+**Today:** Agents API has invites by link or email ([#679](https://github.com/Automattic/agents-api/issues/679)). Accepting one creates the account if it's needed, with the subscriber role by default, joins the channel and gives access to the named bots. Someone removed from a site loses its channels, including on multisite; ending their access to its bots is still being checked. Opening an invite straight in the mobile app is planned.
+
+WordPress Studio's invite link is a referral for new users, not a way to join a site. The mobile app ([#6731](https://github.com/Automattic/studio/pull/6731), draft) already chats with a site's bots on WordPress.com and self-hosted sites.
 
 ## Permissions
 
@@ -288,7 +292,8 @@ As of December 22, 2026.
 | Adding any bot by address                                   | WordPress Studio [#6990](https://github.com/Automattic/studio/issues/6990)                                 |
 | Mobile app                                                  | WordPress Studio [#6731](https://github.com/Automattic/studio/pull/6731), draft spike                      |
 | Automations                                                 | Triggers and dispatch released in Data Machine and Agents API; rules and interface not started             |
-| Channels in the sidebar, Bots screen, Add bot, invites      | Not started                                                                                                |
+| Invites by link or email                                    | Merged in Agents API ([#683](https://github.com/Automattic/agents-api/pull/683), released in 0.50; [#688](https://github.com/Automattic/agents-api/pull/688)); WordPress Studio side not started |
+| Channels in the sidebar, Bots screen, Add bot, team channel | Not started                                                                                                |
 
 ## Order of work
 

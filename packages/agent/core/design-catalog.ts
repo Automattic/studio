@@ -1,14 +1,13 @@
 import { parse } from 'yaml';
 import { skillFiles } from './skills';
 
-export type DesignCatalogKind = 'directions' | 'layouts';
+export type DesignCatalogKind = 'directions' | 'heroes';
 
 export interface DesignEntry {
 	name: string;
 	description: string;
 	details: string;
 	ground?: 'light' | 'dark';
-	compositions?: string;
 }
 
 // One markdown file per entry: `title` and `description` in the frontmatter
@@ -23,12 +22,12 @@ export const DESIGN_CATALOGS: Record<
 		placeholder: '{{direction-index}}',
 		label: 'Artistic direction',
 	},
-	layouts: { folder: 'layouts', placeholder: '{{layout-index}}', label: 'Layout concept' },
+	heroes: { folder: 'heroes', placeholder: '{{hero-index}}', label: 'Hero' },
 };
 
 export const DESIGN_CATALOG_KINDS = Object.keys( DESIGN_CATALOGS ) as DesignCatalogKind[];
 export const DESIGN_OPTIONS = 4;
-export const MAX_CHOSEN_LAYOUTS = 2;
+export const MAX_CHOSEN_HEROES = 2;
 export const MIN_DRAW_POOL = 6;
 
 const cachedCatalogs = new Map< DesignCatalogKind, DesignEntry[] >();
@@ -36,7 +35,7 @@ const cachedCatalogs = new Map< DesignCatalogKind, DesignEntry[] >();
 function parseDesignEntry( contents: string ): DesignEntry | null {
 	const match = contents.match( /^---\n([\s\S]*?)\n---\n([\s\S]*)$/ );
 	if ( ! match ) return null;
-	const { title, description, ground, compositions } = parse( match[ 1 ] ) ?? {};
+	const { title, description, ground } = parse( match[ 1 ] ) ?? {};
 	const details = match[ 2 ].trim();
 	if ( ! title || ! description || ! details ) return null;
 	return {
@@ -44,7 +43,6 @@ function parseDesignEntry( contents: string ): DesignEntry | null {
 		description: String( description ),
 		details,
 		...( ground === 'light' || ground === 'dark' ? { ground } : {} ),
-		...( compositions ? { compositions: String( compositions ) } : {} ),
 	};
 }
 
@@ -151,7 +149,7 @@ export function drawDesignEntries(
 		const rest = pool.filter( ( entry ) => ! anchors.includes( entry ) );
 		return shuffle( [ ...anchors, ...rest ].slice( 0, count ), random );
 	}
-	const kept = picked.slice( 0, Math.min( count, MAX_CHOSEN_LAYOUTS ) );
+	const kept = picked.slice( 0, Math.min( count, MAX_CHOSEN_HEROES ) );
 	const drawn = shuffle(
 		unseen.filter( ( entry ) => ! kept.includes( entry ) ),
 		random

@@ -1,0 +1,5 @@
+---
+title: "wide media, ruled descent, lateral intent"
+description: "Full-bleed media anchors the top; beneath, label, body copy, and primary action distribute across three lateral columns sharing a common baseline."
+---
+A dominant full-bleed media field claims roughly two-thirds of the viewport height, drawing the eye immediately on entry before hard-stopping at a ruled edge that signals a compositional shift. Below, a compact text band holds a three-column structure at wide viewports — a brief, weighted primary label anchoring the left, a longer descriptive body with subordinate supporting metadata in the center, and a single isolated primary action aligned to the bottom edge of the row on the right. The signature move is the deliberate lateral distribution of label, supporting copy, and primary action into three independently weighted columns beneath the media rather than stacking them as a conventional vertical caption — forcing the eye to read across a horizontal register after descending from the media, and grounding the action element at the shared baseline of the full content row.

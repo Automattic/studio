@@ -197,16 +197,16 @@ export function createPresentDesignOptionsTool( {
 				: picker
 				? 'shows them to the user under this call as a clickable picker'
 				: 'returns them as one numbered grid image for you to show and ask about, since the user does not see tool results'
-		}. Use it whenever the user chooses between things they judge by eye: the look and layout drawn by pick_design, and variations of anything visual, such as fonts, colors, a section, or button styles; ask everything else ${
+		}. Use it whenever the user chooses between things they judge by eye: the look and hero drawn by pick_design, and variations of anything visual, such as fonts, colors, a section, or button styles; ask everything else ${
 			onAskUser ? 'with AskUserQuestion' : 'in your reply'
 		}. Pass 2–4 options, each with a \`preview\` rendered in a ${ PREVIEW_VIEWPORT.width }×${
 			PREVIEW_VIEWPORT.height
-		} frame: a DESIGN.md draft for a whole look, rendered as a design board with its generated \`image\` if it has one; with \`page\`, CSS layered on that page of a site, for variations of its existing design; otherwise a complete standalone HTML document, such as a layout sneak peek or a specimen of the options — inline CSS, no scripts, optionally a Google Fonts link with a fallback stack; images referenced by absolute path under the site are inlined, otherwise use solid color shapes, never web URLs. An HTML document must fill the frame to the bottom: ${ FRAME_FILL_RECIPE }; one whose content ends above the bottom of the frame is rejected. The user can also type their own answer, or pick "${ OTHER_OPTIONS }", added for you after the previews: then draw that step again with pick_design, or make new variations.`,
+		} frame: a DESIGN.md draft for a whole look, rendered as a design board with its generated \`image\` if it has one; with \`page\`, CSS layered on that page of a site, for variations of its existing design; otherwise a complete standalone HTML document, such as a hero sneak peek or a specimen of the options — inline CSS, no scripts, optionally a Google Fonts link with a fallback stack; images referenced by absolute path under the site are inlined, otherwise use solid color shapes, never web URLs. An HTML document must fill the frame to the bottom: ${ FRAME_FILL_RECIPE }; one whose content ends above the bottom of the frame is rejected. The user can also type their own answer, or pick "${ OTHER_OPTIONS }", added for you after the previews: then draw that step again with pick_design, or make new variations.`,
 		{
 			catalog: Type.Optional(
-				Type.Union( [ Type.Literal( 'directions' ), Type.Literal( 'layouts' ) ], {
+				Type.Union( [ Type.Literal( 'directions' ), Type.Literal( 'heroes' ) ], {
 					description:
-						'For options drawn by pick_design, in the order it returned them: its catalog, "directions" for a look, "layouts" for a layout. Leave it out for variations.',
+						'For options drawn by pick_design, in the order it returned them: its catalog, "directions" for a look, "heroes" for a hero. Leave it out for variations.',
 				} )
 			),
 			question: Type.String( {
@@ -228,7 +228,7 @@ export function createPresentDesignOptionsTool( {
 				Type.Object( {
 					label: Type.String( {
 						description:
-							'Short option label: the entry name for a pick_design option, e.g. "Noir" or "Broadsheet".',
+							'Short option label: the entry name for a pick_design option, e.g. "Noir" or "one word fills the dark".',
 					} ),
 					description: Type.String( {
 						description: 'One sentence on the feel of this option.',

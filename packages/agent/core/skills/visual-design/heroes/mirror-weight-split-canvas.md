@@ -1,0 +1,5 @@
+---
+title: "mirror-weight split canvas"
+description: "A bilateral split pairs a media-heavy left zone with a right-aligned content column, anchored by a reversed-order metrics strip at the trailing edge."
+---
+A large-format media zone anchors the left half of the viewport while a right-side content column stacks its elements flush to the trailing edge with right-aligned text, creating a strong bilateral split where image mass and typographic weight counterbalance each other. The eye enters at the media zone, then crosses to a display headline at maximum scale, descending through a supporting passage and a single isolated primary action. The signature compositional move is a ruled footer strip containing a small cluster of metric-label pairs reversed in reading order and pinned to the trailing edge of the content column, so the differentiating proof points read outward from right to left, lending the supporting evidence the feel of a quiet, confident afterthought rather than a promotional table.

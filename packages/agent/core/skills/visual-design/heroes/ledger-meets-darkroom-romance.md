@@ -1,0 +1,11 @@
+---
+title: "ledger meets darkroom romance"
+description: "A tripartite layout pairs a data-dense vertical index against a full-bleed atmospheric canvas, grounding cinematic imagery in technical document credibility."
+---
+A tripartite grid divides the hero into a slim horizontal top rail spanning full width, a fixed-width left column, and a dominant right canvas — the eye enters at the top wordmark, drops into the left rail's dense technical index, then sweeps rightward into the cinematic dark field where the headline commands. The left rail and canvas hold firm against each other, separated by a hairline rule, creating productive tension between the controlled and the atmospheric: one side is a ledger of data, the other is pure image and type.
+
+The canvas image — a heavily blurred, darkroom-processed photograph — fills the entire right region edge to edge with no frame or inset; it IS that region, bleeding to all four sides, but it reads less as a clear depiction than as a deep, smoky atmospheric field behind the headline text anchored to its lower-left corner. The blur is intentional and extreme, never resolving into a readable scene, evoking a darkroom enlarger beam rather than a travel photograph. A radial accent blooms from the upper-right corner of the canvas — not an image but a practical-light glow that halos the darkness without revealing its source.
+
+Typographically, the design runs on radical contrast between two personalities: a tightly-tracked, lightweight monospaced voice handles all data — specs, labels, metadata, buttons — at uniformly small scale, cool and clinical like a contact sheet's margin notes; while a serif display face, heavy in presence but set at normal weight, fills the canvas bottom with enormous uppercase letterforms at fluid scale, tight-leaded to near-collision, warm and editorial. The interplay is the whole argument: mechanical precision serves analog romance.
+
+The signature move is treating the left rail as a literal lab form — a structured document of chemistry specs, index references, and system codes — that reads like the back of a film canister or a darkroom order slip, grounding the atmospheric right-side imagery in verifiable craft credibility rather than lifestyle vagueness.

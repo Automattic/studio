@@ -1,0 +1,5 @@
+---
+title: "mosaic-embedded identity split"
+description: "Full-viewport split with a media mosaic dominating one column, identity statement embedded as a center tile, and utility panel anchoring actions below."
+---
+A strongly asymmetric two-column split claims the full viewport height, with the dominant column occupied by a tight grid mosaic of media tiles arranged in uniform rows and columns, and the remaining column compressed into a surface-tinted utility panel that gravity-anchors its content stack to the bottom edge. The eye enters the mosaic, sweeps across the clustered media, then migrates to the utility panel to read a brief lead statement, a compact cluster of supporting detail items, and a single full-width primary action element stacked in strict vertical sequence. The signature move is embedding the primary identity or value statement not as a headline above the layout but as a contrasting-fill tile nested at the geometric center of the media mosaic, so the hierarchy pivot lives inside the visual field rather than above or beside it.

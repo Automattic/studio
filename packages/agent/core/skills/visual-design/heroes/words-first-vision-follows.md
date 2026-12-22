@@ -1,0 +1,5 @@
+---
+title: "words first, vision follows"
+description: "Full text hierarchy completes top-to-bottom before a framed media container appears below, making the visual a deliberate reveal rather than an entry point."
+---
+The section stacks vertically into two distinct zones: a centered text cluster in the upper portion and a framed wide-format media container below, with generous negative space separating the two and padding the outer edges. The eye enters at a small, spaced-out category label at the top of the text cluster, descends through a mid-weight supporting statement, arrives at a display-scale headline as the dominant anchor, then exits downward through a single action trigger before traveling to the media zone. The signature compositional move is the inversion of conventional hero order — the full explanatory hierarchy (label, supporting copy, headline, call to action) completes entirely before the primary visual evidence appears, so the media reads as a reveal rather than an entry point, framed and padded inside a bordered container that treats it as a considered artifact rather than a background field.

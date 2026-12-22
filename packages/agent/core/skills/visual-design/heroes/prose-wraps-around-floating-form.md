@@ -1,0 +1,5 @@
+---
+title: "prose wraps around floating form"
+description: "Irregular floating object anchors one side while body text wraps organically around its contoured edge, with a full-width metric band below."
+---
+A large irregular-silhouette object floats to one side, claiming roughly a third of the hero's width and full headline height, while the primary text content — headline, lead, and supporting body copy — rags organically against its contoured edge rather than occupying a clean rectangular column, with a paired action cluster clearing the float to anchor the base of the body zone. Below, a full-width horizontal band of evenly spaced metric items — each structured as a label, an emphatic value, and a brief qualifier — sits separated from the hero body by a hairline rule, functioning as a credibility tier that extends the section without competing with the primary hierarchy. The signature compositional move is the organic text-wrap around a non-rectangular floating object, which intrudes into the text column as a cutout shape, breaks the rectilinear grid, and lets the prose rag define the media boundary.

@@ -1,0 +1,5 @@
+---
+title: "rotated pier anchors asymmetric frame"
+description: "A rotated vertical heading anchors the left edge as a structural pier, with media and a compact action cluster occupying the opposing L-shaped right zone."
+---
+The primary heading occupies a dedicated vertical column spanning the full height of the section, rotated along its axis and anchored to the left edge — a structural typographic pier that frames the remainder of the layout rather than sitting in a conventional headline position. The space to its right resolves into an L-shaped zone: the upper-right quadrant is consumed by full-bleed background media, while a tight horizontal cluster along the bottom-right baseline holds a compact secondary label, a brief supporting passage, and a single primary action control. Eye movement enters laterally at the left column, then jumps diagonally to the bottom-right supporting cluster, bypassing the center entirely — with extreme scale contrast between the heading and all subordinate elements reinforcing the inversion of the expected image-over-headline hierarchy.

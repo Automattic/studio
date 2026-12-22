@@ -1,0 +1,5 @@
+---
+title: "diagonal cascade with anchored action"
+description: "A pinned left rail offsets a dominant content column where stacked indented headline bands form a cascading diagonal, echoed by a responsive descriptor-and-action footer row."
+---
+A narrow vertical rail pins to the left edge — bordered on its right side and carrying rotated label text at top and bottom — while the dominant content column expands to fill the remainder, drawing the eye immediately rightward into a stacked display headline composed of successive filled-rectangle bands, each indented further right than the last, so the headline itself becomes a cascading diagonal structure in which the shaped negative space above-left and below-right reads as active void rather than empty margin. Below the headline, a supporting descriptor and a single primary call-to-action element share a footer row — stacked at narrow viewports, resolved into a two-column row at wider viewports with the descriptor anchored at the deepest indent level and the action pushed to the far right edge, closing and echoing the diagonal implied by the bands above.

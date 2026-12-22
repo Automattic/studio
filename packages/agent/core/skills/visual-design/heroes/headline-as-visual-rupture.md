@@ -1,0 +1,5 @@
+---
+title: "headline as visual rupture"
+description: "A viewport-width headline ruptures the vertical center as a graphic mass, reducing flanking label and action clusters to captions around it."
+---
+Three vertically stacked clusters are centered in the viewport, separated by generous negative space that amplifies scale contrast: a compact metadata or category label row at the top, a display-scale headline block dominating the middle, and a restrained subtitle-and-action cluster at the bottom. The eye enters through the diminutive label line, drops into the maximalist headline that claims the overwhelming majority of vertical real estate, then settles into the narrow, column-constrained descriptor and primary call-to-action below. The signature compositional move is the deliberate scale rupture at the center — a headline sized to viewport width with tight leading and compressed spacing that functions as a full-bleed graphic mass, reducing the flanking clusters to captions around a visual event rather than a conventional heading-plus-body hierarchy.

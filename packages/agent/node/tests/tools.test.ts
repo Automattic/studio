@@ -300,7 +300,7 @@ describe( 'Studio AI MCP tools', () => {
 		).toContain( 'options: 4' );
 		const text =
 			getTextContent(
-				await executeTool( getTool( 'pick_design' ), { catalog: 'layouts', options: 4 } )
+				await executeTool( getTool( 'pick_design' ), { catalog: 'heroes', options: 4 } )
 			) ?? '';
 		expect( text ).not.toContain( 'Option 1' );
 		expect( text ).toContain( 'cannot be asked in this session' );

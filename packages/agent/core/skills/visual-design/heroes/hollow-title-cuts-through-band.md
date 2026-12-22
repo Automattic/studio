@@ -1,0 +1,5 @@
+---
+title: "hollow title cuts through band"
+description: "A full-bleed band dominates via knockout typography, while peripheral labels, a supporting statement, and a lone CTA anchor the two-column frame."
+---
+A two-column grid brackets the section at top and bottom with a pair of opposing peripheral labels — one anchored left, one anchored right — establishing contextual framing before attention falls to the centerpiece: a full-bleed tonal band spanning both columns, housing a display-scale primary identity statement whose oversized letterforms are rendered as cutout voids against the band rather than as positive marks, so the dominant element reads through absence rather than mass. Below the band, the two-column structure reasserts itself with a lead supporting statement grounded in the left column and a single primary action control pinned to the lower-right corner, both sharing a common baseline that closes the composition. The signature move is the knockout-text band, which inverts the conventional hero hierarchy by making the largest, most spatially dominant element also the most materially absent.

@@ -1,0 +1,5 @@
+---
+title: "fragmented identity in diagonal tension"
+description: "Identity text split across diagonal quadrants of a two-by-two grid, with functional content pinned into the interstitial voids, creating counter-clockwise hierarchy."
+---
+The viewport divides into a two-by-two grid where two diagonally opposite quadrants are claimed by massive display-weight identity text reversed out of a dark fill, making those cells read as solid objects rather than text. The remaining two quadrants hold lightweight content — a brief lead statement with a primary action anchor in one corner, and subordinate supporting detail in the other, each block pinned to the inner corner of its cell and constrained to a narrow column with outer edges left open. The signature move is a single identity unit split across non-adjacent quadrants, with functional content occupying the interstitial voids, so hierarchy runs counter-clockwise and the hero communicates its core signal through structural geometry rather than a conventionally centered headline block.

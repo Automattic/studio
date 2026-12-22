@@ -1,0 +1,5 @@
+---
+title: "fractured grid anchors steady column"
+description: "A stable left content column anchors a hierarchical text stack while an asymmetric fragmented media mosaic fills the remaining space as a dynamic counterweight."
+---
+A narrow vertical column occupies roughly one-quarter of the viewport on the left, anchoring a label–headline–body–primary-action stack at the top and a compact supporting-detail cluster at the bottom, creating deliberate vertical tension between the entry point and secondary reassurance. The remaining three-quarters is filled by a tightly gapped mosaic of media cells arranged in an asymmetric multi-column grid where cells span irregular row and column ranges, producing blocks of varied visual weight rather than a uniform cadence. The signature compositional move is that the mosaic refuses rectangular unity — cells bleed across boundaries at mismatched rates so the visual mass never resolves into a simple grid, making the fragmented media field a dynamic counterweight to the stable, hierarchically ordered content column on the left.

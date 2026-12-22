@@ -1,0 +1,5 @@
+---
+title: "editorial column over media ribbon"
+description: "Centered editorial hierarchy of headline, body, and dual actions grounds into a full-width equal-column media ribbon anchored at the bottom."
+---
+A thin utility bar spans the full width at the top, anchoring a minor label at each edge to establish a framing layer before the eye settles into a generously padded, center-aligned editorial column that claims the majority of vertical real estate. A dominant headline at display scale sits above a shorter supporting body passage in a subdued weight, completed by a paired action cluster — one primary, one secondary — forming a clear top-to-bottom hierarchy of decreasing visual weight and increasing interactivity. The signature move is a bottom-anchored media ribbon: a flush, equal-column grid of square asset cells running wall-to-wall beneath the text block, functioning as catalog evidence rather than focal art and grounding the centered editorial content with a horizontal parade of supporting visuals.

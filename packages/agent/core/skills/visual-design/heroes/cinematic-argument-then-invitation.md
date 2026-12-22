@@ -1,0 +1,5 @@
+---
+title: "cinematic argument, then invitation"
+description: "Primary claim leads, a full-bleed asymmetric mosaic punctuates as visual evidence, then copy and action funnel inward at close."
+---
+The section stacks three horizontal bands vertically: a centered display-scale primary statement at the top, a full-bleed asymmetric media mosaic in the middle acting as a visual pause, and a compact centered supporting-copy-plus-single-action cluster at the bottom, producing an hourglass reading motion that opens wide at entry, expands cinematically at center, then funnels back to intimacy at close. The signature compositional move inverts the conventional hero sequence by placing the primary rhetorical claim before the visual evidence and deferring explanatory copy and the call-to-action to the bottom, so the mosaic functions as punctuation between argument and invitation rather than opening spectacle. The mosaic reinforces visual tension through asymmetric panel widths across a multi-column grid, feeling editorially curated rather than uniform against an otherwise restrained, center-anchored layout.

@@ -1,0 +1,5 @@
+---
+title: "diagonal cascade hero layout"
+description: "Three-column layout staggers headline high-left, media center-mid, and copy plus action low-right to create a diagonal cascading flow."
+---
+A three-column grid places a portrait-ratio media block at center, with the primary heading occupying the left column pinned to the top and the supporting body copy plus primary call-to-action occupying the right column pinned to the bottom — creating a deliberate diagonal cascade where attention enters upper-left, crosses through the central visual, and exits lower-right at the action. The center column claims a fixed-to-fluid band of roughly a quarter to a third of the total width, while the flanking columns divide the remainder equally with generous interior padding to prevent compression against the media. The signature compositional move is this staggered vertical alignment across three columns — headline high, media mid, copy and action low — so the trio reads as a single cascading gesture rather than a horizontal row, giving the hero its felt diagonal motion.

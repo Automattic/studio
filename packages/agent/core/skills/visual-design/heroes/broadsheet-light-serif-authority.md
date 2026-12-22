@@ -1,0 +1,11 @@
+---
+title: "broadsheet light, serif authority"
+description: "A ruled horizontal stratum system divides the hero into sovereign editorial tiers, giving the headline its own full zone while image and text rest as peers."
+---
+The layout unfolds as a vertical stack of four horizontal strata, each separated by hairline rules that give the composition the measured, column-ruled feeling of a broadsheet — open and editorial rather than dense, with generous breathing room between tiers. The eye travels top to bottom in a deliberate procession: brand header, then a massive headline that commands its own full tier, then an asymmetric two-column middle, then a balanced footer bar. The overall field is warm and light — a sun-bleached, airy ground with high-contrast type sitting cleanly against it.
+
+The single image is a contained, discrete panel occupying the right column of the middle stratum — roughly three-fifths of that row's width. It holds an extreme wide-to-narrow panoramic aspect ratio, nearly cinematic in its horizontal stretch, with minimal rounding at the corners. It stands entirely alone in its column with no text overlapping it; the image is a framed visual rest against the left column's prose. It enters with a subtle scale-down reveal, as though slowly coming into focus — restrained and atmospheric rather than theatrical.
+
+The typographic strategy is built on a single moment of extreme scale contrast: the headline occupies an entire stratum at a size that nearly fills the full content width edge to edge, rendered in a high-contrast display serif with tight, compressed line height and slightly negative tracking — monumental, unhurried, classical. Everything else is quiet by comparison. The lead paragraph drops to a lighter-weight editorial serif at a conversational reading size, and all navigational and labeling text shifts to a compact geometric sans in uppercase with open tracking — creating three distinct registers: monument, voice, and notation.
+
+The signature move is the stratum system itself — treating the hero not as a single composition but as a structured sequence of ruled horizontal zones, like a luxury editorial page, where the headline earns its own sovereign tier and the image never competes with the words but rests beside them as a peer.

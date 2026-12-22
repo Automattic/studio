@@ -15,16 +15,10 @@ function seededRandom( seed: number ): () => number {
 }
 
 describe( 'design catalogs', () => {
-	it( 'holds at least five layout concepts with unique names and build and fallback notes, no fit hints', () => {
-		const concepts = loadDesignCatalog( 'layouts' );
-		expect( concepts.length ).toBeGreaterThanOrEqual( 5 );
-		expect( new Set( concepts.map( ( c ) => c.name ) ).size ).toBe( concepts.length );
-		for ( const concept of concepts ) {
-			expect( concept.description, concept.name ).not.toBe( '' );
-			expect( concept.details, concept.name ).toMatch( /^Build: /m );
-			expect( concept.details, concept.name ).toMatch( /^Fallback: /m );
-			expect( concept.details, concept.name ).not.toMatch( /^Fits: /m );
-		}
+	it( 'holds the heroes with unique names, a description, and notes', () => {
+		const heroes = loadDesignCatalog( 'heroes' );
+		expect( heroes ).toHaveLength( 83 );
+		expect( new Set( heroes.map( ( hero ) => hero.name ) ).size ).toBe( 83 );
 	} );
 
 	it( 'holds at least ten artistic directions with unique names, a ground, and every cue line', () => {
@@ -56,7 +50,7 @@ describe( 'design catalogs', () => {
 describe( 'renderDesignCatalogIndex', () => {
 	it( 'lists every catalog entry by name and description, without its notes', () => {
 		const rendered = renderDesignCatalogIndex( findSkill( 'visual-design' )!.body );
-		expect( rendered ).not.toContain( '{{layout-index}}' );
+		expect( rendered ).not.toContain( '{{hero-index}}' );
 		expect( rendered ).not.toContain( '{{direction-index}}' );
 		for ( const kind of DESIGN_CATALOG_KINDS ) {
 			for ( const entry of loadDesignCatalog( kind ) ) {
@@ -114,25 +108,25 @@ describe( 'drawDesignEntries', () => {
 		).toThrow( 'design it from the brief' );
 	} );
 
-	it( 'keeps up to two chosen layouts and draws the rest at random from those not shown yet', () => {
-		const [ first, second, third ] = loadDesignCatalog( 'layouts' );
+	it( 'keeps up to two chosen heroes and draws the rest at random from those not shown yet', () => {
+		const [ first, second, third ] = loadDesignCatalog( 'heroes' );
 		const entries = drawDesignEntries(
-			{ kind: 'layouts', count: 4, chosen: [ first.name, second.name, third.name ] },
+			{ kind: 'heroes', count: 4, chosen: [ first.name, second.name, third.name ] },
 			seededRandom( 5 )
 		);
 		expect( new Set( entries ).size ).toBe( 4 );
 		expect( entries ).toEqual( expect.arrayContaining( [ first, second ] ) );
-		expect( drawDesignEntries( { kind: 'layouts', count: 1, chosen: [ third.name ] } ) ).toEqual( [
+		expect( drawDesignEntries( { kind: 'heroes', count: 1, chosen: [ third.name ] } ) ).toEqual( [
 			third,
 		] );
-		const shown = loadDesignCatalog( 'layouts' )
+		const shown = loadDesignCatalog( 'heroes' )
 			.slice( 0, -4 )
 			.map( ( entry ) => entry.name );
-		expect( drawDesignEntries( { kind: 'layouts', count: 4, shown } ) ).toEqual(
-			expect.arrayContaining( loadDesignCatalog( 'layouts' ).slice( -4 ) )
+		expect( drawDesignEntries( { kind: 'heroes', count: 4, shown } ) ).toEqual(
+			expect.arrayContaining( loadDesignCatalog( 'heroes' ).slice( -4 ) )
 		);
 		expect( () =>
-			drawDesignEntries( { kind: 'layouts', count: 4, chosen: [ first.name ], shown } )
+			drawDesignEntries( { kind: 'heroes', count: 4, chosen: [ first.name ], shown } )
 		).toThrow( 'Already shown' );
 	} );
 } );

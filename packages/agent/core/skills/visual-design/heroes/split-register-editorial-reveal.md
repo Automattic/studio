@@ -1,0 +1,5 @@
+---
+title: "split-register editorial reveal"
+description: "Stacked full-bleed media and isolated content zone create editorial separation, cascading hierarchy through classification labels, headline, descriptor, and lone CTA."
+---
+The section divides into two equal vertical zones: a full-bleed media panel occupying roughly half the viewport anchors the top, while a generously padded content zone beneath centers all messaging within a constrained column. Within that content zone, a small horizontal row of paired classificatory labels separated by a ruled border introduces the hierarchy, which then cascades through a display-scale primary headline, a supporting descriptor at comfortable reading width, and a solitary call-to-action — each step decreasing in scale and increasing in specificity. The signature move is structuring the content zone as an explicit header-body-footer document fragment so media and message occupy wholly separate registers rather than overlapping, lending the composition an editorial rather than conventional overlay character.

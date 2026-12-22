@@ -1,0 +1,5 @@
+---
+title: "right-anchored silence, descending weight"
+description: "Content compresses into a right-anchored column with tiered hierarchy, surrendering the entire left viewport to deliberate negative space."
+---
+The layout surrenders the left majority of the viewport to pure negative space while compressing all content into a right-anchored column, creating an inward reading path rather than a conventional left-to-right sweep. Within that column, hierarchy descends through four distinct tiers — a small labeled anchor with a trailing ornament, a massive display headline, a restrained supporting passage at a narrower measure, and a compact primary action — each tier differentiated in scale and width to form a confident top-to-bottom staircase. The signature move is structural inversion: content roots to the right column and terminates at a vertical border on its outer edge, so the section reads as a deliberate marginal statement writ large, with the left expanse yielded entirely to silence.

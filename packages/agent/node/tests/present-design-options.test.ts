@@ -22,7 +22,7 @@ vi.mock( '@studio/agent/core/tools/screenshot-helpers', () => ( {
 } ) );
 
 const args = {
-	catalog: 'layouts' as const,
+	catalog: 'heroes' as const,
 	question: 'Which layout should I build?',
 	options: [
 		{ label: 'Broadsheet', description: 'Newspaper columns.', preview: '<p>A</p>' },

@@ -9,9 +9,9 @@ const section = ( name: string, kind: SectionKind = 'content' ) => ( {
 } );
 const home = [ 'A', 'B', 'C', 'D' ].map( ( name ) => section( name ) );
 
-async function compose( layout: string, sections = home, short?: boolean ) {
+async function compose( sections = home, short?: boolean ) {
 	const result = await composeSectionsTool.handler(
-		{ layout, pages: [ { page: 'Home', sections } ], short } as never,
+		{ pages: [ { page: 'Home', sections } ], short } as never,
 		{} as never
 	);
 	return ( result.content[ 0 ] as { text: string } ).text;
@@ -36,18 +36,13 @@ describe( 'drawPageCompositions', () => {
 } );
 
 describe( 'compose_sections', () => {
-	it( 'draws compositions where the layout leaves its sections open', async () => {
-		const text = await compose( 'Stacked bands' );
+	it( 'draws compositions for some of the sections', async () => {
+		const text = await compose();
 		expect( text.match( /^Composition: /gm ) ).toHaveLength( 2 );
-		expect( text ).toContain( 'fills one band' );
-	} );
-
-	it( 'leaves every section to a layout that shapes them itself', async () => {
-		expect( await compose( 'Broadsheet' ) ).not.toContain( 'Composition: ' );
 	} );
 
 	it( 'sends a thin home page back, unless the user asked for one', async () => {
-		await expect( compose( 'Collage', home.slice( 0, 2 ) ) ).rejects.toThrow( 'at least 4' );
-		await expect( compose( 'Collage', home.slice( 0, 2 ), true ) ).resolves.toContain( 'Plain.' );
+		await expect( compose( home.slice( 0, 2 ) ) ).rejects.toThrow( 'at least 4' );
+		await expect( compose( home.slice( 0, 2 ), true ) ).resolves.toContain( 'Plain.' );
 	} );
 } );

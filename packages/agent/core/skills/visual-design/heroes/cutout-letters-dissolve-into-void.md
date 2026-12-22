@@ -1,0 +1,5 @@
+---
+title: "cutout letters dissolve into void"
+description: "A near-full-width card dominates a framed background, with its headline rendered in the background tone to become a transparent cutout void."
+---
+A full-bleed background field is largely masked by a centered card that stretches nearly edge-to-edge and claims the dominant share of the viewport, reducing the background to a marginal frame. Within the card, a three-tier vertical stack organizes content: a slim paired-label row spans the full width at top for contextual orientation, a massive display-scale primary statement fills the center zone, and a two-column footer pairs a brief supporting passage on the left against a single primary action control pushed to the right edge. The signature move renders the display-scale statement in the background tone rather than the card surface tone, dissolving the letterforms into cutout voids that let the background read through—giving the hierarchy's loudest element the least visual substance while simultaneously carrying its greatest compositional weight.

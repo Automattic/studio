@@ -1,0 +1,5 @@
+---
+title: "image-anchored corner narrative"
+description: "Full-bleed visual fills the viewport while a tiered content panel grounds itself in the lower-right corner, creating a diagonal upper-left-to-lower-right reading path."
+---
+A full-bleed visual field claims the entire viewport as an immersive spatial environment, while a compact content panel anchors to the lower-right corner, overlapping the image via layering so the eye traverses the dominant visual mass before settling into the structured text. The panel stacks vertically: a small classificatory label, a large-scale primary heading, a supporting body passage, and a compact action cluster pairing a primary call-to-action with a subordinate confirmatory note — each tier stepping down in visual weight. The signature move is the panel's refusal to sit beside or above the image; instead it inhabits the lower corner of the full-bleed visual as a grounded inset, creating a diagonal reading path from upper-left visual dominance to lower-right textual resolution.

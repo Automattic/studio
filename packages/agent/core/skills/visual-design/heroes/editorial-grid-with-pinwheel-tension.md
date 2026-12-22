@@ -1,0 +1,5 @@
+---
+title: "editorial grid with pinwheel tension"
+description: "A two-column editorial grid where offset, asymmetric media cells interlock like puzzle pieces around thick structural borders creating a pinwheel rhythm."
+---
+A two-column grid divides the viewport into a tall editorial cell on the left and a stacked pair of media cells on the right, with the gaps between cells rendered as thick visible borders that function as structural graphic elements rather than mere whitespace. The left cell spans two row heights and anchors a categorical label at the top while pulling the primary headline, supporting copy, and a single call-to-action to the bottom, letting the intervening negative space read as deliberate restraint. The right column splits asymmetrically into a shorter cell above and a taller cell below, interlocking with the left like offset puzzle pieces, while a third media cell breaks the expected rhythm at the bottom-left to complete a pinwheel arrangement in which no quadrant is identical.

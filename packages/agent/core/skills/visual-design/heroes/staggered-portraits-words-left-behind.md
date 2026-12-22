@@ -1,0 +1,5 @@
+---
+title: "staggered portraits, words left behind"
+description: "Two-column split with left editorial stack and right dual-portrait panels in vertical stagger, creating asymmetric rhythm across deliberate negative space."
+---
+A wide grid splits into two unequal zones: a compact editorial cluster occupying roughly a third of the viewport on the left—primary heading, restrained-width supporting copy, and a single call-to-action control stacked in tight vertical sequence—while a paired visual field occupies the right, with a deliberate gap column between the two zones reading as intentional negative space rather than margin. The eye enters at the large-scale heading, drops through the abbreviated supporting text to the action control, then travels rightward across the open interval to the imagery. The signature compositional move is a vertical stagger between two portrait-ratio media panels, the second dropping significantly below the first, so the visual zone carries rhythmic tension and depth without motion, turning a symmetrical grid pair into an asymmetric cascade that animates the right half of the composition.

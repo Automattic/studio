@@ -357,7 +357,7 @@ Local chats use the same model of members, authors and policies _(in review)_, s
 | **WordPress Studio** | The interface, and the runtime for its own bot                                                                                                   |
 | **WordPress.com**    | Hosting: running a site's bot in the cloud                                                                                                       |
 
-**Talking to bots needs only Agents API** and the runtime contract. That covers chats, channels, members and mentions, on any site, whatever supplies its bots.
+**Talking to bots needs only Agents API** and the runtime contract. That covers chats, channels, members and mentions, whatever supplies the bots. The site also needs somewhere to store who may use which bot. Data Machine provides that today, and Agents API has no default of its own.
 
 **Creating and managing bots needs something that supplies them,** and today that is Data Machine.
 
@@ -371,7 +371,7 @@ Agents API defines what a bot is and how conversations work, and leaves the rest
 - **Instructions and memory,** kept as Markdown files that people and bots can both edit.
 - **Tools and models:** which tools each bot can use, and which model it runs on.
 - **Automations:** schedules, multi-step jobs, retries and history.
-- **Approvals:** storing the actions that wait for a person.
+- **Approvals:** storing the actions that wait for a person, and carrying them out once approved. This belongs in Agents API, which already defines them, and is planned to move there ([#703](https://github.com/Automattic/agents-api/issues/703)).
 - **Running turns in PHP,** for bots that work on the site itself.
 
 An organization's home has Data Machine installed, including WordPress Studio's hidden one ([#7030](https://github.com/Automattic/studio/pull/7030)). A site that people only chat on doesn't need it if its bots come from somewhere else.

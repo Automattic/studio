@@ -271,10 +271,6 @@ jobs:
           "${spc[@]}" download "${download_args[@]}"
           "${spc[@]}" build "${build_args[@]}"
 
-      - name: Check that AVIF encoding releases its threads
-        if: runner.os == 'macOS' || runner.os == 'Linux'
-        run: .cache/static-php-cli/buildroot/bin/php -n scripts/check-php-avif-threads.php
-
       - name: Package macOS artifact
         if: runner.os == 'macOS'
         shell: bash

@@ -67,7 +67,7 @@ export const siteDetailsSchema = z.object( {
 
 export type SiteDetails = z.infer< typeof siteDetailsSchema >;
 
-export const siteRuntimeStateSchema = z.enum( [ 'online', 'offline', 'recovery' ] );
+const siteRuntimeStateSchema = z.enum( [ 'online', 'offline', 'recovery' ] );
 
 export type SiteRuntimeState = z.infer< typeof siteRuntimeStateSchema >;
 

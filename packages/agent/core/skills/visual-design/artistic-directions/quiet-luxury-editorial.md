@@ -1,6 +1,7 @@
 ---
 title: "Quiet luxury editorial"
 description: "The site reads like the pages of a fashion or hospitality magazine: bright white paper, ink text, a high-contrast serif for headlines, small quiet captions, hairline rules, and a great deal of empty space. Restraint is the statement — few elements, each placed exactly."
+ground: "light"
 ---
 Palette: white `#ffffff` or a cool bone `#f1f1ef`, ink `#1a1917`, one muted accent (moss `#5b6b4f` or oxblood `#6b2f2f`) used only for links and a single rule.
 Type: a high-contrast serif (Playfair Display, Cormorant, or Bodoni Moda) for headlines at `clamp(2.5rem, 7vw, 6.5rem)`, weight 400, `line-height: 1.05`; body in a quiet serif or humanist sans at 1.0625rem/1.6; captions at 0.8125rem; italic serif for pull quotes only, never in headings.

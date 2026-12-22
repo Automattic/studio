@@ -131,7 +131,7 @@ describe( 'CLI: studio site stop --all', () => {
 			name: 'Test Site 3',
 			path: '/test/site3',
 			port: 8082,
-			phpVersion: '8.2',
+			phpVersion: '8.3',
 			adminUsername: 'admin',
 			adminPassword: 'password789',
 			latestCliPid: 100,

@@ -78,32 +78,6 @@ const phpVersionsMetadata = {
 				},
 			},
 		},
-		8.2: {
-			version: '8.2.36',
-			packageVersion: 'studio-1',
-			artifacts: {
-				'darwin-arm64': {
-					url: 'https://appscdn.wordpress.com/downloads/wordpress-com-studio-php-cli/mac-silicon/8.2.36-studio-1/full-install',
-					sha: 'f55dade5544756e0be3a5bb0f881b26a779941a4462ec544ae418329f8cee5af',
-				},
-				'darwin-x64': {
-					url: 'https://appscdn.wordpress.com/downloads/wordpress-com-studio-php-cli/mac-intel/8.2.36-studio-1/full-install',
-					sha: '09c4be118b51955fe35104c367e21464da735ab8ad8b18b68df81c26afe982be',
-				},
-				'win32-x64': {
-					url: 'https://appscdn.wordpress.com/downloads/wordpress-com-studio-php-cli/windows-x64/8.2.36-studio-1/full-install',
-					sha: 'f7102719d436b6fad388d21c4889b254cd9b1e449c44e2483eb2f210f4c3fc01',
-				},
-				'linux-arm64': {
-					url: 'https://appscdn.wordpress.com/downloads/wordpress-com-studio-php-cli/linux-arm64/8.2.36-studio-1/full-install',
-					sha: 'b3c05c5a8a046bb31723fe5bd0637c5b1e9e3d6dfafd6d60486a9336a1417cdc',
-				},
-				'linux-x64': {
-					url: 'https://appscdn.wordpress.com/downloads/wordpress-com-studio-php-cli/linux-x64/8.2.36-studio-1/full-install',
-					sha: '29bdf09283f374ba746634e9997dcabfd16670271dcd4603808f1634a8261296',
-				},
-			},
-		},
 	},
 };
 

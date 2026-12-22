@@ -10,7 +10,7 @@ function createSite( overrides: Partial< SiteDetails > = {} ): SiteDetails {
 		path: '/Users/example/Studio/site-one',
 		port: 8881,
 		running: false,
-		phpVersion: '8.2',
+		phpVersion: '8.3',
 		...overrides,
 	};
 }

@@ -10,6 +10,7 @@ import type {
 	ChatQueue,
 	LoadedAiSession,
 	RemoteSessionSite,
+	SiteAgentSelection,
 } from '@studio/agent/protocol/sessions/types';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
@@ -197,12 +198,6 @@ interface ConnectorCapabilities {
 	// A native OS folder picker is available (`selectSiteFolder`). When false,
 	// the UI offers an editable path field instead.
 	nativeFolderPicker: boolean;
-	// The preview can host the annotation inspector (script injection + a bridge
-	// into the previewed page). Only the desktop's <webview> supports this; in a
-	// browser the preview is a cross-origin <iframe> that can't be injected, so
-	// the Annotate control is hidden (except on the design system page, which
-	// Studio renders itself).
-	annotatePreview: boolean;
 	// The host keeps a Studio log file the user can open (`openStudioLogs`).
 	// Only the desktop app does — the CLI writes site server output to
 	// `~/.studio/daemon/logs` and everything else to the terminal that started
@@ -278,7 +273,7 @@ export interface Connector {
 	removeLiveSite?( siteId: string ): Promise< void >;
 	// Signs the preview in to a live site as its administrator, where the host frames the site:
 	// resolves the address to load in a frame once, or null when the site can't be signed in to.
-	signInLivePreview?( siteId: string ): Promise< string | null >;
+	signInLivePreview( siteId: string ): Promise< string | null >;
 	// Deletes a site from Studio. When `deleteFiles` is true the site folder is
 	// also removed from disk; otherwise the files stay and only the Studio entry
 	// is dropped. `warnings` names what the delete left behind, such as files it
@@ -320,8 +315,9 @@ export interface Connector {
 	// The last page of the site captured in a preview, shown while it's stopped.
 	// Null when the site has not been captured yet.
 	getSiteThumbnail( siteId: string ): Promise< string | null >;
-	// Captures the selected area of the visible preview: the Desktop's webview, named by `guestId`.
-	captureAnnotationRegion( request: {
+	// Captures the selected area of the Desktop's preview webview, named by `guestId`. A browser's
+	// preview frame captures it in the page instead.
+	captureAnnotationRegion?( request: {
 		selection: InspectorSelection;
 		guestId: number;
 	} ): Promise< StudioChatImage >;
@@ -565,6 +561,7 @@ export interface Connector {
 	// is omitted, the session is a user chat with no owner site, unless it works on
 	// `remoteSite` directly.
 	createSession( siteId?: string, remoteSite?: RemoteSessionSite ): Promise< AiSessionSummary >;
+	undoGalleryEdit?( sessionId: string, id: string ): Promise< boolean >;
 	branchSession?( sessionId: string, entryId: string ): Promise< AiSessionSummary >;
 	// Absent where the backend can't keep queues: they then live only in memory.
 	getChatQueues?(): Promise< ChatQueue[] >;
@@ -590,6 +587,8 @@ export interface Connector {
 	// on the next turn; the change survives reloads because it's written to the
 	// session JSONL.
 	setSessionModel( sessionId: string, model: AiModelId ): Promise< void >;
+	// Switch who answers the next turn, without changing the chat context.
+	setSessionSiteAgent( sessionId: string, selection: SiteAgentSelection ): Promise< void >;
 	// Switch the model of the chat's site agent from its next turn.
 	setSessionSiteAgentModel( sessionId: string, model: string ): Promise< void >;
 	// Pin the session to an AI provider, with the model it should use there.

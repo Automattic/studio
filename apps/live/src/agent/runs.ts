@@ -1,8 +1,11 @@
 import './platform';
-import { createBrowserAgent } from '@studio/agent/browser';
+import { createBrowserAgent, undoGalleryEdit } from '@studio/agent/browser';
+import { APP_CLIENT } from '@studio/agent/core/clients';
+import { pendingGalleryChange } from '@studio/agent/protocol/gallery-edit';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import { collectQuestionAnswers } from '@studio/agent/protocol/agent-events';
 import { formatReplyPrompt } from '@studio/agent/protocol/reply-reference';
+import { resolveSkillFromPrompt } from '@studio/agent/protocol/slash-commands';
 import {
 	getSessionSiteAgent,
 	resolveActiveSiteFromEntries,
@@ -11,6 +14,8 @@ import {
 	resolveSessionModelForProvider,
 	resolveSessionThinking,
 } from '@studio/agent/protocol/sessions/model';
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
+import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import {
 	canUsePaidAiModels,
 	fetchStudioAssistantQuota,
@@ -31,8 +36,11 @@ import type {
 } from '@studio/agent/protocol/agent-events';
 import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 import type { StudioAiSessionInputPayload } from '@studio/agent/protocol/chat-images';
-import type { StudioUserPromptData } from '@studio/agent/protocol/sessions/entry-types';
-import type { TurnStatus } from '@studio/agent/protocol/sessions/types';
+import type {
+	StudioUserPromptData,
+	StudioTurnClosedData,
+} from '@studio/agent/protocol/sessions/entry-types';
+import type { SiteAgentSelection, TurnStatus } from '@studio/agent/protocol/sessions/types';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { UserSkill } from '@studio/common/lib/user-skills';
 
@@ -97,6 +105,10 @@ export class LiveAgentRuns {
 				} );
 			}
 		}
+		void this.host.tracks.record( TRACKS_EVENTS.CODE_SESSION_CREATED, {
+			...getAiTracksIdentity( summary.id ),
+			has_site: Boolean( site ),
+		} );
 		return summary;
 	}
 
@@ -124,7 +136,20 @@ export class LiveAgentRuns {
 		} );
 	}
 
-	// Switch the model of the chat's site agent from its next turn. The agent itself stays.
+	async setSessionSiteAgent( sessionId: string, selection: SiteAgentSelection ) {
+		const chat = await this.chats.read( sessionId );
+		const remoteSite =
+			chat && ( resolveActiveSiteFromEntries( chat.entries )?.remoteSite ?? chat.site?.id );
+		if ( ! remoteSite ) {
+			throw new Error( `Session ${ sessionId } has no remote site` );
+		}
+		await this.chats.appendCustom( sessionId, 'studio.site_agent', {
+			...selection,
+			siteId: remoteSite,
+		} );
+	}
+
+	// Switch only the model of the currently selected site agent.
 	async setSessionSiteAgentModel( sessionId: string, model: string ) {
 		const chat = await this.chats.read( sessionId );
 		const remoteSite =
@@ -186,6 +211,41 @@ export class LiveAgentRuns {
 		}
 		run.steering.push( { id, payload, text } );
 		return true;
+	}
+
+	async undoGalleryEdit( sessionId: string, id: string ): Promise< boolean > {
+		if ( ! this.signIn || [ ...this.runs.values() ].some( ( run ) => run.sessionId === sessionId ) )
+			return false;
+		await this.chats.takeLease( sessionId );
+		try {
+			const chat = await this.chats.read( sessionId );
+			if ( ! chat ) return false;
+			const saved = pendingGalleryChange( chat.entries, id );
+			const selected = resolveActiveSiteFromEntries( chat.entries );
+			const url = selected?.url ?? chat.site?.url;
+			if ( ! saved || ! url || saved.siteId !== ( selected?.remoteSite ?? chat.site?.id ) )
+				return false;
+			const { provider, identifier } = parseRemoteSite( saved.siteId );
+			if ( provider !== 'wpcom' || ! identifier ) return false;
+			const liveSite = await openSite(
+				this.signIn.token,
+				{ id: Number( identifier ), url },
+				this.wpCli
+			);
+			if ( ! liveSite ) return false;
+			try {
+				if (
+					! ( await undoGalleryEdit( { host: this.host, liveSite }, liveSite.path, saved.change ) )
+				)
+					return false;
+				await this.chats.appendCustom( sessionId, 'studio.gallery_undone', { id } );
+				return true;
+			} finally {
+				await liveSite.close();
+			}
+		} finally {
+			await this.chats.releaseLease( sessionId );
+		}
 	}
 
 	async continueSession(
@@ -271,6 +331,18 @@ export class LiveAgentRuns {
 		let status: TurnStatus = 'success';
 		let errorMessage: string | undefined;
 		let galleryImportFailed = false;
+		let galleryUpdate: StudioTurnClosedData[ 'galleryUpdate' ];
+		const thinking = resolveSessionThinking( chat.entries, model );
+		// The same props as the CLI's chat events. Chats here run on WordPress.com's tiers.
+		const tracksProps = {
+			turn_id: options.turnId,
+			...getAiTracksIdentity( sessionId ),
+			provider: 'wpcom',
+			connection_method: getProvider( 'wpcom' ).account?.methods[ 0 ]?.id,
+			model,
+			model_family: 'studio',
+			thinking: thinking ?? 'default',
+		};
 		try {
 			const selected = resolveActiveSiteFromEntries( chat.entries );
 			const remoteSite = selected?.remoteSite ?? chat.site?.id;
@@ -280,6 +352,12 @@ export class LiveAgentRuns {
 				readAgentSettings(),
 				remoteSite && url ? isUnlaunchedPreview( signIn.token, remoteSite ) : false,
 			] );
+			void this.host.tracks.record( TRACKS_EVENTS.CODE_MESSAGE_SENT, {
+				...tracksProps,
+				ability_name: resolveSkillFromPrompt( prompt ),
+				has_images: Boolean( options.images?.length ),
+				has_files: false,
+			} );
 			const activeSite: SiteInfo | undefined =
 				remoteSite && url
 					? {
@@ -329,6 +407,9 @@ export class LiveAgentRuns {
 						? {
 								entryId: options.reply.entryId,
 								turnId: options.turnId,
+								onUpdated: ( update ) => {
+									if ( remoteSite ) galleryUpdate = { ...update, siteId: remoteSite };
+								},
 								onImportFailed: () => {
 									galleryImportFailed = true;
 								},
@@ -342,12 +423,13 @@ export class LiveAgentRuns {
 				ai: siteAgent
 					? createSiteAgentConnection(
 							{ token: signIn.token, blogId: Number( parseRemoteSite( remoteSite! ).identifier ) },
-							{ agentId: siteAgent.agentId, sessionId, model: siteAgent.model }
+							{ agentId: siteAgent.agentId, sessionId, model: siteAgent.model, client: APP_CLIENT }
 					  )
 					: await wpcomAi.model( signIn, model, { sessionId } ),
-				thinking: resolveSessionThinking( chat.entries, model ),
+				thinking,
 				activeSite,
 				userInstructions: settings.instructions,
+				client: APP_CLIENT,
 				userSkills,
 				autoMode: settings.autoMode,
 				onAskUser: ( questions ) => this.askUser( run, questions ),
@@ -405,10 +487,16 @@ export class LiveAgentRuns {
 				.appendCustom( sessionId, 'studio.turn_closed', {
 					status,
 					...( galleryImportFailed ? { galleryImportFailed } : {} ),
+					...( galleryUpdate && { galleryUpdate } ),
 					...( status === 'error' && errorMessage ? { errorMessage } : {} ),
 				} )
 				.catch( () => undefined );
 			await chats.releaseLease( sessionId );
+			void this.host.tracks.record( TRACKS_EVENTS.CODE_TURN_COMPLETED, {
+				...tracksProps,
+				outcome: status,
+				duration_ms: Date.now() - run.startedAt,
+			} );
 			this.emit( run, {
 				type: 'turn.completed',
 				timestamp: nowIso(),

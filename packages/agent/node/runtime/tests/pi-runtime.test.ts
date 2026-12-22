@@ -512,13 +512,15 @@ describe( 'pi runtime', () => {
 		}
 	} );
 
+	// An SSH site agent resolves its endpoint each turn, so its connection has no URL up front.
 	it( 'runs the turn on a connection that streams it, such as an agent’s', async () => {
 		const ai = await connect( 'fast' );
 		const agentStream = vi.fn();
 		await agent.runTurn( {
 			prompt: 'hello',
-			ai: { ...ai, stream: agentStream },
+			ai: { ...ai, model: { ...ai.model, baseUrl: '' }, stream: agentStream },
 			session: newSession(),
+			activeSite: { name: 'My Site', path: '/sites/my-site', running: true },
 			onEvent: () => {},
 		} ).result;
 
@@ -532,6 +534,8 @@ describe( 'pi runtime', () => {
 				expect.anything()
 			)
 		);
+		// Studio's own instructions, and paths on the user's computer, stay out of the prompt.
+		expect( mocks.customMessages ).toEqual( [] );
 	} );
 
 	it( 'offers generate_images only when the host has an image generator', async () => {

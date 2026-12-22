@@ -76,13 +76,11 @@ export async function startCliRecovery( site: ConfigSite, errorMessage: string )
 	const readyOrExit = await subscribeForReadyOrExit( processName );
 	try {
 		const processDesc = await startProcess( processName, RECOVERY_CHILD_PATH, {
-			env: {
-				...process.env,
-				STUDIO_RECOVERY_SITE_ID: site.id,
-				STUDIO_RECOVERY_SITE_PATH: site.path,
-				STUDIO_RECOVERY_SITE_PORT: String( site.port ),
-				STUDIO_RECOVERY_ERROR: errorMessage,
-			},
+			...process.env,
+			STUDIO_RECOVERY_SITE_ID: site.id,
+			STUDIO_RECOVERY_SITE_PATH: site.path,
+			STUDIO_RECOVERY_SITE_PORT: String( site.port ),
+			STUDIO_RECOVERY_ERROR: errorMessage,
 		} );
 		await readyOrExit.waitFor( processDesc.pmId );
 		await writeRecoveryRecord( site.id, { error: errorMessage, owner: 'cli' } );

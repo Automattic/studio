@@ -9,6 +9,7 @@ import { isDevRun } from '@studio/common/lib/dev-run';
 import { captureException } from '@studio/common/lib/error-reporting';
 import { updateSessionMetadata } from '@studio/common/lib/session-metadata';
 import { recordAgentRun, recordAgentSend, type AgentSurface } from '@studio/agent/node/agent-stats';
+import type { AgentClient } from '@studio/providers';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
 import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
@@ -62,6 +63,8 @@ export interface AgentRunManagerConfig {
 	emit: ( output: RunManagerOutput ) => void;
 	// Telemetry surface, so desktop and `studio ui` stats stay distinct.
 	surface: AgentSurface;
+	// Where the user talks to the agent from, which the forked CLI tells the agent (`--client`).
+	client: AgentClient;
 	// `STUDIO_TRACKS_ORIGIN` for the forked CLI, which emits the chat events; without it they fall
 	// back to `channel: studio-cli`. Called per fork, as the renderer can change. Unset by `studio ui`.
 	getTracksOrigin?: () => string;
@@ -114,7 +117,7 @@ function writeInputPayloadFile( payload: StudioAiSessionInputPayload ): {
 }
 
 export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRunManager {
-	const { cliBinary, nodeBinary, surface, getTracksOrigin } = config;
+	const { cliBinary, nodeBinary, surface, client, getTracksOrigin } = config;
 
 	// Two subprocesses resuming the same session id would race on the JSONL
 	// recorder, so we reject the second one here.
@@ -194,7 +197,7 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		} else {
 			args.push( prompt );
 		}
-		args.push( '--json', '--avoid-telemetry' );
+		args.push( '--json', '--avoid-telemetry', `--client=${ client.name }` );
 		if ( displayMessage && ! inputPayload ) {
 			args.push( '--display-message', displayMessage );
 		}

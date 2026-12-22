@@ -226,40 +226,38 @@ function PreferencesPanel( {
 					/>
 				</SettingsRow>
 				{ connector.capabilities.checkpoints && <AutomaticCheckpointsRow /> }
-				{ connector.capabilities.localMachine && (
-					<>
-						{ data.reprintPull !== undefined && (
-							<SettingsRow
-								title={ __( 'Pull with Reprint' ) }
-								description={ __(
-									'Pull WordPress.com sites with Reprint. Turn this off to pull from a Jetpack Backup instead.'
-								) }
-							>
-								<SettingsToggle
-									label={ __( 'Pull with Reprint' ) }
-									checked={ data.reprintPull }
-									onChange={ ( reprintPull ) => onChange( { reprintPull } ) }
-								/>
-							</SettingsRow>
+				{ connector.capabilities.localMachine && data.reprintPull !== undefined && (
+					<SettingsRow
+						title={ __( 'Pull with Reprint' ) }
+						description={ __(
+							'Pull WordPress.com sites with Reprint. Turn this off to pull from a Jetpack Backup instead.'
 						) }
-						<SettingsRow
-							title={ __( 'Help improve WordPress Studio' ) }
-							description={
-								<>
-									{ __(
-										'Share usage statistics about the features you use. When you’re signed in to WordPress.com, these statistics are linked to your account.'
-									) }{ ' ' }
-									<SettingsHelpLink docsLinksKey="docsTelemetry" />
-								</>
-							}
-						>
-							<SettingsToggle
-								label={ __( 'Help improve WordPress Studio' ) }
-								checked={ data.analyticsEnabled }
-								onChange={ ( analyticsEnabled ) => onChange( { analyticsEnabled } ) }
-							/>
-						</SettingsRow>
-					</>
+					>
+						<SettingsToggle
+							label={ __( 'Pull with Reprint' ) }
+							checked={ data.reprintPull }
+							onChange={ ( reprintPull ) => onChange( { reprintPull } ) }
+						/>
+					</SettingsRow>
+				) }
+				{ ! connector.capabilities.guest && (
+					<SettingsRow
+						title={ __( 'Help improve WordPress Studio' ) }
+						description={
+							<>
+								{ __(
+									'Share usage statistics about the features you use. When you’re signed in to WordPress.com, these statistics are linked to your account.'
+								) }{ ' ' }
+								<SettingsHelpLink docsLinksKey="docsTelemetry" />
+							</>
+						}
+					>
+						<SettingsToggle
+							label={ __( 'Help improve WordPress Studio' ) }
+							checked={ data.analyticsEnabled }
+							onChange={ ( analyticsEnabled ) => onChange( { analyticsEnabled } ) }
+						/>
+					</SettingsRow>
 				) }
 			</SettingsGroup>
 			{ connector.capabilities.localMachine && (

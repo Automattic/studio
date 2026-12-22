@@ -10,7 +10,10 @@ import {
 	type RemoteSiteConnection,
 } from '@studio/common/lib/remote-sites';
 import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
-import { connectLiveSite as openLiveConnection } from '@studio/common/sites/live-connection';
+import {
+	connectLiveSite as openLiveConnection,
+	signInLivePreview as signInPreview,
+} from '@studio/common/sites/live-connection';
 import { getSitePublishStatus as getPublishStatus } from '@studio/common/sites/publish-status';
 import {
 	activateRemoteSite as activateProviderSite,
@@ -273,6 +276,11 @@ export function getSitePublishStatus(
 // Opens a live site's connection before a chat's next turn, which then starts without signing in.
 export function connectLiveSite( _event: IpcMainInvokeEvent, remoteSite: string ) {
 	return openLiveConnection( executeCliCommand, remoteSite );
+}
+
+// Signs the preview in to a live site. The webview shows the site itself, so no app origin frames it.
+export function signInLivePreview( _event: IpcMainInvokeEvent, remoteSite: string ) {
+	return signInPreview( executeCliCommand, remoteSite );
 }
 
 export function getSiteVisibility(

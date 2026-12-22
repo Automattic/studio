@@ -23,7 +23,12 @@ vi.mock( 'cli/lib/site-operations', async ( importOriginal ) => ( {
 	withSiteStart: ( _folder: string, fn: ( signal: AbortSignal ) => unknown ) =>
 		fn( new AbortController().signal ),
 } ) );
-vi.mock( 'cli/lib/site-utils' );
+vi.mock( 'cli/lib/site-utils', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('cli/lib/site-utils') >() ),
+	logSiteDetails: vi.fn(),
+	openSiteInBrowser: vi.fn(),
+	setupCustomDomain: vi.fn(),
+} ) );
 vi.mock( 'cli/lib/wordpress-server-manager' );
 vi.mock( 'cli/lib/sqlite-integration' );
 vi.mock( 'cli/lib/site-recovery', () => ( {
@@ -32,6 +37,8 @@ vi.mock( 'cli/lib/site-recovery', () => ( {
 } ) );
 
 describe( 'CLI: studio site start', () => {
+	const originalIsTTY = Object.getOwnPropertyDescriptor( process.stdout, 'isTTY' );
+
 	// Simple test data
 	const testSite: ConfigSite = {
 		id: 'site-1',
@@ -53,6 +60,9 @@ describe( 'CLI: studio site start', () => {
 
 	beforeEach( () => {
 		vi.clearAllMocks();
+		vi.stubEnv( 'STUDIO_SKIP_BROWSER', undefined );
+		vi.stubEnv( 'CI', undefined );
+		Object.defineProperty( process.stdout, 'isTTY', { configurable: true, value: true } );
 
 		vi.mocked( getSiteByFolder ).mockResolvedValue( testSite );
 		vi.mocked( connectToDaemon ).mockResolvedValue( undefined );
@@ -67,6 +77,12 @@ describe( 'CLI: studio site start', () => {
 	} );
 
 	afterEach( () => {
+		if ( originalIsTTY ) {
+			Object.defineProperty( process.stdout, 'isTTY', originalIsTTY );
+		} else {
+			Reflect.deleteProperty( process.stdout, 'isTTY' );
+		}
+		vi.unstubAllEnvs();
 		vi.restoreAllMocks();
 	} );
 
@@ -108,6 +124,28 @@ describe( 'CLI: studio site start', () => {
 			expect( logSiteDetails ).toHaveBeenCalledWith( testSite );
 			expect( disconnectFromDaemon ).toHaveBeenCalled();
 		} );
+
+		it( 'opens a freshly started site in the browser in an interactive terminal', async () => {
+			await runCommand( '/test/site' );
+
+			expect( startWordPressServer ).toHaveBeenCalled();
+			expect( openSiteInBrowser ).toHaveBeenCalledWith( testSite );
+		} );
+
+		it.each( [ false, true ] )(
+			'skips the browser without a TTY (already running: %s)',
+			async ( alreadyRunning ) => {
+				Object.defineProperty( process.stdout, 'isTTY', { value: false } );
+				if ( alreadyRunning ) {
+					vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
+				}
+
+				await runCommand( '/test/site' );
+
+				expect( startWordPressServer ).toHaveBeenCalledTimes( alreadyRunning ? 0 : 1 );
+				expect( openSiteInBrowser ).not.toHaveBeenCalled();
+			}
+		);
 
 		it( 'should skip browser when skipBrowser is true', async () => {
 			await runCommand( '/test/site', true );

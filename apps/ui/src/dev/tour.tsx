@@ -59,7 +59,6 @@ const connector = createInMemoryConnector(
 		},
 	}
 );
-connector.capabilities.annotatePreview = params.get( 'host' ) !== 'browser';
 
 createRoot( document.getElementById( 'root' )! ).render(
 	<StrictMode>

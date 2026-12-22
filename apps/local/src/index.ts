@@ -6,6 +6,7 @@ import {
 	loadHydratedAiSession,
 	readChatQueues,
 	searchSessionMessages,
+	setSessionSiteAgent,
 	setSessionSiteAgentModel,
 	updateHydratedAiSessionMetadata,
 	writeChatQueue,
@@ -24,6 +25,7 @@ import {
 	writeGlobalInstructions,
 } from '@studio/agent/node/global-instructions';
 import { resolveLocalMediaFile } from '@studio/agent/node/local-media';
+import { APP_CLIENT } from '@studio/agent/core/clients';
 import { createAgentRunManager } from '@studio/agent/node/run-manager';
 import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
@@ -74,6 +76,7 @@ import {
 	getAuthFailureReason,
 	getAuthTracksProps,
 } from '@studio/common/lib/auth-tracks';
+import { getBrowserTracksProps } from '@studio/common/lib/browser-tracks';
 import {
 	cliAuthEventSchema,
 	cliSiteEventSchema,
@@ -81,6 +84,7 @@ import {
 	cliSyncEventSchema,
 	siteListItemSchema,
 } from '@studio/common/lib/cli-events';
+import { undoSessionImage } from '@studio/common/sites/gallery-edit';
 import { CliCommandError, createCliRunner, runCliCommand } from '@studio/common/lib/cli-process';
 import {
 	connectAgentApp,
@@ -174,7 +178,7 @@ import {
 	writeUserPreferences,
 } from '@studio/common/lib/user-settings/user-preferences';
 import { prefetchBlueprintPackages } from '@studio/common/sites/blueprint-prefetch';
-import { connectLiveSite } from '@studio/common/sites/live-connection';
+import { connectLiveSite, signInLivePreview } from '@studio/common/sites/live-connection';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { buildSiteCreateArgs, type SiteCreateOptions } from '@studio/common/sites/create';
 import { buildSiteSetArgs, getSiteEditOptions } from '@studio/common/sites/edit';
@@ -504,6 +508,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		cliBinary,
 		nodeBinary,
 		surface: 'cliui',
+		client: APP_CLIENT,
 		// Agent-run events on `agent`.
 		emit: ( output ) => sseSend( { channel: output.kind, payload: output.event } ),
 	} );
@@ -582,6 +587,15 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		if ( req.method === 'OPTIONS' ) {
 			res.sendStatus( 204 );
 			return;
+		}
+		next();
+	} );
+
+	// For the Tracks events recorded here and by the CLI processes forked from here, which inherit it.
+	app.use( ( req: Request, _res: Response, next ) => {
+		const userAgent = req.headers[ 'user-agent' ];
+		if ( getBrowserTracksProps( userAgent ) ) {
+			process.env.STUDIO_BROWSER_USER_AGENT = userAgent;
 		}
 		next();
 	} );
@@ -1632,6 +1646,24 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
+	// Signs the preview in to a live site, for the app at `origin`, which frames it.
+	api.post(
+		'/live-sites/sign-in-preview',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const { remoteSite, origin }: { remoteSite?: unknown; origin?: unknown } = req.body ?? {};
+			if ( typeof remoteSite !== 'string' || ! remoteSite.includes( ':' ) ) {
+				res.status( 400 ).json( { error: 'A remote site is required' } );
+				return;
+			}
+			if ( typeof origin !== 'string' ) {
+				res.status( 400 ).json( { error: 'An origin is required' } );
+				return;
+			}
+			const url = await signInLivePreview( execute, remoteSite, origin );
+			res.json( { url } );
+		} )
+	);
+
 	// Starts downloading the plugins and themes a Blueprint installs; answers before they are in.
 	api.post( '/blueprints/prefetch', ( req: Request, res: Response ) => {
 		const blueprint: unknown = req.body?.blueprint;
@@ -2502,6 +2534,17 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	api.post(
+		'/sessions/:id/undo-image',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			if ( runManager.listActiveAgentRuns().some( ( run ) => run.sessionId === req.params.id ) ) {
+				res.json( false );
+				return;
+			}
+			res.json( await undoSessionImage( execute, req.params.id, req.body.id ) );
+		} )
+	);
+
+	api.post(
 		'/sessions/:id/branch',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			if ( typeof req.body.entryId !== 'string' || ! req.body.entryId.trim() ) {
@@ -2626,6 +2669,23 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				return;
 			}
 			await appendModelChangeEntry( sessionsRoot, req.params.id, '', model );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.post(
+		'/sessions/:id/site-agent',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const { agentId, model } = req.body as { agentId?: unknown; model?: unknown };
+			if (
+				typeof agentId !== 'string' ||
+				! agentId ||
+				( model !== undefined && typeof model !== 'string' )
+			) {
+				res.status( 400 ).json( { error: 'An agent ID is required' } );
+				return;
+			}
+			await setSessionSiteAgent( sessionsRoot, req.params.id, { agentId, model } );
 			res.sendStatus( 204 );
 		} )
 	);

@@ -2,7 +2,7 @@ import { gallerySubmission, pendingGalleryEdit } from './conversation/image-gall
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { findAiModel } from '@studio/providers';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
 	getEffectiveSessionProvider,
 	offersSessionModel,
@@ -41,6 +41,7 @@ import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
 import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
+import type { SiteAgentSelection } from '@studio/agent/protocol/sessions/types';
 import { isLiveSiteId, useSiteExists, useWorkspaceSites } from '@/data/queries/use-live-sites';
 import {
 	SESSIONS_QUERY_KEY,
@@ -118,6 +119,38 @@ export function SessionView( props: SessionViewProps ) {
 	);
 }
 
+function ComposerActivity( {
+	label,
+	visible,
+	running,
+	onJump,
+}: {
+	label: string;
+	visible: boolean;
+	running: boolean;
+	onJump?: () => void;
+} ) {
+	return (
+		<IconButton
+			className={ styles.scrollToLatestButton }
+			icon={
+				<>
+					<Spinner aria-hidden="true" className={ styles.jumpSpinner } />
+					{ onJump && <ArrowDownIcon className={ styles.jumpArrow } /> }
+				</>
+			}
+			label={ label }
+			variant="neutral"
+			shape="round"
+			data-running={ running || undefined }
+			data-visible={ visible || undefined }
+			inert={ ! visible || ! onJump }
+			tooltip={ !! onJump }
+			onClick={ onJump }
+		/>
+	);
+}
+
 function SessionViewContent( {
 	messageId,
 	sessionId,
@@ -158,7 +191,14 @@ function SessionViewContent( {
 			? getSessionSiteAgent( data.entries, sessionSummary.ownerSiteId )
 			: undefined;
 	const siteAgent = sessionId ? recordedSiteAgent : resolveDraftSiteAgent( agents, draft );
-	const canChooseAgent = ! sessionId && ! draft.sessionId;
+	const { mutate: switchSiteAgent, isPending: switchingSiteAgent } = useMutation( {
+		mutationFn: async ( selection: SiteAgentSelection ) => {
+			if ( ! sessionId ) return;
+			await connector.setSessionSiteAgent( sessionId, selection );
+			await queryClient.invalidateQueries( { queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ] } );
+		},
+		onError: () => toast.error( __( 'Couldn’t switch the agent' ) ),
+	} );
 	const changeSiteModel =
 		sessionId && siteAgent
 			? async ( model: string ) => {
@@ -358,8 +398,7 @@ function SessionViewContent( {
 		paused: waitingForAnswer,
 	} );
 	useSessionCommands( sessionId, ownerSite?.id );
-	const canTogglePreview = !! ownerSite && effectiveEnvironment === 'local';
-	const annotationSiteId = canTogglePreview ? ownerSite.id : undefined;
+	const annotationSiteId = ownerSite?.id;
 
 	const switchSession = useCallback(
 		( nextSessionId: string ) =>
@@ -676,31 +715,31 @@ function SessionViewContent( {
 			: __( 'Working…' )
 		: null;
 	const activity = gallery ? (
-		<span className={ styles.scrollToLatestWrap } role="status">
-			{ galleryStatus && (
-				<span className={ styles.galleryActivity } data-gallery-activity>
-					{ ! waitingForAnswer && <Spinner aria-hidden="true" /> }
-					{ galleryStatus }
-				</span>
+		<span
+			className={ styles.scrollToLatestWrap }
+			role="status"
+			data-gallery-activity={ galleryStatus ? '' : undefined }
+		>
+			{ waitingForAnswer && ! isInterrupting ? (
+				<span className={ styles.galleryPrompt }>{ galleryStatus }</span>
+			) : (
+				<>
+					<VisuallyHidden>{ galleryStatus }</VisuallyHidden>
+					<ComposerActivity
+						label={ galleryStatus ?? '' }
+						visible={ !! galleryStatus }
+						running={ !! galleryStatus }
+					/>
+				</>
 			) }
 		</span>
 	) : (
 		<span className={ styles.scrollToLatestWrap }>
-			<IconButton
-				className={ styles.scrollToLatestButton }
-				icon={
-					<>
-						<Spinner aria-hidden="true" className={ styles.jumpSpinner } />
-						<ArrowDownIcon className={ styles.jumpArrow } />
-					</>
-				}
+			<ComposerActivity
 				label={ waitingForAnswer ? __( 'Jump to pending decision' ) : __( 'Jump to latest' ) }
-				variant="neutral"
-				shape="round"
-				data-running={ isRunning || undefined }
-				data-visible={ isScrolledAway || undefined }
-				inert={ ! isScrolledAway }
-				onClick={ scrollToLatest }
+				visible={ isScrolledAway }
+				running={ isRunning }
+				onJump={ scrollToLatest }
 			/>
 		</span>
 	);
@@ -789,7 +828,7 @@ function SessionViewContent( {
 							) : undefined
 						}
 						busy={ composerBusy }
-						startingChat={ !! firstSend }
+						startingChat={ !! firstSend || switchingSiteAgent }
 						followUpBehavior={ preferences?.followUpBehavior }
 						steeringAvailable={ steeringAvailable }
 						isInterrupting={ isInterrupting }
@@ -836,14 +875,22 @@ function SessionViewContent( {
 						}
 						siteActionDisabled={ isSiteBusy }
 						onAnnotate={ beginAnnotating }
-						annotationDisabled={
-							! canTogglePreview || ! preview || ! connector.capabilities.annotatePreview
-						}
+						annotationDisabled={ ! ownerSite || ! preview }
 						environment={ effectiveEnvironment }
 						siteAgents={ agents }
 						siteAgent={ siteAgent }
+						offerStudioAgent={ ! sessionId || ! siteAgent }
 						onAgentChange={
-							canChooseAgent ? ( siteAgent ) => updateDraft( { siteAgent } ) : undefined
+							// A chat with a site agent can move to another of the site's agents.
+							sessionId && data && siteAgent
+								? ( selection ) => {
+										if ( selection && selection.agentId !== siteAgent.agentId ) {
+											switchSiteAgent( selection );
+										}
+								  }
+								: ! sessionId && ! draft.sessionId
+								? ( selection ) => updateDraft( { siteAgent: selection } )
+								: undefined
 						}
 						onSiteModelChange={ changeSiteModel }
 						dropTarget={ gallery?.node ?? frameNode }
@@ -885,6 +932,7 @@ function SessionViewContent( {
 				) : data ? (
 					<Conversation
 						data={ data }
+						siteAgents={ agents }
 						isRunning={ isRunning }
 						startedAt={ startedAt }
 						pendingQuestions={ pendingQuestionTexts }

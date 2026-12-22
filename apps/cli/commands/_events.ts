@@ -12,7 +12,7 @@ import {
 	SITE_EVENTS,
 	SNAPSHOT_EVENTS,
 	SYNC_EVENTS,
-	siteEventSchema,
+	siteListItemSchema,
 	socketEventSchema,
 	SiteEvent,
 	type SiteRuntimeState,
@@ -44,7 +44,8 @@ import type { ConfigSite } from '@studio/common/lib/config/schema';
 const logger = new Logger< LoggerAction >();
 
 function toSiteDetails( site: ConfigSite, state: SiteRuntimeState ) {
-	return siteEventSchema.shape.site.parse( getSiteListItem( site, state ) );
+	const { running: _running, ...details } = getSiteListItem( site, state );
+	return siteListItemSchema.omit( { running: true } ).parse( details );
 }
 
 const emitSiteEvent = sequential(

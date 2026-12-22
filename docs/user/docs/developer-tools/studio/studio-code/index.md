@@ -8,7 +8,7 @@ WordPress Studio Code creates themes and plugins, edits files, runs WP-CLI comma
 
 ## Before you start
 
-- <span id="getting-started"></span>An AI provider. To use WordPress.com AI credits, log in with your WordPress.com account and [add a payment method on WordPress.com](http://wordpress.com/me/purchases/add-payment-method), which is required to prevent abuse. The account’s email address must be verified. To use another provider instead, see [AI providers](https://wordpress.studio/docs/studio-code/#ai-providers).
+- <span id="getting-started"></span>An AI provider. To use WordPress.com AI credits, log in with your WordPress.com account and [add a payment method on WordPress.com](https://wordpress.com/me/purchases/add-payment-method), which is required to prevent abuse. The account’s email address must be verified. To use another provider instead, see [AI providers](https://wordpress.studio/docs/studio-code/#ai-providers).
 - For the terminal only: [WordPress Studio CLI](https://wordpress.studio/docs/cli/#installation), or Node.js to run it with `npx`.
 
 ## Start a chat in the desktop app
@@ -58,7 +58,7 @@ To use another AI provider instead, type `/connect` and choose one. In the deskt
 
 <span id="using-wordpress-studio-code"></span><span id="example-workflows"></span>Type your request in your own words. The agent creates files, runs commands, and changes your site. Here are some examples:
 
-- **Create a site and customize it:** “Create a new WordPress site called ‘My Portfolio’ with PHP 8.2.” “Build a minimal portfolio theme with a dark color scheme.” “Add a homepage with a hero section and project grid.”
+- **Create a site and customize it:** “Create a new WordPress site called ‘My Portfolio’ with PHP 8.3.” “Build a minimal portfolio theme with a dark color scheme.” “Add a homepage with a hero section and project grid.”
 - **Set up a site your way:** “Create a site on WordPress 6.7 and PHP 8.3.” “Create a site from this Blueprint: https://example.com/blueprint.json.” “Switch this site to PHP 8.4 and turn on the debug log.”
 - **Share your work:** “Create a preview so I can share this with my client.” “Update the preview with my latest changes.”
 - **Publish your work:** “Publish ‘My Portfolio’ site to examplesite.com.”

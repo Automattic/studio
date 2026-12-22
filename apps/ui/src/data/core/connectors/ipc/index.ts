@@ -145,7 +145,6 @@ export function createIpcConnector(): Connector {
 			sidebarSiteInsert: true,
 			siteActivation: true,
 			nativeFolderPicker: true,
-			annotatePreview: true,
 			studioLogs: true,
 			loopbackSignIn: true,
 			localMachine: true,
@@ -681,6 +680,9 @@ export function createIpcConnector(): Connector {
 		getChatQueues: () => ipcApi.listAiSessionQueues(),
 		saveChatQueue: ( sessionId, queue ) => ipcApi.saveAiSessionQueue( sessionId, queue ),
 
+		async undoGalleryEdit( sessionId, id ) {
+			return unwrapIpcError( ipcApi.undoGalleryEdit( sessionId, id ) );
+		},
 		async branchSession( sessionId, entryId ) {
 			return await ipcApi.branchAiSession( sessionId, entryId );
 		},
@@ -699,6 +701,9 @@ export function createIpcConnector(): Connector {
 			await ipcApi.setAiSessionModel( sessionId, model );
 		},
 
+		async setSessionSiteAgent( sessionId, selection ) {
+			await ipcApi.setAiSessionSiteAgent( sessionId, selection );
+		},
 		async setSessionSiteAgentModel( sessionId, model ) {
 			await ipcApi.setAiSessionSiteAgentModel( sessionId, model );
 		},
@@ -902,6 +907,7 @@ export function createIpcConnector(): Connector {
 		},
 
 		connectLiveSite: ( remoteSite ) => ipcApi.connectLiveSite( remoteSite ),
+		signInLivePreview: ( siteId ) => ipcApi.signInLivePreview( siteId ),
 		prefetchBlueprintPackages( blueprint ) {
 			ipcApi.prefetchBlueprintPackages( blueprint );
 		},

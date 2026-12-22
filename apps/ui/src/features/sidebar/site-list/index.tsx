@@ -14,7 +14,7 @@ import {
 	ThumbnailTooltipImage,
 } from '@studio/ds';
 import { useMediaQuery } from '@studio/ds/hooks';
-import { CollapseAllIcon, PlusIcon, SquarePenIcon } from '@studio/ds/icons';
+import { CollapseAllIcon, PlusIcon, SearchIcon, SquarePenIcon } from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouterState } from '@tanstack/react-router';
 import { getProvider } from '@studio/providers';
@@ -99,7 +99,7 @@ import type { SidebarSection } from '@studio/common/lib/user-settings/sidebar-se
 import type { AiSessionSummary, SiteDetails, UserPreferences } from '@/data/core';
 import { ReorderableList, type ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
-const MIN_SITES_FOR_SEARCH = 5;
+const MIN_ITEMS_FOR_SEARCH = 5;
 const NO_CHATS: AiSessionSummary[] = [];
 
 function SiteRowThumbnail( { site }: { site: SiteDetails } ) {
@@ -695,7 +695,7 @@ export function SiteList( {
 	const renderSiteGroupActions = ( siteCount: number, section?: SidebarSection ) => {
 		const name = section?.name ?? __( 'Sites' );
 		const filter = getFilter( section?.id );
-		const showSearch = siteCount >= MIN_SITES_FOR_SEARCH;
+		const showSearch = siteCount >= MIN_ITEMS_FOR_SEARCH;
 		const addButton = createRef< HTMLButtonElement >();
 		const updateFilter = ( value: SiteFilter ) => setFilter( value, section?.id );
 		const sorts = section
@@ -876,16 +876,26 @@ export function SiteList( {
 			hidden={ ! showRecentChats || ( recentChats.length === 0 && ! sessionsError ) }
 			itemKeys={ loaded ? recentChats.map( ( session ) => session.id ) : undefined }
 			action={
-				currentSite && (
-					<SidebarIconButton
-						icon={ <SquarePenIcon /> }
-						label={ sprintf( __( 'New chat in %s' ), getSiteRowName( currentSite ) ) }
-						onClick={ () => {
-							onSiteOpen?.();
-							openNewChat( currentSite.id );
-						} }
-					/>
-				)
+				<>
+					{ recentChats.length >= MIN_ITEMS_FOR_SEARCH && (
+						<SidebarIconButton
+							icon={ <SearchIcon /> }
+							label={ __( 'Search chats' ) }
+							className={ styles.groupHoverAction }
+							onClick={ () => setCommandPaletteOpen( 'chats' ) }
+						/>
+					) }
+					{ currentSite && (
+						<SidebarIconButton
+							icon={ <SquarePenIcon /> }
+							label={ sprintf( __( 'New chat in %s' ), getSiteRowName( currentSite ) ) }
+							onClick={ () => {
+								onSiteOpen?.();
+								openNewChat( currentSite.id );
+							} }
+						/>
+					) }
+				</>
 			}
 		>
 			<SidebarMenu>

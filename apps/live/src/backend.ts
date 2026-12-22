@@ -3,12 +3,16 @@ import { LiveAgentRuns } from './agent/runs';
 import { readSavedImage } from './agent/platform';
 import { applyBlueprint, type LiveBlueprint } from './blueprint';
 import { LiveChats } from './chats';
-import { previewSignInUrl } from './preview';
+import { previewSignInUrl } from '@studio/common/sites/live-preview';
 import { closeSites, openNewSite, openSite, readAsset, type WpCliAsset } from './ssh';
 import type { LiveSignIn } from './auth';
 import type { AgentRunEvent } from '@studio/agent/protocol/agent-events';
 import type { StudioAiSessionInputPayload } from '@studio/agent/protocol/chat-images';
-import type { AiSessionMetadata, LoadedAiSession } from '@studio/agent/protocol/sessions/types';
+import type {
+	AiSessionMetadata,
+	LoadedAiSession,
+	SiteAgentSelection,
+} from '@studio/agent/protocol/sessions/types';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { AiModelId, ProviderId } from '@studio/providers';
 
@@ -156,6 +160,7 @@ export function createLiveBackend(
 			runs.createSession( site ),
 		updateSessionMetadata: ( sessionId: string, patch: AiSessionMetadata ) =>
 			chats.updateMetadata( sessionId, patch ),
+		undoGalleryEdit: ( sessionId: string, id: string ) => runs.undoGalleryEdit( sessionId, id ),
 		continueSession: (
 			sessionId: string,
 			prompt: string,
@@ -166,6 +171,8 @@ export function createLiveBackend(
 		getChatsRunningElsewhere: () => chats.runningElsewhereIds(),
 		setSessionModel: ( sessionId: string, model: AiModelId ) =>
 			runs.setSessionModel( sessionId, model ),
+		setSessionSiteAgent: ( sessionId: string, selection: SiteAgentSelection ) =>
+			runs.setSessionSiteAgent( sessionId, selection ),
 		setSessionSiteAgentModel: ( sessionId: string, model: string ) =>
 			runs.setSessionSiteAgentModel( sessionId, model ),
 		setSessionProvider: (

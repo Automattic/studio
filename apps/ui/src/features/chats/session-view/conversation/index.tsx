@@ -25,6 +25,7 @@ import { Fragment, memo, useCallback, useEffect, useMemo, useState, type ReactNo
 import { getSubmittedInputIds } from '@/data/agent-runs/store';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
+import { GalleryEditActivity, GalleryEditStatus } from './image-gallery/edit-status';
 import { ImageGallery } from './image-gallery';
 import { AgentQuestionBatch } from '@/features/chats/session-view/conversation/agent-question';
 import { ConfirmationCard } from '@/features/chats/session-view/conversation/confirmation-card';
@@ -51,6 +52,7 @@ import { SavingCheckpoint } from './saving-checkpoint';
 import styles from './style.module.css';
 import type { PendingQuestion, QueuedPrompt, SendMessageOptions } from '@/data/agent-runs/store';
 import type { LoadedAiSession, SessionEntry } from '@/data/core';
+import type { SiteAgent } from '@studio/providers';
 import type { TranscriptItem } from '@/features/chats/session-view/conversation/transcript-items';
 
 // Three 28px actions and their gap fit beside an 81.66% bubble at this width.
@@ -273,6 +275,7 @@ export function PendingTurn( {
 
 export const Conversation = memo( function Conversation( {
 	data,
+	siteAgents,
 	isRunning,
 	startedAt,
 	pendingQuestions,
@@ -295,6 +298,7 @@ export const Conversation = memo( function Conversation( {
 	onStartChat,
 }: {
 	data: LoadedAiSession;
+	siteAgents?: SiteAgent[];
 	isRunning: boolean;
 	startedAt: number | null;
 	pendingQuestions: Set< string >;
@@ -460,6 +464,10 @@ export const Conversation = memo( function Conversation( {
 								onReply={ onReply }
 								text={ item.text }
 								messageText={ item.messageText }
+								agentName={
+									item.agent &&
+									( siteAgents?.find( ( agent ) => agent.id === item.agent )?.name || item.agent )
+								}
 								copyText={ item.copyText }
 								streaming={ item.streaming }
 								{ ...joined }
@@ -525,17 +533,36 @@ export const Conversation = memo( function Conversation( {
 								onStartChat={ onStartChat }
 							/>
 						);
-					case 'activity':
-						return (
-							<TurnActivityLine
+					case 'activity': {
+						const props = {
+							activity: item,
+							revealMessage,
+							waitingOnUser: item.status === 'running' && pendingQuestions.size > 0,
+							progressMessage: item.status === 'running' ? progressMessage : null,
+							renderItems: renderRows,
+							lastMessageKey,
+							itemsClassName: styles.activityItems,
+						};
+						return item.gallery ? (
+							<GalleryEditActivity
 								key={ item.key }
-								activity={ item }
-								revealMessage={ revealMessage }
-								waitingOnUser={ item.status === 'running' && pendingQuestions.size > 0 }
-								progressMessage={ item.status === 'running' ? progressMessage : null }
-								renderItems={ renderRows }
-								lastMessageKey={ lastMessageKey }
-								itemsClassName={ styles.activityItems }
+								{ ...props }
+								gallery={ item.gallery }
+								sessionId={ data.summary.id }
+								disabled={ isRunning }
+							/>
+						) : (
+							<TurnActivityLine key={ item.key } { ...props } />
+						);
+					}
+					case 'gallery-update':
+						return (
+							<GalleryEditStatus
+								key={ item.update.change?.id ?? item.key }
+								sessionId={ data.summary.id }
+								update={ item.update }
+								undone={ item.undone.length > 0 }
+								disabled={ isRunning }
 							/>
 						);
 					case 'error-marker':
@@ -570,6 +597,7 @@ export const Conversation = memo( function Conversation( {
 			pendingReplies,
 			questionReplies,
 			revealMessage,
+			siteAgents,
 		]
 	);
 	const groups: Array< {
@@ -585,7 +613,7 @@ export const Conversation = memo( function Conversation( {
 		if ( item.kind === 'activity' ) {
 			// Measure idle time from the end of a run, even if it took a long time.
 			lastActivity = item.endedAt ?? lastActivity;
-			if ( ! item.items.length && ! hasStandaloneStatus( item.status ) ) continue;
+			if ( ! item.gallery && ! item.items.length && ! hasStandaloneStatus( item.status ) ) continue;
 		} else if (
 			( item.kind === 'user-text' || item.kind === 'assistant-text' ) &&
 			item.timestamp != null
@@ -612,6 +640,7 @@ export const Conversation = memo( function Conversation( {
 			<div
 				ref={ measureConversation }
 				className={ styles.root }
+				data-compact-actions={ compactActions || undefined }
 				data-session-id={ data.summary.id }
 			>
 				{ groups.map( ( group ) => (

@@ -10,7 +10,12 @@ import { getExternalDatabaseError } from 'cli/lib/external-database';
 import { recoverSitePortChange } from 'cli/lib/site-port-recovery';
 import { getSiteDetails } from 'cli/lib/site-details';
 import { SiteStartCancelled, withSiteStart } from 'cli/lib/site-operations';
-import { logSiteDetails, openSiteInBrowser, setupCustomDomain } from 'cli/lib/site-utils';
+import {
+	logSiteDetails,
+	openSiteInBrowser,
+	setupCustomDomain,
+	shouldOpenSiteInBrowser,
+} from 'cli/lib/site-utils';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { getRecoveryErrorMessage, isRecoverableStartError } from 'cli/lib/php-error-recovery';
 import { reconcileSiteRecovery, startCliRecovery } from 'cli/lib/site-recovery';
@@ -85,7 +90,7 @@ async function startSite(
 			if ( runningProcess.status === 'online' ) {
 				await updateSiteLatestCliPid( site.id, runningProcess.pid );
 			}
-			if ( ! skipBrowser ) {
+			if ( shouldOpenSiteInBrowser( skipBrowser ) ) {
 				await openSiteInBrowser( site );
 			}
 			if ( ! skipLogDetails ) {
@@ -133,7 +138,7 @@ async function startSite(
 				logSiteDetails( site );
 			}
 
-			if ( ! skipBrowser ) {
+			if ( shouldOpenSiteInBrowser( skipBrowser ) ) {
 				await openSiteInBrowser( site );
 			}
 		} catch ( error ) {

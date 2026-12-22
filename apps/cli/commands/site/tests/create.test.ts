@@ -84,7 +84,12 @@ vi.mock( import( '@studio/common/lib/well-known-paths' ), async ( importOriginal
 	};
 } );
 vi.mock( 'cli/lib/site-language' );
-vi.mock( 'cli/lib/site-utils' );
+vi.mock( 'cli/lib/site-utils', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('cli/lib/site-utils') >() ),
+	logSiteDetails: vi.fn(),
+	openSiteInBrowser: vi.fn(),
+	setupCustomDomain: vi.fn(),
+} ) );
 vi.mock( '@studio/common/lib/agent-skills' );
 vi.mock( 'cli/lib/sqlite-integration' );
 vi.mock( 'cli/lib/run-wp-cli-command' );
@@ -273,9 +278,14 @@ describe( 'CLI: studio create', () => {
 		vi.mocked( pathExists ).mockImplementation( mock );
 	};
 
+	const originalIsTTY = Object.getOwnPropertyDescriptor( process.stdout, 'isTTY' );
+
 	beforeEach( () => {
 		vi.clearAllMocks();
 		process.exitCode = undefined;
+		vi.stubEnv( 'STUDIO_SKIP_BROWSER', undefined );
+		vi.stubEnv( 'CI', undefined );
+		Object.defineProperty( process.stdout, 'isTTY', { configurable: true, value: true } );
 
 		consoleLogSpy = vi.spyOn( console, 'log' ).mockImplementation( () => {} );
 		fsMkdirSyncSpy = vi.spyOn( fs, 'mkdirSync' ).mockReturnValue( undefined );
@@ -310,6 +320,11 @@ describe( 'CLI: studio create', () => {
 
 	afterEach( () => {
 		process.exitCode = undefined;
+		if ( originalIsTTY ) {
+			Object.defineProperty( process.stdout, 'isTTY', originalIsTTY );
+		} else {
+			Reflect.deleteProperty( process.stdout, 'isTTY' );
+		}
 		vi.unstubAllEnvs();
 		vi.restoreAllMocks();
 	} );
@@ -341,6 +356,18 @@ describe( 'CLI: studio create', () => {
 			'https://example.com/',
 			'Captured Site'
 		);
+
+	it.each( [ true, false ] )(
+		'only opens the created site with a TTY (isTTY: %s)',
+		async ( isTTY ) => {
+			Object.defineProperty( process.stdout, 'isTTY', { value: isTTY } );
+
+			await runCommand( mockSitePath, defaultTestOptions );
+
+			expect( startWordPressServer ).toHaveBeenCalledOnce();
+			expect( openSiteInBrowser ).toHaveBeenCalledTimes( isTTY ? 1 : 0 );
+		}
+	);
 
 	describe( 'Port allocation', () => {
 		it( 'claims a port using sites saved by another create after initial validation', async () => {
@@ -499,9 +526,9 @@ describe( 'CLI: studio create', () => {
 			await expect(
 				runCommand( mockSitePath, {
 					...defaultTestOptions,
-					phpVersion: '8.1' as SupportedPHPVersion,
+					phpVersion: '8.2' as SupportedPHPVersion,
 				} )
-			).rejects.toThrow( 'PHP 8.1 is not supported. Supported versions: 8.5, 8.4, 8.3, 8.2.' );
+			).rejects.toThrow( 'PHP 8.2 is not supported. Supported versions: 8.5, 8.4, 8.3.' );
 
 			expect( storedConfig.sites ).toEqual( [] );
 		} );

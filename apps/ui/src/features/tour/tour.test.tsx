@@ -29,10 +29,7 @@ afterEach( () => {
 	localStorage.removeItem( 'studio-ui-sidebar-collapsed' );
 } );
 
-function setup(
-	initial: TourProgress,
-	{ annotate = true, sites = [ makeSite() ], signedIn = true } = {}
-) {
+function setup( initial: TourProgress, { sites = [ makeSite() ], signedIn = true } = {} ) {
 	vi.stubGlobal(
 		'fetch',
 		vi.fn( async ( url ) =>
@@ -53,7 +50,6 @@ function setup(
 		user: signedIn ? TEST_USER : null,
 		tourProgress: initial,
 	} );
-	connector.capabilities.annotatePreview = annotate;
 	return { connector, readProgress: () => connector.state.tourProgress };
 }
 
@@ -652,7 +648,7 @@ describe( 'interactive tour', () => {
 	} );
 
 	it( 'keeps keyboard focus in the tour when continuing without connecting', async () => {
-		const { connector } = setup( { step: 'composer' }, { signedIn: false, annotate: false } );
+		const { connector } = setup( { step: 'composer' }, { signedIn: false } );
 		const { user } = renderApp( { connector, path: '/sites/site-1/new' } );
 		const tip = await screen.findByRole( 'dialog', { name: 'Get ready to chat' } );
 		within( screen.getByRole( 'alert' ) ).getByRole( 'button', { name: 'Connect' } ).focus();

@@ -8,6 +8,7 @@
 
 import fs from 'node:fs';
 import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -64,7 +65,8 @@ const FINISH_INSTALL_PATH = path.resolve( import.meta.dirname, 'php', 'finish-in
 const PHP_WORKER_IDLE_TIMEOUT_MS = 10 * 60_000;
 
 let phpWorkerPool: PhpWorkerPool | null = null;
-let phpProxyServer: http.Server | null = null;
+// One server per loopback address, all on the site's port.
+let phpProxyServer: http.Server[] | null = null;
 let restartingPromise: Promise< void > | null = null;
 let startupAbortController: AbortController | null = null;
 let startingPromise: Promise< void > | null = null;
@@ -339,19 +341,23 @@ async function restartPhpServer(): Promise< void > {
 }
 
 async function closePhpProxyServer(): Promise< void > {
-	const proxyServer = phpProxyServer;
+	const proxyServers = phpProxyServer;
 	phpProxyServer = null;
 
-	if ( ! proxyServer ) {
+	if ( ! proxyServers ) {
 		return;
 	}
 
-	await new Promise< void >( ( resolve ) => {
-		proxyServer.close( () => resolve() );
-		// The PHP workers are about to be killed, so no open request can be answered. Drop the
-		// connections rather than waiting for clients to end them.
-		proxyServer.closeAllConnections();
-	} ).catch( () => {} );
+	await Promise.all(
+		proxyServers.map( ( proxyServer ) =>
+			new Promise< void >( ( resolve ) => {
+				proxyServer.close( () => resolve() );
+				// The PHP workers are about to be killed, so no open request can be answered. Drop the
+				// connections rather than waiting for clients to end them.
+				proxyServer.closeAllConnections();
+			} ).catch( () => {} )
+		)
+	);
 }
 
 async function stopCurrentPhpServer(): Promise< void > {
@@ -449,28 +455,79 @@ async function proxyRequestToPhpWorker(
 	body.pipe( proxyReq );
 }
 
+// `localhost` resolves to one address (`::1` on Windows), and VPN tools that block IPv6
+// block `::1` too. Listening on both lets clients of `localhost` fall back to IPv4.
+const PROXY_ADDRESSES = [ '127.0.0.1', '::1' ];
+
+function listenOn( server: http.Server, port: number, host: string ): Promise< void > {
+	return new Promise( ( resolve, reject ) => {
+		const onError = ( error: Error ) => reject( error );
+		server.once( 'error', onError );
+		server.listen( port, host, () => {
+			server.removeListener( 'error', onError );
+			resolve();
+		} );
+	} );
+}
+
+function closeProxyServers( servers: http.Server[] ): void {
+	for ( const server of servers ) {
+		server.close();
+		server.closeAllConnections();
+	}
+}
+
 async function startPhpProxyServer(
 	pool: PhpWorkerPool,
 	config: ServerConfig,
 	stopSignal?: AbortSignal
-): Promise< http.Server > {
+): Promise< http.Server[] > {
 	const staticFiles = new StaticFiles( config.sitePath );
-	const proxyServer = http.createServer( ( req, res ) => {
+	const handleRequest: http.RequestListener = ( req, res ) => {
 		void proxyRequestToPhpWorker( pool, config, req, res, staticFiles );
-	} );
+	};
 
-	await new Promise< void >( ( resolve, reject ) => {
-		proxyServer.once( 'error', reject );
+	const servers: http.Server[] = [];
+	const aborted = new Promise< never >( ( _resolve, reject ) => {
 		stopSignal?.addEventListener( 'abort', () => {
-			proxyServer.close();
+			closeProxyServers( servers );
 			reject( new DOMException( 'Aborted', 'AbortError' ) );
 		} );
-		proxyServer.listen( config.port, 'localhost', () => {
-			resolve();
-		} );
 	} );
+	aborted.catch( () => {} );
 
-	return proxyServer;
+	try {
+		let port = config.port;
+		let missingAddressError: unknown;
+		for ( const host of PROXY_ADDRESSES ) {
+			stopSignal?.throwIfAborted();
+			const server = http.createServer( handleRequest );
+			try {
+				await Promise.race( [ listenOn( server, port, host ), aborted ] );
+			} catch ( error ) {
+				server.close();
+				const code = ( error as NodeJS.ErrnoException ).code;
+				// An address the machine lacks (IPv6 turned off) can't hold the port.
+				if ( code === 'EADDRNOTAVAIL' || code === 'EAFNOSUPPORT' ) {
+					missingAddressError = error;
+					continue;
+				}
+				throw error;
+			}
+			servers.push( server );
+			// With port 0, the other address takes the port the first one got.
+			port = ( server.address() as AddressInfo ).port;
+		}
+		if ( servers.length === 0 ) {
+			throw missingAddressError;
+		}
+		stopSignal?.throwIfAborted();
+	} catch ( error ) {
+		closeProxyServers( servers );
+		throw error;
+	}
+
+	return servers;
 }
 
 export async function startServer(
@@ -884,7 +941,7 @@ async function ipcMessageHandler( packet: unknown ) {
 
 function killPhpProcess(): void {
 	try {
-		phpProxyServer?.close();
+		phpProxyServer?.forEach( ( server ) => server.close() );
 	} catch {
 		// Best effort - nothing useful to do if this fails.
 	}

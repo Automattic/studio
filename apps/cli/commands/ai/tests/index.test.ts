@@ -22,6 +22,7 @@ import { getProviderServices } from '@studio/providers/services';
 import { vi, type Mock } from 'vitest';
 import type { AskUserQuestion } from '@studio/agent/node';
 import { resolveAiConnection, resolveInitialAiProvider } from 'cli/ai/auth';
+import { APP_CLIENT, CLI_CLIENT, clientNamed } from '@studio/agent/core/clients';
 import { JsonAdapter } from 'cli/ai/output-adapter';
 import { listCheckpoints } from 'cli/lib/checkpoints';
 import { findSiteByFolder } from 'cli/lib/cli-config/sites';
@@ -418,12 +419,13 @@ describe( 'AI runCommand — active site banner running state', () => {
 	} );
 
 	it.each( [
-		{ agentId: 'site-agent', model: undefined, expectedAgent: 'site-agent' },
-		{ agentId: 'editor', model: 'fast', expectedAgent: 'editor' },
-		{ agentId: undefined, model: undefined, expectedAgent: 'site-agent' },
+		// The client is the one `--client` names, or the terminal's, whatever IPC the test runs with.
+		{ agentId: 'site-agent', model: undefined, expectedAgent: 'site-agent', client: 'studio' },
+		{ agentId: 'editor', model: 'fast', expectedAgent: 'editor', client: undefined },
+		{ agentId: undefined, model: undefined, expectedAgent: 'site-agent', client: 'other' },
 	] )(
-		'uses the recorded site agent $agentId with model $model',
-		async ( { agentId, model, expectedAgent } ) => {
+		'uses the recorded site agent $agentId with model $model for client $client',
+		async ( { agentId, model, expectedAgent, client } ) => {
 			const sites = getProviderServices( 'wpcom' ).sites!;
 			const connection = { piProvider: 'site-agent-test', model: {} } as ReturnType<
 				NonNullable< typeof sites.agent >
@@ -455,12 +457,14 @@ describe( 'AI runCommand — active site banner running state', () => {
 						remoteSite: 'wpcom:123',
 						url: 'https://example.wordpress.com',
 					},
+					client: clientNamed( client ),
 				} );
 
 				expect( agent ).toHaveBeenCalledExactlyOnceWith( { token: 'inline-token' }, '123', {
 					agentId: expectedAgent,
 					sessionId: 'session-id',
 					model,
+					client: client === 'studio' ? APP_CLIENT : CLI_CLIENT,
 				} );
 				expect( resolveAiConnection ).not.toHaveBeenCalled();
 			} finally {

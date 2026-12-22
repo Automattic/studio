@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CLI_CLIENT } from '@studio/agent/core/clients';
 import { loadSkills } from '@studio/agent/core/skills';
 import { buildSystemPrompt } from '@studio/agent/core/system-prompt';
 import { resolveStudioTools, type StudioToolsOptions } from '@studio/agent/node/tools';
@@ -73,6 +74,13 @@ describe( 'buildSystemPrompt', () => {
 		expect(
 			buildSystemPrompt( { tools: [ { name: 'wp_cli', promptSnippet: 'Run WP-CLI' } ] } )
 		).not.toMatch( /site_(list|info|create|start)/ );
+	} );
+
+	it( 'says where the user talks to Studio Code from', () => {
+		expect( buildSystemPrompt( { client: CLI_CLIENT } ) ).toContain(
+			'generate content for these sites. You are replying in WordPress Studio CLI.'
+		);
+		expect( buildSystemPrompt() ).not.toContain( 'You are replying in' );
 	} );
 
 	it( 'appends the user global instructions when set', () => {

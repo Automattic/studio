@@ -67,7 +67,7 @@ import type { StudioAgentHost } from '@studio/agent/core/host';
 import type { AnyStudioAgentTool } from '@studio/agent/core/tools/define-tool';
 import type { AskUserHandler, ShowQuestionsHandler, SiteInfo } from '@studio/agent/core/types';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
-import type { AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/providers';
+import type { AgentClient, AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/providers';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AgentToolAny = AgentTool< any >;
@@ -191,6 +191,8 @@ export interface StudioAgentTurnConfig {
 	// How much the model thinks; without it, Studio's default.
 	thinking?: ThinkingLevel;
 	activeSite?: SiteInfo | null;
+	// Where the user talks to Studio Code from (`@studio/agent/core/clients`).
+	client?: AgentClient;
 	onAskUser?: AskUserHandler;
 	// Shows AskUserQuestion's questions in the chat, which ends the turn; see `ConversationToolsOptions`.
 	onShowQuestions?: ShowQuestionsHandler;
@@ -480,6 +482,7 @@ async function createStudioAgentSession(
 	const systemPrompt = buildSystemPrompt( {
 		userInstructions,
 		tools: tools.map( toolPromptContribution ),
+		client: config.client,
 	} );
 	const turnContext = buildTurnContext( {
 		activeSite: config.activeSite,

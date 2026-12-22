@@ -3,10 +3,13 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { normalizeContext } from '@earendil-works/pi-ai';
 import { describe, expect, it, vi } from 'vitest';
-import { createA2AConnection, readAgentCard } from '..';
+import { createA2AConnection, readAgentCard, type A2AConversation } from '..';
 import { createSiteAgentConnection } from '../../wpcom/sites/agent';
 import type { AssistantMessage, UserMessage } from '@earendil-works/pi-ai';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+
+const clientContext =
+	'https://github.com/Automattic/agents-api/blob/main/docs/external-clients.md#a2a-client-context-v1';
 
 async function withServer(
 	handle: ( request: IncomingMessage, response: ServerResponse ) => void | Promise< void >,
@@ -33,30 +36,72 @@ async function withServer(
 	}
 }
 
+async function readBody( request: IncomingMessage ) {
+	let raw = '';
+	request.setEncoding( 'utf8' );
+	for await ( const chunk of request ) raw += chunk;
+	return JSON.parse( raw );
+}
+
 const headers = { Authorization: 'Bearer test-token' };
-const taskId = 'run-1';
-const task = { kind: 'task', id: taskId, status: { state: 'working' } };
-const textPart = ( text: string ) => ( { kind: 'text', text } );
-const artifact = ( text: string ) => ( { artifactId: 'reply-1', parts: [ textPart( text ) ] } );
-const chunk = ( text: string, append: boolean, lastChunk = false ) => ( {
-	result: { kind: 'artifact-update', taskId, artifact: artifact( text ), append, lastChunk },
+const ids = { taskId: 'run-1', contextId: 'studio-chat-1' };
+const message = ( text: string, messageId = 'msg-1' ) => ( {
+	messageId,
+	role: 'ROLE_AGENT',
+	parts: [ { text }, { data: { ignored: true } } ],
 } );
 const status = ( state: string, text?: string ) => ( {
-	state,
-	...( text && { message: { parts: [ textPart( text ) ] } } ),
+	state: `TASK_STATE_${ state }`,
+	...( text && { message: message( text ) } ),
 } );
-const final = ( state: string, text?: string ) => ( {
-	result: { kind: 'status-update', taskId, status: status( state, text ), final: true },
+const artifact = ( text: string ) => ( { artifactId: 'run-1-reply', parts: [ { text } ] } );
+const task = ( state: string, reply?: string, text?: string ) => ( {
+	id: ids.taskId,
+	contextId: ids.contextId,
+	status: status( state, text ),
+	...( reply && { artifacts: [ artifact( reply ) ] } ),
 } );
+const chunk = ( text: string, append: boolean, lastChunk = false ) => ( {
+	result: { artifactUpdate: { ...ids, artifact: artifact( text ), append, lastChunk } },
+} );
+const update = ( state: string, text?: string ) => ( {
+	result: { statusUpdate: { ...ids, status: status( state, text ) } },
+} );
+const working = { result: { task: task( 'WORKING' ) } };
+const notFound = { error: { code: -32001, message: 'Task not found' } };
 
-const edited = ( state: string, text: string ) => ( {
-	result: {
-		kind: 'status-update',
-		taskId,
-		status: { state, message: { messageId: 'msg-1', parts: [ textPart( text ) ] } },
-		final: false,
-	},
-} );
+interface Answer {
+	frames: object[];
+	// Break the connection after the frames, or end the stream inside another event.
+	drop?: 'connection' | 'event';
+	// Answer with one JSON document, as GetTask and errors do.
+	json?: boolean;
+}
+
+function answer( response: ServerResponse, id: unknown, { frames, drop, json }: Answer ) {
+	const payloads = frames.map( ( frame ) => JSON.stringify( { jsonrpc: '2.0', id, ...frame } ) );
+	if ( json ) {
+		response.writeHead( 200, { 'Content-Type': 'application/json' } );
+		response.end( payloads[ 0 ] );
+		return;
+	}
+	response.writeHead( 200, { 'Content-Type': 'text/event-stream' } );
+	response.write( ': heartbeat\r\n\r\nda' );
+	const events = payloads.map( ( payload ) => `data: ${ payload }\r\n\r\n` ).join( '' );
+	const body = `${ events }${ drop === 'event' ? 'data: {"result":' : '' }`.slice( 2 );
+	if ( drop === 'connection' ) {
+		response.write( body, () => response.destroy() );
+	} else {
+		response.end( body );
+	}
+}
+
+const turn = ( ...frames: object[] ): Answer => ( { frames: [ working, ...frames ] } );
+const poll = ( result: object ): Answer => ( { frames: [ { result } ], json: true } );
+const refused: Answer = {
+	frames: [ { error: { code: -32004, message: 'Unsupported operation' } } ],
+	json: true,
+};
 
 const previousReply: AssistantMessage = {
 	role: 'assistant',
@@ -81,7 +126,7 @@ it( 'continues the same context on the newly selected agent endpoint', async () 
 	const fetchSpy = vi
 		.spyOn( globalThis, 'fetch' )
 		.mockImplementation(
-			async () => new Response( `data: ${ JSON.stringify( final( 'completed', 'Done' ) ) }\n\n` )
+			async () => new Response( `data: ${ JSON.stringify( update( 'COMPLETED', 'Done' ) ) }\n\n` )
 		);
 	try {
 		for ( const agentId of [ 'site-agent', 'reviewer' ] ) {
@@ -105,7 +150,7 @@ it( 'continues the same context on the newly selected agent endpoint', async () 
 		).toEqual(
 			[ 'site-agent', 'reviewer' ].map( ( agentId ) => ( {
 				url: `https://public-api.wordpress.com/wpcom/v2/sites/42/ai/agent/${ agentId }`,
-				method: 'message/stream',
+				method: 'SendStreamingMessage',
 				contextId,
 			} ) )
 		);
@@ -115,7 +160,7 @@ it( 'continues the same context on the newly selected agent endpoint', async () 
 } );
 
 describe( 'createA2AConnection', () => {
-	it( 'sends the prompt followed by turn context, when present', async () => {
+	it( 'sends the prompt followed by turn context, when present, and no client unless given', async () => {
 		const prompt = {
 			role: 'user',
 			content: 'What did I ask last time?',
@@ -129,12 +174,14 @@ describe( 'createA2AConnection', () => {
 		const receivedParts: unknown[] = [];
 		await withServer(
 			async ( request, response ) => {
-				let raw = '';
-				request.setEncoding( 'utf8' );
-				for await ( const chunk of request ) raw += chunk;
-				receivedParts.push( JSON.parse( raw ).params.message.parts );
-				response.writeHead( 200, { 'Content-Type': 'text/event-stream' } );
-				response.end( `data: ${ JSON.stringify( final( 'completed', 'Done' ) ) }\n\n` );
+				const { id, params } = await readBody( request );
+				const { parts, extensions } = params.message;
+				receivedParts.push( parts );
+				expect( [ extensions, request.headers[ 'a2a-extensions' ] ] ).toEqual( [
+					undefined,
+					undefined,
+				] );
+				answer( response, id, { frames: [ update( 'COMPLETED', 'Done' ) ] } );
 			},
 			async ( endpoint ) => {
 				const connection = createA2AConnection( { endpoint, contextId: 'studio-chat-1' } );
@@ -145,92 +192,150 @@ describe( 'createA2AConnection', () => {
 			}
 		);
 		expect( receivedParts ).toEqual( [
-			[ textPart( prompt.content ), textPart( turnContext.content ) ],
-			[ textPart( prompt.content ) ],
+			[ { text: prompt.content }, { text: turnContext.content } ],
+			[ { text: prompt.content } ],
 		] );
 	} );
 
-	it.each( [
+	it.each< {
+		name: string;
+		answers: Answer[];
+		methods?: string[];
+		text?: string;
+		error?: string;
+		deltas?: string[];
+	} >( [
 		{
 			name: 'streams artifact chunks',
-			frames: [
-				chunk( 'Draft', false ),
-				chunk( 'Hello ', false ),
-				chunk( '世界!', true, true ),
-				final( 'completed', 'Hello 世界!' ),
+			answers: [
+				turn(
+					chunk( 'Draft', false ),
+					chunk( 'Hello ', false ),
+					chunk( '世界!', true, true ),
+					update( 'COMPLETED', 'Hello 世界!' )
+				),
 			],
 			text: 'Hello 世界!',
 			deltas: [ 'Draft', 'Hello ', '世界!' ],
 		},
 		{
-			name: 'replaces a status message the agent edits, as agents-api sends it',
-			frames: [
-				edited( 'working', '> hello there' ),
-				edited( 'working', 'hello there' ),
-				{ result: { ...edited( 'completed', 'hello there' ).result, final: true } },
+			name: 'replaces a status message the agent edits, and shows its artifact once',
+			answers: [
+				turn(
+					update( 'WORKING', '> hello there' ),
+					update( 'WORKING', 'hello there' ),
+					chunk( 'hello there', false, true ),
+					update( 'COMPLETED', 'hello there' )
+				),
 			],
 			text: 'hello there',
 		},
 		{
 			name: 'shows a completed status message',
-			frames: [ final( 'completed', 'Done' ) ],
+			answers: [ turn( update( 'COMPLETED', 'Done' ) ) ],
 			text: 'Done',
 		},
 		{
-			name: 'polls after an early close and reconciles the artifact',
-			frames: [ chunk( 'Recovered ', false ) ],
-			polls: [
-				task,
-				{ ...task, status: status( 'completed' ), artifacts: [ artifact( 'Recovered reply' ) ] },
+			name: 'shows the artifact of a task that is complete in its first event',
+			answers: [ { frames: [ { result: { task: task( 'COMPLETED', 'Done' ) } } ] } ],
+			text: 'Done',
+		},
+		{
+			name: 'shows a message sent in place of a task',
+			answers: [ { frames: [ { result: { message: message( 'Just a message' ) } } ] } ],
+			text: 'Just a message',
+		},
+		{
+			name: 'subscribes again after the stream ends early, without repeating text',
+			answers: [
+				turn( chunk( 'Hello ', false ) ),
+				{
+					frames: [
+						{ result: { task: task( 'WORKING', 'Hello wor' ) } },
+						chunk( 'ld', true ),
+						update( 'COMPLETED' ),
+					],
+				},
 			],
+			methods: [ 'SubscribeToTask' ],
+			text: 'Hello world',
+			deltas: [ 'Hello ', 'wor', 'ld' ],
+		},
+		{
+			name: 'subscribes again each time the connection breaks',
+			answers: [
+				{ ...turn( chunk( 'One', false ) ), drop: 'connection' },
+				{
+					frames: [ { result: { task: task( 'WORKING', 'One' ) } }, chunk( ' two', true ) ],
+					drop: 'event',
+				},
+				{ frames: [ { result: { task: task( 'COMPLETED', 'One two three' ) } } ] },
+			],
+			methods: [ 'SubscribeToTask', 'SubscribeToTask' ],
+			text: 'One two three',
+			deltas: [ 'One', ' two', ' three' ],
+		},
+		{
+			name: 'polls when subscribing fails',
+			answers: [
+				{ ...turn( chunk( 'Recovered ', false ) ), drop: 'connection' },
+				refused,
+				poll( task( 'WORKING' ) ),
+				poll( task( 'COMPLETED', 'Recovered reply' ) ),
+			],
+			methods: [ 'SubscribeToTask', 'GetTask', 'GetTask' ],
 			text: 'Recovered reply',
 		},
 		{
-			name: 'ends the turn for input-required',
-			frames: [ final( 'input-required', 'Which site?' ) ],
-			text: 'Which site?',
+			name: 'says the connection was lost when the server has no record of the task',
+			answers: [
+				{ ...turn( chunk( 'Partial', false ) ), drop: 'connection' },
+				{ frames: [ notFound ] },
+				{ frames: [ notFound ], json: true },
+			],
+			methods: [ 'SubscribeToTask', 'GetTask' ],
+			text: 'Partial',
+			error: 'The connection to the agent was lost before it finished replying.',
 		},
 		{
-			name: 'surfaces a failed status',
-			frames: [ final( 'failed', 'Task failed' ) ],
+			name: 'surfaces a failure that ends a resumed task',
+			answers: [ turn(), { frames: [ working, update( 'FAILED', 'Task failed' ) ] } ],
+			methods: [ 'SubscribeToTask' ],
 			error: 'Task failed',
 		},
+		...[ 'INPUT_REQUIRED', 'AUTH_REQUIRED' ].map( ( state ) => ( {
+			name: `ends the turn for ${ state }`,
+			answers: [ turn( update( state, 'Which site?' ) ) ],
+			text: 'Which site?',
+		} ) ),
+		...[ 'FAILED', 'CANCELED', 'REJECTED' ].map( ( state ) => ( {
+			name: `surfaces the ${ state } state`,
+			answers: [ turn( update( state ) ) ],
+			error: `A2A task: TASK_STATE_${ state }`,
+		} ) ),
 		{
-			name: 'surfaces JSON-RPC errors',
-			frames: [ { error: { code: -32603, message: 'Agent unavailable' } } ],
+			name: 'surfaces JSON-RPC errors in the stream',
+			answers: [ turn( { error: { code: -32603, message: 'Agent unavailable' } } ) ],
 			error: 'Agent unavailable',
 		},
-	] )( '$name', async ( { frames, polls = [], text, error, deltas } ) => {
-		const requests: { accept?: string; authorization?: string; body: unknown }[] = [];
+		{
+			name: 'surfaces JSON-RPC errors sent in place of a stream',
+			answers: [ refused ],
+			error: 'Unsupported operation',
+		},
+	] )( '$name', async ( { answers, methods = [], text, error, deltas } ) => {
+		const requests: object[] = [];
 		await withServer(
 			async ( request, response ) => {
-				let raw = '';
-				request.setEncoding( 'utf8' );
-				for await ( const chunk of request ) raw += chunk;
-				const body = JSON.parse( raw );
+				const body = await readBody( request );
 				requests.push( {
+					version: request.headers[ 'a2a-version' ],
 					accept: request.headers.accept,
 					authorization: request.headers.authorization,
+					extensions: request.headers[ 'a2a-extensions' ],
 					body,
 				} );
-				if ( body.method === 'message/stream' ) {
-					response.writeHead( 200, { 'Content-Type': 'text/event-stream' } );
-					response.write( ': heartbeat\r\n\r\nda' );
-					response.end(
-						[ { result: task }, ...frames ]
-							.map(
-								( frame ) =>
-									`data: ${ JSON.stringify( { jsonrpc: '2.0', id: body.id, ...frame } ) }\r\n\r\n`
-							)
-							.join( '' )
-							.slice( 2 )
-					);
-				} else {
-					response.writeHead( 200, { 'Content-Type': 'application/json' } );
-					response.end(
-						JSON.stringify( { jsonrpc: '2.0', id: body.id, result: polls[ requests.length - 2 ] } )
-					);
-				}
+				answer( response, body.id, answers[ requests.length - 1 ] );
 			},
 			async ( endpoint ) => {
 				const connection = createA2AConnection( {
@@ -238,6 +343,7 @@ describe( 'createA2AConnection', () => {
 					headers,
 					contextId: 'studio-chat-1',
 					model: 'chosen-model',
+					client: { name: 'acme-desk', label: 'Acme Desk' },
 				} );
 				const stream = connection.stream!(
 					connection.model,
@@ -267,90 +373,164 @@ describe( 'createA2AConnection', () => {
 				if ( text ) expect( output.content ).toEqual( [ { type: 'text', text } ] );
 			}
 		);
+		const request = ( method: string, params: object ) => ( {
+			version: '1.0',
+			accept: method === 'GetTask' ? 'application/json' : 'text/event-stream',
+			authorization: headers.Authorization,
+			extensions: clientContext,
+			body: { jsonrpc: '2.0', id: expect.any( String ), method, params },
+		} );
 		expect( requests ).toEqual( [
-			{
-				accept: 'text/event-stream',
-				authorization: headers.Authorization,
-				body: {
-					jsonrpc: '2.0',
-					id: expect.any( String ),
-					method: 'message/stream',
-					params: {
-						message: {
-							kind: 'message',
-							role: 'user',
-							messageId: expect.stringMatching( /^[\da-f-]{36}$/ ),
-							contextId: 'studio-chat-1',
-							parts: [
-								textPart( 'Look at this' ),
-								{ kind: 'file', file: { mimeType: 'image/png', bytes: 'AQID' } },
-							],
-						},
-						metadata: { model: 'chosen-model' },
+			request( 'SendStreamingMessage', {
+				message: {
+					role: 'ROLE_USER',
+					messageId: expect.stringMatching( /^[\da-f-]{36}$/ ),
+					contextId: 'studio-chat-1',
+					parts: [ { text: 'Look at this' }, { raw: 'AQID', mediaType: 'image/png' } ],
+					extensions: [ clientContext ],
+					metadata: {
+						[ clientContext ]: { client: { name: 'acme-desk', label: 'Acme Desk' } },
 					},
 				},
+				metadata: { model: 'chosen-model' },
+			} ),
+			...methods.map( ( method ) => request( method, { id: ids.taskId } ) ),
+		] );
+	} );
+
+	it( 'continues the conversation the server started, answering its paused task', async () => {
+		const sent: object[] = [];
+		const conversations: A2AConversation[] = [];
+		const replies: unknown[] = [];
+		await withServer(
+			async ( request, response ) => {
+				const { id, params } = await readBody( request );
+				const { contextId, taskId } = params.message;
+				sent.push( { contextId, taskId } );
+				// An answered task's stream can start with the task as it was: still paused, still asking.
+				const frames = taskId
+					? [
+							{ result: { task: task( 'INPUT_REQUIRED', '', 'Which?' ) } },
+							update( 'COMPLETED', 'Done' ),
+					  ]
+					: [ update( 'INPUT_REQUIRED', 'Which?' ) ];
+				answer( response, id, { frames } );
 			},
-			...polls.map( () => ( {
-				accept: 'application/json',
-				authorization: headers.Authorization,
-				body: {
-					jsonrpc: '2.0',
-					id: expect.any( String ),
-					method: 'tasks/get',
-					params: { id: taskId },
-				},
-			} ) ),
+			async ( endpoint ) => {
+				for ( let index = 0; index < 3; index++ ) {
+					const connection = createA2AConnection( {
+						endpoint,
+						...conversations.at( -1 ),
+						onConversation: ( conversation ) => conversations.push( conversation ),
+					} );
+					const { content } = await connection.stream!(
+						connection.model,
+						normalizeContext( { messages: [] } )
+					).result();
+					replies.push( content.map( ( part ) => part.type === 'text' && part.text ) );
+				}
+			}
+		);
+		const { contextId, taskId } = ids;
+		expect( replies ).toEqual( [ [ 'Which?' ], [ 'Done' ], [ 'Which?' ] ] );
+		expect( sent ).toEqual( [ {}, { contextId, taskId }, { contextId } ] );
+		expect( conversations ).toEqual( [
+			{ contextId, taskId },
+			{ contextId },
+			{ contextId, taskId },
 		] );
 	} );
 } );
 
-it( 'aborts an in-flight tasks/get request', async () => {
-	const controller = new AbortController();
-	let polled = false;
-	await withServer(
-		( request, response ) => {
-			if ( request.headers.accept === 'text/event-stream' ) {
-				response.writeHead( 200, { 'Content-Type': 'text/event-stream' } );
-				response.end( `data: ${ JSON.stringify( { result: task } ) }\n\n` );
-			} else {
-				polled = true;
-				controller.abort();
+it.each( [ 'SubscribeToTask', 'GetTask' ] )(
+	'cancels the task when aborted during %s',
+	async ( method ) => {
+		const controller = new AbortController();
+		const methods: string[] = [];
+		await withServer(
+			async ( request, response ) => {
+				const body = await readBody( request );
+				methods.push( body.method );
+				if ( body.method === method ) controller.abort();
+				else answer( response, body.id, body.method === 'SubscribeToTask' ? refused : turn() );
+			},
+			async ( endpoint ) => {
+				const connection = createA2AConnection( { endpoint, contextId: 'studio-chat-1' } );
+				const stream = connection.stream!( connection.model, normalizeContext( { messages: [] } ), {
+					signal: controller.signal,
+				} );
+				expect( ( await stream.result() ).stopReason ).toBe( 'aborted' );
+				await vi.waitFor( () => expect( methods.slice( -2 ) ).toEqual( [ method, 'CancelTask' ] ) );
 			}
-		},
-		async ( endpoint ) => {
-			const connection = createA2AConnection( { endpoint, contextId: 'studio-chat-1' } );
-			const stream = connection.stream!( connection.model, normalizeContext( { messages: [] } ), {
-				signal: controller.signal,
-			} );
-			expect( ( await stream.result() ).stopReason ).toBe( 'aborted' );
-		}
-	);
-	expect( polled ).toBe( true );
-} );
+		);
+	}
+);
 
 it( 'reads discovery and explicit Agent Card URLs with the supplied headers', async () => {
 	const requests: ( string | undefined )[][] = [];
 	const card = {
-		url: 'https://example.test/?rest_route=/agents/help',
 		name: 'Help',
 		capabilities: { streaming: true },
 		defaultInputModes: [ 'text/plain', 'image/png' ],
 	};
+	const url = 'https://example.test/?rest_route=/agents/help';
+	const supportedInterfaces = [
+		{ url: 'grpc.example.test:443', protocolBinding: 'GRPC', protocolVersion: '1.0' },
+		{ url: 'https://example.test/old', protocolBinding: 'JSONRPC', protocolVersion: '0.3' },
+		{ url, protocolBinding: 'JSONRPC', protocolVersion: '1.0' },
+		{ url: 'https://example.test/second', protocolBinding: 'JSONRPC', protocolVersion: '1.0' },
+	];
 	await withServer(
 		( request, response ) => {
 			requests.push( [ request.method, request.url, request.headers.authorization ] );
 			response.writeHead( 200, { 'Content-Type': 'application/json' } );
-			response.end( JSON.stringify( { protocolVersion: '0.3.0', ...card } ) );
+			response.end( JSON.stringify( { ...card, supportedInterfaces } ) );
 		},
 		async ( origin ) => {
-			expect( await readAgentCard( `${ origin }/wordpress/`, { headers } ) ).toEqual( card );
+			expect( await readAgentCard( `${ origin }/wordpress/`, { headers } ) ).toEqual( {
+				...card,
+				url,
+			} );
 			expect(
 				await readAgentCard( `${ origin }/agents/help/agent-card.json`, { headers } )
-			).toEqual( card );
+			).toEqual( { ...card, url } );
 		}
 	);
 	expect( requests ).toEqual( [
 		[ 'GET', '/wordpress/.well-known/agent-card.json', headers.Authorization ],
 		[ 'GET', '/agents/help/agent-card.json', headers.Authorization ],
 	] );
+} );
+
+it.each( [
+	{
+		name: 'only other interfaces',
+		interfaces: [
+			[ 'JSONRPC', '0.3' ],
+			[ 'GRPC', '1.0' ],
+		],
+	},
+	{ name: 'no interfaces', interfaces: undefined },
+] )( 'refuses an Agent Card with $name', async ( { interfaces } ) => {
+	await withServer(
+		( _request, response ) => {
+			response.end(
+				JSON.stringify( {
+					name: 'Help',
+					capabilities: {},
+					defaultInputModes: [ 'text/plain' ],
+					supportedInterfaces: interfaces?.map( ( [ protocolBinding, protocolVersion ] ) => ( {
+						url: 'https://example.test/agent',
+						protocolBinding,
+						protocolVersion,
+					} ) ),
+				} )
+			);
+		},
+		async ( origin ) => {
+			await expect( readAgentCard( origin ) ).rejects.toThrow(
+				'This agent doesn’t support A2A 1.0 over JSON-RPC.'
+			);
+		}
+	);
 } );

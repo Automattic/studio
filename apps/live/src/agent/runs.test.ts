@@ -42,10 +42,10 @@ it( 'uses the saved agent selection on the next browser turn', async () => {
 	const fetch = vi.fn( async ( url: string, _init?: RequestInit ) => {
 		if ( ! url.endsWith( '/ai/agent/reviewer' ) ) return new Response( null, { status: 404 } );
 		const result = {
-			kind: 'status-update',
-			taskId: 'task-1',
-			final: true,
-			status: { state: 'completed', message: { parts: [ { kind: 'text', text: 'Reply' } ] } },
+			statusUpdate: {
+				taskId: 'task-1',
+				status: { state: 'TASK_STATE_COMPLETED', message: { parts: [ { text: 'Reply' } ] } },
+			},
 		};
 		return new Response( `data: ${ JSON.stringify( { result } ) }\n\n` );
 	} );

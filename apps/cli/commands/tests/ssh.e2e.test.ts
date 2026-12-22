@@ -120,6 +120,25 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		}
 	);
 
+	it( 'keeps the server’s Coming Soon setting, on or absent', TEST, async () => {
+		const onServerNow = () =>
+			onServer(
+				'acme-wp option list --search=wpcom_public_coming_soon --field=option_value'
+			).trim();
+		// A site created in Studio has no such option.
+		await wp( 'option', 'delete', 'wpcom_public_coming_soon' );
+		onServer( 'acme-wp option update wpcom_public_coming_soon 1' );
+		expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
+		expect( onServerNow() ).toBe( '1' );
+
+		// The local copy of a site pulled before its launch still has it on.
+		await wp( 'option', 'update', 'wpcom_public_coming_soon', '1' );
+		onServer( 'acme-wp option delete wpcom_public_coming_soon' );
+		expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
+		expect( onServerNow() ).toBe( '' );
+		await wp( 'option', 'delete', 'wpcom_public_coming_soon' );
+	} );
+
 	it( 'gives links the server’s URL, though the local database holds another', TEST, async () => {
 		const site = readConfigFile( env ).sites.find( ( entry ) => entry.path === sitePath );
 		const local = `http://localhost:${ site?.port }`;

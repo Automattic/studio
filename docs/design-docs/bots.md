@@ -120,6 +120,12 @@ The contract is the same for all three:
 - The reply is saved in the site's transcript, credited to the bot.
 - The conversation has one ID everywhere, which is the site's.
 
+### Bots built elsewhere
+
+A bot built with another framework, such as Hermes, can join an organization the same way. It becomes a member of the home, so it can take part in any of the organization's channels it's added to, whether or not the channel is about a site. It keeps its own runtime, memory and model, and the home's policies and permissions decide when it answers and what it can reach.
+
+WP Coding Agents can already connect one through site configuration. An interface for it in WordPress Studio comes later; see [Out of scope](#out-of-scope).
+
 ### The WordPress Studio bot
 
 WordPress Studio's built-in agent can join a site as that person's bot, for example `studio-chris` _(in review)_. It brings the tools on their computer: local sites, files and WP-CLI.

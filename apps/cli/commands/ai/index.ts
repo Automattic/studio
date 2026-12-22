@@ -6,7 +6,7 @@ import {
 	getMessagePreview,
 	type ReplyReference,
 } from '@studio/agent/protocol/reply-reference';
-import { getMentionedBot } from '@studio/agent/protocol/bot-mention';
+import { botMentionPattern, getMentionedBots } from '@studio/agent/protocol/bot-mention';
 import {
 	closeSharedBrowser,
 	createAgent,
@@ -681,21 +681,29 @@ export async function runCommand( options: {
 		const thinking = resolveSessionThinking( sm.getEntries(), currentModel );
 		const site = ui.activeSite;
 		const remoteSite = site?.remoteSite;
-		const siteAgent = remoteSite && getSessionSiteAgent( sm.getEntries(), remoteSite );
+		const siteAgent = remoteSite ? getSessionSiteAgent( sm.getEntries(), remoteSite ) : undefined;
+		const mentions = getMentionedBots( prompt ).map( ( { id } ) => id );
+		// A mentioned agent answers this message in the same conversation. The site gets every
+		// mention, to route the message when several of its agents are in the conversation.
 		const ai =
 			remoteSite && siteAgent
 				? await resolveSiteAgent( remoteSite, {
-						agentId: siteAgent.agentId,
+						agentId: mentions[ 0 ] ?? siteAgent.agentId,
 						sessionId,
-						model: siteAgent.model,
+						// The model was picked for the chat's own agent.
+						model:
+							( mentions[ 0 ] ?? siteAgent.agentId ) === siteAgent.agentId
+								? siteAgent.model
+								: undefined,
 						client,
+						mentions,
 				  } )
 				: await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );
 		// A local site's bot runs here, on the chat's own model: the one the message mentions, or
 		// the one the chat was started with.
 		const botId =
 			site?.id && ! remoteSite
-				? getMentionedBot( prompt )?.id ?? getSessionSiteAgent( sm.getEntries(), site.id )?.agentId
+				? mentions[ 0 ] ?? getSessionSiteAgent( sm.getEntries(), site.id )?.agentId
 				: undefined;
 		const bot = site && botId ? await readSiteBot( host, site.path, botId ) : undefined;
 
@@ -704,7 +712,10 @@ export async function runCommand( options: {
 		// The active site rides to the runtime, which states it in the system
 		// prompt. Remote (WordPress.com) sites only have a URL and site ID; local
 		// sites have a filesystem path and running state.
-		let enrichedPrompt = formatReplyPrompt( prompt, reply );
+		let enrichedPrompt = formatReplyPrompt(
+			siteAgent ? prompt.replace( botMentionPattern, '@$1' ) : prompt,
+			reply
+		);
 		const siteData = await refreshActiveSite( site );
 
 		// Non-image files ride as absolute-path references the agent reads with

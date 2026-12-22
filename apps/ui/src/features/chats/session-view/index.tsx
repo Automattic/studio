@@ -187,12 +187,15 @@ function SessionViewContent( {
 	}, [ navigate, sessionId, siteExists ] );
 	const effectiveEnvironment = isLiveSiteId( ownerSite?.id ) ? 'live' : 'local';
 	const agents = effectiveEnvironment === 'live' ? ownerSite?.agents : undefined;
-	const bots = useSiteBots( effectiveEnvironment === 'live' ? undefined : ownerSite?.id );
 	const recordedSiteAgent =
 		data && sessionSummary?.ownerSiteId
 			? getSessionSiteAgent( data.entries, sessionSummary.ownerSiteId )
 			: undefined;
 	const siteAgent = sessionId ? recordedSiteAgent : resolveDraftSiteAgent( agents, draft );
+	const localBots = useSiteBots( effectiveEnvironment === 'live' ? undefined : ownerSite?.id );
+	// WordPress.com runs one agent per site, so a chat there switches agents instead.
+	const mentionsAgents =
+		!! siteAgent && !! agents && agents.length > 1 && ! ownerSite?.id.startsWith( 'wpcom:' );
 	const { mutate: switchSiteAgent, isPending: switchingSiteAgent } = useMutation( {
 		mutationFn: async ( selection: SiteAgentSelection ) => {
 			if ( ! sessionId ) return;
@@ -879,13 +882,14 @@ function SessionViewContent( {
 						onAnnotate={ beginAnnotating }
 						annotationDisabled={ ! ownerSite || ! preview }
 						environment={ effectiveEnvironment }
-						bots={ bots }
+						bots={ mentionsAgents ? agents : localBots }
 						siteAgents={ agents }
 						siteAgent={ siteAgent }
 						offerStudioAgent={ ! sessionId || ! siteAgent }
 						onAgentChange={
-							// A chat with a site agent can move to another of the site's agents.
-							sessionId && data && siteAgent
+							// A chat with a site agent can move to another of the site's agents, unless
+							// messages mention them.
+							sessionId && data && siteAgent && ! mentionsAgents
 								? ( selection ) => {
 										if ( selection && selection.agentId !== siteAgent.agentId ) {
 											switchSiteAgent( selection );

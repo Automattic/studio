@@ -1,7 +1,13 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { composerText, setComposerText } from '@/test/composer-input';
-import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fake-connector';
+import {
+	aiSettings,
+	createFakeConnector,
+	makeSession,
+	makeSite,
+	TEST_USER,
+} from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 import { assistantTextEntry, promptEntry, turnClosedEntry } from '@/test/session-entries';
 
@@ -36,4 +42,67 @@ it( 'mentions a local site’s bot and credits its replies to it', async () => {
 	setComposerText( input, '@led' );
 	fireEvent.click( await screen.findByRole( 'option', { name: /Ledger/ } ) );
 	expect( composerText( input ) ).toBe( '@[Ledger](bot:ledger) ' );
+} );
+
+it( 'mentions a live site’s agent and credits each of several replies', async () => {
+	const siteId = 'ssh:deploy@acme.test:/srv/www';
+	const reply = assistantTextEntry( '' );
+	if ( reply.type !== 'message' ) throw new Error( 'Expected a message entry' );
+	const content = [
+		{ type: 'text', text: 'Blue Heron.', agent: 'ledger' },
+		{ type: 'text', text: 'Reminder drafted.', agent: 'editor' },
+	];
+	const connector = createFakeConnector(
+		{
+			user: TEST_USER,
+			sessions: [
+				{
+					summary: makeSession( { id: 'chat', ownerSiteId: siteId } ),
+					entries: [
+						{
+							type: 'custom',
+							id: 'selection',
+							parentId: null,
+							timestamp: '2026-06-05T12:00:00.000Z',
+							customType: 'studio.site_agent',
+							data: { siteId, agentId: 'ledger' },
+						},
+						promptEntry( '@[Ledger](bot:ledger) @[Editor](bot:editor) who is due?' ),
+						{ ...reply, message: { ...reply.message, provider: 'a2a', content } } as typeof reply,
+						turnClosedEntry( 'success' ),
+					],
+				},
+			],
+		},
+		{
+			getAiSettings: async () => aiSettings( 'wpcom', [ 'wpcom', 'ssh' ] ),
+			listAccountSites: async ( provider ) =>
+				provider === 'ssh'
+					? [
+							{
+								id: 'deploy@acme.test:/srv/www',
+								name: 'Acme',
+								url: 'https://acme.test',
+								contentDir: '/srv/www/wp-content',
+								agents: [
+									{ id: 'ledger', name: 'Ledger' },
+									{ id: 'editor', name: 'Editor' },
+								],
+							},
+					  ]
+					: [],
+		}
+	);
+	renderApp( { connector, path: '/sessions/chat' } );
+	expect( await screen.findByText( '@Ledger @Editor who is due?' ) ).toBeVisible();
+	expect( await screen.findByText( 'Editor' ) ).toBeVisible();
+	// The menu says whose chat it is; a mention brings in another.
+	const picker = await screen.findByRole( 'button', { name: 'Agent' } );
+	await waitFor( () => expect( picker ).toHaveTextContent( 'Ledger' ) );
+	expect( picker ).toBeDisabled();
+
+	const input = await screen.findByRole( 'combobox' );
+	setComposerText( input, '@edi' );
+	fireEvent.click( await screen.findByRole( 'option', { name: /Editor/ } ) );
+	expect( composerText( input ) ).toBe( '@[Editor](bot:editor) ' );
 } );

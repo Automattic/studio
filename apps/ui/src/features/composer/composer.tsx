@@ -144,7 +144,7 @@ interface ComposerProps {
 	siteActionDisabled?: boolean;
 	// The side of the site the chat works on: a live site has no folder, and no server to start.
 	environment?: 'local' | 'live';
-	// The local site's bots, for mentions.
+	// The bots a message can mention.
 	bots?: SiteAgent[];
 	siteAgents?: SiteAgent[];
 	siteAgent?: SiteAgentSelection;

@@ -1,4 +1,4 @@
-import { getMentionedBot } from '@studio/agent/protocol/bot-mention';
+import { getMentionedBots } from '@studio/agent/protocol/bot-mention';
 import type { GalleryDestination, GalleryUpdate } from '@studio/agent/protocol/gallery-edit';
 import { __ } from '@wordpress/i18n';
 import { imageReplyContent } from '@/data/image-reply';
@@ -113,6 +113,8 @@ export type TranscriptItem = Exclude< RenderItem, { kind: 'progress' } > | TurnA
 interface PiAssistantContentBlock {
 	type: 'text' | 'toolCall' | 'thinking';
 	text?: string;
+	// Who wrote this text, when several of a site's agents answered.
+	agent?: string;
 	id?: string;
 	name?: string;
 	arguments?: Record< string, unknown >;
@@ -181,10 +183,13 @@ function collectAssistantMessageItems(
 					key: `${ entryIndex }:${ blockIndex }:text`,
 					text,
 					messageText: fullMessageText,
-					...( block === textBlocks[ 0 ] &&
-						( message.provider === 'a2a' || bot ) && {
-							agent: message.provider === 'a2a' ? message.agent || 'site-agent' : bot,
-						} ),
+					agent:
+						block.agent ??
+						( block !== textBlocks[ 0 ]
+							? undefined
+							: message.provider === 'a2a'
+							? message.agent || 'site-agent'
+							: bot ),
 					copyText: block === lastTextBlock ? fullMessageText : undefined,
 					streaming: streaming || undefined,
 				} );
@@ -349,7 +354,7 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 			const data = ( entry as StudioCustomEntry< 'studio.user_prompt' > ).data;
 			if ( ! data || ( data.source !== 'prompt' && data.source !== 'steer' ) ) continue;
 			// A steer joins the turn that is running, whoever it mentions.
-			if ( data.source === 'prompt' ) bot = getMentionedBot( data.text ?? '' )?.name;
+			if ( data.source === 'prompt' ) bot = getMentionedBots( data.text ?? '' )[ 0 ]?.name;
 			const timestamp = getTimestamp( entry );
 			const { attachments, source, previews } = imageReplyContent( data );
 			if ( data.visualAnnotations?.length ) {

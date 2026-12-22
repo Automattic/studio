@@ -96,7 +96,7 @@ async function createPassword(
 
 export function connectAgent(
 	id: string,
-	{ agentId, sessionId, model, client }: SiteAgentOptions,
+	{ agentId, sessionId, model, client, mentions }: SiteAgentOptions,
 	connection: ( site: SshSite ) => SshConnection
 ): AiConnection {
 	return createA2AConnection( {
@@ -104,6 +104,7 @@ export function connectAgent(
 		agentId,
 		model,
 		client,
+		mentions,
 		async resolve( signal ) {
 			const runtime = host;
 			const site = await runtime?.findSite( id );

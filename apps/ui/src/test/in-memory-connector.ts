@@ -248,7 +248,8 @@ export function createInMemoryConnector(
 	let agentInstructions = '';
 	let agentInstructionsEnabled = true;
 
-	const methods: Methods = {
+	// Studio Cloud's own: a test that needs them passes them in.
+	const methods: Omit< Methods, 'exportAccountData' | 'deleteAccountData' > = {
 		init: async () => {},
 		getAuthUser: async () => state.user,
 		authenticate: async () => {

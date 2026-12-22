@@ -23,6 +23,10 @@ export function useFixSiteDesignDrift( siteId: string ) {
 
 	return useMutation( {
 		mutationFn: ( fixes: DesignFix[] ) => connector.fixSiteDesignDrift( siteId, fixes ),
-		onSuccess: ( design ) => queryClient.setQueryData( siteDesignQueryKey( siteId ), design ),
+		onSuccess: async ( design ) => {
+			// A read started before the fix would bring the old values back.
+			await queryClient.cancelQueries( { queryKey: siteDesignQueryKey( siteId ) } );
+			queryClient.setQueryData( siteDesignQueryKey( siteId ), design );
+		},
 	} );
 }

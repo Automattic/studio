@@ -197,7 +197,8 @@ function DriftReview( {
 						{ __( 'Site' ) }
 						<Button
 							type="button"
-							variant="inline-link"
+							variant="inline-accent"
+							size="inline"
 							aria-label={ __( 'Choose all site values' ) }
 							onClick={ () => chooseAll( 'design' ) }
 						>
@@ -208,7 +209,8 @@ function DriftReview( {
 						{ __( 'DESIGN.md' ) }
 						<Button
 							type="button"
-							variant="inline-link"
+							variant="inline-accent"
+							size="inline"
 							aria-label={ __( 'Choose all DESIGN.md values' ) }
 							onClick={ () => chooseAll( 'theme' ) }
 						>

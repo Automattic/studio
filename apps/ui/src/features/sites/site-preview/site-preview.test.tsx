@@ -472,6 +472,20 @@ describe( 'site preview', () => {
 		expect( connector.getSiteDesign ).toHaveBeenCalledTimes( 2 );
 	} );
 
+	it( 'reads the design system again each time its tab opens', async () => {
+		const connector = createFakeConnector();
+		const { update } = await renderPreview(
+			'browser',
+			{ path: DESIGN_SYSTEM_PREVIEW_PATH },
+			connector
+		);
+		await screen.findByText( 'No design system is available for this theme.' );
+		expect( connector.getSiteDesign ).toHaveBeenCalledTimes( 1 );
+		update( { path: '/' } );
+		update( { path: DESIGN_SYSTEM_PREVIEW_PATH } );
+		await waitFor( () => expect( connector.getSiteDesign ).toHaveBeenCalledTimes( 2 ) );
+	} );
+
 	it( 'tags annotations on a Global Styles board with their source', async () => {
 		const connector = createFakeConnector();
 		connector.getSiteDesign.mockResolvedValue( {

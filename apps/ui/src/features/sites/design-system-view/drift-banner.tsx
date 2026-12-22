@@ -80,7 +80,7 @@ export function DriftBanner( { siteId, drift }: { siteId: string; drift: DesignD
 				) }{ ' ' }
 				<Button
 					type="button"
-					variant="inline-link"
+					variant="inline-accent"
 					size="inline"
 					disabled={ fixDrift.isPending }
 					onClick={ () => setReviewing( true ) }
@@ -90,13 +90,13 @@ export function DriftBanner( { siteId, drift }: { siteId: string; drift: DesignD
 			</AlertDescription>
 			<AlertActions className={ styles.driftActions }>
 				{ action(
-					__( 'Update DESIGN.md' ),
+					__( 'Keep site styles' ),
 					__( 'Write what the site shows into DESIGN.md' ),
 					! kept.length,
 					() => fix( kept, 'design' )
 				) }
 				{ action(
-					__( 'Apply DESIGN.md' ),
+					__( 'Use DESIGN.md styles' ),
 					__( 'Bring the site back to DESIGN.md, replacing what the Site Editor saved' ),
 					false,
 					() => fix( drift, 'theme' )

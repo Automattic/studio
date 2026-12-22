@@ -161,6 +161,12 @@ function SitePreviewContent( {
 		active: ! inactive,
 	} );
 	const siteDesign = useSiteDesign( site );
+	const { refetch: refetchDesign } = siteDesign;
+	const designShown = activeSurfaceKey === 'design' && ! inactive && ! collapsed && site.running;
+	// The Site Editor may have changed the styles while another tab was showing.
+	useEffect( () => {
+		if ( designShown ) void refetchDesign( { cancelRefetch: false } );
+	}, [ designShown, refetchDesign ] );
 	const onDesignReady = useCallback(
 		( inspectorReady: boolean ) => patchSurface( 'design', { inspectorReady } ),
 		[ patchSurface ]

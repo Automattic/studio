@@ -4,6 +4,11 @@
 import '@studio/agent/node/platform';
 
 export { importChatMedia } from '@studio/agent/core/chat-media';
+export {
+	galleryEditInstructions,
+	saveGalleryEdit,
+	undoGalleryEdit,
+} from '@studio/agent/core/gallery-references';
 export { createAgent, type StudioAgent } from './agent';
 export type { HostRemoteSite, HostSite, StudioAgentHost } from '@studio/agent/core/host';
 export type { AskUserHandler, AskUserQuestion, SiteInfo } from '@studio/agent/core/types';

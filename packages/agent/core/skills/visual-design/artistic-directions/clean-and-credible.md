@@ -1,6 +1,7 @@
 ---
 title: "Clean and credible"
 description: "The site a trustworthy firm would have: a pure white ground, navy for headlines and the primary button, cool gray surfaces for cards and alternate sections, a neutral sans at moderate weights, small radii, and tidy rows of evidence — credentials, numbers, testimonials. Nothing clever; everything in order. For clinics, law and accounting firms, consultancies, and software sold to businesses."
+ground: "light"
 ---
 Palette: white `#ffffff`, navy `#1b2a4a` for headlines, the primary button, and one full navy section, cool gray surfaces `#f3f5f8` and `#e4e8ee` for cards and alternate sections, text `#1f2733`, secondary text `#5b6675`, one accent (teal `#0f8a8a` or cobalt `#2457d6`) for links and icons only.
 Type: one neutral sans (Public Sans, Source Sans 3, IBM Plex Sans, or Figtree) at 600 for headlines at `clamp(2rem, 4.5vw, 3.5rem)` with `line-height: 1.15` and `letter-spacing: -0.01em`; body 1.0625rem/1.6; tabular numerals (`font-variant-numeric: tabular-nums`) for stats.

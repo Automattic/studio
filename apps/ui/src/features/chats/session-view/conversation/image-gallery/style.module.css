@@ -609,3 +609,38 @@ button.stack {
 	overflow: hidden;
 	pointer-events: auto;
 }
+
+.editStatus {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var( --space-1 ) var( --space-2 );
+	max-width: var( --chat-image-max-width, 100% );
+	color: var( --muted-foreground );
+	font-size: var( --text-sm );
+	line-height: var( --text-sm--line-height );
+}
+
+.destination a {
+	color: inherit;
+	text-decoration: none;
+}
+
+.destination a:is( :hover, :focus-visible ) {
+	color: var( --foreground );
+	text-decoration: underline;
+}
+
+.destination .undo {
+	flex: none;
+	padding-inline: var( --space-1 );
+	margin-inline-start: calc( -1 * var( --space-1 ) );
+	border-radius: var( --radius-full );
+}
+
+.undoError {
+	padding-inline-start: var( --space-6 );
+	color: var( --destructive );
+	font-size: var( --text-xs );
+}

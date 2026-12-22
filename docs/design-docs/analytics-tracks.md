@@ -64,7 +64,8 @@ WordPress.com account (`_ut=wpcom:user_id`, the user id) when all of these hold,
 - a valid auth token is stored (logged in);
 - the person has seen that usage statistics are linked (`preferences.usageNoticeSeen`, see below).
 
-This holds on every `channel`, the standalone CLI and `studio mcp` included. `studio mcp` has no
+This holds on every `channel` but `studio-cloud`, whose events are always linked (see below), the
+standalone CLI and `studio mcp` included. `studio mcp` has no
 terminal to show the notice in, so its events are linked only once the notice was seen in a Studio
 app or the CLI on that computer.
 
@@ -903,8 +904,8 @@ What fires depends on the build, so pick the right method:
     `createCliRunner` inherits the child's stdio in a dev run — `NODE_ENV=development` or
     `STUDIO_DEBUG_TRACKS` — and echoes Tracks lines from commands that capture output.
 
-- **WordPress Studio Cloud.** A dev run (`npm -w @studio/ui run dev:live`) logs `Would have recorded Tracks
-event: …` in the browser console, the agent's events in the shared worker's console
+- **WordPress Studio Cloud.** A dev run (`npm -w @studio/ui run dev:live`) logs
+  `Would have recorded Tracks event: …` in the browser console, the agent's events in the shared worker's console
   (`chrome://inspect/#workers` in Chrome). A production build (`build:live`) served on
   `localhost` sends the real pixel with `is_test=true`; look for `pixel.wp.com/t.gif` requests in the
   network panel.
@@ -917,7 +918,8 @@ The install UUID is a persistent pseudonymous identifier. Anonymous events (`_ut
 linked events carry the WordPress.com user id instead, which is personal data, so they are no longer
 anonymous. Linking goes forward only: nothing is linked before the person has seen the disclosure
 (onboarding or the usage notice), and a linked event carries no id an anonymous event also carries,
-so past anonymous events can't be tied to the account. Standalone CLI use stays anonymous. No other
+so past anonymous events can't be tied to the account. WordPress Studio Cloud has no such notice: it
+links every event, says so in its Settings, and records nothing before sign-in. Standalone CLI use stays anonymous. No other
 account detail is sent, and events still carry no site names or paths. Analytics defaults ON with an
 opt-out in Settings and onboarding; opting out stops linked and anonymous events alike, so someone who
 opts out from the notice never has anything linked. `is_a11n` is a boolean flag, not an identifier.

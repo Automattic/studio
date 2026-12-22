@@ -40,9 +40,12 @@ function memoryIndexedDb() {
 	};
 }
 
+// One for the file: the store opens it once.
+const indexedDb = memoryIndexedDb();
+
 beforeEach( async () => {
 	stored = {};
-	vi.stubGlobal( 'indexedDB', memoryIndexedDb() );
+	vi.stubGlobal( 'indexedDB', indexedDb );
 	vi.stubGlobal(
 		'fetch',
 		vi.fn( async ( _path: string, { method, body }: RequestInit ) => {

@@ -241,12 +241,12 @@ describe( 'error recovery re-bind', () => {
 			const dir = fs.mkdtempSync( nodePath.join( os.tmpdir(), 'php-recovery-rebind-' ) );
 			const file = nodePath.join( dir, 'test.php' );
 			fs.writeFileSync( file, '<?php // broken' );
-			// The blocker holds the site's port for the whole test, so no other process can take it. Until
-			// `portBlocked` is set, recovery's bind on that port goes to a free port the system picks.
+			// Recovery binds 127.0.0.1. Hold that same address: on macOS an IPv6 listen(0)
+			// does not occupy IPv4, so recovery could rebind without EADDRINUSE.
 			const blocker = net.createServer();
 			await new Promise< void >( ( resolve, reject ) => {
 				blocker.once( 'error', reject );
-				blocker.listen( 0, resolve );
+				blocker.listen( 0, '127.0.0.1', resolve );
 			} );
 			const { port } = blocker.address() as AddressInfo;
 			let portBlocked = false;

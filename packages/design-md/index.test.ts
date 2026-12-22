@@ -318,9 +318,22 @@ describe( 'applying drift', () => {
 				'backgroundColor: "{colors.accent-warm}"'
 			)
 		);
-		expect( designDrift( parseDesignMd( design ), themeJson ) ).toEqual( [
-			{ kind: 'color', slug: 'background', design: '#f0e6d2', theme: '#fffdf7' },
-		] );
+		expect( designDrift( parseDesignMd( design ), themeJson ) ).toEqual( [] );
+	} );
+
+	it( 'settles a font theme.json swapped under its old slug', () => {
+		const themeJson = themeJsonFromDesign( tokens, BASE )!.themeJson;
+		const fonts = (
+			themeJson.settings as {
+				typography: { fontFamilies: { fontFamily: string }[] };
+			}
+		 ).typography.fontFamilies;
+		fonts[ 0 ].fontFamily = 'Georgia, serif';
+		const drift = designDrift( tokens, themeJson );
+		expect( drift ).toMatchObject( [ { kind: 'font-family', theme: 'Georgia' } ] );
+		expect(
+			designDrift( parseDesignMd( applyThemeToDesign( DESIGN_MD, drift ) ), themeJson )
+		).toEqual( [] );
 	} );
 
 	it( 'compares the styles saved in the Site Editor and marks the drifts they cause', () => {

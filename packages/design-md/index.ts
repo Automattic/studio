@@ -493,6 +493,9 @@ const sameValue = ( a: unknown, b: unknown ) =>
 	String( a ).replace( /\s+/g, '' ).toLowerCase() ===
 	String( b ).replace( /\s+/g, '' ).toLowerCase();
 
+const sameFamily = ( a: unknown, b: unknown ) =>
+	fontFamilyName( a ).toLowerCase() === fontFamilyName( b ).toLowerCase();
+
 const isStyleKind = ( kind: DesignDrift[ 'kind' ] ): kind is keyof typeof STYLE_PATHS =>
 	kind in STYLE_PATHS;
 
@@ -583,11 +586,13 @@ function unsetIn( tree: Tree | undefined, [ key, ...rest ]: string[] ): Tree | u
 /**
  * Where a theme.json no longer matches the DESIGN.md it was generated from: every
  * palette color, font family, font size and spacing step that theme.json lacks
- * or sets to a different value, every body, heading or button style that uses
- * another font, and every background, text or button color that is neither the
- * same palette slug nor the same value. A theme.json that uses fewer than half of
- * DESIGN.md's palette slugs wasn't generated from it (e.g. the default theme
- * before the design is built), so it has no drift. With `saved`, the Site Editor's
+ * or sets to a different value (a font may have another slug, and the background
+ * and text may differ in the palette when the site uses DESIGN.md's), every body,
+ * heading or button style that uses another font, and every background, text or
+ * button color that is neither the same palette slug nor the same value. A
+ * theme.json that uses fewer than half of DESIGN.md's palette slugs wasn't
+ * generated from it (e.g. the default theme before the design is built), so it has
+ * no drift. With `saved`, the Site Editor's
  * styles, it compares the styles WordPress renders and marks the drifts they cause.
  */
 export function designDrift(
@@ -605,13 +610,24 @@ export function designDrift(
 	if ( shared.length * 2 < colors.length ) {
 		return [];
 	}
+	// The site's background and text: DESIGN.md has one token for each and its palette entry.
+	const usedColor = ( slug: string ) => {
+		const style = Object.values( STYLE_COLORS ).find(
+			( { token } ) => token[ 0 ] === 'colors' && token[ 1 ] === slug
+		);
+		return style && colorValue( getIn( themeJson.styles, style.path ), palette );
+	};
 	const presetDrift = ( Object.keys( PRESET_LISTS ) as Array< keyof typeof PRESET_LISTS > ).flatMap(
 		( kind ): DesignDrift[] => {
 			const [ group, list, field ] = PRESET_LISTS[ kind ];
 			const actual = presets( themeJson.settings, group, list );
 			return presets( expected?.settings, group, list ).flatMap( ( preset ) => {
 				const design = kind === 'font-family' ? String( preset.name ) : String( preset[ field ] );
-				const match = actual.find( ( candidate ) => candidate.slug === preset.slug );
+				const match =
+					actual.find( ( candidate ) => candidate.slug === preset.slug ) ??
+					( kind === 'font-family'
+						? actual.find( ( candidate ) => sameFamily( candidate.fontFamily, design ) )
+						: undefined );
 				const theme =
 					match?.[ field ] === undefined
 						? undefined
@@ -620,8 +636,9 @@ export function designDrift(
 						: String( match[ field ] );
 				const same =
 					kind === 'font-family'
-						? fontFamilyName( design ).toLowerCase() === theme?.toLowerCase()
-						: sameValue( design, theme );
+						? sameFamily( design, theme )
+						: sameValue( design, theme ) ||
+						  ( kind === 'color' && sameValue( design, usedColor( String( preset.slug ) ) ) );
 				return theme !== undefined && same
 					? []
 					: [ { kind, slug: String( preset.slug ), design, theme } ];
@@ -785,12 +802,12 @@ export function applyThemeToDesign( design: string, drift: DesignDrift[] ): stri
 		return design;
 	}
 	const document = parseDocument( frontMatter );
-	const tokens = parseDesignMd( design );
-	const typography = typographyStyles( tokens );
 	for ( const { kind, slug, design: value, theme } of drift ) {
 		if ( theme === undefined ) {
 			continue;
 		}
+		const tokens: DesignTokens = document.toJS();
+		const typography = typographyStyles( tokens );
 		if ( kind === 'style-color' ) {
 			const { token } = STYLE_COLORS[ slug ];
 			const named =

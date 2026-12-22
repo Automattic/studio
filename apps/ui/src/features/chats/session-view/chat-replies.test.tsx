@@ -47,10 +47,10 @@ async function setup(
 				: {} ),
 		}
 	);
-	renderApp( { connector, path: '/sessions/interactions-chat' } );
+	const { user } = renderApp( { connector, path: '/sessions/interactions-chat' } );
 	await screen.findByText( 'Use a coral palette for the header.' );
 	const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
-	return { connector, input, entries, summary };
+	return { connector, input, entries, summary, user };
 }
 
 function selectText( start: Node, end = start, from = 0, to = end.textContent!.length ) {
@@ -92,6 +92,60 @@ it( 'offers Add to chat after a drag and sends only the selected passage with th
 	);
 } );
 
+it( 'quotes parts of adjacent blocks in one reply but never crosses message IDs', async () => {
+	const reply = assistantTextEntry( 'Try navy.', 'Keep the footer light.' );
+	const { connector, input, summary } = await setup( undefined, [
+		promptEntry( 'What about the rest?' ),
+		reply,
+		turnClosedEntry( 'success' ),
+	] );
+	const first = screen.getByText( 'Try navy.' );
+	const last = screen.getByText( 'Keep the footer light.' );
+	selectText( screen.getByText( 'Use a coral palette for the header.' ), first );
+	expect( screen.queryByRole( 'button', { name: 'Add to chat' } ) ).not.toBeInTheDocument();
+	setComposerText( input, 'Looks good' );
+	selectText( first, last, 4, 15 );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Add to chat' } ) );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+	await waitFor( () =>
+		expect( connector.continueSession ).toHaveBeenCalledWith(
+			summary.id,
+			'Looks good',
+			expect.objectContaining( {
+				reply: {
+					sessionId: summary.id,
+					entryId: reply.id,
+					excerpt: 'navy.\n\nKeep the footer',
+				},
+			} )
+		)
+	);
+} );
+
+it( 'leaves expanded tool details out of a selection across one reply', async () => {
+	const entry = assistantToolCallEntry( 'Read', { path: 'theme.json' }, 'Checking the theme.' );
+	if ( entry.type !== 'message' || entry.message.role !== 'assistant' ) {
+		throw new Error( 'Expected an assistant message' );
+	}
+	entry.message.content.push( { type: 'text', text: 'The palette uses red.' } );
+	const { user } = await setup( undefined, [
+		promptEntry( 'Check the theme' ),
+		entry,
+		toolResultEntry( 'red' ),
+		turnClosedEntry( 'success' ),
+	] );
+	await user.click( screen.getByRole( 'button', { name: 'Worked' } ) );
+	selectText(
+		screen.getByText( 'Checking the theme.' ),
+		screen.getByText( 'The palette uses red.' )
+	);
+	expect( document.getSelection()?.toString() ).toContain( 'theme.json' );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Add to chat' } ) );
+	expect(
+		screen.getByRole( 'link', { name: 'Checking the theme. The palette uses red.' } )
+	).toBeVisible();
+} );
+
 it( 'only offers a reply for text inside one assistant message and dismisses on Escape', async () => {
 	await setup();
 	const prompt = screen.getByText( 'Help with the palette' );
@@ -107,7 +161,24 @@ it( 'only offers a reply for text inside one assistant message and dismisses on 
 	expect( action() ).toHaveFocus();
 	fireEvent.keyDown( action()!, { key: 'Escape' } );
 	expect( action() ).toBeNull();
+	expect( message.closest( '[data-message-id]' ) ).toHaveFocus();
 	expect( screen.queryByRole( 'button', { name: 'Remove reply' } ) ).not.toBeInTheDocument();
+} );
+
+it( 'continues tabbing from the selected message after leaving Add to chat', async () => {
+	const { user } = await setup();
+	const message = screen.getByText( 'Use a coral palette for the header.' );
+	selectText( message );
+	const action = await screen.findByRole( 'button', { name: 'Add to chat' } );
+	await user.tab();
+	expect( action ).toHaveFocus();
+	await user.tab();
+	expect( action ).not.toBeInTheDocument();
+	expect(
+		within( message.closest< HTMLElement >( '[data-message-id]' )! ).getByRole( 'button', {
+			name: 'Copy message',
+		} )
+	).toHaveFocus();
 } );
 
 it.each( [ true, false ] )(

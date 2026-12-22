@@ -23,6 +23,7 @@
 		--space-menu-inset: var( --space-1 );
 		--control-size: var( --control-size-sm );
 		--space-control-inline: var( --space-2 );
+		--space-control-inset: var( --space-control-sm-inset );
 		--radius-control: var( --radius-md );
 		--radius-menu-row: var( --radius-control );
 

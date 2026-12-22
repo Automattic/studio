@@ -1,24 +1,51 @@
-import { Button, Menu, Popover } from '@studio/ds';
+import { Button, Kbd, Popover } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { keyboardShortcut } from '@wordpress/keycodes';
 import { useEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { useSidebarFlyout } from '@/data/use-sidebar-collapsed';
 import { QUOTABLE_TEXT_ATTRIBUTE } from '@/features/chats/use-text-context-menu';
-import { isDialogOpen, isShortcut, isTextEntry } from '@/lib/keyboard';
+import { isDialogOpen, isImeComposing, isShortcut, isTextEntry } from '@/lib/keyboard';
+
+const MESSAGE_SELECTOR = `[${ QUOTABLE_TEXT_ATTRIBUTE }][data-message-id]`;
+
+function messageAt( node: Node ) {
+	const element = node instanceof Element ? node : node.parentElement;
+	return element?.closest< HTMLElement >( MESSAGE_SELECTOR );
+}
 
 function readSelection( viewport: HTMLElement ) {
 	const selection = document.getSelection();
-	if ( ! selection || selection.isCollapsed || selection.rangeCount !== 1 ) return;
+	if (
+		! selection?.anchorNode ||
+		! selection.focusNode ||
+		selection.isCollapsed ||
+		selection.rangeCount !== 1
+	)
+		return;
 	const range = selection.getRangeAt( 0 );
-	const node = range.commonAncestorContainer;
-	const element = node instanceof Element ? node : node.parentElement;
-	const message = element?.closest< HTMLElement >(
-		`[${ QUOTABLE_TEXT_ATTRIBUTE }][data-message-id]`
-	);
+	const message = messageAt( selection.anchorNode );
+	const end = messageAt( selection.focusNode );
 	const entryId = message?.dataset.messageId;
-	if ( ! message || ! entryId || ! viewport.contains( message ) ) return;
-	const text = selection.toString().trim();
+	if (
+		! message ||
+		! entryId ||
+		end?.dataset.messageId !== entryId ||
+		! viewport.contains( message ) ||
+		! viewport.contains( end )
+	) {
+		return;
+	}
+
+	// Tool output can sit between text blocks belonging to the same message.
+	const text =
+		message === end
+			? selection.toString().trim()
+			: Array.from( range.cloneContents().querySelectorAll< HTMLElement >( MESSAGE_SELECTOR ) )
+					.filter( ( block ) => block.dataset.messageId === entryId )
+					.map( ( block ) => block.textContent?.trim() )
+					.filter( Boolean )
+					.join( '\n\n' );
 	if ( ! text ) return;
 	return {
 		entryId,
@@ -62,6 +89,17 @@ export function SelectionReply( {
 			selecting = false;
 			dismiss();
 		};
+		viewport.addEventListener( 'pointerdown', start, options );
+		viewport.addEventListener( 'scroll', dismiss, options );
+		document.addEventListener( 'pointerup', finish, options );
+		document.addEventListener( 'pointercancel', cancel, options );
+		document.addEventListener( 'selectionchange', update, options );
+		window.addEventListener( 'blur', cancel, options );
+		return () => controller.abort();
+	}, [ viewport ] );
+
+	useEffect( () => {
+		if ( ! selection ) return;
 		const onKeyDown = ( event: KeyboardEvent ) => {
 			if (
 				! button.current ||
@@ -75,7 +113,7 @@ export function SelectionReply( {
 				button.current.click();
 			} else if (
 				event.key === 'Tab' &&
-				event.target === document.body &&
+				( event.target === document.body || event.target === selection.anchor.contextElement ) &&
 				! event.shiftKey &&
 				! event.metaKey &&
 				! event.ctrlKey &&
@@ -85,15 +123,9 @@ export function SelectionReply( {
 				button.current.focus( { preventScroll: true } );
 			}
 		};
-		document.addEventListener( 'keydown', onKeyDown, options );
-		viewport.addEventListener( 'pointerdown', start, options );
-		viewport.addEventListener( 'scroll', dismiss, options );
-		document.addEventListener( 'pointerup', finish, options );
-		document.addEventListener( 'pointercancel', cancel, options );
-		document.addEventListener( 'selectionchange', update, options );
-		window.addEventListener( 'blur', cancel, options );
-		return () => controller.abort();
-	}, [ viewport, selectionReplyShortcut ] );
+		document.addEventListener( 'keydown', onKeyDown );
+		return () => document.removeEventListener( 'keydown', onKeyDown );
+	}, [ selection, selectionReplyShortcut ] );
 
 	if ( ! selection || sidebarFlyout !== 'closed' ) return null;
 	const shortcut = selectionReplyShortcut ? keyboardShortcut.primary( 'l' ) : undefined;
@@ -122,6 +154,15 @@ export function SelectionReply( {
 					layout="inline"
 					aria-keyshortcuts={ shortcut?.ariaKeyShortcut }
 					onMouseDown={ ( event ) => event.preventDefault() }
+					onKeyDown={ ( event ) => {
+						if ( isImeComposing( event ) || ( event.key !== 'Tab' && event.key !== 'Escape' ) )
+							return;
+						// A selection has no trigger. Let native Tab continue from the message.
+						const message = selection.anchor.contextElement;
+						message.setAttribute( 'tabindex', '-1' );
+						message.focus( { preventScroll: true } );
+						setSelection( undefined );
+					} }
 					onClick={ () => {
 						setSelection( undefined );
 						document.getSelection()?.removeAllRanges();
@@ -129,7 +170,11 @@ export function SelectionReply( {
 					} }
 				>
 					{ __( 'Add to chat' ) }
-					{ shortcut && <Menu.Shortcut>{ shortcut.displayShortcut }</Menu.Shortcut> }
+					{ shortcut && (
+						<Kbd variant="inset" aria-hidden="true">
+							{ shortcut.displayShortcut }
+						</Kbd>
+					) }
 				</Button>
 			</Popover.Popup>
 		</Popover.Root>

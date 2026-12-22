@@ -222,6 +222,7 @@ import {
 	listSiteEmails,
 	readSiteEmail,
 } from '@studio/common/sites/site-email';
+import { readSiteAgents } from '@studio/common/sites/site-agents';
 import { readGlobalStyles } from '@studio/common/sites/site-identity';
 import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
 import { readSiteSource } from '@studio/common/sites/site-source';
@@ -1245,6 +1246,13 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			if ( resolved ) {
 				res.json( isMultisite( resolved.sitePath ) );
 			}
+		} )
+	);
+
+	api.get(
+		'/sites/:id/agents',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( await readSiteAgents( execute, req.params.id ) );
 		} )
 	);
 

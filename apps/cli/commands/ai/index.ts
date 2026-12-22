@@ -75,6 +75,7 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { refreshActiveSite } from 'cli/ai/active-site';
+import { resolveLocalSiteAgent } from 'cli/ai/local-site-agent';
 import { saveTurnCheckpoint } from 'cli/ai/turn-checkpoint';
 import {
 	resolveAiConnection,
@@ -668,16 +669,20 @@ export async function runCommand( options: {
 		const thinking = resolveSessionThinking( sm.getEntries(), currentModel );
 		const site = ui.activeSite;
 		const remoteSite = site?.remoteSite;
-		const siteAgent = remoteSite && getSessionSiteAgent( sm.getEntries(), remoteSite );
-		const ai =
-			remoteSite && siteAgent
-				? await resolveSiteAgent( remoteSite, {
-						agentId: siteAgent.agentId,
-						sessionId,
-						model: siteAgent.model,
-						client,
-				  } )
-				: await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );
+		const siteData = await refreshActiveSite( site );
+		const siteId = remoteSite ?? site?.id;
+		const siteAgent = siteId ? getSessionSiteAgent( sm.getEntries(), siteId ) : undefined;
+		const siteAgentOptions = siteAgent && {
+			agentId: siteAgent.agentId,
+			sessionId,
+			model: siteAgent.model,
+			client,
+		};
+		const ai = ! siteAgentOptions
+			? await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } )
+			: remoteSite
+			? await resolveSiteAgent( remoteSite, siteAgentOptions )
+			: resolveLocalSiteAgent( siteData, !! site?.running, siteAgentOptions );
 
 		ui.beginAgentTurn( sessionId );
 
@@ -685,7 +690,6 @@ export async function runCommand( options: {
 		// prompt. Remote (WordPress.com) sites only have a URL and site ID; local
 		// sites have a filesystem path and running state.
 		let enrichedPrompt = formatReplyPrompt( prompt, reply );
-		const siteData = await refreshActiveSite( site );
 
 		// Non-image files ride as absolute-path references the agent reads with
 		// its file tools (images travel separately as multimodal content blocks).
@@ -697,7 +701,7 @@ export async function runCommand( options: {
 		// checkpoint fails still runs, noting why.
 		let checkpoint: StudioUserPromptData[ 'checkpoint' ];
 		let checkpointError: string | undefined;
-		if ( siteData && ( await hasAutomaticCheckpoints( siteData ) ) ) {
+		if ( siteData && ! siteAgent && ( await hasAutomaticCheckpoints( siteData ) ) ) {
 			( { checkpoint, error: checkpointError } = await saveTurnCheckpoint(
 				siteData,
 				displayMessage,

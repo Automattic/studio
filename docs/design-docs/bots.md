@@ -195,7 +195,7 @@ A channel's purpose comes from its site or topic, not from the bots in it. Bots 
 - A space contains channels, and a channel contains threads. This is the structure people know from Slack and Discord.
 - Creating a channel takes a name and, optionally, a site and the bot that answers in it. By default, anyone who can edit posts on the site can create one.
 - A channel is visible to its **members** (the default) or to everyone in the organization.
-- **Everyone in the organization** means the people who were added to it, by an invite or by an admin. Having an account on the home isn't enough, because a public site's subscribers and customers have one too _(planned)_.
+- **Everyone in the organization** means the people who were added to it, by an invite or by an admin. Having an account on the home isn't enough, because a public site's subscribers and customers have one too. People who can edit posts count as added.
 - Whoever creates a channel manages its members.
 - Threads inherit the channel's members. A thread can add its own.
 
@@ -230,7 +230,7 @@ The rules:
 - Mentioning a bot that isn't a member adds it with the `mention` policy, if the person has access to that bot.
 - A message sent while a bot is working waits for the next turn.
 
-**A bot can also judge for itself.** Instead of answering every message, its model reads the conversation and decides whether to reply. A mention always gets an answer. Agents API supports this today once a second person has spoken. Letting a team write the criteria for each bot, such as "answer only questions about events", and using them when several bots share a chat, is planned ([agents-api#701](https://github.com/Automattic/agents-api/issues/701)).
+**A bot can also judge for itself.** Instead of answering every message, its model reads the conversation and decides whether to reply. A team can write what each bot should answer, such as "only questions about events". This applies once another person or bot is in the chat. A mention always gets an answer, and so does someone alone with the bot. If every bot declines, nobody answers. Released in Agents API 0.54 ([#706](https://github.com/Automattic/agents-api/pull/706)); WordPress Studio has no field for it yet.
 
 Other settings on the site include answering only certain people. WordPress Studio shows the three policies and leaves the rest as advanced settings.
 
@@ -280,7 +280,7 @@ Adding a person should take one step, and leave them ready to talk to the bots. 
 - Someone who joined by link and was removed can't use that link again. They could still join with a different email address, so when an owner removes a person, WordPress Studio offers to cancel the link too.
 - A teammate needs no AI account. The organization pays for its bots' turns; see [decision 6](#decisions).
 
-**Today:** Agents API has invites by link or email ([#679](https://github.com/Automattic/agents-api/issues/679)). Accepting one creates the account if it's needed, with the subscriber role by default, joins the channel and gives access to the named bots. Someone removed from a site loses its channels, including on multisite; ending their access to its bots is still being checked. Today a link works once, and only for someone who can already log in, so links that anyone can use are planned ([#697](https://github.com/Automattic/agents-api/issues/697)). So is opening an invite straight in the mobile app.
+**Today:** Agents API has invites by link or email ([#679](https://github.com/Automattic/agents-api/issues/679)). Accepting one creates the account if it's needed, with the subscriber role by default, joins the channel and gives access to the named bots. On a multisite network, someone removed from a site loses its open channels, but for now keeps their place in members-only channels and their access to its bots ([#707](https://github.com/Automattic/agents-api/issues/707)). Links that anyone can use, and channels open only to the team, are released in 0.53 ([#702](https://github.com/Automattic/agents-api/pull/702)). Opening an invite straight in the mobile app is planned.
 
 WordPress Studio's invite link is a referral for new users, not a way to join a site. The mobile app ([#6731](https://github.com/Automattic/studio/pull/6731), draft) already chats with a site's bots on WordPress.com and self-hosted sites.
 
@@ -382,27 +382,27 @@ An organization's home has Data Machine installed, including WordPress Studio's 
 
 As of December 22, 2026.
 
-| Piece                                                       | State                                                                                                                                                                                            |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Channels, threads, visibility, sync                         | Released in Agents API 0.44–0.45                                                                                                                                                                 |
-| Members, response policies, mentions, attribution           | Released in Agents API                                                                                                                                                                           |
-| A2A 1.0 server                                              | Released in Agents API 0.46                                                                                                                                                                      |
-| Runtimes that register themselves and collect turns         | Released in WP Coding Agents 5.2                                                                                                                                                                 |
-| Switching between a site's bots in a chat                   | Merged in WordPress Studio [#6971](https://github.com/Automattic/studio/pull/6971); mentions replace it                                                                                          |
-| Members and mentions in site chats                          | WordPress Studio [#6929](https://github.com/Automattic/studio/pull/6929), draft                                                                                                                  |
-| Mentioning a live site's bots, with their names and avatars | WordPress Studio [#7021](https://github.com/Automattic/studio/pull/7021), draft proof of concept                                                                                                 |
-| Chatting with a local site's own bots                       | Merged in WordPress Studio [#7022](https://github.com/Automattic/studio/pull/7022); mentions in [#7017](https://github.com/Automattic/studio/pull/7017), draft proof of concept                  |
-| Several people and bots in local chats                      | WordPress Studio [#6982](https://github.com/Automattic/studio/pull/6982), draft                                                                                                                  |
-| The WordPress Studio bot on WordPress.com sites             | WordPress Studio [#6984](https://github.com/Automattic/studio/pull/6984), paused draft                                                                                                           |
-| A2A 1.0 client                                              | Merged in WordPress Studio [#7000](https://github.com/Automattic/studio/pull/7000)                                                                                                               |
-| Mobile app                                                  | WordPress Studio [#6731](https://github.com/Automattic/studio/pull/6731), draft spike                                                                                                            |
-| Automations                                                 | Triggers and dispatch released in Data Machine and Agents API; rules and interface not started                                                                                                   |
-| Invites by link or email                                    | Merged in Agents API ([#683](https://github.com/Automattic/agents-api/pull/683), released in 0.50; [#688](https://github.com/Automattic/agents-api/pull/688)); WordPress Studio side not started |
-| Channels tied to a site, channels without a bot             | Released in Agents API 0.52; WordPress Studio side not started                                                                                                                                   |
-| Organization switcher                                       | Not started                                                                                                                                                                                      |
-| Shared knowledge                                            | Released in Intelligence; gaps are listed under [Shared knowledge](#shared-knowledge); WordPress Studio side not started                                                                         |
-| Studio's own site, approvals                                | Not started                                                                                                                                                                                      |
-| Channels in the sidebar, Bots screen, Add bot, team channel | Not started                                                                                                                                                                                      |
+| Piece                                                       | State                                                                                                                                                                           |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Channels, threads, visibility, sync                         | Released in Agents API 0.44–0.45                                                                                                                                                |
+| Members, response policies, mentions, attribution           | Released in Agents API                                                                                                                                                          |
+| A2A 1.0 server                                              | Released in Agents API 0.46                                                                                                                                                     |
+| Runtimes that register themselves and collect turns         | Released in WP Coding Agents 5.2                                                                                                                                                |
+| Switching between a site's bots in a chat                   | Merged in WordPress Studio [#6971](https://github.com/Automattic/studio/pull/6971); mentions replace it                                                                         |
+| Members and mentions in site chats                          | WordPress Studio [#6929](https://github.com/Automattic/studio/pull/6929), draft                                                                                                 |
+| Mentioning a live site's bots, with their names and avatars | WordPress Studio [#7021](https://github.com/Automattic/studio/pull/7021), draft proof of concept                                                                                |
+| Chatting with a local site's own bots                       | Merged in WordPress Studio [#7022](https://github.com/Automattic/studio/pull/7022); mentions in [#7017](https://github.com/Automattic/studio/pull/7017), draft proof of concept |
+| Several people and bots in local chats                      | WordPress Studio [#6982](https://github.com/Automattic/studio/pull/6982), draft                                                                                                 |
+| The WordPress Studio bot on WordPress.com sites             | WordPress Studio [#6984](https://github.com/Automattic/studio/pull/6984), paused draft                                                                                          |
+| A2A 1.0 client                                              | Merged in WordPress Studio [#7000](https://github.com/Automattic/studio/pull/7000)                                                                                              |
+| Mobile app                                                  | WordPress Studio [#6731](https://github.com/Automattic/studio/pull/6731), draft spike                                                                                           |
+| Automations                                                 | Triggers and dispatch released in Data Machine and Agents API; rules and interface not started                                                                                  |
+| Invites by email, and by a link anyone can use              | Released in Agents API 0.53; WordPress Studio side not started                                                                                                                  |
+| Channels tied to a site, channels without a bot             | Released in Agents API 0.52; WordPress Studio side not started                                                                                                                  |
+| Organization switcher                                       | Not started                                                                                                                                                                     |
+| Shared knowledge                                            | Released in Intelligence; gaps are listed under [Shared knowledge](#shared-knowledge); WordPress Studio side not started                                                        |
+| Studio's own site, approvals                                | Not started                                                                                                                                                                     |
+| Channels in the sidebar, Bots screen, Add bot, team channel | Not started                                                                                                                                                                     |
 
 ## Order of work
 

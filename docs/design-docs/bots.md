@@ -133,7 +133,7 @@ Some work isn't about a single site: an agency's shared bots, a person's own pre
 - **It doesn't replace a site's own bots.** Each site keeps its own bots, memory and team.
 - **Bots can move.** A bot is defined in files, so one made on a computer can later run on a hosted site.
 
-If Studio's own site is only on one computer, its bots don't follow the person to their phone or the browser. See [open decision 8](#open-decisions).
+If Studio's own site is only on one computer, its bots don't follow the person to their phone or the browser. See [open decision 7](#open-decisions).
 
 ## Channels and threads
 
@@ -161,7 +161,7 @@ The rules:
 - Mentioned bots answer. With no mention, `always` bots answer.
 - Several bots answer one after another, and each sees the replies before it.
 - By default a bot's reply wakes another bot only by mentioning it, and the chain has a limit, so bots can't loop.
-- Mentioning a bot that isn't a member adds it with the `mention` policy.
+- Mentioning a bot that isn't a member adds it with the `mention` policy, if the person has access to that bot.
 - A message sent while a bot is working waits for the next turn.
 
 Finer settings exist on the site, such as answering only certain people, or letting a model judge whether a message is meant for the bot. WordPress Studio shows the three policies and leaves the rest as advanced settings.
@@ -197,16 +197,16 @@ _This section is planned._ Adding a person should take one step, and leave them 
 
 1. **A team channel comes with the first bot.** Its members are the owner and that bot, so there's always somewhere to invite people to. It looks like an ordinary chat until someone joins.
 2. **Invite by email or link,** from the conversation. The owner picks from plain choices, such as "can chat" or "can also edit the site", and the site maps them to WordPress roles.
-3. **Accepting does everything.** It creates or connects the person's account on the site, adds them to the channel and lets them talk to its bots.
+3. **Accepting does everything.** It creates or connects the person's account on the site, adds them to the channel and gives them access to the bots named in the invite. Channel membership and bot access stay two separate things on the site; the invite sets both.
 4. **They land in the conversation,** with its history, and the bot introduces itself and says what it can do for them.
 
 **Rules**
 
-- An invite covers one channel and its bots. It doesn't open the site's other members-only channels.
+- An invite names one channel and the bots the person may talk to, and the owner sees both before sending it. It doesn't open the site's other members-only channels, or any other bot.
 - The default choice is "can chat", which can't change the site.
 - Invite links expire, work once and can be cancelled.
 - Removing someone from the site ends their access to its channels and bots.
-- A teammate needs no AI account. The site pays for their turns; see [open decision 3](#open-decisions).
+- A teammate needs no AI account. The site pays for their turns; see [open decision 2](#open-decisions).
 
 **Today:** Agents API has channel members and access grants, but they are separate steps, and there is no invite that joins them up. WordPress Studio's invite link is a referral for new users, not a way to join a site. The mobile app ([#6731](https://github.com/Automattic/studio/pull/6731), draft) already chats with a site's bots on WordPress.com and self-hosted sites.
 
@@ -215,9 +215,9 @@ _This section is planned._ Adding a person should take one step, and leave them 
 Two separate questions apply to every turn:
 
 1. **Who can see and post in this channel?** Channel membership and visibility answer it.
-2. **Who can talk to this bot?** An access grant on the bot answers it.
+2. **Who can talk to this bot?** WordPress answers it, normally with an access grant on the bot. Site admins can talk to every bot.
 
-Today both must be true: adding a person to a channel doesn't let them use its bot. See [open decision 1](#open-decisions).
+**Joining a channel doesn't let someone talk to its bot.** They can read the channel, and they need access to the bot as well before it answers them. For every bot that would answer a message, including one that is mentioned, the site checks the access of the person who sent it.
 
 What a turn may do is the narrower of the bot's permissions and the speaker's:
 
@@ -312,21 +312,19 @@ The first step needs one change on WordPress.com: its site agent endpoint doesn'
 
 ## Open decisions
 
-1. **Does joining a channel let you talk to its bot?** Today it takes a separate grant.
-   _Recommendation:_ yes, at the lowest level, limited to that channel. People expect to use what they were invited to, and the speaker's own permissions still limit every turn. The cost is that inviting someone also lets them spend the bot's model budget.
-2. **Who can create a bot?** Creating a channel takes the ability to edit posts. A bot can hold tools and spend money.
+1. **Who can create a bot?** Creating a channel takes the ability to edit posts. A bot can hold tools and spend money.
    _Recommendation:_ site admins only. Anyone allowed to can bring their own bot, which answers only them.
-3. **Who pays for a turn?** The bot's owner, the site, or the person who asked.
+2. **Who pays for a turn?** The bot's owner, the site, or the person who asked.
    _Recommendation:_ the site pays for its bots, and a person pays for the bot they bring.
-4. **What does a bot do by default when several people are talking?**
+3. **What does a bot do by default when several people are talking?**
    _Recommendation:_ `always` in a one-to-one chat and for the bot a channel was created with, `mention` everywhere else.
-5. **How long does a turn wait for an offline bot?**
+4. **How long does a turn wait for an offline bot?**
    _Recommendation:_ 24 hours, then the conversation says it wasn't answered.
-6. **What happens to the built-in agent when a site gets its own bot?** It could be replaced, or stay alongside.
+5. **What happens to the built-in agent when a site gets its own bot?** It could be replaced, or stay alongside.
    _Recommendation:_ the site's own bot does everything in its conversations, building and design included. WordPress Studio's agent stays available in a separate chat. People have one bot to talk to and nothing to hand over, and nobody loses the site builder. Switching agents in a chat already works this way: it offers only the site's own bots ([#6971](https://github.com/Automattic/studio/pull/6971)).
-7. **Does every local site get a bot, or only the WordPress Studio bot?**
+6. **Does every local site get a bot, or only the WordPress Studio bot?**
    _Recommendation:_ start with the WordPress Studio bot everywhere. A site gets its own when someone creates one.
-8. **Does Studio's own site stay on the computer, or can it be hosted?**
+7. **Does Studio's own site stay on the computer, or can it be hosted?**
    _Recommendation:_ start on the computer. Offer hosting when people want the same bots on their phone and in the browser.
-9. **What is the top level in WordPress Studio?** Either each site holds its channels (site → channel → thread), or a business does, with its sites listed beside its bots and channels (organization → channel → thread).
+8. **What is the top level in WordPress Studio?** Either each site holds its channels (site → channel → thread), or a business does, with its sites listed beside its bots and channels (organization → channel → thread).
    _Recommendation:_ settle it with a design that is tried for both an owner with one site and an agency with many. The data works either way, because every bot has a home site. Someone with one site shouldn't have to set up or see an organization.

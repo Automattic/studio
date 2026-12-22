@@ -1,4 +1,5 @@
 import { wpcomAi, wpcomClient } from '@studio/providers/wpcom/browser';
+import { recordLiveTracksEvent } from '../tracks';
 import type { StudioAgentHost } from '@studio/agent/browser';
 
 function unavailable( what: string ): never {
@@ -52,7 +53,10 @@ export function createLiveAgentHost(
 			},
 			payloadsDirectory: '/',
 		},
-		tracks: { record: async () => undefined },
+		tracks: {
+			record: async ( event, props ) =>
+				recordLiveTracksEvent( ( await config() )?.user, event, props ),
+		},
 		imageGenerator: async () => {
 			const current = await config();
 			const { generateImages } = wpcomAi;

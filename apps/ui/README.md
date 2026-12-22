@@ -93,7 +93,7 @@ The theme lives in `@studio/ds/theme` (`packages/ds/theme/`):
 
 `tokens.css` defines every token the UI uses:
 
-- **Surfaces**, from lightest to darkest in light mode: `--surface-0`…`--surface-4`, named by role as `--background`, `--chrome` (sidebar, header band), `--chat`, `--composer`, `--popover` and `--muted` (cards, code, chips). `--hover` is the hover fill of the surface it sits on.
+- **Surfaces**, from lightest to darkest in light mode: `--surface-0`…`--surface-4`, named by role as `--background`, `--chrome` (sidebar, header band), `--chat`, `--popover` and `--muted` (cards, code, chips). `--hover` is the hover fill of the surface it sits on.
 - **Text and lines**: `--foreground`, `--muted-foreground`, `--border`, `--input`, `--ring`.
 - **Actions and status**: `--primary`, `--secondary`, `--accent` (and `--accent-text`, `--accent-foreground`), `--destructive`, `--success`, `--warning`, plus `--status-*` for the vivid status dots.
 - **Type**: `--font-sans`, `--font-mono`, `--text-2xs`…`--text-2xl` (with `--text-*--line-height` where a size has its own line height), `--leading-*` and `--font-weight-*`.

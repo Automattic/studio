@@ -23,7 +23,10 @@ export type ComposerNotice = {
 	// A dialog the action opens, kept mounted with the notice.
 	dialog?: ReactNode;
 } & (
-	| { action?: { label: string; onClick: () => void; ariaLabel?: string }; onDismiss?: never }
+	| {
+			action?: { label: string; onClick: () => void; ariaLabel?: string; loading?: boolean };
+			onDismiss?: never;
+	  }
 	| { onDismiss: () => void; action?: never }
 );
 
@@ -78,6 +81,8 @@ function NoticeTabRow( {
 					shape="round"
 					variant={ blocking ? 'destructive' : 'outline' }
 					aria-label={ action.ariaLabel }
+					loading={ action.loading }
+					loadingMode="replace"
 					onClick={ action.onClick }
 				>
 					{ action.label }
@@ -87,7 +92,7 @@ function NoticeTabRow( {
 					shape="round"
 					variant="muted-ghost"
 					label={ creditIndicator !== undefined ? __( 'Dismiss credit notice' ) : __( 'Close' ) }
-					tooltipLabel={ __( 'Close' ) }
+					tooltipLabel={ creditIndicator !== undefined ? __( 'Dismiss' ) : undefined }
 					icon={ <XIcon /> }
 					onClick={ onDismiss }
 				/>

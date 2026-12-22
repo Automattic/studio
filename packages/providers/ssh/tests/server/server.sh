@@ -13,6 +13,8 @@
 #   zsh          zsh login shell
 #   gateway      rewrites commands as WP Engine's gateway does: splits them as a shell would, dropping
 #                quotes and backslashes, and runs the words joined by spaces
+#   one-session  runs one session per connection, as 20i's gateway does: a second one on a shared
+#                connection fails
 #   no-tools     no mysql, mysqldump, tar or gzip for `deploy`, so Studio uses its PHP fallbacks
 #   linked-core  WordPress in __wp__, which the site's wp-load.php links to, as on WordPress.com
 set -eu
@@ -72,6 +74,22 @@ start)
 		EOF
 		chmod +x /usr/local/bin/gateway
 		printf '\nMatch User deploy\n\tForceCommand /usr/local/bin/gateway\n' >> /etc/ssh/sshd_config
+		;;
+	# The sessions of one connection share its sshd process, their parent, and its address.
+	one-session)
+		install -d -m 1777 /tmp/sessions
+		cat > /usr/local/bin/one-session <<-'EOF'
+			#!/bin/sh
+			connection=$(printf '%s %s' "$PPID" "$SSH_CONNECTION" | cksum | cut -d ' ' -f 1)
+			if ! mkdir "/tmp/sessions/$connection" 2> /dev/null; then
+				echo 'SSH onward connection unavailable; session closed.' >&2
+				exit 255
+			fi
+			[ -n "${SSH_ORIGINAL_COMMAND:-}" ] || exec "$SHELL" -l
+			exec "$SHELL" -c "$SSH_ORIGINAL_COMMAND"
+		EOF
+		chmod +x /usr/local/bin/one-session
+		printf '\nMatch User deploy\n\tForceCommand /usr/local/bin/one-session\n' >> /etc/ssh/sshd_config
 		;;
 	# Out of the PATH sshd gives `deploy`, and still in root's, which the CLI may run as.
 	no-tools) for tool in mysql mysqldump mariadb mariadb-dump tar gzip; do

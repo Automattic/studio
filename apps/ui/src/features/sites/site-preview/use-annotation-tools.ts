@@ -27,6 +27,7 @@ import {
 } from '@/features/annotations';
 import { isDialogOpen, isTextEntry } from '@/lib/keyboard';
 import { captureDesignSelection } from '../design-system-view/capture';
+import { captureFrameSelection } from './preview-surface/frame-capture';
 import { getWebviewContentsId, type WebviewTag } from './preview-surface/webview';
 import { toSurfaceAnchor, type usePreviewAnnotations } from './use-preview-annotations';
 import type { ComposerImageAttachment } from '@studio/agent/protocol/composer-attachments';
@@ -155,8 +156,10 @@ export function useAnnotationTools( {
 			try {
 				const image =
 					surface instanceof HTMLIFrameElement
-						? await captureDesignSelection( surface, selection )
-						: await connector.captureAnnotationRegion( {
+						? surface.dataset.annotationSurface === 'frame'
+							? await captureFrameSelection( surface, selection )
+							: await captureDesignSelection( surface, selection )
+						: await connector.captureAnnotationRegion!( {
 								guestId: getWebviewContentsId( surface as WebviewTag ),
 								selection,
 						  } );

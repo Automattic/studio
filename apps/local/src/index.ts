@@ -6,6 +6,7 @@ import {
 	loadHydratedAiSession,
 	readChatQueues,
 	searchSessionMessages,
+	setSessionSiteAgent,
 	setSessionSiteAgentModel,
 	updateHydratedAiSessionMetadata,
 	writeChatQueue,
@@ -24,6 +25,7 @@ import {
 	writeGlobalInstructions,
 } from '@studio/agent/node/global-instructions';
 import { resolveLocalMediaFile } from '@studio/agent/node/local-media';
+import { APP_CLIENT } from '@studio/agent/core/clients';
 import { createAgentRunManager } from '@studio/agent/node/run-manager';
 import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
@@ -45,10 +47,7 @@ import {
 	createSiteSkill,
 	getSiteAgentFiles,
 	getSiteSkillDetails,
-	getSkillsStatusForAllSites,
-	installSkillToAllSites,
 	removeSiteAgentFile,
-	removeSkillFromAllSites,
 	setSiteAgentFileEnabled,
 	updateSiteSkill,
 	type SiteAgentFileKind,
@@ -77,6 +76,7 @@ import {
 	getAuthFailureReason,
 	getAuthTracksProps,
 } from '@studio/common/lib/auth-tracks';
+import { getBrowserTracksProps } from '@studio/common/lib/browser-tracks';
 import {
 	cliAuthEventSchema,
 	cliSiteEventSchema,
@@ -84,6 +84,7 @@ import {
 	cliSyncEventSchema,
 	siteListItemSchema,
 } from '@studio/common/lib/cli-events';
+import { undoSessionImage } from '@studio/common/sites/gallery-edit';
 import { CliCommandError, createCliRunner, runCliCommand } from '@studio/common/lib/cli-process';
 import {
 	connectAgentApp,
@@ -177,7 +178,7 @@ import {
 	writeUserPreferences,
 } from '@studio/common/lib/user-settings/user-preferences';
 import { prefetchBlueprintPackages } from '@studio/common/sites/blueprint-prefetch';
-import { connectLiveSite } from '@studio/common/sites/live-connection';
+import { connectLiveSite, signInLivePreview } from '@studio/common/sites/live-connection';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { buildSiteCreateArgs, type SiteCreateOptions } from '@studio/common/sites/create';
 import { buildSiteSetArgs, getSiteEditOptions } from '@studio/common/sites/edit';
@@ -229,7 +230,6 @@ import {
 	deletePreviewSite,
 	fetchSnapshots,
 	getPreviewStatus,
-	publishPreviewSite,
 	renamePreviewSite,
 } from '@studio/common/sites/snapshots';
 import { createSyncRunner } from '@studio/common/sites/sync';
@@ -508,6 +508,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		cliBinary,
 		nodeBinary,
 		surface: 'cliui',
+		client: APP_CLIENT,
 		// Agent-run events on `agent`.
 		emit: ( output ) => sseSend( { channel: output.kind, payload: output.event } ),
 	} );
@@ -586,6 +587,15 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		if ( req.method === 'OPTIONS' ) {
 			res.sendStatus( 204 );
 			return;
+		}
+		next();
+	} );
+
+	// For the Tracks events recorded here and by the CLI processes forked from here, which inherit it.
+	app.use( ( req: Request, _res: Response, next ) => {
+		const userAgent = req.headers[ 'user-agent' ];
+		if ( getBrowserTracksProps( userAgent ) ) {
+			process.env.STUDIO_BROWSER_USER_AGENT = userAgent;
 		}
 		next();
 	} );
@@ -1636,6 +1646,24 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
+	// Signs the preview in to a live site, for the app at `origin`, which frames it.
+	api.post(
+		'/live-sites/sign-in-preview',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const { remoteSite, origin }: { remoteSite?: unknown; origin?: unknown } = req.body ?? {};
+			if ( typeof remoteSite !== 'string' || ! remoteSite.includes( ':' ) ) {
+				res.status( 400 ).json( { error: 'A remote site is required' } );
+				return;
+			}
+			if ( typeof origin !== 'string' ) {
+				res.status( 400 ).json( { error: 'An origin is required' } );
+				return;
+			}
+			const url = await signInLivePreview( execute, remoteSite, origin );
+			res.json( { url } );
+		} )
+	);
+
 	// Starts downloading the plugins and themes a Blueprint installs; answers before they are in.
 	api.post( '/blueprints/prefetch', ( req: Request, res: Response ) => {
 		const blueprint: unknown = req.body?.blueprint;
@@ -2334,7 +2362,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				return;
 			}
 			// A hostname means "refresh this existing preview"; otherwise create one.
-			res.json( await publishPreviewSite( execute, site.path, hostname, name, liveSite ) );
+			res.json( await syncRunner.preview( req.params.id, site.path, hostname, name, liveSite ) );
 		} )
 	);
 
@@ -2415,9 +2443,9 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post( '/sites/:id/remote-sites/:provider/:remoteSiteId/push', syncRoute( 'push' ) );
 	api.post( '/sites/:id/remote-sites/:provider/:remoteSiteId/pull', syncRoute( 'pull' ) );
 
-	// Stop an in-flight push or pull. No-op when nothing is running for the site,
+	// Stop an in-flight push, pull or preview. No-op when nothing is running for the site,
 	// and the operation itself refuses to stop once it has moved past its point
-	// of no return (see `canCancelPush` / `canCancelPull`).
+	// of no return (see `canCancelPush` / `canCancelPull` / `canCancelPreview`).
 	api.post(
 		'/sites/:id/sync/cancel',
 		asyncHandler( async ( req: Request, res: Response ) => {
@@ -2502,6 +2530,17 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		'/sessions',
 		asyncHandler( async ( _req: Request, res: Response ) => {
 			res.json( await listHydratedAiSessions( sessionsRoot ) );
+		} )
+	);
+
+	api.post(
+		'/sessions/:id/undo-image',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			if ( runManager.listActiveAgentRuns().some( ( run ) => run.sessionId === req.params.id ) ) {
+				res.json( false );
+				return;
+			}
+			res.json( await undoSessionImage( execute, req.params.id, req.body.id ) );
 		} )
 	);
 
@@ -2635,6 +2674,23 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	api.post(
+		'/sessions/:id/site-agent',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const { agentId, model } = req.body as { agentId?: unknown; model?: unknown };
+			if (
+				typeof agentId !== 'string' ||
+				! agentId ||
+				( model !== undefined && typeof model !== 'string' )
+			) {
+				res.status( 400 ).json( { error: 'An agent ID is required' } );
+				return;
+			}
+			await setSessionSiteAgent( sessionsRoot, req.params.id, { agentId, model } );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.post(
 		'/sessions/:id/site-agent-model',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			const { model } = req.body as { model?: unknown };
@@ -2748,26 +2804,10 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	// --- Skills ---------------------------------------------------------------
-	api.get(
-		'/skills',
-		asyncHandler( async ( _req: Request, res: Response ) => {
-			res.json( await getSkillsStatusForAllSites() );
-		} )
-	);
-
+	// --- A site's skills and instruction files ---------------------------------
 	// Bundled next to the CLI entry, as the desktop app finds them.
 	const bundledSkillsPath = path.join( path.dirname( cliBinary ), 'wp-files', 'skills' );
 
-	api.post(
-		'/skills/:id',
-		asyncHandler( async ( req: Request, res: Response ) => {
-			await installSkillToAllSites( bundledSkillsPath, req.params.id );
-			res.sendStatus( 204 );
-		} )
-	);
-
-	// --- A site's skills and instruction files ---------------------------------
 	const readAgentFileRequest = async ( req: Request, res: Response ) => {
 		const kind = req.params.kind;
 		const sitePath = await readSitePath( req.params.id );
@@ -2916,14 +2956,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	api.delete(
-		'/skills/:id',
-		asyncHandler( async ( req: Request, res: Response ) => {
-			await removeSkillFromAllSites( req.params.id );
-			res.sendStatus( 204 );
-		} )
-	);
-
 	// --- The user's skills for all sites ---------------------------------------
 	api.get(
 		'/global-skills',
@@ -3034,9 +3066,16 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	} );
 
 	api.post( '/runs/:runId/answer', ( req: Request, res: Response ) => {
-		const { answers } = req.body as { answers?: Record< string, string > };
-		runManager.answerAgentRun( req.params.runId, answers ?? {} );
-		res.sendStatus( 204 );
+		const { answers, questionRequestId } = req.body as {
+			answers?: Record< string, string >;
+			questionRequestId?: string;
+		};
+		try {
+			runManager.answerAgentRun( req.params.runId, answers ?? {}, questionRequestId );
+			res.sendStatus( 204 );
+		} catch ( error ) {
+			res.status( 409 ).json( { error: ( error as Error ).message } );
+		}
 	} );
 
 	app.use( '/api', api );

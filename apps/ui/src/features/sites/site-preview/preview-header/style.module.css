@@ -46,7 +46,7 @@
 .navigation {
 	display: flex;
 	align-items: center;
-	gap: var( --band-gap );
+	gap: var( --sidebar-action-gap );
 }
 
 .previewActions[hidden] {

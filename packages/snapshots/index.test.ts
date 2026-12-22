@@ -169,6 +169,30 @@ describe( 'snapshot store', () => {
 		}
 	);
 
+	it( 'keeps every older snapshot restoring exactly after the latest is deleted and a save takes its place', async () => {
+		const saved = new Map< string, ReturnType< typeof state > >();
+		const keep = async ( label: string ) => saved.set( ( await save( label ) ).id, state() );
+		await keep( 'First' );
+		write( 'index.php', '<?php // second' );
+		await keep( 'Second' );
+		write( 'index.php', '<?php // third' );
+		write( 'theme/style.css', 'body { color: red; }' );
+		write( 'uploads/photo.jpg', randomBytes( 1000 ) );
+		store.delete( [ ( await save( 'Third' ) ).id ] );
+
+		// The first two snapshots' style.css, whose version the deleted snapshot ended.
+		write( 'theme/style.css', 'body { color: black; }\n'.repeat( 200 ) );
+		write( 'index.php', '<?php // fourth' );
+		await keep( 'Fourth' );
+		write( 'uploads/photo.jpg', randomBytes( 1000 ) );
+		await keep( 'Fifth' );
+
+		for ( const [ id, expected ] of saved ) {
+			await restore( id );
+			expect( state() ).toEqual( expected );
+		}
+	} );
+
 	it( 'deletes every snapshot and its data', async () => {
 		write( 'uploads/photo.jpg', randomBytes( MB ) );
 		await save( 'First' );
@@ -266,5 +290,50 @@ describe( 'snapshot store', () => {
 		delete source.stable;
 		await restore( snapshot.id );
 		expect( fs.readFileSync( at( 'data/live.db' ), 'utf8' ) ).toBe( 'committed' );
+	} );
+
+	it( 'leaves out a file deleted after the folder was listed, as SQLite deletes its write-ahead log', async () => {
+		write( 'data/live.db-wal', 'pages' );
+		const openSync = fs.openSync;
+		vi.spyOn( fs, 'openSync' ).mockImplementation( ( (
+			...args: Parameters< typeof fs.openSync >
+		) => {
+			if ( String( args[ 0 ] ) === at( 'data/live.db-wal' ) ) {
+				fs.rmSync( at( 'data/live.db-wal' ) );
+			}
+			return openSync( ...args );
+		} ) as typeof fs.openSync );
+		source.stable = () => () => {};
+
+		const { snapshot } = await store.save( source, { metadata: { label: 'First' } } );
+
+		vi.mocked( fs.openSync ).mockRestore();
+		write( 'data/live.db-wal', 'later' );
+		delete source.stable;
+		await restore( snapshot.id );
+		expect( fs.existsSync( at( 'data/live.db-wal' ) ) ).toBe( false );
+		expect( fs.existsSync( at( 'index.php' ) ) ).toBe( true );
+	} );
+
+	it( 'leaves out a path deleted between reading its folder and looking at it', async () => {
+		write( 'cache/entry', 'stale' );
+		const lstatSync = fs.lstatSync;
+		let removed = false;
+		vi.spyOn( fs, 'lstatSync' ).mockImplementation( ( (
+			...args: Parameters< typeof fs.lstatSync >
+		) => {
+			if ( ! removed && String( args[ 0 ] ) === at( 'cache' ) ) {
+				removed = true;
+				fs.rmSync( at( 'cache' ), { recursive: true } );
+			}
+			return lstatSync( ...args );
+		} ) as typeof fs.lstatSync );
+
+		const { snapshot } = await store.save( source, { metadata: { label: 'First' } } );
+
+		vi.mocked( fs.lstatSync ).mockRestore();
+		write( 'cache/entry', 'later' );
+		await restore( snapshot.id );
+		expect( fs.existsSync( at( 'cache' ) ) ).toBe( false );
 	} );
 } );

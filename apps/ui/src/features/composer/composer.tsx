@@ -1,7 +1,6 @@
 import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
 import { findReplyImage, type ReplyImage } from '@/data/image-reply';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
-import { resolveSkillFromPrompt } from '@studio/agent/protocol/slash-commands';
 import { type ThinkingSetting } from '@studio/agent/protocol/thinking';
 import {
 	AttachmentChip,
@@ -104,7 +103,6 @@ export function ComposerSkeleton() {
 interface ComposerProps {
 	contextImage?: ReplyImage;
 	busy: boolean;
-	sendWhileWaitingForAnswer?: boolean;
 	startingChat?: boolean;
 
 	steeringAvailable?: boolean;
@@ -120,7 +118,6 @@ interface ComposerProps {
 			visualAnnotations?: StudioVisualAnnotationSummary[];
 		}
 	) => Promise< void >;
-	onAnswer?: ( answer: string ) => void;
 	onOpenReply?: ( reply: ReplyReference ) => void;
 	onInterrupt: () => Promise< void >;
 	sessionId?: string;
@@ -149,6 +146,8 @@ interface ComposerProps {
 	environment?: 'local' | 'live';
 	siteAgents?: SiteAgent[];
 	siteAgent?: SiteAgentSelection;
+	// Whether Studio's own agent is one of the choices.
+	offerStudioAgent?: boolean;
 	onAgentChange?: ( selection: SiteAgentSelection | null ) => void;
 	// Switches the site agent's model in a chat that already started, where the agent is fixed.
 	onSiteModelChange?: ( model: string ) => void;
@@ -181,14 +180,12 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	{
 		busy,
 		contextImage,
-		sendWhileWaitingForAnswer = false,
 		startingChat = false,
 		steeringAvailable = false,
 		followUpBehavior = 'queue',
 		isInterrupting = false,
 		model,
 		onSend,
-		onAnswer,
 		onOpenReply,
 		onInterrupt,
 		sessionId,
@@ -210,6 +207,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		siteActionDisabled = false,
 		environment = 'local',
 		siteAgents,
+		offerStudioAgent = true,
 		siteAgent,
 		onAgentChange,
 		onSiteModelChange,
@@ -277,6 +275,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	} );
 	const selectedAgent = siteAgents?.find( ( agent ) => agent.id === siteAgent?.agentId );
 	const siteModels = selectedAgent?.models;
+	const hasOtherAgent =
+		offerStudioAgent || siteAgents?.some( ( agent ) => agent.id !== siteAgent?.agentId );
 	const showAgentPicker = ! isField && ! draftEdit.editing && !! siteAgents?.length;
 	const showModelPicker =
 		! draftEdit.editing && ( siteAgent ? !! siteModels?.length : providers.length > 0 );
@@ -438,7 +438,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		! attachments.some( ( item ) => item.kind === 'image' && item.dataBase64 === image.dataBase64 )
 			? image
 			: undefined;
-	const imageEntryId = capabilities.messageReplies && sessionId && image?.entryId;
+	const imageEntryId = sessionId && image?.entryId;
 	const hasAttachments = attachments.length > 0;
 	const isAttachingFile = pendingAttachments.length > 0;
 	// The account's models say whether one picked from a catalog reads images.
@@ -446,18 +446,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const supportsImages = ! siteAgent
 		? modelSupportsImages( aiSettings, sessionProvider, model )
 		: undefined;
-	const answerQuestion =
-		! draftEdit.editing &&
-		onAnswer &&
-		! reply &&
-		! reference &&
-		! hasAttachments &&
-		! resolveSkillFromPrompt( value )
-			? onAnswer
-			: undefined;
 	const imageNotice: ComposerNotice | undefined =
 		supportsImages === false &&
-		! ( answerQuestion && value.trim() ) &&
 		( reference ||
 			attachments.some( ( item ) => item.kind === 'image' ) ||
 			stagedNotes.some( ( note ) => note.images.length ) )
@@ -577,8 +567,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		hasAttachments ||
 		!! draftEdit.hasAnnotationComments ||
 		( ! draftEdit.editing && stagedNotes.length > 0 );
-	const canSteerDraft =
-		busy && steeringAvailable && ! isField && ! draftEdit.editing && ! answerQuestion;
+	const canSteerDraft = busy && steeringAvailable && ! isField && ! draftEdit.editing;
 
 	const send = useCallback(
 		async ( delivery?: 'steer' ) => {
@@ -598,11 +587,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			}
 			if ( sendBlocked ) {
 				showSubmitError();
-				return;
-			}
-			if ( answerQuestion && trimmed ) {
-				setValue( '' );
-				answerQuestion( trimmed );
 				return;
 			}
 			let submission;
@@ -689,7 +673,6 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 			sessionId,
 			sendBlocked,
 			showSubmitError,
-			answerQuestion,
 			onSend,
 			canSteerDraft,
 			reply,
@@ -735,21 +718,17 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		const steer = canSteerDraft && steerFirst !== matchesShortcutModifiers( event );
 		void send( steer ? 'steer' : undefined );
 	};
-	const queueMessage =
-		busy && ! steerFirst && ! sendWhileWaitingForAnswer && ! ( answerQuestion && value.trim() );
-	const placeholder = answerQuestion
-		? __( 'Your answer' )
-		: placeholderOverride ??
-		  /* translators: %s: the product name. */
-		  sprintf( __( 'Work with %s' ), 'WordPress Studio' );
+	const queueMessage = busy && ! steerFirst;
+	const placeholder =
+		placeholderOverride ??
+		/* translators: %s: the product name. */
+		sprintf( __( 'Work with %s' ), 'WordPress Studio' );
 	const sendLabel = steerFirst
 		? __( 'Steer message' )
 		: queueMessage
 		? __( 'Queue message' )
 		: resumeQueueAction
 		? __( 'Add to queue' )
-		: answerQuestion
-		? __( 'Send answer' )
 		: __( 'Send message' );
 	const addButton = <IconButton label={ __( 'Add' ) } icon={ <PlusIcon /> } />;
 	const trayOpen =
@@ -882,11 +861,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 										? 'Meta+Enter'
 										: 'Control+Enter'
 									: undefined,
-								'aria-label':
-									ariaLabel ??
-									( answerQuestion
-										? __( 'Answer WordPress Studio' )
-										: __( 'Message WordPress Studio' ) ),
+								'aria-label': ariaLabel ?? __( 'Message WordPress Studio' ),
 								'aria-autocomplete': 'list',
 								'aria-haspopup': 'listbox',
 								'aria-expanded': sheet.open,
@@ -983,11 +958,15 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								label={ __( 'Agent' ) }
 								menuLabel={ __( 'Choose an agent' ) }
 								options={ [
-									{
-										id: '',
-										name: __( 'Studio' ),
-										icon: <StudioIcon className={ styles.agentIcon } />,
-									},
+									...( offerStudioAgent
+										? [
+												{
+													id: '',
+													name: __( 'Studio' ),
+													icon: <StudioIcon className={ styles.agentIcon } />,
+												},
+										  ]
+										: [] ),
 									...( siteAgents ?? [] ).map( ( { id, name, icon } ) => ( {
 										id: `site:${ id }`,
 										name,
@@ -996,7 +975,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								] }
 								value={ siteAgent ? `site:${ siteAgent.agentId }` : '' }
 								onChange={ ( id ) => onAgentChange?.( id ? { agentId: id.slice( 5 ) } : null ) }
-								disabled={ busy || sending || ! onAgentChange }
+								disabled={ busy || sending || ! onAgentChange || ! hasOtherAgent }
 								anchor={ rootNode }
 								open={ agentOpen }
 								onOpenChange={ changePickerOpen( setAgentOpen ) }

@@ -151,9 +151,6 @@ export const TEST_USER: AuthUser = { id: 1, email: 'test@example.test', displayN
 const defaultPreferences = (): UserPreferences => ( {
 	pinnedModels: [],
 	sidebarSections: [],
-	sidebarLiveSections: [],
-	sidebarLiveGroupOrder: [],
-	sidebarLiveSiteOrder: [],
 	sidebarGroupOrder: [],
 	editor: 'vscode',
 	browser: null,
@@ -454,6 +451,7 @@ export function createInMemoryConnector(
 				...( queue.messages.length ? [ { sessionId, ...queue } ] : [] ),
 			];
 		},
+		undoGalleryEdit: async () => false,
 		branchSession: async ( sessionId, entryId ) => {
 			const source = state.sessions.find( ( s ) => s.summary.id === sessionId );
 			const boundary = source && getCompletedTurnBoundary( source.entries, entryId );
@@ -491,6 +489,20 @@ export function createInMemoryConnector(
 		},
 		getActiveAgentRuns: async () => [ ...activeRuns.values() ],
 		setSessionModel: async () => {},
+		setSessionSiteAgent: async ( id, selection ) => {
+			const session = findSession( id );
+			session.entries = [
+				...session.entries,
+				{
+					type: 'custom',
+					id: `agent-${ nextId++ }`,
+					parentId: session.entries.at( -1 )?.id ?? null,
+					timestamp: new Date().toISOString(),
+					customType: 'studio.site_agent',
+					data: { ...selection, siteId: session.summary.ownerSiteId },
+				},
+			];
+		},
 		setSessionSiteAgentModel: async () => {},
 		setSessionProvider: async () => {},
 		setSessionThinking: async () => {},
@@ -515,7 +527,6 @@ export function createInMemoryConnector(
 		} ),
 		setUserPreferences: async ( {
 			sidebarSectionChange,
-			sidebarLiveSectionChange,
 			sidebarPinToAdd,
 			sidebarSiteNameChange,
 			pinnedModelChange,
@@ -557,19 +568,6 @@ export function createInMemoryConnector(
 				preferences.sidebarPins = [
 					...new Set( [ ...( state.preferences.sidebarPins ?? [] ), sidebarPinToAdd ] ),
 				];
-			if ( sidebarLiveSectionChange ) {
-				const result = applySidebarSectionChange(
-					preferences.sidebarLiveSections ?? [],
-					preferences.sidebarPins ?? [],
-					sidebarLiveSectionChange
-				);
-				state.preferences = {
-					...preferences,
-					sidebarLiveSections: result.sidebarSections,
-					sidebarPins: result.sidebarPins,
-				};
-				return;
-			}
 			const sections = preferences.sidebarSections ?? [];
 			const pins = preferences.sidebarPins ?? [];
 			if ( sidebarSectionChange?.type === 'reorderSite' ) {
@@ -740,22 +738,16 @@ export function createInMemoryConnector(
 		...overrides,
 		capabilities: {
 			nativeFolderPicker: true,
-			sessionConfirmations: true,
 			chatMentions: true,
-			annotatePreview: true,
 			studioLogs: true,
 			loopbackSignIn: true,
 			localMachine: true,
 			interactiveTour: true,
 			sidebarSiteReorder: true,
 			sidebarSiteInsert: true,
-			sidebarSectionSort: true,
-			sidebarSiteOrder: true,
 			siteActivation: true,
 			globalSkills: true,
-			skillEditing: true,
 			checkpoints: true,
-			remoteChats: true,
 			staticSiteImport: true,
 			...overrides.capabilities,
 		},

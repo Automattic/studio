@@ -10,6 +10,7 @@ import type {
 	ChatQueue,
 	LoadedAiSession,
 	RemoteSessionSite,
+	SiteAgentSelection,
 } from '@studio/agent/protocol/sessions/types';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
@@ -44,17 +45,14 @@ import type { OnboardingHints } from '@studio/common/lib/user-settings/user-pref
 import type {
 	PreviewToolbarAction,
 	SidebarPinnedSort,
-	LiveSiteSort,
 	SidebarSiteSort,
 	SidebarChatSort,
-	SidebarMode,
 	ColorScheme,
 	QuitSitesBehavior,
 } from '@studio/common/lib/user-settings/preferences';
 import type {
 	SidebarSection,
 	SidebarSectionChange,
-	SidebarSectionEdit,
 	SidebarSiteNameChange,
 } from '@studio/common/lib/user-settings/sidebar-sections';
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
@@ -193,23 +191,13 @@ export interface AuthUser {
 interface ConnectorCapabilities {
 	guest?: boolean;
 	siteActivation?: boolean;
-	messageReplies?: boolean;
 	chatMentions?: boolean;
-	sessionConfirmations?: boolean;
 	/** A site reorder saves its position and the Manual sort setting together. */
 	sidebarSiteReorder?: boolean;
 	sidebarSiteInsert?: boolean;
-	sidebarSectionSort?: boolean;
-	sidebarSiteOrder?: boolean;
 	// A native OS folder picker is available (`selectSiteFolder`). When false,
 	// the UI offers an editable path field instead.
 	nativeFolderPicker: boolean;
-	// The preview can host the annotation inspector (script injection + a bridge
-	// into the previewed page). Only the desktop's <webview> supports this; in a
-	// browser the preview is a cross-origin <iframe> that can't be injected, so
-	// the Annotate control is hidden (except on the design system page, which
-	// Studio renders itself).
-	annotatePreview: boolean;
 	// The host keeps a Studio log file the user can open (`openStudioLogs`).
 	// Only the desktop app does — the CLI writes site server output to
 	// `~/.studio/daemon/logs` and everything else to the terminal that started
@@ -218,7 +206,6 @@ interface ConnectorCapabilities {
 	// A sign-in on a provider's site runs in the host: a `loopback` one comes back to a local port,
 	// which the page can't listen on, and a `device` one waits on endpoints the page can't reach.
 	loopbackSignIn: boolean;
-	providerConnectCancellation?: boolean;
 	// The host runs on the user's computer: its sites are there, so they open in its apps (folder,
 	// editor, terminal) and use what needs it (custom domains, Xdebug), and so are its accounts with
 	// AI providers and hosts. A host without one works on the sites of the user's account only.
@@ -227,13 +214,8 @@ interface ConnectorCapabilities {
 	interactiveTour?: boolean;
 	// The host keeps the user's skills for all sites (`getGlobalSkills`).
 	globalSkills: boolean;
-	// The host makes and changes the user's skills (`createSkill`, `getSkill`, `updateSkill`).
-	skillEditing: boolean;
 	// The host saves, lists and restores sites' checkpoints.
 	checkpoints?: boolean;
-	// The host makes chats that work on a remote site (`createSession`'s `remoteSite`), which
-	// live mode needs.
-	remoteChats: boolean;
 	// The host creates a site from a static HTML folder or website URL (`createSite`'s
 	// `staticImportSource`).
 	staticSiteImport?: boolean;
@@ -266,7 +248,7 @@ export interface Connector {
 		analytics?: AuthAnalytics
 	): Promise< void >;
 	logout(): Promise< void >;
-	onAuthStateChanged?( listener: () => void ): () => void;
+	onAuthStateChanged( listener: () => void ): () => void;
 
 	// Onboarding — whether the user has been through (or skipped) the
 	// first-run welcome screen.
@@ -291,7 +273,7 @@ export interface Connector {
 	removeLiveSite?( siteId: string ): Promise< void >;
 	// Signs the preview in to a live site as its administrator, where the host frames the site:
 	// resolves the address to load in a frame once, or null when the site can't be signed in to.
-	signInLivePreview?( siteId: string ): Promise< string | null >;
+	signInLivePreview( siteId: string ): Promise< string | null >;
 	// Deletes a site from Studio. When `deleteFiles` is true the site folder is
 	// also removed from disk; otherwise the files stay and only the Studio entry
 	// is dropped. `warnings` names what the delete left behind, such as files it
@@ -333,8 +315,9 @@ export interface Connector {
 	// The last page of the site captured in a preview, shown while it's stopped.
 	// Null when the site has not been captured yet.
 	getSiteThumbnail( siteId: string ): Promise< string | null >;
-	// Captures the selected area of the visible preview: the Desktop's webview, named by `guestId`.
-	captureAnnotationRegion( request: {
+	// Captures the selected area of the Desktop's preview webview, named by `guestId`. A browser's
+	// preview frame captures it in the page instead.
+	captureAnnotationRegion?( request: {
 		selection: InspectorSelection;
 		guestId: number;
 	} ): Promise< StudioChatImage >;
@@ -521,9 +504,9 @@ export interface Connector {
 	): Promise< void >;
 	// Every push, pull and preview, whoever started it, as published by the CLI.
 	onSyncActivity( listener: ( event: SyncEvent ) => void ): () => void;
-	// Stops an in-flight push or pull, rejecting the operation with a cancelled
+	// Stops an in-flight push, pull or preview, rejecting the operation with a cancelled
 	// error. A no-op once the operation is past the point where stopping is safe
-	// (`canCancelPush` / `canCancelPull`), and when nothing is running.
+	// (`canCancelPush` / `canCancelPull` / `canCancelPreview`), and when nothing is running.
 	cancelSync( siteId: string, remoteSiteId: string | number ): Promise< void >;
 	// For a selective pull: the remote site's latest backup, or `null` when it has none, and
 	// the raw entries of one of its folders, which the UI validates and maps to tree nodes.
@@ -578,6 +561,7 @@ export interface Connector {
 	// is omitted, the session is a user chat with no owner site, unless it works on
 	// `remoteSite` directly.
 	createSession( siteId?: string, remoteSite?: RemoteSessionSite ): Promise< AiSessionSummary >;
+	undoGalleryEdit?( sessionId: string, id: string ): Promise< boolean >;
 	branchSession?( sessionId: string, entryId: string ): Promise< AiSessionSummary >;
 	// Absent where the backend can't keep queues: they then live only in memory.
 	getChatQueues?(): Promise< ChatQueue[] >;
@@ -603,8 +587,10 @@ export interface Connector {
 	// on the next turn; the change survives reloads because it's written to the
 	// session JSONL.
 	setSessionModel( sessionId: string, model: AiModelId ): Promise< void >;
+	// Switch who answers the next turn, without changing the chat context.
+	setSessionSiteAgent( sessionId: string, selection: SiteAgentSelection ): Promise< void >;
 	// Switch the model of the chat's site agent from its next turn.
-	setSessionSiteAgentModel?( sessionId: string, model: string ): Promise< void >;
+	setSessionSiteAgentModel( sessionId: string, model: string ): Promise< void >;
 	// Pin the session to an AI provider, with the model it should use there.
 	// Same mechanism as setSessionModel: an entry in the session JSONL the CLI
 	// honors on resume.
@@ -620,13 +606,17 @@ export interface Connector {
 		model: AiModelId,
 		thinking: ThinkingSetting
 	): Promise< void >;
-	steerAgentRun?(
+	steerAgentRun(
 		runId: string,
 		id: string,
 		payload: import('@studio/agent/protocol/chat-images').StudioAiSessionInputPayload
 	): Promise< boolean >;
 	interruptAgentRun( runId: string ): Promise< void >;
-	answerAgentQuestion( runId: string, answers: Record< string, string > ): Promise< void >;
+	answerAgentQuestion(
+		runId: string,
+		answers: Record< string, string >,
+		questionRequestId?: string
+	): Promise< void >;
 	onAgentEvent( listener: ( event: AgentRunEvent ) => void ): () => void;
 	// Fires when a dropped event stream reconnects, so listeners can re-read what they missed.
 	onConnectionRestored?( listener: () => void ): () => void;
@@ -739,8 +729,8 @@ export interface Connector {
 
 	// Opens a live site's connection (`remoteSite` as `<provider>:<id>`) when its chat opens or
 	// regains focus, so the next turn starts without signing in. Resolves with whether the site can
-	// be reached that way. A host without it connects when the turn starts.
-	connectLiveSite?( remoteSite: string ): Promise< boolean >;
+	// be reached that way.
+	connectLiveSite( remoteSite: string ): Promise< boolean >;
 
 	// Analytics — record a Tracks event. The desktop wrapper attaches the surface
 	// params (channel/ui_version); see `docs/design-docs/analytics-tracks.md`.
@@ -964,17 +954,11 @@ export interface UserPreferences {
 	// The sidebar's Pinned group, in order, as site and chat keys.
 	sidebarPins?: string[];
 	sidebarSections?: SidebarSection[];
-	sidebarLiveSections?: SidebarSection[];
-	sidebarLiveGroupOrder?: string[];
-	sidebarLiveSiteSort?: LiveSiteSort;
-	sidebarLiveSiteOrder?: string[];
 	sidebarGroupOrder?: string[];
 	sidebarPinnedSort?: SidebarPinnedSort;
 	sidebarSiteOrder?: string[];
 	sidebarSiteSort?: SidebarSiteSort;
 	sidebarChatSort?: SidebarChatSort;
-	// Which sites the sidebar lists: the local ones, or the account's remote ones.
-	sidebarMode?: SidebarMode;
 	sidebarSiteNames?: Record< string, string >;
 	// Each site's chats in the order the user dragged them into, by site id.
 	sidebarChatOrder?: Record< string, string[] >;
@@ -1021,7 +1005,6 @@ export type WritableUserPreferences = Omit<
 	| 'locale'
 	| 'studioCliExternallyManaged'
 	| 'sidebarSections'
-	| 'sidebarLiveSections'
 	| 'sidebarSiteNames'
 	| 'pinnedModelEfforts'
 	| 'pinnedModels'
@@ -1032,7 +1015,6 @@ export type WritableUserPreferences = Omit<
 	sidebarPinToAdd: string;
 	sidebarSiteNameChange: SidebarSiteNameChange;
 	sidebarSectionChange: SidebarSectionChange;
-	sidebarLiveSectionChange: SidebarSectionEdit;
 };
 
 // Attributes a preference write to an in-app surface for settings-change Tracks

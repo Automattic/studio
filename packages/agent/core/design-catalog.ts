@@ -7,6 +7,8 @@ export interface DesignEntry {
 	name: string;
 	description: string;
 	details: string;
+	ground?: 'light' | 'dark';
+	compositions?: string;
 }
 
 // One markdown file per entry: `title` and `description` in the frontmatter
@@ -27,16 +29,23 @@ export const DESIGN_CATALOGS: Record<
 export const DESIGN_CATALOG_KINDS = Object.keys( DESIGN_CATALOGS ) as DesignCatalogKind[];
 export const DESIGN_OPTIONS = 4;
 export const MAX_CHOSEN_LAYOUTS = 2;
+export const MIN_DRAW_POOL = 6;
 
 const cachedCatalogs = new Map< DesignCatalogKind, DesignEntry[] >();
 
 function parseDesignEntry( contents: string ): DesignEntry | null {
 	const match = contents.match( /^---\n([\s\S]*?)\n---\n([\s\S]*)$/ );
 	if ( ! match ) return null;
-	const { title, description } = parse( match[ 1 ] ) ?? {};
+	const { title, description, ground, compositions } = parse( match[ 1 ] ) ?? {};
 	const details = match[ 2 ].trim();
 	if ( ! title || ! description || ! details ) return null;
-	return { name: String( title ), description: String( description ), details };
+	return {
+		name: String( title ),
+		description: String( description ),
+		details,
+		...( ground === 'light' || ground === 'dark' ? { ground } : {} ),
+		...( compositions ? { compositions: String( compositions ) } : {} ),
+	};
 }
 
 export function loadDesignCatalog( kind: DesignCatalogKind ): DesignEntry[] {
@@ -49,7 +58,7 @@ export function loadDesignCatalog( kind: DesignCatalogKind ): DesignEntry[] {
 	return entries;
 }
 
-function shuffle< T >( items: T[], random: () => number ): T[] {
+export function shuffle< T >( items: T[], random: () => number ): T[] {
 	const result = [ ...items ];
 	for ( let i = result.length - 1; i > 0; i-- ) {
 		const j = Math.floor( random() * ( i + 1 ) );
@@ -58,11 +67,15 @@ function shuffle< T >( items: T[], random: () => number ): T[] {
 	return result;
 }
 
-export function renderDesignCatalogIndex( body: string ): string {
+// Shuffled on every render so no entry gains an edge from its place in the list.
+export function renderDesignCatalogIndex(
+	body: string,
+	random: () => number = Math.random
+): string {
 	for ( const kind of DESIGN_CATALOG_KINDS ) {
 		const { placeholder } = DESIGN_CATALOGS[ kind ];
 		if ( ! body.includes( placeholder ) ) continue;
-		const rendered = loadDesignCatalog( kind )
+		const rendered = shuffle( loadDesignCatalog( kind ), random )
 			.map( ( entry ) => `- **${ entry.name }** — ${ entry.description }` )
 			.join( '\n' );
 		// A function replacer: descriptions may contain `$` sequences that a
@@ -81,6 +94,7 @@ export interface DesignDrawRequest {
 	kind: DesignCatalogKind;
 	count: number;
 	chosen?: string[];
+	excluded?: string[];
 	shown?: string[];
 }
 
@@ -101,7 +115,7 @@ function findChosenEntry( kind: DesignCatalogKind, name: string ): DesignEntry {
 }
 
 export function drawDesignEntries(
-	{ kind, count, chosen = [], shown = [] }: DesignDrawRequest,
+	{ kind, count, chosen = [], excluded = [], shown = [] }: DesignDrawRequest,
 	random: () => number = Math.random
 ): DesignEntry[] {
 	const picked = [ ...new Set( chosen.map( ( name ) => findChosenEntry( kind, name ) ) ) ];
@@ -115,12 +129,27 @@ export function drawDesignEntries(
 		);
 	}
 	if ( kind === 'directions' ) {
-		if ( picked.length < count ) {
+		if ( picked.length ) {
+			if ( picked.length < count ) {
+				throw new Error( `Pass the ${ count } named directions in chosen, or none to draw.` );
+			}
+			return picked.slice( 0, count );
+		}
+		const ruledOut = new Set( excluded.map( ( name ) => findChosenEntry( kind, name ) ) );
+		const allowed = loadDesignCatalog( kind ).filter( ( entry ) => ! ruledOut.has( entry ) );
+		if ( allowed.length < MIN_DRAW_POOL ) {
 			throw new Error(
-				`Pass ${ count } in chosen, each with a reason: every artistic direction is yours to pick, none is drawn at random.`
+				`Only ${ allowed.length } directions are left to draw from. Rule out only the directions that clearly do not suit the site, so at least ${ MIN_DRAW_POOL } remain.`
 			);
 		}
-		return picked.slice( 0, count );
+		const fresh = allowed.filter( ( entry ) => unseen.includes( entry ) );
+		const pool = shuffle( fresh.length >= count ? fresh : allowed, random );
+		if ( count < 2 ) return pool.slice( 0, count );
+		const anchors = ( [ 'light', 'dark' ] as const ).flatMap(
+			( ground ) => pool.find( ( entry ) => entry.ground === ground ) ?? []
+		);
+		const rest = pool.filter( ( entry ) => ! anchors.includes( entry ) );
+		return shuffle( [ ...anchors, ...rest ].slice( 0, count ), random );
 	}
 	const kept = picked.slice( 0, Math.min( count, MAX_CHOSEN_LAYOUTS ) );
 	const drawn = shuffle(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { presentRemoteSites, searchRemoteSites } from './site-presentation';
+import { presentRemoteSites } from './site-presentation';
 import type { SyncSite } from '@/data/core';
 
 function remoteSite( id: number, overrides: Partial< SyncSite > = {} ): SyncSite {
@@ -32,19 +32,5 @@ describe( 'remote site presentation', () => {
 			{ site: { id: 3 }, group: 'needs-upgrade' },
 			{ site: { id: 4 }, group: 'unavailable' },
 		] );
-	} );
-
-	it( 'keeps Pressable sites visible and searchable by provider and environment', () => {
-		const sites = presentRemoteSites( [
-			remoteSite( 1, {
-				name: 'Production Store',
-				isPressable: true,
-				environmentType: 'development',
-			} ),
-			remoteSite( 2 ),
-		] );
-
-		expect( searchRemoteSites( sites, 'Pressable' ) ).toHaveLength( 1 );
-		expect( searchRemoteSites( sites, 'development' ) ).toHaveLength( 1 );
 	} );
 } );

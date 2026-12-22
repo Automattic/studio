@@ -1463,13 +1463,10 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 				getAiSettings: async () => saved,
 				capabilities: {
 					nativeFolderPicker: false,
-					annotatePreview: false,
 					studioLogs: false,
 					loopbackSignIn: false,
-					remoteChats: false,
 					localMachine: true,
 					globalSkills: true,
-					skillEditing: true,
 				},
 			},
 		} );
@@ -1487,13 +1484,10 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 			overrides: {
 				capabilities: {
 					nativeFolderPicker: false,
-					annotatePreview: false,
 					studioLogs: false,
 					loopbackSignIn: false,
 					localMachine: true,
 					globalSkills: true,
-					skillEditing: true,
-					remoteChats: true,
 				},
 			},
 		} );

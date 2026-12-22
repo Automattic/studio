@@ -16,22 +16,25 @@ export function useOpenSite() {
 	const { data: sessions } = useSessions();
 	const preview = useSessionPreviewActions();
 
-	return ( site: SiteDetails ) => {
-		void connector.trackEvent( TRACKS_EVENTS.PANEL_OPENED, { panel: 'assistant' } );
-		preview?.setSite( site.id, { running: !! site.running } );
-		const session = resumeChat(
-			site.id,
-			( sessions ?? [] ).filter(
-				( session ) =>
-					!! session.firstPrompt && ! session.archived && aiSessionBelongsToSite( session, site )
-			)
-		);
-		if ( site.running && session ) {
-			void navigate( { to: '/sessions/$sessionId', params: { sessionId: session.id } } );
-		} else {
-			void navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
-		}
-	};
+	return useCallback(
+		( site: SiteDetails ) => {
+			void connector.trackEvent( TRACKS_EVENTS.PANEL_OPENED, { panel: 'assistant' } );
+			preview?.setSite( site.id, { running: !! site.running } );
+			const session = resumeChat(
+				site.id,
+				( sessions ?? [] ).filter(
+					( session ) =>
+						!! session.firstPrompt && ! session.archived && aiSessionBelongsToSite( session, site )
+				)
+			);
+			if ( site.running && session ) {
+				void navigate( { to: '/sessions/$sessionId', params: { sessionId: session.id } } );
+			} else {
+				void navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
+			}
+		},
+		[ connector, navigate, preview, sessions ]
+	);
 }
 
 export function useRevealSiteChat() {
@@ -47,6 +50,18 @@ export function useRevealSiteChat() {
 			}
 		},
 		[ setOpen, setChatHidden ]
+	);
+}
+
+export function useOpenSiteChat() {
+	const navigate = useNavigate();
+	const revealChat = useRevealSiteChat();
+	return useCallback(
+		( siteId: string, sessionId: string ) => {
+			revealChat( siteId );
+			return navigate( { to: '/sessions/$sessionId', params: { sessionId } } );
+		},
+		[ navigate, revealChat ]
 	);
 }
 

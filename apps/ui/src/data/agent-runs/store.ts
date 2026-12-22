@@ -1,4 +1,5 @@
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
+import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
 import type {
 	SessionEntry,
 	StudioChatFileAttachment,
@@ -8,10 +9,7 @@ import type {
 
 export const OPTIMISTIC_QUESTION_ID_PREFIX = 'optimistic-question:';
 
-export interface PendingQuestion {
-	question: string;
-	options: Array< { label: string; description: string; image?: string } >;
-}
+export type PendingQuestion = NonNullable< ActiveAgentRun[ 'pendingQuestions' ] >[ number ];
 
 export interface SendMessageOptions {
 	turnId?: string;
@@ -29,7 +27,6 @@ export interface SendMessageOptions {
 
 export interface QueuedPrompt extends SendMessageOptions {
 	pendingDelivery?: boolean;
-	showInTranscript?: boolean;
 	id: string;
 	prompt: string;
 }
@@ -46,6 +43,8 @@ export interface AgentRunState {
 	runId: string | null;
 	startedAt: number | null;
 	pendingFirstMessage?: boolean;
+	sendingAnswers?: boolean;
+	questionRequestId?: string;
 	isInterrupting: boolean;
 	pendingQuestions: PendingQuestion[];
 	pendingAnswers: Record< string, string >;
@@ -75,15 +74,17 @@ export type AgentRunAction =
 			startedAt: number;
 			interrupting: boolean;
 			pendingQuestions?: PendingQuestion[];
+			pendingAnswers?: Record< string, string >;
+			questionRequestId?: string;
 	  }
 	| { type: 'send_pending'; startedAt: number; pendingFirstMessage?: boolean }
 	| { type: 'send_start'; runId: string; startedAt: number }
 	| { type: 'turn_completed' }
 	| { type: 'run_ended' }
 	| { type: 'interrupt_requested' }
-	| { type: 'questions_added'; questions: PendingQuestion[] }
+	| { type: 'questions_added'; questions: PendingQuestion[]; questionRequestId?: string }
 	| { type: 'question_answered'; question: string; answer: string }
-	| { type: 'question_answer_cleared'; question: string }
+	| { type: 'batch_sending' }
 	| { type: 'batch_dispatched' }
 	| {
 			type: 'batch_dispatch_failed';
@@ -112,7 +113,19 @@ function resolveRunStartedAt( state: AgentRunState, runId: string, startedAt: nu
 
 function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentRunState {
 	switch ( action.type ) {
-		case 'hydrate_active_run':
+		case 'hydrate_active_run': {
+			const sameRun = state.runId === action.runId;
+			const sameRequest =
+				sameRun &&
+				! action.interrupting &&
+				( action.pendingQuestions === undefined ||
+					state.questionRequestId === action.questionRequestId );
+			const sendingAnswers = sameRequest && state.sendingAnswers;
+			const pendingQuestions = action.interrupting
+				? []
+				: sameRequest && ( sendingAnswers || state.questionRequestId || ! action.pendingQuestions )
+				? state.pendingQuestions
+				: action.pendingQuestions ?? [];
 			return {
 				...state,
 				phase:
@@ -122,10 +135,18 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 				runId: action.runId,
 				startedAt: resolveRunStartedAt( state, action.runId, action.startedAt ),
 				isInterrupting: action.interrupting,
-				pendingQuestions: action.pendingQuestions?.length
-					? action.pendingQuestions
-					: state.pendingQuestions,
+				pendingQuestions,
+				sendingAnswers,
+				questionRequestId: pendingQuestions.length
+					? action.questionRequestId ?? state.questionRequestId
+					: undefined,
+				pendingAnswers: ! pendingQuestions.length
+					? {}
+					: sameRequest && ( sendingAnswers || ! action.pendingAnswers )
+					? state.pendingAnswers
+					: action.pendingAnswers ?? {},
 			};
+		}
 		case 'send_pending':
 			return {
 				...state,
@@ -148,6 +169,8 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 				...state,
 				phase: state.phase === 'idle' ? 'idle' : 'winding_down',
 				pendingQuestions: [],
+				questionRequestId: undefined,
+				sendingAnswers: false,
 				pendingAnswers: {},
 			};
 		case 'run_ended':
@@ -171,26 +194,45 @@ function agentRunReducer( state: AgentRunState, action: AgentRunAction ): AgentR
 						: 'stopped'
 					: null,
 				pendingQuestions: [],
+				questionRequestId: undefined,
+				sendingAnswers: false,
 				pendingAnswers: {},
 			};
 		case 'questions_added':
+			if ( action.questionRequestId && action.questionRequestId === state.questionRequestId )
+				return state;
 			return {
 				...state,
-				pendingQuestions: [ ...state.pendingQuestions, ...action.questions ],
+				questionRequestId: action.questionRequestId,
+				sendingAnswers: false,
+				pendingQuestions: state.sendingAnswers
+					? action.questions
+					: [ ...state.pendingQuestions, ...action.questions ],
+				pendingAnswers: state.sendingAnswers ? {} : state.pendingAnswers,
 			};
 		case 'question_answered':
 			return {
 				...state,
+				sendingAnswers: false,
 				pendingAnswers: { ...state.pendingAnswers, [ action.question ]: action.answer },
 			};
-		case 'question_answer_cleared': {
-			const { [ action.question ]: _cleared, ...rest } = state.pendingAnswers;
-			return { ...state, pendingAnswers: rest };
-		}
+		case 'batch_sending':
+			return { ...state, sendingAnswers: true };
 		case 'batch_dispatched':
-			return { ...state, pendingQuestions: [], pendingAnswers: {} };
+			return {
+				...state,
+				questionRequestId: undefined,
+				sendingAnswers: false,
+				pendingQuestions: [],
+				pendingAnswers: {},
+			};
 		case 'batch_dispatch_failed':
-			return { ...state, pendingQuestions: action.questions, pendingAnswers: action.answers };
+			return {
+				...state,
+				sendingAnswers: false,
+				pendingQuestions: action.questions,
+				pendingAnswers: action.answers,
+			};
 		case 'queue_append':
 			return {
 				...state,

@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
-import { createA2AConnection, readAgentCard } from '../a2a';
+import { createA2AConnection, readAgentCard, UnsupportedAgentError } from '../a2a';
 import { RemoteSiteError } from '../errors';
 import { inSite, shellQuote, uploadWpCli, withSsh, wpJson, type SshConnection } from './shell';
 import type { SshSite } from './descriptor';
-import type { AiConnection } from '../types';
+import type { AiConnection, SiteAgentOptions } from '../types';
 
 interface SshAgentHost {
 	findSite( id: string ): Promise< SshSite | undefined >;
@@ -96,12 +96,14 @@ async function createPassword(
 
 export function connectAgent(
 	id: string,
-	{ agentId, sessionId, model }: { agentId: string; sessionId: string; model?: string },
+	{ agentId, sessionId, model, client }: SiteAgentOptions,
 	connection: ( site: SshSite ) => SshConnection
 ): AiConnection {
 	return createA2AConnection( {
 		contextId: sessionId,
+		agentId,
 		model,
+		client,
 		async resolve( signal ) {
 			const runtime = host;
 			const site = await runtime?.findSite( id );
@@ -113,7 +115,16 @@ export function connectAgent(
 					'ssh_agent'
 				);
 			}
-			const { url } = await readAgentCard( card, { signal, redirect: 'error' } );
+			const { url } = await readAgentCard( card, { signal, redirect: 'error' } ).catch(
+				( error: unknown ) => {
+					throw error instanceof UnsupportedAgentError
+						? new RemoteSiteError(
+								__( 'Update the site’s Agents API to use A2A 1.0.' ),
+								'ssh_agent_version'
+						  )
+						: error;
+				}
+			);
 			const endpoint = new URL( url );
 			if (
 				endpoint.origin !== new URL( card ).origin ||

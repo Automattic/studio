@@ -208,7 +208,7 @@ async function getAppMenu( mainWindow: BrowserWindow | null ) {
 					label: __( 'Settings…' ),
 					accelerator: 'CommandOrControl+,',
 					click: async () => {
-						void sendIpcEventToRenderer( 'user-settings', { tabName: 'general' } );
+						void sendIpcEventToRenderer( 'user-settings', {} );
 					},
 				},
 				{ type: 'separator' },

@@ -9,14 +9,14 @@ import { createHash, randomUUID } from 'crypto';
 import { mkdir, readdir, readFile, rename, rm, unlink, writeFile } from 'fs/promises';
 import path from 'path';
 import { syncMuPluginSettings } from './mu-plugin-settings.ts';
-import { PREVIEW_SHORTCUTS_SCRIPT } from './preview-shortcuts-script.ts';
+import { LOCAL_HOST_ORIGINS, PREVIEW_SHORTCUTS_SCRIPT } from './preview-shortcuts-script.ts';
 import {
 	getAdminApiSecretPath,
 	getMuPluginsPath,
 	getMuPluginSettingsPath,
 } from './well-known-paths.ts';
 
-export interface MuPlugin {
+interface MuPlugin {
 	filename: string;
 	content: string;
 }
@@ -113,8 +113,12 @@ function getStandardMuPlugins( options: MuPluginOptions ): MuPlugin[] {
 		filename: '0-preview-shortcuts.php',
 		content: `<?php
 		function studio_preview_shortcuts() {
+			// A static export's pages leave the app's preview.
+			if ( isset( $_SERVER['HTTP_X_STUDIO_STATIC_EXPORT'] ) ) {
+				return;
+			}
 			echo <<<'STUDIO_PREVIEW_SHORTCUTS'
-<script>${ PREVIEW_SHORTCUTS_SCRIPT }</script>
+<script data-host-origins="${ LOCAL_HOST_ORIGINS }">${ PREVIEW_SHORTCUTS_SCRIPT }</script>
 STUDIO_PREVIEW_SHORTCUTS;
 		}
 		add_action( 'wp_head', 'studio_preview_shortcuts' );

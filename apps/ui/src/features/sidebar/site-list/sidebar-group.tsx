@@ -118,7 +118,7 @@ export function SiteListGroup( {
 			aria-label={ title }
 			open={ foldable && expanded }
 		>
-			<SidebarGroupHeader data-control-size="sm" ref={ headerRef } className={ styles.groupHeader }>
+			<SidebarGroupHeader ref={ headerRef } className={ styles.groupHeader }>
 				<SidebarGroupLabel
 					reorderable={ reorderable }
 					expanded={ foldable ? expanded : undefined }

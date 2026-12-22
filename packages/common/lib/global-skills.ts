@@ -284,7 +284,7 @@ export async function readSkillsForAgent( sitePath?: string ): Promise< UserSkil
 }
 
 // The names of the skills in a site's folder, on or off.
-export async function readSiteSkillNames( sitePath: string ): Promise< string[] > {
+async function readSiteSkillNames( sitePath: string ): Promise< string[] > {
 	const folders = await Promise.all(
 		[ 'skills', 'disabled-skills' ].map( ( folder ) =>
 			readSkillsFolder( path.join( sitePath, '.agents', folder ) )

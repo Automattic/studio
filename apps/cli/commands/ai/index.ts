@@ -676,13 +676,13 @@ export async function runCommand( options: {
 		const siteAgent = siteId ? getSessionSiteAgent( sm.getEntries(), siteId ) : undefined;
 		const mentions = isMultiplayerEnabled()
 			? getMentionedBots( prompt ).map( ( { id } ) => id )
-			: [];
+			: undefined;
 		// The site decides which of its agents answer, from the mentions and its response policies.
 		const siteAgentOptions = siteAgent && {
 			agentId: siteAgent.agentId,
 			sessionId,
 			// The model was picked for the chat's own agent.
-			model: mentions.some( ( id ) => id !== siteAgent.agentId ) ? undefined : siteAgent.model,
+			model: mentions?.some( ( id ) => id !== siteAgent.agentId ) ? undefined : siteAgent.model,
 			client,
 			mentions,
 		};

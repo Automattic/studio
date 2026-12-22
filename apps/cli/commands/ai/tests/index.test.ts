@@ -456,8 +456,8 @@ describe( 'AI runCommand — active site banner running state', () => {
 			expectedAgent,
 			client,
 			message = 'hello',
-			mentions = [] as string[],
 			multiplayer = '1',
+			mentions = multiplayer ? ( [] as string[] ) : undefined,
 		} ) => {
 			vi.stubEnv( 'STUDIO_MULTIPLAYER', multiplayer );
 			const sites = getProviderServices( 'wpcom' ).sites!;
@@ -497,7 +497,7 @@ describe( 'AI runCommand — active site banner running state', () => {
 				expect( agent ).toHaveBeenCalledExactlyOnceWith( { token: 'inline-token' }, '123', {
 					agentId: expectedAgent,
 					sessionId: 'session-id',
-					model: mentions.length ? undefined : model,
+					model: mentions?.length ? undefined : model,
 					mentions,
 					client: client === 'studio' ? APP_CLIENT : CLI_CLIENT,
 				} );

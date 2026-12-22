@@ -248,7 +248,8 @@ type ConnectionOptions = Partial< A2AConversation > & {
 	agentId?: string;
 	model?: string;
 	client?: AgentClient;
-	// The ids of the agents the message mentions, for a site that routes it among them.
+	// The ids of the agents the message mentions, for a site that routes it among them. Without
+	// this, even empty, the chat has one agent and shows only the task's own reply.
 	mentions?: string[];
 	// Called as each turn settles, including one that fails after the server named its context.
 	onConversation?: ( conversation: A2AConversation ) => void;
@@ -582,7 +583,7 @@ async function runTurn(
 		}
 		finish( ended );
 		// The task carries the first reply; the others come only with who wrote them.
-		( turn.responders ?? [] )
+		( ( connection.mentions && turn.responders ) || [] )
 			.filter( ( { reply } ) => reply )
 			.forEach( ( { agent_slug, reply = '' }, index ) => {
 				if ( index > 0 || ! replies.length ) write( reply, index );

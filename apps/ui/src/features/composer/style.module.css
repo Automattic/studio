@@ -361,6 +361,7 @@
 /* The Studio logo, cropped like an avatar: beats StudioIcon's own size and shape. */
 span.agentIcon {
 	--preview-frame-shadow: 0 0 0 1px var( --border );
+	flex: none;
 	width: 16px;
 	height: 16px;
 	border-radius: 50%;

@@ -558,7 +558,7 @@ it( 'sends mentions and credits each reply to the agent that wrote it', async ()
 	await withServer(
 		async ( request, response ) => {
 			const { id, params } = await readBody( request );
-			metadata = params.message.metadata;
+			metadata ??= params.message.metadata;
 			answer(
 				response,
 				id,
@@ -577,6 +577,13 @@ it( 'sends mentions and credits each reply to the agent that wrote it', async ()
 			expect( ( await stream.result() ).content ).toEqual( [
 				{ type: 'text', text: 'Blue Heron.', agent: 'ledger' },
 				{ type: 'text', text: 'Reminder drafted.', agent: 'editor' },
+			] );
+
+			// A chat that can't mention agents shows only the task's own reply.
+			const single = createA2AConnection( { endpoint, agentId: 'ledger' } );
+			const reply = single.stream!( single.model, normalizeContext( { messages: [] } ) );
+			expect( ( await reply.result() ).content ).toEqual( [
+				{ type: 'text', text: 'Blue Heron.' },
 			] );
 		}
 	);

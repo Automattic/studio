@@ -2,7 +2,7 @@ import { fromBase64, toBase64 } from '@studio/agent/browser';
 import { summarizeAiSessionEntries } from '@studio/agent/protocol/sessions/summarize-entries';
 import { expectedError } from './error-reporting';
 import { service, ServiceError } from './service';
-import { kvGet, kvRange, kvSet, kvUpdate } from './store';
+import { kvDelete, kvGet, kvRange, kvSet, kvUpdate } from './store';
 import type {
 	StudioCustomEntryDataMap,
 	StudioCustomEntryType,
@@ -310,6 +310,10 @@ export class LiveChats {
 
 	// Reads the service's list: chats made elsewhere, how far each has got, and who runs it.
 	async refresh() {
+		// Chats the service had before this asked: one it no longer lists was deleted there.
+		const sent = ( await kvRange< ChatRecord >( CHAT_PREFIX ) ).filter(
+			( { synced, remoteCount, dirty } ) => synced > 0 || remoteCount !== undefined || ! dirty
+		);
 		const { chats } = await service< { chats: RemoteChat[] } >( 'GET', '/api/chats' );
 		const known = new Map(
 			( await kvRange< ChatRecord >( CHAT_PREFIX ) ).map( ( record ) => [ record.id, record ] )
@@ -350,9 +354,21 @@ export class LiveChats {
 				this.onChanged( remote.id );
 			}
 		}
+		const listed = new Set( chats.map( ( { id } ) => id ) );
+		for ( const { id } of sent ) {
+			if ( ! listed.has( id ) && ! this.leases.has( id ) ) {
+				await kvDelete( chatKey( id ), entryPrefix( id ) );
+				listChanged = true;
+			}
+		}
 		if ( listChanged ) {
 			this.onChanged();
 		}
+	}
+
+	// Once what every chat has to send is sent, or has failed to.
+	async settledAll() {
+		await Promise.all( this.pushes.values() );
 	}
 
 	private async summaryOf(
@@ -478,8 +494,8 @@ export class LiveChats {
 				pieces[ part.part ] = part.data;
 				whole.set( part.seq, pieces );
 			}
+			const entries: SessionEntry[] = [];
 			let count = record.entryCount;
-			let lastEntryId = record.lastEntryId;
 			// Entries in order, stopping at one the response cut short.
 			while ( whole.has( count ) ) {
 				const pieces = whole.get( count )!;
@@ -487,20 +503,24 @@ export class LiveChats {
 				if ( pieces.filter( ( piece ) => piece !== undefined ).length !== expected ) {
 					break;
 				}
-				const entry = await fromRemote( pieces.join( '' ) );
-				await kvSet( entryKey( id, count ), entry );
-				lastEntryId = entry.id;
+				entries.push( await fromRemote( pieces.join( '' ) ) );
 				count++;
 			}
 			more = page.more && count > record.entryCount;
-			await this.update( id, ( current ) => ( {
-				...current,
-				entryCount: count,
-				lastEntryId,
-				synced: Math.max( current.synced, count ),
-				remoteCount: page.entryCount,
-				summary: undefined,
-			} ) );
+			// The entries go in with the row: a chat deleted meanwhile has none, and gets none.
+			await this.update( id, async ( current ) => {
+				for ( const [ index, entry ] of entries.entries() ) {
+					await kvSet( entryKey( id, record.entryCount + index ), entry );
+				}
+				return {
+					...current,
+					entryCount: count,
+					lastEntryId: entries.at( -1 )?.id ?? record.lastEntryId,
+					synced: Math.max( current.synced, count ),
+					remoteCount: page.entryCount,
+					summary: undefined,
+				};
+			} );
 		}
 	}
 }

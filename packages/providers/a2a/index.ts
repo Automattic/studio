@@ -113,6 +113,9 @@ const END_STATES = [
 ];
 
 const TASK_NOT_FOUND = -32001;
+// Failed status checks in a row that end a reply: over half a minute at the longest delay, so an
+// agent's per-minute rate limit has time to clear.
+const MAX_POLL_FAILURES = 10;
 const rpcResponse = z.object( {
 	result: z.unknown().optional(),
 	error: z.object( { code: z.unknown(), message: z.string() } ).optional(),
@@ -356,23 +359,27 @@ async function runTurn(
 	const endpoint = 'resolve' in connection ? await connection.resolve( signal ) : connection;
 	let requestAuth = endpoint.headers;
 	let refreshHeaders = endpoint.refreshHeaders;
+	let credentialsRejected = false;
 	const streaming = endpoint.streaming ?? true;
 	const call = async ( method: string, params: object, accept: string, callSignal = signal ) => {
 		const body = JSON.stringify( { jsonrpc: '2.0', id: crypto.randomUUID(), method, params } );
-		const send = () => {
+		const send = async () => {
+			credentialsRejected = false;
 			const headers = requestHeaders( requestAuth, accept );
 			headers.set( 'Content-Type', 'application/json' );
 			headers.set( 'A2A-Version', PROTOCOL_VERSION );
 			if ( connection.client ) {
 				headers.set( 'A2A-Extensions', CLIENT_CONTEXT_EXTENSION );
 			}
-			return fetch( endpoint.endpoint, {
+			const response = await fetch( endpoint.endpoint, {
 				method: 'POST',
 				headers,
 				body,
 				signal: callSignal,
 				redirect: endpoint.redirect,
 			} );
+			credentialsRejected = response.status === 401 || response.status === 403;
+			return response;
 		};
 		let response = await send();
 		if ( refreshHeaders && response.status === 401 ) {
@@ -503,18 +510,21 @@ async function runTurn(
 		}
 	};
 	const poll = async ( id: string ) => {
+		let failures = 0;
 		for ( let backoff = 250; ; backoff = Math.min( backoff * 2, 4_000 ) ) {
 			await wait( backoff, signal );
 			try {
 				const response = await call( 'GetTask', { id }, 'application/json' );
 				const ended = receive( { task: taskSchema.parse( rpcResult( await response.json() ) ) } );
 				if ( ended ) return ended;
+				failures = 0;
 			} catch ( error ) {
+				signal?.throwIfAborted();
 				// The server keeps no record of the task, so its reply can't be recovered.
 				if ( error instanceof RpcError && error.code === TASK_NOT_FOUND ) {
 					throw new ConnectionLostError();
 				}
-				throw error;
+				if ( credentialsRejected || ++failures === MAX_POLL_FAILURES ) throw error;
 			}
 		}
 	};

@@ -10,6 +10,7 @@ import {
 	closeSharedBrowser,
 	createAgent,
 	createTurnStatsTracker,
+	readSiteBot,
 	resolveResumeSessionContext,
 	type StudioAgentHost,
 	AskUserQuestion,
@@ -207,6 +208,8 @@ export async function runCommand( options: {
 	showLegacyCommandNotice?: boolean;
 	// The app the user writes from, as its host declared it; the terminal otherwise.
 	client?: AgentClient;
+	// The active site's bot the chat is with, for a new chat.
+	bot?: string;
 	activeSite?: {
 		id?: string;
 		name: string;
@@ -412,6 +415,15 @@ export async function runCommand( options: {
 			} )
 		);
 	};
+
+	if ( options.bot && options.activeSite?.id ) {
+		const { id: siteId, name: siteName, path: sitePath } = options.activeSite;
+		const agentId = options.bot;
+		await append( ( sm ) => {
+			appendStudioEntry( sm, 'studio.site_selected', { siteId, siteName, sitePath } );
+			appendStudioEntry( sm, 'studio.site_agent', { siteId, agentId } );
+		} );
+	}
 
 	if ( options.resumeSession ) {
 		ui.showInfo(
@@ -678,6 +690,11 @@ export async function runCommand( options: {
 						client,
 				  } )
 				: await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );
+		// A local site's bot runs here, on the chat's own model.
+		const localBot =
+			site?.id && ! remoteSite ? getSessionSiteAgent( sm.getEntries(), site.id ) : undefined;
+		const bot =
+			site && localBot ? await readSiteBot( host, site.path, localBot.agentId ) : undefined;
 
 		ui.beginAgentTurn( sessionId );
 
@@ -795,6 +812,7 @@ export async function runCommand( options: {
 			thinking,
 			session: sm,
 			activeSite: site,
+			bot,
 			client,
 			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
 			// A Studio app shows the questions in the chat and sends the answer as the next message.
@@ -1243,6 +1261,11 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					hidden: true,
 					description: __( 'SDK session ID to resume (for JSON mode multi-turn)' ),
 				} )
+				.option( 'bot', {
+					type: 'string',
+					hidden: true,
+					description: __( 'The bot of the active site to talk to' ),
+				} )
 				.option( 'permission-response', {
 					type: 'string',
 					hidden: true,
@@ -1264,6 +1287,7 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					resumeSession?: string;
 					permissionResponse?: string;
 					siteName?: string;
+					bot?: string;
 				};
 
 				const adapter: AiOutputAdapter = typedArgv.json ? new JsonAdapter() : new AiChatUI();
@@ -1293,6 +1317,7 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					resumeSessionId: typedArgv.resumeSession,
 					showLegacyCommandNotice: argv._[ 0 ] === 'ai',
 					activeSite,
+					bot: typedArgv.bot,
 				} );
 			} catch ( error ) {
 				if ( error instanceof LoggerError ) {

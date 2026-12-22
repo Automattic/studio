@@ -51,6 +51,7 @@ import { findActiveSiteDesign, readSiteFacts } from '@studio/agent/node/site-fac
 import {
 	buildSystemPrompt,
 	buildTurnContext,
+	type SiteBot,
 	type ToolPromptContribution,
 } from '@studio/agent/core/system-prompt';
 import { assertToolCallAllowed } from '@studio/agent/node/tool-safety';
@@ -191,6 +192,8 @@ export interface StudioAgentTurnConfig {
 	// How much the model thinks; without it, Studio's default.
 	thinking?: ThinkingLevel;
 	activeSite?: SiteInfo | null;
+	// The active site's bot that answers, in place of Studio Code.
+	bot?: SiteBot;
 	// Where the user talks to Studio Code from (`@studio/agent/core/clients`).
 	client?: AgentClient;
 	onAskUser?: AskUserHandler;
@@ -483,6 +486,7 @@ async function createStudioAgentSession(
 		userInstructions,
 		tools: tools.map( toolPromptContribution ),
 		client: config.client,
+		bot: config.bot,
 	} );
 	const turnContext = buildTurnContext( {
 		activeSite: config.activeSite,

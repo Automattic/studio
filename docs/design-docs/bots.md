@@ -112,7 +112,7 @@ A2A is the only thing WordPress Studio needs from a bot. The bot can be hosted a
 
 The third row makes WordPress Studio useful to people who don't use WordPress. The app is the value there. It has limits: without a site there is nowhere to keep members, channels or shared history, so those need WordPress.
 
-**Today:** WP Coding Agents can connect a remote A2A agent to a site. WordPress Studio's client is generic, but finds agents only through a site, and speaks A2A 0.3. Still needed: adding an agent by its address ([#6990](https://github.com/Automattic/studio/issues/6990)) and A2A 1.0 ([#6992](https://github.com/Automattic/studio/issues/6992)), since servers that only speak 1.0 refuse older clients. How an outside agent uses WordPress Studio's preview and design tools isn't designed yet.
+**Today:** WP Coding Agents can connect a remote A2A agent to a site. WordPress Studio's client is generic and speaks A2A 1.0 ([#7000](https://github.com/Automattic/studio/pull/7000)), but finds agents only through a site. Still needed: adding an agent by its address ([#6990](https://github.com/Automattic/studio/issues/6990)). How an outside agent uses WordPress Studio's preview and design tools isn't designed yet.
 
 ### The WordPress Studio bot
 
@@ -163,7 +163,9 @@ A bot also takes turns that nobody typed. An **automation** has three parts:
 
 1. **A trigger:** a schedule, or an event such as an order, a form or a webhook.
 2. **Optional steps:** work that needs no bot, such as fetching data. Many automations end here and never use a bot.
-3. **A dispatch:** a message to a bot in a channel. It opens a new thread, and the bot answers it like any other message.
+3. **A dispatch:** a message to a bot. The bot answers it like any other message.
+
+**The reply comes back where the person asked.** An automation set up in a chat or thread posts there every time it runs, so the request, the results and any follow-up stay together. One set up for a channel, outside any thread, opens a new thread for each run.
 
 After the dispatch it's an ordinary conversation. People can read it, reply and redirect the bot, and the bot can schedule its own follow-up in the same thread.
 
@@ -174,10 +176,11 @@ After the dispatch it's an ordinary conversation. People can read it, reply and 
 - **Addressed.** A dispatch always names its bot, so the bot answers even under `mention`.
 - **Visible.** Every automation is listed on its bot, with its trigger, channel, last run and a way to pause it.
 - **Limited.** Each run counts toward the site's usage. An automation that keeps failing pauses and tells its owner.
+- **Never silent.** When a run can't happen, for example because the site is out of AI credits, the conversation says so and how to fix it.
 
 **Creating one** _(planned)_**:** ask a bot in chat. It shows the schedule, the channel and the job, and a person confirms before it's switched on.
 
-**Today:** Data Machine runs the triggers and steps, and its `dispatch_message` task calls `agents/dispatch-message` in Agents API, which hands the message to a connector. Extra Chill runs its progress reports, weekly venue research and test alerts this way, delivered to Discord. Delivery to a site's own channels is planned.
+**Today:** Data Machine runs the triggers and steps, and its `dispatch_message` task calls `agents/dispatch-message` in Agents API, which hands the message to a connector. Extra Chill runs its progress reports, weekly venue research and test alerts this way, delivered to Discord. On sites whose bot WordPress.com hosts, WP Coding Agents 5.4.9 delivers to the chat the person asked in. Delivery to a site's own channels is planned.
 
 ## Bringing in your team
 
@@ -265,7 +268,8 @@ As of December 22, 2026.
 | Members and mentions in site chats                          | WordPress Studio [#6929](https://github.com/Automattic/studio/pull/6929), draft                            |
 | Several people and bots in local chats                      | WordPress Studio [#6982](https://github.com/Automattic/studio/pull/6982), draft                            |
 | The WordPress Studio bot on WordPress.com sites             | WordPress Studio [#6984](https://github.com/Automattic/studio/pull/6984), paused draft                    |
-| A2A 1.0 client; adding any bot by address                   | WordPress Studio [#6992](https://github.com/Automattic/studio/issues/6992), [#6990](https://github.com/Automattic/studio/issues/6990) |
+| A2A 1.0 client                                              | Merged in WordPress Studio [#7000](https://github.com/Automattic/studio/pull/7000)                         |
+| Adding any bot by address                                   | WordPress Studio [#6990](https://github.com/Automattic/studio/issues/6990)                                 |
 | Mobile app                                                  | WordPress Studio [#6731](https://github.com/Automattic/studio/pull/6731), draft spike                      |
 | Automations                                                 | Triggers and dispatch released in Data Machine and Agents API; rules and interface not started             |
 | Channels in the sidebar, Bots screen, Add bot, invites      | Not started                                                                                                |
@@ -279,6 +283,16 @@ As of December 22, 2026.
 5. **Bring the WordPress Studio bot.** Add it to a site and mention it from the site's conversations, if people ask to reach their own computer that way.
 
 The first step needs one change on WordPress.com: its site agent endpoint doesn't pass mentions on to the site yet, so the site's main bot answers every message. It matters once a site has a second bot.
+
+## Rollout in WordPress Studio
+
+**New bot interface ships behind one feature flag, off by default.** It covers everything this document adds to the app: members and mentions, several people and bots in a chat, channels in the sidebar, the Bots screen, **Add bot**, invites and automations. One flag, because the parts only make sense together.
+
+- With the flag off, WordPress Studio looks and behaves as it does today. Each pull request that adds bot interface checks this.
+- The flag hides interface. It is not a permission: the site still decides who can see a channel or talk to a bot.
+- Chatting with a site's own bot was released in WordPress Studio 2.7.0 and appears only on sites that have one. It stays outside the flag.
+- WordPress Studio has no feature flags today, so the first of these pull requests adds this one, for the desktop app and the browser app.
+- The flag is removed when the feature is released to everyone.
 
 ## Out of scope
 

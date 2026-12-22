@@ -1265,6 +1265,41 @@ describe( 'Studio AI MCP tools', () => {
 		}
 	} );
 
+	it( 'asks for a new image only when the safety filter rejected it', async () => {
+		vi.mocked( host.sites.wpCli )
+			.mockResolvedValueOnce( {
+				exitCode: 0,
+				stdout: JSON.stringify(
+					[ 'down', 'filtered' ].map( ( name, index ) => ( {
+						id: index + 1,
+						file: `wp-content/uploads/${ name }.webp`,
+						url: `http://localhost:8888/wp-content/uploads/${ name }.webp`,
+					} ) )
+				),
+				stderr: '',
+			} )
+			.mockResolvedValueOnce( { exitCode: 0, stdout: '', stderr: '' } );
+		host.imageGenerator = async () => async () => [
+			{ ok: false, error: 'HTTP 500: unavailable' },
+			{ ok: false, error: 'Rejected', filtered: true },
+		];
+		const site = { ...mockSite, path: path.join( host.sitesRoot, 'images-fail' ) };
+		vi.mocked( host.sites.all ).mockResolvedValue( [ site ] );
+		const uploads = path.join( site.path, 'wp-content/uploads' );
+
+		const result = await getTool( 'generate_images' ).rawHandler( {
+			images: [
+				{ path: path.join( uploads, 'down.webp' ), subject: 'A café counter at dawn' },
+				{ path: path.join( uploads, 'filtered.webp' ), subject: 'Sand dunes' },
+			],
+		} as never );
+
+		const [ summary, down, filtered ] = ( await result.pending )!.split( '\n' );
+		expect( summary ).toContain( 'Do not generate them again unless the safety filter' );
+		expect( down ).toMatch( /HTTP 500: unavailable$/ );
+		expect( filtered ).toContain( 'call generate_images again for this image' );
+	} );
+
 	it( 'on a live site, reserves the attachments and writes the images on its server', async () => {
 		const wpCli = vi
 			.fn()

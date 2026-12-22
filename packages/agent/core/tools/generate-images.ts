@@ -235,7 +235,7 @@ export const createGenerateImagesTool = ( live?: boolean ) =>
 					} );
 					if ( failures.length )
 						failures.unshift(
-							'These images failed, and any attachment reserved for them was removed. Drop them from the markup or generate them again:'
+							'These images failed, and any attachment reserved for them was removed. Drop them from the markup and adapt the layout. Do not generate them again unless the safety filter rejected them or the user asks:'
 						);
 					return [ ...failures, ...copyFailures ].join( '\n' ) || undefined;
 				} );

@@ -13,6 +13,7 @@ const siteBotsSchema = z.array(
 	z.object( {
 		id: z.string(),
 		name: z.string(),
+		icon: z.string().optional(),
 		files: z.array( z.object( { filename: z.string(), layer: z.string(), path: z.string() } ) ),
 	} )
 );
@@ -38,10 +39,24 @@ $run = static function ( $name, $input ) {
 	}
 	return $result;
 };
+// The avatar as a data: URL, read from the uploads folder when it's there: the site may not be running.
+$icon = static function ( $url ) {
+	$uploads = wp_get_upload_dir();
+	if ( str_starts_with( $url, $uploads['baseurl'] . '/' ) ) {
+		$file  = $uploads['basedir'] . substr( $url, strlen( $uploads['baseurl'] ) );
+		$type  = (string) wp_check_filetype( $file )['type'];
+		$image = is_file( $file ) ? file_get_contents( $file ) : '';
+	} else {
+		$response = wp_safe_remote_get( $url, array( 'timeout' => 5 ) );
+		$type     = 200 === wp_remote_retrieve_response_code( $response ) ? (string) wp_remote_retrieve_header( $response, 'content-type' ) : '';
+		$image    = wp_remote_retrieve_body( $response );
+	}
+	return str_starts_with( $type, 'image/' ) && $image && strlen( $image ) <= 256 * KB_IN_BYTES ? "data:$type;base64," . base64_encode( $image ) : '';
+};
 $bots = array();
 foreach ( $run( 'datamachine/list-agents', array() )['agents'] ?? array() as $agent ) {
 	$files  = $run( 'datamachine/list-injectable-memory-files', array( 'agent_id' => $agent['agent_id'], 'user_id' => get_current_user_id() ) );
-	$bots[] = array( 'id' => $agent['agent_slug'], 'name' => $agent['agent_name'], 'files' => $files['files'] ?? array() );
+	$bots[] = array( 'id' => $agent['agent_slug'], 'name' => $agent['agent_name'], 'icon' => $icon( $files['agent']['icon_url'] ?? '' ), 'files' => $files['files'] ?? array() );
 }
 echo '${ MARKER }' . wp_json_encode( $bots ) . '${ MARKER }';
 `;
@@ -94,7 +109,7 @@ export async function listSiteBots(
 export async function getSiteBotChoices(
 	execute: ExecuteCliCommand,
 	site: BotSite
-): Promise< { id: string; name: string }[] > {
+): Promise< { id: string; name: string; icon?: string }[] > {
 	if ( process.env.STUDIO_SITE_BOTS !== '1' ) {
 		return [];
 	}
@@ -110,5 +125,5 @@ export async function getSiteBotChoices(
 				emitter.on( 'error', ( { error } ) => reject( error ) );
 			} )
 	);
-	return bots.map( ( { id, name } ) => ( { id, name } ) );
+	return bots.map( ( { id, name, icon } ) => ( { id, name, icon } ) );
 }

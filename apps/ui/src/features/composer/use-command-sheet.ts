@@ -1,7 +1,8 @@
-import { MessageSquareTextIcon, SparklesIcon } from '@studio/ds/icons';
+import { MessageSquareTextIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useConnector } from '@/data/core';
 import { useSessions } from '@/data/queries/use-sessions';
+import { AgentAvatar } from '@/lib/agent-avatar';
 import { getSessionTitle } from '@/lib/chat-mention';
 import {
 	getAiSkillCommands,
@@ -9,7 +10,7 @@ import {
 	type SkillSlashCommand,
 } from '@studio/agent/protocol/slash-commands';
 import { getActiveCommand } from '@studio/ds';
-import { useState } from 'react';
+import { createElement, useState } from 'react';
 import type { SiteAgent } from '@studio/providers';
 import {
 	getChatFragment,
@@ -98,7 +99,7 @@ export function useCommandSheet( {
 		  } )
 		: [];
 	const mentionedBots = mention?.startsWith( '@' )
-		? ( bots ?? [] ).flatMap( ( { id, name } ) => {
+		? ( bots ?? [] ).flatMap( ( { id, name, icon } ) => {
 				const label = name.replace( /\s+/g, ' ' ).trim() || id;
 				if ( ! [ id, label ].some( ( text ) => text.toLocaleLowerCase().includes( query ) ) )
 					return [];
@@ -111,7 +112,7 @@ export function useCommandSheet( {
 						description: bots?.some( ( bot ) => bot.id !== id && bot.name === name )
 							? id
 							: undefined,
-						icon: SparklesIcon,
+						icon: createElement( AgentAvatar, { name: label, icon } ),
 						token: '@[' + title + '](bot:' + id + ')',
 					},
 				];

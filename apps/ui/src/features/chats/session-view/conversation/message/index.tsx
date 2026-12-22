@@ -2,6 +2,7 @@ import { attachmentRows } from '../image-gallery/rows';
 import { galleryId, imageEntry } from '@/data/image-reply';
 import toolStyles from '@/features/chats/tool-link/style.module.css';
 import { botMentionPattern } from '@studio/agent/protocol/bot-mention';
+import { AgentAvatar } from '@/lib/agent-avatar';
 import { chatMentionPattern } from '@/lib/chat-mention';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { AttachmentChip, AttachmentChipTrigger } from '@studio/ds';
@@ -277,6 +278,7 @@ export const AssistantText = memo( function AssistantText( {
 	text,
 	messageText,
 	agentName,
+	agentIcon,
 	copyText,
 	streaming,
 	...joined
@@ -288,6 +290,7 @@ export const AssistantText = memo( function AssistantText( {
 	text: string;
 	messageText: string;
 	agentName?: string;
+	agentIcon?: string;
 	copyText?: string;
 	streaming?: boolean;
 } & MessageMenuProps &
@@ -303,7 +306,12 @@ export const AssistantText = memo( function AssistantText( {
 			} }
 		>
 			<div className={ styles.assistantText } { ...joinedAttributes( joined ) }>
-				{ agentName && <div className={ styles.agentName }>{ agentName }</div> }
+				{ agentName && (
+					<div className={ styles.agentName }>
+						<AgentAvatar name={ agentName } icon={ agentIcon } />
+						{ agentName }
+					</div>
+				) }
 				<Markdown streaming={ streaming }>{ text }</Markdown>
 			</div>
 			{ showActions && (

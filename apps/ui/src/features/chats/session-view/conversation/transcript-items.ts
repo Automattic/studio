@@ -70,6 +70,8 @@ type RenderItem =
 			text: string;
 			messageText: string;
 			agent?: string;
+			// As the message that asked for this reply named the agent.
+			agentName?: string;
 			copyText?: string;
 			streaming?: boolean;
 	  }
@@ -154,7 +156,7 @@ function collectAssistantMessageItems(
 	entry: SessionEntry,
 	entryIndex: number,
 	resultsByToolCallId?: Map< string, NormalizedToolResult >,
-	bot?: string
+	bot?: { id: string; name: string }
 ): void {
 	const message = ( entry as { message?: unknown } ).message as PiAssistantMessageLike | undefined;
 	if ( ! message || message.role !== 'assistant' || ! Array.isArray( message.content ) ) {
@@ -189,7 +191,8 @@ function collectAssistantMessageItems(
 							? undefined
 							: message.provider === 'a2a'
 							? message.agent || 'site-agent'
-							: bot ),
+							: bot?.id ),
+					agentName: message.provider === 'a2a' ? undefined : bot?.name,
 					copyText: block === lastTextBlock ? fullMessageText : undefined,
 					streaming: streaming || undefined,
 				} );
@@ -337,7 +340,7 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 	const foldedReplies = new Set< SessionEntry >();
 	const branchOrigin = getBranchOrigin( entries );
 	// Who answers the current prompt, when it isn't Studio.
-	let bot: string | undefined;
+	let bot: { id: string; name: string } | undefined;
 	for ( let entryIndex = 0; entryIndex < entries.length; entryIndex += 1 ) {
 		const entry = entries[ entryIndex ];
 		if ( entry === branchOrigin && branchOrigin.data?.sessionId && branchOrigin.data.entryId ) {
@@ -354,7 +357,7 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 			const data = ( entry as StudioCustomEntry< 'studio.user_prompt' > ).data;
 			if ( ! data || ( data.source !== 'prompt' && data.source !== 'steer' ) ) continue;
 			// A steer joins the turn that is running, whoever it mentions.
-			if ( data.source === 'prompt' ) bot = getMentionedBots( data.text ?? '' )[ 0 ]?.name;
+			if ( data.source === 'prompt' ) bot = getMentionedBots( data.text ?? '' )[ 0 ];
 			const timestamp = getTimestamp( entry );
 			const { attachments, source, previews } = imageReplyContent( data );
 			if ( data.visualAnnotations?.length ) {

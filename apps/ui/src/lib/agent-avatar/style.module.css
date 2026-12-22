@@ -1,0 +1,18 @@
+.avatar {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	flex: none;
+	border-radius: 50%;
+	object-fit: cover;
+}
+
+span.avatar {
+	background: var( --foreground );
+	color: var( --background );
+	font-size: 9px;
+	font-weight: 600;
+	line-height: 1;
+}

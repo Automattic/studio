@@ -939,7 +939,7 @@ function SessionViewContent( {
 				) : data ? (
 					<Conversation
 						data={ data }
-						siteAgents={ agents }
+						siteAgents={ agents ?? localBots }
 						isRunning={ isRunning }
 						startedAt={ startedAt }
 						pendingQuestions={ pendingQuestionTexts }

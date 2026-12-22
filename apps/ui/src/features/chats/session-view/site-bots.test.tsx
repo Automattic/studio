@@ -11,6 +11,9 @@ import {
 import { renderApp } from '@/test/render';
 import { assistantTextEntry, promptEntry, turnClosedEntry } from '@/test/session-entries';
 
+const ICON = 'data:image/png;base64,aWNvbg==';
+const avatar = ( name: HTMLElement ) => name.querySelector( 'img' )?.getAttribute( 'src' );
+
 it( 'mentions a local site’s bot and credits its replies to it', async () => {
 	const connector = createFakeConnector(
 		{
@@ -30,11 +33,12 @@ it( 'mentions a local site’s bot and credits its replies to it', async () => {
 				},
 			],
 		},
-		{ getSiteBots: async () => [ { id: 'ledger', name: 'Ledger' } ] }
+		{ getSiteBots: async () => [ { id: 'ledger', name: 'Ledger', icon: ICON } ] }
 	);
 	renderApp( { connector, path: '/sessions/chat' } );
 	expect( await screen.findByText( '@Ledger who pays on the 9th?' ) ).toBeVisible();
 	expect( screen.getAllByText( 'Ledger' ) ).toHaveLength( 1 );
+	await waitFor( () => expect( avatar( screen.getByText( 'Ledger' ) ) ).toBe( ICON ) );
 	expect( screen.queryByRole( 'button', { name: 'Agent' } ) ).not.toBeInTheDocument();
 
 	const input = await screen.findByRole( 'combobox' );
@@ -85,7 +89,7 @@ it( 'mentions a live site’s agent and credits each of several replies', async 
 								url: 'https://acme.test',
 								contentDir: '/srv/www/wp-content',
 								agents: [
-									{ id: 'ledger', name: 'Ledger' },
+									{ id: 'ledger', name: 'Ledger', icon: ICON },
 									{ id: 'editor', name: 'Editor' },
 								],
 							},
@@ -95,7 +99,8 @@ it( 'mentions a live site’s agent and credits each of several replies', async 
 	);
 	renderApp( { connector, path: '/sessions/chat' } );
 	expect( await screen.findByText( '@Ledger @Editor who is due?' ) ).toBeVisible();
-	expect( await screen.findByText( 'Editor' ) ).toBeVisible();
+	expect( await screen.findByText( 'Editor' ) ).toHaveTextContent( 'EEditor' );
+	expect( avatar( screen.getAllByText( 'Ledger' )[ 0 ] ) ).toBe( ICON );
 	// The menu says whose chat it is; a mention brings in another.
 	const picker = await screen.findByRole( 'button', { name: 'Agent' } );
 	await waitFor( () => expect( picker ).toHaveTextContent( 'Ledger' ) );

@@ -16,6 +16,7 @@ import {
 	VisuallyHidden,
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
+import { AgentAvatar } from '@/lib/agent-avatar';
 import { FileImageIcon, ModelsIcon, PaperclipIcon, PlusIcon } from '@studio/ds/icons';
 import { type ProviderId, type SiteAgent } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
@@ -974,7 +975,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 									...( siteAgents ?? [] ).map( ( { id, name, icon } ) => ( {
 										id: `site:${ id }`,
 										name,
-										icon: icon && <img className={ styles.agentIcon } src={ icon } alt="" />,
+										icon: <AgentAvatar name={ name } icon={ icon } />,
 									} ) ),
 								] }
 								value={ siteAgent ? `site:${ siteAgent.agentId }` : '' }

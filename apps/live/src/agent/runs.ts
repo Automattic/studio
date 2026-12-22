@@ -5,6 +5,7 @@ import { pendingGalleryChange } from '@studio/agent/protocol/gallery-edit';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import { collectQuestionAnswers } from '@studio/agent/protocol/agent-events';
 import { formatReplyPrompt } from '@studio/agent/protocol/reply-reference';
+import { resolveSkillFromPrompt } from '@studio/agent/protocol/slash-commands';
 import {
 	getSessionSiteAgent,
 	resolveActiveSiteFromEntries,
@@ -13,6 +14,8 @@ import {
 	resolveSessionModelForProvider,
 	resolveSessionThinking,
 } from '@studio/agent/protocol/sessions/model';
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
+import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import {
 	canUsePaidAiModels,
 	fetchStudioAssistantQuota,
@@ -102,6 +105,10 @@ export class LiveAgentRuns {
 				} );
 			}
 		}
+		void this.host.tracks.record( TRACKS_EVENTS.CODE_SESSION_CREATED, {
+			...getAiTracksIdentity( summary.id ),
+			has_site: Boolean( site ),
+		} );
 		return summary;
 	}
 
@@ -312,6 +319,17 @@ export class LiveAgentRuns {
 		let errorMessage: string | undefined;
 		let galleryImportFailed = false;
 		let galleryUpdate: StudioTurnClosedData[ 'galleryUpdate' ];
+		const thinking = resolveSessionThinking( chat.entries, model );
+		// The same props as the CLI's chat events. Chats here run on WordPress.com's tiers.
+		const tracksProps = {
+			turn_id: options.turnId,
+			...getAiTracksIdentity( sessionId ),
+			provider: 'wpcom',
+			connection_method: getProvider( 'wpcom' ).account?.methods[ 0 ]?.id,
+			model,
+			model_family: 'studio',
+			thinking: thinking ?? 'default',
+		};
 		try {
 			const selected = resolveActiveSiteFromEntries( chat.entries );
 			const remoteSite = selected?.remoteSite ?? chat.site?.id;
@@ -321,6 +339,12 @@ export class LiveAgentRuns {
 				readAgentSettings(),
 				remoteSite && url ? isUnlaunchedPreview( signIn.token, remoteSite ) : false,
 			] );
+			void this.host.tracks.record( TRACKS_EVENTS.CODE_MESSAGE_SENT, {
+				...tracksProps,
+				ability_name: resolveSkillFromPrompt( prompt ),
+				has_images: Boolean( options.images?.length ),
+				has_files: false,
+			} );
 			const activeSite: SiteInfo | undefined =
 				remoteSite && url
 					? {
@@ -389,7 +413,7 @@ export class LiveAgentRuns {
 							{ agentId: siteAgent.agentId, sessionId, model: siteAgent.model, client: APP_CLIENT }
 					  )
 					: await wpcomAi.model( signIn, model, { sessionId } ),
-				thinking: resolveSessionThinking( chat.entries, model ),
+				thinking,
 				activeSite,
 				userInstructions: settings.instructions,
 				client: APP_CLIENT,
@@ -455,6 +479,11 @@ export class LiveAgentRuns {
 				} )
 				.catch( () => undefined );
 			await chats.releaseLease( sessionId );
+			void this.host.tracks.record( TRACKS_EVENTS.CODE_TURN_COMPLETED, {
+				...tracksProps,
+				outcome: status,
+				duration_ms: Date.now() - run.startedAt,
+			} );
 			this.emit( run, {
 				type: 'turn.completed',
 				timestamp: nowIso(),

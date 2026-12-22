@@ -26,6 +26,13 @@ export function readSettings( { fresh = false } = {} ): Promise< Settings > {
 	return loaded;
 }
 
+// The settings as any of this browser's tabs last changed them, which a worker that read them
+// earlier would miss.
+export async function readLatestSettings(): Promise< Settings > {
+	const settings = await readSettings();
+	return ( await kvGet< Settings >( CACHE_KEY ) ) ?? settings;
+}
+
 export async function readSetting< T >( name: string ): Promise< T | undefined > {
 	return ( await readSettings() )[ name ] as T | undefined;
 }

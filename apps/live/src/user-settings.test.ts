@@ -1,4 +1,6 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
+import { recordLiveTracksEvent } from './tracks';
 import {
 	keepSiteInSidebar,
 	readAgentSettings,
@@ -149,4 +151,37 @@ it( 'changes preferences by name, back to the default with null, and applies pin
 	} );
 	await updatePreferences( defaults, { pinnedEffortChange: { key: 'wpcom:fast', level: null } } );
 	expect( await readPreferences( defaults ) ).toHaveProperty( 'pinnedModelEfforts', {} );
+} );
+
+it( 'records usage statistics until the user turns them off, and ignores a stored default', async () => {
+	vi.stubEnv( 'PROD', true );
+	onTestFinished( () => void vi.unstubAllEnvs() );
+	const defaults = { analyticsEnabled: true };
+	const user = { id: 42, email: 'someone@example.com' };
+	const pixels = () =>
+		vi
+			.mocked( fetch )
+			.mock.calls.map( ( [ url ] ) => String( url ) )
+			.filter( ( url ) => url.startsWith( 'https://pixel.wp.com/' ) );
+
+	// A default the app saved with other preferences before the setting was shown.
+	stored.preferences = { analyticsEnabled: false };
+	await readAgentSettings();
+	expect( await readPreferences( defaults ) ).toHaveProperty( 'analyticsEnabled', true );
+	await recordLiveTracksEvent( user, TRACKS_EVENTS.APP_LAUNCH );
+	const [ pixel ] = pixels();
+	expect( Object.fromEntries( new URL( pixel ).searchParams ) ).toMatchObject( {
+		_en: 'studio_app_launch',
+		_ut: 'wpcom:user_id',
+		_ui: '42',
+		channel: 'studio-cloud',
+	} );
+
+	// Turned off in another tab, which this context hasn't read again.
+	vi.resetModules();
+	const otherTab = await import( './user-settings' );
+	await otherTab.updatePreferences( defaults, { analyticsEnabled: false } );
+	expect( await otherTab.readPreferences( defaults ) ).toHaveProperty( 'analyticsEnabled', false );
+	await recordLiveTracksEvent( user, TRACKS_EVENTS.APP_LAUNCH );
+	expect( pixels() ).toHaveLength( 1 );
 } );

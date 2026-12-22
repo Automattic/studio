@@ -1,4 +1,5 @@
 import { isAutomatticianEmail } from '@studio/common/lib/automattician';
+import { getBrowserTracksProps } from '@studio/common/lib/browser-tracks';
 import {
 	__buildTracksPixelUrl,
 	TRACKS_EVENTS,
@@ -30,24 +31,6 @@ function isTestEnvironment(): boolean {
 	return ! import.meta.env.PROD || host === 'localhost' || host === '127.0.0.1';
 }
 
-// In this order: other browsers' user agents also name Chrome and Safari. On iOS each has its own token.
-const BROWSERS: [ name: string, version: RegExp ][] = [
-	[ 'edge', /Edg(?:A|iOS)?\/(\d+(?:\.\d+)?)/ ],
-	[ 'opera', /(?:OPR|OPT)\/(\d+(?:\.\d+)?)/ ],
-	[ 'samsung', /SamsungBrowser\/(\d+(?:\.\d+)?)/ ],
-	[ 'firefox', /(?:Firefox|FxiOS)\/(\d+(?:\.\d+)?)/ ],
-	[ 'chrome', /(?:Chrome|CriOS)\/(\d+(?:\.\d+)?)/ ],
-	[ 'safari', /Version\/(\d+(?:\.\d+)?).*Safari\// ],
-];
-
-function browserProps( userAgent: string ): TracksProps {
-	for ( const [ platform, version ] of BROWSERS ) {
-		const match = version.exec( userAgent );
-		if ( match ) return { platform, platform_version: match[ 1 ] };
-	}
-	return { platform: 'other' };
-}
-
 export async function recordLiveTracksEvent(
 	user: TracksUser | undefined,
 	event: TracksEventName,
@@ -56,9 +39,11 @@ export async function recordLiveTracksEvent(
 	if ( ! user || ( await readAnalyticsOptOut().catch( () => true ) ) ) {
 		return;
 	}
+	const browser = getBrowserTracksProps( globalThis.navigator?.userAgent );
 	const sent: TracksProps = {
 		...props,
-		...browserProps( globalThis.navigator?.userAgent ?? '' ),
+		platform: browser?.browser_name ?? 'other',
+		...browser,
 		app_version: __STUDIO_VERSION__,
 		channel: 'studio-cloud',
 		ui_version: 'v2',

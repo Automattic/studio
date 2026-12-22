@@ -520,6 +520,7 @@ describe( 'pi runtime', () => {
 			prompt: 'hello',
 			ai: { ...ai, model: { ...ai.model, baseUrl: '' }, stream: agentStream },
 			session: newSession(),
+			activeSite: { name: 'My Site', path: '/sites/my-site', running: true },
 			onEvent: () => {},
 		} ).result;
 
@@ -533,6 +534,8 @@ describe( 'pi runtime', () => {
 				expect.anything()
 			)
 		);
+		// Studio's own instructions, and paths on the user's computer, stay out of the prompt.
+		expect( mocks.customMessages ).toEqual( [] );
 	} );
 
 	it( 'offers generate_images only when the host has an image generator', async () => {

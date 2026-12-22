@@ -322,11 +322,13 @@ async function runTurn(
 	// The turn's context comes with its prompt when it differs from the one the conversation last
 	// stated, also when compaction summed that one up.
 	const stated = lastTurnContext( history.messages );
-	const context =
-		buildTurnContext( {
-			activeSite: config.activeSite,
-			liveSite: { path: live.path, drafts: live.drafts },
-		} ) || ( stated ? NO_ACTIVE_SITE : '' );
+	// A site's own agent has its own tools and knows its site, so it gets only the user's words.
+	const context = config.ai.stream
+		? ''
+		: buildTurnContext( {
+				activeSite: config.activeSite,
+				liveSite: { path: live.path, drafts: live.drafts },
+		  } ) || ( stated ? NO_ACTIVE_SITE : '' );
 	await agent.prompt( [
 		...( context && context !== stated ? [ customMessage( TURN_CONTEXT_TYPE, context ) ] : [] ),
 		userMessage( config.prompt, config.images ),

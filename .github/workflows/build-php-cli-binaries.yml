@@ -253,6 +253,14 @@ jobs:
           # still needed to install any missing Homebrew build deps.
           if [ "$RUNNER_OS" = "Linux" ]; then
             spc=(./bin/spc-gnu-docker)
+            # The wrapper replaces SPC's default C flags with a bare -fPIC, so
+            # gcc compiles PHP and its libraries at -O0. It doesn't pass our
+            # environment to the container, so patch the flags in the wrapper.
+            sed -i "s/'SPC_DEFAULT_C_FLAGS=-fPIC'/'SPC_DEFAULT_C_FLAGS=-fPIC -O2'/" bin/spc-gnu-docker
+            if ! grep -qF 'SPC_DEFAULT_C_FLAGS=-fPIC -O2' bin/spc-gnu-docker; then
+              echo "Could not set -O2 in bin/spc-gnu-docker; check how it sets SPC_DEFAULT_C_FLAGS at $SPC_REF." >&2
+              exit 1
+            fi
           else
             spc=(php bin/spc)
             "${spc[@]}" doctor --auto-fix

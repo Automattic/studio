@@ -556,7 +556,8 @@ async function createStudioAgentSession(
 	// conversation that stated a site and now has none says so, rather than
 	// leave the model working on the site it last named.
 	const stated = lastTurnContext( result.session.messages );
-	const context = turnContext || ( stated ? NO_ACTIVE_SITE : '' );
+	// A site's own agent has its own tools and knows its site, so it gets only the user's words.
+	const context = config.ai.stream ? '' : turnContext || ( stated ? NO_ACTIVE_SITE : '' );
 	if ( context && context !== stated ) {
 		await result.session.sendCustomMessage(
 			{ customType: TURN_CONTEXT_TYPE, content: context, display: false },

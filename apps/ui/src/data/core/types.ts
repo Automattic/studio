@@ -10,6 +10,7 @@ import type {
 	ChatQueue,
 	LoadedAiSession,
 	RemoteSessionSite,
+	SiteAgentSelection,
 } from '@studio/agent/protocol/sessions/types';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
@@ -586,6 +587,8 @@ export interface Connector {
 	// on the next turn; the change survives reloads because it's written to the
 	// session JSONL.
 	setSessionModel( sessionId: string, model: AiModelId ): Promise< void >;
+	// Switch who answers the next turn, without changing the chat context.
+	setSessionSiteAgent( sessionId: string, selection: SiteAgentSelection ): Promise< void >;
 	// Switch the model of the chat's site agent from its next turn.
 	setSessionSiteAgentModel( sessionId: string, model: string ): Promise< void >;
 	// Pin the session to an AI provider, with the model it should use there.

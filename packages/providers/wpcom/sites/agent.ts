@@ -9,13 +9,17 @@ export function createSiteAgentConnection(
 	{ token, blogId }: { token: string; blogId: number },
 	{ agentId, sessionId, model, client }: SiteAgentOptions
 ): AiConnection {
-	if ( agentId !== 'site-agent' ) {
-		throw new Error( `Unknown WordPress.com site agent: ${ agentId }` );
+	if ( ! /^[a-z0-9_-]+$/i.test( agentId ) ) {
+		throw new Error( `Invalid WordPress.com site agent slug: ${ agentId }` );
 	}
 	return createA2AConnection( {
-		endpoint: `https://public-api.wordpress.com/wpcom/v2/sites/${ blogId }/ai/agent/site-agent`,
+		endpoint: `https://public-api.wordpress.com/wpcom/v2/sites/${ blogId }/ai/agent/${ encodeURIComponent(
+			agentId
+		) }`,
 		headers: { Authorization: `Bearer ${ token }` },
+		redirect: 'error',
 		contextId: sessionId,
+		agentId,
 		model,
 		client,
 	} );

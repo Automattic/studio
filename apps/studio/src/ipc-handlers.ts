@@ -5,6 +5,7 @@ import {
 	loadHydratedAiSession,
 	readChatQueues,
 	searchSessionMessages,
+	setSessionSiteAgent,
 	setSessionSiteAgentModel,
 	updateHydratedAiSessionMetadata,
 	writeChatQueue,
@@ -227,6 +228,7 @@ import type {
 	AiSessionSummary,
 	LoadedAiSession,
 	RemoteSessionSite,
+	SiteAgentSelection,
 } from '@studio/agent/protocol/sessions/types';
 import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
 
@@ -476,6 +478,14 @@ export async function setAiSessionModel(
 		throw new Error( `Unknown AI model: ${ model }` );
 	}
 	await appendModelChangeEntry( getSessionsDirectory(), sessionId, '', model );
+}
+
+export async function setAiSessionSiteAgent(
+	_event: IpcMainInvokeEvent,
+	sessionId: string,
+	selection: SiteAgentSelection
+): Promise< void > {
+	await setSessionSiteAgent( getSessionsDirectory(), sessionId, selection );
 }
 
 export async function setAiSessionSiteAgentModel(

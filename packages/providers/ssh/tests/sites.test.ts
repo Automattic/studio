@@ -117,15 +117,22 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 			saved: Map< string, string >;
 			run: () => Promise< AssistantMessage >;
 		} ) => Promise< void >,
-		turn: RequestListener
+		turn: RequestListener,
+		protocolVersion = '1.0'
 	) {
 		const folder = site();
 		const http = createServer( ( req, res ) => {
 			if ( req.url?.endsWith( '/agent-card.json' ) ) {
 				res.end(
 					JSON.stringify( {
-						url: `http://${ req.headers.host }/wp-json/agents-api/v1/agent/editor`,
 						name: 'Editor',
+						supportedInterfaces: [
+							{
+								url: `http://${ req.headers.host }/wp-json/agents-api/v1/agent/editor`,
+								protocolBinding: 'JSONRPC',
+								protocolVersion,
+							},
+						],
 						capabilities: { streaming: true },
 						defaultInputModes: [ 'text/plain' ],
 					} )
@@ -186,10 +193,14 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 	const reply: RequestListener = ( _req, res ) => {
 		const frame = {
 			result: {
-				kind: 'status-update',
-				taskId: 'task',
-				final: true,
-				status: { state: 'completed', message: { parts: [ { kind: 'text', text: 'Hello' } ] } },
+				statusUpdate: {
+					taskId: 'task',
+					contextId: 'chat',
+					status: {
+						state: 'TASK_STATE_COMPLETED',
+						message: { messageId: 'reply', role: 'ROLE_AGENT', parts: [ { text: 'Hello' } ] },
+					},
+				},
 			},
 		};
 		res
@@ -255,6 +266,23 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 		);
 	} );
 
+	it( 'asks to update Agents API when the agent has no A2A 1.0 interface', async () => {
+		const turn = vi.fn( reply );
+		await withAgent(
+			undefined,
+			async ( { saved, run } ) => {
+				await expect( run() ).resolves.toMatchObject( {
+					stopReason: 'error',
+					errorMessage: 'Update the site’s Agents API to use A2A 1.0.',
+				} );
+				expect( turn ).not.toHaveBeenCalled();
+				expect( saved.size ).toBe( 0 );
+			},
+			turn,
+			'0.3'
+		);
+	} );
+
 	it.each( [ 401, 403 ] )(
 		'refreshes a rejected password only on 401 (HTTP %s)',
 		async ( status ) => {
@@ -275,7 +303,7 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 					} else {
 						await expect( run() ).resolves.toMatchObject( {
 							stopReason: 'error',
-							errorMessage: 'A2A message/stream: HTTP 403',
+							errorMessage: 'A2A SendStreamingMessage: HTTP 403',
 						} );
 					}
 					expect( saved.size ).toBe( 1 );
@@ -290,7 +318,7 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 					] );
 					for ( const { body } of requests ) {
 						expect( body ).toMatchObject( {
-							method: 'message/stream',
+							method: 'SendStreamingMessage',
 							params: { message: { contextId: 'chat' }, metadata: { model: 'fast' } },
 						} );
 					}
@@ -298,7 +326,7 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 						accepted = '';
 						await expect( run() ).resolves.toMatchObject( {
 							stopReason: 'error',
-							errorMessage: 'A2A message/stream: HTTP 401',
+							errorMessage: 'A2A SendStreamingMessage: HTTP 401',
 						} );
 						expect( readFileSync( path.join( folder, 'credentials-count' ), 'utf8' ).trim() ).toBe(
 							'3'

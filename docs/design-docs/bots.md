@@ -40,12 +40,12 @@ A bot is closer to a teammate than to a chat window: it has a role, a place wher
 
 Extra Chill is a music publication running on WordPress, with several bots in production:
 
-| Bot             | Its job                                | What limits it                                                 |
-| --------------- | -------------------------------------- | -------------------------------------------------------------- |
-| Extra Chill Bot | Builds and runs the site with its team | The permissions of the person speaking                         |
-| Events Bot      | Works on the events site               | Tied to that site, with web search and image tools turned off  |
-| Events Reviewer | Reviews event submissions              | Six tools: reading events and venues, and recording a decision |
-| Game Master     | Narrates an interactive story          | One tool: moving the story forward                             |
+| Bot             | Its job                                              | What limits it                                                 |
+| --------------- | ---------------------------------------------------- | -------------------------------------------------------------- |
+| Extra Chill Bot | The main bot: builds and runs the site with its team | The permissions of the person speaking                         |
+| Events Bot      | Works on the events site                             | Tied to that site, with web search and image tools turned off  |
+| Events Reviewer | Reviews event submissions                            | Six tools: reading events and venues, and recording a decision |
+| Game Master     | Narrates an interactive story                        | One tool: moving the story forward                             |
 
 The bots differ in job, tools, model and where they run. To the people using them they are the same kind of thing.
 
@@ -107,6 +107,8 @@ In WordPress Studio, creating or installing a bot is one **Add bot** action _(pl
 Adding a bot changes nothing for the bots already there. It answers in the chats and channels started with it, and elsewhere when it's mentioned. See [Who answers](#who-answers).
 
 **Start with one.** WordPress Studio's agent is there from the start, and it stays when other bots are added. Each new bot does its own job, and that job can include building and design. More bots are added one at a time, when there is a job for them. Nobody has to pick from a lineup to begin.
+
+**An organization can have a main bot,** the one its people go to first, such as Extra Chill Bot. An admin chooses it, and it has the `always` policy in channels that have no bot of their own. Choosing one doesn't remove or change WordPress Studio's agent.
 
 **Blueprints for bots** _(planned)_ are optional starting points for common jobs. A bot is defined in JSON and Markdown, so a blueprint is a bot package someone can add and then change by talking to it.
 
@@ -223,12 +225,13 @@ Each bot has a response policy in each channel or thread:
 
 WordPress stores the policy, and it works the same for every bot, WordPress Studio's agent included. People who manage a channel can change it there. The defaults:
 
-| Where                                                    | Default policy                        |
-| -------------------------------------------------------- | ------------------------------------- |
-| A one-to-one chat with a bot                             | `always`                              |
-| A channel or thread created with a bot                   | `always` for that bot                 |
-| A new chat in WordPress Studio, with no other bot chosen | `always` for WordPress Studio's agent |
-| A bot added or mentioned later, in any chat or channel   | `mention`                             |
+| Where                                                    | Default policy                             |
+| -------------------------------------------------------- | ------------------------------------------ |
+| A one-to-one chat with a bot                             | `always`                                   |
+| A channel or thread created with a bot                   | `always` for that bot                      |
+| A new chat in WordPress Studio, with no other bot chosen | `always` for WordPress Studio's agent      |
+| A channel with no bot of its own                         | `always` for the main bot, if there is one |
+| A bot added or mentioned later, in any chat or channel   | `mention`                                  |
 
 Adding a bot never changes another bot's policy.
 
@@ -439,7 +442,7 @@ Settled on December 22, 2026. Changing one takes a reason, recorded here.
 
 1. **A bot belongs to an organization, and an organization lives in one WordPress.** There is no separate kind of bot for sites and no global level above organizations. With one site, that site is the home. A separate home is added only when it's needed, for example for several sites, or to keep the bots off the public site.
 2. **Channels belong to the organization and can be about a site.** The hierarchy is organization → channel → thread.
-3. **No bot replaces another.** WordPress Studio's agent is there by default and stays when others are added. Each bot does its own job, which can include building and design, and answers according to its response policy.
+3. **No bot replaces another.** WordPress Studio's agent is there by default and stays when others are added. Each bot does its own job, which can include building and design, and answers according to its response policy. An organization can choose a main bot, such as Extra Chill Bot, that answers by default in its channels.
 4. **Local sites don't each get a bot.** WordPress Studio's agent works on all of them, and more bots are added when there is a job for them.
 5. **Only admins create bots.** A bot can hold tools and spend money. Anyone allowed to can bring their own bot, which answers only them.
 6. **The organization pays for its bots,** even when they work on someone else's site. A person pays for the bot they bring.

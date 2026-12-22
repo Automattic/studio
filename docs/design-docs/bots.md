@@ -129,16 +129,6 @@ The contract is the same for all three:
 - The reply is saved in the site's transcript, credited to the bot.
 - The conversation has one ID everywhere, which is the site's.
 
-### Bots built elsewhere
-
-A bot built with another framework, such as Hermes or OpenClaw, can join an organization the same way. It becomes a member of the home, so it can take part in any of the organization's channels it's added to, whether or not the channel is about a site. It keeps its own runtime, memory and model, and the home's policies and permissions decide when it answers and what it can reach.
-
-These bots are hosted elsewhere and reached by their web address. The plumbing is supported, and WordPress Studio has no interface for adding one for now; see [Out of scope](#out-of-scope). What exists:
-
-- Hermes and OpenClaw both include an A2A 1.0 server, which is off by default.
-- OpenClaw's doesn't stream replies, so WordPress Studio needs to support agents that don't ([#7024](https://github.com/Automattic/studio/issues/7024)).
-- WP Coding Agents can register a remote A2A bot as a member through site configuration. Automated tests cover this, but it hasn't been tried with a real Hermes or OpenClaw.
-
 ### The WordPress Studio bot
 
 WordPress Studio's built-in agent can join a site as that person's bot, for example `studio-chris` _(in review)_. It brings the tools on their computer: local sites, files and WP-CLI.
@@ -147,10 +137,6 @@ This is for reaching a person's own computer from a site's conversation. Nobody 
 
 - **It answers only its owner.** A mention from anyone else gets a short decline, because the bot acts with the owner's local tools. Sharing it can be a deliberate setting later.
 - **It answers while WordPress Studio is running.** Otherwise the turn waits, and is answered when WordPress Studio starts.
-
-### Other coding agents on a person's computer
-
-Someone who already uses Claude Code or Codex can bring it into a conversation as an external bot and mention it _(planned, low priority)_. WordPress Studio connects to it over the [Agent Client Protocol](https://agentclientprotocol.com) ([#7003](https://github.com/Automattic/studio/issues/7003)). It follows the same rules as the WordPress Studio bot: it answers only its owner, and only while WordPress Studio is running.
 
 ### When a bot is offline
 
@@ -381,7 +367,6 @@ As of December 22, 2026.
 | Members, response policies, mentions, attribution           | Released in Agents API                                                                                                                                                                           |
 | A2A 1.0 server                                              | Released in Agents API 0.46                                                                                                                                                                      |
 | Runtimes that register themselves and collect turns         | Released in WP Coding Agents 5.2                                                                                                                                                                 |
-| Remote A2A bots as members                                  | Released in WP Coding Agents                                                                                                                                                                     |
 | Switching between a site's bots in a chat                   | Merged in WordPress Studio [#6971](https://github.com/Automattic/studio/pull/6971); mentions replace it                                                                                          |
 | Members and mentions in site chats                          | WordPress Studio [#6929](https://github.com/Automattic/studio/pull/6929), draft                                                                                                                  |
 | Mentioning a live site's bots, with their names and avatars | WordPress Studio [#7021](https://github.com/Automattic/studio/pull/7021), draft proof of concept                                                                                                 |
@@ -392,7 +377,6 @@ As of December 22, 2026.
 | Mobile app                                                  | WordPress Studio [#6731](https://github.com/Automattic/studio/pull/6731), draft spike                                                                                                            |
 | Automations                                                 | Triggers and dispatch released in Data Machine and Agents API; rules and interface not started                                                                                                   |
 | Invites by link or email                                    | Merged in Agents API ([#683](https://github.com/Automattic/agents-api/pull/683), released in 0.50; [#688](https://github.com/Automattic/agents-api/pull/688)); WordPress Studio side not started |
-| Claude Code, Codex and other local coding agents            | Proposed in [#7003](https://github.com/Automattic/studio/issues/7003), not started                                                                                                               |
 | Channels tied to a site, channels without a bot             | Released in Agents API 0.52; WordPress Studio side not started                                                                                                                                   |
 | Organization switcher                                       | Not started                                                                                                                                                                                      |
 | Shared knowledge                                            | Released in Intelligence; gaps are listed under [Shared knowledge](#shared-knowledge); WordPress Studio side not started                                                                         |
@@ -411,7 +395,8 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 2. **Everyday use.** Add bot, the Bots screen, shared knowledge, approvals and automations.
 3. **Live sites and the team.** Channels beyond sites in the sidebar, and the organization switcher. Join a live site's conversations from WordPress Studio, move a bot from the computer to a server, invite teammates in one step, and use the mobile app ([#6731](https://github.com/Automattic/studio/pull/6731), draft) with notifications ([agents-api#643](https://github.com/Automattic/agents-api/issues/643)).
 4. **The WordPress Studio bot in a live site's conversations.** The site keeps the conversation and hands the turn to the app on its owner's computer.
-5. **External bots,** such as Claude Code or Codex on a person's computer. Low priority.
+
+[External bots](#external-bots) come after all of this.
 
 ### Bots on a server
 
@@ -429,12 +414,36 @@ One change is needed on WordPress.com before step 3: its site agent endpoint doe
 - The flag is `STUDIO_MULTIPLAYER=1`, for the desktop app, the browser app and the CLI. It's merged ([#7028](https://github.com/Automattic/studio/pull/7028)), so each piece can reach trunk as soon as it's ready.
 - The flag is removed when the feature is released to everyone.
 
+## External bots
+
+Everything above works without this section. An external bot is one that somebody built or runs with another product, and connects to an organization. External bots come after the rest of the [order of work](#order-of-work).
+
+There are two kinds:
+
+| Kind                       | Examples           | Connects over                                            | Answers                                      |
+| -------------------------- | ------------------ | -------------------------------------------------------- | -------------------------------------------- |
+| **Hosted elsewhere**       | Hermes, OpenClaw   | [A2A](https://a2a-protocol.org/), at its web address     | Whoever the home allows                      |
+| **On a person's computer** | Claude Code, Codex | [Agent Client Protocol](https://agentclientprotocol.com) | Its owner, while WordPress Studio is running |
+
+Both follow the same rules as any other bot. An external bot becomes a member of the home, can be added to any of its channels, and answers according to its response policy. It keeps its own runtime, memory and model. The home's permissions decide what it can reach.
+
+### Hosted elsewhere
+
+The plumbing is supported, and WordPress Studio has no interface for adding one for now ([#6990](https://github.com/Automattic/studio/issues/6990)). They can join through site configuration.
+
+- WP Coding Agents can register a remote A2A bot as a member. Automated tests cover this, but it hasn't been tried with a real Hermes or OpenClaw.
+- Hermes and OpenClaw both include an A2A 1.0 server, which is off by default.
+- OpenClaw's doesn't stream replies, so WordPress Studio needs to support agents that don't ([#7024](https://github.com/Automattic/studio/issues/7024)).
+
+### On a person's computer
+
+Someone who already uses Claude Code or Codex can bring it into a conversation and mention it _(planned)_. WordPress Studio connects to it ([#7003](https://github.com/Automattic/studio/issues/7003)). It follows the same rules as [the WordPress Studio bot](#the-wordpress-studio-bot).
+
 ## Out of scope
 
 - **Mirroring conversations between WordPress Studio and Discord or Slack.**
 - **A bot with several homes.** A bot can work on many sites, but it belongs to one organization, which keeps its memory and permissions.
 - **A marketplace of bots.**
-- **An interface for adding a bot by its address.** Bots hosted elsewhere, such as Hermes or OpenClaw, can join through site configuration. WordPress Studio doesn't offer it for now ([#6990](https://github.com/Automattic/studio/issues/6990)).
 - **How bots are hosted.** Running them on a server is its own project; see [Order of work](#order-of-work).
 
 ## Decisions
@@ -452,15 +461,14 @@ Settled on December 22, 2026. Changing one takes a reason, recorded here.
 9. **Studio's own site starts on the computer.** Hosting is offered when someone invites a teammate, or wants the same bots on their phone and in the browser.
 10. **An admin of a site grants a bot access to it,** sees it listed there, and can remove it. The bot's own permissions and those of the person asking both still apply.
 11. **A bot that runs on a person's computer answers only that person,** because it can reach their files. Bots that answer several people run on a server. WordPress Studio's agent can join the same channels as other bots, under this rule.
-12. **Claude Code, Codex and other coding agents on a person's computer can join as external bots that person brings.** They follow the same rule as WordPress Studio's agent: they run on their owner's computer and answer only their owner. This is low priority.
-13. **An organization's sites don't have to be WordPress.** Someone who manages the site or account connects it to the organization, and the home decides which bots and people can use that connection.
-14. **Bots hosted elsewhere are supported in the plumbing, not in the interface.** They can join through site configuration, and WordPress Studio has no screen for adding one for now.
-15. **Who answers, and on which model, is set in WordPress.** Response policies decide who answers, and each bot's settings decide its model. The message box has no menu for either. A mention brings a bot in.
-16. **Intelligence provides shared knowledge.** It stays its own plugin, installed when a home is set up.
-17. **People can be invited by a link that anyone can use, or by email.** A link gives only "can chat".
-18. **Start with the basics and iterate.** Extra screens, such as one list of everything waiting for approval, wait until people are using the basics.
-19. **Being in an organization means having been added to it.** An account on the home isn't enough, so a public site's subscribers and customers never see its channels.
-20. **The sidebar is a simple list:** the organization, its sites, its bots and its people, with other channels added later.
+12. **An organization's sites don't have to be WordPress.** Someone who manages the site or account connects it to the organization, and the home decides which bots and people can use that connection.
+13. **Who answers, and on which model, is set in WordPress.** Response policies decide who answers, and each bot's settings decide its model. The message box has no menu for either. A mention brings a bot in.
+14. **Intelligence provides shared knowledge.** It stays its own plugin, installed when a home is set up.
+15. **People can be invited by a link that anyone can use, or by email.** A link gives only "can chat".
+16. **Start with the basics and iterate.** Extra screens, such as one list of everything waiting for approval, wait until people are using the basics.
+17. **Being in an organization means having been added to it.** An account on the home isn't enough, so a public site's subscribers and customers never see its channels.
+18. **The sidebar is a simple list:** the organization, its sites, its bots and its people, with other channels added later.
+19. **External bots come last.** The plumbing supports them, and WordPress Studio has no screen for adding one for now. See [External bots](#external-bots).
 
 ## Open decisions
 

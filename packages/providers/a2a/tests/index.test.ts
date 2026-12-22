@@ -2,7 +2,7 @@
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { normalizeContext } from '@earendil-works/pi-ai';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createA2AConnection, readAgentCard, type A2AConversation } from '..';
 import { createSiteAgentConnection as createCardConnection } from '../../site-agent';
 import { createSiteAgentConnection } from '../../wpcom/sites/agent';
@@ -77,12 +77,17 @@ interface Answer {
 	drop?: 'connection' | 'event';
 	// Answer with one JSON document, as GetTask and errors do.
 	json?: boolean;
+	httpStatus?: number;
 }
 
-function answer( response: ServerResponse, id: unknown, { frames, drop, json }: Answer ) {
+function answer(
+	response: ServerResponse,
+	id: unknown,
+	{ frames, drop, json, httpStatus = 200 }: Answer
+) {
 	const payloads = frames.map( ( frame ) => JSON.stringify( { jsonrpc: '2.0', id, ...frame } ) );
 	if ( json ) {
-		response.writeHead( 200, { 'Content-Type': 'application/json' } );
+		response.writeHead( httpStatus, { 'Content-Type': 'application/json' } );
 		response.end( payloads[ 0 ] );
 		return;
 	}
@@ -103,6 +108,11 @@ const refused: Answer = {
 	frames: [ { error: { code: -32004, message: 'Unsupported operation' } } ],
 	json: true,
 };
+const rateLimited: Answer = {
+	frames: [ { error: { code: -32000, message: 'Peer is rate limited' } } ],
+	json: true,
+};
+const unavailable: Answer = { frames: [], json: true, httpStatus: 503 };
 
 const previousReply: AssistantMessage = {
 	role: 'assistant',
@@ -363,7 +373,64 @@ describe( 'createA2AConnection', () => {
 			methods: [ 'GetTask', 'GetTask' ],
 			deltas: [ 'Looking…', 'Hello ', 'world' ],
 		},
+		{
+			name: 'keeps polling after failed checks, and shows the reply once',
+			streaming: false,
+			answers: [
+				poll( { task: task( 'WORKING', 'Hello ' ) } ),
+				rateLimited,
+				unavailable,
+				{ frames: [], drop: 'connection' },
+				poll( task( 'COMPLETED', 'Hello world' ) ),
+			],
+			methods: Array( 4 ).fill( 'GetTask' ),
+			text: 'Hello world',
+			deltas: [ 'Hello ', 'world' ],
+		},
+		{
+			name: 'ends with the last error after 10 failed checks in a row',
+			streaming: false,
+			answers: [
+				poll( working.result ),
+				...Array< Answer >( 9 ).fill( rateLimited ),
+				poll( task( 'WORKING' ) ),
+				...Array< Answer >( 9 ).fill( unavailable ),
+				rateLimited,
+			],
+			methods: Array( 20 ).fill( 'GetTask' ),
+			error: 'Peer is rate limited',
+		},
+		{
+			name: 'stops polling when the credentials are rejected',
+			streaming: false,
+			answers: [ poll( working.result ), { ...unavailable, httpStatus: 401 } ],
+			methods: [ 'GetTask' ],
+			error: 'A2A GetTask: HTTP 401',
+		},
+		{
+			name: 'stops polling when the credentials are rejected with a JSON-RPC error',
+			streaming: false,
+			answers: [
+				poll( working.result ),
+				{
+					frames: [ { error: { code: -32000, message: 'Forbidden' } } ],
+					json: true,
+					httpStatus: 403,
+				},
+			],
+			methods: [ 'GetTask' ],
+			error: 'Forbidden',
+		},
 	] )( '$name', async ( { answers, streaming, methods = [], text, error, deltas } ) => {
+		// Only the client's own delays: fetch sets timers here too.
+		const backoffs = [ 250, 500, 1_000, 2_000, 4_000 ];
+		const { setTimeout } = globalThis;
+		const timers = vi
+			.spyOn( globalThis, 'setTimeout' )
+			.mockImplementation( ( callback, ms = 0, ...args ) =>
+				setTimeout( callback, backoffs.includes( ms ) ? 0 : ms, ...args )
+			);
+		onTestFinished( () => timers.mockRestore() );
 		const requests: object[] = [];
 		await withServer(
 			async ( request, response ) => {

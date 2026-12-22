@@ -37,7 +37,7 @@ import type {
 	StudioUserPromptData,
 	StudioTurnClosedData,
 } from '@studio/agent/protocol/sessions/entry-types';
-import type { TurnStatus } from '@studio/agent/protocol/sessions/types';
+import type { SiteAgentSelection, TurnStatus } from '@studio/agent/protocol/sessions/types';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { UserSkill } from '@studio/common/lib/user-skills';
 
@@ -129,7 +129,20 @@ export class LiveAgentRuns {
 		} );
 	}
 
-	// Switch the model of the chat's site agent from its next turn. The agent itself stays.
+	async setSessionSiteAgent( sessionId: string, selection: SiteAgentSelection ) {
+		const chat = await this.chats.read( sessionId );
+		const remoteSite =
+			chat && ( resolveActiveSiteFromEntries( chat.entries )?.remoteSite ?? chat.site?.id );
+		if ( ! remoteSite ) {
+			throw new Error( `Session ${ sessionId } has no remote site` );
+		}
+		await this.chats.appendCustom( sessionId, 'studio.site_agent', {
+			...selection,
+			siteId: remoteSite,
+		} );
+	}
+
+	// Switch only the model of the currently selected site agent.
 	async setSessionSiteAgentModel( sessionId: string, model: string ) {
 		const chat = await this.chats.read( sessionId );
 		const remoteSite =

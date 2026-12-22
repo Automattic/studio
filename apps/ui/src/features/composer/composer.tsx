@@ -146,6 +146,8 @@ interface ComposerProps {
 	environment?: 'local' | 'live';
 	siteAgents?: SiteAgent[];
 	siteAgent?: SiteAgentSelection;
+	// Whether Studio's own agent is one of the choices.
+	offerStudioAgent?: boolean;
 	onAgentChange?: ( selection: SiteAgentSelection | null ) => void;
 	// Switches the site agent's model in a chat that already started, where the agent is fixed.
 	onSiteModelChange?: ( model: string ) => void;
@@ -205,6 +207,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		siteActionDisabled = false,
 		environment = 'local',
 		siteAgents,
+		offerStudioAgent = true,
 		siteAgent,
 		onAgentChange,
 		onSiteModelChange,
@@ -272,6 +275,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	} );
 	const selectedAgent = siteAgents?.find( ( agent ) => agent.id === siteAgent?.agentId );
 	const siteModels = selectedAgent?.models;
+	const hasOtherAgent =
+		offerStudioAgent || siteAgents?.some( ( agent ) => agent.id !== siteAgent?.agentId );
 	const showAgentPicker = ! isField && ! draftEdit.editing && !! siteAgents?.length;
 	const showModelPicker =
 		! draftEdit.editing && ( siteAgent ? !! siteModels?.length : providers.length > 0 );
@@ -953,11 +958,15 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								label={ __( 'Agent' ) }
 								menuLabel={ __( 'Choose an agent' ) }
 								options={ [
-									{
-										id: '',
-										name: __( 'Studio' ),
-										icon: <StudioIcon className={ styles.agentIcon } />,
-									},
+									...( offerStudioAgent
+										? [
+												{
+													id: '',
+													name: __( 'Studio' ),
+													icon: <StudioIcon className={ styles.agentIcon } />,
+												},
+										  ]
+										: [] ),
 									...( siteAgents ?? [] ).map( ( { id, name, icon } ) => ( {
 										id: `site:${ id }`,
 										name,
@@ -966,7 +975,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								] }
 								value={ siteAgent ? `site:${ siteAgent.agentId }` : '' }
 								onChange={ ( id ) => onAgentChange?.( id ? { agentId: id.slice( 5 ) } : null ) }
-								disabled={ busy || sending || ! onAgentChange }
+								disabled={ busy || sending || ! onAgentChange || ! hasOtherAgent }
 								anchor={ rootNode }
 								open={ agentOpen }
 								onOpenChange={ changePickerOpen( setAgentOpen ) }

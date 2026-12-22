@@ -230,6 +230,7 @@ export interface A2AConversation {
 }
 
 type ConnectionOptions = Partial< A2AConversation > & {
+	agentId?: string;
 	model?: string;
 	client?: AgentClient;
 	// Called as each turn settles, including one that fails after the server named its context.
@@ -262,8 +263,10 @@ export function createA2AConnection( connection: ConnectionOptions ): AiConnecti
 		},
 		stream( model, context, options ) {
 			const stream = createAssistantMessageEventStream();
-			const output: AssistantMessage = {
+			// The agent that answered, so the chat can say who wrote each reply.
+			const output: AssistantMessage & { agent?: string } = {
 				role: 'assistant',
+				...( connection.agentId && { agent: connection.agentId } ),
 				content: [],
 				api: model.api,
 				provider: model.provider,

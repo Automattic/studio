@@ -53,6 +53,7 @@ import {
 	readSelectedAiProvider,
 } from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
+import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import {
 	canUsePaidAiModels,
@@ -694,7 +695,7 @@ export async function runCommand( options: {
 		// A local site's bot runs here, on the chat's own model: the one the message mentions, or
 		// the one the chat was started with.
 		const botId =
-			site?.id && ! remoteSite
+			isMultiplayerEnabled() && site?.id && ! remoteSite
 				? getMentionedBot( prompt )?.id ?? getSessionSiteAgent( sm.getEntries(), site.id )?.agentId
 				: undefined;
 		const bot = site && botId ? await readSiteBot( host, site.path, botId ) : undefined;

@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { getSiteBotsPath } from '@studio/common/lib/well-known-paths';
 import { z } from 'zod';
 import type { ExecuteCliCommand } from '@studio/common/lib/cli-process';
@@ -90,12 +91,12 @@ export async function listSiteBots(
 	}
 }
 
-/** The bots a message in the site's chats can mention, for the apps. Off without `STUDIO_SITE_BOTS=1`. */
+/** The bots a message in the site's chats can mention, for the apps. None unless multiplayer is on. */
 export async function getSiteBotChoices(
 	execute: ExecuteCliCommand,
 	site: BotSite
 ): Promise< { id: string; name: string }[] > {
-	if ( process.env.STUDIO_SITE_BOTS !== '1' ) {
+	if ( ! isMultiplayerEnabled() ) {
 		return [];
 	}
 	const bots = await listSiteBots(

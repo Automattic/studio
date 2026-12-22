@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises';
 import net from 'node:net';
 
 /*
- * Windows' OpenSSH can't keep a master connection for other processes to share. There, a keeper
+ * Windows' OpenSSH can't keep a master connection for other processes to share, and an SSH gateway
+ * that runs one session per connection, such as 20i's, refuses the sessions of one. There, a keeper
  * process holds one `ssh` session open in the background, running `shellServer` on the other end,
  * and runs the commands that each process sends it over a local pipe. It closes once idle.
  */

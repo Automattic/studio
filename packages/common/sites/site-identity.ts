@@ -4,7 +4,7 @@ import type { ExecuteCliCommand } from '@studio/common/lib/cli-process';
 
 // A site's active theme, read on demand through WP-CLI without starting its server.
 
-export const themeDetailsSchema = z.object( {
+const themeDetailsSchema = z.object( {
 	name: z.string().catch( '' ),
 	path: z.string(),
 	slug: z.string(),

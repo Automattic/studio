@@ -27,8 +27,11 @@ describe( 'design catalogs', () => {
 		}
 	} );
 
-	it( 'holds at least ten artistic directions with unique names and every cue line', () => {
+	it( 'holds at least ten artistic directions with unique names, a ground, and every cue line', () => {
 		const directions = loadDesignCatalog( 'directions' );
+		for ( const direction of directions ) {
+			expect( [ 'light', 'dark' ], direction.name ).toContain( direction.ground );
+		}
 		expect( directions.length ).toBeGreaterThanOrEqual( 10 );
 		expect( new Set( directions.map( ( d ) => d.name ) ).size ).toBe( directions.length );
 		for ( const direction of directions ) {
@@ -62,18 +65,50 @@ describe( 'renderDesignCatalogIndex', () => {
 			}
 		}
 	} );
+
+	it( 'shuffles the entries on every render', () => {
+		const body = findSkill( 'visual-design' )!.body;
+		expect( renderDesignCatalogIndex( body, seededRandom( 1 ) ) ).not.toBe(
+			renderDesignCatalogIndex( body, seededRandom( 2 ) )
+		);
+	} );
 } );
 
 describe( 'drawDesignEntries', () => {
-	it( 'returns the chosen directions as they are, with nothing drawn at random', () => {
-		const directions = loadDesignCatalog( 'directions' ).slice( 0, 4 );
-		const names = directions.map( ( entry ) => entry.name );
-		expect( drawDesignEntries( { kind: 'directions', count: 4, chosen: names } ) ).toEqual(
-			directions
+	it( 'draws directions from the catalog minus misfits, with a light and a dark one among four', () => {
+		const directions = loadDesignCatalog( 'directions' );
+		const dark = directions.filter( ( entry ) => entry.ground === 'dark' );
+		const excluded = directions
+			.filter( ( entry ) => entry.ground === 'light' )
+			.slice( 0, 5 )
+			.map( ( entry ) => entry.name );
+		for ( let seed = 1; seed <= 20; seed++ ) {
+			const drawn = drawDesignEntries(
+				{ kind: 'directions', count: 4, excluded },
+				seededRandom( seed )
+			);
+			expect( new Set( drawn ).size ).toBe( 4 );
+			expect( drawn.some( ( entry ) => excluded.includes( entry.name ) ) ).toBe( false );
+			expect( drawn.filter( ( entry ) => dark.includes( entry ) ).length ).toBeGreaterThan( 0 );
+			expect( drawn.filter( ( entry ) => ! dark.includes( entry ) ).length ).toBeGreaterThan( 0 );
+		}
+		expect( () =>
+			drawDesignEntries( {
+				kind: 'directions',
+				count: 1,
+				excluded: directions.slice( 3 ).map( ( entry ) => entry.name ),
+			} )
+		).toThrow( 'Only 3 directions are left' );
+	} );
+
+	it( 'returns named directions as they are', () => {
+		const [ named ] = loadDesignCatalog( 'directions' );
+		expect( drawDesignEntries( { kind: 'directions', count: 1, chosen: [ named.name ] } ) ).toEqual(
+			[ named ]
 		);
 		expect( () =>
-			drawDesignEntries( { kind: 'directions', count: 4, chosen: names.slice( 0, 2 ) } )
-		).toThrow( 'Pass 4 in chosen' );
+			drawDesignEntries( { kind: 'directions', count: 4, chosen: [ named.name ] } )
+		).toThrow( 'Pass the 4 named directions' );
 		expect( () =>
 			drawDesignEntries( { kind: 'directions', count: 1, chosen: [ 'Vaporwave' ] } )
 		).toThrow( 'design it from the brief' );

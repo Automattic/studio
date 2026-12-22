@@ -193,6 +193,151 @@ describe( 'previews', () => {
 		} );
 	} );
 
+	it.each( [
+		null,
+		{},
+		{ importId: 123 },
+		{ importStatus: 'importSuccess' },
+		new Error( 'imports unavailable' ),
+	] )(
+		'fails before rebuilding when the current import cannot be read (%j)',
+		async ( response ) => {
+			attachments( '679' );
+			if ( response instanceof Error ) get.mockRejectedValue( response );
+			else get.mockResolvedValue( response );
+
+			await expect(
+				wpcomSites.push(
+					config,
+					{ id: siteId, name: '' },
+					content,
+					{ preview: { originId: 'local-site' } },
+					vi.fn()
+				)
+			).rejects.toThrow( 'Failed to update preview site' );
+			expect( post ).not.toHaveBeenCalled();
+		}
+	);
+
+	it( 'says No new import appeared when a rebuild times out unchanged', async () => {
+		attachments( '679' );
+		get.mockResolvedValue( { importId: 'old', importStatus: 'importSuccess' } );
+		const errorLog = vi.spyOn( console, 'error' ).mockImplementation( () => undefined );
+
+		const update = wpcomSites.push(
+			config,
+			{ id: siteId, name: '' },
+			content,
+			{ preview: { originId: 'local-site' } },
+			vi.fn()
+		);
+		const assertion = expect( update ).rejects.toThrow(
+			'The preview site did not become ready within the timeout. No new import appeared (previous import old).'
+		);
+		await vi.advanceTimersByTimeAsync( 31 * 60 * 1000 );
+		await assertion;
+		expect( errorLog ).toHaveBeenCalledWith(
+			'The preview site did not become ready within the timeout. No new import appeared (previous import old).'
+		);
+		errorLog.mockRestore();
+	} );
+
+	it( 'says which import stalled when a rebuild starts and then times out', async () => {
+		attachments( '679' );
+		let reads = 0;
+		get.mockImplementation( () => {
+			reads += 1;
+			return Promise.resolve(
+				reads !== 2
+					? { importId: 'old', importStatus: 'importSuccess' }
+					: { importId: 'new', importStatus: 'importPending' }
+			);
+		} );
+		const errorLog = vi.spyOn( console, 'error' ).mockImplementation( () => undefined );
+
+		const update = wpcomSites.push(
+			config,
+			{ id: siteId, name: '' },
+			content,
+			{ preview: { originId: 'local-site' } },
+			vi.fn()
+		);
+		const assertion = expect( update ).rejects.toThrow(
+			'The preview site did not become ready within the timeout. Import new stalled with status importPending (previous import old).'
+		);
+		await vi.advanceTimersByTimeAsync( 31 * 60 * 1000 );
+		await assertion;
+		expect( errorLog ).toHaveBeenCalledWith(
+			'The preview site did not become ready within the timeout. Import new stalled with status importPending (previous import old).'
+		);
+		errorLog.mockRestore();
+	} );
+
+	it( 'stops a preview rebuild when the upload is cancelled', async () => {
+		const abort = vi.fn();
+		let rejectUpload: ( error: Error ) => void = () => undefined;
+		vi.mocked( createTusUpload ).mockReturnValue( {
+			promise: new Promise( ( _resolve, reject ) => {
+				rejectUpload = reject;
+			} ),
+			abort: () => {
+				abort();
+				rejectUpload( new Error( 'aborted' ) );
+			},
+		} );
+		const controller = new AbortController();
+		const update = wpcomSites.push(
+			config,
+			{ id: siteId, name: '' },
+			content,
+			{ preview: { originId: 'local-site' } },
+			vi.fn(),
+			controller.signal
+		);
+
+		controller.abort();
+		await expect( update ).rejects.toThrow();
+		expect( abort ).toHaveBeenCalled();
+		expect( post ).not.toHaveBeenCalled();
+	} );
+
+	it( 'bounds an unresponsive status request and distinguishes it from an unchanged import', async () => {
+		attachments( '679' );
+		get.mockResolvedValueOnce( { importId: 'old' } ).mockReturnValue( new Promise( () => {} ) );
+		const update = wpcomSites.push(
+			config,
+			{ id: siteId, name: '' },
+			content,
+			{ preview: { originId: 'local-site' } },
+			vi.fn()
+		);
+		const assertion = expect( update ).rejects.toThrow(
+			'did not return the preview import status in time (previous import old)'
+		);
+		await vi.advanceTimersByTimeAsync( 31 * 60 * 1000 );
+		await assertion;
+	} );
+	it( 'stops waiting for a rebuild when the update is cancelled', async () => {
+		attachments( '679' );
+		get.mockResolvedValue( { importId: 'old', importStatus: 'importSuccess' } );
+		const controller = new AbortController();
+		const update = wpcomSites.push(
+			config,
+			{ id: siteId, name: '' },
+			content,
+			{ preview: { originId: 'local-site' } },
+			vi.fn(),
+			controller.signal
+		);
+
+		await vi.advanceTimersByTimeAsync( 1000 );
+		controller.abort();
+		await expect( update ).rejects.toThrow();
+		expect( post ).toHaveBeenCalledWith(
+			expect.objectContaining( { path: `/sites/${ siteId }/wow-funnel/update` } )
+		);
+	} );
+
 	it( 'does not take the error of the build a rebuild replaces for its own', async () => {
 		attachments( '679' );
 		const failed = {

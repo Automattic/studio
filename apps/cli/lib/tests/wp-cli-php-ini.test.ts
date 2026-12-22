@@ -2,8 +2,7 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getDefaultPhpArgs } from 'cli/lib/native-php/config';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { deleteSiteOpcache } from 'cli/lib/wp-cli-php-ini';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
@@ -46,8 +45,6 @@ const site: ConfigSite = {
 	phpVersion: '8.5',
 };
 
-const originalPlatform = process.platform;
-
 function fakeChild() {
 	const child = new EventEmitter() as EventEmitter & Record< string, unknown >;
 	child.stdout = new PassThrough();
@@ -61,10 +58,6 @@ function fakeChild() {
 
 beforeEach( () => {
 	spawnMock.mockImplementation( () => fakeChild() );
-} );
-
-afterEach( () => {
-	Object.defineProperty( process, 'platform', { value: originalPlatform } );
 } );
 
 describe( 'opcache file cache', () => {
@@ -143,16 +136,4 @@ describe( 'opcache file cache', () => {
 		expect( fs.existsSync( directories[ 0 ] ) ).toBe( false );
 		expect( fs.existsSync( directories[ 1 ] ) ).toBe( true );
 	} );
-
-	it.each( [ 'darwin', 'linux', 'win32' ] as const )(
-		'is off for site server workers on %s',
-		( platform ) => {
-			Object.defineProperty( process, 'platform', { value: platform } );
-
-			const args = getDefaultPhpArgs( '8.4', { workerIndex: 0 } ).join( ' ' );
-
-			expect( args ).not.toContain( 'opcache.file_cache' );
-			expect( args ).not.toContain( 'opcache.enable_cli' );
-		}
-	);
 } );

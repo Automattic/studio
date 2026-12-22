@@ -1593,6 +1593,13 @@ export class AiChatUI implements AiOutputAdapter {
 		}
 	}
 
+	setSavingCheckpoint( saving: { siteId: string; first: boolean } | null ): void {
+		this.setConnecting( false );
+		if ( saving ) {
+			this.showLoader( __( 'Saving a checkpoint' ) );
+		}
+	}
+
 	private showLoader( message?: string ): void {
 		if ( ! this.loaderVisible ) {
 			// Re-attach trailing children in order so the final stack is

@@ -1,7 +1,6 @@
 import { loadDesignFrame } from '@/test/design-frame';
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import { READ_ADMIN_BAR_VISIBILITY_SCRIPT } from '@studio/common/lib/preview-shortcuts-script';
-import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useSyncExternalStore, type ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -95,6 +94,8 @@ type Guest = HTMLElement & {
 	reload: ReturnType< typeof vi.fn >;
 	loadURL: ReturnType< typeof vi.fn >;
 	adminBarVisible: boolean;
+	findInPage: ReturnType< typeof vi.fn >;
+	stopFindInPage: ReturnType< typeof vi.fn >;
 };
 
 function page() {
@@ -806,6 +807,28 @@ describe( 'site preview controls', () => {
 		expect( connector.signInLivePreview ).toHaveBeenCalledExactlyOnceWith( 'wpcom:456' );
 	} );
 
+	it( 'signs a live site in through a hidden webview in the Desktop app, then loads it again', async () => {
+		const liveUrl = 'https://example.wordpress.com';
+		const site = makeSite( { id: 'wpcom:456', name: 'Live site' } );
+		const connector = createFakeConnector();
+		connector.signInLivePreview.mockResolvedValue( `${ liveUrl }/?studio_live_sign_in=once` );
+		await renderPreview( 'desktop', { liveUrl, site }, connector );
+
+		const signedOut = page();
+		const signIn = await waitFor( () => {
+			const webview = document.querySelector( 'webview[hidden]' );
+			expect( webview ).toHaveAttribute( 'src', expect.stringContaining( 'once' ) );
+			expect( webview ).toHaveAttribute( 'partition', 'persist:site-preview' );
+			return webview!;
+		} );
+		fireEvent( signIn, new Event( 'did-stop-loading' ) );
+
+		await waitFor( () => expect( page() ).not.toBe( signedOut ) );
+		expect( page() ).toHaveAttribute( 'src', `${ liveUrl }/` );
+		expect( document.querySelector( 'webview[hidden]' ) ).not.toBeInTheDocument();
+		expect( connector.signInLivePreview ).toHaveBeenCalledExactlyOnceWith( 'wpcom:456' );
+	} );
+
 	it( 'shows the loading state for WP Admin until a framed live site is signed in', async () => {
 		const liveUrl = 'https://example.wordpress.com';
 		const site = makeSite( { id: 'wpcom:456', name: 'Live site' } );
@@ -880,33 +903,26 @@ describe( 'site preview controls', () => {
 		expect( connector.openSiteUrl ).toHaveBeenLastCalledWith( 'one', '/wp-admin/', {
 			autoLogin: true,
 		} );
-		expect( connector.trackEvent.mock.calls ).toEqual( [
-			[ TRACKS_EVENTS.SITE_OPEN_IN_BROWSER, { browser: 'external' } ],
-			[ TRACKS_EVENTS.SITE_OPEN_WP_ADMIN, { browser: 'external' } ],
-		] );
 	} );
 
-	it.each( [
-		[ '/about/', TRACKS_EVENTS.SITE_OPEN_IN_BROWSER ],
-		[ '/wp-admin/', TRACKS_EVENTS.SITE_OPEN_WP_ADMIN ],
-	] as const )( 'records a live preview opened externally at %s', async ( path, event ) => {
-		const connector = createFakeConnector();
-		const { user } = await renderPreview(
-			'browser',
-			{
-				path,
-				liveUrl: 'https://example.wordpress.com',
-			},
-			connector
-		);
-		await user.click( screen.getByRole( 'button', { name: 'Open this page in your browser' } ) );
-		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
-			`https://example.wordpress.com${ path }`
-		);
-		expect( connector.trackEvent ).toHaveBeenCalledExactlyOnceWith( event, {
-			browser: 'external',
-		} );
-	} );
+	it.each( [ '/about/', '/wp-admin/' ] )(
+		'opens a live preview externally at %s',
+		async ( path ) => {
+			const connector = createFakeConnector();
+			const { user } = await renderPreview(
+				'browser',
+				{
+					path,
+					liveUrl: 'https://example.wordpress.com',
+				},
+				connector
+			);
+			await user.click( screen.getByRole( 'button', { name: 'Open this page in your browser' } ) );
+			expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
+				`https://example.wordpress.com${ path }`
+			);
+		}
+	);
 
 	it( 'navigates without dropping the cache when the path changes with the nonce', async () => {
 		const { update } = await renderPreview( 'desktop' );
@@ -1751,4 +1767,140 @@ it( 'opens native links only from the active same-site guest in a background tab
 	update( { collapsed: true } );
 	request( `${ SITE_URL }/collapsed/` );
 	expect( document.querySelectorAll( 'webview' ) ).toHaveLength( 2 );
+} );
+
+it( 'opens find in the desktop preview with Ctrl+F and searches the guest page', async () => {
+	const subscribe = vi.fn(
+		( _channel: string, _listener: ( event: unknown, request: { guestId: number } ) => void ) =>
+			() => {}
+	);
+	vi.stubGlobal( 'ipcListener', { subscribe } );
+	const { user } = await renderPreview( 'desktop' );
+	const frame = guest( {
+		findInPage: vi.fn( () => 1 ),
+		stopFindInPage: vi.fn(),
+	} );
+	fireEvent( frame, new Event( 'dom-ready' ) );
+	finishLoading( 'desktop' );
+
+	screen.getByRole( 'textbox', { name: 'Address' } ).focus();
+	await user.keyboard( '{Control>}f{/Control}' );
+	const find = await screen.findByRole( 'textbox', { name: 'Find in page' } );
+	expect( find ).toHaveFocus();
+
+	await user.type( find, 'Hello' );
+	expect( frame.findInPage ).toHaveBeenCalledWith( 'Hello', {
+		forward: true,
+		findNext: true,
+		matchCase: false,
+	} );
+	fireEvent(
+		frame,
+		Object.assign( new Event( 'found-in-page' ), {
+			result: { requestId: 1, activeMatchOrdinal: 1, matches: 2, finalUpdate: true },
+		} )
+	);
+	expect( await screen.findByText( '1 of 2' ) ).toBeVisible();
+
+	await user.keyboard( '{Enter}' );
+	expect( frame.findInPage ).toHaveBeenLastCalledWith( 'Hello', {
+		forward: true,
+		findNext: false,
+		matchCase: false,
+	} );
+	await user.keyboard( '{Shift>}{Enter}{/Shift}' );
+	expect( frame.findInPage ).toHaveBeenLastCalledWith( 'Hello', {
+		forward: false,
+		findNext: false,
+		matchCase: false,
+	} );
+
+	await user.keyboard( '{Escape}' );
+	expect( screen.queryByRole( 'search', { name: 'Find in page' } ) ).not.toBeInTheDocument();
+	expect( frame.stopFindInPage ).toHaveBeenCalledWith( 'clearSelection' );
+} );
+
+it( 'ignores late match counts and closes from the toolbar back to the address', async () => {
+	const { user } = await renderPreview( 'desktop' );
+	let id = 0;
+	const frame = guest( { findInPage: vi.fn( () => ++id ), stopFindInPage: vi.fn() } );
+	fireEvent( frame, new Event( 'dom-ready' ) );
+	finishLoading( 'desktop' );
+	const trigger = screen.getByRole( 'textbox', { name: 'Address' } );
+	trigger.focus();
+	await user.keyboard( '{Control>}f{/Control}' );
+	const find = await screen.findByRole( 'textbox', { name: 'Find in page' } );
+	await user.type( find, 'ab' );
+	const report = ( requestId: number, matches: number ) =>
+		fireEvent(
+			frame,
+			Object.assign( new Event( 'found-in-page' ), {
+				result: { requestId, activeMatchOrdinal: 1, matches, finalUpdate: true },
+			} )
+		);
+	expect( screen.queryByText( 'No results' ) ).not.toBeInTheDocument();
+	report( 2, 3 );
+	report( 1, 9 );
+	expect( screen.getByText( '1 of 3' ) ).toBeVisible();
+	fireEvent.keyDown( find, { key: 'Escape', isComposing: true } );
+	expect( find ).toHaveFocus();
+	fireEvent.keyDown( find, { key: 'Enter', isComposing: true } );
+	expect( id ).toBe( 2 );
+	await user.clear( find );
+	report( 2, 3 );
+	expect( screen.queryByText( '1 of 3' ) ).not.toBeInTheDocument();
+	await user.type( find, 'c' );
+	fireEvent( frame, new Event( 'did-finish-load' ) );
+	expect( id ).toBe( 4 );
+	report( 4, 2 );
+	await user.tab();
+	expect( screen.getByRole( 'button', { name: 'Previous match' } ) ).toHaveFocus();
+	await user.keyboard( '{Escape}' );
+	expect( find ).not.toBeInTheDocument();
+	expect( trigger ).toHaveFocus();
+} );
+
+it( 'opens find when the preview guest asks for it, and ignores Ctrl+F outside the preview', async () => {
+	const listeners = new Map< string, ( event: unknown, request: { guestId: number } ) => void >();
+	vi.stubGlobal( 'ipcListener', {
+		subscribe: (
+			channel: string,
+			listener: ( event: unknown, request: { guestId: number } ) => void
+		) => {
+			listeners.set( channel, listener );
+			return () => listeners.delete( channel );
+		},
+	} );
+	const { update } = await renderPreview( 'desktop' );
+	const frame = guest( {
+		findInPage: vi.fn( () => 1 ),
+		stopFindInPage: vi.fn(),
+	} );
+	fireEvent( frame, new Event( 'dom-ready' ) );
+	finishLoading( 'desktop' );
+
+	const outside = document.createElement( 'input' );
+	outside.setAttribute( 'aria-label', 'Composer' );
+	document.body.append( outside );
+	outside.focus();
+	fireEvent.keyDown( outside, { key: 'f', ctrlKey: true } );
+	expect( screen.queryByRole( 'search', { name: 'Find in page' } ) ).not.toBeInTheDocument();
+
+	act( () => listeners.get( 'preview-find' )?.( undefined, { guestId: 7 } ) );
+	expect( screen.queryByRole( 'search', { name: 'Find in page' } ) ).not.toBeInTheDocument();
+	act( () => listeners.get( 'preview-find' )?.( undefined, { guestId: 42 } ) );
+	expect( await screen.findByRole( 'search', { name: 'Find in page' } ) ).toBeVisible();
+	frame.stopFindInPage.mockClear();
+	update( { collapsed: true } );
+	await waitFor( () => expect( frame.stopFindInPage ).toHaveBeenCalledWith( 'clearSelection' ) );
+	expect( screen.queryByRole( 'search', { name: 'Find in page' } ) ).not.toBeInTheDocument();
+	outside.remove();
+} );
+
+it( 'leaves Ctrl+F to the browser UI, which has no preview find bar', async () => {
+	const { user } = await renderPreview( 'browser' );
+	finishLoading( 'browser' );
+	screen.getByRole( 'textbox', { name: 'Address' } ).focus();
+	await user.keyboard( '{Control>}f{/Control}' );
+	expect( screen.queryByRole( 'search', { name: 'Find in page' } ) ).not.toBeInTheDocument();
 } );

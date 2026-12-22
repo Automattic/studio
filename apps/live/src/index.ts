@@ -7,6 +7,7 @@ export {
 	startSignIn,
 } from './auth';
 export { connectLiveBackend, warnBeforeLastTabCloses } from './client';
+export { recordLiveTracksEvent, recordSignIn } from './tracks';
 export {
 	keepSiteInSidebar,
 	readAgentInstructions,

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { connectLiveSite } from '../../sites/live-connection';
+import { connectLiveSite, signInLivePreview } from '../../sites/live-connection';
 import type { ExecuteCliCommand } from '../cli-process';
 
 const platform = process.platform;
@@ -21,3 +21,24 @@ it.each( [ 'darwin', 'linux', 'win32' ] )( 'runs `studio code connect` on %s', a
 		expect.anything()
 	);
 } );
+
+it.each( [
+	[
+		'for the app that frames the site',
+		'http://localhost:8081',
+		[ '--origin', 'http://localhost:8081' ],
+	],
+	[ 'for the site itself', undefined, [] ],
+] )(
+	'signs a live preview in through `studio code sign-in-preview` %s',
+	async ( _, origin, flags ) => {
+		const execute = vi.fn( () => {
+			throw new Error( 'ran' );
+		} ) as unknown as ExecuteCliCommand;
+		await expect( signInLivePreview( execute, 'wpcom:123', origin ) ).rejects.toThrow( 'ran' );
+		expect( execute ).toHaveBeenCalledWith(
+			[ 'code', 'sign-in-preview', 'wpcom:123', ...flags ],
+			expect.anything()
+		);
+	}
+);

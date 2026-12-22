@@ -88,9 +88,17 @@
 
 .assistantTurn {
 	position: relative;
-	display: flex;
+	display: grid;
+	grid-template-columns: minmax( 0, max-content ) calc(
+			var( --chat-action-slots ) * var( --control-size-sm )
+		);
 	align-items: center;
 	gap: var( --space-2 );
+}
+
+.agentName {
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
 }
 
 .assistantText {
@@ -105,19 +113,19 @@
 }
 
 .referenceChip[data-image-reply] {
-	height: var( --space-5 );
 	border: none;
 	margin-inline-end: var( --space-1 );
 }
-.referenceChip:has( .replyPreview ) {
-	height: var( --space-6 );
+
+.referenceChip[data-image-reply]:has( .referenceText ) {
+	height: var( --space-5 );
 }
 
 .replyPreview {
 	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
 	position: relative;
 	flex: none;
-	width: var( --space-6 );
+	width: var( --control-size );
 	aspect-ratio: 1;
 	overflow: hidden;
 	border-radius: var( --radius-sm );
@@ -173,7 +181,6 @@
 	border-radius: var( --radius-md );
 }
 
-.referenceChip:dir( rtl ) .replyIcon,
 .userTurn:dir( ltr ) .messageActions .replyIcon,
 .assistantTurn:dir( rtl ) .messageActions .replyIcon {
 	scale: -1 1;

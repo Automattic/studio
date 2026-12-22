@@ -5,7 +5,6 @@ import { BrowserWindow, clipboard, Menu, type IpcMainInvokeEvent } from 'electro
 import { vi } from 'vitest';
 import {
 	buildTextContextMenuTemplate,
-	hasTextClipboardFormat,
 	showTextContextMenu,
 	type TextContextMenuContext,
 	type TextContextMenuEnvironment,
@@ -141,17 +140,6 @@ describe( 'buildTextContextMenuTemplate', () => {
 		expect( copyCode ).toHaveBeenCalledWith( 'const answer = 42;' );
 	} );
 
-	it( 'offers a translated label for role-based clipboard actions', () => {
-		const template = buildTextContextMenuTemplate(
-			makeContext( { selectionText: 'coexist', isEditable: true } ),
-			actions,
-			makeEnvironment( { platform: 'linux', canPaste: true } )
-		);
-
-		expect( template.find( ( item ) => item.role === 'copy' )?.label ).toBe( 'Copy' );
-		expect( template.find( ( item ) => item.role === 'paste' )?.label ).toBe( 'Paste' );
-	} );
-
 	it( 'offers quoting for a selection in an agent reply and runs its action', () => {
 		const quoteSelection = vi.fn();
 		const template = buildTextContextMenuTemplate(
@@ -250,17 +238,6 @@ describe( 'buildTextContextMenuTemplate', () => {
 		);
 
 		expect( template ).toEqual( [] );
-	} );
-} );
-
-describe( 'hasTextClipboardFormat', () => {
-	it( 'detects plain text without reading clipboard contents', async () => {
-		vi.mocked( clipboard.has ).mockResolvedValue( true );
-		await expect( hasTextClipboardFormat() ).resolves.toBe( true );
-		expect( clipboard.has ).toHaveBeenCalledWith( 'text/plain' );
-
-		vi.mocked( clipboard.has ).mockResolvedValue( false );
-		await expect( hasTextClipboardFormat() ).resolves.toBe( false );
 	} );
 } );
 

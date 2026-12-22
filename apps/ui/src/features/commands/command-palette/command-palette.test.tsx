@@ -65,7 +65,7 @@ describe( 'command palette', () => {
 	it( 'keeps new site and settings available without sidebar commands in an empty hosted workspace', async () => {
 		const connector = createFakeConnector(
 			{ user: TEST_USER },
-			{ capabilities: { localMachine: false, remoteChats: true } }
+			{ capabilities: { localMachine: false } }
 		);
 		renderApp( { connector, path: '/' } );
 		await screen.findByText( 'WordPress Studio' );
@@ -166,6 +166,51 @@ describe( 'command palette', () => {
 		await user.click( option( 'Take a tour' ) );
 		expect( await screen.findByRole( 'dialog', { name: 'Start from scratch' } ) ).toBeVisible();
 		expect( connector.createSite ).not.toHaveBeenCalled();
+	} );
+
+	const recentChats = () =>
+		Array.from( { length: 5 }, ( _, index ) =>
+			chat( { id: String( index ), title: `Chat ${ index }` } )
+		);
+
+	it( 'hides chat search when pinning a chat leaves only four in Recent', async () => {
+		const connector = createFakeConnector( {
+			sites: [ testSite ],
+			sessions: recentChats(),
+			preferences: { sidebarPins: [ 'chat:0' ] },
+		} );
+		await renderPalette( { connector } );
+		const recent = within( await screen.findByRole( 'group', { name: 'Recent' } ) );
+		expect( recent.getAllByRole( 'button', { name: /^Chat / } ) ).toHaveLength( 4 );
+		expect( recent.queryByRole( 'button', { name: 'Search chats' } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'searches chat titles and archived messages from Recent without showing commands', async () => {
+		const connector = createFakeConnector( {
+			sites: [ testSite ],
+			sessions: [
+				...recentChats(),
+				{
+					summary: makeSession( { id: 'old', title: 'Homepage', archived: true } ),
+					entries: [ promptEntry( 'Update the navigation' ) ],
+				},
+			],
+		} );
+		const { history, user } = await renderPalette( { connector } );
+		const recent = within( await screen.findByRole( 'group', { name: 'Recent' } ) );
+		await user.click( recent.getByRole( 'button', { name: 'Search chats' } ) );
+		const field = await screen.findByRole( 'combobox', { name: 'Search chats' } );
+		expect( screen.getAllByRole( 'option' ) ).toHaveLength( 6 );
+		fireEvent.change( field, { target: { value: 'Chat 2' } } );
+		expect( option( 'Chat 2 Test site' ) ).toBeVisible();
+		expect( screen.getAllByRole( 'option' ) ).toHaveLength( 1 );
+		fireEvent.change( field, { target: { value: 'Settings' } } );
+		expect( await screen.findByText( 'No matching chats' ) ).toBeVisible();
+		fireEvent.change( field, { target: { value: 'navigation' } } );
+		await user.click(
+			await screen.findByRole( 'option', { name: /Homepage.*Archived.*Update the navigation/ } )
+		);
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/old' ) );
 	} );
 
 	it( 'shows each matching chat once and opens the conversation', async () => {

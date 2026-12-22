@@ -8,7 +8,7 @@ export function getInputString(
 	return typeof value === 'string' ? value.trim() : '';
 }
 
-export function splitCommandArgs( command: string ): string[] {
+function splitCommandArgs( command: string ): string[] {
 	return (
 		command
 			.match( /(?:[^\s"']+|"[^"]*"|'[^']*')+/g )
@@ -339,6 +339,7 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		site_connected_remote_sites: __( 'List connected remote sites' ),
 		scaffold_theme: __( 'Scaffold theme' ),
 		pick_design: __( 'Pick design' ),
+		compose_sections: __( 'Compose sections' ),
 		present_design_options: __( 'Present design options' ),
 		inspect_design: __( 'Inspect design' ),
 		validate_blocks: __( 'Validate blocks' ),
@@ -369,10 +370,6 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 }
 
 const BASH_DETAIL_MAX_LENGTH = 60;
-
-export function getFreeFormOptionDescription(): string {
-	return __( 'Reply in your own words instead of picking an option.' );
-}
 
 // Answers the questions still open when the user stops the run. Killing the
 // call without one leaves it with no result, which the model reads as a broken

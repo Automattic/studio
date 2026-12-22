@@ -10,6 +10,7 @@ import { registerCommand as registerImportCommand } from 'cli/commands/import.co
 import { registerCommand as registerMcpCommand } from 'cli/commands/mcp.command';
 import { registerCommand as registerPullCommand } from 'cli/commands/pull.command';
 import { registerCommand as registerPushCommand } from 'cli/commands/push.command';
+import { registerCommand as registerSiteCopyCommand } from 'cli/commands/site/copy.command';
 import { registerCommand as registerSiteCreateCommand } from 'cli/commands/site/create.command';
 import { registerCommand as registerSiteDeleteCommand } from 'cli/commands/site/delete.command';
 import { registerCommand as registerSiteListCommand } from 'cli/commands/site/list.command';
@@ -152,12 +153,14 @@ export async function main() {
 		const [
 			{ registerCommand: registerAiCommand },
 			{ registerCommand: registerAiConnectCommand },
+			{ registerCommand: registerAiSignInPreviewCommand },
 			{ setSshAgentHost },
 			{ getSavedRemoteSites },
 			{ getKeychain },
 		] = await Promise.all( [
 			import( 'cli/commands/ai' ),
 			import( 'cli/commands/ai/connect' ),
+			import( 'cli/commands/ai/sign-in-preview' ),
 			import( '@studio/providers/services' ),
 			import( '@studio/common/lib/remote-sites' ),
 			import( '@studio/common/lib/keychain' ),
@@ -169,6 +172,7 @@ export async function main() {
 		} );
 		registerAiCommand( aiYargs );
 		registerAiConnectCommand( aiYargs );
+		registerAiSignInPreviewCommand( aiYargs );
 		aiYargs.command(
 			'sessions',
 			__( 'List, resume, and delete code sessions' ),
@@ -189,6 +193,20 @@ export async function main() {
 				registerAiSessionsDeleteCommand( sessionsYargs );
 				registerAiSessionsListCommand( sessionsYargs );
 				registerAiSessionsResumeCommand( sessionsYargs );
+				sessionsYargs.command( {
+					command: '_undo-image <sessionId> <changeId>',
+					describe: false,
+					builder: ( args ) =>
+						args
+							.positional( 'sessionId', { type: 'string', demandOption: true } )
+							.positional( 'changeId', { type: 'string', demandOption: true } ),
+					handler: async ( { sessionId, changeId } ) => {
+						const { undoSessionImage } = await import( 'cli/commands/ai/sessions/undo-image' );
+						const { Logger } = await import( 'cli/logger' );
+						const result = await undoSessionImage( sessionId, changeId );
+						new Logger< string >().reportResult( { restored: result } );
+					},
+				} );
 				sessionsYargs
 					.version( false )
 					.demandCommand( 1, __( 'You must provide a valid code sessions command' ) );
@@ -234,6 +252,7 @@ export async function main() {
 	// `studio start`, `studio list`). These used to live under the `site` group,
 	// which is kept hidden below for backward compatibility.
 	registerSiteCreateCommand( studioArgv );
+	registerSiteCopyCommand( studioArgv );
 	registerSiteListCommand( studioArgv );
 	registerSiteStartCommand( studioArgv );
 	registerSiteStopCommand( studioArgv );
@@ -423,6 +442,7 @@ export async function main() {
 
 			registerSiteStatusCommand( sitesYargs );
 			registerSiteCreateCommand( sitesYargs );
+			registerSiteCopyCommand( sitesYargs );
 			registerSiteListCommand( sitesYargs );
 			registerSiteStartCommand( sitesYargs );
 			registerSiteStopCommand( sitesYargs );

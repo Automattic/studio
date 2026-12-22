@@ -18,8 +18,8 @@ describe( 'applyInitialValues', () => {
 	} );
 
 	it( 'restores defaults for suggestions that went away, but keeps what the person edited', () => {
-		const previous = getSuggestedFields( { phpVersion: '8.2', adminEmail: 'a@b.c' } );
-		const current = { ...defaults, phpVersion: '8.2' as const, adminEmail: 'mine@b.c' };
+		const previous = getSuggestedFields( { phpVersion: '8.3', adminEmail: 'a@b.c' } );
+		const current = { ...defaults, phpVersion: '8.3' as const, adminEmail: 'mine@b.c' };
 
 		const next = applyInitialValues( current, {}, defaults, previous, new Set( [ 'adminEmail' ] ) );
 

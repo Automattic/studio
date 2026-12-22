@@ -6,6 +6,7 @@ import {
 } from '@earendil-works/pi-agent-core';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import { chatMediaContext } from '@studio/agent/core/chat-media';
+import { prepareLiveGalleryEdit, type LiveGalleryEdit } from '@studio/agent/core/live-gallery-edit';
 import { PendingWork, runWithPendingWork } from '@studio/agent/core/pending-work';
 import { buildSystemPrompt, buildTurnContext } from '@studio/agent/core/system-prompt';
 import { getPayloadLimitViolation } from '@studio/agent/core/tool-safety';
@@ -28,7 +29,9 @@ import type { AnyStudioAgentTool } from '@studio/agent/core/tools/define-tool';
 import type { AskUserHandler, ShowQuestionsHandler, SiteInfo } from '@studio/agent/core/types';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
 import type { UserSkill } from '@studio/common/lib/user-skills';
-import type { AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/providers';
+import type { AgentClient, AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/providers';
+
+export { undoGalleryEdit } from '@studio/agent/core/gallery-references';
 
 const TURN_CONTEXT_TYPE = 'studio.turn_context';
 const EMPTY_STOP_CONTINUE_TYPE = 'studio.empty_stop_continue';
@@ -41,13 +44,14 @@ type NewEntry =
 	| { type: 'compaction'; summary: string; firstKeptEntryId: string; tokensBefore: number };
 
 // The agent's events, as the Node runtime emits them: `agent_end` says whether the turn goes on.
-export type BrowserAgentEvent = AgentEvent | ( AgentEvent & { willRetry: boolean } );
+type BrowserAgentEvent = AgentEvent | ( AgentEvent & { willRetry: boolean } );
 
 export interface BrowserAgentTurnConfig {
 	// The conversation the turn belongs to, for the model proxy and Tracks.
 	sessionId: string;
 	prompt: string;
 	images?: StudioChatImage[];
+	liveGalleryEdit?: LiveGalleryEdit;
 	// The conversation so far, as the session store keeps it, oldest first.
 	entries: SessionEntry[];
 	// Records an entry the turn adds to the conversation, and resolves with its id.
@@ -59,6 +63,8 @@ export interface BrowserAgentTurnConfig {
 	userInstructions?: string;
 	userSkills?: UserSkill[];
 	autoMode?: boolean;
+	// Where the user talks to Studio Code from (`@studio/agent/core/clients`).
+	client?: AgentClient;
 	onAskUser?: AskUserHandler;
 	onShowQuestions?: ShowQuestionsHandler;
 	onEvent( event: BrowserAgentEvent ): void;
@@ -237,6 +243,7 @@ async function runTurn(
 	const systemPrompt = buildSystemPrompt( {
 		userInstructions: config.userInstructions,
 		tools: tools.map( ( tool ) => ( { name: tool.name, promptSnippet: tool.promptSnippet } ) ),
+		client: config.client,
 	} );
 
 	const history = historyFromEntries( config.entries );
@@ -315,11 +322,13 @@ async function runTurn(
 	// The turn's context comes with its prompt when it differs from the one the conversation last
 	// stated, also when compaction summed that one up.
 	const stated = lastTurnContext( history.messages );
-	const context =
-		buildTurnContext( {
-			activeSite: config.activeSite,
-			liveSite: { path: live.path, drafts: live.drafts },
-		} ) || ( stated ? NO_ACTIVE_SITE : '' );
+	// A site's own agent has its own tools and knows its site, so it gets only the user's words.
+	const context = config.ai.stream
+		? ''
+		: buildTurnContext( {
+				activeSite: config.activeSite,
+				liveSite: { path: live.path, drafts: live.drafts },
+		  } ) || ( stated ? NO_ACTIVE_SITE : '' );
 	await agent.prompt( [
 		...( context && context !== stated ? [ customMessage( TURN_CONTEXT_TYPE, context ) ] : [] ),
 		userMessage( config.prompt, config.images ),
@@ -361,16 +370,25 @@ export function createBrowserAgent( { host }: { host: StudioAgentHost } ) {
 				if ( ! live ) {
 					throw new Error( 'This chat has no site it can work on.' );
 				}
+				let photo: Awaited< ReturnType< typeof prepareLiveGalleryEdit > >;
 				try {
-					return await runTurn(
+					photo = await prepareLiveGalleryEdit(
+						{ host, liveSite: live },
+						config.images,
+						config.liveGalleryEdit
+					);
+					const result = await runTurn(
 						host,
 						pendingWork,
-						config,
+						photo ? { ...config, prompt: config.prompt + '\n\n' + photo.prompt } : config,
 						live,
 						( created ) => ( agent = created ),
 						() => interrupted
 					);
+					if ( ! interrupted && result.failure === undefined ) await photo?.finish();
+					return result;
 				} finally {
+					await photo?.cleanup();
 					await live.close().catch( () => undefined );
 				}
 			};
@@ -396,20 +414,9 @@ export function createBrowserAgent( { host }: { host: StudioAgentHost } ) {
 	};
 }
 
-export { setPlatform, type AgentPlatform } from '@studio/agent/core/platform';
+export { setPlatform } from '@studio/agent/core/platform';
 export { fromBase64, toBase64 } from '@studio/agent/core/bytes';
 export { posixPath } from '@studio/agent/core/posix-path';
-export { createPageBrowser, type PageBrowser } from '@studio/agent/core/pages';
-export {
-	decodePageJobData,
-	encodePageJobData,
-	runPageJob,
-	type PageJobs,
-} from '@studio/agent/core/page-jobs';
-export type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
-export type {
-	AskUserHandler,
-	AskUserQuestion,
-	ShowQuestionsHandler,
-	SiteInfo,
-} from '@studio/agent/core/types';
+export { decodePageJobData, encodePageJobData } from '@studio/agent/core/page-jobs';
+export type { StudioAgentHost } from '@studio/agent/core/host';
+export type { AskUserQuestion, SiteInfo } from '@studio/agent/core/types';

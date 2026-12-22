@@ -23,7 +23,7 @@ export default class AppSettings {
 	async openFromAppMenu( electronApp: ElectronApplication ) {
 		await electronApp.evaluate( ( { BrowserWindow } ) => {
 			const window = BrowserWindow.getAllWindows().find( ( candidate ) => candidate.isVisible() );
-			window?.webContents.send( 'user-settings', { tabName: 'general' } );
+			window?.webContents.send( 'user-settings', {} );
 		} );
 		await expect( this.page.getByRole( 'combobox' ).first() ).toBeVisible();
 	}

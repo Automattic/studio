@@ -3,7 +3,6 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { readAuthToken } from '@studio/common/lib/auth-token';
-import { readConfig } from '@studio/common/lib/config/store';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import { getRemoteSites, recordRemoteSitePublish } from '@studio/common/lib/remote-sites';
 import { RemoteSiteError, type PushContent, type PushStatus } from '@studio/providers';
@@ -16,7 +15,6 @@ import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
 import { exportStaticContent } from 'cli/lib/static-content';
 import { onCancel, reportSyncActivity } from 'cli/lib/sync-activity';
 import { fetchSyncableSites } from 'cli/lib/sync-api';
-import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { Logger } from 'cli/logger';
 import { runCommand } from '../push';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
@@ -30,7 +28,7 @@ vi.mock( '@studio/common/lib/auth-token', async ( importActual ) => ( {
 } ) );
 vi.mock( '@studio/common/lib/config/store', () => {
 	const config = () => ( {
-		sites: [ { id: 'site-1', name: 'Private title', path: '/test/site', tracksId: siteTracksId } ],
+		sites: [ { id: 'site-1', name: 'Private title', path: '/test/site' } ],
 		snapshots: [],
 	} );
 	return {
@@ -76,7 +74,6 @@ vi.mock( '@studio/providers/services', async ( importOriginal ) => {
 		} ),
 	};
 } );
-vi.mock( 'cli/lib/tracks' );
 vi.mock( 'cli/lib/snapshots', () => ( {
 	getSnapshotsFromConfig: vi.fn().mockResolvedValue( [] ),
 } ) );
@@ -109,7 +106,6 @@ function reported() {
 	return vi.mocked( reportSyncActivity ).mock.calls.map( ( [ , activity ] ) => activity );
 }
 
-const siteTracksId = '6ad36785-267a-4e6d-b036-0a7460c76497';
 afterEach( () => vi.restoreAllMocks() );
 
 describe( 'CLI: studio push', () => {
@@ -174,10 +170,6 @@ describe( 'CLI: studio push', () => {
 				);
 			}
 			expect( reported().at( -1 ) ).toMatchObject( { kind: failed ? 'error' : 'success' } );
-			expect( recordTracksEvent ).toHaveBeenCalledWith(
-				TRACKS_EVENTS.SYNC_PUSH,
-				expect.objectContaining( { success: true } )
-			);
 		}
 	);
 
@@ -284,13 +276,6 @@ describe( 'CLI: studio push', () => {
 			'success',
 		] );
 		expect( reported()[ 1 ] ).toMatchObject( { remoteSiteId: remoteSite.id } );
-		expect( recordTracksEvent ).toHaveBeenCalledExactlyOnceWith(
-			TRACKS_EVENTS.SYNC_PUSH,
-			expect.objectContaining( { success: true, site_id: siteTracksId } )
-		);
-		expect( vi.mocked( recordTracksEvent ).mock.calls[ 0 ][ 1 ] ).not.toHaveProperty(
-			'preview_id'
-		);
 	} );
 
 	it( 'reports upload progress only when it changes', async () => {
@@ -308,18 +293,6 @@ describe( 'CLI: studio push', () => {
 			expect.stringContaining( '22%' ),
 			expect.stringContaining( '30%' ),
 		] );
-	} );
-
-	it( 'keeps a successful push and its event when the site ID cannot be read', async () => {
-		vi.mocked( readConfig ).mockRejectedValueOnce( new Error( 'Storage unavailable' ) );
-		await expect( runCommand( site.path, [ 'all' ], String( remoteSite.id ) ) ).resolves.toBe(
-			remoteSite
-		);
-		expect( recordTracksEvent ).toHaveBeenCalledExactlyOnceWith(
-			TRACKS_EVENTS.SYNC_PUSH,
-			expect.objectContaining( { success: true } )
-		);
-		expect( vi.mocked( recordTracksEvent ).mock.calls[ 0 ][ 1 ] ).not.toHaveProperty( 'site_id' );
 	} );
 	it( 'leaves wp-config.php out of the pushed archive', async () => {
 		await runCommand( site.path, [ 'sqls' ], String( remoteSite.id ) );
@@ -367,50 +340,6 @@ describe( 'CLI: studio push', () => {
 			message: expect.stringContaining( 'The database failed to import on the live site.' ),
 		} );
 	} );
-
-	it.each( [
-		[
-			'export',
-			'local_export',
-			() =>
-				vi.mocked( getExporter ).mockResolvedValue( {
-					on: vi.fn(),
-					export: () => Promise.reject( new Error( 'Export crashed' ) ),
-				} as never ),
-		],
-		[
-			'upload',
-			'upload',
-			() => pushes( [ { phase: 'uploading' } ], new Error( 'Upload crashed' ) ),
-		],
-		[
-			'remote backup',
-			'remote_backup',
-			() => pushes( [ { phase: 'creatingRemoteBackup' } ], new Error( 'Poll crashed' ) ),
-		],
-		[
-			'remote import',
-			'remote_import',
-			() => pushes( [ { phase: 'applyingChanges' } ], new Error( 'Poll crashed' ) ),
-		],
-	] )(
-		'attributes an uncoded failure during the %s to that step',
-		async ( _, failureReason, fail ) => {
-			fail();
-
-			await expect( runCommand( site.path, [ 'all' ], String( remoteSite.id ) ) ).rejects.toThrow();
-
-			expect( recordTracksEvent ).toHaveBeenCalledExactlyOnceWith(
-				TRACKS_EVENTS.SYNC_PUSH,
-				expect.objectContaining( {
-					success: false,
-					failure_reason: failureReason,
-					selection: 'full',
-					includes_database: true,
-				} )
-			);
-		}
-	);
 } );
 
 describe( 'CLI: studio push to a provider that publishes a static copy', () => {
@@ -493,10 +422,6 @@ describe( 'CLI: studio push to a provider that publishes a static copy', () => {
 			provider: 'spacefast',
 			remoteSiteId: 'spc_2',
 		} );
-		expect( recordTracksEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.SYNC_PUSH,
-			expect.objectContaining( { success: true, sync_type: 'spacefast' } )
-		);
 	} );
 
 	it( 'asks which site when several are connected and there is no terminal to pick one in', async () => {
@@ -530,7 +455,6 @@ describe( 'CLI: studio push to a provider that publishes a static copy', () => {
 		expect( exportStaticContent ).not.toHaveBeenCalled();
 		expect( spacefastSites.push ).not.toHaveBeenCalled();
 		expect( reportSyncActivity ).not.toHaveBeenCalled();
-		expect( recordTracksEvent ).not.toHaveBeenCalled();
 	} );
 
 	it( 'stops when the review declines, and says the site was named rather than picked', async () => {

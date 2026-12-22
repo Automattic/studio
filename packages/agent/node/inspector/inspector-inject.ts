@@ -97,9 +97,7 @@ async function dispatch( current: Session, event: string, detail: unknown ): Pro
 		.catch( () => undefined );
 }
 
-// `withEditor` reloads the open note into the editor, images included, so it is
-// left out on the high-frequency anchor updates.
-async function render( current: Session, withEditor = true ): Promise< void > {
+async function render( current: Session ): Promise< void > {
 	const { notes, editingId } = current;
 	const count = notes.filter( hasContent ).length;
 	const note = notes.find( ( item ) => item.id === editingId );
@@ -120,9 +118,6 @@ async function render( current: Session, withEditor = true ): Promise< void > {
 		accent: '#3858e9',
 		onAccent: '#eff0f2',
 	} );
-	if ( ! withEditor ) {
-		return;
-	}
 	await dispatch( current, current.noteEditorEvent, {
 		anchor: current.anchor,
 		count,

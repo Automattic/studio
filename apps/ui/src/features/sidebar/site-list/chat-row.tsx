@@ -25,7 +25,7 @@ import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
 import { useSessions } from '@/data/queries/use-sessions';
 import { chatPinKey } from '@/data/queries/use-sidebar-pins';
 import { useSites } from '@/data/queries/use-sites';
-import { useSessionPreviewActions } from '@/data/use-session-ui';
+import { useRevealSiteChat } from '@/data/use-open-site';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { ChatActionsMenuItems, useChatActions, getSessionTitle } from '@/features/chats';
 import { BulkMenu, useIsBulkTarget, useRowPressed, useSelectableRow } from './selection';
@@ -67,10 +67,10 @@ export function ChatRow( {
 	itemProps?: ReorderableItemProps;
 } ) {
 	const navigate = useNavigate();
-	const preview = useSessionPreviewActions();
+	const revealChat = useRevealSiteChat();
 	const { data: sites } = useSites();
-	const owner = findAiSessionOwnerSite( sites, session );
-	const runLayoutTransition = useUserWorkspaceLayoutTransition( owner?.id );
+	const ownerId = session.ownerSiteId ?? findAiSessionOwnerSite( sites, session )?.id;
+	const runLayoutTransition = useUserWorkspaceLayoutTransition( ownerId );
 	const isCurrentChat = useParams( {
 		strict: false,
 		select: ( params ) => params.sessionId === session.id,
@@ -88,7 +88,7 @@ export function ChatRow( {
 
 	const openChat = ( source: typeof navigation ) => {
 		runLayoutTransition( () => {
-			if ( owner ) preview?.setChatHidden( false, owner.id );
+			if ( ownerId ) revealChat( ownerId );
 			return navigate( {
 				to: '/sessions/$sessionId',
 				params: { sessionId: session.id },
@@ -98,10 +98,10 @@ export function ChatRow( {
 	};
 	const menuItems = (
 		<ChatActionsMenuItems actions={ actions }>
-			{ owner && onShowInSite && (
+			{ ownerId && onShowInSite && (
 				<Menu.Item
 					onClick={ () => {
-						onShowInSite( owner.id );
+						onShowInSite( ownerId );
 						openChat( 'site' );
 					} }
 				>
@@ -120,6 +120,7 @@ export function ChatRow( {
 						<SidebarMenuItem { ...itemProps } { ...selectable } { ...actions.shortcuts }>
 							<SidebarMenuButton
 								active={ active && ! isPreview }
+								aria-keyshortcuts={ itemProps?.[ 'data-reorder-keys' ] }
 								inset={ nested }
 								className={ needsInput ? styles.chatNeedsInput : undefined }
 								aria-current={ active ? 'page' : undefined }

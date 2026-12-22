@@ -22,6 +22,7 @@ export interface IpcEvents {
 		| { guestId: number; action: 'open-link' | 'attach-image'; url: string }
 		| { guestId: number; action: 'annotate'; x: number; y: number },
 	];
+	'preview-find': [ { guestId: number } ];
 	'pull-site': [ { remoteSiteId: number } ];
 	// `source` is what the site is created from, when it isn't the Blueprint itself.
 	'add-site-with-blueprint': [ { blueprint: Blueprint; source?: string } ];
@@ -42,7 +43,7 @@ export interface IpcEvents {
 	'toggle-sidebar': [ void ];
 	'toggle-panel': [ void ];
 	'set-workspace-layout': [ WorkspaceLayout ];
-	'user-settings': [ { tabName?: string; settingId?: string } ];
+	'user-settings': [ { settingId?: string } ];
 	'window-fullscreen-change': [ boolean ];
 	'ai-agent-event': [ AgentRunEvent ];
 	'app-update-status': [ AppUpdateStatus ];

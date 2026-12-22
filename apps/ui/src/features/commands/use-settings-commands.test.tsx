@@ -8,19 +8,9 @@ import type { PaletteCommand } from '@/features/commands/studio-commands';
 
 beforeEach( resetAppMessagesForTests );
 
-function setup(
-	collapse: boolean,
-	openChatOnSiteStart = true,
-	batchAnnotations = false,
-	analyticsEnabled = true
-) {
+function setup( collapse: boolean, analyticsEnabled = true ) {
 	const connector = createFakeConnector( {
-		preferences: {
-			autoCollapseSites: collapse,
-			openChatOnSiteStart,
-			batchAnnotations,
-			analyticsEnabled,
-		},
+		preferences: { autoCollapseSites: collapse, analyticsEnabled },
 	} );
 	const result: { current: PaletteCommand[] } = { current: [] };
 	function Probe() {
@@ -122,58 +112,8 @@ it.each( [ false, true ] )(
 	}
 );
 
-it.each( [ false, true ] )(
-	'changes the startup layout from the command palette (split: %s)',
-	async ( split ) => {
-		const { connector, result } = setup( false, split );
-		const command = () =>
-			result.current.find( ( entry ) => entry.id === 'settings-general-open-chat-on-site-start' );
-		await waitFor( () =>
-			expect( command()?.label ).toBe(
-				split ? 'Hide chat when a site starts' : 'Show chat when a site starts'
-			)
-		);
-		expect( command()?.aliases ).toContain( 'Start sites with chat' );
-		act( () => command()!.run() );
-		await waitFor( () =>
-			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
-				{
-					openChatOnSiteStart: ! split,
-				},
-				undefined
-			)
-		);
-		await waitFor( () =>
-			expect( getVisibleToasts()[ 0 ]?.title ).toBe(
-				split ? 'Sites will start with the panel expanded.' : 'Sites will start with chat.'
-			)
-		);
-	}
-);
-
-it.each( [ false, true ] )(
-	'toggles app-wide Batch notes from the palette (%s)',
-	async ( checked ) => {
-		const { connector, result } = setup( false, true, checked );
-		const command = () =>
-			result.current.find( ( entry ) => entry.id === 'settings-general-batch-notes' );
-		await waitFor( () =>
-			expect( command()?.label ).toBe(
-				checked ? 'Send annotations one at a time' : 'Send annotations together'
-			)
-		);
-		act( () => command()!.run() );
-		await waitFor( () =>
-			expect( connector.setUserPreferences ).toHaveBeenCalledWith(
-				{ batchAnnotations: ! checked },
-				undefined
-			)
-		);
-	}
-);
-
 it( 'offers sharing usage data until it is enabled', async () => {
-	const { connector, result } = setup( false, true, false, false );
+	const { connector, result } = setup( false, false );
 	const command = () =>
 		result.current.find( ( entry ) => entry.id === 'settings-general-usage-statistics' );
 	await waitFor( () => expect( command()?.label ).toBe( 'Share usage data' ) );

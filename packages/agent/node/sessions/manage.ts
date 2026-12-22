@@ -218,14 +218,13 @@ export async function setSessionSiteAgent(
 	selection: SiteAgentSelection
 ): Promise< void > {
 	const { summary, entries } = await loadAiSession( rootDirectory, sessionId );
-	const site = resolveActiveSiteFromEntries( entries );
-	const siteId = site?.remoteSite ?? site?.id;
-	if ( ! siteId ) {
-		throw new Error( `Session ${ summary.id } has no site` );
+	const remoteSite = resolveActiveSiteFromEntries( entries )?.remoteSite;
+	if ( ! remoteSite ) {
+		throw new Error( `Session ${ summary.id } has no remote site` );
 	}
 	await appendStudioEntry( rootDirectory, summary.id, 'studio.site_agent', {
 		...selection,
-		siteId,
+		siteId: remoteSite,
 	} );
 }
 

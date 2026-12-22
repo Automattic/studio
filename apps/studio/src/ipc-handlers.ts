@@ -626,10 +626,8 @@ export async function getSiteBots(
 	_event: IpcMainInvokeEvent,
 	siteId: string
 ): Promise< { id: string; name: string }[] > {
-	return getSiteBotChoices( executeCliCommand, {
-		id: siteId,
-		path: await requireSitePath( siteId ),
-	} );
+	const site = await readSite( siteId );
+	return site ? getSiteBotChoices( executeCliCommand, site ) : [];
 }
 
 export async function getSiteAgentFiles(

@@ -772,7 +772,7 @@ export interface Connector {
 
 	// One site's skills and instruction files. Switching one off keeps its
 	// edits, out of the folders agents read.
-	// The bots of a local site that a chat on it can talk to in place of Studio.
+	// The bots of a local site that a message in its chats can mention.
 	getSiteBots( siteId: string ): Promise< SiteAgent[] >;
 	getSiteAgentFiles( siteId: string, kind: SiteAgentFileKind ): Promise< SiteAgentFile[] >;
 	setSiteAgentFileEnabled(

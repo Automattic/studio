@@ -1,4 +1,4 @@
-import { MessageSquareTextIcon } from '@studio/ds/icons';
+import { MessageSquareTextIcon, SparklesIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useConnector } from '@/data/core';
 import { useSessions } from '@/data/queries/use-sessions';
@@ -10,6 +10,7 @@ import {
 } from '@studio/agent/protocol/slash-commands';
 import { getActiveCommand } from '@studio/ds';
 import { useState } from 'react';
+import type { SiteAgent } from '@studio/providers';
 import {
 	getChatFragment,
 	getCommandGroups,
@@ -22,6 +23,7 @@ export function useCommandSheet( {
 	siteId,
 	sessionId,
 	value,
+	bots,
 	commands,
 	userSkills: ownSkills = [],
 	isDisabled,
@@ -29,6 +31,8 @@ export function useCommandSheet( {
 	siteId?: string;
 	sessionId?: string;
 	value: string;
+	// The site's bots, which a message can mention.
+	bots?: SiteAgent[];
 	commands: ComposerCommand[];
 	// The user's own skills, for the site and for all sites. They show ahead of Studio's.
 	userSkills?: SkillSlashCommand[];
@@ -93,13 +97,37 @@ export function useCommandSheet( {
 				];
 		  } )
 		: [];
+	const mentionedBots = mention?.startsWith( '@' )
+		? ( bots ?? [] ).flatMap( ( { id, name } ) => {
+				const label = name.replace( /\s+/g, ' ' ).trim() || id;
+				if ( ! [ id, label ].some( ( text ) => text.toLocaleLowerCase().includes( query ) ) )
+					return [];
+				const title = label.replace( /\]/g, '］' ).slice( 0, 100 );
+				return [
+					{
+						value: 'bot:' + id,
+						label,
+						// Tells bots of the same name apart.
+						description: bots?.some( ( bot ) => bot.id !== id && bot.name === name )
+							? id
+							: undefined,
+						icon: SparklesIcon,
+						token: '@[' + title + '](bot:' + id + ')',
+					},
+				];
+		  } )
+		: [];
 	const open =
-		( chats.length > 0 || suggestions.open ) && ( !! addSearch || dismissedText !== value );
+		( mentionedBots.length > 0 || chats.length > 0 || suggestions.open ) &&
+		( !! addSearch || dismissedText !== value );
 	const groups = getCommandGroups( {
 		skills,
 		matches: suggestions.matches,
 		searching: suggestions.open && ! searchText.endsWith( '/' ),
 	} );
+	if ( mentionedBots.length ) {
+		groups.push( { label: __( 'Bots' ), heading: __( 'Bots' ), items: mentionedBots } );
+	}
 	if ( chats.length ) {
 		groups.push( {
 			label: __( 'Chats' ),
@@ -120,7 +148,7 @@ export function useCommandSheet( {
 			setHighlight( undefined );
 		},
 		skills,
-		chats,
+		mentions: [ ...mentionedBots, ...chats ],
 		groups,
 		highlight,
 		setHighlight,

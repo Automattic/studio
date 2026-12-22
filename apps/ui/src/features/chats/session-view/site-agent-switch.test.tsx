@@ -1,7 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
-import { setComposerText } from '@/test/composer-input';
-import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fake-connector';
+import { createFakeConnector, makeSession, TEST_USER } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 import { assistantTextEntry, promptEntry, turnClosedEntry } from '@/test/session-entries';
 import type { SessionEntry } from '@/data/core';
@@ -44,27 +43,6 @@ it( 'offers no switch in a chat with the site’s only agent', async () => {
 	await waitFor( () => expect( picker ).toHaveTextContent( 'Editor' ) );
 	expect( await screen.findByText( 'Draft ready.' ) ).toBeVisible();
 	expect( picker ).toBeDisabled();
-} );
-
-it( 'starts a chat on a local site with the bot picked for it', async () => {
-	const connector = createFakeConnector(
-		{ user: TEST_USER, sites: [ makeSite( { id: 'local', name: 'Shop' } ) ] },
-		{ getSiteBots: async () => [ { id: 'ledger', name: 'Ledger' } ] }
-	);
-	renderApp( { connector, path: '/sites/local/new' } );
-	const picker = await screen.findByRole( 'button', { name: 'Agent' } );
-	expect( picker ).toHaveTextContent( 'Studio' );
-	fireEvent.click( picker );
-	fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'Ledger' } ) );
-	await waitFor( () => expect( picker ).toHaveTextContent( 'Ledger' ) );
-
-	setComposerText( await screen.findByRole( 'combobox' ), 'Who pays on the 9th?' );
-	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
-	await waitFor( () =>
-		expect( connector.setSessionSiteAgent ).toHaveBeenCalledWith( expect.any( String ), {
-			agentId: 'ledger',
-		} )
-	);
 } );
 
 function connectorWithAgents( agents: SiteAgent[] ) {

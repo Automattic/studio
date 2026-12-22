@@ -2808,12 +2808,12 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.get(
 		'/sites/:id/bots',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const sitePath = await readSitePath( req.params.id );
-			if ( ! sitePath ) {
+			const site = await readSite( req.params.id );
+			if ( ! site ) {
 				res.status( 404 ).json( { error: 'Site not found.' } );
 				return;
 			}
-			res.json( await getSiteBotChoices( execute, { id: req.params.id, path: sitePath } ) );
+			res.json( await getSiteBotChoices( execute, site ) );
 		} )
 	);
 

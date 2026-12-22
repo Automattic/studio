@@ -90,7 +90,7 @@ export async function listSiteBots(
 	}
 }
 
-/** The bots a chat on the site can pick from, for the apps. Off without `STUDIO_SITE_BOTS=1`. */
+/** The bots a message in the site's chats can mention, for the apps. Off without `STUDIO_SITE_BOTS=1`. */
 export async function getSiteBotChoices(
 	execute: ExecuteCliCommand,
 	site: BotSite

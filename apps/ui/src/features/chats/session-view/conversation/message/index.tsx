@@ -1,6 +1,7 @@
 import { attachmentRows } from '../image-gallery/rows';
 import { galleryId, imageEntry } from '@/data/image-reply';
 import toolStyles from '@/features/chats/tool-link/style.module.css';
+import { botMentionPattern } from '@studio/agent/protocol/bot-mention';
 import { chatMentionPattern } from '@/lib/chat-mention';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { AttachmentChip, AttachmentChipTrigger } from '@studio/ds';
@@ -25,7 +26,8 @@ import styles from './style.module.css';
 import type { StudioChatAttachmentSummary } from '@studio/agent/protocol/sessions/entry-types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 
-function renderUserText( text: string, onOpenChat?: ( sessionId: string ) => void ) {
+function renderUserText( message: string, onOpenChat?: ( sessionId: string ) => void ) {
+	const text = message.replace( botMentionPattern, '@$1' );
 	const parts: ReactNode[] = [];
 	let start = 0;
 	for ( const match of text.matchAll( chatMentionPattern ) ) {

@@ -113,6 +113,8 @@ These files say who you are and what you know. You are ${
 		bot.name
 	}, not WordPress Studio Code, whatever the tools are called. Your own files outlast this chat: when you learn something worth keeping, or the user asks you to remember it, change your MEMORY.md with Edit before you say you will remember it.
 
+Others may have written earlier replies in this chat. A message containing @[Name](bot:ID) was answered by that bot; one without was answered by WordPress Studio Code, unless the chat has only ever been with you.
+
 ${ bot.files
 	.map(
 		( { filename, layer, path, content } ) =>

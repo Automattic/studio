@@ -6,6 +6,7 @@ import {
 	getMessagePreview,
 	type ReplyReference,
 } from '@studio/agent/protocol/reply-reference';
+import { getMentionedBot } from '@studio/agent/protocol/bot-mention';
 import {
 	closeSharedBrowser,
 	createAgent,
@@ -690,11 +691,13 @@ export async function runCommand( options: {
 						client,
 				  } )
 				: await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );
-		// A local site's bot runs here, on the chat's own model.
-		const localBot =
-			site?.id && ! remoteSite ? getSessionSiteAgent( sm.getEntries(), site.id ) : undefined;
-		const bot =
-			site && localBot ? await readSiteBot( host, site.path, localBot.agentId ) : undefined;
+		// A local site's bot runs here, on the chat's own model: the one the message mentions, or
+		// the one the chat was started with.
+		const botId =
+			site?.id && ! remoteSite
+				? getMentionedBot( prompt )?.id ?? getSessionSiteAgent( sm.getEntries(), site.id )?.agentId
+				: undefined;
+		const bot = site && botId ? await readSiteBot( host, site.path, botId ) : undefined;
 
 		ui.beginAgentTurn( sessionId );
 

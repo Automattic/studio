@@ -1,3 +1,4 @@
+import { getMentionedBot } from '@studio/agent/protocol/bot-mention';
 import type { GalleryDestination, GalleryUpdate } from '@studio/agent/protocol/gallery-edit';
 import { __ } from '@wordpress/i18n';
 import { imageReplyContent } from '@/data/image-reply';
@@ -150,7 +151,8 @@ function collectAssistantMessageItems(
 	items: RenderItem[],
 	entry: SessionEntry,
 	entryIndex: number,
-	resultsByToolCallId?: Map< string, NormalizedToolResult >
+	resultsByToolCallId?: Map< string, NormalizedToolResult >,
+	bot?: string
 ): void {
 	const message = ( entry as { message?: unknown } ).message as PiAssistantMessageLike | undefined;
 	if ( ! message || message.role !== 'assistant' || ! Array.isArray( message.content ) ) {
@@ -180,7 +182,9 @@ function collectAssistantMessageItems(
 					text,
 					messageText: fullMessageText,
 					...( block === textBlocks[ 0 ] &&
-						message.provider === 'a2a' && { agent: message.agent || 'site-agent' } ),
+						( message.provider === 'a2a' || bot ) && {
+							agent: message.provider === 'a2a' ? message.agent || 'site-agent' : bot,
+						} ),
 					copyText: block === lastTextBlock ? fullMessageText : undefined,
 					streaming: streaming || undefined,
 				} );
@@ -327,6 +331,8 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 	const items: RenderItem[] = [];
 	const foldedReplies = new Set< SessionEntry >();
 	const branchOrigin = getBranchOrigin( entries );
+	// Who answers the current prompt, when it isn't Studio.
+	let bot: string | undefined;
 	for ( let entryIndex = 0; entryIndex < entries.length; entryIndex += 1 ) {
 		const entry = entries[ entryIndex ];
 		if ( entry === branchOrigin && branchOrigin.data?.sessionId && branchOrigin.data.entryId ) {
@@ -342,6 +348,8 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 			if ( foldedReplies.has( entry ) ) continue;
 			const data = ( entry as StudioCustomEntry< 'studio.user_prompt' > ).data;
 			if ( ! data || ( data.source !== 'prompt' && data.source !== 'steer' ) ) continue;
+			// A steer joins the turn that is running, whoever it mentions.
+			if ( data.source === 'prompt' ) bot = getMentionedBot( data.text ?? '' )?.name;
 			const timestamp = getTimestamp( entry );
 			const { attachments, source, previews } = imageReplyContent( data );
 			if ( data.visualAnnotations?.length ) {
@@ -387,7 +395,7 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 		}
 
 		if ( entry.type === 'message' ) {
-			collectAssistantMessageItems( items, entry, entryIndex, resultsByToolCallId );
+			collectAssistantMessageItems( items, entry, entryIndex, resultsByToolCallId, bot );
 			continue;
 		}
 

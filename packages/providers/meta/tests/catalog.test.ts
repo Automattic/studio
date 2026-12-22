@@ -21,12 +21,7 @@ describe( 'meta catalog', () => {
 		fetchMock.mockResolvedValueOnce(
 			new Response(
 				JSON.stringify( {
-					data: [
-						{ id: 'muse-spark-1.3' },
-						{ id: 'muse-spark-1.2' },
-						{ id: 'muse-spark-1.3-contributor' },
-						{ id: 'muse-spark-2.0' },
-					],
+					data: [ { id: 'muse-spark-1.3' }, { id: 'muse-spark-1.2' }, { id: 'muse-spark-2.0' } ],
 				} )
 			)
 		);
@@ -39,13 +34,9 @@ describe( 'meta catalog', () => {
 		);
 		expect( models ).toEqual( [
 			expect.objectContaining( {
-				id: 'muse-spark-1.3-contributor',
-				details: '$0.1 / $0.2 per million tokens',
-				recommended: false,
-			} ),
-			expect.objectContaining( {
 				id: 'muse-spark-1.3',
 				label: 'Muse Spark 1.3',
+				details: '$1.25 / $4.25 per million tokens',
 				recommended: true,
 			} ),
 			expect.objectContaining( { id: 'muse-spark-1.2', recommended: false } ),

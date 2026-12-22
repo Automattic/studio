@@ -40,6 +40,19 @@ const IMAGE_TYPES: Record< string, string > = {
 	'.webp': 'image/webp',
 };
 
+// The spellings of a path pi tries in turn: as written, as macOS names files, then with plain
+// spaces for Unicode ones.
+function spellings( file: string ): string[] {
+	const variants = [ file, file.replace( UNICODE_SPACES, ' ' ) ].flatMap( ( name ) => [
+		name,
+		name.replace( / (AM|PM)\./gi, '\u202F$1.' ),
+		name.normalize( 'NFD' ),
+		name.replace( /'/g, '\u2019' ),
+		name.normalize( 'NFD' ).replace( /'/g, '\u2019' ),
+	] );
+	return [ ...new Set( variants ) ];
+}
+
 // The output with pi's notices about what was left out, and the details the app gets.
 function limited( lines: string[], notice: string | undefined, detail: Record< string, unknown > ) {
 	const truncation = truncateHead( lines.join( '\n' ), Number.MAX_SAFE_INTEGER );
@@ -65,8 +78,19 @@ export function createFileTools(
 	host: StudioAgentHost
 ): AnyStudioAgentTool[] {
 	const { files } = live;
-	const resolve = ( file: string | undefined ) =>
-		path.resolve( live.path, ( file || '.' ).replace( UNICODE_SPACES, ' ' ).replace( /^@/, '' ) );
+	const resolve = ( file: string ) => path.resolve( live.path, file );
+	// The first spelling of a path that names a file or folder, else the path as written.
+	const find = async ( written = '.' ) => {
+		const names = spellings( written || '.' );
+		if ( names.length > 1 ) {
+			for ( const name of names ) {
+				if ( await files.type( resolve( name ) ) ) {
+					return { name, file: resolve( name ) };
+				}
+			}
+		}
+		return { name: names[ 0 ], file: resolve( names[ 0 ] ) };
+	};
 	const mustExist = async ( folder: string ) => {
 		const type = await files.type( folder );
 		if ( ! type ) {
@@ -88,13 +112,13 @@ export function createFileTools(
 			limit: Type.Optional( Type.Number( { description: 'Maximum number of lines to read' } ) ),
 		},
 		async ( args ) => {
-			const file = resolve( args.path );
+			const { name, file } = await find( args.path );
 			const bytes = await files.read( file );
 			const mimeType = IMAGE_TYPES[ path.extname( file ).toLowerCase() ];
 			if ( mimeType ) {
 				return {
 					content: [
-						{ type: 'text', text: `Read image file [${ mimeType }]` },
+						{ type: 'text', text: `Read image file ${ name } [${ mimeType }]` },
 						{ type: 'image', data: toBase64( bytes ), mimeType },
 					],
 				};
@@ -121,9 +145,7 @@ export function createFileTools(
 							type: 'text',
 							text: `[Line ${ start + 1 } is ${ size }, exceeds ${ formatSize(
 								MAX_BYTES
-							) } limit. Use bash: sed -n '${ start + 1 }p' ${
-								args.path
-							} | head -c ${ MAX_BYTES }]`,
+							) } limit. Use bash: sed -n '${ start + 1 }p' ${ name } | head -c ${ MAX_BYTES }]`,
 						},
 					],
 					details: { truncation },
@@ -189,7 +211,7 @@ export function createFileTools(
 					'Edit tool input is invalid. edits must contain at least one replacement.'
 				);
 			}
-			const file = resolve( args.path );
+			const { name, file } = await find( args.path );
 			let bytes;
 			try {
 				bytes = await files.read( file, true );
@@ -198,14 +220,14 @@ export function createFileTools(
 					error instanceof Error && 'code' in error
 						? `Error code: ${ error.code }`
 						: String( error );
-				throw new Error( `Could not edit file: ${ args.path }. ${ reason }.` );
+				throw new Error( `Could not edit file: ${ name }. ${ reason }.` );
 			}
 			const { bom, text: content } = stripBom( toText( bytes ) );
 			const normalized = normalizeToLF( content );
 			const { baseContent, newContent, replacements } = applyEditsToNormalizedContent(
 				normalized,
 				args.edits,
-				args.path
+				name
 			);
 			await files.write(
 				file,
@@ -219,12 +241,12 @@ export function createFileTools(
 				content: [
 					{
 						type: 'text',
-						text: `Successfully replaced ${ args.edits.length } block(s) in ${ args.path }.`,
+						text: `Successfully replaced ${ args.edits.length } block(s) in ${ name }.`,
 					},
 				],
 				details: {
 					diff,
-					patch: generateUnifiedPatch( args.path, baseContent, newContent ),
+					patch: generateUnifiedPatch( name, baseContent, newContent ),
 					firstChangedLine,
 				},
 			};
@@ -244,7 +266,7 @@ export function createFileTools(
 			),
 		},
 		async ( args ) => {
-			const folder = resolve( args.path );
+			const { file: folder } = await find( args.path );
 			const limit = Math.max( 1, Math.floor( args.limit ?? LS_LIMIT ) );
 			if ( ( await mustExist( folder ) ) !== 'directory' ) {
 				throw new Error( `Not a directory: ${ folder }` );
@@ -297,7 +319,7 @@ export function createFileTools(
 			),
 		},
 		async ( args ) => {
-			const folder = resolve( args.path );
+			const { file: folder } = await find( args.path );
 			const limit = Math.max( 1, Math.floor( args.limit ?? GLOB_LIMIT ) );
 			await mustExist( folder );
 			const matches = await files.glob( args.pattern, folder, {

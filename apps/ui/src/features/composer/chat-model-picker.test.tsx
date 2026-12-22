@@ -73,11 +73,11 @@ async function renderPicker( model: AiModelId, connector: FakeConnector, onModel
 describe( 'Chat model picker', () => {
 	it( 'opens with the current model selected for keyboard navigation', async () => {
 		const { trigger } = await renderPicker(
-			'claude-opus-5-5',
+			'claude-opus-5-6',
 			connectorFor( { anthropic: true } )
 		);
 		fireEvent.click( trigger );
-		const current = await screen.findByRole( 'menuitemradio', { name: /Opus 5.5/ } );
+		const current = await screen.findByRole( 'menuitemradio', { name: /Opus 5.6/ } );
 		expect( current ).toBeChecked();
 	} );
 
@@ -89,7 +89,7 @@ describe( 'Chat model picker', () => {
 				getStudioAssistantQuota: async () => paidQuota,
 			}
 		);
-		const { trigger, user } = await renderPicker( 'claude-opus-5-5', connector );
+		const { trigger, user } = await renderPicker( 'claude-opus-5-6', connector );
 		await user.click( trigger );
 		( await screen.findByRole( 'menuitem', { name: 'Other models' } ) ).focus();
 		await user.keyboard( '{ArrowRight}' );
@@ -203,14 +203,14 @@ describe( 'Chat model picker', () => {
 	} );
 
 	it( 'switches between providers that offer the same pinned model', async () => {
-		const id = 'claude-sonnet-5-5';
+		const id = 'claude-sonnet-5-6';
 		const providers = [ 'anthropic', 'github-copilot' ] as const;
 		const settings = aiSettings( 'anthropic', [ ...providers ] );
 		for ( const provider of providers ) {
 			settings.accounts[ provider ] = {
 				connected: true,
 				method: provider === 'anthropic' ? 'api-key' : 'device',
-				models: [ { id, label: 'Sonnet 5.5' } ],
+				models: [ { id, label: 'Sonnet 5.6' } ],
 			};
 		}
 		const connector = createFakeConnector(
@@ -220,12 +220,12 @@ describe( 'Chat model picker', () => {
 		const { trigger, onModelChange } = await renderPicker( id, connector );
 		fireEvent.click( trigger );
 		const copilot = await screen.findByRole( 'menuitemradio', {
-			name: 'Sonnet 5.5',
+			name: 'Sonnet 5.6',
 			checked: false,
 		} );
 		expect( copilot ).toHaveAttribute( 'aria-description', 'GitHub Copilot' );
 		expect(
-			screen.getByRole( 'menuitemradio', { name: 'Sonnet 5.5', checked: true } )
+			screen.getByRole( 'menuitemradio', { name: 'Sonnet 5.6', checked: true } )
 		).toHaveAttribute( 'aria-description', 'Anthropic' );
 		fireEvent.click( copilot );
 		expect( onModelChange ).toHaveBeenCalledWith( id, 'github-copilot' );
@@ -237,7 +237,7 @@ describe( 'Chat model picker', () => {
 		settings.accounts.anthropic = {
 			connected: true,
 			method: 'api-key',
-			models: [ { id: 'claude-opus-5-5' } ],
+			models: [ { id: 'claude-opus-5-6' } ],
 		};
 		const connector = createFakeConnector(
 			{ preferences: { pinnedModels: [ 'github-copilot:' + id ] } },
@@ -265,9 +265,9 @@ describe( 'Chat model picker', () => {
 			};
 			return createFakeConnector( {}, { getAiSettings: async () => settings } );
 		};
-		const subscription = await renderPicker( 'claude-opus-5-5', connectedWith( 'setup-token' ) );
+		const subscription = await renderPicker( 'claude-opus-5-6', connectedWith( 'setup-token' ) );
 		fireEvent.click( subscription.trigger );
-		await screen.findByRole( 'menuitemradio', { name: /Opus 5.5/ } );
+		await screen.findByRole( 'menuitemradio', { name: /Opus 5.6/ } );
 		expect( subscription.trigger ).toHaveAttribute(
 			'aria-description',
 			expect.stringContaining( 'Using Claude plan' )
@@ -275,9 +275,9 @@ describe( 'Chat model picker', () => {
 		expect( screen.queryByRole( 'menuitem', { name: /Manage usage/ } ) ).not.toBeInTheDocument();
 		subscription.unmount();
 
-		const apiKey = await renderPicker( 'claude-opus-5-5', connectedWith( 'api-key' ) );
+		const apiKey = await renderPicker( 'claude-opus-5-6', connectedWith( 'api-key' ) );
 		fireEvent.click( apiKey.trigger );
-		await screen.findByRole( 'menuitemradio', { name: /Opus 5.5/ } );
+		await screen.findByRole( 'menuitemradio', { name: /Opus 5.6/ } );
 		expect( apiKey.trigger ).not.toHaveAttribute(
 			'aria-description',
 			expect.stringContaining( 'Using Claude plan' )
@@ -326,8 +326,8 @@ describe( 'Chat model picker', () => {
 			connected: true,
 			method: 'api-key',
 			models: [
-				{ id: 'claude-opus-5-5' },
-				{ id: 'claude-sonnet-5-5' },
+				{ id: 'claude-opus-5-6' },
+				{ id: 'claude-sonnet-5-6' },
 				{ id: 'claude-fable-5-2' },
 				{ id: 'claude-haiku-5-5' },
 			],

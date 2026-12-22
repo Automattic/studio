@@ -82,7 +82,7 @@ describe( 'provider ids', () => {
 describe( 'models', () => {
 	it( 'finds the provider serving a model', () => {
 		expect( findAiModel( 'balanced' )?.provider ).toBe( 'wpcom' );
-		expect( findAiModel( 'claude-opus-5-5' )?.provider ).toBe( 'anthropic' );
+		expect( findAiModel( 'claude-opus-5-6' )?.provider ).toBe( 'anthropic' );
 		// A catalog provider's, by the prefix its ids start with.
 		expect( findAiModel( 'kimi-k3' )?.provider ).toBe( 'github-copilot' );
 		expect( findAiModel( 'mistral-large' ) ).toBeUndefined();
@@ -94,7 +94,7 @@ describe( 'models', () => {
 		expect( found?.provider ).toBe( 'local-llm' );
 		expect( found?.model.label() ).toBe( 'hf.co/unsloth/Qwen3-4B:Q4_K_M' );
 		expect( found?.model.supportsImages ).toBeUndefined();
-		expect( findAiModel( 'anthropic/claude-opus-5-5' ) ).toBeUndefined();
+		expect( findAiModel( 'anthropic/claude-opus-5-6' ) ).toBeUndefined();
 		// Last in the fallback order, so WordPress.com stays first.
 		expect( AI_PROVIDER_IDS.at( -1 ) ).toBe( 'local-llm' );
 	} );
@@ -103,7 +103,7 @@ describe( 'models', () => {
 		expect( getDefaultAiModel( 'wpcom' ) ).toBe( 'fast' );
 		expect( getDefaultAiModel( 'wpcom', { canUsePaidModels: true } ) ).toBe( 'balanced' );
 		expect( getDefaultAiModel( 'anthropic', { canUsePaidModels: true } ) ).toBe(
-			'claude-sonnet-5-5'
+			'claude-sonnet-5-6'
 		);
 	} );
 

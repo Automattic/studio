@@ -97,12 +97,12 @@ describe( 'openrouter ai', () => {
 		const config = { method: 'api-key' as const, apiKey: 'sk-or-v1-key', models: [ kimi ] };
 
 		await expect(
-			openrouterAi.model( config, 'openrouter/anthropic/claude-sonnet-5.5', {} )
+			openrouterAi.model( config, 'openrouter/anthropic/claude-sonnet-5.6', {} )
 		).resolves.toMatchObject( {
 			piProvider: 'openrouter',
 			apiKey: 'sk-or-v1-key',
-			requestModelId: 'anthropic/claude-sonnet-5.5',
-			model: { id: 'openrouter/anthropic/claude-sonnet-5.5', api: 'anthropic-messages' },
+			requestModelId: 'anthropic/claude-sonnet-5.6',
+			model: { id: 'openrouter/anthropic/claude-sonnet-5.6', api: 'anthropic-messages' },
 		} );
 		// A model newer than pi's catalog runs with what it was picked with.
 		await expect(
@@ -112,7 +112,7 @@ describe( 'openrouter ai', () => {
 			model: { api: 'openai-completions', reasoning: true, input: [ 'text' ] },
 		} );
 		await expect(
-			openrouterAi.model( undefined, 'openrouter/anthropic/claude-sonnet-5.5', {} )
+			openrouterAi.model( undefined, 'openrouter/anthropic/claude-sonnet-5.6', {} )
 		).rejects.toBeInstanceOf( NotConnectedError );
 		await expect( openrouterAi.model( config, 'openrouter/acme/unknown', {} ) ).rejects.toThrow(
 			'does not serve'
@@ -161,8 +161,8 @@ describe( 'the OpenRouter catalog', () => {
 				supported_parameters: [],
 			},
 			{
-				id: 'anthropic/claude-sonnet-5.5',
-				name: 'Anthropic: Claude Sonnet 5.5',
+				id: 'anthropic/claude-sonnet-5.6',
+				name: 'Anthropic: Claude Sonnet 5.6',
 				context_length: 1_000_000,
 				architecture: { input_modalities: [ 'text', 'image' ], output_modalities: [ 'text' ] },
 				pricing: { prompt: '0.000003', completion: '0.000015' },
@@ -184,8 +184,8 @@ describe( 'the OpenRouter catalog', () => {
 	it( 'lists the models that call tools, Studio’s recommended ones first', async () => {
 		await expect( openrouterAi.listModels!( config ) ).resolves.toEqual( [
 			{
-				id: 'openrouter/anthropic/claude-sonnet-5.5',
-				label: 'Anthropic: Claude Sonnet 5.5',
+				id: 'openrouter/anthropic/claude-sonnet-5.6',
+				label: 'Anthropic: Claude Sonnet 5.6',
 				supportsImages: true,
 				reasoning: true,
 				contextWindow: 1_000_000,
@@ -229,7 +229,7 @@ describe( 'the OpenRouter catalog', () => {
 	it( 'defaults to a picked model', () => {
 		const account = openrouterProvider.account!.describe( { ...config, models: [ kimi ] } );
 
-		expect( getDefaultAiModel( 'openrouter' ) ).toBe( 'openrouter/anthropic/claude-sonnet-5.5' );
+		expect( getDefaultAiModel( 'openrouter' ) ).toBe( 'openrouter/anthropic/claude-sonnet-5.6' );
 		expect( getDefaultAiModel( 'openrouter', { account: { connected: true, ...account } } ) ).toBe(
 			'openrouter/moonshotai/kimi-k9'
 		);

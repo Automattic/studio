@@ -73,8 +73,10 @@ export function createLiveFileTools( live: LiveSiteAccess ): Record< string, Age
 	const mustExist = async ( folder: string, directory = false ) => {
 		const type = await files.type( folder );
 		if ( ! type || ( directory && type !== 'directory' ) ) {
-			throw new Error(
-				`${ type ? 'Not a directory' : 'Path not found' }: ${ serverPath( folder ) }`
+			// With `ENOENT`, pi tries the path's other spellings.
+			throw Object.assign(
+				new Error( `${ type ? 'Not a directory' : 'Path not found' }: ${ serverPath( folder ) }` ),
+				type ? {} : { code: 'ENOENT' }
 			);
 		}
 		return true;

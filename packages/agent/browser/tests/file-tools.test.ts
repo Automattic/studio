@@ -22,6 +22,8 @@ const FILES: Record< string, string | Buffer > = {
 	'theme/forty.txt': numbered( 40 ),
 	'theme/mixed-endings.txt': 'one\r\ntwo\nthree\r\n',
 	'theme/crlf-bom.txt': `﻿${ numbered( 8, '\r\n' ) }`,
+	'@types/two words.txt': 'one\n',
+	'my theme/style.css': 'a {}\n',
 	'theme/quotes.txt': 'a “quoted” line   \nnext\n',
 };
 
@@ -83,7 +85,21 @@ const browserTools = () =>
 
 it.each< [ string, string, object ] >( [
 	[ 'reads a file', 'Read', { path: 'theme/style.css' } ],
-	[ 'reads part of a file', 'Read', { path: '@theme/style.css', offset: 2, limit: 1 } ],
+	[ 'reads part of a file', 'Read', { path: 'theme/style.css', offset: 2, limit: 1 } ],
+	[ 'reads a path that starts with @', 'Read', { path: '@types/two words.txt' } ],
+	[ 'reads a path with a Unicode space', 'Read', { path: '@types/two\u00A0words.txt' } ],
+	[
+		'edits a path with a Unicode space',
+		'Edit',
+		{ path: '@types/two\u00A0words.txt', edits: [ { oldText: 'one', newText: 'two' } ] },
+	],
+	[ 'lists a folder with a Unicode space', 'Ls', { path: 'my\u00A0theme' } ],
+	[ 'lists a missing folder with a Unicode space', 'Ls', { path: 'no\u00A0theme' } ],
+	[
+		'finds files in a folder with a Unicode space',
+		'Glob',
+		{ pattern: '*', path: 'my\u00A0theme' },
+	],
 	[ 'reads past the end of a file', 'Read', { path: 'theme/style.css', offset: 99 } ],
 	[ 'reads a file with too many lines', 'Read', { path: 'theme/many-lines.txt', offset: 5 } ],
 	[ 'reads a file with too many bytes', 'Read', { path: 'theme/heavy-lines.txt' } ],

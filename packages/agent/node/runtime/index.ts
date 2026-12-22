@@ -690,13 +690,10 @@ function filesRoot( { activeSite, host }: ResolvedStudioAgentTurnConfig ): strin
 	return activeSite && ! activeSite.remoteSite ? activeSite.path : host.sitesRoot;
 }
 
-// Where pi's file tools put a path: without a leading `@`, with `~` expanded.
+// Where pi's file tools put a path: as written, with `~` expanded.
 function resolveToolPath( root: string, file: string ): string {
-	const withoutAt = file.replace( /^@/, '' );
 	const expanded =
-		withoutAt === '~' || withoutAt.startsWith( '~/' )
-			? path.join( os.homedir(), withoutAt.slice( 1 ) )
-			: withoutAt;
+		file === '~' || file.startsWith( '~/' ) ? path.join( os.homedir(), file.slice( 1 ) ) : file;
 	return path.resolve( root, expanded );
 }
 

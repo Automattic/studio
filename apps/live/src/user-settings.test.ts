@@ -45,6 +45,7 @@ const indexedDb = memoryIndexedDb();
 
 beforeEach( async () => {
 	stored = {};
+	vi.stubGlobal( '__STUDIO_VERSION__', '2.7.1' );
 	vi.stubGlobal( 'indexedDB', indexedDb );
 	vi.stubGlobal(
 		'fetch',

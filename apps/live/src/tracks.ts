@@ -8,6 +8,9 @@ import {
 import { readAnalyticsOptOut } from './user-settings';
 import type { LiveSignIn } from './auth';
 
+// WordPress Studio's version, set by the build (`apps/ui/vite.config.ts`).
+declare const __STUDIO_VERSION__: string;
+
 // Studio Cloud's Tracks sender, for the page and the agent's worker alike. Only a signed-in user's
 // events are recorded, linked to their WordPress.com account, and none once they turn usage
 // statistics off. See `docs/design-docs/analytics-tracks.md`.
@@ -37,6 +40,8 @@ export async function recordLiveTracksEvent(
 	}
 	const sent: TracksProps = {
 		...props,
+		platform: 'browser',
+		app_version: __STUDIO_VERSION__,
 		channel: 'studio-cloud',
 		ui_version: 'v2',
 		is_a11n: isAutomatticianEmail( user.email ),

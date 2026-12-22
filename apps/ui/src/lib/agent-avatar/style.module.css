@@ -16,3 +16,7 @@ span.avatar {
 	font-weight: 600;
 	line-height: 1;
 }
+
+span.avatar::before {
+	content: attr( data-initial );
+}

@@ -5,8 +5,11 @@ export function AgentAvatar( { name, icon }: { name: string; icon?: string } ) {
 	return icon ? (
 		<img className={ styles.avatar } src={ icon } alt="" />
 	) : (
-		<span className={ styles.avatar } aria-hidden="true">
-			{ Array.from( name.trim() )[ 0 ]?.toLocaleUpperCase() }
-		</span>
+		<span
+			className={ styles.avatar }
+			// Drawn in CSS, so it isn't selected or copied with the name.
+			data-initial={ Array.from( name.trim() )[ 0 ]?.toLocaleUpperCase() }
+			aria-hidden="true"
+		/>
 	);
 }

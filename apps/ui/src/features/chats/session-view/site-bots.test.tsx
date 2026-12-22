@@ -105,7 +105,10 @@ const liveChat = ( multiplayer: boolean ) => {
 it( 'mentions a live site’s agent and credits each of several replies', async () => {
 	renderApp( { connector: liveChat( true ), path: '/sessions/chat' } );
 	expect( await screen.findByText( '@Ledger @Editor who is due?' ) ).toBeVisible();
-	expect( await screen.findByText( 'Editor' ) ).toHaveTextContent( 'EEditor' );
+	expect( ( await screen.findByText( 'Editor' ) ).firstElementChild ).toHaveAttribute(
+		'data-initial',
+		'E'
+	);
 	expect( avatar( screen.getAllByText( 'Ledger' )[ 0 ] ) ).toBe( ICON );
 	// The menu says whose chat it is; a mention brings in another.
 	const picker = await screen.findByRole( 'button', { name: 'Agent' } );

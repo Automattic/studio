@@ -8,6 +8,7 @@ import { createGenerateImagesTool, generateImagesTool } from './generate-images'
 import { createInspectDesignTool, inspectDesignTool } from './inspect-design';
 import { auditPerformanceTool } from './need-for-speed';
 import { offerNewChatTool } from './offer-new-chat';
+import { WORK_OF_ART_TOOLS } from './work-of-art';
 import { createPickDesignTool, pickDesignTool } from './pick-design';
 import { createPresentDesignOptionsTool } from './present-design-options';
 import { auditSeoTool } from './rank-me-up';
@@ -168,6 +169,7 @@ export function bindConversationTools(
 ): AnyStudioAgentTool[] {
 	// The feedback skill only works through send_feedback.
 	const skillTool = createSkillTool( host.sendFeedback ? [] : [ 'feedback' ], userSkills );
+	const canPaint = options.imageGeneration && host.completer;
 	const canAskUser = Boolean( onAskUser ) && ! unattended;
 	return [
 		...bindStudioTools( definitions, host, { ...options, canAskUser, tracks } ),
@@ -180,6 +182,9 @@ export function bindConversationTools(
 						host
 					),
 			  ]
+			: [] ),
+		...( canPaint
+			? WORK_OF_ART_TOOLS.map( ( tool ) => bindTool( tool, host, tracks, options.liveSite ) )
 			: [] ),
 		...chatTools.map( ( tool ) => bindTool( tool, host ) ),
 		...( onAskUser

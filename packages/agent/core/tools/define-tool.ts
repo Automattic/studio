@@ -50,7 +50,7 @@ export interface StudioToolResultDetails {
 	pending?: Promise< string | undefined >;
 }
 
-interface ToolContext {
+export interface ToolContext {
 	host: StudioAgentHost;
 	onProgress: ( message: string, update?: boolean ) => void;
 	// Aborts when the caller cancels the call. A tool passes it to the work that can stop.

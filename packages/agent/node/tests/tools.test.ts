@@ -32,6 +32,7 @@ import type { StudioAgentHost } from '@studio/agent/core/host';
 import type { LiveSiteAccess } from '@studio/providers';
 
 vi.mock( '@studio/agent/core/block-validator', () => ( {
+	serializeBlocks: vi.fn(),
 	validateBlocks: vi.fn(),
 } ) );
 

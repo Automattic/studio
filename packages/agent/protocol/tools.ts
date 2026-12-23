@@ -341,6 +341,11 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		pick_design: __( 'Pick design' ),
 		compose_sections: __( 'Compose sections' ),
 		present_design_options: __( 'Present design options' ),
+		paint_heroes: __( 'Design creative directions' ),
+		settle_brand: __( 'Set up brand' ),
+		paint_sections: __( 'Design sections' ),
+		repaint_sections: __( 'Redesign sections' ),
+		write_painted_page: __( 'Build home page' ),
 		inspect_design: __( 'Inspect design' ),
 		validate_blocks: __( 'Validate blocks' ),
 		take_screenshot: __( 'Take screenshot' ),
@@ -363,6 +368,7 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		Grep: __( 'Search' ),
 		Ls: __( 'List' ),
 		Skill: __( 'Load skill' ),
+		save_skill: __( 'Save skill' ),
 		Task: __( 'Run task' ),
 		TodoWrite: __( 'Update todo list' ),
 	};
@@ -467,6 +473,13 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 				)
 				.filter( Boolean )
 				.join( ' · ' );
+		case 'paint_sections':
+			return ( Array.isArray( input.sections ) ? input.sections : [] )
+				.map( ( section ) => ( section as { name?: unknown } | null )?.name )
+				.filter( ( section ) => typeof section === 'string' )
+				.join( ' · ' );
+		case 'repaint_sections':
+			return Array.isArray( input.ids ) ? input.ids.join( ' · ' ) : '';
 		case 'inspect_design':
 			return typeof input.url === 'string' ? input.url : '';
 		case 'validate_blocks':

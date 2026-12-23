@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { blocksFromHtml, type BlockSpec } from './index';
+
+const names = ( blocks: BlockSpec[] ): unknown[] =>
+	blocks.map( ( block ) =>
+		block.innerBlocks.length ? [ block.name, names( block.innerBlocks ) ] : block.name
+	);
+
+describe( 'blocksFromHtml', () => {
+	it( 'keeps every element as a core block with its classes', () => {
+		const icons: string[] = [];
+		const blocks = blocksFromHtml(
+			`<section class="s-hero ground"><div class="container"><h1 class="display">Breathe</h1><p class="lead">Classes all week.</p>
+			<a class="btn" href="/classes">Book</a> <span>or call</span>
+			<ul class="list"><li>Vinyasa</li><li>Yin</li></ul>
+			<figure class="photo"><img src="assets/hero-photo.jpg" alt="A studio"><figcaption>Our room</figcaption></figure>
+			<a class="card" href="/intro"><h3>Intro pass</h3><p>Two weeks.</p></a>
+			<svg class="mark" viewBox="0 0 10 10"><path fill="currentColor" d="M0 0h10v10z"/></svg><hr></div></section>`,
+			{
+				css: '.mark { color: #b5532f }',
+				ink: '#111111',
+				saveIcon: ( svg ) => `icon-${ icons.push( svg ) }.svg`,
+			}
+		);
+		expect( names( blocks ) ).toEqual( [
+			[
+				'core/group',
+				[
+					[
+						'core/group',
+						[
+							'core/heading',
+							'core/paragraph',
+							'core/paragraph',
+							[ 'core/list', [ 'core/list-item', 'core/list-item' ] ],
+							'core/image',
+							[ 'core/group', [ 'core/heading', 'core/paragraph' ] ],
+							'core/paragraph',
+							'core/separator',
+						],
+					],
+				],
+			],
+		] );
+		expect( blocks[ 0 ].attributes ).toMatchObject( {
+			tagName: 'section',
+			className: 's-hero ground',
+		} );
+		const run = blocks[ 0 ].innerBlocks[ 0 ].innerBlocks[ 2 ];
+		expect( run.attributes ).toMatchObject( { className: 'html-run' } );
+		expect( run.attributes.content ).toContain( '<a class="btn" href="/classes">Book</a>' );
+		expect( blocks[ 0 ].innerBlocks[ 0 ].innerBlocks[ 4 ].attributes ).toMatchObject( {
+			url: 'assets/hero-photo.jpg',
+			caption: 'Our room',
+		} );
+		expect( icons[ 0 ] ).toContain( '#b5532f' );
+	} );
+
+	it( 'lists the posts of the site live, from the markup of the first', () => {
+		const [ query ] = blocksFromHtml(
+			`<div data-posts="post:10" class="s-writing__posts"><ul class="s-writing__list">
+			<li><article class="s-writing__row"><h2 data-post="title" class="h4"><a href="#">One</a></h2><div data-post="date"><time>May 1</time></div></article></li>
+			<li><article class="s-writing__row"><h2 data-post="title" class="h4"><a href="#">Two</a></h2><div data-post="date"><time>May 2</time></div></article></li>
+			</ul></div>`,
+			{ css: '', ink: '#111111', saveIcon: () => '' }
+		);
+		expect( names( [ query ] ) ).toEqual( [
+			[
+				'core/query',
+				[ [ 'core/post-template', [ [ 'core/group', [ 'core/post-title', 'core/post-date' ] ] ] ] ],
+			],
+		] );
+		expect( query.attributes ).toMatchObject( {
+			className: 's-writing__posts',
+			query: { postType: 'post', perPage: 10, inherit: false },
+		} );
+		const row = query.innerBlocks[ 0 ].innerBlocks[ 0 ];
+		expect( row.innerBlocks[ 0 ].attributes ).toEqual( {
+			className: 'h4',
+			isLink: true,
+			level: 2,
+		} );
+	} );
+
+	it( 'keeps an icon in the text’s color, and one a stylesheet draws from empty elements', () => {
+		const [ menu ] = blocksFromHtml(
+			`<p class="menu"><svg viewBox="0 0 9 9"><path d="M0 1h9" fill="none" stroke="currentColor"/></svg><svg viewBox="0 0 9 9"><path fill="#ff8800" d="M0 1h9"/></svg><span class="bar"></span>Menu</p>`,
+			{ css: '', ink: '#111111', saveIcon: () => 'icon.svg' }
+		);
+		const content = String( menu.attributes.content );
+		expect( content.match( /mask:url\(icon\.svg\)/gu ) ).toHaveLength( 1 );
+		expect( content ).toContain( '<span class="bar html-mark">\u2060</span>' );
+	} );
+} );

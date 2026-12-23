@@ -1,0 +1,18 @@
+{
+	"name": "@studio/designer",
+	"private": true,
+	"version": "1.0.0",
+	"type": "module",
+	"description": "Design a site's brand, sections and pages from a brief, with a text model, an image model and a browser passed in",
+	"exports": "./index.ts",
+	"scripts": {
+		"typecheck": "tsc -p tsconfig.json --noEmit"
+	},
+	"dependencies": {
+		"@jsquash/jpeg": "^1.6.0",
+		"@jsquash/png": "^3.1.1",
+		"@jsquash/webp": "^1.5.0",
+		"@studio/design-md": "file:../design-md",
+		"postcss": "^8.5.6"
+	}
+}

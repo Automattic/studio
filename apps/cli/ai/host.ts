@@ -15,7 +15,7 @@ import wpcomXhrRequest from '@studio/common/lib/wpcom-xhr-request-factory';
 import { listAccountSites, openLiveSite } from '@studio/common/sites/remote-sites';
 import { getProviderSites, parseRemoteSite, SITES_PROVIDER_IDS } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
-import { getStudioUserAgent, resolveImageGenerator } from 'cli/ai/auth';
+import { getStudioUserAgent, resolveCompleter, resolveImageGenerator } from 'cli/ai/auth';
 import { runCommand as runSetSiteCommand } from 'cli/commands/config/set';
 import { runCommand as runDomainAddCommand } from 'cli/commands/domain/add';
 import { runCommand as runDomainCheckCommand } from 'cli/commands/domain/check';
@@ -140,6 +140,7 @@ async function withDaemon< T >( fn: () => Promise< T > ): Promise< T > {
 export const cliAgentHost: StudioAgentHost = {
 	sitesRoot: STUDIO_SITES_ROOT,
 	imageGenerator: resolveImageGenerator,
+	completer: resolveCompleter,
 	openLiveSite: async ( remoteSite, options ) => {
 		const { provider, identifier } = parseRemoteSite( remoteSite );
 		return identifier

@@ -22,9 +22,10 @@ Before building, gather the user's basic preferences through a short interactive
 
 **AskUserQuestion constraints**: Each call supports 1-4 questions, each with 2-4 options. An "Other" free-form option is automatically provided by the system — do NOT add one yourself. Keep option labels short (1-5 words). Only use AskUserQuestion for questions that have meaningful predefined options. For open-ended questions, just ask in your text output — the user will type their answer in the prompt.
 
-Use AskUserQuestion for:
+Whether the site has one page or several depends on what is there:
 
-- One-page site or multi-page site? (e.g., single scrollable page with sections vs. separate pages for each area)
+- **A new site, or one with only WordPress's starter content**: use AskUserQuestion to ask whether it is a one-page or a multi-page site (a single scrollable page with sections, or separate pages for each area).
+- **A redesign of a site with content of its own**: it keeps its current structure. List its published pages and its menu with `wp_cli`, and plan the same pages, addresses and menu, changing only what the user asked to change.
 
 The business/brand name is the active site's name unless the prompt gives a different one. Do not ask for it. The one exception: when the site name is clearly a placeholder (e.g. "test", "Site 1") and the prompt gives no brand, ask for the brand name in your text output and **stop and wait for the reply** — do NOT call any tools in that turn.
 

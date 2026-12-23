@@ -16,6 +16,8 @@ export default mergeConfig(
 				'@studio/agent': path.resolve( __dirname, '../../packages/agent' ),
 				'@studio/common': path.resolve( __dirname, '../../packages/common' ),
 				'@studio/design-md': path.resolve( __dirname, '../../packages/design-md/index.ts' ),
+				'@studio/designer': path.resolve( __dirname, '../../packages/designer/index.ts' ),
+				'@studio/html-blocks': path.resolve( __dirname, '../../packages/html-blocks/index.ts' ),
 				'@studio/providers': path.resolve( __dirname, '../../packages/providers' ),
 			},
 		},

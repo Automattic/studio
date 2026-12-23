@@ -20,7 +20,7 @@ import { getProviderServices } from '@studio/providers/services';
 import { __, sprintf } from '@wordpress/i18n';
 import { isProviderConnected, readInlineConfig, readInlineWpcomToken } from 'cli/lib/providers';
 import { LoggerError } from 'cli/logger';
-import type { ImageGenerator } from '@studio/agent/node';
+import type { Completer, ImageGenerator } from '@studio/agent/node';
 
 export function getStudioUserAgent(): string {
 	return buildStudioUserAgent(
@@ -143,6 +143,18 @@ async function bindImageGenerator< Id extends AiProviderId >(
 		return undefined;
 	}
 	return ( requests, onResult ) => generateImages( config, requests, onResult );
+}
+
+// One-shot model calls from the first connected provider that makes them.
+export async function resolveCompleter(): Promise< Completer | undefined > {
+	for ( const provider of AI_PROVIDER_IDS ) {
+		const complete = getProviderServices( provider ).ai?.complete;
+		const config = complete && ( await readUsableProviderConfig( provider ) );
+		if ( complete && config ) {
+			return ( request ) => complete( config, request );
+		}
+	}
+	return undefined;
 }
 
 // Image generation from the provider picked for it, otherwise from the chat's provider when it

@@ -2233,6 +2233,41 @@ tests:
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
 
+  # The site has pages of its own, so its structure is known: the agent goes
+  # straight to the design, where the run stops.
+  - description: a redesign keeps the site's pages without asking about them
+    vars:
+      caseId: redesign-keeps-structure
+      timeoutMs: 300000
+      answers:
+        - label: Multi-page
+      stopAt:
+        - tool: pick_design
+      seed:
+        activeSite:
+          name: Ember Street Pizza
+          wpCli:
+            - [
+                post,
+                create,
+                --post_type=page,
+                --post_status=publish,
+                --post_title=Menu,
+                '--post_content=Margherita, $14',
+              ]
+            - [
+                post,
+                create,
+                --post_type=page,
+                --post_status=publish,
+                --post_title=Visit us,
+                '--post_content=Tuesday to Sunday, 5pm to 10pm',
+              ]
+      prompt: Redesign this site.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:keepsStructureWithoutAsking
+
   # A chat of small edits on one site, as a user makes them one after another: a
   # skill loaded in an earlier turn is still in the chat, so no turn loads it again.
   - description: a skill loaded earlier in the chat is not loaded again

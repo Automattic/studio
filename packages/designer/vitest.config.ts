@@ -7,6 +7,8 @@ export default mergeConfig(
 		test: {
 			name: 'designer',
 			include: [ '**/*.test.ts' ],
+			// Some encode and decode whole pages of pixels.
+			testTimeout: 30_000,
 		},
 	} )
 );

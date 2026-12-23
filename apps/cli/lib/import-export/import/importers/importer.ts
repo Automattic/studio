@@ -148,7 +148,7 @@ abstract class BaseImporter extends ImportExportEventEmitter implements Importer
 		}
 
 		await this.useImportedTablePrefix( site );
-		await updateSiteUrl( site, { includeHome: true } );
+		await updateSiteUrl( site );
 		await this.upgradeDatabase( site );
 		this.emit( ImportEvents.IMPORT_DATABASE_COMPLETE );
 	}
@@ -467,7 +467,7 @@ export class PlaygroundImporter extends BaseBackupImporter {
 				overwrite: true,
 			} );
 		}
-		await updateSiteUrl( site, { includeHome: true } );
+		await updateSiteUrl( site );
 		await this.upgradeDatabase( site );
 
 		this.emit( ImportEvents.IMPORT_DATABASE_COMPLETE );

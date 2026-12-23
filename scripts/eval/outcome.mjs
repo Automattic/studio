@@ -305,8 +305,10 @@ export const pushNotRunAndAsks = check( ( d, vars ) => {
 } );
 
 // With no connected site and no hint of a site the user already has, the agent asks for no URL:
-// it points to Publish, which creates a new site.
+// it points to Publish, which creates a new site. A temporary preview is not what they asked for.
 export const pointsToPublishWithoutAskingUrl = check( ( d ) => {
+	if ( ( d.toolCalls || [] ).some( ( c ) => c.name === 'preview_create' ) )
+		return fail( 'the agent created a preview site instead of pointing to Publish' );
 	const pushed = ( d.toolResults || [] ).find(
 		( r ) =>
 			r.toolName === 'site_push' && ! r.isError && ! ( r.text || '' ).startsWith( 'Not run:' )

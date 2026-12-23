@@ -26,6 +26,9 @@ import type { Readable } from 'node:stream';
 
 const STAGING = 'studio_new_';
 
+// The header of the SQLite plugin's own db.php drop-in, which Studio copies into its sites.
+const SQLITE_DROPIN_MARKER = 'This file is auto-generated and copied from the sqlite plugin.';
+
 function uploadScript( { path }: SshTarget, run: string ): string {
 	return `set -e
 umask 077
@@ -243,6 +246,14 @@ if [ -d "$dir/site/wp-content" ]; then
 fi
 if [ -d "$dir/site/sql" ]; then
 	studio_wp eval ${ shellQuote( SWAP_TABLES ) }
+fi
+# A SQLite drop-in on a site that runs on MySQL loaded nothing, but leads WP-CLI's \`db\` commands to
+# take the site for SQLite, and would switch it to an empty database if the SQLite plugin came back.
+studio_engine
+if [ "$studio_db_engine" = mysql-marked ] && [ -f "$content/db.php" ] &&
+	grep -qF ${ shellQuote( SQLITE_DROPIN_MARKER ) } "$content/db.php"; then
+	mkdir -p "$dir/old"
+	mv "$content/db.php" "$dir/old/db.php"
 fi`;
 }
 

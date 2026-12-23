@@ -48,11 +48,12 @@ An answer without a WordPress Studio tool call doesn’t confirm the connection.
 - “Build a WordPress site for my bakery, with a menu page and opening hours.”
 - “Start my site Coffee Shop and take a screenshot of its home page.”
 - “Install WooCommerce on Coffee Shop and add three sample products.”
+- “Redesign Coffee Shop with the work-of-art skill.”
 - “Run an SEO audit on the home page of Coffee Shop.”
 - “Bring my website at https://example.com into a new local WordPress site.”
 - “Create a preview link of Coffee Shop that I can share.”
 
-Replace Coffee Shop and the address with your own. Previews need a WordPress.com login.
+Replace Coffee Shop and the address with your own. Previews need a WordPress.com login. The work-of-art skill needs one too, and uses your account’s AI credits.
 
 ## Troubleshooting
 

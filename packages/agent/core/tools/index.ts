@@ -143,6 +143,16 @@ export function bindStudioTools(
 	} );
 }
 
+// The steps of the work-of-art skill, for a host that has images and model calls.
+export function bindWorkOfArtTools(
+	host: StudioAgentHost,
+	{ tracks, liveSite }: Pick< StudioToolsOptions, 'tracks' | 'liveSite' > = {}
+): AnyStudioAgentTool[] {
+	return host.completer && host.imageGenerator
+		? WORK_OF_ART_TOOLS.map( ( tool ) => bindTool( tool, host, tracks, liveSite ) )
+		: [];
+}
+
 // The tools of a conversation with the model: Studio's, the questions when the
 // user can answer them, and the skills.
 export function bindConversationTools(
@@ -169,7 +179,6 @@ export function bindConversationTools(
 ): AnyStudioAgentTool[] {
 	// The feedback skill only works through send_feedback.
 	const skillTool = createSkillTool( host.sendFeedback ? [] : [ 'feedback' ], userSkills );
-	const canPaint = options.imageGeneration && host.completer;
 	const canAskUser = Boolean( onAskUser ) && ! unattended;
 	return [
 		...bindStudioTools( definitions, host, { ...options, canAskUser, tracks } ),
@@ -183,8 +192,8 @@ export function bindConversationTools(
 					),
 			  ]
 			: [] ),
-		...( canPaint
-			? WORK_OF_ART_TOOLS.map( ( tool ) => bindTool( tool, host, tracks, options.liveSite ) )
+		...( options.imageGeneration
+			? bindWorkOfArtTools( host, { tracks, liveSite: options.liveSite } )
 			: [] ),
 		...chatTools.map( ( tool ) => bindTool( tool, host ) ),
 		...( onAskUser

@@ -1,17 +1,18 @@
 ---
 name: work-of-art
-description: An ambitious redesign, or a first design, of a whole site — the user picks one of four distinct creative directions, and the site is built around it with a brand of its own. Takes longer and uses more AI credits than a regular build. Only for when the user runs /work-of-art; any other request to build or redesign a site loads build-site.
+description: An ambitious redesign, or a first design, of a whole site — the user picks one of four distinct creative directions, and the site is built around it with a brand of its own. Takes longer and uses more AI credits than a regular build. Only for when the user asks for it by name, as with /work-of-art; any other request to build or redesign a site loads build-site.
+user-invokable: true
 ---
 
 # Work of Art
 
 The home page is designed as paintings first, then written from them as core blocks. It takes the place of the `build-site` skill. Follow these steps in order.
 
-It needs `paint_heroes`, `settle_brand`, `paint_sections` and `write_painted_page`. Without them, tell the user that painting a site needs image generation and WordPress.com connected in WordPress Studio, offer a regular build instead, and stop.
+It needs `paint_heroes`, `settle_brand`, `paint_sections` and `write_painted_page`. Without them, or when one of them says WordPress.com is not connected, tell the user that painting a site needs image generation and WordPress.com connected in WordPress Studio, offer a regular build instead, and stop.
 
 ## 1. Say what will happen
 
-Open with two or three sentences in your own words: this is a more ambitious redesign than a regular one (or a more ambitious design, for a new site). You will show four creative directions for the site, each a different idea with a brand board of its own and the opening of the home page designed from it, and design the whole site and its brand around the one they pick. Say that it uses more AI credits than a regular build or redesign and takes longer. Put this in the same message as your first question, or before you start designing when there is nothing to ask, and do not ask them to confirm it.
+Open with two or three sentences in your own words: this is a more ambitious redesign than a regular one (or a more ambitious design, for a new site). You will show four creative directions for the site, each a different idea with a brand board of its own and the opening of the home page designed from it, and design the whole site and its brand around the one they pick. Say that it uses more AI credits, from their WordPress.com account, than a regular build or redesign and takes longer. Put this in the same message as your first question, or before you start designing when there is nothing to ask, and do not ask them to confirm it.
 
 ## 2. The site
 
@@ -55,7 +56,7 @@ Call `write_painted_page`. If it fails, fix what the error names and call it aga
 Load the `block-content` skill before writing any markup.
 
 - Point the links and buttons of the home page, `parts/header.html` and `parts/footer.html` at real pages, or at the sections' ids on a one-page site.
-- On a new multi-page site, build the other pages from `DESIGN.md` and the finished home page: the same type, colors, buttons, spacing and image treatment, with arrangements of their own. Each is designed like the home page: sections that use its full width, on its grounds, with text and pictures side by side, and its schedules, prices and lists set large. Reuse the classes in the theme's `assets/page.css` and crop nothing from the paintings. Make their images with `generate_images`, following the `imagery` skill.
+- On a new multi-page site, build the other pages from `DESIGN.md` and the finished home page: the same type, colors, buttons, spacing and image treatment, with arrangements of their own. Each is designed like the home page: sections that use its full width, on its grounds, with text and pictures side by side, and its schedules, prices and lists set large. Reuse the classes in the theme's `assets/page.css` and crop nothing from the paintings. Make their images with `generate_images`, or an image tool of your own, following the `imagery` skill.
 - On a site that already had pages, those pages are part of the redesign. Take every published page, a post and the page that lists the posts, and look at each in the new theme. Keep their words and URLs, and give each the new design as above: its layout, type, buttons, form fields and lists. Copy the blocks and templates they need from the old theme into the new one and restyle them, so the new theme works on its own.
 - Give every page the home page's header. `parts/header.html` starts as a generic one: replace its markup with the header of the painted opening, its phone menu included, in a wrapper that carries the opening's classes so the same styles apply, and undo there what only the opening needs, such as its height.
 - When the request needs a feature core blocks do not provide, such as a form, a shop or bookings, load the `plugin-recommendations` skill, install the plugin, and put its block in the painted section in place of the drawn control.

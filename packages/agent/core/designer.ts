@@ -25,7 +25,7 @@ export async function designerCapabilities(
 	const generate = await host.imageGenerator?.();
 	if ( ! complete || ! generate ) {
 		throw new Error(
-			'Painting a site needs image generation and model calls through WordPress.com, which this chat does not have. The user can connect WordPress.com in Settings.'
+			'Painting a site needs image generation and model calls through WordPress.com. The user can connect WordPress.com in the Settings of WordPress Studio, or with `studio auth login` in their own terminal.'
 		);
 	}
 	let painting = 0;

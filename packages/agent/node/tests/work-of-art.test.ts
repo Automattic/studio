@@ -10,10 +10,11 @@ import {
 	paintSectionsTool,
 	repaintSectionsTool,
 	settleBrandTool,
+	WORK_OF_ART_TOOLS,
 	writePaintedPageTool,
 } from '@studio/agent/core/tools/work-of-art';
 import '@studio/agent/node/platform';
-import { resolveConversationTools, resolveStudioTools } from '@studio/agent/node/tools';
+import { resolveConversationTools, resolveExternalTools } from '@studio/agent/node/tools';
 import { createFakeHost, fakeSite } from './fake-host';
 import type { Completer, ImageGenerator } from '@studio/agent/node';
 
@@ -303,7 +304,7 @@ describe( 'the painting tools', () => {
 		expect( await readFile( path.join( other, 'style.css' ), 'utf8' ) ).toContain( 'Mine' );
 	} );
 
-	it( 'is offered in a chat that can make images and call a model, and nowhere else', () => {
+	it( 'is offered where images and model calls are, with the skill, and nowhere else', () => {
 		const names = ( tools: { name: string }[] ) => tools.map( ( tool ) => tool.name );
 		const chat = { tracks: {} as never, imageGeneration: true };
 		const offered = names( resolveConversationTools( host, chat ) );
@@ -312,10 +313,12 @@ describe( 'the painting tools', () => {
 		expect(
 			names( resolveConversationTools( host, { ...chat, imageGeneration: false } ) )
 		).not.toContain( 'paint_heroes' );
-		expect( names( resolveStudioTools( host, { imageGeneration: true } ) ) ).not.toContain(
-			'paint_heroes'
-		);
+		// An outside agent that makes its other images itself, so generate_images is left out.
+		const outside = resolveExternalTools( host, { imageGeneration: false } );
+		expect( names( outside ) ).toEqual( expect.arrayContaining( names( WORK_OF_ART_TOOLS ) ) );
+		expect( outside[ 0 ].description ).toContain( '- work-of-art: ' );
 		delete host.completer;
 		expect( names( resolveConversationTools( host, chat ) ) ).not.toContain( 'paint_heroes' );
+		expect( names( resolveExternalTools( host ) ) ).not.toContain( 'paint_heroes' );
 	} );
 } );

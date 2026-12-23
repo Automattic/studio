@@ -23,6 +23,7 @@ import {
 	type PageDraft,
 } from '@studio/designer';
 import { adapterCss, blocksFromHtml, roleSelectors } from '@studio/html-blocks';
+import { __ } from '@wordpress/i18n';
 import { Type, type Static } from 'typebox';
 import { toText } from '@studio/agent/core/bytes';
 import { designerCapabilities, type DesignSpend } from '@studio/agent/core/designer';
@@ -34,7 +35,7 @@ import {
 	runSiteWpCli,
 	type SiteAccess,
 } from '@studio/agent/core/site-access';
-import { defineTool, LOCAL_CHANGE, LOCAL_OVERWRITE, type ToolContext } from './define-tool';
+import { defineTool, REMOTE_CHANGE, REMOTE_OVERWRITE, type ToolContext } from './define-tool';
 import { textResult } from './utils';
 
 const HEROES = 4;
@@ -358,7 +359,11 @@ export const paintHeroesTool = defineTool(
 			].join( '\n' )
 		);
 	},
-	{ annotations: LOCAL_CHANGE, settlesPendingWork: true }
+	{
+		title: () => __( 'Design creative directions' ),
+		annotations: REMOTE_CHANGE,
+		settlesPendingWork: true,
+	}
 );
 
 export const settleBrandTool = defineTool(
@@ -395,7 +400,10 @@ export const settleBrandTool = defineTool(
 		await site.files.write( DESIGN_MD, brand.siteDesignMd );
 		return textResult( `Wrote ${ site.resolve( DESIGN_MD ) }.` );
 	},
-	{ annotations: LOCAL_OVERWRITE }
+	{
+		title: () => __( 'Set up brand' ),
+		annotations: REMOTE_OVERWRITE,
+	}
 );
 
 const sectionSchema = Type.Object( {
@@ -514,7 +522,10 @@ export const paintSectionsTool = defineTool(
 		await work.remove( 'page.json' );
 		return result( sections );
 	},
-	{ annotations: LOCAL_CHANGE }
+	{
+		title: () => __( 'Design sections' ),
+		annotations: REMOTE_CHANGE,
+	}
 );
 
 export const repaintSectionsTool = defineTool(
@@ -544,7 +555,10 @@ export const repaintSectionsTool = defineTool(
 		await work.remove( 'page.json' );
 		return result( sections );
 	},
-	{ annotations: LOCAL_CHANGE }
+	{
+		title: () => __( 'Redesign sections' ),
+		annotations: REMOTE_CHANGE,
+	}
 );
 
 const headerPart = (
@@ -860,10 +874,14 @@ ${ roleSelectors( page.css.replace( ASSET, 'images/' ) ) }`
 			].join( '\n' )
 		);
 	},
-	{ annotations: LOCAL_OVERWRITE, settlesPendingWork: true }
+	{
+		title: () => __( 'Build home page' ),
+		annotations: REMOTE_OVERWRITE,
+		settlesPendingWork: true,
+	}
 );
 
-/** The steps of the work-of-art skill, for a conversation that can make images and call a model. */
+/** The steps of the work-of-art skill, which need images and model calls. */
 export const WORK_OF_ART_TOOLS = [
 	paintHeroesTool,
 	settleBrandTool,

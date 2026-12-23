@@ -27,9 +27,7 @@ export function createStudioInstructionsTool(
 	hostSkills?: HostSkills
 ) {
 	// create-skill saves with save_skill, which only a conversation has.
-	const skills = loadSkills().filter(
-		( skill ) => ! [ 'create-skill', 'work-of-art' ].includes( skill.name )
-	);
+	const skills = loadSkills().filter( ( skill ) => skill.name !== 'create-skill' );
 	const direct = skills.filter(
 		( skill ) => skill.userInvokable && ! hostSkills?.studio.includes( skill.name )
 	);

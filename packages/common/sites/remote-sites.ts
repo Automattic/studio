@@ -233,7 +233,8 @@ export async function runSitesAction(
 		throw new Error( `${ getProvider( provider.id ).label } has no actions.` );
 	}
 	const { site: id, ...values } = input;
-	if ( id === undefined ) {
+	// An account's sites aren't saved, so its provider reads the id itself.
+	if ( id === undefined || getProvider( provider.id ).account ) {
 		return run( await config( provider ), action, input );
 	}
 	const saved = await getSavedRemoteSites( provider.id as SitesProviderId );

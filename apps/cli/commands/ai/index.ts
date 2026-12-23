@@ -6,7 +6,7 @@ import {
 	getMessagePreview,
 	type ReplyReference,
 } from '@studio/agent/protocol/reply-reference';
-import { botMentionPattern, getMentionedBots } from '@studio/agent/protocol/bot-mention';
+import { getMentions, mentionPattern } from '@studio/agent/protocol/bot-mention';
 import {
 	closeSharedBrowser,
 	createAgent,
@@ -674,15 +674,13 @@ export async function runCommand( options: {
 		const siteData = await refreshActiveSite( site );
 		const siteId = remoteSite ?? site?.id;
 		const siteAgent = siteId ? getSessionSiteAgent( sm.getEntries(), siteId ) : undefined;
-		const mentions = isMultiplayerEnabled()
-			? getMentionedBots( prompt ).map( ( { id } ) => id )
-			: undefined;
+		const mentions = isMultiplayerEnabled() ? getMentions( prompt ) : undefined;
 		// The site decides which of its agents answer, from the mentions and its response policies.
 		const siteAgentOptions = siteAgent && {
 			agentId: siteAgent.agentId,
 			sessionId,
 			// The model was picked for the chat's own agent.
-			model: mentions?.some( ( id ) => id !== siteAgent.agentId ) ? undefined : siteAgent.model,
+			model: mentions?.some( ( { id } ) => id !== siteAgent.agentId ) ? undefined : siteAgent.model,
 			client,
 			mentions,
 		};
@@ -698,7 +696,7 @@ export async function runCommand( options: {
 		// prompt. Remote (WordPress.com) sites only have a URL and site ID; local
 		// sites have a filesystem path and running state.
 		let enrichedPrompt = formatReplyPrompt(
-			siteAgent ? prompt.replace( botMentionPattern, '@$1' ) : prompt,
+			siteAgent ? prompt.replace( mentionPattern, '@$1' ) : prompt,
 			reply
 		);
 

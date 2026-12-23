@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { SITE_USER_PHP } from './site-agent';
 
 // Running a WordPress site's own Agents API abilities as the user's WordPress account there. The
@@ -43,7 +42,7 @@ $run = static function ( $name, $input ) use ( $fail ) {
 ${ php }` );
 }
 
-// The error code the site refused with, if it said why.
-export function siteAbilityError( output: unknown ): string | undefined {
-	return z.object( { error: z.string() } ).safeParse( output ).data?.error;
+/** Runs one ability on the site. */
+export function runSiteAbility( name: string, input: object, runPhp: RunSitePhp ) {
+	return runSiteAbilities( name, abilityPhp( name, input ), runPhp );
 }

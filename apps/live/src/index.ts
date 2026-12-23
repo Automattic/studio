@@ -33,6 +33,8 @@ export {
 	getSiteVisibility,
 	listSidebarSites,
 	listConversationAgents,
+	isSiteMemberAction,
+	runConversationMemberAction,
 	sendSiteConversationMessage,
 	listSiteConversations,
 	removeSite,

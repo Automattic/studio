@@ -2192,7 +2192,10 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			const provider = readSitesProvider( req, res );
 			if ( ! provider ) return;
 			const message = z
-				.object( { text: z.string().min( 1 ), mentions: z.array( z.string() ) } )
+				.object( {
+					text: z.string().min( 1 ),
+					mentions: z.array( z.object( { type: z.enum( [ 'user', 'agent' ] ), id: z.string() } ) ),
+				} )
 				.safeParse( req.body );
 			if ( ! message.success ) {
 				res.status( 400 ).json( { error: 'Invalid message' } );

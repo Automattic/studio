@@ -175,7 +175,7 @@ In a chat on a local site, the agent can still reach your WordPress.com sites, s
 
 ### Chat with a site’s own agent
 
-Some live sites come with their own agent, such as a WordPress.com site’s agent. For these sites, the composer has an **Agent** menu that lists **Studio** and each of the site’s agents by name. A new chat starts with the site’s first agent. Pick the agent before you send the first message: the choice stays with the chat. The model menu follows the agent you pick: it lists your models for **Studio**, and is hidden for a site agent that doesn’t offer a choice of models.
+Some sites come with their own agent, such as a WordPress.com site’s agent, or a local site with a plugin that adds one through Agents API. For these sites, the composer has an **Agent** menu that lists **Studio** and each of the site’s agents by name. A new chat on a live site starts with the site’s first agent, and on a local site with **Studio**. A local site’s agents show while the site is running. Pick the agent before you send the first message: the choice stays with the chat. The model menu follows the agent you pick: it lists your models for **Studio**, and is hidden for a site agent that doesn’t offer a choice of models.
 
 When the agent edits a block theme’s template, template part, or styles that you’ve customized in the WordPress Site Editor, it makes the change in your customized copy too, keeps your other edits, and tells you.
 

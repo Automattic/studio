@@ -1,0 +1,121 @@
+import { readFile } from 'node:fs/promises';
+import tls from 'node:tls';
+import { getKeychain } from '@studio/common/lib/keychain';
+import { DEFAULT_ADMIN_USERNAME } from '@studio/common/lib/passwords';
+import { resolveSupportedPhpVersion } from '@studio/common/lib/php-binary-metadata';
+import { parseJsonFromPhpOutput } from '@studio/common/lib/php-output-parser';
+import { ROOT_CA_CERT_PATH } from '@studio/common/lib/root-ca-trust';
+import { parseSiteAgents, siteAgentsCommand } from '@studio/common/sites/site-agents';
+import { getSiteUrl } from '@studio/common/sites/site-url';
+import { RemoteSiteError, type AiConnection, type SiteAgentOptions } from '@studio/providers';
+import { createSiteAgentConnection } from '@studio/providers/site-agent';
+import { __ } from '@wordpress/i18n';
+import { z } from 'zod';
+import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
+
+async function runWpCli(
+	site: ConfigSite,
+	args: string[],
+	{ env, signal }: { env?: NodeJS.ProcessEnv; signal?: AbortSignal } = {}
+): Promise< string | undefined > {
+	signal?.throwIfAborted();
+	using command = await runWpCliCommand( site, args, {
+		phpVersion: resolveSupportedPhpVersion( site.phpVersion ),
+		env,
+	} );
+	const stop = () => command[ Symbol.dispose ]();
+	signal?.addEventListener( 'abort', stop, { once: true } );
+	try {
+		const { exitCode, stdoutText } = command.response;
+		const [ code, stdout ] = await Promise.all( [ exitCode, stdoutText ] );
+		signal?.throwIfAborted();
+		return code === 0 ? stdout : undefined;
+	} finally {
+		signal?.removeEventListener( 'abort', stop );
+	}
+}
+
+async function runPhp(
+	site: ConfigSite,
+	php: string,
+	env: NodeJS.ProcessEnv,
+	signal?: AbortSignal
+): Promise< unknown > {
+	const output = await runWpCli( site, [ 'eval', php ], { env, signal } );
+	try {
+		return output && parseJsonFromPhpOutput( output );
+	} catch {
+		return undefined;
+	}
+}
+
+// Restoring a checkpoint, pulling or importing replaces the site's passwords. WordPress then takes the
+// saved one for an anonymous request, which Agents API answers with 403 rather than 401.
+const HAS_PASSWORD = `$user = get_user_by( 'login', getenv( 'STUDIO_WP_USER' ) );
+$found = false;
+foreach ( $user ? WP_Application_Passwords::get_user_application_passwords( $user->ID ) : array() as $item ) {
+	$found = $found || WP_Application_Passwords::check_password( getenv( 'STUDIO_WP_PASSWORD' ), $item['password'] );
+}
+echo json_encode( array( 'found' => $found ) );`;
+
+// Node doesn't read the system's trust store, where Studio adds the CA that signs its sites'
+// HTTPS certificates.
+async function trustStudioCertificates(): Promise< void > {
+	const certificate = await readFile( ROOT_CA_CERT_PATH, 'utf8' ).catch( () => undefined );
+	const trusted = tls.getCACertificates( 'default' );
+	if ( certificate && ! trusted.includes( certificate ) ) {
+		tls.setDefaultCACertificates( [ ...trusted, certificate ] );
+	}
+}
+
+async function findAgentCard( site: ConfigSite, agentId: string, signal?: AbortSignal ) {
+	try {
+		const output = await runWpCli( site, siteAgentsCommand( getSiteUrl( site ) ), { signal } );
+		return parseSiteAgents( output ?? '' ).find( ( { id } ) => id === agentId )?.card;
+	} catch {
+		signal?.throwIfAborted();
+		return undefined;
+	}
+}
+
+// A running local site's own agent, which a chat that chose it talks to in place of the model.
+export function resolveLocalSiteAgent(
+	site: ConfigSite | undefined,
+	running: boolean,
+	options: SiteAgentOptions
+): AiConnection {
+	return createSiteAgentConnection( options, getKeychain, async ( signal ) => {
+		if ( site && ! running ) {
+			throw new RemoteSiteError(
+				__( 'Start the site to chat with its agent.' ),
+				'site_agent_stopped'
+			);
+		}
+		const card = site && ( await findAgentCard( site, options.agentId, signal ) );
+		if ( ! card ) {
+			throw new RemoteSiteError( __( 'This site’s agent is unavailable.' ), 'site_agent' );
+		}
+		const { origin, protocol } = new URL( getSiteUrl( site ) );
+		if ( protocol === 'https:' ) {
+			await trustStudioCertificates();
+		}
+		return {
+			card,
+			keyPrefix: 'local.agent',
+			siteId: site.id,
+			wpUser: site.adminUsername ?? DEFAULT_ADMIN_USERNAME,
+			unknownUserMessage: __(
+				'WordPress Studio could not find the site’s administrator. Check the admin username in the site’s settings.'
+			),
+			trustedOrigin: origin,
+			hasPassword: async ( { user_login, password }, runSignal ) => {
+				const env = { STUDIO_WP_USER: user_login, STUDIO_WP_PASSWORD: password };
+				const result = await runPhp( site, HAS_PASSWORD, env, runSignal );
+				return ! z.object( { found: z.literal( false ) } ).safeParse( result ).success;
+			},
+			runPhp: ( php, wpUser, runSignal ) =>
+				runPhp( site, php, { STUDIO_WP_USER: wpUser }, runSignal ),
+		};
+	} );
+}

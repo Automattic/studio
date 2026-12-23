@@ -418,6 +418,9 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		async getSiteDesign( siteId ) {
 			return api( `/sites/${ encodeURIComponent( siteId ) }/design` );
 		},
+		async getSiteAgents( siteId ) {
+			return api( `/sites/${ encodeURIComponent( siteId ) }/agents` );
+		},
 		async fixSiteDesignDrift( siteId, fixes ) {
 			return api( `/sites/${ encodeURIComponent( siteId ) }/design/fixes`, {
 				method: 'POST',
@@ -494,12 +497,12 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		async trustCertificate() {
 			await api( '/certificate/trust', { method: 'POST' } );
 		},
-		async comparePaths( path1, path2 ) {
-			const { equal } = await api< { equal: boolean } >( '/paths/compare', {
+		async findSamePath( paths, path ) {
+			const { index } = await api< { index: number } >( '/paths/find-same', {
 				method: 'POST',
-				body: JSON.stringify( { path1, path2 } ),
+				body: JSON.stringify( { paths, path } ),
 			} );
-			return equal;
+			return index;
 		},
 
 		// Delete a site via the CLI; `deleteFiles` defaults to true (the CLI's
@@ -708,6 +711,23 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				method: 'POST',
 				body: JSON.stringify( { step } ),
 			} );
+		},
+		async listSiteConversations( provider, id, agentId ) {
+			return api(
+				`/remote-sites/${ provider }/${ encodeURIComponent( id ) }/agents/${ encodeURIComponent(
+					agentId
+				) }/conversations`
+			);
+		},
+		async listConversationAgents( provider, id ) {
+			return api( `/remote-sites/${ provider }/${ encodeURIComponent( id ) }/conversation-agents` );
+		},
+		async getSiteConversation( provider, id, agentId, conversationId ) {
+			return api(
+				`/remote-sites/${ provider }/${ encodeURIComponent( id ) }/agents/${ encodeURIComponent(
+					agentId
+				) }/conversations/${ encodeURIComponent( conversationId ) }`
+			);
 		},
 		async getSiteVisibility( provider, id ) {
 			return api( `/remote-sites/${ provider }/${ encodeURIComponent( id ) }/visibility` );

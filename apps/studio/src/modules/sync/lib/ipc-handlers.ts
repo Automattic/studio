@@ -18,7 +18,10 @@ import { getSitePublishStatus as getPublishStatus } from '@studio/common/sites/p
 import {
 	activateRemoteSite as activateProviderSite,
 	getSiteCreationVisibility as readCreationVisibility,
+	getSiteConversation as readSiteConversation,
 	getSiteVisibility as readVisibility,
+	listConversationAgents as readConversationAgents,
+	listSiteConversations as readSiteConversations,
 	setSiteVisibility as writeVisibility,
 	createRemoteSite as createRemoteSiteOnProvider,
 	getRemoteBackupId as readRemoteBackupId,
@@ -27,6 +30,7 @@ import {
 	resolveRemoteSite as resolveRemoteSiteOnProvider,
 	runSitesAction as runProviderSitesAction,
 } from '@studio/common/sites/remote-sites';
+import { sshAgentHost } from '@studio/common/lib/ssh-agent-host';
 import { readSitePath } from '@studio/common/sites/site-path';
 import { createSyncRunner, type SyncResult } from '@studio/common/sites/sync';
 import { PullSyncOptions, PushSyncOptions } from '@studio/common/types/sync';
@@ -38,10 +42,11 @@ import {
 	type SitesProviderId,
 	SiteVisibility,
 } from '@studio/providers';
-import { getProviderServices } from '@studio/providers/services';
+import { getProviderServices, setSshAgentHost } from '@studio/providers/services';
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
 
 export const syncRunner = createSyncRunner( executeCliCommand );
+setSshAgentHost( sshAgentHost );
 
 function parseProvider( requested: string ): SitesProviderId {
 	const provider = normalizeProviderId( requested, SITES_PROVIDER_IDS );
@@ -297,4 +302,36 @@ export function setSiteVisibility(
 	value: SiteVisibility
 ) {
 	return writeVisibility( getProviderServices( parseProvider( provider ) ), id, value );
+}
+
+export function listSiteConversations(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	id: string | number,
+	agentId: string
+) {
+	return readSiteConversations( getProviderServices( parseProvider( provider ) ), id, agentId );
+}
+
+export function listConversationAgents(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	id: string | number
+) {
+	return readConversationAgents( getProviderServices( parseProvider( provider ) ), id );
+}
+
+export function getSiteConversation(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	id: string | number,
+	agentId: string,
+	conversationId: string
+) {
+	return readSiteConversation(
+		getProviderServices( parseProvider( provider ) ),
+		id,
+		agentId,
+		conversationId
+	);
 }

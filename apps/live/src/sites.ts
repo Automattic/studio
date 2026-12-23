@@ -10,7 +10,10 @@ import { expectedError } from './error-reporting';
 import { readSidebarSites } from './user-settings';
 
 export {
+	getSiteConversation,
 	getWpcomSiteVisibility as getSiteVisibility,
+	listConversationAgents,
+	listSiteConversations,
 	setWpcomSiteVisibility as setSiteVisibility,
 } from '@studio/providers/wpcom/browser';
 import type { AccountSite } from '@studio/common/lib/remote-sites';

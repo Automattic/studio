@@ -155,21 +155,15 @@ export async function main() {
 			{ registerCommand: registerAiConnectCommand },
 			{ registerCommand: registerAiSignInPreviewCommand },
 			{ setSshAgentHost },
-			{ getSavedRemoteSites },
-			{ getKeychain },
+			{ sshAgentHost },
 		] = await Promise.all( [
 			import( 'cli/commands/ai' ),
 			import( 'cli/commands/ai/connect' ),
 			import( 'cli/commands/ai/sign-in-preview' ),
 			import( '@studio/providers/services' ),
-			import( '@studio/common/lib/remote-sites' ),
-			import( '@studio/common/lib/keychain' ),
+			import( '@studio/common/lib/ssh-agent-host' ),
 		] );
-		setSshAgentHost( {
-			findSite: async ( id ) =>
-				( await getSavedRemoteSites( 'ssh' ) ).find( ( site ) => site.id === id ),
-			getKeychain,
-		} );
+		setSshAgentHost( sshAgentHost );
 		registerAiCommand( aiYargs );
 		registerAiConnectCommand( aiYargs );
 		registerAiSignInPreviewCommand( aiYargs );

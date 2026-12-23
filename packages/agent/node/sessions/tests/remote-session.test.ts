@@ -93,6 +93,19 @@ describe( 'createHydratedAiSession with a remote site', () => {
 		).toHaveLength( 2 );
 	} );
 
+	it( 'records the agent of a local site under the site’s ID', async () => {
+		const site = { id: 'site-1', name: 'Local', path: path.join( root, 'site' ) };
+		const summary = await createHydratedAiSession( root, { site } );
+		await setSessionSiteAgent( root, summary.id, { agentId: 'editor' } );
+		await setSessionSiteAgentModel( root, summary.id, 'fast' );
+		const { entries } = await loadAiSession( root, summary.id );
+		expect( getSessionSiteAgent( entries, site.id ) ).toEqual( {
+			siteId: site.id,
+			agentId: 'editor',
+			model: 'fast',
+		} );
+	} );
+
 	it( 'switches the site agent model from the next turn', async () => {
 		const site = { id: 'wpcom:42', name: 'Live', url: 'https://live.example' };
 		const summary = await createHydratedAiSession( root, {

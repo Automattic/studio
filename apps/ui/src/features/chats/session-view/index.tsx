@@ -49,6 +49,7 @@ import {
 	useSessions,
 	useSetSessionThinking,
 } from '@/data/queries/use-sessions';
+import { useSiteAgents } from '@/data/queries/use-site-agents';
 import { resolveDraftSiteAgent, useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import {
@@ -94,6 +95,7 @@ import { getQueuedPromptDraft, updateQueuedPromptDraft } from './queued-prompts/
 import { useGalleryComposer } from './conversation/image-gallery/composer-context';
 import { SessionFrame } from './session-frame';
 import { SessionHeader } from './session-header';
+import { SelectionReply } from './selection-reply';
 import styles from './style.module.css';
 import { useAnchoredScroll } from './use-anchored-scroll';
 import { useMarkChatRead } from './use-mark-chat-read';
@@ -185,12 +187,23 @@ function SessionViewContent( {
 		}
 	}, [ navigate, sessionId, siteExists ] );
 	const effectiveEnvironment = isLiveSiteId( ownerSite?.id ) ? 'live' : 'local';
-	const agents = effectiveEnvironment === 'live' ? ownerSite?.agents : undefined;
+	const agents = useSiteAgents( ownerSite );
 	const recordedSiteAgent =
 		data && sessionSummary?.ownerSiteId
 			? getSessionSiteAgent( data.entries, sessionSummary.ownerSiteId )
 			: undefined;
-	const siteAgent = sessionId ? recordedSiteAgent : resolveDraftSiteAgent( agents, draft );
+	const siteAgent = sessionId
+		? recordedSiteAgent
+		: resolveDraftSiteAgent( ownerSite, agents, draft );
+	const { data: preferences } = useUserPreferences();
+	const multiplayer = !! preferences?.multiplayer;
+	// WordPress.com runs one agent per site, so a chat there switches agents instead.
+	const mentionsAgents =
+		multiplayer &&
+		!! siteAgent &&
+		!! agents &&
+		agents.length > 1 &&
+		! ownerSite?.id.startsWith( 'wpcom:' );
 	const { mutate: switchSiteAgent, isPending: switchingSiteAgent } = useMutation( {
 		mutationFn: async ( selection: SiteAgentSelection ) => {
 			if ( ! sessionId ) return;
@@ -255,7 +268,6 @@ function SessionViewContent( {
 		getEffectiveSessionProvider( data?.entries ?? [], aiSettings );
 	const isWpcom = ! siteAgent && sessionProvider === 'wpcom';
 	const studioNotice = useComposerNotice( sessionProvider, ownerSite );
-	const notice = siteAgent ? undefined : studioNotice;
 	// A fresh wpcom session defaults to balanced when the paid tiers are
 	// unlocked, fast otherwise.
 	const defaultModel = useMemo(
@@ -273,7 +285,6 @@ function SessionViewContent( {
 			? draft.model
 			: undefined;
 	const currentModel = draftModel || defaultModel;
-	const { data: preferences } = useUserPreferences();
 	const pinnedThinking = pinnedModelEffort( preferences, sessionProvider, currentModel );
 	const previewRequest = useSyncExternalStore(
 		pendingPreviewChat.subscribe,
@@ -313,7 +324,7 @@ function SessionViewContent( {
 		: queuedPrompts;
 	const showEmpty =
 		isEmpty && ! visibleQueuedPrompts.length && ! sendingPrompt && ! firstSend && ! incoming;
-	const sendDraft = useSendSiteDraft( ownerSite );
+	const sendDraft = useSendSiteDraft( ownerSite, agents );
 	const sendMessage = useCallback(
 		( prompt: string, options?: Parameters< typeof sendSessionMessage >[ 1 ] ) =>
 			sessionId
@@ -419,7 +430,7 @@ function SessionViewContent( {
 	useConnectLiveSite( liveRemoteSite, hasActiveRun );
 
 	const [ frameNode, setFrameNode ] = useState< HTMLDivElement | null >( null );
-	const { mutate: startSite } = useStartSite();
+	const { mutate: startSite, mutateAsync: startSiteAsync } = useStartSite();
 	const { mutate: startSitePreview } = useStartSiteWithChat();
 	const stopSite = useStopSiteAction();
 	const isSiteStarting = useIsSiteStarting( ownerSite?.id );
@@ -452,19 +463,35 @@ function SessionViewContent( {
 		! panelVisible && !! ownerSite && ( ! ownerSite.running || isSiteStopping ) && ! isSiteStarting;
 	const isSiteBusy = useIsSiteBusy( ownerSite );
 	const canAutoStart = !! ownerSite && effectiveEnvironment === 'local';
+	const hasSiteAgent = !! siteAgent;
+	const startsOnSend =
+		canAutoStart &&
+		!! preferences?.autoStartSiteOnChat &&
+		! ownerSite.running &&
+		! isSiteBusy &&
+		! isSiteIncomplete( ownerSite );
+	// A local site's own agent answers from the site, so it needs the site running.
+	const stoppedAgentNotice =
+		siteAgent && canAutoStart && preferences && ! ownerSite.running && ! startsOnSend
+			? {
+					message: __( 'Start the site to chat with its agent.' ),
+					action: {
+						label: __( 'Start site' ),
+						onClick: () => startSitePreview( ownerSite.id ),
+						loading: isSiteStarting,
+					},
+			  }
+			: undefined;
+	const notice = siteAgent ? stoppedAgentNotice : studioNotice;
 	const { mutate: setThinking } = useSetSessionThinking( sessionId ?? '' );
 	const thinking = sessionId
 		? resolveSessionThinking( data?.entries ?? [], currentModel )
 		: draft.thinking ?? pinnedThinking;
 	const sendWithAutoStart = useCallback(
-		( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
-			if (
-				canAutoStart &&
-				preferences?.autoStartSiteOnChat &&
-				! ownerSite.running &&
-				! isSiteBusy &&
-				! isSiteIncomplete( ownerSite )
-			) {
+		async ( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
+			if ( startsOnSend && hasSiteAgent ) {
+				await startSiteAsync( ownerSite.id );
+			} else if ( startsOnSend ) {
 				startSite( ownerSite.id );
 			}
 			const id = crypto.randomUUID();
@@ -474,12 +501,12 @@ function SessionViewContent( {
 			return sendMessage( prompt, { ...payload, turnId: id } );
 		},
 		[
-			canAutoStart,
-			isSiteBusy,
+			startsOnSend,
+			hasSiteAgent,
 			ownerSite,
-			preferences,
 			sendMessage,
 			startSite,
+			startSiteAsync,
 			prepareSend,
 			galleryPhoto,
 		]
@@ -880,12 +907,15 @@ function SessionViewContent( {
 						onAnnotate={ beginAnnotating }
 						annotationDisabled={ ! ownerSite || ! preview }
 						environment={ effectiveEnvironment }
+						bots={ mentionsAgents ? agents : undefined }
 						siteAgents={ agents }
+						showInitials={ multiplayer }
 						siteAgent={ siteAgent }
-						offerStudioAgent={ ! sessionId || ! siteAgent }
+						offerStudioAgent={ ! ownerSite?.agentsOnly && ( ! sessionId || ! siteAgent ) }
 						onAgentChange={
-							// A chat with a site agent can move to another of the site's agents.
-							sessionId && data && siteAgent
+							// A chat with a site agent can move to another of the site's agents, unless
+							// messages mention them.
+							sessionId && data && siteAgent && ! mentionsAgents
 								? ( selection ) => {
 										if ( selection && selection.agentId !== siteAgent.agentId ) {
 											switchSiteAgent( selection );
@@ -936,6 +966,7 @@ function SessionViewContent( {
 					<Conversation
 						data={ data }
 						siteAgents={ agents }
+						showAvatars={ multiplayer }
 						isRunning={ isRunning }
 						startedAt={ startedAt }
 						pendingQuestions={ pendingQuestionTexts }
@@ -982,6 +1013,14 @@ function SessionViewContent( {
 						onReply={ replyToMessage }
 					/>
 				) : null }
+				{ sessionId && frameNode && scrollNode && ! gallery && (
+					<SelectionReply
+						key={ sessionId }
+						frame={ frameNode }
+						viewport={ scrollNode }
+						onReply={ replyToMessage }
+					/>
+				) }
 			</div>
 		</SessionFrame>
 	);

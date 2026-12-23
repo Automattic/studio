@@ -400,11 +400,12 @@ export function AddSiteDialog() {
 						: __( 'Choose a folder containing an existing WordPress site.' )
 				);
 			}
-			const matches = await Promise.all(
-				( sites ?? [] ).map( ( site ) => connector.comparePaths( site.path, folder.path ) )
+			const match = await connector.findSamePath(
+				( sites ?? [] ).map( ( site ) => site.path ),
+				folder.path
 			);
 			if ( request !== folderRequest.current ) return;
-			const validated = validateSelectedSitePath( folder, matches.some( Boolean ), false );
+			const validated = validateSelectedSitePath( folder, match !== -1, false );
 			if ( validated.error ) throw new Error( validated.error );
 			setSource( { type: 'folder', folder } );
 			pendingSiteFolderSlot.set( folder );

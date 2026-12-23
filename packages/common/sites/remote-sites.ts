@@ -20,6 +20,9 @@ import type {
 	ProviderServices,
 	ProviderSites,
 	ResolveFrom,
+	SiteAgent,
+	SiteConversation,
+	SiteConversationSummary,
 	SiteCreationVisibility,
 	SiteVisibility,
 	SitesProviderId,
@@ -215,7 +218,8 @@ export async function resolveRemoteSite(
 	return resolve( await config( provider ), from );
 }
 
-// Runs an action the provider's connect form asks for, such as listing the user's SSH hosts.
+// Runs an action the provider's connect form asks for, such as listing the user's SSH hosts, or one
+// about the saved site whose id is in `site`.
 export async function runSitesAction(
 	provider: SitesProvider,
 	action: string,
@@ -225,7 +229,16 @@ export async function runSitesAction(
 	if ( ! run ) {
 		throw new Error( `${ getProvider( provider.id ).label } has no actions.` );
 	}
-	return run( await config( provider ), action, input );
+	const { site: id, ...values } = input;
+	if ( id === undefined ) {
+		return run( await config( provider ), action, input );
+	}
+	const saved = await getSavedRemoteSites( provider.id as SitesProviderId );
+	const site = saved.find( ( candidate ) => String( candidate.id ) === id );
+	if ( ! site ) {
+		throw new Error( `Studio has no ${ getProvider( provider.id ).label } site ${ id }.` );
+	}
+	return run( await config( provider ), action, values, site );
 }
 
 // What a selective pull needs: the latest backup, and the files in it.
@@ -268,4 +281,33 @@ export async function setSiteVisibility(
 	const capability = sites( provider ).visibility;
 	if ( ! capability ) throw new Error( 'This provider does not support visibility settings.' );
 	return capability.set( await config( provider ), id, value );
+}
+
+export async function listSiteConversations(
+	provider: SitesProvider,
+	id: Site[ 'id' ],
+	agentId: string
+): Promise< SiteConversationSummary[] > {
+	const { conversations } = sites( provider );
+	return conversations ? conversations.list( await config( provider ), id, agentId ) : [];
+}
+
+export async function listConversationAgents(
+	provider: SitesProvider,
+	id: Site[ 'id' ]
+): Promise< SiteAgent[] > {
+	return ( await sites( provider ).conversations?.agents?.( await config( provider ), id ) ) ?? [];
+}
+
+export async function getSiteConversation(
+	provider: SitesProvider,
+	id: Site[ 'id' ],
+	agentId: string,
+	conversationId: string
+): Promise< SiteConversation > {
+	const { conversations } = sites( provider );
+	if ( ! conversations ) {
+		throw new Error( `${ getProvider( provider.id ).label } sites have no conversations.` );
+	}
+	return conversations.get( await config( provider ), id, agentId, conversationId );
 }

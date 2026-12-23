@@ -123,6 +123,19 @@ foreach ( array( 'home', 'siteurl', 'blog_public', 'wpcom_public_coming_soon', '
 		$wpdb->insert( "{$staging}options", array( 'option_name' => $option ) + $live );
 	}
 }
+// Its connection needs the plugin itself: a site that doesn't have Jetpack locally would turn it off.
+$active_plugins = function ( $options ) {
+	global $wpdb;
+	return (array) maybe_unserialize( $wpdb->get_var( "SELECT option_value FROM $options WHERE option_name = 'active_plugins'" ) );
+};
+$jetpack = 'jetpack/jetpack.php';
+$plugins = array_filter( $active_plugins( "{$staging}options" ) );
+if ( in_array( $jetpack, $active_plugins( $wpdb->options ), true ) && ! in_array( $jetpack, $plugins, true ) ) {
+	$plugins[] = $jetpack;
+	sort( $plugins );
+	$wpdb->delete( "{$staging}options", array( 'option_name' => 'active_plugins' ) );
+	$wpdb->insert( "{$staging}options", array( 'option_name' => 'active_plugins', 'option_value' => serialize( $plugins ), 'autoload' => 'yes' ) );
+}
 $wpdb->update(
 	"{$staging}options",
 	array( 'option_name' => $wpdb->prefix . 'user_roles' ),

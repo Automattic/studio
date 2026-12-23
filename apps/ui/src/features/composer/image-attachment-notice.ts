@@ -5,9 +5,9 @@ import type { AiSettings } from '@studio/common/lib/ai-settings';
 export const IMAGE_ATTACHMENT_DOCS_URL =
 	'https://wordpress.studio/docs/studio-code/choosing-an-ai-model-tier-in-studio-code/';
 
-export type ImageAttachmentRecovery = 'credits' | 'models' | 'docs';
+type ImageAttachmentRecovery = 'credits' | 'models' | 'docs';
 
-export type ImageAttachmentNoticeCopy = {
+type ImageAttachmentNoticeCopy = {
 	message: string;
 	recovery: ImageAttachmentRecovery;
 };

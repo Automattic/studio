@@ -1,7 +1,7 @@
 import { AGENT_APP_IDS, AGENT_APP_NAMES } from '@studio/common/lib/agent-apps';
 import {
 	EXPERIMENTAL_FEATURES,
-	getFeaturesToTry,
+	EXPERIMENTAL_FEATURE_IDS,
 	type ExperimentalFeatureId,
 } from '@studio/common/lib/experimental-features-list';
 import {
@@ -340,7 +340,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					),
 					aliases: [ __( 'WordPress Studio CLI for terminal' ) ],
 				},
-				...getFeaturesToTry().map( ( id ) => ( {
+				...EXPERIMENTAL_FEATURE_IDS.map( ( id ) => ( {
 					...setting(
 						'navigate',
 						EXPERIMENTAL_FEATURES[ id ].name(),
@@ -795,7 +795,7 @@ const LOCAL_MACHINE_IDS = new Set( [
 	'chatgpt-provider',
 	'grok-provider',
 	...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => `${ id }-provider` ),
-	...getFeaturesToTry().map( experimentalSettingId ),
+	...EXPERIMENTAL_FEATURE_IDS.map( experimentalSettingId ),
 ] );
 
 const CHECKPOINT_IDS = new Set( [

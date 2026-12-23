@@ -983,8 +983,6 @@ export interface UserPreferences {
 	hideFrontendAdminBar?: boolean;
 	// Save annotation notes for a combined send.
 	batchAnnotations?: boolean;
-	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup.
-	reprintPull?: boolean;
 	// Multiplayer mode, an experimental feature. Read-only.
 	multiplayer?: boolean;
 	// The experimental features the host offers in Settings, and whether each is on.

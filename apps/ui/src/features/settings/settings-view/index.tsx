@@ -229,20 +229,6 @@ function PreferencesPanel( {
 					/>
 				</SettingsRow>
 				{ connector.capabilities.checkpoints && <AutomaticCheckpointsRow /> }
-				{ connector.capabilities.localMachine && data.reprintPull !== undefined && (
-					<SettingsRow
-						title={ __( 'Pull with Reprint' ) }
-						description={ __(
-							'Pull WordPress.com sites with Reprint. Turn this off to pull from a Jetpack Backup instead.'
-						) }
-					>
-						<SettingsToggle
-							label={ __( 'Pull with Reprint' ) }
-							checked={ data.reprintPull }
-							onChange={ ( reprintPull ) => onChange( { reprintPull } ) }
-						/>
-					</SettingsRow>
-				) }
 				{ ! connector.capabilities.guest && (
 					<SettingsRow
 						title={ __( 'Help improve WordPress Studio' ) }

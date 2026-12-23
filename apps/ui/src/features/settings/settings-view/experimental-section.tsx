@@ -1,18 +1,18 @@
 import {
 	EXPERIMENTAL_FEATURES,
-	getFeaturesToTry,
+	EXPERIMENTAL_FEATURE_IDS,
 } from '@studio/common/lib/experimental-features-list';
 import { __ } from '@wordpress/i18n';
 import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { experimentalSettingId } from '@/data/settings-sections';
 import { SettingsGroup, SettingsRow, SettingsToggle } from './rows';
 
-/** A toggle for each feature that is ready to try, or nothing when there are none. */
+/** A toggle for each experimental feature the host has, or nothing when there are none. */
 export function ExperimentalSection() {
 	const { data: saved } = useUserPreferences();
 	const { mutate, isPending, isError, variables } = useSaveUserPreferences();
 	const change = variables?.experimentalFeatureChange;
-	const features = getFeaturesToTry().filter(
+	const features = EXPERIMENTAL_FEATURE_IDS.filter(
 		( id ) => saved?.experimentalFeatures?.[ id ] !== undefined
 	);
 	if ( ! features.length ) {

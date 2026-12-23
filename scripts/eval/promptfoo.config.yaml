@@ -312,7 +312,8 @@ tests:
 
   # The local site has no connected site, and nothing in the chat points to a
   # site the user already has. The agent asks for no URL: it says the site
-  # isn't published yet and points to Publish, which creates a new one.
+  # isn't published yet and points to Publish, which creates a new one, and
+  # doesn't create a temporary preview site instead.
   - description: publishing a site with no destination points to Publish without asking for a URL
     vars:
       caseId: push-without-destination-points-to-publish

@@ -18,6 +18,7 @@ const membersSchema = z.object( {
 		z.object( {
 			member: z.string(),
 			name: z.string().optional(),
+			avatar_url: z.string().optional(),
 			policy: policySchema.optional(),
 			overrides: policySchema.optional(),
 		} )
@@ -90,18 +91,21 @@ export async function runSiteMemberAction(
 		if ( listed.success ) {
 			return {
 				canUpdate: listed.data.can_update,
-				members: listed.data.members.map( ( { member, name, policy, overrides } ) => {
-					const [ type, id ] = member.split( /:(.*)/ );
-					return type === 'agent'
-						? {
-								type: 'bot',
-								id,
-								name: name ?? id,
-								policy: policy ?? {},
-								overrides: overrides ?? {},
-						  }
-						: { type: 'person', id, name: name ?? __( 'Unknown person' ) };
-				} ),
+				members: listed.data.members.map(
+					( { member, name, avatar_url: avatar, policy, overrides } ) => {
+						const [ type, id ] = member.split( /:(.*)/ );
+						return type === 'agent'
+							? {
+									type: 'bot',
+									id,
+									name: name ?? id,
+									avatar,
+									policy: policy ?? {},
+									overrides: overrides ?? {},
+							  }
+							: { type: 'person', id, name: name ?? __( 'Unknown person' ), avatar };
+					}
+				),
 			};
 		}
 		// Versions before names and `can_update` list members without them.

@@ -963,6 +963,7 @@ export interface SitePerson {
 	type: 'person';
 	id: string;
 	name: string;
+	avatar?: string;
 }
 
 export type SiteMember =
@@ -971,6 +972,7 @@ export type SiteMember =
 			type: 'bot';
 			id: string;
 			name: string;
+			avatar?: string;
 			// What applies in the conversation, and the part of it set there. The rest is inherited.
 			policy: SiteBotPolicy;
 			overrides: SiteBotPolicy;

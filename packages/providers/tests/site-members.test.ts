@@ -8,7 +8,7 @@ it( 'lists people and bots with what applies to each bot', async () => {
 		can_update: false,
 		pause: null,
 		members: [
-			{ member: 'user:5', name: 'Dana' },
+			{ member: 'user:5', name: 'Dana', avatar_url: 'https://acme.test/dana.png' },
 			{ member: 'agent:helper', name: 'Helper', policy: { respond: 'always', other: 'ignore' } },
 		],
 	};
@@ -17,7 +17,7 @@ it( 'lists people and bots with what applies to each bot', async () => {
 	).resolves.toEqual( {
 		canUpdate: false,
 		members: [
-			{ type: 'person', id: '5', name: 'Dana' },
+			{ type: 'person', id: '5', name: 'Dana', avatar: 'https://acme.test/dana.png' },
 			{
 				type: 'bot',
 				id: 'helper',

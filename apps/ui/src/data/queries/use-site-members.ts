@@ -35,7 +35,11 @@ export function useSitePeople(
 }
 
 /** The people and bots in a conversation a live site keeps, and when each bot answers. */
-export function useSiteMembers( site: SiteDetails, conversation: string ) {
+export function useSiteMembers(
+	site: SiteDetails,
+	conversation: string,
+	{ onSaveError }: { onSaveError: ( error: Error ) => void }
+) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	const queryKey = membersKey( site.id, conversation );
@@ -63,6 +67,7 @@ export function useSiteMembers( site: SiteDetails, conversation: string ) {
 				await run( 'updateMember', { bot, policy: JSON.stringify( policy ) } );
 			}
 		},
+		onError: onSaveError,
 		onSettled: () => void queryClient.invalidateQueries( { queryKey } ),
 	} );
 	return { members, save };

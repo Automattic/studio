@@ -403,7 +403,6 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 
 - [ ] **Invite people** for WordPress.com sites
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
-- [ ] On a WordPress network, removing someone from one site also ends their access to its bots. They already lose its channels and conversations, but Data Machine keeps bot access for the whole network in one place
 - [ ] Channels beyond sites in the sidebar, and the organization switcher
 - [ ] Moving a bot from the computer to a server
 - [ ] Conversations with several bots and people on WordPress.com sites. The site decides who answers and WordPress.com runs each bot; this is on for a test site only

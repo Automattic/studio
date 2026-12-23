@@ -397,6 +397,7 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 
 - [ ] Inviting someone from a site's menu ([#7037](https://github.com/Automattic/studio/pull/7037))
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
+- [ ] On a WordPress network, removing someone from one site also ends their access to its bots. They already lose its channels and conversations, but Data Machine keeps bot access for the whole network in one place
 - [ ] Channels beyond sites in the sidebar, and the organization switcher
 - [ ] Moving a bot from the computer to a server
 - [ ] WordPress.com passes mentions on to the site. Its site agent endpoint doesn't, so the same bot answers every message, which matters once a site has a second bot

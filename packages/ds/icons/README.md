@@ -37,3 +37,5 @@ The shared interface icons also adapt Solar Linear artwork for a fixed 1.25px st
 `MapIcon`, `ExportIcon`, `FlagIcon`, and `TerminalPromptIcon` use supplied [RuneIcon](https://runeicon.com) artwork. `DownloadIcon` and `UpdateIcon` share the export glyph. `ModelsIcon` uses the RuneIcon cube for model selection and settings. `LoginIcon` and `LogoutIcon` use the same RuneIcon arrow. Log in points toward its label and log out points away in both reading directions.
 
 `ClockAlertIcon`, `HandRaisedIcon` and `ShieldAlertIcon` use supplied RuneIcon artwork. The shield combines the shield outline and the warning mark.
+
+`RuneChevronUpIcon` and `RuneChevronDownIcon` use the supplied RuneIcon chevrons. At 16px, their strokes match the 1.25px stroke of `SearchIcon` and `XIcon`.

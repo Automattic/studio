@@ -33,6 +33,7 @@ import { Button, Menu, Tooltip, TooltipContent, TooltipTrigger } from '@studio/d
 - Dropdowns and context menus follow the [menu guidelines](menu/README.md).
 - Drag-and-drop lists follow the [reorderable list guidelines](reorderable-list/README.md).
 - Floating: `Menu` (right click: `Menu.ContextMenuRoot`), `Popover`, `Tooltip`. Use `Popover.Title` and `Popover.Description` for the shared informational text styles: 14px title at medium weight, 13px muted description, and a 4px gap, matching the empty notification popover.
+- Use `<Popover.Popup variant="compact">` for a short action over selected content. It provides a 4px inset and smaller corners around a 28px `<Button variant="ghost" layout="inline">`.
 - Shortcut hints: `TooltipShortcutContent` lists action labels with right-aligned key labels and a divider between actions, as used by annotation and chat send controls.
 - Feature education: `FeaturePopover` composes `Popover` with an optional badge, dismiss action, and footer. Use `Navigation` for Next/Skip and step text. The caller owns opening, progression, dismissal, and persistence; the card supports both hover hints and controlled onboarding steps.
 - Status: `Alert`, `Empty`, `Skeleton`, `Spinner`, `Progress`, `Badge`, `NotificationDot`. Follow the [alert guidelines](alert/README.md) for inline alerts and notices. Attachment labels: `AttachmentChip`, with `font="mono"` for element references. Add `AttachmentChipTrigger` to open a preview, with `AttachmentRemoveButton` as its sibling.
@@ -63,13 +64,14 @@ See the [button guidelines](button/README.md) for accessible names, tooltips, si
 - Use the standard 32px height for buttons, menu and select triggers, single-line inputs, navigation rows, and single-line menu options. A row with a description can grow. Queue actions, including Steer and Resume, use the standard size.
 - Use a 2px gap between neighboring controls in a header, tab strip, toolbar or composer action group, and between stacked navigation rows. Dropdown menus, submenus and select lists have a 0px gap between items. The sidebar Back and Forward controls and the right-side actions in each sidebar section header also touch.
 - Use the header **Publish** button as the text-only reference. Text has 10px padding inside the 1px border. The header site menu shows the icon treatment. Leading icons and trailing chevrons sit 8px from the outer edge, with 6px between icon and label. Ghost controls reserve the same border space. Center standalone icons in their square buttons.
+- For a leading icon in a labeled `Button` or `ToolbarButton`, put `data-icon="inline-start"` on the icon or the wrapper that is a direct child of the button. For example, use `<Button><DownloadIcon data-icon="inline-start" />{ __( 'Download' ) }</Button>`.
 - Inside one menu or select list, align labels in one column. If any row has a leading icon, reserve its space in every row. App logos count as leading icons. Trailing pins, checks and chevrons occupy the trailing edge. A list with only trailing icons keeps the normal text inset. Selects supply their own chevron. Use the same indicator for a labeled menu of choices.
 - Apply `data-control-shape="round"` to the composer input so its controls inherit pill corners and the shared padding and icon gap.
 
 ### Inset and larger actions
 
 - Center a 24px inset action in its 32px parent. Place field actions such as Show password and Copy together in a trailing `InputGroupAddon`, with 2px between their click targets. It and `SidebarMenuActions` size their buttons automatically. Single-line inputs fade each edge only while text is clipped there.
-- Give independent actions separate click targets, as with a tab and its close button. A keyboard shortcut displayed inside a preview tool button uses `<Kbd variant="inset">` and shares the button’s target.
+- Give independent actions separate click targets, as with a tab and its close button. Use `<Kbd variant="inset">` for a shortcut inside a button, as in preview tools and chat questions. The keycap shares the button’s target and adjusts its contrast on hover. Use `Menu.Shortcut` for menu rows.
 - Set `data-control-size="compact"` once on a compact group or use `<IconButton size="compact">` for one inset action. The responsive preview toolbar uses the compact group for its pickers, dimension fields, rotate button and close button.
 - The Publish footer uses `data-control-size="lg"` for 36px buttons. Use `<Button size="xl">` for prominent 44px actions such as **Create account** and **Start here**.
 

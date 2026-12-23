@@ -9,7 +9,7 @@ import { createHash, randomUUID } from 'crypto';
 import { mkdir, readdir, readFile, rename, rm, unlink, writeFile } from 'fs/promises';
 import path from 'path';
 import { syncMuPluginSettings } from './mu-plugin-settings.ts';
-import { PREVIEW_SHORTCUTS_SCRIPT } from './preview-shortcuts-script.ts';
+import { LOCAL_HOST_ORIGINS, PREVIEW_SHORTCUTS_SCRIPT } from './preview-shortcuts-script.ts';
 import {
 	getAdminApiSecretPath,
 	getMuPluginsPath,
@@ -107,14 +107,32 @@ function getRequestIsLocalPhp(): string {
 	`;
 }
 
+// PHP for the merged core, theme and user styles, or null for a classic theme.
+const GLOBAL_STYLES_PHP = `( wp_is_block_theme() ? [
+	'settings' => (object) wp_get_global_settings(),
+	'styles' => (object) wp_get_global_styles( [], [ 'transforms' => [ 'resolve-variables' ] ] ),
+] : null )`;
+
+// PHP for the active theme's slug and, for a block theme, the styles saved for it in the Site Editor.
+const THEME_STYLES_PHP = `[
+	'slug' => get_stylesheet(),
+	'saved' => wp_is_block_theme()
+		? (object) WP_Theme_JSON_Resolver::get_user_data()->get_raw_data()
+		: null,
+]`;
+
 function getStandardMuPlugins( options: MuPluginOptions ): MuPlugin[] {
 	const muPlugins: MuPlugin[] = [];
 	muPlugins.push( {
 		filename: '0-preview-shortcuts.php',
 		content: `<?php
 		function studio_preview_shortcuts() {
+			// A static export's pages leave the app's preview.
+			if ( isset( $_SERVER['HTTP_X_STUDIO_STATIC_EXPORT'] ) ) {
+				return;
+			}
 			echo <<<'STUDIO_PREVIEW_SHORTCUTS'
-<script>${ PREVIEW_SHORTCUTS_SCRIPT }</script>
+<script data-host-origins="${ LOCAL_HOST_ORIGINS }">${ PREVIEW_SHORTCUTS_SCRIPT }</script>
 STUDIO_PREVIEW_SHORTCUTS;
 		}
 		add_action( 'wp_head', 'studio_preview_shortcuts' );
@@ -355,14 +373,7 @@ STUDIO_PREVIEW_SHORTCUTS;
 		 * @when after_wp_load
 		 */
 		WP_CLI::add_command( 'studio get-global-styles', function() {
-			if ( ! wp_is_block_theme() ) {
-				echo wp_json_encode( null );
-				return;
-			}
-			echo wp_json_encode( [
-				'settings' => (object) wp_get_global_settings(),
-				'styles' => (object) wp_get_global_styles( [], [ 'transforms' => [ 'resolve-variables' ] ] ),
-			] );
+			echo wp_json_encode( ${ GLOBAL_STYLES_PHP } );
 		} );
 
 		/**
@@ -372,12 +383,7 @@ STUDIO_PREVIEW_SHORTCUTS;
 		 * @when after_wp_load
 		 */
 		WP_CLI::add_command( 'studio get-theme-styles', function() {
-			echo wp_json_encode( [
-				'slug' => get_stylesheet(),
-				'saved' => wp_is_block_theme()
-					? (object) WP_Theme_JSON_Resolver::get_user_data()->get_raw_data()
-					: null,
-			] );
+			echo wp_json_encode( ${ THEME_STYLES_PHP } );
 		} );
 
 		/**
@@ -461,7 +467,23 @@ STUDIO_PREVIEW_SHORTCUTS;
 			exit;
 		}
 
-		// The API needs only WordPress core, so the site's plugins are not loaded for it.
+		// These read what the site shows, which its plugins and theme can filter, so they
+		// answer once everything has loaded.
+		$studio_admin_api_action = $_POST['action'] ?? '';
+		if ( in_array( $studio_admin_api_action, [ 'get_global_styles', 'get_theme_styles' ], true ) ) {
+			add_action( 'wp_loaded', function() use ( $studio_admin_api_action ) {
+				$result = 'get_theme_styles' === $studio_admin_api_action
+					? ${ THEME_STYLES_PHP }
+					: ${ GLOBAL_STYLES_PHP };
+				status_header( 200 );
+				header( 'Content-Type: application/json' );
+				echo wp_json_encode( $result );
+				exit;
+			}, PHP_INT_MAX );
+			return;
+		}
+
+		// The other actions need only WordPress core, so the site's plugins are not loaded for them.
 		add_filter( 'option_active_plugins', '__return_empty_array' );
 		add_filter( 'site_option_active_sitewide_plugins', '__return_empty_array' );
 

@@ -34,11 +34,19 @@ function startTurn(
 	onAskUser?: BrowserAgentTurnConfig[ 'onAskUser' ],
 	unlaunchedPreview = false,
 	images: BrowserAgentTurnConfig[ 'images' ] = [],
-	live = createDiskLiveSite( root )
+	live = createDiskLiveSite( root ),
+	liveGalleryEdit?: BrowserAgentTurnConfig[ 'liveGalleryEdit' ],
+	showArtifact = vi.fn(),
+	stream?: BrowserAgentTurnConfig[ 'ai' ][ 'stream' ]
 ) {
-	const host = { ...createFakeHost( root ), openLiveSite: async () => live };
+	const host = {
+		...createFakeHost( root ),
+		openLiveSite: async () => live,
+		ui: liveGalleryEdit ? { showArtifact, reloadPreview: vi.fn() } : undefined,
+	};
 	const config: BrowserAgentTurnConfig = {
 		sessionId: 'chat',
+		liveGalleryEdit,
 		prompt,
 		images,
 		entries,
@@ -47,7 +55,7 @@ function startTurn(
 			entries.push( { ...entry, id, parentId: null, timestamp: '' } as SessionEntry );
 			return id;
 		},
-		ai: { model: faux.getModel() } as BrowserAgentTurnConfig[ 'ai' ],
+		ai: { model: faux.getModel(), stream } as BrowserAgentTurnConfig[ 'ai' ],
 		activeSite: {
 			name: 'Bakery',
 			path: '',
@@ -118,6 +126,144 @@ it( 'runs a turn on the site’s server and records it in the entries the Node r
 		'user',
 	] );
 } );
+
+it( 'sends a site’s own agent only the user’s words', async () => {
+	faux.setResponses( [ fauxAssistantMessage( 'Hi.' ) ] );
+	const stream = faux.streamSimple;
+	await startTurn( 'Hello', [], undefined, false, [], undefined, undefined, undefined, stream )
+		.result;
+	expect( entries.map( ( entry ) => entry.type ) ).toEqual( [ 'message', 'message' ] );
+} );
+
+it.each( [ 'edit', 'variation', 'import failure', 'question', 'cancel', 'invalid' ] )(
+	'handles a selected gallery photo on a live site (%s)',
+	async ( scenario ) => {
+		const live = createDiskLiveSite( root );
+		const entryId = 'photos:images:0-2';
+		const source = {
+			id: 'gallery-image:' + entryId,
+			name: 'Rose.jpg',
+			mimeType: 'image/jpeg' as const,
+			dataBase64: '/9j/2Q==',
+			size: 4,
+		};
+		const crop = { ...source, id: 'drawing', annotationCapture: true, dataBase64: 'YQ==', size: 1 };
+		const png =
+			'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+		const onUpdated = vi.fn();
+		const onImportFailed = vi.fn();
+		const showArtifact = vi.fn();
+		const imported: string[] = [];
+		let prompt = '';
+		vi.spyOn( live, 'wpCli' ).mockImplementation( async ( args ) => {
+			let stdout = '';
+			if ( args[ 1 ].includes( 'media_handle_sideload' ) ) {
+				for ( const name of await live.files.list( live.drafts ) ) {
+					if ( ! name.endsWith( '.tmp' ) ) continue;
+					const file = live.drafts + '/' + name;
+					imported.push( Buffer.from( await live.files.read( file ) ).toString( 'base64' ) );
+					await live.files.remove( file );
+				}
+				stdout =
+					scenario === 'import failure' && imported.length === 2
+						? '[{"error":"Upload failed."}]'
+						: '[{"id":6,"url":"https://example.com/rose.jpg"}]';
+			} else if ( args[ 1 ].includes( '_studio_image_edit_' ) ) {
+				stdout = JSON.stringify( {
+					destinations: [
+						{
+							id: '3bab4ca3-cb1c-4262-97cd-5258a89674e5',
+							kind: 'page',
+							title: 'Home',
+							url: 'https://example.com/',
+						},
+					],
+					failed: false,
+				} );
+			} else if ( args[ 1 ].includes( 'wp_getimagesize' ) ) {
+				stdout =
+					scenario === 'variation'
+						? 'variation:image/png'
+						: scenario === 'question'
+						? 'absent'
+						: scenario === 'invalid'
+						? 'invalid'
+						: 'image/png';
+			} else if ( args[ 1 ] === 'edit' ) {
+				const [ file ] = await live.files.list( live.drafts );
+				await live.files.write(
+					live.drafts +
+						'/' +
+						file.replace( /\.jpeg$/, scenario === 'variation' ? '-variation.png' : '-edited.png' ),
+					Buffer.from( png, 'base64' )
+				);
+				if ( scenario === 'cancel' ) turn.interrupt();
+			}
+			return { exitCode: 0, stderr: '', stdout };
+		} );
+		faux.setResponses( [
+			( context ) => {
+				prompt = JSON.stringify( context.messages.at( -1 ) );
+				return scenario === 'question'
+					? fauxAssistantMessage( 'Rose.' )
+					: fauxAssistantMessage(
+							fauxToolCall( 'wp_cli', { nameOrPath: 'Bakery', command: 'eval edit' } ),
+							{ stopReason: 'toolUse' }
+					  );
+			},
+			fauxAssistantMessage( 'Done.' ),
+		] );
+		const turn = startTurn(
+			scenario,
+			[],
+			undefined,
+			false,
+			[ crop, source ],
+			live,
+			{ entryId, turnId: 'turn', onImportFailed, onUpdated },
+			showArtifact
+		);
+		if ( scenario === 'invalid' )
+			await expect( turn.result ).rejects.toThrow( /original is unchanged/ );
+		else await turn.result;
+		expect( prompt ).toContain( 'full gallery image is attachment 2' );
+		expect( prompt ).toContain( 'Image 2: attachment ID 6' );
+		expect( await live.files.list( live.drafts ) ).toEqual( [] );
+		expect( onImportFailed ).toHaveBeenCalledTimes( scenario === 'import failure' ? 1 : 0 );
+		if ( scenario === 'edit' ) {
+			expect( onUpdated ).toHaveBeenCalledWith(
+				expect.objectContaining( {
+					count: 1,
+					destinations: [
+						{
+							id: '3bab4ca3-cb1c-4262-97cd-5258a89674e5',
+							attachmentId: 6,
+							kind: 'page',
+							title: 'Home',
+							url: 'https://example.com/',
+						},
+					],
+				} )
+			);
+		} else if ( scenario === 'variation' ) {
+			expect( onUpdated ).toHaveBeenCalledWith( { count: 0 } );
+		} else {
+			expect( onUpdated ).not.toHaveBeenCalled();
+		}
+		if ( scenario === 'edit' || scenario === 'variation' || scenario === 'import failure' ) {
+			expect( imported ).toEqual( [ source.dataBase64, png ] );
+			expect( showArtifact.mock.calls[ 0 ][ 0 ].widgets[ 0 ].widgetProps ).toMatchObject( {
+				galleryParent: entryId,
+				galleryTurn: 'turn',
+				alt: 'Rose-edited.png',
+				url: 'data:image/png;base64,' + png,
+			} );
+		} else {
+			expect( imported ).toEqual( [ source.dataBase64 ] );
+			expect( showArtifact ).not.toHaveBeenCalled();
+		}
+	}
+);
 
 it.each( [ true, false ] )(
 	'imports sent images on the chat server before the model sees them (preview: %s)',

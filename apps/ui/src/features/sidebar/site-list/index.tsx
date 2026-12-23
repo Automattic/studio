@@ -13,7 +13,8 @@ import {
 	ThumbnailPreviewCard,
 	ThumbnailTooltipImage,
 } from '@studio/ds';
-import { CollapseAllIcon, PlusIcon, SquarePenIcon } from '@studio/ds/icons';
+import { useMediaQuery } from '@studio/ds/hooks';
+import { CollapseAllIcon, PlusIcon, SearchIcon, SquarePenIcon } from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useParams, useRouterState } from '@tanstack/react-router';
 import { getProvider } from '@studio/providers';
@@ -22,6 +23,7 @@ import { __, _x, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import {
 	cloneElement,
+	useContext,
 	useCallback,
 	useEffect,
 	useEffectEvent,
@@ -43,12 +45,15 @@ import { useUpdateSitesSortOrder } from '@/data/queries/use-sites';
 import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/use-user-preferences';
 import {
 	LIVE_SITE_PAGE_SIZE,
+	NARROW_WORKSPACE_QUERY,
 	PANEL_WIDTHS_RESET_EVENT,
 	readLiveSiteCount,
 	storeLiveSiteCount,
 } from '@/data/resizable-panels';
 import { setCommandPaletteOpen } from '@/data/use-command-palette';
-import { useOpenNewChat } from '@/data/use-open-site';
+import { useOpenNewChat, useOpenSite } from '@/data/use-open-site';
+import { PanelCommandContext } from '@/data/use-panel-command';
+import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useSidebarView, type SiteFilter } from '@/data/use-sidebar-view';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { PreviewSiteSummary } from '@/features/site-delivery';
@@ -94,7 +99,7 @@ import type { SidebarSection } from '@studio/common/lib/user-settings/sidebar-se
 import type { AiSessionSummary, SiteDetails, UserPreferences } from '@/data/core';
 import { ReorderableList, type ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
-const MIN_SITES_FOR_SEARCH = 5;
+const MIN_ITEMS_FOR_SEARCH = 5;
 const NO_CHATS: AiSessionSummary[] = [];
 
 function SiteRowThumbnail( { site }: { site: SiteDetails } ) {
@@ -152,6 +157,11 @@ export function SiteList( {
 	const [ thumbnailPreview ] = useState( createThumbnailPreviewHandle< string > );
 	const openAddSite = useOpenAddSite();
 	const openNewChat = useOpenNewChat();
+	const openSite = useOpenSite();
+	const preview = useSessionPreviewActions();
+	const narrow = useMediaQuery( NARROW_WORKSPACE_QUERY );
+	const panel = useContext( PanelCommandContext );
+	const showingSite = narrow && !! panel?.chatHidden;
 	const {
 		sidebarSiteReorder: canReorderSectionSites,
 		sidebarSiteInsert,
@@ -356,23 +366,45 @@ export function SiteList( {
 			),
 		[ saveAsync ]
 	);
+	const selectSite = useCallback(
+		( site: SiteDetails ) => {
+			if ( narrow ) {
+				onSiteOpen?.();
+				preview?.setOpen( true, { siteId: site.id } );
+				if ( site.id === activeSiteKey ) return;
+			} else if ( sections ) {
+				toggle( site.id );
+				if ( site.id === activeChatSiteKey ) return;
+			} else {
+				onSiteOpen?.();
+			}
+			openSite( site );
+		},
+		[ activeChatSiteKey, activeSiteKey, narrow, onSiteOpen, openSite, preview, sections, toggle ]
+	);
 	const renderSiteRow = ( row: SiteRow, itemProps?: ReorderableItemProps ) => {
 		const ownsActiveChat = row.site.id === activeChatSiteKey;
-		const isChatActive = ownsActiveChat && ! activeChatIsShortcut;
+		const isChatActive = ownsActiveChat && ! activeChatIsShortcut && ! showingSite;
+		const expanded = sections && revealed.has( row.site.id );
 		const sectionProps: ComponentProps< typeof SiteSection > = {
 			thumbnailPreview,
 			itemProps,
 			row,
 			chats: chatsBySite.get( row.site.id ) ?? NO_CHATS,
-			ownsActiveChat,
+			narrow,
 			isChatActive,
-			isContextActive: row.site.id === activeContextSiteKey,
+			isContextActive: row.site.id === activeContextSiteKey || ( showingSite && ownsActiveChat ),
 			activeSessionId: isChatActive ? activeSessionId : undefined,
 			revealChatId: isChatActive ? revealChatId : undefined,
-			expanded: sections && revealed.has( row.site.id ),
+			expanded,
 			loadError: sessionsError,
 			reorderable,
-			onToggle: sections ? toggle : undefined,
+			onToggle: sections
+				? narrow && expanded
+					? () => fold( [ row.site.id ] )
+					: toggle
+				: undefined,
+			onSelectSite: selectSite,
 			onReorderChats: reorderChats,
 			onSiteOpen,
 		};
@@ -632,6 +664,7 @@ export function SiteList( {
 			itemProps={ itemProps }
 			session={ session }
 			active={
+				! showingSite &&
 				session.id === activeSessionId &&
 				( navigation
 					? activeChatIsShortcut && activeChatNavigation === navigation
@@ -662,7 +695,7 @@ export function SiteList( {
 	const renderSiteGroupActions = ( siteCount: number, section?: SidebarSection ) => {
 		const name = section?.name ?? __( 'Sites' );
 		const filter = getFilter( section?.id );
-		const showSearch = siteCount >= MIN_SITES_FOR_SEARCH;
+		const showSearch = siteCount >= MIN_ITEMS_FOR_SEARCH;
 		const addButton = createRef< HTMLButtonElement >();
 		const updateFilter = ( value: SiteFilter ) => setFilter( value, section?.id );
 		const sorts = section
@@ -843,16 +876,26 @@ export function SiteList( {
 			hidden={ ! showRecentChats || ( recentChats.length === 0 && ! sessionsError ) }
 			itemKeys={ loaded ? recentChats.map( ( session ) => session.id ) : undefined }
 			action={
-				currentSite && (
-					<SidebarIconButton
-						icon={ <SquarePenIcon /> }
-						label={ sprintf( __( 'New chat in %s' ), getSiteRowName( currentSite ) ) }
-						onClick={ () => {
-							onSiteOpen?.();
-							openNewChat( currentSite.id );
-						} }
-					/>
-				)
+				<>
+					{ recentChats.length >= MIN_ITEMS_FOR_SEARCH && (
+						<SidebarIconButton
+							icon={ <SearchIcon /> }
+							label={ __( 'Search chats' ) }
+							className={ styles.groupHoverAction }
+							onClick={ () => setCommandPaletteOpen( 'chats' ) }
+						/>
+					) }
+					{ currentSite && (
+						<SidebarIconButton
+							icon={ <SquarePenIcon /> }
+							label={ sprintf( __( 'New chat in %s' ), getSiteRowName( currentSite ) ) }
+							onClick={ () => {
+								onSiteOpen?.();
+								openNewChat( currentSite.id );
+							} }
+						/>
+					) }
+				</>
 			}
 		>
 			<SidebarMenu>

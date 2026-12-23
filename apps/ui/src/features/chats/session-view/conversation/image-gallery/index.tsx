@@ -2,6 +2,7 @@ import { GalleryHistoryContext } from './versions';
 import { useLoadLocalMedia } from '@/data/queries/use-local-media';
 import { Button } from '@studio/ds';
 import { __, sprintf } from '@wordpress/i18n';
+import { clsx } from 'clsx';
 import { useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Preview, type GalleryImage } from './preview';
 import { ImageViewer } from './viewer';
@@ -34,7 +35,7 @@ export function ImageGallery( {
 
 	return (
 		<div
-			className={ styles.gallery }
+			className={ clsx( styles.gallery, compact && multiple && styles.compactStack ) }
 			data-compact={ compact || undefined }
 			data-inline={ inline || undefined }
 			data-multiple={ multiple || undefined }
@@ -120,7 +121,6 @@ function GalleryStack( {
 						: sprintf( __( 'Open gallery of %d images' ), images.length )
 				}
 				aria-expanded={ open }
-				data-grid={ ( ! single && selected === null ) || undefined }
 				onClick={ () => {
 					ticket.current++;
 					setSelection( single ? ( sourceId ?? '' ) + '-0' : null );

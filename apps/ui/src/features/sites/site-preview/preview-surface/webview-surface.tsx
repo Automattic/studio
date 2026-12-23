@@ -28,6 +28,7 @@ import {
 	getPreviewIpc,
 	getWebviewContentsId,
 	isOffOriginRedirect,
+	PREVIEW_PARTITION,
 	reloadPreview,
 	safeWebviewBoolean,
 	safeWebviewIsLoading,
@@ -512,7 +513,7 @@ export function WebviewSurface( {
 				// @types/react types this as boolean, but React 19 drops `true` on
 				// unknown attributes, which leaves Electron blocking every popup.
 				allowpopups={ 'true' as unknown as boolean }
-				partition="persist:site-preview"
+				partition={ PREVIEW_PARTITION }
 				// A guest is transparent by default, which shows Studio's own background behind a
 				// page that sets none; a browser paints it from the page's color scheme instead.
 				webpreferences="transparent=no"

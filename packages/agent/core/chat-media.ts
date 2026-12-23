@@ -2,12 +2,33 @@ import { fromBase64 } from './bytes';
 import { evalWithData, openSite, type SiteAccessContext } from './site-access';
 import { validateStudioChatImages, type StudioChatImage } from '../protocol/chat-images';
 
+export const FIND_ATTACHMENT = `$find_attachment = static function ( $hash ) {
+	$existing = get_posts( array(
+		'post_type' => 'attachment',
+		'post_status' => 'inherit',
+		'fields' => 'ids',
+		'numberposts' => -1,
+		'meta_key' => '_studio_image_hash',
+		'meta_value' => $hash,
+	) );
+	// WordPress can scale the upload on import, then replace that file on edit.
+	foreach ( $existing as $candidate ) {
+		$current = get_attached_file( $candidate );
+		$saved = get_post_meta( $candidate, '_studio_attached_hash', true ) ?: $hash;
+		if ( $current && is_file( $current ) && hash_file( 'sha256', $current ) === $saved ) {
+			return $candidate;
+		}
+	}
+	return 0;
+};`;
+
 // Keep the image bytes out of command arguments. WordPress checks the actual
 // format, chooses the upload folder and generates sizes as for a normal upload.
 const IMPORT_IMAGES = `require_once ABSPATH . 'wp-admin/includes/file.php';
 require_once ABSPATH . 'wp-admin/includes/media.php';
 require_once ABSPATH . 'wp-admin/includes/image.php';
 $extensions = array( 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif' );
+${ FIND_ATTACHMENT }
 $results = array();
 foreach ( $data as $image ) {
 	$file = $image['file'];
@@ -22,30 +43,36 @@ foreach ( $data as $image ) {
 			continue;
 		}
 		$hash = hash_file( 'sha256', $file );
-		$existing = get_posts( array(
-			'post_type' => 'attachment',
-			'post_status' => 'inherit',
-			'fields' => 'ids',
-			'numberposts' => -1,
-			'meta_key' => '_studio_image_hash',
-			'meta_value' => $hash,
-		) );
-		$id = 0;
-		// WordPress can scale the upload on import, then replace that file on edit.
-		foreach ( $existing as $candidate ) {
-			$current = get_attached_file( $candidate );
-			$saved = get_post_meta( $candidate, '_studio_attached_hash', true ) ?: $hash;
-			if ( $current && is_file( $current ) && hash_file( 'sha256', $current ) === $saved ) {
-				$id = $candidate;
-				break;
-			}
-		}
+		$id = $find_attachment( $hash );
 		if ( ! $id ) {
-			$name = sanitize_file_name( pathinfo( $image['name'], PATHINFO_FILENAME ) ) ?: 'image';
-			$id = media_handle_sideload( array( 'name' => $name . '.' . $extensions[ $mime ], 'tmp_name' => $file ), 0 );
-			if ( is_wp_error( $id ) ) {
-				$results[] = array( 'error' => $id->get_error_message() );
-				continue;
+			// A photo added in WordPress before it was sent in chat has no hash yet.
+			// Only adopt an unambiguous match with the same filename AND bytes.
+			$name = sanitize_file_name( wp_basename( $image['name'] ) );
+			$matches = array();
+			if ( $name ) {
+				$candidates = get_posts( array(
+					'post_type' => 'attachment', 'post_status' => 'inherit', 'fields' => 'ids',
+					'numberposts' => -1, 'meta_key' => '_wp_attached_file',
+					'meta_compare' => 'LIKE', 'meta_value' => $name,
+				) );
+				foreach ( $candidates as $candidate ) {
+					$current = get_attached_file( $candidate );
+					if ( $current && wp_basename( $current ) === $name && is_file( $current )
+						&& ! get_post_meta( $candidate, '_studio_image_hash', true )
+						&& hash_file( 'sha256', $current ) === $hash ) {
+						$matches[] = $candidate;
+					}
+				}
+			}
+			if ( count( $matches ) === 1 ) {
+				$id = $matches[0];
+			} else {
+				$name = pathinfo( $name, PATHINFO_FILENAME ) ?: 'image';
+				$id = media_handle_sideload( array( 'name' => $name . '.' . $extensions[ $mime ], 'tmp_name' => $file ), 0 );
+				if ( is_wp_error( $id ) ) {
+					$results[] = array( 'error' => $id->get_error_message() );
+					continue;
+				}
 			}
 			update_post_meta( $id, '_studio_image_hash', $hash );
 			$attached = get_attached_file( $id );

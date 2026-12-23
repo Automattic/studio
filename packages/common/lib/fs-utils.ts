@@ -84,10 +84,11 @@ export function isWordPressDirectory( projectPath: string ): boolean {
 export function confineToRoot( root: string, candidate: string ): string | null {
 	const resolvedRoot = path.resolve( root );
 	const resolvedCandidate = path.resolve( resolvedRoot, candidate );
-	if (
-		resolvedCandidate === resolvedRoot ||
-		resolvedCandidate.startsWith( resolvedRoot + path.sep )
-	) {
+	// Two checks rather than one `||`, which CodeQL doesn't recognize as confining the path.
+	if ( resolvedCandidate === resolvedRoot ) {
+		return resolvedRoot;
+	}
+	if ( resolvedCandidate.startsWith( resolvedRoot + path.sep ) ) {
 		return resolvedCandidate;
 	}
 	return null;

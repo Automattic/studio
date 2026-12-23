@@ -1,13 +1,22 @@
 import { searchMessagesInSessions } from '@studio/agent/protocol/sessions/message-search';
 import { WHATS_NEW_VERSION } from '@studio/common/constants';
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { fetchStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import { INTERFACE_PREFERENCE_DEFAULTS } from '@studio/common/lib/user-settings/preferences';
 import {
 	connectLiveBackend,
 	createSite,
+	exportAccountData,
+	forgetBrowserData,
+	getSiteConversation,
 	getSiteVisibility,
 	keepSiteInSidebar,
 	listSidebarSites,
+	listConversationAgents,
+	isSiteMemberAction,
+	runConversationMemberAction,
+	sendSiteConversationMessage,
+	listSiteConversations,
 	onSignInChanged,
 	readAgentInstructions,
 	readAiSettings,
@@ -16,6 +25,8 @@ import {
 	readSkillInstructions,
 	readSkills,
 	readTourProgress,
+	recordLiveTracksEvent,
+	recordSignIn,
 	removeSite,
 	removeSkill,
 	saveAgentInstructions,
@@ -34,7 +45,7 @@ import {
 } from '@studio/live';
 import { formatRemoteSite, getProviderSites, parseRemoteSite } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
-import { menuShortcuts } from '../browser-tab';
+import { download, menuShortcuts } from '../browser-tab';
 import { UnsupportedError } from '../unsupported-error';
 import { readWapuuScore, writeWapuuScore } from '../wapuu-score-storage';
 import type { Connector, TourProgress, UserPreferences } from '../../types';
@@ -55,7 +66,7 @@ const defaultPreferences = (): UserPreferences => ( {
 	browser: null,
 	terminal: null,
 	locale: undefined,
-	analyticsEnabled: false,
+	analyticsEnabled: true,
 	defaultSiteDirectory: '',
 	studioCliInstalled: false,
 	studioCliExternallyManaged: false,
@@ -66,6 +77,9 @@ const defaultPreferences = (): UserPreferences => ( {
 } );
 
 const none = () => () => {};
+
+const track: Connector[ 'trackEvent' ] = ( event, props ) =>
+	recordLiveTracksEvent( readSignIn()?.user, event, props );
 
 /**
  * Studio Cloud's data source: everything runs in the browser. Sites are the WordPress.com
@@ -121,6 +135,10 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 						running.delete( event.event.runId );
 					}
 					agentListeners.forEach( ( listener ) => listener( event.event ) );
+				} else if ( event.type === 'data-deleted' ) {
+					// Every tab starts over: each holds some of the data, and could write it back.
+					forgetBrowserData();
+					window.location.assign( '/' );
 				} else {
 					changeListeners.forEach( ( listener ) => listener() );
 				}
@@ -130,7 +148,10 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 				running.add( run.runId );
 			}
 			warnBeforeLastTabCloses( () => running.size > 0 );
+			recordSignIn( readSignIn() );
+			void track( TRACKS_EVENTS.APP_LAUNCH );
 			onSignInChanged( () => {
+				recordSignIn( readSignIn() );
 				void backend.setSignIn( readSignIn() );
 				authListeners.forEach( ( listener ) => listener() );
 			} );
@@ -139,7 +160,6 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		capabilities: {
 			localMachine: false,
 			nativeFolderPicker: false,
-			annotatePreview: false,
 			studioLogs: false,
 			loopbackSignIn: false,
 			globalSkills: true,
@@ -161,6 +181,11 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			authListeners.add( listener );
 			return () => authListeners.delete( listener );
 		},
+		async exportAccountData() {
+			const date = new Date().toISOString().slice( 0, 10 );
+			download( await exportAccountData(), `wordpress-studio-data-${ date }.json` );
+		},
+		deleteAccountData: () => backend.deleteAccountData(),
 		// Signing in is the welcome here.
 		getOnboardingCompleted: async () => true,
 		setOnboardingCompleted: async () => {},
@@ -170,6 +195,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		getSites: async () => [],
 		createSite: local( 'createSite' ),
 		async createLiveSite( name, blueprint ) {
+			const startedAt = Date.now();
 			const site = await createSite( token(), name );
 			if ( blueprint ) {
 				await backend
@@ -180,6 +206,10 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 					} );
 			}
 			await keepInSidebar( site.id, true );
+			void track( TRACKS_EVENTS.SITE_CREATE, {
+				flow_type: blueprint ? 'blueprint' : 'new',
+				time_ms: Date.now() - startedAt,
+			} );
 			return formatRemoteSite( 'wpcom', site.id );
 		},
 		async removeLiveSite( siteId ) {
@@ -219,9 +249,9 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		getCheckpointStorage: async () => 0,
 		setSiteCheckpointsEnabled: async () => {},
 		getSiteThumbnail: async () => null,
-		captureAnnotationRegion: local( 'captureAnnotationRegion' ),
 		captureSitePreview: async () => null,
 		getSiteDesign: async () => null,
+		getSiteAgents: async () => [],
 		fixSiteDesignDrift: async () => null,
 		exportFullSite: local( 'exportFullSite' ),
 		exportDatabase: local( 'exportDatabase' ),
@@ -233,7 +263,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		generateProposedSiteName: async () => __( 'My WordPress Website' ),
 		generateNumberedSiteName: async ( name ) => name,
 		selectSiteFolder: async () => null,
-		comparePaths: async ( a, b ) => a === b,
+		findSamePath: async ( paths, path ) => paths.indexOf( path ),
 		getWordPressVersions: async () => [],
 		getWpVersion: async () => '-',
 		getFilePath: async () => '',
@@ -270,6 +300,19 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			previewChanged: null,
 		} ),
 		activateRemoteSite: local( 'activateRemoteSite' ),
+		listSiteConversations: async ( _provider, id, agentId ) =>
+			listSiteConversations( { token: token(), blogId: Number( id ) }, agentId ),
+		sendSiteConversationMessage: async ( _provider, id, agentId, conversationId, message ) =>
+			sendSiteConversationMessage(
+				{ token: token(), blogId: Number( id ) },
+				agentId,
+				conversationId,
+				message
+			),
+		listConversationAgents: async ( _provider, id ) =>
+			listConversationAgents( { token: token(), blogId: Number( id ) } ),
+		getSiteConversation: async ( _provider, id, agentId, conversationId ) =>
+			getSiteConversation( { token: token(), blogId: Number( id ) }, agentId, conversationId ),
 		getSiteVisibility: ( _provider, id ) => getSiteVisibility( token(), Number( id ) ),
 		setSiteVisibility: ( _provider, id, value ) =>
 			setSiteVisibility( token(), Number( id ), value ),
@@ -284,7 +327,14 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		addRemoteSite: ( _provider, site ) => keepInSidebar( Number( site.id ), true ),
 		removeRemoteSite: ( _provider, id ) => keepInSidebar( Number( id ), false ),
 		resolveRemoteSite: local( 'resolveRemoteSite' ),
-		runSitesAction: local( 'runSitesAction' ),
+		runSitesAction: async ( _provider, action, input = {} ) =>
+			isSiteMemberAction( action )
+				? runConversationMemberAction(
+						{ token: token(), blogId: Number( input.site ) },
+						action,
+						input
+				  )
+				: local( 'runSitesAction' )(),
 		disconnectRemoteSite: local( 'disconnectRemoteSite' ),
 		getSiteCreationVisibility: async () => null,
 		createRemoteSite: local( 'createRemoteSite' ),
@@ -313,6 +363,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		updateSessionMetadata: ( sessionId, patch ) =>
 			backend.updateSessionMetadata( sessionId, patch ),
 		createSession: ( _siteId, remoteSite ) => backend.createSession( remoteSite ),
+		undoGalleryEdit: ( sessionId, id ) => backend.undoGalleryEdit( sessionId, id ),
 		continueSession: ( sessionId, prompt, options ) =>
 			backend.continueSession( sessionId, prompt, options ),
 		async getActiveAgentRuns() {
@@ -331,6 +382,8 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			];
 		},
 		setSessionModel: ( sessionId, model ) => backend.setSessionModel( sessionId, model ),
+		setSessionSiteAgent: ( sessionId, selection ) =>
+			backend.setSessionSiteAgent( sessionId, selection ),
 		setSessionSiteAgentModel: ( sessionId, model ) =>
 			backend.setSessionSiteAgentModel( sessionId, model ),
 		setSessionProvider: ( sessionId, provider, model, thinking ) =>
@@ -345,7 +398,8 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			}
 			await backend.interruptRun( runId );
 		},
-		answerAgentQuestion: ( runId, answers ) => backend.answerQuestion( runId, answers ),
+		answerAgentQuestion: ( runId, answers, questionRequestId ) =>
+			backend.answerQuestion( runId, answers, questionRequestId ),
 		onAgentEvent( listener ) {
 			agentListeners.add( listener );
 			return () => agentListeners.delete( listener );
@@ -357,7 +411,17 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		},
 
 		getUserPreferences: () => readPreferences( defaultPreferences() ),
-		setUserPreferences: ( change ) => updatePreferences( defaultPreferences(), change ),
+		async setUserPreferences( change, source ) {
+			// Turning usage statistics off is recorded before it applies, and turning them on after.
+			const telemetry = () =>
+				track( TRACKS_EVENTS.SETTING_TELEMETRY_CHANGE, {
+					status: change.analyticsEnabled ? 'on' : 'off',
+					surface: source?.surface,
+				} );
+			if ( change.analyticsEnabled === false ) await telemetry();
+			await updatePreferences( defaultPreferences(), change );
+			if ( change.analyticsEnabled === true ) await telemetry();
+		},
 		selectDefaultSiteDirectory: async () => null,
 		isCertificateTrusted: async () => true,
 		trustCertificate: async () => {},
@@ -390,7 +454,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		siteDebugLogExists: async () => false,
 		openSiteDebugLog: local( 'openSiteDebugLog' ),
 		openStudioLogs: local( 'openStudioLogs' ),
-		trackEvent: async () => {},
+		trackEvent: track,
 		async openExternalUrl( url ) {
 			window.open( url, '_blank', 'noopener,noreferrer' );
 		},
@@ -484,6 +548,9 @@ export function createGuestConnector( live: Connector ): Connector {
 		init: undefined,
 		capabilities: { ...live.capabilities, guest: true, globalSkills: false },
 		getAuthUser: async () => null,
+		exportAccountData: undefined,
+		deleteAccountData: undefined,
+		trackEvent: async () => {},
 		getStudioAssistantQuota: async () => null,
 		getAiSettings: async () => readAiSettings( null ),
 		listAccountSites: async () => [],

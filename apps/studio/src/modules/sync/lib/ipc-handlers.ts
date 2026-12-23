@@ -1,3 +1,4 @@
+import { APP_CLIENT } from '@studio/agent/core/clients';
 import { IpcMainInvokeEvent } from 'electron';
 import * as Sentry from '@sentry/electron/main';
 import {
@@ -10,12 +11,19 @@ import {
 	type RemoteSiteConnection,
 } from '@studio/common/lib/remote-sites';
 import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
-import { connectLiveSite as openLiveConnection } from '@studio/common/sites/live-connection';
+import {
+	connectLiveSite as openLiveConnection,
+	signInLivePreview as signInPreview,
+} from '@studio/common/sites/live-connection';
 import { getSitePublishStatus as getPublishStatus } from '@studio/common/sites/publish-status';
 import {
 	activateRemoteSite as activateProviderSite,
 	getSiteCreationVisibility as readCreationVisibility,
+	getSiteConversation as readSiteConversation,
 	getSiteVisibility as readVisibility,
+	listConversationAgents as readConversationAgents,
+	listSiteConversations as readSiteConversations,
+	sendSiteConversationMessage as sendMessageToSite,
 	setSiteVisibility as writeVisibility,
 	createRemoteSite as createRemoteSiteOnProvider,
 	getRemoteBackupId as readRemoteBackupId,
@@ -24,6 +32,7 @@ import {
 	resolveRemoteSite as resolveRemoteSiteOnProvider,
 	runSitesAction as runProviderSitesAction,
 } from '@studio/common/sites/remote-sites';
+import { sshAgentHost } from '@studio/common/lib/ssh-agent-host';
 import { readSitePath } from '@studio/common/sites/site-path';
 import { createSyncRunner, type SyncResult } from '@studio/common/sites/sync';
 import { PullSyncOptions, PushSyncOptions } from '@studio/common/types/sync';
@@ -32,13 +41,15 @@ import {
 	SITES_PROVIDER_IDS,
 	type NewSite,
 	type ProviderSites,
+	type SiteConversationMessage,
 	type SitesProviderId,
 	SiteVisibility,
 } from '@studio/providers';
-import { getProviderServices } from '@studio/providers/services';
+import { getProviderServices, setSshAgentHost } from '@studio/providers/services';
 import { executeCliCommand } from 'src/modules/cli/lib/execute-command';
 
 export const syncRunner = createSyncRunner( executeCliCommand );
+setSshAgentHost( sshAgentHost );
 
 function parseProvider( requested: string ): SitesProviderId {
 	const provider = normalizeProviderId( requested, SITES_PROVIDER_IDS );
@@ -275,6 +286,11 @@ export function connectLiveSite( _event: IpcMainInvokeEvent, remoteSite: string 
 	return openLiveConnection( executeCliCommand, remoteSite );
 }
 
+// Signs the preview in to a live site. The webview shows the site itself, so no app origin frames it.
+export function signInLivePreview( _event: IpcMainInvokeEvent, remoteSite: string ) {
+	return signInPreview( executeCliCommand, remoteSite );
+}
+
 export function getSiteVisibility(
 	_event: IpcMainInvokeEvent,
 	provider: string,
@@ -289,4 +305,54 @@ export function setSiteVisibility(
 	value: SiteVisibility
 ) {
 	return writeVisibility( getProviderServices( parseProvider( provider ) ), id, value );
+}
+
+export function listSiteConversations(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	id: string | number,
+	agentId: string
+) {
+	return readSiteConversations( getProviderServices( parseProvider( provider ) ), id, agentId );
+}
+
+export function sendSiteConversationMessage(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	id: string | number,
+	agentId: string,
+	conversationId: string,
+	message: SiteConversationMessage
+) {
+	return sendMessageToSite(
+		getProviderServices( parseProvider( provider ) ),
+		id,
+		agentId,
+		conversationId,
+		message,
+		APP_CLIENT
+	);
+}
+
+export function listConversationAgents(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	id: string | number
+) {
+	return readConversationAgents( getProviderServices( parseProvider( provider ) ), id );
+}
+
+export function getSiteConversation(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	id: string | number,
+	agentId: string,
+	conversationId: string
+) {
+	return readSiteConversation(
+		getProviderServices( parseProvider( provider ) ),
+		id,
+		agentId,
+		conversationId
+	);
 }

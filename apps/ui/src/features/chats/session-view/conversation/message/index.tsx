@@ -1,10 +1,12 @@
 import { attachmentRows } from '../image-gallery/rows';
 import { galleryId, imageEntry } from '@/data/image-reply';
 import toolStyles from '@/features/chats/tool-link/style.module.css';
+import { mentionPattern } from '@studio/agent/protocol/bot-mention';
+import { AgentAvatar } from '@/lib/agent-avatar';
 import { chatMentionPattern } from '@/lib/chat-mention';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { AttachmentChip, AttachmentChipTrigger } from '@studio/ds';
-import { MessageSquareTextIcon, AttachmentIcon, CodeIcon, ReplyIcon } from '@studio/ds/icons';
+import { MessageSquareTextIcon, AttachmentIcon, CodeIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { memo, type ReactNode } from 'react';
 import { MessageActions, type MessageMenuProps } from './message-menu';
@@ -25,7 +27,8 @@ import styles from './style.module.css';
 import type { StudioChatAttachmentSummary } from '@studio/agent/protocol/sessions/entry-types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 
-function renderUserText( text: string, onOpenChat?: ( sessionId: string ) => void ) {
+function renderUserText( message: string, onOpenChat?: ( sessionId: string ) => void ) {
+	const text = message.replace( mentionPattern, '@$1' );
 	const parts: ReactNode[] = [];
 	let start = 0;
 	for ( const match of text.matchAll( chatMentionPattern ) ) {
@@ -70,7 +73,6 @@ function ReferenceChip( {
 	const content = (
 		<>
 			{ ! reply && <CodeIcon aria-hidden="true" /> }
-			{ imageReply && <ReplyIcon className={ styles.replyIcon } /> }
 			{ preview ? (
 				<span className={ styles.replyPreview }>
 					<img src={ preview } alt="" loading="lazy" />
@@ -275,6 +277,9 @@ export const AssistantText = memo( function AssistantText( {
 	onReply,
 	text,
 	messageText,
+	agentName,
+	agentIcon,
+	showAvatar,
 	copyText,
 	streaming,
 	...joined
@@ -285,7 +290,9 @@ export const AssistantText = memo( function AssistantText( {
 	onReply?: ( entryId: string, text: string ) => void;
 	text: string;
 	messageText: string;
-
+	agentName?: string;
+	agentIcon?: string;
+	showAvatar?: boolean;
 	copyText?: string;
 	streaming?: boolean;
 } & MessageMenuProps &
@@ -301,6 +308,12 @@ export const AssistantText = memo( function AssistantText( {
 			} }
 		>
 			<div className={ styles.assistantText } { ...joinedAttributes( joined ) }>
+				{ agentName && (
+					<div className={ styles.agentName }>
+						{ showAvatar && <AgentAvatar name={ agentName } icon={ agentIcon } /> }
+						{ agentName }
+					</div>
+				) }
 				<Markdown streaming={ streaming }>{ text }</Markdown>
 			</div>
 			{ showActions && (

@@ -22,12 +22,12 @@ export interface SiteDesign {
 	savedStyles?: Record< string, unknown > | null;
 }
 
-interface ThemeStyles {
+export interface ThemeStyles {
 	slug: string;
 	saved: Record< string, unknown > | null;
 }
 
-/** How a host reads and writes a site's styles in WordPress, usually through WP-CLI. */
+/** How a host reads and writes a site's styles in WordPress, through its server or WP-CLI. */
 export interface SiteStyles {
 	/** The active theme and the styles saved for it in the Site Editor. */
 	themeStyles: () => Promise< ThemeStyles >;
@@ -59,7 +59,7 @@ async function readOptionalFile( filePath: string ): Promise< string | null > {
 	}
 }
 
-// The theme is only resolved (usually a WP-CLI call) once DESIGN.md is known to exist.
+// The theme is only resolved (a request to the site, or a WP-CLI call) once DESIGN.md is known to exist.
 async function locateSiteDesign(
 	sitePath: string,
 	resolveTheme: () => Promise< ThemeStyles >

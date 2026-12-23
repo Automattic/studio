@@ -114,13 +114,27 @@ foreach ( $pairs as $from => $to ) {
 		array( 'all-tables' => true )
 	);
 }
-// The server keeps its own address, search engine visibility and Jetpack connection.
-foreach ( array( 'home', 'siteurl', 'blog_public', 'jetpack_options', 'jetpack_private_options' ) as $option ) {
+// The server keeps its own address, visibility (search engines and WordPress.com's Coming Soon) and
+// Jetpack connection.
+foreach ( array( 'home', 'siteurl', 'blog_public', 'wpcom_public_coming_soon', 'wpcom_coming_soon', 'jetpack_options', 'jetpack_private_options' ) as $option ) {
 	$live = $wpdb->get_row( $wpdb->prepare( "SELECT option_value, autoload FROM {$wpdb->options} WHERE option_name = %s", $option ), ARRAY_A );
 	$wpdb->delete( "{$staging}options", array( 'option_name' => $option ) );
 	if ( $live ) {
 		$wpdb->insert( "{$staging}options", array( 'option_name' => $option ) + $live );
 	}
+}
+// Its connection needs the plugin itself: a site that doesn't have Jetpack locally would turn it off.
+$active_plugins = function ( $options ) {
+	global $wpdb;
+	return (array) maybe_unserialize( $wpdb->get_var( "SELECT option_value FROM $options WHERE option_name = 'active_plugins'" ) );
+};
+$jetpack = 'jetpack/jetpack.php';
+$plugins = array_filter( $active_plugins( "{$staging}options" ) );
+if ( in_array( $jetpack, $active_plugins( $wpdb->options ), true ) && ! in_array( $jetpack, $plugins, true ) ) {
+	$plugins[] = $jetpack;
+	sort( $plugins );
+	$wpdb->delete( "{$staging}options", array( 'option_name' => 'active_plugins' ) );
+	$wpdb->insert( "{$staging}options", array( 'option_name' => 'active_plugins', 'option_value' => serialize( $plugins ), 'autoload' => 'yes' ) );
 }
 $wpdb->update(
 	"{$staging}options",

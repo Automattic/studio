@@ -1,20 +1,30 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { useConnector } from '@/data/core';
 import type { SiteDesign, SiteDetails } from '@/data/core';
 import type { DesignFix } from '@studio/design-md';
 
 export const siteDesignQueryKey = ( siteId: string ) => [ 'site-design', siteId ] as const;
 
-export function useSiteDesign( site: SiteDetails ) {
+// `showing` is whether the design itself is on screen. It is re-read when it comes on screen, and
+// only while there when the window regains focus: every read loads the whole site.
+export function useSiteDesign( site: SiteDetails, { showing = false } = {} ) {
 	const connector = useConnector();
 
-	return useQuery< SiteDesign | null >( {
+	const query = useQuery< SiteDesign | null >( {
 		queryKey: siteDesignQueryKey( site.id ),
 		queryFn: () => connector.getSiteDesign( site.id ),
 		enabled: site.running,
 		retry: false,
+		refetchOnWindowFocus: showing,
 		meta: { persist: false },
 	} );
+	const { refetch } = query;
+	const refresh = showing && site.running;
+	useEffect( () => {
+		if ( refresh ) void refetch( { cancelRefetch: false } );
+	}, [ refresh, refetch ] );
+	return query;
 }
 
 export function useFixSiteDesignDrift( siteId: string ) {

@@ -1,4 +1,12 @@
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuLabel } from '@studio/ds';
+import { ChevronDownIcon, ChevronRightIcon, TriangleAlertIcon } from '@studio/ds/icons';
+import {
+	SidebarMenuActions,
+	SidebarIconButton,
+	SidebarMenu,
+	SidebarMenuButton,
+	SidebarMenuItem,
+	SidebarMenuLabel,
+} from '@studio/ds';
 import { __, sprintf } from '@wordpress/i18n';
 import { useState } from 'react';
 import { getSiteDisplayName } from '@/data/site-display-name';
@@ -6,13 +14,41 @@ import { getSessionTitle } from '@/features/chats';
 import { ChatRow, RetryLoadingChats } from './chat-row';
 import { mergeVisibleOrder } from './sidebar-collections';
 import { SidebarReorderableList } from './sidebar-reorderable-list';
+import { SiteConversationRow } from './site-conversation-row';
 import styles from './style.module.css';
-import type { AiSessionSummary, SiteDetails } from '@/data/core';
+import type { AiSessionSummary, SiteConversationSummary, SiteDetails } from '@/data/core';
 import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
 // Chats listed at first under a site, and how many more each Show more adds.
 const CHATS_INITIAL_COUNT = 5;
 const CHATS_PAGE_SIZE = 10;
+
+export function SiteChatsToggle( {
+	name,
+	needsInput,
+	expanded,
+	onToggle,
+}: {
+	name: string;
+	needsInput: boolean;
+	expanded: boolean;
+	onToggle: () => void;
+} ) {
+	return (
+		<SidebarMenuActions data-reorder-exclude>
+			<SidebarIconButton
+				highlightOnToggle={ false }
+				label={ sprintf( /* translators: %s: site name. */ __( 'Chats for %s' ), name ) }
+				aria-expanded={ expanded }
+				aria-description={ needsInput ? __( 'WordPress Studio needs an answer.' ) : undefined }
+				icon={
+					needsInput ? <TriangleAlertIcon /> : expanded ? <ChevronDownIcon /> : <ChevronRightIcon />
+				}
+				onClick={ onToggle }
+			/>
+		</SidebarMenuActions>
+	);
+}
 
 // The chats listed under a site's row.
 export function SiteChats( {
@@ -23,6 +59,8 @@ export function SiteChats( {
 	activeSessionId,
 	revealChatId,
 	pendingChat,
+	conversations = [],
+	activeConversationId,
 	onOpenDraft,
 	onReorderChats,
 	onSiteOpen,
@@ -34,6 +72,9 @@ export function SiteChats( {
 	activeSessionId?: string;
 	revealChatId?: string;
 	pendingChat?: { label: string; active: boolean };
+	// The conversations the site's own agent keeps on the site.
+	conversations?: SiteConversationSummary[];
+	activeConversationId?: string;
 	onOpenDraft: () => void;
 	onReorderChats: ( ids: string[] ) => void | Promise< unknown >;
 	onSiteOpen?: () => void;
@@ -127,6 +168,19 @@ export function SiteChats( {
 					{ showMore }
 				</SidebarMenu>
 			) }
+			{ conversations.length > 0 ? (
+				<SidebarMenu>
+					{ conversations.map( ( conversation ) => (
+						<SiteConversationRow
+							key={ conversation.id }
+							siteId={ site.id }
+							conversation={ conversation }
+							active={ conversation.id === activeConversationId }
+							onOpen={ onSiteOpen }
+						/>
+					) ) }
+				</SidebarMenu>
+			) : null }
 		</div>
 	);
 }

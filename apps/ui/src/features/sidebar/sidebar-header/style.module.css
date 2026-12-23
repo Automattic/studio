@@ -6,13 +6,6 @@
 	flex-wrap: wrap;
 	flex-shrink: 0;
 	padding-inline: calc( var( --sidebar-toggle-start ) + var( --control-size ) + var( --band-gap ) )
-		var( --band-inset );
-	-webkit-app-region: drag;
+		var( --space-3 );
 	z-index: 2;
-}
-
-.action {
-	display: flex;
-	gap: var( --band-gap );
-	margin-inline-start: auto;
 }

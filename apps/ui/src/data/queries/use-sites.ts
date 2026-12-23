@@ -17,6 +17,7 @@ import {
 import { useConnector } from '@/data/core';
 import { PortConflictError } from '@/data/core/port-conflict';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
+import { updateSiteAgents } from '@/data/queries/use-site-agents';
 import { WP_VERSION_QUERY_KEY } from '@/data/queries/use-wordpress-versions';
 import { updateResponsivePreview } from '@/data/responsive-preview';
 import {
@@ -56,6 +57,7 @@ export const EXPORT_DATABASE_MUTATION_KEY = [ 'exportDatabase' ] as const;
 export async function fetchSites( connector: Connector, queryClient: QueryClient ) {
 	const sites = await connector.getSites();
 	for ( const site of sites ) {
+		if ( ! site.running ) updateSiteAgents( queryClient, site.id, false );
 		if ( ! site.running && ! isSiteRestarting( queryClient, site.id ) )
 			updateResponsivePreview( site.id, { enabled: false } );
 	}
@@ -255,7 +257,12 @@ export function useStartSite() {
 			const holder = conflict?.holder;
 			if ( conflict?.canChangeSitePort && connector.capabilities.localMachine && openSettings ) {
 				const { port, suggestedPort } = conflict;
-				const title = holder
+				const title = holder?.isStudioSite
+					? /* translators: %d: port number. */ sprintf(
+							__( 'Another site is using port %d' ),
+							port
+					  )
+					: holder
 					? sprintf(
 							/* translators: 1: app name, 2: port number. */ __( '%1$s is using port %2$d' ),
 							holder.name,
@@ -571,6 +578,9 @@ export function useIsSiteBusy( site: SiteDetails | undefined ): boolean {
  * have, or a create or delete, which change which sites there are.
  */
 function applySiteEvent( queryClient: QueryClient, event: SiteEvent ): boolean {
+	if ( event.event === SITE_EVENTS.UPDATED ) {
+		updateSiteAgents( queryClient, event.siteId, event.running );
+	}
 	if (
 		event.event === SITE_EVENTS.UPDATED &&
 		! event.running &&

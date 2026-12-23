@@ -362,6 +362,7 @@ describe( 'CLI: studio push to a provider that publishes a static copy', () => {
 		vi.mocked( onCancel ).mockReturnValue( () => true );
 		vi.mocked( getSiteByFolder ).mockResolvedValue( { ...site, name: 'My Site' } );
 		vi.mocked( readProviderConfig ).mockResolvedValue( { apiKey: 'sfa_key' } as never );
+		vi.mocked( spacefastSites.list ).mockResolvedValue( [] );
 		vi.mocked( exportStaticContent ).mockImplementation(
 			async ( _path, _url, _output, beforeExport, onStep ) => {
 				expect( getSiteVersion ).not.toHaveBeenCalled();
@@ -422,6 +423,24 @@ describe( 'CLI: studio push to a provider that publishes a static copy', () => {
 			provider: 'spacefast',
 			remoteSiteId: 'spc_2',
 		} );
+	} );
+
+	it( 'publishes for the current address of a connected site renamed since the last push', async () => {
+		const renamed = { ...space, url: 'https://renamed.space.fast', slug: 'renamed' };
+		vi.mocked( spacefastSites.list ).mockResolvedValue( [ renamed ] );
+		vi.mocked( getRemoteSites ).mockResolvedValue( [
+			{ ...space, localSiteId: site.id, lastPushTimestamp: null, lastPullTimestamp: null },
+		] );
+
+		await runCommand( site.path, undefined, 'spacefast' );
+
+		expect( vi.mocked( exportStaticContent ).mock.calls[ 0 ][ 1 ] ).toBe( renamed.url );
+		expect( recordRemoteSitePublish ).toHaveBeenCalledWith(
+			'spacefast',
+			site.id,
+			expect.objectContaining( { url: renamed.url } ),
+			'before-upload'
+		);
 	} );
 
 	it( 'asks which site when several are connected and there is no terminal to pick one in', async () => {

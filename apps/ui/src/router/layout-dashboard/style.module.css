@@ -1,5 +1,7 @@
 .header {
-	--layout-controls-space: calc( var( --control-size ) + var( --band-gap ) );
+	--layout-controls-space: calc(
+		var( --layout-controls-width, var( --control-size ) ) + var( --band-gap )
+	);
 	--panel-chat-header-width: calc( 100% - var( --layout-controls-space ) );
 	--panel-tabs-start: 100%;
 	position: relative;
@@ -10,19 +12,16 @@
 .chatHeader {
 	position: relative;
 	width: var( --panel-chat-header-width );
-	transition: width var( --chat-close-duration, 0ms ) var( --motion-ease-layout );
+	transition: width var( --panel-motion );
 	background: transparent;
 	pointer-events: auto;
 }
 .header > [data-site-header-actions] {
 	inset-inline-end: var( --layout-controls-space );
 }
-.header[data-full-view-control] {
-	--layout-controls-space: calc( 2 * ( var( --control-size ) + var( --band-gap ) ) );
-}
 .header[data-panel-open] {
-	--panel-chat-header-width: var( --panel-frame-content-width );
-	--panel-tabs-start: var( --panel-frame-content-width );
+	--panel-chat-header-width: var( --panel-frame-boundary );
+	--panel-tabs-start: var( --panel-frame-boundary );
 }
 .header[data-panel-fullscreen] {
 	--panel-chat-header-width: calc( 100% - var( --layout-controls-space ) );
@@ -30,6 +29,7 @@
 	--panel-tabs-start: var( --tabs-lead-width, 240px );
 }
 .layoutControls {
+	width: max-content;
 	position: absolute;
 	inset-block-start: 0;
 	inset-inline-end: var( --band-inset );
@@ -43,7 +43,11 @@
 	container: preview-tabs / inline-size;
 	position: absolute;
 	inset-inline-start: var( --panel-tabs-start );
-	transition: inset-inline-start var( --chat-close-duration, 0ms ) var( --motion-ease-layout );
+	opacity: calc( 1 - var( --panel-collapse ) );
+	transition:
+		inset-inline-start var( --panel-motion ),
+		opacity var( --panel-motion ),
+		visibility var( --panel-duration );
 	inset-inline-end: calc( var( --layout-controls-space ) + var( --tabs-actions-width, 160px ) );
 	height: var( --band-height );
 	top: 0;
@@ -61,8 +65,6 @@
 .previewTabs > div {
 	max-width: 100%;
 }
-.header[data-panel-fullscreen] .previewTabs {
-	inset-inline-end: calc(
-		100% - var( --panel-chat-header-width ) + var( --tabs-actions-width, 160px )
-	);
+.header[data-panel-fullscreen]:has( [data-preview-tabs]:not( [data-multiple] ) ) {
+	--panel-chat-header-width: calc( 100% - var( --layout-controls-space ) - var( --control-size ) );
 }

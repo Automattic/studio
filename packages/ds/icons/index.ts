@@ -70,6 +70,8 @@ export * from './plugs-connected-icon';
 export * from './plus-icon';
 export * from './rotate-ccw-icon';
 export * from './rotate-cw-icon';
+export * from './rune-chevron-down-icon';
+export * from './rune-chevron-up-icon';
 export * from './select-icon';
 export * from './settings-icon';
 export * from './shield-alert-icon';

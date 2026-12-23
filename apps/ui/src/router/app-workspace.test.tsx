@@ -4,9 +4,11 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getVisibleToasts, resetAppMessagesForTests } from '@/data/app-messages';
 import {
+	NARROW_WORKSPACE_QUERY,
 	SITE_CHAT_HIDDEN_STORAGE_KEY,
 	LEGACY_PANEL_LAYOUT_STORAGE_KEY,
 } from '@/data/resizable-panels';
+import { siteThumbnailQueryKey } from '@/data/queries/use-site-thumbnail';
 import { setCommandPaletteOpen } from '@/data/use-command-palette';
 import {
 	changeAnnotation,
@@ -25,7 +27,7 @@ import {
 	type FakeConnectorInitialState,
 	type FakeConnectorState,
 } from '@/test/fake-connector';
-import { renderApp } from '@/test/render';
+import { mockNarrowWorkspace, renderApp } from '@/test/render';
 import type { AiSessionSummary, Connector, SessionEntry, SiteDetails } from '@/data/core';
 
 const isApple = /Mac|iPhone|iPad/.test( navigator.platform );
@@ -63,7 +65,8 @@ function withRemoteSite(
 	visibility?: SiteDetails[ 'liveVisibility' ],
 	isPressable = false,
 	hostingFeatures = true,
-	agents?: SiteDetails[ 'agents' ]
+	agents?: SiteDetails[ 'agents' ],
+	isPreview = false
 ) {
 	return {
 		signedIn: true,
@@ -75,6 +78,7 @@ function withRemoteSite(
 							{
 								id: 123,
 								inSidebar: true,
+								preview: isPreview ? { expired: false } : undefined,
 								url: 'https://example.test',
 								name,
 								syncSupport: 'syncable',
@@ -271,7 +275,6 @@ describe( 'Studio workspace', () => {
 			overrides: {
 				authenticate: async () => {},
 				capabilities: {
-					annotatePreview: true,
 					nativeFolderPicker: true,
 					studioLogs: true,
 					loopbackSignIn: true,
@@ -752,7 +755,7 @@ describe( 'Studio workspace', () => {
 		const matchMedia = window.matchMedia.bind( window );
 		const mediaSpy = vi.spyOn( window, 'matchMedia' ).mockImplementation( ( query ) => ( {
 			...matchMedia( query ),
-			matches: query === '(max-width: 540px)',
+			matches: query === NARROW_WORKSPACE_QUERY,
 		} ) );
 		try {
 			const { connector } = setup( { signedIn: true, path: '/sites/one/new' } );
@@ -767,7 +770,7 @@ describe( 'Studio workspace', () => {
 					screen.queryByRole( 'combobox', { name: 'Message WordPress Studio' } )
 				).not.toBeInTheDocument()
 			);
-			expect( getLayoutControl( 'panel' ) ).toBeVisible();
+			expect( screen.getByRole( 'tab', { name: 'Chat' } ) ).toBeVisible();
 		} finally {
 			mediaSpy.mockRestore();
 		}
@@ -860,6 +863,79 @@ describe( 'Studio workspace', () => {
 		expect( screen.queryByText( 'Edits here go live immediately.' ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'puts the notes on a live site’s preview in its chat’s composer', async () => {
+		setup( { ...withRemoteSite( [ liveChat ] ), path: '/sessions/live-chat' } );
+		await findComposer();
+		let id = '';
+		act( () => {
+			id = pickAnnotation( 'wpcom:123', { selector: 'h1', path: '/' } )!;
+			changeAnnotation( 'wpcom:123', id, { comment: 'Make the heading smaller' } );
+			stageAnnotations( 'wpcom:123', [ id ], true );
+		} );
+		try {
+			expect( await screen.findByRole( 'button', { name: '1 annotation' } ) ).toBeVisible();
+		} finally {
+			act( () => removeAnnotations( 'wpcom:123', [ id ] ) );
+		}
+	} );
+
+	it( 'opens the selected site or chat from the narrow sidebar and keeps the live draft', async () => {
+		const matchMedia = window.matchMedia.bind( window );
+		vi.spyOn( window, 'matchMedia' ).mockImplementation( ( query ) => ( {
+			...matchMedia( query ),
+			matches: query === NARROW_WORKSPACE_QUERY || matchMedia( query ).matches,
+		} ) );
+		vi.spyOn( window, 'innerWidth', 'get' ).mockReturnValue( 390 );
+		const { connector, history } = setup( {
+			...withRemoteSite( [ liveChat ] ),
+			path: '/sites/one/new',
+		} );
+		const openSidebar = async () => {
+			fireEvent.click( await screen.findByRole( 'button', { name: 'Show sidebar' } ) );
+			return within( await screen.findByRole( 'dialog', { name: 'Sidebar' } ) );
+		};
+		await findComposer();
+		const sidebar = await openSidebar();
+		fireEvent.click( await sidebar.findByRole( 'button', { name: 'Chats for Live site' } ) );
+		const chats = within( await sidebar.findByRole( 'group', { name: 'Live site chats' } ) );
+		expect( history.location.pathname ).toBe( '/sites/one/new' );
+		fireEvent.click( chats.getByRole( 'button', { name: 'Live conversation' } ) );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/live-chat' ) );
+		await findComposer();
+		fireEvent.click( ( await openSidebar() ).getByRole( 'button', { name: 'Live site' } ) );
+		await screen.findByRole( 'tab', { name: 'Preview', selected: true } );
+		expect( screen.getByRole( 'tab', { name: 'Chat', selected: false } ) ).toBeVisible();
+		expect(
+			screen.queryByRole( 'tablist', { name: 'Preview tabs', hidden: true } )
+		).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'button', { name: 'New tab' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'button', { name: 'Hide panel' } ) ).not.toBeInTheDocument();
+		const siteSidebar = await openSidebar();
+		expect( siteSidebar.getByRole( 'button', { name: 'Live site' } ) ).toHaveAttribute(
+			'aria-current',
+			'page'
+		);
+		expect(
+			siteSidebar.queryByRole( 'button', { name: 'New chat for Live site' } )
+		).not.toBeInTheDocument();
+		expect(
+			siteSidebar.queryByRole( 'button', { name: 'Actions for Live site' } )
+		).not.toBeInTheDocument();
+		expect(
+			siteSidebar.queryByRole( 'button', { name: 'Start My site' } )
+		).not.toBeInTheDocument();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Close sidebar' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Site menu for Live site' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'New chat' } ) );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/wpcom%3A123/new' ) );
+		const draft = await findComposer();
+		setComposerText( draft, 'Keep this draft' );
+		fireEvent.click( screen.getByRole( 'tab', { name: 'Preview' } ) );
+		fireEvent.click( await screen.findByRole( 'tab', { name: 'Chat' } ) );
+		expect( composerText( await findComposer() ) ).toBe( 'Keep this draft' );
+		expect( connector.startSite ).not.toHaveBeenCalled();
+	} );
+
 	it( 'hides the live site notice once the chat has messages', async () => {
 		setup( {
 			...withRemoteSite( [ { ...liveChat, entries: [ prompt( 'Existing prompt' ) ] } ] ),
@@ -867,6 +943,22 @@ describe( 'Studio workspace', () => {
 		} );
 		expect( await screen.findByText( 'Existing prompt' ) ).toBeVisible();
 		expect( screen.queryByText( 'Edits here go live immediately.' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'distinguishes a preview from a live site in the sidebar, chat and status panel', async () => {
+		setup( {
+			...withRemoteSite( [ liveChat ], 'Neutral', undefined, false, true, undefined, true ),
+			path: '/sessions/live-chat',
+		} );
+		expect( await findComposer() ).toBeVisible();
+		expect( screen.queryByText( 'Edits here go live immediately.' ) ).not.toBeInTheDocument();
+		const sidebar = within( screen.getByRole( 'group', { name: 'Sites' } ) );
+		expect( sidebar.getByRole( 'button', { name: 'Neutral' } ) ).toHaveAccessibleDescription(
+			'Preview'
+		);
+		fireEvent.click( screen.getByRole( 'button', { name: 'Preview' } ) );
+		expect( await screen.findByRole( 'button', { name: 'Copy link' } ) ).toBeVisible();
+		expect( screen.queryByRole( 'button', { name: 'Live site status' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'previews a live site’s chat at the site’s own address', async () => {
@@ -1062,19 +1154,15 @@ describe( 'Studio workspace', () => {
 			expect.stringMatching( /^Pin/ ),
 			'Move to',
 			expect.stringMatching( /^Rename/ ),
-			'Hide from sidebar',
+			'Remove',
 		];
 
 		await user.click( headerTrigger );
-		expect( await labels() ).toEqual( [ 'New chat', 'Hide chat', ...shared ] );
+		expect( await labels() ).toEqual( [ 'New chat', ...shared ] );
 		expect(
 			( await menu() ).getByRole( 'menuitem', { name: 'Copy link' } ).nextElementSibling
 		).toHaveRole( 'separator' );
-		await user.click( ( await menu() ).getByRole( 'menuitem', { name: 'Hide chat' } ) );
-		expect( getLayoutControl( 'panel' ) ).toBeVisible();
-		await user.click( headerTrigger );
-		await user.click( ( await menu() ).getByRole( 'menuitem', { name: 'Show chat' } ) );
-		expect( getLayoutControl( 'split' ) ).toBeVisible();
+		await user.keyboard( '{Escape}' );
 
 		fireEvent.contextMenu( sidebar.getByRole( 'button', { name } ) );
 		expect( await labels() ).toEqual( shared );
@@ -1328,7 +1416,7 @@ describe( 'Studio workspace', () => {
 		} );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Acme' } ) );
 		expect( screen.queryByRole( 'menuitem', { name: 'Open Dashboard' } ) ).not.toBeInTheDocument();
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Remove from sidebar' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Remove' } ) );
 		const dialog = await screen.findByRole( 'alertdialog', {
 			name: 'Remove Acme from the sidebar?',
 		} );
@@ -1518,30 +1606,64 @@ describe( 'Studio workspace', () => {
 		}
 	);
 
-	it( 'reveals the preview full width when Play is pressed in a narrow chat', async () => {
-		const matchMedia = window.matchMedia.bind( window );
-		const media = vi.spyOn( window, 'matchMedia' ).mockImplementation( ( query ) => ( {
-			...matchMedia( query ),
-			matches: query === '(max-width: 540px)' || matchMedia( query ).matches,
-		} ) );
-		try {
-			const { connector } = setup( {
-				signedIn: true,
-				path: '/sites/one/new',
-				overrides: { getSiteThumbnail: async () => 'data:image/png;base64,eA==' },
-			} );
-			const input = await findComposer();
-			fireEvent.click( await screen.findByRole( 'button', { name: 'Start from preview' } ) );
-			await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
-			await waitFor( () => expect( document.querySelector( 'iframe' ) ).toBeInTheDocument() );
-			fireEvent.load( document.querySelector( 'iframe' )! );
-			expect( await findLayoutControl( 'panel' ) ).toBeVisible();
-			await waitFor( () => expect( input.closest( '[aria-hidden="true"]' ) ).not.toBeNull() );
-			expect( getLayoutControl( 'panel' ) ).toHaveAttribute( 'aria-pressed', 'true' );
-		} finally {
-			media.mockRestore();
-		}
+	it( 'offers only the header Start button in a narrow chat without a saved preview', async () => {
+		mockNarrowWorkspace();
+		const { connector, queryClient } = setup( { signedIn: true, path: '/sites/one/new' } );
+		await findComposer();
+		await waitFor( () =>
+			expect( queryClient.getQueryData( siteThumbnailQueryKey( 'one' ) ) ).toBeNull()
+		);
+
+		const start = screen.getByRole( 'button', { name: 'Start site' } );
+		expect( start.closest( '[data-site-header-actions]' ) ).not.toBeNull();
+		fireEvent.click( start );
+		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
 	} );
+
+	it.each( [ '/sites/one', '/sites/one/new' ] )(
+		'shows one mobile view until the local site starts at %s',
+		async ( path ) => {
+			const matchMedia = window.matchMedia.bind( window );
+			const media = vi.spyOn( window, 'matchMedia' ).mockImplementation( ( query ) => ( {
+				...matchMedia( query ),
+				matches: query === NARROW_WORKSPACE_QUERY || matchMedia( query ).matches,
+			} ) );
+			try {
+				const { connector } = setup( {
+					signedIn: true,
+					path,
+					overrides: { getSiteThumbnail: async () => 'data:image/png;base64,eA==' },
+				} );
+				const input = await findComposer();
+				act( () => connector.emit( 'onTogglePanel' ) );
+				expect(
+					screen.queryByRole( 'tablist', { name: 'Workspace view' } )
+				).not.toBeInTheDocument();
+				expect( screen.queryByRole( 'group', { name: 'Project tools' } ) ).not.toBeInTheDocument();
+				expect( await screen.findByRole( 'img', { name: 'Saved site preview' } ) ).toBeVisible();
+				fireEvent.click( await screen.findByRole( 'button', { name: 'Start from preview' } ) );
+				await waitFor( () =>
+					expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' )
+				);
+				await waitFor( () => expect( document.querySelector( 'iframe' ) ).toBeInTheDocument() );
+				fireEvent.load( document.querySelector( 'iframe' )! );
+				const showChat = await screen.findByRole( 'tab', { name: 'Chat' } );
+				await waitFor( () => expect( input.closest( '[aria-hidden="true"]' ) ).not.toBeNull() );
+				fireEvent.click( showChat );
+				expect( await findComposer() ).toBe( input );
+				expect( screen.getByRole( 'tab', { name: 'Chat', selected: true } ) ).toBeVisible();
+				fireEvent.click( screen.getByRole( 'button', { name: 'Stop site' } ) );
+				await screen.findByRole( 'button', { name: 'Start from preview' } );
+				await waitFor( () =>
+					expect(
+						screen.queryByRole( 'tablist', { name: 'Workspace view' } )
+					).not.toBeInTheDocument()
+				);
+			} finally {
+				media.mockRestore();
+			}
+		}
+	);
 
 	it( 'keeps the chat draft while starting a site and recovering from a start failure', async () => {
 		const { connector } = setup( { signedIn: true } );
@@ -1805,6 +1927,7 @@ describe( 'Studio workspace', () => {
 		expect( screen.queryByRole( 'complementary', { name: 'Panel' } ) ).not.toBeInTheDocument();
 		await paletteCommand( 'Toggle panel' );
 		await screen.findByRole( 'complementary', { name: 'Panel' } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Show sidebar' } ) );
 		fireEvent.click( screen.getByRole( 'button', { name: 'My site' } ) );
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/one/new' ) );
 		await waitForFullscreen( true );
@@ -1850,6 +1973,7 @@ describe( 'Studio workspace', () => {
 			fireEvent.click(
 				await screen.findByRole( 'button', { name: running ? 'Hide panel' : 'Show panel' } )
 			);
+			if ( ! running ) fireEvent.click( screen.getByRole( 'button', { name: 'Show sidebar' } ) );
 			fireEvent.click( screen.getByRole( 'button', { name: TEST_USER.displayName } ) );
 			fireEvent.click( await screen.findByRole( 'menuitem', { name: /Settings/ } ) );
 			const settings = await screen.findByRole( 'dialog', { name: 'Settings' } );
@@ -2266,7 +2390,6 @@ describe( 'Studio workspace', () => {
 			overrides: {
 				capabilities: {
 					nativeFolderPicker: true,
-					annotatePreview: true,
 					studioLogs: true,
 					loopbackSignIn: true,
 					localMachine: true,

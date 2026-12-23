@@ -3,43 +3,74 @@ import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
 import { parseJsonFromPhpOutput } from '@studio/common/lib/php-output-parser';
+import { queryRunningSite } from './running-site';
 import type { ExecuteCliCommand } from '@studio/common/lib/cli-process';
-import type { SiteStyles } from '@studio/common/sites/site-design';
+import type { SiteStyles, ThemeStyles } from '@studio/common/sites/site-design';
 
-function runStudioWpCommand(
+// A site's theme, read from its running server, or through WP-CLI when that can't answer.
+
+type SiteLocation = { path: string; port: number };
+
+export function captureWpCli(
 	execute: ExecuteCliCommand,
 	sitePath: string,
-	command: string,
-	args: string[] = []
-): Promise< unknown > {
+	args: string[]
+): Promise< string > {
 	return new Promise( ( resolve, reject ) => {
-		const [ emitter ] = execute( [ 'wp', '--path', sitePath, 'studio', command, ...args ], {
-			output: 'capture',
-		} );
-		// A throw in this listener would escape the promise and crash the host process.
-		emitter.on( 'success', ( { result } ) => {
-			try {
-				resolve( parseJsonFromPhpOutput( result.stdout ) );
-			} catch ( error ) {
-				reject( error );
-			}
-		} );
+		const [ emitter ] = execute( [ 'wp', '--path', sitePath, ...args ], { output: 'capture' } );
+		emitter.on( 'success', ( { result } ) => resolve( result.stdout ) );
 		emitter.on( 'failure', ( { error } ) => reject( error ) );
 		emitter.on( 'error', ( { error } ) => reject( error ) );
 	} );
 }
 
+async function runStudioWpCommand(
+	execute: ExecuteCliCommand,
+	sitePath: string,
+	command: string,
+	args: string[] = []
+): Promise< unknown > {
+	return parseJsonFromPhpOutput(
+		await captureWpCli( execute, sitePath, [ 'studio', command, ...args ] )
+	);
+}
+
+const themeStylesSchema = z.object( {
+	slug: z.string(),
+	saved: z.record( z.string(), z.unknown() ).nullable(),
+} );
+
+export async function readThemeStyles(
+	execute: ExecuteCliCommand,
+	site: SiteLocation
+): Promise< ThemeStyles > {
+	try {
+		return themeStylesSchema.parse( await queryRunningSite( site.port, 'get_theme_styles' ) );
+	} catch {
+		return themeStylesSchema.parse(
+			await runStudioWpCommand( execute, site.path, 'get-theme-styles' )
+		);
+	}
+}
+
+const globalStylesSchema = z
+	.object( {
+		settings: z.record( z.string(), z.unknown() ),
+		styles: z.record( z.string(), z.unknown() ),
+	} )
+	.nullable();
+
 export async function readGlobalStyles(
 	execute: ExecuteCliCommand,
-	sitePath: string
+	site: SiteLocation
 ): Promise< Record< string, unknown > | null > {
-	return z
-		.object( {
-			settings: z.record( z.string(), z.unknown() ),
-			styles: z.record( z.string(), z.unknown() ),
-		} )
-		.nullable()
-		.parse( await runStudioWpCommand( execute, sitePath, 'get-global-styles' ) );
+	try {
+		return globalStylesSchema.parse( await queryRunningSite( site.port, 'get_global_styles' ) );
+	} catch {
+		return globalStylesSchema.parse(
+			await runStudioWpCommand( execute, site.path, 'get-global-styles' )
+		);
+	}
 }
 
 async function writeSavedGlobalStyles(
@@ -57,13 +88,10 @@ async function writeSavedGlobalStyles(
 	}
 }
 
-export function wpCliSiteStyles( execute: ExecuteCliCommand, sitePath: string ): SiteStyles {
+export function siteStyles( execute: ExecuteCliCommand, site: SiteLocation ): SiteStyles {
 	return {
-		themeStyles: async () =>
-			z
-				.object( { slug: z.string(), saved: z.record( z.string(), z.unknown() ).nullable() } )
-				.parse( await runStudioWpCommand( execute, sitePath, 'get-theme-styles' ) ),
-		globalStyles: () => readGlobalStyles( execute, sitePath ),
-		saveStyles: ( styles ) => writeSavedGlobalStyles( execute, sitePath, styles ),
+		themeStyles: () => readThemeStyles( execute, site ),
+		globalStyles: () => readGlobalStyles( execute, site ),
+		saveStyles: ( styles ) => writeSavedGlobalStyles( execute, site.path, styles ),
 	};
 }

@@ -14,7 +14,8 @@ function isProcessGone( pid: number ): boolean {
 		process.kill( pid, 0 );
 		return false;
 	} catch ( error ) {
-		return ( error as NodeJS.ErrnoException ).code === 'ESRCH';
+		// EPERM means the process is still running but we cannot signal it.
+		return ( error as NodeJS.ErrnoException ).code !== 'EPERM';
 	}
 }
 

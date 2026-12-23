@@ -282,7 +282,7 @@ export class DefaultExporter extends ImportExportEventEmitter implements Exporte
 						continue;
 					}
 					files.push( {
-						sourcePath: fullPath,
+						sourcePath: resolvedPath,
 						name: archivePath,
 						required: Boolean( this.options.specificSelectionPaths ),
 					} );
@@ -331,6 +331,7 @@ export class DefaultExporter extends ImportExportEventEmitter implements Exporte
 				await Promise.race( [ closed, archiveWritten ] );
 			} finally {
 				source.destroy();
+				await handle.close().catch( () => undefined );
 			}
 		}
 	}

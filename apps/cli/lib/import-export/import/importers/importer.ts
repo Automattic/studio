@@ -62,19 +62,6 @@ export async function ensureDir( dir: string ): Promise< void > {
 	}
 }
 
-async function collectCreatedTables( sqlFile: string, tables: Set< string > ): Promise< void > {
-	const lines = createInterface( {
-		input: fs.createReadStream( sqlFile, 'utf8' ),
-		crlfDelay: Infinity,
-	} );
-	for await ( const line of lines ) {
-		const table = /^\s*CREATE TABLE (?:IF NOT EXISTS )?[`"]?([^`"\s(]+)/i.exec( line )?.[ 1 ];
-		if ( table ) {
-			tables.add( table );
-		}
-	}
-}
-
 abstract class BaseImporter extends ImportExportEventEmitter implements Importer {
 	protected meta?: MetaFileData;
 
@@ -109,7 +96,7 @@ abstract class BaseImporter extends ImportExportEventEmitter implements Importer
 		const sortedSqlFiles = sqlFiles.sort( ( a, b ) => a.localeCompare( b ) );
 		let processedFiles = 0;
 		const totalFiles = sortedSqlFiles.length;
-		const importedTables = new Set< string >();
+		const previousTables = await this.listTables( site );
 
 		for ( const sqlFile of sortedSqlFiles ) {
 			const sqlTempFile = `${ generateBackupFilename( 'sql' ) }.sql`;
@@ -125,7 +112,6 @@ abstract class BaseImporter extends ImportExportEventEmitter implements Importer
 			try {
 				await move( sqlFile, tmpPath );
 				await this.prepareSqlFile( tmpPath );
-				await collectCreatedTables( tmpPath, importedTables );
 
 				await using command = await runWpCliCommand(
 					site,
@@ -162,7 +148,7 @@ abstract class BaseImporter extends ImportExportEventEmitter implements Importer
 			}
 		}
 
-		await this.useImportedTablePrefix( site, importedTables );
+		await this.useImportedTablePrefix( site, previousTables );
 		await updateSiteUrl( site );
 		await this.upgradeDatabase( site );
 		this.emit( ImportEvents.IMPORT_DATABASE_COMPLETE );
@@ -182,14 +168,7 @@ abstract class BaseImporter extends ImportExportEventEmitter implements Importer
 		}
 	}
 
-	// A database from another site may prefix its tables otherwise, so wp-config.php names the prefix
-	// of the imported site. A plugin's or subsite's tables can end in `options` too, but only a site's
-	// own prefix also has `users`. An import without a whole site keeps the current prefix.
-	private async useImportedTablePrefix(
-		site: ConfigSite,
-		importedTables: Set< string >
-	): Promise< void > {
-		const options = { requireSqliteCliCommand: true, phpVersion: this.resolvePhpVersion( site ) };
+	private async listTables( site: ConfigSite ): Promise< string[] | undefined > {
 		await using tables = await runWpCliCommand(
 			site,
 			[
@@ -200,14 +179,28 @@ abstract class BaseImporter extends ImportExportEventEmitter implements Importer
 				'--skip-plugins',
 				'--skip-themes',
 			],
-			options
+			{ requireSqliteCliCommand: true, phpVersion: this.resolvePhpVersion( site ) }
 		);
-		let names: string[];
 		try {
-			names = parseJsonFromPhpOutput( await tables.response.stdoutText ) as string[];
+			return parseJsonFromPhpOutput( await tables.response.stdoutText ) as string[];
 		} catch {
+			return undefined;
+		}
+	}
+
+	// A database from another site may prefix its tables otherwise, so wp-config.php names the prefix
+	// of the site the import added. A plugin's or subsite's tables can end in `options` too, but only
+	// a site's own prefix also has `users`. An import that adds no site keeps the current prefix.
+	private async useImportedTablePrefix(
+		site: ConfigSite,
+		previousTables: string[] | undefined
+	): Promise< void > {
+		const names = await this.listTables( site );
+		if ( ! names ) {
 			return;
 		}
+		const isNew = ( table: string ) =>
+			!! previousTables && names.includes( table ) && ! previousTables.includes( table );
 		const prefixes = names
 			.filter( ( table ) => table.endsWith( 'options' ) && table !== 'options' )
 			.map( ( table ) => table.slice( 0, -'options'.length ) )
@@ -216,9 +209,7 @@ abstract class BaseImporter extends ImportExportEventEmitter implements Importer
 		const current = /\$table_prefix\s*=\s*['"]([^'"]*)['"]/.exec( config )?.[ 1 ];
 		const prefix =
 			prefixes.find(
-				( candidate ) =>
-					importedTables.has( `${ candidate }options` ) &&
-					importedTables.has( `${ candidate }users` )
+				( candidate ) => isNew( `${ candidate }options` ) && isNew( `${ candidate }users` )
 			) ??
 			prefixes.find( ( candidate ) => candidate === current ) ??
 			prefixes[ 0 ];
@@ -226,7 +217,7 @@ abstract class BaseImporter extends ImportExportEventEmitter implements Importer
 			await using update = await runWpCliCommand(
 				site,
 				[ 'config', 'set', 'table_prefix', prefix, '--type=variable' ],
-				options
+				{ requireSqliteCliCommand: true, phpVersion: this.resolvePhpVersion( site ) }
 			);
 			await update.response.exitCode;
 		}

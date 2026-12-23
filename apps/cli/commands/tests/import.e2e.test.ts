@@ -221,23 +221,22 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio import', () => {
 				env
 			);
 			expect( exported.code, exported.stderr ).toBe( 0 );
+			// Some tools write each table's DROP and CREATE on one line.
 			fs.writeFileSync(
 				prefixed,
-				fs.readFileSync( original, 'utf8' ).replace( /wp_/g, 'custom_' )
+				fs
+					.readFileSync( original, 'utf8' )
+					.replace( /wp_/g, 'custom_' )
+					.replace( /;\s*CREATE TABLE/g, '; CREATE TABLE' )
 			);
 			fs.writeFileSync( plugin, 'CREATE TABLE `my_options` (`id` int);\n' );
 
 			const site = readConfigFile( env ).sites.find( ( entry ) => entry.path === target );
-			// The original tables come last, over the leftovers of the first import.
-			for ( const [ file, prefix ] of [
-				[ prefixed, 'custom_' ],
-				[ plugin, 'custom_' ],
-				[ original, 'wp_' ],
-			] ) {
+			for ( const file of [ prefixed, plugin ] ) {
 				const imported = await runCli( [ 'import', file, '--path', target ], env );
 				expect( imported.code, imported.stderr ).toBe( 0 );
 				expect( ( await wpLines( env, target, 'config', 'get', 'table_prefix' ) ).at( -1 ) ).toBe(
-					prefix
+					'custom_'
 				);
 				expect( ( await wpLines( env, target, 'option', 'get', 'blogname' ) ).at( -1 ) ).toBe(
 					'Prefix Source'

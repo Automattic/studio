@@ -268,6 +268,57 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio import', () => {
 	);
 
 	it(
+		'rewrites both addresses when home and siteurl differ only by protocol and www',
+		{ tags: [ 'e2e' ], timeout: 240_000 },
+		async () => {
+			if ( ! env ) {
+				throw new Error( 'CLI e2e env was not initialised' );
+			}
+
+			const source = await createStoppedSite( env, 'Www Source', 'www-source' );
+			const target = await createStoppedSite( env, 'Www Import', 'www-target' );
+			const backup = path.join( env.root, 'www.sql' );
+			const links = ( first: string, second: string ) =>
+				`<a href="${ first }/about/">About</a> <a href="${ second }/contact/">Contact</a>`;
+			await wpLines(
+				env,
+				source,
+				'post',
+				'create',
+				'--post_title=Www URL Fixture',
+				'--post_status=publish',
+				`--post_content=${ links( 'https://origin.test', 'http://www.origin.test' ) }`
+			);
+			await wpLines( env, source, 'option', 'update', 'home', 'https://www.origin.test' );
+			await wpLines( env, source, 'option', 'update', 'siteurl', 'http://origin.test' );
+
+			const exported = await runCli( [ 'export', backup, '--mode', 'db', '--path', source ], env );
+			expect( exported.code, exported.stderr ).toBe( 0 );
+			const imported = await runCli( [ 'import', backup, '--path', target ], env );
+			expect( imported.code, imported.stderr ).toBe( 0 );
+
+			const site = readConfigFile( env ).sites.find( ( entry ) => entry.path === target );
+			expect( site ).toBeDefined();
+			const local = `http://localhost:${ String( site?.port ) }`;
+			const rows = await wpLines(
+				env,
+				target,
+				'post',
+				'list',
+				'--name=www-url-fixture',
+				'--fields=post_content',
+				'--format=json'
+			);
+			expect( JSON.parse( rows.at( -1 ) ?? '[]' ) ).toEqual( [
+				{ post_content: links( local, local ) },
+			] );
+			for ( const option of [ 'siteurl', 'home' ] ) {
+				expect( ( await wpLines( env, target, 'option', 'get', option ) ).at( -1 ) ).toBe( local );
+			}
+		}
+	);
+
+	it(
 		'imports a backup over a Playground site with a randomized database path',
 		{ tags: [ 'e2e' ], timeout: 300_000 },
 		async () => {

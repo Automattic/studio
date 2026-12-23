@@ -252,9 +252,10 @@ describe( 'CLI: studio pull', () => {
 	);
 
 	it( 'saves a "Before pull" checkpoint under the operation before stopping the site', async () => {
-		vi.mocked( saveCheckpointBefore ).mockImplementation(
-			async () => void steps.push( 'checkpoint' )
-		);
+		vi.mocked( saveCheckpointBefore ).mockImplementation( async () => {
+			steps.push( 'checkpoint' );
+			return true;
+		} );
 
 		await runCommand( site.path, [ 'all' ], String( remoteSite.id ) );
 

@@ -10,7 +10,7 @@ import { getServerFilesPath } from '@studio/common/lib/well-known-paths';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { vi } from 'vitest';
 import { getSiteByFolder, updateSitePhpVersion } from 'cli/lib/cli-config/sites';
-import { hasAutomaticCheckpoints, saveCheckpointBefore } from 'cli/lib/checkpoints';
+import { saveCheckpointBefore } from 'cli/lib/checkpoints';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { ImportExportEventEmitter } from 'cli/lib/import-export/events';
 import { getImporter } from 'cli/lib/import-export/import/import-manager';
@@ -111,7 +111,7 @@ describe( 'CLI: studio import', () => {
 			serverRunning = false;
 		} );
 		vi.mocked( keepSqliteIntegrationUpdated ).mockResolvedValue( undefined );
-		vi.mocked( hasAutomaticCheckpoints ).mockResolvedValue( true );
+		vi.mocked( saveCheckpointBefore ).mockResolvedValue( true );
 		vi.mocked( isWordPressDirectory ).mockReturnValue( true );
 		vi.mocked( getServerFilesPath ).mockReturnValue( '/server-files' );
 		vi.mocked( recursiveCopyDirectory ).mockResolvedValue( undefined );
@@ -237,8 +237,8 @@ describe( 'CLI: studio import', () => {
 		);
 	} );
 
-	it( 'does not mention checkpoint recovery when automatic checkpoints are off', async () => {
-		vi.mocked( hasAutomaticCheckpoints ).mockResolvedValue( false );
+	it( 'does not mention checkpoint recovery when no Before import checkpoint was saved', async () => {
+		vi.mocked( saveCheckpointBefore ).mockResolvedValue( false );
 		const reportWarningSpy = vi.spyOn( Logger.prototype, 'reportWarning' );
 		const importer = createImporter( async () => {
 			importer.emit( ImporterEvents.IMPORT_START, 'jetpack' );

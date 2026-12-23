@@ -25,6 +25,21 @@ export interface SiteBot {
 	files: { filename: string; layer: string; path: string; content: string }[];
 }
 
+/** How a bot decides whether a message that mentions no one is one it answers. */
+export function buildJudgePrompt( bot: SiteBot, rule: string ): string {
+	const own = bot.files
+		.filter( ( { layer } ) => layer === 'agent' )
+		.map( ( { filename, content } ) => `## ${ filename }\n\n${ content }` );
+	return [
+		`${ BOT_OPENING } In this chat you are ${ bot.name }, a bot in the user's organization. Other bots are in the chat too, and the latest message mentions no one. Decide whether you should answer it.`,
+		...own,
+		rule
+			? `## Which messages you answer\n\n${ rule }`
+			: 'Answer only when you have something essential to add, such as an answer only you have or a correction.',
+		'Reply with exactly `yes` or `no`, and nothing else.',
+	].join( '\n\n' );
+}
+
 export interface BuildSystemPromptOptions {
 	// The bot that replies, in place of Studio Code.
 	bot?: SiteBot;

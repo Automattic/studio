@@ -34,8 +34,8 @@ import type { SiteBot } from '@studio/agent/core/system-prompt';
 const PLUGINS = [
 	{
 		slug: 'data-machine',
-		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.259.4/data-machine.zip',
-		sha256: 'f664acaee857b100211f5639e53830b5585a9b0564947bd056a1f7d8b5a08c37',
+		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.265.1/data-machine.zip',
+		sha256: 'fa6cca3a8c73a9f20a5171440211a6868b97856e536ca7d7fe9a9edf88fdea8b',
 	},
 	{
 		slug: 'intelligence',
@@ -245,6 +245,9 @@ const homeTurnSchema = z.object( {
 	agent: z.string(),
 	runId: z.string(),
 	claimToken: z.string(),
+	// The bot decides whether to answer, by its rule when it has one.
+	judge: z.boolean().optional(),
+	rule: z.string().optional(),
 } );
 
 /** A reply the home asked for. Only the holder of its claim can end it. */

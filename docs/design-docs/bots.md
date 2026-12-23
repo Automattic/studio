@@ -394,11 +394,10 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 - [ ] Shared chats on live sites: reading them in WordPress Studio ([#7039](https://github.com/Automattic/studio/pull/7039), draft), then replying in them
 - [ ] Create Studio's own site when the first bot that needs it is added, instead of for everybody
 - [ ] Add bot, and the Bots screen with each bot's model, access and policies
-- [ ] Approvals in the conversation ([agents-api#708](https://github.com/Automattic/agents-api/pull/708))
+- [ ] Approvals in the conversation
 - [ ] The sidebar with the organization, sites, bots and people
 - [ ] Bots read and add to shared documents, and people have a place to do the same
 - [ ] Automations: the rules, creating one in chat, and the list on each bot
-- [ ] Data Machine uses the approval storage in Agents API, and drops its own ([data-machine#4567](https://github.com/Extra-Chill/data-machine/issues/4567)). It keeps its access storage, which covers a whole network of sites
 
 **3. Live sites and the team.**
 

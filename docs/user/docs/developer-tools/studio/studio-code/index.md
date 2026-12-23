@@ -58,7 +58,7 @@ To use another AI provider instead, type `/connect` and choose one. In the deskt
 
 <span id="using-wordpress-studio-code"></span><span id="example-workflows"></span>Type your request in your own words. The agent creates files, runs commands, and changes your site. Here are some examples:
 
-- **Create a site and customize it:** “Create a new WordPress site called ‘My Portfolio’ with PHP 8.2.” “Build a minimal portfolio theme with a dark color scheme.” “Add a homepage with a hero section and project grid.”
+- **Create a site and customize it:** “Create a new WordPress site called ‘My Portfolio’ with PHP 8.3.” “Build a minimal portfolio theme with a dark color scheme.” “Add a homepage with a hero section and project grid.”
 - **Set up a site your way:** “Create a site on WordPress 6.7 and PHP 8.3.” “Create a site from this Blueprint: https://example.com/blueprint.json.” “Switch this site to PHP 8.4 and turn on the debug log.”
 - **Share your work:** “Create a preview so I can share this with my client.” “Update the preview with my latest changes.”
 - **Publish your work:** “Publish ‘My Portfolio’ site to examplesite.com.”
@@ -175,7 +175,7 @@ In a chat on a local site, the agent can still reach your WordPress.com sites, s
 
 ### Chat with a site’s own agent
 
-Some live sites come with their own agent, such as a WordPress.com site’s agent. For these sites, the composer has an **Agent** menu that lists **Studio** and each of the site’s agents by name. A new chat starts with the site’s first agent. Pick the agent before you send the first message: the choice stays with the chat. The model menu follows the agent you pick: it lists your models for **Studio**, and is hidden for a site agent that doesn’t offer a choice of models.
+Some sites come with their own agent, such as a WordPress.com site’s agent, or a local site with a plugin that adds one through Agents API. For these sites, the composer has an **Agent** menu that lists **Studio** and each of the site’s agents by name. A new chat on a live site starts with the site’s first agent, and on a local site with **Studio**. A local site’s agents show while the site is running. Pick the agent before you send the first message: the choice stays with the chat. The model menu follows the agent you pick: it lists your models for **Studio**, and is hidden for a site agent that doesn’t offer a choice of models.
 
 When the agent edits a block theme’s template, template part, or styles that you’ve customized in the WordPress Site Editor, it makes the change in your customized copy too, keeps your other edits, and tells you.
 

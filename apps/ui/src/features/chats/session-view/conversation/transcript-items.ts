@@ -69,6 +69,7 @@ type RenderItem =
 			key: string;
 			text: string;
 			messageText: string;
+			agent?: string;
 			copyText?: string;
 			streaming?: boolean;
 	  }
@@ -112,6 +113,8 @@ export type TranscriptItem = Exclude< RenderItem, { kind: 'progress' } > | TurnA
 interface PiAssistantContentBlock {
 	type: 'text' | 'toolCall' | 'thinking';
 	text?: string;
+	// Who wrote this text, when several of a site's agents answered.
+	agent?: string;
 	id?: string;
 	name?: string;
 	arguments?: Record< string, unknown >;
@@ -119,6 +122,8 @@ interface PiAssistantContentBlock {
 
 interface PiAssistantMessageLike {
 	role: 'assistant';
+	provider?: string;
+	agent?: string;
 	content: PiAssistantContentBlock[];
 }
 
@@ -177,6 +182,10 @@ function collectAssistantMessageItems(
 					key: `${ entryIndex }:${ blockIndex }:text`,
 					text,
 					messageText: fullMessageText,
+					...( block.agent
+						? { agent: block.agent }
+						: block === textBlocks[ 0 ] &&
+						  message.provider === 'a2a' && { agent: message.agent || 'site-agent' } ),
 					copyText: block === lastTextBlock ? fullMessageText : undefined,
 					streaming: streaming || undefined,
 				} );

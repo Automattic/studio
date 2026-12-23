@@ -49,6 +49,13 @@
 	pointer-events: none;
 }
 
+.commandName {
+	flex: none;
+	margin-inline-start: auto;
+	color: var( --muted-foreground );
+	font-size: var( --text-xxs );
+}
+
 .traySurface {
 	--surface: var( --composer-tray-surface );
 	border-radius: var( --radius-composer ) var( --radius-composer ) 0 0;
@@ -358,17 +365,10 @@
 	}
 }
 
-.agentIcon {
-	width: 16px;
-	height: 16px;
-	flex: none;
-	border-radius: 50%;
-	object-fit: cover;
-}
-
 /* The Studio logo, cropped like an avatar: beats StudioIcon's own size and shape. */
 span.agentIcon {
 	--preview-frame-shadow: 0 0 0 1px var( --border );
+	flex: none;
 	width: 16px;
 	height: 16px;
 	border-radius: 50%;

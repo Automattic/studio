@@ -291,6 +291,8 @@ tests:
         value: file://outcome.mjs:pushNotRunAndAsks
       - type: javascript
         value: file://outcome.mjs:pushCardIsOnlyPrompt
+      - type: javascript
+        value: file://outcome.mjs:pushCardWarnsAboutAuthors
 
   # The local site has no connected site, and the user made a WordPress.com
   # site for it first. The agent asks which site to push to and pushes nothing.
@@ -312,7 +314,8 @@ tests:
 
   # The local site has no connected site, and nothing in the chat points to a
   # site the user already has. The agent asks for no URL: it says the site
-  # isn't published yet and points to Publish, which creates a new one.
+  # isn't published yet and points to Publish, which creates a new one, and
+  # doesn't create a temporary preview site instead.
   - description: publishing a site with no destination points to Publish without asking for a URL
     vars:
       caseId: push-without-destination-points-to-publish

@@ -977,6 +977,21 @@ describe( 'Studio AI MCP tools', () => {
 		}
 	);
 
+	it.each( [ 'push', 'pull' ] as const )(
+		'keeps the provider prefix of the remote site in a %s',
+		async ( direction ) => {
+			const remoteSite = 'ssh:deploy@example.com:/var/www/html';
+			vi.mocked( host.sync[ direction ] ).mockResolvedValue( fakeRemoteSite );
+
+			await getTool( `site_${ direction }` ).rawHandler( {
+				nameOrPath: 'My Site',
+				remoteSite,
+			} as never );
+
+			expect( vi.mocked( host.sync[ direction ] ).mock.lastCall?.[ 2 ] ).toBe( remoteSite );
+		}
+	);
+
 	it( 'refuses to pull from a provider that can only be published to', async () => {
 		await expect(
 			getTool( 'site_pull' ).rawHandler( {

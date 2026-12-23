@@ -1043,7 +1043,7 @@ describe( 'Add site flow', () => {
 			blueprint: {
 				...portfolio,
 				blueprint: {
-					preferredVersions: { php: '8.2', wp: '6.8' },
+					preferredVersions: { php: '8.3', wp: '6.8' },
 					steps: [ { step: 'setSiteOptions', options: { blogname: 'Recipe name' } } ],
 				},
 			},
@@ -1058,7 +1058,7 @@ describe( 'Add site flow', () => {
 				expect.objectContaining( {
 					name: 'Recipe name',
 					path: '/sites/Recipe name',
-					phpVersion: '8.2',
+					phpVersion: '8.3',
 					wpVersion: '6.8',
 				} )
 			)
@@ -1764,7 +1764,7 @@ it( 'reports a background Blueprint folder validation failure', async () => {
 	await act( async () =>
 		gate.resolve( { path: '/occupied', isEmpty: false, isWordPress: true, isNameTooLong: false } )
 	);
-	await waitFor( () => expect( connector.comparePaths ).toHaveBeenCalled() );
+	await waitFor( () => expect( connector.findSamePath ).toHaveBeenCalled() );
 	expect( connector.createSite ).not.toHaveBeenCalled();
 	await waitFor( () =>
 		expect( getVisibleToasts() ).toContainEqual(

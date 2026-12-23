@@ -11,10 +11,15 @@ function base64( bytes: Uint8Array ): string {
 }
 
 // An agent's avatar as a data: URL, so the UI shows it without loading remote images. Undefined
-// when the image can't be read.
-export async function readAgentIcon( url: string ): Promise< string | undefined > {
+// when the image can't be read. Only `trustedOrigin`, such as a local site's, may serve it without
+// HTTPS.
+export async function readAgentIcon(
+	url: string,
+	trustedOrigin?: string
+): Promise< string | undefined > {
 	try {
-		if ( new URL( url ).protocol !== 'https:' ) {
+		const { origin, protocol } = new URL( url );
+		if ( protocol !== 'https:' && origin !== trustedOrigin ) {
 			return undefined;
 		}
 		const response = await fetch( url, { signal: AbortSignal.timeout( 5000 ) } );

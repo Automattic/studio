@@ -9,10 +9,15 @@ import {
 } from '@studio/providers';
 import { z } from 'zod';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
+import { readExperimentalFeatures } from '@studio/common/lib/experimental-features';
+import {
+	EXPERIMENTAL_FEATURE_IDS,
+	type ExperimentalFeatureId,
+} from '@studio/common/lib/experimental-features-list';
 import { isSupportedLocale } from '@studio/common/lib/locale';
 import { updateConfigAndMuPluginSettings } from '@studio/common/lib/mu-plugin-settings';
+import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
-import { isReprintPullAvailable } from '@studio/common/lib/sync/reprint-pull';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
 import {
 	DEFAULT_COLOR_SCHEME,
@@ -97,9 +102,10 @@ export interface UserPreferences extends ColorTint {
 	hideFrontendAdminBar: boolean;
 	followUpBehavior: 'queue' | 'steer';
 	batchAnnotations: boolean;
-	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup. Absent while the
-	// Reprint pull isn't available.
-	reprintPull?: boolean;
+	// Multiplayer mode, an experimental feature. Read-only.
+	multiplayer: boolean;
+	// The experimental features offered in Settings, and whether each is on.
+	experimentalFeatures: Partial< Record< ExperimentalFeatureId, boolean > >;
 	// Studio Code acts without asking for confirmation, unless an action could do
 	// grave harm beyond a site. Off is Ask, the default.
 	agentAutoMode: boolean;
@@ -170,7 +176,9 @@ export const userPreferencesPatchSchema = z.object( {
 	hideFrontendAdminBar: z.boolean().nullish(),
 	followUpBehavior: z.enum( [ 'queue', 'steer' ] ).nullish(),
 	batchAnnotations: z.boolean().nullish(),
-	reprintPull: z.boolean().nullish(),
+	experimentalFeatureChange: z
+		.object( { id: z.enum( EXPERIMENTAL_FEATURE_IDS ), enabled: z.boolean() } )
+		.optional(),
 	agentAutoMode: z.boolean().nullish(),
 	checkpointsEnabled: z.boolean().nullish(),
 	accentColor: z
@@ -212,7 +220,6 @@ const STORED_KEYS = [
 	[ 'hideFrontendAdminBar', 'hideFrontendAdminBar' ],
 	[ 'followUpBehavior', 'followUpBehavior' ],
 	[ 'batchAnnotations', 'batchAnnotations' ],
-	[ 'reprintPull', 'reprintPull' ],
 	[ 'agentAutoMode', 'agentAutoMode' ],
 	[ 'checkpointsEnabled', 'checkpointsEnabled' ],
 	[ 'accentColor', 'accentColor' ],
@@ -312,7 +319,8 @@ export async function readUserPreferences( {
 			.catch( openChatOnSiteStart )
 			.parse( config.openChatOnSiteStart ),
 		batchAnnotations: z.boolean().catch( batchAnnotations ).parse( config.batchAnnotations ),
-		reprintPull: isReprintPullAvailable() ? config.reprintPull !== false : undefined,
+		multiplayer: isMultiplayerEnabled(),
+		experimentalFeatures: await readExperimentalFeatures(),
 		followUpBehavior: config.followUpBehavior === 'steer' ? 'steer' : 'queue',
 		agentAutoMode: config.agentAutoMode === true,
 		hideFrontendAdminBar: z
@@ -479,6 +487,10 @@ export async function writeUserPreferences(
 			if ( level ) efforts[ key ] = level;
 			else delete efforts[ key ];
 			stored.pinnedModelEfforts = efforts;
+		}
+		if ( patch.experimentalFeatureChange ) {
+			const { id, enabled } = patch.experimentalFeatureChange;
+			preferences.experimentalFeatures = { ...preferences.experimentalFeatures, [ id ]: enabled };
 		}
 		if ( patch.sidebarSiteNameChange ) {
 			stored.sidebarSiteNames = applySidebarSiteNameChange(

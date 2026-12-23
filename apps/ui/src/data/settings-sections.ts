@@ -1,5 +1,10 @@
 import { AGENT_APP_IDS, AGENT_APP_NAMES } from '@studio/common/lib/agent-apps';
 import {
+	EXPERIMENTAL_FEATURES,
+	EXPERIMENTAL_FEATURE_IDS,
+	type ExperimentalFeatureId,
+} from '@studio/common/lib/experimental-features-list';
+import {
 	CircleHelpIcon,
 	InstructionsIcon,
 	SettingsIcon,
@@ -116,6 +121,8 @@ export type Section = {
 	aliases?: string[];
 };
 
+export const experimentalSettingId = ( id: ExperimentalFeatureId ) => `experimental-${ id }`;
+
 const setting = (
 	palette: SettingPalette,
 	title: string,
@@ -143,7 +150,10 @@ export function getAgentAppDescription( id: AgentAppId ): string {
 	}
 }
 
-function getStudioSections( signedIn: boolean ): Section[] {
+function getStudioSections(
+	signedIn: boolean,
+	experimentalFeatures: readonly ExperimentalFeatureId[] = EXPERIMENTAL_FEATURE_IDS
+): Section[] {
 	const labels = getAppSettingLabels();
 	const previewSettings = [
 		{
@@ -333,6 +343,15 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					),
 					aliases: [ __( 'WordPress Studio CLI for terminal' ) ],
 				},
+				...experimentalFeatures.map( ( id ) => ( {
+					...setting(
+						'navigate',
+						EXPERIMENTAL_FEATURES[ id ].name(),
+						EXPERIMENTAL_FEATURES[ id ].description(),
+						experimentalSettingId( id )
+					),
+					aliases: [ __( 'Experimental' ) ],
+				} ) ),
 				setting(
 					'action',
 					__( 'Documentation' ),
@@ -779,6 +798,7 @@ const LOCAL_MACHINE_IDS = new Set( [
 	'chatgpt-provider',
 	'grok-provider',
 	...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => `${ id }-provider` ),
+	...EXPERIMENTAL_FEATURE_IDS.map( experimentalSettingId ),
 ] );
 
 const CHECKPOINT_IDS = new Set( [
@@ -798,6 +818,8 @@ export interface SectionCapabilities {
 	checkpoints?: boolean;
 	chatArchivePreference?: boolean;
 	followUpPreference?: boolean;
+	// The experimental features the host offers; the others are left out.
+	experimentalFeatures?: Partial< Record< ExperimentalFeatureId, boolean > >;
 }
 
 export function getSections(
@@ -811,9 +833,16 @@ export function getSections(
 		checkpoints = true,
 		chatArchivePreference = true,
 		followUpPreference = true,
+		experimentalFeatures = {},
 	}: SectionCapabilities = {}
 ): Section[] {
-	const sections = scope === 'studio' ? getStudioSections( signedIn ) : getSiteSections();
+	const sections =
+		scope === 'studio'
+			? getStudioSections(
+					signedIn,
+					EXPERIMENTAL_FEATURE_IDS.filter( ( id ) => id in experimentalFeatures )
+			  )
+			: getSiteSections();
 	if (
 		hasAiProviderChoice &&
 		localMachine &&

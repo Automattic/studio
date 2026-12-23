@@ -1,0 +1,189 @@
+import { getMentions, mentionPattern } from '@studio/agent/protocol/bot-mention';
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
+import { Button } from '@studio/ds';
+import { DEFAULT_PROVIDER_ID, getDefaultAiModel } from '@studio/providers';
+import { __ } from '@wordpress/i18n';
+import { clsx } from 'clsx';
+import { useState, type ReactNode } from 'react';
+import { toast } from '@/data/app-messages';
+import { useWorkspaceSites } from '@/data/queries/use-live-sites';
+import { useSitePeople } from '@/data/queries/use-site-members';
+import {
+	SendError,
+	useConversationAgents,
+	useSendToSiteConversation,
+	useSiteConversation,
+} from '@/data/queries/use-site-conversations';
+import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
+import conversationStyles from '@/features/chats/session-view/conversation/style.module.css';
+import { StartingActivity } from '@/features/chats/session-view/conversation/trace';
+import { SessionFrame } from '@/features/chats/session-view/session-frame';
+import { SessionHeader } from '@/features/chats/session-view/session-header';
+import sessionStyles from '@/features/chats/session-view/style.module.css';
+import { useAnchoredScroll } from '@/features/chats/session-view/use-anchored-scroll';
+import { Composer, hasComposerDraft, pendingComposerDraftSlot } from '@/features/composer';
+import { SiteMembersButton } from './members';
+import styles from './style.module.css';
+import type { SiteConversation } from '@/data/core';
+
+type Message = SiteConversation[ 'messages' ][ number ];
+
+// Consecutive messages from the same person or agent read as one group.
+function groupMessages( messages: Message[] ) {
+	const groups: Message[][] = [];
+	for ( const message of messages ) {
+		const first = groups.at( -1 )?.[ 0 ];
+		if (
+			first?.role === message.role &&
+			first.author === message.author &&
+			first.agent === message.agent
+		) {
+			groups.at( -1 )!.push( message );
+		} else {
+			groups.push( [ message ] );
+		}
+	}
+	return groups;
+}
+
+// A conversation a live site's agent keeps on the site, to read, follow and write in.
+export function SiteConversationView( {
+	siteId,
+	conversationId,
+	headerStart,
+}: {
+	siteId: string;
+	conversationId: string;
+	headerStart?: ReactNode;
+} ) {
+	const site = useWorkspaceSites()?.find( ( candidate ) => candidate.id === siteId );
+	const query = useSiteConversation( site, conversationId );
+	const { data, isError, isFetching, refetch } = query;
+	const { sending, send } = useSendToSiteConversation( site, query );
+	const agents = useConversationAgents( site );
+	const people = useSitePeople( site, conversationId, !! data );
+	const [ scrollNode, setScrollNode ] = useState< HTMLDivElement | null >( null );
+	const { prepareSend } = useAnchoredScroll( {
+		scrollNode,
+		sessionId: `${ siteId }/${ conversationId }`,
+		content: `${ data?.messages.length }/${ sending.map( ( { id } ) => id ).join() }`,
+		paused: false,
+	} );
+	const agentName = ( id: string | undefined ) =>
+		[ ...( agents ?? [] ), ...( site?.agents ?? [] ) ].find( ( agent ) => agent.id === id )?.name ||
+		id;
+	const draftKey = `site-conversation:${ siteId }/${ conversationId }`;
+	const onSend = async ( prompt: string ) => {
+		const id = crypto.randomUUID();
+		prepareSend( id );
+		const mentions = getMentions( prompt );
+		// The composer is free for the next message while the agents answer this one.
+		send( id, { text: prompt.replace( mentionPattern, '@$1' ), mentions } ).catch(
+			( error: unknown ) => {
+				const arrived = error instanceof SendError && error.arrived;
+				toast.error(
+					arrived ? __( 'No answer from the site' ) : __( 'Couldn’t send the message' ),
+					{ description: getErrorMessage( error ) }
+				);
+				if ( ! arrived && ! hasComposerDraft( draftKey ) ) {
+					pendingComposerDraftSlot.set( { draftKey, text: prompt } );
+				}
+			}
+		);
+	};
+	const error = isError ? (
+		<div className={ sessionStyles.loadError } role="alert">
+			<span>
+				{ data
+					? __( 'New messages could not load from the site.' )
+					: __( 'This conversation could not load from the site.' ) }
+			</span>
+			<Button loading={ isFetching } onClick={ () => void refetch() }>
+				{ __( 'Retry' ) }
+			</Button>
+		</div>
+	) : null;
+
+	return (
+		<SessionFrame
+			header={
+				<SessionHeader
+					start={ headerStart }
+					site={ site }
+					live
+					end={
+						data && site ? (
+							<SiteMembersButton site={ site } conversationId={ conversationId } />
+						) : null
+					}
+				/>
+			}
+			scrollRef={ setScrollNode }
+			composer={
+				data ? (
+					<div className={ clsx( sessionStyles.column, sessionStyles.composerColumn ) }>
+						<Composer
+							textOnly
+							ariaLabel={ __( 'Message this conversation' ) }
+							draftKey={ draftKey }
+							// The site picks the model, and which of its agents answer.
+							siteAgent={ { agentId: data.agentId } }
+							model={ getDefaultAiModel( DEFAULT_PROVIDER_ID ) }
+							bots={ agents }
+							people={ people }
+							environment="live"
+							busy={ false }
+							placeholder={ __( 'Message everyone, or @ someone' ) }
+							onSend={ onSend }
+							onInterrupt={ async () => undefined }
+						/>
+					</div>
+				) : undefined
+			}
+		>
+			{ data ? (
+				<div
+					data-chat-transcript
+					className={ clsx( sessionStyles.column, sessionStyles.conversationSpacing ) }
+				>
+					<div className={ conversationStyles.root }>
+						{ groupMessages( data.messages ).map( ( [ first, ...rest ] ) => (
+							<div
+								key={ first.id }
+								className={ conversationStyles.speakerGroup }
+								data-speaker={ first.role }
+							>
+								{ first.role === 'user' && first.author ? (
+									<span className={ styles.author }>{ first.author }</span>
+								) : null }
+								{ [ first, ...rest ].map( ( { id, role, text } ) =>
+									role === 'user' ? (
+										<UserTurn key={ id } entryId={ id } showActions text={ text } />
+									) : (
+										<AssistantText
+											key={ id }
+											entryId={ id }
+											text={ text }
+											messageText={ text }
+											copyText={ text }
+											agentName={ id === first.id ? agentName( first.agent ) : undefined }
+										/>
+									)
+								) }
+							</div>
+						) ) }
+						{ sending
+							.filter( ( message ) => ! message.arrived )
+							.map( ( { id, text } ) => (
+								<div key={ id } className={ conversationStyles.speakerGroup } data-speaker="user">
+									<UserTurn entryId={ id } showActions={ false } text={ text } />
+								</div>
+							) ) }
+						{ sending.length ? <StartingActivity label={ __( 'Working' ) } /> : null }
+					</div>
+				</div>
+			) : null }
+			{ error }
+		</SessionFrame>
+	);
+}

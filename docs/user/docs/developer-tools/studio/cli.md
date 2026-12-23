@@ -498,11 +498,11 @@ Before `studio import` or `studio pull` changes the site, it saves a **Before im
 # Export to a folder named after the site's folder, followed by -static
 studio export-static
 
-# Export to a folder, with links for the address where you'll host it
+# Export to a folder, for the address where you'll host it
 studio export-static /path/to/folder --base-url https://example.com
 ```
 
-Without `--base-url`, links are root-relative. If the folder isn’t empty, add `--overwrite` to replace its contents.
+Links in pages are root-relative, so the export works at any address. Feeds, the sitemap and social tags need full URLs: set the address for them with `--base-url`. If the folder isn’t empty, add `--overwrite` to replace its contents.
 
 ## Save and restore checkpoints
 

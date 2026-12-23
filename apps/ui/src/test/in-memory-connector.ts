@@ -248,7 +248,8 @@ export function createInMemoryConnector(
 	let agentInstructions = '';
 	let agentInstructionsEnabled = true;
 
-	const methods: Methods = {
+	// Studio Cloud's own: a test that needs them passes them in.
+	const methods: Omit< Methods, 'exportAccountData' | 'deleteAccountData' > = {
 		init: async () => {},
 		getAuthUser: async () => state.user,
 		authenticate: async () => {
@@ -337,6 +338,7 @@ export function createInMemoryConnector(
 		},
 		captureSitePreview: async () => null,
 		getSiteDesign: async () => null,
+		getSiteAgents: async () => [],
 		fixSiteDesignDrift: async () => null,
 		exportFullSite: async () => null,
 		exportDatabase: async () => null,
@@ -348,7 +350,7 @@ export function createInMemoryConnector(
 		generateProposedSiteName: async () => 'Blue Note',
 		generateNumberedSiteName: async ( name ) => name,
 		selectSiteFolder: async () => null,
-		comparePaths: async ( a, b ) => a === b,
+		findSamePath: async ( paths, path ) => paths.indexOf( path ),
 		getWordPressVersions: async () => [],
 		getWpVersion: async () => '6.9',
 		getFilePath: async ( file ) => `/files/${ file.name }`,
@@ -378,6 +380,12 @@ export function createInMemoryConnector(
 			localChanged: null,
 			previewChanged: null,
 		} ),
+		listSiteConversations: async () => [],
+		sendSiteConversationMessage: async () => undefined,
+		listConversationAgents: async () => [],
+		getSiteConversation: async () => {
+			throw new Error( 'Mock the conversation to open it in this test.' );
+		},
 		getSiteVisibility: async () => {
 			throw new Error( 'Visibility unavailable' );
 		},
@@ -489,6 +497,20 @@ export function createInMemoryConnector(
 		},
 		getActiveAgentRuns: async () => [ ...activeRuns.values() ],
 		setSessionModel: async () => {},
+		setSessionSiteAgent: async ( id, selection ) => {
+			const session = findSession( id );
+			session.entries = [
+				...session.entries,
+				{
+					type: 'custom',
+					id: `agent-${ nextId++ }`,
+					parentId: session.entries.at( -1 )?.id ?? null,
+					timestamp: new Date().toISOString(),
+					customType: 'studio.site_agent',
+					data: { ...selection, siteId: session.summary.ownerSiteId },
+				},
+			];
+		},
 		setSessionSiteAgentModel: async () => {},
 		setSessionProvider: async () => {},
 		setSessionThinking: async () => {},
@@ -517,9 +539,14 @@ export function createInMemoryConnector(
 			sidebarSiteNameChange,
 			pinnedModelChange,
 			pinnedEffortChange,
+			experimentalFeatureChange,
 			...partial
 		} ) => {
 			const preferences = { ...state.preferences, ...partial };
+			if ( experimentalFeatureChange ) {
+				const { id, enabled } = experimentalFeatureChange;
+				preferences.experimentalFeatures = { ...preferences.experimentalFeatures, [ id ]: enabled };
+			}
 			if (
 				preferences.sidebarSections &&
 				( 'sidebarSiteSort' in partial ||
@@ -725,6 +752,7 @@ export function createInMemoryConnector(
 		capabilities: {
 			nativeFolderPicker: true,
 			chatMentions: true,
+			selectionReplyShortcut: true,
 			studioLogs: true,
 			loopbackSignIn: true,
 			localMachine: true,

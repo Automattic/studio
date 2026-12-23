@@ -121,7 +121,7 @@ function makeSiteRecord( over: Record< string, unknown > = {} ): Record< string,
 		name: 'Test Site',
 		path: '/tmp/test-site',
 		port: 8901,
-		phpVersion: '8.2',
+		phpVersion: '8.3',
 		status: 'ready',
 		isWpAutoUpdating: true,
 		enableHttps: false,
@@ -1197,6 +1197,22 @@ describe( 'CLI: studio pull requires an existing site', () => {
 		expect( fs.existsSync( pullsRoot() ) ).toBe( false );
 		const { saveCheckpointBefore } = await import( 'cli/lib/checkpoints' );
 		expect( saveCheckpointBefore ).not.toHaveBeenCalled();
+	} );
+
+	it( 'finds the remote site when it is named with its provider', async () => {
+		const { runCommand } = await loadRunCommandWithFakeHome();
+		const site = mockWpComPullSource();
+		const sitePath = path.join( fakeHome, 'Studio', 'Existing-Site' );
+		seedConfigSites( fakeHome, [ makeSiteRecord( { name: 'Existing Site', path: sitePath } ) ] );
+		const logged = vi.spyOn( console, 'log' ).mockImplementation( () => undefined );
+
+		await runCommand( sitePath, `wpcom:${ site.id }`, false, undefined, undefined, {
+			dryRun: true,
+		} );
+
+		expect( logged.mock.calls.flat().join( '\n' ) ).toContain(
+			'Pull Example (https://example.com) into "Existing Site"'
+		);
 	} );
 
 	it( 'reports the Reprint source environment without inferring it from wpcomstaging.com', async () => {

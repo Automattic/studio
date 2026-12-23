@@ -176,7 +176,9 @@ function SitePreviewContent( {
 		sendCommand,
 		jump,
 	} );
-	const siteDesign = useSiteDesign( site );
+	const siteDesign = useSiteDesign( site, {
+		showing: activeSurfaceKey === 'design' && ! inactive && ! collapsed,
+	} );
 	const onDesignReady = useCallback(
 		( inspectorReady: boolean ) => patchSurface( 'design', { inspectorReady } ),
 		[ patchSurface ]

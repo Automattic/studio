@@ -6,7 +6,7 @@ import type { StepDefinition } from '@wp-playground/blueprints';
  * Joins a list of items with commas and "and" for the last item.
  * e.g. ["a", "b", "c"] → "a, b, and c"
  */
-function joinWithAnd( items: string[] ): string {
+export function joinWithAnd( items: string[] ): string {
 	if ( items.length === 0 ) {
 		return '';
 	}

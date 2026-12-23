@@ -98,7 +98,7 @@ For every way to use a Blueprint, see [Blueprints in WordPress Studio](https://w
 | --- | --- |
 | features → networking | Networking is always enabled and can’t be turned off, so users can always install plugins and themes. |
 | features → intl | WordPress Studio’s PHP always includes the Intl extension, so this setting has no effect. |
-| preferredVersions → php | WordPress Studio runs PHP 8.2 to 8.5. Any other version, or `latest`, uses WordPress Studio’s default PHP version (8.4). |
+| preferredVersions → php | WordPress Studio runs PHP 8.3 to 8.5. Any other version, or `latest`, uses WordPress Studio’s default PHP version (8.4). |
 
 ## Get help writing a Blueprint
 

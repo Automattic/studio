@@ -5,6 +5,7 @@ import {
 	type ConversationToolsOptions,
 	type StudioToolsOptions,
 } from '@studio/agent/core/tools';
+import { composeSectionsTool } from '@studio/agent/core/tools/compose-sections';
 import { bindTool } from '@studio/agent/core/tools/define-tool';
 import { domainChangeTool, domainLookupTool } from '@studio/agent/core/tools/domains';
 import { generateImagesTool } from '@studio/agent/core/tools/generate-images';
@@ -74,6 +75,7 @@ export function studioToolDefinitions(
 		runWpCliTool,
 		scaffoldThemeTool,
 		pickDesignTool,
+		composeSectionsTool,
 		validateBlocksTool,
 		takeScreenshotTool,
 		inspectDesignTool,

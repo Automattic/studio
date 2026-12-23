@@ -3,7 +3,7 @@ import { RecommendedPHPVersion } from '@studio/common/types/php-versions';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useState, type ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createFakeConnector, type FakeConnector } from '@/test/fake-connector';
+import { createFakeConnector, makeSite, type FakeConnector } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
 import { CreateSiteForm } from './index';
 
@@ -205,7 +205,7 @@ describe( 'CreateSiteForm suggestions', () => {
 			initialValues: {
 				name: 'First Blueprint',
 				path: '/sites/first-blueprint',
-				phpVersion: '8.2',
+				phpVersion: '8.3',
 				wpVersion: '6.7',
 				customDomain: 'first.local',
 				enableHttps: true,
@@ -766,6 +766,16 @@ describe( 'CreateSiteForm path', () => {
 		expect( submitButton() ).toBeDisabled();
 	} );
 
+	it( 'checks the folder against every site with a single call', async () => {
+		const sites = [ 'one', 'two', 'taken' ].map( ( name ) =>
+			makeSite( { id: name, name, path: `/sites/${ name }` } )
+		);
+		const { connector } = await renderForm( {}, createFakeConnector( { sites } ) );
+		fireEvent.change( siteName(), { target: { value: 'taken' } } );
+		await screen.findByText( /Another WordPress Studio site already uses this folder/ );
+		expect( connector.findSamePath ).toHaveBeenCalledOnce();
+	} );
+
 	it( 'says when no folder can be suggested for the name', async () => {
 		const connector = createFakeConnector();
 		connector.generateProposedSitePath.mockRejectedValue( new Error( 'offline' ) );
@@ -815,14 +825,14 @@ describe( 'CreateSiteForm fields', () => {
 		);
 		await user.click( siteName() );
 		expect( control ).toHaveAttribute( 'aria-expanded', 'true' );
-		await chooseOption( 'PHP version', '8.2' );
+		await chooseOption( 'PHP version', '8.3' );
 		fireEvent.click( control );
 		expect( control ).toHaveAttribute( 'aria-expanded', 'false' );
 		await waitFor( () =>
 			expect( screen.queryByRole( 'combobox', { name: 'PHP version' } ) ).not.toBeInTheDocument()
 		);
 		fireEvent.click( control );
-		expect( screen.getByRole( 'combobox', { name: 'PHP version' } ) ).toHaveTextContent( '8.2' );
+		expect( screen.getByRole( 'combobox', { name: 'PHP version' } ) ).toHaveTextContent( '8.3' );
 	} );
 
 	it( 'offers file access choices without a PHP runtime choice', async () => {

@@ -141,6 +141,7 @@ export function createIpcConnector(): Connector {
 		// Native desktop app: every affordance is available.
 		capabilities: {
 			chatMentions: true,
+			selectionReplyShortcut: true,
 			sidebarSiteReorder: true,
 			sidebarSiteInsert: true,
 			siteActivation: true,
@@ -292,8 +293,8 @@ export function createIpcConnector(): Connector {
 			return response ?? null;
 		},
 
-		async comparePaths( path1, path2 ) {
-			return ( await ipcApi.comparePaths( path1, path2 ) ) as boolean;
+		async findSamePath( paths, path ) {
+			return ( await ipcApi.findSamePath( paths, path ) ) as number;
 		},
 
 		getWordPressVersions: fetchWordPressVersions,
@@ -396,6 +397,9 @@ export function createIpcConnector(): Connector {
 		},
 		async getSiteDesign( siteId ) {
 			return ipcApi.getSiteDesign( siteId );
+		},
+		async getSiteAgents( siteId ) {
+			return ipcApi.getSiteAgents( siteId );
 		},
 		async fixSiteDesignDrift( siteId, fixes ) {
 			return ipcApi.fixSiteDesignDrift( siteId, fixes );
@@ -532,6 +536,20 @@ export function createIpcConnector(): Connector {
 
 		async activateRemoteSite( provider, id, step ) {
 			return unwrapIpcError( ipcApi.activateRemoteSite( provider, id, step ) );
+		},
+		async listSiteConversations( provider, id, agentId ) {
+			return ipcApi.listSiteConversations( provider, id, agentId );
+		},
+		async sendSiteConversationMessage( provider, id, agentId, conversationId, message ) {
+			return unwrapIpcError(
+				ipcApi.sendSiteConversationMessage( provider, id, agentId, conversationId, message )
+			);
+		},
+		async listConversationAgents( provider, id ) {
+			return ipcApi.listConversationAgents( provider, id );
+		},
+		async getSiteConversation( provider, id, agentId, conversationId ) {
+			return ipcApi.getSiteConversation( provider, id, agentId, conversationId );
 		},
 		async getSiteVisibility( provider, id ) {
 			return ipcApi.getSiteVisibility( provider, id );
@@ -701,6 +719,9 @@ export function createIpcConnector(): Connector {
 			await ipcApi.setAiSessionModel( sessionId, model );
 		},
 
+		async setSessionSiteAgent( sessionId, selection ) {
+			await ipcApi.setAiSessionSiteAgent( sessionId, selection );
+		},
 		async setSessionSiteAgentModel( sessionId, model ) {
 			await ipcApi.setAiSessionSiteAgentModel( sessionId, model );
 		},

@@ -6,7 +6,9 @@ export {
 	signOut,
 	startSignIn,
 } from './auth';
+export { exportAccountData, forgetBrowserData } from './account';
 export { connectLiveBackend, warnBeforeLastTabCloses } from './client';
+export { recordLiveTracksEvent, recordSignIn } from './tracks';
 export {
 	keepSiteInSidebar,
 	readAgentInstructions,
@@ -27,8 +29,14 @@ export type { WpCliAsset } from './ssh';
 export {
 	createSite,
 	PreviewCreationRefused,
+	getSiteConversation,
 	getSiteVisibility,
 	listSidebarSites,
+	listConversationAgents,
+	isSiteMemberAction,
+	runConversationMemberAction,
+	sendSiteConversationMessage,
+	listSiteConversations,
 	removeSite,
 	setSiteVisibility,
 	type LiveSite,

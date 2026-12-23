@@ -9,6 +9,12 @@ import {
 } from '@studio/providers';
 import { z } from 'zod';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
+import { isExperimentalFeatureEnabled } from '@studio/common/lib/experimental-features';
+import {
+	EXPERIMENTAL_FEATURE_IDS,
+	getFeaturesToTry,
+	type ExperimentalFeatureId,
+} from '@studio/common/lib/experimental-features-list';
 import { isSupportedLocale } from '@studio/common/lib/locale';
 import { updateConfigAndMuPluginSettings } from '@studio/common/lib/mu-plugin-settings';
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
@@ -101,8 +107,10 @@ export interface UserPreferences extends ColorTint {
 	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup. Absent while the
 	// Reprint pull isn't available.
 	reprintPull?: boolean;
-	// Multiplayer mode (`STUDIO_MULTIPLAYER`). Read-only.
+	// Multiplayer mode, an experimental feature. Read-only.
 	multiplayer: boolean;
+	// The experimental features offered in Settings, and whether each is on.
+	experimentalFeatures: Partial< Record< ExperimentalFeatureId, boolean > >;
 	// Studio Code acts without asking for confirmation, unless an action could do
 	// grave harm beyond a site. Off is Ask, the default.
 	agentAutoMode: boolean;
@@ -174,6 +182,9 @@ export const userPreferencesPatchSchema = z.object( {
 	followUpBehavior: z.enum( [ 'queue', 'steer' ] ).nullish(),
 	batchAnnotations: z.boolean().nullish(),
 	reprintPull: z.boolean().nullish(),
+	experimentalFeatureChange: z
+		.object( { id: z.enum( EXPERIMENTAL_FEATURE_IDS ), enabled: z.boolean() } )
+		.optional(),
 	agentAutoMode: z.boolean().nullish(),
 	checkpointsEnabled: z.boolean().nullish(),
 	accentColor: z
@@ -317,6 +328,9 @@ export async function readUserPreferences( {
 		batchAnnotations: z.boolean().catch( batchAnnotations ).parse( config.batchAnnotations ),
 		reprintPull: isReprintPullAvailable() ? config.reprintPull !== false : undefined,
 		multiplayer: isMultiplayerEnabled(),
+		experimentalFeatures: Object.fromEntries(
+			getFeaturesToTry().map( ( id ) => [ id, isExperimentalFeatureEnabled( id ) ] )
+		),
 		followUpBehavior: config.followUpBehavior === 'steer' ? 'steer' : 'queue',
 		agentAutoMode: config.agentAutoMode === true,
 		hideFrontendAdminBar: z
@@ -483,6 +497,10 @@ export async function writeUserPreferences(
 			if ( level ) efforts[ key ] = level;
 			else delete efforts[ key ];
 			stored.pinnedModelEfforts = efforts;
+		}
+		if ( patch.experimentalFeatureChange ) {
+			const { id, enabled } = patch.experimentalFeatureChange;
+			preferences.experimentalFeatures = { ...preferences.experimentalFeatures, [ id ]: enabled };
 		}
 		if ( patch.sidebarSiteNameChange ) {
 			stored.sidebarSiteNames = applySidebarSiteNameChange(

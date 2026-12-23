@@ -77,6 +77,8 @@ const preferencesSchema = z.looseObject( {
 	globalInstructionsEnabled: optional( z.boolean() ),
 	// False when the user switched WordPress.com pulls back to a Jetpack Backup.
 	reprintPull: optional( z.boolean() ),
+	// The experimental features the user turned on or off, by id (`../experimental-features.ts`).
+	experimentalFeatures: optional( z.record( z.string(), z.boolean() ) ),
 	onboardingCompleted: optional( z.boolean() ),
 	// The person has seen that usage statistics are linked to their WordPress.com account, at
 	// onboarding or in the one-time notice. Until then, logged-in events stay anonymous.

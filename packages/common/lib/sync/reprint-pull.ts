@@ -1,13 +1,14 @@
 import { parseRemoteSite } from '@studio/providers';
 import { readConfigSync } from '@studio/common/lib/config/store';
+import { isExperimentalFeatureEnabled } from '@studio/common/lib/experimental-features';
 
 /**
- * Whether the Reprint pull can be used at all. It is opt-in again while known issues are fixed: set
- * `STUDIO_ENABLE_PULL_REPRINT` in the environment of the CLI or of the Studio app, whose CLI
- * processes inherit it. Settings ▸ Pull with Reprint shows only when it is set.
+ * Whether the Reprint pull can be used at all. It is an experimental feature
+ * (`experimental-features-list.ts`) while known issues are fixed. Settings ▸ Pull with Reprint
+ * shows only when it is on.
  */
 export function isReprintPullAvailable(): boolean {
-	return Boolean( process.env.STUDIO_ENABLE_PULL_REPRINT );
+	return isExperimentalFeatureEnabled( 'reprintPull' );
 }
 
 /**

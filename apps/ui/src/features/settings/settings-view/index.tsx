@@ -41,6 +41,7 @@ import { SettingsHelpLink } from '../settings-help-link';
 import { AccountDataSection } from './account-data-section';
 import { AccountSection } from './account-section';
 import { ColorTintSettings } from './color-tint-settings';
+import { ExperimentalSection } from './experimental-section';
 import { InstructionsEditor } from './instructions-editor';
 import { UNSET, toPreferencesFormData, toPreferencesPatch } from './preferences';
 import {
@@ -429,6 +430,7 @@ function PreferencesPanel( {
 				</SettingsRow>
 			</SettingsGroup>
 			<StudioCliSection />
+			{ connector.capabilities.localMachine && <ExperimentalSection /> }
 			<WapuuScore />
 			<SettingsGroup title={ __( 'Help' ) }>
 				<SettingsRow title={ __( 'Documentation' ) } showCopyLink={ false }>

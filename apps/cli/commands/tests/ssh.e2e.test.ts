@@ -140,9 +140,10 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 	} );
 
 	it( 'keeps Jetpack active on a server that has it', TEST, async () => {
-		onServer(
-			'mkdir -p /var/www/html/wp-content/plugins/jetpack && echo "<?php // Plugin Name: Jetpack" > /var/www/html/wp-content/plugins/jetpack/jetpack.php'
-		);
+		// Plain words, since the gateway server drops quotes.
+		const plugins = '/var/www/html/wp-content/plugins';
+		onServer( `cp -r ${ plugins }/prod-only ${ plugins }/jetpack` );
+		onServer( `mv ${ plugins }/jetpack/prod-only.php ${ plugins }/jetpack/jetpack.php` );
 		onServer( 'acme-wp plugin activate jetpack' );
 		// Not on this computer, so the pushed database doesn't list it.
 		expect( await sync( 'push', 'sqls' ) ).toMatchObject( { code: 0 } );
@@ -152,7 +153,7 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		expect( onServer( 'acme-wp plugin list --status=active --field=name' ) ).not.toContain(
 			'jetpack'
 		);
-		onServer( 'rm -r /var/www/html/wp-content/plugins/jetpack' );
+		onServer( `rm -r ${ plugins }/jetpack` );
 	} );
 
 	it( 'gives links the server’s URL, though the local database holds another', TEST, async () => {

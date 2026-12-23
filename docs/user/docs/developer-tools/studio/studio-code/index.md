@@ -351,7 +351,7 @@ studio code --help                         # Show every option
 
 ### Check your usage
 
-- **Desktop:** open **Settings → Usage**, or choose **Usage** from the account menu at the bottom of the sidebar. **Free allowance** and **Purchased credits** each show the credits remaining. For a quick look, hover over the model button in the composer.
+- **Desktop:** open **Settings → Usage**, or choose **Usage** from the account menu at the bottom of the sidebar. **Free allowance** and **Purchased credits** each show the credits remaining. A WordPress.com account whose email isn’t verified has no free allowance yet, and Usage asks you to verify the email. For a quick look, hover over the model button in the composer.
 - **Terminal:** the stats line at the end of each turn, and the `/credits` command.
 
 In WordPress Studio, a notice above the composer appears when 10% or less of your last available WordPress.com credit balance remains. You can keep chatting, dismiss the notice, or add credits.

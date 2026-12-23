@@ -25,7 +25,7 @@ import { EllipsisVerticalIcon } from '@studio/ds/icons';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { useAgenticFeatures } from '@/data/queries/use-agentic-features';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
@@ -278,6 +278,15 @@ function AiCreditsRows( {
 			</Field>
 		);
 	}
+	if ( quota?.emailVerified === false ) {
+		return (
+			<MeterRow label={ __( 'Verify your WordPress.com email to receive your free AI credits.' ) }>
+				<div>
+					<Button onClick={ () => void refetch() }>{ __( 'Refresh' ) }</Button>
+				</div>
+			</MeterRow>
+		);
+	}
 	if ( quota && quota.costCap > 0 ) {
 		const fraction = 1 - clampQuotaFraction( quota.costUsage, quota.costCap );
 		return (
@@ -425,8 +434,17 @@ export function UsagePanel() {
 	// The balance may have changed outside the app (e.g. a credits purchase on
 	// WordPress.com), so opening the panel always fetches a fresh figure.
 	const query = useStudioAssistantQuota( { enabled: ! unavailable, refetchOnMount: 'always' } );
-	const { data: quota, isLoading, isError } = query;
+	const { data: quota, isLoading, isError, refetch } = query;
 	const accessState = quota ? getStudioCodeAiAccessState( quota ) : 'available';
+	const emailUnverified = quota?.emailVerified === false;
+	useEffect( () => {
+		if ( ! emailUnverified ) {
+			return;
+		}
+		const recheck = () => void refetch();
+		window.addEventListener( 'focus', recheck );
+		return () => window.removeEventListener( 'focus', recheck );
+	}, [ emailUnverified, refetch ] );
 	// The server includes the per-pool balances only when AI credits are
 	// enabled for the account (STU-2235); their absence — not a 0 — means the
 	// pre-credits design should render.
@@ -434,12 +452,14 @@ export function UsagePanel() {
 		! isLoading &&
 		! isError &&
 		accessState === 'available' &&
+		! emailUnverified &&
 		!! quota &&
 		( quota.allowanceRemaining !== undefined || quota.purchasedRemaining !== undefined );
 	const creditStatus = quota && getAiCreditStatus( quota );
 	const canAddCredits =
 		quota &&
 		accessState === 'available' &&
+		! emailUnverified &&
 		( ( showsCreditBalances && quota.hasPaymentMethod ) || creditStatus?.state === 'empty' );
 
 	const awaitingEligibility = ! unavailable && isLoading;

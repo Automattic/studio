@@ -227,7 +227,7 @@ import {
 	readSiteEmail,
 } from '@studio/common/sites/site-email';
 import { readSiteAgents } from '@studio/common/sites/site-agents';
-import { readActiveThemeSlug, readGlobalStyles } from '@studio/common/sites/site-identity';
+import { siteStyles } from '@studio/common/sites/site-identity';
 import { sshAgentHost } from '@studio/common/lib/ssh-agent-host';
 import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
 import { readSiteSource } from '@studio/common/sites/site-source';
@@ -1270,13 +1270,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );
 				return;
 			}
-			res.json(
-				await readSiteDesign(
-					site.path,
-					() => readActiveThemeSlug( execute, site ),
-					() => readGlobalStyles( execute, site )
-				)
-			);
+			res.json( await readSiteDesign( site.path, siteStyles( execute, site ) ) );
 		} )
 	);
 
@@ -1293,9 +1287,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 400 ).json( { error: 'Invalid design fixes' } );
 				return;
 			}
-			res.json(
-				await fixSiteDesign( site.path, () => readActiveThemeSlug( execute, site ), fixes.data )
-			);
+			res.json( await fixSiteDesign( site.path, siteStyles( execute, site ), fixes.data ) );
 		} )
 	);
 

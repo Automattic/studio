@@ -13,6 +13,7 @@ import {
 	keepSiteInSidebar,
 	listSidebarSites,
 	listConversationAgents,
+	sendSiteConversationMessage,
 	listSiteConversations,
 	onSignInChanged,
 	readAgentInstructions,
@@ -299,6 +300,13 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		activateRemoteSite: local( 'activateRemoteSite' ),
 		listSiteConversations: async ( _provider, id, agentId ) =>
 			listSiteConversations( { token: token(), blogId: Number( id ) }, agentId ),
+		sendSiteConversationMessage: async ( _provider, id, agentId, conversationId, message ) =>
+			sendSiteConversationMessage(
+				{ token: token(), blogId: Number( id ) },
+				agentId,
+				conversationId,
+				message
+			),
 		listConversationAgents: async ( _provider, id ) =>
 			listConversationAgents( { token: token(), blogId: Number( id ) } ),
 		getSiteConversation: async ( _provider, id, agentId, conversationId ) =>

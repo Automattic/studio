@@ -1,17 +1,20 @@
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { useSessions } from '@/data/queries/use-sessions';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { createStoredMap } from '@/lib/stored-map';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
-import type { SiteConversationSummary, SiteDetails } from '@/data/core';
+import type { SiteConversation, SiteConversationSummary, SiteDetails } from '@/data/core';
+import type { SiteConversationMessage } from '@studio/providers';
 
 const LIST_LIMIT = 20;
 const LIST_REFRESH_MS = 30_000;
 // A site that can't be read is asked less often: over SSH, each try can sign in again.
 const LIST_REFRESH_AFTER_ERROR_MS = 5 * 60_000;
 const CONVERSATION_REFRESH_MS = 5_000;
+const SENDING_REFRESH_MS = 2_000;
 
 // When the latest message seen in each conversation was written.
 const seen = createStoredMap< string >( 'studio-ui-site-conversation-seen:' );
@@ -109,7 +112,13 @@ export function useSiteConversation( site: SiteDetails | undefined, conversation
 			let lastError: unknown;
 			for ( const agentId of agentIds ) {
 				try {
-					return await connector.getSiteConversation( provider, id, agentId, conversationId );
+					const conversation = await connector.getSiteConversation(
+						provider,
+						id,
+						agentId,
+						conversationId
+					);
+					return { ...conversation, agentId };
 				} catch ( error ) {
 					lastError = error;
 				}
@@ -134,3 +143,78 @@ export function useSiteConversation( site: SiteDetails | undefined, conversation
 	}, [ siteId, conversationId, data ] );
 	return query;
 }
+
+export interface SendingMessage {
+	id: string;
+	text: string;
+	// Whether the conversation has it, so only the answers are still to come.
+	arrived: boolean;
+}
+
+// Sends messages to an open conversation, and tracks the ones the site hasn't finished answering.
+export function useSendToSiteConversation(
+	site: SiteDetails | undefined,
+	{ data, refetch }: ReturnType< typeof useSiteConversation >
+) {
+	const connector = useConnector();
+	const remote = site?.liveRemote;
+	const [ sending, setSending ] = useState< { id: string; text: string; known: Set< string > }[] >(
+		[]
+	);
+	const isSending = sending.length > 0;
+	useEffect( () => {
+		if ( ! isSending ) return;
+		const timer = setInterval( () => void refetch(), SENDING_REFRESH_MS );
+		return () => clearInterval( timer );
+	}, [ isSending, refetch ] );
+
+	return {
+		sending: sending.map(
+			( { id, text, known } ): SendingMessage => ( {
+				id,
+				text,
+				arrived: hasMessage( data, text, known ),
+			} )
+		),
+		// Rejects with whether the conversation has the message anyway.
+		async send( id: string, message: SiteConversationMessage ) {
+			if ( ! remote || ! data ) return;
+			const known = new Set( data.messages.map( ( { id } ) => id ) );
+			setSending( ( current ) => [ ...current, { id, text: message.text, known } ] );
+			try {
+				await connector.sendSiteConversationMessage(
+					remote.provider,
+					remote.site.id,
+					data.agentId,
+					data.id,
+					message
+				);
+				await refetch();
+			} catch ( cause ) {
+				const { data: latest } = await refetch();
+				throw new SendError( cause, hasMessage( latest, message.text, known ) );
+			} finally {
+				setSending( ( current ) => current.filter( ( item ) => item.id !== id ) );
+			}
+		},
+	};
+}
+
+export class SendError extends Error {
+	constructor(
+		cause: unknown,
+		readonly arrived: boolean
+	) {
+		super( getErrorMessage( cause ) );
+	}
+}
+
+const hasMessage = (
+	conversation: SiteConversation | undefined,
+	text: string,
+	known: Set< string >
+) =>
+	!! conversation?.messages.some(
+		( message ) =>
+			message.role === 'user' && ! known.has( message.id ) && message.text.trim() === text.trim()
+	);

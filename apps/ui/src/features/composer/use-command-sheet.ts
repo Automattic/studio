@@ -25,6 +25,7 @@ export function useCommandSheet( {
 	sessionId,
 	value,
 	bots,
+	onlyBots,
 	commands,
 	userSkills: ownSkills = [],
 	isDisabled,
@@ -34,6 +35,8 @@ export function useCommandSheet( {
 	value: string;
 	// The site's bots, which a message can mention.
 	bots?: SiteAgent[];
+	// Offers nothing but those bots.
+	onlyBots?: boolean;
 	commands: ComposerCommand[];
 	// The user's own skills, for the site and for all sites. They show ahead of Studio's.
 	userSkills?: SkillSlashCommand[];
@@ -51,19 +54,21 @@ export function useCommandSheet( {
 		( skill ) =>
 			! [ ...commands, ...getAiSkillCommands() ].some( ( command ) => command.name === skill.name )
 	);
-	const skills = [
-		...userSkills,
-		...getAiSkillCommands().filter(
-			( skill ) => ! commands.some( ( command ) => command.name === skill.name )
-		),
-	];
+	const skills = onlyBots
+		? []
+		: [
+				...userSkills,
+				...getAiSkillCommands().filter(
+					( skill ) => ! commands.some( ( command ) => command.name === skill.name )
+				),
+		  ];
 	const searchText = addSearch ? `/${ addSearch.fragment }` : value;
 	const availableCommands = commands.filter( ( command ) => ! isDisabled( command.name ) );
 	const suggestions = getSlashCommandMatches( searchText, null, availableCommands, skills );
 	const { data: sessions } = useSessions();
 	const { capabilities } = useConnector();
 	const mention =
-		capabilities.chatMentions && siteId && ! addSearch
+		( onlyBots || ( capabilities.chatMentions && siteId ) ) && ! addSearch
 			? getChatFragment( value, skills )
 			: undefined;
 	const query = mention?.slice( 1 ).toLocaleLowerCase() ?? '';
@@ -75,29 +80,30 @@ export function useCommandSheet( {
 				minute: '2-digit',
 		  } )
 		: undefined;
-	const chats = mention
-		? ( sessions ?? [] ).flatMap( ( chat ) => {
-				if (
-					chat.ownerSiteId !== siteId ||
-					chat.id === sessionId ||
-					chat.archived ||
-					! ( chat.title || chat.firstPrompt )
-				)
-					return [];
-				const label = getSessionTitle( chat ).replace( /\s+/g, ' ' ).trim();
-				if ( ! label.toLocaleLowerCase().includes( query ) ) return [];
-				const title = label.replace( /\]/g, '］' ).slice( 0, 100 );
-				return [
-					{
-						value: 'chat:' + chat.id,
-						label,
-						description: date?.format( new Date( chat.updatedAt ) ),
-						icon: MessageSquareTextIcon,
-						token: '@[' + title + '](chat:' + chat.id + ')',
-					},
-				];
-		  } )
-		: [];
+	const chats =
+		mention && ! onlyBots
+			? ( sessions ?? [] ).flatMap( ( chat ) => {
+					if (
+						chat.ownerSiteId !== siteId ||
+						chat.id === sessionId ||
+						chat.archived ||
+						! ( chat.title || chat.firstPrompt )
+					)
+						return [];
+					const label = getSessionTitle( chat ).replace( /\s+/g, ' ' ).trim();
+					if ( ! label.toLocaleLowerCase().includes( query ) ) return [];
+					const title = label.replace( /\]/g, '］' ).slice( 0, 100 );
+					return [
+						{
+							value: 'chat:' + chat.id,
+							label,
+							description: date?.format( new Date( chat.updatedAt ) ),
+							icon: MessageSquareTextIcon,
+							token: '@[' + title + '](chat:' + chat.id + ')',
+						},
+					];
+			  } )
+			: [];
 	const mentionedBots = mention?.startsWith( '@' )
 		? ( bots ?? [] ).flatMap( ( { id, name, icon } ) => {
 				const label = name.replace( /\s+/g, ' ' ).trim() || id;

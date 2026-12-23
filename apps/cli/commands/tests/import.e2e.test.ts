@@ -216,11 +216,17 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio import', () => {
 			const backup = path.join( env.root, 'subdirectory.sql' );
 			const home = 'https://origin.test';
 			const external = '<a href="https://origin.test.example/about/">External</a>';
+			const escape = ( value: string ) => value.replace( /\//g, '\\/' );
 			const links = ( base: string, core: string ) =>
 				[
 					`<a href="${ base }/about/">About</a>`,
 					`<a href="${ base }/welcome/">Welcome</a>`,
 					`<img src="${ core }/wp-content/picture.png" alt="">`,
+					// Escaped and encoded URLs, as stored in block JSON and query strings.
+					`{"url":"${ escape( core ) }/wp-content/block.png"}`,
+					`<a href="/go?to=${ encodeURIComponent( core ) }%2Fwp-content%2Fa.png">Encoded</a>`,
+					// Bare URLs next to punctuation.
+					`url(${ base }) "${ base }" ${ base },`,
 					external,
 				].join( ' ' );
 			await wpLines(
@@ -233,7 +239,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio import', () => {
 				`--post_content=${ links( home, `${ home }/w` ) }`
 			);
 			await wpLines( env, source, 'option', 'update', 'home', home );
-			await wpLines( env, source, 'option', 'update', 'siteurl', `${ home }/w` );
+			await wpLines( env, source, 'option', 'update', 'siteurl', `http://origin.test/w` );
 
 			const exported = await runCli( [ 'export', backup, '--mode', 'db', '--path', source ], env );
 			expect( exported.code, exported.stderr ).toBe( 0 );

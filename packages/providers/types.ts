@@ -685,11 +685,12 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 	// descriptor's `connect` form, once the provider reached it.
 	resolve?( config: Config | undefined, from: ResolveFrom ): Promise< Site >;
 	// What the provider's connect form (`@studio/providers/ui`) asks of the computer, by name, such
-	// as the hosts of the user's SSH config.
+	// as the hosts of the user's SSH config. An action about a site the user keeps gets that site.
 	action?(
 		config: Config | undefined,
 		name: string,
-		input: Record< string, string >
+		input: Record< string, string >,
+		site?: Site
 	): Promise< unknown >;
 	// A new site to push to, for a provider that can create one.
 	create?( config: Config | undefined, site: NewSite ): Promise< Site >;
@@ -859,3 +860,34 @@ export interface ProviderServices< Config = unknown, Site extends RemoteSite = R
 	sites?: SitesServices< Config, Site >;
 	account?: AccountServices< Config >;
 }
+
+// An invite to a channel on a site and the bots named with it, as the site's Agents API returns it.
+export interface SiteInvite {
+	id: number;
+	channel_id: number;
+	agents: string[];
+	role: string;
+	// The only address that can accept. Empty for a link anyone can use.
+	email: string;
+	expires_gmt: string;
+}
+
+export interface SiteInviteChannel {
+	id: number;
+	name: string;
+}
+
+// The channels the user can invite people to, the bots to name, and the invites still open.
+export interface SiteInvites {
+	agents: Pick< SiteAgent, 'id' | 'name' >[];
+	channels: SiteInviteChannel[];
+	invites: SiteInvite[];
+}
+
+export interface CreatedSiteInvite {
+	invite: SiteInvite;
+	url: string;
+	email_sent: boolean;
+}
+
+export type SiteInviteAction = 'invites' | 'createChannel' | 'createInvite' | 'cancelInvite';

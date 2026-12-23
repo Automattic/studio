@@ -217,6 +217,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 					</SidebarMenuRow>
 				}
 			/>
+			{ actions.inviteDialog }
 			{ actions.renameDialog }
 			{ actions.removeDialog }
 			{ showChats && (

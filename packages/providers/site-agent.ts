@@ -41,17 +41,20 @@ export async function describeSiteAgents(
 	);
 }
 
-const CREATE_PASSWORD = `if ( ! function_exists( 'wp_create_agent_application_password' ) ) {
-	echo json_encode( array( 'error' => 'outdated_agents_api' ) );
-	return;
-}
-$wp_user = getenv( 'STUDIO_WP_USER' );
+// Finds the WordPress user named in STUDIO_WP_USER, or the only administrator, as `$user`.
+export const SITE_USER_PHP = `$wp_user = getenv( 'STUDIO_WP_USER' );
 if ( '' !== $wp_user ) {
 	$user = get_user_by( 'login', $wp_user ) ?: get_user_by( 'email', $wp_user );
 } else {
 	$admins = get_users( array( 'role' => 'administrator', 'number' => 2 ) );
 	$user = 1 === count( $admins ) ? $admins[0] : false;
+}`;
+
+const CREATE_PASSWORD = `if ( ! function_exists( 'wp_create_agent_application_password' ) ) {
+	echo json_encode( array( 'error' => 'outdated_agents_api' ) );
+	return;
 }
+${ SITE_USER_PHP }
 if ( ! $user ) {
 	echo json_encode( array( 'error' => 'wordpress_user' ) );
 	return;

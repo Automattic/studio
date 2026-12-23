@@ -13,4 +13,25 @@ describe( 'JetpackValidator', () => {
 
 		expect( wpContentFiles ).toEqual( [ path.join( '/extracted', plugin ) ] );
 	} );
+
+	it( 'does not collect a root-level .sql file as a database dump', () => {
+		const { sqlFiles, wpContentFiles } = new JetpackValidator().parseBackupContents(
+			[ 'db.sql', 'wp-content/plugins/hello.php' ],
+			'/extracted'
+		);
+
+		expect( sqlFiles ).toEqual( [] );
+		expect( wpContentFiles ).toEqual( [
+			path.join( '/extracted', 'wp-content/plugins/hello.php' ),
+		] );
+	} );
+
+	it( 'collects .sql files from sql/', () => {
+		const { sqlFiles } = new JetpackValidator().parseBackupContents(
+			[ 'sql/db.sql', 'wp-content/plugins/hello.php' ],
+			'/extracted'
+		);
+
+		expect( sqlFiles ).toEqual( [ path.join( '/extracted', 'sql/db.sql' ) ] );
+	} );
 } );

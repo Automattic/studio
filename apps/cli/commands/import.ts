@@ -124,6 +124,9 @@ function forwardImportEvents(
 	emitter.on( ImporterEvents.IMPORT_COMPLETE, ( importerType ) => {
 		send( [ ImporterEvents.IMPORT_COMPLETE, importerType ] );
 	} );
+	emitter.on( ImporterEvents.IMPORT_WARNING, ( warningMessage ) => {
+		send( [ ImporterEvents.IMPORT_WARNING, warningMessage ] );
+	} );
 	emitter.on( ImporterEvents.IMPORT_ERROR, ( error ) => {
 		send( [ ImporterEvents.IMPORT_ERROR, error ] );
 	} );
@@ -261,6 +264,10 @@ export function handleImportEvents(
 
 	emitter.on( ImporterEvents.IMPORT_COMPLETE, () => {
 		logger.reportSuccess( __( 'Site imported successfully' ) );
+	} );
+
+	emitter.on( ImporterEvents.IMPORT_WARNING, ( warningMessage ) => {
+		logger.reportWarning( warningMessage );
 	} );
 
 	// No IMPORT_ERROR handler: every emitter rethrows the original error right after emitting, and

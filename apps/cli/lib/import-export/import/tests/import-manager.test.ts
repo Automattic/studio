@@ -1,10 +1,13 @@
-import { ImportEvents } from '@studio/common/lib/import-export-events';
+import { ImportEvents, ImporterEvents } from '@studio/common/lib/import-export-events';
 import { describe, it, expect, vi } from 'vitest';
 import { LoggerError } from 'cli/logger';
 import { ImportExportEventEmitter } from '../../events';
 import { BackupHandlerFactory } from '../handlers/backup-handler-factory';
 import { DEFAULT_IMPORTER_OPTIONS, getImporter } from '../import-manager';
+import { JetpackValidator } from '../validators/jetpack-validator';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
+import type { BackupContents } from '../types';
+import type { ImporterResult } from '../importers/importer';
 
 vi.mock( '../handlers/backup-handler-factory', () => ( {
 	BackupHandlerFactory: { create: vi.fn() },
@@ -99,5 +102,62 @@ describe( 'BackupImporter', () => {
 
 		await expect( importer.import( site ) ).rejects.toThrow( 'extraction reached' );
 		expect( handler.extractFiles ).toHaveBeenCalledOnce();
+	} );
+
+	class SuccessfulBackupHandler extends ImportExportEventEmitter {
+		constructor( private files: string[] ) {
+			super();
+		}
+		listFiles = vi.fn( async () => this.files );
+		extractFiles = vi.fn( async () => undefined );
+	}
+
+	class RecordingJetpackImporter extends ImportExportEventEmitter {
+		constructor( private backup: BackupContents ) {
+			super();
+		}
+		async import(): Promise< ImporterResult > {
+			this.emit( ImporterEvents.IMPORT_START, 'jetpack' );
+			this.emit( ImporterEvents.IMPORT_COMPLETE, 'jetpack' );
+			return {
+				extractionDirectory: this.backup.extractionDirectory,
+				sqlFiles: this.backup.sqlFiles,
+				wpContentFiles: this.backup.wpContentFiles,
+				wpContentDirectory: this.backup.wpContentDirectory,
+				wpConfig: this.backup.wpConfig,
+			};
+		}
+	}
+
+	function importerForFiles( files: string[] ) {
+		const handler = new SuccessfulBackupHandler( files );
+		vi.mocked( BackupHandlerFactory.create ).mockReturnValue( handler as never );
+		return getImporter( { path: '/tmp/backup.zip', type: 'application/zip' }, [
+			{ validator: new JetpackValidator(), importer: RecordingJetpackImporter },
+		] );
+	}
+
+	it( 'warns when a Jetpack archive has a root-level .sql file that will not be imported', async () => {
+		const importer = importerForFiles( [ 'db.sql', 'wp-content/plugins/hello.php' ] );
+		const warning = vi.fn();
+		importer.on( ImporterEvents.IMPORT_WARNING, warning );
+
+		const result = await importer.import( site );
+
+		expect( result.sqlFiles ).toEqual( [] );
+		expect( warning ).toHaveBeenCalledWith(
+			'Files imported. Database skipped: move db.sql into sql/'
+		);
+	} );
+
+	it( 'does not warn when the database dump is inside sql/', async () => {
+		const importer = importerForFiles( [ 'sql/db.sql', 'wp-content/plugins/hello.php' ] );
+		const warning = vi.fn();
+		importer.on( ImporterEvents.IMPORT_WARNING, warning );
+
+		const result = await importer.import( site );
+
+		expect( result.sqlFiles ).toHaveLength( 1 );
+		expect( warning ).not.toHaveBeenCalled();
 	} );
 } );

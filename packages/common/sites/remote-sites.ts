@@ -215,7 +215,8 @@ export async function resolveRemoteSite(
 	return resolve( await config( provider ), from );
 }
 
-// Runs an action the provider's connect form asks for, such as listing the user's SSH hosts.
+// Runs an action the provider's connect form asks for, such as listing the user's SSH hosts, or one
+// about the saved site whose id is in `site`.
 export async function runSitesAction(
 	provider: SitesProvider,
 	action: string,
@@ -225,7 +226,16 @@ export async function runSitesAction(
 	if ( ! run ) {
 		throw new Error( `${ getProvider( provider.id ).label } has no actions.` );
 	}
-	return run( await config( provider ), action, input );
+	const { site: id, ...values } = input;
+	if ( id === undefined ) {
+		return run( await config( provider ), action, input );
+	}
+	const saved = await getSavedRemoteSites( provider.id as SitesProviderId );
+	const site = saved.find( ( candidate ) => String( candidate.id ) === id );
+	if ( ! site ) {
+		throw new Error( `Studio has no ${ getProvider( provider.id ).label } site ${ id }.` );
+	}
+	return run( await config( provider ), action, values, site );
 }
 
 // What a selective pull needs: the latest backup, and the files in it.

@@ -82,6 +82,17 @@ describe( 'blocksFromHtml', () => {
 		} );
 	} );
 
+	it( 'publishes nothing that runs', () => {
+		const icons: string[] = [];
+		const blocks = blocksFromHtml(
+			`<div><script>steal()</script ><p>Words <script>steal()</script><a href="/a" onclick="steal()">a</a>
+			<a href=" java&#10;script:steal()">b</a></p><svg onload="steal()"><script>steal()</script><path d="M0 0"/></svg></div>`,
+			{ css: '', ink: '#111111', saveIcon: ( svg ) => String( icons.push( svg ) ) }
+		);
+		expect( icons ).toHaveLength( 1 );
+		expect( JSON.stringify( [ blocks, icons ] ) ).not.toContain( 'steal' );
+	} );
+
 	it( 'keeps an icon in the text’s color, and one a stylesheet draws from empty elements', () => {
 		const [ menu ] = blocksFromHtml(
 			`<p class="menu"><svg viewBox="0 0 9 9"><path d="M0 1h9" fill="none" stroke="currentColor"/></svg><svg viewBox="0 0 9 9"><path fill="#ff8800" d="M0 1h9"/></svg><span class="bar"></span>Menu</p>`,

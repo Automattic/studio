@@ -83,6 +83,19 @@ const empty = ( element: Element ) =>
 	! [ 'img', 'input', 'textarea', 'select', 'iframe', 'video' ].includes( element.tagName ) &&
 	element.childNodes.every( blank );
 
+/** The nodes with nothing in them that runs: no scripts, event handlers or script addresses. */
+function withoutScripts( nodes: Node[] ): Node[] {
+	const kept = nodes.filter( ( node ) => ! isElement( node ) || node.tagName !== 'script' );
+	for ( const element of kept.filter( isElement ) ) {
+		element.attrs = element.attrs.filter(
+			( { name, value } ) =>
+				! /^on/iu.test( name ) && ! /^javascript:/iu.test( value.replace( /[\s\p{Cc}]/gu, '' ) )
+		);
+		element.childNodes = withoutScripts( element.childNodes ) as typeof element.childNodes;
+	}
+	return kept;
+}
+
 /** The rules the blocks made here need to draw as the elements they replace. */
 export function adapterCss( scope = 'body' ): string {
 	return `${ scope } .${ RUN } { display: contents; }
@@ -506,6 +519,11 @@ export function blocksFromHtml(
 	options: { css: string; ink: string; saveIcon: ( svg: string ) => string }
 ): BlockSpec[] {
 	return blocksOf(
-		iconsAsFiles( parseFragment( html ).childNodes, options.css, options.ink, options.saveIcon )
+		iconsAsFiles(
+			withoutScripts( parseFragment( html ).childNodes ),
+			options.css,
+			options.ink,
+			options.saveIcon
+		)
 	);
 }

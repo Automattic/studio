@@ -139,7 +139,7 @@ function inPalette( css: string, tokens: BrandTokens ): { css: string; moved: st
 	const root = postcss.parse( css );
 	root.walkDecls( ( declaration ) => {
 		declaration.value = outsideStringsAndUrls( declaration.value, ( plain ) =>
-			plain.replace( /(?<![\w-])#(?:[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f\w-])/giu, recoloured )
+			plain.replace( /(?<![\w-])#(?:[0-9a-f]{6}|[0-9a-f]{3})(?![\w-])/giu, recoloured )
 		);
 	} );
 	return { css: root.toString(), moved: [ ...moved ] };
@@ -411,6 +411,7 @@ interface Writing {
 	rounds: number;
 }
 
+// The policy runs none of the part's scripts; `unsafe-eval` is for the browser tool's own measuring.
 async function drawnPart( take: Take, assets: readonly Asset[], writing: Writing ) {
 	const named = new Map( assets.map( ( asset ) => [ asset.name, asset ] ) );
 	const missing = new Set< string >();
@@ -423,16 +424,13 @@ async function drawnPart( take: Take, assets: readonly Asset[], writing: Writing
 			}
 			return dataUrl( asset );
 		} );
-	const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="${
+	const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src 'unsafe-eval'"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="${
 		writing.href
 	}"><style>
 *,*::before,*::after{box-sizing:border-box}html,body{margin:0;padding:0}img{display:block;max-width:100%}
 ${ writing.properties }
 ${ writing.pageCss }
-${ inline( take.css ) }</style></head><body>${ inline( take.html ).replace(
-		/<script[\s\S]*?<\/script>/giu,
-		''
-	) }</body></html>`;
+${ inline( take.css ) }</style></head><body>${ inline( take.html ) }</body></html>`;
 	const drawn = await writing.caps.render( {
 		html,
 		views: VIEWS,

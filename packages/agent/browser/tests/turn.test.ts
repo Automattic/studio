@@ -482,6 +482,24 @@ it( 'asks the model to continue after a reply hits the output token limit', asyn
 	).toBe( true );
 } );
 
+it( 'keeps going when the model recovers from each of several cut-off replies', async () => {
+	const write = ( stopReason: 'length' | 'toolUse' ) =>
+		fauxAssistantMessage( fauxToolCall( 'Write', { path: 'wp-content/note.txt', content: 'hi' } ), {
+			stopReason,
+		} );
+	faux.setResponses( [
+		write( 'length' ),
+		write( 'toolUse' ),
+		write( 'length' ),
+		write( 'toolUse' ),
+		write( 'length' ),
+		write( 'toolUse' ),
+		fauxAssistantMessage( 'All done.' ),
+	] );
+
+	expect( await startTurn( 'Write a note' ).result ).toEqual( {} );
+} );
+
 it( 'ends with an error when length stops keep cutting the reply off', async () => {
 	faux.setResponses( [
 		fauxAssistantMessage( [], { stopReason: 'length' } ),

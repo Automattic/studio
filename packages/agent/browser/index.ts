@@ -298,13 +298,11 @@ async function runTurn(
 				if ( media ) event.message.content.push( { type: 'text', text: media } );
 			}
 		}
-		if (
-			event.type === 'message_end' &&
-			event.message.role === 'assistant' &&
-			event.message.stopReason === 'length'
-		) {
-			lengthStops++;
-			if ( lengthStops > MAX_LENGTH_STOP_CONTINUES ) {
+		if ( event.type === 'message_end' && event.message.role === 'assistant' ) {
+			if ( ! isLengthStop( event.message ) ) {
+				lengthStops = 0;
+				lengthStopContinues = 0;
+			} else if ( ++lengthStops > MAX_LENGTH_STOP_CONTINUES ) {
 				lengthStopFailed = true;
 				agent.abort();
 			}

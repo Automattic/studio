@@ -127,6 +127,23 @@ describe( 'a reply cut off by the output token limit', () => {
 		).toHaveLength( 2 );
 	} );
 
+	it( 'keeps going when the model recovers from each of several cut-off replies', async () => {
+		const bash = ( stopReason: 'length' | 'toolUse' ) =>
+			fauxAssistantMessage( fauxToolCall( 'Bash', { command: 'true' } ), { stopReason } );
+		const events = await run( [
+			bash( 'length' ),
+			bash( 'toolUse' ),
+			bash( 'length' ),
+			bash( 'toolUse' ),
+			bash( 'length' ),
+			bash( 'toolUse' ),
+			fauxAssistantMessage( 'All done.' ),
+		] );
+
+		expect( assistantTexts( events ) ).toContain( 'All done.' );
+		expect( getAgentEndFailure( finalEnd( events )! ) ).toBeNull();
+	} );
+
 	it( 'stops a model that keeps emitting truncated Bash calls', async () => {
 		let calls = 0;
 		const truncated = () => {

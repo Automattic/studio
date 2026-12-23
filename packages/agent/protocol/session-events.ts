@@ -53,8 +53,8 @@ export function isLengthStop( message: AssistantMessage | undefined ): boolean {
 }
 
 // Resume a length stop with a message the user doesn't see, up to this many
-// times per turn. The same bound stops a model that keeps emitting truncated
-// tool calls.
+// times in a row. The same bound stops a model that keeps emitting truncated
+// tool calls. A complete reply resets it, so a long turn can recover many times.
 export const MAX_LENGTH_STOP_CONTINUES = 2;
 
 export function getLengthStopContinuation(): string {

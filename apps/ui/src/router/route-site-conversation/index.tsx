@@ -8,6 +8,7 @@ function SiteConversationDetail() {
 	const { siteId, conversationId } = siteConversationRoute.useParams();
 	return (
 		<SiteConversationView
+			key={ `${ siteId }/${ conversationId }` }
 			siteId={ siteId }
 			conversationId={ conversationId }
 			headerStart={ <HeaderSidebarToggle /> }

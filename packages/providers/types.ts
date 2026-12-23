@@ -505,6 +505,12 @@ export interface SiteConversation {
 	}[];
 }
 
+export interface SiteConversationMessage {
+	text: string;
+	// The ids of the agents it mentions.
+	mentions: string[];
+}
+
 // A temporary site a provider built from a local site.
 export interface PreviewSite extends RemoteSite {
 	// The link that opens it for anyone, once the provider made one.

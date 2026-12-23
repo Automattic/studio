@@ -251,6 +251,7 @@ export {
 	getSiteVisibility,
 	listConversationAgents,
 	listSiteConversations,
+	sendSiteConversationMessage,
 	setSiteVisibility,
 	addRemoteSite,
 	connectRemoteSite,

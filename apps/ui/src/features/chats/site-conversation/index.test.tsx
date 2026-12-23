@@ -132,3 +132,41 @@ it( 'asks the site for nothing when multiplayer mode is off', async () => {
 	expect( connector.listSiteConversations ).not.toHaveBeenCalled();
 	expect( connector.getSiteConversation ).not.toHaveBeenCalled();
 } );
+
+it( 'sends a message that mentions a bot, and shows who answers', async () => {
+	const { connector, receive, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+	let finish = () => {};
+	connector.sendSiteConversationMessage.mockReturnValue(
+		new Promise< void >( ( resolve ) => ( finish = resolve ) )
+	);
+	const composer = await screen.findByRole( 'combobox', { name: 'Message this conversation' } );
+	await user.type( composer, 'Thanks @Fra' );
+	await user.click( await screen.findByRole( 'option', { name: /Franklin/ } ) );
+	await user.keyboard( '{Enter}' );
+
+	expect( await screen.findByText( 'Thanks @Franklin' ) ).toBeVisible();
+	expect( screen.getByText( 'Working' ) ).toBeVisible();
+	// The first agent refuses this person, so the message goes through the one that let them read.
+	expect( connector.sendSiteConversationMessage ).toHaveBeenCalledWith(
+		'wpcom',
+		123,
+		'site-agent',
+		'u1-abc',
+		{ text: 'Thanks @Franklin', mentions: [ 'franklin' ] }
+	);
+	receive( 'Thanks @Franklin' );
+	await pass( 2_000 );
+	expect( await screen.findByText( 'Ana' ) ).toBeVisible();
+	expect( screen.getAllByText( 'Thanks @Franklin' ) ).toHaveLength( 1 );
+	finish();
+	await waitFor( () => expect( screen.queryByText( 'Working' ) ).not.toBeInTheDocument() );
+} );
+
+it( 'puts a message the site didn’t take back in the composer', async () => {
+	const { connector, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+	connector.sendSiteConversationMessage.mockRejectedValue( new Error( 'Offline' ) );
+	const composer = await screen.findByRole( 'combobox', { name: 'Message this conversation' } );
+	await user.type( composer, 'Hello all{Enter}' );
+	expect( await screen.findByText( 'Couldn’t send the message' ) ).toBeVisible();
+	await waitFor( () => expect( composer ).toHaveTextContent( 'Hello all' ) );
+} );

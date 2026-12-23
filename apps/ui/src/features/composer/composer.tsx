@@ -145,6 +145,8 @@ interface ComposerProps {
 	siteActionDisabled?: boolean;
 	// The side of the site the chat works on: a live site has no folder, and no server to start.
 	environment?: 'local' | 'live';
+	// Whether a message can only have text and mentions of bots, as in a conversation on a site.
+	textOnly?: boolean;
 	// The bots a message can mention.
 	bots?: SiteAgent[];
 	siteAgents?: SiteAgent[];
@@ -211,6 +213,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		annotationDisabled = false,
 		siteActionDisabled = false,
 		environment = 'local',
+		textOnly = false,
 		bots,
 		siteAgents,
 		showInitials = false,
@@ -318,16 +321,19 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		sessionId,
 		value,
 		bots,
+		onlyBots: textOnly,
 		userSkills,
-		commands: getComposerCommands( {
-			panelCommand,
-			siteCommand,
-			canAnnotate: ! isField && !! onAnnotate,
-			canStartNewChat: ! isField && ! draftEdit.editing && !! onNewChat,
-			confirmationCommand: isField || draftEdit.editing ? undefined : confirmationCommand,
-			canChooseModel: showModelPicker && ! busy,
-			canConnectProvider: ! capabilities.guest,
-		} ),
+		commands: textOnly
+			? []
+			: getComposerCommands( {
+					panelCommand,
+					siteCommand,
+					canAnnotate: ! isField && !! onAnnotate,
+					canStartNewChat: ! isField && ! draftEdit.editing && !! onNewChat,
+					confirmationCommand: isField || draftEdit.editing ? undefined : confirmationCommand,
+					canChooseModel: showModelPicker && ! busy,
+					canConnectProvider: ! capabilities.guest,
+			  } ),
 		isDisabled: ( name ) =>
 			( name === siteCommand && siteActionDisabled ) ||
 			( name === 'annotate' && !! onAnnotate && ( annotationDisabled || siteActionDisabled ) ),
@@ -406,7 +412,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		}
 	};
 
-	const fileDropTarget = dropTarget ?? shellNode;
+	const fileDropTarget = textOnly ? null : dropTarget ?? shellNode;
 	const {
 		draftAttachments,
 		resetEditAttachments,
@@ -434,6 +440,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		annotationSiteId: draftEdit.editing ? undefined : annotationSiteId,
 		dropTarget: fileDropTarget,
 		textareaRef,
+		disabled: textOnly,
 	} );
 	const explicitImage = useMemo(
 		() =>
@@ -903,7 +910,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								setValue( text );
 								sheet.onDraftChange( endsInSkill ? text : null );
 							} }
-							onPaste={ pasteHandlers.onPaste }
+							onPaste={ textOnly ? undefined : pasteHandlers.onPaste }
 							onKeyDown={ ( event ) => {
 								if ( isImeComposing( event ) ) {
 									return;
@@ -950,15 +957,19 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						/>
 					</div>
 					<div className={ styles.leftActions }>
-						<Popover.Trigger render={ addButton } />
-						<input
-							ref={ fileInputRef }
-							type="file"
-							multiple
-							className={ styles.fileInput }
-							aria-label={ __( 'Upload attachments' ) }
-							onChange={ onFileInputChange }
-						/>
+						{ textOnly ? null : (
+							<>
+								<Popover.Trigger render={ addButton } />
+								<input
+									ref={ fileInputRef }
+									type="file"
+									multiple
+									className={ styles.fileInput }
+									aria-label={ __( 'Upload attachments' ) }
+									onChange={ onFileInputChange }
+								/>
+							</>
+						) }
 					</div>
 					<div className={ styles.rightActions }>
 						{ showAgentPicker && (

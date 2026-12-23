@@ -37,26 +37,38 @@ export const updateSiteUrl = async ( site: ConfigSite, { includeHome = false } =
 		return;
 	}
 
-	let searches = getUrlVariants( siteUrl );
+	let searches = getUrlVariants( siteUrl ).map( ( search ) => ( { search, replace: newUrl } ) );
 	if ( hasSeparateHome ) {
 		const escapeRegex = ( value: string ) => value.replace( /[.*+?^${}()|[\]\\]/g, '\\$&' );
-		// Match the longest URL first and don't mistake the start of a segment for the whole segment.
-		const alternatives = searches
-			.concat( getUrlVariants( homeUrl ) )
-			.sort( ( a, b ) => b.length - a.length )
-			.map( escapeRegex );
-		searches = [
-			String.raw`(?:${ alternatives.join( '|' ) })(?=$|[/?#\s"'<>\\]|%2[Ff]|%3[Ff]|%23)`,
-		];
+		const escapeSlashes = ( value: string ) => value.replace( /[\\/]/g, '\\$&' );
+		// Each style (plain, encoded, JSON-escaped) gets its own pass, with the URL and its
+		// replacement written in that style. Longer URLs go first, so a siteurl with a path
+		// is replaced whole, and a URL is only replaced when the next character ends it.
+		searches = [ ( value: string ) => value, encodeURIComponent, escapeSlashes ].map(
+			( format ) => {
+				const alternatives = [ siteUrl, homeUrl ]
+					.flatMap( ( url ) => {
+						const urlWithoutProtocol = url.replace( /^https?:\/\//, '' );
+						return [ `http://${ urlWithoutProtocol }`, `https://${ urlWithoutProtocol }` ];
+					} )
+					.sort( ( a, b ) => b.length - a.length )
+					.map( ( url ) => escapeRegex( format( url ) ) );
+				return {
+					search: String.raw`(?:${ alternatives.join( '|' ) })(?![\w-]|[.:]\w)`,
+					// A backslash in a regex replacement has to be doubled to stay a backslash.
+					replace: format( newUrl ).replace( /\\/g, '\\\\' ),
+				};
+			}
+		);
 	}
 
-	for ( const urlToReplace of searches ) {
+	for ( const { search: urlToReplace, replace } of searches ) {
 		await using command = await runWpCliCommand(
 			site,
 			[
 				'search-replace',
 				urlToReplace,
-				newUrl,
+				replace,
 				...( hasSeparateHome ? [ '--regex' ] : [] ),
 				'--skip-columns=guid',
 				'--skip-plugins',

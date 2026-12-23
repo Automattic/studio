@@ -5,6 +5,7 @@ import os from 'os';
 import path from 'path';
 import { promisify } from 'util';
 import { ExportEvents } from '@studio/common/lib/import-export-events';
+import * as tar from 'tar';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import yauzl from 'yauzl';
 import { runWpCliCommand, WpCliResponse } from 'cli/lib/run-wp-cli-command';
@@ -40,6 +41,16 @@ describe( 'export archive completion', () => {
 	let root: string;
 	let backupFile: string;
 	let exporter: DefaultExporter;
+
+	function createExporter( options: Partial< ExportOptions > ): DefaultExporter {
+		return new DefaultExporter( {
+			site: { id: 'site-1', name: 'Export fixture', path: root, port: 8881 },
+			backupFile,
+			includes: { wpContent: true, database: false },
+			phpVersion: '8.3',
+			...options,
+		} as ExportOptions );
+	}
 
 	beforeEach( () => {
 		root = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-export-completion-' ) );
@@ -325,12 +336,12 @@ describe( 'export archive completion', () => {
 		}
 	);
 
-	it( 'preserves the old backup if a source file disappears during collection', async () => {
+	it( 'skips a source file that disappears during collection', async () => {
 		const directory = path.join( root, 'wp-content', 'uploads' );
 		const source = path.join( directory, 'missing.txt' );
 		fs.mkdirSync( directory );
 		fs.writeFileSync( source, 'Site content' );
-		fs.writeFileSync( backupFile, 'previous backup' );
+		vi.spyOn( console, 'warn' ).mockImplementation( () => {} );
 		const realpath = fs.realpathSync.native;
 		vi.spyOn( fs.realpathSync, 'native' ).mockImplementation( ( ...args ) => {
 			if ( args[ 0 ] === source ) {
@@ -339,7 +350,62 @@ describe( 'export archive completion', () => {
 			return realpath( ...args );
 		} );
 
-		await expect( exporter.export() ).rejects.toThrow( 'Source disappeared' );
+		await exporter.export();
+
+		const names = ( await readZipEntries( backupFile ) ).map( ( entry ) => entry.fileName );
+		expect( names ).toContain( 'wp-content/example.txt' );
+		expect( names ).not.toContain( 'wp-content/uploads/missing.txt' );
+	} );
+
+	it.each( [ 'zip', 'tar.gz' ] )(
+		'skips a file deleted between collection and archiving in a %s export',
+		async ( extension ) => {
+			const temporary = path.join( root, 'wp-content', 'temporary.txt' );
+			fs.writeFileSync( temporary, 'Plugin scratch file' );
+			fs.writeFileSync( path.join( root, 'wp-content', 'z-last.txt' ), 'Site content' );
+			const warn = vi.spyOn( console, 'warn' ).mockImplementation( () => {} );
+			const destination = path.join( root, `backup.${ extension }` );
+			exporter = createExporter( { backupFile: destination } );
+			exporter.on( ExportEvents.WP_CONTENT_EXPORT_COMPLETE, () => fs.rmSync( temporary ) );
+
+			await exporter.export();
+
+			const names: string[] = [];
+			if ( extension === 'zip' ) {
+				names.push( ...( await readZipEntries( destination ) ).map( ( entry ) => entry.fileName ) );
+			} else {
+				await tar.t( { file: destination, onReadEntry: ( entry ) => names.push( entry.path ) } );
+			}
+			expect( names.sort() ).toEqual( [
+				'meta.json',
+				'wp-config.php',
+				'wp-content/example.txt',
+				'wp-content/z-last.txt',
+			] );
+			expect( warn ).toHaveBeenCalledWith(
+				expect.stringContaining( 'Skipping wp-content/temporary.txt' )
+			);
+		}
+	);
+
+	it( 'keeps the previous backup if wp-content itself disappears', async () => {
+		fs.writeFileSync( backupFile, 'previous backup' );
+		exporter.on( ExportEvents.WP_CONTENT_EXPORT_COMPLETE, () =>
+			fs.rmSync( path.join( root, 'wp-content' ), { recursive: true } )
+		);
+
+		await expect( exporter.export() ).rejects.toThrow( 'ENOENT' );
+		expect( fs.readFileSync( backupFile, 'utf8' ) ).toBe( 'previous backup' );
+	} );
+
+	it( 'fails if a selected source file is deleted before it is archived', async () => {
+		fs.writeFileSync( backupFile, 'previous backup' );
+		exporter = createExporter( { specificSelectionPaths: [ 'example.txt' ] } );
+		exporter.on( ExportEvents.WP_CONTENT_EXPORT_COMPLETE, () =>
+			fs.rmSync( path.join( root, 'wp-content', 'example.txt' ) )
+		);
+
+		await expect( exporter.export() ).rejects.toThrow( 'ENOENT' );
 		expect( fs.readFileSync( backupFile, 'utf8' ) ).toBe( 'previous backup' );
 	} );
 

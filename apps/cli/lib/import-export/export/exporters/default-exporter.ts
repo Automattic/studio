@@ -1,5 +1,6 @@
 import fs from 'fs';
 import fsPromises from 'fs/promises';
+import { once } from 'node:events';
 import { pipeline } from 'node:stream/promises';
 import os from 'os';
 import path from 'path';
@@ -26,6 +27,7 @@ import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { LoggerError } from 'cli/logger';
 import { ImportExportEventEmitter } from '../../events';
 import { exportDatabaseToFile, exportDatabaseToMultipleFiles } from '../export-database';
+import { createStagingDirectory } from '../staging-directory';
 import { ExportOptions, Exporter, StudioJson, StudioJsonPluginOrTheme } from '../types';
 import { validateExportArchive } from '../validate-archive';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
@@ -34,8 +36,18 @@ const prefixedLegacyMuPluginNames = LEGACY_MU_PLUGIN_FILENAMES.map(
 	( name ) => `wp-content/mu-plugins/${ name }`
 );
 
+interface ContentFile {
+	sourcePath: string;
+	name: string;
+	required: boolean;
+}
+
+function isNotFound( error: unknown ): boolean {
+	return ( error as NodeJS.ErrnoException )?.code === 'ENOENT';
+}
+
 async function isDanglingSymlink( filePath: string, error: unknown ): Promise< boolean > {
-	if ( ( error as NodeJS.ErrnoException )?.code !== 'ENOENT' ) return false;
+	if ( ! isNotFound( error ) ) return false;
 	return ( await fsPromises.lstat( filePath ).catch( () => undefined ) )?.isSymbolicLink() ?? false;
 }
 
@@ -127,9 +139,7 @@ export class DefaultExporter extends ImportExportEventEmitter implements Exporte
 					throw error;
 				} );
 			if ( existing?.isSymbolicLink() ) destination = await fsPromises.realpath( destination );
-			stagingDirectory = await fsPromises.mkdtemp(
-				path.join( path.dirname( destination ), '.studio-export-' )
-			);
+			stagingDirectory = await createStagingDirectory( path.dirname( destination ) );
 			const stagedArchive = path.join( stagingDirectory, path.basename( this.options.backupFile ) );
 			await this.writeArchive( stagedArchive, destination );
 			await validateExportArchive( stagedArchive );
@@ -158,21 +168,28 @@ export class DefaultExporter extends ImportExportEventEmitter implements Exporte
 		} );
 		// The stream can fail while the database or site metadata is still being exported.
 		void archiveWritten.catch( () => {} );
+		let contentAdded: Promise< void > | undefined;
 
 		try {
 			if ( ! this.options.excludeWpConfig ) {
 				this.addWpConfig();
 			}
 			const outputPaths = [ stagedArchive, destination ];
-			await this.addWpContent( path.dirname( stagedArchive ), outputPaths );
+			const contentFiles = await this.collectWpContent(
+				path.dirname( stagedArchive ),
+				outputPaths
+			);
+			contentAdded = this.addContentFiles( contentFiles, archiveWritten );
+			void contentAdded.catch( () => {} );
 			await this.addDatabase();
 			const studioJsonPath = await this.createStudioJsonFile();
 			this.archiveBuilder.file( studioJsonPath, { name: 'meta.json' } );
+			await contentAdded;
 			await Promise.all( [ this.archiveBuilder.finalize(), archiveWritten ] );
 		} catch ( error ) {
 			this.archiveBuilder.abort();
 			output.destroy();
-			await archiveWritten.catch( () => {} );
+			await Promise.allSettled( [ archiveWritten, contentAdded ] );
 			throw error;
 		}
 	}
@@ -210,9 +227,13 @@ export class DefaultExporter extends ImportExportEventEmitter implements Exporte
 		}
 	}
 
-	private async addWpContent( stagingDirectory: string, outputPaths: string[] ): Promise< void > {
+	private async collectWpContent(
+		stagingDirectory: string,
+		outputPaths: string[]
+	): Promise< ContentFile[] > {
+		const files: ContentFile[] = [];
 		if ( ! this.options.includes.wpContent ) {
-			return;
+			return files;
 		}
 		this.emit( ExportEvents.WP_CONTENT_EXPORT_START );
 
@@ -241,12 +262,15 @@ export class DefaultExporter extends ImportExportEventEmitter implements Exporte
 				try {
 					stat = await fsPromises.stat( fullPath );
 				} catch ( error ) {
-					if ( ! ( await isDanglingSymlink( fullPath, error ) ) ) throw error;
+					if ( ! ( await isDanglingSymlink( fullPath, error ) ) ) {
+						if ( this.options.specificSelectionPaths ) throw error;
+						await this.assertVanished( error );
+					}
 					console.warn( `Skipping ${ archivePath }: ${ error }` );
 					continue;
 				}
 				if ( stat.isDirectory() ) {
-					await this.addDirectory( fullPath, archivePath, outputPaths );
+					files.push( ...( await this.collectDirectory( fullPath, archivePath, outputPaths ) ) );
 				} else {
 					if (
 						outputPaths.some(
@@ -257,36 +281,69 @@ export class DefaultExporter extends ImportExportEventEmitter implements Exporte
 					) {
 						continue;
 					}
-					this.addWpContentFile( fullPath, archivePath );
+					files.push( {
+						sourcePath: fullPath,
+						name: archivePath,
+						required: Boolean( this.options.specificSelectionPaths ),
+					} );
 				}
 			}
 		}
 
 		this.emit( ExportEvents.WP_CONTENT_EXPORT_COMPLETE );
+		return files;
 	}
 
-	// Zip stores media and archives as they are; the tar.gz stream compresses everything as a whole.
-	private addWpContentFile( sourcePath: string, name: string ): void {
-		// `file()` passes the zip-only `store` option through, though its types omit it.
-		const entry: ZipEntryData = {
-			name,
-			store: this.options.backupFile.endsWith( '.zip' ) && isAlreadyCompressedFile( name ),
-		};
-		this.archiveBuilder.file( sourcePath, entry );
+	// A running site creates and deletes files all the time, so one that is gone is skipped. When
+	// wp-content is gone too, the site itself was moved or its drive disconnected.
+	private async assertVanished( error: unknown ): Promise< void > {
+		if ( ! isNotFound( error ) ) throw error;
+		await fsPromises.access( path.join( this.options.site.path, 'wp-content' ) );
+	}
+
+	// `Archiver.file()` opens a file only after it wrote the entry's header, when a missing file can
+	// no longer be skipped. Each file is opened here first, one at a time to avoid EMFILE errors.
+	private async addContentFiles(
+		files: ContentFile[],
+		archiveWritten: Promise< void >
+	): Promise< void > {
+		const isZip = this.options.backupFile.endsWith( '.zip' );
+		for ( const { sourcePath, name, required } of files ) {
+			let handle: fsPromises.FileHandle;
+			try {
+				handle = await fsPromises.open( sourcePath );
+			} catch ( error ) {
+				if ( required ) throw error;
+				await this.assertVanished( error );
+				console.warn( `Skipping ${ name }: ${ error }` );
+				continue;
+			}
+			const source = handle.createReadStream();
+			try {
+				const closed = once( source, 'close' );
+				const entry: ZipEntryData = {
+					name,
+					stats: await handle.stat(),
+					// Zip stores media and archives as they are; the tar.gz stream compresses everything as a whole.
+					store: isZip && isAlreadyCompressedFile( name ),
+				};
+				this.archiveBuilder.append( source, entry );
+				await Promise.race( [ closed, archiveWritten ] );
+			} finally {
+				source.destroy();
+			}
+		}
 	}
 
 	// `Archiver.directory()` does not follow symlinks, so we glob the directory
-	// ourselves to support symlinked plugins/themes, then add each file
-	// individually via `Archiver.file()`. If the source path is a symlink,
-	// `Archiver.file()` appends a symlink to the archive instead of the target
-	// file. We don't want this. By calling realpath first, we ensure the source
-	// file data is always appended. This is preferable to passing readable
-	// streams to `Archiver.append()`, which can lead to EMFILE errors.
-	private async addDirectory(
+	// ourselves to support symlinked plugins/themes. Resolving each file with
+	// realpath also lets us recognize the export's own output behind a symlink.
+	private async collectDirectory(
 		dirPath: string,
 		archivePath: string,
 		outputPaths: string[]
-	): Promise< void > {
+	): Promise< ContentFile[] > {
+		const files: ContentFile[] = [];
 		const relativePaths = await glob( '**/*', {
 			cwd: dirPath,
 			dot: true,
@@ -313,7 +370,9 @@ export class DefaultExporter extends ImportExportEventEmitter implements Exporte
 			try {
 				resolvedPath = fs.realpathSync.native( fullEntryPathOnDisk );
 			} catch ( error ) {
-				if ( ! ( await isDanglingSymlink( fullEntryPathOnDisk, error ) ) ) throw error;
+				if ( ! ( await isDanglingSymlink( fullEntryPathOnDisk, error ) ) ) {
+					await this.assertVanished( error );
+				}
 				console.warn( `Skipping ${ entryPathRelativeToArchiveRoot }: ${ error }` );
 				continue;
 			}
@@ -323,8 +382,13 @@ export class DefaultExporter extends ImportExportEventEmitter implements Exporte
 			) {
 				continue;
 			}
-			this.addWpContentFile( resolvedPath, entryPathRelativeToArchiveRoot );
+			files.push( {
+				sourcePath: resolvedPath,
+				name: entryPathRelativeToArchiveRoot,
+				required: false,
+			} );
 		}
+		return files;
 	}
 
 	private async addDatabase(): Promise< void > {

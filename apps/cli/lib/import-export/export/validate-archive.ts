@@ -1,5 +1,4 @@
 import { createReadStream } from 'node:fs';
-import { Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
 import { promisify } from 'util';
@@ -41,17 +40,15 @@ async function validateZip( filePath: string ): Promise< void > {
 	}
 }
 
-async function validateGzip( filePath: string ): Promise< void > {
-	// tar 8 lists a gzip archive whose footer is missing, so CRC and size are checked here.
-	await pipeline(
-		createReadStream( filePath ),
-		createGunzip(),
-		new Writable( {
-			write( _chunk, _encoding, callback ) {
-				callback();
-			},
-		} )
-	);
+async function validateTarGz( filePath: string ): Promise< void > {
+	await pipeline( createReadStream( filePath ), createGunzip(), async ( chunks ) => {
+		const iterator: AsyncIterator< Uint8Array > = chunks[ Symbol.asyncIterator ]();
+		// Without a `return` method, tar can't close the stream when it reaches the end of the archive.
+		const input = { [ Symbol.asyncIterator ]: () => ( { next: () => iterator.next() } ) };
+		await tar.t( { input, strict: true } );
+		// gunzip checks the CRC and size in the footer, which come after what tar reads.
+		while ( ! ( await iterator.next() ).done );
+	} );
 }
 
 export async function validateExportArchive( filePath: string ): Promise< void > {
@@ -59,10 +56,7 @@ export async function validateExportArchive( filePath: string ): Promise< void >
 		if ( filePath.endsWith( '.zip' ) ) {
 			await validateZip( filePath );
 		} else {
-			if ( filePath.endsWith( '.tar.gz' ) || filePath.endsWith( '.tgz' ) ) {
-				await validateGzip( filePath );
-			}
-			await tar.t( { file: filePath, strict: true } );
+			await validateTarGz( filePath );
 		}
 	} catch ( error ) {
 		throw new LoggerError( __( 'Failed to validate exported archive' ), error, 'archive' );

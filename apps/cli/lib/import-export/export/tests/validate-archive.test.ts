@@ -1,5 +1,6 @@
 import fs from 'fs';
 import { pipeline } from 'node:stream/promises';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import os from 'os';
 import path from 'path';
 import { ZipArchive, TarArchive } from 'archiver';
@@ -61,6 +62,16 @@ describe( 'validateExportArchive', () => {
 
 		await expect( validateExportArchive( archive ) ).rejects.toThrow(
 			'Invalid checksum for wp-content/example.txt'
+		);
+	} );
+
+	it( 'rejects a tar cut short inside a complete gzip stream', async () => {
+		const archive = await createArchive( 'tar.gz' );
+		const contents = gunzipSync( fs.readFileSync( archive ) );
+		fs.writeFileSync( archive, gzipSync( contents.subarray( 0, 512 + 10 ) ) );
+
+		await expect( validateExportArchive( archive ) ).rejects.toThrow(
+			'Failed to validate exported archive'
 		);
 	} );
 

@@ -204,6 +204,64 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio import', () => {
 	}
 
 	it(
+		'rewrites home links and WordPress subdirectory assets when importing a database',
+		{ tags: [ 'e2e' ], timeout: 240_000 },
+		async () => {
+			if ( ! env ) {
+				throw new Error( 'CLI e2e env was not initialised' );
+			}
+
+			const source = await createStoppedSite( env, 'Subdirectory Source', 'subdirectory-source' );
+			const target = await createStoppedSite( env, 'Subdirectory Import', 'subdirectory-target' );
+			const backup = path.join( env.root, 'subdirectory.sql' );
+			const home = 'https://origin.test';
+			const external = '<a href="https://origin.test.example/about/">External</a>';
+			const links = ( base: string, core: string ) =>
+				[
+					`<a href="${ base }/about/">About</a>`,
+					`<a href="${ base }/welcome/">Welcome</a>`,
+					`<img src="${ core }/wp-content/picture.png" alt="">`,
+					external,
+				].join( ' ' );
+			await wpLines(
+				env,
+				source,
+				'post',
+				'create',
+				'--post_title=Subdirectory URL Fixture',
+				'--post_status=publish',
+				`--post_content=${ links( home, `${ home }/w` ) }`
+			);
+			await wpLines( env, source, 'option', 'update', 'home', home );
+			await wpLines( env, source, 'option', 'update', 'siteurl', `${ home }/w` );
+
+			const exported = await runCli( [ 'export', backup, '--mode', 'db', '--path', source ], env );
+			expect( exported.code, exported.stderr ).toBe( 0 );
+			const imported = await runCli( [ 'import', backup, '--path', target ], env );
+			expect( imported.code, imported.stderr ).toBe( 0 );
+
+			const site = readConfigFile( env ).sites.find( ( entry ) => entry.path === target );
+			expect( site ).toBeDefined();
+			const local = `http://localhost:${ String( site?.port ) }`;
+			const rows = await wpLines(
+				env,
+				target,
+				'post',
+				'list',
+				'--name=subdirectory-url-fixture',
+				'--fields=post_content',
+				'--format=json'
+			);
+			expect( JSON.parse( rows.at( -1 ) ?? '[]' ) ).toEqual( [
+				{ post_content: links( local, local ) },
+			] );
+			for ( const option of [ 'siteurl', 'home' ] ) {
+				expect( ( await wpLines( env, target, 'option', 'get', option ) ).at( -1 ) ).toBe( local );
+			}
+		}
+	);
+
+	it(
 		'imports a backup over a Playground site with a randomized database path',
 		{ tags: [ 'e2e' ], timeout: 300_000 },
 		async () => {

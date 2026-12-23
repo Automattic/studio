@@ -397,6 +397,9 @@ export function createIpcConnector(): Connector {
 		async getSiteDesign( siteId ) {
 			return ipcApi.getSiteDesign( siteId );
 		},
+		async getSiteAgents( siteId ) {
+			return ipcApi.getSiteAgents( siteId );
+		},
 		async fixSiteDesignDrift( siteId, fixes ) {
 			return ipcApi.fixSiteDesignDrift( siteId, fixes );
 		},

@@ -15,26 +15,25 @@ const themeDetailsSchema = z.object( {
 
 export type ThemeDetails = z.infer< typeof themeDetailsSchema >;
 
-function runStudioWpCommand(
+export function captureWpCli(
+	execute: ExecuteCliCommand,
+	sitePath: string,
+	args: string[]
+): Promise< string > {
+	return new Promise( ( resolve, reject ) => {
+		const [ emitter ] = execute( [ 'wp', '--path', sitePath, ...args ], { output: 'capture' } );
+		emitter.on( 'success', ( { result } ) => resolve( result.stdout ) );
+		emitter.on( 'failure', ( { error } ) => reject( error ) );
+		emitter.on( 'error', ( { error } ) => reject( error ) );
+	} );
+}
+
+async function runStudioWpCommand(
 	execute: ExecuteCliCommand,
 	sitePath: string,
 	command: string
 ): Promise< unknown > {
-	return new Promise( ( resolve, reject ) => {
-		const [ emitter ] = execute( [ 'wp', '--path', sitePath, 'studio', command ], {
-			output: 'capture',
-		} );
-		// A throw in this listener would escape the promise and crash the host process.
-		emitter.on( 'success', ( { result } ) => {
-			try {
-				resolve( parseJsonFromPhpOutput( result.stdout ) );
-			} catch ( error ) {
-				reject( error );
-			}
-		} );
-		emitter.on( 'failure', ( { error } ) => reject( error ) );
-		emitter.on( 'error', ( { error } ) => reject( error ) );
-	} );
+	return parseJsonFromPhpOutput( await captureWpCli( execute, sitePath, [ 'studio', command ] ) );
 }
 
 export async function readThemeDetails(

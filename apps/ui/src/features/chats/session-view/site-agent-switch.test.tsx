@@ -1,12 +1,14 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
-import { createFakeConnector, makeSession, TEST_USER } from '@/test/fake-connector';
+import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fake-connector';
+import { setComposerText } from '@/test/composer-input';
 import { renderApp } from '@/test/render';
 import { assistantTextEntry, promptEntry, turnClosedEntry } from '@/test/session-entries';
 import type { SessionEntry } from '@/data/core';
 import type { SiteAgent } from '@studio/providers';
 
 const siteId = 'wpcom:123';
+const COMPOSER = { name: 'Message WordPress Studio' };
 
 it( 'switches agents in an existing site chat and restores the saved selection on reopen', async () => {
 	const connector = connectorWithAgents( [
@@ -44,6 +46,94 @@ it( 'offers no switch in a chat with the site’s only agent', async () => {
 	expect( await screen.findByText( 'Draft ready.' ) ).toBeVisible();
 	expect( picker ).toBeDisabled();
 } );
+
+it( 'offers a running local site’s agents, starting with Studio, and records the one picked', async () => {
+	const connector = localConnector( true, async () => [ { id: 'editor', name: 'Editor' } ] );
+	renderApp( { connector, path: '/sites/one/new' } );
+	const picker = await screen.findByRole( 'button', { name: 'Agent' } );
+	expect( picker ).toHaveTextContent( 'Studio' );
+	expect( connector.getSiteAgents.mock.calls ).toEqual( [ [ 'one' ] ] );
+
+	fireEvent.click( picker );
+	fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'Editor' } ) );
+	await waitFor( () => expect( picker ).toHaveTextContent( 'Editor' ) );
+	setComposerText( screen.getByRole( 'combobox', COMPOSER ), 'Hello' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+
+	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+	const [ { summary } ] = connector.state.sessions;
+	expect( ( await connector.getSession( summary.id ) ).entries ).toContainEqual(
+		expect.objectContaining( {
+			customType: 'studio.site_agent',
+			data: { siteId: 'one', agentId: 'editor' },
+		} )
+	);
+} );
+
+it.each( [
+	[ 'has none', async () => [] ],
+	[
+		'can’t be asked',
+		async () => {
+			throw new Error( 'WP-CLI failed' );
+		},
+	],
+] )( 'shows no agent picker on a local site that %s', async ( _, getSiteAgents ) => {
+	const connector = localConnector( true, getSiteAgents );
+	renderApp( { connector, path: '/sites/one/new' } );
+	await waitFor( () => expect( connector.getSiteAgents ).toHaveBeenCalled() );
+	expect( await screen.findByRole( 'combobox', COMPOSER ) ).toBeVisible();
+	expect( screen.queryByRole( 'button', { name: 'Agent' } ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( 'WP-CLI failed' ) ).not.toBeInTheDocument();
+} );
+
+it( 'starts a local site’s chat without an agent picker in multiplayer mode', async () => {
+	const connector = localConnector( true, async () => [ { id: 'editor', name: 'Editor' } ], {
+		multiplayer: true,
+	} );
+	renderApp( { connector, path: '/sites/one/new' } );
+	const input = await screen.findByRole( 'combobox', COMPOSER );
+	await waitFor( () => expect( connector.getOrganizationBots ).toHaveBeenCalled() );
+	expect( screen.queryByRole( 'button', { name: 'Agent' } ) ).not.toBeInTheDocument();
+	setComposerText( input, 'Hello' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+	expect( connector.setSessionSiteAgent ).not.toHaveBeenCalled();
+} );
+
+it( 'asks a local site for its agents again each time it starts', async () => {
+	const connector = localConnector( false, async () => [ { id: 'editor', name: 'Editor' } ] );
+	renderApp( { connector, path: '/sites/one/new' } );
+	expect( await screen.findByRole( 'combobox', COMPOSER ) ).toBeVisible();
+	expect( connector.getSiteAgents ).not.toHaveBeenCalled();
+	await act( () => connector.startSite( 'one' ) );
+	expect( await screen.findByRole( 'button', { name: 'Agent' } ) ).toBeVisible();
+	await act( () => connector.stopSite( 'one' ) );
+	await act( () => connector.startSite( 'one' ) );
+	await waitFor( () => expect( connector.getSiteAgents ).toHaveBeenCalledTimes( 2 ) );
+} );
+
+it( 'asks to start a stopped local site before its agent can answer', async () => {
+	const connector = localConnector( false, async () => [ { id: 'editor', name: 'Editor' } ] );
+	const { id } = await connector.createSession( 'one' );
+	await connector.setSessionSiteAgent( id, { agentId: 'editor' } );
+	await connector.setUserPreferences( { autoStartSiteOnChat: false } );
+	renderApp( { connector, path: `/sessions/${ id }` } );
+	expect( await screen.findByText( 'Start the site to chat with its agent.' ) ).toBeVisible();
+	expect( connector.getSiteAgents ).not.toHaveBeenCalled();
+} );
+
+function localConnector(
+	running: boolean,
+	getSiteAgents: () => Promise< SiteAgent[] >,
+	preferences?: { multiplayer: boolean }
+) {
+	const sites = [
+		makeSite( { id: 'one', path: '/sites/one', running } ),
+		makeSite( { id: 'two', path: '/sites/two', running: true } ),
+	];
+	return createFakeConnector( { user: TEST_USER, sites, preferences }, { getSiteAgents } );
+}
 
 function connectorWithAgents( agents: SiteAgent[] ) {
 	const timestamp = '2026-06-05T12:00:00.000Z';

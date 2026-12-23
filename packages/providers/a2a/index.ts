@@ -235,6 +235,8 @@ interface EndpointOptions extends Pick< RequestInit, 'redirect' > {
 	headers?: HeadersInit;
 	// Refresh rejected credentials without restarting an accepted turn (e.g. during polling).
 	refreshHeaders?: ( signal?: AbortSignal ) => Promise< HeadersInit >;
+	// Whether the agent's card declares streaming. Without a card, the agent is taken to stream.
+	streaming?: boolean;
 }
 
 // Where a chat with an agent stands. Pass it back as options to continue it with the next message.
@@ -248,7 +250,8 @@ type ConnectionOptions = Partial< A2AConversation > & {
 	agentId?: string;
 	model?: string;
 	client?: AgentClient;
-	// The ids of the agents the message mentions, for a site that routes it among them.
+	// The ids of the agents the message mentions, for a site that routes it among them. Without
+	// this, even empty, the chat has one agent and shows only the task's own reply.
 	mentions?: string[];
 	// Called as each turn settles, including one that fails after the server named its context.
 	onConversation?: ( conversation: A2AConversation ) => void;
@@ -375,6 +378,7 @@ async function runTurn(
 	const endpoint = 'resolve' in connection ? await connection.resolve( signal ) : connection;
 	let requestAuth = endpoint.headers;
 	let refreshHeaders = endpoint.refreshHeaders;
+	const streaming = endpoint.streaming ?? true;
 	const call = async ( method: string, params: object, accept: string, callSignal = signal ) => {
 		const body = JSON.stringify( { jsonrpc: '2.0', id: crypto.randomUUID(), method, params } );
 		const send = () => {
@@ -544,7 +548,7 @@ async function runTurn(
 
 	try {
 		const response = await call(
-			'SendStreamingMessage',
+			streaming ? 'SendStreamingMessage' : 'SendMessage',
 			{
 				message: {
 					role: 'ROLE_USER',
@@ -564,25 +568,30 @@ async function runTurn(
 						},
 					} ),
 				},
+				...( ! streaming && { configuration: { returnImmediately: true } } ),
 				...( connection.model && { metadata: { model: connection.model } } ),
 			},
-			'text/event-stream'
+			streaming ? 'text/event-stream' : 'application/json'
 		);
-		let ended = await follow( response );
+		let ended = streaming
+			? await follow( response )
+			: receive( streamResponse.parse( rpcResult( await response.json() ) ) );
 		if ( ! ended ) {
 			const { taskId } = turn;
 			if ( ! taskId ) {
 				throw new Error( __( 'The site’s agent ended the turn without a task ID.' ) );
 			}
-			ended = await resubscribe( taskId ).catch( () => {
-				signal?.throwIfAborted();
-				return undefined;
-			} );
+			if ( streaming ) {
+				ended = await resubscribe( taskId ).catch( () => {
+					signal?.throwIfAborted();
+					return undefined;
+				} );
+			}
 			ended ??= await poll( taskId );
 		}
 		finish( ended );
 		// The task carries the first reply; the others come only with who wrote them.
-		( turn.responders ?? [] )
+		( ( connection.mentions && turn.responders ) || [] )
 			.filter( ( { reply } ) => reply )
 			.forEach( ( { agent_slug, reply = '' }, index ) => {
 				if ( index > 0 || ! replies.length ) write( reply, index );

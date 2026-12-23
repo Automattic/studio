@@ -66,8 +66,13 @@ it( 'mentions the organization’s bots and credits each reply in a group chat',
 	expect( await screen.findByRole( 'option', { name: /WordPress Studio/ } ) ).toBeVisible();
 } );
 
-const liveChat = ( multiplayer: boolean ) => {
-	const siteId = 'ssh:deploy@acme.test:/srv/www';
+const AGENTS = [
+	{ id: 'ledger', name: 'Ledger', icon: ICON },
+	{ id: 'editor', name: 'Editor' },
+];
+const LIVE = 'ssh:deploy@acme.test:/srv/www';
+
+const chatOn = ( siteId: string, multiplayer: boolean ) => {
 	const reply = assistantTextEntry( '' );
 	if ( reply.type !== 'message' ) throw new Error( 'Expected a message entry' );
 	const content = [
@@ -78,9 +83,10 @@ const liveChat = ( multiplayer: boolean ) => {
 		{
 			user: TEST_USER,
 			preferences: { multiplayer },
+			sites: [ makeSite( { id: 'local', running: true } ) ],
 			sessions: [
 				{
-					summary: makeSession( { id: 'chat', ownerSiteId: siteId } ),
+					summary: makeSession( { id: siteId, ownerSiteId: siteId } ),
 					entries: [
 						{
 							type: 'custom',
@@ -98,6 +104,7 @@ const liveChat = ( multiplayer: boolean ) => {
 			],
 		},
 		{
+			getSiteAgents: async () => AGENTS,
 			getAiSettings: async () => aiSettings( 'wpcom', [ 'wpcom', 'ssh' ] ),
 			listAccountSites: async ( provider ) =>
 				provider === 'ssh'
@@ -107,10 +114,7 @@ const liveChat = ( multiplayer: boolean ) => {
 								name: 'Acme',
 								url: 'https://acme.test',
 								contentDir: '/srv/www/wp-content',
-								agents: [
-									{ id: 'ledger', name: 'Ledger', icon: ICON },
-									{ id: 'editor', name: 'Editor' },
-								],
+								agents: AGENTS,
 							},
 					  ]
 					: [],
@@ -118,33 +122,45 @@ const liveChat = ( multiplayer: boolean ) => {
 	);
 };
 
-it( 'mentions a live site’s agent and credits each of several replies', async () => {
-	renderApp( { connector: liveChat( true ), path: '/sessions/chat' } );
-	expect( await screen.findByText( '@Ledger @Editor who is due?' ) ).toBeVisible();
-	expect( ( await screen.findByText( 'Editor' ) ).firstElementChild ).toHaveAttribute(
-		'data-initial',
-		'E'
-	);
-	expect( avatar( screen.getAllByText( 'Ledger' )[ 0 ] ) ).toBe( ICON );
-	// The menu says whose chat it is; a mention brings in another.
-	const picker = await screen.findByRole( 'button', { name: 'Agent' } );
-	await waitFor( () => expect( picker ).toHaveTextContent( 'Ledger' ) );
-	expect( picker ).toBeDisabled();
+it.each( [ LIVE, 'local' ] )(
+	'mentions an agent of %s and credits each reply',
+	async ( siteId ) => {
+		renderApp( {
+			connector: chatOn( siteId, true ),
+			path: `/sessions/${ encodeURIComponent( siteId ) }`,
+		} );
+		expect( await screen.findByText( '@Ledger @Editor who is due?' ) ).toBeVisible();
+		expect( ( await screen.findByText( 'Editor' ) ).firstElementChild ).toHaveAttribute(
+			'data-initial',
+			'E'
+		);
+		expect( avatar( screen.getAllByText( 'Ledger' )[ 0 ] ) ).toBe( ICON );
+		// The menu says whose chat it is; a mention brings in another.
+		const picker = await screen.findByRole( 'button', { name: 'Agent' } );
+		await waitFor( () => expect( picker ).toHaveTextContent( 'Ledger' ) );
+		expect( picker ).toBeDisabled();
 
-	const input = await screen.findByRole( 'combobox' );
-	setComposerText( input, '@edi' );
-	fireEvent.click( await screen.findByRole( 'option', { name: /Editor/ } ) );
-	expect( composerText( input ) ).toBe( '@[Editor](bot:editor) ' );
-} );
+		const input = await screen.findByRole( 'combobox' );
+		setComposerText( input, '@edi' );
+		fireEvent.click( await screen.findByRole( 'option', { name: /Editor/ } ) );
+		expect( composerText( input ) ).toBe( '@[Editor](bot:editor) ' );
+	}
+);
 
-it( 'switches a live site’s agent with the menu while multiplayer is off', async () => {
-	renderApp( { connector: liveChat( false ), path: '/sessions/chat' } );
-	const picker = await screen.findByRole( 'button', { name: 'Agent' } );
-	await waitFor( () => expect( picker ).toBeEnabled() );
+it.each( [ LIVE, 'local' ] )(
+	'switches the agent of %s with the menu while multiplayer is off',
+	async ( siteId ) => {
+		renderApp( {
+			connector: chatOn( siteId, false ),
+			path: `/sessions/${ encodeURIComponent( siteId ) }`,
+		} );
+		const picker = await screen.findByRole( 'button', { name: 'Agent' } );
+		await waitFor( () => expect( picker ).toBeEnabled() );
 
-	setComposerText( await screen.findByRole( 'combobox' ), '@edi' );
-	expect( screen.queryByRole( 'option', { name: /Editor/ } ) ).not.toBeInTheDocument();
-	// Replies already in the chat still say who wrote them.
-	expect( screen.getByText( 'Editor' ) ).toBeVisible();
-	expect( screen.getByText( 'Editor' ).childElementCount ).toBe( 0 );
-} );
+		setComposerText( await screen.findByRole( 'combobox' ), '@edi' );
+		expect( screen.queryByRole( 'option', { name: /Editor/ } ) ).not.toBeInTheDocument();
+		// Replies already in the chat still say who wrote them.
+		expect( screen.getByText( 'Editor' ) ).toBeVisible();
+		expect( screen.getByText( 'Editor' ).childElementCount ).toBe( 0 );
+	}
+);

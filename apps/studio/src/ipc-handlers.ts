@@ -156,6 +156,7 @@ import {
 	type SiteEmail,
 	type SiteEmailSummary,
 } from '@studio/common/sites/site-email';
+import { readSiteAgents } from '@studio/common/sites/site-agents';
 import { readGlobalStyles, readThemeDetails } from '@studio/common/sites/site-identity';
 import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
 import { readSiteSource, type SiteSourceFile } from '@studio/common/sites/site-source';
@@ -164,6 +165,7 @@ import {
 	servesAiModel,
 	normalizeProviderId,
 	toStoredProviderId,
+	type SiteAgent,
 } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { getSignInUrl } from '@studio/providers/wpcom';
@@ -1229,6 +1231,13 @@ export async function getSiteDesign(
 				readGlobalStyles( executeCliCommand, sitePath )
 		  )
 		: null;
+}
+
+export async function getSiteAgents(
+	_event: IpcMainInvokeEvent,
+	id: string
+): Promise< SiteAgent[] > {
+	return readSiteAgents( executeCliCommand, id );
 }
 
 export async function fixSiteDesignDrift(

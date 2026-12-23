@@ -83,6 +83,7 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { refreshActiveSite } from 'cli/ai/active-site';
+import { resolveLocalSiteAgent } from 'cli/ai/local-site-agent';
 import { saveTurnCheckpoint } from 'cli/ai/turn-checkpoint';
 import {
 	resolveAiConnection,
@@ -741,8 +742,13 @@ export async function runCommand( options: {
 			.getEntries()
 			.filter( ( entry ) => isStudioCustomEntryOfType( entry, 'studio.bot_turn' ) )
 			.at( -1 )?.data;
-		const bots =
-			isMultiplayerEnabled() && ! ui.activeSite?.remoteSite ? await readOrganizationBots() : [];
+		const site = ui.activeSite;
+		// A chat with a site's own agent stays with that site's agents.
+		const inOrganization =
+			isMultiplayerEnabled() &&
+			! site?.remoteSite &&
+			! ( site?.id && getSessionSiteAgent( sm.getEntries(), site.id ) );
+		const bots = inOrganization ? await readOrganizationBots() : [];
 		const setTurn = async ( data: StudioBotTurnData ) => {
 			await append( ( s ) => appendStudioEntry( s, 'studio.bot_turn', data ) );
 			if ( ui instanceof JsonAdapter ) ui.setBot( data.bot );
@@ -847,24 +853,26 @@ export async function runCommand( options: {
 		const thinking = resolveSessionThinking( sm.getEntries(), model );
 		const site = ui.activeSite;
 		const remoteSite = site?.remoteSite;
-		const siteAgent = remoteSite ? getSessionSiteAgent( sm.getEntries(), remoteSite ) : undefined;
+		const siteData = await refreshActiveSite( site );
+		const siteId = remoteSite ?? site?.id;
+		const siteAgent = siteId ? getSessionSiteAgent( sm.getEntries(), siteId ) : undefined;
 		const mentions = isMultiplayerEnabled()
 			? getMentionedBots( prompt ).map( ( { id } ) => id )
-			: [];
+			: undefined;
 		// The site decides which of its agents answer, from the mentions and its response policies.
-		const ai =
-			remoteSite && siteAgent
-				? await resolveSiteAgent( remoteSite, {
-						agentId: siteAgent.agentId,
-						sessionId,
-						// The model was picked for the chat's own agent.
-						model: mentions.some( ( id ) => id !== siteAgent.agentId )
-							? undefined
-							: siteAgent.model,
-						client,
-						mentions,
-				  } )
-				: await resolveAiConnection( currentProvider, model, { sessionId, thinking } );
+		const siteAgentOptions = siteAgent && {
+			agentId: siteAgent.agentId,
+			sessionId,
+			// The model was picked for the chat's own agent.
+			model: mentions?.some( ( id ) => id !== siteAgent.agentId ) ? undefined : siteAgent.model,
+			client,
+			mentions,
+		};
+		const ai = ! siteAgentOptions
+			? await resolveAiConnection( currentProvider, model, { sessionId, thinking } )
+			: remoteSite
+			? await resolveSiteAgent( remoteSite, siteAgentOptions )
+			: resolveLocalSiteAgent( siteData, !! site?.running, siteAgentOptions );
 		const bot = replier?.bot && ( await readBotFiles( replier.bot ) );
 
 		ui.beginAgentTurn( sessionId );
@@ -875,7 +883,6 @@ export async function runCommand( options: {
 		let enrichedPrompt = isFirst
 			? formatReplyPrompt( siteAgent ? prompt.replace( botMentionPattern, '@$1' ) : prompt, reply )
 			: 'It’s your turn to reply in this chat.';
-		const siteData = await refreshActiveSite( site );
 
 		// Non-image files ride as absolute-path references the agent reads with
 		// its file tools (images travel separately as multimodal content blocks).
@@ -897,7 +904,7 @@ export async function runCommand( options: {
 		// checkpoint fails still runs, noting why.
 		let checkpoint: StudioUserPromptData[ 'checkpoint' ];
 		let checkpointError: string | undefined;
-		if ( isFirst && siteData && ( await hasAutomaticCheckpoints( siteData ) ) ) {
+		if ( isFirst && siteData && ! siteAgent && ( await hasAutomaticCheckpoints( siteData ) ) ) {
 			( { checkpoint, error: checkpointError } = await saveTurnCheckpoint(
 				siteData,
 				displayMessage,

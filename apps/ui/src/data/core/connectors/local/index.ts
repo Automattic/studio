@@ -418,6 +418,9 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		async getSiteDesign( siteId ) {
 			return api( `/sites/${ encodeURIComponent( siteId ) }/design` );
 		},
+		async getSiteAgents( siteId ) {
+			return api( `/sites/${ encodeURIComponent( siteId ) }/agents` );
+		},
 		async fixSiteDesignDrift( siteId, fixes ) {
 			return api( `/sites/${ encodeURIComponent( siteId ) }/design/fixes`, {
 				method: 'POST',

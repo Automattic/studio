@@ -212,19 +212,24 @@ async function createRemoteAiSession(
 	return hydrateAiSessionSummary( created, { placement } );
 }
 
+function getActiveSiteId( entries: LoadedAiSession[ 'entries' ] ): string | undefined {
+	const site = resolveActiveSiteFromEntries( entries );
+	return site?.remoteSite ?? site?.id;
+}
+
 export async function setSessionSiteAgent(
 	rootDirectory: string,
 	sessionId: string,
 	selection: SiteAgentSelection
 ): Promise< void > {
 	const { summary, entries } = await loadAiSession( rootDirectory, sessionId );
-	const remoteSite = resolveActiveSiteFromEntries( entries )?.remoteSite;
-	if ( ! remoteSite ) {
-		throw new Error( `Session ${ summary.id } has no remote site` );
+	const siteId = getActiveSiteId( entries );
+	if ( ! siteId ) {
+		throw new Error( `Session ${ summary.id } has no site` );
 	}
 	await appendStudioEntry( rootDirectory, summary.id, 'studio.site_agent', {
 		...selection,
-		siteId: remoteSite,
+		siteId,
 	} );
 }
 
@@ -235,8 +240,8 @@ export async function setSessionSiteAgentModel(
 	model: string
 ): Promise< void > {
 	const { summary, entries } = await loadAiSession( rootDirectory, sessionId );
-	const remoteSite = resolveActiveSiteFromEntries( entries )?.remoteSite;
-	const siteAgent = remoteSite && getSessionSiteAgent( entries, remoteSite );
+	const siteId = getActiveSiteId( entries );
+	const siteAgent = siteId && getSessionSiteAgent( entries, siteId );
 	if ( ! siteAgent ) {
 		throw new Error( `Session ${ summary.id } has no site agent` );
 	}

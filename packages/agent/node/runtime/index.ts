@@ -352,7 +352,11 @@ async function runAgentSessionTurn(
 		controller.signal.throwIfAborted();
 		const context = { host: config.host, liveSite: live };
 		photo = await prepareLiveGalleryEdit( context, config.images, config.liveGalleryEdit );
-		const media = await chatMediaContext( context, config.activeSite, config.images );
+		// A local site's own agent gets the images themselves: importing them is Studio's agent's work.
+		const importsMedia = !! remoteSite || ! config.ai.stream;
+		const media = importsMedia
+			? await chatMediaContext( context, config.activeSite, config.images )
+			: '';
 		// Pi awaits agent listeners before persisting a message and calling the model.
 		// A queued correction may never reach message_start.
 		let initial = true;
@@ -363,7 +367,7 @@ async function runAgentSessionTurn(
 				return;
 			}
 			const images = steering.shift();
-			if ( ! images?.length ) return;
+			if ( ! importsMedia || ! images?.length ) return;
 			const context = await chatMediaContext(
 				{ host: config.host, liveSite: live },
 				config.activeSite,

@@ -248,6 +248,15 @@ it( 'rejects invalid sort choices and recovers invalid stored values', async () 
 	} );
 } );
 
+it( 'turns multiplayer on only with STUDIO_MULTIPLAYER=1', async () => {
+	const context = { sitesRoot: configDir };
+	expect( ( await readUserPreferences( context ) ).multiplayer ).toBe( false );
+
+	vi.stubEnv( 'STUDIO_MULTIPLAYER', '1' );
+	expect( ( await readUserPreferences( context ) ).multiplayer ).toBe( true );
+	vi.unstubAllEnvs();
+} );
+
 it( 'pulls with a Jetpack Backup unless STUDIO_ENABLE_PULL_REPRINT is set', async () => {
 	const context = { sitesRoot: configDir };
 	expect( ( await readUserPreferences( context ) ).reprintPull ).toBeUndefined();

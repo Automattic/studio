@@ -384,6 +384,7 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 
 **2. Everyday use.**
 
+- [ ] Shared chats on live sites: reading them in WordPress Studio ([#7039](https://github.com/Automattic/studio/pull/7039), draft), then replying in them
 - [ ] Add bot, and the Bots screen with each bot's model, access and policies
 - [ ] Approvals in the conversation ([agents-api#708](https://github.com/Automattic/agents-api/pull/708))
 - [ ] The sidebar with the organization, sites, bots and people
@@ -400,7 +401,6 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 - [ ] Channels beyond sites in the sidebar, and the organization switcher
 - [ ] Moving a bot from the computer to a server
 - [ ] Conversations with several bots and people on WordPress.com sites. The site decides who answers and WordPress.com runs each bot; this is on for a test site only
-- [ ] Shared chats on live sites in WordPress Studio ([#7039](https://github.com/Automattic/studio/pull/7039), draft, reading only), then replying in them
 - [ ] Automations that post in a site's own channels
 - [ ] The mobile app ([#6731](https://github.com/Automattic/studio/pull/6731), draft), with notifications
 - [ ] Sites and accounts that aren't WordPress

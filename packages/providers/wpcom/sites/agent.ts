@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { createA2AConnection, getConversation, listConversations } from '../../a2a';
-import { jetpackBridgeInnerBody, postJetpackBridge } from './jetpack-bridge';
-import type { AiConnection, SiteAgent, SiteAgentOptions } from '../../types';
+import { runSiteMemberAction } from '../../site-members';
+import { getJetpackBridge, jetpackBridgeInnerBody, postJetpackBridge } from './jetpack-bridge';
+import type { AiConnection, SiteAgent, SiteAgentOptions, SiteMemberAction } from '../../types';
 
 const accessibleAgents = z.object( {
 	data: z.object( { agents: z.array( z.object( { slug: z.string(), label: z.string() } ) ) } ),
@@ -75,4 +76,22 @@ export async function getSiteConversation(
 	conversationId: string
 ) {
 	return getConversation( agentEndpoint( auth, agentId ), conversationId );
+}
+
+// Who is in one of the site's conversations, or a change to when a bot answers there.
+export function runConversationMemberAction(
+	{ token, blogId }: SiteAuth,
+	action: SiteMemberAction,
+	values: Record< string, string >
+) {
+	return runSiteMemberAction( action, values, async ( name, input ) => {
+		const path = `/wp-abilities/v1/abilities/${ name }/run/`;
+		// WordPress runs an ability that only reads on GET, and the others on POST.
+		const body =
+			action === 'members'
+				? await getJetpackBridge( blogId, token, path, { input } )
+				: jetpackBridgeInnerBody( await postJetpackBridge( blogId, token, path, { input } ) );
+		const result = z.object( { data: z.unknown(), error: z.undefined().optional() } );
+		return result.safeParse( body ).data?.data ?? body;
+	} );
 }

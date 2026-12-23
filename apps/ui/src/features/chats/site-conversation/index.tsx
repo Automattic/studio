@@ -1,4 +1,4 @@
-import { botMentionPattern, getMentionedBots } from '@studio/agent/protocol/bot-mention';
+import { getMentions, mentionPattern } from '@studio/agent/protocol/bot-mention';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { Button } from '@studio/ds';
 import { DEFAULT_PROVIDER_ID, getDefaultAiModel } from '@studio/providers';
@@ -7,6 +7,7 @@ import { clsx } from 'clsx';
 import { useState, type ReactNode } from 'react';
 import { toast } from '@/data/app-messages';
 import { useWorkspaceSites } from '@/data/queries/use-live-sites';
+import { useSitePeople } from '@/data/queries/use-site-members';
 import {
 	SendError,
 	useConversationAgents,
@@ -60,6 +61,7 @@ export function SiteConversationView( {
 	const { data, isError, isFetching, refetch } = query;
 	const { sending, send } = useSendToSiteConversation( site, query );
 	const agents = useConversationAgents( site );
+	const people = useSitePeople( site, conversationId, !! data );
 	const [ scrollNode, setScrollNode ] = useState< HTMLDivElement | null >( null );
 	const { prepareSend } = useAnchoredScroll( {
 		scrollNode,
@@ -74,9 +76,9 @@ export function SiteConversationView( {
 	const onSend = async ( prompt: string ) => {
 		const id = crypto.randomUUID();
 		prepareSend( id );
-		const mentions = getMentionedBots( prompt ).map( ( bot ) => bot.id );
+		const mentions = getMentions( prompt );
 		// The composer is free for the next message while the agents answer this one.
-		send( id, { text: prompt.replace( botMentionPattern, '@$1' ), mentions } ).catch(
+		send( id, { text: prompt.replace( mentionPattern, '@$1' ), mentions } ).catch(
 			( error: unknown ) => {
 				const arrived = error instanceof SendError && error.arrived;
 				toast.error(
@@ -110,8 +112,7 @@ export function SiteConversationView( {
 					site={ site }
 					live
 					end={
-						// Only a server Studio runs commands on lists its members here.
-						data && site?.liveRemote?.provider === 'ssh' ? (
+						data && site ? (
 							<SiteMembersButton site={ site } conversationId={ conversationId } />
 						) : null
 					}
@@ -129,9 +130,10 @@ export function SiteConversationView( {
 							siteAgent={ { agentId: data.agentId } }
 							model={ getDefaultAiModel( DEFAULT_PROVIDER_ID ) }
 							bots={ agents }
+							people={ people }
 							environment="live"
 							busy={ false }
-							placeholder={ __( 'Message everyone, or @ a bot' ) }
+							placeholder={ __( 'Message everyone, or @ someone' ) }
 							onSend={ onSend }
 							onInterrupt={ async () => undefined }
 						/>

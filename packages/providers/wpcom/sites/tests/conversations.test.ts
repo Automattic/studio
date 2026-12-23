@@ -5,10 +5,12 @@ import { json } from 'node:stream/consumers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { wpcomSites } from '../index';
 
-const requests: { path?: string; headers: IncomingHttpHeaders; body: unknown }[] = [];
+const requests: { method?: string; path?: string; headers: IncomingHttpHeaders; body: unknown }[] =
+	[];
 let reply: { status?: number; body: object };
 const server = createServer( async ( req, res ) => {
-	requests.push( { path: req.url, headers: req.headers, body: await json( req ) } );
+	const body = req.method === 'GET' ? undefined : await json( req );
+	requests.push( { method: req.method, path: req.url, headers: req.headers, body } );
 	res.writeHead( reply.status ?? 200 ).end( JSON.stringify( { jsonrpc: '2.0', ...reply.body } ) );
 } );
 const config = { token: 'secret' } as never;
@@ -107,4 +109,23 @@ it( 'lists nothing for a site without the method, and fails when the site can’
 	await expect( wpcomSites.conversations!.list( config, 123, 'site-agent' ) ).rejects.toThrow(
 		'could not load'
 	);
+} );
+
+it( 'reads who is in a conversation, and changes when a bot answers there', async () => {
+	const members = [ { member: 'user:5', name: 'Dana' } ];
+	reply = { body: { code: 200, body: { data: { members, can_update: true } } } };
+	const run = ( name: string, input = {} ) =>
+		wpcomSites.action!( config, name, { site: '123', conversation: 'c1', ...input } );
+	await expect( run( 'members' ) ).resolves.toEqual( {
+		canUpdate: true,
+		members: [ { type: 'person', id: '5', name: 'Dana' } ],
+	} );
+	reply = { body: { code: 200, body: { data: { success: true } } } };
+	const change = { bot: 'ledger', policy: '{"respond":"never"}' };
+	await expect( run( 'updateMember', change ) ).resolves.toEqual( { success: true } );
+	reply = {
+		body: { code: 403, body: { error: 'ability_invalid_permissions', data: { status: 403 } } },
+	};
+	await expect( run( 'updateMember', change ) ).rejects.toThrow( 'can’t do this' );
+	expect( requests.map( ( { method } ) => method ) ).toEqual( [ 'GET', 'POST', 'POST' ] );
 } );

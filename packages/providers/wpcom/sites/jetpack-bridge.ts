@@ -29,6 +29,29 @@ export async function postJetpackBridge(
 	return response.json();
 }
 
+/** Reads from a site's REST API through the WordPress.com Jetpack proxy: the site's own body. */
+export async function getJetpackBridge(
+	siteId: number,
+	token: string,
+	innerPath: string,
+	query: Record< string, unknown >
+): Promise< unknown > {
+	const params = new URLSearchParams( {
+		http_envelope: '1',
+		path: innerPath,
+		query: JSON.stringify( query ),
+		json: 'true',
+	} );
+	const response = await fetch(
+		`https://public-api.wordpress.com/rest/v1.1/jetpack-blogs/${ siteId }/rest-api/?${ params }`,
+		{ headers: { Authorization: `Bearer ${ token }` } }
+	);
+	if ( ! response.ok ) {
+		throw new Error( `HTTP ${ response.status }` );
+	}
+	return jetpackBridgeInnerBody( await response.json() );
+}
+
 /** The site's own response body inside a Jetpack-bridge envelope, parsed. */
 export function jetpackBridgeInnerBody( envelope: unknown ): unknown {
 	if ( ! envelope || typeof envelope !== 'object' ) {

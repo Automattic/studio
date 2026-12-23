@@ -205,8 +205,11 @@ import {
 } from '@studio/common/sites/metadata';
 import { getSitePublishStatus } from '@studio/common/sites/publish-status';
 import {
+	getSiteConversation,
 	getSiteCreationVisibility,
 	getSiteVisibility,
+	listConversationAgents,
+	listSiteConversations,
 	activateRemoteSite,
 	setSiteVisibility,
 	resolveRemoteSite,
@@ -224,6 +227,7 @@ import {
 } from '@studio/common/sites/site-email';
 import { readSiteAgents } from '@studio/common/sites/site-agents';
 import { readActiveThemeSlug, readGlobalStyles } from '@studio/common/sites/site-identity';
+import { sshAgentHost } from '@studio/common/lib/ssh-agent-host';
 import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
 import { readSiteSource } from '@studio/common/sites/site-source';
 import {
@@ -246,7 +250,7 @@ import {
 	type CatalogModel,
 	type SitesProviderId,
 } from '@studio/providers';
-import { getProviderServices } from '@studio/providers/services';
+import { getProviderServices, setSshAgentHost } from '@studio/providers/services';
 import { getSignInUrl } from '@studio/providers/wpcom';
 import { getSignInCallbackPage } from '@studio/common/lib/wpcom-sign-in-page';
 import express from 'express';
@@ -405,6 +409,7 @@ function sanitizeTracksProps( value: unknown ): TracksProps {
 
 export async function startLocalServer( options: LocalServerOptions ): Promise< LocalServer > {
 	await initializeTour();
+	setSshAgentHost( sshAgentHost );
 	const { cliBinary, nodeBinary, sessionsRoot, sitesRoot, uiDist } = options;
 	const port = options.port ?? Number( process.env.STUDIO_LOCAL_SERVER_PORT ?? DEFAULT_PORT );
 
@@ -2162,6 +2167,48 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					getProviderServices( provider ),
 					remoteSiteIdParam( provider, req ),
 					req.body?.step
+				)
+			);
+		} )
+	);
+	api.get(
+		'/remote-sites/:provider/:remoteSiteId/agents/:agentId/conversations',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
+			res.json(
+				await listSiteConversations(
+					getProviderServices( provider ),
+					remoteSiteIdParam( provider, req ),
+					req.params.agentId
+				)
+			);
+		} )
+	);
+	api.get(
+		'/remote-sites/:provider/:remoteSiteId/conversation-agents',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
+			res.json(
+				await listConversationAgents(
+					getProviderServices( provider ),
+					remoteSiteIdParam( provider, req )
+				)
+			);
+		} )
+	);
+	api.get(
+		'/remote-sites/:provider/:remoteSiteId/agents/:agentId/conversations/:conversationId',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
+			res.json(
+				await getSiteConversation(
+					getProviderServices( provider ),
+					remoteSiteIdParam( provider, req ),
+					req.params.agentId,
+					req.params.conversationId
 				)
 			);
 		} )

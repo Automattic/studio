@@ -6,6 +6,7 @@ import { indexRoute, leaveRoute } from './route-index';
 import { newSessionRoute } from './route-new-session';
 import { noSitesRoute } from './route-no-sites';
 import { sessionDetailRoute } from './route-session-detail';
+import { siteConversationRoute } from './route-site-conversation';
 import { siteHomeRoute } from './route-site-home';
 import type { RouterContext } from './layout-root';
 
@@ -16,6 +17,7 @@ const routeTree = rootRoute.addChildren( [
 		newSessionRoute,
 		noSitesRoute,
 		sessionDetailRoute,
+		siteConversationRoute,
 		siteHomeRoute,
 	] ),
 ] );

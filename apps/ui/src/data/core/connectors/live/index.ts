@@ -8,9 +8,12 @@ import {
 	createSite,
 	exportAccountData,
 	forgetBrowserData,
+	getSiteConversation,
 	getSiteVisibility,
 	keepSiteInSidebar,
 	listSidebarSites,
+	listConversationAgents,
+	listSiteConversations,
 	onSignInChanged,
 	readAgentInstructions,
 	readAiSettings,
@@ -294,6 +297,12 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			previewChanged: null,
 		} ),
 		activateRemoteSite: local( 'activateRemoteSite' ),
+		listSiteConversations: async ( _provider, id, agentId ) =>
+			listSiteConversations( { token: token(), blogId: Number( id ) }, agentId ),
+		listConversationAgents: async ( _provider, id ) =>
+			listConversationAgents( { token: token(), blogId: Number( id ) } ),
+		getSiteConversation: async ( _provider, id, agentId, conversationId ) =>
+			getSiteConversation( { token: token(), blogId: Number( id ) }, agentId, conversationId ),
 		getSiteVisibility: ( _provider, id ) => getSiteVisibility( token(), Number( id ) ),
 		setSiteVisibility: ( _provider, id, value ) =>
 			setSiteVisibility( token(), Number( id ), value ),

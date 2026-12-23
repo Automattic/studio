@@ -1,12 +1,14 @@
 import { createAssistantMessageEventStream } from '@earendil-works/pi-ai/utils/event-stream';
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
+import { createRpcRequest, requestHeaders, type EndpointOptions } from './request';
 import type { AgentClient, AiConnection } from '../types';
 import type { AssistantMessage, TextContent, TranscriptContext } from '@earendil-works/pi-ai';
 
+export { getConversation, listConversations } from './conversations';
 export { readAgentIcon } from './icon';
 
-// The A2A version this client speaks, sent as a header with every request.
+// The A2A version this client chats in, sent as a header with every turn's requests.
 const PROTOCOL_VERSION = '1.0';
 
 const agentCard = z.object( {
@@ -157,12 +159,6 @@ function rpcResult( payload: unknown ) {
 	return result;
 }
 
-function requestHeaders( headers: HeadersInit | undefined, accept: string ) {
-	const result = new Headers( headers );
-	result.set( 'Accept', accept );
-	return result;
-}
-
 // The JSON-RPC responses in a stream. A server may answer an error with plain JSON instead.
 async function* rpcPayloads( response: Response ): AsyncGenerator< unknown > {
 	if ( response.headers.get( 'Content-Type' )?.startsWith( 'application/json' ) ) {
@@ -231,15 +227,6 @@ function messageParts( context: TranscriptContext ) {
 		}
 		return { raw, mediaType: part.mimeType };
 	} );
-}
-
-interface EndpointOptions extends Pick< RequestInit, 'redirect' > {
-	endpoint: string;
-	headers?: HeadersInit;
-	// Refresh rejected credentials without restarting an accepted turn (e.g. during polling).
-	refreshHeaders?: ( signal?: AbortSignal ) => Promise< HeadersInit >;
-	// Whether the agent's card declares streaming. Without a card, the agent is taken to stream.
-	streaming?: boolean;
 }
 
 // Where a chat with an agent stands. Pass it back as options to continue it with the next message.
@@ -379,38 +366,13 @@ async function runTurn(
 ) {
 	signal?.throwIfAborted();
 	const endpoint = 'resolve' in connection ? await connection.resolve( signal ) : connection;
-	let requestAuth = endpoint.headers;
-	let refreshHeaders = endpoint.refreshHeaders;
-	let credentialsRejected = false;
 	const streaming = endpoint.streaming ?? true;
+	const { request, credentialsRejected } = createRpcRequest( endpoint, {
+		'A2A-Version': PROTOCOL_VERSION,
+		...( connection.client && { 'A2A-Extensions': CLIENT_CONTEXT_EXTENSION } ),
+	} );
 	const call = async ( method: string, params: object, accept: string, callSignal = signal ) => {
-		const body = JSON.stringify( { jsonrpc: '2.0', id: crypto.randomUUID(), method, params } );
-		const send = async () => {
-			credentialsRejected = false;
-			const headers = requestHeaders( requestAuth, accept );
-			headers.set( 'Content-Type', 'application/json' );
-			headers.set( 'A2A-Version', PROTOCOL_VERSION );
-			if ( connection.client ) {
-				headers.set( 'A2A-Extensions', CLIENT_CONTEXT_EXTENSION );
-			}
-			const response = await fetch( endpoint.endpoint, {
-				method: 'POST',
-				headers,
-				body,
-				signal: callSignal,
-				redirect: endpoint.redirect,
-			} );
-			credentialsRejected = response.status === 401 || response.status === 403;
-			return response;
-		};
-		let response = await send();
-		if ( refreshHeaders && response.status === 401 ) {
-			await response.body?.cancel();
-			callSignal?.throwIfAborted();
-			requestAuth = await refreshHeaders( callSignal );
-			refreshHeaders = undefined;
-			response = await send();
-		}
+		const response = await request( method, params, accept, callSignal );
 		if ( ! response.ok ) {
 			const payload: unknown = await response.json().catch( () => undefined );
 			const parsed = rpcResponse.safeParse( payload );
@@ -551,7 +513,7 @@ async function runTurn(
 				if ( error instanceof RpcError && error.code === TASK_NOT_FOUND ) {
 					throw new ConnectionLostError();
 				}
-				if ( credentialsRejected || ++failures === MAX_POLL_FAILURES ) throw error;
+				if ( credentialsRejected() || ++failures === MAX_POLL_FAILURES ) throw error;
 			}
 		}
 	};

@@ -71,6 +71,8 @@ import type { WorkspaceLayout } from '@studio/common/types/workspace-layout';
 import type { DesignFix } from '@studio/design-md';
 import type {
 	NewSite,
+	SiteConversation,
+	SiteConversationSummary,
 	SiteCreationVisibility,
 	SiteActivationStep,
 	SiteActivationResult,
@@ -114,6 +116,7 @@ export type { StudioAssistantQuota } from '@studio/common/lib/studio-assistant-q
 export type { StudioAssistantTopUpPricing } from '@studio/common/lib/studio-assistant-top-up-pricing';
 export type { StudioReferral } from '@studio/common/lib/studio-referral';
 export type { SiteDesign } from '@studio/common/sites/site-design';
+export type { SiteConversation, SiteConversationSummary } from '@studio/providers';
 export type {
 	SiteEmail,
 	SiteEmailAddress,
@@ -434,6 +437,20 @@ export interface Connector {
 		id: string | number,
 		step: SiteActivationStep
 	): Promise< SiteActivationResult >;
+	// The conversations a live site's agent keeps on the site, newest first.
+	listSiteConversations(
+		provider: SitesProviderId,
+		id: string | number,
+		agentId: string
+	): Promise< SiteConversationSummary[] >;
+	// The site's agents that can take part in its conversations.
+	listConversationAgents( provider: SitesProviderId, id: string | number ): Promise< SiteAgent[] >;
+	getSiteConversation(
+		provider: SitesProviderId,
+		id: string | number,
+		agentId: string,
+		conversationId: string
+	): Promise< SiteConversation >;
 	getSiteVisibility(
 		provider: SitesProviderId,
 		id: string | number

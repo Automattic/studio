@@ -20,6 +20,9 @@ import type {
 	ProviderServices,
 	ProviderSites,
 	ResolveFrom,
+	SiteAgent,
+	SiteConversation,
+	SiteConversationSummary,
 	SiteCreationVisibility,
 	SiteVisibility,
 	SitesProviderId,
@@ -278,4 +281,33 @@ export async function setSiteVisibility(
 	const capability = sites( provider ).visibility;
 	if ( ! capability ) throw new Error( 'This provider does not support visibility settings.' );
 	return capability.set( await config( provider ), id, value );
+}
+
+export async function listSiteConversations(
+	provider: SitesProvider,
+	id: Site[ 'id' ],
+	agentId: string
+): Promise< SiteConversationSummary[] > {
+	const { conversations } = sites( provider );
+	return conversations ? conversations.list( await config( provider ), id, agentId ) : [];
+}
+
+export async function listConversationAgents(
+	provider: SitesProvider,
+	id: Site[ 'id' ]
+): Promise< SiteAgent[] > {
+	return ( await sites( provider ).conversations?.agents?.( await config( provider ), id ) ) ?? [];
+}
+
+export async function getSiteConversation(
+	provider: SitesProvider,
+	id: Site[ 'id' ],
+	agentId: string,
+	conversationId: string
+): Promise< SiteConversation > {
+	const { conversations } = sites( provider );
+	if ( ! conversations ) {
+		throw new Error( `${ getProvider( provider.id ).label } sites have no conversations.` );
+	}
+	return conversations.get( await config( provider ), id, agentId, conversationId );
 }

@@ -482,6 +482,29 @@ export interface SiteAgent {
 	defaultModel?: string;
 }
 
+// A conversation a site's agent keeps on the site. The id is also the id of the Studio chat it
+// belongs to, if it started in one.
+export interface SiteConversationSummary {
+	id: string;
+	title?: string;
+	// When its latest message was written.
+	updatedAt?: string;
+}
+
+export interface SiteConversation {
+	id: string;
+	updatedAt?: string;
+	messages: {
+		id: string;
+		role: 'user' | 'assistant';
+		text: string;
+		// The name of the person who wrote it.
+		author?: string;
+		// The id of the agent that wrote it.
+		agent?: string;
+	}[];
+}
+
 // A temporary site a provider built from a local site.
 export interface PreviewSite extends RemoteSite {
 	// The link that opens it for anyone, once the provider made one.
@@ -678,6 +701,22 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		id: Site[ 'id' ],
 		options: SiteAgentOptions & { agentId: SiteAgent[ 'id' ] }
 	): AiConnection;
+	// The conversations one of the site's agents keeps on the site, for the user to read.
+	conversations?: {
+		// The agents that can take part, under the ids the conversations use.
+		agents?( config: Config | undefined, id: Site[ 'id' ] ): Promise< SiteAgent[] >;
+		list(
+			config: Config | undefined,
+			id: Site[ 'id' ],
+			agentId: SiteAgent[ 'id' ]
+		): Promise< SiteConversationSummary[] >;
+		get(
+			config: Config | undefined,
+			id: Site[ 'id' ],
+			agentId: SiteAgent[ 'id' ],
+			conversationId: string
+		): Promise< SiteConversation >;
+	};
 	// The sites the account can sync with. A deleted site stays in the list
 	// while it is connected (`connectedIds`).
 	list(

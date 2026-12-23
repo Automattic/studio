@@ -1,0 +1,5 @@
+.author {
+	align-self: flex-end;
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}

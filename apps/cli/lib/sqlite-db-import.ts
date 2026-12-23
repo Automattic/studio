@@ -1,13 +1,13 @@
-import { spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { __, sprintf } from '@wordpress/i18n';
 import { needsSqliteSetup } from 'cli/lib/sqlite-integration';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
+import type { DatabaseSync } from 'node:sqlite';
 
-const SQLITE_SIDECARS = [ '', '-wal', '-shm' ] as const;
+const SQLITE_SIDECARS = [ '-wal', '-shm' ] as const;
+const SQLITE_BUSY_TIMEOUT_MS = 5000;
 
 export type SqliteDbImportResult = {
 	exitCode: number;
@@ -123,51 +123,44 @@ async function importSqliteDatabase(
 		return fail( __( 'SQLite dot-commands are not allowed in import files.' ) );
 	}
 
-	const sqlite3 = await findSqlite3();
-	if ( ! sqlite3 ) {
-		return fail(
-			__(
-				'The sqlite3 CLI binary could not be found. Please ensure it is installed and available on your PATH.'
-			)
-		);
-	}
-
 	const backupDir = await fs.promises.mkdtemp( path.join( os.tmpdir(), 'studio-db-import-' ) );
+	const backupPath = path.join( backupDir, 'backup.sqlite' );
+	let database: DatabaseSync | undefined;
+
 	try {
-		await checkpointDatabase( sqlite3, dbPath );
-		await backupDatabase( dbPath, backupDir );
+		const { backup, DatabaseSync } = await import( 'node:sqlite' );
+		database = new DatabaseSync( dbPath, { timeout: SQLITE_BUSY_TIMEOUT_MS } );
+		database.exec( `PRAGMA busy_timeout = ${ SQLITE_BUSY_TIMEOUT_MS }` );
+		await backup( database, backupPath );
 
-		const importFile = path.join( backupDir, `${ randomUUID() }.sql` );
-		await fs.promises.writeFile( importFile, buildImportSql( contents, request.skipOptimization ) );
-
-		const result = await runSqlite3( sqlite3, [ dbPath ], importFile );
-		if ( result.exitCode !== 0 ) {
-			await restoreDatabase( dbPath, backupDir );
-			const detail = result.stderr.trim() || result.stdout.trim();
-			return fail(
-				detail
-					? sprintf(
-							/* translators: 1: SQL dump path, 2: sqlite3 error text */
-							__( "Could not import '%1$s'. The existing database was left unchanged.\n%2$s" ),
-							importedFrom,
-							detail
-					  )
-					: sprintf(
-							__( "Could not import '%s'. The existing database was left unchanged." ),
-							importedFrom
-					  )
-			);
+		try {
+			if ( ! request.skipOptimization ) {
+				database.exec( 'PRAGMA foreign_keys=OFF' );
+				database.exec( 'PRAGMA ignore_check_constraints=ON' );
+				database.exec( 'PRAGMA synchronous=OFF' );
+			}
+			database.exec( transformImportSql( contents ) );
+		} catch ( error ) {
+			closeDatabase( database );
+			database = undefined;
+			await restoreDatabase( dbPath, backupPath );
+			return fail( importFailureMessage( importedFrom, error ) );
 		}
 
 		return {
 			exitCode: 0,
 			stdout: sprintf( __( "Success: Imported from '%s'." ), importedFrom ) + '\n',
-			stderr: result.stderr,
+			stderr: '',
 		};
 	} catch ( error ) {
-		await restoreDatabase( dbPath, backupDir );
+		closeDatabase( database );
+		database = undefined;
+		if ( fs.existsSync( backupPath ) ) {
+			await restoreDatabase( dbPath, backupPath );
+		}
 		throw error;
 	} finally {
+		closeDatabase( database );
 		await fs.promises.rm( backupDir, { recursive: true, force: true } );
 	}
 }
@@ -180,6 +173,23 @@ function fail( message: string ): SqliteDbImportResult {
 	};
 }
 
+function importFailureMessage( importedFrom: string, error: unknown ): string {
+	const detail = error instanceof Error ? error.message.trim() : String( error ).trim();
+	if ( ! detail ) {
+		return sprintf(
+			__( "Could not import '%s'. The existing database was left unchanged." ),
+			importedFrom
+		);
+	}
+
+	return sprintf(
+		/* translators: 1: SQL dump path, 2: SQLite error text */
+		__( "Could not import '%1$s'. The existing database was left unchanged.\n%2$s" ),
+		importedFrom,
+		detail
+	);
+}
+
 function resolveImportPath( sitePath: string, file: string ): string {
 	return path.isAbsolute( file ) ? file : path.resolve( sitePath, file );
 }
@@ -188,91 +198,34 @@ function getSqliteDatabasePath( sitePath: string ): string {
 	return path.join( sitePath, 'wp-content', 'database', '.ht.sqlite' );
 }
 
-function buildImportSql( contents: string, skipOptimization: boolean ): string {
+function transformImportSql( contents: string ): string {
 	let sql = contents.replace( /INSERT INTO/g, 'INSERT OR IGNORE INTO' );
 	sql = sql.replace( /\bCREATE TABLE (?!IF NOT EXISTS\b)/gi, 'CREATE TABLE IF NOT EXISTS ' );
 	sql = sql.replace( /\bCREATE TRIGGER (?!IF NOT EXISTS\b)/gi, 'CREATE TRIGGER IF NOT EXISTS ' );
 	sql = sql.replace( /\bCREATE VIEW (?!IF NOT EXISTS\b)/gi, 'CREATE VIEW IF NOT EXISTS ' );
 	sql = sql.replace( /\bCREATE INDEX (?!IF NOT EXISTS\b)/gi, 'CREATE INDEX IF NOT EXISTS ' );
-	sql = sql.replace(
+	return sql.replace(
 		/\bCREATE UNIQUE INDEX (?!IF NOT EXISTS\b)/gi,
 		'CREATE UNIQUE INDEX IF NOT EXISTS '
 	);
-
-	const lines = [ '.bail on' ];
-	if ( ! skipOptimization ) {
-		lines.push(
-			'PRAGMA foreign_keys=OFF;',
-			'PRAGMA ignore_check_constraints=ON;',
-			'PRAGMA synchronous=OFF;',
-			'PRAGMA journal_mode=MEMORY;'
-		);
-	}
-	lines.push( sql );
-	return lines.join( '\n' );
 }
 
-async function findSqlite3(): Promise< string | null > {
-	const binary = process.platform === 'win32' ? 'sqlite3.exe' : 'sqlite3';
-	const result = await runProcess( binary, [ '--version' ] );
-	return result.exitCode === 0 ? binary : null;
-}
-
-async function checkpointDatabase( sqlite3: string, dbPath: string ): Promise< void > {
-	await runSqlite3( sqlite3, [ dbPath, 'PRAGMA wal_checkpoint(TRUNCATE);' ] );
-}
-
-async function backupDatabase( dbPath: string, backupDir: string ): Promise< void > {
+async function restoreDatabase( dbPath: string, backupPath: string ): Promise< void > {
+	await fs.promises.copyFile( backupPath, dbPath );
 	for ( const suffix of SQLITE_SIDECARS ) {
-		const source = `${ dbPath }${ suffix }`;
-		if ( fs.existsSync( source ) ) {
-			await fs.promises.copyFile( source, path.join( backupDir, path.basename( source ) ) );
-		}
+		await fs.promises.rm( `${ dbPath }${ suffix }`, { force: true } );
 	}
 }
 
-async function restoreDatabase( dbPath: string, backupDir: string ): Promise< void > {
-	for ( const suffix of SQLITE_SIDECARS ) {
-		const destination = `${ dbPath }${ suffix }`;
-		const backup = path.join( backupDir, path.basename( destination ) );
-		if ( fs.existsSync( backup ) ) {
-			await fs.promises.copyFile( backup, destination );
-		} else if ( suffix && fs.existsSync( destination ) ) {
-			await fs.promises.rm( destination, { force: true } );
-		}
+function closeDatabase( database: DatabaseSync | undefined ): void {
+	if ( ! database ) {
+		return;
 	}
-}
-
-async function runSqlite3(
-	sqlite3: string,
-	args: string[],
-	initFile?: string
-): Promise< { exitCode: number; stdout: string; stderr: string } > {
-	const sqliteArgs = initFile ? [ '-init', initFile, ...args, '.exit' ] : args;
-	return runProcess( sqlite3, sqliteArgs );
-}
-
-function runProcess(
-	command: string,
-	args: string[]
-): Promise< { exitCode: number; stdout: string; stderr: string } > {
-	return new Promise( ( resolve ) => {
-		const child = spawn( command, args, { stdio: [ 'ignore', 'pipe', 'pipe' ] } );
-		let stdout = '';
-		let stderr = '';
-		child.stdout.on( 'data', ( chunk ) => {
-			stdout += chunk.toString();
-		} );
-		child.stderr.on( 'data', ( chunk ) => {
-			stderr += chunk.toString();
-		} );
-		child.on( 'error', () => {
-			resolve( { exitCode: 1, stdout, stderr } );
-		} );
-		child.on( 'close', ( code ) => {
-			resolve( { exitCode: code ?? 1, stdout, stderr } );
-		} );
-	} );
+	try {
+		database.close();
+	} catch {
+		// The import already failed; restore still needs the handle released.
+	}
 }
 
 async function readStream( stream: NodeJS.ReadableStream ): Promise< string > {

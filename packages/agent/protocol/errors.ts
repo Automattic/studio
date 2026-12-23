@@ -1,4 +1,5 @@
 import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent';
+import { __ } from '@wordpress/i18n';
 
 // The proxy's refusals carry their code inside the message text, since the AI
 // SDKs surface only the message string; these helpers key on those codes.
@@ -75,13 +76,14 @@ export function getAgentEndFailure( event: AgentSessionEvent ): { message: strin
  * the message (`529 {"type":"error","error":{…}}`), and Gemini nests another
  * JSON error inside its `message` string. This drops the status codes and
  * replaces the body with its innermost message. A 429 with no body is the
- * SDK's stand-in for a rate limit, so it becomes a retry hint. For display
- * only: the helpers above key on codes it drops.
+ * SDK's stand-in for a rate limit, so it becomes recovery copy for a stopped
+ * turn. Active auto-retries use their own retry wording. For display only:
+ * the helpers above key on codes it drops.
  */
 export function formatErrorMessage( message: string ): string {
 	const trimmed = message.trim();
 	if ( isBodylessRateLimitError( trimmed ) ) {
-		return 'Too many requests, retrying shortly';
+		return __( 'Too many requests. Try again in a moment.' );
 	}
 	const start = trimmed.indexOf( '{' );
 	const end = trimmed.lastIndexOf( '}' );

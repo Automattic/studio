@@ -237,7 +237,7 @@ it( 'keeps the reply link as the only reference when an annotation is also a rep
 } );
 
 describe( 'Conversation copy buttons', () => {
-	it( 'replaces a bodyless 429 with a retry message instead of the raw status', () => {
+	it( 'replaces a bodyless 429 with recovery copy on a Failed turn', () => {
 		renderConversation(
 			loadedSession( [
 				promptEntry( 'Build the site' ),
@@ -245,9 +245,10 @@ describe( 'Conversation copy buttons', () => {
 			] )
 		);
 		expect( screen.getByRole( 'alert' ) ).toHaveTextContent(
-			'Too many requests, retrying shortly'
+			'Too many requests. Try again in a moment.'
 		);
 		expect( screen.queryByText( '429 status code (no body)' ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'Too many requests, retrying shortly' ) ).not.toBeInTheDocument();
 		expect( screen.getByText( /^Failed/ ) ).toBeVisible();
 	} );
 

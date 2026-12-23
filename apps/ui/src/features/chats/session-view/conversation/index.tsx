@@ -13,7 +13,6 @@ import {
 	formatErrorMessage,
 	isAiAccessRequiredError,
 	isAiBlockedError,
-	isBodylessRateLimitError,
 	isOutOfCreditsError,
 	isUsageCapError,
 } from '@studio/agent/protocol/errors';
@@ -104,8 +103,6 @@ const TurnErrorMarker = memo( function TurnErrorMarker( { message }: { message: 
 		text = <AiAccessRequiredNotice quota={ quota } />;
 	} else if ( isUsageCap ) {
 		text = formatUsageCapNotice( quota?.costResetDate );
-	} else if ( isBodylessRateLimitError( message ) ) {
-		text = __( 'Too many requests, retrying shortly' );
 	} else {
 		text =
 			formatErrorMessage( message ) ||

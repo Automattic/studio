@@ -222,12 +222,12 @@ describe( 'formatErrorMessage', () => {
 		expect( formatErrorMessage( 'Bad template {name}' ) ).toBe( 'Bad template {name}' );
 	} );
 
-	it( 'replaces a bodyless 429 with a plain-language retry message', () => {
+	it( 'replaces a bodyless 429 with recovery copy for a stopped turn', () => {
 		expect( formatErrorMessage( '429 status code (no body)' ) ).toBe(
-			'Too many requests, retrying shortly'
+			'Too many requests. Try again in a moment.'
 		);
 		expect( formatErrorMessage( ' 429 status code (no body) ' ) ).toBe(
-			'Too many requests, retrying shortly'
+			'Too many requests. Try again in a moment.'
 		);
 	} );
 

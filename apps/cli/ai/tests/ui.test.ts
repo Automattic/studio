@@ -869,6 +869,34 @@ describe( 'AiChatUI.handleEvent', () => {
 		);
 	} );
 
+	it( 'shows recovery copy when a bodyless 429 ends the turn', () => {
+		const ui = Object.create( AiChatUI.prototype ) as {
+			handleEvent: ( e: unknown ) => unknown;
+			[ key: string ]: unknown;
+		};
+		ui.hideLoader = vi.fn();
+		ui.showError = vi.fn();
+		ui.usageCapReached = false;
+		ui.wasInterrupted = false;
+		ui.replayMode = true;
+
+		ui.handleEvent( {
+			type: 'agent_end',
+			willRetry: false,
+			messages: [
+				{
+					role: 'assistant',
+					stopReason: 'error',
+					errorMessage: '429 status code (no body)',
+					content: [],
+				},
+			],
+		} );
+
+		expect( ui.showError ).toHaveBeenCalledWith( 'Too many requests. Try again in a moment.' );
+		expect( ui.showError ).not.toHaveBeenCalledWith( 'Too many requests, retrying shortly' );
+	} );
+
 	it( 'strips legacy media widget payload lines from tool results', () => {
 		const { ui, messages } = makeRenderUi();
 		ui.handleEvent( {

@@ -28,10 +28,10 @@ const getUrlVariants = ( url: string ) => {
 };
 
 // Search the database for the old site URL and replace it with the new one.
-export const updateSiteUrl = async ( site: ConfigSite, { includeHome = false } = {} ) => {
+export const updateSiteUrl = async ( site: ConfigSite ) => {
 	const newUrl = getSiteUrl( site );
 	const siteUrl = await readUrlOption( site, 'siteurl' );
-	const homeUrl = includeHome ? await readUrlOption( site, 'home' ) : '';
+	const homeUrl = await readUrlOption( site, 'home' );
 	const withoutProtocol = ( url: string ) => url.replace( /^https?:\/\//, '' );
 	// A home URL that only differs by protocol is already covered by the siteurl search.
 	const hasSeparateHome =

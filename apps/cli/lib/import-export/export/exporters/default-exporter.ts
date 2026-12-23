@@ -46,6 +46,11 @@ function isNotFound( error: unknown ): boolean {
 	return ( error as NodeJS.ErrnoException )?.code === 'ENOENT';
 }
 
+// Archive entries and skip warnings use forward slashes on every platform.
+function toArchiveEntryName( relativePath: string ): string {
+	return relativePath.replace( /\\/g, '/' );
+}
+
 async function isDanglingSymlink( filePath: string, error: unknown ): Promise< boolean > {
 	if ( ! isNotFound( error ) ) return false;
 	return ( await fsPromises.lstat( filePath ).catch( () => undefined ) )?.isSymbolicLink() ?? false;
@@ -245,7 +250,7 @@ export class DefaultExporter extends ImportExportEventEmitter implements Exporte
 		if ( Array.isArray( pathsToArchive ) ) {
 			for ( const itemPath of pathsToArchive ) {
 				const fullPath = path.join( this.options.site.path, 'wp-content', itemPath );
-				const archivePath = path.join( 'wp-content', itemPath );
+				const archivePath = toArchiveEntryName( path.join( 'wp-content', itemPath ) );
 
 				if (
 					this.isExactPathExcluded( archivePath ) ||
@@ -282,7 +287,7 @@ export class DefaultExporter extends ImportExportEventEmitter implements Exporte
 						continue;
 					}
 					files.push( {
-						sourcePath: resolvedPath,
+						sourcePath: fullPath,
 						name: archivePath,
 						required: Boolean( this.options.specificSelectionPaths ),
 					} );
@@ -331,7 +336,6 @@ export class DefaultExporter extends ImportExportEventEmitter implements Exporte
 				await Promise.race( [ closed, archiveWritten ] );
 			} finally {
 				source.destroy();
-				await handle.close().catch( () => undefined );
 			}
 		}
 	}
@@ -355,10 +359,13 @@ export class DefaultExporter extends ImportExportEventEmitter implements Exporte
 		} );
 
 		for ( const relativePath of relativePaths ) {
-			const entryPathRelativeToArchiveRoot = path.join( archivePath, relativePath );
+			const entryPathRelativeToArchiveRoot = path.posix.join(
+				toArchiveEntryName( archivePath ),
+				relativePath
+			);
 			const fullEntryPathOnDisk = path.join(
 				this.options.site.path,
-				entryPathRelativeToArchiveRoot
+				...entryPathRelativeToArchiveRoot.split( '/' )
 			);
 			if (
 				this.isExactPathExcluded( entryPathRelativeToArchiveRoot ) ||

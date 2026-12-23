@@ -1,21 +1,9 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createStagingDirectory } from '../staging-directory';
-
-function unusedPid(): number {
-	for ( let pid = 1_000_000; pid < 1_100_000; pid++ ) {
-		try {
-			process.kill( pid, 0 );
-		} catch ( error ) {
-			if ( ( error as NodeJS.ErrnoException ).code !== 'EPERM' ) {
-				return pid;
-			}
-		}
-	}
-	throw new Error( 'No unused process id available for the staging cleanup test' );
-}
 
 describe( 'createStagingDirectory', () => {
 	let root: string;
@@ -30,7 +18,7 @@ describe( 'createStagingDirectory', () => {
 
 	it( 'removes what a killed export left and keeps everything else', async () => {
 		const running = await createStagingDirectory( root );
-		const deadPid = unusedPid();
+		const deadPid = spawnSync( process.execPath, [ '--version' ] ).pid;
 		const abandoned = running.replace( `-${ process.pid }-`, `-${ deadPid }-` );
 		const otherComputer = path.join( root, `.studio-export-another-computer-${ deadPid }-abc123` );
 		const unrelated = path.join( root, '.studio-export-notes' );

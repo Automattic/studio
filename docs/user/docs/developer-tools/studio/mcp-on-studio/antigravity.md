@@ -9,7 +9,7 @@ The plugin adds WordPress Studio’s Model Context Protocol (MCP) server, named 
 ## Before you start
 
 - Google Antigravity, installed and signed in, with the `agy` command in your terminal.
-- Node.js 22 or later on your `PATH`. The plugin starts its MCP server with `node`.
+- Node.js 22.15 or later on your `PATH`. The plugin starts its MCP server with `node`.
 
 ## Install the plugin
 

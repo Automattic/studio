@@ -357,7 +357,8 @@ export interface Connector {
 		defaultPath: string,
 		options?: { allowBlueprints?: boolean; allowSiteFiles?: boolean; usePath?: boolean }
 	): Promise< SelectedSiteFolder | null >;
-	comparePaths( path1: string, path2: string ): Promise< boolean >;
+	// The index of the first of `paths` that is the same folder as `path`, or -1.
+	findSamePath( paths: string[], path: string ): Promise< number >;
 
 	getWordPressVersions(): Promise< WordPressVersion[] >;
 	// Reads the WordPress version installed at the site's path. Resolves to

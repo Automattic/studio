@@ -1418,17 +1418,21 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	api.post(
-		'/paths/compare',
+		'/paths/find-same',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const { path1, path2 } = req.body as { path1?: string; path2?: string };
-			// Confine both operands to the directory new sites go to before any
+			const { paths, path: target } = req.body as { paths: string[]; path: string };
+			// Confine every path to the directory new sites go to before any
 			// filesystem access: proposed paths live there, so a non-match outside it
 			// is the correct answer.
 			const root = await readDefaultSiteDirectory( sitesRoot );
-			const confined1 = path1 ? confineToRoot( root, path1 ) : null;
-			const confined2 = path2 ? confineToRoot( root, path2 ) : null;
-			const equal = !! confined1 && !! confined2 && arePathsEqual( confined1, confined2 );
-			res.json( { equal } );
+			const confinedTarget = confineToRoot( root, target );
+			const index = confinedTarget
+				? paths.findIndex( ( candidate ) => {
+						const confined = confineToRoot( root, candidate );
+						return !! confined && arePathsEqual( confined, confinedTarget );
+				  } )
+				: -1;
+			res.json( { index } );
 		} )
 	);
 

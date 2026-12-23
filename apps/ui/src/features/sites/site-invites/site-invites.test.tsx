@@ -25,7 +25,11 @@ function setup( {
 		}
 	);
 	const site: SiteInvites = {
-		agents: [ { id: 'helper', name: 'Helper' } ],
+		agents: [
+			{ id: 'helper', name: 'Helper' },
+			{ id: 'baker', name: 'Baker' },
+		],
+		canInviteToAll: true,
 		channels,
 		invites: [],
 	};
@@ -74,7 +78,8 @@ it( 'makes a link to a new channel once, even when the first invite fails, and c
 	const { user, failures, openInvites, calls } = setup();
 	failures.push( new Error( 'The site didn’t complete the request.' ) );
 	const dialog = await openInvites();
-	await user.click( await dialog.findByRole( 'button', { name: 'Create link' } ) );
+	await user.click( await dialog.findByRole( 'checkbox', { name: 'Helper' } ) );
+	await user.click( dialog.getByRole( 'button', { name: 'Create link' } ) );
 	expect( await dialog.findByRole( 'alert' ) ).toHaveTextContent( 'Couldn’t create invite' );
 	await user.click( dialog.getByRole( 'button', { name: 'Create link' } ) );
 	expect( await dialog.findByRole( 'textbox', { name: 'Invite link' } ) ).toHaveValue( link );
@@ -99,17 +104,19 @@ it( 'makes a link to a new channel once, even when the first invite fails, and c
 	expect( calls( 'cancelInvite' )[ 0 ][ 2 ] ).toEqual( { site: server.id, invite: '9' } );
 } );
 
-it( 'emails an invite to an existing channel', async () => {
+it( 'emails an invite to an existing channel and all bots', async () => {
 	const { user, openInvites, calls } = setup( { channels: [ { id: 3, name: 'Kitchen' } ] } );
 	const dialog = await openInvites();
 	fireEvent.change( await dialog.findByRole( 'textbox', { name: 'Email (optional)' } ), {
 		target: { value: 'dana@example.com' },
 	} );
+	await user.click( dialog.getByRole( 'checkbox', { name: 'All bots' } ) );
 	await user.click( dialog.getByRole( 'button', { name: 'Send invite' } ) );
 	expect( await dialog.findByText( /Invite sent to dana@example.com/ ) ).toBeVisible();
 	expect( calls( 'createChannel' ) ).toHaveLength( 0 );
 	expect( calls( 'createInvite' )[ 0 ][ 2 ] ).toMatchObject( {
 		channel: '3',
+		agents: '*',
 		email: 'dana@example.com',
 		role: '',
 	} );

@@ -28,6 +28,7 @@ import {
 	SelectValue,
 	Spinner,
 } from '@studio/ds';
+import { ALL_SITE_AGENTS } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { useId, useState, type FormEvent } from 'react';
 import { getRemoteSiteName } from '@/data/remote-site-name';
@@ -90,6 +91,7 @@ function InviteForm( { data, create }: { data: SiteInvites; create: Invites[ 'cr
 	const [ channel, setChannel ] = useState( String( channels[ 0 ]?.id ?? NEW_CHANNEL ) );
 	const [ channelName, setChannelName ] = useState< string >( () => __( 'Team' ) );
 	const [ chosen, setChosen ] = useState( agents.length === 1 ? [ agents[ 0 ].id ] : [] );
+	const [ all, setAll ] = useState( false );
 	const address = email.trim();
 	const isNew = channel === NEW_CHANNEL;
 	const sending = create.isPending;
@@ -107,7 +109,7 @@ function InviteForm( { data, create }: { data: SiteInvites; create: Invites[ 'cr
 		create.mutate( {
 			invite: {
 				channel: isNew ? { name: channelName.trim() } : Number( channel ),
-				agents: chosen,
+				agents: all ? ALL_SITE_AGENTS : chosen,
 				email: address,
 				canEdit: access === 'edit',
 			},
@@ -191,12 +193,29 @@ function InviteForm( { data, create }: { data: SiteInvites; create: Invites[ 'cr
 				) }
 				<Field role="group" aria-labelledby={ `${ id }-bots` }>
 					<FieldTitle id={ `${ id }-bots` }>{ __( 'Bots they can chat with' ) }</FieldTitle>
+					{ data.canInviteToAll && (
+						<Field orientation="horizontal">
+							<Checkbox
+								id={ `${ id }-all-bots` }
+								checked={ all }
+								disabled={ sending }
+								aria-describedby={ `${ id }-all-bots-help` }
+								onCheckedChange={ setAll }
+							/>
+							<FieldContent>
+								<FieldLabel htmlFor={ `${ id }-all-bots` }>{ __( 'All bots' ) }</FieldLabel>
+								<FieldDescription id={ `${ id }-all-bots-help` }>
+									{ __( 'Includes bots added later.' ) }
+								</FieldDescription>
+							</FieldContent>
+						</Field>
+					) }
 					{ agents.map( ( agent ) => (
 						<Field key={ agent.id } orientation="horizontal">
 							<Checkbox
 								id={ `${ id }-bot-${ agent.id }` }
-								checked={ chosen.includes( agent.id ) }
-								disabled={ sending }
+								checked={ all || chosen.includes( agent.id ) }
+								disabled={ sending || all }
 								onCheckedChange={ ( checked ) =>
 									setChosen( ( current ) =>
 										checked
@@ -225,7 +244,7 @@ function InviteForm( { data, create }: { data: SiteInvites; create: Invites[ 'cr
 					type="submit"
 					loadingMode="replace"
 					loading={ sending }
-					disabled={ ! chosen.length || ( isNew && ! channelName.trim() ) }
+					disabled={ ( ! all && ! chosen.length ) || ( isNew && ! channelName.trim() ) }
 				>
 					{ address ? __( 'Send invite' ) : __( 'Create link' ) }
 				</Button>
@@ -283,8 +302,10 @@ function OpenInvites( { data, cancel }: { data: SiteInvites; cancel: Invites[ 'c
 	const describe = ( invite: SiteInvite ) =>
 		[
 			data.channels.find( ( { id } ) => id === invite.channel_id )?.name,
-			...invite.agents.map(
-				( slug ) => data.agents.find( ( agent ) => agent.id === slug )?.name ?? slug
+			...invite.agents.map( ( slug ) =>
+				slug === ALL_SITE_AGENTS
+					? __( 'All bots' )
+					: data.agents.find( ( agent ) => agent.id === slug )?.name ?? slug
 			),
 			sprintf(
 				/* translators: %s: date. */ __( 'Expires %s' ),

@@ -19,6 +19,7 @@ const inviteSchema = z.object( {
 
 const invitesSchema = z.object( {
 	agents: siteAgentsSchema,
+	canInviteToAll: z.boolean(),
 	channels: z.array( z.object( { id: z.number(), name: z.string() } ) ),
 	invites: z.array( inviteSchema ),
 } );
@@ -95,7 +96,8 @@ do {
 	}
 	$cursor = $page['next_cursor'];
 } while ( $cursor );
-echo json_encode( array( 'agents' => $agents, 'channels' => $channels, 'invites' => $invites ) );`;
+$all = defined( 'WP_Agent_Access::ALL_AGENTS' ) && current_user_can( 'manage_options' );
+echo json_encode( array( 'agents' => $agents, 'canInviteToAll' => $all, 'channels' => $channels, 'invites' => $invites ) );`;
 
 function abilityPhp( name: string, input: object ): string {
 	const encoded = Buffer.from( JSON.stringify( input ) ).toString( 'base64' );

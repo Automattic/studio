@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useConnector } from '@/data/core';
+import { ALL_SITE_AGENTS } from '@studio/providers';
 import type { SiteDetails } from '@/data/core';
 import type {
 	CreatedSiteInvite,
@@ -13,7 +14,7 @@ const siteInvitesQueryKey = ( siteId: string ) => [ 'site-invites', siteId ] as 
 export interface NewSiteInvite {
 	// A channel on the site, or the name of one to create.
 	channel: number | { name: string };
-	agents: string[];
+	agents: string[] | typeof ALL_SITE_AGENTS;
 	// Empty for a link anyone can use.
 	email: string;
 	canEdit: boolean;
@@ -60,12 +61,16 @@ export function useSiteInvites( site: SiteDetails ) {
 		} ) => {
 			let id = channel;
 			if ( typeof id !== 'number' ) {
-				id = await createChannel( id.name, agents );
+				const all = queryClient.getQueryData< SiteInvites >( queryKey )?.agents ?? [];
+				id = await createChannel(
+					id.name,
+					agents === ALL_SITE_AGENTS ? all.map( ( agent ) => agent.id ) : agents
+				);
 				onChannel( id );
 			}
 			return ( await run( 'createInvite', {
 				channel: String( id ),
-				agents: agents.join( ',' ),
+				agents: agents === ALL_SITE_AGENTS ? agents : agents.join( ',' ),
 				email,
 				role: email && canEdit ? 'editor' : '',
 			} ) ) as CreatedSiteInvite;

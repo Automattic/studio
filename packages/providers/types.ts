@@ -877,9 +877,14 @@ export interface SiteInviteChannel {
 	name: string;
 }
 
+// In place of agent ids, every agent people can chat with on the site, now or later.
+export const ALL_SITE_AGENTS = '*';
+
 // The channels the user can invite people to, the bots to name, and the invites still open.
 export interface SiteInvites {
 	agents: Pick< SiteAgent, 'id' | 'name' >[];
+	// Whether the user can give access to all bots, including ones added later.
+	canInviteToAll: boolean;
 	channels: SiteInviteChannel[];
 	invites: SiteInvite[];
 }

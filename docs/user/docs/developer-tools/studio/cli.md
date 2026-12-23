@@ -105,7 +105,8 @@ Commands:
   studio start                       Start site
   studio stop                        Stop site(s)
   studio delete [sites..]            Delete a site and its chats
-  studio status                      Get status of site
+  studio status                      Show a site’s status and details, including where it
+                                     saves the email it sends
   studio checkpoint                  Save and restore checkpoints of a site’s files and
                                      database
   studio push                        Push your local site to a WordPress.com site, or

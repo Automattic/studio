@@ -2,6 +2,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { describeSiteAgents, SITE_AGENTS_PHP, siteAgentsSchema } from '../site-agent';
 import { RemoteSiteError } from '../errors';
+import { isSiteInviteAction, runSiteInviteAction } from '../site-invites';
 import {
 	formatSshAddress,
 	isPhpCommand,
@@ -10,7 +11,7 @@ import {
 	sitePath,
 	sshHostInput,
 } from './address';
-import { connectAgent } from './agent';
+import { connectAgent, runPhp } from './agent';
 import { sshProvider, type SshSite } from './descriptor';
 import { openLiveSite } from './live';
 import { pullOverSsh } from './pull';
@@ -119,12 +120,17 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 	list: async () => [],
 	resolve: ( _config, from ) => resolve( from ),
 	agent: ( _config, id, options ) => connectAgent( id, options, connection ),
-	action: async ( _config, name, input ) => {
+	action: async ( _config, name, input, site ) => {
 		if ( name === 'hosts' ) {
 			return listSshHosts();
 		}
 		if ( name === 'addHost' ) {
 			return addSshHost( parseForm( sshHostInput(), { port: '', key: '', ...input } ) );
+		}
+		if ( site && isSiteInviteAction( name ) ) {
+			return runSiteInviteAction( name, input, ( php ) =>
+				runPhp( connection( site ), site.url, php, site.wpUser?.trim() ?? '' )
+			);
 		}
 		throw new Error( `SSH has no ${ name } action.` );
 	},

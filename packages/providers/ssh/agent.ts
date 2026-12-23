@@ -17,7 +17,7 @@ export function setSshAgentHost( value: SshAgentHost ): void {
 	host = value;
 }
 
-async function runPhp(
+export async function runPhp(
 	site: SshConnection,
 	url: string,
 	php: string,

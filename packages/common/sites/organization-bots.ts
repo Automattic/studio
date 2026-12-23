@@ -52,18 +52,17 @@ export async function saveOrganizationBots( listed: unknown ): Promise< Organiza
 export type ListedBot = Pick< OrganizationBot, 'id' | 'name' | 'icon' | 'job' | 'answers' >;
 
 /** A bot to add, or with an id, one to change. */
-export const botDraftSchema = z.object( {
+const botDraftSchema = z.object( {
 	id: z.string().optional(),
 	name: z.string().trim().min( 1 ),
 	job: z.string().trim(),
 } );
 /** Which messages a bot answers, Studio's own agent included. Saved on its own. */
-export const botAnswersSchema = z.object( {
+const botAnswersSchema = z.object( {
 	id: z.string(),
 	answers: z.enum( [ 'always', 'mention' ] ),
 } );
 export const botChangeSchema = z.union( [ botAnswersSchema, botDraftSchema ] );
-export type BotDraft = z.infer< typeof botDraftSchema >;
 export type BotChange = z.infer< typeof botChangeSchema >;
 
 async function runOrganizationCommand(

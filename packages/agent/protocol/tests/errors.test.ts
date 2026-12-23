@@ -170,6 +170,19 @@ describe( 'getAgentEndFailure', () => {
 		);
 		expect( getAgentEndFailure( event ) ).toBeNull();
 	} );
+
+	it( 'returns null for a retryable bodyless 429 so the turn is not closed as failed', () => {
+		const event = agentEnd(
+			[
+				assistantMessage( {
+					stopReason: 'error',
+					errorMessage: '429 status code (no body)',
+				} ),
+			],
+			{ willRetry: true }
+		);
+		expect( getAgentEndFailure( event ) ).toBeNull();
+	} );
 } );
 
 describe( 'formatErrorMessage', () => {
@@ -207,5 +220,20 @@ describe( 'formatErrorMessage', () => {
 			'400 {"error":"invalid_grant"}'
 		);
 		expect( formatErrorMessage( 'Bad template {name}' ) ).toBe( 'Bad template {name}' );
+	} );
+
+	it( 'replaces a bodyless 429 with a plain-language retry message', () => {
+		expect( formatErrorMessage( '429 status code (no body)' ) ).toBe(
+			'Too many requests, retrying shortly'
+		);
+		expect( formatErrorMessage( ' 429 status code (no body) ' ) ).toBe(
+			'Too many requests, retrying shortly'
+		);
+	} );
+
+	it( 'leaves a usage-cap 429 for the quota notice', () => {
+		expect( formatErrorMessage( `${ USAGE_CAP_ERROR_PREFIX }: 429 status code (no body)` ) ).toBe(
+			`${ USAGE_CAP_ERROR_PREFIX }: 429 status code (no body)`
+		);
 	} );
 } );

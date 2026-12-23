@@ -237,6 +237,33 @@ it( 'keeps the reply link as the only reference when an annotation is also a rep
 } );
 
 describe( 'Conversation copy buttons', () => {
+	it( 'replaces a bodyless 429 with a retry message instead of the raw status', () => {
+		renderConversation(
+			loadedSession( [
+				promptEntry( 'Build the site' ),
+				turnClosedEntry( 'error', '429 status code (no body)' ),
+			] )
+		);
+		expect( screen.getByRole( 'alert' ) ).toHaveTextContent(
+			'Too many requests, retrying shortly'
+		);
+		expect( screen.queryByText( '429 status code (no body)' ) ).not.toBeInTheDocument();
+		expect( screen.getByText( /^Failed/ ) ).toBeVisible();
+	} );
+
+	it( 'keeps a retrying turn in the working state instead of Failed', () => {
+		renderConversation(
+			loadedSession( [
+				promptEntry( 'Build the site' ),
+				assistantTextEntry( 'Choosing a look.' ),
+			] ),
+			{ isRunning: true, startedAt: Date.now() }
+		);
+		expect( screen.getByText( 'Working' ) ).toBeVisible();
+		expect( screen.queryByText( /^Failed/ ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( '429 status code (no body)' ) ).not.toBeInTheDocument();
+	} );
+
 	it.each( [ '529 {"error":{"message":"Connection lost."}}', 'studio_code_ai_disabled' ] )(
 		'copies the displayed error without exposing the raw response or a reply action (%s)',
 		async ( message ) => {

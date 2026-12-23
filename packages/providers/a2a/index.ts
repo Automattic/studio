@@ -130,6 +130,9 @@ const END_STATES = [
 ];
 
 const TASK_NOT_FOUND = -32001;
+// Failed status checks in a row that end a reply: over half a minute at the longest delay, so an
+// agent's per-minute rate limit has time to clear.
+const MAX_POLL_FAILURES = 10;
 const rpcResponse = z.object( {
 	result: z.unknown().optional(),
 	error: z.object( { code: z.unknown(), message: z.string() } ).optional(),
@@ -364,7 +367,7 @@ async function runTurn(
 	signal?.throwIfAborted();
 	const endpoint = 'resolve' in connection ? await connection.resolve( signal ) : connection;
 	const streaming = endpoint.streaming ?? true;
-	const request = createRpcRequest( endpoint, {
+	const { request, credentialsRejected } = createRpcRequest( endpoint, {
 		'A2A-Version': PROTOCOL_VERSION,
 		...( connection.client && { 'A2A-Extensions': CLIENT_CONTEXT_EXTENSION } ),
 	} );
@@ -496,18 +499,21 @@ async function runTurn(
 		}
 	};
 	const poll = async ( id: string ) => {
+		let failures = 0;
 		for ( let backoff = 250; ; backoff = Math.min( backoff * 2, 4_000 ) ) {
 			await wait( backoff, signal );
 			try {
 				const response = await call( 'GetTask', { id }, 'application/json' );
 				const ended = receive( { task: taskSchema.parse( rpcResult( await response.json() ) ) } );
 				if ( ended ) return ended;
+				failures = 0;
 			} catch ( error ) {
+				signal?.throwIfAborted();
 				// The server keeps no record of the task, so its reply can't be recovered.
 				if ( error instanceof RpcError && error.code === TASK_NOT_FOUND ) {
 					throw new ConnectionLostError();
 				}
-				throw error;
+				if ( credentialsRejected() || ++failures === MAX_POLL_FAILURES ) throw error;
 			}
 		}
 	};

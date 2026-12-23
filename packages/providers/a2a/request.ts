@@ -20,21 +20,30 @@ export function createRpcRequest(
 ) {
 	let requestAuth = endpoint.headers;
 	let refreshHeaders = endpoint.refreshHeaders;
-	return async ( method: string, params: object, accept: string, signal?: AbortSignal ) => {
+	let credentialsRejected = false;
+	const request = async (
+		method: string,
+		params: object,
+		accept: string,
+		signal?: AbortSignal
+	) => {
 		const body = JSON.stringify( { jsonrpc: '2.0', id: crypto.randomUUID(), method, params } );
-		const send = () => {
+		const send = async () => {
+			credentialsRejected = false;
 			const headers = requestHeaders( requestAuth, accept );
 			headers.set( 'Content-Type', 'application/json' );
 			for ( const [ name, value ] of Object.entries( protocolHeaders ) ) {
 				headers.set( name, value );
 			}
-			return fetch( endpoint.endpoint, {
+			const response = await fetch( endpoint.endpoint, {
 				method: 'POST',
 				headers,
 				body,
 				signal,
 				redirect: endpoint.redirect,
 			} );
+			credentialsRejected = response.status === 401 || response.status === 403;
+			return response;
 		};
 		let response = await send();
 		if ( refreshHeaders && response.status === 401 ) {
@@ -46,4 +55,6 @@ export function createRpcRequest(
 		}
 		return response;
 	};
+	// Whether the last request ended with the agent refusing the credentials.
+	return { request, credentialsRejected: () => credentialsRejected };
 }

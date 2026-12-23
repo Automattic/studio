@@ -193,7 +193,7 @@ function SessionViewContent( {
 			: undefined;
 	const siteAgent = sessionId
 		? recordedSiteAgent
-		: resolveDraftSiteAgent( ownerSite?.id, agents, draft );
+		: resolveDraftSiteAgent( ownerSite, agents, draft );
 	const { data: preferences } = useUserPreferences();
 	const multiplayer = !! preferences?.multiplayer;
 	// WordPress.com runs one agent per site, so a chat there switches agents instead.
@@ -907,7 +907,7 @@ function SessionViewContent( {
 						siteAgents={ agents }
 						showInitials={ multiplayer }
 						siteAgent={ siteAgent }
-						offerStudioAgent={ ! sessionId || ! siteAgent }
+						offerStudioAgent={ ! ownerSite?.agentsOnly && ( ! sessionId || ! siteAgent ) }
 						onAgentChange={
 							// A chat with a site agent can move to another of the site's agents, unless
 							// messages mention them.

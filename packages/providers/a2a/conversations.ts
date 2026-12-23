@@ -38,7 +38,7 @@ const TIMEOUT_MS = 30_000;
 
 // Sent without an `A2A-Version` header: A2A 0.3 lists whole conversations, and 1.0 single turns.
 async function listTasks( endpoint: EndpointOptions, params: object ) {
-	const response = await createRpcRequest( endpoint )(
+	const response = await createRpcRequest( endpoint ).request(
 		'ListTasks',
 		params,
 		'application/json',

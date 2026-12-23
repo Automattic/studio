@@ -146,7 +146,7 @@ The message is saved and the turn waits in the queue. The conversation shows tha
 
 Everybody can have an organization of their own in WordPress Studio. Its home is a WordPress that Studio runs out of sight on their computer _(in review)_. It holds WordPress Studio's agent, the bots they create, and their chats with them.
 
-**It's created with the first bot that needs it** _(planned)_: one that doesn't belong to the organization of a hosted site. Someone who only uses WordPress Studio's agent has nothing extra set up or running, and their preferences and chats stay in Studio's own files.
+**It's created with the first bot that needs it** _(planned)_: one they add themselves that doesn't belong to the organization of a hosted site. WordPress Studio's agent isn't tied to a site either, but it's built into Studio and runs without a WordPress of its own. Someone who only uses that agent has nothing extra set up or running, and their preferences and chats stay in Studio's own files. When Studio's own site is created, the agent joins it as a member, so it can share chats with the other bots.
 
 - **Setup is part of adding the bot.** It takes about a minute and shows its progress. If it fails, WordPress Studio's agent keeps working and the person can try again.
 - **Earlier chats stay where they are** and keep working. New chats use the hidden WordPress once it exists.
@@ -474,7 +474,7 @@ Settled on December 22, 2026. Changing one takes a reason, recorded here.
 6. **The organization pays for its bots,** even when they work on someone else's site. A person pays for the bot they bring.
 7. **The default policy is `always` in a one-to-one chat and in a channel or chat started with that bot,** and `mention` everywhere else. WordPress Studio's agent follows the same rule.
 8. **A message to an offline bot waits 24 hours.** Then the conversation says it wasn't answered.
-9. **Studio's own site starts on the computer, with the first bot that needs it.** That is a bot that doesn't belong to a hosted site's organization. Until then nothing hidden is set up or running. Hosting is offered when someone invites a teammate, or wants the same bots on their phone and in the browser.
+9. **Studio's own site starts on the computer, with the first bot that needs it.** That is a bot the person adds that doesn't belong to a hosted site's organization. WordPress Studio's agent is built in and doesn't need it. Until then nothing hidden is set up or running. Hosting is offered when someone invites a teammate, or wants the same bots on their phone and in the browser.
 10. **An admin of a site grants a bot access to it,** sees it listed there, and can remove it. The bot's own permissions and those of the person asking both still apply.
 11. **A bot that runs on a person's computer answers only that person,** because it can reach their files. Bots that answer several people run on a server. WordPress Studio's agent can join the same channels as other bots, under this rule.
 12. **An organization's sites don't have to be WordPress.** Someone who manages the site or account connects it to the organization, and the home decides which bots and people can use that connection.

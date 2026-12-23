@@ -1636,8 +1636,8 @@ export async function isFullscreen( _event: IpcMainInvokeEvent ): Promise< boole
 	return window.isFullScreen();
 }
 
-export function comparePaths( event: IpcMainInvokeEvent, path1: string, path2: string ) {
-	return arePathsEqual( path1, path2 );
+export function findSamePath( _event: IpcMainInvokeEvent, paths: string[], path: string ) {
+	return paths.findIndex( ( candidate ) => arePathsEqual( candidate, path ) );
 }
 
 export async function listLocalFileTree(

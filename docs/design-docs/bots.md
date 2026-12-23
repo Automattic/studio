@@ -18,13 +18,13 @@ Three rules describe the whole model:
 
 **For a business with one site, that site is the home.** There is nothing else to set up, and nobody sees the word organization. Any other arrangement is the same system with a different home:
 
-| Who                                           | Their organization                        | Its home                             |
-| --------------------------------------------- | ----------------------------------------- | ------------------------------------ |
-| Someone working alone in WordPress Studio     | Themselves, with their local sites        | Studio's own site, on their computer |
-| A business with one site                      | The business                              | That site                            |
-| A publication with several sites              | The publication, with all of them         | Its existing WordPress network       |
-| An agency                                     | The agency, working on its clients' sites | A private hosted WordPress           |
-| An agency's client with its own bots and team | The client, separate from the agency      | The client's site                    |
+| Who                                           | Their organization                        | Its home                                                  |
+| --------------------------------------------- | ----------------------------------------- | --------------------------------------------------------- |
+| Someone working alone in WordPress Studio     | Themselves, with their local sites        | Studio's own site, on their computer, once they add a bot |
+| A business with one site                      | The business                              | That site                                                 |
+| A publication with several sites              | The publication, with all of them         | Its existing WordPress network                            |
+| An agency                                     | The agency, working on its clients' sites | A private hosted WordPress                                |
+| An agency's client with its own bots and team | The client, separate from the agency      | The client's site                                         |
 
 **Clients stay separate.** A client that needs its own memory and team is its own organization, and it can give the agency's bots access to its site.
 
@@ -52,7 +52,7 @@ The bots differ in job, tools, model and where they run. To the people using the
 - **Bot**: a named participant that can read a conversation and reply. In code and protocols it is an _agent_ (`agent:<slug>`, `agents/*`, A2A). The interface says bot.
 - **Organization**: the people, bots, channels, knowledge and sites that share one home. A person can belong to several.
 - **Home**: the WordPress an organization lives in. It can be the business's own site, a private WordPress, or Studio's own site. Where this document says the site stores a conversation or decides who answers, it means the home.
-- **Studio's own site**: a WordPress that WordPress Studio runs out of sight on a person's computer. It's the home of their own organization, the one everybody starts with.
+- **Studio's own site**: a WordPress that WordPress Studio runs out of sight on a person's computer. It's the home of their own organization, created when they add their first bot that doesn't belong to a site's organization.
 - **Runtime**: what runs a bot's turn: the site itself, a coding agent on a server, WordPress Studio on a laptop, or a remote service.
 - **Space**: a top-level group of channels.
 - **Channel**: a named place in an organization with members, such as `#general`. It can be about a site, or about anything else.
@@ -144,7 +144,14 @@ The message is saved and the turn waits in the queue. The conversation shows tha
 
 ## Studio's own site
 
-Everybody who uses WordPress Studio starts with an organization of their own. Its home is a WordPress that Studio runs out of sight on their computer _(in review)_. It holds their preferences, WordPress Studio's agent, any bots they create, and chats from before a site exists.
+Everybody can have an organization of their own in WordPress Studio. Its home is a WordPress that Studio runs out of sight on their computer _(in review)_. It holds WordPress Studio's agent, the bots they create, and their chats with them.
+
+**It's created with the first bot that needs it** _(planned)_: one that doesn't belong to the organization of a hosted site. Someone who only uses WordPress Studio's agent has nothing extra set up or running, and their preferences and chats stay in Studio's own files.
+
+- **Setup is part of adding the bot.** It takes about a minute and shows its progress. If it fails, WordPress Studio's agent keeps working and the person can try again.
+- **Earlier chats stay where they are** and keep working. New chats use the hidden WordPress once it exists.
+
+Once it exists:
 
 - **There is no separate global level.** What would be global is the person's own organization, and it works like any other.
 - **People never have to know it's there.** They see bots and chats, not another site to set up or look after.
@@ -385,6 +392,7 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 **2. Everyday use.**
 
 - [ ] Shared chats on live sites: reading them in WordPress Studio ([#7039](https://github.com/Automattic/studio/pull/7039), draft), then replying in them
+- [ ] Create Studio's own site when the first bot that needs it is added, instead of for everybody
 - [ ] Add bot, and the Bots screen with each bot's model, access and policies
 - [ ] Approvals in the conversation ([agents-api#708](https://github.com/Automattic/agents-api/pull/708))
 - [ ] The sidebar with the organization, sites, bots and people
@@ -466,7 +474,7 @@ Settled on December 22, 2026. Changing one takes a reason, recorded here.
 6. **The organization pays for its bots,** even when they work on someone else's site. A person pays for the bot they bring.
 7. **The default policy is `always` in a one-to-one chat and in a channel or chat started with that bot,** and `mention` everywhere else. WordPress Studio's agent follows the same rule.
 8. **A message to an offline bot waits 24 hours.** Then the conversation says it wasn't answered.
-9. **Studio's own site starts on the computer.** Hosting is offered when someone invites a teammate, or wants the same bots on their phone and in the browser.
+9. **Studio's own site starts on the computer, with the first bot that needs it.** That is a bot that doesn't belong to a hosted site's organization. Until then nothing hidden is set up or running. Hosting is offered when someone invites a teammate, or wants the same bots on their phone and in the browser.
 10. **An admin of a site grants a bot access to it,** sees it listed there, and can remove it. The bot's own permissions and those of the person asking both still apply.
 11. **A bot that runs on a person's computer answers only that person,** because it can reach their files. Bots that answer several people run on a server. WordPress Studio's agent can join the same channels as other bots, under this rule.
 12. **An organization's sites don't have to be WordPress.** Someone who manages the site or account connects it to the organization, and the home decides which bots and people can use that connection.

@@ -139,6 +139,22 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		await wp( 'option', 'delete', 'wpcom_public_coming_soon' );
 	} );
 
+	it( 'keeps Jetpack active on a server that has it', TEST, async () => {
+		onServer(
+			'mkdir -p /var/www/html/wp-content/plugins/jetpack && echo "<?php // Plugin Name: Jetpack" > /var/www/html/wp-content/plugins/jetpack/jetpack.php'
+		);
+		onServer( 'acme-wp plugin activate jetpack' );
+		// Not on this computer, so the pushed database doesn't list it.
+		expect( await sync( 'push', 'sqls' ) ).toMatchObject( { code: 0 } );
+		expect( onServer( 'acme-wp plugin list --status=active --field=name' ) ).toContain( 'jetpack' );
+		onServer( 'acme-wp plugin deactivate jetpack' );
+		expect( await sync( 'push', 'sqls' ) ).toMatchObject( { code: 0 } );
+		expect( onServer( 'acme-wp plugin list --status=active --field=name' ) ).not.toContain(
+			'jetpack'
+		);
+		onServer( 'rm -r /var/www/html/wp-content/plugins/jetpack' );
+	} );
+
 	it( 'gives links the server’s URL, though the local database holds another', TEST, async () => {
 		const site = readConfigFile( env ).sites.find( ( entry ) => entry.path === sitePath );
 		const local = `http://localhost:${ site?.port }`;

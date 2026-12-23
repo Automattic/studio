@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { getSections } from './settings-sections';
 
 describe( 'getSections', () => {
+	it( 'lists only the experimental features the host offers', () => {
+		const ids = getSections( 'studio', { experimentalFeatures: { reprintPull: false } } )
+			.flatMap( ( section ) => section.settings )
+			.map( ( entry ) => entry.id );
+		expect( ids ).toContain( 'experimental-reprintPull' );
+		expect( ids ).not.toContain( 'experimental-multiplayer' );
+	} );
+
 	it( 'leaves out the MCP section away from the computer the sites run on', () => {
 		const ids = ( localMachine: boolean ) =>
 			getSections( 'studio', { localMachine } ).map( ( section ) => section.id );

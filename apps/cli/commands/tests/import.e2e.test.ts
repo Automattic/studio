@@ -204,6 +204,51 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio import', () => {
 	}
 
 	it(
+		'switches to the table prefix of an imported database',
+		{ tags: [ 'e2e' ], timeout: 240_000 },
+		async () => {
+			if ( ! env ) {
+				throw new Error( 'CLI e2e env was not initialised' );
+			}
+
+			const source = await createStoppedSite( env, 'Prefix Source', 'prefix-source' );
+			const target = await createStoppedSite( env, 'Prefix Import', 'prefix-target' );
+			const prefixed = path.join( env.root, 'prefixed.sql' );
+			const original = path.join( env.root, 'original.sql' );
+			const plugin = path.join( env.root, 'plugin.sql' );
+			const exported = await runCli(
+				[ 'export', original, '--mode', 'db', '--path', source ],
+				env
+			);
+			expect( exported.code, exported.stderr ).toBe( 0 );
+			// Some tools write each table's DROP and CREATE on one line.
+			fs.writeFileSync(
+				prefixed,
+				fs
+					.readFileSync( original, 'utf8' )
+					.replace( /wp_/g, 'custom_' )
+					.replace( /;\s*CREATE TABLE/g, '; CREATE TABLE' )
+			);
+			fs.writeFileSync( plugin, 'CREATE TABLE `my_options` (`id` int);\n' );
+
+			const site = readConfigFile( env ).sites.find( ( entry ) => entry.path === target );
+			for ( const file of [ prefixed, plugin ] ) {
+				const imported = await runCli( [ 'import', file, '--path', target ], env );
+				expect( imported.code, imported.stderr ).toBe( 0 );
+				expect( ( await wpLines( env, target, 'config', 'get', 'table_prefix' ) ).at( -1 ) ).toBe(
+					'custom_'
+				);
+				expect( ( await wpLines( env, target, 'option', 'get', 'blogname' ) ).at( -1 ) ).toBe(
+					'Prefix Source'
+				);
+				expect( ( await wpLines( env, target, 'option', 'get', 'siteurl' ) ).at( -1 ) ).toBe(
+					`http://localhost:${ String( site?.port ) }`
+				);
+			}
+		}
+	);
+
+	it(
 		'rewrites home links and WordPress subdirectory assets when importing a database',
 		{ tags: [ 'e2e' ], timeout: 240_000 },
 		async () => {

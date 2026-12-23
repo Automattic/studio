@@ -27,7 +27,7 @@ export const pullSiteTool = defineTool(
 	},
 	async ( args, context ) => {
 		try {
-			const { provider, identifier } = parseRemoteSite( args.remoteSite );
+			const { provider } = parseRemoteSite( args.remoteSite );
 			if ( ! getProviderSites( provider ).pull ) {
 				throw new Error(
 					`${ getProvider( provider ).label } sites can only be published to, not pulled.`
@@ -37,7 +37,7 @@ export const pullSiteTool = defineTool(
 			const remoteSite = await context.host.sync.pull(
 				site,
 				args.options ?? 'all',
-				identifier,
+				args.remoteSite,
 				context.onProgress,
 				context.signal
 			);

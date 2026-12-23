@@ -719,6 +719,14 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				) }/conversations`
 			);
 		},
+		async sendSiteConversationMessage( provider, id, agentId, conversationId, message ) {
+			await api(
+				`/remote-sites/${ provider }/${ encodeURIComponent( id ) }/agents/${ encodeURIComponent(
+					agentId
+				) }/conversations/${ encodeURIComponent( conversationId ) }/messages`,
+				{ method: 'POST', body: JSON.stringify( message ) }
+			);
+		},
 		async listConversationAgents( provider, id ) {
 			return api( `/remote-sites/${ provider }/${ encodeURIComponent( id ) }/conversation-agents` );
 		},

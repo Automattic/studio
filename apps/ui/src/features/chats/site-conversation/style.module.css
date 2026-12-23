@@ -3,3 +3,52 @@
 	color: var( --muted-foreground );
 	font-size: var( --text-xs );
 }
+
+.loading {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 );
+	color: var( --muted-foreground );
+}
+
+.members {
+	display: contents;
+}
+
+.members section {
+	display: grid;
+	gap: var( --space-2 );
+	font-size: var( --text-sm );
+}
+
+.members h3 {
+	font-weight: var( --font-weight-medium );
+}
+
+.members ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var( --space-1 ) var( --space-2 );
+}
+
+.members li,
+.name {
+	display: flex;
+	align-items: center;
+	gap: var( --space-1 );
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.members li:not( :last-child ) > span:last-child::after {
+	content: ',';
+}
+
+.bot {
+	display: grid;
+	overflow-wrap: anywhere;
+}
+
+.details {
+	color: var( --muted-foreground );
+}

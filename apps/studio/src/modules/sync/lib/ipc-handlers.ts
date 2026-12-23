@@ -1,3 +1,4 @@
+import { APP_CLIENT } from '@studio/agent/core/clients';
 import { IpcMainInvokeEvent } from 'electron';
 import * as Sentry from '@sentry/electron/main';
 import {
@@ -22,6 +23,7 @@ import {
 	getSiteVisibility as readVisibility,
 	listConversationAgents as readConversationAgents,
 	listSiteConversations as readSiteConversations,
+	sendSiteConversationMessage as sendMessageToSite,
 	setSiteVisibility as writeVisibility,
 	createRemoteSite as createRemoteSiteOnProvider,
 	getRemoteBackupId as readRemoteBackupId,
@@ -39,6 +41,7 @@ import {
 	SITES_PROVIDER_IDS,
 	type NewSite,
 	type ProviderSites,
+	type SiteConversationMessage,
 	type SitesProviderId,
 	SiteVisibility,
 } from '@studio/providers';
@@ -311,6 +314,24 @@ export function listSiteConversations(
 	agentId: string
 ) {
 	return readSiteConversations( getProviderServices( parseProvider( provider ) ), id, agentId );
+}
+
+export function sendSiteConversationMessage(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	id: string | number,
+	agentId: string,
+	conversationId: string,
+	message: SiteConversationMessage
+) {
+	return sendMessageToSite(
+		getProviderServices( parseProvider( provider ) ),
+		id,
+		agentId,
+		conversationId,
+		message,
+		APP_CLIENT
+	);
 }
 
 export function listConversationAgents(

@@ -210,6 +210,7 @@ import {
 	getSiteVisibility,
 	listConversationAgents,
 	listSiteConversations,
+	sendSiteConversationMessage,
 	activateRemoteSite,
 	setSiteVisibility,
 	resolveRemoteSite,
@@ -2183,6 +2184,32 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					req.params.agentId
 				)
 			);
+		} )
+	);
+	api.post(
+		'/remote-sites/:provider/:remoteSiteId/agents/:agentId/conversations/:conversationId/messages',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
+			const message = z
+				.object( {
+					text: z.string().min( 1 ),
+					mentions: z.array( z.object( { type: z.enum( [ 'user', 'agent' ] ), id: z.string() } ) ),
+				} )
+				.safeParse( req.body );
+			if ( ! message.success ) {
+				res.status( 400 ).json( { error: 'Invalid message' } );
+				return;
+			}
+			await sendSiteConversationMessage(
+				getProviderServices( provider ),
+				remoteSiteIdParam( provider, req ),
+				req.params.agentId,
+				req.params.conversationId,
+				message.data,
+				APP_CLIENT
+			);
+			res.json( {} );
 		} )
 	);
 	api.get(

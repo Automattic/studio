@@ -4,7 +4,11 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { getVisibleToasts, runNoticeAction } from '@/data/app-messages';
 import { buildPublishCheckoutUrl } from '@/data/core/connectors/publish-checkout-url';
-import { publishTargetQueryKey, remoteSitesQueryKey } from '@/data/queries/use-remote-sites';
+import {
+	accountSitesQueryKey,
+	publishTargetQueryKey,
+	remoteSitesQueryKey,
+} from '@/data/queries/use-remote-sites';
 import {
 	SNAPSHOTS_QUERY_KEY,
 	SNAPSHOT_USAGE_QUERY_KEY,
@@ -2865,6 +2869,52 @@ it( 'waits for WordPress.com to finish setting up the new site before connecting
 	}
 	expect( connector.connectRemoteSite ).toHaveBeenCalledOnce();
 	expect( screen.queryByRole( 'button', { name: 'Try again' } ) ).not.toBeInTheDocument();
+} );
+
+it( 'shows a readable message when the last checkout site list request is cancelled', async () => {
+	const { connector, queryClient } = setup(
+		{
+			getRemoteSites: async () => [],
+			listAccountSites: async () => [],
+			connectRemoteSite: async () => {},
+		},
+		true
+	);
+	await openFirstDestination();
+	const listed = connector.listAccountSites.mock.calls.length;
+	connector.listAccountSites.mockImplementation( () => new Promise( () => {} ) );
+	vi.useFakeTimers( { shouldAdvanceTime: true } );
+	try {
+		void queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( 'wpcom' ) } );
+		await waitFor( () =>
+			expect( connector.listAccountSites.mock.calls.length ).toBeGreaterThan( listed )
+		);
+		act( () =>
+			connector.emit( 'onSyncConnectSite', {
+				studioSiteId: site.id,
+				remoteSiteId: live.id,
+				autoOpenPush: true,
+			} )
+		);
+		await act( () => vi.advanceTimersByTimeAsync( SITE_READY_TIMEOUT_MS ) );
+		void queryClient.invalidateQueries( { queryKey: accountSitesQueryKey( 'wpcom' ) } );
+		const panel = await screen.findByRole( 'dialog', { name: publishPanelName } );
+		const alert = await within( panel ).findByRole( 'alert' );
+		expect( alert ).toHaveTextContent( 'Couldn’t load your WordPress.com sites.' );
+		expect( alert ).not.toHaveTextContent( 'CancelledError' );
+		expect( within( alert ).getByRole( 'button', { name: 'Try again' } ) ).toBeVisible();
+		expect(
+			getVisibleToasts().find(
+				( notice ) => ! notice.leaving && notice.title === 'Couldn’t connect your new site'
+			)
+		).toMatchObject( {
+			description: 'Couldn’t load your WordPress.com sites.',
+			action: { label: 'Try again' },
+		} );
+		expect( screen.queryByText( 'CancelledError' ) ).not.toBeInTheDocument();
+	} finally {
+		vi.useRealTimers();
+	}
 } );
 
 it( 'uses the shared visibility picker with Spacefast options and saves restricted access', async () => {

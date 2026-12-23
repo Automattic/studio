@@ -32,13 +32,27 @@ export const updateSiteUrl = async ( site: ConfigSite, { includeHome = false } =
 	const newUrl = getSiteUrl( site );
 	const siteUrl = await readUrlOption( site, 'siteurl' );
 	const homeUrl = includeHome ? await readUrlOption( site, 'home' ) : '';
-	const hasSeparateHome = homeUrl !== '' && homeUrl !== siteUrl;
+	const withoutProtocol = ( url: string ) => url.replace( /^https?:\/\//, '' );
+	// A home URL that only differs by protocol is already covered by the siteurl search.
+	const hasSeparateHome =
+		homeUrl !== '' && withoutProtocol( homeUrl ) !== withoutProtocol( siteUrl );
+	// Only a URL that contains the other (such as a subdirectory install) can't be replaced
+	// with a plain search, because the shorter URL would match the start of the longer one.
+	const isNested =
+		hasSeparateHome &&
+		( withoutProtocol( siteUrl ).startsWith( withoutProtocol( homeUrl ) ) ||
+			withoutProtocol( homeUrl ).startsWith( withoutProtocol( siteUrl ) ) );
 	if ( ! siteUrl || ( ! hasSeparateHome && siteUrl === newUrl ) ) {
 		return;
 	}
 
 	let searches = getUrlVariants( siteUrl ).map( ( search ) => ( { search, replace: newUrl } ) );
-	if ( hasSeparateHome ) {
+	if ( hasSeparateHome && ! isNested ) {
+		searches = searches.concat(
+			getUrlVariants( homeUrl ).map( ( search ) => ( { search, replace: newUrl } ) )
+		);
+	}
+	if ( isNested ) {
 		const escapeRegex = ( value: string ) => value.replace( /[.*+?^${}()|[\]\\]/g, '\\$&' );
 		const escapeSlashes = ( value: string ) => value.replace( /[\\/]/g, '\\$&' );
 		// Each style (plain, encoded, JSON-escaped) gets its own pass, with the URL and its
@@ -69,7 +83,7 @@ export const updateSiteUrl = async ( site: ConfigSite, { includeHome = false } =
 				'search-replace',
 				urlToReplace,
 				replace,
-				...( hasSeparateHome ? [ '--regex' ] : [] ),
+				...( isNested ? [ '--regex' ] : [] ),
 				'--skip-columns=guid',
 				'--skip-plugins',
 				'--skip-themes',

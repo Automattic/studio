@@ -201,7 +201,7 @@ function SessionViewContent( {
 		sessionId || inOrganization
 			? recordedSiteAgent
 			: resolveDraftSiteAgent( ownerSite, agents, draft );
-	const organizationBots = useOrganizationBots( { enabled: inOrganization } );
+	const { data: organizationBots } = useOrganizationBots( { enabled: inOrganization } );
 	// WordPress.com runs one agent per site, so a chat there switches agents instead.
 	const mentionsAgents =
 		multiplayer &&

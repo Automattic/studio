@@ -1,18 +1,21 @@
 import { __ } from '@wordpress/i18n';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import {
+	deleteHomeBot,
 	ensureOrganizationHome,
 	listOrganizationBots,
 	runOrganizationWpCli,
+	saveHomeBot,
 } from 'cli/lib/organization-home';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
+import type { BotDraft } from '@studio/common/sites/organization-bots';
 
 const logger = new Logger< string >();
 
 /**
  * Sets up the organization's hidden WordPress and lists its bots, or runs WP-CLI in it when given
- * arguments, which is how a bot is added for now.
+ * arguments.
  */
 export async function runCommand( wpCliArgs: string[] ): Promise< void > {
 	await ensureOrganizationHome( logger );
@@ -48,6 +51,49 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					error instanceof LoggerError
 						? error
 						: new LoggerError( __( 'Failed to list the organization’s bots' ), error )
+				);
+			} finally {
+				await disconnectFromDaemon();
+			}
+		},
+	} );
+};
+
+export async function runBotCommand(
+	action: 'save' | 'delete',
+	{ id, name = '', job = '' }: Partial< BotDraft >
+): Promise< void > {
+	await ensureOrganizationHome( logger );
+	logger.reportResult(
+		action === 'save' ? await saveHomeBot( { id, name, job } ) : await deleteHomeBot( id ?? '' )
+	);
+}
+
+export const registerBotCommand = ( yargs: StudioArgv ) => {
+	return yargs.command( {
+		command: 'organization-bot <action>',
+		// What the apps run to add, change and delete a bot: not for people.
+		describe: false,
+		builder: ( botYargs ) =>
+			botYargs
+				.positional( 'action', { choices: [ 'save', 'delete' ] as const, demandOption: true } )
+				.option( 'id', { type: 'string' } )
+				.option( 'name', { type: 'string' } )
+				.option( 'job', { type: 'string' } )
+				.option( 'path', { hidden: true } ),
+		handler: async ( { action, id, name, job } ) => {
+			try {
+				await runBotCommand( action, { id, name, job } );
+			} catch ( error ) {
+				logger.reportError(
+					error instanceof LoggerError
+						? error
+						: new LoggerError(
+								action === 'save'
+									? __( 'Failed to save the bot' )
+									: __( 'Failed to delete the bot' ),
+								error
+						  )
 				);
 			} finally {
 				await disconnectFromDaemon();

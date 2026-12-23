@@ -20,7 +20,12 @@ if ( 'cli' !== PHP_SAPI ) {
 		ob_start();
 		try {
 			$input  = json_decode( file_get_contents( 'php://input' ), true );
-			$answer = array( 'result' => 'bots' === $input['do'] ? studio_list_bots() : studio_take_turn( $input ) );
+			$answer = array( 'result' => match ( $input['do'] ) {
+				'bots'   => studio_list_bots(),
+				'save'   => studio_save_bot( $input ),
+				'delete' => studio_delete_bot( $input['id'] ),
+				'turn'   => studio_take_turn( $input ),
+			} );
 		} catch ( Throwable $error ) {
 			$answer = array( 'error' => $error->getMessage() );
 		}
@@ -70,11 +75,75 @@ function studio_list_bots() {
 		return array(
 			'id'    => $bot['agent_slug'],
 			'name'  => $bot['agent_name'],
+			'job'   => studio_read_instructions( $bot['agent_id'], 'Job' ),
 			'icon'  => $icon( $files['agent']['icon_url'] ?? '' ),
 			'model' => (string) ( $agent['agent_config']['default_model'] ?? '' ),
 			'files' => $files['files'] ?? array(),
 		);
 	}, $bots ) );
+}
+
+// A bot's job is a section of its instructions, so it can be read and changed there too. A bot that
+// came from elsewhere may not have one.
+function studio_read_instructions( $agent_id, $section ) {
+	$read = wp_get_ability( 'datamachine/get-agent-memory' )->execute( array( 'agent_id' => $agent_id, 'file' => 'SOUL.md', 'section' => $section ) );
+	return is_wp_error( $read ) ? '' : trim( (string) ( $read['content'] ?? '' ) );
+}
+
+function studio_write_instructions( $agent_id, $section, $content ) {
+	studio_run( 'datamachine/update-agent-memory', array( 'agent_id' => $agent_id, 'file' => 'SOUL.md', 'section' => $section, 'content' => $content, 'mode' => 'set' ) );
+}
+
+function studio_introduce( $name ) {
+	return 'You are **' . $name . '**.';
+}
+
+function studio_find_bot( $id ) {
+	foreach ( studio_get_bots() as $bot ) {
+		if ( $id === $bot['agent_slug'] ) {
+			return $bot;
+		}
+	}
+	throw new Exception( 'That bot is no longer there.' );
+}
+
+function studio_save_bot( $input ) {
+	if ( ! empty( $input['id'] ) ) {
+		$bot = studio_find_bot( $input['id'] );
+		if ( $input['name'] !== $bot['agent_name'] ) {
+			studio_run( 'datamachine/update-agent', array( 'agent_id' => $bot['agent_id'], 'agent_name' => $input['name'] ) );
+			// Its introduction follows, unless someone wrote their own.
+			if ( studio_introduce( $bot['agent_name'] ) === studio_read_instructions( $bot['agent_id'], 'Identity' ) ) {
+				studio_write_instructions( $bot['agent_id'], 'Identity', studio_introduce( $input['name'] ) );
+			}
+		}
+		if ( studio_read_instructions( $bot['agent_id'], 'Job' ) !== $input['job'] ) {
+			studio_write_instructions( $bot['agent_id'], 'Job', $input['job'] );
+		}
+		return studio_list_bots();
+	}
+	// 'studio' is taken by Studio's own agent. A name without Latin letters has no slug of its own.
+	$taken = array_merge( array( 'studio' ), array_column( studio_get_bots(), 'agent_slug' ) );
+	$base  = trim( substr( preg_replace( '/%[0-9a-f]{2}/', '', sanitize_title( $input['name'] ) ), 0, 40 ), '-' );
+	$base  = '' === $base ? 'bot' : $base;
+	$slug  = $base;
+	for ( $number = 2; in_array( $slug, $taken, true ); $number++ ) {
+		$slug = $base . '-' . $number;
+	}
+	$agent_id = studio_run( 'datamachine/create-agent', array( 'agent_slug' => $slug, 'agent_name' => $input['name'], 'owner_id' => get_current_user_id() ) )['agent_id'];
+	try {
+		studio_write_instructions( $agent_id, 'Identity', studio_introduce( $input['name'] ) );
+		studio_write_instructions( $agent_id, 'Job', $input['job'] );
+	} catch ( Throwable $error ) {
+		studio_delete_bot( $slug );
+		throw $error;
+	}
+	return studio_list_bots();
+}
+
+function studio_delete_bot( $id ) {
+	studio_run( 'datamachine/delete-agent', array( 'agent_id' => studio_find_bot( $id )['agent_id'], 'delete_files' => true ) );
+	return studio_list_bots();
 }
 
 // Ends the turn that ran, sends the message if there is one, and answers with the next turn. The

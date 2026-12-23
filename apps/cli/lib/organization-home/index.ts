@@ -12,7 +12,11 @@ import { createPassword } from '@studio/common/lib/passwords';
 import { portFinder } from '@studio/common/lib/port-finder';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
-import { saveOrganizationBots, type OrganizationBot } from '@studio/common/sites/organization-bots';
+import {
+	saveOrganizationBots,
+	type BotDraft,
+	type OrganizationBot,
+} from '@studio/common/sites/organization-bots';
 import { z } from 'zod';
 import { connectToDaemon, isProcessRunning, stopProcess } from 'cli/lib/daemon-client';
 import { installFromZip } from 'cli/lib/dependency-management/install-from-zip';
@@ -195,7 +199,9 @@ async function getServer( logger: Logger< string > ) {
 
 const answerSchema = z.object( { result: z.unknown(), error: z.string().optional() } );
 
-async function askHome( input: { do: 'bots' | 'turn' } & Record< string, unknown > ) {
+async function askHome(
+	input: { do: 'bots' | 'save' | 'delete' | 'turn' } & Record< string, unknown >
+) {
 	const { port, secret } = await getServer( new Logger() );
 	const response = await fetch( `http://localhost:${ port }/`, {
 		method: 'POST',
@@ -223,6 +229,16 @@ export async function runOrganizationWpCli( args: string[] ): Promise< number > 
 /** The organization's bots as its home lists them now. */
 export async function listOrganizationBots(): Promise< OrganizationBot[] > {
 	return saveOrganizationBots( await askHome( { do: 'bots' } ) );
+}
+
+/** Adds a bot, or changes the one with the draft's id. Resolves with the bots there are now. */
+export async function saveHomeBot( draft: BotDraft ): Promise< OrganizationBot[] > {
+	return saveOrganizationBots( await askHome( { ...draft, do: 'save' } ) );
+}
+
+/** Deletes a bot, its instructions and its memory. Resolves with the bots left. */
+export async function deleteHomeBot( id: string ): Promise< OrganizationBot[] > {
+	return saveOrganizationBots( await askHome( { id, do: 'delete' } ) );
 }
 
 const homeTurnSchema = z.object( {

@@ -13,7 +13,7 @@ export const builder = ( yargs: StudioArgv ) => {
 export const registerCommand = ( yargs: StudioArgv ) => {
 	return yargs.command( {
 		command: 'status',
-		describe: __( 'Show a site’s status and details, including where it saves the email it sends' ),
+		describe: __( 'Get status of site' ),
 		builder,
 		handler: async ( argv ) => {
 			const { commandHandler } = await import( 'cli/commands/site/status' );

@@ -105,10 +105,11 @@ Commands:
   studio start                       Start site
   studio stop                        Stop site(s)
   studio delete [sites..]            Delete a site and its chats
-  studio status                      Show a site’s status and details, including where it
-                                     saves the email it sends
+  studio status                      Get status of site
   studio checkpoint                  Save and restore checkpoints of a site’s files and
                                      database
+  studio email                       Read the email a site sent, which WordPress Studio
+                                     saves instead of delivering
   studio push                        Push your local site to a WordPress.com site, or
                                      publish it to Spacefast
   studio pull                        Pull a WordPress.com or Pressable site to your local
@@ -158,6 +159,8 @@ The first time you log in, the CLI shows a one-time notice that new usage data i
 | `studio create`     | Creates a new local site                 |
 | `studio list`       | Lists your local sites                   |
 | `studio status`     | Shows the status and details of a site   |
+| `studio email list` | Lists the emails a site sent             |
+| `studio email show` | Shows one email a site sent              |
 | `studio start`      | Starts a site                            |
 | `studio stop`       | Stops a site, or every site with `--all` |
 | `studio delete`     | Deletes sites and their chats            |
@@ -237,6 +240,25 @@ studio status --path /path/to/site
 - The local URL, for example `http://localhost:PORT`.
 - **Email**, the folder where the site saves the emails it sends, as `.eml` files.
 - Key settings: PHP version, WordPress version, file access, Xdebug, and the admin credentials.
+
+### Read the email a site sends
+
+<span id="reading-site-email"></span>A local site does not deliver email. WordPress Studio saves each message the site sends, for example from a contact form or a password reset, so you can check it. Use `studio email` to read the messages from the terminal:
+
+```bash
+# List the emails the site in the current directory sent, newest first
+studio email list
+
+# Show the newest email: its headers and its text, or its HTML if it has no text
+studio email show
+
+# Show one email by the ID that the list gives
+studio email show 20261217-101500-000002-bbbbbb.eml
+
+# Get the list, or one email with its HTML, as JSON
+studio email list --format json
+studio email show --format json
+```
 
 ### Start and stop sites
 

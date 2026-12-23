@@ -36,7 +36,7 @@ export function isLiveSiteId( id: string | undefined ): boolean {
 }
 
 function toLiveSites( provider: SitesProviderId, sites: AccountSite[] | undefined ): SiteDetails[] {
-	const { live, liveIssue } = getProviderSites( provider );
+	const { live, liveIssue, agentsOnly } = getProviderSites( provider );
 	return ( sites ?? [] )
 		.filter( ( site ) => site.inSidebar !== false && live?.( site ) )
 		.map( ( site ) => ( {
@@ -55,6 +55,7 @@ function toLiveSites( provider: SitesProviderId, sites: AccountSite[] | undefine
 					? site.visibility
 					: undefined,
 			agents: site.agents,
+			agentsOnly: agentsOnly?.( site ),
 			url: site.url,
 			path: '',
 			port: 0,

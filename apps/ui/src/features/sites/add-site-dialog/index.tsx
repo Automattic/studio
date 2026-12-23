@@ -26,7 +26,7 @@ import {
 	VisuallyHidden,
 } from '@studio/ds';
 import { CloudIcon, DownloadIcon, PlusIcon } from '@studio/ds/icons';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useRouter, useSearch } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 
 import {
@@ -45,9 +45,10 @@ import { useBlueprints } from '@/data/queries/use-blueprints';
 import { usePathValidator } from '@/data/queries/use-create-site-helpers';
 import { useSitesProviders } from '@/data/queries/use-remote-sites';
 import { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
-import { useCreateSite, useSites } from '@/data/queries/use-sites';
+import { notifySiteCreated, useCreateSite, useSites } from '@/data/queries/use-sites';
 import { useSiteSyncActivity } from '@/data/sync-activity';
 import { useFileDrop } from '@/data/use-composer-attachments';
+import { useOpenSiteChat } from '@/data/use-open-site';
 import { saveComposerDraft } from '@/features/composer';
 import { createSelectedBlueprint } from '@/features/sites/blueprint-selection';
 import { SiteFileUpload } from '@/features/sites/blueprint-upload';
@@ -61,7 +62,12 @@ import { getUseCases } from './blueprint-catalog';
 import { BlueprintDetails } from './blueprint-details';
 import { BlueprintGallery } from './blueprint-gallery';
 import { ConnectPanel } from './connect-panel';
-import { AddSiteContext, type CreatedSetupSite, type SetupSource } from './context';
+import {
+	AddSiteContext,
+	type AddSiteContextValue,
+	type CreatedSetupSite,
+	type SetupSource,
+} from './context';
 import { CreatePanel, mapBlueprintToFormValues } from './create-panel';
 import { ImportPanel } from './import-panel';
 import { NewLiveSitePanel } from './new-live-site-panel';
@@ -99,10 +105,6 @@ function canDropSiteFiles( transfer: DataTransfer ) {
 	return draggedFiles.length === 0 || draggedFiles.some( ( file ) => ! isImageFile( file ) );
 }
 
-// The empty workspace's Add site button, when there is one.
-const getFinalFocus = () =>
-	document.querySelector< HTMLElement >( '[data-add-first-site]' ) ?? true;
-
 /**
  * Creates, connects or imports a site over the current screen, opened by the
  * `addSite` search param (`?addSite=connect`). `pin` pins the new site. It waits
@@ -117,7 +119,8 @@ export function AddSiteDialog() {
 	const { generateProposedPath } = usePathValidator( sites, true );
 	const createSite = useCreateSite();
 	const addingBlueprint = useRef< symbol | null >( null );
-	const navigate = useNavigate();
+	const router = useRouter();
+	const openSiteChat = useOpenSiteChat();
 	const { addSite, pin, sidebarSection, settings } = useSearch( { strict: false } ) as {
 		addSite?: AddSiteSection;
 		pin?: true;
@@ -162,12 +165,21 @@ export function AddSiteDialog() {
 	}, [ view ] );
 	const visit = useMemo( () => Symbol( addSite ), [ addSite ] );
 	const activeVisit = useRef< symbol | null >( null );
+	const opener = useRef< HTMLElement | null >( null );
+	const getFinalFocus = () =>
+		opener.current?.isConnected
+			? opener.current
+			: document.querySelector< HTMLElement >( '[data-add-first-site]' ) ?? true;
 	useLayoutEffect( () => {
 		activeVisit.current = visit;
+		if ( addSite ) {
+			const active = document.activeElement;
+			opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
+		}
 		return () => {
 			activeVisit.current = null;
 		};
-	}, [ visit ] );
+	}, [ visit, addSite ] );
 	const isDialogOpen = useCallback( () => activeVisit.current === visit, [ visit ] );
 	const [ progress, setVisitProgress ] = useState< string | null >( null );
 	const setProgress = useCallback(
@@ -388,11 +400,12 @@ export function AddSiteDialog() {
 						: __( 'Choose a folder containing an existing WordPress site.' )
 				);
 			}
-			const matches = await Promise.all(
-				( sites ?? [] ).map( ( site ) => connector.comparePaths( site.path, folder.path ) )
+			const match = await connector.findSamePath(
+				( sites ?? [] ).map( ( site ) => site.path ),
+				folder.path
 			);
 			if ( request !== folderRequest.current ) return;
-			const validated = validateSelectedSitePath( folder, matches.some( Boolean ), false );
+			const validated = validateSelectedSitePath( folder, match !== -1, false );
 			if ( validated.error ) throw new Error( validated.error );
 			setSource( { type: 'folder', folder } );
 			pendingSiteFolderSlot.set( folder );
@@ -453,6 +466,43 @@ export function AddSiteDialog() {
 			} );
 		}
 	};
+	const close = () => {
+		activeVisit.current = null;
+		void router.navigate( {
+			to: '.',
+			state: true,
+			search: ( {
+				addSite: _section,
+				pin: _pin,
+				sidebarSection: _sidebarSection,
+				...rest
+			}: Record< string, unknown > ) => rest,
+			replace: true,
+		} );
+	};
+
+	const finishCreation: AddSiteContextValue[ 'finishCreation' ] = async (
+		site,
+		{ sessionId, openSite } = {}
+	) => {
+		const open = sessionId
+			? () => openSiteChat( site.id, sessionId )
+			: openSite ??
+			  ( () => router.navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } ) );
+		// Only the empty workspace needs a destination. A chat or site under the dialog stays put.
+		if ( isDialogOpen() ) {
+			const { pathname } = router.history.location;
+			if ( pathname === '/' || pathname === '/sites' ) {
+				if ( local ) notifySiteCreated( site );
+				return open();
+			}
+			close();
+		}
+		notifySiteCreated( site, {
+			label: sessionId ? __( 'Open chat' ) : __( 'Open site' ),
+			onClick: open,
+		} );
+	};
 	const choosingBlueprint =
 		setupDraft !== undefined || viewHistory.some( ( entry ) => entry.name === 'setup' );
 	const addBlueprint = async ( blueprint: SelectedBlueprint ) => {
@@ -484,8 +534,7 @@ export function AddSiteDialog() {
 				blueprint: blueprint.source,
 			} );
 			void placeNewSite( site.id );
-			if ( isDialogOpen() )
-				void navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
+			await finishCreation( site );
 		} catch ( error ) {
 			if ( isDialogOpen() ) selectBlueprint( blueprint );
 			else if ( ! creating )
@@ -499,6 +548,7 @@ export function AddSiteDialog() {
 	};
 	const context = {
 		isDialogOpen,
+		finishCreation,
 		setProgress,
 		followSite: ( siteId: string | undefined ) => {
 			if ( isDialogOpen() ) setFollowedSite( siteId );
@@ -526,21 +576,6 @@ export function AddSiteDialog() {
 		createdSite,
 		setCreatedSite,
 		briefDraftKey,
-	};
-
-	const close = () => {
-		activeVisit.current = null;
-		void navigate( {
-			to: '.',
-			state: true,
-			search: ( {
-				addSite: _section,
-				pin: _pin,
-				sidebarSection: _sidebarSection,
-				...rest
-			}: Record< string, unknown > ) => rest,
-			replace: true,
-		} );
 	};
 
 	const parentView: View | undefined = view.name === 'setup' ? view.from : undefined;

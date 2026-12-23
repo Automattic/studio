@@ -55,7 +55,6 @@ const siteCommands = (
 	getSiteCommands( {
 		site,
 		panelShown: false,
-		canAnnotate: false,
 		annotating: false,
 		actions: {
 			busy: false,

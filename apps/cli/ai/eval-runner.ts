@@ -72,7 +72,7 @@ const evalSeedSchema = z.object( {
 			path: z.string(),
 			port: z.number().default( 8881 ),
 			url: z.string().optional(),
-			phpVersion: z.string().default( '8.2' ),
+			phpVersion: z.string().default( '8.3' ),
 		} )
 		.optional(),
 	connectedWpcomSites: z.array( syncSiteSchema ).optional(),

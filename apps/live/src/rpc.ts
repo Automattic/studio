@@ -11,14 +11,15 @@ interface Port {
 	onmessage: ( ( event: MessageEvent ) => void ) | null;
 }
 
-// Answers a port's calls with `api`.
-export function serve( api: Api, port: Port ) {
+// Answers a port's calls with `api`, and passes the errors it answers with to `onError`.
+export function serve( api: Api, port: Port, onError?: ( error: unknown ) => void ) {
 	port.onmessage = async ( { data } ) => {
 		const { id, method, args } = data as Request;
 		try {
 			const call = api[ method ] as ( ...args: unknown[] ) => Promise< unknown >;
 			port.postMessage( { id, result: await call( ...args ) } );
 		} catch ( error ) {
+			onError?.( error );
 			port.postMessage( { id, error: error instanceof Error ? error.message : String( error ) } );
 		}
 	};

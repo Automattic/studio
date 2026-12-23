@@ -53,6 +53,7 @@ import { usePushSite, useSyncNoticeVisibility } from '@/data/queries/use-sync-si
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { SNAPSHOTS_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import { trackPreviewLink } from '@/data/preview-link-tracks';
+import { getRemoteSiteHostname } from '@/data/remote-site-name';
 import { getSnapshotHostname, getSnapshotUrl } from '@/data/snapshot-url';
 import { useSiteSyncActivity } from '@/data/sync-activity';
 import { subscribeHeaderPanelRequest } from '@/data/use-open-header-panel';
@@ -66,6 +67,7 @@ import { DestinationRow } from './destination-row';
 import { DisconnectSiteDialog } from './disconnect-site-dialog';
 import { connectExistingSiteKey, ExistingSiteStep } from './existing-site-step';
 import {
+	getPreviewLaunchLabel,
 	HostedAccessControl,
 	PreviewAccessControl,
 	SiteCreationAccessControl,
@@ -552,7 +554,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 	const hasChanges = targets.targets.some( targets.hasChanges );
 	const upToDate = ! newDestination && targets.selectedStatus?.data?.localChanged === false;
 	const url = snapshot ? getSnapshotUrl( snapshot ) : remoteUrl;
-	const hostname = url ? new URL( url ).hostname : undefined;
+	const hostname = getRemoteSiteHostname( url ) || undefined;
 	const publicDestination = snapshot ? selected!.provider : emptyDestination;
 	const publicDescriptor = getProviderSites( publicDestination );
 	const publicProviderLabel = getProvider( publicDestination ).label;
@@ -933,11 +935,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 			aria-description={ openingCheckout ? openingDescription : undefined }
 			onClick={ () => void startProvider( publicDestination, { entryPoint: 'launch' } ) }
 		>
-			{ sprintf(
-				/* translators: %s: hosting provider name. */
-				__( 'Launch on %s' ),
-				publicProviderLabel
-			) }
+			{ getPreviewLaunchLabel( publicProviderLabel ) }
 		</Button>
 	);
 	const renderPrimaryAction = () => {
@@ -1615,7 +1613,9 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 									<SelectItem
 										key={ live.id }
 										value={ String( live.id ) }
-										description={ live.name ? new URL( live.url ).hostname : undefined }
+										description={
+											live.name ? getRemoteSiteHostname( live.url ) || undefined : undefined
+										}
 									>
 										{ live.name || live.url }
 									</SelectItem>

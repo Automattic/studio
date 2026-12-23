@@ -3,6 +3,7 @@ import { ClockAlertIcon, CloudIcon, ModelsIcon, UsageGaugeIcon } from '@studio/d
 import { CreditCardIcon, MailIcon, WifiOffIcon } from 'lucide-react';
 import type { ProviderId } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
+import { useState } from 'react';
 import { useConnector } from '@/data/core';
 import { useChatAvailability } from '@/data/queries/use-chat-availability';
 import { isPreviewExpired, PREVIEW_EXPIRATION_URL } from '@/data/live-preview';
@@ -25,7 +26,23 @@ export function useComposerNotice(
 	const connector = useConnector();
 	const openSettings = useOpenSettings();
 	const { reason, refresh } = useChatAvailability( provider );
-	const retry = { label: __( 'Retry' ), onClick: refresh };
+	const [ retrying, setRetrying ] = useState( false );
+	const retry = {
+		label: __( 'Retry' ),
+		loading: retrying,
+		onClick: async () => {
+			setRetrying( true );
+			try {
+				// An offline check can fail before the spinner paints.
+				await Promise.all( [
+					refresh(),
+					new Promise( ( resolve ) => setTimeout( resolve, 500 ) ),
+				] );
+			} finally {
+				setRetrying( false );
+			}
+		},
+	};
 	const hosting = useHostingActivation( {
 		provider: site?.liveRemote?.provider ?? 'wpcom',
 		site: site?.liveIssue ? site.liveRemote?.site : undefined,

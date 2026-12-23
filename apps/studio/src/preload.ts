@@ -2,7 +2,7 @@
 // https://www.electronjs.org/docs/latest/tutorial/process-model#preload-scripts
 
 import '@sentry/electron/preload';
-import { IpcRendererEvent, contextBridge, ipcRenderer, webUtils } from 'electron';
+import { IpcRendererEvent, contextBridge, ipcRenderer, webFrame, webUtils } from 'electron';
 import { IpcEvents } from 'src/ipc-utils';
 
 function ipcRendererInvoke< T extends keyof IpcHandlers >(
@@ -72,6 +72,7 @@ const api: IpcApi = {
 	installAppUpdate: () => ipcRendererInvoke( 'installAppUpdate' ),
 	getWpVersion: ( id ) => ipcRendererInvoke( 'getWpVersion', id ),
 	getSiteDesign: ( id ) => ipcRendererInvoke( 'getSiteDesign', id ),
+	getSiteAgents: ( id ) => ipcRendererInvoke( 'getSiteAgents', id ),
 	fixSiteDesignDrift: ( id, fixes ) => ipcRendererInvoke( 'fixSiteDesignDrift', id, fixes ),
 	getSiteEmails: ( id ) => ipcRendererInvoke( 'getSiteEmails', id ),
 	openSiteEmailFolder: ( id ) => ipcRendererInvoke( 'openSiteEmailFolder', id ),
@@ -110,8 +111,24 @@ const api: IpcApi = {
 	readyForDeeplinks: () => ipcRendererSend( 'readyForDeeplinks' ),
 	getAbsolutePathFromSite: ( siteId, relativePath ) =>
 		ipcRendererInvoke( 'getAbsolutePathFromSite', siteId, relativePath ),
+	listSiteConversations: ( provider, id, agentId ) =>
+		ipcRendererInvoke( 'listSiteConversations', provider, id, agentId ),
+	sendSiteConversationMessage: ( provider, id, agentId, conversationId, message ) =>
+		ipcRendererInvoke(
+			'sendSiteConversationMessage',
+			provider,
+			id,
+			agentId,
+			conversationId,
+			message
+		),
+	listConversationAgents: ( provider, id ) =>
+		ipcRendererInvoke( 'listConversationAgents', provider, id ),
+	getSiteConversation: ( provider, id, agentId, conversationId ) =>
+		ipcRendererInvoke( 'getSiteConversation', provider, id, agentId, conversationId ),
 	getSiteVisibility: ( provider, id ) => ipcRendererInvoke( 'getSiteVisibility', provider, id ),
 	connectLiveSite: ( remoteSite ) => ipcRendererInvoke( 'connectLiveSite', remoteSite ),
+	signInLivePreview: ( remoteSite ) => ipcRendererInvoke( 'signInLivePreview', remoteSite ),
 	setSiteVisibility: ( provider, id, value ) =>
 		ipcRendererInvoke( 'setSiteVisibility', provider, id, value ),
 	getRemoteSites: ( provider, localSiteId ) =>
@@ -188,13 +205,18 @@ const api: IpcApi = {
 	setUserPreferences: ( patch ) => ipcRendererInvoke( 'setUserPreferences', patch ),
 	getOnboardingHints: () => ipcRendererInvoke( 'getOnboardingHints' ),
 	saveOnboardingHints: ( partial ) => ipcRendererInvoke( 'saveOnboardingHints', partial ),
-	comparePaths: ( path1, path2 ) => ipcRendererInvoke( 'comparePaths', path1, path2 ),
+	findSamePath: ( paths, path ) => ipcRendererInvoke( 'findSamePath', paths, path ),
 	listLocalFileTree: ( siteId, path, maxDepth ) =>
 		ipcRenderer.invoke( 'listLocalFileTree', siteId, path, maxDepth ),
 	readBlueprint: ( source ) => ipcRendererInvoke( 'readBlueprint', source ),
 	showTextContextMenu: ( context ) => ipcRendererInvoke( 'showTextContextMenu', context ),
-	setTrafficLightState: ( visible, flyoutOrigin ) =>
-		ipcRendererInvoke( 'setTrafficLightState', visible, flyoutOrigin ),
+	setTrafficLightState: ( visible, flyoutOrigin ) => {
+		document.documentElement.style.setProperty(
+			'--window-zoom',
+			String( webFrame.getZoomFactor() )
+		);
+		return ipcRendererInvoke( 'setTrafficLightState', visible, flyoutOrigin );
+	},
 	setWindowControlsSurface: ( surface ) => ipcRendererInvoke( 'setWindowControlsSurface', surface ),
 	updateSitesSortOrder: ( updates ) => ipcRendererInvoke( 'updateSitesSortOrder', updates ),
 	isStudioCliInstalled: () => ipcRendererInvoke( 'isStudioCliInstalled' ),
@@ -228,6 +250,7 @@ const api: IpcApi = {
 	listAiSessionQueues: () => ipcRendererInvoke( 'listAiSessionQueues' ),
 	saveAiSessionQueue: ( sessionId, queue ) =>
 		ipcRendererInvoke( 'saveAiSessionQueue', sessionId, queue ),
+	undoGalleryEdit: ( sessionId, id ) => ipcRendererInvoke( 'undoGalleryEdit', sessionId, id ),
 	branchAiSession: ( sessionId, entryId ) =>
 		ipcRendererInvoke( 'branchAiSession', sessionId, entryId ),
 	createAiSession: ( siteId, remoteSite ) =>
@@ -239,6 +262,8 @@ const api: IpcApi = {
 	listActiveAiAgentRuns: () => ipcRendererInvoke( 'listActiveAiAgentRuns' ),
 	setAiSessionModel: ( sessionId, model ) =>
 		ipcRendererInvoke( 'setAiSessionModel', sessionId, model ),
+	setAiSessionSiteAgent: ( sessionId, selection ) =>
+		ipcRendererInvoke( 'setAiSessionSiteAgent', sessionId, selection ),
 	setAiSessionSiteAgentModel: ( sessionId, model ) =>
 		ipcRendererInvoke( 'setAiSessionSiteAgentModel', sessionId, model ),
 	setAiSessionProvider: ( sessionId, provider, model, thinking ) =>
@@ -247,8 +272,7 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'setAiSessionThinking', sessionId, model, thinking ),
 	steerAiAgentRun: ( ...args ) => ipcRendererInvoke( 'steerAiAgentRun', ...args ),
 	interruptAiAgentRun: ( runId ) => ipcRendererInvoke( 'interruptAiAgentRun', runId ),
-	answerAiAgentQuestion: ( runId, answers ) =>
-		ipcRendererInvoke( 'answerAiAgentQuestion', runId, answers ),
+	answerAiAgentQuestion: ( ...args ) => ipcRendererInvoke( 'answerAiAgentQuestion', ...args ),
 	sendFeedback: ( feedback ) => ipcRendererInvoke( 'sendFeedback', feedback ),
 };
 

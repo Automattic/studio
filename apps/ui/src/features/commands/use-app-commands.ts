@@ -11,8 +11,7 @@ import { useSessions } from '@/data/queries/use-sessions';
 import { useSaveUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenFeedback } from '@/data/use-open-feedback';
 import { useOpenSettings } from '@/data/use-open-settings';
-import { useOpenSite } from '@/data/use-open-site';
-import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { useOpenSite, useRevealSiteChat } from '@/data/use-open-site';
 import { useSidebarOpen, useToggleSidebar } from '@/data/use-sidebar-collapsed';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { getAppCommands, getPaletteChats } from '@/features/commands/studio-commands';
@@ -33,7 +32,7 @@ export function useAppCommands( siteId?: string ) {
 	const sites = useWorkspaceSites() ?? NO_SITES;
 	const { data: sessions = [] } = useSessions();
 	const openSite = useOpenSite();
-	const preview = useOptionalSessionPreviewUI();
+	const revealChat = useRevealSiteChat();
 	const runLayoutTransition = useUserWorkspaceLayoutTransition();
 	const sidebarOpen = useSidebarOpen();
 	const toggleSidebar = useToggleSidebar();
@@ -68,7 +67,7 @@ export function useAppCommands( siteId?: string ) {
 			const owner = findAiSessionOwnerSite( sites, session );
 			runLayoutTransition(
 				() => {
-					if ( owner ) preview?.setChatHidden( false, owner.id );
+					if ( owner ) revealChat( owner.id );
 					return navigate( { to: '/sessions/$sessionId', params: { sessionId: session.id } } );
 				},
 				owner?.id

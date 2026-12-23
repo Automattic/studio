@@ -32,8 +32,9 @@ export const auditPerformanceTool = defineTool(
 
 			context.onProgress( `Auditing performance of ${ siteUrl }${ urlPath }…` );
 
+			// A live site's pages open as its administrator, as take_screenshot's do.
 			const result = await pageJobs.auditPerformance( siteUrl, urlPath, {
-				signIn: site.signIn,
+				signIn: context.liveSite || urlPath.startsWith( '/wp-admin' ) ? site.signIn : undefined,
 				siteCertificate: site.siteCertificate,
 			} );
 
@@ -44,7 +45,18 @@ export const auditPerformanceTool = defineTool(
 
 			context.onProgress( `Audit complete for ${ urlPath }` );
 
-			return textResult( JSON.stringify( result, null, 2 ) );
+			return textResult(
+				JSON.stringify(
+					context.liveSite
+						? {
+								...result,
+								note: "Measured signed in as the site's administrator: the page skips the site's page cache and shows the toolbar, so TTFB and page weight are higher than visitors get.",
+						  }
+						: result,
+					null,
+					2
+				)
+			);
 		} catch ( error ) {
 			throw new ToolError(
 				`Performance audit failed: ${ error instanceof Error ? error.message : String( error ) }`,

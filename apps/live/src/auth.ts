@@ -5,7 +5,7 @@ import type { AiSettings } from '@studio/common/lib/ai-settings';
 // The WordPress.com sign-in, which the service's callback page leaves in this browser's storage.
 // The token goes to WordPress.com only; the service knows the user by its own session cookie.
 
-const STORAGE_KEY = 'studio-live:wpcom';
+export const SIGN_IN_KEY = 'studio-live:wpcom';
 
 export interface LiveSignIn {
 	token: string;
@@ -15,7 +15,7 @@ export interface LiveSignIn {
 
 export function readSignIn(): LiveSignIn | null {
 	try {
-		const stored = JSON.parse( localStorage.getItem( STORAGE_KEY ) ?? 'null' );
+		const stored = JSON.parse( localStorage.getItem( SIGN_IN_KEY ) ?? 'null' );
 		if ( typeof stored?.token !== 'string' || ! ( stored.expiresAt > Date.now() ) ) {
 			return null;
 		}
@@ -71,14 +71,14 @@ export function startSignIn( signup = false, returnTo = location.pathname + loca
 }
 
 export async function signOut() {
-	localStorage.removeItem( STORAGE_KEY );
+	localStorage.removeItem( SIGN_IN_KEY );
 	await fetch( '/auth/sign-out', { method: 'POST' } ).catch( () => undefined );
 }
 
 // Calls `listener` when another tab signs in or out.
 export function onSignInChanged( listener: () => void ): () => void {
 	const onStorage = ( event: StorageEvent ) => {
-		if ( event.key === STORAGE_KEY ) {
+		if ( event.key === SIGN_IN_KEY ) {
 			listener();
 		}
 	};

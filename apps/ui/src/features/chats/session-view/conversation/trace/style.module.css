@@ -22,7 +22,12 @@
 	margin-block-start: calc( -1 * var( --space-1 ) );
 }
 
-.activity:not( :has( > .activityContent ) ) {
+/* Folding a reply into its question leaves two turns in one speaker group. */
+.activity + .activity:has( > button, > .activityHeading ) {
+	margin-block-start: var( --chat-turn-gap );
+}
+
+.activity:last-child:not( :has( > .activityContent ) ) {
 	margin-block-end: calc( var( --activity-gap ) - var( --chat-turn-gap, var( --space-4 ) ) );
 }
 
@@ -91,4 +96,9 @@
 
 .activityContent[data-first] {
 	padding-block-start: 0;
+}
+
+.resultLabel {
+	white-space: normal;
+	text-wrap: balance;
 }

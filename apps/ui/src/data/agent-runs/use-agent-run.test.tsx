@@ -33,6 +33,7 @@ function Harness() {
 	const activity = useSiteAgentActivity( [ 'session-1' ] );
 	return (
 		<>
+			<span>{ run.pendingAnswers.Q1 }</span>
 			<span data-testid="activity">{ activity }</span>
 			<span data-testid="phase">{ run.hasActiveRun ? 'active' : 'idle' }</span>
 			<span data-testid="queue-count">{ run.queuedPrompts.length }</span>
@@ -258,7 +259,7 @@ describe( 'useAgentRun queued handoff', () => {
 		expect( phase() ).toHaveTextContent( 'idle' );
 	} );
 
-	it( 'dispatches skipped questions with the other answers without stopping the run', async () => {
+	it( 'dispatches answers and skips individually without stopping the run', async () => {
 		const { connector } = await setup();
 		act( () => {
 			connector.emit( 'onAgentEvent', started( 'run-old' ) );
@@ -274,12 +275,13 @@ describe( 'useAgentRun queued handoff', () => {
 				} as AgentRunEvent[ 'event' ] )
 			);
 		} );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Answer Q1' } ) );
-		expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
+		await act( async () => fireEvent.click( screen.getByRole( 'button', { name: 'Answer Q1' } ) ) );
+		expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith( 'run-old', {
+			Q1: 'A1',
+		} );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Skip Q2' } ) );
 		await waitFor( () =>
 			expect( connector.answerAgentQuestion ).toHaveBeenCalledWith( 'run-old', {
-				Q1: 'A1',
 				Q2: SKIPPED_QUESTION,
 			} )
 		);
@@ -309,9 +311,48 @@ describe( 'useAgentRun queued handoff', () => {
 		expect( connector.interruptAgentRun ).not.toHaveBeenCalled();
 	} );
 
-	it( 'restores the waiting batch and holds the message when it cannot dismiss the questions', async () => {
+	it( 'reconciles a lost acknowledgement against the request ID even when the question repeats', async () => {
 		const { connector } = await setup();
-		connector.answerAgentQuestion.mockRejectedValueOnce( new Error( 'Disconnected' ) );
+		const questions = [ { question: 'Q1', options: [ { label: 'A1', description: '' } ] } ];
+		act( () => {
+			connector.emit( 'onAgentEvent', started( 'run-old' ) );
+			connector.emit(
+				'onAgentEvent',
+				event( 'run-old', {
+					type: 'question.asked',
+					timestamp: '',
+					questionRequestId: 'first',
+					questions,
+				} )
+			);
+		} );
+		connector.answerAgentQuestion.mockRejectedValueOnce( new Error( 'Offline' ) );
+		connector.getActiveAgentRuns.mockResolvedValue( [
+			{
+				sessionId: 'session-1',
+				runId: 'run-old',
+				startedAt: 1,
+				phase: 'running',
+				pendingQuestions: questions,
+				questionRequestId: 'second',
+			},
+		] );
+		await act( async () => fireEvent.click( screen.getByRole( 'button', { name: 'Answer Q1' } ) ) );
+		expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith(
+			'run-old',
+			{ Q1: 'A1' },
+			'first'
+		);
+		await act( async () => fireEvent.click( screen.getByRole( 'button', { name: 'Answer Q1' } ) ) );
+		expect( connector.answerAgentQuestion ).toHaveBeenLastCalledWith(
+			'run-old',
+			{ Q1: 'A1' },
+			'second'
+		);
+	} );
+
+	it( 'keeps the question open when a draft queues', async () => {
+		const { connector } = await setup();
 		act( () => {
 			connector.emit( 'onAgentEvent', started( 'waiting-run' ) );
 			connector.emit(
@@ -324,14 +365,7 @@ describe( 'useAgentRun queued handoff', () => {
 			);
 		} );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Queue' } ) );
-		await waitFor( () =>
-			expect( connector.answerAgentQuestion ).toHaveBeenCalledWith( 'waiting-run', {
-				Q1: SKIPPED_QUESTION,
-			} )
-		);
-		await waitFor( () =>
-			expect( screen.getByTestId( 'queue-paused' ) ).toHaveTextContent( 'true' )
-		);
+		expect( connector.answerAgentQuestion ).not.toHaveBeenCalled();
 		expect( screen.getByTestId( 'queue-count' ) ).toHaveTextContent( '1' );
 		expect( screen.getByTestId( 'activity' ) ).toHaveTextContent( 'pending-question' );
 		expect( connector.continueSession ).not.toHaveBeenCalled();
@@ -468,6 +502,37 @@ describe( 'useAgentRun queued handoff', () => {
 		);
 	} );
 
+	it( 'restores partial answers and reconciles an acknowledgement lost during a revision', async () => {
+		const connector = createFakeConnector( { sessions: [ session() ] } );
+		const run = {
+			sessionId: 'session-1',
+			runId: 'waiting-run',
+			startedAt: Date.now(),
+			phase: 'running' as const,
+			questionRequestId: 'request',
+			pendingQuestions: [
+				{ question: 'Q1', options: [] },
+				{ question: 'Q2', options: [] },
+			],
+		};
+		connector.getActiveAgentRuns.mockResolvedValueOnce( [
+			{ ...run, pendingAnswers: { Q1: 'First answer' } },
+		] );
+		await setup( { connector } );
+		expect( await screen.findByText( 'First answer' ) ).toBeVisible();
+		connector.answerAgentQuestion.mockRejectedValueOnce( new Error( 'Offline' ) );
+		connector.getActiveAgentRuns.mockResolvedValue( [ { ...run, pendingAnswers: { Q1: 'A1' } } ] );
+		await act( async () => fireEvent.click( screen.getByRole( 'button', { name: 'Answer Q1' } ) ) );
+		expect( screen.getByText( 'A1' ) ).toBeVisible();
+		await act( async () => fireEvent.click( screen.getByRole( 'button', { name: 'Skip Q2' } ) ) );
+		expect( connector.answerAgentQuestion ).toHaveBeenLastCalledWith(
+			'waiting-run',
+			{ Q2: SKIPPED_QUESTION },
+			'request'
+		);
+		expect( screen.getByTestId( 'activity' ) ).toHaveTextContent( 'working' );
+	} );
+
 	it( 'closes a blocked question batch before it interrupts', async () => {
 		const { connector } = await setup();
 		act( () => {
@@ -485,7 +550,7 @@ describe( 'useAgentRun queued handoff', () => {
 			);
 		} );
 		await waitFor( () => expect( phase() ).toHaveTextContent( 'active' ) );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Answer Q1' } ) );
+		await act( async () => fireEvent.click( screen.getByRole( 'button', { name: 'Answer Q1' } ) ) );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Stop' } ) );
 		await waitFor( () =>
 			expect( connector.answerAgentQuestion ).toHaveBeenCalledWith( 'run-old', {
@@ -496,6 +561,30 @@ describe( 'useAgentRun queued handoff', () => {
 		await waitFor( () => expect( connector.interruptAgentRun ).toHaveBeenCalled() );
 		expect( connector.answerAgentQuestion.mock.invocationCallOrder[ 0 ] ).toBeLessThan(
 			connector.interruptAgentRun.mock.invocationCallOrder[ 0 ]
+		);
+	} );
+
+	it( 'still stops a run when the question has already closed', async () => {
+		const { connector } = await setup();
+		act( () => {
+			connector.emit( 'onAgentEvent', started( 'run-old' ) );
+			connector.emit(
+				'onAgentEvent',
+				event( 'run-old', {
+					type: 'question.asked',
+					timestamp: '',
+					questionRequestId: 'stale',
+					questions: [ { question: 'Q1', options: [] } ],
+				} )
+			);
+		} );
+		connector.answerAgentQuestion.mockRejectedValueOnce( new Error( 'Already answered' ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Stop' } ) );
+		await waitFor( () => expect( connector.interruptAgentRun ).toHaveBeenCalledWith( 'run-old' ) );
+		expect( connector.answerAgentQuestion ).toHaveBeenCalledExactlyOnceWith(
+			'run-old',
+			{ Q1: STOPPED_WITHOUT_ANSWER },
+			'stale'
 		);
 	} );
 

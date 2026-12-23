@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeConnector, makeSession, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
+import { assistantTextEntry, promptEntry, turnClosedEntry } from '@/test/session-entries';
 import styles from './style.module.css';
 
 const sites = [
@@ -55,6 +56,35 @@ afterEach( () => {
 } );
 
 describe( 'sidebar hover overlay', () => {
+	it( 'hides Add to chat while the flyout covers a selection and restores it on leave', async () => {
+		const session = makeSession( {
+			id: 'palette',
+			ownerSiteId: 'one',
+			ownerSitePath: sites[ 0 ].path,
+		} );
+		const { connector, history, open, user } = await setup( 520, [ session ] );
+		connector.state.sessions[ 0 ].entries.push(
+			promptEntry( 'Help with the palette' ),
+			assistantTextEntry( 'Try coral.' ),
+			turnClosedEntry( 'success' )
+		);
+		await act( () => history.push( '/sessions/palette' ) );
+		const message = await screen.findByText( 'Try coral.' );
+		const selection = document.getSelection()!;
+		selection.selectAllChildren( message );
+		fireEvent( document, new Event( 'selectionchange' ) );
+		const action = await screen.findByRole( 'button', { name: 'Add to chat' } );
+
+		const sidebar = await open();
+		expect( action ).not.toBeInTheDocument();
+		expect( fireEvent.keyDown( document, { key: 'l', ctrlKey: true } ) ).toBe( true );
+		await user.hover( sidebar );
+		await user.unhover( sidebar );
+		await switcherClosed();
+		expect( selection.toString() ).toBe( 'Try coral.' );
+		expect( await screen.findByRole( 'button', { name: 'Add to chat' } ) ).toBeVisible();
+	} );
+
 	it( 'omits workspace navigation from the floating sidebar', async () => {
 		const { history, open } = await setup();
 		await act( () => history.push( '/sites/two' ) );
@@ -98,6 +128,17 @@ describe( 'sidebar hover overlay', () => {
 		fireEvent.keyDown( switcher, { key: 'Escape' } );
 		await switcherClosed();
 		expect( fireEvent.keyDown( trigger, { key: 'Escape' } ) ).toBe( true );
+	} );
+
+	it( 'dismisses a peek when tabbing from the header without stealing focus', async () => {
+		const { open, history, user } = await setup();
+		await act( () => history.push( '/sites/two' ) );
+		const trigger = screen.getByRole( 'button', { name: 'Show sidebar' } );
+		trigger.focus();
+		await open();
+		await user.tab();
+		await switcherClosed();
+		expect( screen.getByRole( 'button', { name: 'Back' } ) ).toHaveFocus();
 	} );
 
 	it( 'keeps the sidebar scroll position when the hovered toggle is clicked', async () => {
@@ -192,6 +233,30 @@ it( 'peeks when the pointer reaches the edge immediately after hiding the sideba
 	expect( await screen.findByRole( 'dialog', { name: 'Sidebar' } ) ).toBeVisible();
 } );
 
+it( 'requires a fresh edge entry after dragging the sidebar closed at the edge', async () => {
+	const { trigger, edge, user } = await setup();
+	fireEvent.click( trigger );
+	const handle = screen.getByRole( 'separator', { name: 'Resize sidebar' } );
+	const measure = HTMLElement.prototype.getBoundingClientRect;
+	vi.spyOn( HTMLElement.prototype, 'getBoundingClientRect' ).mockImplementation( function (
+		this: HTMLElement
+	) {
+		return this.classList.contains( styles.sidebarEdge )
+			? new DOMRect( 0, 48, 6, 600 )
+			: measure.call( this );
+	} );
+	fireEvent.mouseDown( handle, { button: 0, clientX: 260, clientY: 180 } );
+	fireEvent.mouseUp( handle, { clientX: 2, clientY: 180 } );
+	await user.hover( edge() );
+	await act( async () => {
+		await new Promise( ( resolve ) => setTimeout( resolve, 220 ) );
+	} );
+	expect( screen.queryByRole( 'dialog', { name: 'Sidebar' } ) ).not.toBeInTheDocument();
+	await user.unhover( edge() );
+	await user.hover( edge() );
+	expect( await screen.findByRole( 'dialog', { name: 'Sidebar' } ) ).toBeVisible();
+} );
+
 it( 'supports mouse hover on a device with touch', async () => {
 	const matchMedia = window.matchMedia;
 	vi.spyOn( window, 'matchMedia' ).mockImplementation( ( query ) => ( {
@@ -275,6 +340,17 @@ it( 'focuses and keeps a narrow flyover open when the shortcut commits a hover p
 	expect( screen.getByRole( 'dialog', { name: 'Sidebar' } ) ).toBeInTheDocument();
 	fireEvent.keyDown( document.activeElement!, { key: 'Escape' } );
 	await switcherClosed();
+} );
+
+it( 'restores focus to the toggle when the shortcut closes the narrow flyout', async () => {
+	const { connector, trigger } = await setup( 800 );
+	trigger.focus();
+	act( () => connector.emit( 'onToggleSidebar' ) );
+	const flyout = await screen.findByRole( 'dialog', { name: 'Sidebar' } );
+	await waitFor( () => expect( flyout ).toContainElement( document.activeElement as HTMLElement ) );
+	act( () => connector.emit( 'onToggleSidebar' ) );
+	await switcherClosed();
+	await waitFor( () => expect( trigger ).toHaveFocus() );
 } );
 
 it.each( [

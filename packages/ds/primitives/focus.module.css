@@ -25,6 +25,7 @@
 	.control:has( > input[type='checkbox']:focus-visible ),
 	.control[data-focus-visible],
 	.control:has( > input[type='radio']:focus-visible ),
+	.control:has( > textarea:focus-visible ),
 	.chip:has( > [data-slot='attachment-trigger']:focus-visible ),
 	.field:not( [data-variant='group'] ):focus-visible,
 	.row:is( :focus-visible, :has( :focus-visible ) ),

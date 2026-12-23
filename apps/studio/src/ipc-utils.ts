@@ -22,6 +22,7 @@ export interface IpcEvents {
 		| { guestId: number; action: 'open-link' | 'attach-image'; url: string }
 		| { guestId: number; action: 'annotate'; x: number; y: number },
 	];
+	'preview-find': [ { guestId: number } ];
 	'pull-site': [ { remoteSiteId: number } ];
 	// `source` is what the site is created from, when it isn't the Blueprint itself.
 	'add-site-with-blueprint': [ { blueprint: Blueprint; source?: string } ];

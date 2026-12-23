@@ -7,10 +7,17 @@ import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failu
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { useContext, useEffect, useMemo, useRef } from 'react';
-import { dismissToast, openStudioLogsAction, toast } from '@/data/app-messages';
+import {
+	clearToast,
+	dismissToast,
+	openStudioLogsAction,
+	toast,
+	type ToastAction,
+} from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { PortConflictError } from '@/data/core/port-conflict';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
+import { updateSiteAgents } from '@/data/queries/use-site-agents';
 import { WP_VERSION_QUERY_KEY } from '@/data/queries/use-wordpress-versions';
 import { updateResponsivePreview } from '@/data/responsive-preview';
 import {
@@ -50,6 +57,7 @@ export const EXPORT_DATABASE_MUTATION_KEY = [ 'exportDatabase' ] as const;
 export async function fetchSites( connector: Connector, queryClient: QueryClient ) {
 	const sites = await connector.getSites();
 	for ( const site of sites ) {
+		if ( ! site.running ) updateSiteAgents( queryClient, site.id, false );
 		if ( ! site.running && ! isSiteRestarting( queryClient, site.id ) )
 			updateResponsivePreview( site.id, { enabled: false } );
 	}
@@ -71,22 +79,28 @@ export function useSites() {
 	} );
 }
 
+export function notifySiteCreated(
+	{ name, path, running }: { name: string; path?: string; running?: boolean },
+	action?: ToastAction
+) {
+	// translators: %s is the site name.
+	toast.success( sprintf( __( 'Site created: %s' ), getSiteDisplayName( name ) ), {
+		id: path ? `create-site:${ path }` : undefined,
+		action,
+		// Leave time for the preview to open when entering the first site.
+		delayMs: running && ! action ? SITE_CREATED_NOTICE_DELAY_MS : undefined,
+	} );
+}
+
 export function useCreateSite() {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	return useMutation( {
 		mutationFn: ( params: CreateSiteParams ) => connector.createSite( params ),
-		onSuccess: async ( site, { path, flowType } ) => {
+		onSuccess: async ( _site, { path } ) => {
 			await queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
-			// translators: %s is the site name.
-			toast.success( sprintf( __( 'Site created: %s' ), getSiteDisplayName( site.name ) ), {
-				id: `create-site:${ path }`,
-				// Leave time for the dialog to navigate and the preview panel to open.
-				delayMs:
-					site.running && flowType !== 'import' && flowType !== 'sync'
-						? SITE_CREATED_NOTICE_DELAY_MS
-						: undefined,
-			} );
+			// Clear any earlier failure. The dialog announces success after setup finishes.
+			clearToast( `create-site:${ path }` );
 		},
 		onError: ( error, { name, path } ) =>
 			// translators: %s is the site name.
@@ -243,7 +257,12 @@ export function useStartSite() {
 			const holder = conflict?.holder;
 			if ( conflict?.canChangeSitePort && connector.capabilities.localMachine && openSettings ) {
 				const { port, suggestedPort } = conflict;
-				const title = holder
+				const title = holder?.isStudioSite
+					? /* translators: %d: port number. */ sprintf(
+							__( 'Another site is using port %d' ),
+							port
+					  )
+					: holder
 					? sprintf(
 							/* translators: 1: app name, 2: port number. */ __( '%1$s is using port %2$d' ),
 							holder.name,
@@ -559,6 +578,9 @@ export function useIsSiteBusy( site: SiteDetails | undefined ): boolean {
  * have, or a create or delete, which change which sites there are.
  */
 function applySiteEvent( queryClient: QueryClient, event: SiteEvent ): boolean {
+	if ( event.event === SITE_EVENTS.UPDATED ) {
+		updateSiteAgents( queryClient, event.siteId, event.running );
+	}
 	if (
 		event.event === SITE_EVENTS.UPDATED &&
 		! event.running &&

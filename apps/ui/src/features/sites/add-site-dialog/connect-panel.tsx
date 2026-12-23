@@ -543,6 +543,15 @@ function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProp
 					onRefresh={ () => refresh() }
 					connect={ {
 						action: sshAction,
+						description: items.some(
+							( { provider, site } ) => getProviderSites( provider ).live?.( site )
+						) && (
+							<p className={ styles.detail }>
+								{ __(
+									'Working on a site live adds the WordPress Studio plugin to it, so the preview shows it signed in.'
+								) }
+							</p>
+						),
 						notice,
 						loadingLabel:
 							isLoadingSites && ! items.length && ! retrying

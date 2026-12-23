@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { isTestEnvironment } from '@studio/common/lib/analytics-environment';
 import { isAutomatticianFromToken } from '@studio/common/lib/auth-token';
+import { getBrowserTracksProps, type BrowserTracksProps } from '@studio/common/lib/browser-tracks';
 import { identifyTracksEvent, isAnalyticsOptedOut } from '@studio/common/lib/install';
 import {
 	__recordTracksEvent,
@@ -13,7 +14,7 @@ import {
 
 export { TRACKS_EVENTS, type TracksEventName } from '@studio/common/lib/record-tracks-event';
 
-export interface TracksOrigin {
+export interface TracksOrigin extends Partial< BrowserTracksProps > {
 	channel: TracksChannel;
 	ui_version?: TracksUiVersion;
 	// `studio-mcp` only: the agent app, and the Studio plugin when it started the server.
@@ -39,7 +40,13 @@ export function getTracksOrigin(): TracksOrigin {
 	if ( ! isTracksChannel( channel ) || channel === 'studio-cli' ) {
 		return { channel: 'studio-cli' };
 	}
-	return { channel, ui_version: version === 'v2' ? 'v2' : 'v1' };
+	return {
+		channel,
+		ui_version: version === 'v2' ? 'v2' : 'v1',
+		// The browser `studio ui` was last used from.
+		...( channel === 'studio-browser' &&
+			getBrowserTracksProps( process.env.STUDIO_BROWSER_USER_AGENT ) ),
+	};
 }
 
 const scopedProps = new AsyncLocalStorage< TracksProps >();

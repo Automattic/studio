@@ -1199,6 +1199,22 @@ describe( 'CLI: studio pull requires an existing site', () => {
 		expect( saveCheckpointBefore ).not.toHaveBeenCalled();
 	} );
 
+	it( 'finds the remote site when it is named with its provider', async () => {
+		const { runCommand } = await loadRunCommandWithFakeHome();
+		const site = mockWpComPullSource();
+		const sitePath = path.join( fakeHome, 'Studio', 'Existing-Site' );
+		seedConfigSites( fakeHome, [ makeSiteRecord( { name: 'Existing Site', path: sitePath } ) ] );
+		const logged = vi.spyOn( console, 'log' ).mockImplementation( () => undefined );
+
+		await runCommand( sitePath, `wpcom:${ site.id }`, false, undefined, undefined, {
+			dryRun: true,
+		} );
+
+		expect( logged.mock.calls.flat().join( '\n' ) ).toContain(
+			'Pull Example (https://example.com) into "Existing Site"'
+		);
+	} );
+
 	it( 'reports the Reprint source environment without inferring it from wpcomstaging.com', async () => {
 		const { runCommand } = await loadRunCommandWithFakeHome();
 		const source = mockWpComPullSource( 'https://example.wpcomstaging.com' );

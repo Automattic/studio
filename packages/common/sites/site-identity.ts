@@ -1,7 +1,11 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { z } from 'zod';
 import { parseJsonFromPhpOutput } from '@studio/common/lib/php-output-parser';
 import { queryRunningSite } from './running-site';
 import type { ExecuteCliCommand } from '@studio/common/lib/cli-process';
+import type { SiteStyles, ThemeStyles } from '@studio/common/sites/site-design';
 
 // A site's theme, read from its running server, or through WP-CLI when that can't answer.
 
@@ -23,25 +27,29 @@ export function captureWpCli(
 async function runStudioWpCommand(
 	execute: ExecuteCliCommand,
 	sitePath: string,
-	command: string
+	command: string,
+	args: string[] = []
 ): Promise< unknown > {
-	return parseJsonFromPhpOutput( await captureWpCli( execute, sitePath, [ 'studio', command ] ) );
+	return parseJsonFromPhpOutput(
+		await captureWpCli( execute, sitePath, [ 'studio', command, ...args ] )
+	);
 }
 
-export async function readActiveThemeSlug(
+const themeStylesSchema = z.object( {
+	slug: z.string(),
+	saved: z.record( z.string(), z.unknown() ).nullable(),
+} );
+
+export async function readThemeStyles(
 	execute: ExecuteCliCommand,
 	site: SiteLocation
-): Promise< string | undefined > {
+): Promise< ThemeStyles > {
 	try {
-		return z.string().parse( await queryRunningSite( site.port, 'get_active_theme' ) );
+		return themeStylesSchema.parse( await queryRunningSite( site.port, 'get_theme_styles' ) );
 	} catch {
-		try {
-			return z
-				.object( { slug: z.string() } )
-				.parse( await runStudioWpCommand( execute, site.path, 'get-theme-details' ) ).slug;
-		} catch {
-			return undefined;
-		}
+		return themeStylesSchema.parse(
+			await runStudioWpCommand( execute, site.path, 'get-theme-styles' )
+		);
 	}
 }
 
@@ -63,4 +71,27 @@ export async function readGlobalStyles(
 			await runStudioWpCommand( execute, site.path, 'get-global-styles' )
 		);
 	}
+}
+
+async function writeSavedGlobalStyles(
+	execute: ExecuteCliCommand,
+	sitePath: string,
+	styles: Record< string, unknown >
+): Promise< void > {
+	const dir = await mkdtemp( path.join( os.tmpdir(), 'studio-styles-' ) );
+	const file = path.join( dir, 'styles.json' );
+	try {
+		await writeFile( file, JSON.stringify( styles ) );
+		await runStudioWpCommand( execute, sitePath, 'set-saved-global-styles', [ file ] );
+	} finally {
+		await rm( dir, { recursive: true, force: true } );
+	}
+}
+
+export function siteStyles( execute: ExecuteCliCommand, site: SiteLocation ): SiteStyles {
+	return {
+		themeStyles: () => readThemeStyles( execute, site ),
+		globalStyles: () => readGlobalStyles( execute, site ),
+		saveStyles: ( styles ) => writeSavedGlobalStyles( execute, site.path, styles ),
+	};
 }

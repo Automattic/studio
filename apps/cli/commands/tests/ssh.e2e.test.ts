@@ -195,6 +195,22 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		expect( onServer( 'acme-posts' ) ).not.toContain( 'Not pushed' );
 	} );
 
+	it(
+		'pushes to a MySQL site that a leftover SQLite drop-in marks, and moves the drop-in to the backup',
+		TEST,
+		async () => {
+			// Studio's own drop-in, whose SQLite driver isn't on the server, so WordPress stays on MySQL.
+			execFileSync( 'ssh', [ 'acme', 'cat > /var/www/html/wp-content/db.php' ], {
+				input: fs.readFileSync( path.join( sitePath, 'wp-content/db.php' ) ),
+			} );
+			await wp( 'post', 'create', '--post_title=Past the drop-in', '--post_status=publish' );
+			expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
+			expect( onServer( 'acme-posts' ) ).toContain( 'Past the drop-in' );
+			expect( onServer( 'test -e /var/www/html/wp-content/db.php || echo gone' ) ).toBe( 'gone\n' );
+			expect( onServer( 'ls -d $HOME/.studio-sync/push-*/old/db.php' ) ).toContain( '/old/db.php' );
+		}
+	);
+
 	it( 'preserves timestamps across time zones with the PHP backup fallback', TEST, async () => {
 		const script = `global $wpdb;
 $wpdb->query( "SET time_zone='-05:00'" );

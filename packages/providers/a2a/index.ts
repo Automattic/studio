@@ -2,7 +2,7 @@ import { createAssistantMessageEventStream } from '@earendil-works/pi-ai/utils/e
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import { createRpcRequest, requestHeaders, type EndpointOptions } from './request';
-import type { AgentClient, AiConnection } from '../types';
+import type { AgentClient, AiConnection, Mention } from '../types';
 import type { AssistantMessage, TextContent, TranscriptContext } from '@earendil-works/pi-ai';
 
 export { getConversation, listConversations } from './conversations';
@@ -240,9 +240,9 @@ type ConnectionOptions = Partial< A2AConversation > & {
 	agentId?: string;
 	model?: string;
 	client?: AgentClient;
-	// The ids of the agents the message mentions, for a site that routes it among them. Without
+	// Who the message mentions, for a site that routes it among its agents. Without
 	// this, even empty, the chat has one agent and shows only the task's own reply.
-	mentions?: string[];
+	mentions?: Mention[];
 	// Called as each turn settles, including one that fails after the server named its context.
 	onConversation?: ( conversation: A2AConversation ) => void;
 } & ( EndpointOptions | { resolve: ( signal?: AbortSignal ) => Promise< EndpointOptions > } );
@@ -534,9 +534,7 @@ async function runTurn(
 							...( connection.client && {
 								[ CLIENT_CONTEXT_EXTENSION ]: { client: connection.client },
 							} ),
-							...( connection.mentions?.length && {
-								mentions: connection.mentions.map( ( id ) => ( { type: 'agent', id } ) ),
-							} ),
+							...( connection.mentions?.length && { mentions: connection.mentions } ),
 						},
 					} ),
 				},

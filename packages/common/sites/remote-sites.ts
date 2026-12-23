@@ -1,6 +1,7 @@
 import { readConfig } from '@studio/common/lib/config/store';
 import { getSnapshotExpiry, isWpcomPreview, isSnapshotExpired } from '@studio/common/lib/snapshots';
 import { getProvider } from '@studio/providers';
+import { sendToAgent } from './send-to-agent';
 import { __, sprintf } from '@wordpress/i18n';
 import { forgetRejectedConfig, readProviderConfig } from '@studio/common/lib/provider-config';
 import { normalizeHostname } from '@studio/common/lib/normalize-hostname';
@@ -13,6 +14,7 @@ import {
 } from '@studio/common/lib/remote-sites';
 import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
 import type {
+	AgentClient,
 	LiveSiteAccess,
 	LiveSiteOpenOptions,
 	NewSite,
@@ -22,6 +24,7 @@ import type {
 	ResolveFrom,
 	SiteAgent,
 	SiteConversation,
+	SiteConversationMessage,
 	SiteConversationSummary,
 	SiteCreationVisibility,
 	SiteVisibility,
@@ -230,7 +233,8 @@ export async function runSitesAction(
 		throw new Error( `${ getProvider( provider.id ).label } has no actions.` );
 	}
 	const { site: id, ...values } = input;
-	if ( id === undefined ) {
+	// An account's sites aren't saved, so its provider reads the id itself.
+	if ( id === undefined || getProvider( provider.id ).account ) {
 		return run( await config( provider ), action, input );
 	}
 	const saved = await getSavedRemoteSites( provider.id as SitesProviderId );
@@ -290,6 +294,23 @@ export async function listSiteConversations(
 ): Promise< SiteConversationSummary[] > {
 	const { conversations } = sites( provider );
 	return conversations ? conversations.list( await config( provider ), id, agentId ) : [];
+}
+
+// Resolves once every agent that answers the message is done.
+export async function sendSiteConversationMessage(
+	provider: SitesProvider,
+	id: Site[ 'id' ],
+	agentId: string,
+	conversationId: string,
+	{ text, mentions }: SiteConversationMessage,
+	client: AgentClient
+): Promise< void > {
+	const { agent } = sites( provider );
+	if ( ! agent ) {
+		throw new Error( `${ getProvider( provider.id ).label } sites have no conversations.` );
+	}
+	const options = { agentId, sessionId: conversationId, client, mentions };
+	await sendToAgent( agent( await config( provider ), id, options ), text );
 }
 
 export async function listConversationAgents(

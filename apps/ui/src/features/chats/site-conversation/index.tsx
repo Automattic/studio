@@ -1,15 +1,28 @@
+import { getMentions, mentionPattern } from '@studio/agent/protocol/bot-mention';
+import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { Button } from '@studio/ds';
+import { DEFAULT_PROVIDER_ID, getDefaultAiModel } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useState, type ReactNode } from 'react';
+import { toast } from '@/data/app-messages';
 import { useWorkspaceSites } from '@/data/queries/use-live-sites';
-import { useConversationAgents, useSiteConversation } from '@/data/queries/use-site-conversations';
+import { useSitePeople } from '@/data/queries/use-site-members';
+import {
+	SendError,
+	useConversationAgents,
+	useSendToSiteConversation,
+	useSiteConversation,
+} from '@/data/queries/use-site-conversations';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
 import conversationStyles from '@/features/chats/session-view/conversation/style.module.css';
+import { StartingActivity } from '@/features/chats/session-view/conversation/trace';
 import { SessionFrame } from '@/features/chats/session-view/session-frame';
 import { SessionHeader } from '@/features/chats/session-view/session-header';
 import sessionStyles from '@/features/chats/session-view/style.module.css';
 import { useAnchoredScroll } from '@/features/chats/session-view/use-anchored-scroll';
+import { Composer, hasComposerDraft, pendingComposerDraftSlot } from '@/features/composer';
+import { SiteMembersButton } from './members';
 import styles from './style.module.css';
 import type { SiteConversation } from '@/data/core';
 
@@ -33,7 +46,7 @@ function groupMessages( messages: Message[] ) {
 	return groups;
 }
 
-// A conversation a live site's agent keeps on the site, to read and follow.
+// A conversation a live site's agent keeps on the site, to read, follow and write in.
 export function SiteConversationView( {
 	siteId,
 	conversationId,
@@ -44,18 +57,40 @@ export function SiteConversationView( {
 	headerStart?: ReactNode;
 } ) {
 	const site = useWorkspaceSites()?.find( ( candidate ) => candidate.id === siteId );
-	const { data, isError, isFetching, refetch } = useSiteConversation( site, conversationId );
+	const query = useSiteConversation( site, conversationId );
+	const { data, isError, isFetching, refetch } = query;
+	const { sending, send } = useSendToSiteConversation( site, query );
 	const agents = useConversationAgents( site );
+	const people = useSitePeople( site, conversationId, !! data );
 	const [ scrollNode, setScrollNode ] = useState< HTMLDivElement | null >( null );
-	useAnchoredScroll( {
+	const { prepareSend } = useAnchoredScroll( {
 		scrollNode,
 		sessionId: `${ siteId }/${ conversationId }`,
-		content: data,
+		content: `${ data?.messages.length }/${ sending.map( ( { id } ) => id ).join() }`,
 		paused: false,
 	} );
 	const agentName = ( id: string | undefined ) =>
 		[ ...( agents ?? [] ), ...( site?.agents ?? [] ) ].find( ( agent ) => agent.id === id )?.name ||
 		id;
+	const draftKey = `site-conversation:${ siteId }/${ conversationId }`;
+	const onSend = async ( prompt: string ) => {
+		const id = crypto.randomUUID();
+		prepareSend( id );
+		const mentions = getMentions( prompt );
+		// The composer is free for the next message while the agents answer this one.
+		send( id, { text: prompt.replace( mentionPattern, '@$1' ), mentions } ).catch(
+			( error: unknown ) => {
+				const arrived = error instanceof SendError && error.arrived;
+				toast.error(
+					arrived ? __( 'No answer from the site' ) : __( 'Couldn’t send the message' ),
+					{ description: getErrorMessage( error ) }
+				);
+				if ( ! arrived && ! hasComposerDraft( draftKey ) ) {
+					pendingComposerDraftSlot.set( { draftKey, text: prompt } );
+				}
+			}
+		);
+	};
 	const error = isError ? (
 		<div className={ sessionStyles.loadError } role="alert">
 			<span>
@@ -71,8 +106,40 @@ export function SiteConversationView( {
 
 	return (
 		<SessionFrame
-			header={ <SessionHeader start={ headerStart } site={ site } live /> }
+			header={
+				<SessionHeader
+					start={ headerStart }
+					site={ site }
+					live
+					end={
+						data && site ? (
+							<SiteMembersButton site={ site } conversationId={ conversationId } />
+						) : null
+					}
+				/>
+			}
 			scrollRef={ setScrollNode }
+			composer={
+				data ? (
+					<div className={ clsx( sessionStyles.column, sessionStyles.composerColumn ) }>
+						<Composer
+							textOnly
+							ariaLabel={ __( 'Message this conversation' ) }
+							draftKey={ draftKey }
+							// The site picks the model, and which of its agents answer.
+							siteAgent={ { agentId: data.agentId } }
+							model={ getDefaultAiModel( DEFAULT_PROVIDER_ID ) }
+							bots={ agents }
+							people={ people }
+							environment="live"
+							busy={ false }
+							placeholder={ __( 'Message everyone, or @ someone' ) }
+							onSend={ onSend }
+							onInterrupt={ async () => undefined }
+						/>
+					</div>
+				) : undefined
+			}
 		>
 			{ data ? (
 				<div
@@ -105,6 +172,14 @@ export function SiteConversationView( {
 								) }
 							</div>
 						) ) }
+						{ sending
+							.filter( ( message ) => ! message.arrived )
+							.map( ( { id, text } ) => (
+								<div key={ id } className={ conversationStyles.speakerGroup } data-speaker="user">
+									<UserTurn entryId={ id } showActions={ false } text={ text } />
+								</div>
+							) ) }
+						{ sending.length ? <StartingActivity label={ __( 'Working' ) } /> : null }
 					</div>
 				</div>
 			) : null }

@@ -1,7 +1,8 @@
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
-import { RemoteSiteError } from './errors';
-import { SITE_AGENTS_PHP, SITE_USER_PHP, siteAgentsSchema } from './site-agent';
+import { RemoteSiteError, siteAbilityError } from './errors';
+import { abilityPhp, runSiteAbilities } from './site-abilities';
+import { SITE_AGENTS_PHP, siteAgentsSchema } from './site-agent';
 import type { CreatedSiteInvite, SiteInviteAction, SiteInviteChannel, SiteInvites } from './types';
 
 // Inviting people to a WordPress site's channels and agents, with the site's own Agents API. The
@@ -55,28 +56,6 @@ export function isSiteInviteAction( name: string ): name is SiteInviteAction {
 	return ACTIONS.includes( name );
 }
 
-// Defines `$run( $ability, $input )`, which prints an error and exits when the site refuses.
-const SETUP_PHP = `$fail = static function ( $code ) {
-	echo json_encode( array( 'error' => $code ) );
-	exit;
-};
-if ( ! function_exists( 'wp_get_ability' ) || ! wp_get_ability( 'agents/create-invite' ) ) {
-	$fail( 'outdated_agents_api' );
-}
-${ SITE_USER_PHP }
-if ( ! $user ) {
-	$fail( 'wordpress_user' );
-}
-wp_set_current_user( $user->ID );
-$run = static function ( $name, $input ) use ( $fail ) {
-	$ability = wp_get_ability( $name );
-	$result = $ability ? $ability->execute( $input ) : new WP_Error( 'outdated_agents_api' );
-	if ( is_wp_error( $result ) ) {
-		$fail( $result->get_error_code() );
-	}
-	return $result;
-};`;
-
 // Listing a channel's invites is allowed only for someone who can invite people to it.
 const LIST_PHP = `${ SITE_AGENTS_PHP }
 $channels = array();
@@ -98,11 +77,6 @@ do {
 } while ( $cursor );
 $all = defined( 'WP_Agent_Access::ALL_AGENTS' ) && current_user_can( 'manage_options' );
 echo json_encode( array( 'agents' => $agents, 'canInviteToAll' => $all, 'channels' => $channels, 'invites' => $invites ) );`;
-
-function abilityPhp( name: string, input: object ): string {
-	const encoded = Buffer.from( JSON.stringify( input ) ).toString( 'base64' );
-	return `echo json_encode( $run( '${ name }', json_decode( base64_decode( '${ encoded }' ), true ) ) );`;
-}
 
 function actionPhp( action: SiteInviteAction, input: Record< string, string > ): string {
 	switch ( action ) {
@@ -162,11 +136,14 @@ export async function runSiteInviteAction(
 	// Runs PHP on the site as `SiteAgentAccess.runPhp` does.
 	runPhp: ( php: string ) => Promise< unknown >
 ): Promise< SiteInvites | SiteInviteChannel | CreatedSiteInvite | { success: true } > {
-	const output = await runPhp( `${ SETUP_PHP }\n${ actionPhp( action, input ) }` );
+	const output = await runSiteAbilities(
+		'agents/create-invite',
+		actionPhp( action, input ),
+		runPhp
+	);
 	const result = OUTPUTS[ action ].safeParse( output );
 	if ( result.success ) {
 		return result.data;
 	}
-	const failure = z.object( { error: z.string() } ).safeParse( output );
-	throw new RemoteSiteError( failureMessage( failure.data?.error ), 'site_invite' );
+	throw new RemoteSiteError( failureMessage( siteAbilityError( output ) ), 'site_invite' );
 }

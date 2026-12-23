@@ -29,13 +29,19 @@ export interface AgentClient {
 	label: string;
 }
 
+// A person or one of the site's agents, as Agents API names who a message mentions.
+export interface Mention {
+	type: 'user' | 'agent';
+	id: string;
+}
+
 export interface SiteAgentOptions {
 	agentId: string;
 	sessionId: string;
 	model?: string;
 	client?: AgentClient;
-	// The ids of the agents the message mentions.
-	mentions?: string[];
+	// Who the message mentions.
+	mentions?: Mention[];
 }
 
 export interface ProviderConfigs {
@@ -505,6 +511,11 @@ export interface SiteConversation {
 	}[];
 }
 
+export interface SiteConversationMessage {
+	text: string;
+	mentions: Mention[];
+}
+
 // A temporary site a provider built from a local site.
 export interface PreviewSite extends RemoteSite {
 	// The link that opens it for anyone, once the provider made one.
@@ -938,3 +949,39 @@ export interface CreatedSiteInvite {
 }
 
 export type SiteInviteAction = 'invites' | 'createChannel' | 'createInvite' | 'cancelInvite';
+
+// When a bot answers in a conversation, as the site's Agents API stores it. Fields WordPress Studio
+// doesn't show pass through unchanged.
+export interface SiteBotPolicy {
+	respond?: 'always' | 'mention' | 'never';
+	// In plain words, which messages the bot answers when it answers without being mentioned.
+	criteria?: string;
+	[ field: string ]: unknown;
+}
+
+export interface SitePerson {
+	type: 'person';
+	id: string;
+	name: string;
+	avatar?: string;
+}
+
+export type SiteMember =
+	| SitePerson
+	| {
+			type: 'bot';
+			id: string;
+			name: string;
+			avatar?: string;
+			// What applies in the conversation, and the part of it set there. The rest is inherited.
+			policy: SiteBotPolicy;
+			overrides: SiteBotPolicy;
+	  };
+
+export interface SiteMembers {
+	members: SiteMember[];
+	// Whether the user can change when the bots answer.
+	canUpdate: boolean;
+}
+
+export type SiteMemberAction = 'members' | 'updateMember';

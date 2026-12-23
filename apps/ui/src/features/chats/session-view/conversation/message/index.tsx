@@ -1,7 +1,7 @@
 import { attachmentRows } from '../image-gallery/rows';
 import { galleryId, imageEntry } from '@/data/image-reply';
 import toolStyles from '@/features/chats/tool-link/style.module.css';
-import { botMentionPattern } from '@studio/agent/protocol/bot-mention';
+import { mentionPattern } from '@studio/agent/protocol/bot-mention';
 import { AgentAvatar } from '@/lib/agent-avatar';
 import { chatMentionPattern } from '@/lib/chat-mention';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
@@ -28,7 +28,7 @@ import type { StudioChatAttachmentSummary } from '@studio/agent/protocol/session
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 
 function renderUserText( message: string, onOpenChat?: ( sessionId: string ) => void ) {
-	const text = message.replace( botMentionPattern, '@$1' );
+	const text = message.replace( mentionPattern, '@$1' );
 	const parts: ReactNode[] = [];
 	let start = 0;
 	for ( const match of text.matchAll( chatMentionPattern ) ) {

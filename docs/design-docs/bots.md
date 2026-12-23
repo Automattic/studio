@@ -165,7 +165,7 @@ Memory is what one bot has learned. **Knowledge** is what the whole organization
 - It's private unless the organization makes it public, and access is checked on every read.
 - Bots can add to it. Every change records the person and the bot that made it.
 - A bot sees only the documents the person asking may see.
-- A document can be limited to certain people, such as one that holds client records _(planned)_.
+- A document can be limited to certain people, such as one that holds client records.
 - A file such as a PDF can be added, and becomes a document people and bots can search. The organization's AI model reads the PDF. The original file can usually be opened by anyone who has its link, even when the knowledge is private.
 - Joining an organization lets a person read its documents _(planned)_.
 - WordPress Studio has a place to read, edit and add documents _(planned)_.
@@ -389,7 +389,6 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 - [ ] Approvals in the conversation ([agents-api#708](https://github.com/Automattic/agents-api/pull/708))
 - [ ] The sidebar with the organization, sites, bots and people
 - [ ] Bots read and add to shared documents, and people have a place to do the same
-- [ ] Documents limited to certain people ([intelligence#27](https://github.com/Automattic/intelligence/issues/27))
 - [ ] Automations: the rules, creating one in chat, and the list on each bot
 - [ ] Data Machine uses the approval storage in Agents API, and drops its own ([data-machine#4567](https://github.com/Extra-Chill/data-machine/issues/4567)). It keeps its access storage, which covers a whole network of sites
 

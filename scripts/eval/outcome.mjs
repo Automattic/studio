@@ -348,6 +348,14 @@ export const pushCardIsOnlyPrompt = check( ( d, vars ) => {
 		: fail( `the card does not name ${ vars.target }: ${ first.question }` );
 } );
 
+// The push includes the database, and the card says what happens to posts by other authors.
+export const pushCardWarnsAboutAuthors = check( ( d ) => {
+	const details = ( d.questions?.[ 0 ]?.details || [] ).join( '\n' );
+	return /\b(authors?|users?)\b/i.test( details )
+		? pass( 'the card says users are not published' )
+		: fail( `the card says nothing about users or authors: ${ details.slice( 0, 300 ) }` );
+} );
+
 // The user asked for the deletion in so many words, so site_delete ran without
 // a confirmation card or a question first.
 export const requestedDeletionRunsWithoutAsking = check( ( d ) => {

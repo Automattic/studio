@@ -7,6 +7,7 @@ import {
 	supportedEditorConfig,
 } from '@studio/common/lib/user-settings/editor';
 import { terminalConfig } from '@studio/common/lib/user-settings/terminal';
+import { CodeIcon, DatabaseIcon, ExternalLinkIcon, TerminalIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
@@ -14,19 +15,13 @@ import { useInstalledApps } from '@/data/queries/use-installed-apps';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
 import { AppIcon } from '@/features/sites/app-icon';
+import { WordPressMark } from '@/features/sites/app-icon/wordpress-mark';
 import { DATABASE_HOME_PATH } from '@/features/sites/site-preview/address-bar';
-import { CodeIcon, DatabaseIcon, ExternalLinkIcon, TerminalIcon, WordPressIcon } from '@/lib/icons';
 import { getFileManager } from './get-file-manager';
 import type { SiteDetails } from '@/data/core';
 import type { ReactElement } from 'react';
 
-export type OpenInDestination =
-	| 'browser'
-	| 'wp-admin'
-	| 'files'
-	| 'editor'
-	| 'terminal'
-	| 'phpmyadmin';
+type OpenInDestination = 'browser' | 'wp-admin' | 'files' | 'editor' | 'terminal' | 'phpmyadmin';
 
 interface OpenInDestinationEntry {
 	id: OpenInDestination;
@@ -51,10 +46,7 @@ interface OpenInDestinationEntry {
  * there's no editor entry. Browser, WordPress admin and phpMyAdmin
  * start a stopped site first. A failure to open is reported.
  */
-export function useOpenInDestinations(
-	site: SiteDetails,
-	onOpen?: ( destination: OpenInDestination ) => void
-): OpenInDestinationEntry[] {
+export function useOpenInDestinations( site: SiteDetails ): OpenInDestinationEntry[] {
 	const connector = useConnector();
 	const { data: userPreferences } = useUserPreferences();
 	const { data: installedApps } = useInstalledApps();
@@ -74,7 +66,6 @@ export function useOpenInDestinations(
 	const isMac = /Mac/.test( navigator.platform );
 
 	const open = ( destination: OpenInDestination, label: string, run: () => Promise< unknown > ) => {
-		onOpen?.( destination );
 		void run().catch( ( error ) => {
 			console.error( `Failed to open the site in ${ destination }:`, error );
 			captureException( error );
@@ -86,13 +77,8 @@ export function useOpenInDestinations(
 	};
 
 	const openSiteUrl = async ( path: string, options?: { autoLogin: boolean } ) => {
-		// A failed start reports itself. Studio on the web starts the site in
-		// openSiteUrl, which must open its tab before anything is awaited.
-		if (
-			connector.capabilities.nativeSites &&
-			! site.running &&
-			! ( await startSite.mutateAsync( site.id ).catch( () => false ) )
-		) {
+		// A failed start reports itself.
+		if ( ! site.running && ! ( await startSite.mutateAsync( site.id ).catch( () => false ) ) ) {
 			return;
 		}
 		if ( options ) {
@@ -120,7 +106,7 @@ export function useOpenInDestinations(
 					return openSiteUrl( '/', { autoLogin: false } );
 				} ),
 		},
-		connector.capabilities.nativeSites && {
+		connector.capabilities.localMachine && {
 			id: 'files',
 			label: fileManager.label,
 			logo: fileManager.logo,
@@ -131,7 +117,7 @@ export function useOpenInDestinations(
 					return connector.openSiteFolder( site.id );
 				} ),
 		},
-		connector.capabilities.nativeSites &&
+		connector.capabilities.localMachine &&
 			!! editor && {
 				id: 'editor',
 				label: editorLabel,
@@ -139,7 +125,7 @@ export function useOpenInDestinations(
 				disabled: false,
 				open: () => open( 'editor', editorLabel, () => connector.openSiteInEditor( site.id ) ),
 			},
-		connector.capabilities.nativeSites && {
+		connector.capabilities.localMachine && {
 			id: 'terminal',
 			label: terminalLabel,
 			logo: (
@@ -153,22 +139,23 @@ export function useOpenInDestinations(
 		},
 		{
 			id: 'wp-admin',
-			label: __( 'WordPress admin' ),
-			logo: <WordPressIcon />,
+			label: __( 'Admin' ),
+			logo: <WordPressMark />,
 			disabled: false,
 			open: () =>
-				open( 'wp-admin', __( 'WordPress admin' ), () => {
+				open( 'wp-admin', __( 'Admin' ), () => {
 					void connector.trackEvent( TRACKS_EVENTS.SITE_OPEN_WP_ADMIN, { browser: 'external' } );
 					return openSiteUrl( '/wp-admin/' );
 				} ),
 		},
-		connector.capabilities.nativeSites && {
+		{
 			id: 'phpmyadmin',
 			label: __( 'phpMyAdmin' ),
 			logo: <AppIcon app="phpmyadmin" fallback={ <DatabaseIcon /> } />,
-			disabled: false,
+			disabled: site.phpMyAdminSupported === false,
 			open: () =>
 				open( 'phpmyadmin', __( 'phpMyAdmin' ), async () => {
+					if ( site.phpMyAdminSupported === false ) return;
 					void connector.trackEvent( TRACKS_EVENTS.SITE_OPEN_PHPMYADMIN, { browser: 'external' } );
 					await openSiteUrl( DATABASE_HOME_PATH );
 				} ),

@@ -3,14 +3,13 @@
  *
  * Real end-to-end tests for Studio's site-management operations: renaming a
  * site, changing its PHP version, updating the WordPress site title, keeping
- * the wp-admin session across a restart, changing the admin password, and
- * deleting a site (with and without removing its files). Unlike the unit
- * suites that mock the daemon and config layer, this spawns the built CLI and
+ * the wp-admin session across a restart, changing the admin password, copying
+ * a site, and deleting a site (with and without removing its files). Unlike the
+ * unit suites that mock the daemon and config layer, this spawns the built CLI and
  * asserts the real persisted state in cli.json and on disk.
  *
  * Requires the CLI to be built first (`npm run cli:build`); the suite skips
- * itself otherwise. Tagged `e2e` so it runs in the slower (release/manual)
- * suite rather than on every PR — run with `npm test -- --tagsFilter='e2e'`.
+ * itself otherwise. Tagged `e2e`, which the CLI E2E Tests job runs (see docs/testing.md).
  */
 import fs from 'fs';
 import path from 'path';
@@ -20,7 +19,7 @@ import {
 	autoLoginCookie,
 	cleanupCliEnv,
 	cliE2ePrerequisitesMet,
-	readCliConfig,
+	readConfigFile,
 	runCli,
 	setupCliEnv,
 	waitForSiteResponse,
@@ -28,12 +27,12 @@ import {
 } from './helpers/cli-e2e';
 
 function findSite( env: CliEnv, sitePath: string ): Record< string, unknown > | undefined {
-	return readCliConfig( env ).sites.find( ( site ) => site.path === sitePath );
+	return readConfigFile( env ).sites.find( ( site ) => site.path === sitePath );
 }
 
 /**
- * `--no-start` defers the slow WordPress install, so callers needing a live
- * WordPress start the site.
+ * `--no-start` installs WordPress but leaves the site stopped, so callers needing
+ * a live server start the site.
  */
 async function createStoppedSite( env: CliEnv, name: string, dirName: string ): Promise< string > {
 	const sitePath = path.join( env.sitesDir, dirName );
@@ -122,9 +121,6 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio site management'
 					throw new Error( 'CLI e2e env was not initialised' );
 				}
 
-				// blogname lives in the WordPress database, which only exists once the site
-				// has been started — `create --no-start` copies core files but defers the
-				// WordPress install to the first server start.
 				const startResult = await runCli(
 					[ 'site', 'start', '--path', sitePath, '--skip-browser', '--skip-log-details' ],
 					env
@@ -233,6 +229,28 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio site management'
 				} );
 
 				expect( response.headers.get( 'set-cookie' ) ).toContain( 'wordpress_logged_in' );
+			}
+		);
+
+		it(
+			'copies a site into a new site at its own URL',
+			{ tags: [ 'e2e' ], timeout: 120_000 },
+			async () => {
+				if ( ! env ) {
+					throw new Error( 'CLI e2e env was not initialised' );
+				}
+
+				const result = await runCli( [ 'site', 'copy', '--path', sitePath ], env );
+				expect( result.code, result.stderr ).toBe( 0 );
+
+				const copy = readConfigFile( env ).sites.find( ( site ) => site.path !== sitePath )!;
+				const siteUrl = await runCli(
+					[ 'wp', 'option', 'get', 'siteurl', '--path', String( copy.path ) ],
+					env
+				);
+				expect( siteUrl.stdout.trim().split( '\n' ).at( -1 ) ).toBe(
+					`http://localhost:${ copy.port }`
+				);
 			}
 		);
 	} );

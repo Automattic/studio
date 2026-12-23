@@ -1,3 +1,8 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { isTestEnvironment } from '@studio/common/lib/analytics-environment';
+import { isAutomatticianFromToken } from '@studio/common/lib/auth-token';
+import { getBrowserTracksProps, type BrowserTracksProps } from '@studio/common/lib/browser-tracks';
+import { identifyTracksEvent, isAnalyticsOptedOut } from '@studio/common/lib/install';
 import {
 	__recordTracksEvent,
 	isTracksChannel,
@@ -6,15 +11,10 @@ import {
 	type TracksProps,
 	type TracksUiVersion,
 } from '@studio/common/lib/record-tracks-event';
-import {
-	getOrCreateAnalyticsInstallId,
-	isAnalyticsOptedOut,
-	isAutomatticianFromToken,
-} from '@studio/common/lib/shared-config';
 
 export { TRACKS_EVENTS, type TracksEventName } from '@studio/common/lib/record-tracks-event';
 
-export interface TracksOrigin {
+export interface TracksOrigin extends Partial< BrowserTracksProps > {
 	channel: TracksChannel;
 	ui_version?: TracksUiVersion;
 	// `studio-mcp` only: the agent app, and the Studio plugin when it started the server.
@@ -24,7 +24,7 @@ export interface TracksOrigin {
 }
 
 // Resolves the origin from `STUDIO_TRACKS_ORIGIN`, a `<channel>:<ui_version>` string set by the host
-// that spawned the CLI (e.g. `studio-ui:v2`, `studio-web:v2`), or `studio-mcp`, which `studio mcp`
+// that spawned the CLI (e.g. `studio-ui:v2`, `studio-browser:v2`), or `studio-mcp`, which `studio mcp`
 // sets for itself. Absent or unrecognized means a standalone invocation. See
 // `docs/design-docs/analytics-tracks.md`.
 export function getTracksOrigin(): TracksOrigin {
@@ -40,7 +40,26 @@ export function getTracksOrigin(): TracksOrigin {
 	if ( ! isTracksChannel( channel ) || channel === 'studio-cli' ) {
 		return { channel: 'studio-cli' };
 	}
-	return { channel, ui_version: version === 'v2' ? 'v2' : 'v1' };
+	return {
+		channel,
+		ui_version: version === 'v2' ? 'v2' : 'v1',
+		// The browser `studio ui` was last used from.
+		...( channel === 'studio-browser' &&
+			getBrowserTracksProps( process.env.STUDIO_BROWSER_USER_AGENT ) ),
+	};
+}
+
+const scopedProps = new AsyncLocalStorage< TracksProps >();
+
+/**
+ * Adds `props` to every event `run` records, such as the identity of the agent session whose tool
+ * call runs a command, so the command's events say which session they came from.
+ */
+export function withTracksProps< T, P extends Record< keyof P, TracksProps[ string ] > >(
+	props: P | undefined,
+	run: () => T
+): T {
+	return props ? scopedProps.run( { ...scopedProps.getStore(), ...props }, run ) : run();
 }
 
 async function commonProps(): Promise< TracksProps > {
@@ -50,6 +69,11 @@ async function commonProps(): Promise< TracksProps > {
 		app_version: __STUDIO_CLI_VERSION__,
 		is_a11n: await isAutomatticianFromToken(),
 	};
+}
+
+// A dev build sends only when a developer forces it with `STUDIO_FORCE_CLI_TELEMETRY`.
+function isTestRun(): boolean {
+	return ! __ENABLE_CLI_TELEMETRY__ || isTestEnvironment();
 }
 
 // The CLI choke point for Tracks. Two distinct CLI telemetry mechanisms apply here — don't conflate
@@ -88,10 +112,13 @@ export async function recordTracksEvent(
 		return;
 	}
 
-	const installId = await getOrCreateAnalyticsInstallId();
-	__recordTracksEvent(
-		event,
-		{ type: 'anon', id: installId },
-		{ ...( await commonProps() ), ...props }
-	);
+	// Every CLI event carries its origin and `is_test`, which no caller can override.
+	const identified = await identifyTracksEvent( {
+		...( await commonProps() ),
+		...scopedProps.getStore(),
+		...props,
+		...getTracksOrigin(),
+		is_test: isTestRun(),
+	} );
+	__recordTracksEvent( event, identified.identity, identified.props );
 }

@@ -5,18 +5,26 @@ import { useEffect } from 'react';
 import { useConnector, type RemoteSiteConnection, type Snapshot } from '@/data/core';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
 import { useAuthUser } from '@/data/queries/use-auth-user';
+import { previewStatusQuery } from '@/data/queries/use-preview-status';
 import {
 	remoteSitesQueryKey,
 	accountSitesQueryKey,
+	fetchAccountSites,
 	publishTargetQueryKey,
 	remotePublishTargetKey,
-	usePublishProviders,
+	useConnectedHostingProviders,
+	useSitesProviders,
 } from '@/data/queries/use-remote-sites';
 import { useSnapshots } from '@/data/queries/use-snapshots';
+import { SNAPSHOTS_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSnapshotName } from '@/data/snapshot-name';
 import { getSnapshotHostname } from '@/data/snapshot-url';
 import { getSyncActivity, getSyncActivityRunId, useSiteSyncActivity } from '@/data/sync-activity';
 import { isNewDestination } from './new-destination';
+import { shareEntryView } from './share-view';
+
+const UNCONNECTED_TARGET = 'unconnected';
 
 export type PublishTarget = {
 	key: string;
@@ -25,56 +33,66 @@ export type PublishTarget = {
 	snapshot?: Snapshot;
 	remote?: RemoteSiteConnection< SitesProviderId >;
 };
-export function usePublishTargets( siteId: string, open: boolean ) {
+function usePublishDestinations( siteId: string, open: boolean ) {
 	const connector = useConnector();
-	const client = useQueryClient();
-	const providers = usePublishProviders();
+	const providers = useSitesProviders( 'publish' );
 	const user = useAuthUser();
 	const accounts = useAiSettings();
 	const snapshots = useSnapshots( user.data?.id );
-	const activity = useSiteSyncActivity( siteId );
 	const connections = useQueries( {
 		queries: providers.map( ( provider ) => ( {
 			queryKey: remoteSitesQueryKey( provider, siteId ),
 			queryFn: () => connector.getRemoteSites( provider, siteId ),
 		} ) ),
 	} );
+	const signedOut = useQueries( {
+		queries: providers.map( ( provider ) => ( {
+			queryKey: [ ...remoteSitesQueryKey( provider, siteId ), 'signed-out' ],
+			queryFn: () => connector.hasSignedOutConnections!( provider, siteId ),
+			enabled:
+				!! connector.hasSignedOutConnections &&
+				accounts.data?.accounts[ provider ].connected === false,
+		} ) ),
+	} );
+	const signedOutProviders = providers.filter(
+		( provider, index ) =>
+			accounts.data?.accounts[ provider ].connected === false && signedOut[ index ].data === true
+	);
 	const accountSites = useQueries( {
 		queries: providers.map( ( provider ) => ( {
 			queryKey: accountSitesQueryKey( provider ),
-			queryFn: () => connector.listAccountSites( provider ),
+			queryFn: () => fetchAccountSites( connector, provider ),
 			enabled: open && !! accounts.data?.accounts[ provider ].connected,
 			staleTime: 30_000,
+			refetchOnWindowFocus: 'always' as const,
 		} ) ),
 	} );
 	const previewProvider = providers.find( ( id ) => getProviderSites( id ).previews );
-	useEffect( () => {
-		if ( snapshots.dataUpdatedAt && previewProvider ) {
-			void client.invalidateQueries( { queryKey: remoteSitesQueryKey( previewProvider, siteId ) } );
-		}
-	}, [ client, previewProvider, siteId, snapshots.dataUpdatedAt ] );
 	const previews = ( snapshots.data ?? [] )
 		.filter( ( snapshot ) => snapshot.localSiteId === siteId && ! isSnapshotExpired( snapshot ) )
 		.sort( ( a, b ) => b.date - a.date );
 	const targets: PublishTarget[] = providers.flatMap( ( provider, index ) => {
 		const descriptor = getProviderSites( provider );
 		const stored = connections[ index ].data ?? [];
-		const remotes = accountSites[ index ].data
-			? descriptor.withDetails( stored, accountSites[ index ].data! )
-			: stored;
+		const account = accountSites[ index ].data;
+		const pendingPreviewIds = new Set(
+			account?.filter( ( site ) => site.preview ).map( ( site ) => site.id )
+		);
+		const remotes = ( account && descriptor.withDetails?.( stored, account ) ) || stored;
 		return remotes
 			.filter(
 				( remote ) =>
+					! pendingPreviewIds.has( remote.id ) &&
 					! (
-						! descriptor.previews?.isUpgraded( remote ) &&
+						! descriptor.previews?.isUpgraded?.( remote ) &&
 						previews.some(
-							( snapshot ) => descriptor.previews?.matchesSite( remote, snapshot.atomicSiteId )
+							( snapshot ) => provider === previewProvider && remote.id === snapshot.atomicSiteId
 						)
 					)
 			)
 			.map( ( remote ) => ( {
 				key: remotePublishTargetKey( provider, remote.id ),
-				label: new URL( remote.url ).hostname,
+				label: getRemoteSiteName( remote ),
 				provider,
 				remote,
 			} ) );
@@ -87,10 +105,8 @@ export function usePublishTargets( siteId: string, open: boolean ) {
 						! targets.some(
 							( target ) =>
 								target.remote &&
-								getProviderSites( target.provider ).previews?.matchesSite(
-									target.remote,
-									snapshot.atomicSiteId
-								)
+								target.provider === previewProvider &&
+								target.remote.id === snapshot.atomicSiteId
 						)
 				)
 				.map( ( snapshot ) => ( {
@@ -100,6 +116,87 @@ export function usePublishTargets( siteId: string, open: boolean ) {
 					snapshot,
 				} ) )
 		);
+
+	const unavailableProviders = providers.filter(
+		( _, index ) =>
+			connections[ index ].isError ||
+			( connections[ index ].data === undefined && connections[ index ].errorUpdatedAt > 0 )
+	);
+	const previewsUnavailable =
+		!! user.data &&
+		( snapshots.isError || ( snapshots.data === undefined && snapshots.errorUpdatedAt > 0 ) );
+
+	return {
+		providers,
+		user,
+		accounts,
+		snapshots,
+		connections,
+		accountSites,
+		previewProvider,
+		previews,
+		targets,
+		entryView: shareEntryView( targets, previewsUnavailable || unavailableProviders.length > 0 ),
+		loadingTargets:
+			user.isPending ||
+			connections.some( ( query ) => query.isPending ) ||
+			signedOut.some( ( query ) => query.isLoading ) ||
+			( !! user.data && snapshots.isPending ),
+		unavailableProviders,
+		previewsUnavailable,
+		signedOutProviders,
+	};
+}
+
+export function usePublishEntryNeedsInput( siteId: string ) {
+	const { entryView, loadingTargets } = usePublishDestinations( siteId, false );
+	return ! loadingTargets && entryView.kind !== 'details';
+}
+
+export function usePublishTargets(
+	siteId: string,
+	open: boolean,
+	targetKey?: string,
+	previewSiteId?: number
+) {
+	const connector = useConnector();
+	const client = useQueryClient();
+	const {
+		providers,
+		user,
+		accounts,
+		snapshots,
+		connections,
+		accountSites,
+		previewProvider,
+		previews,
+		targets,
+		entryView,
+		loadingTargets,
+		unavailableProviders,
+		previewsUnavailable,
+		signedOutProviders,
+	} = usePublishDestinations( siteId, open );
+	const connectedProviders = useConnectedHostingProviders( providers ).connected;
+	const activity = useSiteSyncActivity( siteId );
+	useEffect( () => {
+		if ( snapshots.dataUpdatedAt && previewProvider ) {
+			void client.invalidateQueries( { queryKey: remoteSitesQueryKey( previewProvider, siteId ) } );
+			void client.invalidateQueries( { queryKey: accountSitesQueryKey( previewProvider ) } );
+		}
+	}, [ client, previewProvider, siteId, snapshots.dataUpdatedAt ] );
+	useEffect( () => {
+		if ( ! open ) return;
+		const refresh = () => {
+			void client.invalidateQueries( { queryKey: SNAPSHOTS_QUERY_KEY } );
+			for ( const provider of providers ) {
+				void client.invalidateQueries( { queryKey: remoteSitesQueryKey( provider, siteId ) } );
+				void client.invalidateQueries( { queryKey: accountSitesQueryKey( provider ) } );
+			}
+		};
+		window.addEventListener( 'focus', refresh );
+		return () => window.removeEventListener( 'focus', refresh );
+	}, [ client, open, providers, siteId ] );
 	const key = publishTargetQueryKey( siteId );
 	const saved = useQuery( {
 		queryKey: key,
@@ -120,22 +217,26 @@ export function usePublishTargets( siteId: string, open: boolean ) {
 		previewTargets.find( ( target ) => target.key === savedPreviewKey ) ??
 		previewTargets.find( ( target ) => target.key === saved ) ??
 		previewTargets[ 0 ];
-	const savedPreview = previews.find(
-		( snapshot ) => `${ previewProvider }:preview:${ getSnapshotHostname( snapshot ) }` === saved
-	);
-	const selected =
-		siteTargets.find( ( target ) => target.key === saved ) ??
-		( savedPreview &&
+	const findTarget = ( key: string | null ) => {
+		const savedPreview = previews.find(
+			( snapshot ) => `${ previewProvider }:preview:${ getSnapshotHostname( snapshot ) }` === key
+		);
+		const atomicSiteId = savedPreview?.atomicSiteId ?? previewSiteId;
+		return (
+			targets.find( ( target ) => target.key === key ) ??
 			targets.find(
 				( target ) =>
-					target.remote &&
-					getProviderSites( target.provider ).previews?.matchesSite(
-						target.remote,
-						savedPreview.atomicSiteId
-					)
-			) ) ??
-		siteTargets[ 0 ] ??
-		selectedPreview;
+					atomicSiteId !== undefined &&
+					target.provider === previewProvider &&
+					( target.snapshot?.atomicSiteId === atomicSiteId || target.remote?.id === atomicSiteId )
+			)
+		);
+	};
+	const selected = targetKey
+		? findTarget( targetKey )
+		: findTarget( saved ) ??
+		  siteTargets[ 0 ] ??
+		  ( saved === UNCONNECTED_TARGET ? undefined : selectedPreview );
 	const versions = JSON.stringify(
 		targets.map( ( target ) => [
 			target.key,
@@ -152,7 +253,9 @@ export function usePublishTargets( siteId: string, open: boolean ) {
 	}, [ client, siteId, versions ] );
 	const statuses = useQueries( {
 		queries: targets.map( ( target ) => ( {
-			queryKey: [ 'destination-changes', siteId, target.key ],
+			queryKey: target.snapshot
+				? previewStatusQuery( connector, target.snapshot ).queryKey
+				: [ 'destination-changes', siteId, target.key ],
 			queryFn: async () => {
 				const checkedRunId =
 					getSyncActivity( siteId )?.kind === 'pending'
@@ -163,13 +266,21 @@ export function usePublishTargets( siteId: string, open: boolean ) {
 					: await connector.getSitePublishStatus( siteId, target.remote!.id, target.provider );
 				return { ...result, checkedRunId };
 			},
-			enabled: activity?.kind !== 'pending',
-			refetchInterval: 30_000,
+			enabled:
+				connectedProviders.includes( target.provider ) &&
+				activity?.kind !== 'pending' &&
+				( open || target.key === selected?.key ),
+			// The selected preview's usePreviewStatus observer owns its polling interval.
+			refetchInterval: target.snapshot ? false : 30_000,
 			meta: { persist: false },
 		} ) ),
 	} );
 	const selectedStatus =
 		statuses[ targets.findIndex( ( target ) => target.key === selected?.key ) ];
+	const selectedAccount = selected && accountSites[ providers.indexOf( selected.provider ) ];
+	const previewAccountSite =
+		selected?.snapshot &&
+		selectedAccount?.data?.find( ( site ) => site.id === selected.snapshot!.atomicSiteId );
 	const selectedConnection =
 		selected?.remote && connections[ providers.indexOf( selected.provider ) ];
 	const confirmingPublish =
@@ -183,6 +294,28 @@ export function usePublishTargets( siteId: string, open: boolean ) {
 				selectedStatus?.data?.checkedRunId !== getSyncActivityRunId( siteId ) ) );
 	return {
 		confirmingPublish,
+		previewAccountSite,
+		selectedAccount,
+		findTarget,
+		entryView,
+		loadingTargets,
+		unavailableProviders,
+		previewsUnavailable,
+		signedOutProviders,
+		refreshingTargets:
+			connections.some(
+				( query, index ) =>
+					query.isFetching ||
+					( providers[ index ] === previewProvider &&
+						Math.max( query.dataUpdatedAt, query.errorUpdatedAt ) < snapshots.dataUpdatedAt )
+			) ||
+			( !! user.data && snapshots.isFetching ),
+		retryUnavailable: () => {
+			connections.forEach( ( query ) => {
+				if ( query.isError ) void query.refetch();
+			} );
+			if ( snapshots.isError && user.data ) void snapshots.refetch();
+		},
 		loadingConnections: connections.some( ( query ) => query.isPending ),
 		connectionState: ( provider: SitesProviderId ) => {
 			const query = connections[ providers.indexOf( provider ) ];
@@ -204,10 +337,18 @@ export function usePublishTargets( siteId: string, open: boolean ) {
 		hasChanges: ( target: PublishTarget ) =>
 			isNewDestination( target.remote ) ||
 			statuses[ targets.indexOf( target ) ]?.data?.localChanged === true,
-		select: ( target: PublishTarget ) =>
-			client.setQueryData( target.snapshot ? previewKey : key, target.key ),
-		selectPreview: ( hostname: string ) =>
-			client.setQueryData( previewKey, `${ previewProvider }:preview:${ hostname }` ),
+		select: ( target: PublishTarget | null ) => {
+			client.setQueryData( key, target?.key ?? UNCONNECTED_TARGET );
+			if ( target?.snapshot ) client.setQueryData( previewKey, target.key );
+		},
+		selectPreview: ( hostname: string ) => {
+			const prefix = `${ previewProvider }:preview:`;
+			const targetKey = `${ prefix }${ hostname }`;
+			client.setQueryData( previewKey, targetKey );
+			client.setQueryData< string | null >( key, ( current ) =>
+				current === UNCONNECTED_TARGET || current?.startsWith( prefix ) ? targetKey : current
+			);
+		},
 		refresh: () => {
 			connections.forEach( ( query ) => void query.refetch() );
 			if ( user.data ) void snapshots.refetch();

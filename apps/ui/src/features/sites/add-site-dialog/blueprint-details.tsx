@@ -1,16 +1,14 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
+import { PreviewFrame, PreviewImage, Button } from '@studio/ds';
+import { ExternalLinkIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useConnector } from '@/data/core';
 import { toSelectedBlueprint } from '@/features/sites/blueprint-selection';
-import { ExternalLinkIcon } from '@/lib/icons';
-import { PreviewFrame, PreviewImage, Button } from '@/lib/ui';
 import { getBlueprintPreviewUrl } from './blueprint-catalog';
 import styles from './blueprint-gallery.module.css';
-import { getBlueprintScreenshots } from './blueprint-screenshots';
 import { useAddSite } from './context';
-import type { BlueprintUseCase } from './blueprint-catalog';
 import type { SelectedBlueprint } from '@/features/sites/blueprint-selection';
 import type { LibraryBlueprint } from '@studio/blueprints';
 
@@ -22,11 +20,14 @@ export function BlueprintDetails( {
 	onSelect,
 }: {
 	blueprint: LibraryBlueprint;
-	useCase?: BlueprintUseCase;
+	useCase?: string;
 	choosingBlueprint: boolean;
 	busy: boolean;
 	onSelect: ( blueprint: SelectedBlueprint ) => void;
 } ) {
+	const screenshots = blueprint.images?.length
+		? blueprint.images
+		: [ { url: blueprint.image, alt: '' } ];
 	const connector = useConnector();
 	const { actions } = useAddSite();
 	const createButton = useRef< HTMLButtonElement >( null );
@@ -35,14 +36,17 @@ export function BlueprintDetails( {
 		createButton.current?.focus();
 	}, [ actions ] );
 
+	// "Add site" creates the site at once, so the downloads start here, while the user reads.
+	useEffect( () => {
+		connector.prefetchBlueprintPackages?.( blueprint.blueprint );
+	}, [ connector, blueprint ] );
+
 	return (
 		<>
 			{ actions
 				? createPortal(
 						<>
 							<Button
-								variant="outline"
-								size="sm"
 								disabled={ busy }
 								onClick={ () => {
 									void connector
@@ -60,8 +64,8 @@ export function BlueprintDetails( {
 							</Button>
 							<Button
 								ref={ createButton }
+								data-tour="create-blueprint"
 								variant="accent"
-								size="sm"
 								loading={ busy }
 								loadingAnnouncement={ __( 'Adding site' ) }
 								onClick={ () => {
@@ -83,16 +87,19 @@ export function BlueprintDetails( {
 				: null }
 			<div className={ styles.details }>
 				<div className={ styles.screenshots }>
-					{ getBlueprintScreenshots( blueprint ).map( ( src, index ) => (
-						<PreviewFrame key={ src }>
+					{ screenshots.map( ( { url, alt }, index ) => (
+						<PreviewFrame key={ `${ index }-${ url }` }>
 							<PreviewImage
-								src={ src }
-								alt={ sprintf(
-									// translators: %1$s is a Blueprint name, %2$d is the screenshot number.
-									index === 0 ? __( '%s screenshot' ) : __( '%1$s screenshot %2$d' ),
-									blueprint.title,
-									index + 1
-								) }
+								src={ url }
+								alt={
+									alt ||
+									sprintf(
+										// translators: %1$s is a Blueprint name, %2$d is the screenshot number.
+										index === 0 ? __( '%s screenshot' ) : __( '%1$s screenshot %2$d' ),
+										blueprint.title,
+										index + 1
+									)
+								}
 							/>
 						</PreviewFrame>
 					) ) }

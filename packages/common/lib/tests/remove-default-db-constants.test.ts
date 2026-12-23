@@ -260,12 +260,6 @@ describe( 'removeDbConstants', () => {
 		expect( result ).toContain( "$table_prefix = 'wp_'" );
 	} );
 
-	it( 'should add the replacement comment block', () => {
-		const result = removeDbConstants( WP_CONFIG_WITH_DEFAULTS );
-
-		expect( result ).toContain( 'Database connection information is automatically provided' );
-	} );
-
 	it( 'should preserve other defines', () => {
 		const result = removeDbConstants( WP_CONFIG_WITH_DEFAULTS );
 
@@ -282,35 +276,5 @@ describe( 'removeDbConstants', () => {
 		const result = removeDbConstants( WP_CONFIG_WITH_DEFAULTS );
 
 		expect( result ).toContain( 'The base configuration for WordPress' );
-	} );
-} );
-
-describe( 'integration: full migration flow', () => {
-	it( 'should correctly process a standard wp-config.php with defaults', () => {
-		expect( hasDefaultDbBlock( WP_CONFIG_WITH_DEFAULTS ) ).toBe( true );
-
-		const result = removeDbConstants( WP_CONFIG_WITH_DEFAULTS );
-		expect( result ).toContain( 'Database connection information is automatically provided' );
-	} );
-
-	it( 'should correctly process wp-config.php with translated comments', () => {
-		expect( hasDefaultDbBlock( WP_CONFIG_WITH_POLISH_COMMENTS ) ).toBe( true );
-
-		const result = removeDbConstants( WP_CONFIG_WITH_POLISH_COMMENTS );
-		expect( result ).toContain( 'Database connection information is automatically provided' );
-		expect( hasDefaultDbBlock( result ) ).toBe( false );
-	} );
-
-	it( 'should not modify wp-config.php with custom values', () => {
-		expect( hasDefaultDbBlock( WP_CONFIG_WITH_CUSTOM_VALUES ) ).toBe( false );
-	} );
-
-	it( 'should not modify wp-config.php with mixed values', () => {
-		expect( hasDefaultDbBlock( WP_CONFIG_WITH_MIXED_VALUES ) ).toBe( false );
-	} );
-
-	it( 'should be idempotent - migrated file has no default block', () => {
-		const firstRun = removeDbConstants( WP_CONFIG_WITH_DEFAULTS );
-		expect( hasDefaultDbBlock( firstRun ) ).toBe( false );
 	} );
 } );

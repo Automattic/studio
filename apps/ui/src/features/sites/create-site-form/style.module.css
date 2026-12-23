@@ -80,12 +80,11 @@
 }
 
 .credentialsPopup {
-	display: flex;
-	flex-direction: column;
 	width: 320px;
 	max-width: min( calc( 100vw - 2rem ), var( --available-width ) );
 	max-height: min( 560px, var( --available-height ) );
 	padding: var( --space-5 );
+	overflow-y: auto;
 }
 
 .advancedTrigger {
@@ -94,7 +93,7 @@
 }
 
 .advancedChevron {
-	transition: rotate var( --motion-duration-layout ) var( --motion-ease-layout );
+	transition: rotate var( --motion-duration-disclosure ) var( --motion-ease-layout );
 }
 
 .advancedTrigger[aria-expanded='true'] .advancedChevron {
@@ -105,8 +104,6 @@
 	display: flex;
 	flex-direction: column;
 	gap: var( --space-4 );
-	min-height: 0;
-	overflow-y: auto;
 }
 
 .advancedControl {

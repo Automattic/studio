@@ -60,7 +60,6 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					const loggerError = new LoggerError( __( 'Failed to configure preview site' ), error );
 					logger.reportError( loggerError );
 				}
-				process.exit( 1 );
 			}
 		},
 	} );

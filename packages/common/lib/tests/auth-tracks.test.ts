@@ -22,13 +22,13 @@ describe( 'auth attempt attribution', () => {
 		expect( store.take( second.auth_attempt_id ) ).toEqual( second );
 	} );
 
-	it( 'discards expired and restarted context', () => {
+	it( 'keeps an attempt however long the sign-in takes, until restarted', () => {
 		vi.useFakeTimers();
 		const store = createAuthAttemptStore();
 		const attempt = createAuthAttempt( 'settings', false );
 		store.add( attempt );
-		vi.advanceTimersByTime( 15 * 60 * 1000 + 1 );
-		expect( store.take( attempt.auth_attempt_id ) ).toBeUndefined();
+		vi.advanceTimersByTime( 60 * 60 * 1000 );
+		expect( store.take( attempt.auth_attempt_id ) ).toEqual( attempt );
 		store.add( attempt );
 		store.clear();
 		expect( store.take( attempt.auth_attempt_id ) ).toBeUndefined();
@@ -49,6 +49,23 @@ describe( 'auth attempt attribution', () => {
 		} );
 		expect( JSON.stringify( getAuthTracksProps( attempt ) ) ).not.toMatch( /private|secret/ );
 		expect( getAuthTracksProps() ).toEqual( { source: 'unknown' } );
+		const shareAttempt = createAuthAttempt( 'previews_tab', true, {
+			placement: 'share',
+			intent: 'share',
+		} );
+		expect( getAuthTracksProps( shareAttempt ) ).toMatchObject( { auth_flow: 'signup' } );
+		expect( getAuthTracksProps( shareAttempt ) ).not.toHaveProperty( 'account_type' );
+	} );
+
+	it( 'leaves the account type unknown when WordPress.com offers both choices', () => {
+		const attempt = createAuthAttempt( 'settings', true, {
+			placement: 'settings_account',
+			intent: 'account',
+			account_choice: 'browser',
+		} );
+		const props = getAuthTracksProps( attempt );
+		expect( props ).toMatchObject( { auth_flow: 'signup', account_choice: 'browser' } );
+		expect( props ).not.toHaveProperty( 'account_type' );
 	} );
 
 	it( 'classifies a failed sign-in for Tracks without its message', () => {

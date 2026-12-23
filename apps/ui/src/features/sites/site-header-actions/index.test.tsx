@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { requestHeaderPanel } from '@/data/use-open-header-panel';
@@ -10,7 +10,7 @@ import type { SiteDetails } from '@/data/core';
 
 let siteCount = 0;
 
-async function renderActions( multipleTargets = false ) {
+async function renderActions( multipleTargets = false, overrides: Partial< SiteDetails > = {} ) {
 	const site: SiteDetails = {
 		id: `header-site-${ ++siteCount }`,
 		name: 'Ada Portfolio',
@@ -18,6 +18,7 @@ async function renderActions( multipleTargets = false ) {
 		port: 8881,
 		running: false,
 		phpVersion: '8.3',
+		...overrides,
 	};
 	const connector = createFakeConnector(
 		{ sites: [ site ] },
@@ -62,18 +63,91 @@ async function renderActions( multipleTargets = false ) {
 		</SessionUIProvider>,
 		{ connector }
 	);
-	await screen.findByRole( 'button', { name: multipleTargets ? 'Publish…' : 'Share…' } );
-	return { site };
+	await screen.findByRole( 'button', { name: 'Publish…' } );
+	return { site, connector };
 }
 
+const publishPanelName = /^(Choose a site|Preview details|Publish|Publish somewhere else)$/;
+
 describe( 'SiteHeaderActions', () => {
-	it( 'keeps Share visible for a stopped site and opens it from the site menu', async () => {
+	it.each( [ false, true ] )(
+		'operates the current site from its header (running: %s)',
+		async ( running ) => {
+			const { site, connector } = await renderActions( false, { running } );
+			await userEvent.click(
+				screen.getByRole( 'button', { name: running ? 'Stop site' : 'Start site' } )
+			);
+			await waitFor( () =>
+				expect( running ? connector.stopSite : connector.startSite ).toHaveBeenCalledWith( site.id )
+			);
+		}
+	);
+
+	it( 'leaves the sync spinner to Publish while a pull runs', async () => {
+		const { site, connector } = await renderActions( false, { running: true } );
+		act( () =>
+			connector.emit( 'onSyncActivity', {
+				siteId: site.id,
+				activity: { kind: 'pending', direction: 'pull' },
+			} )
+		);
+		await waitFor( () =>
+			expect( screen.getByRole( 'button', { name: 'Publish…' } ) ).toHaveAccessibleDescription(
+				'Pulling…'
+			)
+		);
+		const lifecycle = screen.getByRole( 'button', { name: 'Stop site' } );
+		expect( lifecycle ).toHaveAttribute( 'aria-disabled', 'true' );
+		expect( lifecycle ).not.toHaveAttribute( 'aria-busy' );
+	} );
+
+	it( 'shows startup before revealing cancellation on a fresh hover', async () => {
+		const { connector } = await renderActions();
+		let finishStart!: () => void;
+		connector.startSite.mockImplementationOnce(
+			() =>
+				new Promise< void >( ( resolve ) => {
+					finishStart = resolve;
+				} )
+		);
+		const button = screen.getByRole( 'button', { name: 'Start site' } );
+		await userEvent.click( button );
+		await waitFor( () => expect( button ).toHaveAttribute( 'data-start-clicked' ) );
+		expect( button ).toHaveAttribute( 'aria-busy', 'true' );
+		fireEvent.pointerLeave( button );
+		expect( button ).not.toHaveAttribute( 'data-start-clicked' );
+		await act( async () => finishStart() );
+	} );
+
+	it( 'cancels a startup from the header and disables repeated stops', async () => {
+		const { site, connector } = await renderActions( false, {
+			operation: { kind: 'start', pid: 123, cancelRequested: false },
+		} );
+		let finishStop!: () => void;
+		connector.stopSite.mockImplementationOnce(
+			() =>
+				new Promise< void >( ( resolve ) => {
+					finishStop = resolve;
+				} )
+		);
+		const button = screen.getByRole( 'button', { name: 'Stop site' } );
+		expect( button ).toHaveAttribute( 'aria-busy', 'true' );
+		await userEvent.click( button );
+		await waitFor( () => expect( connector.stopSite ).toHaveBeenCalledExactlyOnceWith( site.id ) );
+		expect( button ).toHaveAttribute( 'aria-disabled', 'true' );
+		await userEvent.click( button );
+		expect( connector.stopSite ).toHaveBeenCalledTimes( 1 );
+		expect( connector.startSite ).not.toHaveBeenCalled();
+		await act( async () => finishStop() );
+	} );
+
+	it( 'keeps Publish visible for a stopped site and opens it from the site menu', async () => {
 		const { site } = await renderActions();
 
 		expect( screen.queryByRole( 'button', { name: 'Start' } ) ).not.toBeInTheDocument();
-		expect( screen.getByRole( 'button', { name: 'Share…' } ) ).toHaveAttribute(
+		expect( screen.getByRole( 'button', { name: 'Publish…' } ) ).toHaveAttribute(
 			'data-variant',
-			'accent'
+			'neutral'
 		);
 		expect(
 			screen.queryByRole( 'button', { name: 'Choose destination' } )
@@ -81,13 +155,13 @@ describe( 'SiteHeaderActions', () => {
 
 		act( () => requestHeaderPanel( { panel: 'publish', siteId: site.id, view: 'publish' } ) );
 
-		expect( await screen.findByRole( 'dialog', { name: 'Share' } ) ).toBeVisible();
+		expect( await screen.findByRole( 'dialog', { name: publishPanelName } ) ).toBeVisible();
 	} );
 
-	it( 'opens Share and returns focus to its fixed header button', async () => {
+	it( 'opens Publish and returns focus to its fixed header button', async () => {
 		await renderActions();
 		const actions = userEvent.setup();
-		const share = screen.getByRole( 'button', { name: 'Share…' } );
+		const share = screen.getByRole( 'button', { name: 'Publish…' } );
 		await actions.click( share );
 		await screen.findByRole( 'dialog' );
 		await actions.keyboard( '{Escape}' );
@@ -95,22 +169,28 @@ describe( 'SiteHeaderActions', () => {
 		await waitFor( () => expect( share ).toHaveFocus() );
 	} );
 
-	it( 'keeps the header to one Publish button when the site has multiple targets', async () => {
-		await renderActions( true );
+	it( 'keeps the header to one Share button when the site has multiple targets', async () => {
+		const { site } = await renderActions( true );
 		const actions = userEvent.setup();
 		expect(
 			screen.queryByRole( 'button', { name: 'Choose destination' } )
 		).not.toBeInTheDocument();
 		await actions.click( screen.getByRole( 'button', { name: 'Publish…' } ) );
-		const panel = await screen.findByRole( 'dialog', { name: 'Publish' } );
+		const panel = await screen.findByRole( 'dialog', { name: publishPanelName } );
 		expect(
-			within( panel ).getByRole( 'button', { name: 'published.example.com' } )
+			await within( panel ).findByRole( 'button', { name: 'Published site' } )
 		).toBeVisible();
+		expect( within( panel ).getByRole( 'button', { name: 'Preview 1' } ) ).toBeVisible();
+		await actions.click( within( panel ).getByRole( 'button', { name: 'Published site' } ) );
 		expect(
-			within( panel ).queryByRole( 'button', { name: 'Choose destination' } )
-		).not.toBeInTheDocument();
-		expect( within( panel ).getByRole( 'region', { name: 'Previews' } ) ).toContainElement(
-			within( panel ).getByRole( 'button', { name: 'Open preview: Preview 1' } )
+			within( panel ).getByRole( 'link', { name: 'Open published.example.com' } )
+		).toBeVisible();
+		act( () => requestHeaderPanel( { panel: 'share', siteId: site.id } ) );
+		expect( await within( panel ).findByRole( 'button', { name: 'Preview 1' } ) ).toBeVisible();
+		await actions.keyboard( '{Escape}' );
+		await waitFor( () =>
+			expect( screen.queryByRole( 'dialog', { name: publishPanelName } ) ).not.toBeInTheDocument()
 		);
+		expect( screen.getByRole( 'button', { name: 'Publish…' } ) ).toBeVisible();
 	} );
 } );

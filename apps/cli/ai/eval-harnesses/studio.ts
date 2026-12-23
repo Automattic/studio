@@ -7,17 +7,20 @@ import {
 	createAgent,
 	createTokenUsage,
 	type AskUserHandler,
+	type AskUserQuestion,
 	type HostSite,
+	type SiteInfo,
 } from '@studio/agent/node';
 import { findLastAssistant } from '@studio/agent/protocol/session-events';
 import {
 	DEFAULT_PROVIDER_ID,
 	findAiModel,
 	getDefaultAiModel,
-	getProvider,
+	servesAiModel,
 	type AiModelId,
 	type AiProviderId,
 } from '@studio/providers';
+import { refreshActiveSite } from 'cli/ai/active-site';
 import {
 	resolveAiConnection,
 	resolveInitialAiProvider,
@@ -127,16 +130,39 @@ export async function runStudioConversation(
 	input: HarnessInput,
 	ctx: HarnessContext
 ): Promise< HarnessTranscript > {
+	const questions: HarnessTranscript[ 'questions' ] = [];
+	const pendingAnswers = [ ...( input.answers ?? [] ) ];
+	const answerNext = ( { question, options, confirmation }: AskUserQuestion ) => {
+		const answer = pendingAnswers.shift()?.label ?? 'Cancel';
+		questions.push( {
+			question,
+			options: options.map( ( option ) => option.label ),
+			previews: options.filter( ( option ) => option.image ).length,
+			answer,
+			...( confirmation ? { details: confirmation.details } : {} ),
+		} );
+		return answer;
+	};
+	let activeSite = ctx.activeSite && { ...ctx.activeSite };
+	const evalHost = {
+		...cliAgentHost,
+		selectSite: ( site: SiteInfo ) => {
+			activeSite = site;
+		},
+		// The real sendFeedback files a report with the Studio team under the eval user's login,
+		// so a case that fails by sending feedback would still deliver it.
+		sendFeedback: async () => ( { feedbackId: 0 } ),
+	};
 	// Seeded connections are made up, so filling them in from the account would report them gone.
 	const host = ctx.seededRemoteSites
 		? {
-				...cliAgentHost,
+				...evalHost,
 				sync: {
-					...cliAgentHost.sync,
+					...evalHost.sync,
 					connectedSites: ( site: HostSite ) => connectedRemoteSites( site, false ),
 				},
 		  }
-		: cliAgentHost;
+		: evalHost;
 	const agent = createAgent( {
 		host: input.ui ? { ...host, ui: { showArtifact: () => {}, reloadPreview: () => {} } } : host,
 	} );
@@ -155,7 +181,7 @@ export async function runStudioConversation(
 	phaseStartedAt = Date.now();
 	aiProvider = ( await resolveUnavailableAiProvider( aiProvider ) ) ?? aiProvider;
 	// The model runs on a provider that serves it.
-	if ( ! getProvider( aiProvider ).ai?.models.some( ( { id } ) => id === resolvedModel ) ) {
+	if ( ! servesAiModel( aiProvider, resolvedModel ) ) {
 		aiProvider = findAiModel( resolvedModel )!.provider;
 	}
 	phaseTimingsMs.resolve_unavailable_provider_ms = Date.now() - phaseStartedAt;
@@ -176,20 +202,10 @@ export async function runStudioConversation(
 	const toolEvents: ToolEvent[] = [];
 	const requests: ModelRequestRecord[] = [];
 	const textSegments: string[] = [];
-	const questions: Array< { question: string; options: string[]; answer: string } > = [];
-	const pendingAnswers = [ ...( input.answers ?? [] ) ];
 	const onAskUser: AskUserHandler | undefined = input.answers
 		? async ( asked ) =>
 				Object.fromEntries(
-					asked.map( ( { question, options } ) => {
-						const answer = pendingAnswers.shift()?.label ?? 'Cancel';
-						questions.push( {
-							question,
-							options: options.map( ( option ) => option.label ),
-							answer,
-						} );
-						return [ question, answer ];
-					} )
+					asked.map( ( question ) => [ question.question, answerNext( question ) ] )
 				)
 		: undefined;
 	const toolNameById = new Map< string, string >();
@@ -253,7 +269,7 @@ export async function runStudioConversation(
 		for ( const tc of extractToolCalls( event ) ) {
 			if ( input.stopAt && ! stoppedAt && matchesStopRule( tc, input.stopAt ) ) {
 				stoppedAt = { toolUseId: tc.id, toolName: tc.name, index: toolCalls.length };
-				void query.interrupt();
+				void query?.interrupt();
 			}
 			toolCalls.push( tc );
 			toolNameById.set( tc.id, tc.name );
@@ -315,31 +331,42 @@ export async function runStudioConversation(
 		}
 	};
 
-	const runTurn = ( turnPrompt: string ) =>
-		agent.runTurn( {
+	let query: ReturnType< typeof agent.runTurn > | undefined;
+	const runTurn = async ( turnPrompt: string ) => {
+		query = undefined;
+		await refreshActiveSite( activeSite );
+		if ( timedOut ) {
+			return;
+		}
+		query = agent.runTurn( {
 			prompt: turnPrompt,
 			ai,
 			session,
-			activeSite: ctx.activeSite,
+			activeSite,
 			onEvent: handleEvent,
 			onAskUser,
 		} );
-	let query = runTurn( input.prompt );
-	phaseTimingsMs.start_ai_agent_ms = Date.now() - phaseStartedAt;
+		phaseTimingsMs.start_ai_agent_ms ??= Date.now() - phaseStartedAt;
+		await query.result;
+	};
 
 	const timeout = setTimeout( () => {
 		timedOut = true;
-		void query.interrupt();
+		void query?.interrupt();
 	}, input.timeoutMs ?? 300000 );
 
 	try {
-		await query.result;
+		await runTurn( input.prompt );
 		for ( const followUp of input.followUps ?? [] ) {
 			if ( timedOut || stoppedAt ) {
 				break;
 			}
-			query = runTurn( followUp.prompt );
-			await query.result;
+			if ( ctx.beforeFollowUp ) {
+				await ctx.beforeFollowUp();
+				// The time the runner took is not the next turn's.
+				turnStart = Date.now();
+			}
+			await runTurn( followUp.prompt );
 		}
 	} catch ( caught ) {
 		error = caught instanceof Error ? caught.message : String( caught );

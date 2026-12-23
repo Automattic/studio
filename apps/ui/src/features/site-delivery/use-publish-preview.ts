@@ -1,21 +1,29 @@
 import { isSnapshotExpired } from '@studio/common/lib/snapshots';
-import { __ } from '@wordpress/i18n';
-import { useRef, useState } from 'react';
-import { toast } from '@/data/app-messages';
+import { canCancelSyncActivity, PREVIEW_SYNC_ID } from '@studio/common/lib/sync/cancel';
+import { useOffline } from '@studio/ds/hooks';
+import { useQueryClient } from '@tanstack/react-query';
+import { __, sprintf } from '@wordpress/i18n';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { dismissToast, toast } from '@/data/app-messages';
+import { useConnector } from '@/data/core';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { usePublishPreviewSite } from '@/data/queries/use-preview-site';
-import { usePreviewStatus } from '@/data/queries/use-preview-status';
+import { previewStatusQuery, usePreviewStatus } from '@/data/queries/use-preview-status';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { useSnapshots, useSnapshotUsage } from '@/data/queries/use-snapshots';
-import { useSyncNoticeVisibility } from '@/data/queries/use-sync-site';
 import { getSnapshotHostname } from '@/data/snapshot-url';
-import { useSiteSyncActivity } from '@/data/sync-activity';
-import { useOffline } from '@/lib/hooks';
+import { getSyncActivityRunId, useSiteSyncActivity } from '@/data/sync-activity';
 import type { SiteDetails, Snapshot } from '@/data/core';
 
-export function usePublishPreview( site: SiteDetails, open = false, selectedSnapshot?: Snapshot ) {
-	useSyncNoticeVisibility( site.id, open, true );
+export function usePublishPreview(
+	site: SiteDetails,
+	selectedSnapshot: Snapshot | undefined,
+	viewingPreview: boolean,
+	checkStatus: boolean
+) {
 	const user = useAuthUser();
+	const connector = useConnector();
+	const client = useQueryClient();
 	const snapshots = useSnapshots( user.data?.id );
 	const usage = useSnapshotUsage( user.data?.id );
 	const publish = usePublishPreviewSite();
@@ -39,13 +47,64 @@ export function usePublishPreview( site: SiteDetails, open = false, selectedSnap
 		previews[ 0 ];
 	const status = usePreviewStatus(
 		selectedPreview,
-		! offline && ! busy && activity?.kind !== 'pending'
+		checkStatus && ! offline && ! busy && activity?.kind !== 'pending'
 	);
+	const reportedStatusErrors = useRef( new Set< number >() );
+	const clearStatusError = useCallback( ( id: number ) => {
+		if ( reportedStatusErrors.current.delete( id ) ) dismissToast( `preview-status-${ id }` );
+	}, [] );
+	const reportStatusError = useCallback(
+		( snapshot: Snapshot ) => {
+			reportedStatusErrors.current.add( snapshot.atomicSiteId );
+			toast.error( __( 'Couldn’t check for preview edits' ), {
+				id: `preview-status-${ snapshot.atomicSiteId }`,
+				description: sprintf(
+					/* translators: %s: the hostname of the preview site. */
+					__( 'Updating %s will replace any edits made on the preview with your local copy.' ),
+					getSnapshotHostname( snapshot )
+				),
+				action: {
+					label: __( 'Check again' ),
+					dismissOnSuccess: false,
+					onClick: async () => {
+						const result = await client
+							.fetchQuery( previewStatusQuery( connector, snapshot ) )
+							.catch( () => null );
+						if ( result ) clearStatusError( snapshot.atomicSiteId );
+					},
+				},
+			} );
+		},
+		[ client, connector, clearStatusError ]
+	);
+	useEffect( () => {
+		if ( ! selectedPreview ) return;
+		const id = selectedPreview.atomicSiteId;
+		if ( status.isSuccess ) {
+			clearStatusError( id );
+		} else if ( viewingPreview && status.isError && ! reportedStatusErrors.current.has( id ) ) {
+			reportStatusError( selectedPreview );
+		}
+	}, [
+		viewingPreview,
+		selectedPreview,
+		status.isError,
+		status.isSuccess,
+		reportStatusError,
+		clearStatusError,
+	] );
 	const waiting = user.isPending || ( !! user.data && ( snapshots.isPending || usage.isPending ) );
-	const updating = preparing || publish.isPending || activity?.kind === 'pending';
+	const creationSettled =
+		! publish.variables?.existingHostname &&
+		activity?.direction === 'preview' &&
+		activity.kind !== 'pending' &&
+		publish.context?.runId !== undefined &&
+		publish.context.runId === getSyncActivityRunId( site.id );
+	const publishing = publish.isPending && ! creationSettled;
+	const updating = preparing || publishing || activity?.kind === 'pending';
 	const canUpdate = !! user.data && !! selectedPreview && ! offline && ! busy && ! updating;
 	const creating =
-		( publish.isPending && ! publish.variables?.existingHostname ) ||
+		( publishing && ! publish.variables?.existingHostname ) ||
 		( activity?.kind === 'pending' && activity.direction === 'preview' && ! activity.hostname );
 	const limitReached =
 		!! user.data &&
@@ -64,10 +123,7 @@ export function usePublishPreview( site: SiteDetails, open = false, selectedSnap
 		!! usage.data &&
 		! usage.data.siteCreationBlocked &&
 		! limitReached;
-	const createPreview = async (
-		onCreated?: ( hostname: string ) => void | Promise< void >,
-		liveSite?: string
-	) => {
+	const createPreview = async ( liveSite?: string ) => {
 		if ( ! canCreate ) return;
 		let result;
 		try {
@@ -76,13 +132,12 @@ export function usePublishPreview( site: SiteDetails, open = false, selectedSnap
 			return;
 		}
 		try {
-			const hostname = new URL(
-				/^https?:\/\//.test( result.url ) ? result.url : `https://${ result.url }`
-			).hostname;
-			setSelectedHostname( hostname );
-			await onCreated?.( hostname );
+			return new URL( /^https?:\/\//.test( result.url ) ? result.url : `https://${ result.url }` )
+				.hostname;
 		} catch {
-			toast.error( __( 'Could not open the new preview. Please try again.' ) );
+			toast.error( __( 'Couldn’t open the new preview' ), {
+				description: __( 'The preview link is invalid.' ),
+			} );
 		}
 	};
 	const upload = async ( snapshot: Snapshot ) => {
@@ -90,60 +145,85 @@ export function usePublishPreview( site: SiteDetails, open = false, selectedSnap
 			siteId: site.id,
 			existingHostname: getSnapshotHostname( snapshot ),
 		} );
-		void status.refetch();
+		void client.invalidateQueries( {
+			queryKey: previewStatusQuery( connector, snapshot ).queryKey,
+		} );
 	};
-	const updatePreview = async ( onUpdated?: () => Promise< void > ) => {
-		if ( ! canUpdate || preparingRef.current || ! selectedPreview ) return;
+	const canCancel =
+		publishing &&
+		publish.variables?.siteId === site.id &&
+		activity?.kind === 'pending' &&
+		activity.direction === 'preview' &&
+		!! activity.hostname &&
+		activity.hostname === publish.variables.existingHostname &&
+		publish.context?.runId === getSyncActivityRunId( site.id ) &&
+		canCancelSyncActivity( activity );
+	const cancelPreview = async () => {
+		if ( ! canCancel ) return;
+		try {
+			await connector.cancelSync( site.id, PREVIEW_SYNC_ID );
+		} catch {
+			toast.error( __( 'Couldn’t stop the preview update' ) );
+		}
+	};
+	const updatePreview = async ( snapshot = selectedPreview, onUpdated?: () => Promise< void > ) => {
+		if ( ! canUpdate || preparingRef.current || ! snapshot ) return;
 		preparingRef.current = true;
 		setPreparing( true );
+		let updated = false;
 		try {
-			const latestStatus = await status.refetch();
-			if ( ! latestStatus.isSuccess ) {
-				toast.error( __( 'Could not check preview changes. Please try again.' ) );
+			const latestStatus = await client
+				.fetchQuery( previewStatusQuery( connector, snapshot ) )
+				.catch( () => null );
+			if ( ! latestStatus ) {
+				reportStatusError( snapshot );
 				return;
 			}
-			if ( latestStatus.data.previewChanged !== false ) {
+			if ( latestStatus.previewChanged !== false ) {
 				setOverwrite( {
-					snapshot: selectedPreview,
-					unknown: latestStatus.data.previewChanged === null,
+					snapshot,
+					unknown: latestStatus.previewChanged === null,
 					onUpdated,
 				} );
 				return;
 			}
-			await upload( selectedPreview );
-			await onUpdated?.();
+			await upload( snapshot );
+			updated = true;
 		} catch {
 			// The preview mutation reports the failure.
 		} finally {
 			preparingRef.current = false;
 			setPreparing( false );
 		}
+		if ( updated ) await onUpdated?.();
 	};
 	const confirmOverwrite = async () => {
 		if (
 			! canUpdate ||
 			preparingRef.current ||
 			! overwrite ||
-			overwrite.snapshot.atomicSiteId !== selectedPreview?.atomicSiteId
+			! previews.some( ( snapshot ) => snapshot.atomicSiteId === overwrite.snapshot.atomicSiteId )
 		)
 			return;
 		preparingRef.current = true;
 		setPreparing( true );
+		let updated = false;
 		try {
-			await upload( overwrite.snapshot );
 			setOverwrite( undefined );
-			await overwrite.onUpdated?.();
+			await upload( overwrite.snapshot );
+			updated = true;
 		} catch {
-			// Keep the confirmation available for retry.
+			// A retry checks for edits again.
 		} finally {
 			preparingRef.current = false;
 			setPreparing( false );
 		}
+		if ( updated ) await overwrite.onUpdated?.();
 	};
 	const unavailable = ! user.data
 		? __( 'Sign in to create a preview link.' )
 		: usage.isError || snapshots.isError
-		? __( 'Preview availability could not be checked. Try again.' )
+		? __( 'Couldn’t check previews.' )
 		: usage.data?.siteCreationBlocked
 		? __( 'Preview creation is temporarily unavailable for your account.' )
 		: undefined;
@@ -159,6 +239,8 @@ export function usePublishPreview( site: SiteDetails, open = false, selectedSnap
 		canCreate,
 		createPreview,
 		creating,
+		creationSettled,
+		resetCreation: publish.reset,
 		canUpdate,
 		overwrite,
 		confirmOverwrite,
@@ -166,8 +248,11 @@ export function usePublishPreview( site: SiteDetails, open = false, selectedSnap
 		canPublishLive: !! user.data && ! offline && ! busy && ! updating,
 		status,
 		updatePreview,
+		cancelPreview,
+		canCancel,
+		waitingForImport: canCancel && activity.action === 'ready',
 		updating,
-		pending: preparing || publish.isPending,
+		pending: preparing || publishing,
 		loading: waiting,
 		previews,
 		selectedPreview,

@@ -3,12 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liberateWebsite } from '../data-liberation-client';
-import type { CaptureEngine } from '../import-runtime';
 
-// An injected engine skips the browser check; this proves no test here can reach it.
+// An injected CLI skips the browser check; this proves no test here can reach it.
 vi.mock( '@studio/agent/node/browser-utils', () => ( {
 	ensurePlaywrightChromiumInstalled: vi.fn( () => {
-		throw new Error( 'the browser check must not run with an injected engine' );
+		throw new Error( 'the browser check must not run with an injected CLI' );
 	} ),
 } ) );
 
@@ -20,21 +19,52 @@ function tempRoot(): string {
 	return root;
 }
 
-function engine( overrides: Partial< CaptureEngine > = {} ): CaptureEngine {
+// A stand-in for the release's `data-liberation` bin: it records its arguments, writes `stderr`
+// lines, prints `stdout` and exits with `exitCode`.
+function fakeCli( {
+	stdout = '',
+	stderr = [],
+	exitCode = 0,
+}: {
+	stdout?: unknown;
+	stderr?: string[];
+	exitCode?: number;
+} ) {
+	const root = tempRoot();
+	const bin = path.join( root, 'cli.mjs' );
+	const argsFile = path.join( root, 'args.json' );
+	fs.writeFileSync(
+		bin,
+		`import fs from 'node:fs';
+fs.writeFileSync( ${ JSON.stringify( argsFile ) }, JSON.stringify( process.argv.slice( 2 ) ) );
+for ( const line of ${ JSON.stringify( stderr ) } ) process.stderr.write( line + '\\n' );
+process.stdout.write( ${ JSON.stringify( stdout ? `${ JSON.stringify( stdout ) }\n` : '' ) } );
+process.exitCode = ${ exitCode };
+`
+	);
 	return {
-		version: '9.9.9',
-		packageUrl: 'https://example.com/data-liberation-9.9.9.tgz',
-		captureWebsite: vi.fn( async ( { outputDir } ) => {
-			fs.mkdirSync( path.join( outputDir, 'website' ), { recursive: true } );
-			return {
-				captureReceiptPath: path.join( outputDir, 'capture-receipt.json' ),
-				outputDir,
-				summary: { routesDiscovered: 3, routesCaptured: 3, routesSkipped: 0, routesFailed: 0 },
-			};
+		loadCli: async () => ( {
+			version: '9.9.9',
+			packageUrl: 'https://example.com/data-liberation-9.9.9.tgz',
+			bin,
 		} ),
-		...overrides,
+		args: () => JSON.parse( fs.readFileSync( argsFile, 'utf8' ) ) as string[],
 	};
 }
+
+const captureResult = ( outputBase: string, overrides: Record< string, unknown > = {} ) => ( {
+	outputDir: path.join( outputBase, 'example.com' ),
+	websiteDir: path.join( outputBase, 'example.com', 'website' ),
+	receipt: path.join( outputBase, 'example.com', 'capture-receipt.json' ),
+	complete: true,
+	entrypointCaptured: true,
+	missingRoutes: [],
+	routesDiscovered: 3,
+	routesCaptured: 3,
+	routesSkipped: 0,
+	routesFailed: 0,
+	...overrides,
+} );
 
 afterEach( () => {
 	for ( const root of roots.splice( 0 ) ) {
@@ -43,114 +73,81 @@ afterEach( () => {
 } );
 
 describe( 'liberateWebsite', () => {
-	it( 'captures with the release engine and returns the website directory', async () => {
+	it( 'runs the release CLI and returns the capture root it reports', async () => {
 		const outputBase = tempRoot();
-		const loaded = engine();
+		const cli = fakeCli( {
+			stdout: captureResult( outputBase ),
+			stderr: [
+				'Liberating https://example.com/',
+				'{"phase":"discovering"}',
+				'{"phase":"capturing","current":2,"total":3,"url":"https://example.com/about","unit":"routes"}',
+			],
+		} );
 		const progress: string[] = [];
 
-		const { websiteDir } = await liberateWebsite( 'https://example.com/', outputBase, {
-			loadEngine: async () => loaded,
+		const liberated = await liberateWebsite( 'https://example.com/', outputBase, {
+			loadCli: cli.loadCli,
 			onProgress: ( message ) => progress.push( message ),
 		} );
 
-		expect( websiteDir ).toBe( path.join( outputBase, 'example.com', 'website' ) );
-		expect( loaded.captureWebsite ).toHaveBeenCalledWith(
+		expect( cli.args() ).toEqual( [
+			'https://example.com/',
+			'--output',
+			outputBase,
+			'--defer-reference',
+			'--json',
+			'--progress=json',
+		] );
+		expect( liberated ).toEqual(
 			expect.objectContaining( {
-				url: 'https://example.com/',
-				outputDir: path.join( outputBase, 'example.com' ),
+				captureRoot: path.join( outputBase, 'example.com' ),
+				missingRoutes: [],
 			} )
 		);
-		expect( progress[ 0 ] ).toBe( 'Data Liberation 9.9.9' );
-	} );
-
-	it( 'builds the command that compares a site against the original', async () => {
-		const outputBase = tempRoot();
-		const { compareCommand: build } = await liberateWebsite( 'https://example.com/', outputBase, {
-			loadEngine: async () => engine(),
-		} );
-
-		expect( build( 'http://localhost:8881' ) ).toBe(
+		expect( progress ).toEqual( [
+			'Data Liberation 9.9.9',
+			'[liberate] discovering',
+			'[liberate] 2/3 https://example.com/about',
+		] );
+		expect( liberated.compareCommand( 'http://localhost:8881' ) ).toBe(
 			`npx --yes --package=https://example.com/data-liberation-9.9.9.tgz data-liberation compare ${ JSON.stringify(
 				path.join( outputBase, 'example.com' )
 			) } --candidate http://localhost:8881`
 		);
 	} );
-	it( 'refuses a partial capture that has no capture receipt', async () => {
-		const loaded = engine( {
-			captureWebsite: vi.fn( async ( { outputDir } ) => ( {
-				captureReceiptPath: '',
-				outputDir,
-				summary: { routesDiscovered: 8, routesCaptured: 7, routesSkipped: 0, routesFailed: 1 },
-			} ) ),
-		} );
 
-		await expect(
-			liberateWebsite( 'https://example.com/', tempRoot(), { loadEngine: async () => loaded } )
-		).rejects.toThrow( /did not provide a valid capture receipt/ );
-	} );
-	it( 'refuses a capture without a usable route summary', async () => {
-		const loaded = engine( {
-			captureWebsite: vi.fn( async ( { outputDir } ) => ( {
-				captureReceiptPath: '',
-				outputDir,
-			} ) ) as unknown as CaptureEngine[ 'captureWebsite' ],
-		} );
-
-		await expect(
-			liberateWebsite( 'https://example.com/', tempRoot(), { loadEngine: async () => loaded } )
-		).rejects.toThrow( /cannot be confirmed complete/ );
-	} );
-
-	it.each( [ 14, 0 ] )(
-		'imports a mostly-failed capture and reports dropped routes (discovered: %d)',
-		async ( routesDiscovered ) => {
-			const outputBase = tempRoot();
-			const droppedRoutes = Array.from( { length: 13 }, ( _, index ) => ( {
-				url: `https://example.com/page-${ index }`,
-				reason: 'Navigation timed out',
-			} ) );
-			const loaded = engine( {
-				captureWebsite: vi.fn( async ( { outputDir } ) => {
-					fs.mkdirSync( path.join( outputDir, 'website' ), { recursive: true } );
-					fs.writeFileSync( path.join( outputDir, 'website', 'index.html' ), '<main>Home</main>' );
-					const captureReceiptPath = path.join( outputDir, 'capture-receipt.json' );
-					fs.writeFileSync(
-						captureReceiptPath,
-						JSON.stringify( {
-							entrypoint: 'website/index.html',
-							source: { url: 'https://example.com/' },
-							discoveryDiagnostics: droppedRoutes.map( ( route ) => ( {
-								code: 'route_capture_failed',
-								...route,
-							} ) ),
-						} )
-					);
-					return {
-						captureReceiptPath,
-						outputDir,
-						summary: { routesDiscovered, routesCaptured: 1, routesSkipped: 0, routesFailed: 26 },
-					};
+	it( 'reports the entry route Data Liberation could not capture', async () => {
+		const cli = fakeCli( {
+			exitCode: 1,
+			stderr: [
+				'{"phase":"capturing","current":1,"total":3}',
+				JSON.stringify( {
+					error: 'The entrypoint was not captured.',
+					code: 'entrypoint_not_captured',
+					evidence: { sourceUrl: 'https://example.com/' },
 				} ),
-			} );
+			],
+		} );
 
-			const result = await liberateWebsite( 'https://example.com/', outputBase, {
-				loadEngine: async () => loaded,
-			} );
-
-			expect( result.websiteDir ).toBe( path.join( outputBase, 'example.com', 'website' ) );
-			expect( result.partialCapture ).toEqual( {
-				routesDiscovered,
-				droppedRoutes,
-				diagnosticsPath: path.join( outputBase, 'example.com', 'diagnostics.json' ),
-			} );
-		}
-	);
-
-	it( 'rejects non-HTTP sources before loading the engine', async () => {
-		const loadEngine = vi.fn();
 		await expect(
-			liberateWebsite( 'file:///etc/passwd', tempRoot(), { loadEngine } )
+			liberateWebsite( 'https://example.com/', tempRoot(), { loadCli: cli.loadCli } )
+		).rejects.toThrow( 'Data Liberation could not capture the entry route https://example.com/' );
+	} );
+
+	it( 'refuses a successful run without a capture result', async () => {
+		const cli = fakeCli( { stdout: { outputDir: '/tmp/capture' } } );
+
+		await expect(
+			liberateWebsite( 'https://example.com/', tempRoot(), { loadCli: cli.loadCli } )
+		).rejects.toThrow( 'Data Liberation did not return a capture result.' );
+	} );
+
+	it( 'rejects non-HTTP sources before loading the CLI', async () => {
+		const loadCli = vi.fn();
+
+		await expect(
+			liberateWebsite( 'file:///etc/passwd', tempRoot(), { loadCli } )
 		).rejects.toThrow( 'Source URLs must use HTTP or HTTPS.' );
-		expect( loadEngine ).not.toHaveBeenCalled();
+		expect( loadCli ).not.toHaveBeenCalled();
 	} );
 } );

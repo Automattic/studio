@@ -1,7 +1,28 @@
 import { isSyncCancelledError } from '@studio/common/lib/sync/cancel';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createIpcConnector } from './index';
-import type { SiteDetails } from '@/data/core';
+
+describe( 'createIpcConnector message search', () => {
+	afterEach( () => vi.unstubAllGlobals() );
+
+	it( 'forwards cancellation to the matching desktop search', async () => {
+		let finish!: ( value: [] ) => void;
+		const searchAiSessionMessages = vi.fn(
+			( _query: string, _ids: string[], _requestId: string ) =>
+				new Promise< [] >( ( resolve ) => ( finish = resolve ) )
+		);
+		const cancelAiSessionMessageSearch = vi.fn().mockResolvedValue( undefined );
+		vi.stubGlobal( 'ipcApi', { searchAiSessionMessages, cancelAiSessionMessageSearch } );
+		vi.stubGlobal( 'ipcListener', { subscribe: vi.fn() } );
+		const controller = new AbortController();
+		const search = createIpcConnector().searchMessages( 'wool', [ 'chat' ], controller.signal );
+		const requestId = searchAiSessionMessages.mock.calls[ 0 ][ 2 ];
+		controller.abort();
+		expect( cancelAiSessionMessageSearch ).toHaveBeenCalledExactlyOnceWith( requestId );
+		finish( [] );
+		await search;
+	} );
+} );
 
 // Guards the renderer ↔ main IPC call shape: `exportSite` must be invoked as
 // ( siteId, destinationPath, options ) to match the main-process handler in
@@ -31,7 +52,6 @@ describe( 'createIpcConnector exports', () => {
 
 		expect( exportSite ).toHaveBeenCalledWith( 'site-1', '/tmp/demo-backup.zip', {
 			mode: 'full',
-			showErrorModal: false,
 			showItemInFolder: true,
 			showNotification: true,
 		} );
@@ -49,7 +69,6 @@ describe( 'createIpcConnector exports', () => {
 
 		expect( exportSite ).toHaveBeenCalledWith( 'site-1', '/tmp/demo-backup.sql', {
 			mode: 'db',
-			showErrorModal: false,
 			showItemInFolder: true,
 			showNotification: true,
 		} );
@@ -91,31 +110,24 @@ describe( 'createIpcConnector openSiteInEditor', () => {
 		vi.unstubAllGlobals();
 	} );
 
-	it( 'records an open-in-editor event and launches the editor at the site path', async () => {
+	it( 'launches the editor at the site path', async () => {
 		await createIpcConnector().openSiteInEditor( 'site-1' );
 
-		expect( recordAnalyticsEvent ).toHaveBeenCalledWith( 'studio_site_open_in_editor', {
-			editor: 'vscode',
-		} );
 		expect( openAppAtPath ).toHaveBeenCalledWith( 'vscode', '/Users/x/Studio/demo' );
 	} );
 
-	it( 'does not record or launch when no editor is configured', async () => {
+	it( 'does not launch when no editor is configured', async () => {
 		getUserPreferences.mockResolvedValueOnce( { editor: null } );
 
 		await expect( createIpcConnector().openSiteInEditor( 'site-1' ) ).rejects.toThrow();
 
-		expect( recordAnalyticsEvent ).not.toHaveBeenCalled();
 		expect( openAppAtPath ).not.toHaveBeenCalled();
 	} );
 } );
 
 describe( 'createIpcConnector Connect contracts', () => {
 	const createSite = vi.fn();
-	const listAccountSites = vi.fn();
-	const generateNumberedNameFromList = vi.fn();
 	const getSiteDetails = vi.fn();
-	const getRemoteSites = vi.fn();
 	const pullSite = vi.fn();
 	const pushSite = vi.fn();
 	const subscribe = vi.fn();
@@ -125,30 +137,11 @@ describe( 'createIpcConnector Connect contracts', () => {
 		vi.clearAllMocks();
 		vi.stubGlobal( 'ipcApi', {
 			createSite,
-			listAccountSites,
-			generateNumberedNameFromList,
 			getSiteDetails,
-			getRemoteSites,
 			pullSite,
 			pushSite,
 		} );
 		vi.stubGlobal( 'ipcListener', { subscribe } );
-	} );
-
-	it( 'reads and saves visibility through Electron', async () => {
-		const details = { visibility: 'coming-soon', url: 'https://example.blog' };
-		const getWpcomSiteVisibility = vi.fn();
-		const setWpcomSiteVisibility = vi.fn();
-		vi.stubGlobal( 'ipcApi', { getWpcomSiteVisibility, setWpcomSiteVisibility } );
-		getWpcomSiteVisibility.mockResolvedValue( details );
-		setWpcomSiteVisibility.mockResolvedValue( details );
-		const connector = createIpcConnector();
-		await expect( connector.getWpcomSiteVisibility( 42 ) ).resolves.toEqual( details );
-		await expect( connector.setWpcomSiteVisibility( 42, 'coming-soon' ) ).resolves.toEqual(
-			details
-		);
-		expect( getWpcomSiteVisibility ).toHaveBeenCalledWith( 42 );
-		expect( setWpcomSiteVisibility ).toHaveBeenCalledWith( 42, 'coming-soon' );
 	} );
 
 	afterEach( () => {
@@ -168,32 +161,6 @@ describe( 'createIpcConnector Connect contracts', () => {
 			'/sites/remote-site',
 			expect.objectContaining( { siteName: 'Remote site', noStart: true } )
 		);
-	} );
-
-	it( 'uses explicit IPC calls for all remote sites and all local connections', async () => {
-		getRemoteSites.mockResolvedValue( [ { id: 1 } ] );
-		listAccountSites.mockResolvedValue( [ { id: 2 } ] );
-		const connector = createIpcConnector();
-
-		await expect( connector.getRemoteSites( 'wpcom' ) ).resolves.toEqual( [ { id: 1 } ] );
-		await expect( connector.listAccountSites( 'spacefast' ) ).resolves.toEqual( [ { id: 2 } ] );
-
-		expect( getRemoteSites ).toHaveBeenCalledWith( 'wpcom', undefined );
-		expect( listAccountSites ).toHaveBeenCalledWith( 'spacefast' );
-	} );
-
-	it( 'generates a numbered name in one IPC call', async () => {
-		generateNumberedNameFromList.mockReturnValue( 'Remote Site 3' );
-		const sites = [
-			{ id: '1', name: 'Remote Site' },
-			{ id: '2', name: 'Remote Site 2' },
-		] as SiteDetails[];
-
-		await expect(
-			createIpcConnector().generateNumberedSiteName( 'Remote Site', sites )
-		).resolves.toBe( 'Remote Site 3' );
-
-		expect( generateNumberedNameFromList ).toHaveBeenCalledWith( 'Remote Site', sites );
 	} );
 
 	// The main process reports a user cancel as a result rather than rejecting, so
@@ -294,38 +261,36 @@ describe( 'createIpcConnector errors', () => {
 		);
 		await expect( createIpcConnector().startSite( 'site-1' ) ).rejects.toThrow( /^$/ );
 	} );
-} );
 
-it( 'passes the telemetry site lookup separately and tolerates recorder failures', async () => {
-	const recordAnalyticsEvent = vi.fn().mockResolvedValue( undefined );
-	vi.stubGlobal( 'ipcApi', { recordAnalyticsEvent } );
-	vi.stubGlobal( 'ipcListener', { subscribe: vi.fn() } );
-	try {
-		const connector = createIpcConnector();
-		await connector.trackEvent( 'studio_sync_push', { success: true }, 'operational-id' );
-		expect( recordAnalyticsEvent ).toHaveBeenCalledWith(
-			'studio_sync_push',
-			{ success: true },
-			'operational-id'
-		);
-		recordAnalyticsEvent.mockRejectedValueOnce( new Error( 'Recorder unavailable' ) );
+	it( 'shows the source picker error without the IPC envelope', async () => {
+		const showOpenFolderDialog = vi
+			.fn()
+			.mockRejectedValue(
+				new Error(
+					"Error invoking remote method 'showOpenFolderDialog': Error: This ZIP could not be read."
+				)
+			);
+		vi.stubGlobal( 'ipcApi', { showOpenFolderDialog } );
 		await expect(
-			connector.trackEvent( 'studio_sync_push', { success: false }, 'operational-id' )
-		).resolves.toBeUndefined();
-	} finally {
-		vi.unstubAllGlobals();
-	}
-} );
+			createIpcConnector().selectSiteFolder( '', { allowSiteFiles: true } )
+		).rejects.toThrow( /^This ZIP could not be read\.$/ );
+	} );
 
-it( 'reads local publishing changes through the desktop bridge', async () => {
-	const getSitePublishStatus = vi.fn().mockResolvedValue( { localChanged: true } );
-	vi.stubGlobal( 'ipcApi', { getSitePublishStatus } );
-	try {
-		await expect( createIpcConnector().getSitePublishStatus( 'local', 42 ) ).resolves.toEqual( {
-			localChanged: true,
-		} );
-		expect( getSitePublishStatus ).toHaveBeenCalledWith( 'local', 42, undefined );
-	} finally {
-		vi.unstubAllGlobals();
-	}
+	it( 'shows why a skill was not saved without the IPC envelope', async () => {
+		const createSkill = vi
+			.fn()
+			.mockRejectedValue(
+				new Error(
+					"Error invoking remote method 'createSkill': Error: A skill named “lookbook-post” already exists."
+				)
+			);
+		vi.stubGlobal( 'ipcApi', { createSkill } );
+		await expect(
+			createIpcConnector().createSkill( null, {
+				name: 'Lookbook post',
+				description: 'Lay out a post.',
+				instructions: 'Steps.',
+			} )
+		).rejects.toThrow( /^A skill named “lookbook-post” already exists\.$/ );
+	} );
 } );

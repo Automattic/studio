@@ -9,10 +9,14 @@ import { createHash, randomUUID } from 'crypto';
 import { mkdir, readdir, readFile, rename, rm, unlink, writeFile } from 'fs/promises';
 import path from 'path';
 import { syncMuPluginSettings } from './mu-plugin-settings.ts';
-import { PREVIEW_SHORTCUTS_SCRIPT } from './preview-shortcuts-script.ts';
-import { getMuPluginsPath, getMuPluginSettingsPath } from './well-known-paths.ts';
+import { LOCAL_HOST_ORIGINS, PREVIEW_SHORTCUTS_SCRIPT } from './preview-shortcuts-script.ts';
+import {
+	getAdminApiSecretPath,
+	getMuPluginsPath,
+	getMuPluginSettingsPath,
+} from './well-known-paths.ts';
 
-export interface MuPlugin {
+interface MuPlugin {
 	filename: string;
 	content: string;
 }
@@ -74,14 +78,61 @@ function getLoaderMuPluginContent( muPluginsDir: string, siteId?: string ): stri
 		`;
 }
 
+/**
+ * PHP for `studio_request_is_local()`: whether the request came from this computer. Sites listen
+ * on loopback only, so a request from elsewhere arrives through a proxy (Studio's custom-domain
+ * proxy, a tunnel such as ngrok), which adds the address it came from to `X-Forwarded-For`. A
+ * caller can add addresses of its own there, but not remove the one the proxy appends.
+ */
+function getRequestIsLocalPhp(): string {
+	return `
+		if ( ! function_exists( 'studio_request_is_local' ) ) {
+			function studio_request_is_local() {
+				if ( ! empty( $_SERVER['HTTP_FORWARDED'] ) ) {
+					return false;
+				}
+				$addresses = array( $_SERVER['REMOTE_ADDR'] ?? '' );
+				if ( ! empty( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) {
+					$addresses = array_merge( $addresses, explode( ',', $_SERVER['HTTP_X_FORWARDED_FOR'] ) );
+				}
+				foreach ( $addresses as $address ) {
+					$address = strtolower( trim( $address ) );
+					if ( '::1' !== $address && 0 !== strpos( $address, '127.' ) && 0 !== strpos( $address, '::ffff:127.' ) ) {
+						return false;
+					}
+				}
+				return true;
+			}
+		}
+	`;
+}
+
+// PHP for the merged core, theme and user styles, or null for a classic theme.
+const GLOBAL_STYLES_PHP = `( wp_is_block_theme() ? [
+	'settings' => (object) wp_get_global_settings(),
+	'styles' => (object) wp_get_global_styles( [], [ 'transforms' => [ 'resolve-variables' ] ] ),
+] : null )`;
+
+// PHP for the active theme's slug and, for a block theme, the styles saved for it in the Site Editor.
+const THEME_STYLES_PHP = `[
+	'slug' => get_stylesheet(),
+	'saved' => wp_is_block_theme()
+		? (object) WP_Theme_JSON_Resolver::get_user_data()->get_raw_data()
+		: null,
+]`;
+
 function getStandardMuPlugins( options: MuPluginOptions ): MuPlugin[] {
 	const muPlugins: MuPlugin[] = [];
 	muPlugins.push( {
 		filename: '0-preview-shortcuts.php',
 		content: `<?php
 		function studio_preview_shortcuts() {
+			// A static export's pages leave the app's preview.
+			if ( isset( $_SERVER['HTTP_X_STUDIO_STATIC_EXPORT'] ) ) {
+				return;
+			}
 			echo <<<'STUDIO_PREVIEW_SHORTCUTS'
-<script>${ PREVIEW_SHORTCUTS_SCRIPT }</script>
+<script data-host-origins="${ LOCAL_HOST_ORIGINS }">${ PREVIEW_SHORTCUTS_SCRIPT }</script>
 STUDIO_PREVIEW_SHORTCUTS;
 		}
 		add_action( 'wp_head', 'studio_preview_shortcuts' );
@@ -165,6 +216,10 @@ STUDIO_PREVIEW_SHORTCUTS;
 		}
 		if ( isset( $_GET['studio-hide-adminbar'] ) || $studio_hide_admin_bar ) {
 			add_filter( 'show_admin_bar', '__return_false', PHP_INT_MAX );
+		} elseif ( isset( $_COOKIE['studio_show_admin_bar'] ) ) {
+			// Studio's browser asked to show the admin bar, which overrides the
+			// profile's "Show Toolbar when viewing site" and themes that hide it.
+			add_filter( 'show_admin_bar', 'is_user_logged_in', PHP_INT_MAX );
 		}
 		`,
 	} );
@@ -313,41 +368,54 @@ STUDIO_PREVIEW_SHORTCUTS;
 		}
 
 		/**
-		 * Gets theme details for the current site.
-		 *
-		 * ## EXAMPLES
-		 *
-		 *     wp studio get-theme-details
-		 *
-		 * @when after_wp_load
-		 */
-		WP_CLI::add_command( 'studio get-theme-details', function() {
-			$theme = wp_get_theme();
-			$result = [
-				'name' => $theme->get( 'Name' ),
-				'path' => $theme->get_stylesheet_directory(),
-				'slug' => $theme->get_stylesheet(),
-				'isBlockTheme' => $theme->is_block_theme(),
-				'supportsWidgets' => current_theme_supports( 'widgets' ),
-				'supportsMenus' => (bool) ( get_registered_nav_menus() || current_theme_supports( 'menus' ) ),
-			];
-			echo json_encode( $result );
-		} );
-
-		/**
 		 * Gets merged core, theme and user styles for block themes.
 		 *
 		 * @when after_wp_load
 		 */
 		WP_CLI::add_command( 'studio get-global-styles', function() {
-			if ( ! wp_is_block_theme() ) {
-				echo wp_json_encode( null );
-				return;
+			echo wp_json_encode( ${ GLOBAL_STYLES_PHP } );
+		} );
+
+		/**
+		 * Gets the active theme's slug and, for a block theme, the styles saved for it
+		 * in the Site Editor.
+		 *
+		 * @when after_wp_load
+		 */
+		WP_CLI::add_command( 'studio get-theme-styles', function() {
+			echo wp_json_encode( ${ THEME_STYLES_PHP } );
+		} );
+
+		/**
+		 * Replaces the styles saved in the Site Editor with the JSON in a file.
+		 *
+		 * @when after_wp_load
+		 */
+		WP_CLI::add_command( 'studio set-saved-global-styles', function( $args ) {
+			$styles = json_decode( (string) file_get_contents( $args[0] ), true );
+			if ( ! is_array( $styles ) ) {
+				WP_CLI::error( 'The styles file does not hold a JSON object.' );
 			}
-			echo wp_json_encode( [
-				'settings' => (object) wp_get_global_settings(),
-				'styles' => (object) wp_get_global_styles( [], [ 'transforms' => [ 'resolve-variables' ] ] ),
-			] );
+			// Never creates the post: without a signed-in user, WordPress would not tie it to the theme.
+			$post = WP_Theme_JSON_Resolver::get_user_data_from_wp_global_styles( wp_get_theme() );
+			if ( empty( $post['ID'] ) ) {
+				WP_CLI::error( 'No styles are saved in the Site Editor for this theme.' );
+			}
+			$styles['isGlobalStylesUserThemeJSON'] = true;
+			$styles['version'] = WP_Theme_JSON::LATEST_SCHEMA;
+			$result = wp_update_post(
+				wp_slash(
+					array(
+						'ID'           => $post['ID'],
+						'post_content' => wp_json_encode( $styles ),
+					)
+				),
+				true
+			);
+			if ( is_wp_error( $result ) ) {
+				WP_CLI::error( $result );
+			}
+			echo wp_json_encode( true );
 		} );
 
 		`,
@@ -374,6 +442,50 @@ STUDIO_PREVIEW_SHORTCUTS;
 		if ( ! $is_api_request ) {
 			return;
 		}
+		${ getRequestIsLocalPhp() }
+		if ( ! studio_request_is_local() ) {
+			status_header( 403 );
+			header( 'Content-Type: application/json' );
+			echo json_encode( [ 'error' => 'Only available from this computer' ] );
+			exit;
+		}
+
+		// The user's browser is local too, so any page they open could post here.
+		// Only Studio knows the secret, and a cross-site form can't send a header.
+		$studio_admin_api_secret = trim( (string) @file_get_contents( '${ escapePhpSingleQuotedString(
+			getAdminApiSecretPath()
+		) }' ) );
+		$studio_admin_api_given = $_SERVER['HTTP_X_STUDIO_ADMIN_SECRET'] ?? '';
+		if (
+			'' === $studio_admin_api_secret ||
+			! is_string( $studio_admin_api_given ) ||
+			! hash_equals( $studio_admin_api_secret, $studio_admin_api_given )
+		) {
+			status_header( 403 );
+			header( 'Content-Type: application/json' );
+			echo json_encode( [ 'error' => 'Missing or wrong admin API secret' ] );
+			exit;
+		}
+
+		// These read what the site shows, which its plugins and theme can filter, so they
+		// answer once everything has loaded.
+		$studio_admin_api_action = $_POST['action'] ?? '';
+		if ( in_array( $studio_admin_api_action, [ 'get_global_styles', 'get_theme_styles' ], true ) ) {
+			add_action( 'wp_loaded', function() use ( $studio_admin_api_action ) {
+				$result = 'get_theme_styles' === $studio_admin_api_action
+					? ${ THEME_STYLES_PHP }
+					: ${ GLOBAL_STYLES_PHP };
+				status_header( 200 );
+				header( 'Content-Type: application/json' );
+				echo wp_json_encode( $result );
+				exit;
+			}, PHP_INT_MAX );
+			return;
+		}
+
+		// The other actions need only WordPress core, so the site's plugins are not loaded for them.
+		add_filter( 'option_active_plugins', '__return_empty_array' );
+		add_filter( 'site_option_active_sitewide_plugins', '__return_empty_array' );
 
 		add_action( 'plugins_loaded', function() {
 
@@ -530,11 +642,26 @@ STUDIO_PREVIEW_SHORTCUTS;
 		 * Usage: /studio-auto-login?redirect_to=/wp-admin/
 		 */
 
+		${ getRequestIsLocalPhp() }
+
 		// Intercept requests to /studio-auto-login
 		add_action( 'init', function() {
 			$request_uri = $_SERVER['REQUEST_URI'] ?? '';
 			if ( strpos( $request_uri, '/studio-auto-login' ) === false ) {
 				return;
+			}
+
+			if ( ! studio_request_is_local() ) {
+				wp_die( 'Auto-login works only from this computer.', '', array( 'response' => 403 ) );
+			}
+
+			if ( isset( $_GET['studio-show-admin-bar'] ) ) {
+				setcookie( 'studio_show_admin_bar', '1', array(
+					'expires'  => time() + YEAR_IN_SECONDS,
+					'path'     => COOKIEPATH,
+					'httponly' => true,
+					'samesite' => 'Lax',
+				) );
 			}
 
 			if ( is_user_logged_in() ) {

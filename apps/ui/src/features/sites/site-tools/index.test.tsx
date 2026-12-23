@@ -1,10 +1,10 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { createFakeConnector, makeSite } from '@/test/fake-connector';
 import { createTestQueryClient, renderWithProviders } from '@/test/render';
 import { SiteToolLauncher } from './index';
 
-async function setup( active = true ) {
+async function setup( active = true, phpMyAdminSupported = true ) {
 	const actions = {
 		openBrowser: vi.fn(),
 		openAdmin: vi.fn(),
@@ -12,7 +12,7 @@ async function setup( active = true ) {
 		openEmail: vi.fn(),
 		openDesignSystem: vi.fn(),
 	};
-	const site = makeSite( { running: false } );
+	const site = makeSite( { running: false, phpMyAdminSupported } );
 	const view = renderWithProviders(
 		<>
 			<input aria-label="Chat" />
@@ -23,6 +23,19 @@ async function setup( active = true ) {
 	await screen.findByRole( 'group', { name: 'Project tools' } );
 	return { ...view, actions };
 }
+
+it( 'disables the external database tool, explains the alternative, and leaves D alone', async () => {
+	const { actions } = await setup( true, false );
+	const button = screen.getByRole( 'button', { name: 'Database D' } );
+	expect( button ).toBeDisabled();
+	expect( button ).toHaveAccessibleDescription( /separate database client for external MySQL/ );
+	const event = new KeyboardEvent( 'keydown', { key: 'd', bubbles: true, cancelable: true } );
+	document.body.dispatchEvent( event );
+	expect( event.defaultPrevented ).toBe( false );
+	expect( actions.openDatabase ).not.toHaveBeenCalled();
+	fireEvent.click( button );
+	expect( actions.openDatabase ).not.toHaveBeenCalled();
+} );
 
 it( 'opens tools without focusing the launcher and uses A for Admin', async () => {
 	const { actions } = await setup();
@@ -122,4 +135,25 @@ it( 'hides an unreadable design system and its shortcut in the launcher', async 
 		} )
 	);
 	await screen.findByRole( 'button', { name: 'Design System S' } );
+} );
+
+it( 'offers a live site’s dashboard unless its preview can’t sign in', async () => {
+	const queryClient = createTestQueryClient();
+	const actions = {
+		openBrowser: vi.fn(),
+		openAdmin: vi.fn(),
+		openDatabase: vi.fn(),
+		openEmail: vi.fn(),
+		openDesignSystem: vi.fn(),
+	};
+	renderWithProviders(
+		<SiteToolLauncher site={ makeSite( { id: 'wpcom:456' } ) } actions={ actions } live />,
+		{ queryClient }
+	);
+	expect( await screen.findByRole( 'button', { name: 'Admin A' } ) ).toBeVisible();
+	expect( screen.queryByRole( 'button', { name: 'Database D' } ) ).not.toBeInTheDocument();
+	queryClient.setQueryData( [ 'live-preview-session', 'wpcom:456' ], null );
+	await waitFor( () =>
+		expect( screen.queryByRole( 'button', { name: 'Admin A' } ) ).not.toBeInTheDocument()
+	);
 } );

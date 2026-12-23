@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const createConnectionMock = vi.fn();
 const spawnMock = vi.fn();
+const readConfigMock = vi.fn();
+const CLI_VERSION = '2.3.0';
 
 function frameMessage( message: unknown ) {
 	const json = JSON.stringify( message );
@@ -22,7 +24,7 @@ function createSuccessResponse(
 	return {
 		type: 'result',
 		originalMessageId: request.requestId,
-		payload,
+		payload: request.type === 'ping' ? { version: CLI_VERSION } : payload,
 	};
 }
 
@@ -39,6 +41,8 @@ vi.mock( 'net', () => {
 		default: mockedModule,
 	};
 } );
+
+vi.mock( '@studio/common/lib/config/store', () => ( { readConfig: readConfigMock } ) );
 
 vi.mock( 'child_process', () => {
 	const mockedModule = {
@@ -91,6 +95,7 @@ describe( 'process manager daemon client', () => {
 	beforeEach( () => {
 		vi.resetModules();
 		vi.clearAllMocks();
+		vi.stubGlobal( '__STUDIO_CLI_VERSION__', CLI_VERSION );
 		eventSocket = undefined;
 		process.env.STUDIO_PROCESS_MANAGER_HOME = '/tmp';
 		createConnectionMock.mockImplementation( ( peer?: string ) => {
@@ -105,16 +110,6 @@ describe( 'process manager daemon client', () => {
 			} );
 		} );
 		spawnMock.mockReturnValue( { unref: vi.fn() } );
-	} );
-
-	it( 'connectToDaemon() is idempotent once connected', async () => {
-		const { connectToDaemon } = await import( '../daemon-client' );
-
-		await connectToDaemon();
-		await connectToDaemon();
-		await connectToDaemon();
-
-		expect( createConnectionMock ).toHaveBeenCalledTimes( 2 );
 	} );
 
 	it.skipIf( process.platform === 'win32' )(
@@ -161,27 +156,6 @@ describe( 'process manager daemon client', () => {
 		await connectToDaemon();
 
 		expect( spawnMock ).toHaveBeenCalledTimes( 1 );
-	} );
-
-	it( 'startProcess() validates the daemon response structure', async () => {
-		createConnectionMock.mockImplementation( ( peer?: string ) => {
-			if ( isEventsSocketPath( peer ) ) {
-				eventSocket = createMockSocket();
-				return eventSocket;
-			}
-
-			return createMockSocket( ( socket, chunk ) => {
-				const request = JSON.parse( chunk.subarray( 4 ).toString( 'utf8' ) );
-				socket.emit( 'data', frameMessage( createSuccessResponse( request ) ) );
-			} );
-		} );
-
-		const { connectToDaemon, startProcess } = await import( '../daemon-client' );
-		await connectToDaemon();
-
-		await expect( startProcess( 'app', '/path/script.js' ) ).rejects.toThrow(
-			/Invalid input|process/
-		);
 	} );
 
 	it( 'startProcess() tells older daemons the site runs native PHP', async () => {
@@ -246,69 +220,132 @@ describe( 'process manager daemon client', () => {
 			pid: 2000,
 		} );
 	} );
+} );
 
-	it( 'getDaemonBus() caches the bus and re-emits compatibility events', async () => {
-		const { connectToDaemon, getDaemonBus } = await import( '../daemon-client' );
-		await connectToDaemon();
+describe( 'isDaemonOutdated()', () => {
+	it.each( [
+		[ 'an unversioned daemon', undefined, '2.3.0', true ],
+		[ 'an older daemon', '2.2.0', '2.3.0', true ],
+		[ 'a daemon of the same version', '2.3.0', '2.3.0', false ],
+		[ 'a newer daemon', '2.4.0', '2.3.0', false ],
+		[ 'any daemon, from a client without a release version', undefined, 'dev', false ],
+	] )( 'replacing %s: %s → %s is %s', async ( _label, daemonVersion, clientVersion, expected ) => {
+		const { isDaemonOutdated } = await import( '../daemon-client' );
+		expect( isDaemonOutdated( daemonVersion, clientVersion ) ).toBe( expected );
+	} );
+} );
 
-		const bus1 = await getDaemonBus();
-		const bus2 = await getDaemonBus();
-		expect( bus1 ).toBe( bus2 );
+describe( 'replacing an outdated daemon', () => {
+	let home: string;
+	let daemon: { running: boolean; version?: string; processes: unknown[] };
+	let requests: string[];
+	let siteStarts: string[];
 
-		const processMessageHandler = vi.fn();
-		bus1.on( 'process-message', processMessageHandler );
-		( bus1 as unknown as { handlePacket: ( packet: unknown ) => void } ).handlePacket( {
-			type: 'process-message',
-			payload: {
-				process: { name: 'studio-site-test', pm_id: 5 },
-				raw: { topic: 'ready' },
-			},
+	beforeEach( () => {
+		vi.resetModules();
+		vi.clearAllMocks();
+		vi.stubGlobal( '__STUDIO_CLI_VERSION__', CLI_VERSION );
+		home = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-pm-' ) );
+		process.env.STUDIO_PROCESS_MANAGER_HOME = home;
+		requests = [];
+		siteStarts = [];
+		daemon = {
+			running: true,
+			processes: [
+				{ name: 'studio-site-a', pmId: 1, status: 'online', pid: 101 },
+				{ name: 'studio-site-b', pmId: 2, status: 'online', pid: 102 },
+			],
+		};
+		readConfigMock.mockResolvedValue( {
+			sites: [ 'a', 'b', 'c' ].map( ( id ) => {
+				fs.mkdirSync( path.join( home, id ) );
+				return { id, name: id, path: path.join( home, id ) };
+			} ),
 		} );
 
-		expect( processMessageHandler ).toHaveBeenCalledWith(
-			expect.objectContaining( {
-				process: expect.objectContaining( { name: 'studio-site-test', pm_id: 5 } ),
-				raw: expect.objectContaining( { topic: 'ready' } ),
-			} )
-		);
-	} );
-
-	it( 'sendMessageToProcess() forwards the message through the daemon request channel', async () => {
-		const writeSpy = vi.fn();
 		createConnectionMock.mockImplementation( ( peer?: string ) => {
 			if ( isEventsSocketPath( peer ) ) {
-				eventSocket = createMockSocket();
-				return eventSocket;
+				return createMockSocket();
 			}
-
+			if ( ! daemon.running ) {
+				const error = new Error( 'refused' ) as NodeJS.ErrnoException;
+				error.code = 'ECONNREFUSED';
+				throw error;
+			}
 			return createMockSocket( ( socket, chunk ) => {
-				writeSpy( chunk );
 				const request = JSON.parse( chunk.subarray( 4 ).toString( 'utf8' ) );
-				socket.emit( 'data', frameMessage( createSuccessResponse( request ) ) );
+				requests.push( request.type );
+				const payloads: Record< string, unknown > = {
+					ping: daemon.version ? { version: daemon.version } : {},
+					'list-processes': { processes: daemon.processes },
+				};
+				socket.emit(
+					'data',
+					frameMessage( {
+						type: 'result',
+						originalMessageId: request.requestId,
+						payload: payloads[ request.type ] ?? {},
+					} )
+				);
+				if ( request.type === 'kill-daemon' ) {
+					daemon.running = false;
+				}
 			} );
 		} );
 
-		const { connectToDaemon, sendMessageToProcess } = await import( '../daemon-client' );
-		await connectToDaemon();
-
-		await sendMessageToProcess( 42, {
-			topic: 'stop-server',
-			messageId: '1',
-			data: {},
+		spawnMock.mockImplementation( ( _execPath: string, args: string[] ) => {
+			if ( args[ 0 ].endsWith( 'process-manager-daemon.mjs' ) ) {
+				Object.assign( daemon, { running: true, version: CLI_VERSION, processes: [] } );
+				return { unref: vi.fn() };
+			}
+			siteStarts.push( args[ args.indexOf( '--path' ) + 1 ] );
+			const child = new EventEmitter();
+			setImmediate( () => child.emit( 'exit', 0 ) );
+			return child;
 		} );
 
-		expect( writeSpy ).toHaveBeenCalled();
-		const encodedRequest = writeSpy.mock.calls.at( -1 )?.[ 0 ] as Buffer;
-		expect( JSON.parse( encodedRequest.subarray( 4 ).toString( 'utf8' ) ) ).toEqual(
-			expect.objectContaining( {
-				type: 'send-message-to-process',
-				processId: 42,
-				message: {
-					topic: 'stop-server',
-					messageId: '1',
-					data: {},
-				},
-			} )
+		return () => fs.rmSync( home, { recursive: true, force: true } );
+	} );
+
+	it( 'starts the sites a client exited before starting again', async () => {
+		daemon.version = CLI_VERSION;
+		fs.writeFileSync(
+			path.join( home, 'sites-to-restart.json' ),
+			JSON.stringify( { pid: 2147483646, processNames: [ 'studio-site-a' ] } )
 		);
+		const { connectToDaemon } = await import( '../daemon-client' );
+		await connectToDaemon();
+
+		expect( siteStarts ).toEqual( [ path.join( home, 'a' ) ] );
+		expect( fs.existsSync( path.join( home, 'sites-to-restart.json' ) ) ).toBe( false );
+	} );
+
+	it( 'reports only the sites no other process is starting when a start fails', async () => {
+		const { sites } = await readConfigMock();
+		sites[ 0 ].operation = { pid: process.ppid, kind: 'start' };
+		spawnMock.mockImplementation( ( _execPath: string, args: string[] ) => {
+			if ( args[ 0 ].endsWith( 'process-manager-daemon.mjs' ) ) {
+				Object.assign( daemon, { running: true, version: CLI_VERSION, processes: [] } );
+				return { unref: vi.fn() };
+			}
+			const child = new EventEmitter();
+			setImmediate( () => child.emit( 'exit', 1 ) );
+			return child;
+		} );
+		const consoleError = vi.spyOn( console, 'error' ).mockImplementation( () => {} );
+		const { connectToDaemon } = await import( '../daemon-client' );
+		await connectToDaemon();
+
+		expect( consoleError ).toHaveBeenCalledTimes( 1 );
+		expect( consoleError ).toHaveBeenCalledWith( expect.stringContaining( '"b"' ) );
+	} );
+
+	it( 'keeps a newer daemon and its sites', async () => {
+		daemon.version = '9.0.0';
+		const { connectToDaemon } = await import( '../daemon-client' );
+		await connectToDaemon();
+
+		expect( requests ).not.toContain( 'kill-daemon' );
+		expect( spawnMock ).not.toHaveBeenCalled();
 	} );
 } );

@@ -5,6 +5,7 @@
  * process that serves it with native PHP.
  */
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import {
 	SITE_SERVER_ACTIVITY_CHECK_INTERVAL,
@@ -15,11 +16,11 @@ import { SITE_START_REQUESTED_AT_ENV } from '@studio/common/lib/cli-events';
 import { readLastLines } from '@studio/common/lib/fs-utils';
 import { STUDIO_ERROR_LOG_FILENAME } from '@studio/common/lib/mu-plugins';
 import { resolveSupportedPhpVersion } from '@studio/common/lib/php-binary-metadata';
+import { getSiteFileAccess } from '@studio/common/lib/site-file-access';
 import { getWpEnvironmentType } from '@studio/common/lib/wp-environment-type';
 import { SiteCommandLoggerAction } from '@studio/common/logger-actions';
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
-import { SiteData } from 'cli/lib/cli-config/core';
 import { updateSiteLatestCliPid } from 'cli/lib/cli-config/sites';
 import {
 	isProcessRunning,
@@ -31,11 +32,12 @@ import {
 	sendMessageToProcess,
 } from 'cli/lib/daemon-client';
 import { ensurePhpBinaryAvailable } from 'cli/lib/dependency-management/php-binary';
+import { isPhpMyAdminSupported } from 'cli/lib/native-php/phpmyadmin';
 import { recordSiteRuntimeUsage } from 'cli/lib/site-runtime-stats';
 import { getSiteDatabasePath, replaceMysql8OnlyCollations } from 'cli/lib/sqlite-collations';
-import { resetSqliteJournalModeToRollback } from 'cli/lib/sqlite-journal-mode';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
-import { ProcessDescription } from 'cli/lib/types/process-manager-ipc';
+import { diagnoseStalledPhp } from 'cli/lib/stalled-php';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { ProcessDescription, SITE_PROCESS_PREFIX } from 'cli/lib/types/process-manager-ipc';
 import {
 	ServerConfig,
 	ManagerMessagePayload,
@@ -43,8 +45,9 @@ import {
 	SiteStartPhase,
 } from 'cli/lib/types/wordpress-server-ipc';
 import { Logger } from 'cli/logger';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
 
-export const SITE_PROCESS_PREFIX = 'studio-site-';
+export { SITE_PROCESS_PREFIX };
 
 // Get an abort signal that's triggered on SIGINT/SIGTERM. This is useful for aborting and cleaning
 // up async operations.
@@ -91,8 +94,8 @@ const startServerOptionsSchema = serverConfigSchema
 export type StartServerOptions = z.infer< typeof startServerOptionsSchema >;
 
 function buildServerConfig(
-	site: SiteData,
-	options?: Partial< StartServerOptions & RunBlueprintOptions >
+	site: ConfigSite,
+	options?: Partial< StartServerOptions & SetUpSiteOptions >
 ): ServerConfig {
 	const serverConfig: ServerConfig = {
 		siteId: site.id,
@@ -100,6 +103,7 @@ function buildServerConfig(
 		port: site.port,
 		phpVersion: resolveSupportedPhpVersion( site.phpVersion ),
 		siteTitle: site.name,
+		phpMyAdminSupported: isPhpMyAdminSupported( site ),
 	};
 
 	if ( site.customDomain ) {
@@ -154,6 +158,10 @@ function buildServerConfig(
 		serverConfig.enableXdebug = true;
 	}
 
+	if ( site.phpWorkers ) {
+		serverConfig.phpWorkers = site.phpWorkers;
+	}
+
 	if ( site.enableDebugLog ) {
 		serverConfig.enableDebugLog = true;
 	}
@@ -172,7 +180,7 @@ function buildServerConfig(
 }
 
 async function ensureSitePhpBinaryAvailable(
-	site: SiteData,
+	site: ConfigSite,
 	logger: Logger< string >
 ): Promise< void > {
 	const phpVersion = resolveSupportedPhpVersion( site.phpVersion );
@@ -196,29 +204,21 @@ async function ensureSitePhpBinaryAvailable(
  * 5. Persist the process PID so running-status checks match the live process
  */
 /** The command that started the site, reported as `command` on `studio_site_start`. */
-export type SiteStartCommand = 'start' | 'create' | 'import' | 'pull' | 'config';
+export type SiteStartCommand = 'start' | 'create' | 'import' | 'pull' | 'config' | 'restore';
 
 export async function startWordPressServer(
-	site: SiteData,
+	site: ConfigSite,
 	logger: Logger< string >,
 	command: SiteStartCommand,
-	options?: StartServerOptions
+	options?: StartServerOptions,
+	startSignal?: AbortSignal
 ): Promise< ProcessDescription > {
-	// For sites imported via `studio pull`, the pull command persists
-	// the computed start options to start-options.json next to its runtime files.
-	if ( ! options && site.runtimeBlueprintPath ) {
-		const optionsPath = path.join(
-			path.dirname( site.runtimeBlueprintPath ),
-			'start-options.json'
-		);
-		if ( fs.existsSync( optionsPath ) ) {
-			options = startServerOptionsSchema.parse(
-				JSON.parse( fs.readFileSync( optionsPath, 'utf-8' ) )
-			);
-		}
-	}
-
+	const signal = startSignal
+		? AbortSignal.any( [ startSignal, abortController.signal ] )
+		: abortController.signal;
+	signal.throwIfAborted();
 	await ensureSitePhpBinaryAvailable( site, logger );
+	signal.throwIfAborted();
 
 	const startMessage = options?.blueprint
 		? __( 'Starting WordPress server and applying Blueprint…' )
@@ -228,11 +228,6 @@ export async function startWordPressServer(
 	const processName = getProcessName( site.id );
 	const serverConfig = buildServerConfig( site, options );
 
-	// The SQLite driver leaves the database in WAL mode, whose shared-memory
-	// index is backed by file locks that fail when several processes open one
-	// site's database at once. Convert it back before the server touches the
-	// file — subprocesses (a WP-CLI process per table during an export) hit this.
-	await resetSqliteJournalModeToRollback( site.path );
 	await replaceMysql8OnlyCollations( site.path );
 	// WordPress installs and Blueprints run during the start below and can create new tables.
 	const mayCreateTablesDuringStart =
@@ -246,8 +241,10 @@ export async function startWordPressServer(
 	);
 	const phpErrorLogSizeAtStart = await fileSize( phpErrorLogPath );
 
-	const readyOrExit = await subscribeForReadyOrExit( processName );
+	const readyOrExit = await subscribeForReadyOrExit( processName, signal );
 	const phaseTimings: Record< string, number > = {};
+	let serverPid: number | undefined;
+	let processStarted = false;
 	const now = Date.now();
 	// Phases time from here; a `site start` an app asked for times from the request, so it includes
 	// spawning and loading this CLI and the preparation above.
@@ -255,7 +252,10 @@ export async function startWordPressServer(
 		command === 'start' ? Number( process.env[ SITE_START_REQUESTED_AT_ENV ] ) : NaN;
 	const startedAt = requestedAt <= now ? requestedAt : now;
 	try {
+		signal.throwIfAborted();
 		const processDesc = await startProcess( processName, WORDPRESS_SERVER_CHILD_PATH );
+		processStarted = true;
+		serverPid = processDesc.status === 'online' ? processDesc.pid : undefined;
 		await readyOrExit.waitFor( processDesc.pmId );
 		phaseTimings.daemon_ms = Date.now() - now;
 		await sendMessage(
@@ -267,6 +267,7 @@ export async function startWordPressServer(
 			},
 			{
 				logger,
+				signal,
 				onStartPhase: ( { phase, ms } ) => {
 					phaseTimings[ `${ phase }_ms` ] = ms;
 				},
@@ -285,9 +286,10 @@ export async function startWordPressServer(
 		// try/catch so best-effort telemetry can never block or fail the site start.
 		try {
 			await recordTracksEvent( TRACKS_EVENTS.SITE_START, {
-				...getTracksOrigin(),
 				command,
 				success: true,
+				...getMachineProps(),
+				file_access: getSiteFileAccess( site ),
 				time_ms: Date.now() - startedAt,
 				...phaseTimings,
 				running_site_count: await getRunningSiteCount(),
@@ -301,22 +303,46 @@ export async function startWordPressServer(
 		}
 		return processDesc;
 	} catch ( error ) {
+		const timeMs = Date.now() - startedAt;
+		const failureReason = classifyStartFailure( error );
 		try {
-			await recordTracksEvent( TRACKS_EVENTS.SITE_START, {
-				...getTracksOrigin(),
-				command,
-				success: false,
-				failure_reason: classifyStartFailure( error ),
-				time_ms: Date.now() - startedAt,
-				...phaseTimings,
-			} );
+			// Windows starts hang far more often than others; record whether the stuck PHP was working
+			// or waiting so a fix can target the cause.
+			const diagnosis =
+				failureReason === 'timeout' && serverPid && process.platform === 'win32'
+					? await diagnoseStalledPhp( serverPid, site.path )
+					: undefined;
+			if ( ! startSignal?.aborted )
+				await recordTracksEvent( TRACKS_EVENTS.SITE_START, {
+					command,
+					success: false,
+					...getMachineProps(),
+					file_access: getSiteFileAccess( site ),
+					failure_reason: failureReason,
+					...diagnosis,
+					time_ms: timeMs,
+					...phaseTimings,
+				} );
 		} catch {
 			// Best-effort telemetry — never block or fail a site start.
+		}
+		// A start that timed out leaves its process behind, so the site would look running while
+		// nothing serves it, and the next start would report it as already running.
+		if ( processStarted ) {
+			await stopWordPressServer( site.id ).catch( () => {} );
 		}
 		throw await withCapturedPhpErrors( error, phpErrorLogPath, phpErrorLogSizeAtStart );
 	} finally {
 		readyOrExit.dispose();
 	}
+}
+
+// Lets start times and hangs be compared across machine sizes.
+function getMachineProps() {
+	return {
+		cpu_count: os.availableParallelism(),
+		memory_gb: Math.round( os.totalmem() / 1024 ** 3 ),
+	};
 }
 
 // Coarse, low-cardinality classification of a start failure for the `failure_reason` Tracks prop.
@@ -340,7 +366,7 @@ function classifyStartFailure( error: unknown ): string {
 	return 'unknown';
 }
 
-async function clearStudioErrorLog( site: SiteData ): Promise< void > {
+async function clearStudioErrorLog( site: ConfigSite ): Promise< void > {
 	const logPath = path.join( site.path, 'wp-content', STUDIO_ERROR_LOG_FILENAME );
 	await fs.promises.rm( logPath, { force: true } ).catch( () => undefined );
 }
@@ -397,7 +423,10 @@ function buildChildExitedError( processName: string, stderrTail?: string ): Erro
  * buffered (filtered by processName) and replayed once `waitFor(pmId)` is called.
  * Must be disposed via `dispose()` when done.
  */
-export async function subscribeForReadyOrExit( processName: string ): Promise< {
+export async function subscribeForReadyOrExit(
+	processName: string,
+	signal = abortController.signal
+): Promise< {
 	waitFor: ( pmId: number ) => Promise< void >;
 	dispose: () => void;
 } > {
@@ -450,7 +479,9 @@ export async function subscribeForReadyOrExit( processName: string ): Promise< {
 			onReady = () => resolve();
 			onExit = ( stderrTail ) => reject( buildChildExitedError( processName, stderrTail ) );
 
-			abortController.signal.addEventListener( 'abort', abortListener );
+			signal.addEventListener( 'abort', abortListener );
+
+			signal.throwIfAborted();
 
 			// Replay any events we buffered before pmId was known.
 			const bufferedExit = pendingExits.find( ( event ) => event.process.pm_id === pmId );
@@ -464,7 +495,7 @@ export async function subscribeForReadyOrExit( processName: string ): Promise< {
 			}
 		} ).finally( () => {
 			clearTimeout( timeoutId );
-			abortController.signal.removeEventListener( 'abort', abortListener );
+			signal.removeEventListener( 'abort', abortListener );
 			// Release per-call handlers; the bus listeners stay until dispose().
 			onReady = () => {};
 			onExit = () => {};
@@ -489,6 +520,7 @@ const messageActivityTrackers = new Map<
 const CHILD_EXIT_ERROR_GRACE_MS = 100;
 
 interface SendMessageOptions {
+	signal?: AbortSignal;
 	maxTotalElapsedTime?: number;
 	logger?: Logger< string >;
 	// Receives the start steps the child finishes for this message.
@@ -508,7 +540,11 @@ async function sendMessage(
 	message: ManagerMessagePayload,
 	options: SendMessageOptions = {}
 ): Promise< unknown > {
-	const { maxTotalElapsedTime = SITE_SERVER_MAX_TIMEOUT, logger } = options;
+	const {
+		maxTotalElapsedTime = SITE_SERVER_MAX_TIMEOUT,
+		logger,
+		signal = abortController.signal,
+	} = options;
 	const bus = await getDaemonBus();
 	const messageId = crypto.randomUUID();
 	let responseHandler: ( packet: DaemonBusEventMap[ 'process-message' ] ) => void;
@@ -571,6 +607,8 @@ async function sendMessage(
 				packet.raw.topic === 'start-phase' &&
 				packet.raw.originalMessageId === messageId
 			) {
+				// A finished step is progress, so a slow start that keeps finishing steps isn't cut off.
+				lastActivityTimestamp = Date.now();
 				options.onStartPhase?.( packet.raw.data );
 			} else if ( packet.raw.topic === 'error' && packet.raw.originalMessageId === messageId ) {
 				if ( exitRejectTimeoutId ) {
@@ -595,14 +633,15 @@ async function sendMessage(
 			void sendMessageToProcess( pmId, { messageId, topic: 'abort', data: {} } );
 			reject( new Error( 'Operation aborted' ) );
 		};
-		abortController.signal.addEventListener( 'abort', abortListener );
+		signal.addEventListener( 'abort', abortListener );
 
 		bus.on( 'process-event', processEventHandler );
 		bus.on( 'process-message', responseHandler );
 
+		signal.throwIfAborted();
 		sendMessageToProcess( pmId, { ...message, messageId } ).catch( reject );
 	} ).finally( () => {
-		abortController.signal.removeEventListener( 'abort', abortListener );
+		signal.removeEventListener( 'abort', abortListener );
 		bus.off( 'process-event', processEventHandler );
 		bus.off( 'process-message', responseHandler );
 
@@ -629,7 +668,7 @@ export async function stopWordPressServer( siteId: string ): Promise< void > {
 
 	try {
 		const bus = await getDaemonBus();
-		let busExitEventListener: ( event: DaemonBusEventMap[ 'process-event' ] ) => void;
+		let busExitEventListener!: ( event: DaemonBusEventMap[ 'process-event' ] ) => void;
 
 		const exitPromise = new Promise< void >( ( resolve ) => {
 			busExitEventListener = ( event: DaemonBusEventMap[ 'process-event' ] ) => {
@@ -639,22 +678,20 @@ export async function stopWordPressServer( siteId: string ): Promise< void > {
 			};
 
 			bus.on( 'process-event', busExitEventListener );
-		} ).finally( () => {
-			bus.off( 'process-event', busExitEventListener );
 		} );
-
-		await sendMessage(
-			runningProcess.pmId,
-			processName,
-			{ topic: 'stop-server', data: {} },
-			{ maxTotalElapsedTime: GRACEFUL_STOP_TIMEOUT }
-		);
 
 		// Allow 5 seconds (arbitrary number) of cleanup time for the child process before throwing an
 		// exception and telling the process manager to send a SIGKILL signal. Clear the timer once the
 		// race settles, or it keeps the CLI process alive for the full 5 seconds.
 		let exitTimeout: NodeJS.Timeout | undefined;
 		try {
+			await sendMessage(
+				runningProcess.pmId,
+				processName,
+				{ topic: 'stop-server', data: {} },
+				{ maxTotalElapsedTime: GRACEFUL_STOP_TIMEOUT }
+			);
+
 			await Promise.race( [
 				exitPromise,
 				new Promise( ( resolve, reject ) => {
@@ -666,6 +703,7 @@ export async function stopWordPressServer( siteId: string ): Promise< void > {
 			] );
 		} finally {
 			clearTimeout( exitTimeout );
+			bus.off( 'process-event', busExitEventListener );
 		}
 	} catch {
 		await stopProcess( processName );
@@ -677,7 +715,7 @@ export async function stopWordPressServer( siteId: string ): Promise< void > {
 	}
 }
 
-const PROCESS_EXIT_POLL_INTERVAL = 100;
+const PROCESS_EXIT_POLL_INTERVAL = 20;
 const PROCESS_EXIT_TIMEOUT = 5000;
 
 /**
@@ -698,28 +736,27 @@ async function waitForProcessToExit( processName: string ): Promise< void > {
 	}
 }
 
-export interface RunBlueprintOptions {
+export interface SetUpSiteOptions {
 	wpVersion?: string;
-	blueprint: unknown;
-	blueprintUri: string;
+	blueprint?: unknown;
+	blueprintUri?: string;
 	siteLanguage?: string;
 }
 
 /**
- * Run a blueprint on a site without starting a server
- * 1. Start the process (via the process manager daemon)
- * 2. Wait for 'ready' message
- * 3. Send 'run-blueprint' message with config
- * 4. Wait for completion
- * 5. Stop the process
+ * Set a site up without starting a server: write wp-config.php, install WordPress, and apply the
+ * Blueprint when one is given. Runs in a server child process that stops once it is done.
  */
-export async function runBlueprint(
-	site: SiteData,
+export async function setUpSite(
+	site: ConfigSite,
 	logger: Logger< string >,
-	options: RunBlueprintOptions
+	options: SetUpSiteOptions
 ): Promise< void > {
 	await ensureSitePhpBinaryAvailable( site, logger );
-	logger.reportStart( SiteCommandLoggerAction.APPLY_BLUEPRINT, __( 'Applying Blueprint…' ) );
+	logger.reportStart(
+		SiteCommandLoggerAction.APPLY_BLUEPRINT,
+		options.blueprint ? __( 'Applying Blueprint…' ) : __( 'Setting up WordPress…' )
+	);
 
 	const processName = getProcessName( site.id );
 	const serverConfig = buildServerConfig( site, options );
@@ -733,7 +770,7 @@ export async function runBlueprint(
 				processDesc.pmId,
 				processName,
 				{
-					topic: 'run-blueprint',
+					topic: 'set-up-site',
 					data: { config: serverConfig },
 				},
 				{ logger }

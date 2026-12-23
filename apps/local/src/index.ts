@@ -1,3 +1,17 @@
+import {
+	branchSession,
+	createHydratedAiSession,
+	deleteHydratedAiSession,
+	listHydratedAiSessions,
+	loadHydratedAiSession,
+	readChatQueues,
+	searchSessionMessages,
+	setSessionSiteAgent,
+	setSessionSiteAgentModel,
+	updateHydratedAiSessionMetadata,
+	writeChatQueue,
+} from '@studio/agent/node/sessions/manage';
+import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
 import crypto from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync, mkdtempSync, rm } from 'node:fs';
 import os from 'node:os';
@@ -11,46 +25,48 @@ import {
 	writeGlobalInstructions,
 } from '@studio/agent/node/global-instructions';
 import { resolveLocalMediaFile } from '@studio/agent/node/local-media';
+import { APP_CLIENT } from '@studio/agent/core/clients';
 import { createAgentRunManager } from '@studio/agent/node/run-manager';
-import {
-	createHydratedAiSession,
-	listHydratedAiSessions,
-	loadHydratedAiSession,
-	reconcileSessionEnvironment,
-	setSessionEnvironment,
-	updateHydratedAiSessionMetadata,
-} from '@studio/agent/node/sessions/manage';
-import { deleteAiSessionPlacement } from '@studio/agent/node/sessions/placement';
-import {
-	appendModelChangeEntry,
-	appendStudioEntry,
-	deleteAiSession,
-} from '@studio/agent/node/sessions/store';
+import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
 import {
+	STUDIO_CHAT_IMAGE_MIME_TYPES,
+	STUDIO_CHAT_MAX_IMAGE_BYTES,
 	STUDIO_CHAT_MAX_TOTAL_IMAGE_BYTES,
 	validateStudioChatImages,
 } from '@studio/agent/protocol/chat-images';
+import { RESERVED_SKILL_NAMES } from '@studio/agent/protocol/reserved-skill-names';
 import { expandSkillCommandPrompt } from '@studio/agent/protocol/slash-commands';
+import { THINKING_SETTINGS } from '@studio/agent/protocol/thinking';
 import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
-import { openBlueprint } from '@studio/blueprints/node';
+import { readBlueprintPreview } from '@studio/blueprints/node';
+import type { Blueprint } from '@studio/blueprints';
 import { DEBUG_LOG_RELATIVE_PATH } from '@studio/common/constants';
 import { isAgentAppId } from '@studio/common/lib/agent-apps';
 import {
+	createSiteSkill,
 	getSiteAgentFiles,
-	getSkillsStatusForAllSites,
-	installSkillToAllSites,
+	getSiteSkillDetails,
 	removeSiteAgentFile,
-	removeSkillFromAllSites,
 	setSiteAgentFileEnabled,
+	updateSiteSkill,
 	type SiteAgentFileKind,
 } from '@studio/common/lib/agent-skills';
 import {
+	changeAiSettings as recordAiSettingsChange,
+	type AiSettingsChange,
+} from '@studio/common/lib/ai-provider-tracks';
+import {
 	connectProvider,
 	disconnectProvider,
+	listProviderModels,
+	selectProviderModels,
 	readAiSettings,
 	setAiProvider,
+	setImageProvider,
 } from '@studio/common/lib/ai-settings';
+import { readAuthToken } from '@studio/common/lib/auth-token';
+import { createUploadPath } from '@studio/common/lib/uploads';
 import {
 	onboardingAnalyticsSchema,
 	authAnalyticsSchema,
@@ -60,6 +76,7 @@ import {
 	getAuthFailureReason,
 	getAuthTracksProps,
 } from '@studio/common/lib/auth-tracks';
+import { getBrowserTracksProps } from '@studio/common/lib/browser-tracks';
 import {
 	cliAuthEventSchema,
 	cliSiteEventSchema,
@@ -67,12 +84,14 @@ import {
 	cliSyncEventSchema,
 	siteListItemSchema,
 } from '@studio/common/lib/cli-events';
+import { undoSessionImage } from '@studio/common/sites/gallery-edit';
 import { CliCommandError, createCliRunner, runCliCommand } from '@studio/common/lib/cli-process';
 import {
 	connectAgentApp,
 	detectAgentApps,
 	refreshAgentPlugins,
 } from '@studio/common/lib/connect-agent-app';
+import { downloadImage } from '@studio/common/lib/download-image';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { sendStudioFeedback, STUDIO_FEEDBACK_TYPES } from '@studio/common/lib/feedback';
 import {
@@ -81,15 +100,24 @@ import {
 	confineToRoot,
 	isEmptyDir,
 	isWordPressDirectory,
-	recursiveCopyDirectory,
 } from '@studio/common/lib/fs-utils';
 import { generateNumberedName, generateSiteName } from '@studio/common/lib/generate-site-name';
 import { getWordPressVersion } from '@studio/common/lib/get-wordpress-version';
+import {
+	createGlobalSkill,
+	getGlobalSkillDetails,
+	getGlobalSkillDirectory,
+	getGlobalSkills,
+	updateGlobalSkill,
+	removeGlobalSkill,
+	setGlobalSkillEnabled,
+	type GlobalSkillSource,
+} from '@studio/common/lib/global-skills';
 import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { isMultisite } from '@studio/common/lib/is-multisite';
 import { isSupportedLocale } from '@studio/common/lib/locale';
-import { decodePassword } from '@studio/common/lib/passwords';
-import { startProviderConnect } from '@studio/common/lib/provider-connect';
+import { closePortHolder } from '@studio/common/lib/port-holder';
+import { cancelProviderConnect, startProviderConnect } from '@studio/common/lib/provider-connect';
 import {
 	getInstructionsLengthBucket,
 	isTracksEventName,
@@ -98,7 +126,10 @@ import {
 import {
 	forgetRemoteSite,
 	getRemoteSites,
-	rememberRemoteSite,
+	hasSignedOutConnections,
+	connectPublishingSite,
+	removeRemoteSite,
+	saveRemoteSite,
 } from '@studio/common/lib/remote-sites';
 import {
 	ROOT_CA_CERT_PATH,
@@ -106,7 +137,6 @@ import {
 	trustRootCA,
 } from '@studio/common/lib/root-ca-trust';
 import { sanitizeFolderName } from '@studio/common/lib/sanitize-folder-name';
-import { deleteSharedSession, readAuthToken } from '@studio/common/lib/shared-config';
 import {
 	getSiteAgentFileFolder,
 	getSiteAgentFilePaths,
@@ -120,6 +150,7 @@ import { resolveSiteTracksEventProps } from '@studio/common/lib/site-tracks';
 import { fetchSnapshotUsage } from '@studio/common/lib/snapshots';
 import { requestStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import { fetchStudioAssistantTopUpPricing } from '@studio/common/lib/studio-assistant-top-up-pricing';
+import { requestStudioReferral } from '@studio/common/lib/studio-referral';
 import { getLocalFileSize, listLocalFileTree } from '@studio/common/lib/sync/local-file-tree';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import { getStudioUserAgent } from '@studio/common/lib/user-agent';
@@ -130,8 +161,11 @@ import {
 } from '@studio/common/lib/user-settings/installed-apps';
 import {
 	readOnboardingCompleted,
+	readUsageNoticePending,
 	writeOnboardingCompleted,
+	writeUsageNoticeSeen,
 } from '@studio/common/lib/user-settings/onboarding';
+import { initializeTour } from '@studio/common/lib/user-settings/tour';
 import { openSiteInBrowser } from '@studio/common/lib/user-settings/open-browser';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import {
@@ -143,23 +177,44 @@ import {
 	writeOnboardingHints,
 	writeUserPreferences,
 } from '@studio/common/lib/user-settings/user-preferences';
+import { prefetchBlueprintPackages } from '@studio/common/sites/blueprint-prefetch';
+import { connectLiveSite, signInLivePreview } from '@studio/common/sites/live-connection';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { buildSiteCreateArgs, type SiteCreateOptions } from '@studio/common/sites/create';
 import { buildSiteSetArgs, getSiteEditOptions } from '@studio/common/sites/edit';
-import { deleteSite, startSite, stopSite } from '@studio/common/sites/lifecycle';
+import {
+	copySite,
+	deleteSite,
+	PortConflictError,
+	startSite,
+	stopSite,
+} from '@studio/common/sites/lifecycle';
 import { listSites } from '@studio/common/sites/list';
 import {
-	listSitesWithMetadata,
+	createCheckpoint,
+	deleteAllCheckpoints,
+	deleteCheckpoint,
+	getCheckpoints,
+	getCheckpointStorage,
+	restoreCheckpoint,
+} from '@studio/common/sites/checkpoints';
+import {
+	setSiteCheckpointsEnabled,
 	setSiteFrontendAdminBar,
 	updateSiteMetadata,
-	type SiteMetadata,
 } from '@studio/common/sites/metadata';
-import { nodeSiteFiles } from '@studio/common/sites/node-site-files';
 import { getSitePublishStatus } from '@studio/common/sites/publish-status';
 import {
+	getSiteConversation,
 	getSiteCreationVisibility,
 	getSiteVisibility,
+	listConversationAgents,
+	listSiteConversations,
+	sendSiteConversationMessage,
+	activateRemoteSite,
 	setSiteVisibility,
+	resolveRemoteSite,
+	runSitesAction,
 	createRemoteSite,
 	getRemoteBackupId,
 	listAccountSites,
@@ -171,7 +226,9 @@ import {
 	listSiteEmails,
 	readSiteEmail,
 } from '@studio/common/sites/site-email';
-import { readGlobalStyles } from '@studio/common/sites/site-identity';
+import { readSiteAgents } from '@studio/common/sites/site-agents';
+import { siteStyles } from '@studio/common/sites/site-identity';
+import { sshAgentHost } from '@studio/common/lib/ssh-agent-host';
 import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
 import { readSiteSource } from '@studio/common/sites/site-source';
 import {
@@ -179,23 +236,24 @@ import {
 	deletePreviewSite,
 	fetchSnapshots,
 	getPreviewStatus,
-	publishPreviewSite,
 	renamePreviewSite,
 } from '@studio/common/sites/snapshots';
 import { createSyncRunner } from '@studio/common/sites/sync';
-import { wpcomSiteVisibilitySchema } from '@studio/common/types/site-visibility';
+import { siteVisibilitySchema } from '@studio/common/types/site-visibility';
 import {
 	AI_PROVIDER_IDS,
 	ConnectError,
 	findAiModel,
-	getProvider,
+	servesAiModel,
 	normalizeProviderId,
 	SITES_PROVIDER_IDS,
 	toStoredProviderId,
+	type CatalogModel,
 	type SitesProviderId,
 } from '@studio/providers';
-import { getProviderServices } from '@studio/providers/services';
+import { getProviderServices, setSshAgentHost } from '@studio/providers/services';
 import { getSignInUrl } from '@studio/providers/wpcom';
+import { getSignInCallbackPage } from '@studio/common/lib/wpcom-sign-in-page';
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
@@ -209,7 +267,7 @@ import {
 } from './open-in-os';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
-import type { AiSessionMetadata } from '@studio/agent/protocol/sessions/types';
+import type { AiSessionMetadata, RemoteSessionSite } from '@studio/agent/protocol/sessions/types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
 import type { SiteListItem } from '@studio/common/lib/cli-events';
@@ -219,6 +277,7 @@ import type {
 	TracksSiteCreateFlowType,
 } from '@studio/common/lib/record-tracks-event';
 import type { SiteFileAccess } from '@studio/common/lib/site-file-access';
+import type { SkillDraft } from '@studio/common/lib/skill-draft';
 import type { UserPreferencesContext } from '@studio/common/lib/user-settings/user-preferences';
 import type { PullSyncOptions, PushSyncOptions } from '@studio/common/types/sync';
 import type { Request, Response } from 'express';
@@ -251,9 +310,6 @@ export interface LocalServerOptions {
 	sitesRoot: string;
 	// Port to listen on. Defaults to STUDIO_LOCAL_SERVER_PORT or 8081.
 	port?: number;
-	// Host to bind. Defaults to loopback (127.0.0.1) — the server is
-	// unauthenticated and must not be reachable from the network.
-	host?: string;
 	// Path to the built browser UI (apps/ui `dist-local`). Served when present
 	// so the server is the only process needed; omitted in dev (Vite serves it).
 	uiDist?: string;
@@ -276,35 +332,8 @@ const DEFAULT_PORT = 8081;
 
 const LOCAL_HOSTNAMES = new Set( [ 'localhost', '127.0.0.1', '[::1]', 'studio.local' ] );
 
-function isLoopbackHost( host: string ): boolean {
-	return host === 'localhost' || host === '::1' || host.startsWith( '127.' );
-}
-
-// Served at <origin>/auth/callback — the OAuth redirect target for the browser
-// login flow. WordPress.com lands here with the token in the URL fragment
-// (implicit grant), which never reaches the server, so this page reads it
-// client-side, hands it to /api/auth/login to validate + store, then notifies
-// the opener window and closes.
-const AUTH_CALLBACK_HTML = `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Signing in…</title>
-<style>body{font-family:-apple-system,system-ui,sans-serif;padding:2rem;color:#1e1e1e}</style>
-</head><body><p id="msg">Signing you in…</p><script>
-(function(){
-	var msg=document.getElementById('msg');
-	var params=new URLSearchParams(location.hash.slice(1));
-	var token=params.get('access_token');
-	var error=params.get('error');
-	function notify(type,message){try{if(window.opener){window.opener.postMessage({type:type,message:message,auth_attempt_id:params.get('state')},location.origin);}}catch(e){}}
-	fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:token,error:error,auth_attempt_id:params.get('state')})})
-		.then(function(r){if(!r.ok){throw new Error('Token could not be validated');}return r.json();})
-		.then(function(){msg.textContent='Signed in! You can close this window.';notify('studio-auth-success');setTimeout(function(){window.close();},800);})
-		.catch(function(e){msg.textContent='Login failed: '+e.message;notify('studio-auth-error',e.message);});
-})();
-</script></body></html>`;
-
-// The agentic UI's SiteDetails shape. The CLI's `site list` already reports
-// nearly all of it; `sortOrder` comes from `app.json`, merged in by callers.
-function toSiteDetails( site: SiteListItem & SiteMetadata, sortOrder?: number ) {
+// The agentic UI's SiteDetails shape, from what the CLI's `site list` reports.
+function toSiteDetails( site: SiteListItem ) {
 	return {
 		id: site.id,
 		name: site.name,
@@ -327,8 +356,11 @@ function toSiteDetails( site: SiteListItem & SiteMetadata, sortOrder?: number ) 
 		environmentType: site.environmentType,
 		operation: site.operation,
 		emailPath: site.emailPath,
-		sortOrder,
+		phpMyAdminSupported: site.phpMyAdminSupported,
+		sortOrder: site.sortOrder,
+		autoStart: site.autoStart,
 		hideFrontendAdminBar: site.hideFrontendAdminBar,
+		checkpointsEnabled: site.checkpointsEnabled,
 	};
 }
 
@@ -377,9 +409,10 @@ function sanitizeTracksProps( value: unknown ): TracksProps {
 }
 
 export async function startLocalServer( options: LocalServerOptions ): Promise< LocalServer > {
+	await initializeTour();
+	setSshAgentHost( sshAgentHost );
 	const { cliBinary, nodeBinary, sessionsRoot, sitesRoot, uiDist } = options;
 	const port = options.port ?? Number( process.env.STUDIO_LOCAL_SERVER_PORT ?? DEFAULT_PORT );
-	const host = options.host ?? '127.0.0.1';
 
 	// Analytics must never fail a user action, so every call is fire-and-forget.
 	const authAttempts = createAuthAttemptStore();
@@ -482,7 +515,8 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		cliBinary,
 		nodeBinary,
 		surface: 'cliui',
-		// Agent-run events on `agent`, session-placement updates on `placement`.
+		client: APP_CLIENT,
+		// Agent-run events on `agent`.
 		emit: ( output ) => sseSend( { channel: output.kind, payload: output.event } ),
 	} );
 
@@ -518,17 +552,15 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	const api = express.Router();
 
 	// A website can point its own name at 127.0.0.1 (DNS rebinding) and then call
-	// this unauthenticated API same-origin, so on loopback only requests
-	// addressed to a local name get through.
-	if ( isLoopbackHost( host ) ) {
-		app.use( ( req: Request, res: Response, next ) => {
-			if ( ! LOCAL_HOSTNAMES.has( req.hostname ) ) {
-				res.status( 403 ).json( { error: 'Host not allowed' } );
-				return;
-			}
-			next();
-		} );
-	}
+	// this unauthenticated API same-origin, so only requests addressed to a
+	// local name get through.
+	app.use( ( req: Request, res: Response, next ) => {
+		if ( ! LOCAL_HOSTNAMES.has( req.hostname ) ) {
+			res.status( 403 ).json( { error: 'Host not allowed' } );
+			return;
+		}
+		next();
+	} );
 
 	// Restrict cross-origin access to the known `studio ui` origins. The server is
 	// loopback-only, but loopback is reachable from any page in the user's
@@ -548,18 +580,29 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	app.use( ( req: Request, res: Response, next ) => {
 		const origin = req.headers.origin;
 		if ( origin ) {
-			if ( ! allowedOrigins.has( origin ) ) {
+			// The header carries the allowlist's own entry rather than echoing the request's.
+			const allowed = [ ...allowedOrigins ].find( ( candidate ) => candidate === origin );
+			if ( ! allowed ) {
 				res.status( 403 ).json( { error: 'Origin not allowed' } );
 				return;
 			}
-			res.setHeader( 'Access-Control-Allow-Origin', origin );
+			res.setHeader( 'Access-Control-Allow-Origin', allowed );
 			res.setHeader( 'Vary', 'Origin' );
 		}
-		res.setHeader( 'Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS' );
+		res.setHeader( 'Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS' );
 		res.setHeader( 'Access-Control-Allow-Headers', 'Content-Type' );
 		if ( req.method === 'OPTIONS' ) {
 			res.sendStatus( 204 );
 			return;
+		}
+		next();
+	} );
+
+	// For the Tracks events recorded here and by the CLI processes forked from here, which inherit it.
+	app.use( ( req: Request, _res: Response, next ) => {
+		const userAgent = req.headers[ 'user-agent' ];
+		if ( getBrowserTracksProps( userAgent ) ) {
+			process.env.STUDIO_BROWSER_USER_AGENT = userAgent;
 		}
 		next();
 	} );
@@ -618,7 +661,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	// --- Auth — the WordPress.com user the CLI is already logged in as ---------
-	// Read straight from the shared auth token (`~/.studio/shared.json`); the
+	// Read straight from the shared sign-in (`~/.studio/config.json`); the
 	// stored token carries the user's id/email/displayName, so no API call.
 	api.get(
 		'/auth/user',
@@ -766,7 +809,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	// --- AI settings — provider + Anthropic API key in shared.json ------------
+	// --- AI settings — the selected provider and each provider's config ------
 	api.get(
 		'/ai-settings',
 		asyncHandler( async ( _req: Request, res: Response ) => {
@@ -774,19 +817,12 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	// Disconnecting the selected provider also moves the selection back to
-	// WordPress.com, so every change reports through one event, as on the desktop.
-	async function changeAiSettings( res: Response, change: () => Promise< AiSettings > ) {
-		const previous = await readAiSettings();
-		const next = await change();
-		res.json( next );
-		if ( JSON.stringify( previous ) !== JSON.stringify( next ) ) {
-			trackEvent( TRACKS_EVENTS.SETTING_AI_PROVIDER_CHANGE, {
-				provider: toStoredProviderId( next.provider ),
-				has_anthropic_api_key: next.accounts.anthropic.connected,
-				surface: 'settings',
-			} );
-		}
+	async function changeAiSettings(
+		res: Response,
+		change: AiSettingsChange,
+		run: () => Promise< AiSettings >
+	) {
+		res.json( await recordAiSettingsChange( change, run, trackEvent ) );
 	}
 
 	function readProviderParam( req: Request, res: Response ) {
@@ -818,7 +854,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					.json( { error: 'method must be a string, and input an object of strings' } );
 				return;
 			}
-			await changeAiSettings( res, () =>
+			await changeAiSettings( res, { action: 'connect', provider, method }, () =>
 				connectProvider( getProviderServices( provider ), method, input )
 			);
 		} )
@@ -834,7 +870,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			if ( ! provider ) {
 				return;
 			}
-			if ( typeof method !== 'string' || ! getProviderServices( provider ).account.start ) {
+			if ( typeof method !== 'string' || ! getProviderServices( provider ).account?.start ) {
 				res.status( 400 ).json( { error: `${ provider } does not sign in on its site` } );
 				return;
 			}
@@ -842,12 +878,59 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
+	api.get(
+		'/ai-settings/providers/:provider/models',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readProviderParam( req, res );
+			if ( provider ) {
+				res.json( await listProviderModels( getProviderServices( provider ) ) );
+			}
+		} )
+	);
+
+	api.put(
+		'/ai-settings/providers/:provider/models',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readProviderParam( req, res );
+			const models = req.body?.models;
+			if ( ! provider ) {
+				return;
+			}
+			if (
+				! Array.isArray( models ) ||
+				! models.every(
+					( model ) => typeof model?.id === 'string' && typeof model.label === 'string'
+				)
+			) {
+				res.status( 400 ).json( { error: 'models must be an array of catalog models' } );
+				return;
+			}
+			res.json(
+				await selectProviderModels( getProviderServices( provider ), models as CatalogModel[] )
+			);
+		} )
+	);
+
+	api.post( '/ai-settings/providers/:provider/cancel', ( req, res ) => {
+		const provider = readProviderParam( req, res );
+		if ( ! provider ) return;
+		const { attemptId } = req.body ?? {};
+		if ( typeof attemptId !== 'string' ) {
+			res.status( 400 ).json( { error: 'attemptId must be a string' } );
+			return;
+		}
+		cancelProviderConnect( provider, attemptId );
+		res.json( null );
+	} );
+
 	api.delete(
 		'/ai-settings/providers/:provider',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			const provider = readProviderParam( req, res );
 			if ( provider ) {
-				await changeAiSettings( res, () => disconnectProvider( getProviderServices( provider ) ) );
+				await changeAiSettings( res, { action: 'disconnect', provider }, () =>
+					disconnectProvider( getProviderServices( provider ) )
+				);
 			}
 		} )
 	);
@@ -864,7 +947,23 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 400 ).json( { error: 'provider must be a known AI provider id' } );
 				return;
 			}
-			await changeAiSettings( res, () => setAiProvider( provider ) );
+			await changeAiSettings( res, { action: 'select', provider }, () =>
+				setAiProvider( provider )
+			);
+		} )
+	);
+
+	api.put(
+		'/ai-settings/image-provider',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const requested = req.body?.provider;
+			const provider =
+				requested === null ? null : normalizeProviderId( String( requested ), AI_PROVIDER_IDS );
+			if ( provider === undefined ) {
+				res.status( 400 ).json( { error: 'provider must be a known AI provider id or null' } );
+				return;
+			}
+			res.json( await setImageProvider( provider ) );
 		} )
 	);
 
@@ -872,8 +971,8 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.get(
 		'/sites',
 		asyncHandler( async ( _req: Request, res: Response ) => {
-			const sites = await listSitesWithMetadata( execute );
-			res.json( sites.map( ( site ) => toSiteDetails( site, site.sortOrder ) ) );
+			const sites = await listSites( execute );
+			res.json( sites.map( toSiteDetails ) );
 		} )
 	);
 
@@ -913,6 +1012,74 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			}
 			await setSiteFrontendAdminBar( req.params.id, parsed.data.hidden );
 			res.sendStatus( 204 );
+		} )
+	);
+
+	// --- Checkpoints ---------------------------------------------------------
+	api.patch(
+		'/sites/:id/checkpoints-enabled',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const parsed = z.object( { enabled: z.boolean() } ).safeParse( req.body );
+			if ( ! parsed.success ) {
+				res.status( 400 ).json( { error: 'enabled must be a boolean' } );
+				return;
+			}
+			if ( ! ( await readSite( req.params.id ) ) ) {
+				res.status( 404 ).json( { error: 'Site not found.' } );
+				return;
+			}
+			await setSiteCheckpointsEnabled( req.params.id, parsed.data.enabled );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.get(
+		'/sites/:id/checkpoints',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( await getCheckpoints( execute, req.params.id ) );
+		} )
+	);
+
+	api.post(
+		'/sites/:id/checkpoints',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const parsed = z.object( { name: z.string().optional() } ).safeParse( req.body ?? {} );
+			if ( ! parsed.success ) {
+				res.status( 400 ).json( { error: 'name must be a string' } );
+				return;
+			}
+			res.json( await createCheckpoint( execute, req.params.id, parsed.data.name ) );
+		} )
+	);
+
+	api.post(
+		'/sites/:id/checkpoints/:checkpointId/restore',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await restoreCheckpoint( execute, req.params.id, req.params.checkpointId );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.delete(
+		'/sites/:id/checkpoints/:checkpointId',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await deleteCheckpoint( execute, req.params.id, req.params.checkpointId );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.delete(
+		'/sites/:id/checkpoints',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await deleteAllCheckpoints( execute, req.params.id );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.get(
+		'/sites/:id/checkpoints/storage',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( { bytes: await getCheckpointStorage( req.params.id ) } );
 		} )
 	);
 
@@ -973,7 +1140,27 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );
 				return;
 			}
-			res.json( await startSite( execute, site.path ) );
+			try {
+				res.json( await startSite( execute, site.path, site.id ) );
+			} catch ( error ) {
+				if ( ! ( error instanceof PortConflictError ) ) {
+					throw error;
+				}
+				res.status( 409 ).json( error.result );
+			}
+		} )
+	);
+
+	api.post(
+		'/port-holders/close',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const { port, pid } = req.body ?? {};
+			if ( ! Number.isInteger( port ) || ! Number.isInteger( pid ) ) {
+				res.status( 400 ).json( { error: 'port and pid are required' } );
+				return;
+			}
+			await closePortHolder( port, pid );
+			res.status( 204 ).end();
 		} )
 	);
 
@@ -1068,39 +1255,30 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	const activeThemeSlug = ( sitePath: string ) => () =>
-		new Promise< string | undefined >( ( resolve ) => {
-			const [ emitter ] = execute( [ 'wp', '--path', sitePath, 'option', 'get', 'stylesheet' ], {
-				output: 'capture',
-			} );
-			emitter.on( 'success', ( { result } ) =>
-				resolve( result?.stdout.trim().split( '\n' ).pop()?.trim() )
-			);
-			emitter.on( 'failure', () => resolve( undefined ) );
-			emitter.on( 'error', () => resolve( undefined ) );
-		} );
+	api.get(
+		'/sites/:id/agents',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( await readSiteAgents( execute, req.params.id ) );
+		} )
+	);
 
 	api.get(
 		'/sites/:id/design',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const sitePath = await readSitePath( req.params.id );
-			if ( ! sitePath ) {
+			const site = await readSite( req.params.id );
+			if ( ! site ) {
 				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );
 				return;
 			}
-			res.json(
-				await readSiteDesign( nodeSiteFiles( sitePath ), activeThemeSlug( sitePath ), () =>
-					readGlobalStyles( execute, sitePath )
-				)
-			);
+			res.json( await readSiteDesign( site.path, siteStyles( execute, site ) ) );
 		} )
 	);
 
 	api.post(
 		'/sites/:id/design/fixes',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const sitePath = await readSitePath( req.params.id );
-			if ( ! sitePath ) {
+			const site = await readSite( req.params.id );
+			if ( ! site ) {
 				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );
 				return;
 			}
@@ -1109,9 +1287,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 400 ).json( { error: 'Invalid design fixes' } );
 				return;
 			}
-			res.json(
-				await fixSiteDesign( nodeSiteFiles( sitePath ), activeThemeSlug( sitePath ), fixes.data )
-			);
+			res.json( await fixSiteDesign( site.path, siteStyles( execute, site ), fixes.data ) );
 		} )
 	);
 
@@ -1232,17 +1408,21 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	api.post(
-		'/paths/compare',
+		'/paths/find-same',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const { path1, path2 } = req.body as { path1?: string; path2?: string };
-			// Confine both operands to the directory new sites go to before any
+			const { paths, path: target } = req.body as { paths: string[]; path: string };
+			// Confine every path to the directory new sites go to before any
 			// filesystem access: proposed paths live there, so a non-match outside it
 			// is the correct answer.
 			const root = await readDefaultSiteDirectory( sitesRoot );
-			const confined1 = path1 ? confineToRoot( root, path1 ) : null;
-			const confined2 = path2 ? confineToRoot( root, path2 ) : null;
-			const equal = !! confined1 && !! confined2 && arePathsEqual( confined1, confined2 );
-			res.json( { equal } );
+			const confinedTarget = confineToRoot( root, target );
+			const index = confinedTarget
+				? paths.findIndex( ( candidate ) => {
+						const confined = confineToRoot( root, candidate );
+						return !! confined && arePathsEqual( confined, confinedTarget );
+				  } )
+				: -1;
+			res.json( { index } );
 		} )
 	);
 
@@ -1264,9 +1444,22 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				flowType?: TracksSiteCreateFlowType;
 				// A Library slug, an uploaded file or a picked path, or a Blueprint itself.
 				blueprint?: SiteCreateOptions[ 'blueprint' ];
+				// A static site folder or an http(s) URL for `studio create --from`.
+				staticImportSource?: string;
 			};
 			if ( ! body.name || ! body.path ) {
 				res.status( 400 ).json( { error: 'name and path are required' } );
+				return;
+			}
+			const { staticImportSource } = body;
+			if (
+				staticImportSource !== undefined &&
+				( typeof staticImportSource !== 'string' ||
+					! (
+						/^https?:\/\//i.test( staticImportSource ) || path.isAbsolute( staticImportSource )
+					) )
+			) {
+				res.status( 400 ).json( { error: 'Unsupported static site source' } );
 				return;
 			}
 			const siteId = crypto.randomUUID();
@@ -1298,7 +1491,8 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					adminEmail: body.adminEmail,
 					noStart: body.skipStart,
 					flowType: body.flowType,
-					blueprint: body.blueprint,
+					blueprint: staticImportSource ? undefined : body.blueprint,
+					staticImportSource,
 				} );
 				cleanupCreateArgs = cleanup;
 				created = await runCliCommand( execute, args, siteListItemSchema );
@@ -1327,8 +1521,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );
 				return;
 			}
-			await deleteSite( execute, site.path, req.query.deleteFiles !== 'false' );
-			res.status( 204 ).end();
+			res.json( await deleteSite( execute, site.path, req.query.deleteFiles !== 'false' ) );
 		} )
 	);
 
@@ -1337,9 +1530,14 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post(
 		'/sites/:id/update',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const { site: updated, wpVersion } = ( req.body ?? {} ) as {
+			const {
+				site: updated,
+				wpVersion,
+				port,
+			} = ( req.body ?? {} ) as {
 				site?: Partial< SiteListItem >;
 				wpVersion?: string;
+				port?: number;
 			};
 			const current = ( await listSites( execute ) ).find( ( s ) => s.id === req.params.id );
 			if ( ! current ) {
@@ -1351,20 +1549,18 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				return;
 			}
 
-			const options = getSiteEditOptions( current, updated, wpVersion );
+			const edits = getSiteEditOptions( current, updated, wpVersion, port );
 			// More than path + siteId means a real change to apply.
-			if ( Object.keys( options ).length > 2 ) {
+			if ( Object.keys( edits ).length > 2 ) {
 				await new Promise< void >( ( resolve, reject ) => {
-					const [ emitter ] = execute( buildSiteSetArgs( options ), { output: 'capture' } );
+					const [ emitter ] = execute( buildSiteSetArgs( edits ), { output: 'capture' } );
 					emitter.on( 'success', () => resolve() );
 					emitter.on( 'failure', ( { error } ) => reject( error ) );
 					emitter.on( 'error', ( { error } ) => reject( error ) );
 				} );
 			}
-			const refreshed = ( await listSitesWithMetadata( execute ) ).find(
-				( s ) => s.id === req.params.id
-			);
-			res.json( toSiteDetails( refreshed ?? current, refreshed?.sortOrder ) );
+			const refreshed = ( await listSites( execute ) ).find( ( s ) => s.id === req.params.id );
+			res.json( toSiteDetails( refreshed ?? current ) );
 		} )
 	);
 
@@ -1374,59 +1570,12 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post(
 		'/sites/:id/copy',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const sites = await listSites( execute );
-			const source = sites.find( ( s ) => s.id === req.params.id );
+			const source = ( await listSites( execute ) ).find( ( s ) => s.id === req.params.id );
 			if ( ! source ) {
 				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );
 				return;
 			}
-			// `<name> Copy`, bumped to `Copy 2`, `Copy 3`… — mirrors the desktop.
-			const siteDirectory = await readDefaultSiteDirectory( sitesRoot );
-			const newName = await generateNumberedName(
-				`${ source.name } Copy`,
-				sites.map( ( s ) => s.name ),
-				siteDirectory
-			);
-			const newPath = path.join( siteDirectory, sanitizeFolderName( newName ) );
-			const newId = crypto.randomUUID();
-			await recursiveCopyDirectory( source.path, newPath );
-
-			// Build the copy's create args with the same shared helper createSite
-			// uses (no blueprint here, so there's nothing to clean up).
-			const { args } = buildSiteCreateArgs( {
-				path: newPath,
-				name: newName,
-				siteId: newId,
-				phpVersion: source.phpVersion,
-				adminUsername: source.adminUsername || undefined,
-				adminPassword: source.adminPassword ? decodePassword( source.adminPassword ) : undefined,
-				adminEmail: source.adminEmail || undefined,
-				flowType: 'duplicate',
-			} );
-			const created = await runCliCommand( execute, args, siteListItemSchema );
-			// The copied database still points at the source site's URL, so the copy
-			// would 301-redirect back to the source. Rewrite the URL across the DB to
-			// the copy's own — the same search-replace the desktop's updateSiteUrl does.
-			if ( created.url && source.url && created.url !== source.url ) {
-				await new Promise< void >( ( resolve, reject ) => {
-					const [ emitter ] = execute(
-						[
-							'wp',
-							'--path',
-							newPath,
-							'search-replace',
-							source.url,
-							created.url,
-							'--skip-columns=guid',
-						],
-						{ output: 'capture' }
-					);
-					emitter.on( 'success', () => resolve() );
-					emitter.on( 'failure', ( { error } ) => reject( error ) );
-					emitter.on( 'error', ( { error } ) => reject( error ) );
-				} );
-			}
-			res.json( toSiteDetails( created ) );
+			res.json( toSiteDetails( await copySite( execute, source.path ) ) );
 		} )
 	);
 
@@ -1472,13 +1621,8 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post(
 		'/uploads',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			// `path.basename` strips any directory components, so the (untrusted)
-			// name can't escape the unique temp dir; the extension is preserved so
-			// the importer can infer the backup type.
 			const rawName = typeof req.query.name === 'string' ? req.query.name : '';
-			const safeName = path.basename( rawName ) || 'upload';
-			const dir = mkdtempSync( path.join( os.tmpdir(), 'studio-upload-' ) );
-			const dest = path.join( dir, safeName );
+			const { path: dest, directory: dir } = createUploadPath( rawName );
 			try {
 				await pipeline( req, createWriteStream( dest ) );
 			} catch ( error ) {
@@ -1489,6 +1633,49 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			res.json( { path: dest } );
 		} )
 	);
+
+	// Opens a live site's connection ahead of a chat turn.
+	api.post(
+		'/live-sites/connect',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const remoteSite: unknown = req.body?.remoteSite;
+			if ( typeof remoteSite !== 'string' || ! remoteSite.includes( ':' ) ) {
+				res.status( 400 ).json( { error: 'A remote site is required' } );
+				return;
+			}
+			const connected = await connectLiveSite( execute, remoteSite );
+			res.json( { connected } );
+		} )
+	);
+
+	// Signs the preview in to a live site, for the app at `origin`, which frames it.
+	api.post(
+		'/live-sites/sign-in-preview',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const { remoteSite, origin }: { remoteSite?: unknown; origin?: unknown } = req.body ?? {};
+			if ( typeof remoteSite !== 'string' || ! remoteSite.includes( ':' ) ) {
+				res.status( 400 ).json( { error: 'A remote site is required' } );
+				return;
+			}
+			if ( typeof origin !== 'string' ) {
+				res.status( 400 ).json( { error: 'An origin is required' } );
+				return;
+			}
+			const url = await signInLivePreview( execute, remoteSite, origin );
+			res.json( { url } );
+		} )
+	);
+
+	// Starts downloading the plugins and themes a Blueprint installs; answers before they are in.
+	api.post( '/blueprints/prefetch', ( req: Request, res: Response ) => {
+		const blueprint: unknown = req.body?.blueprint;
+		if ( ! blueprint || typeof blueprint !== 'object' || Array.isArray( blueprint ) ) {
+			res.status( 400 ).json( { error: 'A Blueprint is required' } );
+			return;
+		}
+		prefetchBlueprintPackages( execute, blueprint as Blueprint );
+		res.status( 204 ).end();
+	} );
 
 	// Reads an uploaded Blueprint file for the add-site preview, then removes the upload.
 	api.post(
@@ -1501,8 +1688,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			}
 			uploads.delete( upload.path );
 			try {
-				await using opened = await openBlueprint( upload.path );
-				res.json( opened.blueprint );
+				res.json( await readBlueprintPreview( upload.path ) );
 			} finally {
 				rm( upload.directory, { recursive: true, force: true }, () => undefined );
 			}
@@ -1551,6 +1737,29 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				rm( upload.directory, { recursive: true, force: true }, () => undefined );
 			}
 			res.status( 204 ).end();
+		} )
+	);
+
+	// Browser drags can supply an image URL whose host restricts cross-origin reads.
+	api.post(
+		'/media/attach-image',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const image = await downloadImage( req.body?.url, {
+				mimeTypes: STUDIO_CHAT_IMAGE_MIME_TYPES,
+				maxBytes: STUDIO_CHAT_MAX_IMAGE_BYTES,
+			} );
+			if ( image === 'too-large' ) {
+				res.status( 413 ).end();
+				return;
+			}
+			if ( ! image ) {
+				res.status( 422 ).end();
+				return;
+			}
+			res
+				.set( 'Content-Type', image.mimeType )
+				.set( 'Cache-Control', 'no-store' )
+				.send( Buffer.from( image.data ) );
 		} )
 	);
 
@@ -1641,7 +1850,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	// --- Global preferences — the same app.json/shared.json the desktop uses ---
+	// --- Global preferences — the same config file the desktop uses ----------
 	api.get(
 		'/user-preferences',
 		asyncHandler( async ( _req: Request, res: Response ) => {
@@ -1719,6 +1928,21 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					...parsed.data.analytics,
 				} );
 			}
+			res.status( 204 ).end();
+		} )
+	);
+
+	api.get(
+		'/usage-notice',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( await readUsageNoticePending() );
+		} )
+	);
+
+	api.put(
+		'/usage-notice/seen',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			await writeUsageNoticeSeen();
 			res.status( 204 ).end();
 		} )
 	);
@@ -1891,13 +2115,31 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
+	// The signed-in account's invite link, proxied for the same reason as the quota. `null` when
+	// signed out.
+	api.get(
+		'/referral',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			const token = await readAuthToken();
+			if ( ! token?.accessToken ) {
+				res.json( null );
+				return;
+			}
+			try {
+				res.json( await requestStudioReferral( token.accessToken ) );
+			} catch ( error ) {
+				res.status( 502 ).json( { error: ( error as Error ).message } );
+			}
+		} )
+	);
+
 	// --- Remote sites: connections to sites on a provider ---------------------
 	// All backed by the same @studio/common code the desktop uses. Reads the
-	// providers' configs from shared.json (WordPress.com: `studio auth login`).
+	// providers' configs from the config file (WordPress.com: `studio auth login`).
 	// WordPress.com site ids are numbers; other providers' are strings.
-	function remoteSiteIdParam( provider: SitesProviderId, req: Request ): never {
+	function remoteSiteIdParam( provider: SitesProviderId, req: Request ): string | number {
 		const { remoteSiteId } = req.params;
-		return ( provider === 'wpcom' ? Number( remoteSiteId ) : remoteSiteId ) as never;
+		return provider === 'wpcom' ? Number( remoteSiteId ) : remoteSiteId;
 	}
 
 	function readSitesProvider( req: Request, res: Response ): SitesProviderId | undefined {
@@ -1908,53 +2150,98 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		return provider;
 	}
 
-	api.get(
-		'/wpcom/sites/:remoteSiteId/visibility',
-		asyncHandler( async ( req: Request, res: Response ) => {
-			const token = await readAuthToken();
-			if ( ! token?.accessToken ) {
-				res.status( 401 ).json( { error: 'Authentication required.' } );
-				return;
-			}
-			const siteId = z.coerce.number().int().positive().safeParse( req.params.remoteSiteId );
-			if ( ! siteId.success ) {
-				res.status( 400 ).json( { error: 'Invalid site ID.' } );
-				return;
-			}
-			res.json( await getSiteVisibility< 'wpcom' >( getProviderServices( 'wpcom' ), siteId.data ) );
-		} )
-	);
 	api.post(
-		'/wpcom/sites/:remoteSiteId/visibility',
+		'/remote-sites/:provider/:remoteSiteId/activation',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const token = await readAuthToken();
-			if ( ! token?.accessToken ) {
-				res.status( 401 ).json( { error: 'Authentication required.' } );
-				return;
-			}
-			const siteId = z.coerce.number().int().positive().safeParse( req.params.remoteSiteId );
-			const visibility = wpcomSiteVisibilitySchema.safeParse( req.body?.visibility );
-			if ( ! siteId.success || ! visibility.success ) {
-				res.status( 400 ).json( { error: 'Invalid visibility request.' } );
-				return;
-			}
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
 			res.json(
-				await setSiteVisibility< 'wpcom' >(
-					getProviderServices( 'wpcom' ),
-					siteId.data,
-					visibility.data
+				await activateRemoteSite(
+					getProviderServices( provider ),
+					remoteSiteIdParam( provider, req ),
+					req.body?.step
 				)
 			);
 		} )
 	);
-
+	api.get(
+		'/remote-sites/:provider/:remoteSiteId/agents/:agentId/conversations',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
+			res.json(
+				await listSiteConversations(
+					getProviderServices( provider ),
+					remoteSiteIdParam( provider, req ),
+					req.params.agentId
+				)
+			);
+		} )
+	);
+	api.post(
+		'/remote-sites/:provider/:remoteSiteId/agents/:agentId/conversations/:conversationId/messages',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
+			const message = z
+				.object( {
+					text: z.string().min( 1 ),
+					mentions: z.array( z.object( { type: z.enum( [ 'user', 'agent' ] ), id: z.string() } ) ),
+				} )
+				.safeParse( req.body );
+			if ( ! message.success ) {
+				res.status( 400 ).json( { error: 'Invalid message' } );
+				return;
+			}
+			await sendSiteConversationMessage(
+				getProviderServices( provider ),
+				remoteSiteIdParam( provider, req ),
+				req.params.agentId,
+				req.params.conversationId,
+				message.data,
+				APP_CLIENT
+			);
+			res.json( {} );
+		} )
+	);
+	api.get(
+		'/remote-sites/:provider/:remoteSiteId/conversation-agents',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
+			res.json(
+				await listConversationAgents(
+					getProviderServices( provider ),
+					remoteSiteIdParam( provider, req )
+				)
+			);
+		} )
+	);
+	api.get(
+		'/remote-sites/:provider/:remoteSiteId/agents/:agentId/conversations/:conversationId',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
+			res.json(
+				await getSiteConversation(
+					getProviderServices( provider ),
+					remoteSiteIdParam( provider, req ),
+					req.params.agentId,
+					req.params.conversationId
+				)
+			);
+		} )
+	);
 	api.get(
 		'/remote-sites/:provider/:remoteSiteId/visibility',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			const provider = readSitesProvider( req, res );
 			if ( ! provider ) return;
 			res.json(
-				await getSiteVisibility( getProviderServices( provider ), req.params.remoteSiteId as never )
+				await getSiteVisibility(
+					getProviderServices( provider ),
+					remoteSiteIdParam( provider, req )
+				)
 			);
 		} )
 	);
@@ -1963,11 +2250,16 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		asyncHandler( async ( req: Request, res: Response ) => {
 			const provider = readSitesProvider( req, res );
 			if ( ! provider ) return;
+			const visibility = siteVisibilitySchema.safeParse( req.body?.visibility );
+			if ( ! visibility.success ) {
+				res.status( 400 ).json( { error: 'Invalid visibility request.' } );
+				return;
+			}
 			res.json(
 				await setSiteVisibility(
 					getProviderServices( provider ),
-					req.params.remoteSiteId as never,
-					wpcomSiteVisibilitySchema.parse( req.body.visibility )
+					remoteSiteIdParam( provider, req ),
+					visibility.data
 				)
 			);
 		} )
@@ -1983,6 +2275,29 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
+	// Hosted sites the user explicitly added to the sidebar.
+	api.post(
+		'/remote-sites/:provider',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( provider ) {
+				await saveRemoteSite( provider, req.body );
+				res.sendStatus( 204 );
+			}
+		} )
+	);
+
+	api.delete(
+		'/remote-sites/:provider/:remoteSiteId',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( provider ) {
+				await removeRemoteSite( provider, remoteSiteIdParam( provider, req ) );
+				res.sendStatus( 204 );
+			}
+		} )
+	);
+
 	api.get(
 		'/remote-sites/:provider/account',
 		asyncHandler( async ( req: Request, res: Response ) => {
@@ -1993,13 +2308,45 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
+	api.get(
+		'/sites/:id/remote-sites/:provider/signed-out',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( provider ) {
+				res.json( await hasSignedOutConnections( provider, req.params.id ) );
+			}
+		} )
+	);
+
 	api.post(
 		'/sites/:id/remote-sites/:provider',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			const provider = readSitesProvider( req, res );
 			if ( provider ) {
-				await rememberRemoteSite( provider, req.params.id, req.body as never );
+				await connectPublishingSite( provider, req.params.id, req.body );
 				res.sendStatus( 204 );
+			}
+		} )
+	);
+
+	api.post(
+		'/remote-sites/:provider/actions/:action',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( provider ) {
+				res.json(
+					await runSitesAction( getProviderServices( provider ), req.params.action, req.body )
+				);
+			}
+		} )
+	);
+
+	api.post(
+		'/remote-sites/:provider/resolve',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( provider ) {
+				res.json( await resolveRemoteSite( getProviderServices( provider ), { input: req.body } ) );
 			}
 		} )
 	);
@@ -2009,7 +2356,8 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		asyncHandler( async ( req: Request, res: Response ) => {
 			const provider = readSitesProvider( req, res );
 			if ( provider ) {
-				res.json( await getSiteCreationVisibility( getProviderServices( provider ) ) );
+				const input = z.record( z.string(), z.string() ).catch( {} ).parse( req.query );
+				res.json( await getSiteCreationVisibility( getProviderServices( provider ), input ) );
 			}
 		} )
 	);
@@ -2025,15 +2373,17 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				.object( {
 					name: z.string().min( 1 ),
 					visibility: z.enum( [ 'public', 'private' ] ).optional(),
+					input: z.record( z.string(), z.string() ).optional(),
+					connect: z.boolean().optional(),
 				} )
 				.safeParse( req.body );
 			if ( ! input.success ) {
 				res.status( 400 ).json( { error: 'Invalid site creation request.' } );
 				return;
 			}
-			const { name, visibility } = input.data;
+			const { connect, ...site } = input.data;
 			res.json(
-				await createRemoteSite( getProviderServices( provider ), req.params.id, name, visibility )
+				await createRemoteSite( getProviderServices( provider ), req.params.id, site, connect )
 			);
 		} )
 	);
@@ -2082,7 +2432,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				return;
 			}
 			// A hostname means "refresh this existing preview"; otherwise create one.
-			res.json( await publishPreviewSite( execute, site.path, hostname, name, liveSite ) );
+			res.json( await syncRunner.preview( req.params.id, site.path, hostname, name, liveSite ) );
 		} )
 	);
 
@@ -2163,9 +2513,9 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post( '/sites/:id/remote-sites/:provider/:remoteSiteId/push', syncRoute( 'push' ) );
 	api.post( '/sites/:id/remote-sites/:provider/:remoteSiteId/pull', syncRoute( 'pull' ) );
 
-	// Stop an in-flight push or pull. No-op when nothing is running for the site,
+	// Stop an in-flight push, pull or preview. No-op when nothing is running for the site,
 	// and the operation itself refuses to stop once it has moved past its point
-	// of no return (see `canCancelPush` / `canCancelPull`).
+	// of no return (see `canCancelPush` / `canCancelPull` / `canCancelPreview`).
 	api.post(
 		'/sites/:id/sync/cancel',
 		asyncHandler( async ( req: Request, res: Response ) => {
@@ -2254,11 +2604,37 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	api.post(
+		'/sessions/:id/undo-image',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			if ( runManager.listActiveAgentRuns().some( ( run ) => run.sessionId === req.params.id ) ) {
+				res.json( false );
+				return;
+			}
+			res.json( await undoSessionImage( execute, req.params.id, req.body.id ) );
+		} )
+	);
+
+	api.post(
+		'/sessions/:id/branch',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			if ( typeof req.body.entryId !== 'string' || ! req.body.entryId.trim() ) {
+				res.status( 400 ).json( { error: 'A message is required.' } );
+				return;
+			}
+			res.json( await branchSession( sessionsRoot, req.params.id, req.body.entryId ) );
+		} )
+	);
+
+	api.post(
 		'/sessions',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			// Bind the new chat to the requested local site (the same way the
-			// desktop does), so "new chat" on a site is placed under it.
-			const { siteId } = req.body as { siteId?: string };
+			// desktop does), so "new chat" on a site is placed under it, or to
+			// the remote site it works on directly.
+			const { siteId, remoteSite } = req.body as {
+				siteId?: string;
+				remoteSite?: RemoteSessionSite;
+			};
 			let site;
 			if ( siteId ) {
 				const found = ( await listSites( execute ) ).find( ( s ) => s.id === siteId );
@@ -2266,14 +2642,48 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					site = { id: found.id, name: found.name, path: found.path };
 				}
 			}
-			const summary = await createHydratedAiSession( sessionsRoot, { site } );
+			let summary;
+			try {
+				summary = await createHydratedAiSession( sessionsRoot, {
+					site,
+					remoteSite,
+				} );
+			} catch ( error ) {
+				res.status( 400 ).json( { error: ( error as Error ).message } );
+				return;
+			}
 			res.json( summary );
 
 			// Created in-process here, as in the desktop's Main.
 			trackEvent( TRACKS_EVENTS.CODE_SESSION_CREATED, {
 				...getAiTracksIdentity( summary.id ),
-				has_site: Boolean( site ),
+				has_site: Boolean( site || remoteSite ),
 			} );
+		} )
+	);
+
+	api.post(
+		'/sessions/search-messages',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const { query, sessionIds } = req.body ?? {};
+			const controller = new AbortController();
+			const cancel = () => {
+				if ( ! res.writableEnded ) controller.abort();
+			};
+			res.on( 'close', cancel );
+			try {
+				const results = await searchSessionMessages(
+					sessionsRoot,
+					query,
+					sessionIds,
+					controller.signal
+				);
+				if ( ! controller.signal.aborted ) res.json( results );
+			} catch ( error ) {
+				if ( ! controller.signal.aborted ) throw error;
+			} finally {
+				res.off( 'close', cancel );
+			}
 		} )
 	);
 
@@ -2284,12 +2694,25 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
+	api.get(
+		'/session-queues',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( await readChatQueues( sessionsRoot ) );
+		} )
+	);
+
+	api.put(
+		'/sessions/:id/queue',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await writeChatQueue( sessionsRoot, req.params.id, req.body );
+			res.sendStatus( 204 );
+		} )
+	);
+
 	api.delete(
 		'/sessions/:id',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const deleted = await deleteAiSession( sessionsRoot, req.params.id );
-			await deleteSharedSession( deleted.id );
-			await deleteAiSessionPlacement( deleted.id );
+			await deleteHydratedAiSession( sessionsRoot, req.params.id );
 			res.sendStatus( 204 );
 		} )
 	);
@@ -2321,35 +2744,87 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	api.post(
+		'/sessions/:id/site-agent',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const { agentId, model } = req.body as { agentId?: unknown; model?: unknown };
+			if (
+				typeof agentId !== 'string' ||
+				! agentId ||
+				( model !== undefined && typeof model !== 'string' )
+			) {
+				res.status( 400 ).json( { error: 'An agent ID is required' } );
+				return;
+			}
+			await setSessionSiteAgent( sessionsRoot, req.params.id, { agentId, model } );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.post(
+		'/sessions/:id/site-agent-model',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const { model } = req.body as { model?: unknown };
+			if ( typeof model !== 'string' || ! model ) {
+				res.status( 400 ).json( { error: 'model is required' } );
+				return;
+			}
+			await setSessionSiteAgentModel( sessionsRoot, req.params.id, model );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.post(
 		'/sessions/:id/provider',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const { provider: requested, model } = req.body as { provider?: string; model?: string };
+			const {
+				provider: requested,
+				model,
+				thinking,
+			} = req.body as {
+				provider?: string;
+				model?: string;
+				thinking?: string;
+			};
 			const provider = requested ? normalizeProviderId( requested, AI_PROVIDER_IDS ) : undefined;
 			if ( ! provider ) {
 				res.status( 400 ).json( { error: `Unknown AI provider: ${ requested }` } );
 				return;
 			}
-			if ( ! model || ! getProvider( provider ).ai?.models.some( ( { id } ) => id === model ) ) {
+			if ( ! model || ! servesAiModel( provider, model ) ) {
 				res.status( 400 ).json( { error: `Model ${ model } is not served by ${ provider }` } );
+				return;
+			}
+			const level = THINKING_SETTINGS.find( ( id ) => id === thinking );
+			if ( thinking !== undefined && ! level ) {
+				res.status( 400 ).json( { error: `Unknown thinking level: ${ thinking }` } );
 				return;
 			}
 			await appendStudioEntry( sessionsRoot, req.params.id, 'studio.session_context', {
 				provider: toStoredProviderId( provider ),
 				model,
+				thinking: level,
 			} );
 			res.sendStatus( 204 );
 		} )
 	);
 
 	api.post(
-		'/sessions/:id/environment',
+		'/sessions/:id/thinking',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const { environment } = req.body as { environment?: string };
-			if ( environment !== 'local' && environment !== 'live' ) {
-				res.status( 400 ).json( { error: `Unknown environment: ${ environment }` } );
+			const { model, thinking } = req.body as { model?: string; thinking?: string };
+			if ( ! model || ! findAiModel( model ) ) {
+				res.status( 400 ).json( { error: `Unknown AI model: ${ model }` } );
 				return;
 			}
-			await setSessionEnvironment( sessionsRoot, req.params.id, environment );
+			const level = THINKING_SETTINGS.find( ( id ) => id === thinking );
+			if ( ! level ) {
+				res.status( 400 ).json( { error: `Unknown thinking level: ${ thinking }` } );
+				return;
+			}
+			await appendStudioEntry( sessionsRoot, req.params.id, 'studio.session_context', {
+				model,
+				thinking: level,
+			} );
 			res.sendStatus( 204 );
 		} )
 	);
@@ -2369,7 +2844,9 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			let images: StudioChatImage[];
 			let files: StudioChatFileAttachment[];
 			let validatedVisualAnnotations: StudioVisualAnnotationSummary[] | undefined;
+			let reply: ReturnType< typeof validateReplyReference >;
 			try {
+				reply = validateReplyReference( req.body.reply );
 				images = validateStudioChatImages( req.body.images );
 				files = validateStudioChatFiles( req.body.files );
 				validatedVisualAnnotations = validateStudioVisualAnnotations( visualAnnotations, images );
@@ -2377,11 +2854,11 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 400 ).json( { error: ( error as Error ).message } );
 				return;
 			}
-			await reconcileSessionEnvironment( sessionsRoot, req.params.id );
 			const { runId } = runManager.startAgentRun( {
 				sessionId: req.params.id,
 				prompt: expandSkillCommandPrompt( prompt ),
 				turnId: typeof req.body.turnId === 'string' ? req.body.turnId : undefined,
+				reply,
 				displayMessage,
 				images,
 				files,
@@ -2397,26 +2874,10 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	// --- Skills ---------------------------------------------------------------
-	api.get(
-		'/skills',
-		asyncHandler( async ( _req: Request, res: Response ) => {
-			res.json( await getSkillsStatusForAllSites() );
-		} )
-	);
-
+	// --- A site's skills and instruction files ---------------------------------
 	// Bundled next to the CLI entry, as the desktop app finds them.
 	const bundledSkillsPath = path.join( path.dirname( cliBinary ), 'wp-files', 'skills' );
 
-	api.post(
-		'/skills/:id',
-		asyncHandler( async ( req: Request, res: Response ) => {
-			await installSkillToAllSites( bundledSkillsPath, req.params.id );
-			res.sendStatus( 204 );
-		} )
-	);
-
-	// --- A site's skills and instruction files ---------------------------------
 	const readAgentFileRequest = async ( req: Request, res: Response ) => {
 		const kind = req.params.kind;
 		const sitePath = await readSitePath( req.params.id );
@@ -2507,10 +2968,143 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	api.delete(
-		'/skills/:id',
+	// A site's own skills, made and changed in the app.
+	const readSkillDraft = ( req: Request, res: Response ): SkillDraft | null => {
+		const { name, description, instructions } = req.body ?? {};
+		if (
+			typeof name !== 'string' ||
+			typeof description !== 'string' ||
+			typeof instructions !== 'string'
+		) {
+			res.status( 400 ).json( { error: 'name, description and instructions required' } );
+			return null;
+		}
+		return { name, description, instructions };
+	};
+
+	api.post(
+		'/sites/:id/skills',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			await removeSkillFromAllSites( req.params.id );
+			const sitePath = await readSitePath( req.params.id );
+			if ( ! sitePath ) {
+				res.status( 404 ).json( { error: 'Not found' } );
+				return;
+			}
+			const draft = readSkillDraft( req, res );
+			if ( draft ) {
+				res.json( { id: await createSiteSkill( sitePath, draft, RESERVED_SKILL_NAMES ) } );
+			}
+		} )
+	);
+
+	api.get(
+		'/sites/:id/skills/:skillId',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const sitePath = await readSitePath( req.params.id );
+			if ( ! sitePath ) {
+				res.status( 404 ).json( { error: 'Not found' } );
+				return;
+			}
+			res.json( await getSiteSkillDetails( sitePath, req.params.skillId ) );
+		} )
+	);
+
+	api.put(
+		'/sites/:id/skills/:skillId',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const sitePath = await readSitePath( req.params.id );
+			if ( ! sitePath ) {
+				res.status( 404 ).json( { error: 'Not found' } );
+				return;
+			}
+			const draft = readSkillDraft( req, res );
+			if ( draft ) {
+				res.json( {
+					id: await updateSiteSkill( sitePath, req.params.skillId, draft, RESERVED_SKILL_NAMES ),
+				} );
+			}
+		} )
+	);
+
+	// --- The user's skills for all sites ---------------------------------------
+	api.get(
+		'/global-skills',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( await getGlobalSkills() );
+		} )
+	);
+
+	const readGlobalSkillSource = ( req: Request, res: Response ): GlobalSkillSource | null => {
+		const { source } = req.params;
+		if ( source !== 'studio' && source !== 'agents' ) {
+			res.status( 404 ).json( { error: 'Not found' } );
+			return null;
+		}
+		return source;
+	};
+
+	api.put(
+		'/global-skills/:source/:skillId',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const source = readGlobalSkillSource( req, res );
+			if ( ! source ) {
+				return;
+			}
+			if ( typeof req.body?.enabled !== 'boolean' ) {
+				res.status( 400 ).json( { error: 'enabled required' } );
+				return;
+			}
+			await setGlobalSkillEnabled( source, req.params.skillId, req.body.enabled );
+			res.sendStatus( 204 );
+		} )
+	);
+
+	api.post(
+		'/global-skills/:source/:skillId/open',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const source = readGlobalSkillSource( req, res );
+			if ( source ) {
+				await openPath( await getGlobalSkillDirectory( source, req.params.skillId ) );
+				res.sendStatus( 204 );
+			}
+		} )
+	);
+
+	// Studio's own are made and changed in the app; the other agents' skills in their folder.
+	api.post(
+		'/global-skills/studio',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const draft = readSkillDraft( req, res );
+			if ( draft ) {
+				res.json( { id: await createGlobalSkill( draft, RESERVED_SKILL_NAMES ) } );
+			}
+		} )
+	);
+
+	api.get(
+		'/global-skills/studio/:skillId',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( await getGlobalSkillDetails( req.params.skillId ) );
+		} )
+	);
+
+	api.put(
+		'/global-skills/studio/:skillId/content',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const draft = readSkillDraft( req, res );
+			if ( draft ) {
+				res.json( {
+					id: await updateGlobalSkill( req.params.skillId, draft, RESERVED_SKILL_NAMES ),
+				} );
+			}
+		} )
+	);
+
+	// Only Studio's own can be deleted: the other agents' skills are theirs too.
+	api.delete(
+		'/global-skills/studio/:skillId',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			await removeGlobalSkill( req.params.skillId );
 			res.sendStatus( 204 );
 		} )
 	);
@@ -2520,15 +3114,38 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		res.json( runManager.listActiveAgentRuns() );
 	} );
 
+	api.post(
+		'/runs/:runId/steer',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			if ( typeof req.body.id !== 'string' || typeof req.body.payload?.prompt !== 'string' ) {
+				res.status( 400 ).json( { error: 'A message and input ID are required.' } );
+				return;
+			}
+			try {
+				res.json(
+					await runManager.steerAgentRun( req.params.runId, req.body.id, req.body.payload )
+				);
+			} catch ( error ) {
+				res.status( 400 ).json( { error: ( error as Error ).message } );
+			}
+		} )
+	);
 	api.post( '/runs/:runId/interrupt', ( req: Request, res: Response ) => {
 		runManager.interruptAgentRun( req.params.runId );
 		res.sendStatus( 204 );
 	} );
 
 	api.post( '/runs/:runId/answer', ( req: Request, res: Response ) => {
-		const { answers } = req.body as { answers?: Record< string, string > };
-		runManager.answerAgentRun( req.params.runId, answers ?? {} );
-		res.sendStatus( 204 );
+		const { answers, questionRequestId } = req.body as {
+			answers?: Record< string, string >;
+			questionRequestId?: string;
+		};
+		try {
+			runManager.answerAgentRun( req.params.runId, answers ?? {}, questionRequestId );
+			res.sendStatus( 204 );
+		} catch ( error ) {
+			res.status( 409 ).json( { error: ( error as Error ).message } );
+		}
 	} );
 
 	app.use( '/api', api );
@@ -2537,7 +3154,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	// fallback so it isn't swallowed by it).
 	app.get( '/auth/callback', ( _req: Request, res: Response ) => {
 		res.setHeader( 'Content-Type', 'text/html; charset=utf-8' );
-		res.send( AUTH_CALLBACK_HTML );
+		res.send( getSignInCallbackPage( { returnTo: 'app' } ) );
 	} );
 
 	// --- Web UI ---------------------------------------------------------------
@@ -2566,7 +3183,8 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	} );
 
 	const server = await new Promise< ReturnType< typeof app.listen > >( ( resolve ) => {
-		const listening = app.listen( port, host, () => resolve( listening ) );
+		// Loopback only: the server is unauthenticated and must not be reachable from the network.
+		const listening = app.listen( port, '127.0.0.1', () => resolve( listening ) );
 	} );
 
 	const address = server.address();

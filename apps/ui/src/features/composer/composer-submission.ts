@@ -13,13 +13,17 @@ type StagedNote = Parameters< typeof annotationSubmission >[ 2 ][ number ];
 export function composerSubmission(
 	text: string,
 	attachments: ComposerAttachment[],
-	notes: StagedNote[]
+	notes: StagedNote[],
+	photo?: Parameters< typeof annotationSubmission >[ 3 ]
 ) {
 	return notes.length
-		? annotationSubmission( text, attachments, notes )
+		? annotationSubmission( text, attachments, notes, photo )
 		: {
 				prompt: text || __( 'Please review the attached files.' ),
-				options: toComposerSendAttachments( attachments ),
+				options: {
+					...toComposerSendAttachments( attachments ),
+					...( text ? {} : { displayMessage: '' } ),
+				},
 		  };
 }
 
@@ -39,6 +43,7 @@ export function toComposerDraftAttachments( {
 				mimeType: image.mimeType,
 				size: image.size,
 				dataBase64: image.dataBase64,
+				...( image.annotationCapture && { annotationCapture: true } ),
 			} )
 		),
 		...files.map(

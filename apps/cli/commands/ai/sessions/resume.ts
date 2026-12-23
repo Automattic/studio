@@ -1,3 +1,5 @@
+import { clientNamed } from '@studio/agent/core/clients';
+import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
 import fs from 'fs/promises';
 import { listAiSessions, loadAiSession } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
@@ -24,6 +26,7 @@ async function readInputPayload( path: string ): Promise< StudioAiSessionInputPa
 	return {
 		prompt: parsed.prompt,
 		turnId: parsed.turnId,
+		reply: validateReplyReference( parsed.reply ),
 		displayMessage: parsed.displayMessage,
 		images,
 		files: validateStudioChatFiles( parsed.files ),
@@ -38,6 +41,7 @@ export async function runCommand(
 		displayMessage?: string;
 		inputPayloadPath?: string;
 		json?: boolean;
+		client?: string;
 	} = {}
 ): Promise< void > {
 	let resolvedSessionIdOrPrefix = sessionIdOrPrefix?.trim();
@@ -81,11 +85,13 @@ export async function runCommand(
 		resumeSession: session,
 		initialMessage: inputPayload?.prompt ?? options.message,
 		initialTurnId: inputPayload?.turnId,
+		initialReply: inputPayload?.reply,
 		initialDisplayMessage: inputPayload?.displayMessage ?? options.displayMessage,
 		initialImages: inputPayload?.images,
 		initialFiles: inputPayload?.files,
 		initialVisualAnnotations: inputPayload?.visualAnnotations,
 		activeSite: resolvedSite,
+		client: clientNamed( options.client ),
 	} );
 }
 
@@ -120,6 +126,11 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					hidden: true,
 					description: __( 'Path to a JSON input payload for the session turn' ),
 				} )
+				.option( 'client', {
+					type: 'string',
+					hidden: true,
+					description: __( 'The app the user writes from, such as studio' ),
+				} )
 				.check( ( argv ) => {
 					if ( argv.json && ! argv.message && ! argv.inputPayload ) {
 						throw new Error( __( '--json requires a message argument' ) );
@@ -135,12 +146,14 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					displayMessage?: string;
 					inputPayload?: string;
 					json?: boolean;
+					client?: string;
 				};
 				await runCommand( typedArgv.id, {
 					message: typedArgv.message,
 					displayMessage: typedArgv.displayMessage,
 					inputPayloadPath: typedArgv.inputPayload,
 					json: typedArgv.json,
+					client: typedArgv.client,
 				} );
 			} catch ( error ) {
 				if ( error instanceof LoggerError ) {

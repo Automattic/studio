@@ -12,6 +12,8 @@ export interface SelectedBlueprint {
 	// What the site is created from, which `createSite` opens again.
 	source: BlueprintSource;
 	file: Pick< File, 'name' | 'size' >;
+	// A `wp-studio://add-site` link chose it.
+	fromLink?: boolean;
 }
 
 export function toSelectedBlueprint( entry: LibraryBlueprint ): SelectedBlueprint {
@@ -21,7 +23,11 @@ export function toSelectedBlueprint( entry: LibraryBlueprint ): SelectedBlueprin
 		excerpt: entry.excerpt,
 		image: entry.image,
 		blueprint: entry.blueprint,
-		source: entry.slug,
+		source: {
+			librarySlug: entry.slug,
+			blueprint: entry.blueprint,
+			bundleUrl: entry.bundleUrl,
+		},
 		file: { name: entry.title, size: 0 },
 	};
 }

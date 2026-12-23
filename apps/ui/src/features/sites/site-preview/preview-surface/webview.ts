@@ -13,7 +13,16 @@ export interface WebviewTag extends HTMLElement {
 	reload?(): void;
 	stop?(): void;
 	isLoading?(): boolean;
-	capturePage(): Promise< { isEmpty(): boolean; toDataURL(): string } >;
+	findInPage?(
+		text: string,
+		options?: { forward?: boolean; findNext?: boolean; matchCase?: boolean }
+	): number;
+	stopFindInPage?( action: 'clearSelection' | 'keepSelection' | 'activateSelection' ): void;
+	capturePage( rect?: { x: number; y: number; width: number; height: number } ): Promise< {
+		isEmpty(): boolean;
+		resize( options: { width: number } ): { toDataURL(): string };
+		toDataURL(): string;
+	} >;
 }
 
 export interface WebviewConsoleEvent extends Event {
@@ -35,8 +44,20 @@ export interface WebviewStartNavigationEvent extends Event {
 	isInPlace: boolean;
 }
 
+export interface WebviewFoundInPageEvent extends Event {
+	result: {
+		requestId: number;
+		activeMatchOrdinal: number;
+		matches: number;
+		finalUpdate: boolean;
+	};
+}
+
 // Chromium's ERR_ABORTED: a load replaced by another one, not a failure.
 export const ERR_ABORTED = -3;
+
+// The session the preview's webviews share, signed in to the sites they show.
+export const PREVIEW_PARTITION = 'persist:site-preview';
 
 // Best-effort UA sniff: webview is only meaningful inside Electron. Outside
 // (e.g. running apps/ui standalone in a regular browser) the tag is inert, so
@@ -48,8 +69,25 @@ export const isElectron = (): boolean => {
 
 export type PreviewColorScheme = 'system' | 'light' | 'dark';
 
+type PreviewAction =
+	| { guestId: number; action: 'open-link' | 'attach-image'; url: string }
+	| { guestId: number; action: 'annotate'; x: number; y: number };
+
 interface PreviewWindow extends Window {
+	ipcListener?: {
+		subscribe: {
+			(
+				channel: 'preview-action',
+				listener: ( event: unknown, request: PreviewAction ) => void
+			): () => void;
+			(
+				channel: 'preview-find',
+				listener: ( event: unknown, request: { guestId: number } ) => void
+			): () => void;
+		};
+	};
 	ipcApi?: {
+		setWebviewAnnotationEnabled?: ( id: number, enabled: boolean ) => Promise< void >;
 		openWebviewDevTools?: ( webContentsId: number ) => Promise< void >;
 		setWebviewColorScheme?: (
 			webContentsId: number,
@@ -67,6 +105,27 @@ interface PreviewWindow extends Window {
 
 export function getPreviewIpc() {
 	return ( window as PreviewWindow ).ipcApi;
+}
+
+export function subscribePreviewAction(
+	listener: ( event: unknown, request: PreviewAction ) => void
+) {
+	return ( window as PreviewWindow ).ipcListener?.subscribe( 'preview-action', listener );
+}
+
+export function subscribePreviewFind(
+	listener: ( event: unknown, request: { guestId: number } ) => void
+) {
+	return ( window as PreviewWindow ).ipcListener?.subscribe( 'preview-find', listener );
+}
+
+export function getActivePreviewWebview( root: ParentNode | null ): WebviewTag | null {
+	if ( ! root ) return null;
+	return (
+		[ ...root.querySelectorAll< WebviewTag >( 'webview' ) ].find(
+			( element ) => ! element.closest( '[inert]' )
+		) ?? null
+	);
 }
 
 export function getWebviewContentsId( webview: WebviewTag ): number {

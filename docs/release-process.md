@@ -13,14 +13,15 @@ Builds are signed, notarized (macOS), and uploaded to the Apps CDN automatically
 - Creates `release/<version>` branch from `trunk`
 - Extracts translatable strings and commits them to the release branch (a wpcom cron imports them to GlotPress via a backmerge PR)
 - Generates draft release notes from merged PRs and commits them to the release branch
-- Copies `trunk`'s branch protection onto the release branch — same required CI checks and reviews, and no deletions or force-pushes — so the branch survives until the release ships. `wpmobilebot` keeps pushing to it directly (`trunk`'s protection does not enforce admins), while everyone else goes through PRs.
 - Creates a backmerge PR from the release branch into `trunk`
+
+Then the release author has an agent translate the strings GlotPress is missing (`scripts/ai-translations/SKILL.md`), and merges its PR into the release branch before the first beta. See [Localization](localization.md#ai-translations-for-missing-strings-release-author).
 
 ### 2. Beta Releases
 
 **ReleasesV2 milestone**: Beta Release | **Fastlane lane**: `new_beta_release`
 
-- Downloads latest translations from GlotPress and commits them to the release branch
+- Downloads latest translations from GlotPress, merges in the AI translations of the strings GlotPress still misses, and commits them to the release branch
 - Increments the beta number (e.g. beta1 → beta2)
 - Triggers a build (the build tags the new version and uploads to CDN)
 - Creates a backmerge PR from the release branch into `trunk`
@@ -37,7 +38,7 @@ Builds are signed, notarized (macOS), and uploaded to the Apps CDN automatically
 
 **ReleasesV2 milestone**: Release | **Fastlane lane**: `finalize_release`
 
-- Downloads latest translations from GlotPress (to capture any added during the beta period)
+- Downloads latest translations from GlotPress (to capture any added during the beta period) and merges in the AI translations of the strings GlotPress still misses
 - Removes beta suffix (sets version to `<version>`)
 - Triggers the final release build, which uploads to the Apps CDN, creates a **draft** GitHub release with notes and download links, and notifies Slack
 
@@ -45,14 +46,15 @@ Builds are signed, notarized (macOS), and uploaded to the Apps CDN automatically
 
 **Fastlane lane**: `publish_release`
 
-- Publishes the draft GitHub release (which creates the corresponding GitHub tag too). That triggers `publish-plugins.yml`, which builds the plugins with the Studio CLI inside (`npm run cli:bundle:plugin`) and publishes them to [Automattic/studio-plugins](https://github.com/Automattic/studio-plugins), the marketplace agent apps install the Studio plugins from, as that repository's single commit. It also attaches `wp-studio-openai-<version>.zip`, the package for OpenAI's plugin directory, to the release. The same event triggers `deploy-static.yml`, which publishes Studio on the web to Spacefast (`app.wordpress.studio`) and checks the live site
+- Publishes the draft GitHub release (which creates the corresponding GitHub tag too). That triggers `publish-plugins.yml`, which builds the plugins with the Studio CLI inside (`npm run cli:bundle:plugin`) and publishes them to [Automattic/studio-plugins](https://github.com/Automattic/studio-plugins), the marketplace agent apps install the Studio plugins from, as that repository's single commit. It also attaches `wp-studio-openai-<version>.zip`, the package for OpenAI's plugin directory, to the release, publishes the plugins for Anthropic's directory and Antigravity's marketplace to that repository's `claude-directory` and `antigravity` branches, and adds a commit to [Automattic/cursor-studio-plugin](https://github.com/Automattic/cursor-studio-plugin), the plugin for Cursor's marketplace.
 - Creates a backmerge PR from `release/<version>` into `trunk`
-- Removes the branch protection from `release/<version>` and deletes the branch
+- Deletes `release/<version>`
 
 ### 6. Post-Release (manual)
 
 - Publish Windows build to the Microsoft Store
 - Submit the plugin to OpenAI's plugin directory, which has no API for it. Someone with the Apps Management Write permission in Automattic's OpenAI organization opens WordPress Studio in the [plugins dashboard](https://platform.openai.com/plugins), selects **Upload plugin to make changes**, uploads `wp-studio-openai-<version>.zip` from the GitHub release, completes the attestations and submits it for review. Once OpenAI approves it, select **Publish plugin**. A plugin has one review at a time: if the previous version is still in review, cancel it and submit the new one
+- Ask Cursor to index the new version of [the plugin in its marketplace](https://cursor.com/marketplace/wordpress/wp-studio): post the request in the `#ext-spacexsi` Slack channel, or email `marketplace-publishing@cursor.com`. Don't submit the plugin again, which creates a second listing. A listing doesn't follow its repository: Cursor reviews every update, and its [publisher terms](https://cursor.com/marketplace-publisher-terms) have the publisher request a re-index after each change. Until Cursor has done so, the listing installs the previous version, which keeps working, as it downloads the Studio CLI of its own release. Check that [Automattic/cursor-studio-plugin](https://github.com/Automattic/cursor-studio-plugin) has a commit for the release first
 - Update Slack channel bookmark
 - Notify team for changelog update
 - Notify next Release Wrangler
@@ -81,7 +83,7 @@ To publish `wp-studio` to npm **without** running a full app release (e.g. a CLI
 2. **Review and merge** the PR like any other change.
 3. **Publish** — `publish_npm_package [version:"1.X.Y"]`
     - When `version:` is omitted, defaults to `trunk`'s current `package.json` version — i.e. whatever the prepare PR set it to.
-    - Locates the commit on `trunk` where both `apps/studio/package.json` and `apps/cli/package.json` declare `<version>`. Tagging that specific commit (not `trunk` HEAD) means unrelated PRs landing on `trunk` between the prep merge and the publish run are **not** included in the published artifact. The search walks history newest-to-oldest, so a later commit that bumped *past* `<version>` (deleting its line) is correctly skipped in favor of the introduction commit. A half-applied prep PR (only one workspace bumped) leaves no commit where both match, so the lane errors out before tagging.
+    - Locates the commit on `trunk` where both `apps/studio/package.json` and `apps/cli/package.json` declare `<version>`. Tagging that specific commit (not `trunk` HEAD) means unrelated PRs landing on `trunk` between the prep merge and the publish run are **not** included in the published artifact. The search walks history newest-to-oldest, so a later commit that bumped _past_ `<version>` (deleting its line) is correctly skipped in favor of the introduction commit. A half-applied prep PR (only one workspace bumped) leaves no commit where both match, so the lane errors out before tagging.
     - Tags the bump commit as `v<version>` and pushes the tag. Idempotent: if the tag already exists at the expected commit, the lane reuses it — so re-running after a failed workflow dispatch picks up where it left off rather than failing on a duplicate-tag error. If the tag exists at a different commit, the lane errors out for manual investigation.
     - Dispatches `publish-npm-package.yml` (publishes to npm with provenance via OIDC trusted publishing)
     - For `X.Y.Z-betaN` the package is published with `--tag next`; otherwise as `latest`

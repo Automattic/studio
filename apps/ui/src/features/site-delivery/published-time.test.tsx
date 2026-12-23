@@ -1,31 +1,37 @@
 import { screen } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { renderWithProviders } from '@/test/render';
 import { PublishedTime } from './published-time';
 
-it.each( [
-	{ minutes: 0, label: 'Published just now' },
-	{ minutes: 5, label: 'Published 5 minutes ago' },
-	{ minutes: 120, label: 'Published 2 hours ago' },
-] )( 'shows $label for recent publishes', async ( { minutes, label } ) => {
-	renderWithProviders(
-		<PublishedTime timestamp={ new Date( Date.now() - minutes * 60_000 ).toISOString() } />
-	);
-	expect( await screen.findByText( label ) ).toBeVisible();
+beforeEach( () => {
+	vi.spyOn( Date, 'now' ).mockReturnValue( new Date( 2026, 10, 19, 12 ).getTime() );
 } );
 
-it( 'shows a date for publishes at least a day old', async () => {
-	const date = new Date( Date.now() - 3 * 24 * 60 * 60_000 );
+afterEach( () => vi.restoreAllMocks() );
+
+it.each( [
+	{ date: new Date( 2026, 10, 19, 12 ), label: 'Last updated just now' },
+	{ date: new Date( 2026, 10, 19, 11, 55 ), label: 'Last updated 5 minutes ago' },
+	{ date: new Date( 2026, 10, 19, 10 ), label: 'Last updated 2 hours ago' },
+	{ date: new Date( 2026, 10, 18, 23, 59 ), label: 'Last updated on Nov 18' },
+	{ date: new Date( 2025, 10, 18, 12 ), label: 'Last updated on Nov 18, 2025' },
+] )( 'shows "$label"', async ( { date, label } ) => {
 	renderWithProviders( <PublishedTime timestamp={ date.toISOString() } /> );
-	expect(
-		await screen.findByText(
-			`Published ${ date.toLocaleDateString( 'en', {
-				month: 'short',
-				day: 'numeric',
-				...( date.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {} ),
-			} ) }`
-		)
-	).toHaveAttribute( 'datetime', date.toISOString() );
+	const note = await screen.findByText( label );
+	expect( note ).toHaveAttribute( 'datetime', date.toISOString() );
+} );
+
+it( 'shows the exact publish time on keyboard focus', async () => {
+	const user = userEvent.setup();
+	renderWithProviders(
+		<PublishedTime timestamp={ new Date( 2026, 10, 19, 10, 5 ).toISOString() } />
+	);
+	const note = await screen.findByText( 'Last updated 1 hour ago' );
+	expect( note ).toHaveAccessibleDescription( 'Thursday, November 19, 2026 at 10:05 AM' );
+	await user.tab();
+	expect( note ).toHaveFocus();
+	expect( await screen.findByText( 'Thursday, November 19, 2026 at 10:05 AM' ) ).toBeVisible();
 } );
 
 it( 'does not display an invalid publish time', async () => {
@@ -35,5 +41,5 @@ it( 'does not display an invalid publish time', async () => {
 		</div>
 	);
 	await screen.findByLabelText( 'Published time' );
-	expect( screen.queryByText( /Published/ ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'time' ) ).not.toBeInTheDocument();
 } );

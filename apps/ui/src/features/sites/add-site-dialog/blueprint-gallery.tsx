@@ -1,10 +1,4 @@
 import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
-import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useRef } from 'react';
-import { useConnector } from '@/data/core';
-import { useBlueprints } from '@/data/queries/use-blueprints';
-import { useOffline } from '@/lib/hooks';
-import { PlusIcon } from '@/lib/icons';
 import {
 	Button,
 	Empty,
@@ -14,28 +8,18 @@ import {
 	PreviewFrame,
 	PreviewImage,
 	Spinner,
-} from '@/lib/ui';
-import { getBlueprintUseCases } from './blueprint-catalog';
+} from '@studio/ds';
+import { useOffline } from '@studio/ds/hooks';
+import { PlusIcon } from '@studio/ds/icons';
+import { __, sprintf } from '@wordpress/i18n';
+import { useEffect, useRef } from 'react';
+import { clearToast, toast } from '@/data/app-messages';
+import { useConnector } from '@/data/core';
+import { useBlueprints } from '@/data/queries/use-blueprints';
+import { compareBlueprintOrder } from './blueprint-catalog';
 import styles from './blueprint-gallery.module.css';
-import { getBlueprintThumbnail } from './blueprint-screenshots';
 import dialogStyles from './style.module.css';
-import type { BlueprintUseCase } from './blueprint-catalog';
 import type { LibraryBlueprint } from '@studio/blueprints';
-
-export function getUseCases(): { value: BlueprintUseCase; label: string }[] {
-	return [
-		{ value: 'business', label: __( 'Business' ) },
-		{ value: 'blog', label: __( 'Blog' ) },
-		{ value: 'portfolio', label: __( 'Portfolio' ) },
-		{ value: 'store', label: __( 'Store' ) },
-		{ value: 'events', label: __( 'Events' ) },
-		{ value: 'development', label: __( 'Development' ) },
-	];
-}
-
-export function getUseCaseLabel( useCase: BlueprintUseCase ) {
-	return getUseCases().find( ( item ) => item.value === useCase )?.label ?? useCase;
-}
 
 export function BlueprintGallery( {
 	useCase,
@@ -44,7 +28,7 @@ export function BlueprintGallery( {
 	onBlank,
 	onView,
 }: {
-	useCase?: BlueprintUseCase;
+	useCase?: string;
 	// The Blueprint to focus, when coming back from its details.
 	focusSlug?: string;
 	onClearFilters: () => void;
@@ -54,10 +38,32 @@ export function BlueprintGallery( {
 	const connector = useConnector();
 	const isOffline = useOffline();
 	const root = useRef< HTMLDivElement >( null );
-	const { data: blueprints, isLoading, isError, isSuccess } = useBlueprints();
+	const { data: blueprints, isLoading, isFetched, isSuccess, refetch } = useBlueprints();
 	const items = ( blueprints ?? [] )
-		.filter( ( blueprint ) => ! useCase || getBlueprintUseCases( blueprint ).includes( useCase ) )
-		.sort( ( a, b ) => Number( b.slug === 'substrata' ) - Number( a.slug === 'substrata' ) );
+		.filter(
+			( blueprint ) =>
+				! useCase || blueprint.categories?.some( ( category ) => category.slug === useCase )
+		)
+		.sort( compareBlueprintOrder );
+
+	const unavailable = ! blueprints?.length && ( isOffline || ( isFetched && ! isSuccess ) );
+	useEffect( () => {
+		if ( ! unavailable ) return;
+		const id = toast.error( __( 'Couldn’t load Blueprints' ), {
+			id: 'blueprints-load-error',
+			description: isOffline ? __( 'Reconnect to the internet to load Blueprints.' ) : undefined,
+			action: isOffline
+				? undefined
+				: {
+						label: __( 'Try again' ),
+						dismissOnSuccess: false,
+						onClick: async () => {
+							await refetch();
+						},
+				  },
+		} );
+		return () => clearToast( id );
+	}, [ unavailable, isOffline, refetch ] );
 
 	useEffect( () => {
 		root.current
@@ -67,7 +73,7 @@ export function BlueprintGallery( {
 			?.focus( { preventScroll: ! focusSlug } );
 	}, [ focusSlug, isLoading ] );
 
-	if ( isLoading ) {
+	if ( isLoading && ! isFetched ) {
 		return (
 			<div className={ dialogStyles.loading }>
 				<Spinner aria-label={ __( 'Loading sites…' ) } />
@@ -77,17 +83,13 @@ export function BlueprintGallery( {
 
 	return (
 		<div ref={ root } className={ styles.root }>
-			{ ! blueprints?.length && ( isError || isOffline ) ? (
-				<p className={ styles.notice }>
-					{ __( 'Sites could not be loaded. Check your internet connection and try again.' ) }
-				</p>
-			) : null }
 			<div className={ styles.grid }>
 				{ ! useCase ? (
 					<button
 						type="button"
 						className={ styles.card }
 						data-start-blank
+						data-tour="create"
 						aria-label={ __( 'Start with Blank site' ) }
 						onClick={ () => {
 							void connector
@@ -106,12 +108,13 @@ export function BlueprintGallery( {
 						<span className={ styles.cardTitle }>{ __( 'Blank site' ) }</span>
 					</button>
 				) : null }
-				{ items.map( ( blueprint ) => (
+				{ items.map( ( blueprint, index ) => (
 					<button
 						key={ blueprint.slug }
 						type="button"
 						className={ styles.card }
 						data-blueprint-slug={ blueprint.slug }
+						data-tour={ index === 0 ? 'create-design' : undefined }
 						aria-label={ sprintf(
 							// translators: %s is a Blueprint name.
 							__( 'View %s' ),
@@ -130,7 +133,7 @@ export function BlueprintGallery( {
 						<span className={ styles.thumbnail }>
 							<PreviewFrame className={ styles.thumbnailFrame }>
 								<PreviewImage
-									src={ getBlueprintThumbnail( blueprint ) }
+									src={ blueprint.image }
 									alt={ sprintf(
 										// translators: %s is a Blueprint name.
 										__( '%s preview' ),
@@ -153,9 +156,7 @@ export function BlueprintGallery( {
 						<EmptyDescription>{ __( 'No matching sites.' ) }</EmptyDescription>
 					</EmptyHeader>
 					<EmptyContent>
-						<Button variant="outline" onClick={ onClearFilters }>
-							{ __( 'Clear filters' ) }
-						</Button>
+						<Button onClick={ onClearFilters }>{ __( 'Clear filters' ) }</Button>
 					</EmptyContent>
 				</Empty>
 			) : null }

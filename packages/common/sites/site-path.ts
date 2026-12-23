@@ -1,30 +1,24 @@
-import { z } from 'zod';
-import { readCliConfigFileRaw } from '../lib/cli-config-file';
+import { readConfig } from '../lib/config/store';
 
-// Resolves sites straight from `cli.json` — use instead of `listSites` when a
-// caller only needs a site's id, name or path, to avoid a CLI fork.
+// Resolves sites straight from the config file: use instead of `listSites` when a
+// caller only needs a site's id, name, path or port, to avoid a CLI fork.
 
-const sitePathsSchema = z.object( {
-	sites: z
-		.array(
-			z.object( { id: z.string(), name: z.string().catch( '' ), path: z.string() } ).passthrough()
-		)
-		.optional()
-		.default( [] ),
-} );
+type SiteEntry = { id: string; name: string; path: string; port: number };
 
-export async function readSites(): Promise< Array< { id: string; name: string; path: string } > > {
+async function readSites(): Promise< SiteEntry[] > {
 	try {
-		const config = sitePathsSchema.safeParse( await readCliConfigFileRaw() );
-		return config.success ? config.data.sites : [];
+		return ( await readConfig() ).sites.map( ( { id, name, path, port } ) => ( {
+			id,
+			name,
+			path,
+			port,
+		} ) );
 	} catch {
 		return [];
 	}
 }
 
-export async function readSite(
-	siteId: string
-): Promise< { id: string; name: string; path: string } | null > {
+export async function readSite( siteId: string ): Promise< SiteEntry | null > {
 	return ( await readSites() ).find( ( site ) => site.id === siteId ) ?? null;
 }
 

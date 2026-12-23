@@ -12,8 +12,7 @@
  * test-fixtures/backups/readme.md for their provenance and structure.
  *
  * Requires the CLI to be built first (`npm run cli:build`); the suite skips
- * itself otherwise. Tagged `e2e` so it runs in the slower (release/manual)
- * suite rather than on every PR — run with `npm test -- --tagsFilter='e2e'`.
+ * itself otherwise. Tagged `e2e`, which the CLI E2E Tests job runs (see docs/testing.md).
  */
 import fs from 'fs';
 import path from 'path';
@@ -21,7 +20,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
 	cleanupCliEnv,
 	cliE2ePrerequisitesMet,
-	readCliConfig,
+	readConfigFile,
 	runCli,
 	setupCliEnv,
 	waitForSiteResponse,
@@ -48,8 +47,7 @@ const BACKUP_FIXTURES = [
 ] as const;
 
 /**
- * `--no-start` defers the slow WordPress install — `studio import` works
- * against the stopped site.
+ * `--no-start` leaves the site stopped — `studio import` works against it.
  */
 async function createStoppedSite( env: CliEnv, name: string, dirName: string ): Promise< string > {
 	const sitePath = path.join( env.sitesDir, dirName );
@@ -100,10 +98,11 @@ async function wpLines( env: CliEnv, sitePath: string, ...args: string[] ): Prom
 
 /**
  * The backup's database is the one WordPress reads (its blog name, active
- * theme, posts and pages), with its URLs rewritten to this site's.
+ * theme, posts and pages), with its URLs rewritten to this site's and its
+ * schema upgraded to the bundled WordPress.
  */
 async function assertImportedContent( env: CliEnv, sitePath: string ): Promise< void > {
-	const site = readCliConfig( env ).sites.find( ( entry ) => entry.path === sitePath );
+	const site = readConfigFile( env ).sites.find( ( entry ) => entry.path === sitePath );
 	const siteUrl = `http://localhost:${ String( site?.port ) }`;
 	for ( const option of [ 'siteurl', 'home' ] ) {
 		expect( ( await wpLines( env, sitePath, 'option', 'get', option ) ).at( -1 ) ).toBe( siteUrl );
@@ -120,6 +119,13 @@ async function assertImportedContent( env: CliEnv, sitePath: string ): Promise< 
 	expect(
 		await wpLines( env, sitePath, 'post', 'list', '--post_type=page', '--field=post_title' )
 	).toEqual( expect.arrayContaining( [ 'Services', 'Contact' ] ) );
+	const coreDbVersion = ( await wpLines( env, sitePath, 'core', 'version', '--extra' ) )
+		.find( ( line ) => line.startsWith( 'Database revision:' ) )
+		?.split( ':' )[ 1 ]
+		.trim();
+	expect( ( await wpLines( env, sitePath, 'option', 'get', 'db_version' ) ).at( -1 ) ).toBe(
+		coreDbVersion
+	);
 }
 
 /** The backup's wp-content and database landed on disk. */
@@ -140,7 +146,7 @@ async function assertServesImportedSite( env: CliEnv, sitePath: string ): Promis
 	);
 	expect( start.code, start.stderr ).toBe( 0 );
 
-	const site = readCliConfig( env ).sites.find( ( entry ) => entry.path === sitePath );
+	const site = readConfigFile( env ).sites.find( ( entry ) => entry.path === sitePath );
 	const response = await waitForSiteResponse( `http://localhost:${ String( site?.port ) }/`, {
 		expectedStatus: 200,
 		timeoutMs: 60_000,
@@ -198,6 +204,121 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio import', () => {
 	}
 
 	it(
+		'rewrites home links and WordPress subdirectory assets when importing a database',
+		{ tags: [ 'e2e' ], timeout: 240_000 },
+		async () => {
+			if ( ! env ) {
+				throw new Error( 'CLI e2e env was not initialised' );
+			}
+
+			const source = await createStoppedSite( env, 'Subdirectory Source', 'subdirectory-source' );
+			const target = await createStoppedSite( env, 'Subdirectory Import', 'subdirectory-target' );
+			const backup = path.join( env.root, 'subdirectory.sql' );
+			const home = 'https://origin.test';
+			const external = '<a href="https://origin.test.example/about/">External</a>';
+			const escape = ( value: string ) => value.replace( /\//g, '\\/' );
+			const links = ( base: string, core: string ) =>
+				[
+					`<a href="${ base }/about/">About</a>`,
+					`<a href="${ base }/welcome/">Welcome</a>`,
+					`<img src="${ core }/wp-content/picture.png" alt="">`,
+					// Escaped and encoded URLs, as stored in block JSON and query strings.
+					`{"url":"${ escape( core ) }/wp-content/block.png"}`,
+					`<a href="/go?to=${ encodeURIComponent( core ) }%2Fwp-content%2Fa.png">Encoded</a>`,
+					// Bare URLs next to punctuation.
+					`url(${ base }) "${ base }" ${ base },`,
+					external,
+				].join( ' ' );
+			await wpLines(
+				env,
+				source,
+				'post',
+				'create',
+				'--post_title=Subdirectory URL Fixture',
+				'--post_status=publish',
+				`--post_content=${ links( home, `${ home }/w` ) }`
+			);
+			await wpLines( env, source, 'option', 'update', 'home', home );
+			await wpLines( env, source, 'option', 'update', 'siteurl', `http://origin.test/w` );
+
+			const exported = await runCli( [ 'export', backup, '--mode', 'db', '--path', source ], env );
+			expect( exported.code, exported.stderr ).toBe( 0 );
+			const imported = await runCli( [ 'import', backup, '--path', target ], env );
+			expect( imported.code, imported.stderr ).toBe( 0 );
+
+			const site = readConfigFile( env ).sites.find( ( entry ) => entry.path === target );
+			expect( site ).toBeDefined();
+			const local = `http://localhost:${ String( site?.port ) }`;
+			const rows = await wpLines(
+				env,
+				target,
+				'post',
+				'list',
+				'--name=subdirectory-url-fixture',
+				'--fields=post_content',
+				'--format=json'
+			);
+			expect( JSON.parse( rows.at( -1 ) ?? '[]' ) ).toEqual( [
+				{ post_content: links( local, local ) },
+			] );
+			for ( const option of [ 'siteurl', 'home' ] ) {
+				expect( ( await wpLines( env, target, 'option', 'get', option ) ).at( -1 ) ).toBe( local );
+			}
+		}
+	);
+
+	it(
+		'rewrites both addresses when home and siteurl differ only by protocol and www',
+		{ tags: [ 'e2e' ], timeout: 240_000 },
+		async () => {
+			if ( ! env ) {
+				throw new Error( 'CLI e2e env was not initialised' );
+			}
+
+			const source = await createStoppedSite( env, 'Www Source', 'www-source' );
+			const target = await createStoppedSite( env, 'Www Import', 'www-target' );
+			const backup = path.join( env.root, 'www.sql' );
+			const links = ( first: string, second: string ) =>
+				`<a href="${ first }/about/">About</a> <a href="${ second }/contact/">Contact</a>`;
+			await wpLines(
+				env,
+				source,
+				'post',
+				'create',
+				'--post_title=Www URL Fixture',
+				'--post_status=publish',
+				`--post_content=${ links( 'https://origin.test', 'http://www.origin.test' ) }`
+			);
+			await wpLines( env, source, 'option', 'update', 'home', 'https://www.origin.test' );
+			await wpLines( env, source, 'option', 'update', 'siteurl', 'http://origin.test' );
+
+			const exported = await runCli( [ 'export', backup, '--mode', 'db', '--path', source ], env );
+			expect( exported.code, exported.stderr ).toBe( 0 );
+			const imported = await runCli( [ 'import', backup, '--path', target ], env );
+			expect( imported.code, imported.stderr ).toBe( 0 );
+
+			const site = readConfigFile( env ).sites.find( ( entry ) => entry.path === target );
+			expect( site ).toBeDefined();
+			const local = `http://localhost:${ String( site?.port ) }`;
+			const rows = await wpLines(
+				env,
+				target,
+				'post',
+				'list',
+				'--name=www-url-fixture',
+				'--fields=post_content',
+				'--format=json'
+			);
+			expect( JSON.parse( rows.at( -1 ) ?? '[]' ) ).toEqual( [
+				{ post_content: links( local, local ) },
+			] );
+			for ( const option of [ 'siteurl', 'home' ] ) {
+				expect( ( await wpLines( env, target, 'option', 'get', option ) ).at( -1 ) ).toBe( local );
+			}
+		}
+	);
+
+	it(
 		'imports a backup over a Playground site with a randomized database path',
 		{ tags: [ 'e2e' ], timeout: 300_000 },
 		async () => {
@@ -224,6 +345,62 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio import', () => {
 			).toBe( false );
 			assertImportedSiteOnDisk( sitePath );
 			await assertImportedContent( env, sitePath );
+		}
+	);
+
+	it(
+		'saves a "Before import" checkpoint of the site first, and stops when it can’t save one',
+		{ tags: [ 'e2e' ], timeout: 300_000 },
+		async () => {
+			if ( ! env ) {
+				throw new Error( 'CLI e2e env was not initialised' );
+			}
+			const cliEnv = env;
+			const sitePath = await createStoppedSite(
+				cliEnv,
+				'Checkpoint Import E2E Site',
+				'import-checkpoint'
+			);
+			const backup = path.join( FIXTURES_DIR, 'local-backup.zip' );
+			const marker = path.join( sitePath, 'wp-content', 'marker.txt' );
+			const importedTheme = path.join( sitePath, 'wp-content', 'themes', 'mypet-theme' );
+			fs.writeFileSync( marker, 'the user’s own file' );
+			const checkpoints = async () => {
+				const result = await runCli(
+					[ 'checkpoint', 'list', '--path', sitePath, '--format', 'json' ],
+					cliEnv
+				);
+				expect( result.code, result.stderr ).toBe( 0 );
+				return JSON.parse( result.stdout ) as Array< { id: string; origin: { kind: string } } >;
+			};
+
+			// A store that can't be written stops the import before it changes the site.
+			const siteId = String(
+				readConfigFile( cliEnv ).sites.find( ( entry ) => entry.path === sitePath )?.id
+			);
+			const store = path.join( cliEnv.configDir, 'checkpoints', siteId );
+			fs.mkdirSync( path.dirname( store ), { recursive: true } );
+			fs.writeFileSync( store, '' );
+			const refused = await runCli( [ 'import', backup, '--path', sitePath ], cliEnv );
+			expect( refused.code ).not.toBe( 0 );
+			expect( refused.stderr ).toContain( 'Couldn’t save a checkpoint of the site' );
+			expect( fs.existsSync( importedTheme ) ).toBe( false );
+			fs.rmSync( store );
+
+			const imported = await runCli( [ 'import', backup, '--path', sitePath ], cliEnv );
+			expect( imported.code, imported.stderr ).toBe( 0 );
+			const [ beforeImport ] = await checkpoints();
+			expect( beforeImport.origin ).toEqual( { kind: 'import' } );
+			const restored = await runCli(
+				[ 'checkpoint', 'restore', beforeImport.id, '--path', sitePath ],
+				cliEnv
+			);
+			expect( restored.code, restored.stderr ).toBe( 0 );
+			expect( fs.readFileSync( marker, 'utf8' ) ).toBe( 'the user’s own file' );
+			expect( fs.existsSync( importedTheme ) ).toBe( false );
+			expect(
+				( await wpLines( cliEnv, sitePath, 'option', 'get', 'blogname' ) ).at( -1 )
+			).not.toBe( FIXTURE_BLOGNAME );
 		}
 	);
 

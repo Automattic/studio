@@ -1,39 +1,34 @@
-import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { SNAPSHOT_EVENTS } from '@studio/common/lib/cli-events';
 import { normalizeHostname } from '@studio/common/lib/normalize-hostname';
-import { getSnapshotLink, isSnapshotExpired, isWpcomPreview } from '@studio/common/lib/snapshots';
+import { getSiteTracksProps } from '@studio/common/lib/site-tracks';
+import {
+	getPreviewBlogId,
+	getSnapshotLink,
+	isSnapshotExpired,
+	isWpcomPreview,
+} from '@studio/common/lib/snapshots';
 import { PreviewCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { Snapshot } from '@studio/common/types/snapshot';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { cleanup, archiveSiteContent } from 'cli/lib/archive';
+import { cleanup } from 'cli/lib/archive';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { countSitePreviews } from 'cli/lib/cli-config/snapshots';
 import { emitCliEvent } from 'cli/lib/daemon-client';
-import {
-	deleteSnapshotSite,
-	getLivePreviewSite,
-	updatePreviewSite,
-	uploadPreviewArchive,
-} from 'cli/lib/preview-sites';
-import { withSiteOperation } from 'cli/lib/site-operations';
-import { getSiteTracksProps } from 'cli/lib/site-tracks';
-import { getSiteVersion } from 'cli/lib/site-versions';
 import {
 	deleteSnapshotFromConfig,
 	getSnapshotsFromConfig,
 	saveSnapshotToConfig,
 	updateSnapshotInConfig,
 } from 'cli/lib/snapshots';
-import { reportSyncActivity } from 'cli/lib/sync-activity';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { exitOnCancel, onCancel, reportSyncActivity } from 'cli/lib/sync-activity';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { classifyPreviewFailure } from 'cli/lib/utils';
-import { validateSiteSize } from 'cli/lib/validation';
 import { requireAuthToken } from 'cli/lib/wpcom-auth';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
-import { createWpcomPreviewSite } from './create';
+import { buildWpcomPreview, reportLaunchUrl } from './create';
 
 async function getSnapshotToUpdate(
 	snapshots: Snapshot[],
@@ -67,30 +62,30 @@ export async function runCommand(
 	host: string,
 	overwrite: boolean,
 	logger: Logger< LoggerAction > = new Logger< LoggerAction >(),
-	liveSiteSelection?: string
+	liveSiteSelection?: string,
+	signal?: AbortSignal
 ): Promise< Snapshot > {
 	const archivePath = path.join(
 		os.tmpdir(),
 		`${ path.basename( siteFolder ) }-${ Date.now() }.zip`
 	);
+	const forgetArchive = onCancel( () => cleanup( archivePath ) );
 	const startedAt = Date.now();
 	let siteId: string | undefined;
 	let preview: Snapshot | undefined;
 	let step: LoggerAction | undefined;
 	let archiveBytes: number | undefined;
+	let blogId: number | undefined;
 
 	try {
 		const token = await requireAuthToken();
 		const snapshots = await getSnapshotsFromConfig( token.id );
 		const snapshotToUpdate = await getSnapshotToUpdate( snapshots, host, siteFolder, overwrite );
 		preview = snapshotToUpdate;
+		blogId = getPreviewBlogId( snapshotToUpdate );
 		const site = await getSiteByFolder( siteFolder );
 		siteId = site.id;
-		const liveSite = await getLivePreviewSite(
-			site.id,
-			liveSiteSelection,
-			isWpcomPreview( snapshotToUpdate ) ? snapshotToUpdate : undefined
-		);
+
 		const reportStep = ( action: LoggerAction, message: string, progress: number ) => {
 			step = action;
 			logger.reportStart( action, message );
@@ -99,52 +94,53 @@ export async function runCommand(
 				direction: 'preview',
 				message,
 				progress,
-				hostname: snapshotToUpdate.url,
+				// Moving a legacy preview creates a new site that must be saved.
+				action:
+					action === LoggerAction.READY && ! isWpcomPreview( snapshotToUpdate )
+						? 'creating'
+						: action,
+				hostname: host,
 			} );
 		};
+		signal?.throwIfAborted();
 		reportStep( LoggerAction.VALIDATE, __( 'Validating…' ), 0 );
 
 		if ( isSnapshotExpired( snapshotToUpdate ) ) {
 			throw new LoggerError( __( 'Cannot update an expired preview site.' ), undefined, 'expired' );
 		}
+		// A preview made on Jurassic Ninja moves to WordPress.com when it's updated, and the old one
+		// is left to expire.
+		const moving = ! isWpcomPreview( snapshotToUpdate );
+		const name = snapshotToUpdate.name ?? site.name;
+		const {
+			preview: built,
+			versionId,
+			warning,
+		} = await buildWpcomPreview( {
+			siteId: site.id,
+			existingPreview: isWpcomPreview( snapshotToUpdate ) ? snapshotToUpdate : undefined,
+			liveSiteSelection,
+			siteFolder,
+			archivePath,
+			target: moving ? { name } : { siteId: snapshotToUpdate.atomicSiteId },
+			accessToken: token.accessToken,
+			logger,
+			reportStep,
+			onArchiveBytes: ( bytes ) => ( archiveBytes = bytes ),
+			signal,
+		} );
+		// A preview that moved to WordPress.com is a new site there.
+		signal?.throwIfAborted();
+		blogId = Number( built.id );
+		reportStep( LoggerAction.APPDATA, __( 'Saving preview site to Studio…' ), 95 );
 		let snapshot: Snapshot;
-
-		// A preview made on Jurassic Ninja moves to WordPress.com when it's updated.
-		if ( ! isWpcomPreview( snapshotToUpdate ) ) {
-			const created = await createWpcomPreviewSite( {
-				siteId: site.id,
-				liveSiteSelection,
-				siteFolder,
-				archivePath,
-				name: snapshotToUpdate.name ?? site.name,
-				accessToken: token.accessToken,
-				logger,
-				reportStep,
-				onArchiveBytes: ( bytes ) => ( archiveBytes = bytes ),
-			} );
-			reportStep( LoggerAction.APPDATA, __( 'Saving preview site to Studio…' ), 95 );
-			snapshot = await saveSnapshotToConfig(
-				siteFolder,
-				created.preview.siteId,
-				created.preview.hostname,
-				token.id,
-				snapshotToUpdate.name ?? site.name,
-				created.preview.shareUrl,
-				created.versionId,
-				created.preview.liveSiteId
-			);
+		if ( moving ) {
+			snapshot = await saveSnapshotToConfig( siteFolder, built, token.id, name, versionId );
 			await deleteSnapshotFromConfig( snapshotToUpdate.url );
 			await emitCliEvent( {
 				event: SNAPSHOT_EVENTS.DELETED,
 				data: { snapshotUrl: snapshotToUpdate.url },
 			} );
-			try {
-				await deleteSnapshotSite( snapshotToUpdate, token.accessToken );
-			} catch {
-				logger.reportWarning(
-					__( 'Could not delete the old preview site. It will expire on its own.' )
-				);
-			}
 			logger.reportSuccess(
 				sprintf(
 					/* translators: %s: new preview link */
@@ -153,60 +149,28 @@ export async function runCommand(
 				)
 			);
 		} else {
-			await validateSiteSize( siteFolder, { onWpcom: true } );
-
-			reportStep( LoggerAction.ARCHIVE, __( 'Creating archive…' ), 5 );
-			// The version is taken under the same lock as the archive, so it's what the preview holds.
-			const versionId = await withSiteOperation( siteFolder, 'export', async () => {
-				const version = await getSiteVersion( site.id, siteFolder );
-				await archiveSiteContent( siteFolder, archivePath, { onWpcom: true } );
-				return version;
-			} );
-			archiveBytes = fs.statSync( archivePath, { throwIfNoEntry: false } )?.size;
-			logger.reportSuccess( __( 'Archive created' ) );
-
-			reportStep( LoggerAction.UPLOAD, __( 'Uploading archive…' ), 30 );
-			const attachmentId = await uploadPreviewArchive(
-				archivePath,
-				token.accessToken,
-				snapshotToUpdate.atomicSiteId
-			);
-			logger.reportSuccess( __( 'Archive uploaded' ) );
-
-			reportStep( LoggerAction.READY, __( 'Updating preview site…' ), 60 );
-			const { shareUrl, liveSiteId } = await updatePreviewSite(
-				snapshotToUpdate.atomicSiteId,
-				attachmentId,
-				token.accessToken,
-				liveSite?.id,
-				site.id
-			);
-
-			reportStep( LoggerAction.APPDATA, __( 'Saving preview site to Studio…' ), 95 );
-			snapshot = await updateSnapshotInConfig(
-				snapshotToUpdate.atomicSiteId,
-				siteFolder,
-				shareUrl,
-				versionId,
-				liveSiteId
-			);
+			snapshot = await updateSnapshotInConfig( siteFolder, built, versionId );
 			logger.reportSuccess(
 				sprintf( __( 'Preview site available at: %s' ), getSnapshotLink( snapshot ) )
 			);
 		}
+		reportLaunchUrl( built.launchUrl, logger );
 		await emitCliEvent( { event: SNAPSHOT_EVENTS.UPDATED, data: { snapshotUrl: snapshot.url } } );
 		await recordPreviewUpdateEvent( siteFolder, preview, {
+			blog_id: blogId,
 			success: true,
 			time_ms: Date.now() - startedAt,
 			archive_bytes: archiveBytes,
 			site_preview_count: countSitePreviews( site.id, snapshots, token.id ),
 		} );
-		await reportSyncActivity( siteId, { kind: 'success', direction: 'preview' } );
+		await reportSyncActivity( siteId, { kind: 'success', direction: 'preview', warning } );
 		logger.reportSuccess( __( 'Preview site saved to Studio' ) );
 
 		logger.reportResult( { name: snapshot.name, url: snapshot.url } );
 		return snapshot;
 	} catch ( error ) {
+		// exitOnCancel reports the outcome and exits after cleaning up the archive.
+		if ( signal?.aborted ) throw error;
 		if ( siteId ) {
 			await reportSyncActivity( siteId, {
 				kind: 'error',
@@ -215,6 +179,7 @@ export async function runCommand(
 			} );
 		}
 		await recordPreviewUpdateEvent( siteFolder, preview, {
+			blog_id: blogId,
 			success: false,
 			failure_reason: classifyPreviewFailure( error, step ),
 			time_ms: Date.now() - startedAt,
@@ -224,6 +189,7 @@ export async function runCommand(
 			? error
 			: new LoggerError( __( 'Failed to update preview site' ), error );
 	} finally {
+		forgetArchive();
 		void cleanup( archivePath );
 	}
 }
@@ -232,6 +198,8 @@ async function recordPreviewUpdateEvent(
 	siteFolder: string,
 	snapshot: Snapshot | undefined,
 	props: {
+		// The preview's WordPress.com site.
+		blog_id: number | undefined;
 		success: boolean;
 		failure_reason?: string;
 		time_ms: number;
@@ -242,8 +210,7 @@ async function recordPreviewUpdateEvent(
 	try {
 		await recordTracksEvent( TRACKS_EVENTS.PREVIEW_SITE_UPDATE, {
 			...props,
-			...( await getSiteTracksProps( siteFolder, snapshot ) ),
-			...getTracksOrigin(),
+			...( await getSiteTracksProps( { siteFolder: siteFolder }, snapshot ) ),
 		} );
 	} catch {
 		// Best-effort telemetry — never block or fail preview updates.
@@ -275,10 +242,21 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 		handler: async ( argv ) => {
 			const normalizedHost = normalizeHostname( argv.host );
 			const logger = new Logger< LoggerAction >();
+			const abort = new AbortController();
+			const stopListeningForCancel = exitOnCancel( abort );
 			try {
-				await runCommand( argv.path, normalizedHost, argv.overwrite, logger, argv.liveSite );
+				await runCommand(
+					argv.path,
+					normalizedHost,
+					argv.overwrite,
+					logger,
+					argv.liveSite,
+					abort.signal
+				);
 			} catch ( error ) {
-				logger.reportError( error as LoggerError );
+				if ( ! abort.signal.aborted ) logger.reportError( error as LoggerError );
+			} finally {
+				stopListeningForCancel();
 			}
 		},
 	} );

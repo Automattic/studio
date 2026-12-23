@@ -1,11 +1,11 @@
 import { PROXY_PROCESS_NAME } from '@studio/common/constants';
-import { getProxyPortConflictMessage } from '@studio/common/lib/domains';
+import { readConfig } from '@studio/common/lib/config/store';
+import { findPortConflict, getPortConflictMessage } from '@studio/common/lib/port-holder';
 import { decodePassword } from '@studio/common/lib/passwords';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __ } from '@wordpress/i18n';
 import { openBrowser } from 'cli/lib/browser';
 import { generateSiteCertificate } from 'cli/lib/certificate-manager';
-import { readCliConfig, SiteData } from 'cli/lib/cli-config/core';
 import { getSiteUrl } from 'cli/lib/cli-config/sites';
 import {
 	isProxyProcessRunning,
@@ -14,12 +14,57 @@ import {
 	stopProxyProcess,
 } from 'cli/lib/daemon-client';
 import { addDomainToHosts } from 'cli/lib/hosts-file';
+import { sudoExec } from 'cli/lib/sudo-exec';
+import { getCliInstallKind } from 'cli/lib/update-notifier';
 import {
 	isServerRunning,
 	SITE_PROCESS_PREFIX,
 	subscribeForReadyOrExit,
 } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
+
+async function launchProxy(): Promise< void > {
+	const readyOrExit = await subscribeForReadyOrExit( PROXY_PROCESS_NAME );
+	try {
+		const { pmId } = await startProxyProcess();
+		await readyOrExit.waitFor( pmId );
+	} finally {
+		readyOrExit.dispose();
+	}
+}
+
+// Linux needs CAP_NET_BIND_SERVICE for ports below 1024. The DEB package grants it to its Node at
+// install; the standalone CLI grants it here. Other installs run on a Node that Studio doesn't own.
+function shouldGrantPrivilegedPorts( error: unknown ): boolean {
+	return (
+		process.platform === 'linux' &&
+		getCliInstallKind() === 'standalone' &&
+		/EACCES\b.*?:(80|443)\b/.test( String( error ) )
+	);
+}
+
+async function launchProxyGrantingPorts( logger: Logger< LoggerAction > ): Promise< void > {
+	try {
+		return await launchProxy();
+	} catch ( error ) {
+		if ( ! shouldGrantPrivilegedPorts( error ) ) {
+			throw error;
+		}
+		logger.reportStart(
+			LoggerAction.START_PROXY,
+			__( 'Asking for permission to use ports 80 and 443 for custom domains…' )
+		);
+		// When the grant fails, the proxy's error tells the user the command to run instead.
+		await sudoExec( `setcap 'cap_net_bind_service=+ep' '${ process.execPath }'`, {
+			name: 'WordPress Studio',
+		} ).catch( ( grantError ) => {
+			console.error( 'Error granting the proxy ports 80 and 443:', grantError );
+			throw error;
+		} );
+	}
+	await launchProxy();
+}
 
 /**
  * Starts the HTTP proxy server if it's not already running
@@ -28,17 +73,14 @@ async function startProxyIfNeeded( logger: Logger< LoggerAction > ): Promise< vo
 	const proxyProcess = await isProxyProcessRunning();
 	if ( ! proxyProcess ) {
 		logger.reportStart( LoggerAction.START_PROXY, __( 'Starting HTTP proxy server…' ) );
-		const readyOrExit = await subscribeForReadyOrExit( PROXY_PROCESS_NAME );
 		try {
-			const { pmId } = await startProxyProcess();
-			await readyOrExit.waitFor( pmId );
+			await launchProxyGrantingPorts( logger );
 		} catch ( error ) {
+			const conflict = await findPortConflict( String( error ) );
 			throw new LoggerError(
-				getProxyPortConflictMessage( String( error ) ) ?? __( 'Failed to start HTTP proxy server' ),
+				conflict ? getPortConflictMessage( conflict ) : __( 'Failed to start HTTP proxy server' ),
 				error
 			);
-		} finally {
-			readyOrExit.dispose();
 		}
 		logger.reportSuccess( __( 'HTTP proxy server started' ) );
 	} else {
@@ -60,11 +102,20 @@ export function buildAutoLoginUrl( siteUrl: string, redirectTo?: string ): strin
 	return `${ base }?redirect_to=${ encodeURIComponent( redirectTo ) }`;
 }
 
+export function shouldOpenSiteInBrowser( skipBrowser: boolean ): boolean {
+	return (
+		! skipBrowser &&
+		!! process.stdout.isTTY &&
+		! /^(1|true)$/i.test( process.env.STUDIO_SKIP_BROWSER ?? '' ) &&
+		! process.env.CI
+	);
+}
+
 /**
  * Opens the site in the browser: the Blueprint `landingPage` when the site has one, logged in so
  * admin landing pages don't bounce to the login screen, and the front page otherwise.
  */
-export async function openSiteInBrowser( site: SiteData ): Promise< void > {
+export async function openSiteInBrowser( site: ConfigSite ): Promise< void > {
 	const siteUrl = getSiteUrl( site );
 	try {
 		const url = site.landingPage
@@ -79,7 +130,7 @@ export async function openSiteInBrowser( site: SiteData ): Promise< void > {
 /**
  * Logs site details (URL, username, password) to the console
  */
-export function logSiteDetails( site: SiteData ): void {
+export function logSiteDetails( site: ConfigSite ): void {
 	const siteUrl = getSiteUrl( site );
 	console.log( __( 'Site URL: ' ), siteUrl );
 	console.log( __( 'Username: ' ), site.adminUsername || 'admin' );
@@ -95,7 +146,7 @@ export function logSiteDetails( site: SiteData ): void {
  * @param options.skipHostsUpdate - Skip adding domain to hosts file (useful when caller already handled it)
  */
 export async function setupCustomDomain(
-	site: SiteData,
+	site: ConfigSite,
 	logger: Logger< LoggerAction >,
 	options?: { skipHostsUpdate?: boolean }
 ): Promise< void > {
@@ -139,7 +190,7 @@ export async function stopProxyIfNoSitesNeedIt(
 		return;
 	}
 
-	const cliConfig = await readCliConfig();
+	const cliConfig = await readConfig();
 
 	const remainingSitesWithCustomDomains = cliConfig.sites.filter(
 		( site ) => ! stoppedSiteIdsArray.includes( site.id ) && site.customDomain
@@ -158,41 +209,32 @@ export async function stopProxyIfNoSitesNeedIt(
 	logger.reportSuccess( __( 'HTTP proxy server stopped' ) );
 }
 
-export const isSiteRunning = async ( site: SiteData ): Promise< boolean > => {
-	const status = await getSitesRunningStatus( [ site ] );
-	return status.get( site.id ) ?? false;
-};
+export async function isSiteRunning( siteId: string ): Promise< boolean > {
+	return ( await getSitesRunningStatus() ).get( siteId ) ?? false;
+}
 
 /**
- * Check running status for multiple sites with a single daemon call.
+ * Whether each saved site is running, by site id, from a single daemon call.
  */
-export async function getSitesRunningStatus(
-	sites: SiteData[]
-): Promise< Map< string, boolean > > {
-	const result = new Map< string, boolean >();
-
-	let processes: Awaited< ReturnType< typeof listProcesses > > = [];
+export async function getSitesRunningStatus(): Promise< Map< string, boolean > > {
+	let processes: Awaited< ReturnType< typeof listProcesses > >;
 	try {
 		processes = await listProcesses();
 	} catch {
 		// Daemon not running — all sites are stopped.
-		for ( const site of sites ) {
-			result.set( site.id, false );
-		}
-		return result;
+		return new Map();
 	}
 
-	for ( const site of sites ) {
-		const processName = SITE_PROCESS_PREFIX + site.id;
-		const processInfo = processes.find( ( p ) => p.name === processName && p.status === 'online' );
-		const running = !! (
-			processInfo &&
-			'pid' in processInfo &&
-			site.latestCliPid !== undefined &&
-			processInfo.pid === site.latestCliPid
-		);
-		result.set( site.id, running );
-	}
-
-	return result;
+	// Read after connecting, which can replace an outdated daemon and restart its sites with new pids.
+	const { sites } = await readConfig();
+	return new Map(
+		sites.map( ( site ) => {
+			const processInfo = processes.find(
+				( p ) => p.name === SITE_PROCESS_PREFIX + site.id && p.status === 'online'
+			);
+			const running =
+				!! processInfo && 'pid' in processInfo && processInfo.pid === site.latestCliPid;
+			return [ site.id, running ];
+		} )
+	);
 }

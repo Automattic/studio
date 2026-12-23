@@ -1,10 +1,13 @@
+import { useState } from 'react';
+import { Menu, PreviewFrame, PreviewImage } from '@studio/ds';
+import { PlayIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { SiteMenuItems, useSiteActions } from '@/features/sites/site-menu';
-import { PlayIcon } from '@/lib/icons';
-import { IconButton, Menu } from '@/lib/ui';
+import { useSiteSectionMenu } from '../site-section-menu';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 import type { ReactElement } from 'react';
@@ -37,43 +40,34 @@ function SiteActionsContextMenu( {
 	disabled: boolean;
 	children: ReactElement;
 } ) {
+	const [ menuOpen, setMenuOpen ] = useState( false );
 	const actions = useSiteActions( site );
+	const { sectionMenu, sectionDialog } = useSiteSectionMenu( site.id, actions.pinned );
 	return (
 		<>
-			<Menu.ContextMenuRoot disabled={ disabled }>
+			<Menu.ContextMenuRoot disabled={ disabled } open={ menuOpen } onOpenChange={ setMenuOpen }>
 				<Menu.ContextMenuTrigger render={ children } />
-				<Menu.ContextPopup { ...actions.shortcuts }>
-					<SiteMenuItems actions={ actions } />
+				<Menu.ContextPopup aria-label={ getSiteDisplayName( site.name ) } { ...actions.shortcuts }>
+					<SiteMenuItems
+						closeMenu={ () => setMenuOpen( false ) }
+						actions={ actions }
+						sectionMenu={ sectionMenu }
+					/>
 				</Menu.ContextPopup>
 			</Menu.ContextMenuRoot>
 			{ actions.dialogs }
+			{ sectionDialog }
 		</>
 	);
 }
 
-/** A stopped site's last screenshot; clicking it starts the site. Nothing until one exists. */
-export function StoppedSitePreview( {
-	site,
-	showStartButton = false,
-}: {
-	site: SiteDetails;
-	showStartButton?: boolean;
-} ) {
+/** Clicking a stopped site's last screenshot starts the site. */
+export function StoppedSitePreview( { site }: { site: SiteDetails } ) {
 	const { data: thumbnail } = useSiteThumbnail( site.id );
 	const startSite = useStartSiteWithChat();
 	const isBusy = useIsSiteBusy( site );
 	if ( ! thumbnail ) {
-		return showStartButton ? (
-			<IconButton
-				className={ styles.startButton }
-				variant="accent"
-				shape="round"
-				label={ __( 'Start site' ) }
-				icon={ <PlayIcon filled /> }
-				disabled={ isBusy }
-				onClick={ () => startSite.mutate( site.id ) }
-			/>
-		) : null;
+		return null;
 	}
 	return (
 		<button
@@ -83,14 +77,14 @@ export function StoppedSitePreview( {
 			disabled={ isBusy }
 			onClick={ () => startSite.mutate( site.id ) }
 		>
-			<span className={ styles.frame }>
-				<img src={ thumbnail } alt={ __( 'Saved site preview' ) } draggable={ false } />
+			<PreviewFrame className={ styles.frame }>
+				<PreviewImage src={ thumbnail } alt={ __( 'Saved site preview' ) } draggable={ false } />
 				<span className={ styles.overlay } aria-hidden="true">
 					<span className={ styles.play }>
 						<PlayIcon filled />
 					</span>
 				</span>
-			</span>
+			</PreviewFrame>
 		</button>
 	);
 }

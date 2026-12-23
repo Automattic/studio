@@ -1,6 +1,8 @@
+import { composerText, setComposerText } from '@/test/composer-input';
 import { ADD_PAYMENT_METHOD_URL } from '@studio/common/lib/studio-assistant-quota';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { deferred } from '@/test/deferred';
 import { createModelChangeEntry } from '@/data/queries/use-sessions';
 import {
 	changeAnnotation,
@@ -11,6 +13,7 @@ import {
 	setAnnotating,
 } from '@/features/annotations';
 import { clearComposerDrafts } from '@/features/composer';
+import { pendingProviderConnection } from '@/features/model-presentation';
 import {
 	aiSettings,
 	createFakeConnector,
@@ -39,7 +42,7 @@ async function setupChat( {
 	entries = [],
 	firstPrompt = 'Hello',
 	running = false,
-	annotatePreview = true,
+	wpcomModels,
 }: {
 	provider?: 'wpcom' | 'anthropic';
 	quota?: Partial< StudioAssistantQuota >;
@@ -51,7 +54,8 @@ async function setupChat( {
 	entries?: SessionEntry[];
 	firstPrompt?: string;
 	running?: boolean;
-	annotatePreview?: boolean;
+	// The WordPress.com tiers left turned on in Settings.
+	wpcomModels?: ( 'fast' | 'balanced' | 'strong' )[];
 } = {} ) {
 	const site = makeSite( { id: SITE_ID, name: 'Example', running } );
 	const context = pinnedProvider
@@ -70,6 +74,13 @@ async function setupChat( {
 			( id ): id is ProviderId => !! id
 		)
 	);
+	if ( wpcomModels ) {
+		connected.accounts.wpcom = {
+			connected: true,
+			method: 'sign-in',
+			models: wpcomModels.map( ( id ) => ( { id } ) ),
+		};
+	}
 	const connector = createFakeConnector(
 		{
 			sites: [ site ],
@@ -82,7 +93,7 @@ async function setupChat( {
 			],
 		},
 		{
-			capabilities: { annotatePreview, nativeFolderPicker: true, studioLogs: true },
+			capabilities: { nativeFolderPicker: true, studioLogs: true },
 			getAiSettings: async () => {
 				if ( settingsError ) {
 					throw new Error( 'Connections unavailable' );
@@ -98,32 +109,22 @@ async function setupChat( {
 					costCap: 100,
 					allowanceRemaining: 100,
 					purchasedRemaining: 0,
+					emailVerified: true,
 					hasPaymentMethod: true,
 					...quota,
 				} as StudioAssistantQuota;
 			},
 		}
 	);
-	connector.getRemoteSites.mockResolvedValue( [
-		{ id: 42, localSiteId: SITE_ID, name: 'Hosted example', url: 'https://example.com' },
-	] as never );
-	connector.setSessionEnvironment.mockImplementation( async ( id, environment ) => {
-		const loaded = connector.state.sessions.find( ( entry ) => entry.summary.id === id )!;
-		loaded.summary = {
-			...loaded.summary,
-			activeEnvironment: environment,
-			lastSelectedWpcomSiteId: 42,
-		};
-	} );
 	const view = renderApp( { connector, path: '/sessions/chat' } );
 	await waitFor( () => expect( connector.getAiSettings ).toHaveBeenCalled() );
 	if ( signedIn ) {
 		await waitFor( () => expect( connector.getStudioAssistantQuota ).toHaveBeenCalled() );
 	}
 	await waitFor( () => expect( view.queryClient.isFetching() ).toBe( 0 ) );
-	const input = ( await screen.findByRole( 'combobox', {
+	const input = await screen.findByRole( 'combobox', {
 		name: 'Message WordPress Studio',
-	} ) ) as HTMLTextAreaElement;
+	} );
 	return {
 		...view,
 		connector,
@@ -134,41 +135,61 @@ async function setupChat( {
 const notice = () => screen.findByRole( 'alert' );
 const sendButton = () => screen.getByRole( 'button', { name: 'Send message' } );
 const COMPOSER = { name: 'Message WordPress Studio' };
-const composerStartButton = () =>
-	within( screen.getByRole( 'combobox', COMPOSER ).closest( '[role="group"]' )! ).getByRole(
-		'button',
-		{ name: 'Start site' }
-	);
 
 describe( 'Composer site controls', () => {
 	beforeEach( () => clearComposerDrafts() );
 	afterEach( () => setAnnotating( SITE_ID, false ) );
 
-	it( 'disables preview annotation when the connector cannot annotate the site', async () => {
-		const { connector, input } = await setupChat( { running: true, annotatePreview: false } );
-		fireEvent.change( input, { target: { value: '/annotate' } } );
-		const option = await screen.findByRole( 'option', { name: /^Annotate / } );
-		expect( option ).toHaveAttribute( 'aria-disabled', 'true' );
-		fireEvent.click( option );
-		expect( getSiteAnnotations( SITE_ID ).active ).toBe( false );
-		expect( connector.continueSession ).not.toHaveBeenCalled();
-	} );
+	it.each( [ 'keyboard', 'pointer' ] )(
+		'opens a fresh chat through /new using %s without sending or losing the previous draft',
+		async ( source ) => {
+			const { connector, input, history } = await setupChat( { running: true } );
+			if ( source === 'keyboard' ) {
+				act( () =>
+					connector.emit( 'onAgentEvent', {
+						sessionId: 'chat',
+						runId: 'active-run',
+						event: { type: 'run.started', timestamp: new Date().toISOString() },
+					} )
+				);
+			}
+			setComposerText( input, 'Keep this draft /new' );
+			const command = await screen.findByRole( 'option', { name: 'New chat' } );
+			if ( source === 'keyboard' ) fireEvent.keyDown( input, { key: 'Enter' } );
+			else fireEvent.click( command );
+			await waitFor( () => expect( history.location.pathname ).toBe( `/sites/${ SITE_ID }/new` ) );
+			await waitFor( () => expect( screen.getByRole( 'combobox', COMPOSER ) ).toHaveFocus() );
+			expect( composerText( screen.getByRole( 'combobox', COMPOSER ) ) ).toBe( '' );
+			expect( connector.createSession ).not.toHaveBeenCalled();
+			expect( connector.continueSession ).not.toHaveBeenCalled();
+			expect( connector.interruptAgentRun ).not.toHaveBeenCalled();
+			await act( async () => history.back() );
+			await waitFor( () =>
+				expect( composerText( screen.getByRole( 'combobox', COMPOSER ) ) ).toBe(
+					'Keep this draft '
+				)
+			);
+		}
+	);
 
 	it.each( [ 'menu', 'slash' ] )(
 		'enables preview annotations through %s without sending the draft',
 		async ( source ) => {
 			const { connector, input } = await setupChat( { running: true } );
 			for ( let round = 0; round < 2; round++ ) {
-				fireEvent.change( input, {
-					target: { value: source === 'slash' ? 'Keep this draft /annotate' : 'Keep this draft' },
-				} );
+				setComposerText(
+					input,
+					source === 'slash' ? 'Keep this draft /annotate' : 'Keep this draft'
+				);
 				if ( source === 'menu' ) fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-				const options = await screen.findAllByRole( 'option', { name: /^Annotate / } );
+				const options = await screen.findAllByRole( 'option', { name: 'Annotate' } );
 				expect( options ).toHaveLength( 1 );
 				if ( source === 'slash' ) fireEvent.keyDown( input, { key: 'Enter' } );
 				else fireEvent.click( options[ 0 ] );
 				await waitFor( () => expect( getSiteAnnotations( SITE_ID ).active ).toBe( true ) );
-				expect( input ).toHaveValue( source === 'slash' ? 'Keep this draft ' : 'Keep this draft' );
+				expect( composerText( input ) ).toBe(
+					source === 'slash' ? 'Keep this draft ' : 'Keep this draft'
+				);
 			}
 			expect( connector.continueSession ).not.toHaveBeenCalled();
 			expect( connector.startSite ).not.toHaveBeenCalled();
@@ -180,8 +201,8 @@ describe( 'Composer site controls', () => {
 	it( 'starts a stopped site for annotation and exits annotation mode if starting fails', async () => {
 		const { connector, input } = await setupChat();
 		connector.startSite.mockRejectedValueOnce( new Error( 'Unable to start' ) );
-		fireEvent.change( input, { target: { value: '/annotate' } } );
-		await screen.findByRole( 'option', { name: /^Annotate / } );
+		setComposerText( input, '/annotate' );
+		await screen.findByRole( 'option', { name: 'Annotate' } );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( SITE_ID ) );
 		await waitFor( () => expect( getSiteAnnotations( SITE_ID ).active ).toBe( false ) );
@@ -190,8 +211,8 @@ describe( 'Composer site controls', () => {
 
 	it( 'asks to connect a provider before enabling annotations', async () => {
 		const { connector, input } = await setupChat( { signedIn: false, hasAnthropicApiKey: false } );
-		fireEvent.change( input, { target: { value: '/annotate' } } );
-		await screen.findByRole( 'option', { name: /^Annotate / } );
+		setComposerText( input, '/annotate' );
+		await screen.findByRole( 'option', { name: 'Annotate' } );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		await screen.findByRole( 'dialog' );
 		expect( getSiteAnnotations( SITE_ID ).active ).toBe( false );
@@ -218,11 +239,7 @@ describe( 'Composer site controls', () => {
 						} )
 				);
 				const label = action === 'start' ? /^Start site(?: |$)/ : 'Stop site';
-				fireEvent.change( input, {
-					target: {
-						value: useSlash ? `Keep this draft /${ action }` : 'Keep this draft',
-					},
-				} );
+				setComposerText( input, useSlash ? `Keep this draft /${ action }` : 'Keep this draft' );
 				if ( useSlash ) {
 					await screen.findByRole( 'option', { name: label } );
 					fireEvent.keyDown( input, { key: 'Enter' } );
@@ -231,11 +248,9 @@ describe( 'Composer site controls', () => {
 					fireEvent.click( await screen.findByRole( 'option', { name: label } ) );
 				}
 				await waitFor( () => expect( command ).toHaveBeenCalledExactlyOnceWith( SITE_ID ) );
-				expect( input ).toHaveValue( useSlash ? 'Keep this draft ' : 'Keep this draft' );
-				fireEvent.change( input, { target: { value: `Keep this draft /${ action }` } } );
-				const pending = await screen.findByRole( 'option', { name: label } );
-				expect( pending ).toHaveAttribute( 'aria-disabled', 'true' );
-				fireEvent.click( pending );
+				expect( composerText( input ) ).toBe( useSlash ? 'Keep this draft ' : 'Keep this draft' );
+				setComposerText( input, `Keep this draft /${ action }` );
+				expect( screen.queryByRole( 'option', { name: label } ) ).not.toBeInTheDocument();
 				expect( command ).toHaveBeenCalledOnce();
 				fireEvent.keyDown( input, { key: 'Escape' } );
 				await act( async () => finish() );
@@ -245,53 +260,18 @@ describe( 'Composer site controls', () => {
 		}
 	);
 
-	it( 'starts a stopped site from the empty composer without sending a message', async () => {
-		const { connector, input } = await setupChat( {
-			signedIn: false,
-			hasAnthropicApiKey: false,
-		} );
-		let finishStart!: () => void;
-		connector.startSite.mockImplementationOnce(
-			() =>
-				new Promise( ( resolve ) => {
-					finishStart = () => {
-						const site = {
-							...connector.state.sites[ 0 ],
-							running: true,
-							url: 'http://localhost:8881',
-						};
-						connector.state.sites[ 0 ] = site;
-						resolve( site );
-					};
-				} )
-		);
-		const startButton = composerStartButton();
-		fireEvent.click( startButton );
-		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( SITE_ID ) );
-		await waitFor( () => expect( startButton ).toHaveAttribute( 'aria-disabled', 'true' ) );
-		expect( startButton ).toHaveAccessibleName( 'Starting site' );
-		expect( startButton ).toHaveAttribute( 'aria-busy', 'true' );
-		fireEvent.click( startButton );
-		expect( connector.startSite ).toHaveBeenCalledOnce();
-		expect( connector.continueSession ).not.toHaveBeenCalled();
-		expect( input ).toHaveValue( '' );
-		await act( async () => finishStart() );
-		await waitFor( () => expect( sendButton() ).toHaveAttribute( 'aria-disabled', 'true' ) );
-	} );
-
-	it( 'offers Send when there is text and Start again when it is cleared', async () => {
-		const { connector, input } = await setupChat();
-		fireEvent.change( input, { target: { value: 'Update the homepage' } } );
-		expect( sendButton() ).toBeEnabled();
-		fireEvent.change( input, { target: { value: '  ' } } );
-		expect( composerStartButton() ).toBeEnabled();
-		expect( connector.startSite ).not.toHaveBeenCalled();
-	} );
-
-	it( 'keeps the empty Send button disabled for a running site', async () => {
-		await setupChat( { running: true } );
-		expect( sendButton() ).toHaveAttribute( 'aria-disabled', 'true' );
-	} );
+	it.each( [ false, true ] )(
+		'keeps Send in the composer when running is %s',
+		async ( running ) => {
+			const { connector, input } = await setupChat( { running } );
+			expect( sendButton() ).toHaveAttribute( 'aria-disabled', 'true' );
+			setComposerText( input, 'Update the homepage' );
+			expect( sendButton() ).not.toHaveAttribute( 'aria-disabled', 'true' );
+			setComposerText( input, '  ' );
+			expect( sendButton() ).toHaveAttribute( 'aria-disabled', 'true' );
+			expect( connector.startSite ).not.toHaveBeenCalled();
+		}
+	);
 } );
 
 function anthropicRow( dialog: HTMLElement ) {
@@ -309,7 +289,7 @@ describe( 'Composer access notices', () => {
 				quotaError: provider === 'anthropic',
 			} );
 			expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
-			fireEvent.change( input, { target: { value: 'Keep this draft' } } );
+			setComposerText( input, 'Keep this draft' );
 			expect( sendButton() ).toBeEnabled();
 		}
 	);
@@ -322,23 +302,56 @@ describe( 'Composer access notices', () => {
 		const alert = await notice();
 		expect( alert ).toHaveTextContent( options.message );
 		expect( within( alert ).getAllByRole( 'button' ) ).toHaveLength( 1 );
-		fireEvent.change( input, { target: { value: 'Preserve this draft' } } );
-		const calls = connector.getAiSettings.mock.calls.length;
-		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Refresh' } ) );
-		await waitFor( () =>
-			expect( connector.getAiSettings.mock.calls.length ).toBeGreaterThan( calls )
-		);
-		expect( input ).toHaveValue( 'Preserve this draft' );
+		setComposerText( input, 'Preserve this draft' );
+		const check = deferred< never >();
+		const request = options.settingsError
+			? connector.getAiSettings
+			: connector.getStudioAssistantQuota;
+		request.mockClear().mockReturnValueOnce( check.promise );
+		const retry = within( alert ).getByRole( 'button', { name: 'Retry' } );
+		retry.focus();
+		fireEvent.click( retry );
+		await waitFor( () => expect( retry ).toHaveAttribute( 'aria-busy', 'true' ) );
+		expect( within( retry ).getByRole( 'status', { hidden: true } ) ).toBeInTheDocument();
+		fireEvent.click( retry );
+		expect( request ).toHaveBeenCalledOnce();
+
+		await act( async () => check.reject( new Error( 'Still unavailable' ) ) );
+		await waitFor( () => expect( retry ).not.toHaveAttribute( 'aria-busy' ) );
+		expect( retry ).toHaveFocus();
+		expect( retry ).toHaveAccessibleName( 'Retry' );
+		expect( composerText( input ) ).toBe( 'Preserve this draft' );
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 	} );
 
-	it( 'pairs the payment notice with only Set up', async () => {
+	it( 'asks an unverified account to verify its email, not to add credits', async () => {
+		const { connector } = await setupChat( {
+			quota: { emailVerified: false, allowanceRemaining: 0, purchasedRemaining: 0 },
+		} );
+		const alert = await notice();
+		expect( alert ).toHaveTextContent( 'Verify your WordPress.com email.' );
+		expect( within( alert ).getAllByRole( 'button' ) ).toHaveLength( 1 );
+		expect(
+			within( alert ).queryByRole( 'button', { name: 'Add credits' } )
+		).not.toBeInTheDocument();
+
+		connector.getStudioAssistantQuota.mockResolvedValue( {
+			...( await connector.getStudioAssistantQuota() )!,
+			emailVerified: true,
+			allowanceRemaining: 100,
+		} );
+		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Retry' } ) );
+		await waitFor( () => expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument() );
+		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+	} );
+
+	it( 'opens the payment method form from the composer', async () => {
 		const { connector } = await setupChat( {
 			quota: { hasPaymentMethod: false, allowanceRemaining: 0 },
 		} );
 		const alert = await notice();
 		expect( alert ).not.toHaveTextContent( /beta/i );
-		const action = within( alert ).getByRole( 'button', { name: 'Set up' } );
+		const action = within( alert ).getByRole( 'button', { name: 'Add method' } );
 		expect( within( alert ).getAllByRole( 'button' ) ).toHaveLength( 1 );
 		expect(
 			within( alert ).queryByRole( 'button', { name: 'Add credits' } )
@@ -347,21 +360,24 @@ describe( 'Composer access notices', () => {
 		expect( connector.openExternalUrl ).toHaveBeenCalledWith( ADD_PAYMENT_METHOD_URL );
 	} );
 
-	it( 'offers another provider when WordPress.com AI access is blocked', async () => {
-		const { connector, history } = await setupChat( {
-			quota: {
-				studioCodeAiHasAccess: false,
-				studioCodeAiAccess: 'blocked',
-				hasPaymentMethod: false,
-			},
-		} );
-		const alert = await notice();
-		expect( alert ).toHaveTextContent( 'Connect a different provider to continue this chat.' );
-		expect( within( alert ).getAllByRole( 'button' ) ).toHaveLength( 1 );
-		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Connect' } ) );
-		await waitFor( () => expect( history.location.search ).toContain( 'settings=providers' ) );
-		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
-	} );
+	it.each( [
+		{ studioCodeAiAccess: 'blocked', costUsage: 0 },
+		{ studioCodeAiAccess: 'default', costUsage: 0 },
+		{ studioCodeAiAccess: 'default', costUsage: 1 },
+	] )(
+		'opens Models when access is unavailable ($studioCodeAiAccess, usage $costUsage)',
+		async ( quota ) => {
+			const { connector, history } = await setupChat( {
+				quota: { ...quota, studioCodeAiHasAccess: false, hasPaymentMethod: false },
+			} );
+			const alert = await notice();
+			expect( alert ).toHaveTextContent( 'Use another AI provider.' );
+			expect( within( alert ).getAllByRole( 'button' ) ).toHaveLength( 1 );
+			fireEvent.click( within( alert ).getByRole( 'button', { name: 'View models' } ) );
+			await waitFor( () => expect( history.location.search ).toContain( 'settings=providers' ) );
+			expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+		}
+	);
 
 	it( 'does not show a monthly-reset notice for the retired quota-only response', async () => {
 		const { input } = await setupChat( {
@@ -373,16 +389,19 @@ describe( 'Composer access notices', () => {
 			},
 		} );
 		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
-		fireEvent.change( input, { target: { value: 'Keep this draft' } } );
+		setComposerText( input, 'Keep this draft' );
 		expect( sendButton() ).toBeEnabled();
 	} );
 
-	it( 'opens credit purchase and rechecks usage when returning to Studio', async () => {
+	it( 'opens Usage before checkout and refreshes the balance on return', async () => {
 		const { connector } = await setupChat( { quota: { allowanceRemaining: 0 } } );
 		const alert = await notice();
-		expect( alert ).toHaveTextContent( 'Add AI credits to send another message.' );
-		expect( within( alert ).getAllByRole( 'button' ) ).toHaveLength( 1 );
+		expect( alert ).toHaveTextContent( 'You’re out of WordPress.com AI credits.' );
+		expect( within( alert ).getByRole( 'button' ) ).toHaveAccessibleName( 'Add credits' );
 		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Add credits' } ) );
+		const usage = await screen.findByRole( 'dialog', { name: 'Settings' } );
+		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+		fireEvent.click( await within( usage ).findByRole( 'button', { name: 'Buy credits' } ) );
 		await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalled() );
 		const calls = connector.getStudioAssistantQuota.mock.calls.length;
 		fireEvent( window, new Event( 'visibilitychange' ) );
@@ -391,17 +410,50 @@ describe( 'Composer access notices', () => {
 		);
 	} );
 
+	it( 'says when every model turned on needs credits the account lacks', async () => {
+		const { connector } = await setupChat( { wpcomModels: [ 'balanced', 'strong' ] } );
+		const alert = await notice();
+		expect( alert ).toHaveTextContent( 'Paid credits required.' );
+		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Add credits' } ) );
+		expect( await screen.findByRole( 'dialog', { name: 'Settings' } ) ).toBeVisible();
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+	} );
+
+	it( 'opens Usage from a model that needs credits', async () => {
+		await setupChat();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Model' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Other models' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: /^Strong/ } ) );
+		expect( await screen.findByRole( 'dialog', { name: 'Settings' } ) ).toBeVisible();
+		expect( screen.getByRole( 'button', { name: 'Model', hidden: true } ) ).toHaveTextContent(
+			'Fast'
+		);
+	} );
+
+	it( 'sends on a free model left on next to paid ones', async () => {
+		await setupChat( { wpcomModels: [ 'fast', 'strong' ] } );
+		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'shows only the offline notice when account actions are also unavailable', async () => {
-		await setupChat( { quota: { allowanceRemaining: 0 } } );
+		const { connector } = await setupChat( { quota: { allowanceRemaining: 0 } } );
 		const online = vi.spyOn( navigator, 'onLine', 'get' ).mockReturnValue( false );
 		try {
 			act( () => {
 				fireEvent( window, new Event( 'offline' ) );
 			} );
-			const alert = await screen.findByText( 'You are offline. Reconnect to send a message.' );
-			expect(
-				within( alert.closest( '[role="alert"]' )! ).queryByRole( 'button' )
-			).not.toBeInTheDocument();
+			const alert = await screen.findByText( 'You’re offline.' );
+			const actions = within( alert.closest( '[role="alert"]' )! );
+			expect( actions.getAllByRole( 'button' ) ).toHaveLength( 1 );
+			const calls = connector.getAiSettings.mock.calls.length;
+			const retry = actions.getByRole( 'button', { name: 'Retry' } );
+			fireEvent.click( retry );
+			await waitFor( () =>
+				expect( connector.getAiSettings.mock.calls.length ).toBeGreaterThan( calls )
+			);
+			expect( retry ).toHaveAttribute( 'aria-busy', 'true' );
+			await waitFor( () => expect( retry ).not.toHaveAttribute( 'aria-busy' ) );
+			expect( connector.continueSession ).not.toHaveBeenCalled();
 		} finally {
 			online.mockRestore();
 			act( () => {
@@ -443,9 +495,9 @@ describe( 'Composer access notices', () => {
 			await screen.findByRole( 'button', { name: 'Site menu' } );
 			const input = await screen.findByRole( 'combobox', COMPOSER );
 			if ( gated ) {
-				const addPayment = await screen.findByRole( 'button', { name: 'Set up' } );
+				const addPayment = await screen.findByRole( 'button', { name: 'Add method' } );
 				expect( input ).toBeEnabled();
-				expect( composerStartButton() ).toBeEnabled();
+				expect( sendButton() ).toHaveAttribute( 'aria-disabled', 'true' );
 				fireEvent.click( addPayment );
 				expect( connector.openExternalUrl ).toHaveBeenCalledWith( ADD_PAYMENT_METHOD_URL );
 				expect( connector.continueSession ).not.toHaveBeenCalled();
@@ -457,7 +509,7 @@ describe( 'Composer access notices', () => {
 			}
 			await waitFor( () => expect( input ).toBeEnabled() );
 			await waitFor( () =>
-				expect( screen.queryByRole( 'button', { name: 'Set up' } ) ).not.toBeInTheDocument()
+				expect( screen.queryByRole( 'button', { name: 'Add method' } ) ).not.toBeInTheDocument()
 			);
 		}
 	);
@@ -497,12 +549,12 @@ describe( 'Composer access notices', () => {
 		renderApp( { connector, path: '/sessions/key-chat' } );
 		await screen.findByRole( 'button', { name: 'Site menu' } );
 		const draftInput = await screen.findByRole( 'combobox', COMPOSER );
-		fireEvent.change( draftInput, { target: { value: 'Update my site' } } );
+		setComposerText( draftInput, 'Update my site' );
 		await screen.findByRole( 'button', { name: 'Connect' } );
 		expect( draftInput ).toBeEnabled();
 		expect( sendButton() ).toBeEnabled();
 		fireEvent.click( sendButton() );
-		expect( draftInput ).toHaveValue( 'Update my site' );
+		expect( composerText( draftInput ) ).toBe( 'Update my site' );
 		expect( connector.createSession ).not.toHaveBeenCalled();
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 		expect( screen.queryByText( 'Checking access…' ) ).not.toBeInTheDocument();
@@ -510,18 +562,24 @@ describe( 'Composer access notices', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Connect' } ) );
 		const dialog = await screen.findByRole( 'dialog', { name: 'Settings' } );
 		fireEvent.click( anthropicRow( dialog ).getByRole( 'button', { name: 'Connect' } ) );
-		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'API key' } ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Use an API key' } ) );
 		const keyInput = await screen.findByLabelText( 'Anthropic API key', { selector: 'input' } );
 		expect( keyInput ).toHaveAttribute( 'type', 'password' );
 		fireEvent.change( keyInput, { target: { value: '  test-key  ' } } );
-		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Save' } ) );
+		fireEvent.click(
+			within( screen.getByRole( 'dialog', { name: 'Anthropic API key' } ) ).getByRole( 'button', {
+				name: 'Connect',
+			} )
+		);
 		await waitFor( () =>
-			expect( anthropicRow( dialog ).getByRole( 'button', { name: 'Manage' } ) ).toBeEnabled()
+			expect(
+				anthropicRow( dialog ).getByRole( 'button', { name: 'Anthropic actions' } )
+			).toBeEnabled()
 		);
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Close settings' } ) );
 		await waitFor( () => expect( sendButton() ).toBeEnabled() );
 		const input = screen.getByRole( 'combobox', COMPOSER );
-		expect( input ).toHaveValue( 'Update my site' );
+		expect( composerText( input ) ).toBe( 'Update my site' );
 		expect( connector.authenticate ).not.toHaveBeenCalled();
 		fireEvent.click( sendButton() );
 		await waitFor( () =>
@@ -535,22 +593,9 @@ describe( 'Composer access notices', () => {
 } );
 
 describe( 'Chat target selection', () => {
-	it( 'hides the auto-start chip while the site runs and restores it when stopped', async () => {
-		const { connector } = await setupChat();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-		fireEvent.click( await screen.findByRole( 'option', { name: /^Auto-start / } ) );
-		await screen.findByRole( 'button', { name: 'Remove Auto-start' } );
-
-		await act( async () => connector.startSite( SITE_ID ) );
-		await waitFor( () =>
-			expect(
-				screen.queryByRole( 'button', { name: 'Remove Auto-start' } )
-			).not.toBeInTheDocument()
-		);
-		expect( connector.state.preferences.autoStartSiteOnChat ).toBe( true );
-
-		await act( async () => connector.stopSite( SITE_ID ) );
-		expect( await screen.findByRole( 'button', { name: 'Remove Auto-start' } ) ).toBeVisible();
+	afterEach( () => {
+		const request = pendingProviderConnection.getSnapshot();
+		if ( request ) pendingProviderConnection.clear( request );
 	} );
 
 	it.each( [
@@ -559,31 +604,46 @@ describe( 'Chat target selection', () => {
 		{ signedIn: false, hasAnthropicApiKey: true },
 		{ signedIn: true, hasAnthropicApiKey: true },
 	] )( 'only lists models for connected providers: %j', async ( connections ) => {
-		const { input, history } = await setupChat( connections );
+		const { input, history, user } = await setupChat( connections );
 		if ( ! connections.signedIn && ! connections.hasAnthropicApiKey ) {
 			expect( screen.queryByRole( 'button', { name: 'Model' } ) ).not.toBeInTheDocument();
 			fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
-			await screen.findByRole( 'option', { name: /^Connect AI providers/ } );
+			await screen.findByRole( 'option', { name: 'Add models…' } );
 			expect( screen.queryByRole( 'option', { name: /^Choose model/ } ) ).not.toBeInTheDocument();
-			fireEvent.keyDown( document.activeElement!, { key: 'Escape' } );
-			fireEvent.change( input, { target: { value: '/model' } } );
+			await user.keyboard( '{Escape}' );
+			setComposerText( input, '/model' );
+			expect( await screen.findByRole( 'option', { name: 'Add models…' } ) ).toBeVisible();
 			expect( screen.queryByRole( 'option', { name: /^Choose model/ } ) ).not.toBeInTheDocument();
+			setComposerText( input, '' );
+			await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );
 			return;
 		}
-		fireEvent.click( screen.getByRole( 'button', { name: 'Model' } ) );
-		const connect = await screen.findByRole( 'option', { name: /^Connect AI providers/ } );
-		for ( const name of [ 'Fast', 'Balanced', 'Strong' ] ) {
-			expect( !! screen.queryByRole( 'option', { name: new RegExp( `^${ name }` ) } ) ).toBe(
-				connections.signedIn
-			);
-		}
+		const modelButton = screen.getByRole( 'button', { name: 'Model' } );
+		fireEvent.click( modelButton );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Other models' } ) );
+		const connect = await screen.findByRole( 'menuitem', { name: /^Connect providers/ } );
+		expect( !! screen.queryByRole( 'menuitemradio', { name: /^Fast/ } ) ).toBe(
+			connections.signedIn
+		);
+		expect(
+			screen
+				.queryAllByRole( 'menuitemradio' )
+				.filter( ( row ) => row.getAttribute( 'aria-description' ) === 'Needs credits' )
+		).toHaveLength( connections.signedIn ? 2 : 0 );
 		for ( const name of [ 'Sonnet 5.5', 'Opus 5.5' ] ) {
-			expect( !! screen.queryByRole( 'option', { name: new RegExp( `^${ name }` ) } ) ).toBe(
+			expect( !! screen.queryByRole( 'menuitemradio', { name: new RegExp( `^${ name }` ) } ) ).toBe(
 				connections.hasAnthropicApiKey
 			);
 		}
 		fireEvent.click( connect );
-		await waitFor( () => expect( history.location.search ).toContain( 'settings=providers' ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'OpenAI API' } ) );
+		const dialog = await screen.findByRole( 'dialog', { name: 'OpenAI API key' } );
+		expect( dialog ).toBeVisible();
+		expect( history.location.pathname ).toBe( '/sessions/chat' );
+		expect( history.location.search ).toBe( '' );
+		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Cancel' } ) );
+		await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
+		await waitFor( () => expect( modelButton ).toHaveFocus() );
 	} );
 
 	it( 'shows setup before sending and keeps signed-out drafts editable', async () => {
@@ -593,15 +653,15 @@ describe( 'Chat target selection', () => {
 		} );
 		expect( input ).toBeEnabled();
 		const alert = await notice();
-		expect( alert ).toHaveTextContent( 'Connect a provider to build and edit your site.' );
+		expect( alert ).toHaveTextContent( 'No AI provider connected.' );
 		expect(
 			screen.queryByRole( 'button', { name: 'Connect WordPress.com' } )
 		).not.toBeInTheDocument();
-		fireEvent.change( input, { target: { value: 'Build a homepage' } } );
+		setComposerText( input, 'Build a homepage' );
 		fireEvent.click( sendButton() );
 		expect( sendButton() ).toBeEnabled();
 		fireEvent.keyDown( input, { key: 'Enter' } );
-		await waitFor( () => expect( input ).toHaveValue( 'Build a homepage' ) );
+		await waitFor( () => expect( composerText( input ) ).toBe( 'Build a homepage' ) );
 		expect( connector.startSite ).not.toHaveBeenCalled();
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Connect' } ) );
@@ -618,19 +678,176 @@ describe( 'Chat target selection', () => {
 		connector.setSessionModel.mockImplementation( async ( id, model ) => {
 			connector.state.sessions[ 0 ].entries.push( createModelChangeEntry( model ) );
 		} );
-		fireEvent.change( input, { target: { value: 'Preserve this draft' } } );
+		setComposerText( input, 'Preserve this draft' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Model' } ) );
-		fireEvent.click( await screen.findByRole( 'option', { name: /^Opus 5.5/ } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
+		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: /^Opus 5.5/ } ) );
 		await waitFor( () =>
 			expect( connector.setSessionModel ).toHaveBeenCalledWith( 'chat', 'claude-opus-5-5' )
 		);
-		expect( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ) ).toHaveValue(
-			'Preserve this draft'
-		);
+		expect(
+			composerText( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ) )
+		).toBe( 'Preserve this draft' );
 		expect( screen.getByRole( 'button', { name: 'Model' } ) ).toHaveAttribute(
 			'aria-description',
 			'Opus 5.5 · Anthropic'
 		);
+	} );
+
+	it.each( [ false, true ] )(
+		'starts a pinned model with its saved effort or a chat override (override %s)',
+		async ( override ) => {
+			const model = 'claude-sonnet-5-5';
+			const key = 'anthropic:' + model;
+			const connector = createFakeConnector(
+				{ sites: [ makeSite( { id: 'one', running: true } ) ] },
+				{ getAiSettings: async () => aiSettings( 'anthropic', [ 'anthropic' ] ) }
+			);
+			const preferences = await connector.getUserPreferences();
+			connector.getUserPreferences.mockResolvedValue( {
+				...preferences,
+				pinnedModels: [ key ],
+				pinnedModelEfforts: { [ key ]: 'high' },
+			} );
+			renderApp( { connector, path: '/sites/one/new' } );
+			const input = await screen.findByRole( 'combobox', COMPOSER );
+			const picker = await screen.findByRole( 'button', { name: 'Model' } );
+			expect( picker ).toHaveTextContent( 'High' );
+			fireEvent.click( picker );
+			fireEvent.click( await screen.findByRole( 'menuitem', { name: /Effort.*High/ } ) );
+			expect( await screen.findByRole( 'menuitemradio', { name: 'High' } ) ).toBeChecked();
+			fireEvent.click( screen.getByRole( 'menuitemradio', { name: override ? 'Low' : 'High' } ) );
+			setComposerText( input, 'Hello' );
+			fireEvent.click( sendButton() );
+			await waitFor( () =>
+				expect( connector.setSessionThinking ).toHaveBeenCalledWith(
+					expect.any( String ),
+					model,
+					override ? 'low' : 'high'
+				)
+			);
+			expect( connector.setUserPreferences ).not.toHaveBeenCalled();
+		}
+	);
+	it.each( [ 'high', undefined ] as const )(
+		'applies the new provider effort when two providers share a model ID (%s)',
+		async ( effort ) => {
+			const model = 'claude-sonnet-5-5';
+			const key = `github-copilot:${ model }`;
+			const provider = 'github-copilot';
+			const settings = aiSettings( 'anthropic', [ 'anthropic', provider ] );
+			settings.accounts[ provider ] = {
+				connected: true,
+				method: 'github',
+				models: [ { id: model } ],
+			};
+			const entries = [
+				{ type: 'custom', customType: 'studio.user_prompt', data: { text: 'Hello' } },
+				{ type: 'custom', customType: 'studio.session_context', data: { model, thinking: 'low' } },
+			] as SessionEntry[];
+			const connector = createFakeConnector(
+				{
+					sites: [ makeSite( { id: 'one', running: true } ) ],
+					sessions: [ { summary: makeSession( { id: 'chat', ownerSiteId: 'one' } ), entries } ],
+					preferences: {
+						pinnedModels: [ `anthropic:${ model }`, key ],
+						pinnedModelEfforts: effort ? { [ key ]: effort } : {},
+					},
+				},
+				{ getAiSettings: async () => settings }
+			);
+			renderApp( { connector, path: '/sessions/chat' } );
+			const picker = await screen.findByRole( 'button', { name: 'Model' } );
+			expect( picker ).toHaveTextContent( 'Low' );
+			fireEvent.click( picker );
+			const copilot = await screen.findByRole( 'menuitemradio', {
+				name: 'Sonnet 5.5',
+				checked: false,
+			} );
+			expect( copilot ).toHaveAttribute( 'aria-description', 'GitHub Copilot' );
+			fireEvent.click( copilot );
+			await waitFor( () =>
+				expect( connector.setSessionProvider ).toHaveBeenCalledWith(
+					'chat',
+					provider,
+					model,
+					effort ?? 'default'
+				)
+			);
+			expect( picker ).toHaveTextContent( effort ? 'High' : /^Sonnet 5\.5$/ );
+		}
+	);
+
+	it( 'sets how much the model thinks in the chat', async () => {
+		const { connector } = await setupChat( { provider: 'anthropic', signedIn: false } );
+		connector.setSessionThinking.mockImplementation( async ( id, model, thinking ) => {
+			connector.state.sessions[ 0 ].entries.push( {
+				type: 'custom',
+				customType: 'studio.session_context',
+				data: { model, thinking },
+			} as SessionEntry );
+		} );
+		const picker = screen.getByRole( 'button', { name: 'Model' } );
+		expect( picker ).toHaveTextContent( /^Sonnet 5\.5$/ );
+		fireEvent.click( picker );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Effort/ } ) );
+		expect( await screen.findByRole( 'menuitemradio', { name: 'Medium' } ) ).toBeChecked();
+		fireEvent.click( screen.getByRole( 'menuitemradio', { name: 'Off' } ) );
+		await waitFor( () =>
+			expect( picker ).toHaveAttribute(
+				'aria-description',
+				'Sonnet 5.5 · Anthropic · Thinking: Off'
+			)
+		);
+		expect( connector.setSessionThinking ).toHaveBeenCalledWith(
+			'chat',
+			'claude-sonnet-5-5',
+			'off'
+		);
+		expect( picker ).toHaveTextContent( 'Off' );
+		fireEvent.click( picker );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Effort/ } ) );
+		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'Medium' } ) );
+		await waitFor( () => expect( picker ).toHaveTextContent( /^Sonnet 5\.5$/ ) );
+	} );
+
+	it( 'shows an explicit local model effort and leaves its server default unlabeled', async () => {
+		const settings = aiSettings( 'local-llm', [ 'local-llm' ] );
+		settings.accounts[ 'local-llm' ] = {
+			connected: true,
+			method: 'server',
+			models: [ { id: 'local-llm/qwen3', label: 'Qwen3' } ],
+		};
+		const connector = createFakeConnector(
+			{ sites: [ makeSite( { id: 'one' } ) ] },
+			{ getAiSettings: async () => settings }
+		);
+		renderApp( { connector, path: '/sites/one/new' } );
+		const picker = await screen.findByRole( 'button', { name: 'Model' } );
+		await waitFor( () => expect( picker ).toHaveTextContent( /^Qwen3$/ ) );
+		fireEvent.click( picker );
+		fireEvent.click(
+			await screen.findByRole( 'menuitem', { name: /Effort.*Your server’s setting/ } )
+		);
+		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'Medium' } ) );
+		await waitFor( () => expect( picker ).toHaveTextContent( 'Medium' ) );
+	} );
+
+	it( 'doesn’t offer thinking levels on WordPress.com', async () => {
+		await setupChat( {
+			entries: [
+				{
+					type: 'custom',
+					customType: 'studio.session_context',
+					data: { model: 'fast', thinking: 'high' },
+				} as SessionEntry,
+			],
+		} );
+		const picker = screen.getByRole( 'button', { name: 'Model' } );
+		expect( picker ).toHaveTextContent( /^Fast$/ );
+		fireEvent.click( picker );
+		await screen.findByRole( 'menuitemradio', { name: /^Fast/ } );
+		expect( screen.queryByRole( 'menuitem', { name: /^Effort/ } ) ).not.toBeInTheDocument();
 	} );
 } );
 
@@ -663,11 +880,11 @@ describe( 'Chat pane context menu', () => {
 			},
 		},
 		{
-			name: 'status marker',
+			name: 'failure status marker',
 			entry: {
 				type: 'custom',
 				customType: 'studio.turn_closed',
-				data: { status: 'interrupted' },
+				data: { status: 'error' },
 			},
 		},
 	] )( 'does not open chat actions on a $name or its contents', async ( { entry } ) => {
@@ -753,17 +970,23 @@ describe( 'Chat pane context menu', () => {
 
 	it( 'preserves the native composer context menu and its draft', async () => {
 		const { input } = await setupChat( { pinnedProvider: 'wpcom' } );
-		fireEvent.change( input, { target: { value: 'Keep this draft' } } );
+		setComposerText( input, 'Keep this draft' );
 		const event = new MouseEvent( 'contextmenu', { bubbles: true, cancelable: true } );
 		fireEvent( input, event );
 		expect( event.defaultPrevented ).toBe( false );
 		expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument();
-		expect( input ).toHaveValue( 'Keep this draft' );
+		expect( composerText( input ) ).toBe( 'Keep this draft' );
 	} );
 } );
 
 describe( 'Chat attachment drop target', () => {
+	afterEach( () => clearComposerDrafts() );
 	const frame = () => document.querySelector( '[data-chat-transcript]' )!;
+	const browserDrag = ( html: string, url: string ) => ( {
+		types: [ 'text/html', 'text/uri-list' ],
+		files: [],
+		getData: ( type: string ) => ( type === 'text/html' ? html : url ),
+	} );
 
 	it( 'attaches a file once from the chat body and keeps it inside the composer', async () => {
 		const { input } = await setupChat();
@@ -810,6 +1033,66 @@ describe( 'Chat attachment drop target', () => {
 			expect( screen.queryByText( 'Drop to attach' ) ).not.toBeInTheDocument();
 		}
 	} );
+
+	it( 'waits for a dragged web image before sending the draft with its attachment', async () => {
+		const { connector, input } = await setupChat( { provider: 'anthropic', running: true } );
+		const download = deferred< Blob >();
+		connector.downloadChatImage.mockReturnValueOnce( download.promise );
+		setComposerText( input, 'Describe this image' );
+		const source = 'https://images.example.com/photo.png';
+		const page = 'https://example.com/gallery';
+		const dataTransfer = browserDrag( `<a href="${ page }"><img src="${ source }"></a>`, page );
+		fireEvent.dragEnter( input, { dataTransfer } );
+		expect( screen.getByText( 'Drop to attach' ) ).toBeInTheDocument();
+		expect( fireEvent.drop( input, { dataTransfer } ) ).toBe( false );
+		const send = screen.getByRole( 'button', { name: 'Send message' } );
+		expect( send ).toHaveAttribute( 'aria-disabled', 'true' );
+		expect(
+			screen.getByText( 'Attaching file…', { selector: '[role="status"]' } )
+		).toBeInTheDocument();
+		fireEvent.keyDown( input, { key: 'Enter' } );
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+
+		download.resolve( new Blob( [ 'image' ], { type: 'image/png' } ) );
+		expect( await screen.findByRole( 'listitem', { name: /^photo.png,/ } ) ).toBeVisible();
+		expect( send ).not.toHaveAttribute( 'aria-disabled', 'true' );
+		expect( screen.queryByText( 'Drop to attach' ) ).not.toBeInTheDocument();
+		expect( connector.downloadChatImage ).toHaveBeenCalledExactlyOnceWith(
+			source,
+			expect.any( AbortSignal )
+		);
+		expect( connector.getFilePath ).not.toHaveBeenCalled();
+		expect( composerText( input ) ).toBe( 'Describe this image' );
+		fireEvent.click( send );
+		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+		expect( connector.continueSession.mock.calls[ 0 ].slice( 1, 3 ) ).toEqual( [
+			'Describe this image',
+			expect.objectContaining( {
+				images: [ expect.objectContaining( { mimeType: 'image/png' } ) ],
+			} ),
+		] );
+	} );
+
+	it( 'attaches embedded image data directly and leaves ordinary links alone', async () => {
+		const { connector } = await setupChat();
+		const page = 'https://example.com/';
+		const link = browserDrag( `<a href="${ page }">Example</a>`, page );
+		expect( fireEvent.drop( frame(), { dataTransfer: link } ) ).toBe( true );
+		fireEvent.drop( frame(), {
+			dataTransfer: browserDrag( '', 'data:image/gif;base64,R0lGODlh' ),
+		} );
+		expect( await screen.findByRole( 'listitem', { name: /^image.gif,/ } ) ).toBeVisible();
+		expect( connector.downloadChatImage ).not.toHaveBeenCalled();
+	} );
+
+	it( 'reports an oversized image supplied as a browser URL', async () => {
+		const { connector } = await setupChat();
+		connector.downloadChatImage.mockResolvedValueOnce( 'too-large' );
+		fireEvent.drop( frame(), {
+			dataTransfer: browserDrag( '', 'https://example.com/photo.webp?size=original' ),
+		} );
+		expect( await screen.findByText( 'Images must be 5 MB or smaller.' ) ).toBeVisible();
+	} );
 } );
 
 describe( 'Annotation drafts during an active run', () => {
@@ -828,7 +1111,7 @@ describe( 'Annotation drafts during an active run', () => {
 
 	it( 'sends a direct annotation immediately while the chat is idle', async () => {
 		const { connector, input } = await setupChat( { pinnedProvider: 'wpcom' } );
-		fireEvent.change( input, { target: { value: 'Keep my draft' } } );
+		setComposerText( input, 'Keep my draft' );
 		let accept!: () => void;
 		const originalContinue = connector.continueSession.getMockImplementation()!;
 		connector.continueSession.mockImplementationOnce( async ( ...args ) => {
@@ -850,7 +1133,7 @@ describe( 'Annotation drafts during an active run', () => {
 				] ),
 			} )
 		);
-		expect( input ).toHaveValue( 'Keep my draft' );
+		expect( composerText( input ) ).toBe( 'Keep my draft' );
 		await waitFor( () => expect( getSiteAnnotations( SITE_ID ).notes ).toHaveLength( 0 ) );
 	} );
 
@@ -858,7 +1141,7 @@ describe( 'Annotation drafts during an active run', () => {
 		'queues direct annotations and preserves composer saves during a run (direct: %s)',
 		async ( direct ) => {
 			const { connector, input } = await setupChat( { pinnedProvider: 'wpcom' } );
-			fireEvent.change( input, { target: { value: 'Keep my draft' } } );
+			setComposerText( input, 'Keep my draft' );
 			fireEvent.click( sendButton() );
 			await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
 			const runId = ( await connector.continueSession.mock.results[ 0 ].value ).runId;
@@ -869,7 +1152,7 @@ describe( 'Annotation drafts during an active run', () => {
 					event: { type: 'run.started', timestamp: new Date().toISOString() },
 				} as AgentRunEvent )
 			);
-			fireEvent.change( input, { target: { value: 'Keep my draft' } } );
+			setComposerText( input, 'Keep my draft' );
 			const id = addNote();
 			act( () =>
 				requestAnnotationSend( { siteId: SITE_ID, noteIds: direct ? [ id ] : undefined } )
@@ -882,7 +1165,7 @@ describe( 'Annotation drafts during an active run', () => {
 				expect( screen.queryByLabelText( 'Queued messages' ) ).not.toBeInTheDocument();
 			}
 			expect( connector.continueSession ).toHaveBeenCalledOnce();
-			expect( input ).toHaveValue( 'Keep my draft' );
+			expect( composerText( input ) ).toBe( 'Keep my draft' );
 			act( () =>
 				connector.emit( 'onAgentEvent', {
 					sessionId: 'chat',

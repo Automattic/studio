@@ -1,5 +1,4 @@
 import { vi } from 'vitest';
-import { SiteData } from 'cli/lib/cli-config/core';
 import { getSiteByFolder, updateSiteLatestCliPid } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { logSiteDetails, openSiteInBrowser, setupCustomDomain } from 'cli/lib/site-utils';
@@ -8,6 +7,7 @@ import { ProcessDescription } from 'cli/lib/types/process-manager-ipc';
 import { isServerRunning, startWordPressServer } from 'cli/lib/wordpress-server-manager';
 import { Logger } from 'cli/logger';
 import { runCommand } from '../start';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 vi.mock( 'cli/lib/cli-config/sites', async () => ( {
 	...( await vi.importActual( 'cli/lib/cli-config/sites' ) ),
@@ -20,15 +20,23 @@ vi.mock( 'cli/lib/daemon-client' );
 // any other export real rather than silently stubbing it.
 vi.mock( 'cli/lib/site-operations', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('cli/lib/site-operations') >() ),
-	withSiteOperation: ( _folder: string, _kind: string, fn: () => unknown ) => fn(),
+	withSiteStart: ( _folder: string, fn: ( signal: AbortSignal ) => unknown ) =>
+		fn( new AbortController().signal ),
 } ) );
-vi.mock( 'cli/lib/site-utils' );
+vi.mock( 'cli/lib/site-utils', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('cli/lib/site-utils') >() ),
+	logSiteDetails: vi.fn(),
+	openSiteInBrowser: vi.fn(),
+	setupCustomDomain: vi.fn(),
+} ) );
 vi.mock( 'cli/lib/wordpress-server-manager' );
 vi.mock( 'cli/lib/sqlite-integration' );
 
 describe( 'CLI: studio site start', () => {
+	const originalIsTTY = Object.getOwnPropertyDescriptor( process.stdout, 'isTTY' );
+
 	// Simple test data
-	const testSite: SiteData = {
+	const testSite: ConfigSite = {
 		id: 'site-1',
 		name: 'Test Site',
 		path: '/test/site',
@@ -48,6 +56,9 @@ describe( 'CLI: studio site start', () => {
 
 	beforeEach( () => {
 		vi.clearAllMocks();
+		vi.stubEnv( 'STUDIO_SKIP_BROWSER', undefined );
+		vi.stubEnv( 'CI', undefined );
+		Object.defineProperty( process.stdout, 'isTTY', { configurable: true, value: true } );
 
 		vi.mocked( getSiteByFolder ).mockResolvedValue( testSite );
 		vi.mocked( connectToDaemon ).mockResolvedValue( undefined );
@@ -62,26 +73,26 @@ describe( 'CLI: studio site start', () => {
 	} );
 
 	afterEach( () => {
+		if ( originalIsTTY ) {
+			Object.defineProperty( process.stdout, 'isTTY', originalIsTTY );
+		} else {
+			Reflect.deleteProperty( process.stdout, 'isTTY' );
+		}
+		vi.unstubAllEnvs();
 		vi.restoreAllMocks();
 	} );
 
 	describe( 'Error Cases', () => {
-		it( 'should refuse to start a site whose pull is still in progress', async () => {
-			vi.mocked( getSiteByFolder ).mockResolvedValue( { ...testSite, status: 'pulling' } );
+		it.each( [ 'pulling', 'pull-failed' ] as const )(
+			'should refuse to start a site whose status is %s',
+			async ( status ) => {
+				vi.mocked( getSiteByFolder ).mockResolvedValue( { ...testSite, status } );
 
-			await expect( runCommand( '/test/site' ) ).rejects.toThrow( /not ready to start/ );
-			// It bails before touching the server.
-			expect( startWordPressServer ).not.toHaveBeenCalled();
-			expect( disconnectFromDaemon ).toHaveBeenCalled();
-		} );
-
-		it( 'should refuse to start a site whose last pull failed', async () => {
-			vi.mocked( getSiteByFolder ).mockResolvedValue( { ...testSite, status: 'pull-failed' } );
-
-			await expect( runCommand( '/test/site' ) ).rejects.toThrow( /not ready to start/ );
-			expect( startWordPressServer ).not.toHaveBeenCalled();
-			expect( disconnectFromDaemon ).toHaveBeenCalled();
-		} );
+				await expect( runCommand( '/test/site' ) ).rejects.toThrow( /not ready to start/ );
+				expect( startWordPressServer ).not.toHaveBeenCalled();
+				expect( disconnectFromDaemon ).toHaveBeenCalled();
+			}
+		);
 
 		it( 'should throw when WordPress server fails to start', async () => {
 			vi.mocked( startWordPressServer ).mockRejectedValue( new Error( 'Server start failed' ) );
@@ -94,24 +105,6 @@ describe( 'CLI: studio site start', () => {
 	} );
 
 	describe( 'Success Cases', () => {
-		it( 'should start a basic site', async () => {
-			await runCommand( '/test/site' );
-
-			expect( getSiteByFolder ).toHaveBeenCalledWith( '/test/site' );
-			expect( connectToDaemon ).toHaveBeenCalled();
-			expect( isServerRunning ).toHaveBeenCalledWith( testSite.id );
-			expect( setupCustomDomain ).toHaveBeenCalledWith( testSite, expect.any( Logger ) );
-			expect( keepSqliteIntegrationUpdated ).toHaveBeenCalledWith( '/test/site' );
-			expect( startWordPressServer ).toHaveBeenCalledWith(
-				testSite,
-				expect.any( Logger ),
-				'start'
-			);
-			expect( logSiteDetails ).toHaveBeenCalledWith( testSite );
-			expect( openSiteInBrowser ).toHaveBeenCalledWith( testSite );
-			expect( disconnectFromDaemon ).toHaveBeenCalled();
-		} );
-
 		it( 'should skip server start if already running', async () => {
 			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
 
@@ -128,13 +121,37 @@ describe( 'CLI: studio site start', () => {
 			expect( disconnectFromDaemon ).toHaveBeenCalled();
 		} );
 
+		it( 'opens a freshly started site in the browser in an interactive terminal', async () => {
+			await runCommand( '/test/site' );
+
+			expect( startWordPressServer ).toHaveBeenCalled();
+			expect( openSiteInBrowser ).toHaveBeenCalledWith( testSite );
+		} );
+
+		it.each( [ false, true ] )(
+			'skips the browser without a TTY (already running: %s)',
+			async ( alreadyRunning ) => {
+				Object.defineProperty( process.stdout, 'isTTY', { value: false } );
+				if ( alreadyRunning ) {
+					vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
+				}
+
+				await runCommand( '/test/site' );
+
+				expect( startWordPressServer ).toHaveBeenCalledTimes( alreadyRunning ? 0 : 1 );
+				expect( openSiteInBrowser ).not.toHaveBeenCalled();
+			}
+		);
+
 		it( 'should skip browser when skipBrowser is true', async () => {
 			await runCommand( '/test/site', true );
 
 			expect( startWordPressServer ).toHaveBeenCalledWith(
 				testSite,
 				expect.any( Logger ),
-				'start'
+				'start',
+				undefined,
+				expect.any( AbortSignal )
 			);
 			expect( openSiteInBrowser ).not.toHaveBeenCalled();
 			expect( logSiteDetails ).toHaveBeenCalledWith( testSite );

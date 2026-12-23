@@ -1,17 +1,17 @@
-import { SiteData } from 'cli/lib/cli-config/core';
 import type { ImportExportEventEmitter } from '../events';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { Ignore } from 'ignore';
 
 export interface ExportOptions {
-	site: SiteData;
+	site: ConfigSite;
 	backupFile: string;
 	includes: { [ index in ExportOptionsIncludes ]: boolean };
 	phpVersion: string;
 	splitDatabaseDumpByTable?: boolean;
 	specificSelectionPaths?: string[];
 	ignoreFilter?: Ignore;
-	// Leave the local-only constants Studio writes out of the archived wp-config.php
-	stripStudioWpConfigConstants?: boolean;
+	// The host owns its wp-config.php, so a push must not replace it.
+	excludeWpConfig?: boolean;
 }
 
 type ExportOptionsIncludes = 'wpContent' | 'database';

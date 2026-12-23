@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
 	clampResizablePanelWidth,
+	LIVE_SITE_PAGE_SIZE,
+	readLiveSiteCount,
+	storeLiveSiteCount,
 	SITE_CHAT_HIDDEN_STORAGE_KEY,
 	LEGACY_PANEL_OPEN_STORAGE_KEY,
 	hasCustomPanelLayout,
@@ -55,7 +58,7 @@ describe( 'getPanelSplitLayout', () => {
 		expect( getPanelSplitLayout( 1000, 100 ).panelWidth ).toBe( 640 );
 	} );
 
-	it.each( [ 320, 540 ] )( 'gives chat the full frame at %ipx', ( width ) => {
+	it.each( [ 320, 580, 719 ] )( 'gives chat the full frame at %ipx', ( width ) => {
 		expect( getPanelSplitLayout( width, 360 ) ).toEqual( {
 			contentWidth: width,
 			panelWidth: 0,
@@ -64,12 +67,12 @@ describe( 'getPanelSplitLayout', () => {
 		} );
 	} );
 
-	it( 'splits a frame too narrow for both floors in their proportion, and fixes it', () => {
-		const layout = getPanelSplitLayout( 544, 600 );
-		expect( layout.contentWidth ).toBe( 272 );
-		expect( layout.panelWidth ).toBe( 272 );
-		expect( layout.panelMinWidth ).toBe( 272 );
-		expect( layout.panelMaxWidth ).toBe( 272 );
+	it( 'fits both panes at the split minimum', () => {
+		const layout = getPanelSplitLayout( 720, 600 );
+		expect( layout.contentWidth ).toBe( 360 );
+		expect( layout.panelWidth ).toBe( 360 );
+		expect( layout.panelMinWidth ).toBe( 360 );
+		expect( layout.panelMaxWidth ).toBe( 360 );
 	} );
 } );
 
@@ -100,4 +103,13 @@ it( 'ignores obsolete panel visibility when checking for a custom layout', () =>
 	expect( hasCustomPanelLayout() ).toBe( false );
 	resetPanelLayout();
 	expect( localStorage.length ).toBe( 0 );
+} );
+
+it( 'enables interface reset for an expanded Live site list and restores its first page', () => {
+	localStorage.clear();
+	storeLiveSiteCount( LIVE_SITE_PAGE_SIZE * 2 );
+	expect( hasCustomPanelLayout() ).toBe( true );
+	resetPanelLayout();
+	expect( readLiveSiteCount() ).toBe( LIVE_SITE_PAGE_SIZE );
+	expect( hasCustomPanelLayout() ).toBe( false );
 } );

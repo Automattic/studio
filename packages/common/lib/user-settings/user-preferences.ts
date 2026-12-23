@@ -1,19 +1,29 @@
+import { pinnedModelChangeSchema, applyPinnedModelChange } from './pinned-models';
 import fs from 'node:fs/promises';
-import { SITES_PROVIDER_IDS, type SitesProviderId } from '@studio/providers';
-import { z } from 'zod';
-import { readAppConfig, updateAppConfig, type AppConfig } from '@studio/common/lib/app-config';
-import { isSupportedLocale } from '@studio/common/lib/locale';
-import { updateMuPluginSettings } from '@studio/common/lib/mu-plugin-settings';
-import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import {
-	isAnalyticsOptedOutInConfig,
-	readSharedConfig,
-	updateSharedConfig,
-} from '@studio/common/lib/shared-config';
+	getAiModels,
+	THINKING_LEVELS,
+	type ThinkingLevel,
+	SITES_PROVIDER_IDS,
+	type SitesProviderId,
+} from '@studio/providers';
+import { z } from 'zod';
+import { readConfig, updateConfig } from '@studio/common/lib/config/store';
+import { readExperimentalFeatures } from '@studio/common/lib/experimental-features';
+import {
+	EXPERIMENTAL_FEATURE_IDS,
+	type ExperimentalFeatureId,
+} from '@studio/common/lib/experimental-features-list';
+import { isSupportedLocale } from '@studio/common/lib/locale';
+import { updateConfigAndMuPluginSettings } from '@studio/common/lib/mu-plugin-settings';
+import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
 import {
 	DEFAULT_COLOR_SCHEME,
 	DEFAULT_HIDE_FRONTEND_ADMIN_BAR,
+	DEFAULT_PREVIEW_TOOLBAR,
+	PREVIEW_TOOLBAR_ACTIONS,
 	getColorTint,
 	getDefaultSidebarChatSort,
 	SIDEBAR_PINNED_SORTS,
@@ -25,11 +35,24 @@ import {
 } from '@studio/common/lib/user-settings/preferences';
 import { DEFAULT_TERMINAL, SUPPORTED_TERMINALS } from '@studio/common/lib/user-settings/terminal';
 import { SUPPORTED_BROWSERS, type SupportedBrowser } from './browser';
+import {
+	applySidebarChatOrder,
+	applySidebarSectionChange,
+	applySidebarSiteNameChange,
+	sidebarSiteNameChangeSchema,
+	applySidebarSiteOrder,
+	applyWorkspaceSiteOrder,
+	sidebarSectionChangeSchema,
+	sidebarSectionsSchema,
+	withSidebarSectionSorts,
+	type SidebarSection,
+} from './sidebar-sections';
 import type { TracksEventName, TracksProps } from '@studio/common/lib/record-tracks-event';
 import type { SupportedEditor } from '@studio/common/lib/user-settings/editor';
 import type {
 	ColorScheme,
 	ColorTint,
+	PreviewToolbarAction,
 	QuitSitesBehavior,
 	SidebarPinnedSort,
 	SidebarSiteSort,
@@ -38,8 +61,8 @@ import type {
 import type { SupportedTerminal } from '@studio/common/lib/user-settings/terminal';
 
 /**
- * The user's preferences, read and written by both Studio apps: `app.json` for
- * the UI preferences, `shared.json` for locale and the analytics opt-out.
+ * The user's preferences, read and written by both Studio apps, in the config file's
+ * `preferences` section. Each is parsed on its own, falling back to its default.
  */
 
 export interface UserPreferences extends ColorTint {
@@ -53,21 +76,41 @@ export interface UserPreferences extends ColorTint {
 	analyticsEnabled: boolean;
 	defaultSiteDirectory: string;
 	defaultHostingProvider: SitesProviderId | null;
-	// The sidebar's Pinned group, in order, as `site:<id>` and `chat:<id>` keys.
+	// Ordered provider:model keys shown in the composer's Favorites group.
+	pinnedModels?: string[];
+	pinnedModelEfforts?: Record< string, ThinkingLevel >;
+	// The sidebar's Pinned group, in order, as site and chat keys.
 	sidebarPins: string[];
+	sidebarSections: SidebarSection[];
+	sidebarGroupOrder: string[];
 	sidebarPinnedSort: SidebarPinnedSort;
 	sidebarSiteSort: SidebarSiteSort;
+	sidebarSiteOrder?: string[];
 	sidebarChatSort: SidebarChatSort;
+	sidebarSiteNames?: Record< string, string >;
 	// Each site's chats in the order the user dragged them into, by site id.
 	sidebarChatOrder: Record< string, string[] >;
+	// The pinned browser shortcuts, in toolbar order.
+	previewToolbar: PreviewToolbarAction[];
 	showRecentChats: boolean;
+	confirmChatArchive: boolean;
 	// Opening a site's chats in the sidebar folds the others.
 	autoCollapseSites: boolean;
 	// Start a stopped local site when a chat message is sent to it.
 	autoStartSiteOnChat: boolean;
 	openChatOnSiteStart: boolean;
 	hideFrontendAdminBar: boolean;
+	followUpBehavior: 'queue' | 'steer';
 	batchAnnotations: boolean;
+	// Multiplayer mode, an experimental feature. Read-only.
+	multiplayer: boolean;
+	// The experimental features offered in Settings, and whether each is on.
+	experimentalFeatures: Partial< Record< ExperimentalFeatureId, boolean > >;
+	// Studio Code acts without asking for confirmation, unless an action could do
+	// grave harm beyond a site. Off is Ask, the default.
+	agentAutoMode: boolean;
+	// Checkpoints saved before each prompt, pull and import.
+	checkpointsEnabled: boolean;
 }
 
 // Passed in, so this stays a pure reader over the config files.
@@ -88,11 +131,18 @@ const optionalTerminal = z.enum( SUPPORTED_TERMINALS ).nullable().catch( null );
 const colorSchemeWithDefault = z.enum( SUPPORTED_COLOR_SCHEMES ).catch( DEFAULT_COLOR_SCHEME );
 const optionalQuitSitesBehavior = z.enum( QUIT_SITES_BEHAVIORS ).optional().catch( undefined );
 const nonEmptyString = z.string().nonempty();
+const previewToolbarSchema = z
+	.array( z.enum( PREVIEW_TOOLBAR_ACTIONS ) )
+	.transform( ( actions ) => [ ...new Set( actions ) ] );
 const sidebarPinsSchema = z.array( z.string() );
+const sidebarSiteNamesSchema = z.record( z.string(), z.string() );
 const sidebarChatOrderSchema = z.record( z.string(), z.array( z.string() ) );
+const sidebarSiteSortSchema = z.enum( SIDEBAR_SITE_SORTS ).catch( 'manual' );
 
 // `null` clears a preference back to its default; JSON drops `undefined` keys,
 // so a clear can't travel as one.
+const pinnedModelEffortsSchema = z.record( z.string(), z.enum( THINKING_LEVELS ) );
+
 export const userPreferencesPatchSchema = z.object( {
 	editor: editorSchema.nullish(),
 	browser: z.enum( SUPPORTED_BROWSERS ).nullish(),
@@ -104,17 +154,33 @@ export const userPreferencesPatchSchema = z.object( {
 	analyticsEnabled: z.boolean().nullish(),
 	defaultSiteDirectory: z.string().nullish(),
 	defaultHostingProvider: z.enum( SITES_PROVIDER_IDS ).nullish(),
+	pinnedEffortChange: z
+		.object( { key: z.string(), level: z.enum( THINKING_LEVELS ).nullable() } )
+		.optional(),
+	pinnedModelChange: pinnedModelChangeSchema.optional(),
 	sidebarPins: sidebarPinsSchema.nullish(),
+	sidebarPinToAdd: z.string().min( 1 ).optional(),
+	previewToolbar: previewToolbarSchema.nullish(),
+	sidebarSectionChange: sidebarSectionChangeSchema.optional(),
+	sidebarGroupOrder: z.array( z.string() ).optional(),
 	sidebarPinnedSort: z.enum( SIDEBAR_PINNED_SORTS ).nullish(),
 	sidebarSiteSort: z.enum( SIDEBAR_SITE_SORTS ).nullish(),
 	sidebarChatSort: z.enum( SIDEBAR_CHAT_SORTS ).nullish(),
+	sidebarSiteNameChange: sidebarSiteNameChangeSchema.optional(),
 	sidebarChatOrder: sidebarChatOrderSchema.nullish(),
 	showRecentChats: z.boolean().nullish(),
+	confirmChatArchive: z.boolean().nullish(),
 	autoCollapseSites: z.boolean().nullish(),
 	autoStartSiteOnChat: z.boolean().nullish(),
 	openChatOnSiteStart: z.boolean().nullish(),
 	hideFrontendAdminBar: z.boolean().nullish(),
+	followUpBehavior: z.enum( [ 'queue', 'steer' ] ).nullish(),
 	batchAnnotations: z.boolean().nullish(),
+	experimentalFeatureChange: z
+		.object( { id: z.enum( EXPERIMENTAL_FEATURE_IDS ), enabled: z.boolean() } )
+		.optional(),
+	agentAutoMode: z.boolean().nullish(),
+	checkpointsEnabled: z.boolean().nullish(),
 	accentColor: z
 		.string()
 		.regex( /^#[0-9a-f]{6}$/i )
@@ -128,8 +194,10 @@ export const userPreferencesPatchSchema = z.object( {
 
 export type UserPreferencesPatch = z.infer< typeof userPreferencesPatchSchema >;
 
-// Patch key -> `app.json` field. Also answers whether the lock is needed.
-const APP_CONFIG_KEYS = [
+const sidebarSiteOrderSchema = z.array( z.string() ).optional().catch( undefined );
+
+// Patch key -> stored field.
+const STORED_KEYS = [
 	[ 'editor', 'preferredEditor' ],
 	[ 'browser', 'preferredBrowser' ],
 	[ 'terminal', 'preferredTerminal' ],
@@ -138,34 +206,51 @@ const APP_CONFIG_KEYS = [
 	[ 'defaultSiteDirectory', 'defaultSiteDirectory' ],
 	[ 'defaultHostingProvider', 'defaultHostingProvider' ],
 	[ 'sidebarPins', 'sidebarPins' ],
+	[ 'previewToolbar', 'previewToolbar' ],
 	[ 'sidebarPinnedSort', 'sidebarPinnedSort' ],
+	[ 'sidebarGroupOrder', 'sidebarGroupOrder' ],
 	[ 'sidebarSiteSort', 'sidebarSiteSort' ],
 	[ 'sidebarChatSort', 'sidebarChatSort' ],
 	[ 'sidebarChatOrder', 'sidebarChatOrder' ],
 	[ 'showRecentChats', 'showRecentChats' ],
+	[ 'confirmChatArchive', 'confirmChatArchive' ],
 	[ 'autoCollapseSites', 'autoCollapseSites' ],
 	[ 'autoStartSiteOnChat', 'autoStartSiteOnChat' ],
 	[ 'openChatOnSiteStart', 'openChatOnSiteStart' ],
 	[ 'hideFrontendAdminBar', 'hideFrontendAdminBar' ],
+	[ 'followUpBehavior', 'followUpBehavior' ],
 	[ 'batchAnnotations', 'batchAnnotations' ],
+	[ 'agentAutoMode', 'agentAutoMode' ],
+	[ 'checkpointsEnabled', 'checkpointsEnabled' ],
 	[ 'accentColor', 'accentColor' ],
 	[ 'tintIntensity', 'tintIntensity' ],
 	[ 'contrast', 'contrast' ],
+	[ 'locale', 'locale' ],
 ] as const satisfies readonly ( readonly [ keyof UserPreferencesPatch, string ] )[];
 
-function getDefaultSiteDirectory( config: AppConfig, sitesRoot: string ): string {
+type Preferences = Record< string, unknown >;
+
+function readPinnedModels( config: Preferences ): string[] {
+	return z
+		.array( z.string() )
+		.default( () => getAiModels( 'wpcom' ).map( ( { id } ) => 'wpcom:' + id ) )
+		.catch( [] )
+		.parse( config.pinnedModels ?? config.favoriteModels );
+}
+
+function getDefaultSiteDirectory( config: Preferences, sitesRoot: string ): string {
 	return nonEmptyString.safeParse( config.defaultSiteDirectory ).data ?? sitesRoot;
 }
 
-// Where new and duplicated sites go: the desktop's preference, else the sites root.
+// Where new and duplicated sites go: the user's preference, else the sites root.
 export async function readDefaultSiteDirectory( sitesRoot: string ): Promise< string > {
-	return getDefaultSiteDirectory( await readAppConfig(), sitesRoot );
+	return getDefaultSiteDirectory( ( await readConfig() ).preferences, sitesRoot );
 }
 
 export async function readUserPreferences( {
 	sitesRoot,
 }: UserPreferencesContext ): Promise< UserPreferences > {
-	const [ config, shared ] = await Promise.all( [ readAppConfig(), readSharedConfig() ] );
+	const config: Preferences = ( await readConfig() ).preferences;
 	const {
 		autoStartSiteOnChat,
 		openChatOnSiteStart,
@@ -175,6 +260,11 @@ export async function readUserPreferences( {
 	} = INTERFACE_PREFERENCE_DEFAULTS;
 
 	const sidebarChatOrder = sidebarChatOrderSchema.catch( {} ).parse( config.sidebarChatOrder );
+	const sidebarSiteSort = sidebarSiteSortSchema.parse( config.sidebarSiteSort );
+	const sidebarChatSort = z
+		.enum( SIDEBAR_CHAT_SORTS )
+		.catch( getDefaultSidebarChatSort( sidebarChatOrder ) )
+		.parse( config.sidebarChatSort );
 	return {
 		editor: optionalEditor.parse( config.preferredEditor ?? null ),
 		browser: z
@@ -185,26 +275,40 @@ export async function readUserPreferences( {
 		terminal: optionalTerminal.parse( config.preferredTerminal ?? null ),
 		colorScheme: colorSchemeWithDefault.parse( config.colorScheme ),
 		quitSitesBehavior: optionalQuitSitesBehavior.parse( config.quitSitesBehavior ),
-		locale: shared.locale,
-		analyticsEnabled: ! isAnalyticsOptedOutInConfig( shared ),
+		locale: typeof config.locale === 'string' ? config.locale : undefined,
+		analyticsEnabled: config.analyticsOptOut !== true,
 		defaultSiteDirectory: getDefaultSiteDirectory( config, sitesRoot ),
 		defaultHostingProvider: z
 			.enum( SITES_PROVIDER_IDS )
 			.nullable()
 			.catch( null )
 			.parse( config.defaultHostingProvider ),
+		pinnedModelEfforts: pinnedModelEffortsSchema.catch( {} ).parse( config.pinnedModelEfforts ),
+		pinnedModels: readPinnedModels( config ),
 		sidebarPins: sidebarPinsSchema.catch( [] ).parse( config.sidebarPins ),
+		previewToolbar: previewToolbarSchema
+			.catch( [ ...DEFAULT_PREVIEW_TOOLBAR ] )
+			.parse( config.previewToolbar ),
+		sidebarGroupOrder: z.array( z.string() ).catch( [] ).parse( config.sidebarGroupOrder ),
+		sidebarSections: withSidebarSectionSorts(
+			sidebarSectionsSchema.catch( [] ).parse( config.sidebarSections ),
+			sidebarSiteSort,
+			sidebarChatSort
+		),
+		sidebarSiteNames: sidebarSiteNamesSchema
+			.optional()
+			.catch( undefined )
+			.parse( config.sidebarSiteNames ),
 		sidebarChatOrder,
 		sidebarPinnedSort: z
 			.enum( SIDEBAR_PINNED_SORTS )
 			.catch( 'type' )
 			.parse( config.sidebarPinnedSort ),
-		sidebarSiteSort: z.enum( SIDEBAR_SITE_SORTS ).catch( 'manual' ).parse( config.sidebarSiteSort ),
-		sidebarChatSort: z
-			.enum( SIDEBAR_CHAT_SORTS )
-			.catch( getDefaultSidebarChatSort( sidebarChatOrder ) )
-			.parse( config.sidebarChatSort ),
+		sidebarSiteSort,
+		sidebarSiteOrder: sidebarSiteOrderSchema.parse( config.sidebarSiteOrder ),
+		sidebarChatSort,
 		showRecentChats: z.boolean().catch( showRecentChats ).parse( config.showRecentChats ),
+		confirmChatArchive: config.confirmChatArchive !== false,
 		autoCollapseSites: z.boolean().catch( autoCollapseSites ).parse( config.autoCollapseSites ),
 		autoStartSiteOnChat: z
 			.boolean()
@@ -215,12 +319,59 @@ export async function readUserPreferences( {
 			.catch( openChatOnSiteStart )
 			.parse( config.openChatOnSiteStart ),
 		batchAnnotations: z.boolean().catch( batchAnnotations ).parse( config.batchAnnotations ),
+		multiplayer: isMultiplayerEnabled(),
+		experimentalFeatures: await readExperimentalFeatures(),
+		followUpBehavior: config.followUpBehavior === 'steer' ? 'steer' : 'queue',
+		agentAutoMode: config.agentAutoMode === true,
 		hideFrontendAdminBar: z
 			.boolean()
 			.catch( DEFAULT_HIDE_FRONTEND_ADMIN_BAR )
 			.parse( config.hideFrontendAdminBar ),
+		checkpointsEnabled: config.checkpointsEnabled !== false,
 		...getColorTint( config ),
 	};
+}
+
+// Drops a deleted site from the sidebar's pins and chat order.
+export function forgetSiteInSidebar( preferences: Preferences, siteId: string ): void {
+	const pins = sidebarPinsSchema.catch( [] ).parse( preferences.sidebarPins );
+	if ( pins.includes( `site:${ siteId }` ) ) {
+		preferences.sidebarPins = pins.filter( ( pin ) => pin !== `site:${ siteId }` );
+	}
+	const sections = sidebarSectionsSchema.safeParse( preferences.sidebarSections ).data;
+	if ( sections?.some( ( section ) => section.siteIds.includes( siteId ) ) ) {
+		preferences.sidebarSections = sections.map( ( section ) => ( {
+			...section,
+			siteIds: section.siteIds.filter( ( id ) => id !== siteId ),
+		} ) );
+	}
+	const chatOrder = sidebarChatOrderSchema.catch( {} ).parse( preferences.sidebarChatOrder );
+	if ( siteId in chatOrder ) {
+		delete chatOrder[ siteId ];
+		preferences.sidebarChatOrder = chatOrder;
+	}
+}
+
+export async function readPreferredTerminal(): Promise< SupportedTerminal > {
+	return terminalWithDefault.parse( ( await readConfig() ).preferences.preferredTerminal );
+}
+
+export async function readQuitSitesBehavior(): Promise< QuitSitesBehavior | undefined > {
+	return optionalQuitSitesBehavior.parse( ( await readConfig() ).preferences.quitSitesBehavior );
+}
+
+export async function writeQuitSitesBehavior( behavior: QuitSitesBehavior ): Promise< void > {
+	await updateConfig( ( { preferences } ) => {
+		preferences.quitSitesBehavior = behavior;
+	} );
+}
+
+export async function readAgentAutoMode( sessionId?: string ): Promise< boolean > {
+	const { preferences, sessions } = await readConfig();
+	return (
+		( sessionId ? sessions[ sessionId ]?.skipConfirmations : undefined ) ??
+		preferences.agentAutoMode === true
+	);
 }
 
 async function ensureWritableDirectory( directory: string ): Promise< void > {
@@ -236,14 +387,14 @@ async function getChangeEvents(
 	sitesRoot: string
 ): Promise< Array< [ TracksEventName, TracksProps ] > > {
 	const surface = patch.surface ?? 'settings';
-	const [ config, shared ] = await Promise.all( [ readAppConfig(), readSharedConfig() ] );
+	const config: Preferences = ( await readConfig() ).preferences;
 	const events: Array< [ TracksEventName, TracksProps ] > = [];
 	const { colorScheme, locale, editor, terminal, defaultSiteDirectory, quitSitesBehavior } = patch;
 
 	if ( colorScheme && colorScheme !== colorSchemeWithDefault.parse( config.colorScheme ) ) {
 		events.push( [ TRACKS_EVENTS.SETTING_APPEARANCE_CHANGE, { mode: colorScheme, surface } ] );
 	}
-	if ( locale && locale !== shared.locale ) {
+	if ( locale && locale !== config.locale ) {
 		events.push( [ TRACKS_EVENTS.SETTING_LANGUAGE_CHANGE, { locale, surface } ] );
 	}
 	if ( editor && editor !== config.preferredEditor ) {
@@ -292,44 +443,146 @@ export async function writeUserPreferences(
 		await record();
 	}
 
-	const appEntries = APP_CONFIG_KEYS.filter( ( [ key ] ) => key in patch );
-
-	if ( appEntries.length > 0 ) {
-		const update = 'hideFrontendAdminBar' in patch ? updateMuPluginSettings : updateAppConfig;
-		await update( ( config ) => {
-			for ( const [ patchKey, configKey ] of appEntries ) {
-				const value = patch[ patchKey ];
-				if ( value === null || value === undefined ) {
-					delete config[ configKey ];
-				} else {
-					config[ configKey ] = value;
-				}
+	const entries = STORED_KEYS.filter( ( [ key ] ) => key in patch );
+	const update = 'hideFrontendAdminBar' in patch ? updateConfigAndMuPluginSettings : updateConfig;
+	await update( ( { preferences, sites } ) => {
+		const stored: Preferences = preferences;
+		const change = patch.sidebarSectionChange;
+		if (
+			Array.isArray( stored.sidebarSections ) &&
+			( 'sidebarSiteSort' in patch ||
+				'sidebarChatSort' in patch ||
+				change?.type === 'reorderSite' ||
+				change?.type === 'reorderChats' )
+		) {
+			// Capture inherited sorts before the Sites defaults can change.
+			const chatOrder = sidebarChatOrderSchema.catch( {} ).parse( stored.sidebarChatOrder );
+			stored.sidebarSections = withSidebarSectionSorts(
+				sidebarSectionsSchema.catch( [] ).parse( stored.sidebarSections ),
+				sidebarSiteSortSchema.parse( stored.sidebarSiteSort ),
+				z
+					.enum( SIDEBAR_CHAT_SORTS )
+					.catch( getDefaultSidebarChatSort( chatOrder ) )
+					.parse( stored.sidebarChatSort )
+			);
+		}
+		for ( const [ patchKey, storedKey ] of entries ) {
+			const value = patch[ patchKey ];
+			if ( value === null || value === undefined ) {
+				delete stored[ storedKey ];
+			} else {
+				stored[ storedKey ] = value;
 			}
-		} );
-	}
-
-	// Accumulated so a patch touching both fields takes the lockfile once.
-	const sharedPatch: Partial< Parameters< typeof updateSharedConfig >[ 0 ] > = {};
-	if ( patch.locale ) {
-		sharedPatch.locale = patch.locale;
-	}
-	if ( typeof patch.analyticsEnabled === 'boolean' ) {
-		sharedPatch.analyticsOptOut = ! patch.analyticsEnabled;
-	}
-	if ( Object.keys( sharedPatch ).length > 0 ) {
-		await updateSharedConfig( sharedPatch );
-	}
+		}
+		if ( patch.pinnedModelChange ) {
+			stored.pinnedModels = applyPinnedModelChange(
+				readPinnedModels( stored ),
+				patch.pinnedModelChange
+			);
+			delete stored.favoriteModels;
+		}
+		if ( patch.pinnedEffortChange ) {
+			const efforts = pinnedModelEffortsSchema.catch( {} ).parse( stored.pinnedModelEfforts );
+			const { key, level } = patch.pinnedEffortChange;
+			if ( level ) efforts[ key ] = level;
+			else delete efforts[ key ];
+			stored.pinnedModelEfforts = efforts;
+		}
+		if ( patch.experimentalFeatureChange ) {
+			const { id, enabled } = patch.experimentalFeatureChange;
+			preferences.experimentalFeatures = { ...preferences.experimentalFeatures, [ id ]: enabled };
+		}
+		if ( patch.sidebarSiteNameChange ) {
+			stored.sidebarSiteNames = applySidebarSiteNameChange(
+				sidebarSiteNamesSchema.catch( {} ).parse( stored.sidebarSiteNames ),
+				patch.sidebarSiteNameChange
+			);
+		}
+		if ( patch.sidebarPinToAdd ) {
+			const pins = sidebarPinsSchema.catch( [] ).parse( stored.sidebarPins );
+			if ( ! pins.includes( patch.sidebarPinToAdd ) )
+				stored.sidebarPins = [ ...pins, patch.sidebarPinToAdd ];
+		}
+		if ( change ) {
+			const sections = sidebarSectionsSchema.catch( [] ).parse( stored.sidebarSections );
+			const pins = sidebarPinsSchema.catch( [] ).parse( stored.sidebarPins );
+			if ( change.type === 'reorderSite' ) {
+				const sort = sections.find( ( section ) => section.id === change.sectionId )?.siteSort;
+				const manual =
+					( sort ?? sidebarSiteSortSchema.parse( stored.sidebarSiteSort ) ) === 'manual';
+				Object.assign(
+					stored,
+					change.workspaceOrder
+						? applyWorkspaceSiteOrder(
+								sections,
+								pins,
+								sidebarSiteOrderSchema.parse( stored.sidebarSiteOrder ),
+								change,
+								manual
+						  )
+						: applySidebarSiteOrder( sites, sections, pins, change, manual )
+				);
+			} else if ( change.type === 'reorderChats' ) {
+				Object.assign(
+					stored,
+					applySidebarChatOrder(
+						sections,
+						pins,
+						sidebarChatOrderSchema.catch( {} ).parse( stored.sidebarChatOrder ),
+						change
+					)
+				);
+			} else {
+				const result = applySidebarSectionChange( sections, pins, change );
+				stored.sidebarSections = result.sidebarSections;
+				stored.sidebarPins = result.sidebarPins;
+			}
+		}
+		if ( typeof patch.analyticsEnabled === 'boolean' ) {
+			// The setting says stats are linked to the account, so turning it back on counts as
+			// having seen the usage notice.
+			if ( patch.surface && patch.analyticsEnabled && preferences.analyticsOptOut === true ) {
+				preferences.usageNoticeSeen = true;
+			}
+			preferences.analyticsOptOut = ! patch.analyticsEnabled;
+		}
+	} );
 
 	if ( patch.analyticsEnabled !== false ) {
 		await record();
 	}
 }
 
-// The orientation guide's progress, kept in `app.json` like the desktop does so
-// finishing the tour in either front end settles both. `.loose()` keeps any
-// field a newer desktop adds.
+// Tour progress is shared across front ends. `.loose()` preserves fields from newer builds.
 export const onboardingHintsSchema = z
 	.object( {
+		walkthroughStep: z
+			.enum( [
+				'intro',
+				'create',
+				'composer',
+				'annotate',
+				'annotate-tools',
+				'annotation-context',
+				'share',
+				'publish',
+				'more-sites',
+				'try-chat',
+				'completed',
+				'skipped',
+				'ineligible',
+			] )
+			.optional(),
+		walkthroughPause: z
+			.object( {
+				siteId: z.string().optional(),
+				sessionId: z.string().optional(),
+				blueprint: z.string().optional(),
+			} )
+			.loose()
+			.nullish(),
+		walkthroughGallery: z.literal( 'design' ).nullish(),
+		// Saved by older releases and used to recognize returning users.
 		tourCompletedVersion: z.number().optional(),
 		tourDismissedVersion: z.number().optional(),
 		migratedFromClassic: z.boolean().optional(),
@@ -338,16 +591,25 @@ export const onboardingHintsSchema = z
 	} )
 	.loose();
 
-type OnboardingHints = z.infer< typeof onboardingHintsSchema >;
+export type OnboardingHints = z.infer< typeof onboardingHintsSchema >;
+
+// A newer build can add a step. Leave it on disk and suppress the unsupported tour here.
+const storedOnboardingHints = onboardingHintsSchema.extend( {
+	walkthroughStep: onboardingHintsSchema.shape.walkthroughStep.catch( 'ineligible' ),
+	walkthroughGallery: onboardingHintsSchema.shape.walkthroughGallery.catch( null ),
+	walkthroughPause: onboardingHintsSchema.shape.walkthroughPause.catch( null ),
+} );
 
 export async function readOnboardingHints(): Promise< OnboardingHints > {
-	return onboardingHintsSchema.catch( {} ).parse( ( await readAppConfig() ).onboardingHints );
+	return storedOnboardingHints
+		.catch( {} )
+		.parse( ( await readConfig() ).preferences.onboardingHints );
 }
 
 export async function writeOnboardingHints( patch: OnboardingHints ): Promise< void > {
-	await updateAppConfig( ( config ) => {
-		config.onboardingHints = {
-			...onboardingHintsSchema.catch( {} ).parse( config.onboardingHints ),
+	await updateConfig( ( { preferences } ) => {
+		preferences.onboardingHints = {
+			...preferences.onboardingHints,
 			...patch,
 		};
 	} );

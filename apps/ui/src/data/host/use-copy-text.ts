@@ -3,46 +3,64 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { dismissToast, errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 
-// Route through the connector (host clipboard) — the renderer's
-// `navigator.clipboard` is denied in the Electron desktop, which leaves a
-// direct copy silently failing and the button stuck on "Copy".
+// Electron only permits clipboard writes through its host connector.
 export function useCopyText(
 	text: string,
-	successMessage?: string
-): { copied: boolean; copy: () => void } {
+	{
+		isInlineFeedbackVisible,
+		fallbackSuccessMessage,
+	}: { isInlineFeedbackVisible?: () => boolean; fallbackSuccessMessage?: string } = {}
+) {
 	const connector = useConnector();
-	const [ copiedText, setCopiedText ] = useState< string >();
+	const [ feedback, setFeedback ] = useState< {
+		text: string;
+		result: 'copied' | 'failed';
+		sequence: number;
+	} >();
+	const feedbackSequence = useRef( 0 );
 	const resetTimer = useRef< ReturnType< typeof setTimeout > | null >( null );
+	const unmounted = useRef( false );
 
 	useEffect( () => {
+		unmounted.current = false;
 		return () => {
-			if ( resetTimer.current ) {
-				clearTimeout( resetTimer.current );
-			}
+			unmounted.current = true;
+			if ( resetTimer.current ) clearTimeout( resetTimer.current );
 		};
 	}, [] );
 
-	const copy = useCallback( () => {
-		void connector
-			.copyText( text )
-			.then( () => {
-				dismissToast( 'clipboard-error' );
-				if ( successMessage ) toast.success( successMessage, { id: 'clipboard-success' } );
-				setCopiedText( text );
-				// Re-arm the reset on every click so copying again mid-"Copied"
-				// doesn't let the earlier timer flip the state back too soon.
-				if ( resetTimer.current ) {
-					clearTimeout( resetTimer.current );
-				}
-				resetTimer.current = setTimeout( () => setCopiedText( undefined ), 2000 );
-			} )
-			.catch( ( error ) => {
+	const copy = useCallback( async () => {
+		let result: 'copied' | 'failed';
+		try {
+			await connector.copyText( text );
+			dismissToast( 'clipboard-error' );
+			if ( fallbackSuccessMessage && ! isInlineFeedbackVisible?.() ) {
+				toast.success( fallbackSuccessMessage, { id: 'clipboard-success' } );
+			}
+			result = 'copied';
+		} catch ( error ) {
+			if ( ! isInlineFeedbackVisible?.() ) {
 				toast.error( __( 'Could not copy' ), {
 					id: 'clipboard-error',
 					description: errorMessage( error ),
 				} );
-			} );
-	}, [ connector, text, successMessage ] );
+			}
+			result = 'failed';
+		}
+		if ( ! unmounted.current ) {
+			if ( resetTimer.current ) clearTimeout( resetTimer.current );
+			const sequence = ++feedbackSequence.current;
+			setFeedback( { text, result, sequence } );
+			resetTimer.current = setTimeout( () => setFeedback( undefined ), 2000 );
+		}
+		return result === 'copied';
+	}, [ connector, text, isInlineFeedbackVisible, fallbackSuccessMessage ] );
 
-	return { copied: copiedText === text, copy };
+	const current = feedback?.text === text ? feedback : undefined;
+	return {
+		copied: current?.result === 'copied',
+		failed: current?.result === 'failed',
+		feedbackSequence: current?.sequence,
+		copy,
+	};
 }

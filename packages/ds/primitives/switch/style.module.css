@@ -1,0 +1,48 @@
+@layer ui {
+	.switch {
+		composes: control from '../focus.module.css';
+		position: relative;
+		display: inline-flex;
+		flex-shrink: 0;
+		align-items: center;
+		width: 36px;
+		height: 22px;
+		padding: 2px;
+		border: 1px solid transparent;
+		border-radius: var( --radius-full );
+		background-color: var( --control-track-background );
+		cursor: pointer;
+		outline: none;
+	}
+
+	.switch::after {
+		position: absolute;
+		inset: calc( var( --space-2 ) * -1 ) calc( var( --space-3 ) * -1 );
+		content: '';
+	}
+
+	.switch[data-checked] {
+		--control-focus-offset: var( --focus-gap );
+		background-color: var( --accent );
+	}
+
+	.switch[data-disabled] {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+
+	.thumb {
+		display: block;
+		width: 16px;
+		height: 16px;
+		border-radius: var( --radius-full );
+		background-color: light-dark( var( --background ), var( --accent-foreground ) );
+		box-shadow: var( --shadow-sm );
+		pointer-events: none;
+	}
+
+	.thumb[data-checked] {
+		margin-inline-start: auto;
+		background-color: var( --accent-foreground );
+	}
+}

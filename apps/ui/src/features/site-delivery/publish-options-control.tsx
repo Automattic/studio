@@ -1,13 +1,3 @@
-import { __ } from '@wordpress/i18n';
-import { useRef, useState, type RefObject } from 'react';
-import {
-	checkNodes,
-	FilePicker,
-	PublishChecklist,
-	publishSelectionSummary,
-	useTransferSelection,
-} from '@/features/sync';
-import { ChevronDownIcon, ChevronRightIcon, SlidersVerticalIcon } from '@/lib/icons';
 import {
 	Button,
 	Dialog,
@@ -17,36 +7,41 @@ import {
 	DialogDescription,
 	DialogFooter,
 	Popover,
-} from '@/lib/ui';
+} from '@studio/ds';
+import { ChevronDownIcon, ChevronRightIcon, SlidersVerticalIcon } from '@studio/ds/icons';
+import { __ } from '@wordpress/i18n';
+import { useRef, type RefObject } from 'react';
+import {
+	checkNodes,
+	FilePicker,
+	PublishChecklist,
+	publishSelectionSummary,
+	useTransferSelection,
+} from '@/features/sync';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 import type { RemoteSite, SitesProviderId } from '@studio/providers';
 
+type PublishSelection = ReturnType< typeof useTransferSelection >;
+
 export function PublishOptionsControl( {
-	provider,
-	site,
-	remote,
+	selection,
 	disabled,
 	onChooseFiles,
 	triggerRef,
 }: {
-	provider: SitesProviderId;
-	site: SiteDetails;
-	remote: RemoteSite;
-	disabled: boolean;
+	selection: PublishSelection;
+	disabled?: boolean;
 	onChooseFiles: () => void;
 	triggerRef: RefObject< HTMLButtonElement | null >;
 } ) {
-	const [ open, setOpen ] = useState( false );
-	const selection = useTransferSelection( site, provider, remote, 'push', open );
 	const label = publishSelectionSummary( selection );
 	return (
 		<div>
-			<Popover.Root open={ open } onOpenChange={ setOpen }>
+			<Popover.Root>
 				<Popover.Trigger
 					render={
 						<Button
-							variant="ghost"
 							ref={ triggerRef }
 							className={ styles.accessTrigger }
 							disabled={ disabled }
@@ -55,7 +50,9 @@ export function PublishOptionsControl( {
 						/>
 					}
 				>
-					<SlidersVerticalIcon data-icon="inline-start" />
+					<span data-icon="inline-start" className={ styles.destinationRowIcon }>
+						<SlidersVerticalIcon />
+					</span>
 					<span className={ styles.accessTriggerLabel }>{ __( 'What to publish' ) }</span>
 					<span className={ styles.accessTriggerEnd } data-icon="inline-end">
 						<span className={ styles.accessTriggerValue }>{ label }</span>
@@ -63,22 +60,19 @@ export function PublishOptionsControl( {
 					</span>
 				</Popover.Trigger>
 				<Popover.Popup
-					align="end"
 					className={ styles.publishOptionsPopover }
 					aria-label={ __( 'What to publish' ) }
 				>
 					<PublishChecklist selection={ selection }>
-						<div className={ styles.publishFilesEntry }>
-							<Button
-								variant="ghost"
-								className={ styles.publishFilesTrigger }
-								disabled={ selection.loadingFiles || !! selection.error }
-								onClick={ onChooseFiles }
-							>
-								{ __( 'Choose specific files' ) }
-								<ChevronRightIcon data-icon="inline-end" />
-							</Button>
-						</div>
+						<Button
+							variant="ghost"
+							className={ styles.publishFilesTrigger }
+							disabled={ selection.loadingFiles || !! selection.error }
+							onClick={ onChooseFiles }
+						>
+							{ __( 'Choose specific files' ) }
+							<ChevronRightIcon data-icon="inline-end" />
+						</Button>
 					</PublishChecklist>
 				</Popover.Popup>
 			</Popover.Root>
@@ -91,16 +85,15 @@ export function PublishFilesDialog( {
 	provider,
 	remote,
 	onClose,
-	returnFocus,
+	selection,
 }: {
 	site: SiteDetails;
 	provider: SitesProviderId;
 	remote: RemoteSite;
 	onClose: () => void;
-	returnFocus: RefObject< HTMLButtonElement | null >;
+	selection: PublishSelection;
 } ) {
 	const heading = useRef< HTMLHeadingElement >( null );
-	const selection = useTransferSelection( site, provider, remote, 'push', false );
 	const draft = useTransferSelection( site, provider, remote, 'push', true, false, {
 		scope: 'custom',
 		nodes:
@@ -115,7 +108,7 @@ export function PublishFilesDialog( {
 				layout="compact"
 				className={ styles.publishFilesDialog }
 				initialFocus={ heading }
-				finalFocus={ returnFocus }
+				finalFocus={ false }
 			>
 				<DialogHeader>
 					<DialogTitle ref={ heading } tabIndex={ -1 }>
@@ -134,15 +127,16 @@ export function PublishFilesDialog( {
 							</Button>
 						</p>
 					) : (
-						<FilePicker selection={ draft } includeDatabase={ false } />
+						<FilePicker selection={ draft } databaseLabel={ __( 'Database' ) } />
 					) }
 				</div>
 				{ draft.blocked && (
 					<p className={ styles.publishFilesHint } role="status">
-						{ __( 'Select at least one file or folder.' ) }
+						{ __( 'Select something to publish.' ) }
 					</p>
 				) }
 				<DialogFooter>
+					<Button onClick={ onClose }>{ __( 'Cancel' ) }</Button>
 					<Button
 						variant="accent"
 						disabled={ draft.loadingFiles || !! draft.error || draft.blocked }
@@ -151,7 +145,7 @@ export function PublishFilesDialog( {
 							onClose();
 						} }
 					>
-						{ __( 'Done' ) }
+						{ __( 'Save' ) }
 					</Button>
 				</DialogFooter>
 			</DialogContent>

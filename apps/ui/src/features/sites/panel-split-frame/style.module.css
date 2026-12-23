@@ -1,18 +1,23 @@
-@property --panel-frame-boundary {
-	syntax: '<length-percentage>';
-	inherits: true;
-	initial-value: 100%;
-}
-
 .root {
-	--motion-ease-layout: var( --motion-ease-drawer );
+	composes: resizeHighlight from '@studio/ds/theme/recipes.module.css';
+
+	--panel-duration: 0ms;
+	--panel-motion: var( --panel-duration ) var( --motion-ease-layout );
+	--chat-width: calc( var( --panel-frame-content-width ) * ( 1 - var( --chat-collapse ) ) );
+	--panel-width: calc( 100% - var( --chat-width ) );
+	--panel-frame-boundary: calc(
+		var( --chat-width ) + var( --panel-width ) * var( --panel-collapse )
+	);
 
 	height: 100%;
 	min-height: 0;
 	position: relative;
 	overflow: hidden;
 	background-color: var( --chat );
-	transition: --panel-frame-boundary var( --panel-layout-duration ) var( --motion-ease-layout );
+}
+
+.root[data-panel-moving] {
+	--panel-duration: var( --motion-duration-layout );
 }
 
 /* Taller routes (e.g. settings) scroll inside the fixed-height frame. */
@@ -22,7 +27,12 @@
 	position: absolute;
 	inset-block: 0;
 	inset-inline: 0 auto;
-	width: 100%;
+	width: min( 100%, max( var( --panel-frame-content-width ), var( --panel-frame-boundary ) ) );
+	opacity: calc( 1 - var( --chat-collapse ) );
+	transition:
+		width var( --panel-motion ),
+		opacity var( --panel-motion ),
+		visibility var( --panel-duration );
 	min-width: 0;
 	min-height: 0;
 	z-index: 1;
@@ -30,61 +40,47 @@
 	background-color: var( --chat );
 }
 
-main[data-sidebar-flyout] .contentColumn:has( [data-sidebar-flyout-header] ) {
+main[data-sidebar-flyout-over-header] .contentColumn:has( [data-sidebar-flyout-header] ) {
 	z-index: auto;
 }
 
-/* The content reads its column's width beside the panel from
-   `--content-column-width`, and how long the column takes to get there from
-   `--content-column-motion`, so a width cap inside it can ease along. */
-.rootPanelOpen .contentColumn {
-	--content-column-width: var( --panel-frame-content-width );
-
-	width: var( --content-column-width );
-}
-
 /* The divider separates the workspace panes below the shared header. */
+.root::before,
 .root::after {
-	--panel-divider-color: var( --border );
-
 	content: '';
 	position: absolute;
 	inset-block: 1px 0;
-	inset-inline-start: var( --panel-frame-boundary );
+	inset-inline-start: calc( var( --panel-frame-boundary ) - var( --border-width ) );
 	z-index: 5;
-	width: 1px;
-	translate: -50%;
+	transition:
+		inset-inline-start var( --panel-motion ),
+		opacity var( --panel-motion );
 	opacity: 0;
-	/* Keep the translucent border independent of the page behind it. */
-	background-color: var( --chat );
-	box-shadow: inset 0 0 0 1px var( --panel-divider-color );
 	pointer-events: none;
 }
 
-.root:dir( rtl )::after {
-	translate: 50%;
+.root::before {
+	width: var( --border-width );
+	/* Keep the translucent border independent of the page behind it. */
+	background-color: var( --chat );
+	box-shadow: inset 0 0 0 var( --border-width ) var( --border );
+}
+
+.root::after {
+	width: var( --border-width );
+	background-image: var( --resize-highlight );
 }
 
 .rootEdge.rootPanelResizing::after,
 .rootEdge:has(
 		> .panelResizeHandle:not( [inert] ) > .panelResizeGrip:is( :hover, :focus-visible )
 	)::after {
-	--panel-divider-color: var( --ring );
+	opacity: 1;
+}
+
+.rootEdge:has( > .panelResizeHandle:not( [inert] ) > .panelResizeGrip:focus-visible )::after {
 	width: var( --focus-width );
-}
-
-.rootPanelAnimating .contentColumn {
-	transition: width var( --motion-duration-layout ) var( --motion-ease-layout );
-}
-
-.rootPanelAnimating .panelSlot {
-	transition:
-		transform var( --motion-duration-layout ) var( --motion-ease-layout ),
-		width var( --motion-duration-layout ) var( --motion-ease-layout );
-}
-
-.rootPanelAnimating .contentColumn {
-	--content-column-motion: var( --motion-duration-layout );
+	background: var( --ring );
 }
 
 /* The chat keeps its width while the panel covers it. */
@@ -92,22 +88,22 @@ main[data-sidebar-flyout] .contentColumn:has( [data-sidebar-flyout-header] ) {
 	visibility: hidden;
 }
 
-.rootPanelResizing .contentColumn {
-	--content-column-motion: 0ms;
-}
-
 .rootPanelResizing :is( .contentColumn, .panelSlot, .panelResizeHandle ) {
 	user-select: none;
-	transition: none;
 }
 
 .panelSlot {
 	position: absolute;
 	inset-block: 0;
-	inset-inline-end: 0;
+	inset-inline-start: var( --panel-frame-boundary );
 	z-index: 2;
-	width: calc( 100% - var( --panel-frame-visible-content-width ) );
-	transform: translateX( 100% );
+	width: max( var( --panel-width ), var( --panel-min-width ) );
+	opacity: calc( 1 - var( --panel-collapse ) );
+	transition:
+		inset-inline-start var( --panel-motion ),
+		width var( --panel-motion ),
+		opacity var( --panel-motion ),
+		visibility var( --panel-duration );
 	min-width: 0;
 	overflow: hidden;
 	background-color: var( --chat );
@@ -116,50 +112,33 @@ main[data-sidebar-flyout] .contentColumn:has( [data-sidebar-flyout-header] ) {
 	visibility: hidden;
 }
 
-.panelSlotVisible {
-	visibility: visible;
-}
-
-/* Expand over the stationary chat so its composer and dot field never squeeze. */
 .rootPanelOpen .panelSlot {
-	transform: translateX( 0 );
+	visibility: visible;
+	pointer-events: auto;
 }
 
-.panelSlot:dir( rtl ) {
-	transform: translateX( -100% );
+/* The split divider sits outside the preview. */
+.rootEdge .panelSlot {
+	--band-start-inset: var( --band-inset );
 }
 
-.rootPanelOpen .panelSlot:dir( rtl ) {
-	transform: translateX( 0 );
-}
-
-.rootEdge::after,
+.rootEdge::before,
 .rootEdge .panelResizeHandle {
 	opacity: 1;
-}
-
-.root::after,
-.panelResizeHandle {
-	transition: opacity var( --panel-layout-duration ) var( --motion-ease-layout );
 }
 
 @media ( prefers-reduced-motion: no-preference ) {
 	.root::after {
 		transition:
-			opacity var( --panel-layout-duration ) var( --motion-ease-layout ),
-			box-shadow var( --motion-duration-surface ) ease-out,
-			width var( --motion-duration-surface ) ease-out;
+			inset-inline-start var( --panel-motion ),
+			opacity var( --motion-duration-surface ) ease-out;
 	}
 
 	.rootEdge:not( .rootPanelResizing ):has(
 			> .panelResizeHandle:not( [inert] ) > .panelResizeGrip:is( :hover, :focus-visible )
 		)::after {
-		transition-delay: 0ms, var( --motion-duration-feedback ), var( --motion-duration-feedback );
+		transition-delay: 0ms, var( --motion-duration-feedback );
 	}
-}
-
-.panelSlotInteractive {
-	pointer-events: auto;
 }
 
 /* Centers the 8px hit area on the content/panel boundary. */
@@ -168,6 +147,7 @@ main[data-sidebar-flyout] .contentColumn:has( [data-sidebar-flyout-header] ) {
 	inset-block: 0;
 	inset-inline-start: var( --panel-frame-boundary );
 	z-index: 3;
+	transition: inset-inline-start var( --panel-motion );
 	display: flex;
 	opacity: 0;
 	transform: translateX( -4px );
@@ -187,14 +167,6 @@ main[data-sidebar-flyout] .contentColumn:has( [data-sidebar-flyout-header] ) {
 .rootWithHeader .contentColumn {
 	--workspace-header-height: var( --band-height );
 	inset-block-start: var( --band-height );
-}
-
-.rootPanelAnimating [data-site-header-reserved] {
-	transition: flex-basis var( --motion-duration-layout ) var( --motion-ease-layout );
-}
-
-.rootPanelResizing [data-site-header-reserved] {
-	transition: none;
 }
 
 .rootWithHeader .contentColumn:has( [data-chat-frame] ) {

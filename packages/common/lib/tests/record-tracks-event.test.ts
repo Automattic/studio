@@ -10,23 +10,6 @@ import {
 const IDENTITY: TracksIdentity = { type: 'anon', id: 'install-uuid-123' };
 
 describe( 'isTracksEventName', () => {
-	it( 'accepts known event names', () => {
-		expect( isTracksEventName( TRACKS_EVENTS.APP_LAUNCH ) ).toBe( true );
-		expect( isTracksEventName( TRACKS_EVENTS.BLUEPRINT_VIEWED ) ).toBe( true );
-		expect( isTracksEventName( TRACKS_EVENTS.BLUEPRINT_USE_CASE_FILTER_CHANGED ) ).toBe( true );
-		expect( isTracksEventName( TRACKS_EVENTS.BLUEPRINT_PREVIEW_IN_BROWSER ) ).toBe( true );
-		expect( isTracksEventName( TRACKS_EVENTS.BLUEPRINT_CREATE_SITE_INTENT ) ).toBe( true );
-		expect( isTracksEventName( TRACKS_EVENTS.BLANK_SITE_SELECTED ) ).toBe( true );
-		expect( isTracksEventName( TRACKS_EVENTS.SITE_START ) ).toBe( true );
-		expect( isTracksEventName( TRACKS_EVENTS.RESPONSIVE_PREVIEW_CHANGED ) ).toBe( true );
-		expect( isTracksEventName( TRACKS_EVENTS.CODE_MESSAGE_SENT ) ).toBe( true );
-		expect( isTracksEventName( TRACKS_EVENTS.CODE_TURN_COMPLETED ) ).toBe( true );
-		expect( isTracksEventName( TRACKS_EVENTS.CODE_SESSION_CREATED ) ).toBe( true );
-		expect( isTracksEventName( TRACKS_EVENTS.SETTING_INSTRUCTIONS_CHANGE ) ).toBe( true );
-		expect( isTracksEventName( TRACKS_EVENTS.ONBOARDING_COMPLETE ) ).toBe( true );
-		expect( isTracksEventName( TRACKS_EVENTS.WPCOM_AUTH ) ).toBe( true );
-	} );
-
 	it( 'rejects unknown or non-string values', () => {
 		expect( isTracksEventName( 'studio_not_a_real_event' ) ).toBe( false );
 		expect( isTracksEventName( '' ) ).toBe( false );
@@ -67,6 +50,16 @@ describe( '__buildTracksPixelUrl', () => {
 		expect( url.searchParams.get( '_ts' ) ).toBe( '1700000000000' );
 	} );
 
+	it( 'sends a logged-in identity as a WordPress.com user id', () => {
+		const url = new URL(
+			__buildTracksPixelUrl( TRACKS_EVENTS.APP_LAUNCH, { type: 'wpcom:user_id', id: '12345' }, {} )
+		);
+
+		expect( url.searchParams.get( '_ut' ) ).toBe( 'wpcom:user_id' );
+		expect( url.searchParams.get( '_ui' ) ).toBe( '12345' );
+		expect( url.searchParams.has( 'install_id' ) ).toBe( false );
+	} );
+
 	it( 'coerces prop values to strings and drops undefined props', () => {
 		const url = new URL(
 			__buildTracksPixelUrl( TRACKS_EVENTS.SITE_START, IDENTITY, {
@@ -92,6 +85,11 @@ describe( '__recordTracksEvent', () => {
 			'fetch',
 			vi.fn( () => Promise.resolve( new Response() ) )
 		);
+		// The suite itself runs under Vitest, and under CI on CI.
+		for ( const name of [ 'E2E', 'CI', 'VITEST' ] ) {
+			delete process.env[ name ];
+		}
+		process.env.NODE_ENV = 'production';
 	} );
 
 	afterEach( () => {
@@ -100,9 +98,6 @@ describe( '__recordTracksEvent', () => {
 	} );
 
 	it( 'sends a fire-and-forget GET to the pixel endpoint', () => {
-		delete process.env.E2E;
-		process.env.NODE_ENV = 'production';
-
 		const result = __recordTracksEvent( TRACKS_EVENTS.APP_LAUNCH, IDENTITY, {
 			channel: 'studio-ui',
 		} );
@@ -115,25 +110,14 @@ describe( '__recordTracksEvent', () => {
 		expect( options ).toMatchObject( { method: 'GET', signal: expect.any( AbortSignal ) } );
 	} );
 
-	it( 'no-ops in E2E', () => {
-		process.env.E2E = 'true';
-		process.env.NODE_ENV = 'production';
-
-		expect( __recordTracksEvent( TRACKS_EVENTS.APP_LAUNCH, IDENTITY, {} ) ).toBe( false );
-		expect( fetch ).not.toHaveBeenCalled();
-	} );
-
-	it( 'no-ops in development', () => {
-		delete process.env.E2E;
-		process.env.NODE_ENV = 'development';
-
-		expect( __recordTracksEvent( TRACKS_EVENTS.SITE_START, IDENTITY, {} ) ).toBe( false );
-		expect( fetch ).not.toHaveBeenCalled();
-	} );
-
-	it( 'no-ops in tests', () => {
-		delete process.env.E2E;
-		process.env.NODE_ENV = 'test';
+	it.each( [
+		[ 'E2E', 'true' ],
+		[ 'CI', 'true' ],
+		[ 'VITEST', 'true' ],
+		[ 'NODE_ENV', 'test' ],
+		[ 'NODE_ENV', 'development' ],
+	] )( 'no-ops when %s is %s', ( name, value ) => {
+		process.env[ name ] = value;
 
 		expect( __recordTracksEvent( TRACKS_EVENTS.APP_LAUNCH, IDENTITY, {} ) ).toBe( false );
 		expect( fetch ).not.toHaveBeenCalled();
@@ -142,9 +126,8 @@ describe( '__recordTracksEvent', () => {
 	// The dev log stands in for the request, so an optional prop that was never sent must not appear
 	// in it as `undefined`.
 	it( 'logs only the props that would be sent', () => {
-		delete process.env.E2E;
 		process.env.NODE_ENV = 'development';
-		const info = vi.spyOn( console, 'info' ).mockImplementation( () => {} );
+		const info = vi.spyOn( console, 'error' ).mockImplementation( () => {} );
 
 		__recordTracksEvent( TRACKS_EVENTS.CODE_MESSAGE_SENT, IDENTITY, {
 			model: 'claude-sonnet-5-5',

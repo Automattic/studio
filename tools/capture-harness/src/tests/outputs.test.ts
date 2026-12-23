@@ -3,9 +3,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it } from 'vitest';
-import { DOTS, dotsTileSvg, edgesOf, framingFor, renderLook, WHOLE_WINDOW } from '../frame.ts';
+import { DOTS, edgesOf, framingFor, renderLook, WHOLE_WINDOW } from '../frame.ts';
 import { loadLook, withBackground } from '../look.ts';
-import { LOOKS_DIR } from '../paths.ts';
 import { cropFor, encodeStill, writeIfChanged } from '../still.ts';
 import { collapseRepeats, encodeVideo, resample } from '../video.ts';
 
@@ -90,6 +89,35 @@ describe( 'writeIfChanged', () => {
 
 		expect( await writeIfChanged( file, black ) ).toMatchObject( { status: 'changed' } );
 		expect( ( await readFile( file ) ).equals( black ) ).toBe( true );
+	} );
+
+	it( 'keeps the file when less than minChange percent of its pixels changed', async () => {
+		temp = await mkdtemp( path.join( tmpdir(), 'capture-test-' ) );
+		const file = path.join( temp, 'shot.png' );
+		const still = { format: 'png' as const, quality: 90 };
+		const white = await encodeStill( await solid( 100, 100, '#ffffff' ), still );
+		// 10 × 10 black pixels in a white 100 × 100 image: 1% of its pixels.
+		const spotted = await encodeStill(
+			await sharp( await solid( 100, 100, '#ffffff' ) )
+				.composite( [ { input: await solid( 10, 10, '#000000' ), left: 0, top: 0 } ] )
+				.png()
+				.toBuffer(),
+			still
+		);
+		await writeIfChanged( file, white );
+
+		expect( await writeIfChanged( file, spotted, { minChange: 2 } ) ).toMatchObject( {
+			status: 'minor',
+			diffPixels: 100,
+			diffPercent: 1,
+		} );
+		expect( ( await readFile( file ) ).equals( white ) ).toBe( true );
+
+		expect( await writeIfChanged( file, spotted, { minChange: 0.5 } ) ).toMatchObject( {
+			status: 'changed',
+			diffPercent: 1,
+		} );
+		expect( ( await readFile( file ) ).equals( spotted ) ).toBe( true );
 	} );
 } );
 
@@ -320,16 +348,6 @@ describe( 'dot field', () => {
 			.raw()
 			.toBuffer( { resolveWithObject: true } );
 		expect( [ data[ 0 ], data[ 1 ], data[ 2 ] ] ).toEqual( [ 0x18, 0x18, 0x18 ] );
-	} );
-
-	it( 'keeps the tiles in looks/backgrounds the same as the frame draws', async () => {
-		for ( const scheme of [ 'light', 'dark' ] as const ) {
-			const tile = await readFile(
-				path.join( LOOKS_DIR, 'backgrounds', `dots-${ scheme }.svg` ),
-				'utf8'
-			);
-			expect( tile ).toBe( dotsTileSvg( scheme ) );
-		}
 	} );
 } );
 

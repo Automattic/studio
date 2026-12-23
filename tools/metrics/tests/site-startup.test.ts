@@ -56,12 +56,14 @@ test.describe( 'Startup Metrics', () => {
 		// Measure server stop/start 5 times
 		for ( let i = 0; i < 5; i++ ) {
 			await test.step( `Run ${ i + 1 }/5: Stopping and starting site`, async () => {
-				await runButton.click();
+				await sidebar.toggleSite( siteName );
 				await expect( statusButton ).toHaveAttribute( 'data-state', 'stopped', {
 					timeout: 120_000,
 				} );
 				// The button can read `stopped` while the stop is still finishing and
 				// the button is disabled; don't count that wait as startup time.
+				// Stopping can close the sidebar, which makes the row inert.
+				await sidebar.ensureOpen();
 				await expect( runButton ).toBeEnabled( { timeout: 120_000 } );
 
 				const startTime = Date.now();

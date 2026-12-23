@@ -1,23 +1,18 @@
-import {
-	INSPECTOR_PAGE_SCRIPT,
-	parseInspectorMessage,
-	type InspectorEvent,
-} from '@studio/agent/protocol/inspector/page-script';
 import { __ } from '@wordpress/i18n';
 import { isAppleOS } from '@wordpress/keycodes';
 import { clsx } from 'clsx';
-import { useEffect, useRef, useState } from 'react';
-import { useConnector } from '@/data/core';
-import { useColorScheme } from '@/data/host/use-color-scheme';
+import { useEffect, useRef } from 'react';
 import { PanelLoadError } from '@/features/sites/panel-load-error';
-import { normalizeDocumentTitle } from '@/features/sites/site-preview/browser-state';
+import {
+	getPreviewWebUrl,
+	normalizeDocumentTitle,
+} from '@/features/sites/site-preview/browser-state';
+import { forwardCommandPaletteShortcut } from '@/lib/keyboard';
 import { ResponsiveViewport } from '../responsive-preview/viewport';
-import { buildClearSelectionScript, buildInspectorCommandScript } from './inspector-command';
+import { useFrameInspector, type FrameInspectorProps } from './frame-inspector';
 import styles from './style.module.css';
 import type { ResponsivePreviewSettings } from '@/data/responsive-preview';
-import type { SiteAnnotations } from '@/features/annotations';
 import type { BrowserCommand } from '@/features/sites/site-preview/browser-state';
-import type { AnnotationTool } from '@studio/agent/protocol/inspector/shortcuts';
 import type { ReactNode } from 'react';
 
 export { WebviewSurface } from './webview-surface';
@@ -49,12 +44,14 @@ export function SurfaceLayer( {
 	return (
 		<div
 			className={ clsx( styles.realmLayer, ! active && styles.realmLayerHidden ) }
+			data-tab-surface
 			data-loading={ loading || undefined }
 			inert={ active ? undefined : true }
 		>
 			<ResponsiveViewport { ...responsive } active={ active && ( responsive?.active ?? true ) }>
 				<div
 					className={ clsx( styles.surfaceFrame, design && styles.designSurface ) }
+					data-design-surface={ design || undefined }
 					data-failed={ failed || undefined }
 				>
 					{ children }
@@ -64,17 +61,19 @@ export function SurfaceLayer( {
 	);
 }
 
-function getIframeTitle( iframe: HTMLIFrameElement ) {
+function getIframePage( iframe: HTMLIFrameElement ) {
 	try {
-		return normalizeDocumentTitle( iframe.contentDocument?.title );
+		const document = iframe.contentDocument;
+		const url = document && getPreviewWebUrl( document.URL );
+		return url && { url: url.href, title: normalizeDocumentTitle( document.title ) };
 	} catch {
 		return null;
 	}
 }
 
-// Non-Electron fallback: plain iframe, with the annotation inspector where the
-// connector can reach the frame's pages. Reloads by remounting; back/forward
-// aren't reachable from the host.
+// Non-Electron fallback: plain iframe. Reloads by remounting; back/forward aren't reachable from
+// the host. The bridge the site prints in its pages reports navigation and runs the annotation
+// inspector.
 export function FrameSurface( {
 	src,
 	title,
@@ -85,40 +84,31 @@ export function FrameSurface( {
 	browserCommand,
 	onCommandHandled,
 	onAdminBarVisibilityChange,
-	annotations,
-	annotationTool = 'select',
-	clearSelection,
-	onInspectorReady,
-	onInspectorEvent,
-}: {
+	onOpenLinkInTab,
+	...inspectorProps
+}: FrameInspectorProps & {
 	src: string;
 	title: string;
 	onLoad: ( src: string ) => void;
-	// Whether the server answered for the page, once asked.
-	onSettle: ( src: string, title: string | null, failed: boolean ) => void;
+	// Cross-origin frames can settle without exposing their committed URL.
+	onSettle: ( url: string | null, title: string | null, failed: boolean ) => void;
 	onNavigate?: ( url: string ) => void;
 	onLoadingChange?: ( loading: boolean ) => void;
 	browserCommand?: BrowserCommand | null;
 	onCommandHandled?: () => void;
 	onAdminBarVisibilityChange?: ( visible: boolean | null ) => void;
-	annotations?: SiteAnnotations;
-	annotationTool?: AnnotationTool;
-	clearSelection?: string;
-	onInspectorReady?: ( ready: boolean ) => void;
-	onInspectorEvent?: ( event: InspectorEvent ) => void;
+	onOpenLinkInTab?: ( url: string ) => void;
 } ) {
-	const connector = useConnector();
 	const ref = useRef< HTMLIFrameElement | null >( null );
-	const [ page, setPage ] = useState< { run( script: string ): void } | null >( null );
 	const callbacks = useRef( {
 		onAdminBarVisibilityChange,
 		onNavigate,
 		onLoadingChange,
 		onSettle,
-		onInspectorReady,
-		onInspectorEvent,
+		onOpenLinkInTab,
 	} );
 	const navigationId = useRef( 0 );
+	const loadInspector = useFrameInspector( ref, navigationId, inspectorProps );
 	const pendingProbe = useRef( 0 );
 	const reportedPage = useRef< {
 		navigationId: number;
@@ -131,17 +121,9 @@ export function FrameSurface( {
 			onNavigate,
 			onLoadingChange,
 			onSettle,
-			onInspectorReady,
-			onInspectorEvent,
+			onOpenLinkInTab,
 		};
-	}, [
-		onAdminBarVisibilityChange,
-		onNavigate,
-		onLoadingChange,
-		onSettle,
-		onInspectorReady,
-		onInspectorEvent,
-	] );
+	}, [ onAdminBarVisibilityChange, onNavigate, onLoadingChange, onSettle, onOpenLinkInTab ] );
 	useEffect( () => {
 		if ( browserCommand?.type !== 'login' && browserCommand?.type !== 'read-admin-bar' ) return;
 		ref.current?.contentWindow?.postMessage(
@@ -155,40 +137,6 @@ export function FrameSurface( {
 		);
 		onCommandHandled?.();
 	}, [ browserCommand, onCommandHandled, src ] );
-
-	const inspector = !! annotations && !! connector.connectPreviewFrame;
-	useEffect( () => {
-		const iframe = ref.current;
-		if ( ! inspector || ! iframe || ! connector.connectPreviewFrame ) return;
-		const connection = connector.connectPreviewFrame( iframe, {
-			onPage() {
-				connection.run( INSPECTOR_PAGE_SCRIPT );
-				// A new object for each page: its inspector starts with no notes.
-				setPage( { ...connection } );
-				callbacks.current.onInspectorReady?.( true );
-			},
-			onLog( message ) {
-				const event = parseInspectorMessage( message, iframe.getBoundingClientRect() );
-				if ( event ) callbacks.current.onInspectorEvent?.( event );
-			},
-		} );
-		return () => {
-			connection.dispose();
-			setPage( null );
-			callbacks.current.onInspectorReady?.( false );
-		};
-	}, [ connector, inspector ] );
-
-	// Mirrors the notes into the page, in the theme's accent.
-	const colorScheme = useColorScheme();
-	useEffect( () => {
-		if ( page && annotations && ref.current ) {
-			page.run( buildInspectorCommandScript( annotations, ref.current, annotationTool ) );
-		}
-	}, [ annotations, annotationTool, colorScheme, page ] );
-	useEffect( () => {
-		if ( page && clearSelection ) page.run( buildClearSelectionScript( clearSelection ) );
-	}, [ clearSelection, page ] );
 
 	useEffect( () => {
 		const onMessage = ( event: MessageEvent ) => {
@@ -205,6 +153,14 @@ export function FrameSurface( {
 				pendingProbe.current += 1;
 				callbacks.current.onAdminBarVisibilityChange?.( null );
 				callbacks.current.onLoadingChange?.( true );
+				return;
+			}
+			if ( event.data?.type === 'studio:preview:open-link' ) {
+				if (
+					event.data.navigationId === navigationId.current &&
+					typeof event.data.url === 'string'
+				)
+					callbacks.current.onOpenLinkInTab?.( event.data.url );
 				return;
 			}
 			if ( event.data?.type === 'studio:preview:admin-bar-state' ) {
@@ -237,17 +193,7 @@ export function FrameSurface( {
 				return;
 			}
 			if ( event.data?.type !== 'studio:preview-shortcuts:command-palette' ) return;
-			iframe.blur();
-			document.dispatchEvent(
-				new KeyboardEvent( 'keydown', {
-					key: 'k',
-					code: 'KeyK',
-					metaKey: isAppleOS(),
-					ctrlKey: ! isAppleOS(),
-					bubbles: true,
-					cancelable: true,
-				} )
-			);
+			forwardCommandPaletteShortcut( iframe );
 		};
 		window.addEventListener( 'message', onMessage );
 		return () => {
@@ -260,9 +206,9 @@ export function FrameSurface( {
 		<iframe
 			ref={ ref }
 			className={ styles.iframe }
+			data-annotation-surface={ inspectorProps.inspector ? 'frame' : undefined }
 			src={ src }
 			title={ title }
-			data-annotation-surface={ inspector || undefined }
 			onLoad={ ( event ) => {
 				callbacks.current.onAdminBarVisibilityChange?.( null );
 				navigationId.current += 1;
@@ -276,7 +222,9 @@ export function FrameSurface( {
 					},
 					new URL( loadedSrc ).origin
 				);
-				const pageTitle = getIframeTitle( event.currentTarget );
+				loadInspector();
+				const page = getIframePage( event.currentTarget );
+				if ( page && page.url !== loadedSrc ) callbacks.current.onNavigate?.( page.url );
 				onLoad( loadedSrc );
 				// A frame fires `load` for the browser's own error page too, and
 				// it's cross-origin, so ask the server whether it's there at all.
@@ -291,7 +239,7 @@ export function FrameSurface( {
 					)
 					.then( ( failed ) => {
 						if ( probe === pendingProbe.current )
-							callbacks.current.onSettle( loadedSrc, pageTitle, failed );
+							callbacks.current.onSettle( page?.url ?? null, page?.title ?? null, failed );
 					} );
 			} }
 		/>

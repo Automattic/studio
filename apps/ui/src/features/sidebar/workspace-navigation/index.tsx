@@ -1,27 +1,23 @@
+import { SidebarIconButton } from '@studio/ds';
+import { WorkspaceNavigationIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useWorkspaceHistory } from '@/features/sidebar/use-workspace-history';
-import { ArrowLeftIcon, ArrowRightIcon } from '@/lib/icons';
-import { IconButton } from '@/lib/ui';
 import styles from './style.module.css';
 
-export function WorkspaceNavigation( { hidden = false }: { hidden?: boolean } ) {
+export function WorkspaceNavigation() {
 	const history = useWorkspaceHistory();
-	if ( hidden || ( ! history.canGoBack && ! history.canGoForward ) ) return null;
+	if ( ! history.canGoBack && ! history.canGoForward ) return null;
 	return (
 		<span className={ styles.root } role="group" aria-label={ __( 'Workspace navigation' ) }>
-			<IconButton
-				variant="muted-ghost"
-				size="icon-sm"
-				icon={ <ArrowLeftIcon /> }
+			<SidebarIconButton
+				icon={ <WorkspaceNavigationIcon glyph="back" /> }
 				label={ __( 'Back' ) }
 				tooltipSide="bottom"
 				disabled={ ! history.canGoBack }
 				onClick={ history.goBack }
 			/>
-			<IconButton
-				variant="muted-ghost"
-				size="icon-sm"
-				icon={ <ArrowRightIcon /> }
+			<SidebarIconButton
+				icon={ <WorkspaceNavigationIcon glyph="forward" /> }
 				label={ __( 'Forward' ) }
 				tooltipSide="bottom"
 				disabled={ ! history.canGoForward }

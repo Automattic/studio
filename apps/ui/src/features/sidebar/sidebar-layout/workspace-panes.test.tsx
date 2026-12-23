@@ -65,26 +65,31 @@ afterEach( () => {
 } );
 
 describe( 'workspace sidebar layout', () => {
+	it.each( [
+		{ end: 197, closed: false },
+		{ end: 196, closed: true },
+	] )( 'closes on release past the sidebar threshold ($end)', async ( { end, closed } ) => {
+		await setup();
+		const handle = screen.getByRole( 'separator', { name: 'Resize sidebar' } );
+		fireEvent.keyDown( handle, { key: 'ArrowRight', shiftKey: true } );
+		fireEvent.mouseDown( handle, { button: 0, clientX: 300 } );
+		fireEvent.mouseUp( document, { clientX: end } );
+		expect( docked() ).toBe( ! closed );
+		if ( closed ) {
+			fireEvent.click( toggle() );
+			expect( screen.getByRole( 'separator', { name: 'Resize sidebar' } ) ).toHaveAttribute(
+				'aria-valuenow',
+				'300'
+			);
+		}
+	} );
+
 	it( 'preserves a manual close through narrow and wide windows', async () => {
 		await setup();
 		fireEvent.click( toggle() );
 		resize( 679 );
 		resize( 1000 );
 		expect( toggle() ).toHaveAccessibleName( 'Show sidebar' );
-	} );
-
-	it( 'keeps the sidebar unpinned after opening and dismissing the overlay', async () => {
-		await setup();
-		resize( 679 );
-		fireEvent.click( toggle() );
-		expect( toggle() ).toHaveAccessibleName( 'Hide sidebar' );
-		fireEvent.click( toggle() );
-		expect( localStorage.getItem( COLLAPSED_KEY ) ).toBe( 'true' );
-		resize( 1000 );
-		expect( toggle() ).toHaveAccessibleName( 'Show sidebar' );
-		expect( docked() ).toBe( false );
-		fireEvent.click( toggle() );
-		expect( docked() ).toBe( true );
 	} );
 
 	it( 'uses overlay navigation for a single panel', async () => {

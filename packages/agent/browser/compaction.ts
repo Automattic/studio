@@ -6,7 +6,7 @@ import type { Api, Message, Model } from '@earendil-works/pi-ai';
 // pi-coding-agent's compaction, which runs in Node only: its settings, and the
 // summary request it sends word for word, since the AI proxy accepts only
 // system prompts it knows.
-const COMPACTION_SETTINGS = { reserveTokens: 16_384, keepRecentTokens: 20_000 };
+export const COMPACTION_SETTINGS = { reserveTokens: 16_384, keepRecentTokens: 20_000 };
 const TOOL_RESULT_MAX_CHARS = 2000;
 const SUMMARIZATION_SYSTEM_PROMPT = `You are a context summarization assistant. Your task is to read a conversation between a user and an AI assistant, then produce a structured summary following the exact format specified.
 
@@ -160,7 +160,17 @@ export function createCompactor(
 	// `summarized` of them.
 	let compacted: { summary: Message; summarized: number } | undefined;
 
-	async function transform( messages: AgentMessage[], signal?: AbortSignal ) {
+	async function transform( all: AgentMessage[], signal?: AbortSignal ) {
+		// The prompt and tools lead the transcript as system messages, which stay.
+		const system = all.filter( ( message ) => message.role === 'system' );
+		const view = await compact(
+			all.filter( ( message ) => message.role !== 'system' ),
+			signal
+		);
+		return [ ...system, ...view ];
+	}
+
+	async function compact( messages: AgentMessage[], signal?: AbortSignal ) {
 		const view = (
 			compacted ? [ compacted.summary, ...messages.slice( compacted.summarized ) ] : messages
 		) as Message[];

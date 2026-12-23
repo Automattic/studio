@@ -8,9 +8,21 @@ import { z } from 'zod';
 import { authTokenSchema } from '@studio/common/lib/auth-token-schema';
 import { siteFileAccessSchema } from '@studio/common/lib/site-file-access';
 import { siteOperationSchema } from '@studio/common/lib/site-operation';
+import { sitePhpWorkersSchema } from '@studio/common/lib/site-php-workers';
 import { syncEventSchema } from '@studio/common/lib/sync/activity';
 import { wpEnvironmentTypeSchema } from '@studio/common/lib/wp-environment-type';
 import { snapshotSchema } from '@studio/common/types/snapshot';
+
+/**
+ * Health of a site's local install.
+ *
+ *   - `ready`        a normal, fully-written site (the default).
+ *   - `pulling`      a reprint pull is in flight, or was interrupted mid-flight: the site
+ *                    directory may be partially written and must not be trusted.
+ *   - `pull-failed`  the last reprint pull errored or was killed; recovered by re-running
+ *                    `pull --path <site>` or `site delete`.
+ */
+export const siteStatusSchema = z.enum( [ 'ready', 'pulling', 'pull-failed' ] );
 
 /**
  * Site data included in events. This is the data Studio needs to display sites.
@@ -30,18 +42,27 @@ export const siteDetailsSchema = z.object( {
 	adminEmail: z.string().optional(),
 	isWpAutoUpdating: z.boolean().optional(),
 	enableXdebug: z.boolean().optional(),
+	phpWorkers: sitePhpWorkersSchema.optional(),
 	enableDebugLog: z.boolean().optional(),
 	enableDebugDisplay: z.boolean().optional(),
 	enableScriptDebug: z.boolean().optional(),
 	environmentType: wpEnvironmentTypeSchema.optional(),
 	technicalSiteDirectory: z.string().optional(),
-	runtimeBlueprintPath: z.string().optional(),
+	// `site start` refuses a site that isn't `ready`, so the app disables starting it too.
+	status: siteStatusSchema.optional(),
 	landingPage: z.string().optional(),
 	// The in-flight Studio operation holding the site, if any. The UI disables
 	// the actions it blocks, so it stays correct even when the agent started it.
 	operation: siteOperationSchema.optional(),
 	// The folder the email the site sends is saved in.
 	emailPath: z.string().optional(),
+	phpMyAdminSupported: z.boolean().optional(),
+	// Studio's own settings for the site.
+	sortOrder: z.number().optional(),
+	autoStart: z.boolean().optional(),
+	hideFrontendAdminBar: z.boolean().optional(),
+	// False when the user switched automatic checkpoints off for this site.
+	checkpointsEnabled: z.boolean().optional(),
 } );
 
 export type SiteDetails = z.infer< typeof siteDetailsSchema >;
@@ -81,7 +102,7 @@ export enum SNAPSHOT_EVENTS {
 	DELETED_ALL = 'snapshot-deleted-all',
 }
 
-export const siteEventSchema = z.object( {
+const siteEventSchema = z.object( {
 	event: z.enum( SITE_EVENTS ),
 	siteId: z.string(),
 	site: siteDetailsSchema.optional(),
@@ -90,7 +111,7 @@ export const siteEventSchema = z.object( {
 
 export type SiteEvent = z.infer< typeof siteEventSchema >;
 
-export const snapshotEventSchema = z.union( [
+const snapshotEventSchema = z.union( [
 	z.object( {
 		event: z.literal( SNAPSHOT_EVENTS.DELETED_ALL ),
 	} ),
@@ -103,7 +124,7 @@ export const snapshotEventSchema = z.union( [
 
 export type SnapshotEvent = z.infer< typeof snapshotEventSchema >;
 
-export const authEventSchema = z.object( {
+const authEventSchema = z.object( {
 	event: z.enum( AUTH_EVENTS ),
 	token: authTokenSchema.optional(),
 } );

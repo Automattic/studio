@@ -77,10 +77,9 @@ export function useTransferSelection(
 				nodes = localNodes( await connector.listLocalFileTree( site.id, 'wp-content', 3 ) );
 			} else {
 				// Individual files can only be browsed when the website has a backup.
-				rewind =
-					sites.hasBackups?.( remote ) === false
-						? null
-						: await connector.getRemoteBackupId( provider, remote.id );
+				rewind = sites.hasBackups?.( remote )
+					? await connector.getRemoteBackupId( provider, remote.id )
+					: null;
 				if ( ! rewind ) {
 					return { rewind, filesUnavailable: true };
 				}
@@ -94,10 +93,7 @@ export function useTransferSelection(
 		},
 	} );
 
-	const scope =
-		forceEntireSite || ( tree.data?.filesUnavailable && saved.scope === 'custom' )
-			? 'all'
-			: saved.scope;
+	const scope = forceEntireSite ? 'all' : saved.scope;
 	const chosen = selectedNodes( saved.nodes );
 	const options =
 		scope === 'custom' ? syncOptions( saved.nodes, saved.content ) : presetOptions( scope );
@@ -166,11 +162,15 @@ export function useTransferSelection(
 		filesUnavailable: tree.data?.filesUnavailable === true,
 		error: tree.error || size.error || multisite.error,
 		loading: tree.isFetching || ( pushing && ( size.isFetching || multisite.isFetching ) ),
-		loadingFiles: tree.isFetching && ! tree.data,
+		// A draft opens on the files its selection already lists, while they are read again.
+		loadingFiles: tree.isFetching && ! tree.data && ! ( draftSelection && saved.nodes.length ),
 		loadingDetails:
 			( tree.isFetching && ! tree.data ) ||
 			( pushing && multisite.isFetching && ! multisite.isSuccess ),
-		blocked: overLimit || ( scope === 'custom' && ! chosen.length && ! saved.content ),
+		blocked:
+			overLimit ||
+			( scope === 'custom' &&
+				( tree.data?.filesUnavailable || ( ! chosen.length && ! saved.content ) ) ),
 		warning,
 		retry: () => {
 			void tree.refetch();

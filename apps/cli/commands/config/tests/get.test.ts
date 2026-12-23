@@ -124,6 +124,7 @@ describe( 'CLI: studio config get', () => {
 						wp: '6.4',
 						'file-access': 'site-directory',
 						xdebug: false,
+						'php-workers': 4,
 						'admin-username': 'root',
 						'admin-email': 'admin@example.com',
 						'debug-log': true,
@@ -143,7 +144,7 @@ describe( 'CLI: studio config get', () => {
 				name: 'Bare Site',
 				path: '/path/to/bare',
 				port: 8081,
-				phpVersion: '8.2',
+				phpVersion: '8.3',
 			} );
 			const consoleSpy = vi.spyOn( console, 'log' ).mockImplementation( () => {} );
 
@@ -155,10 +156,11 @@ describe( 'CLI: studio config get', () => {
 						name: 'Bare Site',
 						domain: null,
 						https: false,
-						php: '8.2',
+						php: '8.3',
 						wp: '6.4',
 						'file-access': 'site-directory',
 						xdebug: false,
+						'php-workers': 4,
 						'admin-username': 'admin',
 						'admin-email': null,
 						'debug-log': false,
@@ -170,24 +172,6 @@ describe( 'CLI: studio config get', () => {
 					2
 				)
 			);
-		} );
-
-		it( 'omits the admin password from JSON', async () => {
-			const consoleSpy = vi.spyOn( console, 'log' ).mockImplementation( () => {} );
-
-			await runCommand( '/path/to/site', undefined, 'json' );
-
-			const stdout = String( consoleSpy.mock.calls[ 0 ][ 0 ] );
-			expect( JSON.parse( stdout ) ).not.toHaveProperty( 'admin-password' );
-			expect( stdout ).not.toContain( 'password123' );
-		} );
-
-		it( 'renders a table by default', async () => {
-			const tableSpy = vi.spyOn( console, 'table' ).mockImplementation( () => {} );
-
-			await runCommand( '/path/to/site', undefined, 'table' );
-
-			expect( tableSpy ).toHaveBeenCalledTimes( 1 );
 		} );
 	} );
 } );

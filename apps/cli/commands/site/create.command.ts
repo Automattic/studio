@@ -54,7 +54,7 @@ export const builder = ( yargs: StudioArgv ) => {
 			type: 'string',
 			describe: __( 'Which files PHP can access: the site directory only, or all files' ),
 			choices: [ SITE_FILE_ACCESS_SITE_DIRECTORY, SITE_FILE_ACCESS_ALL_FILES ] as const,
-			default: SITE_FILE_ACCESS_SITE_DIRECTORY,
+			default: SITE_FILE_ACCESS_ALL_FILES,
 		} )
 		.option( 'domain', {
 			type: 'string',
@@ -146,7 +146,9 @@ export const builder = ( yargs: StudioArgv ) => {
 		} )
 		.option( 'skip-browser', {
 			type: 'boolean',
-			describe: __( 'Skip opening the site in browser after starting' ),
+			describe: __(
+				'Skip opening the site in the browser after starting (implied without an interactive terminal, with STUDIO_SKIP_BROWSER=1/true, or when CI is set)'
+			),
 			default: false,
 		} )
 		.option( 'skip-log-details', {

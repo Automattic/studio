@@ -1,117 +1,81 @@
+import { getProviderSites } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
-import { ChevronDownIcon, EyeIcon, EyeOffIcon, ExternalLinkIcon } from '@/lib/icons';
-import { Button, Menu } from '@/lib/ui';
+import { PickerRow, type PickerOption } from './select-row';
 import styles from './style.module.css';
+import { VisibilityIcon, type AccessValue } from './visibility-icon';
 import type { useSiteVisibility } from '@/data/queries/use-site-visibility';
-import type { SiteCreationVisibility, SiteVisibility, ProviderSitesInfo } from '@studio/providers';
-import type { ReactNode } from 'react';
+import type {
+	ProviderSitesInfo,
+	RemoteSite,
+	SiteCreationVisibility,
+	SitesProviderId,
+} from '@studio/providers';
+import type { ComponentProps } from 'react';
+
+type VisibilityOptions = NonNullable< ProviderSitesInfo[ 'visibility' ] >[ 'options' ];
+type AccessOption = PickerOption< AccessValue >;
 
 function AccessPicker( {
 	value,
-	options,
-	disabled,
-	restricted,
-	valueLabel,
-	open,
-	onOpenChange,
-	onValueChange,
-	closeOnClick = true,
-	children,
-}: {
-	value: string | undefined;
-	options: { value: string; label: string; description: string; disabled?: boolean }[];
-	disabled: boolean;
-	restricted?: boolean;
-	valueLabel?: string;
-	open?: boolean;
-	onOpenChange?: ( open: boolean ) => void;
-	onValueChange: ( value: string ) => void;
-	closeOnClick?: boolean;
-	children?: ReactNode;
-} ) {
-	const VisibilityIcon = restricted ? EyeOffIcon : EyeIcon;
-	const label =
-		valueLabel ?? options.find( ( option ) => option.value === value )?.label ?? __( 'Unknown' );
+	checking = false,
+	...props
+}: Omit< ComponentProps< typeof PickerRow< AccessValue > >, 'label' | 'icon' | 'valueLabel' > ) {
+	const selected = props.options.find( ( option ) => option.value === value );
 	return (
-		<div>
-			<Menu.Root open={ open } onOpenChange={ onOpenChange }>
-				<Menu.Trigger
-					render={
-						<Button
-							variant="ghost"
-							className={ styles.accessTrigger }
-							disabled={ disabled }
-							aria-label={ __( 'Who can view' ) }
-							aria-description={ label }
-						/>
-					}
-				>
-					<VisibilityIcon data-icon="inline-start" />
-					<span className={ styles.accessTriggerLabel }>{ __( 'Who can view' ) }</span>
-					<span className={ styles.accessTriggerEnd } data-icon="inline-end">
-						<span className={ styles.accessTriggerValue }>{ label }</span>
-						<ChevronDownIcon data-dropdown-indicator />
-					</span>
-				</Menu.Trigger>
-				<Menu.Popup side="bottom" align="end" aria-label={ __( 'Who can view' ) }>
-					<Menu.RadioGroup value={ value ?? '' } onValueChange={ onValueChange }>
-						{ options.map( ( option ) => (
-							<Menu.RadioItem
-								className={ styles.describedMenuItem }
-								key={ option.value }
-								value={ option.value }
-								closeOnClick={ closeOnClick }
-								disabled={ option.disabled }
-								aria-label={ option.label }
-								aria-description={ option.description }
-								onClick={ () => {
-									if ( ! closeOnClick && option.value === value ) onOpenChange?.( false );
-								} }
-							>
-								<span className={ styles.accessChoiceText }>
-									<span>{ option.label }</span>
-									<span className={ styles.accessDescription }>{ option.description }</span>
-								</span>
-							</Menu.RadioItem>
-						) ) }
-					</Menu.RadioGroup>
-					{ children }
-				</Menu.Popup>
-			</Menu.Root>
-		</div>
+		<PickerRow
+			{ ...props }
+			value={ value }
+			checking={ checking }
+			label={ __( 'Who can view' ) }
+			icon={ ( option ) => <VisibilityIcon value={ option } /> }
+			valueLabel={ checking ? __( 'Checking access…' ) : selected?.label ?? __( 'Access unknown' ) }
+		/>
+	);
+}
+
+export function getPreviewLaunchLabel( providerLabel: string ) {
+	return sprintf(
+		/* translators: %s: hosting provider name. */
+		__( 'Launch on %s' ),
+		providerLabel
 	);
 }
 
 export function PreviewAccessControl( {
 	publicSelected,
+	readOnly,
 	disabled,
-	providerLabel,
 	onPublicSelectedChange,
 }: {
 	publicSelected: boolean;
+	readOnly: boolean;
 	disabled: boolean;
-	providerLabel: string;
 	onPublicSelectedChange: ( selected: boolean ) => void;
 } ) {
+	const link: AccessOption = {
+		value: 'link',
+		label: __( 'Anyone with the link' ),
+		description: __( 'Share a temporary preview link.' ),
+	};
+	if ( readOnly ) {
+		return (
+			<div className={ styles.publishedStatusRow }>
+				<VisibilityIcon value={ link.value } />
+				<span className={ styles.publishedStatusLabel }>{ link.label }</span>
+			</div>
+		);
+	}
 	return (
 		<AccessPicker
 			value={ publicSelected ? 'public' : 'link' }
 			options={ [
-				{
-					value: 'link',
-					label: __( 'Anyone with the link' ),
-					description: __( 'Share a temporary preview link' ),
-				},
+				link,
 				{
 					value: 'public',
 					label: __( 'Everyone' ),
-					description: sprintf(
-						/* translators: %s: hosting provider name. */
-						__( 'Finish publishing on %s' ),
-						providerLabel
-					),
+					description: __( 'Launch a public site with a paid plan.' ),
 				},
 			] }
 			disabled={ disabled }
@@ -132,13 +96,13 @@ export function SiteCreationAccessControl( {
 	policy?: SiteCreationVisibility;
 	loading: boolean;
 	disabled: boolean;
-	getOptions: NonNullable< ProviderSitesInfo[ 'visibilityOptions' ] >;
+	getOptions: VisibilityOptions;
 	onChange: ( value: SiteCreationVisibility ) => void;
 } ) {
 	return (
 		<AccessPicker
 			value={ value }
-			valueLabel={ loading ? __( 'Checking…' ) : undefined }
+			checking={ loading }
 			options={ getOptions( value )
 				.filter( ( option ) => option.value === 'private' || option.value === 'public' )
 				.map( ( option ) => ( {
@@ -146,7 +110,6 @@ export function SiteCreationAccessControl( {
 					disabled: option.disabled || ( policy === 'private' && option.value === 'public' ),
 				} ) ) }
 			disabled={ disabled }
-			restricted={ value === 'private' }
 			onValueChange={ ( next ) => {
 				if ( next === 'private' || ( next === 'public' && policy === 'public' ) ) onChange( next );
 			} }
@@ -163,21 +126,24 @@ export function SiteCreationAccessControl( {
 export function HostedAccessControl( {
 	state,
 	disabled,
-	fallback,
-	getOptions,
-	managementLink,
+	provider,
+	site,
 }: {
 	state: ReturnType< typeof useSiteVisibility >;
 	disabled: boolean;
-	fallback?: SiteVisibility;
-	getOptions: NonNullable< ProviderSitesInfo[ 'visibilityOptions' ] >;
-	managementLink?: { title: string; url: string };
+	provider: SitesProviderId;
+	site: RemoteSite;
 } ) {
 	const [ open, setOpen ] = useState( false );
+	const saving = useRef( false );
 	const connector = useConnector();
 	const { query, save } = state;
-	const value = query.isPending || query.isError ? undefined : query.data?.visibility ?? fallback;
-	const options = getOptions( value ).map( ( option ) => ( {
+	const visibility = getProviderSites( provider ).visibility;
+	const managementLink = query.data?.link ?? visibility?.manage( site );
+	if ( ! visibility || ! managementLink || query.data === null ) return null;
+	const value =
+		query.isPending || query.isError ? undefined : query.data?.visibility ?? site.visibility;
+	const options = visibility.options( value ).map( ( option ) => ( {
 		...option,
 		disabled:
 			save.isPending ||
@@ -190,41 +156,45 @@ export function HostedAccessControl( {
 		<AccessPicker
 			value={ value }
 			options={ options }
+			checking={ query.isPending }
 			disabled={ disabled }
-			restricted={ value === 'private' || value === 'coming-soon' }
 			open={ open }
-			closeOnClick={ false }
-			onOpenChange={ ( next ) => {
-				if ( ! save.isPending ) {
-					setOpen( next );
-					if ( next ) save.reset();
+			onOpenChange={ ( next, event ) => {
+				if ( saving.current ) {
+					event.cancel();
+					return;
 				}
+				if ( next ) save.reset();
+				setOpen( next );
 			} }
 			onValueChange={ ( next ) => {
 				const option = options.find( ( option ) => option.value === next && ! option.disabled );
-				if ( option && next !== value )
-					save.mutate( option.value, { onSuccess: () => setOpen( false ) } );
+				if ( ! option || next === value ) return;
+				saving.current = true;
+				save.mutate( option.value, {
+					onSuccess: () => setOpen( false ),
+					onSettled: () => {
+						saving.current = false;
+					},
+				} );
 			} }
+			managementAction={
+				provider !== 'wpcom' || query.isError || query.data?.link
+					? {
+							label: managementLink.title,
+							disabled: save.isPending,
+							onClick: () => void connector.openExternalUrl( managementLink.url ),
+					  }
+					: undefined
+			}
 		>
 			{ save.isError && (
 				<p role="alert" className={ styles.accessPickerError }>
-					{ save.error.message }
+					{ __( 'Couldn’t save. Try again.' ) }
 				</p>
 			) }
 			{ query.data?.message && (
 				<p className={ styles.accessPickerError }>{ query.data.message }</p>
-			) }
-			{ managementLink && (
-				<>
-					<Menu.Separator />
-					<Menu.Item
-						disabled={ save.isPending }
-						onClick={ () => void connector.openExternalUrl( managementLink.url ) }
-					>
-						{ managementLink.title }
-						<ExternalLinkIcon data-icon="inline-end" />
-					</Menu.Item>
-				</>
 			) }
 		</AccessPicker>
 	);

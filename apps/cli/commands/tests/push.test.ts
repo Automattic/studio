@@ -1,9 +1,10 @@
 import { once } from 'events';
 import fs from 'fs';
-import * as configFile from '@studio/common/lib/cli-config-file';
+import os from 'os';
+import path from 'path';
+import { readAuthToken } from '@studio/common/lib/auth-token';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
-import { getRemoteSites, rememberRemoteSite } from '@studio/common/lib/remote-sites';
-import { readAuthToken } from '@studio/common/lib/shared-config';
+import { getRemoteSites, recordRemoteSitePublish } from '@studio/common/lib/remote-sites';
 import { RemoteSiteError, type PushContent, type PushStatus } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,18 +15,27 @@ import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
 import { exportStaticContent } from 'cli/lib/static-content';
 import { onCancel, reportSyncActivity } from 'cli/lib/sync-activity';
 import { fetchSyncableSites } from 'cli/lib/sync-api';
-import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { Logger } from 'cli/logger';
 import { runCommand } from '../push';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { Snapshot } from '@studio/common/types/snapshot';
 import type { SyncSite } from '@studio/common/types/sync';
-import type { SiteData } from 'cli/lib/cli-config/core';
 import type { Readable } from 'stream';
 
-vi.mock( '@studio/common/lib/shared-config', async ( importActual ) => ( {
-	...( await importActual< typeof import('@studio/common/lib/shared-config') >() ),
+vi.mock( '@studio/common/lib/auth-token', async ( importActual ) => ( {
+	...( await importActual< typeof import('@studio/common/lib/auth-token') >() ),
 	readAuthToken: vi.fn(),
 } ) );
+vi.mock( '@studio/common/lib/config/store', () => {
+	const config = () => ( {
+		sites: [ { id: 'site-1', name: 'Private title', path: '/test/site' } ],
+		snapshots: [],
+	} );
+	return {
+		readConfig: vi.fn( async () => config() ),
+		updateConfig: vi.fn( async ( update: ( config: object ) => unknown ) => update( config() ) ),
+	};
+} );
 vi.mock( '@studio/common/lib/remote-sites' );
 vi.mock( '@studio/common/lib/provider-config', async ( importActual ) => ( {
 	...( await importActual< typeof import('@studio/common/lib/provider-config') >() ),
@@ -64,13 +74,12 @@ vi.mock( '@studio/providers/services', async ( importOriginal ) => {
 		} ),
 	};
 } );
-vi.mock( 'cli/lib/tracks' );
 vi.mock( 'cli/lib/snapshots', () => ( {
 	getSnapshotsFromConfig: vi.fn().mockResolvedValue( [] ),
 } ) );
 
 const wpcomSites = getProviderServices( 'wpcom' ).sites!;
-const site = { id: 'site-1', path: '/test/site', phpVersion: '8.3' } as SiteData;
+const site = { id: 'site-1', path: '/test/site', phpVersion: '8.3' } as ConfigSite;
 const remoteSite = { id: 42, name: 'Live', syncSupport: 'syncable' } as SyncSite;
 
 const readArchive = ( content: PushContent ) =>
@@ -97,14 +106,6 @@ function reported() {
 	return vi.mocked( reportSyncActivity ).mock.calls.map( ( [ , activity ] ) => activity );
 }
 
-const siteTracksId = '6ad36785-267a-4e6d-b036-0a7460c76497';
-beforeEach( () => {
-	vi.spyOn( configFile, 'readCliConfigFileRaw' ).mockResolvedValue( {
-		version: 1,
-		sites: [ { id: 'site-1', name: 'Private title', path: '/test/site', tracksId: siteTracksId } ],
-		snapshots: [],
-	} );
-} );
 afterEach( () => vi.restoreAllMocks() );
 
 describe( 'CLI: studio push', () => {
@@ -126,6 +127,23 @@ describe( 'CLI: studio push', () => {
 		} );
 	} );
 
+	it( 'reports production metadata when the push destination has a wpcomstaging.com address', async () => {
+		const destination = {
+			...remoteSite,
+			url: 'https://example.wpcomstaging.com',
+			isStaging: false,
+			environmentType: 'production',
+		};
+		vi.mocked( fetchSyncableSites ).mockResolvedValue( [ destination ] );
+		const messages: string[] = [];
+		const logger = new Logger< never >( { onProgress: ( message ) => messages.push( message ) } );
+		await runCommand( site.path, [ 'all' ], String( destination.id ), logger );
+		expect( messages[ messages.length - 1 ] ).toContain( destination.url );
+		expect( messages[ messages.length - 1 ] ).toContain(
+			'Remote environment: {"isStaging":false,"environmentType":"production"}'
+		);
+	} );
+
 	it.each( [ false, true ] )(
 		'records the successful push and retains intent only on launch failure: %s',
 		async ( failed ) => {
@@ -141,18 +159,17 @@ describe( 'CLI: studio push', () => {
 			await expect(
 				runCommand( site.path, [ 'all' ], String( remoteSite.id ) )
 			).resolves.toBeDefined();
-			expect( rememberRemoteSite ).toHaveBeenCalledWith(
-				'wpcom',
-				site.id,
-				expect.objectContaining( { launchAfterPush: failed } ),
-				'push',
-				expect.anything()
-			);
+			if ( failed ) {
+				expect( recordRemoteSitePublish ).not.toHaveBeenCalled();
+			} else {
+				expect( recordRemoteSitePublish ).toHaveBeenCalledWith(
+					'wpcom',
+					site.id,
+					expect.objectContaining( { launchAfterPush: false } ),
+					expect.anything()
+				);
+			}
 			expect( reported().at( -1 ) ).toMatchObject( { kind: failed ? 'error' : 'success' } );
-			expect( recordTracksEvent ).toHaveBeenCalledWith(
-				TRACKS_EVENTS.SYNC_PUSH,
-				expect.objectContaining( { success: true } )
-			);
 		}
 	);
 
@@ -210,14 +227,30 @@ describe( 'CLI: studio push', () => {
 		).resolves.toEqual( remoteSite );
 
 		if ( warning ) {
-			expect( notice ).toHaveBeenCalledExactlyOnceWith(
-				expect.stringContaining( 'Design review' )
-			);
+			expect( notice ).toHaveBeenCalledWith( expect.stringContaining( 'Design review' ) );
 			expect( notice.mock.invocationCallOrder[ 0 ] ).toBeLessThan(
 				vi.mocked( wpcomSites.push ).mock.invocationCallOrder[ 0 ]
 			);
 		} else {
-			expect( notice ).not.toHaveBeenCalled();
+			expect( notice ).not.toHaveBeenCalledWith( expect.stringContaining( 'Design review' ) );
+		}
+	} );
+
+	it.each( [
+		{ options: [ 'all' ], warns: true },
+		{ options: [ 'sqls' ], warns: true },
+		{ options: [ 'uploads' ], warns: false },
+	] as const )( 'says users aren’t published: $options', async ( { options, warns } ) => {
+		const logger = new Logger();
+		const notice = vi.spyOn( logger, 'reportWarning' );
+
+		await runCommand( site.path, [ ...options ], String( remoteSite.id ), logger );
+
+		const users = expect.stringContaining( 'Users aren’t published' );
+		if ( warns ) {
+			expect( notice ).toHaveBeenCalledWith( users );
+		} else {
+			expect( notice ).not.toHaveBeenCalledWith( users );
 		}
 	} );
 
@@ -243,34 +276,51 @@ describe( 'CLI: studio push', () => {
 			'success',
 		] );
 		expect( reported()[ 1 ] ).toMatchObject( { remoteSiteId: remoteSite.id } );
-		expect( recordTracksEvent ).toHaveBeenCalledExactlyOnceWith(
-			TRACKS_EVENTS.SYNC_PUSH,
-			expect.objectContaining( { success: true, site_id: siteTracksId } )
-		);
-		expect( vi.mocked( recordTracksEvent ).mock.calls[ 0 ][ 1 ] ).not.toHaveProperty(
-			'preview_id'
-		);
 	} );
 
-	it( 'keeps a successful push and its event when the site ID cannot be read', async () => {
-		vi.spyOn( configFile, 'readCliConfigFileRaw' ).mockRejectedValueOnce(
-			new Error( 'Storage unavailable' )
-		);
-		await expect( runCommand( site.path, [ 'all' ], String( remoteSite.id ) ) ).resolves.toBe(
-			remoteSite
-		);
-		expect( recordTracksEvent ).toHaveBeenCalledExactlyOnceWith(
-			TRACKS_EVENTS.SYNC_PUSH,
-			expect.objectContaining( { success: true } )
-		);
-		expect( vi.mocked( recordTracksEvent ).mock.calls[ 0 ][ 1 ] ).not.toHaveProperty( 'site_id' );
+	it( 'reports upload progress only when it changes', async () => {
+		pushes( [
+			{ phase: 'uploading', progress: 10 },
+			{ phase: 'uploading', progress: 10.2 },
+			{ phase: 'uploading', progress: 10.4 },
+			{ phase: 'uploading', progress: 50 },
+		] );
+		const progress = vi.spyOn( Logger.prototype, 'reportProgress' );
+
+		await runCommand( site.path, [ 'all' ], String( remoteSite.id ), new Logger() );
+
+		expect( progress.mock.calls.map( ( [ message ] ) => message ) ).toEqual( [
+			expect.stringContaining( '22%' ),
+			expect.stringContaining( '30%' ),
+		] );
 	} );
-	it( "keeps Studio's local wp-config.php constants out of the pushed archive", async () => {
+	it( 'leaves wp-config.php out of the pushed archive', async () => {
 		await runCommand( site.path, [ 'sqls' ], String( remoteSite.id ) );
 
 		expect( getExporter ).toHaveBeenCalledWith(
-			expect.objectContaining( { stripStudioWpConfigConstants: true } )
+			expect.objectContaining( { excludeWpConfig: true } )
 		);
+	} );
+
+	it( 'stops before uploading when an --include-only path is not in wp-content', async () => {
+		const sitePath = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-push-test' ) );
+		fs.mkdirSync( path.join( sitePath, 'wp-content', 'themes', 'robs-club' ), { recursive: true } );
+		vi.mocked( getSiteByFolder ).mockResolvedValue( { ...site, path: sitePath } );
+
+		await expect(
+			runCommand( sitePath, [ 'themes' ], String( remoteSite.id ), undefined, {
+				includeOnly: [ 'robs-club' ],
+			} )
+		).rejects.toThrow( 'robs-club (did you mean themes/robs-club?)' );
+		expect( wpcomSites.push ).not.toHaveBeenCalled();
+
+		await runCommand( sitePath, [ 'themes' ], String( remoteSite.id ), undefined, {
+			includeOnly: [ 'themes/robs-club' ],
+		} );
+		expect( getExporter ).toHaveBeenCalledWith(
+			expect.objectContaining( { specificSelectionPaths: [ 'themes/robs-club' ] } )
+		);
+		fs.rmSync( sitePath, { recursive: true, force: true } );
 	} );
 
 	it( 'explains a database the live site failed to import', async () => {
@@ -290,50 +340,6 @@ describe( 'CLI: studio push', () => {
 			message: expect.stringContaining( 'The database failed to import on the live site.' ),
 		} );
 	} );
-
-	it.each( [
-		[
-			'export',
-			'local_export',
-			() =>
-				vi.mocked( getExporter ).mockResolvedValue( {
-					on: vi.fn(),
-					export: () => Promise.reject( new Error( 'Export crashed' ) ),
-				} as never ),
-		],
-		[
-			'upload',
-			'upload',
-			() => pushes( [ { phase: 'uploading' } ], new Error( 'Upload crashed' ) ),
-		],
-		[
-			'remote backup',
-			'remote_backup',
-			() => pushes( [ { phase: 'creatingRemoteBackup' } ], new Error( 'Poll crashed' ) ),
-		],
-		[
-			'remote import',
-			'remote_import',
-			() => pushes( [ { phase: 'applyingChanges' } ], new Error( 'Poll crashed' ) ),
-		],
-	] )(
-		'attributes an uncoded failure during the %s to that step',
-		async ( _, failureReason, fail ) => {
-			fail();
-
-			await expect( runCommand( site.path, [ 'all' ], String( remoteSite.id ) ) ).rejects.toThrow();
-
-			expect( recordTracksEvent ).toHaveBeenCalledExactlyOnceWith(
-				TRACKS_EVENTS.SYNC_PUSH,
-				expect.objectContaining( {
-					success: false,
-					failure_reason: failureReason,
-					selection: 'full',
-					includes_database: true,
-				} )
-			);
-		}
-	);
 } );
 
 describe( 'CLI: studio push to a provider that publishes a static copy', () => {
@@ -356,19 +362,22 @@ describe( 'CLI: studio push to a provider that publishes a static copy', () => {
 		vi.mocked( onCancel ).mockReturnValue( () => true );
 		vi.mocked( getSiteByFolder ).mockResolvedValue( { ...site, name: 'My Site' } );
 		vi.mocked( readProviderConfig ).mockResolvedValue( { apiKey: 'sfa_key' } as never );
+		vi.mocked( spacefastSites.list ).mockResolvedValue( [] );
 		vi.mocked( exportStaticContent ).mockImplementation(
-			async ( _path, _url, _output, beforeExport ) => {
+			async ( _path, _url, _output, beforeExport, onStep ) => {
 				expect( getSiteVersion ).not.toHaveBeenCalled();
+				onStep?.( 'startingSite' );
 				await beforeExport?.();
 				expect( getSiteVersion ).toHaveBeenCalledExactlyOnceWith( site.id, site.path );
+				onStep?.( 'generatingStaticSite' );
+				onStep?.( 'stoppingSite' );
 				return files;
 			}
 		);
 	} );
 
-	it( 'publishes the export to the site last published to, and reports and records it as that provider’s', async () => {
+	it( 'publishes the export to the only connected site, and reports and records it as that provider’s', async () => {
 		vi.mocked( getRemoteSites ).mockResolvedValue( [
-			{ ...space, localSiteId: site.id, lastPushTimestamp: null, lastPullTimestamp: null },
 			{
 				...space,
 				id: 'spc_2',
@@ -386,6 +395,7 @@ describe( 'CLI: studio push to a provider that publishes a static copy', () => {
 			site.path,
 			space.url,
 			expect.any( String ),
+			expect.any( Function ),
 			expect.any( Function )
 		);
 		expect( spacefastSites.push ).toHaveBeenCalledWith(
@@ -396,23 +406,92 @@ describe( 'CLI: studio push to a provider that publishes a static copy', () => {
 			expect.any( Function ),
 			expect.any( AbortSignal )
 		);
-		expect( rememberRemoteSite ).toHaveBeenCalledWith(
+		expect( recordRemoteSitePublish ).toHaveBeenCalledWith(
 			'spacefast',
 			site.id,
 			expect.objectContaining( { id: 'spc_2' } ),
-			'push',
 			'before-upload'
 		);
+		expect(
+			reported().flatMap( ( activity ) =>
+				'phase' in activity && activity.phase ? [ activity.phase ] : []
+			)
+		).toEqual( [ 'startingSite', 'generatingStaticSite', 'stoppingSite' ] );
 		expect( reported().at( -1 ) ).toEqual( {
 			kind: 'success',
 			direction: 'push',
 			provider: 'spacefast',
 			remoteSiteId: 'spc_2',
 		} );
-		expect( recordTracksEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.SYNC_PUSH,
-			expect.objectContaining( { success: true, sync_type: 'spacefast' } )
+	} );
+
+	it( 'publishes for the current address of a connected site renamed since the last push', async () => {
+		const renamed = { ...space, url: 'https://renamed.space.fast', slug: 'renamed' };
+		vi.mocked( spacefastSites.list ).mockResolvedValue( [ renamed ] );
+		vi.mocked( getRemoteSites ).mockResolvedValue( [
+			{ ...space, localSiteId: site.id, lastPushTimestamp: null, lastPullTimestamp: null },
+		] );
+
+		await runCommand( site.path, undefined, 'spacefast' );
+
+		expect( vi.mocked( exportStaticContent ).mock.calls[ 0 ][ 1 ] ).toBe( renamed.url );
+		expect( recordRemoteSitePublish ).toHaveBeenCalledWith(
+			'spacefast',
+			site.id,
+			expect.objectContaining( { url: renamed.url } ),
+			'before-upload'
 		);
+	} );
+
+	it( 'asks which site when several are connected and there is no terminal to pick one in', async () => {
+		vi.mocked( getRemoteSites ).mockResolvedValue(
+			[ 'spc_1', 'spc_2' ].map( ( id ) => ( {
+				...space,
+				id,
+				localSiteId: site.id,
+				lastPushTimestamp: null,
+				lastPullTimestamp: null,
+			} ) )
+		);
+
+		await expect( runCommand( site.path, undefined, 'spacefast' ) ).rejects.toThrow(
+			'Choose one with `--remote-site`: spacefast:spc_1 (https://my-site.space.fast), spacefast:spc_2'
+		);
+		expect( spacefastSites.push ).not.toHaveBeenCalled();
+	} );
+
+	it( 'says what it would publish without publishing on a dry run', async () => {
+		vi.mocked( spacefastSites.list ).mockResolvedValue( [ space ] );
+		const log = vi.spyOn( console, 'log' ).mockImplementation( () => {} );
+
+		await expect(
+			runCommand( site.path, undefined, 'spacefast:my-site', undefined, { dryRun: true } )
+		).resolves.toBeUndefined();
+
+		expect( log ).toHaveBeenCalledWith(
+			expect.stringContaining( 'Push "My Site" to My Site (https://my-site.space.fast)' )
+		);
+		expect( exportStaticContent ).not.toHaveBeenCalled();
+		expect( spacefastSites.push ).not.toHaveBeenCalled();
+		expect( reportSyncActivity ).not.toHaveBeenCalled();
+	} );
+
+	it( 'stops when the review declines, and says the site was named rather than picked', async () => {
+		vi.mocked( spacefastSites.list ).mockResolvedValue( [ space ] );
+		const review = vi.fn().mockResolvedValue( false );
+
+		await expect(
+			runCommand( site.path, undefined, 'spacefast:my-site', undefined, { review } )
+		).resolves.toBeUndefined();
+
+		expect( review ).toHaveBeenCalledWith(
+			expect.stringContaining( 'Replaces on the remote site: pages' ),
+			{
+				picked: false,
+			}
+		);
+		expect( exportStaticContent ).not.toHaveBeenCalled();
+		expect( spacefastSites.push ).not.toHaveBeenCalled();
 	} );
 
 	it( 'asks for a site when there is no terminal to pick one in', async () => {

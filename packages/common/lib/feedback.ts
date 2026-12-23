@@ -1,5 +1,4 @@
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 
 // Feedback goes through the WordPress.com MCP server's send-feedback tool, whose
 // pipeline stores each report, triages it into Linear and reports its status.
@@ -20,7 +19,6 @@ export interface StudioFeedbackContext {
 	// `WordPressStudio/<version>` (see `getStudioUserAgent`): names the client to
 	// the server and opens the report.
 	userAgent: string;
-	platform?: string;
 }
 
 interface FeedbackResult {
@@ -45,7 +43,7 @@ function readFeedbackId( data: FeedbackResult | undefined, text: string ): numbe
 // report was dropped, so callers report the error rather than retrying.
 export async function sendStudioFeedback(
 	feedback: StudioFeedback,
-	{ accessToken, userAgent, platform = process.platform }: StudioFeedbackContext
+	{ accessToken, userAgent }: StudioFeedbackContext
 ): Promise< { feedbackId: number } > {
 	const message = feedback.message.trim();
 	if ( ! message ) {
@@ -67,7 +65,7 @@ export async function sendStudioFeedback(
 			arguments: {
 				action: 'submit',
 				type: feedback.type,
-				content: `[${ userAgent } on ${ platform }]\n\n${ message }`,
+				content: `[${ userAgent } on ${ process.platform }]\n\n${ message }`,
 			},
 		} );
 		const text =

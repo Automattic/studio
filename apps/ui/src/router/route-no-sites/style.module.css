@@ -5,8 +5,7 @@
 	flex-shrink: 0;
 	align-items: center;
 	height: var( --band-height );
-	padding-inline: var( --space-3 );
-	transition: padding var( --motion-duration-layout ) var( --motion-ease-layout );
+	padding-inline: var( --band-inset );
 	-webkit-app-region: drag;
 }
 

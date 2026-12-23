@@ -1,15 +1,28 @@
-.page {
+.page,
+.sshPage {
 	display: flex;
 	flex-direction: column;
-	gap: var( --space-6 );
+	gap: var( --space-4 );
 	width: 100%;
-	max-width: 448px;
-	margin-inline: auto;
 	padding-block: var( --space-4 );
 }
 
-.intro {
-	color: var( --muted-foreground );
+.page {
+	padding-block-start: 0;
+	padding-inline: calc( var( --space-5 ) - var( --space-dialog-inset ) );
+}
+
+.page > button {
+	align-self: flex-start;
+}
+
+.sshPage {
+	max-width: 448px;
+	margin-inline: auto;
+}
+
+.accountSpinner {
+	align-self: center;
 }
 
 .state {
@@ -29,12 +42,50 @@
 	color: var( --muted-foreground );
 }
 
-.siteStatus {
-	padding-inline: var( --space-0_5 );
-	color: var( --muted-foreground );
-	font-size: var( --text-xs );
+.identity {
+	overflow-wrap: anywhere;
 }
 
-.siteAction {
-	padding-inline: var( --space-0_5 );
+.choices {
+	display: grid;
+	grid-template-columns: minmax( 0, 1fr );
+	gap: var( --space-2 );
+	width: 100%;
+}
+
+.choices button[aria-busy='true'] {
+	opacity: 1;
+}
+
+.page .choices {
+	padding-inline-start: var( --site-text-inset );
+	margin-block-end: var( --space-2 );
+}
+
+@container ( width < 240px ) {
+	.page {
+		padding-inline: 0;
+	}
+}
+
+.sshPage .choices {
+	border-block-start: var( --hairline-width ) solid var( --border );
+	padding-block-start: var( --space-3 );
+}
+
+.choices p {
+	margin: 0;
+}
+
+.detail {
+	display: block;
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+	font-weight: var( --font-weight-normal );
+	overflow-wrap: anywhere;
+}
+
+.sshPage h2 {
+	font-size: var( --text-sm );
+	font-weight: var( --font-weight-semibold );
 }

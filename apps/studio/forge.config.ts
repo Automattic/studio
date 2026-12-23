@@ -11,7 +11,7 @@ import { globSync } from 'glob';
 import { PROTOCOL_PREFIX } from '../../packages/common/constants';
 import { RecommendedPHPVersion } from '../../packages/common/types/php-versions';
 import { dmgLayout } from '../../scripts/dmg-layout';
-import { buildSpotlightNative } from './native/build';
+import { buildNetworkPathNative, buildSpotlightNative } from './native/build';
 import { squirrelWindowsSign, windowsSign } from './windowsSign';
 import type { ForgeConfig } from '@electron-forge/shared-types';
 
@@ -37,6 +37,7 @@ const config: ForgeConfig = {
 			async ( { buildPath, platform, arch } ) => {
 				if ( platform === 'darwin' ) {
 					buildSpotlightNative( arch, path.join( buildPath, 'native', 'spotlight.node' ) );
+					buildNetworkPathNative( arch, path.join( buildPath, 'native', 'network-path.node' ) );
 				}
 			},
 		],
@@ -104,6 +105,8 @@ const config: ForgeConfig = {
 			/^\/.*\.log$/,
 			// Source maps are uploaded to Sentry at build time and not needed at runtime.
 			/\.map$/,
+			// zod publishes its TypeScript sources and tests; the app loads the compiled files.
+			/^\/node_modules\/zod\/src$/,
 			// Resources copied separately via extraResource
 			/^\/assets/,
 			/^\/bin/,
@@ -232,12 +235,20 @@ const config: ForgeConfig = {
 					);
 				} );
 
+			// Packages that ship prebuilt binaries per platform, such as the keychain's, install the
+			// target's: Windows and Linux arm64 builds run on x64 machines.
+			const targetEnv = {
+				npm_config_os: platform,
+				npm_config_cpu: arch,
+				...( platform === 'linux' && { npm_config_libc: 'glibc' } ),
+			};
+
 			console.log( 'Installing Studio app dependencies for bundling ...' );
 			// NOTE: The `app:install:bundle` script mutates the `apps/studio/node_modules` directory. You
 			// may need to rerun `npm ci` from the repo root to reset the dependency tree after packaging.
 			const studioNodeModules = path.join( repoRoot, 'apps', 'studio', 'node_modules' );
 			fs.rmSync( studioNodeModules, { recursive: true, force: true } );
-			await execAsync( [ 'npm', 'run', 'app:install:bundle' ] );
+			await execAsync( [ 'npm', 'run', 'app:install:bundle' ], targetEnv );
 
 			if ( process.env.SKIP_LANGUAGE_PACKS ) {
 				console.log( 'Skipping language packs because SKIP_LANGUAGE_PACKS is set ...' );
@@ -251,7 +262,7 @@ const config: ForgeConfig = {
 			// rerun `npm ci` from the repo root to reset the dependency tree after packaging.
 			const cliNodeModulesSource = path.join( repoRoot, 'apps', 'cli', 'node_modules' );
 			fs.rmSync( cliNodeModulesSource, { recursive: true, force: true } );
-			await execAsync( [ 'npm', 'run', 'cli:package' ] );
+			await execAsync( [ 'npm', 'run', 'cli:package' ], targetEnv );
 
 			// Remove native binaries for other platforms from CLI's node_modules.
 			// Some packages ship binaries for all platforms which causes code-signing failures

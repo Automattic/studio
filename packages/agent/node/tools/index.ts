@@ -1,0 +1,179 @@
+import '@studio/agent/node/platform';
+import {
+	bindConversationTools,
+	bindStudioTools,
+	type ConversationToolsOptions,
+	type StudioToolsOptions,
+} from '@studio/agent/core/tools';
+import { composeSectionsTool } from '@studio/agent/core/tools/compose-sections';
+import { bindTool } from '@studio/agent/core/tools/define-tool';
+import { domainChangeTool, domainLookupTool } from '@studio/agent/core/tools/domains';
+import { generateImagesTool } from '@studio/agent/core/tools/generate-images';
+import { inspectDesignTool } from '@studio/agent/core/tools/inspect-design';
+import { auditPerformanceTool } from '@studio/agent/core/tools/need-for-speed';
+import { offerNewChatTool } from '@studio/agent/core/tools/offer-new-chat';
+import { pickDesignTool } from '@studio/agent/core/tools/pick-design';
+import { createPresentDesignOptionsTool } from '@studio/agent/core/tools/present-design-options';
+import { auditSeoTool } from '@studio/agent/core/tools/rank-me-up';
+import { refreshBrowserTool } from '@studio/agent/core/tools/refresh-browser';
+import { scaffoldThemeTool } from '@studio/agent/core/tools/scaffold-theme';
+import { sendFeedbackTool } from '@studio/agent/core/tools/send-feedback';
+import { takeScreenshotTool } from '@studio/agent/core/tools/take-screenshot';
+import { validateBlocksTool } from '@studio/agent/core/tools/validate-blocks';
+import { runWpCliTool } from '@studio/agent/core/tools/wp-cli';
+import { createWpcomRequestTool } from '@studio/agent/core/tools/wpcom-request';
+import { createResultNotes } from '@studio/agent/node/result-notes';
+import { saveSkillTool } from '@studio/agent/node/tools/save-skill';
+import { createPreviewTool } from './create-preview';
+import { createSiteTool } from './create-site';
+import { deletePreviewTool } from './delete-preview';
+import { deleteSiteTool } from './delete-site';
+import { exportSiteTool } from './export-site';
+import { importSiteTool } from './import-site';
+import { installTaxonomyScriptsTool } from './install-taxonomy-scripts';
+import { listConnectedRemoteSitesTool } from './list-connected-remote-sites';
+import { listPreviewsTool } from './list-previews';
+import { listSitesTool } from './list-sites';
+import { openAnnotationBrowserTool } from './open-annotation-browser';
+import { pullSiteTool } from './pull-site';
+import { pushSiteTool } from './push-site';
+import { createSearchChatsTool } from './search-chats';
+import { setSiteTool } from './set-site';
+import { getSiteInfoTool } from './site-info';
+import { startSiteTool } from './start-site';
+import { stopSiteTool } from './stop-site';
+import { createStudioInstructionsTool, type HostSkills } from './studio-instructions';
+import { updatePreviewTool } from './update-preview';
+import type {
+	AnyStudioAgentTool,
+	StudioToolDefinition,
+} from '@studio/agent/core/tools/define-tool';
+import type { StudioAgentHost } from '@studio/agent/core/host';
+
+export { withChatArtifactEmission, type StudioToolsOptions } from '@studio/agent/core/tools';
+
+// The tools as defined for `host`.
+export function studioToolDefinitions( host: StudioAgentHost ): StudioToolDefinition[] {
+	return [
+		createSiteTool,
+		listSitesTool,
+		getSiteInfoTool,
+		setSiteTool,
+		startSiteTool,
+		stopSiteTool,
+		deleteSiteTool,
+		createPreviewTool,
+		listPreviewsTool,
+		updatePreviewTool,
+		deletePreviewTool,
+		runWpCliTool,
+		scaffoldThemeTool,
+		pickDesignTool,
+		composeSectionsTool,
+		validateBlocksTool,
+		takeScreenshotTool,
+		inspectDesignTool,
+		generateImagesTool,
+		installTaxonomyScriptsTool,
+		auditPerformanceTool,
+		auditSeoTool,
+		listConnectedRemoteSitesTool,
+		createWpcomRequestTool( host.wpcom.payloadsDirectory ),
+		domainLookupTool,
+		domainChangeTool,
+		pushSiteTool,
+		pullSiteTool,
+		importSiteTool,
+		exportSiteTool,
+		openAnnotationBrowserTool,
+		refreshBrowserTool,
+		offerNewChatTool,
+		sendFeedbackTool,
+	];
+}
+
+// The Studio tools, bound to `host`.
+export function resolveStudioTools(
+	host: StudioAgentHost,
+	options: StudioToolsOptions = {}
+): AnyStudioAgentTool[] {
+	return bindStudioTools( studioToolDefinitions( host ), host, options );
+}
+
+// The tools of a conversation with the model, with save_skill for the create-skill skill.
+export function resolveConversationTools(
+	host: StudioAgentHost,
+	{
+		chatScope,
+		...options
+	}: ConversationToolsOptions & { chatScope?: { siteId: string; sessionId: string } }
+): AnyStudioAgentTool[] {
+	return bindConversationTools( studioToolDefinitions( host ), host, {
+		...options,
+		chatTools:
+			host.ui && chatScope && ! options.unattended ? [ createSearchChatsTool( chatScope ) ] : [],
+		skillTools: [ saveSkillTool ],
+	} );
+}
+
+export interface ExternalToolsOptions
+	extends Pick<
+		StudioToolsOptions,
+		'imageGeneration' | 'wpcomRequest' | 'canAskUser' | 'tracks' | 'imageLink'
+	> {
+	// The host shows present_design_options' options as a clickable picker (an MCP App).
+	picker?: boolean;
+	// The skills the host offers and loads itself: studio_instructions leaves them to it.
+	hostSkills?: HostSkills;
+}
+
+// The tools of an agent that runs them itself, such as one connected to `studio
+// mcp`: studio_instructions, which hands it the prompt and the skills, and
+// Studio's tools, whose results carry the notes and background reports the
+// runtime adds in a conversation.
+export function resolveExternalTools(
+	host: StudioAgentHost,
+	{ picker, hostSkills, ...options }: ExternalToolsOptions = {}
+): AnyStudioAgentTool[] {
+	const tools = [
+		...resolveStudioTools( host, options ),
+		bindTool(
+			createPresentDesignOptionsTool( {
+				imageLink: options.imageLink,
+				picker,
+				tracks: options.tracks,
+			} ),
+			host
+		),
+	] as AnyStudioAgentTool[];
+	const notes = createResultNotes();
+	return [ bindTool( createStudioInstructionsTool( tools, hostSkills ), host ), ...tools ].map(
+		( tool ) => ( {
+			...tool,
+			rawHandler: async ( args: never, context ) => {
+				const result = await tool.rawHandler( args, context );
+				const text = result.content.map( ( part ) => ( part.type === 'text' ? part.text : '' ) );
+				const site = await siteNamed( host, args );
+				const added = [
+					site && ( await notes( site.path, text.join( '\n' ) ) ),
+					await result.pending,
+				]
+					.filter( Boolean )
+					.join( '\n' );
+				return {
+					...result,
+					content: added ? [ ...result.content, { type: 'text', text: added } ] : result.content,
+					pending: undefined,
+				};
+			},
+		} )
+	) as AnyStudioAgentTool[];
+}
+
+// The site a call names, if any.
+async function siteNamed( host: StudioAgentHost, args: { nameOrPath?: unknown } ) {
+	if ( typeof args.nameOrPath !== 'string' ) {
+		return undefined;
+	}
+	return host.sites.resolve( args.nameOrPath ).catch( () => undefined );
+}

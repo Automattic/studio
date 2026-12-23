@@ -1,12 +1,9 @@
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
-const wpcomSiteVisibilitySchema = z.enum( [ 'public', 'coming-soon', 'private' ] );
 import { wpcomClient } from '../api';
-import type {
-	SiteVisibility as WpcomSiteVisibility,
-	SiteVisibilityDetails as WpcomSiteVisibilityDetails,
-} from '../../types';
+import type { SiteVisibility, SiteVisibilityDetails } from '../../types';
 
+const wpcomSiteVisibilitySchema = z.enum( [ 'public', 'coming-soon', 'private' ] );
 const siteIdSchema = z.number().int().positive();
 const settingsSchema = z.object( {
 	settings: z.object( {
@@ -19,27 +16,62 @@ const siteSchema = z.object( {
 	URL: z.string().url(),
 	launch_status: z.string().optional(),
 	jetpack: z.boolean().optional(),
+	hosting_provider_guess: z.string().nullish(),
 	is_wpcom_atomic: z.boolean().optional(),
 } );
+
+// Jetpack refuses WordPress.com's requests to the site while its JSON API module is off.
+function isJsonApiDisabled( error: unknown ) {
+	return (
+		error instanceof Error &&
+		'error' in error &&
+		error.error === 'unauthorized' &&
+		error.message === 'API calls to this blog have been disabled.'
+	);
+}
 
 async function readVisibility( token: string, remoteSiteId: number ) {
 	siteIdSchema.parse( remoteSiteId );
 	const wpcom = wpcomClient( token );
-	const [ settingsResponse, siteResponse ] = await Promise.all( [
-		wpcom.req.get( { path: `/sites/${ remoteSiteId }/settings`, apiVersion: '1.4' } ),
-		wpcom.req.get(
+	const site = siteSchema.parse(
+		await wpcom.req.get(
 			{ path: `/sites/${ remoteSiteId }`, apiVersion: '1.1' },
 			{
-				fields: 'ID,URL,launch_status,jetpack,is_wpcom_atomic',
+				fields: 'ID,URL,launch_status,jetpack,is_wpcom_atomic,hosting_provider_guess',
 			}
-		),
-	] );
-	const { settings } = settingsSchema.parse( settingsResponse );
-	const site = siteSchema.parse( siteResponse );
-	if ( site.jetpack && ! site.is_wpcom_atomic ) {
-		throw new Error( __( 'Visibility settings are only available for WordPress.com sites.' ) );
+		)
+	);
+	if ( site.hosting_provider_guess === 'pressable' || ( site.jetpack && ! site.is_wpcom_atomic ) ) {
+		const details: SiteVisibilityDetails = {
+			visibility: 'unknown',
+			availableValues: [],
+			url: site.URL,
+		};
+		return { details };
 	}
-	const visibility: WpcomSiteVisibility =
+	let response: unknown;
+	try {
+		response = await wpcom.req.get( {
+			path: `/sites/${ remoteSiteId }/settings`,
+			apiVersion: '1.4',
+		} );
+	} catch ( error ) {
+		if ( ! isJsonApiDisabled( error ) ) throw error;
+		const details: SiteVisibilityDetails = {
+			visibility: 'unknown',
+			availableValues: [],
+			url: site.URL,
+			message: __( 'Turn on the JSON API in Jetpack to manage access from WordPress Studio.' ),
+			link: {
+				title: __( 'Open Jetpack settings' ),
+				url: new URL( 'wp-admin/admin.php?page=jetpack_modules', site.URL.replace( /\/?$/, '/' ) )
+					.href,
+			},
+		};
+		return { details };
+	}
+	const { settings } = settingsSchema.parse( response );
+	const visibility: SiteVisibility =
 		settings.wpcom_coming_soon === 1 || settings.wpcom_public_coming_soon === 1
 			? 'coming-soon'
 			: settings.blog_public === -1
@@ -47,7 +79,7 @@ async function readVisibility( token: string, remoteSiteId: number ) {
 			: site.launch_status === 'unlaunched'
 			? 'coming-soon'
 			: 'public';
-	const details: WpcomSiteVisibilityDetails = {
+	const details: SiteVisibilityDetails = {
 		visibility,
 		url: site.URL,
 		launchStatus: site.launch_status,
@@ -62,10 +94,12 @@ export async function getWpcomSiteVisibility( token: string, remoteSiteId: numbe
 export async function setWpcomSiteVisibility(
 	token: string,
 	remoteSiteId: number,
-	visibility: WpcomSiteVisibility
-): Promise< WpcomSiteVisibilityDetails > {
+	visibility: SiteVisibility
+): Promise< SiteVisibilityDetails > {
 	wpcomSiteVisibilitySchema.parse( visibility );
 	const { details, settings } = await readVisibility( token, remoteSiteId );
+	if ( ! settings )
+		throw new Error( __( 'Visibility settings are only available for WordPress.com sites.' ) );
 	if ( details.visibility === visibility ) return details;
 	const wpcom = wpcomClient( token );
 	if ( visibility === 'public' && details.launchStatus === 'unlaunched' ) {

@@ -10,16 +10,16 @@ import { getServerFilesPath } from '@studio/common/lib/well-known-paths';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { vi } from 'vitest';
 import { getSiteByFolder, updateSitePhpVersion } from 'cli/lib/cli-config/sites';
+import { saveCheckpointBefore } from 'cli/lib/checkpoints';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { ImportExportEventEmitter } from 'cli/lib/import-export/events';
 import { getImporter } from 'cli/lib/import-export/import/import-manager';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { reportSyncActivity } from 'cli/lib/sync-activity';
-import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { isServerRunning, stopWordPressServer } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
 import { runCommand } from '../import';
-import type { SiteData } from 'cli/lib/cli-config/core';
+import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { ImporterResult } from 'cli/lib/import-export/import/importers/importer';
 
 vi.mock( 'cli/lib/cli-config/sites', () => ( {
@@ -28,6 +28,8 @@ vi.mock( 'cli/lib/cli-config/sites', () => ( {
 	updateSitePhpVersion: vi.fn(),
 } ) );
 vi.mock( 'cli/lib/daemon-client' );
+// The site folder isn't real here; `import.e2e.test.ts` covers the "Before import" checkpoint.
+vi.mock( 'cli/lib/checkpoints' );
 vi.mock( 'cli/lib/sqlite-integration', () => ( {
 	keepSqliteIntegrationUpdated: vi.fn(),
 } ) );
@@ -39,25 +41,25 @@ vi.mock( import( 'cli/lib/import-export/import/import-manager' ), () => ( {
 	DEFAULT_IMPORTER_OPTIONS: [],
 	getImporter: vi.fn(),
 } ) );
-vi.mock( '@studio/common/lib/well-known-paths' );
+vi.mock( '@studio/common/lib/well-known-paths', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('@studio/common/lib/well-known-paths') >() ),
+	getServerFilesPath: vi.fn(),
+} ) );
 vi.mock( '@studio/common/lib/fs-utils', () => ( {
 	isWordPressDirectory: vi.fn(),
 	recursiveCopyDirectory: vi.fn(),
 } ) );
-vi.mock( 'cli/lib/tracks', async ( importActual ) => {
-	const actual = await importActual< typeof import('cli/lib/tracks') >();
-	return { ...actual, recordTracksEvent: vi.fn() };
-} );
 
 vi.mock( 'cli/lib/sync-activity' );
 vi.mock( 'cli/lib/site-operations', () => ( {
+	markSiteRestarting: vi.fn(),
 	withSiteOperation: vi.fn( ( _folder: string, _kind: string, fn: () => unknown ) => fn() ),
 } ) );
 
 describe( 'CLI: studio import', () => {
 	const testSitePath = '/test/site';
 	const testImportPath = '/tmp/backup.zip';
-	const testSite: SiteData = {
+	const testSite: ConfigSite = {
 		id: 'site-1',
 		name: 'Test Site',
 		path: testSitePath,
@@ -81,6 +83,9 @@ describe( 'CLI: studio import', () => {
 		import = vi.fn( async () => this.importImpl() );
 	}
 
+	// Whether the site's server is running, which stopping it ends.
+	let serverRunning: boolean;
+
 	const createImporter = (
 		importImpl: () => Promise< ImporterResult > = async () => importResult
 	) => new MockImporter( importImpl );
@@ -98,8 +103,13 @@ describe( 'CLI: studio import', () => {
 		vi.mocked( connectToDaemon ).mockResolvedValue( undefined );
 		vi.mocked( disconnectFromDaemon ).mockResolvedValue( undefined );
 		vi.mocked( getSiteByFolder ).mockResolvedValue( testSite );
-		vi.mocked( isServerRunning ).mockResolvedValue( undefined );
-		vi.mocked( stopWordPressServer ).mockResolvedValue( undefined );
+		serverRunning = false;
+		vi.mocked( isServerRunning ).mockImplementation( async () =>
+			serverRunning ? ( { pid: 1234 } as never ) : undefined
+		);
+		vi.mocked( stopWordPressServer ).mockImplementation( async () => {
+			serverRunning = false;
+		} );
 		vi.mocked( keepSqliteIntegrationUpdated ).mockResolvedValue( undefined );
 		vi.mocked( isWordPressDirectory ).mockReturnValue( true );
 		vi.mocked( getServerFilesPath ).mockReturnValue( '/server-files' );
@@ -205,7 +215,7 @@ describe( 'CLI: studio import', () => {
 	} );
 
 	it( 'preserves import error when restore steps fail', async () => {
-		vi.mocked( isServerRunning ).mockResolvedValue( { pid: 1234 } as never );
+		serverRunning = true;
 		vi.mocked( getImporter ).mockReturnValue(
 			createImporter( async () => {
 				throw new Error( 'import failed' );
@@ -215,10 +225,30 @@ describe( 'CLI: studio import', () => {
 
 		await expect( runCommand( testSitePath, testImportPath ) ).rejects.toThrow( 'import failed' );
 		expect( stopWordPressServer ).toHaveBeenCalledWith( testSite.id );
+		expect( keepSqliteIntegrationUpdated ).toHaveBeenCalled();
+	} );
+
+	it( 'reports a checkpoint that could not be saved without restarting the running site', async () => {
+		serverRunning = true;
+		vi.mocked( saveCheckpointBefore ).mockRejectedValueOnce(
+			new LoggerError( 'Couldn’t save a checkpoint of the site, so it was left unchanged' )
+		);
+
+		await expect( runCommand( testSitePath, testImportPath, true ) ).rejects.toThrow(
+			'Couldn’t save a checkpoint of the site'
+		);
+		expect( stopWordPressServer ).not.toHaveBeenCalled();
+		expect( keepSqliteIntegrationUpdated ).not.toHaveBeenCalled();
+		expect( getImporter ).not.toHaveBeenCalled();
+		expect( reportSyncActivity ).toHaveBeenLastCalledWith( testSite.id, {
+			kind: 'error',
+			direction: 'import',
+			message: 'Couldn’t save a checkpoint of the site, so it was left unchanged',
+		} );
 	} );
 
 	it( 'keeps the import error cause when restore steps also fail', async () => {
-		vi.mocked( isServerRunning ).mockResolvedValue( { pid: 1234 } as never );
+		serverRunning = true;
 		vi.mocked( getImporter ).mockReturnValue(
 			createImporter( async () => {
 				throw new LoggerError(
@@ -235,111 +265,18 @@ describe( 'CLI: studio import', () => {
 		);
 	} );
 
-	it( 'records a success Tracks event with the importer type', async () => {
-		const importer = createImporter( async () => {
-			importer.emit( ImporterEvents.IMPORT_START, 'jetpack' );
-			return importResult;
+	it( 'completes the import with a warning when the site fails to start afterwards', async () => {
+		vi.mocked( keepSqliteIntegrationUpdated ).mockRejectedValue( new Error( 'start timed out' ) );
+		const reportWarningSpy = vi.spyOn( Logger.prototype, 'reportWarning' );
+
+		await runCommand( testSitePath, testImportPath, true );
+
+		expect( reportWarningSpy ).toHaveBeenCalledWith(
+			'Site imported, but the WordPress server failed to start: start timed out'
+		);
+		expect( reportSyncActivity ).toHaveBeenLastCalledWith( testSite.id, {
+			kind: 'success',
+			direction: 'import',
 		} );
-		vi.mocked( getImporter ).mockReturnValue( importer as never );
-
-		await runCommand( testSitePath, testImportPath );
-
-		expect( recordTracksEvent ).toHaveBeenCalledTimes( 1 );
-		expect( recordTracksEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.SITE_IMPORT,
-			expect.objectContaining( {
-				success: true,
-				importer_type: 'jetpack',
-				time_ms: expect.any( Number ),
-				channel: 'studio-cli',
-			} )
-		);
-		expect( vi.mocked( recordTracksEvent ).mock.calls[ 0 ][ 1 ] ).not.toHaveProperty(
-			'failure_reason'
-		);
-	} );
-
-	it( 'records a failure Tracks event when no importer was selected', async () => {
-		vi.mocked( getImporter ).mockImplementation( () => {
-			throw new LoggerError(
-				'No suitable importer found for the provided backup contents',
-				undefined,
-				'no_importer_found'
-			);
-		} );
-
-		await expect( runCommand( testSitePath, testImportPath ) ).rejects.toThrow(
-			'No suitable importer'
-		);
-
-		expect( recordTracksEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.SITE_IMPORT,
-			expect.objectContaining( {
-				success: false,
-				importer_type: 'unknown',
-				failure_reason: 'no_importer_found',
-				time_ms: expect.any( Number ),
-			} )
-		);
-	} );
-
-	it( 'records the importer type on failures after the import started', async () => {
-		const importer = createImporter( async () => {
-			importer.emit( ImporterEvents.IMPORT_START, 'sql' );
-			throw new LoggerError(
-				'Database import failed: unexpected token',
-				undefined,
-				'database_import'
-			);
-		} );
-		vi.mocked( getImporter ).mockReturnValue( importer as never );
-
-		await expect( runCommand( testSitePath, testImportPath ) ).rejects.toThrow(
-			'Database import failed'
-		);
-
-		expect( recordTracksEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.SITE_IMPORT,
-			expect.objectContaining( {
-				success: false,
-				importer_type: 'sql',
-				failure_reason: 'database_import',
-			} )
-		);
-	} );
-
-	it( 'records a single Tracks event classified from the import error when restore steps also fail', async () => {
-		vi.mocked( isServerRunning ).mockResolvedValue( { pid: 1234 } as never );
-		vi.mocked( getImporter ).mockReturnValue(
-			createImporter( async () => {
-				throw new LoggerError( 'Database import failed: x', undefined, 'database_import' );
-			} ) as never
-		);
-		vi.mocked( keepSqliteIntegrationUpdated ).mockRejectedValue( new Error( 'restart failed' ) );
-
-		await expect( runCommand( testSitePath, testImportPath ) ).rejects.toThrow(
-			'Database import failed'
-		);
-
-		expect( recordTracksEvent ).toHaveBeenCalledTimes( 1 );
-		expect( recordTracksEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.SITE_IMPORT,
-			expect.objectContaining( { success: false, failure_reason: 'database_import' } )
-		);
-	} );
-
-	it( 'does not record a Tracks event when suppressed', async () => {
-		await runCommand( testSitePath, testImportPath, false, true );
-
-		vi.mocked( getImporter ).mockReturnValue(
-			createImporter( async () => {
-				throw new Error( 'import failed' );
-			} ) as never
-		);
-		await expect( runCommand( testSitePath, testImportPath, false, true ) ).rejects.toThrow(
-			'import failed'
-		);
-
-		expect( recordTracksEvent ).not.toHaveBeenCalled();
 	} );
 } );

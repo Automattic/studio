@@ -1,26 +1,33 @@
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
-import { useNavigate, useParams } from '@tanstack/react-router';
-import { __, sprintf } from '@wordpress/i18n';
-import { useState } from 'react';
-import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
-import { useSessions } from '@/data/queries/use-sessions';
-import { chatPinKey } from '@/data/queries/use-sidebar-pins';
-import { useSites } from '@/data/queries/use-sites';
-import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
-import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
-import { ChatActionsMenuItems, useChatActions, getSessionTitle } from '@/features/chats';
-import { ArchiveIcon, ChatIcon, TriangleAlertIcon, PinIcon, UnpinIcon } from '@/lib/icons';
 import {
 	Badge,
-	IconButton,
+	SidebarIconButton,
 	Menu,
 	NotificationDot,
 	SidebarMenuActions,
 	SidebarMenuButton,
 	SidebarMenuItem,
 	SidebarMenuLabel,
+	Spinner,
 	VisuallyHidden,
-} from '@/lib/ui';
+} from '@studio/ds';
+import {
+	ArchiveIcon,
+	ChatIcon,
+	EllipsisVerticalIcon,
+	GlobeIcon,
+	TriangleAlertIcon,
+} from '@studio/ds/icons';
+import { useNavigate, useParams } from '@tanstack/react-router';
+import { __, sprintf } from '@wordpress/i18n';
+import { useId, useState } from 'react';
+import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
+import { useSessions } from '@/data/queries/use-sessions';
+import { chatPinKey } from '@/data/queries/use-sidebar-pins';
+import { useSites } from '@/data/queries/use-sites';
+import { useRevealSiteChat } from '@/data/use-open-site';
+import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
+import { ChatActionsMenuItems, useChatActions, getSessionTitle } from '@/features/chats';
 import { BulkMenu, useIsBulkTarget, useRowPressed, useSelectableRow } from './selection';
 import styles from './style.module.css';
 import type { AiSessionSummary } from '@/data/core';
@@ -44,6 +51,7 @@ export function ChatRow( {
 	navigation = 'site',
 	siteName,
 	onOpen,
+	onShowInSite,
 	itemProps,
 }: {
 	session: AiSessionSummary;
@@ -54,24 +62,55 @@ export function ChatRow( {
 	// Away from its site, the row names it in a tooltip.
 	siteName?: string;
 	onOpen?: () => void;
+	onShowInSite?: ( siteId: string ) => void;
 	// Drag handling, when the row is in a reorderable list.
 	itemProps?: ReorderableItemProps;
 } ) {
 	const navigate = useNavigate();
-	const preview = useOptionalSessionPreviewUI();
+	const revealChat = useRevealSiteChat();
 	const { data: sites } = useSites();
-	const owner = findAiSessionOwnerSite( sites, session );
-	const runLayoutTransition = useUserWorkspaceLayoutTransition( owner?.id );
-	const { sessionId } = useParams( { strict: false } );
-	const isCurrentChat = session.id === sessionId;
+	const ownerId = session.ownerSiteId ?? findAiSessionOwnerSite( sites, session )?.id;
+	const runLayoutTransition = useUserWorkspaceLayoutTransition( ownerId );
+	const isCurrentChat = useParams( {
+		strict: false,
+		select: ( params ) => params.sessionId === session.id,
+	} );
 	const activity = useSiteAgentActivity( [ session.id ] );
-	const actions = useChatActions( session, isCurrentChat, navigation );
+	const actions = useChatActions( session, navigation );
 	const selectable = useSelectableRow( chatPinKey( session.id ) );
 	const bulk = useIsBulkTarget( chatPinKey( session.id ) );
 	const pressed = useRowPressed( chatPinKey( session.id ) );
 	const [ menuOpen, setMenuOpen ] = useState( false );
+	const titleId = useId();
+	const isPreview = !! itemProps?.[ 'data-reorder-preview' ];
 	const title = getSessionTitle( session );
 	const needsInput = activity === 'pending-question';
+
+	const openChat = ( source: typeof navigation ) => {
+		runLayoutTransition( () => {
+			if ( ownerId ) revealChat( ownerId );
+			return navigate( {
+				to: '/sessions/$sessionId',
+				params: { sessionId: session.id },
+				state: { chatNavigation: source },
+			} );
+		} );
+	};
+	const menuItems = (
+		<ChatActionsMenuItems actions={ actions }>
+			{ ownerId && onShowInSite && (
+				<Menu.Item
+					onClick={ () => {
+						onShowInSite( ownerId );
+						openChat( 'site' );
+					} }
+				>
+					<GlobeIcon />
+					{ __( 'Show in site' ) }
+				</Menu.Item>
+			) }
+		</ChatActionsMenuItems>
+	);
 
 	return (
 		<>
@@ -80,8 +119,10 @@ export function ChatRow( {
 					render={
 						<SidebarMenuItem { ...itemProps } { ...selectable } { ...actions.shortcuts }>
 							<SidebarMenuButton
-								active={ active }
+								active={ active && ! isPreview }
+								aria-keyshortcuts={ itemProps?.[ 'data-reorder-keys' ] }
 								inset={ nested }
+								className={ needsInput ? styles.chatNeedsInput : undefined }
 								aria-current={ active ? 'page' : undefined }
 								aria-pressed={ pressed }
 								tooltip={
@@ -96,23 +137,26 @@ export function ChatRow( {
 								}
 								onClick={ () => {
 									onOpen?.();
-									runLayoutTransition( () => {
-										if ( owner ) preview?.setChatHidden( false, owner.id );
-										return navigate( {
-											to: '/sessions/$sessionId',
-											params: { sessionId: session.id },
-											state: { chatNavigation: navigation },
-										} );
-									} );
+									openChat( navigation );
 								} }
 							>
 								{ nested ? null : <ChatIcon /> }
 								{ actions.working ? <VisuallyHidden>{ __( 'Working…' ) }</VisuallyHidden> : null }
-								<SidebarMenuLabel className={ actions.working ? 'studio-shimmer' : undefined }>
+								<SidebarMenuLabel
+									id={ titleId }
+									className={ actions.working ? 'studio-shimmer' : undefined }
+								>
 									{ title }
 								</SidebarMenuLabel>
+								{ session.unread && ! isCurrentChat ? (
+									<NotificationDot
+										position={ needsInput || actions.archiveBlocked ? 'inline' : 'end' }
+										label={ __( 'Unread' ) }
+									/>
+								) : null }
 								{ needsInput ? (
 									<Badge
+										className={ styles.needsInputBadge }
 										size="icon"
 										variant="accent"
 										role="status"
@@ -121,29 +165,40 @@ export function ChatRow( {
 										<TriangleAlertIcon />
 									</Badge>
 								) : null }
-								{ session.unread && ! isCurrentChat ? (
-									<NotificationDot position="end" label={ __( 'Unread' ) } />
-								) : null }
 							</SidebarMenuButton>
-							{ needsInput ? null : (
-								<SidebarMenuActions showOnHover={ ! active || nested } data-reorder-exclude>
-									<IconButton
-										className={ styles.rowAction }
-										variant="muted-ghost"
-										size="icon-sm"
-										icon={ actions.pinned ? <UnpinIcon /> : <PinIcon /> }
-										label={ actions.pinned ? __( 'Unpin chat' ) : __( 'Pin chat' ) }
-										onClick={ actions.togglePin }
-									/>
-									<IconButton
-										className={ styles.rowAction }
-										variant="muted-ghost"
-										size="icon-sm"
-										icon={ <ArchiveIcon /> }
-										label={ __( 'Archive chat' ) }
-										disabled={ actions.archiveBlocked }
-										onClick={ () => void actions.archive() }
-									/>
+							{ needsInput || isPreview ? null : (
+								<SidebarMenuActions
+									className={ styles.chatActions }
+									showOnHover={ ! actions.archiveBlocked && ! active }
+									data-reorder-exclude
+								>
+									{ ! actions.archiveBlocked && (
+										<SidebarIconButton
+											icon={ <ArchiveIcon /> }
+											label={ __( 'Archive chat' ) }
+											onClick={ actions.archive }
+										/>
+									) }
+									<Menu.Root modal={ false }>
+										<Menu.Trigger
+											render={
+												<SidebarIconButton
+													icon={
+														actions.archiveBlocked ? (
+															<Spinner aria-hidden="true" />
+														) : (
+															<EllipsisVerticalIcon />
+														)
+													}
+													label={ __( 'More chat actions' ) }
+													aria-describedby={ titleId }
+												/>
+											}
+										/>
+										<Menu.Popup side="bottom" align="start" { ...actions.shortcuts }>
+											{ menuItems }
+										</Menu.Popup>
+									</Menu.Root>
 								</SidebarMenuActions>
 							) }
 						</SidebarMenuItem>
@@ -152,9 +207,7 @@ export function ChatRow( {
 				{ bulk ? (
 					<BulkMenu onClose={ () => setMenuOpen( false ) } />
 				) : (
-					<Menu.ContextPopup { ...actions.shortcuts }>
-						<ChatActionsMenuItems actions={ actions } />
-					</Menu.ContextPopup>
+					<Menu.ContextPopup { ...actions.shortcuts }>{ menuItems }</Menu.ContextPopup>
 				) }
 			</Menu.ContextMenuRoot>
 			{ actions.renameDialog }

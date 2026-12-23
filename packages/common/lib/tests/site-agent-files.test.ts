@@ -24,7 +24,8 @@ describe( 'site agent files', () => {
 		fs.writeFileSync( path.join( bundled, 'studio-cli', 'SKILL.md' ), 'bundled skill' );
 		fs.writeFileSync( path.join( bundled, 'AGENTS.md' ), 'bundled agents' );
 		fs.mkdirSync( site );
-		await installAiInstructionsToSite( { path: site }, bundled, [ 'studio-cli' ] );
+		await installAiInstructionsToSite( { path: site }, bundled );
+		await installSkillToSite( { path: site }, bundled, 'studio-cli', false );
 	} );
 
 	afterEach( () => fs.rmSync( root, { recursive: true, force: true } ) );
@@ -35,7 +36,7 @@ describe( 'site agent files', () => {
 	const status = async ( kind: 'skills' | 'instructions', id: string ) =>
 		( await getSiteAgentFiles( site, kind ) ).find( ( file ) => file.id === id );
 
-	it( 'switches a skill off and on, keeping its edits, and installs leave it off', async () => {
+	it( 'switches a skill off and on, keeping its edits', async () => {
 		fs.writeFileSync( path.join( site, '.agents', 'skills', 'studio-cli', 'SKILL.md' ), 'edited' );
 
 		await setSiteAgentFileEnabled( site, bundled, 'skills', 'studio-cli', false );
@@ -44,9 +45,6 @@ describe( 'site agent files', () => {
 			enabled: false,
 		} );
 		expect( fs.existsSync( path.join( site, '.claude', 'skills', 'studio-cli' ) ) ).toBe( false );
-
-		await installAiInstructionsToSite( { path: site }, bundled, [ 'studio-cli' ] );
-		expect( ( await status( 'skills', 'studio-cli' ) )?.enabled ).toBe( false );
 
 		await setSiteAgentFileEnabled( site, bundled, 'skills', 'studio-cli', true );
 		expect(
@@ -64,22 +62,90 @@ describe( 'site agent files', () => {
 		expect( ( await status( 'instructions', 'AGENTS.md' ) )?.installed ).toBe( false );
 	} );
 
-	it( 'keeps existing files unless asked to overwrite, and installs only selected skills', async () => {
+	describe( "the user's own skills", () => {
+		const addSkill = ( folder: string, name: string, contents: string ) => {
+			fs.mkdirSync( path.join( site, '.agents', folder, name ), { recursive: true } );
+			fs.writeFileSync( path.join( site, '.agents', folder, name, 'SKILL.md' ), contents );
+		};
+
+		it( 'lists the skills in the site folder, on or off, and not the ones never installed', async () => {
+			addSkill(
+				'skills',
+				'lookbook-post',
+				'---\ndescription: Lay out a lookbook post.\n---\nSteps.'
+			);
+			addSkill( 'disabled-skills', 'size-guide', '# Size guide' );
+
+			expect( await getSiteAgentFiles( site, 'skills' ) ).toEqual( [
+				{
+					id: 'lookbook-post',
+					displayName: 'Lookbook post',
+					description: 'Lay out a lookbook post.',
+					installed: true,
+					enabled: true,
+				},
+				{
+					id: 'size-guide',
+					displayName: 'Size guide',
+					description: '',
+					installed: true,
+					enabled: false,
+				},
+				{
+					id: 'studio-cli',
+					displayName: 'Studio CLI',
+					description: 'WordPress development workflows using Studio CLI',
+					installed: true,
+					enabled: true,
+				},
+			] );
+		} );
+
+		it( 'switches one off and on, keeping its files, and deletes it', async () => {
+			addSkill(
+				'skills',
+				'lookbook-post',
+				'---\ndescription: Lay out a lookbook post.\n---\nSteps.'
+			);
+
+			await setSiteAgentFileEnabled( site, bundled, 'skills', 'lookbook-post', false );
+			expect( read( '.agents', 'disabled-skills', 'lookbook-post', 'SKILL.md' ) ).toContain(
+				'Steps.'
+			);
+			expect( ( await status( 'skills', 'lookbook-post' ) )?.enabled ).toBe( false );
+
+			await setSiteAgentFileEnabled( site, bundled, 'skills', 'lookbook-post', true );
+			expect( read( '.agents', 'skills', 'lookbook-post', 'SKILL.md' ) ).toContain( 'Steps.' );
+
+			await removeSiteAgentFile( site, 'skills', 'lookbook-post' );
+			expect( await status( 'skills', 'lookbook-post' ) ).toBeUndefined();
+			expect( fs.existsSync( path.join( site, '.agents', 'skills', 'lookbook-post' ) ) ).toBe(
+				false
+			);
+		} );
+
+		it( 'refuses a skill the site does not have', async () => {
+			fs.mkdirSync( path.join( root, 'outside' ) );
+			await expect(
+				setSiteAgentFileEnabled( site, bundled, 'skills', '../../outside', false )
+			).rejects.toThrow( 'Unknown skills file' );
+			await expect( removeSiteAgentFile( site, 'skills', '../../outside' ) ).rejects.toThrow(
+				'Unknown skills file'
+			);
+			expect( fs.existsSync( path.join( root, 'outside' ) ) ).toBe( true );
+		} );
+	} );
+
+	it( 'installs only the instruction files the site lacks, and no skills', async () => {
 		fs.writeFileSync( path.join( site, 'AGENTS.md' ), 'edited agents' );
-		fs.writeFileSync( path.join( site, '.agents', 'skills', 'studio-cli', 'SKILL.md' ), 'edited' );
 		fs.mkdirSync( path.join( bundled, 'wp-rest-api' ) );
 		fs.writeFileSync( path.join( bundled, 'wp-rest-api', 'SKILL.md' ), 'rest skill' );
 		fs.writeFileSync( path.join( bundled, 'index.ts' ), '' );
 
-		await installAiInstructionsToSite( { path: site }, bundled, [ 'studio-cli' ] );
+		await installAiInstructionsToSite( { path: site }, bundled );
 		expect( read( 'AGENTS.md' ) ).toBe( 'edited agents' );
-		expect( read( '.claude', 'skills', 'studio-cli', 'SKILL.md' ) ).toBe( 'edited' );
 		expect( fs.existsSync( path.join( site, '.agents', 'skills', 'wp-rest-api' ) ) ).toBe( false );
 		expect( fs.existsSync( path.join( site, 'index.ts' ) ) ).toBe( false );
-
-		await installAiInstructionsToSite( { path: site }, bundled, [ 'studio-cli' ], true );
-		expect( read( 'AGENTS.md' ) ).toBe( 'bundled agents' );
-		expect( read( '.claude', 'skills', 'studio-cli', 'SKILL.md' ) ).toBe( 'bundled skill' );
 
 		await expect(
 			installAiInstructionsToSite( { path: site }, path.join( root, 'missing' ) )

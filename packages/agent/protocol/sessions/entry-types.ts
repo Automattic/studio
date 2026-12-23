@@ -1,3 +1,5 @@
+import type { GalleryUpdate } from '../gallery-edit';
+import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 // Studio metadata rides as `studio.*` `customType` entries on top of pi's
 // `SessionEntry` schema. The renderer never imports pi at runtime — these
 // types are only used at the type-check boundary (`import type` is erased).
@@ -5,17 +7,22 @@
 import type { CustomEntry, SessionEntry } from '@earendil-works/pi-coding-agent';
 import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 import type { StudioChatImageAttachment } from '@studio/agent/protocol/chat-images';
+import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 
 export type StudioCustomEntryType =
 	| 'studio.site_selected'
 	| 'studio.tool_progress'
+	| 'studio.checkpoint_saving'
 	| 'studio.chat_artifact'
 	| 'studio.agent_question'
 	| 'studio.turn_closed'
+	| 'studio.gallery_undone'
 	| 'studio.session_context'
 	| 'studio.user_prompt'
-	| 'studio.message_edited';
+	| 'studio.message_edited'
+	| 'studio.branch_origin'
+	| 'studio.site_agent';
 
 export interface StudioSiteSelectedData {
 	siteName: string;
@@ -23,50 +30,61 @@ export interface StudioSiteSelectedData {
 	// Local site id. Optional: events written before it existed carry only the
 	// path, and consumers fall back to path resolution for those.
 	siteId?: string;
-	remote?: boolean;
+	// A remote site, as `<provider>:<id>`. Read it with `remoteSiteIdOf`, which also
+	// reads the WordPress.com sites older chats named with `remote` and `wpcomSiteId`.
+	remoteSite?: string;
 	url?: string;
+	remote?: boolean;
 	wpcomSiteId?: number;
 }
 
-export interface StudioToolProgressData {
+interface StudioToolProgressData {
 	message: string;
 	toolCallId?: string;
 }
 
-export interface StudioAgentQuestionData {
+interface StudioAgentQuestionData {
 	question: string;
 	options: Array< { label: string; description: string; image?: string } >;
 	multiSelect?: boolean;
 	selectedLabel?: string;
+	// The question ended the turn: the user's next message answers it.
+	endsTurn?: boolean;
+	// Studio's confirmation card: `options` are approve then decline.
+	confirmation?: { details: string[] };
 }
 
-export type StudioTurnStatus = 'success' | 'error' | 'max_turns' | 'interrupted';
+type StudioTurnStatus = 'success' | 'error' | 'max_turns' | 'interrupted';
 
 export interface StudioTurnClosedData {
 	status: StudioTurnStatus;
+	galleryImportFailed?: boolean;
+	galleryUpdate?: GalleryUpdate & { siteId: string };
 	// Raw error text for `status: 'error'` turns, so the transcript can
 	// render an in-flow failure marker after reload. Absent on older entries.
 	errorMessage?: string;
 }
 
 // `provider` marks an explicit user pin; the CLI's per-turn records carry
-// only the model so a fallback run never rewrites the pin.
+// only the model so a fallback run never rewrites the pin. `thinking` is the
+// level the user picked for `model`.
 export interface StudioSessionContextData {
 	provider?: string;
 	model: string;
+	thinking?: ThinkingSetting;
 }
 
 // Lightweight attachment summaries persisted on a user-prompt entry so the
 // conversation transcript can render chips. Neither the image bytes nor the
 // file's disk path are persisted — only what the chip needs to display.
-export interface StudioChatImageAttachmentSummary extends StudioChatImageAttachment {
+interface StudioChatImageAttachmentSummary extends StudioChatImageAttachment {
 	kind: 'image';
 	// `data:` URL for rendering a thumbnail in the transcript. Persisted so the
 	// preview survives a session reload (the raw bytes are not kept elsewhere).
 	previewDataUrl?: string;
 }
 
-export interface StudioChatFileAttachmentSummary {
+interface StudioChatFileAttachmentSummary {
 	kind: 'file';
 	name: string;
 	mimeType?: string;
@@ -80,26 +98,38 @@ export type StudioChatAttachmentSummary =
 // `source` distinguishes a user-typed prompt from an `ask_user` answer the
 // runtime forwarded to the model — the renderer only shows `'prompt'`.
 export interface StudioUserPromptData {
+	inputId?: string;
+	reply?: ReplyReference;
 	text: string;
-	source: 'prompt' | 'ask_user';
+	source: 'prompt' | 'ask_user' | 'steer';
 	sitePath?: string;
 	attachments?: StudioChatAttachmentSummary[];
 	visualAnnotations?: StudioVisualAnnotationSummary[];
+	// The checkpoint of the chat's local site saved as the prompt started, or why none could be.
+	checkpoint?: { siteId: string; id: string };
+	checkpointError?: string;
 }
 
-export interface StudioMessageEditedData {
+interface StudioMessageEditedData {
 	originalEntryId: string;
 }
 
 export interface StudioCustomEntryDataMap {
 	'studio.site_selected': StudioSiteSelectedData;
 	'studio.tool_progress': StudioToolProgressData;
+	// While the turn saves a checkpoint of this site, its first when `first`. Only in the UI's
+	// cache, never in a session file.
+	'studio.checkpoint_saving': { siteId: string; first: boolean };
 	'studio.chat_artifact': StudioChatArtifactData;
 	'studio.agent_question': StudioAgentQuestionData;
 	'studio.turn_closed': StudioTurnClosedData;
+	'studio.gallery_undone': { id: string };
 	'studio.session_context': StudioSessionContextData;
 	'studio.user_prompt': StudioUserPromptData;
 	'studio.message_edited': StudioMessageEditedData;
+	'studio.branch_origin': { sessionId: string; entryId: string };
+	// The chat talks to this remote site's own agent, by its `<provider>:<id>`.
+	'studio.site_agent': { siteId: string; agentId: string; model?: string };
 }
 
 export type StudioCustomEntry< T extends StudioCustomEntryType = StudioCustomEntryType > = Omit<
@@ -108,14 +138,6 @@ export type StudioCustomEntry< T extends StudioCustomEntryType = StudioCustomEnt
 > & {
 	customType: T;
 };
-
-export function isStudioCustomEntry( entry: SessionEntry ): entry is StudioCustomEntry {
-	return (
-		entry.type === 'custom' &&
-		typeof entry.customType === 'string' &&
-		entry.customType.startsWith( 'studio.' )
-	);
-}
 
 export function isStudioCustomEntryOfType< T extends StudioCustomEntryType >(
 	entry: SessionEntry,

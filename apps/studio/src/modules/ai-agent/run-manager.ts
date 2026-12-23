@@ -1,3 +1,4 @@
+import { APP_CLIENT } from '@studio/agent/core/clients';
 import { createAgentRunManager } from '@studio/agent/node/run-manager';
 import { getTracksOriginEnv } from 'src/modules/cli/lib/execute-command';
 import { getBundledNodeBinaryPath, getCliPath } from 'src/storage/paths';
@@ -9,8 +10,8 @@ import type { WebContents } from 'electron';
 
 /**
  * Desktop binding for the shared agent run-manager
- * (`@studio/agent/node/run-manager`). The fork, lifecycle, stats,
- * placement, and error reporting all live in the shared core; this module only
+ * (`@studio/agent/node/run-manager`). The fork, lifecycle, stats and
+ * error reporting all live in the shared core; this module only
  * supplies the desktop's two host specifics — the bundled CLI/Node binaries and
  * the IPC transport — plus per-run routing. The `studio ui` server wires the
  * same core to SSE instead.
@@ -25,26 +26,24 @@ const runManager = createAgentRunManager( {
 	cliBinary: getCliPath(),
 	nodeBinary: getBundledNodeBinaryPath(),
 	surface: 'desktop',
+	client: APP_CLIENT,
 	// Resolved per run; without it the CLI child attributes desktop chat to `channel: studio-cli`.
 	getTracksOrigin: getTracksOriginEnv,
 	emit: ( output ) => {
 		const webContents = runWebContents.get( output.runId );
 		if ( webContents && ! webContents.isDestroyed() ) {
-			if ( output.kind === 'agent' ) {
-				webContents.send( 'ai-agent-event', output.event );
-			} else {
-				webContents.send( 'ai-session-placement-updated', output.event );
-			}
+			webContents.send( 'ai-agent-event', output.event );
 		}
 		// The run is over once it exits; drop its mapping so a destroyed window
 		// doesn't linger.
-		if ( output.kind === 'agent' && output.event.event.type === 'run.exited' ) {
+		if ( output.event.event.type === 'run.exited' ) {
 			runWebContents.delete( output.runId );
 		}
 	},
 } );
 
 export interface StartAgentRunOptions {
+	reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
 	turnId?: string;
 	sessionId: string;
 	prompt: string;
@@ -65,6 +64,7 @@ export function startAgentRun( options: StartAgentRunOptions ): { runId: string 
 		visualAnnotations,
 		webContents,
 		turnId,
+		reply,
 	} = options;
 	// `startAgentRun` forks the child and returns its id synchronously; the
 	// child's first event arrives async (next tick), so registering the route
@@ -79,6 +79,7 @@ export function startAgentRun( options: StartAgentRunOptions ): { runId: string 
 		files,
 		visualAnnotations,
 		turnId,
+		reply,
 	} );
 	runWebContents.set( result.runId, webContents );
 	// Abort the run if the window that started it goes away.
@@ -90,10 +91,22 @@ export function listActiveAgentRuns(): ActiveAgentRun[] {
 	return runManager.listActiveAgentRuns();
 }
 
+export function steerAgentRun(
+	runId: string,
+	id: string,
+	payload: import('@studio/agent/protocol/chat-images').StudioAiSessionInputPayload
+): Promise< boolean > {
+	return runManager.steerAgentRun( runId, id, payload );
+}
+
 export function interruptAgentRun( runId: string ): void {
 	runManager.interruptAgentRun( runId );
 }
 
-export function answerAgentRun( runId: string, answers: Record< string, string > ): void {
-	runManager.answerAgentRun( runId, answers );
+export function answerAgentRun(
+	runId: string,
+	answers: Record< string, string >,
+	questionRequestId?: string
+): void {
+	runManager.answerAgentRun( runId, answers, questionRequestId );
 }

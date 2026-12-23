@@ -58,7 +58,7 @@ jobs:
             runner: macos-15
             artifact_platform: macos
             artifact_arch: aarch64
-            extensions: &unix_extensions apcu,bcmath,calendar,ctype,curl,dba,dom,exif,fileinfo,filter,ftp,gd,gettext,iconv,igbinary,intl,mbregex,mbstring,mysqli,mysqlnd,opcache,openssl,pcntl,pdo,pdo_mysql,pdo_sqlite,phar,posix,readline,redis,session,shmop,simplexml,soap,sockets,sodium,sqlite3,ssh2,tokenizer,xdebug,xml,xmlreader,xmlwriter,xsl,yaml,zip,zlib
+            extensions: &unix_extensions apcu,bcmath,calendar,ctype,curl,dba,dom,exif,fileinfo,filter,ftp,gd,gettext,iconv,igbinary,imagick,intl,mbregex,mbstring,mysqli,mysqlnd,opcache,openssl,pcntl,pdo,pdo_mysql,pdo_sqlite,phar,posix,readline,redis,session,shmop,simplexml,soap,sockets,sodium,sqlite3,ssh2,tokenizer,xdebug,xml,xmlreader,xmlwriter,xsl,yaml,zip,zlib
           - target: macos-x86_64
             runner: macos-15-intel
             artifact_platform: macos
@@ -84,7 +84,7 @@ jobs:
             runner: windows-2022
             artifact_platform: windows
             artifact_arch: x86_64
-            extensions: apcu,bcmath,calendar,ctype,curl,dba,dom,exif,fileinfo,filter,ftp,gd,iconv,igbinary,intl,mbregex,mbstring,mysqli,mysqlnd,opcache,openssl,pdo,pdo_mysql,pdo_sqlite,phar,redis,session,shmop,simplexml,soap,sockets,sodium,sqlite3,ssh2,tokenizer,xdebug,xml,xmlreader,xmlwriter,yaml,zip,zlib
+            extensions: apcu,bcmath,calendar,ctype,curl,dba,dom,exif,fileinfo,filter,ftp,gd,iconv,igbinary,imagick,intl,mbregex,mbstring,mysqli,mysqlnd,opcache,openssl,pdo,pdo_mysql,pdo_sqlite,phar,redis,session,shmop,simplexml,soap,sockets,sodium,sqlite3,ssh2,tokenizer,xdebug,xml,xmlreader,xmlwriter,yaml,zip,zlib
     env:
       PHP_VERSION: ${{ inputs.php_version }}
       PHP_PACKAGE_VERSION: ${{ inputs.package_version }}
@@ -226,6 +226,9 @@ jobs:
             # lacks it. This is the same URL SPC uses in config/source.json at the
             # spc_ref above — keep it in sync when bumping spc_ref.
             --custom-url="sqlite:https://www.sqlite.org/2024/sqlite-autoconf-3450200.tar.gz"
+            # Build libheif from source: the prebuilt is 1.21.2, and before 1.23.0
+            # every AVIF written with an alpha channel leaks its encoder threads.
+            --custom-url="libheif:https://github.com/strukturag/libheif/releases/download/v1.23.7/libheif-1.23.7.tar.gz"
             --ignore-cache-sources=php-src
             --prefer-pre-built
           )
@@ -253,6 +256,14 @@ jobs:
           # still needed to install any missing Homebrew build deps.
           if [ "$RUNNER_OS" = "Linux" ]; then
             spc=(./bin/spc-gnu-docker)
+            # The wrapper replaces SPC's default C flags with a bare -fPIC, so
+            # gcc compiles PHP and its libraries at -O0. It doesn't pass our
+            # environment to the container, so patch the flags in the wrapper.
+            sed -i "s/'SPC_DEFAULT_C_FLAGS=-fPIC'/'SPC_DEFAULT_C_FLAGS=-fPIC -O2'/" bin/spc-gnu-docker
+            if ! grep -qF 'SPC_DEFAULT_C_FLAGS=-fPIC -O2' bin/spc-gnu-docker; then
+              echo "Could not set -O2 in bin/spc-gnu-docker; check how it sets SPC_DEFAULT_C_FLAGS at $SPC_REF." >&2
+              exit 1
+            fi
           else
             spc=(php bin/spc)
             "${spc[@]}" doctor --auto-fix
@@ -515,6 +526,7 @@ jobs:
 
           Add-PECLExtension -Name apcu
           Add-PECLExtension -Name igbinary
+          Add-PECLExtension -Name imagick
           Add-PECLExtension -Name redis
           Add-PECLExtension -Name ssh2
           Add-PECLExtension -Name yaml
@@ -583,6 +595,7 @@ jobs:
             -d "extension=curl" `
             -d "extension=gd" `
             -d "extension=igbinary" `
+            -d "extension=imagick" `
             -d "extension=mbstring" `
             -d "extension=pdo" `
             -d "extension=pdo_sqlite" `
@@ -643,7 +656,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
 
       - name: Setup Ruby
-        uses: ruby/setup-ruby@651ff0d62c5c79bed6d53ec518387aae20e72c1a # v1.329.0
+        uses: ruby/setup-ruby@f9c4492e86def3e644ab32a0ef185eda5b0c20d0 # v1.342.0
         with:
           bundler-cache: true
 

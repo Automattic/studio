@@ -1,4 +1,4 @@
-import { createConnectionStream } from '@studio/agent/shared/models';
+import { createConnectionStream } from '@studio/agent/core/models';
 import type { StreamFn } from '@earendil-works/pi-agent-core';
 import type { AiConnection } from '@studio/providers';
 
@@ -15,6 +15,10 @@ const corsSafeFetch: typeof fetch = ( input, init ) => {
 };
 
 export function createStreamFn( ai: AiConnection ): StreamFn {
+	// A connection with its own stream, as a site's agent over A2A has, sends its turns itself.
+	if ( ai.stream ) {
+		return ai.stream;
+	}
 	const stream = createConnectionStream( ai );
 	return ( model, context, options ) =>
 		stream( model, context, {

@@ -1,3 +1,4 @@
+import { once } from 'events';
 import fs from 'fs';
 import path from 'path';
 import { createDeployIgnoreFilter } from '@studio/common/lib/deploy-ignore';
@@ -6,21 +7,17 @@ import { __ } from '@wordpress/i18n';
 import { ZipArchive, type ZipEntryData } from 'archiver';
 import { glob } from 'glob';
 import { readActiveThemes } from 'cli/lib/active-themes';
+import { isAlreadyCompressedFile } from 'cli/lib/already-compressed-file';
 import { isHostManagedPullFile } from 'cli/lib/pull/pull-session';
 import { LoggerError } from 'cli/logger';
 
 const ZIP_COMPRESSION_LEVEL = 9;
-// Media and archives are already compressed: deflating them again costs most of the archiving
-// time on a media-heavy site and saves almost nothing, so they are stored as they are.
-const ALREADY_COMPRESSED_FILE =
-	/\.(jpe?g|png|gif|webp|avif|heic|mp4|m4v|mov|webm|mp3|m4a|ogg|woff2?|zip|gz|tgz|bz2|xz|7z|rar|pdf)$/i;
 const STUDIO_LOADER_ARCHIVE_PATH = `wp-content/mu-plugins/${ STUDIO_LOADER_MU_PLUGIN_FILENAME }`;
 
 // Plugins WordPress.com provides on every Atomic site. Their folders are left out of WordPress.com
 // preview archives: WordPress.com's importer keeps its own managed copy and ignores uploaded ones
 // (wpcomsh skips any uploaded plugin directory that `/wordpress/plugins/<slug>/latest` covers),
-// and activation lives in the database, so the plugin stays active on the preview. A Jurassic
-// Ninja preview replaces its whole `wp-content` with the archive, so its archive keeps them.
+// and activation lives in the database, so the plugin stays active on the preview.
 const WORDPRESS_COM_PROVIDED_PLUGINS = new Set( [
 	'jetpack',
 	'akismet',
@@ -42,7 +39,7 @@ export type ArchiveEntry = {
 
 export type PreviewArchiveOptions = {
 	// Whether the archive goes to a WordPress.com preview, which already has WordPress.com's
-	// managed plugins and themes. A Jurassic Ninja preview needs every file the site runs.
+	// managed plugins and themes. Without it, every file the site runs is listed.
 	onWpcom: boolean;
 };
 
@@ -100,7 +97,7 @@ export async function listArchiveEntries(
 		// can lead to EMFILE errors.
 		try {
 			const sourcePath = fs.realpathSync( path.join( wpContentPath, relativePath ) );
-			if ( ! onWpcom || ! isHostManagedPullFile( sourcePath ) ) {
+			if ( ! onWpcom || ! isHostManagedPullFile( siteFolder, sourcePath ) ) {
 				entries.push( { name, sourcePath } );
 			}
 		} catch ( error ) {
@@ -125,7 +122,24 @@ export async function getArchiveContentSize(
 	options: PreviewArchiveOptions
 ): Promise< number > {
 	const entries = await listArchiveEntries( siteFolder, options );
-	return entries.reduce( ( total, entry ) => total + fs.statSync( entry.sourcePath ).size, 0 );
+	let total = 0;
+	for ( const entry of entries ) {
+		try {
+			total += fs.statSync( entry.sourcePath ).size;
+		} catch ( error ) {
+			if ( ! isGoneOrLocked( error ) ) {
+				throw error;
+			}
+		}
+	}
+	return total;
+}
+
+// A listed file can disappear before it is read (SQLite removes `.ht.sqlite-wal` and
+// `.ht.sqlite-shm` at checkpoints) or be locked by another process on Windows.
+function isGoneOrLocked( error: unknown ): boolean {
+	const code = ( error as NodeJS.ErrnoException | null )?.code;
+	return code === 'ENOENT' || code === 'EBUSY' || code === 'EPERM';
 }
 
 /** Archives a site for a preview; see `listArchiveEntries` for what it holds. */
@@ -145,19 +159,48 @@ export async function archiveSiteContent(
 		output.on( 'close', () => {
 			resolve( archiveBuilder );
 		} );
+		// Without a listener, a failed write (missing folder, no permission, full disk) is thrown
+		// as an uncaught exception and the promise never settles.
+		output.on( 'error', ( error: Error ) => {
+			reject( new LoggerError( __( 'Failed to create archive' ), error ) );
+		} );
 		archiveBuilder.on( 'error', ( error: Error ) => {
 			reject( new LoggerError( __( 'Failed to create archive' ), error ) );
 		} );
 
 		archiveBuilder.pipe( output );
 
-		for ( const { name, sourcePath } of entries ) {
-			// `file()` passes the zip-only `store` option through, though its types omit it.
-			const entry: ZipEntryData = { name, store: ALREADY_COMPRESSED_FILE.test( name ) };
-			archiveBuilder.file( sourcePath, entry );
-		}
+		// Each file is opened just before it is appended, and the next one only once it is written:
+		// `archiver.file()` stats every file up front and opens it much later, so a file removed in
+		// between fails the whole archive. An open file stays readable after it is removed.
+		const appendEntries = async () => {
+			for ( const { name, sourcePath } of entries ) {
+				let fd: number;
+				let stats: fs.Stats;
+				try {
+					fd = fs.openSync( sourcePath, 'r' );
+				} catch ( error ) {
+					if ( ! isGoneOrLocked( error ) ) {
+						throw error;
+					}
+					console.warn( `Skipping ${ name }: ${ error }` );
+					continue;
+				}
+				try {
+					stats = fs.fstatSync( fd );
+				} catch ( error ) {
+					fs.closeSync( fd );
+					throw error;
+				}
+				const entry: ZipEntryData = { name, stats, store: isAlreadyCompressedFile( name ) };
+				const appended = once( archiveBuilder, 'entry' );
+				archiveBuilder.append( fs.createReadStream( sourcePath, { fd } ), entry );
+				await appended;
+			}
+			await archiveBuilder.finalize();
+		};
 
-		archiveBuilder.finalize().catch( reject );
+		appendEntries().catch( reject );
 	} );
 }
 

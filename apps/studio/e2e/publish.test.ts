@@ -1,8 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
-import { E2ESession, launchWithSite } from './e2e-helpers';
-import type { PersistedSite } from './e2e-helpers';
+import { E2ESession } from './e2e-helpers';
 import type { ProviderSites } from '@studio/providers';
 
 type SyncSite = ProviderSites[ 'wpcom' ];
@@ -11,15 +11,25 @@ type PublishState = typeof globalThis & {
 	publishTest: { connections: SyncSite[]; calls: PublishCall[]; finish?: () => void };
 };
 
-// WordPress.com is replaced by IPC handler stubs; the local site, its preview and the main process
-// are real.
-test.describe( 'Share and publish', () => {
+// These cases exercise Publish and the IPC boundary with provider operations stubbed.
+test.describe( 'Publish', () => {
 	const session = new E2ESession();
-	let site: PersistedSite;
+	const site = {
+		id: randomUUID(),
+		name: 'Publishing verification',
+		path: path.join( session.homePath, 'Studio', 'publishing-verification' ),
+		port: 8881,
+		url: 'http://localhost:8881',
+		phpVersion: '8.4',
+	};
 
 	test.beforeAll( async () => {
-		( { site } = await launchWithSite( session, { siteName: 'Publishing verification' } ) );
-		await mkdir( path.join( site.path, 'wp-content', 'uploads' ), { recursive: true } );
+		await Promise.all(
+			[ 'database', 'plugins', 'themes', 'uploads' ].map( ( directory ) =>
+				mkdir( path.join( site.path, 'wp-content', directory ), { recursive: true } )
+			)
+		);
+		await session.launch( {}, { appData: { sites: [ site ] } } );
 	} );
 
 	test.afterEach( async ( { page: _page }, testInfo ) => {
@@ -30,12 +40,13 @@ test.describe( 'Share and publish', () => {
 		await session.cleanup();
 	} );
 
-	test( 'copies a preview link and opens checkout from Share', async () => {
+	test( 'copies a preview link and opens its checkout', async () => {
 		const page = session.mainWindow;
-		await expect.poll( () => session.previewText() ).toContain( 'Hello world!' );
-
 		await session.electronApp.evaluate( ( { ipcMain }, siteId ) => {
-			const captured = globalThis as typeof globalThis & { checkoutUrl?: string };
+			const captured = globalThis as typeof globalThis & {
+				checkoutUrl?: string;
+				copiedText?: string;
+			};
 			ipcMain.removeHandler( 'getAuthenticationToken' );
 			ipcMain.handle( 'getAuthenticationToken', () => ( {
 				id: 1,
@@ -49,7 +60,9 @@ test.describe( 'Share and publish', () => {
 					localSiteId: siteId,
 					userId: 1,
 					name: 'Client review',
-					url: 'sharing-verification.wp.build',
+					url: 'sharing-verification.wpcomstaging.com',
+					shareUrl: 'https://sharing-verification.wpcomstaging.com/?share=demo',
+					launchUrl: 'https://wordpress.com/setup/launch-site?siteId=9001',
 					date: Date.now(),
 				},
 			] );
@@ -60,6 +73,10 @@ test.describe( 'Share and publish', () => {
 			} ) );
 			ipcMain.removeHandler( 'getRemoteSites' );
 			ipcMain.handle( 'getRemoteSites', () => [] );
+			ipcMain.removeHandler( 'copyText' );
+			ipcMain.handle( 'copyText', ( _event, text: string ) => {
+				captured.copiedText = text;
+			} );
 			ipcMain.removeAllListeners( 'openURL' );
 			ipcMain.on( 'openURL', ( _event, url: string ) => {
 				captured.checkoutUrl = url;
@@ -67,26 +84,42 @@ test.describe( 'Share and publish', () => {
 		}, site.id );
 		await page.reload();
 
-		await page.getByRole( 'button', { name: 'Share…', exact: true } ).click();
-		const dialog = page.getByRole( 'dialog', { name: 'Share', exact: true } );
+		await page.getByRole( 'button', { name: 'Publish…', exact: true } ).click();
+		const dialog = page.getByRole( 'dialog', { name: 'Preview details', exact: true } );
 		await expect(
-			dialog.getByRole( 'button', {
-				name: 'Open preview: Client review',
+			dialog.getByRole( 'group', {
+				name: 'Preview: Client review',
 				exact: true,
 			} )
 		).toBeVisible();
-		await dialog.getByRole( 'button', { name: 'Copy link', exact: true } ).click();
+		await expect( dialog.getByRole( 'button', { name: 'Previews', exact: true } ) ).toHaveCount(
+			0
+		);
+		const previewRow = dialog.getByRole( 'group', { name: 'Preview: Client review', exact: true } );
+		await previewRow.getByRole( 'button', { name: 'Preview actions', exact: true } ).click();
+		const copyLink = page.getByRole( 'menuitem', { name: 'Copy link', exact: true } );
+		await copyLink.click();
+		await expect( copyLink.getByRole( 'status' ) ).toHaveText( 'Copied' );
+		await page.keyboard.press( 'Escape' );
 		await expect
-			.poll( () => session.electronApp.evaluate( ( { clipboard } ) => clipboard.readText() ) )
-			.toBe( 'https://sharing-verification.wp.build' );
+			.poll( () =>
+				session.electronApp.evaluate(
+					() => ( globalThis as typeof globalThis & { copiedText?: string } ).copiedText
+				)
+			)
+			.toBe( 'https://sharing-verification.wpcomstaging.com/?share=demo' );
 
-		const access = dialog.getByRole( 'button', { name: 'Who can view', exact: true } );
+		const access = dialog.getByRole( 'combobox', { name: 'Who can view', exact: true } );
 		await access.click();
 		await expect(
-			page.getByRole( 'menuitemradio', { name: 'Anyone with the link' } )
-		).toBeChecked();
-		await page.getByRole( 'menuitemradio', { name: 'Everyone', exact: true } ).click();
-		await dialog.getByRole( 'button', { name: 'Continue on WordPress.com', exact: true } ).click();
+			page.getByRole( 'option', { name: 'Anyone with the link', selected: true } )
+		).toBeVisible();
+		await page.getByRole( 'option', { name: 'Everyone', exact: true } ).click();
+		const checkoutButton = dialog.getByRole( 'button', {
+			name: 'Continue on WordPress.com',
+			exact: true,
+		} );
+		await checkoutButton.click();
 		await expect( dialog ).toBeVisible();
 		const checkoutUrl = () =>
 			session.electronApp.evaluate(
@@ -94,10 +127,8 @@ test.describe( 'Share and publish', () => {
 			);
 		await expect.poll( checkoutUrl ).toBeTruthy();
 		const checkout = new URL( ( await checkoutUrl() )! );
-		expect( checkout.origin + checkout.pathname ).toBe(
-			'https://wordpress.com/setup/new-hosted-site'
-		);
-		expect( checkout.searchParams.get( 'studioSiteId' ) ).toBe( site.id );
+		expect( checkout.origin + checkout.pathname ).toBe( 'https://wordpress.com/setup/launch-site' );
+		expect( checkout.searchParams.get( 'siteId' ) ).toBe( '9001' );
 		await page.keyboard.press( 'Escape' );
 	} );
 
@@ -162,10 +193,8 @@ test.describe( 'Share and publish', () => {
 		const finishPublish = () =>
 			session.electronApp.evaluate( () => ( globalThis as PublishState ).publishTest.finish?.() );
 		await page.reload();
+		await expect( page.getByRole( 'button', { name: 'Publish…', exact: true } ) ).toBeVisible();
 
-		await page.getByRole( 'button', { name: 'Share…', exact: true } ).click();
-		await expect( page.getByRole( 'dialog', { name: 'Share', exact: true } ) ).toBeVisible();
-		const panel = page.getByRole( 'dialog', { name: 'Publish', exact: true } );
 		const mainWindow = await session.electronApp.browserWindow( page );
 		await mainWindow.evaluate( ( window, studioSiteId ) => {
 			window.webContents.send( 'sync-connect-site', {
@@ -174,33 +203,47 @@ test.describe( 'Share and publish', () => {
 				autoOpenPush: true,
 			} );
 		}, site.id );
-		await expect( panel.getByRole( 'button', { name: 'Publish', exact: true } ) ).toBeEnabled();
-		expect( await publishCalls() ).toHaveLength( 0 );
-		await expect( panel.getByRole( 'button', { name: 'What to publish' } ) ).toHaveCount( 0 );
-		await expect( page.getByRole( 'alertdialog' ) ).toHaveCount( 0 );
-		await panel.getByRole( 'button', { name: 'Publish', exact: true } ).click();
+		await expect
+			.poll( () =>
+				session.electronApp.evaluate(
+					() => ( globalThis as PublishState ).publishTest.connections.length
+				)
+			)
+			.toBe( 1 );
+		// The person paid to publish, so the push starts without another click.
 		await expect.poll( async () => ( await publishCalls() ).length ).toBe( 1 );
+		await expect( page.getByRole( 'alertdialog' ) ).toHaveCount( 0 );
 		await finishPublish();
+		await page.getByRole( 'button', { name: 'Publish…', exact: true } ).click();
+		const panel = page.getByRole( 'dialog', { name: 'Publish', exact: true } );
 
-		await panel.getByRole( 'button', { name: 'What to publish' } ).click();
+		await panel.getByRole( 'button', { name: 'Update…', exact: true } ).click();
+		const confirmation = page.getByRole( 'alertdialog', {
+			name: 'Publish to example.wordpress.com?',
+			exact: true,
+		} );
+		await confirmation.getByRole( 'button', { name: 'What to publish' } ).click();
 		const database = page.getByRole( 'checkbox', { name: /^Database\b/ } );
 		await expect( database ).toBeChecked();
 		await database.click();
 		await expect( database ).not.toBeChecked();
 		await page.keyboard.press( 'Escape' );
-		await panel.getByRole( 'button', { name: 'Publish changes', exact: true } ).click();
+		await expect( confirmation ).toContainText( 'example.wordpress.com' );
+		expect( await publishCalls() ).toHaveLength( 1 );
+		await confirmation.getByRole( 'button', { name: 'Publish changes', exact: true } ).click();
 		await expect.poll( async () => ( await publishCalls() ).length ).toBe( 2 );
 		await finishPublish();
-		await expect(
-			panel.getByRole( 'button', { name: 'Publish changes', exact: true } )
-		).toBeEnabled();
+		await expect( panel.getByRole( 'button', { name: 'Update…', exact: true } ) ).toBeEnabled();
 
-		await panel.getByRole( 'button', { name: 'More options', exact: true } ).click();
-		await page.getByRole( 'menuitem', { name: 'Pull from live site', exact: true } ).click();
-		const pull = page.getByRole( 'alertdialog', { name: 'Pull from live site?' } );
-		await pull.getByRole( 'combobox', { name: 'What to pull' } ).click();
+		await panel.getByRole( 'button', { name: 'Pull from live site…', exact: true } ).click();
+		const pull = page.getByRole( 'alertdialog', {
+			name: `Replace content on ${ site.name }?`,
+			exact: true,
+		} );
+		await expect( pull ).toHaveAccessibleDescription( /example\.wordpress\.com/ );
+		await pull.getByRole( 'combobox', { name: 'What to replace' } ).click();
 		await page.getByRole( 'option', { name: 'Content and settings only', exact: true } ).click();
-		await pull.getByRole( 'button', { name: 'Pull changes', exact: true } ).click();
+		await pull.getByRole( 'button', { name: 'Replace selected content', exact: true } ).click();
 		await expect.poll( async () => ( await publishCalls() ).length ).toBe( 3 );
 		await expect( pull ).not.toBeVisible();
 		await page.keyboard.press( 'Escape' );

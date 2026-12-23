@@ -1,6 +1,6 @@
+import { Button, Checkbox, Field, FieldLabel } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
 import { useId, type ReactNode } from 'react';
-import { Button, Checkbox, Field, FieldLabel } from '@/lib/ui';
 import { checkNodes } from './selection';
 import styles from './update-options.module.css';
 import type { TransferSelection } from './use-transfer-selection';
@@ -22,7 +22,11 @@ function Option( {
 } ) {
 	const id = useId();
 	return (
-		<Field orientation="horizontal" className={ styles.row }>
+		<Field
+			orientation="horizontal"
+			className={ styles.row }
+			data-described={ !! description || undefined }
+		>
 			<Checkbox
 				className={ styles.checkbox }
 				id={ id }
@@ -85,7 +89,7 @@ export function PublishChecklist( {
 					label={ __( 'Everything' ) }
 					checked={ all }
 					indeterminate={ ! all && some }
-					disabled={ selection.loadingFiles }
+					disabled={ selection.loadingFiles || all }
 					onChange={ () => save( checkNodes( nodes, true ), true ) }
 				/>
 				<hr className={ styles.divider } />
@@ -131,15 +135,13 @@ export function PublishChecklist( {
 						/>
 					);
 				} ) }
+				{ children && (
+					<>
+						<hr className={ styles.divider } />
+						{ children }
+					</>
+				) }
 			</div>
-			{ children }
-			{ content ? (
-				<p className={ styles.warning }>
-					{ __(
-						'Publishing the database replaces anything that changed on your live WordPress, like new comments or orders.'
-					) }
-				</p>
-			) : null }
 			{ selection.error ? (
 				<p role="alert">
 					{ __( 'Publish options could not be loaded.' ) }{ ' ' }

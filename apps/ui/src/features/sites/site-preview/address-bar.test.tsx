@@ -8,7 +8,6 @@ import {
 	getPathFromPreviewUrl,
 	getPreviewRealm,
 	getRealmNavigationPath,
-	getRealmOpenEvent,
 	isWordPressAuthPath,
 	parseOmniboxInput,
 	PreviewAddressBar,
@@ -111,17 +110,6 @@ describe( 'getPathFromPreviewUrl', () => {
 		).toBe( '/wp-admin/?page=1#top' );
 	} );
 
-	it( 'reads paths relative to a site served below its origin root', () => {
-		const siteUrl = 'https://playground.wordpress.net/scope:studio-abc';
-		expect( getPathFromPreviewUrl( `${ siteUrl }/wp-admin/?page=1`, siteUrl ) ).toBe(
-			'/wp-admin/?page=1'
-		);
-		expect( getPathFromPreviewUrl( `${ siteUrl }/`, siteUrl ) ).toBe( '/' );
-		expect( getRealmNavigationPath( '/wp-admin/', siteUrl ) ).toBe(
-			`/studio-auto-login?redirect_to=${ encodeURIComponent( `${ siteUrl }/wp-admin/` ) }`
-		);
-	} );
-
 	it( 'returns null for cross-origin or invalid urls', () => {
 		expect( getPathFromPreviewUrl( 'https://example.com/about', 'http://localhost:8881' ) ).toBe(
 			null
@@ -158,14 +146,6 @@ describe( 'preview realms', () => {
 		expect( getPreviewRealm( '/wp-admin-guide/' ) ).toBe( 'frontend' );
 		expect( getPreviewRealm( '/phpmyadmin-notes/' ) ).toBe( 'frontend' );
 		expect( getPreviewRealm( EMAIL_PREVIEW_PATH ) ).toBe( 'email' );
-	} );
-
-	it( 'maps realms to open events', () => {
-		expect( getRealmOpenEvent( 'frontend' ) ).toBe( 'studio_site_open_in_browser' );
-		expect( getRealmOpenEvent( 'admin' ) ).toBe( 'studio_site_open_wp_admin' );
-		expect( getRealmOpenEvent( 'database' ) ).toBe( 'studio_site_open_phpmyadmin' );
-		expect( getRealmOpenEvent( 'email' ) ).toBe( 'studio_site_open_email' );
-		expect( getRealmOpenEvent( 'design' ) ).toBe( 'studio_site_open_design_system' );
 	} );
 
 	it( 'routes admin paths through auto-login', () => {
@@ -223,7 +203,7 @@ describe( 'PreviewAddressBar', () => {
 		await user.click( screen.getByRole( 'option', { name: /Example Site/ } ) );
 	} );
 
-	it( 'keeps remote addresses editable without local recent pages', async () => {
+	it( 'keeps remote addresses editable before the live preview reports a loaded page', async () => {
 		const user = userEvent.setup();
 		const { onNavigate } = renderAddressBar( { remote: true } );
 		const input = screen.getByRole( 'textbox', { name: 'Address' } );

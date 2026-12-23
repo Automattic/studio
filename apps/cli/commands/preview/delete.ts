@@ -1,19 +1,20 @@
 import { SNAPSHOT_EVENTS } from '@studio/common/lib/cli-events';
-import { removeConnectedWpcomSite } from '@studio/common/lib/connected-sites';
 import { normalizeHostname } from '@studio/common/lib/normalize-hostname';
+import { forgetRemoteSite } from '@studio/common/lib/remote-sites';
+import { getSiteTracksProps } from '@studio/common/lib/site-tracks';
+import { getPreviewBlogId } from '@studio/common/lib/snapshots';
 import { PreviewCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __ } from '@wordpress/i18n';
-import { deleteAllSnapshots } from 'cli/lib/api';
 import { deleteAllSnapshotsForUserFromConfig } from 'cli/lib/cli-config/snapshots';
 import { emitCliEvent } from 'cli/lib/daemon-client';
-import { deletePreviewSite, deleteSnapshotSite } from 'cli/lib/preview-sites';
+import { deleteSnapshotSite } from 'cli/lib/preview-sites';
 import {
 	deleteSnapshotFromConfig,
 	getSnapshotsFromConfig,
 	isSnapshotExpired,
-	isWpcomPreview,
 } from 'cli/lib/snapshots';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { classifyPreviewFailure } from 'cli/lib/utils';
 import { requireAuthToken } from 'cli/lib/wpcom-auth';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
@@ -38,13 +39,16 @@ export async function runCommand(
 	host: string | undefined,
 	logger: Logger< LoggerAction > = new Logger< LoggerAction >()
 ): Promise< void > {
+	let step: LoggerAction | undefined;
+	let previewProps: PreviewDeleteProps = {};
 	try {
 		const token = await requireAuthToken();
 
 		const snapshots = await getSnapshotsFromConfig( token.id );
 
 		if ( mode === Mode.DELETE_SINGLE_SNAPSHOT ) {
-			logger.reportStart( LoggerAction.VALIDATE, __( 'Validating…' ) );
+			step = LoggerAction.VALIDATE;
+			logger.reportStart( step, __( 'Validating…' ) );
 
 			const snapshotToDelete = snapshots.find( ( s ) => s.url === host );
 			if ( ! snapshotToDelete ) {
@@ -52,26 +56,40 @@ export async function runCommand(
 					__(
 						'Preview site not found. ' +
 							'Use the `studio preview list` command to see available preview sites.'
-					)
+					),
+					undefined,
+					'not_found'
 				);
 			}
+			// Resolved while the preview's record, which holds its id, still exists.
+			previewProps = {
+				blog_id: getPreviewBlogId( snapshotToDelete ),
+				...( await getSiteTracksProps(
+					{ siteId: snapshotToDelete.localSiteId },
+					snapshotToDelete
+				) ),
+			};
 
-			logger.reportStart( LoggerAction.DELETE, __( 'Deleting…' ) );
+			step = LoggerAction.DELETE;
+			logger.reportStart( step, __( 'Deleting…' ) );
 			if ( ! isSnapshotExpired( snapshotToDelete ) ) {
 				await deleteSnapshotSite( snapshotToDelete, token.accessToken );
 			}
-			if ( snapshotToDelete.localSiteId ) {
-				await removeConnectedWpcomSite(
+			await deleteSnapshotFromConfig( snapshotToDelete.url );
+			if ( snapshotToDelete.localSiteId )
+				await forgetRemoteSite(
+					'wpcom',
 					snapshotToDelete.localSiteId,
 					snapshotToDelete.atomicSiteId
 				);
-			}
-			await deleteSnapshotFromConfig( snapshotToDelete.url );
 			await emitCliEvent( {
 				event: SNAPSHOT_EVENTS.DELETED,
 				data: { snapshotUrl: snapshotToDelete.url },
 			} );
-			await recordPreviewDeleteEvent( TRACKS_EVENTS.PREVIEW_SITE_DELETE );
+			await recordPreviewDeleteEvent( TRACKS_EVENTS.PREVIEW_SITE_DELETE, {
+				...previewProps,
+				success: true,
+			} );
 			logger.reportSuccess( __( 'Deletion successful' ) );
 			logger.reportResult( { url: snapshotToDelete.url } );
 		} else {
@@ -79,16 +97,13 @@ export async function runCommand(
 
 			const count = snapshots.length;
 			for ( const snapshot of snapshots ) {
-				if ( isWpcomPreview( snapshot ) && ! isSnapshotExpired( snapshot ) ) {
-					await deletePreviewSite( snapshot.atomicSiteId, token.accessToken );
+				if ( ! isSnapshotExpired( snapshot ) ) {
+					await deleteSnapshotSite( snapshot, token.accessToken );
 				}
 			}
-			// Previews made on Jurassic Ninja.
-			await deleteAllSnapshots( token.accessToken );
 			for ( const snapshot of snapshots ) {
-				if ( snapshot.localSiteId ) {
-					await removeConnectedWpcomSite( snapshot.localSiteId, snapshot.atomicSiteId );
-				}
+				if ( snapshot.localSiteId )
+					await forgetRemoteSite( 'wpcom', snapshot.localSiteId, snapshot.atomicSiteId );
 			}
 			await deleteAllSnapshotsForUserFromConfig( token.id );
 			await emitCliEvent( { event: SNAPSHOT_EVENTS.DELETED_ALL } );
@@ -97,18 +112,27 @@ export async function runCommand(
 			logger.reportSuccess( __( 'Deletion successful' ) );
 		}
 	} catch ( error ) {
+		if ( mode === Mode.DELETE_SINGLE_SNAPSHOT ) {
+			await recordPreviewDeleteEvent( TRACKS_EVENTS.PREVIEW_SITE_DELETE, {
+				...previewProps,
+				success: false,
+				failure_reason: classifyPreviewFailure( error, step ),
+			} );
+		}
 		throw error instanceof LoggerError
 			? error
 			: new LoggerError( __( 'Failed to delete preview site' ), error );
 	}
 }
 
+type PreviewDeleteProps = { blog_id?: number; site_id?: string; preview_id?: string };
+
 async function recordPreviewDeleteEvent(
 	event: typeof TRACKS_EVENTS.PREVIEW_SITE_DELETE | typeof TRACKS_EVENTS.PREVIEW_SITE_DELETE_ALL,
-	props: { count?: number } = {}
+	props: ( PreviewDeleteProps & { success: boolean; failure_reason?: string } ) | { count: number }
 ): Promise< void > {
 	try {
-		await recordTracksEvent( event, { ...props, ...getTracksOrigin() } );
+		await recordTracksEvent( event, props );
 	} catch {
 		// Best-effort telemetry — never block or fail preview deletion.
 	}

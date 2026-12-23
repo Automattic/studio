@@ -2,7 +2,7 @@ import os from 'node:os';
 import { parse as parsePath } from 'node:path';
 import { resolveSupportedPhpVersion } from '@studio/common/lib/php-binary-metadata';
 import { __, sprintf } from '@wordpress/i18n';
-import { LoggerError } from 'cli/logger';
+import { LoggerError } from 'cli/lib/logger-error';
 import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 
 // The known import/export/preview failure points throw `LoggerError`s tagged with a machine-readable
@@ -55,6 +55,13 @@ export function classifyExportFailure( error: unknown ): string {
 // prop. An error without a code reports the step it failed in (e.g. `archive`), so no failure
 // is left unattributed.
 export function classifyPreviewFailure( error: unknown, step?: string ): string {
+	return classifyFailure( error, [ [ [ 'enospc', 'no space left' ], 'disk_full' ] ], step );
+}
+
+// Coarse classification of a failed `site create` for the `failure_reason` Tracks prop. A `--from`
+// import tags its capture and Static Site Importer failures; any other error reports the step it
+// failed in (`prepare` before the site exists, `create` after), so no failure is left unattributed.
+export function classifySiteCreateFailure( error: unknown, step: 'prepare' | 'create' ): string {
 	return classifyFailure( error, [ [ [ 'enospc', 'no space left' ], 'disk_full' ] ], step );
 }
 

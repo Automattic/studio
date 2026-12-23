@@ -2,27 +2,29 @@
 
 set -eu
 
-# Determines if a CI job should be skipped based on the files changed in the PR.
+# Determines if a CI job should be skipped based on the changed files.
+# `shared-pipeline-vars` runs it on the upload agent for each job type and exports the result as SKIP_<JOB TYPE>,
+# which `pipeline.yml` uses as the `skip:` of matching steps, so skipped jobs never start.
 #
 # Usage:
-#   should-skip-job.sh --job-type <type>
+#   should-skip-job.sh <job-type> [diff-base]
+#
+# Prints the reason to skip the job, or `false` to run it. Exits 0 either way, and 15 for invalid arguments.
+# CI_FULL_BUILD=1 disables file-based skips.
+# Any error while getting the changed files runs the job.
 #
 # Job types:
 #   - validation: Skip if changes are limited to documentation, config, localization, and non-code files.
-#                 Used for lint, unit tests, and CLI e2e tests.
+#                 Used for lint, unit tests, and CLI e2e tests. Agent skill changes always run it.
 #   - e2e: Same as validation, but also skips on Studio Code agent-only changes.
 #          The desktop E2E suite runs with AI features off, so it never runs agent code.
 #   - metrics: Same as validation, but also skips on test-only and agent-only changes.
 #              Since metrics measure app performance, test file changes don't affect them,
 #              and the metrics suites never run agent code.
-#   - build: Skip if changes are limited to documentation and config files.
-#            Does NOT skip on localization changes since builds should include translation updates.
 #   - fastlane: Inverse of the others — only runs when fastlane/ or Ruby setup files change.
 #               Used for the standalone tests in fastlane/test/. App-only PRs skip it.
-#
-# Exit codes:
-#   0 - Job should be skipped
-#   1 - Job should run
+#   - ssh-e2e: Like fastlane, runs only when the SSH sites code, the CLI's push and pull, the agent's
+#              browser runtime or the job's own files change.
 
 # Files that don't affect code quality, tests, or builds
 # These are documentation, configuration, and metadata files
@@ -53,8 +55,11 @@ COMMON_NON_CODE_PATTERNS=(
   ".ruby-version"
   ".bundle/**"
 
-  # CI configuration changes don't need app tests
-  ".buildkite/**"
+  # Release pipelines don't run the test jobs. The PR pipeline, its shared
+  # variables and the scripts in .buildkite/commands do, so changes to them
+  # run every check.
+  ".buildkite/release-pipelines/**"
+  ".buildkite/release-build-and-distribute.yml"
 
   # Installer assets and configuration
   "installers/**"
@@ -81,15 +86,25 @@ TEST_PATTERNS=(
   "metrics/**"
 )
 
-# Studio Code agent files - the agent's runtime, tools, skills, and eval runner.
-# Lint, unit tests and CLI E2E still run on these; the desktop E2E and metrics
-# suites never start an agent turn.
+# Studio Code agent files - the agent's runtime, tools, skills, and eval runner - and the
+# browser app's backend. Lint, unit tests and CLI E2E still run on these; the desktop E2E and
+# metrics suites never start an agent turn or load the browser app.
 AGENT_PATTERNS=(
+  "apps/live/**"
   "apps/cli/ai/**"
   "packages/agent/node/runtime/**"
-  "packages/agent/shared/**"
+  "packages/agent/core/**"
+  "packages/agent/browser/**"
   "apps/cli/commands/ai/**"
   "scripts/eval/**"
+)
+
+# Agent skills: the agent bundles their Markdown, and the unit tests compare them
+# with the wp-studio plugin's copies. Validation runs for them, even though
+# COMMON_NON_CODE_PATTERNS matches their Markdown.
+SKILL_PATTERNS=(
+  "packages/agent/core/skills/**"
+  "plugins/wp-studio/skills/**"
 )
 
 # Fastlane / Ruby setup files - changes here affect the standalone fastlane
@@ -108,93 +123,47 @@ FASTLANE_PATTERNS=(
   ".buildkite/commands/should-skip-job.sh"
 )
 
-show_skip_message() {
-  local job_type=$1
-  local job_label="${BUILDKITE_LABEL:-$job_type}"
-  local message="Skipping ${job_label} - no relevant files changed"
-  local context="skip-$(echo "${job_label}" | sed -E -e 's/[^[:alnum:]]+/-/g' | tr '[:upper:]' '[:lower:]')"
+# What the SSH e2e tests exercise, and the job's own files.
+SSH_E2E_PATTERNS=(
+  "packages/providers/ssh/**"
+  "apps/cli/commands/push*"
+  "apps/cli/commands/pull*"
+  "packages/agent/browser/**"
+  "apps/cli/commands/tests/ssh.e2e.test.ts"
+  ".buildkite/pipeline.yml"
+  ".buildkite/shared-pipeline-vars"
+  ".buildkite/commands/run-ssh-e2e-tests.sh"
+  ".buildkite/commands/should-skip-job.sh"
+)
 
-  # Post annotation to Buildkite UI
-  if command -v buildkite-agent &> /dev/null; then
-    echo "$message" | buildkite-agent annotate --style "info" --context "$context"
-  fi
+run_job() { echo false; exit 0; }
+# Buildkite rejects the whole pipeline upload if a `skip:` reason is longer than 70 characters.
+skip_job() { echo "${1:0:70}"; exit 0; }
 
-  echo "~~~ :fast_forward: $message"
-}
-
-# Parse arguments
-job_type=""
-while [[ $# -gt 0 ]]; do
-  case $1 in
-    --job-type)
-      job_type="$2"
-      shift 2
-      ;;
-    *)
-      echo "Unknown option: $1"
-      exit 1
-      ;;
-  esac
-done
-
-if [[ -z "$job_type" ]]; then
-  echo "Error: --job-type is required"
-  echo "Usage: should-skip-job.sh --job-type <validation|e2e|metrics|build|fastlane>"
-  exit 1
+if [[ $# -gt 2 || ! "${1:-}" =~ ^(validation|e2e|metrics|fastlane|ssh-e2e)$ ]]; then
+  echo "Usage: should-skip-job.sh <validation|e2e|metrics|fastlane|ssh-e2e>" >&2
+  exit 15
 fi
 
-git_pr_changed_files() {
-  local mode="$1"; shift
+[[ -n ${2:-} ]] || run_job
 
-  [[ "${BUILDKITE_PULL_REQUEST:-false}" =~ ^[0-9]+$ ]] || return 1
-
-  git fetch --no-tags "https://github.com/Automattic/studio.git" "$BUILDKITE_PULL_REQUEST_BASE_BRANCH" &> /dev/null || return 1
-
-  local changed_files=()
-  while IFS= read -r -d '' file; do
-    changed_files+=("$file")
-  done < <(git --no-pager diff --name-only -z --merge-base FETCH_HEAD HEAD)
-  [[ ${#changed_files[@]} -gt 0 ]] || return 1
-
-  local file pattern matched
-  for file in "${changed_files[@]}"; do
-    matched="false"
-    for pattern in "$@"; do
-      # shellcheck disable=SC2053
-      if [[ "$file" == ${pattern} ]]; then
-        matched="true"
-        break
-      fi
-    done
-    [[ "$mode" == "--all-match" && "$matched" == "false" ]] && return 1
-    [[ "$mode" == "--any-match" && "$matched" == "true" ]] && return 0
-  done
-
-  [[ "$mode" == "--all-match" ]] && return 0
-  return 1
-}
-
-if ! command -v pr_changed_files &> /dev/null; then
-  pr_changed_files() { git_pr_changed_files "$@"; }
-fi
-
-case "$job_type" in
+case "$1" in
   "validation")
     # Skip validation jobs (lint, unit tests, e2e) if ALL changes are in
     # non-code files OR localization-only changes
+    relevant=$(check_changed_files --base "$2" --stdout --any-match "${SKILL_PATTERNS[@]}") || run_job
+    [[ "$relevant" == false ]] || run_job
     PATTERNS=("${COMMON_NON_CODE_PATTERNS[@]}" "${LOCALIZATION_PATTERNS[@]}")
-    if pr_changed_files --all-match "${PATTERNS[@]}"; then
-      show_skip_message "$job_type"
-      exit 0
+    if check_changed_files --base "$2" --all-match "${PATTERNS[@]}"; then
+      skip_job "Only docs, config or localization files changed"
     fi
     ;;
 
   "e2e")
     # Skip desktop e2e if ALL changes are in non-code files, localization, OR agent files.
     PATTERNS=("${COMMON_NON_CODE_PATTERNS[@]}" "${LOCALIZATION_PATTERNS[@]}" "${AGENT_PATTERNS[@]}")
-    if pr_changed_files --all-match "${PATTERNS[@]}"; then
-      show_skip_message "$job_type"
-      exit 0
+    if check_changed_files --base "$2" --all-match "${PATTERNS[@]}"; then
+      skip_job "Only docs, config, localization or agent files changed"
     fi
     ;;
 
@@ -202,36 +171,30 @@ case "$job_type" in
     # Skip metrics if ALL changes are in non-code files, localization, test files, OR agent files.
     # Neither test nor agent file changes affect what the metrics suites measure.
     PATTERNS=("${COMMON_NON_CODE_PATTERNS[@]}" "${LOCALIZATION_PATTERNS[@]}" "${TEST_PATTERNS[@]}" "${AGENT_PATTERNS[@]}")
-    if pr_changed_files --all-match "${PATTERNS[@]}"; then
-      show_skip_message "$job_type"
-      exit 0
-    fi
-    ;;
-
-  "build")
-    # Skip build if ALL changes are in non-code files.
-    # Note: Does NOT skip on localization changes - builds should include translation updates.
-    if pr_changed_files --all-match "${COMMON_NON_CODE_PATTERNS[@]}"; then
-      show_skip_message "$job_type"
-      exit 0
+    if check_changed_files --base "$2" --all-match "${PATTERNS[@]}"; then
+      skip_job "Only docs, config, localization, test or agent files changed"
     fi
     ;;
 
   "fastlane")
     # Run only if at least one changed file is fastlane/ or Ruby-setup-related.
     # Other job types treat fastlane changes as non-code; this one is the inverse.
-    if ! pr_changed_files --any-match "${FASTLANE_PATTERNS[@]}"; then
-      show_skip_message "$job_type"
-      exit 0
+    # An empty or failed diff must run the tests too, not look like "no fastlane files changed".
+    check_changed_files --base "$2" || run_job
+    relevant=$(check_changed_files --base "$2" --stdout --any-match "${FASTLANE_PATTERNS[@]}") || run_job
+    if [[ "$relevant" == false ]]; then
+      skip_job "No fastlane or Ruby setup files changed"
     fi
     ;;
 
-  *)
-    echo "Unknown job type: $job_type"
-    echo "Valid types: validation, e2e, metrics, build, fastlane"
-    exit 1
+  "ssh-e2e")
+    check_changed_files --base "$2" || run_job
+    relevant=$(check_changed_files --base "$2" --stdout --any-match "${SSH_E2E_PATTERNS[@]}") || run_job
+    if [[ "$relevant" == false ]]; then
+      skip_job "No SSH sites files changed"
+    fi
     ;;
+
 esac
 
-# Job should run
-exit 1
+run_job

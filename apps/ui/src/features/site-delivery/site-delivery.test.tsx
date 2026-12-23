@@ -1,24 +1,39 @@
 import { SNAPSHOT_EVENTS } from '@studio/common/lib/cli-events';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { getVisibleToasts } from '@/data/app-messages';
 import { buildPublishCheckoutUrl } from '@/data/core/connectors/publish-checkout-url';
 import { applySyncActivity } from '@/data/sync-activity';
 import { requestHeaderPanel } from '@/data/use-open-header-panel';
 import { createFakeConnector, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
-import { PublishButton, ShareButton } from './index';
-import type { Connector, Snapshot } from '@/data/core';
+import { PublishButton } from './index';
+import type { Connector, Snapshot, SyncSite } from '@/data/core';
 
 let siteCount = 0;
+const publishPanelName = /^(Choose a site|Preview details|Publish|Publish somewhere else)$/;
+
+function pullablePreview( id: number ): SyncSite {
+	return {
+		id,
+		localSiteId: '',
+		name: 'Preview',
+		url: 'https://preview.example.com',
+		isStaging: false,
+		isPressable: false,
+		syncSupport: 'syncable',
+		lastPullTimestamp: null,
+		lastPushTimestamp: null,
+	};
+}
+
 function setup( overrides: Partial< Connector > = {}, signedIn = true ) {
 	const site = makeSite( { id: `delivery-${ ++siteCount }` } );
 	let snapshots: Snapshot[] = [];
 	const connector = createFakeConnector(
 		{ sites: [ site ], user: signedIn ? TEST_USER : null },
 		{
-			capabilities: { nativeSites: false },
 			getPublishCheckoutUrl: buildPublishCheckoutUrl,
 			getSnapshots: async () => snapshots,
 			getSnapshotUsage: async () => ( { siteCount: 0, siteLimit: 5, siteCreationBlocked: false } ),
@@ -39,53 +54,58 @@ function setup( overrides: Partial< Connector > = {}, signedIn = true ) {
 			...overrides,
 		}
 	);
-	renderWithProviders(
-		<>
-			<ShareButton site={ site } />
-			<PublishButton site={ site } />
-		</>,
-		{ connector }
-	);
+	// This suite's remote-site fixtures are WordPress.com sites.
+	const publishConnector = {
+		...connector,
+		getRemoteSites: vi.fn< Connector[ 'getRemoteSites' ] >( ( provider, siteId ) =>
+			provider === 'wpcom' ? connector.getRemoteSites( provider, siteId ) : Promise.resolve( [] )
+		),
+		listAccountSites: vi.fn< Connector[ 'listAccountSites' ] >( ( provider ) =>
+			provider === 'wpcom' ? connector.listAccountSites( provider ) : Promise.resolve( [] )
+		),
+	};
+	renderWithProviders( <PublishButton site={ site } />, { connector: publishConnector } );
 	return connector;
 }
 
-async function previewAction( actions: ReturnType< typeof userEvent.setup >, name: string ) {
-	await actions.click(
-		screen.queryByRole( 'button', { name: 'Preview options' } ) ??
-			( await screen.findByRole( 'button', { name: 'More options' } ) )
-	);
-	return screen.findByRole( 'menuitem', { name } );
-}
-
-async function selectDestination(
-	actions: ReturnType< typeof userEvent.setup >,
-	hostname: string
-) {
-	await actions.click( await screen.findByRole( 'button', { name: 'Choose destination' } ) );
-	const menu = await screen.findByRole( 'menu', { name: 'Destinations' } );
-	await actions.click( within( menu ).getByRole( 'menuitemradio', { name: hostname } ) );
+async function selectDestination( actions: ReturnType< typeof userEvent.setup >, name: string ) {
+	if ( screen.queryByRole( 'group', { name: `Preview: ${ name }` } ) ) return;
+	const back = screen.queryByRole( 'button', { name: 'Back' } );
+	if ( back ) await actions.click( back );
+	else if ( ! screen.queryByRole( 'dialog' ) )
+		act( () => requestHeaderPanel( { panel: 'share', siteId: `delivery-${ siteCount }` } ) );
+	const destination = await screen.findByRole( 'button', { name } );
+	await waitFor( () => expect( destination ).toBeEnabled() );
+	await actions.click( destination );
+	await screen.findByRole( 'group', { name: `Preview: ${ name }` } );
 }
 
 async function choosePreviewAccess( actions: ReturnType< typeof userEvent.setup >, name: string ) {
-	await actions.click( await screen.findByRole( 'button', { name: 'Who can view' } ) );
-	await actions.click( await screen.findByRole( 'menuitemradio', { name } ) );
+	await actions.click( await screen.findByRole( 'combobox', { name: 'Who can view' } ) );
+	await actions.click( await screen.findByRole( 'option', { name } ) );
 }
 
-it( 'opens the replacement panel from the Share entry point without creating anything', async () => {
-	const connector = setup();
-	fireEvent.click( await screen.findByRole( 'button', { name: 'Share' } ) );
-	expect( await screen.findByRole( 'dialog', { name: 'Share' } ) ).toBeVisible();
-	expect( screen.queryByRole( 'tab' ) ).not.toBeInTheDocument();
-	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
-} );
+async function openPreviewMenu( actions: ReturnType< typeof userEvent.setup >, name: string ) {
+	const rowName = `Preview: ${ name }`;
+	if ( ! screen.queryByRole( 'group', { name: rowName } ) ) {
+		await selectDestination( actions, name );
+	}
+	await screen.findByRole( 'group', { name: rowName } );
+	await actions.click( screen.getByRole( 'button', { name: 'Preview actions' } ) );
+	await screen.findByRole( 'menu', { name } );
+}
+
 async function copyPreviewLink( actions: ReturnType< typeof userEvent.setup > ) {
-	await actions.click( await screen.findByRole( 'button', { name: 'Copy link' } ) );
-	await screen.findByRole( 'button', { name: 'Copied' } );
+	await screen.findByRole( 'group', { name: /^Preview: / } );
+	await actions.click( screen.getByRole( 'button', { name: 'Preview actions' } ) );
+	await actions.click( await screen.findByRole( 'menuitem', { name: 'Copy link' } ) );
+	expect( screen.getByRole( 'menuitem', { name: 'Copy link' } ) ).toBeVisible();
+	await actions.keyboard( '{Escape}' );
 }
 
 it( 'routes external publishing requests to the replacement panel', async () => {
 	const connector = setup();
-	await screen.findByRole( 'button', { name: 'Share…' } );
+	await screen.findByRole( 'button', { name: 'Publish…' } );
 	act( () =>
 		requestHeaderPanel( {
 			panel: 'publish',
@@ -93,8 +113,8 @@ it( 'routes external publishing requests to the replacement panel', async () => 
 			view: 'publish',
 		} )
 	);
-	expect( await screen.findByRole( 'dialog', { name: 'Share' } ) ).toBeVisible();
-	expect( screen.queryByRole( 'tab' ) ).not.toBeInTheDocument();
+	expect( await screen.findByRole( 'dialog', { name: publishPanelName } ) ).toBeVisible();
+	expect( screen.queryByRole( 'button', { name: 'Previews' } ) ).not.toBeInTheDocument();
 	expect( connector.pushSite ).not.toHaveBeenCalled();
 } );
 
@@ -107,18 +127,16 @@ describe( 'Share popover', () => {
 			previewChanged: false,
 		} );
 		const actions = userEvent.setup();
-		const button = await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } );
+		const button = await screen.findByRole( 'button', { name: /^Publish…$/ } );
 		await actions.click( button );
-		expect( await screen.findByRole( 'dialog', { name: /^(Share|Publish)$/ } ) ).toBeVisible();
+		expect( await screen.findByRole( 'dialog', { name: publishPanelName } ) ).toBeVisible();
 		expect( screen.queryByRole( 'dialog', { name: 'Share and publish' } ) ).not.toBeInTheDocument();
 		expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
-		await actions.click( await screen.findByRole( 'button', { name: 'Create preview link' } ) );
+		await actions.click( await screen.findByRole( 'button', { name: 'Create preview' } ) );
 		await waitFor( () => expect( connector.publishPreviewSite ).toHaveBeenCalledTimes( 1 ) );
-		await screen.findByRole( 'button', { name: 'Open preview: My preview' } );
-		expect( screen.getByText( 'My preview' ) ).toBeVisible();
-		expect( screen.getByRole( 'button', { name: 'Who can view' } ) ).toHaveAccessibleDescription(
-			'Anyone with the link'
-		);
+		await screen.findByRole( 'group', { name: 'Preview: My preview' } );
+		expect( screen.getByText( 'preview.example.com' ) ).toBeVisible();
+		expect( screen.getByText( 'Anyone with the link' ) ).toBeVisible();
 		await copyPreviewLink( actions );
 		await waitFor( () =>
 			expect( connector.copyText ).toHaveBeenCalledWith(
@@ -129,18 +147,76 @@ describe( 'Share popover', () => {
 		await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 		expect( button ).toHaveFocus();
 		await actions.click( button );
-		expect( await screen.findByRole( 'dialog', { name: /^(Share|Publish)$/ } ) ).toBeVisible();
+		expect( await screen.findByRole( 'dialog', { name: publishPanelName } ) ).toBeVisible();
 		expect( connector.publishPreviewSite ).toHaveBeenCalledTimes( 1 );
 	} );
-	it( 'uses the shared spinner during publishing', async () => {
-		const connector = setup();
-		const button = await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } );
-		act( () => {
-			applySyncActivity( connector.state.sites[ 0 ].id, { kind: 'pending', direction: 'preview' } );
-		} );
-		expect( button.querySelector( '[data-slot="spinner"]' ) ).toBeInTheDocument();
-		expect( button ).toHaveAccessibleDescription( 'Publishing…' );
+} );
+
+it( 'unlocks a ready preview before the publishing command returns', async () => {
+	let finishCommand!: ( result: { url: string } ) => void;
+	const connector = setup( {
+		publishPreviewSite: () =>
+			new Promise( ( resolve ) => {
+				finishCommand = resolve;
+			} ),
 	} );
+	const { id: siteId } = connector.state.sites[ 0 ];
+	const snapshot = {
+		atomicSiteId: 123,
+		localSiteId: siteId,
+		userId: TEST_USER.id,
+		url: 'ready-preview.example.com',
+		shareUrl: 'https://ready-preview.example.com/?share=example',
+		date: Date.now(),
+		name: 'Ready preview',
+	};
+	connector.getPreviewStatus.mockResolvedValue( {
+		localSiteId: siteId,
+		localChanged: false,
+		previewChanged: false,
+	} );
+	const actions = userEvent.setup();
+	const trigger = await screen.findByRole( 'button', { name: 'Publish…' } );
+	await actions.click( trigger );
+	await actions.click( await screen.findByRole( 'button', { name: 'Create preview' } ) );
+	await waitFor( () => expect( finishCommand ).toBeTypeOf( 'function' ) );
+
+	connector.getSnapshots.mockResolvedValue( [ snapshot ] );
+	act( () =>
+		connector.emit( 'onSnapshotEvent', {
+			event: SNAPSHOT_EVENTS.CREATED,
+			snapshotUrl: snapshot.url,
+			snapshot,
+		} )
+	);
+	expect( await screen.findByRole( 'button', { name: 'Creating preview' } ) ).toHaveAttribute(
+		'aria-disabled',
+		'true'
+	);
+
+	act( () =>
+		connector.emit( 'onSyncActivity', {
+			siteId,
+			activity: { kind: 'success', direction: 'preview' },
+		} )
+	);
+	expect(
+		getVisibleToasts().find( ( notice ) => notice.id === `preview-${ siteId }` )?.title
+	).toBe( 'Preview ready' );
+	expect( trigger.querySelector( '[data-slot="spinner"]' ) ).not.toBeInTheDocument();
+	await screen.findByRole( 'group', { name: 'Preview: Ready preview' } );
+	expect( screen.getByText( 'Anyone with the link' ) ).toBeVisible();
+	await copyPreviewLink( actions );
+	expect( connector.copyText ).toHaveBeenCalledWith( snapshot.shareUrl );
+
+	await act( async () => finishCommand( { url: snapshot.shareUrl } ) );
+	expect( trigger.querySelector( '[data-slot="spinner"]' ) ).not.toBeInTheDocument();
+	expect( connector.publishPreviewSite ).toHaveBeenCalledOnce();
+	await actions.click( trigger );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	await actions.click( trigger );
+	expect( await screen.findByRole( 'group', { name: 'Preview: Ready preview' } ) ).toBeVisible();
+	expect( screen.queryByText( 'Preview ready', { selector: 'h3' } ) ).not.toBeInTheDocument();
 } );
 
 it( 'keeps a single preview upload running when the popover is reopened', async () => {
@@ -154,9 +230,9 @@ it( 'keeps a single preview upload running when the popover is reopened', async 
 		},
 	} );
 	const actions = userEvent.setup();
-	const button = await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } );
+	const button = await screen.findByRole( 'button', { name: /^Publish…$/ } );
 	await actions.click( button );
-	await actions.click( await screen.findByRole( 'button', { name: 'Create preview link' } ) );
+	await actions.click( await screen.findByRole( 'button', { name: 'Create preview' } ) );
 	await waitFor( () => expect( connector.publishPreviewSite ).toHaveBeenCalledTimes( 1 ) );
 	expect( button.querySelector( '[data-slot="spinner"]' ) ).toBeInTheDocument();
 	expect(
@@ -164,27 +240,27 @@ it( 'keeps a single preview upload running when the popover is reopened', async 
 			( notice ) => notice.id === `preview-${ connector.state.sites[ 0 ].id }` && ! notice.leaving
 		)
 	).toBe( false );
-	const creatingButton = screen.getByRole( 'button', { name: 'Creating preview link…' } );
+	const creatingButton = screen.getByRole( 'button', { name: 'Creating preview' } );
 	expect( creatingButton ).toHaveAttribute( 'aria-busy', 'true' );
 	expect( creatingButton ).toHaveAttribute( 'aria-disabled', 'true' );
 	expect( creatingButton.querySelector( '[data-slot="spinner"]' ) ).toBeInTheDocument();
 	await actions.keyboard( '{Escape}' );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	await actions.click( button );
-	expect( await screen.findByRole( 'dialog', { name: /^(Share|Publish)$/ } ) ).toBeVisible();
-	expect( screen.getByRole( 'button', { name: 'Creating preview link…' } ) ).toHaveAttribute(
+	expect( await screen.findByRole( 'dialog', { name: publishPanelName } ) ).toBeVisible();
+	expect( screen.getByRole( 'button', { name: 'Creating preview' } ) ).toHaveAttribute(
 		'aria-disabled',
 		'true'
 	);
 	expect( connector.publishPreviewSite ).toHaveBeenCalledTimes( 1 );
-	const panel = screen.getByRole( 'dialog', { name: 'Share' } );
+	const panel = screen.getByRole( 'dialog', { name: publishPanelName } );
 	expect( within( panel ).getByText( 'Destination' ) ).toBeVisible();
 	expect(
-		within( panel ).getByRole( 'button', { name: 'Who can view' } )
+		within( panel ).getByRole( 'combobox', { name: 'Who can view' } )
 	).toHaveAccessibleDescription( 'Anyone with the link' );
 	expect( within( panel ).queryByRole( 'heading', { name: 'Previews' } ) ).not.toBeInTheDocument();
 	expect(
-		within( panel ).queryByRole( 'button', { name: 'New preview' } )
+		within( panel ).queryByRole( 'button', { name: 'Publish somewhere else' } )
 	).not.toBeInTheDocument();
 	expect( panel.querySelector( '[data-slot="preview-row-skeleton"]' ) ).not.toBeInTheDocument();
 
@@ -199,15 +275,15 @@ it( 'keeps a single preview upload running when the popover is reopened', async 
 	] );
 	await act( async () => finish() );
 	expect(
-		await within( panel ).findByRole( 'button', {
-			name: 'Open preview: Preview 1',
+		await within( panel ).findByRole( 'group', {
+			name: 'Preview: Preview 1',
 		} )
 	).toBeVisible();
 	expect( within( panel ).queryByText( 'Destination' ) ).not.toBeInTheDocument();
 	expect( panel.querySelector( '[data-slot="preview-row-skeleton"]' ) ).not.toBeInTheDocument();
 } );
 
-it( 'opens Sharing settings from the preview limit dialog', async () => {
+it( 'opens Previews settings from the preview limit dialog', async () => {
 	const site = makeSite();
 	const connector = createFakeConnector(
 		{ sites: [ site ], user: TEST_USER },
@@ -221,14 +297,14 @@ it( 'opens Sharing settings from the preview limit dialog', async () => {
 		}
 	);
 	const { history, user } = renderWithProviders( <PublishButton site={ site } />, { connector } );
-	const trigger = await screen.findByRole( 'button', { name: 'Share…' } );
+	const trigger = await screen.findByRole( 'button', { name: 'Publish…' } );
 	await user.click( trigger );
-	const panel = await screen.findByRole( 'dialog', { name: 'Share' } );
-	const create = within( panel ).getByRole( 'button', { name: 'Create preview link' } );
+	const panel = await screen.findByRole( 'dialog', { name: publishPanelName } );
+	const create = within( panel ).getByRole( 'button', { name: 'Create preview' } );
 	await waitFor( () => expect( create ).toBeEnabled() );
 	expect( within( panel ).queryByText( /preview limit/i ) ).not.toBeInTheDocument();
 	await user.click( create );
-	const limit = await screen.findByRole( 'alertdialog', { name: 'Preview limit reached' } );
+	const limit = await screen.findByRole( 'dialog', { name: 'Preview limit reached' } );
 	await user.click( within( limit ).getByRole( 'button', { name: 'Open settings' } ) );
 	await waitFor( () => expect( history.location.search ).toBe( '?settings=sharing' ) );
 	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
@@ -244,8 +320,8 @@ it( 'cancels a queued creation when the popover closes before snapshots load', a
 			} ),
 	} );
 	const actions = userEvent.setup();
-	await actions.click( await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } ) );
-	await screen.findByRole( 'dialog', { name: /^(Share|Publish)$/ } );
+	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
+	await screen.findByRole( 'dialog', { name: publishPanelName } );
 	await actions.keyboard( '{Escape}' );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	await act( async () => resolveSnapshots( [] ) );
@@ -264,13 +340,11 @@ it( 'reuses an existing preview without uploading', async () => {
 		},
 	] );
 	const actions = userEvent.setup();
-	await actions.click( await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } ) );
-	expect( await screen.findByRole( 'dialog', { name: /^(Share|Publish)$/ } ) ).toBeVisible();
+	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
+	expect( await screen.findByRole( 'dialog', { name: publishPanelName } ) ).toBeVisible();
 	await waitFor( () =>
 		expect(
-			screen
-				.getByRole( 'button', { name: /^(Share|Publish)…$/ } )
-				.querySelector( '[data-slot="spinner"]' )
+			screen.getByRole( 'button', { name: /^Publish…$/ } ).querySelector( '[data-slot="spinner"]' )
 		).not.toBeInTheDocument()
 	);
 	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
@@ -283,22 +357,25 @@ it( 'retries failed creation only when Create preview is clicked', async () => {
 		},
 	} );
 	const actions = userEvent.setup();
-	const button = await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } );
+	const button = await screen.findByRole( 'button', { name: /^Publish…$/ } );
 	await actions.click( button );
 	expect( connector.publishPreviewSite ).toHaveBeenCalledTimes( 0 );
-	await actions.click( await screen.findByRole( 'button', { name: 'Create preview link' } ) );
+	await actions.click( await screen.findByRole( 'button', { name: 'Create preview' } ) );
 	await waitFor( () =>
 		expect(
 			getVisibleToasts().some( ( toast ) => toast.description === 'Preview upload failed' )
 		).toBe( true )
 	);
+	expect(
+		screen.queryByText( 'Creating your preview', { selector: 'h3' } )
+	).not.toBeInTheDocument();
 	expect( document.querySelector( '[data-slot="preview-row-skeleton"]' ) ).not.toBeInTheDocument();
 	expect( connector.publishPreviewSite ).toHaveBeenCalledTimes( 1 );
 	await actions.keyboard( '{Escape}' );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	await actions.click( button );
 	expect( connector.publishPreviewSite ).toHaveBeenCalledTimes( 1 );
-	await actions.click( await screen.findByRole( 'button', { name: 'Create preview link' } ) );
+	await actions.click( await screen.findByRole( 'button', { name: 'Create preview' } ) );
 	await waitFor( () => expect( connector.publishPreviewSite ).toHaveBeenCalledTimes( 2 ) );
 } );
 
@@ -330,20 +407,20 @@ it.each( [ true, false, null ] )(
 				'data-tone',
 				'current'
 			);
+			expect( await screen.findByRole( 'button', { name: /^Publish…$/ } ) ).toHaveTextContent(
+				'Publish'
+			);
 			expect(
-				await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } )
-			).toHaveTextContent( 'Share' );
-			expect(
-				screen.getByRole( 'button', { name: /^(Share|Publish)…$/ } ).querySelector( 'svg' )
-			).toBeInTheDocument();
+				screen.getByRole( 'button', { name: /^Publish…$/ } ).querySelector( 'svg' )
+			).not.toBeInTheDocument();
 		} else {
 			expect(
 				screen
-					.getByRole( 'button', { name: /^(Share|Publish)…$/ } )
+					.getByRole( 'button', { name: /^Publish…$/ } )
 					.querySelector( '[data-slot="notification-dot"]' )
 			).not.toBeInTheDocument();
-			expect( screen.getByRole( 'button', { name: /^(Share|Publish)…$/ } ) ).toHaveTextContent(
-				/^Share$/
+			expect( screen.getByRole( 'button', { name: /^Publish…$/ } ) ).toHaveTextContent(
+				/^Publish$/
 			);
 		}
 		expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
@@ -378,20 +455,19 @@ it( 'publishes changes to the latest preview and clears the changes label', asyn
 		{
 			...snapshot,
 			url: 'latest.example.com',
+			name: 'Latest preview',
 			shareUrl: 'https://latest.example.com/?preview=share',
 		},
 	] );
 	const actions = userEvent.setup();
-	await actions.click( await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } ) );
-	expect(
-		await screen.findByText( 'Anyone with the link can view this preview until it expires.' )
-	).toBeVisible();
-	expect( screen.getByRole( 'button', { name: 'More options' } ) ).toBeVisible();
-	expect( screen.getByRole( 'dialog', { name: /^(Share|Publish)$/ } ) ).toBeVisible();
+	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
+	await selectDestination( actions, 'Latest preview' );
+	expect( screen.getByRole( 'link', { name: /^Open preview:/ } ) ).toBeVisible();
+	expect( screen.getByRole( 'dialog', { name: publishPanelName } ) ).toBeVisible();
 	expect(
 		screen.queryByRole( 'button', { name: 'WordPress.com dashboard' } )
 	).not.toBeInTheDocument();
-	const update = await screen.findByRole( 'button', { name: 'Update preview' } );
+	const update = await screen.findByRole( 'button', { name: 'Update' } );
 	expect( update ).toHaveAttribute( 'data-variant', 'accent' );
 	expect( screen.queryByRole( 'button', { name: 'Done' } ) ).not.toBeInTheDocument();
 	await actions.click( update );
@@ -402,24 +478,24 @@ it( 'publishes changes to the latest preview and clears the changes label', asyn
 			undefined
 		)
 	);
-	expect( update ).toHaveAccessibleName( 'Updating preview…' );
+	expect( update ).toHaveAccessibleName( 'Updating…' );
 	expect( update ).toHaveAttribute( 'aria-busy', 'true' );
 	expect( update.querySelector( '[data-slot="spinner"]' ) ).toBeInTheDocument();
 	expect( update ).toHaveAttribute( 'aria-disabled', 'true' );
 	await actions.click( update );
 	expect( connector.publishPreviewSite ).toHaveBeenCalledTimes( 1 );
 	await act( async () => finish() );
-	await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } );
+	await screen.findByRole( 'button', { name: /^Publish…$/ } );
 	expect( screen.queryByRole( 'button', { name: 'Done' } ) ).not.toBeInTheDocument();
 	await waitFor( () =>
-		expect( screen.getByRole( 'button', { name: 'Copy link' } ) ).not.toHaveAttribute(
+		expect( screen.getByRole( 'button', { name: 'Update' } ) ).not.toHaveAttribute(
 			'aria-disabled',
 			'true'
 		)
 	);
 	expect(
 		screen
-			.getByRole( 'button', { name: /^(Share|Publish)…$/ } )
+			.getByRole( 'button', { name: /^Publish…$/ } )
 			.querySelector( '[data-slot="notification-dot"]' )
 	).not.toBeInTheDocument();
 	await copyPreviewLink( actions );
@@ -443,10 +519,10 @@ it( 'shows the server expiry and confirms deletion without recreating the previe
 		connector.getSnapshots.mockResolvedValue( [] );
 	} );
 	const actions = userEvent.setup();
-	const trigger = await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } );
+	const trigger = await screen.findByRole( 'button', { name: /^Publish…$/ } );
 	await actions.click( trigger );
-	expect( await screen.findByText( 'Expires Nov 17', { selector: 'span' } ) ).toBeVisible();
-	await actions.click( await previewAction( actions, 'Delete preview' ) );
+	await actions.click( await screen.findByRole( 'button', { name: 'Preview actions' } ) );
+	await actions.click( await screen.findByRole( 'menuitem', { name: 'Delete preview…' } ) );
 	const confirmation = await screen.findByRole( 'alertdialog', { name: 'Delete preview?' } );
 	expect( confirmation ).toBeVisible();
 	expect( confirmation ).toHaveAccessibleDescription(
@@ -454,15 +530,16 @@ it( 'shows the server expiry and confirms deletion without recreating the previe
 	);
 	expect( within( confirmation ).getByText( 'Expires Nov 17' ) ).toBeVisible();
 	expect( within( confirmation ).queryByText( /^Updated / ) ).not.toBeInTheDocument();
-	expect( screen.queryByRole( 'dialog', { name: /^(Share|Publish)$/ } ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'dialog', { name: publishPanelName } ) ).not.toBeInTheDocument();
 	expect( connector.deleteSnapshot ).not.toHaveBeenCalled();
 	await actions.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
 	await waitFor( () => expect( screen.queryByRole( 'alertdialog' ) ).not.toBeInTheDocument() );
 	expect( trigger ).toHaveFocus();
 	await actions.click( trigger );
-	await actions.click( await previewAction( actions, 'Delete preview' ) );
+	await actions.click( await screen.findByRole( 'button', { name: 'Preview actions' } ) );
+	await actions.click( await screen.findByRole( 'menuitem', { name: 'Delete preview…' } ) );
 	await screen.findByRole( 'alertdialog', { name: 'Delete preview?' } );
-	await actions.click( screen.getByRole( 'button', { name: 'Delete preview' } ) );
+	await actions.click( screen.getByRole( 'button', { name: 'Delete' } ) );
 	await waitFor( () =>
 		expect( connector.deleteSnapshot ).toHaveBeenCalledExactlyOnceWith( 'delete.example.com' )
 	);
@@ -504,24 +581,12 @@ it( 'creates another preview without replacing the existing preview and copies i
 		previewChanged: false,
 	} );
 	const actions = userEvent.setup();
-	await actions.click( await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } ) );
-	const panel = await screen.findByRole( 'dialog', { name: 'Share' } );
+	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
+	const panel = await screen.findByRole( 'dialog', { name: publishPanelName } );
 	expect( within( panel ).queryByRole( 'heading', { name: 'Previews' } ) ).not.toBeInTheDocument();
-	expect(
-		within( panel ).queryByRole( 'button', { name: 'New preview' } )
-	).not.toBeInTheDocument();
-	await actions.click( within( panel ).getByRole( 'button', { name: 'More options' } ) );
-	expect(
-		( await screen.findAllByRole( 'menuitem' ) ).map( ( item ) => item.textContent?.trim() )
-	).toEqual( [
-		'New preview',
-		'Rename',
-		'Update preview',
-		'Pull from preview',
-		'Connect existing site',
-		'Delete preview',
-	] );
-	await actions.click( screen.getByRole( 'menuitem', { name: 'New preview' } ) );
+	await actions.click( screen.getByRole( 'button', { name: 'Publish somewhere else' } ) );
+	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
+	await actions.click( await screen.findByRole( 'button', { name: 'Create preview' } ) );
 	await waitFor( () =>
 		expect( connector.publishPreviewSite ).toHaveBeenCalledExactlyOnceWith(
 			snapshot.localSiteId,
@@ -529,27 +594,12 @@ it( 'creates another preview without replacing the existing preview and copies i
 			undefined
 		)
 	);
-	expect( screen.getByRole( 'button', { name: /^(Share|Publish)…$/ } ) ).toBeVisible();
-	expect(
-		within( screen.getByRole( 'dialog', { name: /^(Share|Publish)$/ } ) ).queryByText(
-			'Creating preview…'
-		)
-	).not.toBeInTheDocument();
-	expect( await screen.findByRole( 'button', { name: 'Creating preview link…' } ) ).toHaveAttribute(
-		'aria-busy',
-		'true'
-	);
-	const skeleton = panel.querySelector( '[data-slot="preview-row-skeleton"]' );
-	expect( skeleton ).toBeVisible();
-	expect(
-		within( panel ).queryByRole( 'button', { name: /^Open preview:/ } )
-	).not.toBeInTheDocument();
-	await actions.click( within( panel ).getByRole( 'button', { name: 'More options' } ) );
-	const create = await screen.findByRole( 'menuitem', { name: 'New preview' } );
-	expect( create ).toHaveAttribute( 'aria-disabled', 'true' );
-	await actions.click( create );
+	const creating = screen.getByRole( 'button', { name: 'Creating preview' } );
+	expect( creating ).toHaveAttribute( 'aria-disabled', 'true' );
+	await actions.click( creating );
 	expect( connector.publishPreviewSite ).toHaveBeenCalledTimes( 1 );
-	await actions.keyboard( '{Escape}' );
+	expect( screen.getByRole( 'button', { name: 'Back' } ) ).toBeDisabled();
+	expect( within( panel ).queryByRole( 'group', { name: /^Preview:/ } ) ).not.toBeInTheDocument();
 	act( () =>
 		connector.emit( 'onSnapshotEvent', {
 			event: SNAPSHOT_EVENTS.CREATED,
@@ -557,23 +607,14 @@ it( 'creates another preview without replacing the existing preview and copies i
 			snapshot: newSnapshot,
 		} )
 	);
-	await waitFor( () => expect( skeleton ).not.toBeInTheDocument() );
+	expect( screen.getByRole( 'button', { name: 'Creating preview' } ) ).toHaveAttribute(
+		'aria-disabled',
+		'true'
+	);
 	await act( async () => finish() );
-	await screen.findByRole( 'button', { name: 'Open preview: Preview 2' } );
-	expect( skeleton ).not.toBeInTheDocument();
-	expect( within( panel ).getAllByRole( 'button', { name: /^Open preview:/ } ) ).toHaveLength( 1 );
-	const picker = within( panel ).getByRole( 'button', { name: 'Choose destination' } );
-	await waitFor( () => expect( picker ).toBeEnabled() );
-	await actions.click( picker );
-	const options = await within(
-		await screen.findByRole( 'menu', { name: 'Destinations' } )
-	).findAllByRole( 'menuitemradio' );
-	expect( options.map( ( option ) => option.getAttribute( 'aria-label' ) ) ).toEqual( [
-		'Preview 2',
-		'Preview 1',
-	] );
-	expect( options[ 0 ] ).toBeChecked();
-	await actions.keyboard( '{Escape}' );
+	expect( await screen.findByRole( 'button', { name: 'Preview 2' } ) ).toBeVisible();
+	expect( screen.getByRole( 'button', { name: 'Preview 1' } ) ).toBeVisible();
+	await selectDestination( actions, 'Preview 2' );
 	await copyPreviewLink( actions );
 	await waitFor( () =>
 		expect( connector.copyText ).toHaveBeenCalledWith( 'https://another.example.com/?share=new' )
@@ -601,16 +642,16 @@ it.each( [ false, true ] )(
 			},
 		] );
 		const actions = userEvent.setup();
-		const trigger = await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } );
+		const trigger = await screen.findByRole( 'button', { name: /^Publish…$/ } );
 		await actions.click( trigger );
-		await actions.click( await screen.findByRole( 'button', { name: 'More options' } ) );
-		const create = await screen.findByRole( 'menuitem', { name: 'New preview' } );
+		await actions.click( await screen.findByRole( 'button', { name: 'Publish somewhere else' } ) );
+		const create = await screen.findByRole( 'button', { name: 'Create preview' } );
 		if ( blocked ) {
-			expect( create ).toHaveAttribute( 'aria-disabled', 'true' );
+			expect( create ).toBeDisabled();
 		} else {
 			await waitFor( () => expect( create ).not.toHaveAttribute( 'aria-disabled', 'true' ) );
 			await actions.click( create );
-			const limit = await screen.findByRole( 'alertdialog', { name: 'Preview limit reached' } );
+			const limit = await screen.findByRole( 'dialog', { name: 'Preview limit reached' } );
 			await actions.click( within( limit ).getByRole( 'button', { name: 'Cancel' } ) );
 			await waitFor( () => expect( limit ).not.toBeInTheDocument() );
 			expect( trigger ).toHaveFocus();
@@ -648,6 +689,7 @@ it( 'targets the selected preview for its link, expiry, changes, launch, and del
 		name: 'Older preview',
 		date: Date.now() - 1000,
 		shareUrl: 'https://older.example.com/?share=older',
+		launchUrl: 'https://wordpress.com/setup/launch-site?siteId=1',
 		expiresAt: new Date( 2099, 10, 17, 12 ).getTime(),
 	};
 	connector.getSnapshots.mockResolvedValue( [ older, newer ] );
@@ -655,19 +697,19 @@ it( 'targets the selected preview for its link, expiry, changes, launch, and del
 		connector.getSnapshots.mockResolvedValue( [ newer ] );
 	} );
 	const actions = userEvent.setup();
-	await actions.click( await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } ) );
-	expect( screen.getByRole( 'button', { name: 'Choose destination' } ) ).toBeVisible();
-	expect( screen.getByRole( 'button', { name: 'Open preview: Newer preview' } ) ).toBeVisible();
-	expect( screen.getByText( 'Expires Nov 18', { selector: 'span' } ) ).toBeVisible();
-	await selectDestination( actions, 'Older preview' );
-	expect( screen.getByRole( 'button', { name: 'Open preview: Older preview' } ) ).toBeVisible();
+	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
+	expect( await screen.findByRole( 'button', { name: 'Newer preview' } ) ).toBeVisible();
 	expect(
-		within( screen.getByRole( 'dialog', { name: 'Share' } ) )
-			.getAllByRole( 'button', { name: /^Open preview:/ } )
+		screen.queryByRole( 'group', { name: 'Preview: Newer preview' } )
+	).not.toBeInTheDocument();
+	await selectDestination( actions, 'Older preview' );
+	expect( screen.getByRole( 'group', { name: 'Preview: Older preview' } ) ).toBeVisible();
+	expect(
+		within( screen.getByRole( 'dialog', { name: publishPanelName } ) )
+			.getAllByRole( 'group', { name: /^Preview:/ } )
 			.map( ( row ) => row.getAttribute( 'aria-label' ) )
-	).toEqual( [ 'Open preview: Older preview' ] );
-	expect( screen.getByText( 'Expires Nov 17', { selector: 'span' } ) ).toBeVisible();
-	await actions.click( await screen.findByRole( 'button', { name: 'Update preview' } ) );
+	).toEqual( [ 'Preview: Older preview' ] );
+	await actions.click( await screen.findByRole( 'button', { name: 'Update' } ) );
 	await waitFor( () =>
 		expect( connector.publishPreviewSite ).toHaveBeenCalledExactlyOnceWith(
 			base.localSiteId,
@@ -676,34 +718,26 @@ it( 'targets the selected preview for its link, expiry, changes, launch, and del
 		)
 	);
 	await waitFor( () =>
-		expect( screen.getByRole( 'button', { name: 'Copy link' } ) ).not.toHaveAttribute(
+		expect( screen.getByRole( 'button', { name: 'Update' } ) ).not.toHaveAttribute(
 			'aria-disabled',
 			'true'
 		)
 	);
-	expect( screen.getByRole( 'button', { name: 'Open preview: Older preview' } ) ).toBeVisible();
+	expect( screen.getByRole( 'group', { name: 'Preview: Older preview' } ) ).toBeVisible();
 	await copyPreviewLink( actions );
 	expect( connector.copyText ).toHaveBeenCalledWith( older.shareUrl );
-	await choosePreviewAccess( actions, 'Everyone' );
-	await actions.click( screen.getByRole( 'button', { name: 'Continue on WordPress.com' } ) );
+	await actions.click( screen.getByRole( 'button', { name: 'Launch on WordPress.com' } ) );
 	await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalled() );
-	expect( connector.openExternalUrl ).toHaveBeenCalledWith(
-		'https://wordpress.com/setup/launch-site?siteSlug=older.example.com&hide_free_plan=1&checkout_source=studio-preview-site'
-	);
+	expect( connector.openExternalUrl ).toHaveBeenCalledWith( older.launchUrl );
 	await waitFor(
-		() =>
-			expect( screen.getByRole( 'button', { name: 'More options' } ) ).not.toHaveAttribute(
-				'aria-disabled',
-				'true'
-			),
+		() => expect( screen.getByRole( 'link', { name: /^Open preview:/ } ) ).toBeEnabled(),
 		{ timeout: 3000 }
 	);
-	await actions.click( screen.getByRole( 'button', { name: 'Open preview: Older preview' } ) );
+	await actions.click( await screen.findByRole( 'link', { name: /^Open preview:/ } ) );
 	expect( connector.openExternalUrl ).toHaveBeenLastCalledWith( older.shareUrl );
 	await selectDestination( actions, 'Newer preview' );
-	expect(
-		screen.queryByRole( 'button', { name: 'More options for newer.example.com' } )
-	).not.toBeInTheDocument();
+	expect( screen.getByRole( 'group', { name: 'Preview: Newer preview' } ) ).toBeVisible();
+	expect( screen.getByRole( 'button', { name: 'Preview actions' } ) ).toBeVisible();
 	await copyPreviewLink( actions );
 	await waitFor( () =>
 		expect( connector.copyText ).toHaveBeenLastCalledWith( 'https://newer.example.com' )
@@ -714,6 +748,12 @@ it( 'targets the selected preview for its link, expiry, changes, launch, and del
 it( 'confirms before pulling the preview for the row and supports retry after failure', async () => {
 	let finish!: () => void;
 	const connector = setup( {
+		listAccountSites: async () => [ pullablePreview( 123 ), pullablePreview( 456 ) ],
+		getPreviewStatus: async () => ( {
+			localSiteId: null,
+			localChanged: false,
+			previewChanged: false,
+		} ),
 		pullSite: async () => {
 			throw new Error( 'Preview pull failed' );
 		},
@@ -724,22 +764,27 @@ it( 'confirms before pulling the preview for the row and supports retry after fa
 		{ ...base, atomicSiteId: 456, url: 'newer.example.com', date: Date.now() },
 	] );
 	const actions = userEvent.setup();
-	const trigger = await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } );
+	const trigger = await screen.findByRole( 'button', { name: /^Publish…$/ } );
 	await actions.click( trigger );
 	await selectDestination( actions, 'Preview 1' );
-	await actions.click( await previewAction( actions, 'Pull from preview' ) );
-	const dialog = await screen.findByRole( 'alertdialog', { name: 'Pull preview?' } );
+	await openPreviewMenu( actions, 'Preview 1' );
+	await actions.click( screen.getByRole( 'menuitem', { name: 'Pull from preview…' } ) );
+	const dialog = await screen.findByRole( 'alertdialog', {
+		name: 'Replace My site?',
+	} );
 	expect( dialog ).toHaveTextContent(
-		"This replaces your local WordPress with the preview. Any changes you haven't pushed will be lost."
+		'The files and database from Preview 1 will overwrite your local site. Any local changes will be lost.'
 	);
 	expect( connector.pullSite ).not.toHaveBeenCalled();
 	await actions.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
 	await waitFor( () => expect( screen.queryByRole( 'alertdialog' ) ).not.toBeInTheDocument() );
-	expect( trigger ).toHaveFocus();
-	await actions.click( trigger );
-	await actions.click( await previewAction( actions, 'Pull from preview' ) );
-	await screen.findByRole( 'alertdialog', { name: 'Pull preview?' } );
-	await actions.click( screen.getByRole( 'button', { name: 'Pull preview' } ) );
+	await waitFor( () =>
+		expect( screen.getByRole( 'button', { name: 'Preview actions' } ) ).toHaveFocus()
+	);
+	await openPreviewMenu( actions, 'Preview 1' );
+	await actions.click( screen.getByRole( 'menuitem', { name: 'Pull from preview…' } ) );
+	await screen.findByRole( 'alertdialog', { name: 'Replace My site?' } );
+	await actions.click( screen.getByRole( 'button', { name: 'Replace local site' } ) );
 	await waitFor( () =>
 		expect( connector.pullSite ).toHaveBeenCalledExactlyOnceWith(
 			'wpcom',
@@ -749,10 +794,10 @@ it( 'confirms before pulling the preview for the row and supports retry after fa
 		)
 	);
 	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent(
-		'Could not pull this preview. Please try again.'
+		'Could not update your local site from this preview. Please try again.'
 	);
 	expect( screen.queryByText( 'Preview pull failed' ) ).not.toBeInTheDocument();
-	const pull = screen.getByRole( 'button', { name: 'Pull preview' } );
+	const pull = screen.getByRole( 'button', { name: 'Replace local site' } );
 	await waitFor( () => expect( pull ).toBeEnabled(), { timeout: 3000 } );
 	connector.pullSite.mockImplementation(
 		() =>
@@ -767,7 +812,9 @@ it( 'confirms before pulling the preview for the row and supports retry after fa
 	expect( connector.pullSite ).toHaveBeenCalledTimes( 2 );
 	await act( async () => finish() );
 	await waitFor( () => expect( screen.queryByRole( 'alertdialog' ) ).not.toBeInTheDocument() );
-	expect( trigger ).toHaveFocus();
+	await waitFor( () =>
+		expect( screen.getByRole( 'button', { name: 'Preview actions' } ) ).toHaveFocus()
+	);
 	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
 } );
 
@@ -776,6 +823,7 @@ it.each( [ false, true ] )(
 	async ( localChanged ) => {
 		let previewChanged = true;
 		const connector = setup( {
+			listAccountSites: async () => [ pullablePreview( 12 ) ],
 			getPreviewStatus: async () => ( { localSiteId: 'local', localChanged, previewChanged } ),
 			publishPreviewSite: async () => {
 				previewChanged = false;
@@ -788,34 +836,45 @@ it.each( [ false, true ] )(
 				localSiteId: connector.state.sites[ 0 ].id,
 				userId: TEST_USER.id,
 				url: 'edited.example.com',
+				name: 'Client review',
 				date: Date.now(),
 			},
 		] );
 		const actions = userEvent.setup();
 		await actions.click(
 			await screen.findByRole( 'button', {
-				name: /^(Share|Publish)…$/,
+				name: /^Publish…$/,
 			} )
 		);
-		expect(
-			await screen.findByText( localChanged ? 'Local and preview changes' : 'Preview has changes' )
-		).toBeVisible();
-		await actions.click( screen.getByRole( 'button', { name: 'Pull from preview' } ) );
-		await screen.findByRole( 'alertdialog', { name: 'Pull preview?' } );
+		const status = await screen.findByText(
+			localChanged ? 'Local and preview changes' : 'Preview has changes'
+		);
+		expect( status ).toBeVisible();
+		expect( status ).toAppearAfter( await screen.findByRole( 'button', { name: 'Update…' } ) );
+		if ( localChanged ) {
+			expect(
+				screen.getByText( 'Pull replaces your local copy. Update replaces the preview.' )
+			).toAppearAfter( status );
+		}
+		const pull = await screen.findByRole( 'button', { name: 'Pull from preview…' } );
+		expect( pull ).toHaveAttribute( 'data-variant', 'outline' );
+		await actions.click( pull );
+		await screen.findByRole( 'alertdialog', { name: 'Replace My site?' } );
 		expect( connector.pullSite ).not.toHaveBeenCalled();
 		await actions.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
-		await actions.click( screen.getByRole( 'button', { name: /^(Share|Publish)…$/ } ) );
-		if ( ! localChanged ) {
-			expect( await screen.findByRole( 'button', { name: 'Copy link' } ) ).toBeVisible();
-			return;
-		}
-		await actions.click( screen.getByRole( 'button', { name: 'Update preview' } ) );
-		await screen.findByText( 'Replace preview changes?' );
+		expect( await screen.findByRole( 'dialog', { name: 'Preview details' } ) ).toBeVisible();
+		const update = screen.getByRole( 'button', { name: 'Update…' } );
+		expect( update ).toHaveAttribute( 'data-variant', 'accent' );
+		expect( connector.getPreviewStatus ).toHaveBeenCalledWith( 'edited.example.com' );
+		await actions.click( update );
+		await screen.findByText( 'Replace edited.example.com?' );
 		expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
 		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 		await actions.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
 		expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
-		await actions.click( screen.getByRole( 'button', { name: 'Update preview' } ) );
+		const restoredUpdate = await screen.findByRole( 'button', { name: 'Update…' } );
+		await waitFor( () => expect( restoredUpdate ).toHaveFocus() );
+		await actions.click( restoredUpdate );
 		await actions.click( await screen.findByRole( 'button', { name: 'Replace preview' } ) );
 		await waitFor( () =>
 			expect( connector.publishPreviewSite ).toHaveBeenCalledExactlyOnceWith(
@@ -824,11 +883,12 @@ it.each( [ false, true ] )(
 				undefined
 			)
 		);
+		expect( connector.pushSite ).not.toHaveBeenCalled();
 		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 	}
 );
 
-it( 'defaults to the connected website and keeps preview updates separate from live publishing', async () => {
+it( 'chooses the connected website and keeps preview updates separate from live publishing', async () => {
 	const connector = setup( {
 		getPreviewStatus: async () => ( {
 			localSiteId: 'local',
@@ -862,15 +922,19 @@ it( 'defaults to the connected website and keeps preview updates separate from l
 		},
 	] );
 	const actions = userEvent.setup();
-	await actions.click( await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } ) );
-	expect( screen.getByRole( 'button', { name: 'published.example.com' } ) ).toBeVisible();
-	expect( screen.queryByRole( 'button', { name: 'Copy preview link' } ) ).not.toBeInTheDocument();
-	expect( await screen.findByRole( 'button', { name: 'Update preview' } ) ).toBeVisible();
-	expect( screen.getByRole( 'button', { name: 'Who can view' } ) ).toBeVisible();
-	await waitFor( () =>
-		expect( screen.getByRole( 'button', { name: 'Publish changes' } ) ).toBeEnabled()
-	);
-	await actions.click( screen.getByRole( 'button', { name: 'Publish changes' } ) );
+	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
+	expect( await screen.findByRole( 'button', { name: remote.name } ) ).toBeVisible();
+	expect( screen.getByRole( 'button', { name: 'Preview 1' } ) ).toBeVisible();
+	expect( screen.queryByRole( 'combobox', { name: 'Who can view' } ) ).not.toBeInTheDocument();
+	await actions.click( screen.getByRole( 'button', { name: remote.name } ) );
+	expect( screen.getByRole( 'link', { name: 'Open published.example.com' } ) ).toBeVisible();
+	expect( screen.getByRole( 'combobox', { name: 'Who can view' } ) ).toBeVisible();
+	await waitFor( () => expect( screen.getByRole( 'button', { name: 'Update…' } ) ).toBeEnabled() );
+	await actions.click( screen.getByRole( 'button', { name: 'Update…' } ) );
+	const confirmation = await screen.findByRole( 'alertdialog', {
+		name: 'Publish to published.example.com?',
+	} );
+	await actions.click( within( confirmation ).getByRole( 'button', { name: 'Publish changes' } ) );
 	await waitFor( () =>
 		expect( connector.pushSite ).toHaveBeenCalledExactlyOnceWith( 'wpcom', siteId, remote.id, {
 			optionsToSync: [ 'all' ],
@@ -879,6 +943,46 @@ it( 'defaults to the connected website and keeps preview updates separate from l
 	expect( screen.queryByRole( 'dialog', { name: 'Share and publish' } ) ).not.toBeInTheDocument();
 	expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
+} );
+
+it( 'asks a signed-out user to log in to the connected site, then shows it', async () => {
+	const connector = setup( {}, false );
+	const siteId = connector.state.sites[ 0 ].id;
+	const remote = {
+		id: 888,
+		localSiteId: siteId,
+		name: 'Published website',
+		url: 'https://published.example.com',
+		isStaging: false,
+		isPressable: false,
+		syncSupport: 'syncable' as const,
+		lastPullTimestamp: null,
+		lastPushTimestamp: new Date().toISOString(),
+	};
+	connector.hasSignedOutConnections.mockImplementation( async () => ! connector.state.user );
+	connector.getRemoteSites.mockImplementation( async () =>
+		connector.state.user ? [ remote ] : []
+	);
+	connector.listAccountSites.mockResolvedValue( [ remote ] );
+	const actions = userEvent.setup();
+	await actions.click( await screen.findByRole( 'button', { name: 'Publish…' } ) );
+	expect(
+		await screen.findByText(
+			'This site is connected to WordPress.com. Log in to pull or publish it.'
+		)
+	).toBeVisible();
+	expect(
+		screen.queryByRole( 'button', { name: 'Launch on WordPress.com' } )
+	).not.toBeInTheDocument();
+
+	// As on the desktop, the account changes when WordPress.com redirects back, after `authenticate`.
+	connector.authenticate.mockResolvedValue( undefined );
+	await actions.click( screen.getByRole( 'button', { name: 'Log in to WordPress.com' } ) );
+	await waitFor( () => expect( connector.authenticate ).toHaveBeenCalled() );
+	connector.state.user = TEST_USER;
+	act( () => connector.emit( 'onAuthStateChanged' ) );
+	expect( await screen.findByRole( 'link', { name: 'Open published.example.com' } ) ).toBeVisible();
+	expect( await screen.findByRole( 'button', { name: 'Pull from live site…' } ) ).toBeVisible();
 } );
 
 it( 'keeps a connection created by pulling a preview out of the live destinations', async () => {
@@ -907,13 +1011,11 @@ it( 'keeps a connection created by pulling a preview out of the live destination
 		},
 	] );
 	const actions = userEvent.setup();
-	await actions.click( await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } ) );
-	expect(
-		await screen.findByText( 'Anyone with the link can view this preview until it expires.' )
-	).toBeVisible();
+	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
+	expect( await screen.findByRole( 'group', { name: /^Preview: / } ) ).toBeVisible();
 	expect( screen.queryByRole( 'button', { name: 'Choose destination' } ) ).not.toBeInTheDocument();
-	expect( screen.queryByRole( 'button', { name: 'Publish changes' } ) ).not.toBeInTheDocument();
-	expect( screen.getByRole( 'button', { name: 'More options' } ) ).toBeVisible();
+	expect( screen.getByRole( 'button', { name: 'Update…' } ) ).toBeVisible();
+	expect( screen.getByRole( 'link', { name: /^Open preview:/ } ) ).toBeVisible();
 } );
 
 it.each( [ false, true ] )(
@@ -959,23 +1061,24 @@ it.each( [ false, true ] )(
 			connector.getRemoteSites.mockResolvedValue( hasLiveSite ? [ live ] : [] );
 		} );
 		const actions = userEvent.setup();
-		await actions.click( await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } ) );
-		await actions.click( await previewAction( actions, 'Delete preview' ) );
-		await actions.click( await screen.findByRole( 'button', { name: 'Delete preview' } ) );
+		await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
+		await openPreviewMenu( actions, 'Preview 1' );
+		await actions.click( screen.getByRole( 'menuitem', { name: 'Delete preview…' } ) );
+		await actions.click( await screen.findByRole( 'button', { name: 'Delete' } ) );
 		await waitFor( () => expect( screen.queryByRole( 'alertdialog' ) ).not.toBeInTheDocument() );
-		expect( screen.queryByRole( 'dialog', { name: /^(Share|Publish)$/ } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'dialog', { name: publishPanelName } ) ).not.toBeInTheDocument();
 		expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
-		const trigger = screen.getByRole( 'button', { name: /^(Share|Publish)…$/ } );
+		const trigger = screen.getByRole( 'button', { name: /^Publish…$/ } );
 		expect( trigger ).toHaveFocus();
-		expect( screen.queryByText( /Expires Nov/, { selector: 'span' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'Expires on', { selector: 'span' } ) ).not.toBeInTheDocument();
 		await actions.click( trigger );
 		if ( hasLiveSite ) {
 			expect( screen.queryByRole( 'button', { name: 'Add a domain' } ) ).not.toBeInTheDocument();
-			expect( await screen.findByRole( 'button', { name: 'Publish changes' } ) ).toBeEnabled();
+			expect( await screen.findByRole( 'button', { name: 'Update…' } ) ).toBeEnabled();
 			expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
 		} else {
 			expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
-			await actions.click( await screen.findByRole( 'button', { name: 'Create preview link' } ) );
+			await actions.click( await screen.findByRole( 'button', { name: 'Create preview' } ) );
 			await waitFor( () =>
 				expect( connector.publishPreviewSite ).toHaveBeenCalledExactlyOnceWith(
 					localSiteId,
@@ -989,6 +1092,7 @@ it.each( [ false, true ] )(
 
 it( 'keeps local changes usable and confirms replacement when remote changes are unknown', async () => {
 	const connector = setup( {
+		listAccountSites: async () => [ pullablePreview( 123 ) ],
 		getPreviewStatus: async () => ( {
 			localSiteId: 'local',
 			localChanged: true,
@@ -1005,11 +1109,15 @@ it( 'keeps local changes usable and confirms replacement when remote changes are
 		},
 	] );
 	const actions = userEvent.setup();
-	await actions.click( await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } ) );
-	expect( screen.queryByText( 'Changes could not be checked.' ) ).not.toBeInTheDocument();
-	await actions.click( screen.getByRole( 'button', { name: 'Update preview' } ) );
-	expect( await screen.findByText( 'Replace preview contents?' ) ).toBeVisible();
-	expect( screen.getByText( /Changes on unknown.example.com could not be checked/ ) ).toBeVisible();
+	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
+	expect( await screen.findByRole( 'button', { name: 'Pull from preview…' } ) ).toBeVisible();
+	expect( screen.queryByText( /couldn’t compare the local site/i ) ).not.toBeInTheDocument();
+	expect( getVisibleToasts().filter( ( item ) => item.intent === 'error' ) ).toHaveLength( 0 );
+	await actions.click( screen.getByRole( 'button', { name: 'Update…' } ) );
+	expect( await screen.findByText( 'Replace unknown.example.com?' ) ).toBeVisible();
+	expect( screen.getByRole( 'alertdialog' ) ).toHaveAccessibleDescription(
+		'WordPress Studio couldn’t check for changes on this preview. Replacing it will overwrite its files and database with your local copy.'
+	);
 	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
 	await actions.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
 	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
@@ -1021,28 +1129,29 @@ it.each( [
 	[ 'push', undefined, 'Publishing…' ],
 	[ 'pull', undefined, 'Pulling…' ],
 ] as const )(
-	'reflects %s progress and restores the resting Publish label',
-	async ( direction, hostname, label ) => {
+	'keeps the Publish label while reporting %s progress',
+	async ( direction, hostname, description ) => {
 		const connector = setup();
-		const button = await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } );
-		expect( button.querySelector( 'svg' ) ).toBeInTheDocument();
+		const button = await screen.findByRole( 'button', { name: /^Publish…$/ } );
+		expect( button.querySelector( 'svg' ) ).not.toBeInTheDocument();
 		await act( () =>
 			applySyncActivity( connector.state.sites[ 0 ].id, { kind: 'pending', direction, hostname } )
 		);
-		expect( button ).toHaveAccessibleName( 'Share…' );
-		expect( button ).toHaveTextContent( 'Share' );
-		expect( button ).toHaveAccessibleDescription( label );
+		expect( button ).toHaveAccessibleName( 'Publish…' );
+		expect( button ).toHaveTextContent( /^Publish$/ );
+		expect( button ).toHaveAccessibleDescription( description );
 		expect( button.querySelector( '[data-slot="spinner"]' ) ).toBeInTheDocument();
 		await act( () =>
 			applySyncActivity( connector.state.sites[ 0 ].id, { kind: 'success', direction } )
 		);
-		expect( button ).toHaveAccessibleName( 'Share…' );
+		expect( button ).toHaveAccessibleName( 'Publish…' );
+		expect( button ).toHaveTextContent( /^Publish$/ );
 		expect( button.querySelector( '[data-slot="spinner"]' ) ).not.toBeInTheDocument();
-		expect( button.querySelector( 'svg' ) ).toBeInTheDocument();
+		expect( button.querySelector( 'svg' ) ).not.toBeInTheDocument();
 	}
 );
 
-it( 'chooses preview access locally, continues to checkout, and resets on close', async () => {
+it( 'keeps preview access factual before and after an explicit launch handoff', async () => {
 	const connector = setup( {
 		getPreviewStatus: async () => ( {
 			localSiteId: null,
@@ -1057,90 +1166,45 @@ it( 'chooses preview access locally, continues to checkout, and resets on close'
 			userId: TEST_USER.id,
 			date: Date.now(),
 			url: 'domain.example.com',
+			launchUrl: 'https://wordpress.com/setup/launch-site?siteId=123',
 		},
 	] );
 	const actions = userEvent.setup();
-	await actions.click( await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } ) );
-	const access = await screen.findByRole( 'button', { name: 'Who can view' } );
-	expect( access ).toHaveAccessibleDescription( 'Anyone with the link' );
-	expect( screen.queryByRole( 'button', { name: 'Make it public' } ) ).not.toBeInTheDocument();
-	await actions.click( access );
-	expect(
-		await screen.findByRole( 'menuitemradio', { name: 'Anyone with the link' } )
-	).toBeChecked();
-	expect( screen.getByText( 'Share a temporary preview link' ) ).toBeVisible();
-	await actions.click( screen.getByRole( 'menuitemradio', { name: 'Everyone' } ) );
-	expect( access ).toHaveAccessibleDescription( 'Everyone' );
-	expect( screen.queryByRole( 'button', { name: 'Copy link' } ) ).not.toBeInTheDocument();
+	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
+	expect( await screen.findByRole( 'button', { name: 'Expires' } ) ).toBeVisible();
+	expect( screen.getByRole( 'combobox', { name: 'Who can view' } ) ).toHaveAccessibleDescription(
+		'Anyone with the link'
+	);
+	await choosePreviewAccess( actions, 'Everyone' );
 	expect( connector.openExternalUrl ).not.toHaveBeenCalled();
-	expect( connector.setSiteVisibility ).not.toHaveBeenCalled();
 	await choosePreviewAccess( actions, 'Anyone with the link' );
-	let finishHandoff!: () => void;
+	let finish!: () => void;
 	connector.openExternalUrl.mockImplementationOnce(
-		() => new Promise< void >( ( resolve ) => ( finishHandoff = resolve ) )
+		() =>
+			new Promise< void >( ( resolve ) => {
+				finish = resolve;
+			} )
 	);
-	expect( await screen.findByRole( 'button', { name: 'Copy link' } ) ).toBeVisible();
-	await choosePreviewAccess( actions, 'Everyone' );
-	const continueButton = screen.getByRole( 'button', { name: 'Continue on WordPress.com' } );
-	expect( continueButton ).toHaveAttribute( 'data-variant', 'accent' );
-	await actions.click( continueButton );
-	await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 1 ) );
-	const opening = screen.getByRole( 'button', { name: 'Continue on WordPress.com' } );
-	expect( opening ).toHaveAccessibleDescription( 'Opening WordPress.com' );
-	expect( opening ).toHaveAttribute( 'aria-busy', 'true' );
-	expect( screen.getByRole( 'button', { name: 'Open preview: Preview 1' } ) ).toBeDisabled();
-	const url = new URL( connector.openExternalUrl.mock.calls[ 0 ][ 0 ] );
-	expect( url.origin + url.pathname ).toBe( 'https://wordpress.com/setup/launch-site' );
-	expect( url.searchParams.get( 'siteSlug' ) ).toBe( 'domain.example.com' );
-	expect( url.searchParams.get( 'hide_free_plan' ) ).toBe( '1' );
-	expect( url.searchParams.get( 'checkout_source' ) ).toBe( 'studio-preview-site' );
+	const launch = screen.getByRole( 'button', { name: 'Launch on WordPress.com' } );
+	await actions.click( launch );
+	expect( launch ).toHaveAttribute( 'aria-busy', 'true' );
+	await waitFor( () =>
+		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
+			'https://wordpress.com/setup/launch-site?siteId=123'
+		)
+	);
+	expect( connector.watchForPublishedSite ).not.toHaveBeenCalled();
 	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
-	expect(
-		screen.queryByRole( 'dialog', { name: 'Your website address' } )
-	).not.toBeInTheDocument();
-	expect( screen.getByRole( 'button', { name: 'More options' } ) ).toBeVisible();
-
-	await act( async () => finishHandoff() );
-	expect(
-		screen.getByText( 'Anyone with the link can view this preview until it expires.' )
-	).toBeVisible();
-	expect( access ).toHaveAccessibleDescription( 'Everyone' );
-	const ready = screen.getByRole( 'button', { name: 'Continue on WordPress.com' } );
-	expect( ready ).toHaveAttribute( 'data-variant', 'accent' );
-	expect( ready ).toBeEnabled();
-	expect( screen.queryByText( 'Finish setting up on WordPress.com.' ) ).not.toBeInTheDocument();
-	await actions.click( ready );
-	expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 2 );
-	expect( connector.openExternalUrl ).toHaveBeenLastCalledWith( url.toString() );
-
-	const closeAndReopen = async () => {
-		await actions.keyboard( '{Escape}' );
-		await waitFor( () =>
-			expect( screen.queryByRole( 'dialog', { name: 'Share' } ) ).not.toBeInTheDocument()
-		);
-		await actions.click( screen.getByRole( 'button', { name: 'Share…' } ) );
-		expect( screen.getByRole( 'button', { name: 'Copy link' } ) ).toBeEnabled();
-		expect(
-			screen.queryByRole( 'button', { name: 'Reopen WordPress.com' } )
-		).not.toBeInTheDocument();
-	};
-	await closeAndReopen();
-
-	connector.openExternalUrl.mockImplementationOnce(
-		() => new Promise< void >( ( resolve ) => ( finishHandoff = resolve ) )
+	expect( connector.setSiteVisibility ).not.toHaveBeenCalled();
+	await act( async () => finish() );
+	expect( screen.getByRole( 'combobox', { name: 'Who can view' } ) ).toHaveAccessibleDescription(
+		'Anyone with the link'
 	);
-	await choosePreviewAccess( actions, 'Everyone' );
-	await actions.click( screen.getByRole( 'button', { name: 'Continue on WordPress.com' } ) );
-	await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 3 ) );
-	await closeAndReopen();
-	await act( async () => finishHandoff() );
-	expect(
-		screen.queryByRole( 'button', { name: 'Reopen WordPress.com' } )
-	).not.toBeInTheDocument();
+	expect( screen.getByRole( 'button', { name: 'Update' } ) ).toBeVisible();
 } );
 
 it.each( [ false, true ] )(
-	'selects the new site for its first publish after checkout (panel closed: %s)',
+	'publishes to the new site once checkout connects it (panel closed: %s)',
 	async ( closed ) => {
 		const previewId = 123;
 		const remote = {
@@ -1182,12 +1246,13 @@ it.each( [ false, true ] )(
 			] );
 		} );
 		const actions = userEvent.setup();
-		await actions.click( await screen.findByRole( 'button', { name: 'Share…' } ) );
+		await actions.click( await screen.findByRole( 'button', { name: 'Publish…' } ) );
+		await actions.click( await screen.findByRole( 'button', { name: 'Publish somewhere else' } ) );
 		await choosePreviewAccess( actions, 'Everyone' );
 		await actions.click( screen.getByRole( 'button', { name: 'Continue on WordPress.com' } ) );
 		await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 1 ) );
 		expect( connector.connectRemoteSite ).not.toHaveBeenCalled();
-		if ( closed ) await actions.keyboard( '{Escape}' );
+		if ( closed ) await actions.keyboard( '{Escape}{Escape}' );
 
 		connector.listAccountSites.mockResolvedValue( [ otherSite, remote ] );
 		act( () =>
@@ -1197,34 +1262,6 @@ it.each( [ false, true ] )(
 				autoOpenPush: true,
 			} )
 		);
-		await waitFor( () => {
-			expect( getVisibleToasts() ).toContainEqual(
-				expect.objectContaining( {
-					title: 'Your site is ready to publish',
-					description: remote.name,
-				} )
-			);
-		} );
-		expect( connector.connectRemoteSite ).toHaveBeenCalledExactlyOnceWith(
-			'wpcom',
-			studioSiteId,
-			expect.objectContaining( { id: remote.id, launchAfterPush: true } )
-		);
-		if ( closed ) {
-			expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
-			await actions.click( await screen.findByRole( 'button', { name: 'Publish…' } ) );
-		}
-		expect( await screen.findByText( 'Not published yet' ) ).toBeVisible();
-		expect( screen.getByRole( 'button', { name: 'new-site.blog' } ) ).toBeVisible();
-		expect( screen.getByRole( 'button', { name: 'Publish' } ) ).toBeVisible();
-		expect(
-			screen.queryByRole( 'button', { name: 'Reopen WordPress.com' } )
-		).not.toBeInTheDocument();
-		expect( screen.queryByRole( 'button', { name: 'What to publish' } ) ).not.toBeInTheDocument();
-		expect( connector.pushSite ).not.toHaveBeenCalled();
-		expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
-		expect( connector.deleteSnapshot ).not.toHaveBeenCalled();
-		await actions.click( screen.getByRole( 'button', { name: 'Publish' } ) );
 		await waitFor( () =>
 			expect( connector.pushSite ).toHaveBeenCalledExactlyOnceWith(
 				'wpcom',
@@ -1233,23 +1270,61 @@ it.each( [ false, true ] )(
 				{ optionsToSync: [ 'all' ] }
 			)
 		);
+		expect( connector.connectRemoteSite ).toHaveBeenCalledExactlyOnceWith(
+			'wpcom',
+			studioSiteId,
+			expect.objectContaining( { id: remote.id, launchAfterPush: true } )
+		);
+		expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 1 );
+		expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
+		expect( connector.deleteSnapshot ).not.toHaveBeenCalled();
+		if ( closed ) expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
 	}
 );
+
+it( 'opens WordPress.com checkout from launch without creating a preview', async () => {
+	const connector = setup();
+	const actions = userEvent.setup();
+	await actions.click( await screen.findByRole( 'button', { name: 'Publish…' } ) );
+	const panel = await screen.findByRole( 'dialog', { name: publishPanelName } );
+	const footer = within( panel ).getByRole( 'group', { name: 'Preview actions' } );
+	const launch = within( footer ).getByRole( 'button', { name: 'Launch on WordPress.com' } );
+	expect( launch ).toHaveAttribute( 'data-variant', 'outline' );
+	expect(
+		within( footer )
+			.getAllByRole( 'button' )
+			.map( ( button ) => button.textContent )
+	).toEqual( [ 'Launch on WordPress.com', 'Create preview' ] );
+	expect( within( footer ).getByRole( 'button', { name: 'Create preview' } ) ).toHaveAttribute(
+		'data-variant',
+		'accent'
+	);
+	await actions.click( launch );
+	expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
+		buildPublishCheckoutUrl( connector.state.sites[ 0 ] )
+	);
+	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
+} );
 
 it( 'opens checkout at the preview limit without creating a preview', async () => {
 	const connector = setup( {
 		getSnapshotUsage: async () => ( { siteCount: 5, siteLimit: 5, siteCreationBlocked: false } ),
 	} );
 	const actions = userEvent.setup();
-	await actions.click( await screen.findByRole( 'button', { name: 'Share…' } ) );
-	expect( screen.getByRole( 'button', { name: 'Who can view' } ) ).toHaveAccessibleDescription(
+	await actions.click( await screen.findByRole( 'button', { name: 'Publish…' } ) );
+	expect( screen.getByRole( 'combobox', { name: 'Who can view' } ) ).toHaveAccessibleDescription(
 		'Anyone with the link'
 	);
-	expect( screen.getByRole( 'button', { name: 'Create preview link' } ) ).toBeVisible();
+	expect( screen.getByRole( 'button', { name: 'Create preview' } ) ).toBeVisible();
 	await choosePreviewAccess( actions, 'Everyone' );
 	expect( connector.openExternalUrl ).not.toHaveBeenCalled();
-	expect( screen.queryByRole( 'button', { name: 'Create preview link' } ) ).not.toBeInTheDocument();
-	await actions.click( screen.getByRole( 'button', { name: 'Continue on WordPress.com' } ) );
+	expect( screen.queryByRole( 'button', { name: 'Create preview' } ) ).not.toBeInTheDocument();
+	expect(
+		screen.queryByRole( 'button', { name: 'Launch on WordPress.com' } )
+	).not.toBeInTheDocument();
+	const checkout = screen.getByRole( 'button', { name: 'Continue on WordPress.com' } );
+	expect( checkout ).toHaveAttribute( 'data-variant', 'accent' );
+	await actions.click( checkout );
 	await waitFor( () =>
 		expect( screen.getByRole( 'button', { name: 'Continue on WordPress.com' } ) ).toBeEnabled()
 	);
@@ -1267,7 +1342,7 @@ it( 'can retry opening WordPress.com after the browser handoff fails', async () 
 	const connector = setup();
 	connector.openExternalUrl.mockRejectedValueOnce( new Error( 'Could not open the browser.' ) );
 	const actions = userEvent.setup();
-	await actions.click( await screen.findByRole( 'button', { name: 'Share…' } ) );
+	await actions.click( await screen.findByRole( 'button', { name: 'Publish…' } ) );
 	await choosePreviewAccess( actions, 'Everyone' );
 	const button = screen.getByRole( 'button', { name: 'Continue on WordPress.com' } );
 	await actions.click( button );
@@ -1279,7 +1354,7 @@ it( 'can retry opening WordPress.com after the browser handoff fails', async () 
 	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
 } );
 
-it( 'keeps checklist choices live and publishes the popover selection directly', async () => {
+it( 'keeps checklist choices live in the confirmation and publishes the selection', async () => {
 	const remote = {
 		id: 42,
 		localSiteId: 'local',
@@ -1307,27 +1382,28 @@ it( 'keeps checklist choices live and publishes the popover selection directly',
 		],
 	} );
 	const actions = userEvent.setup();
-	await actions.click( await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } ) );
-	await actions.click( await screen.findByRole( 'button', { name: 'What to publish' } ) );
+	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
+	expect( screen.queryByRole( 'button', { name: 'What to publish' } ) ).not.toBeInTheDocument();
+	await actions.click( await screen.findByRole( 'button', { name: 'Update…' } ) );
+	const confirmation = await screen.findByRole( 'alertdialog', {
+		name: 'Publish to example.com?',
+	} );
+	await actions.click( within( confirmation ).getByRole( 'button', { name: 'What to publish' } ) );
 	expect( await screen.findByRole( 'checkbox', { name: 'Themes' } ) ).toBeChecked();
 	expect( screen.getAllByRole( 'checkbox' ) ).toHaveLength( 5 );
-	expect( screen.getByRole( 'heading', { name: 'Publish' } ) ).toBeVisible();
-	const warning = /Publishing the database replaces anything/;
-	expect( screen.getByText( warning ) ).toBeVisible();
+	expect(
+		within( confirmation ).getByRole( 'heading', { name: 'Publish to example.com?' } )
+	).toBeVisible();
 	await actions.click( screen.getByRole( 'checkbox', { name: /Database/ } ) );
-	expect( screen.queryByText( warning ) ).not.toBeInTheDocument();
 	expect( screen.getByRole( 'button', { name: 'What to publish' } ) ).toHaveAccessibleDescription(
 		'Files only'
 	);
 	const everything = screen.getByRole( 'checkbox', { name: 'Everything' } );
 	expect( everything ).toBePartiallyChecked();
-	expect( everything.querySelector( '.lucide-minus' ) ).toBeInTheDocument();
+	expect( everything.querySelector( '[data-icon="minus"]' ) ).toBeInTheDocument();
 	await actions.click( everything );
 	for ( const checkbox of screen.getAllByRole( 'checkbox' ) ) expect( checkbox ).toBeChecked();
-	expect( screen.getByText( warning ) ).toBeVisible();
-	expect( everything ).not.toHaveAttribute( 'aria-disabled', 'true' );
-	await actions.click( everything );
-	for ( const checkbox of screen.getAllByRole( 'checkbox' ) ) expect( checkbox ).toBeChecked();
+	expect( everything ).toHaveAttribute( 'aria-disabled', 'true' );
 	await actions.click( screen.getByRole( 'checkbox', { name: 'Uploads' } ) );
 	expect( screen.getByRole( 'button', { name: 'What to publish' } ) ).toHaveAccessibleDescription(
 		'All but uploads'
@@ -1342,7 +1418,7 @@ it( 'keeps checklist choices live and publishes the popover selection directly',
 	await actions.click( screen.getByRole( 'checkbox', { name: 'Plugins' } ) );
 	expect( themes ).not.toHaveAttribute( 'aria-disabled', 'true' );
 	await actions.click( screen.getByRole( 'checkbox', { name: 'Plugins' } ) );
-	await actions.click( screen.getByRole( 'heading', { name: 'Publish' } ) );
+	await actions.keyboard( '{Escape}' );
 	expect( screen.queryByRole( 'checkbox' ) ).not.toBeInTheDocument();
 	expect( screen.getByRole( 'button', { name: 'What to publish' } ) ).toHaveAccessibleDescription(
 		'Themes'
@@ -1354,9 +1430,11 @@ it( 'keeps checklist choices live and publishes the popover selection directly',
 	);
 	await actions.keyboard( '{Escape}' );
 	expect( screen.queryByRole( 'checkbox' ) ).not.toBeInTheDocument();
-	expect( screen.getByRole( 'heading', { name: 'Publish' } ) ).toBeVisible();
+	expect(
+		within( confirmation ).getByRole( 'heading', { name: 'Publish to example.com?' } )
+	).toBeVisible();
 	expect( screen.getByRole( 'button', { name: 'What to publish' } ) ).toHaveFocus();
-	const publish = screen.getByRole( 'button', { name: 'Publish changes' } );
+	const publish = within( confirmation ).getByRole( 'button', { name: 'Publish changes' } );
 	await waitFor( () => expect( publish ).toBeEnabled() );
 	await actions.click( publish );
 	await waitFor( () =>
@@ -1367,8 +1445,15 @@ it( 'keeps checklist choices live and publishes the popover selection directly',
 	);
 } );
 
-it( 'opens the preview from its URL row and copies from the main button', async () => {
-	const connector = setup();
+it( 'opens and copies a preview from its preview row', async () => {
+	let finishCopy!: () => void;
+	const connector = setup( {
+		listAccountSites: async () => [ pullablePreview( 123 ) ],
+		copyText: () =>
+			new Promise< void >( ( resolve ) => {
+				finishCopy = resolve;
+			} ),
+	} );
 	connector.getSnapshots.mockResolvedValue( [
 		{
 			atomicSiteId: 123,
@@ -1385,111 +1470,80 @@ it( 'opens the preview from its URL row and copies from the main button', async 
 		previewChanged: false,
 	} );
 	const actions = userEvent.setup();
-	await actions.click( await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } ) );
-	const panel = await screen.findByRole( 'dialog', { name: /^(Share|Publish)$/ } );
-	expect( within( panel ).getByText( /Expires / ) ).toBeVisible();
-	expect( within( panel ).getByRole( 'button', { name: 'Learn more' } ) ).toBeVisible();
-	await copyPreviewLink( actions );
+	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
+	const panel = await screen.findByRole( 'dialog', { name: publishPanelName } );
+	expect(
+		within( panel ).queryByRole( 'heading', { name: /^(Details|Suggested)$/ } )
+	).not.toBeInTheDocument();
+	expect(
+		within( panel ).queryByText( 'Share your WordPress', { selector: 'h3' } )
+	).not.toBeInTheDocument();
+	expect( within( panel ).getByRole( 'button', { name: 'Expires' } ) ).toBeVisible();
+	expect( within( panel ).queryByText( /^Last updated/ ) ).not.toBeInTheDocument();
+	const row = screen.getByRole( 'group', { name: 'Preview: Preview 1' } );
+	await actions.click( screen.getByRole( 'button', { name: 'Preview actions' } ) );
+	const copyItem = await screen.findByRole( 'menuitem', { name: 'Copy link' } );
+	copyItem.focus();
+	await actions.keyboard( '{Enter}' );
+	expect( within( copyItem ).getByRole( 'status' ) ).toHaveTextContent( /^$/ );
+	await act( async () => finishCopy() );
+	expect( copyItem ).toHaveFocus();
+	expect( within( copyItem ).getByRole( 'status' ) ).toHaveTextContent( 'Copied' );
+	await actions.keyboard( '{Escape}' );
+	expect( getVisibleToasts().some( ( notice ) => notice.title === 'Link copied' ) ).toBe( false );
 	expect( connector.copyText ).toHaveBeenCalledWith( 'https://copy.example.com/?share=test' );
 	expect( connector.openExternalUrl ).not.toHaveBeenCalled();
-	const row = screen.getByRole( 'button', { name: 'Open preview: Preview 1' } );
-	expect( row.querySelectorAll( 'svg' ) ).toHaveLength( 2 );
-	await actions.click( within( row ).getByText( /Expires / ) );
-	expect( connector.openExternalUrl ).toHaveBeenLastCalledWith(
+	const openPreview = within( row ).getByRole( 'link', { name: /^Open preview:/ } );
+	fireEvent.contextMenu( openPreview );
+	expect( screen.queryByRole( 'menu', { name: 'Preview 1' } ) ).not.toBeInTheDocument();
+	const previewActions = screen.getByRole( 'button', { name: 'Preview actions' } );
+	previewActions.focus();
+	await actions.keyboard( '{Enter}' );
+	const menu = await screen.findByRole( 'menu', { name: 'Preview 1' } );
+	expect( within( menu ).queryByRole( 'menuitem', { name: 'Rename' } ) ).not.toBeInTheDocument();
+	expect( within( menu ).getByRole( 'menuitem', { name: 'Pull from preview…' } ) ).toBeVisible();
+	await actions.keyboard( '{Escape}' );
+	await waitFor( () => expect( previewActions ).toHaveFocus() );
+	openPreview.focus();
+	await actions.keyboard( '{Enter}' );
+	expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
 		'https://copy.example.com/?share=test'
 	);
-	await actions.click( within( row ).getByText( 'Preview 1' ) );
-	await actions.click( row );
-	row.focus();
-	await actions.keyboard( '{Enter}' );
-	expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 4 );
-	await actions.click( within( panel ).getByRole( 'button', { name: 'Learn more' } ) );
-	expect( connector.openExternalUrl ).toHaveBeenLastCalledWith(
-		'https://wordpress.studio/docs/preview-sites/'
-	);
-	expect( getVisibleToasts().some( ( item ) => item.id === 'clipboard-success' ) ).toBe( false );
 
 	expect( screen.queryByRole( 'button', { name: 'Copy preview link' } ) ).not.toBeInTheDocument();
 } );
 
-it( 'offers publishing help inline in the description before a preview exists', async () => {
+it( 'shows destination controls for an unpublished site', async () => {
 	const connector = setup();
 	const actions = userEvent.setup();
-	await actions.click( await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } ) );
-	const panel = await screen.findByRole( 'dialog', { name: /^(Share|Publish)$/ } );
-	expect(
-		within( panel ).queryByRole( 'button', { name: 'Copy preview link' } )
-	).not.toBeInTheDocument();
-	const help = within( panel ).getByRole( 'button', { name: 'Learn more' } );
-	expect( help.closest( 'p' ) ).toHaveTextContent(
-		'Choose where to share your WordPress and who can view it.'
-	);
-	expect( help ).toHaveAttribute( 'data-variant', 'inline-accent' );
-	await actions.click( help );
-	expect( connector.openExternalUrl ).toHaveBeenCalledWith( 'https://wordpress.studio/docs/sync/' );
+	await actions.click( await screen.findByRole( 'button', { name: 'Publish…' } ) );
+	const panel = await screen.findByRole( 'dialog', { name: publishPanelName } );
+	expect( within( panel ).getByText( 'Destination', { exact: true } ) ).toBeVisible();
+	expect( within( panel ).queryByRole( 'button', { name: 'Expires' } ) ).not.toBeInTheDocument();
 	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
 } );
 
-it( 'keeps the heading consistent without a status badge when sharing a preview', async () => {
+it( 'checks access while refreshing stored visibility', async () => {
 	const connector = setup();
+	connector.getSiteVisibility.mockImplementation( () => new Promise( () => {} ) );
+	connector.getRemoteSites.mockResolvedValue( [
+		{
+			...pullablePreview( 42 ),
+			localSiteId: connector.state.sites[ 0 ].id,
+			name: 'Remote site',
+			url: 'https://published.example.com',
+			launchStatus: 'launched',
+			visibility: 'private' as const,
+		},
+	] );
 	const actions = userEvent.setup();
-	await actions.click( await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } ) );
-	expect( screen.getByRole( 'heading', { name: /^(Share|Publish)$/ } ) ).toBeVisible();
-	expect( screen.queryByRole( 'status', { name: 'Publishing status' } ) ).not.toBeInTheDocument();
-	await waitFor( () =>
-		expect( screen.getByRole( 'button', { name: 'Create preview link' } ) ).toBeEnabled()
-	);
-	await actions.click( screen.getByRole( 'button', { name: 'Create preview link' } ) );
-	await waitFor( () => expect( connector.publishPreviewSite ).toHaveBeenCalledOnce() );
-	expect( screen.queryByRole( 'status', { name: 'Publishing status' } ) ).not.toBeInTheDocument();
-	expect( screen.queryByText( 'Not published' ) ).not.toBeInTheDocument();
-	await waitFor( () =>
-		expect( screen.getByRole( 'button', { name: 'More options' } ) ).toBeEnabled()
-	);
-
-	expect( screen.queryByRole( 'status', { name: 'Publishing status' } ) ).not.toBeInTheDocument();
-	expect( screen.queryByText( 'Published', { exact: true } ) ).not.toBeInTheDocument();
+	await actions.click( await screen.findByRole( 'button', { name: 'Publish…' } ) );
+	expect(
+		await screen.findByRole( 'combobox', { name: 'Who can view' } )
+	).toHaveAccessibleDescription( 'Checking access…' );
 } );
 
-it.each( [
-	{ isStaging: false, launchStatus: 'unlaunched', expected: 'Only you' },
-	{ isStaging: false, launchStatus: 'launched', expected: 'Everyone' },
-	{ isStaging: false, launchStatus: undefined, expected: 'Unknown' },
-	{ isStaging: true, launchStatus: 'launched', expected: 'Everyone' },
-	{ isStaging: false, launchStatus: 'launched', isComingSoon: true, expected: 'Only you' },
-	{ isStaging: false, launchStatus: 'launched', isPrivate: true, expected: 'Invited people' },
-] )(
-	'shows Unknown instead of stored visibility while refreshing: $expected',
-	async ( { isStaging, launchStatus, isComingSoon, isPrivate } ) => {
-		const connector = setup();
-		connector.getSiteVisibility.mockImplementation( () => new Promise( () => {} ) );
-		connector.getRemoteSites.mockResolvedValue( [
-			{
-				id: 42,
-				localSiteId: connector.state.sites[ 0 ].id,
-				name: 'Remote site',
-				url: 'https://published.example.com',
-				isStaging,
-				launchStatus,
-				isComingSoon,
-				isPrivate,
-				isPressable: false,
-				syncSupport: 'syncable',
-				lastPullTimestamp: null,
-				lastPushTimestamp: null,
-			},
-		] );
-		const actions = userEvent.setup();
-		await actions.click( await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } ) );
-		expect(
-			await screen.findByRole( 'button', { name: 'Who can view' } )
-		).toHaveAccessibleDescription( 'Unknown' );
-		expect( screen.queryByRole( 'status', { name: 'Publishing status' } ) ).not.toBeInTheDocument();
-		expect( screen.queryByText( 'Not published' ) ).not.toBeInTheDocument();
-	}
-);
-
-it( 'copies an up-to-date preview link from the main button', async () => {
+it( 'updates an up-to-date preview from the primary button and copies its link from the menu', async () => {
 	const connector = setup( {
 		getPreviewStatus: async () => ( {
 			localSiteId: null,
@@ -1507,19 +1561,40 @@ it( 'copies an up-to-date preview link from the main button', async () => {
 		},
 	] );
 	const actions = userEvent.setup();
-	await actions.click( await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } ) );
+	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
+	expect( await screen.findByRole( 'group', { name: /^Preview: / } ) ).toBeVisible();
+	await actions.hover( screen.getByRole( 'button', { name: 'Expires' } ) );
+	const expiration = await screen.findByRole( 'dialog', { name: 'Preview expiration' } );
+	expect( within( expiration ).getByText( 'Your site won’t expire with a plan.' ) ).toBeVisible();
+	await actions.click( screen.getByRole( 'button', { name: 'Expires' } ) );
+	await actions.click( within( expiration ).getByRole( 'link', { name: 'Learn more' } ) );
+	expect( connector.openExternalUrl ).toHaveBeenCalledWith(
+		'https://wordpress.studio/docs/preview-sites/#preview-expiration'
+	);
+	await actions.keyboard( '{Escape}' );
+	expect( screen.getByRole( 'button', { name: 'Expires' } ) ).toHaveFocus();
+	const update = await screen.findByRole( 'button', { name: 'Update' } );
+	expect( update ).toHaveAttribute( 'data-variant', 'accent' );
+	expect( screen.queryByRole( 'button', { name: 'Copy link' } ) ).not.toBeInTheDocument();
+	await actions.click( screen.getByRole( 'button', { name: 'Preview actions' } ) );
+	const menu = await screen.findByRole( 'menu' );
 	expect(
-		await screen.findByText( /Anyone with the link can view this preview until it expires\./ )
-	).toBeVisible();
-	expect( screen.getByRole( 'button', { name: 'Learn more' } ) ).toBeVisible();
-	const view = await screen.findByRole( 'button', { name: 'Copy link' } );
-	expect( screen.queryByRole( 'button', { name: 'Update preview' } ) ).not.toBeInTheDocument();
-	await actions.click( view );
+		within( menu ).queryByRole( 'menuitem', { name: /^Update…?$/ } )
+	).not.toBeInTheDocument();
+	await actions.click( within( menu ).getByRole( 'menuitem', { name: 'Copy link' } ) );
 	expect( connector.copyText ).toHaveBeenCalledWith( 'https://footer.example.com' );
 	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
+	await actions.click( update );
+	await waitFor( () =>
+		expect( connector.publishPreviewSite ).toHaveBeenCalledExactlyOnceWith(
+			connector.state.sites[ 0 ].id,
+			'footer.example.com',
+			undefined
+		)
+	);
 } );
 
-it( 'keeps a full-width preview update action and acknowledges the changes dot', async () => {
+it( 'keeps the preview update action and acknowledges the changes dot', async () => {
 	let changed = true;
 	let finish!: () => void;
 	const connector = setup( {
@@ -1546,43 +1621,98 @@ it( 'keeps a full-width preview update action and acknowledges the changes dot',
 		},
 	] );
 	const actions = userEvent.setup();
-	const share = await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } );
+	const share = await screen.findByRole( 'button', { name: /^Publish…$/ } );
 	await waitFor( () => expect( share.querySelector( '[data-pulse]' ) ).toBeInTheDocument() );
 	await actions.click( share );
-	expect(
-		screen.getByText( /Anyone with the link can view this preview until it expires\./ )
-	).toBeVisible();
-	expect( screen.getByRole( 'heading', { name: /^(Share|Publish)$/ } ) ).toBeVisible();
+	expect( screen.getByRole( 'group', { name: /^Preview: / } ) ).toBeVisible();
 	expect( screen.queryByRole( 'status', { name: 'Publishing status' } ) ).not.toBeInTheDocument();
 	expect( screen.queryByText( 'Local changes to share' ) ).not.toBeInTheDocument();
 	expect(
 		screen.getByRole( 'button', {
-			name: 'Update preview',
+			name: 'Update',
 		} )
 	).toBeVisible();
 	expect( screen.queryByRole( 'button', { name: 'Copy preview link' } ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'button', { name: 'What to publish' } ) ).not.toBeInTheDocument();
 	expect( share.querySelector( '[data-pulse]' ) ).not.toBeInTheDocument();
-	await actions.click( screen.getByRole( 'button', { name: 'Update preview' } ) );
-	expect( await screen.findByRole( 'button', { name: 'Updating preview…' } ) ).toHaveAttribute(
+	await actions.click( screen.getByRole( 'button', { name: 'Update' } ) );
+	expect( await screen.findByRole( 'button', { name: 'Updating…' } ) ).toHaveAttribute(
 		'aria-busy',
 		'true'
 	);
-	expect(
-		screen.getByText( 'Anyone with the link can view this preview until it expires.' )
-	).toBeVisible();
+	expect( screen.getByRole( 'group', { name: /^Preview: / } ) ).toBeVisible();
 	await waitFor( () => expect( connector.publishPreviewSite ).toHaveBeenCalledTimes( 1 ) );
 	await act( async () => finish() );
-	expect(
-		await screen.findByText( 'Anyone with the link can view this preview until it expires.' )
-	).toBeVisible();
-	expect( await screen.findByRole( 'button', { name: 'Copy link' } ) ).not.toHaveAttribute(
+	expect( await screen.findByRole( 'group', { name: /^Preview: / } ) ).toBeVisible();
+	expect( await screen.findByRole( 'button', { name: 'Update' } ) ).not.toHaveAttribute(
 		'aria-busy',
 		'true'
 	);
 	await actions.click( share );
 	expect( share.querySelector( '[data-pulse]' ) ).not.toBeInTheDocument();
 } );
+
+it.each( [ false, true ] )(
+	'cancels a preview update from Publish (remote edits: %s)',
+	async ( previewChanged ) => {
+		let finish!: () => void;
+		const connector = setup( {
+			listAccountSites: async () => [ pullablePreview( 123 ) ],
+			getPreviewStatus: async () => ( {
+				localSiteId: null,
+				localChanged: true,
+				previewChanged,
+			} ),
+			publishPreviewSite: async () => {
+				await new Promise< void >( ( resolve ) => {
+					finish = resolve;
+				} );
+				return { url: 'https://inline.example.com' };
+			},
+		} );
+		connector.getSnapshots.mockResolvedValue( [
+			{
+				atomicSiteId: 123,
+				localSiteId: connector.state.sites[ 0 ].id,
+				userId: TEST_USER.id,
+				date: Date.now(),
+				url: 'inline.example.com',
+			},
+		] );
+		const actions = userEvent.setup();
+		await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
+		await actions.click( await screen.findByRole( 'button', { name: /^Update…?$/ } ) );
+		if ( previewChanged )
+			await actions.click( await screen.findByRole( 'button', { name: 'Replace preview' } ) );
+		expect( await screen.findByRole( 'button', { name: 'Updating…' } ) ).toBeVisible();
+		const cancel = await screen.findByRole( 'button', { name: 'Cancel' } );
+		expect( screen.queryByRole( 'button', { name: 'Expires' } ) ).not.toBeInTheDocument();
+		expect( screen.getByRole( 'group', { name: 'Preview actions' } ) ).not.toContainElement(
+			cancel
+		);
+		if ( previewChanged ) {
+			expect( screen.getByRole( 'button', { name: 'Pull from preview…' } ) ).toBeDisabled();
+			await act( () =>
+				applySyncActivity( connector.state.sites[ 0 ].id, {
+					kind: 'pending',
+					direction: 'preview',
+					hostname: 'inline.example.com',
+					action: 'ready',
+				} )
+			);
+			expect( cancel ).toHaveAccessibleName( 'Dismiss' );
+		}
+		await actions.click( cancel );
+		await waitFor( () =>
+			expect( connector.cancelSync ).toHaveBeenCalledWith(
+				connector.state.sites[ 0 ].id,
+				'preview'
+			)
+		);
+		await act( async () => finish() );
+		expect( await screen.findByRole( 'button', { name: 'Expires' } ) ).toBeVisible();
+	}
+);
 
 it( 'refreshes the primary address and launch state after checkout without publishing', async () => {
 	const remote = {
@@ -1608,13 +1738,15 @@ it( 'refreshes the primary address and launch state after checkout without publi
 		launchStatus: 'unlaunched',
 	} );
 	const actions = userEvent.setup();
-	await actions.click( await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } ) );
+	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
 	expect( await screen.findByText( 'lentestarter.blog', { exact: true } ) ).toBeVisible();
-	expect( screen.getByRole( 'button', { name: 'Who can view' } ) ).toHaveTextContent( 'Only you' );
+	expect( screen.getByRole( 'combobox', { name: 'Who can view' } ) ).toHaveTextContent(
+		'Only you'
+	);
 	expect( screen.queryByRole( 'button', { name: 'Copy preview link' } ) ).not.toBeInTheDocument();
 	await actions.keyboard( '{Escape}' );
 	await waitFor( () =>
-		expect( screen.queryByRole( 'dialog', { name: /^(Share|Publish)$/ } ) ).not.toBeInTheDocument()
+		expect( screen.queryByRole( 'dialog', { name: publishPanelName } ) ).not.toBeInTheDocument()
 	);
 	connector.getSiteVisibility.mockResolvedValue( {
 		visibility: 'public',
@@ -1624,24 +1756,26 @@ it( 'refreshes the primary address and launch state after checkout without publi
 	connector.listAccountSites.mockResolvedValue( [
 		{ ...remote, url: 'https://new-address.blog', launchStatus: 'launched' },
 	] );
-	await actions.click( screen.getByRole( 'button', { name: /^(Share|Publish)…$/ } ) );
+	await actions.click( screen.getByRole( 'button', { name: /^Publish…$/ } ) );
 	expect( await screen.findByText( 'new-address.blog', { exact: true } ) ).toBeVisible();
-	expect( screen.getByRole( 'button', { name: 'Who can view' } ) ).toHaveTextContent( 'Everyone' );
+	expect( screen.getByRole( 'combobox', { name: 'Who can view' } ) ).toHaveTextContent(
+		'Everyone'
+	);
 	expect( connector.pushSite ).not.toHaveBeenCalled();
 	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
 	expect( connector.openExternalUrl ).not.toHaveBeenCalled();
-	await actions.click( screen.getByRole( 'button', { name: 'new-address.blog' } ) );
+	await actions.click( screen.getByRole( 'link', { name: 'Open new-address.blog' } ) );
 	await waitFor( () =>
 		expect( connector.openExternalUrl ).toHaveBeenCalledWith( 'https://new-address.blog' )
 	);
 	expect( screen.queryByRole( 'button', { name: 'Manage domain' } ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'button', { name: 'Add a domain' } ) ).not.toBeInTheDocument();
-	expect( screen.getByRole( 'button', { name: 'Who can view' } ) ).toHaveAttribute(
+	expect( screen.getByRole( 'combobox', { name: 'Who can view' } ) ).toHaveAttribute(
 		'aria-description',
 		'Everyone'
 	);
-	await actions.click( screen.getByRole( 'button', { name: 'Who can view' } ) );
-	expect( await screen.findByRole( 'menuitemradio', { name: 'Everyone' } ) ).toBeChecked();
+	await actions.click( screen.getByRole( 'combobox', { name: 'Who can view' } ) );
+	expect( await screen.findByRole( 'option', { name: 'Everyone', selected: true } ) ).toBeVisible();
 	expect( connector.setSiteVisibility ).not.toHaveBeenCalled();
 } );
 
@@ -1681,20 +1815,19 @@ it.each( [ 'public', 'coming-soon' ] as const )(
 	async ( initial ) => {
 		const connector = setupHostedVisibility( initial );
 		const actions = userEvent.setup();
-		await actions.click( await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } ) );
-		await actions.click( await screen.findByRole( 'button', { name: 'Who can view' } ) );
+		await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
+		await actions.click( await screen.findByRole( 'combobox', { name: 'Who can view' } ) );
 		const next = initial === 'public' ? 'coming-soon' : 'public';
 		await actions.click(
-			await screen.findByRole( 'menuitemradio', {
+			await screen.findByRole( 'option', {
 				name: next === 'public' ? 'Everyone' : 'Only you',
 			} )
 		);
 		await waitFor( () =>
 			expect( connector.setSiteVisibility ).toHaveBeenCalledExactlyOnceWith( 'wpcom', 42, next )
 		);
-		await waitFor( () => expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument() );
-		expect( screen.getByRole( 'heading', { name: 'Publish' } ) ).toBeVisible();
-		expect( screen.getByRole( 'button', { name: 'Who can view' } ) ).toHaveAccessibleDescription(
+		await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );
+		expect( screen.getByRole( 'combobox', { name: 'Who can view' } ) ).toHaveAccessibleDescription(
 			next === 'public' ? 'Everyone' : 'Only you'
 		);
 		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
@@ -1702,52 +1835,25 @@ it.each( [ 'public', 'coming-soon' ] as const )(
 	}
 );
 
-it( 'closes the hosted picker with Escape without changing visibility or closing Publish', async () => {
-	const connector = setupHostedVisibility();
-	const actions = userEvent.setup();
-	await actions.click( await screen.findByRole( 'button', { name: 'Publish…' } ) );
-	await actions.click( screen.getByRole( 'button', { name: 'Who can view' } ) );
-	await screen.findByRole( 'menuitemradio', { name: 'Only you' } );
-	await actions.keyboard( '{Escape}' );
-	expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument();
-	expect( screen.getByRole( 'heading', { name: 'Publish' } ) ).toBeVisible();
-	expect( connector.setSiteVisibility ).not.toHaveBeenCalled();
-} );
-
 it( 'keeps the current visibility checked after a failed save and permits retry', async () => {
 	const connector = setupHostedVisibility( 'public', true );
 	const actions = userEvent.setup();
 	await actions.click( await screen.findByRole( 'button', { name: 'Publish…' } ) );
-	await actions.click( screen.getByRole( 'button', { name: 'Who can view' } ) );
-	await actions.click( await screen.findByRole( 'menuitemradio', { name: 'Only you' } ) );
-	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( 'Could not save visibility' );
-	expect( screen.getByRole( 'menuitemradio', { name: 'Everyone' } ) ).toBeChecked();
-	expect( screen.getByRole( 'menuitemradio', { name: 'Only you' } ) ).not.toBeChecked();
+	await actions.click( screen.getByRole( 'combobox', { name: 'Who can view' } ) );
+	await actions.click( await screen.findByRole( 'option', { name: 'Only you' } ) );
+	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( /^Couldn’t save\. Try again\.$/ );
+	expect( screen.getByRole( 'option', { name: 'Everyone', selected: true } ) ).toBeVisible();
+	expect( screen.getByRole( 'option', { name: 'Only you', selected: false } ) ).toBeVisible();
 	connector.setSiteVisibility.mockResolvedValue( {
 		visibility: 'coming-soon',
 		url: 'https://hosted.blog',
 		launchStatus: 'launched',
 	} );
-	await actions.click( screen.getByRole( 'menuitemradio', { name: 'Only you' } ) );
-	await waitFor( () => expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument() );
-	expect( screen.getByRole( 'button', { name: 'Who can view' } ) ).toHaveAccessibleDescription(
+	await actions.click( screen.getByRole( 'option', { name: 'Only you' } ) );
+	await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );
+	expect( screen.getByRole( 'combobox', { name: 'Who can view' } ) ).toHaveAccessibleDescription(
 		'Only you'
 	);
-} );
-
-it( 'shows people-based visibility options with descriptions and the current checkmark', async () => {
-	const connector = setupHostedVisibility();
-	const actions = userEvent.setup();
-	await actions.click( await screen.findByRole( 'button', { name: 'Publish…' } ) );
-	await actions.click( screen.getByRole( 'button', { name: 'Who can view' } ) );
-	const options = await screen.findAllByRole( 'menuitemradio' );
-	expect( options ).toHaveLength( 2 );
-	expect( options[ 0 ] ).toHaveAccessibleName( 'Only you' );
-	expect( options[ 1 ] ).toHaveAccessibleName( 'Everyone' );
-	expect( options[ 1 ] ).toBeChecked();
-	expect( screen.getByText( 'Visitors see a coming soon page' ) ).toBeVisible();
-	expect( screen.getByText( 'Your WordPress is public' ) ).toBeVisible();
-	expect( connector.setSiteVisibility ).not.toHaveBeenCalled();
 } );
 
 it.each( [ 'local', 'preview', 'unlaunched', 'launched' ] as const )(
@@ -1789,24 +1895,21 @@ it.each( [ 'local', 'preview', 'unlaunched', 'launched' ] as const )(
 			] );
 		const actions = userEvent.setup();
 		const button = await screen.findByRole( 'button', {
-			name: connected ? 'Publish…' : 'Share…',
+			name: 'Publish…',
 		} );
-		expect( button ).toHaveTextContent( connected ? 'Publish' : 'Share' );
-		expect( button.querySelector( 'svg' ) ).toBeInTheDocument();
+		expect( button ).toHaveTextContent( 'Publish' );
+		expect( button.querySelector( 'svg' ) ).not.toBeInTheDocument();
 		await actions.hover( button );
-		expect(
-			await screen.findByText(
-				connected ? 'Publish changes to current-domain.blog' : 'Share a preview or make it public'
-			)
-		).toBeVisible();
-		expect( screen.queryByRole( 'dialog', { name: /^(Share|Publish)$/ } ) ).not.toBeInTheDocument();
+		expect( await screen.findByText( 'Share a preview or publish your site' ) ).toBeVisible();
+		expect( screen.queryByRole( 'dialog', { name: publishPanelName } ) ).not.toBeInTheDocument();
 		await actions.click( button );
 		const panel = await screen.findByRole( 'dialog', {
-			name: connected ? 'Publish' : 'Share',
+			name: publishPanelName,
 		} );
+		expect( panel ).toBeVisible();
 		expect(
-			within( panel ).getByRole( 'heading', { name: connected ? 'Publish' : 'Share' } )
-		).toBeVisible();
+			within( panel ).queryByRole( 'heading', { name: /^(Details|Suggested)$/ } )
+		).not.toBeInTheDocument();
 		expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
 		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 	}
@@ -1838,66 +1941,92 @@ it.each( [ false, true, null ] )(
 		} );
 		const actions = userEvent.setup();
 		await actions.click( await screen.findByRole( 'button', { name: 'Publish…' } ) );
-		expect( await screen.findByText( 'Published 2 hours ago' ) ).toBeVisible();
-		if ( localChanged !== null ) {
-			expect(
-				await screen.findByText(
-					localChanged ? "You have changes that aren't live yet." : 'Your latest changes are live.'
-				)
-			).toBeVisible();
-		} else {
-			expect( await screen.findByText( "You have changes that aren't live yet." ) ).toBeVisible();
-			expect( screen.queryByText( 'Your latest changes are live.' ) ).not.toBeInTheDocument();
-		}
+		const published = await screen.findByRole( 'time' );
+		expect( published ).toBeVisible();
+		expect( published ).toHaveTextContent( /^Last updated / );
+		expect( published ).toHaveAttribute( 'datetime', remote.lastPushTimestamp );
+		expect( screen.queryByText( 'Your latest changes are live.' ) ).not.toBeInTheDocument();
+		expect(
+			screen.queryByText( "You have changes that aren't live yet." )
+		).not.toBeInTheDocument();
 		expect( !! screen.queryByRole( 'img', { name: 'Local changes' } ) ).toBe(
 			localChanged === true
 		);
-		if ( localChanged === false ) {
-			await actions.click( await screen.findByRole( 'button', { name: 'Copy link' } ) );
-			await waitFor( () =>
-				expect( connector.copyText ).toHaveBeenCalledWith( 'https://actual.blog/' )
-			);
-			expect( screen.queryByRole( 'button', { name: 'Publish changes' } ) ).not.toBeInTheDocument();
-		} else {
-			expect( await screen.findByRole( 'button', { name: 'Publish changes' } ) ).toBeVisible();
-		}
-		await actions.click( screen.getByRole( 'button', { name: 'More options' } ) );
+		expect( await screen.findByRole( 'button', { name: 'Update…' } ) ).toBeVisible();
+		expect( screen.queryByRole( 'heading', { name: 'Published site' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'heading', { name: 'Actions' } ) ).not.toBeInTheDocument();
+		await actions.click( screen.getByRole( 'button', { name: 'Site actions' } ) );
+		const menu = await screen.findByRole( 'menu', { name: 'Site actions' } );
 		expect(
-			( await screen.findAllByRole( 'menuitem' ) ).map( ( item ) => item.textContent?.trim() )
+			within( menu )
+				.getAllByRole( 'menuitem' )
+				.map( ( item ) => item.textContent?.trim() )
 		).toEqual( [
-			'New preview',
-			'Domains',
-			'Backups',
-			'Pull from live site',
-			'Connect existing site',
-			'Disconnect site',
+			'Copy link',
+			'Manage on WordPress.com',
+			'Manage domains',
+			'View backups',
+			'Disconnect site…',
 		] );
+		await actions.keyboard( '{Escape}' );
+		const openSite = screen.getByRole( 'link', { name: 'Open actual.blog' } );
+		expect( within( openSite ).getByText( 'actual.blog', { exact: true } ) ).toBeVisible();
+		expect( openSite ).toHaveAttribute( 'href', 'https://actual.blog/' );
+		await actions.click( openSite );
+		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith( 'https://actual.blog/' );
+		await actions.click( screen.getByRole( 'button', { name: 'Site actions' } ) );
+		await actions.click( await screen.findByRole( 'menuitem', { name: 'Copy link' } ) );
+		expect( connector.copyText ).toHaveBeenCalledWith( 'https://actual.blog/' );
 		expect( connector.pushSite ).not.toHaveBeenCalled();
 	}
 );
 
-it( 'offers provider settings instead of a dead-end retry when visibility API access is blocked', async () => {
+it( 'offers the provider link instead of a dead-end retry when visibility can’t be read', async () => {
 	const connector = setupHostedVisibility();
-	connector.getSiteVisibility.mockRejectedValue(
-		new Error( 'API calls to this blog have been disabled.' )
-	);
+	connector.getSiteVisibility.mockRejectedValue( new Error( 'Network error' ) );
 	const actions = userEvent.setup();
-	await actions.click( await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } ) );
-	await actions.click( screen.getByRole( 'button', { name: 'Who can view' } ) );
-	for ( const option of await screen.findAllByRole( 'menuitemradio' ) )
+	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
+	await actions.click( screen.getByRole( 'combobox', { name: 'Who can view' } ) );
+	for ( const option of await screen.findAllByRole( 'option', {
+		name: /^(Only you|Everyone|Invited people|Restricted)$/,
+	} ) )
 		expect( option ).toHaveAttribute( 'aria-disabled', 'true' );
 	expect( screen.queryByRole( 'button', { name: 'Try again' } ) ).not.toBeInTheDocument();
-	expect( screen.getByRole( 'button', { name: 'Who can view' } ) ).toHaveAccessibleDescription(
-		'Unknown'
+	expect( screen.getByRole( 'combobox', { name: 'Who can view' } ) ).toHaveAccessibleDescription(
+		'Access unknown'
 	);
-	await actions.click( screen.getByRole( 'menuitem', { name: 'Manage on WordPress.com' } ) );
+	await actions.click( screen.getByRole( 'option', { name: 'Manage on WordPress.com' } ) );
 	expect( connector.openExternalUrl ).toHaveBeenCalledWith(
-		'https://wordpress.com/settings/general/42'
+		'https://my.wordpress.com/sites/hosted.blog'
 	);
 	expect( connector.setSiteVisibility ).not.toHaveBeenCalled();
 } );
 
-it( 'offers provider settings while visibility loads and shows the confirmed value when ready', async () => {
+it( 'shows why access is unknown and where to fix it when the provider says', async () => {
+	const connector = setupHostedVisibility();
+	connector.getSiteVisibility.mockResolvedValue( {
+		visibility: 'unknown',
+		availableValues: [],
+		url: 'https://hosted.blog',
+		message: 'Turn on the JSON API in Jetpack to manage access from WordPress Studio.',
+		link: {
+			title: 'Open Jetpack settings',
+			url: 'https://hosted.blog/wp-admin/admin.php?page=jetpack_modules',
+		},
+	} );
+	const actions = userEvent.setup();
+	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
+	const trigger = await screen.findByRole( 'combobox', { name: 'Who can view' } );
+	await waitFor( () => expect( trigger ).toHaveAccessibleDescription( 'Access unknown' ) );
+	await actions.click( trigger );
+	expect( await screen.findByText( /Turn on the JSON API in Jetpack/ ) ).toBeInTheDocument();
+	await actions.click( await screen.findByRole( 'option', { name: 'Open Jetpack settings' } ) );
+	expect( connector.openExternalUrl ).toHaveBeenCalledWith(
+		'https://hosted.blog/wp-admin/admin.php?page=jetpack_modules'
+	);
+} );
+
+it( 'hides provider settings while visibility loads and after it succeeds', async () => {
 	const connector = setupHostedVisibility();
 	let finish!: () => void;
 	connector.getSiteVisibility.mockImplementation(
@@ -1908,20 +2037,22 @@ it( 'offers provider settings while visibility loads and shows the confirmed val
 			} )
 	);
 	const actions = userEvent.setup();
-	await actions.click( await screen.findByRole( 'button', { name: /^(Share|Publish)…$/ } ) );
+	await actions.click( await screen.findByRole( 'button', { name: /^Publish…$/ } ) );
 	expect(
-		await screen.findByRole( 'button', { name: 'Who can view' } )
-	).toHaveAccessibleDescription( 'Unknown' );
-	await actions.click( screen.getByRole( 'button', { name: 'Who can view' } ) );
+		await screen.findByRole( 'combobox', { name: 'Who can view' } )
+	).toHaveAccessibleDescription( 'Checking access…' );
+	await actions.click( screen.getByRole( 'combobox', { name: 'Who can view' } ) );
 	expect(
-		await screen.findByRole( 'menuitem', { name: 'Manage on WordPress.com' } )
-	).toBeVisible();
+		screen.queryByRole( 'option', { name: 'Manage on WordPress.com' } )
+	).not.toBeInTheDocument();
 	await act( async () => finish() );
 	await waitFor( () =>
-		expect( screen.getByRole( 'button', { name: 'Who can view' } ) ).toHaveAccessibleDescription(
+		expect( screen.getByRole( 'combobox', { name: 'Who can view' } ) ).toHaveAccessibleDescription(
 			'Everyone'
 		)
 	);
-	expect( screen.getByRole( 'menuitemradio', { name: 'Everyone', checked: true } ) ).toBeVisible();
-	expect( screen.getByRole( 'menuitem', { name: 'Manage on WordPress.com' } ) ).toBeVisible();
+	expect( screen.getByRole( 'option', { name: 'Everyone', selected: true } ) ).toBeVisible();
+	expect(
+		screen.queryByRole( 'option', { name: 'Manage on WordPress.com' } )
+	).not.toBeInTheDocument();
 } );

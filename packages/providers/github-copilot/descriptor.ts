@@ -6,8 +6,17 @@ import type { AiModel, Provider } from '../types';
 export const GITHUB_COPILOT_AI_MODELS = [
 	{ id: 'claude-sonnet-5-5', label: () => 'Sonnet 5.5' },
 	{ id: 'gpt-6.1-terra', label: () => 'GPT-6.1 Terra' },
-	{ id: 'gemini-4-argon', label: () => 'Gemini 4 Argon' },
 ] as const satisfies readonly AiModel[];
+
+// The makers whose models Copilot runs, in the order the catalog lists them.
+export const GITHUB_COPILOT_MODEL_PREFIXES = [
+	'claude-',
+	'gpt-',
+	'gemini-',
+	'grok-',
+	'kimi-',
+	'mai-',
+] as const;
 
 // https://github.com/simple-icons/simple-icons/blob/develop/icons/githubcopilot.svg
 const mark =
@@ -16,7 +25,7 @@ const mark =
 export const githubCopilotProvider: Provider< GithubCopilotConfig > = {
 	id: 'github-copilot',
 	label: 'GitHub Copilot',
-	description: () => __( 'Use your GitHub Copilot plan. No API key required.' ),
+	description: () => __( 'Use a GitHub account with Copilot access.' ),
 	learnMoreUrl: 'https://github.com/features/copilot/plans',
 	icon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">${ mark }</svg>`,
 	logo: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 36 36"><rect x="-6" y="-6" width="36" height="36" fill="#000"/><g fill="#FFF">${ mark }</g></svg>`,
@@ -26,9 +35,9 @@ export const githubCopilotProvider: Provider< GithubCopilotConfig > = {
 		describe: ( config ) => ( {
 			method: 'github',
 			summary: config.login,
-			models: config.models?.filter( ( id ) =>
-				GITHUB_COPILOT_AI_MODELS.some( ( model ) => model.id === id )
-			) as AiModelId[] | undefined,
+			models: (
+				config.picked ?? GITHUB_COPILOT_AI_MODELS.map( ( { id } ): { id: AiModelId } => ( { id } ) )
+			).filter( ( { id } ) => ! config.models || config.models.includes( id ) ),
 			note: __( 'Using Copilot plan' ),
 			links: [ { label: __( 'Manage usage' ), url: 'https://github.com/settings/copilot' } ],
 		} ),
@@ -36,5 +45,6 @@ export const githubCopilotProvider: Provider< GithubCopilotConfig > = {
 	ai: {
 		models: GITHUB_COPILOT_AI_MODELS,
 		defaultModel: 'claude-sonnet-5-5',
+		catalog: { prefixes: GITHUB_COPILOT_MODEL_PREFIXES },
 	},
 };

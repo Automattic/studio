@@ -1,11 +1,14 @@
 import { formatProgressLabel } from '@studio/common/lib/progress-label';
-import { canCancelSyncActivity, isSyncCancelledError } from '@studio/common/lib/sync/cancel';
+import {
+	canCancelSyncActivity,
+	isSyncCancelledError,
+	PREVIEW_SYNC_ID,
+} from '@studio/common/lib/sync/cancel';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { getAccountJourney, completeAccountJourney } from '@/data/account-analytics';
 import {
-	clearToast,
 	getVisibleToasts,
 	openStudioLogsAction,
 	toast,
@@ -17,7 +20,7 @@ import { remoteSitesQueryKey } from '@/data/queries/use-remote-sites';
 import { siteThumbnailQueryKey } from '@/data/queries/use-site-thumbnail';
 import { SITES_QUERY_KEY } from '@/data/queries/use-sites';
 import { WP_VERSION_QUERY_KEY } from '@/data/queries/use-wordpress-versions';
-import { SNAPSHOTS_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
+import { REMOTE_SITES_QUERY_KEY, SNAPSHOTS_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import { getSnapshotUrl } from '@/data/snapshot-url';
 import {
 	applySyncActivity,
@@ -25,6 +28,7 @@ import {
 	getSyncActivityRunId,
 	type SyncActivity,
 } from '@/data/sync-activity';
+import { useOpenHeaderPanel } from '@/data/use-open-header-panel';
 import type {
 	Connector,
 	PullSyncOptions,
@@ -34,11 +38,11 @@ import type {
 } from '@/data/core';
 import type { SyncDirection } from '@studio/common/lib/sync/activity';
 import type { RemoteSite, SitesProviderId } from '@studio/providers';
+import { getSiteDisplayName } from '@/data/site-display-name';
 
-// Exported so the publish panel can find a site's in-flight push or pull in
-// the mutation cache.
-export const PUSH_TO_LIVE_MUTATION_KEY = [ 'pushSite' ] as const;
-export const PULL_FROM_LIVE_MUTATION_KEY = [ 'pullSite' ] as const;
+const PUSH_TO_LIVE_MUTATION_KEY = [ 'pushSite' ] as const;
+const PULL_FROM_LIVE_MUTATION_KEY = [ 'pullSite' ] as const;
+export const PUBLISH_PREVIEW_MUTATION_KEY = [ 'publishPreviewSite' ] as const;
 
 const openSyncPanels = new Map< string, Map< symbol, boolean > >();
 
@@ -50,12 +54,6 @@ export function useSyncNoticeVisibility( siteId: string, open: boolean, keepLive
 		const panels = openSyncPanels.get( siteId ) ?? new Map< symbol, boolean >();
 		panels.set( owner, keepLiveNotices );
 		openSyncPanels.set( siteId, panels );
-		const activity = getSyncActivity( siteId );
-		if (
-			activity?.kind === 'pending' &&
-			( ! keepLiveNotices || activity.direction === 'preview' || activity.direction === 'import' )
-		)
-			clearToast( `${ activity.direction }-${ siteId }` );
 		return () => {
 			panels.delete( owner );
 			if ( panels.size ) return;
@@ -70,12 +68,18 @@ export function useSyncNoticeVisibility( siteId: string, open: boolean, keepLive
 export function useSettleSync() {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
+	const openHeaderPanel = useOpenHeaderPanel();
+	// A notice can outlive the route or site selection that created it.
+	const openHeaderPanelRef = useRef( openHeaderPanel );
+	useLayoutEffect( () => {
+		openHeaderPanelRef.current = openHeaderPanel;
+	}, [ openHeaderPanel ] );
 	return useCallback(
 		( siteId: string, activity: SyncActivity ) => {
-			// Only point at the logs where the user can actually open them.
-			const canOpenLogs = connector.capabilities.studioLogs;
 			const plainMessage =
-				activity.kind === 'error' ? getPlainErrorMessage( activity, canOpenLogs ) : undefined;
+				activity.kind === 'error'
+					? getPlainErrorMessage( activity, connector.capabilities.studioLogs )
+					: undefined;
 			const incoming =
 				activity.kind === 'error' && plainMessage
 					? { ...activity, message: plainMessage }
@@ -87,22 +91,25 @@ export function useSettleSync() {
 				console.error( 'Sync activity failed:', activity.direction, activity.message );
 			}
 
-			const siteName = () =>
-				queryClient
-					.getQueryData< SiteDetails[] >( SITES_QUERY_KEY )
-					?.find( ( { id } ) => id === siteId )?.name ?? '';
 			const noticeId = `${ settled.direction }-${ siteId }`;
 			if ( settled.kind === 'pending' ) {
 				const panels = openSyncPanels.get( siteId );
 				const live = settled.direction === 'push' || settled.direction === 'pull';
-				if ( panels && ( ! live || ! Array.from( panels.values() ).every( Boolean ) ) ) {
-					clearToast( noticeId );
+				const preview = settled.direction === 'preview';
+				const visibleNotice = getVisibleToasts().find(
+					( notice ) => notice.id === noticeId && notice.processing && ! notice.leaving
+				);
+				if (
+					! visibleNotice &&
+					panels &&
+					( ! live || ! Array.from( panels.values() ).every( Boolean ) )
+				) {
 					return;
 				}
 				const title =
 					settled.direction === 'preview'
 						? settled.hostname
-							? __( 'Updating preview…' )
+							? __( 'Publishing changes…' )
 							: __( 'Creating preview link…' )
 						: settled.direction === 'import'
 						? __( 'Importing backup…' )
@@ -110,21 +117,28 @@ export function useSettleSync() {
 						? __( 'Publishing changes…' )
 						: __( 'Pulling changes…' );
 				let action: ToastAction | undefined;
-				if ( live && settled.remoteSiteId !== undefined && canCancelSyncActivity( settled ) ) {
-					const { remoteSiteId } = settled;
+				if (
+					( ( live && settled.remoteSiteId !== undefined ) || preview ) &&
+					canCancelSyncActivity( settled )
+				) {
+					const remoteSiteId = preview ? PREVIEW_SYNC_ID : settled.remoteSiteId!;
+					const waitingForImport = preview && settled.action === 'ready';
 					const ownsTransfer = () =>
 						queryClient.isMutating( {
-							mutationKey:
-								settled.direction === 'push'
-									? PUSH_TO_LIVE_MUTATION_KEY
-									: PULL_FROM_LIVE_MUTATION_KEY,
+							mutationKey: preview
+								? PUBLISH_PREVIEW_MUTATION_KEY
+								: settled.direction === 'push'
+								? PUSH_TO_LIVE_MUTATION_KEY
+								: PULL_FROM_LIVE_MUTATION_KEY,
 							predicate: ( mutation ) => {
-								const variables = mutation.state.variables as SyncVariables< unknown > | undefined;
-								return (
-									variables?.siteId === siteId &&
-									variables.remoteSiteId === remoteSiteId &&
-									variables.provider === settled.provider
-								);
+								const variables = mutation.state.variables as
+									| ( SyncVariables< unknown > & { existingHostname?: string } )
+									| undefined;
+								return preview
+									? variables?.siteId === siteId && variables.existingHostname === settled.hostname
+									: variables?.siteId === siteId &&
+											variables.remoteSiteId === remoteSiteId &&
+											variables.provider === settled.provider;
 							},
 						} ) > 0;
 					if ( ownsTransfer() ) {
@@ -132,11 +146,13 @@ export function useSettleSync() {
 						action = ( previous?.kind === 'pending' &&
 						previous.direction === settled.direction &&
 						previous.provider === settled.provider &&
-						previous.remoteSiteId === remoteSiteId
-							? getVisibleToasts().find( ( notice ) => notice.id === noticeId && notice.processing )
-									?.action
+						( preview
+							? previous.hostname === settled.hostname &&
+							  ( previous.action === 'ready' ) === waitingForImport
+							: previous.remoteSiteId === remoteSiteId )
+							? visibleNotice?.action
 							: undefined ) ?? {
-							label: __( 'Cancel' ),
+							label: waitingForImport ? __( 'Dismiss' ) : __( 'Cancel' ),
 							dismissOnSuccess: false,
 							onClick: () => {
 								const latest = getSyncActivity( siteId );
@@ -145,7 +161,10 @@ export function useSettleSync() {
 									latest?.kind === 'pending' &&
 									latest.direction === settled.direction &&
 									latest.provider === settled.provider &&
-									latest.remoteSiteId === remoteSiteId &&
+									( preview
+										? latest.hostname === settled.hostname &&
+										  ( latest.action === 'ready' ) === waitingForImport
+										: latest.remoteSiteId === remoteSiteId ) &&
 									canCancelSyncActivity( latest ) &&
 									ownsTransfer()
 								) {
@@ -155,34 +174,35 @@ export function useSettleSync() {
 						};
 					}
 				}
-				toast.processing( title, {
-					id: noticeId,
-					action,
-					description:
-						[
-							siteName(),
-							live &&
-							settled.progress !== undefined &&
-							! settled.phase &&
-							! settled.message?.includes( '%' )
-								? formatProgressLabel( settled.message ?? title, settled.progress )
-								: live
-								? settled.message
-								: undefined,
-						]
-							.filter( Boolean )
-							.join( ' · ' ) || undefined,
-				} );
+				const step = live && settled.message !== title ? settled.message : undefined;
+				const percent =
+					live && ! settled.phase && ! step?.includes( '%' ) ? settled.progress : undefined;
+				toast.processing(
+					percent !== undefined && ! step ? formatProgressLabel( title, percent ) : title,
+					{
+						id: noticeId,
+						action,
+						description:
+							step && percent !== undefined ? formatProgressLabel( step, percent ) : step,
+					}
+				);
 				return;
 			}
 			if ( ! didSettle ) return;
+			const siteName = queryClient
+				.getQueryData< SiteDetails[] >( SITES_QUERY_KEY )
+				?.find( ( { id } ) => id === siteId )?.name;
 			void queryClient.invalidateQueries( { queryKey: [ 'destination-changes', siteId ] } );
 			void queryClient.invalidateQueries( { queryKey: [ 'preview-status' ] } );
 			if ( settled.direction === 'preview' ) {
 				void queryClient.invalidateQueries( { queryKey: SNAPSHOTS_QUERY_KEY } );
 				if ( settled.kind === 'success' ) {
-					const title = __( 'Preview link ready' );
-					const description = siteName();
+					const title = settled.warning
+						? __( 'Preview is missing your theme edits' )
+						: previous?.kind === 'pending' && previous.hostname
+						? __( 'Preview updated' )
+						: __( 'Preview ready' );
+					const showNotice = settled.warning ? toast.warning : toast.success;
 					const copyAction: ToastAction = {
 						label: __( 'Copy link' ),
 						dismissOnSuccess: false,
@@ -200,36 +220,63 @@ export function useSettleSync() {
 									( notice ) =>
 										notice.id === noticeId && notice.action === action && ! notice.leaving
 								);
-							if ( ! ownsNotice( copyAction ) ) return;
+							if (
+								! getVisibleToasts().some(
+									( notice ) =>
+										notice.id === noticeId &&
+										notice.action?.onClick === copyAction.onClick &&
+										! notice.leaving
+								)
+							)
+								return;
 							const copiedAction: ToastAction = {
 								...copyAction,
 								label: __( 'Copied' ),
-								onClick: () => {},
 							};
-							toast.success( title, {
+							showNotice( title, {
 								id: noticeId,
-								description,
 								durationMs: 0,
 								action: copiedAction,
 							} );
 							setTimeout( () => {
 								if ( ownsNotice( copiedAction ) )
-									toast.success( title, { id: noticeId, description, action: copyAction } );
+									showNotice( title, {
+										id: noticeId,
+										durationMs: 0,
+										action: copyAction,
+									} );
 							}, 2000 );
 						},
 					};
-					toast.success( title, { id: noticeId, description, durationMs: 0, action: copyAction } );
+					showNotice( title, { id: noticeId, durationMs: 0, action: copyAction } );
 				} else if ( settled.kind === 'error' ) {
-					/* translators: %s: site name */
-					toast.error( sprintf( __( 'Couldn’t publish preview: %s' ), siteName() ), {
-						id: noticeId,
-						description: settled.message,
-					} );
+					toast.error(
+						siteName
+							? /* translators: %s: site name */ sprintf(
+									__( 'Couldn’t publish preview: %s' ),
+									siteName
+							  )
+							: __( 'Couldn’t publish the preview' ),
+						{
+							id: noticeId,
+							description: settled.message,
+							action: openStudioLogsAction( connector ),
+						}
+					);
 				} else if ( settled.kind === 'cancelled' ) {
-					toast.info( __( 'Preview creation cancelled' ), {
-						id: noticeId,
-						description: siteName(),
-					} );
+					if ( previous?.kind === 'pending' && previous.action === 'ready' ) {
+						toast.info( __( 'Stopped waiting for the preview' ), {
+							id: noticeId,
+							description: __( 'WordPress.com may still finish updating the preview.' ),
+						} );
+					} else {
+						toast.info(
+							previous?.kind === 'pending' && previous.hostname
+								? __( 'Preview update cancelled' )
+								: __( 'Preview creation cancelled' ),
+							{ id: noticeId }
+						);
+					}
 				}
 				return;
 			}
@@ -244,21 +291,28 @@ export function useSettleSync() {
 					void queryClient.invalidateQueries( { queryKey } );
 				}
 				if ( settled.kind === 'success' ) {
-					toast.success( __( 'Import finished' ), { id: noticeId, description: siteName() } );
+					toast.success( __( 'Import finished' ), { id: noticeId } );
 				} else if ( settled.kind === 'error' ) {
 					toast.error( __( "Import didn't complete" ), {
 						id: noticeId,
-						description: [ siteName(), settled.message ].filter( Boolean ).join( ' · ' ),
+						description: __(
+							'Check that the backup is complete and in a supported format, then try again.'
+						),
 						action: openStudioLogsAction( connector ),
 					} );
 				} else if ( settled.kind === 'cancelled' ) {
-					toast.info( __( 'Import cancelled' ), { id: noticeId, description: siteName() } );
+					toast.info( __( 'Import cancelled' ), { id: noticeId } );
 				}
 				return;
 			}
 
 			const provider = ( getSyncActivity( siteId )?.provider ?? 'wpcom' ) as SitesProviderId;
-			void queryClient.invalidateQueries( { queryKey: remoteSitesQueryKey( provider, siteId ) } );
+			void queryClient.invalidateQueries( {
+				queryKey:
+					settled.direction === 'push' && settled.kind === 'success'
+						? REMOTE_SITES_QUERY_KEY
+						: remoteSitesQueryKey( provider, siteId ),
+			} );
 			// A provider that rejected its config forgot it, which disconnects the account.
 			if ( settled.kind === 'error' ) {
 				void queryClient.invalidateQueries( { queryKey: AI_SETTINGS_QUERY_KEY } );
@@ -266,6 +320,12 @@ export function useSettleSync() {
 			if ( settled.direction === 'pull' ) {
 				void queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
 			}
+			const pulledTitle = siteName
+				? /* translators: %s: site name */ sprintf(
+						__( 'Changes pulled into %s' ),
+						getSiteDisplayName( siteName )
+				  )
+				: __( 'Changes pulled' );
 			const isPush = settled.direction === 'push';
 			if ( settled.kind === 'success' ) {
 				const remote = queryClient
@@ -275,45 +335,65 @@ export function useSettleSync() {
 					? remote && ( () => connector.openExternalUrl( remote.url ) )
 					: () => connector.openSiteUrl( siteId, '', { autoLogin: false } );
 				( settled.warning ? toast.warning : toast.success )(
-					sprintf(
-						/* translators: %s: site name */
-						isPush ? __( 'Published %s' ) : __( 'Changes pulled into %s' ),
-						siteName()
-					),
+					isPush ? __( 'Changes published' ) : pulledTitle,
 					{
 						id: noticeId,
 						description: settled.warning,
 						action: viewSite && {
-							label: __( 'View' ),
+							label: __( 'View site' ),
 							onClick: () => viewSite(),
 							dismissOnSuccess: ! settled.warning,
 						},
 					}
 				);
 			} else if ( settled.kind === 'error' ) {
-				const title = isPush
-					? __( 'Publishing didn’t finish' )
-					: settled.localChangesApplied
-					? /* translators: %s: site name */
-					  sprintf( __( 'Changes pulled into %s' ), siteName() )
-					: __( 'Pulling didn’t finish' );
-				toast.error( title, {
-					id: noticeId,
-					description: [ siteName(), settled.message ].filter( Boolean ).join( ' · ' ),
-					action: settled.localChangesApplied
-						? {
-								label: __( 'Start site' ),
-								onClick: async () => {
-									await connector.startSite( siteId );
-									await queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
-								},
-						  }
-						: openStudioLogsAction( connector ),
-				} );
+				if ( isPush ) {
+					toast.error( __( 'Publishing didn’t finish' ), {
+						id: noticeId,
+						description: settled.message,
+						action: openStudioLogsAction( connector ),
+					} );
+				} else if ( settled.localChangesApplied ) {
+					toast.error( __( 'Site couldn’t restart' ), {
+						id: noticeId,
+						description: __( 'Your changes were pulled successfully.' ),
+						action: {
+							label: __( 'Start site' ),
+							onClick: async () => {
+								await connector.startSite( siteId );
+								await queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
+							},
+						},
+					} );
+				} else {
+					const title = siteName
+						? sprintf(
+								/* translators: %s: local site name */
+								settled.localSiteIncomplete
+									? __( 'Pull failed for %s' )
+									: __( 'Couldn’t pull changes into %s' ),
+								getSiteDisplayName( siteName )
+						  )
+						: __( 'Couldn’t pull changes' );
+					toast.error( title, {
+						id: noticeId,
+						action: {
+							label: __( 'Open Publish' ),
+							dismissOnSuccess: false,
+							onClick: () =>
+								openHeaderPanelRef.current( {
+									panel: 'publish',
+									view: settled.remoteSiteId === undefined ? 'publish' : 'pull',
+									siteId,
+									provider: settled.provider as SitesProviderId | undefined,
+									remoteSiteId: settled.remoteSiteId,
+								} ),
+						},
+					} );
+				}
 			} else if ( settled.kind === 'cancelled' ) {
 				toast.info( isPush ? __( 'Publishing cancelled' ) : __( 'Pull cancelled' ), {
 					id: noticeId,
-					description: siteName(),
 				} );
 			}
 		},
@@ -325,11 +405,18 @@ export function useSettleSync() {
 // language instead, and the raw error goes to the logs. Push keeps the CLI's
 // message: it already names the cause (size limit, live import failure, timeout).
 function getPlainErrorMessage(
-	{ direction, localChangesApplied }: Extract< SyncActivity, { kind: 'error' } >,
+	{
+		direction,
+		localChangesApplied,
+		localSiteIncomplete,
+	}: Extract< SyncActivity, { kind: 'error' } >,
 	canOpenLogs: boolean
 ) {
 	if ( localChangesApplied ) {
 		return __( 'Couldn’t restart the site. Your changes have already been pulled.' );
+	}
+	if ( localSiteIncomplete ) {
+		return __( 'The pull failed. Pull again before starting the site.' );
 	}
 	if ( direction === 'pull' ) {
 		return canOpenLogs
@@ -449,21 +536,5 @@ export function useDisconnectRemoteSite() {
 				queryClient.invalidateQueries( { queryKey: remoteSitesQueryKey( provider, siteId ) } ),
 				queryClient.invalidateQueries( { queryKey: remoteSitesQueryKey( provider ) } ),
 			] ),
-	} );
-}
-
-type CancelSyncVariables = {
-	siteId: string;
-	remoteSiteId: string | number;
-};
-
-export function useCancelSync() {
-	const connector = useConnector();
-	return useMutation( {
-		mutationFn: ( { siteId, remoteSiteId }: CancelSyncVariables ) =>
-			connector.cancelSync( siteId, remoteSiteId ),
-		onError: ( error ) => {
-			console.error( 'Failed to cancel sync:', error );
-		},
 	} );
 }

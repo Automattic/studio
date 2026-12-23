@@ -1,3 +1,4 @@
+import { composerText, setComposerText } from '@/test/composer-input';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { resetAppMessagesForTests } from '@/data/app-messages';
@@ -123,8 +124,7 @@ describe( 'Sidebar in the Studio workspace', () => {
 				name: 'Saved chat',
 			} )
 		).toBeVisible();
-		expect( history.location.pathname ).toBe( '/sites/one/new' );
-		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/slow-chat' ) );
+		expect( history.location.pathname ).toBe( '/sessions/slow-chat' );
 		await waitFor( () => expect( connector.getSession ).toHaveBeenCalledWith( 'slow-chat' ) );
 		fireEvent.click(
 			within( screen.getByRole( 'main' ) ).getByRole( 'button', { name: 'Site menu' } )
@@ -142,7 +142,7 @@ describe( 'Sidebar in the Studio workspace', () => {
 		await ready();
 		const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
 		await waitFor( () => expect( input ).toBeEnabled() );
-		fireEvent.change( input, { target: { value: 'Keep this draft' } } );
+		setComposerText( input, 'Keep this draft' );
 		let navigations = 0;
 		const unsubscribe = history.subscribe( () => navigations++ );
 		const row = screen.getByRole( 'button', { name: 'My site' } );
@@ -150,14 +150,14 @@ describe( 'Sidebar in the Studio workspace', () => {
 		expect( row ).toHaveAttribute( 'aria-expanded', 'false' );
 		fireEvent.click( row );
 		expect( row ).toHaveAttribute( 'aria-expanded', 'true' );
-		expect( input ).toHaveValue( 'Keep this draft' );
+		expect( composerText( input ) ).toBe( 'Keep this draft' );
 		expect( history.location.pathname ).toBe( '/sessions/active-chat' );
 		expect( navigations ).toBe( 0 );
 		unsubscribe();
 	} );
 
-	it( 'opens only the last site when another row is chosen before navigation starts', async () => {
-		const { connector, history, ready } = setup( {
+	it( 'navigates immediately on successive site clicks and keeps the last site expanded', async () => {
+		const { history, ready } = setup( {
 			path: '/sites/one/new',
 			sites: [
 				site(),
@@ -183,7 +183,9 @@ describe( 'Sidebar in the Studio workspace', () => {
 		await ready();
 		await screen.findByRole( 'button', { name: 'Third chat' } );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Second site' } ) );
+		expect( history.location.pathname ).toBe( '/sessions/second-chat' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Third site' } ) );
+		expect( history.location.pathname ).toBe( '/sessions/third-chat' );
 		expect( screen.getByRole( 'button', { name: 'Second site' } ) ).toHaveAttribute(
 			'aria-expanded',
 			'false'
@@ -192,8 +194,12 @@ describe( 'Sidebar in the Studio workspace', () => {
 			'aria-expanded',
 			'true'
 		);
-		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/third-chat' ) );
-		expect( connector.getSession ).not.toHaveBeenCalledWith( 'second-chat' );
+		await waitFor( () =>
+			expect( screen.getByRole( 'button', { name: 'Third site' } ) ).toHaveAttribute(
+				'aria-current',
+				'page'
+			)
+		);
 	} );
 
 	it( 'collapses site groups through the palette while preserving the chat and draft', async () => {
@@ -219,7 +225,7 @@ describe( 'Sidebar in the Studio workspace', () => {
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/collapse-chat' ) );
 		const input = await screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
 		await waitFor( () => expect( input ).toBeEnabled() );
-		fireEvent.change( input, { target: { value: 'Keep the selected chat draft' } } );
+		setComposerText( input, 'Keep the selected chat draft' );
 		expect( screen.getByRole( 'button', { name: 'Collapse all' } ) ).toBeVisible();
 		const groups = () =>
 			Object.keys( localStorage ).filter( ( key ) => key.startsWith( 'studio-ui-sidebar-group-' ) );
@@ -229,7 +235,7 @@ describe( 'Sidebar in the Studio workspace', () => {
 			expect( screen.getByRole( 'button', { name } ) ).toHaveAttribute( 'aria-expanded', 'false' );
 		}
 		expect( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ) ).toBe( input );
-		expect( input ).toHaveValue( 'Keep the selected chat draft' );
+		expect( composerText( input ) ).toBe( 'Keep the selected chat draft' );
 		expect( history.location.pathname ).toBe( '/sessions/collapse-chat' );
 		expect( screen.queryByRole( 'button', { name: 'Collapse all' } ) ).not.toBeInTheDocument();
 		expect( groups().map( ( key ) => localStorage.getItem( key ) ) ).toEqual( stored );
@@ -274,6 +280,29 @@ describe( 'Sidebar in the Studio workspace', () => {
 				.filter( ( action ) => action.closest( 'li' ) === row )
 				.map( ( action ) => action.getAttribute( 'aria-label' ) || action.textContent )
 		).toEqual( [ 'My site', 'New chat for My site', 'Start My site' ] );
+	} );
+
+	it( 'keeps the visible chat count steady when visiting an older chat', async () => {
+		const { ready, history } = setup( {
+			path: '/sessions/chat-0',
+			sessions: Array.from( { length: 8 }, ( _, index ) =>
+				chat( {
+					id: `chat-${ index }`,
+					title: `Chat ${ index }`,
+					updatedAt: new Date( 2026, 0, 8 - index ).toISOString(),
+				} )
+			),
+		} );
+		await ready();
+		const chats = within( await screen.findByRole( 'group', { name: 'My site chats' } ) );
+		await act( () => history.push( '/sessions/chat-7' ) );
+		expect( chats.getAllByRole( 'button', { name: /^Chat / } ) ).toHaveLength( 5 );
+		const recent = within( screen.getByRole( 'group', { name: 'Recent' } ) );
+		fireEvent.contextMenu( recent.getByRole( 'button', { name: 'Chat 7' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Show in site' } ) );
+		await waitFor( () => expect( chats.getByRole( 'button', { name: 'Chat 7' } ) ).toHaveFocus() );
+		await act( () => history.push( '/sessions/chat-0' ) );
+		expect( chats.getAllByRole( 'button', { name: /^Chat / } ) ).toHaveLength( 8 );
 	} );
 
 	it( 'reveals site chats in batches of ten after the first five', async () => {
@@ -362,7 +391,13 @@ describe( 'Sidebar in the Studio workspace', () => {
 		await refreshSessions( [ chat( { id: 'pinned-chat', title: 'Homepage polish' } ) ] );
 		const chats = within( await screen.findByRole( 'group', { name: 'My site chats' } ) );
 		const row = await chats.findByRole( 'button', { name: 'Homepage polish' } );
-		fireEvent.click( within( row.parentElement! ).getByRole( 'button', { name: 'Pin chat' } ) );
+		fireEvent.click(
+			within( row.parentElement! ).getByRole( 'button', {
+				name: 'More chat actions',
+				description: 'Homepage polish',
+			} )
+		);
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Pin' } ) );
 		const group = within( await screen.findByRole( 'group', { name: 'Pinned' } ) );
 		const shortcut = group.getByRole( 'button', { name: 'Homepage polish' } );
 		expect(
@@ -373,12 +408,15 @@ describe( 'Sidebar in the Studio workspace', () => {
 		);
 		expect(
 			within( shortcut.parentElement!.parentElement! ).getByRole( 'button', {
-				name: 'Unpin chat',
+				name: 'More chat actions',
+				description: 'Homepage polish',
 			} )
 		).toBeInTheDocument();
 		fireEvent.contextMenu( shortcut );
 		expect( await screen.findByRole( 'menuitem', { name: 'Unpin' } ) ).toBeVisible();
 		fireEvent.click( screen.getByRole( 'menuitem', { name: 'Archive' } ) );
+		const confirmation = await screen.findByRole( 'dialog', { name: 'Archive chat?' } );
+		fireEvent.click( within( confirmation ).getByRole( 'button', { name: 'Archive' } ) );
 		await waitFor( () =>
 			expect( screen.queryByRole( 'group', { name: 'Pinned' } ) ).not.toBeInTheDocument()
 		);
@@ -414,6 +452,8 @@ describe( 'Sidebar in the Studio workspace', () => {
 			fireEvent.click(
 				within( pinned.parentElement! ).getByRole( 'button', { name: 'Archive chat' } )
 			);
+			const confirmation = await screen.findByRole( 'dialog', { name: 'Archive chat?' } );
+			fireEvent.click( within( confirmation ).getByRole( 'button', { name: 'Archive' } ) );
 			await waitFor( () =>
 				expect( screen.queryAllByRole( 'button', { name: 'Pinned conversation' } ) ).toHaveLength(
 					0

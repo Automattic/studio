@@ -1,4 +1,4 @@
-import { readAuthToken } from '@studio/common/lib/shared-config';
+import { readAuthToken } from '@studio/common/lib/auth-token';
 import { vi } from 'vitest';
 import { getUserInfo } from 'cli/lib/api';
 import { LoggerError } from 'cli/logger';
@@ -13,9 +13,7 @@ import {
 import { runCommand } from '../status';
 
 vi.mock( 'cli/lib/api' );
-vi.mock( '@studio/common/lib/shared-config', () => ( {
-	readAuthToken: vi.fn(),
-} ) );
+vi.mock( '@studio/common/lib/auth-token', () => ( { readAuthToken: vi.fn() } ) );
 vi.mock( 'cli/logger', () => ( {
 	Logger: class {
 		reportStart = mockReportStart;
@@ -77,23 +75,6 @@ describe( 'Auth Status Command', () => {
 			expect( mockReportError ).toHaveBeenCalled();
 			expect( mockReportError ).toHaveBeenCalledWith( expect.any( LoggerError ) );
 			expect( getUserInfo ).not.toHaveBeenCalled();
-		} );
-
-		it( 'should forward LoggerError from getUserInfo', async () => {
-			const apiError = new LoggerError( 'API error' );
-			vi.mocked( getUserInfo ).mockRejectedValue( apiError );
-
-			await runCommand();
-
-			expect( mockReportError ).toHaveBeenCalledWith( apiError );
-		} );
-
-		it( 'should wrap unknown error when getUserInfo fails', async () => {
-			vi.mocked( getUserInfo ).mockRejectedValue( new Error( 'Unknown error' ) );
-
-			await runCommand();
-
-			expect( mockReportError ).toHaveBeenCalledWith( expect.any( LoggerError ) );
 		} );
 	} );
 

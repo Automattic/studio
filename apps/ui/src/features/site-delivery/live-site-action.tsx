@@ -1,12 +1,5 @@
 import { getLatestLinkedPreview, getPreviewPublishWarning } from '@studio/common/lib/snapshots';
-import { getProviderSites, type RemoteSite, type SitesProviderId } from '@studio/providers';
-import { __, sprintf } from '@wordpress/i18n';
-import { useRef } from 'react';
-import { useAuthUser } from '@/data/queries/use-auth-user';
-import { usePreviewStatus } from '@/data/queries/use-preview-status';
-import { useSnapshots } from '@/data/queries/use-snapshots';
-import { usePushSite, usePullSite } from '@/data/queries/use-sync-site';
-import { useTransferSelection, FilePicker } from '@/features/sync';
+import { getPushUsersWarning, pushesDatabase } from '@studio/common/lib/sync/push-warnings';
 import {
 	AlertDialog,
 	Button,
@@ -20,7 +13,18 @@ import {
 	SelectValue,
 	SelectContent,
 	SelectItem,
-} from '@/lib/ui';
+} from '@studio/ds';
+import { getProviderSites, type RemoteSite, type SitesProviderId } from '@studio/providers';
+import { __, sprintf } from '@wordpress/i18n';
+import { useId, useRef, useState, type RefObject } from 'react';
+import { useAuthUser } from '@/data/queries/use-auth-user';
+import { usePreviewStatus } from '@/data/queries/use-preview-status';
+import { useSnapshots } from '@/data/queries/use-snapshots';
+import { usePushSite, usePullSite } from '@/data/queries/use-sync-site';
+import { getRemoteSiteHostname, getRemoteSiteName } from '@/data/remote-site-name';
+import { getSiteDisplayName } from '@/data/site-display-name';
+import { useTransferSelection, FilePicker } from '@/features/sync';
+import { PublishFilesDialog, PublishOptionsControl } from './publish-options-control';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 
@@ -31,10 +35,11 @@ export function LiveSiteAction( {
 	direction = 'push',
 	disabled,
 	publishing = false,
-	firstPublish = false,
 	forceEntireSite = false,
+	confirmation,
+	onConfirmPublish,
 	onBack,
-	onPublishStarted,
+	returnFocus,
 }: {
 	site: SiteDetails;
 	provider: SitesProviderId;
@@ -42,16 +47,17 @@ export function LiveSiteAction( {
 	direction?: 'push' | 'pull';
 	disabled?: boolean;
 	publishing?: boolean;
-	firstPublish?: boolean;
 	forceEntireSite?: boolean;
+	confirmation?: 'changes' | 'again';
+	onConfirmPublish?: () => void;
 	onBack?: () => void;
-	onPublishStarted?: () => void;
+	returnFocus?: RefObject< HTMLButtonElement | null >;
 } ) {
 	const descriptor = getProviderSites( provider );
 	const user = useAuthUser();
 	const snapshots = useSnapshots( user.data?.id );
 	const linkedPreview =
-		direction === 'push' && descriptor.previews
+		confirmation && descriptor.previews
 			? getLatestLinkedPreview( snapshots.data ?? [], site.id, Number( remote.id ) )
 			: undefined;
 	const status = usePreviewStatus( linkedPreview, !! linkedPreview?.versionId );
@@ -59,7 +65,12 @@ export function LiveSiteAction( {
 		linkedPreview && status.data?.localChanged === true
 			? getPreviewPublishWarning( linkedPreview )
 			: undefined;
+	const databaseWarningId = useId();
 	const cancel = useRef< HTMLButtonElement >( null );
+	const publishOptionsTrigger = useRef< HTMLButtonElement >( null );
+	const [ confirmationView, setConfirmationView ] = useState<
+		'confirm' | 'files' | 'review-files'
+	>( 'confirm' );
 	const selection = useTransferSelection(
 		site,
 		provider,
@@ -70,8 +81,13 @@ export function LiveSiteAction( {
 	);
 	const push = usePushSite();
 	const pull = usePullSite();
-	const issue = descriptor.issue( remote, direction );
-	const blocked = !! issue || selection.blocked || selection.loading || !! selection.error;
+	const issue = descriptor.issue?.( remote, direction );
+	const hostname = getRemoteSiteHostname( remote.url ) || getRemoteSiteName( remote );
+	const canAdjustSelection = !! onConfirmPublish && descriptor.selective;
+	const blocked =
+		!! issue ||
+		selection.loading ||
+		( ! canAdjustSelection && ( selection.blocked || !! selection.error ) );
 	const working = push.isPending || publishing;
 	const checking = direction === 'push' && ! working && selection.loading;
 	const submit = () => {
@@ -81,7 +97,7 @@ export function LiveSiteAction( {
 				...variables,
 				options: descriptor.selective ? selection.options.push : undefined,
 			} );
-			onPublishStarted?.();
+			if ( confirmation ) onBack?.();
 		} else {
 			pull.mutate( {
 				...variables,
@@ -90,22 +106,28 @@ export function LiveSiteAction( {
 			onBack?.();
 		}
 	};
+	const showDatabaseWarning =
+		confirmation && descriptor.selective && pushesDatabase( selection.options.push.optionsToSync );
 	const action = (
 		<Button
-			variant="accent"
+			ref={ onConfirmPublish ? returnFocus : undefined }
+			variant={ direction === 'pull' || showDatabaseWarning ? 'destructive' : 'accent' }
 			disabled={ disabled || blocked || working }
 			loading={ working || checking }
-			onClick={ submit }
+			aria-describedby={ showDatabaseWarning ? databaseWarningId : undefined }
+			onClick={ onConfirmPublish ?? submit }
 		>
-			{ direction === 'push'
-				? working
-					? __( 'Publishing…' )
-					: checking
-					? __( 'Checking…' )
-					: forceEntireSite
-					? __( 'Publish' )
-					: __( 'Publish changes' )
-				: __( 'Pull changes' ) }
+			{ direction === 'pull'
+				? __( 'Replace selected content' )
+				: working
+				? __( 'Updating…' )
+				: checking
+				? __( 'Checking…' )
+				: confirmation
+				? __( 'Publish changes' )
+				: onConfirmPublish
+				? __( 'Update…' )
+				: __( 'Update' ) }
 		</Button>
 	);
 	const message =
@@ -114,60 +136,121 @@ export function LiveSiteAction( {
 			? selection.warning ??
 			  ( selection.blocked ? __( 'Select something to publish.' ) : undefined )
 			: undefined );
-	const includesDatabase = selection.options.push.optionsToSync?.some(
-		( option ) => option === 'all' || option === 'sqls'
+	const publishMessage = ! working && ! checking && ( message || selection.error ) && (
+		<p role="status" className={ confirmation ? styles.changeStatus : styles.footerStatus }>
+			{ message }
+			{ selection.error && (
+				<>
+					{ ' ' }
+					{ __( 'Publish options could not be loaded.' ) }{ ' ' }
+					<Button variant="inline-link" size="inline" onClick={ selection.retry }>
+						{ __( 'Try again' ) }
+					</Button>
+				</>
+			) }
+		</p>
 	);
-	const firstPushWarning =
-		firstPublish && descriptor.selective && ! forceEntireSite && includesDatabase
-			? __(
-					'Publishing the database replaces anything that changed on your live WordPress, like new comments or orders.'
-			  )
-			: undefined;
 	const choices = [
 		{ value: 'all', label: __( 'Entire site' ) },
 		{ value: 'files', label: __( 'Files only' ) },
 		{ value: 'content', label: __( 'Content and settings only' ) },
 		{ value: 'custom', label: __( 'Choose files…' ) },
 	] as const;
+	// Pulled files are picked from the website's backups.
+	const pullChoices = descriptor.hasBackups
+		? choices
+		: choices.filter( ( choice ) => choice.value !== 'custom' );
+	if ( confirmation && confirmationView === 'files' )
+		return (
+			<PublishFilesDialog
+				site={ site }
+				provider={ provider }
+				remote={ remote }
+				selection={ selection }
+				onClose={ () => setConfirmationView( 'review-files' ) }
+			/>
+		);
+	if ( confirmation )
+		return (
+			<AlertDialog open onOpenChange={ ( open ) => ! open && onBack?.() }>
+				<DialogContent
+					layout="compact"
+					initialFocus={ confirmationView === 'review-files' ? publishOptionsTrigger : cancel }
+					finalFocus={ returnFocus }
+				>
+					<DialogHeader>
+						<DialogTitle>
+							{ sprintf(
+								/* translators: %s: live site's domain. */ confirmation === 'again'
+									? __( 'Publish to %s again?' )
+									: __( 'Publish to %s?' ),
+								hostname
+							) }
+						</DialogTitle>
+						<DialogDescription render={ <div /> }>
+							<p>{ __( 'The selected changes will be visible on the live site.' ) }</p>
+							{ previewWarning && <p>{ previewWarning }</p> }
+							{ showDatabaseWarning && (
+								<p id={ databaseWarningId }>
+									{ __(
+										'Publishing the database replaces changes made on the live site, including new comments or orders.'
+									) }
+									{ ` ${ getPushUsersWarning() }` }
+								</p>
+							) }
+						</DialogDescription>
+					</DialogHeader>
+					{ publishMessage }
+					{ descriptor.selective && (
+						<PublishOptionsControl
+							selection={ selection }
+							disabled={ disabled || working }
+							onChooseFiles={ () => setConfirmationView( 'files' ) }
+							triggerRef={ publishOptionsTrigger }
+						/>
+					) }
+					<DialogFooter>
+						<Button ref={ cancel } onClick={ onBack }>
+							{ __( 'Cancel' ) }
+						</Button>
+						{ action }
+					</DialogFooter>
+				</DialogContent>
+			</AlertDialog>
+		);
 	if ( direction === 'push' )
 		return (
 			<div className={ styles.publishAction }>
-				{ ! working && ! checking && ( previewWarning || message || selection.error ) && (
-					<p role="status" className={ styles.changeStatus }>
-						{ previewWarning }
-						{ previewWarning && ( message || selection.error ) ? ' ' : null }
-						{ message }
-						{ selection.error && (
-							<>
-								{ ' ' }
-								{ __( 'Publish options could not be loaded.' ) }{ ' ' }
-								<Button variant="inline-link" size="inline" onClick={ selection.retry }>
-									{ __( 'Try again' ) }
-								</Button>
-							</>
-						) }
-					</p>
-				) }
-				{ firstPushWarning && ! working && ! blocked && (
-					<p className={ styles.changeStatus }>{ firstPushWarning }</p>
-				) }
 				{ action }
+				{ publishMessage }
 			</div>
 		);
 	return (
 		<AlertDialog open onOpenChange={ ( open ) => ! open && onBack?.() }>
-			<DialogContent layout="confirmation" initialFocus={ cancel } finalFocus={ false }>
+			<DialogContent layout="compact" initialFocus={ cancel } finalFocus={ false }>
 				<DialogHeader>
-					<DialogTitle>{ __( 'Pull from live site?' ) }</DialogTitle>
-					<DialogDescription>
+					<DialogTitle>
 						{ sprintf(
-							/* translators: %s: the live site's domain. */
-							__( 'Pull from %s.' ),
-							new URL( remote.url ).hostname
-						) }{ ' ' }
-						{ __(
-							"This replaces the selected parts of your local WordPress with the live site. Any changes you haven't pushed in those parts will be lost."
+							/* translators: %s: local site's name. */
+							__( 'Replace content on %s?' ),
+							getSiteDisplayName( site.name )
 						) }
+					</DialogTitle>
+					<DialogDescription render={ <div /> }>
+						<p>
+							{ sprintf(
+								/* translators: %s: the live site's domain. */
+								__(
+									'This replaces the selected parts of your local site with what’s on %s. Any local changes in those parts will be lost.'
+								),
+								hostname
+							) }
+						</p>
+						{ descriptor.hasBackups &&
+							selection.filesUnavailable &&
+							selection.scope !== 'custom' && (
+								<p>{ __( 'Choosing individual files requires a backup of this website.' ) }</p>
+							) }
 					</DialogDescription>
 				</DialogHeader>
 				{ descriptor.selective && (
@@ -175,14 +258,14 @@ export function LiveSiteAction( {
 						<Select
 							value={ selection.scope }
 							onValueChange={ ( value ) => value && selection.setScope( value ) }
-							items={ choices }
+							items={ pullChoices }
 							disabled={ disabled || selection.loadingFiles }
 						>
-							<SelectTrigger aria-label={ __( 'What to pull' ) } fullWidth>
+							<SelectTrigger aria-label={ __( 'What to replace' ) } fullWidth>
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
-								{ choices.map( ( choice ) => (
+								{ pullChoices.map( ( choice ) => (
 									<SelectItem
 										key={ choice.value }
 										value={ choice.value }
@@ -193,7 +276,9 @@ export function LiveSiteAction( {
 								) ) }
 							</SelectContent>
 						</Select>
-						{ selection.scope === 'custom' && <FilePicker selection={ selection } /> }
+						{ selection.scope === 'custom' && ! selection.filesUnavailable && (
+							<FilePicker selection={ selection } />
+						) }
 					</>
 				) }
 				{ message && (
@@ -201,8 +286,20 @@ export function LiveSiteAction( {
 						{ message }
 					</p>
 				) }
-				{ selection.filesUnavailable && (
-					<p>{ __( 'Choosing individual files requires a backup of this website.' ) }</p>
+				{ descriptor.hasBackups && selection.filesUnavailable && selection.scope === 'custom' && (
+					<p role="status">
+						{ __(
+							'Your selected files are unavailable. Retry the backup check or choose another option to continue.'
+						) }{ ' ' }
+						<Button
+							variant="inline-link"
+							size="inline"
+							disabled={ selection.loading }
+							onClick={ selection.retry }
+						>
+							{ __( 'Try again' ) }
+						</Button>
+					</p>
 				) }
 				{ selection.error && (
 					<p role="alert" className={ styles.changeStatus }>
@@ -213,7 +310,7 @@ export function LiveSiteAction( {
 					</p>
 				) }
 				<DialogFooter>
-					<Button ref={ cancel } variant="outline" onClick={ onBack }>
+					<Button ref={ cancel } onClick={ onBack }>
 						{ __( 'Cancel' ) }
 					</Button>
 					{ action }

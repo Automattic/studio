@@ -18,8 +18,15 @@ interface StylesheetFace {
 
 // Google Fonts only serves woff2 files split into unicode-range subsets to
 // browsers it recognizes; other clients get one full TrueType file per weight.
-const BROWSER_USER_AGENT =
-	'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36';
+// A browser is recognized as it is, and Google Fonts refuses a request whose
+// User-Agent a page set itself.
+const STYLESHEET_HEADERS: HeadersInit | undefined =
+	'document' in globalThis || 'WorkerGlobalScope' in globalThis
+		? undefined
+		: {
+				'User-Agent':
+					'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36',
+		  };
 
 const slugify = ( name: string ) =>
 	name
@@ -71,17 +78,16 @@ function parseFontFaces( css: string ): StylesheetFace[] {
 }
 
 /**
- * Downloads the font files behind a Google Fonts stylesheet URL, hands each to
- * `writeFontFile` at its path in the theme (under assets/fonts), and returns the
- * theme.json `fontFace` entries, keyed by family name, pointing at them.
+ * Downloads the font files behind a Google Fonts stylesheet URL into the theme's
+ * assets/fonts directory and returns the theme.json `fontFace` entries, keyed by
+ * family name, pointing at them. `write` saves a file, creating its folders.
  */
 export async function downloadThemeFonts(
 	stylesheetUrl: string,
-	writeFontFile: ( themePath: string, data: Uint8Array ) => Promise< void >
+	themeDir: string,
+	write: ( file: string, data: Uint8Array ) => Promise< void >
 ): Promise< Record< string, ThemeFontFace[] > > {
-	const response = await fetchOk( stylesheetUrl, {
-		headers: { 'User-Agent': BROWSER_USER_AGENT },
-	} );
+	const response = await fetchOk( stylesheetUrl, { headers: STYLESHEET_HEADERS } );
 	const faces = parseFontFaces( await response.text() ).map( ( face ) => {
 		const min = Math.min( ...face.weights );
 		const max = Math.max( ...face.weights );
@@ -107,7 +113,7 @@ export async function downloadThemeFonts(
 	await Promise.all(
 		faces.map( async ( face ) => {
 			const data = new Uint8Array( await ( await fetchOk( face.url ) ).arrayBuffer() );
-			await writeFontFile( face.file, data );
+			await write( `${ themeDir }/${ face.file }`, data );
 		} )
 	);
 

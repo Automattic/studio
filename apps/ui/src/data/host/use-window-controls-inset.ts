@@ -1,6 +1,8 @@
+import { useWindowControlsOverlay } from '@studio/ds/hooks';
+import { isRTL } from '@wordpress/i18n';
 import { createContext, useContext } from 'react';
+import { useTrafficLightSpace } from '@/data/host/use-traffic-light-space';
 import { useWindowControlsSurface } from '@/data/host/use-window-controls-surface';
-import { useWindowControlsOverlay } from '@/lib/hooks';
 
 /**
  * Whether the surrounding panel reaches the window's physical top-right corner,
@@ -20,4 +22,17 @@ export function useWindowControlsInset( surface: 'content' | 'toolbar' ): number
 	const inset = inCorner && windowControls ? windowControls.controlsWidth : 0;
 	useWindowControlsSurface( inset > 0 ? surface : null );
 	return inset;
+}
+
+/**
+ * Inset for the trailing header controls, including the native window buttons
+ * on Windows/Linux in LTR and macOS in RTL.
+ */
+export function useInlineEndControlsInset(): string {
+	const windowControls = useWindowControlsOverlay();
+	const trafficLightSpace = useTrafficLightSpace();
+	if ( isRTL() ) {
+		return trafficLightSpace.end ? 'var(--traffic-light-space)' : 'var(--band-inset)';
+	}
+	return `calc(var(--band-inset) + ${ windowControls?.controlsWidth ?? 0 }px)`;
 }

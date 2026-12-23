@@ -1,4 +1,8 @@
-import { PullCommandLoggerAction, SyncCommandLoggerAction } from '@studio/common/logger-actions';
+import {
+	PreviewCommandLoggerAction,
+	PullCommandLoggerAction,
+	SyncCommandLoggerAction,
+} from '@studio/common/logger-actions';
 import type { SyncActivity } from '@studio/common/lib/sync/activity';
 import type { PushPhase } from '@studio/common/types/sync';
 
@@ -8,6 +12,18 @@ import type { PushPhase } from '@studio/common/types/sync';
 // A cancelled sync rejects with this message. Class identity is lost crossing
 // IPC and HTTP, so the message is the wire format — see `isSyncCancelledError`.
 export const SYNC_CANCELLED_MESSAGE = 'STUDIO_SYNC_CANCELLED';
+
+// The IPC message a host sends a CLI sync command to cancel it. Signals can't do this: on
+// Windows, `child.kill()` terminates the process outright.
+export const CANCEL_SYNC_MESSAGE = { topic: 'cancelSync' } as const;
+
+export function isCancelSyncMessage( message: unknown ): boolean {
+	return (
+		typeof message === 'object' &&
+		message !== null &&
+		( message as { topic?: unknown } ).topic === CANCEL_SYNC_MESSAGE.topic
+	);
+}
 
 export class SyncCancelledError extends Error {
 	constructor() {
@@ -24,10 +40,17 @@ export function isSyncCancelledError( error: unknown ): boolean {
 	return message.includes( SYNC_CANCELLED_MESSAGE );
 }
 
-// The phases where the work is still local — the export and the upload. Like
-// `PULL_REMOTE_ACTIONS` below this is an allow-list, so the remote phases added
-// after the import starts stay uncancellable by default.
-const CANCELLABLE_PUSH_PHASES: PushPhase[] = [ 'creatingBackup', 'uploading' ];
+// The phases before the remote import starts. Like `CANCELLABLE_PULL_ACTIONS` below
+// this is an allow-list, so the phases added after the import starts stay
+// uncancellable by default.
+const CANCELLABLE_PUSH_PHASES: PushPhase[] = [
+	'creatingBackup',
+	'startingSite',
+	'generatingStaticSite',
+	'stoppingSite',
+	'uploading',
+	'waitingForRemote',
+];
 
 /**
  * A push can be stopped until the remote import is initiated. After that the
@@ -40,11 +63,16 @@ export function canCancelPush( phase: PushPhase | undefined ): boolean {
 
 // Everything the CLI's `pull` reports before it writes to the local site. This is an allow-list
 // rather than a deny-list: an action we don't recognise is treated as local work in progress.
-const PULL_REMOTE_ACTIONS: string[] = [
+const CANCELLABLE_PULL_ACTIONS: string[] = [
 	// The Reprint pull.
 	PullCommandLoggerAction.LOAD_SITES,
 	PullCommandLoggerAction.LOAD_WPCOM_SITES,
 	PullCommandLoggerAction.PREFLIGHT,
+	// A first Reprint pull's download, into Reprint's own folder; a re-run resumes it. A re-pull's
+	// download and the steps after it report `UPDATE_SITE` instead, as they change the site.
+	PullCommandLoggerAction.DOWNLOAD_FILES,
+	// Saving the "Before pull" checkpoint, which reads the site and writes only outside it.
+	PullCommandLoggerAction.SAVE_CHECKPOINT,
 	// The Jetpack Backup pull: its first local write is `stopSite`.
 	SyncCommandLoggerAction.START_DAEMON,
 	SyncCommandLoggerAction.FETCH_REMOTE_SITES,
@@ -59,8 +87,27 @@ const PULL_REMOTE_ACTIONS: string[] = [
  */
 export function canCancelPull( action: string | undefined ): boolean {
 	// No progress reported yet: the CLI has not started doing anything local.
-	return action === undefined || PULL_REMOTE_ACTIONS.includes( action );
+	return action === undefined || CANCELLABLE_PULL_ACTIONS.includes( action );
 }
+
+// After upload, stopping only ends the local wait. WordPress.com may still finish the rebuild.
+const CANCELLABLE_PREVIEW_ACTIONS: string[] = [
+	PreviewCommandLoggerAction.VALIDATE,
+	PreviewCommandLoggerAction.ARCHIVE,
+	PreviewCommandLoggerAction.UPLOAD,
+	PreviewCommandLoggerAction.READY,
+];
+
+/**
+ * Keep waiting for first builds so a new site is never left without a local record.
+ */
+export function canCancelPreview( action: string | undefined ): boolean {
+	return action === undefined || CANCELLABLE_PREVIEW_ACTIONS.includes( action );
+}
+
+// One preview create or update runs per local site, so cancel uses this key in
+// place of a remote site id.
+export const PREVIEW_SYNC_ID = 'preview';
 
 /**
  * Whether stopping the CLI now cancels this sync. A push or pull past the
@@ -72,6 +119,12 @@ export function canCancelSyncActivity( activity: SyncActivity | null | undefined
 	}
 	if ( activity.direction === 'push' ) {
 		return canCancelPush( activity.phase );
+	}
+	if ( activity.direction === 'preview' ) {
+		return (
+			canCancelPreview( activity.action ) &&
+			( activity.action !== PreviewCommandLoggerAction.READY || !! activity.hostname )
+		);
 	}
 	return activity.direction === 'pull' && canCancelPull( activity.action );
 }

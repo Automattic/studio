@@ -93,6 +93,18 @@ async function hashFiles(
 	return files;
 }
 
+// Integers a number holds are written as numbers, so versions taken before big integers were read
+// stay the same.
+function serializeValue( _: string, value: unknown ): unknown {
+	if ( value instanceof Uint8Array ) {
+		return Buffer.from( value ).toString( 'base64' );
+	}
+	if ( typeof value === 'bigint' ) {
+		return Number.isSafeInteger( Number( value ) ) ? Number( value ) : value.toString();
+	}
+	return value;
+}
+
 /**
  * Hashes the rows of every table in the site's database, except the rows WordPress rewrites on its
  * own (see `isVolatileRow`).
@@ -114,17 +126,16 @@ async function hashDatabase( siteFolder: string ): Promise< string | null > {
 			.all() as { name: string }[];
 		for ( const { name } of tables ) {
 			hash.update( `table:${ name }\n` );
-			for ( const row of database
-				.prepare( `SELECT * FROM "${ name.replace( /"/g, '""' ) }" ORDER BY rowid` )
-				.iterate() as Iterable< Record< string, unknown > > ) {
+			const rows = database.prepare(
+				`SELECT * FROM "${ name.replace( /"/g, '""' ) }" ORDER BY rowid`
+			);
+			// Plugins store integers past what a JavaScript number holds, such as PHP_INT_MAX.
+			rows.setReadBigInts( true );
+			for ( const row of rows.iterate() as Iterable< Record< string, unknown > > ) {
 				if ( isVolatileRow( name, row ) ) {
 					continue;
 				}
-				hash.update(
-					JSON.stringify( Object.values( row ), ( _, value ) =>
-						value instanceof Uint8Array ? Buffer.from( value ).toString( 'base64' ) : value
-					) + '\n'
-				);
+				hash.update( JSON.stringify( Object.values( row ), serializeValue ) + '\n' );
 			}
 		}
 		return hash.digest( 'hex' );

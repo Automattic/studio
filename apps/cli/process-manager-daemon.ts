@@ -1,6 +1,7 @@
 import { ChildProcess, spawn, spawnSync } from 'child_process';
 import fs, { createWriteStream, WriteStream } from 'fs';
 import net from 'net';
+import os from 'os';
 import path from 'path';
 import readline from 'readline';
 import { withoutOversizedEnvValues } from 'cli/lib/child-env';
@@ -9,6 +10,8 @@ import {
 	PROCESS_MANAGER_CONTROL_SOCKET_PATH,
 	PROCESS_MANAGER_EVENTS_SOCKET_PATH,
 } from 'cli/lib/paths';
+import { prunePmLogs } from 'cli/lib/prune-pm-logs';
+import { assertSiteCapacity } from 'cli/lib/site-capacity';
 import { SocketServer } from 'cli/lib/socket';
 import {
 	ProcessDescription,
@@ -17,20 +20,18 @@ import {
 	daemonEventSchema,
 	DaemonRequest,
 	daemonRequestSchema,
+	SITE_PROCESS_PREFIX,
 } from 'cli/lib/types/process-manager-ipc';
 import { ManagerMessage } from 'cli/lib/types/wordpress-server-ipc';
 
 const SOCKET_TIMEOUT_MS = 2_500;
 const STOP_TIMEOUT_MS = 2_500;
+const LOG_PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 // In-memory tail of stderr kept per child so we can include the current invocation's error
 // output in the `exit` event. Bounded to avoid unbounded memory growth on chatty processes.
 const STDERR_BUFFER_MAX_LINES = 100;
 const STDERR_BUFFER_MAX_BYTES = 16 * 1024;
-
-// Cap on concurrently running site processes, at roughly 120 MB of memory each.
-const SITE_PROCESS_PREFIX = 'studio-site-';
-const MAX_RUNNING_SITES = 36;
 
 type ManagedProcessBase = {
 	pmId: number;
@@ -47,7 +48,7 @@ type ManagedProcessBase = {
 	stderrBufferBytes: number;
 	settled: boolean;
 	// Track child pids of the child process so that they aren't orphaned when the parent exits.
-	grandchildrenPids?: number[];
+	grandchildrenPids?: Set< number >;
 };
 type ManagedProcessRunning = ManagedProcessBase & {
 	pid: number;
@@ -103,15 +104,29 @@ export class ProcessManagerDaemon {
 	private readonly managedProcesses = new Map< number, ManagedProcess >();
 	private nextPmId = 1;
 	private shutdownPromise: Promise< void > | null = null;
+	private shuttingDown = false;
+
+	constructor( private readonly evalOwned = false ) {}
 
 	async start(): Promise< void > {
 		fs.mkdirSync( PROCESS_MANAGER_LOGS_DIR, { recursive: true } );
+		const pruneLogs = () => void prunePmLogs().catch( () => undefined );
+		pruneLogs();
+		setInterval( pruneLogs, LOG_PRUNE_INTERVAL_MS ).unref();
+
 		this.controlServer.on( 'message', ( { message, socket } ) => {
 			void this.handleDecodedRequest( socket, message );
 		} );
 		await this.eventsServer.listen();
 		await this.controlServer.listen();
 
+		if ( this.evalOwned ) {
+			process.once( 'disconnect', () => void this.shutdown( 'eval owner disconnected' ) );
+			if ( ! process.connected ) {
+				await this.shutdown( 'eval owner disconnected' );
+				return;
+			}
+		}
 		process.on( 'SIGINT', () => void this.shutdown( 'signal' ) );
 		process.on( 'SIGTERM', () => void this.shutdown( 'signal' ) );
 		process.on( 'exit', () => {
@@ -135,7 +150,9 @@ export class ProcessManagerDaemon {
 			const response = await this.handleRequest( request );
 			this.controlServer.sendAndClose( socket, response );
 
-			if ( request.type === 'kill-daemon' ) {
+			// In an eval, `site stop --all` can stop the sites without losing the
+			// case's supervisor for subsequent starts.
+			if ( request.type === 'kill-daemon' && ! this.evalOwned ) {
 				setImmediate( () => {
 					void this.finalizeShutdownByClosingSocketServersAndExiting();
 				} );
@@ -154,7 +171,7 @@ export class ProcessManagerDaemon {
 			case 'ping':
 				return {
 					type: 'result',
-					payload: {},
+					payload: { version: __STUDIO_CLI_VERSION__ },
 				};
 			case 'start-process': {
 				const processDesc = await this.startProcess(
@@ -207,34 +224,22 @@ export class ProcessManagerDaemon {
 		return undefined;
 	}
 
-	private getRunningSiteCount(): number {
-		let count = 0;
-		for ( const proc of this.managedProcesses.values() ) {
-			if ( proc.status === 'online' && proc.name.startsWith( SITE_PROCESS_PREFIX ) ) {
-				count++;
-			}
-		}
-		return count;
-	}
-
 	private async startProcess(
 		processName: string,
 		scriptPath: string,
 		env: NodeJS.ProcessEnv,
 		args: string[]
 	): Promise< ProcessDescription > {
+		if ( this.evalOwned && ( this.shuttingDown || this.shutdownPromise ) ) {
+			throw new Error( 'The eval daemon is stopping its processes' );
+		}
 		const existing = this.getManagedProcessByName( processName );
 		if ( existing && existing.status === 'online' ) {
 			return this.toProcessDescription( existing );
 		}
 
 		if ( processName.startsWith( SITE_PROCESS_PREFIX ) ) {
-			const runningSites = this.getRunningSiteCount();
-			if ( runningSites >= MAX_RUNNING_SITES ) {
-				throw new Error(
-					`CAPACITY_LIMIT_REACHED: Cannot start site. The maximum number of running sites has been reached (${ runningSites }/${ MAX_RUNNING_SITES }). Stop some running sites first.`
-				);
-			}
+			assertSiteCapacity( this.managedProcesses.values() );
 		}
 
 		const pmId = this.nextPmId++;
@@ -288,13 +293,14 @@ export class ProcessManagerDaemon {
 				},
 			} );
 
-			if (
-				event.success &&
-				event.data.type === 'process-message' &&
-				event.data.payload.raw.topic === 'server-process-started'
-			) {
-				managedProcess.grandchildrenPids ??= [];
-				managedProcess.grandchildrenPids.push( event.data.payload.raw.data.pid );
+			if ( event.success && event.data.type === 'process-message' ) {
+				const message = event.data.payload.raw;
+				if ( message.topic === 'server-process-started' ) {
+					managedProcess.grandchildrenPids ??= new Set();
+					managedProcess.grandchildrenPids.add( message.data.pid );
+				} else if ( message.topic === 'server-process-stopped' ) {
+					managedProcess.grandchildrenPids?.delete( message.data.pid );
+				}
 			}
 
 			if ( event.success ) {
@@ -555,6 +561,7 @@ export class ProcessManagerDaemon {
 	}
 
 	private async shutdown( reason?: string ): Promise< void > {
+		this.shuttingDown = true;
 		await this.beginShutdownByKillingChildren( reason );
 		await this.finalizeShutdownByClosingSocketServersAndExiting();
 	}
@@ -591,11 +598,29 @@ export class ProcessManagerDaemon {
 }
 
 async function main() {
+	const evalOwned = process.argv[ 2 ] === '--eval-owned';
 	try {
-		const daemon = new ProcessManagerDaemon();
+		if ( evalOwned && ( ! process.send || ! process.env.STUDIO_PROCESS_MANAGER_HOME ) ) {
+			throw new Error( 'The eval daemon needs an owner IPC channel and an isolated home' );
+		}
+		// Only delete a directory this daemon allocated itself, never an
+		// inherited DEV_CONFIG_DIR that may point to the user's config.
+		const configDir = evalOwned
+			? fs.mkdtempSync( path.join( os.tmpdir(), 'studio-eval-config-' ) )
+			: undefined;
+		if ( configDir ) {
+			process.once( 'exit', () => fs.rmSync( configDir, { recursive: true, force: true } ) );
+		}
+		const daemon = new ProcessManagerDaemon( evalOwned );
 		await daemon.start();
+		if ( configDir && process.connected ) {
+			process.send!( configDir, () => {} );
+		}
 	} catch ( error ) {
 		console.error( error );
+		if ( evalOwned ) {
+			process.exit( 1 );
+		}
 	}
 }
 

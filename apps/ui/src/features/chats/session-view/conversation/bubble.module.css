@@ -1,21 +1,45 @@
-.surface {
-	border: var( --bubble-border-width, 0.5px ) solid
-		color-mix( in srgb, var( --border ) 65%, transparent );
-	border-radius: var( --radius-2xl );
+.shape {
+	border-radius: var( --radius-message );
+	transition: border-radius var( --motion-duration-disclosure ) var( --motion-ease-layout );
 }
 
-.surface:not( [data-side='user'] )[data-joined-above] {
-	border-start-start-radius: var( --radius-md );
+.shape:not( [data-side='user'] )[data-joined-above] {
+	border-start-start-radius: var( --radius-lg );
 }
 
-.surface:not( [data-side='user'] )[data-joined-below] {
-	border-end-start-radius: var( --radius-md );
+.shape:not( [data-side='user'] )[data-joined-below] {
+	border-end-start-radius: var( --radius-lg );
 }
 
-.surface[data-side='user'][data-joined-above] {
-	border-start-end-radius: var( --radius-md );
+.shape[data-side='user'][data-joined-above] {
+	border-start-end-radius: var( --radius-lg );
 }
 
-.surface[data-side='user'][data-joined-below] {
-	border-end-end-radius: var( --radius-md );
+.shape[data-side='user'][data-joined-below] {
+	border-end-end-radius: var( --radius-lg );
+}
+
+.filled {
+	composes: shape;
+	--muted: inherit;
+	--surface: var( --muted );
+	min-width: 0;
+	padding: var( --space-message-block ) var( --space-message-inline );
+	background-color: var( --surface );
+	color: var( --foreground );
+	font-size: var( --text-sm );
+	line-height: var( --text-sm--line-height );
+	overflow-wrap: break-word;
+}
+
+.text {
+	composes: filled;
+	--radius-message: calc( var( --space-5 ) + var( --space-0_5 ) );
+	padding-block: var( --space-2 );
+	line-height: 1.25rem;
+	letter-spacing: -0.01em;
+}
+
+.filled[data-highlighted] {
+	outline: var( --focus-width ) solid var( --ring );
 }

@@ -3,9 +3,10 @@ import { wpcomConfigSchema, type WpcomConfig } from './config';
 import {
 	describeWpcomSite,
 	withWpcomDetails,
-	wpcomDashboardUrl,
 	wpcomPushWarning,
 	wpcomSiteIssue,
+	wpcomSiteIssueAction,
+	wpcomVisibilityLink,
 	type SyncSite,
 } from './sites/site';
 import type { AiModel, Provider } from '../types';
@@ -14,9 +15,9 @@ import type { AiModel, Provider } from '../types';
 // resolves each alias to an upstream model server-side, so the mapping can
 // change without a release.
 export const WPCOM_AI_MODELS = [
-	{ id: 'fast', label: () => __( 'Fast' ), supportsImages: false },
-	{ id: 'balanced', label: () => __( 'Balanced' ), requiresPaidAiCredits: true },
-	{ id: 'strong', label: () => __( 'Strong' ), requiresPaidAiCredits: true },
+	{ id: 'fast', label: () => __( 'Fast' ), supportsImages: false, thinking: false },
+	{ id: 'balanced', label: () => __( 'Balanced' ), requiresPaidAiCredits: true, thinking: false },
+	{ id: 'strong', label: () => __( 'Strong' ), requiresPaidAiCredits: true, thinking: false },
 ] as const satisfies readonly AiModel[];
 
 // Studio's OAuth app on WordPress.com.
@@ -30,11 +31,20 @@ export interface SignInUrlOptions {
 	state?: string;
 	// Create an account before approving access.
 	signup?: boolean;
+	// Which Studio prompt asked to sign in, such as `studio-mcp-library`, for WordPress.com to
+	// record where a sign-in or sign-up came from.
+	ref?: string;
 }
 
 // Signing in to Studio: the implicit grant, which sends the token back in the
 // redirect's fragment, with `expires_in` and the `state` it was given.
-export function getSignInUrl( { redirectUri, locale, state, signup }: SignInUrlOptions ): string {
+export function getSignInUrl( {
+	redirectUri,
+	locale,
+	state,
+	signup,
+	ref,
+}: SignInUrlOptions ): string {
 	const url = new URL( 'https://public-api.wordpress.com/oauth2/authorize' );
 	url.searchParams.set( 'response_type', 'token' );
 	url.searchParams.set( 'client_id', CLIENT_ID );
@@ -44,6 +54,9 @@ export function getSignInUrl( { redirectUri, locale, state, signup }: SignInUrlO
 	if ( state ) {
 		url.searchParams.set( 'state', state );
 	}
+	if ( ref ) {
+		url.searchParams.set( 'ref', ref );
+	}
 	if ( ! signup ) {
 		return url.toString();
 	}
@@ -51,6 +64,7 @@ export function getSignInUrl( { redirectUri, locale, state, signup }: SignInUrlO
 	signupUrl.searchParams.set( 'oauth2_client_id', CLIENT_ID );
 	signupUrl.searchParams.set( 'oauth2_redirect', url.toString() );
 	signupUrl.searchParams.set( 'locale', locale );
+	// `ref` stays inside the authorize URL: on the signup page it would mark an add-a-new-site flow.
 	return signupUrl.toString();
 }
 
@@ -70,55 +84,54 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 		configSchema: wpcomConfigSchema,
 		// Connecting is signing in to Studio.
 		methods: [ { id: 'sign-in', label: () => __( 'Log in' ), kind: 'redirect' } ],
-		describe: ( config ) => ( { method: 'sign-in', summary: config.user?.email } ),
+		describe: ( config ) => ( {
+			method: 'sign-in',
+			summary: config.user?.email,
+			models: WPCOM_AI_MODELS.filter(
+				( { id } ) => ! config.enabledModelIds || config.enabledModelIds.includes( id )
+			).map( ( { id } ) => ( { id } ) ),
+		} ),
 		expiresAt: ( config ) => config.expiresAt,
+		owner: ( config ) => config.user && String( config.user.id ),
 	},
 	ai: {
 		models: WPCOM_AI_MODELS,
 		defaultModel: 'fast',
 		paidDefaultModel: 'balanced',
+		generatesImages: () => true,
 	},
 	sites: {
-		publishing: {
-			description: () => __( 'The full WordPress, with a domain' ),
-			firstPublishDescription: ( site ) =>
-				site.isPressable ? undefined : __( 'Publish your WordPress when you’re ready.' ),
+		summary: () => __( 'The full WordPress, with a domain.' ),
+		visibility: {
+			options: ( current ) => [
+				{
+					value: 'coming-soon',
+					label: __( 'Only you' ),
+					description: __( 'Visitors see a coming soon page.' ),
+				},
+				{
+					value: 'public',
+					label: __( 'Everyone' ),
+					description: __( 'Your WordPress is public.' ),
+				},
+				...( current === 'private'
+					? [
+							{
+								value: 'private' as const,
+								label: __( 'Invited people' ),
+								description: __( 'Only you and people you invite can view.' ),
+								disabled: true,
+							},
+					  ]
+					: [] ),
+			],
+			manage: wpcomVisibilityLink,
 		},
-		visibility: ( site ) => ! site.isPressable,
-		visibilityOptions: ( current ) => [
-			{
-				value: 'coming-soon',
-				label: __( 'Only you' ),
-				description: __( 'Visitors see a coming soon page' ),
-			},
-			{ value: 'public', label: __( 'Everyone' ), description: __( 'Your WordPress is public' ) },
-			...( current === 'private'
-				? [
-						{
-							value: 'private' as const,
-							label: __( 'Invited people' ),
-							description: __( 'Only you and people you invite can view.' ),
-							disabled: true,
-						},
-				  ]
-				: [] ),
-		],
-		visibilitySettingsLink: ( site ) => ( {
-			title: __( 'Manage on WordPress.com' ),
-			url: `https://wordpress.com/settings/general/${ site.id }`,
-		} ),
-		initialVisibility: ( site ) =>
-			site.isPrivate
-				? 'private'
-				: site.isComingSoon || site.launchStatus === 'unlaunched'
-				? 'coming-soon'
-				: site.launchStatus === 'launched'
-				? 'public'
-				: undefined,
-		isLaunched: ( site ) => site.isPressable || site.launchStatus === 'launched',
 		previews: {
-			matchesSite: ( site, id ) => site.id === id,
-			isUpgraded: ( site ) => site.launchStatus === 'launched' || site.pushNeedsUpgrade === false,
+			isUpgraded: ( site ) =>
+				site.hasPaidPlan === true ||
+				site.launchStatus === 'launched' ||
+				site.pushNeedsUpgrade === false,
 		},
 		maxPushSize: 5 * 1024 * 1024 * 1024,
 		pull: true,
@@ -131,15 +144,43 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 				__(
 					'Publish to a new site and choose a domain, or use an existing site on WordPress.com or Pressable.'
 				),
-			learnMoreUrl: 'https://wordpress.studio/docs/sync/',
 		},
 		describe: describeWpcomSite,
-		dashboardUrl: wpcomDashboardUrl,
-		adminUrl: ( site ) => new URL( '/wp-admin/', site.url ).href,
 		issue: wpcomSiteIssue,
+		issueAction: wpcomSiteIssueAction,
+		activation: {
+			available: ( site ) => site.syncSupport === 'needs-transfer' && ! site.isPressable,
+			ready: ( site ) => site.syncSupport === 'syncable',
+			// Right after a transfer, WordPress.com reports the site as Atomic before it reports the
+			// account as its administrator.
+			settling: ( site ) =>
+				site.syncSupport === 'missing-permissions' && !! site.hostingFeatures && ! site.isPressable,
+		},
 		pushWarning: wpcomPushWarning,
 		// A site without a plan that supports publishing has no backups to browse.
 		hasBackups: ( site ) => ! site.pushNeedsUpgrade,
 		withDetails: withWpcomDetails,
+		// `wpcom_request` reaches WordPress.com's and Pressable's sites the account manages. On another
+		// site, the account can only chat with an agent the site lets it talk to.
+		live: ( site ) =>
+			site.syncSupport === 'missing-permissions'
+				? !! site.agents?.length
+				: site.syncSupport !== 'deleted' && site.syncSupport !== 'unsupported',
+		agentsOnly: ( site ) => site.syncSupport === 'missing-permissions',
+		// The agent works on a site's server, which a WordPress.com site has with hosting features.
+		liveIssue: ( site ) =>
+			site.isPressable ||
+			site.hostingFeatures !== false ||
+			site.syncSupport === 'missing-permissions'
+				? undefined
+				: {
+						message: __( 'This site needs hosting features.' ),
+						link: {
+							title: __( 'Activate' ),
+							url: `https://my.wordpress.com/sites/${
+								URL.canParse( site.url ) ? new URL( site.url ).hostname : site.id
+							}?activate-hosting=true`,
+						},
+				  },
 	},
 };

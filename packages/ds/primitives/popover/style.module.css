@@ -1,0 +1,52 @@
+@layer ui {
+	.title {
+		margin: 0;
+		font-size: var( --text-sm );
+		font-weight: var( --font-weight-medium );
+		line-height: var( --text-sm--line-height );
+	}
+
+	.description {
+		margin: var( --space-1 ) 0 0;
+		color: var( --muted-foreground );
+		font-size: var( --text-xs );
+		line-height: var( --text-xs--line-height );
+	}
+
+	.positioner {
+		z-index: var( --z-popover );
+		outline: none;
+	}
+
+	.compact {
+		composes: padded from '../surface/style.module.css';
+		--space-menu-inset: var( --space-1 );
+		--control-size: var( --control-size-sm );
+		--space-control-inline: var( --space-2 );
+		--space-control-inset: var( --space-control-sm-inset );
+		--radius-control: var( --radius-md );
+		--radius-menu-row: var( --radius-control );
+
+		display: flex;
+		flex-direction: column;
+	}
+
+	.commands {
+		composes: floating commandPopup from '../surface/style.module.css';
+		display: flex;
+		flex-direction: column;
+		width: var( --anchor-width );
+		max-width: var( --available-width );
+		max-height: var( --available-height );
+		overflow: hidden;
+		font-size: var( --text-sm );
+		line-height: var( --text-sm--line-height );
+		transform-origin: bottom;
+	}
+
+	.backdrop {
+		position: fixed;
+		inset: 0;
+		z-index: calc( var( --z-popover ) - 1 );
+	}
+}

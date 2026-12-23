@@ -2,12 +2,14 @@ import {
 	AI_PROVIDER_IDS,
 	DEFAULT_PROVIDER_ID,
 	findAiModel,
+	getAiModels,
 	getDefaultAiModel,
-	getProvider,
+	servesAiModel,
 	normalizeProviderId,
 	type AiModelId,
 	type AiProviderId,
 	type ProviderId,
+	type ThinkingLevel,
 } from '@studio/providers';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
@@ -49,7 +51,7 @@ export function readRecordedSessionModel( entries: SessionEntry[] ): AiModelId |
 }
 
 /** `readRecordedSessionModel` with a fallback for sessions without one. */
-export function resolveSessionModel(
+function resolveSessionModel(
 	entries: SessionEntry[],
 	defaultModel: AiModelId = getDefaultAiModel( DEFAULT_PROVIDER_ID )
 ): AiModelId {
@@ -57,19 +59,55 @@ export function resolveSessionModel(
 }
 
 /**
+ * Whether a chat on the provider can use the model: one the provider serves
+ * and, when the account narrows its models, one the account still offers.
+ */
+export function offersSessionModel(
+	provider: ProviderId,
+	model: string,
+	account?: NonNullable< Parameters< typeof getDefaultAiModel >[ 1 ] >[ 'account' ]
+): boolean {
+	return (
+		servesAiModel( provider, model ) &&
+		( ! account?.models?.length ||
+			getAiModels( provider, account ).some( ( { id } ) => id === model ) )
+	);
+}
+
+/**
  * `resolveSessionModel` constrained to what the provider can serve: a
- * recorded model it no longer offers snaps to the provider's default.
+ * recorded model it no longer offers, or one turned off for the account,
+ * snaps to the provider's default.
  */
 export function resolveSessionModelForProvider(
 	entries: SessionEntry[],
 	provider: ProviderId,
-	options?: { canUsePaidModels?: boolean }
+	options?: Parameters< typeof getDefaultAiModel >[ 1 ]
 ): AiModelId {
 	const defaultModel = getDefaultAiModel( provider, options );
 	const model = resolveSessionModel( entries, defaultModel );
-	return getProvider( provider ).ai?.models.some( ( { id } ) => id === model )
-		? model
-		: defaultModel;
+	return offersSessionModel( provider, model, options?.account ) ? model : defaultModel;
+}
+
+/**
+ * The thinking level the user picked for `model` in this session, or undefined for the
+ * provider's default. A pick lasts until the session switches models.
+ */
+export function resolveSessionThinking(
+	entries: SessionEntry[],
+	model: string
+): ThinkingLevel | undefined {
+	for ( let index = entries.length - 1; index >= 0; index -= 1 ) {
+		const entry = entries[ index ];
+		const recordedModel = readEntryModelId( entry );
+		if ( recordedModel !== undefined && recordedModel !== model ) {
+			return undefined;
+		}
+		if ( isStudioCustomEntryOfType( entry, 'studio.session_context' ) && entry.data?.thinking ) {
+			return entry.data.thinking === 'default' ? undefined : entry.data.thinking;
+		}
+	}
+	return undefined;
 }
 
 /**

@@ -1,0 +1,116 @@
+@layer ui {
+	.tabs {
+		display: flex;
+		gap: var( --space-2 );
+	}
+
+	.tabs[data-orientation='horizontal'] {
+		flex-direction: column;
+	}
+
+	.tabs[data-layout='sidebar'] {
+		flex: 1;
+		flex-direction: row;
+		gap: 0;
+		min-height: 0;
+		overflow: hidden;
+	}
+
+	.sidebar {
+		position: relative;
+		display: flex;
+		flex: none;
+		flex-direction: column;
+		width: clamp( 216px, 26%, 224px );
+		box-shadow: inset calc( -1 * var( --hairline-width ) ) 0 var( --border );
+	}
+
+	.sidebar:dir( rtl ) {
+		box-shadow: inset var( --hairline-width ) 0 var( --border );
+	}
+
+	.list {
+		display: flex;
+	}
+
+	.list[data-variant='scope'] {
+		position: relative;
+		isolation: isolate;
+		align-self: flex-start;
+		border-radius: var( --radius-control );
+		box-shadow: inset 0 0 0 var( --border-width ) var( --border );
+	}
+
+	.list[data-variant='sidebar'] {
+		flex-direction: column;
+		gap: var( --space-row-gap );
+		width: 100%;
+		min-width: 0;
+		padding: var( --dialog-inset, var( --space-dialog-inset ) );
+	}
+
+	.trigger {
+		composes: tab from '../control.module.css';
+		composes: navigationTab from '../../theme/recipes.module.css';
+		composes: control from '../focus.module.css';
+		position: relative;
+		display: inline-flex;
+		border-radius: var( --radius-control );
+		color: var( --foreground );
+		font-size: var( --text-sm );
+		white-space: nowrap;
+		cursor: pointer;
+		outline: none;
+	}
+
+	.trigger:is( :disabled, [data-disabled] ) {
+		cursor: not-allowed;
+		opacity: 0.5;
+	}
+
+	.trigger svg {
+		flex: none;
+	}
+
+	[data-variant='scope'] > .trigger {
+		min-height: var( --control-size );
+		padding: 0 var( --space-control-inline );
+		color: var( --muted-foreground );
+		font-weight: var( --font-weight-medium );
+	}
+
+	[data-variant='scope']
+		> .trigger:is(
+			[data-active],
+			:is( :hover, :focus-visible ):not( :disabled, [data-disabled] )
+		) {
+		color: var( --foreground );
+	}
+
+	.indicator {
+		position: absolute;
+		top: 0;
+		left: 0;
+		z-index: -1;
+		width: var( --active-tab-width );
+		height: var( --active-tab-height );
+		border-radius: inherit;
+		background-color: var( --selected );
+		translate: var( --active-tab-left ) var( --active-tab-top );
+		pointer-events: none;
+	}
+
+	@media ( forced-colors: active ) {
+		.list[data-variant='scope'],
+		.indicator {
+			outline: var( --border-width ) solid var( --border );
+			outline-offset: calc( -1 * var( --border-width ) );
+		}
+	}
+
+	.scopeLabel {
+		flex: none;
+		color: var( --muted-foreground );
+		font-size: var( --text-xs );
+	}
+}

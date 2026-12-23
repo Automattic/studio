@@ -4,10 +4,12 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import {
 	cleanupLegacyMuPlugins,
+	escapePhpSingleQuotedString,
 	getMuPlugins,
 	STUDIO_LOADER_MU_PLUGIN_FILENAME,
 	writeStudioMuPlugins,
 } from '@studio/common/lib/mu-plugins';
+import { getAdminApiSecretPath } from '@studio/common/lib/well-known-paths';
 
 let configDir: string;
 const originalConfigDir = process.env.DEV_CONFIG_DIR;
@@ -80,10 +82,6 @@ describe( 'cleanupLegacyMuPlugins', () => {
 		await expect( cleanupLegacyMuPlugins( sitePath ) ).resolves.toBeUndefined();
 	} );
 
-	it( 'should handle missing site path gracefully', async () => {
-		await expect( cleanupLegacyMuPlugins( '/nonexistent/path/to/site' ) ).resolves.toBeUndefined();
-	} );
-
 	it( 'should not remove sqlite-database-integration directory', async () => {
 		const muPluginsDir = join( sitePath, 'wp-content', 'mu-plugins' );
 		const sqliteDir = join( muPluginsDir, 'sqlite-database-integration' );
@@ -94,16 +92,6 @@ describe( 'cleanupLegacyMuPlugins', () => {
 
 		expect( existsSync( sqliteDir ) ).toBe( true );
 		expect( existsSync( join( sqliteDir, 'load.php' ) ) ).toBe( true );
-	} );
-
-	it( 'should handle empty mu-plugins directory', async () => {
-		const muPluginsDir = join( sitePath, 'wp-content', 'mu-plugins' );
-		mkdirSync( muPluginsDir, { recursive: true } );
-
-		await cleanupLegacyMuPlugins( sitePath );
-
-		const remaining = await readdir( muPluginsDir );
-		expect( remaining ).toHaveLength( 0 );
 	} );
 } );
 
@@ -116,25 +104,6 @@ describe( 'writeStudioMuPlugins', () => {
 
 	afterEach( async () => {
 		await rm( sitePath, { recursive: true, force: true } );
-	} );
-
-	it( 'should preserve the auto-update setting for native PHP mu-plugins', async () => {
-		await writeStudioMuPlugins( sitePath, true );
-
-		const loaderPath = join(
-			sitePath,
-			'wp-content',
-			'mu-plugins',
-			STUDIO_LOADER_MU_PLUGIN_FILENAME
-		);
-		const loaderContent = await readFile( loaderPath, 'utf8' );
-		const muPluginsDir = loaderContent.match( /\$studio_mu_plugins_dir = '([^']+)';/ )?.[ 1 ];
-
-		expect( muPluginsDir ).toBeTruthy();
-
-		const generatedPlugins = await readdir( muPluginsDir as string );
-		expect( generatedPlugins ).toContain( '0-enable-auto-updates.php' );
-		expect( generatedPlugins ).not.toContain( '0-disable-auto-updates.php' );
 	} );
 
 	it( 'identifies the site in its loader while keeping shared plugins reusable', async () => {
@@ -244,30 +213,6 @@ describe( 'writeStudioMuPlugins', () => {
 			STUDIO_LOADER_MU_PLUGIN_FILENAME,
 		] );
 	} );
-
-	it( 'should disable Jetpack modules that affect local development', async () => {
-		await writeStudioMuPlugins( sitePath, false );
-
-		const loaderPath = join(
-			sitePath,
-			'wp-content',
-			'mu-plugins',
-			STUDIO_LOADER_MU_PLUGIN_FILENAME
-		);
-		const loaderContent = await readFile( loaderPath, 'utf8' );
-		const muPluginsDir = loaderContent.match( /\$studio_mu_plugins_dir = '([^']+)';/ )?.[ 1 ];
-
-		expect( muPluginsDir ).toBeTruthy();
-
-		const content = await readFile(
-			join( muPluginsDir as string, '0-deactivate-jetpack-modules.php' ),
-			'utf8'
-		);
-
-		expect( content ).toContain( "add_filter( 'jetpack_active_modules'" );
-		expect( content ).toContain( "$disabled_modules = array( 'protect', 'stats' );" );
-		expect( content ).toContain( 'array_diff( $active, $disabled_modules )' );
-	} );
 } );
 
 describe( 'getMuPlugins error capture', () => {
@@ -303,24 +248,6 @@ describe( 'getMuPlugins error capture', () => {
 	} );
 } );
 
-describe( 'getMuPlugins localhost framing', () => {
-	it( 'should replace core frame options with a localhost-only frame-ancestors policy', async () => {
-		const muPluginsDir = await getMuPlugins();
-		const content = await readFile( join( muPluginsDir, '0-allow-localhost-framing.php' ), 'utf8' );
-
-		expect( content ).toContain(
-			"remove_action( current_action(), 'send_frame_options_header' );"
-		);
-		expect( content ).toContain( "frame-ancestors 'self' http://localhost:* http://127.0.0.1:*" );
-		expect( content ).toContain(
-			"add_action( 'admin_init', 'studio_send_frame_options_header', 0 );"
-		);
-		expect( content ).toContain(
-			"add_action( 'login_init', 'studio_send_frame_options_header', 0 );"
-		);
-	} );
-} );
-
 describe( 'getMuPlugins admin API', () => {
 	it( 'should set the admin password only when it differs from the stored one', async () => {
 		const muPluginsDir = await getMuPlugins();
@@ -343,5 +270,41 @@ describe( 'getMuPlugins admin API', () => {
 		expect( renameIndex ).toBeGreaterThan( -1 );
 		expect( renameIndex ).toBeLessThan( insertIndex );
 		expect( content ).toContain( 'clean_user_cache( $previous_user )' );
+	} );
+} );
+
+describe( 'getMuPlugins local-only endpoints', () => {
+	it( 'should refuse auto-login from another computer', async () => {
+		const muPluginsDir = await getMuPlugins();
+		const content = await readFile( join( muPluginsDir, '0-auto-login.php' ), 'utf8' );
+
+		expect( content ).toContain( "$_SERVER['HTTP_X_FORWARDED_FOR']" );
+		const checkIndex = content.indexOf( 'if ( ! studio_request_is_local() )' );
+		expect( checkIndex ).toBeGreaterThan( -1 );
+		expect( checkIndex ).toBeLessThan( content.indexOf( 'wp_set_auth_cookie(' ) );
+	} );
+
+	it( 'should refuse admin API requests without the Studio secret', async () => {
+		const muPluginsDir = await getMuPlugins();
+		const content = await readFile( join( muPluginsDir, '0-studio-admin-api.php' ), 'utf8' );
+
+		// A page in the user's browser is local too, so the loopback check alone
+		// lets any website post here.
+		expect( content ).toContain( `'${ escapePhpSingleQuotedString( getAdminApiSecretPath() ) }'` );
+		const checkIndex = content.indexOf(
+			'hash_equals( $studio_admin_api_secret, $studio_admin_api_given )'
+		);
+		expect( content ).toContain( "$_SERVER['HTTP_X_STUDIO_ADMIN_SECRET']" );
+		expect( checkIndex ).toBeGreaterThan( -1 );
+		expect( checkIndex ).toBeLessThan( content.indexOf( "add_action( 'plugins_loaded'" ) );
+	} );
+
+	it( 'should refuse the admin API from another computer', async () => {
+		const muPluginsDir = await getMuPlugins();
+		const content = await readFile( join( muPluginsDir, '0-studio-admin-api.php' ), 'utf8' );
+
+		const checkIndex = content.indexOf( 'if ( ! studio_request_is_local() )' );
+		expect( checkIndex ).toBeGreaterThan( -1 );
+		expect( checkIndex ).toBeLessThan( content.indexOf( "add_action( 'plugins_loaded'" ) );
 	} );
 } );

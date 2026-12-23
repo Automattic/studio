@@ -497,12 +497,12 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		async trustCertificate() {
 			await api( '/certificate/trust', { method: 'POST' } );
 		},
-		async comparePaths( path1, path2 ) {
-			const { equal } = await api< { equal: boolean } >( '/paths/compare', {
+		async findSamePath( paths, path ) {
+			const { index } = await api< { index: number } >( '/paths/find-same', {
 				method: 'POST',
-				body: JSON.stringify( { path1, path2 } ),
+				body: JSON.stringify( { paths, path } ),
 			} );
-			return equal;
+			return index;
 		},
 
 		// Delete a site via the CLI; `deleteFiles` defaults to true (the CLI's

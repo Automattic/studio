@@ -76,10 +76,11 @@ export function useAppMenuNavigation() {
 								return;
 							}
 							const sites = await connector.getSites();
-							const matches = await Promise.all(
-								sites.map( ( site ) => connector.comparePaths( site.path, folder.path ) )
+							const match = await connector.findSamePath(
+								sites.map( ( site ) => site.path ),
+								folder.path
 							);
-							const existing = sites.find( ( _site, index ) => matches[ index ] );
+							const existing = sites[ match ];
 							if ( existing ) {
 								openSite( existing );
 								if ( ! existing.running && ! isSiteIncomplete( existing ) )

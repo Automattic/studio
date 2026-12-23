@@ -261,7 +261,7 @@ export function createLiveConnector( { assets, multiplayer }: LiveConnectorOptio
 		generateProposedSiteName: async () => __( 'My WordPress Website' ),
 		generateNumberedSiteName: async ( name ) => name,
 		selectSiteFolder: async () => null,
-		comparePaths: async ( a, b ) => a === b,
+		findSamePath: async ( paths, path ) => paths.indexOf( path ),
 		getWordPressVersions: async () => [],
 		getWpVersion: async () => '-',
 		getFilePath: async () => '',

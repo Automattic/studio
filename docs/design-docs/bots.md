@@ -354,7 +354,7 @@ Local chats use the same model of members, authors and policies _(in review)_, s
 | **Data Machine**     | The bots themselves: creating and installing them, instructions, memory, tools, models, automations, and running turns in PHP |
 | **Intelligence**     | Shared knowledge: the organization's documents, and searching them                                                            |
 | **WP Coding Agents** | Runtimes: queueing turns, runtimes that collect them, calls to remote bots, bridges                                           |
-| **WordPress Studio** | The interface, and the runtime for its own bot                                                                                |
+| **WordPress Studio** | The interface, and the runtime for the bots on a person's computer, including its own                                         |
 | **WordPress.com**    | Hosting: running a site's bot in the cloud                                                                                    |
 
 **Talking to bots needs only Agents API** and the runtime contract. That covers chats, channels, members and mentions, whatever supplies the bots. It also covers approvals and who may use which bot, which a site's admins can grant and remove.

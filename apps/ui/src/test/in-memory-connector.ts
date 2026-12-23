@@ -533,9 +533,14 @@ export function createInMemoryConnector(
 			sidebarSiteNameChange,
 			pinnedModelChange,
 			pinnedEffortChange,
+			experimentalFeatureChange,
 			...partial
 		} ) => {
 			const preferences = { ...state.preferences, ...partial };
+			if ( experimentalFeatureChange ) {
+				const { id, enabled } = experimentalFeatureChange;
+				preferences.experimentalFeatures = { ...preferences.experimentalFeatures, [ id ]: enabled };
+			}
 			if (
 				preferences.sidebarSections &&
 				( 'sidebarSiteSort' in partial ||

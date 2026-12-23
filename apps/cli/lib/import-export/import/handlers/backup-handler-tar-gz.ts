@@ -62,6 +62,7 @@ export class BackupHandlerTarGz extends ImportExportEventEmitter implements Back
 			await tar.extract( {
 				input: readArchive(),
 				cwd: extractionDirectory,
+				filter: ( entryPath ) => isFileAllowed( entryPath ),
 				onwarn: ( _code, message ) => {
 					this.emit( ImportEvents.BACKUP_EXTRACT_WARNING, message );
 				},

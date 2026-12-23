@@ -14,7 +14,7 @@ import { getImportStatusMessage } from '@studio/common/lib/import-progress';
 import { getServerFilesPath } from '@studio/common/lib/well-known-paths';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { saveCheckpointBefore } from 'cli/lib/checkpoints';
+import { hasAutomaticCheckpoints, saveCheckpointBefore } from 'cli/lib/checkpoints';
 import {
 	clearSiteLatestCliPid,
 	getSiteByFolder,
@@ -296,6 +296,7 @@ async function importBackup(
 	let importError: unknown;
 	let restartSiteError: unknown;
 	let importerType: ImporterType | undefined;
+	let siteChanged = false;
 
 	try {
 		logger.reportStart( LoggerAction.START_DAEMON, __( 'Starting process daemon…' ) );
@@ -341,6 +342,7 @@ async function importBackup(
 		);
 		importer.on( ImporterEvents.IMPORT_START, ( type ) => {
 			importerType = type;
+			siteChanged = true;
 		} );
 		if ( process.send ) {
 			forwardImportEvents( importer, sendIpcEvent );
@@ -428,6 +430,19 @@ async function importBackup(
 	}
 
 	if ( importError instanceof Error ) {
+		if ( site && siteChanged ) {
+			try {
+				if ( await hasAutomaticCheckpoints( site ) ) {
+					logger.reportWarning(
+						__(
+							'The site may be incomplete. Restore the Before import checkpoint to recover its files and database.'
+						)
+					);
+				}
+			} catch {
+				// Recovery hint is best-effort.
+			}
+		}
 		throw importError;
 	}
 

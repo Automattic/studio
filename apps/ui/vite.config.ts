@@ -6,7 +6,6 @@ import { resolve } from 'path';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin, type ServerOptions } from 'vite';
-import { isMultiplayerEnabled } from '../../packages/common/lib/multiplayer';
 import { getSentryReleaseInfo } from '../../packages/common/lib/sentry-release';
 
 const __dirname = import.meta.dirname;
@@ -127,7 +126,6 @@ export default defineConfig( {
 	],
 	define: {
 		__STUDIO_VERSION__: JSON.stringify( studioVersion ),
-		__STUDIO_MULTIPLAYER__: JSON.stringify( isMultiplayerEnabled() ),
 		// The release the browser builds report under, when built in CI: a local build reports nothing.
 		// The Electron renderer reports through the app.
 		__SENTRY_RELEASE__: JSON.stringify(

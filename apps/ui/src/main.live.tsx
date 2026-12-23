@@ -36,16 +36,12 @@ import { hasLiveSession, PreviewCreationRefused, startSignIn } from '@studio/liv
 // Studio Cloud's entry point where everything runs in the browser: the page, its service
 // (sign-in, chats and settings) on the same origin, and the agent in a worker of the page.
 
-declare const __STUDIO_MULTIPLAYER__: boolean;
 declare const __STUDIO_LIVE_ASSETS__: Parameters< typeof createLiveConnector >[ 0 ][ 'assets' ];
 
 setupBrowserErrorReporting( 'web' );
 redirectLegacyNewSiteLink();
 
-const connector = createLiveConnector( {
-	assets: __STUDIO_LIVE_ASSETS__,
-	multiplayer: __STUDIO_MULTIPLAYER__,
-} );
+const connector = createLiveConnector( { assets: __STUDIO_LIVE_ASSETS__ } );
 const isHome = location.pathname === '/';
 const returningFromSignIn = isHome && new URLSearchParams( location.search ).has( 'resume' );
 const root = createRoot( document.getElementById( 'root' )!, { onCaughtError } );

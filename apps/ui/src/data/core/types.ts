@@ -20,6 +20,7 @@ import type { SiteAgentFile, SiteAgentFileKind } from '@studio/common/lib/agent-
 import type { AiSettings } from '@studio/common/lib/ai-settings';
 import type { AuthAnalytics, OnboardingAnalytics } from '@studio/common/lib/auth-tracks';
 import type { SiteEvent, SiteListItem, SnapshotEvent } from '@studio/common/lib/cli-events';
+import type { ExperimentalFeatureId } from '@studio/common/lib/experimental-features-list';
 import type { StudioFeedback } from '@studio/common/lib/feedback';
 import type { GlobalSkill, GlobalSkillSource } from '@studio/common/lib/global-skills';
 import type { SupportedLocale } from '@studio/common/lib/locale';
@@ -1000,10 +1001,10 @@ export interface UserPreferences {
 	hideFrontendAdminBar?: boolean;
 	// Save annotation notes for a combined send.
 	batchAnnotations?: boolean;
-	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup.
-	reprintPull?: boolean;
-	// Multiplayer mode, in development. Set by the host's environment, not by the user.
+	// Multiplayer mode, an experimental feature. Read-only.
 	multiplayer?: boolean;
+	// The experimental features the host offers in Settings, and whether each is on.
+	experimentalFeatures?: Partial< Record< ExperimentalFeatureId, boolean > >;
 	// Studio Code acts without asking, unless an action could do grave harm
 	// beyond a site. Absent when the server predates Auto.
 	agentAutoMode?: boolean;
@@ -1031,6 +1032,7 @@ export type WritableUserPreferences = Omit<
 	| 'locale'
 	| 'studioCliExternallyManaged'
 	| 'multiplayer'
+	| 'experimentalFeatures'
 	| 'sidebarSections'
 	| 'sidebarSiteNames'
 	| 'pinnedModelEfforts'
@@ -1039,6 +1041,7 @@ export type WritableUserPreferences = Omit<
 	locale: SupportedLocale;
 	pinnedModelChange: PinnedModelChange;
 	pinnedEffortChange: { key: string; level: Exclude< ThinkingSetting, 'default' > | null };
+	experimentalFeatureChange: { id: ExperimentalFeatureId; enabled: boolean };
 	sidebarPinToAdd: string;
 	sidebarSiteNameChange: SidebarSiteNameChange;
 	sidebarSectionChange: SidebarSectionChange;

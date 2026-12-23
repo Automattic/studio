@@ -1,8 +1,7 @@
 /**
  * The archive engine behind `studio pull`: it imports a WordPress.com site's Jetpack Backup unless
- * the Reprint pull in `./pull` is enabled (`STUDIO_ENABLE_PULL_REPRINT` and the `reprintPull`
- * preference), and the archive a provider that sends the site writes (`pullArchive`), such as a
- * site over SSH.
+ * the Reprint pull in `./pull` is enabled (an experimental feature), and the archive a provider that
+ * sends the site writes (`pullArchive`), such as a site over SSH.
  */
 import fs from 'fs';
 import os from 'os';

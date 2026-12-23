@@ -56,6 +56,10 @@ import { FamilySwitchConfirmDialog } from '@/features/composer/family-switch-con
 import { ModelPicker } from '@/features/composer/model-picker';
 import { PickerOptions } from './picker-menu';
 import type { SiteAgentSelection } from '@studio/agent/protocol/sessions/types';
+import {
+	getImageAttachmentNoticeCopy,
+	IMAGE_ATTACHMENT_DOCS_URL,
+} from '@/features/composer/image-attachment-notice';
 import { NoticeTab, type ComposerNotice } from '@/features/composer/notice-tab';
 import { pendingComposerDraftSlot } from '@/features/composer/pending-draft';
 import { RunButton, SendButton } from '@/features/composer/submit-button';
@@ -238,7 +242,8 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	},
 	ref
 ) {
-	const { capabilities } = useConnector();
+	const connector = useConnector();
+	const { capabilities } = connector;
 	const isField = variant === 'field';
 	const panelCommand = usePanelCommand( isField ? undefined : ownerSiteId );
 	const siteCommand =
@@ -465,20 +470,36 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const supportsImages = ! siteAgent
 		? modelSupportsImages( aiSettings, sessionProvider, model )
 		: undefined;
-	const imageNotice: ComposerNotice | undefined =
+	const imageNoticeCopy =
 		supportsImages === false &&
 		( reference ||
 			attachments.some( ( item ) => item.kind === 'image' ) ||
 			stagedNotes.some( ( note ) => note.images.length ) )
-			? {
-					icon: ModelsIcon,
-					message: __( 'This model can’t read images.' ),
-					action:
-						showModelPicker && ! busy
-							? { label: __( 'Models' ), onClick: () => setModelOpen( true ) }
-							: undefined,
-			  }
+			? getImageAttachmentNoticeCopy( {
+					settings: aiSettings,
+					provider: sessionProvider,
+					modelId: model,
+					isModelLocked,
+			  } )
 			: undefined;
+	const imageNotice: ComposerNotice | undefined = imageNoticeCopy
+		? {
+				icon: ModelsIcon,
+				message: imageNoticeCopy.message,
+				action:
+					imageNoticeCopy.recovery === 'credits'
+						? {
+								label: __( 'Add credits' ),
+								onClick: () => openSettings( 'usage', undefined, 'add-credits' ),
+						  }
+						: imageNoticeCopy.recovery === 'models' && showModelPicker && ! busy
+						? { label: __( 'Models' ), onClick: () => setModelOpen( true ) }
+						: {
+								label: __( 'Learn more' ),
+								onClick: () => void connector.openExternalUrl( IMAGE_ATTACHMENT_DOCS_URL ),
+						  },
+		  }
+		: undefined;
 	const currentValidationError =
 		validationError?.value === value &&
 		validationError.model === model &&

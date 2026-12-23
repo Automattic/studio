@@ -10,7 +10,7 @@ AI Credits are how you pay for AI usage in WordPress Studio Code — things like
 
 ## [Your allowance](#1-your-allowance)
 
-We will give you a limited, one-time free allowance of AI Credits that you can use to try WordPress Studio Code. You can use it with Fast right away. Your first purchase unlocks Balanced and Strong, and you can then use any remaining free allowance with those tiers. See [Choosing an AI model tier in WordPress Studio Code](https://wordpress.studio/docs/studio-code/choosing-an-ai-model-tier-in-studio-code/) for details. We may change the size of this allowance or discontinue it, particularly as WordPress Studio moves out of beta.
+We will give you a limited, one-time free allowance of AI Credits that you can use to try WordPress Studio Code. You can use it with Fast right away. Fast reads text only, so image attachments in chat need Balanced or Strong. Your first purchase unlocks Balanced and Strong, and you can then use any remaining free allowance with those tiers. See [Choosing an AI model tier in WordPress Studio Code](https://wordpress.studio/docs/studio-code/choosing-an-ai-model-tier-in-studio-code/) for details. We may change the size of this allowance or discontinue it, particularly as WordPress Studio moves out of beta.
 
 Your free allowance is consumed at the same variable rate as purchased credits (see below).
 
@@ -24,8 +24,8 @@ The purchase amounts currently available are $10, $20, $50, and $100, but the am
 
 ## [Why similar tasks can cost more or less](#3-why-similar-tasks-can-cost-more-or-less)
 
-What your AI Credits get you can vary. The cost of AI usage depends partly on what our AI providers charge us, which we don’t fully control. It also depends on choices you make — different tiers cost different amounts to run, and longer or more complex prompts generally cost more than shorter ones.  
-  
+What your AI Credits get you can vary. The cost of AI usage depends partly on what our AI providers charge us, which we don’t fully control. It also depends on choices you make — different tiers cost different amounts to run, and longer or more complex prompts generally cost more than shorter ones.
+
 Any estimates we show of how far your AI Credits will go, such as how many pages or tasks a balance covers, are illustrative only and not guarantees; your actual usage depends on a variety of factors.
 
 ## [Your balance belongs to your account](#4-your-balance-belongs-to-your-account)

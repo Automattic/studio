@@ -1870,7 +1870,11 @@ describe( 'Composer drafts and attachments', () => {
 		await waitFor( () => expect( connector.getAiSettings ).toHaveBeenCalled() );
 
 		const alert = await screen.findByRole( 'alert' );
-		expect( alert ).toHaveTextContent( 'This model can’t read images.' );
+		expect( alert ).toHaveTextContent( 'qwen3:0.6b can’t read images.' );
+		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Learn more' } ) );
+		expect( connector.openExternalUrl ).toHaveBeenCalledWith(
+			'https://wordpress.studio/docs/studio-code/choosing-an-ai-model-tier-in-studio-code/'
+		);
 		setComposerText( input, 'Describe the photo' );
 		fireEvent.keyDown( input, { key: 'Enter' } );
 		expect( alert ).toBeVisible();
@@ -1879,6 +1883,35 @@ describe( 'Composer drafts and attachments', () => {
 		fireEvent.click( screen.getByRole( 'button', { name: 'Remove attachment' } ) );
 		expect( screen.queryByRole( 'alert' ) ).not.toBeInTheDocument();
 		expect( onSend ).not.toHaveBeenCalled();
+	} );
+
+	it( 'names Balanced and Strong and opens credit purchase when Fast cannot read images', async () => {
+		saveComposerDraft( 'test', { text: 'What is this?', attachments: [ image( 'photo' ) ] } );
+		const { history, onSend } = await setup( { model: 'fast' } );
+		const alert = await screen.findByRole( 'alert' );
+		expect( alert ).toHaveTextContent( 'Fast needs Balanced or Strong.' );
+		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Add credits' } ) );
+		await waitFor( () =>
+			expect( history.location.search ).toContain( 'settingsFocus=add-credits' )
+		);
+		expect( onSend ).not.toHaveBeenCalled();
+	} );
+
+	it( 'names Balanced and Strong and opens the model picker after credits unlock them', async () => {
+		const connector = createFakeConnector();
+		connector.getStudioAssistantQuota.mockResolvedValue( {
+			allowanceRemaining: 16_000_000,
+			purchasedRemaining: 0,
+			purchasedAtTopUp: 500_000,
+		} as StudioAssistantQuota );
+		saveComposerDraft( 'test', { text: 'What is this?', attachments: [ image( 'photo' ) ] } );
+		await setup( { model: 'fast' }, connector );
+		await waitFor( () => expect( connector.getStudioAssistantQuota ).toHaveBeenCalled() );
+
+		const alert = await screen.findByRole( 'alert' );
+		expect( alert ).toHaveTextContent( 'Use Balanced or Strong.' );
+		fireEvent.click( within( alert ).getByRole( 'button', { name: 'Models' } ) );
+		expect( await screen.findByRole( 'menu', { name: 'Choose a model' } ) ).toBeVisible();
 	} );
 
 	it( 'stages a preview image URL without sending the draft', async () => {

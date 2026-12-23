@@ -1,0 +1,7 @@
+---
+title: "Column and mosaic"
+description: "A narrow column on the left holds the headline, the text, and the button, steady and in order, while the other three quarters of the first screen are a broken mosaic: pictures of different sizes that start and end at different heights. The steady column and the restless pictures go on down the page together."
+compositions: "The composed sections use the mosaic side; their headings stay in the narrow column."
+---
+Build: the page has one grid for every section, `grid-template-columns: minmax(220px, 1fr) minmax(0, 3fr)` on the wide width. The hero is one viewport high; the column is a flex column with the headline block at the top and a small detail at the foot. The mosaic is a group with the grid layout in its markup (`"layout":{"type":"grid","columnCount":6}`), a 6–10px gap, and three to five image blocks placed with `grid-column` and `grid-row`; the outer edge is uneven, with one picture starting below the others and one ending past them, but no gap looks like a missing picture. Later sections keep their heading in the narrow column and fill the wide side in different ways: a second mosaic of other proportions, a list, one large picture. The heading may be `position: sticky` beside a long section. Inner pages follow the same two columns.
+Fallback: on mobile the column comes first and the mosaic becomes two uneven columns of pictures.

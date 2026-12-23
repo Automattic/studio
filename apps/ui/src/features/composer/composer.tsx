@@ -16,6 +16,7 @@ import {
 	VisuallyHidden,
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
+import { AgentAvatar } from '@/lib/agent-avatar';
 import { FileImageIcon, ModelsIcon, PaperclipIcon, PlusIcon } from '@studio/ds/icons';
 import { type ProviderId, type SiteAgent } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
@@ -144,7 +145,11 @@ interface ComposerProps {
 	siteActionDisabled?: boolean;
 	// The side of the site the chat works on: a live site has no folder, and no server to start.
 	environment?: 'local' | 'live';
+	// The bots a message can mention.
+	bots?: SiteAgent[];
 	siteAgents?: SiteAgent[];
+	// Whether an agent without an avatar shows its initial.
+	showInitials?: boolean;
 	siteAgent?: SiteAgentSelection;
 	// Whether Studio's own agent is one of the choices.
 	offerStudioAgent?: boolean;
@@ -206,7 +211,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		annotationDisabled = false,
 		siteActionDisabled = false,
 		environment = 'local',
+		bots,
 		siteAgents,
+		showInitials = false,
 		offerStudioAgent = true,
 		siteAgent,
 		onAgentChange,
@@ -310,6 +317,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		siteId: isField ? undefined : ownerSiteId,
 		sessionId,
 		value,
+		bots,
 		userSkills,
 		commands: getComposerCommands( {
 			panelCommand,
@@ -345,7 +353,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		closeCommandSheet();
 		const start = addSearch?.start ?? textareaRef.current?.selectionStart ?? value.length;
 		const end = addSearch?.end ?? textareaRef.current?.selectionEnd ?? start;
-		const mention = sheet.chats.find( ( chat ) => chat.value === name )?.token;
+		const mention = sheet.mentions.find( ( chat ) => chat.value === name )?.token;
 		const isSkill = sheet.skills.some( ( skill ) => skill.name === name );
 		const draft = applyCommandToDraft( value, start, end, mention ?? name, isSkill );
 		if ( ! isSkill && ! mention ) {
@@ -970,7 +978,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 									...( siteAgents ?? [] ).map( ( { id, name, icon } ) => ( {
 										id: `site:${ id }`,
 										name,
-										icon: icon && <img className={ styles.agentIcon } src={ icon } alt="" />,
+										icon: ( icon || showInitials ) && <AgentAvatar name={ name } icon={ icon } />,
 									} ) ),
 								] }
 								value={ siteAgent ? `site:${ siteAgent.agentId }` : '' }

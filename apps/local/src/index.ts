@@ -205,8 +205,11 @@ import {
 } from '@studio/common/sites/metadata';
 import { getSitePublishStatus } from '@studio/common/sites/publish-status';
 import {
+	getSiteConversation,
 	getSiteCreationVisibility,
 	getSiteVisibility,
+	listConversationAgents,
+	listSiteConversations,
 	activateRemoteSite,
 	setSiteVisibility,
 	resolveRemoteSite,
@@ -222,7 +225,9 @@ import {
 	listSiteEmails,
 	readSiteEmail,
 } from '@studio/common/sites/site-email';
-import { readGlobalStyles } from '@studio/common/sites/site-identity';
+import { readSiteAgents } from '@studio/common/sites/site-agents';
+import { readActiveThemeSlug, readGlobalStyles } from '@studio/common/sites/site-identity';
+import { sshAgentHost } from '@studio/common/lib/ssh-agent-host';
 import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
 import { readSiteSource } from '@studio/common/sites/site-source';
 import {
@@ -245,7 +250,7 @@ import {
 	type CatalogModel,
 	type SitesProviderId,
 } from '@studio/providers';
-import { getProviderServices } from '@studio/providers/services';
+import { getProviderServices, setSshAgentHost } from '@studio/providers/services';
 import { getSignInUrl } from '@studio/providers/wpcom';
 import { getSignInCallbackPage } from '@studio/common/lib/wpcom-sign-in-page';
 import express from 'express';
@@ -404,6 +409,7 @@ function sanitizeTracksProps( value: unknown ): TracksProps {
 
 export async function startLocalServer( options: LocalServerOptions ): Promise< LocalServer > {
 	await initializeTour();
+	setSshAgentHost( sshAgentHost );
 	const { cliBinary, nodeBinary, sessionsRoot, sitesRoot, uiDist } = options;
 	const port = options.port ?? Number( process.env.STUDIO_LOCAL_SERVER_PORT ?? DEFAULT_PORT );
 
@@ -1248,29 +1254,26 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
-	const activeThemeSlug = ( sitePath: string ) => () =>
-		new Promise< string | undefined >( ( resolve ) => {
-			const [ emitter ] = execute( [ 'wp', '--path', sitePath, 'option', 'get', 'stylesheet' ], {
-				output: 'capture',
-			} );
-			emitter.on( 'success', ( { result } ) =>
-				resolve( result?.stdout.trim().split( '\n' ).pop()?.trim() )
-			);
-			emitter.on( 'failure', () => resolve( undefined ) );
-			emitter.on( 'error', () => resolve( undefined ) );
-		} );
+	api.get(
+		'/sites/:id/agents',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( await readSiteAgents( execute, req.params.id ) );
+		} )
+	);
 
 	api.get(
 		'/sites/:id/design',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const sitePath = await readSitePath( req.params.id );
-			if ( ! sitePath ) {
+			const site = await readSite( req.params.id );
+			if ( ! site ) {
 				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );
 				return;
 			}
 			res.json(
-				await readSiteDesign( sitePath, activeThemeSlug( sitePath ), () =>
-					readGlobalStyles( execute, sitePath )
+				await readSiteDesign(
+					site.path,
+					() => readActiveThemeSlug( execute, site ),
+					() => readGlobalStyles( execute, site )
 				)
 			);
 		} )
@@ -1279,8 +1282,8 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post(
 		'/sites/:id/design/fixes',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const sitePath = await readSitePath( req.params.id );
-			if ( ! sitePath ) {
+			const site = await readSite( req.params.id );
+			if ( ! site ) {
 				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );
 				return;
 			}
@@ -1289,7 +1292,9 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 400 ).json( { error: 'Invalid design fixes' } );
 				return;
 			}
-			res.json( await fixSiteDesign( sitePath, activeThemeSlug( sitePath ), fixes.data ) );
+			res.json(
+				await fixSiteDesign( site.path, () => readActiveThemeSlug( execute, site ), fixes.data )
+			);
 		} )
 	);
 
@@ -1410,17 +1415,21 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	);
 
 	api.post(
-		'/paths/compare',
+		'/paths/find-same',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const { path1, path2 } = req.body as { path1?: string; path2?: string };
-			// Confine both operands to the directory new sites go to before any
+			const { paths, path: target } = req.body as { paths: string[]; path: string };
+			// Confine every path to the directory new sites go to before any
 			// filesystem access: proposed paths live there, so a non-match outside it
 			// is the correct answer.
 			const root = await readDefaultSiteDirectory( sitesRoot );
-			const confined1 = path1 ? confineToRoot( root, path1 ) : null;
-			const confined2 = path2 ? confineToRoot( root, path2 ) : null;
-			const equal = !! confined1 && !! confined2 && arePathsEqual( confined1, confined2 );
-			res.json( { equal } );
+			const confinedTarget = confineToRoot( root, target );
+			const index = confinedTarget
+				? paths.findIndex( ( candidate ) => {
+						const confined = confineToRoot( root, candidate );
+						return !! confined && arePathsEqual( confined, confinedTarget );
+				  } )
+				: -1;
+			res.json( { index } );
 		} )
 	);
 
@@ -2158,6 +2167,48 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					getProviderServices( provider ),
 					remoteSiteIdParam( provider, req ),
 					req.body?.step
+				)
+			);
+		} )
+	);
+	api.get(
+		'/remote-sites/:provider/:remoteSiteId/agents/:agentId/conversations',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
+			res.json(
+				await listSiteConversations(
+					getProviderServices( provider ),
+					remoteSiteIdParam( provider, req ),
+					req.params.agentId
+				)
+			);
+		} )
+	);
+	api.get(
+		'/remote-sites/:provider/:remoteSiteId/conversation-agents',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
+			res.json(
+				await listConversationAgents(
+					getProviderServices( provider ),
+					remoteSiteIdParam( provider, req )
+				)
+			);
+		} )
+	);
+	api.get(
+		'/remote-sites/:provider/:remoteSiteId/agents/:agentId/conversations/:conversationId',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
+			res.json(
+				await getSiteConversation(
+					getProviderServices( provider ),
+					remoteSiteIdParam( provider, req ),
+					req.params.agentId,
+					req.params.conversationId
 				)
 			);
 		} )

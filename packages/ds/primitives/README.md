@@ -33,6 +33,7 @@ import { Button, Menu, Tooltip, TooltipContent, TooltipTrigger } from '@studio/d
 - Dropdowns and context menus follow the [menu guidelines](menu/README.md).
 - Drag-and-drop lists follow the [reorderable list guidelines](reorderable-list/README.md).
 - Floating: `Menu` (right click: `Menu.ContextMenuRoot`), `Popover`, `Tooltip`. Use `Popover.Title` and `Popover.Description` for the shared informational text styles: 14px title at medium weight, 13px muted description, and a 4px gap, matching the empty notification popover.
+- Use `<Popover.Popup variant="compact">` for a short action over selected content. It provides a 4px inset and smaller corners around a 28px `<Button variant="ghost" layout="inline">`.
 - Shortcut hints: `TooltipShortcutContent` lists action labels with right-aligned key labels and a divider between actions, as used by annotation and chat send controls.
 - Feature education: `FeaturePopover` composes `Popover` with an optional badge, dismiss action, and footer. Use `Navigation` for Next/Skip and step text. The caller owns opening, progression, dismissal, and persistence; the card supports both hover hints and controlled onboarding steps.
 - Status: `Alert`, `Empty`, `Skeleton`, `Spinner`, `Progress`, `Badge`, `NotificationDot`. Follow the [alert guidelines](alert/README.md) for inline alerts and notices. Attachment labels: `AttachmentChip`, with `font="mono"` for element references. Add `AttachmentChipTrigger` to open a preview, with `AttachmentRemoveButton` as its sibling.
@@ -70,7 +71,7 @@ See the [button guidelines](button/README.md) for accessible names, tooltips, si
 ### Inset and larger actions
 
 - Center a 24px inset action in its 32px parent. Place field actions such as Show password and Copy together in a trailing `InputGroupAddon`, with 2px between their click targets. It and `SidebarMenuActions` size their buttons automatically. Single-line inputs fade each edge only while text is clipped there.
-- Give independent actions separate click targets, as with a tab and its close button. A keyboard shortcut displayed inside a preview tool button uses `<Kbd variant="inset">` and shares the button’s target.
+- Give independent actions separate click targets, as with a tab and its close button. Use `<Kbd variant="inset">` for a shortcut inside a button, as in preview tools and chat questions. The keycap shares the button’s target and adjusts its contrast on hover. Use `Menu.Shortcut` for menu rows.
 - Set `data-control-size="compact"` once on a compact group or use `<IconButton size="compact">` for one inset action. The responsive preview toolbar uses the compact group for its pickers, dimension fields, rotate button and close button.
 - The Publish footer uses `data-control-size="lg"` for 36px buttons. Use `<Button size="xl">` for prominent 44px actions such as **Create account** and **Start here**.
 

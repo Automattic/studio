@@ -97,6 +97,9 @@
 }
 
 .agentName {
+	display: flex;
+	align-items: center;
+	gap: var( --space-1 );
 	color: var( --muted-foreground );
 	font-size: var( --text-xs );
 }

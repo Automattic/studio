@@ -35,7 +35,12 @@ import {
 import { openWpcomLiveSite } from './live';
 import { createPreview, deletePreview, getEditedAt, listPreviews, updatePreview } from './previews';
 import { enableReprintExporter, getReprintApiUrl, installReprintPublicKey } from './reprint';
-import { createSiteAgentConnection } from './agent';
+import {
+	createSiteAgentConnection,
+	getSiteConversation,
+	listConversationAgents,
+	listSiteConversations,
+} from './agent';
 import { createTusUpload } from './upload';
 import { getWpcomSiteVisibility, setWpcomSiteVisibility } from './visibility';
 import type { PushContent, PushStatus, SitesServices } from '../../types';
@@ -321,6 +326,18 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 	},
 	agent: ( config, id, options ) =>
 		createSiteAgentConnection( { token: requireToken( config ), blogId: Number( id ) }, options ),
+	conversations: {
+		agents: async ( config, id ) =>
+			listConversationAgents( { token: requireToken( config ), blogId: Number( id ) } ),
+		list: async ( config, id, agentId ) =>
+			listSiteConversations( { token: requireToken( config ), blogId: Number( id ) }, agentId ),
+		get: async ( config, id, agentId, conversationId ) =>
+			getSiteConversation(
+				{ token: requireToken( config ), blogId: Number( id ) },
+				agentId,
+				conversationId
+			),
+	},
 	list: ( config, options = {} ) =>
 		step( __( 'Failed to fetch WordPress.com sites' ), 'site_fetch', () =>
 			fetchSyncableSites( requireToken( config ), {

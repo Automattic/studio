@@ -548,6 +548,7 @@
 									"@studio/providers/**",
 									"!@studio/providers/wpcom",
 									"!@studio/providers/wpcom/**",
+									"!@studio/providers/site-agent",
 									"!@studio/providers/ui"
 								],
 								"message": "Surfaces read @studio/providers; its services run in the backends and the agent."

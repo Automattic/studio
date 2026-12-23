@@ -3,29 +3,19 @@ import { getSiteUrl } from 'cli/lib/cli-config/sites';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
-// Search the database for the old site URL and replace it with the new one
-export const updateSiteUrl = async ( site: ConfigSite ) => {
-	const newUrl = getSiteUrl( site );
-
+const readUrlOption = async ( site: ConfigSite, option: 'siteurl' | 'home' ) => {
 	await using command = await runWpCliCommand(
 		site,
-		[ 'option', 'get', 'siteurl', '--skip-plugins', '--skip-themes' ],
+		[ 'option', 'get', option, '--skip-plugins', '--skip-themes' ],
 		{ phpVersion: DEFAULT_PHP_VERSION }
 	);
+	return ( await command.response.stdoutText ).trim();
+};
 
-	const currentSiteUrl = await command.response.stdoutText;
+const getUrlVariants = ( url: string ) => {
+	const urlWithoutProtocol = url.replace( /^https?:\/\//, '' );
 
-	if ( ! currentSiteUrl ) {
-		return;
-	}
-
-	const oldUrl = currentSiteUrl.trim();
-	if ( newUrl === oldUrl ) {
-		return;
-	}
-	const urlWithoutProtocol = oldUrl.replace( /^https?:\/\//, '' );
-
-	const oldUrlVariants = [
+	return [
 		`http://${ urlWithoutProtocol }`,
 		`https://${ urlWithoutProtocol }`,
 		// e.g. "posterUrl" for videos uses encoded URLs
@@ -35,14 +25,39 @@ export const updateSiteUrl = async ( site: ConfigSite ) => {
 		String.raw`http:\/\/${ urlWithoutProtocol }`,
 		String.raw`https:\/\/${ urlWithoutProtocol }`,
 	];
+};
 
-	for ( const urlToReplace of oldUrlVariants ) {
+// Search the database for the old site URL and replace it with the new one.
+export const updateSiteUrl = async ( site: ConfigSite, { includeHome = false } = {} ) => {
+	const newUrl = getSiteUrl( site );
+	const siteUrl = await readUrlOption( site, 'siteurl' );
+	const homeUrl = includeHome ? await readUrlOption( site, 'home' ) : '';
+	const hasSeparateHome = homeUrl !== '' && homeUrl !== siteUrl;
+	if ( ! siteUrl || ( ! hasSeparateHome && siteUrl === newUrl ) ) {
+		return;
+	}
+
+	let searches = getUrlVariants( siteUrl );
+	if ( hasSeparateHome ) {
+		const escapeRegex = ( value: string ) => value.replace( /[.*+?^${}()|[\]\\]/g, '\\$&' );
+		// Match the longest URL first and don't mistake the start of a segment for the whole segment.
+		const alternatives = searches
+			.concat( getUrlVariants( homeUrl ) )
+			.sort( ( a, b ) => b.length - a.length )
+			.map( escapeRegex );
+		searches = [
+			String.raw`(?:${ alternatives.join( '|' ) })(?=$|[/?#\s"'<>\\]|%2[Ff]|%3[Ff]|%23)`,
+		];
+	}
+
+	for ( const urlToReplace of searches ) {
 		await using command = await runWpCliCommand(
 			site,
 			[
 				'search-replace',
 				urlToReplace,
 				newUrl,
+				...( hasSeparateHome ? [ '--regex' ] : [] ),
 				'--skip-columns=guid',
 				'--skip-plugins',
 				'--skip-themes',

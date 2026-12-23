@@ -21,6 +21,7 @@ import { SessionHeader } from '@/features/chats/session-view/session-header';
 import sessionStyles from '@/features/chats/session-view/style.module.css';
 import { useAnchoredScroll } from '@/features/chats/session-view/use-anchored-scroll';
 import { Composer, hasComposerDraft, pendingComposerDraftSlot } from '@/features/composer';
+import { SiteMembersButton } from './members';
 import styles from './style.module.css';
 import type { SiteConversation } from '@/data/core';
 
@@ -103,7 +104,19 @@ export function SiteConversationView( {
 
 	return (
 		<SessionFrame
-			header={ <SessionHeader start={ headerStart } site={ site } live /> }
+			header={
+				<SessionHeader
+					start={ headerStart }
+					site={ site }
+					live
+					end={
+						// Only a server Studio runs commands on lists its members here.
+						data && site?.liveRemote?.provider === 'ssh' ? (
+							<SiteMembersButton site={ site } conversationId={ conversationId } />
+						) : null
+					}
+				/>
+			}
 			scrollRef={ setScrollNode }
 			composer={
 				data ? (

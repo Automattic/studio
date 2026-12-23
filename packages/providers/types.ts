@@ -944,3 +944,31 @@ export interface CreatedSiteInvite {
 }
 
 export type SiteInviteAction = 'invites' | 'createChannel' | 'createInvite' | 'cancelInvite';
+
+// When a bot answers in a conversation, as the site's Agents API stores it. Fields WordPress Studio
+// doesn't show pass through unchanged.
+export interface SiteBotPolicy {
+	respond?: 'always' | 'mention' | 'never';
+	// In plain words, which messages the bot answers when it answers without being mentioned.
+	criteria?: string;
+	[ field: string ]: unknown;
+}
+
+export type SiteMember =
+	| { type: 'person'; id: string; name: string }
+	| {
+			type: 'bot';
+			id: string;
+			name: string;
+			// What applies in the conversation, and the part of it set there. The rest is inherited.
+			policy: SiteBotPolicy;
+			overrides: SiteBotPolicy;
+	  };
+
+export interface SiteMembers {
+	members: SiteMember[];
+	// Whether the user can change when the bots answer.
+	canUpdate: boolean;
+}
+
+export type SiteMemberAction = 'members' | 'updateMember';

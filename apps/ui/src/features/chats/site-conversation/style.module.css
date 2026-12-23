@@ -3,3 +3,40 @@
 	color: var( --muted-foreground );
 	font-size: var( --text-xs );
 }
+
+.loading {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 );
+	color: var( --muted-foreground );
+}
+
+.members {
+	display: contents;
+}
+
+.members section {
+	display: grid;
+	gap: var( --space-2 );
+	font-size: var( --text-sm );
+}
+
+.members h3 {
+	font-weight: var( --font-weight-medium );
+}
+
+.members ul {
+	display: grid;
+	gap: var( --space-1 );
+	max-height: 12rem;
+	overflow-y: auto;
+}
+
+.bot {
+	display: grid;
+	overflow-wrap: anywhere;
+}
+
+.details {
+	color: var( --muted-foreground );
+}

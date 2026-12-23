@@ -142,6 +142,7 @@ export function useCommandSheet( {
 		skills,
 		matches: suggestions.matches,
 		searching: suggestions.open && ! searchText.endsWith( '/' ),
+		showCommandNames: ! addSearch,
 	} );
 	if ( mentionedPeople.length ) {
 		groups.push( { label: __( 'People' ), heading: __( 'People' ), items: mentionedPeople } );

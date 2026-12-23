@@ -600,6 +600,14 @@ describe( 'Chat composer', () => {
 		await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );
 	} );
 
+	it( 'names the command of a skill found by typing it', async () => {
+		const { input } = await setup();
+		setComposerText( input, '/need' );
+		expect( await screen.findByRole( 'option', { name: /^Performance audit/ } ) ).toHaveTextContent(
+			'/need-for-speed'
+		);
+	} );
+
 	it( 'shows the authored description of a built-in skill', async () => {
 		const { input } = await setup();
 		setComposerText( input, '/feedback ' );

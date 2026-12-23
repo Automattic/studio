@@ -32,6 +32,7 @@ export {
 	getSiteConversation,
 	getSiteVisibility,
 	listSidebarSites,
+	listConversationAgents,
 	listSiteConversations,
 	removeSite,
 	setSiteVisibility,

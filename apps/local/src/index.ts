@@ -208,6 +208,7 @@ import {
 	getSiteConversation,
 	getSiteCreationVisibility,
 	getSiteVisibility,
+	listConversationAgents,
 	listSiteConversations,
 	activateRemoteSite,
 	setSiteVisibility,
@@ -2180,6 +2181,19 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					getProviderServices( provider ),
 					remoteSiteIdParam( provider, req ),
 					req.params.agentId
+				)
+			);
+		} )
+	);
+	api.get(
+		'/remote-sites/:provider/:remoteSiteId/conversation-agents',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( ! provider ) return;
+			res.json(
+				await listConversationAgents(
+					getProviderServices( provider ),
+					remoteSiteIdParam( provider, req )
 				)
 			);
 		} )

@@ -88,6 +88,16 @@ it( 'reads a WordPress.com site’s conversations', async () => {
 	} );
 } );
 
+it( 'names the agents a site lets the user chat with', async () => {
+	const agents = [ { slug: 'ledger', label: 'Ledger', human_facing: false } ];
+	reply = { body: { code: 200, body: { data: { agents } } } };
+	await expect( wpcomSites.conversations!.agents!( config, 123 ) ).resolves.toEqual( [
+		{ id: 'ledger', name: 'Ledger' },
+	] );
+	reply = { body: { code: 404, body: { code: 'rest_no_route' } } };
+	await expect( wpcomSites.conversations!.agents!( config, 123 ) ).resolves.toEqual( [] );
+} );
+
 it( 'lists nothing for a site without the method, and fails when the site can’t be read', async () => {
 	reply = { status: 404, body: { error: { code: -32601, message: 'Method not found' } } };
 	await expect( wpcomSites.conversations!.list( config, 123, 'site-agent' ) ).resolves.toEqual(

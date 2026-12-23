@@ -719,6 +719,9 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				) }/conversations`
 			);
 		},
+		async listConversationAgents( provider, id ) {
+			return api( `/remote-sites/${ provider }/${ encodeURIComponent( id ) }/conversation-agents` );
+		},
 		async getSiteConversation( provider, id, agentId, conversationId ) {
 			return api(
 				`/remote-sites/${ provider }/${ encodeURIComponent( id ) }/agents/${ encodeURIComponent(

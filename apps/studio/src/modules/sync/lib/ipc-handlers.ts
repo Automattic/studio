@@ -20,6 +20,7 @@ import {
 	getSiteCreationVisibility as readCreationVisibility,
 	getSiteConversation as readSiteConversation,
 	getSiteVisibility as readVisibility,
+	listConversationAgents as readConversationAgents,
 	listSiteConversations as readSiteConversations,
 	setSiteVisibility as writeVisibility,
 	createRemoteSite as createRemoteSiteOnProvider,
@@ -310,6 +311,14 @@ export function listSiteConversations(
 	agentId: string
 ) {
 	return readSiteConversations( getProviderServices( parseProvider( provider ) ), id, agentId );
+}
+
+export function listConversationAgents(
+	_event: IpcMainInvokeEvent,
+	provider: string,
+	id: string | number
+) {
+	return readConversationAgents( getProviderServices( parseProvider( provider ) ), id );
 }
 
 export function getSiteConversation(

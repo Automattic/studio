@@ -12,6 +12,7 @@ import { readSidebarSites } from './user-settings';
 export {
 	getSiteConversation,
 	getWpcomSiteVisibility as getSiteVisibility,
+	listConversationAgents,
 	listSiteConversations,
 	setWpcomSiteVisibility as setSiteVisibility,
 } from '@studio/providers/wpcom/browser';

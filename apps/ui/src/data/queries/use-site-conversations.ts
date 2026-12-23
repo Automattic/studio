@@ -81,6 +81,22 @@ export function useSiteConversations( site: SiteDetails, showing: boolean ) {
 	}, [ enabled, data, sessions ] );
 }
 
+// The agents that can take part in the site's conversations. A site that doesn't list them has the
+// ones Studio already knows.
+export function useConversationAgents( site: SiteDetails | undefined ) {
+	const connector = useConnector();
+	const agents = useAgents( site );
+	const { data } = useQuery( {
+		queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site?.id, 'agents' ],
+		queryFn: () => connector.listConversationAgents( agents!.provider, agents!.id ),
+		enabled: !! agents,
+		staleTime: LIST_REFRESH_AFTER_ERROR_MS,
+		retry: false,
+		meta: { persist: false },
+	} );
+	return data?.length ? data : site?.agents;
+}
+
 // An open conversation, followed as messages arrive.
 export function useSiteConversation( site: SiteDetails | undefined, conversationId: string ) {
 	const connector = useConnector();

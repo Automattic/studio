@@ -443,6 +443,8 @@ export interface Connector {
 		id: string | number,
 		agentId: string
 	): Promise< SiteConversationSummary[] >;
+	// The site's agents that can take part in its conversations.
+	listConversationAgents( provider: SitesProviderId, id: string | number ): Promise< SiteAgent[] >;
 	getSiteConversation(
 		provider: SitesProviderId,
 		id: string | number,

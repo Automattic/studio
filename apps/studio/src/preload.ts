@@ -113,6 +113,8 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'getAbsolutePathFromSite', siteId, relativePath ),
 	listSiteConversations: ( provider, id, agentId ) =>
 		ipcRendererInvoke( 'listSiteConversations', provider, id, agentId ),
+	listConversationAgents: ( provider, id ) =>
+		ipcRendererInvoke( 'listConversationAgents', provider, id ),
 	getSiteConversation: ( provider, id, agentId, conversationId ) =>
 		ipcRendererInvoke( 'getSiteConversation', provider, id, agentId, conversationId ),
 	getSiteVisibility: ( provider, id ) => ipcRendererInvoke( 'getSiteVisibility', provider, id ),

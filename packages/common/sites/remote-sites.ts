@@ -20,6 +20,7 @@ import type {
 	ProviderServices,
 	ProviderSites,
 	ResolveFrom,
+	SiteAgent,
 	SiteConversation,
 	SiteConversationSummary,
 	SiteCreationVisibility,
@@ -289,6 +290,13 @@ export async function listSiteConversations(
 ): Promise< SiteConversationSummary[] > {
 	const { conversations } = sites( provider );
 	return conversations ? conversations.list( await config( provider ), id, agentId ) : [];
+}
+
+export async function listConversationAgents(
+	provider: SitesProvider,
+	id: Site[ 'id' ]
+): Promise< SiteAgent[] > {
+	return ( await sites( provider ).conversations?.agents?.( await config( provider ), id ) ) ?? [];
 }
 
 export async function getSiteConversation(

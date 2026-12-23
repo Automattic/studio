@@ -5,6 +5,7 @@ export { wpcomAi } from './ai';
 export {
 	createSiteAgentConnection,
 	getSiteConversation,
+	listConversationAgents,
 	listSiteConversations,
 } from './sites/agent';
 export { fetchSyncableSites } from './sites/api';

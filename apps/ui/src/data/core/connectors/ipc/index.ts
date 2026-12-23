@@ -539,6 +539,9 @@ export function createIpcConnector(): Connector {
 		async listSiteConversations( provider, id, agentId ) {
 			return ipcApi.listSiteConversations( provider, id, agentId );
 		},
+		async listConversationAgents( provider, id ) {
+			return ipcApi.listConversationAgents( provider, id );
+		},
 		async getSiteConversation( provider, id, agentId, conversationId ) {
 			return ipcApi.getSiteConversation( provider, id, agentId, conversationId );
 		},

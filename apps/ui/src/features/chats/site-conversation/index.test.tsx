@@ -54,6 +54,7 @@ function setup( { multiplayer = true, path = '/' } = {} ) {
 					  ]
 					: [] ) as never,
 			listSiteConversations: async ( _provider, _id, agentId ) => answer( agentId, list ),
+			listConversationAgents: async () => [ { id: 'franklin', name: 'Franklin' } ],
 			getSiteConversation: async ( _provider, _id, agentId ) => answer( agentId, conversation ),
 		}
 	);
@@ -94,7 +95,7 @@ it( 'lists a site’s conversations, marks new messages unread, and follows an o
 	expect( await screen.findByText( 'Chris Huber' ) ).toBeVisible();
 	expect( screen.getByText( 'Is the menu live?' ) ).toBeVisible();
 	expect( screen.getByText( 'Baker Bot' ) ).toBeVisible();
-	expect( screen.getByText( 'franklin' ) ).toBeVisible();
+	expect( screen.getByText( 'Franklin' ) ).toBeVisible();
 	await waitFor( async () =>
 		expect( await row( /^Spring menu/ ) ).not.toHaveAccessibleName( /Unread/ )
 	);

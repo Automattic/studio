@@ -3,7 +3,7 @@ import { __ } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useState, type ReactNode } from 'react';
 import { useWorkspaceSites } from '@/data/queries/use-live-sites';
-import { useSiteConversation } from '@/data/queries/use-site-conversations';
+import { useConversationAgents, useSiteConversation } from '@/data/queries/use-site-conversations';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
 import conversationStyles from '@/features/chats/session-view/conversation/style.module.css';
 import { SessionFrame } from '@/features/chats/session-view/session-frame';
@@ -45,6 +45,7 @@ export function SiteConversationView( {
 } ) {
 	const site = useWorkspaceSites()?.find( ( candidate ) => candidate.id === siteId );
 	const { data, isError, isFetching, refetch } = useSiteConversation( site, conversationId );
+	const agents = useConversationAgents( site );
 	const [ scrollNode, setScrollNode ] = useState< HTMLDivElement | null >( null );
 	useAnchoredScroll( {
 		scrollNode,
@@ -53,7 +54,8 @@ export function SiteConversationView( {
 		paused: false,
 	} );
 	const agentName = ( id: string | undefined ) =>
-		site?.agents?.find( ( agent ) => agent.id === id )?.name || id;
+		[ ...( agents ?? [] ), ...( site?.agents ?? [] ) ].find( ( agent ) => agent.id === id )?.name ||
+		id;
 	const error = isError ? (
 		<div className={ sessionStyles.loadError } role="alert">
 			<span>

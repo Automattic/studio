@@ -703,6 +703,8 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 	): AiConnection;
 	// The conversations one of the site's agents keeps on the site, for the user to read.
 	conversations?: {
+		// The agents that can take part, under the ids the conversations use.
+		agents?( config: Config | undefined, id: Site[ 'id' ] ): Promise< SiteAgent[] >;
 		list(
 			config: Config | undefined,
 			id: Site[ 'id' ],

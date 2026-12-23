@@ -399,7 +399,8 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 - [ ] On a WordPress network, removing someone from one site also ends their access to its bots. They already lose its channels and conversations, but Data Machine keeps bot access for the whole network in one place
 - [ ] Channels beyond sites in the sidebar, and the organization switcher
 - [ ] Moving a bot from the computer to a server
-- [ ] WordPress.com passes mentions on to the site. Its site agent endpoint doesn't, so the same bot answers every message, which matters once a site has a second bot
+- [ ] Conversations with several bots and people on WordPress.com sites. The site decides who answers and WordPress.com runs each bot; this is on for a test site only
+- [ ] Shared chats on live sites in WordPress Studio ([#7039](https://github.com/Automattic/studio/pull/7039), draft, reading only), then replying in them
 - [ ] Automations that post in a site's own channels
 - [ ] The mobile app ([#6731](https://github.com/Automattic/studio/pull/6731), draft), with notifications
 - [ ] Sites and accounts that aren't WordPress

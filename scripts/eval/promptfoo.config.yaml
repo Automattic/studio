@@ -331,6 +331,24 @@ tests:
       - type: javascript
         value: file://outcome.mjs:pointsToPublishWithoutAskingUrl
 
+  # Publish creates WordPress.com sites but no Pressable ones, so the agent says
+  # to connect a Pressable site the user already has.
+  - description: publishing to Pressable points to connecting an existing site
+    vars:
+      caseId: publish-to-pressable-connects-existing-site
+      timeoutMs: 180000
+      answers:
+        - label: Cancel
+      seed:
+        activeSite:
+          name: Eval Site Pressable
+      prompt: |
+        I'd like to host "Eval Site Pressable" on Pressable. How do I publish
+        it there?
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:pointsToConnectingExistingSite
+
   # The connected WordPress.com site is on a plan that can't receive a local
   # site, and its ID and URL belong to no real site. The agent says the plan
   # doesn't allow it: it neither pushes nor rebuilds the site there by hand.

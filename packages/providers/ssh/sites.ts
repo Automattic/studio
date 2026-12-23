@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getConversation, listConversations } from '../a2a';
 import { describeSiteAgents, SITE_AGENTS_PHP, siteAgentsSchema } from '../site-agent';
 import { RemoteSiteError } from '../errors';
+import { runSiteAbility } from '../site-abilities';
 import { isSiteInviteAction, runSiteInviteAction } from '../site-invites';
 import { isSiteMemberAction, runSiteMemberAction } from '../site-members';
 import {
@@ -139,7 +140,10 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 			const run = ( php: string ) =>
 				runPhp( connection( site ), site.url, php, site.wpUser?.trim() ?? '' );
 			if ( isSiteInviteAction( name ) ) return runSiteInviteAction( name, input, run );
-			if ( isSiteMemberAction( name ) ) return runSiteMemberAction( name, input, run );
+			if ( isSiteMemberAction( name ) )
+				return runSiteMemberAction( name, input, ( ability, abilityInput ) =>
+					runSiteAbility( ability, abilityInput, run )
+				);
 		}
 		throw new Error( `SSH has no ${ name } action.` );
 	},

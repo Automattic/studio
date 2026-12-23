@@ -11,7 +11,7 @@ import {
 } from '@studio/agent/protocol/slash-commands';
 import { getActiveCommand } from '@studio/ds';
 import { createElement, useState } from 'react';
-import type { SiteAgent } from '@studio/providers';
+import type { SiteAgent, SitePerson } from '@studio/providers';
 import {
 	getChatFragment,
 	getCommandGroups,
@@ -25,7 +25,8 @@ export function useCommandSheet( {
 	sessionId,
 	value,
 	bots,
-	onlyBots,
+	people,
+	onlyMembers,
 	commands,
 	userSkills: ownSkills = [],
 	isDisabled,
@@ -35,8 +36,10 @@ export function useCommandSheet( {
 	value: string;
 	// The site's bots, which a message can mention.
 	bots?: SiteAgent[];
-	// Offers nothing but those bots.
-	onlyBots?: boolean;
+	// The people a message can mention.
+	people?: SitePerson[];
+	// Offers nothing but those bots and people.
+	onlyMembers?: boolean;
 	commands: ComposerCommand[];
 	// The user's own skills, for the site and for all sites. They show ahead of Studio's.
 	userSkills?: SkillSlashCommand[];
@@ -54,7 +57,7 @@ export function useCommandSheet( {
 		( skill ) =>
 			! [ ...commands, ...getAiSkillCommands() ].some( ( command ) => command.name === skill.name )
 	);
-	const skills = onlyBots
+	const skills = onlyMembers
 		? []
 		: [
 				...userSkills,
@@ -68,7 +71,7 @@ export function useCommandSheet( {
 	const { data: sessions } = useSessions();
 	const { capabilities } = useConnector();
 	const mention =
-		( onlyBots || ( capabilities.chatMentions && siteId ) ) && ! addSearch
+		( onlyMembers || ( capabilities.chatMentions && siteId ) ) && ! addSearch
 			? getChatFragment( value, skills )
 			: undefined;
 	const query = mention?.slice( 1 ).toLocaleLowerCase() ?? '';
@@ -81,7 +84,7 @@ export function useCommandSheet( {
 		  } )
 		: undefined;
 	const chats =
-		mention && ! onlyBots
+		mention && ! onlyMembers
 			? ( sessions ?? [] ).flatMap( ( chat ) => {
 					if (
 						chat.ownerSiteId !== siteId ||
@@ -104,34 +107,45 @@ export function useCommandSheet( {
 					];
 			  } )
 			: [];
-	const mentionedBots = mention?.startsWith( '@' )
-		? ( bots ?? [] ).flatMap( ( { id, name, icon } ) => {
-				const label = name.replace( /\s+/g, ' ' ).trim() || id;
-				if ( ! [ id, label ].some( ( text ) => text.toLocaleLowerCase().includes( query ) ) )
-					return [];
-				const title = label.replace( /\]/g, '］' ).slice( 0, 100 );
-				return [
-					{
-						value: 'bot:' + id,
-						label,
-						// Tells bots of the same name apart.
-						description: bots?.some( ( bot ) => bot.id !== id && bot.name === name )
-							? id
-							: undefined,
-						icon: createElement( AgentAvatar, { name: label, icon } ),
-						token: '@[' + title + '](bot:' + id + ')',
-					},
-				];
-		  } )
-		: [];
+	const matchMembers = (
+		type: 'bot' | 'user',
+		members: { id: string; name: string; icon?: string }[]
+	) =>
+		members.flatMap( ( { id, name, icon } ) => {
+			const label = name.replace( /\s+/g, ' ' ).trim() || id;
+			if ( ! mention?.startsWith( '@' ) ) return [];
+			if ( ! [ id, label ].some( ( text ) => text.toLocaleLowerCase().includes( query ) ) )
+				return [];
+			const title = label.replace( /\]/g, '］' ).slice( 0, 100 );
+			return [
+				{
+					value: type + ':' + id,
+					label,
+					// Tells members of the same name apart.
+					description: members.some( ( member ) => member.id !== id && member.name === name )
+						? id
+						: undefined,
+					icon: createElement( AgentAvatar, { name: label, icon } ),
+					token: '@[' + title + '](' + type + ':' + id + ')',
+				},
+			];
+		} );
+	const mentionedPeople = matchMembers( 'user', people ?? [] );
+	const mentionedBots = matchMembers( 'bot', bots ?? [] );
 	const open =
-		( mentionedBots.length > 0 || chats.length > 0 || suggestions.open ) &&
+		( mentionedPeople.length > 0 ||
+			mentionedBots.length > 0 ||
+			chats.length > 0 ||
+			suggestions.open ) &&
 		( !! addSearch || dismissedText !== value );
 	const groups = getCommandGroups( {
 		skills,
 		matches: suggestions.matches,
 		searching: suggestions.open && ! searchText.endsWith( '/' ),
 	} );
+	if ( mentionedPeople.length ) {
+		groups.push( { label: __( 'People' ), heading: __( 'People' ), items: mentionedPeople } );
+	}
 	if ( mentionedBots.length ) {
 		groups.push( { label: __( 'Bots' ), heading: __( 'Bots' ), items: mentionedBots } );
 	}
@@ -155,7 +169,7 @@ export function useCommandSheet( {
 			setHighlight( undefined );
 		},
 		skills,
-		mentions: [ ...mentionedBots, ...chats ],
+		mentions: [ ...mentionedPeople, ...mentionedBots, ...chats ],
 		groups,
 		highlight,
 		setHighlight,

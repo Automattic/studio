@@ -4,6 +4,36 @@ import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 import type { SiteDetails } from '@/data/core';
 import type { SiteBotPolicy, SiteMemberAction, SiteMembers } from '@studio/providers';
 
+const membersKey = ( siteId: string | undefined, conversation: string ) => [
+	...SITE_CONVERSATIONS_QUERY_KEY,
+	siteId,
+	'members',
+	conversation,
+];
+
+/** The people a message in a live site's conversation can mention, once the site says who they are. */
+export function useSitePeople(
+	site: SiteDetails | undefined,
+	conversation: string,
+	enabled: boolean
+) {
+	const connector = useConnector();
+	const remote = site?.liveRemote;
+	const { data } = useQuery( {
+		queryKey: membersKey( site?.id, conversation ),
+		queryFn: async () =>
+			( await connector.runSitesAction( remote!.provider, 'members', {
+				site: String( remote!.site.id ),
+				conversation,
+			} ) ) as SiteMembers,
+		enabled: enabled && !! remote,
+		staleTime: 5 * 60_000,
+		retry: false,
+		meta: { persist: false },
+	} );
+	return data?.members.filter( ( member ) => member.type === 'person' );
+}
+
 /** The people and bots in a conversation a live site keeps, and when each bot answers. */
 export function useSiteMembers(
 	site: SiteDetails,
@@ -12,7 +42,7 @@ export function useSiteMembers(
 ) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
-	const queryKey = [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id, 'members', conversation ];
+	const queryKey = membersKey( site.id, conversation );
 	const remote = site.liveRemote!;
 	const run = ( action: SiteMemberAction, input: Record< string, string > = {} ) =>
 		connector.runSitesAction( remote.provider, action, {
@@ -37,10 +67,8 @@ export function useSiteMembers(
 				await run( 'updateMember', { bot, policy: JSON.stringify( policy ) } );
 			}
 		},
-		onError: ( error ) => {
-			onSaveError( error );
-			void queryClient.invalidateQueries( { queryKey } );
-		},
+		onError: onSaveError,
+		onSettled: () => void queryClient.invalidateQueries( { queryKey } ),
 	} );
 	return { members, save };
 }

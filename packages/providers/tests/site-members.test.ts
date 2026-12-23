@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { expect, it, vi } from 'vitest';
+import { runSiteAbility } from '../site-abilities';
 import { runSiteMemberAction } from '../site-members';
 
 it( 'lists people and bots with what applies to each bot', async () => {
@@ -34,7 +35,7 @@ it( 'keeps settings Studio doesn’t show, and sends what the user typed as data
 	await runSiteMemberAction(
 		'updateMember',
 		{ conversation: 'c1', bot: 'helper', policy: JSON.stringify( policy ) },
-		runPhp
+		( name, input ) => runSiteAbility( name, input, runPhp )
 	);
 	const php = runPhp.mock.calls[ 0 ][ 0 ];
 	expect( php ).not.toContain( 'system(' );

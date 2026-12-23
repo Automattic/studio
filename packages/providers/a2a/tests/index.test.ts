@@ -738,7 +738,11 @@ it( 'sends mentions and credits each reply to the agent that wrote it', async ()
 			const connection = createA2AConnection( {
 				endpoint,
 				agentId: 'ledger',
-				mentions: [ 'ledger', 'editor' ],
+				mentions: [
+					{ type: 'user', id: '5' },
+					{ type: 'agent', id: 'ledger' },
+					{ type: 'agent', id: 'editor' },
+				],
 			} );
 			const stream = connection.stream!( connection.model, normalizeContext( { messages: [] } ) );
 			expect( ( await stream.result() ).content ).toEqual( [
@@ -756,6 +760,7 @@ it( 'sends mentions and credits each reply to the agent that wrote it', async ()
 	);
 	expect( metadata ).toEqual( {
 		mentions: [
+			{ type: 'user', id: '5' },
 			{ type: 'agent', id: 'ledger' },
 			{ type: 'agent', id: 'editor' },
 		],

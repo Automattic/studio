@@ -13,6 +13,8 @@ import {
 	keepSiteInSidebar,
 	listSidebarSites,
 	listConversationAgents,
+	isSiteMemberAction,
+	runConversationMemberAction,
 	sendSiteConversationMessage,
 	listSiteConversations,
 	onSignInChanged,
@@ -325,7 +327,14 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		addRemoteSite: ( _provider, site ) => keepInSidebar( Number( site.id ), true ),
 		removeRemoteSite: ( _provider, id ) => keepInSidebar( Number( id ), false ),
 		resolveRemoteSite: local( 'resolveRemoteSite' ),
-		runSitesAction: local( 'runSitesAction' ),
+		runSitesAction: async ( _provider, action, input = {} ) =>
+			isSiteMemberAction( action )
+				? runConversationMemberAction(
+						{ token: token(), blogId: Number( input.site ) },
+						action,
+						input
+				  )
+				: local( 'runSitesAction' )(),
 		disconnectRemoteSite: local( 'disconnectRemoteSite' ),
 		getSiteCreationVisibility: async () => null,
 		createRemoteSite: local( 'createRemoteSite' ),

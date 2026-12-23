@@ -29,13 +29,19 @@ export interface AgentClient {
 	label: string;
 }
 
+// A person or one of the site's agents, as Agents API names who a message mentions.
+export interface Mention {
+	type: 'user' | 'agent';
+	id: string;
+}
+
 export interface SiteAgentOptions {
 	agentId: string;
 	sessionId: string;
 	model?: string;
 	client?: AgentClient;
-	// The ids of the agents the message mentions.
-	mentions?: string[];
+	// Who the message mentions.
+	mentions?: Mention[];
 }
 
 export interface ProviderConfigs {
@@ -507,8 +513,7 @@ export interface SiteConversation {
 
 export interface SiteConversationMessage {
 	text: string;
-	// The ids of the agents it mentions.
-	mentions: string[];
+	mentions: Mention[];
 }
 
 // A temporary site a provider built from a local site.
@@ -954,8 +959,15 @@ export interface SiteBotPolicy {
 	[ field: string ]: unknown;
 }
 
+export interface SitePerson {
+	type: 'person';
+	id: string;
+	name: string;
+	avatar?: string;
+}
+
 export type SiteMember =
-	| { type: 'person'; id: string; name: string; avatar?: string }
+	| SitePerson
 	| {
 			type: 'bot';
 			id: string;

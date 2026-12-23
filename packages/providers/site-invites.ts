@@ -1,7 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
-import { RemoteSiteError } from './errors';
-import { abilityPhp, runSiteAbilities, siteAbilityError } from './site-abilities';
+import { RemoteSiteError, siteAbilityError } from './errors';
+import { abilityPhp, runSiteAbilities } from './site-abilities';
 import { SITE_AGENTS_PHP, siteAgentsSchema } from './site-agent';
 import type { CreatedSiteInvite, SiteInviteAction, SiteInviteChannel, SiteInvites } from './types';
 

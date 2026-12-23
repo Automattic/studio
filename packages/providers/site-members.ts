@@ -1,7 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
-import { RemoteSiteError } from './errors';
-import { abilityPhp, runSiteAbilities, siteAbilityError, type RunSitePhp } from './site-abilities';
+import { RemoteSiteError, siteAbilityError } from './errors';
 import type { SiteMemberAction, SiteMembers } from './types';
 
 // Who is in a conversation a WordPress site keeps, and when each bot answers there. The site stores
@@ -40,14 +39,22 @@ export function isSiteMemberAction( name: string ): name is SiteMemberAction {
 	return ACTIONS.includes( name );
 }
 
-function actionPhp( action: SiteMemberAction, input: Record< string, string > ): string {
+// Runs one of the site's abilities as the user. Returns its result, or `{ error }` with the code
+// the site refused with.
+export type RunAbility = ( name: string, input: object ) => Promise< unknown >;
+
+function runAction(
+	action: SiteMemberAction,
+	input: Record< string, string >,
+	runAbility: RunAbility
+) {
 	if ( action === 'members' ) {
-		return abilityPhp( 'agents/list-members', {
+		return runAbility( 'agents/list-members', {
 			scope: { type: 'session', id: membersInput.parse( input ).conversation },
 		} );
 	}
 	const { conversation: id, bot, policy } = updateInput.parse( input );
-	return abilityPhp( 'agents/update-member', {
+	return runAbility( 'agents/update-member', {
 		scope: { type: 'session', id },
 		member: `agent:${ bot }`,
 		operation: 'set',
@@ -71,13 +78,9 @@ function failureMessage( code: string | undefined ): string {
 export async function runSiteMemberAction(
 	action: SiteMemberAction,
 	input: Record< string, string >,
-	runPhp: RunSitePhp
+	runAbility: RunAbility
 ): Promise< SiteMembers | { success: true } > {
-	const output = await runSiteAbilities(
-		'agents/list-members',
-		actionPhp( action, input ),
-		runPhp
-	);
+	const output = await runAction( action, input, runAbility );
 	if ( action === 'updateMember' ) {
 		const updated = z.object( { success: z.literal( true ) } ).safeParse( output );
 		if ( updated.success ) {

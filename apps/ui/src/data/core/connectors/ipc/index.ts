@@ -292,8 +292,8 @@ export function createIpcConnector(): Connector {
 			return response ?? null;
 		},
 
-		async comparePaths( path1, path2 ) {
-			return ( await ipcApi.comparePaths( path1, path2 ) ) as boolean;
+		async findSamePath( paths, path ) {
+			return ( await ipcApi.findSamePath( paths, path ) ) as number;
 		},
 
 		getWordPressVersions: fetchWordPressVersions,

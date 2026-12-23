@@ -4,7 +4,7 @@ import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fa
 import { setComposerText } from '@/test/composer-input';
 import { renderApp } from '@/test/render';
 import { assistantTextEntry, promptEntry, turnClosedEntry } from '@/test/session-entries';
-import type { SessionEntry } from '@/data/core';
+import type { SessionEntry, SyncSite } from '@/data/core';
 import type { SiteAgent } from '@studio/providers';
 
 const siteId = 'wpcom:123';
@@ -44,6 +44,24 @@ it( 'offers no switch in a chat with the site’s only agent', async () => {
 	const picker = await screen.findByRole( 'button', { name: 'Agent' } );
 	await waitFor( () => expect( picker ).toHaveTextContent( 'Editor' ) );
 	expect( await screen.findByText( 'Draft ready.' ) ).toBeVisible();
+	expect( picker ).toBeDisabled();
+} );
+
+it( 'offers only the site’s agent on a live site the user can chat with but not change', async () => {
+	const connector = connectorWithAgents( [ { id: 'editor', name: 'Editor' } ], {
+		syncSupport: 'missing-permissions',
+	} );
+	const path = `/sites/${ siteId }/new`;
+	const view = renderApp( { connector, path } );
+	await waitFor( () => expect( connector.listAccountSites ).toHaveBeenCalled() );
+	await waitFor( () => expect( view.history.location.pathname ).not.toBe( path ) );
+	expect( screen.queryByText( 'Live site' ) ).not.toBeInTheDocument();
+	view.unmount();
+
+	connector.state.preferences.multiplayer = true;
+	renderApp( { connector, path } );
+	const picker = await screen.findByRole( 'button', { name: 'Agent' } );
+	expect( picker ).toHaveTextContent( 'Editor' );
 	expect( picker ).toBeDisabled();
 } );
 
@@ -135,7 +153,7 @@ function localConnector(
 	return createFakeConnector( { user: TEST_USER, sites, preferences }, { getSiteAgents } );
 }
 
-function connectorWithAgents( agents: SiteAgent[] ) {
+function connectorWithAgents( agents: SiteAgent[], overrides: Partial< SyncSite > = {} ) {
 	const timestamp = '2026-06-05T12:00:00.000Z';
 	const entries: SessionEntry[] = [
 		{
@@ -159,22 +177,26 @@ function connectorWithAgents( agents: SiteAgent[] ) {
 			sessions: [ { summary: makeSession( { id: 'chat', ownerSiteId: siteId } ), entries } ],
 		},
 		{
-			listAccountSites: async () => [
-				{
-					id: 123,
-					name: 'Live site',
-					url: 'https://example.test',
-					inSidebar: true,
-					localSiteId: '',
-					isStaging: false,
-					isPressable: false,
-					lastPullTimestamp: null,
-					lastPushTimestamp: null,
-					syncSupport: 'syncable',
-					hostingFeatures: true,
-					agents,
-				},
-			],
+			listAccountSites: async ( provider ) =>
+				provider !== 'wpcom'
+					? []
+					: [
+							{
+								id: 123,
+								name: 'Live site',
+								url: 'https://example.test',
+								inSidebar: true,
+								localSiteId: '',
+								isStaging: false,
+								isPressable: false,
+								lastPullTimestamp: null,
+								lastPushTimestamp: null,
+								syncSupport: 'syncable',
+								hostingFeatures: true,
+								agents,
+								...overrides,
+							},
+					  ],
 		}
 	);
 }

@@ -131,6 +131,8 @@ export interface SiteDetails {
 	agents?: SiteAgent[];
 	// What the user does on the provider before the agent can work on this live site.
 	liveIssue?: { message: string; link: SiteLink };
+	// The user can chat with this live site's agents but can't change the site.
+	agentsOnly?: boolean;
 	wpcomDashboardUrl?: string;
 	// The provider's record of this live site, for actions taken on the provider from Studio.
 	liveRemote?: { provider: SitesProviderId; site: AccountSite };
@@ -357,7 +359,8 @@ export interface Connector {
 		defaultPath: string,
 		options?: { allowBlueprints?: boolean; allowSiteFiles?: boolean; usePath?: boolean }
 	): Promise< SelectedSiteFolder | null >;
-	comparePaths( path1: string, path2: string ): Promise< boolean >;
+	// The index of the first of `paths` that is the same folder as `path`, or -1.
+	findSamePath( paths: string[], path: string ): Promise< number >;
 
 	getWordPressVersions(): Promise< WordPressVersion[] >;
 	// Reads the WordPress version installed at the site's path. Resolves to

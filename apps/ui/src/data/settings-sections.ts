@@ -1,5 +1,10 @@
 import { AGENT_APP_IDS, AGENT_APP_NAMES } from '@studio/common/lib/agent-apps';
 import {
+	EXPERIMENTAL_FEATURES,
+	EXPERIMENTAL_FEATURE_IDS,
+	type ExperimentalFeatureId,
+} from '@studio/common/lib/experimental-features-list';
+import {
 	CircleHelpIcon,
 	InstructionsIcon,
 	SettingsIcon,
@@ -117,6 +122,8 @@ export type Section = {
 	settings: Setting[];
 	aliases?: string[];
 };
+
+export const experimentalSettingId = ( id: ExperimentalFeatureId ) => `experimental-${ id }`;
 
 const setting = (
 	palette: SettingPalette,
@@ -335,6 +342,15 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					),
 					aliases: [ __( 'WordPress Studio CLI for terminal' ) ],
 				},
+				...EXPERIMENTAL_FEATURE_IDS.map( ( id ) => ( {
+					...setting(
+						'navigate',
+						EXPERIMENTAL_FEATURES[ id ].name(),
+						EXPERIMENTAL_FEATURES[ id ].description(),
+						experimentalSettingId( id )
+					),
+					aliases: [ __( 'Experimental' ) ],
+				} ) ),
 				setting(
 					'action',
 					__( 'Documentation' ),
@@ -794,6 +810,7 @@ const LOCAL_MACHINE_IDS = new Set( [
 	'chatgpt-provider',
 	'grok-provider',
 	...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => `${ id }-provider` ),
+	...EXPERIMENTAL_FEATURE_IDS.map( experimentalSettingId ),
 ] );
 
 const CHECKPOINT_IDS = new Set( [

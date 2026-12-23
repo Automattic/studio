@@ -769,7 +769,6 @@ export async function runCommand( options: {
 				message: displayMessage,
 				mentions: getMentionedBots( prompt ).map( ( { id } ) => id ),
 			} );
-			if ( ! next.turn ) throw new Error( 'No one was asked to reply.' );
 		} catch ( error ) {
 			ui.showInfo(
 				sprintf(
@@ -783,6 +782,11 @@ export async function runCommand( options: {
 		}
 
 		const home = { sessionId, chat: next.chat };
+		if ( ! next.turn ) {
+			ui.showInfo( __( 'No bot is set to answer this message, so WordPress Studio does.' ) );
+			await setTurn( { home } );
+			return runTurn();
+		}
 		let result: AgentTurnResult | undefined;
 		while ( next.turn ) {
 			const turn: HomeTurn = next.turn;

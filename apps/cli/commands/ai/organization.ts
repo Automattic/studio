@@ -9,7 +9,7 @@ import {
 } from 'cli/lib/organization-home';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
-import type { BotDraft } from '@studio/common/sites/organization-bots';
+import { botChangeSchema } from '@studio/common/sites/organization-bots';
 
 const logger = new Logger< string >();
 
@@ -61,11 +61,13 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 
 export async function runBotCommand(
 	action: 'save' | 'delete',
-	{ id, name = '', job = '' }: Partial< BotDraft >
+	change: { id?: string; name?: string; job?: string; answers?: string }
 ): Promise< void > {
 	await ensureOrganizationHome( logger );
 	logger.reportResult(
-		action === 'save' ? await saveHomeBot( { id, name, job } ) : await deleteHomeBot( id ?? '' )
+		action === 'save'
+			? await saveHomeBot( botChangeSchema.parse( change ) )
+			: await deleteHomeBot( change.id ?? '' )
 	);
 }
 
@@ -80,10 +82,11 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 				.option( 'id', { type: 'string' } )
 				.option( 'name', { type: 'string' } )
 				.option( 'job', { type: 'string' } )
+				.option( 'answers', { type: 'string' } )
 				.option( 'path', { hidden: true } ),
-		handler: async ( { action, id, name, job } ) => {
+		handler: async ( { action, id, name, job, answers } ) => {
 			try {
-				await runBotCommand( action, { id, name, job } );
+				await runBotCommand( action, { id, name, job, answers } );
 			} catch ( error ) {
 				logger.reportError(
 					error instanceof LoggerError

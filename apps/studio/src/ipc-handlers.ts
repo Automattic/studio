@@ -130,7 +130,7 @@ import {
 	deleteOrganizationBot as deleteBot,
 	getOrganizationBots as listOrganizationBots,
 	saveOrganizationBot as saveBot,
-	type BotDraft,
+	type BotChange,
 	type ListedBot,
 } from '@studio/common/sites/organization-bots';
 import { getProcessManagerHome, getSessionsDirectory } from '@studio/common/lib/well-known-paths';
@@ -636,7 +636,7 @@ export async function getOrganizationBots( _event: IpcMainInvokeEvent ): Promise
 
 export async function saveOrganizationBot(
 	_event: IpcMainInvokeEvent,
-	draft: BotDraft
+	draft: BotChange
 ): Promise< ListedBot[] > {
 	return saveBot( executeCliCommand, draft );
 }

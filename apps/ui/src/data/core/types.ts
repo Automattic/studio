@@ -61,7 +61,7 @@ import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
 import type { WpEnvironmentType } from '@studio/common/lib/wp-environment-type';
 import type { Checkpoint } from '@studio/common/sites/checkpoints';
 import type {
-	BotDraft,
+	BotChange,
 	ListedBot as OrganizationBot,
 } from '@studio/common/sites/organization-bots';
 import type { SiteDesign } from '@studio/common/sites/site-design';
@@ -118,7 +118,7 @@ export type { StudioAssistantQuota } from '@studio/common/lib/studio-assistant-q
 export type { StudioAssistantTopUpPricing } from '@studio/common/lib/studio-assistant-top-up-pricing';
 export type { StudioReferral } from '@studio/common/lib/studio-referral';
 export type {
-	BotDraft,
+	BotChange,
 	ListedBot as OrganizationBot,
 } from '@studio/common/sites/organization-bots';
 export type { SiteDesign } from '@studio/common/sites/site-design';
@@ -787,7 +787,7 @@ export interface Connector {
 	// The bots a message in a chat on this computer can mention.
 	getOrganizationBots(): Promise< OrganizationBot[] >;
 	// Adds a bot, or changes the one with the draft's id. Both writes return the bots there are then.
-	saveOrganizationBot( draft: BotDraft ): Promise< OrganizationBot[] >;
+	saveOrganizationBot( draft: BotChange ): Promise< OrganizationBot[] >;
 	deleteOrganizationBot( id: string ): Promise< OrganizationBot[] >;
 
 	// One site's skills and instruction files. Switching one off keeps its

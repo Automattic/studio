@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useConnector, type BotDraft } from '@/data/core';
+import { useConnector, type BotChange } from '@/data/core';
 
 const ORGANIZATION_BOTS_QUERY_KEY = [ 'organization-bots' ];
 
@@ -19,7 +19,7 @@ export function useUpdateOrganizationBots() {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	return useMutation( {
-		mutationFn: ( change: BotDraft | { remove: string } ) =>
+		mutationFn: ( change: BotChange | { remove: string } ) =>
 			'remove' in change
 				? connector.deleteOrganizationBot( change.remove )
 				: connector.saveOrganizationBot( change ),

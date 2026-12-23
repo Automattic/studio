@@ -14,7 +14,7 @@ import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access'
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
 import {
 	saveOrganizationBots,
-	type BotDraft,
+	type BotChange,
 	type OrganizationBot,
 } from '@studio/common/sites/organization-bots';
 import { z } from 'zod';
@@ -231,9 +231,9 @@ export async function listOrganizationBots(): Promise< OrganizationBot[] > {
 	return saveOrganizationBots( await askHome( { do: 'bots' } ) );
 }
 
-/** Adds a bot, or changes the one with the draft's id. Resolves with the bots there are now. */
-export async function saveHomeBot( draft: BotDraft ): Promise< OrganizationBot[] > {
-	return saveOrganizationBots( await askHome( { ...draft, do: 'save' } ) );
+/** Adds a bot, or changes the one with that id. Resolves with the bots there are now. */
+export async function saveHomeBot( change: BotChange ): Promise< OrganizationBot[] > {
+	return saveOrganizationBots( await askHome( { ...change, do: 'save' } ) );
 }
 
 /** Deletes a bot, its instructions and its memory. Resolves with the bots left. */

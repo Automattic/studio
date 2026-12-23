@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { createFakeConnector } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
@@ -16,10 +17,16 @@ it( 'adds, changes and deletes a bot', async () => {
 		{},
 		{
 			getOrganizationBots: async () => bots,
-			saveOrganizationBot: async ( { id, name, job } ) => {
+			saveOrganizationBot: async ( change ) => {
+				if ( 'answers' in change ) {
+					return ( bots = bots.map( ( bot ) =>
+						bot.id === change.id ? { ...bot, ...change } : bot
+					) );
+				}
+				const { id, name, job } = change;
 				bots = id
-					? bots.map( ( bot ) => ( bot.id === id ? { id, name, job } : bot ) )
-					: [ ...bots, { id: 'ledger', name, job } ];
+					? bots.map( ( bot ) => ( bot.id === id ? { ...bot, name, job } : bot ) )
+					: [ ...bots, { id: 'ledger', name, job, answers: 'mention' } ];
 				return bots;
 			},
 			deleteOrganizationBot: async ( id ) => ( bots = bots.filter( ( bot ) => bot.id !== id ) ),
@@ -47,6 +54,10 @@ it( 'adds, changes and deletes a bot', async () => {
 	click( 'Save' );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	expect( screen.getByText( 'Send reminders.' ) ).toBeVisible();
+
+	await userEvent.click( screen.getByRole( 'combobox', { name: 'When Ledger answers' } ) );
+	await userEvent.click( await screen.findByRole( 'option', { name: 'Every message' } ) );
+	await waitFor( () => expect( bots[ 0 ].answers ).toBe( 'always' ) );
 
 	await choose( 'Delete' );
 	fireEvent.click(

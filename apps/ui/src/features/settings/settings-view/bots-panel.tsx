@@ -25,7 +25,7 @@ import {
 	useUpdateOrganizationBots,
 } from '@/data/queries/use-organization-bots';
 import { AgentAvatar } from '@/lib/agent-avatar';
-import { SettingsGroup, SettingsRow } from './rows';
+import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
 import styles from './style.module.css';
 import type { OrganizationBot } from '@/data/core';
 import type { ComponentProps } from 'react';
@@ -67,7 +67,7 @@ function BotFormDialog( {
 				<DialogHeader>
 					<DialogTitle>{ bot ? __( 'Edit bot' ) : __( 'Add bot' ) }</DialogTitle>
 					<DialogDescription>
-						{ __( 'It answers when you mention it in a chat, and keeps its own memory.' ) }
+						{ __( 'It keeps its own memory, and answers when you mention it in a chat.' ) }
 					</DialogDescription>
 				</DialogHeader>
 				<form
@@ -174,31 +174,67 @@ function DeleteBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () 
 /** The bots in the chats on this computer: Studio's own agent, and the ones the user added. */
 export function BotsPanel() {
 	const { data, error, isFetching, refetch } = useOrganizationBots( { enabled: true } );
+	const answers = useUpdateOrganizationBots();
+	const answersChange =
+		answers.variables && 'answers' in answers.variables ? answers.variables : undefined;
+	const getAnswersError = ( { id }: OrganizationBot ) =>
+		answers.error && answersChange?.id === id ? errorMessage( answers.error ) : undefined;
+	// Which messages a bot answers when they mention no one.
+	const renderAnswers = ( bot: OrganizationBot ) => (
+		<SettingsSelect
+			label={ sprintf(
+				/* translators: %s: a bot's name. */
+				__( 'When %s answers' ),
+				bot.name
+			) }
+			value={
+				( answers.isPending && answersChange?.id === bot.id
+					? answersChange.answers
+					: bot.answers ) ?? null
+			}
+			options={ [
+				{ value: 'mention', label: __( 'When mentioned' ) },
+				{ value: 'always', label: __( 'Every message' ) },
+			] }
+			// Someone can turn a bot off in its WordPress.
+			placeholder={ __( 'Never' ) }
+			disabled={ answers.isPending }
+			onChange={ ( value ) => {
+				if ( value !== 'never' ) answers.mutate( { id: bot.id, answers: value } );
+			} }
+		/>
+	);
 	const [ dialog, setDialog ] = useState< { bot?: OrganizationBot; deleting?: boolean } | null >(
 		null
 	);
+	const studio = data?.find( ( { id } ) => id === STUDIO_BOT_ID );
 	const bots = ( data ?? [] ).filter( ( { id } ) => id !== STUDIO_BOT_ID );
 	const close = () => setDialog( null );
 	return (
 		<div className={ styles.preferencesPanel }>
 			<SettingsGroup
 				title={ __( 'Your bots' ) }
-				description={ __( 'Mention a bot in any local site’s chat to ask it something.' ) }
+				description={ __( 'Mention a bot in a local site’s chat and only that bot answers.' ) }
 			>
 				<SettingsRow
 					title="WordPress Studio"
 					showCopyLink={ false }
 					icon={ <BotAvatar name="WordPress Studio" /> }
-					description={ __( 'Builds and changes your sites. Answers when you mention no one.' ) }
-				/>
+					description={ __( 'Builds and changes your sites.' ) }
+					error={ studio && getAnswersError( studio ) }
+				>
+					{ studio && renderAnswers( studio ) }
+				</SettingsRow>
 				{ bots.map( ( bot ) => (
 					<SettingsRow
 						key={ bot.id }
+						error={ getAnswersError( bot ) }
 						title={ bot.name }
 						showCopyLink={ false }
 						icon={ <BotAvatar name={ bot.name } icon={ bot.icon } /> }
 						description={ bot.job && <span className={ styles.botJob }>{ bot.job }</span> }
 					>
+						{ renderAnswers( bot ) }
 						<Menu.Root>
 							<Menu.Trigger
 								render={

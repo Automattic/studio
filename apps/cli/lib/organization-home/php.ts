@@ -53,8 +53,34 @@ function studio_get_bots() {
 	return array_filter( studio_run( 'datamachine/list-agents', array() )['agents'] ?? array(), static fn( $agent ) => 'studio' !== $agent['agent_slug'] );
 }
 
+// The channel the chats are in, with every bot as a member. Resolves with its id and each member's
+// response policy.
+function studio_sync_channel( $bots ) {
+	$channel = (string) get_option( 'studio_channel', '' );
+	if ( '' === $channel ) {
+		// The agent a channel is created with answers every message that mentions no one.
+		$channel = (string) studio_run( 'agents/create-channel', array( 'name' => 'General', 'agent' => 'studio' ) )['channel']['id'];
+		update_option( 'studio_channel', $channel );
+	}
+	$scope    = array( 'type' => 'channel', 'id' => $channel );
+	$policies = array_column( studio_run( 'agents/list-members', array( 'scope' => $scope ) )['members'], 'policy', 'member' );
+	$known    = array_map( static fn( $bot ) => 'agent:' . $bot['agent_slug'], $bots );
+	foreach ( array_diff( array_keys( $policies ), $known, array( 'agent:studio' ) ) as $gone ) {
+		if ( str_starts_with( $gone, 'agent:' ) ) {
+			studio_run( 'agents/update-member', array( 'scope' => $scope, 'member' => $gone, 'operation' => 'remove' ) );
+		}
+	}
+	// A bot added later answers when mentioned. Policies already set stay as they are.
+	foreach ( array_diff( $known, array_keys( $policies ) ) as $new ) {
+		$policies[ $new ] = array( 'respond' => 'mention' );
+		studio_run( 'agents/update-member', array( 'scope' => $scope, 'member' => $new, 'operation' => 'set', 'policy' => $policies[ $new ] ) );
+	}
+	return array( 'id' => $channel, 'policies' => $policies );
+}
+
 function studio_list_bots() {
-	$bots = studio_get_bots();
+	$bots     = studio_get_bots();
+	$policies = studio_sync_channel( $bots )['policies'];
 	// The avatar as a data: URL, read from the uploads folder: only Studio can open the home, whose
 	// port changes.
 	$icon = static function ( $url ) {
@@ -69,18 +95,22 @@ function studio_list_bots() {
 		$image = is_file( $file ) && filesize( $file ) <= 256 * KB_IN_BYTES ? file_get_contents( $file ) : '';
 		return str_starts_with( $type, 'image/' ) && $image ? "data:$type;base64," . base64_encode( $image ) : '';
 	};
-	return array_values( array_map( static function ( $bot ) use ( $icon ) {
+	$listed = array_values( array_map( static function ( $bot ) use ( $icon, $policies ) {
 		$files = studio_run( 'datamachine/list-injectable-memory-files', array( 'agent_id' => $bot['agent_id'], 'user_id' => get_current_user_id() ) );
 		$agent = studio_run( 'datamachine/get-agent', array( 'agent_id' => $bot['agent_id'] ) )['agent'] ?? array();
 		return array(
 			'id'    => $bot['agent_slug'],
 			'name'  => $bot['agent_name'],
+			'answers' => $policies[ 'agent:' . $bot['agent_slug'] ]['respond'],
 			'job'   => studio_read_instructions( $bot['agent_id'], 'Job' ),
 			'icon'  => $icon( $files['agent']['icon_url'] ?? '' ),
 			'model' => (string) ( $agent['agent_config']['default_model'] ?? '' ),
 			'files' => $files['files'] ?? array(),
 		);
 	}, $bots ) );
+	// Studio's own agent follows its policy like the others.
+	$listed[] = array( 'id' => 'studio', 'name' => 'WordPress Studio', 'answers' => $policies['agent:studio']['respond'], 'files' => array() );
+	return $listed;
 }
 
 // A bot's job is a section of its instructions, so it can be read and changed there too. A bot that
@@ -108,6 +138,15 @@ function studio_find_bot( $id ) {
 }
 
 function studio_save_bot( $input ) {
+	if ( ! empty( $input['answers'] ) ) {
+		studio_run( 'agents/update-member', array(
+			'scope'     => array( 'type' => 'channel', 'id' => studio_sync_channel( studio_get_bots() )['id'] ),
+			'member'    => 'agent:' . $input['id'],
+			'operation' => 'set',
+			'policy'    => array( 'respond' => $input['answers'] ),
+		) );
+		return studio_list_bots();
+	}
 	if ( ! empty( $input['id'] ) ) {
 		$bot = studio_find_bot( $input['id'] );
 		if ( $input['name'] !== $bot['agent_name'] ) {
@@ -183,24 +222,7 @@ function studio_take_turn( $input ) {
 
 	$chat = $input['chat'] ?? '';
 	if ( isset( $input['message'] ) ) {
-		$channel = (string) get_option( 'studio_channel', '' );
-		if ( '' === $channel ) {
-			// The agent a channel is created with answers every message that mentions no one.
-			$channel = (string) studio_run( 'agents/create-channel', array( 'name' => 'General', 'agent' => 'studio' ) )['channel']['id'];
-			update_option( 'studio_channel', $channel );
-		}
-		$scope   = array( 'type' => 'channel', 'id' => $channel );
-		$members = array_column( studio_run( 'agents/list-members', array( 'scope' => $scope ) )['members'], 'member' );
-		$known   = array_map( static fn( $bot ) => 'agent:' . $bot['agent_slug'], $bots );
-		foreach ( array_diff( $members, $known, array( 'agent:studio' ) ) as $gone ) {
-			if ( str_starts_with( $gone, 'agent:' ) ) {
-				studio_run( 'agents/update-member', array( 'scope' => $scope, 'member' => $gone, 'operation' => 'remove' ) );
-			}
-		}
-		// A bot added later answers when mentioned. Policies already set stay as they are.
-		foreach ( array_diff( $known, $members ) as $new ) {
-			studio_run( 'agents/update-member', array( 'scope' => $scope, 'member' => $new, 'operation' => 'set', 'policy' => array( 'respond' => 'mention' ) ) );
-		}
+		$channel = studio_sync_channel( $bots )['id'];
 		if ( '' === $chat ) {
 			$chat = studio_run( 'agents/create-conversation-session', array( 'agent' => 'studio', 'session_owner' => array( 'type' => 'channel', 'key' => $channel ) ) )['session']['session_id'];
 		}

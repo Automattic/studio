@@ -23,7 +23,7 @@ export type {
 	RemoteSiteConnection,
 	SessionEntry,
 	SelectedSiteFolder,
-	BotDraft,
+	BotChange,
 	OrganizationBot,
 	SiteDesign,
 	SiteDetails,

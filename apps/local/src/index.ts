@@ -86,7 +86,7 @@ import {
 } from '@studio/common/lib/cli-events';
 import { undoSessionImage } from '@studio/common/sites/gallery-edit';
 import {
-	botDraftSchema,
+	botChangeSchema,
 	deleteOrganizationBot,
 	getOrganizationBots,
 	saveOrganizationBot,
@@ -2824,7 +2824,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.put(
 		'/organization/bots',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const draft = botDraftSchema.safeParse( req.body );
+			const draft = botChangeSchema.safeParse( req.body );
 			if ( ! draft.success ) {
 				res.status( 400 ).json( { error: 'Invalid bot' } );
 				return;

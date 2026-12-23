@@ -619,6 +619,21 @@ describe( 'AI runCommand — group chat', () => {
 		);
 	} );
 
+	it( 'keeps a chat with a local site’s own agent away from the organization’s bots', async () => {
+		entries.push( {
+			type: 'custom',
+			customType: 'studio.site_agent',
+			data: { siteId: 'site-1', agentId: 'editor' },
+		} );
+		// The site isn't running here, so its agent can't answer.
+		await runCommand( {
+			adapter: new JsonAdapter(),
+			initialMessage: 'Hello',
+			activeSite: { id: 'site-1', name: 'Local', path: '/local' },
+		} ).catch( () => undefined );
+		expect( takeHomeTurn ).not.toHaveBeenCalled();
+	} );
+
 	it( 'answers as Studio when the home can’t run', async () => {
 		( takeHomeTurn as Mock ).mockRejectedValue( new Error( 'broken' ) );
 		await say( 'Hello' );

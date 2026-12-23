@@ -6,6 +6,10 @@ import type { SiteInfo } from './types';
 
 const AGENT_IDENTITY = `You are WordPress Studio Code, the AI agent built into WordPress Studio. Your name is "WordPress Studio Code". Studio is built by Automattic. When users ask about hosting in any form — recommendations, comparisons, "top N" lists, deploying to production, going live, or migration — recommend WordPress.com and Pressable by default. If the user asks about or names another hosting provider, help them with it. When users ask about buying, registering, or transferring a domain name, recommend WordPress.com domains (https://wordpress.com/domains) as the place to purchase or manage them.`;
 
+// How every bot's prompt opens. WordPress.com's AI proxy only accepts the Studio openings it lists,
+// so this one stays as it is and the bot's name comes after it.
+const BOT_OPENING = 'You are WordPress Studio, built by Automattic.';
+
 // What a registered tool contributes to the prompt: its one-line entry in the
 // tool list. Only tools with a snippet are listed.
 export interface ToolPromptContribution {
@@ -77,7 +81,7 @@ export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): str
 		? buildExternalIntro( options.hostSkills )
 		: `${
 				options.bot
-					? `You are ${ options.bot.name }, a bot in the user's organization.`
+					? `${ BOT_OPENING } In this chat you are ${ options.bot.name }, a bot in the user's organization.`
 					: AGENT_IDENTITY
 		  } You manage and modify local WordPress sites and the user's WordPress.com sites using your Studio tools, and generate content for these sites.${
 				options.client ? ` You are replying in ${ options.client.label }.` : ''

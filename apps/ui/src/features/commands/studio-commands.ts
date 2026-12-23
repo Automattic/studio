@@ -25,7 +25,12 @@ import { getSiteType, siteIcons } from '@/data/site-environment';
 import { AppIcon } from '@/features/sites';
 import { ProviderLogo } from '@/lib/provider-logo';
 import { getSessionTitle } from '@/features/chats';
-import type { AiSessionSummary, SiteDetails, WritableUserPreferences } from '@/data/core';
+import type {
+	AiSessionSummary,
+	SiteDetails,
+	UserPreferences,
+	WritableUserPreferences,
+} from '@/data/core';
 import type { useOpenSettings } from '@/data/use-open-settings';
 import type { useChatActions } from '@/features/chats';
 import { createElement } from 'react';
@@ -293,6 +298,7 @@ export function getSettingCommands( {
 	hasAiProviderChoice,
 	chatArchivePreference,
 	followUpPreference,
+	experimentalFeatures,
 	localMachine,
 	loopbackSignIn,
 	globalSkills,
@@ -307,6 +313,7 @@ export function getSettingCommands( {
 	hasAiProviderChoice?: boolean;
 	chatArchivePreference?: boolean;
 	followUpPreference?: boolean;
+	experimentalFeatures?: UserPreferences[ 'experimentalFeatures' ];
 	localMachine?: boolean;
 	loopbackSignIn?: boolean;
 	globalSkills?: boolean;
@@ -324,6 +331,7 @@ export function getSettingCommands( {
 		hasAiProviderChoice,
 		chatArchivePreference,
 		followUpPreference,
+		experimentalFeatures,
 		localMachine,
 		loopbackSignIn,
 		globalSkills,

@@ -3,7 +3,7 @@ import { RecommendedPHPVersion } from '@studio/common/types/php-versions';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useState, type ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createFakeConnector, type FakeConnector } from '@/test/fake-connector';
+import { createFakeConnector, makeSite, type FakeConnector } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
 import { CreateSiteForm } from './index';
 
@@ -764,6 +764,16 @@ describe( 'CreateSiteForm path', () => {
 		);
 		expect( siteName() ).toHaveFocus();
 		expect( submitButton() ).toBeDisabled();
+	} );
+
+	it( 'checks the folder against every site with a single call', async () => {
+		const sites = [ 'one', 'two', 'taken' ].map( ( name ) =>
+			makeSite( { id: name, name, path: `/sites/${ name }` } )
+		);
+		const { connector } = await renderForm( {}, createFakeConnector( { sites } ) );
+		fireEvent.change( siteName(), { target: { value: 'taken' } } );
+		await screen.findByText( /Another WordPress Studio site already uses this folder/ );
+		expect( connector.findSamePath ).toHaveBeenCalledOnce();
 	} );
 
 	it( 'says when no folder can be suggested for the name', async () => {

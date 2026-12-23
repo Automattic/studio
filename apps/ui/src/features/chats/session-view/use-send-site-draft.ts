@@ -55,7 +55,7 @@ export function useSendSiteDraft( site: SiteDetails | undefined, agents: SiteAge
 						: [ item, ...failedPrompts ],
 				} ) );
 			const thinking = draft.thinking ?? defaultThinking;
-			const siteAgent = resolveDraftSiteAgent( siteId, agents, draft );
+			const siteAgent = resolveDraftSiteAgent( site, agents, draft );
 			try {
 				let session: LoadedAiSession;
 				try {

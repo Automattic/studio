@@ -350,7 +350,7 @@ export function createInMemoryConnector(
 		generateProposedSiteName: async () => 'Blue Note',
 		generateNumberedSiteName: async ( name ) => name,
 		selectSiteFolder: async () => null,
-		comparePaths: async ( a, b ) => a === b,
+		findSamePath: async ( paths, path ) => paths.indexOf( path ),
 		getWordPressVersions: async () => [],
 		getWpVersion: async () => '6.9',
 		getFilePath: async ( file ) => `/files/${ file.name }`,
@@ -533,9 +533,14 @@ export function createInMemoryConnector(
 			sidebarSiteNameChange,
 			pinnedModelChange,
 			pinnedEffortChange,
+			experimentalFeatureChange,
 			...partial
 		} ) => {
 			const preferences = { ...state.preferences, ...partial };
+			if ( experimentalFeatureChange ) {
+				const { id, enabled } = experimentalFeatureChange;
+				preferences.experimentalFeatures = { ...preferences.experimentalFeatures, [ id ]: enabled };
+			}
 			if (
 				preferences.sidebarSections &&
 				( 'sidebarSiteSort' in partial ||

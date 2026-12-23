@@ -156,7 +156,7 @@ import {
 	type SiteEmailSummary,
 } from '@studio/common/sites/site-email';
 import { readSiteAgents } from '@studio/common/sites/site-agents';
-import { readGlobalStyles, readThemeDetails } from '@studio/common/sites/site-identity';
+import { readActiveThemeSlug, readGlobalStyles } from '@studio/common/sites/site-identity';
 import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
 import { readSiteSource, type SiteSourceFile } from '@studio/common/sites/site-source';
 import {
@@ -1211,17 +1211,16 @@ export async function getWpVersion( _event: IpcMainInvokeEvent, id: string ) {
 	return sitePath ? getWordPressVersion( sitePath ) : '-';
 }
 
-const activeThemeSlug = ( sitePath: string ) => async () =>
-	( await readThemeDetails( executeCliCommand, sitePath ).catch( () => undefined ) )?.slug;
-
 export async function getSiteDesign(
 	_event: IpcMainInvokeEvent,
 	id: string
 ): Promise< SiteDesign | null > {
-	const sitePath = await readSitePath( id );
-	return sitePath
-		? readSiteDesign( sitePath, activeThemeSlug( sitePath ), () =>
-				readGlobalStyles( executeCliCommand, sitePath )
+	const site = await readSite( id );
+	return site
+		? readSiteDesign(
+				site.path,
+				() => readActiveThemeSlug( executeCliCommand, site ),
+				() => readGlobalStyles( executeCliCommand, site )
 		  )
 		: null;
 }
@@ -1238,9 +1237,13 @@ export async function fixSiteDesignDrift(
 	id: string,
 	fixes: unknown
 ): Promise< SiteDesign | null > {
-	const sitePath = await readSitePath( id );
-	return sitePath
-		? fixSiteDesign( sitePath, activeThemeSlug( sitePath ), designFixesSchema.parse( fixes ) )
+	const site = await readSite( id );
+	return site
+		? fixSiteDesign(
+				site.path,
+				() => readActiveThemeSlug( executeCliCommand, site ),
+				designFixesSchema.parse( fixes )
+		  )
 		: null;
 }
 
@@ -1633,8 +1636,8 @@ export async function isFullscreen( _event: IpcMainInvokeEvent ): Promise< boole
 	return window.isFullScreen();
 }
 
-export function comparePaths( event: IpcMainInvokeEvent, path1: string, path2: string ) {
-	return arePathsEqual( path1, path2 );
+export function findSamePath( _event: IpcMainInvokeEvent, paths: string[], path: string ) {
+	return paths.findIndex( ( candidate ) => arePathsEqual( candidate, path ) );
 }
 
 export async function listLocalFileTree(

@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { bindTool } from '@studio/agent/core/tools/define-tool';
 import { createWpCliTool } from '@studio/agent/core/tools/wp-cli';
 import {
@@ -141,6 +144,45 @@ describe( 'wp_cli live content guard', () => {
 		await expect(
 			run( `eval 'wp_update_post(wp_slash(["ID" => 12, "post_content" => "Changed"]));'` )
 		).rejects.toThrow( /must be read/ );
+	} );
+	it( 'lets eval edit the current content of several posts, but not save a file over them', async () => {
+		await run(
+			`eval 'foreach ([12,13] as $id) { $c = get_post($id)->post_content; wp_update_post(["ID" => $id, "post_content" => $c . "<p>New</p>"]); }'`
+		);
+		await expect(
+			run(
+				`eval 'foreach ([12,13] as $id) { wp_update_post(["ID" => $id, "post_content" => file_get_contents("tmp/$id.html")]); }'`
+			)
+		).rejects.toThrow( /needs a numeric post ID/ );
+	} );
+	it( 'lets the agent save again after its own save, until the user edits the page', async () => {
+		await run( 'post get 12 --field=post_content' );
+		await run( 'post update 12 --post_content=First' );
+		await run( 'post update 12 --post_content=Second' );
+		expect( liveContent ).toBe( 'Second' );
+		liveContent = edited;
+		await expect( run( 'post update 12 --post_content=Third' ) ).rejects.toThrow( /changed since/ );
+		expect( liveContent ).toBe( edited );
+	} );
+	it( 'remembers the content a file saved', async () => {
+		const folder = fs.mkdtempSync( path.join( os.tmpdir(), 'live-post-content-' ) );
+		host.sites.resolve = async () => ( { ...fakeSite, path: folder } );
+		fs.mkdirSync( path.join( folder, 'tmp' ) );
+		const save = async ( content: string ) => {
+			scratch = content;
+			fs.writeFileSync( path.join( folder, 'tmp/page-about.html' ), content );
+			await run( 'post update 12 tmp/page-about.html' );
+		};
+		try {
+			await run( 'post get 12 --field=post_content' );
+			await save( 'First' );
+			await save( 'Second' );
+			expect( liveContent ).toBe( 'Second' );
+			liveContent = edited;
+			await expect( save( 'Third' ) ).rejects.toThrow( /changed since/ );
+		} finally {
+			fs.rmSync( folder, { recursive: true } );
+		}
 	} );
 	it( 'refuses to overwrite an existing post from a stale copy that was never read', async () => {
 		await expect(

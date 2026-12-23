@@ -11,6 +11,9 @@ export interface HarnessInput {
 	timeoutMs?: number;
 	model?: string;
 	stopAt?: StopRule[];
+	// PHP that edits the active site as the user would in WordPress, while the agent works on it:
+	// once the agent has a working copy of a page, before its next WP-CLI command.
+	userEdit?: { php: string };
 }
 
 export interface HarnessContext {

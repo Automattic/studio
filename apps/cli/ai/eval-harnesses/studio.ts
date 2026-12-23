@@ -144,8 +144,28 @@ export async function runStudioConversation(
 		return answer;
 	};
 	let activeSite = ctx.activeSite && { ...ctx.activeSite };
+	const editedSite = ctx.activeSite?.name;
+	let userEdit: Promise< void > | undefined;
+	const editAsUser = () =>
+		( userEdit ??= ( async () => {
+			if ( ! input.userEdit || ! editedSite ) return;
+			const { exitCode, stdout, stderr } = await cliAgentHost.sites.wpCli(
+				await cliAgentHost.sites.resolve( editedSite ),
+				[ 'eval', input.userEdit.php ]
+			);
+			if ( exitCode !== 0 || stdout.includes( 'SEED_ERROR' ) ) {
+				throw new Error( `The user's edit failed: ${ stderr || stdout }` );
+			}
+		} )() );
 	const evalHost = {
 		...cliAgentHost,
+		sites: {
+			...cliAgentHost.sites,
+			wpCli: async ( ...args: Parameters< typeof cliAgentHost.sites.wpCli > ) => {
+				await userEdit;
+				return cliAgentHost.sites.wpCli( ...args );
+			},
+		},
 		selectSite: ( site: SiteInfo ) => {
 			activeSite = site;
 		},
@@ -290,6 +310,15 @@ export async function runStudioConversation(
 			if ( tr ) {
 				const id = tr.toolUseId;
 				const evt = toolEventById.get( id );
+				if (
+					input.userEdit &&
+					! tr.isError &&
+					/^(?:write|edit|bash|validate_blocks)$/i.test( evt?.toolName ?? '' ) &&
+					JSON.stringify( evt?.input ).includes( '.html' )
+				) {
+					// A failure surfaces where the edit is awaited.
+					editAsUser().catch( () => {} );
+				}
 				if ( evt ) {
 					evt.endedAtMs = elapsed();
 					evt.durationMs = evt.endedAtMs - evt.startedAtMs;
@@ -368,6 +397,8 @@ export async function runStudioConversation(
 			}
 			await runTurn( followUp.prompt );
 		}
+		// An agent that edited the page directly had no copy to go stale: the edit then lands last.
+		await editAsUser();
 	} catch ( caught ) {
 		error = caught instanceof Error ? caught.message : String( caught );
 	} finally {

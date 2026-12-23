@@ -1,3 +1,4 @@
+import { classifyContentEdit } from './in-place-content-edit';
 import type { SiteAccess } from '@studio/agent/core/site-access';
 
 // On multisite, different sites can have the same numeric post ID.
@@ -109,6 +110,23 @@ function createdPostId( args: string[], stdout: string ): string | undefined {
 	return stdout.match( /(?:Created|Updated) post (\d+)/i )?.[ 1 ];
 }
 
+// The content a `post create` or `post update` saves, from `--post_content` or its file.
+async function savedPostContent( site: SiteAccess, args: string[] ): Promise< string | undefined > {
+	const inline = flagValue( args, 'post_content' );
+	if ( inline !== undefined ) {
+		return inline;
+	}
+	const file = positionalArgs( args.slice( 2 ) ).find( ( value ) => ! /^\d+$/.test( value ) );
+	if ( ! file ) {
+		return undefined;
+	}
+	try {
+		return new TextDecoder().decode( await site.files.read( site.resolve( file ) ) );
+	} catch {
+		return undefined;
+	}
+}
+
 function evalPhp( args: string[] ): string | undefined {
 	return args[ 0 ] === 'eval' ? args.slice( 1 ).join( ' ' ) : undefined;
 }
@@ -140,10 +158,13 @@ export async function guardWpCliPostContentWrite(
 		if ( /wp_insert_post\s*\(/.test( php ) && ! /wp_update_post|['"]ID['"]/.test( php ) ) {
 			return;
 		}
+		if ( classifyContentEdit( php ) !== 'other' ) {
+			return;
+		}
 		const id = evalPostId( command );
 		if ( ! id ) {
 			throw new Error(
-				'Nothing was saved: updating post content with `eval` needs a numeric post ID, and the live content must be read first. Use `post get <id> --field=post_content`, then `post update <id> <file>`.'
+				'Nothing was saved: updating post content with `eval` needs a numeric post ID, and the live content must be read first. Use `post get <id> --field=post_content`, then `post update <id> <file>`. To change several posts, build the new content of each post from its own `get_post_field( "post_content", $id, "raw" )` in the same `eval`, not from a file.'
 			);
 		}
 		ids.push( id );
@@ -154,19 +175,30 @@ export async function guardWpCliPostContentWrite(
 	}
 }
 
-export function rememberWpCliPostContent(
+export async function rememberWpCliPostContent(
 	observed: Map< string, string >,
 	site: SiteAccess,
 	args: string[],
 	stdout: string
-): void {
+): Promise< void > {
 	const command = commandArgs( args );
 	const createdId = createdPostId( command, stdout );
 	if ( createdId ) {
 		observed.set(
 			observationKey( site, createdId, siteOptions( args ) ),
-			flagValue( command, 'post_content' ) ?? ''
+			( await savedPostContent( site, command ) ) ?? ''
 		);
+		return;
+	}
+
+	// The agent knows what it saved, so it can save again. If the site holds anything else by then,
+	// such as an editor save, the check before the next write sees the difference.
+	const writtenIds = postContentWriteIds( command );
+	if ( writtenIds.length ) {
+		const saved = await savedPostContent( site, command );
+		for ( const id of saved === undefined ? [] : writtenIds ) {
+			observed.set( observationKey( site, id, siteOptions( args ) ), saved! );
+		}
 		return;
 	}
 

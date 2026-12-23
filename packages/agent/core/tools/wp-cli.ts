@@ -177,7 +177,7 @@ async function runCommand(
 			output += `\nExit code: ${ exitCode }`;
 			throw new Error( output || `WP-CLI exited with code ${ exitCode }` );
 		}
-		rememberWpCliPostContent( observed, site, wpCliArgs, stdout );
+		await rememberWpCliPostContent( observed, site, wpCliArgs, stdout );
 		return output || 'Command completed with no output.';
 	} catch ( error ) {
 		throw new ToolError(

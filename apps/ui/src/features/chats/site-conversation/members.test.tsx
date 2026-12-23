@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { createFakeConnector } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
@@ -24,7 +24,7 @@ async function openMembers( canUpdate: boolean ) {
 	const site: SiteMembers = {
 		canUpdate,
 		members: [
-			{ type: 'person', id: '5', name: 'Dana' },
+			{ type: 'person', id: '5', name: 'Dana', avatar: 'https://acme.test/dana.png' },
 			{
 				type: 'bot',
 				id: 'helper',
@@ -86,4 +86,39 @@ it( 'only shows the settings to someone who can’t change them', async () => {
 	expect( dialog.getByText( 'Answers everything' ) ).toBeVisible();
 	expect( dialog.queryByRole( 'combobox' ) ).not.toBeInTheDocument();
 	expect( dialog.queryByRole( 'button', { name: 'Save' } ) ).not.toBeInTheDocument();
+} );
+
+it( 'shows a person’s initial when their avatar can’t load', async () => {
+	const { dialog } = await openMembers( true );
+	const person = dialog.getByRole( 'listitem' );
+	fireEvent.error( person.querySelector( 'img[src="https://acme.test/dana.png"]' )! );
+	expect( person.querySelector( '[data-initial="D"]' ) ).toBeInTheDocument();
+} );
+
+it( 'asks before discarding what someone wrote', async () => {
+	const { user, dialog } = await openMembers( true );
+	await user.type( dialog.getByLabelText( /^What should Baker answer/ ), 'Bread' );
+	await user.keyboard( '{Escape}' );
+	const confirm = within( await screen.findByRole( 'alertdialog', { name: 'Discard changes?' } ) );
+	await user.click( confirm.getByRole( 'button', { name: 'Cancel' } ) );
+	await waitFor( () => expect( screen.queryByRole( 'alertdialog' ) ).not.toBeInTheDocument() );
+	expect( dialog.getByLabelText( /^What should Baker answer/ ) ).toHaveValue( 'Bread' );
+
+	await user.click( dialog.getByRole( 'button', { name: 'Cancel' } ) );
+	await user.click( await screen.findByRole( 'button', { name: 'Discard' } ) );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+} );
+
+it( 'reports a failed save after the dialog is closed', async () => {
+	const { user, connector, dialog } = await openMembers( true );
+	await user.type( dialog.getByLabelText( /^What should Baker answer/ ), 'Bread' );
+	let failSave!: ( error: Error ) => void;
+	connector.runSitesAction.mockReturnValueOnce(
+		new Promise( ( _resolve, reject ) => ( failSave = reject ) )
+	);
+	await user.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+	await user.keyboard( '{Escape}' );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	failSave( new Error( 'The site didn’t complete the request.' ) );
+	expect( await screen.findByText( 'Couldn’t save changes' ) ).toBeVisible();
 } );

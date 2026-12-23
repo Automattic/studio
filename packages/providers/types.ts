@@ -955,11 +955,12 @@ export interface SiteBotPolicy {
 }
 
 export type SiteMember =
-	| { type: 'person'; id: string; name: string }
+	| { type: 'person'; id: string; name: string; avatar?: string }
 	| {
 			type: 'bot';
 			id: string;
 			name: string;
+			avatar?: string;
 			// What applies in the conversation, and the part of it set there. The rest is inherited.
 			policy: SiteBotPolicy;
 			overrides: SiteBotPolicy;

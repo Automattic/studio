@@ -5,7 +5,11 @@ import type { SiteDetails } from '@/data/core';
 import type { SiteBotPolicy, SiteMemberAction, SiteMembers } from '@studio/providers';
 
 /** The people and bots in a conversation a live site keeps, and when each bot answers. */
-export function useSiteMembers( site: SiteDetails, conversation: string ) {
+export function useSiteMembers(
+	site: SiteDetails,
+	conversation: string,
+	{ onSaveError }: { onSaveError: ( error: Error ) => void }
+) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	const queryKey = [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id, 'members', conversation ];
@@ -33,7 +37,10 @@ export function useSiteMembers( site: SiteDetails, conversation: string ) {
 				await run( 'updateMember', { bot, policy: JSON.stringify( policy ) } );
 			}
 		},
-		onError: () => void queryClient.invalidateQueries( { queryKey } ),
+		onError: ( error ) => {
+			onSaveError( error );
+			void queryClient.invalidateQueries( { queryKey } );
+		},
 	} );
 	return { members, save };
 }

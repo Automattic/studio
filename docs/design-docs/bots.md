@@ -254,7 +254,7 @@ Data Machine runs the triggers and steps, and Agents API dispatches the message.
 
 ## Bringing in your team
 
-Adding a person takes one step, and leaves them ready to talk to the bots. The site handles invites; the interface in WordPress Studio is _(planned)_.
+Adding a person takes one step, and leaves them ready to talk to the bots. The site handles invites; the interface in WordPress Studio is _(in review)_.
 
 1. **A team channel comes with the first bot** _(planned)_**.** Its members are the owner and that bot, so there's always somewhere to invite people to. It looks like an ordinary chat until someone joins.
 2. **Invite by email or link,** from the conversation. The owner picks from plain choices, such as "can chat" or "can also edit the site", and the site maps them to WordPress roles.
@@ -381,20 +381,21 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 **1. A group chat on the computer.** Studio's own site, with WordPress Studio's agent and one more bot in the same chat. Each bot uses its own model, and either can work on any local site.
 
 - [ ] Studio's own site and the group chat ([#7030](https://github.com/Automattic/studio/pull/7030), draft), tried with a real model and in the desktop app
-- [ ] An offline bot doesn't hold up the others, and its waiting messages expire after 24 hours ([agents-api#710](https://github.com/Automattic/agents-api/issues/710))
+- [ ] An offline bot doesn't hold up the others, and its waiting messages expire after 24 hours. Agents API supports this; connecting the bots that run through WP Coding Agents is left ([wp-coding-agents#1118](https://github.com/Extra-Chill/wp-coding-agents/issues/1118))
 
 **2. Everyday use.**
 
 - [ ] Add bot, and the Bots screen with each bot's model, access and policies
-- [ ] Approvals in the conversation, on the Agents API release that includes them ([agents-api#708](https://github.com/Automattic/agents-api/pull/708))
+- [ ] Approvals in the conversation ([agents-api#708](https://github.com/Automattic/agents-api/pull/708))
 - [ ] The sidebar with the organization, sites, bots and people
 - [ ] Bots read and add to shared documents, and people have a place to do the same
 - [ ] Documents limited to certain people ([intelligence#27](https://github.com/Automattic/intelligence/issues/27))
 - [ ] Automations: the rules, creating one in chat, and the list on each bot
-- [ ] Data Machine uses the approvals and access storage in Agents API, and drops its own
+- [ ] Data Machine uses the approval storage in Agents API, and drops its own ([data-machine#4567](https://github.com/Extra-Chill/data-machine/issues/4567)). It keeps its access storage, which covers a whole network of sites
 
 **3. Live sites and the team.**
 
+- [ ] Inviting someone from a site's menu ([#7037](https://github.com/Automattic/studio/pull/7037))
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
 - [ ] Channels beyond sites in the sidebar, and the organization switcher
 - [ ] Moving a bot from the computer to a server

@@ -140,7 +140,7 @@ This is for reaching a person's own computer from a site's conversation. Nobody 
 
 ### When a bot is offline
 
-_(Planned.)_ The message is saved and the turn waits in the queue. The conversation shows that the bot is offline and the reply is pending, and other bots carry on. Waiting turns expire after 24 hours, so a laptop opened after a week doesn't answer old questions.
+The message is saved and the turn waits in the queue. The conversation shows that the bot is offline and the reply is pending, and other bots carry on. Waiting turns expire after 24 hours, so a laptop opened after a week doesn't answer old questions.
 
 ## Studio's own site
 
@@ -254,7 +254,7 @@ Data Machine runs the triggers and steps, and Agents API dispatches the message.
 
 ## Bringing in your team
 
-Adding a person takes one step, and leaves them ready to talk to the bots. The site handles invites; the interface in WordPress Studio is _(in review)_.
+Adding a person takes one step, and leaves them ready to talk to the bots. The site handles invites, and **Invite people** in a site's menu in WordPress Studio creates them. That works for sites connected over SSH; WordPress.com sites come next _(planned)_.
 
 1. **A team channel comes with the first bot** _(planned)_**.** Its members are the owner and that bot, so there's always somewhere to invite people to. It looks like an ordinary chat until someone joins.
 2. **Invite by email or link,** from the conversation. The owner picks from plain choices, such as "can chat" or "can also edit the site", and the site maps them to WordPress roles.
@@ -381,7 +381,6 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 **1. A group chat on the computer.** Studio's own site, with WordPress Studio's agent and one more bot in the same chat. Each bot uses its own model, and either can work on any local site.
 
 - [ ] Studio's own site and the group chat ([#7030](https://github.com/Automattic/studio/pull/7030), draft), tried with a real model and in the desktop app
-- [ ] An offline bot doesn't hold up the others, and its waiting messages expire after 24 hours. Agents API supports this; connecting the bots that run through WP Coding Agents is left ([wp-coding-agents#1118](https://github.com/Extra-Chill/wp-coding-agents/issues/1118))
 
 **2. Everyday use.**
 
@@ -395,7 +394,7 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 
 **3. Live sites and the team.**
 
-- [ ] Inviting someone from a site's menu ([#7037](https://github.com/Automattic/studio/pull/7037))
+- [ ] **Invite people** for WordPress.com sites
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
 - [ ] On a WordPress network, removing someone from one site also ends their access to its bots. They already lose its channels and conversations, but Data Machine keeps bot access for the whole network in one place
 - [ ] Channels beyond sites in the sidebar, and the organization switcher

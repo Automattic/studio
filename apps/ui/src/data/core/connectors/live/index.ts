@@ -489,6 +489,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			};
 		},
 		updateSkill: ( _siteId, id, draft ) => saveSkill( id, draft ),
+		getOrganizationBots: async () => [],
 		getSiteAgentFiles: async () => [],
 		setSiteAgentFileEnabled: local( 'setSiteAgentFileEnabled' ),
 		removeSiteAgentFile: local( 'removeSiteAgentFile' ),

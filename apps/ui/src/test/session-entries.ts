@@ -127,6 +127,18 @@ export function agentQuestionEntry(
 	} as SessionEntry;
 }
 
+/** Whose replies follow: a bot's, or Studio's own agent's. */
+export function botTurnEntry( bot?: { id: string; name: string } ): SessionEntry {
+	return {
+		type: 'custom',
+		id: `turn-${ bot?.id ?? 'studio' }`,
+		parentId: null,
+		timestamp: '2026-06-05T12:00:01.000Z',
+		customType: 'studio.bot_turn',
+		data: { bot },
+	} as SessionEntry;
+}
+
 export function askUserAnswerEntry( id: string, text: string ): SessionEntry {
 	return {
 		type: 'custom',

@@ -105,6 +105,20 @@ it.each( [
 	expect( screen.queryByText( 'WP-CLI failed' ) ).not.toBeInTheDocument();
 } );
 
+it( 'starts a local site’s chat without an agent picker in multiplayer mode', async () => {
+	const connector = localConnector( true, async () => [ { id: 'editor', name: 'Editor' } ], {
+		multiplayer: true,
+	} );
+	renderApp( { connector, path: '/sites/one/new' } );
+	const input = await screen.findByRole( 'combobox', COMPOSER );
+	await waitFor( () => expect( connector.getOrganizationBots ).toHaveBeenCalled() );
+	expect( screen.queryByRole( 'button', { name: 'Agent' } ) ).not.toBeInTheDocument();
+	setComposerText( input, 'Hello' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+	expect( connector.setSessionSiteAgent ).not.toHaveBeenCalled();
+} );
+
 it( 'asks a local site for its agents again each time it starts', async () => {
 	const connector = localConnector( false, async () => [ { id: 'editor', name: 'Editor' } ] );
 	renderApp( { connector, path: '/sites/one/new' } );
@@ -127,12 +141,16 @@ it( 'asks to start a stopped local site before its agent can answer', async () =
 	expect( connector.getSiteAgents ).not.toHaveBeenCalled();
 } );
 
-function localConnector( running: boolean, getSiteAgents: () => Promise< SiteAgent[] > ) {
+function localConnector(
+	running: boolean,
+	getSiteAgents: () => Promise< SiteAgent[] >,
+	preferences?: { multiplayer: boolean }
+) {
 	const sites = [
 		makeSite( { id: 'one', path: '/sites/one', running } ),
 		makeSite( { id: 'two', path: '/sites/two', running: true } ),
 	];
-	return createFakeConnector( { user: TEST_USER, sites }, { getSiteAgents } );
+	return createFakeConnector( { user: TEST_USER, sites, preferences }, { getSiteAgents } );
 }
 
 function connectorWithAgents( agents: SiteAgent[], overrides: Partial< SyncSite > = {} ) {

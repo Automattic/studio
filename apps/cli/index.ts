@@ -154,12 +154,14 @@ export async function main() {
 			{ registerCommand: registerAiCommand },
 			{ registerCommand: registerAiConnectCommand },
 			{ registerCommand: registerAiSignInPreviewCommand },
+			{ registerCommand: registerAiOrganizationCommand },
 			{ setSshAgentHost },
 			{ sshAgentHost },
 		] = await Promise.all( [
 			import( 'cli/commands/ai' ),
 			import( 'cli/commands/ai/connect' ),
 			import( 'cli/commands/ai/sign-in-preview' ),
+			import( 'cli/commands/ai/organization' ),
 			import( '@studio/providers/services' ),
 			import( '@studio/common/lib/ssh-agent-host' ),
 		] );
@@ -167,6 +169,7 @@ export async function main() {
 		registerAiCommand( aiYargs );
 		registerAiConnectCommand( aiYargs );
 		registerAiSignInPreviewCommand( aiYargs );
+		registerAiOrganizationCommand( aiYargs );
 		aiYargs.command(
 			'sessions',
 			__( 'List, resume, and delete code sessions' ),

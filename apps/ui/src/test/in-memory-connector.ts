@@ -705,6 +705,7 @@ export function createInMemoryConnector(
 			files: [ 'SKILL.md' ],
 		} ),
 		updateSkill: async ( _siteId, id ) => id,
+		getOrganizationBots: async () => [],
 		getSiteAgentFiles: async () => [],
 		setSiteAgentFileEnabled: async () => {},
 		removeSiteAgentFile: async () => {},

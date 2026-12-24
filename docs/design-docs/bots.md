@@ -101,7 +101,7 @@ A bot's prompt has two parts. WordPress Studio builds it this way for the bots p
 
 **No bot inherits another's instructions.** A bookkeeping bot is never told how to design a homepage. Skills carry guidance for a kind of work, such as building a site, and a bot loads one when its job calls for it.
 
-**WordPress rules are checks, not instructions** _(planned)_. WordPress Studio checks what a bot changed, such as whether the blocks are valid and the page still renders, and puts the result in front of the bot. Every bot that works on a site gets the same checks, so none of them needs a long prompt about WordPress.
+**WordPress rules are checks, not instructions.** WordPress Studio checks what a bot changed and puts the result in front of the bot. When a bot writes blocks to a file or a post, they are checked as part of the same step. Checking what else a change did to the site, and whether its pages still render, is _(planned)_. Every bot that works on a site gets the same checks, so none of them needs a long prompt about WordPress.
 
 ## Creating bots
 
@@ -113,7 +113,7 @@ A bot reaches a site in one of three ways:
 | **Install one**    | A plugin or a portable bot package | Game Master comes with its plugin |
 | **Bring your own** | A person adds the bot they run     | The WordPress Studio bot          |
 
-In WordPress Studio, creating or installing a bot is one **Add bot** action _(in review)_. Creating a bot asks for a name and what it should do. Everything else has a default that can be changed later.
+In WordPress Studio, **Add bot** asks for a name and what the bot should do. Everything else has a default that can be changed later. Installing a bot from the same place is _(planned)_.
 
 Adding a bot changes nothing for the bots already there. It answers in the chats and channels started with it, and elsewhere when it's mentioned. See [Who answers](#who-answers).
 
@@ -245,7 +245,9 @@ The rules:
 
 **A bot can also judge for itself.** Instead of answering every message, its model reads the conversation and decides whether to reply. A team can write what each bot should answer, such as "only questions about events". This applies once another person or bot is in the chat. A mention always gets an answer, and so does someone alone with the bot. If every bot declines, nobody answers.
 
-Other settings on the site include answering only certain people. WordPress Studio shows the three policies _(in review)_ and leaves the rest as advanced settings.
+**In WordPress Studio,** each bot, WordPress Studio's agent included, has one of three settings: **When mentioned**, **When it fits a rule** or **Every message**. The rule is the team's own words for what the bot should answer. In a chat on a person's computer, WordPress Studio's agent answers when no other bot does, and the chat says so. Setting this for one chat or channel is _(planned)_.
+
+Other settings on the site include answering only certain people. WordPress Studio leaves those as advanced settings.
 
 ## Automations
 
@@ -355,7 +357,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 - **Conversation header** _(planned)_: its members, people and bots, each bot with its policy and whether it is online.
 - **Composer:** `@` mentions a bot for that message. A chat works like a group chat: people and bots are in it, and each bot's policy decides whether it answers. There is no menu for choosing a bot or a model.
 - **Messages:** an author's name and avatar whenever a chat has more than one bot or person.
-- **Bots screen** _(in review)_: the organization's bots, with their job, owner, runtime, access and policies, and the **Add bot** action.
+- **Bots screen:** the organization's bots, each with its job and which messages it answers, and the **Add bot** action. A bot's model, owner, runtime and access join it later _(planned)_.
 
 Local chats use the same model of members, authors and policies, so a local chat and a site chat behave alike. WordPress Studio stays in sync by asking the site what changed since its last check. Live updates come later _(planned)_.
 
@@ -401,11 +403,11 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 **1. Everyday use.**
 
 - [ ] Replying in a live site's shared chats from WordPress Studio
-- [ ] Create Studio's own site when the first bot that needs it is added, instead of for everybody
-- [ ] Add bot, and the Bots screen ([#7043](https://github.com/Automattic/studio/pull/7043), draft), then each bot's model and access in it
-- [ ] A bot that answers the messages that fit a written rule ([#7048](https://github.com/Automattic/studio/pull/7048), draft)
+- [ ] Create Studio's own site when the first bot that needs it is added, instead of when someone opens a chat or the Bots screen
+- [ ] Each bot's model, owner, runtime and access in the Bots screen, and installing a bot from it
+- [ ] Which messages a bot answers in one chat or channel
 - [ ] WordPress Studio's agent as a bot like any other: a short prompt every bot shares, and its own instructions kept apart from it
-- [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): valid blocks ([#6604](https://github.com/Automattic/studio/pull/6604), draft), what each change did to the site ([#6682](https://github.com/Automattic/studio/pull/6682), draft), and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
+- [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): what each change did to the site ([#6682](https://github.com/Automattic/studio/pull/6682), draft), and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
 - [ ] Approvals in the conversation
 - [ ] The sidebar with the organization, sites, bots and people
 - [ ] Bots read and add to shared documents, and people have a place to do the same

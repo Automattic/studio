@@ -1,5 +1,5 @@
 import { getProviderSites } from '@studio/providers';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { PickerRow, type PickerOption } from './select-row';
@@ -32,6 +32,14 @@ function AccessPicker( {
 			icon={ ( option ) => <VisibilityIcon value={ option } /> }
 			valueLabel={ checking ? __( 'Checking access…' ) : selected?.label ?? __( 'Access unknown' ) }
 		/>
+	);
+}
+
+export function getPreviewLaunchLabel( providerLabel: string ) {
+	return sprintf(
+		/* translators: %s: hosting provider name. */
+		__( 'Launch on %s' ),
+		providerLabel
 	);
 }
 
@@ -131,7 +139,7 @@ export function HostedAccessControl( {
 	const connector = useConnector();
 	const { query, save } = state;
 	const visibility = getProviderSites( provider ).visibility;
-	const managementLink = visibility?.manage( site );
+	const managementLink = query.data?.link ?? visibility?.manage( site );
 	if ( ! visibility || ! managementLink || query.data === null ) return null;
 	const value =
 		query.isPending || query.isError ? undefined : query.data?.visibility ?? site.visibility;
@@ -171,7 +179,7 @@ export function HostedAccessControl( {
 				} );
 			} }
 			managementAction={
-				provider !== 'wpcom' || query.isError
+				provider !== 'wpcom' || query.isError || query.data?.link
 					? {
 							label: managementLink.title,
 							disabled: save.isPending,

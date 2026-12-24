@@ -21,22 +21,25 @@ function site( id: number, overrides: Partial< SyncSite > = {} ): SyncSite {
 	};
 }
 
-function TestConnectPanel( {
-	onConnect,
-	ssh,
-}: Pick< ComponentProps< typeof ConnectPanel >, 'onConnect' | 'ssh' > ) {
+type TestProps = Pick<
+	ComponentProps< typeof ConnectPanel >,
+	'onConnect' | 'ssh' | 'sshDraft' | 'sshFromLink'
+>;
+
+function TestConnectPanel( props: TestProps ) {
 	const [ query, setQuery ] = useState( '' );
-	return (
-		<ConnectPanel onConnect={ onConnect } ssh={ ssh } query={ query } onQueryChange={ setQuery } />
-	);
+	return <ConnectPanel { ...props } query={ query } onQueryChange={ setQuery } />;
 }
 
-function setup( remoteSites: SyncSite[] = [], { signedIn = true, ssh = false } = {} ) {
+function setup(
+	remoteSites: SyncSite[] = [],
+	{ signedIn = true, ...props }: Partial< TestProps > & { signedIn?: boolean } = {}
+) {
 	const onConnect = vi.fn();
 	const connector = createFakeConnector( signedIn ? {} : { user: null }, {
 		listAccountSites: async () => remoteSites,
 	} );
-	const view = renderWithProviders( <TestConnectPanel onConnect={ onConnect } ssh={ ssh } />, {
+	const view = renderWithProviders( <TestConnectPanel onConnect={ onConnect } { ...props } />, {
 		connector,
 	} );
 	return { ...view, onConnect };
@@ -45,16 +48,31 @@ function setup( remoteSites: SyncSite[] = [], { signedIn = true, ssh = false } =
 afterEach( () => vi.restoreAllMocks() );
 
 describe( 'ConnectPanel', () => {
+	it( 'offers SSH without a WordPress.com account', async () => {
+		const onUseSsh = vi.fn();
+		const connector = createFakeConnector( { user: null } );
+		renderWithProviders(
+			<ConnectPanel
+				query=""
+				onQueryChange={ vi.fn() }
+				onUseSsh={ onUseSsh }
+				onConnect={ vi.fn() }
+			/>,
+			{ connector }
+		);
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Use SSH…' } ) );
+		expect( onUseSsh ).toHaveBeenCalledOnce();
+		expect( connector.authenticate ).not.toHaveBeenCalled();
+	} );
+
 	it( 'opens the WordPress.com account page without leaving the Connect flow', async () => {
 		const { connector, onConnect } = setup( [], { signedIn: false } );
 		connector.authenticate.mockResolvedValue();
-		expect(
-			await screen.findByRole( 'heading', { name: 'Connect your WordPress' } )
-		).toBeVisible();
+		expect( await screen.findByRole( 'heading', { name: 'Find your sites' } ) ).toBeVisible();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Log in or create account' } ) );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-				true,
+				false,
 				'add_site',
 				expect.objectContaining( {
 					placement: 'add_site_connect',
@@ -74,17 +92,25 @@ describe( 'ConnectPanel', () => {
 		} );
 		const { onConnect } = setup( [
 			pressable,
-			site( 2, { name: 'Already local', syncSupport: 'already-connected' } ),
-			site( 3, { name: 'Free site', syncSupport: 'needs-upgrade', planName: 'Free' } ),
+			site( 2, { name: 'Missing permissions', syncSupport: 'missing-permissions' } ),
+			site( 3, {
+				name: 'Free site',
+				syncSupport: 'needs-upgrade',
+				hostingFeatures: false,
+				planName: 'Free',
+			} ),
 			site( 4, { name: 'WordPress.com blog' } ),
 		] );
 		fireEvent.click( await screen.findByText( 'Pressable store' ) );
+		expect( screen.getByRole( 'button', { name: 'Work on staging site' } ) ).toBeVisible();
+		expect( screen.getByText( /adds the WordPress Studio plugin/ ) ).toBeVisible();
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally' } ) );
 		expect( onConnect ).toHaveBeenCalledWith( 'wpcom', pressable );
 		expect( screen.getByText( 'Pressable' ) ).toBeVisible();
 		expect( screen.getByText( 'Staging' ) ).toBeVisible();
 		expect( screen.getByText( 'WordPress.com blog' ) ).toBeVisible();
 		expect( screen.queryByText( 'Production' ) ).not.toBeInTheDocument();
-		expect( screen.queryByText( 'Already local' ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( 'Missing permissions' ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( 'Free site' ) ).not.toBeInTheDocument();
 
 		const search = screen.getByRole( 'searchbox', { name: 'Search sites' } );
@@ -122,6 +148,48 @@ describe( 'ConnectPanel', () => {
 		} );
 	} );
 
+	describe( 'filled in by a link', () => {
+		const sshDraft = { host: 'Deploy@Example.com:2222', path: '/srv/www/example', wpUser: 'admin' };
+
+		it( 'selects the config host that connects to the same address', async () => {
+			const { connector } = setup( [], { ssh: true, sshDraft, sshFromLink: true } );
+			connector.runSitesAction.mockResolvedValue( [
+				{ name: 'other', description: 'deploy@example.com' },
+				{ name: 'acme', description: 'deploy@example.com:2222' },
+			] );
+			expect( await screen.findByRole( 'alert' ) ).toHaveTextContent(
+				'A link filled in this form'
+			);
+			await waitFor( () =>
+				expect( screen.getByRole( 'combobox', { name: 'Host' } ) ).toHaveTextContent( 'acme' )
+			);
+			fireEvent.click( screen.getByRole( 'button', { name: 'Find site' } ) );
+			await waitFor( () =>
+				expect( connector.resolveRemoteSite ).toHaveBeenCalledWith( 'ssh', {
+					...sshDraft,
+					host: 'acme',
+				} )
+			);
+		} );
+
+		it( 'offers the address itself when no config host connects to it', async () => {
+			const { connector } = setup( [], { ssh: true, sshDraft, sshFromLink: true } );
+			connector.runSitesAction.mockResolvedValue( [
+				{ name: 'acme', description: 'root@example.com:2222' },
+			] );
+			fireEvent.click( await screen.findByRole( 'combobox', { name: 'Host' } ) );
+			expect(
+				await screen.findByRole( 'option', { name: /Deploy@Example.com:2222/ } )
+			).toHaveTextContent( 'Not in your SSH config' );
+			expect( screen.getByRole( 'option', { name: /acme/ } ) ).toBeVisible();
+			fireEvent.keyDown( document.activeElement!, { key: 'Escape' } );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Find site' } ) );
+			await waitFor( () =>
+				expect( connector.resolveRemoteSite ).toHaveBeenCalledWith( 'ssh', sshDraft )
+			);
+		} );
+	} );
+
 	it( 'shows an offline state instead of fetching remote sites', async () => {
 		vi.spyOn( navigator, 'onLine', 'get' ).mockReturnValue( false );
 		const { connector } = setup( [ site( 1 ) ] );
@@ -138,19 +206,40 @@ describe( 'ConnectPanel', () => {
 		expect( await screen.findByRole( 'heading', { name: 'No sites found' } ) ).toBeVisible();
 	} );
 
-	it( 'shows a single available site without search or a thumbnail', async () => {
+	it( 'keeps a placeholder without fetching a screenshot when visibility is unknown', async () => {
 		const only = site( 1, { name: 'Only site' } );
 		const { container, onConnect } = setup( [ only ] );
 		fireEvent.click( await screen.findByText( 'Only site' ) );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Work locally' } ) );
 		expect( onConnect ).toHaveBeenCalledWith( 'wpcom', only );
 		expect( screen.queryByRole( 'searchbox' ) ).not.toBeInTheDocument();
 		expect( container.querySelector( 'img' ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'only requests public previews and keeps the same frame if a preview fails', async () => {
+		const { container } = setup( [
+			site( 1, { visibility: 'public' } ),
+			site( 2, { visibility: 'private' } ),
+			site( 3, { visibility: 'coming-soon' } ),
+			site( 4, { isPressable: true } ),
+		] );
+		const row = await screen.findByRole( 'button', { name: /Site 1 site-1.example.com/ } );
+		const frame = row.querySelector< HTMLElement >( '[data-slot="preview-frame"]' );
+		const preview = row.querySelector( 'img' )!;
+		expect( container.querySelectorAll( 'img' ) ).toHaveLength( 1 );
+		expect( container.querySelectorAll( '[data-slot="preview-frame"]' ) ).toHaveLength( 4 );
+		expect( preview ).toHaveAttribute( 'loading', 'lazy' );
+		expect( preview.src ).toContain( encodeURIComponent( 'https://site-1.example.com' ) );
+		fireEvent.error( preview );
+		expect( row ).toContainElement( frame );
+		expect( frame ).toBeEmptyDOMElement();
+		expect( row.querySelector( 'img' ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'shows an empty state when the account has no eligible sites', async () => {
 		setup( [
-			site( 1, { syncSupport: 'needs-upgrade' } ),
-			site( 2, { syncSupport: 'already-connected' } ),
+			site( 1, { syncSupport: 'needs-upgrade', hostingFeatures: false } ),
+			site( 2, { syncSupport: 'missing-permissions' } ),
 		] );
 		expect(
 			await screen.findByRole( 'heading', { name: 'No sites available to connect' } )

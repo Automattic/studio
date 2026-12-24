@@ -10,7 +10,7 @@ const backup = new File( [ 'backup' ], 'studio-backup-My Store-2026-07-17.zip' )
 
 async function setup() {
 	const connector = createFakeConnector();
-	connector.readBlueprint.mockRejectedValue( new Error( 'No blueprint.json found in the ZIP.' ) );
+	connector.readBlueprint.mockResolvedValue( null );
 	connector.getFilePath.mockResolvedValue( '/tmp/backup.zip' );
 	const view = renderApp( { connector, path: '/?addSite=import' } );
 	const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
@@ -58,7 +58,9 @@ describe( 'Add site › Import', () => {
 			if ( isEmpty ) {
 				await screen.findByText( 'Couldn’t open the folder' );
 				expect(
-					screen.getByText( 'Choose a folder containing an existing WordPress site.' )
+					screen.getByText(
+						'Choose a folder containing an existing WordPress site or a static HTML site.'
+					)
 				).toBeVisible();
 				expect( screen.getByLabelText( 'Site folder' ) ).toHaveValue( previousPath );
 				expect( within( dialog ).getByText( backup.name ) ).toBeVisible();
@@ -72,6 +74,31 @@ describe( 'Add site › Import', () => {
 			expect( connector.importSiteFromBackup ).not.toHaveBeenCalled();
 		}
 	);
+
+	it( 'drops a queued import when a file fails before the folder check finishes', async () => {
+		const { connector, dialog, submit } = await setup();
+		const folder = deferred< { path: string; isEmpty: boolean; isWordPress: boolean } >();
+		connector.generateProposedSitePath.mockReturnValueOnce( folder.promise );
+		fireEvent.change( screen.getByLabelText( 'Site name' ), { target: { value: 'My bakery' } } );
+		await waitFor( () =>
+			expect( connector.generateProposedSitePath ).toHaveBeenCalledWith( 'My bakery' )
+		);
+		await submit();
+		connector.getFilePath.mockRejectedValueOnce( new Error( 'Upload failed' ) );
+		fireEvent.change( within( dialog ).getByLabelText( 'Upload attachments' ), {
+			target: { files: [ new File( [ 'Notes' ], 'notes.txt', { type: 'text/plain' } ) ] },
+		} );
+		expect( await within( dialog ).findByRole( 'alert' ) ).toHaveTextContent(
+			'This file could not be attached'
+		);
+		await act( async () =>
+			folder.resolve( { path: '/sites/my-bakery', isEmpty: true, isWordPress: false } )
+		);
+		expect( connector.createSite ).not.toHaveBeenCalled();
+		expect( connector.importSiteFromBackup ).not.toHaveBeenCalled();
+		await submit();
+		await waitFor( () => expect( connector.importSiteFromBackup ).toHaveBeenCalledOnce() );
+	} );
 
 	it( 'keeps the backup selected and refuses an occupied destination folder', async () => {
 		const { connector, dialog } = await setup();
@@ -170,7 +197,7 @@ describe( 'Add site › Import', () => {
 		await waitFor( () =>
 			expect( within( dialog ).getByLabelText( 'Site name' ) ).toHaveValue( 'My Edited Store' )
 		);
-		expect( within( dialog ).getByText( 'another-backup.zip' ) ).toBeVisible();
+		expect( await within( dialog ).findByText( 'another-backup.zip' ) ).toBeVisible();
 		expect( within( dialog ).getByRole( 'button', { name: 'Add site' } ) ).toBeVisible();
 		expect( within( dialog ).getByRole( 'button', { name: 'Cancel' } ) ).toBeVisible();
 	} );
@@ -251,6 +278,27 @@ describe( 'Add site › Import', () => {
 			within( dialog ).getByRole( 'button', { name: 'Adding site Add site' } )
 		).toBeVisible();
 		expect( within( dialog ).getByRole( 'button', { name: /^Back$/ } ) ).toBeVisible();
+	} );
+
+	it( 'shows a retry as under way at once while the folder is proposed again', async () => {
+		const { connector, dialog, submit } = await setup();
+		const generate = connector.generateProposedSitePath.getMockImplementation()!;
+		connector.generateProposedSitePath.mockImplementation( async ( ...args ) => {
+			await new Promise( ( resolve ) => setTimeout( resolve, 150 ) );
+			return generate( ...args );
+		} );
+		connector.getFilePath.mockRejectedValueOnce( new Error( 'Upload failed' ) );
+		await submit();
+		expect(
+			await within( dialog ).findByText( 'WordPress Studio could not access this backup.' )
+		).toBeVisible();
+
+		connector.getFilePath.mockReturnValueOnce( new Promise( () => {} ) );
+		await submit( 'Add site' );
+		expect(
+			within( dialog ).getByRole( 'button', { name: 'Adding site Add site' } )
+		).toBeVisible();
+		await waitFor( () => expect( connector.getFilePath ).toHaveBeenCalledTimes( 2 ) );
 	} );
 
 	it( 'ignores a second submit while the import is under way', async () => {

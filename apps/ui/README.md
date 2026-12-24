@@ -2,7 +2,7 @@
 
 The UI of Studio: the renderer of the Desktop app and the page `studio ui` serves in the browser.
 
-The UI is built around a portable connector pattern, so the same React app runs against either backend without changing the UI code: the `ipc` connector talks to the Electron main process, the `local` connector to the `apps/local` HTTP server.
+The UI is built around a portable connector pattern, so the same React app runs against any backend without changing the UI code: the `ipc` connector talks to the Electron main process, the `local` connector to the `apps/local` HTTP server, and the `live` connector to `apps/live`, the backend that runs in the browser for Studio Cloud.
 
 ## Architecture
 
@@ -93,7 +93,7 @@ The theme lives in `@studio/ds/theme` (`packages/ds/theme/`):
 
 `tokens.css` defines every token the UI uses:
 
-- **Surfaces**, from lightest to darkest in light mode: `--surface-0`…`--surface-4`, named by role as `--background`, `--chrome` (sidebar, header band), `--chat`, `--composer`, `--popover` and `--muted` (cards, code, chips). `--hover` is the hover fill of the surface it sits on.
+- **Surfaces**, from lightest to darkest in light mode: `--surface-0`…`--surface-4`, named by role as `--background`, `--chrome` (sidebar, header band), `--chat`, `--popover` and `--muted` (cards, code, chips). `--hover` is the hover fill of the surface it sits on.
 - **Text and lines**: `--foreground`, `--muted-foreground`, `--border`, `--input`, `--ring`.
 - **Actions and status**: `--primary`, `--secondary`, `--accent` (and `--accent-text`, `--accent-foreground`), `--destructive`, `--success`, `--warning`, plus `--status-*` for the vivid status dots.
 - **Type**: `--font-sans`, `--font-mono`, `--text-2xs`…`--text-2xl` (with `--text-*--line-height` where a size has its own line height), `--leading-*` and `--font-weight-*`.
@@ -130,5 +130,5 @@ npm -w @studio/ui run dev:local
 
 - **Behavior tests over the fake connector.** Render the real providers with `renderApp( { connector, path } )` (the whole app at a route) or `renderWithProviders( ui )` (one component) from `src/test/render.tsx`, over `createFakeConnector()` from `src/test/fake-connector.ts`: an in-memory `Connector` whose methods are `vi.fn`s and whose `emit()` drives the `on*` events. Seed its state, drive the UI, and assert what the user sees or the connector call it made. Don't `vi.mock` app modules; mock only browser or platform APIs jsdom lacks.
 - **Query by role and accessible name.** Reach for `data-*` attributes, class names or hook internals only when they are the contract under test.
-- **Plain unit tests for pure logic**, next to the module. The `ipc` and `local` connector adapters keep their own tests, since the fake connector bypasses them.
+- **Plain unit tests for pure logic**, next to the module. The `ipc` and `local` connector adapters keep their own tests, since the fake connector bypasses them; the `live` connector only maps calls, and what it calls is tested in `apps/live`.
 - Which level a new test belongs at, and how the desktop e2e suite covers critical flows: [Testing](../../docs/testing.md#where-a-new-test-goes).

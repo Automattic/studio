@@ -80,7 +80,20 @@ export function isPhpCommand( command: string ): boolean {
 // A host of the user's SSH config, with who and where it connects as.
 export interface SshHost {
 	name: string;
+	// `user@hostname`, then `:port` when it isn't 22, as `ssh -G` reads them.
 	description?: string;
+}
+
+// The host of the config that connects as `user@server[:port]`, which `ssh` alone wouldn't apply
+// to that address.
+export function findConfigHost( hosts: SshHost[], value: string ): SshHost | undefined {
+	const target = parseSshHost( value );
+	if ( ! target?.destination.includes( '@' ) ) {
+		return undefined;
+	}
+	const port = target.port && target.port !== 22 ? `:${ target.port }` : '';
+	const address = `${ target.destination }${ port }`.toLowerCase();
+	return hosts.find( ( host ) => host.description?.toLowerCase() === address );
 }
 
 // A host to add to the user's SSH config: each value goes on a config line of its own.

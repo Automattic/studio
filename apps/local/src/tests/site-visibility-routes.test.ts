@@ -2,14 +2,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { readAuthToken } from '@studio/common/lib/auth-token';
-import { getSitePublishStatus } from '@studio/common/sites/publish-status';
 import { getSiteVisibility, setSiteVisibility } from '@studio/common/sites/remote-sites';
 import { getProviderServices } from '@studio/providers/services';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { startLocalServer, type LocalServer } from '../index';
 
 vi.mock( '@studio/common/sites/remote-sites' );
-vi.mock( '@studio/common/sites/publish-status' );
 vi.mock( '@studio/common/lib/auth-token', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/common/lib/auth-token') >() ),
 	readAuthToken: vi.fn(),
@@ -52,21 +50,11 @@ it( 'rejects invalid visibility before calling the provider', async () => {
 	expect( setSiteVisibility ).not.toHaveBeenCalled();
 } );
 
-it( 'delegates local publishing comparisons to the same CLI implementation as desktop', async () => {
-	vi.mocked( getSitePublishStatus ).mockResolvedValue( { localChanged: false } );
-	const response = await fetch( `${ server.url }/api/sites/local/publish-status/42` );
-	expect( response.status ).toBe( 200 );
-	expect( await response.json() ).toEqual( { localChanged: false } );
-	expect( getSitePublishStatus ).toHaveBeenCalledWith(
-		expect.any( Function ),
-		'local',
-		'42',
-		'wpcom'
-	);
-} );
-
-it( 'routes provider visibility through the shared service', async () => {
-	const url = `${ server.url }/api/remote-sites/wpcom/42/visibility`;
+it.each( [
+	[ 'wpcom', '42', 42 ],
+	[ 'spacefast', 'spc_1', 'spc_1' ],
+] as const )( 'routes %s visibility through the shared service', async ( provider, id, siteId ) => {
+	const url = `${ server.url }/api/remote-sites/${ provider }/${ id }/visibility`;
 	expect( await ( await fetch( url ) ).json() ).toEqual( details );
 	const response = await fetch( url, {
 		method: 'POST',
@@ -74,32 +62,11 @@ it( 'routes provider visibility through the shared service', async () => {
 		body: JSON.stringify( { visibility: 'public' } ),
 	} );
 	expect( response.status ).toBe( 200 );
-	expect( getSiteVisibility ).toHaveBeenCalledWith( getProviderServices( 'wpcom' ), 42 );
-	expect( setSiteVisibility ).toHaveBeenCalledWith( getProviderServices( 'wpcom' ), 42, 'public' );
-} );
-
-it( 'routes Spacefast restricted access and choice availability without losing metadata', async () => {
-	const spaceDetails = {
-		visibility: 'private' as const,
-		url: 'https://example.space.fast',
-		availableValues: [ 'private' as const ],
-		message: 'Your team only allows restricted sites.',
-	};
-	vi.mocked( getSiteVisibility ).mockResolvedValue( spaceDetails );
-	vi.mocked( setSiteVisibility ).mockResolvedValue( spaceDetails );
-	const url = `${ server.url }/api/remote-sites/spacefast/spc_1/visibility`;
-	expect( await ( await fetch( url ) ).json() ).toEqual( spaceDetails );
-	const response = await fetch( url, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify( { visibility: 'private' } ),
-	} );
-	expect( response.status ).toBe( 200 );
-	expect( await response.json() ).toEqual( spaceDetails );
-	expect( getSiteVisibility ).toHaveBeenCalledWith( getProviderServices( 'spacefast' ), 'spc_1' );
+	expect( await response.json() ).toEqual( details );
+	expect( getSiteVisibility ).toHaveBeenCalledWith( getProviderServices( provider ), siteId );
 	expect( setSiteVisibility ).toHaveBeenCalledWith(
-		getProviderServices( 'spacefast' ),
-		'spc_1',
-		'private'
+		getProviderServices( provider ),
+		siteId,
+		'public'
 	);
 } );

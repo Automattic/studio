@@ -1,3 +1,4 @@
+import { APP_CLIENT } from '@studio/agent/core/clients';
 import { createAgentRunManager } from '@studio/agent/node/run-manager';
 import { getTracksOriginEnv } from 'src/modules/cli/lib/execute-command';
 import { getBundledNodeBinaryPath, getCliPath } from 'src/storage/paths';
@@ -25,6 +26,7 @@ const runManager = createAgentRunManager( {
 	cliBinary: getCliPath(),
 	nodeBinary: getBundledNodeBinaryPath(),
 	surface: 'desktop',
+	client: APP_CLIENT,
 	// Resolved per run; without it the CLI child attributes desktop chat to `channel: studio-cli`.
 	getTracksOrigin: getTracksOriginEnv,
 	emit: ( output ) => {
@@ -101,6 +103,10 @@ export function interruptAgentRun( runId: string ): void {
 	runManager.interruptAgentRun( runId );
 }
 
-export function answerAgentRun( runId: string, answers: Record< string, string > ): void {
-	runManager.answerAgentRun( runId, answers );
+export function answerAgentRun(
+	runId: string,
+	answers: Record< string, string >,
+	questionRequestId?: string
+): void {
+	runManager.answerAgentRun( runId, answers, questionRequestId );
 }

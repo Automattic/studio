@@ -1,12 +1,16 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { NotConnectedError, RemoteSiteError } from '../../errors';
+import { isSiteMemberAction } from '../../site-members';
 import { pushOverSsh } from '../../ssh/push';
 import { runSsh } from '../../ssh/shell';
 import { wpcomClient } from '../api';
 import { openSiteSsh } from '../ssh-key';
 import {
 	checkBackupSize,
+	fetchHostingEligibility,
+	fetchLatestHostingTransfer,
+	initiateHostingTransfer,
 	fetchLatestRewindId,
 	fetchRemoteFileTreeContents,
 	fetchSyncableSites,
@@ -32,6 +36,13 @@ import {
 import { openWpcomLiveSite } from './live';
 import { createPreview, deletePreview, getEditedAt, listPreviews, updatePreview } from './previews';
 import { enableReprintExporter, getReprintApiUrl, installReprintPublicKey } from './reprint';
+import {
+	createSiteAgentConnection,
+	getSiteConversation,
+	listConversationAgents,
+	listSiteConversations,
+	runConversationMemberAction,
+} from './agent';
 import { createTusUpload } from './upload';
 import { getWpcomSiteVisibility, setWpcomSiteVisibility } from './visibility';
 import type { PushContent, PushStatus, SitesServices } from '../../types';
@@ -292,6 +303,10 @@ async function pushThroughJetpack(
 
 export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 	async action( config, name, input ) {
+		if ( isSiteMemberAction( name ) ) {
+			const blogId = z.coerce.number().int().positive().parse( input.site );
+			return runConversationMemberAction( { token: requireToken( config ), blogId }, name, input );
+		}
 		if ( name !== 'plan-purchase' ) throw new Error( 'Unknown WordPress.com site action' );
 		const siteId = z.coerce.number().int().positive().parse( input.siteId );
 		const plans = await wpcomClient( requireToken( config ) ).req.get( {
@@ -315,6 +330,20 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 		set: ( config, id, value ) =>
 			setWpcomSiteVisibility( requireToken( config ), Number( id ), value ),
 	},
+	agent: ( config, id, options ) =>
+		createSiteAgentConnection( { token: requireToken( config ), blogId: Number( id ) }, options ),
+	conversations: {
+		agents: async ( config, id ) =>
+			listConversationAgents( { token: requireToken( config ), blogId: Number( id ) } ),
+		list: async ( config, id, agentId ) =>
+			listSiteConversations( { token: requireToken( config ), blogId: Number( id ) }, agentId ),
+		get: async ( config, id, agentId, conversationId ) =>
+			getSiteConversation(
+				{ token: requireToken( config ), blogId: Number( id ) },
+				agentId,
+				conversationId
+			),
+	},
 	list: ( config, options = {} ) =>
 		step( __( 'Failed to fetch WordPress.com sites' ), 'site_fetch', () =>
 			fetchSyncableSites( requireToken( config ), {
@@ -322,6 +351,54 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 				planRequired: options.planRequired,
 			} )
 		),
+
+	async activation( config, id, phase ) {
+		const token = requireToken( config );
+		if ( ! Number.isSafeInteger( id ) || id <= 0 ) {
+			throw new Error( 'Invalid WordPress.com site id.' );
+		}
+		switch ( phase ) {
+			case 'eligibility': {
+				const result = await fetchHostingEligibility( token, id );
+				return {
+					step: phase,
+					eligible: result.is_eligible,
+					errors: result.errors.map( ( error ) => error.message ),
+					warnings: Object.values( result.warnings )
+						.flat()
+						.map( ( warning ) => ( {
+							name: warning.name,
+							description: warning.description,
+							addressChange: warning.domain_names && {
+								from: warning.domain_names.current,
+								to: warning.domain_names.new,
+							},
+						} ) ),
+				};
+			}
+			case 'initiate':
+				await initiateHostingTransfer( token, id );
+				return { step: phase };
+			case 'status': {
+				const transfer = await fetchLatestHostingTransfer( token, id );
+				if ( ! transfer ) return { step: phase, status: 'none' };
+				// WordPress.com reports the start time in UTC, without a zone.
+				const startedAt = `${ transfer.created_at.replace( ' ', 'T' ) }Z`;
+				const { status } = transfer;
+				if ( status === 'completed' || status === 'complete' ) {
+					return { step: phase, status: 'completed', startedAt };
+				}
+				return {
+					step: phase,
+					status:
+						transfer.is_stuck || [ 'error', 'failure', 'conflicts', 'reverted' ].includes( status )
+							? 'failed'
+							: 'pending',
+					startedAt,
+				};
+			}
+		}
+	},
 
 	async push( config, site, content, options, onStatus, signal ) {
 		const token = requireToken( config );
@@ -397,8 +474,8 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 
 	// A site with hosting features opens over SSH, unless its plan has none; the others change
 	// through `wpcom_request`.
-	openLive: async ( config, site ) =>
-		site.hostingFeatures ? openWpcomLiveSite( requireToken( config ), site ) : undefined,
+	openLive: async ( config, site, options ) =>
+		site.hostingFeatures ? openWpcomLiveSite( requireToken( config ), site, options ) : undefined,
 
 	pull: {
 		async backup( config, site, options, onProgress, signal ) {

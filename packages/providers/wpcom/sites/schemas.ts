@@ -20,6 +20,17 @@ export const sitesEndpointSiteSchema = z.object( {
 		.optional(),
 	is_a8c: z.boolean().optional(),
 	is_wpcom_staging_site: z.boolean().optional().catch( undefined ),
+	// Only on sites whose own agent the user can talk to.
+	site_agent: z.boolean().optional().catch( undefined ),
+	// The site agent's name and avatar URL, once it has reported them.
+	site_agent_name: z.string().optional().catch( undefined ),
+	site_agent_icon: z.string().optional().catch( undefined ),
+	// The models the user can pick for each message to the site agent, and the one to offer first.
+	site_agent_models: z
+		.array( z.object( { id: z.string(), name: z.string() } ) )
+		.optional()
+		.catch( undefined ),
+	site_agent_default_model: z.string().optional().catch( undefined ),
 	icon: z
 		.object( {
 			img: z.string(),

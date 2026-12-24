@@ -1,9 +1,10 @@
 import { inspectBlueprint } from '@studio/blueprints';
 import { generateCustomDomainFromSiteName } from '@studio/common/lib/domains';
 import { isSupportedPHPVersion } from '@studio/common/types/php-versions';
-import { Checkbox, Field, FieldLabel } from '@studio/ds';
+import { Alert, AlertDescription, AlertTitle } from '@studio/ds';
+import { TriangleAlertIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
 	useExistingCustomDomains,
 	useProposedSiteName,
@@ -12,7 +13,7 @@ import { useCreateSite, useSites } from '@/data/queries/use-sites';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { CreateSiteForm } from '@/features/sites/create-site-form';
 import { usePendingSiteFolder } from '@/features/sites/pending-site-folder';
-import { useCanWorkOnSiteLive, useConnectSite } from './connect-site';
+import { useConnectSite } from './connect-site';
 import { useAddSite } from './context';
 import { SetupSourceField } from './setup-source-field';
 import { useSetupPrompt } from './use-setup-prompt';
@@ -73,9 +74,6 @@ export function CreatePanel() {
 	);
 	const createSite = useCreateSite();
 	const connectSite = useConnectSite();
-	const canWorkLive = useCanWorkOnSiteLive( remote?.provider, remote?.remote );
-	const [ alsoLive, setAlsoLive ] = useState( true );
-	const alsoLiveId = useId();
 	const [ existing, setExisting ] = useState( false );
 	const [ submittedInitialValues, setSubmittedInitialValues ] =
 		useState< Partial< CreateSiteFormValues > | null >( null );
@@ -108,9 +106,7 @@ export function CreatePanel() {
 				adminEmail: values.adminEmail || undefined,
 			};
 			if ( remote ) {
-				await connectSite( remote.provider, remote.remote, params, {
-					live: canWorkLive && alsoLive,
-				} );
+				await connectSite( remote.provider, remote.remote, params );
 				return;
 			}
 			const site = await createSite.mutateAsync( {
@@ -119,7 +115,7 @@ export function CreatePanel() {
 				...( blueprint ? { blueprint: blueprint.source } : {} ),
 			} );
 			placeNewSite( site.id );
-			await prompt.finish( site.id );
+			await prompt.finish( site );
 		} catch {
 			setSubmittedInitialValues( null );
 			setProgress( null );
@@ -138,17 +134,35 @@ export function CreatePanel() {
 			existingDomainNames={ existingDomainNames }
 			onSubmit={ handleSubmit }
 			isSubmitting={ submittedInitialValues !== null }
+			isPreparingSubmit={ prompt.isAttachingFile }
+			hasPreparationError={ prompt.hasAttachmentError }
 			isSubmitDisabled={
-				prompt.isAttachingImage ||
 				! isBlueprintValid ||
 				( ! remote &&
 					! existing &&
 					( ( source.type === 'blueprint' && ! selectedBlueprint ) || source.type === 'import' ) )
 			}
 			requiresCustomDomain={ requiresCustomDomain }
+			notice={
+				selectedBlueprint?.fromLink && (
+					<Alert variant="warning">
+						<TriangleAlertIcon />
+						<AlertTitle>{ __( 'A link chose this Blueprint' ) }</AlertTitle>
+						<AlertDescription>
+							{ __(
+								'Continue only if you trust where it came from. A Blueprint runs code on your computer when WordPress Studio creates the site.'
+							) }
+						</AlertDescription>
+					</Alert>
+				)
+			}
 			sourceControl={ <SetupSourceField disabled={ submittedInitialValues !== null } /> }
-			submitLabel={ createsSite ? __( 'Create site' ) : undefined }
-			submittingLabel={ createsSite ? __( 'Creating site' ) : undefined }
+			submitLabel={
+				remote ? __( 'Create local site' ) : createsSite ? __( 'Create site' ) : undefined
+			}
+			submittingLabel={
+				remote ? __( 'Creating local site' ) : createsSite ? __( 'Creating site' ) : undefined
+			}
 			onExistingChange={ setExisting }
 			onFolderChange={ adoptFolder }
 			resetPathKey={ folderResetKey }
@@ -158,17 +172,6 @@ export function CreatePanel() {
 			onDraftChange={ setSetupDraft }
 		>
 			{ prompt.field }
-			{ canWorkLive && (
-				<Field orientation="horizontal">
-					<Checkbox
-						id={ alsoLiveId }
-						checked={ alsoLive }
-						onCheckedChange={ setAlsoLive }
-						disabled={ submittedInitialValues !== null }
-					/>
-					<FieldLabel htmlFor={ alsoLiveId }>{ __( 'Also work on it live' ) }</FieldLabel>
-				</Field>
-			) }
 		</CreateSiteForm>
 	);
 }

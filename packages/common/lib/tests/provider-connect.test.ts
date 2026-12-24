@@ -1,7 +1,11 @@
 import { ConnectError, type ConnectContext, type ProviderServices } from '@studio/providers';
 import { describe, expect, it, vi } from 'vitest';
 import { connectProvider } from '@studio/common/lib/ai-settings';
-import { cancelProviderConnect, startProviderConnect } from '@studio/common/lib/provider-connect';
+import {
+	cancelProviderConnect,
+	startProviderConnect,
+	receiveRedirect,
+} from '@studio/common/lib/provider-connect';
 
 vi.mock( '@studio/common/lib/provider-config', () => ( {
 	readSignInContext: async () => ( { hostId: 'host-1', remembered: { clientId: 'saved' } } ),
@@ -42,7 +46,7 @@ describe( 'loopback sign-in', () => {
 	it( 'listens on a free port, and hands the redirect to the provider with its handoff', async () => {
 		const { services } = providerRedirecting( '' );
 		const { url } = await startProviderConnect( services, 'chatgpt' );
-		expect( url ).toMatch( /^http:\/\/127\.0\.0\.1:\d+\/auth\/callback\/[\w-]+\?$/ );
+		expect( url ).toMatch( /^http:\/\/127\.0\.0\.1:\d+\/auth\/callback\?$/ );
 
 		await expect( signIn( 'code=abc&state=state-1' ) ).resolves.toMatchObject( {
 			clientId: 'saved',
@@ -66,12 +70,6 @@ describe( 'loopback sign-in', () => {
 			verifier: 'verifier-1',
 		} );
 	} );
-
-	it( 'refuses a pasted address for another attempt', async () => {
-		await expect(
-			signIn( '', async () => 'http://127.0.0.1:1/auth/callback?code=pasted&state=state-1' )
-		).rejects.toBeInstanceOf( ConnectError );
-	} );
 } );
 
 describe( 'loopback sign-in without state', () => {
@@ -93,26 +91,6 @@ describe( 'loopback sign-in without state', () => {
 	function callbackOf( url: string ) {
 		return new URL( new URL( url ).searchParams.get( 'callback_url' )! );
 	}
-
-	it( 'answers only on the path it gave the provider', async () => {
-		const { services, connect } = provider();
-		const { url, handoff } = await startProviderConnect( services, 'sign-in' );
-		const callback = callbackOf( url );
-
-		const guessed = await fetch(
-			`${ callback.origin }/auth/callback?code=theirs&verifier=their-verifier`
-		);
-		expect( guessed.status ).toBe( 404 );
-
-		const connecting = connectProvider( services, 'sign-in', handoff );
-		await fetch( `${ callback }?code=mine` );
-		await connecting;
-		expect( connect ).toHaveBeenCalledTimes( 1 );
-		expect( connect.mock.calls[ 0 ][ 1 ] ).toMatchObject( {
-			code: 'mine',
-			verifier: 'own-verifier',
-		} );
-	} );
 
 	it( 'keeps its own verifier when the redirect names another', async () => {
 		const { services, connect } = provider();
@@ -163,4 +141,28 @@ it( 'invalidates an earlier device attempt when sign-in starts again', async () 
 	);
 	expect( services.account!.connect ).not.toHaveBeenCalled();
 	cancelProviderConnect( 'xai', second.handoff.attemptId );
+} );
+
+describe( 'registered Spacefast redirects', () => {
+	const services = {
+		id: 'spacefast',
+		account: {
+			start: async ( _method: string, { redirectUri }: ConnectContext ) => ( {
+				url: redirectUri!,
+				handoff: { state: 'current', verifier: 'private' },
+			} ),
+			connect: async () => ( {} ),
+		},
+	} satisfies ProviderServices;
+
+	it( 'keeps the verifier on the host and ignores a stale browser callback', async () => {
+		const { url, handoff } = await startProviderConnect( services, 'sign-in' );
+		expect( handoff ).toEqual( { attemptId: expect.any( String ) } );
+		expect( url ).toMatch( /^http:\/\/127\.0\.0\.1:\d+\/auth\/spacefast$/ );
+		const result = receiveRedirect( 'spacefast', handoff );
+		expect( ( await fetch( url + '?code=old&state=old' ) ).status ).toBe( 404 );
+		await fetch( url + '?code=approved&state=current&verifier=wrong' );
+		await expect( result ).resolves.toMatchObject( { code: 'approved', verifier: 'private' } );
+		cancelProviderConnect( 'spacefast' );
+	} );
 } );

@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { BrowserWindow, IpcMainInvokeEvent, dialog, shell } from 'electron';
-import { readProviderConfig } from '@studio/common/lib/provider-config';
+import { readFreshProviderConfig } from '@studio/common/lib/provider-config';
 import { isReprintPullEnabled } from '@studio/common/lib/sync/reprint-pull';
 import { readSitePath } from '@studio/common/sites/site-path';
 import { getProviderServices } from '@studio/providers/services';
@@ -25,7 +25,7 @@ vi.mock( '@studio/common/sites/site-path' );
 vi.mock( '@studio/common/lib/sync/reprint-pull', () => ( { isReprintPullEnabled: vi.fn() } ) );
 vi.mock( '@studio/common/lib/provider-config', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/common/lib/provider-config') >() ),
-	readProviderConfig: vi.fn(),
+	readFreshProviderConfig: vi.fn(),
 } ) );
 vi.mock( '@studio/providers/services', async ( importOriginal ) => {
 	const actual = await importOriginal< typeof import('@studio/providers/services') >();
@@ -51,7 +51,7 @@ describe( 'listAccountSites', () => {
 		'requires a plan: $planRequired when Reprint pulls: $reprint',
 		async ( { reprint, planRequired } ) => {
 			vi.mocked( isReprintPullEnabled ).mockReturnValue( reprint );
-			vi.mocked( readProviderConfig ).mockResolvedValue( { token: 'test-token' } );
+			vi.mocked( readFreshProviderConfig ).mockResolvedValue( { token: 'test-token' } );
 			const { list } = getProviderServices( 'wpcom' ).sites!;
 			vi.mocked( list ).mockResolvedValue( [] );
 

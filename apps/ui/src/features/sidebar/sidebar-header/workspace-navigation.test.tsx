@@ -15,6 +15,10 @@ const sessions = [
 		summary: makeSession( { id: 'first', title: 'First chat', ownerSiteId: 'one' } ),
 		entries: [],
 	},
+	{
+		summary: makeSession( { id: 'second', title: 'Second chat', ownerSiteId: 'two' } ),
+		entries: [],
+	},
 ];
 
 async function setup() {
@@ -51,6 +55,26 @@ describe( 'workspace navigation', () => {
 		fireEvent.click( forward() );
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/two/new' ) );
 		expect( forward() ).toHaveAttribute( 'aria-disabled', 'true' );
+	} );
+
+	it( 'preserves the unfolded site across chat links and both history arrows', async () => {
+		const { history } = await setup();
+		const first = screen.getByRole( 'button', { name: 'First site' } );
+		const second = screen.getByRole( 'button', { name: 'Second site' } );
+		const expectFirstOpen = () => {
+			expect( first ).toHaveAttribute( 'aria-expanded', 'true' );
+			expect( second ).toHaveAttribute( 'aria-expanded', 'false' );
+		};
+		expectFirstOpen();
+		await visit( history, '/sessions/second' );
+		await waitFor( () => expect( second ).toHaveAttribute( 'aria-current', 'page' ) );
+		expectFirstOpen();
+		fireEvent.click( back() );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/one' ) );
+		expectFirstOpen();
+		fireEvent.click( forward() );
+		await waitFor( () => expect( second ).toHaveAttribute( 'aria-current', 'page' ) );
+		expectFirstOpen();
 	} );
 
 	it( 'returns to chats and skips dismissed dialogs and repeated locations', async () => {
@@ -104,22 +128,25 @@ describe( 'workspace navigation', () => {
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/two' ) );
 	} );
 
-	it( 'hides navigation while collapsed and remembers visits made before reopening', async () => {
+	it( 'keeps the same controls mounted across sidebar toggles and preserves history', async () => {
 		const { history } = await setup();
 		await visit( history, '/sites/two' );
-		const sidebar = back().closest( 'aside' )!;
+		const initialBack = back();
 		fireEvent.click(
 			within( screen.getByRole( 'main' ) ).getByRole( 'button', { name: 'Hide sidebar' } )
 		);
-		expect(
-			screen.queryByRole( 'group', { name: 'Workspace navigation' } )
-		).not.toBeInTheDocument();
+		expect( back() ).toBe( initialBack );
+		fireEvent.click( back() );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/one' ) );
+		fireEvent.click( forward() );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/two' ) );
 		await visit( history, '/sessions/first' );
 		await visit( history, '/sites/one/new' );
+		const collapsedForward = forward();
 		fireEvent.click(
 			within( screen.getByRole( 'main' ) ).getByRole( 'button', { name: 'Show sidebar' } )
 		);
-		await waitFor( () => expect( sidebar ).toContainElement( back() ) );
+		expect( forward() ).toBe( collapsedForward );
 		fireEvent.click( back() );
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/first' ) );
 		fireEvent.click( back() );

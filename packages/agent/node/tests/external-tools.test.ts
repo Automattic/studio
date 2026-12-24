@@ -3,7 +3,7 @@ import os, { tmpdir } from 'os';
 import path from 'path';
 import { setGlobalSkillEnabled } from '@studio/common/lib/global-skills';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadSkills } from '@studio/agent/node/skills';
+import { loadSkills } from '@studio/agent/core/skills';
 import { resolveExternalTools } from '@studio/agent/node/tools';
 import { createFakeHost, fakeSite } from './fake-host';
 

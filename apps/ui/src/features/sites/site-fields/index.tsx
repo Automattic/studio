@@ -46,7 +46,12 @@ import {
 import { __ } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useId } from 'react';
-import { useCertificateTrust, useTrustCertificate } from '@/data/queries/use-certificate-trust';
+import {
+	getCertificateTrustActionLabel,
+	getCertificateTrustHelp,
+	useCertificateTrust,
+	useTrustCertificate,
+} from '@/data/queries/use-certificate-trust';
 import { LearnHowLink } from '@/features/onboarding';
 import styles from './style.module.css';
 import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
@@ -191,9 +196,6 @@ export function getWpVersionOptions(
 	return options;
 }
 
-// macOS can't trust the certificate for the user, so the action reveals it.
-const isMacOS = /mac/i.test( navigator.platform );
-
 // Until the browser trusts Studio's certificate, how to trust it.
 export function CertificateTrustNotice() {
 	const { data: isTrusted } = useCertificateTrust();
@@ -203,14 +205,7 @@ export function CertificateTrustNotice() {
 	}
 	return (
 		<>
-			{ isMacOS
-				? __(
-						"Browsers will warn about HTTPS sites until you add WordPress Studio's certificate to Keychain Access and trust it."
-				  )
-				: __(
-						"Browsers will warn about HTTPS sites until you trust WordPress Studio's certificate."
-				  ) }{ ' ' }
-			<LearnHowLink docsLinksKey="docsSslInStudio" />
+			{ getCertificateTrustHelp() } <LearnHowLink docsLinksKey="docsSslInStudio" />
 			{ /* A span, not a div: it renders inside a paragraph. */ }
 			<span className={ styles.helpAction }>
 				<Button
@@ -218,7 +213,7 @@ export function CertificateTrustNotice() {
 					disabled={ trustCertificate.isPending }
 					onClick={ () => trustCertificate.mutate() }
 				>
-					{ isMacOS ? __( 'Show certificate' ) : __( 'Trust certificate' ) }
+					{ getCertificateTrustActionLabel() }
 				</Button>
 			</span>
 		</>

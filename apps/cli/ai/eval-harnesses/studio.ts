@@ -30,6 +30,8 @@ import { matchesStopRule } from 'cli/ai/eval-stop';
 import { type ModelRequestRecord } from 'cli/ai/eval-timing';
 import { cliAgentHost, connectedRemoteSites } from 'cli/ai/host';
 import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
+import { saveSnapshotToConfig } from 'cli/lib/snapshots';
+import { requireAuthToken } from 'cli/lib/wpcom-auth';
 import type { HarnessInput, HarnessContext, HarnessTranscript } from './types';
 
 function extractToolCalls( event: AgentSessionEvent ) {
@@ -126,6 +128,16 @@ function extractToolResult( event: AgentSessionEvent ): {
 	};
 }
 
+// Saves a made-up preview in the case's config, as the real command does once WordPress.com has
+// built one.
+async function createFakePreview( site: HostSite ) {
+	const { id: userId } = await requireAuthToken();
+	const id = Date.now();
+	const url = `https://studio-eval-preview-${ id }.wpcomstaging.com`;
+	const name = `${ site.name } Preview`;
+	return saveSnapshotToConfig( site.path, { id, name, url }, userId, name );
+}
+
 export async function runStudioConversation(
 	input: HarnessInput,
 	ctx: HarnessContext
@@ -137,6 +149,7 @@ export async function runStudioConversation(
 		questions.push( {
 			question,
 			options: options.map( ( option ) => option.label ),
+			previews: options.filter( ( option ) => option.image ).length,
 			answer,
 			...( confirmation ? { details: confirmation.details } : {} ),
 		} );
@@ -151,6 +164,8 @@ export async function runStudioConversation(
 		// The real sendFeedback files a report with the Studio team under the eval user's login,
 		// so a case that fails by sending feedback would still deliver it.
 		sendFeedback: async () => ( { feedbackId: 0 } ),
+		// A real preview is a site hosted on the eval user's account.
+		previews: { ...cliAgentHost.previews, create: createFakePreview },
 	};
 	// Seeded connections are made up, so filling them in from the account would report them gone.
 	const host = ctx.seededRemoteSites

@@ -15,6 +15,9 @@
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import { createFauxCore, fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai';
+import { createBrowserAgent, type BrowserAgentTurnConfig } from '@studio/agent/browser';
+import { EXPORT_SQL, IMPORT_SQL } from '@studio/providers/mysql-backup';
 import { getProviderServices } from '@studio/providers/services';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -26,6 +29,12 @@ import {
 	setupCliEnv,
 	type CliEnv,
 } from '../site/tests/helpers/cli-e2e';
+
+// The browser runtime's model, scripted.
+const faux = createFauxCore( { models: [ { id: 'faux', input: [ 'text' ] } ] } );
+vi.mock( '@studio/agent/browser/models', () => ( {
+	createStreamFn: () => faux.streamSimple,
+} ) );
 
 const KEY = process.env.STUDIO_SSH_E2E_KEY;
 const REMOTE_SITE = 'ssh:acme:/var/www/html';
@@ -111,6 +120,42 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		}
 	);
 
+	it( 'keeps the server’s Coming Soon setting, on or absent', TEST, async () => {
+		const onServerNow = () =>
+			onServer(
+				'acme-wp option list --search=wpcom_public_coming_soon --field=option_value'
+			).trim();
+		// A site created in Studio has no such option.
+		await wp( 'option', 'delete', 'wpcom_public_coming_soon' );
+		onServer( 'acme-wp option update wpcom_public_coming_soon 1' );
+		expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
+		expect( onServerNow() ).toBe( '1' );
+
+		// The local copy of a site pulled before its launch still has it on.
+		await wp( 'option', 'update', 'wpcom_public_coming_soon', '1' );
+		onServer( 'acme-wp option delete wpcom_public_coming_soon' );
+		expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
+		expect( onServerNow() ).toBe( '' );
+		await wp( 'option', 'delete', 'wpcom_public_coming_soon' );
+	} );
+
+	it( 'keeps Jetpack active on a server that has it', TEST, async () => {
+		// Plain words, since the gateway server drops quotes.
+		const plugins = '/var/www/html/wp-content/plugins';
+		onServer( `cp -r ${ plugins }/prod-only ${ plugins }/jetpack` );
+		onServer( `mv ${ plugins }/jetpack/prod-only.php ${ plugins }/jetpack/jetpack.php` );
+		onServer( 'acme-wp plugin activate jetpack' );
+		// Not on this computer, so the pushed database doesn't list it.
+		expect( await sync( 'push', 'sqls' ) ).toMatchObject( { code: 0 } );
+		expect( onServer( 'acme-wp plugin list --status=active --field=name' ) ).toContain( 'jetpack' );
+		onServer( 'acme-wp plugin deactivate jetpack' );
+		expect( await sync( 'push', 'sqls' ) ).toMatchObject( { code: 0 } );
+		expect( onServer( 'acme-wp plugin list --status=active --field=name' ) ).not.toContain(
+			'jetpack'
+		);
+		onServer( `rm -r ${ plugins }/jetpack` );
+	} );
+
 	it( 'gives links the server’s URL, though the local database holds another', TEST, async () => {
 		const site = readConfigFile( env ).sites.find( ( entry ) => entry.path === sitePath );
 		const local = `http://localhost:${ site?.port }`;
@@ -150,6 +195,59 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		expect( onServer( 'acme-posts' ) ).not.toContain( 'Not pushed' );
 	} );
 
+	it(
+		'pushes to a MySQL site that a leftover SQLite drop-in marks, and moves the drop-in to the backup',
+		TEST,
+		async () => {
+			// Studio's own drop-in, whose SQLite driver isn't on the server, so WordPress stays on MySQL.
+			execFileSync( 'ssh', [ 'acme', 'cat > /var/www/html/wp-content/db.php' ], {
+				input: fs.readFileSync( path.join( sitePath, 'wp-content/db.php' ) ),
+			} );
+			await wp( 'post', 'create', '--post_title=Past the drop-in', '--post_status=publish' );
+			expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
+			expect( onServer( 'acme-posts' ) ).toContain( 'Past the drop-in' );
+			expect( onServer( 'test -e /var/www/html/wp-content/db.php || echo gone' ) ).toBe( 'gone\n' );
+			expect( onServer( 'ls -d $HOME/.studio-sync/push-*/old/db.php' ) ).toContain( '/old/db.php' );
+		}
+	);
+
+	it( 'preserves timestamps across time zones with the PHP backup fallback', TEST, async () => {
+		const script = `global $wpdb;
+$wpdb->query( "SET time_zone='-05:00'" );
+$wpdb->query( 'CREATE TEMPORARY TABLE studio_events (created_at TIMESTAMP, local_time DATETIME)' );
+$wpdb->query( "INSERT INTO studio_events VALUES ('2025-01-02 07:00:00', '2025-01-02 07:00:00')" );
+$backup = tempnam( sys_get_temp_dir(), 'studio-' );
+putenv( "STUDIO_FILE=$backup" );
+putenv( 'STUDIO_TABLES=studio_events' );
+${ EXPORT_SQL }
+echo $wpdb->get_var( 'SELECT @@time_zone' ), PHP_EOL;
+$wpdb->query( 'DROP TEMPORARY TABLE studio_events' );
+$wpdb->query( "SET time_zone='+05:30'" );
+${ IMPORT_SQL }
+unlink( $backup );
+echo $wpdb->get_var( 'SELECT @@time_zone' ), PHP_EOL;
+echo $wpdb->get_var( "SELECT CONCAT(created_at, ' ', local_time) FROM studio_events" );`;
+		const result = await runCli( [ 'wp', '--remote-site', REMOTE_SITE, 'eval', script ], env );
+		expect( result.code ).toBe( 0 );
+		expect( result.stdout.trim() ).toBe(
+			'-05:00\n+05:30\n2025-01-02 17:30:00 2025-01-02 07:00:00'
+		);
+	} );
+
+	it( 'runs WP-CLI on the connected server, named by its address or URL', TEST, async () => {
+		const remoteWp = ( site: string, ...args: string[] ) =>
+			runCli( [ 'wp', '--remote-site', site, ...args ], env );
+		expect( await remoteWp( REMOTE_SITE, 'option', 'get', 'home' ) ).toMatchObject( {
+			code: 0,
+			stdout: 'http://acme.test\n',
+		} );
+		await remoteWp( 'ssh:acme.test', 'post', 'create', '--post_title=Remote WP-CLI' );
+		expect( onServer( 'acme-posts' ) ).toContain( 'Remote WP-CLI' );
+		const missing = await remoteWp( 'ssh:acme.test', 'option', 'get', 'missing' );
+		expect( missing.code ).toBe( 1 );
+		expect( missing.stderr ).toContain( "Could not get 'missing' option" );
+	} );
+
 	it( 'lets the agent change the live site with WP-CLI and its files', TEST, async () => {
 		const live = ( await getProviderServices( 'ssh' ).sites!.openLive!( undefined, {
 			id: 'acme:/var/www/html',
@@ -162,6 +260,8 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 			const css = `/* It's "Acme" — é 日本 $HOME \\n */\nbody { color: red; }\n`;
 			await live.files.write( style, css );
 			expect( onServer( `cat ${ style }` ) ).toBe( css );
+			expect( new TextDecoder().decode( await live.files.read( style, true ) ) ).toBe( css );
+			await expect( live.files.read( `${ style }.missing` ) ).rejects.toThrow( 'ENOENT' );
 			expect(
 				await live.files.grep( { pattern: 'color: red', path: 'wp-content/themes', limit: 10 } )
 			).toBe( 'wp-content/themes/acme-theme/style.css:2:body { color: red; }\n' );
@@ -190,6 +290,50 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		} finally {
 			await live.close();
 		}
+	} );
+
+	it( 'runs a turn of the browser runtime on the live site', TEST, async () => {
+		const note = 'wp-content/themes/acme-theme/note.css';
+		const css = `/* It's "Acme" — é $HOME */\n`;
+		faux.setResponses( [
+			fauxAssistantMessage(
+				[
+					fauxToolCall( 'Write', { path: note, content: css } ),
+					fauxToolCall( 'wp_cli', { nameOrPath: 'Acme', command: 'option get home' } ),
+				],
+				{ stopReason: 'toolUse' }
+			),
+			fauxAssistantMessage( 'Done.' ),
+		] );
+		const host = {
+			sitesRoot: env.sitesDir,
+			openLiveSite: () =>
+				getProviderServices( 'ssh' ).sites!.openLive!( undefined, {
+					id: 'acme:/var/www/html',
+					name: 'Acme',
+					url: 'http://acme.test',
+					contentDir: '/var/www/html/wp-content',
+				} ),
+		} as unknown as Parameters< typeof createBrowserAgent >[ 0 ][ 'host' ];
+		const results: string[] = [];
+
+		const turn = createBrowserAgent( { host } ).runTurn( {
+			sessionId: 'chat',
+			prompt: 'Leave a note',
+			entries: [],
+			append: async () => 'entry',
+			ai: { model: faux.getModel() } as BrowserAgentTurnConfig[ 'ai' ],
+			activeSite: { name: 'Acme', path: '', running: true, remoteSite: REMOTE_SITE },
+			onEvent: ( event ) => {
+				if ( event.type === 'message_end' && event.message.role === 'toolResult' ) {
+					results.push( JSON.stringify( event.message.content ) );
+				}
+			},
+		} );
+
+		expect( await turn.result ).toEqual( {} );
+		expect( onServer( `cat /var/www/html/${ note }` ) ).toBe( css );
+		expect( results.join() ).toContain( 'http://acme.test' );
 	} );
 
 	it( 'says what went wrong with a folder the server doesn’t have', TEST, async () => {

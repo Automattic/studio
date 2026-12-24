@@ -4,9 +4,9 @@ import { __ } from '@wordpress/i18n';
 import { useWorkspaceHistory } from '@/features/sidebar/use-workspace-history';
 import styles from './style.module.css';
 
-export function WorkspaceNavigation( { hidden = false }: { hidden?: boolean } ) {
+export function WorkspaceNavigation() {
 	const history = useWorkspaceHistory();
-	if ( hidden || ( ! history.canGoBack && ! history.canGoForward ) ) return null;
+	if ( ! history.canGoBack && ! history.canGoForward ) return null;
 	return (
 		<span className={ styles.root } role="group" aria-label={ __( 'Workspace navigation' ) }>
 			<SidebarIconButton

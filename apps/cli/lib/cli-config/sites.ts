@@ -46,25 +46,7 @@ export async function findSiteById( siteId: string ): Promise< ConfigSite | unde
 	return config.sites.find( ( site ) => site.id === siteId );
 }
 
-export function getSiteUrl( site: ConfigSite ): string {
-	if ( site.url ) {
-		return site.url;
-	}
-
-	if ( site.customDomain ) {
-		const protocol = site.enableHttps ? 'https' : 'http';
-		return `${ protocol }://${ site.customDomain }`;
-	}
-
-	// Set by `studio serve` when the sites are reached at public addresses, such as on a cloud
-	// machine, where `{id}` names the site.
-	const template = process.env.STUDIO_SITE_URL_TEMPLATE;
-	if ( template ) {
-		return template.replace( '{id}', site.id );
-	}
-
-	return `http://localhost:${ site.port }`;
-}
+export { getSiteUrl } from '@studio/common/sites/site-url';
 
 export async function updateSiteLatestCliPid( siteId: string, pid: number ): Promise< void > {
 	return updateConfig( ( config ) => {

@@ -15,6 +15,8 @@ export const TRACKS_EVENTS = {
 	SITE_START: 'studio_site_start',
 	SITE_CREATE: 'studio_site_created',
 	SITE_CREATE_FAILED: 'studio_site_create_failed',
+	// An existing site of a hosting account added to the sidebar.
+	REMOTE_SITE_ADDED: 'studio_remote_site_added',
 	BLUEPRINT_VIEWED: 'studio_blueprint_viewed',
 	BLUEPRINT_USE_CASE_FILTER_CHANGED: 'studio_blueprint_use_case_filter_changed',
 	BLUEPRINT_PREVIEW_IN_BROWSER: 'studio_blueprint_preview_in_browser',
@@ -26,7 +28,6 @@ export const TRACKS_EVENTS = {
 	SITE_OPEN_IN_EDITOR: 'studio_site_open_in_editor',
 	SITE_OPEN_IN_TERMINAL: 'studio_site_open_in_terminal',
 	SITE_OPEN_WP_ADMIN: 'studio_site_open_wp_admin',
-	SITE_OPEN_CUSTOMIZE: 'studio_site_open_customize',
 	SITE_OPEN_PHPMYADMIN: 'studio_site_open_phpmyadmin',
 	SITE_OPEN_DESIGN_SYSTEM: 'studio_site_open_design_system',
 	SITE_OPEN_EMAIL: 'studio_site_open_email',
@@ -72,9 +73,16 @@ export const TRACKS_EVENTS = {
 	WPCOM_AUTH_LAUNCH_FAILED: 'studio_wpcom_auth_launch_failed',
 	ONBOARDING_VIEWED: 'studio_onboarding_viewed',
 	ACCOUNT_JOURNEY_COMPLETED: 'studio_account_journey_completed',
+	INVITE_DIALOG_OPENED: 'studio_invite_dialog_opened',
+	// Copying the invite link or opening a share target, which the `method` prop tells apart.
+	INVITE_LINK_SHARED: 'studio_invite_link_shared',
 	SYNC_PULL: 'studio_sync_pull',
 	SYNC_PUSH: 'studio_sync_push',
 	SYNC_CONNECT: 'studio_sync_connect',
+	SYNC_HOSTING_CONFIRM_SHOWN: 'studio_sync_hosting_confirm_shown',
+	SYNC_HOSTING_STARTED: 'studio_sync_hosting_started',
+	SYNC_HOSTING_COMPLETED: 'studio_sync_hosting_completed',
+	SYNC_HOSTING_FAILED: 'studio_sync_hosting_failed',
 	SYNC_DISCONNECT: 'studio_sync_disconnect',
 	SYNC_CREATE_SITE: 'studio_sync_create_site',
 	SYNC_PUBLISH_SITE: 'studio_sync_publish_site',
@@ -102,16 +110,15 @@ export interface TracksIdentity {
 
 export type TracksProps = Record< string, string | number | boolean | undefined >;
 
-// Which application an event came from: the Electron app, the browser UI served by `studio ui` on
-// the user's own computer, the UI served by `studio serve` on a Studio Cloud machine, a bare
-// terminal invocation, or an agent app running `studio mcp`. Orthogonal to `ui_version`, which
-// is the renderer chrome. See `docs/design-docs/analytics-tracks.md`.
-export const TRACKS_CHANNELS = [
+// Which application an event came from: the Electron app, the browser UI served by `studio ui`, a
+// bare terminal invocation, an agent app running `studio mcp`, or Studio Cloud. Orthogonal to
+// `ui_version`, which is the renderer chrome. See `docs/design-docs/analytics-tracks.md`.
+const TRACKS_CHANNELS = [
 	'studio-ui',
 	'studio-cli',
 	'studio-browser',
-	'studio-cloud',
 	'studio-mcp',
+	'studio-cloud',
 ] as const;
 export type TracksChannel = ( typeof TRACKS_CHANNELS )[ number ];
 export type TracksUiVersion = 'v1' | 'v2';
@@ -140,11 +147,6 @@ export type TracksSiteCreateFlowType =
 // never sent.
 export type TracksSiteCreateSource = 'url' | 'capture' | 'directory';
 
-// Where a site "open" action rendered the site content, sent as `browser` on the site-content open
-// events (open_in_browser/wp_admin/customize/phpmyadmin). Studio Classic (v1) always opens the OS
-// browser (`external`); the agentic UI (v2) can open its in-app preview panel (`internal`).
-export type TracksBrowserTarget = 'external' | 'internal';
-
 export type TracksResponsivePreviewAction = 'preset_change' | 'manual_resize';
 export type TracksResponsivePreviewCategory = 'phone' | 'tablet' | 'desktop' | 'custom';
 export type TracksPreviewSizeBucket = 'under_600' | '600_to_1023' | '1024_to_1439' | '1440_plus';
@@ -156,21 +158,6 @@ export type TracksResponsivePreviewProps = {
 	height_bucket: TracksPreviewSizeBucket;
 };
 
-// The affordance a `studio_site_open_customize` event was launched from, sent as `entry_point`. Block
-// themes expose the site editor and its sub-views plus the media library; classic themes expose the
-// Customizer and (theme-dependent) Menus/Widgets screens.
-export type TracksCustomizeEntryPoint =
-	| 'editor'
-	| 'editor_styles'
-	| 'editor_patterns'
-	| 'editor_navigation'
-	| 'editor_templates'
-	| 'editor_pages'
-	| 'media_library'
-	| 'customizer'
-	| 'menus'
-	| 'widgets';
-
 // Studio Code event vocabulary, using the data team's shared AI-event property names.
 export interface TracksAiIdentity {
 	ai_session_id: string;
@@ -180,7 +167,7 @@ export interface TracksAiIdentity {
 
 // Which AI product the event came from: Studio Code, or an agent app using Studio through
 // `studio mcp`; `channel` still records the surface.
-export type TracksAiClient = 'studio-code' | 'studio-mcp';
+type TracksAiClient = 'studio-code' | 'studio-mcp';
 
 // Sent as `length_bucket`; bucketed because the instructions text is never sent.
 export type TracksInstructionsLengthBucket = 'empty' | 'short' | 'medium' | 'long';
@@ -195,17 +182,6 @@ export function getInstructionsLengthBucket( content: string ): TracksInstructio
 	}
 	return length <= 1000 ? 'medium' : 'long';
 }
-
-// Current UI: site selection (`assistant`) and site settings (`settings`). Other
-// values remain for historical agentic route navigation and Classic tabs.
-export type TracksPanel =
-	| 'overview'
-	| 'settings'
-	| 'debugging'
-	| 'assistant'
-	| 'sync'
-	| 'import-export'
-	| 'previews';
 
 // Where a WordPress.com login was started from, sent as `source` on `studio_wpcom_auth`. The value is
 // captured at initiation (the renderer affordance the user clicked) and carried to the deep-link result;

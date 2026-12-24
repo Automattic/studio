@@ -11,7 +11,6 @@ import {
 	NotificationDot,
 	Popover,
 	Skeleton,
-	Spinner,
 	Dialog,
 	Select,
 	SelectContent,
@@ -54,6 +53,7 @@ import { usePushSite, useSyncNoticeVisibility } from '@/data/queries/use-sync-si
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { SNAPSHOTS_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import { trackPreviewLink } from '@/data/preview-link-tracks';
+import { getRemoteSiteHostname } from '@/data/remote-site-name';
 import { getSnapshotHostname, getSnapshotUrl } from '@/data/snapshot-url';
 import { useSiteSyncActivity } from '@/data/sync-activity';
 import { subscribeHeaderPanelRequest } from '@/data/use-open-header-panel';
@@ -67,6 +67,7 @@ import { DestinationRow } from './destination-row';
 import { DisconnectSiteDialog } from './disconnect-site-dialog';
 import { connectExistingSiteKey, ExistingSiteStep } from './existing-site-step';
 import {
+	getPreviewLaunchLabel,
 	HostedAccessControl,
 	PreviewAccessControl,
 	SiteCreationAccessControl,
@@ -82,7 +83,7 @@ import { PublishedTime } from './published-time';
 import { PullPreviewDialog } from './pull-preview-dialog';
 import { getShareViewTitle, shareEntryView } from './share-view';
 import { SiteAddressRow } from './site-address-row';
-import { SiteDeliveryPanel, SiteDeliveryTrigger } from './site-delivery-panel';
+import { PublishTrigger, SiteDeliveryPanel } from './site-delivery-panel';
 import { SiteDeliveryStep } from './site-delivery-step';
 import styles from './style.module.css';
 import { SelectRow } from './select-row';
@@ -184,7 +185,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 				  }
 				: view.target
 				? { kind: 'chooser' as const, unavailableTarget: true }
-				: shareEntryView( targets.targets, targetsUnavailable );
+				: targets.entryView;
 			if ( next.kind === 'details' ) targets.select( targets.findTarget( next.targetKey )! );
 			setView( next );
 		} else if (
@@ -279,7 +280,10 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 		storePendingSignIn();
 		setPublishProvider( 'wpcom' );
 		if ( ! pendingInMemory ) setPublicPreviewKey( pending.publicPreviewKey );
-		setView( pending.view );
+		// The account may list connections this site's setup didn't show while signed out.
+		setView(
+			pending.view.kind === 'setup' && ! pending.view.returnTo ? { kind: 'entry' } : pending.view
+		);
 		setOpen( true );
 	}, [ site.id, user.data, user.isFetching, setView ] );
 	useEffect(
@@ -550,7 +554,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 	const hasChanges = targets.targets.some( targets.hasChanges );
 	const upToDate = ! newDestination && targets.selectedStatus?.data?.localChanged === false;
 	const url = snapshot ? getSnapshotUrl( snapshot ) : remoteUrl;
-	const hostname = url ? new URL( url ).hostname : undefined;
+	const hostname = getRemoteSiteHostname( url ) || undefined;
 	const publicDestination = snapshot ? selected!.provider : emptyDestination;
 	const publicDescriptor = getProviderSites( publicDestination );
 	const publicProviderLabel = getProvider( publicDestination ).label;
@@ -931,11 +935,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 			aria-description={ openingCheckout ? openingDescription : undefined }
 			onClick={ () => void startProvider( publicDestination, { entryPoint: 'launch' } ) }
 		>
-			{ sprintf(
-				/* translators: %s: hosting provider name. */
-				__( 'Launch on %s' ),
-				publicProviderLabel
-			) }
+			{ getPreviewLaunchLabel( publicProviderLabel ) }
 		</Button>
 	);
 	const renderPrimaryAction = () => {
@@ -1071,6 +1071,35 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 			</Button>
 		);
 	};
+	const signedOutProvider =
+		view.kind === 'setup' && ! view.returnTo ? targets.signedOutProviders[ 0 ] : undefined;
+	const signInContent = signedOutProvider && (
+		<>
+			<p className={ styles.signInMessage }>
+				{ sprintf(
+					/* translators: %s: hosting provider name. */
+					__( 'This site is connected to %s. Log in to pull or publish it.' ),
+					getProvider( signedOutProvider ).label
+				) }
+			</p>
+			<div className={ styles.shareFooter } data-control-size="lg">
+				<div className={ styles.footerActions }>
+					<Button
+						variant="accent"
+						disabled={ disabled }
+						loading={ signedOutProvider === 'wpcom' && wpcomLogin.isPending }
+						onClick={ () => selectProvider( signedOutProvider ) }
+					>
+						{ sprintf(
+							/* translators: %s: hosting provider name. */
+							__( 'Log in to %s' ),
+							getProvider( signedOutProvider ).label
+						) }
+					</Button>
+				</div>
+			</div>
+		</>
+	);
 	const publishContent = (
 		<>
 			<div className={ styles.publishRows }>
@@ -1317,7 +1346,16 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 				</p>
 			) }
 			{ remote?.lastPushTimestamp && <PublishedTime timestamp={ remote.lastPushTimestamp } /> }
-			{ snapshot && <PreviewExpiry snapshot={ snapshot } /> }
+			{ snapshot &&
+				( preview.canCancel ? (
+					<p className={ styles.previewExpiry }>
+						<Button variant="inline-accent" size="inline" onClick={ preview.cancelPreview }>
+							{ preview.waitingForImport ? __( 'Dismiss' ) : __( 'Cancel' ) }
+						</Button>
+					</p>
+				) : (
+					<PreviewExpiry snapshot={ snapshot } />
+				) ) }
 		</>
 	);
 
@@ -1388,44 +1426,34 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					resetClosedOptions();
 				} }
 			>
-				<SiteDeliveryTrigger
+				<PublishTrigger
+					ref={ trigger }
+					data-tour="publish"
 					tooltip={ __( 'Share a preview or publish your site' ) }
 					tooltipDisabled={ progress?.step === 'share' || progress?.step === 'publish' }
-					button={
-						<Button
-							ref={ trigger }
-							data-tour="publish"
-							className={ styles.publishTrigger }
-							variant="neutral"
-							aria-label={ __( 'Publish…' ) }
-							aria-description={
-								setupError ??
-								( activity?.kind === 'error'
-									? activity.message
-									: pending || selectedPending
-									? activity?.direction === 'pull'
-										? __( 'Pulling…' )
-										: ( openingCheckout && openingDescription ) || __( 'Publishing…' )
-									: undefined )
-							}
-						>
-							{ ( ! publishingNewSite || ! open ) && ( pending || selectedPending ) && (
-								<Spinner data-icon="inline-start" />
-							) }
-							<span>{ __( 'Publish' ) }</span>
-							{ hasChanges && ! selectedPending && (
-								<span className={ styles.changeDot } data-pulse={ ! open || undefined }>
-									<NotificationDot
-										position="inline"
-										tone="current"
-										size="md"
-										label={ __( 'Local changes' ) }
-									/>
-								</span>
-							) }
-						</Button>
+					loading={ ( ! publishingNewSite || ! open ) && ( pending || selectedPending ) }
+					aria-description={
+						setupError ??
+						( activity?.kind === 'error'
+							? activity.message
+							: pending || selectedPending
+							? activity?.direction === 'pull'
+								? __( 'Pulling…' )
+								: ( openingCheckout && openingDescription ) || __( 'Publishing…' )
+							: undefined )
 					}
-				/>
+				>
+					{ hasChanges && ! selectedPending && (
+						<span className={ styles.changeDot } data-pulse={ ! open || undefined }>
+							<NotificationDot
+								position="inline"
+								tone="current"
+								size="md"
+								label={ __( 'Local changes' ) }
+							/>
+						</span>
+					) }
+				</PublishTrigger>
 				<SiteDeliveryPanel
 					label={ panelTitle }
 					stopped={ ! site.running }
@@ -1526,7 +1554,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 									feedback={ destinationsFeedback }
 								/>
 							) : (
-								publishContent
+								signInContent || publishContent
 							) }
 						</SiteDeliveryStep>
 					</div>
@@ -1585,7 +1613,9 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 									<SelectItem
 										key={ live.id }
 										value={ String( live.id ) }
-										description={ live.name ? new URL( live.url ).hostname : undefined }
+										description={
+											live.name ? getRemoteSiteHostname( live.url ) || undefined : undefined
+										}
 									>
 										{ live.name || live.url }
 									</SelectItem>

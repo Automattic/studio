@@ -50,7 +50,7 @@ export function PublishOptionsControl( {
 						/>
 					}
 				>
-					<span className={ styles.destinationRowIcon }>
+					<span data-icon="inline-start" className={ styles.destinationRowIcon }>
 						<SlidersVerticalIcon />
 					</span>
 					<span className={ styles.accessTriggerLabel }>{ __( 'What to publish' ) }</span>
@@ -127,12 +127,12 @@ export function PublishFilesDialog( {
 							</Button>
 						</p>
 					) : (
-						<FilePicker selection={ draft } includeDatabase={ false } />
+						<FilePicker selection={ draft } databaseLabel={ __( 'Database' ) } />
 					) }
 				</div>
 				{ draft.blocked && (
 					<p className={ styles.publishFilesHint } role="status">
-						{ __( 'Select at least one file or folder.' ) }
+						{ __( 'Select something to publish.' ) }
 					</p>
 				) }
 				<DialogFooter>

@@ -20,29 +20,25 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useConnector } from '@/data/core';
 import { groupCommands, matchCommands } from '@/features/commands/command-search';
+import { isImeComposing } from '@/lib/keyboard';
 import styles from './style.module.css';
 import type { PaletteChat, PaletteCommand } from '@/features/commands/studio-commands';
 
-const REMOTE_SITE_PAGE_SIZE = 20;
-const MORE_SITES = 'more-remote-sites';
+const PAGE_SIZE = 20;
+const SHOW_MORE = 'show-more';
 
 export type PaletteProps = {
-	remoteSites?: boolean;
+	scope?: { searchLabel: string; listLabel: string; emptyLabel: string };
 	open: boolean;
 	onOpenChange: ( open: boolean ) => void;
 	commands: PaletteCommand[];
 	chats: PaletteChat[];
 };
 
-export function PaletteDialog( {
-	open,
-	onOpenChange,
-	commands,
-	chats,
-	remoteSites,
-}: PaletteProps ) {
-	const searchLabel = remoteSites ? __( 'Search remote sites' ) : __( 'Search commands' );
-	const [ remoteLimit, setRemoteLimit ] = useState( REMOTE_SITE_PAGE_SIZE );
+export function PaletteDialog( { open, onOpenChange, commands, chats, scope }: PaletteProps ) {
+	const searchLabel = scope?.searchLabel ?? __( 'Search commands' );
+	const scoped = !! scope;
+	const [ limit, setLimit ] = useState( PAGE_SIZE );
 	const [ query, setQuery ] = useState( '' );
 	const [ highlight, setHighlight ] = useState< string >();
 	const listId = useId();
@@ -96,22 +92,22 @@ export function PaletteDialog( {
 		return matches;
 	}, [ commands, query, results, searching ] );
 	const groups = useMemo( () => {
-		const groups = groupCommands( remoteSites ? matches.slice( 0, remoteLimit ) : matches );
-		if ( remoteSites && matches.length > remoteLimit ) {
+		const groups = groupCommands( scoped ? matches.slice( 0, limit ) : matches );
+		if ( scoped && matches.length > limit ) {
 			groups[ 0 ].items.push( {
-				value: MORE_SITES,
+				value: SHOW_MORE,
 				label: __( 'Show more' ),
 				icon: ChevronDownIcon,
 			} );
 		}
 		return groups;
-	}, [ matches, remoteSites, remoteLimit ] );
+	}, [ matches, scoped, limit ] );
 	const active = getActiveCommand( groups, highlight );
 
 	const run = ( id: string ) => {
-		if ( id === MORE_SITES ) {
-			setHighlight( matches[ remoteLimit ]?.id );
-			setRemoteLimit( remoteLimit + REMOTE_SITE_PAGE_SIZE );
+		if ( id === SHOW_MORE ) {
+			setHighlight( matches[ limit ]?.id );
+			setLimit( limit + PAGE_SIZE );
 			return;
 		}
 		// Restore the dialog’s accessibility attributes before a command hides another pane.
@@ -127,6 +123,7 @@ export function PaletteDialog( {
 				if ( ! isOpen ) {
 					setQuery( '' );
 					setDebounced( '' );
+					setHighlight( undefined );
 				}
 			} }
 		>
@@ -147,12 +144,14 @@ export function PaletteDialog( {
 						value={ query }
 						onChange={ ( event ) => {
 							setQuery( event.target.value );
-							setRemoteLimit( REMOTE_SITE_PAGE_SIZE );
+							setLimit( PAGE_SIZE );
 							setHighlight( undefined );
 						} }
-						onKeyDown={ ( event ) =>
-							handleCommandKey( event, groups, active?.value, setHighlight, run )
-						}
+						onKeyDown={ ( event ) => {
+							if ( ! isImeComposing( event ) ) {
+								handleCommandKey( event, groups, active?.value, setHighlight, run );
+							}
+						} }
 					/>
 					<InputGroupAddon>
 						<SearchIcon className={ styles.icon } />
@@ -161,7 +160,7 @@ export function PaletteDialog( {
 				<CommandList
 					className={ styles.list }
 					id={ listId }
-					label={ remoteSites ? __( 'Remote sites' ) : __( 'Commands' ) }
+					label={ scope?.listLabel ?? __( 'Commands' ) }
 					layout="palette"
 					groups={ groups }
 					highlighted={ active?.value }
@@ -175,9 +174,9 @@ export function PaletteDialog( {
 						) : (
 							<div className={ styles.empty }>
 								<p role="status" className={ styles.emptyLabel }>
-									{ remoteSites ? __( 'No matching sites' ) : __( 'Nothing found.' ) }
+									{ scope?.emptyLabel ?? __( 'Nothing found.' ) }
 								</p>
-								{ ! remoteSites && (
+								{ ! scoped && (
 									<>
 										<hr className={ styles.divider } aria-hidden="true" />
 										<p className={ styles.haiku }>

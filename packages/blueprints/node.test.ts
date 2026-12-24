@@ -1,12 +1,18 @@
+import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { openBlueprint } from './node';
+import { openBlueprint, readBlueprintPreview } from './node';
 
 // formwork/blueprint.json ({ "landingPage": "/formwork" }) and formwork/content.xml.
 const BUNDLE = Buffer.from(
 	'UEsDBAoAAAAAAFpFbF0AAAAAAAAAAAAAAAAJAAAAZm9ybXdvcmsvUEsDBAoAAAAAAFpFbF3OS9pxGwAAABsAAAAXAAAAZm9ybXdvcmsvYmx1ZXByaW50Lmpzb257ImxhbmRpbmdQYWdlIjoiL2Zvcm13b3JrIn1QSwMECgAAAAAAWkVsXWcpKL0GAAAABgAAABQAAABmb3Jtd29yay9jb250ZW50LnhtbDxyc3MvPlBLAQIeAwoAAAAAAFpFbF0AAAAAAAAAAAAAAAAJAAAAAAAAAAAAEADtQQAAAABmb3Jtd29yay9QSwECHgMKAAAAAABaRWxdzkvacRsAAAAbAAAAFwAAAAAAAAABAAAApIEnAAAAZm9ybXdvcmsvYmx1ZXByaW50Lmpzb25QSwECHgMKAAAAAABaRWxdZykovQYAAAAGAAAAFAAAAAAAAAABAAAApIF3AAAAZm9ybXdvcmsvY29udGVudC54bWxQSwUGAAAAAAMAAwC+AAAArwAAAAAA',
+	'base64'
+);
+// A deflated blueprint.json of 5,022 bytes in a 175-byte zip.
+const DEFLATED_BUNDLE = Buffer.from(
+	'UEsDBBQAAAAIADpdlV0MHD+XMQAAAJ4TAAAOAAAAYmx1ZXByaW50Lmpzb27twEEJwCAUANAq4xfYfSlWwTH5CGIBsbspvL03o5fxt5FvyRpP3F/LuAAAAACA49YGUEsBAhQAFAAAAAgAOl2VXQwcP5cxAAAAnhMAAA4AAAAAAAAAAAAAAAAAAAAAAGJsdWVwcmludC5qc29uUEsFBgAAAAABAAEAPAAAAF0AAAAAAA==',
 	'base64'
 );
 const library = {
@@ -69,6 +75,29 @@ describe( 'openBlueprint', () => {
 		await expectBundle( zipPath );
 	} );
 
+	it( 'previews a nested Blueprint without unpacking its bundled files', async () => {
+		const zipPath = path.join( directory, 'formwork.zip' );
+		await fs.writeFile( zipPath, BUNDLE );
+		await using opened = await openBlueprint( zipPath, { blueprintOnly: true } );
+		expect( opened.blueprint ).toEqual( { landingPage: '/formwork' } );
+		expect( await fs.readdir( path.dirname( opened.path ) ) ).toEqual( [ 'blueprint.json' ] );
+	} );
+
+	it( 'follows the volume’s case sensitivity for both preview and creation', async () => {
+		const zipPath = path.join( directory, 'formwork.zip' );
+		const mixedCase = BUNDLE.toString( 'latin1' ).replace( /blueprint\.json/g, 'Blueprint.json' );
+		await fs.writeFile( zipPath, mixedCase, 'latin1' );
+
+		const preview = await readBlueprintPreview( zipPath );
+		if ( existsSync( path.join( directory, 'FORMWORK.ZIP' ) ) ) {
+			await using opened = await openBlueprint( zipPath );
+			expect( preview ).toEqual( opened.blueprint );
+		} else {
+			expect( preview ).toBeNull();
+			await expect( openBlueprint( zipPath ) ).rejects.toThrow( 'No blueprint.json' );
+		}
+	} );
+
 	it( 'opens a Blueprint or a bundle from a URL', async () => {
 		serve( '{"landingPage":"/shop"}' );
 		{
@@ -128,6 +157,29 @@ describe( 'openBlueprint', () => {
 		);
 		await using opened = await openBlueprint( 'formwork' );
 		expect( opened.blueprint ).toEqual( { landingPage: '/library-copy' } );
+	} );
+
+	it( 'stops a download or an unpacked bundle past maxBytes, and when aborted', async () => {
+		serve( '{"landingPage":"/shop"}'.padEnd( 2000 ) );
+		await expect(
+			openBlueprint( 'https://example.com/blueprint.json', { maxBytes: 1000 } )
+		).rejects.toThrow( 'larger than' );
+		serve( DEFLATED_BUNDLE );
+		{
+			await using opened = await openBlueprint( 'https://example.com/big.zip' );
+			expect( opened.blueprint ).toEqual( { landingPage: '/big' } );
+		}
+		serve( DEFLATED_BUNDLE );
+		await expect(
+			openBlueprint( 'https://example.com/big.zip', { maxBytes: 1000, blueprintOnly: true } )
+		).rejects.toThrow( 'This ZIP could not be read' );
+		vi.spyOn( globalThis, 'fetch' ).mockImplementation( async ( _url, init ) => {
+			init?.signal?.throwIfAborted();
+			return new Response( '{}' );
+		} );
+		await expect(
+			openBlueprint( 'https://example.com/blueprint.json', { signal: AbortSignal.abort() } )
+		).rejects.toThrow( 'aborted' );
 	} );
 
 	it( 'reports a missing file, an unknown slug and an invalid Blueprint', async () => {

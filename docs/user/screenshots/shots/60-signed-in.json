@@ -470,55 +470,6 @@
 			}
 		},
 		{
-			"name": "settings-provider-xai",
-			"description": "xAI API key dialog, from Connect on the xAI API row",
-			"meta": {
-				"pages": [ "providers.md" ]
-			},
-			"steps": [
-				{
-					"scrollTo": {
-						"css": "[data-setting-id=\"xai-provider\"]"
-					}
-				},
-				{
-					"click": {
-						"within": {
-							"css": "[data-setting-id=\"xai-provider\"]"
-						},
-						"role": "button",
-						"name": "Connect"
-					}
-				},
-				{
-					"waitFor": {
-						"role": "textbox",
-						"name": "xAI API key"
-					}
-				}
-			],
-			"capture": {
-				"target": {
-					"role": "dialog",
-					"name": "xAI API key",
-					"exact": true
-				},
-				"pad": 32
-			},
-			"after": [
-				{
-					"press": "Escape"
-				},
-				{
-					"waitFor": {
-						"role": "dialog",
-						"name": "xAI API key"
-					},
-					"hidden": true
-				}
-			]
-		},
-		{
 			"name": "settings-provider-local-llm",
 			"description": "Connect to Local LLM dialog",
 			"meta": {
@@ -563,16 +514,10 @@
 		},
 		{
 			"name": "add-site-connect-signed-in",
-			"description": "Add site → Connect, signed in, with a searchable list of WordPress.com and Pressable sites",
+			"description": "Add site → Existing site, signed in, with site search and Use SSH",
 			"meta": { "pages": [ "sync.md" ] },
 			"steps": [
-				{
-					"click": {
-						"role": "button",
-						"name": "Add site",
-						"first": true
-					}
-				},
+				{ "helper": "openAddSite" },
 				{
 					"click": {
 						"within": {
@@ -580,7 +525,7 @@
 							"name": "Ways to add a site"
 						},
 						"role": "tab",
-						"name": "Connect"
+						"name": "Existing site"
 					}
 				},
 				{
@@ -593,7 +538,7 @@
 			"capture": {
 				"target": {
 					"role": "dialog",
-					"name": "Add site"
+					"name": "Add a WordPress"
 				}
 			},
 			"after": [

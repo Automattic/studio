@@ -65,6 +65,47 @@ function atomicSite() {
 
 describe( 'transformSitesResponse', () => {
 	it.each( [
+		[ { site_agent: false }, undefined ],
+		[ {}, undefined ],
+		[ { site_agent: true }, [ { id: 'site-agent', name: 'Site agent' } ] ],
+		[
+			{
+				site_agent: true,
+				site_agent_name: 'Franklin Jr.',
+				site_agent_icon: 'https://example.com/avatar.png',
+			},
+			[ { id: 'site-agent', name: 'Franklin Jr.', icon: 'https://example.com/avatar.png' } ],
+		],
+		[
+			{
+				site_agent: true,
+				site_agent_models: [
+					{ id: 'strong', name: 'Claude Opus 5.5' },
+					{ id: 'fast', name: 'Claude Haiku 5.5' },
+				],
+				site_agent_default_model: 'strong',
+			},
+			[
+				{
+					id: 'site-agent',
+					name: 'Site agent',
+					models: [
+						{ id: 'strong', name: 'Claude Opus 5.5' },
+						{ id: 'fast', name: 'Claude Haiku 5.5' },
+					],
+					defaultModel: 'strong',
+				},
+			],
+		],
+	] )(
+		'lists the site agent, by its name when it has one, with the models it offers (%o)',
+		( fields, agents ) => {
+			const [ site ] = transformSitesResponse( [ { ...atomicSite(), ...fields } ] );
+			expect( site.agents ).toEqual( agents );
+		}
+	);
+
+	it.each( [
 		{ plan: { ...simpleBusinessSite().plan, is_free: false }, paid: true },
 		{ plan: { ...simpleBusinessSite().plan, is_free: false, expired: true }, paid: false },
 		{ plan: freeSite().plan, paid: false },

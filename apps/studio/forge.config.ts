@@ -11,7 +11,7 @@ import { globSync } from 'glob';
 import { PROTOCOL_PREFIX } from '../../packages/common/constants';
 import { RecommendedPHPVersion } from '../../packages/common/types/php-versions';
 import { dmgLayout } from '../../scripts/dmg-layout';
-import { buildSpotlightNative } from './native/build';
+import { buildNetworkPathNative, buildSpotlightNative } from './native/build';
 import { squirrelWindowsSign, windowsSign } from './windowsSign';
 import type { ForgeConfig } from '@electron-forge/shared-types';
 
@@ -37,6 +37,7 @@ const config: ForgeConfig = {
 			async ( { buildPath, platform, arch } ) => {
 				if ( platform === 'darwin' ) {
 					buildSpotlightNative( arch, path.join( buildPath, 'native', 'spotlight.node' ) );
+					buildNetworkPathNative( arch, path.join( buildPath, 'native', 'network-path.node' ) );
 				}
 			},
 		],
@@ -104,6 +105,8 @@ const config: ForgeConfig = {
 			/^\/.*\.log$/,
 			// Source maps are uploaded to Sentry at build time and not needed at runtime.
 			/\.map$/,
+			// zod publishes its TypeScript sources and tests; the app loads the compiled files.
+			/^\/node_modules\/zod\/src$/,
 			// Resources copied separately via extraResource
 			/^\/assets/,
 			/^\/bin/,

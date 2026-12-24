@@ -1,5 +1,4 @@
 import { SNAPSHOT_EVENTS } from '@studio/common/lib/cli-events';
-import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { getProvider } from '@studio/providers';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
@@ -13,6 +12,7 @@ import {
 import { requestHeaderPanel } from '@/data/use-open-header-panel';
 import { AppToasts } from '@/features/notifications';
 import { createFakeConnector, makeSite, TEST_USER, aiSettings } from '@/test/fake-connector';
+import { SITE_READY_TIMEOUT_MS } from '@/features/sync';
 import { renderWithProviders } from '@/test/render';
 import pressableLogo from './pressable-logo.svg?raw';
 import { PublishButton } from './publish-button';
@@ -718,6 +718,20 @@ it( 'opens View versions for a saved Spacefast connection without a team slug', 
 	expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
 		'https://my.spacefast.com/team/spc_1/versions'
 	);
+} );
+
+it( 'lists a connection to a deleted site that has no address', async () => {
+	const deleted = { ...live, id: 7, name: '', url: '', lastPushTimestamp: null };
+	setup( {
+		getRemoteSites: async ( provider ) => ( provider === 'wpcom' ? [ live, deleted ] : [] ),
+		listAccountSites: async ( provider ) => ( provider === 'wpcom' ? [ live ] : [] ),
+	} );
+	const panel = await openShare();
+	expect( within( panel ).getByRole( 'button', { name: live.name } ) ).toBeVisible();
+	fireEvent.click( within( panel ).getByRole( 'button', { name: 'WordPress site' } ) );
+	expect(
+		await screen.findByText( 'This website has been deleted. Choose another website.' )
+	).toBeVisible();
 } );
 
 it( 'opens the chooser for Share requests and honors explicit Publish destinations', async () => {
@@ -1745,8 +1759,7 @@ it( 'offers WordPress.com directly when Spacefast is the only connected destinat
 it( 'connects Spacefast from the destination picker and returns to publishing', async () => {
 	const signIn = {
 		url: 'https://auth.example.test/spacefast',
-		code: 'ABCD-EFGH',
-		handoff: { deviceCode: 'device-1' },
+		handoff: { attemptId: 'attempt-1' },
 	};
 	const { connector, user } = setup( {
 		getAuthUser: async () => null,
@@ -1778,12 +1791,10 @@ it( 'connects Spacefast from the destination picker and returns to publishing', 
 		await within( panel ).findByRole( 'button', { name: 'Connect to Spacefast' } )
 	);
 	let dialog = await screen.findByRole( 'dialog', { name: 'Connect to Spacefast' } );
-	expect( await within( dialog ).findByText( signIn.code ) ).toBeVisible();
 	expect(
-		within( dialog ).getByText(
-			'Make sure the codes match in your browser, then approve the connection.'
-		)
+		await within( dialog ).findByText( 'Approve the connection in your browser.' )
 	).toBeVisible();
+	expect( within( dialog ).queryByRole( 'button', { name: 'Copy code' } ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'dialog', { name: 'Publish' } ) ).not.toBeInTheDocument();
 	await waitFor( () =>
 		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith( signIn.url )
@@ -1796,7 +1807,7 @@ it( 'connects Spacefast from the destination picker and returns to publishing', 
 	expect( destination ).toHaveAccessibleDescription( 'Spacefast' );
 	await user.click( screen.getByRole( 'button', { name: 'Connect to Spacefast' } ) );
 	dialog = await screen.findByRole( 'dialog', { name: 'Connect to Spacefast' } );
-	expect( await within( dialog ).findByText( signIn.code ) ).toBeVisible();
+	expect( await within( dialog ).findByText( 'Waiting for approval…' ) ).toBeVisible();
 	await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 2 ) );
 	await user.click( within( dialog ).getByRole( 'button', { name: 'Continue on Spacefast' } ) );
 	expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 3 );
@@ -1824,8 +1835,7 @@ it( 'returns to existing sites after connecting Spacefast', async () => {
 	} );
 	connector.startProviderConnect.mockResolvedValue( {
 		url: 'https://auth.example.test/spacefast',
-		code: 'ABCD-EFGH',
-		handoff: { deviceCode: 'device-1' },
+		handoff: { attemptId: 'attempt-1' },
 	} );
 	let approve!: () => void;
 	connector.connectProvider.mockReturnValue(
@@ -1841,7 +1851,7 @@ it( 'returns to existing sites after connecting Spacefast', async () => {
 	await openExistingSitePicker( user );
 	await user.click( screen.getByRole( 'button', { name: 'Connect to Spacefast' } ) );
 	const signIn = await screen.findByRole( 'dialog', { name: 'Connect to Spacefast' } );
-	expect( await within( signIn ).findByText( 'ABCD-EFGH' ) ).toBeVisible();
+	expect( await within( signIn ).findByText( 'Waiting for approval…' ) ).toBeVisible();
 	await act( async () => approve() );
 	const step = await screen.findByRole( 'dialog', { name: 'Choose an existing site' } );
 	expect(
@@ -1932,11 +1942,7 @@ it( 'does not open Spacefast if its connection dialog is closed before the link 
 		getRemoteSites: async () => [],
 		getSnapshots: async () => [],
 	} );
-	let finishStart!: ( value: {
-		url: string;
-		code: string;
-		handoff: Record< string, string >;
-	} ) => void;
+	let finishStart!: ( value: { url: string; handoff: Record< string, string > } ) => void;
 	connector.startProviderConnect.mockReturnValue(
 		new Promise( ( resolve ) => ( finishStart = resolve ) )
 	);
@@ -1948,7 +1954,7 @@ it( 'does not open Spacefast if its connection dialog is closed before the link 
 	const dialog = await screen.findByRole( 'dialog', { name: 'Connect to Spacefast' } );
 	await user.click( within( dialog ).getByRole( 'button', { name: 'Close' } ) );
 	await act( async () =>
-		finishStart( { url: 'https://auth.example.test/spacefast', code: 'ABCD', handoff: {} } )
+		finishStart( { url: 'https://auth.example.test/spacefast', handoff: {} } )
 	);
 	await waitFor( () => expect( connector.connectProvider ).toHaveBeenCalledOnce() );
 	expect( connector.openExternalUrl ).not.toHaveBeenCalled();
@@ -2534,11 +2540,6 @@ it.each( [ false, true ] )(
 			site.id,
 			destination
 		);
-		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.SYNC_CONNECT,
-			{ success: true, num_of_sites: 1, sync_type: 'wpcom', blog_id: 42 },
-			site.id
-		);
 		expect( connector.pushSite ).not.toHaveBeenCalled();
 		expect( connector.pullSite ).not.toHaveBeenCalled();
 	}
@@ -2671,7 +2672,7 @@ it( 'chooses a live site before creating a preview when several sites qualify', 
 	);
 } );
 
-it( 'chooses files in a modal, preserves Database, and discards unfinished edits', async () => {
+it( 'chooses files in a modal, shows Database, and discards unfinished edits', async () => {
 	let readDelay = 0;
 	const { connector, user } = setup( {
 		getSitePublishStatus: async () => ( { localChanged: true } ),
@@ -2715,9 +2716,7 @@ it( 'chooses files in a modal, preserves Database, and discards unfinished edits
 		expect(
 			screen.queryByRole( 'alertdialog', { name: /^Publish to .+\?$/ } )
 		).not.toBeInTheDocument();
-		expect(
-			within( view ).queryByRole( 'checkbox', { name: 'Content and settings' } )
-		).not.toBeInTheDocument();
+		expect( within( view ).getByRole( 'checkbox', { name: 'Database' } ) ).not.toBeChecked();
 		await user.click( within( view ).getByRole( 'button', { name: 'Expand themes' } ) );
 		return view;
 	};
@@ -2798,23 +2797,66 @@ it( 'retries a delayed checkout connection without reopening the browser', async
 	await user.click( await screen.findByRole( 'option', { name: 'Everyone' } ) );
 	await user.click( screen.getByRole( 'button', { name: 'Continue on WordPress.com' } ) );
 	await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 1 ) );
-	act( () =>
-		connector.emit( 'onSyncConnectSite', {
-			studioSiteId: site.id,
-			remoteSiteId: live.id,
-			autoOpenPush: true,
-		} )
-	);
-	const retry = await screen.findByRole( 'button', { name: 'Try again' } );
-	connector.listAccountSites.mockResolvedValue( [ destination ] );
-	await user.click( retry );
-	await waitFor( () => expect( connector.connectRemoteSite ).toHaveBeenCalledOnce() );
-	await user.keyboard( '{Escape}{Escape}' );
-	await openShare();
-	await user.click( screen.getByRole( 'button', { name: live.name } ) );
-	expect( await screen.findByRole( 'button', { name: 'Update' } ) ).toBeVisible();
+	vi.useFakeTimers( { shouldAdvanceTime: true } );
+	try {
+		act( () =>
+			connector.emit( 'onSyncConnectSite', {
+				studioSiteId: site.id,
+				remoteSiteId: live.id,
+				autoOpenPush: true,
+			} )
+		);
+		await act( () => vi.advanceTimersByTimeAsync( SITE_READY_TIMEOUT_MS ) );
+		const retry = await screen.findByRole( 'button', { name: 'Try again' } );
+		connector.listAccountSites.mockResolvedValue( [ destination ] );
+		await user.click( retry );
+		await waitFor( () => expect( connector.connectRemoteSite ).toHaveBeenCalledOnce() );
+		await waitFor( () =>
+			expect( connector.pushSite ).toHaveBeenCalledExactlyOnceWith( 'wpcom', site.id, live.id, {
+				optionsToSync: [ 'all' ],
+			} )
+		);
+	} finally {
+		vi.useRealTimers();
+	}
 	expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 1 );
-	expect( connector.pushSite ).not.toHaveBeenCalled();
+} );
+
+it( 'waits for WordPress.com to finish setting up the new site before connecting it', async () => {
+	const destination = {
+		...live,
+		lastPushTimestamp: null,
+		launchAfterPush: true,
+		launchStatus: 'unlaunched' as const,
+	};
+	const { connector } = setup( {
+		listAccountSites: async () => [],
+		connectRemoteSite: async () => {},
+	} );
+	await openFirstDestination();
+	vi.useFakeTimers( { shouldAdvanceTime: true } );
+	try {
+		act( () =>
+			connector.emit( 'onSyncConnectSite', {
+				studioSiteId: site.id,
+				remoteSiteId: live.id,
+				autoOpenPush: true,
+			} )
+		);
+		await act( () => vi.advanceTimersByTimeAsync( 5_000 ) );
+		connector.listAccountSites.mockResolvedValue( [
+			{ ...destination, syncSupport: 'needs-transfer' },
+		] );
+		await act( () => vi.advanceTimersByTimeAsync( 5_000 ) );
+		expect( connector.connectRemoteSite ).not.toHaveBeenCalled();
+		connector.listAccountSites.mockResolvedValue( [ destination ] );
+		await act( () => vi.advanceTimersByTimeAsync( 5_000 ) );
+		await waitFor( () => expect( connector.pushSite ).toHaveBeenCalledOnce() );
+	} finally {
+		vi.useRealTimers();
+	}
+	expect( connector.connectRemoteSite ).toHaveBeenCalledOnce();
+	expect( screen.queryByRole( 'button', { name: 'Try again' } ) ).not.toBeInTheDocument();
 } );
 
 it( 'uses the shared visibility picker with Spacefast options and saves restricted access', async () => {
@@ -3026,6 +3068,36 @@ it( 'keeps preview controls consistent while updating a preview', async () => {
 	} );
 } );
 
+it( 'requests only public site previews and keeps the destination usable if a preview fails', async () => {
+	const sites = [
+		{ ...live, visibility: 'public' as const },
+		{
+			...live,
+			id: 43,
+			name: 'Private',
+			url: 'https://private.example',
+			visibility: 'private' as const,
+		},
+	];
+	const { user } = setup( {
+		getRemoteSites: async () => [],
+		getSnapshots: async () => [],
+		listAccountSites: async ( provider ) => ( provider === 'wpcom' ? sites : [] ),
+	} );
+	await openFirstDestination();
+	const picker = within( await openExistingSitePicker( user ) );
+	const row = await picker.findByRole( 'button', { name: /^Live lente\.blog/ } );
+	const preview = row.querySelector( 'img' )!;
+	expect( preview.src ).toContain( encodeURIComponent( live.url ) );
+	expect(
+		picker.getByRole( 'button', { name: /^Private private\.example/ } ).querySelector( 'img' )
+	).toBeNull();
+	fireEvent.error( preview );
+	expect( row.querySelector( 'img' ) ).toBeNull();
+	expect( row ).toContainHTML( getProvider( 'wpcom' ).logo! );
+	expect( row ).toBeEnabled();
+} );
+
 it( 'searches existing sites and explains unavailable destinations in the shared picker', async () => {
 	const unavailable = {
 		...live,
@@ -3054,6 +3126,179 @@ it( 'searches existing sites and explains unavailable destinations in the shared
 	expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith( unavailable.url );
 	expect( dialog ).toBeVisible();
 	expect( connector.connectRemoteSite ).not.toHaveBeenCalled();
+} );
+
+it( 'offers View plans when publishing requires a plan upgrade', async () => {
+	const unavailable = {
+		...live,
+		id: 99,
+		name: 'Unavailable blog',
+		syncSupport: 'needs-upgrade' as const,
+	};
+	const { user, connector } = setup( {
+		getRemoteSites: async () => [],
+		getSnapshots: async () => [],
+		listAccountSites: async ( provider ) => ( provider === 'wpcom' ? [ unavailable ] : [] ),
+	} );
+	await openFirstDestination();
+	const picker = within( await openExistingSitePicker( user ) );
+	expect( await picker.findByText( 'Publishing requires a supported plan.' ) ).toBeVisible();
+	expect( picker.getByRole( 'button', { name: /^Unavailable blog / } ) ).toBeDisabled();
+	await user.click( picker.getByRole( 'button', { name: 'View plans' } ) );
+	expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
+		'https://wordpress.com/plans/99'
+	);
+	expect( connector.connectRemoteSite ).not.toHaveBeenCalled();
+} );
+
+it.each( [
+	{
+		syncSupport: 'needs-transfer' as const,
+		status: 'pending' as const,
+		progress: 'Activating hosting features…',
+	},
+	{
+		syncSupport: 'missing-permissions' as const,
+		status: 'completed' as const,
+		progress: 'Finishing setup on WordPress.com…',
+	},
+] )(
+	'resumes an activation started earlier on a $syncSupport site',
+	async ( { syncSupport, status, progress } ) => {
+		const site = {
+			...live,
+			id: 99,
+			name: 'Simple blog',
+			syncSupport,
+			hostingFeatures: syncSupport === 'missing-permissions',
+		};
+		const { user, connector } = setup( {
+			getRemoteSites: async () => [],
+			getSnapshots: async () => [],
+			listAccountSites: async ( provider ) => ( provider === 'wpcom' ? [ site ] : [] ),
+			activateRemoteSite: async ( _provider, _id, step ) =>
+				step === 'status'
+					? { step, status, startedAt: new Date( Date.now() - 60_000 ).toISOString() }
+					: ( { step } as never ),
+		} );
+		await openFirstDestination();
+		const picker = within( await openExistingSitePicker( user ) );
+		expect( await picker.findByText( progress ) ).toBeVisible();
+		expect(
+			picker.queryByRole( 'button', { name: 'Activate hosting features' } )
+		).not.toBeInTheDocument();
+		expect( connector.activateRemoteSite ).not.toHaveBeenCalledWith( 'wpcom', 99, 'initiate' );
+	}
+);
+
+it.each( [
+	{ errors: [], eligible: true, outcome: 'enables hosting', message: null },
+	{
+		errors: [ '<b>Verify your email first.</b>' ],
+		eligible: true,
+		outcome: 'shows upstream errors',
+		message: 'Verify your email first.',
+	},
+	{
+		errors: [],
+		eligible: false,
+		outcome: 'explains ineligibility without upstream errors',
+		message: 'This site is not eligible for hosting features.',
+	},
+] )( '$outcome from the existing-site picker', async ( { errors, eligible, message } ) => {
+	const pending = {
+		...live,
+		id: 99,
+		name: 'Simple blog',
+		url: 'https://simple.wordpress.com',
+		syncSupport: 'needs-transfer' as const,
+	};
+	const ready = {
+		...pending,
+		url: 'https://simple.wpcomstaging.com',
+		syncSupport: 'syncable' as const,
+	};
+	let initiated = false;
+	let statusReads = 0;
+	let accountReadsAfterTransfer = 0;
+	const { user, connector } = setup( {
+		getRemoteSites: async () => [],
+		getSnapshots: async () => [],
+		listAccountSites: async ( provider ) => {
+			if ( provider !== 'wpcom' ) return [];
+			if ( statusReads < 2 ) return [ pending ];
+			return [
+				++accountReadsAfterTransfer === 1
+					? { ...ready, syncSupport: 'missing-permissions' }
+					: ready,
+			];
+		},
+		activateRemoteSite: async ( _provider, _id, step ) => {
+			if ( step === 'eligibility' )
+				return {
+					step,
+					eligible,
+					errors,
+					warnings: [
+						{
+							description: '<strong>The default site address will change.</strong>',
+							addressChange: { from: 'simple.wordpress.com', to: 'simple.wpcomstaging.com' },
+						},
+						{ name: 'Plugin', description: '<em>Will be removed.</em>' },
+					],
+				};
+			if ( step === 'initiate' ) {
+				initiated = true;
+				return { step };
+			}
+			if ( ! initiated ) return { step, status: 'none' };
+			return { step, status: ++statusReads === 1 ? 'pending' : 'completed' };
+		},
+	} );
+	await openFirstDestination();
+	const picker = within( await openExistingSitePicker( user ) );
+	expect( await picker.findByRole( 'button', { name: /^Simple blog / } ) ).toBeDisabled();
+	await user.click( picker.getByRole( 'button', { name: 'Activate hosting features' } ) );
+	expect( connector.activateRemoteSite ).toHaveBeenCalledWith( 'wpcom', 99, 'eligibility' );
+	if ( message ) {
+		expect( await picker.findByRole( 'alert' ) ).toHaveTextContent( message );
+		expect(
+			screen.queryByRole( 'alertdialog', { name: 'Activate hosting features for Simple blog?' } )
+		).not.toBeInTheDocument();
+		await user.click( picker.getByRole( 'button', { name: 'Activate on WordPress.com' } ) );
+		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
+			'https://wordpress.com/hosting-features/99'
+		);
+		expect( connector.activateRemoteSite ).not.toHaveBeenCalledWith( 'wpcom', 99, 'initiate' );
+		return;
+	}
+	const dialog = within(
+		await screen.findByRole( 'alertdialog', { name: 'Activate hosting features for Simple blog?' } )
+	);
+	expect( dialog.getByText( 'New site address: simple.wpcomstaging.com' ) ).toBeVisible();
+	expect( dialog.getByText( 'Will be removed.' ) ).not.toContainHTML( '<em>' );
+	vi.useFakeTimers();
+	try {
+		await act( async () =>
+			fireEvent.click( dialog.getByRole( 'button', { name: 'Activate hosting features' } ) )
+		);
+		expect( connector.activateRemoteSite ).toHaveBeenCalledWith( 'wpcom', 99, 'initiate' );
+		expect( picker.getByText( 'Activating hosting features…' ) ).toBeVisible();
+		await act( () => vi.advanceTimersByTimeAsync( 5_000 ) );
+		expect( picker.getByText( 'Finishing setup on WordPress.com…' ) ).toBeVisible();
+		expect( picker.queryByText( 'Publishing needs hosting features.' ) ).not.toBeInTheDocument();
+		expect( picker.getByRole( 'button', { name: /^Simple blog / } ) ).toBeDisabled();
+		await act( () => vi.advanceTimersByTimeAsync( 5_001 ) );
+	} finally {
+		vi.useRealTimers();
+	}
+	const row = await picker.findByRole( 'button', {
+		name: /^Simple blog simple\.wpcomstaging\.com/,
+	} );
+	expect( row ).toBeEnabled();
+	await user.click( row );
+	expect( connector.connectRemoteSite ).toHaveBeenCalledExactlyOnceWith( 'wpcom', site.id, ready );
+	expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 } );
 
 it( 'finds and connects a Space from a WordPress.com preview', async () => {

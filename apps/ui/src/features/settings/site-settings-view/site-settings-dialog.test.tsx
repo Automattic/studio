@@ -1,30 +1,36 @@
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
-import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PortConflictError } from '@/data/core/port-conflict';
 import { createFakeConnector, makeSite } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 import type { SiteDetails } from '@/data/core';
 
-const site = makeSite( { id: 'one', name: 'Example', path: '/sites/example', running: true } );
+const site = makeSite( {
+	id: 'one',
+	name: 'Example',
+	path: '/sites/example',
+	running: true,
+	port: 8881,
+} );
 
 function setup( {
 	logExists = false,
 	sites = [ site ],
 	signedIn = true,
 	section = 'site',
-	colorScheme = 'light',
 	wpVersion = '6.9',
+	path,
 }: {
 	logExists?: boolean;
 	sites?: SiteDetails[];
 	signedIn?: boolean;
-	section?: string;
-	colorScheme?: 'light' | 'dark';
+	section?: string | null;
 	wpVersion?: string;
+	path?: string;
 } = {} ) {
 	const connector = createFakeConnector(
-		{ sites, ...( signedIn ? {} : { user: null } ), preferences: { colorScheme } },
+		{ sites, ...( signedIn ? {} : { user: null } ), preferences: { colorScheme: 'light' } },
 		{
 			getWpVersion: async () => wpVersion,
 			siteDebugLogExists: async () => logExists,
@@ -50,9 +56,9 @@ function setup( {
 					  ],
 		}
 	);
-	connector.updateSite.mockImplementation( async ( updated ) => {
+	connector.updateSite.mockImplementation( async ( updated, _wpVersion, port ) => {
 		connector.state.sites = connector.state.sites.map( ( entry ) =>
-			entry.id === updated.id ? updated : entry
+			entry.id === updated.id ? { ...updated, port: port ?? updated.port } : entry
 		);
 		connector.emit( 'onSiteEvent', {
 			event: SITE_EVENTS.UPDATED,
@@ -60,7 +66,10 @@ function setup( {
 			running: !! updated.running,
 		} );
 	} );
-	const view = renderApp( { connector, path: `/sites/one?settings=${ section }` } );
+	const view = renderApp( {
+		connector,
+		path: path ?? ( section ? `/sites/one?settings=${ section }` : '/sites/one' ),
+	} );
 	const settingsParam = () => new URLSearchParams( view.history.location.search ).get( 'settings' );
 	return { ...view, settingsParam };
 }
@@ -77,28 +86,95 @@ async function choose( combobox: string, option: string | RegExp ) {
 afterEach( () => vi.unstubAllGlobals() );
 
 describe( 'site settings', () => {
-	it.each( [ 'light', 'dark' ] as const )(
-		'shows the account prompt only in App settings (%s)',
-		async ( colorScheme ) => {
-			vi.stubGlobal( 'IntersectionObserver', undefined );
-			const { connector } = setup( { signedIn: false, colorScheme } );
-			await siteName();
-			expect(
-				screen.queryByRole( 'button', { name: 'Log in or create account' } )
-			).not.toBeInTheDocument();
-			fireEvent.click( screen.getByRole( 'tab', { name: 'App' } ) );
-			await screen.findByRole( 'button', { name: 'Log in or create account' } );
-			await waitFor( () =>
-				expect(
-					connector.trackEvent.mock.calls.filter(
-						( [ name, props ] ) =>
-							name === TRACKS_EVENTS.ACCOUNT_PROMPT_VIEWED &&
-							props?.placement === 'settings_account'
-					)
-				).toHaveLength( 1 )
-			);
-		}
-	);
+	it( 'shows the new address and validates the local port before saving', async () => {
+		const { connector } = setup();
+		const port = await screen.findByRole( 'textbox', { name: 'Port' } );
+		expect( port ).toHaveValue( String( site.port ) );
+		fireEvent.change( port, { target: { value: '443' } } );
+		expect( screen.getByRole( 'button', { name: 'Save' } ) ).toBeDisabled();
+		expect( port ).toHaveAccessibleDescription( 'Enter a whole number from 1024 to 65535.' );
+
+		fireEvent.change( port, { target: { value: '6000' } } );
+		expect( screen.getByRole( 'button', { name: 'Save' } ) ).toBeDisabled();
+		expect( port ).toHaveAccessibleDescription(
+			'Browsers block this port. Choose a different port.'
+		);
+
+		connector.updateSite.mockRejectedValueOnce( new Error( 'Port 9009 is unavailable.' ) );
+		fireEvent.change( port, { target: { value: '9009' } } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+		await waitFor( () =>
+			expect( port ).toHaveAccessibleDescription( 'Port 9009 is unavailable.' )
+		);
+
+		fireEvent.change( port, { target: { value: '9010' } } );
+		expect( port ).toHaveAccessibleDescription(
+			'Opens at http://localhost:9010. Saving restarts the site.'
+		);
+		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+		await waitFor( () =>
+			expect( connector.updateSite ).toHaveBeenCalledWith(
+				expect.objectContaining( { id: 'one' } ),
+				undefined,
+				9010
+			)
+		);
+		expect( connector.startSite ).not.toHaveBeenCalled();
+	} );
+
+	it( 'opens the affected site’s port setting and retries startup after saving', async () => {
+		const { connector, settingsParam } = setup( {
+			sites: [ { ...site, running: false } ],
+			section: null,
+		} );
+		connector.startSite.mockRejectedValueOnce(
+			new PortConflictError( 'Port is in use', {
+				port: site.port,
+				holder: { pid: 4321, name: 'Another WordPress Studio site', isStudioSite: true },
+				canChangeSitePort: true,
+				suggestedPort: 9010,
+			} )
+		);
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Start Example' } ) );
+		expect( await screen.findByText( 'Another site is using port 8881' ) ).toBeVisible();
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Change port…' } ) );
+		const port = await screen.findByRole( 'textbox', { name: 'Port' } );
+		await waitFor( () => expect( port ).toHaveFocus() );
+		expect( port ).toHaveValue( '9010' );
+		expect( port ).toHaveAccessibleDescription(
+			'Opens at http://localhost:9010. Saving tries to start the site again.'
+		);
+		expect( connector.updateSite ).not.toHaveBeenCalled();
+
+		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
+		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledTimes( 2 ) );
+		expect( connector.state.sites[ 0 ].port ).toBe( 9010 );
+		expect( connector.closePortHolder ).not.toHaveBeenCalled();
+		await waitFor( () => expect( settingsParam() ).toBeNull() );
+	} );
+
+	it( 'closes recovery when its site is gone without editing the remaining site', async () => {
+		const { connector, settingsParam } = setup( {
+			path: '/sites/one?settings=site&settingsSite=deleted&settingsPortRecovery=9010',
+		} );
+		expect( await screen.findByText( 'This site is no longer available' ) ).toBeVisible();
+		await waitFor( () => expect( settingsParam() ).toBeNull() );
+		expect( screen.queryByRole( 'textbox', { name: 'Port' } ) ).not.toBeInTheDocument();
+		expect( connector.updateSite ).not.toHaveBeenCalled();
+	} );
+
+	it( 'shows the account prompt only in App settings', async () => {
+		setup( { signedIn: false } );
+		await siteName();
+		expect(
+			screen.queryByRole( 'button', { name: 'Log in or create account' } )
+		).not.toBeInTheDocument();
+		fireEvent.click( screen.getByRole( 'tab', { name: 'App' } ) );
+		expect(
+			await screen.findByRole( 'button', { name: 'Log in or create account' } )
+		).toBeVisible();
+	} );
+
 	it( 'shows header actions only while there are unsaved changes', async () => {
 		setup();
 		const name = await siteName();
@@ -155,10 +231,10 @@ describe( 'site settings', () => {
 	it( 'navigates from sidebar search to PHP version and saves the change', async () => {
 		const { connector } = setup();
 		await siteName();
-		const search = screen.getByRole( 'textbox', { name: 'Search settings' } );
+		const search = screen.getByRole( 'combobox', { name: 'Search settings' } );
 		fireEvent.change( search, { target: { value: 'PHP version' } } );
 		expect( screen.queryByRole( 'combobox', { name: 'PHP version' } ) ).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'tab', { name: 'PHP version' } ) );
+		fireEvent.click( screen.getByRole( 'option', { name: 'PHP version' } ) );
 		await choose( 'PHP version', '8.4' );
 		expect( search ).toBeEnabled();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Save' } ) );
@@ -178,6 +254,34 @@ describe( 'site settings', () => {
 		expect( connector.updateSite ).not.toHaveBeenCalled();
 		expect( screen.getAllByRole( 'dialog' ) ).toHaveLength( 1 );
 	} );
+
+	it.each( [ false, true ] )(
+		'preserves unsaved site edits and their close warning after visiting Skills (skill draft: %s)',
+		async ( withSkillDraft ) => {
+			const { connector, settingsParam } = setup();
+			fireEvent.change( await siteName(), { target: { value: 'Edited' } } );
+			fireEvent.click( screen.getByRole( 'tab', { name: 'Skills' } ) );
+			const addSkill = await screen.findByRole( 'button', { name: 'Add skill' } );
+			if ( withSkillDraft ) {
+				fireEvent.click( addSkill );
+				fireEvent.change( await screen.findByRole( 'textbox', { name: 'Name' } ), {
+					target: { value: 'Draft skill' },
+				} );
+			}
+			fireEvent.click( screen.getByRole( 'tab', { name: 'General' } ) );
+			if ( withSkillDraft ) {
+				const confirm = await screen.findByRole( 'alertdialog', { name: 'Discard changes?' } );
+				fireEvent.click( within( confirm ).getByRole( 'button', { name: 'Discard changes' } ) );
+			}
+			await waitFor( () => expect( settingsParam() ).toBe( 'site' ) );
+			expect( await siteName() ).toHaveValue( 'Edited' );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Close settings' } ) );
+			expect(
+				await screen.findByRole( 'alertdialog', { name: 'Discard changes?' } )
+			).toBeVisible();
+			expect( connector.updateSite ).not.toHaveBeenCalled();
+		}
+	);
 
 	it( 'keeps the version selector enabled and turns automatic updates off when a version is chosen', async () => {
 		setup( { sites: [ { ...site, isWpAutoUpdating: false } ] } );
@@ -467,7 +571,7 @@ describe( 'site settings', () => {
 		setup( { section: 'php', sites: [ { ...site, phpVersion: '7.4' } ] } );
 		const version = await screen.findByRole( 'combobox', { name: 'PHP version' } );
 		expect( version ).toHaveTextContent( '7.4' );
-		expect( version ).toHaveAccessibleDescription( 'This site will use PHP 8.2.' );
+		expect( version ).toHaveAccessibleDescription( 'This site will use PHP 8.3.' );
 	} );
 
 	it( 'pins the installed version when automatic updates are turned off', async () => {

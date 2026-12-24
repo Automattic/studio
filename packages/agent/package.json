@@ -3,16 +3,17 @@
 	"private": true,
 	"version": "1.0.0",
 	"type": "module",
-	"description": "The Studio Code agent: its contract with the apps (protocol) and the agent itself (node)",
+	"description": "The Studio Code agent: its contract with the apps (protocol), the agent itself (core) and its runtimes (node, browser)",
 	"exports": {
 		"./protocol/*": "./protocol/*.ts",
+		"./browser": "./browser/index.ts",
+		"./core/page-jobs": "./core/page-jobs.ts",
 		"./node": "./node/index.ts",
 		"./node/annotation-tracks": "./node/annotation-tracks.ts",
 		"./node/global-instructions": "./node/global-instructions.ts",
 		"./node/local-media": "./node/local-media.ts",
 		"./node/run-manager": "./node/run-manager.ts",
 		"./node/sessions/manage": "./node/sessions/manage.ts",
-		"./node/sessions/placement": "./node/sessions/placement.ts",
 		"./node/sessions/root-migration": "./node/sessions/root-migration.ts",
 		"./node/sessions/store": "./node/sessions/store.ts"
 	},
@@ -20,9 +21,9 @@
 		"typecheck": "tsc -p tsconfig.json --noEmit"
 	},
 	"dependencies": {
-		"@earendil-works/pi-agent-core": "1.8.0",
-		"@earendil-works/pi-ai": "1.8.0",
-		"@earendil-works/pi-coding-agent": "1.8.0",
+		"@earendil-works/pi-agent-core": "1.10.0",
+		"@earendil-works/pi-ai": "1.10.0",
+		"@earendil-works/pi-coding-agent": "1.10.0",
 		"@studio/common": "file:../common",
 		"@studio/design-md": "file:../design-md",
 		"@studio/ds": "file:../ds",

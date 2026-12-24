@@ -32,7 +32,6 @@ import { isSiteRestarting } from '@/data/site-restarts';
 interface PreviewUIState {
 	open: boolean;
 	openBySiteId: Record< string, boolean >;
-	instant: boolean;
 	// The chat pane is hidden and the preview takes its place; the sidebar stays.
 	// Only applied while the preview is open.
 	chatHiddenBySiteId: Record< string, boolean >;
@@ -58,9 +57,9 @@ interface SessionUIState {
 }
 
 type SessionUIAction =
-	| { type: 'panel/set-open'; value: boolean; instant?: boolean; siteId?: string }
+	| { type: 'panel/set-open'; value: boolean; siteId?: string }
 	| { type: 'panel/toggle' }
-	| { type: 'panel/set-fullscreen'; value: boolean; siteId?: string; instant?: boolean }
+	| { type: 'panel/set-fullscreen'; value: boolean; siteId?: string }
 	| { type: 'panel/reset-layout' }
 	| { type: 'preview/navigate'; path: string }
 	| { type: 'preview/reload' }
@@ -73,7 +72,6 @@ const INITIAL_STATE: SessionUIState = {
 	preview: {
 		open: getDefaultPanelLayout().open,
 		openBySiteId: {},
-		instant: false,
 		chatHiddenBySiteId: {},
 		reloadNonce: 0,
 		siteId: null,
@@ -101,8 +99,7 @@ function reducer( state: SessionUIState, action: SessionUIAction ): SessionUISta
 			if (
 				state.preview.open === action.value &&
 				( action.value || ! siteId || ! state.preview.chatHiddenBySiteId[ siteId ] ) &&
-				( ! siteId || state.preview.openBySiteId[ siteId ] === action.value ) &&
-				state.preview.instant === ( action.instant ?? false )
+				( ! siteId || state.preview.openBySiteId[ siteId ] === action.value )
 			)
 				return state;
 			return {
@@ -114,7 +111,6 @@ function reducer( state: SessionUIState, action: SessionUIAction ): SessionUISta
 						! action.value && siteId
 							? { ...state.preview.chatHiddenBySiteId, [ siteId ]: false }
 							: state.preview.chatHiddenBySiteId,
-					instant: action.instant ?? false,
 				} ),
 			};
 		}
@@ -126,7 +122,6 @@ function reducer( state: SessionUIState, action: SessionUIAction ): SessionUISta
 				return state;
 			const preview = {
 				...state.preview,
-				instant: siteId === state.preview.siteId ? action.instant ?? false : state.preview.instant,
 				chatHiddenBySiteId: { ...state.preview.chatHiddenBySiteId, [ siteId ]: action.value },
 			};
 			return {
@@ -141,7 +136,6 @@ function reducer( state: SessionUIState, action: SessionUIAction ): SessionUISta
 					...state.preview,
 					siteId: null,
 					open: getDefaultPanelLayout().open,
-					instant: false,
 					openBySiteId: {},
 					chatHiddenBySiteId: {},
 				},
@@ -154,7 +148,6 @@ function reducer( state: SessionUIState, action: SessionUIAction ): SessionUISta
 					pathsBySiteId: rememberPath( state.preview, action.path ),
 					reloadNonce: state.preview.reloadNonce + 1,
 					open: true,
-					instant: false,
 				} ),
 			};
 		case 'preview/reload':
@@ -188,7 +181,6 @@ function reducer( state: SessionUIState, action: SessionUIAction ): SessionUISta
 					open:
 						state.preview.openBySiteId[ action.siteId ] ??
 						getDefaultPanelLayout( action.running ?? false ).open,
-					instant: true,
 				},
 			};
 		}
@@ -293,7 +285,6 @@ export function useSessionUIDispatch(): Dispatch< SessionUIAction > {
 interface SessionPreviewUI {
 	readonly open: boolean;
 	readonly openBySiteId: Record< string, boolean >;
-	readonly instant: boolean;
 	readonly chatHidden: boolean;
 	readonly chatHiddenBySiteId: Record< string, boolean >;
 	readonly path: string;
@@ -301,9 +292,9 @@ interface SessionPreviewUI {
 	readonly siteId: string | null;
 	readonly pathsBySiteId: Record< string, string >;
 	readonly revealingSiteId: string | null;
-	setOpen: ( value: boolean, options?: { instant?: boolean; siteId?: string } ) => void;
+	setOpen: ( value: boolean, options?: { siteId?: string } ) => void;
 	toggle: () => void;
-	setChatHidden: ( value: boolean, siteId?: string, options?: { instant?: boolean } ) => void;
+	setChatHidden: ( value: boolean, siteId?: string ) => void;
 	// Opens the panel on `path` and reloads it, like an agent-driven navigation.
 	navigate: ( path: string ) => void;
 	updatePath: ( path: string ) => void;
@@ -319,14 +310,14 @@ export function useSessionPreviewActions() {
 	const dispatch = useContext( SessionUIDispatchContext );
 	const preview = useContext( SessionUIPreviewRefContext );
 	const setOpen = useCallback(
-		( value: boolean, { instant = false, siteId }: { instant?: boolean; siteId?: string } = {} ) =>
-			dispatch?.( { type: 'panel/set-open', value, instant, siteId } ),
+		( value: boolean, { siteId }: { siteId?: string } = {} ) =>
+			dispatch?.( { type: 'panel/set-open', value, siteId } ),
 		[ dispatch ]
 	);
 	const toggle = useCallback( () => dispatch?.( { type: 'panel/toggle' } ), [ dispatch ] );
 	const setChatHidden = useCallback(
-		( value: boolean, siteId?: string, options?: { instant?: boolean } ) =>
-			dispatch?.( { type: 'panel/set-fullscreen', value, siteId, instant: options?.instant } ),
+		( value: boolean, siteId?: string ) =>
+			dispatch?.( { type: 'panel/set-fullscreen', value, siteId } ),
 		[ dispatch ]
 	);
 	const navigate = useCallback(
@@ -353,6 +344,7 @@ export function useSessionPreviewActions() {
 		}
 		return {
 			current: () => preview.current,
+			reload: () => dispatch( { type: 'preview/reload' } ),
 			setOpen,
 			toggle,
 			setChatHidden,
@@ -387,7 +379,6 @@ export function useOptionalSessionPreviewUI(): SessionPreviewUI | null {
 		return {
 			open: state.preview.open,
 			openBySiteId: state.preview.openBySiteId,
-			instant: state.preview.instant,
 			chatHidden:
 				state.preview.open &&
 				( state.preview.chatHiddenBySiteId[ state.preview.siteId ?? '' ] ?? false ),

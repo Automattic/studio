@@ -3,7 +3,8 @@
  *
  * Email a site sends is saved, unchanged, as an `.eml` file in that site's email
  * folder, whether a page request sends it (WordPress's lost-password form) or WP-CLI
- * does. `site status` names the folder, and deleting the site removes it. An email
+ * does. `site status` names the folder, `email list` and `email show` read the
+ * messages, and deleting the site removes the folder. An email
  * that can't be saved is reported on stderr, and makes `wp_mail()` fail except on
  * Windows, where PHP ignores the exit code.
  *
@@ -135,6 +136,42 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: site email', () => {
 				replyTo: 'shop@example.com',
 				html: true,
 				attachment: true,
+			} );
+
+			const list = await runCli(
+				[ 'email', 'list', '--path', sitePath, '--format', 'json' ],
+				env!
+			);
+			expect( list.code, list.stderr ).toBe( 0 );
+			const listed = JSON.parse( list.stdout ) as { id: string; subject: string }[];
+			expect( listed.map( ( email ) => email.subject ) ).toEqual( [
+				'Order received',
+				'[Email E2E Site] Password Reset',
+			] );
+
+			const newest = await runCli( [ 'email', 'show', '--path', sitePath ], env! );
+			expect( newest.code, newest.stderr ).toBe( 0 );
+			expect( newest.stdout.split( '\n' ) ).toEqual(
+				expect.arrayContaining( [
+					'Subject: Order received',
+					'To: a@example.com, b@example.com',
+					'Cc: Carol <carol@example.com>',
+					'Reply-To: shop@example.com',
+					'Attachments: note.txt',
+					// The message has no text part, so its HTML is shown.
+					'<p>Thanks for your <b>order</b></p>',
+				] )
+			);
+
+			const reset = await runCli(
+				[ 'email', 'show', listed[ 1 ].id, '--path', sitePath, '--format', 'json' ],
+				env!
+			);
+			expect( reset.code, reset.stderr ).toBe( 0 );
+			expect( JSON.parse( reset.stdout ) ).toMatchObject( {
+				id: listed[ 1 ].id,
+				subject: '[Email E2E Site] Password Reset',
+				text: expect.stringContaining( 'To reset your password, visit the following address:' ),
 			} );
 		}
 	);

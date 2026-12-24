@@ -1,0 +1,28 @@
+{
+	"name": "@studio/live",
+	"author": "Automattic Inc.",
+	"version": "0.0.0",
+	"description": "Studio Cloud's backend, which runs in the browser: WordPress.com sites, chats, and the agent in a shared worker",
+	"license": "GPL-2.0-or-later",
+	"private": true,
+	"type": "module",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/Automattic/studio.git",
+		"directory": "apps/live"
+	},
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"test": "vitest run",
+		"typecheck": "tsc -p tsconfig.json --noEmit"
+	},
+	"devDependencies": {
+		"@sentry/browser": "^11.7.0",
+		"@studio/agent": "file:../../packages/agent",
+		"@studio/common": "file:../../packages/common",
+		"@studio/providers": "file:../../packages/providers",
+		"@wordpress/i18n": "^6.30.0"
+	}
+}

@@ -5,6 +5,7 @@ import {
 	withWpcomDetails,
 	wpcomPushWarning,
 	wpcomSiteIssue,
+	wpcomSiteIssueAction,
 	wpcomVisibilityLink,
 	type SyncSite,
 } from './sites/site';
@@ -146,18 +147,31 @@ export const wpcomProvider: Provider< WpcomConfig, SyncSite > = {
 		},
 		describe: describeWpcomSite,
 		issue: wpcomSiteIssue,
+		issueAction: wpcomSiteIssueAction,
+		activation: {
+			available: ( site ) => site.syncSupport === 'needs-transfer' && ! site.isPressable,
+			ready: ( site ) => site.syncSupport === 'syncable',
+			// Right after a transfer, WordPress.com reports the site as Atomic before it reports the
+			// account as its administrator.
+			settling: ( site ) =>
+				site.syncSupport === 'missing-permissions' && !! site.hostingFeatures && ! site.isPressable,
+		},
 		pushWarning: wpcomPushWarning,
 		// A site without a plan that supports publishing has no backups to browse.
 		hasBackups: ( site ) => ! site.pushNeedsUpgrade,
 		withDetails: withWpcomDetails,
-		// `wpcom_request` reaches WordPress.com's and Pressable's sites the account manages.
+		// `wpcom_request` reaches WordPress.com's and Pressable's sites the account manages. On another
+		// site, the account can only chat with an agent the site lets it talk to.
 		live: ( site ) =>
-			site.syncSupport !== 'deleted' &&
-			site.syncSupport !== 'missing-permissions' &&
-			site.syncSupport !== 'unsupported',
+			site.syncSupport === 'missing-permissions'
+				? !! site.agents?.length
+				: site.syncSupport !== 'deleted' && site.syncSupport !== 'unsupported',
+		agentsOnly: ( site ) => site.syncSupport === 'missing-permissions',
 		// The agent works on a site's server, which a WordPress.com site has with hosting features.
 		liveIssue: ( site ) =>
-			site.isPressable || site.hostingFeatures !== false
+			site.isPressable ||
+			site.hostingFeatures !== false ||
+			site.syncSupport === 'missing-permissions'
 				? undefined
 				: {
 						message: __( 'This site needs hosting features.' ),

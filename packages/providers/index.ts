@@ -15,6 +15,7 @@ export {
 	findAiModel,
 	getAiModels,
 	getDefaultAiModel,
+	getDesignAiModel,
 	servesAiModel,
 	THINKING_LEVELS,
 	type AiModelId,

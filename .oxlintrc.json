@@ -560,6 +560,29 @@
 		},
 		{
 			"files": [
+				"packages/images/**/*.ts"
+			],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"group": [
+									"node:*",
+									"@studio/**",
+									"cli/**",
+									"src/**"
+								],
+								"message": "@studio/images runs in the browser too, and builds on no other workspace package."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": [
 				"packages/providers/**/*.ts"
 			],
 			"excludeFiles": [
@@ -573,10 +596,11 @@
 							{
 								"group": [
 									"@studio/**",
+									"!@studio/images",
 									"cli/**",
 									"src/**"
 								],
-								"message": "@studio/providers imports no other workspace package."
+								"message": "@studio/providers imports no other workspace package but @studio/images."
 							}
 						]
 					}

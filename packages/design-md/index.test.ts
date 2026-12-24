@@ -104,6 +104,7 @@ describe( 'themeJsonFromDesign', () => {
 			version: 3,
 			settings: {
 				color: {
+					defaultPalette: false,
 					palette: [
 						{ slug: 'text', color: '#111111', name: 'Text' },
 						{ slug: 'primary', color: '#e2231a', name: 'Primary' },
@@ -116,6 +117,7 @@ describe( 'themeJsonFromDesign', () => {
 						{ slug: 'fredoka', name: 'Fredoka', fontFamily: '"Fredoka", system-ui, sans-serif' },
 						{ slug: 'nunito', name: 'Nunito', fontFamily: '"Nunito", sans-serif' },
 					],
+					defaultFontSizes: false,
 					fontSizes: [
 						{ slug: 'display', size: 'clamp(3rem, 9vw, 8rem)', name: 'Display' },
 						{ slug: 'headline', size: '2rem', name: 'Headline' },

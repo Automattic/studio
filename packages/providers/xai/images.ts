@@ -1,7 +1,9 @@
 import { NotConnectedError } from '../errors';
 import {
+	dataUrl,
 	decodeImage,
 	generateImagesOn,
+	nearestCanvas,
 	TransientImageError,
 	type ImageDialect,
 } from '../wpcom/ai/images';
@@ -21,6 +23,8 @@ const ASPECT_RATIOS: Record< string, string > = {
 	'card-portrait': '3:4',
 };
 const DEFAULT_ASPECT_RATIO = '16:9';
+// The ratios it renders that `size` picks from.
+const CANVASES = [ '1:1', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16', '2:1', '1:2', '21:9' ];
 
 interface ImagesResponse {
 	data?: { b64_json?: string; mime_type?: string }[];
@@ -39,10 +43,15 @@ export const xaiImageDialect: ImageDialect = {
 	body: ( request, model ) => ( {
 		model,
 		prompt: request.prompt,
-		aspect_ratio: ASPECT_RATIOS[ request.aspectRatio ?? '' ] ?? DEFAULT_ASPECT_RATIO,
+		aspect_ratio: request.size
+			? nearestCanvas( request.size, CANVASES )
+			: ASPECT_RATIOS[ request.aspectRatio ?? '' ] ?? DEFAULT_ASPECT_RATIO,
 		// Grok Imagine renders 2k as a PNG and 1k as a JPEG.
 		resolution: '2k',
 		response_format: 'b64_json',
+		...( request.references?.length && {
+			images: request.references.map( ( reference ) => ( { url: dataUrl( reference ) } ) ),
+		} ),
 	} ),
 
 	read: ( raw, status ) => {
@@ -69,6 +78,7 @@ export const generateXaiImages: NonNullable<
 	}
 	const route = {
 		url: 'https://api.x.ai/v1/images/generations',
+		editsUrl: 'https://api.x.ai/v1/images/edits',
 		headers: {
 			authorization: `Bearer ${ config.method === 'grok' ? config.accessToken : config.apiKey }`,
 		},

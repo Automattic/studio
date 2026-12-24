@@ -25,6 +25,8 @@ export type {
 	SelectedSiteFolder,
 	BotChange,
 	OrganizationBot,
+	SiteConversation,
+	SiteConversationSummary,
 	SiteDesign,
 	SiteDetails,
 	SiteEmail,

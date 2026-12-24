@@ -25,6 +25,7 @@ import { fetchStudioAssistantQuota } from '@studio/common/lib/studio-assistant-q
 import { getProviderServices } from '@studio/providers/services';
 import { vi, type Mock } from 'vitest';
 import type { AskUserQuestion } from '@studio/agent/node';
+import type { Mention } from '@studio/providers';
 import { resolveAiConnection, resolveInitialAiProvider } from 'cli/ai/auth';
 import { APP_CLIENT, CLI_CLIENT, clientNamed } from '@studio/agent/core/clients';
 import { JsonAdapter } from 'cli/ai/output-adapter';
@@ -447,7 +448,10 @@ describe( 'AI runCommand — active site banner running state', () => {
 			expectedAgent: 'editor',
 			client: undefined,
 			message: '@[Ledger](bot:ledger) and @[Editor](bot:editor), hello',
-			mentions: [ 'ledger', 'editor' ],
+			mentions: [
+				{ type: 'agent' as const, id: 'ledger' },
+				{ type: 'agent' as const, id: 'editor' },
+			],
 		},
 		// Without multiplayer, a mention changes nothing.
 		{
@@ -467,7 +471,7 @@ describe( 'AI runCommand — active site banner running state', () => {
 			client,
 			message = 'hello',
 			multiplayer = '1',
-			mentions = multiplayer ? ( [] as string[] ) : undefined,
+			mentions = multiplayer ? ( [] as Mention[] ) : undefined,
 		} ) => {
 			vi.stubEnv( 'STUDIO_MULTIPLAYER', multiplayer );
 			const sites = getProviderServices( 'wpcom' ).sites!;

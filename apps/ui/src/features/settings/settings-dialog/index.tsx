@@ -496,6 +496,7 @@ export function SettingsDialog() {
 		bots: localMachine && preferences?.multiplayer,
 		chatArchivePreference: preferences?.confirmChatArchive !== undefined,
 		followUpPreference: preferences?.followUpBehavior !== undefined,
+		experimentalFeatures: preferences?.experimentalFeatures,
 	};
 	const results = searchSettings( query, scope, {
 		...sectionCapabilities,

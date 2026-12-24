@@ -1,12 +1,14 @@
 import { createAssistantMessageEventStream } from '@earendil-works/pi-ai/utils/event-stream';
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
-import type { AgentClient, AiConnection } from '../types';
+import { createRpcRequest, requestHeaders, type EndpointOptions } from './request';
+import type { AgentClient, AiConnection, Mention } from '../types';
 import type { AssistantMessage, TextContent, TranscriptContext } from '@earendil-works/pi-ai';
 
+export { getConversation, listConversations } from './conversations';
 export { readAgentIcon } from './icon';
 
-// The A2A version this client speaks, sent as a header with every request.
+// The A2A version this client chats in, sent as a header with every turn's requests.
 const PROTOCOL_VERSION = '1.0';
 
 const agentCard = z.object( {
@@ -157,12 +159,6 @@ function rpcResult( payload: unknown ) {
 	return result;
 }
 
-function requestHeaders( headers: HeadersInit | undefined, accept: string ) {
-	const result = new Headers( headers );
-	result.set( 'Accept', accept );
-	return result;
-}
-
 // The JSON-RPC responses in a stream. A server may answer an error with plain JSON instead.
 async function* rpcPayloads( response: Response ): AsyncGenerator< unknown > {
 	if ( response.headers.get( 'Content-Type' )?.startsWith( 'application/json' ) ) {
@@ -233,15 +229,6 @@ function messageParts( context: TranscriptContext ) {
 	} );
 }
 
-interface EndpointOptions extends Pick< RequestInit, 'redirect' > {
-	endpoint: string;
-	headers?: HeadersInit;
-	// Refresh rejected credentials without restarting an accepted turn (e.g. during polling).
-	refreshHeaders?: ( signal?: AbortSignal ) => Promise< HeadersInit >;
-	// Whether the agent's card declares streaming. Without a card, the agent is taken to stream.
-	streaming?: boolean;
-}
-
 // Where a chat with an agent stands. Pass it back as options to continue it with the next message.
 export interface A2AConversation {
 	contextId: string;
@@ -253,9 +240,9 @@ type ConnectionOptions = Partial< A2AConversation > & {
 	agentId?: string;
 	model?: string;
 	client?: AgentClient;
-	// The ids of the agents the message mentions, for a site that routes it among them. Without
+	// Who the message mentions, for a site that routes it among its agents. Without
 	// this, even empty, the chat has one agent and shows only the task's own reply.
-	mentions?: string[];
+	mentions?: Mention[];
 	// Called as each turn settles, including one that fails after the server named its context.
 	onConversation?: ( conversation: A2AConversation ) => void;
 } & ( EndpointOptions | { resolve: ( signal?: AbortSignal ) => Promise< EndpointOptions > } );
@@ -379,38 +366,13 @@ async function runTurn(
 ) {
 	signal?.throwIfAborted();
 	const endpoint = 'resolve' in connection ? await connection.resolve( signal ) : connection;
-	let requestAuth = endpoint.headers;
-	let refreshHeaders = endpoint.refreshHeaders;
-	let credentialsRejected = false;
 	const streaming = endpoint.streaming ?? true;
+	const { request, credentialsRejected } = createRpcRequest( endpoint, {
+		'A2A-Version': PROTOCOL_VERSION,
+		...( connection.client && { 'A2A-Extensions': CLIENT_CONTEXT_EXTENSION } ),
+	} );
 	const call = async ( method: string, params: object, accept: string, callSignal = signal ) => {
-		const body = JSON.stringify( { jsonrpc: '2.0', id: crypto.randomUUID(), method, params } );
-		const send = async () => {
-			credentialsRejected = false;
-			const headers = requestHeaders( requestAuth, accept );
-			headers.set( 'Content-Type', 'application/json' );
-			headers.set( 'A2A-Version', PROTOCOL_VERSION );
-			if ( connection.client ) {
-				headers.set( 'A2A-Extensions', CLIENT_CONTEXT_EXTENSION );
-			}
-			const response = await fetch( endpoint.endpoint, {
-				method: 'POST',
-				headers,
-				body,
-				signal: callSignal,
-				redirect: endpoint.redirect,
-			} );
-			credentialsRejected = response.status === 401 || response.status === 403;
-			return response;
-		};
-		let response = await send();
-		if ( refreshHeaders && response.status === 401 ) {
-			await response.body?.cancel();
-			callSignal?.throwIfAborted();
-			requestAuth = await refreshHeaders( callSignal );
-			refreshHeaders = undefined;
-			response = await send();
-		}
+		const response = await request( method, params, accept, callSignal );
 		if ( ! response.ok ) {
 			const payload: unknown = await response.json().catch( () => undefined );
 			const parsed = rpcResponse.safeParse( payload );
@@ -551,7 +513,7 @@ async function runTurn(
 				if ( error instanceof RpcError && error.code === TASK_NOT_FOUND ) {
 					throw new ConnectionLostError();
 				}
-				if ( credentialsRejected || ++failures === MAX_POLL_FAILURES ) throw error;
+				if ( credentialsRejected() || ++failures === MAX_POLL_FAILURES ) throw error;
 			}
 		}
 	};
@@ -572,9 +534,7 @@ async function runTurn(
 							...( connection.client && {
 								[ CLIENT_CONTEXT_EXTENSION ]: { client: connection.client },
 							} ),
-							...( connection.mentions?.length && {
-								mentions: connection.mentions.map( ( id ) => ( { type: 'agent', id } ) ),
-							} ),
+							...( connection.mentions?.length && { mentions: connection.mentions } ),
 						},
 					} ),
 				},

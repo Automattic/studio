@@ -73,7 +73,7 @@ export function Popup( {
 	style?: CSSProperties;
 	initialFocus?: PopupProps[ 'initialFocus' ];
 	finalFocus?: PopupProps[ 'finalFocus' ];
-	variant?: 'floating' | 'commands' | 'tooltip';
+	variant?: 'floating' | 'compact' | 'commands' | 'tooltip';
 	instant?: boolean;
 	'data-color-scheme'?: 'light' | 'dark';
 	preserveWindowDrag?: boolean;
@@ -117,7 +117,10 @@ export function Popup( {
 						) : variant === 'tooltip' ? (
 							<div className={ clsx( tooltipStyles.content, className ) } style={ style } />
 						) : (
-							<FloatingSurface className={ className } style={ style } />
+							<FloatingSurface
+								className={ clsx( variant === 'compact' && styles.compact, className ) }
+								style={ style }
+							/>
 						)
 					}
 				>

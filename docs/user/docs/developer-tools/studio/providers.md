@@ -205,8 +205,8 @@ Pressable doesn’t have its own entry. Your Pressable sites show up next to you
 
 ### Spacefast
 
-1.  Click **Connect** next to **Spacefast**. The **Connect to Spacefast** dialog shows a sign-in code.
-2.  Click **Open Spacefast**, check that the code in your browser matches, and approve.
+1.  Click **Connect** next to **Spacefast**.
+2.  Click **Continue on Spacefast** and approve the connection in your browser. Return to WordPress Studio when prompted.
 
 When your Spacefast account belongs to more than one team, the **Publish** panel lets you pick which **Team** a new Space goes in. To remove Spacefast, click **Disconnect**. See [Publish a static copy to Spacefast](https://wordpress.studio/docs/sync/#publish-a-static-copy-to-spacefast) for what the copy includes.
 

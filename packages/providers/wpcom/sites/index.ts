@@ -1,6 +1,7 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { NotConnectedError, RemoteSiteError } from '../../errors';
+import { isSiteMemberAction } from '../../site-members';
 import { pushOverSsh } from '../../ssh/push';
 import { runSsh } from '../../ssh/shell';
 import { wpcomClient } from '../api';
@@ -35,7 +36,13 @@ import {
 import { openWpcomLiveSite } from './live';
 import { createPreview, deletePreview, getEditedAt, listPreviews, updatePreview } from './previews';
 import { enableReprintExporter, getReprintApiUrl, installReprintPublicKey } from './reprint';
-import { createSiteAgentConnection } from './agent';
+import {
+	createSiteAgentConnection,
+	getSiteConversation,
+	listConversationAgents,
+	listSiteConversations,
+	runConversationMemberAction,
+} from './agent';
 import { createTusUpload } from './upload';
 import { getWpcomSiteVisibility, setWpcomSiteVisibility } from './visibility';
 import type { PushContent, PushStatus, SitesServices } from '../../types';
@@ -296,6 +303,10 @@ async function pushThroughJetpack(
 
 export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 	async action( config, name, input ) {
+		if ( isSiteMemberAction( name ) ) {
+			const blogId = z.coerce.number().int().positive().parse( input.site );
+			return runConversationMemberAction( { token: requireToken( config ), blogId }, name, input );
+		}
 		if ( name !== 'plan-purchase' ) throw new Error( 'Unknown WordPress.com site action' );
 		const siteId = z.coerce.number().int().positive().parse( input.siteId );
 		const plans = await wpcomClient( requireToken( config ) ).req.get( {
@@ -321,6 +332,18 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 	},
 	agent: ( config, id, options ) =>
 		createSiteAgentConnection( { token: requireToken( config ), blogId: Number( id ) }, options ),
+	conversations: {
+		agents: async ( config, id ) =>
+			listConversationAgents( { token: requireToken( config ), blogId: Number( id ) } ),
+		list: async ( config, id, agentId ) =>
+			listSiteConversations( { token: requireToken( config ), blogId: Number( id ) }, agentId ),
+		get: async ( config, id, agentId, conversationId ) =>
+			getSiteConversation(
+				{ token: requireToken( config ), blogId: Number( id ) },
+				agentId,
+				conversationId
+			),
+	},
 	list: ( config, options = {} ) =>
 		step( __( 'Failed to fetch WordPress.com sites' ), 'site_fetch', () =>
 			fetchSyncableSites( requireToken( config ), {

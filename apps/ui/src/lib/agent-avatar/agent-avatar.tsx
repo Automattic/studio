@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import styles from './style.module.css';
 
-/** A bot's avatar, or its initial when it has none. Its name is written next to it. */
+/** A bot's or person's avatar, or their initial when it's missing or can't load. Their name is written next to it. */
 export function AgentAvatar( { name, icon }: { name: string; icon?: string } ) {
-	return icon ? (
-		<img className={ styles.avatar } src={ icon } alt="" />
+	const [ failedIcon, setFailedIcon ] = useState< string >();
+	return icon && icon !== failedIcon ? (
+		<img className={ styles.avatar } src={ icon } alt="" onError={ () => setFailedIcon( icon ) } />
 	) : (
 		<span
 			className={ styles.avatar }

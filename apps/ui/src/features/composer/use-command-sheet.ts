@@ -11,7 +11,7 @@ import {
 } from '@studio/agent/protocol/slash-commands';
 import { getActiveCommand } from '@studio/ds';
 import { createElement, useState } from 'react';
-import type { SiteAgent } from '@studio/providers';
+import type { SiteAgent, SitePerson } from '@studio/providers';
 import {
 	getChatFragment,
 	getCommandGroups,
@@ -25,6 +25,8 @@ export function useCommandSheet( {
 	sessionId,
 	value,
 	bots,
+	people,
+	onlyMembers,
 	commands,
 	userSkills: ownSkills = [],
 	isDisabled,
@@ -34,6 +36,10 @@ export function useCommandSheet( {
 	value: string;
 	// The site's bots, which a message can mention.
 	bots?: SiteAgent[];
+	// The people a message can mention.
+	people?: SitePerson[];
+	// Offers nothing but those bots and people.
+	onlyMembers?: boolean;
 	commands: ComposerCommand[];
 	// The user's own skills, for the site and for all sites. They show ahead of Studio's.
 	userSkills?: SkillSlashCommand[];
@@ -51,19 +57,21 @@ export function useCommandSheet( {
 		( skill ) =>
 			! [ ...commands, ...getAiSkillCommands() ].some( ( command ) => command.name === skill.name )
 	);
-	const skills = [
-		...userSkills,
-		...getAiSkillCommands().filter(
-			( skill ) => ! commands.some( ( command ) => command.name === skill.name )
-		),
-	];
+	const skills = onlyMembers
+		? []
+		: [
+				...userSkills,
+				...getAiSkillCommands().filter(
+					( skill ) => ! commands.some( ( command ) => command.name === skill.name )
+				),
+		  ];
 	const searchText = addSearch ? `/${ addSearch.fragment }` : value;
 	const availableCommands = commands.filter( ( command ) => ! isDisabled( command.name ) );
 	const suggestions = getSlashCommandMatches( searchText, null, availableCommands, skills );
 	const { data: sessions } = useSessions();
 	const { capabilities } = useConnector();
 	const mention =
-		capabilities.chatMentions && siteId && ! addSearch
+		( onlyMembers || ( capabilities.chatMentions && siteId ) ) && ! addSearch
 			? getChatFragment( value, skills )
 			: undefined;
 	const query = mention?.slice( 1 ).toLocaleLowerCase() ?? '';
@@ -75,57 +83,70 @@ export function useCommandSheet( {
 				minute: '2-digit',
 		  } )
 		: undefined;
-	const chats = mention
-		? ( sessions ?? [] ).flatMap( ( chat ) => {
-				if (
-					chat.ownerSiteId !== siteId ||
-					chat.id === sessionId ||
-					chat.archived ||
-					! ( chat.title || chat.firstPrompt )
-				)
-					return [];
-				const label = getSessionTitle( chat ).replace( /\s+/g, ' ' ).trim();
-				if ( ! label.toLocaleLowerCase().includes( query ) ) return [];
-				const title = label.replace( /\]/g, '］' ).slice( 0, 100 );
-				return [
-					{
-						value: 'chat:' + chat.id,
-						label,
-						description: date?.format( new Date( chat.updatedAt ) ),
-						icon: MessageSquareTextIcon,
-						token: '@[' + title + '](chat:' + chat.id + ')',
-					},
-				];
-		  } )
-		: [];
-	const mentionedBots = mention?.startsWith( '@' )
-		? ( bots ?? [] ).flatMap( ( { id, name, icon } ) => {
-				const label = name.replace( /\s+/g, ' ' ).trim() || id;
-				if ( ! [ id, label ].some( ( text ) => text.toLocaleLowerCase().includes( query ) ) )
-					return [];
-				const title = label.replace( /\]/g, '］' ).slice( 0, 100 );
-				return [
-					{
-						value: 'bot:' + id,
-						label,
-						// Tells bots of the same name apart.
-						description: bots?.some( ( bot ) => bot.id !== id && bot.name === name )
-							? id
-							: undefined,
-						icon: createElement( AgentAvatar, { name: label, icon } ),
-						token: '@[' + title + '](bot:' + id + ')',
-					},
-				];
-		  } )
-		: [];
+	const chats =
+		mention && ! onlyMembers
+			? ( sessions ?? [] ).flatMap( ( chat ) => {
+					if (
+						chat.ownerSiteId !== siteId ||
+						chat.id === sessionId ||
+						chat.archived ||
+						! ( chat.title || chat.firstPrompt )
+					)
+						return [];
+					const label = getSessionTitle( chat ).replace( /\s+/g, ' ' ).trim();
+					if ( ! label.toLocaleLowerCase().includes( query ) ) return [];
+					const title = label.replace( /\]/g, '］' ).slice( 0, 100 );
+					return [
+						{
+							value: 'chat:' + chat.id,
+							label,
+							description: date?.format( new Date( chat.updatedAt ) ),
+							icon: MessageSquareTextIcon,
+							token: '@[' + title + '](chat:' + chat.id + ')',
+						},
+					];
+			  } )
+			: [];
+	const matchMembers = (
+		type: 'bot' | 'user',
+		members: { id: string; name: string; icon?: string }[]
+	) =>
+		members.flatMap( ( { id, name, icon } ) => {
+			const label = name.replace( /\s+/g, ' ' ).trim() || id;
+			if ( ! mention?.startsWith( '@' ) ) return [];
+			if ( ! [ id, label ].some( ( text ) => text.toLocaleLowerCase().includes( query ) ) )
+				return [];
+			const title = label.replace( /\]/g, '］' ).slice( 0, 100 );
+			return [
+				{
+					value: type + ':' + id,
+					label,
+					// Tells members of the same name apart.
+					description: members.some( ( member ) => member.id !== id && member.name === name )
+						? id
+						: undefined,
+					icon: createElement( AgentAvatar, { name: label, icon } ),
+					token: '@[' + title + '](' + type + ':' + id + ')',
+				},
+			];
+		} );
+	const mentionedPeople = matchMembers( 'user', people ?? [] );
+	const mentionedBots = matchMembers( 'bot', bots ?? [] );
 	const open =
-		( mentionedBots.length > 0 || chats.length > 0 || suggestions.open ) &&
+		( mentionedPeople.length > 0 ||
+			mentionedBots.length > 0 ||
+			chats.length > 0 ||
+			suggestions.open ) &&
 		( !! addSearch || dismissedText !== value );
 	const groups = getCommandGroups( {
 		skills,
 		matches: suggestions.matches,
 		searching: suggestions.open && ! searchText.endsWith( '/' ),
+		showCommandNames: ! addSearch,
 	} );
+	if ( mentionedPeople.length ) {
+		groups.push( { label: __( 'People' ), heading: __( 'People' ), items: mentionedPeople } );
+	}
 	if ( mentionedBots.length ) {
 		groups.push( { label: __( 'Bots' ), heading: __( 'Bots' ), items: mentionedBots } );
 	}
@@ -149,7 +170,7 @@ export function useCommandSheet( {
 			setHighlight( undefined );
 		},
 		skills,
-		mentions: [ ...mentionedBots, ...chats ],
+		mentions: [ ...mentionedPeople, ...mentionedBots, ...chats ],
 		groups,
 		highlight,
 		setHighlight,

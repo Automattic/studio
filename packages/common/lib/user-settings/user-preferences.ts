@@ -9,7 +9,7 @@ import {
 } from '@studio/providers';
 import { z } from 'zod';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
-import { isExperimentalFeatureEnabled } from '@studio/common/lib/experimental-features';
+import { readExperimentalFeatures } from '@studio/common/lib/experimental-features';
 import {
 	EXPERIMENTAL_FEATURE_IDS,
 	type ExperimentalFeatureId,
@@ -320,9 +320,7 @@ export async function readUserPreferences( {
 			.parse( config.openChatOnSiteStart ),
 		batchAnnotations: z.boolean().catch( batchAnnotations ).parse( config.batchAnnotations ),
 		multiplayer: isMultiplayerEnabled(),
-		experimentalFeatures: Object.fromEntries(
-			EXPERIMENTAL_FEATURE_IDS.map( ( id ) => [ id, isExperimentalFeatureEnabled( id ) ] )
-		),
+		experimentalFeatures: await readExperimentalFeatures(),
 		followUpBehavior: config.followUpBehavior === 'steer' ? 'steer' : 'queue',
 		agentAutoMode: config.agentAutoMode === true,
 		hideFrontendAdminBar: z

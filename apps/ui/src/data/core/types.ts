@@ -75,6 +75,9 @@ import type { WorkspaceLayout } from '@studio/common/types/workspace-layout';
 import type { DesignFix } from '@studio/design-md';
 import type {
 	NewSite,
+	SiteConversation,
+	SiteConversationMessage,
+	SiteConversationSummary,
 	SiteCreationVisibility,
 	SiteActivationStep,
 	SiteActivationResult,
@@ -122,6 +125,7 @@ export type {
 	ListedBot as OrganizationBot,
 } from '@studio/common/sites/organization-bots';
 export type { SiteDesign } from '@studio/common/sites/site-design';
+export type { SiteConversation, SiteConversationSummary } from '@studio/providers';
 export type {
 	SiteEmail,
 	SiteEmailAddress,
@@ -203,6 +207,8 @@ interface ConnectorCapabilities {
 	guest?: boolean;
 	siteActivation?: boolean;
 	chatMentions?: boolean;
+	// The host leaves Cmd/Ctrl+L available instead of focusing a browser address bar.
+	selectionReplyShortcut?: boolean;
 	/** A site reorder saves its position and the Manual sort setting together. */
 	sidebarSiteReorder?: boolean;
 	sidebarSiteInsert?: boolean;
@@ -442,6 +448,28 @@ export interface Connector {
 		id: string | number,
 		step: SiteActivationStep
 	): Promise< SiteActivationResult >;
+	// The conversations a live site's agent keeps on the site, newest first.
+	listSiteConversations(
+		provider: SitesProviderId,
+		id: string | number,
+		agentId: string
+	): Promise< SiteConversationSummary[] >;
+	// Resolves once every agent that answers the message is done.
+	sendSiteConversationMessage(
+		provider: SitesProviderId,
+		id: string | number,
+		agentId: string,
+		conversationId: string,
+		message: SiteConversationMessage
+	): Promise< void >;
+	// The site's agents that can take part in its conversations.
+	listConversationAgents( provider: SitesProviderId, id: string | number ): Promise< SiteAgent[] >;
+	getSiteConversation(
+		provider: SitesProviderId,
+		id: string | number,
+		agentId: string,
+		conversationId: string
+	): Promise< SiteConversation >;
 	getSiteVisibility(
 		provider: SitesProviderId,
 		id: string | number

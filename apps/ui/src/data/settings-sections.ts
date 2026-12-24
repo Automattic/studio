@@ -152,7 +152,10 @@ export function getAgentAppDescription( id: AgentAppId ): string {
 	}
 }
 
-function getStudioSections( signedIn: boolean ): Section[] {
+function getStudioSections(
+	signedIn: boolean,
+	experimentalFeatures: readonly ExperimentalFeatureId[] = EXPERIMENTAL_FEATURE_IDS
+): Section[] {
 	const labels = getAppSettingLabels();
 	const previewSettings = [
 		{
@@ -342,7 +345,7 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					),
 					aliases: [ __( 'WordPress Studio CLI for terminal' ) ],
 				},
-				...EXPERIMENTAL_FEATURE_IDS.map( ( id ) => ( {
+				...experimentalFeatures.map( ( id ) => ( {
 					...setting(
 						'navigate',
 						EXPERIMENTAL_FEATURES[ id ].name(),
@@ -832,6 +835,8 @@ export interface SectionCapabilities {
 	bots?: boolean;
 	chatArchivePreference?: boolean;
 	followUpPreference?: boolean;
+	// The experimental features the host offers; the others are left out.
+	experimentalFeatures?: Partial< Record< ExperimentalFeatureId, boolean > >;
 }
 
 export function getSections(
@@ -846,9 +851,16 @@ export function getSections(
 		bots = false,
 		chatArchivePreference = true,
 		followUpPreference = true,
+		experimentalFeatures = {},
 	}: SectionCapabilities = {}
 ): Section[] {
-	const sections = scope === 'studio' ? getStudioSections( signedIn ) : getSiteSections();
+	const sections =
+		scope === 'studio'
+			? getStudioSections(
+					signedIn,
+					EXPERIMENTAL_FEATURE_IDS.filter( ( id ) => id in experimentalFeatures )
+			  )
+			: getSiteSections();
 	if (
 		hasAiProviderChoice &&
 		localMachine &&

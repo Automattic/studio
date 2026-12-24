@@ -1,7 +1,13 @@
-// How the composer writes a mention of a bot: `@[Ledger](bot:ledger)`.
-export const botMentionPattern = /@\[([^\]\n]{1,100})\]\(bot:([\w.-]+)\)/g;
+import type { Mention } from '@studio/providers';
 
-/** The bots a message mentions, in order. */
-export function getMentionedBots( text: string ): { id: string; name: string }[] {
-	return Array.from( text.matchAll( botMentionPattern ), ( [ , name, id ] ) => ( { id, name } ) );
+// How the composer writes a mention of a bot, `@[Ledger](bot:ledger)`, or of a person,
+// `@[Dana](user:5)`.
+export const mentionPattern = /@\[([^\]\n]{1,100})\]\((bot|user):([\w.-]+)\)/g;
+
+/** The people and bots a message mentions, in order. */
+export function getMentions( text: string ): Mention[] {
+	return Array.from( text.matchAll( mentionPattern ), ( [ , , type, id ] ) => ( {
+		type: type === 'user' ? 'user' : 'agent',
+		id,
+	} ) );
 }

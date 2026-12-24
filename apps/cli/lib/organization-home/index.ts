@@ -34,13 +34,13 @@ import type { SiteBot } from '@studio/agent/core/system-prompt';
 const PLUGINS = [
 	{
 		slug: 'data-machine',
-		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.266.2/data-machine.zip',
-		sha256: 'e2e9a56e5d26baeb59f371fe60d5e7bc68c99623ad4211f2cdd7ab4fe17eaa10',
+		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.266.3/data-machine.zip',
+		sha256: 'b979c6c782a29fc2e0a99e605495987458c249cb7aab759bca333724efa4c565',
 	},
 	{
 		slug: 'intelligence',
-		url: 'https://github.com/Automattic/intelligence/releases/download/v2.0.0/intelligence.zip',
-		sha256: 'e4a7aa5046b8fac02dd0e930432744969703cf526b3e631f66481ab089fa2d09',
+		url: 'https://github.com/Automattic/intelligence/releases/download/v2.0.1/intelligence.zip',
+		sha256: '8976a047f0945bce69a5a8fe979908e5e53957eb6c7b9411db320b8a9d73fc66',
 	},
 ];
 

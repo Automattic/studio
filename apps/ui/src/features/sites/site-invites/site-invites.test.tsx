@@ -17,7 +17,8 @@ const link = 'https://acme.test/wp-login.php?action=agents-invite&token=secret';
 function setup( {
 	multiplayer = true,
 	channels = [],
-}: { multiplayer?: boolean; channels?: SiteInvites[ 'channels' ] } = {} ) {
+	emailOnly = false,
+}: { multiplayer?: boolean; channels?: SiteInvites[ 'channels' ]; emailOnly?: boolean } = {} ) {
 	const connector = createFakeConnector(
 		{ preferences: { multiplayer } },
 		{
@@ -30,6 +31,7 @@ function setup( {
 			{ id: 'baker', name: 'Baker' },
 		],
 		canInviteToAll: true,
+		emailOnly,
 		channels,
 		invites: [],
 	};
@@ -56,7 +58,7 @@ function setup( {
 			expires_gmt: '2099-01-02 12:00:00',
 		};
 		site.invites.push( invite );
-		return { invite, url: link, email_sent: !! input.email };
+		return { invite, url: emailOnly ? '' : link, email_sent: !! input.email };
 	} );
 	const { user } = renderApp( {
 		connector,
@@ -120,6 +122,20 @@ it( 'emails an invite to an existing channel and all bots', async () => {
 		email: 'dana@example.com',
 		role: '',
 	} );
+} );
+
+it( 'asks for an email and shows no link on a site without links', async () => {
+	const { user, openInvites, calls } = setup( { emailOnly: true } );
+	const dialog = await openInvites();
+	await user.click( await dialog.findByRole( 'checkbox', { name: 'Helper' } ) );
+	await user.click( dialog.getByRole( 'button', { name: 'Send invite' } ) );
+	const email = dialog.getByRole( 'textbox', { name: 'Email' } );
+	expect( email ).toBeInvalid();
+	expect( calls( 'createChannel' ) ).toHaveLength( 0 );
+	fireEvent.change( email, { target: { value: 'dana@example.com' } } );
+	await user.click( dialog.getByRole( 'button', { name: 'Send invite' } ) );
+	expect( await dialog.findByText( 'Invite sent to dana@example.com.' ) ).toBeVisible();
+	expect( dialog.queryByRole( 'textbox', { name: 'Invite link' } ) ).not.toBeInTheDocument();
 } );
 
 it( 'offers invites only in multiplayer mode', async () => {

@@ -67,9 +67,7 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 		( connector.capabilities.localMachine || connector.removeLiveSite );
 	const [ inviting, setInviting ] = useState( false );
 	const { data: preferences } = useUserPreferences();
-	// Only a server Studio runs commands on can take invites from here.
-	const canInvite =
-		!! preferences?.multiplayer && remote?.provider === 'ssh' && !! site.agents?.length;
+	const canInvite = !! preferences?.multiplayer && !! site.agents?.length && ! site.agentsOnly;
 	const togglePinned = () => togglePin( sitePinKey( site.id ) );
 	const [ renaming, setRenaming ] = useState( false );
 	const rename = () => setRenaming( true );

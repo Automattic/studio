@@ -40,7 +40,8 @@ import type { CreatedSiteInvite, SiteInvite, SiteInvites } from '@studio/provide
 
 const NEW_CHANNEL = 'new';
 
-// Invites people to a live site's channel and the bots there, by a link anyone can use or by email.
+// Invites people to a live site's channel and the bots there, by email or, where the site has them,
+// by a link anyone can use.
 export function SiteInvitesDialog( { site, onClose }: { site: SiteDetails; onClose: () => void } ) {
 	const { invites, create, cancel } = useSiteInvites( site );
 	const created = create.data;
@@ -84,7 +85,7 @@ export function SiteInvitesDialog( { site, onClose }: { site: SiteDetails; onClo
 type Invites = ReturnType< typeof useSiteInvites >;
 
 function InviteForm( { data, create }: { data: SiteInvites; create: Invites[ 'create' ] } ) {
-	const { agents, channels } = data;
+	const { agents, channels, emailOnly } = data;
 	const id = useId();
 	const [ email, setEmail ] = useState( '' );
 	const [ access, setAccess ] = useState( 'chat' );
@@ -103,6 +104,14 @@ function InviteForm( { data, create }: { data: SiteInvites; create: Invites[ 'cr
 		...channels.map( ( { id: value, name } ) => ( { value: String( value ), label: name } ) ),
 		{ value: NEW_CHANNEL, label: __( 'New channel' ) },
 	];
+	let emailHelp: string = __( 'Leave empty for a link anyone can use for 7 days.' );
+	if ( emailOnly ) {
+		emailHelp = __(
+			'They accept within 7 days, with a WordPress.com account that uses this address.'
+		);
+	} else if ( address ) {
+		emailHelp = __( 'The invite works once, for this address, within 7 days.' );
+	}
 	const submit = ( event: FormEvent ) => {
 		event.preventDefault();
 		if ( sending ) return;
@@ -120,22 +129,21 @@ function InviteForm( { data, create }: { data: SiteInvites; create: Invites[ 'cr
 		<form className={ styles.form } onSubmit={ submit }>
 			<FieldGroup>
 				<Field>
-					<FieldLabel htmlFor={ `${ id }-email` }>{ __( 'Email (optional)' ) }</FieldLabel>
+					<FieldLabel htmlFor={ `${ id }-email` }>
+						{ emailOnly ? __( 'Email' ) : __( 'Email (optional)' ) }
+					</FieldLabel>
 					<Input
 						id={ `${ id }-email` }
 						type="email"
+						required={ emailOnly }
 						value={ email }
 						disabled={ sending }
 						aria-describedby={ `${ id }-email-help` }
 						onChange={ ( event ) => setEmail( event.target.value ) }
 					/>
-					<FieldDescription id={ `${ id }-email-help` }>
-						{ address
-							? __( 'The invite works once, for this address, within 7 days.' )
-							: __( 'Leave empty for a link anyone can use for 7 days.' ) }
-					</FieldDescription>
+					<FieldDescription id={ `${ id }-email-help` }>{ emailHelp }</FieldDescription>
 				</Field>
-				{ address && (
+				{ ( address || emailOnly ) && (
 					<Field>
 						<FieldLabel>{ __( 'Access' ) }</FieldLabel>
 						<Select
@@ -246,14 +254,14 @@ function InviteForm( { data, create }: { data: SiteInvites; create: Invites[ 'cr
 					loading={ sending }
 					disabled={ ( ! all && ! chosen.length ) || ( isNew && ! channelName.trim() ) }
 				>
-					{ address ? __( 'Send invite' ) : __( 'Create link' ) }
+					{ address || emailOnly ? __( 'Send invite' ) : __( 'Create link' ) }
 				</Button>
 			</DialogFooter>
 		</form>
 	);
 }
 
-// The site gives the link only once, so it's shown for an emailed invite too.
+// The site gives a link only once, so it's shown for an emailed invite too.
 function CreatedInvite( {
 	created: { invite, url, email_sent: sent },
 	onAnother,
@@ -262,7 +270,12 @@ function CreatedInvite( {
 	onAnother: () => void;
 } ) {
 	let message: string = __( 'Anyone with this link can join until it expires or you cancel it.' );
-	if ( invite.email && sent ) {
+	if ( ! url ) {
+		message = sprintf(
+			/* translators: %s: email address. */ __( 'Invite sent to %s.' ),
+			invite.email
+		);
+	} else if ( invite.email && sent ) {
 		message = sprintf(
 			/* translators: %s: email address. */
 			__( 'Invite sent to %s. You can share the link too.' ),
@@ -281,12 +294,14 @@ function CreatedInvite( {
 				<AlertTitle>{ __( 'Invite ready' ) }</AlertTitle>
 				<AlertDescription>{ message }</AlertDescription>
 			</Alert>
-			<InputGroup>
-				<InputGroupInput readOnly value={ url } aria-label={ __( 'Invite link' ) } />
-				<InputGroupAddon align="inline-end">
-					<CopyButton text={ url } label={ __( 'Copy link' ) } />
-				</InputGroupAddon>
-			</InputGroup>
+			{ url && (
+				<InputGroup>
+					<InputGroupInput readOnly value={ url } aria-label={ __( 'Invite link' ) } />
+					<InputGroupAddon align="inline-end">
+						<CopyButton text={ url } label={ __( 'Copy link' ) } />
+					</InputGroupAddon>
+				</InputGroup>
+			) }
 			<DialogFooter>
 				<Button variant="outline" onClick={ onAnother }>
 					{ __( 'Invite someone else' ) }

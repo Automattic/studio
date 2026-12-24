@@ -955,12 +955,15 @@ export interface SiteInvites {
 	agents: Pick< SiteAgent, 'id' | 'name' >[];
 	// Whether the user can give access to all bots, including ones added later.
 	canInviteToAll: boolean;
+	// Whether every invite needs an email address, on a site that has no links anyone can use.
+	emailOnly: boolean;
 	channels: SiteInviteChannel[];
 	invites: SiteInvite[];
 }
 
 export interface CreatedSiteInvite {
 	invite: SiteInvite;
+	// Empty when only the emailed person gets the link.
 	url: string;
 	email_sent: boolean;
 }

@@ -15,10 +15,10 @@ import { readSidebarSites } from './user-settings';
 export {
 	getSiteConversation,
 	getWpcomSiteVisibility as getSiteVisibility,
-	isSiteMemberAction,
+	isSiteAgentsAction,
 	listConversationAgents,
 	listSiteConversations,
-	runConversationMemberAction,
+	runSiteAgentsAction,
 	setWpcomSiteVisibility as setSiteVisibility,
 } from '@studio/providers/wpcom/browser';
 import type { AccountSite } from '@studio/common/lib/remote-sites';

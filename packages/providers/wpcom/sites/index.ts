@@ -1,7 +1,6 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { NotConnectedError, RemoteSiteError } from '../../errors';
-import { isSiteMemberAction } from '../../site-members';
 import { pushOverSsh } from '../../ssh/push';
 import { runSsh } from '../../ssh/shell';
 import { wpcomClient } from '../api';
@@ -41,7 +40,8 @@ import {
 	getSiteConversation,
 	listConversationAgents,
 	listSiteConversations,
-	runConversationMemberAction,
+	isSiteAgentsAction,
+	runSiteAgentsAction,
 } from './agent';
 import { createTusUpload } from './upload';
 import { getWpcomSiteVisibility, setWpcomSiteVisibility } from './visibility';
@@ -303,9 +303,9 @@ async function pushThroughJetpack(
 
 export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 	async action( config, name, input ) {
-		if ( isSiteMemberAction( name ) ) {
+		if ( isSiteAgentsAction( name ) ) {
 			const blogId = z.coerce.number().int().positive().parse( input.site );
-			return runConversationMemberAction( { token: requireToken( config ), blogId }, name, input );
+			return runSiteAgentsAction( { token: requireToken( config ), blogId }, name, input );
 		}
 		if ( name !== 'plan-purchase' ) throw new Error( 'Unknown WordPress.com site action' );
 		const siteId = z.coerce.number().int().positive().parse( input.siteId );

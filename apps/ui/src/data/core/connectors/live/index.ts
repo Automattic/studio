@@ -13,8 +13,8 @@ import {
 	keepSiteInSidebar,
 	listSidebarSites,
 	listConversationAgents,
-	isSiteMemberAction,
-	runConversationMemberAction,
+	isSiteAgentsAction,
+	runSiteAgentsAction,
 	sendSiteConversationMessage,
 	listSiteConversations,
 	onSignInChanged,
@@ -328,12 +328,8 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		removeRemoteSite: ( _provider, id ) => keepInSidebar( Number( id ), false ),
 		resolveRemoteSite: local( 'resolveRemoteSite' ),
 		runSitesAction: async ( _provider, action, input = {} ) =>
-			isSiteMemberAction( action )
-				? runConversationMemberAction(
-						{ token: token(), blogId: Number( input.site ) },
-						action,
-						input
-				  )
+			isSiteAgentsAction( action )
+				? runSiteAgentsAction( { token: token(), blogId: Number( input.site ) }, action, input )
 				: local( 'runSitesAction' )(),
 		disconnectRemoteSite: local( 'disconnectRemoteSite' ),
 		getSiteCreationVisibility: async () => null,

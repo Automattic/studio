@@ -8,10 +8,10 @@ const run = promisify( execFile );
 // One of Windows' own programs, which an app's PATH doesn't always include, or has another program
 // of the same name before, such as Git's `whoami`.
 export function windowsExecutable( ...segments: string[] ): string | undefined {
+	// A worker's copy of the environment is case-sensitive, and Git Bash names it SYSTEMROOT.
+	const root = process.env.SystemRoot ?? process.env.SYSTEMROOT;
 	const file =
-		process.platform === 'win32' && process.env.SystemRoot
-			? path.join( process.env.SystemRoot, 'System32', ...segments )
-			: undefined;
+		process.platform === 'win32' && root ? path.join( root, 'System32', ...segments ) : undefined;
 	return file && existsSync( file ) ? file : undefined;
 }
 

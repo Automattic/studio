@@ -58,6 +58,10 @@ const attr = ( element: Element, name: string ) =>
 const elementsOf = ( node: Element ) => node.childNodes.filter( isElement );
 const blank = ( node: Node ) =>
 	node.nodeName === '#text' && ! ( node as DefaultTreeAdapterTypes.TextNode ).value.trim();
+const hasText = ( node: Node ): boolean =>
+	isElement( node )
+		? node.childNodes.some( hasText )
+		: node.nodeName === '#text' && ! blank( node );
 const holdsBlocks = ( element: Element ): boolean =>
 	elementsOf( element ).some( ( child ) => BLOCKS.has( child.tagName ) || holdsBlocks( child ) );
 const inline = ( node: Node ) =>
@@ -85,10 +89,9 @@ function summaryOf( summary: Element ): string {
 	const names = classOf( summary );
 	const label = attr( summary, 'aria-label' )?.replace( /&/gu, '&amp;' ).replace( /</gu, '&lt;' );
 	const content = words( serialize( summary ) );
-	const drawn = /[^\s\u2060]/u.test( content.replace( /<[^>]*>/gu, '' ) );
 	return (
 		( names ? `<span class="${ names }">${ content }</span>` : content ) +
-		( label && ! drawn ? `<b class="screen-reader-text">${ label }</b>` : '' )
+		( label && ! hasText( summary ) ? `<b class="screen-reader-text">${ label }</b>` : '' )
 	);
 }
 const empty = ( element: Element ) =>

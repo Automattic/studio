@@ -171,7 +171,7 @@ const wordsSchema = {
 
 const nameOrPath = Type.String( { description: 'The site name or file system path.' } );
 
-export const designModelsTool = defineTool(
+const designModelsTool = defineTool(
 	'design_models',
 	'A step of the work-of-art skill. Lists the models that can design the site, for the user to pick from when there is more than one.',
 	{},

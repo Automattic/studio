@@ -14,6 +14,10 @@ const organizationBotsSchema = z.array(
 		id: z.string(),
 		name: z.string(),
 		icon: z.string().optional(),
+		// What it's there to do, in the words of whoever added it.
+		job: z.string().optional(),
+		// Which messages it answers: its response policy in the home.
+		answers: z.enum( [ 'always', 'mention', 'never' ] ).optional(),
 		// The model the bot runs on. Without one, Studio picks its default.
 		model: z.string().optional(),
 		files: z.array( z.object( { filename: z.string(), layer: z.string(), path: z.string() } ) ),
@@ -30,7 +34,9 @@ const getBotsPath = () => path.join( getOrganizationDirectory(), 'bots.json' );
 /** The organization's bots as its home last listed them, without Studio's own agent. */
 export async function readOrganizationBots(): Promise< OrganizationBot[] > {
 	try {
-		return organizationBotsSchema.parse( JSON.parse( await fs.readFile( getBotsPath(), 'utf8' ) ) );
+		return organizationBotsSchema
+			.parse( JSON.parse( await fs.readFile( getBotsPath(), 'utf8' ) ) )
+			.filter( ( { id } ) => id !== STUDIO_BOT.id );
 	} catch {
 		return [];
 	}
@@ -42,19 +48,54 @@ export async function saveOrganizationBots( listed: unknown ): Promise< Organiza
 	return bots;
 }
 
+// What the apps show of a bot.
+export type ListedBot = Pick< OrganizationBot, 'id' | 'name' | 'icon' | 'job' | 'answers' >;
+
+/** A bot to add, or with an id, one to change. */
+const botDraftSchema = z.object( {
+	id: z.string().optional(),
+	name: z.string().trim().min( 1 ),
+	job: z.string().trim(),
+} );
+/** Which messages a bot answers, Studio's own agent included. Saved on its own. */
+const botAnswersSchema = z.object( {
+	id: z.string(),
+	answers: z.enum( [ 'always', 'mention' ] ),
+} );
+export const botChangeSchema = z.union( [ botAnswersSchema, botDraftSchema ] );
+export type BotChange = z.infer< typeof botChangeSchema >;
+
+async function runOrganizationCommand(
+	execute: ExecuteCliCommand,
+	args: string[]
+): Promise< ListedBot[] > {
+	if ( ! isMultiplayerEnabled() ) {
+		return [];
+	}
+	const bots = await runCliCommand( execute, [ 'code', ...args ], organizationBotsSchema );
+	return bots.length > 1
+		? bots.map( ( { id, name, icon, job, answers } ) => ( { id, name, icon, job, answers } ) )
+		: [];
+}
+
 /**
  * The bots a message can mention, for the apps, through `studio code organization`, which sets the
  * home up the first time. Studio's own agent is one once there's another. None unless
  * multiplayer is on.
  */
-export async function getOrganizationBots(
-	execute: ExecuteCliCommand
-): Promise< { id: string; name: string; icon?: string }[] > {
-	if ( ! isMultiplayerEnabled() ) {
-		return [];
-	}
-	const bots = await runCliCommand( execute, [ 'code', 'organization' ], organizationBotsSchema );
-	return bots.length
-		? [ ...bots.map( ( { id, name, icon } ) => ( { id, name, icon } ) ), STUDIO_BOT ]
-		: [];
-}
+export const getOrganizationBots = ( execute: ExecuteCliCommand ) =>
+	runOrganizationCommand( execute, [ 'organization' ] );
+
+/** Adds or changes a bot, and resolves with the bots there are now. */
+export const saveOrganizationBot = ( execute: ExecuteCliCommand, change: BotChange ) =>
+	runOrganizationCommand( execute, [
+		'organization-bot',
+		'save',
+		...Object.entries( change ).flatMap( ( [ key, value ] ) =>
+			value === undefined ? [] : [ `--${ key }=${ value }` ]
+		),
+	] );
+
+/** Deletes a bot with its files, and resolves with the bots left. */
+export const deleteOrganizationBot = ( execute: ExecuteCliCommand, id: string ) =>
+	runOrganizationCommand( execute, [ 'organization-bot', 'delete', `--id=${ id }` ] );

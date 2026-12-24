@@ -1,15 +1,30 @@
-import { useQuery } from '@tanstack/react-query';
-import { useConnector } from '@/data/core';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useConnector, type BotChange } from '@/data/core';
 
-/** The bots of a chat on this computer, none while they load. */
+const ORGANIZATION_BOTS_QUERY_KEY = [ 'organization-bots' ];
+
+/** The bots of the chats on this computer. The first time, setting them up takes about a minute. */
 export function useOrganizationBots( { enabled }: { enabled: boolean } ) {
 	const connector = useConnector();
 	return useQuery( {
-		queryKey: [ 'organization-bots' ],
+		queryKey: ORGANIZATION_BOTS_QUERY_KEY,
 		queryFn: () => connector.getOrganizationBots(),
 		enabled,
 		staleTime: 60_000,
 		// Kept across a restart, a list from before a bot was added would hide it.
 		meta: { persist: false },
-	} ).data;
+	} );
+}
+
+/** Adds, changes or deletes a bot. The composer can mention a new one right after. */
+export function useUpdateOrganizationBots() {
+	const connector = useConnector();
+	const queryClient = useQueryClient();
+	return useMutation( {
+		mutationFn: ( change: BotChange | { remove: string } ) =>
+			'remove' in change
+				? connector.deleteOrganizationBot( change.remove )
+				: connector.saveOrganizationBot( change ),
+		onSuccess: ( bots ) => queryClient.setQueryData( ORGANIZATION_BOTS_QUERY_KEY, bots ),
+	} );
 }

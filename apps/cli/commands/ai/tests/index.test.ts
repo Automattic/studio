@@ -640,6 +640,12 @@ describe( 'AI runCommand — group chat', () => {
 		expect( takeHomeTurn ).not.toHaveBeenCalled();
 	} );
 
+	it( 'answers as Studio when no bot is set to', async () => {
+		( takeHomeTurn as Mock ).mockResolvedValue( { chat: 'home-chat', turn: null } );
+		await say( 'Hello' );
+		expect( repliers() ).toEqual( [ 'Studio' ] );
+	} );
+
 	it( 'answers as Studio when the home can’t run', async () => {
 		( takeHomeTurn as Mock ).mockRejectedValue( new Error( 'broken' ) );
 		await say( 'Hello' );

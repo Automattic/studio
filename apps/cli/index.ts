@@ -154,7 +154,7 @@ export async function main() {
 			{ registerCommand: registerAiCommand },
 			{ registerCommand: registerAiConnectCommand },
 			{ registerCommand: registerAiSignInPreviewCommand },
-			{ registerCommand: registerAiOrganizationCommand },
+			{ registerCommand: registerAiOrganizationCommand, registerBotCommand: registerAiBotCommand },
 			{ setSshAgentHost },
 			{ sshAgentHost },
 		] = await Promise.all( [
@@ -170,6 +170,7 @@ export async function main() {
 		registerAiConnectCommand( aiYargs );
 		registerAiSignInPreviewCommand( aiYargs );
 		registerAiOrganizationCommand( aiYargs );
+		registerAiBotCommand( aiYargs );
 		aiYargs.command(
 			'sessions',
 			__( 'List, resume, and delete code sessions' ),

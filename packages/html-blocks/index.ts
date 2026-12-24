@@ -107,14 +107,15 @@ ${ scope } .wp-block-details > summary::-webkit-details-marker { display: none; 
 }
 
 /**
- * Selectors widened to what the blocks made here carry instead: a `role` attribute's class, and the
- * image an inline SVG becomes.
+ * Selectors widened to what the blocks made here carry instead: a `role` attribute's class, a class
+ * that no longer comes first, and the image an inline SVG becomes.
  */
 export function blockSelectors( css: string ): string {
 	const root = postcss.parse( css );
 	root.walkRules( ( rule ) => {
 		rule.selector = rule.selector
 			.replace( /\[role="([\w-]+)"\]/gu, ':is([role="$1"], .has-role-$1)' )
+			.replace( /\[class\^=(["'])([\w-]+)\1\]/gu, ':is([class^="$2"], [class*=" $2"])' )
 			.replace( /(?<![\w.#-])svg(?![\w-])/gu, ':is(svg, :where(.is-icon))' );
 	} );
 	return root.toString();

@@ -138,6 +138,11 @@ function inPalette( css: string, tokens: BrandTokens ): { css: string; moved: st
 	};
 	const root = postcss.parse( css );
 	root.walkDecls( ( declaration ) => {
+		// The brand's own properties are set already; set again, one would come to name itself.
+		if ( properties.some( ( { name } ) => name === declaration.prop ) ) {
+			declaration.remove();
+			return;
+		}
 		declaration.value = outsideStringsAndUrls( declaration.value, ( plain ) =>
 			plain.replace( /(?<![\w-])#(?:[0-9a-f]{6}|[0-9a-f]{3})(?![\w-])/giu, recoloured )
 		);

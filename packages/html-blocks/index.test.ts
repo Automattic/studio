@@ -96,6 +96,11 @@ describe( 'blocksFromHtml', () => {
 			'.menu :is(svg, :where(.is-icon)){width:20px;mask:url(a.svg)}'
 		) );
 
+	it( 'keeps a class selector matching once a block puts its own class first', () =>
+		expect( blockSelectors( '[class^="s-"] ul{margin:0}' ) ).toBe(
+			':is([class^="s-"], [class*=" s-"]) ul{margin:0}'
+		) );
+
 	it( 'publishes nothing that runs', () => {
 		const icons: string[] = [];
 		const blocks = blocksFromHtml(

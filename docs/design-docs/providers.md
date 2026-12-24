@@ -103,11 +103,11 @@ The catalogs of the providers pi runs (Anthropic, OpenAI, Google Gemini, Meta, x
 
 Anthropic's catalog is the Claude models Anthropic lists for the account, with prices only for an API key. The newest of each family is recommended, and the account offers those until the user picks others in the settings. Its ids are Anthropic's own (`claude-opus-5-5`), the ids other providers serving the model use, so a catalog says which ids are its own by their prefixes (`ai.catalog.prefixes`).
 
-OpenAI's catalog is the GPT models OpenAI lists for the API key, or the ChatGPT plan's own list, which says what each model is for and hides some. Keeping the models that reason leaves out GPT-4o and GPT-4.1. The newest of Studio's families (Terra, Sol) are recommended, and only an API key's models show their price.
+OpenAI's catalog is the GPT models OpenAI lists for the API key, or the ChatGPT plan's own list, which says what each model is for and hides some. Keeping the models that reason leaves out GPT-4o and GPT-4.1. The newest of Studio's families (Terra, Sol, Astra) are recommended, and only an API key's models show their price.
 
-Google Gemini's catalog is the chat models Google lists for the key (Pro, Flash, Flash Lite, Hydrogen, Neon, Argon, Carbon), with their prices, leaving out aliases such as `gemini-flash-latest` and models made for one task such as Computer Use. The newest of Studio's families (Hydrogen, Neon, Carbon) are recommended.
+Google Gemini's catalog is the chat models Google lists for the key (Pro, Flash, Flash Lite, Helium, Neon, Carbon), with their prices, leaving out aliases such as `gemini-flash-latest` and models made for one task such as Computer Use. The newest of Studio's families (Helium, Neon, Carbon) are recommended.
 
-Meta's catalog is the Muse models Meta lists for the key, with their prices; a `-contributor` model is a family of its own. xAI's is the Grok models xAI lists for the API key or the Grok plan, with prices only for a key.
+Meta's catalog is the Muse models Meta lists for the key, with their prices. xAI's is the Grok models xAI lists for the API key or the Grok plan, with prices only for a key.
 
 The Local LLM connector's catalog is the chat models the user's server lists, less those it says only make embeddings. Connecting offers them all, those the server says call tools first, and the settings narrow them like OpenRouter's. Its model ids are `local-llm/` and the server's name for the model (`local-llm/qwen3:0.6b`). Chats on these models need no internet, and analytics never name them.
 

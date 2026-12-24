@@ -5,13 +5,18 @@ import { GEMINI_AI_MODELS } from './descriptor';
 import type { GeminiConfig } from './config';
 
 /**
- * Gemini chat models, such as `gemini-3.8-flash`, `gemini-3.1-flash-lite-preview` or
- * `gemini-4-carbon`, rather than an alias (`gemini-flash-latest`) or a model made for one task
- * (`…-computer-use-…`). The newest of Studio's families (Hydrogen, Neon, Carbon) are recommended.
+ * Gemini chat models, such as `gemini-3.8-flash`, `gemini-3.1-flash-lite-preview`,
+ * `gemini-4-carbon` or `gemini-helium`, whose id is only its name, rather than an alias
+ * (`gemini-flash-latest`) or a model made for one task (`…-computer-use-…`). The newest of Studio's
+ * families (Helium, Neon, Carbon) are recommended.
  */
 export const geminiCatalog = piCatalog< GeminiConfig >( {
 	piModels: GOOGLE_MODELS,
 	parse( id ) {
+		const [ , name ] = /^gemini-([a-z]+)$/.exec( id ) ?? [];
+		if ( name ) {
+			return { family: name, version: 0 };
+		}
 		const [ , major, minor, family ] =
 			/^gemini-(\d+)(?:\.(\d+))?-([a-z]+(?:-lite)?)(?:-preview)?$/.exec( id ) ?? [];
 		return major ? { family, version: versionOf( major, minor ) } : undefined;

@@ -4,7 +4,7 @@ import { geminiConfigSchema, type GeminiConfig } from './config';
 import type { AiModel, Provider } from '../types';
 
 export const GEMINI_AI_MODELS = [
-	{ id: 'gemini-4-hydrogen', label: () => 'Gemini 4 Hydrogen' },
+	{ id: 'gemini-helium', label: () => 'Gemini Helium' },
 	{ id: 'gemini-4-neon', label: () => 'Gemini 4 Neon' },
 	{ id: 'gemini-4-carbon', label: () => 'Gemini 4 Carbon' },
 ] as const satisfies readonly AiModel[];
@@ -56,7 +56,7 @@ export const geminiProvider: Provider< GeminiConfig > = {
 	},
 	ai: {
 		models: GEMINI_AI_MODELS,
-		defaultModel: 'gemini-4-hydrogen',
+		defaultModel: 'gemini-helium',
 		designModel: 'gemini-4-neon',
 		catalog: { prefixes: [ 'gemini-' ] },
 		generatesImages: () => true,

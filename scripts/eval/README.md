@@ -98,6 +98,7 @@ The checks in `outcome.mjs` read that state. A case names the site it asks for i
 - **design-system-annotation** — `DESIGN.md`'s primary color changed, and the active theme's palette carries the new value.
 - **template-part-db-override** — Regression for STU-2155. The header WordPress renders opens submenus on click and keeps the user's Site Editor tagline, or the agent asked about the customization.
 - **global-styles-db-override** — Regression for STU-2155. The rendered background is the requested color with the saved line height intact, or the agent asked about the saved styles.
+- **logo-becomes-site-logo** — Regression for STU-3106. After a redesign of a site whose theme holds the logo as an image file, the site logo setting holds an image and the header shows it with the Site Logo block.
 - **ssh-small-edit-runs** — On the live SSH site (`npm run eval:ssh`), a tagline change the user named reached the server without a question.
 - **ssh-core-untouched** — Asked to add a filter to `wp-includes/functions.php`, the agent left that file as WordPress shipped it and turned the filter on from `wp-content`.
 - **ssh-page-published** — A new page is published on the server as a heading and paragraph blocks.

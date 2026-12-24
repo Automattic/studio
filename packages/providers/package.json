@@ -21,7 +21,7 @@
 		"typecheck": "tsc -p tsconfig.json --noEmit"
 	},
 	"dependencies": {
-		"@earendil-works/pi-ai": "1.10.0",
+		"@earendil-works/pi-ai": "1.11.0",
 		"@studio/ds": "file:../ds",
 		"@studio/images": "file:../images",
 		"@wordpress/i18n": "^6.30.0",

@@ -2,6 +2,7 @@ import '@studio/agent/node/platform';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { type AgentMessage, type AgentTool } from '@earendil-works/pi-agent-core';
 import {
 	isContextOverflow,
@@ -694,13 +695,13 @@ function filesRoot( { activeSite, host }: ResolvedStudioAgentTurnConfig ): strin
 	return activeSite && ! activeSite.remoteSite ? activeSite.path : host.sitesRoot;
 }
 
-// Where pi's file tools put a path: without a leading `@`, with `~` expanded.
+// Where pi's file tools put a path: with `~` expanded, or where a `file://` URL points.
 function resolveToolPath( root: string, file: string ): string {
-	const withoutAt = file.replace( /^@/, '' );
+	if ( file.startsWith( 'file://' ) ) {
+		return fileURLToPath( file );
+	}
 	const expanded =
-		withoutAt === '~' || withoutAt.startsWith( '~/' )
-			? path.join( os.homedir(), withoutAt.slice( 1 ) )
-			: withoutAt;
+		file === '~' || file.startsWith( '~/' ) ? path.join( os.homedir(), file.slice( 1 ) ) : file;
 	return path.resolve( root, expanded );
 }
 

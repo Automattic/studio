@@ -264,7 +264,7 @@ describe( 'AI auth helpers', () => {
 	} );
 
 	it( 'designs with the provider’s own model, and offers Strong only with AI credits to spend', async () => {
-		const chat = { provider: 'anthropic', model: 'claude-sonnet-5-5' } as const;
+		const chat = { provider: 'anthropic', model: 'claude-sonnet-5-6' } as const;
 		const labels = async () => ( await resolveDesignModels( chat ) ).map( ( { label } ) => label );
 		const anthropic = { method: 'api-key', apiKey: 'sk-ant' };
 		const quota = ( purchasedRemaining: number ) =>
@@ -276,16 +276,16 @@ describe( 'AI auth helpers', () => {
 
 		storeConfigs( { wpcom: { token: 'wpcom-token' }, anthropic } );
 		quota( 0 );
-		await expect( labels() ).resolves.toEqual( [ 'Opus 5.5' ] );
+		await expect( labels() ).resolves.toEqual( [ 'Opus 5.6' ] );
 		quota( 100 );
-		await expect( labels() ).resolves.toEqual( [ 'Strong', 'Opus 5.5' ] );
+		await expect( labels() ).resolves.toEqual( [ 'Strong', 'Opus 5.6' ] );
 		// In another agent app, whose own model is the other choice.
 		await expect( resolveDesignModels() ).resolves.toEqual( [
 			{ id: 'wpcom', provider: 'WordPress.com', label: 'Strong' },
 		] );
 
 		// The user left Opus out of the models they picked.
-		storeConfigs( { anthropic: { ...anthropic, models: [ { id: 'claude-sonnet-5-5' } ] } } );
-		await expect( labels() ).resolves.toEqual( [ 'Sonnet 5.5' ] );
+		storeConfigs( { anthropic: { ...anthropic, models: [ { id: 'claude-sonnet-5-6' } ] } } );
+		await expect( labels() ).resolves.toEqual( [ 'Sonnet 5.6' ] );
 	} );
 } );

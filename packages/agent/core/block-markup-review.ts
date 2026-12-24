@@ -1,5 +1,6 @@
 import { isBlockMarkupFile, reviewBlockMarkup } from './block-markup';
 import { toText } from './bytes';
+import { spellingsOf } from './path-spellings';
 import { openSiteOf, type SiteAccessContext } from './site-access';
 import type { AgentToolResult } from '@earendil-works/pi-agent-core';
 
@@ -35,7 +36,7 @@ export function withBlockMarkupReview< TTool extends FileWritingTool >(
 			if ( typeof path !== 'string' ) {
 				return run();
 			}
-			const file = resolve( path );
+			let file = resolve( path );
 			// Write says what the file will hold, so only block markup is worth reading the file for.
 			if (
 				typeof written === 'string'
@@ -45,7 +46,18 @@ export function withBlockMarkupReview< TTool extends FileWritingTool >(
 				return run();
 			}
 			const site = await openSiteOf( context, [ file ] ).catch( () => undefined );
-			const before = site && ( await readBefore( site.files, file ) );
+			let before = site && ( await readBefore( site.files, file ) );
+			if ( site && written === undefined && before?.content === '' ) {
+				// Edit also finds a file under another spelling of its path, so review the one it changes.
+				for ( const spelling of spellingsOf( path ).slice( 1 ) ) {
+					const found = await readBefore( site.files, resolve( spelling ) );
+					if ( found.content !== '' ) {
+						file = resolve( spelling );
+						before = found;
+						break;
+					}
+				}
+			}
 			const result = await run();
 			if ( result.isError ) {
 				return result;

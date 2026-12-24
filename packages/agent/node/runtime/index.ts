@@ -2,7 +2,7 @@ import '@studio/agent/node/platform';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath } from 'url';
 import { type AgentMessage, type AgentTool } from '@earendil-works/pi-agent-core';
 import {
 	isContextOverflow,
@@ -696,27 +696,20 @@ function filesRoot( { activeSite, host }: ResolvedStudioAgentTurnConfig ): strin
 	return activeSite && ! activeSite.remoteSite ? activeSite.path : host.sitesRoot;
 }
 
-// Match the path normalization used by pi's file tools.
+// Where pi's file tools put a path: with `~` expanded, where a `file://` URL points, or, on Windows,
+// on the drive a shell path such as `/c/Users` names.
 function resolveToolPath( root: string, file: string ): string {
-	let normalized = file
-		.replace( /^@/, '' )
-		.replace( /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g, ' ' );
+	if ( file.startsWith( 'file://' ) ) {
+		return fileURLToPath( file );
+	}
 	if ( process.platform === 'win32' ) {
-		normalized = normalized.replace(
+		file = file.replace(
 			/^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/([^\\]*))?$/i,
 			( _, drive: string, name = '' ) => `${ drive }:/${ name }`
 		);
 	}
-	if (
-		normalized === '~' ||
-		normalized.startsWith( '~/' ) ||
-		( process.platform === 'win32' && normalized.startsWith( '~\\' ) )
-	) {
-		normalized = path.join( os.homedir(), normalized.slice( 1 ) );
-	} else if ( normalized.startsWith( 'file://' ) ) {
-		normalized = fileURLToPath( normalized );
-	}
-	return path.resolve( root, normalized );
+	const inHome = file === '~' || /^~[/\\]/.test( file );
+	return path.resolve( root, inHome ? path.join( os.homedir(), file.slice( 1 ) ) : file );
 }
 
 // Whether the site preview shows a page from before a change the turn made. A stale preview

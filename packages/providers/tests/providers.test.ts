@@ -103,7 +103,7 @@ describe( 'models', () => {
 		expect( getDefaultAiModel( 'wpcom' ) ).toBe( 'fast' );
 		expect( getDefaultAiModel( 'wpcom', { canUsePaidModels: true } ) ).toBe( 'balanced' );
 		expect( getDefaultAiModel( 'anthropic', { canUsePaidModels: true } ) ).toBe(
-			'claude-sonnet-5-5'
+			'claude-sonnet-5-6'
 		);
 	} );
 

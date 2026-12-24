@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'fs/promises';
 import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -52,4 +52,17 @@ it( 'fixes only the invalid block of a file', async () => {
 	expect( await readFile( path.join( root, 'page.html' ), 'utf8' ) ).toBe(
 		`${ block( 'One' ) }\n\n${ block( 'Two' ) }\n`
 	);
+} );
+
+it( 'checks the file Edit finds under another spelling of its path', async () => {
+	vi.mocked( validateBlocks ).mockResolvedValue( valid );
+	await writeFile( path.join( root, 'about us.html' ), block( 'Old' ) );
+	const tool = createFileTools( createDiskLiveSite( root ), createFakeHost( root ) ).find(
+		( { name } ) => name === 'Edit'
+	)!;
+	const result = await tool.execute( 'call', {
+		path: 'about\u00A0us.html',
+		edits: [ { oldText: 'Old', newText: 'New' } ],
+	} as never );
+	expect( JSON.stringify( result.content ) ).toContain( '1 block(s) checked' );
 } );

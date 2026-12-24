@@ -111,6 +111,21 @@ const api: IpcApi = {
 	readyForDeeplinks: () => ipcRendererSend( 'readyForDeeplinks' ),
 	getAbsolutePathFromSite: ( siteId, relativePath ) =>
 		ipcRendererInvoke( 'getAbsolutePathFromSite', siteId, relativePath ),
+	listSiteConversations: ( provider, id, agentId ) =>
+		ipcRendererInvoke( 'listSiteConversations', provider, id, agentId ),
+	sendSiteConversationMessage: ( provider, id, agentId, conversationId, message ) =>
+		ipcRendererInvoke(
+			'sendSiteConversationMessage',
+			provider,
+			id,
+			agentId,
+			conversationId,
+			message
+		),
+	listConversationAgents: ( provider, id ) =>
+		ipcRendererInvoke( 'listConversationAgents', provider, id ),
+	getSiteConversation: ( provider, id, agentId, conversationId ) =>
+		ipcRendererInvoke( 'getSiteConversation', provider, id, agentId, conversationId ),
 	getSiteVisibility: ( provider, id ) => ipcRendererInvoke( 'getSiteVisibility', provider, id ),
 	connectLiveSite: ( remoteSite ) => ipcRendererInvoke( 'connectLiveSite', remoteSite ),
 	signInLivePreview: ( remoteSite ) => ipcRendererInvoke( 'signInLivePreview', remoteSite ),

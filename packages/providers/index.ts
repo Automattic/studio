@@ -30,3 +30,4 @@ export {
 export { ConnectError, NotConnectedError, RemoteSiteError } from './errors';
 export { getSecretFields } from './secret';
 export type * from './types';
+export { ALL_SITE_AGENTS } from './types';

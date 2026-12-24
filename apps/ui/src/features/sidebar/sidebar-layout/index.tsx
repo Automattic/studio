@@ -32,9 +32,10 @@ import {
 import {
 	SidebarHeaderActionContext,
 	SidebarCollapsedContext,
+	SidebarFlyoutContext,
 	SidebarOpenContext,
-	SidebarHoverContext,
 	SidebarToggleContext,
+	type SidebarFlyoutState,
 } from '@/data/use-sidebar-collapsed';
 import { UserMenu } from '@/features/account';
 import { AppToasts } from '@/features/notifications';
@@ -108,7 +109,7 @@ function SidebarContents( {
 }
 
 interface SidebarFlyout {
-	state: 'closed' | 'hover' | 'open';
+	state: SidebarFlyoutState;
 	instant?: boolean;
 }
 
@@ -382,7 +383,7 @@ export function SidebarLayout( {
 			<SidebarCollapsedContext.Provider value={ ! docked }>
 				<SidebarOpenContext.Provider value={ open }>
 					<SidebarToggleContext.Provider value={ sidebarToggle }>
-						<SidebarHoverContext.Provider value={ { peek } }>
+						<SidebarFlyoutContext.Provider value={ flyout.state }>
 							<div
 								className={ styles.root }
 								onMouseUpCapture={ ( event ) => {
@@ -564,7 +565,7 @@ export function SidebarLayout( {
 								{ sidebarResize.isResizing ? <ResizeOverlay /> : null }
 								<AppToasts topCenter={ chatOnly } />
 							</div>
-						</SidebarHoverContext.Provider>
+						</SidebarFlyoutContext.Provider>
 					</SidebarToggleContext.Provider>
 				</SidebarOpenContext.Provider>
 			</SidebarCollapsedContext.Provider>

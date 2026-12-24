@@ -157,7 +157,7 @@ import {
 	type SiteEmailSummary,
 } from '@studio/common/sites/site-email';
 import { readSiteAgents } from '@studio/common/sites/site-agents';
-import { readActiveThemeSlug, readGlobalStyles } from '@studio/common/sites/site-identity';
+import { siteStyles } from '@studio/common/sites/site-identity';
 import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
 import { readSiteSource, type SiteSourceFile } from '@studio/common/sites/site-source';
 import {
@@ -248,7 +248,11 @@ export {
 	connectLiveSite,
 	signInLivePreview,
 	getSiteCreationVisibility,
+	getSiteConversation,
 	getSiteVisibility,
+	listConversationAgents,
+	listSiteConversations,
+	sendSiteConversationMessage,
 	setSiteVisibility,
 	addRemoteSite,
 	connectRemoteSite,
@@ -1223,13 +1227,7 @@ export async function getSiteDesign(
 	id: string
 ): Promise< SiteDesign | null > {
 	const site = await readSite( id );
-	return site
-		? readSiteDesign(
-				site.path,
-				() => readActiveThemeSlug( executeCliCommand, site ),
-				() => readGlobalStyles( executeCliCommand, site )
-		  )
-		: null;
+	return site ? readSiteDesign( site.path, siteStyles( executeCliCommand, site ) ) : null;
 }
 
 export async function getSiteAgents(
@@ -1248,7 +1246,7 @@ export async function fixSiteDesignDrift(
 	return site
 		? fixSiteDesign(
 				site.path,
-				() => readActiveThemeSlug( executeCliCommand, site ),
+				siteStyles( executeCliCommand, site ),
 				designFixesSchema.parse( fixes )
 		  )
 		: null;

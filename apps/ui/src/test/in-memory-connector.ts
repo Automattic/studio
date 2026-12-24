@@ -380,6 +380,12 @@ export function createInMemoryConnector(
 			localChanged: null,
 			previewChanged: null,
 		} ),
+		listSiteConversations: async () => [],
+		sendSiteConversationMessage: async () => undefined,
+		listConversationAgents: async () => [],
+		getSiteConversation: async () => {
+			throw new Error( 'Mock the conversation to open it in this test.' );
+		},
 		getSiteVisibility: async () => {
 			throw new Error( 'Visibility unavailable' );
 		},
@@ -747,6 +753,7 @@ export function createInMemoryConnector(
 		capabilities: {
 			nativeFolderPicker: true,
 			chatMentions: true,
+			selectionReplyShortcut: true,
 			studioLogs: true,
 			loopbackSignIn: true,
 			localMachine: true,

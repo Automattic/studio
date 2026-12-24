@@ -15,7 +15,9 @@ import {
 	UnlockIcon,
 } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
+import { createElement } from 'react';
 
+import styles from './style.module.css';
 import type { SkillSlashCommand } from '@studio/agent/protocol/slash-commands';
 import type { ChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import type { Command, CommandGroup } from '@studio/ds';
@@ -141,10 +143,12 @@ export function getCommandGroups( {
 	skills,
 	matches,
 	searching = false,
+	showCommandNames = false,
 }: {
 	skills: SkillSlashCommand[];
 	matches: SkillSlashCommand[];
 	searching?: boolean;
+	showCommandNames?: boolean;
 } ): CommandGroup[] {
 	const isSkill = ( command: SkillSlashCommand ) =>
 		skills.some( ( skill ) => skill.name === command.name );
@@ -157,6 +161,10 @@ export function getCommandGroups( {
 			icon: skill
 				? getSkillIcon( command.name )
 				: command.icon ?? COMMAND_ICONS[ command.name ] ?? SparklesIcon,
+			trailing:
+				skill && showCommandNames && command.displayName
+					? createElement( 'span', { className: styles.commandName }, `/${ command.name }` )
+					: undefined,
 		};
 	};
 	const actions = matches

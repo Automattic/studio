@@ -49,6 +49,7 @@ import {
 	useSessions,
 	useSetSessionThinking,
 } from '@/data/queries/use-sessions';
+import { useOrganizationBots } from '@/data/queries/use-organization-bots';
 import { useSiteAgents } from '@/data/queries/use-site-agents';
 import { resolveDraftSiteAgent, useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
@@ -187,16 +188,21 @@ function SessionViewContent( {
 		}
 	}, [ navigate, sessionId, siteExists ] );
 	const effectiveEnvironment = isLiveSiteId( ownerSite?.id ) ? 'live' : 'local';
-	const agents = useSiteAgents( ownerSite );
 	const recordedSiteAgent =
 		data && sessionSummary?.ownerSiteId
 			? getSessionSiteAgent( data.entries, sessionSummary.ownerSiteId )
 			: undefined;
-	const siteAgent = sessionId
-		? recordedSiteAgent
-		: resolveDraftSiteAgent( ownerSite, agents, draft );
 	const { data: preferences } = useUserPreferences();
 	const multiplayer = !! preferences?.multiplayer;
+	// With multiplayer on, a new chat on this computer is with the organization's bots. One started
+	// with a site's own agent stays with that site's agents.
+	const inOrganization = multiplayer && effectiveEnvironment === 'local' && ! recordedSiteAgent;
+	const agents = useSiteAgents( inOrganization ? undefined : ownerSite );
+	const siteAgent =
+		sessionId || inOrganization
+			? recordedSiteAgent
+			: resolveDraftSiteAgent( ownerSite, agents, draft );
+	const organizationBots = useOrganizationBots( { enabled: inOrganization } );
 	// WordPress.com runs one agent per site, so a chat there switches agents instead.
 	const mentionsAgents =
 		multiplayer &&
@@ -904,7 +910,7 @@ function SessionViewContent( {
 						onAnnotate={ beginAnnotating }
 						annotationDisabled={ ! ownerSite || ! preview }
 						environment={ effectiveEnvironment }
-						bots={ mentionsAgents ? agents : undefined }
+						bots={ mentionsAgents ? agents : organizationBots }
 						siteAgents={ agents }
 						showInitials={ multiplayer }
 						siteAgent={ siteAgent }
@@ -962,7 +968,7 @@ function SessionViewContent( {
 				) : data ? (
 					<Conversation
 						data={ data }
-						siteAgents={ agents }
+						siteAgents={ agents ?? organizationBots }
 						showAvatars={ multiplayer }
 						isRunning={ isRunning }
 						startedAt={ startedAt }

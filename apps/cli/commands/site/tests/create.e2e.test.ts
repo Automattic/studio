@@ -26,9 +26,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio site create', ()
 
 	afterEach( async () => {
 		if ( env ) {
-			// The homepage test starts a site; stop it before tearing down the env.
-			await runCli( [ 'site', 'stop', '--all' ], env );
-			cleanupCliEnv( env );
+			await cleanupCliEnv( env );
 			env = undefined;
 		}
 	}, 60_000 );

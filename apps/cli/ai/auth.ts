@@ -22,7 +22,6 @@ import {
 	DEFAULT_PROVIDER_ID,
 	generatesImages,
 	getAiModels,
-	getDefaultAiModel,
 	getDesignAiModel,
 	getProvider,
 	NotConnectedError,
@@ -169,8 +168,7 @@ interface ChatModel {
 }
 
 // The model that designs a site on the provider: its design model, or the chat's when the user
-// left that one out. An agent app runs the conversation on a model of its own, so there the
-// provider's default, or its first that sees images, stands in for the chat's.
+// left that one out.
 async function resolveDesignModel(
 	provider: AiProviderId,
 	chat?: ChatModel
@@ -179,24 +177,17 @@ async function resolveDesignModel(
 	if ( ! account.connected ) {
 		return undefined;
 	}
-	const designModel = getDesignAiModel( provider, account );
-	if ( designModel || chat?.provider === provider ) {
-		return designModel ?? chat?.model;
-	}
-	const seeing = getAiModels( provider, account ).filter(
-		( { supportsImages } ) => supportsImages !== false
+	return (
+		getDesignAiModel( provider, account ) ??
+		( chat?.provider === provider ? chat.model : undefined )
 	);
-	const preferred = getDefaultAiModel( provider, { account } );
-	return ( seeing.find( ( { id } ) => id === preferred ) ?? seeing[ 0 ] )?.id;
 }
 
 export async function resolveCompleter(
 	chat?: ChatModel,
 	picked?: string
 ): Promise< Completer | undefined > {
-	const provider = picked
-		? AI_PROVIDER_IDS.find( ( id ) => id === picked )
-		: chat?.provider ?? ( await resolveInitialAiProvider() );
+	const provider = picked ? AI_PROVIDER_IDS.find( ( id ) => id === picked ) : chat?.provider;
 	if ( ! provider ) {
 		throw new Error( `"${ picked }" is not an id from design_models.` );
 	}
@@ -231,18 +222,15 @@ async function describeDesignModel(
 }
 
 // The chat's provider designs with its own model unless the user picks WordPress.com's, offered
-// when their account can pay for it.
+// when their account can pay for it. Without a chat of Studio's, only that one is.
 export async function resolveDesignModels( chat?: ChatModel ): Promise< HostDesignModel[] > {
-	const provider = chat?.provider ?? ( await resolveInitialAiProvider() );
-	const own = await describeDesignModel( provider, await resolveDesignModel( provider, chat ) );
-	if ( provider === DEFAULT_PROVIDER_ID || ! ( await hasAiCreditsToSpend() ) ) {
+	const own = chat
+		? await describeDesignModel( chat.provider, await resolveDesignModel( chat.provider, chat ) )
+		: [];
+	if ( chat?.provider === DEFAULT_PROVIDER_ID || ! ( await hasAiCreditsToSpend() ) ) {
 		return own;
 	}
-	const account = describeAccount(
-		DEFAULT_PROVIDER_ID,
-		await readUsableProviderConfig( DEFAULT_PROVIDER_ID )
-	);
-	const strong = account.connected ? getDesignAiModel( DEFAULT_PROVIDER_ID, account ) : undefined;
+	const strong = await resolveDesignModel( DEFAULT_PROVIDER_ID );
 	return [ ...( await describeDesignModel( DEFAULT_PROVIDER_ID, strong ) ), ...own ];
 }
 

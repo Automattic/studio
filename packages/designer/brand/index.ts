@@ -9,7 +9,7 @@ import type { Capabilities } from '../types';
 import type { Concept } from './concepts';
 
 export { writeConcepts, openingWords, type Concept, type OpeningWords } from './concepts';
-export { paintOpening } from './opening';
+export { openingLayout, paintOpening } from './opening';
 export { drawOption } from './option';
 
 const DESKTOP = 1280;

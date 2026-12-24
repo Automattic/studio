@@ -272,6 +272,9 @@ export interface StudioAgentHost {
 	completer?( provider?: string ): Promise< Completer | undefined >;
 	// The models the user can pick from to design a site, the recommended one first.
 	designModels?(): Promise< HostDesignModel[] >;
+	// The agent is another app's, whose model no tool can call: it designs a site by answering the
+	// design steps' questions itself, unless the user picks from `designModels`.
+	agentDesigns?: boolean;
 	// Opens a live site, as `<provider>:<id>`, whose provider lets the agent change it with WP-CLI
 	// and its files; nothing for another provider's. The file tools and the tools that change a site then work there.
 	openLiveSite?(

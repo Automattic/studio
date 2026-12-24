@@ -138,9 +138,11 @@ Image generation is available when a connected provider offers it, whichever pro
 
 ### A tool's own model calls
 
-A tool that asks a model something outside the conversation, as the `work-of-art` skill's do to design a site, asks the design model of the chat's provider (`ai.designModel` in its descriptor), through the host's `completer`. When the user left that model out of the ones they picked, it asks the chat's own. Under `studio mcp`, where the agent app runs the conversation, the provider is the one picked in the settings, and its default model stands in for the chat's.
+A tool that asks a model something outside the conversation, as the `work-of-art` skill's do to design a site, asks the design model of the chat's provider (`ai.designModel` in its descriptor), through the host's `completer`. When the user left that model out of the ones they picked, it asks the chat's own.
 
 A chat on another provider can also design with WordPress.com's model when that account has paid AI credits to spend. The skill asks which one to use at the start (`designModels`), and never uses the credits unasked.
+
+Under `studio mcp`, no tool can call the model the agent app runs on, so the agent designs the site itself (`agentDesigns`), unless the user picks WordPress.com's model. A design step then stops at each question it would ask a model and returns it; `answer_design` brings the answers and the step goes on where it stopped (`packages/agent/core/design-rounds.ts`).
 
 ### Persisted ids
 

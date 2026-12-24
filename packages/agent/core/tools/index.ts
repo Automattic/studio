@@ -8,7 +8,7 @@ import { createGenerateImagesTool, generateImagesTool } from './generate-images'
 import { createInspectDesignTool, inspectDesignTool } from './inspect-design';
 import { auditPerformanceTool } from './need-for-speed';
 import { offerNewChatTool } from './offer-new-chat';
-import { WORK_OF_ART_TOOLS } from './work-of-art';
+import { answerDesignTool, WORK_OF_ART_TOOLS } from './work-of-art';
 import { createPickDesignTool, pickDesignTool } from './pick-design';
 import { createPresentDesignOptionsTool } from './present-design-options';
 import { auditSeoTool } from './rank-me-up';
@@ -149,7 +149,9 @@ export function bindWorkOfArtTools(
 	{ tracks, liveSite }: Pick< StudioToolsOptions, 'tracks' | 'liveSite' > = {}
 ): AnyStudioAgentTool[] {
 	return host.completer && host.imageGenerator
-		? WORK_OF_ART_TOOLS.map( ( tool ) => bindTool( tool, host, tracks, liveSite ) )
+		? [ ...WORK_OF_ART_TOOLS, ...( host.agentDesigns ? [ answerDesignTool ] : [] ) ].map(
+				( tool ) => bindTool( tool as StudioToolDefinition, host, tracks, liveSite )
+		  )
 		: [];
 }
 

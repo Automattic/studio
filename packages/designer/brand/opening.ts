@@ -44,7 +44,15 @@ async function typeSpecimen( caps: Capabilities, tokens: BrandTokens, fonts: Fon
 }
 
 /** The layout an idea asks for, without the prose around it; the whole idea when it can't be read. */
-async function layoutOf( caps: Capabilities, { direction }: Concept, words: string ) {
+export async function openingLayout(
+	caps: Capabilities,
+	{
+		concept: { direction, opening },
+		siteName,
+		navigation,
+	}: { concept: Concept; siteName: string; navigation: string[] }
+): Promise< string > {
+	const words = openingWords( siteName, navigation, opening );
 	try {
 		return await askJson(
 			caps,
@@ -78,12 +86,15 @@ export async function paintOpening(
 	{
 		concept,
 		brand: { tokens, fonts, board, pictures, devices, mark },
+		layout,
 		brief,
 		siteName,
 		navigation,
 	}: {
 		concept: Concept;
 		brand: PaintedBrand;
+		/** From `openingLayout`. */
+		layout: string;
 		brief: string;
 		siteName: string;
 		navigation: string[];
@@ -101,7 +112,7 @@ export async function paintOpening(
 		operation: `opening:${ concept.name }`,
 		prompt: [
 			`Original business brief:\n${ brief }`,
-			`Approved creative direction, verbatim:\n${ await layoutOf( caps, concept, words ) }`,
+			`Approved creative direction, verbatim:\n${ layout }`,
 			`Design tokens fixed by the concept (hold every value; the direction's prose never overrides a token):\n${ describeTokens(
 				tokens
 			) }`,

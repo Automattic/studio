@@ -8,6 +8,7 @@ import {
 	facesSaid,
 	inPalette,
 	onPresets,
+	openingLayout,
 	openingWords,
 	paintBrand,
 	paintOpening,
@@ -30,7 +31,8 @@ import { __ } from '@wordpress/i18n';
 import { Type, type Static } from 'typebox';
 import { toBase64, toText } from '@studio/agent/core/bytes';
 import { importChatMedia } from '@studio/agent/core/chat-media';
-import { designerCapabilities, type DesignSpend } from '@studio/agent/core/designer';
+import { answerDesign, askingTheAgent } from '@studio/agent/core/design-rounds';
+import { designerCapabilities, THIS_AGENT, type DesignSpend } from '@studio/agent/core/designer';
 import { pageJobs } from '@studio/agent/core/page-jobs';
 import { join } from '@studio/agent/core/posix-path';
 import {
@@ -129,19 +131,16 @@ async function painting(
 			? await work.readJson< SavedDesign >( 'design.json', NO_OPENINGS )
 			: undefined;
 	const designWith = picked || saved?.designWith;
-	const { caps, spend } = await designerCapabilities(
-		context.host,
-		( message ) => context.onProgress( message ),
-		context.signal,
-		designWith
-	);
+	const { caps, spend } = await designerCapabilities( context, designWith );
 	return { site, work, caps, spend, started: Date.now(), saved, designWith };
 }
 
 const spent = ( spend: DesignSpend, started: number ) =>
-	`Used ${ spend.images } images, ${ spend.inputTokens } input and ${
+	`Used ${ spend.images } images${
 		spend.outputTokens
-	} output tokens, in ${ Math.round( ( Date.now() - started ) / 1000 ) } seconds.`;
+			? `, ${ spend.inputTokens } input and ${ spend.outputTokens } output tokens`
+			: ''
+	}, in ${ Math.round( ( Date.now() - started ) / 1000 ) } seconds.`;
 
 const NO_OPENINGS = 'No openings yet: run paint_heroes first.';
 const NO_SECTIONS = 'No sections yet: run paint_sections first.';
@@ -178,25 +177,50 @@ export const designModelsTool = defineTool(
 	{},
 	async ( _args, { host } ) => {
 		const models = ( await host.designModels?.() ) ?? [];
-		if ( models.length < 2 ) {
+		if ( models.length + Number( Boolean( host.agentDesigns ) ) < 2 ) {
 			return textResult( 'There is nothing to pick: leave `designWith` empty.' );
 		}
 		return textResult(
-			models
-				.map(
+			[
+				...models.map(
 					( { id, label, provider } ) =>
 						`- \`${ id }\`: ${ label }, from ${ provider }. ${
 							id === 'wpcom'
 								? 'Recommended: the model this way of designing was tuned with. Its calls use AI credits.'
 								: `Its calls go through the user’s ${ provider } account.`
 						}`
-				)
-				.join( '\n' )
+				),
+				...( host.agentDesigns
+					? [
+							`- \`${ THIS_AGENT }\`: the model you run on, which the user picks in this app. You design the site yourself, on their plan here, and only the images use the account that makes them. Takes longer.`,
+					  ]
+					: [] ),
+			].join( '\n' )
 		);
 	},
 	{
 		title: () => __( 'Check design models' ),
 		annotations: REMOTE_READ,
+	}
+);
+
+export const answerDesignTool = defineTool(
+	'answer_design',
+	'A step of the work-of-art skill. Answers the design questions paint_heroes, settle_brand or paint_sections came back with, and goes on with that step: it returns more questions, or what the step returns. Takes several minutes when it goes on to paint.',
+	{
+		answers: Type.Array(
+			Type.Object( {
+				question: Type.String( { description: 'Its id, such as "q3".' } ),
+				answer: Type.String( { description: 'The JSON the question asks for, complete.' } ),
+			} ),
+			{ minItems: 1, description: 'An answer to every question of the step.' }
+		),
+	},
+	( { answers }, context ) => answerDesign( answers, context ),
+	{
+		title: () => __( 'Design site' ),
+		annotations: REMOTE_OVERWRITE,
+		settlesPendingWork: true,
 	}
 );
 
@@ -256,7 +280,7 @@ export const paintHeroesTool = defineTool(
 			} )
 		),
 	},
-	async ( args, context ) => {
+	askingTheAgent( async ( args, context ) => {
 		const {
 			site,
 			work,
@@ -304,11 +328,21 @@ export const paintHeroesTool = defineTool(
 		const attempts = await Promise.all(
 			concepts.map( async ( concept ) => {
 				try {
-					const brand = await ( kept ?? brandOf( concept ) );
+					const [ brand, layout ] = await Promise.all( [
+						kept ?? brandOf( concept ),
+						openingLayout( caps, { concept, siteName, navigation } ),
+					] );
 					if ( ! kept ) {
 						context.onProgress( `Painted ${ ++boards } of ${ total } brand boards…` );
 					}
-					const image = await paintOpening( caps, { concept, brand, brief, siteName, navigation } );
+					const image = await paintOpening( caps, {
+						concept,
+						brand,
+						layout,
+						brief,
+						siteName,
+						navigation,
+					} );
 					context.onProgress( `Painted ${ ++openings } of ${ total } openings…` );
 					return { concept, brand, image, option: await drawOption( image, brand.board ) };
 				} catch ( error ) {
@@ -373,7 +407,7 @@ export const paintHeroesTool = defineTool(
 				spent( spend, started ),
 			].join( '\n' )
 		);
-	},
+	} ),
 	{
 		title: () => __( 'Design creative directions' ),
 		annotations: REMOTE_CHANGE,
@@ -391,7 +425,7 @@ export const settleBrandTool = defineTool(
 			description: 'The number of the picked opening, from paint_heroes.',
 		} ),
 	},
-	async ( args, context ) => {
+	askingTheAgent( async ( args, context ) => {
 		const { site, work, caps } = await painting( context, args.nameOrPath );
 		const { hero } = args;
 		const design = await work.readJson< SavedDesign >( 'design.json', NO_OPENINGS );
@@ -413,7 +447,7 @@ export const settleBrandTool = defineTool(
 		}
 		await site.files.write( DESIGN_MD, brand.siteDesignMd );
 		return textResult( `Wrote ${ site.resolve( DESIGN_MD ) }.` );
-	},
+	} ),
 	{
 		title: () => __( 'Set up brand' ),
 		annotations: REMOTE_OVERWRITE,
@@ -502,7 +536,7 @@ export const paintSectionsTool = defineTool(
 			description: 'The sections in order, the footer last.',
 		} ),
 	},
-	async ( args, context ) => {
+	askingTheAgent( async ( args, context ) => {
 		checkSections( args.sections );
 		const { work, caps, design, identity, paint, result } = await sectionPainter(
 			context,
@@ -534,7 +568,7 @@ export const paintSectionsTool = defineTool(
 		);
 		await work.writeJson( 'sections.json', sections );
 		return result( sections );
-	},
+	} ),
 	{
 		title: () => __( 'Design sections' ),
 		annotations: REMOTE_CHANGE,
@@ -721,12 +755,7 @@ export const preparePageTool = defineTool(
 	{ nameOrPath },
 	async ( args, context ) => {
 		const { work, design, brand, sections } = await pageInWork( context, args.nameOrPath );
-		const { caps, spend } = await designerCapabilities(
-			context.host,
-			( message ) => context.onProgress( message ),
-			context.signal,
-			design.designWith
-		);
+		const { caps, spend } = await designerCapabilities( context, design.designWith );
 		const started = Date.now();
 		const parts = [
 			{

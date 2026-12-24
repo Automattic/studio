@@ -279,6 +279,10 @@ describe( 'AI auth helpers', () => {
 		await expect( labels() ).resolves.toEqual( [ 'Opus 5.5' ] );
 		quota( 100 );
 		await expect( labels() ).resolves.toEqual( [ 'Strong', 'Opus 5.5' ] );
+		// In another agent app, whose own model is the other choice.
+		await expect( resolveDesignModels() ).resolves.toEqual( [
+			{ id: 'wpcom', provider: 'WordPress.com', label: 'Strong' },
+		] );
 
 		// The user left Opus out of the models they picked.
 		storeConfigs( { anthropic: { ...anthropic, models: [ { id: 'claude-sonnet-5-5' } ] } } );

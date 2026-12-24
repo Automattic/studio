@@ -1,12 +1,15 @@
 import { pageJobs } from '@studio/agent/core/page-jobs';
 import { AGENT_IDENTITY } from '@studio/agent/core/system-prompt';
-import type { StudioAgentHost } from '@studio/agent/core/host';
+import type { ToolContext } from '@studio/agent/core/tools/define-tool';
 import type { Capabilities } from '@studio/designer';
 
 const PAINT_ATTEMPTS = 2;
 const PAINTED_AT_ONCE = 4;
 const TOO_LONG =
 	'An earlier answer to this was cut off: it was longer than one answer can be. Answer in full, at less than half that length.';
+
+/** The pick of the agent's own model, in an app whose model no tool can call. */
+export const THIS_AGENT = 'this-app';
 
 /** What a painting tool's model calls and images came to. */
 export interface DesignSpend {
@@ -17,14 +20,14 @@ export interface DesignSpend {
 
 /** What the designer works with, from the host: one-shot model calls, images, and a browser. */
 export async function designerCapabilities(
-	host: StudioAgentHost,
-	progress: ( message: string ) => void,
-	signal?: AbortSignal,
+	{ host, onProgress, signal, askAgent }: ToolContext,
 	designWith?: string
 ): Promise< { caps: Capabilities; spend: DesignSpend } > {
-	const complete = await host.completer?.( designWith );
+	const picked = designWith === THIS_AGENT ? undefined : designWith;
+	const byAgent = host.agentDesigns && ! picked;
+	const complete = byAgent ? undefined : await host.completer?.( picked );
 	const generate = await host.imageGenerator?.();
-	if ( ! complete || ! generate ) {
+	if ( ! generate || ! ( complete || byAgent ) ) {
 		throw new Error(
 			'Painting a site needs a provider that generates images and a model that can see them. The user can connect one in the Settings of WordPress Studio, such as WordPress.com.'
 		);
@@ -35,11 +38,18 @@ export async function designerCapabilities(
 	return {
 		spend,
 		caps: {
-			progress,
+			progress: ( message ) => onProgress( message ),
 			signal,
 			render: ( { html, views, fullPage, measure } ) =>
 				pageJobs.renderDocument( { html, views, fullPage, measure } ),
-			text: async ( { operation, instructions, messages } ) => {
+			text: async ( question ) => {
+				const { operation, instructions, messages } = question;
+				if ( ! complete ) {
+					if ( ! askAgent ) {
+						throw new Error( `${ operation }: this step cannot ask the agent.` );
+					}
+					return askAgent( question );
+				}
 				try {
 					const ask = async ( asked: typeof messages ) => {
 						const answer = await complete( {

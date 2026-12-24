@@ -82,6 +82,7 @@ export const mcpAgentHost: StudioAgentHost = {
 	...cliAgentHost,
 	completer: ( picked ) => resolveCompleter( undefined, picked ),
 	designModels: () => resolveDesignModels(),
+	agentDesigns: true,
 	sync: {
 		connectedSites: ( site ) => cliAgentHost.sync.connectedSites( site ),
 		push: ( site, options, remoteSite, onProgress, signal ) =>

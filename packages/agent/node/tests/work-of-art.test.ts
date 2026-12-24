@@ -6,6 +6,7 @@ import { getToolDisplayName } from '@studio/agent/protocol/tools';
 import { designerCapabilities } from '@studio/agent/core/designer';
 import { pageJobs } from '@studio/agent/core/page-jobs';
 import {
+	answerDesignTool,
 	checkPageTool,
 	cutPicturesTool,
 	paintHeroesTool,
@@ -25,6 +26,7 @@ vi.mock( '@studio/designer', async ( original ) => ( {
 	...( await original< typeof designer >() ),
 	writeConcepts: vi.fn(),
 	paintBrand: vi.fn(),
+	openingLayout: vi.fn(),
 	paintOpening: vi.fn(),
 	drawOption: vi.fn(),
 	settleBrand: vi.fn(),
@@ -125,6 +127,7 @@ describe( 'the painting tools', () => {
 				( { ...look( name ), board: painting, devices: painting, unpainted: [] } ) as never
 		);
 		vi.mocked( designer.drawOption ).mockResolvedValue( painting );
+		vi.mocked( designer.openingLayout ).mockResolvedValue( 'One wall.' );
 		vi.mocked( designer.paintOpening ).mockResolvedValue( painting );
 		vi.mocked( designer.settleBrand ).mockImplementation(
 			async ( _caps, { tokens, fonts } ) =>
@@ -349,6 +352,43 @@ describe( 'the painting tools', () => {
 		] );
 	} );
 
+	it( 'has the agent of another app design, and goes on with its answers', async () => {
+		host.agentDesigns = true;
+		host.completer = vi.fn();
+		const ask = ( operation: string, content: string ) => ( {
+			operation,
+			instructions: 'Design well.',
+			messages: [ { role: 'user' as const, content } ],
+		} );
+		vi.mocked( designer.writeConcepts ).mockImplementation( async ( caps ) => [
+			concept( await caps.text( ask( 'concepts', 'Which idea?' ) ) ),
+		] );
+		vi.mocked( designer.openingLayout ).mockImplementation( ( caps ) =>
+			caps.text( ask( 'composition', 'Which layout?' ) )
+		);
+		const said = async ( tool: Parameters< typeof run >[ 0 ], args: unknown ) =>
+			( await tool.handler( args as never, { host, onProgress: () => {} } as never ) ).content
+				.map( ( part ) => ( part as { text: string } ).text )
+				.join( '\n' );
+		const idOf = ( text: string ) => /# Question (q\d+)/u.exec( text )![ 1 ];
+		const answer = ( text: string, value: string ) =>
+			said( answerDesignTool, { answers: [ { question: idOf( text ), answer: value } ] } );
+
+		const first = await said( paintHeroesTool, { ...heroes, options: 1 } );
+		expect( first ).toContain( 'Which idea?' );
+		const second = await answer( first, 'Dawn' );
+		expect( second ).toContain( 'Which layout?' );
+		// The instructions both questions follow are given once.
+		expect( second ).not.toContain( 'Design well.' );
+		await expect( answer( second, 'One wall.' ) ).resolves.toContain( 'Opening 1: Dawn' );
+		expect( vi.mocked( designer.paintOpening ).mock.lastCall![ 1 ].layout ).toBe( 'One wall.' );
+		expect( host.completer ).not.toHaveBeenCalled();
+		await expect( answer( second, 'Again' ) ).rejects.toThrow( 'run the step again' );
+
+		await run( paintHeroesTool, { ...heroes, designWith: 'wpcom' } ).catch( () => {} );
+		expect( host.completer ).toHaveBeenCalledWith( 'wpcom' );
+	} );
+
 	it( 'asks for a shorter answer when one is cut off', async () => {
 		const answer = { text: 'cut', usage: { inputTokens: 1, outputTokens: 2 } };
 		const complete = vi
@@ -356,7 +396,7 @@ describe( 'the painting tools', () => {
 			.mockResolvedValueOnce( { ...answer, cutOff: true } )
 			.mockResolvedValueOnce( { ...answer, text: 'whole' } );
 		host.completer = async () => complete;
-		const { caps, spend } = await designerCapabilities( host, () => {} );
+		const { caps, spend } = await designerCapabilities( { host, onProgress: () => {} } );
 		const messages = [ { role: 'user' as const, content: 'Write it' } ];
 		expect( await caps.text( { operation: 'write', instructions: '', messages } ) ).toBe( 'whole' );
 		expect( complete.mock.calls[ 1 ][ 0 ].messages ).toHaveLength( 2 );

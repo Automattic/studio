@@ -2,6 +2,7 @@ export type { Capabilities, Drawn, ImageReference, Renderer } from './types';
 export type { BrandTokens, FontManifest } from './tokens';
 export {
 	drawOption,
+	openingLayout,
 	openingWords,
 	paintBrand,
 	paintOpening,

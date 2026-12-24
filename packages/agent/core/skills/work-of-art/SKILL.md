@@ -29,7 +29,7 @@ The build works on exactly one site, settled before anything else.
 
 For a new site, or one with only WordPress's starter content, ask with `AskUserQuestion`, when you have it, whether it is a one-page or a multi-page site, unless the request says so. A redesign of a site with content of its own keeps its current structure: list its published pages and its menu with `wp_cli`, and design the same pages, addresses and menu, changing only what the user asked to change. When the site's name is clearly a placeholder and the request gives no brand, ask for the name too.
 
-Call `design_models` before asking. When it lists more than one, also ask which model should design the site, with the other questions when there are any: the models in its order, the recommended one marked as such, each with what it says of it. Pass the id of the one they pick to `paint_heroes` as `designWith`. The model of this chat writes the page either way.
+Call `design_models` before asking. When it lists more than one, also ask which model should design the site, with the other questions when there are any: the models in its order, the recommended one marked as such, each with what it says of it. Pass the id of the one they pick to `paint_heroes` as `designWith`. The model of this chat writes the page either way. When a step comes back with design questions, answer them yourself with `answer_design`, and it goes on.
 
 When the user asked to be surprised or to skip the questions, ask nothing in this step or the next: skip `design_models` and paint one opening.
 

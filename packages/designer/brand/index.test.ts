@@ -1,7 +1,7 @@
 import { parseDesignMd, themeJsonFromDesign } from '@studio/design-md';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as pixels from '../pixels';
-import { paintBrand, paintOpening, settleBrand } from './index';
+import { paintBrand, openingLayout, paintOpening, settleBrand } from './index';
 import { settleTokens } from './tokens';
 import type { Capabilities, Painter } from '../types';
 
@@ -203,10 +203,12 @@ describe( 'a painted brand', () => {
 			operation === 'board:logo' ? pixels.png( logo ) : plain( 48, 32, '#a9b3aa' )
 		);
 		const paint = vi.fn< Painter >( async () => plain( 1536, 1024, '#f2f4f1' ) );
-		await paintOpening( capabilities( { composition: 'One wall.' }, paint ), {
-			...about,
+		const caps = capabilities( { composition: 'One wall.' }, paint );
+		const opening = { ...about, navigation: [] };
+		await paintOpening( caps, {
+			...opening,
 			brand: painted,
-			navigation: [],
+			layout: await openingLayout( caps, opening ),
 		} );
 		const { prompt, references } = paint.mock.calls[ 0 ][ 0 ];
 		expect( prompt ).toContain( 'One wall.' );

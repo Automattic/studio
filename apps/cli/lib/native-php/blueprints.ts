@@ -233,7 +233,7 @@ export async function runBlueprint(
 		throw new Error( `Remote blueprint URIs are not supported: ${ blueprint.uri }` );
 	}
 
-	const mysql = isMysqlSite( { path: config.sitePath } )
+	const mysql = isMysqlSite( config.sitePath )
 		? await readSiteMysqlDatabase( config.sitePath )
 		: undefined;
 	const defaultConstants: Record< string, boolean | string > = {

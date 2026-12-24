@@ -14,7 +14,6 @@ import { Snapshot } from '@studio/common/types/snapshot';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { cleanup } from 'cli/lib/archive';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
-import { assertPreviewSupported } from 'cli/lib/mysql';
 import { countSitePreviews } from 'cli/lib/cli-config/snapshots';
 import { emitCliEvent } from 'cli/lib/daemon-client';
 import {
@@ -86,7 +85,6 @@ export async function runCommand(
 		blogId = getPreviewBlogId( snapshotToUpdate );
 		const site = await getSiteByFolder( siteFolder );
 		siteId = site.id;
-		assertPreviewSupported( site );
 
 		const reportStep = ( action: LoggerAction, message: string, progress: number ) => {
 			step = action;

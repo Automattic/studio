@@ -18,19 +18,14 @@ export type SiteMysqlDatabase = MysqlDatabase & { tablePrefix: string };
 const MYSQL_SCRIPT_PATH = path.resolve( import.meta.dirname, 'php', 'mysql.php' );
 
 /** A site Studio skips SQLite setup for runs on the MySQL server its wp-config.php names. */
-export function isMysqlSite( site: { path: string } ): boolean {
-	return ! needsSqliteSetup( site.path );
+export function isMysqlSite( sitePath: string ): boolean {
+	return ! needsSqliteSetup( sitePath );
 }
 
-/** Refuses what reads the site's SQLite file, with a message that names it. */
-export function assertRunsOnSqlite( site: { path: string }, message: string ): void {
-	if ( isMysqlSite( site ) ) {
-		throw new ExpectedLoggerError( message );
+export function assertRunsOnSqlite( sitePath: string ): void {
+	if ( isMysqlSite( sitePath ) ) {
+		throw new ExpectedLoggerError( __( 'This isn’t supported for MySQL sites yet.' ) );
 	}
-}
-
-export function assertPreviewSupported( site: { path: string } ): void {
-	assertRunsOnSqlite( site, __( 'Preview links aren’t supported for MySQL sites yet.' ) );
 }
 
 /** Reads DB_HOST the way WordPress does (`wpdb::parse_db_host`). */
@@ -88,8 +83,7 @@ async function runMysqlCommand(
 
 /** Creates the database if it doesn't exist, and returns whether it has no tables. */
 export async function createMysqlDatabase( database: MysqlDatabase ): Promise< boolean > {
-	await runMysqlCommand( database, [ 'create' ] );
-	return ( await listMysqlTables( database ) ).length === 0;
+	return JSON.parse( await runMysqlCommand( database, [ 'create' ] ) ).length === 0;
 }
 
 /** The database the site's wp-config.php points at. */

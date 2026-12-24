@@ -146,7 +146,7 @@ async function exportSite(
 		logger.reportSuccess( __( 'SQLite integration configured as needed' ) );
 
 		if ( mode === 'blueprint' ) {
-			assertRunsOnSqlite( site, __( 'Blueprint exports aren’t supported for MySQL sites yet.' ) );
+			assertRunsOnSqlite( site.path );
 			logger.reportStart( LoggerAction.EXPORT_SITE, __( 'Exporting Blueprint…' ) );
 			await exportBlueprint( site, exportPath );
 		} else {

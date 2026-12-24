@@ -2,10 +2,6 @@
 	color: var( --destructive );
 }
 
-.note {
-	color: var( --muted-foreground );
-}
-
 .sites {
 	display: flex;
 	flex-direction: column;

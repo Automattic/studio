@@ -43,11 +43,12 @@ afterEach( () => vi.restoreAllMocks() );
 
 describe( 'sidebar site menu', () => {
 	it( 'leaves out what a MySQL site doesn’t support', async () => {
-		setup( [ site( { databaseEngine: 'mysql', phpMyAdminSupported: false } ) ] );
+		setup( [ site( { phpMyAdminSupported: false } ) ] );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Site menu' } ) );
 		const items = await menuItems();
-		expect( items ).toEqual( expect.arrayContaining( [ 'Duplicate', 'Publish', 'Export' ] ) );
+		expect( items ).toEqual( expect.arrayContaining( [ 'Publish', 'Export' ] ) );
 		expect( items ).not.toContain( 'Checkpoints' );
+		expect( items ).not.toContain( 'Duplicate' );
 		expect( items ).not.toContain( 'Share' );
 	} );
 

@@ -90,8 +90,6 @@ interface CreateSiteFormProps {
 	// Refuses a folder holding a WordPress site, for a site whose files come from elsewhere.
 	requiresEmptyPath?: boolean;
 	requiresExistingPath?: boolean;
-	// Whether the site can run on the user's own MySQL server.
-	allowsMysql?: boolean;
 	resetPathKey?: number;
 	onFolderChange?: ( folder: SelectedSiteFolder ) => void;
 	// The fields edited in an earlier opening of the form, restored as edits.
@@ -137,7 +135,6 @@ export function CreateSiteForm( {
 	onExistingChange,
 	requiresEmptyPath,
 	requiresExistingPath,
-	allowsMysql = true,
 	resetPathKey,
 	onFolderChange,
 	draft,
@@ -279,11 +276,8 @@ export function CreateSiteForm( {
 			? getFolderNameError( splitFolderPath( data.path ).name )
 			: '' );
 	const { customDomain, enableHttps } = getSubmittedValues( data );
-	const canUseMysql = localMachine && ! existing && allowsMysql;
-	const usesMysql = canUseMysql && data.database === 'mysql';
+	const { mysql } = data;
 	const advancedErrors = {
-		dbHost: usesMysql && ! data.dbHost.trim() ? __( 'Enter the MySQL server.' ) : '',
-		dbUser: usesMysql && ! data.dbUser.trim() ? __( 'Enter the MySQL user.' ) : '',
 		adminUsername: validateAdminUsername( data.adminUsername ),
 		adminPassword: validateAdminPassword( data.adminPassword ),
 		adminEmail: validateAdminEmail( data.adminEmail ),
@@ -344,6 +338,7 @@ export function CreateSiteForm( {
 			...getSubmittedValues( data ),
 			name: data.name,
 			customDomain: data.customDomain,
+			mysql: data.mysql,
 		};
 		onDraftChange?.( {
 			...Object.fromEntries(
@@ -353,22 +348,11 @@ export function CreateSiteForm( {
 			...( dirtyFieldsRef.current.has( 'path' ) && data.matchSiteName
 				? { matchSiteName: true }
 				: {} ),
-			...( data.database === 'mysql'
-				? {
-						databaseFields: {
-							database: data.database,
-							dbHost: data.dbHost,
-							dbUser: data.dbUser,
-							dbPassword: data.dbPassword,
-							dbName: data.dbName,
-						},
-				  }
-				: {} ),
 		} );
 	}, [ data, onDraftChange ] );
 
 	const submitForm = () => {
-		onSubmit( getSubmittedValues( data, suggestedName, usesMysql ) );
+		onSubmit( getSubmittedValues( data, suggestedName ) );
 	};
 
 	const handleSubmit = ( event: FormEvent ) => {
@@ -385,16 +369,8 @@ export function CreateSiteForm( {
 		if ( ! isSubmitQueued || ( isQueueActive && ( data.isPathPending || isPreparingSubmit ) ) )
 			return;
 		setIsSubmitQueued( false );
-		if ( isQueueActive ) onSubmit( getSubmittedValues( data, suggestedName, usesMysql ) );
-	}, [
-		data,
-		isSubmitQueued,
-		isQueueActive,
-		isPreparingSubmit,
-		onSubmit,
-		suggestedName,
-		usesMysql,
-	] );
+		if ( isQueueActive ) onSubmit( getSubmittedValues( data, suggestedName ) );
+	}, [ data, isSubmitQueued, isQueueActive, isPreparingSubmit, onSubmit, suggestedName ] );
 
 	const wpVersionDescription =
 		unavailableWpVersion &&
@@ -479,60 +455,68 @@ export function CreateSiteForm( {
 						handleChange( { fileAccess: fileAccess as SiteFileAccess } )
 					}
 				/>
-				{ canUseMysql && (
-					<SelectField
-						label={ __( 'Database' ) }
-						value={ data.database }
-						options={ getDatabaseOptions() }
-						onChange={ ( database ) =>
-							handleChange( { database: database as FormData[ 'database' ] } )
-						}
-					/>
-				) }
-				{ usesMysql && (
-					<>
-						<TextField
-							label={ __( 'MySQL server' ) }
-							orientation="horizontal"
-							controlClassName={ styles.advancedControl }
-							value={ data.dbHost }
-							placeholder="127.0.0.1:3306"
-							error={ advancedErrors.dbHost }
-							required
-							onChange={ ( event ) => handleChange( { dbHost: event.target.value } ) }
-						/>
-						<TextField
-							label={ __( 'MySQL user' ) }
-							orientation="horizontal"
-							controlClassName={ styles.advancedControl }
-							value={ data.dbUser }
-							error={ advancedErrors.dbUser }
-							autoComplete="off"
-							required
-							onChange={ ( event ) => handleChange( { dbUser: event.target.value } ) }
-						/>
-						<TextField
-							label={ __( 'MySQL password' ) }
-							orientation="horizontal"
-							controlClassName={ styles.advancedControl }
-							type="password"
-							value={ data.dbPassword }
-							autoComplete="off"
-							onChange={ ( event ) => handleChange( { dbPassword: event.target.value } ) }
-						/>
-						<TextField
-							label={ __( 'Database name' ) }
-							orientation="horizontal"
-							controlClassName={ styles.advancedControl }
-							value={ data.dbName }
-							placeholder={ getDefaultDatabaseName( name ) }
-							description={ __( 'Created on the server if it doesn’t exist.' ) }
-							onChange={ ( event ) => handleChange( { dbName: event.target.value } ) }
-						/>
-					</>
-				) }
 				{ ! existing && (
 					<>
+						{ localMachine && (
+							<SelectField
+								label={ __( 'Database' ) }
+								value={ mysql ? 'mysql' : 'sqlite' }
+								options={ getDatabaseOptions() }
+								onChange={ ( database ) =>
+									handleChange( {
+										mysql:
+											database === 'mysql'
+												? { host: '127.0.0.1:3306', user: 'root', password: '', name: '' }
+												: undefined,
+									} )
+								}
+							/>
+						) }
+						{ mysql && (
+							<>
+								<TextField
+									label={ __( 'MySQL server' ) }
+									orientation="horizontal"
+									controlClassName={ styles.advancedControl }
+									value={ mysql.host }
+									onChange={ ( event ) =>
+										handleChange( { mysql: { ...mysql, host: event.target.value } } )
+									}
+								/>
+								<TextField
+									label={ __( 'MySQL user' ) }
+									orientation="horizontal"
+									controlClassName={ styles.advancedControl }
+									value={ mysql.user }
+									autoComplete="off"
+									onChange={ ( event ) =>
+										handleChange( { mysql: { ...mysql, user: event.target.value } } )
+									}
+								/>
+								<TextField
+									label={ __( 'MySQL password' ) }
+									orientation="horizontal"
+									controlClassName={ styles.advancedControl }
+									type="password"
+									value={ mysql.password }
+									autoComplete="off"
+									onChange={ ( event ) =>
+										handleChange( { mysql: { ...mysql, password: event.target.value } } )
+									}
+								/>
+								<TextField
+									label={ __( 'Database name' ) }
+									orientation="horizontal"
+									controlClassName={ styles.advancedControl }
+									value={ mysql.name }
+									placeholder={ getDefaultDatabaseName( name ) }
+									description={ __( 'Created on the server if it doesn’t exist.' ) }
+									onChange={ ( event ) =>
+										handleChange( { mysql: { ...mysql, name: event.target.value } } )
+									}
+								/>
+							</>
+						) }
 						<Field orientation="horizontal" aria-labelledby={ credentialsId }>
 							<FieldContent>
 								<FieldTitle id={ credentialsId }>{ __( 'WordPress credentials' ) }</FieldTitle>

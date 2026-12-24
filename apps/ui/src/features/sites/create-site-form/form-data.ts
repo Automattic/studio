@@ -24,13 +24,13 @@ export interface CreateSiteFormValues {
 	adminUsername: string;
 	adminPassword: string;
 	adminEmail: string;
+	// The user's MySQL database, for a site that doesn't run on SQLite.
 	mysql?: MysqlDatabase;
 }
 
 export type CreateSiteFormDraft = Partial< CreateSiteFormValues > & {
 	isWordPress?: boolean;
 	matchSiteName?: boolean;
-	databaseFields?: Pick< FormData, 'database' | 'dbHost' | 'dbUser' | 'dbPassword' | 'dbName' >;
 };
 
 export interface FormData {
@@ -51,11 +51,7 @@ export interface FormData {
 	adminUsername: string;
 	adminPassword: string;
 	adminEmail: string;
-	database: 'sqlite' | 'mysql';
-	dbHost: string;
-	dbUser: string;
-	dbPassword: string;
-	dbName: string;
+	mysql?: MysqlDatabase;
 }
 
 const SIMPLE_FIELDS = [
@@ -67,12 +63,9 @@ const SIMPLE_FIELDS = [
 	'adminUsername',
 	'adminPassword',
 	'adminEmail',
+	'mysql',
 ] as const satisfies readonly ( keyof CreateSiteFormValues )[];
-export const INITIAL_VALUE_FIELDS: readonly ( keyof CreateSiteFormValues )[] = [
-	...SIMPLE_FIELDS,
-	'path',
-	'customDomain',
-];
+export const INITIAL_VALUE_FIELDS = [ ...SIMPLE_FIELDS, 'path', 'customDomain' ] as const;
 
 export function createDefaultFormData(): FormData {
 	return {
@@ -91,11 +84,6 @@ export function createDefaultFormData(): FormData {
 		adminUsername: DEFAULT_ADMIN_USERNAME,
 		adminPassword: generatePassword(),
 		adminEmail: DEFAULT_ADMIN_EMAIL,
-		database: 'sqlite',
-		dbHost: '127.0.0.1:3306',
-		dbUser: 'root',
-		dbPassword: '',
-		dbName: '',
 	};
 }
 
@@ -149,7 +137,7 @@ export function applyInitialValues(
 		adminUsername: { adminUsername: defaults.adminUsername },
 		adminPassword: { adminPassword: defaults.adminPassword },
 		adminEmail: { adminEmail: defaults.adminEmail },
-		mysql: {},
+		mysql: { mysql: defaults.mysql },
 	};
 	for ( const field of previousSuggestedFields ) {
 		if ( values[ field ] !== undefined || dirtyFields.has( field ) ) continue;
@@ -171,7 +159,6 @@ export function applyInitialValues(
 	if ( values.customDomain !== undefined && ! dirtyFields.has( 'customDomain' ) ) {
 		next.customDomain = values.customDomain;
 	}
-	Object.assign( next, values.databaseFields );
 	updatePathForSiteName( prev, next, suggestedName );
 	return Object.keys( next ).some(
 		( key ) => next[ key as keyof FormData ] !== prev[ key as keyof FormData ]
@@ -213,11 +200,7 @@ function updatePathForSiteName( prev: FormData, next: FormData, suggestedName = 
 	}
 }
 
-export function getSubmittedValues(
-	data: FormData,
-	suggestedName = '',
-	usesMysql = false
-): CreateSiteFormValues {
+export function getSubmittedValues( data: FormData, suggestedName = '' ): CreateSiteFormValues {
 	const name = data.name.trim() || suggestedName;
 	const domain = data.customDomain.trim();
 	const customDomain = domain && domain !== 'localhost' ? domain : undefined;
@@ -232,14 +215,11 @@ export function getSubmittedValues(
 		adminUsername: data.adminUsername,
 		adminPassword: data.adminPassword,
 		adminEmail: data.adminEmail,
-		mysql: usesMysql
-			? {
-					host: data.dbHost.trim(),
-					user: data.dbUser.trim(),
-					password: data.dbPassword,
-					name: data.dbName.trim() || getDefaultDatabaseName( name ),
-			  }
-			: undefined,
+		// A folder that already has a WordPress site keeps its own database.
+		mysql:
+			data.mysql && ! data.isWordPress
+				? { ...data.mysql, name: data.mysql.name.trim() || getDefaultDatabaseName( name ) }
+				: undefined,
 	};
 }
 

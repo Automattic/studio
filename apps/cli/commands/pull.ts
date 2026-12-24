@@ -499,7 +499,7 @@ async function pullSite(
 			await applyReprintPull( plan );
 
 			// The site keeps its own wp-config.php, so point it at the pulled tables. A site created
-			// without starting has none yet; the database settings are unused, as it runs on SQLite.
+			// without starting has none yet; the database settings are unused, as the site runs on SQLite.
 			const tablePrefix = reprintMetadata.sourceSite.tablePrefix;
 			if ( ! selection.skipDatabase && tablePrefix ) {
 				await using command = await runWpCliCommand(

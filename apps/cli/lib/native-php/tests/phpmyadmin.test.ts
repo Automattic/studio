@@ -24,12 +24,12 @@ it( 'keeps fresh SQLite sites startable before wp-config.php exists', () => {
 } );
 
 it.each( [
-	[ 'wp-content/db.php', "<?php define( 'SQLITE_DB_DROPIN_VERSION', '1.8.0' );" ],
-	[ 'wp-content/database/.ht.sqlite', '' ],
-	[ 'wp-content/mu-plugins/sqlite-database-integration/load.php', '' ],
-] )( 'keeps repairable SQLite sites available with %s', ( artifact, content ) => {
+	'wp-content/db.php',
+	'wp-content/database/.ht.sqlite',
+	'wp-content/mu-plugins/sqlite-database-integration/load.php',
+] )( 'keeps repairable SQLite sites available with %s', ( artifact ) => {
 	write( 'wp-config.php' );
-	write( artifact, content );
+	write( artifact, "define( 'SQLITE_DB_DROPIN_VERSION', '1.8.0' );" );
 	expect( isPhpMyAdminSupported( { path: sitePath } ) ).toBe( true );
 } );
 
@@ -37,10 +37,8 @@ it( 'reports an external database consistently in lists and events without cachi
 	write( 'wp-config.php' );
 	const site = { id: 'review', name: 'Review', path: sitePath, port: 8881, phpVersion: '8.3' };
 	expect( isPhpMyAdminSupported( site ) ).toBe( false );
-	const mysqlFields = { phpMyAdminSupported: false, databaseEngine: 'mysql' };
-	expect( pickPublicSiteFields( getSiteDetails( site ) ) ).toMatchObject( mysqlFields );
-	expect( siteDetailsSchema.parse( getSiteDetails( site ) ) ).toMatchObject( mysqlFields );
+	expect( pickPublicSiteFields( getSiteDetails( site ) ).phpMyAdminSupported ).toBe( false );
+	expect( siteDetailsSchema.parse( getSiteDetails( site ) ).phpMyAdminSupported ).toBe( false );
 	write( 'wp-content/database/.ht.sqlite' );
 	expect( getSiteDetails( site ).phpMyAdminSupported ).toBe( true );
-	expect( getSiteDetails( site ) ).not.toHaveProperty( 'databaseEngine' );
 } );

@@ -26,7 +26,7 @@ export async function runCommand(
 	onStep?: ( step: StaticExportStep ) => void
 ): Promise< void > {
 	const site = await getSiteByFolder( sitePath );
-	assertRunsOnSqlite( site, __( 'Static exports aren’t supported for MySQL sites yet.' ) );
+	assertRunsOnSqlite( site.path );
 
 	await connectToDaemon();
 	const wasRunning = await isSiteRunning( site.id );

@@ -101,21 +101,17 @@ export function usePublishPreview(
 		publish.context.runId === getSyncActivityRunId( site.id );
 	const publishing = publish.isPending && ! creationSettled;
 	const updating = preparing || publishing || activity?.kind === 'pending';
-	const supported = site.databaseEngine !== 'mysql';
-	const canUpdate =
-		supported && !! user.data && !! selectedPreview && ! offline && ! busy && ! updating;
+	const canUpdate = !! user.data && !! selectedPreview && ! offline && ! busy && ! updating;
 	const creating =
 		( publishing && ! publish.variables?.existingHostname ) ||
 		( activity?.kind === 'pending' && activity.direction === 'preview' && ! activity.hostname );
 	const limitReached =
-		supported &&
 		!! user.data &&
 		usage.isSuccess &&
 		!! usage.data &&
 		! usage.data.siteCreationBlocked &&
 		usage.data.siteCount >= usage.data.siteLimit;
 	const canCreate =
-		supported &&
 		!! user.data &&
 		! offline &&
 		! busy &&
@@ -221,7 +217,6 @@ export function usePublishPreview(
 		? __( 'Preview creation is temporarily unavailable for your account.' )
 		: undefined;
 	return {
-		supported,
 		unavailable,
 		availabilityError: usage.isError || snapshots.isError,
 		limitReached,

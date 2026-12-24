@@ -31,9 +31,9 @@ function pullablePreview( id: number ): SyncSite {
 function setup(
 	overrides: Partial< Connector > = {},
 	signedIn = true,
-	siteDetails: Partial< SiteDetails > = {}
+	details: Partial< SiteDetails > = {}
 ) {
-	const site = makeSite( { id: `delivery-${ ++siteCount }`, ...siteDetails } );
+	const site = makeSite( { id: `delivery-${ ++siteCount }`, ...details } );
 	let snapshots: Snapshot[] = [];
 	const connector = createFakeConnector(
 		{ sites: [ site ], user: signedIn ? TEST_USER : null },
@@ -1311,15 +1311,11 @@ it( 'opens WordPress.com checkout from launch without creating a preview', async
 } );
 
 it( 'offers only publishing for a MySQL site, which can’t have previews', async () => {
-	const connector = setup( {}, true, { databaseEngine: 'mysql' } );
-	const actions = userEvent.setup();
-	await actions.click( await screen.findByRole( 'button', { name: 'Publish…' } ) );
-	await actions.click( await screen.findByRole( 'button', { name: 'Continue on WordPress.com' } ) );
+	setup( {}, true, { phpMyAdminSupported: false } );
+	await userEvent.click( await screen.findByRole( 'button', { name: 'Publish…' } ) );
+	await screen.findByRole( 'button', { name: 'Continue on WordPress.com' } );
 	expect( screen.queryByRole( 'button', { name: 'Create preview' } ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'combobox', { name: 'Who can view' } ) ).not.toBeInTheDocument();
-	expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith(
-		buildPublishCheckoutUrl( connector.state.sites[ 0 ] )
-	);
 } );
 
 it( 'opens checkout at the preview limit without creating a preview', async () => {

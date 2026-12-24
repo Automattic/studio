@@ -223,7 +223,7 @@ async function runPush(
 	const site = await getSiteByFolder( siteFolder );
 	logger.reportSuccess( __( 'Site loaded' ) );
 	if ( sites.content === 'static' ) {
-		assertRunsOnSqlite( site, __( 'Static exports aren’t supported for MySQL sites yet.' ) );
+		assertRunsOnSqlite( site.path );
 	}
 	if ( syncOptions && includeOnly?.length ) {
 		assertIncludeOnlyPathsExist( site.path, includeOnly );

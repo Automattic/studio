@@ -1,3 +1,4 @@
+import { isMysqlSite } from '@/data/mysql-site';
 import type { usePanelCommand } from '@/data/use-panel-command';
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import {
@@ -336,7 +337,7 @@ export function getSettingCommands( {
 		loopbackSignIn,
 		globalSkills,
 		checkpoints,
-		siteOnMysql: site?.databaseEngine === 'mysql',
+		siteOnMysql: !! site && isMysqlSite( site ),
 	} ).flatMap( ( section ) => {
 		const folded = section.settings.filter( ( entry ) => entry.palette === 'section' );
 		const navigation: PaletteCommand[] = ! section.command

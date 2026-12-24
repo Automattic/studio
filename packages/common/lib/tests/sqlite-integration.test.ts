@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { vol } from 'memfs';
 import { vi } from 'vitest';
-import { SqliteIntegrationProvider, needsSqliteSetup } from '../sqlite-integration';
+import { SqliteIntegrationProvider } from '../sqlite-integration';
 import { platformTestSuite } from './utils/platform-test-suite';
 
 // memfs path resolution uses path.sep. platformTestSuite overrides path.sep to
@@ -207,20 +207,21 @@ platformTestSuite( 'SqliteIntegrationProvider', ( { normalize } ) => {
 
 	describe( 'needsSqliteSetup', () => {
 		it( 'should return true for a fresh site without wp-config.php', async () => {
-			const result = needsSqliteSetup( MOCK_SITE_PATH );
+			const result = await provider.needsSqliteSetup( MOCK_SITE_PATH );
 			expect( result ).toBe( true );
 		} );
 
 		it.each( [
-			[ 'the SQLite drop-in', "define( 'SQLITE_DB_DROPIN_VERSION', '1.8.0' );", true ],
-			[ 'the db.php of another plugin on a MySQL site', '/* Plugin Name: Query Monitor */', false ],
-		] )( 'tells apart %s', ( _name, content, expected ) => {
+			[ 'SQLite', "define( 'SQLITE_DB_DROPIN_VERSION', '1.8.0' );", true ],
+			[ 'another plugin', '/* Plugin Name: Query Monitor */', false ],
+		] )( 'should recognize the db.php of %s', async ( _name, content, expected ) => {
 			volFromJSON( {
 				[ normalize( `${ MOCK_SITE_PATH }/wp-config.php` ) ]: 'config',
 				[ normalize( `${ MOCK_SITE_PATH }/wp-content/db.php` ) ]: content,
 			} );
 
-			expect( needsSqliteSetup( MOCK_SITE_PATH ) ).toBe( expected );
+			const result = await provider.needsSqliteSetup( MOCK_SITE_PATH );
+			expect( result ).toBe( expected );
 		} );
 
 		it( 'should return true when the SQLite database remains but db.php is missing', async () => {
@@ -229,7 +230,7 @@ platformTestSuite( 'SqliteIntegrationProvider', ( { normalize } ) => {
 				[ normalize( `${ MOCK_SITE_PATH }/wp-content/database/.ht.sqlite` ) ]: '',
 			} );
 
-			const result = needsSqliteSetup( MOCK_SITE_PATH );
+			const result = await provider.needsSqliteSetup( MOCK_SITE_PATH );
 			expect( result ).toBe( true );
 		} );
 
@@ -240,14 +241,14 @@ platformTestSuite( 'SqliteIntegrationProvider', ( { normalize } ) => {
 					'',
 			} );
 
-			const result = needsSqliteSetup( MOCK_SITE_PATH );
+			const result = await provider.needsSqliteSetup( MOCK_SITE_PATH );
 			expect( result ).toBe( true );
 		} );
 
 		it( 'should return false for a MySQL site (wp-config.php, no SQLite artifacts)', async () => {
 			volFromJSON( { [ normalize( `${ MOCK_SITE_PATH }/wp-config.php` ) ]: 'config' } );
 
-			const result = needsSqliteSetup( MOCK_SITE_PATH );
+			const result = await provider.needsSqliteSetup( MOCK_SITE_PATH );
 			expect( result ).toBe( false );
 		} );
 	} );

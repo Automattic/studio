@@ -5,8 +5,8 @@
  * password doesn't show in the process list.
  *
  * Usage: php mysql.php <command> [table…]
- *   create  Creates the database if it doesn't exist.
  *   tables  Prints the names of the database's tables as JSON.
+ *   create  The same, after creating the database if it doesn't exist.
  *   drop    Drops the tables.
  *   hash    Prints a hash of every row of the tables but the ones WordPress rewrites on its own.
  *   run     Runs the PHP in STUDIO_SCRIPT, written for `wp eval`, without WordPress.
@@ -23,26 +23,6 @@ class WP_CLI {
 
 function quote_name( $name ) {
 	return '`' . str_replace( '`', '``', $name ) . '`';
-}
-
-function open_database( mysqli $db, $name, $create = false ) {
-	try {
-		$db->select_db( $name );
-	} catch ( mysqli_sql_exception $e ) {
-		// 1049: the database doesn't exist.
-		if ( ! $create || 1049 !== $e->getCode() ) {
-			throw $e;
-		}
-		// The collation WordPress picks for its own tables. MySQL 8's default is one that MariaDB,
-		// which many hosts run, doesn't have.
-		$db->query( 'CREATE DATABASE ' . quote_name( $name ) . ' CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci' );
-		$db->select_db( $name );
-	}
-}
-
-function list_tables( mysqli $db ) {
-	$result = $db->query( "SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'" );
-	return array_column( $result->fetch_all( MYSQLI_NUM ), 0 );
 }
 
 /**
@@ -103,12 +83,24 @@ try {
 	// WordPress's tables default dates to zero, which the strict modes reject. WordPress leaves
 	// them out of its own sessions too.
 	$db->query( "SET SESSION sql_mode = 'NO_AUTO_VALUE_ON_ZERO'" );
-	open_database( $db, $connection['name'], 'create' === $command );
+	try {
+		$db->select_db( $connection['name'] );
+	} catch ( mysqli_sql_exception $e ) {
+		// 1049: the database doesn't exist. A user who can't create one can still use one that does.
+		if ( 'create' !== $command || 1049 !== $e->getCode() ) {
+			throw $e;
+		}
+		// The collation WordPress picks for its own tables. MySQL 8's default is one that MariaDB,
+		// which many hosts run, doesn't have.
+		$name = quote_name( $connection['name'] );
+		$db->query( "CREATE DATABASE $name CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_520_ci" );
+		$db->select_db( $connection['name'] );
+	}
 	switch ( $command ) {
 		case 'create':
-			break;
 		case 'tables':
-			echo json_encode( list_tables( $db ) );
+			$result = $db->query( "SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'" );
+			echo json_encode( array_column( $result->fetch_all( MYSQLI_NUM ), 0 ) );
 			break;
 		case 'drop':
 			$db->query( 'SET FOREIGN_KEY_CHECKS = 0' );
@@ -125,8 +117,6 @@ try {
 			$wpdb = (object) array( 'dbh' => $db );
 			eval( getenv( 'STUDIO_SCRIPT' ) );
 			break;
-		default:
-			WP_CLI::error( "Unknown command: $command" );
 	}
 } catch ( mysqli_sql_exception $e ) {
 	WP_CLI::error( $e->getMessage() );

@@ -32,7 +32,7 @@ export async function exportDatabaseToFile(
 	site: ConfigSite,
 	finalDestination: string
 ): Promise< void > {
-	if ( isMysqlSite( site ) ) {
+	if ( isMysqlSite( site.path ) ) {
 		const mysql = await readSiteMysqlDatabase( site.path );
 		await exportMysqlTables( mysql, finalDestination, await listMysqlTables( mysql ) );
 		return;
@@ -111,7 +111,7 @@ export async function exportDatabaseToMultipleFiles(
 	site: ConfigSite,
 	finalDestinationDir: string
 ): Promise< string[] > {
-	const mysql = isMysqlSite( site ) ? await readSiteMysqlDatabase( site.path ) : undefined;
+	const mysql = isMysqlSite( site.path ) ? await readSiteMysqlDatabase( site.path ) : undefined;
 	const tables = mysql ? await listMysqlTables( mysql ) : await listSqliteTables( site );
 
 	// A pulled site uses the remote's table prefix, so its users tables aren't always wp_users and

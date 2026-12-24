@@ -45,7 +45,7 @@ Create a site on your MySQL server, add a site whose `wp-config.php` already poi
 
 To create a site on your server, open **Advanced** on the form where you name the site, set **Database** to **MySQL server**, and enter the server’s address, user, and password. WordPress Studio creates the database if it doesn’t exist, and doesn’t use one that already has tables. From the command line, use `studio site create --db-name=my_site --db-host=127.0.0.1:3306 --db-user=root --db-password=secret`.
 
-You can import, export, duplicate, push, and pull a site that uses MySQL. These aren’t available for it yet: [checkpoints](https://wordpress.studio/docs/sites/#checkpoints), preview links, publishing a static copy, and exporting a Blueprint. Deleting the site leaves its database on your server.
+You can import, export, push, and pull a site that uses MySQL. These aren’t available for it yet: [checkpoints](https://wordpress.studio/docs/sites/#checkpoints), preview links, duplicating the site, publishing a static copy, and exporting a Blueprint. Deleting the site leaves its database on your server.
 
 If the site files include a `wp-config.php` file, WordPress Studio skips the SQLite setup and uses the database that file configures. See [Add a new site using an existing WordPress directory](https://wordpress.studio/docs/sites/#add-a-new-site-using-an-existing-wordpress-directory).
 

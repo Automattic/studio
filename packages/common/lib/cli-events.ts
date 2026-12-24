@@ -57,8 +57,6 @@ export const siteDetailsSchema = z.object( {
 	// The folder the email the site sends is saved in.
 	emailPath: z.string().optional(),
 	phpMyAdminSupported: z.boolean().optional(),
-	// Set for a site on the user's own MySQL server, read from the site's files. Others run on SQLite.
-	databaseEngine: z.literal( 'mysql' ).optional(),
 	// Studio's own settings for the site.
 	sortOrder: z.number().optional(),
 	autoStart: z.boolean().optional(),

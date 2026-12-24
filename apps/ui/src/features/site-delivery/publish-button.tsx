@@ -38,6 +38,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { dismissToast, toast } from '@/data/app-messages';
 import { getProviderUi } from '@studio/providers/ui';
 import { useConnector, type SiteDetails, type Snapshot, SyncSite } from '@/data/core';
+import { isMysqlSite } from '@/data/mysql-site';
 import { useAiSettings, useSpacefastConnection } from '@/data/queries/use-ai-settings';
 import { useAuthUser, useLogin } from '@/data/queries/use-auth-user';
 import {
@@ -565,7 +566,8 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 			? !! previewLaunchUrl && connectedProviders.includes( publicDestination )
 			: !! publicDescriptor.previews );
 	const previewAccessKey = selected?.key ?? emptyDestination;
-	const canOnlyPublish = ! selected && ! preview.supported;
+	// A MySQL site can't have previews yet.
+	const canOnlyPublish = ! selected && isMysqlSite( site );
 	const previewPublicSelected =
 		showPreviewAccess && ( canOnlyPublish || publicPreviewKey === previewAccessKey );
 	const openingCheckout = ! remote && preparing === 'checkout';

@@ -1,4 +1,5 @@
 import { DiscardChangesDialog } from '@/features/dialogs';
+import { isMysqlSite } from '@/data/mysql-site';
 import type { ProviderId } from '@studio/providers';
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import {
@@ -490,7 +491,7 @@ export function SettingsDialog() {
 		loopbackSignIn,
 		globalSkills,
 		checkpoints,
-		siteOnMysql: site?.databaseEngine === 'mysql',
+		siteOnMysql: !! site && isMysqlSite( site ),
 		chatArchivePreference: preferences?.confirmChatArchive !== undefined,
 		followUpPreference: preferences?.followUpBehavior !== undefined,
 		experimentalFeatures: preferences?.experimentalFeatures,

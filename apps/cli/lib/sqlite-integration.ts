@@ -1,26 +1,23 @@
 import path from 'path';
-import {
-	SQLITE_PLUGIN_DIRNAME,
-	SqliteIntegrationProvider,
-} from '@studio/common/lib/sqlite-integration';
+import { SqliteIntegrationProvider } from '@studio/common/lib/sqlite-integration';
 import { getWpFilesPath } from 'cli/lib/dependency-management/paths';
+
+const SQLITE_FILENAME = 'sqlite-database-integration';
 
 class CliSqliteProvider extends SqliteIntegrationProvider {
 	getSqliteDirname(): string {
-		return SQLITE_PLUGIN_DIRNAME;
+		return SQLITE_FILENAME;
 	}
 
 	protected getSqlitePluginSourcePath(): string {
-		return path.join( getWpFilesPath(), SQLITE_PLUGIN_DIRNAME );
+		return path.join( getWpFilesPath(), SQLITE_FILENAME );
 	}
 }
 
 const provider = new CliSqliteProvider();
 
-export { needsSqliteSetup } from '@studio/common/lib/sqlite-integration';
-
-export async function removeSqliteIntegration( sitePath: string ) {
-	return provider.removeSqliteIntegration( sitePath );
+export function needsSqliteSetup( sitePath: string, wpContentPath?: string ) {
+	return provider.needsSqliteSetup( sitePath, wpContentPath );
 }
 
 export async function isSqliteIntegrationAvailable() {

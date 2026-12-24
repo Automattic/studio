@@ -357,7 +357,6 @@ function toSiteDetails( site: SiteListItem ) {
 		operation: site.operation,
 		emailPath: site.emailPath,
 		phpMyAdminSupported: site.phpMyAdminSupported,
-		databaseEngine: site.databaseEngine,
 		sortOrder: site.sortOrder,
 		autoStart: site.autoStart,
 		hideFrontendAdminBar: site.hideFrontendAdminBar,

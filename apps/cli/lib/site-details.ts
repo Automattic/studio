@@ -1,6 +1,5 @@
 import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { getSiteUrl } from 'cli/lib/cli-config/sites';
-import { isMysqlSite } from 'cli/lib/mysql';
 import { isPhpMyAdminSupported } from 'cli/lib/native-php/phpmyadmin';
 import { getLiveSiteOperation } from 'cli/lib/site-operations';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
@@ -22,6 +21,5 @@ export function getSiteDetails( {
 		url: getSiteUrl( site ),
 		emailPath: getSiteEmailDirectory( site.id ),
 		phpMyAdminSupported: isPhpMyAdminSupported( site ),
-		...( isMysqlSite( site ) ? { databaseEngine: 'mysql' as const } : {} ),
 	};
 }

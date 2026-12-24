@@ -108,7 +108,7 @@ const savedRemoteSiteSchema = z.looseObject( {
 } );
 
 export const configSiteSchema = siteDetailsSchema
-	.omit( { emailPath: true, phpMyAdminSupported: true, databaseEngine: true } )
+	.omit( { emailPath: true, phpMyAdminSupported: true } )
 	.extend( {
 		url: z.string().optional(),
 		tracksId: z.string().optional(),

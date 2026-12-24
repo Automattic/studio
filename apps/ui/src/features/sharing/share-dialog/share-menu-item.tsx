@@ -71,8 +71,6 @@ export function SiteShareMenuItem( { site, disabled }: { site: SiteDetails; disa
 	const previews = ( snapshots.data ?? [] )
 		.filter( ( snapshot ) => snapshot.localSiteId === site.id && ! isSnapshotExpired( snapshot ) )
 		.sort( ( a, b ) => b.date - a.date );
-	const supportsPreviews = site.databaseEngine !== 'mysql';
-	if ( ! supportsPreviews && ! previews.length ) return null;
 	return (
 		<Menu.SubmenuRoot>
 			<Menu.SubmenuTrigger disabled={ disabled }>
@@ -80,15 +78,13 @@ export function SiteShareMenuItem( { site, disabled }: { site: SiteDetails; disa
 				{ __( 'Share' ) }
 			</Menu.SubmenuTrigger>
 			<Menu.SubmenuPopup>
-				{ supportsPreviews && (
-					<Menu.Item disabled={ createDisabled } onClick={ createPreview }>
-						<PlusIcon />
-						{ __( 'Create preview' ) }
-					</Menu.Item>
-				) }
+				<Menu.Item disabled={ createDisabled } onClick={ createPreview }>
+					<PlusIcon />
+					{ __( 'Create preview' ) }
+				</Menu.Item>
 				{ previews.length ? (
 					<>
-						{ supportsPreviews && <Menu.Separator /> }
+						<Menu.Separator />
 						<Menu.SubmenuRoot>
 							<Menu.SubmenuTrigger>
 								<DuplicateIcon />

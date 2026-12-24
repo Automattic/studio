@@ -32,8 +32,8 @@ import type {
 } from '@studio/common/lib/record-tracks-event';
 import type { AccountSite, RemoteSiteConnection } from '@studio/common/lib/remote-sites';
 import type { SiteAgentFileOpenTarget } from '@studio/common/lib/site-agent-file-paths';
-import type { MysqlDatabase } from '@studio/common/sites/create';
 import type { SiteFileAccess } from '@studio/common/lib/site-file-access';
+import type { MysqlDatabase } from '@studio/common/sites/create';
 import type { SiteOperation } from '@studio/common/lib/site-operation';
 import type { SkillDetails, SkillDraft } from '@studio/common/lib/skill-draft';
 import type { SnapshotUsage } from '@studio/common/lib/snapshots';
@@ -178,9 +178,8 @@ export interface SiteDetails {
 	status?: 'ready' | 'pulling' | 'pull-failed';
 	// The folder the email the site sends is saved in, from the CLI.
 	emailPath?: string;
+	// False for a site on the user's own MySQL server: `isMysqlSite`.
 	phpMyAdminSupported?: boolean;
-	// Set for a site on the user's own MySQL server. Others run on SQLite.
-	databaseEngine?: 'mysql';
 }
 
 export interface LocalMediaFile {

@@ -807,8 +807,6 @@ const CHECKPOINT_IDS = new Set( [
 	'site-checkpoints-enabled',
 ] );
 
-const SITE_CHECKPOINT_IDS = new Set( [ 'site-checkpoints', 'site-checkpoints-enabled' ] );
-
 export interface SectionCapabilities {
 	signedIn?: boolean;
 	hasAiProviderChoice?: boolean;
@@ -864,7 +862,7 @@ export function getSections(
 		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) &&
 		( globalSkills || id !== 'skills' ) &&
 		( checkpoints || ! CHECKPOINT_IDS.has( id ) ) &&
-		( ! siteOnMysql || ! SITE_CHECKPOINT_IDS.has( id ) ) &&
+		! ( siteOnMysql && id.startsWith( 'site-checkpoints' ) ) &&
 		( followUpPreference || id !== 'follow-up-behavior' ) &&
 		( chatArchivePreference || id !== 'confirm-chat-archive' );
 	return sections

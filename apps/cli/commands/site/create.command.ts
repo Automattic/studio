@@ -187,9 +187,6 @@ export const builder = ( yargs: StudioArgv ) => {
 			if ( argv.keepSource && ( ! argv.from || ! isUrl( argv.from ) ) ) {
 				throw new Error( __( '--keep-source requires --from with an HTTP(S) URL' ) );
 			}
-			if ( argv.dbName && argv.from ) {
-				throw new Error( __( '--from can’t be used with --db-name yet' ) );
-			}
 			return true;
 		} );
 };

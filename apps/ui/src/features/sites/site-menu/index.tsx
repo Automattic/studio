@@ -31,6 +31,7 @@ import {
 	useRestartSite,
 } from '@/data/queries/use-sites';
 import { NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
+import { isMysqlSite } from '@/data/mysql-site';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { useOpenNewChat } from '@/data/use-open-site';
 import { useStartSiteWithChat } from '@/data/use-start-site-with-chat';
@@ -199,6 +200,7 @@ export function SiteMenuItems( {
 	const destinations = useOpenInDestinations( site );
 	const narrow = useMediaQuery( NARROW_WORKSPACE_QUERY );
 	const admin = destinations.find( ( destination ) => destination.id === 'wp-admin' )!;
+	const onMysql = isMysqlSite( site );
 	const databaseReason = getPhpMyAdminUnavailableReason( site );
 	const databaseReasonId = useId();
 	const manage = Object.fromEntries(
@@ -330,13 +332,13 @@ export function SiteMenuItems( {
 				{ __( 'Rename' ) }
 				<Menu.Shortcut>{ displayShortcut.primaryAlt( 'r' ) }</Menu.Shortcut>
 			</Menu.Item>
-			{ manageItem( manage.duplicate ) }
+			{ ! onMysql && manageItem( manage.duplicate ) }
 			<Menu.Item onClick={ actions.openSiteSettings }>
 				<SlidersVerticalIcon />
 				{ __( 'Settings' ) }
 			</Menu.Item>
 			<Menu.Separator />
-			{ capabilities.checkpoints && site.databaseEngine !== 'mysql' && (
+			{ capabilities.checkpoints && ! onMysql && (
 				<Menu.SubmenuRoot>
 					<Menu.SubmenuTrigger>
 						<FlagIcon />
@@ -354,7 +356,7 @@ export function SiteMenuItems( {
 					</Menu.SubmenuPopup>
 				</Menu.SubmenuRoot>
 			) }
-			<SiteShareMenuItem site={ site } disabled={ busy } />
+			{ ! onMysql && <SiteShareMenuItem site={ site } disabled={ busy } /> }
 			<SitePublishMenu site={ site } />
 			<Menu.SubmenuRoot>
 				<Menu.SubmenuTrigger disabled={ manage.export.disabled && manage[ 'export-db' ].disabled }>

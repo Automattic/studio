@@ -1,4 +1,5 @@
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { createInterface } from 'readline';
 import { generateBackupFilename } from '@studio/common/lib/generate-backup-filename';
@@ -18,6 +19,7 @@ import semver from 'semver';
 import trash from 'trash';
 import {
 	dropMysqlTables,
+	exportMysqlTables,
 	importMysqlFile,
 	isMysqlSite,
 	listMysqlTables,
@@ -26,7 +28,7 @@ import {
 } from 'cli/lib/mysql';
 import { ensureWpConfig } from 'cli/lib/native-php/site-setup';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
-import { keepSqliteIntegrationUpdated, removeSqliteIntegration } from 'cli/lib/sqlite-integration';
+import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { summarizeWpCliStderr } from 'cli/lib/wp-cli-stderr';
 import { LoggerError } from 'cli/logger';
 import { ImportExportEventEmitter } from '../../events';
@@ -82,7 +84,7 @@ abstract class BaseImporter extends ImportExportEventEmitter implements Importer
 	abstract import( site: ConfigSite ): Promise< ImporterResult >;
 
 	protected async findDatabase( site: ConfigSite ): Promise< void > {
-		this.mysql = isMysqlSite( site ) ? await readSiteMysqlDatabase( site.path ) : undefined;
+		this.mysql = isMysqlSite( site.path ) ? await readSiteMysqlDatabase( site.path ) : undefined;
 	}
 
 	// Get a supported PHP version string based on a specific input string, the
@@ -273,7 +275,7 @@ abstract class BaseBackupImporter extends BaseImporter {
 			await this.importWpConfig( site );
 			await this.importWpContent( site );
 			if ( this.backup.sqlFiles.length && this.mysql ) {
-				await dropMysqlTables( this.mysql );
+				await this.moveMysqlTablesToTrash( this.mysql );
 				await this.importDatabase( site, this.backup.sqlFiles );
 			} else if ( this.backup.sqlFiles.length ) {
 				const databaseDir = path.join( site.path, 'wp-content', 'database' );
@@ -312,6 +314,15 @@ abstract class BaseBackupImporter extends BaseImporter {
 			return;
 		}
 		await trash( dbPath );
+	}
+
+	private async moveMysqlTablesToTrash( mysql: SiteMysqlDatabase ): Promise< void > {
+		const folder = await fs.promises.mkdtemp( path.join( os.tmpdir(), 'studio-import-' ) );
+		const dump = path.join( folder, `${ mysql.name }.sql` );
+		await exportMysqlTables( mysql, dump, await listMysqlTables( mysql ) );
+		await trash( dump );
+		await fs.promises.rm( folder, { recursive: true, force: true } );
+		await dropMysqlTables( mysql );
 	}
 
 	protected async moveExistingWpContentToTrash( rootPath: string ): Promise< void > {
@@ -406,11 +417,7 @@ abstract class BaseBackupImporter extends BaseImporter {
 			}
 		}
 
-		if ( this.mysql ) {
-			await removeSqliteIntegration( site.path );
-		} else {
-			await keepSqliteIntegrationUpdated( site.path );
-		}
+		await keepSqliteIntegrationUpdated( site.path );
 		await writeStudioMuPlugins( site.path, site.isWpAutoUpdating, site.id );
 
 		this.emit( ImportEvents.IMPORT_WP_CONTENT_COMPLETE );
@@ -527,7 +534,7 @@ export class PlaygroundImporter extends BaseBackupImporter {
 	}
 
 	async import( site: ConfigSite ): Promise< ImporterResult > {
-		if ( isMysqlSite( site ) ) {
+		if ( isMysqlSite( site.path ) ) {
 			throw new LoggerError(
 				__( 'A Playground backup holds a SQLite database, which this MySQL site can’t import.' )
 			);

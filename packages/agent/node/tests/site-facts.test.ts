@@ -80,7 +80,7 @@ describe( 'readSiteFacts', () => {
 		[ 'no default-constants.php', { version: '7.2', options: {} }, [ 'WordPress 7.2.' ] ],
 		[ 'nothing readable', { options: {} }, [] ],
 		[
-			'a MySQL database',
+			'no SQLite files',
 			{ version: '7.2' },
 			[ 'WordPress 7.2.', expect.stringContaining( 'MySQL server' ) ],
 		],

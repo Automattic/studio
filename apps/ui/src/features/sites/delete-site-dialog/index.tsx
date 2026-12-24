@@ -15,6 +15,7 @@ import { XIcon } from '@studio/ds/icons';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { showToast } from '@/data/app-messages';
+import { isMysqlSite } from '@/data/mysql-site';
 import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
 import { useDeleteSite } from '@/data/queries/use-sites';
 import { getSiteDisplayName } from '@/data/site-display-name';
@@ -193,14 +194,11 @@ export function DeleteSiteDialog( {
 						disabled={ pending }
 					/>
 					<FieldLabel htmlFor={ deleteFilesId } tone="muted">
-						{ includedSites.every( ( site ) => site.databaseEngine === 'mysql' )
-							? __( 'Also move files to Trash' )
+						{ includedSites.some( isMysqlSite )
+							? __( 'Also move files to Trash. MySQL databases stay on your server.' )
 							: __( 'Also move files and database to Trash' ) }
 					</FieldLabel>
 				</Field>
-				{ includedSites.some( ( site ) => site.databaseEngine === 'mysql' ) && (
-					<p className={ styles.note }>{ __( 'MySQL databases stay on your server.' ) }</p>
-				) }
 				{ error ? (
 					<p role="alert" className={ styles.error }>
 						{ error }

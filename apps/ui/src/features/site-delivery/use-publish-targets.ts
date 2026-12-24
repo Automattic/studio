@@ -1,13 +1,14 @@
 import { isSnapshotExpired } from '@studio/common/lib/snapshots';
 import { getProviderSites, type SitesProviderId } from '@studio/providers';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 import {
 	useConnector,
 	type RemoteSiteConnection,
 	type SiteDetails,
 	type Snapshot,
 } from '@/data/core';
+import { isMysqlSite } from '@/data/mysql-site';
 import { useAiSettings } from '@/data/queries/use-ai-settings';
 import { useAuthUser } from '@/data/queries/use-auth-user';
 import { previewStatusQuery } from '@/data/queries/use-preview-status';
@@ -38,16 +39,12 @@ export type PublishTarget = {
 	snapshot?: Snapshot;
 	remote?: RemoteSiteConnection< SitesProviderId >;
 };
-function usePublishDestinations( { id: siteId, databaseEngine }: SiteDetails, open: boolean ) {
+function usePublishDestinations( site: SiteDetails, open: boolean ) {
+	const siteId = site.id;
 	const connector = useConnector();
-	const publishProviders = useSitesProviders( 'publish' );
 	// A static copy can't be made of a MySQL site yet.
-	const providers = useMemo(
-		() =>
-			databaseEngine === 'mysql'
-				? publishProviders.filter( ( id ) => getProviderSites( id ).content !== 'static' )
-				: publishProviders,
-		[ publishProviders, databaseEngine ]
+	const providers = useSitesProviders( 'publish' ).filter(
+		( id ) => ! isMysqlSite( site ) || getProviderSites( id ).content !== 'static'
 	);
 	const user = useAuthUser();
 	const accounts = useAiSettings();

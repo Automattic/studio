@@ -87,7 +87,9 @@ export function buildSiteCreateArgs( options: SiteCreateOptions ): {
 	}
 	if ( options.mysql ) {
 		const { host, user, password, name } = options.mysql;
-		args.push( '--db-name', name, '--db-host', host, '--db-user', user, '--db-password', password );
+		// As one argument each: a password can start with a dash.
+		args.push( `--db-name=${ name }`, `--db-host=${ host }`, `--db-user=${ user }` );
+		args.push( `--db-password=${ password }` );
 	}
 	if ( options.noStart ) {
 		args.push( '--no-start' );

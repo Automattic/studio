@@ -151,7 +151,7 @@ async function hashDatabase( siteFolder: string ): Promise< string | null > {
  */
 export async function getSiteVersion( siteId: string, siteFolder: string ): Promise< string > {
 	const files = await hashFiles( siteFolder, readHashCache( siteId ) );
-	const database = isMysqlSite( { path: siteFolder } )
+	const database = isMysqlSite( siteFolder )
 		? await hashMysqlTables( await readSiteMysqlDatabase( siteFolder ) )
 		: await hashDatabase( siteFolder );
 	await writeHashCache( siteId, files );

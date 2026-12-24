@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from 'fs';
 import path from 'path';
 import { getWordPressVersion } from '@studio/common/lib/get-wordpress-version';
-import { needsSqliteSetup } from '@studio/common/lib/sqlite-integration';
 import type { SiteInfo } from '@studio/agent/core/types';
 
 // Facts about a local site read from its own files and its SQLite database,
@@ -15,6 +14,15 @@ function tablePrefix( root: string ): string {
 	} catch {
 		return 'wp_';
 	}
+}
+
+function runsOnMysql( root: string ): boolean {
+	const wpContent = path.join( root, 'wp-content' );
+	return (
+		existsSync( path.join( root, 'wp-config.php' ) ) &&
+		! existsSync( path.join( wpContent, 'database', '.ht.sqlite' ) ) &&
+		! existsSync( path.join( wpContent, 'mu-plugins', 'sqlite-database-integration' ) )
+	);
 }
 
 /** WP_DEFAULT_THEME, the theme WordPress falls back to (wp-includes/default-constants.php). */
@@ -79,7 +87,7 @@ export async function readSiteFacts( root: string ): Promise< string[] > {
 	if ( known ) {
 		facts.push( `WordPress ${ known }.` );
 	}
-	if ( ! needsSqliteSetup( root ) ) {
+	if ( runsOnMysql( root ) ) {
 		facts.push(
 			"Runs on the user's own MySQL server, named in wp-config.php, instead of SQLite. Previews, checkpoints and phpMyAdmin don't support it yet."
 		);

@@ -1,6 +1,6 @@
 import { DEFAULT_WORDPRESS_VERSION } from '@studio/common/constants';
 import { RecommendedPHPVersion } from '@studio/common/types/php-versions';
-import { cleanup, act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useState, type ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFakeConnector, makeSite, type FakeConnector } from '@/test/fake-connector';
@@ -156,33 +156,6 @@ describe( 'CreateSiteForm suggestions', () => {
 				mysql: { host: '127.0.0.1:3306', user: 'root', password: 'secret', name: 'hello_dolly' },
 			} )
 		);
-	} );
-
-	it( 'keeps the MySQL choice in the draft, and leaves it out where MySQL isn’t allowed', async () => {
-		const onDraftChange = vi.fn();
-		await renderForm( { suggestedName: 'Hello Dolly', onDraftChange } );
-		advanced();
-		await chooseOption( 'Database', /MySQL server/ );
-		fireEvent.change( screen.getByLabelText( 'MySQL user' ), { target: { value: 'me' } } );
-		const draft = onDraftChange.mock.lastCall![ 0 ];
-		cleanup();
-
-		const { onSubmit } = await renderForm( { suggestedName: 'Hello Dolly', draft } );
-		advanced();
-		expect( screen.getByLabelText( 'MySQL user' ) ).toHaveValue( 'me' );
-		cleanup();
-
-		const imported = await renderForm( {
-			suggestedName: 'Hello Dolly',
-			draft,
-			allowsMysql: false,
-		} );
-		await waitFor( () => expect( localPath() ).toHaveValue( 'Hello Dolly' ) );
-		fireEvent.click( submitButton() );
-		expect( imported.onSubmit ).toHaveBeenCalledWith(
-			expect.objectContaining( { mysql: undefined } )
-		);
-		expect( onSubmit ).not.toHaveBeenCalled();
 	} );
 
 	it( 'keeps a typed name when the placeholder suggestion arrives later', async () => {

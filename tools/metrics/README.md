@@ -30,6 +30,7 @@ The performance tests simulate key user workflows and measure the time they take
 - **blueprintLightCold**, **blueprintLightWarm**, **blueprintHeavyCold** and **blueprintHeavyWarm**: How long it takes to create a site from a Blueprint with 2 small plugins (light) or with 4 large ones (heavy), the first time (cold) and again (warm)
 - **siteNavigationFeedback** and **siteNavigation**: After a click on another site in the sidebar, how long until the sidebar first responds, and how long until the app shows that site, in a workspace of 12 stopped sites with 3 chats each
 - **settingsNavigation**: How long Settings takes to show another section after a click on it, in the same workspace
+- **chatStreaming**: While an agent's replies arrive in the open chat, how long the window is busy with each update, in a workspace of 80 stopped sites with a chat each
 
 Two suites measure something other than time:
 

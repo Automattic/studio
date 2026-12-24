@@ -73,6 +73,7 @@ export const openrouterProvider: Provider< OpenrouterConfig > = {
 	ai: {
 		models: OPENROUTER_AI_MODELS,
 		defaultModel: 'openrouter/anthropic/claude-sonnet-5.6',
+		designModel: 'openrouter/anthropic/claude-opus-5.6',
 		catalog: { prefixes: [ OPENROUTER_MODEL_PREFIX ] },
 	},
 };

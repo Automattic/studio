@@ -94,7 +94,7 @@ Only identity is required. A bot that runs elsewhere can keep its instructions, 
 
 ### What a bot is told
 
-A bot's prompt has two parts _(planned)_, and WordPress Studio builds it the same way for every bot it runs:
+A bot's prompt has two parts. WordPress Studio builds it this way for the bots people add, and for its own agent too _(planned)_:
 
 - **Shared by every bot:** where the sites are, how to use its tools safely, and the person's own standing instructions. It's short, and it says nothing about who the bot is or what its job is.
 - **The bot's own:** its name, instructions, memory and skills.
@@ -113,7 +113,7 @@ A bot reaches a site in one of three ways:
 | **Install one**    | A plugin or a portable bot package | Game Master comes with its plugin |
 | **Bring your own** | A person adds the bot they run     | The WordPress Studio bot          |
 
-In WordPress Studio, creating or installing a bot is one **Add bot** action _(planned)_. Creating a bot asks for a name and what it should do. Everything else has a default that can be changed later.
+In WordPress Studio, creating or installing a bot is one **Add bot** action _(in review)_. Creating a bot asks for a name and what it should do. Everything else has a default that can be changed later.
 
 Adding a bot changes nothing for the bots already there. It answers in the chats and channels started with it, and elsewhere when it's mentioned. See [Who answers](#who-answers).
 
@@ -157,7 +157,7 @@ The message is saved and the turn waits in the queue. The conversation shows tha
 
 ## Studio's own site
 
-Everybody can have an organization of their own in WordPress Studio. Its home is a WordPress that Studio runs out of sight on their computer _(in review)_. It holds WordPress Studio's agent, the bots they create, and their chats with them.
+Everybody can have an organization of their own in WordPress Studio. Its home is a WordPress that Studio runs out of sight on their computer. It holds WordPress Studio's agent, the bots they create, and their chats with them.
 
 **It's created with the first bot that needs it** _(planned)_: one they add themselves that doesn't belong to the organization of a hosted site. WordPress Studio's agent isn't tied to a site either, but it's built into Studio and runs without a WordPress of its own. Someone who only uses that agent has nothing extra set up or running, and their preferences and chats stay in Studio's own files. When Studio's own site is created, the agent joins it as a member, so it can share chats with the other bots.
 
@@ -245,7 +245,7 @@ The rules:
 
 **A bot can also judge for itself.** Instead of answering every message, its model reads the conversation and decides whether to reply. A team can write what each bot should answer, such as "only questions about events". This applies once another person or bot is in the chat. A mention always gets an answer, and so does someone alone with the bot. If every bot declines, nobody answers.
 
-Other settings on the site include answering only certain people. WordPress Studio shows the three policies _(planned)_ and leaves the rest as advanced settings.
+Other settings on the site include answering only certain people. WordPress Studio shows the three policies _(in review)_ and leaves the rest as advanced settings.
 
 ## Automations
 
@@ -355,9 +355,9 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 - **Conversation header** _(planned)_: its members, people and bots, each bot with its policy and whether it is online.
 - **Composer:** `@` mentions a bot for that message. A chat works like a group chat: people and bots are in it, and each bot's policy decides whether it answers. There is no menu for choosing a bot or a model.
 - **Messages:** an author's name and avatar whenever a chat has more than one bot or person.
-- **Bots screen** _(planned)_: the organization's bots, with their job, owner, runtime, access and policies, and the **Add bot** action.
+- **Bots screen** _(in review)_: the organization's bots, with their job, owner, runtime, access and policies, and the **Add bot** action.
 
-Local chats use the same model of members, authors and policies _(in review)_, so a local chat and a site chat behave alike. WordPress Studio stays in sync by asking the site what changed since its last check. Live updates come later _(planned)_.
+Local chats use the same model of members, authors and policies, so a local chat and a site chat behave alike. WordPress Studio stays in sync by asking the site what changed since its last check. Live updates come later _(planned)_.
 
 ## Who owns what
 
@@ -398,15 +398,12 @@ This document describes one system, built as two projects that can move separate
 
 Bots come first, and channels and teammates follow, so nobody opens WordPress Studio one day to find a full team chat app.
 
-**1. A group chat on the computer.** Studio's own site, with WordPress Studio's agent and one more bot in the same chat. Each bot uses its own model, and either can work on any local site.
+**1. Everyday use.**
 
-- [ ] Studio's own site and the group chat ([#7030](https://github.com/Automattic/studio/pull/7030), draft), tried with a real model and in the desktop app
-
-**2. Everyday use.**
-
-- [ ] Shared chats on live sites: reading them in WordPress Studio ([#7039](https://github.com/Automattic/studio/pull/7039), draft), then replying in them
+- [ ] Replying in a live site's shared chats from WordPress Studio
 - [ ] Create Studio's own site when the first bot that needs it is added, instead of for everybody
-- [ ] Add bot, and the Bots screen with each bot's model, access and policies
+- [ ] Add bot, and the Bots screen ([#7043](https://github.com/Automattic/studio/pull/7043), draft), then each bot's model and access in it
+- [ ] A bot that answers the messages that fit a written rule ([#7048](https://github.com/Automattic/studio/pull/7048), draft)
 - [ ] WordPress Studio's agent as a bot like any other: a short prompt every bot shares, and its own instructions kept apart from it
 - [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): valid blocks ([#6604](https://github.com/Automattic/studio/pull/6604), draft), what each change did to the site ([#6682](https://github.com/Automattic/studio/pull/6682), draft), and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
 - [ ] Approvals in the conversation
@@ -414,7 +411,7 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 - [ ] Bots read and add to shared documents, and people have a place to do the same
 - [ ] Automations: the rules, creating one in chat, and the list on each bot
 
-**3. Live sites and the team.**
+**2. Live sites and the team.**
 
 - [ ] **Invite people** for WordPress.com sites
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
@@ -425,13 +422,13 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 - [ ] The mobile app ([#6731](https://github.com/Automattic/studio/pull/6731), draft), with notifications
 - [ ] Sites and accounts that aren't WordPress
 
-**4. The WordPress Studio bot in a live site's conversations** ([#6984](https://github.com/Automattic/studio/pull/6984), draft). The site keeps the conversation and hands the turn to the app on its owner's computer.
+**3. The WordPress Studio bot in a live site's conversations** ([#6984](https://github.com/Automattic/studio/pull/6984), draft). The site keeps the conversation and hands the turn to the app on its owner's computer.
 
 [External bots](#external-bots) come after all of this. Blueprints, live updates and channels in WP Admin have no place in the order yet.
 
 ### Bots on a server
 
-Running bots on WordPress.com is a separate project with its own plan, and neither project waits for the other. They meet in step 3, which works because both use the same bot files and the same Agents API contracts. Whatever is missing is added there, not in either product.
+Running bots on WordPress.com is a separate project with its own plan, and neither project waits for the other. They meet in step 2, which works because both use the same bot files and the same Agents API contracts. Whatever is missing is added there, not in either product.
 
 ## Rollout in WordPress Studio
 

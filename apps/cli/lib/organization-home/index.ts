@@ -9,7 +9,6 @@ import { downloadFile } from '@studio/common/lib/download-file';
 import { pathExists, recursiveCopyDirectory } from '@studio/common/lib/fs-utils';
 import { lockFileAsync, unlockFileAsync } from '@studio/common/lib/lockfile';
 import { createPassword } from '@studio/common/lib/passwords';
-import { portFinder } from '@studio/common/lib/port-finder';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
 import {
@@ -21,6 +20,7 @@ import { z } from 'zod';
 import { connectToDaemon, isProcessRunning, stopProcess } from 'cli/lib/daemon-client';
 import { installFromZip } from 'cli/lib/dependency-management/install-from-zip';
 import { getWordPressVersionPath } from 'cli/lib/dependency-management/paths';
+import { getAvailablePorts } from 'cli/lib/native-php/worker-ports';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { setUpSite, startHiddenServer } from 'cli/lib/wordpress-server-manager';
@@ -189,8 +189,10 @@ async function getServer( logger: Logger< string > ) {
 			}
 			await connectToDaemon();
 			await stopProcess( SERVER_PROCESS );
+			// Any free port outside the ones sites get, since a stopped site still needs its own.
+			const [ port ] = await getAvailablePorts( 1 );
 			const server = {
-				port: await portFinder.getOpenPort( getHomeSite().port ),
+				port,
 				secret: crypto.randomBytes( 32 ).toString( 'hex' ),
 			};
 			await fs.rm( getServerPath(), { force: true } );

@@ -1,4 +1,4 @@
-import * as pixels from '../pixels';
+import { decode, type Pixels } from '@studio/images';
 import type { BrandTokens } from '../tokens';
 
 const NAVIGATION_SHARE = 0.08;
@@ -8,7 +8,7 @@ const INK = 120;
  * How far from the sides an opening's navigation starts and ends. A row of it has ink near both
  * edges and mostly gaps between; a picture or a rule is solid across, and says nothing of a margin.
  */
-function paintedMargin( { data, width, height }: pixels.Pixels ): number | undefined {
+function paintedMargin( { data, width, height }: Pixels ): number | undefined {
 	let left = Infinity;
 	let right = Infinity;
 	for ( let y = 0; y < height * NAVIGATION_SHARE; y++ ) {
@@ -43,7 +43,7 @@ export async function withPaintedGutter(
 ): Promise< BrandTokens > {
 	const { spacing } = tokens;
 	const unit = spacing.unit || 8;
-	const margin = paintedMargin( await pixels.decode( opening ) );
+	const margin = paintedMargin( await decode( opening ) );
 	const gutter = margin && Math.max( unit, Math.round( margin / unit ) * unit );
 	if ( ! gutter || Math.abs( gutter - spacing.gutter ) <= unit ) {
 		return tokens;

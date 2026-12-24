@@ -1,6 +1,6 @@
 import { fontsHref } from '../fonts';
 import { askJson } from '../json';
-import * as pixels from '../pixels';
+import { decode, encode, resize } from '@studio/images';
 import { openingWords, type Concept } from './concepts';
 import { describeTokens } from './describe';
 import {
@@ -102,12 +102,16 @@ export async function paintOpening(
 ): Promise< Uint8Array > {
 	const words = openingWords( siteName, navigation, concept.opening );
 	const attached = [
-		{ name: 'brand-board', bytes: board },
-		{ name: 'brand-flair', bytes: devices },
-		{ name: 'brand-imagery', bytes: pictures },
-		{ name: 'brand-mark', bytes: mark },
-		{ name: 'type-specimen', bytes: await typeSpecimen( caps, tokens, fonts ) },
-	].flatMap( ( { name, bytes } ) => ( bytes ? [ { name, bytes } ] : [] ) );
+		{ name: 'brand-board', bytes: board, mediaType: 'image/jpeg' },
+		{ name: 'brand-flair', bytes: devices, mediaType: 'image/jpeg' },
+		{ name: 'brand-imagery', bytes: pictures, mediaType: 'image/jpeg' },
+		{ name: 'brand-mark', bytes: mark, mediaType: 'image/png' },
+		{
+			name: 'type-specimen',
+			bytes: await typeSpecimen( caps, tokens, fonts ),
+			mediaType: 'image/png',
+		},
+	].flatMap( ( { name, bytes, mediaType } ) => ( bytes ? [ { name, bytes, mediaType } ] : [] ) );
 	const painting = await caps.paint( {
 		operation: `opening:${ concept.name }`,
 		prompt: [
@@ -129,11 +133,8 @@ export async function paintOpening(
 		].join( '\n\n' ),
 		size: `${ CANVAS.width }x${ CANVAS.height }`,
 		quality: 'medium',
-		references: attached.map( ( { bytes } ) => ( {
-			bytes,
-			mediaType: pixels.mediaTypeOf( bytes ),
-		} ) ),
+		references: attached.map( ( { bytes, mediaType } ) => ( { bytes, mediaType } ) ),
 		signal: caps.signal,
 	} );
-	return pixels.png( pixels.resizeToWidth( await pixels.decode( painting ), CANVAS.width ) );
+	return encode( resize( await decode( painting ), { width: CANVAS.width } ), 'image/png' );
 }

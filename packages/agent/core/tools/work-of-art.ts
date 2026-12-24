@@ -12,7 +12,6 @@ import {
 	paintOpening,
 	paintPlate,
 	paintSection,
-	pixels,
 	sectionWords,
 	settleBrand,
 	writeConcepts,
@@ -25,6 +24,7 @@ import {
 	type LivePosts,
 } from '@studio/agent/core/designer';
 import { adapterCss, blockSelectors, blocksFromHtml } from '@studio/blocks-engine';
+import { decode, encode, imageType, type Pixels } from '@studio/images';
 import { __ } from '@wordpress/i18n';
 import { Type, type Static } from 'typebox';
 import { toBase64, toText } from '@studio/agent/core/bytes';
@@ -503,7 +503,7 @@ async function sectionPainter( context: ToolContext, site: string, total: number
 		designMd,
 		brief: design.brief,
 		board: await work.read( boardFile( hero ) ),
-		hero: await pixels.jpeg( await pixels.decode( await work.read( heroFile( hero ) ) ) ),
+		hero: await encode( await decode( await work.read( heroFile( hero ) ) ), 'image/jpeg' ),
 	};
 	let painted = 0;
 	return {
@@ -774,10 +774,10 @@ export const preparePageTool = defineTool(
 		const said = await Promise.all(
 			parts.map( async ( { id, name, words, posts } ) => {
 				const file = paintingFile( id, brand.hero );
-				const painting = await pixels.decode( await work.read( file ) );
+				const painting = await decode( await work.read( file ) );
 				const plate = await paintPlate( caps, id, painting );
 				if ( plate ) {
-					await work.write( plateFile( id ), await pixels.jpeg( plate, 92 ) );
+					await work.write( plateFile( id ), await encode( plate, 'image/jpeg', 92 ) );
 				} else {
 					await work.remove( plateFile( id ) );
 				}
@@ -789,14 +789,14 @@ export const preparePageTool = defineTool(
 				].join( '\n' );
 				return [
 					{ type: 'text' as const, text },
-					jpegContent( await pixels.jpeg( painting, 76 ) ),
+					jpegContent( await encode( painting, 'image/jpeg', 76 ) ),
 					{
 						type: 'text' as const,
 						text: plate
 							? 'Its plate, the same without its words:'
 							: 'It has no plate: box its pictures clear of the words, "from" the painting.',
 					},
-					...( plate ? [ jpegContent( await pixels.jpeg( plate, 70 ) ) ] : [] ),
+					...( plate ? [ jpegContent( await encode( plate, 'image/jpeg', 70 ) ) ] : [] ),
 				];
 			} )
 		);
@@ -849,7 +849,7 @@ export const cutPicturesTool = defineTool(
 	},
 	async ( args, context ) => {
 		const { work, brand } = await pageInWork( context, args.nameOrPath );
-		const sources = new Map< string, Promise< pixels.Pixels > >();
+		const sources = new Map< string, Promise< Pixels > >();
 		const sourceOf = async ( section: string, from: string ) => {
 			const file =
 				from === 'plate' && ( await work.has( plateFile( section ) ) )
@@ -858,7 +858,7 @@ export const cutPicturesTool = defineTool(
 			if ( ! ( await work.has( file ) ) ) {
 				throw new Error( `There is no section "${ section }".` );
 			}
-			const source = sources.get( file ) ?? work.read( file ).then( pixels.decode );
+			const source = sources.get( file ) ?? work.read( file ).then( decode );
 			sources.set( file, source );
 			return source;
 		};
@@ -906,9 +906,8 @@ export const checkPageTool = defineTool(
 				const inlined = ( source: string ) =>
 					source.replace( ASSET, ( match, name: string ) => {
 						const bytes = cut.get( name );
-						return bytes
-							? `data:${ pixels.mediaTypeOf( bytes ) };base64,${ toBase64( bytes ) }`
-							: match;
+						const type = bytes && imageType( bytes );
+						return type ? `data:${ type };base64,${ toBase64( bytes ) }` : match;
 					} );
 				const { beside, screens, findings } = await checkSection( pageJobs.renderDocument, {
 					html: inlined( markup ),

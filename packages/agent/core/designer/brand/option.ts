@@ -1,4 +1,4 @@
-import * as pixels from '../pixels';
+import { compose, decode, encode, resize, type Pixels } from '@studio/images';
 import { cardOf } from './board';
 import { BOARD_GROUND } from './panel-prompts';
 
@@ -15,25 +15,35 @@ const UNDER = [ 3, 5, 6, 7 ];
 
 /** An opening with the brand it was painted from around it, for the person choosing. */
 export async function drawOption( opening: Uint8Array, board: Uint8Array ): Promise< Uint8Array > {
-	const frame = pixels.blank( FRAME.width, FRAME.height, BOARD_GROUND );
-	const cards = await pixels.decode( board );
+	const cards = await decode( board );
 	const place = (
-		picture: pixels.Pixels,
-		{ width, height }: { width: number; height: number },
-		left: number,
-		top: number
-	) => pixels.paste( frame, pixels.resize( picture, width, height ), left, top );
-	place( await pixels.decode( opening ), OPENING, GAP, TOP );
-	BESIDE.forEach( ( card, row ) =>
-		place( cardOf( cards, card ), SIDE, OPENING.width + GAP * 2, TOP + row * ( SIDE.height + GAP ) )
-	);
-	UNDER.forEach( ( card, column ) =>
-		place(
-			cardOf( cards, card ),
-			BELOW,
-			GAP + column * ( BELOW.width + GAP ),
-			TOP + OPENING.height + GAP
-		)
-	);
-	return pixels.jpeg( frame );
+		image: Pixels,
+		size: { width: number; height: number },
+		x: number,
+		y: number
+	) => ( {
+		image: resize( image, size ),
+		x,
+		y,
+	} );
+	const frame = compose( { ...FRAME, background: BOARD_GROUND }, [
+		place( await decode( opening ), OPENING, GAP, TOP ),
+		...BESIDE.map( ( card, row ) =>
+			place(
+				cardOf( cards, card ),
+				SIDE,
+				OPENING.width + GAP * 2,
+				TOP + row * ( SIDE.height + GAP )
+			)
+		),
+		...UNDER.map( ( card, column ) =>
+			place(
+				cardOf( cards, card ),
+				BELOW,
+				GAP + column * ( BELOW.width + GAP ),
+				TOP + OPENING.height + GAP
+			)
+		),
+	] );
+	return encode( frame, 'image/jpeg' );
 }

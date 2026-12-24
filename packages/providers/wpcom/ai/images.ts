@@ -1,6 +1,5 @@
+import { decode, encode, imageType } from '@studio/images';
 import { toBase64 } from '../../base64';
-import { imageFormat } from '../../image-codecs';
-import { toWebp, WEBP_QUALITY } from '../../webp';
 import { getAiGatewayBaseUrl } from './gateway';
 import type {
 	GenerateImageRequest,
@@ -17,6 +16,8 @@ import type { WpcomConfig } from '../config';
 const IMAGE_MODEL_ALIAS = 'image';
 // The proxy accepts only `low` or `medium`: `high` is painted at `medium`.
 const IMAGE_QUALITY = 'medium';
+// Every generated image is kept as a WebP of this quality, whichever format it comes back in.
+const WEBP_QUALITY = 82;
 // Studio's image slug on the proxy; it accepts regular user OAuth tokens.
 const IMAGE_FEATURE_SLUG = 'studio-image';
 const MAX_CONCURRENT_REQUESTS = 5;
@@ -134,11 +135,16 @@ export function interpretImageResponse( raw: string, status: number ): Uint8Arra
  */
 export function decodeImage( base64: string, source: string ): Uint8Array {
 	const bytes = Uint8Array.from( atob( base64 ), ( char ) => char.charCodeAt( 0 ) );
-	if ( ! imageFormat( bytes ) ) {
+	if ( ! imageType( bytes ) ) {
 		throw new Error( `${ source } returned bytes that are neither a WebP, a PNG nor a JPEG` );
 	}
 	return bytes;
 }
+
+const toWebp = async ( bytes: Uint8Array ) =>
+	imageType( bytes ) === 'image/webp'
+		? bytes
+		: encode( await decode( bytes ), 'image/webp', WEBP_QUALITY );
 
 const sleep = ( seconds: number ) =>
 	new Promise< void >( ( resolve ) => setTimeout( resolve, seconds * 1000 ) );

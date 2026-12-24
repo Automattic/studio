@@ -25,6 +25,7 @@ export default mergeConfig(
 				'@studio/providers': path.resolve( __dirname, '../../packages/providers' ),
 				'@studio/design-md': path.resolve( __dirname, '../../packages/design-md/index.ts' ),
 				'@studio/blocks-engine': path.resolve( __dirname, '../../packages/blocks-engine/index.ts' ),
+				'@studio/images': path.resolve( __dirname, '../../packages/images/index.ts' ),
 				'@studio/local': path.resolve( __dirname, '../local/src' ),
 				'@wp-playground/blueprints/blueprint-schema-validator': path.resolve(
 					__dirname,

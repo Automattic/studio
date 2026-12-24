@@ -1,4 +1,4 @@
-import type { Pixels } from '../pixels';
+import type { Pixels } from '@studio/images';
 
 const GRAIN = 60;
 const MARGIN = 8;

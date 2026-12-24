@@ -1,7 +1,7 @@
 import { contrast, mix } from '../colour';
 import { toBase64 } from '@studio/agent/core/bytes';
 import { fontsHref } from '../fonts';
-import * as pixels from '../pixels';
+import { compose, crop, decode, encode, resize, type Pixels } from '@studio/images';
 import { documentPart } from './document';
 import { coloursByJob, type Ground } from './palette';
 import { BOARD_GROUND, PANEL, paintedPanels, type PaintedPanel } from './panel-prompts';
@@ -15,16 +15,58 @@ const CARD = { width: PANEL.width / 2, height: PANEL.height / 2 };
 const COLUMNS = 3;
 const ROWS = 3;
 
+const MARGIN_SHARE = 0.08;
+
+/** A picture with the flat border its painter left around it cut away; a deep one is part of the picture. */
+function withoutMargin( source: Pixels ): Pixels {
+	const { data, width, height } = source;
+	const flat = ( at: number ) =>
+		[ 0, 1, 2 ].every( ( channel ) => Math.abs( data[ at + channel ] - data[ channel ] ) <= 12 );
+	const across = ( y: number ) => {
+		for ( let x = 0; x < width; x++ ) {
+			if ( ! flat( ( y * width + x ) * 4 ) ) {
+				return false;
+			}
+		}
+		return true;
+	};
+	const down = ( x: number ) => {
+		for ( let y = 0; y < height; y++ ) {
+			if ( ! flat( ( y * width + x ) * 4 ) ) {
+				return false;
+			}
+		}
+		return true;
+	};
+	const border = ( length: number, isFlat: ( index: number ) => boolean ) => {
+		let start = 0;
+		let end = 0;
+		while ( start < length && isFlat( start ) ) {
+			start++;
+		}
+		while ( end < length - start && isFlat( length - 1 - end ) ) {
+			end++;
+		}
+		return start + end > length * MARGIN_SHARE ? { start: 0, end: 0 } : { start, end };
+	};
+	const x = border( width, down );
+	const y = border( height, across );
+	return crop( source, {
+		x: x.start,
+		y: y.start,
+		width: width - x.start - x.end,
+		height: height - y.start - y.end,
+	} );
+}
+
 /** One card of a drawn board, counted from its top left. */
-export function cardOf( board: pixels.Pixels, index: number ): pixels.Pixels {
+export function cardOf( board: Pixels, index: number ): Pixels {
 	const gap = Math.round( ( board.width - CARD.width * COLUMNS ) / ( COLUMNS + 1 ) );
-	return pixels.crop(
-		board,
-		gap + ( index % COLUMNS ) * ( CARD.width + gap ),
-		gap + Math.floor( index / COLUMNS ) * ( CARD.height + gap ),
-		CARD.width,
-		CARD.height
-	);
+	return crop( board, {
+		x: gap + ( index % COLUMNS ) * ( CARD.width + gap ),
+		y: gap + Math.floor( index / COLUMNS ) * ( CARD.height + gap ),
+		...CARD,
+	} );
 }
 
 const escaped = ( text: string ) =>
@@ -160,15 +202,19 @@ export async function paintBoard(
 				quality: 'medium',
 				signal: caps.signal,
 			} );
-			const painting = pixels.flatten( await pixels.decode( bytes ), ground.hex );
-			const picture = bleeds ? pixels.withoutMargin( painting ) : painting;
+			const image = await decode( bytes );
+			const { width, height } = image;
+			const painting = compose( { width, height, background: ground.hex }, [
+				{ image, x: 0, y: 0 },
+			] );
+			const picture = bleeds ? withoutMargin( painting ) : painting;
 			if ( id === 'devices' || id === 'pictures' ) {
-				kept[ id ] = await pixels.jpeg( picture );
+				kept[ id ] = await encode( picture, 'image/jpeg' );
 			} else if ( id === 'logo' ) {
 				const mark = cutOut( picture );
-				kept.mark = mark && ( await pixels.png( mark ) );
+				kept.mark = mark && ( await encode( mark, 'image/png' ) );
 			}
-			const shown = await pixels.jpeg( pixels.resizeToWidth( picture, CARD.width ) );
+			const shown = await encode( resize( picture, { width: CARD.width } ), 'image/jpeg' );
 			return `<img src="data:image/jpeg;base64,${ toBase64( shown ) }" alt="">`;
 		} catch ( error ) {
 			caps.signal?.throwIfAborted();
@@ -210,5 +256,5 @@ main>*{width:100%;height:100%;overflow:hidden}main>img{display:block;object-fit:
 		views: [ [ width, height ] ],
 		signal: caps.signal,
 	} );
-	return { board: await pixels.jpeg( await pixels.decode( png ) ), ...kept, unpainted };
+	return { board: await encode( await decode( png ), 'image/jpeg' ), ...kept, unpainted };
 }

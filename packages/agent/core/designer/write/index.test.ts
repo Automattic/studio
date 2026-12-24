@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import * as pixels from '../pixels';
+import { compose, decode, encode } from '@studio/images';
 import { checkSection, cutPicture } from './index';
 import { onPresets } from './presets';
 import { fluidSizes, offScale, sizeProperties } from './scale';
@@ -39,7 +39,7 @@ const render = async ( { views }: { views: ReadonlyArray< readonly [ number, num
 		views.map( async ( [ width, screen ] ) => ( {
 			width,
 			screen,
-			png: await pixels.png( pixels.blank( width, 100, '#ffffff' ) ),
+			png: await encode( compose( { width, height: 100, background: '#ffffff' } ), 'image/png' ),
 			height: 100,
 			overflow: 0,
 			measured: width === 768 ? [ 'a runs into b' ] : [],
@@ -48,11 +48,11 @@ const render = async ( { views }: { views: ReadonlyArray< readonly [ number, num
 
 it( 'cuts a picture at twice its size, inside the painting', async () => {
 	const { bytes, edge } = await cutPicture(
-		pixels.blank( 100, 50, '#224466' ),
+		compose( { width: 100, height: 50, background: '#224466' } ),
 		{ x: 80, y: -5, width: 40, height: 20 },
 		true
 	);
-	expect( await pixels.decode( bytes ) ).toMatchObject( { width: 40, height: 40 } );
+	expect( await decode( bytes ) ).toMatchObject( { width: 40, height: 40 } );
 	expect( edge ).toBe( '#224466' );
 } );
 
@@ -61,9 +61,12 @@ it( 'says what a section gets wrong, beside its painting', async () => {
 		html: '<p>A</p>',
 		css: '.a{font-size:22px}',
 		tokens,
-		painting: await pixels.png( pixels.blank( 1536, 600, '#224466' ) ),
+		painting: await encode(
+			compose( { width: 1536, height: 600, background: '#224466' } ),
+			'image/png'
+		),
 	} );
-	expect( await pixels.decode( beside ) ).toMatchObject( { width: 2024, height: 391 } );
+	expect( await decode( beside ) ).toMatchObject( { width: 2024, height: 391 } );
 	expect( findings.join( '\n' ) ).toMatch(
 		/768px wide.*a runs into b[\s\S]*painted 500px tall[\s\S]*\.a: 22px/
 	);

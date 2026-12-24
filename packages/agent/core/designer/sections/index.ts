@@ -1,7 +1,7 @@
 import type { BrandTokens } from '../tokens';
 import { askJson, strings } from '../json';
-import { sectionFoot } from '../pixels/band';
-import * as pixels from '../pixels';
+import { sectionFoot } from './band';
+import { crop, decode, encode, resize } from '@studio/images';
 import type { Capabilities } from '../types';
 import {
 	describePageIdentity,
@@ -20,7 +20,7 @@ export interface Identity {
 	designMd: string;
 	/** The brand board, as a JPEG. */
 	board: Uint8Array;
-	/** The page's approved opening. */
+	/** The page's approved opening, as a JPEG. */
 	hero: Uint8Array;
 	brief: string;
 }
@@ -79,11 +79,7 @@ export async function directSection(
 					role: 'user',
 					content: [
 						{ type: 'image', bytes: identity.board, mediaType: 'image/jpeg' },
-						{
-							type: 'image',
-							bytes: identity.hero,
-							mediaType: pixels.mediaTypeOf( identity.hero ),
-						},
+						{ type: 'image', bytes: identity.hero, mediaType: 'image/jpeg' },
 						{ type: 'text', text: shared },
 						{
 							type: 'text',
@@ -127,9 +123,7 @@ export async function paintSection(
 ): Promise< Uint8Array > {
 	const words = sectionWords( direction );
 	// Only beside a section with a photograph: with none to paint, a painter repaints the opening's.
-	const hero = direction.photograph
-		? { bytes: identity.hero, mediaType: pixels.mediaTypeOf( identity.hero ) }
-		: undefined;
+	const hero = direction.photograph ? { bytes: identity.hero, mediaType: 'image/jpeg' } : undefined;
 	const paint = async ( again: boolean ) => {
 		const bytes = await caps.paint( {
 			operation: `section-paint${ again ? '-again' : '' }:${ direction.role }`,
@@ -154,13 +148,16 @@ export async function paintSection(
 			],
 			signal: caps.signal,
 		} );
-		const image = pixels.resizeToWidth( await pixels.decode( bytes ), CANVAS.width );
-		return { image, foot: sectionFoot( pixels.rgb( image ), image.width, image.height ) };
+		const image = resize( await decode( bytes ), { width: CANVAS.width } );
+		return { image, foot: sectionFoot( image ) };
 	};
 	let painting = await paint( false );
 	if ( ! painting.foot ) {
 		painting = await paint( true );
 	}
 	const { image, foot } = painting;
-	return pixels.png( pixels.crop( image, 0, 0, image.width, foot?.rows ?? image.height ) );
+	return encode(
+		foot ? crop( image, { x: 0, y: 0, width: image.width, height: foot.rows } ) : image,
+		'image/png'
+	);
 }

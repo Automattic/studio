@@ -1,4 +1,4 @@
-import * as pixels from '../pixels';
+import { compose, crop, decode, encode, resize, type Pixels } from '@studio/images';
 import { fontsHref } from '../fonts';
 import type { BrandTokens, FontManifest } from '../tokens';
 import type { Capabilities, Drawn, Renderer } from '../types';
@@ -67,6 +67,31 @@ export function facesSaid( tokens: BrandTokens, manifest?: FontManifest | null )
 		.join( '\n' );
 }
 
+/** The mean colour of a picture's outer four pixels. */
+function edgeColour( { data, width, height }: Pixels ): string {
+	const sum = [ 0, 0, 0 ];
+	let count = 0;
+	for ( let y = 0; y < height; y++ ) {
+		for ( let x = 0; x < width; x++ ) {
+			if ( x > 3 && y > 3 && x < width - 4 && y < height - 4 ) {
+				continue;
+			}
+			const at = ( y * width + x ) * 4;
+			sum[ 0 ] += data[ at ];
+			sum[ 1 ] += data[ at + 1 ];
+			sum[ 2 ] += data[ at + 2 ];
+			count++;
+		}
+	}
+	return `#${ sum
+		.map( ( total ) =>
+			Math.round( total / Math.max( 1, count ) )
+				.toString( 16 )
+				.padStart( 2, '0' )
+		)
+		.join( '' ) }`;
+}
+
 const PLATE_CANVAS = { width: 1536, height: 1024 };
 
 /**
@@ -76,31 +101,31 @@ const PLATE_CANVAS = { width: 1536, height: 1024 };
 export async function paintPlate(
 	caps: Capabilities,
 	id: string,
-	painting: pixels.Pixels
-): Promise< pixels.Pixels | undefined > {
+	painting: Pixels
+): Promise< Pixels | undefined > {
 	const { width, height } = PLATE_CANVAS;
 	if ( painting.width !== width || painting.height > height ) {
 		return undefined;
 	}
-	const foot = pixels.crop( painting, 0, painting.height - 4, width, 4 );
-	const canvas = pixels.blank( width, height, pixels.edgeColour( foot ) );
-	pixels.paste( canvas, painting, 0, 0 );
+	const foot = crop( painting, { x: 0, y: painting.height - 4, width, height: 4 } );
+	const canvas = compose( { ...PLATE_CANVAS, background: edgeColour( foot ) }, [
+		{ image: painting, x: 0, y: 0 },
+	] );
 	try {
 		const plate = await caps.paint( {
 			operation: `plate:${ id }`,
 			prompt: PLATE_PROMPT,
 			size: `${ width }x${ height }`,
 			quality: 'medium',
-			references: [ { bytes: await pixels.png( canvas ), mediaType: 'image/png' } ],
+			references: [ { bytes: await encode( canvas, 'image/png' ), mediaType: 'image/png' } ],
 			signal: caps.signal,
 		} );
-		return pixels.crop(
-			pixels.resize( await pixels.decode( plate ), width, height ),
-			0,
-			0,
+		return crop( resize( await decode( plate ), PLATE_CANVAS ), {
+			x: 0,
+			y: 0,
 			width,
-			painting.height
-		);
+			height: painting.height,
+		} );
 	} catch {
 		caps.signal?.throwIfAborted();
 		return undefined;
@@ -109,18 +134,15 @@ export async function paintPlate(
 
 /** A picture cut from a painting at twice its size, with the colour its edges average. */
 export async function cutPicture(
-	from: pixels.Pixels,
+	from: Pixels,
 	box: { x: number; y: number; width: number; height: number },
 	png: boolean
 ) {
-	const x = Math.max( 0, Math.min( from.width - 1, Math.round( box.x ) ) );
-	const y = Math.max( 0, Math.min( from.height - 1, Math.round( box.y ) ) );
-	const width = Math.max( 1, Math.min( from.width - x, Math.round( box.width ) ) );
-	const height = Math.max( 1, Math.min( from.height - y, Math.round( box.height ) ) );
-	const cut = pixels.resize( pixels.crop( from, x, y, width, height ), width * 2, height * 2 );
+	const picture = crop( from, box );
+	const cut = resize( picture, { width: picture.width * 2 } );
 	return {
-		bytes: png ? await pixels.png( cut ) : await pixels.jpeg( cut ),
-		edge: pixels.edgeColour( cut ),
+		bytes: await encode( cut, png ? 'image/png' : 'image/jpeg' ),
+		edge: edgeColour( cut ),
 	};
 }
 
@@ -128,19 +150,20 @@ const GAP = 24;
 const SHEET = '#888888';
 
 /** Drawings side by side on one sheet, each at its width. */
-async function sheet( drawings: readonly ( readonly [ pixels.Pixels, number ] )[] ) {
-	const fitted = drawings.map( ( [ drawing, width ] ) => pixels.resizeToWidth( drawing, width ) );
-	const canvas = pixels.blank(
-		fitted.reduce( ( sum, { width } ) => sum + width + GAP, -GAP ),
-		Math.max( ...fitted.map( ( { height } ) => height ) ),
-		SHEET
-	);
-	let left = 0;
-	for ( const drawing of fitted ) {
-		pixels.paste( canvas, drawing, left, 0 );
-		left += drawing.width + GAP;
-	}
-	return pixels.jpeg( canvas, 72 );
+async function sheet( drawings: readonly ( readonly [ Pixels, number ] )[] ) {
+	const fitted = drawings.map( ( [ drawing, width ] ) => resize( drawing, { width } ) );
+	let right = 0;
+	const layers = fitted.map( ( image ) => {
+		const x = right;
+		right += image.width + GAP;
+		return { image, x, y: 0 };
+	} );
+	const canvas = {
+		width: right - GAP,
+		height: Math.max( ...fitted.map( ( { height } ) => height ) ),
+		background: SHEET,
+	};
+	return encode( compose( canvas, layers ), 'image/jpeg', 72 );
 }
 
 /** Part of a page drawn at five widths: beside its painting, on the other screens, and measured. */
@@ -173,10 +196,10 @@ ${ section.css }</style></head><body class="home"><div>${ section.html }</div></
 	} );
 	const at = async ( wanted: number ) => {
 		const { png, height } = drawn.find( ( { width } ) => width === wanted )!;
-		const shot = await pixels.decode( png );
-		return pixels.crop( shot, 0, 0, shot.width, Math.max( 1, Math.min( height, shot.height ) ) );
+		const shot = await decode( png );
+		return crop( shot, { x: 0, y: 0, width: shot.width, height } );
 	};
-	const target = pixels.resizeToWidth( await pixels.decode( section.painting ), DESKTOP );
+	const target = resize( await decode( section.painting ), { width: DESKTOP } );
 	const sizes = offScale( section.css );
 	const said = ( { width, screen, height, overflow, measured }: Drawn ) =>
 		[

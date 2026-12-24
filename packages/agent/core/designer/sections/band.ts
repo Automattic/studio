@@ -1,3 +1,5 @@
+import type { Pixels } from '@studio/images';
+
 /**
  * The band a section is painted above, on a canvas taller than the section, and where the
  * section ends over it. The painter is told the band is flat pure magenta with a straight top
@@ -149,6 +151,17 @@ function bandColour( data: Uint8Array, width: number, height: number ): Rgb | un
 const onBandColour = ( data: Uint8Array, i: number, band: Rgb ): boolean =>
 	near( data, i, band, BAND_REACH );
 
+/** RGB, three bytes a pixel. */
+function rgb( { data, width, height }: Pixels ): Uint8Array {
+	const out = new Uint8Array( width * height * 3 );
+	for ( let at = 0, to = 0; at < data.length; at += 4, to += 3 ) {
+		out[ to ] = data[ at ];
+		out[ to + 1 ] = data[ at + 1 ];
+		out[ to + 2 ] = data[ at + 2 ];
+	}
+	return out;
+}
+
 /** Where a section painted on a taller canvas ends, and how that was told (`sectionFoot`). */
 export type SectionFoot =
 	| { by: 'band'; rows: number; band: Rgb; rise: number }
@@ -167,14 +180,11 @@ export type SectionFoot =
  * Undefined where neither holds: the band rises further than an edge curves, is broken, holds a
  * part of the section painted down into it, or leaves less than `least` rows of the section; or,
  * with no band, what is painted runs off the canvas's foot, nothing is painted, or the foot is a
- * band painted paler or more violet than a band is told by. RGB pixels.
+ * band painted paler or more violet than a band is told by.
  */
-export function sectionFoot(
-	data: Uint8Array,
-	width: number,
-	height: number,
-	least = 160
-): SectionFoot | undefined {
+export function sectionFoot( image: Pixels, least = 160 ): SectionFoot | undefined {
+	const { width, height } = image;
+	const data = rgb( image );
 	const band = bandColour( data, width, height );
 	if ( band !== undefined ) return bandFoot( data, width, height, band, least );
 	return groundFoot( data, width, height, least );

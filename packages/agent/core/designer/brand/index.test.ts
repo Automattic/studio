@@ -1,6 +1,6 @@
 import { parseDesignMd, themeJsonFromDesign } from '@studio/design-md';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import * as pixels from '../pixels';
+import { compose, decode, encode } from '@studio/images';
 import { paintBrand, openingLayout, paintOpening, settleBrand } from './index';
 import { settleTokens } from './tokens';
 import type { Capabilities, Painter } from '../types';
@@ -88,9 +88,9 @@ const concept = {
 function capabilities( answer: unknown, paint?: Painter ): Capabilities {
 	return {
 		text: async () => JSON.stringify( answer ),
-		paint: paint ?? ( async () => pixels.png( pixels.blank( 48, 32, '#a9b3aa' ) ) ),
+		paint: paint ?? ( async () => plain( 48, 32, '#a9b3aa' ) ),
 		render: async ( { views } ) => {
-			const png = await pixels.png( pixels.blank( 30, 20, '#ececec' ) );
+			const png = await plain( 30, 20, '#ececec' );
 			return views.map( ( [ width, screen ] ) => ( {
 				width,
 				screen,
@@ -115,7 +115,7 @@ const SERVED = { 'Schibsted Grotesk': [ 400, 500 ], 'Source Serif 4': [ 400, 600
 
 const about = { concept, siteName: 'Halden & Co.', brief: 'A practice.' };
 const plain = ( width: number, height: number, hex: string ) =>
-	pixels.png( pixels.blank( width, height, hex ) );
+	encode( compose( { width, height, background: hex } ), 'image/png' );
 
 async function brand( paint?: Painter ) {
 	serve( SERVED );
@@ -175,11 +175,12 @@ describe( 'a painted brand', () => {
 	} );
 
 	it( 'follows the margin the opening was painted with', async () => {
-		const hero = pixels.blank( 1536, 1024, '#f2f4f1' );
-		const word = pixels.blank( 60, 20, '#1d2925' );
-		pixels.paste( hero, word, 160, 40 );
-		pixels.paste( hero, word, 1536 - 160 - 60, 40 );
-		const { tokens } = await settle( await pixels.png( hero ) );
+		const word = compose( { width: 60, height: 20, background: '#1d2925' } );
+		const hero = compose( { width: 1536, height: 1024, background: '#f2f4f1' }, [
+			{ image: word, x: 160, y: 40 },
+			{ image: word, x: 1536 - 160 - 60, y: 40 },
+		] );
+		const { tokens } = await settle( await encode( hero, 'image/png' ) );
 		expect( tokens.spacing.gutter ).toBe( 160 );
 	} );
 
@@ -188,7 +189,7 @@ describe( 'a painted brand', () => {
 			if ( operation === 'board:devices' ) {
 				throw new Error( 'refused' );
 			}
-			return pixels.png( pixels.blank( 48, 32, '#a9b3aa' ) );
+			return plain( 48, 32, '#a9b3aa' );
 		};
 		const { unpainted, devices } = await brand( paint );
 		expect( unpainted ).toEqual( [ 'devices: refused' ] );
@@ -196,11 +197,11 @@ describe( 'a painted brand', () => {
 	} );
 
 	it( 'paints an opening from its board and its logo, drawn on a ground of its own or on none', async () => {
-		const logo = pixels.blank( 48, 32, '#000000' );
-		logo.data.fill( 0 );
-		pixels.paste( logo, pixels.blank( 10, 6, '#8a3b1e' ), 20, 12 );
+		const logo = compose( { width: 48, height: 32 }, [
+			{ image: compose( { width: 10, height: 6, background: '#8a3b1e' } ), x: 20, y: 12 },
+		] );
 		const painted = await brand( async ( { operation } ) =>
-			operation === 'board:logo' ? pixels.png( logo ) : plain( 48, 32, '#a9b3aa' )
+			operation === 'board:logo' ? encode( logo, 'image/png' ) : plain( 48, 32, '#a9b3aa' )
 		);
 		const paint = vi.fn< Painter >( async () => plain( 1536, 1024, '#f2f4f1' ) );
 		const caps = capabilities( { composition: 'One wall.' }, paint );
@@ -214,7 +215,7 @@ describe( 'a painted brand', () => {
 		expect( prompt ).toContain( 'One wall.' );
 		expect( prompt ).not.toContain( concept.direction );
 		expect( prompt ).toContain( 'brand-mark, type-specimen.' );
-		const mark = await pixels.decode( references!.at( -2 )!.bytes );
+		const mark = await decode( references!.at( -2 )!.bytes );
 		expect( [ mark.width, mark.height ] ).toEqual( [ 26, 22 ] );
 		expect( mark.data[ 3 ] ).toBe( 0 );
 		expect( mark.data[ ( 11 * 26 + 13 ) * 4 + 3 ] ).toBe( 255 );

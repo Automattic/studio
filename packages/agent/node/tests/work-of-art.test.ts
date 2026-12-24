@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import * as designer from '@studio/agent/core/designer';
+import { compose, encode } from '@studio/images';
 import { getToolDisplayName } from '@studio/agent/protocol/tools';
 import { designerCapabilities } from '@studio/agent/core/designer/capabilities';
 import { pageJobs } from '@studio/agent/core/page-jobs';
@@ -113,7 +114,10 @@ describe( 'the painting tools', () => {
 		host.sites.resolve = async () => ( { ...fakeSite, path: folder } );
 		host.completer = async () => vi.fn< Completer >();
 		host.imageGenerator = async () => vi.fn< ImageGenerator >();
-		painting = await designer.pixels.png( designer.pixels.blank( 8, 8, '#224466' ) );
+		painting = await encode(
+			compose( { width: 8, height: 8, background: '#224466' } ),
+			'image/png'
+		);
 		const look = ( name: string ) => ( {
 			tokens: { ...TOKENS, name },
 			fonts: { display: { weights: [] }, body: { weights: [] } },

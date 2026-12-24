@@ -21,4 +21,3 @@ export {
 } from './sections';
 export { brandProperties, checkSection, cutPicture, facesSaid, paintPlate } from './write';
 export { onPresets } from './write/presets';
-export * as pixels from './pixels';

@@ -9,10 +9,62 @@ import {
 	TEST_USER,
 } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
-import { assistantTextEntry, promptEntry, turnClosedEntry } from '@/test/session-entries';
+import {
+	assistantTextEntry,
+	botTurnEntry,
+	promptEntry,
+	turnClosedEntry,
+} from '@/test/session-entries';
 
 const ICON = 'data:image/png;base64,aWNvbg==';
 const avatar = ( name: HTMLElement ) => name.querySelector( 'img' )?.getAttribute( 'src' );
+
+it( 'mentions the organization’s bots and credits each reply in a group chat', async () => {
+	const ledger = { id: 'ledger', name: 'Ledger' };
+	const connector = createFakeConnector(
+		{
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			sites: [ makeSite( { id: 'local', name: 'Shop' } ) ],
+			sessions: [
+				{
+					summary: makeSession( { id: 'chat', ownerSiteId: 'local' } ),
+					entries: [
+						promptEntry( 'Who pays on the 9th?' ),
+						botTurnEntry( ledger ),
+						assistantTextEntry( 'Blue Heron.' ),
+						turnClosedEntry( 'success' ),
+						botTurnEntry(),
+						assistantTextEntry( 'Any time.' ),
+						turnClosedEntry( 'success' ),
+					],
+				},
+			],
+		},
+		{
+			getOrganizationBots: async () => [
+				{ ...ledger, icon: ICON },
+				{ id: 'studio', name: 'WordPress Studio' },
+			],
+		}
+	);
+	renderApp( { connector, path: '/sessions/chat' } );
+	expect( await screen.findByText( 'Who pays on the 9th?' ) ).toBeVisible();
+	expect( screen.getAllByText( 'Ledger' ) ).toHaveLength( 1 );
+	expect( screen.getByText( 'Studio' ).nextElementSibling ).toHaveTextContent( 'Any time.' );
+	await waitFor( () => expect( avatar( screen.getByText( 'Ledger' ) ) ).toBe( ICON ) );
+	// Who answers and on which model is each bot's own.
+	expect( screen.queryByRole( 'button', { name: 'Agent' } ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'button', { name: /Model/ } ) ).not.toBeInTheDocument();
+
+	const input = await screen.findByRole( 'combobox' );
+	await waitFor( () => expect( connector.getOrganizationBots ).toHaveBeenCalled() );
+	setComposerText( input, '@led' );
+	fireEvent.click( await screen.findByRole( 'option', { name: /Ledger/ } ) );
+	expect( composerText( input ) ).toBe( '@[Ledger](bot:ledger) ' );
+	setComposerText( input, '@wordp' );
+	expect( await screen.findByRole( 'option', { name: /WordPress Studio/ } ) ).toBeVisible();
+} );
 
 const AGENTS = [
 	{ id: 'ledger', name: 'Ledger', icon: ICON },

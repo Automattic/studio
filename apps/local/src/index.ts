@@ -85,6 +85,7 @@ import {
 	siteListItemSchema,
 } from '@studio/common/lib/cli-events';
 import { undoSessionImage } from '@studio/common/sites/gallery-edit';
+import { getOrganizationBots } from '@studio/common/sites/organization-bots';
 import { CliCommandError, createCliRunner, runCliCommand } from '@studio/common/lib/cli-process';
 import {
 	connectAgentApp,
@@ -2871,6 +2872,13 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				record: options.recordTracksEvent,
 			} );
 			res.json( { runId } );
+		} )
+	);
+
+	api.get(
+		'/organization/bots',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( await getOrganizationBots( execute ) );
 		} )
 	);
 

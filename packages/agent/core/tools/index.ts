@@ -8,6 +8,7 @@ import { createGenerateImagesTool, generateImagesTool } from './generate-images'
 import { createInspectDesignTool, inspectDesignTool } from './inspect-design';
 import { auditPerformanceTool } from './need-for-speed';
 import { offerNewChatTool } from './offer-new-chat';
+import { answerDesignTool, WORK_OF_ART_TOOLS } from './work-of-art';
 import { createPickDesignTool, pickDesignTool } from './pick-design';
 import { createPresentDesignOptionsTool } from './present-design-options';
 import { auditSeoTool } from './rank-me-up';
@@ -142,6 +143,18 @@ export function bindStudioTools(
 	} );
 }
 
+// The steps of the work-of-art skill, for a host that has images and model calls.
+export function bindWorkOfArtTools(
+	host: StudioAgentHost,
+	{ tracks, liveSite }: Pick< StudioToolsOptions, 'tracks' | 'liveSite' > = {}
+): AnyStudioAgentTool[] {
+	return host.completer && host.imageGenerator
+		? [ ...WORK_OF_ART_TOOLS, ...( host.agentDesigns ? [ answerDesignTool ] : [] ) ].map(
+				( tool ) => bindTool( tool as StudioToolDefinition, host, tracks, liveSite )
+		  )
+		: [];
+}
+
 // The tools of a conversation with the model: Studio's, the questions when the
 // user can answer them, and the skills.
 export function bindConversationTools(
@@ -180,6 +193,10 @@ export function bindConversationTools(
 						host
 					),
 			  ]
+			: [] ),
+		// Every step looks at what the one before painted.
+		...( options.imageGeneration && options.visionEnabled !== false
+			? bindWorkOfArtTools( host, { tracks, liveSite: options.liveSite } )
 			: [] ),
 		...chatTools.map( ( tool ) => bindTool( tool, host ) ),
 		...( onAskUser

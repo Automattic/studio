@@ -5,15 +5,14 @@ import { META_AI_MODELS } from './descriptor';
 import type { MetaConfig } from './config';
 
 /**
- * Muse models, such as `muse-spark-1.3`, or `muse-spark-1.3-contributor`, a family of its own.
- * The newest of Studio's families (Spark, Wonder) are recommended.
+ * Muse models, such as `muse-spark-1.3`, the newest of Studio's families (Spark, Wonder)
+ * recommended.
  */
 export const metaCatalog = piCatalog< MetaConfig >( {
 	piModels: META_MODELS,
 	parse( id ) {
-		const [ , family, major, minor, variant = '' ] =
-			/^muse-([a-z]+)-(\d+)\.(\d+)(-contributor)?$/.exec( id ) ?? [];
-		return family ? { family: family + variant, version: versionOf( major, minor ) } : undefined;
+		const [ , family, major, minor ] = /^muse-([a-z]+)-(\d+)\.(\d+)$/.exec( id ) ?? [];
+		return family ? { family, version: versionOf( major, minor ) } : undefined;
 	},
 	studioModels: META_AI_MODELS,
 	async listAccountModels( config ) {

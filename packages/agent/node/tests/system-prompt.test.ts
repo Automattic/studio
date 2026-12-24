@@ -60,6 +60,19 @@ describe( 'buildSystemPrompt', () => {
 		expect( prompt ).not.toContain( '## Working cadence' );
 	} );
 
+	// WordPress.com's AI proxy refuses Studio prompts whose opening it doesn't list.
+	it( 'opens a bot’s prompt as WordPress Studio, then says who the bot is', () => {
+		const prompt = buildSystemPrompt( { bot: { name: 'Ledger', files: [] } } );
+		expect( prompt.startsWith( 'You are WordPress Studio, built by Automattic. ' ) ).toBe( true );
+		expect( prompt ).toContain( 'In this chat you are Ledger' );
+	} );
+
+	it( 'gives a bot the shared rules without Studio Code’s own instructions', () => {
+		const prompt = buildSystemPrompt( { bot: { name: 'Ledger', files: [] } } );
+		expect( prompt ).toContain( 'A request works on exactly one site' );
+		expect( prompt ).not.toMatch( /You manage and modify|Working cadence|Skill routing|Pressable/ );
+	} );
+
 	it( 'describes the screenshot and inspect tools for models without vision', () => {
 		const withVision = buildSystemPrompt( { tools: toolsFor( { visionEnabled: true } ) } );
 		expect( withVision ).toContain( 'Pair with take_screenshot' );

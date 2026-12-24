@@ -45,6 +45,8 @@ export type JsonEvent =
 			timestamp: string;
 			saving: { siteId: string; first: boolean } | null;
 	  }
+	// Who writes the replies that follow; Studio's own agent without `bot`.
+	| { type: 'bot.turn'; timestamp: string; bot?: { id: string; name: string } }
 	| { type: 'turn.started'; timestamp: string }
 	| {
 			type: 'turn.completed';

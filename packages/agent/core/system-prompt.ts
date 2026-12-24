@@ -178,8 +178,6 @@ const WORKING_CADENCE = `## Working cadence
 
 const SKILL_ROUTING = `## Skill routing
 
-A message that starts with \`/\` and a skill's name loads that skill, whatever else it says, and that skill names the others to load. For any other message:
-
 When the request is to create, build, make, design, redesign, or rebuild a site, load the \`build-site\` skill first — it starts by picking or creating the site — and follow it to the end, even when the prompt already answers its questions. Any other work on an existing local site — answering questions about it, adding a page or section, adjusting styles, plugin work — loads the \`edit-manage-site\` skill first. Work on a live site loads the skill the Active site context names, before any change. A skill loaded earlier in this chat stays in force: load it again only when its text is no longer in the chat.
 
 For finding, buying, transferring, or connecting a domain, or pointing one at a site or host with DNS records or nameservers, load the \`domains\` skill first.

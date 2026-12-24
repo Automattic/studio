@@ -1,4 +1,5 @@
 import { Type } from 'typebox';
+import { withBlockMarkupReview } from '@studio/agent/core/block-markup-review';
 import { toBase64, toText } from '@studio/agent/core/bytes';
 import { getFileToolPrompt } from '@studio/agent/core/file-tool-prompts';
 import {
@@ -9,6 +10,7 @@ import {
 	type AnyStudioAgentTool,
 } from '@studio/agent/core/tools/define-tool';
 import { posixPath as path } from '@studio/agent/core/posix-path';
+import { spellingsOf } from '@studio/agent/core/path-spellings';
 import { textResult } from '@studio/agent/core/tools/utils';
 import { generateUnifiedPatch } from '@studio/agent/core/unified-patch';
 import {
@@ -31,7 +33,6 @@ const LS_LIMIT = 500;
 const GLOB_LIMIT = 1000;
 const GREP_LIMIT = 100;
 const GLOB_IGNORE = [ '**/node_modules/**', '**/.git/**' ];
-const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g;
 const IMAGE_TYPES: Record< string, string > = {
 	'.png': 'image/png',
 	'.jpg': 'image/jpeg',
@@ -39,24 +40,6 @@ const IMAGE_TYPES: Record< string, string > = {
 	'.gif': 'image/gif',
 	'.webp': 'image/webp',
 };
-
-// The spellings of a path pi looks a file up by, in its order: as written, then the ones macOS gives
-// names a model types otherwise, then both with plain spaces.
-function spellingsOf( file: string ): string[] {
-	const variants = ( name: string ) => {
-		const decomposed = name.normalize( 'NFD' );
-		return [
-			name,
-			name.replace( / (AM|PM)\./gi, '\u202F$1.' ),
-			decomposed,
-			name.replace( /'/g, '\u2019' ),
-			decomposed.replace( /'/g, '\u2019' ),
-		];
-	};
-	return [
-		...new Set( [ ...variants( file ), ...variants( file.replace( UNICODE_SPACES, ' ' ) ) ] ),
-	];
-}
 
 const isMissing = ( error: unknown ) =>
 	error instanceof Error && 'code' in error && error.code === 'ENOENT';
@@ -409,12 +392,20 @@ export function createFileTools(
 		bindTool( read, host ),
 		// pi's loop runs a message's tool calls in parallel; two writes to one file
 		// would race and lose one, so file changes run one at a time.
-		{ ...bindTool( write, host ), executionMode: 'sequential' },
-		{
-			...bindTool( edit, host ),
-			prepareArguments: prepareEditArguments,
-			executionMode: 'sequential',
-		},
+		withBlockMarkupReview(
+			{ ...bindTool( write, host ), executionMode: 'sequential' },
+			{ host, liveSite: live },
+			resolve
+		),
+		withBlockMarkupReview(
+			{
+				...bindTool( edit, host ),
+				prepareArguments: prepareEditArguments,
+				executionMode: 'sequential',
+			},
+			{ host, liveSite: live },
+			resolve
+		),
 		bindTool( grep, host ),
 		bindTool( glob, host ),
 		bindTool( ls, host ),

@@ -131,11 +131,15 @@ export function useSessions() {
 	} );
 }
 
-export function useSession( sessionId: string | undefined ) {
+function useSessionQuery< Data = LoadedAiSession >(
+	sessionId: string | undefined,
+	select?: ( session: LoadedAiSession ) => Data
+) {
 	const connector = useConnector();
 	return useQuery( {
 		queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ],
 		queryFn: () => connector.getSession( sessionId! ),
+		select,
 		enabled: !! sessionId,
 		// `useAgentRun` mutates the cache during a live run and invalidates
 		// explicitly on `run.exited`. Any implicit refetch would race those
@@ -146,6 +150,17 @@ export function useSession( sessionId: string | undefined ) {
 		refetchOnReconnect: false,
 		staleTime: Infinity,
 	} );
+}
+
+export function useSession( sessionId: string | undefined ) {
+	return useSessionQuery( sessionId );
+}
+
+const selectSummary = ( session: LoadedAiSession ) => session.summary;
+
+// For what doesn't show the transcript, which changes with every word of a reply.
+export function useSessionSummary( sessionId: string | undefined ) {
+	return useSessionQuery( sessionId, selectSummary );
 }
 
 export function useSetSessionThinking( sessionId: string ) {

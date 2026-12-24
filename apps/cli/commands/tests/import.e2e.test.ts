@@ -164,14 +164,11 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio import', () => {
 		env = setupCliEnv();
 	} );
 
-	// Stop everything and remove the isolated env even if a case failed, so no
-	// daemon/server/port leaks. `stop --all` also kills the isolated daemon.
 	afterAll( async () => {
 		if ( ! env ) {
 			return;
 		}
-		await runCli( [ 'site', 'stop', '--all' ], env );
-		cleanupCliEnv( env );
+		await cleanupCliEnv( env );
 		env = undefined;
 	}, 60_000 );
 

@@ -12,7 +12,7 @@ import {
 } from '@/data/host/use-window-controls-inset';
 import { hasConnectedProvider, useAiSettings } from '@/data/queries/use-ai-settings';
 import { isLiveSiteId, useWorkspaceSites } from '@/data/queries/use-live-sites';
-import { useSession, useSessions } from '@/data/queries/use-sessions';
+import { useSessionSummary, useSessions } from '@/data/queries/use-sessions';
 import {
 	getSiteStopState,
 	useIsSiteStarting,
@@ -103,10 +103,9 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 		! connector.capabilities.localMachine &&
 		( pathname === '/' || pathname === '/sites' ) &&
 		! workspaceSites?.length;
-	const { data: sessionData } = useSession( sessionId );
+	const { data: loadedSummary } = useSessionSummary( sessionId );
 	const { data: sessions } = useSessions();
-	const sessionSummary =
-		sessionData?.summary ?? sessions?.find( ( session ) => session.id === sessionId );
+	const sessionSummary = loadedSummary ?? sessions?.find( ( session ) => session.id === sessionId );
 	const preview = useSessionPreviewUI();
 	const { data: preferences } = useUserPreferences();
 	const sessionSite = findAiSessionOwnerSite( workspaceSites, sessionSummary );
@@ -125,7 +124,7 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 	const supportsPreview =
 		homeSiteId !== undefined ||
 		newSessionSiteId !== undefined ||
-		( sessionId !== undefined && ( sessionData === undefined || !! routeSite ) );
+		( sessionId !== undefined && ( loadedSummary === undefined || !! routeSite ) );
 	// Remember the last previewed site by id (looked up fresh each render so
 	// `running` and friends don't go stale) to keep its webview warm across
 	// routes and to bridge the gap while the next route's site resolves.

@@ -26,7 +26,7 @@ describe( 'gemini catalog', () => {
 			listed(
 				'gemini-3.8-flash',
 				'gemini-3.1-flash-lite',
-				'gemini-4-argon',
+				'gemini-4-hydrogen',
 				'gemini-3.7-flash',
 				// A preview of a release that's listed, an alias, a model for one task, and one pi
 				// doesn't know.
@@ -46,14 +46,14 @@ describe( 'gemini catalog', () => {
 		);
 		expect( models ).toEqual( [
 			{
-				id: 'gemini-4-argon',
-				label: 'Gemini 4 Argon',
+				id: 'gemini-4-hydrogen',
+				label: 'Gemini 4 Hydrogen',
 				supportsImages: true,
 				reasoning: true,
 				details: expect.stringMatching( /^\$[\d.]+ \/ \$[\d.]+ per million tokens$/ ),
 				recommended: true,
 			},
-			expect.objectContaining( { id: 'gemini-3.8-flash', recommended: true } ),
+			expect.objectContaining( { id: 'gemini-3.8-flash', recommended: false } ),
 			expect.objectContaining( { id: 'gemini-3.7-flash', recommended: false } ),
 			expect.objectContaining( { id: 'gemini-3.1-flash-lite', recommended: false } ),
 		] );
@@ -66,8 +66,8 @@ describe( 'gemini catalog', () => {
 
 		expect( models.filter( ( model ) => model.recommended ).map( ( { id } ) => id ) ).toEqual( [
 			'gemini-4-neon',
-			'gemini-4-argon',
-			'gemini-3.8-flash',
+			'gemini-4-hydrogen',
+			'gemini-4-carbon',
 		] );
 		expect( models.map( ( { id } ) => id ) ).toContain( 'gemini-3.1-pro-preview' );
 	} );

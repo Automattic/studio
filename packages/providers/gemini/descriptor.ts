@@ -4,9 +4,9 @@ import { geminiConfigSchema, type GeminiConfig } from './config';
 import type { AiModel, Provider } from '../types';
 
 export const GEMINI_AI_MODELS = [
-	{ id: 'gemini-3.8-flash', label: () => 'Gemini 3.8 Flash' },
+	{ id: 'gemini-4-hydrogen', label: () => 'Gemini 4 Hydrogen' },
 	{ id: 'gemini-4-neon', label: () => 'Gemini 4 Neon' },
-	{ id: 'gemini-4-argon', label: () => 'Gemini 4 Argon' },
+	{ id: 'gemini-4-carbon', label: () => 'Gemini 4 Carbon' },
 ] as const satisfies readonly AiModel[];
 
 export const geminiConnectInput = () =>
@@ -56,7 +56,7 @@ export const geminiProvider: Provider< GeminiConfig > = {
 	},
 	ai: {
 		models: GEMINI_AI_MODELS,
-		defaultModel: 'gemini-3.8-flash',
+		defaultModel: 'gemini-4-hydrogen',
 		designModel: 'gemini-4-neon',
 		catalog: { prefixes: [ 'gemini-' ] },
 		generatesImages: () => true,

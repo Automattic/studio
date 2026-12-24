@@ -19,6 +19,7 @@
 		"typecheck": "tsc -p tsconfig.json --noEmit"
 	},
 	"devDependencies": {
+		"@sentry/browser": "^11.7.0",
 		"@studio/agent": "file:../../packages/agent",
 		"@studio/common": "file:../../packages/common",
 		"@studio/providers": "file:../../packages/providers",

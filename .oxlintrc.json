@@ -548,9 +548,33 @@
 									"@studio/providers/**",
 									"!@studio/providers/wpcom",
 									"!@studio/providers/wpcom/**",
+									"!@studio/providers/site-agent",
 									"!@studio/providers/ui"
 								],
 								"message": "Surfaces read @studio/providers; its services run in the backends and the agent."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": [
+				"packages/images/**/*.ts"
+			],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"group": [
+									"node:*",
+									"@studio/**",
+									"cli/**",
+									"src/**"
+								],
+								"message": "@studio/images runs in the browser too, and builds on no other workspace package."
 							}
 						]
 					}
@@ -572,10 +596,11 @@
 							{
 								"group": [
 									"@studio/**",
+									"!@studio/images",
 									"cli/**",
 									"src/**"
 								],
-								"message": "@studio/providers imports no other workspace package."
+								"message": "@studio/providers imports no other workspace package but @studio/images."
 							}
 						]
 					}

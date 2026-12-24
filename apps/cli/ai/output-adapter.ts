@@ -174,6 +174,10 @@ export class JsonAdapter implements AiOutputAdapter {
 		emitEvent( { type: 'turn.started', timestamp: new Date().toISOString() } );
 	}
 
+	setBot( bot?: { id: string; name: string } ): void {
+		emitEvent( { type: 'bot.turn', timestamp: new Date().toISOString(), bot } );
+	}
+
 	endAgentTurn(): void {
 		// turn.completed is emitted separately with its status
 	}

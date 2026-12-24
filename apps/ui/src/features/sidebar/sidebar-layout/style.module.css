@@ -93,7 +93,6 @@
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
-	-webkit-app-region: drag;
 	transition: width var( --sidebar-duration ) var( --motion-ease-layout );
 }
 
@@ -119,6 +118,11 @@
 	transition:
 		width var( --sidebar-duration ) var( --motion-ease-layout ),
 		opacity var( --sidebar-duration ) var( --motion-ease-layout );
+}
+
+/* Electron still hit-tests the full-width contents of a clipped sidebar. */
+.sidebarFrame:not( [aria-hidden='true'] ) {
+	-webkit-app-region: drag;
 }
 
 .root[data-sidebar-settling] {

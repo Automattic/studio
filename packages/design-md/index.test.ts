@@ -104,10 +104,11 @@ describe( 'themeJsonFromDesign', () => {
 			version: 3,
 			settings: {
 				color: {
+					defaultPalette: false,
 					palette: [
+						{ slug: 'text', color: '#111111', name: 'Text' },
 						{ slug: 'primary', color: '#e2231a', name: 'Primary' },
 						{ slug: 'background', color: '#fffdf7', name: 'Background' },
-						{ slug: 'text', color: '#111111', name: 'Text' },
 						{ slug: 'accent-warm', color: '#f6c344', name: 'Accent Warm' },
 					],
 				},
@@ -116,6 +117,7 @@ describe( 'themeJsonFromDesign', () => {
 						{ slug: 'fredoka', name: 'Fredoka', fontFamily: '"Fredoka", system-ui, sans-serif' },
 						{ slug: 'nunito', name: 'Nunito', fontFamily: '"Nunito", sans-serif' },
 					],
+					defaultFontSizes: false,
 					fontSizes: [
 						{ slug: 'display', size: 'clamp(3rem, 9vw, 8rem)', name: 'Display' },
 						{ slug: 'headline', size: '2rem', name: 'Headline' },
@@ -238,8 +240,8 @@ describe( 'designDrift', () => {
 			color: { palette: Array< { slug: string; color: string } > };
 			spacing: { spacingSizes: unknown[] };
 		};
-		settings.color.palette[ 0 ].color = '#E2231A';
-		settings.color.palette[ 1 ].color = '#000000';
+		settings.color.palette[ 1 ].color = '#E2231A';
+		settings.color.palette[ 2 ].color = '#000000';
 		settings.spacing.spacingSizes = [];
 		expect( designDrift( tokens, themeJson ) ).toEqual( [
 			{ kind: 'color', slug: 'background', design: '#fffdf7', theme: '#000000' },
@@ -258,7 +260,7 @@ describe( 'applying drift', () => {
 			spacing: { spacingSizes: unknown[] };
 			typography: { fontFamilies: Array< { slug: string; name: string; fontFamily: string } > };
 		};
-		settings.color.palette[ 1 ].color = '#000000';
+		settings.color.palette[ 2 ].color = '#000000';
 		settings.color.palette.push( { slug: 'extra', color: '#123456' } );
 		settings.spacing.spacingSizes = [];
 		settings.typography.fontFamilies[ 1 ].fontFamily = '"Lora", serif';
@@ -290,6 +292,90 @@ describe( 'applying drift', () => {
 			{ slug: 'extra', color: '#123456' }
 		);
 		expect( fixed.styles ).toEqual( themeJsonFromDesign( tokens, BASE )!.themeJson.styles );
+	} );
+
+	it( 'adds a missing text color before the others, whose classes must win over has-text-color', () => {
+		const themeJson = themeJsonFromDesign( tokens, BASE )!.themeJson;
+		const { color } = themeJson.settings as { color: { palette: Array< { slug: string } > } };
+		color.palette = color.palette.filter( ( { slug } ) => slug !== 'text' );
+		const fixed = applyDesignToThemeJson( tokens, themeJson, designDrift( tokens, themeJson ) );
+		expect(
+			( fixed.settings as { color: typeof color } ).color.palette.map( ( { slug } ) => slug )
+		).toEqual( [ 'text', 'primary', 'background', 'accent-warm' ] );
+	} );
+
+	it( 'finds the colors the site uses in place of the DESIGN.md ones and settles them both ways', () => {
+		const themeJson = themeJsonFromDesign( tokens, BASE )!.themeJson;
+		const styles = themeJson.styles as {
+			color: Record< string, string >;
+			elements: { button: { color: Record< string, string > } };
+		};
+		styles.color.background = '#f0e6d2';
+		styles.color.text = 'var(--wp--preset--color--text)';
+		styles.elements.button.color.background = 'var:preset|color|accent-warm';
+		styles.elements.button.color.text = '#FFFFFF';
+		const drift = designDrift( tokens, themeJson );
+		expect( drift ).toEqual( [
+			{ kind: 'style-color', slug: 'background', design: '#fffdf7', theme: '#f0e6d2' },
+			{ kind: 'style-color', slug: 'button-background', design: '#e2231a', theme: '#f6c344' },
+		] );
+		expect( designDrift( tokens, applyDesignToThemeJson( tokens, themeJson, drift ) ) ).toEqual(
+			[]
+		);
+
+		const design = applyThemeToDesign( DESIGN_MD, drift );
+		expect( design ).toBe(
+			DESIGN_MD.replace( 'background: "#fffdf7"', 'background: "#f0e6d2"' ).replace(
+				'backgroundColor: "{colors.primary}"',
+				'backgroundColor: "{colors.accent-warm}"'
+			)
+		);
+		expect( designDrift( parseDesignMd( design ), themeJson ) ).toEqual( [] );
+	} );
+
+	it( 'settles a font theme.json swapped under its old slug', () => {
+		const themeJson = themeJsonFromDesign( tokens, BASE )!.themeJson;
+		const fonts = (
+			themeJson.settings as {
+				typography: { fontFamilies: { fontFamily: string }[] };
+			}
+		 ).typography.fontFamilies;
+		fonts[ 0 ].fontFamily = 'Georgia, serif';
+		const drift = designDrift( tokens, themeJson );
+		expect( drift ).toMatchObject( [ { kind: 'font-family', theme: 'Georgia' } ] );
+		expect(
+			designDrift( parseDesignMd( applyThemeToDesign( DESIGN_MD, drift ) ), themeJson )
+		).toEqual( [] );
+	} );
+
+	it( 'compares the styles saved in the Site Editor and marks the drifts they cause', () => {
+		const themeJson = themeJsonFromDesign( tokens, BASE )!.themeJson;
+		const saved = {
+			settings: {
+				typography: {
+					fontFamilies: {
+						custom: [ { slug: 'lora', name: 'Lora', fontFamily: 'Lora, serif' } ],
+					},
+				},
+			},
+			styles: {
+				color: { background: '#f0e6d2' },
+				typography: { fontFamily: 'var:preset|font-family|lora' },
+			},
+		};
+		expect( designDrift( tokens, themeJson, saved ) ).toEqual( [
+			{ kind: 'style-font', slug: 'body', design: 'Nunito', theme: 'Lora', siteEditor: true },
+			{
+				kind: 'style-color',
+				slug: 'background',
+				design: '#fffdf7',
+				theme: '#f0e6d2',
+				siteEditor: true,
+			},
+		] );
+		expect( applyThemeToDesign( DESIGN_MD, designDrift( tokens, themeJson, saved ) ) ).toContain(
+			'fontFamily: "Lora, sans-serif"'
+		);
 	} );
 
 	it( 'writes theme.json values back into the front matter and leaves the rest as written', () => {

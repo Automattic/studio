@@ -139,6 +139,23 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		await wp( 'option', 'delete', 'wpcom_public_coming_soon' );
 	} );
 
+	it( 'keeps Jetpack active on a server that has it', TEST, async () => {
+		// Plain words, since the gateway server drops quotes.
+		const plugins = '/var/www/html/wp-content/plugins';
+		onServer( `cp -r ${ plugins }/prod-only ${ plugins }/jetpack` );
+		onServer( `mv ${ plugins }/jetpack/prod-only.php ${ plugins }/jetpack/jetpack.php` );
+		onServer( 'acme-wp plugin activate jetpack' );
+		// Not on this computer, so the pushed database doesn't list it.
+		expect( await sync( 'push', 'sqls' ) ).toMatchObject( { code: 0 } );
+		expect( onServer( 'acme-wp plugin list --status=active --field=name' ) ).toContain( 'jetpack' );
+		onServer( 'acme-wp plugin deactivate jetpack' );
+		expect( await sync( 'push', 'sqls' ) ).toMatchObject( { code: 0 } );
+		expect( onServer( 'acme-wp plugin list --status=active --field=name' ) ).not.toContain(
+			'jetpack'
+		);
+		onServer( `rm -r ${ plugins }/jetpack` );
+	} );
+
 	it( 'gives links the server’s URL, though the local database holds another', TEST, async () => {
 		const site = readConfigFile( env ).sites.find( ( entry ) => entry.path === sitePath );
 		const local = `http://localhost:${ site?.port }`;
@@ -177,6 +194,22 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		expect( onServer( 'ls /var/www/html/wp-content/plugins' ) ).toContain( 'local-only' );
 		expect( onServer( 'acme-posts' ) ).not.toContain( 'Not pushed' );
 	} );
+
+	it(
+		'pushes to a MySQL site that a leftover SQLite drop-in marks, and moves the drop-in to the backup',
+		TEST,
+		async () => {
+			// Studio's own drop-in, whose SQLite driver isn't on the server, so WordPress stays on MySQL.
+			execFileSync( 'ssh', [ 'acme', 'cat > /var/www/html/wp-content/db.php' ], {
+				input: fs.readFileSync( path.join( sitePath, 'wp-content/db.php' ) ),
+			} );
+			await wp( 'post', 'create', '--post_title=Past the drop-in', '--post_status=publish' );
+			expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
+			expect( onServer( 'acme-posts' ) ).toContain( 'Past the drop-in' );
+			expect( onServer( 'test -e /var/www/html/wp-content/db.php || echo gone' ) ).toBe( 'gone\n' );
+			expect( onServer( 'ls -d $HOME/.studio-sync/push-*/old/db.php' ) ).toContain( '/old/db.php' );
+		}
+	);
 
 	it( 'preserves timestamps across time zones with the PHP backup fallback', TEST, async () => {
 		const script = `global $wpdb;

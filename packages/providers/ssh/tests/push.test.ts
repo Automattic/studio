@@ -12,18 +12,23 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
+import { gunzipSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
 import { sshSites } from '../sites';
 import { useFakeServer } from './fake-ssh';
 import type { PushStatus } from '../../types';
 
-// WP-CLI on a server whose tables are prefixed `acme_`.
+// WP-CLI on a server whose tables are prefixed `acme_`, and whose database is the one FAKE_DB_ENGINE
+// names, MySQL by default.
 const FAKE_WP = `#!/bin/sh
 case "$1 $2" in
 	'db prefix') echo acme_ ;;
 	'db tables') echo acme_options,acme_posts,acme_users ;;
 	'db export') echo dump > "$3" ;;
 	'db import') cat >> "$HOME/imported.sql" ;;
+	'eval '*studio-engine:*) echo "studio-engine:\${FAKE_DB_ENGINE:-mysql}" ;;
+	'eval '*STUDIO_TABLES*) echo php-dump > "$STUDIO_FILE" ;;
+	'eval '*php://stdin*) cat >> "$HOME/php-imported.sql" ;;
 esac
 `;
 
@@ -81,6 +86,7 @@ describe.skipIf( process.platform === 'win32' )( 'pushing over SSH', () => {
 		symlinkSync( managed, path.join( content, 'plugins/jetpack' ) );
 		write( path.join( content, 'uploads/a.jpg' ), 'old a' );
 		write( path.join( content, 'uploads/b.jpg' ), 'remote b' );
+		write( path.join( content, 'db.php' ), '<?php // Query Monitor' );
 
 		const phases: PushStatus[ 'phase' ][] = [];
 		await sshSites.push(
@@ -110,6 +116,9 @@ describe.skipIf( process.platform === 'win32' )( 'pushing over SSH', () => {
 		expect( existsSync( path.join( content, 'uploads/b.jpg' ) ) ).toBe( true );
 		expect( existsSync( path.join( root, 'wp-config.php' ) ) ).toBe( false );
 		expect( existsSync( path.join( content, 'object-cache.php' ) ) ).toBe( false );
+		expect( readFileSync( path.join( content, 'db.php' ), 'utf8' ) ).toBe(
+			'<?php // Query Monitor'
+		);
 
 		expect( readFileSync( path.join( server.dir, 'imported.sql' ), 'utf8' ) ).toBe(
 			"SET @STUDIO_TIME_ZONE=@@TIME_ZONE, TIME_ZONE='+00:00';\n" +
@@ -136,6 +145,51 @@ describe.skipIf( process.platform === 'win32' )( 'pushing over SSH', () => {
 		) ) {
 			expect( call.length ).toBeLessThan( 32_767 );
 		}
+	} );
+
+	it( 'goes around WP-CLI’s db commands on a MySQL site that a leftover SQLite drop-in marks, and moves the drop-in to the backup', async () => {
+		vi.stubEnv( 'FAKE_DB_ENGINE', 'mysql-marked' );
+		const local = path.join( server.dir, 'local' );
+		write( path.join( local, 'sql/wp_options.sql' ), 'INSERT INTO `wp_options` VALUES (1);\n' );
+		const archive = path.join( server.dir, 'site.tar.gz' );
+		execFileSync( 'tar', [ '-czf', archive, '-C', local, '.' ] );
+		const root = path.join( server.dir, 'www' );
+		const content = path.join( root, 'wp-content' );
+		const dropin =
+			"<?php\n/**\n * This file is auto-generated and copied from the sqlite plugin.\n */\ndefine( 'SQLITE_DB_DROPIN_VERSION', '1.8.0' );\n";
+		write( path.join( content, 'db.php' ), dropin );
+
+		await sshSites.push(
+			undefined,
+			{ id: `deploy@acme.test:${ root }`, name: 'Acme', contentDir: content },
+			{
+				kind: 'archive',
+				file: createReadStream( archive ),
+				name: 'site.tar.gz',
+				size: statSync( archive ).size,
+			},
+			{},
+			() => {}
+		);
+
+		expect( existsSync( path.join( server.dir, 'imported.sql' ) ) ).toBe( false );
+		expect( readFileSync( path.join( server.dir, 'php-imported.sql' ), 'utf8' ) ).toBe(
+			"SET @STUDIO_TIME_ZONE=@@TIME_ZONE, TIME_ZONE='+00:00';\n" +
+				'INSERT INTO `studio_new_options` VALUES (1);\n' +
+				'SET TIME_ZONE=@STUDIO_TIME_ZONE;\n'
+		);
+		const run = readdirSync( path.join( server.dir, '.studio-sync' ) ).find( ( name ) =>
+			name.startsWith( 'push-' )
+		)!;
+		expect(
+			gunzipSync(
+				readFileSync( path.join( server.dir, '.studio-sync', run, 'backup.sql.gz' ) )
+			).toString()
+		).toBe( 'php-dump\n' );
+		expect( existsSync( path.join( content, 'db.php' ) ) ).toBe( false );
+		expect(
+			readFileSync( path.join( server.dir, '.studio-sync', run, 'old/db.php' ), 'utf8' )
+		).toBe( dropin );
 	} );
 
 	it( 'pushes through an SSH gateway that runs one session per connection', async () => {

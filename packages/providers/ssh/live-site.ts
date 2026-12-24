@@ -127,7 +127,10 @@ cat -- "$f"`,
 				{ stdout: new WritableStream( { write: ( chunk ) => void chunks.push( chunk ) } ) }
 			);
 			if ( exitCode === MISSING ) {
-				throw new Error( `ENOENT: no such file or directory, access '${ target }'` );
+				throw Object.assign(
+					new Error( `ENOENT: no such file or directory, access '${ target }'` ),
+					{ code: 'ENOENT' }
+				);
 			}
 			if ( exitCode !== 0 ) {
 				throw new Error( stderr.trim() || `${ target } could not be read.` );

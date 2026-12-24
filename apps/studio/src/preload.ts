@@ -72,6 +72,7 @@ const api: IpcApi = {
 	installAppUpdate: () => ipcRendererInvoke( 'installAppUpdate' ),
 	getWpVersion: ( id ) => ipcRendererInvoke( 'getWpVersion', id ),
 	getSiteDesign: ( id ) => ipcRendererInvoke( 'getSiteDesign', id ),
+	getSiteAgents: ( id ) => ipcRendererInvoke( 'getSiteAgents', id ),
 	fixSiteDesignDrift: ( id, fixes ) => ipcRendererInvoke( 'fixSiteDesignDrift', id, fixes ),
 	getSiteEmails: ( id ) => ipcRendererInvoke( 'getSiteEmails', id ),
 	openSiteEmailFolder: ( id ) => ipcRendererInvoke( 'openSiteEmailFolder', id ),
@@ -110,6 +111,21 @@ const api: IpcApi = {
 	readyForDeeplinks: () => ipcRendererSend( 'readyForDeeplinks' ),
 	getAbsolutePathFromSite: ( siteId, relativePath ) =>
 		ipcRendererInvoke( 'getAbsolutePathFromSite', siteId, relativePath ),
+	listSiteConversations: ( provider, id, agentId ) =>
+		ipcRendererInvoke( 'listSiteConversations', provider, id, agentId ),
+	sendSiteConversationMessage: ( provider, id, agentId, conversationId, message ) =>
+		ipcRendererInvoke(
+			'sendSiteConversationMessage',
+			provider,
+			id,
+			agentId,
+			conversationId,
+			message
+		),
+	listConversationAgents: ( provider, id ) =>
+		ipcRendererInvoke( 'listConversationAgents', provider, id ),
+	getSiteConversation: ( provider, id, agentId, conversationId ) =>
+		ipcRendererInvoke( 'getSiteConversation', provider, id, agentId, conversationId ),
 	getSiteVisibility: ( provider, id ) => ipcRendererInvoke( 'getSiteVisibility', provider, id ),
 	connectLiveSite: ( remoteSite ) => ipcRendererInvoke( 'connectLiveSite', remoteSite ),
 	signInLivePreview: ( remoteSite ) => ipcRendererInvoke( 'signInLivePreview', remoteSite ),
@@ -189,7 +205,7 @@ const api: IpcApi = {
 	setUserPreferences: ( patch ) => ipcRendererInvoke( 'setUserPreferences', patch ),
 	getOnboardingHints: () => ipcRendererInvoke( 'getOnboardingHints' ),
 	saveOnboardingHints: ( partial ) => ipcRendererInvoke( 'saveOnboardingHints', partial ),
-	comparePaths: ( path1, path2 ) => ipcRendererInvoke( 'comparePaths', path1, path2 ),
+	findSamePath: ( paths, path ) => ipcRendererInvoke( 'findSamePath', paths, path ),
 	listLocalFileTree: ( siteId, path, maxDepth ) =>
 		ipcRenderer.invoke( 'listLocalFileTree', siteId, path, maxDepth ),
 	readBlueprint: ( source ) => ipcRendererInvoke( 'readBlueprint', source ),
@@ -215,6 +231,7 @@ const api: IpcApi = {
 	createSkill: ( siteId, draft ) => ipcRendererInvoke( 'createSkill', siteId, draft ),
 	getSkill: ( siteId, id ) => ipcRendererInvoke( 'getSkill', siteId, id ),
 	updateSkill: ( siteId, id, draft ) => ipcRendererInvoke( 'updateSkill', siteId, id, draft ),
+	getOrganizationBots: () => ipcRendererInvoke( 'getOrganizationBots' ),
 	getSiteAgentFiles: ( siteId, kind ) => ipcRendererInvoke( 'getSiteAgentFiles', siteId, kind ),
 	setSiteAgentFileEnabled: ( siteId, kind, id, enabled ) =>
 		ipcRendererInvoke( 'setSiteAgentFileEnabled', siteId, kind, id, enabled ),

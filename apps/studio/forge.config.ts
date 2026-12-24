@@ -105,6 +105,8 @@ const config: ForgeConfig = {
 			/^\/.*\.log$/,
 			// Source maps are uploaded to Sentry at build time and not needed at runtime.
 			/\.map$/,
+			// zod publishes its TypeScript sources and tests; the app loads the compiled files.
+			/^\/node_modules\/zod\/src$/,
 			// Resources copied separately via extraResource
 			/^\/assets/,
 			/^\/bin/,

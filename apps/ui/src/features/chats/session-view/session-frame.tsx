@@ -41,6 +41,8 @@ export function SessionFrame( {
 	const headerRef = useRef< HTMLDivElement >( null );
 	const composerRef = useRef< HTMLDivElement >( null );
 
+	// The composer can come after the conversation loads.
+	const hasComposer = !! composer;
 	useLayoutEffect( () => {
 		const root = rootRef.current;
 		if ( ! root ) {
@@ -73,7 +75,7 @@ export function SessionFrame( {
 			cancelAnimationFrame( frame );
 			resizeObserver.disconnect();
 		};
-	}, [] );
+	}, [ hasComposer ] );
 
 	return (
 		<>

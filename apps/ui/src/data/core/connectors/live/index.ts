@@ -6,9 +6,17 @@ import { INTERFACE_PREFERENCE_DEFAULTS } from '@studio/common/lib/user-settings/
 import {
 	connectLiveBackend,
 	createSite,
+	exportAccountData,
+	forgetBrowserData,
+	getSiteConversation,
 	getSiteVisibility,
 	keepSiteInSidebar,
 	listSidebarSites,
+	listConversationAgents,
+	isSiteMemberAction,
+	runConversationMemberAction,
+	sendSiteConversationMessage,
+	listSiteConversations,
 	onSignInChanged,
 	readAgentInstructions,
 	readAiSettings,
@@ -37,7 +45,7 @@ import {
 } from '@studio/live';
 import { formatRemoteSite, getProviderSites, parseRemoteSite } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
-import { menuShortcuts } from '../browser-tab';
+import { download, menuShortcuts } from '../browser-tab';
 import { UnsupportedError } from '../unsupported-error';
 import { readWapuuScore, writeWapuuScore } from '../wapuu-score-storage';
 import type { Connector, TourProgress, UserPreferences } from '../../types';
@@ -127,6 +135,10 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 						running.delete( event.event.runId );
 					}
 					agentListeners.forEach( ( listener ) => listener( event.event ) );
+				} else if ( event.type === 'data-deleted' ) {
+					// Every tab starts over: each holds some of the data, and could write it back.
+					forgetBrowserData();
+					window.location.assign( '/' );
 				} else {
 					changeListeners.forEach( ( listener ) => listener() );
 				}
@@ -169,6 +181,11 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			authListeners.add( listener );
 			return () => authListeners.delete( listener );
 		},
+		async exportAccountData() {
+			const date = new Date().toISOString().slice( 0, 10 );
+			download( await exportAccountData(), `wordpress-studio-data-${ date }.json` );
+		},
+		deleteAccountData: () => backend.deleteAccountData(),
 		// Signing in is the welcome here.
 		getOnboardingCompleted: async () => true,
 		setOnboardingCompleted: async () => {},
@@ -234,6 +251,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		getSiteThumbnail: async () => null,
 		captureSitePreview: async () => null,
 		getSiteDesign: async () => null,
+		getSiteAgents: async () => [],
 		fixSiteDesignDrift: async () => null,
 		exportFullSite: local( 'exportFullSite' ),
 		exportDatabase: local( 'exportDatabase' ),
@@ -245,7 +263,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		generateProposedSiteName: async () => __( 'My WordPress Website' ),
 		generateNumberedSiteName: async ( name ) => name,
 		selectSiteFolder: async () => null,
-		comparePaths: async ( a, b ) => a === b,
+		findSamePath: async ( paths, path ) => paths.indexOf( path ),
 		getWordPressVersions: async () => [],
 		getWpVersion: async () => '-',
 		getFilePath: async () => '',
@@ -282,6 +300,19 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			previewChanged: null,
 		} ),
 		activateRemoteSite: local( 'activateRemoteSite' ),
+		listSiteConversations: async ( _provider, id, agentId ) =>
+			listSiteConversations( { token: token(), blogId: Number( id ) }, agentId ),
+		sendSiteConversationMessage: async ( _provider, id, agentId, conversationId, message ) =>
+			sendSiteConversationMessage(
+				{ token: token(), blogId: Number( id ) },
+				agentId,
+				conversationId,
+				message
+			),
+		listConversationAgents: async ( _provider, id ) =>
+			listConversationAgents( { token: token(), blogId: Number( id ) } ),
+		getSiteConversation: async ( _provider, id, agentId, conversationId ) =>
+			getSiteConversation( { token: token(), blogId: Number( id ) }, agentId, conversationId ),
 		getSiteVisibility: ( _provider, id ) => getSiteVisibility( token(), Number( id ) ),
 		setSiteVisibility: ( _provider, id, value ) =>
 			setSiteVisibility( token(), Number( id ), value ),
@@ -296,7 +327,14 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		addRemoteSite: ( _provider, site ) => keepInSidebar( Number( site.id ), true ),
 		removeRemoteSite: ( _provider, id ) => keepInSidebar( Number( id ), false ),
 		resolveRemoteSite: local( 'resolveRemoteSite' ),
-		runSitesAction: local( 'runSitesAction' ),
+		runSitesAction: async ( _provider, action, input = {} ) =>
+			isSiteMemberAction( action )
+				? runConversationMemberAction(
+						{ token: token(), blogId: Number( input.site ) },
+						action,
+						input
+				  )
+				: local( 'runSitesAction' )(),
 		disconnectRemoteSite: local( 'disconnectRemoteSite' ),
 		getSiteCreationVisibility: async () => null,
 		createRemoteSite: local( 'createRemoteSite' ),
@@ -451,6 +489,7 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			};
 		},
 		updateSkill: ( _siteId, id, draft ) => saveSkill( id, draft ),
+		getOrganizationBots: async () => [],
 		getSiteAgentFiles: async () => [],
 		setSiteAgentFileEnabled: local( 'setSiteAgentFileEnabled' ),
 		removeSiteAgentFile: local( 'removeSiteAgentFile' ),
@@ -510,6 +549,8 @@ export function createGuestConnector( live: Connector ): Connector {
 		init: undefined,
 		capabilities: { ...live.capabilities, guest: true, globalSkills: false },
 		getAuthUser: async () => null,
+		exportAccountData: undefined,
+		deleteAccountData: undefined,
 		trackEvent: async () => {},
 		getStudioAssistantQuota: async () => null,
 		getAiSettings: async () => readAiSettings( null ),

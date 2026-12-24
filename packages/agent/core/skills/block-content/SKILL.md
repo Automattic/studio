@@ -124,6 +124,13 @@ Build a site's menu once its pages exist, as a `wp_navigation` post whose items 
 - A second menu, such as one in the footer, needs its own `wp_navigation` post and `{"ref":<id>}` on its navigation block.
 - A header whose navigation holds typed page URLs: when you change that menu, move its items into a `wp_navigation` post as above and empty the header's navigation block.
 
+## Site Logo
+
+A logo the user provides, or one the site already shows, lives in the media library and WordPress's site logo setting, not in the theme's files, so the owner can change it once in WordPress for the whole site.
+
+- Set it with `wp_cli option update site_logo <attachment-id>`, unless `wp_cli option get site_logo` shows that logo is already set. `wp_cli media import <file> --porcelain` adds a file that is not in the media library yet and prints its ID.
+- Show it with `<!-- wp:site-logo {"width":160} /-->` everywhere the design has the logo, such as the header and footer, in place of the Site Title there. A site without a logo keeps the Site Title.
+
 ## Anchor Links in Shared Parts
 
 Header and footer template parts render on **every** template — blog posts, archives, search results, the 404 page — not just the front page, even on a one-page site. A bare-hash link such as `"url":"#contact"` resolves against whatever URL the visitor is on, so it works on the front page and silently does nothing everywhere else.

@@ -8,6 +8,7 @@ import {
 	publishFiles,
 	SpacefastApiError,
 } from './api';
+import { needsRefresh } from './account';
 import { getVisibility, setVisibility } from './visibility';
 import type { SpacefastConfig } from './config';
 import type { Space } from './descriptor';
@@ -97,14 +98,20 @@ export const spacefastSites: SitesServices< SpacefastConfig, Space > = {
 			};
 		} ),
 
-	async push( config, site, content, _options, onStatus, signal ) {
-		const apiKey = requireApiKey( config );
+	async push( config, site, content, { renewConfig }, onStatus, signal ) {
+		let current = config;
+		const getApiKey = async () => {
+			if ( renewConfig && current && needsRefresh( current ) ) {
+				current = await renewConfig();
+			}
+			return requireApiKey( current );
+		};
 		if ( content.kind !== 'files' ) {
 			throw new Error( 'Spacefast publishes a static export.' );
 		}
 		await step( __( 'Failed to publish to Spacefast' ), 'upload', () =>
 			publishFiles(
-				apiKey,
+				getApiKey,
 				site.id,
 				content.files,
 				( { stage, percent } ) =>

@@ -9,5 +9,7 @@ export function useOrganizationBots( { enabled }: { enabled: boolean } ) {
 		queryFn: () => connector.getOrganizationBots(),
 		enabled,
 		staleTime: 60_000,
+		// Kept across a restart, a list from before a bot was added would hide it.
+		meta: { persist: false },
 	} ).data;
 }

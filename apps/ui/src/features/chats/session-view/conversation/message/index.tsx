@@ -1,9 +1,11 @@
 import { attachmentRows } from '../image-gallery/rows';
 import { galleryId, imageEntry } from '@/data/image-reply';
 import toolStyles from '@/features/chats/tool-link/style.module.css';
+import { mentionPattern } from '@studio/agent/protocol/bot-mention';
+import { AgentAvatar } from '@/lib/agent-avatar';
 import { chatMentionPattern } from '@/lib/chat-mention';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
-import { AttachmentChip, AttachmentChipTrigger } from '@studio/ds';
+import { AttachmentChip, AttachmentChipTrigger, StudioIcon } from '@studio/ds';
 import { MessageSquareTextIcon, AttachmentIcon, CodeIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { memo, type ReactNode } from 'react';
@@ -25,7 +27,8 @@ import styles from './style.module.css';
 import type { StudioChatAttachmentSummary } from '@studio/agent/protocol/sessions/entry-types';
 import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visual-annotations';
 
-function renderUserText( text: string, onOpenChat?: ( sessionId: string ) => void ) {
+function renderUserText( message: string, onOpenChat?: ( sessionId: string ) => void ) {
+	const text = message.replace( mentionPattern, '@$1' );
 	const parts: ReactNode[] = [];
 	let start = 0;
 	for ( const match of text.matchAll( chatMentionPattern ) ) {
@@ -275,6 +278,9 @@ export const AssistantText = memo( function AssistantText( {
 	text,
 	messageText,
 	agentName,
+	agentIcon,
+	showAvatar,
+	byStudio,
 	copyText,
 	streaming,
 	...joined
@@ -286,6 +292,9 @@ export const AssistantText = memo( function AssistantText( {
 	text: string;
 	messageText: string;
 	agentName?: string;
+	agentIcon?: string;
+	showAvatar?: boolean;
+	byStudio?: boolean;
 	copyText?: string;
 	streaming?: boolean;
 } & MessageMenuProps &
@@ -301,7 +310,18 @@ export const AssistantText = memo( function AssistantText( {
 			} }
 		>
 			<div className={ styles.assistantText } { ...joinedAttributes( joined ) }>
-				{ agentName && <div className={ styles.agentName }>{ agentName }</div> }
+				{ agentName && (
+					<div className={ styles.agentName }>
+						{ showAvatar && <AgentAvatar name={ agentName } icon={ agentIcon } /> }
+						{ agentName }
+					</div>
+				) }
+				{ byStudio && (
+					<div className={ styles.agentName }>
+						<StudioIcon className={ styles.studioIcon } />
+						{ __( 'Studio' ) }
+					</div>
+				) }
 				<Markdown streaming={ streaming }>{ text }</Markdown>
 			</div>
 			{ showActions && (

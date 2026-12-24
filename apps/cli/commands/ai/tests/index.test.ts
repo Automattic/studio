@@ -1,6 +1,9 @@
+import { once } from 'events';
 import fs from 'fs';
+import { createServer } from 'http';
 import os from 'os';
 import path from 'path';
+import { normalizeContext } from '@earendil-works/pi-ai';
 import { runStudioAgentTurn } from '@studio/agent/node/runtime';
 import { holdAiSession } from '@studio/agent/node/sessions/manage';
 import { resolveResumeSessionContext } from '@studio/agent/node/sessions/context';
@@ -16,11 +19,13 @@ import {
 } from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { updateConfig } from '@studio/common/lib/config/store';
+import { getKeychain } from '@studio/common/lib/keychain';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import { fetchStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import { getProviderServices } from '@studio/providers/services';
 import { vi, type Mock } from 'vitest';
 import type { AskUserQuestion } from '@studio/agent/node';
+import type { Mention } from '@studio/providers';
 import { resolveAiConnection, resolveInitialAiProvider } from 'cli/ai/auth';
 import { APP_CLIENT, CLI_CLIENT, clientNamed } from '@studio/agent/core/clients';
 import { JsonAdapter } from 'cli/ai/output-adapter';
@@ -28,8 +33,11 @@ import { listCheckpoints } from 'cli/lib/checkpoints';
 import { findSiteByFolder } from 'cli/lib/cli-config/sites';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { isProviderConnected } from 'cli/lib/providers';
+import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { isSiteRunning } from 'cli/lib/site-utils';
 import { recordTracksEvent } from 'cli/lib/tracks';
+import { readOrganizationBots } from '@studio/common/sites/organization-bots';
+import { takeHomeTurn } from 'cli/lib/organization-home';
 import { runCommand } from '../index';
 
 type AskUserCallback = ( questions: AskUserQuestion[] ) => Promise< Record< string, string > >;
@@ -51,6 +59,8 @@ vi.mock( 'cli/ai/auth', async ( importOriginal ) => ( {
 	getStudioUserAgent: () => 'WordPressStudio',
 	resolveInitialAiProvider: vi.fn(),
 	resolveAiConnection: vi.fn(),
+	resolveCompleter: vi.fn(),
+	resolveDesignModels: vi.fn(),
 	resolveImageGenerator: vi.fn(),
 	resolveUnavailableAiProvider: vi.fn(),
 } ) );
@@ -70,8 +80,18 @@ vi.mock( '@studio/common/lib/provider-config', () => ( {
 vi.mock( 'cli/lib/cli-config/sites', () => ( {
 	findSiteByFolder: vi.fn(),
 } ) );
+vi.mock( '@studio/common/lib/keychain', () => ( { getKeychain: vi.fn() } ) );
+vi.mock( 'cli/lib/run-wp-cli-command', () => ( { runWpCliCommand: vi.fn() } ) );
 vi.mock( 'cli/lib/site-utils', () => ( {
 	isSiteRunning: vi.fn(),
+} ) );
+vi.mock( '@studio/common/sites/organization-bots', () => ( {
+	readOrganizationBots: vi.fn( async () => [] ),
+	STUDIO_BOT: { id: 'studio', name: 'WordPress Studio' },
+} ) );
+vi.mock( 'cli/lib/organization-home', () => ( {
+	readBotFiles: vi.fn( async ( { name } ) => ( { name, files: [] } ) ),
+	takeHomeTurn: vi.fn(),
 } ) );
 vi.mock( 'cli/lib/daemon-client', () => ( {
 	disconnectFromDaemon: vi.fn().mockResolvedValue( undefined ),
@@ -423,9 +443,39 @@ describe( 'AI runCommand — active site banner running state', () => {
 		{ agentId: 'site-agent', model: undefined, expectedAgent: 'site-agent', client: 'studio' },
 		{ agentId: 'editor', model: 'fast', expectedAgent: 'editor', client: undefined },
 		{ agentId: undefined, model: undefined, expectedAgent: 'site-agent', client: 'other' },
+		// The site routes mentions, without the model chosen for the chat's own agent.
+		{
+			agentId: 'editor',
+			model: 'fast',
+			expectedAgent: 'editor',
+			client: undefined,
+			message: '@[Ledger](bot:ledger) and @[Editor](bot:editor), hello',
+			mentions: [
+				{ type: 'agent' as const, id: 'ledger' },
+				{ type: 'agent' as const, id: 'editor' },
+			],
+		},
+		// Without multiplayer, a mention changes nothing.
+		{
+			agentId: 'editor',
+			model: 'fast',
+			expectedAgent: 'editor',
+			client: undefined,
+			message: '@[Ledger](bot:ledger), hello',
+			multiplayer: '',
+		},
 	] )(
-		'uses the recorded site agent $agentId with model $model for client $client',
-		async ( { agentId, model, expectedAgent, client } ) => {
+		'sends "$message" to $expectedAgent when the chat has agent $agentId, model $model and client $client',
+		async ( {
+			agentId,
+			model,
+			expectedAgent,
+			client,
+			message = 'hello',
+			multiplayer = '1',
+			mentions = multiplayer ? ( [] as Mention[] ) : undefined,
+		} ) => {
+			vi.stubEnv( 'STUDIO_MULTIPLAYER', multiplayer );
 			const sites = getProviderServices( 'wpcom' ).sites!;
 			const connection = { piProvider: 'site-agent-test', model: {} } as ReturnType<
 				NonNullable< typeof sites.agent >
@@ -446,7 +496,7 @@ describe( 'AI runCommand — active site banner running state', () => {
 			try {
 				await runCommand( {
 					adapter: new JsonAdapter(),
-					initialMessage: 'hello',
+					initialMessage: message,
 					resumeSession: {
 						summary: { id: 'session-id', filePath: '/sessions/session-id.jsonl' },
 						entries: [],
@@ -463,12 +513,14 @@ describe( 'AI runCommand — active site banner running state', () => {
 				expect( agent ).toHaveBeenCalledExactlyOnceWith( { token: 'inline-token' }, '123', {
 					agentId: expectedAgent,
 					sessionId: 'session-id',
-					model,
+					model: mentions?.length ? undefined : model,
+					mentions,
 					client: client === 'studio' ? APP_CLIENT : CLI_CLIENT,
 				} );
 				expect( resolveAiConnection ).not.toHaveBeenCalled();
 			} finally {
 				agent.mockRestore();
+				vi.unstubAllEnvs();
 			}
 		}
 	);
@@ -490,6 +542,108 @@ describe( 'AI runCommand — active site banner running state', () => {
 		expect( dispatched().prompt ).toBe( 'hello' );
 		expect( dispatched().activeSite ).toMatchObject( { remoteSite: 'wpcom:123' } );
 		expect( resolveAiConnection ).toHaveBeenCalled();
+	} );
+} );
+
+describe( 'AI runCommand — group chat', () => {
+	const turn = ( agent: string ) => ( { agent, runId: `run-${ agent }`, claimToken: 'claim' } );
+	const open = { sessionId: 'session-id', chat: 'home-chat', turn: turn( 'ledger' ) };
+	let entries: { type: string; customType?: string; data?: unknown; message?: unknown }[];
+
+	beforeEach( () => {
+		vi.clearAllMocks();
+		vi.stubEnv( 'STUDIO_MULTIPLAYER', '1' );
+		entries = [];
+		( createStudioSession as Mock ).mockResolvedValue( {
+			appendCustomEntry: ( customType: string, data: unknown ) =>
+				entries.push( { type: 'custom', customType, data } ),
+			getSessionId: () => 'session-id',
+			getEntries: () => [ ...entries ],
+			getSessionFile: () => '/sessions/session-id.jsonl',
+		} );
+		( resolveInitialAiProvider as Mock ).mockResolvedValue( 'wpcom' );
+		( readOrganizationBots as Mock ).mockResolvedValue( [
+			{ id: 'ledger', name: 'Ledger', files: [] },
+		] );
+		( runStudioAgentTurn as Mock ).mockImplementation(
+			( _host, { bot, onEvent }: { bot?: unknown; onEvent: ( event: unknown ) => void } ) => {
+				const text = bot ? 'Over to @[WordPress Studio](bot:studio).' : 'Done.';
+				entries.push( {
+					type: 'message',
+					message: { role: 'assistant', content: [ { type: 'text', text } ] },
+				} );
+				onEvent( { type: 'agent_end', messages: [] } );
+				return { result: Promise.resolve(), interrupt: vi.fn(), hasTool: () => true };
+			}
+		);
+	} );
+	afterEach( () => {
+		vi.unstubAllEnvs();
+		( readOrganizationBots as Mock ).mockResolvedValue( [] );
+	} );
+
+	const say = ( initialMessage: string ) =>
+		runCommand( { adapter: new JsonAdapter(), initialMessage } );
+	const repliers = () =>
+		( runStudioAgentTurn as Mock ).mock.calls.map( ( [ , { bot } ] ) => bot?.name ?? 'Studio' );
+
+	it( 'runs each turn the home hands over and tells it what was said', async () => {
+		( takeHomeTurn as Mock )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: turn( 'ledger' ) } )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: turn( 'studio' ) } )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: null } );
+		await say( 'Who is due?' );
+
+		expect( repliers() ).toEqual( [ 'Ledger', 'Studio' ] );
+		expect( takeHomeTurn ).toHaveBeenNthCalledWith(
+			2,
+			expect.objectContaining( {
+				ended: expect.objectContaining( { status: 'completed', mentions: [ 'studio' ] } ),
+			} )
+		);
+		// The message is in the chat once, however many reply.
+		expect(
+			entries.filter( ( { customType } ) => customType === 'studio.user_prompt' )
+		).toHaveLength( 1 );
+	} );
+
+	it( 'ends a turn Studio quit during before sending the next message', async () => {
+		entries.push( { type: 'custom', customType: 'studio.bot_turn', data: { home: open } } );
+		( takeHomeTurn as Mock ).mockResolvedValue( { chat: 'home-chat', turn: null } );
+		( takeHomeTurn as Mock ).mockResolvedValueOnce( {
+			chat: 'home-chat',
+			turn: turn( 'ledger' ),
+		} );
+		await say( 'Still there?' );
+
+		expect( takeHomeTurn ).toHaveBeenNthCalledWith(
+			1,
+			expect.objectContaining( {
+				chat: 'home-chat',
+				ended: { turn: open.turn, status: 'cancelled' },
+			} )
+		);
+	} );
+
+	it( 'keeps a chat with a local site’s own agent away from the organization’s bots', async () => {
+		entries.push( {
+			type: 'custom',
+			customType: 'studio.site_agent',
+			data: { siteId: 'site-1', agentId: 'editor' },
+		} );
+		// The site isn't running here, so its agent can't answer.
+		await runCommand( {
+			adapter: new JsonAdapter(),
+			initialMessage: 'Hello',
+			activeSite: { id: 'site-1', name: 'Local', path: '/local' },
+		} ).catch( () => undefined );
+		expect( takeHomeTurn ).not.toHaveBeenCalled();
+	} );
+
+	it( 'answers as Studio when the home can’t run', async () => {
+		( takeHomeTurn as Mock ).mockRejectedValue( new Error( 'broken' ) );
+		await say( 'Hello' );
+		expect( repliers() ).toEqual( [ 'Studio' ] );
 	} );
 } );
 
@@ -776,6 +930,104 @@ describe( 'AI runCommand — prompt checkpoints', () => {
 		expect( await promptEntry() ).toMatchObject( {
 			checkpoint: { siteId: site.id, id: checkpoint.id },
 		} );
+	} );
+
+	it( 'sends a turn to the local site’s own agent with its password, saving no checkpoint', async () => {
+		const requests: Array< string | undefined > = [];
+		const http = createServer( ( req, res ) => {
+			const origin = `http://${ req.headers.host }`;
+			if ( req.url === '/card.json' ) {
+				res.end(
+					JSON.stringify( {
+						name: 'Editor',
+						supportedInterfaces: [
+							{ url: `${ origin }/agent`, protocolBinding: 'JSONRPC', protocolVersion: '1.0' },
+						],
+						capabilities: { streaming: true },
+						defaultInputModes: [ 'text/plain' ],
+					} )
+				);
+				return;
+			}
+			requests.push( req.headers.authorization );
+			const statusUpdate = {
+				taskId: 'task',
+				contextId: 'session-id',
+				status: {
+					state: 'TASK_STATE_COMPLETED',
+					message: { messageId: 'reply', role: 'ROLE_AGENT', parts: [ { text: 'Hello' } ] },
+				},
+			};
+			res
+				.writeHead( 200, { 'Content-Type': 'text/event-stream' } )
+				.end( `data: ${ JSON.stringify( { result: { statusUpdate } } ) }\n\n` );
+		} );
+		http.listen( 0, 'localhost' );
+		await once( http, 'listening' );
+		const address = http.address();
+		if ( ! address || typeof address === 'string' ) throw new Error( 'Expected TCP address' );
+		site.port = address.port;
+		entries = [
+			{
+				type: 'custom',
+				customType: 'studio.site_agent',
+				data: { siteId: site.id, agentId: 'editor' },
+			},
+		];
+		( isSiteRunning as Mock ).mockResolvedValue( true );
+		const saved = new Map< string, string >();
+		( getKeychain as Mock ).mockResolvedValue( {
+			read: async ( name: string ) => saved.get( name ),
+			write: async ( name: string, value: string ) => void saved.set( name, value ),
+		} );
+		let passwords = 0;
+		let passwordExists = true;
+		( runWpCliCommand as Mock ).mockImplementation( async ( _site, args: string[], { env } ) => {
+			const php = args.at( -1 )!;
+			let output: unknown;
+			if ( php.includes( 'wp_get_agents()' ) ) {
+				const card = `http://localhost:${ site.port }/card.json`;
+				output = { agents: [ { id: 'editor', name: 'Editor', card, icon: '' } ] };
+			} else if ( php.includes( 'wp_create_agent_application_password(' ) ) {
+				output = { user_login: env.STUDIO_WP_USER, password: `token-${ ++passwords }` };
+			} else {
+				output = { found: passwordExists };
+			}
+			return {
+				response: {
+					exitCode: Promise.resolve( 0 ),
+					stdoutText: Promise.resolve( JSON.stringify( output ) ),
+				},
+				[ Symbol.dispose ]: vi.fn(),
+			};
+		} );
+
+		try {
+			await prompt( 'Hi' );
+
+			expect( resolveAiConnection ).not.toHaveBeenCalled();
+			expect( await listCheckpoints( site.id ) ).toHaveLength( 0 );
+			const { ai } = vi.mocked( runStudioAgentTurn ).mock.calls.at( -1 )![ 1 ];
+			const send = () =>
+				ai.stream!(
+					ai.model,
+					normalizeContext( { messages: [ { role: 'user', content: 'Hi', timestamp: 0 } ] } )
+				).result();
+			expect( passwords ).toBe( 0 );
+			await expect( send() ).resolves.toMatchObject( {
+				content: [ { type: 'text', text: 'Hello' } ],
+			} );
+			await send();
+			passwordExists = false;
+			await send();
+
+			const basic = ( password: string ) =>
+				`Basic ${ Buffer.from( `admin:${ password }` ).toString( 'base64' ) }`;
+			expect( requests ).toEqual( [ 'token-1', 'token-1', 'token-2' ].map( basic ) );
+		} finally {
+			http.close();
+			http.closeAllConnections();
+		}
 	} );
 
 	it( 'saves none for an answer or a steered message after the agent changed the site', async () => {

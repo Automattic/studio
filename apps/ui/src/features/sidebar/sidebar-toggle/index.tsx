@@ -4,8 +4,8 @@ import { __ } from '@wordpress/i18n';
 import { useContext } from 'react';
 import {
 	SidebarHeaderActionContext,
+	useSidebarFlyout,
 	useSidebarOpen,
-	useSidebarHover,
 	useToggleSidebar,
 } from '@/data/use-sidebar-collapsed';
 import styles from './style.module.css';
@@ -13,7 +13,7 @@ import styles from './style.module.css';
 function SidebarToggle() {
 	const collapsed = ! useSidebarOpen();
 	const toggleSidebar = useToggleSidebar();
-	const hover = useSidebarHover();
+	const peek = useSidebarFlyout() === 'hover';
 	const label = collapsed ? __( 'Show sidebar' ) : __( 'Hide sidebar' );
 	return (
 		<span className={ styles.root }>
@@ -31,7 +31,7 @@ function SidebarToggle() {
 						/>
 					}
 				/>
-				{ ! hover.peek && <TooltipContent side="bottom">{ label }</TooltipContent> }
+				{ ! peek && <TooltipContent side="bottom">{ label }</TooltipContent> }
 			</Tooltip>
 		</span>
 	);

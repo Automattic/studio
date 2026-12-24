@@ -492,6 +492,7 @@ export function SettingsDialog() {
 		checkpoints,
 		chatArchivePreference: preferences?.confirmChatArchive !== undefined,
 		followUpPreference: preferences?.followUpBehavior !== undefined,
+		experimentalFeatures: preferences?.experimentalFeatures,
 	};
 	const results = searchSettings( query, scope, {
 		...sectionCapabilities,

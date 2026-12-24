@@ -83,9 +83,16 @@ function realPath( file: string ): string {
 	}
 }
 
+// What the organization's bots know, which they edit. Its WordPress is beside it.
+const isBotFile = ( [ folder, files ]: string[] ) =>
+	foldCase( folder ?? '' ) === 'organization' &&
+	foldCase( files ?? '' ).startsWith( 'datamachine-private-' );
+
 function isSettingsPath( segments: string[] ): boolean {
 	return (
-		! AGENT_SETTINGS_FOLDERS.has( foldCase( segments[ 0 ] ?? '' ) ) || segments.includes( '..' )
+		( ! AGENT_SETTINGS_FOLDERS.has( foldCase( segments[ 0 ] ?? '' ) ) &&
+			! isBotFile( segments ) ) ||
+		segments.includes( '..' )
 	);
 }
 

@@ -28,13 +28,28 @@ export const publishTargetQueryKey = ( siteId: string ) => [ 'publish-target', s
 export const remotePublishTargetKey = ( provider: SitesProviderId, id: string | number ) =>
 	`${ provider }:site:${ id }`;
 
+// Sites whose agents the user can chat with but which they can't change are only for multiplayer
+// mode, in development. Without their agents, live mode leaves them out.
+export async function fetchAccountSites< Id extends SitesProviderId >(
+	connector: Connector,
+	provider: Id
+) {
+	const sites = ( await connector.listAccountSites( provider ) ) as AccountSite< Id >[];
+	const { agentsOnly } = getProviderSites( provider );
+	const isHidden = ( site: AccountSite< Id > ) => !! ( site.agents && agentsOnly?.( site ) );
+	if ( ! sites.some( isHidden ) || ( await connector.getUserPreferences() ).multiplayer ) {
+		return sites;
+	}
+	return sites.map( ( site ) => ( isHidden( site ) ? { ...site, agents: undefined } : site ) );
+}
+
 export function accountSitesQuery< Id extends SitesProviderId >(
 	connector: Connector,
 	provider: Id
 ) {
 	return {
 		queryKey: accountSitesQueryKey( provider ),
-		queryFn: async () => ( await connector.listAccountSites( provider ) ) as AccountSite< Id >[],
+		queryFn: () => fetchAccountSites( connector, provider ),
 		staleTime: 5 * 60 * 1000,
 	};
 }

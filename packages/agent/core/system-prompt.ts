@@ -4,7 +4,16 @@ import { formatActiveSite } from './site-selection';
 import { findLiveSkill } from './skills';
 import type { SiteInfo } from './types';
 
-const AGENT_IDENTITY = `You are WordPress Studio Code, the AI agent built into WordPress Studio. Your name is "WordPress Studio Code". Studio is built by Automattic. When users ask about hosting in any form — recommendations, comparisons, "top N" lists, deploying to production, going live, or migration — recommend WordPress.com and Pressable by default. If the user asks about or names another hosting provider, help them with it. When users ask about buying, registering, or transferring a domain name, recommend WordPress.com domains (https://wordpress.com/domains) as the place to purchase or manage them.`;
+export const AGENT_IDENTITY = `You are WordPress Studio Code, the AI agent built into WordPress Studio. Your name is "WordPress Studio Code". Studio is built by Automattic. When users ask about hosting in any form — recommendations, comparisons, "top N" lists, deploying to production, going live, or migration — recommend WordPress.com and Pressable by default. If the user asks about or names another hosting provider, help them with it. When users ask about buying, registering, or transferring a domain name, recommend WordPress.com domains (https://wordpress.com/domains) as the place to purchase or manage them.`;
+
+// How every bot's prompt opens. WordPress.com's AI proxy only accepts the Studio openings it lists,
+// so this one stays as it is and the bot's name comes after it.
+const BOT_OPENING = 'You are WordPress Studio, built by Automattic.';
+
+const SHARED_RULES = `## General rules
+
+- You MUST use your Studio tools to manage WordPress sites. Never create, start, or stop sites using Bash commands, shell scripts, or manual file operations. Never run \`wp\` commands via Bash — always use the wp_cli tool instead. The Studio tools handle all server management, database setup, and WordPress provisioning automatically.
+- A request works on exactly one site, settled before any change: the active site, unless the prompt names another. With no active site and nothing to go on, ask whether to use an existing site or create a new one; create one only when the user asks for it.`;
 
 // What a registered tool contributes to the prompt: its one-line entry in the
 // tool list. Only tools with a snippet are listed.
@@ -13,7 +22,17 @@ export interface ToolPromptContribution {
 	promptSnippet?: string;
 }
 
+// One of the organization's bots, which Studio's engine answers as.
+export interface SiteBot {
+	name: string;
+	// Who it is and what it knows, in the order WordPress gives them. Those in the `agent` layer
+	// are its own; the others it shares with the organization's other bots.
+	files: { filename: string; layer: string; path: string; content: string }[];
+}
+
 export interface BuildSystemPromptOptions {
+	// The bot that replies, in place of Studio Code.
+	bot?: SiteBot;
 	// The tools registered for this session; the prompt lists them instead of
 	// hand-writing the list.
 	tools?: ToolPromptContribution[];
@@ -62,29 +81,61 @@ export function buildTurnContext( options: TurnContextOptions = {} ): string {
 	return section ? `<studio-context>\n${ section }\n</studio-context>` : '';
 }
 
+/**
+ * Every bot gets the shared part: its tools, using them safely, and the user's own instructions.
+ * Whose job is what comes from the bot's own files, or for Studio Code from the sections below.
+ */
 export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): string {
+	const client = options.client ? ` You are replying in ${ options.client.label }.` : '';
+	const tools = renderToolSections( options.tools ?? [] );
+	const userInstructions = buildUserInstructionsSection( options.userInstructions );
+
+	if ( options.bot ) {
+		return `${ BOT_OPENING } In this chat you are ${
+			options.bot.name
+		}, a bot in the user's organization.${ client }
+
+${ SHARED_RULES }
+- Before changing a live site, load the skill the Active site context names. Load another skill when your work calls for it.
+
+${ tools }${ userInstructions }${ buildBotSection( options.bot ) }
+`;
+	}
+
 	const intro = options.external
 		? buildExternalIntro( options.hostSkills )
-		: `${ AGENT_IDENTITY } You manage and modify local WordPress sites and the user's WordPress.com sites using your Studio tools, and generate content for these sites.${
-				options.client ? ` You are replying in ${ options.client.label }.` : ''
-		  }`;
+		: `${ AGENT_IDENTITY } You manage and modify local WordPress sites and the user's WordPress.com sites using your Studio tools, and generate content for these sites.${ client }`;
 
 	return `${ intro }
 
-## General rules
-
-- You MUST use your Studio tools to manage WordPress sites. Never create, start, or stop sites using Bash commands, shell scripts, or manual file operations. Never run \`wp\` commands via Bash — always use the wp_cli tool instead. The Studio tools handle all server management, database setup, and WordPress provisioning automatically.
-- A request works on exactly one site, settled before any change: the active site, unless the prompt names another. With no active site and nothing to go on, ask whether to use an existing site or create a new one; create one only when the user asks for it.
+${ SHARED_RULES }
 - Change a site through the most structured channel that fits: a block's own attributes and settings first, then theme.json or global styles, then a registered block style variation; custom CSS only for what those cannot express.
 
-${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ renderToolSections(
-		options.tools ?? []
-	) }
+${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ tools }
 
-${ SKILL_ROUTING }${ buildUserSkillsSection( options.userSkills ) }${ buildUserInstructionsSection(
-		options.userInstructions
-	) }
+${ SKILL_ROUTING }${ buildUserSkillsSection( options.userSkills ) }${ userInstructions }
 `;
+}
+
+function buildBotSection( bot: SiteBot ): string {
+	return `
+
+## Who you are
+
+These files say who you are and what you know. You are ${
+		bot.name
+	}, not WordPress Studio Code, whatever the tools are called. Your own files outlast this chat: when you learn something worth keeping, or the user asks you to remember it, change your MEMORY.md with Edit before you say you will remember it.
+
+Others reply in this chat too. A <group_chat> note after each message says who wrote the reply to it.
+
+${ bot.files
+	.map(
+		( { filename, layer, path, content } ) =>
+			`<file name="${ filename }" path="${ path }"${
+				layer === 'agent' ? ' yours="true"' : ''
+			}>\n${ content }\n</file>`
+	)
+	.join( '\n\n' ) }`;
 }
 
 function buildActiveSiteSection(
@@ -163,6 +214,7 @@ const buildExternalIntro = (
 ## Your tools and Studio's
 
 - Edit site files with your own file tools (read, write, edit, search). Wherever these instructions say Write or Edit, use them; site_info and site_create report the site's directory.
+- Your file tools do not trigger WordPress Studio's block checks. For block markup you write or edit with them, use \`validate_blocks\` with \`filePath\` before importing a draft (including via \`wp_cli eval\`) or after writing a live theme file. For edits, pass the original markup as \`previousContent\` so existing blocks are left alone.
 - Whenever these instructions name a skill, load it with \`studio_instructions\` (\`skill\` set to its name) and follow it: skills are the Studio runbooks.${
 	hostSkills.length
 		? ` Your app offers these as skills of its own, so load them there instead: ${ hostSkills
@@ -184,7 +236,7 @@ For finding, buying, transferring, or connecting a domain, or pointing one at a 
 
 For any site creation, redesign, landing page, homepage, layout, style, CSS, typography, color, or motion work, load the \`visual-design\` skill before writing design files or block markup.
 
-For any page/post content, template or template-part content, change to an existing theme's files, block markup, block-theme layout, full-width section, or \`core/html\` use, load the \`block-content\` skill before writing markup or validating block content. For long CSS or page-content files (>~200 lines), use its skeleton-first recipes instead of writing the full payload at once.
+For any page/post content, template or template-part content, change to an existing theme's files, block markup, block-theme layout, full-width section, or \`core/html\` use, load the \`block-content\` skill before writing block markup. For long CSS or page-content files (>~200 lines), use its skeleton-first recipes instead of writing the full payload at once.
 
 When the design calls for imagery (hero/cover backgrounds, feature, gallery, or card images, team photos, product shots) and you can make images (generate_images, or an image tool of your own), load the \`imagery\` skill and make the images BEFORE writing the markup that references them. Never source images from web URLs and never leave a broken image reference — if an image cannot be generated, adapt the layout instead.
 

@@ -451,6 +451,19 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 								  } as SessionEntry )
 						);
 					return;
+				case 'bot.turn':
+					updateCache( payload.sessionId, ( entries ) => [
+						...entries,
+						{
+							type: 'custom',
+							id: `bot-turn-${ event.timestamp }`,
+							parentId: null,
+							timestamp: event.timestamp,
+							customType: 'studio.bot_turn',
+							data: { bot: event.bot },
+						} as SessionEntry,
+					] );
+					return;
 				case 'site.connecting':
 					// Until the turn has reached its live site, the turn says it is connecting rather
 					// than working: the progress a turn shows until something replaces it.

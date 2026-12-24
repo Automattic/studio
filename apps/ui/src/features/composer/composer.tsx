@@ -16,8 +16,9 @@ import {
 	VisuallyHidden,
 } from '@studio/ds';
 import { useSubmitFeedback } from '@studio/ds/hooks';
+import { AgentAvatar } from '@/lib/agent-avatar';
 import { FileImageIcon, ModelsIcon, PaperclipIcon, PlusIcon } from '@studio/ds/icons';
-import { type ProviderId, type SiteAgent } from '@studio/providers';
+import { type ProviderId, type SiteAgent, type SitePerson } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { isAppleOS } from '@wordpress/keycodes';
 import {
@@ -144,7 +145,15 @@ interface ComposerProps {
 	siteActionDisabled?: boolean;
 	// The side of the site the chat works on: a live site has no folder, and no server to start.
 	environment?: 'local' | 'live';
+	// Whether a message can only have text and mentions of people and bots, as in a conversation on a site.
+	textOnly?: boolean;
+	// The bots a message can mention.
+	bots?: SiteAgent[];
+	// The people a message can mention.
+	people?: SitePerson[];
 	siteAgents?: SiteAgent[];
+	// Whether an agent without an avatar shows its initial.
+	showInitials?: boolean;
 	siteAgent?: SiteAgentSelection;
 	// Whether Studio's own agent is one of the choices.
 	offerStudioAgent?: boolean;
@@ -206,7 +215,11 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		annotationDisabled = false,
 		siteActionDisabled = false,
 		environment = 'local',
+		textOnly = false,
+		bots,
+		people,
 		siteAgents,
+		showInitials = false,
 		offerStudioAgent = true,
 		siteAgent,
 		onAgentChange,
@@ -279,7 +292,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		offerStudioAgent || siteAgents?.some( ( agent ) => agent.id !== siteAgent?.agentId );
 	const showAgentPicker = ! isField && ! draftEdit.editing && !! siteAgents?.length;
 	const showModelPicker =
-		! draftEdit.editing && ( siteAgent ? !! siteModels?.length : providers.length > 0 );
+		! draftEdit.editing &&
+		// Each of the organization's bots has its own model.
+		( siteAgent ? !! siteModels?.length : providers.length > 0 && ! bots?.length );
 	const isWpcom = ! siteAgent && sessionProvider === 'wpcom';
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
 	const lowCreditNotice = useLowCreditNotice(
@@ -310,16 +325,21 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		siteId: isField ? undefined : ownerSiteId,
 		sessionId,
 		value,
+		bots,
+		people,
+		onlyMembers: textOnly,
 		userSkills,
-		commands: getComposerCommands( {
-			panelCommand,
-			siteCommand,
-			canAnnotate: ! isField && !! onAnnotate,
-			canStartNewChat: ! isField && ! draftEdit.editing && !! onNewChat,
-			confirmationCommand: isField || draftEdit.editing ? undefined : confirmationCommand,
-			canChooseModel: showModelPicker && ! busy,
-			canConnectProvider: ! capabilities.guest,
-		} ),
+		commands: textOnly
+			? []
+			: getComposerCommands( {
+					panelCommand,
+					siteCommand,
+					canAnnotate: ! isField && !! onAnnotate,
+					canStartNewChat: ! isField && ! draftEdit.editing && !! onNewChat,
+					confirmationCommand: isField || draftEdit.editing ? undefined : confirmationCommand,
+					canChooseModel: showModelPicker && ! busy,
+					canConnectProvider: ! capabilities.guest,
+			  } ),
 		isDisabled: ( name ) =>
 			( name === siteCommand && siteActionDisabled ) ||
 			( name === 'annotate' && !! onAnnotate && ( annotationDisabled || siteActionDisabled ) ),
@@ -345,7 +365,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		closeCommandSheet();
 		const start = addSearch?.start ?? textareaRef.current?.selectionStart ?? value.length;
 		const end = addSearch?.end ?? textareaRef.current?.selectionEnd ?? start;
-		const mention = sheet.chats.find( ( chat ) => chat.value === name )?.token;
+		const mention = sheet.mentions.find( ( chat ) => chat.value === name )?.token;
 		const isSkill = sheet.skills.some( ( skill ) => skill.name === name );
 		const draft = applyCommandToDraft( value, start, end, mention ?? name, isSkill );
 		if ( ! isSkill && ! mention ) {
@@ -398,7 +418,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		}
 	};
 
-	const fileDropTarget = dropTarget ?? shellNode;
+	const fileDropTarget = textOnly ? null : dropTarget ?? shellNode;
 	const {
 		draftAttachments,
 		resetEditAttachments,
@@ -426,6 +446,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		annotationSiteId: draftEdit.editing ? undefined : annotationSiteId,
 		dropTarget: fileDropTarget,
 		textareaRef,
+		disabled: textOnly,
 	} );
 	const explicitImage = useMemo(
 		() =>
@@ -895,7 +916,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 								setValue( text );
 								sheet.onDraftChange( endsInSkill ? text : null );
 							} }
-							onPaste={ pasteHandlers.onPaste }
+							onPaste={ textOnly ? undefined : pasteHandlers.onPaste }
 							onKeyDown={ ( event ) => {
 								if ( isImeComposing( event ) ) {
 									return;
@@ -942,15 +963,19 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 						/>
 					</div>
 					<div className={ styles.leftActions }>
-						<Popover.Trigger render={ addButton } />
-						<input
-							ref={ fileInputRef }
-							type="file"
-							multiple
-							className={ styles.fileInput }
-							aria-label={ __( 'Upload attachments' ) }
-							onChange={ onFileInputChange }
-						/>
+						{ textOnly ? null : (
+							<>
+								<Popover.Trigger render={ addButton } />
+								<input
+									ref={ fileInputRef }
+									type="file"
+									multiple
+									className={ styles.fileInput }
+									aria-label={ __( 'Upload attachments' ) }
+									onChange={ onFileInputChange }
+								/>
+							</>
+						) }
 					</div>
 					<div className={ styles.rightActions }>
 						{ showAgentPicker && (
@@ -970,7 +995,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 									...( siteAgents ?? [] ).map( ( { id, name, icon } ) => ( {
 										id: `site:${ id }`,
 										name,
-										icon: icon && <img className={ styles.agentIcon } src={ icon } alt="" />,
+										icon: ( icon || showInitials ) && <AgentAvatar name={ name } icon={ icon } />,
 									} ) ),
 								] }
 								value={ siteAgent ? `site:${ siteAgent.agentId }` : '' }

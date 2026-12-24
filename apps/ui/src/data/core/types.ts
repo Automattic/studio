@@ -20,6 +20,7 @@ import type { SiteAgentFile, SiteAgentFileKind } from '@studio/common/lib/agent-
 import type { AiSettings } from '@studio/common/lib/ai-settings';
 import type { AuthAnalytics, OnboardingAnalytics } from '@studio/common/lib/auth-tracks';
 import type { SiteEvent, SiteListItem, SnapshotEvent } from '@studio/common/lib/cli-events';
+import type { ExperimentalFeatureId } from '@studio/common/lib/experimental-features-list';
 import type { StudioFeedback } from '@studio/common/lib/feedback';
 import type { GlobalSkill, GlobalSkillSource } from '@studio/common/lib/global-skills';
 import type { SupportedLocale } from '@studio/common/lib/locale';
@@ -70,6 +71,9 @@ import type { WorkspaceLayout } from '@studio/common/types/workspace-layout';
 import type { DesignFix } from '@studio/design-md';
 import type {
 	NewSite,
+	SiteConversation,
+	SiteConversationMessage,
+	SiteConversationSummary,
 	SiteCreationVisibility,
 	SiteActivationStep,
 	SiteActivationResult,
@@ -113,6 +117,7 @@ export type { StudioAssistantQuota } from '@studio/common/lib/studio-assistant-q
 export type { StudioAssistantTopUpPricing } from '@studio/common/lib/studio-assistant-top-up-pricing';
 export type { StudioReferral } from '@studio/common/lib/studio-referral';
 export type { SiteDesign } from '@studio/common/sites/site-design';
+export type { SiteConversation, SiteConversationSummary } from '@studio/providers';
 export type {
 	SiteEmail,
 	SiteEmailAddress,
@@ -131,6 +136,8 @@ export interface SiteDetails {
 	agents?: SiteAgent[];
 	// What the user does on the provider before the agent can work on this live site.
 	liveIssue?: { message: string; link: SiteLink };
+	// The user can chat with this live site's agents but can't change the site.
+	agentsOnly?: boolean;
 	wpcomDashboardUrl?: string;
 	// The provider's record of this live site, for actions taken on the provider from Studio.
 	liveRemote?: { provider: SitesProviderId; site: AccountSite };
@@ -192,6 +199,8 @@ interface ConnectorCapabilities {
 	guest?: boolean;
 	siteActivation?: boolean;
 	chatMentions?: boolean;
+	// The host leaves Cmd/Ctrl+L available instead of focusing a browser address bar.
+	selectionReplyShortcut?: boolean;
 	/** A site reorder saves its position and the Manual sort setting together. */
 	sidebarSiteReorder?: boolean;
 	sidebarSiteInsert?: boolean;
@@ -335,6 +344,8 @@ export interface Connector {
 	// The site's DESIGN.md and its active theme's theme.json, or null when it
 	// lacks either.
 	getSiteDesign( siteId: string ): Promise< SiteDesign | null >;
+	// The agents a running local site offers through Agents API.
+	getSiteAgents( siteId: string ): Promise< SiteAgent[] >;
 	// Settles drifts between DESIGN.md and theme.json and resolves the result.
 	fixSiteDesignDrift( siteId: string, fixes: DesignFix[] ): Promise< SiteDesign | null >;
 
@@ -355,7 +366,8 @@ export interface Connector {
 		defaultPath: string,
 		options?: { allowBlueprints?: boolean; allowSiteFiles?: boolean; usePath?: boolean }
 	): Promise< SelectedSiteFolder | null >;
-	comparePaths( path1: string, path2: string ): Promise< boolean >;
+	// The index of the first of `paths` that is the same folder as `path`, or -1.
+	findSamePath( paths: string[], path: string ): Promise< number >;
 
 	getWordPressVersions(): Promise< WordPressVersion[] >;
 	// Reads the WordPress version installed at the site's path. Resolves to
@@ -428,6 +440,28 @@ export interface Connector {
 		id: string | number,
 		step: SiteActivationStep
 	): Promise< SiteActivationResult >;
+	// The conversations a live site's agent keeps on the site, newest first.
+	listSiteConversations(
+		provider: SitesProviderId,
+		id: string | number,
+		agentId: string
+	): Promise< SiteConversationSummary[] >;
+	// Resolves once every agent that answers the message is done.
+	sendSiteConversationMessage(
+		provider: SitesProviderId,
+		id: string | number,
+		agentId: string,
+		conversationId: string,
+		message: SiteConversationMessage
+	): Promise< void >;
+	// The site's agents that can take part in its conversations.
+	listConversationAgents( provider: SitesProviderId, id: string | number ): Promise< SiteAgent[] >;
+	getSiteConversation(
+		provider: SitesProviderId,
+		id: string | number,
+		agentId: string,
+		conversationId: string
+	): Promise< SiteConversation >;
 	getSiteVisibility(
 		provider: SitesProviderId,
 		id: string | number
@@ -772,6 +806,8 @@ export interface Connector {
 
 	// One site's skills and instruction files. Switching one off keeps its
 	// edits, out of the folders agents read.
+	// The bots a message in a chat on this computer can mention.
+	getOrganizationBots(): Promise< SiteAgent[] >;
 	getSiteAgentFiles( siteId: string, kind: SiteAgentFileKind ): Promise< SiteAgentFile[] >;
 	setSiteAgentFileEnabled(
 		siteId: string,
@@ -980,8 +1016,10 @@ export interface UserPreferences {
 	hideFrontendAdminBar?: boolean;
 	// Save annotation notes for a combined send.
 	batchAnnotations?: boolean;
-	// Pull WordPress.com sites with Reprint; false pulls from a Jetpack Backup.
-	reprintPull?: boolean;
+	// Multiplayer mode, an experimental feature. Read-only.
+	multiplayer?: boolean;
+	// The experimental features the host offers in Settings, and whether each is on.
+	experimentalFeatures?: Partial< Record< ExperimentalFeatureId, boolean > >;
 	// Studio Code acts without asking, unless an action could do grave harm
 	// beyond a site. Absent when the server predates Auto.
 	agentAutoMode?: boolean;
@@ -1008,6 +1046,8 @@ export type WritableUserPreferences = Omit<
 	UserPreferences,
 	| 'locale'
 	| 'studioCliExternallyManaged'
+	| 'multiplayer'
+	| 'experimentalFeatures'
 	| 'sidebarSections'
 	| 'sidebarSiteNames'
 	| 'pinnedModelEfforts'
@@ -1016,6 +1056,7 @@ export type WritableUserPreferences = Omit<
 	locale: SupportedLocale;
 	pinnedModelChange: PinnedModelChange;
 	pinnedEffortChange: { key: string; level: Exclude< ThinkingSetting, 'default' > | null };
+	experimentalFeatureChange: { id: ExperimentalFeatureId; enabled: boolean };
 	sidebarPinToAdd: string;
 	sidebarSiteNameChange: SidebarSiteNameChange;
 	sidebarSectionChange: SidebarSectionChange;

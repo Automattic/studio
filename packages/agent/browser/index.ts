@@ -24,6 +24,7 @@ import { createFileTools } from './file-tools';
 import { createStreamFn } from './models';
 import type { Message } from '@earendil-works/pi-ai';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
+import { createCompleter } from '@studio/agent/core/completion';
 import type { StudioAgentHost } from '@studio/agent/core/host';
 import type { AnyStudioAgentTool } from '@studio/agent/core/tools/define-tool';
 import type { AskUserHandler, ShowQuestionsHandler, SiteInfo } from '@studio/agent/core/types';
@@ -58,6 +59,8 @@ export interface BrowserAgentTurnConfig {
 	append( entry: NewEntry ): Promise< string >;
 	// The model to run on, as the provider serving it connects to it.
 	ai: AiConnection;
+	// The model that designs a site; the turn's own without one.
+	designAi?: AiConnection;
 	thinking?: ThinkingLevel;
 	activeSite?: SiteInfo | null;
 	userInstructions?: string;
@@ -222,11 +225,17 @@ async function runTurn(
 	onAgent: ( agent: Agent ) => void,
 	isInterrupted: () => boolean
 ): Promise< { failure?: string } > {
-	const { model } = config.ai;
+	const { ai, designAi = ai } = config;
+	const { model } = ai;
 	const visionEnabled = model.input.includes( 'image' );
 	const declinedActions = new Set< string >();
+	const streamFn = createStreamFn( config.ai );
+	const toolHost = {
+		...host,
+		completer: async () => createCompleter( designAi, createStreamFn( designAi ) ),
+	};
 	const tools = [
-		...bindConversationTools( SITE_TOOL_DEFINITIONS, host, {
+		...bindConversationTools( SITE_TOOL_DEFINITIONS, toolHost, {
 			imageGeneration: Boolean( await host.imageGenerator?.() ),
 			visionEnabled,
 			onAskUser: config.onAskUser,
@@ -250,7 +259,6 @@ async function runTurn(
 	// The entry behind each of the agent's messages, after the system message that leads them.
 	const ids = history.ids;
 	const preview: PreviewState = { stale: false };
-	const streamFn = createStreamFn( config.ai );
 	const compactor = createCompactor( model, streamFn, async ( compaction, kept ) => {
 		const firstKeptEntryId = ids[ ids.length - kept ];
 		if ( firstKeptEntryId ) {

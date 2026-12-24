@@ -44,7 +44,9 @@ import {
 	appendStreamingReply,
 	entriesToTranscriptItems,
 	getProgressMessage,
+	getAnsweringBot,
 	getSender,
+	getStudioReplyKeys,
 	getStreamingTail,
 } from '@/features/chats/session-view/conversation/transcript-items';
 import { AiAccessRequiredNotice, AiBlockedNotice } from '@/features/credits';
@@ -152,12 +154,19 @@ function useTranscriptItems(
 	const items = useMemo(
 		() =>
 			streaming
-				? appendStreamingReply( baseItems, streaming, baseEntries.length, startedAt )
+				? appendStreamingReply(
+						baseItems,
+						streaming,
+						baseEntries.length,
+						startedAt,
+						getAnsweringBot( baseEntries )
+				  )
 				: baseItems,
-		[ baseEntries.length, baseItems, startedAt, streaming ]
+		[ baseEntries, baseItems, startedAt, streaming ]
 	);
+	const studioReplyKeys = useStableItems( useMemo( () => getStudioReplyKeys( items ), [ items ] ) );
 	const history = useMemo( () => galleryHistory( baseItems ), [ baseItems ] );
-	return { items, baseEntries, history };
+	return { items, baseEntries, history, studioReplyKeys };
 }
 
 function getFinalReplyKey( item: TranscriptItem | undefined ) {
@@ -276,6 +285,7 @@ export function PendingTurn( {
 export const Conversation = memo( function Conversation( {
 	data,
 	siteAgents,
+	showAvatars,
 	isRunning,
 	startedAt,
 	pendingQuestions,
@@ -299,6 +309,7 @@ export const Conversation = memo( function Conversation( {
 }: {
 	data: LoadedAiSession;
 	siteAgents?: SiteAgent[];
+	showAvatars?: boolean;
 	isRunning: boolean;
 	startedAt: number | null;
 	pendingQuestions: Set< string >;
@@ -338,7 +349,7 @@ export const Conversation = memo( function Conversation( {
 		return () => observer.disconnect();
 	}, [] );
 	const entries = data.entries;
-	const { items, baseEntries, history } = useTranscriptItems(
+	const { items, baseEntries, history, studioReplyKeys } = useTranscriptItems(
 		entries,
 		isRunning,
 		startedAt,
@@ -443,7 +454,8 @@ export const Conversation = memo( function Conversation( {
 								{ ...joined }
 							/>
 						);
-					case 'assistant-text':
+					case 'assistant-text': {
+						const agent = siteAgents?.find( ( { id } ) => id === item.agent );
 						return (
 							<AssistantText
 								key={ item.key }
@@ -464,15 +476,16 @@ export const Conversation = memo( function Conversation( {
 								onReply={ onReply }
 								text={ item.text }
 								messageText={ item.messageText }
-								agentName={
-									item.agent &&
-									( siteAgents?.find( ( agent ) => agent.id === item.agent )?.name || item.agent )
-								}
+								agentName={ item.agent && ( agent?.name || item.agentName || item.agent ) }
+								agentIcon={ agent?.icon }
+								showAvatar={ showAvatars }
+								byStudio={ studioReplyKeys.includes( item.key ) }
 								copyText={ item.copyText }
 								streaming={ item.streaming }
 								{ ...joined }
 							/>
 						);
+					}
 					case 'tool-use':
 						return (
 							<ToolUseRow
@@ -597,7 +610,9 @@ export const Conversation = memo( function Conversation( {
 			pendingReplies,
 			questionReplies,
 			revealMessage,
+			showAvatars,
 			siteAgents,
+			studioReplyKeys,
 		]
 	);
 	const groups: Array< {

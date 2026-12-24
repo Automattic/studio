@@ -1,0 +1,17 @@
+{
+	"name": "@studio/images",
+	"private": true,
+	"version": "1.0.0",
+	"type": "module",
+	"sideEffects": false,
+	"description": "Read, write and edit PNG, JPEG and WebP images, in Node and in the browser",
+	"exports": "./index.ts",
+	"scripts": {
+		"typecheck": "tsc -p tsconfig.json --noEmit"
+	},
+	"dependencies": {
+		"@jsquash/jpeg": "^1.6.0",
+		"@jsquash/png": "^3.1.1",
+		"@jsquash/webp": "^1.5.0"
+	}
+}

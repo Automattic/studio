@@ -11,8 +11,14 @@ import {
 	wpcomContentTarget,
 	wpcomRawContent,
 } from '@studio/agent/core/tools/live-post-content';
+import { validateBlocks } from '@studio/agent/core/block-validator';
 import { createFakeHost, fakeSite } from '../../tests/fake-host';
 import type { StudioAgentHost } from '@studio/agent/core/host';
+
+vi.mock( '@studio/agent/core/block-validator', () => ( {
+	serializeBlocks: vi.fn(),
+	validateBlocks: vi.fn(),
+} ) );
 
 describe( 'post content command parsing', () => {
 	it( 'treats a post update with content or a file as a content write', () => {
@@ -71,6 +77,12 @@ describe( 'wp_cli live content guard', () => {
 		host = createFakeHost();
 		wpCli = newTool();
 		scratch = placeholder;
+		vi.mocked( validateBlocks ).mockResolvedValue( {
+			totalBlocks: 1,
+			validBlocks: 1,
+			invalidBlocks: 0,
+			results: [],
+		} );
 		host.sites.wpCli = async ( _site, args ) => {
 			if ( args[ 0 ] === 'post' && args[ 1 ] === 'get' && args[ 2 ] === '12' ) {
 				if ( args.includes( '--format=json' ) )
@@ -195,33 +207,41 @@ describe( 'wp_cli live content guard', () => {
 	} );
 
 	it( 'keeps a manual editor image change when the heading is edited from the live content', async () => {
-		await wpCli.rawHandler( {
-			nameOrPath: fakeSite.name,
-			command: 'post get 12 --field=post_content',
-		} );
-
-		liveContent = edited;
-
-		await expect(
-			wpCli.rawHandler( {
+		const folder = fs.mkdtempSync( path.join( os.tmpdir(), 'live-post-content-' ) );
+		host.sites.resolve = async () => ( { ...fakeSite, path: folder } );
+		fs.mkdirSync( path.join( folder, 'tmp' ) );
+		try {
+			await wpCli.rawHandler( {
 				nameOrPath: fakeSite.name,
-				command: `post update 12 --post_content=${ placeholder.replace(
-					'Old Heading',
-					'New Heading'
-				) }`,
-			} )
-		).rejects.toThrow( /live content changed since it was last read/ );
-		expect( liveContent ).toBe( edited );
+				command: 'post get 12 --field=post_content',
+			} );
 
-		await wpCli.rawHandler( {
-			nameOrPath: fakeSite.name,
-			command: 'post get 12 --field=post_content',
-		} );
-		scratch = liveContent.replace( 'Old Heading', 'New Heading' );
-		await wpCli.rawHandler( {
-			nameOrPath: fakeSite.name,
-			command: 'post update 12 tmp/page-about.html',
-		} );
+			liveContent = edited;
+
+			await expect(
+				wpCli.rawHandler( {
+					nameOrPath: fakeSite.name,
+					command: `post update 12 --post_content=${ placeholder.replace(
+						'Old Heading',
+						'New Heading'
+					) }`,
+				} )
+			).rejects.toThrow( /live content changed since it was last read/ );
+			expect( liveContent ).toBe( edited );
+
+			await wpCli.rawHandler( {
+				nameOrPath: fakeSite.name,
+				command: 'post get 12 --field=post_content',
+			} );
+			scratch = liveContent.replace( 'Old Heading', 'New Heading' );
+			fs.writeFileSync( path.join( folder, 'tmp/page-about.html' ), scratch );
+			await wpCli.rawHandler( {
+				nameOrPath: fakeSite.name,
+				command: 'post update 12 tmp/page-about.html',
+			} );
+		} finally {
+			fs.rmSync( folder, { recursive: true } );
+		}
 
 		expect( liveContent ).toContain( 'New Heading' );
 		expect( liveContent ).toContain( 'user-real-photo.jpg' );
@@ -230,15 +250,23 @@ describe( 'wp_cli live content guard', () => {
 
 	it( 'lets a newly created empty page receive its first content write', async () => {
 		scratch = edited;
-		await wpCli.rawHandler( {
-			nameOrPath: fakeSite.name,
-			command: 'post create --post_content="" --porcelain',
-		} );
+		const folder = fs.mkdtempSync( path.join( os.tmpdir(), 'live-post-content-' ) );
+		host.sites.resolve = async () => ( { ...fakeSite, path: folder } );
+		fs.mkdirSync( path.join( folder, 'tmp' ) );
+		fs.writeFileSync( path.join( folder, 'tmp/page-about.html' ), scratch );
+		try {
+			await wpCli.rawHandler( {
+				nameOrPath: fakeSite.name,
+				command: 'post create --post_content="" --porcelain',
+			} );
 
-		await wpCli.rawHandler( {
-			nameOrPath: fakeSite.name,
-			command: 'post update 12 tmp/page-about.html',
-		} );
+			await wpCli.rawHandler( {
+				nameOrPath: fakeSite.name,
+				command: 'post update 12 tmp/page-about.html',
+			} );
+		} finally {
+			fs.rmSync( folder, { recursive: true } );
+		}
 
 		expect( liveContent ).toContain( 'user-real-photo.jpg' );
 	} );

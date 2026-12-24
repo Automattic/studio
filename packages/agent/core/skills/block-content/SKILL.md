@@ -61,9 +61,16 @@ Never change the `display` of a block wrapper inside a constrained layout. To ma
 
 ```html
 <!-- wp:group {"layout":{"type":"flex"}} -->
-<div class="wp-block-group"><!-- wp:paragraph {"style":{"spacing":{"padding":{"top":"var:preset|spacing|20","bottom":"var:preset|spacing|20","left":"var:preset|spacing|30","right":"var:preset|spacing|30"}},"border":{"radius":"999px"}},"backgroundColor":"accent-1","textColor":"contrast","fontSize":"small"} -->
-<p class="has-contrast-color has-accent-1-background-color has-text-color has-background has-small-font-size" style="border-radius:999px;padding-top:var(--wp--preset--spacing--20);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--20);padding-left:var(--wp--preset--spacing--30)">Gluten free</p>
-<!-- /wp:paragraph --></div>
+<div class="wp-block-group">
+	<!-- wp:paragraph {"style":{"spacing":{"padding":{"top":"var:preset|spacing|20","bottom":"var:preset|spacing|20","left":"var:preset|spacing|30","right":"var:preset|spacing|30"}},"border":{"radius":"999px"}},"backgroundColor":"accent-1","textColor":"contrast","fontSize":"small"} -->
+	<p
+		class="has-contrast-color has-accent-1-background-color has-text-color has-background has-small-font-size"
+		style="border-radius:999px;padding-top:var(--wp--preset--spacing--20);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--20);padding-left:var(--wp--preset--spacing--30)"
+	>
+		Gluten free
+	</p>
+	<!-- /wp:paragraph -->
+</div>
 <!-- /wp:group -->
 ```
 
@@ -71,7 +78,9 @@ A shadow is `"shadow":"var:preset|shadow|natural"` in `style`, serialized as `bo
 
 ```css
 /* Wrong — never an inline-level display on a block wrapper class */
-.card-badge { display: inline-block; }
+.card-badge {
+	display: inline-block;
+}
 ```
 
 This holds even when it looks harmless: inside a flex row an `inline-block` or `inline-flex` declaration changes nothing (flex items blockify), but it becomes a live alignment bug the moment the user moves the block out of the wrapper in the editor. If a label class already carries a `display` rule from an earlier pass, remove it when adding the wrapper.
@@ -102,7 +111,7 @@ Do **not** solve this by deleting `core/post-title` from `page.html` — every o
 
 A site's home page is the usual case for this: with a static front page and no `front-page.html`, WordPress falls through to `page.html`, so the page least likely to want a title block gets one by default.
 
-**Do not add a `front-page.html` to solve it.** That template overrides *every* other template for the front page — the hierarchy is `front-page → home → index` — and it applies whether the front page shows a static page or the latest posts. One containing `core/post-content` therefore breaks a blog-first site, whose front page belongs to `home.html`/`index.html`. Assigning `page-no-title` to the home page achieves the same result with no hierarchy side effects. Add a `front-page.html` only when the front page needs a structure that genuinely differs from a page's, and the site's front page is definitely static.
+**Do not add a `front-page.html` to solve it.** That template overrides _every_ other template for the front page — the hierarchy is `front-page → home → index` — and it applies whether the front page shows a static page or the latest posts. One containing `core/post-content` therefore breaks a blog-first site, whose front page belongs to `home.html`/`index.html`. Assigning `page-no-title` to the home page achieves the same result with no hierarchy side effects. Add a `front-page.html` only when the front page needs a structure that genuinely differs from a page's, and the site's front page is definitely static.
 
 ## Menus
 
@@ -120,6 +129,13 @@ Build a site's menu once its pages exist, as a `wp_navigation` post whose items 
 - Keep plain `url` links for section anchors and external sites.
 - A second menu, such as one in the footer, needs its own `wp_navigation` post and `{"ref":<id>}` on its navigation block.
 - A header whose navigation holds typed page URLs: when you change that menu, move its items into a `wp_navigation` post as above and empty the header's navigation block.
+
+## Site Logo
+
+A logo the user provides, or one the site already shows, lives in the media library and WordPress's site logo setting, not in the theme's files, so the owner can change it once in WordPress for the whole site.
+
+- Set it with `wp_cli option update site_logo <attachment-id>`, unless `wp_cli option get site_logo` shows that logo is already set. `wp_cli media import <file> --porcelain` adds a file that is not in the media library yet and prints its ID.
+- Show it with `<!-- wp:site-logo {"width":160} /-->` everywhere the design has the logo, such as the header and footer, in place of the Site Title there. A site without a logo keeps the Site Title.
 
 ## Anchor Links in Shared Parts
 
@@ -175,8 +191,8 @@ wp_cli post create --post_content=""
 ```
 
 3. Fill the anchors with editable blocks, several per `Edit` call: one `edits[]` entry per section, under ~8KB of new text per call. Never wrap a section in `core/html`.
-4. **Validate before applying (mandatory gate).** Once all anchors are filled, you MUST call `validate_blocks` with `filePath` pointing at `<site>/tmp/page-<slug>.html` and get a passing result — the core/html policy passes and editor validation reports all blocks valid. This is not optional and not a step you can defer until after the content is applied: the scratch file is block content, so it must be validated as a file while it still lives in a file. If validation reports invalid blocks, fix them in the file and call `validate_blocks` again until it passes. Never apply block content you have not validated.
-5. Apply the validated content once:
+4. Address any block issues reported on the file-tool result before importing it. If an editor fix was applied, use the diff to check whether related CSS selectors need to change.
+5. Apply the content once:
 
 ```text
 wp_cli post update <id> tmp/page-<slug>.html
@@ -205,9 +221,9 @@ wp_cli eval '@mkdir(ABSPATH . "tmp"); $c = get_post_field("post_content", <id>, 
 If the byte count is 0 and the page is not expected to be empty, stop and re-check the post ID.
 
 2. `Read` the hydrated file and make targeted `Edit`s against it.
-3. Validate and apply immediately, in the same work burst, using the same mandatory `validate_blocks` gate and `post update <id> tmp/page-<slug>.html` step as above. If other work intervened or the user may have touched the page since the read, read a fresh copy and re-apply your edits to it before applying.
+3. Apply immediately, in the same work burst, with `post update <id> tmp/page-<slug>.html`. Address any block issues reported on the Write or Edit result, and any issues `wp_cli` reports before saving. If other work intervened or the user may have touched the page since the read, read a fresh copy and re-apply your edits to it before applying.
 
 ## Validation
 
-- Validation is a mandatory gate, not a cleanup step. You MUST call `validate_blocks` and get a passing result for any block content you generate **before** that content reaches the live site — before `wp_cli post create/update` and before importing a scratch file. Never apply, import, or save block content you have not validated. A build that skips validation is incomplete, even if the page renders.
-- Run `validate_blocks` after every write or edit that creates or changes block content. Call it with `filePath` whenever the content lives in a file — including scratch files such as `<site>/tmp/page-<slug>.html` that you later apply with `wp_cli post update <id> <file>`. The scratch file is the block content; validate the file, not just the eventual post. Theme `templates/*.html` and `parts/*.html` files count too — they are live as soon as they are written, so validate each one right after every write or edit. It first runs a static `core/html` policy check: if that reports invalid `core/html` blocks, editor validation is skipped — rewrite only those blocks as editable core or plugin blocks, then call `validate_blocks` again. Once the policy passes it validates in the live editor and applies safe serialization fixes directly to the file. If it says an auto-fix was applied, do not manually replace markup or call validation again unless you intentionally change block markup afterward. Use the diff only to inspect structural changes for CSS impact. Classes added or removed by the validator can affect layout and styling.
+- In WordPress Studio chat, Write and Edit check new or changed top-level blocks in theme templates, parts, patterns and files that open with a block, including page drafts. The result is on the same call. `wp_cli post create/update` checks changed blocks in content supplied by file or `--post_content` before saving the post.
+- Editor fixes that preserve visible text come with a diff for CSS review. Fixes that would drop visible text are not applied. Rewrite any reported `core/html` policy violations as editable blocks, and repair any remaining invalid blocks where they live.

@@ -1,7 +1,11 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
-import { readAgentIcon } from '../a2a';
+import { getConversation, listConversations } from '../a2a';
+import { describeSiteAgents, SITE_AGENTS_PHP, siteAgentsSchema } from '../site-agent';
 import { RemoteSiteError } from '../errors';
+import { runSiteAbility } from '../site-abilities';
+import { isSiteInviteAction, runSiteInviteAction } from '../site-invites';
+import { isSiteMemberAction, runSiteMemberAction } from '../site-members';
 import {
 	formatSshAddress,
 	isPhpCommand,
@@ -10,7 +14,7 @@ import {
 	sitePath,
 	sshHostInput,
 } from './address';
-import { connectAgent } from './agent';
+import { connectAgent, resolveAgentEndpoint, runPhp } from './agent';
 import { sshProvider, type SshSite } from './descriptor';
 import { openLiveSite } from './live';
 import { pullOverSsh } from './pull';
@@ -31,20 +35,7 @@ function connection( site: Pick< SshSite, 'id' > & Partial< SshSite > ): SshConn
 	return { ...target, php, contentDir: site.contentDir, multisite: site.multisite };
 }
 
-const PROBE = `$agents = array();
-if ( function_exists( 'wp_get_agents' ) ) {
-	foreach ( wp_get_agents() as $agent ) {
-		if ( method_exists( $agent, 'is_human_facing' ) && $agent->is_human_facing() ) {
-			$slug = $agent->get_slug();
-			$agents[] = array(
-				'id' => $slug,
-				'name' => $agent->get_label(),
-				'card' => rest_url( 'agents-api/v1/agent/' . $slug . '/agent-card.json' ),
-				'icon' => method_exists( $agent, 'get_icon_url' ) ? $agent->get_icon_url() : '',
-			);
-		}
-	}
-}
+const PROBE = `${ SITE_AGENTS_PHP }
 echo json_encode( array(
 	'home' => home_url(),
 	'name' => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
@@ -58,9 +49,7 @@ const probeSchema = z.object( {
 	name: z.string(),
 	contentDir: z.string(),
 	multisite: z.boolean(),
-	agents: z.array(
-		z.object( { id: z.string(), name: z.string(), card: z.string(), icon: z.string() } )
-	),
+	agents: siteAgentsSchema,
 } );
 
 function parseForm< Schema extends z.ZodType >(
@@ -113,9 +102,7 @@ async function resolve( from: ResolveFrom ): Promise< SshSite > {
 		);
 	}
 	const probe = result.data;
-	const icons = await Promise.all(
-		probe.agents.map( ( { icon } ) => ( icon ? readAgentIcon( icon ) : undefined ) )
-	);
+	const agents = await describeSiteAgents( probe.agents );
 	return {
 		id: formatSshAddress( server ),
 		name: probe.name || new URL( probe.home ).hostname,
@@ -124,12 +111,8 @@ async function resolve( from: ResolveFrom ): Promise< SshSite > {
 		...( form.wpUser ? { wpUser: form.wpUser } : {} ),
 		contentDir: probe.contentDir,
 		...( probe.multisite && { multisite: true as const } ),
-		...( probe.agents.length && {
-			agents: probe.agents.map( ( { id, name }, index ) => ( {
-				id,
-				name,
-				...( icons[ index ] ? { icon: icons[ index ] } : {} ),
-			} ) ),
+		...( agents.length && {
+			agents,
 			agentCards: Object.fromEntries( probe.agents.map( ( { id, card } ) => [ id, card ] ) ),
 		} ),
 	};
@@ -140,12 +123,27 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 	list: async () => [],
 	resolve: ( _config, from ) => resolve( from ),
 	agent: ( _config, id, options ) => connectAgent( id, options, connection ),
-	action: async ( _config, name, input ) => {
+	conversations: {
+		list: async ( _config, id, agentId ) =>
+			listConversations( await resolveAgentEndpoint( id, agentId, connection ) ),
+		get: async ( _config, id, agentId, conversationId ) =>
+			getConversation( await resolveAgentEndpoint( id, agentId, connection ), conversationId ),
+	},
+	action: async ( _config, name, input, site ) => {
 		if ( name === 'hosts' ) {
 			return listSshHosts();
 		}
 		if ( name === 'addHost' ) {
 			return addSshHost( parseForm( sshHostInput(), { port: '', key: '', ...input } ) );
+		}
+		if ( site ) {
+			const run = ( php: string ) =>
+				runPhp( connection( site ), site.url, php, site.wpUser?.trim() ?? '' );
+			if ( isSiteInviteAction( name ) ) return runSiteInviteAction( name, input, run );
+			if ( isSiteMemberAction( name ) )
+				return runSiteMemberAction( name, input, ( ability, abilityInput ) =>
+					runSiteAbility( ability, abilityInput, run )
+				);
 		}
 		throw new Error( `SSH has no ${ name } action.` );
 	},

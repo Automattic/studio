@@ -36,7 +36,7 @@ It describes the architecture and the rules, not the exact APIs, which are expec
 | xAI (`xai`)                       | Grok plan or API key           | Grok models; images                  | —          | —        |
 | OpenRouter (`openrouter`)         | Sign-in or API key             | Models from many labs                | —          | —        |
 | Local LLM (`local-llm`)           | Server address, optional key   | The models the server lists          | —          | —        |
-| Spacefast (`spacefast`)           | Device sign-in                 | —                                    | publish    | —        |
+| Spacefast (`spacefast`)           | Browser sign-in                | —                                    | publish    | —        |
 | SSH (`ssh`)                       | None: the user's SSH setup     | —                                    | push, pull | —        |
 
 The WordPress.com tiers are capability aliases. The proxy's `studio-agent` lane resolves each one to an upstream model server-side, so the mapping can change without a release.
@@ -68,7 +68,7 @@ What surfaces read uses no Node APIs. The services may, where a provider runs a 
 
 Dependencies point one way:
 
-- `@studio/providers` imports no other workspace package but `@studio/ds`, for the forms in `./ui`. WordPress Studio passes in what a provider needs, such as its config.
+- `@studio/providers` imports no other workspace package but `@studio/ds`, for the forms in `./ui`, and `@studio/images`, for the images its services generate. WordPress Studio passes in what a provider needs, such as its config.
 - `@studio/common` holds WordPress Studio's side, next to the rest of the config store: storing provider configs, the selected chat provider and remote-site connections. It may import what surfaces read, for schemas and types, never the services; the apps pass in the provider a stored operation needs.
 
 It is a package of its own because sites and previews are not agent concerns, so the push command must not depend on `@studio/agent`. It isn't part of `@studio/common` because providers must stay free of WordPress Studio's storage, and the browser-safe boundary needs lint enforcement.
@@ -78,8 +78,8 @@ It is a package of its own because sites and previews are not agent concerns, so
 - Each provider lists the methods its account connects with, the first being the default. Each has a stable id, which the config records, and a label the user picks it by:
   - **A form**, described by a schema whose fields carry their labels, help and whether they are secret, and optionally Markdown instructions for getting its values (a page to read, a command to run). Anthropic asks for an API key this way.
   - **A redirect** to the provider's site, where the user approves access and is sent back to the app. WordPress.com connects this way, and connecting it is signing in to WordPress Studio.
-  - **A device sign-in**: the provider gives a code to approve on its site while WordPress Studio waits for the approval. No redirect comes back, so it works the same in every app and the CLI. Spacefast and GitHub Copilot connect this way.
-  - **A loopback redirect**: like a redirect, but back to this computer: the process that runs the operation (the Desktop main process, the `studio ui` server or the CLI) listens on a free local port while the browser signs in, and gives the provider that address. Where the browser can't reach it, such as over SSH, the CLI asks for the address the browser landed on. OpenAI connects this way, through its sign-in for agents: it registers a client for WordPress Studio, which the user allows to use their ChatGPT plan through the public API.
+  - **A device sign-in**: the provider gives a code to approve on its site while WordPress Studio waits for the approval. No redirect comes back, so it works the same in every app and the CLI. GitHub Copilot connects this way.
+  - **A loopback redirect**: like a redirect, but back to this computer: the process that runs the operation (the Desktop main process, the `studio ui` server or the CLI) listens on a free local port while the browser signs in, and gives the provider that address. Where the browser can't reach it, such as over SSH, the CLI asks for the address the browser landed on. Spacefast uses a loopback redirect in `studio ui` and the CLI, and `wp-studio://auth/spacefast` in the desktop app. OpenAI connects this way, through its sign-in for agents: it registers a client for WordPress Studio, which the user allows to use their ChatGPT plan through the public API.
   - **Several methods**, when a provider offers several ways. The user picks one, and only one is connected at a time. Anthropic takes an API key, or a token from `claude setup-token` that bills the Claude subscription; both are forms.
 - A method that signs in on the provider's site (a device code or a loopback redirect) runs the same way everywhere: the provider starts it and says where the user goes, WordPress Studio shows that address and any code, then hands the provider back what it started with, which waits for the user.
 - The provider says what surfaces show of a connected account: a summary such as an email or a key's first and last characters, a note such as whose plan pays for it, and links such as where to manage usage; never the credential.
@@ -103,11 +103,11 @@ The catalogs of the providers pi runs (Anthropic, OpenAI, Google Gemini, Meta, x
 
 Anthropic's catalog is the Claude models Anthropic lists for the account, with prices only for an API key. The newest of each family is recommended, and the account offers those until the user picks others in the settings. Its ids are Anthropic's own (`claude-opus-5-5`), the ids other providers serving the model use, so a catalog says which ids are its own by their prefixes (`ai.catalog.prefixes`).
 
-OpenAI's catalog is the GPT models OpenAI lists for the API key, or the ChatGPT plan's own list, which says what each model is for and hides some. Keeping the models that reason leaves out GPT-4o and GPT-4.1. The newest of Studio's families (Terra, Sol) are recommended, and only an API key's models show their price.
+OpenAI's catalog is the GPT models OpenAI lists for the API key, or the ChatGPT plan's own list, which says what each model is for and hides some. Keeping the models that reason leaves out GPT-4o and GPT-4.1. The newest of Studio's families (Terra, Sol, Astra) are recommended, and only an API key's models show their price.
 
-Google Gemini's catalog is the chat models Google lists for the key (Pro, Flash, Flash Lite, Argon), with their prices, leaving out aliases such as `gemini-flash-latest` and models made for one task such as Computer Use. The newest of Studio's families (Flash, Argon) are recommended.
+Google Gemini's catalog is the chat models Google lists for the key (Pro, Flash, Flash Lite, Helium, Neon, Carbon), with their prices, leaving out aliases such as `gemini-flash-latest` and models made for one task such as Computer Use. The newest of Studio's families (Helium, Neon, Carbon) are recommended.
 
-Meta's catalog is the Muse models Meta lists for the key, with their prices; a `-contributor` model is a family of its own. xAI's is the Grok models xAI lists for the API key or the Grok plan, with prices only for a key.
+Meta's catalog is the Muse models Meta lists for the key, with their prices. xAI's is the Grok models xAI lists for the API key or the Grok plan, with prices only for a key.
 
 The Local LLM connector's catalog is the chat models the user's server lists, less those it says only make embeddings. Connecting offers them all, those the server says call tools first, and the settings narrow them like OpenRouter's. Its model ids are `local-llm/` and the server's name for the model (`local-llm/qwen3:0.6b`). Chats on these models need no internet, and analytics never name them.
 
@@ -134,7 +134,15 @@ Where WordPress Studio doesn't run on the user's computer (a host without the `l
 
 ### Images
 
-Image generation is available when a connected provider offers it, whichever provider serves chat. WordPress.com does, as do Google Gemini, Meta and OpenAI with an API key; a ChatGPT plan shared with WordPress Studio can't, which its `canGenerateImages( config )` says. When several providers do, the chat's provider generates the images; otherwise the first connected provider that does. The agent gets it from its host, which finds that provider, so the agent never names one.
+Image generation is available when a connected provider offers it, whichever provider serves chat. WordPress.com does, as do Google Gemini, Meta, xAI and OpenAI with an API key; a ChatGPT plan shared with WordPress Studio can't, which its `generatesImages( config )` says. All of them also paint from pictures (`references`), and each renders the canvas nearest to the `size` asked for. When several providers do, the chat's provider generates the images; otherwise the first connected provider that does. The agent gets it from its host, which finds that provider, so the agent never names one.
+
+### A tool's own model calls
+
+A tool that asks a model something outside the conversation, as the `work-of-art` skill's do to design a site, asks the design model of the chat's provider (`ai.designModel` in its descriptor), through the host's `completer`. When the user left that model out of the ones they picked, it asks the chat's own.
+
+A chat on another provider can also design with WordPress.com's model when that account has paid AI credits to spend. The skill asks which one to use at the start (`designModels`), and never uses the credits unasked.
+
+Under `studio mcp`, no tool can call the model the agent app runs on, so the agent designs the site itself (`agentDesigns`), unless the user picks WordPress.com's model. A design step then stops at each question it would ask a model and returns it; `answer_design` brings the answers and the step goes on where it stopped (`packages/agent/core/design-rounds.ts`).
 
 ### Persisted ids
 
@@ -155,6 +163,15 @@ The Local LLM connector is `local-llm`, with no stored alias: builds that don't 
 - A provider declares whether it supports selective sync.
 - A provider whose sites the agent works on directly says which (`sites.live`), and the sidebar lists them under Remote sites, where a chat works on one without a local copy. See `live-mode.md`.
 - A provider without an account, such as SSH, has nothing to connect and counts as connected. Its sites aren't listed from an account: the user connects one by describing it in the provider's site form (`sites.connect`), which the provider checks by reaching the site. On pull, such a provider sends the site itself as an archive (`pullArchive`), which the CLI imports like a downloaded backup. A provider whose site form is `hostOnly` is left out where WordPress Studio doesn't run on the user's computer. See `ssh-sites.md`.
+
+### Local site agents
+
+- A local site isn't a provider's site, but the agents it runs with Agents API answer its chats the way a remote site's do. `packages/providers/site-agent.ts` holds what they share: the PHP that finds them, the agent-scoped password, and the A2A connection. SSH runs that PHP over SSH, and a local site through WordPress Studio's own WP-CLI.
+- The connection follows the agent's card. An agent whose card doesn't declare streaming gets `SendMessage`, and WordPress Studio polls its task with `GetTask` until it ends or waits for the user. A failed check is tried again; 10 in a row, a missing task or rejected credentials end the reply.
+- WordPress Studio looks for them only while a chat of a running site is open, and again after the site restarts. Finding none, or failing to look, shows nothing.
+- New chats on a local site start with WordPress Studio's agent. One of the site's own answers only when the user picks it, and the chat records it under the local site's ID.
+- The password belongs to the site's administrator and is created on the first message. Before each turn WordPress Studio checks that the site still has it, since restoring a checkpoint, pulling or importing replaces the database, and WordPress answers a missing password with 403 rather than 401.
+- Credentials go over plain HTTP only to loopback hosts and the site's own local address. For a custom domain with HTTPS, the CLI trusts WordPress Studio's certificate authority.
 
 ### Share and Publish panel
 

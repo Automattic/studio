@@ -72,8 +72,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio site management'
 			if ( ! env ) {
 				return;
 			}
-			await runCli( [ 'site', 'stop', '--all' ], env );
-			cleanupCliEnv( env );
+			await cleanupCliEnv( env );
 			env = undefined;
 		}, 60_000 );
 
@@ -263,8 +262,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio site management'
 			if ( ! env ) {
 				return;
 			}
-			await runCli( [ 'site', 'stop', '--all' ], env );
-			cleanupCliEnv( env );
+			await cleanupCliEnv( env );
 			env = undefined;
 		}, 60_000 );
 

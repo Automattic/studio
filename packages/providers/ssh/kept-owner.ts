@@ -8,7 +8,7 @@ import { closeKeepersSync } from './keeper';
 // so the turns of its chats share their connections.
 const OWNER_ENV = 'STUDIO_SSH_OWNER';
 
-// Windows gives each user a temporary folder of their own.
+// On Windows, the temporary folder is already the user's.
 export function keptConnectionsFolderPath(): string {
 	return process.platform === 'win32'
 		? path.join( os.tmpdir(), 'studio-ssh' )

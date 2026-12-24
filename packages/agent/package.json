@@ -21,16 +21,20 @@
 		"typecheck": "tsc -p tsconfig.json --noEmit"
 	},
 	"dependencies": {
-		"@earendil-works/pi-agent-core": "1.10.0",
-		"@earendil-works/pi-ai": "1.10.0",
-		"@earendil-works/pi-coding-agent": "1.10.0",
+		"@earendil-works/pi-agent-core": "1.11.0",
+		"@earendil-works/pi-ai": "1.11.0",
+		"@earendil-works/pi-coding-agent": "1.11.0",
+		"@studio/blocks-engine": "file:../blocks-engine",
 		"@studio/common": "file:../common",
-		"@studio/ds": "file:../ds",
-		"@studio/providers": "file:../providers",
 		"@studio/design-md": "file:../design-md",
+		"@studio/ds": "file:../ds",
+		"@studio/images": "file:../images",
+		"@studio/providers": "file:../providers",
 		"@wordpress/i18n": "^6.30.0",
 		"diff": "8.0.4",
+		"parse5": "^7.3.0",
 		"playwright": "^1.64.1",
+		"postcss": "^8.5.6",
 		"typebox": "^1.1.38",
 		"yaml": "^2.9.0"
 	}

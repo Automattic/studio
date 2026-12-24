@@ -1,5 +1,9 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { windowsExecutable } from '../../ssh/private-folder';
 import { wpcomClient } from '../api';
 import { openSiteSsh } from '../ssh-key';
 
@@ -92,6 +96,32 @@ describe( 'openSiteSsh', () => {
 		expect( existsSync( identity!.key ) ).toBe( false );
 		expect( calls ).toHaveLength( 1 );
 	} );
+
+	it.runIf( process.platform === 'win32' )(
+		'keeps the key from others that the temporary folder on Windows is open to',
+		async () => {
+			const temporary = mkdtempSync( path.join( os.tmpdir(), 'studio-open-' ) );
+			const icacls = windowsExecutable( 'icacls.exe' )!;
+			const access = ( file: string ) => execFileSync( icacls, [ file ], { encoding: 'utf8' } );
+			try {
+				execFileSync( icacls, [ temporary, '/grant', '*S-1-5-11:(OI)(CI)M' ] );
+				writeFileSync( path.join( temporary, 'other' ), '' );
+				expect( access( path.join( temporary, 'other' ) ) ).toContain( 'Authenticated Users' );
+				vi.stubEnv( 'TEMP', temporary );
+				fakeClient();
+
+				await using connection = ( await openSiteSsh( 'token', 42 ) )!;
+
+				const { key } = connection.identity!;
+				expect( path.dirname( path.dirname( key ) ) ).toBe( temporary );
+				expect( access( key ) ).not.toContain( 'Authenticated Users' );
+				expect( readFileSync( key, 'utf8' ) ).toMatch( /^-----BEGIN OPENSSH PRIVATE KEY-----\n/ );
+			} finally {
+				vi.unstubAllEnvs();
+				rmSync( temporary, { recursive: true, force: true } );
+			}
+		}
+	);
 
 	it( 'sends the key again when another key change is running or WordPress.com fails', async () => {
 		vi.useFakeTimers();

@@ -59,8 +59,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: site navigation', () =>
 		if ( ! env ) {
 			return;
 		}
-		await runCli( [ 'site', 'stop', '--all' ], env );
-		cleanupCliEnv( env );
+		await cleanupCliEnv( env );
 	}, 60_000 );
 
 	/** Runs `studio wp <args>` against the shared site, asserts exit 0, and returns stdout. */

@@ -1,10 +1,20 @@
 import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
 import { pageJobs } from '@studio/agent/core/page-jobs';
-import { openSite } from '@studio/agent/core/site-access';
+import { openSite, runSiteWpCli } from '@studio/agent/core/site-access';
 import { defineTool, READ_ONLY } from './define-tool';
 import { textResult } from './utils';
 import { ToolError } from './tool-error';
+
+// Whether visitors get a login or coming soon page: 1 for a private or coming soon site on
+// WordPress.com, whose private sites on Atomic can have a stale `blog_public`, or WooCommerce's
+// Coming soon for the whole site. Other plugins' modes aren't known here.
+const HIDDEN_FROM_VISITORS = `echo (int) (
+	( defined( 'AT_PRIVACY_MODEL' ) && 'wp_uploads' === AT_PRIVACY_MODEL )
+	|| -1 === (int) get_option( 'blog_public' )
+	|| 1 === (int) get_option( 'wpcom_public_coming_soon' )
+	|| ( class_exists( 'WooCommerce' ) && 'yes' === get_option( 'woocommerce_coming_soon' ) && 'yes' !== get_option( 'woocommerce_store_pages_only' ) )
+);`;
 
 export const auditPerformanceTool = defineTool(
 	'need_for_speed',
@@ -23,6 +33,12 @@ export const auditPerformanceTool = defineTool(
 				description: 'URL path to audit (e.g., "/", "/about", "/wp-admin/"). Defaults to "/".',
 			} )
 		),
+		signedIn: Type.Optional(
+			Type.Boolean( {
+				description:
+					"Load the page as the site's administrator. Set it only when the result's url, status and title show that visitors get a login, coming soon or maintenance page instead of the page. wp-admin pages, and live sites known to be private or coming soon, load signed in without it.",
+			} )
+		),
 	},
 	async ( args, context ) => {
 		try {
@@ -32,9 +48,13 @@ export const auditPerformanceTool = defineTool(
 
 			context.onProgress( `Auditing performance of ${ siteUrl }${ urlPath }…` );
 
-			// A live site's pages open as its administrator, as take_screenshot's do.
+			const signedIn =
+				args.signedIn ||
+				urlPath.startsWith( '/wp-admin' ) ||
+				( !! context.liveSite &&
+					( await runSiteWpCli( site, [ 'eval', HIDDEN_FROM_VISITORS ] ) ).trim().endsWith( '1' ) );
 			const result = await pageJobs.auditPerformance( siteUrl, urlPath, {
-				signIn: context.liveSite || urlPath.startsWith( '/wp-admin' ) ? site.signIn : undefined,
+				signIn: signedIn ? site.signIn : undefined,
 				siteCertificate: site.siteCertificate,
 			} );
 
@@ -47,12 +67,14 @@ export const auditPerformanceTool = defineTool(
 
 			return textResult(
 				JSON.stringify(
-					context.liveSite
-						? {
-								...result,
-								note: "Measured signed in as the site's administrator: the page skips the site's page cache and shows the toolbar, so TTFB and page weight are higher than visitors get.",
-						  }
-						: result,
+					{
+						...result,
+						...( context.liveSite && { measuredAs: signedIn ? 'administrator' : 'visitor' } ),
+						...( context.liveSite &&
+							signedIn && {
+								note: "Measured signed in as the site's administrator: the page skips the site's page cache and shows the toolbar, so TTFB and page weight are higher than visitors will get.",
+							} ),
+					},
 					null,
 					2
 				)

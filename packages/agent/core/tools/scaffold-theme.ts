@@ -30,9 +30,11 @@ async function activateTheme(
 	}
 }
 
-function deriveSlug( input: string ): string {
+export function deriveSlug( input: string ): string {
 	return input
 		.toLowerCase()
+		.normalize( 'NFKD' )
+		.replace( /\p{M}/gu, '' )
 		.replace( /[^a-z0-9]+/g, '-' )
 		.replace( /^-+|-+$/g, '' );
 }
@@ -53,10 +55,10 @@ function validateThemeName( name: string ): void {
 	}
 }
 
-function renderStyleCss( name: string, slug: string ): string {
+function renderStyleCss( name: string, slug: string, description: string ): string {
 	return `/*
 Theme Name: ${ name }
-Description: A custom block theme scaffolded by Studio Code.
+Description: ${ description }
 Requires at least: 6.7
 Tested up to: 7.2
 Requires PHP: 7.2
@@ -158,6 +160,76 @@ function childThemeJson(): ThemeJson {
 
 function renderThemeJson( data: ThemeJson ): string {
 	return JSON.stringify( data, null, '\t' ) + '\n';
+}
+
+/** A base theme.json filled from the site's DESIGN.md, with its fonts downloaded into the theme. */
+async function themeJsonOf( site: SiteAccess, themeDir: string, baseJson: ThemeJson ) {
+	const tokens =
+		( await site.files.type( 'DESIGN.md' ) ) === 'file'
+			? parseDesignMd( toText( await site.files.read( 'DESIGN.md' ) ) )
+			: undefined;
+	let design = tokens && themeJsonFromDesign( tokens, baseJson );
+	let fontsError: string | undefined;
+	if ( tokens && design?.fontsUrl ) {
+		try {
+			design = themeJsonFromDesign(
+				tokens,
+				baseJson,
+				await downloadThemeFonts( design.fontsUrl, themeDir, site.files.write )
+			);
+		} catch ( error ) {
+			fontsError = error instanceof Error ? error.message : String( error );
+		}
+	}
+	return { themeJson: design?.themeJson ?? baseJson, design, fontsError };
+}
+
+/** Writes a minimal block theme, its theme.json filled from the site's DESIGN.md. */
+export async function writeBlockTheme(
+	site: SiteAccess,
+	{
+		name,
+		slug,
+		description = 'A custom block theme scaffolded by Studio Code.',
+		layout,
+	}: {
+		name: string;
+		slug: string;
+		description?: string;
+		layout?: { contentSize: string; wideSize: string };
+	}
+) {
+	const themeDir = join( 'wp-content', 'themes', slug );
+	const base = baseThemeJson();
+	const filled = await themeJsonOf(
+		site,
+		themeDir,
+		layout ? { ...base, settings: { ...base.settings, layout } } : base
+	);
+	for ( const folder of [ 'patterns', 'assets/fonts' ] ) {
+		await site.files.mkdir( join( themeDir, folder ) );
+	}
+	const files: Array< [ string, string ] > = [
+		[ 'style.css', renderStyleCss( name, slug, description ) ],
+		[ 'theme.json', renderThemeJson( filled.themeJson ) ],
+		[ 'functions.php', renderFunctionsPhp( name, slug ) ],
+		[ 'templates/index.html', TEMPLATE_INDEX ],
+		[ 'templates/single.html', TEMPLATE_SINGLE ],
+		[ 'templates/page.html', TEMPLATE_PAGE ],
+		[ 'templates/page-no-title.html', TEMPLATE_PAGE_NO_TITLE ],
+		[ 'templates/archive.html', TEMPLATE_ARCHIVE ],
+		[ 'templates/404.html', TEMPLATE_404 ],
+		[ 'parts/header.html', PART_HEADER ],
+		[ 'parts/footer.html', PART_FOOTER ],
+	];
+	await writeFiles( site, themeDir, files );
+	return { ...filled, files };
+}
+
+async function writeFiles( site: SiteAccess, folder: string, files: Array< [ string, string ] > ) {
+	for ( const [ relPath, content ] of files ) {
+		await site.files.write( join( folder, relPath ), content );
+	}
 }
 
 function renderFunctionsPhp( name: string, slug: string ): string {
@@ -487,59 +559,23 @@ export const scaffoldThemeTool = defineTool(
 				);
 			}
 
-			const baseJson = parentSlug !== undefined ? childThemeJson() : baseThemeJson();
-			const tokens =
-				( await site.files.type( 'DESIGN.md' ) ) === 'file'
-					? parseDesignMd( toText( await site.files.read( 'DESIGN.md' ) ) )
-					: undefined;
-			let design = tokens && themeJsonFromDesign( tokens, baseJson );
-			let fontsError: string | undefined;
-			if ( tokens && design?.fontsUrl ) {
-				try {
-					design = themeJsonFromDesign(
-						tokens,
-						baseJson,
-						await downloadThemeFonts( design.fontsUrl, themeDir, site.files.write )
-					);
-				} catch ( error ) {
-					fontsError = error instanceof Error ? error.message : String( error );
-				}
-			}
-			const themeJson = design?.themeJson ?? baseJson;
-
-			let themeFiles: Array< [ string, string ] >;
+			let theme: Awaited< ReturnType< typeof writeBlockTheme > >;
 			if ( parentSlug !== undefined ) {
 				// A block child theme inherits templates, parts, patterns, theme.json
 				// settings, and styles from the parent by path resolution — the child
 				// only needs the three root files until the agent adds overrides.
-				themeFiles = [
+				const filled = await themeJsonOf( site, themeDir, childThemeJson() );
+				const files: Array< [ string, string ] > = [
 					[ 'style.css', renderChildStyleCss( trimmedName, slug, parentSlug ) ],
-					[ 'theme.json', renderThemeJson( themeJson ) ],
+					[ 'theme.json', renderThemeJson( filled.themeJson ) ],
 					[ 'functions.php', renderChildFunctionsPhp( trimmedName, slug, parentSlug ) ],
 				];
+				await writeFiles( site, themeDir, files );
+				theme = { ...filled, files };
 			} else {
-				for ( const folder of [ 'patterns', 'assets/fonts' ] ) {
-					await site.files.mkdir( join( themeDir, folder ) );
-				}
-
-				themeFiles = [
-					[ 'style.css', renderStyleCss( trimmedName, slug ) ],
-					[ 'theme.json', renderThemeJson( themeJson ) ],
-					[ 'functions.php', renderFunctionsPhp( trimmedName, slug ) ],
-					[ 'templates/index.html', TEMPLATE_INDEX ],
-					[ 'templates/single.html', TEMPLATE_SINGLE ],
-					[ 'templates/page.html', TEMPLATE_PAGE ],
-					[ 'templates/page-no-title.html', TEMPLATE_PAGE_NO_TITLE ],
-					[ 'templates/archive.html', TEMPLATE_ARCHIVE ],
-					[ 'templates/404.html', TEMPLATE_404 ],
-					[ 'parts/header.html', PART_HEADER ],
-					[ 'parts/footer.html', PART_FOOTER ],
-				];
+				theme = await writeBlockTheme( site, { name: trimmedName, slug } );
 			}
-
-			for ( const [ relPath, content ] of themeFiles ) {
-				await site.files.write( join( themeDir, relPath ), content );
-			}
+			const { design, fontsError, files: themeFiles } = theme;
 
 			const shouldActivate = args.activate ?? true;
 			const activation = shouldActivate ? await activateTheme( site, slug ) : null;

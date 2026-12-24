@@ -10,11 +10,21 @@ const RESOURCE = `${ API_URL }/v1`;
 const OAUTH = `${ RESOURCE }/auth/oauth2`;
 const SCOPES = [ 'teams:read', 'spaces:read', 'spaces:write', 'publish:write', 'offline_access' ];
 const TIMEOUT = 15_000;
+const REFRESH_MARGIN = 5 * 60_000;
 const tokens = z.object( {
 	access_token: z.string().min( 1 ),
 	refresh_token: z.string().min( 1 ),
 	expires_in: z.number().positive(),
 } );
+
+// False for the API keys of earlier sign-ins, which can't be renewed.
+export function needsRefresh( { refreshToken, accessTokenExpiresAt }: SpacefastConfig ): boolean {
+	return (
+		!! refreshToken &&
+		!! accessTokenExpiresAt &&
+		accessTokenExpiresAt <= Date.now() + REFRESH_MARGIN
+	);
+}
 
 async function requestTokens( grant: Record< string, string > ): Promise< SpacefastConfig > {
 	const response = await fetch( `${ OAUTH }/token`, {
@@ -102,12 +112,7 @@ export const spacefastAccount: AccountServices< SpacefastConfig > = {
 	},
 
 	async refresh( config ) {
-		// A publish can poll for ten minutes after the files have uploaded.
-		if (
-			! config.refreshToken ||
-			! config.accessTokenExpiresAt ||
-			config.accessTokenExpiresAt > Date.now() + 11 * 60_000
-		) {
+		if ( ! config.refreshToken || ! needsRefresh( config ) ) {
 			return;
 		}
 		return requestTokens( {

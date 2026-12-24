@@ -180,7 +180,8 @@ async function sha256( bytes: Uint8Array ): Promise< string > {
 // Publishes the files as a new live version of a Space. Only files whose content changed since the
 // previous version are uploaded. Resolves with null when nothing changed.
 export async function publishFiles(
-	apiKey: string,
+	// Asked before each request: a publish can outlast an access token.
+	getApiKey: () => Promise< string >,
 	spaceId: string,
 	files: PushFile[],
 	onProgress: ( progress: { stage: 'uploading' | 'finishing'; percent?: number } ) => void,
@@ -201,7 +202,7 @@ export async function publishFiles(
 	const {
 		data: { versionId, upload: firstUpload },
 	} = await request< VersionUpload >( `${ spaceRoute }/versions`, {
-		apiKey,
+		apiKey: await getApiKey(),
 		method: 'POST',
 		body: {
 			publishMode: 'snapshot',
@@ -251,7 +252,7 @@ export async function publishFiles(
 		// Targets come in pages and expire, so ask for the remaining ones until none are left.
 		( { upload } = (
 			await request< VersionUpload >( `${ spaceRoute }/versions/${ versionId }/uploads/refresh`, {
-				apiKey,
+				apiKey: await getApiKey(),
 				method: 'POST',
 				signal,
 			} )
@@ -260,12 +261,12 @@ export async function publishFiles(
 
 	onProgress( { stage: 'finishing' } );
 	await request( `${ spaceRoute }/versions/${ versionId }/finalize`, {
-		apiKey,
+		apiKey: await getApiKey(),
 		method: 'POST',
 		body: { channel: 'live' },
 		signal,
 	} );
-	await waitForLiveVersion( apiKey, spaceRoute, versionId, signal );
+	await waitForLiveVersion( getApiKey, spaceRoute, versionId, signal );
 	return { versionId };
 }
 
@@ -298,7 +299,7 @@ async function uploadFile(
 }
 
 async function waitForLiveVersion(
-	apiKey: string,
+	getApiKey: () => Promise< string >,
 	spaceRoute: string,
 	versionId: string,
 	signal?: AbortSignal
@@ -307,7 +308,7 @@ async function waitForLiveVersion(
 	while ( Date.now() < deadline ) {
 		const { data } = await request< {
 			data: { status: string; failureMessage: string | null };
-		} >( `${ spaceRoute }/versions/${ versionId }`, { apiKey, signal } );
+		} >( `${ spaceRoute }/versions/${ versionId }`, { apiKey: await getApiKey(), signal } );
 		if ( data.status === 'ready' ) {
 			return;
 		}

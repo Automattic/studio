@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { publishFiles } from '../api';
+import { spacefastSites } from '../sites';
 import type { PushFile } from '../../types';
 
 type Call = { method: string; path: string; body?: unknown; headers: Record< string, string > };
@@ -74,6 +75,7 @@ beforeEach( () => {
 } );
 
 afterEach( () => {
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 } );
 
@@ -83,7 +85,12 @@ describe( 'publishFiles', () => {
 		const progress: unknown[] = [];
 
 		expect(
-			await publishFiles( 'sfa_key', 'spc_1', files, ( update ) => progress.push( update ) )
+			await publishFiles(
+				async () => 'sfa_key',
+				'spc_1',
+				files,
+				( update ) => progress.push( update )
+			)
 		).toEqual( { versionId: 'ver_1' } );
 
 		expect( calls[ 0 ].body ).toMatchObject( {
@@ -109,10 +116,43 @@ describe( 'publishFiles', () => {
 		] );
 	} );
 
+	it( 'finishes a publish that outlasts its access token with a renewed one', async () => {
+		vi.useFakeTimers( { toFake: [ 'Date' ] } );
+		mockSpacefast();
+		const minutes = ( count: number ) => Date.now() + count * 60_000;
+		const token = ( apiKey: string ) => ( {
+			apiKey,
+			refreshToken: 'refresh',
+			accessTokenExpiresAt: minutes( 15 ),
+		} );
+		const renewConfig = vi.fn( async () => token( 'renewed' ) );
+
+		await spacefastSites.push(
+			token( 'first' ),
+			{ id: 'spc_1', name: 'Example' },
+			{ kind: 'files', files },
+			{ renewConfig },
+			( { progress } ) => progress === 50 && vi.setSystemTime( minutes( 16 ) )
+		);
+
+		const sent = calls
+			.filter( ( call ) => call.path.startsWith( SPACE ) )
+			.map( ( call ) => call.headers.Authorization );
+		expect( sent ).toEqual( [ 'Bearer first', ...Array( 4 ).fill( 'Bearer renewed' ) ] );
+		expect( renewConfig ).toHaveBeenCalledOnce();
+	} );
+
 	it( 'skips uploading and finalizing when nothing changed', async () => {
 		mockSpacefast( { versionId: null } );
 
-		expect( await publishFiles( 'sfa_key', 'spc_1', files, () => {} ) ).toEqual( {
+		expect(
+			await publishFiles(
+				async () => 'sfa_key',
+				'spc_1',
+				files,
+				() => {}
+			)
+		).toEqual( {
 			versionId: null,
 		} );
 		expect( calls.map( ( call ) => call.path ) ).toEqual( [ `${ SPACE }/versions` ] );
@@ -131,7 +171,12 @@ describe( 'publishFiles', () => {
 		} );
 		vi.mocked( fetch ).mockImplementation( reachable );
 
-		await publishFiles( 'sfa_key', 'spc_1', files, () => {} );
+		await publishFiles(
+			async () => 'sfa_key',
+			'spc_1',
+			files,
+			() => {}
+		);
 
 		const [ failed, retried ] = calls;
 		expect( retried.path ).toBe( `${ SPACE }/versions` );
@@ -141,7 +186,12 @@ describe( 'publishFiles', () => {
 	it( 'refuses to upload a file the export does not have', async () => {
 		mockSpacefast();
 		await expect(
-			publishFiles( 'sfa_key', 'spc_1', [ file( 'index.html', 'home' ) ], () => {} )
+			publishFiles(
+				async () => 'sfa_key',
+				'spc_1',
+				[ file( 'index.html', 'home' ) ],
+				() => {}
+			)
 		).rejects.toThrow( "Spacefast requested a file that isn't in the export: about/index.html" );
 	} );
 
@@ -157,9 +207,14 @@ describe( 'publishFiles', () => {
 		);
 		vi.stubGlobal( 'fetch', fetch );
 
-		await expect( publishFiles( 'sfa_key', 'spc_1', files, () => undefined ) ).rejects.toThrow(
-			'Spacefast kept refusing the uploads.'
-		);
+		await expect(
+			publishFiles(
+				async () => 'sfa_key',
+				'spc_1',
+				files,
+				() => undefined
+			)
+		).rejects.toThrow( 'Spacefast kept refusing the uploads.' );
 		expect( fetch.mock.calls.length ).toBeLessThan( 10 );
 	} );
 } );

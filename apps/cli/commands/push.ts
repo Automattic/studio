@@ -348,10 +348,6 @@ async function runPush(
 				logger
 			);
 		}
-		// The static export may have outlasted the access token we used to select the site.
-		const uploadConfig = services.account?.refresh
-			? await readFreshProviderConfig( services )
-			: config;
 		const uploadLabel =
 			content.kind === 'archive' ? __( 'Uploading archive…' ) : __( 'Uploading files…' );
 
@@ -390,10 +386,15 @@ async function runPush(
 		try {
 			const result = await forgetRejectedConfig( provider, () =>
 				service.push(
-					uploadConfig,
+					config,
 					remoteSite,
 					content,
-					{ optionsToSync, specificSelectionPaths, launchAfterPush },
+					{
+						optionsToSync,
+						specificSelectionPaths,
+						launchAfterPush,
+						renewConfig: () => readFreshProviderConfig( services ),
+					},
 					( { phase, progress } ) => {
 						const reported = `${ phase }:${ progress === undefined ? '' : Math.round( progress ) }`;
 						// The upload reports every chunk; the remote steps report every poll, which a

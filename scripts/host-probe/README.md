@@ -1,16 +1,21 @@
 # Host test
 
-Measures what a WordPress host allows a plugin to do over HTTP, to decide how WordPress Studio can pull and push sites it can't reach over SSH (STU-3109). It is a test plugin and a script that calls it, and ships in no app.
+Measures what a WordPress host allows a plugin to do over HTTP, to decide how WordPress Studio can pull and push sites it can't reach over SSH (STU-3109). It is a plugin for test sites, and ships in no app.
 
 **Use it on empty test sites only**, never on a site someone relies on. The plugin is separate from the WordPress Studio plugin in `apps/wordpress-plugin`.
 
 ## Test a host
 
-`node scripts/host-probe/build.ts` builds `build/wordpress-studio-host-test.zip`, the one file a tester needs: the plugin's own zip, the script as plain JavaScript, and [instructions](instructions.txt). Follow those to test a host yourself too, or run `index.ts` in place of `host-test.mjs`. Add `--long` to also try a request of 130 seconds.
+1. `node scripts/host-probe/build.ts` builds `build/wordpress-studio-host-test.zip`, the one file a tester needs.
+2. On the test site, upload it under **Plugins → Add New Plugin → Upload Plugin** and activate it. That opens the test, which is also under **Tools**.
+3. Follow the page: name the host and plan, start the test, download the results, and remove the plugin.
 
-A host that refuses the plugin or blocks the first request is a result too: write it down, as no file is saved for it.
+A host that refuses the plugin is a result too: write it down.
 
-Put the files testers send back in `scripts/host-probe/results/`, which Git ignores, and `node scripts/host-probe/index.ts summary` prints them as one table.
+The test runs in the tester's browser, without cookies. Two things to know when reading the results:
+
+- A firewall can let a browser through and stop an app. Send a request to the site's address from a script to see whether it does.
+- Safari can give up on a request after 60 seconds by itself. The file names the browser.
 
 ## What it checks
 
@@ -33,4 +38,4 @@ It doesn't cover Reprint, which pull builds on. Test that on the same site with 
 
 ## What the plugin can do
 
-It answers only requests signed with the key an administrator approved, for 24 hours, and each request once. An approved key can read the server's PHP, WordPress and database settings, and create, rename and delete the test's own tables (`studio_probe_*`) and folders (`studio-probe-<random>`). There is no way to run code or SQL through it, or to read the site's content. Deactivating the plugin removes everything it made.
+It answers only requests from its own page, which an administrator opened within the last hour. Those can create, rename and delete the test's own tables (`studio_probe_*`) and folders (`studio-probe-<random>`). There is no way to run code or SQL through it, or to read the site's content. Deactivating the plugin removes everything it made.

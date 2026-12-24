@@ -2,58 +2,39 @@
 /**
  * Plugin Name: WordPress Studio host test
  * Description: Measures what this host allows. For test sites only: delete it when the test is done.
- * Version: 0.1.0
+ * Version: 0.2.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: Automattic
  * License: GPLv2 or later
  * Update URI: false
  *
- * Answers signed requests from the runner (index.ts) whose public key an administrator approved. It
- * only creates, renames and deletes tables and folders of its own, named studio_probe_* and
- * studio-probe-<random>.
+ * Answers requests from its own page in wp-admin (host-test.js). It only creates, renames and deletes
+ * tables and folders of its own, named studio_probe_* and studio-probe-<random>.
  */
 
 defined( 'ABSPATH' ) || exit;
 
-const STUDIO_PROBE_OPTION = 'studio_host_probe';
-const STUDIO_PROBE_NONCE  = 'studio_host_probe_nonce_';
-const STUDIO_PROBE_WINDOW = 5 * MINUTE_IN_SECONDS;
-
-function studio_probe_key() {
-	$saved = get_option( STUDIO_PROBE_OPTION );
-	return is_array( $saved ) && $saved['expires'] > time() && user_can( $saved['user'], 'manage_options' )
-		? base64_decode( $saved['key'] )
-		: null;
+// Lets the administrator's page make requests without cookies, for an hour.
+function studio_probe_token( $user, $expires ) {
+	return "$user.$expires." . hash_hmac( 'sha256', "studio-host-probe|$user|$expires", wp_salt( 'nonce' ) );
 }
 
-// Why the request isn't one the approved runner signed, or null when it is.
-function studio_probe_refusal( $action, $body ) {
+// Why the request isn't one from the test page, or null when it is.
+function studio_probe_refusal( $body ) {
 	if ( (int) ( $_SERVER['CONTENT_LENGTH'] ?? 0 ) > strlen( $body ) ) {
 		return 'body_cut';
 	}
-	$parts = explode( '.', (string) ( $_SERVER['HTTP_X_STUDIO_PROBE'] ?? '' ) );
-	if ( 3 !== count( $parts ) ) {
-		return 'no_signature_header';
+	$token = (string) ( $_SERVER['HTTP_X_STUDIO_PROBE'] ?? '' );
+	if ( '' === $token ) {
+		return 'no_token_header';
 	}
-	$key = studio_probe_key();
-	if ( ! $key ) {
-		return 'not_approved';
-	}
-	list( $time, $nonce, $signature ) = $parts;
-	$signature = base64_decode( $signature );
-	$message   = implode( "\n", array( 'studio-host-probe', $action, $time, $nonce, hash( 'sha256', $body ) ) );
-	if ( ! function_exists( 'sodium_crypto_sign_verify_detached' ) ) {
-		require_once ABSPATH . WPINC . '/sodium_compat/autoload.php';
-	}
-	if ( 64 !== strlen( $signature ) || ! sodium_crypto_sign_verify_detached( $signature, $message, $key ) ) {
-		return 'bad_signature';
-	}
-	if ( abs( time() - (int) $time ) > STUDIO_PROBE_WINDOW ) {
-		return 'clock';
-	}
-	// Adding an option that exists fails, so a request can't be sent twice.
-	return add_option( STUDIO_PROBE_NONCE . hash( 'sha256', $nonce ), time(), '', false ) ? null : 'replayed';
+	$parts   = explode( '.', $token );
+	$user    = (int) $parts[0];
+	$expires = (int) ( $parts[1] ?? 0 );
+	return hash_equals( studio_probe_token( $user, $expires ), $token ) && $expires > time() && user_can( $user, 'manage_options' )
+		? null
+		: 'bad_token';
 }
 
 function studio_probe_bytes( $setting ) {
@@ -85,6 +66,7 @@ function studio_probe_env() {
 		'openBasedir'       => (bool) ini_get( 'open_basedir' ),
 		'fileMods'          => wp_is_file_mod_allowed( 'studio_host_probe' ),
 		'filesystem'        => get_filesystem_method(),
+		'appPasswords'      => wp_is_application_passwords_available_for_user( wp_get_current_user() ),
 		// A private folder beside the site, on the same disk so that a rename into the site works.
 		'privateFolder'     => @is_writable( $above ) && @stat( $above )['dev'] === @stat( WP_CONTENT_DIR )['dev'],
 		'freeDisk'          => function_exists( 'disk_free_space' ) ? @disk_free_space( WP_CONTENT_DIR ) : null,
@@ -267,13 +249,6 @@ function studio_probe_cleanup() {
 			$left += @rmdir( $folder ) ? 0 : 1;
 		}
 	}
-	$wpdb->query(
-		$wpdb->prepare(
-			"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND CAST( option_value AS UNSIGNED ) < %d",
-			$wpdb->esc_like( STUDIO_PROBE_NONCE ) . '%',
-			time() - 2 * STUDIO_PROBE_WINDOW
-		)
-	);
 	return array( 'left' => $left );
 }
 
@@ -283,8 +258,6 @@ function studio_probe_run( $action, $body ) {
 	}
 	$input = json_decode( $body, true );
 	switch ( $action ) {
-		case 'env':
-			return studio_probe_env();
 		case 'wait':
 			return studio_probe_wait( (float) $input['seconds'] );
 		case 'import':
@@ -320,7 +293,7 @@ function studio_probe_handle( $action ) {
 	ini_set( 'display_errors', '0' );
 	ob_start();
 	$body    = (string) file_get_contents( 'php://input' );
-	$refusal = studio_probe_refusal( $action, $body );
+	$refusal = studio_probe_refusal( $body );
 	if ( $refusal ) {
 		studio_probe_send( array( 'refused' => $refusal ), 403 );
 	}
@@ -365,7 +338,7 @@ add_action(
 			array(
 				'methods'             => 'POST',
 				'permission_callback' => function ( $request ) {
-					return ! studio_probe_refusal( 'echo', $request->get_body() );
+					return ! studio_probe_refusal( $request->get_body() );
 				},
 				'callback'            => function ( $request ) {
 					return array( 'studioHostProbe' => studio_probe_echo( $request->get_body() ) );
@@ -376,44 +349,59 @@ add_action(
 );
 
 function studio_probe_page() {
-	$message = '';
-	if ( isset( $_POST['studio_probe'] ) && check_admin_referer( 'studio_probe' ) ) {
-		$key = trim( (string) wp_unslash( $_POST['studio_probe_key'] ?? '' ) );
-		if ( 'stop' === $_POST['studio_probe'] ) {
-			studio_probe_cleanup();
-			delete_option( STUDIO_PROBE_OPTION );
-			$message = 'The test can no longer reach this site.';
-		} elseif ( 32 === strlen( (string) base64_decode( $key, true ) ) ) {
-			update_option(
-				STUDIO_PROBE_OPTION,
-				array(
-					'key'     => $key,
-					'user'    => get_current_user_id(),
-					'expires' => time() + DAY_IN_SECONDS,
-				),
-				false
-			);
-			$message = 'Approved for 24 hours. Run the test again from your computer.';
-		} else {
-			$message = 'That is not a key the test printed.';
-		}
-	}
 	?>
-	<div class="wrap">
-		<h1>WordPress Studio host test</h1>
-		<?php if ( $message ) : ?>
-			<div class="notice notice-info"><p><?php echo esc_html( $message ); ?></p></div>
-		<?php endif; ?>
-		<p>Use this on a test site only. While approved, the test can read this server's PHP, WordPress and database settings, and create and delete tables and folders of its own. It doesn't read or change your content.</p>
-		<form method="post">
-			<?php wp_nonce_field( 'studio_probe' ); ?>
-			<p><label>Key printed by the test<br><input class="regular-text" name="studio_probe_key" autocomplete="off" required></label></p>
-			<button class="button button-primary" name="studio_probe" value="approve">Approve for 24 hours</button>
-			<?php if ( studio_probe_key() ) : ?>
-				<p>A key is approved. Approving another replaces it.</p>
-				<button class="button" name="studio_probe" value="stop" formnovalidate>Stop and clean up</button>
-			<?php endif; ?>
-		</form>
+	<div class="studio-host-test">
+		<ol class="studio-host-test__stages">
+			<li id="studio-host-test-stage-host" aria-current>1. Your host</li>
+			<li id="studio-host-test-stage-test">2. Test</li>
+			<li id="studio-host-test-stage-send">3. Send results</li>
+		</ol>
+		<div class="studio-host-test__card">
+			<section id="studio-host-test-host">
+				<h1 tabindex="-1">Test your web host</h1>
+				<p class="studio-host-test__lead">Help us find out if WordPress Studio could copy and publish sites here. It takes about two minutes.</p>
+				<form id="studio-host-test-form">
+					<div class="studio-host-test__field">
+						<label for="studio-host-test-name">Which web host and plan does this site use?</label>
+						<input id="studio-host-test-name" placeholder="For example: Acme Hosting, Basic plan" required>
+					</div>
+					<button class="button button-primary button-hero">Start the test</button>
+				</form>
+				<p class="studio-host-test__note">Please use an empty test site. The test adds its own files and tables, then removes them. It leaves your pages, posts and settings alone.</p>
+			</section>
+			<section id="studio-host-test-test" hidden>
+				<h1 tabindex="-1">Testing your host</h1>
+				<p class="studio-host-test__lead">Keep this page open. There is nothing else to do for now.</p>
+				<ol class="studio-host-test__steps" id="studio-host-test-steps"></ol>
+			</section>
+			<section id="studio-host-test-send" hidden>
+				<h1 tabindex="-1">All done, thank you!</h1>
+				<p class="studio-host-test__lead" id="studio-host-test-outcome"></p>
+				<ol class="studio-host-test__actions">
+					<li>
+						<h2>Send us the results</h2>
+						<p>Download the file, then send it to the person who invited you.</p>
+						<a class="button button-primary button-hero" id="studio-host-test-download">Download results</a>
+					</li>
+					<li>
+						<h2>Remove the plugin</h2>
+						<p>Once you have the file, this site doesn't need the plugin anymore.</p>
+						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+							<input type="hidden" name="action" value="studio_probe_remove">
+							<?php wp_nonce_field( 'studio_probe_remove' ); ?>
+							<button class="button button-hero" id="studio-host-test-remove" disabled>Remove plugin</button>
+						</form>
+					</li>
+				</ol>
+				<h2>What we found</h2>
+				<div id="studio-host-test-summary"></div>
+				<details>
+					<summary>What's in the file</summary>
+					<p>The host you typed, this site's address, its server's versions, settings and limits, your browser's version, and these checks:</p>
+					<table><tbody id="studio-host-test-details"></tbody></table>
+				</details>
+			</section>
+		</div>
 	</div>
 	<?php
 }
@@ -421,16 +409,51 @@ function studio_probe_page() {
 add_action(
 	'admin_menu',
 	function () {
-		add_management_page( 'WordPress Studio host test', 'WordPress Studio host test', 'manage_options', 'studio-host-probe', 'studio_probe_page' );
+		$page = add_management_page( 'WordPress Studio host test', 'WordPress Studio host test', 'manage_options', 'studio-host-probe', 'studio_probe_page' );
+		add_action(
+			"load-$page",
+			function () {
+				remove_all_actions( 'admin_notices' );
+				remove_all_actions( 'all_admin_notices' );
+				wp_enqueue_style( 'studio-host-test', plugins_url( 'host-test.css', __FILE__ ), array(), '0.2.0' );
+				wp_enqueue_script( 'studio-host-test', plugins_url( 'host-test.js', __FILE__ ), array(), '0.2.0', true );
+				$config = array(
+					'env'    => studio_probe_env(),
+					'home'   => home_url( '/' ),
+					'plugin' => 'studio-host-probe',
+					'token'  => studio_probe_token( get_current_user_id(), time() + HOUR_IN_SECONDS ),
+				);
+				wp_add_inline_script( 'studio-host-test', 'const studioHostTest = ' . wp_json_encode( $config, JSON_HEX_TAG ) . ';', 'before' );
+			}
+		);
 	}
 );
 
-register_deactivation_hook(
-	__FILE__,
+add_action(
+	'admin_post_studio_probe_remove',
 	function () {
-		global $wpdb;
-		studio_probe_cleanup();
-		delete_option( STUDIO_PROBE_OPTION );
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( STUDIO_PROBE_NONCE ) . '%' ) );
+		check_admin_referer( 'studio_probe_remove' );
+		if ( ! current_user_can( 'delete_plugins' ) || ! current_user_can( 'activate_plugins' ) ) {
+			wp_die( 'You need to be an administrator to remove plugins.' );
+		}
+		$plugin = plugin_basename( __FILE__ );
+		deactivate_plugins( $plugin );
+		// Without direct access to the files, WordPress would ask for a server password here.
+		$deleted = 'direct' === get_filesystem_method() && wp_is_file_mod_allowed( 'studio_host_probe' ) && true === delete_plugins( array( $plugin ) );
+		wp_safe_redirect( admin_url( $deleted ? 'plugins.php?deleted=1' : 'plugins.php?deactivate=true' ) );
+		exit;
 	}
 );
+
+// Opens the test once the plugin is activated, so that nobody has to look for it.
+add_action(
+	'activated_plugin',
+	function ( $plugin ) {
+		if ( plugin_basename( __FILE__ ) === $plugin && 'activate' === ( $_GET['action'] ?? '' ) && ! wp_doing_ajax() ) {
+			wp_safe_redirect( admin_url( 'tools.php?page=studio-host-probe' ) );
+			exit;
+		}
+	}
+);
+
+register_deactivation_hook( __FILE__, 'studio_probe_cleanup' );

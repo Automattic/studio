@@ -243,6 +243,8 @@ it( 'checks only the selected destination in the background and refreshes the ot
 		expect( connector.getSitePublishStatus ).not.toHaveBeenCalled();
 	} finally {
 		unmount();
+		// jsdom runs no more animation frames if the timer for its next one goes away with the fake timers.
+		vi.runOnlyPendingTimers();
 		vi.useRealTimers();
 	}
 } );

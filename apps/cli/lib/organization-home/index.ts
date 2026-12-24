@@ -273,12 +273,15 @@ export async function takeHomeTurn( input: {
 	ended?: EndedHomeTurn;
 	message?: string;
 	mentions?: string[];
+	// The bots of the site the chat is on, which only this chat has.
+	siteBots?: { id: string; name: string; policy: Record< string, unknown > }[];
 } ): Promise< { chat: string; turn: HomeTurn | null } > {
 	return z.object( { chat: z.string(), turn: homeTurnSchema.nullable() } ).parse(
 		await askHome( {
 			...input,
 			do: 'turn',
 			mentions: input.mentions ?? [],
+			siteBots: input.siteBots?.map( ( { id, name, policy } ) => ( { id, name, policy } ) ) ?? [],
 			ended: input.ended && { ...input.ended, mentions: input.ended.mentions ?? [] },
 		} )
 	);

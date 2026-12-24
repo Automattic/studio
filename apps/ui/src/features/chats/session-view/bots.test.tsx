@@ -25,7 +25,7 @@ it( 'mentions the organization’s bots and credits each reply in a group chat',
 		{
 			user: TEST_USER,
 			preferences: { multiplayer: true },
-			sites: [ makeSite( { id: 'local', name: 'Shop' } ) ],
+			sites: [ makeSite( { id: 'local', name: 'Shop', running: true } ) ],
 			sessions: [
 				{
 					summary: makeSession( { id: 'chat', ownerSiteId: 'local' } ),
@@ -46,6 +46,7 @@ it( 'mentions the organization’s bots and credits each reply in a group chat',
 				{ ...ledger, icon: ICON },
 				{ id: 'studio', name: 'WordPress Studio' },
 			],
+			getSiteAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
 		}
 	);
 	renderApp( { connector, path: '/sessions/chat' } );
@@ -60,7 +61,11 @@ it( 'mentions the organization’s bots and credits each reply in a group chat',
 	const input = await screen.findByRole( 'combobox' );
 	await waitFor( () => expect( connector.getOrganizationBots ).toHaveBeenCalled() );
 	setComposerText( input, '@led' );
-	fireEvent.click( await screen.findByRole( 'option', { name: /Ledger/ } ) );
+	// The site's own bot of that name is there too, told apart by the site.
+	fireEvent.click( await screen.findByRole( 'option', { name: /Ledger.*Shop/ } ) );
+	expect( composerText( input ) ).toBe( '@[Ledger](bot:local-ledger) ' );
+	setComposerText( input, '@led' );
+	fireEvent.click( await screen.findByRole( 'option', { name: /Ledger.*ledger/ } ) );
 	expect( composerText( input ) ).toBe( '@[Ledger](bot:ledger) ' );
 	setComposerText( input, '@wordp' );
 	expect( await screen.findByRole( 'option', { name: /WordPress Studio/ } ) ).toBeVisible();

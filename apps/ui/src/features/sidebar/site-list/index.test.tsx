@@ -137,7 +137,8 @@ describe( 'sidebar site list', () => {
 		} );
 		const clients = within( await screen.findByRole( 'group', { name: 'Clients' } ) );
 		await user.click( clients.getByRole( 'button', { name: 'Options for Clients' } ) );
-		expect( screen.getAllByRole( 'menuitem' ).map( ( item ) => item.textContent ) ).toEqual( [
+		const options = await screen.findAllByRole( 'menuitem' );
+		expect( options.map( ( item ) => item.textContent ) ).toEqual( [
 			'Sort sites by',
 			'Sort chats by',
 			'Filter by',

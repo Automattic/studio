@@ -33,17 +33,9 @@
 
 	.group[data-variant='composer'] {
 		--input-group-border-width: var( --hairline-width );
-		--composer-toolbar-inset: var( --space-composer-toolbar-inset );
 		--attachment-remove-inset: var( --space-control-inset );
 		--attachment-remove-hover-scale: 1;
 		--radius-composer-attachment: var( --radius-attachment-thumbnail );
-		--radius-composer-action: max(
-			0px,
-			calc(
-				var( --radius-composer ) - var( --composer-toolbar-inset ) -
-					var( --input-group-border-width )
-			)
-		);
 		--surface: var( --popover );
 		box-shadow: var( --shadow-composer );
 		border-color: var( --popover-border );

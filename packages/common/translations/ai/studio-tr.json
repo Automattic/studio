@@ -155,9 +155,6 @@
 	"A supported WordPress.com plan is required.": [
 		"Desteklenen bir WordPress.com paketi gerekir."
 	],
-	"AI credits": [
-		"Yapay zeka kredileri"
-	],
 	"AI credits added": [
 		"Yapay zeka kredileri eklendi"
 	],
@@ -187,9 +184,6 @@
 	],
 	"Activate all plugins": [
 		"Tüm eklentileri etkinleştir"
-	],
-	"Activate hosting features": [
-		"Barındırma özelliklerini etkinleştir"
 	],
 	"Activate hosting features for %s?": [
 		"%s için barındırma özellikleri etkinleştirilsin mi?"
@@ -295,13 +289,6 @@
 	],
 	"Approve the connection in your browser.": [
 		"Bağlantıyı tarayıcınızda onaylayın."
-	],
-	"Archive %d chat?": [
-		"%d sohbet arşivlensin mi?",
-		"%d sohbet arşivlensin mi?"
-	],
-	"Archive chat?": [
-		"Sohbet arşivlensin mi?"
 	],
 	"Ask for available names, then purchase on WordPress.com.": [
 		"Kullanılabilir adları sorun, ardından WordPress.com'dan satın alın."
@@ -449,9 +436,6 @@
 	],
 	"Capturing and importing the website… This can take a few minutes.": [
 		"Web sitesi yakalanıyor ve içe aktarılıyor… Bu işlem birkaç dakika sürebilir."
-	],
-	"Change domain": [
-		"Alan adını değiştir"
 	],
 	"Change port…": [
 		"Bağlantı noktasını değiştir…"
@@ -639,9 +623,6 @@
 	],
 	"Continue to Grok Build": [
 		"Grok Build'e devam et"
-	],
-	"Continue tour": [
-		"Tura devam et"
 	],
 	"Continue with GitHub": [
 		"GitHub ile devam et"
@@ -874,9 +855,6 @@
 	"Couldn’t watch for your new site": [
 		"Yeni siteniz izlenemedi"
 	],
-	"Create a site": [
-		"Site oluştur"
-	],
 	"Create local site": [
 		"Yerel site oluştur"
 	],
@@ -894,9 +872,6 @@
 	],
 	"Creating preview link…": [
 		"Önizleme bağlantısı oluşturuluyor…"
-	],
-	"Creating site": [
-		"Site oluşturuluyor"
 	],
 	"Credit balance unavailable.": [
 		"Kredi bakiyesi kullanılamıyor."
@@ -966,9 +941,6 @@
 	],
 	"Delete a preview site": [
 		"Önizleme sitesini sil"
-	],
-	"Delete a site": [
-		"Site sil"
 	],
 	"Delete a site and its chats": [
 		"Bir siteyi ve sohbetlerini sil"
@@ -1300,9 +1272,6 @@
 	"File…": [
 		"Dosya…"
 	],
-	"Filter by": [
-		"Filtrele"
-	],
 	"Filter sites": [
 		"Siteleri filtrele"
 	],
@@ -1369,9 +1338,6 @@
 	"Get ready to chat": [
 		"Sohbete hazırlanın"
 	],
-	"Get site details": [
-		"Site ayrıntılarını al"
-	],
 	"Get site info": [
 		"Site bilgilerini al"
 	],
@@ -1383,9 +1349,6 @@
 	],
 	"Give the ID of a checkpoint, or --all": [
 		"Bir kontrol noktasının kimliğini veya --all seçeneğini belirtin"
-	],
-	"Go to": [
-		"Git"
 	],
 	"Google Gemini API key": [
 		"Google Gemini API anahtarı"
@@ -1615,9 +1578,6 @@
 	"Log in to see your WordPress.com and Pressable sites.": [
 		"WordPress.com ve Pressable sitelerinizi görmek için oturum açın."
 	],
-	"Log out of WordPress.com?": [
-		"WordPress.com oturumu kapatılsın mı?"
-	],
 	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
 		"Site aracısıyla sohbet için kullanıcı adı veya e-posta. Sitenin tek yöneticisini kullanmak için boş bırakın."
 	],
@@ -1720,14 +1680,8 @@
 	"Move a domain you own from its current registrar": [
 		"Sahip olduğunuz bir alan adını mevcut kayıt şirketinden taşı"
 	],
-	"Move to": [
-		"Şuraya taşı"
-	],
 	"Multiple sites can now stay expanded.": [
 		"Artık birden çok site genişletilmiş kalabilir."
-	],
-	"Name (optional)": [
-		"Ad (isteğe bağlı)"
 	],
 	"Name of the checkpoint": [
 		"Kontrol noktasının adı"
@@ -1786,9 +1740,6 @@
 	"No domains found.": [
 		"Alan adı bulunamadı."
 	],
-	"No matching sites": [
-		"Eşleşen site yok"
-	],
 	"No matching sites.": [
 		"Eşleşen site yok."
 	],
@@ -1809,9 +1760,6 @@
 	],
 	"Not answered": [
 		"Yanıtlanmadı"
-	],
-	"Not available": [
-		"Kullanılamıyor"
 	],
 	"Note": [
 		"Not"
@@ -1921,14 +1869,8 @@
 	"Opens at %s.": [
 		"%s adresinde açılır."
 	],
-	"Options": [
-		"Seçenekler"
-	],
 	"Options for Pinned": [
 		"Sabitlenmiş için seçenekler"
-	],
-	"Origin": [
-		"Kaynak"
 	],
 	"Original chat": [
 		"Orijinal sohbet"
@@ -2013,9 +1955,6 @@
 	],
 	"Preview limit reached": [
 		"Önizleme sınırına ulaşıldı"
-	],
-	"Preview link": [
-		"Önizleme bağlantısı"
 	],
 	"Preview of %s": [
 		"%s önizlemesi"
@@ -2107,9 +2046,6 @@
 	"Queue paused · /queue to manage": [
 		"Kuyruk duraklatıldı · yönetmek için /queue"
 	],
-	"Queued": [
-		"Kuyrukta"
-	],
 	"Queued message %d": [
 		"Kuyruğa alınmış mesaj %d"
 	],
@@ -2142,9 +2078,6 @@
 	],
 	"Refresh preview": [
 		"Önizlemeyi yenile"
-	],
-	"Register": [
-		"Kaydet"
 	],
 	"Register it": [
 		"Kaydet"
@@ -2208,9 +2141,6 @@
 	],
 	"Resize viewport: %s": [
 		"Görüntü alanını yeniden boyutlandır: %s"
-	],
-	"Restart": [
-		"Yeniden başlat"
 	],
 	"Restart to update": [
 		"Güncellemek için yeniden başlatın"
@@ -2380,9 +2310,6 @@
 	"Send annotations one at a time": [
 		"Ek açıklamaları tek tek gönder"
 	],
-	"Send feedback…": [
-		"Geri bildirim gönder…"
-	],
 	"Send now": [
 		"Şimdi gönder"
 	],
@@ -2412,9 +2339,6 @@
 	],
 	"Share ideas or report bugs.": [
 		"Fikirlerinizi paylaşın veya hataları bildirin."
-	],
-	"Share on X": [
-		"X'te paylaş"
 	],
 	"Share usage statistics": [
 		"Kullanım istatistiklerini paylaş"
@@ -2472,9 +2396,6 @@
 	],
 	"Site %1$s requires hosting features to be enabled. Please visit https://my.wordpress.com/sites/%2$s?activate-hosting=true to activate them, then try again.": [
 		"%1$s sitesi barındırma özelliklerinin etkinleştirilmesini gerektirir. Lütfen bunları etkinleştirmek için https://my.wordpress.com/sites/%2$s?activate-hosting=true adresini ziyaret edin, ardından tekrar deneyin."
-	],
-	"Site address": [
-		"Site adresi"
 	],
 	"Site agent": [
 		"Site aracısı"
@@ -2536,9 +2457,6 @@
 	"Split view": [
 		"Bölünmüş görünüm"
 	],
-	"Start a site": [
-		"Site başlat"
-	],
 	"Start building": [
 		"Oluşturmaya başlayın"
 	],
@@ -2574,9 +2492,6 @@
 	],
 	"Stop annotating": [
 		"Ek açıklamayı durdur"
-	],
-	"Storage": [
-		"Depolama"
 	],
 	"Strong": [
 		"Güçlü"
@@ -2918,9 +2833,6 @@
 	"Value": [
 		"Değer"
 	],
-	"Verify your email": [
-		"E-postanızı doğrulayın"
-	],
 	"Verify your email to use WordPress.com AI.": [
 		"WordPress.com yapay zekasını kullanmak için e-postanızı doğrulayın."
 	],
@@ -3003,9 +2915,6 @@
 	"WordPress folder": [
 		"WordPress klasörü"
 	],
-	"WordPress multisite": [
-		"WordPress çoklu site"
-	],
 	"WordPress user": [
 		"WordPress kullanıcısı"
 	],
@@ -3041,9 +2950,6 @@
 	],
 	"Work on development site": [
 		"Geliştirme sitesinde çalışın"
-	],
-	"Work on live site": [
-		"Canlı sitede çalışın"
 	],
 	"Work on staging site": [
 		"Hazırlık sitesinde çalışın"

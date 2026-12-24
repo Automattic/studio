@@ -1,9 +1,5 @@
 /* The rows themselves come from the sidebar kit in @studio/ds. */
 .root {
-	--site-list-chat-status-size: 14px;
-	--site-list-chat-status-start-offset: 0px;
-	--site-list-chat-status-gap: var( --space-1_5 );
-
 	padding: 0 var( --space-3 ) var( --space-5 );
 	display: flex;
 	flex-direction: column;
@@ -43,7 +39,7 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 
 /* A dragged site folds its chats at once, so the rows below settle before
    they are measured for the drop. */
-.dragWrapper[data-drag-source] .chatsPanel {
+.dragWrapper[data-drag-source] .chats {
 	display: none;
 }
 
@@ -53,13 +49,11 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	border-radius: var( --radius-control );
 }
 
-.groupPanel,
-.chatsPanel {
+.groupPanel {
 	overflow: clip;
 }
 
-.groupPanel:has( [data-drag-source] ),
-.chatsPanel:has( [data-drag-source] ) {
+.groupPanel:has( [data-drag-source] ) {
 	overflow: visible;
 }
 
@@ -74,6 +68,27 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	min-width: 0;
 	display: flex;
 	align-items: center;
+}
+
+/* Keep the expiry in place even while the two actions are hidden.
+   The first icon's inset supplies the gap after the date. */
+.siteRow[data-has-expiry]:where( :has( + .siteActions > button ~ button ) ) {
+	padding-inline-end: calc(
+		var( --sidebar-row-action-inset ) + 2 * var( --sidebar-row-action-size ) +
+			var( --sidebar-row-action-gap )
+	);
+}
+
+.siteRow[data-has-expiry] .siteText {
+	flex: 0 1 auto;
+}
+
+.siteRow[data-has-expiry] .environment {
+	max-width: 70%;
+	font-size: var( --text-xxs );
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 }
 
 .statusButton[aria-busy='true'] {
@@ -96,6 +111,7 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 }
 
 .needsInputBadge {
+	width: var( --sidebar-row-action-size );
 	background-color: transparent;
 	color: var( --accent );
 }
@@ -248,8 +264,7 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 }
 
 @media ( prefers-reduced-motion: reduce ) {
-	.groupPanel,
-	.chatsPanel {
+	.groupPanel {
 		transition-duration: 0s;
 	}
 }
@@ -276,20 +291,38 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	--button-hover-background: transparent;
 }
 
+.siteThumbnail:has( .previewDetails ) {
+	width: max-content;
+	max-width: min( 360px, var( --available-width ) );
+}
+
 .previewDetails {
-	padding: var( --space-2 );
+	padding: var( --space-1_5 );
+	font-size: var( --text-xs );
+	line-height: var( --text-xs--line-height );
 	font-weight: var( --font-weight-medium );
+}
+
+.previewDetails > :first-child {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.previewMeta {
+	font-size: var( --text-xxs );
+	line-height: var( --text-xxs--line-height );
 	overflow-wrap: anywhere;
 }
 
 .previewMeta,
 .environment {
-	font-size: var( --text-xs );
 	color: var( --muted-foreground );
 	font-weight: var( --font-weight-normal );
 }
 
 .environment {
+	font-size: var( --text-xs );
 	margin-inline-start: var( --space-1_5 );
 	flex-shrink: 0;
 }

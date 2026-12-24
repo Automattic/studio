@@ -1,10 +1,11 @@
 import { Button as BaseButton } from '@base-ui/react/button';
 import { clsx } from 'clsx';
+import { CheckIcon } from '../../icons';
 import { Kbd } from '../kbd';
 import { Spinner } from '../spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../tooltip';
 import styles from './style.module.css';
-import type { ComponentProps, ReactNode } from 'react';
+import type { ComponentProps, ReactElement, ReactNode } from 'react';
 
 export type ButtonVariant =
 	| 'neutral'
@@ -75,6 +76,7 @@ export function Button( {
 		>
 			{ loading && (
 				<Spinner
+					data-icon={ loadingMode === 'leading' ? 'inline-start' : undefined }
 					aria-hidden={ ! loadingAnnouncement || undefined }
 					aria-label={ loadingAnnouncement }
 				/>
@@ -85,6 +87,66 @@ export function Button( {
 				children
 			) }
 		</BaseButton>
+	);
+}
+
+/** A shortcut row can trigger an action or label a native form control. */
+export function ShortcutButton( {
+	variant = 'muted',
+	children,
+	shortcut,
+	shortcutPosition = 'end',
+	...props
+}: {
+	shortcut?: string;
+	shortcutPosition?: 'start' | 'end';
+	variant?: 'muted' | 'ghost' | 'muted-ghost';
+} & (
+	| {
+			input: ReactElement< ComponentProps< 'input' | 'textarea' > >;
+			selected?: boolean;
+			media?: ReactNode;
+			children?: ReactNode;
+	  }
+	| ( { children: ReactNode } & Pick< ButtonProps, 'onClick' | 'aria-describedby' | 'disabled' > )
+) ) {
+	const selected = 'input' in props && props.selected;
+	const leading = shortcutPosition === 'start';
+	const keycap = shortcut ? (
+		<Kbd variant="inset" className={ leading ? styles.leadingShortcut : undefined }>
+			{ shortcut }
+		</Kbd>
+	) : null;
+	const content = (
+		<>
+			{ leading && keycap }
+			{ 'input' in props && props.input }
+			{ children }
+			{ ! leading && ! selected && keycap }
+		</>
+	);
+	if ( 'input' in props ) {
+		return (
+			<label
+				className={ clsx( styles.button, styles.choiceButton ) }
+				data-variant={ variant }
+				data-layout="inline"
+				data-disabled={ props.input.props.disabled || undefined }
+				data-selected={ selected || undefined }
+				data-media={ props.media ? true : undefined }
+			>
+				{ props.media }
+				{ content }
+				{ ( leading || selected ) && (
+					<span className={ styles.shortcutCheck }>{ selected && <CheckIcon /> }</span>
+				) }
+			</label>
+		);
+	}
+	return (
+		<Button variant={ variant } layout="inline" aria-keyshortcuts={ shortcut } { ...props }>
+			{ content }
+		</Button>
 	);
 }
 
@@ -100,7 +162,7 @@ export function RadioButton( {
 } ) {
 	return (
 		<label
-			className={ clsx( styles.button, styles.radioButton, className ) }
+			className={ clsx( styles.button, styles.choiceButton, className ) }
 			data-variant="outline"
 			data-size={ size }
 		>
@@ -118,10 +180,10 @@ export function ToolbarButton( { className, ...props }: ButtonProps ) {
 
 type Shortcut = { displayShortcut: string; ariaKeyShortcut: string };
 
-type IconButtonProps = Omit< ButtonProps, 'size' | 'layout' > & {
+type IconButtonProps = Omit< ButtonProps, 'size' | 'layout' | 'aria-label' | 'aria-labelledby' > & {
 	size?: 'compact' | 'sm';
 	icon: ReactNode;
-	/** The accessible name, also shown in the tooltip. */
+	/** The accessible name and default tooltip text. */
 	label: string;
 	shortcut?: Shortcut;
 	tooltip?: boolean;
@@ -130,7 +192,7 @@ type IconButtonProps = Omit< ButtonProps, 'size' | 'layout' > & {
 	tooltipSide?: ComponentProps< typeof TooltipContent >[ 'side' ];
 };
 
-/** An icon-only Button, named by a tooltip. */
+/** An icon-only Button with a stable accessible name, even while its tooltip changes. */
 export function IconButton( {
 	icon,
 	label,
@@ -148,10 +210,11 @@ export function IconButton( {
 		<Button
 			variant={ variant }
 			data-icon-button={ size ?? '' }
-			aria-label={ label }
 			aria-keyshortcuts={ shortcut?.ariaKeyShortcut }
 			focusableWhenDisabled
 			{ ...props }
+			aria-labelledby={ undefined }
+			aria-label={ label }
 		>
 			{ icon }
 			{ children }

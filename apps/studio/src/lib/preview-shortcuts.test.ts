@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it, vi } from 'vitest';
-import { forwardPreviewShortcut } from 'src/lib/preview-shortcuts';
+import { forwardPreviewShortcut, isPreviewFindShortcut } from 'src/lib/preview-shortcuts';
 import type { WebContents } from 'electron';
 
 const input = {
@@ -148,6 +148,48 @@ describe( 'forwardPreviewShortcut', () => {
 		).toBe( true );
 		expect( host.sendInputEvent ).toHaveBeenLastCalledWith(
 			expect.objectContaining( { modifiers: [ 'control' ] } )
+		);
+	} );
+} );
+
+describe( 'isPreviewFindShortcut', () => {
+	const find = {
+		...input,
+		key: 'f',
+		code: 'KeyF',
+	};
+
+	it.each( [ 'darwin', 'win32', 'linux' ] as const )(
+		'recognizes the platform find shortcut on %s',
+		( platform ) => {
+			expect(
+				isPreviewFindShortcut(
+					{ ...find, meta: platform === 'darwin', control: platform !== 'darwin' },
+					platform
+				)
+			).toBe( true );
+		}
+	);
+
+	it( 'uses the typed Latin letter on remapped keyboards and the physical key on other layouts', () => {
+		expect( isPreviewFindShortcut( { ...find, meta: true, key: 'u' }, 'darwin' ) ).toBe( false );
+		expect( isPreviewFindShortcut( { ...find, meta: true, key: 'а' }, 'darwin' ) ).toBe( true );
+	} );
+
+	it( 'ignores find chords with the wrong modifier, extra keys, or repeats', () => {
+		expect( isPreviewFindShortcut( { ...find, meta: true }, 'darwin' ) ).toBe( true );
+		expect( isPreviewFindShortcut( { ...find, meta: true }, 'win32' ) ).toBe( false );
+		expect( isPreviewFindShortcut( { ...find, control: true }, 'darwin' ) ).toBe( false );
+		expect( isPreviewFindShortcut( { ...find, meta: true, shift: true }, 'darwin' ) ).toBe( false );
+		expect( isPreviewFindShortcut( { ...find, meta: true, alt: true }, 'darwin' ) ).toBe( false );
+		expect( isPreviewFindShortcut( { ...find, meta: true, isAutoRepeat: true }, 'darwin' ) ).toBe(
+			false
+		);
+		expect( isPreviewFindShortcut( { ...find, meta: true, type: 'keyUp' }, 'darwin' ) ).toBe(
+			false
+		);
+		expect( forwardPreviewShortcut( createGuest().guest, { ...find, meta: true }, 'darwin' ) ).toBe(
+			false
 		);
 	} );
 } );

@@ -169,6 +169,8 @@ const config: ForgeConfig = {
 			/\.map$/,
 			// Type declarations only serve type checking.
 			/\.d\.[cm]?ts$/,
+			// zod publishes its TypeScript sources and tests; the app loads the compiled files.
+			/^\/node_modules\/zod\/src$/,
 			// Resources copied separately via extraResource
 			/^\/assets/,
 			/^\/bin/,

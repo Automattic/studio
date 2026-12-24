@@ -266,22 +266,6 @@ describe( 'installing a Blueprint’s WordPress.org packages', () => {
 		expect( readPlugin() ).toContain( 'Forms 1.2.0' );
 	} );
 
-	it( 'waits for a download of the same release that another process started', async () => {
-		const directory = path.join( cacheDirectory, 'plugins', 'forms' );
-		fs.mkdirSync( directory, { recursive: true } );
-		const partial = path.join( directory, 'forms.1.2.0.zip.partial-999-other' );
-		fs.writeFileSync( partial, 'half' );
-		setTimeout( () => {
-			fs.writeFileSync( partial, releases[ 'plugin/forms' ].zip );
-			fs.renameSync( partial, path.join( directory, 'forms.1.2.0.zip' ) );
-		}, 400 );
-
-		await preinstall( { steps: [ pluginStep( 'forms' ) ] } );
-
-		expect( requests ).toEqual( [ 'HEAD /plugin/forms.latest-stable.zip' ] );
-		expect( readPlugin() ).toContain( 'Forms 1.2.0' );
-	} );
-
 	it( 'falls back to the release it has when WordPress.org cannot be reached', async () => {
 		await preinstall( { steps: [ pluginStep( 'forms' ) ] } );
 		expireCache();

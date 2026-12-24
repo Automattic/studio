@@ -8,6 +8,10 @@ import {
 	type SessionMetadata,
 } from '@studio/common/lib/session-metadata';
 import {
+	getSessionSiteAgent,
+	resolveActiveSiteFromEntries,
+} from '@studio/agent/protocol/sessions/active-site';
+import {
 	hydrateAiSessionSummaryWithPlacement,
 	setAiSessionSitePlacement,
 } from '@studio/agent/node/sessions/placement';
@@ -23,6 +27,7 @@ import type {
 	AiSessionSummary,
 	LoadedAiSession,
 	RemoteSessionSite,
+	SiteAgentSelection,
 } from '@studio/agent/protocol/sessions/types';
 import type { SessionPlacement } from '@studio/common/lib/config/schema';
 
@@ -42,7 +47,7 @@ export interface SessionSite {
 	path: string;
 }
 
-export function hydrateAiSessionSummary(
+function hydrateAiSessionSummary(
 	summary: AiSessionSummary,
 	metadata?: SessionMetadata
 ): AiSessionSummary {
@@ -205,6 +210,45 @@ async function createRemoteAiSession(
 	const placement: SessionPlacement = { kind: 'remote', siteId: id, siteName: name, url };
 	await updateSessionMetadata( created.id, { placement } );
 	return hydrateAiSessionSummary( created, { placement } );
+}
+
+function getActiveSiteId( entries: LoadedAiSession[ 'entries' ] ): string | undefined {
+	const site = resolveActiveSiteFromEntries( entries );
+	return site?.remoteSite ?? site?.id;
+}
+
+export async function setSessionSiteAgent(
+	rootDirectory: string,
+	sessionId: string,
+	selection: SiteAgentSelection
+): Promise< void > {
+	const { summary, entries } = await loadAiSession( rootDirectory, sessionId );
+	const siteId = getActiveSiteId( entries );
+	if ( ! siteId ) {
+		throw new Error( `Session ${ summary.id } has no site` );
+	}
+	await appendStudioEntry( rootDirectory, summary.id, 'studio.site_agent', {
+		...selection,
+		siteId,
+	} );
+}
+
+// Switch only the model of the currently selected site agent.
+export async function setSessionSiteAgentModel(
+	rootDirectory: string,
+	sessionId: string,
+	model: string
+): Promise< void > {
+	const { summary, entries } = await loadAiSession( rootDirectory, sessionId );
+	const siteId = getActiveSiteId( entries );
+	const siteAgent = siteId && getSessionSiteAgent( entries, siteId );
+	if ( ! siteAgent ) {
+		throw new Error( `Session ${ summary.id } has no site agent` );
+	}
+	await appendStudioEntry( rootDirectory, summary.id, 'studio.site_agent', {
+		...siteAgent,
+		model,
+	} );
 }
 
 export { branchSession } from './branch';

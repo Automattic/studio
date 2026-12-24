@@ -260,12 +260,6 @@
 	"Approve for me": [
 		"대신 승인"
 	],
-	"Archive %d chat?": [
-		"채팅 %d개를 아카이빙할까요?"
-	],
-	"Archive chat?": [
-		"채팅을 아카이빙할까요?"
-	],
 	"Ask for approval": [
 		"승인 요청"
 	],
@@ -626,9 +620,6 @@
 	"Continue on “%s” in a new chat": [
 		"새 채팅에서 \"%s\" 작업 계속하기"
 	],
-	"Continue tour": [
-		"둘러보기 계속"
-	],
 	"Controls when WordPress Studio asks for approval.": [
 		"워드프레스 스튜디오가 승인을 요청하는 시점을 제어합니다."
 	],
@@ -824,9 +815,6 @@
 	"Create %s": [
 		"%s 생성"
 	],
-	"Create a site": [
-		"사이트 생성"
-	],
 	"Create local site": [
 		"로컬 사이트 생성"
 	],
@@ -841,9 +829,6 @@
 	],
 	"Creating preview link…": [
 		"미리보기 링크 생성 중..."
-	],
-	"Creating site": [
-		"사이트 생성 중"
 	],
 	"Credit balance unavailable.": [
 		"크레딧 잔액을 확인할 수 없습니다."
@@ -1211,9 +1196,6 @@
 	"Files could not be loaded.": [
 		"파일을 로드할 수 없습니다."
 	],
-	"Filter by": [
-		"필터 기준"
-	],
 	"Filter sites": [
 		"사이트 필터링"
 	],
@@ -1274,9 +1256,6 @@
 	"Get free starter AI credits.": [
 		"무료 스타터 AI 크레딧을 받으세요."
 	],
-	"Get site details": [
-		"사이트 세부 정보 가져오기"
-	],
 	"Get site info": [
 		"사이트 정보 가져오기"
 	],
@@ -1297,9 +1276,6 @@
 	],
 	"Give the ID of a checkpoint, or --all": [
 		"체크포인트 ID 또는 --all을 지정하세요."
-	],
-	"Go to": [
-		"이동"
 	],
 	"Google Gemini API key": [
 		"Google Gemini API 키"
@@ -1508,9 +1484,6 @@
 	"Log in to see your WordPress.com and Pressable sites.": [
 		"워드프레스닷컴 및 프레서블 사이트를 보려면 로그인하세요."
 	],
-	"Log out of WordPress.com?": [
-		"워드프레스닷컴에서 로그아웃할까요?"
-	],
 	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
 		"사이트 에이전트 채팅에 사용할 로그인 이름 또는 이메일입니다. 비워 두면 사이트의 유일한 관리자를 사용합니다."
 	],
@@ -1700,9 +1673,6 @@
 	"No domains found.": [
 		"도메인을 찾을 수 없습니다."
 	],
-	"No matching sites": [
-		"일치하는 사이트 없음"
-	],
 	"No matching sites.": [
 		"일치하는 사이트가 없습니다."
 	],
@@ -1717,15 +1687,6 @@
 	],
 	"No skills found": [
 		"스킬을 찾을 수 없음"
-	],
-	"Not available": [
-		"사용 불가"
-	],
-	"Note": [
-		"참고"
-	],
-	"Nothing found.": [
-		"찾은 항목이 없습니다."
 	],
 	"Offer a new chat": [
 		"새 채팅 제안"
@@ -1831,9 +1792,6 @@
 	],
 	"Options for Pinned": [
 		"고정됨 옵션"
-	],
-	"Origin": [
-		"출처"
 	],
 	"Other files": [
 		"기타 파일"
@@ -1949,9 +1907,6 @@
 	"Previews": [
 		"미리보기"
 	],
-	"Price": [
-		"가격"
-	],
 	"Price: %s.": [
 		"가격: %s."
 	],
@@ -2047,9 +2002,6 @@
 	],
 	"Refresh preview": [
 		"미리보기 새로 고침"
-	],
-	"Register": [
-		"등록"
 	],
 	"Register it": [
 		"등록"
@@ -2305,9 +2257,6 @@
 	],
 	"Send annotations together": [
 		"주석 함께 보내기"
-	],
-	"Send feedback…": [
-		"피드백 보내기..."
 	],
 	"Send now": [
 		"지금 보내기"
@@ -2645,9 +2594,6 @@
 	"These skills are available only on this site.": [
 		"이 스킬은 이 사이트에서만 사용할 수 있습니다."
 	],
-	"This can take a few minutes.": [
-		"몇 분 정도 걸릴 수 있습니다."
-	],
 	"This chat now uses “%s”": [
 		"이제 이 채팅에서 \"%s\"을(를) 사용합니다"
 	],
@@ -2659,9 +2605,6 @@
 	],
 	"This site is no longer available": [
 		"이 사이트를 더 이상 사용할 수 없음"
-	],
-	"This site is no longer available.": [
-		"이 사이트를 더 이상 사용할 수 없습니다."
 	],
 	"This site is not eligible for hosting features.": [
 		"이 사이트는 호스팅 기능을 사용할 수 없습니다."
@@ -2816,9 +2759,6 @@
 	"Value": [
 		"값"
 	],
-	"Verify your email": [
-		"이메일 인증"
-	],
 	"Verify your email to use WordPress.com AI.": [
 		"워드프레스닷컴 AI를 사용하려면 이메일을 인증하세요."
 	],
@@ -2944,9 +2884,6 @@
 	],
 	"Workspace navigation": [
 		"작업 공간 탐색"
-	],
-	"Yes": [
-		"예"
 	],
 	"You can add another site here anytime.": [
 		"언제든지 여기에서 다른 사이트를 추가할 수 있습니다."

@@ -225,24 +225,6 @@ describe( 'AiChatUI interrupt handling', () => {
 		expect( interruptCallback ).toHaveBeenCalledTimes( 1 );
 		expect( ui.showInterruptedNotice ).toHaveBeenCalledTimes( 1 );
 	} );
-
-	it( 'does not advertise ESC as interrupt when no interrupt callback is active', () => {
-		const ui = Object.create( AiChatUI.prototype ) as {
-			updateHints: () => void;
-			[ key: string ]: unknown;
-		};
-		const editor = { hints: [] as string[] };
-
-		ui.editor = editor;
-		ui.interruptCallback = null;
-		ui._inAgentTurn = false;
-		ui.hasExpandableOutput = false;
-		ui.queuedPrompts = [];
-
-		ui.updateHints();
-
-		expect( editor.hints ).not.toContain( 'esc to interrupt' );
-	} );
 } );
 
 describe( 'AiChatUI.handleEvent', () => {

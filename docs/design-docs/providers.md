@@ -36,7 +36,7 @@ It describes the architecture and the rules, not the exact APIs, which are expec
 | xAI (`xai`)                       | Grok plan or API key           | Grok models; images                  | —          | —        |
 | OpenRouter (`openrouter`)         | Sign-in or API key             | Models from many labs                | —          | —        |
 | Local LLM (`local-llm`)           | Server address, optional key   | The models the server lists          | —          | —        |
-| Spacefast (`spacefast`)           | Device sign-in                 | —                                    | publish    | —        |
+| Spacefast (`spacefast`)           | Browser sign-in                | —                                    | publish    | —        |
 | SSH (`ssh`)                       | None: the user's SSH setup     | —                                    | push, pull | —        |
 
 The WordPress.com tiers are capability aliases. The proxy's `studio-agent` lane resolves each one to an upstream model server-side, so the mapping can change without a release.
@@ -51,7 +51,7 @@ The WordPress.com provider owns how sign-in works: the authorization URL, turnin
 - The user menu in the apps shows the signed-in WordPress.com user, and signing in and out from it is WordPress Studio sign-in.
 - Anything else that needs the signed-in user, such as Tracks identity, gets it the same way.
 
-Receiving the OAuth redirect stays with the shells, because it differs per runtime ([Auth across surfaces](./studio-apps-and-surfaces.md#auth-across-surfaces)): a deep link in the Desktop app, a callback page in `studio ui`, and a token the user pastes in the CLI. Each hands what came back to the provider.
+Receiving the OAuth redirect stays with the shells, because it differs per runtime ([Auth across surfaces](./studio-apps-and-surfaces.md#auth-across-surfaces)): a deep link in the Desktop app and a callback page in `studio ui` and in the CLI. Each hands what came back to the provider.
 
 As a provider, WordPress.com's account is connected exactly when the user is signed in to WordPress Studio. No other provider connects that way.
 
@@ -78,8 +78,8 @@ It is a package of its own because sites and previews are not agent concerns, so
 - Each provider lists the methods its account connects with, the first being the default. Each has a stable id, which the config records, and a label the user picks it by:
   - **A form**, described by a schema whose fields carry their labels, help and whether they are secret, and optionally Markdown instructions for getting its values (a page to read, a command to run). Anthropic asks for an API key this way.
   - **A redirect** to the provider's site, where the user approves access and is sent back to the app. WordPress.com connects this way, and connecting it is signing in to WordPress Studio.
-  - **A device sign-in**: the provider gives a code to approve on its site while WordPress Studio waits for the approval. No redirect comes back, so it works the same in every app and the CLI. Spacefast and GitHub Copilot connect this way.
-  - **A loopback redirect**: like a redirect, but back to this computer: the process that runs the operation (the Desktop main process, the `studio ui` server or the CLI) listens on a free local port while the browser signs in, and gives the provider that address. Where the browser can't reach it, such as over SSH, the CLI asks for the address the browser landed on. OpenAI connects this way, through its sign-in for agents: it registers a client for WordPress Studio, which the user allows to use their ChatGPT plan through the public API.
+  - **A device sign-in**: the provider gives a code to approve on its site while WordPress Studio waits for the approval. No redirect comes back, so it works the same in every app and the CLI. GitHub Copilot connects this way.
+  - **A loopback redirect**: like a redirect, but back to this computer: the process that runs the operation (the Desktop main process, the `studio ui` server or the CLI) listens on a free local port while the browser signs in, and gives the provider that address. Where the browser can't reach it, such as over SSH, the CLI asks for the address the browser landed on. Spacefast uses a loopback redirect in `studio ui` and the CLI, and `wp-studio://auth/spacefast` in the desktop app. OpenAI connects this way, through its sign-in for agents: it registers a client for WordPress Studio, which the user allows to use their ChatGPT plan through the public API.
   - **Several methods**, when a provider offers several ways. The user picks one, and only one is connected at a time. Anthropic takes an API key, or a token from `claude setup-token` that bills the Claude subscription; both are forms.
 - A method that signs in on the provider's site (a device code or a loopback redirect) runs the same way everywhere: the provider starts it and says where the user goes, WordPress Studio shows that address and any code, then hands the provider back what it started with, which waits for the user.
 - The provider says what surfaces show of a connected account: a summary such as an email or a key's first and last characters, a note such as whose plan pays for it, and links such as where to manage usage; never the credential.
@@ -128,9 +128,9 @@ A connection may say its context window is exactly the one the model runs with, 
 - Each provider has a default model; WordPress.com picks a stronger one when the account has paid AI credits left. Switching provider keeps the conversation's model when the new provider serves it too, and falls back to its default otherwise.
 - The UI gates paid tiers using the WordPress.com quota. The proxy enforces access.
 
-### On another machine
+### Away from the user's computer
 
-Studio Cloud runs WordPress Studio on a machine away from the user's computer, so its settings offer only the connect methods that work from there. A `loopback` sign-in would return to a port on that machine, not the user's, so the settings leave it out, along with `device` sign-ins, and with them the ChatGPT plan and GitHub Copilot. A method marked as one only a host on the user's computer can run is left out too: the Local LLM connector checks a server on the user's computer or network.
+Where WordPress Studio doesn't run on the user's computer (a host without the `loopbackSignIn` capability), its settings offer only the connect methods that work from there. A `loopback` sign-in returns to a port on the user's computer, which such a host can't listen on, so the settings leave it out, along with `device` sign-ins, and with them the ChatGPT plan and GitHub Copilot. A method marked as one only a host on the user's computer can run is left out too: the Local LLM connector checks a server on the user's computer or network.
 
 ### Images
 
@@ -154,7 +154,16 @@ The Local LLM connector is `local-llm`, with no stored alias: builds that don't 
 - `studio push` and `studio pull` stay the commands. `studio push --remote-site spacefast[:<space>]` publishes to Spacefast, and bare WordPress.com site ids and URLs keep working. The Share and Publish panel uses the same provider descriptors and remote-site connections.
 - A provider declares whether it supports selective sync.
 - A provider whose sites the agent works on directly says which (`sites.live`), and the sidebar lists them under Remote sites, where a chat works on one without a local copy. See `live-mode.md`.
-- A provider without an account, such as SSH, has nothing to connect and counts as connected. Its sites aren't listed from an account: the user connects one by describing it in the provider's site form (`sites.connect`), which the provider checks by reaching the site. On pull, such a provider sends the site itself as an archive (`pullArchive`), which the CLI imports like a downloaded backup. A provider whose site form is `hostOnly` is left out where WordPress Studio runs elsewhere, as Studio Cloud does. See `ssh-sites.md`.
+- A provider without an account, such as SSH, has nothing to connect and counts as connected. Its sites aren't listed from an account: the user connects one by describing it in the provider's site form (`sites.connect`), which the provider checks by reaching the site. On pull, such a provider sends the site itself as an archive (`pullArchive`), which the CLI imports like a downloaded backup. A provider whose site form is `hostOnly` is left out where WordPress Studio doesn't run on the user's computer. See `ssh-sites.md`.
+
+### Local site agents
+
+- A local site isn't a provider's site, but the agents it runs with Agents API answer its chats the way a remote site's do. `packages/providers/site-agent.ts` holds what they share: the PHP that finds them, the agent-scoped password, and the A2A connection. SSH runs that PHP over SSH, and a local site through WordPress Studio's own WP-CLI.
+- The connection follows the agent's card. An agent whose card doesn't declare streaming gets `SendMessage`, and WordPress Studio polls its task with `GetTask` until it ends or waits for the user. A failed check is tried again; 10 in a row, a missing task or rejected credentials end the reply.
+- WordPress Studio looks for them only while a chat of a running site is open, and again after the site restarts. Finding none, or failing to look, shows nothing.
+- New chats on a local site start with WordPress Studio's agent. One of the site's own answers only when the user picks it, and the chat records it under the local site's ID.
+- The password belongs to the site's administrator and is created on the first message. Before each turn WordPress Studio checks that the site still has it, since restoring a checkpoint, pulling or importing replaces the database, and WordPress answers a missing password with 403 rather than 401.
+- Credentials go over plain HTTP only to loopback hosts and the site's own local address. For a custom domain with HTTPS, the CLI trusts WordPress Studio's certificate authority.
 
 ### Share and Publish panel
 

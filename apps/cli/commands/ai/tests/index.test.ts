@@ -1,6 +1,9 @@
+import { once } from 'events';
 import fs from 'fs';
+import { createServer } from 'http';
 import os from 'os';
 import path from 'path';
+import { normalizeContext } from '@earendil-works/pi-ai';
 import { runStudioAgentTurn } from '@studio/agent/node/runtime';
 import { holdAiSession } from '@studio/agent/node/sessions/manage';
 import { resolveResumeSessionContext } from '@studio/agent/node/sessions/context';
@@ -16,19 +19,23 @@ import {
 } from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { updateConfig } from '@studio/common/lib/config/store';
+import { getKeychain } from '@studio/common/lib/keychain';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import { fetchStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import { getProviderServices } from '@studio/providers/services';
 import { vi, type Mock } from 'vitest';
 import type { AskUserQuestion } from '@studio/agent/node';
+import type { Mention } from '@studio/providers';
 import { resolveAiConnection, resolveInitialAiProvider } from 'cli/ai/auth';
+import { APP_CLIENT, CLI_CLIENT, clientNamed } from '@studio/agent/core/clients';
 import { JsonAdapter } from 'cli/ai/output-adapter';
 import { listCheckpoints } from 'cli/lib/checkpoints';
 import { findSiteByFolder } from 'cli/lib/cli-config/sites';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { isProviderConnected } from 'cli/lib/providers';
+import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { isSiteRunning } from 'cli/lib/site-utils';
-import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent } from 'cli/lib/tracks';
 import { runCommand } from '../index';
 
 type AskUserCallback = ( questions: AskUserQuestion[] ) => Promise< Record< string, string > >;
@@ -69,6 +76,8 @@ vi.mock( '@studio/common/lib/provider-config', () => ( {
 vi.mock( 'cli/lib/cli-config/sites', () => ( {
 	findSiteByFolder: vi.fn(),
 } ) );
+vi.mock( '@studio/common/lib/keychain', () => ( { getKeychain: vi.fn() } ) );
+vi.mock( 'cli/lib/run-wp-cli-command', () => ( { runWpCliCommand: vi.fn() } ) );
 vi.mock( 'cli/lib/site-utils', () => ( {
 	isSiteRunning: vi.fn(),
 } ) );
@@ -418,12 +427,43 @@ describe( 'AI runCommand — active site banner running state', () => {
 	} );
 
 	it.each( [
-		{ agentId: 'site-agent', model: undefined, expectedAgent: 'site-agent' },
-		{ agentId: 'editor', model: 'fast', expectedAgent: 'editor' },
-		{ agentId: undefined, model: undefined, expectedAgent: 'site-agent' },
+		// The client is the one `--client` names, or the terminal's, whatever IPC the test runs with.
+		{ agentId: 'site-agent', model: undefined, expectedAgent: 'site-agent', client: 'studio' },
+		{ agentId: 'editor', model: 'fast', expectedAgent: 'editor', client: undefined },
+		{ agentId: undefined, model: undefined, expectedAgent: 'site-agent', client: 'other' },
+		// The site routes mentions, without the model chosen for the chat's own agent.
+		{
+			agentId: 'editor',
+			model: 'fast',
+			expectedAgent: 'editor',
+			client: undefined,
+			message: '@[Ledger](bot:ledger) and @[Editor](bot:editor), hello',
+			mentions: [
+				{ type: 'agent' as const, id: 'ledger' },
+				{ type: 'agent' as const, id: 'editor' },
+			],
+		},
+		// Without multiplayer, a mention changes nothing.
+		{
+			agentId: 'editor',
+			model: 'fast',
+			expectedAgent: 'editor',
+			client: undefined,
+			message: '@[Ledger](bot:ledger), hello',
+			multiplayer: '',
+		},
 	] )(
-		'uses the recorded site agent $agentId with model $model',
-		async ( { agentId, model, expectedAgent } ) => {
+		'sends "$message" to $expectedAgent when the chat has agent $agentId, model $model and client $client',
+		async ( {
+			agentId,
+			model,
+			expectedAgent,
+			client,
+			message = 'hello',
+			multiplayer = '1',
+			mentions = multiplayer ? ( [] as Mention[] ) : undefined,
+		} ) => {
+			vi.stubEnv( 'STUDIO_MULTIPLAYER', multiplayer );
 			const sites = getProviderServices( 'wpcom' ).sites!;
 			const connection = { piProvider: 'site-agent-test', model: {} } as ReturnType<
 				NonNullable< typeof sites.agent >
@@ -444,7 +484,7 @@ describe( 'AI runCommand — active site banner running state', () => {
 			try {
 				await runCommand( {
 					adapter: new JsonAdapter(),
-					initialMessage: 'hello',
+					initialMessage: message,
 					resumeSession: {
 						summary: { id: 'session-id', filePath: '/sessions/session-id.jsonl' },
 						entries: [],
@@ -455,16 +495,20 @@ describe( 'AI runCommand — active site banner running state', () => {
 						remoteSite: 'wpcom:123',
 						url: 'https://example.wordpress.com',
 					},
+					client: clientNamed( client ),
 				} );
 
 				expect( agent ).toHaveBeenCalledExactlyOnceWith( { token: 'inline-token' }, '123', {
 					agentId: expectedAgent,
 					sessionId: 'session-id',
-					model,
+					model: mentions?.length ? undefined : model,
+					mentions,
+					client: client === 'studio' ? APP_CLIENT : CLI_CLIENT,
 				} );
 				expect( resolveAiConnection ).not.toHaveBeenCalled();
 			} finally {
 				agent.mockRestore();
+				vi.unstubAllEnvs();
 			}
 		}
 	);
@@ -489,7 +533,7 @@ describe( 'AI runCommand — active site banner running state', () => {
 	} );
 } );
 
-describe( 'AI runCommand — Tracks events', () => {
+describe( 'AI runCommand — turn completion', () => {
 	beforeEach( () => {
 		vi.clearAllMocks();
 		( createStudioSession as Mock ).mockResolvedValue( {
@@ -501,82 +545,6 @@ describe( 'AI runCommand — Tracks events', () => {
 		( readSelectedAiProvider as Mock ).mockResolvedValue( 'wpcom' );
 		( resolveInitialAiProvider as Mock ).mockResolvedValue( 'wpcom' );
 		( recordTracksEvent as Mock ).mockResolvedValue( undefined );
-	} );
-
-	const eventNames = () =>
-		( recordTracksEvent as Mock ).mock.calls.map( ( [ name ] ) => name as string );
-
-	// JSON mode exits right after the turn, so both events must be awaited rather than
-	// fire-and-forget — the wrapper does async work (opt-out check, install id) before the request is
-	// even issued. The mock defers past a microtask so a `void` call would still be in flight when
-	// the command returns, the way it would be lost to process exit in a real headless run.
-	it( 'records both chat events before a headless run returns', async () => {
-		const settled: string[] = [];
-		( recordTracksEvent as Mock ).mockImplementation( async ( name: string ) => {
-			await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
-			settled.push( name );
-		} );
-
-		await runCommand( { adapter: new JsonAdapter(), initialMessage: 'hello' } );
-
-		expect( eventNames() ).toEqual( [
-			TRACKS_EVENTS.CODE_MESSAGE_SENT,
-			TRACKS_EVENTS.CODE_TURN_COMPLETED,
-		] );
-		expect( settled ).toEqual( [
-			TRACKS_EVENTS.CODE_MESSAGE_SENT,
-			TRACKS_EVENTS.CODE_TURN_COMPLETED,
-		] );
-		const calls = ( recordTracksEvent as Mock ).mock.calls;
-		expect( calls[ 0 ][ 1 ].turn_id ).toEqual( expect.any( String ) );
-		expect( calls[ 1 ][ 1 ].turn_id ).toBe( calls[ 0 ][ 1 ].turn_id );
-	} );
-
-	it( 'reports the turn outcome and the resolved provider and model', async () => {
-		await runCommand( { adapter: new JsonAdapter(), initialMessage: 'hello' } );
-
-		const [ , props ] = ( recordTracksEvent as Mock ).mock.calls.find(
-			( [ name ] ) => name === TRACKS_EVENTS.CODE_TURN_COMPLETED
-		) as [ string, Record< string, unknown > ];
-		// `interrupted` because the mocked runtime resolves without an `agent_end` event, which is what
-		// promotes the status — the point here is that the recorded outcome tracks `turnState`.
-		expect( props ).toMatchObject( {
-			outcome: 'interrupted',
-			provider: 'wpcom',
-			connection_method: 'sign-in',
-			model_family: 'studio',
-			ai_session_id: 'session-id',
-			client: 'studio-code',
-		} );
-		expect( props.duration_ms ).toBeTypeOf( 'number' );
-	} );
-
-	it( 'returns the same turn identity and edit count used by Tracks', async () => {
-		const adapter = new JsonAdapter();
-		const emit = vi.spyOn( adapter, 'emitTurnCompleted' );
-		const turnId = crypto.randomUUID();
-		await runCommand( { adapter, initialMessage: 'hello', initialTurnId: turnId } );
-		const props = ( recordTracksEvent as Mock ).mock.calls.find(
-			( [ name ] ) => name === TRACKS_EVENTS.CODE_TURN_COMPLETED
-		)![ 1 ];
-		expect( props.turn_id ).toBe( turnId );
-		expect( emit ).toHaveBeenCalledWith( expect.any( String ), 'session-id', undefined, {
-			turnId,
-			edits: props.edits,
-		} );
-	} );
-
-	it( 'does not accept arbitrary text as a correlation identifier', async () => {
-		await runCommand( {
-			adapter: new JsonAdapter(),
-			initialMessage: 'hello',
-			initialTurnId: 'private-input',
-		} );
-		const props = ( recordTracksEvent as Mock ).mock.calls[ 0 ][ 1 ];
-		expect( props.turn_id ).toMatch( /^[0-9a-f-]{36}$/ );
-		expect( JSON.stringify( ( recordTracksEvent as Mock ).mock.calls ) ).not.toContain(
-			'private-input'
-		);
 	} );
 
 	it.each( [
@@ -605,38 +573,12 @@ describe( 'AI runCommand — Tracks events', () => {
 			const emit = vi.spyOn( adapter, 'emitTurnCompleted' );
 			const turnId = crypto.randomUUID();
 			await runCommand( { adapter, initialMessage: 'hello', initialTurnId: turnId } );
-			expect( emit ).toHaveBeenCalledWith( 'success', 'session-id', undefined, {
+			expect( emit ).toHaveBeenCalledWith( 'success', 'session-id', {
 				turnId,
 				edits: expectedEdits,
 			} );
-			expect( recordTracksEvent ).toHaveBeenCalledWith(
-				TRACKS_EVENTS.CODE_TURN_COMPLETED,
-				expect.objectContaining( { turn_id: turnId, edits: expectedEdits, outcome: 'success' } )
-			);
 		}
 	);
-
-	it( 'adds the turn stats gathered from the agent events', async () => {
-		( runStudioAgentTurn as Mock ).mockImplementationOnce(
-			( _host: unknown, { onEvent }: { onEvent: ( event: unknown ) => void } ) => {
-				onEvent( {
-					type: 'tool_execution_end',
-					toolCallId: '1',
-					toolName: 'Edit',
-					result: {},
-					isError: false,
-				} );
-				return { result: Promise.resolve(), interrupt: vi.fn(), hasTool: () => true };
-			}
-		);
-
-		await runCommand( { adapter: new JsonAdapter(), initialMessage: 'hello' } );
-
-		const [ , props ] = ( recordTracksEvent as Mock ).mock.calls.find(
-			( [ name ] ) => name === TRACKS_EVENTS.CODE_TURN_COMPLETED
-		) as [ string, Record< string, unknown > ];
-		expect( props ).toMatchObject( { tool_calls: 1, edits: 1, site_kind: 'none' } );
-	} );
 
 	// One call sits on the turn's critical path, the other in a `finally` where a rejection would
 	// mask the turn's own error. Analytics must never break the chat.
@@ -677,11 +619,6 @@ describe( 'AI runCommand — Tracks events', () => {
 		await expect( runCommand( { adapter, initialMessage: 'hello' } ) ).resolves.toBeUndefined();
 		expect( endAgentTurn ).toHaveBeenCalledTimes( 1 );
 		expect( showError ).not.toHaveBeenCalled();
-		expect(
-			( recordTracksEvent as Mock ).mock.calls.some(
-				( [ name ] ) => name === TRACKS_EVENTS.CODE_TURN_COMPLETED
-			)
-		).toBe( false );
 	} );
 } );
 
@@ -768,53 +705,6 @@ describe( 'AI runCommand — pinned provider falls back when unusable', () => {
 		);
 		// The Desktop wpcom default must not overwrite the pin on disk.
 		expect( persistSelectedAiProvider ).not.toHaveBeenCalled();
-	} );
-} );
-
-describe( 'AI runCommand — a chat on a local server', () => {
-	let stdoutSpy: ReturnType< typeof vi.spyOn >;
-	const appendCustomEntry = vi.fn( ( _type: string, _data: unknown ) => 'entry-id' );
-
-	beforeEach( () => {
-		vi.clearAllMocks();
-		( readAuthToken as Mock ).mockResolvedValue( null );
-		( readSelectedAiProvider as Mock ).mockResolvedValue( 'local-llm' );
-		( resolveInitialAiProvider as Mock ).mockResolvedValue( 'local-llm' );
-		( isProviderConnected as Mock ).mockResolvedValue( true );
-		( resolveResumeSessionContext as Mock ).mockReturnValue( {} );
-		( readProviderConfig as Mock ).mockResolvedValue( {
-			method: 'server',
-			baseUrl: 'http://localhost:11434/v1',
-			models: [ { name: 'gemma3:4b', images: true } ],
-		} );
-		( createStudioSession as Mock ).mockResolvedValue( {
-			appendCustomEntry,
-			getSessionId: () => 'session-id',
-			getEntries: () => [],
-		} );
-		stdoutSpy = vi.spyOn( process.stdout, 'write' ).mockImplementation( () => true );
-	} );
-
-	afterEach( () => {
-		stdoutSpy.mockRestore();
-	} );
-
-	it( 'names neither the model nor the server in the chat events', async () => {
-		await runCommand( { adapter: new JsonAdapter(), initialMessage: 'hello' } );
-
-		const calls = ( recordTracksEvent as Mock ).mock.calls;
-		expect( calls.map( ( [ name ] ) => name ) ).toEqual( [
-			TRACKS_EVENTS.CODE_MESSAGE_SENT,
-			TRACKS_EVENTS.CODE_TURN_COMPLETED,
-		] );
-		for ( const [ , props ] of calls ) {
-			expect( props ).toMatchObject( {
-				provider: 'local-llm',
-				model: 'local-model',
-				model_family: 'local-llm',
-			} );
-		}
-		expect( JSON.stringify( calls ) ).not.toMatch( /gemma3|localhost/ );
 	} );
 } );
 
@@ -926,6 +816,104 @@ describe( 'AI runCommand — prompt checkpoints', () => {
 		expect( await promptEntry() ).toMatchObject( {
 			checkpoint: { siteId: site.id, id: checkpoint.id },
 		} );
+	} );
+
+	it( 'sends a turn to the local site’s own agent with its password, saving no checkpoint', async () => {
+		const requests: Array< string | undefined > = [];
+		const http = createServer( ( req, res ) => {
+			const origin = `http://${ req.headers.host }`;
+			if ( req.url === '/card.json' ) {
+				res.end(
+					JSON.stringify( {
+						name: 'Editor',
+						supportedInterfaces: [
+							{ url: `${ origin }/agent`, protocolBinding: 'JSONRPC', protocolVersion: '1.0' },
+						],
+						capabilities: { streaming: true },
+						defaultInputModes: [ 'text/plain' ],
+					} )
+				);
+				return;
+			}
+			requests.push( req.headers.authorization );
+			const statusUpdate = {
+				taskId: 'task',
+				contextId: 'session-id',
+				status: {
+					state: 'TASK_STATE_COMPLETED',
+					message: { messageId: 'reply', role: 'ROLE_AGENT', parts: [ { text: 'Hello' } ] },
+				},
+			};
+			res
+				.writeHead( 200, { 'Content-Type': 'text/event-stream' } )
+				.end( `data: ${ JSON.stringify( { result: { statusUpdate } } ) }\n\n` );
+		} );
+		http.listen( 0, 'localhost' );
+		await once( http, 'listening' );
+		const address = http.address();
+		if ( ! address || typeof address === 'string' ) throw new Error( 'Expected TCP address' );
+		site.port = address.port;
+		entries = [
+			{
+				type: 'custom',
+				customType: 'studio.site_agent',
+				data: { siteId: site.id, agentId: 'editor' },
+			},
+		];
+		( isSiteRunning as Mock ).mockResolvedValue( true );
+		const saved = new Map< string, string >();
+		( getKeychain as Mock ).mockResolvedValue( {
+			read: async ( name: string ) => saved.get( name ),
+			write: async ( name: string, value: string ) => void saved.set( name, value ),
+		} );
+		let passwords = 0;
+		let passwordExists = true;
+		( runWpCliCommand as Mock ).mockImplementation( async ( _site, args: string[], { env } ) => {
+			const php = args.at( -1 )!;
+			let output: unknown;
+			if ( php.includes( 'wp_get_agents()' ) ) {
+				const card = `http://localhost:${ site.port }/card.json`;
+				output = { agents: [ { id: 'editor', name: 'Editor', card, icon: '' } ] };
+			} else if ( php.includes( 'wp_create_agent_application_password(' ) ) {
+				output = { user_login: env.STUDIO_WP_USER, password: `token-${ ++passwords }` };
+			} else {
+				output = { found: passwordExists };
+			}
+			return {
+				response: {
+					exitCode: Promise.resolve( 0 ),
+					stdoutText: Promise.resolve( JSON.stringify( output ) ),
+				},
+				[ Symbol.dispose ]: vi.fn(),
+			};
+		} );
+
+		try {
+			await prompt( 'Hi' );
+
+			expect( resolveAiConnection ).not.toHaveBeenCalled();
+			expect( await listCheckpoints( site.id ) ).toHaveLength( 0 );
+			const { ai } = vi.mocked( runStudioAgentTurn ).mock.calls.at( -1 )![ 1 ];
+			const send = () =>
+				ai.stream!(
+					ai.model,
+					normalizeContext( { messages: [ { role: 'user', content: 'Hi', timestamp: 0 } ] } )
+				).result();
+			expect( passwords ).toBe( 0 );
+			await expect( send() ).resolves.toMatchObject( {
+				content: [ { type: 'text', text: 'Hello' } ],
+			} );
+			await send();
+			passwordExists = false;
+			await send();
+
+			const basic = ( password: string ) =>
+				`Basic ${ Buffer.from( `admin:${ password }` ).toString( 'base64' ) }`;
+			expect( requests ).toEqual( [ 'token-1', 'token-1', 'token-2' ].map( basic ) );
+		} finally {
+			http.close();
+			http.closeAllConnections();
+		}
 	} );
 
 	it( 'saves none for an answer or a steered message after the agent changed the site', async () => {

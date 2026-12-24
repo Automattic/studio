@@ -6,7 +6,6 @@
 	align-items: center;
 	height: var( --band-height );
 	padding-inline: var( --band-inset );
-	transition: padding var( --motion-duration-layout ) var( --motion-ease-layout );
 	-webkit-app-region: drag;
 }
 

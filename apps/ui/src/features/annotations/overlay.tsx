@@ -19,7 +19,7 @@ import { displayShortcut } from '@wordpress/keycodes';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useComposerAttachments, useFileDrop } from '@/data/use-composer-attachments';
-import { isImeComposing, isShortcut } from '@/lib/keyboard';
+import { isImeComposing, matchesShortcutModifiers, usePrimaryModifier } from '@/lib/keyboard';
 import {
 	closestRegionCorner,
 	getRegionBounds,
@@ -53,6 +53,9 @@ export interface AnnotationAnchor {
 }
 
 interface AnnotationOverlayProps {
+	directSendOnly?: boolean;
+	reservedImage?: ComposerImageAttachment;
+	sendDisabled?: boolean;
 	toolsRef?: RefObject< HTMLDivElement | null >;
 	siteId: string;
 	// Where the open note's editor hangs, in the overlay's coordinates.
@@ -66,6 +69,9 @@ const EDGE = 8;
 const CORNER_OFFSET = 8;
 /** The note editor drawn over an annotated preview. */
 export function AnnotationOverlay( {
+	directSendOnly = false,
+	reservedImage,
+	sendDisabled = false,
 	siteId,
 	anchor,
 	toolsRef,
@@ -102,6 +108,9 @@ export function AnnotationOverlay( {
 			{ active && note && anchor ? (
 				<NoteEditor
 					key={ note.id }
+					directSendOnly={ directSendOnly }
+					reservedImage={ reservedImage }
+					sendDisabled={ sendDisabled }
 					toolsRef={ toolsRef }
 					siteId={ siteId }
 					note={ note }
@@ -116,6 +125,9 @@ export function AnnotationOverlay( {
 }
 
 function NoteEditor( {
+	reservedImage,
+	sendDisabled,
+	directSendOnly,
 	toolsRef,
 	siteId,
 	note,
@@ -124,6 +136,9 @@ function NoteEditor( {
 	confirmingDiscard,
 	onSend,
 }: {
+	directSendOnly: boolean;
+	reservedImage?: ComposerImageAttachment;
+	sendDisabled: boolean;
 	siteId: string;
 	toolsRef?: AnnotationOverlayProps[ 'toolsRef' ];
 	note: PreviewAnnotation;
@@ -172,7 +187,7 @@ function NoteEditor( {
 		isRegion
 			? note.images.filter( ( image ) => ! isAnnotationCapture( note, image.id ) )
 			: note.images,
-		shake
+		{ onError: shake }
 	);
 	const regionCaptures = isRegion
 		? note.images.filter( ( image ) => isAnnotationCapture( note, image.id ) )
@@ -220,12 +235,13 @@ function NoteEditor( {
 				? item.images.filter( ( image ) => isRegion && isAnnotationCapture( item, image.id ) )
 				: item.images
 		);
+		if ( reservedImage ) otherImages.push( reservedImage );
 		setAnnotationsPreparing( siteId, true );
 		setQueuedImages( ( queued ) => queued.slice( queuedImages.length ) );
 		void addFiles( queuedImages, otherImages ).finally( () =>
 			setAnnotationsPreparing( siteId, false )
 		);
-	}, [ addFiles, busy, isRegion, note.id, queuedImages, siteId ] );
+	}, [ addFiles, busy, isRegion, note.id, queuedImages, siteId, reservedImage ] );
 
 	const removeImage = ( id: string ) => {
 		if ( ! isRegion || ! isAnnotationCapture( note, id ) ) {
@@ -312,10 +328,13 @@ function NoteEditor( {
 
 	const hasContent = hasAnnotationContent( note );
 	const { data: preferences } = useUserPreferences();
-	const batchNotes = preferences?.batchAnnotations ?? true;
-	const submit = ( sendImmediately = false ) => {
-		if ( ! hasContent || editorBusy || confirmingDiscard ) return;
-		if ( batchNotes && ! sendImmediately ) stageAnnotations( siteId, [ note.id ], true );
+	const batchByDefault = preferences?.batchAnnotations ?? true;
+	const shouldBatch = ( modified: boolean ) => ! directSendOnly && batchByDefault !== modified;
+	const batchNotes = shouldBatch( usePrimaryModifier() );
+	const submit = ( event: KeyboardEvent | MouseEvent ) => {
+		if ( sendDisabled || ! hasContent || editorBusy || confirmingDiscard ) return;
+		if ( shouldBatch( matchesShortcutModifiers( event ) ) )
+			stageAnnotations( siteId, [ note.id ], true );
 		else onSend( [ note.id ] );
 		closeAnnotationEditor( siteId );
 	};
@@ -398,7 +417,7 @@ function NoteEditor( {
 					onKeyDown={ ( event ) => {
 						if ( isImeComposing( event ) || event.key !== 'Enter' || event.shiftKey ) return;
 						event.preventDefault();
-						submit( isShortcut( event.nativeEvent, 'Enter' ) );
+						submit( event.nativeEvent );
 					} }
 				/>
 				{ confirmingDiscard ? (
@@ -426,18 +445,23 @@ function NoteEditor( {
 									focusableWhenDisabled={ false }
 									shape="round"
 									label={ batchNotes ? __( 'Add annotation to batch' ) : __( 'Send annotation' ) }
-									disabled={ ! hasContent || editorBusy }
-									onClick={ () => submit() }
+									disabled={ sendDisabled || ! hasContent || editorBusy }
+									onClick={ ( event ) => submit( event.nativeEvent ) }
 								/>
 							}
 						/>
 						<TooltipShortcutContent
-							shortcuts={ [
-								{ label: batchNotes ? __( 'Add' ) : __( 'Send' ), shortcut: '↵' },
-								...( batchNotes
-									? [ { label: __( 'Send' ), shortcut: displayShortcut.primary( '↵' ) } ]
-									: [] ),
-							] }
+							shortcuts={
+								directSendOnly
+									? [ { label: __( 'Send' ), shortcut: '↵' } ]
+									: [
+											{ label: batchByDefault ? __( 'Add' ) : __( 'Send' ), shortcut: '↵' },
+											{
+												label: batchByDefault ? __( 'Send' ) : __( 'Add' ),
+												shortcut: displayShortcut.primary( '↵' ),
+											},
+									  ]
+							}
 						/>
 					</Tooltip>
 				) }

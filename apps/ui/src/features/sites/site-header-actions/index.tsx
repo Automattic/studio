@@ -69,26 +69,26 @@ export function SiteHeaderSpace() {
 export function SiteHeaderActions( { site }: { site: SiteDetails } ) {
 	const { attachActions } = useSiteHeader();
 	const inset = useInlineEndControlsInset();
+	const live = isLiveSiteId( site.id );
 	return (
-		<div
-			className={ styles.root }
-			style={ { paddingInlineEnd: `calc( var( --band-inset ) + ${ inset }px )` } }
-			data-site-header-actions
-		>
+		<div className={ styles.root } style={ { paddingInlineEnd: inset } } data-site-header-actions>
 			<div ref={ attachActions } className={ styles.actions }>
 				<div data-site-header-delivery className={ styles.delivery }>
-					{ isLiveSiteId( site.id ) ? (
-						<LiveSiteStatus key={ site.id } site={ site } />
-					) : (
-						<LocalSiteActions site={ site } />
-					) }
+					<span data-site-header-publish className={ styles.publish }>
+						{ live ? (
+							<LiveSiteStatus key={ site.id } site={ site } />
+						) : (
+							<PublishButton key={ site.id } site={ site } />
+						) }
+					</span>
+					{ ! live && <SiteLifecycleButton site={ site } /> }
 				</div>
 			</div>
 		</div>
 	);
 }
 
-function LocalSiteActions( { site }: { site: SiteDetails } ) {
+function SiteLifecycleButton( { site }: { site: SiteDetails } ) {
 	const [ suppressCancelHover, setSuppressCancelHover ] = useState( false );
 	const { mutate: start } = useStartSiteWithChat();
 	const stop = useStopSiteAction();
@@ -99,49 +99,44 @@ function LocalSiteActions( { site }: { site: SiteDetails } ) {
 	// Publish already shows the spinner while a sync runs.
 	const showBusy = visualBusy && activity?.kind !== 'pending';
 	return (
-		<>
-			<span data-site-header-publish className={ styles.publish }>
-				<PublishButton key={ site.id } site={ site } />
-			</span>
-			<IconButton
-				className={ styles.lifecycle }
-				icon={
-					showBusy ? (
-						<>
-							<Spinner
-								aria-hidden="true"
-								className={ canStopStart ? styles.startSpinner : undefined }
-							/>
-							{ canStopStart && (
-								<SquareIcon fill="currentColor" className={ styles.cancelStartIcon } />
-							) }
-						</>
-					) : visualRunning ? (
-						<SquareIcon fill="currentColor" />
-					) : (
-						<PlayIcon />
-					)
-				}
-				label={
-					stoppingStart
-						? __( 'Stopping' )
-						: starting && ! canStopStart
-						? __( 'Starting site' )
-						: visualRunning || canStopStart
-						? __( 'Stop site' )
-						: __( 'Start site' )
-				}
-				aria-busy={ showBusy || undefined }
-				tooltipSide="bottom"
-				disabled={ disabled }
-				data-start-clicked={ ( suppressCancelHover && canStopStart ) || undefined }
-				onPointerLeave={ () => setSuppressCancelHover( false ) }
-				onBlur={ () => setSuppressCancelHover( false ) }
-				onClick={ () => {
-					setSuppressCancelHover( ! visualRunning && ! visualBusy );
-					( site.running || canStopStart ? stop : start )( site.id );
-				} }
-			/>
-		</>
+		<IconButton
+			className={ styles.lifecycle }
+			icon={
+				showBusy ? (
+					<>
+						<Spinner
+							aria-hidden="true"
+							className={ canStopStart ? styles.startSpinner : undefined }
+						/>
+						{ canStopStart && (
+							<SquareIcon fill="currentColor" className={ styles.cancelStartIcon } />
+						) }
+					</>
+				) : visualRunning ? (
+					<SquareIcon fill="currentColor" />
+				) : (
+					<PlayIcon />
+				)
+			}
+			label={
+				stoppingStart
+					? __( 'Stopping' )
+					: starting && ! canStopStart
+					? __( 'Starting site' )
+					: visualRunning || canStopStart
+					? __( 'Stop site' )
+					: __( 'Start site' )
+			}
+			aria-busy={ showBusy || undefined }
+			tooltipSide="bottom"
+			disabled={ disabled }
+			data-start-clicked={ ( suppressCancelHover && canStopStart ) || undefined }
+			onPointerLeave={ () => setSuppressCancelHover( false ) }
+			onBlur={ () => setSuppressCancelHover( false ) }
+			onClick={ () => {
+				setSuppressCancelHover( ! visualRunning && ! visualBusy );
+				( site.running || canStopStart ? stop : start )( site.id );
+			} }
+		/>
 	);
 }

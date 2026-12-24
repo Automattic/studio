@@ -1,6 +1,7 @@
 /**
  * Annotation inspector injected into a site page: the Desktop preview's
- * `<webview>` and the CLI's annotation browser both evaluate it after each load.
+ * `<webview>` and the CLI's annotation browser both evaluate it after each load,
+ * and a framed page's bridge runs it when the app sends it (`FRAME_INSPECTOR_SCRIPT`).
  *
  * The page only handles geometry: hover highlight, picking an element, and the
  * numbered markers. Note text and attachments stay with the host, which draws
@@ -16,6 +17,10 @@
  * forwarded too, so the host can handle them.
  */
 
+import {
+	FRAME_INSPECTOR_EVENT,
+	INSPECTOR_COMMAND_EVENT,
+} from '@studio/common/lib/preview-shortcuts-script';
 import { PLUS_ICON, RENAME_ICON } from '@studio/ds/icons/paths';
 import { createDrawingGeometry } from './drawing';
 import {
@@ -30,9 +35,7 @@ import { getAnnotationToolShortcut, type AnnotationTool } from './shortcuts';
 import type { VisualAnnotationTarget } from '@studio/agent/protocol/visual-annotations';
 
 export const INSPECTOR_BRIDGE_PREFIX = '__studio-inspector__:';
-export const INSPECTOR_COMMAND_EVENT = '__studio-inspector-command';
-
-export const DESIGN_INSPECTOR_EVENT = '__studio-design-inspector';
+export { FRAME_INSPECTOR_EVENT, INSPECTOR_COMMAND_EVENT };
 function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, setup = '' ) {
 	return String.raw`
 (() => {
@@ -520,6 +523,12 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 		${ JSON.stringify( commandEvent ) },
 		(e) => {
 			if (!e.detail) return;
+			if (e.detail.pickAt) {
+				const { x, y } = e.detail.pickAt;
+				const element = document.elementFromPoint(x, y);
+				if (element && !state.busy && !host.contains(element)) pick(element, x, y);
+				return;
+			}
 			if (typeof e.detail.clearSelection === 'string') {
 				if (!gesture && pendingSelection?.id === e.detail.clearSelection) { clearSelection(); schedule(); }
 				return;
@@ -681,6 +690,11 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 		},
 		{ capture: true, signal: abort.signal }
 	);
+	function pick(element, clientX, clientY) {
+		selected = element;
+		hovered = selected;
+		emit({ type: 'pick', target: metadata(selected, { clientX, clientY }), anchor: markerAnchor({ left: clientX, top: clientY }) });
+	}
 	document.addEventListener(
 		'click',
 		(e) => {
@@ -690,9 +704,7 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 			if (suppressClick) { suppressClick = false; return; }
 			if (state.busy || state.tool === 'draw') return;
 			if (!(e.target instanceof Element)) return;
-			selected = e.target;
-			hovered = selected;
-			emit({ type: 'pick', target: metadata(selected, e), anchor: markerAnchor({ left: e.clientX, top: e.clientY }) });
+			pick(e.target, e.clientX, e.clientY);
 		},
 		{ capture: true, signal: abort.signal }
 	);
@@ -789,8 +801,9 @@ export function isolatedInspectorScript( binding: string, commandEvent: string )
 		commandEvent
 	);
 }
-export const DESIGN_INSPECTOR_SCRIPT = inspectorScript(
-	`window.dispatchEvent(new CustomEvent('${ DESIGN_INSPECTOR_EVENT }', {detail: PREFIX + JSON.stringify(event)}));`
+// The inspector for a frame: the design system's, and a site page's, whose bridge passes it on.
+export const FRAME_INSPECTOR_SCRIPT = inspectorScript(
+	`window.dispatchEvent(new CustomEvent('${ FRAME_INSPECTOR_EVENT }', {detail: PREFIX + JSON.stringify(event)}));`
 );
 
 export type BrowserShortcutCommand = 'back' | 'forward' | 'reload';

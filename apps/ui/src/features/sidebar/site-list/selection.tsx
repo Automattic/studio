@@ -256,7 +256,7 @@ export function SidebarSelection( {
 								( viewing && aiSessionBelongsToSite( viewing, site ) ) )
 					);
 					if ( viewingDeleted && router.state.location.href === deletingFrom.current ) {
-						void router.navigate( { to: '/' } );
+						void router.navigate( { to: '/leave', search: true } );
 					}
 				} }
 			/>

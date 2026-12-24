@@ -1,8 +1,8 @@
 import crypto from 'crypto';
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import { promisify } from 'util';
+import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
 import { __ } from '@wordpress/i18n';
 import { openExporter, type PullSource } from 'cli/lib/pull/pull-source';
 import { toLoggerError, wpcomSites } from 'cli/lib/sync-api';
@@ -13,7 +13,7 @@ import { LoggerError } from 'cli/logger';
  * site would let two local sites pulling the same remote replace each other's key mid-pull.
  */
 function getReprintKeyPath(): string {
-	return path.join( os.homedir(), '.studio', 'reprint-key.pem' );
+	return path.join( getConfigDirectory(), 'reprint-key.pem' );
 }
 
 /** The argument every Reprint command that signs requests needs. */

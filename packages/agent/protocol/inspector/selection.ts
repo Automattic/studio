@@ -1,6 +1,6 @@
 import type { VisualAnnotationTarget } from '@studio/agent/protocol/visual-annotations';
 
-export interface AnnotationRect {
+interface AnnotationRect {
 	left: number;
 	top: number;
 	width: number;

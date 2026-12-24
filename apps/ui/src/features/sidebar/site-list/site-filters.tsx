@@ -9,6 +9,8 @@ function getSiteFilterLabel( filter: SiteFilter ) {
 	switch ( filter ) {
 		case 'local':
 			return __( 'Local' );
+		case 'preview':
+			return __( 'Previews' );
 		case 'live':
 			return __( 'Live' );
 		case 'all':
@@ -38,6 +40,7 @@ function SiteFilterItems( { filter, onChange }: SiteFilterProps ) {
 					<Menu.RadioItem value="all">{ getSiteFilterLabel( 'all' ) }</Menu.RadioItem>
 				) }
 				<Menu.RadioItem value="local">{ getSiteFilterLabel( 'local' ) }</Menu.RadioItem>
+				<Menu.RadioItem value="preview">{ getSiteFilterLabel( 'preview' ) }</Menu.RadioItem>
 				<Menu.RadioItem value="live">{ getSiteFilterLabel( 'live' ) }</Menu.RadioItem>
 			</Menu.RadioGroup>
 		</>

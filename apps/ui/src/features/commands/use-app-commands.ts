@@ -11,20 +11,20 @@ import { useSessions } from '@/data/queries/use-sessions';
 import { useSaveUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenFeedback } from '@/data/use-open-feedback';
 import { useOpenSettings } from '@/data/use-open-settings';
-import { useOpenSite } from '@/data/use-open-site';
-import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
+import { useOpenSite, useRevealSiteChat } from '@/data/use-open-site';
 import { useSidebarOpen, useToggleSidebar } from '@/data/use-sidebar-collapsed';
 import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
 import { getAppCommands, getPaletteChats } from '@/features/commands/studio-commands';
 import { useSettingCommands } from '@/features/commands/use-setting-commands';
 import { useCollapseAll } from '@/features/sidebar';
 import { useOpenAddSite } from '@/features/sites';
-import type { SiteDetails } from '@/data/core';
+import { useConnector, type SiteDetails } from '@/data/core';
 
 const NO_SITES: SiteDetails[] = [];
 
 // The commands available everywhere: sites, chats, settings and the app's own.
 export function useAppCommands( siteId?: string ) {
+	const connector = useConnector();
 	const panelCommand = usePanelCommand( siteId );
 	const navigate = useNavigate();
 	const openSettings = useOpenSettings();
@@ -32,7 +32,7 @@ export function useAppCommands( siteId?: string ) {
 	const sites = useWorkspaceSites() ?? NO_SITES;
 	const { data: sessions = [] } = useSessions();
 	const openSite = useOpenSite();
-	const preview = useOptionalSessionPreviewUI();
+	const revealChat = useRevealSiteChat();
 	const runLayoutTransition = useUserWorkspaceLayoutTransition();
 	const sidebarOpen = useSidebarOpen();
 	const toggleSidebar = useToggleSidebar();
@@ -41,7 +41,7 @@ export function useAppCommands( siteId?: string ) {
 	useEffect( () => {
 		if ( ! pendingSidebarToggle || hasOpenDialog ) return;
 		setPendingSidebarToggle( false );
-		toggleSidebar();
+		toggleSidebar?.();
 	}, [ pendingSidebarToggle, hasOpenDialog, toggleSidebar ] );
 	const colorScheme = useColorScheme();
 	const savePreferences = useSaveUserPreferences();
@@ -57,6 +57,9 @@ export function useAppCommands( siteId?: string ) {
 		sidebarOpen,
 		panelCommand,
 		settingCommands,
+		guestLogin: connector.capabilities.guest
+			? ( signup ) => void connector.authenticate( signup )
+			: undefined,
 		openAddSite: () => openAddSite(),
 		openSettings: () => openSettings(),
 		openSite,
@@ -64,7 +67,7 @@ export function useAppCommands( siteId?: string ) {
 			const owner = findAiSessionOwnerSite( sites, session );
 			runLayoutTransition(
 				() => {
-					if ( owner ) preview?.setChatHidden( false, owner.id );
+					if ( owner ) revealChat( owner.id );
 					return navigate( { to: '/sessions/$sessionId', params: { sessionId: session.id } } );
 				},
 				owner?.id
@@ -74,7 +77,7 @@ export function useAppCommands( siteId?: string ) {
 			savePreferences.mutate( preferences, {
 				onError: () => toast.error( __( 'Couldn’t save your settings' ) ),
 			} ),
-		toggleSidebar: () => setPendingSidebarToggle( true ),
+		toggleSidebar: toggleSidebar && ( () => setPendingSidebarToggle( true ) ),
 		openFeedback,
 		collapseAll,
 	} );

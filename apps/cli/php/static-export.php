@@ -48,6 +48,15 @@ function studio_static_temp_files_dir( $options ) {
 WP_CLI::add_wp_hook( 'option_simply-static', 'studio_static_temp_files_dir' );
 WP_CLI::add_wp_hook( 'default_option_simply-static', 'studio_static_temp_files_dir' );
 
+// Tells the site's preview bridge to stay out of the exported pages.
+WP_CLI::add_wp_hook(
+	'ss_remote_get_args',
+	function ( $args ) {
+		$args['headers'] = array_merge( isset( $args['headers'] ) ? (array) $args['headers'] : array(), array( 'X-Studio-Static-Export' => '1' ) );
+		return $args;
+	}
+);
+
 // Run the job queue inline in this process instead of through loopback requests.
 WP_CLI::add_wp_hook( 'wp_archive_creation_job_loopback_available', '__return_false' );
 // GET_LOCK()/IS_USED_LOCK() don't exist on SQLite, and this process is the only worker.
@@ -65,10 +74,32 @@ WP_CLI::add_wp_hook(
 	}
 );
 
-// Simply Static's list of asset extensions misses AVIF, so AVIF images were never exported.
+// Simply Static copies assets from disk rather than requesting them, and refuses the ones that
+// resolve outside the site folder, such as the files of a symlinked theme or plugin. It reads the
+// list of asset extensions at the start of each fetch, right after `ss_find_excludable`: an empty
+// list for that one read makes it request the file from the running site, like a page.
+$studio_static_request_asset = false;
+WP_CLI::add_wp_hook(
+	'ss_find_excludable',
+	function ( $excludable, $static_page ) use ( &$studio_static_request_asset ) {
+		$studio_static_request_asset = false;
+		$studio_static_request_asset = false === $excludable
+			&& \Simply_Static\Util::is_local_asset_url( $static_page->url )
+			&& is_wp_error( \Simply_Static\Util::resolve_local_asset_path( $static_page->url ) );
+		return $excludable;
+	},
+	PHP_INT_MAX,
+	2
+);
+
 WP_CLI::add_wp_hook(
 	'simply_static_allowed_local_asset_extensions',
-	function ( $extensions ) {
+	function ( $extensions ) use ( &$studio_static_request_asset ) {
+		if ( $studio_static_request_asset ) {
+			$studio_static_request_asset = false;
+			return array();
+		}
+		// Simply Static's list misses AVIF, so AVIF images were never exported.
 		return array_merge( $extensions, array( 'avif' ) );
 	}
 );
@@ -115,6 +146,55 @@ WP_CLI::add_wp_hook(
 	2
 );
 
+// Pages and their styles use root-relative URLs, so they keep working when the address they are
+// hosted at changes: browsers refuse fonts from another origin, even one that redirects back.
+// Feeds, sitemaps and text files are read outside of the site and need the full address.
+$studio_static_current_page = null;
+$studio_static_set_page     = function ( $value, $static_page ) use ( &$studio_static_current_page ) {
+	$studio_static_current_page = $static_page;
+	return $value;
+};
+$studio_static_clear_page   = function ( $value = null ) use ( &$studio_static_current_page ) {
+	$studio_static_current_page = null;
+	return $value;
+};
+WP_CLI::add_wp_hook( 'ss_find_excludable', $studio_static_set_page, 10, 2 );
+// The 404 page is fetched by a task of its own, without the hook above.
+WP_CLI::add_wp_hook( 'simply_static_relative_filename', $studio_static_set_page, 10, 2 );
+// Sitemaps of SEO plugins are rewritten between pages and tasks.
+WP_CLI::add_wp_hook( 'ss_finished_fetching_pages', $studio_static_clear_page, 1 );
+WP_CLI::add_wp_hook( 'simply_static_class_name', $studio_static_clear_page );
+
+WP_CLI::add_wp_hook(
+	'ss_get_option_destination_url_type',
+	function ( $type ) use ( &$studio_static_current_page ) {
+		foreach ( array( 'html', 'css', 'json' ) as $page_type ) {
+			if ( $studio_static_current_page && $studio_static_current_page->is_type( $page_type ) ) {
+				return 'relative';
+			}
+		}
+		return $type;
+	}
+);
+
+// Social networks read these tags without resolving relative URLs.
+WP_CLI::add_wp_hook(
+	'ss_dom_before_save',
+	function ( $dom ) use ( $studio_static_config ) {
+		if ( empty( $studio_static_config['destinationUrl'] ) || ! $dom instanceof DOMDocument ) {
+			return $dom;
+		}
+		foreach ( $dom->getElementsByTagName( 'meta' ) as $meta ) {
+			$name = $meta->getAttribute( 'property' ) ?: $meta->getAttribute( 'name' );
+			if ( preg_match( '/^(og|twitter):/', $name ) && preg_match( '#^/(?!/)#', $meta->getAttribute( 'content' ) ) ) {
+				$meta->setAttribute( 'content', untrailingslashit( $studio_static_config['destinationUrl'] ) . $meta->getAttribute( 'content' ) );
+			}
+		}
+		return $dom;
+	},
+	1
+);
+
 function studio_static_additional_urls() {
 	// Only referenced from the inline emoji settings JSON, which isn't crawled.
 	$urls = array( includes_url( 'js/wp-emoji-release.min.js' ) );
@@ -152,6 +232,7 @@ WP_CLI::add_command(
 			->set( 'urls_to_exclude', implode( "\n", array( '/\/wp-admin\/(?:[^?#]*\.php)?(?:[?#]|$)/', '/wp-login.php', '/xmlrpc.php' ) ) )
 			->set( 'additional_urls', implode( "\n", studio_static_additional_urls() ) );
 
+		$options->set( 'relative_path', '' );
 		$destination = wp_parse_url( $studio_static_config['destinationUrl'] ?? '' );
 		if ( ! empty( $destination['host'] ) ) {
 			$options
@@ -159,9 +240,7 @@ WP_CLI::add_command(
 				->set( 'destination_scheme', $destination['scheme'] . '://' )
 				->set( 'destination_host', $destination['host'] . ( isset( $destination['port'] ) ? ':' . $destination['port'] : '' ) );
 		} else {
-			$options
-				->set( 'destination_url_type', 'relative' )
-				->set( 'relative_path', '' );
+			$options->set( 'destination_url_type', 'relative' );
 		}
 		$options->save();
 
@@ -173,6 +252,10 @@ WP_CLI::add_command(
 					WP_CLI::error( 'Static export failed: ' . $message, false );
 					exit( 1 );
 				}
+				// Pages and files that could not be fetched are left out of a successful export. Simply
+				// Static also queues, and never fetches, the path of the feed redirect file it writes.
+				$skipped = \Simply_Static\Page::query()->where( "error_message IS NOT NULL AND url LIKE 'http%'" )->find();
+				file_put_contents( __DIR__ . '/skipped.json', wp_json_encode( wp_list_pluck( $skipped, 'url' ) ) );
 				WP_CLI::success( 'Static export complete.' );
 			},
 			10,

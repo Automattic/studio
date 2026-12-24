@@ -38,7 +38,7 @@
 		},
 		{
 			"name": "site-settings-domain",
-			"description": "Site settings → Local domain with Use custom domain and Enable HTTPS (not saved)",
+			"description": "Site settings → Local address with Use custom domain and Enable HTTPS (not saved)",
 			"meta": { "pages": [ "ssl-in-studio.md" ] },
 			"steps": [
 				{
@@ -70,7 +70,7 @@
 							"name": "General",
 							"exact": true
 						},
-						"text": "Local domain",
+						"text": "Local address",
 						"exact": true
 					}
 				}

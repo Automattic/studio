@@ -7,13 +7,27 @@ import {
 } from '@tanstack/react-router';
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach } from 'vitest';
+import { afterEach, beforeEach, onTestFinished, vi } from 'vitest';
 import { App } from '@/app';
 import { AppProviders } from '@/app/app-providers';
 import { useSyncActivityEvents } from '@/data/queries/use-sync-site';
 import { resetAppMessagesForTests } from '@/data/app-messages';
+import { resetLiveSiteConnectionsForTests } from '@/data/live-site-connection';
+import { NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
 import { createFakeConnector, type FakeConnector } from './fake-connector';
 import type { ReactNode } from 'react';
+
+export function mockNarrowWorkspace() {
+	const matchMedia = window.matchMedia.bind( window );
+	const media = vi
+		.spyOn( window, 'matchMedia' )
+		.mockImplementation( ( query ) =>
+			query === NARROW_WORKSPACE_QUERY
+				? { ...matchMedia( query ), matches: true }
+				: matchMedia( query )
+		);
+	onTestFinished( () => media.mockRestore() );
+}
 
 export function createTestQueryClient() {
 	return new QueryClient( {
@@ -27,6 +41,9 @@ export function createTestQueryClient() {
 afterEach( () => {
 	resetAppMessagesForTests();
 } );
+
+// Before each test: tearing a test down fires `focus`, which a chat still mounted answers.
+beforeEach( resetLiveSiteConnectionsForTests );
 
 interface RenderOptions {
 	connector?: FakeConnector;

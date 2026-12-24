@@ -8,7 +8,7 @@ import { useTourProgress, useUpdateTourProgress } from '@/data/queries/use-tour-
 import { useSites } from '@/data/queries/use-sites';
 import { useRevealSiteChat } from '@/data/use-open-site';
 import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
-import { useTourTracking } from '@/data/tour-analytics';
+import { useTourLifecycle, useTourTracking } from '@/data/tour-analytics';
 import { FeaturePopover, replaceOpenDialogs } from '@studio/ds';
 import { TOUR_REPLAY_EVENT, useReplayTour } from './use-replay-tour';
 import { usePausedTourNotice } from './use-paused-tour';
@@ -210,6 +210,11 @@ export function Tour( {
 	};
 	usePausedTourNotice( inSiteDialog ? undefined : progress, sites );
 	const step = progress?.pause ? undefined : progress?.step;
+	useTourLifecycle(
+		inSiteDialog,
+		progress?.step,
+		step === 'create' && ! addSite && sites?.length === 0
+	);
 	const activeSiteId = siteId ?? preview?.siteId ?? sites?.[ 0 ]?.id;
 	const sidebarStep = step === 'intro' || step === 'more-sites';
 	const sidebarClosed = sidebarStep && !! anchor?.hasAttribute( 'data-sidebar-toggle' );
@@ -461,7 +466,7 @@ export function Tour( {
 		};
 	}, [ anchor, descriptionId, open ] );
 	const track = useTourTracking(
-		targetStep ?? 'unknown',
+		targetStep,
 		open,
 		step === 'composer'
 			? composerBlocked
@@ -531,7 +536,7 @@ export function Tour( {
 	};
 	const firstStep = step === 'create' && createStage === 'gallery' && galleryStep === 'fresh';
 	const focusAnchor = () => getFocusTarget( anchor )?.focus();
-	const finish = ( next: Step, action = 'next' ) => {
+	const finish = ( next: typeof content.next | 'annotate' | 'skipped', action = 'next' ) => {
 		track( action, next );
 		if (
 			( next === 'completed' || next === 'skipped' ) &&

@@ -96,12 +96,6 @@ describe( 'tool display helpers', () => {
 		expect( detail.endsWith( '…' ) ).toBe( true );
 	} );
 
-	it( 'adds human names for Studio-specific visual tools', () => {
-		expect( getToolDisplayName( 'take_screenshot' ) ).toBe( 'Take screenshot' );
-		expect( getToolDisplayName( 'inspect_design' ) ).toBe( 'Inspect design' );
-		expect( getToolDisplayName( 'open_annotation_browser' ) ).toBe( 'Open annotation browser' );
-	} );
-
 	it( 'shows a screenshot target from a url or a local site', () => {
 		expect( getToolDetail( 'take_screenshot', { url: 'http://localhost:8888/pricing' } ) ).toBe(
 			'http://localhost:8888/pricing'

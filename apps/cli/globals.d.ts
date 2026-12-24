@@ -6,3 +6,13 @@ declare const __MINIMUM_NODE_VERSION__: string;
 
 declare module 'wpcom-xhr-request';
 declare module '@wp-playground/blueprints/blueprint-schema-validator';
+
+declare module '*.woff2?inline' {
+	const dataUrl: string;
+	export default dataUrl;
+}
+
+declare module '*.svg?raw' {
+	const content: string;
+	export default content;
+}

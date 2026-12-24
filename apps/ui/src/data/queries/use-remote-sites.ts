@@ -2,7 +2,6 @@ import {
 	getProvider,
 	getProviderSites,
 	SITES_PROVIDER_IDS,
-	type ProviderSites,
 	type SitesProviderId,
 } from '@studio/providers';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -29,13 +28,28 @@ export const publishTargetQueryKey = ( siteId: string ) => [ 'publish-target', s
 export const remotePublishTargetKey = ( provider: SitesProviderId, id: string | number ) =>
 	`${ provider }:site:${ id }`;
 
+// Sites whose agents the user can chat with but which they can't change are only for multiplayer
+// mode, in development. Without their agents, live mode leaves them out.
+export async function fetchAccountSites< Id extends SitesProviderId >(
+	connector: Connector,
+	provider: Id
+) {
+	const sites = ( await connector.listAccountSites( provider ) ) as AccountSite< Id >[];
+	const { agentsOnly } = getProviderSites( provider );
+	const isHidden = ( site: AccountSite< Id > ) => !! ( site.agents && agentsOnly?.( site ) );
+	if ( ! sites.some( isHidden ) || ( await connector.getUserPreferences() ).multiplayer ) {
+		return sites;
+	}
+	return sites.map( ( site ) => ( isHidden( site ) ? { ...site, agents: undefined } : site ) );
+}
+
 export function accountSitesQuery< Id extends SitesProviderId >(
 	connector: Connector,
 	provider: Id
 ) {
 	return {
 		queryKey: accountSitesQueryKey( provider ),
-		queryFn: async () => ( await connector.listAccountSites( provider ) ) as AccountSite< Id >[],
+		queryFn: () => fetchAccountSites( connector, provider ),
 		staleTime: 5 * 60 * 1000,
 	};
 }
@@ -47,13 +61,13 @@ export function allRemoteConnectionsQuery( connector: Connector, provider: Sites
 	};
 }
 
-function excludeConnectedSites< Site extends ProviderSites[ SitesProviderId ] >(
+function pickableSites< Site extends AccountSite >(
 	sites: Site[] | undefined,
 	connections: RemoteSiteConnection< SitesProviderId >[] | undefined
 ) {
 	if ( ! sites ) return undefined;
 	const connectedIds = new Set( ( connections ?? [] ).map( ( site ) => site.id ) );
-	return sites.filter( ( site ) => ! connectedIds.has( site.id ) );
+	return sites.filter( ( site ) => ! site.preview && ! connectedIds.has( site.id ) );
 }
 
 // The providers this app publishes to or pulls from, leaving out those whose sites only the user's
@@ -148,7 +162,7 @@ export function usePickableSitesByProvider( providers: SitesProviderId[] ) {
 			provider,
 			data:
 				account.isSuccess && connected.isSuccess
-					? excludeConnectedSites( account.data, connected.data ) ?? []
+					? pickableSites( account.data, connected.data ) ?? []
 					: [],
 			isLoading: account.isLoading || connected.isLoading,
 			isFetching: account.isFetching || connected.isFetching,

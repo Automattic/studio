@@ -139,6 +139,7 @@
 		"react/set-state-in-render": "error",
 		"react/unsupported-syntax": "warn",
 		"studio/no-module-level-translations": "error",
+		"studio/require-button-icon-position": "error",
 		"jest-dom/prefer-checked": "error",
 		"jest-dom/prefer-empty": "error",
 		"jest-dom/prefer-enabled-disabled": "error",
@@ -182,7 +183,6 @@
 		{
 			"files": [
 				"**/*.ts",
-				"src/tests/**/*.{ts,tsx}",
 				"scripts/**/*.js",
 				"scripts/**/*.cjs"
 			],
@@ -267,8 +267,6 @@
 									"@studio/agent/node/sessions/**",
 									"!@studio/agent/node/sessions/manage",
 									"!@studio/agent/node/sessions/manage/**",
-									"!@studio/agent/node/sessions/placement",
-									"!@studio/agent/node/sessions/placement/**",
 									"!@studio/agent/node/sessions/root-migration",
 									"!@studio/agent/node/sessions/root-migration/**",
 									"!@studio/agent/node/sessions/store",
@@ -550,6 +548,7 @@
 									"@studio/providers/**",
 									"!@studio/providers/wpcom",
 									"!@studio/providers/wpcom/**",
+									"!@studio/providers/site-agent",
 									"!@studio/providers/ui"
 								],
 								"message": "Surfaces read @studio/providers; its services run in the backends and the agent."
@@ -781,6 +780,55 @@
 									"!@studio/providers/ui"
 								],
 								"message": "Surfaces read @studio/providers; its services run in the backends and the agent."
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"files": [
+				"packages/agent/core/**/*.ts",
+				"packages/agent/browser/**/*.ts",
+				"apps/live/src/**/*.ts"
+			],
+			"excludeFiles": [
+				"packages/agent/**/tests/**",
+				"apps/live/src/**/*.test.ts"
+			],
+			"rules": {
+				"no-restricted-imports": [
+					"error",
+					{
+						"patterns": [
+							{
+								"group": [
+									"node:*",
+									"fs",
+									"fs/**",
+									"path",
+									"os",
+									"url",
+									"child_process",
+									"crypto"
+								],
+								"message": "This code runs in a browser; reach Node through the platform (core/platform.ts)."
+							},
+							{
+								"group": [
+									"@studio/agent/node",
+									"@studio/agent/node/**"
+								],
+								"message": "This code runs in a browser; the Node runtime stays in node/."
+							},
+							{
+								"group": [
+									"playwright",
+									"@earendil-works/pi-coding-agent",
+									"@earendil-works/pi-coding-agent/**"
+								],
+								"allowTypeImports": true,
+								"message": "This code runs in a browser; only types come from Playwright and pi's coding agent."
 							}
 						]
 					}

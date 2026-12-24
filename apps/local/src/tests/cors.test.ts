@@ -12,7 +12,6 @@ beforeAll( async () => {
 		sessionsRoot: path.join( os.tmpdir(), 'studio-test-sessions' ),
 		sitesRoot: path.join( os.tmpdir(), 'studio-test-sites' ),
 		port: 0,
-		allowedOrigins: [ 'https://app.test', 'null' ],
 	} );
 } );
 
@@ -37,13 +36,10 @@ function healthFrom( origin: string ): Promise< http.IncomingMessage > {
 	} );
 }
 
-it( 'lets a UI served elsewhere call with credentials, and nothing else', async () => {
-	const app = await healthFrom( 'https://app.test' );
-	expect( app.headers[ 'access-control-allow-origin' ] ).toBe( 'https://app.test' );
-	expect( app.headers[ 'access-control-allow-credentials' ] ).toBe( 'true' );
-
-	const local = await healthFrom( `http://localhost:${ server.port }` );
-	expect( local.headers[ 'access-control-allow-credentials' ] ).toBeUndefined();
+it( 'answers a `studio ui` origin and refuses any other', async () => {
+	const dev = await healthFrom( 'http://localhost:5400' );
+	expect( dev.headers[ 'access-control-allow-origin' ] ).toBe( 'http://localhost:5400' );
+	expect( dev.headers[ 'access-control-allow-credentials' ] ).toBeUndefined();
 
 	expect( ( await healthFrom( 'null' ) ).statusCode ).toBe( 403 );
 	expect( ( await healthFrom( 'https://evil.test' ) ).statusCode ).toBe( 403 );

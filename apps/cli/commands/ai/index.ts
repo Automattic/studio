@@ -1,3 +1,4 @@
+import { prepareGalleryEdit } from './gallery-edit';
 import {
 	formatReplyPrompt,
 	validateReplyReference,
@@ -5,6 +6,7 @@ import {
 	getMessagePreview,
 	type ReplyReference,
 } from '@studio/agent/protocol/reply-reference';
+import { getMentions, mentionPattern } from '@studio/agent/protocol/bot-mention';
 import {
 	closeSharedBrowser,
 	createAgent,
@@ -18,6 +20,7 @@ import {
 	branchSession,
 	holdAiSession,
 } from '@studio/agent/node/sessions/manage';
+import { CLI_CLIENT } from '@studio/agent/core/clients';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import {
@@ -49,6 +52,7 @@ import {
 	readSelectedAiProvider,
 } from '@studio/common/lib/ai-settings';
 import { readAuthToken } from '@studio/common/lib/auth-token';
+import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import {
 	canUsePaidAiModels,
@@ -65,6 +69,7 @@ import {
 	getProvider,
 	servesAiModel,
 	toStoredProviderId,
+	type AgentClient,
 	type AiModelId,
 	type AiProviderId,
 	type ProviderId,
@@ -72,6 +77,8 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { refreshActiveSite } from 'cli/ai/active-site';
+import { resolveLocalSiteAgent } from 'cli/ai/local-site-agent';
+import { saveTurnCheckpoint } from 'cli/ai/turn-checkpoint';
 import {
 	resolveAiConnection,
 	resolveSiteAgent,
@@ -85,8 +92,9 @@ import { type AiOutputAdapter, JsonAdapter } from 'cli/ai/output-adapter';
 import { replaySessionHistory } from 'cli/ai/sessions/replay';
 import { getActiveSlashCommands, type SlashCommandContext } from 'cli/ai/slash-commands';
 import { AiChatUI } from 'cli/ai/ui';
-import { hasAutomaticCheckpoints, saveCheckpoint } from 'cli/lib/checkpoints';
+import { hasAutomaticCheckpoints } from 'cli/lib/checkpoints';
 import { findSiteByFolder } from 'cli/lib/cli-config/sites';
+import { notifyTerminal } from 'cli/lib/notify';
 import { connectInTerminal, isProviderConnected } from 'cli/lib/providers';
 import { maybeShowTosNotice } from 'cli/lib/tos-notice';
 import { maybeShowUsageNotice } from 'cli/lib/usage-notice';
@@ -97,6 +105,7 @@ import type { SessionManager } from '@earendil-works/pi-coding-agent';
 import type {
 	StudioCustomEntryDataMap,
 	StudioCustomEntryType,
+	StudioTurnClosedData,
 	StudioUserPromptData,
 } from '@studio/agent/protocol/sessions/entry-types';
 import { getSessionSiteAgent } from '@studio/agent/protocol/sessions/active-site';
@@ -199,6 +208,8 @@ export async function runCommand( options: {
 	resumeSession?: LoadedAiSession;
 	resumeSessionId?: string;
 	showLegacyCommandNotice?: boolean;
+	// The app the user writes from, as its host declared it; the terminal otherwise.
+	client?: AgentClient;
 	activeSite?: {
 		id?: string;
 		name: string;
@@ -209,6 +220,7 @@ export async function runCommand( options: {
 } ): Promise< void > {
 	const ui = options.adapter;
 	const isJsonMode = ui instanceof JsonAdapter;
+	const client = options.client ?? CLI_CLIENT;
 	const host: StudioAgentHost = {
 		...cliAgentHost,
 		// Persist images next to the session file (`<session>.screenshots/`)
@@ -593,9 +605,10 @@ export async function runCommand( options: {
 		}
 	}
 
-	async function askUserAndPersistAnswers(
-		questions: AskUserQuestion[]
-	): Promise< Record< string, string > > {
+	async function persistQuestions(
+		questions: AskUserQuestion[],
+		endsTurn = false
+	): Promise< void > {
 		for ( const question of questions ) {
 			await append( ( sm ) =>
 				appendStudioEntry( sm, 'studio.agent_question', {
@@ -606,13 +619,23 @@ export async function runCommand( options: {
 						...( option.image ? { image: option.image } : {} ),
 					} ) ),
 					multiSelect: question.multiSelect,
+					...( endsTurn ? { endsTurn } : {} ),
 					...( question.confirmation ? { confirmation: question.confirmation } : {} ),
 				} )
 			);
 		}
+	}
+
+	async function askUserAndPersistAnswers(
+		questions: AskUserQuestion[]
+	): Promise< Record< string, string > > {
+		await persistQuestions( questions );
 
 		// A declined question is not something the user said.
 		const unattended = ui instanceof JsonAdapter && ui.unattended;
+		if ( ! ( ui instanceof JsonAdapter ) ) {
+			void notifyTerminal( __( 'Studio Code needs your answer' ) );
+		}
 		const answers = await ui.askUser( questions );
 		for ( const question of unattended ? [] : questions ) {
 			const answer = answers[ question.question ];
@@ -648,23 +671,34 @@ export async function runCommand( options: {
 		const thinking = resolveSessionThinking( sm.getEntries(), currentModel );
 		const site = ui.activeSite;
 		const remoteSite = site?.remoteSite;
-		const siteAgent = remoteSite && getSessionSiteAgent( sm.getEntries(), remoteSite );
-		const ai =
-			remoteSite && siteAgent
-				? await resolveSiteAgent( remoteSite, {
-						agentId: siteAgent.agentId,
-						sessionId,
-						model: siteAgent.model,
-				  } )
-				: await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } );
+		const siteData = await refreshActiveSite( site );
+		const siteId = remoteSite ?? site?.id;
+		const siteAgent = siteId ? getSessionSiteAgent( sm.getEntries(), siteId ) : undefined;
+		const mentions = isMultiplayerEnabled() ? getMentions( prompt ) : undefined;
+		// The site decides which of its agents answer, from the mentions and its response policies.
+		const siteAgentOptions = siteAgent && {
+			agentId: siteAgent.agentId,
+			sessionId,
+			// The model was picked for the chat's own agent.
+			model: mentions?.some( ( { id } ) => id !== siteAgent.agentId ) ? undefined : siteAgent.model,
+			client,
+			mentions,
+		};
+		const ai = ! siteAgentOptions
+			? await resolveAiConnection( currentProvider, currentModel, { sessionId, thinking } )
+			: remoteSite
+			? await resolveSiteAgent( remoteSite, siteAgentOptions )
+			: resolveLocalSiteAgent( siteData, !! site?.running, siteAgentOptions );
 
 		ui.beginAgentTurn( sessionId );
 
 		// The active site rides to the runtime, which states it in the system
 		// prompt. Remote (WordPress.com) sites only have a URL and site ID; local
 		// sites have a filesystem path and running state.
-		let enrichedPrompt = formatReplyPrompt( prompt, reply );
-		const siteData = await refreshActiveSite( site );
+		let enrichedPrompt = formatReplyPrompt(
+			siteAgent ? prompt.replace( mentionPattern, '@$1' ) : prompt,
+			reply
+		);
 
 		// Non-image files ride as absolute-path references the agent reads with
 		// its file tools (images travel separately as multimodal content blocks).
@@ -676,21 +710,20 @@ export async function runCommand( options: {
 		// checkpoint fails still runs, noting why.
 		let checkpoint: StudioUserPromptData[ 'checkpoint' ];
 		let checkpointError: string | undefined;
-		if ( siteData && ( await hasAutomaticCheckpoints( siteData ) ) ) {
-			try {
-				const saved = await saveCheckpoint( siteData, { kind: 'prompt', prompt: displayMessage } );
-				checkpoint = { siteId: siteData.id, id: saved.id };
-			} catch ( error ) {
-				checkpointError = getErrorMessage( error );
-				if ( ! isJsonMode ) {
-					ui.showInfo(
-						sprintf(
-							/* translators: %s: why the checkpoint couldn't be saved */
-							__( 'No checkpoint was saved for this prompt: %s' ),
-							checkpointError
-						)
-					);
-				}
+		if ( siteData && ! siteAgent && ( await hasAutomaticCheckpoints( siteData ) ) ) {
+			( { checkpoint, error: checkpointError } = await saveTurnCheckpoint(
+				siteData,
+				displayMessage,
+				ui
+			) );
+			if ( checkpointError && ! isJsonMode ) {
+				ui.showInfo(
+					sprintf(
+						/* translators: %s: why the checkpoint couldn't be saved */
+						__( 'No checkpoint was saved for this prompt: %s' ),
+						checkpointError
+					)
+				);
 			}
 		}
 
@@ -707,7 +740,7 @@ export async function runCommand( options: {
 		const turnStartedAt = Date.now();
 		await recordChatTracksEvent( TRACKS_EVENTS.CODE_MESSAGE_SENT, () => ( {
 			...tracksProps,
-			// Raw prompt, before site context is prepended. Only ever a catalog name.
+			// Only ever a catalog name.
 			ability_name: resolveSkillFromPrompt( prompt ),
 			has_images: images.length > 0,
 			has_files: files.length > 0,
@@ -740,16 +773,53 @@ export async function runCommand( options: {
 			string,
 			{ id: string; payload: StudioAiSessionInputPayload; resolve: ( delivered: boolean ) => void }
 		>();
+		const photo =
+			! remoteSite && ! siteAgent
+				? await prepareGalleryEdit(
+						host,
+						images,
+						reply,
+						sessionId,
+						tracksProps.turn_id,
+						Boolean( visualAnnotations?.length )
+				  )
+				: undefined;
+		if ( photo ) enrichedPrompt += '\n\n' + photo.context;
 		const releaseSession = holdAiSession( sessionId );
+		let galleryImportFailed = false;
+		let galleryUpdate: StudioTurnClosedData[ 'galleryUpdate' ];
 		const agentQuery = agent.runTurn( {
+			liveGalleryEdit:
+				remoteSite && ! siteAgent && reply?.sessionId === sessionId
+					? {
+							entryId: reply.entryId,
+							turnId: tracksProps.turn_id,
+							onUpdated: ( update ) => {
+								galleryUpdate = { ...update, siteId: remoteSite };
+							},
+							onImportFailed: () => {
+								galleryImportFailed = true;
+							},
+					  }
+					: undefined,
 			prompt: enrichedPrompt,
 			images,
 			ai,
 			thinking,
 			session: sm,
 			activeSite: site,
+			client,
 			onAskUser: ( questions ) => askUserAndPersistAnswers( questions ),
+			// A Studio app shows the questions in the chat and sends the answer as the next message.
+			onShowQuestions:
+				ui instanceof JsonAdapter && ui.showsQuestionsInChat
+					? async ( questions ) => {
+							await persistQuestions( questions, true );
+							ui.showQuestions( questions );
+					  }
+					: undefined,
 			unattended: ui instanceof JsonAdapter && ui.unattended,
+			onConnecting: ( connecting ) => ui.setConnecting( connecting ),
 			onEvent: ( event ) => {
 				if ( event.type === 'message_start' && event.message.role === 'user' ) {
 					// Pi delivers the initial user message, then steers in submission order.
@@ -853,11 +923,28 @@ export async function runCommand( options: {
 			await consumeAgentTurnResult;
 		} finally {
 			ui.onSteer = null;
+			try {
+				if ( photo ) {
+					const result = await photo.finish(
+						turnState.status === 'success',
+						site?.path,
+						!! siteData
+					);
+					if ( result === 'import-failed' ) galleryImportFailed = true;
+					else if ( result && siteData ) galleryUpdate = { ...result, siteId: siteData.id };
+				}
+			} catch ( error ) {
+				turnState.status = 'error';
+				turnState.failure = error;
+				turnState.errorMessage = __( 'Couldn’t save the edited image. The original is unchanged.' );
+			}
 			for ( const item of steering.values() ) item.resolve( false );
 			steering.clear();
 			await append( ( s ) =>
 				appendStudioEntry( s, 'studio.turn_closed', {
 					status: turnState.status,
+					...( galleryImportFailed && { galleryImportFailed } ),
+					...( galleryUpdate && { galleryUpdate } ),
 					...( turnState.status === 'error' && turnState.errorMessage
 						? { errorMessage: turnState.errorMessage }
 						: {} ),
@@ -912,7 +999,7 @@ export async function runCommand( options: {
 				options.initialReply
 			);
 			const jsonStatus = result.status === 'interrupted' ? 'error' : result.status;
-			( ui as JsonAdapter ).emitTurnCompleted( jsonStatus, result.sessionId, undefined, {
+			( ui as JsonAdapter ).emitTurnCompleted( jsonStatus, result.sessionId, {
 				turnId: result.turnId,
 				edits: result.edits,
 			} );

@@ -179,7 +179,7 @@ export function ModelPicker( {
 	const filter = showSearch ? query.trim().toLocaleLowerCase() : '';
 	const { loopbackSignIn } = connector.capabilities;
 	const availableProviders = getAvailableAiProviderOptions(
-		getConnectableAiProviders( loopbackSignIn ),
+		getConnectableAiProviders( connector.capabilities ),
 		loopbackSignIn,
 		aiSettings
 	);
@@ -250,18 +250,16 @@ export function ModelPicker( {
 						<ModelProviderIcon provider={ item.provider } method={ item.method } />
 						<span className={ styles.modelLabel }>{ item.label }</span>
 						{ item.locked && (
-							<TriangleAlertIcon data-icon="inline-end" className={ styles.lockedIcon } />
+							<span data-icon="inline-end" className={ styles.lockedReason } aria-hidden="true">
+								{ __( 'Needs credits' ) }
+								<TriangleAlertIcon />
+							</span>
 						) }
 					</Menu.RadioItem>
 				);
 				// A locked model can't be used, so its row explains why in place of the pin.
 				if ( item.locked ) {
-					return (
-						<Tooltip key={ item.key }>
-							<TooltipTrigger render={ row } />
-							<TooltipContent side="inline-end">{ __( 'Needs credits' ) }</TooltipContent>
-						</Tooltip>
-					);
+					return row;
 				}
 				const action = row;
 				if ( ! preferences?.pinnedModels ) return action;
@@ -307,7 +305,6 @@ export function ModelPicker( {
 					<Menu.SubmenuPopup
 						sideOffset={ MODEL_SUBMENU_OFFSET }
 						alignOffset={ -3 }
-						container={ anchor?.ownerDocument.body }
 						aria-label={ __( 'Connect providers' ) }
 					>
 						<ConnectProviderItems
@@ -371,11 +368,7 @@ export function ModelPicker( {
 								: thinkingOptions.default.description }
 						</span>
 					</Menu.SubmenuTrigger>
-					<Menu.SubmenuPopup
-						container={ anchor?.ownerDocument.body }
-						sideOffset={ MODEL_SUBMENU_OFFSET }
-						alignOffset={ -3 }
-					>
+					<Menu.SubmenuPopup sideOffset={ MODEL_SUBMENU_OFFSET } alignOffset={ -3 }>
 						<Menu.RadioGroup
 							aria-label={ __( 'Effort' ) }
 							value={ currentThinking ?? '' }
@@ -405,9 +398,9 @@ export function ModelPicker( {
 				<Menu.SubmenuPopup
 					sideOffset={ MODEL_SUBMENU_OFFSET }
 					alignOffset={ -3 }
-					container={ anchor?.ownerDocument.body }
 					aria-label={ __( 'Other models' ) }
 					className={ showSearch ? styles.searchableModelMenu : undefined }
+					data-has-locked-models={ otherModels.some( ( item ) => item.locked ) || undefined }
 				>
 					{ otherModels.length > 0 && (
 						<>

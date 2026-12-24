@@ -67,7 +67,7 @@
 							}
 						},
 						"role": "button",
-						"name": "Add site",
+						"name": "Create site",
 						"exact": true
 					}
 				},

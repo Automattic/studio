@@ -1,9 +1,9 @@
 import { __ } from '@wordpress/i18n';
 import { Type } from 'typebox';
-import { defineTool, REMOTE_READ } from './define-tool';
-import { dataResult } from './utils';
-import type { StudioAgentHost } from '@studio/agent/node/host';
-import { ToolError } from './tool-error';
+import { defineTool, REMOTE_READ } from '@studio/agent/core/tools/define-tool';
+import { dataResult } from '@studio/agent/core/tools/utils';
+import type { StudioAgentHost } from '@studio/agent/core/host';
+import { ToolError } from '@studio/agent/core/tools/tool-error';
 
 // The WordPress.com sites the stored login can reach. A failure here leaves the
 // local listing intact.

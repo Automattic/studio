@@ -17,6 +17,20 @@ export function getOwnedWebviewContents(
 	return target;
 }
 
+const annotationEnabled = new WeakSet< WebContents >();
+export function setWebviewAnnotationEnabled(
+	event: IpcMainInvokeEvent,
+	id: number,
+	enabled: boolean
+) {
+	const guest = getOwnedWebviewContents( event, id );
+	if ( enabled ) annotationEnabled.add( guest );
+	else annotationEnabled.delete( guest );
+}
+export function canAnnotateWebview( guest: WebContents ) {
+	return annotationEnabled.has( guest );
+}
+
 export function openWebviewDevTools( event: IpcMainInvokeEvent, webContentsId: number ): void {
 	getOwnedWebviewContents( event, webContentsId ).openDevTools( { mode: 'detach' } );
 }

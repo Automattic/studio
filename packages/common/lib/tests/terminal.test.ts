@@ -1,10 +1,7 @@
 /**
  * @vitest-environment node
  */
-import {
-	getTerminalsSupportedOnPlatform,
-	resolveLinuxTerminalLaunch,
-} from '../user-settings/terminal';
+import { resolveLinuxTerminalLaunch } from '../user-settings/terminal';
 
 const SITE = '/home/user/Studio/my site';
 
@@ -78,13 +75,5 @@ describe( 'resolveLinuxTerminalLaunch', () => {
 
 	it( 'returns null when no known terminal is installed', () => {
 		expect( resolveLinuxTerminalLaunch( 'terminal', SITE, findIn() ) ).toBeNull();
-	} );
-} );
-
-describe( 'getTerminalsSupportedOnPlatform', () => {
-	it( 'offers cmux on macOS only', () => {
-		expect( getTerminalsSupportedOnPlatform( 'darwin' ) ).toContain( 'cmux' );
-		expect( getTerminalsSupportedOnPlatform( 'linux' ) ).not.toContain( 'cmux' );
-		expect( getTerminalsSupportedOnPlatform( 'win32' ) ).not.toContain( 'cmux' );
 	} );
 } );

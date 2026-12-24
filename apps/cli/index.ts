@@ -280,6 +280,25 @@ export async function main() {
 		checkpointCommandBuilder
 	);
 
+	studioArgv.command(
+		'email',
+		__( 'Read the email a site sent, which WordPress Studio saves instead of delivering' ),
+		async ( emailYargs ) => {
+			const [
+				{ registerCommand: registerEmailListCommand },
+				{ registerCommand: registerEmailShowCommand },
+			] = await Promise.all( [
+				import( 'cli/commands/email/list' ),
+				import( 'cli/commands/email/show' ),
+			] );
+			registerEmailListCommand( emailYargs );
+			registerEmailShowCommand( emailYargs );
+			emailYargs
+				.version( false )
+				.demandCommand( 1, __( 'You must provide a valid email command' ) );
+		}
+	);
+
 	studioArgv.command( {
 		command: '_publish-status <remoteSiteId>',
 		describe: false,

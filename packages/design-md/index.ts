@@ -214,6 +214,8 @@ export function themeJsonFromDesign(
 			...settings,
 			color: {
 				...( settings.color as object ),
+				// WordPress's own presets would win over the design's of the same name.
+				defaultPalette: false,
 				palette: textFirst(
 					colors.map( ( [ slug, value ] ) => ( {
 						slug,
@@ -238,6 +240,7 @@ export function themeJsonFromDesign(
 							size: dimension( style.fontSize ),
 							name: titleCase( slug ),
 						} ) ),
+					defaultFontSizes: false,
 				},
 			} ),
 			...( spacing.length && {

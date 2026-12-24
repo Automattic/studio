@@ -55,13 +55,14 @@ An answer without a WordPress Studio tool call doesn’t confirm the connection.
 - “Build a WordPress site for my bakery, with a menu page and opening hours.”
 - “Start my site Coffee Shop and take a screenshot of its home page.”
 - “Install WooCommerce on Coffee Shop and add three sample products.”
+- “Redesign Coffee Shop with the work-of-art skill.”
 - “Run an SEO audit on the home page of Coffee Shop.”
 - “Pull my WordPress.com site into WordPress Studio so I can work on it locally.”
 - “Create a preview link of Coffee Shop that I can share.”
 
-Replace Coffee Shop with the name of one of your sites. Pulling a site and creating a preview need a WordPress.com login.
+Replace Coffee Shop with the name of one of your sites. Pulling a site and creating a preview need a WordPress.com login. The work-of-art skill needs a provider that generates images and a model that can see them, both connected in WordPress Studio, and uses the credits of the accounts it runs on.
 
-In the ChatGPT app, when you start a new site, Codex shows rendered design options for its look and layout, and you click the one you want. Codex in the ChatGPT app makes site images with its own image tool, on your ChatGPT plan, rather than through WordPress Studio.
+In the ChatGPT app, when you start a new site, Codex shows rendered design options for its look and layout, and you click the one you want. Codex in the ChatGPT app makes site images with its own image tool, on your ChatGPT plan, rather than through WordPress Studio, except for the creative directions and home page of the work-of-art skill.
 
 ## Troubleshooting
 

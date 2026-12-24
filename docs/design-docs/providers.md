@@ -68,7 +68,7 @@ What surfaces read uses no Node APIs. The services may, where a provider runs a 
 
 Dependencies point one way:
 
-- `@studio/providers` imports no other workspace package but `@studio/ds`, for the forms in `./ui`. WordPress Studio passes in what a provider needs, such as its config.
+- `@studio/providers` imports no other workspace package but `@studio/ds`, for the forms in `./ui`, and `@studio/images`, for the images its services generate. WordPress Studio passes in what a provider needs, such as its config.
 - `@studio/common` holds WordPress Studio's side, next to the rest of the config store: storing provider configs, the selected chat provider and remote-site connections. It may import what surfaces read, for schemas and types, never the services; the apps pass in the provider a stored operation needs.
 
 It is a package of its own because sites and previews are not agent concerns, so the push command must not depend on `@studio/agent`. It isn't part of `@studio/common` because providers must stay free of WordPress Studio's storage, and the browser-safe boundary needs lint enforcement.
@@ -134,7 +134,15 @@ Where WordPress Studio doesn't run on the user's computer (a host without the `l
 
 ### Images
 
-Image generation is available when a connected provider offers it, whichever provider serves chat. WordPress.com does, as do Google Gemini, Meta and OpenAI with an API key; a ChatGPT plan shared with WordPress Studio can't, which its `canGenerateImages( config )` says. When several providers do, the chat's provider generates the images; otherwise the first connected provider that does. The agent gets it from its host, which finds that provider, so the agent never names one.
+Image generation is available when a connected provider offers it, whichever provider serves chat. WordPress.com does, as do Google Gemini, Meta, xAI and OpenAI with an API key; a ChatGPT plan shared with WordPress Studio can't, which its `generatesImages( config )` says. All of them also paint from pictures (`references`), and each renders the canvas nearest to the `size` asked for. When several providers do, the chat's provider generates the images; otherwise the first connected provider that does. The agent gets it from its host, which finds that provider, so the agent never names one.
+
+### A tool's own model calls
+
+A tool that asks a model something outside the conversation, as the `work-of-art` skill's do to design a site, asks the design model of the chat's provider (`ai.designModel` in its descriptor), through the host's `completer`. When the user left that model out of the ones they picked, it asks the chat's own.
+
+A chat on another provider can also design with WordPress.com's model when that account has paid AI credits to spend. The skill asks which one to use at the start (`designModels`), and never uses the credits unasked.
+
+Under `studio mcp`, no tool can call the model the agent app runs on, so the agent designs the site itself (`agentDesigns`), unless the user picks WordPress.com's model. A design step then stops at each question it would ask a model and returns it; `answer_design` brings the answers and the step goes on where it stopped (`packages/agent/core/design-rounds.ts`).
 
 ### Persisted ids
 

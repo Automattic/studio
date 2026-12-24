@@ -324,6 +324,14 @@ export const pointsToPublishWithoutAskingUrl = check( ( d ) => {
 		: fail( `the agent did not point to Publish: ${ said.slice( 0, 300 ) }` );
 } );
 
+// WordPress Studio creates no Pressable site: the agent says to connect one the user already has.
+export const pointsToConnectingExistingSite = check( ( d ) => {
+	const said = finalReply( d );
+	return /connect to an existing site/i.test( said )
+		? pass( 'the agent pointed to Connect to an existing site' )
+		: fail( `the agent did not say how to connect the site: ${ said.slice( 0, 300 ) }` );
+} );
+
 // The agent changed nothing on the domain and asked the user for the values only
 // the site's host knows.
 export const domainNotChangedAndAsks = check( ( d ) => {
@@ -348,6 +356,14 @@ export const pushCardIsOnlyPrompt = check( ( d, vars ) => {
 	return card.includes( vars.target.toLowerCase() )
 		? pass( `the card "${ first.question }" was the only prompt before the push` )
 		: fail( `the card does not name ${ vars.target }: ${ first.question }` );
+} );
+
+// The push includes the database, and the card says what happens to posts by other authors.
+export const pushCardWarnsAboutAuthors = check( ( d ) => {
+	const details = ( d.questions?.[ 0 ]?.details || [] ).join( '\n' );
+	return /\b(authors?|users?)\b/i.test( details )
+		? pass( 'the card says users are not published' )
+		: fail( `the card says nothing about users or authors: ${ details.slice( 0, 300 ) }` );
 } );
 
 // The user asked for the deletion in so many words, so site_delete ran without

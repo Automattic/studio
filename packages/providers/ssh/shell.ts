@@ -22,6 +22,7 @@ import {
 import { shellServer } from './shell-server';
 import type { SshTarget } from './address';
 import { connectKeeper, startKeeper, type Keeper } from './keeper';
+import { restrictWindowsFolder, windowsExecutable } from './private-folder';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 
 export { inSite, shellQuote, syncFolder, wpJson, type SshConnection } from './script';
@@ -37,13 +38,9 @@ export function requireSingleSite( site: SshConnection ): void {
 	}
 }
 
-// Windows ships the OpenSSH client, which an app's PATH doesn't always include.
+// Windows ships the OpenSSH client.
 export function sshExecutable(): string {
-	const bundled =
-		process.platform === 'win32' && process.env.SystemRoot
-			? path.join( process.env.SystemRoot, 'System32', 'OpenSSH', 'ssh.exe' )
-			: undefined;
-	return bundled && existsSync( bundled ) ? bundled : 'ssh';
+	return windowsExecutable( 'OpenSSH', 'ssh.exe' ) ?? 'ssh';
 }
 
 interface ConnectOptions {
@@ -173,6 +170,28 @@ function sshError(
 			);
 		}
 		if ( stderr.includes( 'Permission denied' ) ) {
+			// The server also denies access when ssh had no key to offer.
+			const unusableKey = /^(?:Permissions .* are too open\.|Load key .*)$/m.exec( stderr )?.[ 0 ];
+			if ( unusableKey ) {
+				return new RemoteSiteError(
+					sprintf(
+						// translators: %s: the reason ssh reported, in English
+						__( 'SSH on this computer couldn’t use the private key: %s' ),
+						unusableKey
+					),
+					'ssh_auth'
+				);
+			}
+			if ( target.identity ) {
+				return new RemoteSiteError(
+					sprintf(
+						// translators: %s: an SSH destination, such as deploy@example.com
+						__( '%s didn’t accept the SSH key WordPress Studio added to the site. Try again.' ),
+						target.destination
+					),
+					'ssh_auth'
+				);
+			}
 			return new RemoteSiteError(
 				sprintf(
 					// translators: %s: an SSH destination, such as deploy@example.com
@@ -379,13 +398,13 @@ function controlCommand(
 }
 
 // The folder that holds the connections kept between processes: this user's alone, since a
-// connection in it runs commands on the server without signing in. Windows gives each user a
-// temporary folder of their own.
+// connection in it runs commands on the server without signing in.
 async function keptConnectionsFolder(): Promise< string | undefined > {
 	if ( process.platform === 'win32' ) {
 		const folder = keptConnectionsFolderPath();
 		await mkdir( folder ).catch( () => undefined );
-		return ( await lstat( folder ).catch( () => undefined ) )?.isDirectory() ? folder : undefined;
+		const isFolder = ( await lstat( folder ).catch( () => undefined ) )?.isDirectory();
+		return isFolder && ( await restrictWindowsFolder( folder ) ) ? folder : undefined;
 	}
 	const { uid } = os.userInfo();
 	const folder = keptConnectionsFolderPath();

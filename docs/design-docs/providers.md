@@ -36,7 +36,7 @@ It describes the architecture and the rules, not the exact APIs, which are expec
 | xAI (`xai`)                       | Grok plan or API key           | Grok models; images                  | —          | —        |
 | OpenRouter (`openrouter`)         | Sign-in or API key             | Models from many labs                | —          | —        |
 | Local LLM (`local-llm`)           | Server address, optional key   | The models the server lists          | —          | —        |
-| Spacefast (`spacefast`)           | Device sign-in                 | —                                    | publish    | —        |
+| Spacefast (`spacefast`)           | Browser sign-in                | —                                    | publish    | —        |
 | SSH (`ssh`)                       | None: the user's SSH setup     | —                                    | push, pull | —        |
 
 The WordPress.com tiers are capability aliases. The proxy's `studio-agent` lane resolves each one to an upstream model server-side, so the mapping can change without a release.
@@ -78,8 +78,8 @@ It is a package of its own because sites and previews are not agent concerns, so
 - Each provider lists the methods its account connects with, the first being the default. Each has a stable id, which the config records, and a label the user picks it by:
   - **A form**, described by a schema whose fields carry their labels, help and whether they are secret, and optionally Markdown instructions for getting its values (a page to read, a command to run). Anthropic asks for an API key this way.
   - **A redirect** to the provider's site, where the user approves access and is sent back to the app. WordPress.com connects this way, and connecting it is signing in to WordPress Studio.
-  - **A device sign-in**: the provider gives a code to approve on its site while WordPress Studio waits for the approval. No redirect comes back, so it works the same in every app and the CLI. Spacefast and GitHub Copilot connect this way.
-  - **A loopback redirect**: like a redirect, but back to this computer: the process that runs the operation (the Desktop main process, the `studio ui` server or the CLI) listens on a free local port while the browser signs in, and gives the provider that address. Where the browser can't reach it, such as over SSH, the CLI asks for the address the browser landed on. OpenAI connects this way, through its sign-in for agents: it registers a client for WordPress Studio, which the user allows to use their ChatGPT plan through the public API.
+  - **A device sign-in**: the provider gives a code to approve on its site while WordPress Studio waits for the approval. No redirect comes back, so it works the same in every app and the CLI. GitHub Copilot connects this way.
+  - **A loopback redirect**: like a redirect, but back to this computer: the process that runs the operation (the Desktop main process, the `studio ui` server or the CLI) listens on a free local port while the browser signs in, and gives the provider that address. Where the browser can't reach it, such as over SSH, the CLI asks for the address the browser landed on. Spacefast uses a loopback redirect in `studio ui` and the CLI, and `wp-studio://auth/spacefast` in the desktop app. OpenAI connects this way, through its sign-in for agents: it registers a client for WordPress Studio, which the user allows to use their ChatGPT plan through the public API.
   - **Several methods**, when a provider offers several ways. The user picks one, and only one is connected at a time. Anthropic takes an API key, or a token from `claude setup-token` that bills the Claude subscription; both are forms.
 - A method that signs in on the provider's site (a device code or a loopback redirect) runs the same way everywhere: the provider starts it and says where the user goes, WordPress Studio shows that address and any code, then hands the provider back what it started with, which waits for the user.
 - The provider says what surfaces show of a connected account: a summary such as an email or a key's first and last characters, a note such as whose plan pays for it, and links such as where to manage usage; never the credential.
@@ -105,7 +105,7 @@ Anthropic's catalog is the Claude models Anthropic lists for the account, with p
 
 OpenAI's catalog is the GPT models OpenAI lists for the API key, or the ChatGPT plan's own list, which says what each model is for and hides some. Keeping the models that reason leaves out GPT-4o and GPT-4.1. The newest of Studio's families (Terra, Sol) are recommended, and only an API key's models show their price.
 
-Google Gemini's catalog is the chat models Google lists for the key (Pro, Flash, Flash Lite, Neon, Argon), with their prices, leaving out aliases such as `gemini-flash-latest` and models made for one task such as Computer Use. The newest of Studio's families (Flash, Neon, Argon) are recommended.
+Google Gemini's catalog is the chat models Google lists for the key (Pro, Flash, Flash Lite, Hydrogen, Neon, Argon, Carbon), with their prices, leaving out aliases such as `gemini-flash-latest` and models made for one task such as Computer Use. The newest of Studio's families (Hydrogen, Neon, Carbon) are recommended.
 
 Meta's catalog is the Muse models Meta lists for the key, with their prices; a `-contributor` model is a family of its own. xAI's is the Grok models xAI lists for the API key or the Grok plan, with prices only for a key.
 

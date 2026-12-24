@@ -34,6 +34,11 @@ const METRIC_CONFIG: Record< string, MetricConfig > = {
 		format: timeFormatter,
 		threshold: NAVIGATION_THRESHOLD_MS,
 	},
+	chatStreaming: {
+		label: 'Showing a reply as it arrives (each update)',
+		format: timeFormatter,
+		threshold: 5,
+	},
 	blueprintLightCold: {
 		label: 'Blueprint, light (first time)',
 		format: timeFormatter,

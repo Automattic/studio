@@ -13,7 +13,7 @@ interface BlockValidationResult {
 	expectedContent?: string;
 }
 
-export interface ValidationReportBase {
+interface ValidationReportBase {
 	totalBlocks: number;
 	validBlocks: number;
 	invalidBlocks: number;
@@ -461,6 +461,41 @@ export async function validateBlocks(
 			results: [],
 			error: error instanceof Error ? error.message : String( error ),
 		};
+	} finally {
+		release();
+	}
+}
+
+interface BlockSpec {
+	name: string;
+	attributes: Record< string, unknown >;
+	innerBlocks: BlockSpec[];
+}
+
+/** Block markup for the blocks, as the site's own block editor serializes them. */
+export async function serializeBlocks(
+	blocks: BlockSpec[],
+	siteUrl: string,
+	site: EditorSite = {}
+): Promise< string > {
+	const release = holdEditorPage( siteUrl );
+	try {
+		const page = await getEditorPage( siteUrl, site );
+		return await withTimeout(
+			page.evaluate( ( specs: BlockSpec[] ) => {
+				/* eslint-disable @typescript-eslint/no-explicit-any */
+				const wpBlocks = ( window as any ).wp.blocks;
+				const create = ( spec: BlockSpec ): any =>
+					wpBlocks.createBlock( spec.name, spec.attributes, spec.innerBlocks.map( create ) );
+				return wpBlocks.serialize( specs.map( create ) ) as string;
+				/* eslint-enable @typescript-eslint/no-explicit-any */
+			}, blocks ),
+			BLOCK_EVALUATION_TIMEOUT_MS,
+			'Serializing blocks in the editor'
+		);
+	} catch ( error ) {
+		await discardEditorPage( siteUrl );
+		throw error;
 	} finally {
 		release();
 	}

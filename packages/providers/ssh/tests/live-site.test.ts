@@ -70,6 +70,10 @@ it.skipIf( process.platform === 'win32' )(
 				await live.files.glob( '**/*.css', root, { ignore: [ '**/plugins/**' ], limit: 10 } )
 			).toEqual( [ 'wp-content/themes/acme/style.css' ] );
 
+			await expect( live.files.read( `${ file }.bak` ) ).rejects.toMatchObject( {
+				code: 'ENOENT',
+			} );
+
 			await live.close();
 			expect( ssh.close ).toHaveBeenCalledOnce();
 		} finally {

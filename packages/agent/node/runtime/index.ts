@@ -2,6 +2,7 @@ import '@studio/agent/node/platform';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { type AgentMessage, type AgentTool } from '@earendil-works/pi-agent-core';
 import {
 	isContextOverflow,
@@ -46,11 +47,13 @@ import {
 	type PendingWork,
 } from '@studio/agent/core/pending-work';
 import { createResultNotes } from '@studio/agent/node/result-notes';
-import { createLiveFileTools } from '@studio/agent/node/runtime/live-file-tools';
+import { withBlockMarkupReview } from '@studio/agent/core/block-markup-review';
+import { createLiveFileTools, serverPath } from '@studio/agent/node/runtime/live-file-tools';
 import { findActiveSiteDesign, readSiteFacts } from '@studio/agent/node/site-facts';
 import {
 	buildSystemPrompt,
 	buildTurnContext,
+	type SiteBot,
 	type ToolPromptContribution,
 } from '@studio/agent/core/system-prompt';
 import { assertToolCallAllowed } from '@studio/agent/node/tool-safety';
@@ -191,6 +194,8 @@ export interface StudioAgentTurnConfig {
 	// How much the model thinks; without it, Studio's default.
 	thinking?: ThinkingLevel;
 	activeSite?: SiteInfo | null;
+	// The bot that answers, in place of Studio Code.
+	bot?: SiteBot;
 	// Where the user talks to Studio Code from (`@studio/agent/core/clients`).
 	client?: AgentClient;
 	onAskUser?: AskUserHandler;
@@ -487,6 +492,7 @@ async function createStudioAgentSession(
 		userInstructions,
 		tools: tools.map( toolPromptContribution ),
 		client: config.client,
+		bot: config.bot,
 	} );
 	const turnContext = buildTurnContext( {
 		activeSite: config.activeSite,
@@ -694,14 +700,20 @@ function filesRoot( { activeSite, host }: ResolvedStudioAgentTurnConfig ): strin
 	return activeSite && ! activeSite.remoteSite ? activeSite.path : host.sitesRoot;
 }
 
-// Where pi's file tools put a path: without a leading `@`, with `~` expanded.
+// Where pi's file tools put a path: with `~` expanded, where a `file://` URL points, or, on Windows,
+// on the drive a shell path such as `/c/Users` names.
 function resolveToolPath( root: string, file: string ): string {
-	const withoutAt = file.replace( /^@/, '' );
-	const expanded =
-		withoutAt === '~' || withoutAt.startsWith( '~/' )
-			? path.join( os.homedir(), withoutAt.slice( 1 ) )
-			: withoutAt;
-	return path.resolve( root, expanded );
+	if ( file.startsWith( 'file://' ) ) {
+		return fileURLToPath( file );
+	}
+	if ( process.platform === 'win32' ) {
+		file = file.replace(
+			/^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/([^\\]*))?$/i,
+			( _, drive: string, name = '' ) => `${ drive }:/${ name }`
+		);
+	}
+	const inHome = file === '~' || /^~[/\\]/.test( file );
+	return path.resolve( root, inHome ? path.join( os.homedir(), file.slice( 1 ) ) : file );
 }
 
 // Whether the site preview shows a page from before a change the turn made. A stale preview
@@ -799,5 +811,15 @@ function buildAgentTools(
 		userSkills,
 		liveSite: live,
 	} ) as unknown as AgentToolAny[];
-	return [ ...conversationTools, ...piTools ];
+	return [
+		...conversationTools,
+		...piTools.map( ( tool ) =>
+			tool.name === 'Write' || tool.name === 'Edit'
+				? withBlockMarkupReview( tool, { host, liveSite: live }, ( file ) => {
+						const resolved = resolveToolPath( root, file );
+						return live ? serverPath( resolved ) : resolved;
+				  } )
+				: tool
+		),
+	];
 }

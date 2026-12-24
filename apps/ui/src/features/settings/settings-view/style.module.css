@@ -593,3 +593,22 @@
 	border-radius: var( --radius-full );
 	background-color: var( --status-running );
 }
+
+.rowIcon:has( > .botAvatar ) {
+	--settings-icon-offset: 0px;
+}
+
+.botAvatar > * {
+	width: var( --space-6 );
+	height: var( --space-6 );
+	font-size: var( --text-xs );
+}
+
+/* A job can run to paragraphs. */
+.botJob {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
+}

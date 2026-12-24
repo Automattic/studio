@@ -1,0 +1,233 @@
+// The header each request to the home carries its secret in, and the one its answers are known by.
+export const HOME_HEADER = 'X-Studio-Organization';
+
+// How WordPress Studio talks to the home, in the home itself. It loads before the other plugins
+// there, so it can turn away every request that isn't WordPress Studio's.
+export const HOME_MU_PLUGIN = `<?php
+// Written by WordPress Studio.
+add_filter( 'agents_api_enable_default_conversation_store', static fn() => 'table' );
+// Nothing here is scheduled yet, and looking for due jobs would slow the requests down.
+defined( 'DISABLE_WP_CRON' ) || define( 'DISABLE_WP_CRON', true );
+
+if ( 'cli' !== PHP_SAPI ) {
+	$studio_server = json_decode( (string) file_get_contents( dirname( ABSPATH ) . '/server.json' ), true );
+	if ( empty( $studio_server['secret'] ) || ! hash_equals( $studio_server['secret'], $_SERVER['HTTP_X_STUDIO_ORGANIZATION'] ?? '' ) ) {
+		http_response_code( 404 );
+		exit;
+	}
+	add_action( 'wp_loaded', static function () {
+		$level = ob_get_level();
+		ob_start();
+		try {
+			$input  = json_decode( file_get_contents( 'php://input' ), true );
+			$answer = array( 'result' => match ( $input['do'] ) {
+				'bots'   => studio_list_bots(),
+				'save'   => studio_save_bot( $input ),
+				'delete' => studio_delete_bot( $input['id'] ),
+				'turn'   => studio_take_turn( $input ),
+			} );
+		} catch ( Throwable $error ) {
+			$answer = array( 'error' => $error->getMessage() );
+		}
+		// Drops what plugins printed.
+		while ( ob_get_level() > $level ) {
+			ob_end_clean();
+		}
+		header( '${ HOME_HEADER }: 1' );
+		wp_send_json( $answer );
+	}, PHP_INT_MAX );
+}
+
+function studio_run( $ability, $input ) {
+	$result = wp_get_ability( $ability )->execute( $input );
+	if ( is_wp_error( $result ) ) {
+		throw new Exception( $ability . ': ' . $result->get_error_message() );
+	}
+	return $result;
+}
+
+function studio_get_bots() {
+	$admins = get_users( array( 'role' => 'administrator', 'number' => 1, 'orderby' => 'ID', 'fields' => 'ID' ) );
+	wp_set_current_user( (int) ( $admins[0] ?? 0 ) );
+	// The home's default agent is Studio's own, named after its administrator.
+	return array_filter( studio_run( 'datamachine/list-agents', array() )['agents'] ?? array(), static fn( $agent ) => 'studio' !== $agent['agent_slug'] );
+}
+
+// The channel the chats are in, with every bot as a member. Resolves with its id and each member's
+// response policy.
+function studio_sync_channel( $bots ) {
+	$channel = (string) get_option( 'studio_channel', '' );
+	if ( '' === $channel ) {
+		// The agent a channel is created with answers every message that mentions no one.
+		$channel = (string) studio_run( 'agents/create-channel', array( 'name' => 'General', 'agent' => 'studio' ) )['channel']['id'];
+		update_option( 'studio_channel', $channel );
+	}
+	$scope    = array( 'type' => 'channel', 'id' => $channel );
+	$policies = array_column( studio_run( 'agents/list-members', array( 'scope' => $scope ) )['members'], 'policy', 'member' );
+	$known    = array_map( static fn( $bot ) => 'agent:' . $bot['agent_slug'], $bots );
+	foreach ( array_diff( array_keys( $policies ), $known, array( 'agent:studio' ) ) as $gone ) {
+		if ( str_starts_with( $gone, 'agent:' ) ) {
+			studio_run( 'agents/update-member', array( 'scope' => $scope, 'member' => $gone, 'operation' => 'remove' ) );
+		}
+	}
+	// A bot added later answers when mentioned. Policies already set stay as they are.
+	foreach ( array_diff( $known, array_keys( $policies ) ) as $new ) {
+		$policies[ $new ] = array( 'respond' => 'mention' );
+		studio_run( 'agents/update-member', array( 'scope' => $scope, 'member' => $new, 'operation' => 'set', 'policy' => $policies[ $new ] ) );
+	}
+	return array( 'id' => $channel, 'policies' => $policies );
+}
+
+function studio_list_bots() {
+	$bots     = studio_get_bots();
+	$policies = studio_sync_channel( $bots )['policies'];
+	// The avatar as a data: URL, read from the uploads folder: only Studio can open the home, whose
+	// port changes.
+	$icon = static function ( $url ) {
+		$uploads = wp_get_upload_dir();
+		$base    = wp_parse_url( $uploads['baseurl'], PHP_URL_PATH ) . '/';
+		$path    = (string) wp_parse_url( $url, PHP_URL_PATH );
+		if ( ! str_starts_with( $path, $base ) || str_contains( $path, '..' ) ) {
+			return '';
+		}
+		$file  = $uploads['basedir'] . '/' . substr( $path, strlen( $base ) );
+		$type  = (string) wp_check_filetype( $file )['type'];
+		$image = is_file( $file ) && filesize( $file ) <= 256 * KB_IN_BYTES ? file_get_contents( $file ) : '';
+		return str_starts_with( $type, 'image/' ) && $image ? "data:$type;base64," . base64_encode( $image ) : '';
+	};
+	$listed = array_values( array_map( static function ( $bot ) use ( $icon, $policies ) {
+		$files = studio_run( 'datamachine/list-injectable-memory-files', array( 'agent_id' => $bot['agent_id'], 'user_id' => get_current_user_id() ) );
+		$agent = studio_run( 'datamachine/get-agent', array( 'agent_id' => $bot['agent_id'] ) )['agent'] ?? array();
+		return array(
+			'id'    => $bot['agent_slug'],
+			'name'  => $bot['agent_name'],
+			'answers' => $policies[ 'agent:' . $bot['agent_slug'] ]['respond'],
+			'job'   => studio_read_instructions( $bot['agent_id'], 'Job' ),
+			'icon'  => $icon( $files['agent']['icon_url'] ?? '' ),
+			'model' => (string) ( $agent['agent_config']['default_model'] ?? '' ),
+			'files' => $files['files'] ?? array(),
+		);
+	}, $bots ) );
+	// Studio's own agent follows its policy like the others.
+	$listed[] = array( 'id' => 'studio', 'name' => 'WordPress Studio', 'answers' => $policies['agent:studio']['respond'], 'files' => array() );
+	return $listed;
+}
+
+// A bot's job is a section of its instructions, so it can be read and changed there too. A bot that
+// came from elsewhere may not have one.
+function studio_read_instructions( $agent_id, $section ) {
+	$read = wp_get_ability( 'datamachine/get-agent-memory' )->execute( array( 'agent_id' => $agent_id, 'file' => 'SOUL.md', 'section' => $section ) );
+	return is_wp_error( $read ) ? '' : trim( (string) ( $read['content'] ?? '' ) );
+}
+
+function studio_write_instructions( $agent_id, $section, $content ) {
+	studio_run( 'datamachine/update-agent-memory', array( 'agent_id' => $agent_id, 'file' => 'SOUL.md', 'section' => $section, 'content' => $content, 'mode' => 'set' ) );
+}
+
+function studio_introduce( $name ) {
+	return 'You are **' . $name . '**.';
+}
+
+function studio_find_bot( $id ) {
+	foreach ( studio_get_bots() as $bot ) {
+		if ( $id === $bot['agent_slug'] ) {
+			return $bot;
+		}
+	}
+	throw new Exception( 'That bot is no longer there.' );
+}
+
+function studio_save_bot( $input ) {
+	if ( ! empty( $input['answers'] ) ) {
+		studio_run( 'agents/update-member', array(
+			'scope'     => array( 'type' => 'channel', 'id' => studio_sync_channel( studio_get_bots() )['id'] ),
+			'member'    => 'agent:' . $input['id'],
+			'operation' => 'set',
+			'policy'    => array( 'respond' => $input['answers'] ),
+		) );
+		return studio_list_bots();
+	}
+	if ( ! empty( $input['id'] ) ) {
+		$bot = studio_find_bot( $input['id'] );
+		if ( $input['name'] !== $bot['agent_name'] ) {
+			studio_run( 'datamachine/update-agent', array( 'agent_id' => $bot['agent_id'], 'agent_name' => $input['name'] ) );
+			// Its introduction follows, unless someone wrote their own.
+			if ( studio_introduce( $bot['agent_name'] ) === studio_read_instructions( $bot['agent_id'], 'Identity' ) ) {
+				studio_write_instructions( $bot['agent_id'], 'Identity', studio_introduce( $input['name'] ) );
+			}
+		}
+		if ( studio_read_instructions( $bot['agent_id'], 'Job' ) !== $input['job'] ) {
+			studio_write_instructions( $bot['agent_id'], 'Job', $input['job'] );
+		}
+		return studio_list_bots();
+	}
+	// 'studio' is taken by Studio's own agent. A name without Latin letters has no slug of its own.
+	$taken = array_merge( array( 'studio' ), array_column( studio_get_bots(), 'agent_slug' ) );
+	$base  = trim( substr( preg_replace( '/%[0-9a-f]{2}/', '', sanitize_title( $input['name'] ) ), 0, 40 ), '-' );
+	$base  = '' === $base ? 'bot' : $base;
+	$slug  = $base;
+	for ( $number = 2; in_array( $slug, $taken, true ); $number++ ) {
+		$slug = $base . '-' . $number;
+	}
+	$agent_id = studio_run( 'datamachine/create-agent', array( 'agent_slug' => $slug, 'agent_name' => $input['name'], 'owner_id' => get_current_user_id() ) )['agent_id'];
+	try {
+		studio_write_instructions( $agent_id, 'Identity', studio_introduce( $input['name'] ) );
+		studio_write_instructions( $agent_id, 'Job', $input['job'] );
+	} catch ( Throwable $error ) {
+		studio_delete_bot( $slug );
+		throw $error;
+	}
+	return studio_list_bots();
+}
+
+function studio_delete_bot( $id ) {
+	studio_run( 'datamachine/delete-agent', array( 'agent_id' => studio_find_bot( $id )['agent_id'], 'delete_files' => true ) );
+	return studio_list_bots();
+}
+
+// Ends the turn that ran, sends the message if there is one, and answers with the next turn. The
+// home decides who takes it, from the chat's members, their response policies and the mentions;
+// Studio runs it, so the home only hands it over.
+function studio_take_turn( $input ) {
+	$bots  = studio_get_bots();
+	$turns = array();
+	add_filter( 'wp_agent_chat_handler', static function () use ( &$turns ) {
+		return static function ( $turn ) use ( &$turns ) {
+			$turns[] = array( 'agent' => $turn['agent'], 'runId' => $turn['run_id'], 'claimToken' => $turn['_agents_run_claim_token'] );
+			return array( 'session_id' => $turn['session_id'], 'reply' => '', 'status' => 'pending', 'completed' => false );
+		};
+	}, 1000 );
+	$mentions = static fn( $ids ) => array_map( static fn( $id ) => array( 'type' => 'agent', 'id' => $id ), $ids );
+
+	$ended = $input['ended'] ?? null;
+	if ( $ended ) {
+		$claim = static fn( $turn ) => array( 'run_id' => $turn['runId'], 'claim_token' => $turn['claimToken'] );
+		if ( ! empty( $ended['reply'] ) ) {
+			studio_run( 'agents/append-chat-run-messages', $claim( $ended['turn'] ) + array(
+				'messages' => array( array( 'role' => 'assistant', 'content' => $ended['reply'], 'metadata' => array( 'mentions' => $mentions( $ended['mentions'] ) ) ) ),
+			) );
+		}
+		$status = $claim( $ended['turn'] ) + array( 'status' => $ended['status'] );
+		if ( 'completed' === $ended['status'] ) {
+			studio_run( 'agents/set-chat-run-status', $status );
+		} else {
+			// Its lease may have ended it already, when Studio quit during the turn.
+			wp_get_ability( 'agents/set-chat-run-status' )->execute( $status );
+		}
+		// Whatever stopped this turn stops those waiting behind it.
+		while ( 'completed' !== $ended['status'] && $turns ) {
+			studio_run( 'agents/set-chat-run-status', $claim( array_shift( $turns ) ) + array( 'status' => 'cancelled' ) );
+		}
+	}
+
+	$chat = $input['chat'] ?? '';
+	if ( isset( $input['message'] ) ) {
+		$channel = studio_sync_channel( $bots )['id'];
+		if ( '' === $chat ) {
+			$chat = studio_run( 'agents/create-conversation-session', array( 'agent' => 'studio', 'session_owner' => array( 'type' => 'channel', 'key' => $channel ) ) )['session']['session_id'];
+		}
+		studio_run( 'agents/chat', array( 'agent' => 'studio', 'session_id' => $chat, 'message' => $input['message'], 'mentions' => $mentions( $input['mentions'] ) ) );
+	}
+	return array( 'chat' => $chat, 'turn' => $turns[0] ?? null );
+}
+`;

@@ -26,7 +26,7 @@ const GREP_MAX_CHARACTERS = 50 * 1024;
 
 // pi resolves a tool's path by this computer's rules, which on Windows make the server's `/var/www`
 // into `C:\var\www`.
-const serverPath = ( file: string ) =>
+export const serverPath = ( file: string ) =>
 	path.sep === '/' ? file : file.replace( /^[A-Za-z]:(?=\\)/, '' ).replace( /\\/g, '/' );
 
 function withServerPaths( files: LiveSiteFiles ): LiveSiteFiles {
@@ -60,6 +60,22 @@ function checkedRead( files: LiveSiteFiles, write: boolean ) {
 	};
 }
 
+// pi names a folder it can't use by the path it resolved; the agent knows it by the server's.
+function withServerPathErrors( tool: AgentToolAny ): AgentToolAny {
+	return {
+		...tool,
+		execute: async ( ...args ) => {
+			try {
+				return await tool.execute( ...args );
+			} catch ( error ) {
+				const [ , problem, folder ] =
+					/^(Path not found|Not a directory): (.*)$/.exec( ( error as Error ).message ) ?? [];
+				throw folder ? new Error( `${ problem }: ${ serverPath( folder ) }` ) : error;
+			}
+		},
+	};
+}
+
 /**
  * The file tools, as pi makes them, on a live site's server: Read, Write, Edit, Ls and Glob through
  * the site's file operations, and Grep, whose search pi always runs on this computer, on the server.
@@ -69,16 +85,6 @@ export function createLiveFileTools( live: LiveSiteAccess ): Record< string, Age
 	const files = withServerPaths( live.files );
 	const cwd = live.path;
 	const grep = createGrepTool( cwd );
-	// pi would name a missing folder by the path it resolved, so this names it first.
-	const mustExist = async ( folder: string, directory = false ) => {
-		const type = await files.type( folder );
-		if ( ! type || ( directory && type !== 'directory' ) ) {
-			throw new Error(
-				`${ type ? 'Not a directory' : 'Path not found' }: ${ serverPath( folder ) }`
-			);
-		}
-		return true;
-	};
 	return {
 		Read: createReadTool( cwd, {
 			operations: {
@@ -116,24 +122,28 @@ export function createLiveFileTools( live: LiveSiteAccess ): Record< string, Age
 				};
 			},
 		},
-		Glob: createFindTool( cwd, {
-			operations: {
-				exists: ( folder ) => mustExist( folder ),
-				glob: ( pattern, folder, options ) => files.glob( pattern, folder, options ),
-			},
-		} ),
-		Ls: createLsTool( cwd, {
-			operations: {
-				exists: ( folder ) => mustExist( folder, true ),
-				stat: async ( file ) => {
-					const type = await files.type( file );
-					if ( ! type ) {
-						throw new Error( `ENOENT: no such file or directory, stat '${ file }'` );
-					}
-					return { isDirectory: () => type === 'directory' };
+		Glob: withServerPathErrors(
+			createFindTool( cwd, {
+				operations: {
+					exists: async ( folder ) => Boolean( await files.type( folder ) ),
+					glob: ( pattern, folder, options ) => files.glob( pattern, folder, options ),
 				},
-				readdir: ( folder ) => files.list( folder ),
-			},
-		} ),
+			} )
+		),
+		Ls: withServerPathErrors(
+			createLsTool( cwd, {
+				operations: {
+					exists: async ( folder ) => Boolean( await files.type( folder ) ),
+					stat: async ( file ) => {
+						const type = await files.type( file );
+						if ( ! type ) {
+							throw new Error( `ENOENT: no such file or directory, stat '${ file }'` );
+						}
+						return { isDirectory: () => type === 'directory' };
+					},
+					readdir: ( folder ) => files.list( folder ),
+				},
+			} )
+		),
 	};
 }

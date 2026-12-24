@@ -36,6 +36,8 @@ import { isProviderConnected } from 'cli/lib/providers';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { isSiteRunning } from 'cli/lib/site-utils';
 import { recordTracksEvent } from 'cli/lib/tracks';
+import { readOrganizationBots } from '@studio/common/sites/organization-bots';
+import { takeHomeTurn } from 'cli/lib/organization-home';
 import { runCommand } from '../index';
 
 type AskUserCallback = ( questions: AskUserQuestion[] ) => Promise< Record< string, string > >;
@@ -57,6 +59,8 @@ vi.mock( 'cli/ai/auth', async ( importOriginal ) => ( {
 	getStudioUserAgent: () => 'WordPressStudio',
 	resolveInitialAiProvider: vi.fn(),
 	resolveAiConnection: vi.fn(),
+	resolveCompleter: vi.fn(),
+	resolveDesignModels: vi.fn(),
 	resolveImageGenerator: vi.fn(),
 	resolveUnavailableAiProvider: vi.fn(),
 } ) );
@@ -80,6 +84,14 @@ vi.mock( '@studio/common/lib/keychain', () => ( { getKeychain: vi.fn() } ) );
 vi.mock( 'cli/lib/run-wp-cli-command', () => ( { runWpCliCommand: vi.fn() } ) );
 vi.mock( 'cli/lib/site-utils', () => ( {
 	isSiteRunning: vi.fn(),
+} ) );
+vi.mock( '@studio/common/sites/organization-bots', () => ( {
+	readOrganizationBots: vi.fn( async () => [] ),
+	STUDIO_BOT: { id: 'studio', name: 'WordPress Studio' },
+} ) );
+vi.mock( 'cli/lib/organization-home', () => ( {
+	readBotFiles: vi.fn( async ( { name } ) => ( { name, files: [] } ) ),
+	takeHomeTurn: vi.fn(),
 } ) );
 vi.mock( 'cli/lib/daemon-client', () => ( {
 	disconnectFromDaemon: vi.fn().mockResolvedValue( undefined ),
@@ -530,6 +542,114 @@ describe( 'AI runCommand — active site banner running state', () => {
 		expect( dispatched().prompt ).toBe( 'hello' );
 		expect( dispatched().activeSite ).toMatchObject( { remoteSite: 'wpcom:123' } );
 		expect( resolveAiConnection ).toHaveBeenCalled();
+	} );
+} );
+
+describe( 'AI runCommand — group chat', () => {
+	const turn = ( agent: string ) => ( { agent, runId: `run-${ agent }`, claimToken: 'claim' } );
+	const open = { sessionId: 'session-id', chat: 'home-chat', turn: turn( 'ledger' ) };
+	let entries: { type: string; customType?: string; data?: unknown; message?: unknown }[];
+
+	beforeEach( () => {
+		vi.clearAllMocks();
+		vi.stubEnv( 'STUDIO_MULTIPLAYER', '1' );
+		entries = [];
+		( createStudioSession as Mock ).mockResolvedValue( {
+			appendCustomEntry: ( customType: string, data: unknown ) =>
+				entries.push( { type: 'custom', customType, data } ),
+			getSessionId: () => 'session-id',
+			getEntries: () => [ ...entries ],
+			getSessionFile: () => '/sessions/session-id.jsonl',
+		} );
+		( resolveInitialAiProvider as Mock ).mockResolvedValue( 'wpcom' );
+		( readOrganizationBots as Mock ).mockResolvedValue( [
+			{ id: 'ledger', name: 'Ledger', files: [] },
+		] );
+		( runStudioAgentTurn as Mock ).mockImplementation(
+			( _host, { bot, onEvent }: { bot?: unknown; onEvent: ( event: unknown ) => void } ) => {
+				const text = bot ? 'Over to @[WordPress Studio](bot:studio).' : 'Done.';
+				entries.push( {
+					type: 'message',
+					message: { role: 'assistant', content: [ { type: 'text', text } ] },
+				} );
+				onEvent( { type: 'agent_end', messages: [] } );
+				return { result: Promise.resolve(), interrupt: vi.fn(), hasTool: () => true };
+			}
+		);
+	} );
+	afterEach( () => {
+		vi.unstubAllEnvs();
+		( readOrganizationBots as Mock ).mockResolvedValue( [] );
+	} );
+
+	const say = ( initialMessage: string ) =>
+		runCommand( { adapter: new JsonAdapter(), initialMessage } );
+	const repliers = () =>
+		( runStudioAgentTurn as Mock ).mock.calls.map( ( [ , { bot } ] ) => bot?.name ?? 'Studio' );
+
+	it( 'runs each turn the home hands over and tells it what was said', async () => {
+		( takeHomeTurn as Mock )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: turn( 'ledger' ) } )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: turn( 'studio' ) } )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: null } );
+		await say( 'Who is due?' );
+
+		expect( repliers() ).toEqual( [ 'Ledger', 'Studio' ] );
+		expect( takeHomeTurn ).toHaveBeenNthCalledWith(
+			2,
+			expect.objectContaining( {
+				ended: expect.objectContaining( { status: 'completed', mentions: [ 'studio' ] } ),
+			} )
+		);
+		// The message is in the chat once, however many reply.
+		expect(
+			entries.filter( ( { customType } ) => customType === 'studio.user_prompt' )
+		).toHaveLength( 1 );
+	} );
+
+	it( 'ends a turn Studio quit during before sending the next message', async () => {
+		entries.push( { type: 'custom', customType: 'studio.bot_turn', data: { home: open } } );
+		( takeHomeTurn as Mock ).mockResolvedValue( { chat: 'home-chat', turn: null } );
+		( takeHomeTurn as Mock ).mockResolvedValueOnce( {
+			chat: 'home-chat',
+			turn: turn( 'ledger' ),
+		} );
+		await say( 'Still there?' );
+
+		expect( takeHomeTurn ).toHaveBeenNthCalledWith(
+			1,
+			expect.objectContaining( {
+				chat: 'home-chat',
+				ended: { turn: open.turn, status: 'cancelled' },
+			} )
+		);
+	} );
+
+	it( 'keeps a chat with a local site’s own agent away from the organization’s bots', async () => {
+		entries.push( {
+			type: 'custom',
+			customType: 'studio.site_agent',
+			data: { siteId: 'site-1', agentId: 'editor' },
+		} );
+		// The site isn't running here, so its agent can't answer.
+		await runCommand( {
+			adapter: new JsonAdapter(),
+			initialMessage: 'Hello',
+			activeSite: { id: 'site-1', name: 'Local', path: '/local' },
+		} ).catch( () => undefined );
+		expect( takeHomeTurn ).not.toHaveBeenCalled();
+	} );
+
+	it( 'answers as Studio when no bot is set to', async () => {
+		( takeHomeTurn as Mock ).mockResolvedValue( { chat: 'home-chat', turn: null } );
+		await say( 'Hello' );
+		expect( repliers() ).toEqual( [ 'Studio' ] );
+	} );
+
+	it( 'answers as Studio when the home can’t run', async () => {
+		( takeHomeTurn as Mock ).mockRejectedValue( new Error( 'broken' ) );
+		await say( 'Hello' );
+		expect( repliers() ).toEqual( [ 'Studio' ] );
 	} );
 } );
 

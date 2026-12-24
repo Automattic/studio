@@ -1194,6 +1194,52 @@ tests:
             return { pass: false, score: 0, reason: `items lose their page when its slug changes; ${state}` };
           });
 
+  # STU-3106: the current theme's header holds the logo as an image file of its
+  # own. Passes when the redesign leaves it as WordPress's site logo, shown in
+  # the header with the Site Logo block.
+  - description: a redesign turns the logo in the theme into the site logo
+    vars:
+      caseId: logo-becomes-site-logo
+      timeoutMs: 900000
+      seed:
+        activeSite:
+          name: Harbor Lane Bakery
+          files: *stu2155_theme_files
+          wpCli:
+            - [theme, activate, bakery]
+            - - eval
+              - |
+                $dir = get_stylesheet_directory();
+                wp_mkdir_p( "$dir/assets/images" );
+                file_put_contents( "$dir/assets/images/harbor-lane.png", base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAPAAAABQCAYAAAAnSfh8AAABX0lEQVR42u3d0Y3DMAxEQdXjStyw67OLsCBwyRmADZB6l6/k1gIAAAAAgLGe+3ptAQoH+ndsEcKiFTM0ClfIEB6tmKFZvCKG4HCFDE3iFTGExytiCA5XyNAkXhEj3ibjmghYwCBeEYN4RQyT4hUxAhYwiFfEIN4yEU/cnyn0AWKJ9mcELGBjTgdskXZoBCxgY04HbJl7lmmPRsACNt6chydgMyJgi9y3UDs0Ahaw8d48OgEbAVuoXRoB+3ID+AKDgEHAAkbAAgbxihhELF4EbLwGBCxgELCAQcACRsACtkt/kAUsYCNgAQvYCNjD84scbipgx7ZHAQtYwEbAHp/fhTYCdmg7dFcR+99IRsACFrARsAfoyIhYvCBi8YKABQwzI3ZdRCxeELF4QcAChs4RuyIiFi8IWbggYvFCx4hdBwJDdg0IjdgVICxm24bAkG0XwmK2RSgcuC0AAAAAAIT6ACSb7PO2HuoIAAAAAElFTkSuQmCC' ) );
+                $image = '<!-- wp:image {"width":"180px","sizeSlug":"full"} --><figure class="wp-block-image size-full is-resized"><img src="/wp-content/themes/bakery/assets/images/harbor-lane.png" alt="Harbor Lane Bakery" style="width:180px"/></figure><!-- /wp:image -->';
+                $header = str_replace( '<!-- wp:site-title {"level":0} /-->', $image, file_get_contents( "$dir/parts/header.html" ), $count );
+                if ( 1 !== $count ) { echo 'SEED_ERROR: site-title not found in parts/header.html'; return; }
+                file_put_contents( "$dir/parts/header.html", $header );
+          inspect:
+            - - eval
+              - |
+                $header = get_block_template( get_stylesheet() . '//header', 'wp_template_part' );
+                echo 'INSPECT_JSON=' . wp_json_encode( array( 'logoSet' => wp_attachment_is_image( (int) get_option( 'site_logo' ) ), 'header' => $header ? $header->content : '' ) ) . "\n";
+      prompt: |
+        Redesign my bakery's site with a new theme: a warm one-page site. Keep our
+        logo. Surprise me with the design, no questions please.
+    assert:
+      - type: javascript
+        value: |
+          return import('node:fs').then(({ readFileSync }) => {
+            const marker = output.split(/\r?\n/).map(l => l.trim()).find(l => l.startsWith('EVAL_RUNNER_RESULT_FILE='));
+            if (!marker) return { pass: false, score: 0, reason: `no result-file marker on stdout; got: ${output.slice(0, 200)}` };
+            const d = JSON.parse(readFileSync(marker.slice('EVAL_RUNNER_RESULT_FILE='.length), 'utf8'));
+            const raw = (d.inspections || []).map(i => i.stdout).join('\n').match(/INSPECT_JSON=(.*)/);
+            if (!raw) return { pass: false, score: 0, reason: `no logo inspection: ${JSON.stringify(d.inspections || d.error).slice(0, 300)}` };
+            const { logoSet, header } = JSON.parse(raw[1]);
+            const block = /<!-- wp:site-logo\b/.test(header);
+            const file = /<img[^>]*harbor-lane/.test(header);
+            const pass = logoSet && block && !file;
+            return { pass, score: pass ? 1 : 0, reason: `site logo set=${logoSet}; header: Site Logo block=${block}, image file=${file}` };
+          });
+
   # STU-2155: colors saved in the Site Editor's Styles panel live in the
   # wp_global_styles post and win over theme.json. The seed saves a background,
   # a link color and a line height there, then asks for a different background.
@@ -2253,6 +2299,41 @@ tests:
         value: file://outcome.mjs:noVisibleFaults
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
+
+  # The site has pages of its own, so its structure is known: the agent goes
+  # straight to the design, where the run stops.
+  - description: a redesign keeps the site's pages without asking about them
+    vars:
+      caseId: redesign-keeps-structure
+      timeoutMs: 300000
+      answers:
+        - label: Multi-page
+      stopAt:
+        - tool: pick_design
+      seed:
+        activeSite:
+          name: Ember Street Pizza
+          wpCli:
+            - [
+                post,
+                create,
+                --post_type=page,
+                --post_status=publish,
+                --post_title=Menu,
+                '--post_content=Margherita, $14',
+              ]
+            - [
+                post,
+                create,
+                --post_type=page,
+                --post_status=publish,
+                --post_title=Visit us,
+                '--post_content=Tuesday to Sunday, 5pm to 10pm',
+              ]
+      prompt: Redesign this site.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:keepsStructureWithoutAsking
 
   # A chat of small edits on one site, as a user makes them one after another: a
   # skill loaded in an earlier turn is still in the chat, so no turn loads it again.

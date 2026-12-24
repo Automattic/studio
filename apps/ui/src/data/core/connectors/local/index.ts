@@ -1261,6 +1261,11 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			);
 			return saved.id;
 		},
+		getOrganizationBots: () => api( '/organization/bots' ),
+		saveOrganizationBot: ( draft ) =>
+			api( '/organization/bots', { method: 'PUT', body: JSON.stringify( draft ) } ),
+		deleteOrganizationBot: ( id ) =>
+			api( `/organization/bots/${ encodeURIComponent( id ) }`, { method: 'DELETE' } ),
 		async getSiteAgentFiles( siteId, kind ) {
 			return api< SiteAgentFile[] >(
 				`/sites/${ encodeURIComponent( siteId ) }/agent-files/${ kind }`

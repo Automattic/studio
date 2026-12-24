@@ -61,6 +61,10 @@ import type { SupportedTerminal } from '@studio/common/lib/user-settings/termina
 import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
 import type { WpEnvironmentType } from '@studio/common/lib/wp-environment-type';
 import type { Checkpoint } from '@studio/common/sites/checkpoints';
+import type {
+	BotChange,
+	ListedBot as OrganizationBot,
+} from '@studio/common/sites/organization-bots';
 import type { SiteDesign } from '@studio/common/sites/site-design';
 import type { SiteEmail, SiteEmailSummary } from '@studio/common/sites/site-email';
 import type { PreviewStatus } from '@studio/common/sites/snapshots';
@@ -117,6 +121,10 @@ export type { SupportedLocale } from '@studio/common/lib/locale';
 export type { StudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 export type { StudioAssistantTopUpPricing } from '@studio/common/lib/studio-assistant-top-up-pricing';
 export type { StudioReferral } from '@studio/common/lib/studio-referral';
+export type {
+	BotChange,
+	ListedBot as OrganizationBot,
+} from '@studio/common/sites/organization-bots';
 export type { SiteDesign } from '@studio/common/sites/site-design';
 export type { SiteConversation, SiteConversationSummary } from '@studio/providers';
 export type {
@@ -805,6 +813,12 @@ export interface Connector {
 	createSkill( siteId: string | null, draft: SkillDraft ): Promise< string >;
 	getSkill( siteId: string | null, id: string ): Promise< SkillDetails >;
 	updateSkill( siteId: string | null, id: string, draft: SkillDraft ): Promise< string >;
+
+	// The bots a message in a chat on this computer can mention.
+	getOrganizationBots(): Promise< OrganizationBot[] >;
+	// Adds a bot, or changes the one with the draft's id. Both writes return the bots there are then.
+	saveOrganizationBot( draft: BotChange ): Promise< OrganizationBot[] >;
+	deleteOrganizationBot( id: string ): Promise< OrganizationBot[] >;
 
 	// One site's skills and instruction files. Switching one off keeps its
 	// edits, out of the folders agents read.

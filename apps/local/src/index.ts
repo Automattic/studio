@@ -85,6 +85,12 @@ import {
 	siteListItemSchema,
 } from '@studio/common/lib/cli-events';
 import { undoSessionImage } from '@studio/common/sites/gallery-edit';
+import {
+	botChangeSchema,
+	deleteOrganizationBot,
+	getOrganizationBots,
+	saveOrganizationBot,
+} from '@studio/common/sites/organization-bots';
 import { CliCommandError, createCliRunner, runCliCommand } from '@studio/common/lib/cli-process';
 import {
 	connectAgentApp,
@@ -2873,6 +2879,32 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				record: options.recordTracksEvent,
 			} );
 			res.json( { runId } );
+		} )
+	);
+
+	api.get(
+		'/organization/bots',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( await getOrganizationBots( execute ) );
+		} )
+	);
+
+	api.put(
+		'/organization/bots',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const draft = botChangeSchema.safeParse( req.body );
+			if ( ! draft.success ) {
+				res.status( 400 ).json( { error: 'Invalid bot' } );
+				return;
+			}
+			res.json( await saveOrganizationBot( execute, draft.data ) );
+		} )
+	);
+
+	api.delete(
+		'/organization/bots/:id',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			res.json( await deleteOrganizationBot( execute, req.params.id ) );
 		} )
 	);
 

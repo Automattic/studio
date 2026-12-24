@@ -28,14 +28,14 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio push and pull pi
 	let env: CliEnv | undefined;
 	let terminal: CliTerminal | undefined;
 
-	afterEach( () => {
+	afterEach( async () => {
 		terminal?.kill();
 		terminal = undefined;
 		if ( env ) {
-			cleanupCliEnv( env );
+			await cleanupCliEnv( env );
 			env = undefined;
 		}
-	} );
+	}, 60_000 );
 
 	async function createSite( cliEnv: CliEnv ) {
 		const sitePath = path.join( cliEnv.sitesDir, 'sync-site' );

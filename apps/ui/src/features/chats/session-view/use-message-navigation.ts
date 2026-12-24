@@ -79,5 +79,8 @@ export function useMessageNavigation( {
 		},
 		[ messageId, navigate, sessionId ]
 	);
-	return { openMessage, revealMessage: reveal?.entryId === messageId ? reveal : undefined };
+	return {
+		openMessage,
+		revealMessage: reveal?.entryId === messageId ? reveal : undefined,
+	};
 }

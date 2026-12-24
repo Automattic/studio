@@ -28,15 +28,7 @@
 		max-inline-size: 100%;
 	}
 
-	.filterList {
-		block-size: auto;
-		min-block-size: var( --control-size );
-		align-items: stretch;
-	}
-
 	.filterOption {
-		block-size: auto;
-		min-block-size: var( --control-size-compact );
 		min-inline-size: 0;
 		white-space: normal;
 		text-align: start;
@@ -65,7 +57,6 @@
 	color: var( --muted-foreground );
 	font-family: var( --font-mono );
 	font-size: var( --text-xxs );
-	font-weight: var( --font-weight-regular );
 	line-height: 18px;
 	white-space: nowrap;
 	max-width: 100%;

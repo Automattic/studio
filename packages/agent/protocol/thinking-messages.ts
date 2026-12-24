@@ -1,4 +1,4 @@
-export const THINKING_MESSAGES = [
+const THINKING_MESSAGES = [
 	'Thinking…',
 	'Iterating…',
 	'Interpolating…',

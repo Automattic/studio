@@ -1,6 +1,8 @@
 import { inspectBlueprint } from '@studio/blueprints';
 import { generateCustomDomainFromSiteName } from '@studio/common/lib/domains';
 import { isSupportedPHPVersion } from '@studio/common/types/php-versions';
+import { Alert, AlertDescription, AlertTitle } from '@studio/ds';
+import { TriangleAlertIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -113,7 +115,7 @@ export function CreatePanel() {
 				...( blueprint ? { blueprint: blueprint.source } : {} ),
 			} );
 			placeNewSite( site.id );
-			await prompt.finish( site.id );
+			await prompt.finish( site );
 		} catch {
 			setSubmittedInitialValues( null );
 			setProgress( null );
@@ -141,6 +143,19 @@ export function CreatePanel() {
 					( ( source.type === 'blueprint' && ! selectedBlueprint ) || source.type === 'import' ) )
 			}
 			requiresCustomDomain={ requiresCustomDomain }
+			notice={
+				selectedBlueprint?.fromLink && (
+					<Alert variant="warning">
+						<TriangleAlertIcon />
+						<AlertTitle>{ __( 'A link chose this Blueprint' ) }</AlertTitle>
+						<AlertDescription>
+							{ __(
+								'Continue only if you trust where it came from. A Blueprint runs code on your computer when WordPress Studio creates the site.'
+							) }
+						</AlertDescription>
+					</Alert>
+				)
+			}
 			sourceControl={ <SetupSourceField disabled={ submittedInitialValues !== null } /> }
 			submitLabel={
 				remote ? __( 'Create local site' ) : createsSite ? __( 'Create site' ) : undefined

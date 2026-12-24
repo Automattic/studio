@@ -20,6 +20,7 @@ import { createPortal } from 'react-dom';
 import { showToast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { previewTabsKey, usePreviewTabs, type PreviewTab } from '@/data/preview-tabs';
+import { getEnvironmentLabel } from '@/data/site-environment';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { useIsSiteRestarting } from '@/data/site-restarts';
@@ -41,7 +42,14 @@ function getTabTitle( tab: PreviewTab, siteName: string, live: boolean ) {
 	if ( tab.path === null ) return __( 'New tab' );
 	if ( live ) return tab.title || siteName;
 	const realm = getPreviewRealm( tab.path );
-	return realm === 'frontend' ? tab.title || siteName : getSiteTool( realm ).label;
+	if ( realm === 'frontend' ) return tab.title || siteName;
+	if ( realm === 'admin' ) return getAdminScreenTitle( tab.title ) || getSiteTool( realm ).label;
+	return getSiteTool( realm ).label;
+}
+
+// wp-admin titles read "Screen ‹ Site name — WordPress"; keep only the screen.
+function getAdminScreenTitle( title: string | null ) {
+	return title?.split( ' ‹ ' )[ 0 ].trim() || null;
 }
 
 export function PreviewTabs( {
@@ -59,6 +67,7 @@ export function PreviewTabs( {
 	const fileManager = getFileManager();
 	const browser = useOpenInDestinations( site ).find( ( entry ) => entry.id === 'browser' )!;
 	const siteId = site.id;
+	const remoteLabel = getEnvironmentLabel( site.liveRemote?.site ) ?? __( 'Live site' );
 	const live = !! liveUrl;
 	const siteName = live ? getRemoteSiteName( site ) : getSiteDisplayName( site.name );
 	const restarting = useIsSiteRestarting( site );
@@ -195,7 +204,10 @@ export function PreviewTabs( {
 			if ( isLastTab ) {
 				document.querySelector< HTMLElement >( '[data-workspace-layout="chat"]' )?.focus();
 			} else {
-				list.current?.querySelector< HTMLElement >( '[data-active]' )?.focus();
+				const selected = list.current?.querySelector< HTMLElement >( '[data-active]' );
+				selected?.focus();
+				// The tab strip disappears when only one tab remains.
+				if ( document.activeElement !== selected ) newTabButton.current?.focus();
 			}
 		} );
 	};
@@ -215,7 +227,11 @@ export function PreviewTabs( {
 		/>
 	);
 	return (
-		<div className={ styles.root } data-preview-tabs>
+		<div
+			className={ styles.root }
+			data-preview-tabs
+			data-multiple={ workspace.tabs.length > 1 || undefined }
+		>
 			<Tabs
 				value={ workspace.selectedId }
 				onValueChange={ ( value ) => {
@@ -241,7 +257,7 @@ export function PreviewTabs( {
 					{ workspace.tabs.map( ( tab ) => {
 						const realm = tab.path === null ? 'frontend' : getPreviewRealm( tab.path );
 						const livePage = live && tab.path !== null;
-						const { Icon } = getSiteTool( livePage ? 'frontend' : realm );
+						const { Icon } = getSiteTool( livePage && realm !== 'admin' ? 'frontend' : realm );
 						const title = getTabTitle( tab, siteName, live );
 						const destination = realm === 'email' ? fileManager : browser;
 						const selected = tab.id === workspace.selectedId;
@@ -251,7 +267,12 @@ export function PreviewTabs( {
 								className={ styles.trigger }
 								aria-description={
 									livePage
-										? __( 'Live site. Use Alt+Shift+Left or Right Arrow to move this tab.' )
+										? sprintf(
+												/* translators: %s: site environment. */ __(
+													'%s. Use Alt+Shift+Left or Right Arrow to move this tab.'
+												),
+												remoteLabel
+										  )
 										: __( 'Use Alt+Shift+Left or Right Arrow to move this tab.' )
 								}
 								onKeyDown={ ( event ) => {
@@ -285,8 +306,9 @@ export function PreviewTabs( {
 										<TooltipTrigger render={ tabTrigger } />
 										<TooltipContent side="bottom" className={ styles.liveTooltip }>
 											{ sprintf(
-												/* translators: %s: The tab title. */ __( '%s · Live site' ),
-												title
+												/* translators: 1: tab title, 2: site environment. */ __( '%1$s · %2$s' ),
+												title,
+												remoteLabel
 											) }
 										</TooltipContent>
 									</Tooltip>

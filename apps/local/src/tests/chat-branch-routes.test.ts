@@ -29,9 +29,6 @@ it( 'advertises the optional route and creates an independent branch at a comple
 		port: 0,
 	} );
 	try {
-		expect( await ( await fetch( `${ server.url }/api/version` ) ).json() ).toMatchObject( {
-			capabilities: { branchSession: true },
-		} );
 		const response = await fetch( `${ server.url }/api/sessions/${ source.id }/branch`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },

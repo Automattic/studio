@@ -47,7 +47,7 @@ The id is the address in one form (`formatSshAddress`): `user@host:/path`, or `s
 What SSH needs of the provider API, none of it specific to SSH:
 
 - **A provider without an account.** A provider whose config is `undefined` has no `account`: there is nothing to connect, and surfaces treat it as connected. Settings and `/connect` leave it out. Publish opens on it only when it was the last provider used.
-- **`sites.connect`**: how the user connects a site that isn't listed from an account, as a form schema like an account's form method. The CLI asks for its fields; the apps show the provider's own form, the `ConnectForm` of `getProviderUi( 'ssh' )`, which may run the services' `action( config, name, input )` on the computer, such as listing the user's SSH hosts. `SitesServices.resolve( config, { input } )` reaches the site and returns it (`resolveRemoteSite` in `@studio/common` and `Connector`), as `resolve( config, { id } )` does for `--remote-site ssh:<id>`, and connecting it is the same as connecting a listed site. SSH's form is `hostOnly`, so surfaces without `capabilities.localMachine` (Studio Cloud) leave SSH out. `newSite` is optional: a provider without it only connects existing sites.
+- **`sites.connect`**: how the user connects a site that isn't listed from an account, as a form schema like an account's form method. The CLI asks for its fields; the apps show the provider's own form, the `ConnectForm` of `getProviderUi( 'ssh' )`, which may run the services' `action( config, name, input )` on the computer, such as listing the user's SSH hosts. `SitesServices.resolve( config, { input } )` reaches the site and returns it (`resolveRemoteSite` in `@studio/common` and `Connector`), as `resolve( config, { id } )` does for `--remote-site ssh:<id>`, and connecting it is the same as connecting a listed site. SSH's form is `hostOnly`, so surfaces without `capabilities.localMachine` leave SSH out. `newSite` is optional: a provider without it only connects existing sites.
 - **`SitesServices.pullArchive( config, site, options, archive, onProgress, signal )`**: writes the site, as a tar of the backup format, to a `WritableStream`. It is the pull of a provider that sends the site rather than a backup to download.
 - **`SitesServices.push`** gets the connected site as Studio stored it, not only its id and name.
 
@@ -68,10 +68,11 @@ The package's surface entries use no Node APIs; its services may, so `ssh/shell.
 
 ## SSH invocation
 
-`ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=8 -o LogLevel=ERROR -o RequestTTY=no -o RemoteCommand=none -o ClearAllForwardings=yes [-C] [-p <port>] -- <destination> <script>`
+`ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=8 -o LogLevel=ERROR -o RequestTTY=no -o RemoteCommand=none -o ClearAllForwardings=yes -o ForwardAgent=no -o ForwardX11=no [-C] [-p <port>] -- <destination> <script>`
 
 - A push, pull or connection signs in once: a master connection (`ControlMaster`) starts with `true` and goes to the background, the steps share it, and `ssh -O exit` closes it at the end. `ControlPersist=300` closes one a crash left behind. Moving an archive, or WP-CLI, takes a connection of its own, as one shared with other commands slows it to a crawl. Windows' OpenSSH can't share a connection, so there each step connects.
 - `BatchMode` fails at once on a key ssh can't use, rather than waiting on a prompt nobody sees.
+- `ForwardAgent=no` and `ForwardX11=no` override a config that forwards the agent or display to every host, so a server WordPress Studio reaches can't sign in elsewhere with the user's keys. `ClearAllForwardings` only clears port forwarding.
 - A new host key is trusted only while connecting, which the user starts by typing the host (`accept-new`). Every later step requires the known key, so a changed key fails, with the `ssh-keygen -R` command that clears it.
 - `-C` compresses the pull's uncompressed tar on the wire.
 - Windows 10 1809+ and 11 include the OpenSSH client. When `ssh` isn't on the app's `PATH`, Studio uses `%SystemRoot%\System32\OpenSSH\ssh.exe`.
@@ -133,7 +134,19 @@ In **Add site → Existing site**, **Use SSH…** opens the connection form, inc
 
 The form picks a host from the user's SSH config: Studio lists the `Host` names of `~/.ssh/config` and the files it includes, without patterns, and `ssh -G` says who and where each connects as. "Add SSH host…" asks for a name, the user and server, a port and a key, writes the host to `~/.ssh/studio_config`, puts `Include ~/.ssh/studio_config` first in `~/.ssh/config` once, and keeps it only when `ssh` reaches the server with it, so the host works from the user's terminal too and Studio stores no connection details. The form reaches these through `Connector.runSitesAction` (`SitesServices.action`), which runs one of the provider's actions on the computer.
 
-The form's values go to `Connector.resolveRemoteSite`, which reaches the server before Studio creates or changes anything; `connectRemoteSite` then saves the site it returned. Both run in `@studio/common`, from the main process and from `studio ui`'s server (`POST /remote-sites/:provider/resolve`, and `POST /remote-sites/:provider/actions/:action` for the form's actions). No server version gate is needed, for these or for adding and removing a live site (`POST` and `DELETE /remote-sites/:provider`): the `local` connector meets older servers only on Studio Cloud, which doesn't offer SSH.
+The form's values go to `Connector.resolveRemoteSite`, which reaches the server before Studio creates or changes anything; `connectRemoteSite` then saves the site it returned. Both run in `@studio/common`, from the main process and from `studio ui`'s server (`POST /remote-sites/:provider/resolve`, and `POST /remote-sites/:provider/actions/:action` for the form's actions).
+
+### Connect link
+
+A host or platform can offer an "Open in WordPress Studio" button for a site people reach over SSH with a link that fills in the form:
+
+```
+wp-studio://app/v1/connect-ssh-site?server=deploy@example.com&port=2222&path=/srv/www/example&wpUser=admin
+```
+
+Only `server` is required: `user@host` of letters, digits, `_`, `.` and `-`, neither part starting with `-`. `port` is 1 to 65535, `path` an absolute folder other than `/`, and `wpUser` any text. The Desktop app ignores the link when a parameter is unknown, repeated, empty, longer than 255 characters or holds a control character, or when the link has a fragment or user info (`parseStudioActionLink`). The link can't carry a key, a PHP command or an `ssh` option, and `studio ui` doesn't handle `wp-studio://` links.
+
+The link opens **Add site → Existing site** on the SSH form, with the host, WordPress folder and WordPress user filled in, under a notice that a link filled it in. When a host of the user's SSH config connects as the same user, server and port (its `ssh -G` description), the form selects that host, so its key, `ProxyJump` and other options apply. Otherwise the host list offers `user@server:port` itself, which connects without a config entry. Nothing connects, and nothing is written to the SSH config, until the user clicks **Find site**.
 
 ## Live mode
 
@@ -155,10 +168,13 @@ On the first chat turn, WordPress Studio asks Agents API to create an agent-scop
 
 The A2A client uses the chat session ID as its context ID and retries with a fresh password at most once per turn, only on HTTP 401. It surfaces HTTP 403 without creating another password. Chat requires a system keychain, WordPress application passwords enabled, and an HTTPS endpoint on the Agent Card's origin (HTTP is allowed on loopback).
 
+A running local site offers its agents the same way, through the same code (`packages/providers/site-agent.ts`). See [Local site agents](./providers.md#local-site-agents).
+
 ## Security
 
 - No SSH password, passphrase or key is stored or typed into WordPress Studio.
 - Host keys are checked against the user's `known_hosts`, and a changed key always fails.
+- The user's agent and display are never forwarded.
 - The destination is validated and follows `--`. The `-o` options are fixed, every value in a remote script goes through `shellQuote`, and the PHP command may only contain path characters.
 - Dumps and archives on the server are created with `umask 077`, outside the document root.
 - A push never sends users or the SQLite drop-in, and a pull never brings MySQL drop-ins.

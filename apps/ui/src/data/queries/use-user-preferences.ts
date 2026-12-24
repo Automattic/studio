@@ -113,9 +113,10 @@ export function useSaveUserPreferences( mutationKey?: MutationKey ) {
 				'studioCliInstalled' in partial ||
 				'hideFrontendAdminBar' in partial ||
 				'sidebarSectionChange' in partial ||
-				'sidebarLiveSectionChange' in partial ||
 				'pinnedModelChange' in partial ||
 				'pinnedEffortChange' in partial ||
+				'experimentalFeatureChange' in partial ||
+				'sidebarSiteNameChange' in partial ||
 				'sidebarPinToAdd' in partial
 			) {
 				return undefined;
@@ -145,7 +146,7 @@ export function useSaveUserPreferences( mutationKey?: MutationKey ) {
 			// before it landed; cancel it so its result can't overwrite the save.
 			await queryClient.cancelQueries( { queryKey: USER_PREFERENCES_QUERY_KEY } );
 			// The Jetpack Backup pull needs a plan, so the pull engine changes which sites are listed.
-			if ( 'reprintPull' in partial ) {
+			if ( partial.experimentalFeatureChange?.id === 'reprintPull' ) {
 				void queryClient.invalidateQueries( { queryKey: ACCOUNT_SITES_QUERY_KEY } );
 			}
 			if ( 'analyticsEnabled' in partial ) {
@@ -162,9 +163,10 @@ export function useSaveUserPreferences( mutationKey?: MutationKey ) {
 			if (
 				'hideFrontendAdminBar' in partial ||
 				'sidebarSectionChange' in partial ||
-				'sidebarLiveSectionChange' in partial ||
 				'pinnedModelChange' in partial ||
 				'pinnedEffortChange' in partial ||
+				'experimentalFeatureChange' in partial ||
+				'sidebarSiteNameChange' in partial ||
 				'sidebarPinToAdd' in partial
 			) {
 				return queryClient.invalidateQueries( { queryKey: USER_PREFERENCES_QUERY_KEY } );

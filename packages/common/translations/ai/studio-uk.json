@@ -479,9 +479,6 @@
 	"Actions for %s": [
 		"Дії для %s"
 	],
-	"Activate": [
-		"Активувати"
-	],
 	"Activate all plugins": [
 		"Активувати всі плагіни"
 	],
@@ -2086,9 +2083,6 @@
 	"Creating remote backup…": [
 		"Створення віддаленої резервної копії…"
 	],
-	"Creating site": [
-		"Створення сайту"
-	],
 	"Creating site…": [
 		"Створення сайту…"
 	],
@@ -2371,9 +2365,6 @@
 	],
 	"Done, thanks!": [
 		"Готово, дякую!"
-	],
-	"Don’t ask again": [
-		"Більше не запитувати"
 	],
 	"Download & copy command": [
 		"Завантажити й скопіювати команду"
@@ -3608,9 +3599,6 @@
 	"Log in with WordPress.com": [
 		"Увійти через WordPress.com"
 	],
-	"Log out of WordPress.com?": [
-		"Вийти з WordPress.com?"
-	],
 	"Logged in to WordPress.com": [
 		"Ви ввійшли до WordPress.com"
 	],
@@ -3830,9 +3818,6 @@
 	"Move site files to trash (use --no-files to keep files)": [
 		"Перемістити файли сайту в кошик (використайте --no-files, щоб зберегти файли)"
 	],
-	"Move to": [
-		"Перемістити до"
-	],
 	"Move up": [
 		"Перемістити вгору"
 	],
@@ -4030,9 +4015,6 @@
 	],
 	"Not answered": [
 		"Без відповіді"
-	],
-	"Not available": [
-		"Недоступний"
 	],
 	"Not available for Database": [
 		"Недоступно для бази даних"
@@ -4240,9 +4222,6 @@
 	],
 	"Opens at %s.": [
 		"Відкривається за адресою %s."
-	],
-	"Options": [
-		"Варіанти"
 	],
 	"Options for %s": [
 		"Параметри: %s"
@@ -4511,9 +4490,6 @@
 	"Pricing unavailable — opens WordPress.com checkout": [
 		"Ціни недоступні — відкриється оформлення замовлення на WordPress.com"
 	],
-	"Primary": [
-		"Основний"
-	],
 	"Primary button": [
 		"Основна кнопка"
 	],
@@ -4775,9 +4751,6 @@
 	"Refreshing the database on its own is not supported yet. Select at least one path to refresh.": [
 		"Оновлення лише бази даних поки що не підтримується. Виберіть принаймні один шлях для оновлення."
 	],
-	"Register": [
-		"Зареєструвати"
-	],
 	"Register it": [
 		"Зареєструвати"
 	],
@@ -4982,9 +4955,6 @@
 	"Responsive preview": [
 		"Адаптивний попередній перегляд"
 	],
-	"Restart": [
-		"Перезапустити"
-	],
 	"Restart site": [
 		"Перезапустити сайт"
 	],
@@ -4993,9 +4963,6 @@
 	],
 	"Restart to update": [
 		"Перезапустити для оновлення"
-	],
-	"Restore": [
-		"Відновити"
 	],
 	"Restore %s to before this message?": [
 		"Відновити %s до стану перед цим повідомленням?"
@@ -5342,9 +5309,6 @@
 	],
 	"Send answer": [
 		"Надіслати відповідь"
-	],
-	"Send feedback…": [
-		"Надіслати відгук…"
 	],
 	"Send message": [
 		"Надіслати повідомлення"
@@ -5789,9 +5753,6 @@
 	],
 	"Start an interactive chat with the AI agent": [
 		"Почати інтерактивний чат з агентом ШІ"
-	],
-	"Start building": [
-		"Почати роботу"
 	],
 	"Start building with free AI credits.": [
 		"Почніть створювати з безкоштовними кредитами ШІ."
@@ -6569,9 +6530,6 @@
 	"This site is no longer available in WordPress Studio.": [
 		"Цей сайт більше не доступний у WordPress Studio."
 	],
-	"This site is no longer available.": [
-		"Цей сайт більше недоступний."
-	],
 	"This site is not eligible for hosting features.": [
 		"Цьому сайту недоступні функції хостингу."
 	],
@@ -7275,9 +7233,6 @@
 	],
 	"WordPress installs updates on its own schedule. Will install version %s.": [
 		"WordPress встановлює оновлення за власним розкладом. Буде встановлено версію %s."
-	],
-	"WordPress multisite": [
-		"Мультисайт WordPress"
 	],
 	"WordPress server already running": [
 		"Сервер WordPress уже працює"

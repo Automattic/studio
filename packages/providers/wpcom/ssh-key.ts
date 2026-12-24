@@ -2,16 +2,18 @@ import { createPrivateKey, hkdfSync, randomBytes } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { wpcomClient } from './api';
+import {
+	attachSiteSshKey,
+	sendSiteSshKey,
+	siteSshConnection,
+	sshPublicKey,
+	SSH_HOST_KEY,
+} from './ssh-access';
+import { restrictWindowsFolder } from '../ssh/private-folder';
 import type { SshConnection } from '../ssh/shell';
-
-// The host key every gateway of ssh.wp.com shares.
-const HOST_KEY = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEKFSysgfpefV2K8pKJH/CJnLagw9IztP/SYdg5kxlmr';
 
 // WordPress.com removes the key two hours after Studio last sent it.
 const RENEW_EVERY_MS = 30 * 60 * 1000;
-const KEY_CHANGE_WAIT_MS = 60 * 1000;
 
 // A string as SSH encodes it: its length as a big-endian uint32, then its bytes.
 function sshString( value: Buffer | string ): Buffer {
@@ -57,38 +59,8 @@ function generateKey( seed: Buffer ): { privateKey: string; publicKey: string } 
 		.join( '\n' );
 	return {
 		privateKey: `-----BEGIN OPENSSH PRIVATE KEY-----\n${ encodedBody }\n-----END OPENSSH PRIVATE KEY-----\n`,
-		publicKey: `ssh-ed25519 ${ blob.toString( 'base64' ) }`,
+		publicKey: sshPublicKey( publicKey ),
 	};
-}
-
-interface StudioSshKey {
-	ssh_user: string;
-	host: string;
-	port: number;
-}
-
-function errorCode( error: unknown ): unknown {
-	return error instanceof Error && 'code' in error ? error.code : undefined;
-}
-
-// WordPress.com changes one of an account's keys at a time, and refuses another change meanwhile:
-// two chats that start together, or a chat and a push. Attaching a key also fails on its side now
-// and then, mostly when two arrive together, and works when sent again.
-async function keyChange< T >( change: () => Promise< T > ): Promise< T > {
-	const deadline = Date.now() + KEY_CHANGE_WAIT_MS;
-	for (;;) {
-		try {
-			return await change();
-		} catch ( error ) {
-			const again =
-				errorCode( error ) === 'ssh_keys_locked' ||
-				( error instanceof Error && 'statusCode' in error && Number( error.statusCode ) >= 500 );
-			if ( ! again || Date.now() > deadline ) {
-				throw error;
-			}
-		}
-		await sleep( 500 + Math.random() * 1000 );
-	}
 }
 
 /**
@@ -105,61 +77,40 @@ export async function openSiteSsh(
 	token: string,
 	siteId: number
 ): Promise< ( SshConnection & AsyncDisposable ) | undefined > {
-	const { req } = wpcomClient( token );
 	const key = generateKey(
 		Buffer.from( hkdfSync( 'sha256', token, '', `WordPress Studio SSH key, site ${ siteId }`, 32 ) )
 	);
-	const addKey = (): Promise< StudioSshKey > =>
-		keyChange( () =>
-			req.post(
-				{ path: `/sites/${ siteId }/studio-app/ssh-key`, apiNamespace: 'wpcom/v2' },
-				{ key: key.publicKey, label: os.hostname() }
-			)
-		);
-	let added: StudioSshKey;
-	try {
-		added = await addKey().catch( async ( error ) => {
-			if ( errorCode( error ) !== 'ssh_access_disabled' ) {
-				throw error;
-			}
-			await req.post(
-				{ path: `/sites/${ siteId }/hosting/ssh-access`, apiNamespace: 'wpcom/v2' },
-				{ setting: 'ssh' }
-			);
-			return addKey();
-		} );
-	} catch ( error ) {
-		if ( errorCode( error ) === 'ssh_feature_missing' ) {
-			return undefined;
-		}
-		throw error;
+	const label = os.hostname();
+	const address = await attachSiteSshKey( token, siteId, key.publicKey, label );
+	if ( ! address ) {
+		return undefined;
 	}
-	const { ssh_user: user, host, port } = added;
+	const { host, port } = address;
 
 	const dir = await mkdtemp( path.join( os.tmpdir(), 'studio-wpcom-ssh-' ) );
+	if ( process.platform === 'win32' ) {
+		// When it can't, ssh refuses the key if others can read it, and says so.
+		await restrictWindowsFolder( dir );
+	}
 	const identity = { key: path.join( dir, 'key' ), knownHosts: path.join( dir, 'known_hosts' ) };
 	await writeFile( identity.key, key.privateKey, { mode: 0o600 } );
 	await writeFile(
 		identity.knownHosts,
-		`${ port === 22 ? host : `[${ host }]:${ port }` } ${ HOST_KEY }\n`
+		`${ port === 22 ? host : `[${ host }]:${ port }` } ${ SSH_HOST_KEY }\n`
 	);
 	// Sending the key again restarts its two hours. After this computer slept through them,
 	// WordPress.com adds it anew, which can be under another SSH user.
 	const renewal = setInterval( () => {
-		addKey().then(
+		sendSiteSshKey( token, siteId, key.publicKey, label ).then(
 			( renewed ) => {
-				connection.destination = `${ renewed.ssh_user }@${ renewed.host }`;
+				connection.destination = `${ renewed.user }@${ renewed.host }`;
 			},
 			() => undefined
 		);
 	}, RENEW_EVERY_MS );
 	renewal.unref();
 	const connection = {
-		destination: `${ user }@${ host }`,
-		...( port === 22 ? {} : { port } ),
-		path: '/srv/htdocs',
-		php: 'php',
-		contentDir: '/srv/htdocs/wp-content',
+		...siteSshConnection( address ),
 		identity,
 		async [ Symbol.asyncDispose ]() {
 			clearInterval( renewal );

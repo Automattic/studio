@@ -1,10 +1,11 @@
-import { SearchIcon } from '@studio/ds/icons';
+import { PencilIcon, SearchIcon } from '@studio/ds/icons';
 import {
 	findOwnFreeFormOptionLabel,
 	SKIPPED_QUESTION,
 	STOPPED_WITHOUT_ANSWER,
 } from '@studio/agent/protocol/tools';
 import {
+	Button,
 	IconButton,
 	Questionnaire,
 	QuestionnaireAnswer,
@@ -12,16 +13,20 @@ import {
 	QuestionnaireChoices,
 	QuestionnaireDescription,
 	QuestionnaireTitle,
+	ShortcutButton,
+	Textarea,
 } from '@studio/ds';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 
-import { useState, type ReactNode, type Ref } from 'react';
+import { useState, type ComponentProps, type ReactNode, type Ref } from 'react';
+import { InlineMarkdown } from '@/features/chats/markdown';
 import { useLocalMediaDataUrl } from '@/data/queries/use-local-media';
 import { getImageFilename, SAVE_IMAGE_ATTRIBUTE } from '@/features/chats/save-image';
-import { QuestionOptionViewer } from '@/features/chats/session-view/conversation/agent-question/option-viewer';
-import bubbleStyles from '@/features/chats/session-view/conversation/bubble.module.css';
+import { ImageViewer } from '@/features/chats/session-view/conversation/image-gallery/viewer';
 import { joinedAttributes, type Joined } from '@/features/chats/session-view/conversation/joined';
+import { MessageActions } from '../message/message-menu';
+import messageStyles from '../message/style.module.css';
 import styles from './style.module.css';
 
 export function AgentQuestion( {
@@ -31,11 +36,13 @@ export function AgentQuestion( {
 	multiSelect = false,
 	isInteractive,
 	showUnansweredOptions = false,
+	answeredInChat = false,
 	pickedLabel,
 	selectedLabels = [],
 	onSelectionChange,
 	footer,
-	freeFormActive = false,
+	sending,
+	answerField,
 	onChooseFreeForm,
 	ref,
 	tabIndex,
@@ -47,21 +54,40 @@ export function AgentQuestion( {
 	multiSelect?: boolean;
 	isInteractive: boolean;
 	showUnansweredOptions?: boolean;
+	answeredInChat?: boolean;
 	pickedLabel: string | undefined;
 	selectedLabels?: string[];
 	onSelectionChange?: ( labels: string[] ) => void;
 	footer?: ReactNode;
-	freeFormActive?: boolean;
-	onChooseFreeForm: () => void;
+	sending?: boolean;
+	answerField?: ComponentProps< typeof Textarea >;
+	onChooseFreeForm?: () => void;
 	ref?: Ref< HTMLFieldSetElement >;
 	tabIndex?: number;
 } & Joined ) {
+	const [ viewing, setViewing ] = useState< number | null >( null );
 	const answered =
 		!! pickedLabel &&
 		pickedLabel !== STOPPED_WITHOUT_ANSWER &&
 		pickedLabel !== SKIPPED_QUESTION &&
 		! isInteractive;
 	const inactive = ! isInteractive && ! answered && ! showUnansweredOptions;
+
+	if ( inactive && answeredInChat ) {
+		return (
+			<div
+				className={ messageStyles.assistantTurn }
+				data-message-id={ entryId }
+				{ ...joinedAttributes( joined ) }
+			>
+				<div className={ messageStyles.assistantText } { ...joinedAttributes( joined ) }>
+					<InlineMarkdown>{ question }</InlineMarkdown>
+				</div>
+				<MessageActions text={ question } onReply={ onChooseFreeForm } />
+			</div>
+		);
+	}
+
 	const exactAnswer = options.find( ( option ) => option.label === pickedLabel );
 	const selectedOptions = exactAnswer
 		? [ exactAnswer ]
@@ -75,15 +101,17 @@ export function AgentQuestion( {
 	const displayedSelection = isInteractive
 		? selectedLabels
 		: answerOptions.map( ( option ) => option.label );
+	const customSelected = !! answerField?.value?.toString().trim();
+	const hasSelection = displayedSelection.length > 0 || customSelected;
 	const ownFreeFormLabel = findOwnFreeFormOptionLabel( options );
+	const inline = !! answerField;
 	const viewable = options.filter( ( option ) => option.image );
 	const hasImages = viewable.length > 0;
 	const hasTypedAnswer = answered && ! displayedSelection.length;
-	const [ viewing, setViewing ] = useState< number | null >( null );
 	const choose = ( label: string ) => {
 		if ( label === ownFreeFormLabel ) {
 			onSelectionChange?.( [] );
-			onChooseFreeForm();
+			onChooseFreeForm?.();
 		} else {
 			onSelectionChange?.(
 				multiSelect
@@ -94,12 +122,30 @@ export function AgentQuestion( {
 			);
 		}
 	};
-	const letter = ( index: number ) => String.fromCharCode( 65 + index );
+	const shortcut = ( index: number ) => {
+		const letter = String.fromCharCode( 65 + index );
+		if ( index >= 9 || hasImages ) return [ letter ];
+		const number = String( index + 1 );
+		return inline ? [ letter, number ] : [ number, letter ];
+	};
+	const answerKeys = options.length ? shortcut( options.length ) : undefined;
+	const placeholder = options.length ? __( 'Something else' ) : __( 'Your answer' );
+	const field = answerField && (
+		<Textarea
+			{ ...answerField }
+			className={ styles.answerField }
+			variant={ answerKeys ? 'group' : 'default' }
+			aria-label={ placeholder }
+			aria-keyshortcuts={ answerKeys?.join( ' ' ) }
+			placeholder={ placeholder }
+			rows={ answerKeys ? 1 : 2 }
+		/>
+	);
 
 	return (
 		<div
 			className={ clsx(
-				bubbleStyles.filled,
+				styles.questionBubble,
 				hasImages && ! inactive && ! hasTypedAnswer && styles.questionWithImages
 			) }
 			data-message-id={ entryId }
@@ -109,13 +155,14 @@ export function AgentQuestion( {
 			<Questionnaire
 				ref={ ref }
 				tabIndex={ tabIndex }
-				variant="message"
 				multiple={ multiSelect }
 				shortcuts={ isInteractive }
-				disabled={ inactive }
+				disabled={ inactive || sending }
 				className={ styles.questionnaire }
 			>
-				<QuestionnaireTitle>{ question }</QuestionnaireTitle>
+				<QuestionnaireTitle>
+					<InlineMarkdown>{ question }</InlineMarkdown>
+				</QuestionnaireTitle>
 				{ inactive ? (
 					<QuestionnaireDescription>
 						{ pickedLabel === SKIPPED_QUESTION ? __( 'Skipped' ) : __( 'Not answered' ) }
@@ -131,19 +178,16 @@ export function AgentQuestion( {
 						) : null }
 						<QuestionnaireChoices layout={ hasImages ? 'grid' : 'list' }>
 							{ options.map( ( option, index ) => {
-								const isOwnFreeForm = option.label === ownFreeFormLabel;
-								const checked =
-									isInteractive && isOwnFreeForm
-										? freeFormActive && selectedLabels.length === 0
-										: displayedSelection.includes( option.label );
+								const checked = displayedSelection.includes( option.label );
 								return (
 									<QuestionnaireChoice
+										variant={ hasSelection && ! checked ? 'muted-ghost' : 'ghost' }
+										shortcutPosition="start"
 										key={ index }
 										label={ option.label }
-										shortcut={ letter( index ) }
+										shortcut={ isInteractive ? shortcut( index ) : undefined }
 										disabled={ ! isInteractive }
 										checked={ checked }
-										variant={ answered && ! checked ? 'muted-ghost' : undefined }
 										wide={ hasImages && ! option.image }
 										media={ option.image ? <QuestionOptionImage path={ option.image } /> : null }
 										action={
@@ -165,10 +209,31 @@ export function AgentQuestion( {
 									/>
 								);
 							} ) }
+							{ field && answerKeys ? (
+								<div className={ styles.customChoice }>
+									<ShortcutButton
+										variant="ghost"
+										input={ field }
+										shortcutPosition="start"
+										shortcut={ answerKeys[ 0 ] }
+										selected={ customSelected }
+									/>
+								</div>
+							) : (
+								field
+							) }
 						</QuestionnaireChoices>
+						{ isInteractive && ! inline && ! ownFreeFormLabel && onChooseFreeForm && (
+							<Button layout="inline" className={ styles.writeAnswer } onClick={ onChooseFreeForm }>
+								{ __( 'Write an answer' ) }
+								<PencilIcon data-icon="inline-end" />
+							</Button>
+						) }
 						{ isInteractive && hasImages ? (
-							<QuestionOptionViewer
-								options={ viewable }
+							<ImageViewer
+								images={ viewable }
+								open={ viewing !== null }
+								onClose={ () => setViewing( null ) }
 								index={ viewing }
 								onIndexChange={ setViewing }
 								onChoose={ multiSelect ? undefined : choose }

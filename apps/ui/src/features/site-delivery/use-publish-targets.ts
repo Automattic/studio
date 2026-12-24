@@ -9,6 +9,7 @@ import { previewStatusQuery } from '@/data/queries/use-preview-status';
 import {
 	remoteSitesQueryKey,
 	accountSitesQueryKey,
+	fetchAccountSites,
 	publishTargetQueryKey,
 	remotePublishTargetKey,
 	useConnectedHostingProviders,
@@ -44,10 +45,23 @@ function usePublishDestinations( siteId: string, open: boolean ) {
 			queryFn: () => connector.getRemoteSites( provider, siteId ),
 		} ) ),
 	} );
+	const signedOut = useQueries( {
+		queries: providers.map( ( provider ) => ( {
+			queryKey: [ ...remoteSitesQueryKey( provider, siteId ), 'signed-out' ],
+			queryFn: () => connector.hasSignedOutConnections!( provider, siteId ),
+			enabled:
+				!! connector.hasSignedOutConnections &&
+				accounts.data?.accounts[ provider ].connected === false,
+		} ) ),
+	} );
+	const signedOutProviders = providers.filter(
+		( provider, index ) =>
+			accounts.data?.accounts[ provider ].connected === false && signedOut[ index ].data === true
+	);
 	const accountSites = useQueries( {
 		queries: providers.map( ( provider ) => ( {
 			queryKey: accountSitesQueryKey( provider ),
-			queryFn: () => connector.listAccountSites( provider ),
+			queryFn: () => fetchAccountSites( connector, provider ),
 			enabled: open && !! accounts.data?.accounts[ provider ].connected,
 			staleTime: 30_000,
 			refetchOnWindowFocus: 'always' as const,
@@ -61,10 +75,14 @@ function usePublishDestinations( siteId: string, open: boolean ) {
 		const descriptor = getProviderSites( provider );
 		const stored = connections[ index ].data ?? [];
 		const account = accountSites[ index ].data;
+		const pendingPreviewIds = new Set(
+			account?.filter( ( site ) => site.preview ).map( ( site ) => site.id )
+		);
 		const remotes = ( account && descriptor.withDetails?.( stored, account ) ) || stored;
 		return remotes
 			.filter(
 				( remote ) =>
+					! pendingPreviewIds.has( remote.id ) &&
 					! (
 						! descriptor.previews?.isUpgraded?.( remote ) &&
 						previews.some(
@@ -122,9 +140,11 @@ function usePublishDestinations( siteId: string, open: boolean ) {
 		loadingTargets:
 			user.isPending ||
 			connections.some( ( query ) => query.isPending ) ||
+			signedOut.some( ( query ) => query.isLoading ) ||
 			( !! user.data && snapshots.isPending ),
 		unavailableProviders,
 		previewsUnavailable,
+		signedOutProviders,
 	};
 }
 
@@ -155,6 +175,7 @@ export function usePublishTargets(
 		loadingTargets,
 		unavailableProviders,
 		previewsUnavailable,
+		signedOutProviders,
 	} = usePublishDestinations( siteId, open );
 	const connectedProviders = useConnectedHostingProviders( providers ).connected;
 	const activity = useSiteSyncActivity( siteId );
@@ -280,6 +301,7 @@ export function usePublishTargets(
 		loadingTargets,
 		unavailableProviders,
 		previewsUnavailable,
+		signedOutProviders,
 		refreshingTargets:
 			connections.some(
 				( query, index ) =>

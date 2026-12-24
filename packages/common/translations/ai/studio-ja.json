@@ -152,9 +152,6 @@
 	"Accent color": [
 		"アクセントカラー"
 	],
-	"Activate": [
-		"有効化"
-	],
 	"Activate all plugins": [
 		"すべてのプラグインを有効化"
 	],
@@ -265,12 +262,6 @@
 	],
 	"Approve for me": [
 		"自動で承認"
-	],
-	"Archive %d chat?": [
-		"%d件のチャットをアーカイブしますか ?"
-	],
-	"Archive chat?": [
-		"チャットをアーカイブしますか ?"
 	],
 	"Ask for available names, then purchase on WordPress.com.": [
 		"利用可能なドメイン名を尋ねて、WordPress.com で購入できます。"
@@ -433,9 +424,6 @@
 	],
 	"Change defaults…": [
 		"デフォルトを変更…"
-	],
-	"Change domain": [
-		"ドメインを変更"
 	],
 	"Change port…": [
 		"ポートを変更…"
@@ -896,9 +884,6 @@
 	"Creating preview": [
 		"プレビューを作成中"
 	],
-	"Creating site": [
-		"サイトを作成中"
-	],
 	"Credits arrive after the refund period.": [
 		"クレジットは返金期間の終了後に付与されます。"
 	],
@@ -1045,9 +1030,6 @@
 	],
 	"Done, thanks!": [
 		"完了です。ありがとうございます !"
-	],
-	"Don’t ask again": [
-		"今後は確認しない"
 	],
 	"Download WordPress Studio": [
 		"WordPress Studio をダウンロード"
@@ -1346,14 +1328,8 @@
 	"Get free starter AI credits.": [
 		"スタート用の無料 AI クレジットを受け取れます。"
 	],
-	"Get site details": [
-		"サイトの詳細を取得"
-	],
 	"Give the ID of a checkpoint, or --all": [
 		"チェックポイントの ID または --all を指定してください"
-	],
-	"Go to": [
-		"移動"
 	],
 	"Google Gemini API key": [
 		"Google Gemini API キー"
@@ -1553,9 +1529,6 @@
 	"Log in to see your WordPress.com and Pressable sites.": [
 		"ログインすると、WordPress.com と Pressable のサイトが表示されます。"
 	],
-	"Log out of WordPress.com?": [
-		"WordPress.com からログアウトしますか ?"
-	],
 	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
 		"サイトエージェントとのチャットに使用するログイン名またはメールアドレス。空欄にすると、サイトの唯一の管理者が使用されます。"
 	],
@@ -1655,9 +1628,6 @@
 	"Move down": [
 		"下に移動"
 	],
-	"Move to": [
-		"移動先"
-	],
 	"Move up": [
 		"上に移動"
 	],
@@ -1694,9 +1664,6 @@
 	"New site address: %s": [
 		"新しいサイトアドレス: %s"
 	],
-	"New site…": [
-		"新しいサイト…"
-	],
 	"New tour dates": [
 		"新しいツアー日程"
 	],
@@ -1724,9 +1691,6 @@
 	"No domains found.": [
 		"ドメインが見つかりませんでした。"
 	],
-	"No matching sites": [
-		"一致するサイトがありません"
-	],
 	"No providers": [
 		"プロバイダーがありません"
 	],
@@ -1741,15 +1705,6 @@
 	],
 	"Not answered": [
 		"未回答"
-	],
-	"Not available": [
-		"利用不可"
-	],
-	"Note": [
-		"備考"
-	],
-	"Nothing found.": [
-		"何も見つかりませんでした。"
 	],
 	"Off": [
 		"オフ"
@@ -1841,17 +1796,11 @@
 	"Opens at %s.": [
 		"%s で開きます。"
 	],
-	"Options": [
-		"利用可能な方法"
-	],
 	"Options for %s": [
 		"%s のオプション"
 	],
 	"Options for Pinned": [
 		"「固定済み」のオプション"
-	],
-	"Origin": [
-		"作成元"
 	],
 	"Original chat": [
 		"元のチャット"
@@ -1958,14 +1907,8 @@
 	"Previews": [
 		"プレビュー"
 	],
-	"Price": [
-		"価格"
-	],
 	"Price: %s.": [
 		"価格: %s。"
-	],
-	"Primary": [
-		"プライマリ"
 	],
 	"Project tools": [
 		"プロジェクトツール"
@@ -2126,14 +2069,8 @@
 	"Responsive preview": [
 		"レスポンシブプレビュー"
 	],
-	"Restart": [
-		"再起動"
-	],
 	"Restart to update": [
 		"再起動して更新"
-	],
-	"Restore": [
-		"復元"
 	],
 	"Restore %s to before this message?": [
 		"%s をこのメッセージの前の状態に復元しますか ?"
@@ -2303,9 +2240,6 @@
 	"Send annotations together": [
 		"注釈をまとめて送信"
 	],
-	"Send feedback…": [
-		"フィードバックを送信…"
-	],
 	"Send now": [
 		"今すぐ送信"
 	],
@@ -2332,9 +2266,6 @@
 	],
 	"Share ideas or report bugs.": [
 		"アイデアを共有したり、バグを報告したりします。"
-	],
-	"Share on X": [
-		"X でシェア"
 	],
 	"Share usage statistics": [
 		"利用統計情報を共有"
@@ -2399,9 +2330,6 @@
 	"Site %1$s requires hosting features to be enabled. Please visit https://my.wordpress.com/sites/%2$s?activate-hosting=true to activate them, then try again.": [
 		"サイト「%1$s」ではホスティング機能を有効にする必要があります。 https://my.wordpress.com/sites/%2$s?activate-hosting=true に移動して有効化してから、もう一度お試しください。"
 	],
-	"Site address": [
-		"サイトアドレス"
-	],
 	"Site agent": [
 		"サイトエージェント"
 	],
@@ -2462,12 +2390,6 @@
 	"Start a new chat with %s?": [
 		"%s で新しいチャットを開始しますか ?"
 	],
-	"Start a site": [
-		"サイトを起動"
-	],
-	"Start building": [
-		"構築を始める"
-	],
 	"Start chat": [
 		"チャットを開始"
 	],
@@ -2494,9 +2416,6 @@
 	],
 	"Strong": [
 		"強力"
-	],
-	"Studio": [
-		"Studio"
 	],
 	"Studio Cloud": [
 		"Studio Cloud"
@@ -2660,9 +2579,6 @@
 	"Thinking: %s": [
 		"思考: %s"
 	],
-	"This can take a few minutes.": [
-		"数分かかる場合があります。"
-	],
 	"This chat now uses “%s”": [
 		"このチャットは「%s」を使用するようになりました"
 	],
@@ -2680,9 +2596,6 @@
 	],
 	"This site is no longer available in WordPress Studio.": [
 		"このサイトは WordPress Studio で利用できなくなりました。"
-	],
-	"This site is no longer available.": [
-		"このサイトは利用できなくなりました。"
 	],
 	"This site is not eligible for hosting features.": [
 		"このサイトではホスティング機能を利用できません。"
@@ -2714,9 +2627,6 @@
 	"Tour paused": [
 		"ツアーを一時停止しました"
 	],
-	"Transfer": [
-		"移管"
-	],
 	"Transfer it to WordPress.com from its current registrar": [
 		"現在のレジストラから WordPress.com に移管する"
 	],
@@ -2728,9 +2638,6 @@
 	],
 	"Transferring %s needs the authorization code from its registrar.": [
 		"%s を移管するには、レジストラが発行する認証コードが必要です。"
-	],
-	"Try it": [
-		"試してみる"
 	],
 	"Turn it off at any time with `studio telemetry off`.": [
 		"`studio telemetry off` でいつでもオフにできます。"
@@ -2878,9 +2785,6 @@
 	],
 	"What would you like to open?": [
 		"何を開きますか ?"
-	],
-	"What’s New": [
-		"新機能"
 	],
 	"When you're logged in to WordPress.com, new usage data is linked to your account.": [
 		"WordPress.com にログインしている間、新しい利用データはアカウントに紐付けられます。"

@@ -1,17 +1,18 @@
 # WordPress Studio CLI
 
-WordPress Studio CLI is the `studio` command. Use it to create and run local sites, share previews, publish and pull sites, and run WP-CLI from your terminal.
+WordPress Studio CLI is the `studio` command. Use it to create and run local sites, share previews, publish and pull sites, get a domain, and run WP-CLI from your terminal.
 
 It works whether the [WordPress Studio](https://wordpress.studio/docs/) app is open or not. It comes with the app, and you can also install it on its own.
 
-**Applies to:** macOS, Windows, and Linux. The CLI comes with the WordPress Studio app, except the Microsoft Store version. You can also install it with the standalone installer or from npm as [wp-studio](https://www.npmjs.com/package/wp-studio). Commands for previews, publishing, and pulling need a WordPress.com account.
+**Applies to:** macOS, Windows, and Linux. The CLI comes with the WordPress Studio app, except the Microsoft Store version. You can also install it with the standalone installer or from npm as [wp-studio](https://www.npmjs.com/package/wp-studio). Commands for previews, domains, and publishing to or pulling from WordPress.com and Pressable need a WordPress.com account.
 
 Use the CLI to:
 
 - Manage local WordPress Studio sites.
 - Create and update previews on WordPress.com.
 - Publish and pull sites.
-- Run WP-CLI commands.
+- Find, buy, and point domains on WordPress.com.
+- Run WP-CLI commands, on a local site or a live one.
 - Work with AI coding agents. Every site comes with an `AGENTS.md` file.
 - Add WordPress Studio to scripts and build steps.
 
@@ -103,10 +104,12 @@ Commands:
   studio list                        List sites
   studio start                       Start site
   studio stop                        Stop site(s)
-  studio delete [sites..]            Delete site
+  studio delete [sites..]            Delete a site and its chats
   studio status                      Get status of site
   studio checkpoint                  Save and restore checkpoints of a site’s files and
                                      database
+  studio email                       Read the email a site sent, which WordPress Studio
+                                     saves instead of delivering
   studio push                        Push your local site to a WordPress.com site, or
                                      publish it to Spacefast
   studio pull                        Pull a WordPress.com or Pressable site to your local
@@ -135,7 +138,7 @@ Every command and subcommand supports `--help`, for example `studio preview crea
 
 ## Log in to WordPress.com
 
-<span id="authentication-commands"></span>Previews, publishing, and pulling need a WordPress.com login.
+<span id="authentication-commands"></span>Previews, domains, and publishing to or pulling from WordPress.com and Pressable need a WordPress.com login.
 
 ```bash
 studio auth login      # Log in to WordPress.com
@@ -143,9 +146,11 @@ studio auth status     # Check which account is logged in
 studio auth logout     # Log out and clear stored credentials
 ```
 
-`studio auth login` opens WordPress.com in your browser and prints the same address, so you can open it on another device. Approve the connection, then paste the token it gives you at the **Authentication token:** prompt.
+`studio auth login` opens WordPress.com in your browser and prints the same address, so you can open it on another device. Approve the connection, then paste the token it gives you at the **Authentication token:** prompt. The command needs a terminal you type in. Run by a script or an agent while you’re logged out, it stops with “Login requires an interactive terminal. Run `studio auth login` in your own terminal.”
 
-If you run a command that needs a login while logged out, the CLI asks “You’re not logged in to WordPress.com. Log in now?” Answer yes to log in and continue. If you answer no, or the command runs without a terminal, for example from a script, it stops and asks you to run `studio auth login`.
+If you run a command that needs a login while logged out, the CLI asks “You’re not logged in to WordPress.com. Log in now?” Answer yes to log in and continue. If you answer no, or the command runs without a terminal, for example from a script, it stops and asks you to run `studio auth login` in your own terminal.
+
+The first time you log in, the CLI shows a one-time notice that new usage data is linked to your WordPress.com account. See [Check or change usage data sharing](#check-or-change-usage-data-sharing).
 
 ## Manage local sites
 
@@ -154,9 +159,11 @@ If you run a command that needs a login while logged out, the CLI asks “You’
 | `studio create`     | Creates a new local site                 |
 | `studio list`       | Lists your local sites                   |
 | `studio status`     | Shows the status and details of a site   |
+| `studio email list` | Lists the emails a site sent             |
+| `studio email show` | Shows one email a site sent              |
 | `studio start`      | Starts a site                            |
 | `studio stop`       | Stops a site, or every site with `--all` |
-| `studio delete`     | Deletes one or more sites                |
+| `studio delete`     | Deletes sites and their chats            |
 | `studio config get` | Shows a site’s settings                  |
 | `studio config set` | Changes a site’s settings                |
 
@@ -234,6 +241,25 @@ studio status --path /path/to/site
 - **Email**, the folder where the site saves the emails it sends, as `.eml` files.
 - Key settings: PHP version, WordPress version, file access, Xdebug, and the admin credentials.
 
+### Read the email a site sends
+
+<span id="reading-site-email"></span>A local site does not deliver email. WordPress Studio saves each message the site sends, for example from a contact form or a password reset, so you can check it. Use `studio email` to read the messages from the terminal:
+
+```bash
+# List the emails the site in the current directory sent, newest first
+studio email list
+
+# Show the newest email: its headers and its text, or its HTML if it has no text
+studio email show
+
+# Show one email by the ID that the list gives
+studio email show 20261217-101500-000002-bbbbbb.eml
+
+# Get the list, or one email with its HTML, as JSON
+studio email list --format json
+studio email show --format json
+```
+
 ### Start and stop sites
 
 ```bash
@@ -255,7 +281,7 @@ If another app already uses the port a site needs, `studio start` stops and name
 
 ### Delete a site
 
-<span id="deleting-a-local-site"></span>`studio delete` removes a site from WordPress Studio.
+<span id="deleting-a-local-site"></span>`studio delete` removes a site from WordPress Studio, together with its WordPress Studio Code chats.
 
 ```bash
 # Remove the site from WordPress Studio and move its directory to the trash
@@ -418,7 +444,9 @@ Without `--remote-site`, both commands use the local site’s connected website 
 
 Before replacing anything, both commands name the website, its environment, and what they replace. In a terminal they ask you to confirm, and the default answer is No, unless you just picked the website from a list. Without a terminal, for example in a script, they print the summary and continue. `--dry-run` shows the same summary and stops without pushing or pulling.
 
-When a push to WordPress.com or Pressable includes the database, `studio push` warns that users aren’t published and that posts by authors who aren’t users of the live site are credited to you. The push leaves the website’s `wp-config.php` as it is.
+When a push to WordPress.com, Pressable, or an SSH site includes the database, `studio push` warns that users aren’t published and that posts by authors who aren’t users of the live site are credited to an administrator of the live site. The push leaves the website’s `wp-config.php` as it is.
+
+A push to a WordPress.com site goes over SSH, with nothing to set up: WordPress Studio turns SSH on for a site set to SFTP only, uses a key of its own for that push and removes it afterwards, and clears the site’s edge cache. Your own SSH keys aren’t used. Pressable sites, and WordPress.com sites on a plan without SSH, are still published through Jetpack Backup.
 
 ## Get a domain
 
@@ -426,8 +454,8 @@ Domain commands find, buy and manage domains on WordPress.com, and need a WordPr
 
 | Command                                                   | What it does                                                                                                                                     |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `studio domain search <words>`                            | Suggests available domains with their prices. Add `--tlds com,io` to choose the endings and `--count` for how many                               |
-| `studio domain check <domain>`                            | Shows whether a domain can be registered, transferred from another registrar, or connected, and its price                                        |
+| `studio domain search <query..>`                          | Suggests available domains with their prices. Add `--tlds com,io` to choose the endings and `--count` for how many                               |
+| `studio domain check <domains..>`                         | Shows whether each domain can be registered, transferred from another registrar, or connected, and its price                                     |
 | `studio domain add <domain>`                              | Adds the domain to the cart and opens WordPress.com checkout. For a domain you already own, add `--transfer` (with `--auth-code`) or `--connect` |
 | `studio domain list`                                      | Lists the site’s domains, or every domain of your account with `--all`                                                                           |
 | `studio domain primary <domain>`                          | Makes one of the site’s domains the address it shows under                                                                                       |
@@ -493,11 +521,11 @@ Before `studio import` or `studio pull` changes the site, it saves a **Before im
 # Export to a folder named after the site's folder, followed by -static
 studio export-static
 
-# Export to a folder, with links for the address where you'll host it
+# Export to a folder, for the address where you'll host it
 studio export-static /path/to/folder --base-url https://example.com
 ```
 
-Without `--base-url`, links are root-relative. If the folder isn’t empty, add `--overwrite` to replace its contents.
+Links in pages are root-relative, so the export works at any address. Feeds, the sitemap and social tags need full URLs: set the address for them with `--base-url`. If the folder isn’t empty, add `--overwrite` to replace its contents.
 
 ## Save and restore checkpoints
 
@@ -523,7 +551,7 @@ studio checkpoint delete --all
 
 ## Run WP-CLI commands
 
-<span id="using-wp-cli-through-wordpress-studio"></span><span id="2-automated-debugging-and-wp-cli-operations"></span>`studio wp` runs [WP-CLI](https://developer.wordpress.org/cli/commands/) on a WordPress Studio site. You don’t need to install WP-CLI. WordPress Studio comes with WP-CLI 3.0.1 and sets the environment, paths, and credentials for the site, so commands work on the right database and files. WP-CLI runs without a PHP memory limit, so large imports and other long commands aren’t stopped by the 512 MB limit that applies to the site’s pages.
+<span id="using-wp-cli-through-wordpress-studio"></span><span id="2-automated-debugging-and-wp-cli-operations"></span>`studio wp` runs [WP-CLI](https://developer.wordpress.org/cli/commands/) on a WordPress Studio site. You don’t need to install WP-CLI. WordPress Studio comes with WP-CLI 3.0.1 and sets the environment, paths, and credentials for the site, so commands work on the right database and files. It keeps the PHP code that WP-CLI and WordPress compile in a cache under `~/.studio/opcache`, so after the first `studio wp` call on a site, the next ones start faster. A file you change is compiled again. WP-CLI runs without a PHP memory limit, so large imports and other long commands aren’t stopped by the 512 MB limit that applies to the site’s pages.
 
 ```bash
 studio wp [<wp-cli-command>] [<wp-cli-arguments>...]
@@ -575,6 +603,8 @@ studio code sessions delete <id>       # Delete a saved chat
 
 `sessions resume` and `sessions delete` take a session ID, an ID prefix, or `latest`, and show a picker when you leave it out. See [Terminal-specific guidance](https://wordpress.studio/docs/studio-code/#terminal-specific-guidance) for every option.
 
+`studio code --json "<message>"` runs one turn without the chat and prints its events as JSON, for scripts. No one can answer the agent in such a run, so it makes choices such as a site’s design itself, and it declines a delete or a push you didn’t ask for instead of waiting for your approval. The run finishes, and the reply says what wasn’t run. To have the agent do it, name the action in your message.
+
 ## Open WordPress Studio in your browser
 
 <span id="wordpress-studio-in-your-browser"></span>`studio ui` starts the WordPress Studio interface as a local web app and opens it in your browser. It shows the same sites, chats, and site preview as the desktop app, including attachments and generated images in WordPress Studio Code.
@@ -593,6 +623,18 @@ Press Ctrl+C in the terminal to stop it.
 
 <span id="mcp-server"></span>`studio mcp` runs WordPress Studio’s MCP (Model Context Protocol) server. It lets AI agents create, configure, and inspect your local sites and work with your WordPress.com sites, and it serves WordPress Studio’s instructions and skills to the agent on demand. You don’t usually run it yourself. Add it to your agent’s MCP configuration instead. See [MCP on WordPress Studio](https://wordpress.studio/docs/mcp-on-studio/).
 
+## Check or change usage data sharing
+
+`studio telemetry` shows whether WordPress Studio shares [usage data](https://wordpress.studio/docs/telemetry/), and turns sharing on or off. The app and the CLI use the same setting.
+
+```bash
+studio telemetry        # Show the current setting
+studio telemetry off    # Stop sharing usage data
+studio telemetry on     # Share usage data again
+```
+
+When you’re logged in to WordPress.com, new usage data is linked to your account. The CLI says so once in your terminal, when you run `studio auth login` or the next command after you log in. Scripts and agent apps that run the CLI without a terminal don’t show the notice.
+
 ## Use the CLI with AI coding agents
 
 <span id="using-wordpress-studio-cli-with-ai-coding-agents"></span><span id="typical-workflows-with-ai-agents"></span><span id="best-practices-when-using-ai-agents-with-wordpress-studio-cli"></span>Agents that can run shell commands, such as Claude Code and Cursor, can run `studio` commands for you. They can tell that a project is a WordPress Studio site, manage sites, previews, and WP-CLI tasks with `studio` commands, and use the output to guide their next change.
@@ -608,7 +650,7 @@ studio status
 <span id="3-creating-and-updating-preview-sites-for-review"></span>You might also ask _“Create a preview of this project and give me the preview link. Then, after each code change, update the same preview.”_ The agent might run these commands:
 
 ```bash
-studio auth login              # if needed
+studio auth status             # you run studio auth login if needed
 studio preview create          # the first time
 studio preview update <host>   # after each change
 ```
@@ -617,8 +659,8 @@ When you work with an agent:
 
 - **Work from the site’s root directory.** Many commands use the current directory. Ask the agent to `cd` into the site’s folder or to use `--path`.
 - **Set limits in your request.** Mention “use the `studio` CLI” and any limits, such as “Don’t delete existing sites,” “Ask for confirmation before running database migrations,” or “Only run read-only `studio wp` commands.”
-- **Review commands that delete.** `studio delete` and `studio preview delete` remove sites and previews. Ask the agent to show the commands it plans to run first.
-- **Check the account.** Commands that need WordPress.com, such as `studio auth login` and `studio preview`, start a login. Confirm which account the agent uses.
+- **Review commands that delete.** `studio delete` removes a site and its chats, and `studio preview delete` removes previews. Ask the agent to show the commands it plans to run first.
+- **Log in yourself.** Commands that need WordPress.com, such as `studio preview` and `studio domain`, need a login an agent can’t complete. Run `studio auth login` in your own terminal, and check the account with `studio auth status`.
 
 ## Troubleshooting
 
@@ -632,7 +674,11 @@ You installed the CLI with the standalone installer, so **Enable the CLI in your
 
 ### Why does a command ask me to log in?
 
-Previews, publishing, and pulling need a WordPress.com login. Answer yes to log in and continue, or run `studio auth login` first. Scripts can’t answer the prompt, so log in before you run them.
+Previews, domains, and publishing to or pulling from WordPress.com and Pressable need a WordPress.com login. Answer yes to log in and continue, or run `studio auth login` first. Scripts can’t answer the prompt, so log in before you run them.
+
+### Why does studio push or pull say my site requires hosting features?
+
+A WordPress.com site needs its hosting features activated before WordPress Studio can publish to it or pull from it. The message gives a link of the form `https://my.wordpress.com/sites/<site>?activate-hosting=true`. Open it to activate them, or, on a plan without hosting features, to choose a plan that includes them. Then run the command again.
 
 ### Why does studio site create still work?
 

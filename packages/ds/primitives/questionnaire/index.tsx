@@ -1,7 +1,6 @@
 import { clsx } from 'clsx';
 import { createContext, useContext, useId, type ComponentProps, type ReactNode } from 'react';
-import { CheckIcon } from '../../icons';
-import { Kbd } from '../kbd';
+import { ShortcutButton } from '../button';
 import styles from './style.module.css';
 
 const QuestionnaireContext = createContext( { name: '', multiple: false } );
@@ -16,8 +15,7 @@ const ARROW_STEPS: Record< string, number > = {
 /**
  * One question as a fieldset, answered with native radios, or checkboxes when
  * `multiple`. Arrow keys move between the choices without picking one. With
- * `shortcuts`, a letter key pressed inside the question picks the choice
- * lettered with it.
+ * `shortcuts`, a key pressed inside the question picks its matching choice.
  */
 export function Questionnaire( {
 	multiple = false,
@@ -44,6 +42,7 @@ export function Questionnaire( {
 					// Portalled popups, like an image viewer, bubble here through React.
 					if (
 						root.disabled ||
+						event.target instanceof HTMLTextAreaElement ||
 						event.defaultPrevented ||
 						! root.contains( event.target as Node )
 					) {
@@ -65,17 +64,26 @@ export function Questionnaire( {
 						event.metaKey ||
 						event.ctrlKey ||
 						event.altKey ||
-						! /^[a-z]$/i.test( event.key )
+						! /^[a-z0-9]$/i.test( event.key )
 					) {
 						return;
 					}
 					const key = event.key.toUpperCase();
 					const input = inputs.find(
-						( candidate ) => candidate.getAttribute( 'aria-keyshortcuts' ) === key
+						( candidate ) =>
+							candidate.getAttribute( 'aria-keyshortcuts' )?.split( ' ' ).includes( key )
 					);
 					if ( input ) {
 						event.preventDefault();
 						input.click();
+						return;
+					}
+					const field = root.querySelector< HTMLTextAreaElement >(
+						`textarea[aria-keyshortcuts~="${ key }"]:enabled`
+					);
+					if ( field ) {
+						event.preventDefault();
+						field.focus();
 					}
 				} }
 				{ ...props }
@@ -108,12 +116,13 @@ export function QuestionnaireChoices( {
 }
 
 export function QuestionnaireChoice( {
+	variant,
 	label,
 	description,
 	shortcut,
+	shortcutPosition,
 	checked,
 	disabled,
-	variant,
 	wide = false,
 	media,
 	action,
@@ -121,12 +130,13 @@ export function QuestionnaireChoice( {
 	onSelect,
 }: {
 	label: string;
+	variant?: ComponentProps< typeof ShortcutButton >[ 'variant' ];
 	description?: ReactNode;
-	/** A letter that picks this choice while the questionnaire takes shortcuts. */
-	shortcut?: string;
+	/** A key or list of keys that pick this choice. The first is shown. */
+	shortcut?: string | string[];
+	shortcutPosition?: 'start' | 'end';
 	checked: boolean;
 	disabled?: boolean;
-	variant?: 'muted-ghost';
 	/** Spans every column of a grid. */
 	wide?: boolean;
 	/** An image above the label. */
@@ -138,6 +148,7 @@ export function QuestionnaireChoice( {
 } ) {
 	const { name, multiple } = useContext( QuestionnaireContext );
 	const id = useId();
+	const keys = typeof shortcut === 'string' ? [ shortcut ] : shortcut;
 	return (
 		<div
 			data-slot="questionnaire-choice"
@@ -145,30 +156,27 @@ export function QuestionnaireChoice( {
 			data-wide={ wide || undefined }
 			className={ clsx( styles.item, className ) }
 		>
-			<label
-				className={ styles.choice }
-				data-media={ media ? true : undefined }
-				data-variant={ variant }
+			<ShortcutButton
+				variant={ variant }
+				selected={ checked }
+				media={ media }
+				shortcut={ keys?.[ 0 ] }
+				shortcutPosition={ shortcutPosition }
+				input={
+					<input
+						type={ multiple ? 'checkbox' : 'radio' }
+						name={ name }
+						checked={ checked }
+						disabled={ disabled }
+						aria-labelledby={ `${ id }-label` }
+						aria-describedby={ description ? `${ id }-description` : undefined }
+						aria-keyshortcuts={ disabled ? undefined : keys?.join( ' ' ) }
+						onChange={ onSelect }
+						// A checked radio fires no change event, yet picking it again still answers.
+						onClick={ ! multiple && checked ? onSelect : undefined }
+					/>
+				}
 			>
-				<input
-					type={ multiple ? 'checkbox' : 'radio' }
-					name={ name }
-					className={ styles.input }
-					checked={ checked }
-					disabled={ disabled }
-					aria-labelledby={ `${ id }-label` }
-					aria-describedby={ description ? `${ id }-description` : undefined }
-					aria-keyshortcuts={ disabled ? undefined : shortcut }
-					onChange={ onSelect }
-					// A checked radio fires no change event, yet picking it again still answers.
-					onClick={ ! multiple && checked ? onSelect : undefined }
-				/>
-				{ media }
-				{ shortcut ? (
-					<Kbd variant="inset" aria-hidden="true">
-						{ shortcut }
-					</Kbd>
-				) : null }
 				<span className={ styles.label }>
 					<span id={ `${ id }-label` }>{ label }</span>
 					{ description ? (
@@ -177,8 +185,7 @@ export function QuestionnaireChoice( {
 						</span>
 					) : null }
 				</span>
-				{ checked ? <CheckIcon /> : null }
-			</label>
+			</ShortcutButton>
 			{ action }
 		</div>
 	);

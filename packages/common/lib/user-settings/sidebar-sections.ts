@@ -5,6 +5,19 @@ import type { SidebarChatSort, SidebarSiteSort } from './preferences';
 
 const id = z.string().min( 1 );
 const name = z.string().trim().min( 1 );
+export const sidebarSiteNameChangeSchema = z.object( { siteId: id, name: name.nullable() } );
+export type SidebarSiteNameChange = z.infer< typeof sidebarSiteNameChangeSchema >;
+
+export function applySidebarSiteNameChange(
+	names: Record< string, string > | undefined,
+	{ siteId, name }: SidebarSiteNameChange
+) {
+	const next = { ...names };
+	if ( name === null ) delete next[ siteId ];
+	else next[ siteId ] = name;
+	return next;
+}
+
 export const sidebarSectionsSchema = z.array(
 	z.object( {
 		id,
@@ -15,7 +28,7 @@ export const sidebarSectionsSchema = z.array(
 	} )
 );
 
-export const DEFAULT_SECTION_SORT = { siteSort: 'manual', chatSort: 'updated' } as const;
+const DEFAULT_SECTION_SORT = { siteSort: 'manual', chatSort: 'updated' } as const;
 
 const reorderSite = z.object( {
 	type: z.literal( 'reorderSite' ),
@@ -26,7 +39,7 @@ const reorderSite = z.object( {
 	insertion: z.object( { anchorSiteId: id, position: z.enum( [ 'before', 'after' ] ) } ).optional(),
 } );
 
-export const sidebarSectionEditSchema = z.discriminatedUnion( 'type', [
+const sidebarSectionEditSchema = z.discriminatedUnion( 'type', [
 	z.object( {
 		type: z.literal( 'create' ),
 		sectionId: id,
@@ -61,7 +74,6 @@ export const sidebarSectionChangeSchema = z.discriminatedUnion( 'type', [
 ] );
 
 export type SidebarSection = z.infer< typeof sidebarSectionsSchema >[ number ];
-export type SidebarSectionEdit = z.infer< typeof sidebarSectionEditSchema >;
 export type SidebarSectionChange = z.infer< typeof sidebarSectionChangeSchema >;
 
 export function withSidebarSectionSorts(

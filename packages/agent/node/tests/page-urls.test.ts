@@ -1,11 +1,11 @@
 import { vi } from 'vitest';
 import { getSharedBrowser } from '@studio/agent/node/browser-utils';
-import { checkPageUrl, sitePageUrl } from '@studio/agent/node/page-urls';
+import { checkPageUrl, sitePageUrl } from '@studio/agent/core/page-urls';
 import { fetchText, openPage } from '@studio/agent/node/pages';
-import { bindTool, REMOTE_READ } from '@studio/agent/node/tools/define-tool';
-import { createInspectDesignTool } from '@studio/agent/node/tools/inspect-design';
+import { bindTool, REMOTE_READ } from '@studio/agent/core/tools/define-tool';
+import { createInspectDesignTool } from '@studio/agent/core/tools/inspect-design';
 import { openAnnotationBrowserTool } from '@studio/agent/node/tools/open-annotation-browser';
-import { createTakeScreenshotTool } from '@studio/agent/node/tools/take-screenshot';
+import { createTakeScreenshotTool } from '@studio/agent/core/tools/take-screenshot';
 import { createFakeHost } from './fake-host';
 
 vi.mock( '@studio/agent/node/browser-utils', () => ( {
@@ -92,6 +92,26 @@ describe( 'browser tool URLs', () => {
 		);
 		expect( page.route ).toHaveBeenCalled();
 		expect( page.close ).toHaveBeenCalled();
+	} );
+
+	it( 'opens a page with a lazy iframe that has not loaded yet', async () => {
+		const page = {
+			route: vi.fn(),
+			goto: vi.fn( async () => null ),
+			url: () => 'http://localhost:8888/',
+			waitForLoadState: vi.fn( async () => undefined ),
+			// Playwright reports an empty URL for a frame that has not loaded.
+			frames: () => [ { url: () => 'http://localhost:8888/' }, { url: () => '' } ],
+			close: vi.fn( async () => undefined ),
+		};
+		vi.mocked( getSharedBrowser ).mockResolvedValue( {
+			newPage: async () => page,
+		} as never );
+		const allowUrl = await checkPageUrl( 'http://localhost:8888/', host );
+
+		await expect(
+			openPage( { url: 'http://localhost:8888/' }, { allowUrl, siteCertificate: true } )
+		).resolves.toBe( page );
 	} );
 
 	it( 'keeps inspect_design, take_screenshot and the annotation browser off local files', async () => {

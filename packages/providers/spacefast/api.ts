@@ -1,18 +1,8 @@
 import type { Space } from './descriptor';
 import type { PushFile, SiteCreationVisibility } from '../types';
 
-// A pending device sign-in: the user approves `userCode` at `verificationUrl`.
-interface DeviceAuthorization {
-	deviceCode: string;
-	userCode: string;
-	verificationUrl: string;
-	// Seconds between checks for the approval.
-	interval: number;
-	expiresAt: string;
-}
-
-const API_URL = 'https://api.spacefast.com';
-const CLIENT_ID = 'wordpress-studio';
+export const API_URL = 'https://api.spacefast.com';
+export const CLIENT_ID = 'wordpress-studio';
 const UPLOAD_CONCURRENCY = 6;
 const VERSION_POLL_INTERVAL_MS = 1000;
 const VERSION_POLL_TIMEOUT_MS = 10 * 60 * 1000;
@@ -114,41 +104,6 @@ async function listAll< T >( route: string, apiKey: string ): Promise< T[] > {
 	return items;
 }
 
-// Device login: the user approves the code in the browser while Studio polls, and the approval
-// redeems an API key. No redirect is involved, so it works in every app and the CLI alike.
-export async function startDeviceLogin(): Promise< DeviceAuthorization > {
-	const { data } = await request< { data: DeviceAuthorization } >( '/v1/auth/device', {
-		method: 'POST',
-		// `clientId` only accepts clients registered with Spacefast; Studio isn't one yet.
-		body: { access: 'agent' },
-	} );
-	const verificationUrl = new URL( data.verificationUrl );
-	if ( ! verificationUrl.searchParams.has( 'user_code' ) ) {
-		verificationUrl.searchParams.set( 'user_code', data.userCode.replace( /-/g, '' ) );
-	}
-	return { ...data, verificationUrl: verificationUrl.toString() };
-}
-
-export async function waitForDeviceLogin( login: {
-	deviceCode: string;
-	interval: number;
-	expiresAt: string;
-} ): Promise< { apiKey: string; expiresAt: string | null } > {
-	while ( Date.now() < Date.parse( login.expiresAt ) ) {
-		const { data } = await request< {
-			data: { status: string; apiKey?: { secret: string; expiresAt: string | null } };
-		} >( '/v1/auth/device/poll', { method: 'POST', body: { deviceCode: login.deviceCode } } );
-		if ( data.status === 'approved' && data.apiKey ) {
-			return { apiKey: data.apiKey.secret, expiresAt: data.apiKey.expiresAt };
-		}
-		if ( data.status !== 'pending' ) {
-			throw new SpacefastApiError( `Spacefast sign-in was ${ data.status }.`, 403, data.status );
-		}
-		await sleep( login.interval * 1000 );
-	}
-	throw new SpacefastApiError( 'Spacefast sign-in expired.', 403, 'expired' );
-}
-
 type ApiSpace = { id: string; title: string; slug: string; liveUrl: string; teamId: string };
 
 function toSpace( { id, title, slug, liveUrl, teamId }: ApiSpace ): Space {
@@ -225,7 +180,8 @@ async function sha256( bytes: Uint8Array ): Promise< string > {
 // Publishes the files as a new live version of a Space. Only files whose content changed since the
 // previous version are uploaded. Resolves with null when nothing changed.
 export async function publishFiles(
-	apiKey: string,
+	// Asked before each request: a publish can outlast an access token.
+	getApiKey: () => Promise< string >,
 	spaceId: string,
 	files: PushFile[],
 	onProgress: ( progress: { stage: 'uploading' | 'finishing'; percent?: number } ) => void,
@@ -246,7 +202,7 @@ export async function publishFiles(
 	const {
 		data: { versionId, upload: firstUpload },
 	} = await request< VersionUpload >( `${ spaceRoute }/versions`, {
-		apiKey,
+		apiKey: await getApiKey(),
 		method: 'POST',
 		body: {
 			publishMode: 'snapshot',
@@ -296,7 +252,7 @@ export async function publishFiles(
 		// Targets come in pages and expire, so ask for the remaining ones until none are left.
 		( { upload } = (
 			await request< VersionUpload >( `${ spaceRoute }/versions/${ versionId }/uploads/refresh`, {
-				apiKey,
+				apiKey: await getApiKey(),
 				method: 'POST',
 				signal,
 			} )
@@ -305,12 +261,12 @@ export async function publishFiles(
 
 	onProgress( { stage: 'finishing' } );
 	await request( `${ spaceRoute }/versions/${ versionId }/finalize`, {
-		apiKey,
+		apiKey: await getApiKey(),
 		method: 'POST',
 		body: { channel: 'live' },
 		signal,
 	} );
-	await waitForLiveVersion( apiKey, spaceRoute, versionId, signal );
+	await waitForLiveVersion( getApiKey, spaceRoute, versionId, signal );
 	return { versionId };
 }
 
@@ -343,7 +299,7 @@ async function uploadFile(
 }
 
 async function waitForLiveVersion(
-	apiKey: string,
+	getApiKey: () => Promise< string >,
 	spaceRoute: string,
 	versionId: string,
 	signal?: AbortSignal
@@ -352,7 +308,7 @@ async function waitForLiveVersion(
 	while ( Date.now() < deadline ) {
 		const { data } = await request< {
 			data: { status: string; failureMessage: string | null };
-		} >( `${ spaceRoute }/versions/${ versionId }`, { apiKey, signal } );
+		} >( `${ spaceRoute }/versions/${ versionId }`, { apiKey: await getApiKey(), signal } );
 		if ( data.status === 'ready' ) {
 			return;
 		}

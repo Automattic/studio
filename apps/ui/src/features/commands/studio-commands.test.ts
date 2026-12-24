@@ -1,12 +1,14 @@
+import { CloudIcon, GlobeIcon } from '@studio/ds/icons';
 import { describe, expect, it, vi } from 'vitest';
 import { makeSession, makeSite } from '@/test/fake-connector';
-import { matchCommands } from './command-search';
+import { groupCommands, matchCommands } from './command-search';
 import { getSiteCommands } from './site-commands';
 import {
 	getAppCommands,
 	getChatCommands,
 	getPaletteChats,
 	getSettingCommands,
+	getSiteNavigationCommands,
 	type PaletteCommand,
 } from './studio-commands';
 import type { AiSessionSummary, SiteDetails } from '@/data/core';
@@ -28,6 +30,18 @@ const appCommands = ( overrides: Partial< Parameters< typeof getAppCommands >[ 0
 		...overrides,
 	} );
 
+it( 'only offers account access and site creation to guests', () => {
+	const guestLogin = vi.fn();
+	const openAddSite = vi.fn();
+	const commands = appCommands( { guestLogin, openAddSite } );
+	expect( commands.map( ( { id } ) => id ) ).toEqual( [ 'login', 'create-account', 'new-site' ] );
+	expect( matchCommands( commands, 'sign up' ) ).toHaveLength( 1 );
+	commands.forEach( ( command ) => command.run() );
+	expect( guestLogin.mock.calls ).toEqual( [ [ false ], [ true ] ] );
+	expect( groupCommands( commands )[ 0 ].heading ).toBeUndefined();
+	expect( openAddSite ).toHaveBeenCalledOnce();
+} );
+
 const studioSettings = ( signedIn = true ) =>
 	getSettingCommands( { scope: 'studio', signedIn, toggles: {}, openSettings: vi.fn() } );
 
@@ -41,7 +55,6 @@ const siteCommands = (
 	getSiteCommands( {
 		site,
 		panelShown: false,
-		canAnnotate: false,
 		annotating: false,
 		actions: {
 			busy: false,
@@ -66,6 +79,34 @@ const siteCommands = (
 const site = ( id: string ) => ( { id, name: id, path: `/sites/${ id }` } ) as SiteDetails;
 const chat = ( id: string, ownerSitePath: string, updatedAt: string, extra = {} ) =>
 	( { id, title: id, ownerSitePath, updatedAt, ...extra } ) as unknown as AiSessionSummary;
+
+it( 'uses a globe for local sites and previews and a cloud for live sites', () => {
+	const remote = {
+		id: 42,
+		localSiteId: '',
+		lastPullTimestamp: null,
+		lastPushTimestamp: null,
+		name: 'Bakery',
+		url: 'https://bakery.wpcomstaging.com',
+		isStaging: false,
+		isPressable: false,
+		syncSupport: 'syncable',
+	} as const;
+	const sites = [
+		makeSite(),
+		makeSite( {
+			id: 'wpcom:41',
+			liveRemote: { provider: 'wpcom', site: { ...remote, id: 41, preview: { expired: false } } },
+		} ),
+		makeSite( { id: 'wpcom:42', liveRemote: { provider: 'wpcom', site: remote } } ),
+	];
+	const commands = getSiteNavigationCommands( sites, vi.fn() );
+	expect( commands.map( ( command ) => command.icon ) ).toEqual( [
+		GlobeIcon,
+		GlobeIcon,
+		CloudIcon,
+	] );
+} );
 
 describe( 'getAppCommands', () => {
 	const sites = [ site( 'pine' ), site( 'oak' ) ];
@@ -295,13 +336,6 @@ describe( 'command search', () => {
 		expect( ids( 'credtis' ) ).toEqual( [] );
 		expect( ids( 'Command' ) ).not.toContain( 'color-scheme' );
 	} );
-
-	it.each( [ 'color', 'colour', 'change color' ] )(
-		'puts the color control first for %s',
-		( query ) => {
-			expect( ids( query )[ 0 ] ).toBe( 'settings-appearance-color' );
-		}
-	);
 
 	it( 'finds Collapse all by its existing accessible label', () => {
 		expect(

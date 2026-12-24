@@ -190,9 +190,6 @@
 	"Activate all plugins": [
 		"Ativar todos os plugins"
 	],
-	"Activate hosting features": [
-		"Ativar funcionalidades de hospedagem"
-	],
 	"Activate hosting features for %s?": [
 		"Ativar as funcionalidades de hospedagem de %s?"
 	],
@@ -322,13 +319,6 @@
 	"Approve the code %1$s at %2$s": [
 		"Aprove o código %1$s em %2$s"
 	],
-	"Archive %d chat?": [
-		"Arquivar %d chat?",
-		"Arquivar %d chats?"
-	],
-	"Archive chat?": [
-		"Arquivar chat?"
-	],
 	"Archived chat": [
 		"Chat arquivado",
 		"Chats arquivados"
@@ -386,9 +376,6 @@
 	],
 	"Auto is on for this chat. Studio Code still asks before exposing secrets or risking serious harm. Run /auto again to switch back to Ask.": [
 		"O modo Auto está ativado neste chat. O Studio Code ainda pergunta antes de expor segredos ou de arriscar danos graves. Execute /auto novamente para voltar ao modo Perguntar."
-	],
-	"Auto-detect": [
-		"Detectar automaticamente"
 	],
 	"Auto-renew": [
 		"Renovação automática"
@@ -987,9 +974,6 @@
 	"Create %s": [
 		"Criar %s"
 	],
-	"Create a site": [
-		"Criar um site"
-	],
 	"Create local site": [
 		"Criar site local"
 	],
@@ -1007,9 +991,6 @@
 	],
 	"Creating preview link…": [
 		"Criando link de visualização…"
-	],
-	"Creating site": [
-		"Criando site"
 	],
 	"Credit balance unavailable.": [
 		"Saldo de créditos indisponível."
@@ -1782,9 +1763,6 @@
 	"Log in to see your WordPress.com and Pressable sites.": [
 		"Faça login para ver seus sites do WordPress.com e Pressable."
 	],
-	"Log out of WordPress.com?": [
-		"Fazer logout do WordPress.com?"
-	],
 	"Login or email for site-agent chat. Leave blank to use the site’s only administrator.": [
 		"Nome de usuário ou e-mail para o chat com o agente do site. Deixe em branco para usar o único administrador do site."
 	],
@@ -1965,9 +1943,6 @@
 	"Newest created": [
 		"Criação mais recente"
 	],
-	"No": [
-		"Não"
-	],
 	"No WordPress.com site found matching \"%s\"": [
 		"Nenhum site do WordPress.com correspondente a \"%s\" encontrado"
 	],
@@ -1988,9 +1963,6 @@
 	],
 	"No local server answered at %s. Check the address, and that your server is running.": [
 		"Nenhum servidor local respondeu em %s. Verifique o endereço e se o servidor está em execução."
-	],
-	"No matching sites": [
-		"Nenhum site correspondente"
 	],
 	"No models found.": [
 		"Nenhum modelo encontrado."
@@ -2018,9 +1990,6 @@
 	],
 	"Not available": [
 		"Indisponível"
-	],
-	"Note": [
-		"Observação"
 	],
 	"Nothing found.": [
 		"Nada encontrado."
@@ -2219,9 +2188,6 @@
 	],
 	"Preview is missing your theme edits": [
 		"A prévia não tem suas edições no tema"
-	],
-	"Preview link": [
-		"Link de prévia"
 	],
 	"Preview link is not available yet. Please try again.": [
 		"O link de visualização ainda não está disponível. Tente novamente."
@@ -2644,9 +2610,6 @@
 	"Send annotations together": [
 		"Enviar anotações juntas"
 	],
-	"Send feedback…": [
-		"Enviar feedback…"
-	],
 	"Send now": [
 		"Enviar agora"
 	],
@@ -2740,9 +2703,6 @@
 	"Site %1$s requires hosting features to be enabled. Please visit https://my.wordpress.com/sites/%2$s?activate-hosting=true to activate them, then try again.": [
 		"O site %1$s requer que as funcionalidades de hospedagem estejam ativadas. Acesse https://my.wordpress.com/sites/%2$s?activate-hosting=true para ativá-las e tente novamente."
 	],
-	"Site address": [
-		"Endereço do site"
-	],
 	"Site agent": [
 		"Agente do site"
 	],
@@ -2823,12 +2783,6 @@
 	],
 	"Start a new chat with %s?": [
 		"Iniciar um novo chat com %s?"
-	],
-	"Start a site": [
-		"Iniciar um site"
-	],
-	"Start building": [
-		"Começar a criar"
 	],
 	"Start building with free AI credits.": [
 		"Comece a criar com créditos de IA gratuitos."
@@ -3134,9 +3088,6 @@
 	"Transfer it to WordPress.com from its current registrar": [
 		"Transferir para o WordPress.com a partir do registrador atual"
 	],
-	"Transferring": [
-		"Em transferência"
-	],
 	"Transferring %s needs the authorization code from its current registrar (--auth-code).": [
 		"Para transferir %s, é necessário o código de autorização do registrador atual (--auth-code)."
 	],
@@ -3145,9 +3096,6 @@
 	],
 	"Try another search.": [
 		"Tente outra pesquisa."
-	],
-	"Try it": [
-		"Experimentar"
 	],
 	"Try starting the chat again, or open your site.": [
 		"Tente iniciar o chat novamente ou abra seu site."
@@ -3386,9 +3334,6 @@
 	],
 	"WordPress multisite": [
 		"WordPress multisite"
-	],
-	"WordPress user": [
-		"Usuário do WordPress"
 	],
 	"WordPress.com AI access": [
 		"Acesso à IA do WordPress.com"

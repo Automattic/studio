@@ -22,7 +22,7 @@ import {
 	saveSnapshotToConfig,
 	updateSnapshotInConfig,
 } from 'cli/lib/snapshots';
-import { reportSyncActivity } from 'cli/lib/sync-activity';
+import { exitOnCancel, onCancel, reportSyncActivity } from 'cli/lib/sync-activity';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { classifyPreviewFailure } from 'cli/lib/utils';
 import { requireAuthToken } from 'cli/lib/wpcom-auth';
@@ -62,12 +62,14 @@ export async function runCommand(
 	host: string,
 	overwrite: boolean,
 	logger: Logger< LoggerAction > = new Logger< LoggerAction >(),
-	liveSiteSelection?: string
+	liveSiteSelection?: string,
+	signal?: AbortSignal
 ): Promise< Snapshot > {
 	const archivePath = path.join(
 		os.tmpdir(),
 		`${ path.basename( siteFolder ) }-${ Date.now() }.zip`
 	);
+	const forgetArchive = onCancel( () => cleanup( archivePath ) );
 	const startedAt = Date.now();
 	let siteId: string | undefined;
 	let preview: Snapshot | undefined;
@@ -92,9 +94,15 @@ export async function runCommand(
 				direction: 'preview',
 				message,
 				progress,
-				hostname: snapshotToUpdate.url,
+				// Moving a legacy preview creates a new site that must be saved.
+				action:
+					action === LoggerAction.READY && ! isWpcomPreview( snapshotToUpdate )
+						? 'creating'
+						: action,
+				hostname: host,
 			} );
 		};
+		signal?.throwIfAborted();
 		reportStep( LoggerAction.VALIDATE, __( 'Validating…' ), 0 );
 
 		if ( isSnapshotExpired( snapshotToUpdate ) ) {
@@ -119,8 +127,10 @@ export async function runCommand(
 			logger,
 			reportStep,
 			onArchiveBytes: ( bytes ) => ( archiveBytes = bytes ),
+			signal,
 		} );
 		// A preview that moved to WordPress.com is a new site there.
+		signal?.throwIfAborted();
 		blogId = Number( built.id );
 		reportStep( LoggerAction.APPDATA, __( 'Saving preview site to Studio…' ), 95 );
 		let snapshot: Snapshot;
@@ -159,6 +169,8 @@ export async function runCommand(
 		logger.reportResult( { name: snapshot.name, url: snapshot.url } );
 		return snapshot;
 	} catch ( error ) {
+		// exitOnCancel reports the outcome and exits after cleaning up the archive.
+		if ( signal?.aborted ) throw error;
 		if ( siteId ) {
 			await reportSyncActivity( siteId, {
 				kind: 'error',
@@ -177,6 +189,7 @@ export async function runCommand(
 			? error
 			: new LoggerError( __( 'Failed to update preview site' ), error );
 	} finally {
+		forgetArchive();
 		void cleanup( archivePath );
 	}
 }
@@ -229,10 +242,21 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 		handler: async ( argv ) => {
 			const normalizedHost = normalizeHostname( argv.host );
 			const logger = new Logger< LoggerAction >();
+			const abort = new AbortController();
+			const stopListeningForCancel = exitOnCancel( abort );
 			try {
-				await runCommand( argv.path, normalizedHost, argv.overwrite, logger, argv.liveSite );
+				await runCommand(
+					argv.path,
+					normalizedHost,
+					argv.overwrite,
+					logger,
+					argv.liveSite,
+					abort.signal
+				);
 			} catch ( error ) {
-				logger.reportError( error as LoggerError );
+				if ( ! abort.signal.aborted ) logger.reportError( error as LoggerError );
+			} finally {
+				stopListeningForCancel();
 			}
 		},
 	} );

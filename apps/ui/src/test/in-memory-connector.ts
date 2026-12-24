@@ -11,6 +11,7 @@ import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { SUPPORTED_EDITORS } from '@studio/common/lib/user-settings/editor';
 import {
 	applySidebarSiteOrder,
+	applySidebarSiteNameChange,
 	applySidebarChatOrder,
 	withSidebarSectionSorts,
 	applyWorkspaceSiteOrder,
@@ -150,9 +151,6 @@ export const TEST_USER: AuthUser = { id: 1, email: 'test@example.test', displayN
 const defaultPreferences = (): UserPreferences => ( {
 	pinnedModels: [],
 	sidebarSections: [],
-	sidebarLiveSections: [],
-	sidebarLiveGroupOrder: [],
-	sidebarLiveSiteOrder: [],
 	sidebarGroupOrder: [],
 	editor: 'vscode',
 	browser: null,
@@ -165,6 +163,7 @@ const defaultPreferences = (): UserPreferences => ( {
 	studioCliExternallyManaged: false,
 	showRecentChats: true,
 	confirmChatArchive: true,
+	followUpBehavior: 'queue',
 	previewToolbar: [ ...DEFAULT_PREVIEW_TOOLBAR ],
 	agentAutoMode: false,
 } );
@@ -249,7 +248,8 @@ export function createInMemoryConnector(
 	let agentInstructions = '';
 	let agentInstructionsEnabled = true;
 
-	const methods: Methods = {
+	// Studio Cloud's own: a test that needs them passes them in.
+	const methods: Omit< Methods, 'exportAccountData' | 'deleteAccountData' > = {
 		init: async () => {},
 		getAuthUser: async () => state.user,
 		authenticate: async () => {
@@ -277,6 +277,9 @@ export function createInMemoryConnector(
 			emitSiteEvent( SITE_EVENTS.CREATED, site );
 			return site;
 		},
+		createLiveSite: async ( name ) => `wpcom:${ name }`,
+		removeLiveSite: async () => {},
+		signInLivePreview: async () => null,
 		deleteSite: async ( id ) => {
 			const site = state.sites.find( ( entry ) => entry.id === id );
 			state.sites = state.sites.filter( ( entry ) => entry.id !== id );
@@ -298,6 +301,8 @@ export function createInMemoryConnector(
 		updateSite: async ( site ) => updateSite( site.id, site ),
 		setSiteFrontendAdminBar: async ( siteId, hidden ) =>
 			updateSite( siteId, { hideFrontendAdminBar: hidden ?? undefined } ),
+		setSiteCheckpointsEnabled: async ( siteId, enabled ) =>
+			updateSite( siteId, { checkpointsEnabled: enabled ? undefined : false } ),
 		getCheckpoints: async ( siteId ) => state.checkpoints[ siteId ] ?? [],
 		createCheckpoint: async ( siteId, name ) => {
 			const checkpoint = makeCheckpoint( {
@@ -333,6 +338,7 @@ export function createInMemoryConnector(
 		},
 		captureSitePreview: async () => null,
 		getSiteDesign: async () => null,
+		getSiteAgents: async () => [],
 		fixSiteDesignDrift: async () => null,
 		exportFullSite: async () => null,
 		exportDatabase: async () => null,
@@ -344,7 +350,7 @@ export function createInMemoryConnector(
 		generateProposedSiteName: async () => 'Blue Note',
 		generateNumberedSiteName: async ( name ) => name,
 		selectSiteFolder: async () => null,
-		comparePaths: async ( a, b ) => a === b,
+		findSamePath: async ( paths, path ) => paths.indexOf( path ),
 		getWordPressVersions: async () => [],
 		getWpVersion: async () => '6.9',
 		getFilePath: async ( file ) => `/files/${ file.name }`,
@@ -374,6 +380,12 @@ export function createInMemoryConnector(
 			localChanged: null,
 			previewChanged: null,
 		} ),
+		listSiteConversations: async () => [],
+		sendSiteConversationMessage: async () => undefined,
+		listConversationAgents: async () => [],
+		getSiteConversation: async () => {
+			throw new Error( 'Mock the conversation to open it in this test.' );
+		},
 		getSiteVisibility: async () => {
 			throw new Error( 'Visibility unavailable' );
 		},
@@ -381,6 +393,7 @@ export function createInMemoryConnector(
 			throw new Error( 'Visibility unavailable' );
 		},
 		getRemoteSites: async () => [],
+		hasSignedOutConnections: async () => false,
 		listAccountSites: async () => [],
 		addRemoteSite: async () => {},
 		removeRemoteSite: async () => {},
@@ -446,6 +459,7 @@ export function createInMemoryConnector(
 				...( queue.messages.length ? [ { sessionId, ...queue } ] : [] ),
 			];
 		},
+		undoGalleryEdit: async () => false,
 		branchSession: async ( sessionId, entryId ) => {
 			const source = state.sessions.find( ( s ) => s.summary.id === sessionId );
 			const boundary = source && getCompletedTurnBoundary( source.entries, entryId );
@@ -483,6 +497,21 @@ export function createInMemoryConnector(
 		},
 		getActiveAgentRuns: async () => [ ...activeRuns.values() ],
 		setSessionModel: async () => {},
+		setSessionSiteAgent: async ( id, selection ) => {
+			const session = findSession( id );
+			session.entries = [
+				...session.entries,
+				{
+					type: 'custom',
+					id: `agent-${ nextId++ }`,
+					parentId: session.entries.at( -1 )?.id ?? null,
+					timestamp: new Date().toISOString(),
+					customType: 'studio.site_agent',
+					data: { ...selection, siteId: session.summary.ownerSiteId },
+				},
+			];
+		},
+		setSessionSiteAgentModel: async () => {},
 		setSessionProvider: async () => {},
 		setSessionThinking: async () => {},
 		steerAgentRun: async () => false,
@@ -506,13 +535,18 @@ export function createInMemoryConnector(
 		} ),
 		setUserPreferences: async ( {
 			sidebarSectionChange,
-			sidebarLiveSectionChange,
 			sidebarPinToAdd,
+			sidebarSiteNameChange,
 			pinnedModelChange,
 			pinnedEffortChange,
+			experimentalFeatureChange,
 			...partial
 		} ) => {
 			const preferences = { ...state.preferences, ...partial };
+			if ( experimentalFeatureChange ) {
+				const { id, enabled } = experimentalFeatureChange;
+				preferences.experimentalFeatures = { ...preferences.experimentalFeatures, [ id ]: enabled };
+			}
 			if (
 				preferences.sidebarSections &&
 				( 'sidebarSiteSort' in partial ||
@@ -538,23 +572,15 @@ export function createInMemoryConnector(
 					preferences.pinnedModelEfforts[ pinnedEffortChange.key ] = pinnedEffortChange.level;
 				else delete preferences.pinnedModelEfforts[ pinnedEffortChange.key ];
 			}
+			if ( sidebarSiteNameChange )
+				preferences.sidebarSiteNames = applySidebarSiteNameChange(
+					preferences.sidebarSiteNames,
+					sidebarSiteNameChange
+				);
 			if ( sidebarPinToAdd )
 				preferences.sidebarPins = [
 					...new Set( [ ...( state.preferences.sidebarPins ?? [] ), sidebarPinToAdd ] ),
 				];
-			if ( sidebarLiveSectionChange ) {
-				const result = applySidebarSectionChange(
-					preferences.sidebarLiveSections ?? [],
-					preferences.sidebarPins ?? [],
-					sidebarLiveSectionChange
-				);
-				state.preferences = {
-					...preferences,
-					sidebarLiveSections: result.sidebarSections,
-					sidebarPins: result.sidebarPins,
-				};
-				return;
-			}
 			const sections = preferences.sidebarSections ?? [];
 			const pins = preferences.sidebarPins ?? [];
 			if ( sidebarSectionChange?.type === 'reorderSite' ) {
@@ -659,11 +685,10 @@ export function createInMemoryConnector(
 		openSiteDebugLog: async () => {},
 		openStudioLogs: async () => {},
 		prefetchBlueprintPackages: () => {},
+		connectLiveSite: async () => true,
 		trackEvent: async () => {},
 		openExternalUrl: async () => {},
 		sendFeedback: async () => ( { feedbackId: 1 } ),
-		getSiteLimits: async () => null,
-		getBilling: async () => ( { plan: null, receipts: [] } ),
 		getWapuuScore: async () => undefined,
 		saveWapuuScore: async () => {},
 		popupAppMenu: async () => {},
@@ -726,21 +751,17 @@ export function createInMemoryConnector(
 		...overrides,
 		capabilities: {
 			nativeFolderPicker: true,
-			sessionConfirmations: true,
-			annotatePreview: true,
+			chatMentions: true,
+			selectionReplyShortcut: true,
 			studioLogs: true,
 			loopbackSignIn: true,
 			localMachine: true,
 			interactiveTour: true,
 			sidebarSiteReorder: true,
 			sidebarSiteInsert: true,
-			sidebarSectionSort: true,
-			sidebarSiteOrder: true,
 			siteActivation: true,
 			globalSkills: true,
-			skillEditing: true,
 			checkpoints: true,
-			remoteChats: true,
 			staticSiteImport: true,
 			...overrides.capabilities,
 		},

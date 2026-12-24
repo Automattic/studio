@@ -1,3 +1,4 @@
+import { collectQuestionAnswers } from '@studio/agent/protocol/agent-events';
 import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { fork, type ChildProcess } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -8,6 +9,7 @@ import { isDevRun } from '@studio/common/lib/dev-run';
 import { captureException } from '@studio/common/lib/error-reporting';
 import { updateSessionMetadata } from '@studio/common/lib/session-metadata';
 import { recordAgentRun, recordAgentSend, type AgentSurface } from '@studio/agent/node/agent-stats';
+import type { AgentClient } from '@studio/providers';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
 import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
@@ -42,12 +44,14 @@ interface AgentRun {
 	startedAt: number;
 	pendingSteers: Map< string, ( delivered?: boolean ) => void >;
 	steeringRequests: Map< string, Promise< boolean > >;
+	questionRequestId?: string;
+	pendingAnswers?: Record< string, string >;
 	pendingQuestions: NonNullable< ActiveAgentRun[ 'pendingQuestions' ] >;
 }
 
 // Everything a run produces for the UI. The host maps it to its transport
 // (desktop → the `ai-agent-event` IPC channel; server → the SSE `agent` channel).
-export type RunManagerOutput = { kind: 'agent'; runId: string; event: AgentRunEvent };
+type RunManagerOutput = { kind: 'agent'; runId: string; event: AgentRunEvent };
 
 export interface AgentRunManagerConfig {
 	// Absolute path to the CLI entry to fork (e.g. `.../cli/main.mjs`).
@@ -59,12 +63,14 @@ export interface AgentRunManagerConfig {
 	emit: ( output: RunManagerOutput ) => void;
 	// Telemetry surface, so desktop and `studio ui` stats stay distinct.
 	surface: AgentSurface;
+	// Where the user talks to the agent from, which the forked CLI tells the agent (`--client`).
+	client: AgentClient;
 	// `STUDIO_TRACKS_ORIGIN` for the forked CLI, which emits the chat events; without it they fall
 	// back to `channel: studio-cli`. Called per fork, as the renderer can change. Unset by `studio ui`.
 	getTracksOrigin?: () => string;
 }
 
-export interface StartAgentRunOptions {
+interface StartAgentRunOptions {
 	reply?: ReplyReference;
 	turnId?: string;
 	sessionId: string;
@@ -84,7 +90,11 @@ export interface AgentRunManager {
 		payload: StudioAiSessionInputPayload
 	): Promise< boolean >;
 	interruptAgentRun( runId: string ): void;
-	answerAgentRun( runId: string, answers: Record< string, string > ): void;
+	answerAgentRun(
+		runId: string,
+		answers: Record< string, string >,
+		questionRequestId?: string
+	): void;
 }
 
 const INTERRUPT_FORCE_KILL_TIMEOUT_MS = 2000;
@@ -107,7 +117,7 @@ function writeInputPayloadFile( payload: StudioAiSessionInputPayload ): {
 }
 
 export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRunManager {
-	const { cliBinary, nodeBinary, surface, getTracksOrigin } = config;
+	const { cliBinary, nodeBinary, surface, client, getTracksOrigin } = config;
 
 	// Two subprocesses resuming the same session id would race on the JSONL
 	// recorder, so we reject the second one here.
@@ -127,8 +137,10 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			run.pendingSteers.get( event.id )?.( event.delivered );
 			run.pendingSteers.delete( event.id );
 		}
-		if ( event.type === 'question.asked' ) {
+		if ( event.type === 'question.asked' && ! event.endsTurn ) {
+			run.questionRequestId = crypto.randomUUID();
 			run.pendingQuestions.push( ...event.questions );
+			event = { ...event, questionRequestId: run.questionRequestId };
 		}
 		sendEvent( run, event );
 	}
@@ -185,7 +197,7 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		} else {
 			args.push( prompt );
 		}
-		args.push( '--json', '--avoid-telemetry' );
+		args.push( '--json', '--avoid-telemetry', `--client=${ client.name }` );
 		if ( displayMessage && ! inputPayload ) {
 			args.push( '--display-message', displayMessage );
 		}
@@ -299,6 +311,8 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			startedAt: run.startedAt,
 			phase: run.interrupted ? 'interrupting' : 'running',
 			pendingQuestions: run.pendingQuestions,
+			pendingAnswers: run.pendingAnswers,
+			questionRequestId: run.questionRequestId,
 		} ) );
 	}
 
@@ -336,13 +350,28 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		run.child.kill( 'SIGKILL' );
 	}
 
-	function answerAgentRun( runId: string, answers: Record< string, string > ): void {
+	function answerAgentRun(
+		runId: string,
+		answers: Record< string, string >,
+		questionRequestId?: string
+	): void {
 		const run = runsById.get( runId );
-		if ( ! run || ! run.child.connected ) {
-			return;
+		// Older clients send only the run ID. A scoped answer never applies to a later request.
+		if (
+			! run ||
+			! run.child.connected ||
+			run.interrupted ||
+			! run.pendingQuestions.length ||
+			( questionRequestId !== undefined && questionRequestId !== run.questionRequestId )
+		) {
+			throw new Error( 'This question is no longer pending.' );
 		}
-		run.child.send( { type: 'answer', answers } );
+		const complete = collectQuestionAnswers( run, answers );
+		if ( ! complete ) return;
+		run.child.send( { type: 'answer', answers: complete } );
+		run.pendingAnswers = undefined;
 		run.pendingQuestions = [];
+		run.questionRequestId = undefined;
 	}
 
 	function steerAgentRun(

@@ -23,34 +23,6 @@ export const builder = ( yargs: StudioArgv ) => {
 			description: __(
 				'Export the full site, just the content, just the database, or a Blueprint of the full site, users included, that opens in WordPress Studio as a copy of it. Default exports full site.'
 			),
-		} )
-		.option( 'split-db-dump-by-table', {
-			type: 'boolean',
-			default: false,
-			description: __( 'Split the database dump by table' ),
-			hidden: true,
-		} )
-		.option( 'include-only', {
-			type: 'array',
-			description: __( 'Include only the specified paths in the export' ),
-			coerce: ( value ) => {
-				if ( ! Array.isArray( value ) ) {
-					throw new Error( __( 'include-only must be an array' ) );
-				}
-				return value.map( String );
-			},
-			hidden: true,
-		} )
-		.option( 'apply-deploy-ignore', {
-			type: 'boolean',
-			default: false,
-			description: __( 'Apply .deployignore patterns when exporting' ),
-			hidden: true,
-		} )
-		.option( 'suppress-tracks-event', {
-			type: 'boolean',
-			default: false,
-			hidden: true,
 		} );
 };
 

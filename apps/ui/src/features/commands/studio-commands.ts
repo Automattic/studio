@@ -1,15 +1,15 @@
 import type { usePanelCommand } from '@/data/use-panel-command';
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import {
+	AvatarIcon,
+	LoginIcon,
 	SettingsIcon,
 	PlugIcon,
 	PlusIcon,
 	AppearanceIcon,
 	ArchiveIcon,
 	ChatIcon,
-	CloudIcon,
 	CollapseAllIcon,
-	GlobeIcon,
 	MessageSquareTextIcon,
 	PinIcon,
 	PencilIcon,
@@ -21,10 +21,16 @@ import { getLiveSiteDomain, isLiveSiteId } from '@/data/queries/use-live-sites';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSections, getSettingsCommandAliases } from '@/data/settings-sections';
 import { getSiteDisplayName } from '@/data/site-display-name';
+import { getSiteType, siteIcons } from '@/data/site-environment';
 import { AppIcon } from '@/features/sites';
 import { ProviderLogo } from '@/lib/provider-logo';
 import { getSessionTitle } from '@/features/chats';
-import type { AiSessionSummary, SiteDetails, WritableUserPreferences } from '@/data/core';
+import type {
+	AiSessionSummary,
+	SiteDetails,
+	UserPreferences,
+	WritableUserPreferences,
+} from '@/data/core';
 import type { useOpenSettings } from '@/data/use-open-settings';
 import type { useChatActions } from '@/features/chats';
 import { createElement } from 'react';
@@ -107,7 +113,7 @@ export function getSiteNavigationCommands(
 			group: 'sites',
 			label,
 			description: domain && label !== domain ? domain : undefined,
-			icon: isLiveSiteId( site.id ) ? CloudIcon : GlobeIcon,
+			icon: siteIcons[ getSiteType( site.liveRemote?.site ) ],
 			keywords: [ domain, site.url ?? '' ],
 			run: () => openSite( site ),
 		};
@@ -121,6 +127,7 @@ export function getAppCommands( {
 	sidebarOpen,
 	panelCommand,
 	settingCommands,
+	guestLogin,
 	openAddSite,
 	openSettings,
 	openSite,
@@ -136,13 +143,15 @@ export function getAppCommands( {
 	sidebarOpen: boolean;
 	panelCommand?: ReturnType< typeof usePanelCommand >;
 	settingCommands: PaletteCommand[];
+	guestLogin?: ( signup: boolean ) => void;
 	openAddSite: () => void;
 	openSettings: () => void;
 	openSite: ( site: SiteDetails, session?: AiSessionSummary ) => void;
 	openChat: ( session: AiSessionSummary ) => void;
 	savePreferences: ( preferences: Partial< WritableUserPreferences > ) => void;
-	toggleSidebar: () => void;
-	openFeedback: () => void;
+	toggleSidebar?: () => void;
+	// Absent where the host can't send feedback.
+	openFeedback?: () => void;
 	// Set while the sidebar has more than one site unfolded.
 	collapseAll?: () => void;
 } ): PaletteCommand[] {
@@ -155,15 +164,36 @@ export function getAppCommands( {
 		run: () => openChat( session ),
 	} );
 
+	const newSite: PaletteCommand = {
+		id: 'new-site',
+		group: 'quick',
+		label: __( 'New site…' ),
+		icon: PlusIcon,
+		aliases: [ __( 'Add site' ), __( 'Create site' ) ],
+		run: openAddSite,
+	};
+	if ( guestLogin )
+		return [
+			{
+				id: 'login',
+				group: 'quick',
+				label: __( 'Log in to WordPress.com' ),
+				icon: LoginIcon,
+				aliases: [ __( 'Sign in' ) ],
+				run: () => guestLogin( false ),
+			},
+			{
+				id: 'create-account',
+				group: 'quick',
+				label: __( 'Create a WordPress.com account' ),
+				icon: AvatarIcon,
+				aliases: [ __( 'Sign up' ), __( 'Create account' ) ],
+				run: () => guestLogin( true ),
+			},
+			newSite,
+		];
 	return [
-		{
-			id: 'new-site',
-			group: 'quick',
-			label: __( 'New site…' ),
-			icon: PlusIcon,
-			aliases: [ __( 'Add site' ), __( 'Create site' ) ],
-			run: openAddSite,
-		},
+		newSite,
 		{
 			id: 'settings',
 			group: 'go-to',
@@ -199,14 +229,18 @@ export function getAppCommands( {
 			run: () => savePreferences( { colorScheme: colorScheme === 'dark' ? 'light' : 'dark' } ),
 		},
 		...settingCommands,
-		{
-			id: 'sidebar',
-			group: 'commands',
-			label: sidebarOpen ? __( 'Hide sidebar' ) : __( 'Show sidebar' ),
-			icon: createElement( WorkspaceNavigationIcon, { glyph: 'panel' } ),
-			keywords: [ __( 'Toggle sidebar' ) ],
-			run: toggleSidebar,
-		},
+		...( toggleSidebar
+			? [
+					{
+						id: 'sidebar',
+						group: 'commands' as const,
+						label: sidebarOpen ? __( 'Hide sidebar' ) : __( 'Show sidebar' ),
+						icon: createElement( WorkspaceNavigationIcon, { glyph: 'panel' } ),
+						keywords: [ __( 'Toggle sidebar' ) ],
+						run: toggleSidebar,
+					},
+			  ]
+			: [] ),
 		...( panelCommand
 			? [
 					{
@@ -219,15 +253,19 @@ export function getAppCommands( {
 					},
 			  ]
 			: [] ),
-		{
-			id: 'send-feedback',
-			group: 'go-to',
-			label: __( 'Send feedback…' ),
-			icon: MessageSquareTextIcon,
-			aliases: [ __( 'Feedback' ) ],
-			keywords: [ __( 'Report a bug' ), __( 'Feature request' ) ],
-			run: openFeedback,
-		},
+		...( openFeedback
+			? [
+					{
+						id: 'send-feedback',
+						group: 'go-to' as const,
+						label: __( 'Send feedback…' ),
+						icon: MessageSquareTextIcon,
+						aliases: [ __( 'Feedback' ) ],
+						keywords: [ __( 'Report a bug' ), __( 'Feature request' ) ],
+						run: openFeedback,
+					},
+			  ]
+			: [] ),
 		...( collapseAll
 			? [
 					{
@@ -257,9 +295,10 @@ export function getSettingCommands( {
 	scope,
 	site,
 	signedIn,
-	hasAiModels,
-	sessionConfirmations,
+	hasAiProviderChoice,
 	chatArchivePreference,
+	followUpPreference,
+	experimentalFeatures,
 	localMachine,
 	loopbackSignIn,
 	globalSkills,
@@ -271,9 +310,10 @@ export function getSettingCommands( {
 	scope: 'studio' | 'site';
 	site?: SiteDetails;
 	signedIn: boolean;
-	hasAiModels?: boolean;
-	sessionConfirmations?: boolean;
+	hasAiProviderChoice?: boolean;
 	chatArchivePreference?: boolean;
+	followUpPreference?: boolean;
+	experimentalFeatures?: UserPreferences[ 'experimentalFeatures' ];
 	localMachine?: boolean;
 	loopbackSignIn?: boolean;
 	globalSkills?: boolean;
@@ -288,9 +328,10 @@ export function getSettingCommands( {
 	if ( scope === 'site' && ! site ) return [];
 	return getSections( scope, {
 		signedIn,
-		hasAiModels,
-		sessionConfirmations,
+		hasAiProviderChoice,
 		chatArchivePreference,
+		followUpPreference,
+		experimentalFeatures,
 		localMachine,
 		loopbackSignIn,
 		globalSkills,

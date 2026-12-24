@@ -5,7 +5,48 @@ export type StudioAction =
 	| { action: 'new-site' }
 	| { action: 'open-site'; siteId: string }
 	// Pulls a WordPress.com or Pressable site into the local site connected to it, or a new one.
-	| { action: 'pull-site'; remoteSiteId: number };
+	| { action: 'pull-site'; remoteSiteId: number }
+	// Fills in the SSH form of Add site; nothing connects until the user submits it.
+	| { action: 'connect-ssh-site'; server: string; port?: number; path?: string; wpUser?: string };
+
+const CONNECT_SSH_SITE_PARAMS = [ 'server', 'port', 'path', 'wpUser' ] as const;
+
+// `user@host`, neither part starting with `-`, which `ssh` would read as an option.
+const isSshServer = ( value: string ) => /^[\w][\w.-]*@[A-Za-z0-9][\w.-]*$/.test( value );
+
+function parseConnectSshSite( url: URL ): StudioAction | null {
+	const keys = [ ...url.searchParams.keys() ];
+	if (
+		new Set( keys ).size !== keys.length ||
+		keys.some( ( key ) => ! ( CONNECT_SSH_SITE_PARAMS as readonly string[] ).includes( key ) )
+	) {
+		return null;
+	}
+	const values = Object.fromEntries( url.searchParams );
+	if (
+		Object.values( values ).some(
+			( value ) => ! value.trim() || value.length > 255 || /\p{Cc}/u.test( value )
+		)
+	) {
+		return null;
+	}
+	const { server, port, path, wpUser } = values;
+	if (
+		! server ||
+		! isSshServer( server ) ||
+		( port !== undefined && ( ! /^[1-9][0-9]{0,4}$/.test( port ) || Number( port ) > 65535 ) ) ||
+		( path !== undefined && ( ! path.startsWith( '/' ) || ! path.replace( /\/+$/, '' ) ) )
+	) {
+		return null;
+	}
+	return {
+		action: 'connect-ssh-site',
+		server,
+		...( port ? { port: Number( port ) } : {} ),
+		...( path ? { path } : {} ),
+		...( wpUser ? { wpUser } : {} ),
+	};
+}
 
 export function isAllowedBackupUrl( value: string ): boolean {
 	try {
@@ -33,6 +74,12 @@ export function buildStudioActionLink( target: StudioAction ): string {
 	if ( target.action === 'import-site' ) {
 		url.searchParams.set( 'url', target.url );
 		if ( target.name ) url.searchParams.set( 'name', target.name );
+	}
+	if ( target.action === 'connect-ssh-site' ) {
+		url.searchParams.set( 'server', target.server );
+		if ( target.port ) url.searchParams.set( 'port', String( target.port ) );
+		if ( target.path ) url.searchParams.set( 'path', target.path );
+		if ( target.wpUser ) url.searchParams.set( 'wpUser', target.wpUser );
 	}
 	return url.href;
 }
@@ -68,6 +115,9 @@ export function parseStudioActionLink( value: string ): StudioAction | null {
 				url: urls[ 0 ],
 				...( names.length ? { name: names[ 0 ] } : {} ),
 			};
+		}
+		if ( url.pathname === '/v1/connect-ssh-site' ) {
+			return parseConnectSshSite( url );
 		}
 		const remoteSiteIds = url.searchParams.getAll( 'remoteSiteId' );
 		if (

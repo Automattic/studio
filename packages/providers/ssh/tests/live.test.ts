@@ -46,6 +46,23 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			}
 		}
 
+		it( 'keeps its connection for the next turn, which opens with one SSH command', async () => {
+			const calls = () =>
+				readFileSync( path.join( server.dir, 'args.log' ), 'utf8' )
+					.trim()
+					.split( '\n' )
+					.map( ( call ) => /ControlMaster=yes|-O \w+/.exec( call )?.[ 0 ] ?? 'command' );
+			await withLive( async () => {} );
+			const first = calls();
+			expect( first ).toContain( 'ControlMaster=yes' );
+			expect( first ).not.toContain( '-O exit' );
+			await withLive( async ( live ) => {
+				// A check of the kept connection, then the WP-CLI check and the drafts folder in one command.
+				expect( calls().slice( first.length ) ).toEqual( [ '-O check', 'command' ] );
+				expect( existsSync( live.drafts ) ).toBe( true );
+			} );
+		} );
+
 		it( 'writes files byte for byte', async () => {
 			const css = `body { content: "it's \\"quoted\\" $HOME \`x\` %s"; }\n\n/* é 日本 🙂 */\n`;
 			await withLive( async ( live ) => {
@@ -62,10 +79,23 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 				expect( readFileSync( image ) ).toEqual( bytes );
 
 				expect( readFileSync( style, 'utf8' ) ).toBe( 'again' );
-				expect( ( await live.files.read( added ) ).toString() ).toBe( '<p>new</p>' );
+				expect( new TextDecoder().decode( await live.files.read( added ) ) ).toBe( '<p>new</p>' );
 				expect( readFileSync( path.join( home(), '.studio-sync/drafts/page.html' ), 'utf8' ) ).toBe(
 					'<p>draft</p>'
 				);
+			} );
+		} );
+
+		it( 'removes staged uploads even if WordPress cannot run', async () => {
+			await withLive( async ( live ) => {
+				const file = path.join( live.drafts, '.studio-photo.tmp' );
+				await live.files.write( file, 'image' );
+				await live.files.remove( file );
+				expect( existsSync( file ) ).toBe( false );
+				await live.files.remove( file );
+				await expect(
+					live.files.remove( path.join( root(), 'wp-config.php' ) )
+				).rejects.toMatchObject( { code: 'ssh_live_core' } );
 			} );
 		} );
 
@@ -83,7 +113,9 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 					live.files.write( path.join( root(), '../elsewhere.php' ), 'x' )
 				).rejects.toMatchObject( { code: 'ssh_live_path' } );
 				expect(
-					( await live.files.read( path.join( root(), 'wp-includes/version.php' ) ) ).toString()
+					new TextDecoder().decode(
+						await live.files.read( path.join( root(), 'wp-includes/version.php' ) )
+					)
 				).toBe( '<?php' );
 				expect( existsSync( path.join( root(), 'wp-config.php' ) ) ).toBe( false );
 			} );

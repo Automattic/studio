@@ -1,4 +1,3 @@
-import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { Menu } from '@studio/ds';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
@@ -69,15 +68,6 @@ it( 'copies and visits previews and recovers from a failed copy', async () => {
 	expect( screen.queryByRole( 'menuitem', { name: 'Expired' } ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'menuitem', { name: 'Other site' } ) ).not.toBeInTheDocument();
 	fireEvent.click( item );
-	expect( connector.trackEvent ).toHaveBeenCalledWith(
-		TRACKS_EVENTS.PREVIEW_SITE_OPEN,
-		{
-			action: 'copy',
-			entry_point: 'share_menu',
-			blog_id: preview.atomicSiteId,
-		},
-		site.id
-	);
 	await waitFor( () =>
 		expect( getVisibleToasts() ).toContainEqual(
 			expect.objectContaining( { title: 'Could not copy' } )
@@ -100,15 +90,6 @@ it( 'copies and visits previews and recovers from a failed copy', async () => {
 	} );
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Design review' } ) );
 	await waitFor( () => expect( openExternalUrl ).toHaveBeenCalledWith( preview.shareUrl ) );
-	expect( connector.trackEvent ).toHaveBeenCalledWith(
-		TRACKS_EVENTS.PREVIEW_SITE_OPEN,
-		{
-			action: 'open',
-			entry_point: 'share_menu',
-			blog_id: preview.atomicSiteId,
-		},
-		site.id
-	);
 	await open();
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Create preview' } ) );
 	await waitFor( () =>

@@ -60,7 +60,12 @@ const getServerPath = () => path.join( getOrganizationDirectory(), 'server.json'
 
 // Never in Studio's config, so no list of sites has it.
 const getHomeSite = (): ConfigSite => ( {
-	id: 'organization-home',
+	// Its server's temporary files are named after the id, and each settings folder has its own home.
+	id: `organization-home-${ crypto
+		.createHash( 'sha256' )
+		.update( getHomePath() )
+		.digest( 'hex' )
+		.slice( 0, 12 ) }`,
 	name: 'Home',
 	path: getHomePath(),
 	port: 8880,

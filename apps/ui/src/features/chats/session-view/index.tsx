@@ -50,6 +50,7 @@ import {
 	useSetSessionThinking,
 } from '@/data/queries/use-sessions';
 import { useOrganizationBots } from '@/data/queries/use-organization-bots';
+import { getSiteBotId, STUDIO_BOT } from '@studio/common/sites/bots';
 import { useSiteAgents } from '@/data/queries/use-site-agents';
 import { resolveDraftSiteAgent, useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
@@ -197,12 +198,25 @@ function SessionViewContent( {
 	// With multiplayer on, a new chat on this computer is with the organization's bots. One started
 	// with a site's own agent stays with that site's agents.
 	const inOrganization = multiplayer && effectiveEnvironment === 'local' && ! recordedSiteAgent;
-	const agents = useSiteAgents( inOrganization ? undefined : ownerSite );
+	const siteAgents = useSiteAgents( ownerSite );
+	const agents = inOrganization ? undefined : siteAgents;
 	const siteAgent =
 		sessionId || inOrganization
 			? recordedSiteAgent
 			: resolveDraftSiteAgent( ownerSite, agents, draft );
-	const { data: organizationBots } = useOrganizationBots( { enabled: inOrganization } );
+	const { data: homeBots } = useOrganizationBots( { enabled: inOrganization } );
+	// The bots that live on the site take part in its chats too, once the home can say when.
+	const organizationBots = useMemo( () => {
+		if ( ! inOrganization || ! homeBots || ! ownerSite || ! siteAgents?.length ) return homeBots;
+		return [
+			...siteAgents.map( ( agent ) => ( {
+				...agent,
+				id: getSiteBotId( ownerSite.id, agent.id ),
+				siteName: ownerSite.name,
+			} ) ),
+			...( homeBots.length ? homeBots : [ STUDIO_BOT ] ),
+		];
+	}, [ inOrganization, homeBots, ownerSite, siteAgents ] );
 	// WordPress.com runs one agent per site, so a chat there switches agents instead.
 	const mentionsAgents =
 		multiplayer &&

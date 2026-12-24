@@ -30,13 +30,15 @@ import { resolveAiConnection, resolveInitialAiProvider } from 'cli/ai/auth';
 import { APP_CLIENT, CLI_CLIENT, clientNamed } from '@studio/agent/core/clients';
 import { JsonAdapter } from 'cli/ai/output-adapter';
 import { listCheckpoints } from 'cli/lib/checkpoints';
-import { findSiteByFolder } from 'cli/lib/cli-config/sites';
+import { findSiteByFolder, findSiteById } from 'cli/lib/cli-config/sites';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { isProviderConnected } from 'cli/lib/providers';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { isSiteRunning } from 'cli/lib/site-utils';
 import { recordTracksEvent } from 'cli/lib/tracks';
 import { readOrganizationBots } from '@studio/common/sites/organization-bots';
+import { readSiteBots } from '@studio/common/sites/site-agents';
+import { resolveLocalSiteAgent } from 'cli/ai/local-site-agent';
 import { judgeMessage } from '@studio/agent/core/judge-message';
 import { takeHomeTurn } from 'cli/lib/organization-home';
 import { runCommand } from '../index';
@@ -80,6 +82,7 @@ vi.mock( '@studio/common/lib/provider-config', () => ( {
 } ) );
 vi.mock( 'cli/lib/cli-config/sites', () => ( {
 	findSiteByFolder: vi.fn(),
+	findSiteById: vi.fn(),
 } ) );
 vi.mock( '@studio/common/lib/keychain', () => ( { getKeychain: vi.fn() } ) );
 vi.mock( 'cli/lib/run-wp-cli-command', () => ( { runWpCliCommand: vi.fn() } ) );
@@ -87,9 +90,18 @@ vi.mock( 'cli/lib/site-utils', () => ( {
 	isSiteRunning: vi.fn(),
 } ) );
 vi.mock( '@studio/common/sites/organization-bots', () => ( {
+	isOrganizationListed: vi.fn( async () => true ),
 	readOrganizationBots: vi.fn( async () => [] ),
-	STUDIO_BOT: { id: 'studio', name: 'WordPress Studio' },
 } ) );
+vi.mock( '@studio/common/sites/site-agents', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('@studio/common/sites/site-agents') >() ),
+	readSiteBots: vi.fn( async () => [] ),
+} ) );
+vi.mock( 'cli/ai/local-site-agent', async ( importOriginal ) => {
+	const { resolveLocalSiteAgent } =
+		await importOriginal< typeof import('cli/ai/local-site-agent') >();
+	return { resolveLocalSiteAgent: vi.fn( resolveLocalSiteAgent ) };
+} );
 vi.mock( '@studio/agent/core/judge-message', () => ( { judgeMessage: vi.fn() } ) );
 vi.mock( 'cli/lib/organization-home', () => ( {
 	readBotFiles: vi.fn( async ( { name } ) => ( { name, files: [] } ) ),
@@ -608,6 +620,52 @@ describe( 'AI runCommand — group chat', () => {
 			entries.filter( ( { customType } ) => customType === 'studio.user_prompt' )
 		).toHaveLength( 1 );
 	} );
+
+	it.each( [ true, false ] )(
+		'has a bot that lives on the site reply there while the site runs (%s)',
+		async ( running ) => {
+			const franklin = { id: 'site-1-franklin', name: 'Franklin', policy: {} };
+			( readSiteBots as Mock ).mockResolvedValueOnce( [
+				{ ...franklin, agentId: 'franklin', card: 'http://localhost/card.json' },
+			] );
+			( findSiteById as Mock ).mockResolvedValue( { id: 'site-1', name: 'Shop', path: '/shop' } );
+			( isSiteRunning as Mock ).mockResolvedValue( running );
+			entries.push(
+				{ type: 'custom', customType: 'studio.user_prompt', data: { text: 'Rent is due.' } },
+				{ type: 'custom', customType: 'studio.bot_turn', data: {} }
+			);
+			( takeHomeTurn as Mock ).mockResolvedValue( { chat: 'home-chat', turn: null } );
+			if ( running ) {
+				( takeHomeTurn as Mock ).mockResolvedValueOnce( {
+					chat: 'home-chat',
+					turn: turn( franklin.id ),
+				} );
+			}
+			await runCommand( {
+				adapter: new JsonAdapter(),
+				initialMessage: '@[Franklin](bot:site-1-franklin) when?',
+				activeSite: { id: 'site-1', name: 'Shop', path: '/shop' },
+			} );
+
+			expect( takeHomeTurn ).toHaveBeenCalledWith(
+				expect.objectContaining( {
+					siteBots: running ? [ expect.objectContaining( franklin ) ] : [],
+				} )
+			);
+			if ( running ) {
+				expect( resolveLocalSiteAgent ).toHaveBeenCalledWith(
+					expect.objectContaining( { id: 'site-1' } ),
+					true,
+					expect.objectContaining( {
+						agentId: 'franklin',
+						missed: expect.stringContaining( 'User: Rent is due.' ),
+					} )
+				);
+			} else {
+				expect( resolveLocalSiteAgent ).not.toHaveBeenCalled();
+			}
+		}
+	);
 
 	it( 'ends a turn Studio quit during before sending the next message', async () => {
 		entries.push( { type: 'custom', customType: 'studio.bot_turn', data: { home: open } } );

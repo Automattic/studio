@@ -147,8 +147,8 @@ interface ComposerProps {
 	environment?: 'local' | 'live';
 	// Whether a message can only have text and mentions of people and bots, as in a conversation on a site.
 	textOnly?: boolean;
-	// The bots a message can mention.
-	bots?: SiteAgent[];
+	// The bots a message can mention, with the site's name for those that live on it.
+	bots?: ( SiteAgent & { siteName?: string } )[];
 	// The people a message can mention.
 	people?: SitePerson[];
 	siteAgents?: SiteAgent[];

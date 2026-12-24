@@ -35,7 +35,7 @@ export function useCommandSheet( {
 	sessionId?: string;
 	value: string;
 	// The site's bots, which a message can mention.
-	bots?: SiteAgent[];
+	bots?: ( SiteAgent & { siteName?: string } )[];
 	// The people a message can mention.
 	people?: SitePerson[];
 	// Offers nothing but those bots and people.
@@ -109,9 +109,9 @@ export function useCommandSheet( {
 			: [];
 	const matchMembers = (
 		type: 'bot' | 'user',
-		members: { id: string; name: string; icon?: string }[]
+		members: { id: string; name: string; icon?: string; siteName?: string }[]
 	) =>
-		members.flatMap( ( { id, name, icon } ) => {
+		members.flatMap( ( { id, name, icon, siteName } ) => {
 			const label = name.replace( /\s+/g, ' ' ).trim() || id;
 			if ( ! mention?.startsWith( '@' ) ) return [];
 			if ( ! [ id, label ].some( ( text ) => text.toLocaleLowerCase().includes( query ) ) )
@@ -123,7 +123,7 @@ export function useCommandSheet( {
 					label,
 					// Tells members of the same name apart.
 					description: members.some( ( member ) => member.id !== id && member.name === name )
-						? id
+						? siteName ?? id
 						: undefined,
 					icon: createElement( AgentAvatar, { name: label, icon } ),
 					token: '@[' + title + '](' + type + ':' + id + ')',

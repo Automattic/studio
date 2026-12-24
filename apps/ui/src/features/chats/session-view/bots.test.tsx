@@ -21,11 +21,14 @@ const avatar = ( name: HTMLElement ) => name.querySelector( 'img' )?.getAttribut
 
 it( 'mentions the organization’s bots and credits each reply in a group chat', async () => {
 	const ledger = { id: 'ledger', name: 'Ledger' };
+	const onSite = assistantTextEntry( 'Booked.' );
+	if ( onSite.type !== 'message' ) throw new Error( 'Expected a message entry' );
+	Object.assign( onSite.message, { provider: 'a2a', agent: 'shop-bookings' } );
 	const connector = createFakeConnector(
 		{
 			user: TEST_USER,
 			preferences: { multiplayer: true },
-			sites: [ makeSite( { id: 'local', name: 'Shop' } ) ],
+			sites: [ makeSite( { id: 'local', name: 'Shop', running: true } ) ],
 			sessions: [
 				{
 					summary: makeSession( { id: 'chat', ownerSiteId: 'local' } ),
@@ -37,6 +40,10 @@ it( 'mentions the organization’s bots and credits each reply in a group chat',
 						botTurnEntry(),
 						assistantTextEntry( 'Any time.' ),
 						turnClosedEntry( 'success' ),
+						// A bot on the site, whose reply carries only its id there.
+						botTurnEntry( { id: 'local-shop-bookings', name: 'Booker' } ),
+						onSite,
+						turnClosedEntry( 'success' ),
 					],
 				},
 			],
@@ -46,12 +53,14 @@ it( 'mentions the organization’s bots and credits each reply in a group chat',
 				{ ...ledger, icon: ICON },
 				{ id: 'studio', name: 'WordPress Studio' },
 			],
+			getSiteAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
 		}
 	);
 	renderApp( { connector, path: '/sessions/chat' } );
 	expect( await screen.findByText( 'Who pays on the 9th?' ) ).toBeVisible();
 	expect( screen.getAllByText( 'Ledger' ) ).toHaveLength( 1 );
 	expect( screen.getByText( 'Studio' ).nextElementSibling ).toHaveTextContent( 'Any time.' );
+	expect( screen.getByText( 'Booker' ).nextElementSibling ).toHaveTextContent( 'Booked.' );
 	await waitFor( () => expect( avatar( screen.getByText( 'Ledger' ) ) ).toBe( ICON ) );
 	// Who answers and on which model is each bot's own.
 	expect( screen.queryByRole( 'button', { name: 'Agent' } ) ).not.toBeInTheDocument();
@@ -60,7 +69,11 @@ it( 'mentions the organization’s bots and credits each reply in a group chat',
 	const input = await screen.findByRole( 'combobox' );
 	await waitFor( () => expect( connector.getOrganizationBots ).toHaveBeenCalled() );
 	setComposerText( input, '@led' );
-	fireEvent.click( await screen.findByRole( 'option', { name: /Ledger/ } ) );
+	// The site's own bot of that name is there too, told apart by the site.
+	fireEvent.click( await screen.findByRole( 'option', { name: /Ledger.*Shop/ } ) );
+	expect( composerText( input ) ).toBe( '@[Ledger](bot:local-ledger) ' );
+	setComposerText( input, '@led' );
+	fireEvent.click( await screen.findByRole( 'option', { name: /Ledger.*ledger/ } ) );
 	expect( composerText( input ) ).toBe( '@[Ledger](bot:ledger) ' );
 	setComposerText( input, '@wordp' );
 	expect( await screen.findByRole( 'option', { name: /WordPress Studio/ } ) ).toBeVisible();

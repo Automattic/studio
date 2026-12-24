@@ -62,11 +62,13 @@ import {
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
+import { STUDIO_BOT } from '@studio/common/sites/bots';
 import {
+	isOrganizationListed,
 	readOrganizationBots,
-	STUDIO_BOT,
 	type OrganizationBot,
 } from '@studio/common/sites/organization-bots';
+import { readSiteBots, type LocalSiteBot } from '@studio/common/sites/site-agents';
 import {
 	AI_PROVIDER_IDS,
 	DEFAULT_PROVIDER_ID,
@@ -214,9 +216,11 @@ async function resolveWpcomDefaultModel(): Promise< AiModelId > {
 	} );
 }
 
-// Who writes a reply in a chat with the organization's bots; Studio's own agent without `bot`.
+// Who writes a reply in a chat with the organization's bots; Studio's own agent without either.
 interface Replier {
 	bot?: OrganizationBot;
+	// A bot that lives on the chat's site, which runs its turn.
+	siteBot?: LocalSiteBot;
 	others: { id: string; name: string }[];
 	// Later repliers have the message and the replies before theirs in the chat already.
 	isFirst: boolean;
@@ -240,12 +244,8 @@ function sumEdits( before?: number, after?: number ) {
 	return before === undefined || after === undefined ? undefined : before + after;
 }
 
-// The chat up to the person's latest message as text, for a bot deciding whether to answer that.
-// Replies other bots already gave to it don't count.
-function readRecentMessages(
-	entries: SessionEntry[],
-	unsent?: string
-): { name: string; text: string }[] {
+// The chat's latest messages as text, each with who wrote it.
+function readMessages( entries: SessionEntry[] ): { name: string; text: string }[] {
 	const messages: { name: string; text: string }[] = [];
 	let replier = STUDIO_BOT.name;
 	for ( const entry of entries ) {
@@ -258,12 +258,36 @@ function readRecentMessages(
 			if ( text ) messages.push( { name: replier, text } );
 		}
 	}
-	if ( unsent ) messages.push( { name: 'User', text: unsent } );
-	const last = messages.map( ( { name } ) => name ).lastIndexOf( 'User' );
 	return messages
-		.slice( 0, last + 1 )
-		.slice( -10 )
+		.slice( -30 )
 		.map( ( { name, text } ) => ( { name, text: text.slice( 0, 2000 ) } ) );
+}
+
+// The chat up to the person's latest message, for a bot deciding whether to answer that. Replies
+// other bots already gave to it don't count.
+function readRecentMessages( entries: SessionEntry[], unsent?: string ) {
+	const messages = readMessages( entries );
+	if ( unsent ) messages.push( { name: 'User', text: unsent.slice( 0, 2000 ) } );
+	const last = messages.map( ( { name } ) => name ).lastIndexOf( 'User' );
+	return messages.slice( 0, last + 1 ).slice( -10 );
+}
+
+// What was said since a site's bot last replied, before the message it gets now.
+function describeMissedMessages( entries: SessionEntry[], id: string ): string | undefined {
+	const last = entries
+		.map(
+			( entry ) =>
+				isStudioCustomEntryOfType( entry, 'studio.bot_turn' ) &&
+				entry.data?.bot?.id === id &&
+				! entry.data.home?.turn
+		)
+		.lastIndexOf( true );
+	const messages = readMessages( entries.slice( last + 1 ) );
+	return messages.length
+		? `<chat_so_far>\n${ messages
+				.map( ( { name, text } ) => `${ name }: ${ text }` )
+				.join( '\n\n' ) }\n</chat_so_far>\n\n`
+		: undefined;
 }
 
 function getLastReplyText( entries: SessionEntry[] ): string {
@@ -781,11 +805,19 @@ export async function runCommand( options: {
 			! site?.remoteSite &&
 			! ( site?.id && getSessionSiteAgent( sm.getEntries(), site.id ) );
 		const bots = inOrganization ? await readOrganizationBots() : [];
+		// Bots that live on the chat's site, while it runs. The home says when they answer too, so
+		// they wait until it's set up.
+		const onSite =
+			inOrganization && site?.id && ( await isOrganizationListed() )
+				? await readSiteBots( site.id )
+				: [];
+		if ( onSite.length ) await refreshActiveSite( site );
+		const siteBots = site?.running ? onSite : [];
 		const setTurn = async ( data: StudioBotTurnData ) => {
 			await append( ( s ) => appendStudioEntry( s, 'studio.bot_turn', data ) );
 			if ( ui instanceof JsonAdapter ) ui.setBot( data.bot );
 		};
-		if ( ! bots.length ) {
+		if ( ! bots.length && ! siteBots.length ) {
 			if ( lastTurn?.bot ) await setTurn( {} );
 			return runTurn();
 		}
@@ -800,6 +832,7 @@ export async function runCommand( options: {
 				ended: known?.turn && { turn: known.turn, status: 'cancelled' },
 				message: displayMessage,
 				mentions: getMentions( prompt ).map( ( { id } ) => id ),
+				siteBots,
 			} );
 		} catch ( error ) {
 			ui.showInfo(
@@ -823,22 +856,33 @@ export async function runCommand( options: {
 		while ( next.turn ) {
 			const turn: HomeTurn = next.turn;
 			const bot = findBot( turn.agent );
-			if ( turn.judge && ! ( await shouldAnswer( turn, bot, result ? undefined : prompt ) ) ) {
+			const siteBot = siteBots.find( ( { id } ) => id === turn.agent );
+			const named = bot ?? siteBot;
+			const credit = named && { id: named.id, name: named.name };
+			if (
+				turn.judge &&
+				! ( await shouldAnswer( turn, bot, siteBot, result ? undefined : prompt ) )
+			) {
 				try {
-					next = await takeHomeTurn( { chat: home.chat, ended: { turn, status: 'completed' } } );
+					next = await takeHomeTurn( {
+						chat: home.chat,
+						ended: { turn, status: 'completed' },
+						siteBots,
+					} );
 				} catch ( error ) {
 					next = { chat: home.chat, turn: null };
 					ui.showInfo( getErrorMessage( error ) );
 				}
 				continue;
 			}
-			await setTurn( { bot: bot && { id: bot.id, name: bot.name }, home: { ...home, turn } } );
+			await setTurn( { bot: credit, home: { ...home, turn } } );
 			const firstEntry = sm.getEntries().length;
 			let status: TurnStatus = 'error';
 			try {
 				const taken: AgentTurnResult = await runTurn( {
 					bot,
-					others: [ ...bots, STUDIO_BOT ].filter( ( { id } ) => id !== turn.agent ),
+					siteBot,
+					others: [ ...bots, ...siteBots, STUDIO_BOT ].filter( ( { id } ) => id !== turn.agent ),
 					isFirst: ! result,
 				} );
 				status = taken.status;
@@ -856,13 +900,17 @@ export async function runCommand( options: {
 					reply: text,
 					mentions: getMentions( text )
 						.map( ( { id } ) => id )
-						.filter( ( id ) => id !== turn.agent && ( id === STUDIO_BOT.id || findBot( id ) ) ),
+						.filter(
+							( id ) =>
+								id !== turn.agent &&
+								[ STUDIO_BOT, ...bots, ...siteBots ].some( ( other ) => other.id === id )
+						),
 				};
 				try {
-					next = await takeHomeTurn( { chat: home.chat, ended } );
+					next = await takeHomeTurn( { chat: home.chat, ended, siteBots } );
 					await append( ( s ) =>
 						appendStudioEntry( s, 'studio.bot_turn', {
-							bot: bot && { id: bot.id, name: bot.name },
+							bot: credit,
 							home,
 						} )
 					);
@@ -886,6 +934,7 @@ export async function runCommand( options: {
 	async function shouldAnswer(
 		turn: HomeTurn,
 		bot: OrganizationBot | undefined,
+		siteBot: LocalSiteBot | undefined,
 		message?: string
 	): Promise< boolean > {
 		const sm = await ensureSession();
@@ -894,7 +943,7 @@ export async function runCommand( options: {
 			const model = bot ? getBotModel( bot, currentProvider, currentModel ) : currentModel;
 			return await judgeMessage(
 				await resolveAiConnection( currentProvider, model, { sessionId: sm.getSessionId() } ),
-				bot ? await readBotFiles( bot ) : { name: STUDIO_BOT.name, files: [] },
+				bot ? await readBotFiles( bot ) : { name: siteBot?.name ?? STUDIO_BOT.name, files: [] },
 				turn.rule ?? '',
 				chat
 			);
@@ -931,6 +980,15 @@ export async function runCommand( options: {
 		const siteAgent = siteId ? getSessionSiteAgent( sm.getEntries(), siteId ) : undefined;
 		const mentions = isMultiplayerEnabled() ? getMentions( prompt ) : undefined;
 		// The site decides which of its agents answer, from the mentions and its response policies.
+		const siteBot = replier?.siteBot;
+		const siteBotOptions = siteBot && {
+			agentId: siteBot.agentId,
+			card: siteBot.card,
+			// Its own chat on the site, which has only the messages it was sent.
+			sessionId: `${ sessionId }.${ siteBot.agentId }`,
+			client,
+			missed: describeMissedMessages( sm.getEntries(), siteBot.id ),
+		};
 		const siteAgentOptions = siteAgent && {
 			agentId: siteAgent.agentId,
 			sessionId,
@@ -939,7 +997,9 @@ export async function runCommand( options: {
 			client,
 			mentions,
 		};
-		const ai = ! siteAgentOptions
+		const ai = siteBotOptions
+			? resolveLocalSiteAgent( siteData, !! site?.running, siteBotOptions )
+			: ! siteAgentOptions
 			? await resolveAiConnection( currentProvider, model, { sessionId, thinking } )
 			: remoteSite
 			? await resolveSiteAgent( remoteSite, siteAgentOptions )
@@ -963,8 +1023,8 @@ export async function runCommand( options: {
 
 		if ( replier ) {
 			enrichedPrompt += `\n\n<group_chat>\n${
-				bot?.name ?? STUDIO_BOT.name
-			} writes the reply to this. Also in this chat: ${ replier.others
+				( replier.bot ?? siteBot ?? STUDIO_BOT ).name
+			} writes the reply to this, as itself: earlier replies may be the others’. Also in this chat: ${ replier.others
 				.map( ( { id, name } ) => `@[${ name }](bot:${ id })` )
 				.join(
 					', '
@@ -1042,7 +1102,7 @@ export async function runCommand( options: {
 			{ id: string; payload: StudioAiSessionInputPayload; resolve: ( delivered: boolean ) => void }
 		>();
 		const photo =
-			isFirst && ! remoteSite && ! siteAgent
+			isFirst && ! remoteSite && ! siteAgent && ! siteBot
 				? await prepareGalleryEdit(
 						host,
 						images,

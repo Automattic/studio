@@ -191,12 +191,30 @@ function studio_delete_bot( $id ) {
 	return studio_list_bots();
 }
 
+// Adds the site's bots to the chat, each with the response policy its site last gave.
+function studio_sync_site_bots( $chat, $bots ) {
+	$scope = array( 'type' => 'session', 'id' => $chat );
+	$known = $bots ? array_column( studio_run( 'agents/list-members', array( 'scope' => $scope ) )['members'], null, 'member' ) : array();
+	foreach ( $bots as $bot ) {
+		$member = 'agent:' . $bot['id'];
+		$policy = $bot['policy'] + array( 'respond' => 'mention' );
+		if ( ! isset( $known[ $member ] ) || ( $known[ $member ]['overrides'] ?? array() ) != $policy ) {
+			studio_run( 'agents/update-member', array( 'scope' => $scope, 'member' => $member, 'operation' => 'set', 'policy' => $policy ) );
+		}
+	}
+}
+
 // Ends the turn that ran, sends the message if there is one, and answers with the next turn. The
 // home decides who takes it, from the chat's members, their response policies and the mentions;
 // Studio runs it, so the home only hands it over.
 function studio_take_turn( $input ) {
 	$bots  = studio_get_bots();
 	$turns = array();
+	// A site's bots live there, so the home knows them for this request alone. By now Data Machine has
+	// stored the agents registered as usual, which would make these the home's own.
+	foreach ( $input['siteBots'] ?? array() as $bot ) {
+		WP_Agents_Registry::get_instance()->register( $bot['id'], array( 'label' => $bot['name'] ) );
+	}
 	add_filter( 'wp_agent_chat_handler', static function () use ( &$turns ) {
 		return static function ( $turn ) use ( &$turns ) {
 			$turns[] = array( 'agent' => $turn['agent'], 'runId' => $turn['run_id'], 'claimToken' => $turn['_agents_run_claim_token'], 'judge' => ! empty( $turn['judge'] ), 'rule' => $turn['judge_criteria'] ?? '' );
@@ -232,6 +250,7 @@ function studio_take_turn( $input ) {
 		if ( '' === $chat ) {
 			$chat = studio_run( 'agents/create-conversation-session', array( 'agent' => 'studio', 'session_owner' => array( 'type' => 'channel', 'key' => $channel ) ) )['session']['session_id'];
 		}
+		studio_sync_site_bots( $chat, $input['siteBots'] ?? array() );
 		studio_run( 'agents/chat', array( 'agent' => 'studio', 'session_id' => $chat, 'message' => $input['message'], 'mentions' => $mentions( $input['mentions'] ) ) );
 	}
 	return array( 'chat' => $chat, 'turn' => $turns[0] ?? null );

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { runCliCommand, type ExecuteCliCommand } from '@studio/common/lib/cli-process';
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
+import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { z } from 'zod';
 
 // An organization lives in one WordPress, its home. For someone alone in WordPress Studio, that's
@@ -26,9 +27,6 @@ const organizationBotsSchema = z.array(
 	} )
 );
 
-// Studio's own agent, as the home and its chats name it.
-export const STUDIO_BOT = { id: 'studio', name: 'WordPress Studio' };
-
 export type OrganizationBot = z.infer< typeof organizationBotsSchema >[ number ];
 
 const getBotsPath = () => path.join( getOrganizationDirectory(), 'bots.json' );
@@ -43,6 +41,13 @@ export async function readOrganizationBots(): Promise< OrganizationBot[] > {
 		return [];
 	}
 }
+
+/** Whether the home is set up and has listed its bots, even if it has none yet. */
+export const isOrganizationListed = () =>
+	fs.access( getBotsPath() ).then(
+		() => true,
+		() => false
+	);
 
 export async function saveOrganizationBots( listed: unknown ): Promise< OrganizationBot[] > {
 	const bots = organizationBotsSchema.parse( listed );

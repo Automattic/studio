@@ -7,7 +7,10 @@ import { validateBlocks } from '@studio/agent/core/block-validator';
 import { createFakeHost } from '../../node/tests/fake-host';
 import { createDiskLiveSite } from './disk-live-site';
 
-vi.mock( '@studio/agent/core/block-validator', () => ( { validateBlocks: vi.fn() } ) );
+vi.mock( '@studio/agent/core/block-validator', async ( importOriginal ) => ( {
+	...( await importOriginal< object >() ),
+	validateBlocks: vi.fn(),
+} ) );
 
 const block = ( text: string, attributes = '' ) =>
 	`<!-- wp:paragraph --><p${ attributes }>${ text }</p><!-- /wp:paragraph -->`;

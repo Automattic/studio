@@ -51,7 +51,10 @@ vi.mock( '@earendil-works/pi-coding-agent', async ( importOriginal ) => {
 	};
 } );
 
-vi.mock( '@studio/agent/core/block-validator', () => ( { validateBlocks: vi.fn() } ) );
+vi.mock( '@studio/agent/core/block-validator', async ( importOriginal ) => ( {
+	...( await importOriginal< object >() ),
+	validateBlocks: vi.fn(),
+} ) );
 
 const host = createFakeHost( mocks.studioRoot );
 const agent = createAgent( { host } );

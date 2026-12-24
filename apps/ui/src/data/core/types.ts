@@ -808,6 +808,8 @@ export interface Connector {
 
 	// One site's skills and instruction files. Switching one off keeps its
 	// edits, out of the folders agents read.
+	// The bots a message in a chat on this computer can mention.
+	getOrganizationBots(): Promise< SiteAgent[] >;
 	getSiteAgentFiles( siteId: string, kind: SiteAgentFileKind ): Promise< SiteAgentFile[] >;
 	setSiteAgentFileEnabled(
 		siteId: string,

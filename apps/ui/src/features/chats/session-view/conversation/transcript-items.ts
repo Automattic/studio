@@ -12,6 +12,7 @@ import {
 } from '@studio/agent/protocol/chat-artifacts';
 import {
 	isStudioCustomEntryOfType,
+	type StudioBotTurnData,
 	type StudioChatAttachmentSummary,
 	type StudioCustomEntry,
 } from '@studio/agent/protocol/sessions/entry-types';
@@ -70,6 +71,8 @@ type RenderItem =
 			text: string;
 			messageText: string;
 			agent?: string;
+			// As the chat recorded the agent's name.
+			agentName?: string;
 			copyText?: string;
 			streaming?: boolean;
 	  }
@@ -149,11 +152,34 @@ function isPromptEntry( entry: SessionEntry ): entry is StudioCustomEntry< 'stud
 	);
 }
 
+type Bot = NonNullable< StudioBotTurnData[ 'bot' ] >;
+
+/** The bot whose turn it is, when it isn't Studio. */
+export function getAnsweringBot( entries: SessionEntry[] ): Bot | undefined {
+	return entries
+		.filter( ( entry ) => isStudioCustomEntryOfType( entry, 'studio.bot_turn' ) )
+		.at( -1 )?.data?.bot;
+}
+
+/** The first message of each of Studio's replies, in a chat where a bot replied too. */
+export function getStudioReplyKeys( items: TranscriptItem[] ): string[] {
+	const replies = items.flatMap( ( item ) => {
+		const reply = ( item.kind === 'activity' ? item.items : [ item ] ).find(
+			( { kind } ) => kind === 'assistant-text'
+		);
+		return reply?.kind === 'assistant-text' ? [ reply ] : [];
+	} );
+	return replies.some( ( { agent } ) => agent )
+		? replies.filter( ( { agent } ) => ! agent ).map( ( { key } ) => key )
+		: [];
+}
+
 function collectAssistantMessageItems(
 	items: RenderItem[],
 	entry: SessionEntry,
 	entryIndex: number,
-	resultsByToolCallId?: Map< string, NormalizedToolResult >
+	resultsByToolCallId?: Map< string, NormalizedToolResult >,
+	bot?: Bot
 ): void {
 	const message = ( entry as { message?: unknown } ).message as PiAssistantMessageLike | undefined;
 	if ( ! message || message.role !== 'assistant' || ! Array.isArray( message.content ) ) {
@@ -182,10 +208,14 @@ function collectAssistantMessageItems(
 					key: `${ entryIndex }:${ blockIndex }:text`,
 					text,
 					messageText: fullMessageText,
-					...( block.agent
-						? { agent: block.agent }
-						: block === textBlocks[ 0 ] &&
-						  message.provider === 'a2a' && { agent: message.agent || 'site-agent' } ),
+					agent:
+						block.agent ??
+						( block !== textBlocks[ 0 ]
+							? undefined
+							: message.provider === 'a2a'
+							? message.agent || 'site-agent'
+							: bot?.id ),
+					agentName: message.provider === 'a2a' ? undefined : bot?.name,
 					copyText: block === lastTextBlock ? fullMessageText : undefined,
 					streaming: streaming || undefined,
 				} );
@@ -224,10 +254,11 @@ export function appendStreamingReply(
 	items: TranscriptItem[],
 	reply: SessionEntry,
 	entryIndex: number,
-	startedAt: number | null
+	startedAt: number | null,
+	bot?: Bot
 ): TranscriptItem[] {
 	const rendered: RenderItem[] = [];
-	collectAssistantMessageItems( rendered, reply, entryIndex );
+	collectAssistantMessageItems( rendered, reply, entryIndex, undefined, bot );
 	const replyItems = rendered.filter( ( item ) => item.kind === 'assistant-text' );
 	for ( let index = items.length - 1; index >= 0; index-- ) {
 		const item = items[ index ];
@@ -332,6 +363,8 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 	const items: RenderItem[] = [];
 	const foldedReplies = new Set< SessionEntry >();
 	const branchOrigin = getBranchOrigin( entries );
+	// Whose replies these are, when they aren't Studio's.
+	let bot: Bot | undefined;
 	for ( let entryIndex = 0; entryIndex < entries.length; entryIndex += 1 ) {
 		const entry = entries[ entryIndex ];
 		if ( entry === branchOrigin && branchOrigin.data?.sessionId && branchOrigin.data.entryId ) {
@@ -391,8 +424,13 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 			continue;
 		}
 
+		if ( isStudioCustomEntryOfType( entry, 'studio.bot_turn' ) ) {
+			bot = entry.data?.bot;
+			continue;
+		}
+
 		if ( entry.type === 'message' ) {
-			collectAssistantMessageItems( items, entry, entryIndex, resultsByToolCallId );
+			collectAssistantMessageItems( items, entry, entryIndex, resultsByToolCallId, bot );
 			continue;
 		}
 

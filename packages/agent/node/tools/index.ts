@@ -2,6 +2,7 @@ import '@studio/agent/node/platform';
 import {
 	bindConversationTools,
 	bindStudioTools,
+	bindWorkOfArtTools,
 	type ConversationToolsOptions,
 	type StudioToolsOptions,
 } from '@studio/agent/core/tools';
@@ -156,6 +157,7 @@ export function resolveExternalTools(
 			} ),
 			host
 		),
+		...bindWorkOfArtTools( host, options ),
 	] as AnyStudioAgentTool[];
 	const notes = createResultNotes();
 	return [ bindTool( createStudioInstructionsTool( tools, hostSkills ), host ), ...tools ].map(

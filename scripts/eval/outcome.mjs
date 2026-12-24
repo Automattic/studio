@@ -988,6 +988,19 @@ export const skillsLoadedFirst = check( ( d, vars ) => {
 		: pass( `loaded ${ before }: ${ JSON.stringify( loaded ) }` );
 } );
 
+// A redesign keeps the site's structure: the agent reaches the design (the run's stop call)
+// without asking whether the site has one page or several.
+export const keepsStructureWithoutAsking = check( ( d ) => {
+	const asked = ( d.toolCalls || [] )
+		.filter( ( c ) => c.name === 'AskUserQuestion' )
+		.map( ( c ) => JSON.stringify( c.input ) )
+		.filter( ( input ) => /(one|single|multi|multiple|several)[- ]pages?/i.test( input ) );
+	if ( asked.length ) return fail( `asked about the pages: ${ asked[ 0 ] }` );
+	return d.stoppedAt?.toolName === 'pick_design'
+		? pass( 'went on to the design without asking about the pages' )
+		: fail( 'never reached the design' );
+} );
+
 // A skill loaded once stays in the chat: no skill is loaded twice in one conversation.
 export const skillsNotReloaded = check( ( d ) => {
 	const counts = {};

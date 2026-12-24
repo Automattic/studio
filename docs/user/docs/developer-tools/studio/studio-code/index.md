@@ -225,7 +225,7 @@ To switch tiers, including mid-conversation:
 - **Desktop:** click the model button in the composer, which shows the current tier, such as **Fast**. You can also type `/model` and choose **Choose model**.
 - **Terminal:** run `/model`.
 
-With another provider, the model menu lists that provider’s models by name instead, such as **Sonnet 5.5** and **Opus 5.5** for Anthropic. For those models, **Effort** in the same menu sets how long the model thinks before it answers in this chat: **Off**, **Low**, **Medium** (the default), or **High**. In the terminal, run `/thinking`.
+With another provider, the model menu lists that provider’s models by name instead, such as **Sonnet 5.6** and **Opus 5.6** for Anthropic. For those models, **Effort** in the same menu sets how long the model thinks before it answers in this chat: **Off**, **Low**, **Medium** (the default), or **High**. In the terminal, run `/thinking`.
 
 ## AI providers
 
@@ -326,6 +326,7 @@ In the desktop app, type `/` in the composer to list the commands and skills tha
 | `/thinking`         | Set how long the model thinks in this chat: `default`, `off`, `low`, `medium`, or `high`. In the desktop app, use **Effort** in the model menu                                                                                                                                                                                          | Terminal             |
 | `/swag`             | Treat yourself to some WordPress swag                                                                                                                                                                                                                                                                                                   | Terminal             |
 | `/taxonomist`       | Optimize your category taxonomy                                                                                                                                                                                                                                                                                                         | Terminal and desktop |
+| `/work-of-art`      | Redesign a whole site with a bolder, custom design. It takes longer and can use more AI credits than a regular redesign                                                                                                                                                                                                                 | Terminal and desktop |
 
 ## Terminal-specific guidance
 

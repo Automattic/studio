@@ -2,6 +2,7 @@ import {
 	UsageGaugeIcon,
 	MessageSquareTextIcon,
 	ModelsIcon,
+	PaletteIcon,
 	PanelRightIcon,
 	PaperclipIcon,
 	PlayIcon,
@@ -35,6 +36,7 @@ const SKILL_ICONS = new Map(
 		'rank-me-up': TrendingUpIcon,
 		liberate: UnlockIcon,
 		'curate-admin': LayoutDashboardIcon,
+		'work-of-art': PaletteIcon,
 		'create-skill': SkillsIcon,
 		feedback: MessageSquareTextIcon,
 	} )

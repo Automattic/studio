@@ -15,7 +15,7 @@ function jsonOf( text: string ): unknown {
 /** A call whose answer is JSON, asked once more with what was wrong when it isn't, or `check` throws. */
 export async function askJson< T >(
 	caps: Capabilities,
-	call: { operation: string; instructions: string; messages: TextMessage[]; maxTokens?: number },
+	call: { operation: string; instructions: string; messages: TextMessage[] },
 	check: ( value: unknown ) => T
 ): Promise< T > {
 	const first = await caps.text( { ...call, signal: caps.signal } );

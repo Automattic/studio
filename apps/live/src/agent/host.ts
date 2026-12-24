@@ -65,10 +65,5 @@ export function createLiveAgentHost(
 				? ( requests, onResult ) => generateImages( current, requests, onResult )
 				: undefined;
 		},
-		completer: async () => {
-			const current = await config();
-			const { complete } = wpcomAi;
-			return current && complete ? ( request ) => complete( current, request ) : undefined;
-		},
 	};
 }

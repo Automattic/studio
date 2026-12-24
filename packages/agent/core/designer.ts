@@ -25,7 +25,7 @@ export async function designerCapabilities(
 	const generate = await host.imageGenerator?.();
 	if ( ! complete || ! generate ) {
 		throw new Error(
-			'Painting a site needs image generation and model calls through WordPress.com. The user can connect WordPress.com in the Settings of WordPress Studio, or with `studio auth login` in their own terminal.'
+			'Painting a site needs a provider that generates images and a model that can see them. The user can connect one in the Settings of WordPress Studio, such as WordPress.com.'
 		);
 	}
 	let painting = 0;
@@ -38,13 +38,12 @@ export async function designerCapabilities(
 			signal,
 			render: ( { html, views, fullPage, measure } ) =>
 				pageJobs.renderDocument( { html, views, fullPage, measure } ),
-			text: async ( { operation, instructions, messages, maxTokens } ) => {
+			text: async ( { operation, instructions, messages } ) => {
 				try {
 					const ask = async ( asked: typeof messages ) => {
 						const answer = await complete( {
 							system: [ AGENT_IDENTITY, instructions ],
 							messages: asked,
-							maxTokens,
 							signal,
 						} );
 						spend.inputTokens += answer.usage.inputTokens;

@@ -53,7 +53,7 @@ An answer without a WordPress Studio tool call doesn’t confirm the connection.
 - “Bring my website at https://example.com into a new local WordPress site.”
 - “Create a preview link of Coffee Shop that I can share.”
 
-Replace Coffee Shop and the address with your own. Previews need a WordPress.com login. The work-of-art skill needs one too, and uses your account’s AI credits.
+Replace Coffee Shop and the address with your own. Previews need a WordPress.com login. The work-of-art skill needs a provider that generates images and a model that can see them, both connected in WordPress Studio, and uses the credits of the accounts it runs on.
 
 ## Troubleshooting
 

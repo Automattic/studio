@@ -57,7 +57,6 @@ async function layoutOf( caps: Capabilities, { direction }: Concept, words: stri
 						content: `Direction:\n${ direction }\n\nThe hero's words, the only words it sets:\n${ words }\n\nReturn only JSON: {"composition":"string"}`,
 					},
 				],
-				maxTokens: 4000,
 			},
 			( value ) => {
 				const { composition } = value as { composition?: unknown };
@@ -90,25 +89,14 @@ export async function paintOpening(
 		navigation: string[];
 	}
 ): Promise< Uint8Array > {
-	const { display, body } = tokens.typography.fontFamilies;
 	const words = openingWords( siteName, navigation, concept.opening );
-	const reference = ( name: string, bytes: Uint8Array | undefined, description: string ) =>
-		bytes ? [ { name, bytes, mediaType: pixels.mediaTypeOf( bytes ), description } ] : [];
-	const references = [
-		...reference(
-			'brand-board',
-			board,
-			`The brand board of the site: ${ tokens.imagery } ${ tokens.motifs }`
-		),
-		...reference( 'brand-flair', devices, `The brand's graphic devices: ${ tokens.motifs }` ),
-		...reference( 'brand-imagery', pictures, `The brand's pictures: ${ tokens.imagery }` ),
-		...reference( 'brand-mark', mark, `The logo of ${ siteName }.` ),
-		...reference(
-			'type-specimen',
-			await typeSpecimen( caps, tokens, fonts ),
-			`A type specimen: ${ display.family } ${ display.weight } above ${ body.family } ${ body.weight }.`
-		),
-	];
+	const attached = [
+		{ name: 'brand-board', bytes: board },
+		{ name: 'brand-flair', bytes: devices },
+		{ name: 'brand-imagery', bytes: pictures },
+		{ name: 'brand-mark', bytes: mark },
+		{ name: 'type-specimen', bytes: await typeSpecimen( caps, tokens, fonts ) },
+	].flatMap( ( { name, bytes } ) => ( bytes ? [ { name, bytes } ] : [] ) );
 	const painting = await caps.paint( {
 		operation: `opening:${ concept.name }`,
 		prompt: [
@@ -121,7 +109,7 @@ export async function paintOpening(
 			IMAGE_STYLE_GUIDANCE,
 			IMAGE_COMPOSITION_GUIDANCE,
 			BRAND_BOARD_GUIDANCE,
-			`The attached images, in order: ${ references.map( ( { name } ) => name ).join( ', ' ) }.`,
+			`The attached images, in order: ${ attached.map( ( { name } ) => name ).join( ', ' ) }.`,
 			...( mark ? [ BRAND_MARK_GUIDANCE ] : [] ),
 			TYPE_SPECIMEN_GUIDANCE,
 			`Hero copy: these are the only words the hero sets, whatever the direction above quotes or describes. Each quoted string is set exactly once, verbatim, in the case it is written here, and no other words appear${
@@ -130,7 +118,10 @@ export async function paintOpening(
 		].join( '\n\n' ),
 		size: `${ CANVAS.width }x${ CANVAS.height }`,
 		quality: 'medium',
-		references,
+		references: attached.map( ( { bytes } ) => ( {
+			bytes,
+			mediaType: pixels.mediaTypeOf( bytes ),
+		} ) ),
 		signal: caps.signal,
 	} );
 	return pixels.png( pixels.resizeToWidth( await pixels.decode( painting ), CANVAS.width ) );

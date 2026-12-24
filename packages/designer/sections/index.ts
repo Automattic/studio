@@ -97,7 +97,6 @@ export async function directSection(
 					],
 				},
 			],
-			maxTokens: 8000,
 		},
 		checkDirected
 	);
@@ -130,12 +129,7 @@ export async function paintSection(
 	const words = sectionWords( direction );
 	// Only beside a section with a photograph: with none to paint, a painter repaints the opening's.
 	const hero = direction.photograph
-		? {
-				name: 'hero',
-				bytes: identity.hero,
-				mediaType: pixels.mediaTypeOf( identity.hero ),
-				description: `The page's approved opening, in the look the design document below specifies. ${ HERO_HAND }`,
-		  }
+		? { bytes: identity.hero, mediaType: pixels.mediaTypeOf( identity.hero ) }
 		: undefined;
 	const paint = async ( again: boolean ) => {
 		const bytes = await caps.paint( {
@@ -156,13 +150,7 @@ export async function paintSection(
 			size: `${ CANVAS.width }x${ CANVAS.height }`,
 			quality: 'medium',
 			references: [
-				{
-					name: 'board.jpg',
-					bytes: identity.board,
-					mediaType: 'image/jpeg',
-					description:
-						'The brand board: its colours, type and controls, its imagery, logo, graphic devices, icons and surfaces, all as the design document below specifies them.',
-				},
+				{ bytes: identity.board, mediaType: 'image/jpeg' },
 				...( hero ? [ hero ] : [] ),
 			],
 			signal: caps.signal,

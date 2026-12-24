@@ -1,9 +1,7 @@
-/** A picture handed to a painter, with what it is in words for a painter that can't be shown one. */
+/** A picture handed to a painter. */
 export interface ImageReference {
-	name: string;
 	bytes: Uint8Array;
 	mediaType: string;
-	description: string;
 }
 
 type TextContent =
@@ -20,7 +18,6 @@ type TextModel = ( call: {
 	operation: string;
 	instructions: string;
 	messages: TextMessage[];
-	maxTokens?: number;
 	signal?: AbortSignal;
 } ) => Promise< string >;
 
@@ -32,8 +29,6 @@ export type Painter = ( request: {
 	size: string;
 	quality: 'low' | 'medium' | 'high';
 	references?: ImageReference[];
-	/** Fails when the painter can only be told what the references show. */
-	mustSeeReferences?: boolean;
 	signal?: AbortSignal;
 } ) => Promise< Uint8Array >;
 

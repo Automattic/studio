@@ -1,4 +1,5 @@
 import type { SiteInfo } from './types';
+import type { Completer } from '@studio/agent/core/completion';
 import type { ImageGenerator } from '@studio/agent/core/image-generation';
 import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 import type { SiteListItem } from '@studio/common/lib/cli-events';
@@ -15,8 +16,6 @@ import type { SiteStatus } from '@studio/common/types/site-status';
 import type { Snapshot } from '@studio/common/types/snapshot';
 import type { SyncSite } from '@studio/common/types/sync';
 import type {
-	CompletionRequest,
-	CompletionResult,
 	DnsChanges,
 	DnsRecord,
 	DomainAvailability,
@@ -29,8 +28,6 @@ import type {
 	SitesProviderId,
 	SiteDomain,
 } from '@studio/providers';
-
-export type Completer = ( request: CompletionRequest ) => Promise< CompletionResult >;
 
 type ProgressCallback = ( message: string, update?: boolean ) => void;
 
@@ -263,7 +260,7 @@ export interface StudioAgentHost {
 	// Image generation through a connected provider that offers it, or nothing
 	// when none does: generate_images and the imagery prompt sections.
 	imageGenerator?(): Promise< ImageGenerator | undefined >;
-	// One model call a tool makes on its own, through a connected provider that offers it.
+	// The model a tool's own calls go to. In a chat, the runtime sets it to the chat's model.
 	completer?(): Promise< Completer | undefined >;
 	// Opens a live site, as `<provider>:<id>`, whose provider lets the agent change it with WP-CLI
 	// and its files; nothing for another provider's. The file tools and the tools that change a site then work there.

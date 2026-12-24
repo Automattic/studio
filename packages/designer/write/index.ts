@@ -179,15 +179,7 @@ export async function paintPlate(
 			prompt: PLATE_PROMPT,
 			size: `${ width }x${ height }`,
 			quality: 'medium',
-			references: [
-				{
-					name: 'section.png',
-					bytes: await pixels.png( canvas ),
-					mediaType: 'image/png',
-					description: 'The section as painted.',
-				},
-			],
-			mustSeeReferences: true,
+			references: [ { bytes: await pixels.png( canvas ), mediaType: 'image/png' } ],
 			signal: caps.signal,
 		} );
 		return pixels.crop(

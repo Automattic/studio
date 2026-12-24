@@ -64,7 +64,7 @@ An answer without a WordPress Studio tool call doesn’t confirm the connection.
 - “Check how fast the home page of Coffee Shop loads.”
 - “Create a preview link of Coffee Shop that I can share.”
 
-Replace Coffee Shop with the name of one of your sites. Previews need a WordPress.com login. The work-of-art skill needs one too, and uses your account’s AI credits.
+Replace Coffee Shop with the name of one of your sites. Previews need a WordPress.com login. The work-of-art skill needs a provider that generates images and a model that can see them, both connected in WordPress Studio, and uses the credits of the accounts it runs on.
 
 ## Troubleshooting
 

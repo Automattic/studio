@@ -29,33 +29,18 @@ describe( 'buildImageRequestBody', () => {
 	} );
 } );
 
-describe( 'buildImageRequestBody with a design request', () => {
-	it( 'paints the nearest canvas, at medium at most, with its references described', () => {
-		const body = buildImageRequestBody( {
-			prompt: 'A section',
-			size: '1536x1100',
-			quality: 'high',
-			references: [
-				{
-					name: 'board.png',
-					bytes: new Uint8Array(),
-					mediaType: 'image/png',
-					description: 'The brand board.',
-				},
-			],
-		} );
-		expect( body ).toMatchObject( { size: '1536x1024', quality: 'medium' } );
-		expect( body.prompt ).toContain( '- board.png: The brand board.' );
-	} );
-} );
-
 describe( 'resolveImageSize', () => {
 	it( 'maps landscape and portrait shapes to the route sizes, square otherwise', () => {
-		expect( resolveImageSize( 'ultrawide' ) ).toBe( '1536x1024' );
-		expect( resolveImageSize( 'card-landscape' ) ).toBe( '1536x1024' );
-		expect( resolveImageSize( 'card-portrait' ) ).toBe( '1024x1536' );
-		expect( resolveImageSize( 'square' ) ).toBe( '1024x1024' );
-		expect( resolveImageSize( undefined ) ).toBe( '1536x1024' );
+		const sizeOf = ( aspectRatio?: string ) => resolveImageSize( { prompt: '', aspectRatio } );
+		expect( sizeOf( 'ultrawide' ) ).toBe( '1536x1024' );
+		expect( sizeOf( 'card-landscape' ) ).toBe( '1536x1024' );
+		expect( sizeOf( 'card-portrait' ) ).toBe( '1024x1536' );
+		expect( sizeOf( 'square' ) ).toBe( '1024x1024' );
+		expect( sizeOf() ).toBe( '1536x1024' );
+	} );
+
+	it( 'takes the canvas nearest to a size in pixels', () => {
+		expect( resolveImageSize( { prompt: '', size: '1536x1100' } ) ).toBe( '1536x1024' );
 	} );
 } );
 
@@ -105,19 +90,10 @@ describe( 'interpretImageResponse', () => {
 describe( 'generateWpcomImages with references', () => {
 	const request = {
 		prompt: 'A section',
-		references: [
-			{
-				name: 'board.png',
-				bytes: Buffer.from( PNG_BASE64, 'base64' ),
-				mediaType: 'image/png',
-				description: 'The board.',
-			},
-		],
+		references: [ { bytes: Buffer.from( PNG_BASE64, 'base64' ), mediaType: 'image/png' } ],
 	};
 	const image = () =>
 		new Response( JSON.stringify( { data: [ { b64_json: WEBP_BASE64 } ] } ), { status: 200 } );
-	const refused = () =>
-		new Response( JSON.stringify( { code: 'ai_feature_not_permitted' } ), { status: 403 } );
 
 	afterEach( () => vi.unstubAllGlobals() );
 
@@ -130,17 +106,5 @@ describe( 'generateWpcomImages with references', () => {
 		expect( JSON.parse( send.mock.calls[ 0 ][ 1 ].body ).images ).toEqual( [
 			{ image_url: `data:image/png;base64,${ PNG_BASE64 }` },
 		] );
-	} );
-
-	it( 'paints from their descriptions when pictures are refused, unless they must be seen', async () => {
-		const send = vi.fn( async ( url: string ) => ( /edits$/.test( url ) ? refused() : image() ) );
-		vi.stubGlobal( 'fetch', send );
-		expect( ( await generateWpcomImages( CONFIG, [ request ] ) )[ 0 ].ok ).toBe( true );
-		expect( send ).toHaveBeenCalledTimes( 2 );
-		const [ strict ] = await generateWpcomImages( CONFIG, [
-			{ ...request, mustSeeReferences: true },
-		] );
-		expect( strict.ok ).toBe( false );
-		expect( send ).toHaveBeenCalledTimes( 3 );
 	} );
 } );

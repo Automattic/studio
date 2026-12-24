@@ -2,7 +2,6 @@ import { __ } from '@wordpress/i18n';
 import { NotConnectedError } from '../../errors';
 import { WPCOM_AI_MODELS } from '../descriptor';
 import { getAiGatewayBaseUrl } from './gateway';
-import { completeWithWpcom } from './complete';
 import { generateWpcomImages } from './images';
 import type { AiConnection, AiModel, ProviderServices } from '../../types';
 import type { WpcomConfig } from '../config';
@@ -114,5 +113,4 @@ export const wpcomAi: NonNullable< ProviderServices< WpcomConfig >[ 'ai' ] > = {
 		};
 	},
 	generateImages: generateWpcomImages,
-	complete: completeWithWpcom,
 };

@@ -240,7 +240,6 @@ export async function settleTokens(
 					}\n\nBusiness brief for context:\n${ brief }\n\nAlso return "premise" beside the other keys: one or two sentences on the idea behind the look and how it feels, true of every section and page of the site. Every later section is designed from it, so it describes nothing of the opening itself: not its layout, its words or its picture.`,
 				},
 			],
-			maxTokens: 8000,
 		},
 		( value ) => {
 			const read = solidifyTranslucentColours( value ) as BrandTokens;

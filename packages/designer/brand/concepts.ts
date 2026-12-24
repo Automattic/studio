@@ -111,7 +111,6 @@ export async function writeConcepts(
 						.join( '\n\n' ),
 				},
 			],
-			maxTokens: 16000,
 		},
 		( value ) => {
 			const elements = ( value as { elements?: unknown } ).elements;

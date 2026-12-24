@@ -134,7 +134,11 @@ Where WordPress Studio doesn't run on the user's computer (a host without the `l
 
 ### Images
 
-Image generation is available when a connected provider offers it, whichever provider serves chat. WordPress.com does, as do Google Gemini, Meta and OpenAI with an API key; a ChatGPT plan shared with WordPress Studio can't, which its `canGenerateImages( config )` says. When several providers do, the chat's provider generates the images; otherwise the first connected provider that does. The agent gets it from its host, which finds that provider, so the agent never names one.
+Image generation is available when a connected provider offers it, whichever provider serves chat. WordPress.com does, as do Google Gemini, Meta, xAI and OpenAI with an API key; a ChatGPT plan shared with WordPress Studio can't, which its `generatesImages( config )` says. All of them also paint from pictures (`references`), and each renders the canvas nearest to the `size` asked for. When several providers do, the chat's provider generates the images; otherwise the first connected provider that does. The agent gets it from its host, which finds that provider, so the agent never names one.
+
+### A tool's own model calls
+
+A tool that asks a model something outside the conversation, as the `work-of-art` skill's do, asks the chat's own model, through `createCompleter` (`packages/agent/core/completion.ts`) and the turn's connection. Under `studio mcp`, where the agent app runs the conversation, it asks the default model of the provider picked in the settings, or that provider's first that sees images.
 
 ### Persisted ids
 

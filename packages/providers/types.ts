@@ -406,13 +406,10 @@ export interface AiConnection {
 	) => AssistantMessageEventStream;
 }
 
-// A picture an image request paints from: a provider that can't take pictures paints from
-// `description` instead.
+// A picture an image request paints from.
 export interface ImageReference {
-	name: string;
 	bytes: Uint8Array;
 	mediaType: string;
-	description: string;
 }
 
 export interface GenerateImageRequest {
@@ -422,32 +419,6 @@ export interface GenerateImageRequest {
 	size?: string;
 	quality?: 'low' | 'medium' | 'high';
 	references?: ImageReference[];
-	// Fails rather than painting from the references' descriptions, for a picture that must match one.
-	mustSeeReferences?: boolean;
-}
-
-export type CompletionContent =
-	| { type: 'text'; text: string }
-	| { type: 'image'; bytes: Uint8Array; mediaType: string };
-
-export interface CompletionMessage {
-	role: 'user' | 'assistant';
-	content: string | CompletionContent[];
-}
-
-// One model call a tool makes on its own, outside the conversation.
-export interface CompletionRequest {
-	system: string[];
-	messages: CompletionMessage[];
-	maxTokens?: number;
-	signal?: AbortSignal;
-}
-
-export interface CompletionResult {
-	text: string;
-	/** The answer reached the length limit, so its end is missing. */
-	cutOff?: boolean;
-	usage: { inputTokens: number; outputTokens: number };
 }
 
 export interface GenerateImageResult {
@@ -948,10 +919,6 @@ export interface ProviderServices< Config = unknown, Site extends RemoteSite = R
 			requests: GenerateImageRequest[],
 			onResult?: ( index: number, result: GenerateImageResult ) => void
 		): Promise< GenerateImageResult[] >;
-		complete?(
-			config: Config | undefined,
-			request: CompletionRequest
-		): Promise< CompletionResult >;
 	};
 	sites?: SitesServices< Config, Site >;
 	account?: AccountServices< Config >;

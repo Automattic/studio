@@ -24,6 +24,7 @@ import { createFileTools } from './file-tools';
 import { createStreamFn } from './models';
 import type { Message } from '@earendil-works/pi-ai';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
+import { createCompleter } from '@studio/agent/core/completion';
 import type { StudioAgentHost } from '@studio/agent/core/host';
 import type { AnyStudioAgentTool } from '@studio/agent/core/tools/define-tool';
 import type { AskUserHandler, ShowQuestionsHandler, SiteInfo } from '@studio/agent/core/types';
@@ -225,8 +226,13 @@ async function runTurn(
 	const { model } = config.ai;
 	const visionEnabled = model.input.includes( 'image' );
 	const declinedActions = new Set< string >();
+	const streamFn = createStreamFn( config.ai );
+	const toolHost = {
+		...host,
+		completer: async () => createCompleter( config.ai, config.thinking, streamFn ),
+	};
 	const tools = [
-		...bindConversationTools( SITE_TOOL_DEFINITIONS, host, {
+		...bindConversationTools( SITE_TOOL_DEFINITIONS, toolHost, {
 			imageGeneration: Boolean( await host.imageGenerator?.() ),
 			visionEnabled,
 			onAskUser: config.onAskUser,
@@ -250,7 +256,6 @@ async function runTurn(
 	// The entry behind each of the agent's messages, after the system message that leads them.
 	const ids = history.ids;
 	const preview: PreviewState = { stale: false };
-	const streamFn = createStreamFn( config.ai );
 	const compactor = createCompactor( model, streamFn, async ( compaction, kept ) => {
 		const firstKeptEntryId = ids[ ids.length - kept ];
 		if ( firstKeptEntryId ) {

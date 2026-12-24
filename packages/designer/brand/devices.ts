@@ -30,7 +30,6 @@ export const nameDevices = (
 					],
 				},
 			],
-			maxTokens: 3000,
 		},
 		( value ) => {
 			const { devices } = value as { devices?: BrandTokens[ 'devices' ] };

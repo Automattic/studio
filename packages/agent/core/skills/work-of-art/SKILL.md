@@ -11,13 +11,13 @@ The home page is designed as paintings first, then written from them as core blo
 It needs `paint_heroes`, `settle_brand`, `paint_sections` and `publish_page`, and a model that can see images, since every step looks at what the one before painted. When something is missing, tell the user what, offer a regular build instead, and stop:
 
 - You have `generate_images` but not these tools, or you cannot see images: the model in use cannot see the design. Ask the user to switch to one that can, such as Balanced or Strong in WordPress Studio, and send the request again.
-- You have neither, or one of them says WordPress.com is not connected: painting a site needs image generation and WordPress.com connected in WordPress Studio.
+- You have neither, or one of them says a provider is missing: painting a site needs a provider that generates images and a model that can see them, connected in the Settings of WordPress Studio. WordPress.com offers both.
 
 After a switch partway, continue in the same chat from the step it stopped at.
 
 ## 1. Say what will happen
 
-Open with two or three sentences in your own words: this is a more ambitious redesign than a regular one (or a more ambitious design, for a new site). You will show four creative directions for the site, each a different idea with a brand board of its own and the opening of the home page designed from it, and design the whole site and its brand around the one they pick. Say that it uses more AI credits, from their WordPress.com account, than a regular build or redesign and takes longer. Put this in the same message as your first question, or before you start designing when there is nothing to ask, and do not ask them to confirm it.
+Open with two or three sentences in your own words: this is a more ambitious redesign than a regular one (or a more ambitious design, for a new site). You will show four creative directions for the site, each a different idea with a brand board of its own and the opening of the home page designed from it, and design the whole site and its brand around the one they pick. Say that it makes more model calls and images than a regular build or redesign, so it uses more AI credits, or more of the plan or API key behind them, and takes longer. Put this in the same message as your first question, or before you start designing when there is nothing to ask, and do not ask them to confirm it.
 
 ## 2. The site
 
@@ -74,12 +74,18 @@ What makes it faithful:
 - A section that lists the site's posts live is written from one item, which WordPress repeats, with only the fields its painting shows, in any order and nesting inside the article. The `<li>` has no class, and the title's link is the only one:
 
 ```html
-<div data-posts="post:3"><ul><li><article>
-<h3 data-post="title"><a href="#">Its title</a></h3>
-<div data-post="date"><time>January 31, 2027</time></div>
-<div data-post="excerpt"><p>Its excerpt</p></div>
-<figure data-post="image"><img src="assets/news-one.jpg" alt=""></figure>
-</article></li></ul></div>
+<div data-posts="post:3">
+	<ul>
+		<li>
+			<article>
+				<h3 data-post="title"><a href="#">Its title</a></h3>
+				<div data-post="date"><time>January 31, 2027</time></div>
+				<div data-post="excerpt"><p>Its excerpt</p></div>
+				<figure data-post="image"><img src="assets/news-one.jpg" alt="" /></figure>
+			</article>
+		</li>
+	</ul>
+</div>
 ```
 
 Then call `check_page` for up to four sections at a time. Compare each with its painting and list every difference in layout, position, spacing, type, color and picture; then judge the other widths for anything broken, cramped, misordered, oversized or overflowing. Fix them all in one turn and check again. Every section is checked at least twice, and until nothing you would point out to a colleague is left.

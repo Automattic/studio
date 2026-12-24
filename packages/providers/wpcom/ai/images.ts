@@ -1,7 +1,12 @@
 import { toBase64 } from '../../base64';
 import { imageFormat, toWebp, WEBP_QUALITY } from '../../webp';
 import { getAiGatewayBaseUrl } from './gateway';
-import type { GenerateImageRequest, GenerateImageResult, ProviderServices } from '../../types';
+import type {
+	GenerateImageRequest,
+	GenerateImageResult,
+	ImageReference,
+	ProviderServices,
+} from '../../types';
 import type { WpcomConfig } from '../config';
 
 // Image generation through the proxy's OpenAI-compatible images route.
@@ -32,31 +37,30 @@ const FILTERED_ERROR_CODES = new Set( [ 'moderation_blocked', 'content_policy_vi
 
 const ROUTE_SIZES = [ '1024x1024', '1536x1024', '1024x1536' ];
 
-export function resolveImageSize( aspectRatio: string | undefined, size?: string ): string {
-	const [ width, height ] = size?.split( 'x' ).map( Number ) ?? [];
-	if ( width && height ) {
-		const off = ( candidate: string ) => {
-			const [ w, h ] = candidate.split( 'x' ).map( Number );
-			return Math.abs( Math.log( w / h / ( width / height ) ) );
-		};
-		return ROUTE_SIZES.reduce( ( best, candidate ) =>
-			off( candidate ) < off( best ) ? candidate : best
-		);
-	}
-	return IMAGE_SIZE_BY_ASPECT_RATIO[ aspectRatio ?? 'landscape' ] ?? '1536x1024';
+// The canvas nearest in shape to `size`, among those a route renders, as `3:2` or `1536x1024`.
+export function nearestCanvas( size: string, canvases: readonly string[] ): string {
+	const shape = ( canvas: string ) => {
+		const [ width, height ] = canvas.split( /[x:]/ ).map( Number );
+		return Math.log( width / height );
+	};
+	const off = ( canvas: string ) => Math.abs( shape( canvas ) - shape( size ) );
+	return canvases.reduce( ( best, canvas ) => ( off( canvas ) < off( best ) ? canvas : best ) );
 }
 
-// For a route that takes no pictures: a request's references are painted from their descriptions.
-function promptWithReferences( request: GenerateImageRequest ): string {
-	if ( ! request.references?.length ) {
-		return request.prompt;
-	}
-	return `${
-		request.prompt
-	}\n\nThe attached images are not attached; each is described instead:\n${ request.references
-		.map( ( reference ) => `- ${ reference.name }: ${ reference.description }` )
-		.join( '\n' ) }`;
+export function resolveImageSize( { aspectRatio, size }: GenerateImageRequest ): string {
+	return size
+		? nearestCanvas( size, ROUTE_SIZES )
+		: IMAGE_SIZE_BY_ASPECT_RATIO[ aspectRatio ?? 'landscape' ] ?? '1536x1024';
 }
+
+export const dataUrl = ( { bytes, mediaType }: ImageReference ) =>
+	`data:${ mediaType };base64,${ toBase64( bytes ) }`;
+
+// A request's pictures as OpenAI's edits route takes them.
+export const editImages = ( { references }: GenerateImageRequest ) =>
+	references?.length
+		? { images: references.map( ( reference ) => ( { image_url: dataUrl( reference ) } ) ) }
+		: {};
 
 export function buildImageRequestBody(
 	request: GenerateImageRequest,
@@ -65,27 +69,17 @@ export function buildImageRequestBody(
 	// No `stream` and no `n` above 1: the proxy rejects both.
 	return {
 		model,
-		prompt: promptWithReferences( request ),
+		prompt: request.prompt,
 		quality: request.quality === 'low' ? 'low' : IMAGE_QUALITY,
-		size: resolveImageSize( request.aspectRatio, request.size ),
+		size: resolveImageSize( request ),
 		output_format: 'webp',
 		output_compression: WEBP_QUALITY,
-	};
-}
-
-// The same request on the edits route, which paints from the pictures themselves.
-function buildEditRequestBody( request: GenerateImageRequest, model: string ) {
-	return {
-		...buildImageRequestBody( { ...request, references: undefined }, model ),
-		images: request.references?.map( ( { bytes, mediaType } ) => ( {
-			image_url: `data:${ mediaType };base64,${ toBase64( bytes ) }`,
-		} ) ),
+		...editImages( request ),
 	};
 }
 
 export class TransientImageError extends Error {}
 export class ImageFilteredError extends Error {}
-class RouteRefusedError extends Error {}
 
 interface ImagesResponse {
 	data?: Array< { b64_json?: string } >;
@@ -117,9 +111,6 @@ export function interpretImageResponse( raw: string, status: number ): Uint8Arra
 		throw new ImageFilteredError(
 			`Image safety filter rejected the prompt: ${ data?.error?.message ?? errorCode }`
 		);
-	}
-	if ( ( data?.code ?? errorCode ) === 'ai_feature_not_permitted' ) {
-		throw new RouteRefusedError( `Image proxy HTTP ${ status }: ${ raw.slice( 0, 500 ) }` );
 	}
 	if ( status < 200 || status >= 300 ) {
 		throw new Error( `Image proxy HTTP ${ status }: ${ raw.slice( 0, 500 ) }` );
@@ -167,8 +158,8 @@ const openaiImages: ImageDialect = {
 // the dialect it speaks when that is not the OpenAI one.
 export interface ImageRoute {
 	url: string;
-	// Where a request with references goes, for a route that paints from pictures.
-	editsUrl?: string;
+	// Where a request with references goes.
+	editsUrl: string;
 	headers: Record< string, string >;
 	model: string;
 	dialect?: ImageDialect;
@@ -179,31 +170,19 @@ async function generateOne(
 	request: GenerateImageRequest
 ): Promise< GenerateImageResult > {
 	const dialect = route.dialect ?? openaiImages;
-	let editing = Boolean( route.editsUrl && request.references?.length );
-	if ( request.mustSeeReferences && ! editing ) {
-		return { ok: false, error: 'This image provider paints from words only.' };
-	}
+	const url = request.references?.length ? route.editsUrl : route.url;
 	// Transient transport errors AND safety-filtered prompts retry: the
 	// non-deterministic filter can pass the same prompt on a later attempt.
 	for ( let attempt = 0; ; attempt++ ) {
 		try {
-			const response = await fetch( editing ? route.editsUrl! : route.url, {
+			const response = await fetch( url, {
 				method: 'POST',
 				headers: { ...route.headers, 'content-type': 'application/json' },
-				body: JSON.stringify(
-					editing
-						? buildEditRequestBody( request, route.model )
-						: dialect.body( request, route.model )
-				),
+				body: JSON.stringify( dialect.body( request, route.model ) ),
 			} );
 			const raw = await response.text();
 			return { ok: true, bytes: await toWebp( dialect.read( raw, response.status ) ) };
 		} catch ( error ) {
-			// The proxy may not allow edits yet: paint from the references' descriptions instead.
-			if ( editing && ! request.mustSeeReferences && error instanceof RouteRefusedError ) {
-				editing = false;
-				continue;
-			}
 			const transient =
 				error instanceof TransientImageError ||
 				error instanceof ImageFilteredError ||

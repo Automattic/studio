@@ -11,6 +11,7 @@ export const generateOpenaiImages: NonNullable<
 	}
 	const route = {
 		url: 'https://api.openai.com/v1/images/generations',
+		editsUrl: 'https://api.openai.com/v1/images/edits',
 		headers: { authorization: `Bearer ${ config.apiKey }` },
 		model: 'gpt-image-2',
 	};

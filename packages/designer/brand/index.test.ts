@@ -211,9 +211,8 @@ describe( 'a painted brand', () => {
 		const { prompt, references } = paint.mock.calls[ 0 ][ 0 ];
 		expect( prompt ).toContain( 'One wall.' );
 		expect( prompt ).not.toContain( concept.direction );
-		const mark = await pixels.decode(
-			references!.find( ( { name } ) => name === 'brand-mark' )!.bytes
-		);
+		expect( prompt ).toContain( 'brand-mark, type-specimen.' );
+		const mark = await pixels.decode( references!.at( -2 )!.bytes );
 		expect( [ mark.width, mark.height ] ).toEqual( [ 26, 22 ] );
 		expect( mark.data[ 3 ] ).toBe( 0 );
 		expect( mark.data[ ( 11 * 26 + 13 ) * 4 + 3 ] ).toBe( 255 );

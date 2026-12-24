@@ -1,3 +1,4 @@
+import { readAuthToken } from '@studio/common/lib/auth-token';
 import chalk from '@studio/common/lib/chalk';
 import { normalizeHostname } from '@studio/common/lib/normalize-hostname';
 import { connectPublishingSite, getRemoteSites } from '@studio/common/lib/remote-sites';
@@ -20,14 +21,66 @@ import { toLoggerError } from 'cli/lib/sync-api';
 import { Logger, LoggerError } from 'cli/logger';
 import type { SyncSite } from '@studio/common/types/sync';
 
+// Matches the desktop resume window: a transfer started this recently may still
+// be waiting on WordPress.com to report the owner's permissions.
+const HOSTING_SETUP_WINDOW_MS = 30 * 60_000;
+
+function isSettlingWpcomSite( site: SyncSite ): boolean {
+	return getProviderSites( 'wpcom' ).activation?.settling( site ) ?? false;
+}
+
+// After hosting features activate, WordPress.com reports the site as Atomic
+// before it reports the account as administrator, which classifies as
+// `missing-permissions`. Confirm that window with the latest transfer so a
+// real permissions failure still gets the administrator message.
+async function isWpcomSiteStillSettingUp( site: SyncSite ): Promise< boolean > {
+	if ( ! isSettlingWpcomSite( site ) ) {
+		return false;
+	}
+
+	const token = await readAuthToken();
+	const activation = getProviderServices( 'wpcom' ).sites?.activation;
+	if ( ! token?.accessToken || ! activation ) {
+		return true;
+	}
+
+	try {
+		const result = await activation( { token: token.accessToken }, site.id, 'status' );
+		if ( result.step !== 'status' ) {
+			return true;
+		}
+		if ( result.status === 'pending' ) {
+			return true;
+		}
+		return (
+			result.status === 'completed' &&
+			!! result.startedAt &&
+			Date.now() - Date.parse( result.startedAt ) < HOSTING_SETUP_WINDOW_MS
+		);
+	} catch {
+		return true;
+	}
+}
+
 /**
  * Maps a site's `syncSupport` state to a clear, actionable error explaining
  * why it can't be synced. Shared by every CLI sync command (push and
- * pull) so a Business-plan site awaiting Atomic transfer, a site that
- * needs a plan upgrade, and so on each report the specific condition and next
- * step instead of a generic failure or a raw internal state identifier.
+ * pull) so a Business-plan site awaiting Atomic transfer, a site still
+ * finishing hosting activation, a site that needs a plan upgrade, and so on
+ * each report the specific condition and next step instead of a generic
+ * failure or a raw internal state identifier.
  */
-export function getSyncSupportError( site: SyncSite ): LoggerError {
+export async function getSyncSupportError( site: SyncSite ): Promise< LoggerError > {
+	if ( await isWpcomSiteStillSettingUp( site ) ) {
+		return new LoggerError(
+			sprintf(
+				// translators: %s: site name.
+				__( 'Site %s is still being set up on WordPress.com. Please try again shortly.' ),
+				site.name
+			)
+		);
+	}
+
 	switch ( site.syncSupport ) {
 		case 'needs-transfer':
 			return new LoggerError(
@@ -98,18 +151,21 @@ export function getSyncSupportError( site: SyncSite ): LoggerError {
 	}
 }
 
-function throwSyncSupportError( site: SyncSite ): never {
-	throw getSyncSupportError( site );
+async function throwSyncSupportError( site: SyncSite ): Promise< never > {
+	throw await getSyncSupportError( site );
 }
 
-export function findSyncSiteByIdentifier( sites: SyncSite[], identifier: string ): SyncSite {
+export async function findSyncSiteByIdentifier(
+	sites: SyncSite[],
+	identifier: string
+): Promise< SyncSite > {
 	// Try numeric ID match first
 	const numericId = Number( identifier );
 	if ( ! isNaN( numericId ) ) {
 		const site = sites.find( ( s ) => s.id === numericId );
 		if ( site ) {
 			if ( site.syncSupport !== 'syncable' ) {
-				throwSyncSupportError( site );
+				await throwSyncSupportError( site );
 			}
 			return site;
 		}
@@ -135,7 +191,7 @@ export function findSyncSiteByIdentifier( sites: SyncSite[], identifier: string 
 
 	const site = matched[ 0 ];
 	if ( site.syncSupport !== 'syncable' ) {
-		throwSyncSupportError( site );
+		await throwSyncSupportError( site );
 	}
 
 	return site;

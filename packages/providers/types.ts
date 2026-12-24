@@ -369,6 +369,8 @@ export interface Provider< Config = unknown, Site extends RemoteSite = RemoteSit
 		defaultModel: AiModelId;
 		// The default when the account has paid AI credits left.
 		paidDefaultModel?: AiModelId;
+		// The model that designs a site, whatever model the chat is on; the chat's without one.
+		designModel?: AiModelId;
 		// Whether the account generates images; without it, the provider doesn't.
 		generatesImages?( config: Config ): boolean;
 		// The provider runs more models than it lists: the account's owner picks which to offer

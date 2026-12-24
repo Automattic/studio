@@ -39,7 +39,13 @@ import {
 	runSiteWpCli,
 	type SiteAccess,
 } from '@studio/agent/core/site-access';
-import { defineTool, REMOTE_CHANGE, REMOTE_OVERWRITE, type ToolContext } from './define-tool';
+import {
+	defineTool,
+	REMOTE_CHANGE,
+	REMOTE_OVERWRITE,
+	REMOTE_READ,
+	type ToolContext,
+} from './define-tool';
 import { deriveSlug, writeBlockTheme } from './scaffold-theme';
 import { textResult } from './utils';
 
@@ -64,6 +70,8 @@ interface SavedDesign {
 	brief: string;
 	pagePurpose: string;
 	navigation: string[];
+	/** The provider whose design model the user picked. */
+	designWith?: string;
 	/** The site's own design document, when its look stays. */
 	keptDesignMd?: string;
 	heroes: PaintedHero[];
@@ -109,14 +117,25 @@ function workFolder( site: SiteAccess, { liveSite }: ToolContext ) {
 	};
 }
 
-async function painting( context: ToolContext, nameOrPath: string ) {
+async function painting(
+	context: ToolContext,
+	nameOrPath: string,
+	{ picked, fresh }: { picked?: string; fresh?: boolean } = {}
+) {
 	const site = await openSite( context, nameOrPath );
+	const work = workFolder( site, context );
+	const saved =
+		! fresh && ( await work.has( 'design.json' ) )
+			? await work.readJson< SavedDesign >( 'design.json', NO_OPENINGS )
+			: undefined;
+	const designWith = picked || saved?.designWith;
 	const { caps, spend } = await designerCapabilities(
 		context.host,
 		( message ) => context.onProgress( message ),
-		context.signal
+		context.signal,
+		designWith
 	);
-	return { site, work: workFolder( site, context ), caps, spend, started: Date.now() };
+	return { site, work, caps, spend, started: Date.now(), saved, designWith };
 }
 
 const spent = ( spend: DesignSpend, started: number ) =>
@@ -153,6 +172,34 @@ const wordsSchema = {
 
 const nameOrPath = Type.String( { description: 'The site name or file system path.' } );
 
+export const designModelsTool = defineTool(
+	'design_models',
+	'A step of the work-of-art skill. Lists the models that can design the site, for the user to pick from when there is more than one.',
+	{},
+	async ( _args, { host } ) => {
+		const models = ( await host.designModels?.() ) ?? [];
+		if ( models.length < 2 ) {
+			return textResult( 'There is nothing to pick: leave `designWith` empty.' );
+		}
+		return textResult(
+			models
+				.map(
+					( { id, label, provider } ) =>
+						`- \`${ id }\`: ${ label }, from ${ provider }. ${
+							id === 'wpcom'
+								? 'Recommended: the model this way of designing was tuned with. Its calls use AI credits.'
+								: `Its calls go through the user’s ${ provider } account.`
+						}`
+				)
+				.join( '\n' )
+		);
+	},
+	{
+		title: () => __( 'Check design models' ),
+		annotations: REMOTE_READ,
+	}
+);
+
 export const paintHeroesTool = defineTool(
 	'paint_heroes',
 	`A step of the work-of-art skill. Comes up with up to ${ HEROES } ideas for the business, and for each paints the board of a brand of its own (colors, type, buttons, people and places, logo, graphic devices, icons and textures), then the opening of the home page from that board. Takes several minutes. Returns the files of each and the preview, showing both, to pass to present_design_options.`,
@@ -183,6 +230,12 @@ export const paintHeroesTool = defineTool(
 				description: `${ HEROES } for the user to pick from (the default), 1 when nobody is picking.`,
 			} )
 		),
+		designWith: Type.Optional(
+			Type.String( {
+				description:
+					'The id from design_models of the model the user picked. Empty when they were not asked, or with feedback, which stays with their pick.',
+			} )
+		),
 		keepLook: Type.Optional(
 			Type.Boolean( {
 				description:
@@ -204,16 +257,23 @@ export const paintHeroesTool = defineTool(
 		),
 	},
 	async ( args, context ) => {
-		const { site, work, caps, spend, started } = await painting( context, args.nameOrPath );
+		const {
+			site,
+			work,
+			caps,
+			spend,
+			started,
+			saved: earlier,
+			designWith,
+		} = await painting( context, args.nameOrPath, {
+			picked: args.designWith,
+			fresh: ! args.feedback,
+		} );
 		const { siteName, brief, pagePurpose, navigation } = args;
 		const keptDesignMd = args.keepLook ? await readDesignMd( site ) : undefined;
 		if ( args.keepLook && ! keptDesignMd ) {
 			throw new Error( 'The site has no DESIGN.md, so there is no look to keep.' );
 		}
-		const earlier =
-			args.feedback && ( await work.has( 'design.json' ) )
-				? await work.readJson< SavedDesign >( 'design.json', NO_OPENINGS )
-				: undefined;
 
 		context.onProgress( 'Coming up with ideas for the opening…' );
 		const concepts = await writeConcepts( caps, {
@@ -278,6 +338,7 @@ export const paintHeroesTool = defineTool(
 			brief,
 			pagePurpose,
 			navigation,
+			designWith,
 			keptDesignMd,
 			heroes: painted.map( ( { concept, brand: { tokens, fonts } } ) => ( {
 				concept,
@@ -663,7 +724,8 @@ export const preparePageTool = defineTool(
 		const { caps, spend } = await designerCapabilities(
 			context.host,
 			( message ) => context.onProgress( message ),
-			context.signal
+			context.signal,
+			design.designWith
 		);
 		const started = Date.now();
 		const parts = [
@@ -1012,6 +1074,7 @@ ${ blockSelectors( onPresets( designCss, themeJson ) ) }`;
 
 /** The steps of the work-of-art skill, which need images and model calls. */
 export const WORK_OF_ART_TOOLS = [
+	designModelsTool,
 	paintHeroesTool,
 	settleBrandTool,
 	paintSectionsTool,

@@ -58,6 +58,7 @@ vi.mock( 'cli/ai/auth', async ( importOriginal ) => ( {
 	resolveInitialAiProvider: vi.fn(),
 	resolveAiConnection: vi.fn(),
 	resolveCompleter: vi.fn(),
+	resolveDesignModels: vi.fn(),
 	resolveImageGenerator: vi.fn(),
 	resolveUnavailableAiProvider: vi.fn(),
 } ) );

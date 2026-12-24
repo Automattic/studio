@@ -19,9 +19,10 @@ export interface DesignSpend {
 export async function designerCapabilities(
 	host: StudioAgentHost,
 	progress: ( message: string ) => void,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	designWith?: string
 ): Promise< { caps: Capabilities; spend: DesignSpend } > {
-	const complete = await host.completer?.();
+	const complete = await host.completer?.( designWith );
 	const generate = await host.imageGenerator?.();
 	if ( ! complete || ! generate ) {
 		throw new Error(

@@ -342,6 +342,7 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		compose_sections: __( 'Compose sections' ),
 		present_design_options: __( 'Present design options' ),
 		paint_heroes: __( 'Design creative directions' ),
+		design_models: __( 'Check design models' ),
 		settle_brand: __( 'Set up brand' ),
 		paint_sections: __( 'Design sections' ),
 		repaint_sections: __( 'Redesign sections' ),

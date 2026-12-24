@@ -65,6 +65,7 @@ describe( 'gemini catalog', () => {
 		const models = await geminiAi.listModels!( config );
 
 		expect( models.filter( ( model ) => model.recommended ).map( ( { id } ) => id ) ).toEqual( [
+			'gemini-4-neon',
 			'gemini-4-argon',
 			'gemini-3.8-flash',
 		] );

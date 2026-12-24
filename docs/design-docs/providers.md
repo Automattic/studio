@@ -105,7 +105,7 @@ Anthropic's catalog is the Claude models Anthropic lists for the account, with p
 
 OpenAI's catalog is the GPT models OpenAI lists for the API key, or the ChatGPT plan's own list, which says what each model is for and hides some. Keeping the models that reason leaves out GPT-4o and GPT-4.1. The newest of Studio's families (Terra, Sol) are recommended, and only an API key's models show their price.
 
-Google Gemini's catalog is the chat models Google lists for the key (Pro, Flash, Flash Lite, Argon), with their prices, leaving out aliases such as `gemini-flash-latest` and models made for one task such as Computer Use. The newest of Studio's families (Flash, Argon) are recommended.
+Google Gemini's catalog is the chat models Google lists for the key (Pro, Flash, Flash Lite, Neon, Argon), with their prices, leaving out aliases such as `gemini-flash-latest` and models made for one task such as Computer Use. The newest of Studio's families (Flash, Neon, Argon) are recommended.
 
 Meta's catalog is the Muse models Meta lists for the key, with their prices; a `-contributor` model is a family of its own. xAI's is the Grok models xAI lists for the API key or the Grok plan, with prices only for a key.
 
@@ -138,7 +138,9 @@ Image generation is available when a connected provider offers it, whichever pro
 
 ### A tool's own model calls
 
-A tool that asks a model something outside the conversation, as the `work-of-art` skill's do, asks the chat's own model, through `createCompleter` (`packages/agent/core/completion.ts`) and the turn's connection. Under `studio mcp`, where the agent app runs the conversation, it asks the default model of the provider picked in the settings, or that provider's first that sees images.
+A tool that asks a model something outside the conversation, as the `work-of-art` skill's do to design a site, asks the design model of the chat's provider (`ai.designModel` in its descriptor), through the host's `completer`. When the user left that model out of the ones they picked, it asks the chat's own. Under `studio mcp`, where the agent app runs the conversation, the provider is the one picked in the settings, and its default model stands in for the chat's.
+
+A chat on another provider can also design with WordPress.com's model when that account has paid AI credits to spend. The skill asks which one to use at the start (`designModels`), and never uses the credits unasked.
 
 ### Persisted ids
 

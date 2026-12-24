@@ -7,7 +7,7 @@ import type { GeminiConfig } from './config';
 /**
  * Gemini chat models, such as `gemini-3.8-flash`, `gemini-3.1-flash-lite-preview` or
  * `gemini-4-argon`, rather than an alias (`gemini-flash-latest`) or a model made for one task
- * (`…-computer-use-…`). The newest of Studio's families (Flash, Argon) are recommended.
+ * (`…-computer-use-…`). The newest of Studio's families (Flash, Neon, Argon) are recommended.
  */
 export const geminiCatalog = piCatalog< GeminiConfig >( {
 	piModels: GOOGLE_MODELS,

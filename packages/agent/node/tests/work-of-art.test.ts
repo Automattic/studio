@@ -334,6 +334,21 @@ describe( 'the painting tools', () => {
 		);
 	} );
 
+	it( 'designs with the model the user picked, until they start over', async () => {
+		const completer = vi.fn( async ( _picked?: string ) => vi.fn< Completer >() );
+		host.completer = completer;
+		await run( paintHeroesTool, { ...heroes, designWith: 'wpcom' } );
+		await run( settleBrandTool, { nameOrPath: 'My Site', hero: 1 } );
+		await run( paintHeroesTool, { ...heroes, designWith: '', feedback: 'Bolder' } );
+		await run( paintHeroesTool, { ...heroes, designWith: '' } );
+		expect( completer.mock.calls.map( ( [ picked ] ) => picked ) ).toEqual( [
+			'wpcom',
+			'wpcom',
+			'wpcom',
+			undefined,
+		] );
+	} );
+
 	it( 'asks for a shorter answer when one is cut off', async () => {
 		const answer = { text: 'cut', usage: { inputTokens: 1, outputTokens: 2 } };
 		const complete = vi

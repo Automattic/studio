@@ -36,7 +36,6 @@ import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { type TSchema } from 'typebox';
 import { withDesignSystemPreview } from '@studio/agent/node/design-system-preview';
 import { chatMediaContext } from '@studio/agent/core/chat-media';
-import { createCompleter } from '@studio/agent/core/completion';
 import { prepareLiveGalleryEdit, type LiveGalleryEdit } from '@studio/agent/core/live-gallery-edit';
 import { getFileToolPrompt } from '@studio/agent/core/file-tool-prompts';
 import { readGlobalInstructions } from '@studio/agent/node/global-instructions';
@@ -231,7 +230,7 @@ export function runStudioAgentTurn(
 	} );
 	const resolvedConfig: ResolvedStudioAgentTurnConfig = {
 		...config,
-		host: { ...host, completer: async () => createCompleter( config.ai, config.thinking ) },
+		host,
 		declinedActions: new Set(),
 	};
 

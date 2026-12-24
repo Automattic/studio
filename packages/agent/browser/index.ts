@@ -59,6 +59,8 @@ export interface BrowserAgentTurnConfig {
 	append( entry: NewEntry ): Promise< string >;
 	// The model to run on, as the provider serving it connects to it.
 	ai: AiConnection;
+	// The model that designs a site; the turn's own without one.
+	designAi?: AiConnection;
 	thinking?: ThinkingLevel;
 	activeSite?: SiteInfo | null;
 	userInstructions?: string;
@@ -223,13 +225,14 @@ async function runTurn(
 	onAgent: ( agent: Agent ) => void,
 	isInterrupted: () => boolean
 ): Promise< { failure?: string } > {
-	const { model } = config.ai;
+	const { ai, designAi = ai } = config;
+	const { model } = ai;
 	const visionEnabled = model.input.includes( 'image' );
 	const declinedActions = new Set< string >();
 	const streamFn = createStreamFn( config.ai );
 	const toolHost = {
 		...host,
-		completer: async () => createCompleter( config.ai, config.thinking, streamFn ),
+		completer: async () => createCompleter( designAi, createStreamFn( designAi ) ),
 	};
 	const tools = [
 		...bindConversationTools( SITE_TOOL_DEFINITIONS, toolHost, {

@@ -4,7 +4,7 @@ import { createConnectionStream } from './models';
 import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
 import type { StreamFn } from '@earendil-works/pi-agent-core';
 import type { Message } from '@earendil-works/pi-ai';
-import type { AiConnection, ThinkingLevel } from '@studio/providers';
+import type { AiConnection } from '@studio/providers';
 
 type CompletionContent =
 	| { type: 'text'; text: string }
@@ -38,10 +38,9 @@ const NO_USAGE = {
 	cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
 };
 
-/** One-shot calls to the model a connection reaches, thinking and streamed as its chats are. */
+/** One-shot calls to the model a connection reaches, streamed as its chats are. */
 export function createCompleter(
 	ai: AiConnection,
-	thinking: ThinkingLevel = DEFAULT_THINKING_LEVEL,
 	stream: StreamFn = createConnectionStream( ai )
 ): Completer {
 	const { model, apiKey, headers } = ai;
@@ -83,7 +82,7 @@ export function createCompleter(
 						headers,
 						signal,
 						maxTokens: Math.min( MAX_TOKENS, model.maxTokens ),
-						reasoning: thinking === 'off' ? undefined : thinking,
+						reasoning: DEFAULT_THINKING_LEVEL,
 					} )
 				).result(),
 			RETRIES,

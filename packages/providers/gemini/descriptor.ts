@@ -5,6 +5,7 @@ import type { AiModel, Provider } from '../types';
 
 export const GEMINI_AI_MODELS = [
 	{ id: 'gemini-3.8-flash', label: () => 'Gemini 3.8 Flash' },
+	{ id: 'gemini-4-neon', label: () => 'Gemini 4 Neon' },
 	{ id: 'gemini-4-argon', label: () => 'Gemini 4 Argon' },
 ] as const satisfies readonly AiModel[];
 
@@ -56,6 +57,7 @@ export const geminiProvider: Provider< GeminiConfig > = {
 	ai: {
 		models: GEMINI_AI_MODELS,
 		defaultModel: 'gemini-3.8-flash',
+		designModel: 'gemini-4-neon',
 		catalog: { prefixes: [ 'gemini-' ] },
 		generatesImages: () => true,
 	},

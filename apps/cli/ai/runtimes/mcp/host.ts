@@ -8,7 +8,7 @@ import {
 import { usesReprintPull } from '@studio/common/lib/sync/reprint-pull';
 import { syncedSiteSchema, type SyncedSite } from '@studio/common/lib/sync/synced-site';
 import { runSyncCommand } from '@studio/common/sites/sync';
-import { resolveCompleter } from 'cli/ai/auth';
+import { resolveCompleter, resolveDesignModels } from 'cli/ai/auth';
 import { cliAgentHost } from 'cli/ai/host';
 import { pullSelectionFromSyncOptions } from 'cli/lib/pull/pull-selection';
 import { parseSyncOptions } from 'cli/lib/sync-api';
@@ -80,7 +80,8 @@ export function stopSyncs() {
 // The CLI's host for `studio mcp`, a process that outlives its tool calls.
 export const mcpAgentHost: StudioAgentHost = {
 	...cliAgentHost,
-	completer: resolveCompleter,
+	completer: ( picked ) => resolveCompleter( undefined, picked ),
+	designModels: () => resolveDesignModels(),
 	sync: {
 		connectedSites: ( site ) => cliAgentHost.sync.connectedSites( site ),
 		push: ( site, options, remoteSite, onProgress, signal ) =>

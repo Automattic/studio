@@ -5,10 +5,12 @@ import {
 	readSelectedImageProvider,
 } from '@studio/common/lib/ai-settings';
 import { readFreshProviderConfig, readProviderConfig } from '@studio/common/lib/provider-config';
+import { fetchStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import { ConnectError, type ProviderId } from '@studio/providers';
 import { vi } from 'vitest';
 import {
 	resolveAiConnection,
+	resolveDesignModels,
 	resolveImageGenerator,
 	resolveInitialAiProvider,
 	resolveUnavailableAiProvider,
@@ -25,8 +27,19 @@ vi.mock( 'cli/commands/auth/login', () => ( { runCommand: vi.fn() } ) );
 
 vi.mock( '@studio/common/lib/ai-settings', () => ( {
 	connectProvider: vi.fn(),
+	describeAccount: ( _provider: string, config?: { models?: object[] } ) =>
+		config ? { connected: true, models: config.models } : { connected: false },
 	readSelectedAiProvider: vi.fn(),
 	readSelectedImageProvider: vi.fn(),
+} ) );
+
+vi.mock( '@studio/common/lib/auth-token', () => ( {
+	readAuthToken: vi.fn( async () => ( { accessToken: 'wpcom-token' } ) ),
+} ) );
+
+vi.mock( '@studio/common/lib/studio-assistant-quota', async ( importOriginal ) => ( {
+	...( await importOriginal< object >() ),
+	fetchStudioAssistantQuota: vi.fn(),
 } ) );
 
 vi.mock( '@studio/common/lib/provider-config', () => ( {
@@ -248,5 +261,27 @@ describe( 'AI auth helpers', () => {
 		expect( String( vi.mocked( fetch ).mock.lastCall![ 0 ] ) ).toBe(
 			'https://api.openai.com/v1/images/generations'
 		);
+	} );
+
+	it( 'designs with the provider’s own model, and offers Strong only with AI credits to spend', async () => {
+		const chat = { provider: 'anthropic', model: 'claude-sonnet-5-5' } as const;
+		const labels = async () => ( await resolveDesignModels( chat ) ).map( ( { label } ) => label );
+		const anthropic = { method: 'api-key', apiKey: 'sk-ant' };
+		const quota = ( purchasedRemaining: number ) =>
+			vi.mocked( fetchStudioAssistantQuota ).mockResolvedValue( {
+				allowanceRemaining: 0,
+				purchasedRemaining,
+				purchasedAtTopUp: 500,
+			} as never );
+
+		storeConfigs( { wpcom: { token: 'wpcom-token' }, anthropic } );
+		quota( 0 );
+		await expect( labels() ).resolves.toEqual( [ 'Opus 5.5' ] );
+		quota( 100 );
+		await expect( labels() ).resolves.toEqual( [ 'Strong', 'Opus 5.5' ] );
+
+		// The user left Opus out of the models they picked.
+		storeConfigs( { anthropic: { ...anthropic, models: [ { id: 'claude-sonnet-5-5' } ] } } );
+		await expect( labels() ).resolves.toEqual( [ 'Sonnet 5.5' ] );
 	} );
 } );

@@ -26,7 +26,6 @@ it( 'asks the connection’s model with words and pictures, within its answer le
 	const stream = answering( { stopReason: 'length', content: [ { type: 'text', text: 'Pai' } ] } );
 	const answer = await createCompleter(
 		ai,
-		'low',
 		stream
 	)( {
 		system: [ 'You paint.', 'Be brief.' ],
@@ -49,7 +48,7 @@ it( 'asks the connection’s model with words and pictures, within its answer le
 	} );
 	const [ model, context, options ] = stream.mock.calls[ 0 ];
 	expect( model ).toBe( ai.model );
-	expect( options ).toMatchObject( { apiKey: 'key', maxTokens: 8000, reasoning: 'low' } );
+	expect( options ).toMatchObject( { apiKey: 'key', maxTokens: 8000, reasoning: 'medium' } );
 	expect( JSON.stringify( context ) ).toContain( 'You paint.\\n\\nBe brief.' );
 	expect( context.messages.at( -3 )?.content ).toEqual( [
 		{ type: 'image', data: 'AQ==', mimeType: 'image/png' },
@@ -59,8 +58,8 @@ it( 'asks the connection’s model with words and pictures, within its answer le
 
 it( 'fails with what the provider said', async () => {
 	const stream = answering( { stopReason: 'error', errorMessage: 'No credits left' } );
-	await expect(
-		createCompleter( ai, 'low', stream )( { system: [], messages: [] } )
-	).rejects.toThrow( 'No credits left' );
+	await expect( createCompleter( ai, stream )( { system: [], messages: [] } ) ).rejects.toThrow(
+		'No credits left'
+	);
 	expect( stream ).toHaveBeenCalledOnce();
 } );

@@ -8,7 +8,7 @@ user-invokable: true
 
 The home page is designed as paintings first, then written from them as core blocks. It takes the place of the `build-site` skill. Follow these steps in order.
 
-It needs `paint_heroes`, `settle_brand`, `paint_sections` and `publish_page`, and a model that can see images, since every step looks at what the one before painted. When something is missing, tell the user what, offer a regular build instead, and stop:
+It needs `design_models`, `paint_heroes`, `settle_brand`, `paint_sections` and `publish_page`, and a model that can see images, since every step looks at what the one before painted. When something is missing, tell the user what, offer a regular build instead, and stop:
 
 - You have `generate_images` but not these tools, or you cannot see images: the model in use cannot see the design. Ask the user to switch to one that can, such as Balanced or Strong in WordPress Studio, and send the request again.
 - You have neither, or one of them says a provider is missing: painting a site needs a provider that generates images and a model that can see them, connected in the Settings of WordPress Studio. WordPress.com offers both.
@@ -27,9 +27,11 @@ The build works on exactly one site, settled before anything else.
 - **Active site, and the request gives another name**: ask whether to use the current site or create a new one, and wait for the answer.
 - **A "new", "separate" or "another" site, or no active site**: call `site_create`. Ask for a name if the request gives none. When there was an active site and `offer_new_chat` is available, call it right after `site_create` with `/work-of-art` and the whole request as its `prompt`, and end your turn.
 
-For a new site, or one with only WordPress's starter content, ask with `AskUserQuestion`, when you have it, whether it is a one-page or a multi-page site, unless the request says so. A redesign of a site with content of its own keeps its current structure: list its published pages and its menu with `wp_cli`, and design the same pages, addresses and menu, changing only what the user asked to change. When the site's name is clearly a placeholder and the request gives no brand, ask for the name too. Ask nothing else.
+For a new site, or one with only WordPress's starter content, ask with `AskUserQuestion`, when you have it, whether it is a one-page or a multi-page site, unless the request says so. A redesign of a site with content of its own keeps its current structure: list its published pages and its menu with `wp_cli`, and design the same pages, addresses and menu, changing only what the user asked to change. When the site's name is clearly a placeholder and the request gives no brand, ask for the name too.
 
-When the user asked to be surprised or to skip the questions, ask nothing in this step or the next: paint one opening.
+Call `design_models` before asking. When it lists more than one, also ask which model should design the site, with the other questions when there are any: the models in its order, the recommended one marked as such, each with what it says of it. Pass the id of the one they pick to `paint_heroes` as `designWith`. The model of this chat writes the page either way.
+
+When the user asked to be surprised or to skip the questions, ask nothing in this step or the next: skip `design_models` and paint one opening.
 
 On a live site, the theme and home page visitors see will change. Before step 4, call `confirm_action` as its description says, naming both. A live site that cannot take a custom theme cannot be painted: say so before starting.
 

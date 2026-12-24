@@ -1,5 +1,5 @@
 {
-	"name": "@studio/html-blocks",
+	"name": "@studio/blocks-engine",
 	"private": true,
 	"version": "1.0.0",
 	"type": "module",

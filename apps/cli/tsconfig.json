@@ -10,7 +10,7 @@
 			"@studio/agent/*": [ "../../packages/agent/*" ],
 			"@studio/design-md": [ "../../packages/design-md/index.ts" ],
 			"@studio/designer": [ "../../packages/designer/index.ts" ],
-			"@studio/html-blocks": [ "../../packages/html-blocks/index.ts" ],
+			"@studio/blocks-engine": [ "../../packages/blocks-engine/index.ts" ],
 			"@studio/providers": [ "../../packages/providers/index.ts" ],
 			"@studio/providers/*": [ "../../packages/providers/*" ],
 			"@studio/local": [ "../local/src/index.ts" ]

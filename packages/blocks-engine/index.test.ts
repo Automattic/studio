@@ -121,4 +121,14 @@ describe( 'blocksFromHtml', () => {
 		expect( content.match( /mask:url\(icon\.svg\)/gu ) ).toHaveLength( 1 );
 		expect( content ).toContain( '<span class="bar html-mark">\u2060</span>' );
 	} );
+
+	it( 'keeps a menu button drawn from plain empty elements, and its label', () => {
+		const [ menu ] = blocksFromHtml(
+			`<details class="menu"><summary aria-label="Menu"><span></span><span></span></summary><p>Bread</p></details>`,
+			{ css: '', ink: '#111111', saveIcon: () => 'icon.svg' }
+		);
+		expect( menu.attributes.summary ).toBe(
+			'<span class="html-mark">\u2060</span>'.repeat( 2 ) + '<b class="screen-reader-text">Menu</b>'
+		);
+	} );
 } );

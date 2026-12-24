@@ -75,10 +75,22 @@ const words = ( html: string ) =>
 	html
 		.replace( /\s+/gu, ' ' )
 		.replace(
-			/<(span|i|b|em)\b([^>]*) class="([^"]*)"([^>]*)>\s*<\/\1>/gu,
-			'<$1$2 class="$3 html-mark"$4>\u2060</$1>'
+			/<(span|i|b|em)\b((?:(?! class=)[^>])*)(?: class="([^"]*)")?([^>]*)>\s*<\/\1>/gu,
+			( _, tag, before, names = '', after ) =>
+				`<${ tag }${ before } class="${ `${ names } html-mark`.trim() }"${ after }>\u2060</${ tag }>`
 		)
 		.trim();
+/** What a summary holds, with its classes and, for one of only icons, its label: the block keeps neither attribute. */
+function summaryOf( summary: Element ): string {
+	const names = classOf( summary );
+	const label = attr( summary, 'aria-label' )?.replace( /&/gu, '&amp;' ).replace( /</gu, '&lt;' );
+	const content = words( serialize( summary ) );
+	const drawn = /[^\s\u2060]/u.test( content.replace( /<[^>]*>/gu, '' ) );
+	return (
+		( names ? `<span class="${ names }">${ content }</span>` : content ) +
+		( label && ! drawn ? `<b class="screen-reader-text">${ label }</b>` : '' )
+	);
+}
 const empty = ( element: Element ) =>
 	! [ 'img', 'input', 'textarea', 'select', 'iframe', 'video' ].includes( element.tagName ) &&
 	element.childNodes.every( blank );
@@ -475,11 +487,7 @@ function blocksOf( nodes: Node[] ): BlockSpec[] {
 				name: 'core/details',
 				attributes: {
 					className: classOf( element ),
-					summary: summary
-						? `<span class="${ classOf( summary ) ?? '' }">${ words(
-								serialize( summary )
-						  ) }</span>`
-						: '',
+					summary: summary ? summaryOf( summary ) : '',
 					showContent: attr( element, 'open' ) !== undefined,
 				},
 				innerBlocks: blocksOf( element.childNodes.filter( ( child ) => child !== summary ) ),

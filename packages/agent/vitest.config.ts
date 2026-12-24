@@ -21,7 +21,7 @@ export default mergeConfig(
 				'@studio/common': path.resolve( __dirname, '../common' ),
 				'@studio/design-md': path.resolve( __dirname, '../design-md/index.ts' ),
 				'@studio/designer': path.resolve( __dirname, '../designer/index.ts' ),
-				'@studio/html-blocks': path.resolve( __dirname, '../html-blocks/index.ts' ),
+				'@studio/blocks-engine': path.resolve( __dirname, '../blocks-engine/index.ts' ),
 				'@studio/providers': path.resolve( __dirname, '../providers' ),
 				'@wp-playground/blueprints/blueprint-schema-validator': path.resolve(
 					__dirname,

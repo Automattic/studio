@@ -26,7 +26,7 @@ import {
 	type Identity,
 	type LivePosts,
 } from '@studio/designer';
-import { adapterCss, blockSelectors, blocksFromHtml } from '@studio/html-blocks';
+import { adapterCss, blockSelectors, blocksFromHtml } from '@studio/blocks-engine';
 import { __ } from '@wordpress/i18n';
 import { Type, type Static } from 'typebox';
 import { toBase64, toText } from '@studio/agent/core/bytes';

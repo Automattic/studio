@@ -5,7 +5,7 @@ export default mergeConfig(
 	sharedConfig,
 	defineProject( {
 		test: {
-			name: 'html-blocks',
+			name: 'blocks-engine',
 			include: [ '**/*.test.ts' ],
 		},
 	} )

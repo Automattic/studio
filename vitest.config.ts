@@ -14,7 +14,7 @@ export default defineConfig( {
 			'./packages/common/vitest.config.ts',
 			'./packages/design-md/vitest.config.ts',
 			'./packages/designer/vitest.config.ts',
-			'./packages/html-blocks/vitest.config.ts',
+			'./packages/blocks-engine/vitest.config.ts',
 			'./packages/ds/vitest.config.ts',
 			'./packages/providers/vitest.config.ts',
 			'./packages/snapshots/vitest.config.ts',

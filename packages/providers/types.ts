@@ -647,7 +647,8 @@ interface LiveSiteGrep {
 
 // The files of a live site, as the agent's file tools reach them. Paths are absolute, on the server.
 export interface LiveSiteFiles {
-	// Throws when the file isn't there or can't be read, or with `write`, changed.
+	// Throws when the file isn't there, with the code `ENOENT`, or can't be read, or with `write`,
+	// changed.
 	read( file: string, write?: boolean ): Promise< Uint8Array >;
 	// Makes the file's folder when it's missing.
 	write( file: string, content: string | Uint8Array ): Promise< void >;

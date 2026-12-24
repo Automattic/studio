@@ -69,13 +69,17 @@ export function createLiveFileTools( live: LiveSiteAccess ): Record< string, Age
 	const files = withServerPaths( live.files );
 	const cwd = live.path;
 	const grep = createGrepTool( cwd );
-	// pi would name a missing folder by the path it resolved, so this names it first.
+	// pi would name a missing folder by the path it resolved, so this names it first. The code has pi
+	// try the path's other spellings.
 	const mustExist = async ( folder: string, directory = false ) => {
 		const type = await files.type( folder );
-		if ( ! type || ( directory && type !== 'directory' ) ) {
-			throw new Error(
-				`${ type ? 'Not a directory' : 'Path not found' }: ${ serverPath( folder ) }`
-			);
+		if ( ! type ) {
+			throw Object.assign( new Error( `Path not found: ${ serverPath( folder ) }` ), {
+				code: 'ENOENT',
+			} );
+		}
+		if ( directory && type !== 'directory' ) {
+			throw new Error( `Not a directory: ${ serverPath( folder ) }` );
 		}
 		return true;
 	};

@@ -21,6 +21,7 @@ import {
 	holdAiSession,
 } from '@studio/agent/node/sessions/manage';
 import { CLI_CLIENT } from '@studio/agent/core/clients';
+import { judgeMessage } from '@studio/agent/core/judge-message';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import {
@@ -237,6 +238,32 @@ function getBotModel(
 
 function sumEdits( before?: number, after?: number ) {
 	return before === undefined || after === undefined ? undefined : before + after;
+}
+
+// The chat up to the person's latest message as text, for a bot deciding whether to answer that.
+// Replies other bots already gave to it don't count.
+function readRecentMessages(
+	entries: SessionEntry[],
+	unsent?: string
+): { name: string; text: string }[] {
+	const messages: { name: string; text: string }[] = [];
+	let replier = STUDIO_BOT.name;
+	for ( const entry of entries ) {
+		if ( isStudioCustomEntryOfType( entry, 'studio.bot_turn' ) ) {
+			replier = entry.data?.bot?.name ?? STUDIO_BOT.name;
+		} else if ( isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) {
+			messages.push( { name: 'User', text: entry.data?.text ?? '' } );
+		} else {
+			const text = getLastReplyText( [ entry ] );
+			if ( text ) messages.push( { name: replier, text } );
+		}
+	}
+	if ( unsent ) messages.push( { name: 'User', text: unsent } );
+	const last = messages.map( ( { name } ) => name ).lastIndexOf( 'User' );
+	return messages
+		.slice( 0, last + 1 )
+		.slice( -10 )
+		.map( ( { name, text } ) => ( { name, text: text.slice( 0, 2000 ) } ) );
 }
 
 function getLastReplyText( entries: SessionEntry[] ): string {
@@ -796,6 +823,15 @@ export async function runCommand( options: {
 		while ( next.turn ) {
 			const turn: HomeTurn = next.turn;
 			const bot = findBot( turn.agent );
+			if ( turn.judge && ! ( await shouldAnswer( turn, bot, result ? undefined : prompt ) ) ) {
+				try {
+					next = await takeHomeTurn( { chat: home.chat, ended: { turn, status: 'completed' } } );
+				} catch ( error ) {
+					next = { chat: home.chat, turn: null };
+					ui.showInfo( getErrorMessage( error ) );
+				}
+				continue;
+			}
 			await setTurn( { bot: bot && { id: bot.id, name: bot.name }, home: { ...home, turn } } );
 			const firstEntry = sm.getEntries().length;
 			let status: TurnStatus = 'error';
@@ -837,7 +873,35 @@ export async function runCommand( options: {
 				}
 			}
 		}
-		return result!;
+		if ( ! result ) {
+			ui.showInfo( __( 'No bot is set to answer this message, so WordPress Studio does.' ) );
+			await setTurn( { home } );
+			return runTurn();
+		}
+		return result;
+	}
+
+	// Asks a bot whether the latest message is one it answers. `message` is that message while it
+	// isn't in the chat yet.
+	async function shouldAnswer(
+		turn: HomeTurn,
+		bot: OrganizationBot | undefined,
+		message?: string
+	): Promise< boolean > {
+		const sm = await ensureSession();
+		const chat = readRecentMessages( sm.getEntries(), message );
+		try {
+			const model = bot ? getBotModel( bot, currentProvider, currentModel ) : currentModel;
+			return await judgeMessage(
+				await resolveAiConnection( currentProvider, model, { sessionId: sm.getSessionId() } ),
+				bot ? await readBotFiles( bot ) : { name: STUDIO_BOT.name, files: [] },
+				turn.rule ?? '',
+				chat
+			);
+		} catch {
+			// Its reply runs into the same problem and says what it is.
+			return true;
+		}
 	}
 
 	async function runReply(

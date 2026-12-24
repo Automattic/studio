@@ -17,7 +17,9 @@ const organizationBotsSchema = z.array(
 		// What it's there to do, in the words of whoever added it.
 		job: z.string().optional(),
 		// Which messages it answers: its response policy in the home.
-		answers: z.enum( [ 'always', 'mention', 'never' ] ).optional(),
+		answers: z.enum( [ 'always', 'mention', 'never', 'rule' ] ).optional(),
+		// With `rule`, the messages it answers in plain words.
+		rule: z.string().optional(),
 		// The model the bot runs on. Without one, Studio picks its default.
 		model: z.string().optional(),
 		files: z.array( z.object( { filename: z.string(), layer: z.string(), path: z.string() } ) ),
@@ -49,7 +51,10 @@ export async function saveOrganizationBots( listed: unknown ): Promise< Organiza
 }
 
 // What the apps show of a bot.
-export type ListedBot = Pick< OrganizationBot, 'id' | 'name' | 'icon' | 'job' | 'answers' >;
+export type ListedBot = Pick<
+	OrganizationBot,
+	'id' | 'name' | 'icon' | 'job' | 'answers' | 'rule'
+>;
 
 /** A bot to add, or with an id, one to change. */
 const botDraftSchema = z.object( {
@@ -58,10 +63,15 @@ const botDraftSchema = z.object( {
 	job: z.string().trim(),
 } );
 /** Which messages a bot answers, Studio's own agent included. Saved on its own. */
-const botAnswersSchema = z.object( {
-	id: z.string(),
-	answers: z.enum( [ 'always', 'mention' ] ),
-} );
+const botAnswersSchema = z.discriminatedUnion( 'answers', [
+	z.object( { id: z.string(), answers: z.enum( [ 'always', 'mention' ] ) } ),
+	z.object( {
+		id: z.string(),
+		answers: z.literal( 'rule' ),
+		// The Agents API takes no longer one.
+		rule: z.string().trim().min( 1 ).max( 1000 ),
+	} ),
+] );
 export const botChangeSchema = z.union( [ botAnswersSchema, botDraftSchema ] );
 export type BotChange = z.infer< typeof botChangeSchema >;
 
@@ -74,7 +84,14 @@ async function runOrganizationCommand(
 	}
 	const bots = await runCliCommand( execute, [ 'code', ...args ], organizationBotsSchema );
 	return bots.length > 1
-		? bots.map( ( { id, name, icon, job, answers } ) => ( { id, name, icon, job, answers } ) )
+		? bots.map( ( { id, name, icon, job, answers, rule } ) => ( {
+				id,
+				name,
+				icon,
+				job,
+				answers,
+				rule,
+		  } ) )
 		: [];
 }
 

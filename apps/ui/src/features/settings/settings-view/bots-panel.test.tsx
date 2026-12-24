@@ -59,6 +59,13 @@ it( 'adds, changes and deletes a bot', async () => {
 	await userEvent.click( await screen.findByRole( 'option', { name: 'Every message' } ) );
 	await waitFor( () => expect( bots[ 0 ].answers ).toBe( 'always' ) );
 
+	await userEvent.click( screen.getByRole( 'combobox', { name: 'When Ledger answers' } ) );
+	await userEvent.click( await screen.findByRole( 'option', { name: 'When it fits a rule' } ) );
+	type( 'Which messages should it answer?', 'Questions about payments.' );
+	click( 'Save' );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( bots[ 0 ] ).toMatchObject( { answers: 'rule', rule: 'Questions about payments.' } );
+
 	await choose( 'Delete' );
 	fireEvent.click(
 		within( await screen.findByRole( 'alertdialog' ) ).getByRole( 'button', { name: 'Delete' } )

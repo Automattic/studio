@@ -133,6 +133,68 @@ function BotFormDialog( {
 	);
 }
 
+function BotRuleDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () => void } ) {
+	const id = useId();
+	const save = useUpdateOrganizationBots();
+	const [ rule, setRule ] = useState( bot.rule ?? '' );
+	const ready = !! rule.trim() && ! save.isPending;
+	return (
+		<Dialog open onOpenChange={ ( open ) => ! open && ! save.isPending && onClose() }>
+			<DialogContent layout="compact">
+				<DialogHeader>
+					<DialogTitle>
+						{ sprintf(
+							/* translators: %s: a bot's name. */
+							__( 'When %s answers' ),
+							bot.name
+						) }
+					</DialogTitle>
+					<DialogDescription>
+						{ __(
+							'It reads each message and answers the ones that fit. When it’s the only bot that could answer, it always does.'
+						) }
+					</DialogDescription>
+				</DialogHeader>
+				<form
+					className={ styles.providerDialogForm }
+					onSubmit={ ( event ) => {
+						event.preventDefault();
+						if ( ready ) {
+							save.mutate(
+								{ id: bot.id, answers: 'rule', rule: rule.trim() },
+								{ onSuccess: onClose }
+							);
+						}
+					} }
+				>
+					<Field>
+						<FieldLabel htmlFor={ id }>{ __( 'Which messages should it answer?' ) }</FieldLabel>
+						<Textarea
+							id={ id }
+							autoFocus
+							rows={ 3 }
+							maxLength={ 1000 }
+							placeholder={ __( 'Questions about invoices, payments or clients.' ) }
+							value={ rule }
+							disabled={ save.isPending }
+							onChange={ ( event ) => setRule( event.target.value ) }
+						/>
+					</Field>
+					{ save.error && <FieldError>{ errorMessage( save.error ) }</FieldError> }
+					<DialogFooter>
+						<DialogClose render={ <Button /> } disabled={ save.isPending }>
+							{ __( 'Cancel' ) }
+						</DialogClose>
+						<Button variant="accent" type="submit" loading={ save.isPending } disabled={ ! ready }>
+							{ __( 'Save' ) }
+						</Button>
+					</DialogFooter>
+				</form>
+			</DialogContent>
+		</Dialog>
+	);
+}
+
 function DeleteBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () => void } ) {
 	const cancel = useRef< HTMLButtonElement >( null );
 	const remove = useUpdateOrganizationBots();
@@ -175,37 +237,54 @@ function DeleteBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () 
 export function BotsPanel() {
 	const { data, error, isFetching, refetch } = useOrganizationBots( { enabled: true } );
 	const answers = useUpdateOrganizationBots();
+	const [ dialog, setDialog ] = useState< {
+		bot?: OrganizationBot;
+		action?: 'delete' | 'rule';
+	} | null >( null );
 	const answersChange =
 		answers.variables && 'answers' in answers.variables ? answers.variables : undefined;
 	const getAnswersError = ( { id }: OrganizationBot ) =>
 		answers.error && answersChange?.id === id ? errorMessage( answers.error ) : undefined;
 	// Which messages a bot answers when they mention no one.
 	const renderAnswers = ( bot: OrganizationBot ) => (
-		<SettingsSelect
-			label={ sprintf(
-				/* translators: %s: a bot's name. */
-				__( 'When %s answers' ),
-				bot.name
+		<>
+			{ bot.answers === 'rule' && (
+				<IconButton
+					icon={ <PencilIcon /> }
+					label={ sprintf(
+						/* translators: %s: a bot's name. */
+						__( 'Change which messages %s answers' ),
+						bot.name
+					) }
+					disabled={ answers.isPending }
+					onClick={ () => setDialog( { bot, action: 'rule' } ) }
+				/>
 			) }
-			value={
-				( answers.isPending && answersChange?.id === bot.id
-					? answersChange.answers
-					: bot.answers ) ?? null
-			}
-			options={ [
-				{ value: 'mention', label: __( 'When mentioned' ) },
-				{ value: 'always', label: __( 'Every message' ) },
-			] }
-			// Someone can turn a bot off in its WordPress.
-			placeholder={ __( 'Never' ) }
-			disabled={ answers.isPending }
-			onChange={ ( value ) => {
-				if ( value !== 'never' ) answers.mutate( { id: bot.id, answers: value } );
-			} }
-		/>
-	);
-	const [ dialog, setDialog ] = useState< { bot?: OrganizationBot; deleting?: boolean } | null >(
-		null
+			<SettingsSelect
+				label={ sprintf(
+					/* translators: %s: a bot's name. */
+					__( 'When %s answers' ),
+					bot.name
+				) }
+				value={
+					( answers.isPending && answersChange?.id === bot.id
+						? answersChange.answers
+						: bot.answers ) ?? null
+				}
+				options={ [
+					{ value: 'mention', label: __( 'When mentioned' ) },
+					{ value: 'rule', label: __( 'When it fits a rule' ) },
+					{ value: 'always', label: __( 'Every message' ) },
+				] }
+				// Someone can turn a bot off in its WordPress.
+				placeholder={ __( 'Never' ) }
+				disabled={ answers.isPending }
+				onChange={ ( value ) => {
+					if ( value === 'rule' ) setDialog( { bot, action: 'rule' } );
+					else if ( value !== 'never' ) answers.mutate( { id: bot.id, answers: value } );
+				} }
+			/>
+		</>
 	);
 	const studio = data?.find( ( { id } ) => id === STUDIO_BOT_ID );
 	const bots = ( data ?? [] ).filter( ( { id } ) => id !== STUDIO_BOT_ID );
@@ -254,7 +333,7 @@ export function BotsPanel() {
 									{ __( 'Edit' ) }
 								</Menu.Item>
 								<Menu.Separator />
-								<Menu.Item destructive onClick={ () => setDialog( { bot, deleting: true } ) }>
+								<Menu.Item destructive onClick={ () => setDialog( { bot, action: 'delete' } ) }>
 									<TrashIcon />
 									{ __( 'Delete' ) }
 								</Menu.Item>
@@ -283,8 +362,10 @@ export function BotsPanel() {
 					) }
 				</SettingsRow>
 			</SettingsGroup>
-			{ dialog?.bot && dialog.deleting ? (
+			{ dialog?.bot && dialog.action === 'delete' ? (
 				<DeleteBotDialog bot={ dialog.bot } onClose={ close } />
+			) : dialog?.bot && dialog.action === 'rule' ? (
+				<BotRuleDialog bot={ dialog.bot } onClose={ close } />
 			) : dialog ? (
 				<BotFormDialog bot={ dialog.bot } bots={ bots } onClose={ close } />
 			) : null }

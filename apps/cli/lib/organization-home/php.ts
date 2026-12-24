@@ -78,6 +78,12 @@ function studio_sync_channel( $bots ) {
 	return array( 'id' => $channel, 'policies' => $policies );
 }
 
+// Which messages a member answers, as the Bots screen offers it.
+function studio_read_answers( $policy ) {
+	$rule = 'always' === $policy['respond'] ? trim( $policy['criteria'] ?? '' ) : '';
+	return '' === $rule ? array( 'answers' => $policy['respond'] ) : array( 'answers' => 'rule', 'rule' => $rule );
+}
+
 function studio_list_bots() {
 	$bots     = studio_get_bots();
 	$policies = studio_sync_channel( $bots )['policies'];
@@ -101,15 +107,14 @@ function studio_list_bots() {
 		return array(
 			'id'    => $bot['agent_slug'],
 			'name'  => $bot['agent_name'],
-			'answers' => $policies[ 'agent:' . $bot['agent_slug'] ]['respond'],
 			'job'   => studio_read_instructions( $bot['agent_id'], 'Job' ),
 			'icon'  => $icon( $files['agent']['icon_url'] ?? '' ),
 			'model' => (string) ( $agent['agent_config']['default_model'] ?? '' ),
 			'files' => $files['files'] ?? array(),
-		);
+		) + studio_read_answers( $policies[ 'agent:' . $bot['agent_slug'] ] );
 	}, $bots ) );
 	// Studio's own agent follows its policy like the others.
-	$listed[] = array( 'id' => 'studio', 'name' => 'WordPress Studio', 'answers' => $policies['agent:studio']['respond'], 'files' => array() );
+	$listed[] = array( 'id' => 'studio', 'name' => 'WordPress Studio', 'files' => array() ) + studio_read_answers( $policies['agent:studio'] );
 	return $listed;
 }
 
@@ -143,7 +148,8 @@ function studio_save_bot( $input ) {
 			'scope'     => array( 'type' => 'channel', 'id' => studio_sync_channel( studio_get_bots() )['id'] ),
 			'member'    => 'agent:' . $input['id'],
 			'operation' => 'set',
-			'policy'    => array( 'respond' => $input['answers'] ),
+			// With criteria, the agent judges each message by them.
+			'policy'    => 'rule' === $input['answers'] ? array( 'respond' => 'always', 'criteria' => $input['rule'] ) : array( 'respond' => $input['answers'] ),
 		) );
 		return studio_list_bots();
 	}
@@ -193,7 +199,7 @@ function studio_take_turn( $input ) {
 	$turns = array();
 	add_filter( 'wp_agent_chat_handler', static function () use ( &$turns ) {
 		return static function ( $turn ) use ( &$turns ) {
-			$turns[] = array( 'agent' => $turn['agent'], 'runId' => $turn['run_id'], 'claimToken' => $turn['_agents_run_claim_token'] );
+			$turns[] = array( 'agent' => $turn['agent'], 'runId' => $turn['run_id'], 'claimToken' => $turn['_agents_run_claim_token'], 'judge' => ! empty( $turn['judge'] ), 'rule' => $turn['judge_criteria'] ?? '' );
 			return array( 'session_id' => $turn['session_id'], 'reply' => '', 'status' => 'pending', 'completed' => false );
 		};
 	}, 1000 );

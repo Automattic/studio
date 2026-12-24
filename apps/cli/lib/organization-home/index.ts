@@ -34,13 +34,13 @@ import type { SiteBot } from '@studio/agent/core/system-prompt';
 const PLUGINS = [
 	{
 		slug: 'data-machine',
-		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.259.4/data-machine.zip',
-		sha256: 'f664acaee857b100211f5639e53830b5585a9b0564947bd056a1f7d8b5a08c37',
+		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.266.3/data-machine.zip',
+		sha256: 'b979c6c782a29fc2e0a99e605495987458c249cb7aab759bca333724efa4c565',
 	},
 	{
 		slug: 'intelligence',
-		url: 'https://github.com/Automattic/intelligence/releases/download/v1.1.6/intelligence.zip',
-		sha256: '4667075f5a19e8ba287ca9efee3781e655e2fc9cafa58cc992e450cae8850131',
+		url: 'https://github.com/Automattic/intelligence/releases/download/v2.0.1/intelligence.zip',
+		sha256: '8976a047f0945bce69a5a8fe979908e5e53957eb6c7b9411db320b8a9d73fc66',
 	},
 ];
 
@@ -252,6 +252,9 @@ const homeTurnSchema = z.object( {
 	agent: z.string(),
 	runId: z.string(),
 	claimToken: z.string(),
+	// The bot decides whether to answer, by its rule when it has one.
+	judge: z.boolean().optional(),
+	rule: z.string().optional(),
 } );
 
 /** A reply the home asked for. Only the holder of its claim can end it. */

@@ -61,7 +61,7 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 
 export async function runBotCommand(
 	action: 'save' | 'delete',
-	change: { id?: string; name?: string; job?: string; answers?: string }
+	change: { id?: string; name?: string; job?: string; answers?: string; rule?: string }
 ): Promise< void > {
 	await ensureOrganizationHome( logger );
 	logger.reportResult(
@@ -83,10 +83,11 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 				.option( 'name', { type: 'string' } )
 				.option( 'job', { type: 'string' } )
 				.option( 'answers', { type: 'string' } )
+				.option( 'rule', { type: 'string' } )
 				.option( 'path', { hidden: true } ),
-		handler: async ( { action, id, name, job, answers } ) => {
+		handler: async ( { action, id, name, job, answers, rule } ) => {
 			try {
-				await runBotCommand( action, { id, name, job, answers } );
+				await runBotCommand( action, { id, name, job, answers, rule } );
 			} catch ( error ) {
 				logger.reportError(
 					error instanceof LoggerError

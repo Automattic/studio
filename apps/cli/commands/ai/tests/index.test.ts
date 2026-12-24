@@ -37,6 +37,7 @@ import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { isSiteRunning } from 'cli/lib/site-utils';
 import { recordTracksEvent } from 'cli/lib/tracks';
 import { readOrganizationBots } from '@studio/common/sites/organization-bots';
+import { judgeMessage } from '@studio/agent/core/judge-message';
 import { takeHomeTurn } from 'cli/lib/organization-home';
 import { runCommand } from '../index';
 
@@ -89,6 +90,7 @@ vi.mock( '@studio/common/sites/organization-bots', () => ( {
 	readOrganizationBots: vi.fn( async () => [] ),
 	STUDIO_BOT: { id: 'studio', name: 'WordPress Studio' },
 } ) );
+vi.mock( '@studio/agent/core/judge-message', () => ( { judgeMessage: vi.fn() } ) );
 vi.mock( 'cli/lib/organization-home', () => ( {
 	readBotFiles: vi.fn( async ( { name } ) => ( { name, files: [] } ) ),
 	takeHomeTurn: vi.fn(),
@@ -638,6 +640,24 @@ describe( 'AI runCommand — group chat', () => {
 			activeSite: { id: 'site-1', name: 'Local', path: '/local' },
 		} ).catch( () => undefined );
 		expect( takeHomeTurn ).not.toHaveBeenCalled();
+	} );
+
+	it.each( [
+		{ fits: true, expected: [ 'Ledger' ] },
+		{ fits: false, expected: [ 'Studio' ] },
+	] )( 'asks a bot with a rule before its turn (fits: $fits)', async ( { fits, expected } ) => {
+		( judgeMessage as Mock ).mockResolvedValue( fits );
+		( takeHomeTurn as Mock )
+			.mockResolvedValueOnce( {
+				chat: 'home-chat',
+				turn: { ...turn( 'ledger' ), judge: true, rule: 'Payments' },
+			} )
+			.mockResolvedValue( { chat: 'home-chat', turn: null } );
+		await say( 'Who is due?' );
+		expect( judgeMessage ).toHaveBeenCalledWith( undefined, expect.anything(), 'Payments', [
+			{ name: 'User', text: 'Who is due?' },
+		] );
+		expect( repliers() ).toEqual( expected );
 	} );
 
 	it( 'answers as Studio when no bot is set to', async () => {

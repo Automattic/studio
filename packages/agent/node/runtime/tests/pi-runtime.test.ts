@@ -1,4 +1,5 @@
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
 import { ModelRegistry, SessionManager } from '@earendil-works/pi-coding-agent';
 import { findAiModel } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
@@ -762,6 +763,17 @@ describe( 'pi runtime', () => {
 				command: 'x'.repeat( 8 * 1024 + 1 ),
 			} )
 		).rejects.toThrow( /single-call safety limit/ );
+	} );
+
+	it.each( [
+		'@/../../studio-ai-pi-runtime-config/config.json',
+		pathToFileURL( `${ mocks.configRoot }/config.json` ).href,
+	] )( 'keeps Read out of Studio’s settings through %s', async ( file ) => {
+		await runRuntime( { prompt: 'hello', model: 'balanced', session: newSession() } );
+
+		await expect( getCreatedTool( 'Read' ).execute( 'call', { path: file } ) ).rejects.toThrow(
+			/settings folder/
+		);
 	} );
 
 	const edit = [ 'Edit', { path: '/tmp/studio/site/style.css', edits: [] } ] as const;

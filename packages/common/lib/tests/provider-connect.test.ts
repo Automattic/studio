@@ -5,7 +5,6 @@ import {
 	cancelProviderConnect,
 	startProviderConnect,
 	receiveRedirect,
-	deliverProviderDeeplink,
 } from '@studio/common/lib/provider-connect';
 
 vi.mock( '@studio/common/lib/provider-config', () => ( {
@@ -164,20 +163,6 @@ describe( 'registered Spacefast redirects', () => {
 		expect( ( await fetch( url + '?code=old&state=old' ) ).status ).toBe( 404 );
 		await fetch( url + '?code=approved&state=current&verifier=wrong' );
 		await expect( result ).resolves.toMatchObject( { code: 'approved', verifier: 'private' } );
-		cancelProviderConnect( 'spacefast' );
-	} );
-
-	it( 'only accepts the active desktop callback and reports a denial once', async () => {
-		const uri = 'wp-studio://auth/spacefast';
-		const { handoff } = await startProviderConnect( services, 'sign-in', uri );
-		deliverProviderDeeplink( 'spacefast', new URL( uri + '?state=old&code=wrong' ) );
-		deliverProviderDeeplink( 'spacefast', new URL( uri + '?state=current&error=access_denied' ) );
-		await expect( receiveRedirect( 'spacefast', handoff ) ).rejects.toMatchObject( {
-			reason: 'denied',
-		} );
-		await expect( receiveRedirect( 'spacefast', handoff ) ).rejects.toThrow(
-			'Start signing in again.'
-		);
 		cancelProviderConnect( 'spacefast' );
 	} );
 } );

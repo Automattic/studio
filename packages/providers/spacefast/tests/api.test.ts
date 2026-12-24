@@ -7,6 +7,7 @@ import type { PushFile } from '../../types';
 type Call = { method: string; path: string; body?: unknown; headers: Record< string, string > };
 
 const SPACE = '/v1/spaces/spc_1';
+const getApiKey = async () => 'sfa_key';
 let calls: Call[];
 
 function sha256( content: string ) {
@@ -85,12 +86,7 @@ describe( 'publishFiles', () => {
 		const progress: unknown[] = [];
 
 		expect(
-			await publishFiles(
-				async () => 'sfa_key',
-				'spc_1',
-				files,
-				( update ) => progress.push( update )
-			)
+			await publishFiles( getApiKey, 'spc_1', files, ( update ) => progress.push( update ) )
 		).toEqual( { versionId: 'ver_1' } );
 
 		expect( calls[ 0 ].body ).toMatchObject( {
@@ -145,14 +141,7 @@ describe( 'publishFiles', () => {
 	it( 'skips uploading and finalizing when nothing changed', async () => {
 		mockSpacefast( { versionId: null } );
 
-		expect(
-			await publishFiles(
-				async () => 'sfa_key',
-				'spc_1',
-				files,
-				() => {}
-			)
-		).toEqual( {
+		expect( await publishFiles( getApiKey, 'spc_1', files, () => {} ) ).toEqual( {
 			versionId: null,
 		} );
 		expect( calls.map( ( call ) => call.path ) ).toEqual( [ `${ SPACE }/versions` ] );
@@ -171,12 +160,7 @@ describe( 'publishFiles', () => {
 		} );
 		vi.mocked( fetch ).mockImplementation( reachable );
 
-		await publishFiles(
-			async () => 'sfa_key',
-			'spc_1',
-			files,
-			() => {}
-		);
+		await publishFiles( getApiKey, 'spc_1', files, () => {} );
 
 		const [ failed, retried ] = calls;
 		expect( retried.path ).toBe( `${ SPACE }/versions` );
@@ -186,12 +170,7 @@ describe( 'publishFiles', () => {
 	it( 'refuses to upload a file the export does not have', async () => {
 		mockSpacefast();
 		await expect(
-			publishFiles(
-				async () => 'sfa_key',
-				'spc_1',
-				[ file( 'index.html', 'home' ) ],
-				() => {}
-			)
+			publishFiles( getApiKey, 'spc_1', [ file( 'index.html', 'home' ) ], () => {} )
 		).rejects.toThrow( "Spacefast requested a file that isn't in the export: about/index.html" );
 	} );
 
@@ -207,14 +186,9 @@ describe( 'publishFiles', () => {
 		);
 		vi.stubGlobal( 'fetch', fetch );
 
-		await expect(
-			publishFiles(
-				async () => 'sfa_key',
-				'spc_1',
-				files,
-				() => undefined
-			)
-		).rejects.toThrow( 'Spacefast kept refusing the uploads.' );
+		await expect( publishFiles( getApiKey, 'spc_1', files, () => undefined ) ).rejects.toThrow(
+			'Spacefast kept refusing the uploads.'
+		);
 		expect( fetch.mock.calls.length ).toBeLessThan( 10 );
 	} );
 } );

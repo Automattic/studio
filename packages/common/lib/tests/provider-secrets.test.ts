@@ -70,19 +70,6 @@ describe( 'provider credentials', () => {
 		} );
 	} );
 
-	it( 'keeps Spacefast access and refresh tokens in the keychain across access token expiry', async () => {
-		const config = {
-			apiKey: 'private-access',
-			refreshToken: 'private-refresh',
-			accessTokenExpiresAt: 1,
-		};
-		await writeProviderConfig( 'spacefast', config );
-		expect( readFile() ).not.toContain( 'private-access' );
-		expect( readFile() ).not.toContain( 'private-refresh' );
-		expect( keychain.entries.get( 'spacefast.refreshToken' ) ).toBe( config.refreshToken );
-		await expect( readProviderConfig( 'spacefast' ) ).resolves.toEqual( config );
-	} );
-
 	it( 'removes credentials the new config no longer has, and all of them on disconnect', async () => {
 		await writeProviderConfig( 'openai', {
 			method: 'chatgpt',

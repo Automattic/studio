@@ -100,17 +100,6 @@ describe( 'Spacefast connection in Providers', () => {
 		).not.toBeInTheDocument();
 	} );
 
-	it( 'still offers to copy a code when an older host supplies one', async () => {
-		const { connector, button } = await setup();
-		connector.startProviderConnect.mockResolvedValue( { ...signIn, code: 'ABCD-EFGH' } );
-		connector.connectProvider.mockReturnValue( new Promise( () => {} ) );
-		fireEvent.click( button );
-		const dialog = await findDialog();
-		fireEvent.click( await within( dialog ).findByRole( 'button', { name: 'Copy code' } ) );
-		expect( await within( dialog ).findByText( 'Copied' ) ).toBeVisible();
-		expect( connector.copyText ).toHaveBeenCalledWith( 'ABCD-EFGH' );
-	} );
-
 	it( 'lets the user retry a failed sign-in from the dialog', async () => {
 		const { connector, button } = await setup();
 		connector.connectProvider

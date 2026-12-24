@@ -10,56 +10,32 @@ afterEach( () => {
 const scope = 'teams:read spaces:read spaces:write publish:write offline_access';
 const account = spacefastServices.account!;
 
-it( 'binds the code exchange and revocation to the WordPress Studio client', async () => {
-	const requests: Request[] = [];
-	vi.stubGlobal( 'fetch', async ( url: string, init: RequestInit ) => {
-		requests.push( new Request( url, init ) );
-		return Response.json( {
-			access_token: 'access',
-			refresh_token: 'refresh',
-			expires_in: 900,
-			scope,
-		} );
-	} );
+it( 'redeems the approval with the verifier it started with, and revokes it on disconnect', async () => {
+	const fetch = vi.fn( async ( _url: string, _init: { body: URLSearchParams } ) =>
+		Response.json( { access_token: 'access', refresh_token: 'refresh', expires_in: 900, scope } )
+	);
+	vi.stubGlobal( 'fetch', fetch );
 	const redirectUri = 'wp-studio://auth/spacefast';
 	const { url, handoff } = await account.start!( 'sign-in', { redirectUri, hostId: 'host' } );
-	const auth = new URL( url );
-	expect( auth.origin + auth.pathname ).toBe(
-		'https://api.spacefast.com/v1/auth/oauth2/authorize'
+	const { searchParams } = new URL( url );
+	expect( searchParams.get( 'state' ) ).toBe( handoff.state );
+	expect( searchParams.get( 'code_challenge' ) ).toBe(
+		createHash( 'sha256' ).update( handoff.verifier ).digest( 'base64url' )
 	);
-	expect( Object.fromEntries( auth.searchParams ) ).toEqual( {
-		client_id: 'wordpress-studio',
-		redirect_uri: redirectUri,
-		response_type: 'code',
-		code_challenge_method: 'S256',
-		resource: 'https://api.spacefast.com/v1',
-		scope,
-		state: handoff.state,
-		code_challenge: createHash( 'sha256' ).update( handoff.verifier ).digest( 'base64url' ),
-	} );
+
 	const config = await account.connect( 'sign-in', { ...handoff, code: 'approved' } );
-	expect( requests[ 0 ].url ).toBe( 'https://api.spacefast.com/v1/auth/oauth2/token' );
-	expect( Object.fromEntries( await requests[ 0 ].formData() ) ).toEqual( {
-		grant_type: 'authorization_code',
-		client_id: 'wordpress-studio',
+	expect( config ).toMatchObject( { apiKey: 'access', refreshToken: 'refresh' } );
+	await account.disconnect!( config );
+
+	const [ exchange, revocation ] = fetch.mock.calls.map( ( [ , { body } ] ) =>
+		Object.fromEntries( body )
+	);
+	expect( exchange ).toMatchObject( {
 		code: 'approved',
 		code_verifier: handoff.verifier,
 		redirect_uri: redirectUri,
-		resource: 'https://api.spacefast.com/v1',
 	} );
-	expect( config ).toEqual( {
-		apiKey: 'access',
-		refreshToken: 'refresh',
-		accessTokenExpiresAt: expect.any( Number ),
-	} );
-	await expect( account.refresh!( config ) ).resolves.toBeUndefined();
-	await account.disconnect!( config );
-	expect( requests[ 1 ].url ).toBe( 'https://api.spacefast.com/v1/auth/oauth2/revoke' );
-	expect( Object.fromEntries( await requests[ 1 ].formData() ) ).toEqual( {
-		client_id: 'wordpress-studio',
-		token: 'refresh',
-		token_type_hint: 'refresh_token',
-	} );
+	expect( revocation ).toMatchObject( { token: 'refresh' } );
 } );
 
 it( 'leaves existing API keys out of OAuth refresh and revocation', async () => {

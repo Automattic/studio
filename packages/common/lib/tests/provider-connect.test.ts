@@ -1,7 +1,11 @@
 import { ConnectError, type ConnectContext, type ProviderServices } from '@studio/providers';
 import { describe, expect, it, vi } from 'vitest';
 import { connectProvider } from '@studio/common/lib/ai-settings';
-import { cancelProviderConnect, startProviderConnect } from '@studio/common/lib/provider-connect';
+import {
+	cancelProviderConnect,
+	startProviderConnect,
+	receiveRedirect,
+} from '@studio/common/lib/provider-connect';
 
 vi.mock( '@studio/common/lib/provider-config', () => ( {
 	readSignInContext: async () => ( { hostId: 'host-1', remembered: { clientId: 'saved' } } ),
@@ -137,4 +141,28 @@ it( 'invalidates an earlier device attempt when sign-in starts again', async () 
 	);
 	expect( services.account!.connect ).not.toHaveBeenCalled();
 	cancelProviderConnect( 'xai', second.handoff.attemptId );
+} );
+
+describe( 'registered Spacefast redirects', () => {
+	const services = {
+		id: 'spacefast',
+		account: {
+			start: async ( _method: string, { redirectUri }: ConnectContext ) => ( {
+				url: redirectUri!,
+				handoff: { state: 'current', verifier: 'private' },
+			} ),
+			connect: async () => ( {} ),
+		},
+	} satisfies ProviderServices;
+
+	it( 'keeps the verifier on the host and ignores a stale browser callback', async () => {
+		const { url, handoff } = await startProviderConnect( services, 'sign-in' );
+		expect( handoff ).toEqual( { attemptId: expect.any( String ) } );
+		expect( url ).toMatch( /^http:\/\/127\.0\.0\.1:\d+\/auth\/spacefast$/ );
+		const result = receiveRedirect( 'spacefast', handoff );
+		expect( ( await fetch( url + '?code=old&state=old' ) ).status ).toBe( 404 );
+		await fetch( url + '?code=approved&state=current&verifier=wrong' );
+		await expect( result ).resolves.toMatchObject( { code: 'approved', verifier: 'private' } );
+		cancelProviderConnect( 'spacefast' );
+	} );
 } );

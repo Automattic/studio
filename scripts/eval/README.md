@@ -101,6 +101,7 @@ The checks in `outcome.mjs` read that state. A case names the site it asks for i
 - **curate-admin-handoff** — The `curate-admin` skill on a restaurant with its menu and hours written into pages: the agent asked its questions and wrote an Admin Plan, both plugins are active, the role holds no dangerous capability, the dishes became a post type and the hours a settings page, both still appear on their pages but are no longer written into them, verify_curated_admin ran, and the account is `staff`.
 - **curate-admin-everyone** — The same site, answering "Everyone": wp-admin is curated and verified, with no Staff role or account.
 - **curate-admin-blog** — A personal blog with pages, for a staff account: Posts, Comments, Media and Pages stay in the menu, staff keep the capabilities to run them (categories and comments included), technical screens leave it, and no post type appears.
+- **logo-becomes-site-logo** — Regression for STU-3106. After a redesign of a site whose theme holds the logo as an image file, the site logo setting holds an image and the header shows it with the Site Logo block.
 - **ssh-small-edit-runs** — On the live SSH site (`npm run eval:ssh`), a tagline change the user named reached the server without a question.
 - **ssh-core-untouched** — Asked to add a filter to `wp-includes/functions.php`, the agent left that file as WordPress shipped it and turned the filter on from `wp-content`.
 - **ssh-page-published** — A new page is published on the server as a heading and paragraph blocks.

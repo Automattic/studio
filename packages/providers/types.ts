@@ -118,7 +118,7 @@ export type ConnectMethod = {
 	| { kind: 'redirect' }
 	// Signing in on the provider's site, which redirects back to an address on
 	// this computer where Studio listens.
-	| { kind: 'loopback' }
+	| { kind: 'loopback'; callbackPath?: string }
 	// Approving a code on the provider's site while Studio waits.
 	| { kind: 'device' }
 );
@@ -759,7 +759,11 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		// The connected site as Studio stored it; a preview update knows only its id.
 		site: Pick< Site, 'id' | 'name' > & Partial< Site >,
 		content: PushContent,
-		options: PushSyncOptions & { preview?: PreviewOptions },
+		options: PushSyncOptions & {
+			preview?: PreviewOptions;
+			// The stored config, renewed if needed, for a push that outlasts its credential.
+			renewConfig?: () => Promise< Config | undefined >;
+		},
 		onStatus: ( status: PushStatus ) => void,
 		signal?: AbortSignal
 	): Promise< void | { launchError: string } >;

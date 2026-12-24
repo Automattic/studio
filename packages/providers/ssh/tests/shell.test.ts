@@ -182,6 +182,39 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			expect( args ).toContain( '-o UserKnownHostsFile="/tmp/known_hosts"' );
 		} );
 
+		it.each( [
+			[
+				'on Windows',
+				'@  WARNING: UNPROTECTED PRIVATE KEY FILE!  @\r\nPermissions for \'C:\\\\key\' are too open.\r\nLoad key "C:\\\\key": bad permissions\r',
+				/couldn’t use the private key: Permissions for 'C:.*key' are too open\.$/,
+			],
+			[
+				'elsewhere',
+				"@  WARNING: UNPROTECTED PRIVATE KEY FILE!  @\nPermissions 0644 for '/tmp/key' are too open.\nThis private key will be ignored.",
+				/couldn’t use the private key: Permissions 0644 for '\/tmp\/key' are too open\.$/,
+			],
+		] )( 'says why ssh couldn’t use the private key %s', async ( _, reason, message ) => {
+			vi.stubEnv(
+				'FAKE_SSH_FAIL',
+				`${ reason }\ndeploy@acme.test: Permission denied (publickey).`
+			);
+			await expect( withSsh( site(), ( ssh ) => ssh.run( 'true' ) ) ).rejects.toMatchObject( {
+				code: 'ssh_auth',
+				message: expect.stringMatching( message ),
+			} );
+		} );
+
+		it( 'doesn’t send the user to a terminal over a key WordPress Studio made', async () => {
+			vi.stubEnv( 'FAKE_SSH_FAIL', 'deploy@acme.test: Permission denied (publickey).' );
+			const identity = { key: '/tmp/key', knownHosts: '/tmp/known_hosts' };
+			const run = ( target: Parameters< typeof withSsh >[ 0 ] ) =>
+				withSsh( target, ( ssh ) => ssh.run( 'true' ) );
+			await expect( run( site() ) ).rejects.toThrow( 'in a terminal' );
+			await expect( run( { ...site(), identity } ) ).rejects.toThrow(
+				'didn’t accept the SSH key WordPress Studio added'
+			);
+		} );
+
 		it( 'puts Studio’s WP-CLI on the server once, by its hash, in place of older ones', async () => {
 			const folder = path.join( server.dir, '.studio-sync' );
 			mkdirSync( folder );
@@ -351,6 +384,14 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			await next.close();
 			expect( signIns() ).toBe( 2 );
 			expect( onConnecting ).toHaveBeenCalledTimes( 2 );
+		} );
+
+		it( 'doesn’t keep a connection in a folder it can’t make private', async () => {
+			vi.stubEnv( 'FAKE_ICACLS_EXIT', '5' );
+			const ssh = await openSsh( site(), { keep: true } );
+			expect( await ssh.run( 'printf ok' ) ).toBe( 'ok' );
+			await ssh.close();
+			expect( keepers() ).toEqual( [] );
 		} );
 
 		it( 'says why it couldn’t sign in', async () => {

@@ -1448,25 +1448,43 @@ describe( 'Studio AI MCP tools', () => {
 			expect( wpCli ).toHaveBeenCalledTimes( 1 );
 		} );
 
-		it( 'audits its pages for speed and SEO as its administrator', async () => {
+		it( 'audits its pages for SEO as its administrator', async () => {
 			const { live } = memoryLive();
-			vi.mocked( auditPerformance ).mockResolvedValue( { url: 'https://acme.test/' } as never );
 			vi.mocked( auditSeo ).mockResolvedValue( { url: 'https://acme.test/' } as never );
 
-			const speed = await getTool( 'need_for_speed', live ).rawHandler( {
-				nameOrPath: 'Acme Production',
-			} as never );
 			await getTool( 'rank_me_up', live ).rawHandler( { nameOrPath: 'Acme Production' } as never );
 
-			const signedIn = expect.objectContaining( {
-				signIn: expect.any( Function ),
-				siteCertificate: false,
-			} );
-			expect( auditPerformance ).toHaveBeenCalledWith( 'https://acme.test', '/', signedIn );
-			expect( auditSeo ).toHaveBeenCalledWith( 'https://acme.test', '/', signedIn );
-			expect( getTextContent( speed ) ).toContain(
-				"Measured signed in as the site's administrator"
+			expect( auditSeo ).toHaveBeenCalledWith(
+				'https://acme.test',
+				'/',
+				expect.objectContaining( { signIn: expect.any( Function ), siteCertificate: false } )
 			);
+		} );
+
+		it.each( [
+			{ page: 'a public site', hidden: '0', args: {}, measuredAs: 'visitor' },
+			{ page: 'a private or coming soon site', hidden: '1', args: {}, measuredAs: 'administrator' },
+			{ page: 'wp-admin', hidden: '0', args: { path: '/wp-admin/' }, measuredAs: 'administrator' },
+			{
+				page: 'a page visitors are kept from',
+				hidden: '0',
+				args: { signedIn: true },
+				measuredAs: 'administrator',
+			},
+		] )( 'audits the speed of $page as its $measuredAs', async ( { hidden, args, measuredAs } ) => {
+			const { live, wpCli } = memoryLive();
+			wpCli.mockResolvedValue( { exitCode: 0, stdout: hidden, stderr: '' } );
+			vi.mocked( auditPerformance ).mockResolvedValue( { url: 'https://acme.test/' } as never );
+
+			const result = await getTool( 'need_for_speed', live ).rawHandler( {
+				nameOrPath: 'Acme Production',
+				...args,
+			} as never );
+
+			expect( vi.mocked( auditPerformance ).mock.lastCall?.[ 2 ]?.signIn ).toEqual(
+				measuredAs === 'administrator' ? expect.any( Function ) : undefined
+			);
+			expect( JSON.parse( getTextContent( result )! ) ).toMatchObject( { measuredAs } );
 		} );
 
 		it( 'signs its pages in with session cookies that WP-CLI makes', async () => {

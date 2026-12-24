@@ -78,6 +78,9 @@ export function useFakeServer( wp: string, profile = GATEWAY ): { dir: string } 
 			[ 'ssh', FAKE_SSH ],
 			[ 'wp', wp ],
 			[ 'php', FAKE_PHP ],
+			// Windows' own, for the tests that run as if on Windows.
+			[ 'whoami', `#!/bin/sh\necho '"pc\\deploy","S-1-5-21-1-2-3-1001"'\n` ],
+			[ 'icacls', '#!/bin/sh\nexit "${FAKE_ICACLS_EXIT:-0}"\n' ],
 			[ 'mysql', '#!/bin/sh\n' ],
 			[ 'mysqldump', '#!/bin/sh\n' ],
 		] ) {

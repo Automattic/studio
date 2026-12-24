@@ -12,23 +12,20 @@ import { z } from 'zod';
  * damage that must survive a crash (a half-written `pull-failed` site stays
  * broken until repaired), whereas an operation is transient and reclaimed as
  * soon as its owning process dies.
- *
- * `duplicate` is the one kind no CLI command writes — the desktop and the
- * local server each copy the directory themselves, and neither the CLI nor
- * the agent can trigger it. It's tracked client-side from the in-flight
- * mutation instead, which is sufficient precisely because the UI is the only
- * thing that can start one.
  */
-export const SITE_OPERATIONS = [
+const SITE_OPERATIONS = [
 	'start',
 	'stop',
 	'delete',
 	// `config set` restarts the server to apply a PHP/WordPress version or
 	// domain change, so it owns the site for the duration just like a start.
 	'settings',
+	// `site copy` holds the source site while it copies its files.
 	'duplicate',
 	'import',
 	'export',
+	// Restoring a checkpoint stops the site and rewrites its files and database.
+	'restore',
 ] as const;
 
 export type SiteOperationKind = ( typeof SITE_OPERATIONS )[ number ];
@@ -48,6 +45,9 @@ export const siteOperationSchema = z.object( {
 	bootTime: z.number().optional(),
 	// Present on starts that accept a stop while they are in flight.
 	cancelRequested: z.boolean().optional(),
+	// The operation stopped the site's server and starts it again when done, so the apps keep
+	// the site's preview open meanwhile.
+	restarting: z.boolean().optional(),
 } );
 
 export type SiteOperation = z.infer< typeof siteOperationSchema >;

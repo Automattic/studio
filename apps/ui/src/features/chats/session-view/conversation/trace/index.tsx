@@ -75,7 +75,6 @@ export const ToolUseRow = memo( function ToolUseRow( {
 
 	return (
 		<TraceCollapsible
-			className={ styles.tool }
 			data-trace-row
 			open={ hasExpandableDetails && expanded }
 			onOpenChange={ setToggledOpen }
@@ -110,10 +109,15 @@ export const ToolUseRow = memo( function ToolUseRow( {
 
 function isPersistentItem( item: TurnActivity[ 'items' ][ number ] ) {
 	return (
+		item.kind === 'user-text' ||
 		item.kind === 'agent-question-batch' ||
 		item.kind === 'chat-artifact' ||
 		item.kind === 'assistant-text'
 	);
+}
+
+export function hasStandaloneStatus( status: TurnActivity[ 'status' ] ) {
+	return status === 'running' || status === 'error';
 }
 
 const COUNT_THRESHOLD_SECONDS = 10;
@@ -134,29 +138,47 @@ export function formatElapsed( totalSeconds: number ) {
 	return sprintf( __( '%ds' ), seconds );
 }
 
+/** The status a chat shows before its first turn can start, such as while its preview site starts. */
+export function StartingActivity( { label }: { label: string } ) {
+	return (
+		<Trace className={ styles.activity } role="status">
+			<TraceLine className={ styles.activityHeading }>
+				<TraceTitle className="studio-shimmer">{ label }</TraceTitle>
+			</TraceLine>
+		</Trace>
+	);
+}
+
 export const TurnActivityLine = memo( function TurnActivityLine( {
 	activity: { startedAt, endedAt, status, items },
+	result,
 	waitingOnUser,
 	progressMessage,
 	renderItems,
+	lastMessageKey,
+	itemsClassName,
 	revealMessage,
 }: {
 	activity: TurnActivity;
+	result?: { label: string; details: ReactNode };
 	revealMessage?: { entryId: string; request: number };
 	waitingOnUser: boolean;
 	progressMessage: string | null;
+	lastMessageKey?: string;
+	itemsClassName?: string;
 	renderItems?: (
 		items: TurnActivity[ 'items' ],
+		lastMessageKey: string | undefined,
 		visibleItems: TurnActivity[ 'items' ]
 	) => ReactNode;
 } ) {
 	const running = status === 'running';
 	const waiting = running && waitingOnUser;
 	const hasProgress = running && Boolean( progressMessage?.trim() );
-	const hasContent = items.some( ( item ) => ! isPersistentItem( item ) );
 	const panelId = useId();
 	const sections: Array< { key: string; items: TurnActivity[ 'items' ]; persistent: boolean } > =
 		[];
+	if ( result ) sections.push( { key: 'result', items: [], persistent: false } );
 	for ( const item of items ) {
 		const previous = sections[ sections.length - 1 ];
 		const persistent = !! isPersistentItem( item );
@@ -170,6 +192,8 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 		.filter( ( section ) => ! section.persistent )
 		.map( ( section ) => `${ panelId }-${ section.key }` )
 		.join( ' ' );
+	const hasDetails = controls.length > 0;
+	const showHeading = hasDetails || hasStandaloneStatus( status );
 	const working = running && ! waiting;
 	const [ disclosure, setDisclosure ] = useState( { running, waiting, open: false } );
 	if ( disclosure.running !== running || disclosure.waiting !== waiting ) {
@@ -198,15 +222,9 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 			: Math.max( 0, Math.floor( ( end - startedAt ) / 1000 ) );
 	const duration = formatElapsed( seconds ?? 0 );
 	const showCount = seconds !== null && seconds >= COUNT_THRESHOLD_SECONDS;
-	const isQuickReply =
-		status === 'success' &&
-		seconds !== null &&
-		! showCount &&
-		! items.some( ( item ) => item.kind === 'tool-use' );
 	const expanded =
-		isQuickReply ||
-		( disclosure.running === running && disclosure.waiting === waiting ? disclosure.open : false );
-	const visibleItems = expanded ? items : items.filter( isPersistentItem );
+		disclosure.running === running && disclosure.waiting === waiting && disclosure.open;
+	const visibleItems = expanded || ! hasDetails ? items : items.filter( isPersistentItem );
 	const label = waiting
 		? showCount
 			? sprintf(
@@ -237,15 +255,27 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 				duration
 		  );
 	const heading = (
-		<TraceLine status={ status === 'error' ? 'error' : undefined }>
-			<TraceTitle className={ clsx( running && ! waitingOnUser && 'studio-shimmer' ) }>
-				{ working && hasProgress ? progressMessage : label }
+		<TraceLine
+			className={ styles.activityHeading }
+			status={ status === 'error' ? 'error' : undefined }
+		>
+			<TraceTitle
+				className={ clsx(
+					result && styles.resultLabel,
+					running && ! waitingOnUser && 'studio-shimmer'
+				) }
+			>
+				{ status === 'success' && result
+					? result.label
+					: working && hasProgress
+					? progressMessage
+					: label }
 			</TraceTitle>
 		</TraceLine>
 	);
 	return (
 		<Trace className={ styles.activity } data-turn-activity>
-			{ isQuickReply ? null : hasContent ? (
+			{ hasDetails ? (
 				<TraceTrigger
 					aria-expanded={ expanded }
 					aria-controls={ controls }
@@ -253,32 +283,35 @@ export const TurnActivityLine = memo( function TurnActivityLine( {
 				>
 					{ heading }
 				</TraceTrigger>
-			) : (
+			) : showHeading ? (
 				heading
-			) }
+			) : null }
 			{ sections.map( ( section, index ) => {
-				const first = isQuickReply && index === 0;
 				const item = section.items[ 0 ];
 				const previous = visibleItems[ visibleItems.indexOf( item ) - 1 ];
-				const content = renderItems?.( section.items, visibleItems );
+				const content = renderItems && (
+					<div className={ itemsClassName } data-persistent={ section.persistent || undefined }>
+						{ index === 0 && result?.details }
+						{ renderItems( section.items, lastMessageKey, visibleItems ) }
+					</div>
+				);
 				return section.persistent ? (
 					<div
 						key={ section.key }
 						className={ styles.activityContent }
-						data-first={ first || undefined }
-						data-joined-above={ canJoinBubbles( item, previous ) || undefined }
+						data-first={ ( ! showHeading && index === 0 ) || undefined }
+						data-joined-above={ canJoinBubbles( previous, item ) || undefined }
 					>
 						{ content }
 					</div>
 				) : (
 					<CollapsiblePanel
 						key={ section.key }
+						className={ styles.activityPanel }
 						open={ expanded }
 						id={ `${ panelId }-${ section.key }` }
 					>
-						<TraceDetails className={ styles.activityDetails } data-first={ first || undefined }>
-							{ content }
-						</TraceDetails>
+						<TraceDetails className={ styles.activityDetails }>{ content }</TraceDetails>
 					</CollapsiblePanel>
 				);
 			} ) }

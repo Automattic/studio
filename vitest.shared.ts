@@ -13,7 +13,7 @@ export default defineConfig( {
 			{
 				name: 'e2e',
 				description:
-					'Real end-to-end tests that spawn the built CLI and create real sites. Require `npm run cli:build` first; run in the slower (release/manual) suite, not per-PR.',
+					'Real end-to-end tests that spawn the built CLI and create real sites. Require `npm run cli:build` first; the CLI E2E Tests job runs them, not Unit Tests.',
 			},
 		],
 		environment: 'jsdom',

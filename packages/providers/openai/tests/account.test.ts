@@ -54,17 +54,41 @@ describe( 'openai account', () => {
 			resource: 'https://api.openai.com/v1',
 			code_challenge_method: 'S256',
 		} );
-		const again = await params( { clientId: 'oaiapp_1' } );
+		const again = await params( { clientId: 'oaiapp_1', redirectPath: '/auth/callback' } );
 		expect( again ).toMatchObject( { client_id: 'oaiapp_1' } );
 		expect( again ).not.toHaveProperty( 'agent_name_hint' );
 	} );
 
+	it( 'registers a new client when the saved one is bound to another callback path', async () => {
+		const start = ( remembered: Record< string, string > ) =>
+			openaiAccount.start!( 'chatgpt', {
+				redirectUri: 'http://127.0.0.1:5000/auth/callback',
+				hostId: 'host',
+				remembered,
+			} );
+		const saved: Record< string, string >[] = [
+			{ clientId: 'oaiapp_1' },
+			{ clientId: 'oaiapp_1', redirectPath: '/auth/callback/attempt-1' },
+		];
+		for ( const remembered of saved ) {
+			const { url, handoff } = await start( remembered );
+			expect( new URL( url ).searchParams.get( 'client_id' ) ).toBe( 'dynamic_agent_client' );
+			expect( handoff ).not.toHaveProperty( 'clientId' );
+		}
+	} );
+
 	it( 'exchanges the code for the client OpenAI registered, and needs plan sharing', async () => {
-		const input = { code: 'code', client_id: 'oaiapp_1', verifier: 'v', redirectUri: 'r' };
+		const input = {
+			code: 'code',
+			client_id: 'oaiapp_1',
+			verifier: 'v',
+			redirectUri: 'http://127.0.0.1:5000/auth/callback',
+		};
 		fetchMock.mockResolvedValueOnce( json( 200, tokens ) );
 
 		await expect( openaiAccount.connect( 'chatgpt', input ) ).resolves.toMatchObject( {
 			clientId: 'oaiapp_1',
+			redirectPath: '/auth/callback',
 			accessToken: 'access-2',
 			email: 'me@example.com',
 		} );
@@ -186,7 +210,7 @@ describe( 'openai account', () => {
 			expect( url ).toBe( 'https://api.openai.com/v1/images/generations' );
 			expect( init.headers.authorization ).toBe( `Bearer ${ apiKey.apiKey }` );
 			expect( JSON.parse( init.body ) ).toMatchObject( {
-				model: 'gpt-image-2',
+				model: 'gpt-image-2.6-flare',
 				size: '1024x1536',
 				output_format: 'webp',
 			} );

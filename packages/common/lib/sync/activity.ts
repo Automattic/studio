@@ -1,5 +1,20 @@
 import { z } from 'zod';
-import { PUSH_PHASES } from '@studio/common/types/sync';
+
+// Phases a push moves through: Studio builds the archive, or renders a static copy from the
+// running site, then the provider takes over (`PushStatus`).
+const PUSH_PHASES = [
+	'creatingBackup',
+	'startingSite',
+	'generatingStaticSite',
+	'stoppingSite',
+	'uploading',
+	'waitingForRemote',
+	'creatingRemoteBackup',
+	'applyingChanges',
+	'finishing',
+	'launching',
+] as const;
+export type PushPhase = ( typeof PUSH_PHASES )[ number ];
 
 const syncDirectionSchema = z.enum( [ 'push', 'pull', 'preview', 'import' ] );
 
@@ -13,7 +28,7 @@ const remoteSiteId = z.union( [ z.number(), z.string() ] ).optional();
  * What a sync is doing, as published by the CLI command running it. Every UI renders this, so a
  * sync looks the same whether a button, the agent or a terminal started it.
  */
-export const syncActivitySchema = z.discriminatedUnion( 'kind', [
+const syncActivitySchema = z.discriminatedUnion( 'kind', [
 	z.object( {
 		kind: z.literal( 'pending' ),
 		direction: syncDirectionSchema,
@@ -21,7 +36,8 @@ export const syncActivitySchema = z.discriminatedUnion( 'kind', [
 		progress: z.number().optional(),
 		// How far a push has got; gates cancelling it (`canCancelPush`).
 		phase: z.enum( PUSH_PHASES ).optional(),
-		// The CLI logger action behind a pull's message; gates cancelling it (`canCancelPull`).
+		// The CLI logger action behind a pull or preview message; gates cancelling it
+		// (`canCancelPull` / `canCancelPreview`).
 		action: z.string().optional(),
 		// The preview site a preview update is refreshing; absent while creating one.
 		hostname: z.string().optional(),
@@ -50,6 +66,8 @@ export const syncActivitySchema = z.discriminatedUnion( 'kind', [
 		message: z.string(),
 		// The pull reached the local site, and only restarting the site failed.
 		localChangesApplied: z.boolean().optional(),
+		// The pull stopped after it started writing to the local site.
+		localSiteIncomplete: z.boolean().optional(),
 	} ),
 ] );
 

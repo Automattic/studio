@@ -110,7 +110,6 @@ export async function getWapuuScore(): Promise< number | undefined > {
 	return ( await readDesktopState() ).wapuuScore;
 }
 
-// Agentic UI onboarding state (orientation guide seen-state, migration marker).
 export async function getOnboardingHints(): Promise< OnboardingHints > {
 	return readOnboardingHints();
 }
@@ -143,7 +142,12 @@ export async function startProviderConnect(
 	requested: string,
 	method: string
 ) {
-	return startConnect( getProviderServices( parseProviderId( requested ) ), method );
+	const provider = parseProviderId( requested );
+	return startConnect(
+		getProviderServices( provider ),
+		method,
+		provider === 'spacefast' ? 'wp-studio://auth/spacefast' : undefined
+	);
 }
 
 export async function cancelProviderConnect(

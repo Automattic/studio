@@ -1,3 +1,4 @@
+import { collectQuestionAnswers } from '@studio/agent/protocol/agent-events';
 import type { ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { fork, type ChildProcess } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -8,11 +9,11 @@ import { isDevRun } from '@studio/common/lib/dev-run';
 import { captureException } from '@studio/common/lib/error-reporting';
 import { updateSessionMetadata } from '@studio/common/lib/session-metadata';
 import { recordAgentRun, recordAgentSend, type AgentSurface } from '@studio/agent/node/agent-stats';
-import {
-	getCreatedSiteFromArtifact,
-	setAiSessionSitePlacement,
-	type AiSessionPlacementUpdatedEvent,
-} from '@studio/agent/node/sessions/placement';
+import type { AgentClient } from '@studio/providers';
+import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
+import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
+import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
+import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
 import type { ActiveAgentRun, AgentRunEvent } from '@studio/agent/protocol/agent-events';
 import type { StudioChatFileAttachment } from '@studio/agent/protocol/chat-files';
 import type {
@@ -25,8 +26,8 @@ import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visua
 /**
  * Runs the Studio Code agent as a CLI child process: forks the CLI
  * (`code sessions resume …`), relays the agent's JSON transport events, owns the
- * run lifecycle (ids, ordering, interrupt policy), records usage stats, persists
- * session placement, and reports errors to Sentry.
+ * run lifecycle (ids, ordering, interrupt policy), records usage stats, and
+ * reports errors to Sentry.
  *
  * Two things are injected via {@link AgentRunManagerConfig}: which CLI binary to
  * fork, and how run output reaches the UI ({@link emit}). `surface` tags
@@ -41,15 +42,16 @@ interface AgentRun {
 	interruptAttempts: number;
 	eventQueue: Promise< void >;
 	startedAt: number;
+	pendingSteers: Map< string, ( delivered?: boolean ) => void >;
+	steeringRequests: Map< string, Promise< boolean > >;
+	questionRequestId?: string;
+	pendingAnswers?: Record< string, string >;
 	pendingQuestions: NonNullable< ActiveAgentRun[ 'pendingQuestions' ] >;
 }
 
-// Everything a run produces for the UI. The host maps each kind to its transport
-// (desktop → the `ai-agent-event` / `ai-session-placement-updated` IPC channels;
-// server → the SSE `agent` / `placement` channels).
-export type RunManagerOutput =
-	| { kind: 'agent'; runId: string; event: AgentRunEvent }
-	| { kind: 'placement'; runId: string; event: AiSessionPlacementUpdatedEvent };
+// Everything a run produces for the UI. The host maps it to its transport
+// (desktop → the `ai-agent-event` IPC channel; server → the SSE `agent` channel).
+type RunManagerOutput = { kind: 'agent'; runId: string; event: AgentRunEvent };
 
 export interface AgentRunManagerConfig {
 	// Absolute path to the CLI entry to fork (e.g. `.../cli/main.mjs`).
@@ -61,12 +63,14 @@ export interface AgentRunManagerConfig {
 	emit: ( output: RunManagerOutput ) => void;
 	// Telemetry surface, so desktop and `studio ui` stats stay distinct.
 	surface: AgentSurface;
+	// Where the user talks to the agent from, which the forked CLI tells the agent (`--client`).
+	client: AgentClient;
 	// `STUDIO_TRACKS_ORIGIN` for the forked CLI, which emits the chat events; without it they fall
 	// back to `channel: studio-cli`. Called per fork, as the renderer can change. Unset by `studio ui`.
 	getTracksOrigin?: () => string;
 }
 
-export interface StartAgentRunOptions {
+interface StartAgentRunOptions {
 	reply?: ReplyReference;
 	turnId?: string;
 	sessionId: string;
@@ -80,8 +84,17 @@ export interface StartAgentRunOptions {
 export interface AgentRunManager {
 	startAgentRun( options: StartAgentRunOptions ): { runId: string };
 	listActiveAgentRuns(): ActiveAgentRun[];
+	steerAgentRun(
+		runId: string,
+		id: string,
+		payload: StudioAiSessionInputPayload
+	): Promise< boolean >;
 	interruptAgentRun( runId: string ): void;
-	answerAgentRun( runId: string, answers: Record< string, string > ): void;
+	answerAgentRun(
+		runId: string,
+		answers: Record< string, string >,
+		questionRequestId?: string
+	): void;
 }
 
 const INTERRUPT_FORCE_KILL_TIMEOUT_MS = 2000;
@@ -104,7 +117,7 @@ function writeInputPayloadFile( payload: StudioAiSessionInputPayload ): {
 }
 
 export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRunManager {
-	const { cliBinary, nodeBinary, surface, getTracksOrigin } = config;
+	const { cliBinary, nodeBinary, surface, client, getTracksOrigin } = config;
 
 	// Two subprocesses resuming the same session id would race on the JSONL
 	// recorder, so we reject the second one here.
@@ -119,36 +132,15 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		} );
 	}
 
-	// When the agent reports it created a site, bind the session to it and tell
-	// the UI. Persisted to the config file.
-	async function applyPlacementFromEvent( run: AgentRun, event: JsonEvent ): Promise< void > {
-		if ( event.type !== 'chat.artifact' ) {
-			return;
+	function sendQueuedJsonEvent( run: AgentRun, event: JsonEvent ): void {
+		if ( event.type === 'steer.result' ) {
+			run.pendingSteers.get( event.id )?.( event.delivered );
+			run.pendingSteers.delete( event.id );
 		}
-		const createdSite = getCreatedSiteFromArtifact( event.artifact );
-		if ( ! createdSite ) {
-			return;
-		}
-		const placement = await setAiSessionSitePlacement( run.sessionId, createdSite );
-		config.emit( {
-			kind: 'placement',
-			runId: run.runId,
-			event: { sessionId: run.sessionId, placement },
-		} );
-	}
-
-	async function sendQueuedJsonEvent( run: AgentRun, event: JsonEvent ): Promise< void > {
-		try {
-			await applyPlacementFromEvent( run, event );
-		} catch ( error ) {
-			sendEvent( run, {
-				type: 'error',
-				timestamp: nowIso(),
-				message: error instanceof Error ? error.message : 'Failed to update session placement',
-			} );
-		}
-		if ( event.type === 'question.asked' ) {
+		if ( event.type === 'question.asked' && ! event.endsTurn ) {
+			run.questionRequestId = crypto.randomUUID();
 			run.pendingQuestions.push( ...event.questions );
+			event = { ...event, questionRequestId: run.questionRequestId };
 		}
 		sendEvent( run, event );
 	}
@@ -205,7 +197,7 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		} else {
 			args.push( prompt );
 		}
-		args.push( '--json', '--avoid-telemetry' );
+		args.push( '--json', '--avoid-telemetry', `--client=${ client.name }` );
 		if ( displayMessage && ! inputPayload ) {
 			args.push( '--display-message', displayMessage );
 		}
@@ -236,6 +228,8 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			eventQueue: Promise.resolve(),
 			startedAt,
 			pendingQuestions: [],
+			pendingSteers: new Map(),
+			steeringRequests: new Map(),
 		};
 
 		runsBySessionId.set( sessionId, run );
@@ -256,7 +250,11 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			}
 		} );
 
+		let cleaned = false;
 		const cleanup = ( code: number | null ) => {
+			if ( cleaned ) return;
+			cleaned = true;
+
 			runsBySessionId.delete( sessionId );
 			runsById.delete( runId );
 
@@ -271,6 +269,9 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			}
 
 			void run.eventQueue.finally( async () => {
+				// A child can exit after saving an input but before acknowledging it.
+				for ( const settle of run.pendingSteers.values() ) settle();
+				run.pendingSteers.clear();
 				// Opening the chat in any Studio app clears it. Written before
 				// `run.exited` so the refetch that event triggers sees it.
 				if ( ! run.interrupted ) {
@@ -298,6 +299,7 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		} );
 
 		child.on( 'exit', cleanup );
+		child.on( 'close', cleanup );
 
 		return { runId };
 	}
@@ -309,6 +311,8 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 			startedAt: run.startedAt,
 			phase: run.interrupted ? 'interrupting' : 'running',
 			pendingQuestions: run.pendingQuestions,
+			pendingAnswers: run.pendingAnswers,
+			questionRequestId: run.questionRequestId,
 		} ) );
 	}
 
@@ -319,9 +323,6 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		}
 		run.interrupted = true;
 		run.interruptAttempts += 1;
-		if ( runsBySessionId.get( run.sessionId ) === run ) {
-			runsBySessionId.delete( run.sessionId );
-		}
 
 		// Second click escalates: the graceful path is in flight but evidently
 		// not landing fast enough, so skip the grace period.
@@ -349,14 +350,73 @@ export function createAgentRunManager( config: AgentRunManagerConfig ): AgentRun
 		run.child.kill( 'SIGKILL' );
 	}
 
-	function answerAgentRun( runId: string, answers: Record< string, string > ): void {
+	function answerAgentRun(
+		runId: string,
+		answers: Record< string, string >,
+		questionRequestId?: string
+	): void {
 		const run = runsById.get( runId );
-		if ( ! run || ! run.child.connected ) {
-			return;
+		// Older clients send only the run ID. A scoped answer never applies to a later request.
+		if (
+			! run ||
+			! run.child.connected ||
+			run.interrupted ||
+			! run.pendingQuestions.length ||
+			( questionRequestId !== undefined && questionRequestId !== run.questionRequestId )
+		) {
+			throw new Error( 'This question is no longer pending.' );
 		}
-		run.child.send( { type: 'answer', answers } );
+		const complete = collectQuestionAnswers( run, answers );
+		if ( ! complete ) return;
+		run.child.send( { type: 'answer', answers: complete } );
+		run.pendingAnswers = undefined;
 		run.pendingQuestions = [];
+		run.questionRequestId = undefined;
 	}
 
-	return { startAgentRun, listActiveAgentRuns, interruptAgentRun, answerAgentRun };
+	function steerAgentRun(
+		runId: string,
+		id: string,
+		payload: StudioAiSessionInputPayload
+	): Promise< boolean > {
+		if ( typeof id !== 'string' || ! id || typeof payload?.prompt !== 'string' ) {
+			return Promise.reject( new Error( 'A message and input ID are required.' ) );
+		}
+		const run = runsById.get( runId );
+		if ( ! run || run.interrupted || ! run.child.connected ) return Promise.resolve( false );
+		const existing = run.steeringRequests.get( id );
+		if ( existing ) return existing;
+		const images = validateStudioChatImages( payload.images );
+		const input: StudioAiSessionInputPayload = {
+			prompt: payload.prompt,
+			displayMessage: payload.displayMessage,
+			images,
+			files: validateStudioChatFiles( payload.files ),
+			reply: validateReplyReference( payload.reply ),
+			visualAnnotations: validateStudioVisualAnnotations( payload.visualAnnotations, images ),
+		};
+		const request = new Promise< boolean >( ( resolve, reject ) => {
+			run.pendingSteers.set( id, ( delivered ) => {
+				if ( delivered === undefined )
+					reject( new Error( 'Steering delivery could not be confirmed.' ) );
+				else resolve( delivered );
+			} );
+			run.child.send( { type: 'steer', id, payload: input }, ( error ) => {
+				if ( error ) {
+					run.pendingSteers.delete( id );
+					reject( error );
+				}
+			} );
+		} );
+		run.steeringRequests.set( id, request );
+		void request.then(
+			( delivered ) => {
+				if ( ! delivered && run.steeringRequests.get( id ) === request )
+					run.steeringRequests.delete( id );
+			},
+			() => {}
+		);
+		return request;
+	}
+	return { steerAgentRun, startAgentRun, listActiveAgentRuns, interruptAgentRun, answerAgentRun };
 }

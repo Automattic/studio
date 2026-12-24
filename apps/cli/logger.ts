@@ -1,7 +1,9 @@
 import 'cli/lib/picospinner-stderr-patch';
-import { isNetworkError } from '@studio/common/lib/network-utils';
 import { Spinner } from 'picospinner';
 import { reportCommandFailure } from 'cli/lib/error-reporting';
+import { LoggerError } from 'cli/lib/logger-error';
+
+export { LoggerError };
 
 const isIpcMode = Boolean( process.send );
 
@@ -13,43 +15,6 @@ export type ProgressCallback = ( message: string, update?: boolean ) => void;
 
 function canSend(): boolean {
 	return isIpcMode && !! process.send && process.connected;
-}
-
-export class LoggerError extends Error {
-	previousError?: Error;
-	// Machine-readable failure code for analytics classification (see `classifyImportFailure` /
-	// `classifyExportFailure`). The message is `__()`-translated display text and unsafe to match on.
-	readonly code?: string;
-	private errorMessage: string;
-
-	constructor( message: string, previousError?: unknown, code?: string ) {
-		super();
-		this.name = 'LoggerError';
-		this.errorMessage = message;
-		this.code = code;
-
-		if ( previousError instanceof Error ) {
-			this.previousError = previousError;
-		}
-	}
-
-	// Sentry reports the cause's stack along with this error's.
-	get cause(): Error | undefined {
-		return this.previousError;
-	}
-
-	// Being offline or closing a prompt isn't a bug, so neither the CLI nor its host reports it.
-	get expected(): boolean {
-		return isNetworkError( this.previousError ) || this.previousError?.name === 'ExitPromptError';
-	}
-
-	get message(): string {
-		if ( this.previousError ) {
-			return `${ this.errorMessage }: ${ this.previousError.message }`;
-		}
-
-		return this.errorMessage;
-	}
 }
 
 export class Logger< T extends string > {
@@ -141,7 +106,7 @@ export class Logger< T extends string > {
 			process.exitCode = 1;
 			// Without a cause, the failure is one the command expects, like a missing site.
 			if ( error.previousError ) {
-				reportCommandFailure( error );
+				void reportCommandFailure( error );
 			}
 		}
 

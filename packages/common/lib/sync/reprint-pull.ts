@@ -1,12 +1,12 @@
 import { parseRemoteSite } from '@studio/providers';
+import { isExperimentalFeatureEnabled } from '@studio/common/lib/experimental-features';
 
 /**
- * Whether `studio pull` uses Reprint instead of a Jetpack Backup. Reprint is opt-in while it is
- * trialled: set `STUDIO_ENABLE_PULL_REPRINT` in the environment of the CLI or of the Studio app,
- * whose CLI processes inherit it.
+ * Whether `studio pull` uses Reprint instead of a Jetpack Backup. An experimental feature
+ * (`experimental-features-list.ts`) while known issues are fixed.
  */
 export function isReprintPullEnabled(): boolean {
-	return Boolean( process.env.STUDIO_ENABLE_PULL_REPRINT );
+	return isExperimentalFeatureEnabled( 'reprintPull' );
 }
 
 // Whether pulling `remoteSite`, as `--remote-site` names it, uses Reprint: only WordPress.com sites do.

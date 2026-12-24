@@ -18,7 +18,6 @@ export const serverConfigSchema = z.object( {
 	siteLanguage: z.string().optional(),
 	isWpAutoUpdating: z.boolean().optional(),
 	fileAccess: siteFileAccessSchema.optional(),
-	databaseEngine: z.literal( 'mysql' ).optional(),
 	enableXdebug: z.boolean().optional(),
 	phpWorkers: z.number().int().positive().optional(),
 	enableDebugLog: z.boolean().optional(),
@@ -115,6 +114,10 @@ const childMessageServerProcessStarted = z.object( {
 	} ),
 } );
 
+const childMessageServerProcessStopped = childMessageServerProcessStarted.extend( {
+	topic: z.literal( 'server-process-stopped' ),
+} );
+
 const childMessageResult = z.object( {
 	originalMessageId: z.string(),
 	topic: z.literal( 'result' ),
@@ -177,6 +180,7 @@ const childMessageRaw = z.discriminatedUnion( 'topic', [
 	childMessageActivity,
 	childMessageStartPhase,
 	childMessageServerProcessStarted,
+	childMessageServerProcessStopped,
 	childMessageResult,
 	childMessageError,
 	childMessageConsole,

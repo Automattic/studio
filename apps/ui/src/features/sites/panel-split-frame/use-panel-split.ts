@@ -2,7 +2,9 @@ import { usePointerDrag } from '@studio/ds/hooks';
 import { isRTL } from '@wordpress/i18n';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+	CHAT_WIDTH_RESET_EVENT,
 	getInitialPanelContentWidth,
+	getPanelCollapseProgress,
 	getPanelSplitLayout,
 	PANEL_WIDTHS_RESET_EVENT,
 	PANEL_CONTENT_WIDTH_STORAGE_KEY,
@@ -34,6 +36,8 @@ interface UsePanelSplitResult {
 	// The value for the --panel-frame-content-width CSS var: the clamped px
 	// width once measured, or the default content width before that.
 	contentWidthVar: string;
+	chatCollapse: number;
+	panelCollapse: number;
 	isResizing: boolean;
 	handleProps: PanelSplitHandleProps;
 }
@@ -87,6 +91,12 @@ export function usePanelSplit( {
 		},
 		[ setPreferred ]
 	);
+
+	useEffect( () => {
+		const reset = () => persistContentWidth( PANEL_CONTENT_DEFAULT_WIDTH );
+		window.addEventListener( CHAT_WIDTH_RESET_EVENT, reset );
+		return () => window.removeEventListener( CHAT_WIDTH_RESET_EVENT, reset );
+	}, [ persistContentWidth ] );
 
 	const ensurePreferred = useCallback( () => {
 		if ( preferredRef.current === null ) {
@@ -148,14 +158,10 @@ export function usePanelSplit( {
 			return getPanelSplitLayout( container, ensurePreferred() ).contentWidth;
 		},
 		onMove: ( start, deltaX ) => {
-			const container = Math.round(
-				rootRef.current?.getBoundingClientRect().width ?? containerWidth ?? 0
-			);
 			// The content column is anchored to the inline-start edge, so in RTL a
 			// rightward drag shrinks it instead of growing it.
 			const next = start + ( isRTL() ? -deltaX : deltaX );
-			const layout = getPanelSplitLayout( container, next );
-			setPreferred( layout.contentWidth );
+			setPreferred( next );
 			return next;
 		},
 		onCommit: ( latest ) => {
@@ -232,11 +238,21 @@ export function usePanelSplit( {
 
 	const contentWidthVar =
 		layout === null ? `${ PANEL_CONTENT_DEFAULT_WIDTH }px` : `${ layout.contentWidth }px`;
+	const dragging =
+		isDragging && layout && containerWidth !== null && preferredContentWidth !== null;
 
 	return {
 		rootRef,
 		containerWidth,
 		contentWidthVar,
+		chatCollapse:
+			dragging && onChatClose
+				? getPanelCollapseProgress( preferredContentWidth, containerWidth - layout.panelMaxWidth )
+				: 0,
+		panelCollapse:
+			dragging && onPanelClose
+				? getPanelCollapseProgress( containerWidth - preferredContentWidth, layout.panelMinWidth )
+				: 0,
 		isResizing: isDragging,
 		handleProps: {
 			minWidth: layout?.panelMinWidth ?? PANEL_MIN_WIDTH,

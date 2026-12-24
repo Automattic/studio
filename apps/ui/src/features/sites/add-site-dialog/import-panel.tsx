@@ -2,6 +2,7 @@ import { getSuggestedSiteNameFromBackupFilename } from '@studio/common/lib/backu
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useExistingCustomDomains } from '@/data/queries/use-create-site-helpers';
 import { useImportSite } from '@/data/queries/use-import-site';
@@ -50,6 +51,7 @@ function createFailure(
 export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) {
 	const connector = useConnector();
 	const {
+		isDialogOpen,
 		setProgress,
 		followSite,
 		placeNewSite,
@@ -66,7 +68,11 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 	const importSite = useImportSite();
 	const deleteSite = useDeleteSite();
 
-	const [ submitError, setSubmitError ] = useState< CreateSiteFormError | null >( null );
+	const [ submitError, setVisibleError ] = useState< CreateSiteFormError | null >( null );
+	const setSubmitError = ( error: CreateSiteFormError | null ) => {
+		if ( isDialogOpen() ) setVisibleError( error );
+		else if ( error ) toast.error( error.title, { description: error.message } );
+	};
 	const [ isWorking, setIsWorking ] = useState( false );
 	const isWorkingRef = useRef( false );
 	const prompt = useSetupPrompt( { busy: isWorking } );
@@ -121,7 +127,7 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 				suppressTracksEvent: true,
 			} );
 			importCompleted = true;
-			await prompt.finish( site.id );
+			await prompt.finish( site );
 		} catch ( error ) {
 			const failureDetails =
 				getErrorMessage( error ) ?? __( 'Failed to import site. Please try again.' );
@@ -174,14 +180,9 @@ export function ImportPanel( { backup: selectedFile }: { backup: SiteBackup } ) 
 				onSubmit={ handleSubmit }
 				isSubmitting={ isWorking }
 				submitError={ submitError ?? undefined }
+				isPreparingSubmit={ prompt.isAttachingFile }
+				hasPreparationError={ prompt.hasAttachmentError }
 				isSubmitDisabled={ ! isBlueprintValid }
-				folderDescription={
-					selectedFile.name.toLowerCase().endsWith( '.xml' )
-						? __(
-								'WordPress Studio will create a site in an empty folder and import this WordPress export.'
-						  )
-						: __( 'WordPress Studio will restore this backup into an empty folder.' )
-				}
 				requiresEmptyPath
 				draft={ restoredDraft }
 				onDraftChange={ setSetupDraft }

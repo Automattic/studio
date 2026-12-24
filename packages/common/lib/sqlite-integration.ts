@@ -1,10 +1,13 @@
 import fs from 'fs';
 import path from 'path';
+import semver from 'semver';
 
 // Identifies a db.php that Studio generated from db.copy (see the auto-generated
 // header in that template). Stock drop-ins are refreshed on every run; custom,
 // SQLite-compatible drop-ins are preserved.
 const STOCK_DB_DROPIN_MARKER = 'This file is auto-generated and copied from the sqlite plugin.';
+// Every SQLite-compatible drop-in defines it.
+const SQLITE_DROPIN_CONSTANT = 'SQLITE_DB_DROPIN_VERSION';
 
 // Since sqlite-database-integration 3.1, a database path that isn't configured
 // moves wp-content/database/.ht.sqlite into a randomized directory on first load.
@@ -14,6 +17,59 @@ const DB_PATH_DEFINITION = `if ( ! defined( 'DB_PATH' ) && ! defined( 'FQDB' ) &
 	define( 'DB_PATH', __DIR__ . '/database/.ht.sqlite' );
 }
 `;
+
+// The driver keeps a failed connection to itself, and WordPress then stops later on an
+// unrelated "Cannot escape data without an active database connection".
+const DB_CONNECTION_CHECK = `
+if ( isset( $GLOBALS['wpdb'] ) && ! $GLOBALS['wpdb']->dbh && $GLOBALS['wpdb']->last_error ) {
+	// The driver formats the error as HTML and ends it with a backtrace.
+	$sqlite_connection_error = html_entity_decode( strip_tags( $GLOBALS['wpdb']->last_error ) );
+	$sqlite_connection_error = explode( 'Backtrace:', $sqlite_connection_error )[0];
+	$sqlite_connection_error = 'SQLite database connection failed: ' . trim( preg_replace( '/[\\s\\x{00A0}]+/u', ' ', $sqlite_connection_error ) );
+	if ( defined( 'WP_CLI' ) && WP_CLI ) {
+		WP_CLI::error( $sqlite_connection_error );
+	}
+	error_log( $sqlite_connection_error );
+	wp_die( htmlspecialchars( $sqlite_connection_error, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ), 'SQLite database error', array( 'response' => 503 ) );
+}
+`;
+
+export const SQLITE_PLUGIN_DIRNAME = 'sqlite-database-integration';
+
+function hasSqliteDropin( wpContentPath: string ): boolean {
+	let content: string;
+	try {
+		content = fs.readFileSync( path.join( wpContentPath, 'db.php' ), 'utf8' );
+	} catch {
+		return false;
+	}
+	return content.includes( STOCK_DB_DROPIN_MARKER ) || content.includes( SQLITE_DROPIN_CONSTANT );
+}
+
+/**
+ * Whether Studio should (re)install the SQLite integration for this site.
+ *
+ * A user can run Studio against their own database server (e.g. MySQL) by removing
+ * the SQLite drop-in, database, and mu-plugin, then pointing wp-config.php at it
+ * (https://wordpress.studio/docs/frequently-asked-questions/#how-can-i-use-wordpress-studio-with-the-mysql-server-of-my-choice).
+ * We must not reinstall SQLite over that. But a SQLite site whose db.php drop-in went
+ * missing still has its database/mu-plugin, and needs the drop-in restored.
+ *
+ * So: set up SQLite for a fresh site (no wp-config.php), or whenever any SQLite artifact
+ * is still present; skip only when wp-config.php exists and every SQLite artifact is gone.
+ * Another plugin's db.php, such as Query Monitor's, isn't one.
+ */
+export function needsSqliteSetup(
+	sitePath: string,
+	wpContentPath: string = path.join( sitePath, 'wp-content' )
+): boolean {
+	return (
+		! fs.existsSync( path.join( sitePath, 'wp-config.php' ) ) ||
+		fs.existsSync( path.join( wpContentPath, 'database', '.ht.sqlite' ) ) ||
+		fs.existsSync( path.join( wpContentPath, 'mu-plugins', SQLITE_PLUGIN_DIRNAME ) ) ||
+		hasSqliteDropin( wpContentPath )
+	);
+}
 
 export abstract class SqliteIntegrationProvider {
 	abstract getSqliteDirname(): string;
@@ -25,28 +81,17 @@ export abstract class SqliteIntegrationProvider {
 		return fs.existsSync( sqliteSourcePath ) && fs.existsSync( dbCopyPath );
 	}
 
-	/**
-	 * Whether Studio should (re)install the SQLite integration for this site.
-	 *
-	 * A user can run Studio against their own database server (e.g. MySQL) by removing
-	 * the SQLite drop-in, database, and mu-plugin, then pointing wp-config.php at it
-	 * (https://wordpress.studio/docs/frequently-asked-questions/#how-can-i-use-wordpress-studio-with-the-mysql-server-of-my-choice).
-	 * We must not reinstall SQLite over that. But a SQLite site whose db.php drop-in went
-	 * missing still has its database/mu-plugin, and needs the drop-in restored.
-	 *
-	 * So: set up SQLite for a fresh site (no wp-config.php), or whenever any SQLite artifact
-	 * is still present; skip only when wp-config.php exists and every SQLite artifact is gone.
-	 */
-	needsSqliteSetup( sitePath: string ): boolean {
+	/** Keeps a MySQL site on MySQL after a backup of a SQLite site brought these files to it. */
+	async removeSqliteIntegration( sitePath: string ): Promise< void > {
 		const wpContentPath = path.join( sitePath, 'wp-content' );
-		if ( ! fs.existsSync( path.join( sitePath, 'wp-config.php' ) ) ) {
-			return true;
+		if ( hasSqliteDropin( wpContentPath ) ) {
+			await fs.promises.rm( path.join( wpContentPath, 'db.php' ) );
 		}
-		return (
-			fs.existsSync( path.join( wpContentPath, 'db.php' ) ) ||
-			fs.existsSync( path.join( wpContentPath, 'database', '.ht.sqlite' ) ) ||
-			fs.existsSync( path.join( wpContentPath, 'mu-plugins', this.getSqliteDirname() ) )
-		);
+		await fs.promises.rm( path.join( wpContentPath, 'mu-plugins', this.getSqliteDirname() ), {
+			recursive: true,
+			force: true,
+		} );
+		await fs.promises.rm( path.join( wpContentPath, 'database', '.ht.sqlite' ), { force: true } );
 	}
 
 	/**
@@ -75,7 +120,7 @@ export abstract class SqliteIntegrationProvider {
 		if ( content.includes( STOCK_DB_DROPIN_MARKER ) ) {
 			return true;
 		}
-		return ! content.includes( 'SQLITE_DB_DROPIN_VERSION' );
+		return ! content.includes( SQLITE_DROPIN_CONSTANT );
 	}
 
 	async getSqliteVersionFromInstallation( sqliteMuPluginPath: string ): Promise< string > {
@@ -100,12 +145,21 @@ export abstract class SqliteIntegrationProvider {
 		const databasePath = path.join( wpContentPath, 'database' );
 		const sqliteSourcePath = this.getSqlitePluginSourcePath();
 		const sqliteDirname = this.getSqliteDirname();
+		const sqliteDestPath = path.join( wpContentPath, 'mu-plugins', sqliteDirname );
+
+		// Never put an older driver back over a database a newer Studio may have migrated: keep the
+		// site's copy, and write the drop-in from it.
+		const installedVersion = await this.getPluginVersion( sqliteDestPath );
+		const bundledVersion = await this.getPluginVersion( sqliteSourcePath );
+		const keepInstalled =
+			!! installedVersion && !! bundledVersion && semver.gt( installedVersion, bundledVersion );
+		const dropinSourcePath = keepInstalled ? sqliteDestPath : sqliteSourcePath;
 
 		await fs.promises.mkdir( databasePath, { recursive: true } );
 
 		if ( await this.shouldReplaceDbDropin( sitePath ) ) {
 			const dbCopyContent = await fs.promises.readFile(
-				path.join( sqliteSourcePath, 'db.copy' ),
+				path.join( dropinSourcePath, 'db.copy' ),
 				'utf8'
 			);
 			const updatedContent = dbCopyContent
@@ -113,23 +167,32 @@ export abstract class SqliteIntegrationProvider {
 					"'{SQLITE_IMPLEMENTATION_FOLDER_PATH}'",
 					`realpath( __DIR__ . '/mu-plugins/${ sqliteDirname }' )`
 				)
-				.replace( /^<\?php\s*\n/, ( openingTag ) => `${ openingTag }${ DB_PATH_DEFINITION }` );
+				.replace( /^<\?php\s*\n/, ( openingTag ) => `${ openingTag }${ DB_PATH_DEFINITION }` )
+				.concat( DB_CONNECTION_CHECK );
 			await fs.promises.writeFile( path.join( wpContentPath, 'db.php' ), updatedContent );
 			// `wp sqlite import` and `export` run before db.php and would follow this file instead
 			// of the pin. Playground exports include it.
 			await fs.promises.rm( path.join( databasePath, 'db-path.php' ), { force: true } );
 		}
 
-		const sqliteDestPath = path.join( wpContentPath, 'mu-plugins', sqliteDirname );
-		await fs.promises.rm( sqliteDestPath, { recursive: true, force: true } );
-		await fs.promises.cp( sqliteSourcePath, sqliteDestPath, {
-			recursive: true,
-			verbatimSymlinks: true,
+		if ( ! keepInstalled ) {
+			await fs.promises.rm( sqliteDestPath, { recursive: true, force: true } );
+			await fs.promises.cp( sqliteSourcePath, sqliteDestPath, {
+				recursive: true,
+				verbatimSymlinks: true,
+			} );
+		}
+	}
+
+	// Plugin headers aren't always full semver (e.g. "3.2").
+	private async getPluginVersion( pluginPath: string ): Promise< semver.SemVer | null > {
+		return semver.coerce( await this.getSqliteVersionFromInstallation( pluginPath ), {
+			includePrerelease: true,
 		} );
 	}
 
 	async keepSqliteIntegrationUpdated( sitePath: string ): Promise< void > {
-		if ( await this.needsSqliteSetup( sitePath ) ) {
+		if ( await needsSqliteSetup( sitePath ) ) {
 			await this.installSqliteIntegration( sitePath );
 		}
 	}

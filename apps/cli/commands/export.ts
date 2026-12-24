@@ -1,9 +1,7 @@
 import path from 'path';
 import { DEFAULT_PHP_VERSION } from '@studio/common/constants';
-import { createDeployIgnoreFilter } from '@studio/common/lib/deploy-ignore';
 import { ExportEvents, ExportIpcEvent } from '@studio/common/lib/import-export-events';
 import { getSiteTracksProps } from '@studio/common/lib/site-tracks';
-import { SYNC_IGNORE_DEFAULTS } from '@studio/common/lib/sync/constants';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
@@ -12,12 +10,16 @@ import { ImportExportEventEmitter } from 'cli/lib/import-export/events';
 import { getExporter } from 'cli/lib/import-export/export/export-manager';
 import { ExportOptions } from 'cli/lib/import-export/export/types';
 import { withSiteOperation } from 'cli/lib/site-operations';
+import { assertRunsOnSqlite } from 'cli/lib/mysql';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { exportBlueprint } from 'cli/lib/blueprint-export';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { classifyExportFailure } from 'cli/lib/utils';
 import { Logger, LoggerError } from 'cli/logger';
 import type { builder } from 'cli/commands/export.command';
 import type { CommandArgs } from 'cli/types';
+
+type ExportMode = 'full' | 'content' | 'db' | 'blueprint';
 
 const defaultLogger = new Logger< LoggerAction >();
 
@@ -50,12 +52,6 @@ function handleExportIpc( emitter: ImportExportEventEmitter ) {
 	} );
 	emitter.on( ExportEvents.BACKUP_CREATE_COMPLETE, () => {
 		sendIpcEvent( [ ExportEvents.BACKUP_CREATE_COMPLETE, undefined ] );
-	} );
-	emitter.on( ExportEvents.CONFIG_EXPORT_START, () => {
-		sendIpcEvent( [ ExportEvents.CONFIG_EXPORT_START, undefined ] );
-	} );
-	emitter.on( ExportEvents.CONFIG_EXPORT_COMPLETE, () => {
-		sendIpcEvent( [ ExportEvents.CONFIG_EXPORT_COMPLETE, undefined ] );
 	} );
 	emitter.on( ExportEvents.EXPORT_COMPLETE, () => {
 		sendIpcEvent( [ ExportEvents.EXPORT_COMPLETE, undefined ] );
@@ -107,14 +103,6 @@ export function handleExportEvents(
 		logger.reportSuccess( __( 'Backup file created' ) );
 	} );
 
-	emitter.on( ExportEvents.CONFIG_EXPORT_START, () => {
-		logger.reportStart( LoggerAction.EXPORT_CONFIG, __( 'Exporting configuration…' ) );
-	} );
-
-	emitter.on( ExportEvents.CONFIG_EXPORT_COMPLETE, () => {
-		logger.reportSuccess( __( 'Configuration exported' ) );
-	} );
-
 	emitter.on( ExportEvents.EXPORT_COMPLETE, () => {
 		logger.reportSuccess( __( 'Site exported successfully' ) );
 	} );
@@ -126,35 +114,18 @@ export function handleExportEvents(
 export async function runCommand(
 	siteFolder: string,
 	exportPath: string,
-	mode: 'full' | 'content' | 'db' = 'full',
-	splitDbDumpByTable = false,
-	includeOnlyPaths?: string[],
-	applyDeployIgnore = false,
-	suppressTracksEvent = false,
+	mode: ExportMode = 'full',
 	logger: Logger< LoggerAction > = defaultLogger
 ): Promise< void > {
 	return withSiteOperation( siteFolder, 'export', () =>
-		exportSite(
-			siteFolder,
-			exportPath,
-			mode,
-			splitDbDumpByTable,
-			includeOnlyPaths,
-			applyDeployIgnore,
-			suppressTracksEvent,
-			logger
-		)
+		exportSite( siteFolder, exportPath, mode, logger )
 	);
 }
 
 async function exportSite(
 	siteFolder: string,
 	exportPath: string,
-	mode: 'full' | 'content' | 'db',
-	splitDbDumpByTable: boolean,
-	includeOnlyPaths: string[] | undefined,
-	applyDeployIgnore: boolean,
-	suppressTracksEvent: boolean,
+	mode: ExportMode,
 	logger: Logger< LoggerAction >
 ): Promise< void > {
 	const startedAt = Date.now();
@@ -174,61 +145,56 @@ async function exportSite(
 		await keepSqliteIntegrationUpdated( siteFolder );
 		logger.reportSuccess( __( 'SQLite integration configured as needed' ) );
 
-		const includes: ExportOptions[ 'includes' ] = { database: true, wpContent: true };
-
-		if ( mode === 'db' ) {
-			includes.wpContent = false;
-		} else if ( mode === 'content' ) {
-			includes.database = false;
-		}
-
-		const ignoreFilter = applyDeployIgnore
-			? await createDeployIgnoreFilter( site.path, SYNC_IGNORE_DEFAULTS )
-			: undefined;
-
-		const exporter = await getExporter( {
-			site,
-			backupFile: exportPath,
-			phpVersion: DEFAULT_PHP_VERSION,
-			includes,
-			splitDatabaseDumpByTable: splitDbDumpByTable,
-			specificSelectionPaths: includeOnlyPaths,
-			ignoreFilter,
-		} );
-
-		if ( ! exporter ) {
-			throw new LoggerError(
-				__( 'No suitable exporter found for the provided backup file' ),
-				undefined,
-				'no_exporter_found'
-			);
-		}
-
-		if ( process.send ) {
-			handleExportIpc( exporter );
+		if ( mode === 'blueprint' ) {
+			assertRunsOnSqlite( site, __( 'Blueprint exports aren’t supported for MySQL sites yet.' ) );
+			logger.reportStart( LoggerAction.EXPORT_SITE, __( 'Exporting Blueprint…' ) );
+			await exportBlueprint( site, exportPath );
 		} else {
-			handleExportEvents( exporter, logger );
+			const includes: ExportOptions[ 'includes' ] = { database: true, wpContent: true };
+
+			if ( mode === 'db' ) {
+				includes.wpContent = false;
+			} else if ( mode === 'content' ) {
+				includes.database = false;
+			}
+
+			const exporter = await getExporter( {
+				site,
+				backupFile: exportPath,
+				phpVersion: DEFAULT_PHP_VERSION,
+				includes,
+			} );
+
+			if ( ! exporter ) {
+				throw new LoggerError(
+					__( 'No suitable exporter found for the provided backup file' ),
+					undefined,
+					'no_exporter_found'
+				);
+			}
+
+			if ( process.send ) {
+				handleExportIpc( exporter );
+			} else {
+				handleExportEvents( exporter, logger );
+			}
+			await exporter.export();
 		}
-		await exporter.export();
 
 		logger.reportSuccess( sprintf( __( '%s successfully exported' ), exportPath ) );
 
-		if ( ! suppressTracksEvent ) {
-			await recordSiteExportEvent( siteFolder, {
-				success: true,
-				export_type: mode,
-				time_ms: Date.now() - startedAt,
-			} );
-		}
+		await recordSiteExportEvent( siteFolder, {
+			success: true,
+			export_type: mode,
+			time_ms: Date.now() - startedAt,
+		} );
 	} catch ( error ) {
-		if ( ! suppressTracksEvent ) {
-			await recordSiteExportEvent( siteFolder, {
-				success: false,
-				export_type: mode,
-				failure_reason: classifyExportFailure( error ),
-				time_ms: Date.now() - startedAt,
-			} );
-		}
+		await recordSiteExportEvent( siteFolder, {
+			success: false,
+			export_type: mode,
+			failure_reason: classifyExportFailure( error ),
+			time_ms: Date.now() - startedAt,
+		} );
 		throw error;
 	} finally {
 		await disconnectFromDaemon();
@@ -239,7 +205,7 @@ async function recordSiteExportEvent(
 	siteFolder: string,
 	props: {
 		success: boolean;
-		export_type: 'full' | 'content' | 'db';
+		export_type: ExportMode;
 		failure_reason?: string;
 		time_ms: number;
 	}
@@ -248,7 +214,6 @@ async function recordSiteExportEvent(
 		await recordTracksEvent( TRACKS_EVENTS.SITE_EXPORT, {
 			...props,
 			...( await getSiteTracksProps( { siteFolder } ) ),
-			...getTracksOrigin(),
 		} );
 	} catch {
 		// Best-effort telemetry — never block or fail the export.
@@ -274,12 +239,19 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 
 		if ( argv.exportFile ) {
 			exportFile = argv.exportFile;
-		} else if ( argv.mode === 'full' || argv.mode === 'content' ) {
+		} else if ( argv.mode === 'blueprint' ) {
+			exportFile = path.join( process.cwd(), `studio-blueprint-${ timestamp }.zip` );
+		} else if ( argv.mode !== 'db' ) {
 			exportFile = path.join( process.cwd(), `studio-backup-${ timestamp }.zip` );
 		} else {
 			exportFile = path.join( process.cwd(), `studio-backup-${ timestamp }.sql` );
 		}
 
+		if ( argv.mode === 'blueprint' && ! exportFile.endsWith( '.zip' ) ) {
+			throw new LoggerError(
+				__( 'Invalid export file extension. A Blueprint must be a .zip file.' )
+			);
+		}
 		if (
 			( argv.mode === 'full' || argv.mode === 'content' ) &&
 			! exportFile.endsWith( '.zip' ) &&
@@ -290,15 +262,7 @@ export async function commandHandler( argv: CommandArgs< typeof builder > ) {
 			);
 		}
 
-		await runCommand(
-			argv.path,
-			exportFile,
-			argv.mode,
-			argv.splitDbDumpByTable,
-			argv.includeOnly,
-			argv.applyDeployIgnore,
-			argv.suppressTracksEvent
-		);
+		await runCommand( argv.path, exportFile, argv.mode );
 	} catch ( error ) {
 		if ( error instanceof LoggerError ) {
 			defaultLogger.reportError( error );

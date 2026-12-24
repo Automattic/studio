@@ -1,7 +1,15 @@
 import EventEmitter from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
 import { killChild } from '@studio/common/lib/cli-process';
-import { canCancelPull, canCancelPush, isSyncCancelledError } from '@studio/common/lib/sync/cancel';
+import {
+	CANCEL_SYNC_MESSAGE,
+	canCancelPreview,
+	canCancelSyncActivity,
+	canCancelPull,
+	canCancelPush,
+	isSyncCancelledError,
+	PREVIEW_SYNC_ID,
+} from '@studio/common/lib/sync/cancel';
 import { createSyncRunner, pullSite, pushSite } from './sync';
 import type { ExecuteCliCommand } from '@studio/common/lib/cli-process';
 
@@ -32,6 +40,23 @@ describe( 'pullSite', () => {
 
 		await expect( pulling ).rejects.toSatisfy( isSyncCancelledError );
 		expect( killChild ).toHaveBeenCalledWith( child, { force: false } );
+	} );
+
+	it( 'asks over IPC when the channel is open, so the CLI can stop on any platform', async () => {
+		const { emitter, child, execute } = fakeCli();
+		Object.assign( child, { connected: true, send: vi.fn() } );
+		vi.mocked( killChild ).mockClear();
+		const controller = new AbortController();
+		const pulling = pullSite( execute, '/sites/local', LIVE_SITE, undefined, controller.signal );
+
+		controller.abort();
+		emitter.emit( 'failure', { error: new Error( 'exited' ) } );
+
+		await expect( pulling ).rejects.toSatisfy( isSyncCancelledError );
+		expect( ( child as unknown as { send: unknown } ).send ).toHaveBeenCalledWith(
+			CANCEL_SYNC_MESSAGE
+		);
+		expect( killChild ).not.toHaveBeenCalled();
 	} );
 
 	it( 'rejects immediately when the signal is already aborted', async () => {
@@ -128,14 +153,37 @@ describe( 'cancellable phases', () => {
 		// The Reprint pull's remote steps.
 		expect( canCancelPull( 'loadWpComSites' ) ).toBe( true );
 		expect( canCancelPull( 'preflight' ) ).toBe( true );
+		expect( canCancelPull( 'downloadFiles' ) ).toBe( true );
 
 		// `stopSite` is the first local write; the import actions after it come
 		// from another logger enum, so anything unrecognised is refused too.
 		expect( canCancelPull( 'stopSite' ) ).toBe( false );
 		expect( canCancelPull( 'extractBackup' ) ).toBe( false );
 		expect( canCancelPull( 'importDatabase' ) ).toBe( false );
-		expect( canCancelPull( 'downloadFiles' ) ).toBe( false );
+		expect( canCancelPull( 'createSite' ) ).toBe( false );
+		// A Reprint re-pull's download, and every Reprint step after a download.
+		expect( canCancelPull( 'updateSite' ) ).toBe( false );
 		expect( canCancelPull( 'startSite' ) ).toBe( false );
+	} );
+
+	it( 'allows stopping a preview until Studio starts saving it', () => {
+		expect( canCancelPreview( undefined ) ).toBe( true );
+		expect( canCancelPreview( 'validate' ) ).toBe( true );
+		expect( canCancelPreview( 'archive' ) ).toBe( true );
+		expect( canCancelPreview( 'upload' ) ).toBe( true );
+		expect( canCancelPreview( 'ready' ) ).toBe( true );
+		expect(
+			canCancelSyncActivity( { kind: 'pending', direction: 'preview', action: 'ready' } )
+		).toBe( false );
+		expect(
+			canCancelSyncActivity( {
+				kind: 'pending',
+				direction: 'preview',
+				action: 'creating',
+				hostname: 'old.wp.build',
+			} )
+		).toBe( false );
+		expect( canCancelPreview( 'appdata' ) ).toBe( false );
 	} );
 
 	it( 'recognises a cancelled sync through IPC and HTTP error wrapping', () => {
@@ -180,5 +228,32 @@ describe( 'createSyncRunner', () => {
 
 		await expect( pushing ).resolves.toEqual( { cancelled: false } );
 		await expect( pulling ).resolves.toEqual( { cancelled: true } );
+	} );
+
+	it( 'returns the preview link as soon as the CLI reports completion', async () => {
+		const { emitter, execute } = fakeCli();
+		const updating = createSyncRunner( execute ).preview(
+			'site-1',
+			'/sites/local',
+			'preview.example.com'
+		);
+		emitter.emit( 'data', { data: { action: 'result', value: { url: 'preview.example.com' } } } );
+		emitter.emit( 'data', { data: { action: 'done' } } );
+		await expect( updating ).resolves.toEqual( { cancelled: false, url: 'preview.example.com' } );
+	} );
+	it( 'cancels an in-progress preview update', async () => {
+		const { emitter, child, execute } = fakeCli();
+		Object.assign( child, { connected: true, send: vi.fn() } );
+		const runner = createSyncRunner( execute );
+		const updating = runner.preview( 'site-1', '/sites/local', 'preview.example.com' );
+
+		runner.cancel( 'site-1', PREVIEW_SYNC_ID );
+		emitter.emit( 'data', { data: { action: 'done' } } );
+		emitter.emit( 'failure', { error: new Error( 'exited' ) } );
+
+		await expect( updating ).resolves.toEqual( { cancelled: true } );
+		expect( ( child as unknown as { send: unknown } ).send ).toHaveBeenCalledWith(
+			CANCEL_SYNC_MESSAGE
+		);
 	} );
 } );

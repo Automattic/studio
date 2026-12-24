@@ -30,6 +30,7 @@ export interface CreateSiteFormValues {
 export type CreateSiteFormDraft = Partial< CreateSiteFormValues > & {
 	isWordPress?: boolean;
 	matchSiteName?: boolean;
+	databaseFields?: Pick< FormData, 'database' | 'dbHost' | 'dbUser' | 'dbPassword' | 'dbName' >;
 };
 
 export interface FormData {
@@ -170,6 +171,7 @@ export function applyInitialValues(
 	if ( values.customDomain !== undefined && ! dirtyFields.has( 'customDomain' ) ) {
 		next.customDomain = values.customDomain;
 	}
+	Object.assign( next, values.databaseFields );
 	updatePathForSiteName( prev, next, suggestedName );
 	return Object.keys( next ).some(
 		( key ) => next[ key as keyof FormData ] !== prev[ key as keyof FormData ]
@@ -211,7 +213,11 @@ function updatePathForSiteName( prev: FormData, next: FormData, suggestedName = 
 	}
 }
 
-export function getSubmittedValues( data: FormData, suggestedName = '' ): CreateSiteFormValues {
+export function getSubmittedValues(
+	data: FormData,
+	suggestedName = '',
+	usesMysql = false
+): CreateSiteFormValues {
 	const name = data.name.trim() || suggestedName;
 	const domain = data.customDomain.trim();
 	const customDomain = domain && domain !== 'localhost' ? domain : undefined;
@@ -226,15 +232,14 @@ export function getSubmittedValues( data: FormData, suggestedName = '' ): Create
 		adminUsername: data.adminUsername,
 		adminPassword: data.adminPassword,
 		adminEmail: data.adminEmail,
-		mysql:
-			data.database === 'mysql'
-				? {
-						host: data.dbHost.trim(),
-						user: data.dbUser.trim(),
-						password: data.dbPassword,
-						name: data.dbName.trim() || getDefaultDatabaseName( name ),
-				  }
-				: undefined,
+		mysql: usesMysql
+			? {
+					host: data.dbHost.trim(),
+					user: data.dbUser.trim(),
+					password: data.dbPassword,
+					name: data.dbName.trim() || getDefaultDatabaseName( name ),
+			  }
+			: undefined,
 	};
 }
 

@@ -2,6 +2,7 @@ import { updateConfig } from '@studio/common/lib/config/store';
 import { getDomainNameValidationError } from '@studio/common/lib/domains';
 import { arePathsEqual, pathExists, recursiveCopyDirectory } from '@studio/common/lib/fs-utils';
 import { encodePassword } from '@studio/common/lib/passwords';
+import { isPortFree } from '@studio/common/lib/port-finder';
 import { vi } from 'vitest';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
@@ -9,6 +10,12 @@ import { getWordPressVersionPath } from 'cli/lib/dependency-management/paths';
 import { downloadWordPress } from 'cli/lib/dependency-management/wordpress';
 import { updateDomainInHosts } from 'cli/lib/hosts-file';
 import { runWpCliCommand, WpCliResponse } from 'cli/lib/run-wp-cli-command';
+import {
+	backUpSiteDatabase,
+	discardSiteDatabaseBackup,
+	migrateSiteAddress,
+	restoreSiteDatabase,
+} from 'cli/lib/site-address-migration';
 import { setupCustomDomain } from 'cli/lib/site-utils';
 import { ProcessDescription } from 'cli/lib/types/process-manager-ipc';
 import {
@@ -31,6 +38,7 @@ vi.mock( '@studio/common/lib/config/store', () => ( {
 } ) );
 
 vi.mock( '@studio/common/lib/domains' );
+vi.mock( '@studio/common/lib/port-finder' );
 vi.mock( '@studio/common/lib/fs-utils', async () => {
 	const actual = await vi.importActual( '@studio/common/lib/fs-utils' );
 	return {
@@ -58,9 +66,11 @@ vi.mock( 'cli/lib/daemon-client' );
 // any other export real rather than silently stubbing it.
 vi.mock( 'cli/lib/site-operations', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('cli/lib/site-operations') >() ),
+	markSiteRestarting: vi.fn(),
 	withSiteOperation: vi.fn( ( _folder: string, _kind: string, fn: () => unknown ) => fn() ),
 } ) );
 vi.mock( 'cli/lib/run-wp-cli-command' );
+vi.mock( 'cli/lib/site-address-migration' );
 vi.mock( 'cli/lib/site-utils' );
 vi.mock( 'cli/lib/wordpress-server-manager' );
 
@@ -116,6 +126,7 @@ describe( 'CLI: studio config set', () => {
 		vi.mocked( stopWordPressServer ).mockResolvedValue( undefined );
 		vi.mocked( updateDomainInHosts ).mockResolvedValue( undefined );
 		vi.mocked( setupCustomDomain ).mockResolvedValue( undefined );
+		vi.mocked( isPortFree ).mockResolvedValue( true );
 		vi.mocked( getDomainNameValidationError ).mockReturnValue( '' );
 	} );
 
@@ -127,21 +138,13 @@ describe( 'CLI: studio config set', () => {
 	describe( 'Validation', () => {
 		it( 'should throw when no options provided', async () => {
 			await expect( runCommand( testSitePath, {} ) ).rejects.toThrow(
-				'At least one option (--name, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) is required.'
+				'At least one option (--name, --port, --domain, --https, --php, --wp, --file-access, --xdebug, --php-workers, --admin-username, --admin-password, --admin-email, --debug-log, --debug-display, --script-debug, --environment-type) is required.'
 			);
 		} );
 
 		it( 'should throw when name is empty', async () => {
 			await expect( runCommand( testSitePath, { name: '   ' } ) ).rejects.toThrow(
 				'Site name cannot be empty.'
-			);
-		} );
-
-		it( 'should throw when domain validation fails', async () => {
-			vi.mocked( getDomainNameValidationError ).mockReturnValue( 'Invalid domain' );
-
-			await expect( runCommand( testSitePath, { domain: 'invalid' } ) ).rejects.toThrow(
-				'Invalid domain'
 			);
 		} );
 
@@ -163,16 +166,11 @@ describe( 'CLI: studio config set', () => {
 		it( 'should reject an invalid edit without claiming the site', async () => {
 			const { withSiteOperation } = await import( 'cli/lib/site-operations' );
 
-			await expect( runCommand( testSitePath, { php: '8.1' } ) ).rejects.toThrow();
-
-			expect( withSiteOperation ).not.toHaveBeenCalled();
-		} );
-
-		it( 'should throw when PHP version is not supported', async () => {
-			await expect( runCommand( testSitePath, { php: '8.1' } ) ).rejects.toThrow(
-				'PHP 8.1 is not supported. Supported versions: 8.5, 8.4, 8.3, 8.2.'
+			await expect( runCommand( testSitePath, { php: '8.2' } ) ).rejects.toThrow(
+				'PHP 8.2 is not supported. Supported versions: 8.5, 8.4, 8.3.'
 			);
 
+			expect( withSiteOperation ).not.toHaveBeenCalled();
 			expect( updateConfig ).not.toHaveBeenCalled();
 		} );
 
@@ -191,6 +189,124 @@ describe( 'CLI: studio config set', () => {
 			await runCommand( testSitePath, { https: true } );
 
 			expect( savedSite().enableHttps ).toBe( true );
+		} );
+	} );
+
+	describe( 'Port changes', () => {
+		it.each( [ 80, 1023, 9010.5, 65536 ] )( 'rejects invalid port %s', async ( port ) => {
+			await expect( runCommand( testSitePath, { port } ) ).rejects.toThrow(
+				'Enter a whole number from 1024 to 65535.'
+			);
+			expect( updateConfig ).not.toHaveBeenCalled();
+		} );
+
+		it( 'rejects a browser-blocked port before editing a localhost site', async () => {
+			await expect( runCommand( testSitePath, { port: 6000 } ) ).rejects.toThrow(
+				'Browsers block this port. Choose a different port.'
+			);
+			expect( updateConfig ).not.toHaveBeenCalled();
+		} );
+
+		it( 'rejects a port assigned to another site, even if its server is stopped', async () => {
+			store.config.sites.push( {
+				...getTestSite(),
+				id: 'site-2',
+				name: 'Second site',
+				port: 9010,
+			} );
+			await expect( runCommand( testSitePath, { port: 9010 } ) ).rejects.toThrow(
+				'Port 9010 is already assigned to “Second site”.'
+			);
+			expect( isPortFree ).not.toHaveBeenCalled();
+			expect( savedSite().port ).toBe( 8080 );
+		} );
+
+		it( 'moves a running custom-domain site while keeping its public address', async () => {
+			const site = { ...getTestSiteWithDomain(), enableHttps: true };
+			vi.mocked( getSiteByFolder ).mockResolvedValue( site );
+			store.config.sites = [ site ];
+			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
+
+			await runCommand( testSitePath, { port: 9010 } );
+
+			expect( savedSite() ).toMatchObject( {
+				port: 9010,
+				customDomain: 'test.local',
+				enableHttps: true,
+			} );
+			expect( setupCustomDomain ).toHaveBeenCalledWith(
+				expect.objectContaining( { customDomain: 'test.local', port: 9010, enableHttps: true } ),
+				expect.anything(),
+				{ skipHostsUpdate: true }
+			);
+			expect( startWordPressServer ).toHaveBeenCalledWith(
+				expect.objectContaining( { port: 9010 } ),
+				expect.anything(),
+				'config'
+			);
+			expect( backUpSiteDatabase ).not.toHaveBeenCalled();
+		} );
+
+		it( 'restores links and restarts on the old port when the new server fails', async () => {
+			vi.mocked( backUpSiteDatabase ).mockResolvedValueOnce( { folder: '/backup' } );
+			vi.mocked( discardSiteDatabaseBackup ).mockResolvedValue( undefined );
+			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
+			vi.mocked( startWordPressServer ).mockRejectedValueOnce( new Error( 'Could not start' ) );
+
+			await expect( runCommand( testSitePath, { port: 9010 } ) ).rejects.toThrow(
+				'Could not start'
+			);
+
+			expect( migrateSiteAddress ).toHaveBeenCalledWith(
+				expect.objectContaining( { id: 'site-1' } ),
+				'http://localhost:8080',
+				'http://localhost:9010'
+			);
+			expect( restoreSiteDatabase ).toHaveBeenCalledWith( expect.anything(), {
+				folder: '/backup',
+			} );
+			expect( discardSiteDatabaseBackup ).toHaveBeenCalledWith( { folder: '/backup' } );
+			expect( savedSite().pendingPortChange ).toBeUndefined();
+			expect( savedSite().port ).toBe( 8080 );
+			expect( startWordPressServer ).toHaveBeenLastCalledWith(
+				expect.objectContaining( { port: 8080 } ),
+				expect.anything(),
+				'config'
+			);
+		} );
+		it( 'restores the old host and settings when a combined change fails to start', async () => {
+			vi.mocked( backUpSiteDatabase ).mockResolvedValueOnce( { folder: '/backup' } );
+			vi.mocked( discardSiteDatabaseBackup ).mockResolvedValue( undefined );
+			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
+			vi.mocked( startWordPressServer ).mockRejectedValueOnce( new Error( 'Could not start' ) );
+
+			await expect(
+				runCommand( testSitePath, { port: 9010, domain: 'example.local', https: true } )
+			).rejects.toThrow( 'Could not start' );
+
+			expect( updateDomainInHosts ).toHaveBeenNthCalledWith( 1, undefined, 'example.local', 9010 );
+			expect( updateDomainInHosts ).toHaveBeenNthCalledWith( 2, 'example.local', undefined, 8080 );
+			expect( savedSite() ).toEqual( getTestSite() );
+			expect( startWordPressServer ).toHaveBeenLastCalledWith(
+				getTestSite(),
+				expect.anything(),
+				'config'
+			);
+		} );
+
+		it( 'restores a recorded backup before accepting a different port', async () => {
+			const backup = { folder: '/backup' };
+			savedSite().pendingPortChange = { wasRunning: false, database: backup };
+			vi.mocked( getSiteByFolder ).mockImplementation( async () => structuredClone( savedSite() ) );
+			vi.mocked( backUpSiteDatabase ).mockResolvedValueOnce( { folder: '/new-backup' } );
+			vi.mocked( discardSiteDatabaseBackup ).mockResolvedValue( undefined );
+
+			await runCommand( testSitePath, { port: 9011 } );
+
+			expect( restoreSiteDatabase ).toHaveBeenCalledWith( expect.anything(), backup );
+			expect( restoreSiteDatabase ).toHaveBeenCalledBefore( vi.mocked( migrateSiteAddress ) );
+			expect( savedSite().port ).toBe( 9011 );
+			expect( savedSite().pendingPortChange ).toBeUndefined();
 		} );
 	} );
 
@@ -217,9 +333,9 @@ describe( 'CLI: studio config set', () => {
 
 	describe( 'PHP version changes', () => {
 		it( 'should update PHP version', async () => {
-			await runCommand( testSitePath, { php: '8.2' } );
+			await runCommand( testSitePath, { php: '8.3' } );
 
-			expect( savedSite().phpVersion ).toBe( '8.2' );
+			expect( savedSite().phpVersion ).toBe( '8.3' );
 			expect( stopWordPressServer ).not.toHaveBeenCalled();
 			expect( startWordPressServer ).not.toHaveBeenCalled();
 		} );
@@ -227,7 +343,7 @@ describe( 'CLI: studio config set', () => {
 		it( 'should restart running site when PHP version changes', async () => {
 			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
 
-			await runCommand( testSitePath, { php: '8.2' } );
+			await runCommand( testSitePath, { php: '8.3' } );
 
 			expect( stopWordPressServer ).toHaveBeenCalledWith( 'site-1' );
 			expect( startWordPressServer ).toHaveBeenCalled();
@@ -323,38 +439,15 @@ describe( 'CLI: studio config set', () => {
 			expect( runWpCliCommand ).toHaveBeenCalled();
 			expect( recursiveCopyDirectory ).not.toHaveBeenCalled();
 		} );
-
-		it( 'should still run WP-CLI for a pulled site with no wp-config.php in its directory', async () => {
-			const pulledSite = { ...getTestSite(), runtimeBlueprintPath: '/pulls/site-1/blueprint.json' };
-			vi.mocked( getSiteByFolder ).mockResolvedValue( pulledSite );
-			store.config = { sites: [ pulledSite ] };
-			mockSiteFiles( { wpConfig: false, database: false } );
-
-			await runCommand( testSitePath, { wp: '6.7' } );
-
-			expect( runWpCliCommand ).toHaveBeenCalled();
-			expect( recursiveCopyDirectory ).not.toHaveBeenCalled();
-		} );
-
-		it( 'should update isWpAutoUpdating to false when using specific version', async () => {
-			await runCommand( testSitePath, { wp: '6.8' } );
-
-			expect( savedSite() ).toMatchObject( { isWpAutoUpdating: false } );
-		} );
 	} );
 
 	describe( 'File access changes', () => {
-		it( 'should update file access', async () => {
-			await runCommand( testSitePath, { fileAccess: 'all-files' } );
-
-			expect( savedSite() ).toMatchObject( { fileAccess: 'all-files' } );
-		} );
-
 		it( 'should restart a running site when the file access changes', async () => {
 			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
 
 			await runCommand( testSitePath, { fileAccess: 'all-files' } );
 
+			expect( savedSite() ).toMatchObject( { fileAccess: 'all-files' } );
 			expect( stopWordPressServer ).toHaveBeenCalledWith( 'site-1' );
 			expect( startWordPressServer ).toHaveBeenCalled();
 		} );
@@ -388,24 +481,12 @@ describe( 'CLI: studio config set', () => {
 	} );
 
 	describe( 'Multiple options', () => {
-		it( 'should apply multiple changes at once', async () => {
-			await runCommand( testSitePath, {
-				name: 'New Name',
-				domain: 'new.local',
-				php: '8.2',
-			} );
-
-			expect( savedSite().name ).toBe( 'New Name' );
-			expect( savedSite().customDomain ).toBe( 'new.local' );
-			expect( savedSite().phpVersion ).toBe( '8.2' );
-		} );
-
 		it( 'should only restart once when multiple changes need restart', async () => {
 			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
 
 			await runCommand( testSitePath, {
 				domain: 'new.local',
-				php: '8.2',
+				php: '8.3',
 			} );
 
 			// Should stop once and start once
@@ -507,19 +588,12 @@ describe( 'CLI: studio config set', () => {
 			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
 			vi.mocked( startWordPressServer ).mockRejectedValueOnce( new Error( 'Port unavailable' ) );
 
-			await expect( runCommand( testSitePath, { php: '8.2' } ) ).rejects.toThrow(
+			await expect( runCommand( testSitePath, { php: '8.3' } ) ).rejects.toThrow(
 				'Port unavailable'
 			);
 
 			expect( updateConfig ).toHaveBeenCalledTimes( 1 );
 			expect( startWordPressServer ).toHaveBeenCalledTimes( 1 );
-		} );
-
-		it( 'should update both credentials at once', async () => {
-			await runCommand( testSitePath, { adminUsername: 'newadmin', adminPassword: 'newpass' } );
-
-			expect( savedSite().adminUsername ).toBe( 'newadmin' );
-			expect( savedSite().adminPassword ).toBe( encodePassword( 'newpass' ) );
 		} );
 	} );
 

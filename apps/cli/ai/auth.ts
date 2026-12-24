@@ -7,11 +7,13 @@ import {
 	generatesImages,
 	getProvider,
 	NotConnectedError,
+	parseRemoteSite,
 	type AiConnection,
 	type AiModelId,
 	type AiProviderId,
 	type ProviderConfigs,
 	type ProviderId,
+	type SiteAgentOptions,
 	type ThinkingLevel,
 } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
@@ -117,6 +119,19 @@ export async function resolveAiConnection(
 		}
 		throw error;
 	}
+}
+
+// The remote site's own agent, which a chat that chose it talks to in place of the model.
+export async function resolveSiteAgent(
+	remoteSite: string,
+	options: SiteAgentOptions
+): Promise< AiConnection > {
+	const { provider, identifier } = parseRemoteSite( remoteSite );
+	const agent = getProviderServices( provider ).sites?.agent;
+	if ( ! identifier || ! agent ) {
+		throw new Error( `No site agent for ${ remoteSite }` );
+	}
+	return agent( await readUsableProviderConfig( provider ), identifier, options );
 }
 
 async function bindImageGenerator< Id extends AiProviderId >(

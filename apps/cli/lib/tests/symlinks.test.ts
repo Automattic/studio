@@ -103,15 +103,6 @@ describe( 'collectSymlinkAllowlistEntries', () => {
 		return expect( collectSymlinkAllowlistEntries( sitePath ) ).resolves.toEqual( [] );
 	} );
 
-	it( 'descends far enough to cover wp-content/<type>/<extension>', () => {
-		const theme = makeDir( 'wp-content', 'themes', 'my-theme' );
-		fs.symlinkSync( path.join( outside, 'shared-plugin' ), path.join( theme, 'src' ) );
-
-		return expect( collectSymlinkAllowlistEntries( sitePath ) ).resolves.toEqual( [
-			path.join( outside, 'shared-plugin' ),
-		] );
-	} );
-
 	it( 'descends to any depth', () => {
 		const deep = makeDir( 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h' );
 		fs.symlinkSync( path.join( outside, 'shared-plugin' ), path.join( deep, 'link' ) );

@@ -3,7 +3,7 @@ import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifac
 
 export type TurnCompletedStatus = 'success' | 'error' | 'paused' | 'max_turns';
 
-export interface AgentMessageJsonEvent {
+interface AgentMessageJsonEvent {
 	type: 'message';
 	timestamp: string;
 	message: AgentSessionEvent;
@@ -11,19 +11,40 @@ export interface AgentMessageJsonEvent {
 
 export type JsonEvent =
 	| AgentMessageJsonEvent
+	| {
+			type: 'steer.result';
+			timestamp: string;
+			id: string;
+			delivered: boolean;
+			prompt?: import('./sessions/entry-types').StudioUserPromptData;
+	  }
 	| { type: 'info'; timestamp: string; message: string }
 	| { type: 'error'; timestamp: string; message: string }
 	| { type: 'chat.artifact'; timestamp: string; artifact: StudioChatArtifactData }
 	| {
 			type: 'question.asked';
+			questionRequestId?: string;
 			timestamp: string;
 			questions: Array< {
 				question: string;
 				options: Array< { label: string; description: string; image?: string } >;
 				multiSelect?: boolean;
+				// Studio's confirmation card: `options` are approve then decline.
+				confirmation?: { details: string[] };
 			} >;
+			// The questions end the turn: the user's next message answers them, so no run waits.
+			endsTurn?: boolean;
 	  }
 	| { type: 'preview.reload'; timestamp: string }
+	// A turn on a live site starts connecting to it, before the agent starts, and is connected.
+	| { type: 'site.connecting'; timestamp: string; connecting: boolean }
+	// The turn saves a checkpoint of this site before the agent starts, its first when `first`.
+	// Null once it's done.
+	| {
+			type: 'checkpoint.saving';
+			timestamp: string;
+			saving: { siteId: string; first: boolean } | null;
+	  }
 	| { type: 'turn.started'; timestamp: string }
 	| {
 			type: 'turn.completed';
@@ -32,5 +53,4 @@ export type JsonEvent =
 			timestamp: string;
 			sessionId: string;
 			status: TurnCompletedStatus;
-			usage?: { numTurns: number; costUsd?: number };
 	  };

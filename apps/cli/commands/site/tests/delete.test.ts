@@ -1,11 +1,16 @@
+import { mkdtemp, mkdir, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import fs from 'fs';
 import { deleteAiSessionsForSite } from '@studio/agent/node/sessions/manage';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { arePathsEqual } from '@studio/common/lib/fs-utils';
+import { getCheckpointsDirectory } from '@studio/common/lib/well-known-paths';
 import trash from 'trash';
 import { vi } from 'vitest';
+import { cleanupEvalSites } from 'cli/ai/eval-site-cleanup';
 import { deleteSiteCertificate } from 'cli/lib/certificate-manager';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon, emitCliEvent } from 'cli/lib/daemon-client';
@@ -13,7 +18,6 @@ import { removeDomainFromHosts } from 'cli/lib/hosts-file';
 import { deleteSnapshotSite } from 'cli/lib/preview-sites';
 import { stopProxyIfNoSitesNeedIt } from 'cli/lib/site-utils';
 import { getSnapshotsFromConfig, deleteSnapshotFromConfig } from 'cli/lib/snapshots';
-import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { ProcessDescription } from 'cli/lib/types/process-manager-ipc';
 import { isServerRunning, stopWordPressServer } from 'cli/lib/wordpress-server-manager';
 import { runCommand, runDeleteCommand } from '../delete';
@@ -54,10 +58,6 @@ vi.mock( 'cli/lib/snapshots' );
 vi.mock( 'cli/lib/wordpress-server-manager' );
 vi.mock( '@studio/common/lib/fs-utils' );
 vi.mock( 'trash' );
-vi.mock( 'cli/lib/tracks', async ( importActual ) => {
-	const actual = await importActual< typeof import('cli/lib/tracks') >();
-	return { ...actual, recordTracksEvent: vi.fn() };
-} );
 
 describe( 'CLI: studio site delete', () => {
 	const testSiteFolder = '/test/site/path';
@@ -109,6 +109,39 @@ describe( 'CLI: studio site delete', () => {
 
 	let testSite: ConfigSite;
 	const originalExitCode = process.exitCode;
+
+	it( 'permanently removes only the eval case’s sites root without using Trash', async () => {
+		const tempDir = await mkdtemp( path.join( os.tmpdir(), 'studio-eval-delete-' ) );
+		try {
+			const sitesRoot = await realpath( await mkdtemp( path.join( tempDir, 'case-' ) ) );
+			const fixtureName = 'eval-bystander-portfolio';
+			const sitePath = path.join( sitesRoot, fixtureName );
+			const otherSitePath = path.join( `${ sitesRoot }-other`, fixtureName );
+			const otherSiteFile = path.join( otherSitePath, 'keep.txt' );
+			await mkdir( sitePath );
+			await mkdir( path.join( sitesRoot, 'partially-created-site' ) );
+			await mkdir( otherSitePath, { recursive: true } );
+			await writeFile( otherSiteFile, 'keep' );
+			const linkedSitePath = path.join( sitesRoot, 'linked-site' );
+			await symlink( otherSitePath, linkedSitePath, 'junction' );
+			const otherSite = createTestSite( { id: 'other-site', path: otherSitePath } );
+			const linkedSite = createTestSite( { id: 'linked-site', path: linkedSitePath } );
+			config.sites = [
+				createTestSite( { path: sitePath, technicalSiteDirectory: otherSitePath } ),
+				otherSite,
+				linkedSite,
+			];
+
+			await cleanupEvalSites( sitesRoot );
+
+			expect( config.sites ).toEqual( [ otherSite, linkedSite ] );
+			await expect( stat( sitesRoot ) ).rejects.toMatchObject( { code: 'ENOENT' } );
+			await expect( readFile( otherSiteFile, 'utf8' ) ).resolves.toBe( 'keep' );
+			expect( trash ).not.toHaveBeenCalled();
+		} finally {
+			await rm( tempDir, { recursive: true, force: true } );
+		}
+	} );
 
 	beforeEach( () => {
 		vi.clearAllMocks();
@@ -255,6 +288,17 @@ describe( 'CLI: studio site delete', () => {
 			} );
 		} );
 
+		it( 'removes the site’s checkpoints when deleting it, even when its files are kept', async () => {
+			const rmSync = vi.spyOn( fs, 'rmSync' );
+
+			await runCommand( testSiteFolder, false );
+
+			expect( rmSync ).toHaveBeenCalledWith( path.join( getCheckpointsDirectory(), testSite.id ), {
+				recursive: true,
+				force: true,
+			} );
+		} );
+
 		it( 'should proceed when deleting chat sessions fails', async () => {
 			vi.mocked( deleteAiSessionsForSite ).mockRejectedValue( new Error( 'delete failed' ) );
 
@@ -327,24 +371,6 @@ describe( 'CLI: studio site delete', () => {
 
 			expect( result.sites[ 0 ]?.status ).toBe( 'deleted' );
 			expect( result.sites[ 0 ]?.warnings ).toBeUndefined();
-		} );
-
-		it( 'records a site-delete Tracks event with delete_files true when trashing files', async () => {
-			await runCommand( testSiteFolder, true );
-
-			expect( recordTracksEvent ).toHaveBeenCalledWith(
-				TRACKS_EVENTS.SITE_DELETE,
-				expect.objectContaining( { delete_files: true } )
-			);
-		} );
-
-		it( 'records a site-delete Tracks event with delete_files false when keeping files', async () => {
-			await runCommand( testSiteFolder, false );
-
-			expect( recordTracksEvent ).toHaveBeenCalledWith(
-				TRACKS_EVENTS.SITE_DELETE,
-				expect.objectContaining( { delete_files: false } )
-			);
 		} );
 	} );
 

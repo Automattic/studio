@@ -2,6 +2,9 @@
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import {
+	FRAME_INSPECTOR_EVENT,
+	INSPECTOR_COMMAND_EVENT,
+	LOCAL_HOST_ORIGINS,
 	PREVIEW_SHORTCUTS_SCRIPT,
 	READ_ADMIN_BAR_VISIBILITY_SCRIPT,
 } from '../preview-shortcuts-script';
@@ -14,15 +17,41 @@ function createPage( pathname = '/', apple = true ) {
 		parent,
 		addEventListener: ( name: string, handler: ( event: object ) => void ) =>
 			handlers.set( name, handler ),
+		dispatchEvent: vi.fn(),
 	};
+	const scripts: { src?: string; onload?: () => void }[] = [];
 	const bar = { visible: false, checkVisibility: () => bar.visible };
 	const document = {
 		title: 'Preview page',
 		addEventListener: window.addEventListener,
 		getElementById: () => bar,
+		currentScript: { dataset: { hostOrigins: LOCAL_HOST_ORIGINS } },
+		createElement: () => ( {} ),
+		head: { append: ( script: ( typeof scripts )[ number ] ) => scripts.push( script ) },
 	};
+	class CustomEvent {
+		constructor(
+			public type: string,
+			public init: { detail: unknown }
+		) {}
+	}
 	const location = { pathname, href: `http://localhost:9010${ pathname }`, assign: vi.fn() };
-	runInNewContext( PREVIEW_SHORTCUTS_SCRIPT, { window, document, location, URL } );
+	const blobUrl = ( blob: { code: string } ) => `blob:${ blob.code }`;
+	runInNewContext( PREVIEW_SHORTCUTS_SCRIPT, {
+		window,
+		document,
+		location,
+		URL: Object.assign( class extends URL {}, { createObjectURL: blobUrl } ),
+		Blob: class {
+			code: string;
+			constructor( parts: string[] ) {
+				this.code = parts.join( '' );
+			}
+		},
+		CustomEvent,
+	} );
+	const send = ( data: object, origin = 'http://localhost:8081' ) =>
+		handlers.get( 'message' )!( { source: parent, origin, data } );
 	const login = ( source: unknown = parent, origin = 'http://localhost:8081' ) =>
 		handlers.get( 'message' )!( {
 			source,
@@ -58,7 +87,19 @@ function createPage( pathname = '/', apple = true ) {
 		handlers.get( 'keydown' )!( event );
 		return event;
 	};
-	return { initialize, press, postMessage, login, location, bar, readAdminBar, handlers };
+	return {
+		initialize,
+		press,
+		postMessage,
+		login,
+		location,
+		bar,
+		readAdminBar,
+		handlers,
+		send,
+		scripts,
+		window,
+	};
 }
 
 describe( 'browser preview shortcut bridge', () => {
@@ -153,6 +194,7 @@ describe( 'browser preview shortcut bridge', () => {
 		expect( loginUrl.origin ).toBe( 'http://localhost:9010' );
 		expect( loginUrl.pathname ).toBe( '/studio-auto-login' );
 		expect( loginUrl.searchParams.get( 'redirect_to' ) ).toBe( page.location.href );
+		expect( loginUrl.searchParams.has( 'studio-show-admin-bar' ) ).toBe( true );
 	} );
 
 	it( 'only accepts sign-in requests from its initialized parent origin', () => {
@@ -201,6 +243,66 @@ describe( 'browser preview shortcut bridge', () => {
 		expect( page.press().preventDefault ).not.toHaveBeenCalled();
 		expect( page.postMessage ).not.toHaveBeenCalledWith(
 			{ type: 'studio:preview-shortcuts:command-palette' },
+			'http://localhost:8081'
+		);
+	} );
+
+	it( 'answers only the host origins it lists', () => {
+		const page = createPage();
+		page.initialize( undefined, 'https://unrelated.test' );
+		page.initialize( undefined, 'http://localhost' );
+		expect( page.postMessage ).not.toHaveBeenCalled();
+		page.initialize( undefined, 'http://127.0.0.1:9000' );
+		expect( page.postMessage ).toHaveBeenCalledWith(
+			expect.objectContaining( { type: 'studio:preview:admin-bar-state' } ),
+			'http://127.0.0.1:9000'
+		);
+	} );
+
+	it( 'runs the scripts its host sends, once each', async () => {
+		const page = createPage();
+		page.initialize();
+		const code = 'inspector()';
+		const src = 'http://localhost:8081/assets/frame-inspector.js';
+		page.send( { type: 'studio:inspector:load', src } );
+		page.send( { type: 'studio:inspector:load', src, code } );
+		page.send( { type: 'studio:inspector:load', src, code } );
+		expect( page.scripts ).toEqual( [ expect.objectContaining( { src: 'blob:inspector()' } ) ] );
+		page.scripts[ 0 ].onload!();
+		await vi.waitFor( () =>
+			expect(
+				page.postMessage.mock.calls.filter(
+					( [ data ] ) => data.type === 'studio:inspector:loaded'
+				)
+			).toEqual( [
+				[
+					{ type: 'studio:inspector:loaded', src, ok: true, navigationId: 7 },
+					'http://localhost:8081',
+				],
+				[
+					{ type: 'studio:inspector:loaded', src, ok: true, navigationId: 7 },
+					'http://localhost:8081',
+				],
+			] )
+		);
+	} );
+
+	it( 'passes commands to the inspector and its reports to the host', () => {
+		const page = createPage();
+		page.initialize();
+		page.send( { type: 'studio:inspector:command', detail: { active: true } } );
+		page.send(
+			{ type: 'studio:inspector:command', detail: { active: false } },
+			'http://other.test'
+		);
+		expect( page.window.dispatchEvent ).toHaveBeenCalledTimes( 1 );
+		expect( page.window.dispatchEvent ).toHaveBeenCalledWith( {
+			type: INSPECTOR_COMMAND_EVENT,
+			init: { detail: { active: true } },
+		} );
+		page.handlers.get( FRAME_INSPECTOR_EVENT )!( { detail: 'report' } );
+		expect( page.postMessage ).toHaveBeenLastCalledWith(
+			{ type: 'studio:inspector:event', message: 'report', navigationId: 7 },
 			'http://localhost:8081'
 		);
 	} );

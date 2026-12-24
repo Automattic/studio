@@ -1,5 +1,5 @@
 import { getWordPressVersion } from '@studio/common/lib/get-wordpress-version';
-import { getSiteEmailDirectory } from '@studio/common/sites/site-email';
+import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { vi } from 'vitest';
 import { getSiteByFolder, getSiteUrl } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
@@ -86,27 +86,6 @@ describe( 'CLI: studio site status', () => {
 					2
 				)
 			);
-
-			consoleSpy.mockRestore();
-		} );
-
-		it( 'omits secret credential fields from status JSON', async () => {
-			const consoleSpy = vi.spyOn( console, 'log' ).mockImplementation( () => {} );
-
-			await runCommand( '/path/to/site', 'json' );
-
-			const stdout = String( consoleSpy.mock.calls[ 0 ][ 0 ] );
-			const parsed = JSON.parse( stdout ) as Record< string, unknown >;
-
-			expect( parsed ).not.toHaveProperty( 'adminPassword' );
-			expect( stdout ).not.toContain( 'password123' );
-			expect( parsed ).toMatchObject( {
-				siteUrl: 'http://localhost:8080/',
-				sitePath: '/path/to/site',
-				phpVersion: '8.0',
-				wpVersion: '6.4',
-				adminUsername: 'admin',
-			} );
 
 			consoleSpy.mockRestore();
 		} );

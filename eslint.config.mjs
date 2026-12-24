@@ -25,6 +25,9 @@ const PRIMITIVE_HOOKS = [
 	'--button-hover-color',
 ];
 const CONTROL_METRICS = [
+	'--band-gap',
+	'--sidebar-action-gap',
+	'--focus-width',
 	'--control-size',
 	'--control-size-compact',
 	'--control-size-lg',
@@ -32,6 +35,11 @@ const CONTROL_METRICS = [
 	'--radius-control',
 	'--radius-control-compact',
 	'--space-control-inset',
+	'--space-control-inline',
+	'--control-icon-padding',
+	'--space-control-compact-inline',
+	'--space-control-gap',
+	'--space-row-gap',
 ];
 const PRIMITIVE_PROPERTIES = [
 	...CONTROL_METRICS,
@@ -76,12 +84,10 @@ export default defineConfig(
 		},
 	},
 	{
-		// Tokens are defined in the theme. The onboarding illustrations and Wapuu World
-		// are artwork drawn with their own values, and the design system view renders
-		// a site's own type, colors and radii.
+		// Tokens are defined in the theme. Wapuu World is artwork drawn with its own
+		// values, and the design system view renders a site's own type, colors and radii.
 		files: [
 			'packages/ds/theme/**',
-			'apps/ui/src/features/onboarding/onboarding-guide/illustrations/**',
 			'apps/ui/src/features/settings/wapuu-world/**',
 			'apps/ui/src/features/sites/design-system-view/**',
 		],

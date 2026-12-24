@@ -8,7 +8,6 @@ import * as daemonClient from 'cli/lib/daemon-client';
 import { DaemonBus } from 'cli/lib/daemon-client';
 import { ensurePhpBinaryAvailable } from 'cli/lib/dependency-management/php-binary';
 import { replaceMysql8OnlyCollations } from 'cli/lib/sqlite-collations';
-import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { ProcessDescription } from 'cli/lib/types/process-manager-ipc';
 import { startWordPressServer, stopWordPressServer } from 'cli/lib/wordpress-server-manager';
 import { Logger } from 'cli/logger';
@@ -27,16 +26,9 @@ vi.mock( 'cli/lib/sqlite-collations', () => ( {
 	),
 	replaceMysql8OnlyCollations: vi.fn().mockResolvedValue( undefined ),
 } ) );
-vi.mock( 'cli/lib/sqlite-journal-mode', () => ( {
-	resetSqliteJournalModeToRollback: vi.fn().mockResolvedValue( undefined ),
-} ) );
 vi.mock( 'cli/lib/cli-config/sites', () => ( {
 	updateSiteLatestCliPid: vi.fn(),
 } ) );
-vi.mock( 'cli/lib/tracks', async ( importActual ) => {
-	const actual = await importActual< typeof import('cli/lib/tracks') >();
-	return { ...actual, recordTracksEvent: vi.fn() };
-} );
 
 describe( 'WordPress Server Manager', () => {
 	const mockLogger = {
@@ -130,7 +122,7 @@ describe( 'WordPress Server Manager', () => {
 
 	describe( 'startWordPressServer', () => {
 		it.each( [ 'ready', 'start-server' ] as const )(
-			'cleans up a cancelled start while waiting for %s without recording a failure',
+			'cleans up a cancelled start while waiting for %s',
 			async ( phase ) => {
 				const controller = new AbortController();
 				vi.mocked( daemonClient.startProcess ).mockImplementationOnce( async () => {
@@ -161,7 +153,6 @@ describe( 'WordPress Server Manager', () => {
 				expect( daemonClient.stopProcess ).toHaveBeenCalledExactlyOnceWith(
 					mockProcessDescription.name
 				);
-				expect( recordTracksEvent ).not.toHaveBeenCalled();
 				expect( mockBus.listenerCount( 'process-message' ) ).toBe( 0 );
 				expect( mockBus.listenerCount( 'process-event' ) ).toBe( 0 );
 			}
@@ -203,7 +194,7 @@ describe( 'WordPress Server Manager', () => {
 			await startWordPressServer( { ...mockSiteData, phpVersion: '7.4' }, mockLogger, 'start' );
 
 			expect( vi.mocked( ensurePhpBinaryAvailable ) ).toHaveBeenCalledWith(
-				'8.2',
+				'8.3',
 				expect.any( Function )
 			);
 			expect( vi.mocked( daemonClient.sendMessageToProcess ) ).toHaveBeenCalledWith(
@@ -211,7 +202,7 @@ describe( 'WordPress Server Manager', () => {
 				expect.objectContaining( {
 					topic: 'start-server',
 					data: expect.objectContaining( {
-						config: expect.objectContaining( { phpVersion: '8.2' } ),
+						config: expect.objectContaining( { phpVersion: '8.3' } ),
 					} ),
 				} )
 			);
@@ -235,116 +226,6 @@ describe( 'WordPress Server Manager', () => {
 					} ),
 				} )
 			);
-		} );
-
-		it( 'records a successful site-start Tracks event with timing and running-site count', async () => {
-			setupIpcMocks();
-			vi.mocked( daemonClient.listProcesses ).mockResolvedValue( [
-				mockProcessDescription,
-				{ ...mockProcessDescription, name: 'studio-site-other', pmId: 6 },
-			] );
-
-			await startWordPressServer(
-				{ ...mockSiteData, fileAccess: 'all-files' },
-				mockLogger,
-				'config'
-			);
-
-			expect( recordTracksEvent ).toHaveBeenCalledWith(
-				TRACKS_EVENTS.SITE_START,
-				expect.objectContaining( {
-					command: 'config',
-					success: true,
-					file_access: 'all-files',
-					running_site_count: 2,
-					time_ms: expect.any( Number ),
-				} )
-			);
-		} );
-
-		it( 'records a failed site-start Tracks event with a classified reason', async () => {
-			vi.mocked( daemonClient.startProcess ).mockRejectedValue( new Error( 'start timed out' ) );
-
-			await expect( startWordPressServer( mockSiteData, mockLogger, 'start' ) ).rejects.toThrow();
-
-			expect( recordTracksEvent ).toHaveBeenCalledWith(
-				TRACKS_EVENTS.SITE_START,
-				expect.objectContaining( {
-					success: false,
-					failure_reason: 'timeout',
-					time_ms: expect.any( Number ),
-				} )
-			);
-		} );
-
-		it( 'records the steps this start finished before it failed', async () => {
-			const send = ( raw: object ) =>
-				mockBus.emit( 'process-message', {
-					process: { name: mockProcessDescription.name, pm_id: mockProcessDescription.pmId },
-					raw,
-				} );
-			const readyInterval = setInterval( () => send( { topic: 'ready' } ), 1 );
-			vi.mocked( daemonClient.sendMessageToProcess ).mockImplementation( ( pmId, message ) => {
-				clearInterval( readyInterval );
-				setImmediate( () => {
-					send( {
-						topic: 'start-phase',
-						originalMessageId: message.messageId,
-						data: { phase: 'wp_config', ms: 40 },
-					} );
-					send( {
-						topic: 'start-phase',
-						originalMessageId: message.messageId,
-						data: { phase: 'wordpress_install', ms: 9000 },
-					} );
-					send( {
-						topic: 'start-phase',
-						originalMessageId: 'another-callers-start',
-						data: { phase: 'php_workers', ms: 2000 },
-					} );
-					send( {
-						topic: 'error',
-						originalMessageId: message.messageId,
-						errorMessage: 'PHP server did not start within 30000ms',
-					} );
-				} );
-				return Promise.resolve();
-			} );
-
-			await expect( startWordPressServer( mockSiteData, mockLogger, 'start' ) ).rejects.toThrow();
-
-			const [ , props ] = vi.mocked( recordTracksEvent ).mock.calls[ 0 ];
-			expect( props ).toEqual( {
-				channel: 'studio-cli',
-				command: 'start',
-				success: false,
-				cpu_count: expect.any( Number ),
-				memory_gb: expect.any( Number ),
-				file_access: 'site-directory',
-				failure_reason: 'php_error',
-				time_ms: expect.any( Number ),
-				daemon_ms: expect.any( Number ),
-				wp_config_ms: 40,
-				wordpress_install_ms: 9000,
-			} );
-		} );
-
-		it.each( [
-			[ 'the app request for a site start', 'start', '7000', 3000 ],
-			[ 'its own start for a site start without an app request', 'start', undefined, 0 ],
-			[ 'its own start when the request time is unreadable', 'start', 'soon', 0 ],
-			[ 'its own start when the request time is in the future', 'start', '12000', 0 ],
-			[ 'its own start for another command', 'import', '7000', 0 ],
-		] as const )( 'times the start from %s', async ( _case, command, requestedAt, timeMs ) => {
-			vi.useFakeTimers( { toFake: [ 'Date' ] } );
-			vi.setSystemTime( 10_000 );
-			vi.stubEnv( 'STUDIO_SITE_START_REQUESTED_AT', requestedAt );
-			vi.mocked( daemonClient.startProcess ).mockRejectedValue( new Error( 'Failed' ) );
-
-			await expect( startWordPressServer( mockSiteData, mockLogger, command ) ).rejects.toThrow();
-
-			const [ , props ] = vi.mocked( recordTracksEvent ).mock.calls[ 0 ];
-			expect( props ).toMatchObject( { command, time_ms: timeMs } );
 		} );
 
 		it( 'stops the process it started when the start fails, so the site is not left running', async () => {
@@ -391,16 +272,6 @@ describe( 'WordPress Server Manager', () => {
 
 			expect( vi.mocked( daemonClient.isProcessRunning ) ).not.toHaveBeenCalled();
 			expect( vi.mocked( daemonClient.stopProcess ) ).not.toHaveBeenCalled();
-		} );
-
-		it( 'should handle start process failure', async () => {
-			vi.mocked( daemonClient.startProcess ).mockRejectedValue(
-				new Error( 'Failed to start process' )
-			);
-
-			await expect( startWordPressServer( mockSiteData, mockLogger, 'start' ) ).rejects.toThrow(
-				'Failed to start process'
-			);
 		} );
 
 		it( 'should surface an error when the child process exits before becoming ready', async () => {

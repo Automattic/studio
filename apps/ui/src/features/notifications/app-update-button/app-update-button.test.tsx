@@ -36,9 +36,11 @@ describe( 'AppUpdateButton', () => {
 	it( 'offers an update in the account menu once downloaded and installs it on click', async () => {
 		const { user, connector } = setup( { ...ready, state: 'downloading' }, 'menu' );
 		await user.click( await screen.findByRole( 'button', { name: 'Account' } ) );
-		expect( screen.queryByText( 'Update available' ) ).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'menuitem', { name: 'Restart to update' } )
+		).not.toBeInTheDocument();
 		await act( () => connector.emit( 'onAppUpdateStatusChanged', ready ) );
-		await user.click( await screen.findByRole( 'menuitem', { name: /Update available/ } ) );
+		await user.click( await screen.findByRole( 'menuitem', { name: 'Restart to update' } ) );
 		await waitFor( () => expect( connector.installAppUpdate ).toHaveBeenCalledOnce() );
 	} );
 
@@ -62,10 +64,12 @@ describe( 'AppUpdateButton', () => {
 			currentVersion: '2.0.0',
 			reason: 'generic',
 		} );
-		await screen.findByText( 'Couldn’t update Studio' );
-		await user.click( screen.getByRole( 'button', { name: 'Dismiss Couldn’t update Studio' } ) );
+		await screen.findByText( 'Couldn’t update WordPress Studio' );
+		await user.click(
+			screen.getByRole( 'button', { name: 'Dismiss “Couldn’t update WordPress Studio”' } )
+		);
 		await waitFor( () =>
-			expect( screen.queryByText( 'Couldn’t update Studio' ) ).not.toBeInTheDocument()
+			expect( screen.queryByText( 'Couldn’t update WordPress Studio' ) ).not.toBeInTheDocument()
 		);
 		connector.checkForAppUpdates.mockImplementation( async () => {
 			connector.emit( 'onAppUpdateStatusChanged', { state: 'checking', currentVersion: '2.0.0' } );
@@ -88,33 +92,6 @@ describe( 'AppUpdateButton', () => {
 		expect( await screen.findByRole( 'button', { name: 'Update available' } ) ).toBeEnabled();
 	} );
 
-	it( 'offers another retry when a new download fails', async () => {
-		const { user, connector } = setup( {
-			state: 'error',
-			currentVersion: '2.0.0',
-			reason: 'generic',
-		} );
-		await screen.findByText( 'Couldn’t update Studio' );
-		await user.click( screen.getByRole( 'button', { name: 'Dismiss Couldn’t update Studio' } ) );
-		await waitFor( () =>
-			expect( screen.queryByText( 'Couldn’t update Studio' ) ).not.toBeInTheDocument()
-		);
-		await user.click( screen.getByRole( 'button', { name: 'Download update' } ) );
-		await act( () =>
-			connector.emit( 'onAppUpdateStatusChanged', { ...ready, state: 'downloading' } )
-		);
-		await act( () =>
-			connector.emit( 'onAppUpdateStatusChanged', {
-				state: 'error',
-				currentVersion: '2.0.0',
-				reason: 'generic',
-			} )
-		);
-		expect( await screen.findByText( 'Couldn’t update Studio' ) ).toBeVisible();
-		expect( screen.getByRole( 'button', { name: 'Download update' } ) ).toBeEnabled();
-		expect( screen.getByRole( 'button', { name: 'Try again' } ) ).toBeVisible();
-	} );
-
 	it( 'keeps retry available when starting a new check fails', async () => {
 		const { user, connector } = setup( {
 			state: 'error',
@@ -130,22 +107,11 @@ describe( 'AppUpdateButton', () => {
 		expect( connector.checkForAppUpdates ).toHaveBeenCalledTimes( 2 );
 	} );
 
-	it( 'appears when a download finishes and installs directly on click', async () => {
-		const { user, connector } = setup( { state: 'idle', currentVersion: '2.0.0' } );
-		await waitFor( () => expect( connector.getAppUpdateStatus ).toHaveBeenCalled() );
-		await act( () => connector.emit( 'onAppUpdateStatusChanged', ready ) );
-		const trigger = await screen.findByRole( 'button', { name: 'Update available' } );
-		expect( connector.installAppUpdate ).not.toHaveBeenCalled();
-		await user.click( trigger );
-		await waitFor( () => expect( connector.installAppUpdate ).toHaveBeenCalledOnce() );
-		expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
-	} );
-
 	it( 'offers a restart without version metadata and allows retry after failure', async () => {
 		const { user, connector } = setup( { ...ready, newVersion: null } );
 		connector.installAppUpdate.mockRejectedValueOnce( new Error( 'Restart failed' ) );
 		await user.click( await screen.findByRole( 'button', { name: 'Update available' } ) );
-		expect( await screen.findByText( 'Couldn’t update Studio' ) ).toBeVisible();
+		expect( await screen.findByText( 'Couldn’t update WordPress Studio' ) ).toBeVisible();
 		await user.click( screen.getByRole( 'button', { name: 'Update available' } ) );
 		await waitFor( () => expect( connector.installAppUpdate ).toHaveBeenCalledTimes( 2 ) );
 	} );

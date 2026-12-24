@@ -23,16 +23,19 @@ export default class AppSettings {
 	async openFromAppMenu( electronApp: ElectronApplication ) {
 		await electronApp.evaluate( ( { BrowserWindow } ) => {
 			const window = BrowserWindow.getAllWindows().find( ( candidate ) => candidate.isVisible() );
-			window?.webContents.send( 'user-settings', { tabName: 'general' } );
+			window?.webContents.send( 'user-settings', {} );
 		} );
 		await expect( this.page.getByRole( 'combobox' ).first() ).toBeVisible();
 	}
 
 	// The language change reloads the window, which reopens settings: wait for it first.
 	async closeWithEscape() {
-		await expect( this.page.getByRole( 'dialog' ) ).toBeVisible();
+		const settings = this.page
+			.getByRole( 'dialog' )
+			.and( this.page.locator( '[data-layout="settings"]' ) );
+		await expect( settings ).toBeVisible();
 		await this.page.keyboard.press( 'Escape' );
-		await expect( this.page.getByRole( 'dialog' ) ).toBeHidden();
+		await expect( settings ).toBeHidden();
 	}
 
 	async close() {
@@ -52,7 +55,7 @@ export default class AppSettings {
 	}
 
 	get instructionsInput() {
-		return this.page.getByRole( 'textbox', { name: 'WordPress Studio instructions' } );
+		return this.page.getByRole( 'textbox', { name: 'Instructions for new chats' } );
 	}
 
 	async selectColorScheme( name: 'System' | 'Light' | 'Dark' ) {

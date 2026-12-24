@@ -6,7 +6,7 @@ export function Kbd( {
 	className,
 	variant = 'default',
 	...props
-}: ComponentProps< 'kbd' > & { variant?: 'default' | 'outline' | 'settings' } ) {
+}: ComponentProps< 'kbd' > & { variant?: 'default' | 'outline' | 'settings' | 'inset' } ) {
 	return (
 		<kbd
 			data-slot="kbd"

@@ -21,13 +21,7 @@ import { getFileManager } from './get-file-manager';
 import type { SiteDetails } from '@/data/core';
 import type { ReactElement } from 'react';
 
-export type OpenInDestination =
-	| 'browser'
-	| 'wp-admin'
-	| 'files'
-	| 'editor'
-	| 'terminal'
-	| 'phpmyadmin';
+type OpenInDestination = 'browser' | 'wp-admin' | 'files' | 'editor' | 'terminal' | 'phpmyadmin';
 
 interface OpenInDestinationEntry {
 	id: OpenInDestination;
@@ -52,10 +46,7 @@ interface OpenInDestinationEntry {
  * there's no editor entry. Browser, WordPress admin and phpMyAdmin
  * start a stopped site first. A failure to open is reported.
  */
-export function useOpenInDestinations(
-	site: SiteDetails,
-	onOpen?: ( destination: OpenInDestination ) => void
-): OpenInDestinationEntry[] {
+export function useOpenInDestinations( site: SiteDetails ): OpenInDestinationEntry[] {
 	const connector = useConnector();
 	const { data: userPreferences } = useUserPreferences();
 	const { data: installedApps } = useInstalledApps();
@@ -75,7 +66,6 @@ export function useOpenInDestinations(
 	const isMac = /Mac/.test( navigator.platform );
 
 	const open = ( destination: OpenInDestination, label: string, run: () => Promise< unknown > ) => {
-		onOpen?.( destination );
 		void run().catch( ( error ) => {
 			console.error( `Failed to open the site in ${ destination }:`, error );
 			captureException( error );

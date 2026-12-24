@@ -10,12 +10,22 @@ export const DEFAULT_COLOR_SCHEME: ColorScheme = 'system';
 
 export const DEFAULT_HIDE_FRONTEND_ADMIN_BAR = false;
 
+export const PREVIEW_TOOLBAR_ACTIONS = [
+	'annotate',
+	'admin-bar',
+	'device-toolbar',
+	'screenshot',
+	'developer-tools',
+] as const;
+export type PreviewToolbarAction = ( typeof PREVIEW_TOOLBAR_ACTIONS )[ number ];
+export const DEFAULT_PREVIEW_TOOLBAR: readonly PreviewToolbarAction[] = [ 'annotate' ];
+
 export const QUIT_SITES_BEHAVIORS = [ 'stop', 'stop-and-auto-start', 'leave-running' ] as const;
 export type QuitSitesBehavior = ( typeof QUIT_SITES_BEHAVIORS )[ number ];
 
-export const DEFAULT_ACCENT_COLOR = '#3858e9';
-export const DEFAULT_TINT_INTENSITY = 0;
-export const DEFAULT_CONTRAST = 0;
+const DEFAULT_ACCENT_COLOR = '#3858e9';
+const DEFAULT_TINT_INTENSITY = 0;
+const DEFAULT_CONTRAST = 0;
 
 export interface ColorTint {
 	// A `#rrggbb` hex color.
@@ -66,6 +76,7 @@ export const INTERFACE_PREFERENCE_DEFAULTS = {
 	autoStartSiteOnChat: false,
 	openChatOnSiteStart: true,
 	hideFrontendAdminBar: DEFAULT_HIDE_FRONTEND_ADMIN_BAR,
+	previewToolbar: Array.from( DEFAULT_PREVIEW_TOOLBAR ),
 	batchAnnotations: true,
 	showRecentChats: true,
 	autoCollapseSites: true,
@@ -79,7 +90,14 @@ export const INTERFACE_PREFERENCE_DEFAULTS = {
 
 export const SIDEBAR_PINNED_SORTS = [ 'type', 'manual' ] as const;
 export type SidebarPinnedSort = ( typeof SIDEBAR_PINNED_SORTS )[ number ];
-export const SIDEBAR_SITE_SORTS = [ 'status', 'manual' ] as const;
+export const SIDEBAR_SITE_SORTS = [
+	'status',
+	'manual',
+	'name',
+	'domain',
+	'created',
+	'type',
+] as const;
 export type SidebarSiteSort = ( typeof SIDEBAR_SITE_SORTS )[ number ];
 export const SIDEBAR_CHAT_SORTS = [ 'updated', 'manual' ] as const;
 export type SidebarChatSort = ( typeof SIDEBAR_CHAT_SORTS )[ number ];

@@ -97,7 +97,10 @@ test.describe( 'Publish', () => {
 		);
 		const previewRow = dialog.getByRole( 'group', { name: 'Preview: Client review', exact: true } );
 		await previewRow.getByRole( 'button', { name: 'Preview actions', exact: true } ).click();
-		await page.getByRole( 'menuitem', { name: 'Copy link', exact: true } ).click();
+		const copyLink = page.getByRole( 'menuitem', { name: 'Copy link', exact: true } );
+		await copyLink.click();
+		await expect( copyLink.getByRole( 'status' ) ).toHaveText( 'Copied' );
+		await page.keyboard.press( 'Escape' );
 		await expect
 			.poll( () =>
 				session.electronApp.evaluate(
@@ -116,7 +119,6 @@ test.describe( 'Publish', () => {
 			name: 'Continue on WordPress.com',
 			exact: true,
 		} );
-		await expect( checkoutButton ).toHaveCSS( 'height', '36px' );
 		await checkoutButton.click();
 		await expect( dialog ).toBeVisible();
 		const checkoutUrl = () =>
@@ -208,18 +210,18 @@ test.describe( 'Publish', () => {
 				)
 			)
 			.toBe( 1 );
+		// The person paid to publish, so the push starts without another click.
+		await expect.poll( async () => ( await publishCalls() ).length ).toBe( 1 );
+		await expect( page.getByRole( 'alertdialog' ) ).toHaveCount( 0 );
+		await finishPublish();
 		await page.getByRole( 'button', { name: 'Publish…', exact: true } ).click();
 		const panel = page.getByRole( 'dialog', { name: 'Publish', exact: true } );
-		await expect( panel.getByRole( 'button', { name: 'Update', exact: true } ) ).toBeEnabled();
-		expect( await publishCalls() ).toHaveLength( 0 );
-		await expect( panel.getByRole( 'button', { name: 'What to publish' } ) ).toHaveCount( 0 );
-		await expect( page.getByRole( 'alertdialog' ) ).toHaveCount( 0 );
-		await panel.getByRole( 'button', { name: 'Update', exact: true } ).click();
-		await expect.poll( async () => ( await publishCalls() ).length ).toBe( 1 );
-		await finishPublish();
 
 		await panel.getByRole( 'button', { name: 'Update…', exact: true } ).click();
-		const confirmation = page.getByRole( 'alertdialog', { name: 'Publish changes?' } );
+		const confirmation = page.getByRole( 'alertdialog', {
+			name: 'Publish to example.wordpress.com?',
+			exact: true,
+		} );
 		await confirmation.getByRole( 'button', { name: 'What to publish' } ).click();
 		const database = page.getByRole( 'checkbox', { name: /^Database\b/ } );
 		await expect( database ).toBeChecked();
@@ -235,8 +237,10 @@ test.describe( 'Publish', () => {
 
 		await panel.getByRole( 'button', { name: 'Pull from live site…', exact: true } ).click();
 		const pull = page.getByRole( 'alertdialog', {
-			name: 'Update local site from example.wordpress.com?',
+			name: `Replace content on ${ site.name }?`,
+			exact: true,
 		} );
+		await expect( pull ).toHaveAccessibleDescription( /example\.wordpress\.com/ );
 		await pull.getByRole( 'combobox', { name: 'What to replace' } ).click();
 		await page.getByRole( 'option', { name: 'Content and settings only', exact: true } ).click();
 		await pull.getByRole( 'button', { name: 'Replace selected content', exact: true } ).click();

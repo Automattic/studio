@@ -5,10 +5,10 @@ import { parseJsonFromPhpOutput } from '@studio/common/lib/php-output-parser';
 import { __, sprintf } from '@wordpress/i18n';
 import { move } from 'fs-extra';
 import {
+	exportMysqlTables,
 	isMysqlSite,
 	listMysqlTables,
 	readSiteMysqlDatabase,
-	runMysqlCommand,
 } from 'cli/lib/mysql';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { replaceMysql8OnlyCollations } from 'cli/lib/sqlite-collations';
@@ -33,10 +33,8 @@ export async function exportDatabaseToFile(
 	finalDestination: string
 ): Promise< void > {
 	if ( isMysqlSite( site ) ) {
-		await runMysqlCommand( await readSiteMysqlDatabase( site.path ), [
-			'export',
-			finalDestination,
-		] );
+		const mysql = await readSiteMysqlDatabase( site.path );
+		await exportMysqlTables( mysql, finalDestination, await listMysqlTables( mysql ) );
 		return;
 	}
 
@@ -140,7 +138,7 @@ export async function exportDatabaseToMultipleFiles(
 		const fileName = `${ table }.sql`;
 		if ( mysql ) {
 			const finalDestination = path.join( finalDestinationDir, fileName );
-			await runMysqlCommand( mysql, [ 'export', finalDestination, table ] );
+			await exportMysqlTables( mysql, finalDestination, [ table ] );
 			tmpFiles.push( finalDestination );
 			continue;
 		}

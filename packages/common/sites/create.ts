@@ -28,6 +28,9 @@ export interface SiteCreateOptions {
 	// What `--blueprint` accepts (a URL, file, folder, zip or Library slug), or a Blueprint
 	// itself, which is written to a temp file.
 	blueprint?: string | Blueprint;
+	// A static site folder or an http(s) URL for `--from`, which imports it into the new site.
+	// `--from` conflicts with `--blueprint`, so a Blueprint is ignored when this is set.
+	staticImportSource?: string;
 	adminUsername?: string;
 	adminPassword?: string;
 	adminEmail?: string;
@@ -94,7 +97,9 @@ export function buildSiteCreateArgs( options: SiteCreateOptions ): {
 	}
 
 	let blueprintTempPath: string | undefined;
-	if ( typeof options.blueprint === 'string' ) {
+	if ( options.staticImportSource ) {
+		args.push( '--from', options.staticImportSource );
+	} else if ( typeof options.blueprint === 'string' ) {
 		args.push( '--blueprint', options.blueprint );
 	} else if ( options.blueprint ) {
 		blueprintTempPath = path.join( os.tmpdir(), `studio-blueprint-${ crypto.randomUUID() }.json` );

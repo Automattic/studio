@@ -1,10 +1,10 @@
-import { StrokeIcon } from './stroke-icon';
+import { Icon } from './icon';
 import type { ComponentProps } from 'react';
 
 export function CheckIcon( props: ComponentProps< 'svg' > ) {
 	return (
-		<StrokeIcon { ...props }>
-			<path vectorEffect="non-scaling-stroke" d="M5 13L9 17L19 7" />
-		</StrokeIcon>
+		<Icon { ...props }>
+			<path transform="translate(0.75 0.75) scale(0.9375)" d="M20 6L9 17L4 12" />
+		</Icon>
 	);
 }

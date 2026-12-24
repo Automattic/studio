@@ -1,59 +1,83 @@
 .questionBatch {
 	display: flex;
 	flex-direction: column;
-	gap: var( --space-1 );
+	align-items: flex-start;
+	gap: var( --chat-item-gap );
 	overflow-anchor: none;
+}
+
+.questionBatch > * {
+	max-inline-size: 100%;
+}
+
+.questionBubble {
+	composes: assistantText from '../message/style.module.css';
+}
+
+.questionBatch > .questionWithImages {
+	inline-size: 85%;
+}
+
+.questionBatch[data-inline-question] > .questionBubble {
+	padding-block-end: var( --space-message-inline );
+}
+
+.questionBatch[data-inline-question] > .questionBubble:not( .questionWithImages ) {
+	inline-size: min( 100%, 420px );
+}
+
+.customChoice {
+	display: grid;
+	grid-column: 1 / -1;
+	min-width: 0;
+}
+
+.customChoice .answerField::placeholder {
+	color: var( --muted-foreground );
+}
+
+.answerField {
+	background: transparent;
+	max-height: 8lh;
+	resize: none;
+}
+
+.answerField[data-variant='default'] {
+	border: 0;
+	font: inherit;
+}
+
+.answerField[data-variant='default']:focus-visible {
+	outline: none;
+	box-shadow: inset 0 0 0 var( --hairline-width ) var( --border );
 }
 
 .questionnaire:focus {
 	outline: none;
 }
 
-.questionCard {
-	--surface: light-dark( var( --surface-1 ), var( --surface-2 ) );
-	display: flex;
-	flex-direction: column;
-	gap: var( --space-2 );
-	width: 100%;
-	padding: var( --space-1_5 ) var( --space-2 );
-	border: var( --border-width ) solid var( --border );
-	border-radius: var( --radius-2xl );
-	background-color: var( --surface );
-}
-
 .questionFooter {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: var( --space-4 );
-	padding: var( --space-1 ) var( --space-1_5 );
-	padding-top: 0;
+	flex-wrap: wrap;
+	gap: var( --space-1 );
 }
 
-.questionPager,
-.questionActions {
+.actions {
 	display: flex;
 	align-items: center;
-}
-
-.questionPager {
+	margin-inline-start: auto;
 	gap: var( --space-2 );
 }
 
-.questionActions {
-	gap: var( --space-1 );
-	margin-inline-start: auto;
+.skipped {
+	font-size: var( --text-xs );
+	color: var( --muted-foreground );
 }
 
-.questionDot {
-	width: var( --space-2 );
-	height: var( --space-2 );
-	border-radius: var( --radius-full );
-	background-color: var( --border );
-}
-
-.questionDot[data-current] {
-	background-color: var( --muted-foreground );
+.writeAnswer {
+	justify-content: space-between;
 }
 
 .questionOptionImage,
@@ -63,7 +87,7 @@
 	flex-basis: 100%;
 	width: 100%;
 	aspect-ratio: 4 / 3;
-	border-radius: var( --radius-lg );
+	border-radius: var( --radius-attachment-thumbnail );
 	background-color: var( --background );
 }
 
@@ -96,70 +120,10 @@
 }
 
 .questionOptionZoom {
+	--button-background: var( --chat );
 	position: absolute;
 	top: var( --space-4 );
 	inset-inline-end: var( --space-4 );
-	box-shadow: var( --shadow-raised );
-}
-
-.questionOptionZoomPopup {
-	width: fit-content;
-	max-width: none;
-	padding: 0;
-	overflow: hidden;
-	border-radius: var( --radius-lg );
-}
-
-.questionOptionZoomArtwork {
-	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
-	position: relative;
-	display: block;
-	border-radius: inherit;
-}
-
-.questionOptionZoomImage {
-	display: block;
-	max-width: calc( 100vw - 2 * 24px );
-	max-height: calc( 100dvh - 2 * 24px );
-	border-radius: inherit;
-}
-
-.questionOptionZoomClose,
-.questionOptionZoomStep {
-	position: absolute;
-	box-shadow: var( --shadow-raised );
-}
-
-.questionOptionZoom,
-.questionOptionZoomClose,
-.questionOptionZoomStep {
-	--button-background: var( --chat );
-}
-
-.questionOptionZoomClose {
-	top: var( --space-2 );
-	inset-inline-end: var( --space-2 );
-}
-
-.questionOptionZoomStep {
-	top: 50%;
-	translate: 0 -50%;
-}
-
-.questionOptionZoomPrevious {
-	inset-inline-start: var( --space-2 );
-}
-
-.questionOptionZoomNext {
-	inset-inline-end: var( --space-2 );
-}
-
-.questionOptionZoomChoose {
-	position: absolute;
-	inset-inline: 0;
-	bottom: var( --space-3 );
-	width: fit-content;
-	margin-inline: auto;
 	box-shadow: var( --shadow-raised );
 }
 
@@ -177,4 +141,38 @@
 	.questionOptionImageLoading {
 		animation: none;
 	}
+}
+
+.progress {
+	display: flex;
+	align-items: center;
+	gap: var( --space-1 );
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	margin-inline-end: auto;
+	font-size: var( --text-xs );
+	color: var( --muted-foreground );
+}
+
+.forward:dir( rtl ) svg,
+.progress:dir( rtl ) svg {
+	transform: scaleX( -1 );
+}
+
+.summary {
+	composes: assistantText from '../message/style.module.css';
+	max-inline-size: 100%;
+	overflow-wrap: anywhere;
+}
+
+.summary dl {
+	display: grid;
+	gap: var( --space-2 );
+	margin: 0;
+}
+
+.summary dd {
+	margin: 0;
+	color: var( --muted-foreground );
+	white-space: pre-wrap;
 }

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useConnector } from '@/data/core';
 import { emitComposerTextQuote } from '@/features/chats/composer-text-quote';
+import { SAVE_IMAGE_ATTRIBUTE, saveImage } from '@/features/chats/save-image';
 
 // Elements carrying a message's full text opt in with this attribute, so a
 // right-click anywhere inside one can offer to copy the whole thing.
@@ -94,11 +95,12 @@ export function useTextContextMenu(): void {
 			const textControl = getTextControlAt( target );
 			const isEditable = isEditableAt( target, textControl );
 			const selectionText = getSelectionTextAt( target, textControl );
+			const image = target.closest( `img[${ SAVE_IMAGE_ATTRIBUTE }]` );
 
 			// Right-clicking something that isn't text — a menu, a button, the
 			// sidebar, empty canvas — has nothing to offer, so stay out of the
 			// way entirely rather than opening a menu of unrelated actions.
-			if ( ! messageText && ! codeText && ! isEditable && ! selectionText.trim() ) {
+			if ( ! messageText && ! codeText && ! isEditable && ! selectionText.trim() && ! image ) {
 				return;
 			}
 
@@ -111,7 +113,11 @@ export function useTextContextMenu(): void {
 				messageText,
 				...( codeText ? { codeText } : {} ),
 				...( quotableTextHost && selectionText.trim() ? { canQuoteSelection: true } : {} ),
+				...( image ? { canSaveImage: true } : {} ),
 			} ).then( ( result ) => {
+				if ( result?.action === 'save-image' && image instanceof HTMLImageElement ) {
+					saveImage( image.src, image.getAttribute( SAVE_IMAGE_ATTRIBUTE ) || 'image' );
+				}
 				if ( result?.action === 'quote-selection' ) {
 					const entryId = messageHost?.getAttribute( 'data-message-id' );
 					const sessionId = messageHost
@@ -119,7 +125,7 @@ export function useTextContextMenu(): void {
 						?.getAttribute( 'data-session-id' );
 					emitComposerTextQuote(
 						result.selectionText,
-						connector.capabilities.messageReplies && entryId && sessionId
+						entryId && sessionId
 							? { entryId, sessionId, excerpt: result.selectionText.slice( 0, 4000 ) }
 							: undefined
 					);
@@ -129,5 +135,5 @@ export function useTextContextMenu(): void {
 
 		document.addEventListener( 'contextmenu', handleContextMenu );
 		return () => document.removeEventListener( 'contextmenu', handleContextMenu );
-	}, [ showTextContextMenu, connector.capabilities.messageReplies ] );
+	}, [ showTextContextMenu ] );
 }

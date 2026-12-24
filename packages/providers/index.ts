@@ -20,6 +20,14 @@ export {
 	type AiModelId,
 	type ThinkingLevel,
 } from './models';
-export { getConnectMethod, getFormFields, needsHost, type FormField } from './connection';
+export {
+	getConnectMethod,
+	getFormFields,
+	getProviderAccountLabel,
+	needsHost,
+	type FormField,
+} from './connection';
 export { ConnectError, NotConnectedError, RemoteSiteError } from './errors';
+export { getSecretFields } from './secret';
 export type * from './types';
+export { ALL_SITE_AGENTS } from './types';

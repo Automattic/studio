@@ -1,16 +1,27 @@
+import { AGENT_APP_NAMES, AGENT_PLUGIN_URLS } from '@studio/common/lib/agent-apps';
 import { Badge, Button } from '@studio/ds';
-import { PlugIcon } from '@studio/ds/icons';
-import { __ } from '@wordpress/i18n';
+import { ExternalLinkIcon, PlugIcon } from '@studio/ds/icons';
+import { __, sprintf } from '@wordpress/i18n';
+import { useConnector, type AgentApp } from '@/data/core';
 import { useAgentApps, useConnectAgentApp } from '@/data/queries/use-agent-apps';
-import { getAgentAppConnectionName, getAgentAppDescription } from '@/data/settings-sections';
+import { getAgentAppDescription } from '@/data/settings-sections';
 import { AppIcon } from '@/features/sites';
 import { SettingsGroup, SettingsRow } from './rows';
 import styles from './style.module.css';
-import type { AgentApp } from '@/data/core';
 
 function AgentAppRow( { app }: { app: AgentApp } ) {
+	const appName = AGENT_APP_NAMES[ app.id ];
+	const connector = useConnector();
 	const connect = useConnectAgentApp();
 	const connected = app.installed && app.connected;
+	const pluginUrl = ! connected && AGENT_PLUGIN_URLS[ app.id ];
+	let description = getAgentAppDescription( app.id );
+	if ( pluginUrl ) {
+		description =
+			app.id === 'cursor'
+				? __( 'Install or manage the WordPress Studio plugin in Cursor.' )
+				: __( 'Install the WordPress Studio plugin in ChatGPT.' );
+	}
 	const isUpdate = !! app.updateStatus;
 	const pending = connect.isPending || app.updateStatus === 'updating';
 	const canRetry = !! connect.error || app.updateStatus === 'failed';
@@ -28,11 +39,13 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 		if ( canRetry ) {
 			return __( 'Retry' );
 		}
-		return isUpdate ? __( 'Update' ) : __( 'Install' );
+		if ( isUpdate ) return __( 'Update' );
+		// translators: %s is the name of an agent app, such as Claude Code.
+		return sprintf( __( 'Add to %s' ), appName );
 	};
 	return (
 		<SettingsRow
-			title={ getAgentAppConnectionName( app.id ) }
+			title={ appName }
 			settingId={ `agent-app-${ app.id }` }
 			badge={
 				connected ? (
@@ -41,19 +54,10 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 					</Badge>
 				) : null
 			}
-			icon={
-				<AppIcon
-					app={ app.id }
-					fallback={
-						<span className={ styles.appIconFallback }>
-							<PlugIcon />
-						</span>
-					}
-				/>
-			}
+			icon={ <AppIcon app={ app.id } fallback={ <PlugIcon /> } /> }
 			description={
 				<>
-					{ getAgentAppDescription( app.id ) }
+					{ description }
 					{ connect.error ? (
 						<span role="alert" className={ styles.agentAppError }>
 							{ connect.error.message }
@@ -62,8 +66,16 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 				</>
 			}
 		>
-			{ ( control ) =>
-				showAction ? (
+			{ ( control ) => {
+				if ( pluginUrl ) {
+					return (
+						<Button { ...control } onClick={ () => void connector.openExternalUrl( pluginUrl ) }>
+							{ __( 'View plugin' ) }
+							<ExternalLinkIcon data-icon="inline-end" />
+						</Button>
+					);
+				}
+				return showAction ? (
 					<Button
 						{ ...control }
 						disabled={ ! app.installed || pending }
@@ -74,8 +86,8 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 					>
 						{ getActionLabel() }
 					</Button>
-				) : null
-			}
+				) : null;
+			} }
 		</SettingsRow>
 	);
 }
@@ -83,7 +95,7 @@ function AgentAppRow( { app }: { app: AgentApp } ) {
 export function AgentAppsSection() {
 	const apps = useAgentApps();
 	return (
-		<SettingsGroup>
+		<SettingsGroup settingId="external-ai-apps" title={ __( 'Agent apps' ) }>
 			{ apps.isPending ? <SettingsRow title={ __( 'Loading apps…' ) } /> : null }
 			{ apps.isError ? (
 				<SettingsRow title={ __( 'Couldn’t load apps.' ) }>

@@ -14,6 +14,7 @@ import { getImportStatusMessage } from '@studio/common/lib/import-progress';
 import { getServerFilesPath } from '@studio/common/lib/well-known-paths';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
 import { __, _n, sprintf } from '@wordpress/i18n';
+import { saveCheckpointBefore } from 'cli/lib/checkpoints';
 import {
 	clearSiteLatestCliPid,
 	getSiteByFolder,
@@ -23,11 +24,10 @@ import { connectToDaemon, disconnectFromDaemon, emitCliEvent } from 'cli/lib/dae
 import { ImportExportEventEmitter } from 'cli/lib/import-export/events';
 import { DEFAULT_IMPORTER_OPTIONS, getImporter } from 'cli/lib/import-export/import/import-manager';
 import { getBackupFileType } from 'cli/lib/import-export/utils';
-import { assertStorageAvailable } from 'cli/lib/site-capacity';
-import { withSiteOperation } from 'cli/lib/site-operations';
+import { markSiteRestarting, withSiteOperation } from 'cli/lib/site-operations';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { reportSyncActivity } from 'cli/lib/sync-activity';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { classifyImportFailure } from 'cli/lib/utils';
 import {
 	isServerRunning,
@@ -78,9 +78,6 @@ function forwardImportEvents(
 	} );
 	emitter.on( ValidatorEvents.IMPORT_VALIDATION_COMPLETE, () => {
 		send( [ ValidatorEvents.IMPORT_VALIDATION_COMPLETE, undefined ] );
-	} );
-	emitter.on( ValidatorEvents.IMPORT_VALIDATION_ERROR, ( error ) => {
-		send( [ ValidatorEvents.IMPORT_VALIDATION_ERROR, error ] );
 	} );
 	emitter.on( BackupExtractEvents.BACKUP_EXTRACT_START, () => {
 		send( [ BackupExtractEvents.BACKUP_EXTRACT_START, undefined ] );
@@ -156,13 +153,6 @@ export function handleImportEvents(
 
 	emitter.on( ValidatorEvents.IMPORT_VALIDATION_COMPLETE, () => {
 		logger.reportSuccess( __( 'Backup validated' ) );
-	} );
-
-	emitter.on( ValidatorEvents.IMPORT_VALIDATION_ERROR, ( error ) => {
-		throw new LoggerError(
-			__( 'Backup validation failed' ),
-			error instanceof Error ? error : undefined
-		);
 	} );
 
 	emitter.on( BackupExtractEvents.BACKUP_EXTRACT_START, () => {
@@ -277,6 +267,10 @@ export function handleImportEvents(
 	// that error carries the failure `code` for analytics — a wrap here would discard it.
 }
 
+/**
+ * Imports the backup into the site, first saving a "Before import" checkpoint of it when the site
+ * gets automatic checkpoints.
+ */
 export async function runCommand(
 	siteFolder: string,
 	importFile: string,
@@ -320,13 +314,14 @@ async function importBackup(
 				'file_not_found'
 			);
 		}
-		// A backup unpacks to about twice its archive.
-		await assertStorageAvailable( () => fs.statSync( importFile ).size * 2, siteFolder );
+
+		await saveCheckpointBefore( site, 'import', logger, LoggerAction.SAVE_CHECKPOINT );
 
 		wasServerRunning = !! ( await isServerRunning( site.id ) );
 
 		if ( wasServerRunning ) {
 			logger.reportStart( LoggerAction.STOP_SITE, __( 'Stopping WordPress server…' ) );
+			await markSiteRestarting( site.id );
 			await stopWordPressServer( site.id );
 			await clearSiteLatestCliPid( site.id );
 			logger.reportSuccess( __( 'WordPress server stopped' ) );
@@ -365,7 +360,13 @@ async function importBackup(
 		importError = error;
 	} finally {
 		try {
-			if ( site && ( wasServerRunning || alwaysStartServer ) ) {
+			// A failure before the server was stopped, such as a checkpoint that couldn't be saved,
+			// leaves it running: starting it again would wait out the start timeout.
+			if (
+				site &&
+				( wasServerRunning || alwaysStartServer ) &&
+				! ( await isServerRunning( site.id ) )
+			) {
 				logger.reportStart(
 					LoggerAction.INSTALL_SQLITE,
 					__( 'Setting up SQLite integration, if needed…' )
@@ -451,7 +452,6 @@ async function recordSiteImportEvent( props: {
 	try {
 		await recordTracksEvent( TRACKS_EVENTS.SITE_IMPORT, {
 			...props,
-			...getTracksOrigin(),
 		} );
 	} catch {
 		// Best-effort telemetry — never block or fail the import.

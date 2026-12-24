@@ -58,7 +58,7 @@ export async function popupMenu( position?: { x: number; y: number } ) {
 	menu.popup( { window: window ?? undefined, ...position } );
 }
 
-export function buildViewMenuItems( {
+function buildViewMenuItems( {
 	isDevelopment,
 	isAlwaysOnTop,
 	devTools,
@@ -208,7 +208,7 @@ async function getAppMenu( mainWindow: BrowserWindow | null ) {
 					label: __( 'Settings…' ),
 					accelerator: 'CommandOrControl+,',
 					click: async () => {
-						void sendIpcEventToRenderer( 'user-settings', { tabName: 'general' } );
+						void sendIpcEventToRenderer( 'user-settings', {} );
 					},
 				},
 				{ type: 'separator' },
@@ -365,15 +365,15 @@ async function getAppMenu( mainWindow: BrowserWindow | null ) {
 					},
 				},
 				{
-					label: __( "What's New" ),
-					click: async () => {
+					label: __( 'What’s New' ),
+					click: () => {
 						void sendIpcEventToRenderer( 'show-whats-new' );
 					},
 				},
 				{
-					label: __( 'Getting Started' ),
+					label: __( 'Take a tour' ),
 					click: async () => {
-						void sendIpcEventToRenderer( 'show-getting-started' );
+						void sendIpcEventToRenderer( 'replay-tour' );
 					},
 				},
 				{ type: 'separator' },

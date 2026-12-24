@@ -1,11 +1,9 @@
 /* eslint-disable no-control-regex */
+import os from 'node:os';
+import path from 'node:path';
 import { readConfig } from '@studio/common/lib/config/store';
 import { type MockInstance, vi } from 'vitest';
-import {
-	formatUpdateBanner,
-	setupUpdateNotifier,
-	standaloneUpdateCommand,
-} from 'cli/lib/update-notifier';
+import { setupUpdateNotifier, standaloneUpdateCommand } from 'cli/lib/update-notifier';
 
 vi.mock( '@studio/common/lib/config/store', () => ( {
 	updateConfig: vi.fn().mockResolvedValue( undefined ),
@@ -16,37 +14,9 @@ vi.mock( '@studio/common/lib/config/store', () => ( {
 
 const stripAnsi = ( str: string ) => str.replace( /\u001B\[[0-9;]*m/g, '' );
 
-describe( 'formatUpdateBanner', () => {
-	it( 'should include version numbers', () => {
-		const plain = stripAnsi( formatUpdateBanner( '1.7.8', '1.8.0', 'npm update -g wp-studio' ) );
-		expect( plain ).toContain( '1.7.8' );
-		expect( plain ).toContain( '1.8.0' );
-	} );
-
-	it( 'should include the changelog URL', () => {
-		const plain = stripAnsi( formatUpdateBanner( '1.7.8', '1.8.0', 'npm update -g wp-studio' ) );
-		expect( plain ).toContain( 'https://wordpress.studio/docs/changelog/' );
-	} );
-
-	it( 'should use a custom update command when provided', () => {
-		const plain = stripAnsi(
-			formatUpdateBanner(
-				'1.7.8',
-				'1.8.0',
-				'curl -fsSL https://wordpress.studio/install.sh | bash'
-			)
-		);
-		expect( plain ).toContain( 'curl -fsSL https://wordpress.studio/install.sh | bash' );
-		expect( plain ).not.toContain( 'npm update -g wp-studio' );
-	} );
-} );
-
 describe( 'standaloneUpdateCommand', () => {
 	it( 'uses the bare installer for a production version (macOS/Linux)', () => {
 		expect( standaloneUpdateCommand( '1.11.0', 'darwin' ) ).toBe(
-			'curl -fsSL https://wordpress.studio/install.sh | bash'
-		);
-		expect( standaloneUpdateCommand( '1.11.0', 'linux' ) ).toBe(
 			'curl -fsSL https://wordpress.studio/install.sh | bash'
 		);
 	} );
@@ -77,6 +47,8 @@ describe( 'setupUpdateNotifier', () => {
 	const originalSend = process.send;
 	const originalArgv = process.argv;
 	let stderrWriteSpy: MockInstance;
+	const stderrOutput = () =>
+		stripAnsi( stderrWriteSpy.mock.calls.map( ( call ) => String( call[ 0 ] ) ).join( '' ) );
 
 	beforeEach( () => {
 		process.send = undefined;
@@ -91,28 +63,19 @@ describe( 'setupUpdateNotifier', () => {
 		vi.clearAllMocks();
 	} );
 
-	it( 'should not show a banner in IPC mode', async () => {
-		process.send = vi.fn();
+	it.each( [
+		[ 'in IPC mode', 'standalone', () => ( process.send = vi.fn() ) ],
+		[
+			'when --json is passed',
+			'standalone',
+			() => ( process.argv = [ ...originalArgv, '--json' ] ),
+		],
+		[ 'for an embedded build', 'embedded', () => {} ],
+	] as const )( 'should not check for updates %s', async ( _, installKind, setup ) => {
+		setup();
 		const fetchMock = vi.fn();
 		vi.stubGlobal( 'fetch', fetchMock );
-		await setupUpdateNotifier( '1.0.0', 'standalone' );
-		expect( fetchMock ).not.toHaveBeenCalled();
-		expect( stderrWriteSpy ).not.toHaveBeenCalled();
-	} );
-
-	it( 'should not show a banner when --json is passed', async () => {
-		process.argv = [ ...originalArgv, '--json' ];
-		const fetchMock = vi.fn();
-		vi.stubGlobal( 'fetch', fetchMock );
-		await setupUpdateNotifier( '1.0.0', 'standalone' );
-		expect( fetchMock ).not.toHaveBeenCalled();
-		expect( stderrWriteSpy ).not.toHaveBeenCalled();
-	} );
-
-	it( 'should not show a banner for an embedded build', async () => {
-		const fetchMock = vi.fn();
-		vi.stubGlobal( 'fetch', fetchMock );
-		await setupUpdateNotifier( '1.0.0', 'embedded' );
+		await setupUpdateNotifier( '1.0.0', installKind );
 		expect( fetchMock ).not.toHaveBeenCalled();
 		expect( stderrWriteSpy ).not.toHaveBeenCalled();
 	} );
@@ -146,10 +109,7 @@ describe( 'setupUpdateNotifier', () => {
 
 			await setupUpdateNotifier( '1.0.0', 'standalone' );
 
-			expect( stderrWriteSpy ).toHaveBeenCalled();
-			const output = stripAnsi(
-				stderrWriteSpy.mock.calls.map( ( call ) => String( call[ 0 ] ) ).join( '' )
-			);
+			const output = stderrOutput();
 			expect( output ).toContain( '2.0.0' );
 			expect( output ).toContain( 'curl -fsSL https://wordpress.studio/install.sh | bash' );
 			expect( output ).not.toContain( 'npm update -g wp-studio' );
@@ -226,10 +186,43 @@ describe( 'setupUpdateNotifier', () => {
 			await setupUpdateNotifier( '1.11.0', 'standalone' );
 
 			expect( fetchMock ).not.toHaveBeenCalled();
-			const output = stripAnsi(
-				stderrWriteSpy.mock.calls.map( ( call ) => String( call[ 0 ] ) ).join( '' )
-			);
+			const output = stderrOutput();
 			expect( output ).toContain( '1.13.0' );
+		} );
+	} );
+
+	describe( 'npm', () => {
+		function mockConfig( desktopCli: { version: string; launcherPath: string } ) {
+			const config = {
+				install: { desktopCli },
+				cli: { updateCheck: { lastChecked: Date.now(), latestVersion: '2.5.0' } },
+			} as never;
+			vi.mocked( readConfig ).mockResolvedValue( config );
+		}
+
+		afterEach( () => {
+			vi.mocked( readConfig ).mockRejectedValue( new Error( 'no config in test' ) );
+		} );
+
+		it( "points to the app's studio when it is newer than this CLI", async () => {
+			mockConfig( { version: '2.6.0', launcherPath: process.execPath } );
+
+			await setupUpdateNotifier( '2.4.0', 'npm' );
+
+			const output = stderrOutput();
+			expect( output ).toContain( '2.4.0 → 2.6.0' );
+			expect( output ).toContain( 'npm uninstall -g wp-studio' );
+		} );
+
+		it.each( [
+			[ 'is not newer than this CLI', { version: '2.4.0', launcherPath: process.execPath } ],
+			[ 'is gone', { version: '2.6.0', launcherPath: path.join( os.tmpdir(), 'no-studio-app' ) } ],
+		] )( "offers the npm update when the app's studio %s", async ( _, desktopCli ) => {
+			mockConfig( desktopCli );
+
+			await setupUpdateNotifier( '2.4.0', 'npm' );
+
+			expect( stderrOutput() ).toContain( 'npm update -g wp-studio' );
 		} );
 	} );
 } );

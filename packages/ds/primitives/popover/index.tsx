@@ -51,6 +51,7 @@ export function Popup( {
 	variant = 'floating',
 	instant = false,
 	'data-color-scheme': colorScheme,
+	preserveWindowDrag = false,
 	'aria-label': ariaLabel,
 	'aria-describedby': ariaDescribedBy,
 	'aria-hidden': ariaHidden,
@@ -72,9 +73,10 @@ export function Popup( {
 	style?: CSSProperties;
 	initialFocus?: PopupProps[ 'initialFocus' ];
 	finalFocus?: PopupProps[ 'finalFocus' ];
-	variant?: 'floating' | 'commands' | 'tooltip';
+	variant?: 'floating' | 'compact' | 'commands' | 'tooltip';
 	instant?: boolean;
 	'data-color-scheme'?: 'light' | 'dark';
+	preserveWindowDrag?: boolean;
 	'aria-label'?: string;
 	'aria-describedby'?: string;
 	'aria-hidden'?: PopupProps[ 'aria-hidden' ];
@@ -101,6 +103,7 @@ export function Popup( {
 			>
 				<BasePopover.Popup
 					data-slot="popover-content"
+					data-preserve-window-drag={ preserveWindowDrag || undefined }
 					data-instant={ instant || undefined }
 					initialFocus={ initialFocus }
 					finalFocus={ finalFocus }
@@ -114,7 +117,10 @@ export function Popup( {
 						) : variant === 'tooltip' ? (
 							<div className={ clsx( tooltipStyles.content, className ) } style={ style } />
 						) : (
-							<FloatingSurface className={ className } style={ style } />
+							<FloatingSurface
+								className={ clsx( variant === 'compact' && styles.compact, className ) }
+								style={ style }
+							/>
 						)
 					}
 				>

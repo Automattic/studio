@@ -26,9 +26,7 @@ export function renderConversation(
 				startedAt={ null }
 				pendingQuestions={ new Set() }
 				pendingAnswers={ {} }
-				freeFormQuestion={ null }
 				onAnswerQuestion={ vi.fn() }
-				onChooseFreeForm={ vi.fn() }
 				{ ...props }
 			/>
 		</AppProviders>
@@ -75,12 +73,10 @@ function InteractiveConversation( {
 			startedAt={ null }
 			pendingQuestions={ new Set( pendingQuestionTexts ) }
 			pendingAnswers={ pendingAnswers }
-			freeFormQuestion={ null }
 			onAnswerQuestion={ ( question, label ) => {
 				onAnswerQuestion( question, label );
 				setPendingAnswers( ( answers ) => ( { ...answers, [ question ]: label } ) );
 			} }
-			onChooseFreeForm={ () => {} }
 		/>
 	);
 }
@@ -92,7 +88,6 @@ export function loadedSession( entries: SessionEntry[] ): LoadedAiSession {
 			filePath: '/tmp/session-1.json',
 			createdAt: '2026-06-05T12:00:00.000Z',
 			updatedAt: '2026-06-05T12:00:00.000Z',
-			activeEnvironment: 'local',
 			eventCount: entries.length,
 		},
 		entries,

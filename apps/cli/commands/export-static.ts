@@ -1,11 +1,12 @@
 import path from 'path';
 import { SiteCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { runCommand as startSite } from 'cli/commands/site/start';
 import { Mode as StopMode, runCommand as stopSite } from 'cli/commands/site/stop';
 import { getSiteByFolder, getSiteUrl } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { isSiteRunning } from 'cli/lib/site-utils';
+import { assertRunsOnSqlite } from 'cli/lib/mysql';
 import { exportStaticSite } from 'cli/lib/static-export';
 import { onCancel } from 'cli/lib/sync-activity';
 import { Logger, LoggerError } from 'cli/logger';
@@ -25,6 +26,7 @@ export async function runCommand(
 	onStep?: ( step: StaticExportStep ) => void
 ): Promise< void > {
 	const site = await getSiteByFolder( sitePath );
+	assertRunsOnSqlite( site, __( 'Static exports aren’t supported for MySQL sites yet.' ) );
 
 	await connectToDaemon();
 	const wasRunning = await isSiteRunning( site.id );
@@ -46,7 +48,7 @@ export async function runCommand(
 		await beforeExport?.();
 		onStep?.( 'generatingStaticSite' );
 		logger.reportStart( LoggerAction.EXPORT_SITE, __( 'Generating static site…' ) );
-		await exportStaticSite( {
+		const { skippedUrls } = await exportStaticSite( {
 			site,
 			sourceUrl: getSiteUrl( site ),
 			outputDir,
@@ -54,6 +56,20 @@ export async function runCommand(
 			overwrite,
 			onProgress: ( message ) => logger.reportProgress( message ),
 		} );
+		if ( skippedUrls.length ) {
+			logger.reportWarning(
+				sprintf(
+					// translators: 1: number of pages or files, 2: list of their URLs.
+					_n(
+						'%1$d page or file could not be exported: %2$s',
+						'%1$d pages or files could not be exported: %2$s',
+						skippedUrls.length
+					),
+					skippedUrls.length,
+					formatSkippedUrls( skippedUrls )
+				)
+			);
+		}
 		logger.reportSuccess( sprintf( __( 'Static site exported to %s' ), outputDir ) );
 	} finally {
 		forgetStop();
@@ -62,6 +78,18 @@ export async function runCommand(
 		}
 		await stop();
 	}
+}
+
+const MAX_LISTED_SKIPPED_URLS = 5;
+
+function formatSkippedUrls( urls: string[] ): string {
+	const listed = urls
+		.slice( 0, MAX_LISTED_SKIPPED_URLS )
+		.map( ( url ) => ( URL.canParse( url ) ? new URL( url ).pathname : url ) )
+		.join( ', ' );
+	const more = urls.length - MAX_LISTED_SKIPPED_URLS;
+	// translators: 1: list of URLs, 2: number of URLs left out of the list.
+	return more > 0 ? sprintf( __( '%1$s and %2$d more' ), listed, more ) : listed;
 }
 
 export async function commandHandler( argv: CommandArgs< typeof builder > ) {

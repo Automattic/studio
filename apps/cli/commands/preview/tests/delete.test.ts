@@ -10,7 +10,6 @@ import {
 	deleteSnapshotFromConfig,
 	isSnapshotExpired,
 } from 'cli/lib/snapshots';
-import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { LoggerError } from 'cli/logger';
 import {
 	mockReportStart,
@@ -24,6 +23,7 @@ import { Mode, runCommand } from '../delete';
 
 vi.mock( '@studio/common/lib/auth-token', () => ( { readAuthToken: vi.fn() } ) );
 vi.mock( '@studio/common/lib/remote-sites', () => ( { forgetRemoteSite: vi.fn() } ) );
+vi.mock( '@studio/common/lib/site-tracks', () => ( { getSiteTracksProps: vi.fn() } ) );
 vi.mock( 'cli/lib/preview-sites' );
 vi.mock( 'cli/lib/cli-config/snapshots' );
 vi.mock( 'cli/lib/daemon-client' );
@@ -32,7 +32,7 @@ vi.mock( 'cli/lib/tracks', async ( importActual ) => {
 	const actual = await importActual< typeof import('cli/lib/tracks') >();
 	return { ...actual, recordTracksEvent: vi.fn() };
 } );
-vi.mock( 'cli/logger', () => ( {
+vi.mock( 'cli/logger', async () => ( {
 	Logger: class {
 		reportStart = mockReportStart;
 		reportSuccess = mockReportSuccess;
@@ -44,7 +44,9 @@ vi.mock( 'cli/logger', () => ( {
 		spinner = {};
 		currentAction = null;
 	},
-	LoggerError: class LoggerError extends Error {},
+	LoggerError: (
+		await vi.importActual< typeof import('cli/lib/logger-error') >( 'cli/lib/logger-error' )
+	).LoggerError,
 } ) );
 
 describe( 'Preview Delete Command', () => {
@@ -99,15 +101,7 @@ describe( 'Preview Delete Command', () => {
 			event: SNAPSHOT_EVENTS.DELETED,
 			data: { snapshotUrl: mockSiteUrl },
 		} );
-
-		expect( mockReportStart.mock.calls[ 0 ] ).toEqual( [ 'validate', 'Validating…' ] );
-		expect( mockReportStart.mock.calls[ 1 ] ).toEqual( [ 'delete', 'Deleting…' ] );
 		expect( mockReportSuccess.mock.calls[ 0 ] ).toEqual( [ 'Deletion successful' ] );
-
-		expect( recordTracksEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.PREVIEW_SITE_DELETE,
-			expect.objectContaining( { channel: 'studio-cli' } )
-		);
 	} );
 
 	it( 'should handle authentication errors', async () => {
@@ -173,11 +167,6 @@ describe( 'Preview Delete Command', () => {
 		);
 		expect( emitCliEvent ).toHaveBeenCalledWith( { event: SNAPSHOT_EVENTS.DELETED_ALL } );
 		expect( deleteSnapshotFromConfig ).not.toHaveBeenCalled();
-
-		expect( recordTracksEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.PREVIEW_SITE_DELETE_ALL,
-			expect.objectContaining( { count: 1, channel: 'studio-cli' } )
-		);
 	} );
 
 	it( 'should handle delete all preview sites errors', async () => {

@@ -8,7 +8,6 @@ import {
 	getPathFromPreviewUrl,
 	getPreviewRealm,
 	getRealmNavigationPath,
-	getRealmOpenEvent,
 	isWordPressAuthPath,
 	parseOmniboxInput,
 	PreviewAddressBar,
@@ -149,14 +148,6 @@ describe( 'preview realms', () => {
 		expect( getPreviewRealm( EMAIL_PREVIEW_PATH ) ).toBe( 'email' );
 	} );
 
-	it( 'maps realms to open events', () => {
-		expect( getRealmOpenEvent( 'frontend' ) ).toBe( 'studio_site_open_in_browser' );
-		expect( getRealmOpenEvent( 'admin' ) ).toBe( 'studio_site_open_wp_admin' );
-		expect( getRealmOpenEvent( 'database' ) ).toBe( 'studio_site_open_phpmyadmin' );
-		expect( getRealmOpenEvent( 'email' ) ).toBe( 'studio_site_open_email' );
-		expect( getRealmOpenEvent( 'design' ) ).toBe( 'studio_site_open_design_system' );
-	} );
-
 	it( 'routes admin paths through auto-login', () => {
 		expect( getRealmNavigationPath( '/wp-admin/plugins.php', SITE_URL ) ).toBe(
 			autoLoginPath( '/wp-admin/plugins.php' )
@@ -212,7 +203,7 @@ describe( 'PreviewAddressBar', () => {
 		await user.click( screen.getByRole( 'option', { name: /Example Site/ } ) );
 	} );
 
-	it( 'keeps remote addresses editable without local recent pages', async () => {
+	it( 'keeps remote addresses editable before the live preview reports a loaded page', async () => {
 		const user = userEvent.setup();
 		const { onNavigate } = renderAddressBar( { remote: true } );
 		const input = screen.getByRole( 'textbox', { name: 'Address' } );

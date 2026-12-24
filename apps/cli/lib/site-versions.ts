@@ -4,7 +4,7 @@ import path from 'path';
 import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
 import { writeFile } from 'atomically';
 import { listArchiveEntries } from 'cli/lib/archive';
-import { readSiteMysqlDatabase, runMysqlCommand } from 'cli/lib/mysql';
+import { hashMysqlTables, isMysqlSite, readSiteMysqlDatabase } from 'cli/lib/mysql';
 
 type FileEntry = { hash: string; size: number; mtimeMs: number };
 
@@ -94,6 +94,18 @@ async function hashFiles(
 	return files;
 }
 
+// Integers a number holds are written as numbers, so versions taken before big integers were read
+// stay the same.
+function serializeValue( _: string, value: unknown ): unknown {
+	if ( value instanceof Uint8Array ) {
+		return Buffer.from( value ).toString( 'base64' );
+	}
+	if ( typeof value === 'bigint' ) {
+		return Number.isSafeInteger( Number( value ) ) ? Number( value ) : value.toString();
+	}
+	return value;
+}
+
 /**
  * Hashes the rows of every table in the site's database, except the rows WordPress rewrites on its
  * own (see `isVolatileRow`, which `php/mysql.php` mirrors for MySQL sites).
@@ -115,17 +127,16 @@ async function hashDatabase( siteFolder: string ): Promise< string | null > {
 			.all() as { name: string }[];
 		for ( const { name } of tables ) {
 			hash.update( `table:${ name }\n` );
-			for ( const row of database
-				.prepare( `SELECT * FROM "${ name.replace( /"/g, '""' ) }" ORDER BY rowid` )
-				.iterate() as Iterable< Record< string, unknown > > ) {
+			const rows = database.prepare(
+				`SELECT * FROM "${ name.replace( /"/g, '""' ) }" ORDER BY rowid`
+			);
+			// Plugins store integers past what a JavaScript number holds, such as PHP_INT_MAX.
+			rows.setReadBigInts( true );
+			for ( const row of rows.iterate() as Iterable< Record< string, unknown > > ) {
 				if ( isVolatileRow( name, row ) ) {
 					continue;
 				}
-				hash.update(
-					JSON.stringify( Object.values( row ), ( _, value ) =>
-						value instanceof Uint8Array ? Buffer.from( value ).toString( 'base64' ) : value
-					) + '\n'
-				);
+				hash.update( JSON.stringify( Object.values( row ), serializeValue ) + '\n' );
 			}
 		}
 		return hash.digest( 'hex' );
@@ -138,16 +149,11 @@ async function hashDatabase( siteFolder: string ): Promise< string | null > {
  * The site's version: a hash of every file that makes up its content and of its database. The
  * site holds the same content as long as its version stays the same.
  */
-export async function getSiteVersion(
-	siteId: string,
-	siteFolder: string,
-	databaseEngine?: 'mysql'
-): Promise< string > {
+export async function getSiteVersion( siteId: string, siteFolder: string ): Promise< string > {
 	const files = await hashFiles( siteFolder, readHashCache( siteId ) );
-	const database =
-		databaseEngine === 'mysql'
-			? await runMysqlCommand( await readSiteMysqlDatabase( siteFolder ), [ 'hash' ] )
-			: await hashDatabase( siteFolder );
+	const database = isMysqlSite( { path: siteFolder } )
+		? await hashMysqlTables( await readSiteMysqlDatabase( siteFolder ) )
+		: await hashDatabase( siteFolder );
 	await writeHashCache( siteId, files );
 	const id = createHash( 'sha256' );
 	for ( const [ relativePath, { hash } ] of Object.entries( files ) ) {

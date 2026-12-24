@@ -66,17 +66,23 @@ import {
 } from 'cli/lib/dependency-management/paths';
 import { updateServerFiles } from 'cli/lib/dependency-management/setup';
 import { downloadWordPress } from 'cli/lib/dependency-management/wordpress';
+import { getExternalDatabaseError } from 'cli/lib/external-database';
 import { copyLanguagePackToSite } from 'cli/lib/language-packs';
+import { createMysqlDatabase, dropMysqlTables, type MysqlDatabase } from 'cli/lib/mysql';
+import { ensureWpConfig } from 'cli/lib/native-php/site-setup';
 import { validateSupportedPhpVersion } from 'cli/lib/php-versions';
 import { confirm, input, password, select } from 'cli/lib/prompts';
-import { assertSiteCapacity, assertSiteCountLimit } from 'cli/lib/site-capacity';
+import { assertSiteCapacity } from 'cli/lib/site-capacity';
 import { getPreferredSiteLanguage } from 'cli/lib/site-language';
 import { generateSiteName } from 'cli/lib/site-name';
 import { getDefaultSitePath } from 'cli/lib/site-paths';
-import { logSiteDetails, openSiteInBrowser, setupCustomDomain } from 'cli/lib/site-utils';
-import { runMysqlCommand, type MysqlDatabase } from 'cli/lib/mysql';
-import { ensureWpConfig } from 'cli/lib/native-php/site-setup';
-import { keepSqliteIntegrationUpdated, needsSqliteSetup } from 'cli/lib/sqlite-integration';
+import {
+	logSiteDetails,
+	openSiteInBrowser,
+	setupCustomDomain,
+	shouldOpenSiteInBrowser,
+} from 'cli/lib/site-utils';
+import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import {
 	completeSourceImport,
 	prepareSourceImport,
@@ -91,14 +97,13 @@ import {
 import {
 	classifySourceImport,
 	isUrl,
-	sourceSiteName,
 	type StaticSiteImportPlan,
 } from 'cli/lib/static-site-import/source';
-import { getTracksOrigin, recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { StatsGroup } from 'cli/lib/types/bump-stats';
 import { classifySiteCreateFailure, untildify } from 'cli/lib/utils';
 import { setUpSite, startWordPressServer } from 'cli/lib/wordpress-server-manager';
-import {} from 'cli/lib/wp-version-option';
+import { resolveReleasedWpVersion } from 'cli/lib/wp-version-option';
 import { Logger, LoggerError } from 'cli/logger';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { builder } from 'cli/commands/site/create.command';
@@ -193,7 +198,7 @@ async function validateBeforeSourceImport(
 	if ( isSiteInUse ) {
 		// A staged import resumes on the existing site, so its creation options aren't reapplied.
 		const canResume = isUrl( source )
-			? Boolean( stagedUrlImport( sitePath, source ) )
+			? stagedUrlImport( sitePath, source )
 			: hasStagedImportOf( sitePath, source );
 		if ( canResume ) {
 			return;
@@ -201,7 +206,6 @@ async function validateBeforeSourceImport(
 		throw new LoggerError( __( 'The selected directory is already in use.' ) );
 	}
 
-	assertSiteCountLimit( sites );
 	validateCustomDomain( options.customDomain, sites );
 
 	const adminEmail = options.adminEmail?.trim();
@@ -291,11 +295,27 @@ export async function runCommand(
 			throw new LoggerError( __( 'The selected directory is already in use.' ) );
 		}
 
-		assertSiteCountLimit( cliConfig.sites );
 		validateCustomDomain( options.customDomain, cliConfig.sites );
 
 		if ( options.mysql ) {
-			await runMysqlCommand( options.mysql, [ 'create' ] );
+			if ( isWordPressDirResult ) {
+				throw new LoggerError(
+					__(
+						'A folder that already has a WordPress site keeps its own database. Choose a new folder to run a site on this MySQL database.'
+					)
+				);
+			}
+			if ( ! ( await createMysqlDatabase( options.mysql ) ) ) {
+				throw new LoggerError(
+					sprintf(
+						// translators: %s: database name
+						__(
+							'The MySQL database "%s" already has tables. Choose another name to create a new database.'
+						),
+						options.mysql.name
+					)
+				);
+			}
 		}
 
 		logger.reportSuccess( __( 'Site configuration validated' ) );
@@ -306,7 +326,7 @@ export async function runCommand(
 			logger.reportSuccess( __( 'Site directory created' ) );
 		}
 
-		if ( options.wpVersion === 'latest' ) {
+		if ( ! isWordPressDirResult && options.wpVersion === 'latest' ) {
 			const bundledWPPath = path.join( getServerFilesPath(), 'wordpress-versions', 'latest' );
 
 			if ( ! ( await pathExists( bundledWPPath ) ) ) {
@@ -355,10 +375,6 @@ export async function runCommand(
 			await keepSqliteIntegrationUpdated( sitePath );
 			logger.reportSuccess( __( 'SQLite integration configured' ) );
 		}
-		const databaseEngine =
-			options.mysql || ( isWordPressDirResult && ! needsSqliteSetup( sitePath ) )
-				? ( 'mysql' as const )
-				: undefined;
 
 		try {
 			await installAiInstructionsToSite( { path: sitePath }, getAiInstructionsPath() );
@@ -423,9 +439,8 @@ export async function runCommand(
 				port,
 				phpVersion,
 				fileAccess: options.fileAccess,
-				databaseEngine,
 				status: 'ready',
-				isWpAutoUpdating: options.wpVersion === DEFAULT_WORDPRESS_VERSION,
+				isWpAutoUpdating: ! isWordPressDirResult && options.wpVersion === DEFAULT_WORDPRESS_VERSION,
 				customDomain: options.customDomain,
 				enableHttps: options.enableHttps,
 				landingPage: normalizeLandingPage( blueprint?.landingPage ),
@@ -471,7 +486,7 @@ export async function runCommand(
 				if ( ! options.skipLogDetails ) {
 					logSiteDetails( siteDetails );
 				}
-				if ( ! options.skipBrowser ) {
+				if ( shouldOpenSiteInBrowser( options.skipBrowser ) ) {
 					await openSiteInBrowser( siteDetails );
 				}
 			} catch ( error ) {
@@ -480,6 +495,13 @@ export async function runCommand(
 					if ( ! isWordPressDirResult ) {
 						await fs.promises.rm( sitePath, { recursive: true, force: true } );
 					}
+					if ( options.mysql ) {
+						await dropMysqlTables( options.mysql ).catch( console.error );
+					}
+				}
+				const externalDatabaseError = getExternalDatabaseError( sitePath, error );
+				if ( externalDatabaseError ) {
+					throw externalDatabaseError;
 				}
 				throw new LoggerError(
 					importRun
@@ -519,6 +541,13 @@ export async function runCommand(
 					if ( ! isWordPressDirResult ) {
 						await fs.promises.rm( sitePath, { recursive: true, force: true } );
 					}
+					if ( options.mysql ) {
+						await dropMysqlTables( options.mysql ).catch( console.error );
+					}
+				}
+				const externalDatabaseError = getExternalDatabaseError( sitePath, error );
+				if ( externalDatabaseError ) {
+					throw externalDatabaseError;
 				}
 				let message: string = __( 'Failed to set up WordPress' );
 				if ( importRun ) {
@@ -557,7 +586,6 @@ export async function runCommand(
 				ssl_enabled: !! options.enableHttps,
 				time_ms: Date.now() - createStartedAt,
 				...( await getSiteTracksProps( { siteFolder: sitePath } ) ),
-				...getTracksOrigin(),
 			} );
 		} catch {
 			// Best-effort telemetry — never block or fail a site creation.
@@ -585,8 +613,7 @@ export async function commandHandler(
 	argv: CommandArgs< typeof builder >,
 	dependencies: { liberate?: typeof liberateWebsite } = {}
 ) {
-	const sourceUrl = argv.from && isUrl( argv.from ) ? argv.from : undefined;
-	let siteName = argv.from ? sourceSiteName( argv.from, argv.name ) : argv.name;
+	let siteName = argv.name;
 	let sitePath = argv.path;
 	let wpVersion = argv.wp;
 	let phpVersion = argv.php;
@@ -599,56 +626,42 @@ export async function commandHandler(
 
 	// Validate and resolve the WordPress version against available versions before prompting
 	if ( wpVersion && wpVersion !== 'latest' && wpVersion !== 'nightly' ) {
+		defaultLogger.reportStart( LoggerAction.VALIDATE, __( 'Checking WordPress version…' ) );
+		let resolvedVersion: string;
 		try {
-			defaultLogger.reportStart( LoggerAction.VALIDATE, __( 'Checking WordPress version…' ) );
-			const availableVersions = await fetchWordPressVersions();
-			const matchedVersion = availableVersions.find(
-				( v ) => v.value === wpVersion || v.value.startsWith( wpVersion + '.' )
+			resolvedVersion = await resolveReleasedWpVersion( wpVersion );
+		} catch ( error ) {
+			defaultLogger.reportError(
+				error instanceof LoggerError ? error : new LoggerError( String( error ), error )
 			);
-			if ( ! matchedVersion ) {
-				const versionLabels = availableVersions
-					.filter( ( v ) => v.value !== 'latest' )
-					.map( ( v ) => v.label );
-				defaultLogger.reportError(
-					new LoggerError(
-						sprintf(
-							/* translators: %1$s: requested version, %2$s: list of available versions */
-							__( 'WordPress version "%1$s" is not available. Available versions: %2$s' ),
-							wpVersion,
-							versionLabels.join( ', ' )
-						)
-					)
-				);
-				return;
-			}
-			// Resolve short versions to full versions (e.g. "6.7" → "6.7.2")
-			if ( matchedVersion.value !== wpVersion ) {
-				defaultLogger.reportSuccess(
-					sprintf(
-						/* translators: %1$s: requested version, %2$s: resolved version */
-						__( 'WordPress version: %1$s → %2$s' ),
-						wpVersion,
-						matchedVersion.value
-					)
-				);
-			} else {
-				defaultLogger.reportSuccess(
-					sprintf(
-						/* translators: %s: WordPress version */
-						__( 'WordPress version: %s' ),
-						wpVersion
-					)
-				);
-			}
-			wpVersion = matchedVersion.value;
-		} catch {
-			// If we can't fetch versions (network issue), let it proceed and fail later
+			return;
 		}
+		// Resolve short versions to full versions (e.g. "6.7" → "6.7.2")
+		if ( resolvedVersion !== wpVersion ) {
+			defaultLogger.reportSuccess(
+				sprintf(
+					/* translators: %1$s: requested version, %2$s: resolved version */
+					__( 'WordPress version: %1$s → %2$s' ),
+					wpVersion,
+					resolvedVersion
+				)
+			);
+		} else {
+			defaultLogger.reportSuccess(
+				sprintf(
+					/* translators: %s: WordPress version */
+					__( 'WordPress version: %s' ),
+					wpVersion
+				)
+			);
+		}
+		wpVersion = resolvedVersion;
 	}
 
 	try {
 		if ( process.stdin.isTTY ) {
-			if ( ! siteName && ! sourceUrl ) {
+			// Static Site Importer titles a `--from` site the user does not name.
+			if ( ! siteName && ! argv.from ) {
 				const defaultName = await generateSiteName();
 				siteName = await input( {
 					message: __( 'Site name:' ),
@@ -797,14 +810,12 @@ export async function commandHandler(
 		if ( argv.from ) {
 			await validateBeforeSourceImport( sitePath, argv.from, config );
 			preparedImport = await prepareSourceImport( argv.from, sitePath, siteName, defaultLogger, {
-				siteNameIsExplicit: argv.name !== undefined,
 				staticSiteImporter: argv.staticSiteImporterPath
 					? { path: argv.staticSiteImporterPath }
 					: argv.staticSiteImporterUrl,
 				liberate: dependencies.liberate,
 			} );
 			config.blueprint = preparedImport.blueprint;
-			config.name = preparedImport.siteName;
 		} else if ( openedBlueprint ) {
 			config.blueprint = { contents: openedBlueprint.blueprint, uri: openedBlueprint.path };
 		}
@@ -836,7 +847,6 @@ export async function commandHandler(
 				source: config.source,
 				failure_reason: classifySiteCreateFailure( error, step ),
 				time_ms: Date.now() - startedAt,
-				...getTracksOrigin(),
 			} );
 		} catch {
 			// Best-effort telemetry — never mask the creation error.

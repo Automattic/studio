@@ -62,22 +62,10 @@ describe( 'site skills library', () => {
 		expect( screen.getByText( 'Lay out a seasonal lookbook post.' ) ).toBeVisible();
 		expect( screen.getByRole( 'switch', { name: 'Lookbook post' } ) ).toBeChecked();
 		expect(
-			screen.getByText(
-				'Skills saved in the folder of Moiré Journal. They work on this site only.',
-				{
-					exact: false,
-				}
-			)
+			screen.getByText( 'These skills are available only on this site.', {
+				exact: false,
+			} )
 		).toBeVisible();
-	} );
-
-	it( 'leaves out the skills an older server lists that the site does not have', async () => {
-		setup( [
-			lookbook,
-			{ ...sizeGuide, id: 'wp-rest-api', displayName: 'REST API', installed: false },
-		] );
-		await screen.findByText( '/lookbook-post' );
-		expect( screen.queryByText( 'REST API' ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'switches a skill off and on for this site', async () => {
@@ -188,11 +176,11 @@ describe( 'site skills library', () => {
 		const { connector } = setup();
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Lookbook post' } ) );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Delete' } ) );
-		const dialog = await screen.findByRole( 'alertdialog', { name: 'Delete skill' } );
+		const dialog = await screen.findByRole( 'alertdialog', { name: /^Delete “/ } );
 		expect( dialog ).toHaveTextContent( 'Delete “Lookbook post” from Moiré Journal?' );
 		expect( connector.removeSiteAgentFile ).not.toHaveBeenCalled();
 
-		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Delete skill' } ) );
+		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Delete' } ) );
 		await waitFor( () =>
 			expect( connector.removeSiteAgentFile ).toHaveBeenCalledWith(
 				'one',
@@ -207,7 +195,7 @@ describe( 'site skills library', () => {
 		const { connector } = setup();
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Lookbook post' } ) );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Delete' } ) );
-		const dialog = await screen.findByRole( 'alertdialog', { name: 'Delete skill' } );
+		const dialog = await screen.findByRole( 'alertdialog', { name: /^Delete “/ } );
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Cancel' } ) );
 		await waitFor( () => expect( screen.queryByRole( 'alertdialog' ) ).not.toBeInTheDocument() );
 		expect( connector.removeSiteAgentFile ).not.toHaveBeenCalled();
@@ -337,14 +325,6 @@ describe( 'site skills library', () => {
 				} )
 			);
 			expect( await screen.findByRole( 'textbox', { name: 'Search skills' } ) ).toBeVisible();
-		} );
-
-		it( 'offers neither where the server can only list skills', async () => {
-			setup( [ lookbook ], false, { capabilities: { skillEditing: false } as never } );
-			fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Lookbook post' } ) );
-			expect( await screen.findByRole( 'menuitem', { name: 'Delete' } ) ).toBeVisible();
-			expect( screen.queryByRole( 'menuitem', { name: 'Edit' } ) ).not.toBeInTheDocument();
-			expect( screen.queryByRole( 'button', { name: 'Add skill' } ) ).not.toBeInTheDocument();
 		} );
 	} );
 

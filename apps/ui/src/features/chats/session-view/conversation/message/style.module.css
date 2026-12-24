@@ -1,57 +1,42 @@
-.userTurn,
-.assistantTurn {
-	--message-body-width: min( 85cqw, 32rem );
+.userTurn {
+	--message-body-width: min( var( --chat-bubble-width, 82% ), 32rem );
 
 	container-type: inline-size;
-}
-
-.userTurn {
 	position: relative;
 	display: flex;
 	flex-direction: column;
 	align-items: flex-end;
-	row-gap: var( --chat-item-gap, var( --space-1 ) );
+	row-gap: var( --space-1 );
+}
+
+.userTurn[data-gallery-only] + .userTurn[data-gallery-only] {
+	margin-block-start: var( --chat-section-gap );
 }
 
 .userMessageRow {
 	display: flex;
+	flex-direction: row-reverse;
 	align-items: center;
-	justify-content: flex-end;
 	gap: var( --space-2 );
-	max-width: 100%;
+	width: 100%;
 }
 
-.annotationAttachment {
-	max-width: min( 80%, 240px );
-}
-
-.annotationElementTag {
-	composes: truncate from '@studio/ds/theme/recipes.module.css';
-	min-width: 0;
-}
-
-.annotationElementText {
-	composes: truncate from '@studio/ds/theme/recipes.module.css';
+.checkpointNote {
+	margin: 0;
 	color: var( --muted-foreground );
+	font-size: var( --text-xs );
 }
 
 .messageActions {
 	display: flex;
-	width: 100%;
+	width: fit-content;
 	align-items: center;
-	gap: 0;
 	flex: none;
 	opacity: 0;
-	pointer-events: auto;
+	pointer-events: none;
 }
 
-.userMessageRow > .messageActions {
-	width: fit-content;
-	align-self: center;
-	flex-direction: row-reverse;
-}
-
-.assistantTurn[data-actions-visible] > .messageActions,
+.messageActions:has( [aria-haspopup='menu'][aria-expanded='true'] ),
 .userTurn:is( :hover, :focus-within ) .messageActions,
 .assistantTurn:is( :hover, :focus-within ) > .messageActions {
 	opacity: 1;
@@ -65,56 +50,19 @@
 	}
 }
 
-@media ( hover: hover ) and ( pointer: fine ) {
-	.assistantTurn > .messageActions {
-		position: absolute;
-		inset-block-start: 100%;
-		inset-inline-start: 0;
-		z-index: 1;
-		padding-block-start: 0;
-	}
-
-	[data-speaker='assistant']:has( + [data-speaker='marker'] )
-		.assistantTurn[data-actions-visible]
-		> .messageActions {
-		position: static;
-	}
-}
-
-.userText,
-.assistantText {
-	--text-sm--line-height: calc( var( --text-sm ) * var( --leading-relaxed ) );
-
-	display: flex;
-	flex-direction: column;
-	gap: var( --space-2 );
-	min-width: 0;
-	max-width: 100%;
-	padding-block: var( --space-2 );
-	line-height: var( --text-sm--line-height );
-	overflow-wrap: break-word;
-}
-
 .userText {
-	composes: shape from '../bubble.module.css';
+	composes: text from '../bubble.module.css';
 	max-width: var( --message-body-width );
-	padding-inline: var( --space-3 );
-	border: none;
-	--muted: inherit;
-	--surface: var( --muted );
-	background-color: var( --surface );
-	color: var( --foreground );
+}
+
+.userText[data-side='user'] {
+	--surface: var( --accent );
+	letter-spacing: -0.007em;
+	color: var( --accent-foreground );
 }
 
 .userTextBody {
 	white-space: pre-wrap;
-}
-
-.assistantText {
-	padding-block: var( --space-1 );
-	width: fit-content;
-	max-width: calc( 100% - var( --space-6 ) );
-	color: var( --foreground );
 }
 
 .userAttachments {
@@ -127,18 +75,7 @@
 }
 
 .userImageAttachment {
-	composes: attachmentThumbnail from '@studio/ds/theme/recipes.module.css';
-}
-
-@container ( max-width: 400px ) {
-	.userImageAttachment {
-		width: 48px;
-		height: 48px;
-	}
-}
-
-.userImageAttachmentContent {
-	composes: attachmentThumbnailImage from '@studio/ds/theme/recipes.module.css';
+	max-width: 100%;
 }
 
 .userAttachment {
@@ -151,34 +88,95 @@
 
 .assistantTurn {
 	position: relative;
+	display: grid;
+	grid-template-columns: minmax( 0, max-content ) calc(
+			var( --chat-action-slots ) * var( --control-size-sm )
+		);
+	align-items: center;
+	gap: var( --space-2 );
+}
+
+.agentName {
 	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: 0;
-}
-
-.replyExcerpt {
-	padding-inline: var( --space-2 );
-	max-width: var( --message-body-width );
+	align-items: center;
+	gap: var( --space-1 );
 	color: var( --muted-foreground );
-	font-weight: var( --font-weight-normal );
+	font-size: var( --text-xs );
 }
 
-.replyExcerptText {
+.assistantText {
+	composes: text from '../bubble.module.css';
+	width: fit-content;
+}
+
+.referenceChip {
+	composes: shape from '../bubble.module.css';
+
+	max-width: var( --message-body-width );
+}
+
+.referenceChip[data-image-reply] {
+	border: none;
+	margin-inline-end: var( --space-1 );
+}
+
+.referenceChip[data-image-reply]:has( .referenceText ) {
+	height: var( --space-5 );
+}
+
+.replyPreview {
+	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
+	position: relative;
+	flex: none;
+	width: var( --control-size );
+	aspect-ratio: 1;
+	overflow: hidden;
+	border-radius: var( --radius-sm );
+	background: var( --muted );
+}
+
+.replyPreview img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.referenceChip[data-image-reply] > a {
+	padding-inline: 0;
+}
+.referenceChip[data-image-reply]:hover .referenceText {
+	text-decoration: underline;
+}
+
+.referenceChip + .userMessageRow > .userAttachments > .userAttachment:first-child {
+	border-start-end-radius: var( --radius-lg );
+}
+
+.referenceText {
 	composes: truncate from '@studio/ds/theme/recipes.module.css';
+	color: var( --muted-foreground );
 	min-width: 0;
 }
 
-.userTurn[data-highlighted] .userText,
-.userTurn[data-highlighted]:not( :has( .userText ) ),
-.assistantTurn[data-highlighted]:not( :has( > .assistantText ) ),
-.assistantTurn[data-highlighted] > .assistantText {
+.userTurn:focus,
+.assistantTurn:focus {
+	outline: none;
+}
+
+.assistantTurn:is( [data-highlighted], :focus-visible ) > .assistantText {
+	outline: var( --focus-width ) solid var( --ring );
+	outline-offset: var( --space-1 );
+}
+
+.userTurn:is( [data-highlighted], :focus-visible ) .userText,
+.userTurn:is( [data-highlighted], :focus-visible ):not( :has( .userText ) ) {
 	outline: var( --focus-width ) solid var( --ring );
 	outline-offset: var( --space-0_5 );
 }
 
-.userTurn[data-highlighted]:has( .userText ),
-.assistantTurn[data-highlighted]:has( > .assistantText ) {
+.userTurn:is( [data-highlighted], :focus-visible ):has( .userText ),
+.assistantTurn:is( [data-highlighted], :focus-visible ):has( > .assistantText ) {
 	outline: none;
 }
 
@@ -186,10 +184,7 @@
 	border-radius: var( --radius-md );
 }
 
-.userMessageRow > .messageActions .replyIcon,
-.assistantTurn:dir( rtl ) > .messageActions .replyIcon {
+.userTurn:dir( ltr ) .messageActions .replyIcon,
+.assistantTurn:dir( rtl ) .messageActions .replyIcon {
 	scale: -1 1;
-}
-.userMessageRow:dir( rtl ) > .messageActions .replyIcon {
-	scale: 1 1;
 }

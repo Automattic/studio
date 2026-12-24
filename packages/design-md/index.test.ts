@@ -57,6 +57,33 @@ components:
 
 const BASE = { version: 3, styles: { spacing: { padding: { top: '0px' } } } };
 
+const FIELD = {
+	color: { background: 'var:preset|color|background', text: 'var:preset|color|text' },
+	border: {
+		width: '1px',
+		style: 'solid',
+		color: 'var:preset|color|text',
+		radius: 'min(999px, 1.5rem)',
+	},
+	spacing: {
+		padding: {
+			top: 'var:preset|spacing|sm',
+			right: 'var:preset|spacing|md',
+			bottom: 'var:preset|spacing|sm',
+			left: 'var:preset|spacing|md',
+		},
+	},
+	typography: {
+		fontFamily: 'var:preset|font-family|nunito',
+		fontSize: 'var:preset|font-size|body',
+		fontWeight: '400',
+		lineHeight: '1.5',
+	},
+	':focus-visible': {
+		outline: { color: 'var:preset|color|primary', style: 'solid', width: '2px', offset: '2px' },
+	},
+};
+
 describe( 'parseDesignMd', () => {
 	it( 'rejects a document without front matter and one that never closes it', () => {
 		expect( () => parseDesignMd( '# No front matter\n' ) ).toThrow(
@@ -141,6 +168,9 @@ describe( 'themeJsonFromDesign', () => {
 							textTransform: 'uppercase',
 						},
 					},
+					textInput: FIELD,
+					select: FIELD,
+					label: { typography: { fontFamily: 'var:preset|font-family|nunito' } },
 				},
 			},
 		} );
@@ -148,6 +178,19 @@ describe( 'themeJsonFromDesign', () => {
 			'https://fonts.googleapis.com/css2?family=Fredoka:wght@700;800&family=Nunito:wght@400;700&display=swap'
 		);
 		expect( summary ).toBe( '4 colors, 2 font families, 4 text styles, 2 spacing steps' );
+	} );
+
+	it( "styles form fields with the button's radius, capped so a textarea keeps its corners", () => {
+		const fieldRadius = ( rounded: string ) =>
+			(
+				themeJsonFromDesign(
+					parseDesignMd( DESIGN_MD.replace( '"{rounded.pill}"', rounded ) ),
+					BASE
+				)!.themeJson.styles as { elements: { textInput: { border: { radius: string } } } }
+			 ).elements.textInput.border.radius;
+		expect( fieldRadius( '6px' ) ).toBe( '6px' );
+		expect( fieldRadius( '"0.5rem"' ) ).toBe( '0.5rem' );
+		expect( fieldRadius( '"{rounded.pill}"' ) ).toBe( 'min(999px, 1.5rem)' );
 	} );
 
 	it( 'returns undefined when the tokens have no colors', () => {
@@ -247,6 +290,80 @@ describe( 'applying drift', () => {
 			{ slug: 'extra', color: '#123456' }
 		);
 		expect( fixed.styles ).toEqual( themeJsonFromDesign( tokens, BASE )!.themeJson.styles );
+	} );
+
+	it( 'finds the colors the site uses in place of the DESIGN.md ones and settles them both ways', () => {
+		const themeJson = themeJsonFromDesign( tokens, BASE )!.themeJson;
+		const styles = themeJson.styles as {
+			color: Record< string, string >;
+			elements: { button: { color: Record< string, string > } };
+		};
+		styles.color.background = '#f0e6d2';
+		styles.color.text = 'var(--wp--preset--color--text)';
+		styles.elements.button.color.background = 'var:preset|color|accent-warm';
+		styles.elements.button.color.text = '#FFFFFF';
+		const drift = designDrift( tokens, themeJson );
+		expect( drift ).toEqual( [
+			{ kind: 'style-color', slug: 'background', design: '#fffdf7', theme: '#f0e6d2' },
+			{ kind: 'style-color', slug: 'button-background', design: '#e2231a', theme: '#f6c344' },
+		] );
+		expect( designDrift( tokens, applyDesignToThemeJson( tokens, themeJson, drift ) ) ).toEqual(
+			[]
+		);
+
+		const design = applyThemeToDesign( DESIGN_MD, drift );
+		expect( design ).toBe(
+			DESIGN_MD.replace( 'background: "#fffdf7"', 'background: "#f0e6d2"' ).replace(
+				'backgroundColor: "{colors.primary}"',
+				'backgroundColor: "{colors.accent-warm}"'
+			)
+		);
+		expect( designDrift( parseDesignMd( design ), themeJson ) ).toEqual( [] );
+	} );
+
+	it( 'settles a font theme.json swapped under its old slug', () => {
+		const themeJson = themeJsonFromDesign( tokens, BASE )!.themeJson;
+		const fonts = (
+			themeJson.settings as {
+				typography: { fontFamilies: { fontFamily: string }[] };
+			}
+		 ).typography.fontFamilies;
+		fonts[ 0 ].fontFamily = 'Georgia, serif';
+		const drift = designDrift( tokens, themeJson );
+		expect( drift ).toMatchObject( [ { kind: 'font-family', theme: 'Georgia' } ] );
+		expect(
+			designDrift( parseDesignMd( applyThemeToDesign( DESIGN_MD, drift ) ), themeJson )
+		).toEqual( [] );
+	} );
+
+	it( 'compares the styles saved in the Site Editor and marks the drifts they cause', () => {
+		const themeJson = themeJsonFromDesign( tokens, BASE )!.themeJson;
+		const saved = {
+			settings: {
+				typography: {
+					fontFamilies: {
+						custom: [ { slug: 'lora', name: 'Lora', fontFamily: 'Lora, serif' } ],
+					},
+				},
+			},
+			styles: {
+				color: { background: '#f0e6d2' },
+				typography: { fontFamily: 'var:preset|font-family|lora' },
+			},
+		};
+		expect( designDrift( tokens, themeJson, saved ) ).toEqual( [
+			{ kind: 'style-font', slug: 'body', design: 'Nunito', theme: 'Lora', siteEditor: true },
+			{
+				kind: 'style-color',
+				slug: 'background',
+				design: '#fffdf7',
+				theme: '#f0e6d2',
+				siteEditor: true,
+			},
+		] );
+		expect( applyThemeToDesign( DESIGN_MD, designDrift( tokens, themeJson, saved ) ) ).toContain(
+			'fontFamily: "Lora, sans-serif"'
+		);
 	} );
 
 	it( 'writes theme.json values back into the front matter and leaves the rest as written', () => {

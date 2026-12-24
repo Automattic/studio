@@ -1,12 +1,13 @@
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { ModelRegistry, SessionManager } from '@earendil-works/pi-coding-agent';
 import { findAiModel } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAgent } from '@studio/agent/node/agent';
-import { createFakeHost } from '../../tests/fake-host';
+import { createFakeHost, fakeSite } from '../../tests/fake-host';
 import type { AgentSessionEvent, CreateAgentSessionOptions } from '@earendil-works/pi-coding-agent';
 import type { StudioAgentTurnConfig } from '@studio/agent/node/runtime';
-import type { AiModelId } from '@studio/providers';
+import type { AiModelId, LiveSiteAccess } from '@studio/providers';
 
 const mocks = vi.hoisted( () => ( {
 	createAgentSession: vi.fn(),
@@ -15,6 +16,8 @@ const mocks = vi.hoisted( () => ( {
 	continueEvents: [] as AgentSessionEvent[][],
 	customMessages: [] as Array< { message: unknown; options: unknown } >,
 	onCustomMessage: null as ( () => void ) | null,
+	onPrompt: null as ( () => Promise< void > ) | null,
+	readToolRoots: [] as string[],
 	studioRoot: '/tmp/studio-ai-pi-runtime',
 	configRoot: '/tmp/studio-ai-pi-runtime-config',
 } ) );
@@ -31,7 +34,10 @@ vi.mock( '@earendil-works/pi-coding-agent', async ( importOriginal ) => {
 	return {
 		...actual,
 		createAgentSession: mocks.createAgentSession,
-		createReadTool: () => stub( 'Read' ),
+		createReadTool: ( root: string ) => {
+			mocks.readToolRoots.push( root );
+			return stub( 'Read' );
+		},
 		createWriteTool: () => stub( 'Write' ),
 		createEditTool: () => stub( 'Edit' ),
 		createBashTool: () => stub( 'Bash' ),
@@ -126,6 +132,25 @@ const assistantMessage = (
 	} ) as MessageEndEvent;
 
 class FakeSession {
+	private mediaListener?: ( event: AgentSessionEvent ) => Promise< void >;
+	agent = {
+		subscribe: ( listener: ( event: AgentSessionEvent ) => Promise< void > ) => {
+			this.mediaListener = listener;
+			return () => {
+				this.mediaListener = undefined;
+			};
+		},
+	};
+	async deliverUserMessage( text: string ) {
+		const message = {
+			role: 'user' as const,
+			content: [ { type: 'text' as const, text } ],
+			timestamp: 0,
+		};
+		await this.mediaListener?.( { type: 'message_start', message } );
+		return message.content;
+	}
+	steer = vi.fn().mockResolvedValue( undefined );
 	private listener?: ( event: AgentSessionEvent ) => void;
 	public state: { model: { id: string; provider: string }; messages: unknown[] };
 	public aborted = false;
@@ -147,6 +172,7 @@ class FakeSession {
 	}
 
 	async prompt( _text: string ): Promise< void > {
+		await mocks.onPrompt?.();
 		const events = mocks.nextEvents ?? DEFAULT_MOCK_EVENTS;
 		mocks.nextEvents = null;
 		for ( const event of events ) {
@@ -168,6 +194,10 @@ class FakeSession {
 
 	dispose(): void {
 		this.disposed = true;
+	}
+
+	get messages(): unknown[] {
+		return this.state.messages;
 	}
 }
 
@@ -230,20 +260,210 @@ async function runRuntime( {
 }
 
 describe( 'pi runtime', () => {
+	it( 'accepts a correction once the session is ready and rejects one after completion', async () => {
+		let finish!: () => void;
+		const pending = new Promise< void >( ( resolve ) => {
+			finish = resolve;
+		} );
+		const prompt = vi
+			.spyOn( FakeSession.prototype, 'prompt' )
+			.mockImplementationOnce( () => pending );
+		const turn = agent.runTurn( {
+			prompt: 'Start',
+			ai: await connect( 'balanced' ),
+			session: newSession(),
+			onEvent: () => {},
+		} );
+		const correction = turn.steer( 'Make it shorter' );
+		await expect( correction ).resolves.toBe( true );
+		expect( mocks.createdSessions.at( -1 )?.steer ).toHaveBeenCalledWith( 'Make it shorter', [] );
+		finish();
+		await turn.result;
+		await expect( turn.steer( 'Too late' ) ).resolves.toBe( false );
+		prompt.mockRestore();
+	} );
 	beforeEach( () => {
 		vi.unstubAllEnvs();
 		vi.stubEnv( 'WPCOM_AI_PROXY_BASE_URL', 'https://proxy.example.com' );
 		mocks.createdSessions.length = 0;
+		mocks.readToolRoots = [];
 		mocks.nextEvents = null;
 		mocks.continueEvents = [];
 		mocks.customMessages = [];
 		mocks.onCustomMessage = null;
+		mocks.onPrompt = null;
+		delete host.ui;
 		mocks.createAgentSession.mockReset();
 		mocks.createAgentSession.mockImplementation( async ( options: CreateAgentSessionOptions ) => {
 			const session = new FakeSession( options );
 			mocks.createdSessions.push( session );
 			return { session, extensionsResult: { extensions: [], errors: [], runtime: {} } };
 		} );
+	} );
+
+	it( 'imports only delivered corrections and appends their IDs before the model runs', async () => {
+		const site = { ...fakeSite, path: await mkdtemp( mocks.studioRoot + '-steer-' ) };
+		const wp = vi.mocked( host.sites.wpCli );
+		wp.mockClear();
+		vi.mocked( host.sites.resolve ).mockResolvedValueOnce( site );
+		wp.mockResolvedValueOnce( {
+			exitCode: 0,
+			stderr: '',
+			stdout: '[{"id":12,"url":"http://localhost/one.png"}]',
+		} );
+		const image = {
+			id: 'one',
+			name: 'one.png',
+			dataBase64: 'YQ==',
+			size: 1,
+			mimeType: 'image/png' as const,
+		};
+		let resolve!: () => void;
+		const promise = new Promise< void >( ( done ) => {
+			resolve = done;
+		} );
+		mocks.onPrompt = () => promise;
+		const turn = agent.runTurn( {
+			prompt: 'Start',
+			session: newSession(),
+			activeSite: { ...site, running: true },
+			ai: await connect( 'balanced' ),
+			onEvent: () => {},
+		} );
+		try {
+			await turn.steer( 'Text only' );
+			await turn.steer( 'First', [ image ] );
+			await turn.steer( 'Undelivered', [ { ...image, id: 'two', name: 'two.png' } ] );
+			const session = mocks.createdSessions.at( -1 )!;
+			await session.deliverUserMessage( 'Start' );
+			await session.deliverUserMessage( 'Text only' );
+			expect( wp ).not.toHaveBeenCalled();
+			const content = await session.deliverUserMessage( 'First' );
+			expect( content.at( -1 )?.text ).toContain( 'attachment ID 12' );
+		} finally {
+			resolve();
+			await turn.result;
+			await rm( site.path, { recursive: true, force: true } );
+		}
+		expect( wp ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'gives the agent Media Library IDs for local chat images and keeps the original vision input', async () => {
+		const site = { ...fakeSite, path: await mkdtemp( mocks.studioRoot + '-media-' ) };
+		vi.mocked( host.sites.resolve ).mockResolvedValueOnce( site );
+		vi.mocked( host.sites.wpCli ).mockResolvedValueOnce( {
+			exitCode: 0,
+			stderr: '',
+			stdout: '[{"id":22,"url":"http://localhost/forest.png"}]',
+		} );
+		const image = {
+			id: 'forest',
+			name: 'forest.png',
+			dataBase64: 'YQ==',
+			size: 1,
+			mimeType: 'image/png' as const,
+		};
+		const prompt = vi.spyOn( FakeSession.prototype, 'prompt' );
+		try {
+			await runRuntime( {
+				model: 'balanced',
+				prompt: 'Add to grid',
+				session: newSession(),
+				activeSite: { ...site, running: true },
+				images: [ image ],
+			} );
+			expect( prompt ).toHaveBeenCalledWith(
+				expect.stringContaining( 'Image 1: attachment ID 22, URL http://localhost/forest.png' ),
+				expect.objectContaining( {
+					images: [ { type: 'image', data: 'YQ==', mimeType: 'image/png' } ],
+				} )
+			);
+		} finally {
+			prompt.mockRestore();
+			await rm( site.path, { recursive: true, force: true } );
+		}
+	} );
+
+	it( 'removes staged photos when WordPress fails to boot', async () => {
+		const site = { ...fakeSite, path: await mkdtemp( mocks.studioRoot + '-cleanup-' ) };
+		vi.mocked( host.sites.resolve ).mockResolvedValueOnce( site );
+		vi.mocked( host.sites.wpCli ).mockResolvedValueOnce( {
+			exitCode: 1,
+			stderr: 'Fatal error',
+			stdout: '',
+		} );
+		const image = {
+			id: 'one',
+			name: 'one.png',
+			dataBase64: 'YQ==',
+			size: 1,
+			mimeType: 'image/png' as const,
+		};
+		try {
+			await runRuntime( {
+				model: 'balanced',
+				prompt: 'Add photos',
+				session: newSession(),
+				activeSite: { ...site, running: true },
+				images: [ image, { ...image, id: 'two' } ],
+			} );
+			expect( await readdir( site.path + '/wp-content/uploads' ) ).toEqual( [] );
+		} finally {
+			await rm( site.path, { recursive: true, force: true } );
+		}
+	} );
+
+	it( 'never falls back to a local site when the remote site cannot open', async () => {
+		const resolve = vi.mocked( host.sites.resolve );
+		resolve.mockClear();
+		await runRuntime( {
+			model: 'balanced',
+			prompt: 'Add to grid',
+			session: newSession(),
+			activeSite: { name: 'Remote', path: '', remoteSite: 'wpcom:22', running: true },
+			images: [
+				{ id: 'snow', name: 'snow.jpg', dataBase64: 'YQ==', size: 1, mimeType: 'image/jpeg' },
+			],
+		} );
+		expect( resolve ).not.toHaveBeenCalled();
+	} );
+
+	it( 'honors a decline until the proposal changes or the user steers, never reusing an approval', async () => {
+		const action = 'Replace homepage';
+		const original = { action, details: [ 'Replace the banner' ] };
+		const revised = { action, details: [ 'Replace the heading' ] };
+		const onAskUser = vi
+			.fn()
+			.mockResolvedValueOnce( { [ action ]: 'Decline' } )
+			.mockResolvedValue( { [ action ]: 'Approve' } );
+		await runRuntime( {
+			prompt: 'Refresh the site',
+			model: 'fast',
+			session: newSession(),
+			onAskUser,
+		} );
+		const confirm = getCreatedTool( 'confirm_action' );
+		await confirm.execute( 'first', original );
+		expect( await confirm.execute( 'repeat', { ...original } ) ).toMatchObject( {
+			terminate: true,
+			content: [ { text: expect.stringMatching( /^Not approved/ ) } ],
+		} );
+		expect( onAskUser ).toHaveBeenCalledOnce();
+		await confirm.execute( 'revised', revised );
+		await confirm.execute( 'revised-again', revised );
+		expect( onAskUser ).toHaveBeenCalledTimes( 3 );
+
+		mocks.nextEvents = [
+			{
+				type: 'message_start',
+				message: { role: 'user', content: 'Reconsider the banner', timestamp: 1 },
+			},
+		];
+		await mocks.createdSessions[ 0 ].prompt( 'Reconsider the banner' );
+		expect( await confirm.execute( 'after-steer', original ) ).toMatchObject( {
+			content: [ { text: 'Approved.' } ],
+		} );
+		expect( onAskUser ).toHaveBeenCalledTimes( 4 );
 	} );
 
 	it( 'registers the connection with pi under its provider', async () => {
@@ -292,6 +512,32 @@ describe( 'pi runtime', () => {
 		}
 	} );
 
+	// An SSH site agent resolves its endpoint each turn, so its connection has no URL up front.
+	it( 'runs the turn on a connection that streams it, such as an agent’s', async () => {
+		const ai = await connect( 'fast' );
+		const agentStream = vi.fn();
+		await agent.runTurn( {
+			prompt: 'hello',
+			ai: { ...ai, model: { ...ai.model, baseUrl: '' }, stream: agentStream },
+			session: newSession(),
+			activeSite: { name: 'My Site', path: '/sites/my-site', running: true },
+			onEvent: () => {},
+		} ).result;
+
+		const options = mocks.createdSessions[ 0 ].options;
+		const context = { messages: [ { role: 'user' as const, content: 'hi', timestamp: 0 } ] };
+		options.modelRuntime!.streamSimple( options.model!, context );
+		await vi.waitFor( () =>
+			expect( agentStream ).toHaveBeenCalledWith(
+				expect.objectContaining( { id: 'fast' } ),
+				context,
+				expect.anything()
+			)
+		);
+		// Studio's own instructions, and paths on the user's computer, stay out of the prompt.
+		expect( mocks.customMessages ).toEqual( [] );
+	} );
+
 	it( 'offers generate_images only when the host has an image generator', async () => {
 		const toolNames = ( index: number ) =>
 			( ( mocks.createdSessions[ index ].options.customTools ?? [] ) as { name: string }[] ).map(
@@ -307,6 +553,145 @@ describe( 'pi runtime', () => {
 
 		expect( toolNames( 0 ) ).not.toContain( 'generate_images' );
 		expect( toolNames( 1 ) ).toContain( 'generate_images' );
+	} );
+
+	it.each( [ true, false ] )(
+		'publishes a live gallery edit only after a successful turn (success: %s)',
+		async ( success ) => {
+			const entryId = 'photos:images:0-2';
+			const files = new Map< string, Uint8Array >();
+			const showArtifact = vi.fn();
+			const close = vi.fn( async () => {} );
+			const png =
+				'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+			host.ui = { showArtifact, reloadPreview: vi.fn() };
+			host.openLiveSite = async () => ( {
+				path: '/var/www',
+				url: 'https://example.com',
+				drafts: '/home/deploy/drafts',
+				files: {
+					write: async ( path: string, bytes: Uint8Array ) => {
+						files.set( path, bytes );
+					},
+					remove: async ( path: string ) => {
+						files.delete( path );
+					},
+					read: async ( path: string ) => files.get( path ),
+				} as LiveSiteAccess[ 'files' ],
+				wpCli: async ( args ) => ( {
+					exitCode: 0,
+					stderr: '',
+					stdout: args[ 1 ].includes( 'wp_getimagesize' )
+						? 'image/png'
+						: '[{"id":7,"url":"https://example.com/image.png"}]',
+				} ),
+				close,
+			} );
+			const prompt = vi.spyOn( FakeSession.prototype, 'prompt' );
+			mocks.onPrompt = async () => {
+				const text = prompt.mock.calls[ 0 ][ 0 ];
+				const output = text.match( /"([^"]+-edited\.png)"/ )![ 1 ];
+				files.set( output, Buffer.from( png, 'base64' ) );
+			};
+			if ( ! success ) {
+				const message = assistantMessage( [] ).message;
+				mocks.nextEvents = [
+					{
+						type: 'agent_end',
+						willRetry: false,
+						messages: [
+							{ ...message, stopReason: 'error', errorMessage: 'Failed' } as typeof message,
+						],
+					},
+				];
+			}
+			try {
+				await runRuntime( {
+					prompt: 'Remove this',
+					model: 'balanced',
+					session: newSession(),
+					activeSite: { name: 'Blog', path: '', running: true, remoteSite: 'wpcom:1' },
+					images: [
+						{
+							id: 'gallery-image:' + entryId,
+							name: 'Image.jpg',
+							mimeType: 'image/jpeg',
+							dataBase64: '/9j/2Q==',
+							size: 4,
+						},
+					],
+					liveGalleryEdit: { entryId, turnId: 'turn', onImportFailed: vi.fn() },
+				} );
+				expect( prompt.mock.calls[ 0 ][ 0 ] ).toContain( 'Input copy: "/home/deploy/drafts/' );
+				expect( showArtifact ).toHaveBeenCalledTimes( success ? 1 : 0 );
+				if ( success ) expect( showArtifact ).toHaveBeenCalledBefore( close );
+				expect( close ).toHaveBeenCalledOnce();
+				expect(
+					[ ...files.keys() ].filter( ( file ) => file.includes( 'studio-photo-' ) )
+				).toEqual( [] );
+			} finally {
+				prompt.mockRestore();
+				delete host.openLiveSite;
+			}
+		}
+	);
+
+	it( 'works on a live site’s server, with no shell, and closes it after the turn', async () => {
+		const live = {
+			path: '/var/www',
+			url: 'https://example.com',
+			drafts: '/home/deploy/.studio-sync/drafts',
+			wpCli: vi.fn( async () => ( { exitCode: 0, stdout: 'Blog', stderr: '' } ) ),
+			files: {} as LiveSiteAccess[ 'files' ],
+			close: vi.fn( async () => undefined ),
+		};
+		const steps: string[] = [];
+		const openLiveSite = vi.fn(
+			async ( _remoteSite: string, options?: { onConnecting?: () => void } ) => {
+				options?.onConnecting?.();
+				steps.push( 'signed in' );
+				return live;
+			}
+		);
+		host.openLiveSite = openLiveSite;
+		try {
+			await runRuntime( {
+				prompt: 'hello',
+				model: 'fast',
+				session: newSession(),
+				onConnecting: ( connecting ) => steps.push( connecting ? 'connecting' : 'connected' ),
+				activeSite: {
+					id: 'ssh:deploy@example.com:/var/www',
+					name: 'Blog',
+					path: '',
+					running: false,
+					remoteSite: 'ssh:deploy@example.com:/var/www',
+					url: 'https://example.com',
+				},
+			} );
+		} finally {
+			delete host.openLiveSite;
+		}
+
+		const toolNames = (
+			( mocks.createdSessions[ 0 ].options.customTools ?? [] ) as { name: string }[]
+		 ).map( ( tool ) => tool.name );
+		expect( openLiveSite ).toHaveBeenCalledWith(
+			'ssh:deploy@example.com:/var/www',
+			expect.anything()
+		);
+		// The turn says it is connecting only while it signs in, before the agent starts.
+		expect( steps ).toEqual( [ 'connecting', 'signed in', 'connected' ] );
+		expect( toolNames ).toEqual( expect.arrayContaining( [ 'Read', 'Write', 'Edit', 'Grep' ] ) );
+		expect( toolNames ).not.toContain( 'Bash' );
+		expect( live.close ).toHaveBeenCalled();
+
+		const result = await getCreatedTool( 'wp_cli' ).execute( '1', {
+			nameOrPath: 'Blog',
+			command: 'option get blogname',
+		} );
+		expect( live.wpCli ).toHaveBeenCalledWith( [ 'option', 'get', 'blogname' ] );
+		expect( result.content[ 0 ].text ).toBe( 'Blog' );
 	} );
 
 	it( 'advertises image input per model rather than per family', async () => {
@@ -377,6 +762,45 @@ describe( 'pi runtime', () => {
 				command: 'x'.repeat( 8 * 1024 + 1 ),
 			} )
 		).rejects.toThrow( /single-call safety limit/ );
+	} );
+
+	const edit = [ 'Edit', { path: '/tmp/studio/site/style.css', edits: [] } ] as const;
+	const wpCli = ( command: string ) => [ 'wp_cli', { nameOrPath: 'My Site', command } ] as const;
+
+	it.each( [
+		[ 'an edit', [ edit ], 1 ],
+		[ 'a WP-CLI update', [ wpCli( 'post update 42 --post_title=Hi' ) ], 1 ],
+		[ 'a shell command', [ [ 'Bash', { command: 'cp a b' } ] as const ], 0 ],
+		[ 'several changes', [ edit, edit, wpCli( 'option update blogname Hi' ) ], 1 ],
+		[ 'a change the agent reloaded for', [ edit, [ 'refresh_browser', {} ] as const ], 1 ],
+		[
+			'reads',
+			[
+				[ 'Read', { path: '/tmp/studio/site/style.css' } ] as const,
+				wpCli( 'post list' ),
+				wpCli( 'post meta get 42 color' ),
+			],
+			0,
+		],
+		[
+			'a failed edit',
+			[ [ 'Edit', { path: 'a.css', edits: [ { newText: 'x'.repeat( 15 * 1024 ) } ] } ] as const ],
+			0,
+		],
+	] )( 'reloads the preview after %s %i times', async ( _name, calls, reloads ) => {
+		const ui = { showArtifact: vi.fn(), reloadPreview: vi.fn() };
+		host.ui = ui;
+		mocks.onPrompt = async () => {
+			for ( const [ name, params ] of calls ) {
+				await getCreatedTool( name )
+					.execute( 'call', params )
+					.catch( () => {} );
+			}
+		};
+
+		await runRuntime( { prompt: 'hello', model: 'balanced', session: newSession() } );
+
+		expect( ui.reloadPreview ).toHaveBeenCalledTimes( reloads );
 	} );
 
 	describe( 'a reply with neither text nor a tool call', () => {
@@ -464,6 +888,66 @@ describe( 'pi runtime', () => {
 			expect( ends.map( ( event ) => event.willRetry ) ).toEqual( [ true, false ] );
 			expect( ends[ 1 ].messages[ 0 ] ).toMatchObject( { stopReason: 'aborted' } );
 		} );
+	} );
+
+	it( 'resolves file paths from the local site’s folder, or the sites folder without one', async () => {
+		const activeSite = { name: 'My Site', path: '/sites/my-site', running: true };
+		await runRuntime( { prompt: 'hi', model: 'fast', session: newSession(), activeSite } );
+		await runRuntime( { prompt: 'hi', model: 'fast', session: newSession(), activeSite: null } );
+
+		expect( mocks.readToolRoots ).toEqual( [ '/sites/my-site', mocks.studioRoot ] );
+	} );
+
+	it( 'states the active site before a turn only when it changed', async () => {
+		const session = newSession();
+		const mySite = { name: 'My Site', path: '/sites/my-site', running: true };
+		const contexts = () =>
+			mocks.customMessages.map(
+				( { message } ) => message as { customType: string; content: string }
+			);
+		const runOn = async ( activeSite: StudioAgentTurnConfig[ 'activeSite' ] ) => {
+			mocks.customMessages = [];
+			await runRuntime( { prompt: 'hi', model: 'fast', session, activeSite } );
+			// What pi records when it delivers the message with the next turn.
+			for ( const { customType, content } of contexts() ) {
+				session.appendCustomMessageEntry( customType, content, false );
+			}
+			return contexts();
+		};
+
+		const [ first ] = await runOn( mySite );
+		expect( first.customType ).toBe( 'studio.turn_context' );
+		expect( first.content ).toContain( '"My Site" at /sites/my-site (running)' );
+		expect( mocks.customMessages[ 0 ].options ).toEqual( { deliverAs: 'nextTurn' } );
+
+		expect( await runOn( mySite ) ).toEqual( [] );
+		expect( await runOn( { ...mySite, running: false } ) ).toHaveLength( 1 );
+		const [ none ] = await runOn( null );
+		expect( none.content ).toContain( 'No site is active.' );
+		expect( await runOn( null ) ).toEqual( [] );
+	} );
+
+	it( 'keeps the same system prompt whichever site is active', async () => {
+		const session = newSession();
+		const remote = {
+			name: 'Live',
+			path: '',
+			running: false,
+			remoteSite: 'wpcom:123',
+			url: 'https://example.wordpress.com',
+		};
+		for ( const activeSite of [
+			{ name: 'My Site', path: '/sites/my-site', running: true },
+			remote,
+		] ) {
+			await runRuntime( { prompt: 'hi', model: 'fast', session, activeSite } );
+		}
+
+		const [ local, live ] = mocks.createdSessions.map(
+			( created ) => created.options.resourceLoader?.getSystemPrompt()
+		);
+		expect( local ).toContain( '## Available tools' );
+		expect( live ).toBe( local );
 	} );
 
 	it( 'creates each AgentSession with the requested model', async () => {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { validateBlocks } from '@studio/agent/node/block-validator';
+import { validateBlocks } from '@studio/agent/core/block-validator';
 import { openPage } from '@studio/agent/node/pages';
 
 vi.mock( '@studio/agent/node/pages', () => ( { openPage: vi.fn() } ) );
@@ -75,9 +75,9 @@ describe( 'validateBlocks', () => {
 
 		expect( reports ).toEqual( [ report, report, report ] );
 		expect( openPage ).toHaveBeenCalledTimes( 1 );
-		expect( openPage ).toHaveBeenCalledWith( {
-			url: 'http://localhost:8882/wp-admin/post-new.php',
-			signIn: true,
-		} );
+		expect( openPage ).toHaveBeenCalledWith(
+			{ url: 'http://localhost:8882/wp-admin/post-new.php', signIn: true },
+			{ siteCertificate: true }
+		);
 	} );
 } );

@@ -5,14 +5,14 @@ import { renderApp } from '@/test/render';
 
 const signIn = {
 	url: 'https://auth.example.test/spacefast',
-	code: 'ABCD-EFGH',
-	handoff: { deviceCode: 'device-1' },
+	handoff: { attemptId: 'attempt-1' },
 };
 
 async function setup() {
 	const connector = createFakeConnector( { sites: [ makeSite( { id: 'one' } ) ] } );
 	connector.startProviderConnect.mockResolvedValue( signIn );
 	renderApp( { connector, path: '/sites/one?settings=providers' } );
+	fireEvent.click( await screen.findByRole( 'tab', { name: 'Hosting' } ) );
 	const row = await screen.findByRole( 'group', { name: 'Spacefast' } );
 	const button = within( row ).getByRole( 'button', { name: 'Connect' } );
 	await waitFor( () => expect( button ).toBeEnabled() );
@@ -22,8 +22,15 @@ async function setup() {
 const findDialog = () => screen.findByRole( 'dialog', { name: 'Connect to Spacefast' } );
 
 describe( 'Spacefast connection in Providers', () => {
-	it( 'shows the code in a dialog and returns to Providers on close and approval', async () => {
+	it( 'offers browser sign-in and returns to Providers on close and approval', async () => {
 		const { connector, row, button } = await setup();
+		const settings = screen.getByRole( 'dialog', { name: 'Settings' } );
+		let deliverSignIn!: ( value: typeof signIn ) => void;
+		connector.startProviderConnect.mockReturnValue(
+			new Promise( ( resolve ) => {
+				deliverSignIn = resolve;
+			} )
+		);
 		let approve!: () => void;
 		connector.connectProvider.mockReturnValue(
 			new Promise( ( resolve ) => {
@@ -37,15 +44,27 @@ describe( 'Spacefast connection in Providers', () => {
 
 		fireEvent.click( button );
 		const dialog = await findDialog();
-		expect( await within( dialog ).findByText( signIn.code ) ).toBeVisible();
-		expect( screen.queryByRole( 'dialog', { name: 'Settings' } ) ).not.toBeInTheDocument();
-		expect( row ).toHaveTextContent( 'Publish a static copy of your sites to a Spacefast Space.' );
-		expect( row ).not.toHaveTextContent( signIn.code );
+		expect( await within( dialog ).findByRole( 'status' ) ).toHaveTextContent(
+			'Preparing sign-in…'
+		);
+		expect(
+			within( dialog ).getByRole( 'button', { name: 'Continue on Spacefast' } )
+		).toBeDisabled();
+		expect(
+			within( dialog ).queryByRole( 'button', { name: 'Copy code' } )
+		).not.toBeInTheDocument();
+		await act( async () => deliverSignIn( signIn ) );
+		expect(
+			await within( dialog ).findByText( 'Approve the connection in your browser.' )
+		).toBeVisible();
+		expect(
+			within( dialog ).queryByRole( 'button', { name: 'Copy code' } )
+		).not.toBeInTheDocument();
+		expect( settings ).toBeInTheDocument();
+		expect( settings ).not.toHaveAttribute( 'hidden' );
+		expect( row ).toHaveTextContent( 'Publish a static copy of your WordPress site.' );
 		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
-		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Copy code' } ) );
-		expect( await within( dialog ).findByRole( 'button', { name: 'Copied' } ) ).toBeVisible();
-		expect( connector.copyText ).toHaveBeenCalledWith( signIn.code );
-		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Open Spacefast' } ) );
+		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Continue on Spacefast' } ) );
 		expect( connector.openExternalUrl ).toHaveBeenCalledWith( signIn.url );
 		expect( await within( dialog ).findByText( 'Waiting for approval…' ) ).toBeVisible();
 		expect( connector.connectProvider ).toHaveBeenCalledWith(
@@ -55,7 +74,8 @@ describe( 'Spacefast connection in Providers', () => {
 		);
 
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Close' } ) );
-		expect( await screen.findByRole( 'tab', { name: 'Providers', selected: true } ) ).toBeVisible();
+		expect( await screen.findByRole( 'tab', { name: 'Hosting', selected: true } ) ).toBeVisible();
+		expect( screen.getByRole( 'dialog', { name: 'Settings' } ) ).toBe( settings );
 		const returnedRow = await screen.findByRole( 'group', { name: 'Spacefast' } );
 		const returnedButton = within( returnedRow ).getByRole( 'button', { name: 'Connect' } );
 		await waitFor( () => expect( returnedButton ).toHaveFocus() );
@@ -65,12 +85,13 @@ describe( 'Spacefast connection in Providers', () => {
 
 		fireEvent.click( returnedButton );
 		const reopenedDialog = await findDialog();
-		expect( await within( reopenedDialog ).findByText( signIn.code ) ).toBeVisible();
-		expect( within( reopenedDialog ).getByText( 'Waiting for approval…' ) ).toBeVisible();
+		expect( await within( reopenedDialog ).findByText( 'Waiting for approval…' ) ).toBeVisible();
 		expect( connector.startProviderConnect ).toHaveBeenCalledTimes( 1 );
 		await act( async () => approve() );
-		const connectedRow = await screen.findByRole( 'group', { name: 'Spacefast' } );
-		expect( await within( connectedRow ).findByText( 'Connected' ) ).toBeVisible();
+		const connectedRow = await within(
+			await screen.findByRole( 'group', { name: 'Connected' } )
+		).findByRole( 'group', { name: 'Spacefast' } );
+
 		await waitFor( () =>
 			expect( within( connectedRow ).getByRole( 'button', { name: 'Disconnect' } ) ).toHaveFocus()
 		);
@@ -88,7 +109,9 @@ describe( 'Spacefast connection in Providers', () => {
 		const dialog = await findDialog();
 		expect( await within( dialog ).findByRole( 'alert' ) ).toHaveTextContent( 'sign-in expired' );
 		fireEvent.click( within( dialog ).getByRole( 'button', { name: 'Try again' } ) );
-		expect( await within( dialog ).findByText( signIn.code ) ).toBeVisible();
+		expect(
+			await within( dialog ).findByRole( 'button', { name: 'Continue on Spacefast' } )
+		).toBeEnabled();
 		expect( connector.startProviderConnect ).toHaveBeenCalledTimes( 2 );
 	} );
 } );

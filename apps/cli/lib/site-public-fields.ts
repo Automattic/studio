@@ -23,6 +23,7 @@ export const SITE_LIST_PUBLIC_FIELDS = [
 	'landingPage',
 	'emailPath',
 	'phpMyAdminSupported',
+	'databaseEngine',
 ] as const;
 
 export type SiteListPublicField = ( typeof SITE_LIST_PUBLIC_FIELDS )[ number ];

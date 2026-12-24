@@ -1,8 +1,8 @@
 import { app } from 'electron';
+import { readConfig } from '@studio/common/lib/config/store';
 import { __, sprintf } from '@wordpress/i18n';
 import { openDeeplink } from 'src/lib/deeplink';
 import { buildStudioActionLink, parseStudioActionLink } from 'src/lib/deeplink/studio-action-link';
-import { getSites } from 'src/lib/sites';
 import { replaceSpotlightEntries } from 'src/lib/spotlight-native';
 
 export function getSpotlightEntries( sites: { id: string; name: string }[] ) {
@@ -35,7 +35,8 @@ export function refreshSpotlightIndex(): Promise< void > {
 		return Promise.resolve();
 	}
 	const update = pending.then( async () => {
-		const entries = JSON.stringify( getSpotlightEntries( await getSites() ) );
+		const { sites } = await readConfig();
+		const entries = JSON.stringify( getSpotlightEntries( sites ) );
 		if ( entries !== indexedEntries ) {
 			await replaceSpotlightEntries( entries );
 			indexedEntries = entries;

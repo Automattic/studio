@@ -4,16 +4,14 @@ import path from 'path';
 import { confirm, input } from '@inquirer/prompts';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { getRemoteSites } from '@studio/common/lib/remote-sites';
-import { getSiteTracksProps } from '@studio/common/lib/site-tracks';
 import { vi } from 'vitest';
 import { archiveSiteContent, cleanup } from 'cli/lib/archive';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { findEditedDefaultThemes } from 'cli/lib/edited-default-themes';
 import { buildPreviewSite, getLivePreviewSite } from 'cli/lib/preview-sites';
 import { withSiteOperation } from 'cli/lib/site-operations';
-import { getSnapshotsFromConfig, saveSnapshotToConfig } from 'cli/lib/snapshots';
+import { saveSnapshotToConfig } from 'cli/lib/snapshots';
 import { reportSyncActivity } from 'cli/lib/sync-activity';
-import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { Logger, LoggerError } from 'cli/logger';
 import { runCommand } from '../create';
 
@@ -36,7 +34,11 @@ vi.mock( 'cli/lib/validation', () => ( {
 	validateSiteSize: vi.fn(),
 } ) );
 vi.mock( 'cli/lib/archive' );
-vi.mock( 'cli/lib/sync-activity' );
+vi.mock( 'cli/lib/sync-activity', () => ( {
+	reportSyncActivity: vi.fn(),
+	onCancel: vi.fn( () => vi.fn() ),
+	exitOnCancel: vi.fn( () => vi.fn() ),
+} ) );
 vi.mock( 'cli/lib/edited-default-themes', () => ( {
 	findEditedDefaultThemes: vi.fn().mockResolvedValue( [] ),
 } ) );
@@ -106,10 +108,6 @@ describe( 'Preview Create Command', () => {
 
 	beforeEach( () => {
 		vi.clearAllMocks();
-		vi.mocked( getSiteTracksProps ).mockImplementation( async ( _folder, preview ) => ( {
-			site_id: 'b4bfb381-cbf4-4003-b3db-233bcda55f51',
-			...( preview ? { preview_id: '603537e6-95ed-4583-84c2-d2725af37d8a' } : {} ),
-		} ) );
 		vi.spyOn( Date, 'now' ).mockReturnValue( mockDate );
 		vi.spyOn( path, 'basename' ).mockReturnValue( mockBasename );
 
@@ -149,12 +147,14 @@ describe( 'Preview Create Command', () => {
 
 		expect( findEditedDefaultThemes ).toHaveBeenCalledWith( mockFolder );
 		expect( logger.reportWarning ).toHaveBeenCalledWith(
-			expect.stringContaining( 'Your changes to Twenty Twenty-Five’s files' )
+			expect.stringContaining( 'This preview uses the original theme files for Twenty Twenty-Five' )
 		);
 		expect( reportSyncActivity ).toHaveBeenLastCalledWith( 'site-123', {
 			kind: 'success',
 			direction: 'preview',
-			warning: expect.stringContaining( 'Your changes to Twenty Twenty-Five’s files' ),
+			warning: expect.stringContaining(
+				'This preview uses the original theme files for Twenty Twenty-Five'
+			),
 		} );
 	} );
 
@@ -200,7 +200,8 @@ describe( 'Preview Create Command', () => {
 					mockArchivePath,
 					{ name: 'Preview' },
 					{ originId: 'site-123', liveSiteId: expected },
-					expect.any( Function )
+					expect.any( Function ),
+					undefined
 				);
 			}
 		}
@@ -222,7 +223,8 @@ describe( 'Preview Create Command', () => {
 			mockArchivePath,
 			{ name: 'Test Site Preview 1' },
 			{ originId: 'site-123', liveSiteId: undefined },
-			expect.any( Function )
+			expect.any( Function ),
+			undefined
 		);
 		expect( saveSnapshotToConfig ).toHaveBeenCalledWith(
 			mockFolder,
@@ -236,98 +238,6 @@ describe( 'Preview Create Command', () => {
 		);
 		expect( mockReportError ).not.toHaveBeenCalled();
 		expect( cleanup ).toHaveBeenCalledWith( mockArchivePath );
-	} );
-
-	it( "records a successful preview_site_create Tracks event with the site's preview count", async () => {
-		const preview = ( localSiteId: string, userId: number, date: number ) => ( {
-			url: `${ localSiteId }-${ userId }-${ date }.example.com`,
-			atomicSiteId: 1,
-			localSiteId,
-			userId,
-			name: 'Preview',
-			date,
-		} );
-		// Counts this user's unexpired previews of this site, the new one included.
-		vi.mocked( getSnapshotsFromConfig ).mockResolvedValue( [
-			preview( 'site-123', mockAuthToken.id, Date.now() ),
-			preview( 'site-123', mockAuthToken.id, Date.now() - 1000 ),
-			preview( 'site-123', mockAuthToken.id, 0 ),
-			preview( 'other-site', mockAuthToken.id, Date.now() ),
-			preview( 'site-123', mockAuthToken.id + 1, Date.now() ),
-		] );
-
-		await runCommand( mockFolder );
-
-		expect( recordTracksEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.PREVIEW_SITE_CREATE,
-			expect.objectContaining( {
-				success: true,
-				site_id: 'b4bfb381-cbf4-4003-b3db-233bcda55f51',
-				preview_id: '603537e6-95ed-4583-84c2-d2725af37d8a',
-				time_ms: expect.any( Number ),
-				site_preview_count: 2,
-				channel: 'studio-cli',
-			} )
-		);
-	} );
-
-	it( 'omits preview_id when creation fails before a preview record exists', async () => {
-		vi.mocked( buildPreviewSite ).mockRejectedValueOnce( new Error( 'Upload failed' ) );
-		await expect( runCommand( mockFolder ) ).rejects.toThrow();
-		expect( getSiteTracksProps ).toHaveBeenCalledWith( { siteFolder: mockFolder }, undefined );
-		const props = vi
-			.mocked( recordTracksEvent )
-			.mock.calls.find( ( [ event ] ) => event === TRACKS_EVENTS.PREVIEW_SITE_CREATE )?.[ 1 ];
-		expect( props ).toMatchObject( {
-			success: false,
-			site_id: 'b4bfb381-cbf4-4003-b3db-233bcda55f51',
-		} );
-		expect( props ).not.toHaveProperty( 'preview_id' );
-	} );
-
-	it( 'keeps preview context when a failure follows saving the preview', async () => {
-		vi.mocked( getSnapshotsFromConfig ).mockRejectedValueOnce( new Error( 'Read failed' ) );
-		await expect( runCommand( mockFolder, 'Preview' ) ).rejects.toThrow();
-		expect( getSiteTracksProps ).toHaveBeenCalledWith(
-			{ siteFolder: mockFolder },
-			expect.objectContaining( {
-				atomicSiteId: mockAtomicSiteId,
-			} )
-		);
-		expect( recordTracksEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.PREVIEW_SITE_CREATE,
-			expect.objectContaining( {
-				success: false,
-				preview_id: '603537e6-95ed-4583-84c2-d2725af37d8a',
-			} )
-		);
-	} );
-
-	it( 'preserves a successful operation and its event when ID storage is unavailable', async () => {
-		vi.mocked( getSiteTracksProps ).mockResolvedValueOnce( {} );
-		await runCommand( mockFolder );
-		expect( recordTracksEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.PREVIEW_SITE_CREATE,
-			expect.objectContaining( { success: true, channel: 'studio-cli' } )
-		);
-	} );
-
-	it( 'records a failed preview_site_create Tracks event with a failure_reason', async () => {
-		vi.mocked( buildPreviewSite ).mockRejectedValue(
-			new LoggerError( 'Failed to upload archive' )
-		);
-
-		await expect( runCommand( mockFolder ) ).rejects.toThrow( LoggerError );
-
-		expect( recordTracksEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.PREVIEW_SITE_CREATE,
-			expect.objectContaining( {
-				success: false,
-				failure_reason: 'upload',
-				time_ms: expect.any( Number ),
-				channel: 'studio-cli',
-			} )
-		);
 	} );
 
 	it( 'should handle authentication errors', async () => {
@@ -363,16 +273,6 @@ describe( 'Preview Create Command', () => {
 		expect( await readAuthToken() ).toMatchObject( { accessToken: 'pasted-token', id: 123 } );
 		rmSync( directory, { recursive: true, force: true } );
 		expect( buildPreviewSite ).toHaveBeenCalled();
-		const started = vi
-			.mocked( recordTracksEvent )
-			.mock.calls.find( ( [ name ] ) => name === TRACKS_EVENTS.WPCOM_AUTH_STARTED );
-		expect( started?.[ 1 ] ).toEqual(
-			expect.objectContaining( { auth_attempt_id: expect.any( String ), source: 'cli' } )
-		);
-		expect( recordTracksEvent ).toHaveBeenCalledWith( TRACKS_EVENTS.WPCOM_AUTH, {
-			...started?.[ 1 ],
-			success: true,
-		} );
 	} );
 
 	it( 'should always clean up archive file even on error', async () => {

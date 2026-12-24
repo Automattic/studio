@@ -1,4 +1,5 @@
 import { isSnapshotExpired } from '@studio/common/lib/snapshots';
+import { canCancelSyncActivity, PREVIEW_SYNC_ID } from '@studio/common/lib/sync/cancel';
 import { useOffline } from '@studio/ds/hooks';
 import { useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
@@ -100,17 +101,21 @@ export function usePublishPreview(
 		publish.context.runId === getSyncActivityRunId( site.id );
 	const publishing = publish.isPending && ! creationSettled;
 	const updating = preparing || publishing || activity?.kind === 'pending';
-	const canUpdate = !! user.data && !! selectedPreview && ! offline && ! busy && ! updating;
+	const supported = site.databaseEngine !== 'mysql';
+	const canUpdate =
+		supported && !! user.data && !! selectedPreview && ! offline && ! busy && ! updating;
 	const creating =
 		( publishing && ! publish.variables?.existingHostname ) ||
 		( activity?.kind === 'pending' && activity.direction === 'preview' && ! activity.hostname );
 	const limitReached =
+		supported &&
 		!! user.data &&
 		usage.isSuccess &&
 		!! usage.data &&
 		! usage.data.siteCreationBlocked &&
 		usage.data.siteCount >= usage.data.siteLimit;
 	const canCreate =
+		supported &&
 		!! user.data &&
 		! offline &&
 		! busy &&
@@ -133,7 +138,9 @@ export function usePublishPreview(
 			return new URL( /^https?:\/\//.test( result.url ) ? result.url : `https://${ result.url }` )
 				.hostname;
 		} catch {
-			toast.error( __( 'Could not open the new preview. Please try again.' ) );
+			toast.error( __( 'Couldn’t open the new preview' ), {
+				description: __( 'The preview link is invalid.' ),
+			} );
 		}
 	};
 	const upload = async ( snapshot: Snapshot ) => {
@@ -144,6 +151,23 @@ export function usePublishPreview(
 		void client.invalidateQueries( {
 			queryKey: previewStatusQuery( connector, snapshot ).queryKey,
 		} );
+	};
+	const canCancel =
+		publishing &&
+		publish.variables?.siteId === site.id &&
+		activity?.kind === 'pending' &&
+		activity.direction === 'preview' &&
+		!! activity.hostname &&
+		activity.hostname === publish.variables.existingHostname &&
+		publish.context?.runId === getSyncActivityRunId( site.id ) &&
+		canCancelSyncActivity( activity );
+	const cancelPreview = async () => {
+		if ( ! canCancel ) return;
+		try {
+			await connector.cancelSync( site.id, PREVIEW_SYNC_ID );
+		} catch {
+			toast.error( __( 'Couldn’t stop the preview update' ) );
+		}
 	};
 	const updatePreview = async ( snapshot = selectedPreview ) => {
 		if ( ! canUpdate || preparingRef.current || ! snapshot ) return;
@@ -180,10 +204,10 @@ export function usePublishPreview(
 		preparingRef.current = true;
 		setPreparing( true );
 		try {
-			await upload( overwrite.snapshot );
 			setOverwrite( undefined );
+			await upload( overwrite.snapshot );
 		} catch {
-			// Keep the confirmation available for retry.
+			// A retry checks for edits again.
 		} finally {
 			preparingRef.current = false;
 			setPreparing( false );
@@ -197,6 +221,7 @@ export function usePublishPreview(
 		? __( 'Preview creation is temporarily unavailable for your account.' )
 		: undefined;
 	return {
+		supported,
 		unavailable,
 		availabilityError: usage.isError || snapshots.isError,
 		limitReached,
@@ -217,6 +242,9 @@ export function usePublishPreview(
 		canPublishLive: !! user.data && ! offline && ! busy && ! updating,
 		status,
 		updatePreview,
+		cancelPreview,
+		canCancel,
+		waitingForImport: canCancel && activity.action === 'ready',
 		updating,
 		pending: preparing || publishing,
 		loading: waiting,

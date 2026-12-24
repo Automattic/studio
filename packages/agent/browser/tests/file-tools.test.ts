@@ -106,6 +106,12 @@ it.each< [ string, string, object ] >( [
 		{ pattern: '*', path: 'my\u00A0notes' },
 	],
 	[ 'lists a missing folder under other spaces', 'Ls', { path: 'no\u00A0folder' } ],
+	[ 'lists a file under another space', 'Ls', { path: 'my\u00A0notes/two words.txt' } ],
+	[
+		'finds files in a missing folder under other spaces',
+		'Glob',
+		{ pattern: '*', path: 'no\u00A0folder' },
+	],
 	[ 'reads past the end of a file', 'Read', { path: 'theme/style.css', offset: 99 } ],
 	[ 'reads a file with too many lines', 'Read', { path: 'theme/many-lines.txt', offset: 5 } ],
 	[ 'reads a file with too many bytes', 'Read', { path: 'theme/heavy-lines.txt' } ],

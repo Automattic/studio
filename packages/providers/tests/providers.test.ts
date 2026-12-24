@@ -62,7 +62,7 @@ describe( 'credentials', () => {
 			openrouter: [ 'apiKey' ],
 			meta: [ 'apiKey' ],
 			'local-llm': [ 'apiKey' ],
-			spacefast: [ 'apiKey' ],
+			spacefast: [ 'apiKey', 'refreshToken' ],
 			ssh: undefined,
 		} );
 	} );

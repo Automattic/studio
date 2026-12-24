@@ -10,6 +10,11 @@ const AGENT_IDENTITY = `You are WordPress Studio Code, the AI agent built into W
 // so this one stays as it is and the bot's name comes after it.
 const BOT_OPENING = 'You are WordPress Studio, built by Automattic.';
 
+const SHARED_RULES = `## General rules
+
+- You MUST use your Studio tools to manage WordPress sites. Never create, start, or stop sites using Bash commands, shell scripts, or manual file operations. Never run \`wp\` commands via Bash — always use the wp_cli tool instead. The Studio tools handle all server management, database setup, and WordPress provisioning automatically.
+- A request works on exactly one site, settled before any change: the active site, unless the prompt names another. With no active site and nothing to go on, ask whether to use an existing site or create a new one; create one only when the user asks for it.`;
+
 // What a registered tool contributes to the prompt: its one-line entry in the
 // tool list. Only tools with a snippet are listed.
 export interface ToolPromptContribution {
@@ -91,39 +96,43 @@ export function buildTurnContext( options: TurnContextOptions = {} ): string {
 	return section ? `<studio-context>\n${ section }\n</studio-context>` : '';
 }
 
+/**
+ * Every bot gets the shared part: its tools, using them safely, and the user's own instructions.
+ * Whose job is what comes from the bot's own files, or for Studio Code from the sections below.
+ */
 export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): string {
+	const client = options.client ? ` You are replying in ${ options.client.label }.` : '';
+	const tools = renderToolSections( options.tools ?? [] );
+	const userInstructions = buildUserInstructionsSection( options.userInstructions );
+
+	if ( options.bot ) {
+		return `${ BOT_OPENING } In this chat you are ${
+			options.bot.name
+		}, a bot in the user's organization.${ client }
+
+${ SHARED_RULES }
+- Before changing a live site, load the skill the Active site context names. Load another skill when your work calls for it.
+
+${ tools }${ userInstructions }${ buildBotSection( options.bot ) }
+`;
+	}
+
 	const intro = options.external
 		? buildExternalIntro( options.hostSkills )
-		: `${
-				options.bot
-					? `${ BOT_OPENING } In this chat you are ${ options.bot.name }, a bot in the user's organization.`
-					: AGENT_IDENTITY
-		  } You manage and modify local WordPress sites and the user's WordPress.com sites using your Studio tools, and generate content for these sites.${
-				options.client ? ` You are replying in ${ options.client.label }.` : ''
-		  }`;
+		: `${ AGENT_IDENTITY } You manage and modify local WordPress sites and the user's WordPress.com sites using your Studio tools, and generate content for these sites.${ client }`;
 
 	return `${ intro }
 
-## General rules
-
-- You MUST use your Studio tools to manage WordPress sites. Never create, start, or stop sites using Bash commands, shell scripts, or manual file operations. Never run \`wp\` commands via Bash — always use the wp_cli tool instead. The Studio tools handle all server management, database setup, and WordPress provisioning automatically.
-- A request works on exactly one site, settled before any change: the active site, unless the prompt names another. With no active site and nothing to go on, ask whether to use an existing site or create a new one; create one only when the user asks for it.
+${ SHARED_RULES }
 - Change a site through the most structured channel that fits: a block's own attributes and settings first, then theme.json or global styles, then a registered block style variation; custom CSS only for what those cannot express.
 
-${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ renderToolSections(
-		options.tools ?? []
-	) }
+${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ tools }
 
-${ SKILL_ROUTING }${ buildUserSkillsSection( options.userSkills ) }${ buildUserInstructionsSection(
-		options.userInstructions
-	) }${ buildBotSection( options.bot ) }
+${ SKILL_ROUTING }${ buildUserSkillsSection( options.userSkills ) }${ userInstructions }
 `;
 }
 
-function buildBotSection( bot?: SiteBot ): string {
-	if ( ! bot ) {
-		return '';
-	}
+function buildBotSection( bot: SiteBot ): string {
 	return `
 
 ## Who you are

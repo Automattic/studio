@@ -6,7 +6,7 @@ import {
 	getMessagePreview,
 	type ReplyReference,
 } from '@studio/agent/protocol/reply-reference';
-import { botMentionPattern, getMentionedBots } from '@studio/agent/protocol/bot-mention';
+import { getMentions, mentionPattern } from '@studio/agent/protocol/bot-mention';
 import {
 	closeSharedBrowser,
 	createAgent,
@@ -794,7 +794,7 @@ export async function runCommand( options: {
 				// Studio quit during that turn, and the chat waits for it.
 				ended: known?.turn && { turn: known.turn, status: 'cancelled' },
 				message: displayMessage,
-				mentions: getMentionedBots( prompt ).map( ( { id } ) => id ),
+				mentions: getMentions( prompt ).map( ( { id } ) => id ),
 			} );
 		} catch ( error ) {
 			ui.showInfo(
@@ -849,7 +849,7 @@ export async function runCommand( options: {
 					status:
 						status === 'success' ? 'completed' : status === 'interrupted' ? 'cancelled' : 'failed',
 					reply: text,
-					mentions: getMentionedBots( text )
+					mentions: getMentions( text )
 						.map( ( { id } ) => id )
 						.filter( ( id ) => id !== turn.agent && ( id === STUDIO_BOT.id || findBot( id ) ) ),
 				};
@@ -924,15 +924,13 @@ export async function runCommand( options: {
 		const siteData = await refreshActiveSite( site );
 		const siteId = remoteSite ?? site?.id;
 		const siteAgent = siteId ? getSessionSiteAgent( sm.getEntries(), siteId ) : undefined;
-		const mentions = isMultiplayerEnabled()
-			? getMentionedBots( prompt ).map( ( { id } ) => id )
-			: undefined;
+		const mentions = isMultiplayerEnabled() ? getMentions( prompt ) : undefined;
 		// The site decides which of its agents answer, from the mentions and its response policies.
 		const siteAgentOptions = siteAgent && {
 			agentId: siteAgent.agentId,
 			sessionId,
 			// The model was picked for the chat's own agent.
-			model: mentions?.some( ( id ) => id !== siteAgent.agentId ) ? undefined : siteAgent.model,
+			model: mentions?.some( ( { id } ) => id !== siteAgent.agentId ) ? undefined : siteAgent.model,
 			client,
 			mentions,
 		};
@@ -949,7 +947,7 @@ export async function runCommand( options: {
 		// prompt. Remote (WordPress.com) sites only have a URL and site ID; local
 		// sites have a filesystem path and running state.
 		let enrichedPrompt = isFirst
-			? formatReplyPrompt( siteAgent ? prompt.replace( botMentionPattern, '@$1' ) : prompt, reply )
+			? formatReplyPrompt( siteAgent ? prompt.replace( mentionPattern, '@$1' ) : prompt, reply )
 			: 'It’s your turn to reply in this chat.';
 
 		// Non-image files ride as absolute-path references the agent reads with

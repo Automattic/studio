@@ -1,0 +1,191 @@
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createFakeConnector, TEST_USER } from '@/test/fake-connector';
+import { createTestQueryClient, renderApp } from '@/test/render';
+import type { SiteConversation, SiteConversationSummary, UserPreferences } from '@/data/core';
+
+const FIRST = '2026-12-22T21:30:18+00:00';
+const LATER = '2026-12-22T21:35:00+00:00';
+const messages: SiteConversation[ 'messages' ] = [
+	{ id: 'm1', role: 'user', text: 'Is the menu live?', author: 'Chris Huber' },
+	{ id: 'm2', role: 'assistant', text: 'It is live.', agent: 'site-agent' },
+	{ id: 'm3', role: 'assistant', text: 'I checked too.', agent: 'franklin' },
+];
+
+beforeEach( () => {
+	localStorage.clear();
+	vi.useFakeTimers( { shouldAdvanceTime: true } );
+} );
+afterEach( () => {
+	vi.useRealTimers();
+} );
+
+function setup( { multiplayer = true, path = '/' } = {} ) {
+	let list: SiteConversationSummary[] = [
+		{ id: 'u1-abc', title: 'Spring menu', updatedAt: FIRST },
+		{ id: 'u1-def', updatedAt: FIRST },
+	];
+	let conversation: SiteConversation = { id: 'u1-abc', updatedAt: FIRST, messages };
+	// The first agent refuses this person.
+	const answer = < T, >( agentId: string, value: T ) => {
+		if ( agentId === 'private-agent' ) throw new Error( 'Forbidden' );
+		return value;
+	};
+	const connector = createFakeConnector(
+		{
+			user: TEST_USER,
+			preferences: { autoCollapseSites: false, multiplayer } as UserPreferences,
+		},
+		{
+			listAccountSites: async ( provider ) =>
+				( provider === 'wpcom'
+					? [
+							{
+								id: 123,
+								inSidebar: true,
+								url: 'https://example.test',
+								name: 'Bakery',
+								syncSupport: 'syncable',
+								agents: [
+									{ id: 'private-agent', name: 'Private Bot' },
+									{ id: 'site-agent', name: 'Baker Bot' },
+								],
+							},
+					  ]
+					: [] ) as never,
+			listSiteConversations: async ( _provider, _id, agentId ) => answer( agentId, list ),
+			listConversationAgents: async () => [ { id: 'franklin', name: 'Franklin' } ],
+			getSiteConversation: async ( _provider, _id, agentId ) => answer( agentId, conversation ),
+		}
+	);
+	return {
+		...renderApp( { connector, queryClient: createTestQueryClient(), path } ),
+		receive( text: string ) {
+			list = [
+				{ ...list[ 0 ], updatedAt: LATER },
+				{ id: 'u2-new', title: 'Summer menu', updatedAt: LATER },
+				list[ 1 ],
+			];
+			conversation = {
+				...conversation,
+				updatedAt: LATER,
+				messages: [ ...messages, { id: 'm4', role: 'user', text, author: 'Ana' } ],
+			};
+		},
+	};
+}
+
+const pass = ( ms: number ) => act( () => vi.advanceTimersByTimeAsync( ms ) );
+const row = ( name: RegExp ) => screen.findByRole( 'button', { name } );
+
+it( 'lists a site’s conversations, marks new messages unread, and follows an open one', async () => {
+	const { connector, receive, user } = setup();
+	expect( await row( /^Untitled conversation/ ) ).toBeVisible();
+	const conversation = await row( /^Spring menu/ );
+	expect( within( conversation ).queryByText( 'Unread' ) ).not.toBeInTheDocument();
+
+	receive( 'Thanks both!' );
+	await pass( 30_000 );
+	expect( await row( /^Spring menu.*Unread/ ) ).toBeVisible();
+	// Someone else started this one after the first listing.
+	expect( await row( /^Summer menu.*Unread/ ) ).toBeVisible();
+	expect( await row( /^Untitled conversation/ ) ).not.toHaveAccessibleName( /Unread/ );
+
+	await user.click( await row( /^Spring menu/ ) );
+	expect( await screen.findByText( 'Chris Huber' ) ).toBeVisible();
+	expect( screen.getByText( 'Is the menu live?' ) ).toBeVisible();
+	expect( screen.getByText( 'Baker Bot' ) ).toBeVisible();
+	expect( screen.getByText( 'Franklin' ) ).toBeVisible();
+	await waitFor( async () =>
+		expect( await row( /^Spring menu/ ) ).not.toHaveAccessibleName( /Unread/ )
+	);
+	expect( connector.listSiteConversations ).toHaveBeenCalledWith( 'wpcom', 123, 'site-agent' );
+} );
+
+it( 'shows a message that arrives while the conversation is open', async () => {
+	const { receive } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+	expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
+	receive( 'Thanks both!' );
+	await pass( 5_000 );
+	expect( await screen.findByText( 'Thanks both!' ) ).toBeVisible();
+	expect( screen.getByText( 'Ana' ) ).toBeVisible();
+} );
+
+it( 'offers to retry a conversation the site can’t return', async () => {
+	const { connector, user } = setup( { path: '/' } );
+	connector.getSiteConversation
+		.mockRejectedValueOnce( new Error( 'Offline' ) )
+		.mockRejectedValueOnce( new Error( 'Offline' ) );
+	await user.click( await row( /^Spring menu/ ) );
+	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( 'could not load' );
+	await user.click( screen.getByRole( 'button', { name: 'Retry' } ) );
+	expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
+} );
+
+it( 'asks the site for nothing when multiplayer mode is off', async () => {
+	const { connector } = setup( {
+		multiplayer: false,
+		path: '/sites/wpcom:123/conversations/u1-abc',
+	} );
+	expect( ( await screen.findAllByText( 'Bakery' ) )[ 0 ] ).toBeInTheDocument();
+	await pass( 60_000 );
+	expect( connector.listSiteConversations ).not.toHaveBeenCalled();
+	expect( connector.getSiteConversation ).not.toHaveBeenCalled();
+} );
+
+it( 'sends a message that mentions a bot, and shows who answers', async () => {
+	const { connector, receive, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+	let finish = () => {};
+	connector.sendSiteConversationMessage.mockReturnValue(
+		new Promise< void >( ( resolve ) => ( finish = resolve ) )
+	);
+	const composer = await screen.findByRole( 'combobox', { name: 'Message this conversation' } );
+	await user.type( composer, 'Thanks @Fra' );
+	await user.click( await screen.findByRole( 'option', { name: /Franklin/ } ) );
+	await user.keyboard( '{Enter}' );
+
+	expect( await screen.findByText( 'Thanks @Franklin' ) ).toBeVisible();
+	expect( screen.getByText( 'Working' ) ).toBeVisible();
+	// The first agent refuses this person, so the message goes through the one that let them read.
+	expect( connector.sendSiteConversationMessage ).toHaveBeenCalledWith(
+		'wpcom',
+		123,
+		'site-agent',
+		'u1-abc',
+		{ text: 'Thanks @Franklin', mentions: [ { type: 'agent', id: 'franklin' } ] }
+	);
+	receive( 'Thanks @Franklin' );
+	await pass( 2_000 );
+	expect( await screen.findByText( 'Ana' ) ).toBeVisible();
+	expect( screen.getAllByText( 'Thanks @Franklin' ) ).toHaveLength( 1 );
+	finish();
+	await waitFor( () => expect( screen.queryByText( 'Working' ) ).not.toBeInTheDocument() );
+} );
+
+it( 'mentions a person in the conversation', async () => {
+	const { connector, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+	connector.runSitesAction.mockResolvedValue( {
+		canUpdate: false,
+		members: [ { type: 'person', id: '5', name: 'Dana Baker' } ],
+	} );
+	const composer = await screen.findByRole( 'combobox', { name: 'Message this conversation' } );
+	await user.type( composer, 'Hi @dan' );
+	await user.click( await screen.findByRole( 'option', { name: /Dana Baker/ } ) );
+	await user.keyboard( '{Enter}' );
+	expect( connector.sendSiteConversationMessage ).toHaveBeenCalledWith(
+		'wpcom',
+		123,
+		'site-agent',
+		'u1-abc',
+		{ text: 'Hi @Dana Baker', mentions: [ { type: 'user', id: '5' } ] }
+	);
+} );
+
+it( 'puts a message the site didn’t take back in the composer', async () => {
+	const { connector, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+	connector.sendSiteConversationMessage.mockRejectedValue( new Error( 'Offline' ) );
+	const composer = await screen.findByRole( 'combobox', { name: 'Message this conversation' } );
+	await user.type( composer, 'Hello all{Enter}' );
+	expect( await screen.findByText( 'Couldn’t send the message' ) ).toBeVisible();
+	await waitFor( () => expect( composer ).toHaveTextContent( 'Hello all' ) );
+} );

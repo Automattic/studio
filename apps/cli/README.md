@@ -136,6 +136,16 @@ studio checkpoint list --path ~/Studio/my-site
 studio checkpoint restore <id> --path ~/Studio/my-site
 ```
 
+## Email
+
+A local site does not deliver email. WordPress Studio saves each message the site sends, such as a contact form notification or a password reset, so you can check it.
+
+```bash
+studio email list --path ~/Studio/my-site
+studio email show --path ~/Studio/my-site
+studio email show <id> --format json --path ~/Studio/my-site
+```
+
 ## Sync with WordPress.com and Pressable
 
 You can pull from and push to remote sites on both WordPress.com and Pressable. Both commands support selective sync, so you can decide which files to sync and whether to include the database.

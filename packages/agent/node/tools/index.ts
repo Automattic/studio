@@ -71,7 +71,6 @@ export function studioToolDefinitions( host: StudioAgentHost ): StudioToolDefini
 		scaffoldThemeTool,
 		pickDesignTool,
 		composeSectionsTool,
-		validateBlocksTool,
 		takeScreenshotTool,
 		inspectDesignTool,
 		generateImagesTool,
@@ -138,6 +137,7 @@ export function resolveExternalTools(
 ): AnyStudioAgentTool[] {
 	const tools = [
 		...resolveStudioTools( host, options ),
+		bindTool( validateBlocksTool, host ),
 		bindTool(
 			createPresentDesignOptionsTool( {
 				imageLink: options.imageLink,

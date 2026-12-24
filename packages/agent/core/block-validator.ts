@@ -13,7 +13,7 @@ interface BlockValidationResult {
 	expectedContent?: string;
 }
 
-export interface ValidationReportBase {
+interface ValidationReportBase {
 	totalBlocks: number;
 	validBlocks: number;
 	invalidBlocks: number;

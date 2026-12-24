@@ -26,7 +26,7 @@ const GREP_MAX_CHARACTERS = 50 * 1024;
 
 // pi resolves a tool's path by this computer's rules, which on Windows make the server's `/var/www`
 // into `C:\var\www`.
-const serverPath = ( file: string ) =>
+export const serverPath = ( file: string ) =>
 	path.sep === '/' ? file : file.replace( /^[A-Za-z]:(?=\\)/, '' ).replace( /\\/g, '/' );
 
 function withServerPaths( files: LiveSiteFiles ): LiveSiteFiles {

@@ -21,6 +21,13 @@ export {
 	type SectionWords,
 } from './sections';
 export { inTurn } from './turns';
-export { writePage, type PageDraft, type PartToWrite, type WrittenPage } from './write';
+export {
+	brandProperties,
+	checkSection,
+	cutPicture,
+	facesSaid,
+	inPalette,
+	paintPlate,
+} from './write';
 export { onPresets } from './write/presets';
 export * as pixels from './pixels';

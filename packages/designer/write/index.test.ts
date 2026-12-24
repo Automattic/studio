@@ -1,10 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import * as pixels from '../pixels';
-import { writePage } from './index';
+import { checkSection, cutPicture, inPalette } from './index';
 import { onPresets } from './presets';
 import { fluidSizes, offScale, sizeProperties } from './scale';
 import type { BrandTokens } from '../tokens';
-import type { Capabilities, Painter } from '../types';
 
 const tokens = {
 	color: {
@@ -35,85 +34,39 @@ const tokens = {
 	},
 } as unknown as BrandTokens;
 
-const REPLY = [
-	'```json\n{"crops":[{"file":"hero-photo.png","from":"plate","x":0,"y":0,"width":100,"height":100}]}\n```',
-	'```html\n<section class="s-hero"><img src="assets/hero-photo.png" alt=""></section>\n```',
-	'```css\n.s-hero{color:var(--color-foreground)}\n```',
-].join( '\n' );
+const render = async ( { views }: { views: ReadonlyArray< readonly [ number, number ] > } ) =>
+	Promise.all(
+		views.map( async ( [ width, screen ] ) => ( {
+			width,
+			screen,
+			png: await pixels.png( pixels.blank( width, 100, '#ffffff' ) ),
+			height: 100,
+			overflow: 0,
+			measured: width === 768 ? [ 'a runs into b' ] : [],
+		} ) )
+	);
 
-async function write( paint: Painter ) {
-	const shot = await pixels.png( pixels.blank( 1280, 100, '#ffffff' ) );
-	const caps: Capabilities = {
-		text: vi.fn( async () => REPLY ),
-		paint,
-		render: async ( { views } ) =>
-			views.map( ( [ width, screen ] ) => ( {
-				width,
-				screen,
-				png: shot,
-				height: 100,
-				overflow: 0,
-				measured: [],
-			} ) ),
-	};
-	const page = await writePage( caps, {
-		parts: [
-			{
-				id: 'hero',
-				name: 'Opening',
-				painting: await pixels.png( pixels.blank( 1536, 600, '#ffffff' ) ),
-				words: '',
-				opening: true,
-				footer: false,
-			},
-		],
-		designMd: '',
-		tokens,
-		rounds: 1,
-	} );
-	return pixels.edgeColour( await pixels.decode( page.assets[ 0 ].bytes ) );
-}
-
-describe( 'a section’s pictures', () => {
-	it( 'are cut from the painting without its words', async () => {
-		const plate = await pixels.png( pixels.blank( 1536, 1024, '#224466' ) );
-		expect( await write( async () => plate ) ).toBe( '#224466' );
-	} );
-
-	it( 'are cut from the painting itself when it can’t be painted again', async () => {
-		const failing = async () => {
-			throw new Error( 'words only' );
-		};
-		expect( await write( failing ) ).toBe( '#ffffff' );
-	} );
+it( 'cuts a picture at twice its size, inside the painting', async () => {
+	const { bytes, edge } = await cutPicture(
+		pixels.blank( 100, 50, '#224466' ),
+		{ x: 80, y: -5, width: 40, height: 20 },
+		true
+	);
+	expect( await pixels.decode( bytes ) ).toMatchObject( { width: 40, height: 40 } );
+	expect( edge ).toBe( '#224466' );
 } );
 
-it( 'carries on from the sections already written', async () => {
-	const kept = {
-		pageCss: '.container{}',
-		parts: { hero: { html: '<p>Kept</p>', css: '', assets: [], collisions: [] } },
-	};
-	const text = vi.fn( async () => REPLY );
-	const page = await writePage(
-		{ text, paint: vi.fn< Painter >(), render: async () => [] },
-		{
-			parts: [
-				{
-					id: 'hero',
-					name: 'Opening',
-					painting: await pixels.png( pixels.blank( 1536, 600, '#ffffff' ) ),
-					words: '',
-					opening: true,
-					footer: false,
-				},
-			],
-			designMd: '',
-			tokens,
-			draft: kept,
-		}
+it( 'says what a section gets wrong, beside its painting', async () => {
+	const { beside, findings } = await checkSection( render, {
+		html: '<p>A</p>',
+		css: '.a{color:#224467;font-size:22px}',
+		tokens,
+		painting: await pixels.png( pixels.blank( 1536, 600, '#224466' ) ),
+	} );
+	expect( await pixels.decode( beside ) ).toMatchObject( { width: 2024, height: 391 } );
+	expect( findings.join( '\n' ) ).toMatch(
+		/768px wide.*a runs into b[\s\S]*painted 500px tall[\s\S]*#224467 as --color-primary[\s\S]*\.a: 22px/
 	);
-	expect( page.parts ).toEqual( [ { id: 'hero', html: '<p>Kept</p>' } ] );
-	expect( text ).not.toHaveBeenCalled();
 } );
 
 it( 'sets text at the brand’s sizes, none too small to read, and sees the ones that stray', () => {
@@ -155,3 +108,8 @@ it( 'reads what the page shares with its theme from the presets', () => {
 	expect( css ).toContain( '.h2{font-family:var(--wp--preset--font-family--open-sans);' );
 	expect( css ).toContain( '.x{font-family:Arial}' );
 } );
+
+it( "leaves the brand's own properties as they are when a stylesheet sets them again", () =>
+	expect(
+		inPalette( ':root{--color-primary:#224466;--gap:1rem}a{color:#224466}', tokens ).css
+	).toBe( ':root{--gap:1rem}a{color:var(--color-primary)}' ) );

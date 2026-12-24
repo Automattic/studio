@@ -2,16 +2,21 @@ import {
 	directSection,
 	drawOption,
 	inTurn,
+	brandProperties,
+	checkSection,
+	cutPicture,
+	facesSaid,
+	inPalette,
 	onPresets,
 	openingWords,
 	paintBrand,
 	paintOpening,
+	paintPlate,
 	paintSection,
 	pixels,
 	sectionWords,
 	settleBrand,
 	writeConcepts,
-	writePage,
 	type Brand,
 	type BrandTokens,
 	type Concept,
@@ -19,12 +24,11 @@ import {
 	type FontManifest,
 	type Identity,
 	type LivePosts,
-	type PageDraft,
 } from '@studio/designer';
 import { adapterCss, blockSelectors, blocksFromHtml } from '@studio/html-blocks';
 import { __ } from '@wordpress/i18n';
 import { Type, type Static } from 'typebox';
-import { toText } from '@studio/agent/core/bytes';
+import { toBase64, toText } from '@studio/agent/core/bytes';
 import { importChatMedia } from '@studio/agent/core/chat-media';
 import { designerCapabilities, type DesignSpend } from '@studio/agent/core/designer';
 import { pageJobs } from '@studio/agent/core/page-jobs';
@@ -103,54 +107,6 @@ function workFolder( site: SiteAccess, { liveSite }: ToolContext ) {
 		writeJson: ( name: string, value: unknown ) =>
 			site.files.write( file( name ), JSON.stringify( value, null, '\t' ) + '\n' ),
 	};
-}
-
-type WorkFolder = ReturnType< typeof workFolder >;
-
-type SavedDraft = Omit< PageDraft, 'parts' > & {
-	parts: Record<
-		string,
-		Omit< PageDraft[ 'parts' ][ string ], 'assets' > & {
-			assets: { name: string; mediaType: string }[];
-		}
-	>;
-};
-
-async function keepDraft( work: WorkFolder, { pageCss, parts }: PageDraft, kept: Set< string > ) {
-	const saved: SavedDraft = { pageCss, parts: {} };
-	for ( const [ id, { assets, ...part } ] of Object.entries( parts ) ) {
-		for ( const { name, bytes } of assets ) {
-			if ( ! kept.has( name ) ) {
-				await work.write( `asset-${ name }`, bytes );
-				kept.add( name );
-			}
-		}
-		saved.parts[ id ] = {
-			...part,
-			assets: assets.map( ( { name, mediaType } ) => ( { name, mediaType } ) ),
-		};
-	}
-	await work.writeJson( 'page.json', saved );
-}
-
-async function readDraft( work: WorkFolder ): Promise< PageDraft | undefined > {
-	if ( ! ( await work.has( 'page.json' ) ) ) {
-		return undefined;
-	}
-	const { pageCss, parts } = await work.readJson< SavedDraft >( 'page.json', '' );
-	const draft: PageDraft = { pageCss, parts: {} };
-	for ( const [ id, part ] of Object.entries( parts ) ) {
-		draft.parts[ id ] = {
-			...part,
-			assets: await Promise.all(
-				part.assets.map( async ( asset ) => ( {
-					...asset,
-					bytes: await work.read( `asset-${ asset.name }` ),
-				} ) )
-			),
-		};
-	}
-	return draft;
 }
 
 async function painting( context: ToolContext, nameOrPath: string ) {
@@ -331,7 +287,6 @@ export const paintHeroesTool = defineTool(
 		} satisfies SavedDesign );
 		await work.remove( 'brand.json' );
 		await work.remove( 'sections.json' );
-		await work.remove( 'page.json' );
 
 		return textResult(
 			[
@@ -392,7 +347,6 @@ export const settleBrandTool = defineTool(
 		} );
 		await work.writeJson( 'brand.json', { hero, ...brand } satisfies SavedBrand );
 		await work.remove( 'sections.json' );
-		await work.remove( 'page.json' );
 		if ( design.keptDesignMd ) {
 			return textResult( 'Kept DESIGN.md as it was.' );
 		}
@@ -478,7 +432,7 @@ async function sectionPainter( context: ToolContext, site: string, total: number
 
 export const paintSectionsTool = defineTool(
 	'paint_sections',
-	'A step of the work-of-art skill. Paints the sections of the home page below the picked opening, from the brand board and with exactly the words given. Replaces the sections painted before. Takes a few minutes. Continue with write_painted_page.',
+	'A step of the work-of-art skill. Paints the sections of the home page below the picked opening, from the brand board and with exactly the words given. Replaces the sections painted before. Takes a few minutes. Continue with prepare_page.',
 	{
 		nameOrPath,
 		sections: Type.Array( sectionSchema, {
@@ -518,7 +472,6 @@ export const paintSectionsTool = defineTool(
 			}
 		);
 		await work.writeJson( 'sections.json', sections );
-		await work.remove( 'page.json' );
 		return result( sections );
 	},
 	{
@@ -551,7 +504,6 @@ export const repaintSectionsTool = defineTool(
 			);
 		}
 		await inTurn( sections, ( { id, direction } ) => paint( id, direction ) );
-		await work.remove( 'page.json' );
 		return result( sections );
 	},
 	{
@@ -563,7 +515,9 @@ export const repaintSectionsTool = defineTool(
 const TEXT_WIDTH = '760px';
 
 // Sections that run edge to edge, as the home page's do.
-const SECTIONS = `<!-- wp:group {"tagName":"main","className":"is-flush"} -->
+const SECTIONS = `<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
+
+<!-- wp:group {"tagName":"main","className":"is-flush"} -->
 <main class="wp-block-group is-flush"><!-- wp:post-content {"align":"full","className":"page-sections","layout":{"type":"default"}} /--></main>
 <!-- /wp:group -->
 
@@ -639,73 +593,292 @@ async function writeTheme( site: SiteAccess, slug: string, siteName: string, pag
 	for ( const [ file, content ] of [
 		[ 'functions.php', functions + pageStyles( slug ) ],
 		[ 'templates/front-page.html', SECTIONS ],
-		[
-			'templates/page-no-title.html',
-			`<!-- wp:template-part {"slug":"header","tagName":"header"} /-->\n\n${ SECTIONS }`,
-		],
+		[ 'templates/page-no-title.html', SECTIONS ],
 	] ) {
 		await site.files.write( join( folder, file ), content );
 	}
 	return { themeJson, fontsError };
 }
 
-export const writePaintedPageTool = defineTool(
-	'write_painted_page',
-	"A step of the work-of-art skill. Writes the home page from its paintings as core blocks in a block theme of its own, checked against the paintings at five screen widths, then activates the theme and publishes the page as the site's home page, in place of the current one. Takes several minutes. When it fails after the page is written, call it again: it continues from there.",
+const HEADER = 'header';
+const plateFile = ( id: string ) => `plate-${ id }.png`;
+const paintingFile = ( id: string, hero: number ) =>
+	id === 'hero' ? heroFile( hero ) : `section-${ id }.png`;
+
+/** The page being written, in the files the agent keeps in the work folder. */
+async function pageInWork( context: ToolContext, nameOrPath: string ) {
+	const site = await openSite( context, nameOrPath );
+	const work = workFolder( site, context );
+	const design = await work.readJson< SavedDesign >( 'design.json', NO_OPENINGS );
+	const brand = await work.readJson< SavedBrand >( 'brand.json', NO_BRAND );
+	const sections = await work.readJson< SavedSection[] >( 'sections.json', NO_SECTIONS );
+	const source = async ( name: string ) => {
+		if ( ! ( await work.has( `page/${ name }` ) ) ) {
+			throw new Error( `Write ${ work.path( 'page', name ) } first.` );
+		}
+		return toText( await work.read( 'page', name ) );
+	};
+	return {
+		site,
+		work,
+		design,
+		brand,
+		sections,
+		html: ( id: string ) => source( `${ id }.html` ),
+		css: async ( ids: string[] ) =>
+			( await Promise.all( [ 'page', ...ids ].map( ( id ) => source( `${ id }.css` ) ) ) ).join(
+				'\n'
+			),
+		/** The pictures some source shows, by name; none for one that was not cut. */
+		pictures: async ( from: string ) =>
+			new Map(
+				await Promise.all(
+					[ ...new Set( [ ...from.matchAll( ASSET ) ].map( ( match ) => match[ 1 ] ) ) ].map(
+						async ( name ) =>
+							[
+								name,
+								( await work.has( `page/assets/${ name }` ) )
+									? await work.read( 'page/assets', name )
+									: undefined,
+							] as const
+					)
+				)
+			),
+	};
+}
+
+/** A picture for the model, small enough for a chat to keep one of every section. */
+const jpegContent = ( bytes: Uint8Array ) => ( {
+	type: 'image' as const,
+	data: toBase64( bytes ),
+	mimeType: 'image/jpeg',
+} );
+
+export const preparePageTool = defineTool(
+	'prepare_page',
+	'A step of the work-of-art skill. Prepares the painted home page to be written: paints each section again without its words, for its pictures to be cut from, and returns each painting with what it holds, and the brand values to write it on. Takes a minute.',
 	{ nameOrPath },
 	async ( args, context ) => {
-		const { site, work, caps, spend, started } = await painting( context, args.nameOrPath );
-		const design = await work.readJson< SavedDesign >( 'design.json', NO_OPENINGS );
-		const brand = await work.readJson< SavedBrand >( 'brand.json', NO_BRAND );
-		const { hero, tokens, fonts, designMd } = brand;
-		const sections = await work.readJson< SavedSection[] >( 'sections.json', NO_SECTIONS );
+		const { work, design, brand, sections } = await pageInWork( context, args.nameOrPath );
+		const { caps, spend } = await designerCapabilities(
+			context.host,
+			( message ) => context.onProgress( message ),
+			context.signal
+		);
+		const started = Date.now();
+		const parts = [
+			{
+				id: 'hero',
+				name: 'Opening',
+				words: openingWords(
+					design.siteName,
+					design.navigation,
+					pickedOpening( design, brand.hero ).concept.opening
+				),
+				posts: undefined,
+			},
+			...sections.map( ( { id, name, posts, direction } ) => ( {
+				id,
+				name,
+				words: sectionWords( direction ),
+				posts,
+			} ) ),
+		];
+		context.onProgress( 'Preparing the pictures…' );
+		const said = await Promise.all(
+			parts.map( async ( { id, name, words, posts } ) => {
+				const file = paintingFile( id, brand.hero );
+				const painting = await pixels.decode( await work.read( file ) );
+				const plate = await paintPlate( caps, id, painting );
+				if ( plate ) {
+					await work.write( plateFile( id ), await pixels.png( plate ) );
+				} else {
+					await work.remove( plateFile( id ) );
+				}
+				const text = [
+					`## ${ name } (${ id })`,
+					`Its painting, ${ painting.width }x${ painting.height }px:`,
+					...( plate
+						? []
+						: [
+								'It has no copy without its words: box its pictures clear of the words, "from" the painting.',
+						  ] ),
+					...( posts ? [ `Lists the site's posts live: ${ posts.type }:${ posts.count }` ] : [] ),
+					words,
+				].join( '\n' );
+				return [
+					{ type: 'text' as const, text },
+					jpegContent( await pixels.jpeg( painting, 76 ) ),
+				];
+			} )
+		);
+		return {
+			content: [
+				...said.flat(),
+				...textResult(
+					[
+						`## Custom properties, already set\n${ brandProperties( brand.tokens ) }`,
+						`## Typefaces, already loaded\n${ facesSaid( brand.tokens, brand.fonts ) }`,
+						`Write the page in ${ work.path( 'page' ) }.`,
+						spent( spend, started ),
+					].join( '\n\n' )
+				).content,
+			],
+		};
+	},
+	{
+		title: () => __( 'Prepare home page' ),
+		annotations: REMOTE_CHANGE,
+	}
+);
+
+export const cutPicturesTool = defineTool(
+	'cut_pictures',
+	'A step of the work-of-art skill. Cuts the pictures of the home page out of its paintings, at twice their size, into page/assets. Returns the color the edges of each average, which its ground must match when the picture is to show no box.',
+	{
+		nameOrPath,
+		pictures: Type.Array(
+			Type.Object( {
+				file: Type.String( {
+					pattern: '^[a-z0-9][a-z0-9-]*\\.(jpg|png)$',
+					description:
+						'Its file name, starting with the section id: "hero-loaf.jpg". A .png only for crisp edges, such as a logo.',
+				} ),
+				section: Type.String( {
+					description: 'The id of the section it is in; "hero" for the opening.',
+				} ),
+				from: Type.Union( [ Type.Literal( 'plate' ), Type.Literal( 'painting' ) ], {
+					description:
+						'"plate", the copy without words, for every photograph and illustration; "painting" for a mark that only the design holds, such as a logo.',
+				} ),
+				x: Type.Number(),
+				y: Type.Number(),
+				width: Type.Number(),
+				height: Type.Number(),
+			} ),
+			{ minItems: 1, description: 'Each box is in the pixels of the painting.' }
+		),
+	},
+	async ( args, context ) => {
+		const { work, brand } = await pageInWork( context, args.nameOrPath );
+		const sources = new Map< string, Promise< pixels.Pixels > >();
+		const sourceOf = async ( section: string, from: string ) => {
+			const file =
+				from === 'plate' && ( await work.has( plateFile( section ) ) )
+					? plateFile( section )
+					: paintingFile( section, brand.hero );
+			if ( ! ( await work.has( file ) ) ) {
+				throw new Error( `There is no section "${ section }".` );
+			}
+			const source = sources.get( file ) ?? work.read( file ).then( pixels.decode );
+			sources.set( file, source );
+			return source;
+		};
+		return textResult(
+			(
+				await Promise.all(
+					args.pictures.map( async ( { file, section, from, ...box } ) => {
+						const { bytes, edge } = await cutPicture(
+							await sourceOf( section, from ),
+							box,
+							file.endsWith( '.png' )
+						);
+						await work.write( `page/assets/${ file }`, bytes );
+						return `assets/${ file }: edges ${ edge }`;
+					} )
+				)
+			).join( '\n' )
+		);
+	},
+	{
+		title: () => __( 'Cut pictures' ),
+		annotations: REMOTE_CHANGE,
+	}
+);
+
+export const checkPageTool = defineTool(
+	'check_page',
+	'A step of the work-of-art skill. Draws sections of the home page as written so far. For each, returns the painting beside the section at 1280px wide, the section at 390, 768 and 1920px side by side, and what it measured at five widths.',
+	{
+		nameOrPath,
+		ids: Type.Array( Type.String(), {
+			minItems: 1,
+			maxItems: 4,
+			description: 'The section ids. "hero" is drawn with the header.',
+		} ),
+	},
+	async ( args, context ) => {
+		const { work, brand, html, css, pictures } = await pageInWork( context, args.nameOrPath );
+		const checked = await Promise.all(
+			args.ids.map( async ( id ) => {
+				const ids = id === 'hero' ? [ HEADER, id ] : [ id ];
+				const markup = ( await Promise.all( ids.map( html ) ) ).join( '\n' );
+				const styles = await css( ids );
+				const cut = await pictures( `${ markup }\n${ styles }` );
+				const inlined = ( source: string ) =>
+					source.replace( ASSET, ( match, name: string ) => {
+						const bytes = cut.get( name );
+						return bytes
+							? `data:${ pixels.mediaTypeOf( bytes ) };base64,${ toBase64( bytes ) }`
+							: match;
+					} );
+				const { beside, screens, findings } = await checkSection( pageJobs.renderDocument, {
+					html: inlined( markup ),
+					css: inlined( styles ),
+					tokens: brand.tokens,
+					fonts: brand.fonts,
+					painting: await work.read( paintingFile( id, brand.hero ) ),
+					signal: context.signal,
+				} );
+				const missing = [ ...cut ].filter( ( [ , bytes ] ) => ! bytes ).map( ( [ name ] ) => name );
+				return [
+					{
+						type: 'text' as const,
+						text: [
+							`## ${ id }: the painting, then the section`,
+							...findings,
+							...( missing.length ? [ `Not cut yet: ${ missing.join( ', ' ) }` ] : [] ),
+						].join( '\n' ),
+					},
+					jpegContent( beside ),
+					jpegContent( screens ),
+				];
+			} )
+		);
+		return { content: checked.flat() };
+	},
+	{
+		title: () => __( 'Check sections' ),
+		annotations: REMOTE_CHANGE,
+	}
+);
+
+export const publishPageTool = defineTool(
+	'publish_page',
+	"A step of the work-of-art skill. Turns the home page written in the page folder into core blocks in a block theme of its own, activates the theme and publishes the page as the site's home page, in place of the current one.",
+	{ nameOrPath },
+	async ( args, context ) => {
+		const { site, work, design, brand, sections, html, css, pictures } = await pageInWork(
+			context,
+			args.nameOrPath
+		);
+		const { tokens } = brand;
 		if ( ! ( await site.isRunning() ) ) {
 			throw new Error( 'The site is not running: start it with site_start, then try again.' );
 		}
-
-		context.onProgress( `Writing ${ sections.length + 1 } sections from their paintings…` );
-		const draft = await readDraft( work );
-		const kept = new Set(
-			Object.values( draft?.parts ?? {} ).flatMap( ( { assets } ) =>
-				assets.map( ( { name } ) => name )
-			)
+		const footerId = sections.at( -1 )!.id;
+		const ids = [ HEADER, 'hero', ...sections.map( ( { id } ) => id ) ];
+		const markup = new Map(
+			await Promise.all( ids.map( async ( id ) => [ id, await html( id ) ] as const ) )
 		);
-		let keeping = Promise.resolve();
-		const page = await writePage( caps, {
-			designMd,
-			tokens,
-			fonts,
-			parts: [
-				{
-					id: 'hero',
-					name: 'Opening',
-					painting: await work.read( heroFile( hero ) ),
-					words: openingWords(
-						design.siteName,
-						design.navigation,
-						pickedOpening( design, hero ).concept.opening
-					),
-					opening: true,
-					footer: false,
-				},
-				...( await Promise.all(
-					sections.map( async ( { id, name, footer, posts, direction } ) => ( {
-						id,
-						name,
-						painting: await work.read( `section-${ id }.png` ),
-						words: sectionWords( direction ),
-						posts,
-						opening: false,
-						footer,
-					} ) )
-				) ),
-			],
-			draft,
-			keep: ( { pageCss, parts } ) => {
-				const now = { pageCss, parts: { ...parts } };
-				return ( keeping = keeping.then( () => keepDraft( work, now, kept ) ) );
-			},
-		} );
+		const written = await css( ids );
+		const cut = await pictures( `${ [ ...markup.values() ].join( '\n' ) }\n${ written }` );
+		const missing = [ ...cut ].filter( ( [ , bytes ] ) => ! bytes ).map( ( [ name ] ) => name );
+		if ( missing.length ) {
+			throw new Error( `Cut these pictures first: ${ missing.join( ', ' ) }.` );
+		}
+		const { css: styles, moved } = inPalette( written, tokens );
+		const designCss = `${ brandProperties( tokens ) }\n${ styles }`;
 
 		context.onProgress( 'Writing the theme…' );
 		const slug = await themeSlug( site, design.siteName );
@@ -714,16 +887,16 @@ export const writePaintedPageTool = defineTool(
 			site,
 			slug,
 			design.siteName,
-			/--container:\s*([\d.]+(?:px|rem))/u.exec( page.css )?.[ 1 ] ?? '1200px'
+			/--container:\s*([\d.]+(?:px|rem))/u.exec( styles )?.[ 1 ] ?? '1200px'
 		);
 		const pageCss = `*,*::before,*::after{box-sizing:border-box}
 img{max-width:100%}
 .page-sections{margin-block:0}
-:root :where(.page-sections,.wp-site-blocks>footer) :where(.is-layout-flow)>*,.page-sections>*,.wp-site-blocks>*{margin-block:0}
-:where(.page-sections,.wp-site-blocks>footer) .wp-block-table :is(td,th){border:0;padding:0}
-:where(.page-sections,.wp-site-blocks>footer) .wp-block-table thead{border:0}
+:root :where(.page-sections,.wp-site-blocks>:is(header,footer)) :where(.is-layout-flow)>*,.page-sections>*,.wp-site-blocks>*{margin-block:0}
+:where(.page-sections,.wp-site-blocks>:is(header,footer)) .wp-block-table :is(td,th){border:0;padding:0}
+:where(.page-sections,.wp-site-blocks>:is(header,footer)) .wp-block-table thead{border:0}
 ${ adapterCss() }
-${ blockSelectors( onPresets( page.css, themeJson ) ) }`;
+${ blockSelectors( onPresets( designCss, themeJson ) ) }`;
 		await site.files.write(
 			join( folder, 'assets/page.css' ),
 			pageCss.replace( ASSET, 'images/$1' )
@@ -733,14 +906,12 @@ ${ blockSelectors( onPresets( page.css, themeJson ) ) }`;
 		).trim();
 
 		context.onProgress( 'Adding the images to the media library…' );
-		const footerId = sections.at( -1 )!.id;
-		const footerHtml = page.parts.find( ( part ) => part.id === footerId )?.html ?? '';
-		const imported = page.assets.length
-			? await importChatMedia( context, args.nameOrPath, page.assets )
-			: [];
+		const sharedHtml = `${ markup.get( HEADER ) }${ markup.get( footerId ) }`;
+		const assets = [ ...cut ].map( ( [ name, bytes ] ) => ( { name, bytes: bytes! } ) );
+		const imported = assets.length ? await importChatMedia( context, args.nameOrPath, assets ) : [];
 		const media = new Map< string, number >();
 		const addresses = new Map< string, string >();
-		for ( const [ index, { name, bytes } ] of page.assets.entries() ) {
+		for ( const [ index, { name, bytes } ] of assets.entries() ) {
 			const image = imported[ index ];
 			if ( image && 'url' in image ) {
 				media.set( image.url, image.id );
@@ -749,7 +920,7 @@ ${ blockSelectors( onPresets( page.css, themeJson ) ) }`;
 			// What a file of the theme shows comes with the theme.
 			if (
 				! addresses.has( name ) ||
-				`${ pageCss }${ footerHtml }`.includes( `assets/${ name }` )
+				`${ pageCss }${ sharedHtml }`.includes( `assets/${ name }` )
 			) {
 				await site.files.write( join( folder, 'assets/images', name ), bytes );
 			}
@@ -762,7 +933,7 @@ ${ blockSelectors( onPresets( page.css, themeJson ) ) }`;
 					( _, name: string ) => addressOf.get( name ) ?? `${ folderUrl }/${ name }`
 				),
 				{
-					css: page.css,
+					css: designCss,
 					ink: tokens.color.foreground,
 					media,
 					saveIcon: ( svg ) => {
@@ -773,14 +944,15 @@ ${ blockSelectors( onPresets( page.css, themeJson ) ) }`;
 				}
 			);
 		const frozen = sections.filter(
-			( { id, posts } ) =>
-				posts && ! page.parts.find( ( part ) => part.id === id )?.html.includes( 'data-posts=' )
+			( { id, posts } ) => posts && ! markup.get( id )!.includes( 'data-posts=' )
 		);
-		const homeBlocks = page.parts
-			.filter( ( part ) => part.id !== footerId )
-			.flatMap( ( part ) => blocksOf( part.html, `${ themeUrl }/assets/images`, addresses ) );
+		const homeBlocks = ids
+			.filter( ( id ) => id !== HEADER && id !== footerId )
+			.flatMap( ( id ) => blocksOf( markup.get( id )!, `${ themeUrl }/assets/images`, addresses ) );
 		// A theme file has no address of the site in it, so the theme works wherever it goes.
-		const footerBlocks = blocksOf( footerHtml, `/wp-content/themes/${ slug }/assets/images` );
+		const shared = [ HEADER, footerId ].map( ( id ) =>
+			blocksOf( markup.get( id )!, `/wp-content/themes/${ slug }/assets/images` )
+		);
 		for ( const [ name, svg ] of icons ) {
 			await site.files.write( join( folder, 'assets/images', name ), svg );
 		}
@@ -788,7 +960,11 @@ ${ blockSelectors( onPresets( page.css, themeJson ) ) }`;
 		context.onProgress( 'Making the blocks in the editor…' );
 		const editor = { signIn: site.signIn, siteCertificate: site.siteCertificate };
 		const home = await pageJobs.serializeBlocks( homeBlocks, site.url, editor );
-		const footer = await pageJobs.serializeBlocks( footerBlocks, site.url, editor );
+		const [ header, footer ] = [
+			await pageJobs.serializeBlocks( shared[ 0 ], site.url, editor ),
+			await pageJobs.serializeBlocks( shared[ 1 ], site.url, editor ),
+		];
+		await site.files.write( join( folder, 'parts/header.html' ), header + '\n' );
 		await site.files.write( join( folder, 'parts/footer.html' ), footer + '\n' );
 		await work.write( 'home.html', home );
 
@@ -796,8 +972,11 @@ ${ blockSelectors( onPresets( page.css, themeJson ) ) }`;
 		await runSiteWpCli( site, [ 'theme', 'activate', slug ] );
 		const output = await evalWithData( site, PUBLISH_HOME, { file: work.path( 'home.html' ) } );
 		const id = output.trim().split( '\n' ).pop();
-		const report = await pageJobs.validateBlocks( `${ home }\n${ footer }`, site.url, editor );
-		await work.remove( 'page.json' );
+		const report = await pageJobs.validateBlocks(
+			`${ header }\n${ home }\n${ footer }`,
+			site.url,
+			editor
+		);
 
 		return textResult(
 			[
@@ -807,8 +986,8 @@ ${ blockSelectors( onPresets( page.css, themeJson ) ) }`;
 				report.error
 					? `The blocks could not be validated: ${ report.error }`
 					: `Blocks: ${ report.validBlocks } of ${ report.totalBlocks } valid.`,
-				'The styles of every section are in assets/page.css, on the classes the blocks carry; their colors, typefaces and text sizes come from theme.json. The images are in the media library. The footer is parts/footer.html.',
-				'The other pages open with parts/header.html, a plain one so far. Give the designed ones the page-no-title template, whose sections run edge to edge as on the home page: a group with a ground class holds a group with the class "container".',
+				'The styles of every section are in assets/page.css, on the classes the blocks carry; their colors, typefaces and text sizes come from theme.json. The images are in the media library. The header and footer, which every page has, are parts/header.html and parts/footer.html.',
+				'Give the other designed pages the page-no-title template, whose sections run edge to edge as on the home page: a group with a ground class holds a group with the class "container".',
 				...( fontsError ? [ `Downloading the fonts failed: ${ fontsError }` ] : [] ),
 				...frozen.map(
 					( { name, posts } ) =>
@@ -816,19 +995,14 @@ ${ blockSelectors( onPresets( page.css, themeJson ) ) }`;
 							posts!.type
 						} entries in its place, with the same classes.`
 				),
-				...( page.left.length
-					? [
-							'Differences from the paintings the writer could not settle:',
-							...page.left.map( ( line ) => `- ${ line }` ),
-					  ]
+				...( moved.length
+					? [ `Colors off the brand's palette were set as its nearest: ${ moved.join( '; ' ) }.` ]
 					: [] ),
-				'',
-				spent( spend, started ),
 			].join( '\n' )
 		);
 	},
 	{
-		title: () => __( 'Build home page' ),
+		title: () => __( 'Publish home page' ),
 		annotations: REMOTE_OVERWRITE,
 		settlesPendingWork: true,
 	}
@@ -840,5 +1014,8 @@ export const WORK_OF_ART_TOOLS = [
 	settleBrandTool,
 	paintSectionsTool,
 	repaintSectionsTool,
-	writePaintedPageTool,
+	preparePageTool,
+	cutPicturesTool,
+	checkPageTool,
+	publishPageTool,
 ];

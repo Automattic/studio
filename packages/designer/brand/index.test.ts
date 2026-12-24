@@ -167,7 +167,7 @@ describe( 'a painted brand', () => {
 			primary: '#8a3b1e',
 			night: '#131b18',
 		} );
-		expect( design.typography?.body ).toMatchObject( { fontSize: '20px' } );
+		expect( design.typography?.display.fontSize ).toMatch( /^clamp\(.*vw/ );
 		expect( parseDesignMd( designMd ).typography?.body ).toMatchObject( { fontSize: '24px' } );
 		expect( JSON.stringify( themeJson ) ).not.toMatch( /\{(colors|rounded|spacing|typography)\./ );
 		expect( siteDesignMd ).toContain( 'Window patch' );

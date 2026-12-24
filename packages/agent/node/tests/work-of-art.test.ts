@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import * as designer from '@studio/designer';
@@ -221,14 +221,40 @@ describe( 'the painting tools', () => {
 
 	it( 'publishes the page, with the footer as a part the other pages share', async () => {
 		await paintSite( 2 );
+		const page = await vi.mocked( designer.writePage )( {} as never, {} as never );
+		vi.mocked( designer.writePage ).mockResolvedValue( {
+			...page,
+			parts: [
+				{ id: 'hero', html: '<figure><img src="assets/hero-a.jpg" alt=""></figure>' },
+				{ id: 'footer', html: '<footer><p>Portland</p><img src="assets/foot.jpg"></footer>' },
+			],
+			css: ':root{--color-primary:#224466}',
+			assets: [ 'hero-a.jpg', 'foot.jpg' ].map( ( name ) => ( {
+				name,
+				bytes: painting,
+				mediaType: 'image/jpeg',
+			} ) ),
+		} );
+		vi.mocked( host.sites.wpCli ).mockResolvedValue( {
+			exitCode: 0,
+			stdout: JSON.stringify(
+				[ 7, 8 ].map( ( id ) => ( { id, url: `http://site/${ id }.jpg` } ) )
+			),
+			stderr: '',
+		} );
 		const text = await run( writePaintedPageTool, { nameOrPath: 'My Site' } );
 		expect( text ).toContain( '2 of 2 valid' );
 		const theme = path.join( folder, 'wp-content/themes/lumen-yoga' );
 		expect( await readFile( path.join( theme, 'parts/footer.html' ), 'utf8' ) ).toContain(
 			'Portland'
 		);
-		expect( await readFile( path.join( folder, '.design/home.html' ), 'utf8' ) ).not.toContain(
-			'Portland'
+		const home = await readFile( path.join( folder, '.design/home.html' ), 'utf8' );
+		expect( home ).not.toContain( 'Portland' );
+		expect( home ).toContain( '"id":7,"sizeSlug":"full","url":"http://site/7.jpg"' );
+		// The theme holds only the image its own footer shows, and takes its colors from theme.json.
+		expect( await readdir( path.join( theme, 'assets/images' ) ) ).toEqual( [ 'foot.jpg' ] );
+		expect( await readFile( path.join( theme, 'assets/page.css' ), 'utf8' ) ).toContain(
+			'--color-primary:var(--wp--preset--color--primary)'
 		);
 	} );
 

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as pixels from '../pixels';
 import { writePage } from './index';
-import { offScale, sizeProperties } from './scale';
+import { onPresets } from './presets';
+import { fluidSizes, offScale, sizeProperties } from './scale';
 import type { BrandTokens } from '../tokens';
 import type { Capabilities, Painter } from '../types';
 
@@ -125,4 +126,32 @@ it( 'sets text at the brand’s sizes, none too small to read, and sees the ones
 			'.a{font-size:var(--text-h4)}.b svg{font-size:1em}.c{font-size:clamp(1rem,2vw,28px)}'
 		)
 	).toEqual( [ '.c: clamp(1rem,2vw,28px)' ] );
+} );
+
+it( 'reads what the page shares with its theme from the presets', () => {
+	const css = onPresets(
+		`:root{--color-ink-2:#111111;--color-foreground:#222222}${ sizeProperties(
+			tokens
+		) }.h2{font-family:"Open Sans",serif;color:var(--color-ink-2)}.x{font-family:Arial}`,
+		{
+			settings: {
+				color: { palette: [ { slug: 'ink-2', color: '#111111' } ] },
+				typography: {
+					fontSizes: [
+						{ slug: 'nav', size: '1rem' },
+						{ slug: 'h2', size: fluidSizes( tokens ).text.h2 },
+						{ slug: 'label', size: fluidSizes( tokens ).text.button },
+					],
+					fontFamilies: [ { slug: 'open-sans', fontFamily: '"Open Sans", sans-serif' } ],
+				},
+			},
+		}
+	);
+	expect( css ).toContain( '--color-ink-2:var(--wp--preset--color--ink-2);' );
+	expect( css ).toContain( '--color-foreground:#222222' );
+	expect( css ).toContain( '--text-h2:var(--wp--preset--font-size--h-2)' );
+	expect( css ).toContain( '--text-button:var(--wp--preset--font-size--label)' );
+	expect( css ).toContain( '--text-body:1rem;' );
+	expect( css ).toContain( '.h2{font-family:var(--wp--preset--font-family--open-sans);' );
+	expect( css ).toContain( '.x{font-family:Arial}' );
 } );

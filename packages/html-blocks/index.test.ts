@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blocksFromHtml, type BlockSpec } from './index';
+import { blocksFromHtml, blockSelectors, type BlockSpec } from './index';
 
 const names = ( blocks: BlockSpec[] ): unknown[] =>
 	blocks.map( ( block ) =>
@@ -81,6 +81,20 @@ describe( 'blocksFromHtml', () => {
 			level: 2,
 		} );
 	} );
+
+	it( 'marks the images of the media library', () => {
+		const [ figure, words ] = blocksFromHtml(
+			'<figure><img src="/a.jpg" alt=""></figure><p>One <img src="/a.jpg" class="loaf"></p>',
+			{ css: '', ink: '#111111', saveIcon: () => '', media: new Map( [ [ '/a.jpg', 7 ] ] ) }
+		);
+		expect( figure.attributes ).toMatchObject( { id: 7, url: '/a.jpg' } );
+		expect( words.attributes.content ).toContain( 'class="loaf wp-image-7"' );
+	} );
+
+	it( 'keeps styling the icons that became images', () =>
+		expect( blockSelectors( '.menu svg{width:20px;mask:url(a.svg)}' ) ).toBe(
+			'.menu :is(svg, :where(.is-icon)){width:20px;mask:url(a.svg)}'
+		) );
 
 	it( 'publishes nothing that runs', () => {
 		const icons: string[] = [];

@@ -1,9 +1,13 @@
 import { contrast, isLight } from '../colour';
 import { designGrid, type BrandTokens } from '../tokens';
+import { fluidSizes } from '../write/scale';
 import { coloursByJob } from './palette';
 import { casing, chromeFace, headingFace, typefaces } from './type';
 
 const STEPS = [ 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl', '6xl', '7xl', '8xl' ];
+
+/** The text styles a page's sizes have another name for. */
+const PAGE_SIZES: Record< string, 'h1' | 'button' > = { headline: 'h1', label: 'button' };
 
 /** The tokens with every length as it is on a page `width` pixels wide. */
 export function tokensAt( tokens: BrandTokens, width: number ): BrandTokens {
@@ -92,7 +96,16 @@ function textStyles( { typography, chrome }: BrandTokens ) {
 const clause = ( sentence: string ) => sentence.trim().replace( /\.$/u, '' );
 
 /** The brand as a DESIGN.md: its tokens as front matter, then how to use them. */
-export function designDocument( { name, tokens }: { name: string; tokens: BrandTokens } ): string {
+export function designDocument( {
+	name,
+	tokens,
+	fluid,
+}: {
+	name: string;
+	tokens: BrandTokens;
+	/** The sizes of a site's own document, which follow the screen as its pages' do. */
+	fluid?: ReturnType< typeof fluidSizes >;
+} ): string {
 	const { color, typography, spacing, shape, chrome, icons, devices } = tokens;
 	const spec = chrome.spec!;
 	const { page, grounds, contrastGround, marks } = coloursByJob( tokens );
@@ -143,7 +156,9 @@ export function designDocument( { name, tokens }: { name: string; tokens: BrandT
 		...textStyles( tokens ).flatMap( ( { name: style, size, face, leading, tracking } ) => [
 			`  ${ style }:`,
 			`    fontFamily: ${ JSON.stringify( face.family ) }`,
-			`    fontSize: ${ size }px`,
+			`    fontSize: ${
+				fluid ? `"${ fluid.text[ PAGE_SIZES[ style ] ?? ( style as 'body' ) ] }"` : `${ size }px`
+			}`,
 			`    fontWeight: ${ face.weight }`,
 			`    lineHeight: ${ leading }`,
 			`    letterSpacing: "${ tracking }em"`,
@@ -155,7 +170,9 @@ export function designDocument( { name, tokens }: { name: string; tokens: BrandT
 			.slice( 0, STEPS.length )
 			.map( ( step, index ) => `  "${ STEPS[ index ] }": ${ step }px` ),
 		`  gutter: ${ spacing.gutter }px`,
-		`  section-padding: ${ spacing.sectionPadding }px`,
+		`  section-padding: ${
+			fluid ? `"${ fluid.sectionPadding }"` : `${ spacing.sectionPadding }px`
+		}`,
 		`  component-gap: ${ spacing.componentGap }px`,
 		'components:',
 		'  button-primary:',
@@ -202,7 +219,9 @@ export function designDocument( { name, tokens }: { name: string; tokens: BrandT
 		[
 			'Layout',
 			[ chrome.panels, chrome.groups, chrome.heads ].filter( Boolean ).join( ' ' ),
-			`Sizes are for a page ${ spacing.canvasWidth }px wide. Content runs ${ Math.round(
+			`${
+				fluid ? 'Text sizes and `section-padding` follow the screen; the other sizes' : 'Sizes'
+			} are for a page ${ spacing.canvasWidth }px wide. Content runs ${ Math.round(
 				grid.contentWidth
 			) }px wide in ${ grid.columns } columns with ${
 				grid.gap

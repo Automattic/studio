@@ -3,6 +3,7 @@ import { nameDevices } from './devices';
 import { designDocument, tokensAt } from './document';
 import { withPaintedGutter } from './gutter';
 import { settleTokens } from './tokens';
+import { fluidSizes } from '../write/scale';
 import type { BrandTokens, FontManifest } from '../tokens';
 import type { Capabilities } from '../types';
 import type { Concept } from './concepts';
@@ -24,7 +25,7 @@ export interface Brand {
 	fonts: FontManifest;
 	/** Its design document in the paintings' pixels, for whoever paints or writes from them. */
 	designMd: string;
-	/** The same document in a desktop page's pixels, for the site. */
+	/** The same document for the site: in a desktop page's pixels, its text sizes fluid. */
 	siteDesignMd: string;
 }
 
@@ -77,12 +78,17 @@ export async function settleBrand(
 			caps.signal?.throwIfAborted();
 		}
 	}
-	const document = ( of: BrandTokens ) =>
-		picked.designMd ?? designDocument( { name: picked.siteName, tokens: of } );
+	const name = picked.siteName;
 	return {
 		tokens,
 		fonts: picked.fonts,
-		designMd: document( tokens ),
-		siteDesignMd: document( tokensAt( tokens, DESKTOP ) ),
+		designMd: picked.designMd ?? designDocument( { name, tokens } ),
+		siteDesignMd:
+			picked.designMd ??
+			designDocument( {
+				name,
+				tokens: tokensAt( tokens, DESKTOP ),
+				fluid: fluidSizes( tokens ),
+			} ),
 	};
 }

@@ -1,9 +1,8 @@
-import { downloadThemeFonts } from '@studio/common/lib/theme-fonts';
-import { parseDesignMd, themeJsonFromDesign, type ThemeJson } from '@studio/design-md';
 import {
 	directSection,
 	drawOption,
 	inTurn,
+	onPresets,
 	openingWords,
 	paintBrand,
 	paintOpening,
@@ -22,10 +21,11 @@ import {
 	type LivePosts,
 	type PageDraft,
 } from '@studio/designer';
-import { adapterCss, blocksFromHtml, roleSelectors } from '@studio/html-blocks';
+import { adapterCss, blockSelectors, blocksFromHtml } from '@studio/html-blocks';
 import { __ } from '@wordpress/i18n';
 import { Type, type Static } from 'typebox';
 import { toText } from '@studio/agent/core/bytes';
+import { importChatMedia } from '@studio/agent/core/chat-media';
 import { designerCapabilities, type DesignSpend } from '@studio/agent/core/designer';
 import { pageJobs } from '@studio/agent/core/page-jobs';
 import { join } from '@studio/agent/core/posix-path';
@@ -36,11 +36,12 @@ import {
 	type SiteAccess,
 } from '@studio/agent/core/site-access';
 import { defineTool, REMOTE_CHANGE, REMOTE_OVERWRITE, type ToolContext } from './define-tool';
+import { deriveSlug, writeBlockTheme } from './scaffold-theme';
 import { textResult } from './utils';
 
 const HEROES = 4;
 const THEME_MARK = 'painted in WordPress Studio';
-const ASSET = /assets\/(?=[a-z0-9][a-z0-9-]*\.(?:jpg|png)\b)/gu;
+const ASSET = /assets\/([a-z0-9][a-z0-9-]*\.(?:jpg|png))\b/gu;
 
 /** An opening, with the brand it was painted from. */
 interface PaintedHero {
@@ -341,9 +342,7 @@ export const paintHeroesTool = defineTool(
 						`  Idea: ${ concept.direction.slice( 0, 400 ).replace( /\s+/g, ' ' ) }`,
 						`  File: ${ work.path( heroFile( number ) ) }`,
 						`  Brand board: ${ work.path( boardFile( number ) ) }`,
-						`  Preview: <!doctype html><body style="margin:0"><img src="${ work.path(
-							optionFile( number )
-						) }" style="display:block;width:100%"></body>`,
+						`  Preview: ${ work.path( optionFile( number ) ) }`,
 						...brand.unpainted.map( ( line ) => `  Left out of the board: ${ line }` ),
 					];
 				} ),
@@ -561,52 +560,17 @@ export const repaintSectionsTool = defineTool(
 	}
 );
 
-const headerPart = (
-	navigation: string[]
-) => `<!-- wp:group {"align":"full","style":{"spacing":{"padding":{"top":"24px","bottom":"24px","left":"5vw","right":"5vw"}}},"layout":{"type":"flex","justifyContent":"space-between"}} -->
-<div class="wp-block-group alignfull" style="padding-top:24px;padding-right:5vw;padding-bottom:24px;padding-left:5vw"><!-- wp:site-title {"level":0} /-->
-
-<!-- wp:navigation {"overlayMenu":"mobile"} -->
-${ navigation
-	.map( ( label ) => `<!-- wp:navigation-link ${ JSON.stringify( { label, url: '/' } ) } /-->` )
-	.join( '\n' ) }
-<!-- /wp:navigation --></div>
-<!-- /wp:group -->
-`;
-
 const TEXT_WIDTH = '760px';
 
-const pageTemplate = (
-	content: string,
-	width: string
-) => `<!-- wp:template-part {"slug":"header"} /-->
-
-<!-- wp:group {"tagName":"main","style":{"spacing":{"padding":{"top":"64px","bottom":"96px","left":"5vw","right":"5vw"}}},"layout":{"type":"constrained","contentSize":"${ width }"}} -->
-<main class="wp-block-group" style="padding-top:64px;padding-right:5vw;padding-bottom:96px;padding-left:5vw">${ content }</main>
+// Sections that run edge to edge, as the home page's do.
+const SECTIONS = `<!-- wp:group {"tagName":"main","className":"is-flush"} -->
+<main class="wp-block-group is-flush"><!-- wp:post-content {"align":"full","className":"page-sections","layout":{"type":"default"}} /--></main>
 <!-- /wp:group -->
 
-<!-- wp:template-part {"slug":"footer"} /-->
+<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->
 `;
 
-const single = ( width: string ) => `<!-- wp:post-title {"level":1} /-->
-
-<!-- wp:post-content {"layout":{"type":"constrained","contentSize":"${ width }"}} /-->`;
-
-const LIST = `<!-- wp:query {"query":{"perPage":10,"inherit":true}} -->
-<div class="wp-block-query"><!-- wp:post-template -->
-<!-- wp:post-title {"isLink":true} /-->
-<!-- wp:post-excerpt /-->
-<!-- /wp:post-template -->
-
-<!-- wp:query-pagination -->
-<!-- wp:query-pagination-previous /-->
-<!-- wp:query-pagination-next /-->
-<!-- /wp:query-pagination --></div>
-<!-- /wp:query -->`;
-
-const functionsPhp = ( slug: string ) => `<?php
-defined( 'ABSPATH' ) || exit;
-
+const pageStyles = ( slug: string ) => `
 $page_styles = function () {
 	$file = 'assets/page.css';
 	wp_enqueue_style( '${ slug }-page', get_theme_file_uri( $file ), array(), (string) filemtime( get_theme_file_path( $file ) ) );
@@ -619,6 +583,13 @@ if ( is_admin() ) {
 
 // Keeps the words as the design sets them, straight quotes and dashes included.
 add_filter( 'run_wptexturize', '__return_false' );
+
+// The design sizes the home page's images: dimensions written on them would change it.
+$sized = function ( $add ) {
+	return $add && ! is_front_page();
+};
+add_filter( 'wp_img_tag_add_width_and_height_attr', $sized );
+add_filter( 'wp_img_tag_add_auto_sizes', $sized );
 `;
 
 const PUBLISH_HOME = `kses_remove_filters();
@@ -638,13 +609,7 @@ echo $id;`;
 
 // A folder for the theme that holds no other theme: a painted one is replaced by the next.
 async function themeSlug( site: SiteAccess, siteName: string ): Promise< string > {
-	const base =
-		siteName
-			.toLowerCase()
-			.normalize( 'NFKD' )
-			.replace( /\p{M}/gu, '' )
-			.replace( /[^a-z0-9]+/g, '-' )
-			.replace( /^-|-$/g, '' ) || 'painted-site';
+	const base = deriveSlug( siteName ) || 'painted-site';
 	for ( let number = 1; ; number++ ) {
 		const slug = number === 1 ? base : `${ base }-${ number }`;
 		const folder = join( 'wp-content/themes', slug );
@@ -661,65 +626,27 @@ async function themeSlug( site: SiteAccess, siteName: string ): Promise< string 
 	}
 }
 
-async function writeTheme(
-	site: SiteAccess,
-	slug: string,
-	{ siteName, navigation }: SavedDesign,
-	{ siteDesignMd }: SavedBrand,
-	pageWidth: string
-): Promise< string | undefined > {
-	const folder = join( 'wp-content/themes', slug );
-	const write = ( file: string, content: string ) =>
-		site.files.write( join( folder, file ), content );
-	const base: ThemeJson = {
-		$schema: 'https://schemas.wp.org/wp/7.2/theme.json',
-		version: 3,
-		settings: { appearanceTools: true, layout: { contentSize: TEXT_WIDTH, wideSize: '1280px' } },
-	};
-	const look = parseDesignMd( siteDesignMd );
-	let design = themeJsonFromDesign( look, base );
-	let problem: string | undefined;
-	if ( design?.fontsUrl ) {
-		try {
-			design = themeJsonFromDesign(
-				look,
-				base,
-				await downloadThemeFonts( design.fontsUrl, folder, site.files.write )
-			);
-		} catch ( error ) {
-			problem = `Downloading the fonts failed: ${
-				error instanceof Error ? error.message : String( error )
-			}`;
-		}
-	}
-	const themeJson: ThemeJson = design?.themeJson ?? base;
+async function writeTheme( site: SiteAccess, slug: string, siteName: string, pageWidth: string ) {
 	const name = siteName.replace( /[\p{Cc}*<>?]/gu, '' );
-	const files: Record< string, string > = {
-		'style.css': `/*\nTheme Name: ${ name }\nDescription: The ${ name } site, ${ THEME_MARK }.\nVersion: 1.0.0\nText Domain: ${ slug }\n*/\n`,
-		'theme.json':
-			JSON.stringify(
-				{
-					...themeJson,
-					styles: {
-						...( themeJson.styles as object | undefined ),
-						spacing: { blockGap: '24px', padding: { top: '0px', bottom: '0px' } },
-					},
-				},
-				null,
-				'\t'
-			) + '\n',
-		'functions.php': functionsPhp( slug ),
-		'templates/front-page.html':
-			'<!-- wp:post-content {"align":"full","className":"page-sections","layout":{"type":"default"}} /-->\n\n<!-- wp:template-part {"slug":"footer"} /-->\n',
-		'templates/index.html': pageTemplate( LIST, TEXT_WIDTH ),
-		'templates/page.html': pageTemplate( single( pageWidth ), pageWidth ),
-		'templates/single.html': pageTemplate( single( TEXT_WIDTH ), TEXT_WIDTH ),
-		'parts/header.html': headerPart( navigation ),
-	};
-	for ( const [ file, content ] of Object.entries( files ) ) {
-		await write( file, content );
+	const { files, themeJson, fontsError } = await writeBlockTheme( site, {
+		name,
+		slug,
+		description: `The ${ name } site, ${ THEME_MARK }.`,
+		layout: { contentSize: TEXT_WIDTH, wideSize: pageWidth },
+	} );
+	const folder = join( 'wp-content/themes', slug );
+	const [ , functions ] = files.find( ( [ file ] ) => file === 'functions.php' )!;
+	for ( const [ file, content ] of [
+		[ 'functions.php', functions + pageStyles( slug ) ],
+		[ 'templates/front-page.html', SECTIONS ],
+		[
+			'templates/page-no-title.html',
+			`<!-- wp:template-part {"slug":"header","tagName":"header"} /-->\n\n${ SECTIONS }`,
+		],
+	] ) {
+		await site.files.write( join( folder, file ), content );
 	}
-	return problem;
+	return { themeJson, fontsError };
 }
 
 export const writePaintedPageTool = defineTool(
@@ -783,52 +710,77 @@ export const writePaintedPageTool = defineTool(
 		context.onProgress( 'Writing the theme…' );
 		const slug = await themeSlug( site, design.siteName );
 		const folder = join( 'wp-content/themes', slug );
-		const fontProblem = await writeTheme(
+		const { themeJson, fontsError } = await writeTheme(
 			site,
 			slug,
-			design,
-			brand,
+			design.siteName,
 			/--container:\s*([\d.]+(?:px|rem))/u.exec( page.css )?.[ 1 ] ?? '1200px'
 		);
-		for ( const { name, bytes } of page.assets ) {
-			await site.files.write( join( folder, 'assets/images', name ), bytes );
-		}
-		await site.files.write(
-			join( folder, 'assets/page.css' ),
-			`*,*::before,*::after{box-sizing:border-box}
+		const pageCss = `*,*::before,*::after{box-sizing:border-box}
 img{max-width:100%}
 .page-sections{margin-block:0}
 :root :where(.page-sections,.wp-site-blocks>footer) :where(.is-layout-flow)>*,.page-sections>*,.wp-site-blocks>*{margin-block:0}
 :where(.page-sections,.wp-site-blocks>footer) .wp-block-table :is(td,th){border:0;padding:0}
 :where(.page-sections,.wp-site-blocks>footer) .wp-block-table thead{border:0}
 ${ adapterCss() }
-${ roleSelectors( page.css.replace( ASSET, 'images/' ) ) }`
+${ blockSelectors( onPresets( page.css, themeJson ) ) }`;
+		await site.files.write(
+			join( folder, 'assets/page.css' ),
+			pageCss.replace( ASSET, 'images/$1' )
 		);
 		const themeUrl = (
 			await evalWithData( site, "echo content_url( 'themes/' . $data['slug'] );", { slug } )
 		).trim();
-		const icons = new Map< string, string >();
-		const blocksOf = ( html: string ) =>
-			blocksFromHtml( html.replace( ASSET, `${ themeUrl }/assets/images/` ), {
-				css: page.css,
-				ink: tokens.color.foreground,
-				saveIcon: ( svg ) => {
-					const name = `icon-${ icons.size + 1 }.svg`;
-					icons.set( name, svg );
-					return `${ themeUrl }/assets/images/${ name }`;
-				},
-			} );
+
+		context.onProgress( 'Adding the images to the media library…' );
 		const footerId = sections.at( -1 )!.id;
+		const footerHtml = page.parts.find( ( part ) => part.id === footerId )?.html ?? '';
+		const imported = page.assets.length
+			? await importChatMedia( context, args.nameOrPath, page.assets )
+			: [];
+		const media = new Map< string, number >();
+		const addresses = new Map< string, string >();
+		for ( const [ index, { name, bytes } ] of page.assets.entries() ) {
+			const image = imported[ index ];
+			if ( image && 'url' in image ) {
+				media.set( image.url, image.id );
+				addresses.set( name, image.url );
+			}
+			// What a file of the theme shows comes with the theme.
+			if (
+				! addresses.has( name ) ||
+				`${ pageCss }${ footerHtml }`.includes( `assets/${ name }` )
+			) {
+				await site.files.write( join( folder, 'assets/images', name ), bytes );
+			}
+		}
+		const icons = new Map< string, string >();
+		const blocksOf = ( html: string, folderUrl: string, addressOf = new Map< string, string >() ) =>
+			blocksFromHtml(
+				html.replace(
+					ASSET,
+					( _, name: string ) => addressOf.get( name ) ?? `${ folderUrl }/${ name }`
+				),
+				{
+					css: page.css,
+					ink: tokens.color.foreground,
+					media,
+					saveIcon: ( svg ) => {
+						const name = `icon-${ icons.size + 1 }.svg`;
+						icons.set( name, svg );
+						return `${ folderUrl }/${ name }`;
+					},
+				}
+			);
 		const frozen = sections.filter(
 			( { id, posts } ) =>
 				posts && ! page.parts.find( ( part ) => part.id === id )?.html.includes( 'data-posts=' )
 		);
 		const homeBlocks = page.parts
 			.filter( ( part ) => part.id !== footerId )
-			.flatMap( ( part ) => blocksOf( part.html ) );
-		const footerBlocks = page.parts
-			.filter( ( part ) => part.id === footerId )
-			.flatMap( ( part ) => blocksOf( part.html ) );
+			.flatMap( ( part ) => blocksOf( part.html, `${ themeUrl }/assets/images`, addresses ) );
+		// A theme file has no address of the site in it, so the theme works wherever it goes.
+		const footerBlocks = blocksOf( footerHtml, `/wp-content/themes/${ slug }/assets/images` );
 		for ( const [ name, svg ] of icons ) {
 			await site.files.write( join( folder, 'assets/images', name ), svg );
 		}
@@ -855,8 +807,9 @@ ${ roleSelectors( page.css.replace( ASSET, 'images/' ) ) }`
 				report.error
 					? `The blocks could not be validated: ${ report.error }`
 					: `Blocks: ${ report.validBlocks } of ${ report.totalBlocks } valid.`,
-				'The styles of every section are in assets/page.css, on the classes the blocks carry. The footer is parts/footer.html. The other pages open with parts/header.html, whose links all go to "/" so far.',
-				...( fontProblem ? [ fontProblem ] : [] ),
+				'The styles of every section are in assets/page.css, on the classes the blocks carry; their colors, typefaces and text sizes come from theme.json. The images are in the media library. The footer is parts/footer.html.',
+				'The other pages open with parts/header.html, a plain one so far. Give the designed ones the page-no-title template, whose sections run edge to edge as on the home page: a group with a ground class holds a group with the class "container".',
+				...( fontsError ? [ `Downloading the fonts failed: ${ fontsError }` ] : [] ),
 				...frozen.map(
 					( { name, posts } ) =>
 						`"${ name }" came out as fixed text: put a query loop of ${ posts!.count } ${

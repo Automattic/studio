@@ -106,9 +106,18 @@ ${ scope } .wp-block-details > summary::-webkit-details-marker { display: none; 
 `;
 }
 
-/** Selectors that read a `role` attribute, widened to the class it is carried as. */
-export function roleSelectors( css: string ): string {
-	return css.replace( /\[role="([\w-]+)"\]/gu, ':is([role="$1"], .has-role-$1)' );
+/**
+ * Selectors widened to what the blocks made here carry instead: a `role` attribute's class, and the
+ * image an inline SVG becomes.
+ */
+export function blockSelectors( css: string ): string {
+	const root = postcss.parse( css );
+	root.walkRules( ( rule ) => {
+		rule.selector = rule.selector
+			.replace( /\[role="([\w-]+)"\]/gu, ':is([role="$1"], .has-role-$1)' )
+			.replace( /(?<![\w.#-])svg(?![\w-])/gu, ':is(svg, :where(.is-icon))' );
+	} );
+	return root.toString();
 }
 
 function customProperties( root: postcss.Root ) {
@@ -299,6 +308,27 @@ function iconsAsFiles(
 	return holder.childNodes as Node[];
 }
 
+/** The class WordPress knows an image of the media library by. */
+const MEDIA_CLASS = /\bwp-image-(\d+)\b/u;
+
+/** The images of the media library marked as its own. */
+function markMedia( nodes: Node[], media: ReadonlyMap< string, number > ): Node[] {
+	for ( const element of nodes.filter( isElement ) ) {
+		const id = element.tagName === 'img' && media.get( attr( element, 'src' ) ?? '' );
+		if ( id ) {
+			element.attrs = [
+				...element.attrs.filter( ( { name } ) => name !== 'class' ),
+				{
+					name: 'class',
+					value: [ attr( element, 'class' ), `wp-image-${ id }` ].filter( Boolean ).join( ' ' ),
+				},
+			];
+		}
+		markMedia( element.childNodes, media );
+	}
+	return nodes;
+}
+
 const group = ( element: Element, tagName: string, innerBlocks: BlockSpec[] ): BlockSpec => ( {
 	name: 'core/group',
 	attributes: {
@@ -424,9 +454,11 @@ function blocksOf( nodes: Node[] ): BlockSpec[] {
 				blocks.push( group( element, 'div', blocksOf( element.childNodes ) ) );
 				continue;
 			}
+			const id = MEDIA_CLASS.exec( attr( img, 'class' ) ?? '' )?.[ 1 ];
 			blocks.push( {
 				name: 'core/image',
 				attributes: {
+					...( id && { id: Number( id ), sizeSlug: 'full' } ),
 					url: attr( img, 'src' ),
 					alt: attr( img, 'alt' ) ?? '',
 					className: classOf( element ),
@@ -516,11 +548,17 @@ function blocksOf( nodes: Node[] ): BlockSpec[] {
  */
 export function blocksFromHtml(
 	html: string,
-	options: { css: string; ink: string; saveIcon: ( svg: string ) => string }
+	options: {
+		css: string;
+		ink: string;
+		saveIcon: ( svg: string ) => string;
+		/** The ids of the page's images in the media library, by their address. */
+		media?: ReadonlyMap< string, number >;
+	}
 ): BlockSpec[] {
 	return blocksOf(
 		iconsAsFiles(
-			withoutScripts( parseFragment( html ).childNodes ),
+			markMedia( withoutScripts( parseFragment( html ).childNodes ), options.media ?? new Map() ),
 			options.css,
 			options.ink,
 			options.saveIcon

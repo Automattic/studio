@@ -22,4 +22,5 @@ export {
 } from './sections';
 export { inTurn } from './turns';
 export { writePage, type PageDraft, type PartToWrite, type WrittenPage } from './write';
+export { onPresets } from './write/presets';
 export * as pixels from './pixels';

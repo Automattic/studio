@@ -19,8 +19,8 @@ const fluid = ( wide: number ) => {
 		: rem( wide );
 };
 
-/** The brand's text sizes and section padding as the custom properties the page is written on. */
-export function sizeProperties( { typography, spacing }: BrandTokens ): string {
+/** The brand's text sizes and section padding, each fluid between a phone and a desktop. */
+export function fluidSizes( { typography, spacing }: BrandTokens ) {
 	const { fontSizes: sizes } = typography;
 	const factor = WIDE / spacing.canvasWidth;
 	const h4 = sizes.h4 ?? Math.sqrt( sizes.h3 * sizes.body );
@@ -36,11 +36,23 @@ export function sizeProperties( { typography, spacing }: BrandTokens ): string {
 		button: sizes.button,
 		small: sizes.small,
 	};
+	return {
+		text: Object.fromEntries(
+			Object.entries( text ).map( ( [ name, size ] ) => [
+				name,
+				fluid( Math.max( SMALLEST, size * factor ) ),
+			] )
+		) as Record< keyof typeof text, string >,
+		sectionPadding: fluid( spacing.sectionPadding * factor ),
+	};
+}
+
+/** Those sizes as the custom properties the page is written on. */
+export function sizeProperties( tokens: BrandTokens ): string {
+	const { text, sectionPadding } = fluidSizes( tokens );
 	return `:root{${ Object.entries( text )
-		.map(
-			( [ name, size ] ) => `--text-${ name }:${ fluid( Math.max( SMALLEST, size * factor ) ) }`
-		)
-		.join( ';' ) };--section-pad:${ fluid( spacing.sectionPadding * factor ) }}`;
+		.map( ( [ name, size ] ) => `--text-${ name }:${ size }` )
+		.join( ';' ) };--section-pad:${ sectionPadding }}`;
 }
 
 /** The sizes a stylesheet sets text in that are none of the page's own. */

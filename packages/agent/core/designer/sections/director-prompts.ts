@@ -53,7 +53,7 @@ const SECTION_JSON_SHAPE = `{
 }`;
 
 /** The one answer a single section needs: what it says, and what it looks like. */
-export type SectionWords = {
+type SectionWords = {
 	headline: string;
 	body: string[];
 	items: Array< { title: string; text: string } >;

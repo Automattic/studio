@@ -1,9 +1,8 @@
 import { pageJobs } from '@studio/agent/core/page-jobs';
 import { AGENT_IDENTITY } from '@studio/agent/core/system-prompt';
 import type { ToolContext } from '@studio/agent/core/tools/define-tool';
-import type { Capabilities } from '@studio/designer';
+import type { Capabilities } from './types';
 
-const PAINT_ATTEMPTS = 2;
 const PAINTED_AT_ONCE = 4;
 const TOO_LONG =
 	'An earlier answer to this was cut off: it was longer than one answer can be. Answer in full, at less than half that length.';
@@ -81,17 +80,15 @@ export async function designerCapabilities(
 					painting++;
 				}
 				try {
-					let error = '';
-					for ( let attempt = 0; attempt < PAINT_ATTEMPTS; attempt++ ) {
-						signal?.throwIfAborted();
-						const [ result ] = await generate( [ request ] );
-						if ( result?.ok && result.bytes ) {
-							spend.images++;
-							return result.bytes;
-						}
-						error = result?.error ?? 'no image came back';
+					signal?.throwIfAborted();
+					const [ result ] = await generate( [ request ] );
+					if ( ! result?.ok || ! result.bytes ) {
+						throw new Error(
+							`Painting ${ operation } failed: ${ result?.error ?? 'no image came back' }`
+						);
 					}
-					throw new Error( `Painting ${ operation } failed: ${ error }` );
+					spend.images++;
+					return result.bytes;
 				} finally {
 					// The place goes to the next in line, or is given up.
 					const next = waiting.shift();

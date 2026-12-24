@@ -1,4 +1,3 @@
-import postcss from 'postcss';
 import * as pixels from '../pixels';
 import { fontsHref } from '../fonts';
 import type { BrandTokens, FontManifest } from '../tokens';
@@ -38,93 +37,6 @@ function colorProperties( tokens: BrandTokens ): string {
 	return `:root{${ [ ...named ]
 		.map( ( [ name, value ] ) => `${ name }:${ value }` )
 		.join( ';' ) }}`;
-}
-
-const long = ( hex: string ) =>
-	hex.length === 4
-		? `#${ [ ...hex.slice( 1 ) ].map( ( digit ) => digit + digit ).join( '' ) }`
-		: hex;
-const rgb = ( hex: string ) =>
-	[ 1, 3, 5 ].map( ( at ) => Number.parseInt( long( hex ).slice( at, at + 2 ), 16 ) );
-
-/**
- * A stylesheet with every colour written as hex set as the brand's own: one of its colours written
- * out is set as its custom property, and one that is none of them as the brand's colour nearest it.
- */
-export function inPalette( css: string, tokens: BrandTokens ): { css: string; moved: string[] } {
-	const properties = [
-		...colorProperties( tokens ).matchAll( /(--color-[a-z0-9-]+):(#[0-9a-f]{3,6})/gu ),
-	].map( ( match ) => ( { name: match[ 1 ], hex: match[ 2 ], rgb: rgb( match[ 2 ] ) } ) );
-	const moved = new Set< string >();
-	const recoloured = ( written: string ) => {
-		const hex = long( written.toLowerCase() );
-		const own = properties.find( ( property ) => property.hex === hex );
-		if ( own ) {
-			return `var(${ own.name })`;
-		}
-		const [ red, green, blue ] = rgb( hex );
-		const nearest = properties.reduce(
-			( best, property ) => {
-				const distance =
-					( property.rgb[ 0 ] - red ) ** 2 +
-					( property.rgb[ 1 ] - green ) ** 2 +
-					( property.rgb[ 2 ] - blue ) ** 2;
-				return distance < best.distance ? { property, distance } : best;
-			},
-			{ property: properties[ 0 ], distance: Number.POSITIVE_INFINITY }
-		).property;
-		moved.add( `${ written } as ${ nearest.name }` );
-		return `var(${ nearest.name })`;
-	};
-	const root = postcss.parse( css );
-	root.walkDecls( ( declaration ) => {
-		// The brand's own properties are set already; set again, one would come to name itself.
-		if ( properties.some( ( { name } ) => name === declaration.prop ) ) {
-			declaration.remove();
-			return;
-		}
-		declaration.value = outsideStringsAndUrls( declaration.value, ( plain ) =>
-			plain.replace( /(?<![\w-])#(?:[0-9a-f]{6}|[0-9a-f]{3})(?![\w-])/giu, recoloured )
-		);
-	} );
-	return { css: root.toString(), moved: [ ...moved ] };
-}
-
-function outsideStringsAndUrls( value: string, change: ( plain: string ) => string ): string {
-	let out = '';
-	let plain = '';
-	for ( let at = 0; at < value.length;  ) {
-		const quote = value[ at ] === '"' || value[ at ] === "'" ? value[ at ] : undefined;
-		const url = /^url\(/iu.test( value.slice( at, at + 4 ) );
-		if ( ! quote && ! url ) {
-			plain += value[ at ];
-			at += 1;
-			continue;
-		}
-		out += change( plain );
-		plain = '';
-		let end = at + ( url ? 4 : 1 );
-		if ( quote ) {
-			while ( end < value.length && value[ end ] !== quote ) {
-				end += value[ end ] === '\\' ? 2 : 1;
-			}
-			end += 1;
-		} else {
-			let inner: string | undefined;
-			while ( end < value.length && ( inner !== undefined || value[ end ] !== ')' ) ) {
-				if ( inner === undefined && ( value[ end ] === '"' || value[ end ] === "'" ) ) {
-					inner = value[ end ];
-				} else if ( inner !== undefined && value[ end ] === inner ) {
-					inner = undefined;
-				}
-				end += value[ end ] === '\\' ? 2 : 1;
-			}
-			end += 1;
-		}
-		out += value.slice( at, end );
-		at = end;
-	}
-	return out + change( plain );
 }
 
 /** The custom properties a page is written on: the brand's colours, text sizes and section padding. */
@@ -265,7 +177,6 @@ ${ section.css }</style></head><body class="home"><div>${ section.html }</div></
 		return pixels.crop( shot, 0, 0, shot.width, Math.max( 1, Math.min( height, shot.height ) ) );
 	};
 	const target = pixels.resizeToWidth( await pixels.decode( section.painting ), DESKTOP );
-	const { moved } = inPalette( section.css, section.tokens );
 	const sizes = offScale( section.css );
 	const said = ( { width, screen, height, overflow, measured }: Drawn ) =>
 		[
@@ -286,7 +197,6 @@ ${ section.css }</style></head><body class="home"><div>${ section.html }</div></
 		] ),
 		findings: [
 			...drawn.map( said ),
-			...( moved.length ? [ `Colors not in the brand's palette: ${ moved.join( '; ' ) }` ] : [] ),
 			...( sizes.length ? [ `Text sized outside --text-*: ${ sizes.join( '; ' ) }` ] : [] ),
 		],
 	};

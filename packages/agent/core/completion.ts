@@ -10,9 +10,14 @@ type CompletionContent =
 	| { type: 'text'; text: string }
 	| { type: 'image'; bytes: Uint8Array; mediaType: string };
 
+export interface CompletionMessage {
+	role: 'user' | 'assistant';
+	content: string | CompletionContent[];
+}
+
 interface CompletionRequest {
 	system: string[];
-	messages: { role: 'user' | 'assistant'; content: string | CompletionContent[] }[];
+	messages: CompletionMessage[];
 	signal?: AbortSignal;
 }
 
@@ -44,7 +49,7 @@ export function createCompleter(
 	stream: StreamFn = createConnectionStream( ai )
 ): Completer {
 	const { model, apiKey, headers } = ai;
-	const toMessage = ( { role, content }: CompletionRequest[ 'messages' ][ number ] ): Message => {
+	const toMessage = ( { role, content }: CompletionMessage ): Message => {
 		const parts =
 			typeof content === 'string' ? [ { type: 'text' as const, text: content } ] : content;
 		const timestamp = Date.now();

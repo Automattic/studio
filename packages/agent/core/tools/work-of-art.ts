@@ -1,12 +1,10 @@
 import {
 	directSection,
 	drawOption,
-	inTurn,
 	brandProperties,
 	checkSection,
 	cutPicture,
 	facesSaid,
-	inPalette,
 	onPresets,
 	openingLayout,
 	openingWords,
@@ -25,14 +23,18 @@ import {
 	type FontManifest,
 	type Identity,
 	type LivePosts,
-} from '@studio/designer';
+} from '@studio/agent/core/designer';
 import { adapterCss, blockSelectors, blocksFromHtml } from '@studio/blocks-engine';
 import { __ } from '@wordpress/i18n';
 import { Type, type Static } from 'typebox';
 import { toBase64, toText } from '@studio/agent/core/bytes';
 import { importChatMedia } from '@studio/agent/core/chat-media';
 import { answerDesign, askingTheAgent } from '@studio/agent/core/design-rounds';
-import { designerCapabilities, THIS_AGENT, type DesignSpend } from '@studio/agent/core/designer';
+import {
+	designerCapabilities,
+	THIS_AGENT,
+	type DesignSpend,
+} from '@studio/agent/core/designer/capabilities';
 import { pageJobs } from '@studio/agent/core/page-jobs';
 import { join } from '@studio/agent/core/posix-path';
 import {
@@ -484,7 +486,10 @@ function checkSections( sections: Static< typeof sectionSchema >[] ) {
 	if ( new Set( ids ).size !== ids.length || ids.includes( 'hero' ) ) {
 		throw new Error( 'Give each section an id of its own, other than "hero".' );
 	}
-	if ( sections.findIndex( ( section ) => section.footer ) !== sections.length - 1 ) {
+	if (
+		! sections.length ||
+		sections.findIndex( ( section ) => section.footer ) !== sections.length - 1
+	) {
 		throw new Error( 'End with the footer: the last section, and only it, has `footer: true`.' );
 	}
 }
@@ -507,8 +512,7 @@ async function sectionPainter( context: ToolContext, site: string, total: number
 		design,
 		identity,
 		paint: async ( id: string, direction: DirectedSection ) => {
-			const { painting: section } = await paintSection( caps, identity, direction );
-			await work.write( `section-${ id }.png`, section );
+			await work.write( `section-${ id }.png`, await paintSection( caps, identity, direction ) );
 			painted++;
 			context.onProgress( `Painted ${ painted } of ${ total } sections…` );
 		},
@@ -527,82 +531,73 @@ async function sectionPainter( context: ToolContext, site: string, total: number
 
 export const paintSectionsTool = defineTool(
 	'paint_sections',
-	'A step of the work-of-art skill. Paints the sections of the home page below the picked opening, from the brand board and with exactly the words given. Replaces the sections painted before. Takes a few minutes. Continue with prepare_page.',
+	'A step of the work-of-art skill. Paints the sections of the home page below the picked opening, from the brand board and with exactly the words given, in place of the ones painted before; or, with `repaint`, paints some of them again. Takes a few minutes. Continue with prepare_page.',
 	{
 		nameOrPath,
-		sections: Type.Array( sectionSchema, {
-			minItems: 1,
-			maxItems: 8,
-			description: 'The sections in order, the footer last.',
-		} ),
+		sections: Type.Optional(
+			Type.Array( sectionSchema, {
+				maxItems: 8,
+				description: 'The sections in order, the footer last. Left out with `repaint`.',
+			} )
+		),
+		repaint: Type.Optional(
+			Type.Array( Type.String(), {
+				description:
+					'The ids of the sections whose painting came out wrong, painted again with the design and words they have. The others stay.',
+			} )
+		),
 	},
 	askingTheAgent( async ( args, context ) => {
-		checkSections( args.sections );
+		const repaint = args.repaint ?? [];
+		const asked = args.sections ?? [];
+		if ( ! repaint.length ) {
+			checkSections( asked );
+		}
 		const { work, caps, design, identity, paint, result } = await sectionPainter(
 			context,
 			args.nameOrPath,
-			args.sections.length
+			repaint.length || asked.length
 		);
-		const directions: Promise< DirectedSection >[] = [];
-		const sections = await inTurn(
-			args.sections,
-			async (
-				{ id, name, ask, footer = false, postType, postCount, ...words },
-				index
-			): Promise< SavedSection > => {
-				const posts = postType && postCount ? { type: postType, count: postCount } : undefined;
-				// Each is designed knowing the ones above it, which are painted meanwhile.
-				directions[ index ] = Promise.all( directions.slice( 0, index ) ).then( ( above ) =>
-					directSection( caps, identity, {
-						ask,
-						above,
-						pagePurpose: design.pagePurpose,
-						words,
-						posts,
-					} )
+		if ( repaint.length ) {
+			const saved = await work.readJson< SavedSection[] >( 'sections.json', NO_SECTIONS );
+			const again = saved.filter( ( { id } ) => repaint.includes( id ) );
+			if ( again.length !== new Set( repaint ).size ) {
+				throw new Error(
+					`The painted sections are: ${ saved.map( ( { id } ) => id ).join( ', ' ) }.`
 				);
-				const direction = await directions[ index ];
-				await paint( id, direction );
-				return { id, name, footer, posts, direction };
 			}
+			await Promise.all( again.map( ( { id, direction } ) => paint( id, direction ) ) );
+			return result( again );
+		}
+		const directions: Promise< DirectedSection >[] = [];
+		const sections = await Promise.all(
+			asked.map(
+				async (
+					{ id, name, ask, footer = false, postType, postCount, ...words },
+					index
+				): Promise< SavedSection > => {
+					const posts = postType && postCount ? { type: postType, count: postCount } : undefined;
+					// Each is designed knowing the ones above it, which are painted meanwhile.
+					directions[ index ] = Promise.all( directions.slice( 0, index ) ).then( ( above ) =>
+						directSection( caps, identity, {
+							ask,
+							above,
+							pagePurpose: design.pagePurpose,
+							words,
+							posts,
+						} )
+					);
+					const direction = await directions[ index ];
+					await paint( id, direction );
+					return { id, name, footer, posts, direction };
+				}
+			)
 		);
 		await work.writeJson( 'sections.json', sections );
 		return result( sections );
 	} ),
 	{
 		title: () => __( 'Design sections' ),
-		annotations: REMOTE_CHANGE,
-	}
-);
-
-export const repaintSectionsTool = defineTool(
-	'repaint_sections',
-	'A step of the work-of-art skill. Paints sections of the home page again with the design and words they have, when a painting came out wrong. The other sections stay.',
-	{
-		nameOrPath,
-		ids: Type.Array( Type.String(), {
-			minItems: 1,
-			description: 'The ids given to paint_sections.',
-		} ),
-	},
-	async ( args, context ) => {
-		const { work, paint, result } = await sectionPainter(
-			context,
-			args.nameOrPath,
-			args.ids.length
-		);
-		const saved = await work.readJson< SavedSection[] >( 'sections.json', NO_SECTIONS );
-		const sections = saved.filter( ( { id } ) => args.ids.includes( id ) );
-		if ( sections.length !== new Set( args.ids ).size ) {
-			throw new Error(
-				`The painted sections are: ${ saved.map( ( { id } ) => id ).join( ', ' ) }.`
-			);
-		}
-		await inTurn( sections, ( { id, direction } ) => paint( id, direction ) );
-		return result( sections );
-	},
-	{
-		title: () => __( 'Redesign sections' ),
 		annotations: REMOTE_CHANGE,
 	}
 );
@@ -970,8 +965,7 @@ export const publishPageTool = defineTool(
 		if ( missing.length ) {
 			throw new Error( `Cut these pictures first: ${ missing.join( ', ' ) }.` );
 		}
-		const { css: styles, moved } = inPalette( written, tokens );
-		const designCss = `${ brandProperties( tokens ) }\n${ styles }`;
+		const designCss = `${ brandProperties( tokens ) }\n${ written }`;
 
 		context.onProgress( 'Writing the theme…' );
 		const slug = await themeSlug( site, design.siteName );
@@ -980,7 +974,7 @@ export const publishPageTool = defineTool(
 			site,
 			slug,
 			design.siteName,
-			/--container:\s*([\d.]+(?:px|rem))/u.exec( styles )?.[ 1 ] ?? '1200px'
+			/--container:\s*([\d.]+(?:px|rem))/u.exec( written )?.[ 1 ] ?? '1200px'
 		);
 		const pageCss = `*,*::before,*::after{box-sizing:border-box}
 img{max-width:100%}
@@ -1088,9 +1082,6 @@ ${ blockSelectors( onPresets( designCss, themeJson ) ) }`;
 							posts!.type
 						} entries in its place, with the same classes.`
 				),
-				...( moved.length
-					? [ `Colors off the brand's palette were set as its nearest: ${ moved.join( '; ' ) }.` ]
-					: [] ),
 			].join( '\n' )
 		);
 	},
@@ -1107,7 +1098,6 @@ export const WORK_OF_ART_TOOLS = [
 	paintHeroesTool,
 	settleBrandTool,
 	paintSectionsTool,
-	repaintSectionsTool,
 	preparePageTool,
 	cutPicturesTool,
 	checkPageTool,

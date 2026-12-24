@@ -1,5 +1,6 @@
 import { toBase64 } from '../../base64';
-import { imageFormat, toWebp, WEBP_QUALITY } from '../../webp';
+import { imageFormat } from '../../image-codecs';
+import { toWebp, WEBP_QUALITY } from '../../webp';
 import { getAiGatewayBaseUrl } from './gateway';
 import type {
 	GenerateImageRequest,

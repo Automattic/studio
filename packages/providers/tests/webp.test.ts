@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { imageFormat, toWebp } from '../webp';
+import { imageFormat } from '../image-codecs';
+import { toWebp } from '../webp';
 
 const fromBase64 = ( base64: string ) =>
 	Uint8Array.from( atob( base64 ), ( char ) => char.charCodeAt( 0 ) );

@@ -1,6 +1,6 @@
 import { toBase64 } from './bytes';
 import type { ToolContext, ToolResult } from './tools/define-tool';
-import type { Capabilities } from '@studio/designer';
+import type { Capabilities } from '@studio/agent/core/designer';
 
 /** What a design step asks a model. */
 export type DesignQuestion = Parameters< Capabilities[ 'text' ] >[ 0 ];

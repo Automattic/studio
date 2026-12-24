@@ -1,4 +1,5 @@
 import { contrast, mix } from '../colour';
+import { toBase64 } from '@studio/agent/core/bytes';
 import { fontsHref } from '../fonts';
 import * as pixels from '../pixels';
 import { documentPart } from './document';
@@ -168,7 +169,7 @@ export async function paintBoard(
 				kept.mark = mark && ( await pixels.png( mark ) );
 			}
 			const shown = await pixels.jpeg( pixels.resizeToWidth( picture, CARD.width ) );
-			return `<img src="data:image/jpeg;base64,${ pixels.toBase64( shown ) }" alt="">`;
+			return `<img src="data:image/jpeg;base64,${ toBase64( shown ) }" alt="">`;
 		} catch ( error ) {
 			caps.signal?.throwIfAborted();
 			unpainted.push( `${ id }: ${ error instanceof Error ? error.message : String( error ) }` );

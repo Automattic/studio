@@ -52,7 +52,7 @@ List what the home page holds below its opening: usually four to six sections an
 
 A section that lists what the site keeps as entries, such as its articles, products or events, takes their `postType`, so the page lists them live and never goes out of date. Choose `postCount` from what the page is for: a few where they are one part of the story, about ten where they are what visitors come for. Give the section a link to the page that lists the rest.
 
-Then call `paint_sections` once with all of them, and look at every painting with `Read`. When one shows the opening again, or sets other words than you wrote, call `repaint_sections` with its id: the page is written from these paintings, so whatever is wrong in one ends up on the site.
+Then call `paint_sections` once with all of them, and look at every painting with `Read`. When one shows the opening again, or sets other words than you wrote, call `paint_sections` again with only its id in `repaint`: the page is written from these paintings, so whatever is wrong in one ends up on the site.
 
 ## 6. The page
 

@@ -10,11 +10,10 @@ import {
 	type DirectedSection,
 	type LivePosts,
 	type SectionRequest,
-	type SectionWords,
 } from './director-prompts';
 import { sectionWholePrompt } from './paint-prompts';
 
-export type { DirectedSection, LivePosts, SectionRequest, SectionWords };
+export type { DirectedSection, LivePosts, SectionRequest };
 
 export interface Identity {
 	tokens: BrandTokens;
@@ -119,13 +118,13 @@ export function sectionWords( { copy }: Pick< DirectedSection, 'copy' > ): strin
 /**
  * A section painted whole on a canvas taller than it, the brand board beside it, and cut at its
  * foot: above the magenta band, or below its last mark on its own ground. Painted once more when
- * its first painting leaves no foot; a second miss keeps the whole canvas, which is said.
+ * its first painting leaves no foot; a second miss keeps the whole canvas.
  */
 export async function paintSection(
 	caps: Capabilities,
 	identity: Identity,
 	direction: DirectedSection
-): Promise< { painting: Uint8Array; cut: 'band' | 'ground' | 'uncut'; paintings: number } > {
+): Promise< Uint8Array > {
 	const words = sectionWords( direction );
 	// Only beside a section with a photograph: with none to paint, a painter repaints the opening's.
 	const hero = direction.photograph
@@ -159,16 +158,9 @@ export async function paintSection(
 		return { image, foot: sectionFoot( pixels.rgb( image ), image.width, image.height ) };
 	};
 	let painting = await paint( false );
-	let paintings = 1;
 	if ( ! painting.foot ) {
 		painting = await paint( true );
-		paintings = 2;
 	}
 	const { image, foot } = painting;
-	const rows = foot?.rows ?? image.height;
-	return {
-		painting: await pixels.png( pixels.crop( image, 0, 0, image.width, rows ) ),
-		cut: foot?.by ?? 'uncut',
-		paintings,
-	};
+	return pixels.png( pixels.crop( image, 0, 0, image.width, foot?.rows ?? image.height ) );
 }

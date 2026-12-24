@@ -1,9 +1,9 @@
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import * as designer from '@studio/designer';
+import * as designer from '@studio/agent/core/designer';
 import { getToolDisplayName } from '@studio/agent/protocol/tools';
-import { designerCapabilities } from '@studio/agent/core/designer';
+import { designerCapabilities } from '@studio/agent/core/designer/capabilities';
 import { pageJobs } from '@studio/agent/core/page-jobs';
 import {
 	answerDesignTool,
@@ -13,7 +13,6 @@ import {
 	paintSectionsTool,
 	preparePageTool,
 	publishPageTool,
-	repaintSectionsTool,
 	settleBrandTool,
 	WORK_OF_ART_TOOLS,
 } from '@studio/agent/core/tools/work-of-art';
@@ -22,7 +21,7 @@ import { resolveConversationTools, resolveExternalTools } from '@studio/agent/no
 import { createFakeHost, fakeSite } from './fake-host';
 import type { Completer, ImageGenerator } from '@studio/agent/node';
 
-vi.mock( '@studio/designer', async ( original ) => ( {
+vi.mock( '@studio/agent/core/designer', async ( original ) => ( {
 	...( await original< typeof designer >() ),
 	writeConcepts: vi.fn(),
 	paintBrand: vi.fn(),
@@ -137,11 +136,7 @@ describe( 'the painting tools', () => {
 			async ( _caps, _identity, request ) =>
 				( { beat: 'Still', scene: 'A scene', copy: request.words } ) as never
 		);
-		vi.mocked( designer.paintSection ).mockResolvedValue( {
-			painting,
-			cut: 'band',
-			paintings: 1,
-		} );
+		vi.mocked( designer.paintSection ).mockResolvedValue( painting );
 		vi.spyOn( pageJobs, 'serializeBlocks' ).mockImplementation( async ( blocks ) =>
 			JSON.stringify( blocks )
 		);
@@ -227,7 +222,7 @@ describe( 'the painting tools', () => {
 	it( 'paints one section again as it was designed', async () => {
 		await paintSite( 1 );
 		vi.mocked( designer.paintSection ).mockClear();
-		await run( repaintSectionsTool, { nameOrPath: 'My Site', ids: [ 'footer' ] } );
+		await run( paintSectionsTool, { nameOrPath: 'My Site', repaint: [ 'footer' ] } );
 		expect( designer.paintSection ).toHaveBeenCalledOnce();
 		expect( designer.directSection ).toHaveBeenCalledOnce();
 	} );

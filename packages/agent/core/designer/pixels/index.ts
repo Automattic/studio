@@ -1,3 +1,5 @@
+import { decodeImage, encodeImage, imageFormat } from '@studio/providers/image-codecs';
+
 /** Pixels as RGBA, four bytes each. */
 export interface Pixels {
 	data: Uint8ClampedArray;
@@ -5,74 +7,11 @@ export interface Pixels {
 	height: number;
 }
 
-// In Node the codecs take modules compiled from their package folders; a browser fetches them.
-async function compileWasm( specifier: string ): Promise< WebAssembly.Module | undefined > {
-	const node = globalThis.process;
-	if ( ! node?.getBuiltinModule ) {
-		return undefined;
-	}
-	const { readFile } = node.getBuiltinModule( 'node:fs/promises' );
-	const { createRequire } = node.getBuiltinModule( 'node:module' );
-	return WebAssembly.compile(
-		await readFile( createRequire( import.meta.url ).resolve( specifier ) )
-	);
-}
-
-let codecs: ReturnType< typeof loadCodecs > | undefined;
-
-async function loadCodecs() {
-	const [ pngDecode, pngEncode, jpegDecode, jpegEncode, webpDecode ] = await Promise.all( [
-		import( '@jsquash/png/decode.js' ),
-		import( '@jsquash/png/encode.js' ),
-		import( '@jsquash/jpeg/decode.js' ),
-		import( '@jsquash/jpeg/encode.js' ),
-		import( '@jsquash/webp/decode.js' ),
-	] );
-	const pngWasm = await compileWasm( '@jsquash/png/codec/pkg/squoosh_png_bg.wasm' );
-	await Promise.all( [
-		pngDecode.init( pngWasm ),
-		pngEncode.init( pngWasm ),
-		jpegDecode.init( await compileWasm( '@jsquash/jpeg/codec/dec/mozjpeg_dec.wasm' ) ),
-		jpegEncode.init( await compileWasm( '@jsquash/jpeg/codec/enc/mozjpeg_enc.wasm' ) ),
-		webpDecode.init( await compileWasm( '@jsquash/webp/codec/dec/webp_dec.wasm' ) ),
-	] );
-	return {
-		png: pngDecode.decode,
-		jpeg: jpegDecode.default,
-		webp: webpDecode.default,
-		encodePng: pngEncode.default,
-		encodeJpeg: jpegEncode.default,
-	};
-}
-
-const loaded = () => ( codecs ??= loadCodecs() );
-
-const buffer = ( bytes: Uint8Array ) =>
-	bytes.buffer.slice( bytes.byteOffset, bytes.byteOffset + bytes.byteLength ) as ArrayBuffer;
-
-export function mediaTypeOf( bytes: Uint8Array ): string {
-	if ( bytes[ 0 ] === 0x89 && bytes[ 1 ] === 0x50 ) {
-		return 'image/png';
-	}
-	if ( bytes[ 0 ] === 0xff && bytes[ 1 ] === 0xd8 ) {
-		return 'image/jpeg';
-	}
-	return 'image/webp';
-}
+export const mediaTypeOf = ( bytes: Uint8Array ) => `image/${ imageFormat( bytes ) ?? 'webp' }`;
 
 export async function decode( bytes: Uint8Array ): Promise< Pixels > {
-	const codec = await loaded();
-	const type = mediaTypeOf( bytes );
-	const image =
-		type === 'image/png'
-			? await codec.png( buffer( bytes ) )
-			: type === 'image/jpeg'
-			? await codec.jpeg( buffer( bytes ) )
-			: await codec.webp( buffer( bytes ) );
-	if ( ! image ) {
-		throw new Error( 'The picture could not be decoded.' );
-	}
-	return { data: image.data, width: image.width, height: image.height };
+	const { data, width, height } = await decodeImage( bytes );
+	return { data, width, height };
 }
 
 /** The picture laid on a ground of `hex`: what it leaves transparent shows the ground. */
@@ -92,13 +31,10 @@ export function flatten( source: Pixels, hex: string ): Pixels {
 const imageData = ( { data, width, height }: Pixels ) =>
 	( { data, width, height, colorSpace: 'srgb' } ) as ImageData;
 
-export async function png( pixels: Pixels ): Promise< Uint8Array > {
-	return new Uint8Array( await ( await loaded() ).encodePng( imageData( pixels ) ) );
-}
+export const png = ( pixels: Pixels ) => encodeImage( imageData( pixels ), 'png' );
 
-export async function jpeg( pixels: Pixels, quality = 86 ): Promise< Uint8Array > {
-	return new Uint8Array( await ( await loaded() ).encodeJpeg( imageData( pixels ), { quality } ) );
-}
+export const jpeg = ( pixels: Pixels, quality = 86 ) =>
+	encodeImage( imageData( pixels ), 'jpeg', quality );
 
 export function blank( width: number, height: number, hex: string ): Pixels {
 	const data = new Uint8ClampedArray( width * height * 4 );
@@ -223,18 +159,6 @@ export function withoutMargin( source: Pixels ): Pixels {
 	return crop( source, x.start, y.start, width - x.start - x.end, height - y.start - y.end );
 }
 
-/** Taller by `rows`, its last row carried down. */
-export function extendDown( source: Pixels, rows: number ): Pixels {
-	const height = source.height + rows;
-	const out = new Uint8ClampedArray( source.width * height * 4 );
-	out.set( source.data );
-	const last = source.data.subarray( ( source.height - 1 ) * source.width * 4 );
-	for ( let row = source.height; row < height; row++ ) {
-		out.set( last, row * source.width * 4 );
-	}
-	return { data: out, width: source.width, height };
-}
-
 export function paste( target: Pixels, source: Pixels, left: number, top: number ): void {
 	for ( let row = 0; row < source.height; row++ ) {
 		const y = top + row;
@@ -286,28 +210,4 @@ export function edgeColour( { data, width, height }: Pixels ): string {
 				.padStart( 2, '0' )
 		)
 		.join( '' ) }`;
-}
-
-/** How far two pictures differ, each shrunk to a 64 by 64 grid: 0 the same, 1 opposite. */
-export function drift( left: Pixels, right: Pixels, grid = 64 ): number {
-	const a = resize( left, grid, grid ).data;
-	const b = resize( right, grid, grid ).data;
-	let total = 0;
-	let count = 0;
-	for ( let at = 0; at < a.length; at++ ) {
-		if ( at % 4 === 3 ) {
-			continue;
-		}
-		total += Math.abs( a[ at ] - b[ at ] );
-		count++;
-	}
-	return total / count / 255;
-}
-
-export function toBase64( bytes: Uint8Array ): string {
-	let binary = '';
-	for ( let start = 0; start < bytes.length; start += 0x8000 ) {
-		binary += String.fromCharCode( ...bytes.subarray( start, start + 0x8000 ) );
-	}
-	return btoa( binary );
 }

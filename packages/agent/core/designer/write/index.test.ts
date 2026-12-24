@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import * as pixels from '../pixels';
-import { checkSection, cutPicture, inPalette } from './index';
+import { checkSection, cutPicture } from './index';
 import { onPresets } from './presets';
 import { fluidSizes, offScale, sizeProperties } from './scale';
 import type { BrandTokens } from '../tokens';
@@ -59,13 +59,13 @@ it( 'cuts a picture at twice its size, inside the painting', async () => {
 it( 'says what a section gets wrong, beside its painting', async () => {
 	const { beside, findings } = await checkSection( render, {
 		html: '<p>A</p>',
-		css: '.a{color:#224467;font-size:22px}',
+		css: '.a{font-size:22px}',
 		tokens,
 		painting: await pixels.png( pixels.blank( 1536, 600, '#224466' ) ),
 	} );
 	expect( await pixels.decode( beside ) ).toMatchObject( { width: 2024, height: 391 } );
 	expect( findings.join( '\n' ) ).toMatch(
-		/768px wide.*a runs into b[\s\S]*painted 500px tall[\s\S]*#224467 as --color-primary[\s\S]*\.a: 22px/
+		/768px wide.*a runs into b[\s\S]*painted 500px tall[\s\S]*\.a: 22px/
 	);
 } );
 
@@ -108,8 +108,3 @@ it( 'reads what the page shares with its theme from the presets', () => {
 	expect( css ).toContain( '.h2{font-family:var(--wp--preset--font-family--open-sans);' );
 	expect( css ).toContain( '.x{font-family:Arial}' );
 } );
-
-it( "leaves the brand's own properties as they are when a stylesheet sets them again", () =>
-	expect(
-		inPalette( ':root{--color-primary:#224466;--gap:1rem}a{color:#224466}', tokens ).css
-	).toBe( ':root{--gap:1rem}a{color:var(--color-primary)}' ) );

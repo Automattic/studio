@@ -9,7 +9,6 @@
 			"@studio/common/*": [ "../../packages/common/*" ],
 			"@studio/agent/*": [ "../../packages/agent/*" ],
 			"@studio/design-md": [ "../../packages/design-md/index.ts" ],
-			"@studio/designer": [ "../../packages/designer/index.ts" ],
 			"@studio/blocks-engine": [ "../../packages/blocks-engine/index.ts" ],
 			"@studio/providers": [ "../../packages/providers/index.ts" ],
 			"@studio/providers/*": [ "../../packages/providers/*" ],

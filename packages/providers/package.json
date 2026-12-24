@@ -10,6 +10,7 @@
 	"exports": {
 		".": "./index.ts",
 		"./services": "./services.ts",
+		"./image-codecs": "./image-codecs.ts",
 		"./site-agent": "./site-agent.ts",
 		"./ssh-owner": "./ssh-owner.ts",
 		"./mysql-backup": "./mysql-backup.ts",

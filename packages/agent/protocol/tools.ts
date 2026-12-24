@@ -346,7 +346,6 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		answer_design: __( 'Design site' ),
 		settle_brand: __( 'Set up brand' ),
 		paint_sections: __( 'Design sections' ),
-		repaint_sections: __( 'Redesign sections' ),
 		prepare_page: __( 'Prepare home page' ),
 		cut_pictures: __( 'Cut pictures' ),
 		check_page: __( 'Check sections' ),
@@ -479,12 +478,14 @@ export function getToolDetail( name: string, input?: Record< string, unknown > )
 				.filter( Boolean )
 				.join( ' · ' );
 		case 'paint_sections':
-			return ( Array.isArray( input.sections ) ? input.sections : [] )
-				.map( ( section ) => ( section as { name?: unknown } | null )?.name )
+			return [
+				...( Array.isArray( input.repaint ) ? input.repaint : [] ),
+				...( Array.isArray( input.sections ) ? input.sections : [] ).map(
+					( section ) => ( section as { name?: unknown } | null )?.name
+				),
+			]
 				.filter( ( section ) => typeof section === 'string' )
 				.join( ' · ' );
-		case 'repaint_sections':
-			return Array.isArray( input.ids ) ? input.ids.join( ' · ' ) : '';
 		case 'inspect_design':
 			return typeof input.url === 'string' ? input.url : '';
 		case 'validate_blocks':

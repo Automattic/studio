@@ -1,36 +1,18 @@
-/** A picture handed to a painter. */
-export interface ImageReference {
-	bytes: Uint8Array;
-	mediaType: string;
-}
-
-type TextContent =
-	| { type: 'text'; text: string }
-	| { type: 'image'; bytes: Uint8Array; mediaType: string };
-
-export interface TextMessage {
-	role: 'user' | 'assistant';
-	content: string | TextContent[];
-}
+import type { CompletionMessage } from '@studio/agent/core/completion';
+import type { GenerateImageRequest } from '@studio/providers';
 
 /** One call to a text and vision model: its answer as text. */
 type TextModel = ( call: {
 	operation: string;
 	instructions: string;
-	messages: TextMessage[];
+	messages: CompletionMessage[];
 	signal?: AbortSignal;
 } ) => Promise< string >;
 
 /** One painting: its encoded bytes (PNG, JPEG or WebP). */
-export type Painter = ( request: {
-	operation: string;
-	prompt: string;
-	/** `<width>x<height>`. */
-	size: string;
-	quality: 'low' | 'medium' | 'high';
-	references?: ImageReference[];
-	signal?: AbortSignal;
-} ) => Promise< Uint8Array >;
+export type Painter = (
+	request: GenerateImageRequest & { operation: string; signal?: AbortSignal }
+) => Promise< Uint8Array >;
 
 export interface Drawn {
 	width: number;

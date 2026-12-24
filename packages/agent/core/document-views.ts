@@ -1,5 +1,5 @@
 import { pageBrowser } from '@studio/agent/core/pages';
-import type { Drawn, Renderer } from '@studio/designer';
+import type { Drawn, Renderer } from '@studio/agent/core/designer';
 
 /** Draws an HTML document at each width, and runs `measure` in it, a function's source. */
 export async function renderDocument( {

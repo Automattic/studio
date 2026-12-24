@@ -137,9 +137,7 @@ function share(
 
 /**
  * The band's colour, as the canvas's bottom rows show it most: undefined where that is not a
- * magenta, so there is no band there to read. How much of the canvas's foot it must fill is
- * judged by one rule where each reads it, nine tenths: each row of a section's band to the bottom
- * edge (`sectionFoot`), and the space below a changed section (`unbanded`). RGB pixels.
+ * magenta, so there is no band there to read. RGB pixels.
  */
 function bandColour( data: Uint8Array, width: number, height: number ): Rgb | undefined {
 	if ( height < BAND_SAMPLE ) return undefined;

@@ -63,7 +63,6 @@ const TOOL_ICONS: Record< string, ComponentType< ComponentProps< 'svg' > > > = {
 	paint_heroes: PaletteIcon,
 	settle_brand: PaletteIcon,
 	paint_sections: PaletteIcon,
-	repaint_sections: PaletteIcon,
 	prepare_page: PaletteIcon,
 	cut_pictures: FileImageIcon,
 	check_page: FileImageIcon,

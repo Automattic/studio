@@ -13,7 +13,6 @@ export default defineConfig( {
 			'./packages/blueprints/vitest.config.ts',
 			'./packages/common/vitest.config.ts',
 			'./packages/design-md/vitest.config.ts',
-			'./packages/designer/vitest.config.ts',
 			'./packages/blocks-engine/vitest.config.ts',
 			'./packages/ds/vitest.config.ts',
 			'./packages/providers/vitest.config.ts',

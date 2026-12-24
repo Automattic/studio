@@ -245,7 +245,7 @@ The rules:
 
 **A bot can also judge for itself.** Instead of answering every message, its model reads the conversation and decides whether to reply. A team can write what each bot should answer, such as "only questions about events". This applies once another person or bot is in the chat. A mention always gets an answer, and so does someone alone with the bot. If every bot declines, nobody answers.
 
-**In WordPress Studio,** each bot, WordPress Studio's agent included, has one of three settings: **When mentioned**, **When it fits a rule** or **Every message**. The rule is the team's own words for what the bot should answer. In a chat on a person's computer, WordPress Studio's agent answers when no other bot does, and the chat says so. Setting this for one chat or channel is _(planned)_.
+**In WordPress Studio,** each bot, WordPress Studio's agent included, has one of three settings: **When mentioned**, **When it fits a rule** or **Every message**. The rule is the team's own words for what the bot should answer. In a chat on a person's computer, WordPress Studio's agent answers when no other bot does, and the chat says so. In a live site's conversation, the list of its people and bots shows when each bot answers there, and someone the site allows can change it. Setting it for one chat on a person's computer is _(planned)_.
 
 Other settings on the site include answering only certain people. WordPress Studio leaves those as advanced settings.
 
@@ -354,7 +354,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 
 - **Sidebar** _(planned)_: the organization at the top, then its sites, bots and people. A site is a channel like any other, with its threads under it, and other channels join the list later. A local site and its live version keep separate entries.
 - **Organization switcher** _(planned)_: appears only for someone who belongs to two or more.
-- **Conversation header** _(planned)_: its members, people and bots, each bot with its policy and whether it is online.
+- **Conversation header:** in a live site's conversation, its people and bots, each bot with its policy. The same for a chat on a person's computer, and whether each bot is online, are _(planned)_.
 - **Composer:** `@` mentions a bot for that message. A chat works like a group chat: people and bots are in it, and each bot's policy decides whether it answers. There is no menu for choosing a bot or a model.
 - **Messages:** an author's name and avatar whenever a chat has more than one bot or person.
 - **Bots screen:** the organization's bots, each with its job and which messages it answers, and the **Add bot** action. A bot's model, owner, runtime and access join it later _(planned)_.
@@ -402,10 +402,9 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 
 **1. Everyday use.**
 
-- [ ] Replying in a live site's shared chats from WordPress Studio
 - [ ] Create Studio's own site when the first bot that needs it is added, instead of when someone opens a chat or the Bots screen
 - [ ] Each bot's model, owner, runtime and access in the Bots screen, and installing a bot from it
-- [ ] Which messages a bot answers in one chat or channel
+- [ ] Which messages a bot answers in one chat on a person's computer
 - [ ] WordPress Studio's agent as a bot like any other: a short prompt every bot shares, and its own instructions kept apart from it
 - [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): what each change did to the site ([#6682](https://github.com/Automattic/studio/pull/6682), draft), and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
 - [ ] Approvals in the conversation

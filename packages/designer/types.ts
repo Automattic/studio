@@ -6,7 +6,7 @@ export interface ImageReference {
 	description: string;
 }
 
-export type TextContent =
+type TextContent =
 	| { type: 'text'; text: string }
 	| { type: 'image'; bytes: Uint8Array; mediaType: string };
 

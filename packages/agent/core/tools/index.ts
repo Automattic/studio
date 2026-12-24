@@ -192,7 +192,8 @@ export function bindConversationTools(
 					),
 			  ]
 			: [] ),
-		...( options.imageGeneration
+		// Every step looks at what the one before painted.
+		...( options.imageGeneration && options.visionEnabled !== false
 			? bindWorkOfArtTools( host, { tracks, liveSite: options.liveSite } )
 			: [] ),
 		...chatTools.map( ( tool ) => bindTool( tool, host ) ),

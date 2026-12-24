@@ -8,7 +8,12 @@ user-invokable: true
 
 The home page is designed as paintings first, then written from them as core blocks. It takes the place of the `build-site` skill. Follow these steps in order.
 
-It needs `paint_heroes`, `settle_brand`, `paint_sections` and `write_painted_page`. Without them, or when one of them says WordPress.com is not connected, tell the user that painting a site needs image generation and WordPress.com connected in WordPress Studio, offer a regular build instead, and stop.
+It needs `paint_heroes`, `settle_brand`, `paint_sections` and `publish_page`, and a model that can see images, since every step looks at what the one before painted. When something is missing, tell the user what, offer a regular build instead, and stop:
+
+- You have `generate_images` but not these tools, or you cannot see images: the model in use cannot see the design. Ask the user to switch to one that can, such as Balanced or Strong in WordPress Studio, and send the request again.
+- You have neither, or one of them says WordPress.com is not connected: painting a site needs image generation and WordPress.com connected in WordPress Studio.
+
+After a switch partway, continue in the same chat from the step it stopped at.
 
 ## 1. Say what will happen
 
@@ -49,7 +54,37 @@ Then call `paint_sections` once with all of them, and look at every painting wit
 
 ## 6. The page
 
-Call `write_painted_page`. If it fails, fix what the error names and call it again.
+Write the home page from its paintings as HTML and CSS, then publish it as blocks. Work as a senior front-end developer who builds a design by eye: real elements for real things, grid and flexbox, and a layout designed at every width, not shrunk.
+
+Call `prepare_page`. It shows each section's words, its painting and its plate, the same painting without the words, and gives the brand's custom properties and typefaces. A painting is 1536px wide and stands for a browser about 1280px wide.
+
+Write these files in the page folder it names, the shared stylesheet first, then several sections in one turn:
+
+- `page.css`: what every section is built on. Spacing properties, fluid with `clamp()` from a 360px phone to a 1440px desktop; `.container`, the one content column, `width: min(100% - 2 * var(--gutter), var(--container)); margin-inline: auto`, with `--gutter` from about 20px to 64px and `--container` the painted content width at desktop; `.section-pad`, on `--section-pad`; type classes `.display`, `.h1`, `.h2`, `.h3`, `.lead`, `.body`, `.small`, each at its `--text-*` size; `.btn` with `.btn--dark` and `.btn--light`, `.link`, `.card`; and a ground class for each section ground, setting background and text color.
+- `header.html` and `header.css`: the header of the painted opening, which every page of the site has, as `<div class="s-header">`. The logo shows at every width. Below about 800px the navigation is a menu button that opens a panel of the links, made with `<details>` and `<summary>`. Where the opening's ground or picture runs behind it, lay it over the opening on the home page only, under `.home .s-header`; elsewhere it stands on the page's own ground.
+- `<id>.html` and `<id>.css` for each section, `hero` first and the footer last: `<section class="s-<id> …">`, with only what is unique to it in its CSS, every rule under `.s-<id>`.
+
+What makes it faithful:
+
+- Use every word exactly, as live text. Read the painting as intent, not as pixels: things of one kind, such as links, cards, prices or buttons, are set alike even where the painting drew them unevenly, and its slips are not copied. All sections share the container's left and right edges.
+- Colors are the custom properties, or `color-mix()` of them, and type is in the brand's typefaces. Every `font-size` is a `--text-*` property chosen by what the text is, however large it was painted; only the opening's headline, and a word or figure painted as a picture, are sized as painted.
+- Pictures are cut from the plates with `cut_pictures`, one file each, and shown as `assets/<file>`; size them in CSS by layout. One behind words is a single picture under them with `object-fit: cover`. One on a flat ground must show no box: match the ground to the edge color the tool gives, or fade the picture into it. Rules and simple ornaments are drawn in CSS or inline SVG.
+- On a desktop the section matches its painting. On a tablet and a phone it is laid out again as a designer would for that width: columns stack in reading order, a picture keeps its subject and a sensible height, about 240 to 420px on a phone. No section is taller than its content needs, and none has a `min-height` in `vh`.
+- No scripts, no `style` attributes and no `srcset`.
+- A section that lists the site's posts live is written from one item, which WordPress repeats, with only the fields its painting shows, in any order and nesting inside the article. The `<li>` has no class, and the title's link is the only one:
+
+```html
+<div data-posts="post:3"><ul><li><article>
+<h3 data-post="title"><a href="#">Its title</a></h3>
+<div data-post="date"><time>January 31, 2027</time></div>
+<div data-post="excerpt"><p>Its excerpt</p></div>
+<figure data-post="image"><img src="assets/news-one.jpg" alt=""></figure>
+</article></li></ul></div>
+```
+
+Then call `check_page` for up to four sections at a time. Compare each with its painting and list every difference in layout, position, spacing, type, color and picture; then judge the other widths for anything broken, cramped, misordered, oversized or overflowing. Fix them all in one turn and check again. Every section is checked at least twice, and until nothing you would point out to a colleague is left.
+
+Then call `publish_page`.
 
 ## 7. The rest of the site
 
@@ -58,13 +93,12 @@ Load the `block-content` skill before writing any markup.
 - Point the links and buttons of the home page, `parts/header.html` and `parts/footer.html` at real pages, or at the sections' ids on a one-page site.
 - On a new multi-page site, build the other pages from `DESIGN.md` and the finished home page: the same type, colors, buttons, spacing and image treatment, with arrangements of their own. Each is designed like the home page: sections that use its full width, on its grounds, with text and pictures side by side, and its schedules, prices and lists set large. Reuse the classes in the theme's `assets/page.css` and crop nothing from the paintings. Make their images with `generate_images`, or an image tool of your own, following the `imagery` skill.
 - On a site that already had pages, those pages are part of the redesign. Take every published page, a post and the page that lists the posts, and look at each in the new theme. Keep their words and URLs, and give each the new design as above: its layout, type, buttons, form fields and lists. Copy the blocks and templates they need from the old theme into the new one and restyle them, so the new theme works on its own.
-- Give every page the home page's header. `parts/header.html` starts as a generic one: replace its markup with the header of the painted opening, its phone menu included, in a wrapper that carries the opening's classes so the same styles apply, and undo there what only the opening needs, such as its height.
 - When the request needs a feature core blocks do not provide, such as a form, a shop or bookings, load the `plugin-recommendations` skill, install the plugin, and put its block in the painted section in place of the drawn control.
 - Validate what you write with `validate_blocks`.
 
 ## 8. Check and polish
 
-Load the `visual-polish` skill and follow it on every page, old and new, and on a post. The paintings are what the user picked: compare the home page with them, and fix the page's CSS in `assets/page.css` rather than rewriting its blocks. Text smaller than painted is meant: its sizes are the brand's. A list of entries is a query loop, showing the site's own. Compare each other page with the finished home page, on desktop and phone: the header and footer, the left edge its content starts from, the type, the buttons and form fields, and that nothing is wider than the phone.
+Load the `visual-polish` skill and follow it on every page, old and new, and on a post. The paintings are what the user picked: compare the home page with them, and fix the theme's `assets/page.css` rather than rewriting its blocks. Text smaller than painted is meant: its sizes are the brand's. A list of entries is a query loop, showing the site's own. Compare each other page with the finished home page, on desktop and phone: the header and footer, the left edge its content starts from, the type, the buttons and form fields, and that nothing is wider than the phone.
 
 ## 9. Close
 

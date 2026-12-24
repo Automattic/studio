@@ -6,12 +6,15 @@ import { getToolDisplayName } from '@studio/agent/protocol/tools';
 import { designerCapabilities } from '@studio/agent/core/designer';
 import { pageJobs } from '@studio/agent/core/page-jobs';
 import {
+	checkPageTool,
+	cutPicturesTool,
 	paintHeroesTool,
 	paintSectionsTool,
+	preparePageTool,
+	publishPageTool,
 	repaintSectionsTool,
 	settleBrandTool,
 	WORK_OF_ART_TOOLS,
-	writePaintedPageTool,
 } from '@studio/agent/core/tools/work-of-art';
 import '@studio/agent/node/platform';
 import { resolveConversationTools, resolveExternalTools } from '@studio/agent/node/tools';
@@ -27,7 +30,7 @@ vi.mock( '@studio/designer', async ( original ) => ( {
 	settleBrand: vi.fn(),
 	directSection: vi.fn(),
 	paintSection: vi.fn(),
-	writePage: vi.fn(),
+	paintPlate: vi.fn(),
 } ) );
 
 const DESIGN = `---
@@ -45,6 +48,22 @@ typography:
 
 Calm.
 `;
+
+const face = { family: 'Georgia', weight: 400 };
+const TOKENS = {
+	color: {
+		palette: [ { slug: 'primary', hex: '#224466' } ],
+		background: '#ffffff',
+		foreground: '#111111',
+		primary: '#224466',
+		primaryForeground: '#ffffff',
+	},
+	spacing: { canvasWidth: 1536, sectionPadding: 96 },
+	typography: {
+		fontFamilies: { display: face, body: face },
+		fontSizes: { display: 96, h1: 64, h2: 48, h3: 32, body: 16, small: 12, nav: 16, button: 16 },
+	},
+};
 
 const concept = ( name: string ) => ( {
 	name,
@@ -95,8 +114,8 @@ describe( 'the painting tools', () => {
 		host.imageGenerator = async () => vi.fn< ImageGenerator >();
 		painting = await designer.pixels.png( designer.pixels.blank( 8, 8, '#224466' ) );
 		const look = ( name: string ) => ( {
-			tokens: { name, color: { palette: [], background: '#ffffff', foreground: '#111111' } },
-			fonts: {},
+			tokens: { ...TOKENS, name },
+			fonts: { display: { weights: [] }, body: { weights: [] } },
 		} );
 		vi.mocked( designer.writeConcepts ).mockImplementation( async ( _caps, { count } ) =>
 			[ 'Morning', 'Noon', 'Evening', 'Night' ].slice( 0, count ).map( concept )
@@ -119,15 +138,6 @@ describe( 'the painting tools', () => {
 			painting,
 			cut: 'band',
 			paintings: 1,
-		} );
-		vi.mocked( designer.writePage ).mockResolvedValue( {
-			parts: [
-				{ id: 'hero', html: '<section class="s-hero"><h1>Breathe</h1></section>' },
-				{ id: 'footer', html: '<footer class="s-footer"><p>Portland</p></footer>' },
-			],
-			css: '.s-hero{color:#111111}',
-			assets: [],
-			left: [],
 		} );
 		vi.spyOn( pageJobs, 'serializeBlocks' ).mockImplementation( async ( blocks ) =>
 			JSON.stringify( blocks )
@@ -219,22 +229,43 @@ describe( 'the painting tools', () => {
 		expect( designer.directSection ).toHaveBeenCalledOnce();
 	} );
 
-	it( 'publishes the page, with the footer as a part the other pages share', async () => {
+	const writePageFiles = async ( files: Record< string, string > = {} ) => {
+		const page = path.join( folder, '.design/page' );
+		await mkdir( page, { recursive: true } );
+		const parts = {
+			'page.css': '.container{width:100%}',
+			'header.html': '<div class="s-header"><p>Lumen</p></div>',
+			'hero.html': '<section class="s-hero"><h1>Breathe</h1></section>',
+			'footer.html': '<footer class="s-footer"><p>Portland</p></footer>',
+			'header.css': '',
+			'hero.css': '',
+			'footer.css': '',
+			...files,
+		};
+		for ( const [ name, content ] of Object.entries( parts ) ) {
+			await writeFile( path.join( page, name ), content );
+		}
+	};
+
+	it( 'publishes the page, with the header and footer as parts the other pages share', async () => {
 		await paintSite( 2 );
-		const page = await vi.mocked( designer.writePage )( {} as never, {} as never );
-		vi.mocked( designer.writePage ).mockResolvedValue( {
-			...page,
-			parts: [
-				{ id: 'hero', html: '<figure><img src="assets/hero-a.jpg" alt=""></figure>' },
-				{ id: 'footer', html: '<footer><p>Portland</p><img src="assets/foot.jpg"></footer>' },
-			],
-			css: ':root{--color-primary:#224466}',
-			assets: [ 'hero-a.jpg', 'foot.jpg' ].map( ( name ) => ( {
-				name,
-				bytes: painting,
-				mediaType: 'image/jpeg',
+		await writePageFiles( {
+			'hero.html': '<figure><img src="assets/hero-a.jpg" alt=""></figure>',
+			'footer.html': '<footer><p>Portland</p><img src="assets/footer-a.jpg"></footer>',
+		} );
+		await expect( run( publishPageTool, { nameOrPath: 'My Site' } ) ).rejects.toThrow(
+			'hero-a.jpg, footer-a.jpg'
+		);
+		const box = { from: 'plate', x: 0, y: 0, width: 4, height: 4 };
+		const cut = await run( cutPicturesTool, {
+			nameOrPath: 'My Site',
+			pictures: [ 'hero', 'footer' ].map( ( id ) => ( {
+				...box,
+				section: id,
+				file: `${ id }-a.jpg`,
 			} ) ),
 		} );
+		expect( cut ).toMatch( /^assets\/hero-a\.jpg: edges #/ );
 		vi.mocked( host.sites.wpCli ).mockResolvedValue( {
 			exitCode: 0,
 			stdout: JSON.stringify(
@@ -242,20 +273,43 @@ describe( 'the painting tools', () => {
 			),
 			stderr: '',
 		} );
-		const text = await run( writePaintedPageTool, { nameOrPath: 'My Site' } );
-		expect( text ).toContain( '2 of 2 valid' );
+		expect( await run( publishPageTool, { nameOrPath: 'My Site' } ) ).toContain( '2 of 2 valid' );
 		const theme = path.join( folder, 'wp-content/themes/lumen-yoga' );
-		expect( await readFile( path.join( theme, 'parts/footer.html' ), 'utf8' ) ).toContain(
-			'Portland'
-		);
+		const part = ( name: string ) => readFile( path.join( theme, 'parts', name ), 'utf8' );
+		expect( await part( 'header.html' ) ).toContain( 'Lumen' );
+		expect( await part( 'footer.html' ) ).toContain( 'Portland' );
 		const home = await readFile( path.join( folder, '.design/home.html' ), 'utf8' );
 		expect( home ).not.toContain( 'Portland' );
 		expect( home ).toContain( '"id":7,"sizeSlug":"full","url":"http://site/7.jpg"' );
 		// The theme holds only the image its own footer shows, and takes its colors from theme.json.
-		expect( await readdir( path.join( theme, 'assets/images' ) ) ).toEqual( [ 'foot.jpg' ] );
+		expect( await readdir( path.join( theme, 'assets/images' ) ) ).toEqual( [ 'footer-a.jpg' ] );
 		expect( await readFile( path.join( theme, 'assets/page.css' ), 'utf8' ) ).toContain(
 			'--color-primary:var(--wp--preset--color--primary)'
 		);
+	} );
+
+	it( 'draws the opening under the header, beside its painting', async () => {
+		await paintSite( 1 );
+		await writePageFiles( { 'hero.html': '<p>Breathe</p><img src="assets/hero-b.jpg">' } );
+		const render = vi.spyOn( pageJobs, 'renderDocument' ).mockImplementation( async ( { views } ) =>
+			views.map( ( [ width, screen ] ) => ( {
+				width,
+				screen,
+				png: painting,
+				height: 8,
+				overflow: width === 390 ? 12 : 0,
+				measured: [],
+			} ) )
+		);
+		const { content } = await checkPageTool.handler( { nameOrPath: 'My Site', ids: [ 'hero' ] }, {
+			host,
+			onProgress: () => {},
+		} as never );
+		expect( content.map( ( { type } ) => type ) ).toEqual( [ 'text', 'image', 'image' ] );
+		expect( content[ 0 ] ).toMatchObject( {
+			text: expect.stringMatching( /390px wide.*scrolls 12px[\s\S]*Not cut yet: hero-b\.jpg/ ),
+		} );
+		expect( render.mock.calls[ 0 ][ 0 ].html ).toMatch( /Lumen[\s\S]*Breathe/ );
 	} );
 
 	it( 'says when a list of the site’s posts came out as fixed text', async () => {
@@ -268,15 +322,16 @@ describe( 'the painting tools', () => {
 				section( 'footer', true ),
 			],
 		} );
-		expect( await run( writePaintedPageTool, { nameOrPath: 'My Site' } ) ).toContain(
+		const { content } = await preparePageTool.handler( { nameOrPath: 'My Site' }, {
+			host,
+			onProgress: () => {},
+		} as never );
+		expect( content.filter( ( { type } ) => type === 'image' ) ).toHaveLength( 3 );
+		expect( JSON.stringify( content ) ).toContain( 'live: post:10' );
+		await writePageFiles( { 'writing.html': '<p>Fixed</p>', 'writing.css': '' } );
+		expect( await run( publishPageTool, { nameOrPath: 'My Site' } ) ).toContain(
 			'a query loop of 10 post entries'
 		);
-		const parts = vi.mocked( designer.writePage ).mock.calls[ 0 ][ 1 ].parts;
-		expect( parts.map( ( { posts } ) => posts ) ).toEqual( [
-			undefined,
-			{ type: 'post', count: 10 },
-			undefined,
-		] );
 	} );
 
 	it( 'asks for a shorter answer when one is cut off', async () => {
@@ -293,40 +348,13 @@ describe( 'the painting tools', () => {
 		expect( spend.outputTokens ).toBe( 4 );
 	} );
 
-	it( 'carries on from the sections written before it failed', async () => {
-		await paintSite( 1 );
-		const draft = {
-			pageCss: '.container{}',
-			parts: {
-				hero: {
-					html: '<p>Kept</p>',
-					css: '',
-					assets: [ { name: 'hero-a.png', bytes: painting, mediaType: 'image/png' } ],
-					collisions: [],
-				},
-			},
-		};
-		vi.mocked( designer.writePage ).mockImplementationOnce( async ( _caps, page ) => {
-			await page.keep?.( draft );
-			throw new Error( 'the model is busy' );
-		} );
-		await expect( run( writePaintedPageTool, { nameOrPath: 'My Site' } ) ).rejects.toThrow(
-			'the model is busy'
-		);
-		await run( writePaintedPageTool, { nameOrPath: 'My Site' } );
-		const again = vi.mocked( designer.writePage ).mock.calls[ 1 ][ 1 ].draft;
-		expect( again?.pageCss ).toBe( draft.pageCss );
-		expect( Buffer.from( again!.parts.hero.assets[ 0 ].bytes ) ).toEqual( Buffer.from( painting ) );
-	} );
-
 	it( 'leaves a theme it did not make alone', async () => {
 		const other = path.join( folder, 'wp-content/themes/lumen-yoga' );
 		await mkdir( other, { recursive: true } );
 		await writeFile( path.join( other, 'style.css' ), '/* Theme Name: Mine */' );
 		await paintSite( 1 );
-		expect( await run( writePaintedPageTool, { nameOrPath: 'My Site' } ) ).toContain(
-			'"lumen-yoga-2"'
-		);
+		await writePageFiles();
+		expect( await run( publishPageTool, { nameOrPath: 'My Site' } ) ).toContain( '"lumen-yoga-2"' );
 		expect( await readFile( path.join( other, 'style.css' ), 'utf8' ) ).toContain( 'Mine' );
 	} );
 
@@ -338,6 +366,9 @@ describe( 'the painting tools', () => {
 		expect( offered.filter( ( name ) => getToolDisplayName( name ) === name ) ).toEqual( [] );
 		expect(
 			names( resolveConversationTools( host, { ...chat, imageGeneration: false } ) )
+		).not.toContain( 'paint_heroes' );
+		expect(
+			names( resolveConversationTools( host, { ...chat, visionEnabled: false } ) )
 		).not.toContain( 'paint_heroes' );
 		// An outside agent that makes its other images itself, so generate_images is left out.
 		const outside = resolveExternalTools( host, { imageGeneration: false } );

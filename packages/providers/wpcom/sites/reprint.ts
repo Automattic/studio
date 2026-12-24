@@ -1,5 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { RemoteSiteError } from '../../errors';
+import { jetpackBridgeInnerBody, postJetpackBridge } from './jetpack-bridge';
 
 // The Jetpack Reprint exporter on a WordPress.com site, which a local Reprint
 // pulls the site through.
@@ -13,53 +14,6 @@ export function getReprintApiUrl( siteUrl: string ): string {
 	apiUrl.protocol = 'https:';
 	apiUrl.search = '?reprint-api-jetpack';
 	return apiUrl.toString();
-}
-
-/**
- * POSTs to a site's REST API through the WordPress.com Jetpack proxy. The
- * site's own status and body come back in the envelope's `code` and `body`.
- */
-async function postJetpackBridge(
-	siteId: number,
-	token: string,
-	innerPath: string,
-	innerBody?: Record< string, unknown >
-): Promise< unknown > {
-	const response = await fetch(
-		`https://public-api.wordpress.com/rest/v1.1/jetpack-blogs/${ siteId }/rest-api?http_envelope=1&`,
-		{
-			method: 'POST',
-			headers: {
-				Authorization: `Bearer ${ token }`,
-				'Content-Type': 'application/json',
-			},
-			body: JSON.stringify(
-				innerBody
-					? { path: innerPath, body: JSON.stringify( innerBody ), json: true }
-					: { path: innerPath }
-			),
-		}
-	);
-	if ( ! response.ok ) {
-		throw new Error( `HTTP ${ response.status }` );
-	}
-	return response.json();
-}
-
-/** The site's own response body inside a Jetpack-bridge envelope, parsed. */
-function jetpackBridgeInnerBody( envelope: unknown ): unknown {
-	if ( ! envelope || typeof envelope !== 'object' ) {
-		return undefined;
-	}
-	const { body } = envelope as { body?: unknown };
-	if ( typeof body !== 'string' ) {
-		return body;
-	}
-	try {
-		return JSON.parse( body );
-	} catch {
-		return undefined;
-	}
 }
 
 /** The `code` of a WP_Error-shaped inner body, such as `rest_no_route`. */

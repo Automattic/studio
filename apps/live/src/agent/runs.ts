@@ -1,7 +1,11 @@
 import './platform';
-import { createBrowserAgent } from '@studio/agent/browser';
+import { createBrowserAgent, undoGalleryEdit } from '@studio/agent/browser';
+import { APP_CLIENT } from '@studio/agent/core/clients';
+import { pendingGalleryChange } from '@studio/agent/protocol/gallery-edit';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
+import { collectQuestionAnswers } from '@studio/agent/protocol/agent-events';
 import { formatReplyPrompt } from '@studio/agent/protocol/reply-reference';
+import { resolveSkillFromPrompt } from '@studio/agent/protocol/slash-commands';
 import {
 	getSessionSiteAgent,
 	resolveActiveSiteFromEntries,
@@ -10,6 +14,9 @@ import {
 	resolveSessionModelForProvider,
 	resolveSessionThinking,
 } from '@studio/agent/protocol/sessions/model';
+import { captureException } from '@studio/common/lib/error-reporting';
+import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
+import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import {
 	canUsePaidAiModels,
 	fetchStudioAssistantQuota,
@@ -17,6 +24,7 @@ import {
 import { getProvider, parseRemoteSite, type AiModelId, type ProviderId } from '@studio/providers';
 import { createSiteAgentConnection, wpcomAi } from '@studio/providers/wpcom/browser';
 import { isUnlaunchedPreview } from '../sites';
+import { expectedError } from '../error-reporting';
 import { readAgentSettings } from '../user-settings';
 import { openSite, type WpCliAsset } from '../ssh';
 import { createLiveAgentHost } from './host';
@@ -30,8 +38,11 @@ import type {
 } from '@studio/agent/protocol/agent-events';
 import type { StudioChatArtifactData } from '@studio/agent/protocol/chat-artifacts';
 import type { StudioAiSessionInputPayload } from '@studio/agent/protocol/chat-images';
-import type { StudioUserPromptData } from '@studio/agent/protocol/sessions/entry-types';
-import type { TurnStatus } from '@studio/agent/protocol/sessions/types';
+import type {
+	StudioUserPromptData,
+	StudioTurnClosedData,
+} from '@studio/agent/protocol/sessions/entry-types';
+import type { SiteAgentSelection, TurnStatus } from '@studio/agent/protocol/sessions/types';
 import type { ThinkingSetting } from '@studio/agent/protocol/thinking';
 import type { UserSkill } from '@studio/common/lib/user-skills';
 
@@ -43,6 +54,8 @@ interface Run {
 	steer?: ( text: string, images?: StudioAiSessionInputPayload[ 'images' ] ) => boolean;
 	interrupted: boolean;
 	pendingQuestions: AskUserQuestion[];
+	pendingAnswers?: Record< string, string >;
+	questionRequestId?: string;
 	resolveAnswers?: ( answers: Record< string, string > ) => void;
 	// Messages sent while the turn runs, in the order the agent will read them.
 	steering: { id: string; payload: StudioAiSessionInputPayload; text: string }[];
@@ -94,6 +107,10 @@ export class LiveAgentRuns {
 				} );
 			}
 		}
+		void this.host.tracks.record( TRACKS_EVENTS.CODE_SESSION_CREATED, {
+			...getAiTracksIdentity( summary.id ),
+			has_site: Boolean( site ),
+		} );
 		return summary;
 	}
 
@@ -103,7 +120,13 @@ export class LiveAgentRuns {
 			sessionId: run.sessionId,
 			startedAt: run.startedAt,
 			phase: run.interrupted ? 'interrupting' : 'running',
-			...( run.pendingQuestions.length ? { pendingQuestions: run.pendingQuestions } : {} ),
+			...( run.pendingQuestions.length
+				? {
+						pendingQuestions: run.pendingQuestions,
+						pendingAnswers: run.pendingAnswers,
+						questionRequestId: run.questionRequestId,
+				  }
+				: {} ),
 		} ) );
 	}
 
@@ -115,7 +138,20 @@ export class LiveAgentRuns {
 		} );
 	}
 
-	// Switch the model of the chat's site agent from its next turn. The agent itself stays.
+	async setSessionSiteAgent( sessionId: string, selection: SiteAgentSelection ) {
+		const chat = await this.chats.read( sessionId );
+		const remoteSite =
+			chat && ( resolveActiveSiteFromEntries( chat.entries )?.remoteSite ?? chat.site?.id );
+		if ( ! remoteSite ) {
+			throw new Error( `Session ${ sessionId } has no remote site` );
+		}
+		await this.chats.appendCustom( sessionId, 'studio.site_agent', {
+			...selection,
+			siteId: remoteSite,
+		} );
+	}
+
+	// Switch only the model of the currently selected site agent.
 	async setSessionSiteAgentModel( sessionId: string, model: string ) {
 		const chat = await this.chats.read( sessionId );
 		const remoteSite =
@@ -155,8 +191,17 @@ export class LiveAgentRuns {
 		run.interrupt?.();
 	}
 
-	async answer( runId: string, answers: Record< string, string > ) {
-		this.runs.get( runId )?.resolveAnswers?.( answers );
+	async answer( runId: string, answers: Record< string, string >, questionRequestId?: string ) {
+		const run = this.runs.get( runId );
+		if (
+			! run?.resolveAnswers ||
+			run.interrupted ||
+			( questionRequestId && run.questionRequestId !== questionRequestId )
+		) {
+			throw expectedError( 'This question is no longer pending.' );
+		}
+		const complete = collectQuestionAnswers( run, answers );
+		if ( complete ) run.resolveAnswers( complete );
 	}
 
 	// Hands the running turn a message to read at its next step. False when the turn can't take it.
@@ -170,13 +215,48 @@ export class LiveAgentRuns {
 		return true;
 	}
 
+	async undoGalleryEdit( sessionId: string, id: string ): Promise< boolean > {
+		if ( ! this.signIn || [ ...this.runs.values() ].some( ( run ) => run.sessionId === sessionId ) )
+			return false;
+		await this.chats.takeLease( sessionId );
+		try {
+			const chat = await this.chats.read( sessionId );
+			if ( ! chat ) return false;
+			const saved = pendingGalleryChange( chat.entries, id );
+			const selected = resolveActiveSiteFromEntries( chat.entries );
+			const url = selected?.url ?? chat.site?.url;
+			if ( ! saved || ! url || saved.siteId !== ( selected?.remoteSite ?? chat.site?.id ) )
+				return false;
+			const { provider, identifier } = parseRemoteSite( saved.siteId );
+			if ( provider !== 'wpcom' || ! identifier ) return false;
+			const liveSite = await openSite(
+				this.signIn.token,
+				{ id: Number( identifier ), url },
+				this.wpCli
+			);
+			if ( ! liveSite ) return false;
+			try {
+				if (
+					! ( await undoGalleryEdit( { host: this.host, liveSite }, liveSite.path, saved.change ) )
+				)
+					return false;
+				await this.chats.appendCustom( sessionId, 'studio.gallery_undone', { id } );
+				return true;
+			} finally {
+				await liveSite.close();
+			}
+		} finally {
+			await this.chats.releaseLease( sessionId );
+		}
+	}
+
 	async continueSession(
 		sessionId: string,
 		prompt: string,
 		options: Omit< StudioAiSessionInputPayload, 'prompt' > = {}
 	): Promise< { runId: string } > {
 		if ( [ ...this.runs.values() ].some( ( run ) => run.sessionId === sessionId ) ) {
-			throw new Error( 'This conversation is already running.' );
+			throw expectedError( 'This conversation is already running.' );
 		}
 		const run: Run = {
 			runId: crypto.randomUUID(),
@@ -192,7 +272,7 @@ export class LiveAgentRuns {
 		try {
 			const signIn = this.signIn;
 			if ( ! signIn ) {
-				throw new Error( 'Log in to WordPress.com to use Studio Code.' );
+				throw expectedError( 'Log in to WordPress.com to use Studio Code.' );
 			}
 			await chats.takeLease( sessionId );
 			leased = true;
@@ -222,7 +302,10 @@ export class LiveAgentRuns {
 
 			// A rejected send restores the composer. Acknowledge only after the prompt is saved,
 			// then let the caller subscribe before the first event.
-			setTimeout( () => void this.execute( run, prompt, options, signIn, chat, model ), 0 );
+			setTimeout(
+				() => void this.execute( run, prompt, { ...options, turnId }, signIn, chat, model ),
+				0
+			);
 			return { runId: run.runId };
 		} catch ( error ) {
 			this.runs.delete( run.runId );
@@ -238,7 +321,7 @@ export class LiveAgentRuns {
 	private async execute(
 		run: Run,
 		prompt: string,
-		options: Omit< StudioAiSessionInputPayload, 'prompt' >,
+		options: Omit< StudioAiSessionInputPayload, 'prompt' > & { turnId: string },
 		signIn: LiveSignIn,
 		chat: NonNullable< Awaited< ReturnType< LiveChats[ 'read' ] > > >,
 		model: AiModelId
@@ -249,6 +332,19 @@ export class LiveAgentRuns {
 		this.emit( run, { type: 'turn.started', timestamp: nowIso() } );
 		let status: TurnStatus = 'success';
 		let errorMessage: string | undefined;
+		let galleryImportFailed = false;
+		let galleryUpdate: StudioTurnClosedData[ 'galleryUpdate' ];
+		const thinking = resolveSessionThinking( chat.entries, model );
+		// The same props as the CLI's chat events. Chats here run on WordPress.com's tiers.
+		const tracksProps = {
+			turn_id: options.turnId,
+			...getAiTracksIdentity( sessionId ),
+			provider: 'wpcom',
+			connection_method: getProvider( 'wpcom' ).account?.methods[ 0 ]?.id,
+			model,
+			model_family: 'studio',
+			thinking: thinking ?? 'default',
+		};
 		try {
 			const selected = resolveActiveSiteFromEntries( chat.entries );
 			const remoteSite = selected?.remoteSite ?? chat.site?.id;
@@ -258,6 +354,12 @@ export class LiveAgentRuns {
 				readAgentSettings(),
 				remoteSite && url ? isUnlaunchedPreview( signIn.token, remoteSite ) : false,
 			] );
+			void this.host.tracks.record( TRACKS_EVENTS.CODE_MESSAGE_SENT, {
+				...tracksProps,
+				ability_name: resolveSkillFromPrompt( prompt ),
+				has_images: Boolean( options.images?.length ),
+				has_files: false,
+			} );
 			const activeSite: SiteInfo | undefined =
 				remoteSite && url
 					? {
@@ -296,12 +398,31 @@ export class LiveAgentRuns {
 						return openSite( signIn.token, { id: Number( identifier ), url }, this.wpCli, () => {
 							signingIn = true;
 							connecting( true );
-						} ).finally( () => signingIn && connecting( false ) );
+						} )
+							.catch( ( error ) => {
+								// The tool that opened it hands the model the message, and nobody else.
+								captureException( error );
+								throw error;
+							} )
+							.finally( () => signingIn && connecting( false ) );
 					},
 				},
 			} );
 			let promptStarted = false;
 			const turn = agent.runTurn( {
+				liveGalleryEdit:
+					! siteAgent && options.reply?.sessionId === sessionId
+						? {
+								entryId: options.reply.entryId,
+								turnId: options.turnId,
+								onUpdated: ( update ) => {
+									if ( remoteSite ) galleryUpdate = { ...update, siteId: remoteSite };
+								},
+								onImportFailed: () => {
+									galleryImportFailed = true;
+								},
+						  }
+						: undefined,
 				sessionId,
 				prompt: formatReplyPrompt( prompt, options.reply ),
 				images: options.images,
@@ -310,12 +431,13 @@ export class LiveAgentRuns {
 				ai: siteAgent
 					? createSiteAgentConnection(
 							{ token: signIn.token, blogId: Number( parseRemoteSite( remoteSite! ).identifier ) },
-							{ agentId: siteAgent.agentId, sessionId, model: siteAgent.model }
+							{ agentId: siteAgent.agentId, sessionId, model: siteAgent.model, client: APP_CLIENT }
 					  )
 					: await wpcomAi.model( signIn, model, { sessionId } ),
-				thinking: resolveSessionThinking( chat.entries, model ),
+				thinking,
 				activeSite,
 				userInstructions: settings.instructions,
+				client: APP_CLIENT,
 				userSkills,
 				autoMode: settings.autoMode,
 				onAskUser: ( questions ) => this.askUser( run, questions ),
@@ -363,6 +485,7 @@ export class LiveAgentRuns {
 			status = run.interrupted ? 'interrupted' : 'error';
 			errorMessage = error instanceof Error ? error.message : String( error );
 			if ( status === 'error' ) {
+				captureException( error );
 				this.emit( run, { type: 'error', timestamp: nowIso(), message: errorMessage } );
 			}
 		} finally {
@@ -372,10 +495,17 @@ export class LiveAgentRuns {
 			await chats
 				.appendCustom( sessionId, 'studio.turn_closed', {
 					status,
+					...( galleryImportFailed ? { galleryImportFailed } : {} ),
+					...( galleryUpdate && { galleryUpdate } ),
 					...( status === 'error' && errorMessage ? { errorMessage } : {} ),
 				} )
 				.catch( () => undefined );
 			await chats.releaseLease( sessionId );
+			void this.host.tracks.record( TRACKS_EVENTS.CODE_TURN_COMPLETED, {
+				...tracksProps,
+				outcome: status,
+				duration_ms: Date.now() - run.startedAt,
+			} );
 			this.emit( run, {
 				type: 'turn.completed',
 				timestamp: nowIso(),
@@ -405,11 +535,19 @@ export class LiveAgentRuns {
 			await this.chats.appendCustom( run.sessionId, 'studio.agent_question', question );
 		}
 		run.pendingQuestions = questions;
-		this.emit( run, { type: 'question.asked', timestamp: nowIso(), questions } );
+		run.questionRequestId = crypto.randomUUID();
 		const answers = await new Promise< Record< string, string > >( ( resolve ) => {
 			run.resolveAnswers = resolve;
+			this.emit( run, {
+				type: 'question.asked',
+				timestamp: nowIso(),
+				questions,
+				questionRequestId: run.questionRequestId,
+			} );
 		} );
 		run.pendingQuestions = [];
+		run.pendingAnswers = undefined;
+		run.questionRequestId = undefined;
 		run.resolveAnswers = undefined;
 		for ( const question of questions ) {
 			const answer = answers[ question.question ];

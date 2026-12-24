@@ -1,15 +1,24 @@
-import { parseRemoteSite, type PreviewSite } from '@studio/providers';
+import { APP_CLIENT } from '@studio/agent/core/clients';
+import { parseRemoteSite, type PreviewSite, type SiteConversationMessage } from '@studio/providers';
 import {
 	createBlankPreview,
+	createSiteAgentConnection,
 	deletePreview,
 	fetchSyncableSites,
 	listPreviews,
 	type SyncSite,
 } from '@studio/providers/wpcom/browser';
+import { sendToAgent } from '@studio/common/sites/send-to-agent';
+import { expectedError } from './error-reporting';
 import { readSidebarSites } from './user-settings';
 
 export {
+	getSiteConversation,
 	getWpcomSiteVisibility as getSiteVisibility,
+	isSiteMemberAction,
+	listConversationAgents,
+	listSiteConversations,
+	runConversationMemberAction,
 	setWpcomSiteVisibility as setSiteVisibility,
 } from '@studio/providers/wpcom/browser';
 import type { AccountSite } from '@studio/common/lib/remote-sites';
@@ -155,7 +164,7 @@ function removedSites(): number[] {
 // Discards a preview made here: WordPress.com deletes the site.
 export async function removeSite( token: string, site: LiveSite ): Promise< void > {
 	if ( ! site.preview ) {
-		throw new Error( 'Only a site made here that isn’t launched yet can be removed.' );
+		throw expectedError( 'Only a site made here that isn’t launched yet can be removed.' );
 	}
 	await deletePreview( token, site.id );
 	localStorage.setItem( REMOVED_SITES, JSON.stringify( [ ...removedSites(), site.id ] ) );
@@ -175,4 +184,15 @@ export async function listSidebarSites( token: string ): Promise< LiveSite[] > {
 	return listed
 		.filter( ( site ) => ! removed.includes( site.id ) )
 		.map( ( site ) => ( { ...site, inSidebar: kept.includes( site.id ) } ) );
+}
+
+// Resolves once every agent that answers the message is done.
+export function sendSiteConversationMessage(
+	auth: { token: string; blogId: number },
+	agentId: string,
+	conversationId: string,
+	{ text, mentions }: SiteConversationMessage
+): Promise< void > {
+	const options = { agentId, sessionId: conversationId, client: APP_CLIENT, mentions };
+	return sendToAgent( createSiteAgentConnection( auth, options ), text );
 }

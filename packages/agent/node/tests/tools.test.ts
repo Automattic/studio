@@ -5,6 +5,8 @@ import { type TSchema } from 'typebox';
 import { Value } from 'typebox/value';
 import { vi } from 'vitest';
 import { validateBlocks } from '@studio/agent/core/block-validator';
+import { auditPerformance } from '@studio/agent/core/performance-audit';
+import { auditSeo } from '@studio/agent/core/seo-audit';
 import { getSharedBrowser } from '@studio/agent/node/browser-utils';
 import {
 	resolveConversationTools,
@@ -13,7 +15,6 @@ import {
 	withChatArtifactEmission,
 	type StudioToolsOptions,
 } from '@studio/agent/node/tools';
-import { createSiteTool } from '@studio/agent/node/tools/create-site';
 import {
 	bindTool,
 	LOCAL_CHANGE,
@@ -32,6 +33,14 @@ import type { LiveSiteAccess } from '@studio/providers';
 
 vi.mock( '@studio/agent/core/block-validator', () => ( {
 	validateBlocks: vi.fn(),
+} ) );
+
+vi.mock( '@studio/agent/core/performance-audit', () => ( {
+	auditPerformance: vi.fn(),
+} ) );
+
+vi.mock( '@studio/agent/core/seo-audit', () => ( {
+	auditSeo: vi.fn(),
 } ) );
 
 vi.mock( '@studio/agent/node/browser-utils', () => ( {
@@ -636,24 +645,6 @@ describe( 'Studio AI MCP tools', () => {
 				warnSpy.mockRestore();
 			}
 		} );
-
-		it( 'emits site_create artifacts when wrapped directly (remote tool list)', async () => {
-			const ui = withUi();
-			const wrapped = withChatArtifactEmission( bindTool( createSiteTool, host ), ui );
-
-			await executeTool( wrapped, { name: 'My Site' } );
-
-			expect( ui.showArtifact ).toHaveBeenCalledWith(
-				expect.objectContaining( {
-					widgets: [
-						expect.objectContaining( {
-							type: 'site-preview',
-							widgetProps: expect.objectContaining( { siteId: 'site-123' } ),
-						} ),
-					],
-				} )
-			);
-		} );
 	} );
 
 	it( 'makes the created site the conversation site', async () => {
@@ -846,13 +837,6 @@ describe( 'Studio AI MCP tools', () => {
 		} );
 	} );
 
-	it( 'lists previews as JSON for a resolved local site', async () => {
-		const result = await getTool( 'preview_list' ).rawHandler( { nameOrPath: 'My Site' } as never );
-
-		expect( host.previews.list ).toHaveBeenCalledWith( mockSite );
-		expect( JSON.parse( getTextContent( result ) ?? 'null' ) ).toEqual( [] );
-	} );
-
 	it( 'reports a failed preview list as an error, not as no previews', async () => {
 		vi.mocked( host.previews.list ).mockRejectedValue( new Error( 'Authentication required.' ) );
 
@@ -993,6 +977,21 @@ describe( 'Studio AI MCP tools', () => {
 		}
 	);
 
+	it.each( [ 'push', 'pull' ] as const )(
+		'keeps the provider prefix of the remote site in a %s',
+		async ( direction ) => {
+			const remoteSite = 'ssh:deploy@example.com:/var/www/html';
+			vi.mocked( host.sync[ direction ] ).mockResolvedValue( fakeRemoteSite );
+
+			await getTool( `site_${ direction }` ).rawHandler( {
+				nameOrPath: 'My Site',
+				remoteSite,
+			} as never );
+
+			expect( vi.mocked( host.sync[ direction ] ).mock.lastCall?.[ 2 ] ).toBe( remoteSite );
+		}
+	);
+
 	it( 'refuses to pull from a provider that can only be published to', async () => {
 		await expect(
 			getTool( 'site_pull' ).rawHandler( {
@@ -1129,33 +1128,6 @@ describe( 'Studio AI MCP tools', () => {
 		);
 	} );
 
-	it( 'passes the agent session to the host for the events of a preview change', async () => {
-		const tracks = { ai_session_id: 'session-1', agent_name: 'pi', client: 'studio-code' as const };
-		const tool = ( name: string ) =>
-			resolveStudioTools( host, { tracks } ).find( ( candidate ) => candidate.name === name )!;
-
-		await tool( 'preview_create' ).rawHandler( { nameOrPath: 'My Site' } as never );
-		await tool( 'preview_update' ).rawHandler( {
-			nameOrPath: 'My Site',
-			host: 'demo.wp.build',
-		} as never );
-		await tool( 'preview_delete' ).rawHandler( { host: 'demo.wp.build' } as never );
-
-		expect( host.previews.create ).toHaveBeenCalledWith( mockSite, expect.any( Function ), tracks );
-		expect( host.previews.update ).toHaveBeenCalledWith(
-			mockSite,
-			'demo.wp.build',
-			false,
-			expect.any( Function ),
-			tracks
-		);
-		expect( host.previews.delete ).toHaveBeenCalledWith(
-			'demo.wp.build',
-			expect.any( Function ),
-			tracks
-		);
-	} );
-
 	it( 'returns preview delete failures as tool errors', async () => {
 		vi.mocked( host.previews.delete ).mockRejectedValue( new Error( 'Preview site not found.' ) );
 
@@ -1172,21 +1144,14 @@ describe( 'Studio AI MCP tools', () => {
 		);
 	} );
 
-	it.each( [
-		[
-			'shell syntax in post content',
-			'post create --post_type=page --post_title=Home --post_content="$(cat /tmp/one-page-content.txt)"',
-			/does not run in a shell/,
-		],
-		[
-			'typographic dash options',
-			'post create --post_type=page --post_title="About" --post_content="Hello world" –porcelain',
-			/typographic dash/,
-		],
-	] )( 'wp_cli rejects %s before dispatching to WP-CLI', async ( _name, command, error ) => {
+	it( 'wp_cli rejects typographic dash options before dispatching to WP-CLI', async () => {
 		await expect(
-			getTool( 'wp_cli' ).rawHandler( { nameOrPath: 'My Site', command } as never )
-		).rejects.toThrow( error );
+			getTool( 'wp_cli' ).rawHandler( {
+				nameOrPath: 'My Site',
+				command:
+					'post create --post_type=page --post_title="About" --post_content="Hello world" –porcelain',
+			} as never )
+		).rejects.toThrow( /typographic dash/ );
 		expect( host.sites.wpCli ).not.toHaveBeenCalled();
 	} );
 
@@ -1481,6 +1446,27 @@ describe( 'Studio AI MCP tools', () => {
 				{ ...cookies[ 0 ], url: 'https://acme.test/' },
 			] );
 			expect( wpCli ).toHaveBeenCalledTimes( 1 );
+		} );
+
+		it( 'audits its pages for speed and SEO as its administrator', async () => {
+			const { live } = memoryLive();
+			vi.mocked( auditPerformance ).mockResolvedValue( { url: 'https://acme.test/' } as never );
+			vi.mocked( auditSeo ).mockResolvedValue( { url: 'https://acme.test/' } as never );
+
+			const speed = await getTool( 'need_for_speed', live ).rawHandler( {
+				nameOrPath: 'Acme Production',
+			} as never );
+			await getTool( 'rank_me_up', live ).rawHandler( { nameOrPath: 'Acme Production' } as never );
+
+			const signedIn = expect.objectContaining( {
+				signIn: expect.any( Function ),
+				siteCertificate: false,
+			} );
+			expect( auditPerformance ).toHaveBeenCalledWith( 'https://acme.test', '/', signedIn );
+			expect( auditSeo ).toHaveBeenCalledWith( 'https://acme.test', '/', signedIn );
+			expect( getTextContent( speed ) ).toContain(
+				"Measured signed in as the site's administrator"
+			);
 		} );
 
 		it( 'signs its pages in with session cookies that WP-CLI makes', async () => {

@@ -344,6 +344,7 @@ export function useSessionPreviewActions() {
 		}
 		return {
 			current: () => preview.current,
+			reload: () => dispatch( { type: 'preview/reload' } ),
 			setOpen,
 			toggle,
 			setChatHidden,

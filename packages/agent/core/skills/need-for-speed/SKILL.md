@@ -14,18 +14,18 @@ Run a performance audit on a WordPress site to measure Core Web Vitals and page 
 2. Ensure the site is running (use `site_start` if needed).
 3. Call `need_for_speed` with the site name and path (defaults to `/`).
 4. Analyze the results using the interpretation guide below.
-5. Present a clear summary with specific, actionable recommendations.
+5. Present a clear summary with specific, actionable recommendations. Give each Core Web Vitals metric its full name and what it means for a visitor, in a few plain words: many people don't know the abbreviations.
 
 ## Interpreting Results
 
 ### Core Web Vitals Thresholds
 
-| Metric | Good | Needs Improvement | Poor |
-|--------|------|-------------------|------|
-| TTFB | < 800 ms | 800–1800 ms | > 1800 ms |
-| FCP | < 1800 ms | 1800–3000 ms | > 3000 ms |
-| LCP | < 2500 ms | 2500–4000 ms | > 4000 ms |
-| CLS | < 0.1 | 0.1–0.25 | > 0.25 |
+| Metric | What it means | Good | Needs Improvement | Poor |
+|--------|---------------|------|-------------------|------|
+| TTFB (Time to First Byte) | How long the server takes to start answering | < 800 ms | 800–1800 ms | > 1800 ms |
+| FCP (First Contentful Paint) | When the first text or image appears | < 1800 ms | 1800–3000 ms | > 3000 ms |
+| LCP (Largest Contentful Paint) | When the largest text or image on screen appears | < 2500 ms | 2500–4000 ms | > 4000 ms |
+| CLS (Cumulative Layout Shift) | How much the page jumps around as it loads | < 0.1 | 0.1–0.25 | > 0.25 |
 
 ### Page Composition Benchmarks
 

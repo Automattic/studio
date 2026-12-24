@@ -35,8 +35,6 @@ export interface PreferencesFormData {
 	openChatOnSiteStart: boolean;
 	hideFrontendAdminBar: boolean;
 	batchAnnotations: boolean;
-	// Absent while the host doesn't offer the Reprint pull.
-	reprintPull?: boolean;
 }
 
 // The saved locale can be any string the main process resolved (including ones
@@ -67,7 +65,6 @@ export function toPreferencesFormData( prefs: UserPreferences ): PreferencesForm
 			prefs.openChatOnSiteStart ?? INTERFACE_PREFERENCE_DEFAULTS.openChatOnSiteStart,
 		batchAnnotations: prefs.batchAnnotations ?? INTERFACE_PREFERENCE_DEFAULTS.batchAnnotations,
 		hideFrontendAdminBar: prefs.hideFrontendAdminBar ?? DEFAULT_HIDE_FRONTEND_ADMIN_BAR,
-		reprintPull: prefs.reprintPull,
 	};
 }
 

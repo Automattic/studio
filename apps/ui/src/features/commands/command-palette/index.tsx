@@ -1,6 +1,6 @@
 import { useOpenSite } from '@/data/use-open-site';
 import { replaceOpenDialogs } from '@studio/ds';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useEffectEvent } from 'react';
 import { toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
@@ -64,6 +64,23 @@ export function CommandPalette( {
 		return () => document.removeEventListener( 'keydown', onKeyDown );
 	}, [ open ] );
 
+	if ( open === 'chats' ) {
+		return (
+			<PaletteDialog
+				open
+				onOpenChange={ setCommandPaletteOpen }
+				commands={ appCommands.commands
+					.filter( ( command ) => command.group === 'chats' )
+					.map( ( command ) => ( { ...command, searchOnly: false } ) ) }
+				chats={ appCommands.chats }
+				scope={ {
+					searchLabel: __( 'Search chats' ),
+					listLabel: __( 'Chats' ),
+					emptyLabel: __( 'No matching chats' ),
+				} }
+			/>
+		);
+	}
 	if ( open === 'sites' ) return <SitePalette sites={ sites } />;
 	if ( typeof open === 'object' ) {
 		return <SitePalette key={ open.sectionId } sectionId={ open.sectionId } sites={ sites } />;
@@ -105,8 +122,13 @@ function SitePalette( { sites, sectionId }: { sites: SiteDetails[]; sectionId?: 
 			onOpenChange={ setCommandPaletteOpen }
 			commands={ getSiteNavigationCommands( scopedSites, openSite ) }
 			chats={ [] }
-			sitesOnly
-			sectionName={ section?.name }
+			scope={ {
+				searchLabel: section?.name
+					? sprintf( __( 'Search sites in %s' ), section.name )
+					: __( 'Search sites' ),
+				listLabel: section?.name ?? __( 'Sites' ),
+				emptyLabel: __( 'No matching sites' ),
+			} }
 		/>
 	);
 }
@@ -141,7 +163,6 @@ function SiteCommands( {
 	const siteCommands = getSiteCommands( {
 		site,
 		panelShown: panelShown ?? preview.open,
-		canAnnotate: connector.capabilities.annotatePreview,
 		annotating: annotations.active,
 		actions,
 		destinations,

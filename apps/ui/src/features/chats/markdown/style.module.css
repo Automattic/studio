@@ -11,13 +11,14 @@
 	composes: imageOutline from '@studio/ds/theme/recipes.module.css';
 	position: relative;
 	display: inline-block;
-	max-width: 100%;
+	max-width: var( --chat-image-max-width, 100% );
 	border-radius: var( --radius-attachment-thumbnail );
 }
 
 .imageFrame img {
 	display: block;
 	max-width: 100%;
+	max-height: var( --chat-image-max-height, none );
 	border-radius: inherit;
 }
 
@@ -168,9 +169,6 @@
 	font-weight: var( --font-weight-semibold );
 }
 
-.h1 {
-	font-size: var( --text-lg );
-}
 .h2 {
 	font-size: var( --text-base );
 }

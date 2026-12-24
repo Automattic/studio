@@ -7,7 +7,7 @@ import { useSessionCommands } from './use-session-commands';
 import type { AgentRunEvent } from '@/data/core';
 
 function Harness( { sessionId }: { sessionId: string } ) {
-	useSessionCommands( sessionId );
+	useSessionCommands( sessionId, 'site-1' );
 	const preview = useSessionPreviewUI();
 	return <span data-testid="nonce">{ preview.reloadNonce }</span>;
 }
@@ -53,24 +53,28 @@ describe( 'useSessionCommands preview reloads', () => {
 		expect( nonce() ).toBe( before + 1 );
 	} );
 
-	it( 'leaves the preview alone for a design system artifact but follows other preview paths', async () => {
+	it( 'follows preview paths only for the current site and skips design system artifacts', async () => {
 		const { send } = await renderHarness();
 		const before = nonce();
-		const artifact = ( path: string ) =>
+		const artifact = ( path: string, siteId?: string ) =>
 			send( 'session-1', {
 				type: 'chat.artifact',
 				timestamp: '2026-07-01T00:00:00.000Z',
 				artifact: {
 					version: 1,
 					id: path,
-					widgets: [ { type: 'site-preview', widgetProps: { path } } ],
+					widgets: [ { type: 'site-preview', widgetProps: { path, siteId } } ],
 				},
 			} );
 
+		artifact( '/', 'another-site' );
+		expect( nonce() ).toBe( before );
 		artifact( DESIGN_SYSTEM_PREVIEW_PATH );
 		expect( nonce() ).toBe( before );
-		artifact( '/' );
+		artifact( '/about', 'site-1' );
 		expect( nonce() ).toBe( before + 1 );
+		artifact( '/' );
+		expect( nonce() ).toBe( before + 2 );
 	} );
 
 	it( 'ignores other sessions', async () => {

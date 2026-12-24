@@ -1,12 +1,9 @@
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import { updateConfig } from '@studio/common/lib/config/store';
+import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
 import { getSiteUrl } from 'cli/lib/cli-config/sites';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
-
-/** Holds each pulled site's Reprint state and runtime files. `studio delete` removes them. */
-const PULLS_ROOT = path.join( os.homedir(), '.studio', 'pulls' );
 
 /** Where a site's pull keeps its files. */
 export interface PullSession {
@@ -32,9 +29,10 @@ export function isHostManagedPullFile( siteFolder: string, realPath: string ): b
 	return relative.length > 1 && relative[ 0 ] === 'wordpress';
 }
 
-// Keyed by site rather than remote, so the files follow the local site.
+// Each pulled site's Reprint state and runtime files, keyed by site rather than remote so they
+// follow the local site. `studio delete` removes them.
 function getPullTechnicalDirectory( siteId: string ): string {
-	return path.join( PULLS_ROOT, siteId );
+	return path.join( getConfigDirectory(), 'pulls', siteId );
 }
 
 export function getPullSession( site: ConfigSite ): PullSession {

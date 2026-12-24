@@ -1,6 +1,5 @@
 import { clsx } from 'clsx';
 import { createContext, useContext, useId, type ComponentProps, type ReactNode } from 'react';
-import { CheckIcon } from '../../icons';
 import { ShortcutButton } from '../button';
 import styles from './style.module.css';
 
@@ -43,6 +42,7 @@ export function Questionnaire( {
 					// Portalled popups, like an image viewer, bubble here through React.
 					if (
 						root.disabled ||
+						event.target instanceof HTMLTextAreaElement ||
 						event.defaultPrevented ||
 						! root.contains( event.target as Node )
 					) {
@@ -76,6 +76,14 @@ export function Questionnaire( {
 					if ( input ) {
 						event.preventDefault();
 						input.click();
+						return;
+					}
+					const field = root.querySelector< HTMLTextAreaElement >(
+						`textarea[aria-keyshortcuts~="${ key }"]:enabled`
+					);
+					if ( field ) {
+						event.preventDefault();
+						field.focus();
 					}
 				} }
 				{ ...props }
@@ -108,9 +116,11 @@ export function QuestionnaireChoices( {
 }
 
 export function QuestionnaireChoice( {
+	variant,
 	label,
 	description,
 	shortcut,
+	shortcutPosition,
 	checked,
 	disabled,
 	wide = false,
@@ -120,9 +130,11 @@ export function QuestionnaireChoice( {
 	onSelect,
 }: {
 	label: string;
+	variant?: ComponentProps< typeof ShortcutButton >[ 'variant' ];
 	description?: ReactNode;
 	/** A key or list of keys that pick this choice. The first is shown. */
 	shortcut?: string | string[];
+	shortcutPosition?: 'start' | 'end';
 	checked: boolean;
 	disabled?: boolean;
 	/** Spans every column of a grid. */
@@ -145,8 +157,11 @@ export function QuestionnaireChoice( {
 			className={ clsx( styles.item, className ) }
 		>
 			<ShortcutButton
+				variant={ variant }
+				selected={ checked }
 				media={ media }
 				shortcut={ keys?.[ 0 ] }
+				shortcutPosition={ shortcutPosition }
 				input={
 					<input
 						type={ multiple ? 'checkbox' : 'radio' }
@@ -170,7 +185,6 @@ export function QuestionnaireChoice( {
 						</span>
 					) : null }
 				</span>
-				{ checked ? <CheckIcon /> : null }
 			</ShortcutButton>
 			{ action }
 		</div>

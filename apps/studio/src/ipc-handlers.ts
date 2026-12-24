@@ -5,6 +5,7 @@ import {
 	loadHydratedAiSession,
 	readChatQueues,
 	searchSessionMessages,
+	setSessionSiteAgent,
 	setSessionSiteAgentModel,
 	updateHydratedAiSessionMetadata,
 	writeChatQueue,
@@ -24,7 +25,6 @@ import {
 } from 'electron';
 import fs from 'fs';
 import fsPromises from 'fs/promises';
-import os from 'os';
 import nodePath from 'path';
 import * as Sentry from '@sentry/electron/main';
 import { recordAnnotationSubmitted } from '@studio/agent/node/annotation-tracks';
@@ -68,7 +68,6 @@ import {
 import { SITE_EVENTS, type SiteListItem } from '@studio/common/lib/cli-events';
 import { CliCommandError } from '@studio/common/lib/cli-process';
 import { downloadImage } from '@studio/common/lib/download-image';
-import { stripIpcErrorPrefix } from '@studio/common/lib/error-formatting';
 import { sendStudioFeedback, type StudioFeedback } from '@studio/common/lib/feedback';
 import {
 	calculateDirectorySizeForArchive,
@@ -77,7 +76,6 @@ import {
 	isEmptyDir,
 	pathExists,
 	readLastLines,
-	recursiveCopyDirectory,
 } from '@studio/common/lib/fs-utils';
 import { generateNumberedName, generateSiteName } from '@studio/common/lib/generate-site-name';
 import { getWordPressVersion } from '@studio/common/lib/get-wordpress-version';
@@ -94,7 +92,6 @@ import {
 } from '@studio/common/lib/global-skills';
 import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { isMultisite } from '@studio/common/lib/is-multisite';
-import { decodePassword } from '@studio/common/lib/passwords';
 import { isTracksEventName } from '@studio/common/lib/record-tracks-event';
 import {
 	ROOT_CA_CERT_PATH,
@@ -128,11 +125,13 @@ import { openLinuxTerminal } from '@studio/common/lib/user-settings/open-linux-t
 import { openMacosTerminal } from '@studio/common/lib/user-settings/open-macos-terminal';
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import { readPreferredTerminal } from '@studio/common/lib/user-settings/user-preferences';
-import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
+import { undoSessionImage } from '@studio/common/sites/gallery-edit';
+import { getProcessManagerHome, getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { getSiteEditOptions } from '@studio/common/sites/edit';
 import { prefetchBlueprintPackages as prefetchBlueprintPackagesViaCli } from '@studio/common/sites/blueprint-prefetch';
 import {
+	copySite as copySiteViaCli,
 	deleteSite as deleteSiteViaCli,
 	PortConflictError,
 	SiteStartRefusedError,
@@ -156,7 +155,8 @@ import {
 	type SiteEmail,
 	type SiteEmailSummary,
 } from '@studio/common/sites/site-email';
-import { readGlobalStyles, readThemeDetails } from '@studio/common/sites/site-identity';
+import { readSiteAgents } from '@studio/common/sites/site-agents';
+import { siteStyles } from '@studio/common/sites/site-identity';
 import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
 import { readSiteSource, type SiteSourceFile } from '@studio/common/sites/site-source';
 import {
@@ -164,6 +164,7 @@ import {
 	servesAiModel,
 	normalizeProviderId,
 	toStoredProviderId,
+	type SiteAgent,
 } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { getSignInUrl } from '@studio/providers/wpcom';
@@ -173,10 +174,7 @@ import { sendIpcEventToRenderer } from 'src/ipc-utils';
 import { setPendingAuthContext, takePendingAuthContext } from 'src/lib/auth-tracks-context';
 import { bumpStat, getBlueprintMetric, StatsGroup } from 'src/lib/bump-stats';
 import { markDeeplinkListener } from 'src/lib/deeplink';
-import {
-	extractErrorFromProcessManagerLogs,
-	simplifyErrorForDisplay,
-} from 'src/lib/error-formatting';
+import { extractErrorFromProcessManagerLogs } from 'src/lib/error-formatting';
 import { getUserLocaleWithFallback } from 'src/lib/locale-node';
 import { setSentryWpcomUserIdMain } from 'src/lib/main-sentry-utils';
 import * as oauthClient from 'src/lib/oauth';
@@ -198,7 +196,6 @@ import {
 	type TracksSiteCreateFlowType,
 	type TracksUiVersion,
 } from 'src/lib/tracks';
-import { updateSiteUrl } from 'src/lib/update-site-url';
 import { getLogsFilePath } from 'src/logging';
 import {
 	getMainWindow,
@@ -233,6 +230,7 @@ import type {
 	AiSessionSummary,
 	LoadedAiSession,
 	RemoteSessionSite,
+	SiteAgentSelection,
 } from '@studio/agent/protocol/sessions/types';
 import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
 
@@ -247,8 +245,13 @@ export {
 	getSitePublishStatus,
 	cancelSyncOperation,
 	connectLiveSite,
+	signInLivePreview,
 	getSiteCreationVisibility,
+	getSiteConversation,
 	getSiteVisibility,
+	listConversationAgents,
+	listSiteConversations,
+	sendSiteConversationMessage,
 	setSiteVisibility,
 	addRemoteSite,
 	connectRemoteSite,
@@ -274,6 +277,7 @@ export {
 	getCheckpoints,
 	getCheckpointStorage,
 	restoreCheckpoint,
+	setSiteCheckpointsEnabled,
 } from 'src/modules/checkpoints/lib/ipc-handlers';
 
 export {
@@ -382,6 +386,11 @@ export async function saveAiSessionQueue(
 	await writeChatQueue( getSessionsDirectory(), sessionId, queue );
 }
 
+export async function undoGalleryEdit( _event: IpcMainInvokeEvent, sessionId: string, id: string ) {
+	if ( listActiveAgentRuns().some( ( run ) => run.sessionId === sessionId ) ) return false;
+	return undoSessionImage( executeCliCommand, sessionId, id );
+}
+
 export async function branchAiSession(
 	_event: IpcMainInvokeEvent,
 	sessionId: string,
@@ -477,6 +486,14 @@ export async function setAiSessionModel(
 	await appendModelChangeEntry( getSessionsDirectory(), sessionId, '', model );
 }
 
+export async function setAiSessionSiteAgent(
+	_event: IpcMainInvokeEvent,
+	sessionId: string,
+	selection: SiteAgentSelection
+): Promise< void > {
+	await setSessionSiteAgent( getSessionsDirectory(), sessionId, selection );
+}
+
 export async function setAiSessionSiteAgentModel(
 	_event: IpcMainInvokeEvent,
 	sessionId: string,
@@ -546,9 +563,10 @@ export async function interruptAiAgentRun(
 export async function answerAiAgentQuestion(
 	_event: IpcMainInvokeEvent,
 	runId: string,
-	answers: Record< string, string >
+	answers: Record< string, string >,
+	questionRequestId?: string
 ): Promise< void > {
-	answerAgentRun( runId, answers );
+	answerAgentRun( runId, answers, questionRequestId );
 }
 
 export async function getGlobalSkills( _event: IpcMainInvokeEvent ): Promise< GlobalSkill[] > {
@@ -654,8 +672,6 @@ export async function setGlobalInstructionsEnabled(
 }
 
 const DEBUG_LOG_MAX_LINES = 50;
-const PROCESS_MANAGER_HOME =
-	process.env.STUDIO_PROCESS_MANAGER_HOME ?? nodePath.join( os.homedir(), '.studio', 'daemon' );
 
 function readWordPressDebugLog( sitePath: string ): string[] | undefined {
 	const debugLogPath = nodePath.join( sitePath, DEBUG_LOG_RELATIVE_PATH );
@@ -676,7 +692,7 @@ function findMostRecentLog( logsDir: string, prefix: string, suffix: string ): s
 }
 
 function readProcessManagerLogs( siteId: string ): { stdout?: string[]; stderr?: string[] } {
-	const logsDir = nodePath.join( PROCESS_MANAGER_HOME, 'logs' );
+	const logsDir = nodePath.join( getProcessManagerHome(), 'logs' );
 	const prefix = `studio-site-${ siteId }`;
 	const stdoutPath = findMostRecentLog( logsDir, `${ prefix }-out-`, '.log' );
 	const stderrPath = findMostRecentLog( logsDir, `${ prefix }-error-`, '.log' );
@@ -1098,45 +1114,19 @@ export async function deleteSite( event: IpcMainInvokeEvent, id: string, deleteF
 
 export async function copySite(
 	event: IpcMainInvokeEvent,
-	sourceSiteId: string,
-	newSiteId: string,
-	siteName: string
+	sourceSiteId: string
 ): Promise< SiteDetails > {
 	const sourceSite = await getSite( sourceSiteId );
 	if ( ! sourceSite ) {
 		throw new Error( 'Source site not found.' );
 	}
 
-	const defaultSiteDirectory = await getDefaultSiteDirectory();
-	const finalSitePath = nodePath.join( defaultSiteDirectory, sanitizeFolderName( siteName ) );
-
-	console.log( `Copying site '${ sourceSite.name }' to '${ siteName }'` );
-
-	await recursiveCopyDirectory( sourceSite.path, finalSitePath );
+	const site = await copySiteViaCli( executeCliCommand, sourceSite.path );
 
 	const sourceThumbnailPath = getSiteThumbnailPath( sourceSiteId );
-	const newThumbnailPath = getSiteThumbnailPath( newSiteId );
 	if ( fs.existsSync( sourceThumbnailPath ) ) {
-		await fs.promises.copyFile( sourceThumbnailPath, newThumbnailPath );
+		await fs.promises.copyFile( sourceThumbnailPath, getSiteThumbnailPath( site.id ) );
 	}
-
-	const site = await createSiteViaCli( {
-		path: finalSitePath,
-		name: siteName,
-		siteId: newSiteId,
-		phpVersion: sourceSite.phpVersion,
-		fileAccess: sourceSite.fileAccess,
-		adminUsername: sourceSite.adminUsername,
-		adminPassword: sourceSite.adminPassword
-			? decodePassword( sourceSite.adminPassword )
-			: undefined,
-		adminEmail: sourceSite.adminEmail,
-		noStart: true,
-		flowType: 'duplicate',
-	} );
-
-	// The copy keeps the source site's siteurl, so point it at the new port
-	await updateSiteUrl( site, `http://localhost:${ site.port }` );
 
 	return site;
 }
@@ -1225,19 +1215,19 @@ export async function getWpVersion( _event: IpcMainInvokeEvent, id: string ) {
 	return sitePath ? getWordPressVersion( sitePath ) : '-';
 }
 
-const activeThemeSlug = ( sitePath: string ) => async () =>
-	( await readThemeDetails( executeCliCommand, sitePath ).catch( () => undefined ) )?.slug;
-
 export async function getSiteDesign(
 	_event: IpcMainInvokeEvent,
 	id: string
 ): Promise< SiteDesign | null > {
-	const sitePath = await readSitePath( id );
-	return sitePath
-		? readSiteDesign( sitePath, activeThemeSlug( sitePath ), () =>
-				readGlobalStyles( executeCliCommand, sitePath )
-		  )
-		: null;
+	const site = await readSite( id );
+	return site ? readSiteDesign( site.path, siteStyles( executeCliCommand, site ) ) : null;
+}
+
+export async function getSiteAgents(
+	_event: IpcMainInvokeEvent,
+	id: string
+): Promise< SiteAgent[] > {
+	return readSiteAgents( executeCliCommand, id );
 }
 
 export async function fixSiteDesignDrift(
@@ -1245,9 +1235,13 @@ export async function fixSiteDesignDrift(
 	id: string,
 	fixes: unknown
 ): Promise< SiteDesign | null > {
-	const sitePath = await readSitePath( id );
-	return sitePath
-		? fixSiteDesign( sitePath, activeThemeSlug( sitePath ), designFixesSchema.parse( fixes ) )
+	const site = await readSite( id );
+	return site
+		? fixSiteDesign(
+				site.path,
+				siteStyles( executeCliCommand, site ),
+				designFixesSchema.parse( fixes )
+		  )
 		: null;
 }
 
@@ -1514,41 +1508,33 @@ export async function openTerminalAtPath( _event: IpcMainInvokeEvent, targetPath
 export async function openAppAtPath(
 	event: IpcMainInvokeEvent,
 	editorKey: SupportedEditor,
-	filePath: string,
-	otherFiles: string[] = []
+	filePath: string
 ): Promise< void > {
 	const platform = process.platform;
 	const editor = supportedEditorConfig[ editorKey ];
-	const allPaths = [ filePath, ...otherFiles ];
 
 	if ( platform === 'darwin' ) {
-		return promiseExecFile( 'open', [ '-b', editor.macOSBundleId, ...allPaths ] );
+		return promiseExecFile( 'open', [ '-b', editor.macOSBundleId, filePath ] );
 	}
 
 	if ( platform === 'win32' ) {
 		const editorPath = await winFindEditorPath( editorKey );
 		if ( ! editorPath ) {
-			// Fall back to URL scheme for each path
-			for ( const p of allPaths ) {
-				void shellOpenExternalWrapper( editor.url( p ) );
-			}
+			void shellOpenExternalWrapper( editor.url( filePath ) );
 			return;
 		}
 
-		return promiseExecFile( editorPath, allPaths );
+		return promiseExecFile( editorPath, [ filePath ] );
 	}
 
 	if ( platform === 'linux' ) {
 		const editorPath = await linuxFindEditorPath( editorKey );
 		if ( ! editorPath ) {
-			// Fall back to URL scheme for each path
-			for ( const p of allPaths ) {
-				void shellOpenExternalWrapper( editor.url( p ) );
-			}
+			void shellOpenExternalWrapper( editor.url( filePath ) );
 			return;
 		}
 
-		return promiseExecFile( editorPath, allPaths );
+		return promiseExecFile( editorPath, [ filePath ] );
 	}
 
 	throw new Error( `Platform ${ platform } is not supported` );
@@ -1560,39 +1546,6 @@ export function showMessageBox( event: IpcMainInvokeEvent, options: Electron.Mes
 		return dialog.showMessageBox( parentWindow, options );
 	}
 	return dialog.showMessageBox( options );
-}
-
-export async function showErrorMessageBox(
-	event: IpcMainInvokeEvent,
-	{
-		title,
-		message,
-		error,
-		showOpenLogs = false,
-	}: { title: string; message: string; error?: unknown; showOpenLogs?: boolean }
-) {
-	let detail = message;
-
-	if ( error ) {
-		const simplifiedError = simplifyErrorForDisplay( error );
-		const filteredError = stripIpcErrorPrefix( simplifiedError?.message ?? '' );
-		detail = `${ message }\n\n${ filteredError }`;
-	}
-
-	const response = await showMessageBox( event, {
-		type: 'error',
-		message: title,
-		detail,
-		buttons: [ ...( showOpenLogs ? [ __( 'Open WordPress Studio Logs' ) ] : [] ), __( 'OK' ) ],
-	} );
-
-	if ( showOpenLogs && response.response === 0 ) {
-		const logFilePath = getLogsFilePath();
-		const err = await shell.openPath( logFilePath );
-		if ( err ) {
-			console.error( `Error opening logs file: ${ logFilePath } ${ err }` );
-		}
-	}
 }
 
 export async function setupAppMenu() {
@@ -1658,14 +1611,18 @@ export async function trustCertificate( event: IpcMainInvokeEvent ): Promise< vo
 	if ( platform === 'win32' || platform === 'linux' ) {
 		try {
 			await trustRootCA();
-		} catch ( error ) {
-			await showErrorMessageBox( event, {
-				title: __( 'Certificate Trust Failed' ),
-				message: __(
+		} catch {
+			const { response } = await showMessageBox( event, {
+				type: 'error',
+				message: __( 'Certificate Trust Failed' ),
+				detail: __(
 					'WordPress Studio was unable to trust the certificate automatically. You may need to trust it manually using certificate manager.'
 				),
-				showOpenLogs: true,
+				buttons: [ __( 'Open WordPress Studio Logs' ), __( 'OK' ) ],
 			} );
+			if ( response === 0 ) {
+				await shell.openPath( getLogsFilePath() );
+			}
 		}
 	} else {
 		shell.showItemInFolder( ROOT_CA_CERT_PATH );
@@ -1677,8 +1634,8 @@ export async function isFullscreen( _event: IpcMainInvokeEvent ): Promise< boole
 	return window.isFullScreen();
 }
 
-export function comparePaths( event: IpcMainInvokeEvent, path1: string, path2: string ) {
-	return arePathsEqual( path1, path2 );
+export function findSamePath( _event: IpcMainInvokeEvent, paths: string[], path: string ) {
+	return paths.findIndex( ( candidate ) => arePathsEqual( candidate, path ) );
 }
 
 export async function listLocalFileTree(

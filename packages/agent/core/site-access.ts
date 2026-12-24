@@ -139,12 +139,8 @@ export async function openSiteOf(
 }
 
 // Runs WP-CLI and gives its output, or throws when it fails.
-export async function runSiteWpCli(
-	site: SiteAccess,
-	args: string[],
-	signal?: AbortSignal
-): Promise< string > {
-	const { exitCode, stdout, stderr } = await site.wpCli( args, signal );
+export async function runSiteWpCli( site: SiteAccess, args: string[] ): Promise< string > {
+	const { exitCode, stdout, stderr } = await site.wpCli( args );
 	if ( exitCode !== 0 ) {
 		const detail = ( stderr || stdout ).trim();
 		throw new Error( `WP-CLI exited with code ${ exitCode }${ detail ? `: ${ detail }` : '' }` );

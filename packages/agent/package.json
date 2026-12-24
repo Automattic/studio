@@ -7,13 +7,13 @@
 	"exports": {
 		"./protocol/*": "./protocol/*.ts",
 		"./browser": "./browser/index.ts",
+		"./core/page-jobs": "./core/page-jobs.ts",
 		"./node": "./node/index.ts",
 		"./node/annotation-tracks": "./node/annotation-tracks.ts",
 		"./node/global-instructions": "./node/global-instructions.ts",
 		"./node/local-media": "./node/local-media.ts",
 		"./node/run-manager": "./node/run-manager.ts",
 		"./node/sessions/manage": "./node/sessions/manage.ts",
-		"./node/sessions/placement": "./node/sessions/placement.ts",
 		"./node/sessions/root-migration": "./node/sessions/root-migration.ts",
 		"./node/sessions/store": "./node/sessions/store.ts"
 	},

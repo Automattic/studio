@@ -214,16 +214,7 @@ export const cliAgentHost: StudioAgentHost = {
 		import: ( site, file, onProgress ) =>
 			runImportCommand( site.path, file, false, false, new Logger( { onProgress } ) ),
 		export: ( site, file, mode, onProgress ) =>
-			runExportCommand(
-				site.path,
-				file,
-				mode,
-				false,
-				undefined,
-				false,
-				false,
-				new Logger( { onProgress } )
-			),
+			runExportCommand( site.path, file, mode, new Logger( { onProgress } ) ),
 		wpCli: ( site, args, signal ) =>
 			withDaemon( async () => {
 				signal?.throwIfAborted();

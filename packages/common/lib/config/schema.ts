@@ -75,8 +75,8 @@ const preferencesSchema = z.looseObject( {
 	selectedSkills: optional( z.array( z.string() ) ),
 	// False when the user switched their global agent instructions off.
 	globalInstructionsEnabled: optional( z.boolean() ),
-	// False when the user switched WordPress.com pulls back to a Jetpack Backup.
-	reprintPull: optional( z.boolean() ),
+	// The experimental features the user turned on or off, by id (`../experimental-features.ts`).
+	experimentalFeatures: optional( z.record( z.string(), z.boolean() ) ),
 	onboardingCompleted: optional( z.boolean() ),
 	// The person has seen that usage statistics are linked to their WordPress.com account, at
 	// onboarding or in the one-time notice. Until then, logged-in events stay anonymous.
@@ -107,8 +107,6 @@ const savedRemoteSiteSchema = z.looseObject( {
 	site: z.record( z.string(), z.unknown() ),
 } );
 
-export type SavedRemoteSite = z.infer< typeof savedRemoteSiteSchema >;
-
 export const configSiteSchema = siteDetailsSchema
 	.omit( { emailPath: true, phpMyAdminSupported: true } )
 	.extend( {
@@ -137,6 +135,7 @@ export const configSiteSchema = siteDetailsSchema
 		sortOrder: optional( z.number() ),
 		autoStart: optional( z.boolean() ),
 		hideFrontendAdminBar: optional( z.boolean() ),
+		checkpointsEnabled: optional( z.boolean() ),
 		connections: z.array( siteConnectionSchema ).catch( [] ).optional(),
 		// The day's runtime adoption stat, so it's bumped once a day per site.
 		runtimeStat: optional( z.object( { bumpedAt: z.number(), stat: z.string() } ) ),

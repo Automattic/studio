@@ -229,24 +229,16 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 	// preview is a cross-origin iframe, so the annotation inspector can't run.
 	const capabilities: Connector[ 'capabilities' ] = {
 		siteActivation: true,
-		messageReplies: true,
 		chatMentions: true,
-		sessionConfirmations: true,
 		sidebarSiteReorder: true,
 		sidebarSiteInsert: true,
-		sidebarSectionSort: true,
-		sidebarSiteOrder: true,
 		nativeFolderPicker: false,
-		annotatePreview: false,
 		studioLogs: false,
 		localMachine: true,
 		loopbackSignIn: true,
 		interactiveTour: true,
-		providerConnectCancellation: true,
 		globalSkills: true,
-		skillEditing: true,
 		checkpoints: true,
-		remoteChats: true,
 		staticSiteImport: true,
 	};
 
@@ -416,9 +408,6 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			);
 			return thumbnail;
 		},
-		async captureAnnotationRegion() {
-			throw new Error( 'Annotation screenshots are not available in the browser yet.' );
-		},
 		async captureSitePreview( siteId, { path, width, height } ) {
 			const { thumbnail } = await api< { thumbnail: string | null } >(
 				`/sites/${ encodeURIComponent( siteId ) }/capture-preview`,
@@ -428,6 +417,9 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		},
 		async getSiteDesign( siteId ) {
 			return api( `/sites/${ encodeURIComponent( siteId ) }/design` );
+		},
+		async getSiteAgents( siteId ) {
+			return api( `/sites/${ encodeURIComponent( siteId ) }/agents` );
 		},
 		async fixSiteDesignDrift( siteId, fixes ) {
 			return api( `/sites/${ encodeURIComponent( siteId ) }/design/fixes`, {
@@ -505,12 +497,12 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		async trustCertificate() {
 			await api( '/certificate/trust', { method: 'POST' } );
 		},
-		async comparePaths( path1, path2 ) {
-			const { equal } = await api< { equal: boolean } >( '/paths/compare', {
+		async findSamePath( paths, path ) {
+			const { index } = await api< { index: number } >( '/paths/find-same', {
 				method: 'POST',
-				body: JSON.stringify( { path1, path2 } ),
+				body: JSON.stringify( { paths, path } ),
 			} );
-			return equal;
+			return index;
 		},
 
 		// Delete a site via the CLI; `deleteFiles` defaults to true (the CLI's
@@ -521,8 +513,7 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				method: 'DELETE',
 			} );
 		},
-		// Duplicate a site; the server picks the numbered name + new id and copies
-		// the files, mirroring the desktop's copy flow.
+		// Duplicate a site through the CLI's `site copy`, like the desktop.
 		async copySite( sourceSiteId ): Promise< SiteDetails > {
 			return api< SiteDetails >( `/sites/${ encodeURIComponent( sourceSiteId ) }/copy`, {
 				method: 'POST',
@@ -544,6 +535,13 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			await api( `/sites/${ encodeURIComponent( siteId ) }/frontend-admin-bar`, {
 				method: 'PATCH',
 				body: JSON.stringify( { hidden } ),
+			} );
+		},
+
+		async setSiteCheckpointsEnabled( siteId, enabled ) {
+			await api( `/sites/${ encodeURIComponent( siteId ) }/checkpoints-enabled`, {
+				method: 'PATCH',
+				body: JSON.stringify( { enabled } ),
 			} );
 		},
 
@@ -670,10 +668,17 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			liveSite
 		): Promise< { url: string } > {
 			// A hostname means "refresh this preview"; otherwise create a new one.
-			return api< { url: string } >( `/sites/${ encodeURIComponent( siteId ) }/preview`, {
-				method: 'POST',
-				body: JSON.stringify( { hostname: existingHostname, name, liveSite } ),
-			} );
+			const result = await api< { url: string; cancelled: false } | { cancelled: true } >(
+				`/sites/${ encodeURIComponent( siteId ) }/preview`,
+				{
+					method: 'POST',
+					body: JSON.stringify( { hostname: existingHostname, name, liveSite } ),
+				}
+			);
+			if ( result?.cancelled ) {
+				throw new SyncCancelledError();
+			}
+			return { url: result.url };
 		},
 		async deleteSnapshot( hostname ) {
 			await api( `/snapshots/${ encodeURIComponent( hostname ) }`, { method: 'DELETE' } );
@@ -706,6 +711,31 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				method: 'POST',
 				body: JSON.stringify( { step } ),
 			} );
+		},
+		async listSiteConversations( provider, id, agentId ) {
+			return api(
+				`/remote-sites/${ provider }/${ encodeURIComponent( id ) }/agents/${ encodeURIComponent(
+					agentId
+				) }/conversations`
+			);
+		},
+		async sendSiteConversationMessage( provider, id, agentId, conversationId, message ) {
+			await api(
+				`/remote-sites/${ provider }/${ encodeURIComponent( id ) }/agents/${ encodeURIComponent(
+					agentId
+				) }/conversations/${ encodeURIComponent( conversationId ) }/messages`,
+				{ method: 'POST', body: JSON.stringify( message ) }
+			);
+		},
+		async listConversationAgents( provider, id ) {
+			return api( `/remote-sites/${ provider }/${ encodeURIComponent( id ) }/conversation-agents` );
+		},
+		async getSiteConversation( provider, id, agentId, conversationId ) {
+			return api(
+				`/remote-sites/${ provider }/${ encodeURIComponent( id ) }/agents/${ encodeURIComponent(
+					agentId
+				) }/conversations/${ encodeURIComponent( conversationId ) }`
+			);
 		},
 		async getSiteVisibility( provider, id ) {
 			return api( `/remote-sites/${ provider }/${ encodeURIComponent( id ) }/visibility` );
@@ -887,6 +917,12 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				body: JSON.stringify( { siteId, remoteSite } ),
 			} );
 		},
+		undoGalleryEdit( sessionId, id ) {
+			return api< boolean >( `/sessions/${ encodeURIComponent( sessionId ) }/undo-image`, {
+				method: 'POST',
+				body: JSON.stringify( { id } ),
+			} );
+		},
 		branchSession( sessionId, entryId ) {
 			return api( `/sessions/${ encodeURIComponent( sessionId ) }/branch`, {
 				method: 'POST',
@@ -926,6 +962,12 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				body: JSON.stringify( { model } ),
 			} );
 		},
+		async setSessionSiteAgent( sessionId, selection ) {
+			await api( `/sessions/${ encodeURIComponent( sessionId ) }/site-agent`, {
+				method: 'POST',
+				body: JSON.stringify( selection ),
+			} );
+		},
 		async setSessionSiteAgentModel( sessionId, model ) {
 			await api( `/sessions/${ encodeURIComponent( sessionId ) }/site-agent-model`, {
 				method: 'POST',
@@ -953,10 +995,10 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		async interruptAgentRun( runId ) {
 			await api( `/runs/${ encodeURIComponent( runId ) }/interrupt`, { method: 'POST' } );
 		},
-		async answerAgentQuestion( runId, answers ) {
+		async answerAgentQuestion( runId, answers, questionRequestId ) {
 			await api( `/runs/${ encodeURIComponent( runId ) }/answer`, {
 				method: 'POST',
-				body: JSON.stringify( { answers } ),
+				body: JSON.stringify( { answers, questionRequestId } ),
 			} );
 		},
 		onAgentEvent( listener ) {
@@ -1052,7 +1094,6 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			} );
 		},
 		async cancelProviderConnect( provider, attemptId ) {
-			if ( ! capabilities.providerConnectCancellation ) return;
 			await api( `/ai-settings/providers/${ provider }/cancel`, {
 				method: 'POST',
 				body: JSON.stringify( { attemptId } ),
@@ -1127,6 +1168,14 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				body: JSON.stringify( { remoteSite } ),
 			} );
 			return connected;
+		},
+
+		async signInLivePreview( siteId ) {
+			const { url } = await api< { url: string | null } >( '/live-sites/sign-in-preview', {
+				method: 'POST',
+				body: JSON.stringify( { remoteSite: siteId, origin: location.origin } ),
+			} );
+			return url;
 		},
 
 		prefetchBlueprintPackages( blueprint ) {

@@ -76,10 +76,11 @@ export function useAppMenuNavigation() {
 								return;
 							}
 							const sites = await connector.getSites();
-							const matches = await Promise.all(
-								sites.map( ( site ) => connector.comparePaths( site.path, folder.path ) )
+							const match = await connector.findSamePath(
+								sites.map( ( site ) => site.path ),
+								folder.path
 							);
-							const existing = sites.find( ( _site, index ) => matches[ index ] );
+							const existing = sites[ match ];
 							if ( existing ) {
 								openSite( existing );
 								if ( ! existing.running && ! isSiteIncomplete( existing ) )
@@ -216,9 +217,10 @@ export function useAppMenuNavigation() {
 			connector.onAddSiteWithBlueprint( ( { blueprint, source } ) => {
 				const name =
 					( source && new URL( source ).pathname.split( '/' ).pop() ) || 'blueprint.json';
-				pendingBlueprintSlot.set(
-					createSelectedBlueprint( blueprint, { name, size: 0 }, source ?? blueprint )
-				);
+				pendingBlueprintSlot.set( {
+					...createSelectedBlueprint( blueprint, { name, size: 0 }, source ?? blueprint ),
+					fromLink: true,
+				} );
 				openAddSite();
 			} ),
 		[ connector, openAddSite ]

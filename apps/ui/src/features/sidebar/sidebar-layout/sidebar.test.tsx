@@ -46,13 +46,17 @@ afterEach( () => {
 } );
 
 describe( 'resizable sidebar', () => {
-	it( 'omits the app icon in the docked, collapsed and floating hosted sidebar', async () => {
+	it( 'shows the hosted app name without an icon only while the sidebar is docked', async () => {
 		const { container } = await setup(
 			createFakeConnector( { sites: [ makeSite() ] }, { capabilities: { localMachine: false } } )
 		);
 		const icon = () => screen.queryByRole( 'img', { name: 'WordPress Studio' } );
 		expect( icon() ).not.toBeInTheDocument();
+		const brand = screen.getByText( 'WordPress Studio' );
+		expect( brand ).toBeVisible();
+		expect( within( brand ).queryByAltText( '' ) ).not.toBeInTheDocument();
 		fireEvent.click( toggle() );
+		expect( screen.queryByText( 'WordPress Studio' ) ).not.toBeInTheDocument();
 		expect( icon() ).not.toBeInTheDocument();
 		expect( container.querySelector( `.${ styles.sidebarEdge }` ) ).toBeNull();
 		resize( 800 );
@@ -60,6 +64,21 @@ describe( 'resizable sidebar', () => {
 		fireEvent.click( toggle() );
 		expect( screen.getByRole( 'dialog', { name: 'Sidebar' } ) ).toHaveAttribute( 'data-open' );
 		expect( icon() ).not.toBeInTheDocument();
+	} );
+
+	it( 'opens the narrow sidebar instantly from the keyboard and animates the next click', async () => {
+		resize( 800 );
+		const { connector } = await setup();
+		act( () => connector.emit( 'onToggleSidebar' ) );
+		const flyout = screen.getByRole( 'dialog', { name: 'Sidebar' } );
+		expect( flyout ).toHaveAttribute( 'data-instant', 'true' );
+
+		fireEvent.keyDown( flyout, { key: 'Escape' } );
+		await waitFor( () => expect( flyout ).not.toBeInTheDocument() );
+		fireEvent.click( toggle(), { detail: 1 } );
+		expect( screen.getByRole( 'dialog', { name: 'Sidebar' } ) ).not.toHaveAttribute(
+			'data-instant'
+		);
 	} );
 
 	it.each( [ 'ltr', 'rtl' ] )(
@@ -197,6 +216,19 @@ describe( 'resizable sidebar', () => {
 		expect( sidebar.scrollTop ).toBe( 0 );
 	} );
 
+	it( 'only settles a drag release and cancels it when toggled', async () => {
+		await setup();
+		const root = screen.getByRole( 'main' ).parentElement!;
+		fireEvent.mouseDown( handle(), { button: 0, clientX: 260 } );
+		expect( root ).not.toHaveAttribute( 'data-sidebar-settling' );
+		fireEvent.mouseUp( document, { clientX: 80 } );
+		expect( root ).toHaveAttribute( 'data-sidebar-settling' );
+		fireEvent.click( toggle() );
+		expect( root ).not.toHaveAttribute( 'data-sidebar-settling' );
+		fireEvent.click( toggle() );
+		expect( root ).not.toHaveAttribute( 'data-sidebar-settling' );
+	} );
+
 	it( 'clamps a drag to the maximum and ignores non-primary buttons', async () => {
 		await setup();
 		fireEvent.mouseDown( handle(), { button: 2, clientX: 260 } );
@@ -217,6 +249,40 @@ describe( 'resizable sidebar', () => {
 		expect( handle() ).toHaveAttribute( 'aria-valuenow', '300' );
 		fireEvent.keyDown( handle(), { key: 'ArrowLeft' } );
 		expect( handle() ).toHaveAttribute( 'aria-valuenow', '316' );
+	} );
+} );
+
+describe( 'panel visibility', () => {
+	it.each( [ false, true ] )(
+		'reopens the sidebar when the panel closes (sidebar hidden first: %s)',
+		async ( hideFirst ) => {
+			const site = makeSite( { running: false } );
+			renderApp( {
+				connector: createFakeConnector( { sites: [ site ] } ),
+				path: `/sites/${ site.id }/new`,
+			} );
+			const showPanel = await screen.findByRole( 'button', { name: 'Show panel' } );
+			if ( hideFirst ) fireEvent.click( toggle() );
+			fireEvent.click( showPanel );
+			expect( toggle() ).toHaveAccessibleName( 'Show sidebar' );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Hide panel' } ) );
+			expect( handle() ).toBeInTheDocument();
+			fireEvent.click( toggle() );
+			expect( toggle() ).toHaveAccessibleName( 'Show sidebar' );
+		}
+	);
+
+	it( 'keeps the sidebar unpinned when the panel closes in a narrow window', async () => {
+		resize( 800 );
+		const site = makeSite( { running: true } );
+		renderApp( {
+			connector: createFakeConnector( { sites: [ site ] } ),
+			path: `/sites/${ site.id }/new`,
+		} );
+		fireEvent.click( await screen.findByRole( 'button', { name: 'Hide panel' } ) );
+		expect( toggle() ).toHaveAccessibleName( 'Show sidebar' );
+		resize( 1280 );
+		expect( toggle() ).toHaveAccessibleName( 'Show sidebar' );
 	} );
 } );
 

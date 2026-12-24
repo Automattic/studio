@@ -75,17 +75,13 @@ function getChoices(
 	capabilities: ReturnType< typeof useConnector >[ 'capabilities' ],
 	lookup: ReturnType< typeof useLocalCopies >
 ) {
-	const { remoteChats, localMachine } = capabilities;
+	const { localMachine } = capabilities;
 	const { byRemote, retry } = lookup;
 	const loading = localMachine && lookup.loading;
 	const error = localMachine && lookup.error;
 	const copies = byRemote.get( site.id ) ?? [];
 	const descriptor = getProviderSites( provider );
-	const showLive = !! (
-		remoteChats &&
-		descriptor.live?.( site ) &&
-		! descriptor.liveIssue?.( site )
-	);
+	const showLive = !! ( descriptor.live?.( site ) && ! descriptor.liveIssue?.( site ) );
 	const existing = ! localMachine || error ? [] : copies;
 	const setupLocal = localMachine && ! error && ! copies.length && canCreateLocalCopy( site );
 	return { localMachine, existing, setupLocal, showLive, loading, error, retry };
@@ -295,7 +291,7 @@ function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProp
 	const remoteSites = useAccountSites( 'wpcom', {
 		enabled: !! user && ! isOffline,
 	} );
-	const showSsh = !! onUseSsh && connector.capabilities.remoteChats;
+	const showSsh = !! onUseSsh;
 	const savedSsh = useAccountSites( 'ssh', { enabled: showSsh && ! isOffline } );
 	const presentedSites = useMemo(
 		() => presentRemoteSites( user ? remoteSites.data ?? [] : [] ),
@@ -304,8 +300,7 @@ function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProp
 	const wpcom = getProviderSites( 'wpcom' );
 	const wpcomSites = presentedSites.filter(
 		( { site, group } ) =>
-			group === 'available' ||
-			( connector.capabilities.remoteChats && wpcom.live?.( site ) && ! wpcom.liveIssue?.( site ) )
+			group === 'available' || ( wpcom.live?.( site ) && ! wpcom.liveIssue?.( site ) )
 	);
 	const items = [
 		...wpcomSites.map( ( { site } ) => ( { provider: 'wpcom' as const, site } ) ),
@@ -548,6 +543,15 @@ function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProp
 					onRefresh={ () => refresh() }
 					connect={ {
 						action: sshAction,
+						description: items.some(
+							( { provider, site } ) => getProviderSites( provider ).live?.( site )
+						) && (
+							<p className={ styles.detail }>
+								{ __(
+									'Working on a site live adds the WordPress Studio plugin to it, so the preview shows it signed in.'
+								) }
+							</p>
+						),
 						notice,
 						loadingLabel:
 							isLoadingSites && ! items.length && ! retrying

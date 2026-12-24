@@ -139,6 +139,7 @@
 		"react/set-state-in-render": "error",
 		"react/unsupported-syntax": "warn",
 		"studio/no-module-level-translations": "error",
+		"studio/require-button-icon-position": "error",
 		"jest-dom/prefer-checked": "error",
 		"jest-dom/prefer-empty": "error",
 		"jest-dom/prefer-enabled-disabled": "error",
@@ -182,7 +183,6 @@
 		{
 			"files": [
 				"**/*.ts",
-				"src/tests/**/*.{ts,tsx}",
 				"scripts/**/*.js",
 				"scripts/**/*.cjs"
 			],
@@ -267,8 +267,6 @@
 									"@studio/agent/node/sessions/**",
 									"!@studio/agent/node/sessions/manage",
 									"!@studio/agent/node/sessions/manage/**",
-									"!@studio/agent/node/sessions/placement",
-									"!@studio/agent/node/sessions/placement/**",
 									"!@studio/agent/node/sessions/root-migration",
 									"!@studio/agent/node/sessions/root-migration/**",
 									"!@studio/agent/node/sessions/store",
@@ -550,6 +548,7 @@
 									"@studio/providers/**",
 									"!@studio/providers/wpcom",
 									"!@studio/providers/wpcom/**",
+									"!@studio/providers/site-agent",
 									"!@studio/providers/ui"
 								],
 								"message": "Surfaces read @studio/providers; its services run in the backends and the agent."

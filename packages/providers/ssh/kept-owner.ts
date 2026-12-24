@@ -8,7 +8,7 @@ import { closeKeepersSync } from './keeper';
 // so the turns of its chats share their connections.
 const OWNER_ENV = 'STUDIO_SSH_OWNER';
 
-// Windows gives each user a temporary folder of their own.
+// On Windows, the temporary folder is already the user's.
 export function keptConnectionsFolderPath(): string {
 	return process.platform === 'win32'
 		? path.join( os.tmpdir(), 'studio-ssh' )
@@ -26,20 +26,20 @@ export function closeKeptSshConnections(): void {
 	const prefix = `${ keptConnectionOwner() }-`;
 	let names: string[];
 	try {
-		names = readdirSync( folder );
+		names = readdirSync( folder ).filter( ( name ) => name.startsWith( prefix ) );
 	} catch {
 		return;
 	}
+	closeKeepersSync(
+		names
+			.filter( ( name ) => name.endsWith( '.json' ) )
+			.map( ( name ) => path.join( folder, name ) )
+	);
 	if ( process.platform === 'win32' ) {
-		closeKeepersSync(
-			names
-				.filter( ( name ) => name.startsWith( prefix ) && name.endsWith( '.json' ) )
-				.map( ( name ) => path.join( folder, name ) )
-		);
 		return;
 	}
 	for ( const name of names ) {
-		if ( name.startsWith( prefix ) && ! name.endsWith( '.lock' ) ) {
+		if ( ! name.endsWith( '.lock' ) && ! name.endsWith( '.json' ) ) {
 			spawnSync(
 				'ssh',
 				[ '-O', 'exit', '-o', `ControlPath=${ path.join( folder, name ) }`, '--', 'studio' ],

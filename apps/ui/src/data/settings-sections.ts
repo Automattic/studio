@@ -1,5 +1,10 @@
 import { AGENT_APP_IDS, AGENT_APP_NAMES } from '@studio/common/lib/agent-apps';
 import {
+	EXPERIMENTAL_FEATURES,
+	EXPERIMENTAL_FEATURE_IDS,
+	type ExperimentalFeatureId,
+} from '@studio/common/lib/experimental-features-list';
+import {
 	CircleHelpIcon,
 	InstructionsIcon,
 	SettingsIcon,
@@ -116,6 +121,8 @@ export type Section = {
 	aliases?: string[];
 };
 
+export const experimentalSettingId = ( id: ExperimentalFeatureId ) => `experimental-${ id }`;
+
 const setting = (
 	palette: SettingPalette,
 	title: string,
@@ -143,7 +150,10 @@ export function getAgentAppDescription( id: AgentAppId ): string {
 	}
 }
 
-function getStudioSections( signedIn: boolean ): Section[] {
+function getStudioSections(
+	signedIn: boolean,
+	experimentalFeatures: readonly ExperimentalFeatureId[] = EXPERIMENTAL_FEATURE_IDS
+): Section[] {
 	const labels = getAppSettingLabels();
 	const previewSettings = [
 		{
@@ -333,6 +343,15 @@ function getStudioSections( signedIn: boolean ): Section[] {
 					),
 					aliases: [ __( 'WordPress Studio CLI for terminal' ) ],
 				},
+				...experimentalFeatures.map( ( id ) => ( {
+					...setting(
+						'navigate',
+						EXPERIMENTAL_FEATURES[ id ].name(),
+						EXPERIMENTAL_FEATURES[ id ].description(),
+						experimentalSettingId( id )
+					),
+					aliases: [ __( 'Experimental' ) ],
+				} ) ),
 				setting(
 					'action',
 					__( 'Documentation' ),
@@ -744,7 +763,15 @@ function getSiteSections(): Section[] {
 			label: __( 'Checkpoints' ),
 			aliases: [ __( 'Restore' ), __( 'Rollback' ), __( 'Undo changes' ) ],
 			icon: FlagIcon,
-			settings: [ setting( 'section', __( 'Saved checkpoints' ), '', 'site-checkpoint-list' ) ],
+			settings: [
+				setting(
+					'navigate',
+					__( 'Save checkpoints automatically' ),
+					__( 'Save this site before a chat message, a pull or an import.' ),
+					'site-checkpoints-enabled'
+				),
+				setting( 'section', __( 'Saved checkpoints' ), '', 'site-checkpoint-list' ),
+			],
 		},
 	];
 }
@@ -771,9 +798,14 @@ const LOCAL_MACHINE_IDS = new Set( [
 	'chatgpt-provider',
 	'grok-provider',
 	...SETTINGS_AI_PROVIDER_IDS.map( ( id ) => `${ id }-provider` ),
+	...EXPERIMENTAL_FEATURE_IDS.map( experimentalSettingId ),
 ] );
 
-const CHECKPOINT_IDS = new Set( [ 'site-checkpoints', 'checkpoints-enabled' ] );
+const CHECKPOINT_IDS = new Set( [
+	'site-checkpoints',
+	'checkpoints-enabled',
+	'site-checkpoints-enabled',
+] );
 
 export interface SectionCapabilities {
 	signedIn?: boolean;
@@ -784,9 +816,10 @@ export interface SectionCapabilities {
 	globalSkills?: boolean;
 	// The host saves and restores sites' checkpoints.
 	checkpoints?: boolean;
-	sessionConfirmations?: boolean;
 	chatArchivePreference?: boolean;
 	followUpPreference?: boolean;
+	// The experimental features the host offers; the others are left out.
+	experimentalFeatures?: Partial< Record< ExperimentalFeatureId, boolean > >;
 }
 
 export function getSections(
@@ -798,19 +831,24 @@ export function getSections(
 		loopbackSignIn = true,
 		globalSkills = true,
 		checkpoints = true,
-		sessionConfirmations = true,
 		chatArchivePreference = true,
 		followUpPreference = true,
+		experimentalFeatures = {},
 	}: SectionCapabilities = {}
 ): Section[] {
-	const sections = scope === 'studio' ? getStudioSections( signedIn ) : getSiteSections();
+	const sections =
+		scope === 'studio'
+			? getStudioSections(
+					signedIn,
+					EXPERIMENTAL_FEATURE_IDS.filter( ( id ) => id in experimentalFeatures )
+			  )
+			: getSiteSections();
 	if (
 		hasAiProviderChoice &&
 		localMachine &&
 		loopbackSignIn &&
 		globalSkills &&
 		checkpoints &&
-		sessionConfirmations &&
 		followUpPreference &&
 		chatArchivePreference
 	) {
@@ -820,7 +858,6 @@ export function getSections(
 		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) &&
 		( globalSkills || id !== 'skills' ) &&
 		( checkpoints || ! CHECKPOINT_IDS.has( id ) ) &&
-		( sessionConfirmations || id !== 'site-confirmations' ) &&
 		( followUpPreference || id !== 'follow-up-behavior' ) &&
 		( chatArchivePreference || id !== 'confirm-chat-archive' );
 	return sections

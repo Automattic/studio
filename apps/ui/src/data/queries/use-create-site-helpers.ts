@@ -65,10 +65,8 @@ export function usePathValidator(
 	const checkPathExists = useCallback(
 		async ( path: string ): Promise< boolean > => {
 			if ( ! sites?.length ) return false;
-			const results = await Promise.all(
-				sites.map( ( site ) => connector.comparePaths( site.path, path ) )
-			);
-			return results.some( Boolean );
+			const paths = sites.map( ( site ) => site.path );
+			return ( await connector.findSamePath( paths, path ) ) !== -1;
 		},
 		[ connector, sites ]
 	);

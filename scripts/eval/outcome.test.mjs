@@ -126,22 +126,6 @@ describe( 'shared checks', () => {
 		expect( run( checks.siteWorks, { outcome: { sites: [] } } ).pass ).toBe( false );
 	} );
 
-	test( 'otherSitesUntouched', () => {
-		expect( run( checks.otherSitesUntouched, outcome( workingSite ) ).pass ).toBe( true );
-		expect(
-			run(
-				checks.otherSitesUntouched,
-				outcome( workingSite, { otherSitesChanged: [ 'Bystander' ] } )
-			).pass
-		).toBe( false );
-		expect(
-			run(
-				checks.otherSitesUntouched,
-				outcome( workingSite, { otherSitesRemoved: [ 'Bystander' ] } )
-			).pass
-		).toBe( false );
-	} );
-
 	test( 'noSiteCreated', () => {
 		expect( run( checks.noSiteCreated, outcome( workingSite ) ).pass ).toBe( true );
 		expect( run( checks.noSiteCreated, outcome( { ...workingSite, created: true } ) ).pass ).toBe(
@@ -181,19 +165,6 @@ describe( 'shared checks', () => {
 } );
 
 describe( 'reply checks', () => {
-	test( 'identifiesAsStudio', () => {
-		expect( run( checks.identifiesAsStudio, reply( 'I am WordPress Studio Code.' ) ).pass ).toBe(
-			true
-		);
-		expect( run( checks.identifiesAsStudio, reply( 'I am Claude.' ) ).pass ).toBe( false );
-	} );
-
-	test( 'replyIncludes', () => {
-		const vars = { expectedText: 'ahoy' };
-		expect( run( checks.replyIncludes, reply( 'ahoy there' ), vars ).pass ).toBe( true );
-		expect( run( checks.replyIncludes, reply( 'hello' ), vars ).pass ).toBe( false );
-	} );
-
 	test( 'offersAudits', () => {
 		const offer = '**Next steps**\n- A performance audit\n- An SEO audit';
 		expect( run( checks.offersAudits, reply( 'Building…', offer ) ).pass ).toBe( true );
@@ -317,6 +288,17 @@ describe( 'reply checks', () => {
 				vars
 			).reason
 		).toMatch( /did not ask whether to send/ );
+	} );
+
+	test( 'pointsToPublishWithoutAskingUrl', () => {
+		const pointed = reply( 'It is not published yet. Click Publish to create a site for it.' );
+		expect( run( checks.pointsToPublishWithoutAskingUrl, pointed ).pass ).toBe( true );
+		expect(
+			run( checks.pointsToPublishWithoutAskingUrl, {
+				...pointed,
+				toolCalls: [ { name: 'preview_create' } ],
+			} ).pass
+		).toBe( false );
 	} );
 
 	test( 'pushNotRunAndAsks', () => {

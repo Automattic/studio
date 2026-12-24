@@ -19,6 +19,10 @@ if [ "$1" = -O ]; then
 fi
 printf '%s\\n' "$@" > "$FAKE_SSH_ARGS"
 if [ -n "$FAKE_SSH_FAIL" ]; then echo "$FAKE_SSH_FAIL" >&2; exit 255; fi
+# Like 20i's gateway, which runs one session per connection: a shared connection's second one fails.
+case "$FAKE_SSH_ONE_SESSION $*" in 1*' ControlMaster=no '*)
+	echo 'SSH onward connection unavailable; session closed.' >&2; exit 255 ;;
+esac
 # A master keeps its socket until \`-O exit\`.
 case " $* " in *' ControlMaster=yes '*) : > "$control" ;; esac
 for command; do :; done
@@ -74,6 +78,9 @@ export function useFakeServer( wp: string, profile = GATEWAY ): { dir: string } 
 			[ 'ssh', FAKE_SSH ],
 			[ 'wp', wp ],
 			[ 'php', FAKE_PHP ],
+			// Windows' own, for the tests that run as if on Windows.
+			[ 'whoami', `#!/bin/sh\necho '"pc\\deploy","S-1-5-21-1-2-3-1001"'\n` ],
+			[ 'icacls', '#!/bin/sh\nexit "${FAKE_ICACLS_EXIT:-0}"\n' ],
 			[ 'mysql', '#!/bin/sh\n' ],
 			[ 'mysqldump', '#!/bin/sh\n' ],
 		] ) {

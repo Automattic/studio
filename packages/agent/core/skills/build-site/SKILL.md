@@ -10,11 +10,11 @@ Follow these steps in order. Run every step even when the prompt already answers
 
 ## 1. Pick or create the site
 
-The build works on exactly one site, settled before anything else: do not plan a design or write files until it is. The active site is the one announced at the top of the user's message.
+The build works on exactly one site, settled before anything else: do not plan a design or write files until it is. The active site is the one the Active site section names.
 
 - **Active site, and the prompt gives no site or business name, or gives the active site's name** (including "redesign" / "update" / "change this site"): Build on the active site. Do not ask whether to create a new one.
 - **Active site, and the prompt gives a site or business name that differs from the active site's name** (e.g. active site "Test" and "build a site for Joe's Bakery" or "a site named Joe's Bakery"): STOP and ask before doing anything else. The name may be the brand for the active site or a request for a second site, and only the user can tell you which. Never resolve this yourself, and never call site_create or start building before the answer. Use AskUserQuestion when available with options like "Use current site" and "Create new site"; otherwise ask in your text output and end your turn.
-- **Explicit "new" / "separate" / "another" site, or no active site**: Call site_create. If the prompt gives no name, ask for one in your text output and wait for the reply.
+- **Explicit "new" / "separate" / "another" site, or no active site**: Call site_create. If the prompt gives no name, ask for one in your text output and wait for the reply. When there was an active site and `offer_new_chat` is available, the rest of this build happens in the new site's own chat: call offer_new_chat right after site_create, with the whole brief as its `prompt`, and end your turn.
 
 ## 2. Site Spec
 
@@ -23,6 +23,7 @@ Before building, gather the user's basic preferences through a short interactive
 **AskUserQuestion constraints**: Each call supports 1-4 questions, each with 2-4 options. An "Other" free-form option is automatically provided by the system — do NOT add one yourself. Keep option labels short (1-5 words). Only use AskUserQuestion for questions that have meaningful predefined options. For open-ended questions, just ask in your text output — the user will type their answer in the prompt.
 
 Use AskUserQuestion for:
+
 - One-page site or multi-page site? (e.g., single scrollable page with sections vs. separate pages for each area)
 
 The business/brand name is the active site's name unless the prompt gives a different one. Do not ask for it. The one exception: when the site name is clearly a placeholder (e.g. "test", "Site 1") and the prompt gives no brand, ask for the brand name in your text output and **stop and wait for the reply** — do NOT call any tools in that turn.
@@ -33,7 +34,7 @@ A new site's spec needs nothing from the site itself: do not search its files or
 
 Load the `visual-design` skill first — the catalogs, the DESIGN.md format, and the sneak-peek rules live there — and follow its "Concept and Direction" runbook. The design is settled in two steps, the look and then the layout, each with one `pick_design` call, repeated only when the user asks for other options:
 
-- Pass `options: 4` so the user picks, or `options: 1` when there is nothing to pick — the user asked to be surprised or to skip the questions, or the brief names that step's catalog entry. Neither a page count ("one page") nor adjectives ("elegant", "warm") pick an entry: ask, and apply them to the options you choose. For a reference site, look at it once with `take_screenshot` (`display: false`) and choose its closest entries, with `options` set to their number: two when `present_design_options` is available, otherwise one.
+- Pass `options: 4` so the user picks, or `options: 1` when there is nothing to pick — the user asked to be surprised or to skip the questions, or the brief names that step's catalog entry. Neither a page count ("one page") nor adjectives ("elegant", "warm") pick an entry: ask, and apply them to the options you choose. For a reference site, look at it once with `take_screenshot` (`display: false`) and choose its closest entries, with `options` set to their number (two when `present_design_options` is available, otherwise one).
 - With one entry, use it without asking. With more, ask once, one option per entry in the order returned, labelled with the entry's name, without describing the options in prose first. A typed answer ("2 but darker") is a preference to apply to the closest option; asking for other options, as a choice or in their own words, means drawing that step again and asking the same way.
 
 1. **The look**: `catalog: "directions"`, asking "Which look should I build?". Skip this step when the Active site section names a design system and the user did not ask for a new look.
@@ -43,7 +44,11 @@ Load the `visual-design` skill first — the catalogs, the DESIGN.md format, and
 2. **The layout**: `catalog: "layouts"`, asking "Which layout should I build?".
    - If `present_design_options` is available: pass one sneak peek per option, in the picked look and with the site's image set (see the `visual-design` skill), as its `preview`, with a one-line description of the layout.
    - Otherwise use `AskUserQuestion`, each option with a one-line description of how its first screen would look.
-   - Add the picked layout to the Layout section of `DESIGN.md`, then build it.
+   - Add the picked layout and its spine to the Layout section of `DESIGN.md` and the continuity to Components (see the `visual-design` skill), then build it.
+
+### The sections
+
+With the layout settled, plan the content before the arrangement. Go page by page and give each section one job no other section does, taken from what a visitor to this business wants to know or do: what it sells or serves, what makes it worth the trip, how it works, where and when to find it. Then write down what it holds: the items by name, the details each one has, the images. The home page has at least four sections below its hero, unless the user asked for a short one, and shows real things from the other pages, such as dishes or products with their details, rather than only linking to them. Then call `compose_sections` once with the whole plan. For each section it gives a composition, add a line to the Layout section of `DESIGN.md` with the composition's name and what a visitor will see: what is largest and by how much, what is small, and where each item sits. Build the sections from those lines.
 
 ### The Site Spec
 
@@ -52,6 +57,7 @@ Before step 3, state the plan in your text output as a short **Site Spec** summa
 ### When to Skip the Questions
 
 Skipping means skipping the interactive questions only — each design step then returns a single entry, `DESIGN.md` is still written, and you still produce the Site Spec summary (including the Functionality & plugins line) before building. Do NOT ask questions if:
+
 - The user says "just build something" or "surprise me". Pick a bold creative direction yourself and proceed.
 - The user explicitly asks to skip the setup or says they don't want questions.
 

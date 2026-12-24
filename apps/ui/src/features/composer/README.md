@@ -5,7 +5,7 @@ The composer command tray shows actions and skills above the chat input. **Add**
 ## Writing a row
 
 - Give the title a short, sentence-case label without a period. Start actions with a verb where it reads naturally, as in **Add files**. Reuse the established name and icon when the same action appears elsewhere.
-- Show only the title for actions. Skills can include a short description of what they do, such as **Performance audit** with “Find what slows a page down.”
+- Show only the title for actions. Skills can include a short description of what they do, such as **Performance audit** with “Find what slows a page down.” When the person types the command, the row ends with its name, such as `/need-for-speed`, since the agent and the docs refer to skills by it.
 - Use words someone would type to find the command. Search matches the command name, title, and description. Check the wording against what the action actually does and the terms used on its destination screen. For product terminology and voice, see the [WordPress Studio messaging framework](https://fieldguide.automattic.com/wordpress-com-messaging-guide/wordpress-studio-messaging-framework/).
 
 ## Adding or changing a command
@@ -19,5 +19,7 @@ Check the row from **Add** or slash search, wherever it is available. Confirm th
 ## Model picker
 
 Show available pinned models in their saved order. If the active model is unpinned, show it after the pins while it is active. Only the active model has a checkmark. Put remaining available models in an **Other models** submenu. Use a leading provider icon on model rows. Reveal the pin action at the end of a model row on hover or keyboard focus. Use an outline pin to add the model and a filled pin to remove it. On the active row, swap the checkmark for the pin in the same space when the row is hovered or the pin has keyboard focus. On touch devices, keep the pin visible beside the checkmark. Pinning keeps the current model selected. Show each model once. Omit unavailable models and empty model groups.
+
+When a WordPress.com tier requires purchased credits, keep **Needs credits** and its warning icon visible at the default menu width. Both use the same muted foreground.
 
 Show **Effort** only for models that support it, with the effective value at the trailing edge. In the closed picker, show the effort beside the model name only when it overrides the default. Show search when the picker lists more than five models in total and **Other models** has model choices. Show at most five model rows at a time in **Other models** and let the results scroll between search and the footer actions. Show **Connect providers** only when a provider can be connected. **Manage models…** stays available when every model is pinned.

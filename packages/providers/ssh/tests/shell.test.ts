@@ -22,6 +22,9 @@ vi.mock( '../keeper', async ( importOriginal ) => {
 	return { ...keeper, startKeeper: vi.fn( keeper.startKeeper ) };
 } );
 
+// The master signing in, then a session through it, which a server may refuse.
+const SIGN_IN = [ 'ControlMaster=yes', 'ControlMaster=no' ];
+
 describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 	'SSH connections to $name',
 	( profile ) => {
@@ -87,7 +90,30 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 				await ssh.run( 'true' );
 				await ssh.transfer( 'true' );
 			} );
-			expect( calls() ).toEqual( [ 'ControlMaster=yes', 'ControlMaster=no', 'own', '-O exit' ] );
+			expect( calls() ).toEqual( [ ...SIGN_IN, 'ControlMaster=no', 'own', '-O exit' ] );
+		} );
+
+		it( 'connects for each command where the server runs one session per connection', async () => {
+			vi.stubEnv( 'FAKE_SSH_ONE_SESSION', '1' );
+			await withSsh( site(), async ( ssh ) => {
+				expect( await ssh.run( 'echo one' ) ).toBe( 'one\n' );
+				expect( await ssh.run( 'echo two' ) ).toBe( 'two\n' );
+			} );
+			expect( calls() ).toEqual( [ ...SIGN_IN, '-O exit', 'own', 'own' ] );
+		} );
+
+		it( 'keeps a keeper for the next process where the server runs one session per connection', async () => {
+			vi.stubEnv( 'FAKE_SSH_ONE_SESSION', '1' );
+			try {
+				for ( const output of [ 'one', 'two' ] ) {
+					const ssh = await openSsh( site(), { keep: true } );
+					expect( await ssh.run( `echo ${ output }` ) ).toBe( `${ output }\n` );
+					await ssh.close();
+				}
+				expect( calls() ).toEqual( [ ...SIGN_IN, '-O exit', 'own' ] );
+			} finally {
+				closeKeptSshConnections();
+			}
 		} );
 
 		it( 'keeps a connection for the next process, and signs in again once it has closed', async () => {
@@ -95,7 +121,7 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			const open = async () => ( await openSsh( site(), { keep: true, onConnecting } ) ).close();
 			await open();
 			await open();
-			expect( calls() ).toEqual( [ 'ControlMaster=yes', '-O check' ] );
+			expect( calls() ).toEqual( [ ...SIGN_IN, '-O check' ] );
 			// Only signing in counts as connecting.
 			expect( onConnecting ).toHaveBeenCalledOnce();
 			// The master ended, as it does once idle for five minutes.
@@ -104,7 +130,7 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			);
 			rmSync( path.join( server.dir, `studio-ssh-${ os.userInfo().uid }`, socket ) );
 			await open();
-			expect( calls() ).toEqual( [ 'ControlMaster=yes', '-O check', 'ControlMaster=yes' ] );
+			expect( calls() ).toEqual( [ ...SIGN_IN, '-O check', ...SIGN_IN ] );
 			expect( onConnecting ).toHaveBeenCalledTimes( 2 );
 		} );
 
@@ -130,17 +156,12 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			};
 			await open( 'app' );
 			await open( 'cli' );
-			expect( calls() ).toEqual( [ 'ControlMaster=yes', 'ControlMaster=yes' ] );
+			expect( calls() ).toEqual( [ ...SIGN_IN, ...SIGN_IN ] );
 			vi.stubEnv( 'STUDIO_SSH_OWNER', 'app' );
 			closeKeptSshConnections();
 			expect( readdirSync( folder ) ).toEqual( [ expect.stringMatching( /^cli-/ ) ] );
 			await open( 'cli' );
-			expect( calls() ).toEqual( [
-				'ControlMaster=yes',
-				'ControlMaster=yes',
-				'-O exit',
-				'-O check',
-			] );
+			expect( calls() ).toEqual( [ ...SIGN_IN, ...SIGN_IN, '-O exit', '-O check' ] );
 		} );
 
 		it( 'doesn’t keep a connection in a folder other users can open', async () => {
@@ -150,7 +171,7 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			const ssh = await openSsh( site(), { keep: true } );
 			await ssh.close();
 			expect( readdirSync( folder ) ).toEqual( [] );
-			expect( calls() ).toEqual( [ 'ControlMaster=yes', '-O exit' ] );
+			expect( calls() ).toEqual( [ ...SIGN_IN, '-O exit' ] );
 		} );
 
 		it( 'signs in with the files a connection names instead of the user’s keys and known hosts', async () => {
@@ -159,6 +180,39 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			const args = readFileSync( path.join( server.dir, 'args.log' ), 'utf8' );
 			expect( args ).toContain( '-o IdentityFile="/tmp/studio key" -o IdentitiesOnly=yes' );
 			expect( args ).toContain( '-o UserKnownHostsFile="/tmp/known_hosts"' );
+		} );
+
+		it.each( [
+			[
+				'on Windows',
+				'@  WARNING: UNPROTECTED PRIVATE KEY FILE!  @\r\nPermissions for \'C:\\\\key\' are too open.\r\nLoad key "C:\\\\key": bad permissions\r',
+				/couldn’t use the private key: Permissions for 'C:.*key' are too open\.$/,
+			],
+			[
+				'elsewhere',
+				"@  WARNING: UNPROTECTED PRIVATE KEY FILE!  @\nPermissions 0644 for '/tmp/key' are too open.\nThis private key will be ignored.",
+				/couldn’t use the private key: Permissions 0644 for '\/tmp\/key' are too open\.$/,
+			],
+		] )( 'says why ssh couldn’t use the private key %s', async ( _, reason, message ) => {
+			vi.stubEnv(
+				'FAKE_SSH_FAIL',
+				`${ reason }\ndeploy@acme.test: Permission denied (publickey).`
+			);
+			await expect( withSsh( site(), ( ssh ) => ssh.run( 'true' ) ) ).rejects.toMatchObject( {
+				code: 'ssh_auth',
+				message: expect.stringMatching( message ),
+			} );
+		} );
+
+		it( 'doesn’t send the user to a terminal over a key WordPress Studio made', async () => {
+			vi.stubEnv( 'FAKE_SSH_FAIL', 'deploy@acme.test: Permission denied (publickey).' );
+			const identity = { key: '/tmp/key', knownHosts: '/tmp/known_hosts' };
+			const run = ( target: Parameters< typeof withSsh >[ 0 ] ) =>
+				withSsh( target, ( ssh ) => ssh.run( 'true' ) );
+			await expect( run( site() ) ).rejects.toThrow( 'in a terminal' );
+			await expect( run( { ...site(), identity } ) ).rejects.toThrow(
+				'didn’t accept the SSH key WordPress Studio added'
+			);
 		} );
 
 		it( 'puts Studio’s WP-CLI on the server once, by its hash, in place of older ones', async () => {
@@ -193,10 +247,13 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 
 		it( 'says so when the server has no PHP', async () => {
 			rmSync( path.join( server.dir, 'php' ) );
-			vi.stubEnv( 'PATH', `${ server.dir }${ path.delimiter }/usr/bin${ path.delimiter }/bin` );
+			// Look for PHP only in the fake server's home, without changing PATH for its shell.
+			const noPhpSite = { ...site(), php: '"$HOME/php"' };
 			await expect(
-				withSsh( site(), ( ssh ) => uploadWpCli( ssh, site() ) )
-			).rejects.toMatchObject( { code: 'ssh_php' } );
+				withSsh( noPhpSite, ( ssh ) => uploadWpCli( ssh, noPhpSite ) )
+			).rejects.toMatchObject( {
+				code: 'ssh_php',
+			} );
 		} );
 	}
 );
@@ -327,6 +384,14 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			await next.close();
 			expect( signIns() ).toBe( 2 );
 			expect( onConnecting ).toHaveBeenCalledTimes( 2 );
+		} );
+
+		it( 'doesn’t keep a connection in a folder it can’t make private', async () => {
+			vi.stubEnv( 'FAKE_ICACLS_EXIT', '5' );
+			const ssh = await openSsh( site(), { keep: true } );
+			expect( await ssh.run( 'printf ok' ) ).toBe( 'ok' );
+			await ssh.close();
+			expect( keepers() ).toEqual( [] );
 		} );
 
 		it( 'says why it couldn’t sign in', async () => {

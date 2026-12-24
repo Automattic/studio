@@ -49,6 +49,13 @@
 	pointer-events: none;
 }
 
+.commandName {
+	flex: none;
+	margin-inline-start: auto;
+	color: var( --muted-foreground );
+	font-size: var( --text-xxs );
+}
+
 .traySurface {
 	--surface: var( --composer-tray-surface );
 	border-radius: var( --radius-composer ) var( --radius-composer ) 0 0;
@@ -246,9 +253,17 @@
 	min-width: min( 12.5rem, var( --available-width ) );
 }
 
+.modelMenu:has( [data-locked] ) {
+	min-width: min( 16rem, var( --available-width ) );
+}
+
 .searchableModelMenu {
 	inline-size: min( 12.5rem, var( --available-width ) );
 	min-inline-size: 0;
+}
+
+.searchableModelMenu[data-has-locked-models] {
+	inline-size: min( 19.5rem, var( --available-width ) );
 }
 
 .modelResults {
@@ -271,9 +286,13 @@
 	color: var( --muted-foreground );
 }
 
-.lockedIcon {
+.lockedReason {
+	display: flex;
+	align-items: center;
+	gap: inherit;
 	margin-inline-start: auto;
-	color: var( --destructive );
+	flex-shrink: 0;
+	white-space: nowrap;
 }
 
 .modelEmpty {
@@ -346,17 +365,10 @@
 	}
 }
 
-.agentIcon {
-	width: 16px;
-	height: 16px;
-	flex: none;
-	border-radius: 50%;
-	object-fit: cover;
-}
-
 /* The Studio logo, cropped like an avatar: beats StudioIcon's own size and shape. */
 span.agentIcon {
 	--preview-frame-shadow: 0 0 0 1px var( --border );
+	flex: none;
 	width: 16px;
 	height: 16px;
 	border-radius: 50%;

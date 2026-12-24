@@ -2,8 +2,9 @@
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { createServer, type RequestListener } from 'node:http';
+import { createServer, type IncomingHttpHeaders, type RequestListener } from 'node:http';
 import path from 'node:path';
+import { text } from 'node:stream/consumers';
 import { normalizeContext, type AssistantMessage } from '@earendil-works/pi-ai';
 import { describe, expect, it, vi } from 'vitest';
 import { setSshAgentHost } from '../../services';
@@ -117,15 +118,22 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 			saved: Map< string, string >;
 			run: () => Promise< AssistantMessage >;
 		} ) => Promise< void >,
-		turn: RequestListener
+		turn: RequestListener,
+		protocolVersion = '1.0'
 	) {
 		const folder = site();
 		const http = createServer( ( req, res ) => {
 			if ( req.url?.endsWith( '/agent-card.json' ) ) {
 				res.end(
 					JSON.stringify( {
-						url: `http://${ req.headers.host }/wp-json/agents-api/v1/agent/editor`,
 						name: 'Editor',
+						supportedInterfaces: [
+							{
+								url: `http://${ req.headers.host }/wp-json/agents-api/v1/agent/editor`,
+								protocolBinding: 'JSONRPC',
+								protocolVersion,
+							},
+						],
 						capabilities: { streaming: true },
 						defaultInputModes: [ 'text/plain' ],
 					} )
@@ -186,16 +194,74 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 	const reply: RequestListener = ( _req, res ) => {
 		const frame = {
 			result: {
-				kind: 'status-update',
-				taskId: 'task',
-				final: true,
-				status: { state: 'completed', message: { parts: [ { kind: 'text', text: 'Hello' } ] } },
+				statusUpdate: {
+					taskId: 'task',
+					contextId: 'chat',
+					status: {
+						state: 'TASK_STATE_COMPLETED',
+						message: { messageId: 'reply', role: 'ROLE_AGENT', parts: [ { text: 'Hello' } ] },
+					},
+				},
 			},
 		};
 		res
 			.writeHead( 200, { 'Content-Type': 'text/event-stream' } )
 			.end( `data: ${ JSON.stringify( frame ) }\n\n` );
 	};
+
+	it( 'reads the conversations the agent keeps on the site', async () => {
+		const requests: { headers: IncomingHttpHeaders; body: string }[] = [];
+		let passwords = 0;
+		await withAgent(
+			'editor',
+			async ( { id } ) => {
+				const [ list ] = await Promise.all( [
+					sshSites.conversations!.list( undefined, id, 'editor' ),
+					sshSites.conversations!.list( undefined, id, 'editor' ),
+				] );
+				expect( list ).toEqual( [
+					{ id: 'u1-abc', title: undefined, updatedAt: '2026-12-22T21:30:18+00:00' },
+				] );
+				passwords = new Set( requests.map( ( { headers } ) => headers.authorization ) ).size;
+				await expect(
+					sshSites.conversations!.get( undefined, id, 'editor', 'u1-abc' )
+				).resolves.toMatchObject( {
+					messages: [
+						{ role: 'user', text: 'Is the site up?', author: 'Chris Huber', agent: undefined },
+						{ role: 'assistant', text: 'Yes.', author: undefined, agent: 'franklin' },
+					],
+				} );
+			},
+			async ( req, res ) => {
+				const body = await text( req );
+				requests.push( { headers: req.headers, body } );
+				const { params } = JSON.parse( body );
+				const message = ( role: string, words: string, metadata: object | null ) => ( {
+					kind: 'message',
+					messageId: words,
+					role,
+					parts: [ { kind: 'text', text: words } ],
+					metadata,
+				} );
+				const task = {
+					kind: 'task',
+					id: 'u1-abc',
+					contextId: 'u1-abc',
+					status: { state: 'completed', timestamp: '2026-12-22T21:30:18+00:00' },
+					metadata: { title: null, source: null, messageCount: 2 },
+					history: params.contextId && [
+						message( 'user', 'Is the site up?', { author: 'Chris Huber' } ),
+						message( 'agent', 'Yes.', { agent: 'franklin', author: null } ),
+					],
+				};
+				res.end( JSON.stringify( { jsonrpc: '2.0', id: 1, result: { tasks: [ task ] } } ) );
+			}
+		);
+		expect( passwords ).toBe( 1 );
+		expect( requests ).toHaveLength( 3 );
+		// With the 1.0 version, the site lists single turns.
+		expect( requests.every( ( { headers } ) => ! headers[ 'a2a-version' ] ) ).toBe( true );
+	} );
 
 	it.each( [
 		{ wpUser: 'editor', admins: '2', login: 'editor' },
@@ -255,6 +321,23 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 		);
 	} );
 
+	it( 'asks to update Agents API when the agent has no A2A 1.0 interface', async () => {
+		const turn = vi.fn( reply );
+		await withAgent(
+			undefined,
+			async ( { saved, run } ) => {
+				await expect( run() ).resolves.toMatchObject( {
+					stopReason: 'error',
+					errorMessage: 'Update the site’s Agents API to use A2A 1.0.',
+				} );
+				expect( turn ).not.toHaveBeenCalled();
+				expect( saved.size ).toBe( 0 );
+			},
+			turn,
+			'0.3'
+		);
+	} );
+
 	it.each( [ 401, 403 ] )(
 		'refreshes a rejected password only on 401 (HTTP %s)',
 		async ( status ) => {
@@ -275,7 +358,7 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 					} else {
 						await expect( run() ).resolves.toMatchObject( {
 							stopReason: 'error',
-							errorMessage: 'A2A message/stream: HTTP 403',
+							errorMessage: 'A2A SendStreamingMessage: HTTP 403',
 						} );
 					}
 					expect( saved.size ).toBe( 1 );
@@ -290,7 +373,7 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 					] );
 					for ( const { body } of requests ) {
 						expect( body ).toMatchObject( {
-							method: 'message/stream',
+							method: 'SendStreamingMessage',
 							params: { message: { contextId: 'chat' }, metadata: { model: 'fast' } },
 						} );
 					}
@@ -298,7 +381,7 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 						accepted = '';
 						await expect( run() ).resolves.toMatchObject( {
 							stopReason: 'error',
-							errorMessage: 'A2A message/stream: HTTP 401',
+							errorMessage: 'A2A SendStreamingMessage: HTTP 401',
 						} );
 						expect( readFileSync( path.join( folder, 'credentials-count' ), 'utf8' ).trim() ).toBe(
 							'3'

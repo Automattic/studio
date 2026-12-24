@@ -27,7 +27,6 @@
 	--popover-lightness-offset: 0.035;
 	--background: color-mix( in oklab, var( --foreground-base ) var( --workspace-background-mix ), var( --surface-0 ) );
 	--surface: var( --background );
-	--composer: var( --popover );
 	--border-step: calc( -0.085 - var( --contrast, 0 ) * 0.0003 );
 	--chrome: color-mix( in oklab, var( --foreground-base ) 7%, var( --surface-0 ) );
 	--chat: var( --background );
@@ -57,10 +56,6 @@
 	--accent-subtle-hover-foreground-fill: initial;
 	--accent: var( --accent-fill, oklch( var( --accent-lightness ) var( --accent-chroma ) var( --accent-hue ) ) );
 	--accent-foreground: #fff;
-	--brand-blue: #3858e9;
-	--brand-blue-foreground: #fff;
-	--brand-green: #1efe57;
-	--brand-green-foreground: #003323;
 	--accent-hover: var( --accent-hover-fill, oklch( from #2b46c7 l calc( c * var( --accent-palette-chroma-scale, 1 ) ) calc( h + var( --accent-palette-hue-shift, 0 ) ) ) );
 	--accent-surface-primary-hover: color-mix( in srgb, var( --accent-foreground ) 82%, var( --accent ) );
 	--accent-surface-inset: color-mix( in srgb, var( --accent-foreground ) 10%, transparent );
@@ -87,14 +82,11 @@
 	--destructive-button-foreground: #fff;
 	--destructive-button-hover: oklch( from var( --destructive-button-fill ) calc( l * 0.86 ) calc( c * 0.86 ) h );
 	--destructive-fill: var( --destructive-button-fill );
-	--destructive-foreground: var( --destructive-button-foreground );
 
 	--backdrop: rgb( 0 0 0 / 30% );
 
 	/* Status dots have their own fills, independent of the text colors. */
 	--status-running: oklch( 55% 0.14 155 );
-	--status-transitioning: #a16207;
-	--status-sync: #a855f7;
 
 	/* Vercel Geist step 9 for the running and stop indicators. */
 	--sidebar-site-running: hsl( 211 100% 42% );
@@ -113,6 +105,7 @@
 	--composer-input-inset: var( --space-3_5 );
 	--composer-chat-action-inset: var( --space-2 );
 	--composer-attachment-inset: var( --space-2 );
+	--attachment-thumbnail-size: 96px;
 	--radius-attachment-thumbnail: max(
 		0px,
 		calc( var( --radius-composer ) - var( --hairline-width ) - var( --composer-attachment-inset ) )
@@ -127,7 +120,6 @@
 	--font-sans: 'Inter Variable', -apple-system, system-ui, 'Segoe UI', 'Roboto', 'Oxygen-Sans', 'Ubuntu',
 		'Cantarell', 'Helvetica Neue', sans-serif;
 	--font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
-	--text-3xs: 0.625rem;
 	--text-2xs: 0.6875rem;
 	--text-xxs: 0.75rem;
 	--text-xxs--line-height: 1.1rem;
@@ -148,7 +140,6 @@
 	--font-weight-medium: 450;
 	--font-weight-semibold: 600;
 
-	--shadow-xs: 0 1px 2px 0 rgb( 0 0 0 / 5% );
 	--shadow-sm: 0 1px 3px rgb( 0 0 0 / 4% ), 0 2px 10px rgb( 0 0 0 / 4% );
 	--shadow-floating: 0 1px 2px light-dark( rgb( 0 0 0 / 10% ), rgb( 0 0 0 / 30% ) );
 	--shadow-dialog:
@@ -186,18 +177,15 @@
 	--space-control-compact-inline: var( --space-1_5 );
 	--control-icon-padding: calc( var( --space-2 ) - var( --border-width ) );
 	--space-menu-inset: var( --space-1_5 );
-	--space-command-inset: var( --space-1_5 );
 	--space-fieldset-inset: var( --space-4 );
 	--space-dialog-inset: var( --space-3 );
 	--space-composer-toolbar-inset: var( --space-1_5 );
 	--space-chat-gutter: var( --space-4 );
 	--space-message-inline: var( --space-4 );
 	--space-message-block: var( --space-3 );
-	--space-notice-inset: var( --space-3_5 );
 
 	--border-width: 1px;
 	--hairline-width: 0.5px;
-	--focus-border-width: 1px;
 	--focus-width: 2px;
 	--focus-gap: 1px;
 
@@ -220,29 +208,16 @@
 	--band-gap: var( --space-0_5 );
 	--sidebar-action-gap: 0px;
 	--band-group-gap: var( --space-2 );
-	/* Shared scroll-edge fade: length and soft opacity stops. */
+	/* Shared scroll-edge fade: its length and soft opacity. */
 	--surface-fade-size: 24px;
-	--surface-blur-soft: 0px;
-	--surface-blur-medium: 0px;
-	--surface-blur-strong: 0px;
 	--surface-fade-low: 0.1;
-	--surface-fade-mid: 0.35;
-	--surface-fade-high: 0.75;
-	--surface-fade-stops: transparent, rgb( 0 0 0 / var( --surface-fade-low ) ) 25%,
-		rgb( 0 0 0 / var( --surface-fade-mid ) ) 50%,
-		rgb( 0 0 0 / var( --surface-fade-high ) ) 75%, #000;
-	--surface-overlay-fade-stops: transparent,
-		rgb( 0 0 0 / calc( 1 - var( --surface-fade-high ) ) ) 25%,
-		rgb( 0 0 0 / calc( 1 - var( --surface-fade-mid ) ) ) 50%,
-		rgb( 0 0 0 / calc( 1 - var( --surface-fade-low ) ) ) 75%, #000;
-	--surface-strong-overlay-fade-stops: transparent, rgb( 0 0 0 / 0.35 ) 25%,
-		rgb( 0 0 0 / 0.8 ) 50%, rgb( 0 0 0 / 0.97 ) 75%, #000;
 	--sidebar-header-fade-size: 14px;
-	/* Where the band's first control starts on macOS, past the traffic lights. */
-	--traffic-light-space: 92px;
+	/* The native macOS buttons stay the same size when the renderer zooms. */
+	--traffic-light-space: calc( 92px / var( --window-zoom, 1 ) );
 
 	--motion-duration-feedback: 50ms;
 	--motion-duration-surface: 100ms;
+	--motion-duration-overlay: 160ms;
 	--motion-duration-quick: 240ms;
 	--motion-duration-disclosure: var( --motion-duration-quick );
 	--motion-duration-layout: 320ms;
@@ -326,11 +301,10 @@
 	);
 
 	/* Layers inside the workspace: a sticky row over its scroller, overlays and
-	   handles over a pane, the band's separator over the panels, and the sidebar
-	   opened over the content on a small window. */
+	   handles over a pane, and the sidebar opened over the content on a small
+	   window. */
 	--z-sticky: 10;
 	--z-overlay: 20;
-	--z-band: 30;
 	--z-sidebar: 40;
 
 	/* Layers above the content, bottom to top. Toasts stay readable over a dialog;
@@ -375,7 +349,6 @@
 	--status-running: oklch( 74% 0.17 155 );
 	--warning: #f0c33c;
 	--destructive-fill: oklch( 73% 0.165 19 );
-	--destructive-foreground: var( --background );
 	--backdrop: rgb( 0 0 0 / 40% );
 	--sidebar-site-running: hsl( 210 100% 66% );
 	--sidebar-site-stop: hsl( 358 100% 69% );

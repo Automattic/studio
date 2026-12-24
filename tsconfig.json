@@ -14,7 +14,8 @@
 			"@studio/providers": [ "./packages/providers/index.ts" ],
 			"@studio/providers/*": [ "./packages/providers/*" ],
 			"@studio/blueprints": [ "./packages/blueprints/index.ts" ],
-			"@studio/blueprints/node": [ "./packages/blueprints/node.ts" ]
+			"@studio/blueprints/node": [ "./packages/blueprints/node.ts" ],
+			"@studio/snapshots": [ "./packages/snapshots/index.ts" ]
 		}
 	},
 	"include": [
@@ -26,6 +27,7 @@
 		"./packages/design-md/**/*",
 		"./packages/providers/**/*",
 		"./packages/blueprints/**/*",
+		"./packages/snapshots/**/*",
 		"./vitest.global-setup.ts",
 		"./vitest.setup-config-dir.ts",
 		"./scripts/**/*"

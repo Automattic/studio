@@ -8,6 +8,8 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
+	Field,
+	FieldError,
 	Input,
 	Menu,
 	ToolbarButton,
@@ -15,17 +17,17 @@ import {
 import {
 	ChevronDownIcon,
 	ExternalLinkIcon,
-	EyeOffIcon,
 	GlobeIcon,
 	PencilIcon,
 	TrashIcon,
+	UsersIcon,
 } from '@studio/ds/icons';
 import { getProvider } from '@studio/providers';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { displayShortcut } from '@wordpress/keycodes';
-import { useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { friendlyErrorMessage, knownErrorDescription, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { deleteLivePreview } from '@/data/live-preview';
 import { getLiveSiteDomain, updateSidebarSite } from '@/data/queries/use-live-sites';
@@ -34,34 +36,40 @@ import { getEnvironmentLabel, getSiteType, siteIcons } from '@/data/site-environ
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey, useSidebarPreferences, useSidebarPins } from '@/data/queries/use-sidebar-pins';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
-import { useSessionPreviewActions } from '@/data/use-session-ui';
-import { useUserWorkspaceLayoutTransition } from '@/data/use-workspace-layout-tracks';
+import { useUserPreferences } from '@/data/queries/use-user-preferences';
+import { useOpenNewChat } from '@/data/use-open-site';
 import { CopyLinkMenuItem } from '@/features/clipboard';
 import { getRemoteSiteScreenshot, SiteCard } from '@/features/site-card';
-import { PreviewLaunchButton } from '@/features/site-delivery';
 import { useItemShortcuts } from '@/features/sites/use-item-shortcuts';
 import { useDeleteBlockedReason } from '../site-menu';
-import { SiteChatMenuItems, SitePinMenuItem } from '../site-menu/shared-items';
+import { SiteNewChatMenuItem, SitePinMenuItem } from '../site-menu/shared-items';
 import styles from '../site-menu/style.module.css';
+import { SiteInvitesDialog } from '../site-invites';
 import { useSiteSectionMenu } from '../site-section-menu';
 import type { SiteDetails } from '@/data/core';
 
 // What a live site offers: its chats, and the site itself on its host.
 export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: () => void } = {} ) {
 	const connector = useConnector();
-	const navigate = useNavigate();
-	const preview = useSessionPreviewActions();
-	const runLayoutTransition = useUserWorkspaceLayoutTransition( site.id );
+	const openNewChat = useOpenNewChat();
 	const { isPinned, togglePin } = useSidebarPins();
 	const [ removing, setRemoving ] = useState< 'remove' | 'delete' >();
 	const url = site.liveRemote?.site.preview?.shareUrl ?? site.url ?? '';
 	const { wpcomDashboardUrl } = site;
 	const remote = site.liveRemote;
-	const account = remote && getProvider( remote.provider ).account;
+	const removable =
+		remote &&
+		( ! getProvider( remote.provider ).account ||
+			( remote.site.inSidebar && ! remote.site.preview ) );
 	const deletable =
 		remote?.provider === 'wpcom' &&
 		remote.site.preview &&
 		( connector.capabilities.localMachine || connector.removeLiveSite );
+	const [ inviting, setInviting ] = useState( false );
+	const { data: preferences } = useUserPreferences();
+	// Only a server Studio runs commands on can take invites from here.
+	const canInvite =
+		!! preferences?.multiplayer && remote?.provider === 'ssh' && !! site.agents?.length;
 	const togglePinned = () => togglePin( sitePinKey( site.id ) );
 	const [ renaming, setRenaming ] = useState( false );
 	const rename = () => setRenaming( true );
@@ -73,10 +81,7 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 		pinned: isPinned( sitePinKey( site.id ) ),
 		newChat: () => {
 			onOpen?.();
-			runLayoutTransition( () => {
-				preview?.setChatHidden( false, site.id );
-				return navigate( { to: '/sites/$siteId/new', params: { siteId: site.id } } );
-			} );
+			openNewChat( site.id );
 		},
 		openSite: () => void connector.openExternalUrl( url ),
 		manageOnWpcom: wpcomDashboardUrl
@@ -87,11 +92,11 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 		renameDialog: renaming && (
 			<RenameLiveSiteDialog site={ site } onClose={ () => setRenaming( false ) } />
 		),
-		hide:
-			account && remote?.site.inSidebar && ! remote.site.preview
-				? () => setRemoving( 'remove' )
-				: undefined,
-		remove: remote && ! account ? () => setRemoving( 'remove' ) : undefined,
+		invite: canInvite ? () => setInviting( true ) : undefined,
+		inviteDialog: inviting && (
+			<SiteInvitesDialog site={ site } onClose={ () => setInviting( false ) } />
+		),
+		remove: removable ? () => setRemoving( 'remove' ) : undefined,
 		delete: deletable ? () => setRemoving( 'delete' ) : undefined,
 		// Rendered apart from the menu, which closes when the dialog opens.
 		removeDialog: removing && remote && (
@@ -105,31 +110,49 @@ export function useLiveSiteActions( site: SiteDetails, { onOpen }: { onOpen?: ()
 }
 
 function RenameLiveSiteDialog( { site, onClose }: { site: SiteDetails; onClose: () => void } ) {
-	const { siteNames, saveAsync } = useSidebarPreferences();
+	const { siteNames, saveForForm } = useSidebarPreferences();
 	const original = getRemoteSiteName( site.liveRemote?.site ?? site );
 	const [ name, setName ] = useState( siteNames?.[ site.id ] ?? original );
-	const input = useRef< HTMLInputElement >( null );
 	const [ saving, setSaving ] = useState( false );
-	const save = async () => {
+	const [ error, setError ] = useState( '' );
+	const errorId = useId();
+	const input = useRef< HTMLInputElement >( null );
+	const revision = useRef( 0 );
+	const failure = __( 'Couldn’t rename site' );
+	const dismiss = () => {
+		revision.current++;
+		onClose();
+	};
+	const save = async ( event: FormEvent< HTMLFormElement > ) => {
+		event.preventDefault();
+		if ( saving ) return;
+		const form = event.currentTarget;
+		const started = revision.current;
+		const stillOpen = () => form.isConnected && revision.current === started;
 		const trimmed = name.trim();
 		const sidebarSiteNameChange = {
 			siteId: site.id,
 			name: trimmed && trimmed !== original ? trimmed : null,
 		};
+		setError( '' );
 		setSaving( true );
-		if ( await saveAsync( { sidebarSiteNameChange } ) ) onClose();
-		else setSaving( false );
+		try {
+			await saveForForm( { sidebarSiteNameChange } );
+			if ( stillOpen() ) dismiss();
+		} catch ( cause ) {
+			if ( stillOpen() ) setError( friendlyErrorMessage( cause, failure ) );
+			else {
+				const description = knownErrorDescription( cause );
+				toast.error( failure, description ? { description } : undefined );
+			}
+		} finally {
+			setSaving( false );
+		}
 	};
 	return (
-		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
+		<Dialog open onOpenChange={ ( open ) => ! open && dismiss() }>
 			<DialogContent layout="compact" initialFocus={ input }>
-				<form
-					className={ styles.sectionForm }
-					onSubmit={ ( event ) => {
-						event.preventDefault();
-						if ( ! saving ) void save();
-					} }
-				>
+				<form className={ styles.sectionForm } onSubmit={ save }>
 					<DialogHeader>
 						<DialogTitle>{ __( 'Rename site' ) }</DialogTitle>
 						<DialogDescription>
@@ -138,17 +161,28 @@ function RenameLiveSiteDialog( { site, onClose }: { site: SiteDetails; onClose: 
 							) }
 						</DialogDescription>
 					</DialogHeader>
-					<Input
-						ref={ input }
-						aria-label={ __( 'Site name' ) }
-						placeholder={ original }
-						value={ name }
-						onFocus={ ( event ) => event.target.select() }
-						onChange={ ( event ) => setName( event.target.value ) }
-					/>
+					<Field>
+						<Input
+							ref={ input }
+							aria-label={ __( 'Site name' ) }
+							aria-invalid={ !! error || undefined }
+							aria-describedby={ error ? errorId : undefined }
+							placeholder={ original }
+							value={ name }
+							disabled={ saving }
+							onFocus={ ( event ) => event.target.select() }
+							onChange={ ( event ) => {
+								setName( event.target.value );
+								setError( '' );
+							} }
+						/>
+						{ error && <FieldError id={ errorId }>{ error }</FieldError> }
+					</Field>
 					<DialogFooter>
-						<DialogClose render={ <Button variant="outline" /> }>{ __( 'Cancel' ) }</DialogClose>
-						<Button variant="accent" type="submit" disabled={ saving }>
+						<DialogClose render={ <Button variant="outline" /> } disabled={ saving }>
+							{ __( 'Cancel' ) }
+						</DialogClose>
+						<Button variant="accent" type="submit" loadingMode="replace" loading={ saving }>
 							{ __( 'Save' ) }
 						</Button>
 					</DialogFooter>
@@ -175,7 +209,6 @@ function RemoveLiveSiteDialog( {
 	const { provider, site } = remote;
 	const name = getRemoteSiteName( site );
 	const domain = getLiveSiteDomain( site );
-	const hide = ! deletes && !! getProvider( provider ).account;
 	const remove = useMutation( {
 		mutationFn: async () => {
 			if ( deletes ) {
@@ -204,8 +237,6 @@ function RemoveLiveSiteDialog( {
 						{ sprintf(
 							deletes
 								? /* translators: %s: site name. */ __( 'Delete %s?' )
-								: hide
-								? /* translators: %s: site name. */ __( 'Hide %s from the sidebar?' )
 								: /* translators: %s: site name. */ __( 'Remove %s from the sidebar?' ),
 							name
 						) }
@@ -215,7 +246,7 @@ function RemoveLiveSiteDialog( {
 							? __(
 									'WordPress.com permanently deletes this preview. You can still read your chats.'
 							  )
-							: hide
+							: getProvider( provider ).account
 							? __(
 									'Your site and chats are saved. To see them again, choose Add site, then Existing site.'
 							  )
@@ -243,7 +274,7 @@ function RemoveLiveSiteDialog( {
 						loading={ remove.isPending }
 						onClick={ () => remove.mutate() }
 					>
-						{ deletes ? __( 'Delete site' ) : hide ? __( 'Hide' ) : __( 'Remove' ) }
+						{ deletes ? __( 'Delete site' ) : __( 'Remove' ) }
 					</Button>
 				</DialogFooter>
 			</DialogContent>
@@ -253,10 +284,10 @@ function RemoveLiveSiteDialog( {
 
 export function LiveSiteMenuItems( {
 	actions,
-	showChatActions = false,
+	showNewChat = false,
 	sectionMenu,
 }: {
-	showChatActions?: boolean;
+	showNewChat?: boolean;
 	sectionMenu?: ReactNode;
 	actions: ReturnType< typeof useLiveSiteActions >;
 } ) {
@@ -264,10 +295,7 @@ export function LiveSiteMenuItems( {
 	const deleteBlocked = useDeleteBlockedReason( [ actions.site ], busy );
 	return (
 		<div className={ styles.items }>
-			<SiteChatMenuItems
-				siteId={ actions.site.id }
-				newChat={ showChatActions ? actions.newChat : undefined }
-			/>
+			{ showNewChat && <SiteNewChatMenuItem newChat={ actions.newChat } /> }
 			<Menu.Item onClick={ actions.openSite }>
 				<ExternalLinkIcon />
 				{ __( 'Open in Browser' ) }
@@ -281,6 +309,12 @@ export function LiveSiteMenuItems( {
 			{ ! actions.site.liveRemote?.site.preview && (
 				<CopyLinkMenuItem url={ actions.url } showCopyNotice />
 			) }
+			{ actions.invite && (
+				<Menu.Item onClick={ actions.invite }>
+					<UsersIcon />
+					{ __( 'Invite people' ) }
+				</Menu.Item>
+			) }
 			<Menu.Separator />
 			<SitePinMenuItem pinned={ actions.pinned } togglePin={ actions.togglePin } />
 			{ sectionMenu }
@@ -289,18 +323,11 @@ export function LiveSiteMenuItems( {
 				{ __( 'Rename' ) }
 				<Menu.Shortcut>{ displayShortcut.primaryAlt( 'r' ) }</Menu.Shortcut>
 			</Menu.Item>
-			{ actions.hide && (
-				<Menu.Item onClick={ actions.hide }>
-					<EyeOffIcon />
-					{ __( 'Hide from sidebar' ) }
-				</Menu.Item>
-			) }
-			<PreviewLaunchButton site={ actions.site } menuItem />
 			{ ( actions.remove || actions.delete ) && <Menu.Separator /> }
 			{ actions.remove && (
 				<Menu.Item onClick={ actions.remove }>
 					<TrashIcon />
-					{ __( 'Remove from sidebar' ) }
+					{ __( 'Remove' ) }
 				</Menu.Item>
 			) }
 			{ actions.delete && (
@@ -343,10 +370,11 @@ export function LiveSiteMenu( { site }: { site: SiteDetails } ) {
 					<ChevronDownIcon data-icon="inline-end" data-dropdown-indicator />
 				</Menu.Trigger>
 				<Menu.Popup aria-label={ name } aria-description={ liveLabel } { ...actions.shortcuts }>
-					<LiveSiteMenuItems actions={ actions } showChatActions sectionMenu={ sectionMenu } />
+					<LiveSiteMenuItems actions={ actions } showNewChat sectionMenu={ sectionMenu } />
 				</Menu.Popup>
 			</Menu.Root>
 			{ sectionDialog }
+			{ actions.inviteDialog }
 			{ actions.renameDialog }
 			{ actions.removeDialog }
 		</>

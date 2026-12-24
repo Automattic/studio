@@ -38,8 +38,10 @@ import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
 import { useSidebarView } from '@/data/use-sidebar-view';
 import { AutomaticCheckpointsRow } from '../automatic-checkpoints-row';
 import { SettingsHelpLink } from '../settings-help-link';
+import { AccountDataSection } from './account-data-section';
 import { AccountSection } from './account-section';
 import { ColorTintSettings } from './color-tint-settings';
+import { ExperimentalSection } from './experimental-section';
 import { InstructionsEditor } from './instructions-editor';
 import { UNSET, toPreferencesFormData, toPreferencesPatch } from './preferences';
 import {
@@ -200,11 +202,11 @@ function PreferencesPanel( {
 	const locale = useUserLocale();
 	const confirmationLabel = getSiteConfirmationSettingLabel();
 	const labels = getAppSettingLabels();
-	const showSiteConfirmations =
-		connector.capabilities.sessionConfirmations && data.agentAutoMode !== undefined;
+	const showSiteConfirmations = data.agentAutoMode !== undefined;
 	return (
 		<div className={ styles.preferencesPanel }>
 			<AccountSection />
+			<AccountDataSection />
 			{ saveError ? (
 				<div className={ styles.errorMessage }>
 					{ __( 'An error occurred while saving settings. Please try again.' ) }
@@ -227,40 +229,24 @@ function PreferencesPanel( {
 					/>
 				</SettingsRow>
 				{ connector.capabilities.checkpoints && <AutomaticCheckpointsRow /> }
-				{ connector.capabilities.localMachine && (
-					<>
-						{ data.reprintPull !== undefined && (
-							<SettingsRow
-								title={ __( 'Pull with Reprint' ) }
-								description={ __(
-									'Pull WordPress.com sites with Reprint. Turn this off to pull from a Jetpack Backup instead.'
-								) }
-							>
-								<SettingsToggle
-									label={ __( 'Pull with Reprint' ) }
-									checked={ data.reprintPull }
-									onChange={ ( reprintPull ) => onChange( { reprintPull } ) }
-								/>
-							</SettingsRow>
-						) }
-						<SettingsRow
-							title={ __( 'Help improve WordPress Studio' ) }
-							description={
-								<>
-									{ __(
-										'Share usage statistics about the features you use. When you’re signed in to WordPress.com, these statistics are linked to your account.'
-									) }{ ' ' }
-									<SettingsHelpLink docsLinksKey="docsTelemetry" />
-								</>
-							}
-						>
-							<SettingsToggle
-								label={ __( 'Help improve WordPress Studio' ) }
-								checked={ data.analyticsEnabled }
-								onChange={ ( analyticsEnabled ) => onChange( { analyticsEnabled } ) }
-							/>
-						</SettingsRow>
-					</>
+				{ ! connector.capabilities.guest && (
+					<SettingsRow
+						title={ __( 'Help improve WordPress Studio' ) }
+						description={
+							<>
+								{ __(
+									'Share usage statistics about the features you use. When you’re signed in to WordPress.com, these statistics are linked to your account.'
+								) }{ ' ' }
+								<SettingsHelpLink docsLinksKey="docsTelemetry" />
+							</>
+						}
+					>
+						<SettingsToggle
+							label={ __( 'Help improve WordPress Studio' ) }
+							checked={ data.analyticsEnabled }
+							onChange={ ( analyticsEnabled ) => onChange( { analyticsEnabled } ) }
+						/>
+					</SettingsRow>
 				) }
 			</SettingsGroup>
 			{ connector.capabilities.localMachine && (
@@ -344,7 +330,7 @@ function PreferencesPanel( {
 			</SettingsGroup>
 
 			<SettingsGroup title={ __( 'Chat' ) }>
-				{ connector.steerAgentRun && data.followUpBehavior !== undefined && (
+				{ data.followUpBehavior !== undefined && (
 					<SettingsRow
 						settingId="follow-up-behavior"
 						title={ __( 'While the agent is working' ) }
@@ -430,6 +416,7 @@ function PreferencesPanel( {
 				</SettingsRow>
 			</SettingsGroup>
 			<StudioCliSection />
+			{ connector.capabilities.localMachine && <ExperimentalSection /> }
 			<WapuuScore />
 			<SettingsGroup title={ __( 'Help' ) }>
 				<SettingsRow title={ __( 'Documentation' ) } showCopyLink={ false }>
@@ -522,7 +509,7 @@ function usePreferencesForm() {
 export function GeneralSettings() {
 	const connector = useConnector();
 	const preview = useOptionalSessionPreviewUI();
-	const { filters, sessionSort } = useSidebarView();
+	const { filters } = useSidebarView();
 	const { data: sites } = useSites();
 	const { data: installedApps } = useInstalledApps();
 	const { saved, data, handleChange, resetInterface, saveError, loadFailed, retry } =
@@ -531,17 +518,12 @@ export function GeneralSettings() {
 		return <SettingsLoadState loadFailed={ loadFailed } onRetry={ retry } />;
 	}
 	const hasCustomSidebar =
-		!! sessionSort ||
-		( connector.capabilities.remoteChats &&
-			( !! filters.sites ||
-				saved.sidebarSections?.some( ( section ) => !! filters[ section.id ] ) ) );
-	const hasCustomSectionSorting =
-		connector.capabilities.sidebarSectionSort &&
-		saved.sidebarSections?.some(
-			( section ) =>
-				( section.siteSort ?? saved.sidebarSiteSort ?? 'manual' ) !== 'manual' ||
-				( section.chatSort ?? saved.sidebarChatSort ?? 'updated' ) !== 'updated'
-		);
+		!! filters.sites || !! saved.sidebarSections?.some( ( section ) => !! filters[ section.id ] );
+	const hasCustomSectionSorting = saved.sidebarSections?.some(
+		( section ) =>
+			( section.siteSort ?? saved.sidebarSiteSort ?? 'manual' ) !== 'manual' ||
+			( section.chatSort ?? saved.sidebarChatSort ?? 'updated' ) !== 'updated'
+	);
 	const hasCustomPreview =
 		preview &&
 		( sites ?? [] ).some( ( site ) => {

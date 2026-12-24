@@ -22,6 +22,7 @@ import {
 import { shellServer } from './shell-server';
 import type { SshTarget } from './address';
 import { connectKeeper, startKeeper, type Keeper } from './keeper';
+import { restrictWindowsFolder, windowsExecutable } from './private-folder';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 
 export { inSite, shellQuote, syncFolder, wpJson, type SshConnection } from './script';
@@ -37,13 +38,9 @@ export function requireSingleSite( site: SshConnection ): void {
 	}
 }
 
-// Windows ships the OpenSSH client, which an app's PATH doesn't always include.
+// Windows ships the OpenSSH client.
 export function sshExecutable(): string {
-	const bundled =
-		process.platform === 'win32' && process.env.SystemRoot
-			? path.join( process.env.SystemRoot, 'System32', 'OpenSSH', 'ssh.exe' )
-			: undefined;
-	return bundled && existsSync( bundled ) ? bundled : 'ssh';
+	return windowsExecutable( 'OpenSSH', 'ssh.exe' ) ?? 'ssh';
 }
 
 interface ConnectOptions {
@@ -173,6 +170,28 @@ function sshError(
 			);
 		}
 		if ( stderr.includes( 'Permission denied' ) ) {
+			// The server also denies access when ssh had no key to offer.
+			const unusableKey = /^(?:Permissions .* are too open\.|Load key .*)$/m.exec( stderr )?.[ 0 ];
+			if ( unusableKey ) {
+				return new RemoteSiteError(
+					sprintf(
+						// translators: %s: the reason ssh reported, in English
+						__( 'SSH on this computer couldn’t use the private key: %s' ),
+						unusableKey
+					),
+					'ssh_auth'
+				);
+			}
+			if ( target.identity ) {
+				return new RemoteSiteError(
+					sprintf(
+						// translators: %s: an SSH destination, such as deploy@example.com
+						__( '%s didn’t accept the SSH key WordPress Studio added to the site. Try again.' ),
+						target.destination
+					),
+					'ssh_auth'
+				);
+			}
 			return new RemoteSiteError(
 				sprintf(
 					// translators: %s: an SSH destination, such as deploy@example.com
@@ -312,7 +331,8 @@ export async function runSsh(
 
 /*
  * Signs in once and leaves a master connection in the background, which the commands of one push,
- * pull or connection share. Windows' OpenSSH can't share a connection: there, each command connects.
+ * pull or connection share. Windows' OpenSSH can't share a connection, nor can servers whose SSH
+ * gateway, such as 20i's, runs one session per connection: there, each command connects.
  */
 async function openShared(
 	target: SshHost,
@@ -351,6 +371,11 @@ async function openShared(
 			}
 		} );
 	} );
+	// Signing in ran the connection's first session; a gateway refuses the second.
+	if ( ( await spawnSsh( target, 'true', { acceptNewHostKey, control } ) ).exitCode !== 0 ) {
+		await controlCommand( target, control, 'exit' );
+		return undefined;
+	}
 	return control;
 }
 
@@ -373,13 +398,13 @@ function controlCommand(
 }
 
 // The folder that holds the connections kept between processes: this user's alone, since a
-// connection in it runs commands on the server without signing in. Windows gives each user a
-// temporary folder of their own.
+// connection in it runs commands on the server without signing in.
 async function keptConnectionsFolder(): Promise< string | undefined > {
 	if ( process.platform === 'win32' ) {
 		const folder = keptConnectionsFolderPath();
 		await mkdir( folder ).catch( () => undefined );
-		return ( await lstat( folder ).catch( () => undefined ) )?.isDirectory() ? folder : undefined;
+		const isFolder = ( await lstat( folder ).catch( () => undefined ) )?.isDirectory();
+		return isFolder && ( await restrictWindowsFolder( folder ) ) ? folder : undefined;
 	}
 	const { uid } = os.userInfo();
 	const folder = keptConnectionsFolderPath();
@@ -455,59 +480,52 @@ async function openKept< T >(
 	}
 }
 
-// A master connection that closes once idle for 10 minutes (`ControlPersist`).
-function openKeptMaster(
-	target: SshHost,
-	acceptNewHostKey: boolean,
-	onConnecting?: () => void
-): Promise< string | undefined > {
-	return openKept(
-		target,
-		onConnecting,
-		async ( control ) =>
-			existsSync( control ) && ( await controlCommand( target, control, 'check' ) )
-				? control
-				: undefined,
-		async ( control ) => {
-			// A master that ended without removing its socket, which would keep a new one from listening.
-			await rm( control, { force: true } );
-			return openShared( target, acceptNewHostKey, control, KEPT_IDLE_SECONDS );
-		}
-	);
+async function startKept( target: SshHost, acceptNewHostKey: boolean, base: string ) {
+	const ready = `studio-ready-${ randomBytes( 8 ).toString( 'hex' ) }`;
+	const started = await startKeeper( {
+		command: sshExecutable(),
+		args: sshArgs( target, oneLine( shellServer( ready ) ), { acceptNewHostKey } ),
+		ready,
+		info: `${ base }.json`,
+		idleMs: KEPT_IDLE_SECONDS * 1000,
+	} );
+	if ( 'spawnError' in started ) {
+		throw spawnError( Object.assign( new Error( started.message ), { code: started.spawnError } ) );
+	}
+	if ( ! ( 'ready' in started ) ) {
+		throw sshError( target, started.exitCode, started.stderr );
+	}
+	const keeper = await connectKeeper( `${ base }.json` );
+	if ( ! keeper ) {
+		throw sshError( target, 255, '' );
+	}
+	return keeper;
 }
 
-// A keeper, which closes once idle for 10 minutes.
-function openKeptKeeper(
+/*
+ * A connection that closes once idle for 10 minutes: a master connection (`ControlPersist`), or a
+ * keeper where commands can't share one.
+ */
+function openKeptConnection(
 	target: SshHost,
 	acceptNewHostKey: boolean,
 	onConnecting?: () => void
-): Promise< Keeper | undefined > {
+): Promise< { control: string } | { keeper: Keeper } | undefined > {
 	return openKept(
 		target,
 		onConnecting,
-		( base ) => connectKeeper( `${ base }.json` ),
 		async ( base ) => {
-			const ready = `studio-ready-${ randomBytes( 8 ).toString( 'hex' ) }`;
-			const started = await startKeeper( {
-				command: sshExecutable(),
-				args: sshArgs( target, oneLine( shellServer( ready ) ), { acceptNewHostKey } ),
-				ready,
-				info: `${ base }.json`,
-				idleMs: KEPT_IDLE_SECONDS * 1000,
-			} );
-			if ( 'spawnError' in started ) {
-				throw spawnError(
-					Object.assign( new Error( started.message ), { code: started.spawnError } )
-				);
-			}
-			if ( ! ( 'ready' in started ) ) {
-				throw sshError( target, started.exitCode, started.stderr );
+			if ( existsSync( base ) && ( await controlCommand( target, base, 'check' ) ) ) {
+				return { control: base };
 			}
 			const keeper = await connectKeeper( `${ base }.json` );
-			if ( ! keeper ) {
-				throw sshError( target, 255, '' );
-			}
-			return keeper;
+			return keeper && { keeper };
+		},
+		async ( base ) => {
+			// A master that ended without removing its socket, which would keep a new one from listening.
+			await rm( base, { force: true } );
+			const control = await openShared( target, acceptNewHostKey, base, KEPT_IDLE_SECONDS );
+			return control ? { control } : { keeper: await startKept( target, acceptNewHostKey, base ) };
 		}
 	);
 }
@@ -565,7 +583,7 @@ function keptSsh(
 /**
  * Signs in to the server once, for commands to share until `close`. With `keep`, `close` leaves the
  * connection open for the next process, and opening reuses one a process left: a master connection,
- * or on Windows, whose OpenSSH has none, a keeper process (`./keeper`). `onConnecting` runs when
+ * or where commands can't share one, a keeper process (`./keeper`). `onConnecting` runs when
  * opening signs in.
  */
 export async function openSsh(
@@ -576,20 +594,16 @@ export async function openSsh(
 		onConnecting,
 	}: { acceptNewHostKey?: boolean; keep?: boolean; onConnecting?: () => void } = {}
 ): Promise< Ssh & { close(): Promise< void > } > {
-	if ( keep && process.platform === 'win32' ) {
-		const keeper = await openKeptKeeper( target, acceptNewHostKey, onConnecting );
-		if ( keeper ) {
-			return keptSsh( target, keeper, acceptNewHostKey );
-		}
+	const kept = keep
+		? await openKeptConnection( target, acceptNewHostKey, onConnecting )
+		: undefined;
+	if ( kept && 'keeper' in kept ) {
+		return keptSsh( target, kept.keeper, acceptNewHostKey );
 	}
-	const kept =
-		keep && process.platform !== 'win32'
-			? await openKeptMaster( target, acceptNewHostKey, onConnecting )
-			: undefined;
 	if ( ! kept ) {
 		onConnecting?.();
 	}
-	const control = kept ?? ( await openShared( target, acceptNewHostKey ) );
+	const control = kept?.control ?? ( await openShared( target, acceptNewHostKey ) );
 	return {
 		run: ( command, options ) =>
 			runSsh( target, command, { ...options, acceptNewHostKey, control } ),

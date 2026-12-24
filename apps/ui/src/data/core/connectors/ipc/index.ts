@@ -140,25 +140,18 @@ export function createIpcConnector(): Connector {
 
 		// Native desktop app: every affordance is available.
 		capabilities: {
-			messageReplies: true,
 			chatMentions: true,
-			sessionConfirmations: true,
+			selectionReplyShortcut: true,
 			sidebarSiteReorder: true,
 			sidebarSiteInsert: true,
-			sidebarSectionSort: true,
-			sidebarSiteOrder: true,
 			siteActivation: true,
 			nativeFolderPicker: true,
-			annotatePreview: true,
 			studioLogs: true,
 			loopbackSignIn: true,
-			providerConnectCancellation: true,
 			localMachine: true,
 			interactiveTour: true,
 			globalSkills: true,
-			skillEditing: true,
 			checkpoints: true,
-			remoteChats: true,
 			staticSiteImport: true,
 		},
 
@@ -262,19 +255,7 @@ export function createIpcConnector(): Connector {
 		},
 
 		async copySite( sourceSiteId ): Promise< SiteDetails > {
-			const sites = ( await ipcApi.getSiteDetails() ) as SiteDetails[];
-			const sourceSite = sites.find( ( site ) => site.id === sourceSiteId );
-			if ( ! sourceSite ) {
-				throw new Error( 'Source site not found.' );
-			}
-			// The helper bumps the suffix (`Copy 2`, `Copy 3`…) when earlier
-			// copies already exist.
-			const baseName = `${ sourceSite.name } Copy`;
-			const newName = ( await ipcApi.generateNumberedNameFromList( baseName, sites ) ) as string;
-			const newSiteId = crypto.randomUUID();
-			return ( await unwrapIpcError(
-				ipcApi.copySite( sourceSiteId, newSiteId, newName )
-			) ) as SiteDetails;
+			return ( await unwrapIpcError( ipcApi.copySite( sourceSiteId ) ) ) as SiteDetails;
 		},
 
 		async generateProposedSiteName( usedSites ): Promise< string > {
@@ -312,8 +293,8 @@ export function createIpcConnector(): Connector {
 			return response ?? null;
 		},
 
-		async comparePaths( path1, path2 ) {
-			return ( await ipcApi.comparePaths( path1, path2 ) ) as boolean;
+		async findSamePath( paths, path ) {
+			return ( await ipcApi.findSamePath( paths, path ) ) as number;
 		},
 
 		getWordPressVersions: fetchWordPressVersions,
@@ -349,8 +330,6 @@ export function createIpcConnector(): Connector {
 		async importSiteFromBackup( siteId, backupPath, options ): Promise< void > {
 			await ipcApi.importSite( siteId, backupPath, {
 				alwaysStartServer: true,
-				showErrorModal: false,
-				showNotification: false,
 				suppressTracksEvent: options?.suppressTracksEvent ?? false,
 			} );
 		},
@@ -384,6 +363,10 @@ export function createIpcConnector(): Connector {
 			await ipcApi.setSiteFrontendAdminBar( siteId, hidden );
 		},
 
+		async setSiteCheckpointsEnabled( siteId, enabled ) {
+			await ipcApi.setSiteCheckpointsEnabled( siteId, enabled );
+		},
+
 		async getCheckpoints( siteId ) {
 			return unwrapIpcError( ipcApi.getCheckpoints( siteId ) ) as Promise< Checkpoint[] >;
 		},
@@ -415,6 +398,9 @@ export function createIpcConnector(): Connector {
 		async getSiteDesign( siteId ) {
 			return ipcApi.getSiteDesign( siteId );
 		},
+		async getSiteAgents( siteId ) {
+			return ipcApi.getSiteAgents( siteId );
+		},
 		async fixSiteDesignDrift( siteId, fixes ) {
 			return ipcApi.fixSiteDesignDrift( siteId, fixes );
 		},
@@ -442,7 +428,6 @@ export function createIpcConnector(): Connector {
 			options?.onStarted?.();
 			await ipcApi.exportSite( site.id, backupFile, {
 				mode: 'full',
-				showErrorModal: false,
 				showItemInFolder: true,
 				showNotification: true,
 			} );
@@ -472,7 +457,6 @@ export function createIpcConnector(): Connector {
 			options?.onStarted?.();
 			await ipcApi.exportSite( site.id, backupFile, {
 				mode: 'db',
-				showErrorModal: false,
 				showItemInFolder: true,
 				showNotification: true,
 			} );
@@ -517,14 +501,17 @@ export function createIpcConnector(): Connector {
 			liveSite
 		): Promise< { url: string } > {
 			const siteFolder = await resolveSiteFolder( siteId );
-			return ( await ipcApi.publishPreviewSite(
+			const result = ( await ipcApi.publishPreviewSite(
+				siteId,
 				siteFolder,
 				existingHostname,
 				name,
 				liveSite
-			) ) as {
-				url: string;
-			};
+			) ) as { url: string; cancelled: false } | { cancelled: true };
+			if ( result?.cancelled ) {
+				throw new SyncCancelledError();
+			}
+			return { url: result.url };
 		},
 
 		async deleteSnapshot( hostname ): Promise< void > {
@@ -549,6 +536,20 @@ export function createIpcConnector(): Connector {
 
 		async activateRemoteSite( provider, id, step ) {
 			return unwrapIpcError( ipcApi.activateRemoteSite( provider, id, step ) );
+		},
+		async listSiteConversations( provider, id, agentId ) {
+			return ipcApi.listSiteConversations( provider, id, agentId );
+		},
+		async sendSiteConversationMessage( provider, id, agentId, conversationId, message ) {
+			return unwrapIpcError(
+				ipcApi.sendSiteConversationMessage( provider, id, agentId, conversationId, message )
+			);
+		},
+		async listConversationAgents( provider, id ) {
+			return ipcApi.listConversationAgents( provider, id );
+		},
+		async getSiteConversation( provider, id, agentId, conversationId ) {
+			return ipcApi.getSiteConversation( provider, id, agentId, conversationId );
 		},
 		async getSiteVisibility( provider, id ) {
 			return ipcApi.getSiteVisibility( provider, id );
@@ -697,6 +698,9 @@ export function createIpcConnector(): Connector {
 		getChatQueues: () => ipcApi.listAiSessionQueues(),
 		saveChatQueue: ( sessionId, queue ) => ipcApi.saveAiSessionQueue( sessionId, queue ),
 
+		async undoGalleryEdit( sessionId, id ) {
+			return unwrapIpcError( ipcApi.undoGalleryEdit( sessionId, id ) );
+		},
 		async branchSession( sessionId, entryId ) {
 			return await ipcApi.branchAiSession( sessionId, entryId );
 		},
@@ -715,6 +719,9 @@ export function createIpcConnector(): Connector {
 			await ipcApi.setAiSessionModel( sessionId, model );
 		},
 
+		async setSessionSiteAgent( sessionId, selection ) {
+			await ipcApi.setAiSessionSiteAgent( sessionId, selection );
+		},
 		async setSessionSiteAgentModel( sessionId, model ) {
 			await ipcApi.setAiSessionSiteAgentModel( sessionId, model );
 		},
@@ -734,8 +741,8 @@ export function createIpcConnector(): Connector {
 			await ipcApi.interruptAiAgentRun( runId );
 		},
 
-		async answerAgentQuestion( runId, answers ) {
-			await ipcApi.answerAiAgentQuestion( runId, answers );
+		async answerAgentQuestion( ...args ) {
+			await ipcApi.answerAiAgentQuestion( ...args );
 		},
 
 		onAgentEvent( listener ) {
@@ -918,6 +925,7 @@ export function createIpcConnector(): Connector {
 		},
 
 		connectLiveSite: ( remoteSite ) => ipcApi.connectLiveSite( remoteSite ),
+		signInLivePreview: ( siteId ) => ipcApi.signInLivePreview( siteId ),
 		prefetchBlueprintPackages( blueprint ) {
 			ipcApi.prefetchBlueprintPackages( blueprint );
 		},

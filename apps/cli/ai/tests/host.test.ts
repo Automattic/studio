@@ -6,18 +6,12 @@ import { vi } from 'vitest';
 import { cliAgentHost } from 'cli/ai/host';
 import { runCommand as runSetSiteCommand } from 'cli/commands/config/set';
 import { runCommand as runCreatePreviewCommand } from 'cli/commands/preview/create';
-import {
-	Mode as PreviewDeleteMode,
-	runCommand as runDeletePreviewCommand,
-} from 'cli/commands/preview/delete';
-import { runCommand as runUpdatePreviewCommand } from 'cli/commands/preview/update';
 import { runCommand as runCreateSiteCommand } from 'cli/commands/site/create';
 import { openBlueprintSource } from 'cli/lib/blueprint-library';
 import { getSiteByFolder } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
-import { withTracksProps } from 'cli/lib/tracks';
 import { Logger } from 'cli/logger';
 
 vi.mock( '@studio/common/lib/auth-token', () => ( { readAuthToken: vi.fn() } ) );
@@ -45,10 +39,6 @@ vi.mock( 'cli/lib/daemon-client', () => ( {
 	disconnectFromDaemon: vi.fn(),
 } ) );
 vi.mock( 'cli/lib/run-wp-cli-command', () => ( { runWpCliCommand: vi.fn() } ) );
-vi.mock( 'cli/lib/tracks', async ( importActual ) => ( {
-	...( await importActual< typeof import('cli/lib/tracks') >() ),
-	withTracksProps: vi.fn(),
-} ) );
 const wpcomReq = vi.hoisted( () => ( { get: vi.fn() } ) );
 vi.mock( '@studio/common/lib/wpcom-factory', () => ( { default: () => ( { req: wpcomReq } ) } ) );
 
@@ -80,7 +70,6 @@ beforeEach( () => {
 	vi.resetAllMocks();
 	vi.mocked( readConfig ).mockResolvedValue( { sites: [ site ] } as never );
 	vi.mocked( getSiteByFolder ).mockResolvedValue( site );
-	vi.mocked( withTracksProps ).mockImplementation( ( _props, run ) => run() );
 } );
 
 describe( 'cliAgentHost', () => {
@@ -199,43 +188,6 @@ describe( 'cliAgentHost', () => {
 			} ),
 			expect.any( Logger )
 		);
-	} );
-
-	it( 'runs the preview commands with the hostname and the site folder', async () => {
-		await cliAgentHost.previews.update( hostSite, 'demo.wordpress.com', true, vi.fn() );
-		await cliAgentHost.previews.delete( 'demo.wordpress.com', vi.fn() );
-
-		expect( runUpdatePreviewCommand ).toHaveBeenCalledWith(
-			'/sites/my-site',
-			'demo.wordpress.com',
-			true,
-			expect.any( Logger )
-		);
-		expect( runDeletePreviewCommand ).toHaveBeenCalledWith(
-			PreviewDeleteMode.DELETE_SINGLE_SNAPSHOT,
-			'demo.wordpress.com',
-			expect.any( Logger )
-		);
-	} );
-
-	it( "records each preview command's events for the agent session that ran it", async () => {
-		const tracks = { ai_session_id: 'session-1', agent_name: 'pi', client: 'studio-code' as const };
-		const scopes: unknown[] = [];
-		vi.mocked( withTracksProps ).mockImplementation( ( props, run ) => {
-			scopes.push( props );
-			return run();
-		} );
-		vi.mocked( runCreatePreviewCommand ).mockResolvedValue( preview );
-		vi.mocked( runUpdatePreviewCommand ).mockResolvedValue( preview );
-
-		await cliAgentHost.previews.create( hostSite, vi.fn(), tracks );
-		await cliAgentHost.previews.update( hostSite, 'demo.wp.build', false, vi.fn(), tracks );
-		await cliAgentHost.previews.delete( 'demo.wp.build', vi.fn(), tracks );
-
-		expect( scopes ).toEqual( [ tracks, tracks, tracks ] );
-		expect( runCreatePreviewCommand ).toHaveBeenCalledOnce();
-		expect( runUpdatePreviewCommand ).toHaveBeenCalledOnce();
-		expect( runDeletePreviewCommand ).toHaveBeenCalledOnce();
 	} );
 
 	it( 'returns the preview a command saved, and forwards its progress', async () => {

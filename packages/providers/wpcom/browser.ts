@@ -5,11 +5,11 @@ export { wpcomAi } from './ai';
 export {
 	createSiteAgentConnection,
 	getSiteConversation,
+	isSiteAgentsAction,
 	listConversationAgents,
 	listSiteConversations,
-	runConversationMemberAction,
+	runSiteAgentsAction,
 } from './sites/agent';
-export { isSiteMemberAction } from '../site-members';
 export { fetchSyncableSites } from './sites/api';
 export { purgeEdgeCacheOnClose } from './sites/edge-cache';
 export { createBlankPreview, deletePreview, listPreviews } from './sites/previews';

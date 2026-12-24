@@ -1,8 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import { RemoteSiteError, siteAbilityError } from './errors';
-import { abilityPhp, runSiteAbilities } from './site-abilities';
-import { SITE_AGENTS_PHP, siteAgentsSchema } from './site-agent';
+import type { RunAbility } from './site-members';
 import type { CreatedSiteInvite, SiteInviteAction, SiteInviteChannel, SiteInvites } from './types';
 
 // Inviting people to a WordPress site's channels and agents, with the site's own Agents API. The
@@ -19,8 +18,9 @@ const inviteSchema = z.object( {
 } );
 
 const invitesSchema = z.object( {
-	agents: siteAgentsSchema,
+	agents: z.array( z.object( { id: z.string(), name: z.string() } ) ),
 	canInviteToAll: z.boolean(),
+	emailOnly: z.boolean().default( false ),
 	channels: z.array( z.object( { id: z.number(), name: z.string() } ) ),
 	invites: z.array( inviteSchema ),
 } );
@@ -56,43 +56,32 @@ export function isSiteInviteAction( name: string ): name is SiteInviteAction {
 	return ACTIONS.includes( name );
 }
 
-// Listing a channel's invites is allowed only for someone who can invite people to it.
-const LIST_PHP = `${ SITE_AGENTS_PHP }
-$channels = array();
-$invites = array();
-$cursor = 0;
-do {
-	$page = $run( 'agents/list-channels', array( 'cursor' => $cursor, 'limit' => 100 ) );
-	foreach ( $page['channels'] as $channel ) {
-		if ( '' !== $channel['connector'] || 'channel' !== $channel['kind'] ) {
-			continue;
-		}
-		$pending = wp_get_ability( 'agents/list-invites' )->execute( array( 'channel_id' => $channel['id'] ) );
-		if ( ! is_wp_error( $pending ) ) {
-			$channels[] = array( 'id' => $channel['id'], 'name' => $channel['name'] );
-			$invites = array_merge( $invites, $pending['invites'] );
-		}
-	}
-	$cursor = $page['next_cursor'];
-} while ( $cursor );
-$all = defined( 'WP_Agent_Access::ALL_AGENTS' ) && current_user_can( 'manage_options' );
-echo json_encode( array( 'agents' => $agents, 'canInviteToAll' => $all, 'channels' => $channels, 'invites' => $invites ) );`;
+// How Studio reaches a site: what its user can invite people to, as `SiteInvites` describes it, and
+// the site's abilities.
+export interface SiteInviteAccess {
+	list: () => Promise< unknown >;
+	runAbility: RunAbility;
+}
 
-function actionPhp( action: SiteInviteAction, input: Record< string, string > ): string {
+function runAction(
+	action: SiteInviteAction,
+	input: Record< string, string >,
+	{ list, runAbility }: SiteInviteAccess
+): Promise< unknown > {
 	switch ( action ) {
 		case 'invites':
-			return LIST_PHP;
+			return list();
 		case 'createChannel': {
 			const { name, agents } = createChannelInput.parse( input );
 			// A channel's own agent answers every message. With several, each answers when mentioned.
-			return abilityPhp( 'agents/create-channel', {
+			return runAbility( 'agents/create-channel', {
 				name,
 				...( agents.length === 1 && { agent: agents[ 0 ] } ),
 			} );
 		}
 		case 'createInvite': {
 			const { channel, agents, email, role } = createInviteInput.parse( input );
-			return abilityPhp( 'agents/create-invite', {
+			return runAbility( 'agents/create-invite', {
 				channel_id: channel,
 				agents,
 				...( email && { email, send_email: true } ),
@@ -100,7 +89,7 @@ function actionPhp( action: SiteInviteAction, input: Record< string, string > ):
 			} );
 		}
 		case 'cancelInvite':
-			return abilityPhp( 'agents/cancel-invite', { id: cancelInviteInput.parse( input ).invite } );
+			return runAbility( 'agents/cancel-invite', { id: cancelInviteInput.parse( input ).invite } );
 	}
 }
 
@@ -114,6 +103,7 @@ const OUTPUTS = {
 function failureMessage( code: string | undefined ): string {
 	switch ( code ) {
 		case 'outdated_agents_api':
+		case 'rest_ability_not_found':
 			return __( 'Update the site’s Agents API to invite people.' );
 		case 'wordpress_user':
 			return __( 'Enter an existing WordPress user in the site’s connection settings.' );
@@ -133,14 +123,9 @@ function failureMessage( code: string | undefined ): string {
 export async function runSiteInviteAction(
 	action: SiteInviteAction,
 	input: Record< string, string >,
-	// Runs PHP on the site as `SiteAgentAccess.runPhp` does.
-	runPhp: ( php: string ) => Promise< unknown >
+	access: SiteInviteAccess
 ): Promise< SiteInvites | SiteInviteChannel | CreatedSiteInvite | { success: true } > {
-	const output = await runSiteAbilities(
-		'agents/create-invite',
-		actionPhp( action, input ),
-		runPhp
-	);
+	const output = await runAction( action, input, access );
 	const result = OUTPUTS[ action ].safeParse( output );
 	if ( result.success ) {
 		return result.data;

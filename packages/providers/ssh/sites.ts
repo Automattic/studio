@@ -5,6 +5,7 @@ import { describeSiteAgents, SITE_AGENTS_PHP, siteAgentsSchema } from '../site-a
 import { RemoteSiteError } from '../errors';
 import { runSiteAbility } from '../site-abilities';
 import { isSiteInviteAction, runSiteInviteAction } from '../site-invites';
+import { sshInviteAccess } from './invites';
 import { isSiteMemberAction, runSiteMemberAction } from '../site-members';
 import {
 	formatSshAddress,
@@ -139,7 +140,8 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 		if ( site ) {
 			const run = ( php: string ) =>
 				runPhp( connection( site ), site.url, php, site.wpUser?.trim() ?? '' );
-			if ( isSiteInviteAction( name ) ) return runSiteInviteAction( name, input, run );
+			if ( isSiteInviteAction( name ) )
+				return runSiteInviteAction( name, input, sshInviteAccess( run ) );
 			if ( isSiteMemberAction( name ) )
 				return runSiteMemberAction( name, input, ( ability, abilityInput ) =>
 					runSiteAbility( ability, abilityInput, run )

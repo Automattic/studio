@@ -211,10 +211,9 @@ function collectAssistantMessageItems(
 						block.agent ??
 						( block !== textBlocks[ 0 ]
 							? undefined
-							: message.provider === 'a2a'
-							? message.agent || 'site-agent'
-							: bot?.id ),
-					agentName: message.provider === 'a2a' ? undefined : bot?.name,
+							: bot?.id ??
+							  ( message.provider === 'a2a' ? message.agent || 'site-agent' : undefined ) ),
+					agentName: bot?.name,
 					copyText: block === lastTextBlock ? fullMessageText : undefined,
 					streaming: streaming || undefined,
 				} );

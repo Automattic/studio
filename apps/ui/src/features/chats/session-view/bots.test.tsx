@@ -21,6 +21,9 @@ const avatar = ( name: HTMLElement ) => name.querySelector( 'img' )?.getAttribut
 
 it( 'mentions the organization’s bots and credits each reply in a group chat', async () => {
 	const ledger = { id: 'ledger', name: 'Ledger' };
+	const onSite = assistantTextEntry( 'Booked.' );
+	if ( onSite.type !== 'message' ) throw new Error( 'Expected a message entry' );
+	Object.assign( onSite.message, { provider: 'a2a', agent: 'shop-bookings' } );
 	const connector = createFakeConnector(
 		{
 			user: TEST_USER,
@@ -36,6 +39,10 @@ it( 'mentions the organization’s bots and credits each reply in a group chat',
 						turnClosedEntry( 'success' ),
 						botTurnEntry(),
 						assistantTextEntry( 'Any time.' ),
+						turnClosedEntry( 'success' ),
+						// A bot on the site, whose reply carries only its id there.
+						botTurnEntry( { id: 'local-shop-bookings', name: 'Booker' } ),
+						onSite,
 						turnClosedEntry( 'success' ),
 					],
 				},
@@ -53,6 +60,7 @@ it( 'mentions the organization’s bots and credits each reply in a group chat',
 	expect( await screen.findByText( 'Who pays on the 9th?' ) ).toBeVisible();
 	expect( screen.getAllByText( 'Ledger' ) ).toHaveLength( 1 );
 	expect( screen.getByText( 'Studio' ).nextElementSibling ).toHaveTextContent( 'Any time.' );
+	expect( screen.getByText( 'Booker' ).nextElementSibling ).toHaveTextContent( 'Booked.' );
 	await waitFor( () => expect( avatar( screen.getByText( 'Ledger' ) ) ).toBe( ICON ) );
 	// Who answers and on which model is each bot's own.
 	expect( screen.queryByRole( 'button', { name: 'Agent' } ) ).not.toBeInTheDocument();

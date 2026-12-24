@@ -160,3 +160,7 @@ scripts/eval/test-sites/
 
 # Amp orb portals
 .amp/portals/*
+
+# Host test: the testers' zip, results and private key
+scripts/host-probe/build/
+scripts/host-probe/results/

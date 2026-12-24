@@ -1,0 +1,43 @@
+WordPress Studio host test
+==========================
+
+This checks what your web host allows, so that WordPress Studio can one day pull and publish
+sites on hosts without SSH.
+
+Use an empty test site, never a site someone relies on. It needs an https:// address and an
+administrator account. Your computer needs Node.js 22 or newer.
+
+
+Run the test
+------------
+
+1. In wp-admin, go to Plugins > Add New Plugin > Upload Plugin, choose studio-host-probe.zip from
+   this folder, and activate it.
+
+2. Open a terminal in this folder and run this, with your site's address, host and plan:
+
+   node host-test.mjs run https://example.com --name "Host, plan"
+
+   The first time, it prints a key.
+
+3. In wp-admin, go to Tools > WordPress Studio host test, paste the key and approve it.
+
+4. Run the same command again. It takes one to two minutes.
+
+5. Send back the .json file it names at the end. Send only that file: the results folder also
+   holds your private key.
+
+6. Delete the plugin from the site.
+
+If a step fails, that is a useful result too. Send the host, the plan and the message you saw.
+
+
+What it does to your site
+-------------------------
+
+It creates its own tables and folders, about 20 MB in all, and deletes them at the end. It doesn't
+read or change your content. The key stops working after 24 hours, or when you delete the plugin.
+
+The file you send back holds the name you typed, the site's address, the versions, settings and
+limits of its PHP, WordPress, database and web server, its free disk space, and the result of each
+check.

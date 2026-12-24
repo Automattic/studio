@@ -1,0 +1,436 @@
+<?php
+/**
+ * Plugin Name: WordPress Studio host test
+ * Description: Measures what this host allows. For test sites only: delete it when the test is done.
+ * Version: 0.1.0
+ * Requires at least: 6.0
+ * Requires PHP: 7.4
+ * Author: Automattic
+ * License: GPLv2 or later
+ * Update URI: false
+ *
+ * Answers signed requests from the runner (index.ts) whose public key an administrator approved. It
+ * only creates, renames and deletes tables and folders of its own, named studio_probe_* and
+ * studio-probe-<random>.
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+const STUDIO_PROBE_OPTION = 'studio_host_probe';
+const STUDIO_PROBE_NONCE  = 'studio_host_probe_nonce_';
+const STUDIO_PROBE_WINDOW = 5 * MINUTE_IN_SECONDS;
+
+function studio_probe_key() {
+	$saved = get_option( STUDIO_PROBE_OPTION );
+	return is_array( $saved ) && $saved['expires'] > time() && user_can( $saved['user'], 'manage_options' )
+		? base64_decode( $saved['key'] )
+		: null;
+}
+
+// Why the request isn't one the approved runner signed, or null when it is.
+function studio_probe_refusal( $action, $body ) {
+	if ( (int) ( $_SERVER['CONTENT_LENGTH'] ?? 0 ) > strlen( $body ) ) {
+		return 'body_cut';
+	}
+	$parts = explode( '.', (string) ( $_SERVER['HTTP_X_STUDIO_PROBE'] ?? '' ) );
+	if ( 3 !== count( $parts ) ) {
+		return 'no_signature_header';
+	}
+	$key = studio_probe_key();
+	if ( ! $key ) {
+		return 'not_approved';
+	}
+	list( $time, $nonce, $signature ) = $parts;
+	$signature = base64_decode( $signature );
+	$message   = implode( "\n", array( 'studio-host-probe', $action, $time, $nonce, hash( 'sha256', $body ) ) );
+	if ( ! function_exists( 'sodium_crypto_sign_verify_detached' ) ) {
+		require_once ABSPATH . WPINC . '/sodium_compat/autoload.php';
+	}
+	if ( 64 !== strlen( $signature ) || ! sodium_crypto_sign_verify_detached( $signature, $message, $key ) ) {
+		return 'bad_signature';
+	}
+	if ( abs( time() - (int) $time ) > STUDIO_PROBE_WINDOW ) {
+		return 'clock';
+	}
+	// Adding an option that exists fails, so a request can't be sent twice.
+	return add_option( STUDIO_PROBE_NONCE . hash( 'sha256', $nonce ), time(), '', false ) ? null : 'replayed';
+}
+
+function studio_probe_bytes( $setting ) {
+	return wp_convert_hr_to_bytes( (string) ini_get( $setting ) );
+}
+
+function studio_probe_env() {
+	global $wpdb, $wp_version;
+	require_once ABSPATH . 'wp-admin/includes/file.php';
+	$above = dirname( untrailingslashit( ABSPATH ) );
+	return array(
+		'wordpress'         => $wp_version,
+		'php'               => PHP_VERSION,
+		'sapi'              => PHP_SAPI,
+		'server'            => $_SERVER['SERVER_SOFTWARE'] ?? '',
+		'database'          => $wpdb->get_var( 'SELECT VERSION()' ),
+		'https'             => is_ssl(),
+		'multisite'         => is_multisite(),
+		'memoryLimit'       => studio_probe_bytes( 'memory_limit' ),
+		'postMaxSize'       => studio_probe_bytes( 'post_max_size' ),
+		'uploadMaxFilesize' => studio_probe_bytes( 'upload_max_filesize' ),
+		'maxExecutionTime'  => (int) ini_get( 'max_execution_time' ),
+		'canExtendTime'     => function_exists( 'set_time_limit' ) && @set_time_limit( 60 ),
+		'maxAllowedPacket'  => (int) $wpdb->get_var( 'SELECT @@max_allowed_packet' ),
+		'openssl'           => function_exists( 'openssl_verify' ),
+		'sodium'            => extension_loaded( 'sodium' ),
+		'zlib'              => function_exists( 'gzopen' ),
+		'procOpen'          => function_exists( 'proc_open' ),
+		'openBasedir'       => (bool) ini_get( 'open_basedir' ),
+		'fileMods'          => wp_is_file_mod_allowed( 'studio_host_probe' ),
+		'filesystem'        => get_filesystem_method(),
+		// A private folder beside the site, on the same disk so that a rename into the site works.
+		'privateFolder'     => @is_writable( $above ) && @stat( $above )['dev'] === @stat( WP_CONTENT_DIR )['dev'],
+		'freeDisk'          => function_exists( 'disk_free_space' ) ? @disk_free_space( WP_CONTENT_DIR ) : null,
+	);
+}
+
+function studio_probe_echo( $body ) {
+	return array(
+		'bytes'         => strlen( $body ),
+		'sha256'        => hash( 'sha256', $body ),
+		'authorization' => isset( $_SERVER['HTTP_AUTHORIZATION'] ) || isset( $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ),
+	);
+}
+
+function studio_probe_wait( $seconds ) {
+	$start = microtime( true );
+	$end   = $start + min( 180, $seconds );
+	@set_time_limit( 200 );
+	while ( microtime( true ) < $end ) {
+		usleep( 200000 );
+	}
+	return array( 'seconds' => round( microtime( true ) - $start, 1 ) );
+}
+
+function studio_probe_table( $name ) {
+	global $wpdb;
+	return $wpdb->prefix . 'studio_probe_' . $name;
+}
+
+function studio_probe_query( $sql ) {
+	global $wpdb;
+	$wpdb->suppress_errors( true );
+	if ( false === $wpdb->query( $sql ) ) {
+		throw new Exception( $wpdb->last_error );
+	}
+}
+
+// Adds rows of about 1 KB for `seconds`, from the row the last request reached.
+function studio_probe_import( $from, $total, $seconds ) {
+	$table = studio_probe_table( 'new' );
+	if ( 0 === $from ) {
+		studio_probe_query( "DROP TABLE IF EXISTS $table" );
+		studio_probe_query( "CREATE TABLE $table ( id bigint unsigned NOT NULL PRIMARY KEY, content longtext NOT NULL ) DEFAULT CHARSET=utf8mb4" );
+	}
+	$start   = microtime( true );
+	$content = str_repeat( '<!-- wp:paragraph --><p>Text</p>', 32 );
+	$row     = $from;
+	while ( $row < $total && microtime( true ) - $start < $seconds ) {
+		$values = array();
+		for ( $i = 0; $i < 100 && $row < $total; $i++ ) {
+			$values[] = '(' . ++$row . ",'$content')";
+		}
+		studio_probe_query( "INSERT INTO $table VALUES " . implode( ',', $values ) );
+	}
+	return array(
+		'row'     => $row,
+		'seconds' => round( microtime( true ) - $start, 2 ),
+	);
+}
+
+// Swaps the imported table with another as a push would, then undoes it.
+function studio_probe_swap() {
+	global $wpdb;
+	list( $new, $live, $old ) = array_map( 'studio_probe_table', array( 'new', 'live', 'old' ) );
+	studio_probe_query( "DROP TABLE IF EXISTS $live, $old" );
+	studio_probe_query( "CREATE TABLE $live LIKE $new" );
+	$rows  = (int) $wpdb->get_var( "SELECT COUNT(*) FROM $new" );
+	$start = microtime( true );
+	studio_probe_query( "RENAME TABLE $live TO $old, $new TO $live" );
+	$swapped = $rows === (int) $wpdb->get_var( "SELECT COUNT(*) FROM $live" );
+	studio_probe_query( "RENAME TABLE $live TO $new, $old TO $live" );
+	$undone = 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM $live" );
+	return array(
+		'swapped' => $rows > 0 && $swapped,
+		'undone'  => $undone,
+		'ms'      => round( ( microtime( true ) - $start ) * 1000 ),
+	);
+}
+
+// The collations a local site's export can carry.
+function studio_probe_collations() {
+	$table  = studio_probe_table( 'collation' );
+	$result = array();
+	foreach ( array( 'utf8mb4_unicode_ci', 'utf8mb4_unicode_520_ci', 'utf8mb4_0900_ai_ci' ) as $collation ) {
+		try {
+			studio_probe_query( "DROP TABLE IF EXISTS $table" );
+			studio_probe_query( "CREATE TABLE $table ( a varchar(10) ) DEFAULT CHARSET=utf8mb4 COLLATE=$collation" );
+			$result[ $collation ] = true;
+		} catch ( Exception $error ) {
+			$result[ $collation ] = false;
+		}
+	}
+	studio_probe_query( "DROP TABLE IF EXISTS $table" );
+	return $result;
+}
+
+function studio_probe_roots() {
+	return array(
+		'content' => WP_CONTENT_DIR,
+		'plugins' => WP_PLUGIN_DIR,
+		'themes'  => get_theme_root(),
+		'uploads' => wp_upload_dir()['basedir'],
+	);
+}
+
+function studio_probe_folder( $root ) {
+	$folder = $root . '/studio-probe-' . bin2hex( random_bytes( 8 ) );
+	if ( ! @mkdir( $folder, 0755 ) ) {
+		throw new Exception( 'Could not create a folder.' );
+	}
+	return $folder;
+}
+
+// Replaces one folder with another in each place a push writes to, by renaming.
+function studio_probe_files() {
+	$results = array();
+	foreach ( studio_probe_roots() as $name => $root ) {
+		try {
+			$live = studio_probe_folder( $root );
+			$next = studio_probe_folder( $root );
+			foreach ( range( 1, 50 ) as $i ) {
+				if ( 10240 !== @file_put_contents( "$next/$i.txt", str_repeat( 'a', 10240 ) ) ) {
+					throw new Exception( 'Could not write a file.' );
+				}
+			}
+			$start = microtime( true );
+			if ( ! @rename( $live, "$live-old" ) || ! @rename( $next, $live ) || ! is_file( "$live/50.txt" ) ) {
+				throw new Exception( 'Could not rename a folder.' );
+			}
+			$results[ $name ] = array(
+				'ok' => true,
+				'ms' => round( ( microtime( true ) - $start ) * 1000 ),
+			);
+		} catch ( Exception $error ) {
+			$results[ $name ] = array(
+				'ok'    => false,
+				'error' => $error->getMessage(),
+			);
+		}
+	}
+	return $results;
+}
+
+// A folder in wp-content that asks the web server not to serve it, for the runner to try to open.
+function studio_probe_private() {
+	$folder = studio_probe_folder( WP_CONTENT_DIR );
+	file_put_contents( "$folder/.htaccess", "Require all denied\n" );
+	file_put_contents( "$folder/data.txt", 'studio-host-probe' );
+	return array( 'url' => content_url( basename( $folder ) . '/data.txt' ) );
+}
+
+// Whether the site can open its own home page, as a push would to undo itself when the page breaks.
+function studio_probe_loopback() {
+	$start    = microtime( true );
+	$response = wp_remote_get( add_query_arg( 'studio-probe-loopback', time(), home_url( '/' ) ), array( 'timeout' => 15 ) );
+	return array(
+		'status' => is_wp_error( $response ) ? 0 : wp_remote_retrieve_response_code( $response ),
+		'error'  => is_wp_error( $response ) ? $response->get_error_message() : '',
+		'ms'     => round( ( microtime( true ) - $start ) * 1000 ),
+	);
+}
+
+function studio_probe_cleanup() {
+	global $wpdb;
+	$wpdb->suppress_errors( true );
+	foreach ( array( 'new', 'live', 'old', 'collation' ) as $name ) {
+		$wpdb->query( 'DROP TABLE IF EXISTS ' . studio_probe_table( $name ) );
+	}
+	$left = 0;
+	foreach ( studio_probe_roots() as $root ) {
+		foreach ( is_dir( $root ) ? scandir( $root ) : array() as $name ) {
+			$folder = "$root/$name";
+			if ( ! preg_match( '/^studio-probe-[0-9a-f]{16}(-old)?$/', $name ) || is_link( $folder ) ) {
+				continue;
+			}
+			// The test's folders hold only files.
+			foreach ( array_diff( scandir( $folder ), array( '.', '..' ) ) as $file ) {
+				@unlink( "$folder/$file" );
+			}
+			$left += @rmdir( $folder ) ? 0 : 1;
+		}
+	}
+	$wpdb->query(
+		$wpdb->prepare(
+			"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND CAST( option_value AS UNSIGNED ) < %d",
+			$wpdb->esc_like( STUDIO_PROBE_NONCE ) . '%',
+			time() - 2 * STUDIO_PROBE_WINDOW
+		)
+	);
+	return array( 'left' => $left );
+}
+
+function studio_probe_run( $action, $body ) {
+	if ( 'echo' === $action ) {
+		return studio_probe_echo( $body );
+	}
+	$input = json_decode( $body, true );
+	switch ( $action ) {
+		case 'env':
+			return studio_probe_env();
+		case 'wait':
+			return studio_probe_wait( (float) $input['seconds'] );
+		case 'import':
+			return studio_probe_import( (int) $input['from'], min( 100000, (int) $input['total'] ), min( 20, (float) $input['seconds'] ) );
+		case 'swap':
+			return studio_probe_swap();
+		case 'collations':
+			return studio_probe_collations();
+		case 'files':
+			return studio_probe_files();
+		case 'private':
+			return studio_probe_private();
+		case 'loopback':
+			return studio_probe_loopback();
+		case 'cleanup':
+			return studio_probe_cleanup();
+	}
+	throw new Exception( 'Unknown action.' );
+}
+
+function studio_probe_send( $data, $status = 200 ) {
+	while ( ob_get_level() ) {
+		ob_end_clean();
+	}
+	status_header( $status );
+	nocache_headers();
+	header( 'Content-Type: application/json' );
+	echo wp_json_encode( array( 'studioHostProbe' => $data ) );
+	exit;
+}
+
+function studio_probe_handle( $action ) {
+	ini_set( 'display_errors', '0' );
+	ob_start();
+	$body    = (string) file_get_contents( 'php://input' );
+	$refusal = studio_probe_refusal( $action, $body );
+	if ( $refusal ) {
+		studio_probe_send( array( 'refused' => $refusal ), 403 );
+	}
+	if ( 'download' === $action ) {
+		$megabytes = min( 64, (int) json_decode( $body, true )['megabytes'] );
+		while ( ob_get_level() ) {
+			ob_end_clean();
+		}
+		nocache_headers();
+		header( 'Content-Type: application/octet-stream' );
+		for ( $i = 0; $i < $megabytes; $i++ ) {
+			echo random_bytes( MB_IN_BYTES );
+			flush();
+		}
+		exit;
+	}
+	try {
+		studio_probe_send( studio_probe_run( $action, $body ) );
+	} catch ( Exception $error ) {
+		studio_probe_send( array( 'error' => $error->getMessage() ), 500 );
+	}
+}
+
+// Through the home page, before the theme and most plugins load: some hosts block PHP files in plugin folders.
+add_action(
+	'plugins_loaded',
+	function () {
+		if ( isset( $_GET['studio-host-probe'] ) && 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
+			studio_probe_handle( sanitize_key( $_GET['studio-host-probe'] ) );
+		}
+	},
+	0
+);
+
+// The same echo through the REST API, to compare the two ways in.
+add_action(
+	'rest_api_init',
+	function () {
+		register_rest_route(
+			'studio-host-probe/v1',
+			'/echo',
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => function ( $request ) {
+					return ! studio_probe_refusal( 'echo', $request->get_body() );
+				},
+				'callback'            => function ( $request ) {
+					return array( 'studioHostProbe' => studio_probe_echo( $request->get_body() ) );
+				},
+			)
+		);
+	}
+);
+
+function studio_probe_page() {
+	$message = '';
+	if ( isset( $_POST['studio_probe'] ) && check_admin_referer( 'studio_probe' ) ) {
+		$key = trim( (string) wp_unslash( $_POST['studio_probe_key'] ?? '' ) );
+		if ( 'stop' === $_POST['studio_probe'] ) {
+			studio_probe_cleanup();
+			delete_option( STUDIO_PROBE_OPTION );
+			$message = 'The test can no longer reach this site.';
+		} elseif ( 32 === strlen( (string) base64_decode( $key, true ) ) ) {
+			update_option(
+				STUDIO_PROBE_OPTION,
+				array(
+					'key'     => $key,
+					'user'    => get_current_user_id(),
+					'expires' => time() + DAY_IN_SECONDS,
+				),
+				false
+			);
+			$message = 'Approved for 24 hours. Run the test again from your computer.';
+		} else {
+			$message = 'That is not a key the test printed.';
+		}
+	}
+	?>
+	<div class="wrap">
+		<h1>WordPress Studio host test</h1>
+		<?php if ( $message ) : ?>
+			<div class="notice notice-info"><p><?php echo esc_html( $message ); ?></p></div>
+		<?php endif; ?>
+		<p>Use this on a test site only. While approved, the test can read this server's PHP, WordPress and database settings, and create and delete tables and folders of its own. It doesn't read or change your content.</p>
+		<form method="post">
+			<?php wp_nonce_field( 'studio_probe' ); ?>
+			<p><label>Key printed by the test<br><input class="regular-text" name="studio_probe_key" autocomplete="off" required></label></p>
+			<button class="button button-primary" name="studio_probe" value="approve">Approve for 24 hours</button>
+			<?php if ( studio_probe_key() ) : ?>
+				<p>A key is approved. Approving another replaces it.</p>
+				<button class="button" name="studio_probe" value="stop" formnovalidate>Stop and clean up</button>
+			<?php endif; ?>
+		</form>
+	</div>
+	<?php
+}
+
+add_action(
+	'admin_menu',
+	function () {
+		add_management_page( 'WordPress Studio host test', 'WordPress Studio host test', 'manage_options', 'studio-host-probe', 'studio_probe_page' );
+	}
+);
+
+register_deactivation_hook(
+	__FILE__,
+	function () {
+		global $wpdb;
+		studio_probe_cleanup();
+		delete_option( STUDIO_PROBE_OPTION );
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( STUDIO_PROBE_NONCE ) . '%' ) );
+	}
+);

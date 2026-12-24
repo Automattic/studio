@@ -20,7 +20,7 @@ For any change to content, templates, or the theme, load the `visual-design` ski
 - Change an installed third-party theme only through a child theme, following the `block-content` skill's theme-file rules.
 - After editing CSS or JS in a custom theme or plugin, follow the `block-content` skill's asset-version rules.
 - When the user asks for options or variations of something visual, show them as previews before changing anything: see "Variations" in the `visual-design` skill.
-- Validate every template, part, and piece of content you write with validate_blocks before it reaches the site.
+- Studio validates the block markup you write before it reaches the site; fix what its notes on tool results name.
 
 ## 3. Check and report
 

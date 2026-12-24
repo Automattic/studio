@@ -80,8 +80,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: site email', () => {
 		if ( ! env ) {
 			return;
 		}
-		await runCli( [ 'site', 'stop', '--all' ], env );
-		cleanupCliEnv( env );
+		await cleanupCliEnv( env );
 		env = undefined;
 	}, 60_000 );
 

@@ -385,7 +385,7 @@ function summary() {
 		console.log( 'No results yet.' );
 		return;
 	}
-	const cell = ( text: string ) => text.replace( /\|/g, '\\|' );
+	const cell = ( text: string ) => text.replace( /[\\|]/g, '\\$&' );
 	console.log( `| Check | ${ results.map( ( { host } ) => cell( host ) ).join( ' | ' ) } |` );
 	console.log( `| --- |${ ' --- |'.repeat( results.length ) }` );
 	for ( const { name, needed } of results[ 0 ].checks ) {

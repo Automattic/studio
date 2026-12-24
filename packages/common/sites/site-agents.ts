@@ -99,7 +99,7 @@ export async function readSiteAgents(
 	const stdout = await captureWpCli( execute, site.path, siteAgentsCommand( url ) );
 	const output = parseOutput( stdout );
 	if ( isMultiplayerEnabled() ) {
-		await saveSiteBots( siteId, output );
+		await saveSiteBots( site.id, output );
 	}
 	return describeSiteAgents( output.agents, new URL( url ).origin );
 }

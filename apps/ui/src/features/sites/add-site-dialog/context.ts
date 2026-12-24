@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { SelectedSiteFolder } from '@/data/core';
+import type { SelectedSiteFolder, SiteDetails } from '@/data/core';
 import type { ComposerSendAttachments } from '@/data/use-composer-attachments';
 import type { SelectedBlueprint } from '@/features/sites/blueprint-selection';
 import type { CreateSiteFormDraft, CreateSiteFormError } from '@/features/sites/create-site-form';
@@ -13,8 +13,10 @@ export interface SetupBrief {
 	attachments: ComposerSendAttachments;
 }
 
+export type CreatedSite = Pick< SiteDetails, 'id' | 'name' > & { path?: string; running?: boolean };
+
 export interface CreatedSetupSite {
-	siteId: string;
+	site: CreatedSite;
 	chatId?: string;
 	brief: SetupBrief | null;
 	error?: CreateSiteFormError;
@@ -25,10 +27,16 @@ export type SetupSource =
 	| { type: 'blueprint'; blueprint?: SelectedBlueprint }
 	| { type: 'import'; backup?: SiteBackup }
 	| { type: 'folder'; folder: SelectedSiteFolder }
+	// A static HTML folder or a website URL, imported with `studio site create --from`.
+	| { type: 'static'; source: string; name: string }
 	| { type: 'connect'; provider: SitesProviderId; remote: ProviderSites[ SitesProviderId ] };
 
-interface AddSiteContextValue {
+export interface AddSiteContextValue {
 	isDialogOpen: () => boolean;
+	finishCreation: (
+		site: CreatedSite,
+		options?: { sessionId?: string; openSite?: () => Promise< void > }
+	) => Promise< void >;
 	// Announces long work while this dialog is open.
 	setProgress: ( message: string | null ) => void;
 	// Shows the progress the CLI publishes for this site in place of the panel's.

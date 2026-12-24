@@ -13,6 +13,8 @@ export function ConnectSiteForm( {
 	siteId,
 	disabled = false,
 	description,
+	findOnly,
+	initialValues,
 	onSite,
 }: {
 	provider: SitesProviderId;
@@ -21,7 +23,12 @@ export function ConnectSiteForm( {
 	disabled?: boolean;
 	// What the site is for, in place of the provider form's own description.
 	description?: string;
-	onSite: ( site: ProviderSites[ SitesProviderId ] ) => Promise< void > | void;
+	findOnly?: boolean;
+	initialValues?: Record< string, string >;
+	onSite: (
+		site: ProviderSites[ SitesProviderId ],
+		input: Record< string, string >
+	) => Promise< void > | void;
 } ) {
 	const connector = useConnector();
 	const run = useCallback(
@@ -43,7 +50,7 @@ export function ConnectSiteForm( {
 				);
 				throw error;
 			} );
-			await onSite( site );
+			await onSite( site, input );
 		},
 	} );
 
@@ -57,6 +64,8 @@ export function ConnectSiteForm( {
 				onSubmit={ ( input ) => connect.mutate( input ) }
 				run={ run }
 				description={ description }
+				findOnly={ findOnly }
+				initialValues={ initialValues }
 			/>
 		)
 	);

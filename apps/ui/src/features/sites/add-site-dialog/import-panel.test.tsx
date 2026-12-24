@@ -10,7 +10,7 @@ const backup = new File( [ 'backup' ], 'studio-backup-My Store-2026-07-17.zip' )
 
 async function setup() {
 	const connector = createFakeConnector();
-	connector.readBlueprint.mockRejectedValue( new Error( 'No blueprint.json found in the ZIP.' ) );
+	connector.readBlueprint.mockResolvedValue( null );
 	connector.getFilePath.mockResolvedValue( '/tmp/backup.zip' );
 	const view = renderApp( { connector, path: '/?addSite=import' } );
 	const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
@@ -58,7 +58,9 @@ describe( 'Add site › Import', () => {
 			if ( isEmpty ) {
 				await screen.findByText( 'Couldn’t open the folder' );
 				expect(
-					screen.getByText( 'Choose a folder containing an existing WordPress site.' )
+					screen.getByText(
+						'Choose a folder containing an existing WordPress site or a static HTML site.'
+					)
 				).toBeVisible();
 				expect( screen.getByLabelText( 'Site folder' ) ).toHaveValue( previousPath );
 				expect( within( dialog ).getByText( backup.name ) ).toBeVisible();

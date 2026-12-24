@@ -1,6 +1,7 @@
 /**
  * Annotation inspector injected into a site page: the Desktop preview's
- * `<webview>` and the CLI's annotation browser both evaluate it after each load.
+ * `<webview>` and the CLI's annotation browser both evaluate it after each load,
+ * and a framed page's bridge runs it when the app sends it (`FRAME_INSPECTOR_SCRIPT`).
  *
  * The page only handles geometry: hover highlight, picking an element, and the
  * numbered markers. Note text and attachments stay with the host, which draws
@@ -16,6 +17,10 @@
  * forwarded too, so the host can handle them.
  */
 
+import {
+	FRAME_INSPECTOR_EVENT,
+	INSPECTOR_COMMAND_EVENT,
+} from '@studio/common/lib/preview-shortcuts-script';
 import { PLUS_ICON, RENAME_ICON } from '@studio/ds/icons/paths';
 import { createDrawingGeometry } from './drawing';
 import {
@@ -30,9 +35,7 @@ import { getAnnotationToolShortcut, type AnnotationTool } from './shortcuts';
 import type { VisualAnnotationTarget } from '@studio/agent/protocol/visual-annotations';
 
 export const INSPECTOR_BRIDGE_PREFIX = '__studio-inspector__:';
-export const INSPECTOR_COMMAND_EVENT = '__studio-inspector-command';
-
-export const DESIGN_INSPECTOR_EVENT = '__studio-design-inspector';
+export { FRAME_INSPECTOR_EVENT, INSPECTOR_COMMAND_EVENT };
 function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, setup = '' ) {
 	return String.raw`
 (() => {
@@ -306,12 +309,12 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 			return false;
 		}
 	}
-	function markerAnchor(point) {
+	function markerAnchor(point, inset = 24) {
 		const width = Math.min(innerWidth, document.documentElement.clientWidth || innerWidth);
 		const height = Math.min(innerHeight, document.documentElement.clientHeight || innerHeight);
 		if (point.left < 0 || point.left > width || point.top < 0 || point.top > height) return null;
-		const insetX = Math.min(24, width / 2);
-		const insetY = Math.min(24, height / 2);
+		const insetX = Math.min(inset, width / 2);
+		const insetY = Math.min(inset, height / 2);
 		return {
 			left: Math.max(insetX, Math.min(point.left, width - insetX)),
 			top: Math.max(insetY, Math.min(point.top, height - insetY)),
@@ -320,10 +323,18 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 	function anchor(note) {
 		const el = resolve(note);
 		if (!el && !note.documentRect) return null;
-		if (note.regions) {
-			for (const { documentRect: rect } of note.regions) {
-				const point = markerAnchor({ left: rect.left + rect.width - scrollX, top: rect.top - scrollY });
-				if (point) return point;
+		if (note.kind === 'region') {
+			for (const { documentRect: rect } of note.regions ?? [note]) {
+				const left = rect.left - scrollX;
+				const top = rect.top - scrollY;
+				if (left >= innerWidth || top >= innerHeight || left + rect.width <= 0 || top + rect.height <= 0) continue;
+				// The original corner can scroll out of view while the selection is still visible.
+				const right = left + rect.width;
+				const point = markerAnchor({ left: right, top }, 0)
+					|| markerAnchor({ left: right, top: top + rect.height }, 0)
+					|| markerAnchor({ left, top }, 0)
+					|| markerAnchor({ left, top: top + rect.height }, 0);
+				if (point) return { ...point, origin: { left: -scrollX, top: -scrollY } };
 			}
 			return null;
 		}
@@ -451,8 +462,17 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 			const number = marker.querySelector('.number');
 			if (number.textContent !== String(note.number)) number.textContent = String(note.number);
 			marker.setAttribute('aria-label', note.pending ? state.pendingAnnotationLabel : state.annotationLabel + ' ' + note.number);
-			marker.style.left = p.left + 'px';
-			marker.style.top = p.top + 'px';
+			// Keep the layout anchor stable when the editor moves the visible marker.
+			const corner = note.regionMarker && {
+				left: note.regionMarker.left - scrollX,
+				top: note.regionMarker.top - scrollY,
+			};
+			// Inset only the painted marker when no corner fits the full 32px circle.
+			const position = note.kind === 'region'
+				? markerAnchor(corner || p, 16) || markerAnchor(p, 16)
+				: p;
+			marker.style.left = position.left + 'px';
+			marker.style.top = position.top + 'px';
 			marker.onclick = (e) => {
 				e.preventDefault();
 				e.stopPropagation();
@@ -503,6 +523,12 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 		${ JSON.stringify( commandEvent ) },
 		(e) => {
 			if (!e.detail) return;
+			if (e.detail.pickAt) {
+				const { x, y } = e.detail.pickAt;
+				const element = document.elementFromPoint(x, y);
+				if (element && !state.busy && !host.contains(element)) pick(element, x, y);
+				return;
+			}
 			if (typeof e.detail.clearSelection === 'string') {
 				if (!gesture && pendingSelection?.id === e.detail.clearSelection) { clearSelection(); schedule(); }
 				return;
@@ -664,6 +690,11 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 		},
 		{ capture: true, signal: abort.signal }
 	);
+	function pick(element, clientX, clientY) {
+		selected = element;
+		hovered = selected;
+		emit({ type: 'pick', target: metadata(selected, { clientX, clientY }), anchor: markerAnchor({ left: clientX, top: clientY }) });
+	}
 	document.addEventListener(
 		'click',
 		(e) => {
@@ -673,9 +704,7 @@ function inspectorScript( emit: string, commandEvent = INSPECTOR_COMMAND_EVENT, 
 			if (suppressClick) { suppressClick = false; return; }
 			if (state.busy || state.tool === 'draw') return;
 			if (!(e.target instanceof Element)) return;
-			selected = e.target;
-			hovered = selected;
-			emit({ type: 'pick', target: metadata(selected, e), anchor: markerAnchor({ left: e.clientX, top: e.clientY }) });
+			pick(e.target, e.clientX, e.clientY);
 		},
 		{ capture: true, signal: abort.signal }
 	);
@@ -772,8 +801,9 @@ export function isolatedInspectorScript( binding: string, commandEvent: string )
 		commandEvent
 	);
 }
-export const DESIGN_INSPECTOR_SCRIPT = inspectorScript(
-	`window.dispatchEvent(new CustomEvent('${ DESIGN_INSPECTOR_EVENT }', {detail: PREFIX + JSON.stringify(event)}));`
+// The inspector for a frame: the design system's, and a site page's, whose bridge passes it on.
+export const FRAME_INSPECTOR_SCRIPT = inspectorScript(
+	`window.dispatchEvent(new CustomEvent('${ FRAME_INSPECTOR_EVENT }', {detail: PREFIX + JSON.stringify(event)}));`
 );
 
 export type BrowserShortcutCommand = 'back' | 'forward' | 'reload';
@@ -783,12 +813,17 @@ interface Point {
 	top: number;
 }
 
+interface InspectorAnchor extends Point {
+	// The document origin stays accurate even when the marker is inset from the edge.
+	origin?: Point;
+}
+
 export type InspectorEvent =
 	| { type: 'selection'; selection: InspectorSelection | null }
 	| { type: 'annotation-tool'; tool: AnnotationTool }
-	| { type: 'pick'; target: VisualAnnotationTarget; anchor: Point }
-	| { type: 'edit'; id: string; anchor: Point }
-	| { type: 'anchor'; id: string; anchor: Point | null }
+	| { type: 'pick'; target: VisualAnnotationTarget; anchor: InspectorAnchor }
+	| { type: 'edit'; id: string; anchor: InspectorAnchor }
+	| { type: 'anchor'; id: string; anchor: InspectorAnchor | null }
 	| { type: 'escape' }
 	| { type: 'browser-command'; command: BrowserShortcutCommand };
 
@@ -872,7 +907,11 @@ export function parseInspectorMessage(
 		return null;
 	}
 	if ( ! isData( data ) ) return null;
-	const anchor = point( data.anchor, offset );
+	const anchor: InspectorAnchor | null = point( data.anchor, offset );
+	if ( anchor && isData( data.anchor ) ) {
+		const origin = point( data.anchor.origin, offset );
+		if ( origin ) anchor.origin = origin;
+	}
 	switch ( data.type ) {
 		case 'annotation-tool':
 			return data.tool === 'select' || data.tool === 'draw'

@@ -5,6 +5,7 @@ import { readConfig } from '@studio/common/lib/config/store';
 import { REPORT_ISSUE_URL } from '@studio/common/lib/docs-links';
 import { sendStudioFeedback } from '@studio/common/lib/feedback';
 import { arePathsEqual } from '@studio/common/lib/fs-utils';
+import { decodePassword } from '@studio/common/lib/passwords';
 import { getRemoteSites } from '@studio/common/lib/remote-sites';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { usesReprintPull } from '@studio/common/lib/sync/reprint-pull';
@@ -15,6 +16,7 @@ import { listAccountSites, openLiveSite } from '@studio/common/sites/remote-site
 import { getProviderSites, parseRemoteSite, SITES_PROVIDER_IDS } from '@studio/providers';
 import { getProviderServices } from '@studio/providers/services';
 import { getStudioUserAgent, resolveImageGenerator } from 'cli/ai/auth';
+import { runCommand as runSetSiteCommand } from 'cli/commands/config/set';
 import { runCommand as runDomainAddCommand } from 'cli/commands/domain/add';
 import { runCommand as runDomainCheckCommand } from 'cli/commands/domain/check';
 import {
@@ -43,6 +45,7 @@ import { runCommand as runStartSiteCommand } from 'cli/commands/site/start';
 import { getSiteStatus } from 'cli/commands/site/status';
 import { Mode as StopMode, runCommand as runStopSiteCommand } from 'cli/commands/site/stop';
 import { getWpComSites } from 'cli/lib/api';
+import { openBlueprintSource } from 'cli/lib/blueprint-library';
 import { findSiteByFolder, getSiteByFolder, getSiteUrl } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { pullSelectionFromSyncOptions } from 'cli/lib/pull/pull-selection';
@@ -51,6 +54,7 @@ import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
 import { parseSyncOptions } from 'cli/lib/sync-api';
 import { recordTracksEvent, withTracksProps } from 'cli/lib/tracks';
+import { untildify } from 'cli/lib/utils';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
 import { coerceWpVersionOption, resolveReleasedWpVersion } from 'cli/lib/wp-version-option';
 import { authRequiredError } from 'cli/lib/wpcom-auth';
@@ -90,7 +94,8 @@ function toHostSite( site: ConfigSite ): HostSite {
 		path: site.path,
 		url: getSiteUrl( site ),
 		phpVersion: site.phpVersion,
-		adminPassword: site.adminPassword,
+		adminUsername: site.adminUsername,
+		adminPassword: site.adminPassword && decodePassword( site.adminPassword ),
 	};
 }
 
@@ -135,9 +140,11 @@ async function withDaemon< T >( fn: () => Promise< T > ): Promise< T > {
 export const cliAgentHost: StudioAgentHost = {
 	sitesRoot: STUDIO_SITES_ROOT,
 	imageGenerator: resolveImageGenerator,
-	openLiveSite: async ( remoteSite ) => {
+	openLiveSite: async ( remoteSite, options ) => {
 		const { provider, identifier } = parseRemoteSite( remoteSite );
-		return identifier ? openLiveSite( getProviderServices( provider ), identifier ) : undefined;
+		return identifier
+			? openLiveSite( getProviderServices( provider ), identifier, options )
+			: undefined;
 	},
 	sites: {
 		resolve: async ( nameOrPath ) => toHostSite( await resolveSite( nameOrPath ) ),
@@ -149,20 +156,51 @@ export const cliAgentHost: StudioAgentHost = {
 		list: () => listSites(),
 		status: ( site ) =>
 			withDaemon( async () => getSiteStatus( await getSiteByFolder( site.path ) ) ),
-		create: async ( name, sitePath, onProgress, options = {} ) =>
-			runCreateSiteCommand(
+		create: async ( name, sitePath, onProgress, options = {} ) => {
+			const wpVersion = await resolveReleasedWpVersion(
+				coerceWpVersionOption( options.wpVersion ?? DEFAULT_WORDPRESS_VERSION )
+			);
+			await using blueprint = options.blueprint
+				? await openBlueprintSource( untildify( options.blueprint ) )
+				: undefined;
+			await runCreateSiteCommand(
 				sitePath,
 				{
 					name,
-					wpVersion: await resolveReleasedWpVersion(
-						coerceWpVersionOption( options.wpVersion ?? DEFAULT_WORDPRESS_VERSION )
-					),
+					wpVersion,
 					phpVersion: options.phpVersion ?? DEFAULT_PHP_VERSION,
-					fileAccess: SITE_FILE_ACCESS_ALL_FILES,
-					enableHttps: false,
+					fileAccess: options.fileAccess ?? SITE_FILE_ACCESS_ALL_FILES,
+					customDomain: options.customDomain,
+					enableHttps: !! options.enableHttps,
+					blueprint: blueprint && { contents: blueprint.blueprint, uri: blueprint.path },
+					adminUsername: options.adminUsername,
+					adminEmail: options.adminEmail,
 					noStart: false,
 					skipBrowser: true,
 					skipLogDetails: true,
+				},
+				new Logger( { onProgress } )
+			);
+		},
+		set: ( site, options, onProgress ) =>
+			runSetSiteCommand(
+				site.path,
+				{
+					name: options.name,
+					port: options.port,
+					domain: options.customDomain,
+					https: options.enableHttps,
+					php: options.phpVersion,
+					wp: options.wpVersion && coerceWpVersionOption( options.wpVersion ),
+					fileAccess: options.fileAccess,
+					xdebug: options.xdebug,
+					phpWorkers: options.phpWorkers,
+					adminUsername: options.adminUsername,
+					adminEmail: options.adminEmail,
+					debugLog: options.debugLog,
+					debugDisplay: options.debugDisplay,
+					scriptDebug: options.scriptDebug,
+					environmentType: options.environmentType,
 				},
 				new Logger( { onProgress } )
 			),
@@ -176,16 +214,7 @@ export const cliAgentHost: StudioAgentHost = {
 		import: ( site, file, onProgress ) =>
 			runImportCommand( site.path, file, false, false, new Logger( { onProgress } ) ),
 		export: ( site, file, mode, onProgress ) =>
-			runExportCommand(
-				site.path,
-				file,
-				mode,
-				false,
-				undefined,
-				false,
-				false,
-				new Logger( { onProgress } )
-			),
+			runExportCommand( site.path, file, mode, new Logger( { onProgress } ) ),
 		wpCli: ( site, args, signal ) =>
 			withDaemon( async () => {
 				signal?.throwIfAborted();

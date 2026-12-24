@@ -1,0 +1,7 @@
+.prompt {
+	composes: filled from './session-view/conversation/bubble.module.css';
+	width: fit-content;
+	white-space: pre-wrap;
+	user-select: text;
+	margin-inline-start: auto;
+}

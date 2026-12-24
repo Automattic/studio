@@ -4,6 +4,7 @@ import {
 	type ComposerAttachment,
 	type ComposerSendAttachments,
 	type ComposerFileAttachment,
+	type ComposerImageAttachment,
 } from '@studio/agent/protocol/composer-attachments';
 import {
 	formatVisualAnnotationsPrompt,
@@ -13,7 +14,7 @@ import {
 	type VisualAnnotation,
 } from '@studio/agent/protocol/visual-annotations';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import type { PreviewAnnotation } from './store';
+import { isAnnotationCapture, type PreviewAnnotation } from './store';
 
 function truncateText( text: string, maxLength: number ): string {
 	if ( text.length <= maxLength ) {
@@ -28,6 +29,7 @@ function describeElement( note: VisualAnnotation ): string | undefined {
 	if ( note.kind === 'region' )
 		return note.regions?.length ? __( 'Selected areas' ) : __( 'Selected area' );
 	if ( note.kind === 'drawing' ) return __( 'Drawing' );
+	if ( note.path?.startsWith( 'chat-image:' ) ) return note.path.slice( 'chat-image:'.length );
 	if ( note.designToken ) return note.designToken;
 	if ( note.email && ! note.tag ) return `paragraph ${ ( note.email.paragraph ?? 0 ) + 1 }`;
 	if ( ! note.tag ) return undefined;
@@ -43,12 +45,32 @@ function describeElement( note: VisualAnnotation ): string | undefined {
 export function annotationSubmission(
 	text: string,
 	attachments: ComposerAttachment[],
-	notes: PreviewAnnotation[]
+	notes: PreviewAnnotation[],
+	photo?: ComposerImageAttachment
 ) {
+	// A point has no crop. Attach the source once, even for several points on the same photo.
+	const firstPoint = notes.find(
+		( note ) => ! note.kind && note.path?.startsWith( 'chat-image:' )
+	);
+	if (
+		photo &&
+		firstPoint &&
+		! [ ...attachments, ...notes.flatMap( ( note ) => note.images ) ].some(
+			( item ) => item.kind === 'image' && item.dataBase64 === photo.dataBase64
+		)
+	) {
+		notes = notes.map( ( note ) =>
+			note === firstPoint ? { ...note, images: [ photo, ...note.images ] } : note
+		);
+	}
 	const all = toComposerSendAttachments( [
 		...attachments,
 		...notes.flatMap( ( note ) => note.images ),
 	] );
+	for ( const image of all.images ) {
+		if ( notes.some( ( note ) => isAnnotationCapture( note, image.id ) ) )
+			image.annotationCapture = true;
+	}
 	return buildAnnotationSubmission(
 		text,
 		all,
@@ -58,6 +80,7 @@ export function annotationSubmission(
 				batched: _batched,
 				drawing: _drawing,
 				capturedImageId: _captured,
+				regionMarker: _regionMarker,
 				images,
 				...note
 			} ) => ( { ...note, images: images.map( ( { id } ) => ( { id } ) ) } )
@@ -102,7 +125,31 @@ export function buildAnnotationSubmission(
 	validateStudioChatImages( images );
 	validateStudioVisualAnnotations( visualAnnotations, images );
 	return {
-		prompt: [ message, formatVisualAnnotationsPrompt( notes, images ) ]
+		prompt: [
+			message,
+			notes.length && notes.every( ( note ) => note.path?.startsWith( 'chat-image:' ) )
+				? 'Annotations on a chat image. Points are fractions from the top left of the original image. Areas are in viewport pixels. Attachment numbers start at 1.\n' +
+				  notes
+						.map( ( note ) =>
+							JSON.stringify( {
+								image: note.path?.slice( 'chat-image:'.length ),
+								comment: note.comment.trim(),
+								kind: note.kind ?? 'point',
+								point: note.kind ? undefined : note.point,
+								area: note.kind ? note.documentRect : undefined,
+								viewport: note.viewport,
+								areas: note.regions?.map( ( { documentRect, viewport } ) => ( {
+									documentRect,
+									viewport,
+								} ) ),
+								attachedImages: note.images.map(
+									( ref ) => images.findIndex( ( image ) => image.id === ref.id ) + 1
+								),
+							} )
+						)
+						.join( '\n' )
+				: formatVisualAnnotationsPrompt( notes, images ),
+		]
 			.filter( Boolean )
 			.join( '\n\n' ),
 		options: {

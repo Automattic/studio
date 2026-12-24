@@ -1,4 +1,5 @@
 export { DirectionProvider } from '@base-ui/react/direction-provider';
+export * as ActionList from './action-list';
 export * from './alert';
 export * from './attachment';
 export * from './attachment-chip';
@@ -30,7 +31,6 @@ export * from './progress';
 export * from './questionnaire';
 export * from './resize-handle';
 export * from './select';
-export * from './scroll-blur';
 export * from './sidebar';
 export * from './skeleton';
 export * from './slider';

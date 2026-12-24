@@ -10,6 +10,7 @@ import {
 	type ReactNode,
 } from 'react';
 import { useConnector } from '@/data/core';
+import { NARROW_WORKSPACE_QUERY } from '@/data/resizable-panels';
 import { isSiteRestarting } from '@/data/site-restarts';
 
 export interface PreviewTab {
@@ -98,26 +99,34 @@ export function PreviewTabsProvider( { children }: { children: ReactNode } ) {
 	);
 }
 
-/**
- * Opens a path in a new tab, or in the only tab when `reuse` is set. Unlike `usePreviewTabs`,
- * it doesn't render its caller again when tabs change.
- */
+function openPath( path: string | null, { reuse = false, background = false } = {} ) {
+	const narrow = window.matchMedia( NARROW_WORKSPACE_QUERY ).matches;
+	const id = crypto.randomUUID();
+	return ( current: PreviewTabWorkspace ): PreviewTabWorkspace => {
+		if ( narrow || ( reuse && current.tabs.length === 1 ) ) {
+			if ( path === null ) return current;
+			return {
+				...current,
+				tabs: current.tabs.map( ( tab ) =>
+					tab.id === current.selectedId ? { ...tab, path, title: null } : tab
+				),
+			};
+		}
+		return {
+			...current,
+			tabs: [ ...current.tabs, { id, path, title: null } ],
+			selectedId: background ? current.selectedId : id,
+			focusRequest: current.focusRequest + ( background ? 0 : 1 ),
+		};
+	};
+}
+
+// Unlike usePreviewTabs, callers don't render again when tabs change.
 export function useOpenPreviewTab( key: string ) {
 	const update = useContext( UpdateContext );
 	if ( ! update ) throw new Error( 'PreviewTabsProvider is required' );
-	return ( path: string, { reuse = false } = {} ) => {
-		const id = crypto.randomUUID();
-		update( key, initialWorkspace( key ), ( current ) =>
-			reuse && current.tabs.length === 1
-				? { ...current, tabs: [ { ...current.tabs[ 0 ], path, title: null } ] }
-				: {
-						...current,
-						tabs: [ ...current.tabs, { id, path, title: null } ],
-						selectedId: id,
-						focusRequest: current.focusRequest + 1,
-				  }
-		);
-	};
+	return ( path: string, { reuse = false } = {} ) =>
+		update( key, initialWorkspace( key ), openPath( path, { reuse } ) );
 }
 export function usePreviewTabs( key: string, initialPath = '/' ) {
 	const context = useContext( Context );
@@ -150,13 +159,7 @@ export function usePreviewTabs( key: string, initialPath = '/' ) {
 	);
 	const add = useCallback(
 		( path: string | null = null, { background = false }: { background?: boolean } = {} ) => {
-			const id = crypto.randomUUID();
-			update( ( current ) => ( {
-				...current,
-				tabs: [ ...current.tabs, { id, path, title: null } ],
-				selectedId: background ? current.selectedId : id,
-				focusRequest: current.focusRequest + ( background ? 0 : 1 ),
-			} ) );
+			update( openPath( path, { background } ) );
 		},
 		[ update ]
 	);

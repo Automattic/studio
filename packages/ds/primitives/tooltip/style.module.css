@@ -11,6 +11,7 @@
 		align-items: center;
 		width: fit-content;
 		max-width: 320px;
+		overflow-wrap: anywhere;
 		padding: var( --space-1_5 ) var( --space-2_5 );
 		border-radius: var( --radius-lg );
 		font-size: var( --text-xs );

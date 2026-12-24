@@ -10,7 +10,7 @@ function createSite( overrides: Partial< SiteDetails > = {} ): SiteDetails {
 		path: '/Users/example/Studio/site-one',
 		port: 8881,
 		running: false,
-		phpVersion: '8.2',
+		phpVersion: '8.3',
 		...overrides,
 	};
 }
@@ -34,14 +34,15 @@ async function runBeforeLoad(
 	sites: SiteDetails[] | Error,
 	sessions: AiSessionSummary[],
 	search: Record< string, string > = {},
-	connected = false
+	connected = false,
+	inSidebar = true
 ) {
 	const context = {
 		queryClient: {
 			fetchQuery: async ( { queryFn }: { queryFn: () => unknown } ) => queryFn(),
 		},
 		connector: {
-			capabilities: { remoteChats: true },
+			capabilities: {},
 			getSites: async () => {
 				if ( sites instanceof Error ) throw sites;
 				return sites;
@@ -51,7 +52,15 @@ async function runBeforeLoad(
 			getAiSettings: async () => undefined,
 			listAccountSites: async ( provider: string ) =>
 				connected && provider === 'wpcom'
-					? [ { id: 42, name: 'Live', url: 'https://live.example', syncSupport: 'syncable' } ]
+					? [
+							{
+								id: 42,
+								inSidebar,
+								name: 'Live',
+								url: 'https://live.example',
+								syncSupport: 'syncable',
+							},
+					  ]
 					: [],
 		},
 	};
@@ -167,6 +176,11 @@ describe( 'indexRoute.beforeLoad', () => {
 		);
 		expect( redirect.to ).toBe( '/sites/$siteId/new' );
 		expect( redirect.params ).toEqual( { siteId: 'site-2' } );
+	} );
+
+	it( 'does not open an account site until it has been added, even after a previous visit', async () => {
+		rememberVisit( 'wpcom:42' );
+		expect( await runBeforeLoad( [], [], {}, true, false ) ).toMatchObject( { to: '/sites' } );
 	} );
 
 	it( 'returns to the live site last visited', async () => {

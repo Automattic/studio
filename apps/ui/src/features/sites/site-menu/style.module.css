@@ -21,10 +21,6 @@
 	min-width: 180px;
 }
 
-.sidebarStopIcon {
-	color: var( --sidebar-site-stop );
-}
-
 .stopLabel::before {
 	content: '';
 	position: absolute;
@@ -39,9 +35,19 @@
 	font-size: var( --text-xs );
 }
 
+@container site-header ( max-width: 320px ) {
+	@media ( width < 720px ) {
+		.trigger:has( .siteName:not( .liveSiteName ) ) [data-icon='inline-start'] {
+			display: none;
+		}
+	}
+}
+
 @container site-header ( max-width: 240px ) {
-	.siteName:not( .liveSiteName ) {
-		display: none;
+	@media ( width >= 720px ) {
+		.siteName:not( .liveSiteName ) {
+			display: none;
+		}
 	}
 }
 

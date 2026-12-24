@@ -5,6 +5,10 @@
 	-webkit-app-region: no-drag;
 }
 
+.root button {
+	transition: none;
+}
+
 .root:dir( rtl ) svg {
 	transform: scaleX( -1 );
 }

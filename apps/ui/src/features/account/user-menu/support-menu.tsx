@@ -44,10 +44,12 @@ export function SupportMenu() {
 						{ displayShortcut.primary( KEYBOARD_SETTINGS_SHORTCUT_KEY ) }
 					</Menu.Shortcut>
 				</Menu.Item>
-				<Menu.Item onClick={ openFeedback }>
-					<MessageSquareTextIcon />
-					{ __( 'Send feedback' ) }
-				</Menu.Item>
+				{ openFeedback && (
+					<Menu.Item onClick={ openFeedback }>
+						<MessageSquareTextIcon />
+						{ __( 'Send feedback' ) }
+					</Menu.Item>
+				) }
 			</Menu.SubmenuPopup>
 		</Menu.SubmenuRoot>
 	);

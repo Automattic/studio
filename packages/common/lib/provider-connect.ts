@@ -73,10 +73,8 @@ async function listenForRedirect(
 	} );
 	redirect.catch( () => undefined );
 	const id = crypto.randomUUID();
-	// Registered paths cannot vary per attempt. Those redirects must carry the original state.
-	const path = nativeUri
-		? new URL( nativeUri ).pathname
-		: callbackPath ?? `${ CALLBACK_PATH }/${ id }`;
+	// A provider's own path or deep link is fixed, so those redirects must carry the original state.
+	const path = nativeUri ? new URL( nativeUri ).pathname : callbackPath ?? CALLBACK_PATH;
 	const close = () => {
 		clearTimeout( timeout );
 		callback.server?.closeAllConnections();
@@ -118,8 +116,10 @@ async function listenForRedirect(
 		close();
 		assertProviderConnectAttempt( provider, attemptId );
 	}
-	listeners.set( provider, { id, path, redirect, deliver, close } );
+	// Providers that register a client for Studio bind it to this address, so it stays the same
+	// across sign-ins but for the port, which loopback redirects may change (RFC 8252).
 	const { port } = server.address() as { port: number };
+	listeners.set( provider, { id, path, redirect, deliver, close } );
 	return `http://127.0.0.1:${ port }${ path }`;
 }
 
@@ -185,14 +185,14 @@ export async function receiveRedirect(
 			...( pasteUrl ? [ pasteUrl().then( ( pasted ) => new URL( pasted.trim() ) ) ] : [] ),
 		] );
 		const original = listener.handoff ?? handoff;
-		if (
-			url.pathname !== listener.path ||
-			( original.state && url.searchParams.get( 'state' ) !== original.state )
-		) {
+		if ( url.pathname !== listener.path ) {
 			throw new ConnectError( __( 'That sign-in was for another attempt. Try again.' ) );
 		}
 		if ( url.searchParams.get( 'error' ) ) {
 			throw new ConnectError( __( 'Signing in was declined.' ), 'denied' );
+		}
+		if ( original.state && url.searchParams.get( 'state' ) !== original.state ) {
+			throw new ConnectError( __( 'That sign-in was for another attempt. Try again.' ) );
 		}
 		return { ...Object.fromEntries( url.searchParams ), ...original };
 	} finally {

@@ -2,8 +2,9 @@ import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environmen
 import { getProvider, getProviderSites, parseRemoteSite } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { Type } from 'typebox';
-import { defineTool, REMOTE_OVERWRITE } from './define-tool';
-import { describeRemoteSite, textResult } from './utils';
+import { defineTool, REMOTE_OVERWRITE } from '@studio/agent/core/tools/define-tool';
+import { describeRemoteSite, textResult } from '@studio/agent/core/tools/utils';
+import { ToolError } from '@studio/agent/core/tools/tool-error';
 
 export const pullSiteTool = defineTool(
 	'site_pull',
@@ -26,7 +27,7 @@ export const pullSiteTool = defineTool(
 	},
 	async ( args, context ) => {
 		try {
-			const { provider, identifier } = parseRemoteSite( args.remoteSite );
+			const { provider } = parseRemoteSite( args.remoteSite );
 			if ( ! getProviderSites( provider ).pull ) {
 				throw new Error(
 					`${ getProvider( provider ).label } sites can only be published to, not pulled.`
@@ -36,7 +37,7 @@ export const pullSiteTool = defineTool(
 			const remoteSite = await context.host.sync.pull(
 				site,
 				args.options ?? 'all',
-				identifier,
+				args.remoteSite,
 				context.onProgress,
 				context.signal
 			);
@@ -49,8 +50,9 @@ export const pullSiteTool = defineTool(
 					: 'Pull cancelled.'
 			);
 		} catch ( error ) {
-			throw new Error(
-				`Failed to pull site: ${ error instanceof Error ? error.message : String( error ) }`
+			throw new ToolError(
+				`Failed to pull site: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
 			);
 		}
 	},

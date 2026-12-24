@@ -12,5 +12,10 @@ export {
 } from './session-view/conversation/transcript-items';
 export { SessionHeader } from './session-view/session-header';
 export { getSessionTitle } from './session-view/session-chat-actions';
+export { SiteConversationView } from './site-conversation';
 export { SiteWorkspace } from './site-workspace';
 export { useTextContextMenu } from './use-text-context-menu';
+export { ChatPreview } from './chat-preview';
+export { StartComposer, type StartNotice } from './session-view/start-composer';
+export { pendingPreviewChat, type SitePrompt } from './pending-preview-chat';
+export { PreviewStart } from './session-view/preview-start';

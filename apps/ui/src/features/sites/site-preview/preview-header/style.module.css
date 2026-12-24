@@ -3,7 +3,6 @@
 	composes: toolbar from '../responsive-preview/style.module.css';
 	--preview-toolbar-overflow: visible;
 
-	padding-top: var( --band-inset );
 	border-top: 1px solid var( --border );
 	position: relative;
 	-webkit-app-region: drag;
@@ -47,7 +46,7 @@
 .navigation {
 	display: flex;
 	align-items: center;
-	gap: var( --band-gap );
+	gap: var( --sidebar-action-gap );
 }
 
 .previewActions[hidden] {

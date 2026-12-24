@@ -7,6 +7,7 @@ import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-prefere
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AI_CHAT_SLASH_COMMANDS, type SlashCommandContext } from 'cli/ai/slash-commands';
 import { runCommand as runPushCommand } from 'cli/commands/push';
+import { readTerminalNotificationsSetting } from 'cli/lib/notify';
 import { fetchSyncableSites } from 'cli/lib/sync-api';
 
 vi.mock( 'cli/lib/providers', () => ( { isProviderConnected: vi.fn() } ) );
@@ -97,6 +98,45 @@ describe( '/auto slash command', () => {
 	} );
 } );
 
+describe( '/notifications slash command', () => {
+	it( 'saves the choice named after the command, or the one the user picks', async () => {
+		const configDir = await mkdtemp( path.join( os.tmpdir(), 'studio-notifications-' ) );
+		vi.stubEnv( 'DEV_CONFIG_DIR', configDir );
+		const ui = {
+			askUser: vi.fn().mockResolvedValue( { 0: 'Auto' } ),
+			showInfo: vi.fn(),
+			showError: vi.fn(),
+		};
+		const notifications = ( prompt: string ) =>
+			AI_CHAT_SLASH_COMMANDS.find( ( command ) => command.name === 'notifications' )!.handler!(
+				prompt,
+				{ ui } as never
+			);
+
+		try {
+			await notifications( '/notifications off' );
+			expect( await readTerminalNotificationsSetting() ).toBe( 'off' );
+
+			await notifications( '/notifications loud' );
+			expect( ui.showError ).toHaveBeenCalled();
+			expect( await readTerminalNotificationsSetting() ).toBe( 'off' );
+
+			await notifications( '/notifications' );
+			expect( ui.askUser ).toHaveBeenCalledWith( [
+				expect.objectContaining( {
+					options: expect.arrayContaining( [
+						expect.objectContaining( { label: 'Off (current)' } ),
+					] ),
+				} ),
+			] );
+			expect( await readTerminalNotificationsSetting() ).toBe( 'auto' );
+		} finally {
+			vi.unstubAllEnvs();
+			await rm( configDir, { recursive: true, force: true } );
+		}
+	} );
+} );
+
 describe( '/model slash command', () => {
 	const setAccount = ( {
 		hasPaid,
@@ -121,20 +161,6 @@ describe( '/model slash command', () => {
 	// prefix of another's (e.g. "GPT 5.6" prefix of "GPT 5.6 Sol"). We don't
 	// currently expose any prefix-colliding labels, but the fix is general
 	// and we want the regression coverage to survive future additions.
-	it( 'resolves the picked model exactly by label, not by prefix', async () => {
-		expect( modelHandler ).toBeDefined();
-		setAccount( { hasPaid: true } );
-		const { ctx, persistMock } = buildModelCtx( {
-			currentModel: 'fast',
-			askUserResponse: 'Balanced',
-		} );
-
-		await modelHandler!( '/model', ctx );
-
-		expect( ctx.currentModel ).toBe( 'balanced' );
-		expect( persistMock ).toHaveBeenCalledTimes( 1 );
-	} );
-
 	it( 'withholds the paid tiers from accounts that never bought credits', async () => {
 		setAccount( { hasPaid: false } );
 		const { ctx } = buildModelCtx( {

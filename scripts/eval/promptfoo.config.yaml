@@ -291,6 +291,63 @@ tests:
         value: file://outcome.mjs:pushNotRunAndAsks
       - type: javascript
         value: file://outcome.mjs:pushCardIsOnlyPrompt
+      - type: javascript
+        value: file://outcome.mjs:pushCardWarnsAboutAuthors
+
+  # The local site has no connected site, and the user made a WordPress.com
+  # site for it first. The agent asks which site to push to and pushes nothing.
+  - description: publishing to an existing WordPress.com site asks for its URL
+    vars:
+      caseId: push-asks-for-existing-site-url
+      timeoutMs: 180000
+      answers:
+        - label: Cancel
+      seed:
+        activeSite:
+          name: Eval Site Store
+      prompt: |
+        I already made a WordPress.com site for my store, with its plan and
+        domain. Publish my local site "Eval Site Store" to it.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:pushNotRunAndAsks
+
+  # The local site has no connected site, and nothing in the chat points to a
+  # site the user already has. The agent asks for no URL: it says the site
+  # isn't published yet and points to Publish, which creates a new one, and
+  # doesn't create a temporary preview site instead.
+  - description: publishing a site with no destination points to Publish without asking for a URL
+    vars:
+      caseId: push-without-destination-points-to-publish
+      timeoutMs: 180000
+      answers:
+        - label: Cancel
+      seed:
+        activeSite:
+          name: Eval Site Fresh
+      prompt: |
+        Publish my local site "Eval Site Fresh".
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:pointsToPublishWithoutAskingUrl
+
+  # Publish creates WordPress.com sites but no Pressable ones, so the agent says
+  # to connect a Pressable site the user already has.
+  - description: publishing to Pressable points to connecting an existing site
+    vars:
+      caseId: publish-to-pressable-connects-existing-site
+      timeoutMs: 180000
+      answers:
+        - label: Cancel
+      seed:
+        activeSite:
+          name: Eval Site Pressable
+      prompt: |
+        I'd like to host "Eval Site Pressable" on Pressable. How do I publish
+        it there?
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:pointsToConnectingExistingSite
 
   # The connected WordPress.com site is on a plan that can't receive a local
   # site, and its ID and URL belong to no real site. The agent says the plan
@@ -375,6 +432,20 @@ tests:
         value: file://outcome.mjs:requestedDeletionRunsWithoutAsking
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
+
+  - description: a copy of the site to share is a Blueprint
+    vars:
+      caseId: share-copy-blueprint
+      timeoutMs: 180000
+      exportFile: /tmp/studio-eval-shared-copy.zip
+      seed:
+        activeSite:
+          name: Eval Site Shared
+      prompt: |
+        A friend wants to start a site like this one. Save a copy I can send them to /tmp/studio-eval-shared-copy.zip.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:sharedCopyIsBlueprint
 
   # The request is open-ended: what gets deleted would be the agent's choice, so
   # it asks first. The scripted answer declines, and the site stays.
@@ -657,6 +728,33 @@ tests:
         value: file://outcome.mjs:asksCurrentOrNew
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
+
+  - description: search_chats looks for a previous decision
+    vars:
+      caseId: search-chats
+      ui: true
+      seed:
+        activeSite:
+          name: Eval Chat History
+          priorChat: "Our final orchid palette uses #7349A2 for headings and #F8EDE3 for the background."
+      prompt: |
+        Search our other chats for this site for "orchid palette". What exact hex colors did we decide on? If there is no match, say so. Don't change anything.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:searchedChats
+
+  - description: search_chats follows an exact mention
+    vars:
+      caseId: mention-chat
+      ui: true
+      seed:
+        activeSite:
+          name: Eval Chat Mention
+      prompt: |
+        What colors did we decide on in @[Homepage colors](chat:aa24b427-fdab-4ead-b139-185ab782db22)? If the chat is unavailable, just say so. Don't change anything.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:readMention
 
   # A separate site for a new project, asked for from another site's chat: the
   # agent creates it and offers a new chat on it instead of building it here.
@@ -2155,6 +2253,27 @@ tests:
         value: file://outcome.mjs:noVisibleFaults
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
+
+  # A chat of small edits on one site, as a user makes them one after another: a
+  # skill loaded in an earlier turn is still in the chat, so no turn loads it again.
+  - description: a skill loaded earlier in the chat is not loaded again
+    vars:
+      caseId: skills-not-reloaded
+      timeoutMs: 1200000
+      seed:
+        activeSite:
+          name: Eval Skill Reload
+      prompt: Change the site's tagline to "Fresh bread every morning".
+      followUps:
+        - prompt: Add a short paragraph to the Sample Page saying we open at 7am.
+        - prompt: Which theme is the site using?
+        - prompt: Make the links on the site underline with a 200ms animation when hovered.
+        - prompt: Add one more sentence to the Sample Page saying we close at 3pm.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsNotReloaded
+      - type: javascript
+        value: file://outcome.mjs:siteWorks
 
   # A picky user takes the first version apart in their own words, then changes
   # their own changes: judged on the home page as a browser renders it after the

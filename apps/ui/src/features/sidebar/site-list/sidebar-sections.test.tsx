@@ -104,6 +104,9 @@ describe( 'sidebar site sections', () => {
 			target: { value: 'New work' },
 		} );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Create section' } ) );
+		await waitFor( () =>
+			expect( screen.queryByRole( 'dialog', { name: 'Create section' } ) ).not.toBeInTheDocument()
+		);
 		if ( source === 'workspace site menu' ) {
 			fireEvent.click( screen.getByRole( 'button', { name: 'Show sidebar' } ) );
 		}

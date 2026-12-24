@@ -6,7 +6,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { readConfig } from '@studio/common/lib/config/store';
 import { browserConfig, SUPPORTED_BROWSERS, type SupportedBrowser } from './browser';
 
-export async function readPreferredBrowser(): Promise< SupportedBrowser | null > {
+async function readPreferredBrowser(): Promise< SupportedBrowser | null > {
 	const { preferredBrowser } = ( await readConfig() ).preferences;
 	return SUPPORTED_BROWSERS.includes( preferredBrowser as SupportedBrowser )
 		? ( preferredBrowser as SupportedBrowser )

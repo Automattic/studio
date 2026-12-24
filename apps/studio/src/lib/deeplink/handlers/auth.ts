@@ -32,6 +32,13 @@ export async function handleAuthDeeplink( urlObject: URL ): Promise< void > {
 	// Any page can open a wp-studio:// link, so accept only the answer to a sign-in this app started.
 	if ( ! context ) {
 		console.warn( 'Ignoring a sign-in link that does not match a sign-in started in Studio' );
+		if ( ! ( await readAuthToken() ) ) {
+			await dialog.showMessageBox( await getMainWindow(), {
+				type: 'error',
+				message: __( 'This sign-in link is no longer valid' ),
+				detail: __( 'Log in to WordPress.com again from WordPress Studio.' ),
+			} );
+		}
 		return;
 	}
 	const authProps = getAuthTracksProps( context );

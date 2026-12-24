@@ -68,13 +68,15 @@ const providersSchema = z.looseObject( {
 
 // Read field by field in `../user-settings/user-preferences.ts`, which falls back to each default.
 const preferencesSchema = z.looseObject( {
+	// WordPress.com site IDs removed from the sidebar, by account.
+	hiddenWpcomSites: optional( z.record( z.string(), z.array( z.number() ) ) ),
 	locale: optional( z.string() ),
 	analyticsOptOut: optional( z.boolean() ),
 	selectedSkills: optional( z.array( z.string() ) ),
 	// False when the user switched their global agent instructions off.
 	globalInstructionsEnabled: optional( z.boolean() ),
-	// False when the user switched WordPress.com pulls back to a Jetpack Backup.
-	reprintPull: optional( z.boolean() ),
+	// The experimental features the user turned on or off, by id (`../experimental-features.ts`).
+	experimentalFeatures: optional( z.record( z.string(), z.boolean() ) ),
 	onboardingCompleted: optional( z.boolean() ),
 	// The person has seen that usage statistics are linked to their WordPress.com account, at
 	// onboarding or in the one-time notice. Until then, logged-in events stay anonymous.
@@ -98,14 +100,12 @@ export const siteConnectionSchema = z.looseObject( {
 
 export type SiteConnection = z.infer< typeof siteConnectionSchema >;
 
-// A site of a provider without an account (SSH) the user keeps in live mode, whether or not a local
-// site is connected to it.
+// Hosted sites explicitly added to the sidebar, independent of publishing connections.
 const savedRemoteSiteSchema = z.looseObject( {
+	account: z.string().optional(),
 	provider: z.string(),
 	site: z.record( z.string(), z.unknown() ),
 } );
-
-export type SavedRemoteSite = z.infer< typeof savedRemoteSiteSchema >;
 
 export const configSiteSchema = siteDetailsSchema
 	.omit( { emailPath: true, phpMyAdminSupported: true } )
@@ -135,6 +135,7 @@ export const configSiteSchema = siteDetailsSchema
 		sortOrder: optional( z.number() ),
 		autoStart: optional( z.boolean() ),
 		hideFrontendAdminBar: optional( z.boolean() ),
+		checkpointsEnabled: optional( z.boolean() ),
 		connections: z.array( siteConnectionSchema ).catch( [] ).optional(),
 		// The day's runtime adoption stat, so it's bumped once a day per site.
 		runtimeStat: optional( z.object( { bumpedAt: z.number(), stat: z.string() } ) ),
@@ -223,6 +224,8 @@ const cliSchema = z.looseObject( {
 	lastDependencyCheckTime: optional( z.number() ),
 	// When the one-time Terms of Service notice was shown (ms).
 	tosNoticeShownAt: optional( z.number() ),
+	// Studio Code's terminal notifications: true always, false never, absent where the terminal shows them.
+	terminalNotifications: optional( z.boolean() ),
 } );
 
 // The sections that are lists, by the schema of an entry.

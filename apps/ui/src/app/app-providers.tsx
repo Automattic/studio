@@ -15,10 +15,9 @@ import { useAuthChangeToasts, useSyncAuthUserWithEvents } from '@/data/queries/u
 import { useUntrustedCertificateWarning } from '@/data/queries/use-certificate-trust';
 import { useAutoStartSites, useSyncSitesWithEvents } from '@/data/queries/use-sites';
 import { useSyncSnapshotsWithEvents } from '@/data/queries/use-snapshots';
-import { useSyncActivityEvents } from '@/data/queries/use-sync-site';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { SidebarViewProvider } from '@/data/use-sidebar-view';
-import { useSyncConnectSiteListener } from '@/features/sync';
+import { SyncAutoPush, useSyncConnectSiteListener } from '@/features/sync';
 import type { Connector } from '@/data/core';
 import type { QueryClient } from '@tanstack/react-query';
 import type { PropsWithChildren } from 'react';
@@ -31,14 +30,13 @@ interface AppProvidersProps extends PropsWithChildren {
 function SiteEventsBridge() {
 	useSyncSitesWithEvents();
 	useSyncSnapshotsWithEvents();
-	useSyncActivityEvents();
 	useSyncAuthUserWithEvents();
-	useSyncConnectSiteListener();
+	const autoPush = useSyncConnectSiteListener();
 	useAutoStartSites();
 	useSyncAppUpdateStatus();
 	useAuthChangeToasts();
 	useUntrustedCertificateWarning();
-	return null;
+	return autoPush ? <SyncAutoPush request={ autoPush } /> : null;
 }
 
 // Themes the app from the resolved color scheme and the appearance tint. Lives

@@ -51,7 +51,7 @@
 		"apps/ui": {
 			"entry": [
 				"src/main.local.tsx",
-				"src/main.cloud.tsx",
+				"src/main.live.tsx",
 				"src/dev/{chat,animation,annotate-tip,update-preview,email-preview,sidebar-preview,chat-replies,chat-branching,chat-queue,tour,free-credit-grant}.tsx"
 			],
 			"project": "src/**/*.{ts,tsx}"
@@ -60,14 +60,22 @@
 			"entry": [ "src/design-picker/main.ts" ],
 			"project": "src/**/*.{ts,tsx}"
 		},
+		"apps/live": {
+			"entry": [ "src/worker.ts" ],
+			"project": "{src,scripts}/**/*.ts"
+		},
 		"apps/local": {
 			"entry": [ "src/index.ts" ],
 			"project": "src/**/*.{ts,tsx}"
 		},
 		"packages/agent": {
+			"includeEntryExports": true,
 			"project": "**/*.ts"
 		},
 		"packages/blueprints": {
+			"project": "**/*.ts"
+		},
+		"packages/snapshots": {
 			"project": "**/*.ts"
 		},
 		"packages/ds": {
@@ -75,6 +83,7 @@
 		},
 		"packages/common": {
 			"entry": [ "globals.ts" ],
+			"includeEntryExports": true,
 			"project": "**/*.ts"
 		},
 		"tools/capture-harness": {

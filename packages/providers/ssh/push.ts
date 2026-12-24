@@ -26,6 +26,9 @@ import type { Readable } from 'node:stream';
 
 const STAGING = 'studio_new_';
 
+// The header of the SQLite plugin's own db.php drop-in, which Studio copies into its sites.
+const SQLITE_DROPIN_MARKER = 'This file is auto-generated and copied from the sqlite plugin.';
+
 function uploadScript( { path }: SshTarget, run: string ): string {
 	return `set -e
 umask 077
@@ -114,13 +117,27 @@ foreach ( $pairs as $from => $to ) {
 		array( 'all-tables' => true )
 	);
 }
-// The server keeps its own address, search engine visibility and Jetpack connection.
-foreach ( array( 'home', 'siteurl', 'blog_public', 'jetpack_options', 'jetpack_private_options' ) as $option ) {
+// The server keeps its own address, visibility (search engines and WordPress.com's Coming Soon) and
+// Jetpack connection.
+foreach ( array( 'home', 'siteurl', 'blog_public', 'wpcom_public_coming_soon', 'wpcom_coming_soon', 'jetpack_options', 'jetpack_private_options' ) as $option ) {
 	$live = $wpdb->get_row( $wpdb->prepare( "SELECT option_value, autoload FROM {$wpdb->options} WHERE option_name = %s", $option ), ARRAY_A );
 	$wpdb->delete( "{$staging}options", array( 'option_name' => $option ) );
 	if ( $live ) {
 		$wpdb->insert( "{$staging}options", array( 'option_name' => $option ) + $live );
 	}
+}
+// Its connection needs the plugin itself: a site that doesn't have Jetpack locally would turn it off.
+$active_plugins = function ( $options ) {
+	global $wpdb;
+	return (array) maybe_unserialize( $wpdb->get_var( "SELECT option_value FROM $options WHERE option_name = 'active_plugins'" ) );
+};
+$jetpack = 'jetpack/jetpack.php';
+$plugins = array_filter( $active_plugins( "{$staging}options" ) );
+if ( in_array( $jetpack, $active_plugins( $wpdb->options ), true ) && ! in_array( $jetpack, $plugins, true ) ) {
+	$plugins[] = $jetpack;
+	sort( $plugins );
+	$wpdb->delete( "{$staging}options", array( 'option_name' => 'active_plugins' ) );
+	$wpdb->insert( "{$staging}options", array( 'option_name' => 'active_plugins', 'option_value' => serialize( $plugins ), 'autoload' => 'yes' ) );
 }
 $wpdb->update(
 	"{$staging}options",
@@ -197,9 +214,14 @@ export STUDIO_META="$dir/site/meta.json"
 if [ -d "$dir/site/sql" ]; then
 	export STUDIO_SOURCE_PREFIX="$(source_prefix)"
 	studio_wp eval ${ shellQuote( DROP_STAGING ) }
-	for file in "$dir"/site/sql/*.sql; do
-		sed -E "s/^(DROP TABLE IF EXISTS|CREATE TABLE|INSERT INTO) \${tick}\${STUDIO_SOURCE_PREFIX}/\\1 \${tick}${ STAGING }/" "$file"
-	done | studio_import
+	# Older SQLite exports omit the time zone. Newer ones save it in @OLD_TIME_ZONE.
+	{
+		echo "SET @STUDIO_TIME_ZONE=@@TIME_ZONE, TIME_ZONE='+00:00';"
+		for file in "$dir"/site/sql/*.sql; do
+			sed -E "s/^(DROP TABLE IF EXISTS|CREATE TABLE|INSERT INTO) \${tick}\${STUDIO_SOURCE_PREFIX}/\\1 \${tick}${ STAGING }/" "$file"
+		done
+		echo 'SET TIME_ZONE=@STUDIO_TIME_ZONE;'
+	} | studio_import
 	studio_wp eval ${ shellQuote( FIT_TO_SERVER ) }
 fi
 if [ -d "$dir/site/wp-content" ]; then
@@ -224,6 +246,14 @@ if [ -d "$dir/site/wp-content" ]; then
 fi
 if [ -d "$dir/site/sql" ]; then
 	studio_wp eval ${ shellQuote( SWAP_TABLES ) }
+fi
+# A SQLite drop-in on a site that runs on MySQL loaded nothing, but leads WP-CLI's \`db\` commands to
+# take the site for SQLite, and would switch it to an empty database if the SQLite plugin came back.
+studio_engine
+if [ "$studio_db_engine" = mysql-marked ] && [ -f "$content/db.php" ] &&
+	grep -qF ${ shellQuote( SQLITE_DROPIN_MARKER ) } "$content/db.php"; then
+	mkdir -p "$dir/old"
+	mv "$content/db.php" "$dir/old/db.php"
 fi`;
 }
 

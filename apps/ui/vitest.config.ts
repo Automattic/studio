@@ -1,4 +1,4 @@
-import { designInspectorPlugin } from './design-inspector-plugin';
+import { frameInspectorPlugin } from './frame-inspector-plugin';
 import { skillDescriptionsPlugin } from './skill-descriptions-plugin';
 import path from 'path';
 import { defineProject, mergeConfig } from 'vitest/config';
@@ -9,7 +9,7 @@ const __dirname = import.meta.dirname;
 export default mergeConfig(
 	sharedConfig,
 	defineProject( {
-		plugins: [ designInspectorPlugin(), skillDescriptionsPlugin() ],
+		plugins: [ frameInspectorPlugin(), skillDescriptionsPlugin() ],
 		test: {
 			name: 'ui',
 			testTimeout: 20_000,

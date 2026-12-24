@@ -71,7 +71,7 @@ function findSessionSiteRow( rows: SiteRow[], sessionId: string ): SiteRow | und
 	return rows.find( ( row ) => row.sessionIds.includes( sessionId ) );
 }
 
-// The site a chat or new-chat route belongs to, and the site whose own page
+// The site a chat, conversation or new-chat route belongs to, and the site whose own page
 // (overview or settings) is open.
 export function getActiveSiteKeys(
 	rows: SiteRow[],
@@ -85,7 +85,11 @@ export function getActiveSiteKeys(
 	const path = decodeURIComponent( pathname );
 	const chat =
 		( activeSessionId ? findSessionSiteRow( rows, activeSessionId )?.site.id : undefined ) ||
-		( activeSiteId && path === `/sites/${ activeSiteId }/new` ? activeSiteId : undefined );
+		( activeSiteId &&
+		( path === `/sites/${ activeSiteId }/new` ||
+			path.startsWith( `/sites/${ activeSiteId }/conversations/` ) )
+			? activeSiteId
+			: undefined );
 	const settings =
 		activeSiteId && path === `/sites/${ activeSiteId }/settings` ? activeSiteId : undefined;
 	const context =

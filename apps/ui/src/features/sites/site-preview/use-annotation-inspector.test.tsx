@@ -209,7 +209,9 @@ describe( 'annotation inspector navigation', () => {
 		expect( screen.getByRole( 'button', { name: 'Add annotation to batch' } ) ).toBeDisabled();
 
 		fireEvent.change( input, { target: { value: 'Make these two spaces the same' } } );
-		fireEvent.click( screen.getByRole( 'button', { name: 'Remove selected area' } ) );
+		const thumbnails = within( screen.getByRole( 'list', { name: 'Attachments' } ) );
+		expect( thumbnails.getAllByRole( 'img' ) ).toHaveLength( 2 );
+		fireEvent.click( thumbnails.getByRole( 'button', { name: 'Remove selected area' } ) );
 		expect( screen.queryByRole( 'img', { name: 'Selected area 2' } ) ).not.toBeInTheDocument();
 		fireEvent.paste( input, {
 			clipboardData: { files: [ new File( [ 'ref' ], 'reference.png', { type: 'image/png' } ) ] },

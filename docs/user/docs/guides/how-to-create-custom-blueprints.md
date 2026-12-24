@@ -98,7 +98,7 @@ For every way to use a Blueprint, see [Blueprints in WordPress Studio](https://w
 | --- | --- |
 | features → networking | Networking is always enabled and can’t be turned off, so users can always install plugins and themes. |
 | features → intl | WordPress Studio’s PHP always includes the Intl extension, so this setting has no effect. |
-| preferredVersions → php | WordPress Studio runs PHP 8.2 to 8.5. Any other version, or `latest`, uses WordPress Studio’s default PHP version (8.4). |
+| preferredVersions → php | WordPress Studio runs PHP 8.3 to 8.5. Any other version, or `latest`, uses WordPress Studio’s default PHP version (8.4). |
 
 ## Get help writing a Blueprint
 
@@ -107,6 +107,8 @@ For every way to use a Blueprint, see [Blueprints in WordPress Studio](https://w
 ```text
 Can you write a Playground blueprint for me in a JSON file that installs the latest default theme and the WooCommerce plugin?
 ```
+
+To start from a site you already built, run `studio export --mode blueprint` in its folder. It exports the whole site as a `.zip` Blueprint that opens as a copy of it, users and their email addresses included. See [Export a site as a Blueprint](https://wordpress.studio/docs/blueprints/#export-a-site-as-a-blueprint).
 
 These community projects give you a visual way to build Blueprints:
 

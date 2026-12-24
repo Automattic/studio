@@ -17,3 +17,6 @@ npm run knip
 
 echo '--- :typescript: Typecheck'
 npm run typecheck
+
+echo '--- :globe_with_meridians: Build the browser app'
+npm -w @studio/ui run build:live

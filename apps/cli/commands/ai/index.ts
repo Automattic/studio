@@ -87,6 +87,8 @@ import { resolveLocalSiteAgent } from 'cli/ai/local-site-agent';
 import { saveTurnCheckpoint } from 'cli/ai/turn-checkpoint';
 import {
 	resolveAiConnection,
+	resolveCompleter,
+	resolveDesignModels,
 	resolveSiteAgent,
 	resolveImageGenerator,
 	resolveInitialAiProvider,
@@ -280,6 +282,9 @@ export async function runCommand( options: {
 		// so artifacts in the transcript keep rendering after OS temp cleanup;
 		// `deleteAiSession` removes the sidecar together with the session.
 		imageGenerator: () => resolveImageGenerator( currentProvider ),
+		completer: ( picked ) =>
+			resolveCompleter( { provider: currentProvider, model: currentModel }, picked ),
+		designModels: () => resolveDesignModels( { provider: currentProvider, model: currentModel } ),
 		imagesDirectory: async () => {
 			const sm = await ensureSession();
 			const sessionFile = sm.getSessionFile();

@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import fs, { type FileHandle } from 'fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import path from 'path';
 import {
 	buildAiSessionFileName,
@@ -22,11 +23,13 @@ import type {
 	StudioCustomEntryType,
 } from '@studio/agent/protocol/sessions/entry-types';
 import type { AiSessionSummary, LoadedAiSession } from '@studio/agent/protocol/sessions/types';
+import type { BigIntStats } from 'node:fs';
 
 // Summaries are read a few files at a time: each streams a whole session file,
 // and a long session with screenshots can be hundreds of megabytes.
 const SUMMARY_READ_CONCURRENCY = 4;
-const MAX_PARENT_READS = 4;
+// Give busy transcripts four immediate reads, then up to 15 ms of backoff.
+const PARENT_READ_DELAYS_MS = [ 0, 0, 0, 0, 1, 2, 4, 8 ];
 
 function isMissingFile( error: unknown ): boolean {
 	return ( error as NodeJS.ErrnoException ).code === 'ENOENT';
@@ -221,8 +224,8 @@ export async function withSessionWrite(
 		filePath: string;
 		file: FileHandle;
 		size: number;
-		recheck: () => Promise< { changed: boolean; size: number } >;
-	} ) => Promise< void >
+		recheck: () => Promise< { changed: boolean } >;
+	} ) => Promise< void | 'retry' >
 ): Promise< void > {
 	const run = async () => {
 		const filePaths = await listSessionFilesRecursively( rootDirectory );
@@ -235,30 +238,40 @@ export async function withSessionWrite(
 
 		await migrateLegacyFileInPlace( filePath, '~/Studio' );
 		const flags = mode === 'append' ? fs.constants.O_RDWR | fs.constants.O_APPEND : 'r';
-		await using file = await fs.open( filePath, flags );
-		let stats = await file.stat( { bigint: true } );
-		// Verify the open transcript itself, even if a cached summary supplied the path.
-		const id = await readHeaderId( file );
-		if ( ! id || ( resolved ? id !== resolved.id : ! id.startsWith( sessionIdOrPrefix ) ) ) {
-			throw new Error( `Code session not found: ${ sessionIdOrPrefix }` );
-		}
-		const recheck = async () => {
-			const after = await fs.stat( filePath, { bigint: true } );
-			const changed =
-				after.size !== stats.size ||
-				after.mtimeNs !== stats.mtimeNs ||
-				after.ctimeNs !== stats.ctimeNs;
+		await using original = await fs.open( filePath, flags );
+		const initial = await original.stat( { bigint: true } );
+		const sameFile = ( stats: BigIntStats ) =>
+			stats.ino === initial.ino && stats.dev === initial.dev;
+		let expectedId = resolved?.id;
+		for ( const [ attempt, wait ] of PARENT_READ_DELAYS_MS.entries() ) {
+			if ( wait ) await delay( wait );
+			// readLines retains listeners until close. Keep the original open to pin its identity.
+			await using retry = attempt ? await fs.open( filePath, flags ) : undefined;
+			const file = retry ?? original;
+			const stats = retry ? await retry.stat( { bigint: true } ) : initial;
+			const id = sameFile( stats ) ? await readHeaderId( file ) : undefined;
 			if (
-				after.ino !== stats.ino ||
-				after.dev !== stats.dev ||
-				( changed && ( await readHeaderId( file ) ) !== id )
+				! id ||
+				( expectedId !== undefined ? id !== expectedId : ! id.startsWith( sessionIdOrPrefix ) )
 			) {
 				throw new Error( `Code session not found: ${ sessionIdOrPrefix }` );
 			}
-			stats = after;
-			return { changed, size: Number( after.size ) };
-		};
-		await write( { id, filePath, file, size: Number( stats.size ), recheck } );
+			expectedId = id;
+			const recheck = async () => {
+				const after = await fs.stat( filePath, { bigint: true } );
+				const changed =
+					after.size !== stats.size ||
+					after.mtimeNs !== stats.mtimeNs ||
+					after.ctimeNs !== stats.ctimeNs;
+				if ( ! sameFile( after ) || ( changed && ( await readHeaderId( file ) ) !== id ) ) {
+					throw new Error( `Code session not found: ${ sessionIdOrPrefix }` );
+				}
+				return { changed };
+			};
+			const result = await write( { id, filePath, file, size: Number( stats.size ), recheck } );
+			if ( result !== 'retry' ) return;
+		}
+		throw new Error( `Session changed while appending: ${ sessionIdOrPrefix }` );
 	};
 	const key = `${ path.resolve( rootDirectory ) }\0${ sessionIdOrPrefix }`;
 	const previous = [ ...pendingWrites ]
@@ -430,26 +443,18 @@ async function appendEntry(
 		| Pick< ModelChangeEntry, 'type' | 'provider' | 'modelId' >
 ): Promise< void > {
 	await withSessionWrite( rootDirectory, sessionIdOrPrefix, 'append', async ( session ) => {
-		const { file, recheck } = session;
-		let size = session.size;
-		for ( let attempt = 1; attempt <= MAX_PARENT_READS; attempt++ ) {
-			const buffer = Buffer.alloc( Math.min( size, 16 * 1024 ) );
-			const { bytesRead } = await file.read( buffer, 0, buffer.length, size - buffer.length );
-			const tail = bytesRead === buffer.length ? buffer.toString( 'utf8' ) : '';
-			const parentId = await readLastEntryId( file, tail, bytesRead === size );
-			const { type, ...data } = fields;
-			const entry = { type, id: shortId(), parentId, timestamp: new Date().toISOString(), ...data };
-			const line = ( tail.endsWith( '\n' ) ? '' : '\n' ) + JSON.stringify( entry ) + '\n';
+		const { file, size, recheck } = session;
+		const buffer = Buffer.alloc( Math.min( size, 16 * 1024 ) );
+		const { bytesRead } = await file.read( buffer, 0, buffer.length, size - buffer.length );
+		const tail = bytesRead === buffer.length ? buffer.toString( 'utf8' ) : '';
+		const parentId = await readLastEntryId( file, tail, bytesRead === size );
+		const { type, ...data } = fields;
+		const entry = { type, id: shortId(), parentId, timestamp: new Date().toISOString(), ...data };
+		const line = ( tail.endsWith( '\n' ) ? '' : '\n' ) + JSON.stringify( entry ) + '\n';
 
-			const { changed, size: nextSize } = await recheck();
-			// Another process may keep appending. A truncation can invalidate the parent entirely.
-			if ( ! changed || ( attempt === MAX_PARENT_READS && nextSize > size ) ) {
-				await file.appendFile( line );
-				return;
-			}
-			size = nextSize;
-		}
-		throw new Error( `Session changed while appending: ${ sessionIdOrPrefix }` );
+		const { changed } = await recheck();
+		if ( changed ) return 'retry';
+		await file.appendFile( line );
 	} );
 }
 

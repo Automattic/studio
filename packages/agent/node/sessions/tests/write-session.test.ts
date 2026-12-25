@@ -181,17 +181,57 @@ async function saveWithConcurrentEdit(
 	await appendModelChangeEntry( root, id, '', 'mine' );
 }
 
-it( 'selects a fresh parent before appending once when another process writes', async () => {
+it( 'selects a fresh parent after repeated writes with large entries', async () => {
 	const { id, filePath } = await createAiSession( root );
 	const peer = ( n: number ) =>
-		fs.appendFile( filePath, JSON.stringify( { type: 'model_change', id: 'peer-' + n } ) + '\n' );
+		fs.appendFile(
+			filePath,
+			JSON.stringify( { type: 'custom', id: 'peer-' + n, data: 'x'.repeat( 32768 ) } ) + '\n'
+		);
 	await peer( 0 );
 	await saveWithConcurrentEdit( id, filePath, async ( attempt ) => {
-		if ( attempt <= 3 ) await peer( attempt );
+		if ( attempt <= 7 ) await peer( attempt );
 	} );
 	const entries = await readPiFileEntries( filePath );
-	expect( entries ).toHaveLength( 6 );
-	expect( entries.at( -1 ) ).toMatchObject( { parentId: 'peer-3', modelId: 'mine' } );
+	expect( entries ).toHaveLength( 10 );
+	expect( entries.at( -1 ) ).toMatchObject( { parentId: 'peer-7', modelId: 'mine' } );
+} );
+
+it.each( [
+	[ 'a torn line', '{"id":"unfinished"', 'peer-3' ],
+	[ 'a missing newline', '{"id":"last"}', 'last' ],
+	[ 'a longer rewrite', '{"id":"new","data":"' + 'x'.repeat( 512 ) + '"}\n', 'new' ],
+] )( 'rechecks the parent and newline after three changes and %s', async ( _, tail, parentId ) => {
+	const { id, filePath } = await createAiSession( root );
+	const header = await fs.readFile( filePath, 'utf8' );
+	await saveWithConcurrentEdit( id, filePath, async ( attempt ) => {
+		if ( attempt < 4 )
+			return fs.appendFile( filePath, JSON.stringify( { id: 'peer-' + attempt } ) + '\n' );
+		if ( attempt === 4 ) {
+			if ( parentId === 'new' ) return fs.writeFile( filePath, header + tail );
+			await fs.appendFile( filePath, tail );
+		}
+	} );
+	expect( ( await readPiFileEntries( filePath ) ).at( -1 ) ).toMatchObject( {
+		modelId: 'mine',
+		parentId,
+	} );
+} );
+
+it( 'rejects continuous edits without writing and lets the next save through', async () => {
+	const { id, filePath } = await createAiSession( root );
+	let attempts = 0;
+	const write = saveWithConcurrentEdit( id, filePath, async ( attempt ) => {
+		attempts = attempt;
+		if ( attempt > 8 ) throw new Error( 'unbounded retry' );
+		await fs.appendFile( filePath, JSON.stringify( { id: 'peer-' + attempt } ) + '\n' );
+	} );
+	await expect( write ).rejects.toThrow( 'Session changed while appending' );
+	expect( attempts ).toBe( 8 );
+	await appendModelChangeEntry( root, id, '', 'next' );
+	const entries = await readPiFileEntries( filePath );
+	expect( entries ).toHaveLength( 10 );
+	expect( entries.at( -1 ) ).toMatchObject( { modelId: 'next', parentId: 'peer-8' } );
 } );
 
 it( 'picks up a shorter transcript when the same chat was truncated', async () => {
@@ -215,7 +255,7 @@ it.each( [ 'replaced', 'overwritten', 'emptied' ] )(
 		let attempts = 0;
 		const write = saveWithConcurrentEdit( id, filePath, async ( attempt ) => {
 			attempts = attempt;
-			if ( attempt < 4 ) {
+			if ( attempt < 8 ) {
 				return fs.appendFile(
 					filePath,
 					JSON.stringify( { type: 'model_change', id: 'peer-' + attempt } ) + '\n'
@@ -230,13 +270,31 @@ it.each( [ 'replaced', 'overwritten', 'emptied' ] )(
 			await fs.writeFile( filePath, contents );
 		} );
 		await expect( write ).rejects.toThrow( 'not found' );
-		expect( attempts ).toBe( 4 );
+		expect( attempts ).toBe( 8 );
 		expect( await fs.readFile( filePath, 'utf8' ) ).toBe( expected );
 		if ( change === 'replaced' ) {
 			expect( await fs.readFile( other.filePath, 'utf8' ) ).toBe( contents );
 		}
 	}
 );
+
+it( 'rejects a different file with the same session id when reopening for a retry', async () => {
+	const { id, filePath } = await createAiSession( root );
+	const replacement = filePath + '.replacement';
+	await fs.copyFile( filePath, replacement );
+	const open = fs.open;
+	let opened = 0;
+	vi.spyOn( fs, 'open' ).mockImplementation( ( target, ...rest ) =>
+		open( target === filePath && ++opened === 2 ? replacement : target, ...rest )
+	);
+	const write = saveWithConcurrentEdit( id, filePath, async ( attempt ) => {
+		if ( attempt === 1 ) await fs.appendFile( filePath, '{"id":"peer"}\n' );
+	} );
+	await expect( write ).rejects.toThrow( 'not found' );
+	expect( opened ).toBe( 2 );
+	expect( await readPiFileEntries( filePath ) ).toHaveLength( 2 );
+	expect( await readPiFileEntries( replacement ) ).toHaveLength( 1 );
+} );
 
 it( 'distinguishes file IDs that round to the same JavaScript number', async () => {
 	const { id, filePath } = await createAiSession( root );

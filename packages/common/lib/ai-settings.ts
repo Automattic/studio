@@ -8,6 +8,7 @@ import {
 	normalizeProviderId,
 	PROVIDER_IDS,
 	toStoredProviderId,
+	withOwnerImages,
 	type AccountDetails,
 	type AiProviderId,
 	type CatalogModel,
@@ -124,7 +125,10 @@ export async function connectProvider< Config >(
 			if ( previous.connected && previous.models?.length ) {
 				const catalog = await services.ai.listModels( config );
 				const byId = new Map( catalog.map( ( model ) => [ model.id, model ] ) );
-				const retained = previous.models.flatMap( ( { id } ) => byId.get( id ) ?? [] );
+				const retained = previous.models.flatMap( ( { id } ) => {
+					const model = byId.get( id );
+					return model ? [ withOwnerImages( model, previous.models ) ] : [];
+				} );
 				if ( retained.length ) {
 					config = await services.ai.selectModels( config, retained );
 				} else if ( catalog.length ) {

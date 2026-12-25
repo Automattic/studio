@@ -96,6 +96,43 @@ describe( 'blocksFromHtml', () => {
 			'.menu :is(svg, :where(.is-icon)){width:20px;mask:url(a.svg)}'
 		) );
 
+	it( 'paints repeated icons in rule order with the colour of each surrounding element', () => {
+		const icon = '<svg class="mark"><path class="line" stroke="currentColor"/></svg>';
+		const saved: string[] = [];
+		blocksFromHtml( `<aside class="warm">${ icon }</aside><p class="cool">${ icon }</p>${ icon }`, {
+			css: `:root { --accent: red; --stroke: currentColor; }
+				@media screen { .mark { color: pink; fill: pink } }
+				.mark { color: inherit }
+				.mark { color: purple }
+				.panel .warm, .other { color: white; color: var(--accent) }
+				.warm { color: yellow }
+				.cool { color: var(--missing, blue) }
+				.mark path { stroke: var(--stroke); fill: none }
+				.line { stroke-width: 2 }`,
+			ink: '#111111',
+			saveIcon: ( svg ) => `icon-${ saved.push( svg ) }.svg`,
+		} );
+		expect( saved ).toHaveLength( 3 );
+		for ( const [ index, colour ] of [ 'red', 'blue', '#111111' ].entries() ) {
+			expect( saved[ index ] ).toContain(
+				`stroke="${ colour }" style="stroke: ${ colour }; fill: none; stroke-width: 2"`
+			);
+		}
+	} );
+
+	it( 'uses only the current stylesheet for a class shared by different pages', () => {
+		const icons: string[] = [];
+		for ( const css of [ '.mark { color: green }', '.mark { color: blue }' ] ) {
+			blocksFromHtml( '<svg class="mark"><path fill="currentColor"/></svg>', {
+				css,
+				ink: 'black',
+				saveIcon: ( svg ) => String( icons.push( svg ) ),
+			} );
+		}
+		expect( icons[ 0 ] ).toContain( 'fill="green"' );
+		expect( icons[ 1 ] ).toContain( 'fill="blue"' );
+	} );
+
 	it( 'keeps a class selector matching once a block puts its own class first', () =>
 		expect( blockSelectors( '[class^="s-"] ul{margin:0}' ) ).toBe(
 			':is([class^="s-"], [class*=" s-"]) ul{margin:0}'

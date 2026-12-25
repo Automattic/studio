@@ -152,31 +152,59 @@ function customProperties( root: postcss.Root ) {
 	return resolve;
 }
 
+const PAINT =
+	/^(fill|fill-opacity|fill-rule|stroke|stroke-width|stroke-linecap|stroke-linejoin|stroke-dasharray|stroke-dashoffset|stroke-opacity|stop-color|stop-opacity|opacity|paint-order|vector-effect)$/u;
+const classesOf = ( element: Element ) =>
+	( attr( element, 'class' ) ?? '' ).split( /\s+/u ).filter( Boolean );
+
+type IconStyles = ReturnType< typeof iconStyles >;
+
+function iconStyles( root: postcss.Root ) {
+	const byClass = new Map< string, postcss.Rule[] >();
+	const paints: { selectors: string[]; paint: postcss.Declaration[] }[] = [];
+	root.walkRules( ( rule ) => {
+		if ( rule.parent?.type === 'atrule' ) {
+			return;
+		}
+		const selectors = rule.selectors;
+		for ( const selector of selectors ) {
+			const name = /\.([\w-]*)$/u.exec( selector.trim() )?.[ 1 ];
+			if ( name !== undefined ) {
+				const rules = byClass.get( name ) ?? [];
+				rules.push( rule );
+				byClass.set( name, rules );
+			}
+		}
+		const paint = rule.nodes.filter(
+			( node ): node is postcss.Declaration => node.type === 'decl' && PAINT.test( node.prop )
+		);
+		if ( paint.length ) {
+			paints.push( { selectors, paint } );
+		}
+	} );
+	return { byClass, paints, resolve: customProperties( root ) };
+}
+
 /**
  * The colour an icon's currentColor takes: the nearest `color` the stylesheet gives the icon or an
  * element around it by one of its classes, its custom properties followed, or the page's ink.
  */
-function colourOf( icon: Element, root: postcss.Root, fallback: string ) {
-	const resolve = customProperties( root );
+function colourOf( icon: Element, styles: IconStyles, fallback: string ) {
 	for (
 		let element: Node | null = icon;
 		element && isElement( element );
 		element = element.parentNode as Node | null
 	) {
-		for ( const name of ( attr( element, 'class' ) ?? '' ).split( /\s+/u ).filter( Boolean ) ) {
+		for ( const name of classesOf( element ) ) {
 			let found: string | undefined;
-			root.walkRules( ( rule ) => {
-				if ( found || rule.parent?.type === 'atrule' ) {
-					return;
-				}
-				const named = new RegExp( `\\.${ name.replace( /[^\w-]/gu, '' ) }$`, 'u' );
-				if ( ! rule.selectors.some( ( selector ) => named.test( selector.trim() ) ) ) {
-					return;
-				}
+			for ( const rule of styles.byClass.get( name.replace( /[^\w-]/gu, '' ) ) ?? [] ) {
 				rule.walkDecls( 'color', ( decl ) => {
-					found = resolve( decl.value );
+					found = styles.resolve( decl.value );
 				} );
-			} );
+				if ( found ) {
+					break;
+				}
+			}
 			if ( found && ! /currentcolor|inherit/iu.test( found ) ) {
 				return found;
 			}
@@ -185,20 +213,13 @@ function colourOf( icon: Element, root: postcss.Root, fallback: string ) {
 	return fallback;
 }
 
-const PAINT =
-	/^(fill|fill-opacity|fill-rule|stroke|stroke-width|stroke-linecap|stroke-linejoin|stroke-dasharray|stroke-dashoffset|stroke-opacity|stop-color|stop-opacity|opacity|paint-order|vector-effect)$/u;
-const classesOf = ( element: Element ) =>
-	( attr( element, 'class' ) ?? '' ).split( /\s+/u ).filter( Boolean );
-
 /**
  * The paint the stylesheet gives an icon and its shapes, written on them: a picture of its own
  * takes none from the page. A rule counts where its last part names the shape (by tag and classes)
  * and every other class it names is on an element around it.
  */
-function paintInline( icon: Element, root: postcss.Root, colour: string ) {
-	const resolveProperty = customProperties( root );
-	const resolve = ( value: string ) =>
-		resolveProperty( value ).replace( /currentcolor/giu, colour );
+function paintInline( icon: Element, styles: IconStyles, colour: string ) {
+	const resolve = ( value: string ) => styles.resolve( value ).replace( /currentcolor/giu, colour );
 	const shapes: Element[] = [];
 	const walk = ( element: Element ) => {
 		shapes.push( element );
@@ -216,17 +237,8 @@ function paintInline( icon: Element, root: postcss.Root, colour: string ) {
 		}
 		return names;
 	};
-	root.walkRules( ( rule ) => {
-		if ( rule.parent?.type === 'atrule' ) {
-			return;
-		}
-		const paint = rule.nodes.filter(
-			( node ): node is postcss.Declaration => node.type === 'decl' && PAINT.test( node.prop )
-		);
-		if ( ! paint.length ) {
-			return;
-		}
-		for ( const selector of rule.selectors ) {
+	for ( const { selectors, paint } of styles.paints ) {
+		for ( const selector of selectors ) {
 			if ( /[:[]/u.test( selector ) ) {
 				continue;
 			}
@@ -267,7 +279,7 @@ function paintInline( icon: Element, root: postcss.Root, colour: string ) {
 				];
 			}
 		}
-	} );
+	}
 }
 
 /** Whether an icon is drawn in the text's colour alone, so a mask can keep it following that colour. */
@@ -287,14 +299,16 @@ function iconsAsFiles(
 	save: ( svg: string ) => string
 ) {
 	const root = postcss.parse( css );
+	let styles: IconStyles | undefined;
 	const visit = ( node: Node ) => {
 		if ( ! ( 'childNodes' in node ) ) {
 			return;
 		}
 		node.childNodes.forEach( ( child, index ) => {
 			if ( isElement( child ) && child.tagName === 'svg' ) {
-				const colour = colourOf( child, root, fallback );
-				paintInline( child, root, colour );
+				styles ??= iconStyles( root );
+				const colour = colourOf( child, styles, fallback );
+				paintInline( child, styles, colour );
 				const kept = child.attrs.filter(
 					( each ) => ! [ 'class', 'aria-hidden', 'focusable', 'role' ].includes( each.name )
 				);

@@ -34,7 +34,7 @@ const NAME_END = 255;
 const SIZE_END = 269;
 const MTIME_END = 281;
 const PREFIX_END = 4369;
-const CHUNK_SIZE_TO_READ = 1024;
+const CHUNK_SIZE_TO_READ = 256 * 1024;
 
 interface Header {
 	name: string;
@@ -163,36 +163,13 @@ async function readBlockToFile(
 	}
 
 	await fse.ensureDir( path.dirname( outputFilePath ) );
-	const outputStream = fs.createWriteStream( outputFilePath );
-
-	// Resolve once the underlying fd is closed — either after end() flushes or
-	// after an error destroys the stream. Awaiting this before returning prevents
-	// the caller from touching the file while it is still open.
-	const closed = new Promise< void >( ( resolve ) => {
-		outputStream.once( 'close', () => resolve() );
-	} );
-
-	let totalBytesToRead = header.size;
-	let readPosition = position;
-	let failure: Error | undefined;
-	let streamEnded = false;
-
-	const endStream = () => {
-		if ( ! streamEnded && ! outputStream.destroyed ) {
-			streamEnded = true;
-			outputStream.end();
-		}
-	};
-
-	outputStream.once( 'error', ( error: Error ) => {
-		failure ??= error;
-	} );
-
 	try {
-		while ( totalBytesToRead > 0 && ! failure && ! outputStream.destroyed ) {
-			const bytesToRead = Math.min( CHUNK_SIZE_TO_READ, totalBytesToRead );
-			const buffer = Buffer.alloc( bytesToRead );
-			const { bytesRead } = await fd.read( buffer, 0, bytesToRead, readPosition );
+		await using output = await fs.promises.open( outputFilePath, 'w' );
+		const buffer = Buffer.alloc( Math.min( CHUNK_SIZE_TO_READ, header.size ) );
+		let remaining = header.size;
+		while ( remaining > 0 ) {
+			const length = Math.min( buffer.length, remaining );
+			const { bytesRead } = await fd.read( buffer, 0, length, position );
 			if ( bytesRead === 0 ) {
 				throw new LoggerError(
 					sprintf(
@@ -203,25 +180,17 @@ async function readBlockToFile(
 					'wpress_truncated'
 				);
 			}
-			// A read may return fewer bytes than requested; only forward what was read.
-			outputStream.write( buffer.subarray( 0, bytesRead ) );
-			totalBytesToRead -= bytesRead;
-			readPosition += bytesRead;
+			await output.writeFile( buffer.subarray( 0, bytesRead ) );
+			remaining -= bytesRead;
+			position += bytesRead;
 		}
 	} catch ( error ) {
-		failure ??= error as Error;
-	} finally {
-		endStream();
-		await closed;
-	}
-
-	if ( failure ) {
-		if ( failure instanceof LoggerError ) {
-			throw failure;
+		if ( error instanceof LoggerError ) {
+			throw error;
 		}
 		throw new LoggerError(
 			sprintf( __( 'Failed to extract "%s" from the backup archive.' ), header.name ),
-			failure,
+			error,
 			'wpress_extract_failed'
 		);
 	}

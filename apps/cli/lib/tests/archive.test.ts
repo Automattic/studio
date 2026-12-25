@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { STUDIO_LOADER_MU_PLUGIN_FILENAME } from '@studio/common/lib/mu-plugins';
 import { ZipArchive } from 'archiver';
-import { glob } from 'glob';
+import { glob, type IgnoreLike, type Path } from 'glob';
 import { vol } from 'memfs';
 import { vi } from 'vitest';
 import { readActiveThemes } from 'cli/lib/active-themes';
@@ -168,6 +168,24 @@ describe( 'Archive Module', () => {
 			expect( archivedNames() ).not.toContain(
 				`wp-content/mu-plugins/${ STUDIO_LOADER_MU_PLUGIN_FILENAME }`
 			);
+		} );
+
+		it( 'skips ignored directories while walking, respecting directory exceptions', async () => {
+			vol.fromJSON( {
+				[ path.join( mockSiteFolder, '.deployignore' ) ]:
+					'wp-content/*\n!wp-content/plugins/\n!wp-content/plugins/demo/node_modules/\n',
+			} );
+
+			await getArchiveContentSize( mockSiteFolder, onWpcom );
+
+			const ignore = vi.mocked( glob ).mock.calls.at( -1 )?.[ 1 ]?.ignore as IgnoreLike;
+			const skip = ( directory: string ) =>
+				ignore?.childrenIgnored?.( { relativePosix: () => directory } as Path );
+			expect( skip( '' ) ).toBe( false );
+			expect( skip( 'plugins' ) ).toBe( false );
+			expect( skip( 'plugins/demo/node_modules' ) ).toBe( false );
+			expect( skip( 'plugins/other/node_modules' ) ).toBe( true );
+			expect( skip( 'uploads' ) ).toBe( true );
 		} );
 
 		it( 'should leave out inactive themes, keeping the active theme and its parent', async () => {

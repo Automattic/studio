@@ -75,6 +75,11 @@ export async function listArchiveEntries(
 		dot: true,
 		follow: true,
 		nodir: true,
+		ignore: {
+			// The trailing slash applies directory-only rules, including explicit exceptions.
+			childrenIgnored: ( directory ) =>
+				deployIgnore.ignores( path.posix.join( 'wp-content', directory.relativePosix(), '/' ) ),
+		},
 		// Keep entry names forward-slashed on Windows
 		posix: true,
 	} );

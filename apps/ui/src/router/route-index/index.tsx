@@ -1,5 +1,5 @@
 import { aiSessionBelongsToSite } from '@studio/agent/protocol/sessions/owner-site';
-import { sortSites } from '@studio/common/lib/sort-sites';
+import { firstSite } from '@studio/common/lib/sort-sites';
 import { createRoute, redirect } from '@tanstack/react-router';
 import { StartupScreen } from '@/app/startup-screen';
 import {
@@ -66,17 +66,17 @@ async function openLastVisited( {
 		: localSites?.length
 		? localSites
 		: await fetchWorkspaceLiveSites( queryClient, connector ).catch( () => [] );
+
+	// Return to the last visited site, falling back to sidebar order.
+	const targetSite =
+		( lastVisited.siteId && sites.find( ( site ) => site.id === lastVisited.siteId ) ) ||
+		firstSite( sites );
+
 	// The empty workspace welcomes a first launch, or offers to load the sites again.
-	if ( ! sites.length ) {
+	if ( ! targetSite ) {
 		if ( stayWhenEmpty ) return;
 		throw redirect( { to: '/sites', search } );
 	}
-
-	// Return the user to their last visited site (recorded by the dashboard
-	// layout), falling back to sidebar order. `sortSites` sorts in place.
-	const targetSite =
-		( lastVisited.siteId && sites.find( ( site ) => site.id === lastVisited.siteId ) ) ||
-		sortSites( [ ...sites ] )[ 0 ];
 
 	const sessions = await ( context.startupLists?.sessions ??
 		context.queryClient.fetchQuery( {

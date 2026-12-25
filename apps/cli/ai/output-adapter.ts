@@ -1,6 +1,8 @@
+import { APP_CLIENT, CLI_CLIENT } from '@studio/agent/core/clients';
 import {
 	DEFAULT_PROVIDER_ID,
 	getDefaultAiModel,
+	type AgentClient,
 	type AiModelId,
 	type ProviderId,
 } from '@studio/providers';
@@ -62,6 +64,8 @@ export class JsonAdapter implements AiOutputAdapter {
 
 	private ipcMessageListener: ( ( message: unknown ) => void ) | null = null;
 	private activeSessionId = '';
+
+	constructor( private readonly client: AgentClient = CLI_CLIENT ) {}
 
 	start(): void {
 		// When forked from Studio, route the parent's IPC `interrupt` message
@@ -187,9 +191,18 @@ export class JsonAdapter implements AiOutputAdapter {
 	}
 
 	handleEvent( event: AgentSessionEvent ): void {
-		// Forward the event verbatim so the desktop main process can re-derive
-		// state without loading the JSONL itself. The wire keeps the existing
-		// `'message'` envelope, with a native AgentSessionEvent as the payload.
+		// Each delta includes the whole message so far. The app's streamingReplyEntry
+		// only displays text until message_end. Other clients get every event.
+		if (
+			event.type === 'message_update' &&
+			this.client.name === APP_CLIENT.name &&
+			typeof process.send === 'function'
+		) {
+			const kind = event.assistantMessageEvent.type;
+			if ( kind === 'toolcall_delta' || kind === 'thinking_delta' ) {
+				return;
+			}
+		}
 		emitEvent( { type: 'message', timestamp: new Date().toISOString(), message: event } );
 	}
 

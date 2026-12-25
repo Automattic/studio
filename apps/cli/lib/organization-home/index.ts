@@ -34,8 +34,8 @@ import type { SiteBot } from '@studio/agent/core/system-prompt';
 const PLUGINS = [
 	{
 		slug: 'data-machine',
-		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.266.3/data-machine.zip',
-		sha256: 'b979c6c782a29fc2e0a99e605495987458c249cb7aab759bca333724efa4c565',
+		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.267.1/data-machine.zip',
+		sha256: 'dd2ac79cb1502c8bac21fc46f6a9c8f3e5a849cd02ca40760da5172e11ab9f78',
 	},
 	{
 		slug: 'intelligence',

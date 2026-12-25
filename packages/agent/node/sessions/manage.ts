@@ -19,6 +19,7 @@ import {
 	appendStudioEntry,
 	createAiSession,
 	deleteAiSession,
+	deleteAiSessions,
 	listAiSessions,
 	loadAiSession,
 } from '@studio/agent/node/sessions/store';
@@ -147,13 +148,7 @@ export async function deleteAiSessionsForSite(
 		held.deleteFrom = rootDirectory;
 	}
 
-	for ( const sessionId of sessionIds ) {
-		try {
-			await deleteAiSession( rootDirectory, sessionId );
-		} catch {
-			// A placement can outlive its session file; still drop the metadata.
-		}
-	}
+	await deleteAiSessions( rootDirectory, sessionIds );
 	await deleteSessionMetadata( ...sessionIds );
 	return sessionIds;
 }

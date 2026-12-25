@@ -365,6 +365,52 @@ export async function deleteAiSession(
 	sessionIdOrPrefix: string
 ): Promise< AiSessionSummary > {
 	const sessionToDelete = await resolveSessionByIdOrPrefix( rootDirectory, sessionIdOrPrefix );
+	return removeSessionFiles( rootDirectory, sessionToDelete );
+}
+
+// Reuse discovery only for unique, exact ids. Prefixes, duplicates and older
+// file names need the full resolver against the files still on disk.
+async function indexSessionFiles( rootDirectory: string ) {
+	const root = await fs.realpath( rootDirectory );
+	const byId = new Map< string, string | undefined >();
+	for ( const filePath of await listSessionFilesRecursively( rootDirectory ) ) {
+		const id = extractAiSessionIdFromFilePath( filePath );
+		byId.set( id, byId.has( id ) ? undefined : filePath );
+	}
+
+	return async ( id: string ) => {
+		const filePath = byId.get( id );
+		if ( ! filePath?.endsWith( `-${ id }.jsonl` ) ) return;
+
+		// Discovery skips symlinks. A file or parent may have become one since then.
+		const expected = path.join( root, path.relative( rootDirectory, filePath ) );
+		if ( ( await fs.realpath( filePath ).catch( () => undefined ) ) !== expected ) return;
+
+		const session = await readAiSessionSummary( filePath );
+		if ( session?.id === id ) return session;
+	};
+}
+
+export async function deleteAiSessions( rootDirectory: string, sessionIds: string[] ) {
+	const lookup =
+		sessionIds.length > 1
+			? await indexSessionFiles( rootDirectory ).catch( () => undefined )
+			: undefined;
+	for ( const id of sessionIds ) {
+		try {
+			const session = await lookup?.( id );
+			if ( session ) {
+				await removeSessionFiles( rootDirectory, session );
+			} else {
+				await deleteAiSession( rootDirectory, id );
+			}
+		} catch {
+			// A placement can outlive its transcript. Continue with the other chats.
+		}
+	}
+}
+
+async function removeSessionFiles( rootDirectory: string, sessionToDelete: AiSessionSummary ) {
 	await fs.rm( sessionToDelete.filePath, { force: false } );
 
 	// Sweep sidecars sharing the JSONL's stem: legacy files like

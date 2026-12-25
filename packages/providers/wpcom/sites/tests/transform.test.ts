@@ -215,6 +215,27 @@ describe( 'transformSitesResponse', () => {
 		expect( result ).toMatchObject( { syncSupport: 'syncable', pushNeedsUpgrade } );
 	} );
 
+	it( 'omits only the icon when the server supplies it despite the opt-out', () => {
+		const site = {
+			...atomicSite(),
+			site_agent: true,
+			site_agent_name: 'Example agent',
+			site_agent_icon: 'https://example.com/avatar.png',
+			site_agent_models: [ { id: 'example', name: 'Example' } ],
+			site_agent_default_model: 'example',
+		};
+		const [ result ] = transformSitesResponse( [ site ], { includeAgentIcons: false } );
+
+		expect( result.agents ).toEqual( [
+			{
+				id: 'site-agent',
+				name: site.site_agent_name,
+				models: site.site_agent_models,
+				defaultModel: site.site_agent_default_model,
+			},
+		] );
+	} );
+
 	it( 'marks staging sites by their own flag', () => {
 		const result = transformSitesResponse( [
 			atomicSite(),

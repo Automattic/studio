@@ -173,3 +173,47 @@ it.each( [
 	const updated = await updateHydratedAiSessionMetadata( root, summary.id, { title: 'Changed' } );
 	expect( updated ).toEqual( { ...summary, title: 'Changed' } );
 } );
+
+it( 'verifies an exact match for a renamed chat without reading unrelated transcript headers', async () => {
+	const target = await createAiSession( root );
+	const other = await createAiSession( root );
+	const renamed = path.join( root, 'renamed.jsonl' );
+	await fs.rename( target.filePath, renamed );
+	await listAiSessions( root );
+	const header = ( await fs.readFile( renamed, 'utf8' ) ).trim();
+	const unrelated = ( await fs.readFile( other.filePath, 'utf8' ) ).trim();
+
+	const parse = vi.spyOn( JSON, 'parse' );
+	const updated = await updateHydratedAiSessionMetadata( root, target.id, { title: 'New' } );
+	expect( parse ).toHaveBeenCalledWith( header );
+	expect( parse ).not.toHaveBeenCalledWith( unrelated );
+	expect( updated ).toMatchObject( { id: target.id, filePath: renamed, title: 'New' } );
+} );
+
+it( 'rescans renamed chats if the cached exact match belongs to another transcript', async () => {
+	const target = await createAiSession( root );
+	const other = await createAiSession( root );
+	const renamed = path.join( root, 'renamed.jsonl' );
+	await fs.rename( target.filePath, renamed );
+	await listAiSessions( root );
+	await editCachedSummary( renamed, { id: 'wrong' } );
+	await editCachedSummary( other.filePath, { id: target.id } );
+
+	const updated = await updateHydratedAiSessionMetadata( root, target.id, { archived: true } );
+	expect( updated ).toMatchObject( { id: target.id, filePath: renamed } );
+	expect( await readSessionsMetadata() ).toEqual( { [ target.id ]: { archived: true } } );
+} );
+
+it( 'keeps the most recently updated copy of a renamed chat', async () => {
+	const target = await createAiSession( root );
+	const older = path.join( root, 'older.jsonl' );
+	const newer = path.join( root, 'newer.jsonl' );
+	await fs.rename( target.filePath, older );
+	await fs.copyFile( older, newer );
+	const entry = { type: 'model_change', modelId: 'next', timestamp: '2099-01-01T00:00:00Z' };
+	await fs.appendFile( newer, JSON.stringify( entry ) + '\n' );
+	await listAiSessions( root );
+
+	const updated = await updateHydratedAiSessionMetadata( root, target.id, { title: 'New' } );
+	expect( updated ).toMatchObject( { id: target.id, filePath: newer, updatedAt: entry.timestamp } );
+} );

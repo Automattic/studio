@@ -228,7 +228,17 @@ export async function loadAiSessionSummary(
 		return resolveSessionFromFiles( filePaths, matches, sessionIdOrPrefix );
 	}
 	if ( matches.length === 0 ) {
-		// A stale id in a sibling's summary could hide an ambiguous prefix.
+		const candidate = await resolveSessionFromFiles( filePaths, matches, sessionIdOrPrefix ).catch(
+			() => undefined
+		);
+		if ( candidate?.id === sessionIdOrPrefix ) {
+			const [ verified ] = await readAiSessionSummaries( [ candidate.filePath ], {
+				verifyTranscript: true,
+			} );
+			if ( verified?.id === sessionIdOrPrefix ) return verified;
+		}
+
+		// A stale id in a sibling's summary could hide an exact match or an ambiguous prefix.
 		return selectSessionByIdOrPrefix(
 			await readAiSessionSummaries( filePaths, { verifyTranscript: true } ),
 			sessionIdOrPrefix

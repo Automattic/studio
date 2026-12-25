@@ -8,14 +8,18 @@ export function getSiteRowName( site: SiteDetails ) {
 	return isLiveSiteId( site.id ) ? getRemoteSiteName( site ) : getSiteDisplayName( site.name );
 }
 
-/** The sites whose row reads like another's: usually a live site and its copy on this computer. */
+/** The sites with a namesake in the other place: usually a live site and its copy on this computer. */
 export function findNamesakes( sites: SiteDetails[] ) {
-	const byName = new Map< string, string[] >();
-	for ( const site of sites ) {
-		const name = getSiteRowName( site ).trim().toLocaleLowerCase();
-		byName.set( name, [ ...( byName.get( name ) ?? [] ), site.id ] );
-	}
-	return new Set( [ ...byName.values() ].filter( ( ids ) => ids.length > 1 ).flat() );
+	const key = ( site: SiteDetails ) => getSiteRowName( site ).trim().toLocaleLowerCase();
+	const [ live, local ] = [ true, false ].map(
+		( isLive ) =>
+			new Set( sites.filter( ( site ) => isLiveSiteId( site.id ) === isLive ).map( key ) )
+	);
+	return new Set(
+		sites
+			.filter( ( site ) => live.has( key( site ) ) && local.has( key( site ) ) )
+			.map( ( { id } ) => id )
+	);
 }
 
 function siteStatus( site: SiteDetails ) {

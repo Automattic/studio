@@ -56,7 +56,7 @@ export const SiteSection = memoRow( function SiteSection( {
 	itemProps,
 }: {
 	row: SiteRow;
-	// Another row has the same name, so this one says where it is.
+	// A live site has the same name, so this row says where it is.
 	hasNamesake: boolean;
 	thumbnailPreview: ReturnType< typeof createThumbnailPreviewHandle< string > >;
 	// The site's chats listed under its row, in order.

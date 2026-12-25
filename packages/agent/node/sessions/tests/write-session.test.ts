@@ -1,3 +1,4 @@
+import { appendFileSync, renameSync, writeFileSync } from 'node:fs';
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
@@ -161,6 +162,83 @@ it( 'checks the actual file opened for append if the transcript was replaced', a
 	} );
 	await expect( appendModelChangeEntry( root, id, '', 'model' ) ).rejects.toThrow( 'not found' );
 	expect( await readPiFileEntries( filePath ) ).toHaveLength( 1 );
+} );
+
+// Simulate a second process changing the transcript after the last entry was read.
+async function saveWithConcurrentEdit( id: string, change: ( id: string ) => void ) {
+	const parse = JSON.parse;
+	using spy = vi.spyOn( JSON, 'parse' );
+	spy.mockImplementation( ( text, reviver ) => {
+		const entry = parse( text, reviver );
+		if ( entry?.type === 'model_change' ) change( entry.id );
+		return entry;
+	} );
+	await appendModelChangeEntry( root, id, '', 'mine' );
+}
+
+it( 'selects a fresh parent before appending once when another process writes', async () => {
+	const { id, filePath } = await createAiSession( root );
+	const peer = ( n: number ) =>
+		appendFileSync( filePath, JSON.stringify( { type: 'model_change', id: 'peer-' + n } ) + '\n' );
+	peer( 0 );
+	let count = 0;
+	await saveWithConcurrentEdit( id, ( entryId ) => {
+		if ( count < 3 && entryId === 'peer-' + count ) peer( ++count );
+	} );
+	const entries = await readPiFileEntries( filePath );
+	expect( entries ).toHaveLength( 6 );
+	expect( entries.at( -1 ) ).toMatchObject( { parentId: 'peer-3', modelId: 'mine' } );
+} );
+
+it( 'picks up a shorter transcript when the same chat was truncated', async () => {
+	const { id, filePath } = await createAiSession( root );
+	const header = await fs.readFile( filePath, 'utf8' );
+	await appendModelChangeEntry( root, id, '', 'first' );
+	await saveWithConcurrentEdit( id, () => writeFileSync( filePath, header ) );
+	expect( ( await readPiFileEntries( filePath ) ).at( -1 ) ).toMatchObject( { parentId: id } );
+} );
+
+it.each( [ 'replaced', 'overwritten', 'emptied' ] )(
+	'stops if the open chat was %s on the last retry',
+	async ( change ) => {
+		const { id, filePath } = await createAiSession( root );
+		const other = await createAiSession( root );
+		const contents = change === 'emptied' ? '' : await fs.readFile( other.filePath, 'utf8' );
+		await appendModelChangeEntry( root, id, '', 'first' );
+		let reads = 0;
+		const write = saveWithConcurrentEdit( id, () => {
+			if ( ++reads < 4 ) {
+				appendFileSync(
+					filePath,
+					JSON.stringify( { type: 'model_change', id: 'peer-' + reads } ) + '\n'
+				);
+			} else if ( change === 'replaced' ) {
+				renameSync( other.filePath, filePath );
+			} else {
+				writeFileSync( filePath, contents );
+			}
+		} );
+		await expect( write ).rejects.toThrow( 'not found' );
+		expect( await fs.readFile( filePath, 'utf8' ) ).toBe( contents );
+	}
+);
+
+it( 'never retries a write that may already have landed', async () => {
+	const { id, filePath } = await createAiSession( root );
+	const open = fs.open;
+	vi.spyOn( fs, 'open' ).mockImplementationOnce( async ( ...args ) => {
+		const file = await open( ...args );
+		const append = file.appendFile.bind( file );
+		vi.spyOn( file, 'appendFile' ).mockImplementationOnce( async ( ...params ) => {
+			await append( ...params );
+			throw new Error( 'failed after append' );
+		} );
+		return file;
+	} );
+	await expect( appendModelChangeEntry( root, id, '', 'mine' ) ).rejects.toThrow(
+		'failed after append'
+	);
+	expect( await readPiFileEntries( filePath ) ).toHaveLength( 2 );
 } );
 
 it( 'saves the resolved id even if a queue request includes a different id', async () => {

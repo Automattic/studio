@@ -22,10 +22,12 @@ import type {
 	StudioCustomEntryType,
 } from '@studio/agent/protocol/sessions/entry-types';
 import type { AiSessionSummary, LoadedAiSession } from '@studio/agent/protocol/sessions/types';
+import type { Stats } from 'node:fs';
 
 // Summaries are read a few files at a time: each streams a whole session file,
 // and a long session with screenshots can be hundreds of megabytes.
 const SUMMARY_READ_CONCURRENCY = 4;
+const MAX_PARENT_READS = 4;
 
 function isMissingFile( error: unknown ): boolean {
 	return ( error as NodeJS.ErrnoException ).code === 'ENOENT';
@@ -215,7 +217,12 @@ export async function withSessionWrite(
 	rootDirectory: string,
 	sessionIdOrPrefix: string,
 	mode: 'append' | 'queue',
-	write: ( session: { id: string; filePath: string; file: FileHandle } ) => Promise< void >
+	write: ( session: {
+		id: string;
+		filePath: string;
+		file: FileHandle;
+		stats: Stats;
+	} ) => Promise< void >
 ): Promise< void > {
 	const run = async () => {
 		const filePaths = await listSessionFilesRecursively( rootDirectory );
@@ -229,12 +236,13 @@ export async function withSessionWrite(
 		await migrateLegacyFileInPlace( filePath, '~/Studio' );
 		const flags = mode === 'append' ? fs.constants.O_RDWR | fs.constants.O_APPEND : 'r';
 		await using file = await fs.open( filePath, flags );
+		const stats = await file.stat();
 		// Verify the open transcript itself, even if a cached summary supplied the path.
 		const id = await readHeaderId( file );
 		if ( ! id || ( resolved ? id !== resolved.id : ! id.startsWith( sessionIdOrPrefix ) ) ) {
 			throw new Error( `Code session not found: ${ sessionIdOrPrefix }` );
 		}
-		await write( { id, filePath, file } );
+		await write( { id, filePath, file, stats } );
 	};
 	const key = `${ rootDirectory }\0${ sessionIdOrPrefix }`;
 	const previous = [ ...pendingWrites ]
@@ -405,16 +413,37 @@ async function appendEntry(
 		| Pick< CustomEntry, 'type' | 'customType' | 'data' >
 		| Pick< ModelChangeEntry, 'type' | 'provider' | 'modelId' >
 ): Promise< void > {
-	await withSessionWrite( rootDirectory, sessionIdOrPrefix, 'append', async ( { file } ) => {
-		const { size } = await file.stat();
-		const buffer = Buffer.alloc( Math.min( size, 16 * 1024 ) );
-		const { bytesRead } = await file.read( buffer, 0, buffer.length, size - buffer.length );
-		const tail = bytesRead === buffer.length ? buffer.toString( 'utf8' ) : '';
-		const parentId = await readLastEntryId( file, tail, bytesRead === size );
-		const { type, ...data } = fields;
-		const entry = { type, id: shortId(), parentId, timestamp: new Date().toISOString(), ...data };
-		const separator = tail.endsWith( '\n' ) ? '' : '\n';
-		await file.appendFile( separator + JSON.stringify( entry ) + '\n' );
+	await withSessionWrite( rootDirectory, sessionIdOrPrefix, 'append', async ( session ) => {
+		const { file, filePath, id } = session;
+		let before = session.stats;
+		for ( let attempt = 1; attempt <= MAX_PARENT_READS; attempt++ ) {
+			const { size } = before;
+			const buffer = Buffer.alloc( Math.min( size, 16 * 1024 ) );
+			const { bytesRead } = await file.read( buffer, 0, buffer.length, size - buffer.length );
+			const tail = bytesRead === buffer.length ? buffer.toString( 'utf8' ) : '';
+			const parentId = await readLastEntryId( file, tail, bytesRead === size );
+			const { type, ...data } = fields;
+			const entry = { type, id: shortId(), parentId, timestamp: new Date().toISOString(), ...data };
+			const line = ( tail.endsWith( '\n' ) ? '' : '\n' ) + JSON.stringify( entry ) + '\n';
+
+			const after = await fs.stat( filePath );
+			const changed = after.size !== size || after.mtimeMs !== before.mtimeMs;
+			if (
+				after.ino !== before.ino ||
+				after.dev !== before.dev ||
+				( changed && ( await readHeaderId( file ) ) !== id )
+			) {
+				throw new Error( `Code session not found: ${ sessionIdOrPrefix }` );
+			}
+
+			// Another process may keep appending. A truncation can invalidate the parent entirely.
+			if ( ! changed || ( attempt === MAX_PARENT_READS && after.size > size ) ) {
+				await file.appendFile( line );
+				return;
+			}
+			before = after;
+		}
+		throw new Error( `Session changed while appending: ${ sessionIdOrPrefix }` );
 	} );
 }
 

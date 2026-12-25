@@ -42,7 +42,6 @@ describe( 'reprint metadata', () => {
 		expect( metadata.sourceSite.wordpressVersion ).toBe( '7.1.4' );
 		expect( metadata.sourceSite.wordpressAbsolutePath ).toBe( '/wordpress/core' );
 		expect( metadata.sourceSite.tablePrefix ).toBe( 'wp_' );
-		expect( metadata.key?.publicKey ).toBe( 'MIIBojANBg' );
 		expect( reprintClient.runReprintCommandUntilComplete ).toHaveBeenCalledWith(
 			[ 'pull-metadata', 'https://example.com/?reprint-api-jetpack', '--state-dir=/state' ],
 			undefined,

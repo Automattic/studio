@@ -16,6 +16,7 @@ import {
 	UnlockIcon,
 } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
+import { LayoutDashboardIcon } from 'lucide-react';
 import { createElement } from 'react';
 
 import styles from './style.module.css';
@@ -34,6 +35,7 @@ const SKILL_ICONS = new Map(
 		'need-for-speed': UsageGaugeIcon,
 		'rank-me-up': TrendingUpIcon,
 		liberate: UnlockIcon,
+		'curate-admin': LayoutDashboardIcon,
 		'work-of-art': PaletteIcon,
 		'create-skill': SkillsIcon,
 		feedback: MessageSquareTextIcon,

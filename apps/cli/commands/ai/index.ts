@@ -73,7 +73,6 @@ import {
 	AI_PROVIDER_IDS,
 	DEFAULT_PROVIDER_ID,
 	getConnectMethod,
-	getAiModels,
 	getDefaultAiModel,
 	getProvider,
 	servesAiModel,

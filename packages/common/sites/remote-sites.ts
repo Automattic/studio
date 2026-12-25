@@ -1,6 +1,6 @@
 import { readConfig } from '@studio/common/lib/config/store';
 import { getSnapshotExpiry, isWpcomPreview, isSnapshotExpired } from '@studio/common/lib/snapshots';
-import { getProvider } from '@studio/providers';
+import { getProvider, getProviderSites } from '@studio/providers';
 import { sendToAgent } from './send-to-agent';
 import { __, sprintf } from '@wordpress/i18n';
 import { forgetRejectedConfig, readFreshProviderConfig } from '@studio/common/lib/provider-config';
@@ -219,6 +219,42 @@ export async function resolveRemoteSite(
 		throw new Error( `Studio can't connect ${ getProvider( provider.id ).label } sites by form.` );
 	}
 	return resolve( await config( provider ), from );
+}
+
+// Checks that a connected site can still be reached and synced, and throws what's wrong otherwise.
+export async function testRemoteSite(
+	provider: SitesProvider,
+	localSiteId: string,
+	siteId: Site[ 'id' ]
+): Promise< void > {
+	const id = provider.id as SitesProviderId;
+	const site = ( await getRemoteSites( id, localSiteId ) ).find(
+		( candidate ) => candidate.id === siteId
+	);
+	if ( ! site ) {
+		throw new Error( __( 'This site is no longer connected.' ) );
+	}
+	const service = sites( provider );
+	if ( service.test ) {
+		return service.test( await config( provider ), site );
+	}
+	const listed = await forgetRejectedConfig( id, async () =>
+		service.list( await config( provider ), {
+			connectedIds: [ siteId ],
+			planRequired: ! isReprintPullEnabled(),
+		} )
+	);
+	const current = listed.find( ( candidate ) => candidate.id === siteId );
+	const issue = current
+		? getProviderSites( id ).issue?.( current, 'push' )
+		: sprintf(
+				// translators: %s: a hosting provider, such as WordPress.com
+				__( 'Your %s account no longer lists this site.' ),
+				getProvider( id ).label
+		  );
+	if ( issue ) {
+		throw new Error( issue );
+	}
 }
 
 // Runs an action the provider's connect form asks for, such as listing the user's SSH hosts, or one

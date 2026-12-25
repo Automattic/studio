@@ -16,9 +16,9 @@ import { PlusIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { getFormFields, type FormField } from '../connection';
-import { findConfigHost, sshHostInput, type SshHost } from './address';
+import { connectValues, findConfigHost, sshHostInput, type SshHost } from './address';
 import styles from './connect-form.module.css';
-import { sshProvider } from './descriptor';
+import { sshProvider, type SshSite } from './descriptor';
 import type { ConnectFormProps } from '../types';
 
 type Values = Record< string, string >;
@@ -157,15 +157,17 @@ export function SshConnectForm( {
 	pending,
 	error,
 	onSubmit,
+	onCancel,
 	run,
 	description,
 	findOnly,
-	initialValues,
+	site,
+	initialValues = site && connectValues( site as SshSite ),
 }: ConnectFormProps ) {
 	const id = useId();
 	const { intro, connect } = sshProvider.sites!;
 	const [ host, ...fields ] = getFormFields( connect!.input() );
-	const [ hosts, setHosts ] = useState< SshHost[] >( [] );
+	const [ hosts, setHosts ] = useState< SshHost[] >();
 	const [ hostsError, setHostsError ] = useState< string >();
 	const [ values, setValues ] = useState< Values >( initialValues ?? {} );
 	const [ adding, setAdding ] = useState( false );
@@ -181,16 +183,27 @@ export function SshConnectForm( {
 					return match ? { ...current, [ host.name ]: match.name } : current;
 				} );
 			},
-			( failure: Error ) => active && setHostsError( failure.message )
+			( failure: Error ) => {
+				if ( ! active ) return;
+				setHosts( [] );
+				setHostsError( failure.message );
+			}
 		);
 		return () => {
 			active = false;
 		};
 	}, [ run, host.name ] );
 
-	// A host given as `user@server` that no host of the config connects as is offered as it is.
+	// A given host that isn't in the config, and that no host of the config connects as, is offered
+	// as it is. Only `user@server` is known not to be one of the config's names before they load.
 	const given = initialValues?.[ host.name ];
-	const direct = given?.includes( '@' ) && ! findConfigHost( hosts, given ) ? given : undefined;
+	const direct =
+		given &&
+		( hosts || given.includes( '@' ) ) &&
+		! hosts?.some( ( item ) => item.name === given ) &&
+		! findConfigHost( hosts ?? [], given )
+			? given
+			: undefined;
 
 	if ( adding ) {
 		return (
@@ -198,7 +211,7 @@ export function SshConnectForm( {
 				run={ run }
 				onCancel={ () => setAdding( false ) }
 				onAdded={ ( added ) => {
-					setHosts( [ ...hosts, added ] );
+					setHosts( [ ...( hosts ?? [] ), added ] );
 					setValues( { ...values, [ host.name ]: added.name } );
 					setAdding( false );
 				} }
@@ -208,20 +221,23 @@ export function SshConnectForm( {
 	const ready = !! values[ host.name ] && isReady( fields, values );
 	return (
 		<Form
-			label={ findOnly ? __( 'Find site' ) : intro.title() }
+			label={ findOnly ? __( 'Find site' ) : site ? __( 'Edit connection' ) : intro.title() }
 			description={ description ?? intro.description() }
 			error={ error }
 			onSubmit={ () => ready && ! pending && onSubmit( values ) }
 			actions={
-				<Button
-					type="submit"
-					variant={ findOnly ? 'neutral' : 'accent' }
-					disabled={ disabled || ! ready }
-					loading={ pending }
-					loadingAnnouncement={ __( 'Connecting' ) }
-				>
-					{ findOnly ? __( 'Find site' ) : __( 'Connect' ) }
-				</Button>
+				<>
+					{ onCancel && <Button onClick={ onCancel }>{ __( 'Cancel' ) }</Button> }
+					<Button
+						type="submit"
+						variant={ findOnly ? 'neutral' : 'accent' }
+						disabled={ disabled || ! ready }
+						loading={ pending }
+						loadingAnnouncement={ __( 'Connecting' ) }
+					>
+						{ findOnly ? __( 'Find site' ) : site ? __( 'Save' ) : __( 'Connect' ) }
+					</Button>
+				</>
 			}
 		>
 			<Field>
@@ -246,7 +262,7 @@ export function SshConnectForm( {
 								{ direct }
 							</SelectItem>
 						) }
-						{ hosts.map( ( item ) => (
+						{ hosts?.map( ( item ) => (
 							<SelectItem key={ item.name } value={ item.name } description={ item.description }>
 								{ item.name }
 							</SelectItem>

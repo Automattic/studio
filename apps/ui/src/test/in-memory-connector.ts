@@ -398,6 +398,8 @@ export function createInMemoryConnector(
 		addRemoteSite: async () => {},
 		removeRemoteSite: async () => {},
 		connectRemoteSite: async () => {},
+		editRemoteSite: async () => {},
+		testRemoteSite: async () => {},
 		activateRemoteSite: async () => {
 			throw new Error( 'Mock site activation to use it in this test.' );
 		},

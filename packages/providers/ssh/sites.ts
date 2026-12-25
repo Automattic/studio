@@ -7,6 +7,7 @@ import { runSiteAbility } from '../site-abilities';
 import { isSiteInviteAction, runSiteInviteAction } from '../site-invites';
 import { isSiteMemberAction, runSiteMemberAction } from '../site-members';
 import {
+	connectValues,
 	formatSshAddress,
 	isPhpCommand,
 	parseSshAddress,
@@ -63,22 +64,12 @@ function parseForm< Schema extends z.ZodType >(
 	return form.data;
 }
 
-// The form's values for a site's address.
-function addressValues( id: string ): Record< string, string > {
-	const address = parseSshAddress( id );
-	if ( ! address ) {
-		return { host: id };
-	}
-	const { destination, port, path } = address;
-	return { host: port ? `${ destination }:${ port }` : destination, path };
-}
-
 async function resolve( from: ResolveFrom ): Promise< SshSite > {
 	const values = {
 		host: '',
 		path: '',
 		php: '',
-		...( 'id' in from ? addressValues( from.id ) : from.input ),
+		...( 'id' in from ? connectValues( from ) : from.input ),
 	};
 	const form = parseForm( sshProvider.sites!.connect!.input(), values );
 	const server = { ...parseSshHost( form.host )!, path: sitePath( form.path ) };
@@ -122,6 +113,9 @@ export const sshSites: SitesServices< undefined, SshSite > = {
 	// The connections are the sites: the user connects each one.
 	list: async () => [],
 	resolve: ( _config, from ) => resolve( from ),
+	test: async ( _config, site ) => {
+		await resolve( { input: connectValues( site ) } );
+	},
 	agent: ( _config, id, options ) => connectAgent( id, options, connection ),
 	conversations: {
 		list: async ( _config, id, agentId ) =>

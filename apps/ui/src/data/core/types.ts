@@ -498,6 +498,19 @@ export interface Connector {
 		localSiteId: string,
 		site: ProviderSites[ SitesProviderId ]
 	): Promise< void >;
+	// Points a connection at the site its edited `sites.connect` form resolved to.
+	editRemoteSite(
+		provider: SitesProviderId,
+		localSiteId: string,
+		remoteSiteId: string | number,
+		site: ProviderSites[ SitesProviderId ]
+	): Promise< void >;
+	// Rejects with what's wrong when a connected site can't be reached or synced.
+	testRemoteSite(
+		provider: SitesProviderId,
+		localSiteId: string,
+		remoteSiteId: string | number
+	): Promise< void >;
 	// Adds a hosted site to the sidebar independently of its publishing connections.
 	addRemoteSite(
 		provider: SitesProviderId,

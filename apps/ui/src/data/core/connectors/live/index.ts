@@ -324,6 +324,8 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 			return loadSites();
 		},
 		connectRemoteSite: local( 'connectRemoteSite' ),
+		editRemoteSite: local( 'editRemoteSite' ),
+		testRemoteSite: local( 'testRemoteSite' ),
 		addRemoteSite: ( _provider, site ) => keepInSidebar( Number( site.id ), true ),
 		removeRemoteSite: ( _provider, id ) => keepInSidebar( Number( id ), false ),
 		resolveRemoteSite: local( 'resolveRemoteSite' ),

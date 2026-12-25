@@ -72,6 +72,7 @@ import { ProviderSignIn } from '../provider-sign-in';
 import { ProviderSignInContext, SettingsDialogContext, SettingsLinkContext } from './context';
 import { SiteAgentFiles } from './site-agent-files';
 import { SiteCheckpoints } from './site-checkpoints';
+import { SiteConnections } from './site-connections';
 import { SiteSkillsLibrary } from './site-skills-library';
 import styles from './style.module.css';
 import type { SiteSettingsSectionId } from './context';
@@ -796,6 +797,13 @@ export function SettingsDialog() {
 											key={ site.id }
 											site={ site }
 											onManageAll={ () => go( 'instructions' ) }
+										/>
+									) : null }
+									{ scope === 'site' && section === 'site-connections' ? (
+										<SiteConnections
+											key={ site.id }
+											site={ site }
+											onManageProviders={ () => go( 'hosting' ) }
 										/>
 									) : null }
 									{ scope === 'site' && section === 'site-checkpoints' ? (

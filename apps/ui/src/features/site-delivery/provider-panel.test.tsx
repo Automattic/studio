@@ -3428,7 +3428,6 @@ it.each( [ 'spacefast', 'wpcom' ] as const )(
 		const dialog = within(
 			await screen.findByRole( 'dialog', { name: 'Choose an existing site' } )
 		);
-		expect( dialog.getByText( /Connecting an existing site will disconnect/ ) ).toBeVisible();
 		expect( connector.connectRemoteSite ).not.toHaveBeenCalled();
 		await user.click( await dialog.findByRole( 'button', { name: /Another site.*another.blog/ } ) );
 		expect( await screen.findByRole( 'link', { name: 'Open another.blog' } ) ).toBeVisible();

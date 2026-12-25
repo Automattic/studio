@@ -179,7 +179,9 @@ The selected destination owns the panel state. Studio stores selection by local 
 
 The sites descriptor supplies a summary, the facts and links of a connected site, which the site menu shows in order, and the visibility options with where access is managed. The remote site carries its launch state and last known visibility. Providers with a visibility service can read or change access. The panel uses the provider's shared logo, alongside `selective`, `content`, `pull`, and `newSite`, and renders the provider's own `SiteRows` (`getProviderUi`) under a connected site, such as WordPress.com's plan or Spacefast's "Add a domain", and its `NewSiteRows` before a new site is created, such as Spacefast's team; it never chooses a provider-specific layout by id. The destination picker offers connected providers; connecting another provider opens provider settings. Selecting a destination does not create or publish anything.
 
-In Publish, each local site has one publishing destination for the current account. Choosing another replaces it across hosting providers. A checkout replaces it after the first successful publish. Temporary previews and connections belonging to other accounts stay available. A routine CLI transfer updates its own connection.
+A local site can be connected to several sites, across hosting providers. Connecting or publishing to another one, from an app or the CLI, never disconnects the rest: only the user does.
+
+The local site's settings list its connections under **Connections**, where the user adds, edits, tests and disconnects them, and starts a pull or publish. Editing shows the provider's connect form with the site's values, so only providers with `sites.connect` offer it, and `editRemoteSite` then points the connection at the site it resolved to. Testing calls `SitesServices.test`; for a provider without one, the account must still list the site without an issue.
 
 The destination picker groups connected sites and previews by provider. Removing a preview deletes the preview after confirmation. Removing a published destination disconnects it from the local site; providers do not currently expose remote-site deletion.
 

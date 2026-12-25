@@ -79,6 +79,35 @@ describe( 'site versions', () => {
 		expect( ( await getSiteVersion( 'one', site ) ) === version ).toBe( ! changed );
 	} );
 
+	it.each( [
+		[ '_transient_feed', false ],
+		[ '_site_transient_feed', false ],
+		[ '_Transient_feed', true ],
+		[ 'xtransient_feed', true ],
+		[ '_site_transientXfeed', true ],
+	] )( 'matches transient prefixes literally for %s', async ( key, changed ) => {
+		query( 'CREATE TABLE wp_2_options (option_name TEXT COLLATE NOCASE, option_value TEXT)' );
+		const version = await getSiteVersion( 'one', site );
+		query( `INSERT INTO wp_2_options VALUES ('${ key }', '1')` );
+		expect( ( await getSiteVersion( 'one', site ) ) === version ).toBe( ! changed );
+	} );
+
+	it( 'counts plugin options with a different schema', async () => {
+		query( 'CREATE TABLE plugin_options (setting TEXT)' );
+		const version = await getSiteVersion( 'one', site );
+		query( "INSERT INTO plugin_options VALUES ('_transient_feed')" );
+		expect( await getSiteVersion( 'one', site ) ).not.toBe( version );
+	} );
+
+	it.each( [ 'NULL', "CAST('_transient_feed' AS BLOB)" ] )(
+		'counts non-text option names (%s)',
+		async ( name ) => {
+			const version = await getSiteVersion( 'one', site );
+			query( `INSERT INTO wp_options VALUES (${ name }, 'value')` );
+			expect( await getSiteVersion( 'one', site ) ).not.toBe( version );
+		}
+	);
+
 	it( 'reads integers past what a JavaScript number holds', async () => {
 		query(
 			'CREATE TABLE wp_limits (value INTEGER); INSERT INTO wp_limits VALUES (9223372036854775807)'

@@ -43,23 +43,28 @@ function logProxyBindError( err: NodeJS.ErrnoException, port: number ): void {
 }
 
 // Every request looks its site up, so the sites are parsed again only when the file changed.
-let cachedSites: { version: string; sites: ConfigSite[] } | undefined;
+let cachedSites: { version: string; byHost: Map< string, ConfigSite > } | undefined;
 
-async function readSites(): Promise< ConfigSite[] > {
+async function readSitesByHost() {
 	const { mtimeMs, size } = await stat( getConfigPath() );
 	const version = `${ mtimeMs }:${ size }`;
 	if ( cachedSites?.version !== version ) {
-		cachedSites = { version, sites: ( await readConfig() ).sites };
+		const byHost = new Map< string, ConfigSite >();
+		for ( const site of ( await readConfig() ).sites ) {
+			const host = domainToASCII( site.customDomain ?? '' );
+			// Keep the first match when two domains normalize to the same host.
+			if ( ! byHost.has( host ) ) {
+				byHost.set( host, site );
+			}
+		}
+		cachedSites = { version, byHost };
 	}
-	return cachedSites.sites;
+	return cachedSites.byHost;
 }
 
-async function getSiteByHost( domain: string ) {
+export async function getSiteByHost( domain: string ) {
 	try {
-		const site = ( await readSites() ).find(
-			( site ) => domainToASCII( site.customDomain ?? '' ) === domainToASCII( domain )
-		);
-		return site ?? null;
+		return ( await readSitesByHost() ).get( domainToASCII( domain ) ) ?? null;
 	} catch ( error ) {
 		console.error( '[Proxy] Error looking up domain:', error );
 		return null;

@@ -454,6 +454,36 @@ it( 'switches only the destination to manual order when inserting a live site', 
 	} );
 } );
 
+it( 'uses the first section for overlapping sites and leaves newly pinned rows in place', async () => {
+	const context = { sitesRoot: configDir };
+	const workspaceOrder = [ 'local', 'wpcom:31', 'wpcom:32' ];
+	await updateConfig( ( { preferences } ) => {
+		preferences.sidebarPins = [ 'site:wpcom:31' ];
+		preferences.sidebarSections = [
+			{ id: 'clients', name: 'Clients', siteIds: workspaceOrder },
+			{ id: 'work', name: 'Work', siteIds: [ 'wpcom:32' ] },
+		];
+	} );
+	const change = {
+		type: 'reorderSite' as const,
+		sectionId: 'clients',
+		siteId: 'wpcom:32',
+		order: [ 'wpcom:32', 'local', 'wpcom:31' ],
+		workspaceOrder,
+	};
+	await writeUserPreferences( { sidebarSectionChange: change }, context );
+	const saved = await readConfig();
+	expect( saved.preferences.sidebarSiteOrder ).toEqual( [ 'wpcom:32', 'wpcom:31', 'local' ] );
+
+	await expect(
+		writeUserPreferences(
+			{ sidebarSectionChange: { ...change, order: [ 'wpcom:32', 'missing' ] } },
+			context
+		)
+	).rejects.toThrow( 'The sites in this section changed while reordering.' );
+	expect( await readConfig() ).toEqual( saved );
+} );
+
 it( 'saves a mixed sidebar order and retains rows hidden during a drag', async () => {
 	const context = { sitesRoot: configDir };
 	await updateConfig( ( { preferences } ) => {

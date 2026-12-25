@@ -270,29 +270,35 @@ export function applyWorkspaceSiteOrder(
 	manual: boolean
 ) {
 	const { sectionId, siteId, insertion, order, workspaceOrder = [] } = change;
-	const sectionOf = ( id: string ) =>
-		sections.find( ( section ) => section.siteIds.includes( id ) )?.id;
+	const sectionBySite = new Map< string, string >();
+	for ( const section of sections ) {
+		for ( const id of section.siteIds ) {
+			if ( ! sectionBySite.has( id ) ) sectionBySite.set( id, section.id );
+		}
+	}
+	const pinned = new Set( pins );
 	const isMember = ( id: string ) =>
-		sectionOf( id ) === sectionId && ! pins.includes( 'site:' + id );
+		sectionBySite.get( id ) === sectionId && ! pinned.has( 'site:' + id );
 	const movedIndex = order.indexOf( siteId );
 	if (
 		( sectionId && ! sections.some( ( section ) => section.id === sectionId ) ) ||
 		movedIndex === -1 ||
 		new Set( order ).size !== order.length ||
-		pins.includes( 'site:' + siteId ) ||
+		pinned.has( 'site:' + siteId ) ||
 		( ! insertion && ! isMember( siteId ) ) ||
 		( insertion && ( insertion.anchorSiteId === siteId || ! isMember( insertion.anchorSiteId ) ) )
 	) {
 		throw new Error( 'The sites in this section changed while reordering.' );
 	}
 
-	const ranks = [ ...new Set( [ ...( savedOrder ?? [] ), ...workspaceOrder ] ) ];
+	const ranked = new Set( [ ...( savedOrder ?? [] ), ...workspaceOrder ] );
 	const placement = insertion ? placeSites( sections, pins, [ siteId ], sectionId ) : undefined;
 	const visibleOrder = order.filter( isMember );
 	const visible = new Set( visibleOrder );
-	if ( order.some( ( id ) => ! ranks.includes( id ) ) ) {
+	if ( order.some( ( id ) => ! ranked.has( id ) ) ) {
 		throw new Error( 'The sites in this section changed while reordering.' );
 	}
+	const ranks = [ ...ranked ];
 	// Begin with the destination's visible sort when switching it to manual.
 	const base = manual ? ranks : mergeVisibleOrder( ranks, visibleOrder );
 	const scope = insertion ? base : base.filter( ( id ) => visible.has( id ) );
@@ -300,7 +306,7 @@ export function applyWorkspaceSiteOrder(
 	const anchor =
 		insertion?.anchorSiteId ?? order.slice( movedIndex + 1 ).find( ( id ) => visible.has( id ) );
 	const anchorIndex = anchor === undefined ? remaining.length : remaining.indexOf( anchor );
-	if ( anchorIndex < 0 || ! ranks.includes( siteId ) ) {
+	if ( anchorIndex < 0 ) {
 		throw new Error( 'The sites in this section changed while reordering.' );
 	}
 	remaining.splice( anchorIndex + ( insertion?.position === 'after' ? 1 : 0 ), 0, siteId );

@@ -1,3 +1,4 @@
+import fs from 'fs';
 import { vi } from 'vitest';
 import { getSiteByFolder, updateSiteLatestCliPid } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
@@ -60,6 +61,7 @@ describe( 'CLI: studio site start', () => {
 		vi.stubEnv( 'CI', undefined );
 		Object.defineProperty( process.stdout, 'isTTY', { configurable: true, value: true } );
 
+		vi.spyOn( fs, 'existsSync' ).mockImplementation( ( file ) => file === testSite.path );
 		vi.mocked( getSiteByFolder ).mockResolvedValue( testSite );
 		vi.mocked( connectToDaemon ).mockResolvedValue( undefined );
 		vi.mocked( disconnectFromDaemon ).mockResolvedValue( undefined );
@@ -93,6 +95,14 @@ describe( 'CLI: studio site start', () => {
 				expect( disconnectFromDaemon ).toHaveBeenCalled();
 			}
 		);
+
+		it( "should leave the disk alone when the site's folder is missing", async () => {
+			vi.mocked( fs.existsSync ).mockReturnValue( false );
+
+			await expect( runCommand( '/test/site' ) ).rejects.toThrow( "folder can't be found" );
+			expect( keepSqliteIntegrationUpdated ).not.toHaveBeenCalled();
+			expect( startWordPressServer ).not.toHaveBeenCalled();
+		} );
 
 		it( 'should throw when WordPress server fails to start', async () => {
 			vi.mocked( startWordPressServer ).mockRejectedValue( new Error( 'Server start failed' ) );

@@ -1,3 +1,4 @@
+import fs from 'fs';
 import { findPortConflict, getPortConflictMessage } from '@studio/common/lib/port-holder';
 import { updateManagedInstructionFiles } from '@studio/common/lib/agent-skills';
 import { checkMaintenanceFile } from '@studio/common/lib/maintenance-file';
@@ -94,6 +95,19 @@ async function startSite(
 				logSiteDetails( site );
 			}
 			return;
+		}
+
+		// Set-up would recreate the folder, for example where a disconnected disk belongs.
+		if ( ! fs.existsSync( sitePath ) ) {
+			throw new LoggerError(
+				sprintf(
+					// translators: %s: path of the site's folder.
+					__(
+						"This site's folder can't be found: %s. If it's on another disk, connect the disk and try again."
+					),
+					sitePath
+				)
+			);
 		}
 
 		await setupCustomDomain( site, logger );

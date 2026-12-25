@@ -389,7 +389,7 @@ it( 'filters each section independently and keeps Local sites visible when pagin
 	expect( within( clearedFilter ).queryByText( 'Local' ) ).not.toBeInTheDocument();
 	await user.keyboard( '{Escape}' );
 
-	clientFilter.focus();
+	act( () => clientFilter.focus() );
 	await user.keyboard( '{Enter}' );
 	const filterMenu = within(
 		await screen.findByRole( 'menu', { name: 'Filter sites in Clients' } )
@@ -397,7 +397,11 @@ it( 'filters each section independently and keeps Local sites visible when pagin
 	expect( filterMenu.getByRole( 'menuitemradio', { name: 'Live' } ) ).toBeChecked();
 	await user.keyboard( '{Escape}' );
 	await waitFor( () => expect( clientFilter ).toHaveFocus() );
-	await user.keyboard( '{Enter}{Home}{Enter}' );
+	await user.keyboard( '{Enter}{Home}' );
+	await waitFor( () =>
+		expect( screen.getByRole( 'menuitem', { name: 'Reset filter' } ) ).toHaveFocus()
+	);
+	await user.keyboard( '{Enter}' );
 	await waitFor( () =>
 		expect( clients.getByRole( 'button', { name: 'Add site to Clients' } ) ).toHaveFocus()
 	);

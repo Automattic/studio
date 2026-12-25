@@ -229,8 +229,16 @@ describe( 'native PHP router', { tags: [ 'e2e' ] }, () => {
 		await waitForServer( baseUrl );
 	} );
 
-	afterAll( () => {
-		server.kill();
+	afterAll( async () => {
+		// Windows keeps the fixture files locked until the PHP process has exited.
+		await new Promise< void >( ( resolve ) => {
+			if ( ! server || server.exitCode !== null || server.signalCode !== null ) {
+				resolve();
+				return;
+			}
+			server.once( 'exit', () => resolve() );
+			server.kill();
+		} );
 		fs.rmSync( fixtureDirectory, { recursive: true, force: true, maxRetries: 5 } );
 	} );
 

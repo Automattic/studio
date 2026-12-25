@@ -11,6 +11,7 @@ import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { parseJsonFromPhpOutput } from '@studio/common/lib/php-output-parser';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
 import { getSiteBotId } from '@studio/common/sites/bots';
+import { botFileSchema, type OrganizationBot } from '@studio/common/sites/organization-bots';
 import { captureWpCli } from '@studio/common/sites/site-identity';
 import { getSiteUrl } from '@studio/common/sites/site-url';
 import type { ExecuteCliCommand } from '@studio/common/lib/cli-process';
@@ -22,8 +23,47 @@ const outputSchema = z.object( {
 	agents: siteAgentsSchema,
 	// Which messages the site's agents answer unless a chat there says otherwise.
 	policy: z.record( z.string(), z.unknown() ).optional(),
+	// The agents without a runtime of their own, by slug. WordPress Studio runs these.
+	unrun: z
+		.record( z.string(), z.object( { model: z.string(), files: z.array( botFileSchema ) } ) )
+		.optional(),
 } );
 type SiteAgentsOutput = z.infer< typeof outputSchema >;
+
+// Collects the agents no runtime has claimed in `$unrun`, with what WordPress knows of each: the
+// memory files Data Machine keeps, or the instructions its plugin registered. Content comes along
+// only for what isn't in a file.
+const UNRUN_AGENTS_PHP = `$unrun = array();
+$own_loop = array( 'AgentsAPI\\AI\\Connectors\\WP_Agent_Default_Chat_Handler', 'execute' );
+$memory = function_exists( 'wp_has_ability' ) && wp_has_ability( 'datamachine/list-injectable-memory-files' ) ? wp_get_ability( 'datamachine/list-injectable-memory-files' ) : null;
+foreach ( $agents as $item ) {
+	if ( $own_loop !== apply_filters( 'wp_agent_chat_handler', null, array( 'agent' => $item['id'], 'message' => '' ) ) ) {
+		continue;
+	}
+	$known = $memory ? $memory->execute( array( 'agent_slug' => $item['id'], 'include_content' => true ) ) : null;
+	$files = array();
+	$model = '';
+	if ( is_array( $known ) ) {
+		$model = (string) ( $known['agent']['model']['model'] ?? '' );
+		foreach ( $known['files'] as $file ) {
+			$file = array_intersect_key( $file, array_flip( array( 'filename', 'layer', 'path', 'content' ) ) );
+			if ( is_file( $file['path'] ) ) {
+				unset( $file['content'] );
+			}
+			$files[] = $file;
+		}
+	}
+	$agent = wp_get_agent( $item['id'] );
+	$config = apply_filters( 'agents_api_runtime_agent_config', $agent->get_default_config(), $agent, array( 'agent' => $item['id'] ) );
+	$config = is_array( $config ) ? $config : array();
+	foreach ( array( 'system_prompt', 'instructions', 'system', 'prompt' ) as $key ) {
+		if ( is_string( $config[ $key ] ?? null ) && '' !== trim( $config[ $key ] ) ) {
+			array_unshift( $files, array( 'filename' => 'Instructions', 'layer' => 'agent', 'path' => '', 'content' => $config[ $key ] ) );
+			break;
+		}
+	}
+	$unrun[ $item['id'] ] = array( 'model' => $model ? $model : (string) ( $config['model'] ?? '' ), 'files' => $files );
+}`;
 
 // WP-CLI arguments that print a site's agents. A pulled site's database can still hold the live
 // site's address, so WordPress gets the local one, as Studio's server gives it.
@@ -36,9 +76,10 @@ export function siteAgentsCommand( siteUrl: string ): string[] {
 		`--exec=${ define }`,
 		'eval',
 		`${ SITE_AGENTS_PHP }
+${ UNRUN_AGENTS_PHP }
 $members = 'AgentsAPI\\Core\\Database\\Chat\\WP_Agent_Conversation_Member_Store';
 $policy = is_callable( array( $members, 'site_policy' ) ) ? $members::site_policy() : array();
-echo json_encode( array( 'agents' => $agents, 'policy' => (object) $policy ) );`,
+echo json_encode( array( 'agents' => $agents, 'policy' => (object) $policy, 'unrun' => (object) $unrun ) );`,
 	];
 }
 
@@ -67,20 +108,25 @@ export interface LocalSiteBot {
 	agentId: string;
 	card: string;
 	policy: Record< string, unknown >;
+	// What WordPress Studio runs it with. Without it, the site's own runtime does.
+	run?: Pick< OrganizationBot, 'model' | 'files' >;
 }
 
 /** The bots that live on a local site, as the site last listed them. */
 export async function readSiteBots( siteId: string ): Promise< LocalSiteBot[] > {
 	try {
-		const { agents, policy = {} } = outputSchema.parse(
-			JSON.parse( await fs.readFile( getSiteBotsPath( siteId ), 'utf8' ) )
-		);
+		const {
+			agents,
+			policy = {},
+			unrun = {},
+		} = outputSchema.parse( JSON.parse( await fs.readFile( getSiteBotsPath( siteId ), 'utf8' ) ) );
 		return agents.map( ( { id, name, card } ) => ( {
 			id: getSiteBotId( siteId, id ),
 			name,
 			agentId: id,
 			card,
 			policy,
+			run: unrun[ id ],
 		} ) );
 	} catch {
 		return [];

@@ -86,7 +86,7 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { refreshActiveSite } from 'cli/ai/active-site';
-import { resolveLocalSiteAgent } from 'cli/ai/local-site-agent';
+import { resolveLocalSiteAgent, saveSiteBotReply } from 'cli/ai/local-site-agent';
 import { saveTurnCheckpoint } from 'cli/ai/turn-checkpoint';
 import {
 	resolveAiConnection,
@@ -216,10 +216,13 @@ async function resolveWpcomDefaultModel(): Promise< AiModelId > {
 	} );
 }
 
+// A bot WordPress Studio runs itself, wherever it lives.
+type RunnableBot = Pick< OrganizationBot, 'id' | 'name' | 'model' | 'files' >;
+
 // Who writes a reply in a chat with the organization's bots; Studio's own agent without either.
 interface Replier {
-	bot?: OrganizationBot;
-	// A bot that lives on the chat's site, which runs its turn.
+	bot?: RunnableBot;
+	// A bot that lives on the chat's site, with a runtime there that takes its turn.
 	siteBot?: LocalSiteBot;
 	others: { id: string; name: string }[];
 	// Later repliers have the message and the replies before theirs in the chat already.
@@ -228,7 +231,7 @@ interface Replier {
 
 // The bot's own model when the person's provider has it, then Sonnet, then the chat's model.
 function getBotModel(
-	bot: OrganizationBot,
+	bot: Pick< OrganizationBot, 'model' >,
 	provider: AiProviderId,
 	chatModel: AiModelId
 ): AiModelId {
@@ -855,11 +858,34 @@ export async function runCommand( options: {
 			await setTurn( { home } );
 			return runTurn();
 		}
+		let saving = Promise.resolve();
+		const saveOnSite = async ( bot: LocalSiteBot, message: string, reply: string ) => {
+			try {
+				const data = await refreshActiveSite( site );
+				if ( data ) {
+					const chat = `${ sessionId }.${ bot.agentId }`;
+					const [ said, answer ] = [ message, reply ].map( ( text ) =>
+						text.replace( mentionPattern, '@$1' ).trim()
+					);
+					await saveSiteBotReply( data, bot.agentId, chat, said, answer );
+				}
+			} catch ( error ) {
+				ui.showInfo(
+					sprintf(
+						/* translators: 1: the bot's name, 2: what went wrong */
+						__( '%1$s’s reply couldn’t be saved on its site: %2$s' ),
+						bot.name,
+						getErrorMessage( error )
+					)
+				);
+			}
+		};
 		let result: AgentTurnResult | undefined;
 		while ( next.turn ) {
 			const turn: HomeTurn = next.turn;
-			const bot = findBot( turn.agent );
-			const siteBot = siteBots.find( ( { id } ) => id === turn.agent );
+			const local = siteBots.find( ( { id } ) => id === turn.agent );
+			const bot = findBot( turn.agent ) ?? ( local?.run && { ...local, ...local.run } );
+			const siteBot = bot ? undefined : local;
 			const named = bot ?? siteBot;
 			const credit = named && { id: named.id, name: named.name };
 			if (
@@ -880,6 +906,10 @@ export async function runCommand( options: {
 			}
 			await setTurn( { bot: credit, home: { ...home, turn } } );
 			const firstEntry = sm.getEntries().length;
+			const said =
+				local?.run &&
+				( describeMissedMessages( sm.getEntries(), local.id ) ?? '' ) +
+					( result ? '' : displayMessage );
 			let status: TurnStatus = 'error';
 			try {
 				const taken: AgentTurnResult = await runTurn( {
@@ -909,6 +939,11 @@ export async function runCommand( options: {
 								[ STUDIO_BOT, ...bots, ...siteBots ].some( ( other ) => other.id === id )
 						),
 				};
+				if ( local && said && text ) {
+					// The site keeps what its bots took part in, as when it runs them itself. The next
+					// bot doesn't wait for that.
+					saving = saving.then( () => saveOnSite( local, said, text ) );
+				}
 				try {
 					next = await takeHomeTurn( { chat: home.chat, ended, siteBots } );
 					await append( ( s ) =>
@@ -924,6 +959,7 @@ export async function runCommand( options: {
 				}
 			}
 		}
+		await saving;
 		if ( ! result ) {
 			ui.showInfo( __( 'No bot is set to answer this message, so WordPress Studio does.' ) );
 			await setTurn( { home } );
@@ -936,7 +972,7 @@ export async function runCommand( options: {
 	// isn't in the chat yet.
 	async function shouldAnswer(
 		turn: HomeTurn,
-		bot: OrganizationBot | undefined,
+		bot: RunnableBot | undefined,
 		siteBot: LocalSiteBot | undefined,
 		message?: string
 	): Promise< boolean > {

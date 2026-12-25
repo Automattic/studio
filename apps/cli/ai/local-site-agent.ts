@@ -8,6 +8,7 @@ import { ROOT_CA_CERT_PATH } from '@studio/common/lib/root-ca-trust';
 import { parseSiteAgents, siteAgentsCommand } from '@studio/common/sites/site-agents';
 import { getSiteUrl } from '@studio/common/sites/site-url';
 import { RemoteSiteError, type AiConnection, type SiteAgentOptions } from '@studio/providers';
+import { abilityPhp, runSiteAbilities } from '@studio/providers/site-abilities';
 import { createSiteAgentConnection } from '@studio/providers/site-agent';
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
@@ -120,4 +121,46 @@ export function resolveLocalSiteAgent(
 				runPhp( site, php, { STUDIO_WP_USER: wpUser }, runSignal ),
 		};
 	} );
+}
+
+/**
+ * Adds a message and the reply WordPress Studio wrote as a site's bot to the bot's own chat on the
+ * site, under the id that chat has when the site runs the bot.
+ */
+export async function saveSiteBotReply(
+	site: ConfigSite,
+	agentId: string,
+	chat: string,
+	message: string,
+	reply: string
+): Promise< void > {
+	const append = abilityPhp( 'agents/append-conversation-session', {
+		session_id: chat,
+		messages: [
+			{ role: 'user', content: message },
+			{ role: 'assistant', content: reply },
+		],
+	} );
+	const chatInput = Buffer.from( JSON.stringify( { agent: agentId, session_id: chat } ) ).toString(
+		'base64'
+	);
+	const result = await runSiteAbilities(
+		'agents/append-conversation-session',
+		// Agents API 0.63 or later can start a chat under an id. With an older one the chat is only in
+		// WordPress Studio. Starting it fails from the second reply on, when it's there.
+		`$create = wp_get_ability( 'agents/create-conversation-session' );
+if ( ! isset( $create->get_input_schema()['properties']['session_id'] ) ) {
+	echo '{}';
+	return;
+}
+$create->execute( json_decode( base64_decode( '${ chatInput }' ), true ) );
+${ append }`,
+		( php ) => runPhp( site, php, { STUDIO_WP_USER: site.adminUsername ?? DEFAULT_ADMIN_USERNAME } )
+	);
+	const { error } = z
+		.object( { error: z.string().optional() } )
+		.parse( result ?? { error: 'wp_cli' } );
+	if ( error ) {
+		throw new Error( error );
+	}
 }

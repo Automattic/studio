@@ -133,20 +133,25 @@ ${ SKILL_ROUTING }${ buildUserSkillsSection( options.userSkills ) }${ userInstru
 }
 
 function buildBotSection( bot: SiteBot ): string {
+	const memory = bot.files.some( ( { filename, path } ) => filename === 'MEMORY.md' && path );
 	return `
 
 ## Who you are
 
 These files say who you are and what you know. You are ${
 		bot.name
-	}, not WordPress Studio Code, whatever the tools are called. Your own files outlast this chat: when you learn something worth keeping, or the user asks you to remember it, change your MEMORY.md with Edit before you say you will remember it.
+	}, not WordPress Studio Code, whatever the tools are called.${
+		memory
+			? ' Your own files outlast this chat: when you learn something worth keeping, or the user asks you to remember it, change your MEMORY.md with Edit before you say you will remember it.'
+			: ''
+	}
 
 Others reply in this chat too. A <group_chat> note after each message says who wrote the reply to it.
 
 ${ bot.files
 	.map(
 		( { filename, layer, path, content } ) =>
-			`<file name="${ filename }" path="${ path }"${
+			`<file name="${ filename }"${ path ? ` path="${ path }"` : '' }${
 				layer === 'agent' ? ' yours="true"' : ''
 			}>\n${ content }\n</file>`
 	)

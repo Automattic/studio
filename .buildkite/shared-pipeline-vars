@@ -28,12 +28,14 @@ fi
 # One variable per job type (see `commands/should-skip-job.sh`): `false` runs the step, anything else is the reason to skip it.
 # Each decision runs in its own shell so a script failure only leaves that job type's skip value false (run).
 SKIP_VALIDATION=$(.buildkite/commands/should-skip-job.sh validation "$diff_base") || SKIP_VALIDATION=false
+SKIP_CLI_E2E=$(.buildkite/commands/should-skip-job.sh cli-e2e "$diff_base") || SKIP_CLI_E2E=false
 SKIP_E2E=$(.buildkite/commands/should-skip-job.sh e2e "$diff_base") || SKIP_E2E=false
 SKIP_METRICS=$(.buildkite/commands/should-skip-job.sh metrics "$diff_base") || SKIP_METRICS=false
 SKIP_FASTLANE=$(.buildkite/commands/should-skip-job.sh fastlane "$diff_base") || SKIP_FASTLANE=false
 SKIP_SSH_E2E=$(.buildkite/commands/should-skip-job.sh ssh-e2e "$diff_base") || SKIP_SSH_E2E=false
-export SKIP_VALIDATION SKIP_E2E SKIP_METRICS SKIP_FASTLANE SKIP_SSH_E2E
+export SKIP_VALIDATION SKIP_CLI_E2E SKIP_E2E SKIP_METRICS SKIP_FASTLANE SKIP_SSH_E2E
 echo "SKIP_VALIDATION=$SKIP_VALIDATION"
+echo "SKIP_CLI_E2E=$SKIP_CLI_E2E"
 echo "SKIP_E2E=$SKIP_E2E"
 echo "SKIP_METRICS=$SKIP_METRICS"
 echo "SKIP_FASTLANE=$SKIP_FASTLANE"

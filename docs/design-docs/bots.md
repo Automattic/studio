@@ -53,7 +53,7 @@ The bots differ in job, tools, model and where they run. To the people using the
 - **Organization**: the people, bots, channels, knowledge and sites that share one home. A person can belong to several.
 - **Home**: the WordPress an organization lives in. It can be the business's own site, a private WordPress, or Studio's own site. Where this document says the site stores a conversation or decides who answers, it means the home.
 - **Studio's own site**: a WordPress that WordPress Studio runs out of sight on a person's computer. It's the home of their own organization, created when they add their first bot that doesn't belong to a site's organization.
-- **Runtime**: what runs a bot's turn: the site itself, a coding agent on a server, WordPress Studio on a laptop, or a remote service.
+- **Runtime**: what runs a bot's turn: WordPress Studio on a laptop, WordPress.com, a coding agent on a server, or a remote service. An organization's bots run on [Pi](#connecting-bots) wherever they live.
 - **Space**: a top-level group of channels.
 - **Channel**: a named place in an organization with members, such as `#general`. It can be about a site, or about anything else.
 - **Thread**: one conversation in a channel. The site stores its transcript.
@@ -113,7 +113,7 @@ A bot reaches a site in one of three ways:
 | **Install one**    | A plugin or a portable bot package | Game Master comes with its plugin |
 | **Bring your own** | A person adds the bot they run     | The WordPress Studio bot          |
 
-In WordPress Studio, **Add bot** asks for a name and what the bot should do. Everything else has a default that can be changed later, including which sites the bot is on: all of them, or only the ones chosen. In the chats of other sites it isn't offered and never answers. Installing a bot from the same place is _(planned)_.
+In WordPress Studio, **Add bot** asks for a name and what the bot should do. Everything else has a default that can be changed later, including which sites the bot is on: all of them, or only the ones chosen. In the chats of other sites it isn't offered and never answers. Choosing a site installs nothing on it: the bot stays one bot, with one memory, in its home. Installing a bot from the same place is _(planned)_.
 
 Adding a bot changes nothing for the bots already there. It answers in the chats and channels started with it, and elsewhere when it's mentioned. See [Who answers](#who-answers).
 
@@ -127,9 +127,11 @@ Adding a bot changes nothing for the bots already there. It answers in the chats
 
 ## Connecting bots
 
-Every bot is registered on the site, whatever runs it. When it is the bot's turn, the site hands the turn to its runtime in one of three ways:
+**An organization's bots run on Pi,** the same runtime as WordPress Studio's agent, both on a person's computer and on WordPress.com. A bot then works the same way wherever it runs, and an improvement to the runtime reaches all of them. Bots that a coding agent or another service already runs keep their own runtime.
 
-1. **On the site.** The turn runs in PHP. This suits bots with focused jobs, such as reviewing or narrating.
+Every bot is registered on the site, whatever runs it. When it is the bot's turn, its runtime gets the turn in one of three ways:
+
+1. **WordPress Studio or WordPress.com runs it.** Pi runs the turn with the bot's instructions and memory from the site. For a local site's own bots this is _(planned)_: today WordPress Studio sends them the turn, and a site without a runtime answers in PHP with its own AI provider.
 2. **The runtime collects the turn.** The site queues the turn, and the runtime asks for its work over an outbound connection. This works behind a home router, so it is how WordPress Studio on a laptop connects, and how coding agents running next to a site do.
 3. **The site calls the runtime.** The site sends the turn to an A2A address or an HTTP endpoint.
 
@@ -169,7 +171,7 @@ Once it exists:
 - **There is no separate global level.** What would be global is the person's own organization, and it works like any other.
 - **People never have to know it's there.** They see bots and chats, not another site to set up or look after.
 - **Its bots can work on many sites.** Each works on the sites it has been given access to, and keeps one memory of its own.
-- **A local site's own bots join in.** While that site runs, they can be mentioned in its chats alongside the others. They answer from the site, and their memory stays there.
+- **A local site's own bots join in.** While that site runs, they can be mentioned in its chats alongside the others. Their instructions and memory stay on the site, and so does the chat. WordPress Studio runs their turns on Pi _(planned)_, so the site needs no AI provider of its own. A site bot with its own runtime keeps using it.
 - **WordPress Studio's agent lives here.** In another organization's channels it is that person's bot, so their files and memory stay on their computer. See [The WordPress Studio bot](#the-wordpress-studio-bot).
 - **A shared organization needs a hosted home.** Teammates can't reach a WordPress on someone else's computer, so inviting the first one means moving the bots they'll share to the business's site or a private hosted WordPress. A person's own bots can stay.
 - **WordPress Studio works without it.** If it doesn't start, sites and WordPress Studio's agent still work.
@@ -364,14 +366,14 @@ Local chats use the same model of members, authors and policies, so a local chat
 
 ## Who owns what
 
-| Layer                | Owns                                                                                                                          |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| **Agents API**       | Bot registration, channels, members, policies, transcripts, access, search, the A2A server                                    |
-| **Data Machine**     | The bots themselves: creating and installing them, instructions, memory, tools, models, automations, and running turns in PHP |
-| **Intelligence**     | Shared knowledge: the organization's documents, and searching them                                                            |
-| **WP Coding Agents** | Runtimes: queueing turns, runtimes that collect them, calls to remote bots, bridges                                           |
-| **WordPress Studio** | The interface, and the runtime for the bots on a person's computer, including its own                                         |
-| **WordPress.com**    | Hosting: running a site's bot in the cloud                                                                                    |
+| Layer                | Owns                                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------------ |
+| **Agents API**       | Bot registration, channels, members, policies, transcripts, access, search, the A2A server             |
+| **Data Machine**     | The bots themselves: creating and installing them, instructions, memory, tools, models and automations |
+| **Intelligence**     | Shared knowledge: the organization's documents, and searching them                                     |
+| **WP Coding Agents** | Runtimes: queueing turns, runtimes that collect them, calls to remote bots, bridges                    |
+| **WordPress Studio** | The interface, and the runtime for the bots on a person's computer, including its own                  |
+| **WordPress.com**    | Hosting: running a site's bot in the cloud                                                             |
 
 **Talking to bots needs only Agents API** and the runtime contract. That covers chats, channels, members and mentions, whatever supplies the bots. It also covers approvals and who may use which bot, which a site's admins can grant and remove.
 
@@ -387,7 +389,7 @@ Agents API defines what a bot is and how conversations work, and leaves the rest
 - **Instructions and memory,** kept as Markdown files that people and bots can both edit.
 - **Tools and models:** which tools each bot can use, and which model it runs on.
 - **Automations:** schedules, multi-step jobs, retries and history.
-- **Running turns in PHP,** for bots that work on the site itself.
+- **Running turns in PHP.** Bots in WordPress Studio are moving to Pi. Whether PHP turns stay for other uses, such as a game's narrator, isn't decided.
 
 An organization's home has Data Machine installed, including Studio's own site. A site that people only chat on doesn't need it if its bots come from somewhere else.
 
@@ -405,6 +407,7 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 
 - [ ] Create Studio's own site when the first bot that needs it is added, instead of when someone opens a chat or the Bots screen
 - [ ] Each bot's model, owner, runtime and access in the Bots screen, and installing a bot from it
+- [ ] A local site's own bots run on WordPress Studio's Pi, with their instructions and memory from the site and the chat saved there
 - [ ] Which messages a bot answers in one chat on a person's computer
 - [ ] WordPress Studio's agent as a bot like any other: a short prompt every bot shares, and its own instructions kept apart from it
 - [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): what each change did to the site ([#6682](https://github.com/Automattic/studio/pull/6682), draft), and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
@@ -439,7 +442,7 @@ Running bots on WordPress.com is a separate project with its own plan, and neith
 - With the flag off, WordPress Studio looks and behaves as if none of this existed. Each pull request that adds bot interface checks this.
 - The flag hides interface. It is not a permission: the site still decides who can see a channel or talk to a bot.
 - Chatting with a site's own bot is outside the flag. It appears only on sites that have one.
-- The flag is `STUDIO_MULTIPLAYER=1`, for the desktop app, the browser app and the CLI. Each piece can reach trunk behind it as soon as it's ready.
+- The flag is **Settings → General → Experimental → Multiplayer mode**, or `STUDIO_MULTIPLAYER=1` for the desktop app, the browser app and the CLI. Each piece can reach trunk behind it as soon as it's ready.
 - The flag is removed when the feature is released to everyone.
 
 ## External bots
@@ -498,3 +501,4 @@ Settled in December 2026. Changing one takes a reason, recorded here.
 18. **The sidebar is a simple list:** the organization, its sites, its bots and its people, with other channels added later.
 19. **External bots come last.** The plumbing supports them, and WordPress Studio has no screen for adding one. See [External bots](#external-bots).
 20. **WordPress Studio's agent is a bot like any other, and no bot inherits its instructions.** Every bot shares a short prompt about its tools and sites. Everything else belongs to one bot.
+21. **Bots run on Pi.** One runtime for an organization's bots, on a computer and on WordPress.com. External bots keep their own.

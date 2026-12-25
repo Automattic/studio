@@ -113,7 +113,11 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 				`--post_author=${ admin }`
 			);
 			fs.rmSync( path.join( sitePath, 'wp-content/uploads/prod' ), { recursive: true } );
-			expect( await sync( 'push', 'all' ) ).toMatchObject( { code: 0 } );
+			// The post is the only one that differs after a pull.
+			expect( await sync( 'push', 'all' ) ).toMatchObject( {
+				code: 0,
+				stderr: expect.stringContaining( 'Posts: 1 added.' ),
+			} );
 			expect( onServer( 'acme-posts' ) ).toContain( '"From Studio",1,http://acme.test/' );
 			expect( onServer( 'cat /var/www/html/wp-content/uploads/prod/kept.txt' ) ).toBe( 'prod\n' );
 		}

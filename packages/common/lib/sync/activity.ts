@@ -1,3 +1,4 @@
+import { pushChangesSchema } from '@studio/providers';
 import { z } from 'zod';
 
 // Phases a push moves through: Studio builds the archive, or renders a static copy from the
@@ -51,6 +52,8 @@ const syncActivitySchema = z.discriminatedUnion( 'kind', [
 		remoteSiteId,
 		// Something the user should know about a sync that worked, e.g. a pulled site too big to push.
 		warning: z.string().optional(),
+		// What a push changed on the live site, when the provider could tell.
+		changes: pushChangesSchema.optional(),
 	} ),
 	z.object( {
 		kind: z.literal( 'cancelled' ),

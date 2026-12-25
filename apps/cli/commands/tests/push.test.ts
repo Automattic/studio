@@ -278,6 +278,29 @@ describe( 'CLI: studio push', () => {
 		expect( reported()[ 1 ] ).toMatchObject( { remoteSiteId: remoteSite.id } );
 	} );
 
+	it( 'returns, prints and reports what the push changed on the live site', async () => {
+		const changes = {
+			options: [ { name: 'blogname', before: 'Old', after: 'New' } ],
+			plugins: { activated: [], deactivated: [] },
+			content: [ { type: 'post', added: 1, updated: 0, removed: 2 } ],
+		};
+		vi.mocked( wpcomSites.push ).mockImplementation( async ( _config, _site, content ) => {
+			await readArchive( content );
+			return { changes };
+		} );
+		const messages: string[] = [];
+		const logger = new Logger< never >( { onProgress: ( message ) => messages.push( message ) } );
+
+		await expect( runCommand( site.path, [ 'all' ], '42', logger ) ).resolves.toMatchObject( {
+			id: 42,
+			changes,
+		} );
+		expect( messages.at( -1 ) ).toContain(
+			'- Site title changed from “Old” to “New”.\n- Posts: 1 added, 2 removed.'
+		);
+		expect( reported().at( -1 ) ).toMatchObject( { kind: 'success', changes } );
+	} );
+
 	it( 'reports upload progress only when it changes', async () => {
 		pushes( [
 			{ phase: 'uploading', progress: 10 },

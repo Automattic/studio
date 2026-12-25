@@ -1,3 +1,4 @@
+import { withPushChanges } from '@studio/common/lib/sync/push-changes';
 import { getPushUsersWarning, pushesDatabase } from '@studio/common/lib/sync/push-warnings';
 import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
 import { getProviderSites, parseRemoteSite } from '@studio/providers';
@@ -30,6 +31,7 @@ export const pushSiteTool = defineTool(
 	'Pushes a local WordPress site to one of its remote sites: a WordPress.com or Pressable site, which requires the user to be signed in to WordPress.com, a WordPress site on a server Studio reaches over SSH, or a site on another provider such as Spacefast, which receives a static copy of the whole site. ' +
 		'Exports the local site, uploads it, and applies it on the remote site. ' +
 		'This can take several minutes depending on site size. ' +
+		'When a push includes the database and the server can compare it, the result lists the settings and content that changed on the live site: tell the user about any they may not expect, such as removed content or a changed administration email. ' +
 		'Users are never published: when a push to a WordPress site includes the database, posts by authors who aren’t users of the live site are credited to an administrator there. Say so on the confirmation card, or in your reply when there is no card. ' +
 		'Resolve the target first with site_connected_remote_sites: ' +
 		'with exactly one attached site, that is the target; ' +
@@ -64,9 +66,12 @@ export const pushSiteTool = defineTool(
 				return textResult( 'Push cancelled.' );
 			}
 			return textResult(
-				withRemoteEnvironment(
-					`Pushed "${ site.name }" to ${ remoteSite.name } (${ remoteSite.url }).`,
-					remoteSite
+				withPushChanges(
+					withRemoteEnvironment(
+						`Pushed "${ site.name }" to ${ remoteSite.name } (${ remoteSite.url }).`,
+						remoteSite
+					),
+					remoteSite.changes
 				) + ( await domainNote( context.host, remoteSite ) )
 			);
 		} catch ( error ) {

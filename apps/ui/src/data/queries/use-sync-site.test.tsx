@@ -772,3 +772,30 @@ it.each( [ 'preview', 'push' ] as const )(
 		} );
 	}
 );
+
+it( 'keeps the notice of a push that says what changed on the live site', () => {
+	const siteId = 'changed-push';
+	const { publish } = setup( <SyncActivityEvents /> );
+	act( () => publish( { siteId, activity: { kind: 'pending', direction: 'push' } } ) );
+	act( () =>
+		publish( {
+			siteId,
+			activity: {
+				kind: 'success',
+				direction: 'push',
+				changes: {
+					options: [ { name: 'blogname', before: 'Ocean', after: 'Sea' } ],
+					plugins: { activated: [], deactivated: [] },
+					content: [ { type: 'post', added: 2, updated: 0, removed: 0 } ],
+				},
+			},
+		} )
+	);
+	expect( getVisibleToasts().find( ( notice ) => notice.id === `push-${ siteId }` ) ).toMatchObject(
+		{
+			title: 'Changes published',
+			description: 'Site title changed from “Ocean” to “Sea”. Posts: 2 added.',
+			durationMs: 0,
+		}
+	);
+} );

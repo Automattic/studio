@@ -18,6 +18,13 @@ For every code review, follow the repository's [Rich Review skill](.agents/skill
 
 **IMPORTANT - Hot Reload**: Renderer auto-reloads, Main process needs restart (or `rs` in terminal). Changes to Main process IPC handlers require full restart.
 
+## Working in a shared checkout or worktree
+
+- Check `node -v` and `npm -v` in the shell that will run the checks. Use the Node version in `.nvmrc` when available (`nvm use` from the repo root). A new worktree can start with a different Node on PATH. The repo requires Node 24+ and npm 11+.
+- While iterating, run the affected test files together in one `npm test -- <paths>` command. When multiple agents share a machine, try `npm test -- --maxWorkers=2 <paths>` and stagger large test runs, typechecks and builds. Keep the full post-change verification above.
+- For repeated renderer edits, keep the freshly built `studio ui` server running and use [browser hot reload](apps/ui/README.md#development). Confirm both servers belong to this checkout. Rebuild and restart the backend when its inputs change. Stop your dev server before the final `npm run cli:build:ui` and check the built app in both themes.
+- Run one build per output directory at a time. `cli:build:ui` and `cli:build:mcp-ui` each build the CLI too. Running `cli:build` alongside either can erase files the other build is writing.
+
 ## CLI Commands
 
 **MUST** build CLI before testing: `npm run cli:build && node apps/cli/dist/cli/main.mjs <command>`

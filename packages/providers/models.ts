@@ -97,3 +97,12 @@ export function getDefaultAiModel(
 	}
 	return ! offered?.length || offered.some( ( { id } ) => id === model ) ? model : offered[ 0 ].id;
 }
+
+/** The provider's design model, unless the account narrows its models without it. */
+export function getDesignAiModel(
+	provider: ProviderId,
+	account?: { models?: readonly AccountModel[] }
+): AiModelId | undefined {
+	const id = getProvider( provider ).ai?.designModel;
+	return ! account?.models || account.models.some( ( model ) => model.id === id ) ? id : undefined;
+}

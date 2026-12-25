@@ -1,5 +1,5 @@
 import { toBase64 } from './bytes';
-import { resolve } from '@studio/agent/core/posix-path';
+import { join, resolve } from '@studio/agent/core/posix-path';
 import { platform } from '@studio/agent/core/platform';
 import type { HostSite, StudioAgentHost, WpCliOutput } from '@studio/agent/core/host';
 import type { PageSignIn, SignInCookies } from '@studio/agent/core/pages';
@@ -22,6 +22,8 @@ export interface SiteAccess {
 		// Undefined when nothing is there.
 		type( file: string ): Promise< 'file' | 'directory' | undefined >;
 	};
+	// Runs with `content` in a scratch file of its own, which WP-CLI can read.
+	withDraft< T >( content: string, run: ( file: string ) => Promise< T > ): Promise< T >;
 	// The absolute path of a file, as `files` takes it.
 	resolve( file: string ): string;
 	wpCli( args: string[], signal?: AbortSignal ): Promise< WpCliOutput >;
@@ -75,6 +77,15 @@ function liveSite( live: LiveSiteAccess ): SiteAccess {
 		path: live.path,
 		url: live.url,
 		files: live.files,
+		withDraft: async ( content, run ) => {
+			const file = join( live.drafts, `${ crypto.randomUUID() }.html` );
+			try {
+				await live.files.write( file, content );
+				return await run( file );
+			} finally {
+				await live.files.remove( file );
+			}
+		},
 		resolve: ( file ) => resolve( live.path, file.replace( /\\/g, '/' ) ),
 		wpCli: ( args ) => live.wpCli( args ),
 		isRunning: async () => true,
@@ -139,8 +150,12 @@ export async function openSiteOf(
 }
 
 // Runs WP-CLI and gives its output, or throws when it fails.
-export async function runSiteWpCli( site: SiteAccess, args: string[] ): Promise< string > {
-	const { exitCode, stdout, stderr } = await site.wpCli( args );
+export async function runSiteWpCli(
+	site: SiteAccess,
+	args: string[],
+	signal?: AbortSignal
+): Promise< string > {
+	const { exitCode, stdout, stderr } = await site.wpCli( args, signal );
 	if ( exitCode !== 0 ) {
 		const detail = ( stderr || stdout ).trim();
 		throw new Error( `WP-CLI exited with code ${ exitCode }${ detail ? `: ${ detail }` : '' }` );

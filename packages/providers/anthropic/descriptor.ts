@@ -5,8 +5,8 @@ import { anthropicConfigSchema, type AnthropicConfig } from './config';
 import type { AiModel, Provider } from '../types';
 
 export const ANTHROPIC_AI_MODELS = [
-	{ id: 'claude-sonnet-5-5', label: () => 'Sonnet 5.5' },
-	{ id: 'claude-opus-5-5', label: () => 'Opus 5.5' },
+	{ id: 'claude-sonnet-5-6', label: () => 'Sonnet 5.6' },
+	{ id: 'claude-opus-5-6', label: () => 'Opus 5.6' },
 	{ id: 'claude-fable-5-2', label: () => 'Fable 5.2' },
 	{ id: 'claude-haiku-5-5', label: () => 'Haiku 5.5' },
 ] as const satisfies readonly AiModel[];
@@ -107,7 +107,8 @@ export const anthropicProvider: Provider< AnthropicConfig > = {
 	},
 	ai: {
 		models: ANTHROPIC_AI_MODELS,
-		defaultModel: 'claude-sonnet-5-5',
+		defaultModel: 'claude-sonnet-5-6',
+		designModel: 'claude-opus-5-6',
 		catalog: { prefixes: [ 'claude-' ] },
 	},
 };

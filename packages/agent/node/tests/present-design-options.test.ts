@@ -89,6 +89,22 @@ describe( 'present_design_options', () => {
 		);
 	} );
 
+	it( 'shows an image that is the preview itself', async () => {
+		captureScreenshotBuffer.mockClear();
+		const read = vi.fn( async () => Buffer.from( 'jpeg' ) );
+		const preview = '/srv/My Site/.design/option-1.jpg';
+
+		await presentDesignOptions( {}, { files: { read } } as unknown as LiveSiteAccess ).rawHandler( {
+			...args,
+			options: args.options.map( ( option ) => ( { ...option, preview } ) ),
+		} );
+
+		expect( read ).toHaveBeenCalledWith( preview );
+		expect( captureScreenshotBuffer.mock.calls[ 0 ][ 0 ].html ).toContain(
+			`src="data:image/jpeg;base64,${ Buffer.from( 'jpeg' ).toString( 'base64' ) }"`
+		);
+	} );
+
 	it( 'shows variations on a site page with each option CSS', async () => {
 		const result = await presentDesignOptions().rawHandler( {
 			question: 'Which heading font?',

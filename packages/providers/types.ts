@@ -42,6 +42,8 @@ export interface SiteAgentOptions {
 	client?: AgentClient;
 	// Who the message mentions.
 	mentions?: Mention[];
+	// What others said in the chat since the agent's last reply, which its site doesn't have.
+	missed?: string;
 }
 
 export interface ProviderConfigs {
@@ -118,7 +120,7 @@ export type ConnectMethod = {
 	| { kind: 'redirect' }
 	// Signing in on the provider's site, which redirects back to an address on
 	// this computer where Studio listens.
-	| { kind: 'loopback' }
+	| { kind: 'loopback'; callbackPath?: string }
 	// Approving a code on the provider's site while Studio waits.
 	| { kind: 'device' }
 );
@@ -369,6 +371,8 @@ export interface Provider< Config = unknown, Site extends RemoteSite = RemoteSit
 		defaultModel: AiModelId;
 		// The default when the account has paid AI credits left.
 		paidDefaultModel?: AiModelId;
+		// The model that designs a site, whatever model the chat is on; the chat's without one.
+		designModel?: AiModelId;
 		// Whether the account generates images; without it, the provider doesn't.
 		generatesImages?( config: Config ): boolean;
 		// The provider runs more models than it lists: the account's owner picks which to offer
@@ -406,9 +410,19 @@ export interface AiConnection {
 	) => AssistantMessageEventStream;
 }
 
+// A picture an image request paints from.
+export interface ImageReference {
+	bytes: Uint8Array;
+	mediaType: string;
+}
+
 export interface GenerateImageRequest {
 	prompt: string;
 	aspectRatio?: string;
+	// Pixels, `<width>x<height>`; a provider paints the nearest canvas it renders.
+	size?: string;
+	quality?: 'low' | 'medium' | 'high';
+	references?: ImageReference[];
 }
 
 export interface GenerateImageResult {
@@ -647,7 +661,8 @@ interface LiveSiteGrep {
 
 // The files of a live site, as the agent's file tools reach them. Paths are absolute, on the server.
 export interface LiveSiteFiles {
-	// Throws when the file isn't there or can't be read, or with `write`, changed.
+	// Throws when the file isn't there, with the code `ENOENT`, or can't be read, or with `write`,
+	// changed.
 	read( file: string, write?: boolean ): Promise< Uint8Array >;
 	// Makes the file's folder when it's missing.
 	write( file: string, content: string | Uint8Array ): Promise< void >;
@@ -759,7 +774,11 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		// The connected site as Studio stored it; a preview update knows only its id.
 		site: Pick< Site, 'id' | 'name' > & Partial< Site >,
 		content: PushContent,
-		options: PushSyncOptions & { preview?: PreviewOptions },
+		options: PushSyncOptions & {
+			preview?: PreviewOptions;
+			// The stored config, renewed if needed, for a push that outlasts its credential.
+			renewConfig?: () => Promise< Config | undefined >;
+		},
 		onStatus: ( status: PushStatus ) => void,
 		signal?: AbortSignal
 	): Promise< void | { launchError: string } >;

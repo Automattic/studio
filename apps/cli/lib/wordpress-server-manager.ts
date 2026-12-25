@@ -656,6 +656,39 @@ async function sendMessage(
 	} );
 }
 
+/**
+ * Starts a server for a WordPress that isn't one of the person's sites. `processName` has no site
+ * prefix, so nothing lists, counts or reports it as one. It stops with the daemon.
+ */
+export async function startHiddenServer(
+	processName: string,
+	site: ConfigSite,
+	logger: Logger< string >
+): Promise< void > {
+	await ensureSitePhpBinaryAvailable( site, logger );
+	const readyOrExit = await subscribeForReadyOrExit( processName );
+	try {
+		const { pmId } = await startProcess( processName, WORDPRESS_SERVER_CHILD_PATH );
+		try {
+			await readyOrExit.waitFor( pmId );
+			await sendMessage(
+				pmId,
+				processName,
+				{
+					topic: 'start-server',
+					data: { config: { ...buildServerConfig( site ), phpMyAdminSupported: false } },
+				},
+				{ logger }
+			);
+		} catch ( error ) {
+			await stopProcess( processName ).catch( () => {} );
+			throw error;
+		}
+	} finally {
+		readyOrExit.dispose();
+	}
+}
+
 const GRACEFUL_STOP_TIMEOUT = 5000;
 
 export async function stopWordPressServer( siteId: string ): Promise< void > {

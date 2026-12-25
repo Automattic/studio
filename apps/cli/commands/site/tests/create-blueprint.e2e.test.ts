@@ -84,15 +84,11 @@ async function wpLastLine( env: CliEnv, sitePath: string, ...args: string[] ) {
 describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio site create --blueprint', () => {
 	let env: CliEnv | undefined;
 
-	// Applying a Blueprint boots the isolated daemon even with `--no-start`, so
-	// stop everything before removing the env — `stop --all` also kills the
-	// isolated daemon.
 	afterEach( async () => {
 		if ( ! env ) {
 			return;
 		}
-		await runCli( [ 'site', 'stop', '--all' ], env );
-		cleanupCliEnv( env );
+		await cleanupCliEnv( env );
 		env = undefined;
 	}, 60_000 );
 

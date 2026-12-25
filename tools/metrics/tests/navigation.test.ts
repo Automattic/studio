@@ -1,10 +1,8 @@
-import { randomUUID } from 'crypto';
-import fs from 'fs';
-import path from 'path';
 import { test, expect, type Page } from '@playwright/test';
 import { E2ESession } from '../../../apps/studio/e2e/e2e-helpers';
 import Sidebar from '../../../apps/studio/e2e/page-objects/sidebar';
 import { median } from '../utils';
+import { seedWorkspace, type SeededSite } from '../workspace';
 
 const SITE_COUNT = 12;
 const CHATS_PER_SITE = 3;
@@ -14,86 +12,6 @@ const SETTINGS_SECTIONS = [ 'Appearance', 'Skills', 'Instructions', 'Keyboard', 
 const SETTINGS_NAVIGATION = '[aria-label="Settings sections"]';
 // A bare <aside>; the site preview is the labelled one.
 const SIDEBAR = 'aside:not([aria-label])';
-
-type Site = { id: string; name: string; path: string; port: number; phpVersion: string };
-
-function seedSites( session: E2ESession ): Site[] {
-	return Array.from( { length: SITE_COUNT }, ( _, index ) => {
-		const name = `Navigation site ${ String( index + 1 ).padStart( 2, '0' ) }`;
-		const site = {
-			id: randomUUID(),
-			name,
-			path: path.join( session.homePath, 'Studio', name.toLowerCase().replaceAll( ' ', '-' ) ),
-			port: 8881 + index,
-			phpVersion: '8.4',
-		};
-		for ( const directory of [ 'database', 'plugins', 'themes', 'uploads' ] ) {
-			fs.mkdirSync( path.join( site.path, 'wp-content', directory ), { recursive: true } );
-		}
-		return site;
-	} );
-}
-
-// Chats as Studio Code saves them: one file per chat, one entry per line.
-function seedChats( session: E2ESession, sites: Site[] ) {
-	const started = new Date( Date.now() - 24 * 60 * 60 * 1000 );
-	const directory = path.join(
-		session.appDataPath,
-		'Studio',
-		'sessions',
-		String( started.getFullYear() ),
-		String( started.getMonth() + 1 ).padStart( 2, '0' ),
-		String( started.getDate() ).padStart( 2, '0' )
-	);
-	fs.mkdirSync( directory, { recursive: true } );
-	sites.forEach( ( site, siteIndex ) => {
-		for ( let chat = 0; chat < CHATS_PER_SITE; chat++ ) {
-			const id = randomUUID();
-			const at = ( seconds: number ) =>
-				new Date(
-					started.getTime() + ( siteIndex * CHATS_PER_SITE + chat ) * 60_000 + seconds * 1000
-				).toISOString();
-			const entries = [
-				{ type: 'session', version: 3, id, timestamp: at( 0 ), cwd: site.path },
-				{
-					type: 'custom',
-					id: 'a0000001',
-					parentId: null,
-					timestamp: at( 0 ),
-					customType: 'studio.site_selected',
-					data: { siteName: site.name, sitePath: site.path, siteId: site.id },
-				},
-				{
-					type: 'custom',
-					id: 'a0000002',
-					parentId: 'a0000001',
-					timestamp: at( 1 ),
-					customType: 'studio.user_prompt',
-					data: {
-						text: `Update the ${ [ 'home', 'about', 'contact' ][ chat % 3 ] } page`,
-						source: 'prompt',
-						sitePath: site.path,
-					},
-				},
-				{
-					type: 'message',
-					id: 'a0000003',
-					parentId: 'a0000002',
-					timestamp: at( 5 ),
-					message: {
-						role: 'assistant',
-						content: [ { type: 'text', text: 'The page is updated.' } ],
-						timestamp: Date.parse( at( 5 ) ),
-					},
-				},
-			];
-			fs.writeFileSync(
-				path.join( directory, `${ at( 0 ).slice( 0, 19 ).replaceAll( ':', '-' ) }-${ id }.jsonl` ),
-				entries.map( ( entry ) => JSON.stringify( entry ) ).join( '\n' ) + '\n'
-			);
-		}
-	} );
-}
 
 type NavigationTimes = { feedback: number; done: number };
 
@@ -162,12 +80,18 @@ test.describe( 'Navigation Metrics', () => {
 		settingsNavigation: [],
 	};
 	const session = new E2ESession();
-	let sites: Site[];
+	let sites: SeededSite[];
 
 	test.beforeAll( async () => {
-		sites = seedSites( session );
-		seedChats( session, sites );
-		await session.launch( {}, { appData: { sites } } );
+		const workspace = seedWorkspace( session, {
+			siteCount: SITE_COUNT,
+			chatsPerSite: CHATS_PER_SITE,
+		} );
+		sites = workspace.sites;
+		await session.launch(
+			{},
+			{ appData: { sites, aiSessionPlacements: workspace.aiSessionPlacements } }
+		);
 	} );
 
 	// eslint-disable-next-line no-empty-pattern

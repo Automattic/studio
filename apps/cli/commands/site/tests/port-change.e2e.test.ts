@@ -149,8 +149,7 @@ it.skipIf( ! cliE2ePrerequisitesMet() )(
 			} );
 		} finally {
 			await otherApp?.close();
-			await runCli( [ 'site', 'stop', '--all' ], env );
-			cleanupCliEnv( env );
+			await cleanupCliEnv( env );
 		}
 	}
 );
@@ -224,8 +223,7 @@ it.skipIf( ! cliE2ePrerequisitesMet() || process.platform === 'win32' )(
 			expect( home.ok ).toBe( true );
 			await home.arrayBuffer();
 		} finally {
-			await runCli( [ 'site', 'stop', '--all' ], env );
-			cleanupCliEnv( env );
+			await cleanupCliEnv( env );
 		}
 	}
 );

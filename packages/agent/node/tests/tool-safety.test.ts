@@ -91,7 +91,12 @@ describe( 'getSettingsAccessRefusal', () => {
 	} );
 
 	it( 'allows the folders the agent works in', () => {
-		for ( const folder of [ 'tmp/ai-payloads/home.html', 'skills/a/SKILL.md', 'knowledge' ] ) {
+		for ( const folder of [
+			'tmp/ai-payloads/home.html',
+			'skills/a/SKILL.md',
+			'knowledge',
+			'organization/datamachine-private-1a/agents/ledger/MEMORY.md',
+		] ) {
 			expect(
 				getSettingsAccessRefusal( 'Write', { path: path.join( settings, folder ) }, resolvePath )
 			).toBeUndefined();

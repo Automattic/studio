@@ -6,7 +6,7 @@
  */
 
 import { sitePageUrl } from '@studio/agent/core/page-urls';
-import { pageBrowser, type PageSignIn } from '@studio/agent/core/pages';
+import { pageBrowser, pageStatus, type PageSignIn } from '@studio/agent/core/pages';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -40,7 +40,10 @@ interface AuditMetrics {
 }
 
 export interface AuditResult {
+	// The page that loaded, after any redirect.
 	url: string;
+	status?: number;
+	title?: string;
 	timestamp: string;
 	metrics: AuditMetrics | null;
 	error?: string;
@@ -234,7 +237,9 @@ export async function auditPerformance(
 			const metrics = await page.evaluate( collectMetricsScript );
 
 			return {
-				url: targetUrl,
+				url: page.url(),
+				status: pageStatus( page ),
+				title: await page.title(),
 				timestamp: new Date().toISOString(),
 				metrics,
 			};

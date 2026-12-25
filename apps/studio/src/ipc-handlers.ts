@@ -126,6 +126,13 @@ import { openMacosTerminal } from '@studio/common/lib/user-settings/open-macos-t
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import { readPreferredTerminal } from '@studio/common/lib/user-settings/user-preferences';
 import { undoSessionImage } from '@studio/common/sites/gallery-edit';
+import {
+	deleteOrganizationBot as deleteBot,
+	getOrganizationBots as listOrganizationBots,
+	saveOrganizationBot as saveBot,
+	type BotChange,
+	type ListedBot,
+} from '@studio/common/sites/organization-bots';
 import { getProcessManagerHome, getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { getSiteEditOptions } from '@studio/common/sites/edit';
@@ -625,6 +632,24 @@ export async function updateSkill(
 	return siteId
 		? updateSiteSkill( await requireSitePath( siteId ), id, draft, RESERVED_SKILL_NAMES )
 		: updateGlobalSkill( id, draft, RESERVED_SKILL_NAMES );
+}
+
+export async function getOrganizationBots( _event: IpcMainInvokeEvent ): Promise< ListedBot[] > {
+	return listOrganizationBots( executeCliCommand );
+}
+
+export async function saveOrganizationBot(
+	_event: IpcMainInvokeEvent,
+	draft: BotChange
+): Promise< ListedBot[] > {
+	return saveBot( executeCliCommand, draft );
+}
+
+export async function deleteOrganizationBot(
+	_event: IpcMainInvokeEvent,
+	id: string
+): Promise< ListedBot[] > {
+	return deleteBot( executeCliCommand, id );
 }
 
 export async function getSiteAgentFiles(

@@ -38,7 +38,7 @@
 		"@wordpress/keycodes": "^4.47.0",
 		"@wordpress/react-i18n": "4.57.0",
 		"clsx": "^2.1.1",
-		"entities": "^6.0.0",
+		"entities": "^9.0.0",
 		"fflate": "^0.8.3",
 		"html-to-image": "^1.11.13",
 		"lucide-react": "1.48.0",
@@ -50,7 +50,7 @@
 		"shiki": "^4.5.0"
 	},
 	"devDependencies": {
-		"@earendil-works/pi-coding-agent": "1.10.0",
+		"@earendil-works/pi-coding-agent": "1.11.0",
 		"@sentry/vite-plugin": "^11.22.0",
 		"@types/react": "^19.2.15",
 		"@types/react-dom": "^19.2.3",

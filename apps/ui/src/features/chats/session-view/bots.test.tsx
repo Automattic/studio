@@ -151,10 +151,8 @@ it.each( [ LIVE, 'local' ] )(
 			'E'
 		);
 		expect( avatar( screen.getAllByText( 'Ledger' )[ 0 ] ) ).toBe( ICON );
-		// The menu says whose chat it is; a mention brings in another.
-		const picker = await screen.findByRole( 'button', { name: 'Agent' } );
-		await waitFor( () => expect( picker ).toHaveTextContent( 'Ledger' ) );
-		expect( picker ).toBeDisabled();
+		// A mention brings in another bot, and no menu switches between them.
+		expect( screen.queryByRole( 'button', { name: 'Agent' } ) ).not.toBeInTheDocument();
 
 		const input = await screen.findByRole( 'combobox' );
 		setComposerText( input, '@edi' );

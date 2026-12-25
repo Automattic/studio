@@ -1,11 +1,16 @@
 import { z } from 'zod';
 import { createA2AConnection, getConversation, listConversations } from '../../a2a';
+import { readAgentIcon } from '../../a2a/icon';
 import { runSiteMemberAction } from '../../site-members';
 import { getJetpackBridge, jetpackBridgeInnerBody, postJetpackBridge } from './jetpack-bridge';
 import type { AiConnection, SiteAgent, SiteAgentOptions, SiteMemberAction } from '../../types';
 
 const accessibleAgents = z.object( {
-	data: z.object( { agents: z.array( z.object( { slug: z.string(), label: z.string() } ) ) } ),
+	data: z.object( {
+		agents: z.array(
+			z.object( { slug: z.string(), label: z.string(), avatar_url: z.string().optional() } )
+		),
+	} ),
 } );
 
 // A WordPress.com site's own agent, the "site agent", which runs on WordPress.com and
@@ -65,9 +70,14 @@ export async function listConversationAgents( {
 		)
 	);
 	// A site without this has only its main agent.
-	return answer.success
-		? answer.data.data.agents.map( ( { slug, label } ) => ( { id: slug, name: label } ) )
-		: [];
+	if ( ! answer.success ) return [];
+	return Promise.all(
+		answer.data.data.agents.map( async ( { slug, label, avatar_url: avatar } ) => ( {
+			id: slug,
+			name: label,
+			icon: avatar ? await readAgentIcon( avatar ) : undefined,
+		} ) )
+	);
 }
 
 export async function getSiteConversation(

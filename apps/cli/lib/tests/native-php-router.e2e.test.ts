@@ -234,6 +234,28 @@ describe( 'native PHP router', { tags: [ 'e2e' ] }, () => {
 		fs.rmSync( fixtureDirectory, { recursive: true, force: true } );
 	} );
 
+	it.each( [ 'max-age=0', 'no-cache' ] )(
+		'shows PHP edits on the first page reload (%s) and keeps normal requests cached',
+		async ( cacheControl ) => {
+			const url = `/edit-${ cacheControl }.php`;
+			const file = path.join( root, url );
+			const page = { accept: 'text/html,application/xhtml+xml' };
+			fs.writeFileSync( file, '<?php echo "before";' );
+			// OPcache skips files modified in the last two seconds.
+			const older = new Date( Date.now() - 60_000 );
+			fs.utimesSync( file, older, older );
+			expect( ( await request( url, page ) ).body ).toBe( 'before' );
+
+			fs.writeFileSync( file, '<?php echo "after ", ini_get( "opcache.revalidate_freq" );' );
+			const reload = { ...page, 'cache-control': cacheControl };
+			expect( ( await request( url, reload ) ).body ).toBe( 'after 0' );
+			expect( ( await request( url, page ) ).body ).toBe( 'after 2' );
+			expect( ( await request( url, { ...reload, accept: 'application/json' } ) ).body ).toBe(
+				'after 2'
+			);
+		}
+	);
+
 	it.each( [
 		'/phpmyadmin',
 		'/phpmyadmin/',

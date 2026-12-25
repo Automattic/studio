@@ -1,0 +1,252 @@
+.studio-host-test {
+	--accent: var( --wp-admin-theme-color, #3858e9 );
+	--text: #1e1e1e;
+	--muted: #5c5f62;
+	--line: #e2e4e7;
+	--good: #0a7537;
+	--limited: #8a5300;
+
+	box-sizing: border-box;
+	max-width: 600px;
+	margin: 48px auto;
+	padding-inline-end: 20px;
+	color: var( --text );
+	font-size: 15px;
+	line-height: 1.5;
+}
+
+.studio-host-test [hidden] {
+	display: none !important;
+}
+
+.studio-host-test__stages {
+	display: flex;
+	gap: 8px;
+	margin: 0 0 16px;
+	padding: 0;
+	list-style: none;
+}
+
+.studio-host-test__stages li {
+	flex: 1;
+	margin: 0;
+	padding-top: 10px;
+	border-top: 3px solid #c9ccd0;
+	color: var( --muted );
+	font-size: 13px;
+}
+
+.studio-host-test__stages li.is-done,
+.studio-host-test__stages li[aria-current] {
+	border-color: var( --accent );
+}
+
+.studio-host-test__stages li[aria-current] {
+	color: var( --text );
+	font-weight: 600;
+}
+
+.studio-host-test__card {
+	padding: 36px 40px 40px;
+	border: 1px solid var( --line );
+	border-radius: 12px;
+	background: #fff;
+}
+
+.studio-host-test h1 {
+	margin: 0 0 8px;
+	padding: 0;
+	font-size: 26px;
+	font-weight: 600;
+	line-height: 1.25;
+}
+
+.studio-host-test h1:focus {
+	outline: none;
+}
+
+.studio-host-test p {
+	margin: 0;
+	font-size: inherit;
+}
+
+.studio-host-test__lead {
+	color: var( --muted );
+}
+
+.studio-host-test__field {
+	margin: 28px 0 20px;
+}
+
+.studio-host-test__field label {
+	display: block;
+	margin-bottom: 8px;
+	font-weight: 600;
+}
+
+.studio-host-test__field input {
+	width: 100%;
+	min-height: 44px;
+	margin: 0;
+	padding-inline: 14px;
+	font-size: 15px;
+}
+
+.studio-host-test .button-hero {
+	font-size: 15px;
+}
+
+.studio-host-test__note {
+	margin-top: 28px !important;
+	padding-top: 20px;
+	border-top: 1px solid var( --line );
+	color: var( --muted );
+	font-size: 13px !important;
+}
+
+.studio-host-test__steps {
+	margin: 24px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.studio-host-test__steps li {
+	display: grid;
+	grid-template-columns: 22px 1fr auto;
+	gap: 0 12px;
+	align-items: center;
+	margin: 0;
+	padding: 12px 0;
+	border-top: 1px solid var( --line );
+	color: var( --muted );
+}
+
+.studio-host-test__steps li:not( [data-state='waiting'] ) {
+	color: var( --text );
+}
+
+.studio-host-test__steps li::before {
+	content: '';
+	box-sizing: border-box;
+	display: grid;
+	place-items: center;
+	width: 22px;
+	height: 22px;
+	border: 2px solid #c9ccd0;
+	border-radius: 50%;
+	color: #fff;
+	font-size: 13px;
+	font-weight: 700;
+	line-height: 1;
+}
+
+.studio-host-test__steps li[data-state='running']::before {
+	border-color: var( --line );
+	border-top-color: var( --accent );
+	animation: studio-host-test-turn 0.9s linear infinite;
+}
+
+.studio-host-test__steps li[data-state='good']::before {
+	content: '✓' / '';
+	border-color: var( --good );
+	background: var( --good );
+}
+
+.studio-host-test__steps li[data-state='limited']::before {
+	content: '!' / '';
+	border-color: var( --limited );
+	background: var( --limited );
+}
+
+.studio-host-test__steps small {
+	color: var( --muted );
+	font-size: 13px;
+}
+
+.studio-host-test__steps li[data-state='good'] small {
+	color: var( --good );
+}
+
+.studio-host-test__steps li[data-state='limited'] small {
+	color: var( --limited );
+}
+
+.studio-host-test__actions {
+	margin: 28px 0 32px;
+	padding: 0;
+	list-style: none;
+}
+
+.studio-host-test__actions li {
+	margin: 0;
+	padding: 20px 24px;
+	border: 1px solid var( --line );
+	border-radius: 8px;
+}
+
+.studio-host-test__actions li + li {
+	margin-top: 12px;
+}
+
+.studio-host-test h2 {
+	margin: 0 0 4px;
+	font-size: 16px;
+	font-weight: 600;
+}
+
+.studio-host-test__actions p {
+	margin-bottom: 16px;
+	color: var( --muted );
+}
+
+.studio-host-test details {
+	margin-top: 20px;
+	color: var( --muted );
+	font-size: 13px;
+}
+
+.studio-host-test summary {
+	cursor: pointer;
+}
+
+.studio-host-test details p {
+	margin: 12px 0;
+}
+
+.studio-host-test table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.studio-host-test td {
+	padding: 8px 12px 8px 0;
+	border-top: 1px solid var( --line );
+	vertical-align: top;
+}
+
+.studio-host-test td:last-child {
+	overflow-wrap: anywhere;
+}
+
+@keyframes studio-host-test-turn {
+	to {
+		transform: rotate( 1turn );
+	}
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+	.studio-host-test__steps li[data-state='running']::before {
+		animation-duration: 4s;
+	}
+}
+
+@media ( max-width: 600px ) {
+	.studio-host-test {
+		margin-top: 24px;
+		padding-inline-end: 10px;
+	}
+
+	.studio-host-test__card {
+		padding: 24px 20px;
+	}
+}

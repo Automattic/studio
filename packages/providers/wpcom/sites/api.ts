@@ -56,17 +56,25 @@ export async function fetchSyncableSites(
 	);
 
 	const parsed = sitesEndpointResponseSchema.parse( rawResponse );
-	return Promise.all( transformSitesResponse( parsed.sites, options ).map( withAgentIcons ) );
+	const sites = transformSitesResponse( parsed.sites, options );
+	const icons = new Map< string, Promise< string | undefined > >();
+	return Promise.all( sites.map( ( site ) => withAgentIcons( site, icons ) ) );
 }
 
 // Swaps each site agent's avatar URL for the image itself, or drops an avatar that can't be read.
-async function withAgentIcons( site: SyncSite ): Promise< SyncSite > {
+async function withAgentIcons(
+	site: SyncSite,
+	icons: Map< string, Promise< string | undefined > >
+): Promise< SyncSite > {
 	if ( ! site.agents?.some( ( agent ) => agent.icon ) ) {
 		return site;
 	}
 	const agents = await Promise.all(
 		site.agents.map( async ( { icon, ...agent } ) => {
-			const image = icon ? await readAgentIcon( icon ) : undefined;
+			if ( icon && ! icons.has( icon ) ) {
+				icons.set( icon, readAgentIcon( icon ) );
+			}
+			const image = icon ? await icons.get( icon ) : undefined;
 			return image ? { ...agent, icon: image } : agent;
 		} )
 	);

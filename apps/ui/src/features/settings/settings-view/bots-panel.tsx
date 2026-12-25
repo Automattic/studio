@@ -27,13 +27,15 @@ import {
 	useOrganizationBots,
 	useUpdateOrganizationBots,
 } from '@/data/queries/use-organization-bots';
-import { isLiveSiteId } from '@/data/queries/use-live-sites';
+import { isLiveSiteId, useWorkspaceSites } from '@/data/queries/use-live-sites';
+import { useConversationAgents } from '@/data/queries/use-site-conversations';
 import { useSites } from '@/data/queries/use-sites';
+import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { AgentAvatar } from '@/lib/agent-avatar';
 import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
 import styles from './style.module.css';
-import type { OrganizationBot } from '@/data/core';
+import type { OrganizationBot, SiteDetails } from '@/data/core';
 import type { ComponentProps } from 'react';
 
 // Studio's own agent, which is always there and isn't changed here.
@@ -304,11 +306,27 @@ function DeleteBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () 
 	);
 }
 
+// The bots that live on a site, which its WordPress manages.
+function SiteBotRows( { site }: { site: SiteDetails } ) {
+	return useConversationAgents( site )?.map( ( bot ) => (
+		<SettingsRow
+			key={ bot.id }
+			title={ bot.name }
+			showCopyLink={ false }
+			icon={ <BotAvatar name={ bot.name } icon={ bot.icon } /> }
+			description={ getRemoteSiteName( site ) }
+		/>
+	) );
+}
+
 /** The bots in the chats on this computer: Studio's own agent, and the ones the user added. */
 export function BotsPanel() {
 	const { data, error, isFetching, refetch } = useOrganizationBots( { enabled: true } );
 	const answers = useUpdateOrganizationBots();
 	const sites = useBotSites();
+	const liveSites = useWorkspaceSites()?.filter(
+		( { id, agents } ) => isLiveSiteId( id ) && agents?.length
+	);
 	const [ dialog, setDialog ] = useState< {
 		bot?: OrganizationBot;
 		action?: 'delete' | 'rule';
@@ -453,6 +471,16 @@ export function BotsPanel() {
 					) }
 				</SettingsRow>
 			</SettingsGroup>
+			{ !! liveSites?.length && (
+				<SettingsGroup
+					title={ __( 'On your live sites' ) }
+					description={ __( 'Each site’s admins manage its bots in WordPress.' ) }
+				>
+					{ liveSites.map( ( site ) => (
+						<SiteBotRows key={ site.id } site={ site } />
+					) ) }
+				</SettingsGroup>
+			) }
 			{ dialog?.bot && dialog.action === 'delete' ? (
 				<DeleteBotDialog bot={ dialog.bot } onClose={ close } />
 			) : dialog?.bot && dialog.action === 'rule' ? (

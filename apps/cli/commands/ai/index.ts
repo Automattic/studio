@@ -995,8 +995,8 @@ export async function runCommand( options: {
 		const siteAgentOptions = siteAgent && {
 			agentId: siteAgent.agentId,
 			sessionId,
-			// The model was picked for the chat's own agent.
-			model: mentions?.some( ( { id } ) => id !== siteAgent.agentId ) ? undefined : siteAgent.model,
+			// With multiplayer on, each of the site's agents has its own model, set on the site.
+			model: mentions ? undefined : siteAgent.model,
 			client,
 			mentions,
 		};

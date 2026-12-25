@@ -1,10 +1,10 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
-import { createFakeConnector, makeSite } from '@/test/fake-connector';
+import { createFakeConnector, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
 import { BotsPanel } from './bots-panel';
-import type { OrganizationBot } from '@/data/core';
+import type { OrganizationBot, SyncSite } from '@/data/core';
 
 const type = ( label: string, value: string ) =>
 	fireEvent.change( screen.getByLabelText( label ), { target: { value } } );
@@ -77,4 +77,33 @@ it( 'adds, changes and deletes a bot', async () => {
 		within( await screen.findByRole( 'alertdialog' ) ).getByRole( 'button', { name: 'Delete' } )
 	);
 	await waitFor( () => expect( screen.queryByText( 'Send reminders.' ) ).not.toBeInTheDocument() );
+} );
+
+it( 'lists the bots that live on each live site', async () => {
+	const connector = createFakeConnector(
+		{ user: TEST_USER, preferences: { multiplayer: true } },
+		{
+			listAccountSites: async ( provider ) =>
+				provider === 'wpcom'
+					? ( [
+							{
+								id: 123,
+								name: 'Franklin Works',
+								url: 'https://franklin.example.com',
+								syncSupport: 'syncable',
+								hostingFeatures: true,
+								agents: [ { id: 'site-agent', name: 'Franklin Jr.' } ],
+							},
+					  ] as SyncSite[] )
+					: [],
+			listConversationAgents: async () => [
+				{ id: 'franklin', name: 'Franklin Jr.' },
+				{ id: 'ledger', name: 'Ledger' },
+			],
+		}
+	);
+	renderWithProviders( <BotsPanel />, { connector } );
+	expect( await screen.findByText( 'Ledger' ) ).toBeVisible();
+	expect( screen.getByText( 'Franklin Jr.' ) ).toBeVisible();
+	expect( screen.getAllByText( 'Franklin Works' ) ).toHaveLength( 2 );
 } );

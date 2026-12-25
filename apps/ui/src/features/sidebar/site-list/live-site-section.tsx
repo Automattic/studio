@@ -41,6 +41,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	rowLabel,
 	thumbnailPreview,
 	row,
+	hasNamesake,
 	chats,
 	narrow,
 	isChatActive,
@@ -59,6 +60,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	rowLabel: string;
 	thumbnailPreview: ReturnType< typeof createThumbnailPreviewHandle< string > >;
 	row: SiteRow;
+	hasNamesake: boolean;
 	chats: AiSessionSummary[];
 	narrow: boolean;
 	isChatActive: boolean;
@@ -88,7 +90,7 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	const locale = useUserLocale();
 	const preview = site.liveRemote?.site.preview;
 	const expiry = preview && describePreviewExpiry( preview, { format: 'date', locale } );
-	const note = expiry ?? environment;
+	const note = expiry ?? environment ?? ( hasNamesake ? __( 'Live' ) : undefined );
 	const { draft } = useSiteChatDraft( site.id );
 	const pendingChat =
 		draft.pendingPrompt !== undefined && ! chats.some( ( chat ) => chat.id === draft.sessionId );

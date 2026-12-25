@@ -87,7 +87,7 @@ import { SiteListGroup } from './sidebar-group';
 import { SidebarReorderableList } from './sidebar-reorderable-list';
 import { SiteSearchOrFilter } from './site-filters';
 import { SiteSection } from './site-section';
-import { getSiteRowName, sortSidebarSites } from './site-order';
+import { findNamesakes, getSiteRowName, sortSidebarSites } from './site-order';
 import { PinnedSortMenu } from './sort-menu';
 import styles from './style.module.css';
 import { useRevealedSites } from './use-revealed-sites';
@@ -331,6 +331,7 @@ export function SiteList( {
 		return () => cancelAnimationFrame( frame );
 	}, [ activeChatIsShortcut, activeSessionId, revealChatId ] );
 
+	const namesakes = useMemo( () => findNamesakes( orderedSites ), [ orderedSites ] );
 	const getRowLabel = ( { site }: SiteRow ) => getSiteRowName( site );
 	const getFilter = ( sectionId?: string ) =>
 		localMachine ? filters[ sectionId ?? mainGroupId ] ?? 'all' : 'all';
@@ -417,6 +418,7 @@ export function SiteList( {
 			thumbnailPreview,
 			itemProps,
 			row,
+			hasNamesake: namesakes.has( row.site.id ),
 			chats: chatsBySite.get( row.site.id ) ?? NO_CHATS,
 			narrow,
 			isChatActive,

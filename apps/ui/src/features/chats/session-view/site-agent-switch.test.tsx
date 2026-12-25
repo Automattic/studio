@@ -47,7 +47,7 @@ it( 'offers no switch in a chat with the site’s only agent', async () => {
 	expect( picker ).toBeDisabled();
 } );
 
-it( 'offers only the site’s agent on a live site the user can chat with but not change', async () => {
+it( 'chats with a live site’s bots by mention in multiplayer mode, on a site the user can’t change', async () => {
 	const connector = connectorWithAgents( [ { id: 'editor', name: 'Editor' } ], {
 		syncSupport: 'missing-permissions',
 	} );
@@ -59,10 +59,17 @@ it( 'offers only the site’s agent on a live site the user can chat with but no
 	view.unmount();
 
 	connector.state.preferences.multiplayer = true;
+	connector.listConversationAgents.mockResolvedValue( [
+		{ id: 'editor', name: 'Editor' },
+		{ id: 'ledger', name: 'Ledger' },
+	] );
 	renderApp( { connector, path } );
-	const picker = await screen.findByRole( 'button', { name: 'Agent' } );
-	expect( picker ).toHaveTextContent( 'Editor' );
-	expect( picker ).toBeDisabled();
+	setComposerText( await screen.findByRole( 'combobox', COMPOSER ), '@' );
+	expect( await screen.findByRole( 'option', { name: /Ledger/ } ) ).toBeVisible();
+	expect( screen.getByRole( 'option', { name: /Editor/ } ) ).toBeVisible();
+	// The site picks who answers, and on which model.
+	expect( screen.queryByRole( 'button', { name: 'Agent' } ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'button', { name: 'Model' } ) ).not.toBeInTheDocument();
 } );
 
 it( 'offers a running local site’s agents, starting with Studio, and records the one picked', async () => {

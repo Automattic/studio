@@ -38,6 +38,7 @@ import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
 export const SiteSection = memoRow( function SiteSection( {
 	row,
+	hasNamesake,
 	thumbnailPreview,
 	chats,
 	narrow,
@@ -55,6 +56,8 @@ export const SiteSection = memoRow( function SiteSection( {
 	itemProps,
 }: {
 	row: SiteRow;
+	// Another row has the same name, so this one says where it is.
+	hasNamesake: boolean;
 	thumbnailPreview: ReturnType< typeof createThumbnailPreviewHandle< string > >;
 	// The site's chats listed under its row, in order.
 	chats: AiSessionSummary[];
@@ -154,6 +157,7 @@ export const SiteSection = memoRow( function SiteSection( {
 							>
 								{ siteName }
 							</SidebarMenuLabel>
+							{ hasNamesake && <span className={ styles.environment }>{ __( 'Local' ) }</span> }
 						</div>
 					</SidebarMenuButton>
 				}

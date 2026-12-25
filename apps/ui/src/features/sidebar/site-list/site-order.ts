@@ -8,6 +8,16 @@ export function getSiteRowName( site: SiteDetails ) {
 	return isLiveSiteId( site.id ) ? getRemoteSiteName( site ) : getSiteDisplayName( site.name );
 }
 
+/** The sites whose row reads like another's: usually a live site and its copy on this computer. */
+export function findNamesakes( sites: SiteDetails[] ) {
+	const byName = new Map< string, string[] >();
+	for ( const site of sites ) {
+		const name = getSiteRowName( site ).trim().toLocaleLowerCase();
+		byName.set( name, [ ...( byName.get( name ) ?? [] ), site.id ] );
+	}
+	return new Set( [ ...byName.values() ].filter( ( ids ) => ids.length > 1 ).flat() );
+}
+
 function siteStatus( site: SiteDetails ) {
 	if ( ! isLiveSiteId( site.id ) ) return site.running ? 0 : 4;
 	const rank = { public: 0, 'coming-soon': 1, private: 2 };

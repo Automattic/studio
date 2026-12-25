@@ -1,9 +1,11 @@
-import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { listSiteEmails, readSiteEmail } from './site-email';
 import { getSiteEmailDirectory } from './site-email-path';
+
+vi.mock( 'node:fs/promises', { spy: true } );
 
 // What PHP's `mail()` pipes to sendmail for a plain `wp_mail()`: no Date header.
 const PASSWORD_RESET = [
@@ -106,6 +108,32 @@ it( 'skips messages still being written and files that are not email', async () 
 
 it( 'lists nothing for a site that has sent no email', async () => {
 	await expect( listSiteEmails( 'site-2' ) ).resolves.toEqual( [] );
+} );
+
+it( 'only reads a message in full when the user opens it', async () => {
+	const id = '20261027-101500-000001-aaaaaa.eml';
+	vi.mocked( readFile ).mockClear();
+	await expect( listSiteEmails( 'site-1' ) ).resolves.toHaveLength( 2 );
+	expect( readFile ).not.toHaveBeenCalled();
+	await readSiteEmail( 'site-1', id );
+	expect( readFile ).toHaveBeenCalledWith( path.join( emailDir(), id ) );
+} );
+
+it.each( [ '\r\n', '\n' ] )( 'lists long headers with a split %j separator', async ( eol ) => {
+	const id = 'long.eml';
+	const subject = eol + 'Subject: After the first read';
+	const headers = 'X-Padding: '.padEnd( 8191 - subject.length, 'a' ) + subject;
+	await writeFile( path.join( emailDir(), id ), headers + eol + eol + 'b'.repeat( 1024 * 1024 ) );
+
+	const emails = await listSiteEmails( 'site-1' );
+	expect( emails.find( ( email ) => email.id === id )?.subject ).toBe( 'After the first read' );
+} );
+
+it( 'lists headers without a terminating blank line', async () => {
+	await writeFile( path.join( emailDir(), 'header.eml' ), 'Subject: No body' );
+
+	const emails = await listSiteEmails( 'site-1' );
+	expect( emails.find( ( email ) => email.id === 'header.eml' )?.subject ).toBe( 'No body' );
 } );
 
 it( 'reads one email with its bodies and attachments', async () => {

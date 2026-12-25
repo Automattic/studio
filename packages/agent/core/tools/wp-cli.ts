@@ -7,6 +7,7 @@ import {
 	getUnsupportedWpCliPostContentMessage,
 	runWithPostContentReview,
 } from './wp-cli-post-content';
+import { guardWpCliPostContentWrite, rememberWpCliPostContent } from './live-post-content';
 import type { LiveSiteAccess } from '@studio/providers';
 
 // Split a shell-ish command into args, respecting quotes. Quotes are only
@@ -147,7 +148,12 @@ function getUnsupportedWpCliOptionMessage( args: string[] ): string | null {
 }
 
 // Runs the command as literal arguments, and reports its output, or throws it when it failed.
-async function runCommand( command: string, site: SiteAccess, signal?: AbortSignal ) {
+async function runCommand(
+	observed: Map< string, string >,
+	command: string,
+	site: SiteAccess,
+	signal?: AbortSignal
+) {
 	const notes: string[] = [];
 	try {
 		const wpCliArgs = splitCommandArgs( command );
@@ -160,6 +166,7 @@ async function runCommand( command: string, site: SiteAccess, signal?: AbortSign
 			throw new Error( unsupportedPostContentMessage );
 		}
 
+		await guardWpCliPostContentWrite( observed, site, wpCliArgs, signal );
 		const output = await runWithPostContentReview(
 			wpCliArgs,
 			site,
@@ -177,6 +184,7 @@ async function runCommand( command: string, site: SiteAccess, signal?: AbortSign
 					output += `\nExit code: ${ exitCode }`;
 					throw new Error( output || `WP-CLI exited with code ${ exitCode }` );
 				}
+				await rememberWpCliPostContent( observed, site, args, stdout );
 				return output || 'Command completed with no output.';
 			},
 			notes,
@@ -224,7 +232,7 @@ const LOCAL_DESCRIPTION =
 	'Runs a WP-CLI command on a specific WordPress site. The site must be running (site_start if needed). ' +
 	'Examples: "plugin install woocommerce --activate", "option get blogname", "user list". ' +
 	LITERAL_ARGUMENTS +
-	'For large post content, write the markup to a scratch file inside the site directory and pass its path to `post create <file>` (or `post update <id> <file>`) — this avoids the OS command-length limit. For smaller content you may instead pass it inline with `--post_content=...` as the final argument. ' +
+	"For large post content, write the markup to a scratch file inside the site directory and pass its path to `post create <file>` (or `post update <id> <file>`) — this avoids the OS command-length limit. Before updating an existing post's content, read its current live content with `post get <id> --field=post_content`; a leftover scratch file can be stale after the user edits the page in WordPress. For smaller content you may instead pass it inline with `--post_content=...` as the final argument. " +
 	'Studio sites store their data in SQLite behind a MySQL emulation layer (the database file is `<site-path>/wp-content/database/.ht.sqlite`), so `db query` takes regular MySQL queries, and `db tables` and `db search` work too. Table names start with the site prefix that `db prefix` prints. `db export` writes a SQLite file, not a MySQL dump: use site_export to get a `.sql` file for a MySQL host. ' +
 	'Users can browse the database themselves with phpMyAdmin from the site overview in the Studio app while the site is running, or with `sqlite3 <site-path>/wp-content/database/.ht.sqlite` (pre-installed on macOS).';
 
@@ -232,12 +240,13 @@ const liveDescription = ( drafts: string ) =>
 	'Runs a WP-CLI command on the live site, on its server, with its plugins and theme loaded. ' +
 	'Examples: "option get blogname", "post list --post_type=page", "plugin list". ' +
 	LITERAL_ARGUMENTS +
-	`For post content, write the markup with Write to a file in the drafts folder (${ drafts }) and pass its path to \`post create <file>\` (or \`post update <id> <file>\`). ` +
+	`For post content, write the markup with Write to a file in the drafts folder (${ drafts }) and pass its path to \`post create <file>\` (or \`post update <id> <file>\`). Before updating an existing post's content, read its current live content with \`post get <id> --field=post_content\`. ` +
 	'The site runs MySQL or MariaDB.';
 
 // On a live site, the command runs on its server.
-export const createWpCliTool = ( live?: Pick< LiveSiteAccess, 'drafts' > ) =>
-	defineTool(
+export const createWpCliTool = ( live?: Pick< LiveSiteAccess, 'drafts' > ) => {
+	const observed = new Map< string, string >();
+	return defineTool(
 		'wp_cli',
 		live ? liveDescription( live.drafts ) : LOCAL_DESCRIPTION,
 		{
@@ -246,7 +255,7 @@ export const createWpCliTool = ( live?: Pick< LiveSiteAccess, 'drafts' > ) =>
 		},
 		async ( args, context ) => {
 			const site = await openSite( context, args.nameOrPath );
-			return runCommand( args.command, site, context.signal );
+			return runCommand( observed, args.command, site, context.signal );
 		},
 		{
 			promptSnippet: live
@@ -262,5 +271,5 @@ export const createWpCliTool = ( live?: Pick< LiveSiteAccess, 'drafts' > ) =>
 					.some( ( word ) => READING_VERBS.has( word ) ),
 		}
 	);
-
+};
 export const runWpCliTool = createWpCliTool();

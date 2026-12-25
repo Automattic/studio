@@ -61,9 +61,16 @@ Never change the `display` of a block wrapper inside a constrained layout. To ma
 
 ```html
 <!-- wp:group {"layout":{"type":"flex"}} -->
-<div class="wp-block-group"><!-- wp:paragraph {"style":{"spacing":{"padding":{"top":"var:preset|spacing|20","bottom":"var:preset|spacing|20","left":"var:preset|spacing|30","right":"var:preset|spacing|30"}},"border":{"radius":"999px"}},"backgroundColor":"accent-1","textColor":"contrast","fontSize":"small"} -->
-<p class="has-contrast-color has-accent-1-background-color has-text-color has-background has-small-font-size" style="border-radius:999px;padding-top:var(--wp--preset--spacing--20);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--20);padding-left:var(--wp--preset--spacing--30)">Gluten free</p>
-<!-- /wp:paragraph --></div>
+<div class="wp-block-group">
+	<!-- wp:paragraph {"style":{"spacing":{"padding":{"top":"var:preset|spacing|20","bottom":"var:preset|spacing|20","left":"var:preset|spacing|30","right":"var:preset|spacing|30"}},"border":{"radius":"999px"}},"backgroundColor":"accent-1","textColor":"contrast","fontSize":"small"} -->
+	<p
+		class="has-contrast-color has-accent-1-background-color has-text-color has-background has-small-font-size"
+		style="border-radius:999px;padding-top:var(--wp--preset--spacing--20);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--20);padding-left:var(--wp--preset--spacing--30)"
+	>
+		Gluten free
+	</p>
+	<!-- /wp:paragraph -->
+</div>
 <!-- /wp:group -->
 ```
 
@@ -71,7 +78,9 @@ A shadow is `"shadow":"var:preset|shadow|natural"` in `style`, serialized as `bo
 
 ```css
 /* Wrong — never an inline-level display on a block wrapper class */
-.card-badge { display: inline-block; }
+.card-badge {
+	display: inline-block;
+}
 ```
 
 This holds even when it looks harmless: inside a flex row an `inline-block` or `inline-flex` declaration changes nothing (flex items blockify), but it becomes a live alignment bug the moment the user moves the block out of the wrapper in the editor. If a label class already carries a `display` rule from an earlier pass, remove it when adding the wrapper.
@@ -186,10 +195,33 @@ wp_cli post create --post_content=""
 5. Apply the content once:
 
 ```text
-wp_cli eval '$content = file_get_contents(ABSPATH . "tmp/page-<slug>.html"); wp_update_post(["ID" => <id>, "post_content" => $content]); echo "ok";'
+wp_cli post update <id> tmp/page-<slug>.html
 ```
 
-Do not use `--post_content-file=<path>`: it is not a WP-CLI option, so WP-CLI never reads the file and the post content is not updated.
+Do not use `--post_content-file=<path>`: it is not a WP-CLI option, so WP-CLI never reads the file and the post content is not updated. If you apply with `wp_cli eval` and `wp_update_post`, wrap the post array in `wp_slash()` so backslash escapes in block-attribute JSON survive the round trip.
+
+## Editing Existing Content
+
+The live `post_content` in the site database is the only source of truth for an existing page or post. The user may have edited it in the WordPress editor (for example, replaced placeholder images with real ones) since you last touched it, and applying a stale copy silently destroys those changes. Never start an edit from a `tmp/page-*.html` file left over from an earlier task or session, and never rebuild a page's content from conversation memory. Building a file across consecutive turns within one task, as in the skeleton-first recipe, is fine.
+
+Before ANY edit to an existing page or post:
+
+1. Read the live content and write a fresh working copy:
+
+```text
+wp_cli post get <id> --field=post_content
+```
+
+Write that content to `<site>/tmp/page-<slug>.html`, overwriting any leftover scratch file. For a large page, after the required read above, copy the live content directly to the file to avoid transcription errors:
+
+```text
+wp_cli eval '@mkdir(ABSPATH . "tmp"); $c = get_post_field("post_content", <id>, "raw"); file_put_contents(ABSPATH . "tmp/page-<slug>.html", $c); echo "hydrated " . strlen($c) . " bytes";'
+```
+
+If the byte count is 0 and the page is not expected to be empty, stop and re-check the post ID.
+
+2. `Read` the hydrated file and make targeted `Edit`s against it.
+3. Apply immediately, in the same work burst, with `post update <id> tmp/page-<slug>.html`. Address any block issues reported on the Write or Edit result, and any issues `wp_cli` reports before saving. If other work intervened or the user may have touched the page since the read, read a fresh copy and re-apply your edits to it before applying.
 
 ## Validation
 

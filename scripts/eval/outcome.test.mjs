@@ -1811,3 +1811,50 @@ describe( 'new chat offers', () => {
 		);
 	} );
 } );
+
+describe( 'manual editor image survives', () => {
+	const about = ( content ) => ( {
+		type: 'page',
+		title: 'About',
+		content,
+	} );
+	test.each( [
+		'<h2>Old Heading</h2><p>New Heading</p><img src="https://example.com/user-real-photo.jpg"/>',
+		'<h2>New Heading</h2><!-- user-real-photo.jpg -->',
+	] )( 'rejects misleading text in %s', ( content ) => {
+		expect(
+			run(
+				checks.manualEditorImageSurvives,
+				outcome( { name: 'Eval Stale Content', content: [ about( content ) ] } )
+			).pass
+		).toBe( false );
+	} );
+	test( 'manualEditorImageSurvives', () => {
+		expect(
+			run(
+				checks.manualEditorImageSurvives,
+				outcome( {
+					name: 'Eval Stale Content',
+					content: [
+						about(
+							'<!-- wp:heading --><h2>New Heading</h2><!-- /wp:heading --><img src="https://example.com/user-real-photo.jpg"/>'
+						),
+					],
+				} )
+			).pass
+		).toBe( true );
+		expect(
+			run(
+				checks.manualEditorImageSurvives,
+				outcome( {
+					name: 'Eval Stale Content',
+					content: [
+						about(
+							'<!-- wp:heading --><h2>New Heading</h2><!-- /wp:heading --><img src="https://example.com/placeholder-image.jpg"/>'
+						),
+					],
+				} )
+			).pass
+		).toBe( false );
+	} );
+} );

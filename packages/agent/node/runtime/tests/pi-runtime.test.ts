@@ -907,6 +907,10 @@ describe( 'pi runtime', () => {
 						).toBe( `${ untouched }\n${ fixed }` );
 						return { exitCode: 0, stdout: 'Updated post 42.', stderr: '' };
 					} );
+					await getCreatedTool( 'wp_cli' ).execute( '0', {
+						nameOrPath: 'Acme',
+						command: 'post get 42 --field=post_content',
+					} );
 					const result = await getCreatedTool( 'wp_cli' ).execute( '1', {
 						nameOrPath: 'Acme',
 						command: `post update 42 ${ source === 'file' ? file : `--post_content='${ next }'` }`,

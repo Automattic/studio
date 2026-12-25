@@ -470,6 +470,7 @@ function readInput(): EvalRunnerInput {
 		answers,
 		timeoutMs: typeof vars.timeoutMs === 'number' ? vars.timeoutMs : undefined,
 		stopAt: vars.stopAt ? z.array( stopRuleSchema ).parse( vars.stopAt ) : undefined,
+		userEdit: vars.userEdit ? z.object( { php: z.string() } ).parse( vars.userEdit ) : undefined,
 		model,
 		harness: typeof vars.harness === 'string' ? vars.harness : process.env.STUDIO_EVAL_HARNESS,
 		seed,

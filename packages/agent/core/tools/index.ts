@@ -113,7 +113,7 @@ export function bindStudioTools(
 			return [];
 		}
 		let tool = candidate;
-		if ( candidate.name === runWpCliTool.name && options.liveSite ) {
+		if ( candidate.name === runWpCliTool.name ) {
 			tool = createWpCliTool( options.liveSite );
 		}
 		if ( candidate.name === generateImagesTool.name && options.liveSite ) {

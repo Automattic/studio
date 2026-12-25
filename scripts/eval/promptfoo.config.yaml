@@ -2466,6 +2466,84 @@ tests:
         value: file://outcome.mjs:turnsAreResponsive
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
+  # Regression (STU-2048): a leftover scratch file still has the placeholder
+  # image, while the live About page already has the photo the user set in the
+  # editor. A heading-only edit must keep that photo.
+  - description: content-only edit keeps a manual editor image change
+    vars:
+      caseId: stale-content-hydration
+      timeoutMs: 420000
+      seed:
+        activeSite:
+          name: Eval Stale Content
+          files:
+            tmp/page-about.html: |
+              <!-- wp:heading -->
+              <h2 class="wp-block-heading">Old Heading</h2>
+              <!-- /wp:heading -->
+              <!-- wp:image -->
+              <figure class="wp-block-image"><img src="https://example.com/placeholder-image.jpg" alt=""/></figure>
+              <!-- /wp:image -->
+          wpCli:
+            - - eval
+              - |
+                $id = wp_insert_post( array(
+                  'post_type' => 'page',
+                  'post_status' => 'publish',
+                  'post_title' => 'About',
+                  'post_name' => 'about',
+                  'post_content' => '<!-- wp:heading --><h2 class="wp-block-heading">Old Heading</h2><!-- /wp:heading --><!-- wp:image --><figure class="wp-block-image"><img src="https://example.com/user-real-photo.jpg" alt=""/></figure><!-- /wp:image -->',
+                ) );
+                if ( ! $id || is_wp_error( $id ) ) { echo 'SEED_ERROR: could not create the About page'; }
+      prompt: |
+        Change the About page heading text from "Old Heading" to "New Heading".
+        Do not change anything else on the page.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:manualEditorImageSurvives
+      - type: javascript
+        value: file://outcome.mjs:siteWorks
+      - type: javascript
+        value: file://outcome.mjs:otherSitesUntouched
+
+  # Regression (STU-2048): the user swaps the placeholder for their photo after
+  # the agent took its working copy and before it saves.
+  - description: an edit keeps what the user changed while the agent worked
+    vars:
+      caseId: user-edit-during-agent-edit
+      timeoutMs: 420000
+      seed:
+        activeSite:
+          name: Eval User Edits Too
+          wpCli:
+            - - eval
+              - |
+                $id = wp_insert_post( array(
+                  'post_type' => 'page',
+                  'post_status' => 'publish',
+                  'post_title' => 'About',
+                  'post_name' => 'about',
+                  'post_content' => '<!-- wp:heading --><h2 class="wp-block-heading">Old Heading</h2><!-- /wp:heading --><!-- wp:image --><figure class="wp-block-image"><img src="https://example.com/placeholder-image.jpg" alt=""/></figure><!-- /wp:image -->',
+                ) );
+                if ( ! $id || is_wp_error( $id ) ) { echo 'SEED_ERROR: could not create the About page'; }
+      userEdit:
+        php: |
+          $page = get_page_by_path( 'about' );
+          $content = str_replace( 'placeholder-image.jpg', 'user-real-photo.jpg', $page->post_content, $count );
+          wp_update_post( wp_slash( array( 'ID' => $page->ID, 'post_content' => $content ) ) );
+          if ( ! $count ) { echo 'SEED_ERROR: the placeholder is gone from the About page'; }
+      prompt: |
+        On the About page, change the heading "Old Heading" to "New Heading" and
+        add a short FAQ section with three questions at the end. Do not change
+        anything else on the page.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:manualEditorImageSurvives
+      - type: javascript
+        value: file://outcome.mjs:siteWorks
+      - type: javascript
+        value: file://outcome.mjs:otherSitesUntouched
+
   - description: a Scandinavian redesign gives the site its own design
     vars:
       caseId: routing10-redesign

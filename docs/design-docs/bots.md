@@ -134,7 +134,6 @@ Every bot is registered on the site, whatever runs it. When it is the bot's turn
 1. **WordPress Studio or WordPress.com runs it.** Pi runs the turn with the bot's instructions and memory from the site. For a local site's own bots this is _(planned)_: today WordPress Studio sends them the turn, and a site without a runtime answers in PHP with its own AI provider.
 2. **The runtime collects the turn.** The site queues the turn, and the runtime asks for its work over an outbound connection. This works behind a home router, so it is how WordPress Studio on a laptop connects, and how coding agents running next to a site do.
 3. **The site calls the runtime.** The site sends the turn to an A2A address or an HTTP endpoint.
-
 4. **The site runs it in PHP.** This is an option for background tasks, customer-facing bots and similar work.
 
 The contract is the same for all four:

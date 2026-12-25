@@ -106,18 +106,11 @@ A site's home page is the usual case for this: with a static front page and no `
 
 ## Menus
 
-Build a site's menu once its pages exist, as a `wp_navigation` post whose items link to the pages themselves. A typed URL is not connected to its page: WordPress can't mark it as the current item, and it breaks when the page's slug changes.
+Build a site's menu once its pages exist, as a `wp_navigation` post. Give each item its page's address, as in `<!-- wp:navigation-link {"label":"About","url":"/about/"} /-->`; Studio links it to the page when `wp_cli` saves the post.
 
 - Leave the header's `<!-- wp:navigation /-->` without a `ref` and without inner links. A navigation block with neither renders the most recently published `wp_navigation` post, so the theme files hold no database IDs.
-- Link each page by its ID, with the binding that keeps its URL current:
-
-```html
-<!-- wp:navigation-link {"label":"About","type":"page","id":12,"url":"/about/","kind":"post-type","metadata":{"bindings":{"url":{"source":"core/post-data","args":{"key":"link"}}}}} /-->
-```
-
 - Write the links to a scratch file in the site directory and create the post with `wp_cli post create <file> --post_type=wp_navigation --post_status=publish --post_title=Header`. To change the menu later, update that post (`wp_cli post list --post_type=wp_navigation`).
 - Style the current page's item in theme.json `styles.blocks.core/navigation-link.-current`.
-- Keep plain `url` links for section anchors and external sites.
 - A second menu, such as one in the footer, needs its own `wp_navigation` post and `{"ref":<id>}` on its navigation block.
 - A header whose navigation holds typed page URLs: when you change that menu, move its items into a `wp_navigation` post as above and empty the header's navigation block.
 

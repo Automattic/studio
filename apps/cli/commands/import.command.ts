@@ -23,7 +23,24 @@ export const builder = ( yargs: StudioArgv ) => {
 			type: 'boolean',
 			default: false,
 			hidden: true,
-		} );
+		} )
+		.epilogue(
+			[
+				__(
+					'Jetpack-style backup archives import database dumps from sql/ and site files from wp-content/.'
+				),
+				__( 'Place .sql files inside sql/. A .sql file at the archive root is not imported.' ),
+				'',
+				__( 'Expected archive structure:' ),
+				'  sql/',
+				'    db.sql',
+				'  wp-content/',
+				'    plugins/',
+				'    themes/',
+				'    uploads/',
+				'  wp-config.php',
+			].join( '\n' )
+		);
 };
 
 export const registerCommand = ( yargs: StudioArgv ) => {

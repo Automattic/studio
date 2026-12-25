@@ -26,6 +26,7 @@ export const ImporterEvents = {
 	IMPORT_META_START: 'import_meta',
 	IMPORT_META_COMPLETE: 'import_meta_complete',
 	IMPORT_COMPLETE: 'import_complete',
+	IMPORT_WARNING: 'import_warning',
 	IMPORT_ERROR: 'import_error',
 } as const;
 
@@ -110,6 +111,7 @@ const importEventTupleSchema = z.union( [
 	z.tuple( [ z.literal( ImporterEvents.IMPORT_META_START ), nullOrUndefined ] ),
 	z.tuple( [ z.literal( ImporterEvents.IMPORT_META_COMPLETE ), nullOrUndefined ] ),
 	z.tuple( [ z.literal( ImporterEvents.IMPORT_COMPLETE ), importerTypeSchema ] ),
+	z.tuple( [ z.literal( ImporterEvents.IMPORT_WARNING ), z.string() ] ),
 	z.tuple( [ z.literal( ImporterEvents.IMPORT_ERROR ), z.string() ] ),
 ] );
 

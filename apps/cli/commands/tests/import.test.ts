@@ -265,6 +265,25 @@ describe( 'CLI: studio import', () => {
 		);
 	} );
 
+	it( 'reports a warning when the importer skips a misplaced database dump', async () => {
+		const reportWarningSpy = vi.spyOn( Logger.prototype, 'reportWarning' );
+		const importer = createImporter( async () => {
+			importer.emit(
+				ImporterEvents.IMPORT_WARNING,
+				'Files imported. Database skipped: move db.sql into sql/'
+			);
+			importer.emit( ImporterEvents.IMPORT_COMPLETE, 'jetpack' );
+			return importResult;
+		} );
+		vi.mocked( getImporter ).mockReturnValue( importer as never );
+
+		await runCommand( testSitePath, testImportPath );
+
+		expect( reportWarningSpy ).toHaveBeenCalledWith(
+			'Files imported. Database skipped: move db.sql into sql/'
+		);
+	} );
+
 	it( 'completes the import with a warning when the site fails to start afterwards', async () => {
 		vi.mocked( keepSqliteIntegrationUpdated ).mockRejectedValue( new Error( 'start timed out' ) );
 		const reportWarningSpy = vi.spyOn( Logger.prototype, 'reportWarning' );

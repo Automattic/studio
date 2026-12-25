@@ -20,7 +20,8 @@ import {
 	WpressImporter,
 } from './importers/importer';
 import { WxrImporter } from './importers/wxr-importer';
-import { BackupArchiveInfo, NewImporter } from './types';
+import { findUnimportedSqlFiles, getSkippedSqlWarning } from './skipped-sql-files';
+import { BackupArchiveInfo, BackupContents, NewImporter } from './types';
 import { JetpackValidator } from './validators/jetpack-validator';
 import { LocalValidator } from './validators/local-validator';
 import { PlaygroundValidator } from './validators/playground-validator';
@@ -66,11 +67,11 @@ function selectImporter(
 	allFiles: string[],
 	extractionDirectory: string,
 	options: ImporterOption[]
-): Importer | null {
+): { importer: Importer; backupContents: BackupContents } | null {
 	for ( const { validator, importer } of options ) {
 		if ( validator.canHandle( allFiles ) ) {
-			const files = validator.parseBackupContents( allFiles, extractionDirectory );
-			return new importer( files );
+			const backupContents = validator.parseBackupContents( allFiles, extractionDirectory );
+			return { importer: new importer( backupContents ), backupContents };
 		}
 	}
 	return null;
@@ -102,16 +103,19 @@ class BackupImporter extends ImportExportEventEmitter implements Importer {
 			const fileList = await backupHandler.listFiles( this.backupFile );
 			this.emit( ValidatorEvents.IMPORT_VALIDATION_START );
 			validateSqlFileNames( fileList );
-			const importer = selectImporter( fileList, extractionDirectory, this.importerOptions );
+			const selected = selectImporter( fileList, extractionDirectory, this.importerOptions );
 
-			if ( ! importer ) {
+			if ( ! selected ) {
 				throw new LoggerError(
 					__( 'No suitable importer found for the provided backup contents' ),
 					undefined,
 					'no_importer_found'
 				);
 			}
+			const { importer, backupContents } = selected;
 			this.emit( ValidatorEvents.IMPORT_VALIDATION_COMPLETE );
+
+			const skippedSqlFiles = findUnimportedSqlFiles( fileList, backupContents );
 
 			for ( const eventName of Object.values( BackupExtractEvents ) ) {
 				backupHandler.on( eventName, ( data ) => this.emit( eventName, data ) );
@@ -134,7 +138,14 @@ class BackupImporter extends ImportExportEventEmitter implements Importer {
 				throw new LoggerError( __( 'Failed to extract backup' ), error, 'extract' );
 			}
 
-			return await importer.import( site );
+			const result = await importer.import( site );
+			if ( skippedSqlFiles.length ) {
+				this.emit(
+					ImporterEvents.IMPORT_WARNING,
+					getSkippedSqlWarning( skippedSqlFiles, result.sqlFiles.length )
+				);
+			}
+			return result;
 		} finally {
 			await fs.promises.rm( extractionDirectory, { recursive: true } );
 		}

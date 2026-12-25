@@ -130,26 +130,50 @@ export function shouldUsePrimaryWorker( req: http.IncomingMessage ): boolean {
 	return ( req.url ?? '/' ).startsWith( '/phpmyadmin' );
 }
 
+// wp-load.php redirects an uninstalled site to the installer before WordPress
+// runs the front page query. Keep the site's own entry point for custom layouts.
+function readinessPath( config: ServerConfig ): string {
+	if (
+		config.autoPrependFile ||
+		! fs.existsSync( path.join( config.sitePath, 'wp-settings.php' ) )
+	) {
+		return '/';
+	}
+	try {
+		return fs.lstatSync( path.join( config.sitePath, 'wp-load.php' ) ).isFile()
+			? '/wp-load.php'
+			: '/';
+	} catch {
+		return '/';
+	}
+}
+
 export async function waitForServerReady( url: string, signal?: AbortSignal ): Promise< boolean > {
 	// A refused connection fails at once, and the site's start waits on this.
 	const pollIntervalMs = 10;
 	const timeoutMs = 30_000;
 	const deadline = Date.now() + timeoutMs;
+	const probe = new URL( url );
 
 	while ( true ) {
 		signal?.throwIfAborted();
 		try {
-			const response = await fetch( url, { redirect: 'manual', signal } );
+			const response = await fetch( probe.href, { redirect: 'manual', signal } );
 			// Leaving the body unread can crash undici's parser when the server closes the
 			// connection to end the response, as the PHP dev server does.
 			await response.body?.cancel();
 			const location = response.headers.get( 'location' );
-			return (
+			const needsInstallation =
 				response.status >= 300 &&
 				response.status < 400 &&
 				location !== null &&
-				new URL( location, url ).pathname === '/wp-admin/install.php'
-			);
+				new URL( location, probe ).pathname === '/wp-admin/install.php';
+			// Some sites block direct requests to the loader.
+			if ( probe.pathname === '/wp-load.php' && ! needsInstallation && response.status !== 200 ) {
+				probe.pathname = '/';
+				continue;
+			}
+			return needsInstallation;
 		} catch {
 			signal?.throwIfAborted();
 			if ( Date.now() > deadline ) {
@@ -765,7 +789,7 @@ async function doStartServer(
 		phpWorkerPool = pool;
 		const primaryPort = await pool.startPrimary( stopSignal );
 		const needsInstallation = await waitForServerReady(
-			`http://127.0.0.1:${ primaryPort }/`,
+			`http://127.0.0.1:${ primaryPort }${ readinessPath( config ) }`,
 			stopSignal
 		);
 		reportPhase( 'php_workers', workersStartedAt );

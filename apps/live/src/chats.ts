@@ -50,7 +50,7 @@ interface ChatRecord {
 	remoteCount?: number;
 	// The runner another browser has on the chat.
 	lease?: Lease;
-	// The entries' summary, cleared by each append and refilled when next read.
+	// The local entries' summary, before adding the chat's metadata and owner.
 	summary?: AiSessionSummary;
 	// The service's summary, shown until the entries are here.
 	remoteSummary?: AiSessionSummary;
@@ -162,6 +162,27 @@ async function fromRemote( data: string ): Promise< SessionEntry > {
 	} ) ) as SessionEntry;
 }
 
+function summaryAfterAppend( record: ChatRecord, entry: SessionEntry ) {
+	const { summary } = record;
+	if (
+		! summary ||
+		summary.id !== record.id ||
+		summary.filePath !== `session:${ record.id }` ||
+		summary.createdAt !== record.createdAt ||
+		summary.eventCount !== record.entryCount ||
+		( record.remoteCount ?? 0 ) > record.entryCount
+	) {
+		return undefined;
+	}
+	// A failed summary mustn't prevent saving the entry. The next read can rebuild it.
+	return summarizeAiSessionEntries(
+		summary.filePath,
+		[ entry ],
+		async () => record.createdAt,
+		summary
+	).catch( () => undefined );
+}
+
 /**
  * The user's chats. This browser keeps each one in IndexedDB, where an entry lands first, and the
  * service keeps the record: entries go to it in the background, other browsers read them from it,
@@ -233,17 +254,18 @@ export class LiveChats {
 		}
 		const entryId = shortId();
 		await this.update( id, async ( record ) => {
-			await kvSet( entryKey( id, record.entryCount ), {
+			const stored = {
 				...entry,
 				id: entryId,
 				parentId: record.lastEntryId,
 				timestamp: new Date().toISOString(),
-			} );
+			};
+			await kvSet( entryKey( id, record.entryCount ), stored );
 			return {
 				...record,
 				entryCount: record.entryCount + 1,
 				lastEntryId: entryId,
-				summary: undefined,
+				summary: await summaryAfterAppend( record, stored ),
 			};
 		} );
 		this.push( id );

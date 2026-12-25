@@ -183,6 +183,74 @@ it( 'deletes nothing while another browser runs a chat', async () => {
 	expect( requests() ).not.toContain( 'DELETE /api/account' );
 } );
 
+it( 'updates a chat summary and syncs it without rereading previous entries', async () => {
+	const live = new LiveChats( vi.fn() );
+	const site = { id: 'wpcom:7', name: 'My site', url: 'https://example.test' };
+	const { id } = await live.create( site );
+	await live.settledAll();
+	answers[ `POST /api/chats/${ id }/entries` ] = [
+		() => {
+			throw new TypeError( 'Offline' );
+		},
+		() => ( { entryCount: 2 } ),
+	];
+	using reads = vi.spyOn( await import( './store' ), 'kvRange' );
+	await live.appendCustom( id, 'studio.user_prompt', { source: 'prompt', text: 'Fix the layout' } );
+	await live.settledAll();
+	await live.appendCustom( id, 'studio.turn_closed', { status: 'interrupted' } );
+	await live.settledAll();
+	expect( reads ).not.toHaveBeenCalled();
+	const [ summary ] = await live.list();
+	expect( summary ).toMatchObject( {
+		id,
+		eventCount: 2,
+		firstPrompt: 'Fix the layout',
+		ownerSiteId: site.id,
+		endReason: 'stopped',
+	} );
+	const post = vi.mocked( fetch ).mock.calls.at( -1 )![ 1 ]!;
+	const body = JSON.parse( String( post.body ) );
+	expect( body.parts ).toMatchObject( [ { seq: 0 }, { seq: 1 } ] );
+	expect( body.summary.summary ).toEqual( summary );
+	const updated = await live.updateMetadata( id, { title: 'New title' } );
+	await live.settledAll();
+	expect( updated ).toEqual( { ...summary, title: 'New title' } );
+} );
+
+it.each( [ 'missing', 'wrong count', 'other session', 'remote ahead' ] )(
+	'rebuilds a chat summary on append when the local summary is %s',
+	async ( state ) => {
+		const live = new LiveChats( vi.fn() );
+		const { id } = await live.create();
+		await live.settledAll();
+		answers[ `POST /api/chats/${ id }/entries` ] = [
+			() => ( { entryCount: 1 } ),
+			() => ( { entryCount: 2 } ),
+		];
+		await live.appendCustom( id, 'studio.user_prompt', { source: 'prompt', text: 'Original' } );
+		await live.settledAll();
+		const key = `chat:${ id }`;
+		const current = await kvGet< { summary: object } >( key );
+		const stale = {
+			...current?.summary,
+			id: state === 'other session' ? 'other' : id,
+			eventCount: state === 'wrong count' ? 0 : 1,
+			firstPrompt: 'Stale',
+		};
+		await kvSet( key, {
+			...current,
+			summary: state === 'missing' ? undefined : stale,
+			remoteSummary: stale,
+			remoteCount: state === 'remote ahead' ? 3 : undefined,
+		} );
+		await live.appendCustom( id, 'studio.turn_closed', { status: 'error' } );
+		await live.settledAll();
+		expect( await kvGet( key ) ).toMatchObject( {
+			summary: { id, eventCount: 2, firstPrompt: 'Original', endReason: 'error' },
+		} );
+	}
+);
+
 it( 'keeps no chat that was being read while the data was deleted', async () => {
 	chats = [ remoteChat( 'c1' ) ];
 	const { backend } = await signedInBackend();

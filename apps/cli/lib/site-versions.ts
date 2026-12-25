@@ -61,6 +61,26 @@ export function deleteSiteVersionData( siteId: string ): void {
 	fs.rmSync( hashCachePath( siteId ), { force: true } );
 }
 
+function hashFile( filePath: string, buffer: Buffer ): string {
+	const hash = createHash( 'sha256' );
+	const fd = fs.openSync( filePath, 'r' );
+	try {
+		// Like readFileSync, stop at the original length unless the file reports no size.
+		let remaining = fs.fstatSync( fd ).size || Infinity;
+		while ( remaining > 0 ) {
+			const bytes = fs.readSync( fd, buffer, 0, Math.min( remaining, buffer.length ), null );
+			if ( bytes === 0 ) {
+				break;
+			}
+			hash.update( buffer.subarray( 0, bytes ) );
+			remaining -= bytes;
+		}
+	} finally {
+		fs.closeSync( fd );
+	}
+	return hash.digest( 'hex' );
+}
+
 /**
  * Hashes the files a preview of the site holds, except the database, which is hashed by content
  * instead, the debug log and caches. A file whose size and modification time match the latest version
@@ -73,6 +93,7 @@ async function hashFiles(
 	// The files every preview of the site holds, wherever it's made.
 	const entries = await listArchiveEntries( siteFolder, { onWpcom: false } );
 	const files: Record< string, FileEntry > = {};
+	let buffer: Buffer | undefined;
 	for ( const { name, sourcePath } of entries.sort( ( a, b ) => a.name.localeCompare( b.name ) ) ) {
 		if (
 			name.startsWith( 'wp-content/database/' ) ||
@@ -87,7 +108,8 @@ async function hashFiles(
 			files[ name ] = known;
 			continue;
 		}
-		const hash = createHash( 'sha256' ).update( fs.readFileSync( sourcePath ) ).digest( 'hex' );
+		buffer ??= Buffer.alloc( 256 * 1024 );
+		const hash = hashFile( sourcePath, buffer );
 		files[ name ] = { hash, size: stat.size, mtimeMs: stat.mtimeMs };
 	}
 	return files;

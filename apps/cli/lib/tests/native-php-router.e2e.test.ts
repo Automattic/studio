@@ -231,7 +231,7 @@ describe( 'native PHP router', { tags: [ 'e2e' ] }, () => {
 
 	afterAll( () => {
 		server.kill();
-		fs.rmSync( fixtureDirectory, { recursive: true, force: true } );
+		fs.rmSync( fixtureDirectory, { recursive: true, force: true, maxRetries: 5 } );
 	} );
 
 	it.each( [

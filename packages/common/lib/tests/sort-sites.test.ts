@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 // To run tests, execute `npm run test -- common/lib/tests/sort-sites.test.ts` from the root directory
-import { sortSites } from '@studio/common/lib/sort-sites';
+import { firstSite, sortSites } from '@studio/common/lib/sort-sites';
 
 describe( 'sortSites', () => {
 	it( 'should sort sites by name in ascending order', () => {
@@ -47,5 +47,28 @@ describe( 'sortSites', () => {
 			'Bravo',
 			'Charlie',
 		] );
+	} );
+} );
+
+describe( 'firstSite', () => {
+	it( 'returns no site for an empty workspace', () => {
+		expect( firstSite( [] ) ).toBeUndefined();
+	} );
+
+	it( 'keeps the earliest equal name and leaves the source order intact', () => {
+		const sites = Object.freeze( [ { name: 'Site 10' }, { name: 'Site 2' }, { name: 'Site 02' } ] );
+		expect( firstSite( sites ) ).toBe( sites[ 1 ] );
+		expect( sortSites( [ ...sites ] ) ).toEqual( [ sites[ 1 ], sites[ 2 ], sites[ 0 ] ] );
+	} );
+
+	it( 'uses numeric name order to break ties in the saved order', () => {
+		const sites = [
+			{ name: 'Site 1' },
+			{ name: 'Site 10', sortOrder: 5 },
+			{ name: 'Site 2', sortOrder: 5 },
+			{ name: 'Site 1', sortOrder: 20 },
+		];
+		expect( firstSite( sites ) ).toBe( sites[ 2 ] );
+		expect( firstSite( sites ) ).toBe( sortSites( [ ...sites ] )[ 0 ] );
 	} );
 } );

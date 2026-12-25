@@ -7,6 +7,7 @@ import {
 	appendModelChangeEntry,
 	appendStudioEntry,
 	createAiSession,
+	listAiSessions,
 	readPiFileEntries,
 } from '../store';
 
@@ -115,4 +116,56 @@ it( 'migrates and writes a legacy chat whose filename does not match its id', as
 		{ type: 'session', id: 'old-chat' },
 		{ type: 'model_change', parentId: 'old-chat' },
 	] );
+} );
+
+it( 'keeps overlapping writes on one parent chain even when one uses a prefix', async () => {
+	const { filePath, id } = await createAiSession( root );
+	await Promise.all( [
+		appendModelChangeEntry( root, id, '', 'model' ),
+		appendStudioEntry( root, id.slice( 0, 8 ), 'studio.session_context', {
+			model: 'model',
+			thinking: 'high',
+		} ),
+	] );
+	const entries = await readPiFileEntries( filePath );
+	expect( entries ).toHaveLength( 3 );
+	expect( entries[ 1 ] ).toMatchObject( { type: 'model_change', parentId: id } );
+	expect( entries[ 2 ] ).toMatchObject( { type: 'custom', parentId: entries[ 1 ].id } );
+} );
+
+it( 'checks the transcript before writing to an old filename with a wrong cached id', async () => {
+	const { filePath } = await createAiSession( root );
+	const renamed = path.join( root, 'renamed.jsonl' );
+	await fs.rename( filePath, renamed );
+	await listAiSessions( root );
+	const cache = path.join( root, 'renamed.studio-summary-v1.json' );
+	const cached = JSON.parse( await fs.readFile( cache, 'utf8' ) );
+	cached.summary.id = 'wrong-chat';
+	await fs.writeFile( cache, JSON.stringify( cached ) );
+
+	await expect( writeChatQueue( root, 'wrong-chat', queue ) ).rejects.toThrow( 'not found' );
+	await expect( appendModelChangeEntry( root, 'wrong-chat', '', 'model' ) ).rejects.toThrow(
+		'not found'
+	);
+	expect( await readPiFileEntries( renamed ) ).toHaveLength( 1 );
+	expect( await readChatQueues( root ) ).toEqual( [] );
+} );
+
+it( 'checks the actual file opened for append if the transcript was replaced', async () => {
+	const { filePath, id } = await createAiSession( root );
+	const replacement = await createAiSession( root );
+	const open = fs.open;
+	vi.spyOn( fs, 'open' ).mockImplementationOnce( async ( ...args ) => {
+		await fs.rename( replacement.filePath, filePath );
+		return open( ...args );
+	} );
+	await expect( appendModelChangeEntry( root, id, '', 'model' ) ).rejects.toThrow( 'not found' );
+	expect( await readPiFileEntries( filePath ) ).toHaveLength( 1 );
+} );
+
+it( 'saves the resolved id even if a queue request includes a different id', async () => {
+	const { id } = await createAiSession( root );
+	const body = { ...queue, sessionId: 'other' };
+	await writeChatQueue( root, id, body );
+	expect( await readChatQueues( root ) ).toEqual( [ { ...queue, sessionId: id } ] );
 } );

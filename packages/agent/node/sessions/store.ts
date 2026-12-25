@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import fs from 'fs/promises';
+import fs, { type FileHandle } from 'fs/promises';
 import path from 'path';
 import {
 	buildAiSessionFileName,
@@ -188,25 +188,65 @@ async function resolveSessionByIdOrPrefix( rootDirectory: string, sessionIdOrPre
 	);
 }
 
-// An entry or a queue needs only the chat's id and path. Verify the header for a
-// single match and keep normal lookup for ambiguous or old names.
-export async function resolveSessionFile(
-	rootDirectory: string,
-	sessionIdOrPrefix: string
-): Promise< Pick< AiSessionSummary, 'id' | 'filePath' > > {
-	const filePaths = await listSessionFilesRecursively( rootDirectory );
-	const matches = matchingSessionFiles( filePaths, sessionIdOrPrefix );
-	if ( matches.length === 1 ) {
-		const [ filePath ] = matches;
-		for await ( const entry of streamPiFileEntries( filePath ) ) {
-			const header = entry as FileEntry;
-			if ( isPiHeader( header ) && header.id.startsWith( sessionIdOrPrefix ) ) {
-				return { id: header.id, filePath };
-			}
-			break;
-		}
+function parseEntry( line: string ): FileEntry | undefined {
+	const text = line.trim();
+	if ( ! text ) return undefined;
+	try {
+		return JSON.parse( text );
+	} catch {
+		return undefined;
 	}
-	return resolveSessionFromFiles( filePaths, matches, sessionIdOrPrefix );
+}
+
+async function readHeaderId( file: FileHandle ): Promise< string | undefined > {
+	// Close the reader as soon as the header is found so it stops reading ahead.
+	using lines = file.readLines( { start: 0, autoClose: false, highWaterMark: 4096 } );
+	for await ( const line of lines ) {
+		const header = parseEntry( line );
+		if ( isPiHeader( header ) ) return header.id;
+	}
+}
+
+// Start the chain before the directory lookup, which can finish out of order.
+// A prefix and the full id can both refer to the same transcript.
+const pendingWrites = new Map< string, Promise< void > >();
+
+export async function withSessionWrite(
+	rootDirectory: string,
+	sessionIdOrPrefix: string,
+	mode: 'append' | 'queue',
+	write: ( session: { id: string; filePath: string; file: FileHandle } ) => Promise< void >
+): Promise< void > {
+	const run = async () => {
+		const filePaths = await listSessionFilesRecursively( rootDirectory );
+		const matches = matchingSessionFiles( filePaths, sessionIdOrPrefix );
+		const resolved =
+			matches.length === 1
+				? undefined
+				: await resolveSessionFromFiles( filePaths, matches, sessionIdOrPrefix );
+		const filePath = resolved?.filePath ?? matches[ 0 ];
+
+		await migrateLegacyFileInPlace( filePath, '~/Studio' );
+		const flags = mode === 'append' ? fs.constants.O_RDWR | fs.constants.O_APPEND : 'r';
+		await using file = await fs.open( filePath, flags );
+		// Verify the open transcript itself, even if a cached summary supplied the path.
+		const id = await readHeaderId( file );
+		if ( ! id || ( resolved ? id !== resolved.id : ! id.startsWith( sessionIdOrPrefix ) ) ) {
+			throw new Error( `Code session not found: ${ sessionIdOrPrefix }` );
+		}
+		await write( { id, filePath, file } );
+	};
+	const key = `${ rootDirectory }\0${ sessionIdOrPrefix }`;
+	const previous = [ ...pendingWrites ]
+		.filter( ( [ other ] ) => other.startsWith( key ) || key.startsWith( other ) )
+		.map( ( [ , promise ] ) => promise );
+	const next = Promise.allSettled( previous ).then( run );
+	pendingWrites.set( key, next );
+	try {
+		await next;
+	} finally {
+		if ( pendingWrites.get( key ) === next ) pendingWrites.delete( key );
+	}
 }
 
 async function pruneEmptySessionDirectories(
@@ -338,27 +378,22 @@ export async function createAiSession(
 }
 
 async function readLastEntryId(
-	filePath: string,
+	file: FileHandle,
 	tail: string,
 	wholeFile: boolean
 ): Promise< string | null > {
 	const lines = tail.split( /[\r\n]/ );
 	// The first line may start in the middle of an entry, even if it looks like JSON.
 	for ( let i = lines.length - 1; i >= ( wholeFile ? 0 : 1 ); i-- ) {
-		const line = lines[ i ].trim();
-		if ( ! line ) continue;
-		try {
-			const id = JSON.parse( line )?.id;
-			if ( typeof id === 'string' && id ) return id;
-		} catch {
-			// Ignore malformed lines, as streamPiFileEntries does.
-		}
+		const id = parseEntry( lines[ i ] )?.id;
+		if ( typeof id === 'string' && id ) return id;
 	}
 
 	// A screenshot in the last entry can put its start outside the tail.
 	let lastId: string | null = null;
-	for await ( const entry of streamPiFileEntries( filePath ) ) {
-		if ( typeof entry?.id === 'string' && entry.id ) lastId = entry.id;
+	for await ( const line of file.readLines( { start: 0, autoClose: false } ) ) {
+		const id = parseEntry( line )?.id;
+		if ( typeof id === 'string' && id ) lastId = id;
 	}
 	return lastId;
 }
@@ -370,17 +405,17 @@ async function appendEntry(
 		| Pick< CustomEntry, 'type' | 'customType' | 'data' >
 		| Pick< ModelChangeEntry, 'type' | 'provider' | 'modelId' >
 ): Promise< void > {
-	const { filePath } = await resolveSessionFile( rootDirectory, sessionIdOrPrefix );
-	await using file = await fs.open( filePath, fs.constants.O_RDWR | fs.constants.O_APPEND );
-	const { size } = await file.stat();
-	const buffer = Buffer.alloc( Math.min( size, 16 * 1024 ) );
-	const { bytesRead } = await file.read( buffer, 0, buffer.length, size - buffer.length );
-	const tail = bytesRead === buffer.length ? buffer.toString( 'utf8' ) : '';
-	const parentId = await readLastEntryId( filePath, tail, bytesRead === size );
-	const { type, ...data } = fields;
-	const entry = { type, id: shortId(), parentId, timestamp: new Date().toISOString(), ...data };
-	const separator = tail.endsWith( '\n' ) ? '' : '\n';
-	await file.appendFile( separator + JSON.stringify( entry ) + '\n' );
+	await withSessionWrite( rootDirectory, sessionIdOrPrefix, 'append', async ( { file } ) => {
+		const { size } = await file.stat();
+		const buffer = Buffer.alloc( Math.min( size, 16 * 1024 ) );
+		const { bytesRead } = await file.read( buffer, 0, buffer.length, size - buffer.length );
+		const tail = bytesRead === buffer.length ? buffer.toString( 'utf8' ) : '';
+		const parentId = await readLastEntryId( file, tail, bytesRead === size );
+		const { type, ...data } = fields;
+		const entry = { type, id: shortId(), parentId, timestamp: new Date().toISOString(), ...data };
+		const separator = tail.endsWith( '\n' ) ? '' : '\n';
+		await file.appendFile( separator + JSON.stringify( entry ) + '\n' );
+	} );
 }
 
 export async function appendStudioEntry< T extends StudioCustomEntryType >(

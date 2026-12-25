@@ -1893,7 +1893,7 @@ it( 'connects a site over SSH from its address, then publishes to it', async () 
 	await openExistingSitePicker( user );
 	const picker = await screen.findByRole( 'dialog', { name: 'Choose an existing site' } );
 	expect( within( picker ).queryByRole( 'textbox' ) ).not.toBeInTheDocument();
-	await user.click( within( picker ).getByRole( 'button', { name: 'Connect to SSH' } ) );
+	await user.click( within( picker ).getByRole( 'button', { name: 'Use SSH…' } ) );
 	const step = await screen.findByRole( 'dialog', { name: 'Publish over SSH' } );
 	await user.click( within( step ).getByRole( 'combobox', { name: 'Host' } ) );
 	await user.click( await screen.findByRole( 'option', { name: /^acme/ } ) );
@@ -3124,9 +3124,6 @@ it( 'searches existing sites and explains unavailable destinations in the shared
 	);
 	expect( within( dialog ).queryByRole( 'button', { name: /^Live / } ) ).not.toBeInTheDocument();
 	expect( within( dialog ).getByRole( 'heading', { name: 'Unavailable' } ) ).toBeVisible();
-	await user.click( within( dialog ).getByRole( 'button', { name: 'Open Unavailable blog' } ) );
-	expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith( unavailable.url );
-	expect( dialog ).toBeVisible();
 	expect( connector.connectRemoteSite ).not.toHaveBeenCalled();
 } );
 
@@ -3329,13 +3326,12 @@ it( 'finds and connects a Space from a WordPress.com preview', async () => {
 	await openExistingSitePicker( user );
 	const dialog = within( await screen.findByRole( 'dialog', { name: 'Choose an existing site' } ) );
 	const wpcomRow = await dialog.findByRole( 'button', { name: /Live.*lente.blog/ } );
+	expect( dialog.queryByRole( 'button', { name: /Static/ } ) ).not.toBeInTheDocument();
+	await user.click( dialog.getByRole( 'tab', { name: 'Spacefast' } ) );
 	const spacefastRow = await dialog.findByRole( 'button', { name: /Static.*lente.space.fast/ } );
-	expect( wpcomRow ).toHaveAccessibleDescription( 'WordPress.com' );
-	expect( spacefastRow ).toHaveAccessibleDescription( 'Spacefast' );
+	expect( wpcomRow ).not.toBeInTheDocument();
 	expect( spacefastRow ).toContainHTML( getProvider( 'spacefast' ).logo! );
 	expect( dialog.queryByRole( 'button', { name: /Already connected/ } ) ).not.toBeInTheDocument();
-	await user.type( dialog.getByRole( 'searchbox', { name: 'Search sites' } ), 'Spacefast' );
-	expect( wpcomRow ).not.toBeInTheDocument();
 	await user.click( spacefastRow );
 	expect( await screen.findByRole( 'link', { name: 'Open lente.space.fast' } ) ).toBeVisible();
 	expect( connector.connectRemoteSite ).toHaveBeenCalledExactlyOnceWith(
@@ -3358,10 +3354,11 @@ it( 'keeps available sites selectable when another provider cannot load', async 
 	await openFirstDestination();
 	await openExistingSitePicker( user );
 	const dialog = within( await screen.findByRole( 'dialog', { name: 'Choose an existing site' } ) );
+	expect( await dialog.findByRole( 'button', { name: /Live.*lente.blog/ } ) ).toBeEnabled();
+	await user.click( dialog.getByRole( 'tab', { name: 'Spacefast' } ) );
 	expect( await dialog.findByRole( 'alert' ) ).toHaveTextContent(
-		'Could not load Spacefast sites.'
+		'Couldn’t load your Spacefast sites'
 	);
-	expect( dialog.getByRole( 'button', { name: /Live.*lente.blog/ } ) ).toBeEnabled();
 } );
 
 it( 'lists a site with neither a name nor an address', async () => {
@@ -3373,11 +3370,8 @@ it( 'lists a site with neither a name nor an address', async () => {
 	await openFirstDestination();
 	await openExistingSitePicker( user );
 	const dialog = within( await screen.findByRole( 'dialog', { name: 'Choose an existing site' } ) );
-	const blank = ( await dialog.findByText( 'WordPress site' ) ).closest( 'button' );
-	expect( blank ).toHaveAccessibleDescription( 'Spacefast' );
-	expect( blank ).toBeEnabled();
-	expect( dialog.queryByRole( 'button', { name: 'Open WordPress site' } ) ).not.toBeInTheDocument();
-	expect( dialog.getByRole( 'button', { name: /Live.*lente.blog/ } ) ).toBeEnabled();
+	await user.click( await dialog.findByRole( 'tab', { name: 'Spacefast' } ) );
+	expect( await dialog.findByRole( 'button', { name: 'WordPress site' } ) ).toBeEnabled();
 } );
 
 it( 'offers publishing somewhere else without disconnecting the current site', async () => {

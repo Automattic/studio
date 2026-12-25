@@ -1,9 +1,9 @@
 import { Button, IconButton, Menu } from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
-import { ArrowLeftIcon, EllipsisVerticalIcon, PlusIcon } from '@studio/ds/icons';
+import { EllipsisVerticalIcon, PlusIcon } from '@studio/ds/icons';
 import { getProvider, getProviderSites, type SitesProviderId } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useConnectedHostingProviders, useSitesProviders } from '@/data/queries/use-remote-sites';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
@@ -27,7 +27,7 @@ import {
 	ProviderLogo,
 	useSiteConnections,
 } from '@/features/site-delivery';
-import { useSettingsDialog } from './context';
+import { useSettingsDialog, useSettingsSubpage } from './context';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 
@@ -214,44 +214,9 @@ function ConnectionRow( {
 	);
 }
 
-// A form in the list's place, with an arrow back to where it was opened from.
-function ConnectionForm( {
-	heading,
-	title,
-	description,
-	onBack,
-	children,
-}: {
-	heading: string;
-	title: string;
-	description?: string;
-	onBack: () => void;
-	children: ReactNode;
-} ) {
-	return (
-		<div className={ styles.connectionForm }>
-			<SettingsGroup title={ heading }>
-				<SettingsRow
-					icon={
-						<IconButton
-							autoFocus
-							icon={ <ArrowLeftIcon /> }
-							label={ __( 'Back' ) }
-							onClick={ onBack }
-						/>
-					}
-					title={ title }
-					description={ description }
-				/>
-			</SettingsGroup>
-			{ children }
-		</div>
-	);
-}
-
 function EditConnection( {
 	site,
-	connection: { provider, remote, label },
+	connection: { provider, remote },
 	onClose,
 }: {
 	site: SiteDetails;
@@ -259,30 +224,24 @@ function EditConnection( {
 	onClose: () => void;
 } ) {
 	const edit = useEditRemoteSite();
+	useSettingsSubpage( __( 'Edit connection' ), onClose );
 	return (
-		<ConnectionForm
-			heading={ __( 'Edit connection' ) }
-			title={ label }
-			description={ getRemoteSiteHostname( remote.url ) }
-			onBack={ onClose }
-		>
-			<ConnectSiteForm
-				provider={ provider }
-				siteId={ site.id }
-				site={ remote }
-				disabled={ false }
-				onCancel={ onClose }
-				onSite={ async ( edited ) => {
-					await edit.mutateAsync( {
-						provider,
-						siteId: site.id,
-						remoteSiteId: remote.id,
-						site: edited,
-					} );
-					onClose();
-				} }
-			/>
-		</ConnectionForm>
+		<ConnectSiteForm
+			provider={ provider }
+			siteId={ site.id }
+			site={ remote }
+			disabled={ false }
+			onCancel={ onClose }
+			onSite={ async ( edited ) => {
+				await edit.mutateAsync( {
+					provider,
+					siteId: site.id,
+					remoteSiteId: remote.id,
+					site: edited,
+				} );
+				onClose();
+			} }
+		/>
 	);
 }
 
@@ -298,26 +257,26 @@ function AddConnection( {
 	const providers = useSitesProviders( 'publish' );
 	const { connected } = useConnectedHostingProviders( providers );
 	const [ form, setForm ] = useState< SitesProviderId >();
+	useSettingsSubpage(
+		form
+			? sprintf(
+					/* translators: %s: how to connect a site, such as "SSH". */
+					__( 'Add %s connection' ),
+					getProvider( form ).label
+			  )
+			: __( 'Add connection' ),
+		form ? () => setForm( undefined ) : onClose
+	);
 	return (
-		<ConnectionForm
-			key={ form }
-			heading={ __( 'Add connection' ) }
-			title={ form ? getProviderSites( form ).intro.title() : __( 'Choose an existing site' ) }
-			description={
-				form ? undefined : __( 'Publish to a site you already have, or pull from it.' )
-			}
-			onBack={ form ? () => setForm( undefined ) : onClose }
-		>
-			<ExistingSiteStep
-				providers={ form ? [ form ] : connected }
-				availableProviders={ form ? [] : providers }
-				siteId={ site.id }
-				disabled={ false }
-				onConnectProvider={ onManageProviders }
-				onShowConnectForm={ form ? undefined : setForm }
-				onConnected={ onClose }
-			/>
-		</ConnectionForm>
+		<ExistingSiteStep
+			providers={ form ? [ form ] : connected }
+			availableProviders={ form ? [] : providers }
+			siteId={ site.id }
+			disabled={ false }
+			onConnectProvider={ onManageProviders }
+			onShowConnectForm={ form ? undefined : setForm }
+			onConnected={ onClose }
+		/>
 	);
 }
 

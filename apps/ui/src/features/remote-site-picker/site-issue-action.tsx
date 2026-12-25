@@ -48,6 +48,7 @@ export function SiteIssueAction( {
 					ref={ triggerRef }
 					type="button"
 					variant="inline-accent"
+					size="inline"
 					className={ className }
 					disabled={ disabled }
 					loading={ hosting.checking }
@@ -61,6 +62,7 @@ export function SiteIssueAction( {
 					<Button
 						type="button"
 						variant="inline-accent"
+						size="inline"
 						className={ className }
 						onClick={ () => void connector.openExternalUrl( link.url ) }
 					>

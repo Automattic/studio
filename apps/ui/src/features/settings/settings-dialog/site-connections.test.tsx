@@ -97,6 +97,23 @@ it( 'edits a connection from its current values', async () => {
 	expect( await row( 'acme.test' ) ).toBeVisible();
 } );
 
+it( 'goes back one screen at a time from the header when adding a connection', async () => {
+	const { user } = setup( [ server ] );
+	await row( 'acme.test' );
+	await user.click( screen.getByRole( 'button', { name: 'Add connection' } ) );
+	await user.click( await screen.findByRole( 'button', { name: 'Use SSH…' } ) );
+	expect( await screen.findByRole( 'textbox', { name: 'WordPress folder' } ) ).toBeVisible();
+	expect( screen.getByText( 'Add SSH connection' ) ).toBeVisible();
+
+	const back = screen.getByRole( 'button', { name: 'Back' } );
+	expect( back ).toHaveFocus();
+	await user.click( back );
+	expect( await screen.findByRole( 'button', { name: 'Use SSH…' } ) ).toBeVisible();
+	await user.click( screen.getByRole( 'button', { name: 'Back' } ) );
+	expect( await row( 'acme.test' ) ).toBeVisible();
+	expect( screen.queryByRole( 'button', { name: 'Back' } ) ).not.toBeInTheDocument();
+} );
+
 it( 'says what is wrong when a connection test fails, then that it works', async () => {
 	const { connector, user } = setup( [ server ] );
 	connector.testRemoteSite.mockRejectedValueOnce( new Error( 'The server refused your key.' ) );

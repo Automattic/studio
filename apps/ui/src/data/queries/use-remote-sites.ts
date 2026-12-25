@@ -4,7 +4,7 @@ import {
 	SITES_PROVIDER_IDS,
 	type SitesProviderId,
 } from '@studio/providers';
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useConnector } from '@/data/core';
 import { AI_SETTINGS_QUERY_KEY, useAiSettings } from '@/data/queries/use-ai-settings';
@@ -138,39 +138,18 @@ export function useAccountSites< Id extends SitesProviderId >(
 	return query;
 }
 
-export function usePickableSitesByProvider( providers: SitesProviderId[] ) {
-	const connector = useConnector();
-	const client = useQueryClient();
-	const accounts = useQueries( {
-		queries: providers.map( ( provider ) => accountSitesQuery( connector, provider ) ),
-	} );
-	const connections = useQueries( {
-		queries: providers.map( ( provider ) => allRemoteConnectionsQuery( connector, provider ) ),
-	} );
-	const latestAccountError = Math.max(
-		0,
-		...accounts.map( ( account ) => account.errorUpdatedAt )
-	);
-	useEffect( () => {
-		if ( latestAccountError ) void client.invalidateQueries( { queryKey: AI_SETTINGS_QUERY_KEY } );
-	}, [ client, latestAccountError ] );
-
-	return providers.map( ( provider, index ) => {
-		const account = accounts[ index ];
-		const connected = connections[ index ];
-		return {
-			provider,
-			data:
-				account.isSuccess && connected.isSuccess
-					? pickableSites( account.data, connected.data ) ?? []
-					: [],
-			isLoading: account.isLoading || connected.isLoading,
-			isFetching: account.isFetching || connected.isFetching,
-			error: account.error ?? connected.error,
-			refetch: () => {
-				void account.refetch();
-				void connected.refetch();
-			},
-		};
-	} );
+// The sites of the provider's account that no local site is connected to.
+export function usePickableSites( provider: SitesProviderId ) {
+	const account = useAccountSites( provider );
+	const connections = useQuery( allRemoteConnectionsQuery( useConnector(), provider ) );
+	return {
+		data: ( connections.data && pickableSites( account.data, connections.data ) ) ?? [],
+		isLoading: account.isLoading || connections.isLoading,
+		isFetching: account.isFetching || connections.isFetching,
+		error: account.error ?? connections.error,
+		refetch: () => {
+			void account.refetch();
+			void connections.refetch();
+		},
+	};
 }

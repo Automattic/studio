@@ -128,7 +128,7 @@ studio push --path ~/Studio/acme --remote-site ssh:acme.com --options plugins,th
 
 ## UI
 
-In Publish, SSH is a destination. Choosing it offers "Connect a site", which opens the provider's own form (`getProviderUi( 'ssh' ).ConnectForm`, so `apps/ui` has no SSH code); "Choose an existing site" offers the same form as "Connect to SSH", next to the other providers. On success the site is the destination, with "Update…" (push, with the usual selection) and "Pull from live site…".
+In Publish, SSH is a destination. Choosing it offers "Connect a site", which opens the provider's own form (`getProviderUi( 'ssh' ).ConnectForm`, so `apps/ui` has no SSH code); "Choose an existing site" offers the same form as "Use SSH…", above the list of sites. On success the site is the destination, with "Update…" (push, with the usual selection) and "Pull from live site…".
 
 In **Add site → Existing site**, **Use SSH…** opens the connection form, including when the user is signed out. **Find site** checks the server and shows the site’s name and address. **Work locally** opens the existing local site or starts setup. After creation, WordPress Studio pulls the site in the background. Multisite networks over SSH support direct access only.
 

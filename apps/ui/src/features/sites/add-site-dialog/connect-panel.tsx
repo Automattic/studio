@@ -509,7 +509,6 @@ function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProp
 						}
 						return (
 							<RemoteSiteCard
-								plain
 								site={ site }
 								expanded={ expandable ? selected : undefined }
 								disabled={ opening !== undefined || ! count || ( ! expandable && loading ) }
@@ -541,30 +540,29 @@ function AccountSites( { onUseSsh, query, onQueryChange, ...actions }: PanelProp
 					refreshing={ ! retrying && ( remoteSites.isFetching || savedSsh.isFetching ) }
 					disabled={ retrying }
 					onRefresh={ () => refresh() }
-					connect={ {
-						action: sshAction,
-						description: items.some(
-							( { provider, site } ) => getProviderSites( provider ).live?.( site )
-						) && (
+					action={ sshAction }
+					description={
+						items.some( ( { provider, site } ) => getProviderSites( provider ).live?.( site ) ) && (
 							<p className={ styles.detail }>
 								{ __(
 									'Working on a site live adds the WordPress Studio plugin to it, so the preview shows it signed in.'
 								) }
 							</p>
-						),
-						notice,
-						loadingLabel:
-							isLoadingSites && ! items.length && ! retrying
-								? __( 'Loading your sites…' )
-								: undefined,
-						query,
-						onQueryChange,
-						empty: ! loadError && (
+						)
+					}
+					notice={ notice }
+					loadingLabel={
+						isLoadingSites && ! items.length && ! retrying ? __( 'Loading your sites…' ) : undefined
+					}
+					query={ query }
+					onQueryChange={ onQueryChange }
+					empty={
+						! loadError && (
 							<div role="status" className={ styles.state }>
 								<h2>{ __( 'No sites available to connect' ) }</h2>
 							</div>
-						),
-					} }
+						)
+					}
 				/>
 			) }
 			{ signIn }

@@ -167,5 +167,11 @@ describe( 'DefaultExporter', () => {
 			expect( entries ).not.toHaveProperty( [ 'wp-config.php' ] );
 			expect( entries ).toHaveProperty( [ 'wp-content/uploads/photo.jpg' ] );
 		} );
+
+		it( 'rejects when the backup file cannot be written', async () => {
+			const backupFile = path.join( sitePath, 'missing', 'backup.zip' );
+
+			await expect( exportZip( { backupFile } ) ).rejects.toThrow( 'ENOENT' );
+		} );
 	} );
 } );

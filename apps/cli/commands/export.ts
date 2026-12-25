@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 import { DEFAULT_PHP_VERSION } from '@studio/common/constants';
 import { ExportEvents, ExportIpcEvent } from '@studio/common/lib/import-export-events';
@@ -143,6 +144,8 @@ async function exportSite(
 		);
 		await keepSqliteIntegrationUpdated( siteFolder );
 		logger.reportSuccess( __( 'SQLite integration configured as needed' ) );
+
+		await fs.promises.mkdir( path.dirname( exportPath ), { recursive: true } );
 
 		if ( mode === 'blueprint' ) {
 			logger.reportStart( LoggerAction.EXPORT_SITE, __( 'Exporting Blueprint…' ) );

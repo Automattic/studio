@@ -214,6 +214,27 @@ export async function listAiSessions( rootDirectory: string ): Promise< AiSessio
 	return readAiSessionSummaries( await listSessionFilesRecursively( rootDirectory ) );
 }
 
+export async function loadAiSessionSummary(
+	rootDirectory: string,
+	sessionIdOrPrefix: string
+): Promise< AiSessionSummary > {
+	const filePaths = await listSessionFilesRecursively( rootDirectory );
+	const matches = matchingSessionFiles( filePaths, sessionIdOrPrefix );
+	if ( matches.length > 1 ) {
+		return resolveSessionFromFiles( filePaths, matches, sessionIdOrPrefix );
+	}
+	const filePath = matches.length
+		? matches[ 0 ]
+		: ( await resolveSessionFromFiles( filePaths, matches, sessionIdOrPrefix ) ).filePath;
+	const summary = await readCachedSessionSummary( filePath, readAiSessionSummary, {
+		verifyHeader: true,
+	} ).catch( ( error ) => {
+		if ( isMissingFile( error ) ) return undefined;
+		throw error;
+	} );
+	return selectSessionByIdOrPrefix( summary ? [ summary ] : [], sessionIdOrPrefix );
+}
+
 export async function loadAiSession(
 	rootDirectory: string,
 	sessionIdOrPrefix: string

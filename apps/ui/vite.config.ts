@@ -159,6 +159,7 @@ export default defineConfig( {
 	},
 	build: {
 		outDir: target?.outDir ?? 'dist',
+		reportCompressedSize: process.env.STUDIO_TARGET !== 'local',
 		sourcemap: ! target || ( uploadSourceMaps && 'hidden' ),
 		rolldownOptions: {
 			input: resolve( __dirname, target?.entry ?? 'index.html' ),

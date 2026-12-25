@@ -101,7 +101,10 @@ async function readAiSessionSummary( filePath: string ): Promise< AiSessionSumma
 }
 
 // Leaves out the files that can't be read.
-async function readAiSessionSummaries( filePaths: string[] ): Promise< AiSessionSummary[] > {
+async function readAiSessionSummaries(
+	filePaths: string[],
+	{ verifyTranscript = false } = {}
+): Promise< AiSessionSummary[] > {
 	const summaries: Array< AiSessionSummary | undefined > = [];
 	let next = 0;
 	const worker = async () => {
@@ -109,7 +112,8 @@ async function readAiSessionSummaries( filePaths: string[] ): Promise< AiSession
 			const index = next++;
 			summaries[ index ] = await readCachedSessionSummary(
 				filePaths[ index ],
-				readAiSessionSummary
+				readAiSessionSummary,
+				{ verifyTranscript }
 			).catch( () => undefined );
 		}
 	};
@@ -212,6 +216,41 @@ async function pruneEmptySessionDirectories(
 
 export async function listAiSessions( rootDirectory: string ): Promise< AiSessionSummary[] > {
 	return readAiSessionSummaries( await listSessionFilesRecursively( rootDirectory ) );
+}
+
+export async function loadAiSessionSummary(
+	rootDirectory: string,
+	sessionIdOrPrefix: string
+): Promise< AiSessionSummary > {
+	const filePaths = await listSessionFilesRecursively( rootDirectory );
+	const matches = matchingSessionFiles( filePaths, sessionIdOrPrefix );
+	if ( matches.length > 1 ) {
+		return resolveSessionFromFiles( filePaths, matches, sessionIdOrPrefix );
+	}
+	if ( matches.length === 0 ) {
+		const candidate = await resolveSessionFromFiles( filePaths, matches, sessionIdOrPrefix ).catch(
+			() => undefined
+		);
+		if ( candidate?.id === sessionIdOrPrefix ) {
+			const [ verified ] = await readAiSessionSummaries( [ candidate.filePath ], {
+				verifyTranscript: true,
+			} );
+			if ( verified?.id === sessionIdOrPrefix ) return verified;
+		}
+
+		// A stale id in a sibling's summary could hide an exact match or an ambiguous prefix.
+		return selectSessionByIdOrPrefix(
+			await readAiSessionSummaries( filePaths, { verifyTranscript: true } ),
+			sessionIdOrPrefix
+		);
+	}
+	const summary = await readCachedSessionSummary( matches[ 0 ], readAiSessionSummary, {
+		verifyTranscript: true,
+	} ).catch( ( error ) => {
+		if ( isMissingFile( error ) ) return undefined;
+		throw error;
+	} );
+	return selectSessionByIdOrPrefix( summary ? [ summary ] : [], sessionIdOrPrefix );
 }
 
 export async function loadAiSession(

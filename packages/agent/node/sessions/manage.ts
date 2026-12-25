@@ -21,6 +21,7 @@ import {
 	deleteAiSession,
 	listAiSessions,
 	loadAiSession,
+	loadAiSessionSummary,
 } from '@studio/agent/node/sessions/store';
 import type {
 	AiSessionMetadata,
@@ -69,7 +70,7 @@ export async function updateHydratedAiSessionMetadata(
 	sessionIdOrPrefix: string,
 	{ archived, skipConfirmations, title, unread }: AiSessionMetadata
 ): Promise< AiSessionSummary > {
-	const { summary } = await loadAiSession( rootDirectory, sessionIdOrPrefix );
+	const summary = await loadAiSessionSummary( rootDirectory, sessionIdOrPrefix );
 	const patch = Object.fromEntries(
 		Object.entries( {
 			archived,

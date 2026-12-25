@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 import { readConfig, updateConfig } from '@studio/common/lib/config/store';
 import { arePathsEqual, isWordPressDirectory } from '@studio/common/lib/fs-utils';
@@ -22,18 +23,48 @@ export async function getSiteByFolder( siteFolder: string ): Promise< ConfigSite
 	return site;
 }
 
+// As in arePathsEqual, the resolved name still matches if either stat fails.
+function sitePathKeys( folder: string ): string[] {
+	const resolved = path.resolve( folder );
+	try {
+		const stats = fs.statSync( resolved, { throwIfNoEntry: false } );
+		if ( stats ) {
+			return [ resolved, `${ stats.dev }:${ stats.ino }` ];
+		}
+	} catch {
+		// An inaccessible path can still match by name.
+	}
+	return [ resolved ];
+}
+
 // Like WP-CLI, finds the site from any directory inside it, not only its root.
 export async function getSiteContainingFolder( folder: string ): Promise< ConfigSite > {
-	const config = await readConfig();
-	for ( let directory = path.resolve( folder ); ; directory = path.dirname( directory ) ) {
-		const site = config.sites.find( ( candidate ) => arePathsEqual( candidate.path, directory ) );
-		if ( site ) {
-			return site;
-		}
-		if ( path.dirname( directory ) === directory ) {
-			return getSiteByFolder( folder );
+	const { sites } = await readConfig();
+	const firstByPath = new Map< string, number >();
+	let directory = path.resolve( folder );
+	const start = sitePathKeys( directory );
+	for ( const [ index, site ] of sites.entries() ) {
+		for ( const key of sitePathKeys( site.path ) ) {
+			if ( start.includes( key ) ) {
+				return site;
+			}
+			if ( ! firstByPath.has( key ) ) {
+				firstByPath.set( key, index );
+			}
 		}
 	}
+
+	while ( path.dirname( directory ) !== directory ) {
+		directory = path.dirname( directory );
+		let first = sites.length;
+		for ( const key of sitePathKeys( directory ) ) {
+			first = Math.min( first, firstByPath.get( key ) ?? sites.length );
+		}
+		if ( first < sites.length ) {
+			return sites[ first ];
+		}
+	}
+	return getSiteByFolder( folder );
 }
 
 export async function findSiteByFolder( siteFolder: string ): Promise< ConfigSite | undefined > {

@@ -1,6 +1,6 @@
 import {
-	aiSessionBelongsToSite,
 	createAiSessionOwnerLookup,
+	findAiSessionOwnerSite,
 } from '@studio/agent/protocol/sessions/owner-site';
 import {
 	getDefaultSidebarChatSort,
@@ -88,15 +88,14 @@ export function getActiveSiteKeys(
 ): { chat?: string; context?: string } {
 	// A live site's id has a colon, which the path may carry encoded.
 	const path = decodeURIComponent( pathname );
-	// Include drafts and preserve sidebar order if more than one chat has the same id.
 	const active = activeSessionId
 		? sessions?.filter( ( session ) => session.id === activeSessionId )
 		: undefined;
-	const owner = active?.length
-		? sites.find( ( site ) =>
-				active.some( ( session ) => aiSessionBelongsToSite( session, site ) )
-		  )
-		: undefined;
+	// With duplicate chat ids, the first populated sidebar row wins even if site ids repeat.
+	const owner =
+		active && active.length > 1
+			? createSiteRows( sites, active ).find( ( row ) => row.sessionIds.length )?.site
+			: findAiSessionOwnerSite( sites, active?.[ 0 ] );
 	const chat =
 		owner?.id ||
 		( activeSiteId &&

@@ -108,6 +108,19 @@ it( 'uses a globe for local sites and previews and a cloud for live sites', () =
 	] );
 } );
 
+it( 'keeps palette chats with their original owners when two sites share a path', () => {
+	const pine = site( 'pine' );
+	const oak = { ...site( 'oak' ), path: pine.path };
+	const legacy = chat( 'legacy', pine.path, '2026-01-01' );
+	const current = chat( 'current', pine.path, '2026-01-02', { ownerSiteId: oak.id } );
+	const stale = chat( 'stale', pine.path, '2026-01-02', { ownerSiteId: 'deleted' } );
+	expect( getPaletteChats( [ legacy, current, stale ], [ pine, oak ] ) ).toEqual( [
+		{ session: current, site: oak },
+		{ session: stale, site: undefined },
+		{ session: legacy, site: pine },
+	] );
+} );
+
 describe( 'getAppCommands', () => {
 	const sites = [ site( 'pine' ), site( 'oak' ) ];
 	const sessions = [

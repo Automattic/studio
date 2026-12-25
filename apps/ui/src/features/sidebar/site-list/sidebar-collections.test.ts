@@ -108,6 +108,25 @@ describe( 'getActiveSiteKeys', () => {
 		).toBe( 'a' );
 	} );
 
+	it( 'follows the first row containing the chat when site and chat ids both repeat', () => {
+		const repeated = [ ...sites, { ...site( 'a' ), path: '/other' } ];
+		const duplicate = [
+			chat( 'same', '', '2026-01-02', { ownerSitePath: '/sites/a' } ),
+			chat( 'same', 'b', '2026-01-01', { archived: true } ),
+		];
+		expect( createSiteRows( repeated, duplicate ).map( ( row ) => row.sessionIds ) ).toEqual( [
+			[],
+			[ 'same' ],
+			[ 'same' ],
+		] );
+		expect(
+			getActiveSiteKeys( repeated, duplicate, {
+				activeSessionId: 'same',
+				pathname: '/sessions/same',
+			} ).chat
+		).toBe( 'b' );
+	} );
+
 	it( 'finds the open chat’s site, or the site of a new chat', () => {
 		expect(
 			getActiveSiteKeys( sites, sessions, { activeSessionId: 'b1', pathname: '/sessions/b1' } )

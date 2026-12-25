@@ -12,6 +12,7 @@ import {
 	writeChatQueue,
 } from '@studio/agent/node/sessions/manage';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
+import { sessionForDisplay } from '@studio/agent/protocol/sessions/display';
 import crypto from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync, mkdtempSync, rm } from 'node:fs';
 import os from 'node:os';
@@ -2696,7 +2697,8 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.get(
 		'/sessions/:id',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			res.json( await loadHydratedAiSession( sessionsRoot, req.params.id ) );
+			const session = await loadHydratedAiSession( sessionsRoot, req.params.id );
+			res.json( req.query.view === 'chat' ? sessionForDisplay( session ) : session );
 		} )
 	);
 

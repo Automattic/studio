@@ -46,6 +46,28 @@ export function remoteNodes( entries: Record< string, unknown >, path: string ):
 	} );
 }
 
+// Keeps what was ticked when the tree is fetched again.
+export function restoreSelection( entries: SyncNode[], previous: SyncNode[] ): SyncNode[] {
+	const savedById = new Map< string, SyncNode >();
+	for ( const node of previous ) {
+		if ( ! savedById.has( node.id ) ) {
+			savedById.set( node.id, node );
+		}
+	}
+
+	return entries.map( ( entry ) => {
+		const saved = savedById.get( entry.id );
+		return {
+			...entry,
+			checked: saved?.checked ?? false,
+			indeterminate: saved?.indeterminate,
+			children: entry.children
+				? restoreSelection( entry.children, saved?.children ?? [] )
+				: saved?.children,
+		};
+	} );
+}
+
 export function checkNodes( nodes: SyncNode[], checked: boolean ): SyncNode[] {
 	return nodes.map( ( node ) => ( {
 		...node,

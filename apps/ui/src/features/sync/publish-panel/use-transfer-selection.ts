@@ -8,6 +8,7 @@ import {
 	checkNodes,
 	localNodes,
 	remoteNodes,
+	restoreSelection,
 	selectedNodes,
 	syncOptions,
 	updateNodes,
@@ -18,21 +19,6 @@ import type { SiteDetails } from '@/data/core';
 
 type Saved = { scope: PublishScope; nodes: SyncNode[]; content: boolean };
 const EMPTY: Saved = { scope: 'all', nodes: [], content: false };
-
-// Keeps what was ticked when the tree is fetched again.
-function restoreSelection( entries: SyncNode[], previous: SyncNode[] ): SyncNode[] {
-	return entries.map( ( entry ) => {
-		const saved = previous.find( ( node ) => node.id === entry.id );
-		return {
-			...entry,
-			checked: saved?.checked ?? false,
-			indeterminate: saved?.indeterminate,
-			children: entry.children
-				? restoreSelection( entry.children, saved?.children ?? [] )
-				: saved?.children,
-		};
-	} );
-}
 
 // What a push or pull to `remote` would include, remembered per website and
 // direction for as long as the app runs.

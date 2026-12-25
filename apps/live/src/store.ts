@@ -37,7 +37,16 @@ export async function kvSet< T >( key: string, value: T ): Promise< void > {
 }
 
 function range( prefix: string ) {
-	return IDBKeyRange.bound( prefix, `${ prefix }￿` );
+	// IndexedDB orders strings by UTF-16 code unit. Exclude the next prefix so even
+	// suffixes starting with U+FFFF are included.
+	for ( let i = prefix.length - 1; i >= 0; i-- ) {
+		const unit = prefix.charCodeAt( i );
+		if ( unit < 0xffff ) {
+			const end = prefix.slice( 0, i ) + String.fromCharCode( unit + 1 );
+			return IDBKeyRange.bound( prefix, end, false, true );
+		}
+	}
+	return IDBKeyRange.lowerBound( prefix );
 }
 
 // Every value whose key starts with `prefix`, in key order.
@@ -80,9 +89,19 @@ function enqueue< T >( key: string, change: () => Promise< T > ): Promise< T > {
 
 // Removes the key, and every key that starts with `prefix`.
 export function kvDelete( key: string, prefix: string ): Promise< void > {
-	return enqueue( key, () =>
-		removeWhere( ( other ) => other !== key && ! other.startsWith( prefix ) )
-	);
+	return enqueue( key, async () => {
+		const db = await openDb();
+		const entries = range( prefix );
+		await new Promise< void >( ( resolve, reject ) => {
+			const transaction = db.transaction( STORE, 'readwrite' );
+			const store = transaction.objectStore( STORE );
+			store.delete( key );
+			store.delete( entries );
+			transaction.oncomplete = () => resolve();
+			transaction.onabort = () =>
+				reject( transaction.error ?? new DOMException( 'Deletion aborted', 'AbortError' ) );
+		} );
+	} );
 }
 
 // Read-modify-write for one key.

@@ -134,6 +134,26 @@ describe( 'process manager daemon client', () => {
 		}
 	);
 
+	it.each( [ 'EPERM', 'EACCES', 'EROFS' ] )(
+		'connectToDaemon() explains a daemon folder it is not allowed to write to (%s)',
+		async ( code ) => {
+			vi.stubEnv( 'DEV_CONFIG_DIR', '/studio-config' );
+			const { lock } = await import( 'proper-lockfile' );
+			vi.mocked( lock ).mockRejectedValueOnce(
+				Object.assign( new Error( `${ code }: mkdir 'pm-connection.lock'` ), { code } )
+			);
+			const { connectToDaemon } = await import( '../daemon-client' );
+
+			const error = await connectToDaemon().catch( ( reason ) => reason );
+			vi.unstubAllEnvs();
+
+			expect( error.message ).toContain( 'not allowed to open /studio-config.' );
+			// Without a cause, the CLI doesn't report the failure to Sentry.
+			expect( error.previousError ).toBeUndefined();
+			expect( error.expected ).toBe( true );
+		}
+	);
+
 	it( 'connectToDaemon() auto-starts the daemon when the socket is missing', async () => {
 		createConnectionMock.mockImplementationOnce( () => {
 			const error = new Error( 'missing' ) as NodeJS.ErrnoException;

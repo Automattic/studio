@@ -113,25 +113,34 @@ steps:
           context: Unit Tests
         even-if-skipped: true
     steps:
-      - label: Unit Tests on {{matrix}}
-        key: unit_tests
-        command: bash .buildkite/commands/run-unit-tests.sh "{{matrix}}"
+      - label: Unit Tests on mac
+        key: unit_tests_mac
+        command: bash .buildkite/commands/run-unit-tests.sh "mac"
         plugins: [$CI_TOOLKIT_PLUGIN, $NVM_PLUGIN]
+        timeout_in_minutes: 30
         agents:
-          queue: "{{matrix}}"
-        matrix:
-          - mac
-          - windows
+          queue: mac
+
+      # Windows is the slowest platform, so each parallel job runs its shard of the test files.
+      - label: Unit Tests on windows
+        key: unit_tests_windows
+        parallelism: 2
+        command: bash .buildkite/commands/run-unit-tests.sh "windows"
+        plugins: [$CI_TOOLKIT_PLUGIN, $NVM_PLUGIN]
+        timeout_in_minutes: 30
+        agents:
+          queue: windows
 
       # Linux unit tests run on the shared `default` queue inside a Debian Node
       # container — the same pattern the Linux build group uses. Kept as a
-      # separate step (rather than another matrix entry above) because Mac and
-      # Windows share queue/plugin defaults that Linux doesn't.
+      # separate step because Mac and Windows share queue/plugin defaults that
+      # Linux doesn't.
       # The `default` agents are small: one Linux run took 7 min, against 2 min
       # on Mac. Each parallel job runs its shard of the test files.
       - label: Unit Tests on linux
         key: unit_tests_linux
         parallelism: 4
+        timeout_in_minutes: 30
         agents:
           queue: default
         commands:

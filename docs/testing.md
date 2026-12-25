@@ -76,16 +76,16 @@ Run the affected cases whenever you change the agent's prompt, tools, result sha
 
 Buildkite runs the checks in [`.buildkite/pipeline.yml`](../.buildkite/pipeline.yml). GitHub requires Lint, Unit Tests, E2E Tests and CLI E2E Tests before merge.
 
-| Check                 | Platforms                           | When                                                                                                                           |
-| --------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Lint                  | Linux                               | Every build, unless only docs, config or localization changed                                                                  |
-| Gitleaks              | Linux                               | Every build, even when only docs, config or localization changed                                                               |
-| Unit Tests            | macOS, Windows, Linux (4 shards)    | Same as Lint                                                                                                                   |
-| CLI E2E Tests         | macOS, Windows, Linux               | Same as Lint, drafts included                                                                                                  |
-| E2E Tests             | macOS arm64, Windows x64, Linux x64 | Ready PRs and trunk, unless only docs, config, localization or agent files changed                                             |
-| SSH E2E Tests         | Linux, once per kind of server      | Only when the SSH sites code, the CLI's push and pull, the agent's browser runtime or the job's files change                   |
-| Performance Metrics   | macOS                               | On trunk; on PRs to trunk when someone unblocks it. Skipped when only docs, config, localization, tests or agent files changed |
-| fastlane Helper Tests | Linux                               | Only when `fastlane/` or the Ruby setup changes                                                                                |
+| Check                 | Platforms                            | When                                                                                                                           |
+| --------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| Lint                  | Linux                                | Every build, unless only docs, config or localization changed                                                                  |
+| Gitleaks              | Linux                                | Every build, even when only docs, config or localization changed                                                               |
+| Unit Tests            | macOS, Windows (2 shards), Linux (4) | Same as Lint                                                                                                                   |
+| CLI E2E Tests         | macOS, Windows, Linux                | Same as Lint, drafts included                                                                                                  |
+| E2E Tests             | macOS arm64, Windows x64, Linux x64  | Ready PRs and trunk, unless only docs, config, localization or agent files changed                                             |
+| SSH E2E Tests         | Linux, once per kind of server       | Only when the SSH sites code, the CLI's push and pull, the agent's browser runtime or the job's files change                   |
+| Performance Metrics   | macOS                                | On trunk; on PRs to trunk when someone unblocks it. Skipped when only docs, config, localization, tests or agent files changed |
+| fastlane Helper Tests | Linux                                | Only when `fastlane/` or the Ruby setup changes                                                                                |
 
 - The path rules live in [`should-skip-job.sh`](../.buildkite/commands/should-skip-job.sh). PR builds compare the PR's diff and trunk builds the push. Tags and scheduled builds run everything. Manual builds do too unless a comparison base is supplied. Set `CI_FULL_BUILD=1` to run all checks. Changes to agent skills always run validation.
 - A skipped check still reports its GitHub status, so required checks never hang.

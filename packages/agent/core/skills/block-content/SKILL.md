@@ -1,16 +1,19 @@
 ---
 name: block-content
-description: Write editable WordPress block markup and theme files for local Studio sites, including where theme changes go (block themes only, child themes), core/html limits, block-theme layout rules, full-width sections, validation, and skeleton-first page/CSS recipes.
+description: Write editable WordPress block markup and theme files for local Studio sites, including where theme changes go (block themes only, child themes), asset versions after CSS or JS edits, core/html limits, block-theme layout rules, full-width sections, validation, and skeleton-first page/CSS recipes.
 ---
 
 # Block Content
 
-Use this skill before writing or editing page content, post content, templates, template parts, patterns, or any other WordPress block markup, and before changing an existing theme's files.
+Use this skill before writing or editing page content, post content, templates, template parts, patterns, or any other WordPress block markup, before changing an existing theme's files, and before editing CSS or JS in a custom theme or plugin.
 
 ## Theme Files
 
 - Build new themes as block themes. Work on an existing classic theme in its own terms rather than converting it, and build a new classic theme only when the user explicitly asks — first say once that Studio's design flow and block tools are built for block themes.
 - Do NOT edit the files of installed third-party themes (default themes like Ipsum or Twenty Twenty-Five, marketplace/community themes such as Ollie, anything installed via `wp theme install` or already present on the site) — a theme update silently wipes such edits. Default to a child theme: call `scaffold_theme` with `parentTheme` set to the installed theme's slug, then make every customization (style.css, theme.json, templates, parts, patterns) in the child theme. Themes Studio Code created — their style.css Description says "scaffolded by Studio Code" — are safe to edit directly. If the user explicitly asks you to edit an installed theme's files directly, comply, but first warn once that a theme update will overwrite the changes.
+- After you edit a CSS or JS file in a custom theme or custom plugin, bust the browser cache as part of that same edit so a later publish does not serve the old file beside new markup. Only do this for themes (including child themes) and plugins built for this site. Leave the installed parent theme alone. Never bump versions or rewrite enqueue calls in third-party plugins such as Jetpack or WooCommerce, or in installed third-party themes. Do both of the following, and do not ask the user or wait until publish:
+  1. Bump the `Version:` header — `style.css` for a theme, the main plugin file for a plugin.
+  2. Check the `wp_enqueue_style` and `wp_enqueue_script` calls for the files you changed. Keep working versioning such as a reference to the header you just bumped, a content hash, or `filemtime()`. Otherwise bump the hardcoded version or pass `filemtime()` of the file's local path (not its URL) as the version.
 
 ## Core Policy
 

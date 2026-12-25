@@ -1,7 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { collectSymlinkAllowlistEntries, isIgnoredScanPath } from '../symlinks';
 
 let root: string;
@@ -188,6 +188,37 @@ describe( 'collectSymlinkAllowlistEntries via the Node walker', () => {
 		return expect( collectSymlinkAllowlistEntries( sitePath ) ).resolves.toEqual( [
 			path.join( outside, 'shared-plugin' ),
 		] );
+	} );
+
+	it( 'overlaps a bounded number of reads and keeps traversal order when a directory fails', async () => {
+		for ( let i = 0; i < 40; i++ ) {
+			const name = 'plugin-' + i;
+			const target = path.join( outside, name );
+			fs.mkdirSync( target );
+			fs.symlinkSync( target, path.join( makeDir( name ), 'link' ) );
+		}
+		const names = fs.readdirSync( sitePath );
+		const readdir = fs.promises.readdir;
+		let active = 0;
+		let peak = 0;
+		using reads = vi.spyOn( fs.promises, 'readdir' ).mockImplementation( async ( dir, options ) => {
+			if ( dir === path.join( sitePath, names[ 0 ] ) ) {
+				throw new Error( 'Unavailable directory' );
+			}
+			peak = Math.max( peak, ++active );
+			try {
+				return await readdir( dir, options );
+			} finally {
+				active--;
+			}
+		} );
+
+		expect( await collectSymlinkAllowlistEntries( sitePath ) ).toEqual(
+			names.slice( 1 ).map( ( name ) => path.join( outside, name ) )
+		);
+		expect( reads ).toHaveBeenCalledTimes( names.length + 1 );
+		expect( peak ).toBeGreaterThan( 1 );
+		expect( peak ).toBeLessThanOrEqual( 32 );
 	} );
 
 	it( 'returns an empty list for a missing directory', () => {

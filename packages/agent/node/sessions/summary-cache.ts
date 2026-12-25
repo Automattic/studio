@@ -9,13 +9,31 @@ async function fingerprint( filePath: string ): Promise< string > {
 }
 
 // A metadata write must never target another chat on the strength of a cached id.
-async function matchesHeader( summary: AiSessionSummary ): Promise< boolean > {
+async function matchesTranscript( summary: AiSessionSummary, before: string ): Promise< boolean > {
+	const text = [
+		summary.firstPrompt,
+		summary.assistantReplyPreview,
+		summary.selectedSiteName,
+		summary.selectedRemoteSiteId,
+	];
+	if (
+		! Number.isSafeInteger( summary.eventCount ) ||
+		summary.eventCount < 0 ||
+		text.some( ( value ) => value !== undefined && typeof value !== 'string' ) ||
+		( summary.endReason !== undefined &&
+			summary.endReason !== 'error' &&
+			summary.endReason !== 'stopped' )
+	) {
+		return false;
+	}
+
 	for await ( const line of readNonEmptyLines( summary.filePath ) ) {
 		const header = JSON.parse( line );
 		return (
 			header?.type === 'session' &&
 			header.id === summary.id &&
-			header.timestamp === summary.createdAt
+			header.timestamp === summary.createdAt &&
+			( await fingerprint( summary.filePath ) ) === before
 		);
 	}
 	return false;
@@ -24,7 +42,7 @@ async function matchesHeader( summary: AiSessionSummary ): Promise< boolean > {
 export async function readCachedSessionSummary(
 	filePath: string,
 	readSummary: ( filePath: string ) => Promise< AiSessionSummary | undefined >,
-	{ verifyHeader = false }: { verifyHeader?: boolean } = {}
+	{ verifyTranscript = false } = {}
 ): Promise< AiSessionSummary | undefined > {
 	const cachePath = filePath.replace( /\.jsonl$/, '.studio-summary-v1.json' );
 	const before = await fingerprint( filePath );
@@ -36,7 +54,7 @@ export async function readCachedSessionSummary(
 			typeof cached.summary.id === 'string' &&
 			typeof cached.summary.createdAt === 'string' &&
 			typeof cached.summary.updatedAt === 'string' &&
-			( ! verifyHeader || ( await matchesHeader( cached.summary ) ) )
+			( ! verifyTranscript || ( await matchesTranscript( cached.summary, before ) ) )
 		) {
 			return cached.summary;
 		}

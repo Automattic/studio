@@ -1,3 +1,4 @@
+import { appendFileSync } from 'node:fs';
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
@@ -7,6 +8,13 @@ import { updateHydratedAiSessionMetadata } from '../manage';
 import { createAiSession, listAiSessions } from '../store';
 
 let root: string;
+
+async function editCachedSummary( filePath: string, patch: Record< string, unknown > ) {
+	const cache = filePath.replace( /\.jsonl$/, '.studio-summary-v1.json' );
+	const saved = JSON.parse( await fs.readFile( cache, 'utf8' ) );
+	Object.assign( saved.summary, patch );
+	await fs.writeFile( cache, JSON.stringify( saved ) );
+}
 
 beforeEach( async () => {
 	root = await fs.mkdtemp( path.join( os.tmpdir(), 'studio-metadata-' ) );
@@ -66,22 +74,17 @@ it( 'uses a current summary for metadata changes and picks up new replies', asyn
 it( 'checks a cached id against the transcript before updating a chat by prefix', async () => {
 	const { id, filePath } = await createAiSession( root );
 	await listAiSessions( root );
-	const cache = filePath.replace( /\.jsonl$/, '.studio-summary-v1.json' );
-	const saved = JSON.parse( await fs.readFile( cache, 'utf8' ) );
-	saved.summary.id = id.slice( 0, 8 ) + '-other';
-	await fs.writeFile( cache, JSON.stringify( saved ) );
+	await editCachedSummary( filePath, { id: id.slice( 0, 8 ) + '-other' } );
 
 	await updateHydratedAiSessionMetadata( root, id.slice( 0, 8 ), { archived: true } );
 	expect( await readSessionsMetadata() ).toEqual( { [ id ]: { archived: true } } );
 
-	saved.summary.id = id;
-	saved.summary.filePath = 'wrong.jsonl';
-	await fs.writeFile( cache, JSON.stringify( saved ) );
+	await editCachedSummary( filePath, { filePath: 'wrong.jsonl' } );
 	await expect(
 		updateHydratedAiSessionMetadata( root, id, { title: 'Moved' } )
 	).resolves.toMatchObject( { id, filePath, title: 'Moved' } );
 
-	await fs.writeFile( cache, '{broken' );
+	await fs.writeFile( filePath.replace( /\.jsonl$/, '.studio-summary-v1.json' ), '{broken' );
 	await expect(
 		updateHydratedAiSessionMetadata( root, id, { title: 'Rebuilt' } )
 	).resolves.toMatchObject( { id, title: 'Rebuilt' } );
@@ -107,12 +110,66 @@ it( 'rejects ambiguous prefixes and still resolves renamed transcripts', async (
 		updateHydratedAiSessionMetadata( root, 'chat-b', { title: 'Renamed' } )
 	).resolves.toMatchObject( { id: 'chat-b', title: 'Renamed' } );
 
-	const cache = path.join( root, 'renamed.studio-summary-v1.json' );
-	const saved = JSON.parse( await fs.readFile( cache, 'utf8' ) );
-	saved.summary.id = 'chat-b-fake';
-	await fs.writeFile( cache, JSON.stringify( saved ) );
+	await editCachedSummary( path.join( root, 'renamed.jsonl' ), { id: 'chat-b-fake' } );
 	await updateHydratedAiSessionMetadata( root, 'chat-b', { archived: true } );
 	expect( await readSessionsMetadata() ).toEqual( {
 		'chat-b': { title: 'Renamed', archived: true },
 	} );
+} );
+
+it( 'keeps ambiguous prefixes ambiguous when a renamed sibling has a bad cached id', async () => {
+	for ( const [ name, id ] of [
+		[ 'one', 'chat-a' ],
+		[ 'two', 'chat-b' ],
+	] ) {
+		await fs.writeFile(
+			path.join( root, name + '.jsonl' ),
+			JSON.stringify( { type: 'session', id, timestamp: '2026-01-01T00:00:00Z' } ) + '\n'
+		);
+	}
+	await listAiSessions( root );
+	await editCachedSummary( path.join( root, 'two.jsonl' ), { id: 'unrelated' } );
+
+	await expect(
+		updateHydratedAiSessionMetadata( root, 'chat', { archived: true } )
+	).rejects.toThrow( 'ambiguous' );
+	expect( await readSessionsMetadata() ).toEqual( {} );
+} );
+
+it( 'returns a reply appended while checking a cached summary', async () => {
+	const { id, filePath } = await createAiSession( root );
+	await listAiSessions( root );
+
+	const parse = JSON.parse;
+	const spy = vi.spyOn( JSON, 'parse' ).mockImplementation( ( ...args ) => {
+		const value = parse( ...args );
+		if ( value?.summary?.id === id ) {
+			spy.mockRestore();
+			appendFileSync(
+				filePath,
+				JSON.stringify( {
+					type: 'message',
+					message: { role: 'assistant', content: [ { type: 'text', text: 'Just added' } ] },
+				} ) + '\n'
+			);
+		}
+		return value;
+	} );
+
+	const updated = await updateHydratedAiSessionMetadata( root, id, { title: 'Changed' } );
+	expect( updated ).toMatchObject( { title: 'Changed', assistantReplyPreview: 'Just added' } );
+} );
+
+it.each( [
+	{ eventCount: -1 },
+	{ selectedRemoteSiteId: {} },
+	{ assistantReplyPreview: [] },
+	{ endReason: 'invalid' },
+] )( 'rebuilds a current summary with invalid fields %j', async ( fields ) => {
+	const summary = await createAiSession( root );
+	await listAiSessions( root );
+	await editCachedSummary( summary.filePath, fields );
+
+	const updated = await updateHydratedAiSessionMetadata( root, summary.id, { title: 'Changed' } );
+	expect( updated ).toEqual( { ...summary, title: 'Changed' } );
 } );

@@ -101,7 +101,10 @@ async function readAiSessionSummary( filePath: string ): Promise< AiSessionSumma
 }
 
 // Leaves out the files that can't be read.
-async function readAiSessionSummaries( filePaths: string[] ): Promise< AiSessionSummary[] > {
+async function readAiSessionSummaries(
+	filePaths: string[],
+	{ verifyTranscript = false } = {}
+): Promise< AiSessionSummary[] > {
 	const summaries: Array< AiSessionSummary | undefined > = [];
 	let next = 0;
 	const worker = async () => {
@@ -109,7 +112,8 @@ async function readAiSessionSummaries( filePaths: string[] ): Promise< AiSession
 			const index = next++;
 			summaries[ index ] = await readCachedSessionSummary(
 				filePaths[ index ],
-				readAiSessionSummary
+				readAiSessionSummary,
+				{ verifyTranscript }
 			).catch( () => undefined );
 		}
 	};
@@ -223,11 +227,15 @@ export async function loadAiSessionSummary(
 	if ( matches.length > 1 ) {
 		return resolveSessionFromFiles( filePaths, matches, sessionIdOrPrefix );
 	}
-	const filePath = matches.length
-		? matches[ 0 ]
-		: ( await resolveSessionFromFiles( filePaths, matches, sessionIdOrPrefix ) ).filePath;
-	const summary = await readCachedSessionSummary( filePath, readAiSessionSummary, {
-		verifyHeader: true,
+	if ( matches.length === 0 ) {
+		// A stale id in a sibling's summary could hide an ambiguous prefix.
+		return selectSessionByIdOrPrefix(
+			await readAiSessionSummaries( filePaths, { verifyTranscript: true } ),
+			sessionIdOrPrefix
+		);
+	}
+	const summary = await readCachedSessionSummary( matches[ 0 ], readAiSessionSummary, {
+		verifyTranscript: true,
 	} ).catch( ( error ) => {
 		if ( isMissingFile( error ) ) return undefined;
 		throw error;

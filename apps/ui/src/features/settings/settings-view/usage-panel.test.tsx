@@ -164,6 +164,54 @@ describe( 'Usage settings', () => {
 		expect( screen.queryByRole( 'button', { name: 'Buy credits' } ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'asks an unverified account to verify its email instead of showing 0 credits', async () => {
+		const { connector } = setup( {
+			quota: {
+				...BALANCES,
+				emailVerified: false,
+				allowanceRemaining: 0,
+				purchasedRemaining: 0,
+				hasPaymentMethod: false,
+			},
+		} );
+		expect(
+			await screen.findByText( 'Verify your WordPress.com email to receive your free AI credits.' )
+		).toBeVisible();
+		expect( screen.queryByText( 'Free allowance' ) ).not.toBeInTheDocument();
+		expect( screen.queryByText( /credits remaining/ ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'button', { name: 'Buy credits' } ) ).not.toBeInTheDocument();
+
+		connector.getStudioAssistantQuota.mockResolvedValue( {
+			...BALANCES,
+			emailVerified: true,
+			allowanceRemaining: 100000,
+			purchasedRemaining: 0,
+		} as StudioAssistantQuota );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Refresh' } ) );
+		expect( await screen.findByText( '100,000 credits remaining' ) ).toBeVisible();
+		expect(
+			screen.queryByText( 'Verify your WordPress.com email to receive your free AI credits.' )
+		).not.toBeInTheDocument();
+	} );
+
+	it( 'lets a blocked account take precedence over an unverified email', async () => {
+		setup( {
+			quota: {
+				...BALANCES,
+				emailVerified: false,
+				allowanceRemaining: 0,
+				studioCodeAiHasAccess: false,
+				studioCodeAiAccess: 'blocked',
+			},
+		} );
+		expect(
+			await screen.findByText( /Studio Code AI is blocked for this WordPress.com account/ )
+		).toBeVisible();
+		expect(
+			screen.queryByText( 'Verify your WordPress.com email to receive your free AI credits.' )
+		).not.toBeInTheDocument();
+	} );
+
 	it( 'asks an ungranted default account to request beta access', async () => {
 		setup( {
 			quota: {

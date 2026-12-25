@@ -1,3 +1,4 @@
+import * as browserAgent from '@studio/agent/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LoadedAiSession } from '@studio/agent/protocol/sessions/types';
 import { LiveChats } from '../chats';
@@ -18,7 +19,7 @@ vi.mock( '../ssh', () => ( {
 
 afterEach( () => vi.unstubAllGlobals() );
 
-it( 'uses the saved agent selection on the next browser turn', async () => {
+function setupTurn() {
 	const site = { id: 'wpcom:123', name: 'Bakery', url: 'https://example.test' };
 	const chat = {
 		id: 'site-chat',
@@ -58,6 +59,11 @@ it( 'uses the saved agent selection on the next browser turn', async () => {
 		user: { id: 7, email: 'user@example.test', displayName: 'Test' },
 		expiresAt: Date.now() + 60000,
 	} );
+	return { runs, chat, chats, emit, fetch };
+}
+
+it( 'uses the saved agent selection on the next browser turn', async () => {
+	const { runs, chat, chats, emit, fetch } = setupTurn();
 	// The chat started with Studio; hand it to one of the site's agents.
 	await runs.setSessionSiteAgent( chat.id, { agentId: 'reviewer' } );
 	await runs.continueSession( chat.id, 'Review the draft' );
@@ -77,6 +83,60 @@ it( 'uses the saved agent selection on the next browser turn', async () => {
 			message: expect.objectContaining( { role: 'assistant', agent: 'reviewer' } ),
 		} )
 	);
+} );
+
+it( 'sends the tabs streaming text and complete messages without partial reasoning or tool arguments', async () => {
+	const { runs, chat, emit } = setupTurn();
+	const text = { role: 'assistant', content: [ { type: 'text', text: 'Checking' } ] };
+	const end = {
+		type: 'message_end',
+		message: {
+			...text,
+			content: [
+				...text.content,
+				{ type: 'toolCall', name: 'read', id: 'call', arguments: { path: 'index.php' } },
+			],
+		},
+	};
+	const update = ( type: string ) => ( {
+		type: 'message_update',
+		message: text,
+		assistantMessageEvent: { type, partial: text, contentIndex: 0, delta: 'part' },
+	} );
+	const events = [
+		update( 'thinking_delta' ),
+		update( 'text_delta' ),
+		update( 'toolcall_start' ),
+		update( 'toolcall_delta' ),
+		update( 'toolcall_end' ),
+		end,
+	];
+	const agent = vi.spyOn( browserAgent, 'createBrowserAgent' ).mockReturnValueOnce( {
+		runTurn( { onEvent } ) {
+			for ( const event of events ) onEvent( event as Parameters< typeof onEvent >[ 0 ] );
+			return { result: Promise.resolve( {} ), interrupt: vi.fn(), steer: () => false };
+		},
+	} );
+	try {
+		await runs.continueSession( chat.id, 'Review the draft' );
+		await vi.waitFor( () =>
+			expect( emit ).toHaveBeenCalledWith(
+				expect.objectContaining( { event: expect.objectContaining( { type: 'run.exited' } ) } )
+			)
+		);
+		expect(
+			emit.mock.calls.flatMap( ( [ { event } ] ) =>
+				event.type === 'message' ? [ event.message ] : []
+			)
+		).toEqual( [
+			update( 'text_delta' ),
+			update( 'toolcall_start' ),
+			update( 'toolcall_end' ),
+			end,
+		] );
+	} finally {
+		agent.mockRestore();
+	}
 } );
 
 describe( 'Starting a browser turn', () => {

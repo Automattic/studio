@@ -1,3 +1,4 @@
+import { decodeImageBytes } from '@/data/image-bytes';
 import { getImageFilename, saveImage } from '@/features/chats/save-image';
 import type { GalleryImage } from './preview';
 
@@ -42,10 +43,8 @@ export async function downloadGallery(
 		await check.decode();
 		const header = /^data:(image\/[\w.+-]+);base64,/i.exec( source );
 		if ( header ) {
-			const bytes = atob( source.slice( header[ 0 ].length ) );
-			files[ archiveName( image, header[ 1 ], used ) ] = Uint8Array.from( bytes, ( c ) =>
-				c.charCodeAt( 0 )
-			);
+			const bytes = decodeImageBytes( source.slice( header[ 0 ].length ) );
+			files[ archiveName( image, header[ 1 ], used ) ] = bytes;
 		} else {
 			const response = await fetch( source );
 			const blob = await response.blob();

@@ -847,6 +847,56 @@ describe( 'AiChatUI.handleEvent', () => {
 		);
 	} );
 
+	it( 'shows a plain-language retry message for a bodyless 429', () => {
+		const ui = Object.create( AiChatUI.prototype ) as {
+			handleEvent: ( e: unknown ) => unknown;
+			[ key: string ]: unknown;
+		};
+		ui.showLoader = vi.fn();
+		ui.showInfo = vi.fn();
+
+		ui.handleEvent( {
+			type: 'auto_retry_start',
+			attempt: 1,
+			maxAttempts: 3,
+			delayMs: 2000,
+			errorMessage: '429 status code (no body)',
+		} );
+
+		expect( ui.showInfo ).toHaveBeenCalledWith( 'Too many requests, retrying shortly' );
+		expect( ui.showLoader ).toHaveBeenCalledWith(
+			'Temporary provider error — retrying in 2s (attempt 1 of 3)…'
+		);
+	} );
+
+	it( 'shows recovery copy when a bodyless 429 ends the turn', () => {
+		const ui = Object.create( AiChatUI.prototype ) as {
+			handleEvent: ( e: unknown ) => unknown;
+			[ key: string ]: unknown;
+		};
+		ui.hideLoader = vi.fn();
+		ui.showError = vi.fn();
+		ui.usageCapReached = false;
+		ui.wasInterrupted = false;
+		ui.replayMode = true;
+
+		ui.handleEvent( {
+			type: 'agent_end',
+			willRetry: false,
+			messages: [
+				{
+					role: 'assistant',
+					stopReason: 'error',
+					errorMessage: '429 status code (no body)',
+					content: [],
+				},
+			],
+		} );
+
+		expect( ui.showError ).toHaveBeenCalledWith( 'Too many requests. Try again in a moment.' );
+		expect( ui.showError ).not.toHaveBeenCalledWith( 'Too many requests, retrying shortly' );
+	} );
+
 	it( 'strips legacy media widget payload lines from tool results', () => {
 		const { ui, messages } = makeRenderUi();
 		ui.handleEvent( {

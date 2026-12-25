@@ -345,6 +345,20 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 						] );
 						return;
 					}
+					if (
+						( inner.type === 'agent_end' && inner.willRetry ) ||
+						inner.type === 'auto_retry_start'
+					) {
+						updateCache( payload.sessionId, ( entries ) => {
+							const last = entries[ entries.length - 1 ];
+							return last &&
+								isStudioCustomEntryOfType( last, 'studio.turn_closed' ) &&
+								last.data?.status === 'error'
+								? entries.slice( 0, -1 )
+								: entries;
+						} );
+						return;
+					}
 					if ( inner.type === 'message_update' && inner.message.role === 'assistant' ) {
 						const { sessionId } = payload;
 						const reply = streamingRepliesRef.current.get( sessionId );

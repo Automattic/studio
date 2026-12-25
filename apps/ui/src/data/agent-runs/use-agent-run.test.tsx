@@ -674,6 +674,90 @@ describe( 'useAgentRun queued handoff', () => {
 		}
 	} );
 
+	it( 'does not close the turn as Failed while a 429 is being retried', async () => {
+		const queryClient = createTestQueryClient();
+		queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, 'session-1' ], session() );
+		const { connector } = await setup( { queryClient } );
+		const key = [ ...SESSIONS_QUERY_KEY, 'session-1' ];
+		act( () => {
+			connector.emit( 'onAgentEvent', started( 'retry-run' ) );
+			connector.emit(
+				'onAgentEvent',
+				event( 'retry-run', {
+					type: 'message',
+					timestamp: new Date().toISOString(),
+					message: {
+						type: 'agent_end',
+						willRetry: true,
+						messages: [
+							{
+								role: 'assistant',
+								stopReason: 'error',
+								errorMessage: '429 status code (no body)',
+								content: [],
+							},
+						],
+					},
+				} as unknown as AgentRunEvent[ 'event' ] )
+			);
+			connector.emit(
+				'onAgentEvent',
+				event( 'retry-run', {
+					type: 'message',
+					timestamp: new Date().toISOString(),
+					message: {
+						type: 'auto_retry_start',
+						attempt: 1,
+						maxAttempts: 3,
+						delayMs: 2000,
+						errorMessage: '429 status code (no body)',
+					},
+				} as AgentRunEvent[ 'event' ] )
+			);
+		} );
+		expect( phase() ).toHaveTextContent( 'active' );
+		expect(
+			queryClient
+				.getQueryData< LoadedAiSession >( key )
+				?.entries.some(
+					( entry ) =>
+						entry.type === 'custom' &&
+						entry.customType === 'studio.turn_closed' &&
+						( entry.data as { status?: string } )?.status === 'error'
+				)
+		).toBe( false );
+	} );
+
+	it( 'reopens the turn when a retry starts after a premature Failed close', async () => {
+		const queryClient = createTestQueryClient();
+		queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, 'session-1' ], {
+			...session(),
+			entries: [ turnClosedEntry( 'error', '429 status code (no body)' ) ],
+		} );
+		const { connector } = await setup( { queryClient } );
+		act( () => {
+			connector.emit( 'onAgentEvent', started( 'retry-run' ) );
+			connector.emit(
+				'onAgentEvent',
+				event( 'retry-run', {
+					type: 'message',
+					timestamp: new Date().toISOString(),
+					message: {
+						type: 'auto_retry_start',
+						attempt: 1,
+						maxAttempts: 3,
+						delayMs: 2000,
+						errorMessage: '429 status code (no body)',
+					},
+				} as AgentRunEvent[ 'event' ] )
+			);
+		} );
+		expect( phase() ).toHaveTextContent( 'active' );
+		expect(
+			queryClient.getQueryData< LoadedAiSession >( [ ...SESSIONS_QUERY_KEY, 'session-1' ] )?.entries
+		).toEqual( [] );
+	} );
+
 	it( 'preserves assistant steps across streamed messages in a tool loop', async () => {
 		const queryClient = createTestQueryClient();
 		queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, 'session-1' ], session() );

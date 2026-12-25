@@ -31,6 +31,7 @@ import {
 } from '@earendil-works/pi-tui';
 import {
 	formatErrorMessage,
+	isBodylessRateLimitError,
 	isOutOfCreditsError,
 	isUsageCapError,
 } from '@studio/agent/protocol/errors';
@@ -2253,7 +2254,9 @@ export class AiChatUI implements AiOutputAdapter {
 				return;
 			}
 			case 'auto_retry_start': {
-				const reason = formatErrorMessage( event.errorMessage ).split( '\n' )[ 0 ].trim();
+				const reason = isBodylessRateLimitError( event.errorMessage )
+					? __( 'Too many requests, retrying shortly' )
+					: formatErrorMessage( event.errorMessage ).split( '\n' )[ 0 ].trim();
 				if ( reason ) {
 					this.showInfo( reason );
 				}

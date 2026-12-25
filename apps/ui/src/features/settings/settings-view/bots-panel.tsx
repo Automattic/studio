@@ -10,6 +10,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 	Field,
+	FieldDescription,
 	FieldError,
 	FieldLabel,
 	FieldTitle,
@@ -145,8 +146,15 @@ function BotFormDialog( {
 							onChange={ ( event ) => setJob( event.target.value ) }
 						/>
 					</Field>
-					<Field role="group" aria-labelledby={ `${ id }-sites` }>
+					<Field
+						role="group"
+						aria-labelledby={ `${ id }-sites` }
+						aria-describedby={ `${ id }-sites-help` }
+					>
 						<FieldTitle id={ `${ id }-sites` }>{ __( 'Sites' ) }</FieldTitle>
+						<FieldDescription id={ `${ id }-sites-help` }>
+							{ __( 'It’s the same bot on every site, with one memory.' ) }
+						</FieldDescription>
 						<div className={ styles.botSites }>
 							<Field orientation="horizontal">
 								<Checkbox

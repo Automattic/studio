@@ -68,7 +68,8 @@ export async function runCommand(
 	}
 
 	const session = await loadAiSession( getSessionsDirectory(), resolvedSessionIdOrPrefix );
-	const adapter: AiOutputAdapter = options.json ? new JsonAdapter() : new AiChatUI();
+	const client = clientNamed( options.client );
+	const adapter: AiOutputAdapter = options.json ? new JsonAdapter( client ) : new AiChatUI();
 	const inputPayload = options.inputPayloadPath
 		? await readInputPayload( options.inputPayloadPath )
 		: undefined;
@@ -91,7 +92,7 @@ export async function runCommand(
 		initialFiles: inputPayload?.files,
 		initialVisualAnnotations: inputPayload?.visualAnnotations,
 		activeSite: resolvedSite,
-		client: clientNamed( options.client ),
+		client,
 	} );
 }
 

@@ -1,6 +1,27 @@
+import {
+	fauxAssistantMessage,
+	fauxText,
+	fauxThinking,
+	fauxToolCall,
+} from '@earendil-works/pi-ai/providers/faux';
+import { APP_CLIENT } from '@studio/agent/core/clients';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { JsonAdapter } from 'cli/ai/output-adapter';
 import { PRIVACY_POLICY_URL, TOS_URL } from 'cli/lib/tos-notice';
+
+function update( type: 'toolcall_delta' | 'thinking_delta' | 'text_delta' ) {
+	const blocks = {
+		text_delta: fauxText( 'part' ),
+		thinking_delta: fauxThinking( 'part' ),
+		toolcall_delta: fauxToolCall( 'Write', { content: 'part' } ),
+	};
+	const message = fauxAssistantMessage( blocks[ type ] );
+	return {
+		type: 'message_update' as const,
+		message,
+		assistantMessageEvent: { type, partial: message, contentIndex: 0, delta: 'part' },
+	};
+}
 
 describe( 'JsonAdapter IPC messaging', () => {
 	let originalSend: typeof process.send;
@@ -38,6 +59,32 @@ describe( 'JsonAdapter IPC messaging', () => {
 		( process as unknown as { send: typeof process.send } ).send = originalSend;
 		process.on = originalOn;
 		process.off = originalOff;
+	} );
+
+	it( 'streams text to the app and waits for complete tool arguments', () => {
+		const adapter = new JsonAdapter( APP_CLIENT );
+		const send = vi.spyOn( process, 'send' );
+		const text = update( 'text_delta' );
+		const end = {
+			type: 'message_end' as const,
+			message: fauxAssistantMessage( fauxToolCall( 'Write', { content: 'complete' } ) ),
+		};
+		adapter.handleEvent( update( 'thinking_delta' ) );
+		adapter.handleEvent( text );
+		adapter.handleEvent( update( 'toolcall_delta' ) );
+		adapter.handleEvent( end );
+		expect( send ).toHaveBeenCalledTimes( 2 );
+		expect( send ).toHaveBeenNthCalledWith( 1, expect.objectContaining( { message: text } ) );
+		expect( send ).toHaveBeenNthCalledWith( 2, expect.objectContaining( { message: end } ) );
+		send.mockRestore();
+	} );
+
+	it( 'keeps partial tool arguments for other IPC callers', () => {
+		const send = vi.spyOn( process, 'send' );
+		const event = update( 'toolcall_delta' );
+		new JsonAdapter().handleEvent( event );
+		expect( send ).toHaveBeenCalledWith( expect.objectContaining( { message: event } ) );
+		send.mockRestore();
 	} );
 
 	it( 'calls onInterrupt when the parent sends an interrupt message', () => {
@@ -154,6 +201,12 @@ describe( 'JsonAdapter with no app attached', () => {
 	afterEach( () => {
 		( process as unknown as { send?: typeof process.send } ).send = originalSend;
 		stdout.mockRestore();
+	} );
+
+	it( 'keeps partial updates on stdout even with the app client name', () => {
+		const event = update( 'thinking_delta' );
+		new JsonAdapter( APP_CLIENT ).handleEvent( event );
+		expect( JSON.parse( String( stdout.mock.calls[ 0 ][ 0 ] ) ).message ).toEqual( event );
 	} );
 
 	it( 'declines what the agent asks, and still reports the question', async () => {

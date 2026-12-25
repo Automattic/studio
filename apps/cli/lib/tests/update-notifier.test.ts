@@ -70,6 +70,17 @@ describe( 'setupUpdateNotifier', () => {
 			'standalone',
 			() => ( process.argv = [ ...originalArgv, '--json' ] ),
 		],
+		[
+			'with --format json',
+			'standalone',
+			() => ( process.argv = [ ...originalArgv, '--format', 'json' ] ),
+		],
+		[
+			'with --format=json',
+			'standalone',
+			() => ( process.argv = [ ...originalArgv, '--format=json' ] ),
+		],
+		[ 'for MCP', 'standalone', () => ( process.argv = [ ...originalArgv, 'mcp' ] ) ],
 		[ 'for an embedded build', 'embedded', () => {} ],
 	] as const )( 'should not check for updates %s', async ( _, installKind, setup ) => {
 		setup();
@@ -81,23 +92,7 @@ describe( 'setupUpdateNotifier', () => {
 	} );
 
 	describe( 'standalone', () => {
-		const originalPlatform = process.platform;
-
-		// The banner's install command is OS-specific (curl on unix, irm on Windows), so pin
-		// the platform — otherwise these assertions are non-deterministic across the CI matrix
-		// (they failed on the Windows runner).
-		beforeEach( () => {
-			Object.defineProperty( process, 'platform', { value: 'linux', configurable: true } );
-		} );
-
-		afterEach( () => {
-			Object.defineProperty( process, 'platform', {
-				value: originalPlatform,
-				configurable: true,
-			} );
-		} );
-
-		it( 'shows a curl-install banner when the endpoint reports a newer version', async () => {
+		it( 'shows a studio update banner when the endpoint reports a newer version', async () => {
 			vi.stubGlobal(
 				'fetch',
 				vi.fn().mockResolvedValue( {
@@ -111,7 +106,7 @@ describe( 'setupUpdateNotifier', () => {
 
 			const output = stderrOutput();
 			expect( output ).toContain( '2.0.0' );
-			expect( output ).toContain( 'curl -fsSL https://wordpress.studio/install.sh | bash' );
+			expect( output ).toContain( 'studio update' );
 			expect( output ).not.toContain( 'npm update -g wp-studio' );
 		} );
 

@@ -38,6 +38,7 @@ import {
 	readServedSkillFile,
 	servedStudioSkills,
 } from 'cli/ai/runtimes/mcp/skills';
+import { createMcpUpdateNotice } from 'cli/ai/runtimes/mcp/update-notice';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 
 interface ClientSupport {
@@ -215,6 +216,8 @@ async function confirmCall(
 }
 
 interface Session {
+	updateInstructions: string;
+	updateNotice: ReturnType< typeof createMcpUpdateNotice >;
 	agent: StudioAgent;
 	host: StudioAgentHost;
 	id: string;
@@ -225,12 +228,23 @@ interface Session {
 // McpServer.registerTool: they depend on the client, and they answer invalid arguments with a
 // tool error the model can read. A client on the 2025 revisions names itself once, when it
 // connects; one on 2026-07-28 does so in every request.
-function createServer( { agent, host, id, imageGeneration }: Session ): McpServer {
+function createServer( {
+	agent,
+	host,
+	id,
+	imageGeneration,
+	updateInstructions,
+	updateNotice,
+}: Session ): McpServer {
 	const mcp = new McpServer(
-		{ name: 'studio', version: '1.0.0' },
+		{ name: 'studio', version: __STUDIO_CLI_VERSION__ },
 		{
-			instructions:
+			instructions: [
 				'WordPress Studio builds and manages local WordPress sites, which are available without signing in. Before any WordPress site task, call studio_instructions and follow what it returns. If a tool requires WordPress.com authentication, ask the user to complete sign-in through WordPress Studio, the WordPress library if available, or `studio auth login` in their own terminal. Do not run login for the user or ask for tokens in chat. Retry after the user confirms they are signed in.',
+				updateInstructions,
+			]
+				.filter( Boolean )
+				.join( '\n\n' ),
 			cacheHints: {
 				'server/discover': BUILD_CACHE_HINT,
 				'resources/list': BUILD_CACHE_HINT,
@@ -363,12 +377,16 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 		if ( unconfirmed ) {
 			return unconfirmed;
 		}
-		return runServedTool( tool, args, {
+		const result = await runServedTool( tool, args, {
 			onProgress: progressReporter( context ),
 			signal: context.mcpReq.signal,
 			client: tracks?.agent_name,
 			traceparent: traceparentOf( request.params._meta ),
 		} );
+		const notice = await updateNotice.forToolResult();
+		return notice
+			? { ...result, content: [ ...result.content, { type: 'text' as const, text: notice } ] }
+			: result;
 	} );
 
 	return mcp;
@@ -377,7 +395,10 @@ function createServer( { agent, host, id, imageGeneration }: Session ): McpServe
 // Serves one client, over the process's stdio unless given another transport.
 export async function serveMcp( transport?: Transport ) {
 	const host = mcpAgentHost;
+	const updateNotice = createMcpUpdateNotice( __STUDIO_CLI_VERSION__ );
 	const session: Session = {
+		updateNotice,
+		updateInstructions: await updateNotice.instructions(),
 		agent: createAgent( { host } ),
 		host,
 		id: randomUUID(),

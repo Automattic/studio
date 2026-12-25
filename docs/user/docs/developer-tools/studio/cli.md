@@ -62,6 +62,23 @@ npm install -g wp-studio
 
 If you also have the WordPress Studio app, the npm copy usually comes first on your `PATH` and doesn’t update with the app. When the app has a newer `studio` command, the npm CLI tells you so and suggests `npm uninstall -g wp-studio`, so you use the app’s.
 
+### Update the CLI
+
+The standalone CLI asks once in your terminal whether to enable automatic updates. If you agree, updates download in the background and take effect the next time you launch the CLI. A new version may restart running sites when it connects to the process manager.
+
+Run `studio update` to update manually. You can change your preference at any time.
+
+```bash
+studio update --auto-updates
+studio update --no-auto-updates
+```
+
+Set `STUDIO_CLI_DISABLE_AUTO_UPDATES=1` to disable background updates for an environment. Manual updates still work.
+
+When you use `studio mcp`, the CLI tells the connected agent when a newer version is available. After updating, reconnect the MCP server to use the new version.
+
+The CLI bundled with WordPress Studio updates through the app. For npm installations, run `npm update -g wp-studio`.
+
 ### Uninstall the CLI
 
 <span id="uninstall"></span>To remove a CLI installed with the standalone installer:

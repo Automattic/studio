@@ -19,6 +19,7 @@ import * as designPicker from 'cli/ai/runtimes/mcp/design-picker';
 import { listProcesses } from 'cli/lib/daemon-client';
 import * as errorReporting from 'cli/lib/error-reporting';
 import * as tracks from 'cli/lib/tracks';
+import * as updates from 'cli/lib/update-notifier';
 
 vi.mock( 'cli/lib/daemon-client' );
 // The design picker page comes from the apps/mcp-ui build, which the tests do not run.
@@ -166,6 +167,8 @@ let sessionStart: ReturnType< typeof vi.spyOn >;
 beforeEach( async () => {
 	directory = await fs.mkdtemp( path.join( os.tmpdir(), 'studio-mcp-server-' ) );
 	vi.stubEnv( 'DEV_CONFIG_DIR', directory );
+	vi.stubGlobal( '__STUDIO_CLI_VERSION__', '1.0.0' );
+	vi.spyOn( updates, 'getAvailableCliUpdate' ).mockResolvedValue( null );
 	vi.stubEnv( 'STUDIO_PLUGIN_ID', '' );
 	vi.stubEnv( 'STUDIO_MCP_CLIENT', '' );
 	vi.spyOn( os, 'homedir' ).mockReturnValue( directory );
@@ -180,6 +183,7 @@ beforeEach( async () => {
 afterEach( async () => {
 	vi.restoreAllMocks();
 	vi.unstubAllEnvs();
+	vi.unstubAllGlobals();
 	await fs.rm( directory, { recursive: true, force: true } );
 } );
 
@@ -378,6 +382,28 @@ describe.each( [ 'old', 'new' ] as const )(
 describe.each( [ 'old', 'new' ] as const )(
 	'studio mcp on the %s protocol revisions',
 	( revision ) => {
+		it( 'includes an update in server instructions and only the first tool result', async () => {
+			vi.mocked( updates.getAvailableCliUpdate ).mockResolvedValue( {
+				latestVersion: '2.0.0',
+				updateCommand: 'studio update',
+			} );
+			const client = await connect( revision, 'some-agent' );
+			try {
+				const instructions =
+					revision === 'old'
+						? client.instructions
+						: ( await client.request< { instructions?: string } >( 'server/discover' ) )
+								.instructions;
+				expect( instructions ).toContain( '1.0.0 → 2.0.0' );
+				const first = await client.call( 'studio_instructions', {} );
+				expect( first.content.at( -1 )?.text ).toContain( '`studio update`' );
+				const second = await client.call( 'studio_instructions', {} );
+				expect( second.content ).toEqual( first.content.slice( 0, -1 ) );
+			} finally {
+				await client.close();
+			}
+		} );
+
 		describe( 'a tool that deletes or overwrites', () => {
 			let remove: ReturnType< typeof vi.spyOn >;
 

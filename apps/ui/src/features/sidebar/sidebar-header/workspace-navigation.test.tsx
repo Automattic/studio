@@ -170,5 +170,7 @@ describe( 'workspace navigation', () => {
 		fireEvent.click( back() );
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/one' ) );
 		expect( forward() ).not.toHaveAttribute( 'aria-disabled', 'true' );
+		fireEvent.click( forward() );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/one/new' ) );
 	} );
 } );

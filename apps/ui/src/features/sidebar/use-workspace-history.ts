@@ -59,20 +59,30 @@ export function useWorkspaceHistory() {
 	const { location, entries } = useSyncExternalStore( store.subscribe, store.getSnapshot );
 	const sites = useWorkspaceSites();
 	const { data: sessions } = useSessions();
-	const index = location.state.__TSR_index;
+	const current = entries.findIndex(
+		( entry ) => entry.state.__TSR_index === location.state.__TSR_index
+	);
 
-	const available = entries.filter( ( entry ) => {
-		if ( hasDialog( entry ) || entry.pathname === location.pathname ) return false;
+	const isAvailable = ( entry: Location ) => {
+		if ( entry.pathname === location.pathname || hasDialog( entry ) ) return false;
 		const site = /^\/sites\/([^/]+)(?:\/new)?\/?$/.exec( entry.pathname );
-		if ( site ) return sites?.some( ( item ) => item.id === decodeURIComponent( site[ 1 ] ) );
+		if ( site && sites?.length ) {
+			const id = decodeURIComponent( site[ 1 ] );
+			return sites.some( ( item ) => item.id === id );
+		}
 		const chat = /^\/sessions\/([^/]+)\/?$/.exec( entry.pathname );
-		return (
-			chat &&
-			sessions?.some( ( item ) => item.id === decodeURIComponent( chat[ 1 ] ) && ! item.archived )
-		);
-	} );
-	const back = [ ...available ].reverse().find( ( entry ) => entry.state.__TSR_index < index );
-	const forward = available.find( ( entry ) => entry.state.__TSR_index > index );
+		if ( ! chat || ! sessions?.length ) return false;
+		const id = decodeURIComponent( chat[ 1 ] );
+		return sessions.some( ( item ) => item.id === id && ! item.archived );
+	};
+
+	const nearest = ( step: -1 | 1 ) => {
+		for ( let i = current + step; i >= 0 && i < entries.length; i += step ) {
+			if ( isAvailable( entries[ i ] ) ) return entries[ i ];
+		}
+	};
+	const back = nearest( -1 );
+	const forward = nearest( 1 );
 	const go = ( target: Location | undefined ) => {
 		if ( target ) history.go( target.state.__TSR_index - history.location.state.__TSR_index );
 	};

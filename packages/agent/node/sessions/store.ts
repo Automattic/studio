@@ -1,5 +1,6 @@
 import crypto from 'crypto';
-import fs from 'fs/promises';
+import fs, { type FileHandle } from 'fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import path from 'path';
 import {
 	buildAiSessionFileName,
@@ -9,17 +10,28 @@ import { migrateLegacyFileInPlace } from '@studio/agent/node/sessions/migration'
 import { getAiSessionsDirectoryForDate } from '@studio/agent/node/sessions/paths';
 import { readNonEmptyLines } from '@studio/agent/node/sessions/read-lines';
 import { readAiSessionSummaryFromEntries } from '@studio/agent/node/sessions/summary';
+import { isPiHeader } from '@studio/agent/protocol/sessions/summarize-entries';
+import { captureException } from '@studio/common/lib/error-reporting';
+import { lockFileAsync, unlockFileAsync } from '@studio/common/lib/lockfile';
 import { readCachedSessionSummary } from './summary-cache';
-import type { SessionEntry } from '@earendil-works/pi-coding-agent';
+import type {
+	CustomEntry,
+	FileEntry,
+	ModelChangeEntry,
+	SessionEntry,
+} from '@earendil-works/pi-coding-agent';
 import type {
 	StudioCustomEntryDataMap,
 	StudioCustomEntryType,
 } from '@studio/agent/protocol/sessions/entry-types';
 import type { AiSessionSummary, LoadedAiSession } from '@studio/agent/protocol/sessions/types';
+import type { BigIntStats } from 'node:fs';
 
 // Summaries are read a few files at a time: each streams a whole session file,
 // and a long session with screenshots can be hundreds of megabytes.
 const SUMMARY_READ_CONCURRENCY = 4;
+// Give busy transcripts four immediate reads, then up to 15 ms of backoff.
+const PARENT_READ_DELAYS_MS = [ 0, 0, 0, 0, 1, 2, 4, 8 ];
 
 function isMissingFile( error: unknown ): boolean {
 	return ( error as NodeJS.ErrnoException ).code === 'ENOENT';
@@ -173,16 +185,135 @@ async function resolveSessionFromFiles(
 	);
 }
 
-export async function resolveSessionByIdOrPrefix(
-	rootDirectory: string,
-	sessionIdOrPrefix: string
-) {
+async function resolveSessionByIdOrPrefix( rootDirectory: string, sessionIdOrPrefix: string ) {
 	const filePaths = await listSessionFilesRecursively( rootDirectory );
 	return resolveSessionFromFiles(
 		filePaths,
 		matchingSessionFiles( filePaths, sessionIdOrPrefix ),
 		sessionIdOrPrefix
 	);
+}
+
+function parseEntry( line: string ): FileEntry | undefined {
+	const text = line.trim();
+	if ( ! text ) return undefined;
+	try {
+		return JSON.parse( text );
+	} catch {
+		return undefined;
+	}
+}
+
+async function readHeaderId( file: FileHandle ): Promise< string | undefined > {
+	// Close the reader as soon as the header is found so it stops reading ahead.
+	using lines = file.readLines( { start: 0, autoClose: false, highWaterMark: 4096 } );
+	for await ( const line of lines ) {
+		const header = parseEntry( line );
+		if ( isPiHeader( header ) ) return header.id;
+	}
+}
+
+// Other app processes can choose the same parent between recheck and append.
+// A crashed writer leaves a lock for seconds. Bound the wait and keep rechecking
+// the transcript even without the lock, since Pi can write independently.
+async function tryLockAppend( rootDirectory: string, stats: BigIntStats ) {
+	const key = crypto
+		.createHash( 'sha256' )
+		.update( `${ stats.dev }:${ stats.ino }` )
+		.digest( 'hex' );
+	const lockPath = path.resolve( rootDirectory, `.studio-append-${ key }.lock` );
+	for ( let attempt = 0; ; attempt++ ) {
+		try {
+			await lockFileAsync( lockPath, { wait: 0 } );
+			return {
+				[ Symbol.asyncDispose ]: () => unlockFileAsync( lockPath ).catch( captureException ),
+			};
+		} catch ( error ) {
+			const code = ( error as NodeJS.ErrnoException ).code;
+			if ( code === 'EACCES' || code === 'EPERM' || code === 'EROFS' ) return;
+			if ( code !== 'ELOCKED' ) throw error;
+			if ( attempt === 12 ) return;
+			await delay( 1 );
+		}
+	}
+}
+
+// Start the chain before the directory lookup, which can finish out of order.
+// A prefix and the full id can both refer to the same transcript.
+const pendingWrites = new Map< string, Promise< void > >();
+
+export async function withSessionWrite(
+	rootDirectory: string,
+	sessionIdOrPrefix: string,
+	mode: 'append' | 'queue',
+	write: ( session: {
+		id: string;
+		filePath: string;
+		file: FileHandle;
+		size: number;
+		recheck: () => Promise< { changed: boolean } >;
+	} ) => Promise< void | 'retry' >
+): Promise< void > {
+	const run = async () => {
+		const filePaths = await listSessionFilesRecursively( rootDirectory );
+		const matches = matchingSessionFiles( filePaths, sessionIdOrPrefix );
+		const resolved =
+			matches.length === 1
+				? undefined
+				: await resolveSessionFromFiles( filePaths, matches, sessionIdOrPrefix );
+		const filePath = resolved?.filePath ?? matches[ 0 ];
+
+		await migrateLegacyFileInPlace( filePath, '~/Studio' );
+		const flags = mode === 'append' ? fs.constants.O_RDWR | fs.constants.O_APPEND : 'r';
+		await using original = await fs.open( filePath, flags );
+		const identity = await original.stat( { bigint: true } );
+		await using lock =
+			mode === 'append' ? await tryLockAppend( rootDirectory, identity ) : undefined;
+		const initial = lock ? await original.stat( { bigint: true } ) : identity;
+		const sameFile = ( stats: BigIntStats ) =>
+			stats.ino === initial.ino && stats.dev === initial.dev;
+		let expectedId = resolved?.id;
+		for ( const [ attempt, wait ] of PARENT_READ_DELAYS_MS.entries() ) {
+			if ( wait ) await delay( wait );
+			// readLines retains listeners until close. Keep the original open to pin its identity.
+			await using retry = attempt ? await fs.open( filePath, flags ) : undefined;
+			const file = retry ?? original;
+			const stats = retry ? await retry.stat( { bigint: true } ) : initial;
+			const id = sameFile( stats ) ? await readHeaderId( file ) : undefined;
+			if (
+				! id ||
+				( expectedId !== undefined ? id !== expectedId : ! id.startsWith( sessionIdOrPrefix ) )
+			) {
+				throw new Error( `Code session not found: ${ sessionIdOrPrefix }` );
+			}
+			expectedId = id;
+			const recheck = async () => {
+				const after = await fs.stat( filePath, { bigint: true } );
+				const changed =
+					after.size !== stats.size ||
+					after.mtimeNs !== stats.mtimeNs ||
+					after.ctimeNs !== stats.ctimeNs;
+				if ( ! sameFile( after ) || ( changed && ( await readHeaderId( file ) ) !== id ) ) {
+					throw new Error( `Code session not found: ${ sessionIdOrPrefix }` );
+				}
+				return { changed };
+			};
+			const result = await write( { id, filePath, file, size: Number( stats.size ), recheck } );
+			if ( result !== 'retry' ) return;
+		}
+		throw new Error( `Session changed while appending: ${ sessionIdOrPrefix }` );
+	};
+	const key = `${ path.resolve( rootDirectory ) }\0${ sessionIdOrPrefix }`;
+	const previous = [ ...pendingWrites ]
+		.filter( ( [ other ] ) => other.startsWith( key ) || key.startsWith( other ) )
+		.map( ( [ , promise ] ) => promise );
+	const next = Promise.allSettled( previous ).then( run );
+	pendingWrites.set( key, next );
+	try {
+		await next;
+	} finally {
+		if ( pendingWrites.get( key ) === next ) pendingWrites.delete( key );
+	}
 }
 
 async function pruneEmptySessionDirectories(
@@ -313,13 +444,48 @@ export async function createAiSession(
 	return summary;
 }
 
-async function readLastEntryId( filePath: string ): Promise< string | null > {
-	const entries = await readPiFileEntries( filePath );
-	for ( let i = entries.length - 1; i >= 0; i -= 1 ) {
-		const id = ( entries[ i ] as { id?: unknown } ).id;
-		if ( typeof id === 'string' && id.length > 0 ) return id;
+async function readLastEntryId(
+	file: FileHandle,
+	tail: string,
+	wholeFile: boolean
+): Promise< string | null > {
+	const lines = tail.split( /[\r\n]/ );
+	// The first line may start in the middle of an entry, even if it looks like JSON.
+	for ( let i = lines.length - 1; i >= ( wholeFile ? 0 : 1 ); i-- ) {
+		const id = parseEntry( lines[ i ] )?.id;
+		if ( typeof id === 'string' && id ) return id;
 	}
-	return null;
+
+	// A screenshot in the last entry can put its start outside the tail.
+	let lastId: string | null = null;
+	for await ( const line of file.readLines( { start: 0, autoClose: false } ) ) {
+		const id = parseEntry( line )?.id;
+		if ( typeof id === 'string' && id ) lastId = id;
+	}
+	return lastId;
+}
+
+async function appendEntry(
+	rootDirectory: string,
+	sessionIdOrPrefix: string,
+	fields:
+		| Pick< CustomEntry, 'type' | 'customType' | 'data' >
+		| Pick< ModelChangeEntry, 'type' | 'provider' | 'modelId' >
+): Promise< void > {
+	await withSessionWrite( rootDirectory, sessionIdOrPrefix, 'append', async ( session ) => {
+		const { file, size, recheck } = session;
+		const buffer = Buffer.alloc( Math.min( size, 16 * 1024 ) );
+		const { bytesRead } = await file.read( buffer, 0, buffer.length, size - buffer.length );
+		const tail = bytesRead === buffer.length ? buffer.toString( 'utf8' ) : '';
+		const parentId = await readLastEntryId( file, tail, bytesRead === size );
+		const { type, ...data } = fields;
+		const entry = { type, id: shortId(), parentId, timestamp: new Date().toISOString(), ...data };
+		const line = ( tail.endsWith( '\n' ) ? '' : '\n' ) + JSON.stringify( entry ) + '\n';
+
+		const { changed } = await recheck();
+		if ( changed ) return 'retry';
+		await file.appendFile( line );
+	} );
 }
 
 export async function appendStudioEntry< T extends StudioCustomEntryType >(
@@ -328,17 +494,7 @@ export async function appendStudioEntry< T extends StudioCustomEntryType >(
 	customType: T,
 	data: StudioCustomEntryDataMap[ T ]
 ): Promise< void > {
-	const summary = await resolveSessionByIdOrPrefix( rootDirectory, sessionIdOrPrefix );
-	const parentId = await readLastEntryId( summary.filePath );
-	const entry = {
-		type: 'custom',
-		id: shortId(),
-		parentId,
-		timestamp: new Date().toISOString(),
-		customType,
-		data,
-	};
-	await fs.appendFile( summary.filePath, JSON.stringify( entry ) + '\n', { encoding: 'utf8' } );
+	await appendEntry( rootDirectory, sessionIdOrPrefix, { type: 'custom', customType, data } );
 }
 
 export async function appendModelChangeEntry(
@@ -347,17 +503,11 @@ export async function appendModelChangeEntry(
 	provider: string,
 	modelId: string
 ): Promise< void > {
-	const summary = await resolveSessionByIdOrPrefix( rootDirectory, sessionIdOrPrefix );
-	const parentId = await readLastEntryId( summary.filePath );
-	const entry = {
+	await appendEntry( rootDirectory, sessionIdOrPrefix, {
 		type: 'model_change',
-		id: shortId(),
-		parentId,
-		timestamp: new Date().toISOString(),
 		provider,
 		modelId,
-	};
-	await fs.appendFile( summary.filePath, JSON.stringify( entry ) + '\n', { encoding: 'utf8' } );
+	} );
 }
 
 export async function deleteAiSession(

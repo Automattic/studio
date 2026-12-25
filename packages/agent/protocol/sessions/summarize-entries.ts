@@ -21,7 +21,7 @@ interface PiAssistantMessageLike {
 
 const ASSISTANT_REPLY_PREVIEW_MAX_LENGTH = 180;
 
-function isPiHeader( value: unknown ): value is PiSessionHeader {
+export function isPiHeader( value: unknown ): value is PiSessionHeader {
 	return (
 		!! value &&
 		typeof value === 'object' &&

@@ -235,7 +235,12 @@ import {
 import { readSiteAgents } from '@studio/common/sites/site-agents';
 import { siteStyles } from '@studio/common/sites/site-identity';
 import { sshAgentHost } from '@studio/common/lib/ssh-agent-host';
-import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
+import {
+	readSite,
+	readSiteEntries,
+	readSitePath,
+	readSitePaths,
+} from '@studio/common/sites/site-path';
 import { readSiteSource } from '@studio/common/sites/site-source';
 import {
 	deleteAllPreviewSites,
@@ -1337,7 +1342,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.get(
 		'/site-defaults/name',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const sites = await listSites( execute );
+			const sites = await readSiteEntries();
 			const baseName = typeof req.query.base === 'string' ? req.query.base : undefined;
 			const usedNames = sites.map( ( site ) => site.name );
 			const siteDirectory = await readDefaultSiteDirectory( sitesRoot );
@@ -2011,7 +2016,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.post(
 		'/sites/:id/open-folder',
 		asyncHandler( async ( req: Request, res: Response ) => {
-			const site = ( await listSites( execute ) ).find( ( s ) => s.id === req.params.id );
+			const site = ( await readSiteEntries() ).find( ( s ) => s.id === req.params.id );
 			if ( ! site ) {
 				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );
 				return;
@@ -2054,7 +2059,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				res.status( 400 ).json( { error: `Unsupported editor: ${ String( editor ) }` } );
 				return;
 			}
-			const site = ( await listSites( execute ) ).find( ( s ) => s.id === req.params.id );
+			const site = ( await readSiteEntries() ).find( ( s ) => s.id === req.params.id );
 			if ( ! site ) {
 				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );
 				return;
@@ -2072,7 +2077,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				typeof requested === 'string' && isTerminal( requested )
 					? requested
 					: await readPreferredTerminal();
-			const site = ( await listSites( execute ) ).find( ( s ) => s.id === req.params.id );
+			const site = ( await readSiteEntries() ).find( ( s ) => s.id === req.params.id );
 			if ( ! site ) {
 				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );
 				return;
@@ -2432,7 +2437,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				name?: string;
 				liveSite?: string;
 			};
-			const site = ( await listSites( execute ) ).find( ( s ) => s.id === req.params.id );
+			const site = ( await readSiteEntries() ).find( ( s ) => s.id === req.params.id );
 			if ( ! site ) {
 				res.status( 404 ).json( { error: `Site ${ req.params.id } not found` } );
 				return;
@@ -2643,7 +2648,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			};
 			let site;
 			if ( siteId ) {
-				const found = ( await listSites( execute ) ).find( ( s ) => s.id === siteId );
+				const found = ( await readSiteEntries() ).find( ( s ) => s.id === siteId );
 				if ( found ) {
 					site = { id: found.id, name: found.name, path: found.path };
 				}

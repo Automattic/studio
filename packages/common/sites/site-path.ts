@@ -5,21 +5,22 @@ import { readConfig } from '../lib/config/store';
 
 type SiteEntry = { id: string; name: string; path: string; port: number };
 
-async function readSites(): Promise< SiteEntry[] > {
-	try {
-		return ( await readConfig() ).sites.map( ( { id, name, path, port } ) => ( {
-			id,
-			name,
-			path,
-			port,
-		} ) );
-	} catch {
-		return [];
-	}
+// Choosing a name or binding a chat needs to distinguish a failed read from an empty list.
+export async function readSiteEntries(): Promise< SiteEntry[] > {
+	return ( await readConfig() ).sites.map( ( { id, name, path, port } ) => ( {
+		id,
+		name,
+		path,
+		port,
+	} ) );
+}
+
+function readSitesIfAvailable(): Promise< SiteEntry[] > {
+	return readSiteEntries().catch( () => [] );
 }
 
 export async function readSite( siteId: string ): Promise< SiteEntry | null > {
-	return ( await readSites() ).find( ( site ) => site.id === siteId ) ?? null;
+	return ( await readSitesIfAvailable() ).find( ( site ) => site.id === siteId ) ?? null;
 }
 
 export async function readSitePath( siteId: string ): Promise< string | null > {
@@ -27,5 +28,5 @@ export async function readSitePath( siteId: string ): Promise< string | null > {
 }
 
 export async function readSitePaths(): Promise< string[] > {
-	return ( await readSites() ).map( ( site ) => site.path );
+	return ( await readSitesIfAvailable() ).map( ( site ) => site.path );
 }

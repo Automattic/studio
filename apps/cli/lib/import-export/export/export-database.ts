@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import path from 'path';
 import { DEFAULT_PHP_VERSION } from '@studio/common/constants';
 import { generateBackupFilename } from '@studio/common/lib/generate-backup-filename';
@@ -53,6 +54,20 @@ export async function exportDatabaseToFile(
 	await move( tempFilePath, finalDestination );
 }
 
+// Match the phase of `sqlite export`. Loading WordPress would run the site's plugins during a push.
+// Keep table names out of PHP source and argv, which also has a length limit on Windows.
+const exportTables = `WP_CLI::add_command( 'studio-export-tables', static function () {
+	$dir = getenv( 'STUDIO_TABLE_EXPORT_DIR' );
+	$tables = json_decode( file_get_contents( $dir . '/tables.json' ), true, 512, JSON_THROW_ON_ERROR );
+	foreach ( $tables as $index => $table ) {
+		echo 'studio-table:' . $index . PHP_EOL;
+		WP_CLI::run_command(
+			[ 'sqlite', 'export', "$dir/$index.sql" ],
+			[ 'tables' => $table, 'enable-ast-driver' => true ]
+		);
+	}
+}, [ 'when' => 'after_wp_config_load' ] );`;
+
 export async function exportDatabaseToMultipleFiles(
 	site: ConfigSite,
 	finalDestinationDir: string
@@ -84,10 +99,20 @@ export async function exportDatabaseToMultipleFiles(
 		);
 	}
 
-	let tables;
+	let tables: string[];
 
 	try {
 		tables = parseJsonFromPhpOutput( tablesStdout );
+		// Each table must be a single file name and a single --tables value.
+		if (
+			! Array.isArray( tables ) ||
+			tables.some(
+				( table ) =>
+					typeof table !== 'string' || ! table || table.includes( '\0' ) || /[/\\,:]/.test( table )
+			)
+		) {
+			throw new Error( 'Invalid table list' );
+		}
 	} catch ( error ) {
 		console.error(
 			sprintf( __( 'Could not get list of database tables. The WP CLI output: %s' ), tablesStdout )
@@ -112,48 +137,55 @@ export async function exportDatabaseToMultipleFiles(
 		);
 	}
 
-	const tmpFiles: string[] = [];
+	const included = tables.filter(
+		( table ) => table !== `${ tablePrefix }users` && table !== `${ tablePrefix }usermeta`
+	);
+	if ( ! included.length ) {
+		return [];
+	}
 
-	for ( const table of tables ) {
-		if ( table === `${ tablePrefix }users` || table === `${ tablePrefix }usermeta` ) {
-			// Skip the users tables as they are not needed
-			continue;
-		}
-
-		const fileName = `${ table }.sql`;
-
-		// Execute the command to export directly to a temporary file in the project directory
-		await using command = await runWpCliCommand(
+	const directory = await fs.mkdtemp( path.join( finalDestinationDir, 'tables-' ) );
+	const files: string[] = [];
+	try {
+		await fs.writeFile( path.join( directory, 'tables.json' ), JSON.stringify( included ) );
+		await using batch = await runWpCliCommand(
 			site,
 			[
-				'sqlite',
-				'export',
-				fileName,
-				`--tables=${ table }`,
-				'--enable-ast-driver',
+				'studio-export-tables',
+				`--exec=${ exportTables }`,
 				'--skip-plugins',
 				'--skip-themes',
+				'--quiet',
 			],
 			{
 				requireSqliteCliCommand: true,
 				phpVersion: DEFAULT_PHP_VERSION,
+				env: { STUDIO_TABLE_EXPORT_DIR: directory },
 			}
 		);
 
-		const exitCode = await command.response.exitCode;
-		if ( exitCode !== 0 ) {
+		if ( ( await batch.response.exitCode ) !== 0 ) {
+			const output = await batch.response.stdoutText;
+			const last = [ ...output.matchAll( /^studio-table:(\d+)$/gm ) ].at( -1 );
+			const table = last && included[ Number( last[ 1 ] ) ];
 			throw await createDatabaseExportError(
-				sprintf( __( 'Database export failed for table %s' ), table ),
-				command.response.stderrText
+				table
+					? sprintf( __( 'Database export failed for table %s' ), table )
+					: __( 'Database export failed' ),
+				batch.response.stderrText
 			);
 		}
 
-		const tempFilePath = path.join( site.path, fileName );
-		const finalDestination = path.join( finalDestinationDir, fileName );
-		await move( tempFilePath, finalDestination );
-
-		tmpFiles.push( finalDestination );
+		for ( const [ index, table ] of included.entries() ) {
+			const destination = path.join( finalDestinationDir, `${ table }.sql` );
+			await move( path.join( directory, `${ index }.sql` ), destination );
+			files.push( destination );
+		}
+		return files;
+	} catch ( error ) {
+		await Promise.allSettled( files.map( ( file ) => fs.unlink( file ) ) );
+		throw error;
+	} finally {
+		await fs.rm( directory, { recursive: true, force: true } );
 	}
-
-	return tmpFiles;
 }

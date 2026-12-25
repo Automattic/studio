@@ -55,7 +55,7 @@ Click the pin beside a model to put it at the top of the composer’s model menu
 
 You don’t need an API key. A new account gets a one-time free allowance, which works with the Fast model. When it runs out you can use the AI you already have, or buy AI credits from WordPress.com. Once you’re signed in, select **View usage** to see your balance. A new account must verify its email address before it can use WordPress.com AI. See [Why does WordPress Studio ask me to verify my email?](https://wordpress.studio/docs/providers/#why-does-wordpress-studio-ask-me-to-verify-my-email)
 
-WordPress.com offers three models named Fast, Balanced, and Strong. See [Choosing an AI model tier in WordPress Studio Code](https://wordpress.studio/docs/studio-code/choosing-an-ai-model-tier-in-studio-code/).
+WordPress.com offers three models named Fast, Balanced, and Strong. Fast reads text only, so it can’t look at images you attach in chat. Balanced and Strong can, after your first AI credit purchase. See [Choosing an AI model tier in WordPress Studio Code](https://wordpress.studio/docs/studio-code/choosing-an-ai-model-tier-in-studio-code/).
 
 ### OpenAI
 
@@ -259,6 +259,10 @@ You install agent plugins on the **Agents** page of Settings, or from the termin
 ### Why can’t I choose Fast, Balanced, or Strong?
 
 These models come from WordPress.com. Click **Log in or create account** next to **WordPress.com** in **Settings → Models**. Balanced and Strong also need your first AI credit purchase. Until then, the model menu marks them **Needs credits**, and choosing one opens **Settings → Usage**. See [Choosing an AI model tier in WordPress Studio Code](https://wordpress.studio/docs/studio-code/choosing-an-ai-model-tier-in-studio-code/).
+
+### Why can’t I attach images in chat?
+
+The selected model can’t read images. Fast is text only. The composer names Balanced and Strong, or another model that can read images. Until your first AI credit purchase unlocks Balanced and Strong, it offers **Add credits**. After that, it offers **Models**. If no offered model can read images, it offers **Learn more**. See [Choosing an AI model tier in WordPress Studio Code](https://wordpress.studio/docs/studio-code/choosing-an-ai-model-tier-in-studio-code/).
 
 ### Why does WordPress Studio ask me to verify my email?
 

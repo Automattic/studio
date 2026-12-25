@@ -5,8 +5,11 @@ import { AppIcon } from '.';
 const fallback = <span>fallback</span>;
 
 describe( 'AppIcon', () => {
-	it( 'shows the fallback for an app without a logo', () => {
-		render( <AppIcon app="zed" fallback={ fallback } /> );
+	it( 'shows the bundled logo, and the fallback for an app without one', () => {
+		const { container, rerender } = render( <AppIcon app="vscode" fallback={ fallback } /> );
+		expect( container.querySelector( 'img' ) ).toBeInTheDocument();
+
+		rerender( <AppIcon app="zed" fallback={ fallback } /> );
 		expect( screen.getByText( 'fallback' ) ).toBeInTheDocument();
 	} );
 

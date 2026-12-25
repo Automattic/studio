@@ -1,3 +1,4 @@
+import { sessionForDisplay } from '@studio/agent/protocol/sessions/display';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { deleteAccountData } from './account';
 import { LiveAgentRuns } from './agent/runs';
@@ -176,11 +177,11 @@ export function createLiveBackend(
 				! turnLeftOpen( loaded.entries ) ||
 				( await chats.runningElsewhere( sessionId ) )
 			) {
-				return loaded;
+				return sessionForDisplay( loaded );
 			}
 			// Its runner is gone, with the browser that had it: the turn shows as stopped.
 			await chats.appendCustom( sessionId, 'studio.turn_closed', { status: 'interrupted' } );
-			return chats.load( sessionId );
+			return sessionForDisplay( await chats.load( sessionId ) );
 		},
 		createSession: ( site?: Parameters< LiveAgentRuns[ 'createSession' ] >[ 0 ] ) =>
 			runs.createSession( site ),

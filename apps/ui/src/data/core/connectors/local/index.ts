@@ -903,7 +903,7 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				signal,
 			} ),
 		async getSession( sessionId ): Promise< LoadedAiSession > {
-			return api< LoadedAiSession >( `/sessions/${ encodeURIComponent( sessionId ) }` );
+			return api< LoadedAiSession >( `/sessions/${ encodeURIComponent( sessionId ) }?view=chat` );
 		},
 		async updateSessionMetadata( sessionId, patch ): Promise< AiSessionSummary > {
 			return api< AiSessionSummary >( `/sessions/${ encodeURIComponent( sessionId ) }`, {

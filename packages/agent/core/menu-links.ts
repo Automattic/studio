@@ -5,6 +5,7 @@ const LINK = /<!--\s+wp:navigation-(?:link|submenu)\s+(\{[\s\S]*?\})\s+\/?-->/g;
 interface LinkAttributes {
 	label?: string;
 	id?: number;
+	type?: string;
 	url?: string;
 	kind?: string;
 	metadata?: { bindings?: Record< string, unknown > };
@@ -17,13 +18,18 @@ interface LinkedPost {
 	url: string;
 }
 
-// The published post each link names by ID, or by its address on this site.
+// The published post each link names by its address on this site, or by its ID when it has no
+// address. An address decides over an ID, which can be left from the page the item had before.
 const FIND_POSTS = `$home = wp_parse_url( home_url() );
 $origin = $home['scheme'] . '://' . $home['host'] . ( isset( $home['port'] ) ? ':' . $home['port'] : '' );
 echo 'LINKED=' . wp_json_encode( array_map( function ( $link ) use ( $origin ) {
 	$url  = (string) ( $link['url'] ?? '' );
 	$id   = (int) ( $link['id'] ?? 0 );
-	$post = get_post( $id ? $id : url_to_postid( str_starts_with( $url, '/' ) ? $origin . $url : $url ) );
+	$type = $link['type'] ?? '';
+	$post = get_post( $url ? url_to_postid( str_starts_with( $url, '/' ) ? $origin . $url : $url ) : $id );
+	if ( ! $url && $type && $post && $type !== $post->post_type ) {
+		return null; // The ID of something else, such as a category.
+	}
 	return $post && 'publish' === $post->post_status && is_post_type_viewable( $post->post_type )
 		? array( 'id' => $post->ID, 'type' => $post->post_type, 'url' => get_permalink( $post ) )
 		: null;
@@ -79,7 +85,7 @@ export async function linkMenuItems(
 		const output = await evalWithData(
 			site,
 			FIND_POSTS,
-			links.map( ( { attributes: { id, url } } ) => ( { id, url } ) )
+			links.map( ( { attributes: { id, type, url } } ) => ( { id, type, url } ) )
 		);
 		posts = JSON.parse( output.slice( output.lastIndexOf( 'LINKED=' ) + 'LINKED='.length ) );
 	} catch {

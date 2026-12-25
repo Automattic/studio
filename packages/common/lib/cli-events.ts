@@ -67,8 +67,16 @@ export const siteDetailsSchema = z.object( {
 
 export type SiteDetails = z.infer< typeof siteDetailsSchema >;
 
+const siteRuntimeStateSchema = z.enum( [ 'online', 'offline', 'recovery' ] );
+
+export type SiteRuntimeState = z.infer< typeof siteRuntimeStateSchema >;
+
 export const siteListItemSchema = siteDetailsSchema.extend( {
 	running: z.boolean(),
+	// `recovery` means a Studio recovery listener owns the site port after a failed
+	// WordPress bootstrap. `running` stays true in that case so the error page is reachable.
+	state: siteRuntimeStateSchema.optional(),
+	recoveryError: z.string().optional(),
 } );
 
 export type SiteListItem = z.infer< typeof siteListItemSchema >;
@@ -84,6 +92,7 @@ export enum SITE_EVENTS {
 	// authoritative, which this event knows nothing about. Reusing it here is
 	// what broke the startup performance metric.
 	OPERATIONS_CHANGED = 'site-operations-changed',
+	RECOVERY_STOP = 'site-recovery-stop',
 }
 
 export enum AUTH_EVENTS {
@@ -105,7 +114,7 @@ export enum SNAPSHOT_EVENTS {
 const siteEventSchema = z.object( {
 	event: z.enum( SITE_EVENTS ),
 	siteId: z.string(),
-	site: siteDetailsSchema.optional(),
+	site: siteListItemSchema.omit( { running: true } ).optional(),
 	running: z.boolean(),
 } );
 

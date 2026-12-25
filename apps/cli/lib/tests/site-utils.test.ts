@@ -217,4 +217,15 @@ describe( 'getSitesRunningStatus', () => {
 			] )
 		);
 	} );
+
+	it( 'counts a site as running while its recovery listener is online', async () => {
+		( listProcesses as Mock ).mockResolvedValue( [
+			{ name: 'studio-recovery-recovering', pmId: 2, status: 'online', pid: 400 },
+		] );
+		( readConfig as Mock ).mockResolvedValue( {
+			sites: [ { ...site, id: 'recovering' } ],
+		} );
+
+		expect( await getSitesRunningStatus() ).toEqual( new Map( [ [ 'recovering', true ] ] ) );
+	} );
 } );

@@ -12,9 +12,10 @@ import {
 	SITE_EVENTS,
 	SNAPSHOT_EVENTS,
 	SYNC_EVENTS,
-	siteDetailsSchema,
+	siteListItemSchema,
 	socketEventSchema,
 	SiteEvent,
+	type SiteRuntimeState,
 	SnapshotEvent,
 	AuthEvent,
 } from '@studio/common/lib/cli-events';
@@ -32,29 +33,36 @@ import {
 	getDaemonBus,
 	mcpEventsSocketPath,
 } from 'cli/lib/daemon-client';
-import { getSiteDetails } from 'cli/lib/site-details';
-import { isSiteRunning } from 'cli/lib/site-utils';
+import { getSiteListItem } from 'cli/lib/site-details';
+import { getSiteRuntimeStates } from 'cli/lib/site-utils';
 import { SocketServer } from 'cli/lib/socket';
+import { RECOVERY_PROCESS_PREFIX } from 'cli/lib/site-recovery';
 import { SITE_PROCESS_PREFIX } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 const logger = new Logger< LoggerAction >();
 
-function toSiteDetails( site: ConfigSite ) {
-	return siteDetailsSchema.parse( getSiteDetails( site ) );
+function toSiteDetails( site: ConfigSite, state: SiteRuntimeState ) {
+	const { running: _running, ...details } = getSiteListItem( site, state );
+	return siteListItemSchema.omit( { running: true } ).parse( details );
 }
 
 const emitSiteEvent = sequential(
 	async ( event: SITE_EVENTS, siteId: string, running?: boolean ): Promise< void > => {
 		const cliConfig = await readConfig();
 		const site = cliConfig.sites.find( ( s ) => s.id === siteId );
+		const state =
+			running === undefined
+				? ( await getSiteRuntimeStates() ).get( siteId ) ?? 'offline'
+				: running
+				? 'online'
+				: 'offline';
 		const payload: SiteEvent = {
 			event,
 			siteId,
-			// Use provided running status, or query process manager if not provided
-			running: running ?? ( await isSiteRunning( siteId ) ),
-			site: site ? toSiteDetails( site ) : undefined,
+			running: state !== 'offline',
+			site: site ? toSiteDetails( site, state ) : undefined,
 		};
 
 		logger.reportKeyValuePair( 'site-event', JSON.stringify( payload ) );
@@ -80,7 +88,7 @@ async function emitAllSitesStopped(): Promise< void > {
 			event: SITE_EVENTS.UPDATED,
 			siteId: site.id,
 			running: false,
-			site: toSiteDetails( site ),
+			site: toSiteDetails( site, 'offline' ),
 		};
 		logger.reportKeyValuePair( 'site-event', JSON.stringify( payload ) );
 	}
@@ -142,6 +150,7 @@ export async function runCommand( listener: EventsListener = 'desktop' ): Promis
 				case SITE_EVENTS.UPDATED:
 				case SITE_EVENTS.DELETED:
 				case SITE_EVENTS.OPERATIONS_CHANGED:
+				case SITE_EVENTS.RECOVERY_STOP:
 					void emitSiteEvent( parsed.event, parsed.data.siteId );
 					break;
 
@@ -226,6 +235,14 @@ export async function runCommand( listener: EventsListener = 'desktop' ): Promis
 			const siteId = event.process.name.replace( SITE_PROCESS_PREFIX, '' );
 			void emitSiteEvent( SITE_EVENTS.UPDATED, siteId, false );
 		}
+	} );
+
+	bus.on( 'process-event', ( event ) => {
+		if ( ! event.process.name.startsWith( RECOVERY_PROCESS_PREFIX ) ) {
+			return;
+		}
+		const siteId = event.process.name.replace( RECOVERY_PROCESS_PREFIX, '' );
+		void emitSiteEvent( SITE_EVENTS.UPDATED, siteId );
 	} );
 
 	bus.on( 'daemon-kill', () => {

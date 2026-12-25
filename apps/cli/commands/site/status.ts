@@ -8,6 +8,7 @@ import CliTable3 from 'cli-table3';
 import { getSiteByFolder, getSiteUrl } from 'cli/lib/cli-config/sites';
 import { connectToDaemon, disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { getPrettyPath } from 'cli/lib/utils';
+import { getSiteRuntimeState } from 'cli/lib/site-recovery';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
@@ -19,17 +20,24 @@ const logger = new Logger< LoggerAction >();
 
 // The site's details. Callers connect to the daemon first.
 export async function getSiteStatus( site: ConfigSite ): Promise< SiteStatus > {
-	const running = Boolean( await isServerRunning( site.id ) );
-	const url = new URL( getSiteUrl( site ) ).toString();
+	const serverRunning = Boolean( await isServerRunning( site.id ) );
+	const runtime = serverRunning
+		? { state: 'online' as const, running: true }
+		: await getSiteRuntimeState( site );
+	const url = new URL(
+		runtime.state === 'recovery' ? `http://localhost:${ site.port }` : getSiteUrl( site )
+	).toString();
 	const autoLoginUrl = new URL( url );
 	autoLoginUrl.pathname = `/studio-auto-login`;
 	autoLoginUrl.searchParams.set( 'redirect_to', `/wp-admin/` );
 	return {
 		url,
-		...( running ? { autoLoginUrl: autoLoginUrl.toString() } : {} ),
+		...( runtime.state === 'online' ? { autoLoginUrl: autoLoginUrl.toString() } : {} ),
 		path: site.path,
 		emailPath: getSiteEmailDirectory( site.id ),
-		running,
+		running: runtime.running,
+		state: runtime.state,
+		recoveryError: runtime.recoveryError,
 		phpVersion: site.phpVersion,
 		wpVersion: getWordPressVersion( site.path ),
 		fileAccess: getSiteFileAccess( site ),
@@ -50,8 +58,13 @@ export async function runCommand( siteFolder: string, format: 'table' | 'json' )
 		logger.reportSuccess( __( 'Site loaded' ) );
 
 		const siteStatus = await getSiteStatus( site );
-		const isOnline = siteStatus.running;
-		const status = isOnline ? `🟢 ${ __( 'Online' ) }` : `🔴 ${ __( 'Offline' ) }`;
+		const isOnline = siteStatus.state === 'online';
+		const status =
+			siteStatus.state === 'recovery'
+				? `🟠 ${ __( 'Recovery' ) }`
+				: isOnline
+				? `🟢 ${ __( 'Online' ) }`
+				: `🔴 ${ __( 'Offline' ) }`;
 		const sitePath = getPrettyPath( siteStatus.path );
 		const wpVersion = siteStatus.wpVersion;
 
@@ -90,6 +103,11 @@ export async function runCommand( siteFolder: string, format: 'table' | 'json' )
 				value: getPrettyPath( siteStatus.emailPath ),
 			},
 			{ key: __( 'Status' ), jsonKey: 'status', value: status },
+			{
+				key: __( 'Recovery error' ),
+				jsonKey: 'recoveryError',
+				value: siteStatus.recoveryError,
+			},
 			{ key: __( 'PHP version' ), jsonKey: 'phpVersion', value: siteStatus.phpVersion },
 			{ key: __( 'File access' ), jsonKey: 'fileAccess', value: fileAccessLabel },
 			{ key: __( 'WP version' ), jsonKey: 'wpVersion', value: wpVersion },
@@ -132,6 +150,7 @@ export async function runCommand( siteFolder: string, format: 'table' | 'json' )
 							? [
 									[ jsonKey, value ],
 									[ 'isOnline', isOnline ],
+									[ 'state', siteStatus.state ],
 							  ]
 							: [ [ jsonKey, value ] ]
 					)

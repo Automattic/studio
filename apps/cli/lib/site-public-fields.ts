@@ -7,6 +7,8 @@ export const SITE_LIST_PUBLIC_FIELDS = [
 	'port',
 	'url',
 	'running',
+	'state',
+	'recoveryError',
 	'status',
 	'operation',
 	'phpVersion',

@@ -16,6 +16,8 @@ import {
 import { addDomainToHosts } from 'cli/lib/hosts-file';
 import { sudoExec } from 'cli/lib/sudo-exec';
 import { getCliInstallKind } from 'cli/lib/update-notifier';
+import type { SiteRuntimeState } from '@studio/common/lib/cli-events';
+import { isDesktopRecoveryRunning, RECOVERY_PROCESS_PREFIX } from 'cli/lib/site-recovery';
 import {
 	isServerRunning,
 	SITE_PROCESS_PREFIX,
@@ -217,6 +219,11 @@ export async function isSiteRunning( siteId: string ): Promise< boolean > {
  * Whether each saved site is running, by site id, from a single daemon call.
  */
 export async function getSitesRunningStatus(): Promise< Map< string, boolean > > {
+	const states = await getSiteRuntimeStates();
+	return new Map( [ ...states ].map( ( [ id, state ] ) => [ id, state !== 'offline' ] ) );
+}
+
+export async function getSiteRuntimeStates(): Promise< Map< string, SiteRuntimeState > > {
 	let processes: Awaited< ReturnType< typeof listProcesses > >;
 	try {
 		processes = await listProcesses();
@@ -227,14 +234,22 @@ export async function getSitesRunningStatus(): Promise< Map< string, boolean > >
 
 	// Read after connecting, which can replace an outdated daemon and restart its sites with new pids.
 	const { sites } = await readConfig();
-	return new Map(
-		sites.map( ( site ) => {
-			const processInfo = processes.find(
-				( p ) => p.name === SITE_PROCESS_PREFIX + site.id && p.status === 'online'
-			);
-			const running =
-				!! processInfo && 'pid' in processInfo && processInfo.pid === site.latestCliPid;
-			return [ site.id, running ];
-		} )
+	const online = new Map(
+		processes.filter( ( p ) => p.status === 'online' ).map( ( p ) => [ p.name, p.pid ] )
 	);
+	const states = new Map< string, SiteRuntimeState >();
+	for ( const site of sites ) {
+		const pid = online.get( SITE_PROCESS_PREFIX + site.id );
+		if ( pid !== undefined && pid === site.latestCliPid ) {
+			states.set( site.id, 'online' );
+		} else if (
+			online.has( RECOVERY_PROCESS_PREFIX + site.id ) ||
+			( await isDesktopRecoveryRunning( site ) )
+		) {
+			states.set( site.id, 'recovery' );
+		} else {
+			states.set( site.id, 'offline' );
+		}
+	}
+	return states;
 }

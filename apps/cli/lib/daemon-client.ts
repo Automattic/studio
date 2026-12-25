@@ -518,13 +518,14 @@ const daemonStartProcessSuccessResponseSchema = z.object( {
 
 export async function startProcess(
 	processName: string,
-	scriptPath: string
+	scriptPath: string,
+	env: NodeJS.ProcessEnv = process.env
 ): Promise< ProcessDescription > {
 	const response = await sendDaemonRequest( {
 		type: 'start-process',
 		processName,
 		scriptPath,
-		env: process.env,
+		env,
 		args: [],
 		// For daemons left running from older Studio versions; see the request schema.
 		runtime: 'native-php',

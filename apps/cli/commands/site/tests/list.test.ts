@@ -78,6 +78,7 @@ describe( 'CLI: studio site list', () => {
 					emailPath: getSiteEmailDirectory( 'site-1' ),
 					phpMyAdminSupported: true,
 					running: false,
+					state: 'offline',
 				},
 				{
 					id: 'site-2',
@@ -90,6 +91,7 @@ describe( 'CLI: studio site list', () => {
 					emailPath: getSiteEmailDirectory( 'site-2' ),
 					phpMyAdminSupported: true,
 					running: false,
+					state: 'offline',
 				},
 			];
 			expect( consoleSpy ).toHaveBeenCalledWith( JSON.stringify( publicSites ) );
@@ -97,6 +99,26 @@ describe( 'CLI: studio site list', () => {
 			expect( disconnectFromDaemon ).toHaveBeenCalled();
 
 			consoleSpy.mockRestore();
+		} );
+
+		it( 'reports the recovery page URL even for a custom domain without another daemon lookup', async () => {
+			mockSites( [
+				{ ...testSites[ 1 ], recoveryOwner: 'cli', recoveryError: 'PHP Fatal error' },
+			] );
+			vi.mocked( listProcesses ).mockResolvedValue( [
+				{ name: 'studio-recovery-site-2', status: 'online', pid: 123, pmId: 12 },
+			] );
+			const log = vi.spyOn( console, 'log' ).mockImplementation( () => {} );
+			await runCommand( 'json' );
+			expect( listProcesses ).toHaveBeenCalledOnce();
+			expect( JSON.parse( log.mock.calls[ 0 ][ 0 ] ) ).toMatchObject( [
+				{
+					url: 'http://localhost:8081',
+					state: 'recovery',
+					running: true,
+					recoveryError: 'PHP Fatal error',
+				},
+			] );
 		} );
 
 		it( 'prints only public fields in list JSON', async () => {

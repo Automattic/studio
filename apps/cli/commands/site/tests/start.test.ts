@@ -31,6 +31,10 @@ vi.mock( 'cli/lib/site-utils', async ( importOriginal ) => ( {
 } ) );
 vi.mock( 'cli/lib/wordpress-server-manager' );
 vi.mock( 'cli/lib/sqlite-integration' );
+vi.mock( 'cli/lib/site-recovery', () => ( {
+	reconcileSiteRecovery: vi.fn(),
+	startCliRecovery: vi.fn(),
+} ) );
 
 describe( 'CLI: studio site start', () => {
 	const originalIsTTY = Object.getOwnPropertyDescriptor( process.stdout, 'isTTY' );

@@ -327,3 +327,57 @@ it( 'orders a queue clear with a save by prefix', async () => {
 	] );
 	expect( await readChatQueues( root ) ).toEqual( [ { ...queue, sessionId: id } ] );
 } );
+
+it( 'keeps writes through equivalent paths in order', async () => {
+	const { id, filePath } = await createAiSession( root );
+	const paths = [ root, root + path.sep, root + path.sep + '.' ];
+	const models = Array.from( { length: 12 }, ( _, i ) => String( i ) );
+	await Promise.all(
+		models.map( ( model, i ) => appendModelChangeEntry( paths[ i % paths.length ], id, '', model ) )
+	);
+	const entries = await readPiFileEntries( filePath );
+	expect( entries.slice( 1 ) ).toMatchObject(
+		models.map( ( modelId, i ) => ( { modelId, parentId: entries[ i ].id } ) )
+	);
+} );
+
+it( 'saves the queue even when a legacy filename leaves only room for .queue.json.tmp', async () => {
+	const { filePath, id } = await createAiSession( root );
+	await fs.rename( filePath, path.join( root, id.padEnd( 240, '-' ) + '.jsonl' ) );
+	await writeChatQueue( root, id, queue );
+	expect( await readChatQueues( root ) ).toEqual( [ { ...queue, sessionId: id } ] );
+} );
+
+it( 'leaves a temporary file alone if another writer already owns it', async () => {
+	const { id } = await createAiSession( root );
+	const open = fs.open;
+	let staged = '';
+	vi.spyOn( fs, 'open' ).mockImplementation( async ( ...args ) => {
+		if ( String( args[ 0 ] ).endsWith( '.tmp' ) ) {
+			staged = String( args[ 0 ] );
+			await fs.writeFile( staged, 'another writer' );
+		}
+		return open( ...args );
+	} );
+	await expect( writeChatQueue( root, id, queue ) ).rejects.toMatchObject( { code: 'EEXIST' } );
+	expect( await fs.readFile( staged, 'utf8' ) ).toBe( 'another writer' );
+	expect( await readChatQueues( root ) ).toEqual( [] );
+} );
+
+it.each( [ 'save', 'clear' ] )( 'checks the chat again before a queue %s', async ( action ) => {
+	const { id, filePath } = await createAiSession( root );
+	const other = await createAiSession( root );
+	const existing = { messages: [ { ...queue.messages[ 0 ], id: 'existing' } ] };
+	await writeChatQueue( root, id, existing );
+	const folder = path.dirname( filePath );
+	const before = await fs.readdir( folder );
+	const stat = fs.stat;
+	vi.spyOn( fs, 'stat' ).mockImplementation( ( target, options ) =>
+		stat( target === filePath ? other.filePath : target, options )
+	);
+	await expect(
+		writeChatQueue( root, id, action === 'save' ? queue : { messages: [] } )
+	).rejects.toThrow( 'not found' );
+	expect( await readChatQueues( root ) ).toEqual( [ { ...existing, sessionId: id } ] );
+	expect( await fs.readdir( folder ) ).toEqual( before );
+} );

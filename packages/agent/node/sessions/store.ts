@@ -22,7 +22,6 @@ import type {
 	StudioCustomEntryType,
 } from '@studio/agent/protocol/sessions/entry-types';
 import type { AiSessionSummary, LoadedAiSession } from '@studio/agent/protocol/sessions/types';
-import type { BigIntStats } from 'node:fs';
 
 // Summaries are read a few files at a time: each streams a whole session file,
 // and a long session with screenshots can be hundreds of megabytes.
@@ -221,7 +220,8 @@ export async function withSessionWrite(
 		id: string;
 		filePath: string;
 		file: FileHandle;
-		stats: BigIntStats;
+		size: number;
+		recheck: () => Promise< { changed: boolean; size: number } >;
 	} ) => Promise< void >
 ): Promise< void > {
 	const run = async () => {
@@ -236,15 +236,31 @@ export async function withSessionWrite(
 		await migrateLegacyFileInPlace( filePath, '~/Studio' );
 		const flags = mode === 'append' ? fs.constants.O_RDWR | fs.constants.O_APPEND : 'r';
 		await using file = await fs.open( filePath, flags );
-		const stats = await file.stat( { bigint: true } );
+		let stats = await file.stat( { bigint: true } );
 		// Verify the open transcript itself, even if a cached summary supplied the path.
 		const id = await readHeaderId( file );
 		if ( ! id || ( resolved ? id !== resolved.id : ! id.startsWith( sessionIdOrPrefix ) ) ) {
 			throw new Error( `Code session not found: ${ sessionIdOrPrefix }` );
 		}
-		await write( { id, filePath, file, stats } );
+		const recheck = async () => {
+			const after = await fs.stat( filePath, { bigint: true } );
+			const changed =
+				after.size !== stats.size ||
+				after.mtimeNs !== stats.mtimeNs ||
+				after.ctimeNs !== stats.ctimeNs;
+			if (
+				after.ino !== stats.ino ||
+				after.dev !== stats.dev ||
+				( changed && ( await readHeaderId( file ) ) !== id )
+			) {
+				throw new Error( `Code session not found: ${ sessionIdOrPrefix }` );
+			}
+			stats = after;
+			return { changed, size: Number( after.size ) };
+		};
+		await write( { id, filePath, file, size: Number( stats.size ), recheck } );
 	};
-	const key = `${ rootDirectory }\0${ sessionIdOrPrefix }`;
+	const key = `${ path.resolve( rootDirectory ) }\0${ sessionIdOrPrefix }`;
 	const previous = [ ...pendingWrites ]
 		.filter( ( [ other ] ) => other.startsWith( key ) || key.startsWith( other ) )
 		.map( ( [ , promise ] ) => promise );
@@ -414,10 +430,9 @@ async function appendEntry(
 		| Pick< ModelChangeEntry, 'type' | 'provider' | 'modelId' >
 ): Promise< void > {
 	await withSessionWrite( rootDirectory, sessionIdOrPrefix, 'append', async ( session ) => {
-		const { file, filePath, id } = session;
-		let before = session.stats;
+		const { file, recheck } = session;
+		let size = session.size;
 		for ( let attempt = 1; attempt <= MAX_PARENT_READS; attempt++ ) {
-			const size = Number( before.size );
 			const buffer = Buffer.alloc( Math.min( size, 16 * 1024 ) );
 			const { bytesRead } = await file.read( buffer, 0, buffer.length, size - buffer.length );
 			const tail = bytesRead === buffer.length ? buffer.toString( 'utf8' ) : '';
@@ -426,22 +441,13 @@ async function appendEntry(
 			const entry = { type, id: shortId(), parentId, timestamp: new Date().toISOString(), ...data };
 			const line = ( tail.endsWith( '\n' ) ? '' : '\n' ) + JSON.stringify( entry ) + '\n';
 
-			const after = await fs.stat( filePath, { bigint: true } );
-			const changed = after.size !== before.size || after.mtimeNs !== before.mtimeNs;
-			if (
-				after.ino !== before.ino ||
-				after.dev !== before.dev ||
-				( changed && ( await readHeaderId( file ) ) !== id )
-			) {
-				throw new Error( `Code session not found: ${ sessionIdOrPrefix }` );
-			}
-
+			const { changed, size: nextSize } = await recheck();
 			// Another process may keep appending. A truncation can invalidate the parent entirely.
-			if ( ! changed || ( attempt === MAX_PARENT_READS && after.size > before.size ) ) {
+			if ( ! changed || ( attempt === MAX_PARENT_READS && nextSize > size ) ) {
 				await file.appendFile( line );
 				return;
 			}
-			before = after;
+			size = nextSize;
 		}
 		throw new Error( `Session changed while appending: ${ sessionIdOrPrefix }` );
 	} );

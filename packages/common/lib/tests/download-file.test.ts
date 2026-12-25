@@ -6,7 +6,7 @@ import http from 'http';
 import { AddressInfo } from 'net';
 import os from 'os';
 import path from 'path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { downloadFile } from '../download-file';
 import { isNetworkError } from '../network-utils';
 
@@ -48,6 +48,18 @@ describe( 'downloadFile', () => {
 		fs.rmSync( destination, { force: true } );
 	} );
 
+	// Seconds pass 20 times as fast, for the 5 s response timeout and the server's slow body.
+	beforeEach( () => {
+		const { setTimeout } = globalThis;
+		vi.stubGlobal( 'setTimeout', ( callback: () => void, delay = 0, ...args: [] ) =>
+			setTimeout( callback, delay >= 1000 ? delay / 20 : delay, ...args )
+		);
+	} );
+
+	afterEach( () => {
+		vi.unstubAllGlobals();
+	} );
+
 	const failure = ( url: string ) =>
 		downloadFile( url, destination ).then(
 			() => null,
@@ -63,7 +75,7 @@ describe( 'downloadFile', () => {
 
 	it( 'fails as a network error when no response starts within 5 s', async () => {
 		expect( isNetworkError( await failure( `${ base }/silent` ) ) ).toBe( true );
-	}, 10_000 );
+	} );
 
 	it( 'retries a 502 and downloads the successful response', async () => {
 		await downloadFile( `${ base }/retry`, destination );
@@ -97,7 +109,7 @@ describe( 'downloadFile', () => {
 	it( 'gives a body that has started all the time it needs', async () => {
 		await downloadFile( `${ base }/slow-body`, destination );
 		expect( fs.readFileSync( destination, 'utf8' ) ).toBe( 'part1-part2' );
-	}, 15_000 );
+	} );
 
 	it( 'downloads a large file from a server that closes the connection after it', async () => {
 		await downloadFile( `${ base }/closing`, destination );

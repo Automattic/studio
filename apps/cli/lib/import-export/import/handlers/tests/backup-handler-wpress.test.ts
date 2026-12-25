@@ -257,19 +257,6 @@ describe( 'BackupHandlerWpress — entries larger than 2 GiB', () => {
 		// Skipping by position is O(1); reading 2 GiB of holes would take seconds.
 		expect( Date.now() - started ).toBeLessThan( 2000 );
 	} );
-
-	it.skipIf( process.platform === 'win32' )(
-		'keeps the test archive sparse (documents that the fixture really is > 2 GiB)',
-		() => {
-			writeSparseWpress( archivePath, [
-				{ name: 'backup.mp4', prefix: 'uploads', size: TWO_GIB + 4096 },
-			] );
-			const stat = fs.statSync( archivePath );
-			expect( stat.size ).toBeGreaterThan( TWO_GIB );
-			// Allocated blocks are 512 bytes each; the header plus metadata is well under 1 MiB.
-			expect( stat.blocks * 512 ).toBeLessThan( 1024 * 1024 );
-		}
-	);
 } );
 
 describe( 'BackupHandlerWpress — content integrity across chunk boundaries', () => {

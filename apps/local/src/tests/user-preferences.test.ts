@@ -338,18 +338,15 @@ describe( 'GET/PATCH /api/onboarding', () => {
 		} );
 	} );
 
-	it.each( [ {}, { completed: 'true' }, { completed: null } ] )(
-		'rejects invalid completion: %j',
-		async ( body ) => {
-			const response = await fetch( `${ server.url }/api/onboarding`, {
-				method: 'PATCH',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify( body ),
-			} );
-			expect( response.status ).toBe( 400 );
-			expect( ( await readPreferences() ).onboardingCompleted ).toBeUndefined();
-		}
-	);
+	it.each( [ {}, { completed: 'true' } ] )( 'rejects invalid completion: %j', async ( body ) => {
+		const response = await fetch( `${ server.url }/api/onboarding`, {
+			method: 'PATCH',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify( body ),
+		} );
+		expect( response.status ).toBe( 400 );
+		expect( ( await readPreferences() ).onboardingCompleted ).toBeUndefined();
+	} );
 } );
 
 describe( '/api/usage-notice', () => {

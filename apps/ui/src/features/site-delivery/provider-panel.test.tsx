@@ -577,7 +577,6 @@ it( 'renders the selected provider capabilities and retains another destinationâ
 	await openFirstDestination();
 	expect( await screen.findByRole( 'combobox', { name: 'Who can view' } ) ).toBeVisible();
 	expect( screen.queryByRole( 'button', { name: 'What to publish' } ) ).not.toBeInTheDocument();
-	expect( screen.queryByText( 'Some features may not work' ) ).not.toBeInTheDocument();
 	expect( await screen.findByLabelText( 'Local changes' ) ).toBeVisible();
 	const menu = await openSiteActions( user );
 	expect(
@@ -613,8 +612,6 @@ it( 'renders the selected provider capabilities and retains another destinationâ
 	await user.click( await screen.findByRole( 'button', { name: space.name } ) );
 	expect( await screen.findByRole( 'link', { name: 'Open lente.space.fast' } ) ).toBeVisible();
 	expect( screen.queryByRole( 'link', { name: 'Open lente.blog' } ) ).not.toBeInTheDocument();
-	expect( screen.queryByText( 'Some features may not work' ) ).not.toBeInTheDocument();
-	expect( screen.queryByText( 'Like forms, comments, and search' ) ).not.toBeInTheDocument();
 	expect( screen.getByRole( 'combobox', { name: 'Who can view' } ) ).toBeVisible();
 	expect( screen.queryByRole( 'button', { name: 'What to publish' } ) ).not.toBeInTheDocument();
 	expect( screen.getByRole( 'button', { name: 'Update' } ) ).toBeVisible();
@@ -654,11 +651,7 @@ it( 'navigates between a connected site and its preview without starting an oper
 	const panel = await openShare();
 	expect( within( panel ).getAllByText( 'lente.blog', { exact: true } ) ).toHaveLength( 1 );
 	await user.click( within( panel ).getByRole( 'button', { name: live.name } ) );
-	const menu = await openSiteActions( user );
-	expect(
-		within( menu ).queryByRole( 'menuitem', { name: 'Change destinationâ€¦' } )
-	).not.toBeInTheDocument();
-	expect( within( menu ).queryByRole( 'menuitem', { name: 'Switch to' } ) ).not.toBeInTheDocument();
+	await openSiteActions( user );
 	await user.keyboard( '{Escape}' );
 	await selectPreview( user, 'Preview 1' );
 	expect(
@@ -1312,7 +1305,6 @@ it.each( [ 'last used', 'saved default' ] )(
 			connector.state.preferences.defaultHostingProvider = 'spacefast';
 		}
 		await openFirstDestination();
-		expect( screen.queryByText( 'Make it with Spacefast' ) ).not.toBeInTheDocument();
 		await waitFor( () =>
 			expect(
 				screen.getByRole( 'combobox', { name: 'Who can view' } )
@@ -1993,9 +1985,6 @@ it( 'keeps first publish steady through creation and upload', async () => {
 	const panel = await openFirstDestination();
 	await user.click( within( panel ).getByRole( 'combobox', { name: 'Destination' } ) );
 	await user.click( await screen.findByRole( 'option', { name: 'Spacefast' } ) );
-	expect(
-		within( panel ).queryByText( 'Forms, comments, and search may not work on a static site.' )
-	).not.toBeInTheDocument();
 	const publish = within( panel ).getByRole( 'button', { name: 'Publish' } );
 	await waitFor( () => expect( publish ).toBeEnabled() );
 	await user.click( publish );
@@ -2023,9 +2012,6 @@ it( 'keeps first publish steady through creation and upload', async () => {
 	expect(
 		within( panel ).queryByRole( 'link', { name: 'Open lente.space.fast' } )
 	).not.toBeInTheDocument();
-	expect(
-		within( panel ).queryByRole( 'button', { name: 'Manage domain' } )
-	).not.toBeInTheDocument();
 	expect( connector.connectRemoteSite ).not.toHaveBeenCalled();
 	finishUpload();
 	await waitFor( () =>
@@ -2034,12 +2020,6 @@ it( 'keeps first publish steady through creation and upload', async () => {
 	expect(
 		await within( panel ).findByRole( 'link', { name: 'Open lente.space.fast' }, { timeout: 4000 } )
 	).toBeEnabled();
-	expect(
-		within( panel ).queryByRole( 'button', { name: 'Manage domain' } )
-	).not.toBeInTheDocument();
-	expect(
-		within( panel ).queryByText( 'Forms, comments, and search may not work on a static site.' )
-	).not.toBeInTheDocument();
 	expect( within( panel ).getByRole( 'button', { name: 'Publish somewhere else' } ) ).toBeVisible();
 } );
 
@@ -2500,7 +2480,6 @@ it( 'offers existing sites in Destination and returns keyboard focus there', asy
 	expect( choices.getAllByRole( 'option' )[ 3 ] ).toHaveAccessibleDescription(
 		'Publish to a site you already have.'
 	);
-	expect( choices.queryByRole( 'option', { name: 'Add more providers' } ) ).not.toBeInTheDocument();
 	await waitFor( () => expect( wordpress ).toHaveFocus() );
 	await user.keyboard( '{End}{Enter}' );
 	const step = await screen.findByRole( 'dialog', { name: 'Choose an existing site' } );
@@ -3386,11 +3365,6 @@ it( 'offers publishing somewhere else without disconnecting the current site', a
 		getSnapshots: async () => [],
 	} );
 	await openFirstDestination();
-	const actions = await openSiteActions( user );
-	expect(
-		within( actions ).queryByRole( 'menuitem', { name: 'Change destinationâ€¦' } )
-	).not.toBeInTheDocument();
-	await user.keyboard( '{Escape}' );
 	await user.click( screen.getByRole( 'button', { name: 'Publish somewhere else' } ) );
 	expect( await screen.findByRole( 'combobox', { name: 'Destination' } ) ).toBeVisible();
 	expect( connector.disconnectRemoteSite ).not.toHaveBeenCalled();

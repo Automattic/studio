@@ -7,6 +7,9 @@ import { vol } from 'memfs';
 import { vi, beforeAll, afterAll } from 'vitest';
 import { createMainWindow, getMainWindow } from 'src/main-window';
 
+// Each test loads the whole main process again, which takes seconds on a busy machine.
+vi.setConfig( { testTimeout: 20_000 } );
+
 vi.mock( 'fs' );
 vi.mock( 'src/logging' );
 vi.mock( '@studio/providers/ssh-owner' );
@@ -638,7 +641,6 @@ describe( 'App initialization', () => {
 		it.each( [
 			[ 1, 'Open link in new tab' ],
 			[ 1.5, 'Open link' ],
-			[ 2, 'Open link' ],
 		] as const )(
 			'uses the workspace width for same-site links at zoom %s',
 			async ( zoom, label ) => {

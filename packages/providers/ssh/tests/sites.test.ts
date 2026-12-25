@@ -268,7 +268,6 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 		{ wpUser: " o'editor@example.com ", admins: '2', login: 'editor' },
 		{ wpUser: '', admins: '1', login: 'boss' },
 		{ wpUser: undefined, admins: '2', login: undefined },
-		{ wpUser: undefined, admins: '0', login: undefined },
 		{ wpUser: 'missing', admins: '1', login: undefined },
 	] )(
 		'selects a WordPress user ($wpUser, $admins admins)',

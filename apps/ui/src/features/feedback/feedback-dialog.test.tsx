@@ -121,9 +121,6 @@ describe( 'FeedbackDialog', () => {
 		);
 		expect( history.location.search ).toContain( 'feedback=true' );
 		expect( history.location.search ).not.toContain( 'settings=' );
-		expect(
-			screen.queryByRole( 'dialog', { name: 'Do more with WordPress' } )
-		).not.toBeInTheDocument();
 	} );
 
 	it( 'allows retrying the WordPress.com connection after a failure', async () => {

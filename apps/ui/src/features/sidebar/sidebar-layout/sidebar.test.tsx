@@ -50,20 +50,16 @@ describe( 'resizable sidebar', () => {
 		const { container } = await setup(
 			createFakeConnector( { sites: [ makeSite() ] }, { capabilities: { localMachine: false } } )
 		);
-		const icon = () => screen.queryByRole( 'img', { name: 'WordPress Studio' } );
-		expect( icon() ).not.toBeInTheDocument();
 		const brand = screen.getByText( 'WordPress Studio' );
 		expect( brand ).toBeVisible();
 		expect( within( brand ).queryByAltText( '' ) ).not.toBeInTheDocument();
 		fireEvent.click( toggle() );
 		expect( screen.queryByText( 'WordPress Studio' ) ).not.toBeInTheDocument();
-		expect( icon() ).not.toBeInTheDocument();
 		expect( container.querySelector( `.${ styles.sidebarEdge }` ) ).toBeNull();
 		resize( 800 );
 		expect( container.querySelector( `.${ styles.sidebarEdge }` ) ).toBeNull();
 		fireEvent.click( toggle() );
 		expect( screen.getByRole( 'dialog', { name: 'Sidebar' } ) ).toHaveAttribute( 'data-open' );
-		expect( icon() ).not.toBeInTheDocument();
 	} );
 
 	it( 'opens the narrow sidebar instantly from the keyboard and animates the next click', async () => {

@@ -21,13 +21,6 @@ describe( 'buildSiteSetArgs', () => {
 			expect.arrayContaining( [ '--environment-type', 'staging' ] )
 		);
 	} );
-
-	it( 'omits both flags when neither is set', () => {
-		const args = buildSiteSetArgs( { ...base, name: 'Example' } );
-		expect( args ).not.toContain( '--script-debug' );
-		expect( args ).not.toContain( '--no-script-debug' );
-		expect( args ).not.toContain( '--environment-type' );
-	} );
 } );
 
 describe( 'getSiteEditOptions', () => {

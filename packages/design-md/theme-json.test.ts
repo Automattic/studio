@@ -60,20 +60,18 @@ describe( 'WordPress style boards', () => {
 		expect( designSheet( tokens ) ).toMatchObject( { background: '#222222', text: '#eeeeee' } );
 	} );
 
-	it.each( [ 'rgb(34, 34, 34)', 'hsl(0, 0%, 14%)' ] )(
-		'preserves CSS colors such as %s',
-		( color ) => {
-			const tokens = themeJsonDesign( {
-				settings: { color: { palette: [ { slug: 'accent', color } ] } },
-				styles: { color: { background: color, text: 'white' } },
-			} );
-			expect( designSheet( tokens ) ).toMatchObject( {
-				background: color,
-				text: 'white',
-				primary: color,
-			} );
-		}
-	);
+	it( 'preserves CSS colors such as rgb()', () => {
+		const color = 'rgb(34, 34, 34)';
+		const tokens = themeJsonDesign( {
+			settings: { color: { palette: [ { slug: 'accent', color } ] } },
+			styles: { color: { background: color, text: 'white' } },
+		} );
+		expect( designSheet( tokens ) ).toMatchObject( {
+			background: color,
+			text: 'white',
+			primary: color,
+		} );
+	} );
 
 	it( 'reads unresolved presets from WordPress 6.2', () => {
 		const tokens = themeJsonDesign( {

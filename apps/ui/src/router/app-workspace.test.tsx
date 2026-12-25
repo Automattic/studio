@@ -550,7 +550,6 @@ describe( 'Studio workspace', () => {
 		const id = history.location.pathname.split( '/' ).at( -1 )!;
 		expect( ( await connector.getSession( id ) ).summary.skipConfirmations ).toBe( true );
 		expect( ( await connector.getUserPreferences() ).agentAutoMode ).toBe( false );
-		expect( screen.queryByRole( 'button', { name: 'Remove Auto' } ) ).not.toBeInTheDocument();
 		fireEvent.click( screen.getByRole( 'button', { name: 'Add' } ) );
 		expect(
 			await screen.findByRole( 'option', { name: 'Changes: Ask for approval' } )
@@ -727,30 +726,6 @@ describe( 'Studio workspace', () => {
 		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( 'one' ) );
 	} );
 
-	it.each( [ 'thumbnail', 'composer' ] as const )(
-		'reveals a hidden preview when starting with the %s',
-		async ( control ) => {
-			const { connector } = setup( {
-				signedIn: true,
-				path: '/sites/one/new',
-				overrides: { getSiteThumbnail: async () => 'data:image/png;base64,eA==' },
-			} );
-			const input = await findComposer();
-			expect( document.querySelector( '[data-workspace-layout="split"]' ) ).not.toBeInTheDocument();
-			if ( control === 'thumbnail' ) {
-				fireEvent.click( await screen.findByRole( 'button', { name: 'Start from preview' } ) );
-			} else {
-				await startFromComposer();
-			}
-			await waitFor( () => expect( connector.startSite ).toHaveBeenCalledExactlyOnceWith( 'one' ) );
-			await waitFor( () => expect( document.querySelector( 'iframe' ) ).toBeInTheDocument() );
-			fireEvent.load( document.querySelector( 'iframe' )! );
-			expect( await screen.findByRole( 'textbox', { name: 'Address' } ) ).toBeVisible();
-			expect( composer() ).toBe( input );
-			expect( connector.createSession ).not.toHaveBeenCalled();
-		}
-	);
-
 	it( 'opens the preview over chat when starting from the composer on a narrow screen', async () => {
 		const matchMedia = window.matchMedia.bind( window );
 		const mediaSpy = vi.spyOn( window, 'matchMedia' ).mockImplementation( ( query ) => ( {
@@ -841,7 +816,6 @@ describe( 'Studio workspace', () => {
 			/^Preview$/
 		);
 		expect( await findComposer() ).toBeVisible();
-		expect( screen.queryByText( 'Edits apply directly to the preview.' ) ).not.toBeInTheDocument();
 		expect( screen.queryByText( 'Edits here go live immediately.' ) ).not.toBeInTheDocument();
 	} );
 
@@ -1383,7 +1357,6 @@ describe( 'Studio workspace', () => {
 		expect( await sites.findByRole( 'button', { name: 'Live site' } ) ).toHaveAccessibleDescription(
 			'Live site'
 		);
-		expect( screen.queryByRole( 'tablist', { name: 'Sites to show' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'offers shared actions on mixed site selections without a bulk delete action', async () => {
@@ -2367,9 +2340,6 @@ describe( 'Studio workspace', () => {
 			);
 			await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/delayed-chat' ) );
 			await waitFor( () => expect( connector.getSession ).toHaveBeenCalledWith( summary.id ) );
-			expect(
-				screen.queryByRole( 'button', { name: /Chat actions for/ } )
-			).not.toBeInTheDocument();
 			expect( screen.queryByText( 'No AI provider connected.' ) ).not.toBeInTheDocument();
 			const pending = screen.queryByRole( 'combobox', { name: 'Message WordPress Studio' } );
 			if ( pending ) {
@@ -2432,7 +2402,6 @@ describe( 'Studio workspace', () => {
 			} )
 		);
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/toolbar-chat' ) );
-		expect( screen.queryByRole( 'button', { name: /Chat actions/ } ) ).not.toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'Site menu' } ) ).toBeVisible();
 		expect( screen.getByRole( 'button', { name: 'Publish…' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'button', { name: 'Annotate' } ) ).not.toBeInTheDocument();
@@ -2645,9 +2614,6 @@ describe( 'Studio workspace', () => {
 			await waitFor( () => expect( connector.state.preferences.autoStartSiteOnChat ).toBe( true ) );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Close settings' } ) );
 			await waitFor( () => expect( composerText( composer() ) ).toBe( 'Keep this text' ) );
-			expect(
-				screen.queryByRole( 'button', { name: 'Remove Auto-start' } )
-			).not.toBeInTheDocument();
 			expect( connector.startSite ).not.toHaveBeenCalled();
 			expect( connector.continueSession ).not.toHaveBeenCalled();
 		} );

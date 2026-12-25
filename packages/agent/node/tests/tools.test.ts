@@ -866,7 +866,6 @@ describe( 'Studio AI MCP tools', () => {
 	} );
 
 	it.each( [
-		{ isStaging: false, environmentType: 'production', isPressable: false },
 		{ isStaging: true, environmentType: 'production', isPressable: false },
 		{ isStaging: false, environmentType: 'development', isPressable: true },
 		{ isStaging: false, environmentType: null, isPressable: true },

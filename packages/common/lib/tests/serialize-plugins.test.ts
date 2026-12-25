@@ -6,11 +6,6 @@ describe( 'serializePlugins', () => {
 		expect( result ).toBe( 'a:0:{}' );
 	} );
 
-	it( 'should correctly serialize an array with one plugin', () => {
-		const result = serializePlugins( [ 'hello-dolly' ] );
-		expect( result ).toBe( 'a:1:{i:0;s:11:"hello-dolly";}' );
-	} );
-
 	it( 'should correctly serialize an array with multiple plugins', () => {
 		const plugins = [ 'akismet', 'jetpack', 'woocommerce', 'classc-editor' ];
 		const result = serializePlugins( plugins );

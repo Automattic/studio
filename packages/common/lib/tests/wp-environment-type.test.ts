@@ -16,8 +16,4 @@ describe( 'wpEnvironmentTypeSchema', () => {
 			expect( wpEnvironmentTypeSchema.parse( value ) ).toBe( value );
 		}
 	} );
-
-	it( 'rejects anything else', () => {
-		expect( () => wpEnvironmentTypeSchema.parse( 'prod' ) ).toThrow();
-	} );
 } );

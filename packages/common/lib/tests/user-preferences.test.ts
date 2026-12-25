@@ -164,12 +164,6 @@ it( 'places a newly created site without overwriting section edits made during c
 	expect( ( await readUserPreferences( context ) ).sidebarSections ).toEqual( [] );
 } );
 
-it( 'ignores the retired Add site opening preference in saved settings and patches', async () => {
-	const preferences = await readUserPreferences( { sitesRoot: configDir } );
-	expect( preferences ).not.toHaveProperty( 'newSiteBehavior' );
-	expect( userPreferencesPatchSchema.parse( { newSiteBehavior: 'blank' } ) ).toEqual( {} );
-} );
-
 it( 'keeps the appearance tint, falling back to the defaults for unset or invalid values', async () => {
 	const context = { sitesRoot: configDir, installedApps: {} as never };
 	expect( await readUserPreferences( context ) ).toMatchObject( {

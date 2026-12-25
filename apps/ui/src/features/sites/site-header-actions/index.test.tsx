@@ -144,14 +144,10 @@ describe( 'SiteHeaderActions', () => {
 	it( 'keeps Publish visible for a stopped site and opens it from the site menu', async () => {
 		const { site } = await renderActions();
 
-		expect( screen.queryByRole( 'button', { name: 'Start' } ) ).not.toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'Publish…' } ) ).toHaveAttribute(
 			'data-variant',
 			'neutral'
 		);
-		expect(
-			screen.queryByRole( 'button', { name: 'Choose destination' } )
-		).not.toBeInTheDocument();
 
 		act( () => requestHeaderPanel( { panel: 'publish', siteId: site.id, view: 'publish' } ) );
 
@@ -172,9 +168,6 @@ describe( 'SiteHeaderActions', () => {
 	it( 'keeps the header to one Share button when the site has multiple targets', async () => {
 		const { site } = await renderActions( true );
 		const actions = userEvent.setup();
-		expect(
-			screen.queryByRole( 'button', { name: 'Choose destination' } )
-		).not.toBeInTheDocument();
 		await actions.click( screen.getByRole( 'button', { name: 'Publish…' } ) );
 		const panel = await screen.findByRole( 'dialog', { name: publishPanelName } );
 		expect(

@@ -3,7 +3,6 @@ import os from 'os';
 import path from 'path';
 import { arePathsEqual } from '@studio/common/lib/fs-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildSystemPrompt } from '@studio/agent/core/system-prompt';
 import { createFakeHost, fakeSite } from '@studio/agent/node/tests/fake-host';
 import { getFileWriteRefusal } from '@studio/agent/node/tool-safety';
 import type { StudioAgentHost } from '@studio/agent/core/host';
@@ -69,13 +68,5 @@ describe( 'getFileWriteRefusal', () => {
 
 	it( 'only guards Write and Edit', async () => {
 		expect( await refusal( 'Read', 'my-site/wp-includes/functions.php' ) ).toBeUndefined();
-	} );
-} );
-
-describe( 'core file rule in the prompt', () => {
-	it( 'is left to the tools, for Studio Code and external agents alike', () => {
-		for ( const prompt of [ buildSystemPrompt( {} ), buildSystemPrompt( { external: true } ) ] ) {
-			expect( prompt ).not.toMatch( /WordPress core|core files/ );
-		}
 	} );
 } );

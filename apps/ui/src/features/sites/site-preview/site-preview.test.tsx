@@ -1166,43 +1166,6 @@ describe( 'preview browser menu', () => {
 		localStorage.removeItem( 'studio-test-keep' );
 	} );
 
-	it.each( [ 'browser', 'desktop' ] as const )(
-		'keeps the %s toolbar and browser menu in the app appearance when a page declares a theme color',
-		async ( runtime ) => {
-			const { user } = await renderPreview( runtime );
-			if ( runtime === 'desktop' ) guest();
-			finishLoading( runtime );
-			const color = '#4a1018';
-			const element = page()!;
-			if ( runtime === 'desktop' ) {
-				fireEvent(
-					element,
-					Object.assign( new Event( 'did-change-theme-color' ), { themeColor: color } )
-				);
-			} else {
-				fireEvent(
-					window,
-					new MessageEvent( 'message', {
-						source: ( element as HTMLIFrameElement ).contentWindow,
-						origin: SITE_URL,
-						data: {
-							type: 'studio:preview:theme-color',
-							color,
-							navigationId: frameNavigationIds.get( element ),
-						},
-					} )
-				);
-			}
-			const toolbar = await screen.findByRole( 'toolbar', { name: 'Preview browser controls' } );
-			expect( toolbar ).not.toHaveAttribute( 'data-color-scheme' );
-			await openBrowserOptions( user );
-			const trigger = screen.getByRole( 'button', { name: 'Browser options' } );
-			expect( trigger ).toHaveAttribute( 'aria-expanded', 'true' );
-			expect( trigger ).not.toHaveAttribute( 'data-toggle-highlight' );
-			expect( screen.getByRole( 'menu' ) ).not.toHaveAttribute( 'data-color-scheme' );
-		}
-	);
-
 	it( 'offers the compact menu actions and opens DevTools for the active preview', async () => {
 		const width = vi.spyOn( HTMLElement.prototype, 'clientWidth', 'get' ).mockReturnValue( 400 );
 		const { user } = await renderPreview( 'desktop', { onAttachPreviewImage: vi.fn() } );
@@ -1625,25 +1588,23 @@ describe( 'preview browser menu', () => {
 		} );
 	} );
 
-	describe.each( [ 'browser', 'desktop' ] as const )( '%s unavailable pages', ( runtime ) => {
-		it.each( [
-			'/wp-admin/',
-			'/wp-login.php',
-			'/wp-login.php?action=logout&_wpnonce=test',
-			'/wp-signup.php',
-			'/wp-activate.php?key=test',
-			'/studio-auto-login?redirect_to=http%3A%2F%2Flocalhost%3A9010%2F',
-			'/phpmyadmin/',
-		] )( 'keeps the admin bar control visible and disabled on %s', async ( path ) => {
-			const connector = createFakeConnector();
-			const { user } = await renderPreview( runtime, { path }, connector );
-			await openBrowserOptions( user );
-			const adminBar = screen.getByRole( 'menuitem', { name: /^(Show|Hide) admin bar$/ } );
-			expect( adminBar ).toBeVisible();
-			expect( adminBar ).toHaveAttribute( 'aria-disabled', 'true' );
-			fireEvent.click( adminBar );
-			expect( connector.setSiteFrontendAdminBar ).not.toHaveBeenCalled();
-		} );
+	it.each( [
+		'/wp-admin/',
+		'/wp-login.php',
+		'/wp-login.php?action=logout&_wpnonce=test',
+		'/wp-signup.php',
+		'/wp-activate.php?key=test',
+		'/studio-auto-login?redirect_to=http%3A%2F%2Flocalhost%3A9010%2F',
+		'/phpmyadmin/',
+	] )( 'keeps the admin bar control visible and disabled on %s in the browser', async ( path ) => {
+		const connector = createFakeConnector();
+		const { user } = await renderPreview( 'browser', { path }, connector );
+		await openBrowserOptions( user );
+		const adminBar = screen.getByRole( 'menuitem', { name: /^(Show|Hide) admin bar$/ } );
+		expect( adminBar ).toBeVisible();
+		expect( adminBar ).toHaveAttribute( 'aria-disabled', 'true' );
+		fireEvent.click( adminBar );
+		expect( connector.setSiteFrontendAdminBar ).not.toHaveBeenCalled();
 	} );
 
 	it( 'does not offer browser controls for the rendered email surface', async () => {

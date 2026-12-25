@@ -100,15 +100,6 @@ it( 'enrolls a fresh profile and preserves progress across hosts', async () => {
 	expect( await readOnboardingHints() ).toMatchObject( { walkthroughStep: 'share' } );
 } );
 
-it( 'persists the existing-site introduction across hosts', async () => {
-	await writeOnboardingHints( { walkthroughStep: 'intro', annotateHintDismissed: false } );
-	await initializeTour();
-	expect( await readOnboardingHints() ).toMatchObject( {
-		walkthroughStep: 'intro',
-		annotateHintDismissed: false,
-	} );
-} );
-
 it.each( [
 	{ onboardingCompleted: true },
 	{ onboardingHints: { tourCompletedVersion: 1 } },

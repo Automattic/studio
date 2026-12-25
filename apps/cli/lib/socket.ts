@@ -31,20 +31,45 @@ function encodeSocketMessage( message: unknown ): Buffer {
 // [4-byte big-endian JSON length][JSON payload].
 export class SocketMessageDecoder {
 	private buffer = Buffer.alloc( 0 );
+	private size = 0;
 
 	write( chunk: Buffer ): unknown[] {
-		this.buffer = Buffer.concat( [ this.buffer, chunk ] );
-		const messages: unknown[] = [];
+		if ( ! this.size && chunk.length >= 4 && chunk.readUInt32BE( 0 ) === chunk.length - 4 ) {
+			return [ JSON.parse( chunk.toString( 'utf8', 4 ) ) ];
+		}
 
-		while ( this.buffer.length >= 4 ) {
-			const length = this.buffer.readUInt32BE( 0 );
-			if ( this.buffer.length < 4 + length ) {
-				break;
+		const size = this.size + chunk.length;
+		if ( size > this.buffer.length ) {
+			// The advertised length can cap growth, but must never trigger a large allocation.
+			let capacity = this.size * 2;
+			if ( this.size >= 4 ) {
+				capacity = Math.min( capacity, 4 + this.buffer.readUInt32BE( 0 ) );
 			}
+			const next = Buffer.allocUnsafe( Math.max( size, capacity ) );
+			this.buffer.copy( next, 0, 0, this.size );
+			this.buffer = next;
+		}
+		chunk.copy( this.buffer, this.size );
+		this.size = size;
 
-			const payload = this.buffer.subarray( 4, 4 + length );
-			this.buffer = this.buffer.subarray( 4 + length );
-			messages.push( JSON.parse( payload.toString( 'utf8' ) ) );
+		const messages: unknown[] = [];
+		let offset = 0;
+		try {
+			while ( offset + 4 <= size ) {
+				const start = offset + 4;
+				const end = start + this.buffer.readUInt32BE( offset );
+				if ( end > size ) {
+					break;
+				}
+				offset = end;
+				messages.push( JSON.parse( this.buffer.toString( 'utf8', start, end ) ) );
+			}
+		} finally {
+			// Drop completed frames even if JSON.parse throws, keeping only the next frame's bytes.
+			if ( offset ) {
+				this.buffer = Buffer.from( this.buffer.subarray( offset, size ) );
+				this.size = this.buffer.length;
+			}
 		}
 
 		return messages;

@@ -16,7 +16,7 @@ export default defineConfig( {
 					'Real end-to-end tests that spawn the built CLI and create real sites. Require `npm run cli:build` first; the CLI E2E Tests job runs them, not Unit Tests.',
 			},
 		],
-		environment: 'jsdom',
+		environment: 'node',
 		environmentOptions: {
 			customExportConditions: [ 'node', 'node-addons' ],
 		},

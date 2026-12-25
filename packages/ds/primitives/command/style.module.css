@@ -46,8 +46,8 @@
 		user-select: none;
 	}
 
-	.item[data-highlighted],
-	.menuItem[data-highlighted] {
+	.item[aria-selected='true'],
+	.menuItem[aria-selected='true'] {
 		--hover: inherit;
 		--surface: var( --hover );
 		background-color: var( --hover );

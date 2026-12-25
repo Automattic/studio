@@ -10,6 +10,7 @@ import type { SpacefastConfig } from './spacefast/config';
 import type { Space } from './spacefast/descriptor';
 import type { SshSite } from './ssh/descriptor';
 import type { WpcomConfig } from './wpcom/config';
+import type { PushChanges } from './push-changes';
 import type { PullSyncOptions, PushSyncOptions, SyncSite } from './wpcom/sites/site';
 import type { XaiConfig } from './xai/config';
 import type {
@@ -461,6 +462,13 @@ export interface PushStatus {
 	progress?: number;
 }
 
+// How a push that reached the site ended.
+export interface PushResult {
+	launchError?: string;
+	// What it changed there, when the provider can tell.
+	changes?: PushChanges;
+}
+
 export type SiteVisibility = 'public' | 'coming-soon' | 'private';
 export type SiteCreationVisibility = Extract< SiteVisibility, 'public' | 'private' >;
 // A site to create on a provider. `input` is what the provider's `NewSiteRows` chose.
@@ -781,7 +789,7 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		},
 		onStatus: ( status: PushStatus ) => void,
 		signal?: AbortSignal
-	): Promise< void | { launchError: string } >;
+	): Promise< void | PushResult >;
 	previews?: {
 		// Builds a new preview from the content, and resolves once it can be opened.
 		create(

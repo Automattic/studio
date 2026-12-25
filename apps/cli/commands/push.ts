@@ -13,6 +13,7 @@ import {
 	classifySyncSelection,
 } from '@studio/common/lib/sync/build-sync-event-props';
 import { SYNC_IGNORE_DEFAULTS } from '@studio/common/lib/sync/constants';
+import { withPushChanges } from '@studio/common/lib/sync/push-changes';
 import { getPushUsersWarning, pushesDatabase } from '@studio/common/lib/sync/push-warnings';
 import { withRemoteEnvironment } from '@studio/common/lib/sync/remote-environment';
 import { SyncCommandLoggerAction as LoggerAction } from '@studio/common/logger-actions';
@@ -23,6 +24,7 @@ import {
 	parseRemoteSite,
 	type ProviderConfigs,
 	type ProviderSites,
+	type PushChanges,
 	type PushContent,
 	type PushStatus,
 	type SitesProviderId,
@@ -89,7 +91,7 @@ export async function runCommand(
 	remoteSiteIdentifier?: string,
 	logger: Logger< LoggerAction > = defaultLogger,
 	{ includeOnly, dryRun = false, review }: PushFlags = {}
-): Promise< RemoteSite | undefined > {
+): Promise< ( RemoteSite & { changes?: PushChanges } ) | undefined > {
 	const startedAt = Date.now();
 	const { provider, identifier } = parseRemoteSite( remoteSiteIdentifier );
 	// The remote site is only known part-way through, but the setup steps before
@@ -144,7 +146,9 @@ export async function runCommand(
 			remoteSiteId: pushed.remoteSite?.id,
 			...( pushed.launchError
 				? { kind: 'error', message: pushed.launchError }
-				: { kind: pushed.completed ? 'success' : 'cancelled' } ),
+				: pushed.completed
+				? { kind: 'success', changes: pushed.changes }
+				: { kind: 'cancelled' } ),
 		} );
 	}
 	// Backing out of the site picker or the item selector returns without
@@ -160,7 +164,9 @@ export async function runCommand(
 			} )
 		);
 	}
-	return pushed.completed ? pushed.remoteSite : undefined;
+	return pushed.completed && pushed.remoteSite
+		? { ...pushed.remoteSite, ...( pushed.changes && { changes: pushed.changes } ) }
+		: undefined;
 }
 
 type PushFlags = {
@@ -176,6 +182,7 @@ type PushOutcome = {
 	remoteSite?: RemoteSite;
 	completed?: boolean;
 	launchError?: string;
+	changes?: PushChanges;
 	// The step a failure is attributed to when its error names no cause of its own.
 	failurePhase?: SyncFailurePhase;
 };
@@ -418,6 +425,7 @@ async function runPush(
 				)
 			);
 			pushed.launchError = result?.launchError;
+			pushed.changes = result?.changes;
 			if ( launchAfterPush && ! pushed.launchError ) {
 				( remoteSite as SyncSite ).launchAfterPush = false;
 			}
@@ -439,9 +447,12 @@ async function runPush(
 		}
 
 		logger.reportSuccess(
-			withRemoteEnvironment(
-				sprintf( __( 'Successfully pushed to %1$s (%2$s)' ), remoteSite.name, remoteSite.url ),
-				remoteSite
+			withPushChanges(
+				withRemoteEnvironment(
+					sprintf( __( 'Successfully pushed to %1$s (%2$s)' ), remoteSite.name, remoteSite.url ),
+					remoteSite
+				),
+				pushed.changes
 			)
 		);
 		if ( pushed.launchError ) {

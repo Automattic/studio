@@ -4,6 +4,7 @@ import {
 	isSyncCancelledError,
 	PREVIEW_SYNC_ID,
 } from '@studio/common/lib/sync/cancel';
+import { describePushChanges } from '@studio/common/lib/sync/push-changes';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
@@ -334,15 +335,18 @@ export function useSettleSync() {
 				const viewSite = isPush
 					? remote && ( () => connector.openExternalUrl( remote.url ) )
 					: () => connector.openSiteUrl( siteId, '', { autoLogin: false } );
+				const changes = settled.changes && describePushChanges( settled.changes ).join( ' ' );
 				( settled.warning ? toast.warning : toast.success )(
 					isPush ? __( 'Changes published' ) : pulledTitle,
 					{
 						id: noticeId,
-						description: settled.warning,
+						description: settled.warning ?? ( changes || undefined ),
+						// Long enough to read what changed.
+						...( changes && { durationMs: 0 } ),
 						action: viewSite && {
 							label: __( 'View site' ),
 							onClick: () => viewSite(),
-							dismissOnSuccess: ! settled.warning,
+							dismissOnSuccess: ! settled.warning && ! changes,
 						},
 					}
 				);

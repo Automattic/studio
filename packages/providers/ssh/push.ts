@@ -1,5 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { RemoteSiteError } from '../errors';
+import { pushChangesSchema, type PushChanges } from '../push-changes';
 import { FALLBACKS } from './fallbacks';
 import {
 	inSite,
@@ -8,6 +9,7 @@ import {
 	syncFolder,
 	uploadWpCli,
 	withSsh,
+	wpJson,
 	type SshConnection,
 } from './shell';
 import type { SshTarget } from './address';
@@ -181,6 +183,81 @@ foreach ( $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like
 	$wpdb->query( "DROP TABLE \`$table\`" );
 }`;
 
+// Prints, as JSON, how the staging tables differ from the live ones they're about to replace
+// (`PushChanges`), or nothing when a query fails. Values are compared as bytes, since the two sides'
+// collations can differ.
+const REPORT_CHANGES = `global $wpdb;
+$staging = '${ STAGING }';
+$option = function ( $prefix, $name ) {
+	global $wpdb;
+	return $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$prefix}options WHERE option_name = %s", $name ) );
+};
+$options = array();
+foreach ( array( 'blogname', 'blogdescription', 'admin_email', 'stylesheet', 'default_comment_status' ) as $name ) {
+	$before = $option( $wpdb->prefix, $name );
+	$after = $option( $staging, $name );
+	if ( $before !== $after ) {
+		$text = function ( $value ) { return null === $value ? null : wp_specialchars_decode( $value, ENT_QUOTES ); };
+		$options[] = array( 'name' => $name, 'before' => $text( $before ), 'after' => $text( $after ) );
+	}
+}
+$before = array_filter( (array) maybe_unserialize( $option( $wpdb->prefix, 'active_plugins' ) ) );
+$after = array_filter( (array) maybe_unserialize( $option( $staging, 'active_plugins' ) ) );
+$plugins = array(
+	'activated' => array_values( array_diff( $after, $before ) ),
+	'deactivated' => array_values( array_diff( $before, $after ) ),
+);
+// An item keeps its ID through a pull and a push, but two sites that were never synced use the same
+// IDs for different items. So the same item also shares one of the first list's values, and it was
+// updated when any value of either list differs.
+$kinds = array(
+	'posts' => array(
+		"SELECT ID AS id, post_type AS type, post_date, post_name, post_title, post_content, post_excerpt, post_status, post_author, post_parent, menu_order, post_modified_gmt FROM {prefix}posts WHERE post_status NOT IN ( 'auto-draft', 'trash' ) AND post_type NOT IN ( 'revision', 'customize_changeset', 'oembed_cache', 'user_request' )",
+		array( 'post_date', 'post_name', 'post_title' ),
+		array( 'post_content', 'post_excerpt', 'post_status', 'post_author', 'post_parent', 'menu_order', 'post_modified_gmt' ),
+	),
+	'term_taxonomy' => array(
+		"SELECT x.term_id AS id, x.taxonomy AS type, t.name, t.slug, x.description, x.parent FROM {prefix}term_taxonomy x JOIN {prefix}terms t ON t.term_id = x.term_id WHERE x.taxonomy NOT IN ( 'nav_menu', 'link_category', 'post_format', 'wp_theme', 'wp_template_part_area' )",
+		array( 'name', 'slug' ),
+		array( 'description', 'parent' ),
+	),
+	'comments' => array(
+		"SELECT comment_ID AS id, 'comment' AS type, comment_date, comment_content, comment_approved FROM {prefix}comments WHERE comment_approved IN ( '0', '1' )",
+		array( 'comment_date' ),
+		array( 'comment_content', 'comment_approved' ),
+	),
+);
+$content = array();
+foreach ( $kinds as $table => list( $select, $identity, $values ) ) {
+	if ( ! $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $staging . $table ) ) ) ) {
+		continue;
+	}
+	$old = '( ' . str_replace( '{prefix}', $wpdb->prefix, $select ) . ' )';
+	$new = '( ' . str_replace( '{prefix}', $staging, $select ) . ' )';
+	$equal = function ( $column ) { return "CAST( a.$column AS BINARY ) = CAST( b.$column AS BINARY )"; };
+	$shared = array();
+	foreach ( $identity as $column ) {
+		$shared[] = "( CAST( a.$column AS BINARY ) <> '' AND " . $equal( $column ) . ' )';
+	}
+	$same = 'a.id = b.id AND ' . $equal( 'type' ) . ' AND ( ' . implode( ' OR ', $shared ) . ' )';
+	$unchanged = implode( ' AND ', array_map( $equal, array_merge( $identity, $values ) ) );
+	$queries = array(
+		'added' => "$new a LEFT JOIN $old b ON $same WHERE b.id IS NULL",
+		'updated' => "$new a JOIN $old b ON $same WHERE NOT ( $unchanged )",
+		'removed' => "$old a LEFT JOIN $new b ON $same WHERE b.id IS NULL",
+	);
+	foreach ( $queries as $change => $from ) {
+		foreach ( (array) $wpdb->get_results( "SELECT a.type AS type, COUNT(*) AS total FROM $from GROUP BY a.type" ) as $row ) {
+			$content[ $row->type ] = ( $content[ $row->type ] ?? array( 'type' => $row->type, 'added' => 0, 'updated' => 0, 'removed' => 0 ) );
+			$content[ $row->type ][ $change ] = (int) $row->total;
+		}
+		if ( $wpdb->last_error ) {
+			exit;
+		}
+	}
+}
+echo "\\n" . wp_json_encode( array( 'options' => $options, 'plugins' => $plugins, 'content' => array_values( $content ) ) ) . "\\n";`;
+
 // Swaps the staging tables in, in one RENAME TABLE, and drops the tables they replaced.
 const SWAP_TABLES = `global $wpdb;
 $staging = '${ STAGING }';
@@ -245,6 +322,8 @@ if [ -d "$dir/site/wp-content" ]; then
 	cp -R "$dir/site/wp-content/." "$content/"
 fi
 if [ -d "$dir/site/sql" ]; then
+	# Only a report: the push goes on without it.
+	studio_wp eval ${ shellQuote( REPORT_CHANGES ) } || true
 	studio_wp eval ${ shellQuote( SWAP_TABLES ) }
 fi
 # A SQLite drop-in on a site that runs on MySQL loaded nothing, but leads WP-CLI's \`db\` commands to
@@ -265,21 +344,22 @@ studio_wp cache flush`;
 
 /**
  * Sends the site's archive to the server and applies it, reporting each step. Only the upload can be
- * cancelled: after it, the live site is about to change.
+ * cancelled: after it, the live site is about to change. Resolves with what changed, when the push
+ * sent the database and the server could compare it.
  */
 export async function pushOverSsh(
 	site: SshConnection,
 	content: PushContent,
 	onStatus: ( status: PushStatus ) => void,
 	signal?: AbortSignal
-): Promise< void > {
+): Promise< { changes?: PushChanges } > {
 	requireSingleSite( site );
 	if ( content.kind !== 'archive' ) {
 		throw new RemoteSiteError( __( 'Studio pushes a site over SSH as an archive.' ) );
 	}
 	const archive = content.file as Readable;
 	onStatus( { phase: 'uploading' } );
-	await withSsh( site, async ( ssh ) => {
+	return withSsh( site, async ( ssh ) => {
 		const wpCli = await uploadWpCli( ssh, site );
 		// Counting the bytes starts the archive flowing, so it starts with the upload.
 		let sent = 0;
@@ -295,8 +375,11 @@ export async function pushOverSsh(
 		onStatus( { phase: 'creatingRemoteBackup' } );
 		await ssh.run( backupScript( site, wpCli, dir ) );
 		onStatus( { phase: 'applyingChanges' } );
-		await ssh.run( applyScript( site, wpCli, dir ) );
+		const changes = pushChangesSchema.safeParse(
+			wpJson( await ssh.run( applyScript( site, wpCli, dir ) ) )
+		);
 		onStatus( { phase: 'finishing' } );
 		await ssh.run( finishScript( site, wpCli, dir ) );
+		return changes.success ? { changes: changes.data } : {};
 	} );
 }

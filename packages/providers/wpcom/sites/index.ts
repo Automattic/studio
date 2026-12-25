@@ -45,7 +45,7 @@ import {
 } from './agent';
 import { createTusUpload } from './upload';
 import { getWpcomSiteVisibility, setWpcomSiteVisibility } from './visibility';
-import type { PushContent, PushStatus, SitesServices } from '../../types';
+import type { PushContent, PushResult, PushStatus, SitesServices } from '../../types';
 import type { WpcomConfig } from '../config';
 import type { ImportResponse } from './schemas';
 import type { PushSyncOptions, SyncSite } from './site';
@@ -416,9 +416,10 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 					'ssh_setup',
 					() => openSiteSsh( token, site.id )
 			  );
+		let result: PushResult | undefined;
 		if ( ssh ) {
 			await using connection = ssh;
-			await pushOverSsh( connection, content, onStatus, signal );
+			result = await pushOverSsh( connection, content, onStatus, signal );
 			await runSsh( connection, 'cd /srv/htdocs && wp edge-cache purge --domain --yes' );
 		} else {
 			await pushThroughJetpack( token, site, content, options, onStatus, signal );
@@ -430,6 +431,7 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 			} catch ( error ) {
 				const reason = error instanceof Error && 'error' in error ? String( error.error ) : '';
 				return {
+					...result,
 					launchError:
 						reason === 'email_unverified'
 							? __(
@@ -445,6 +447,7 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 				};
 			}
 		}
+		return result;
 	},
 
 	previews: {

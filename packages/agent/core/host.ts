@@ -25,6 +25,7 @@ import type {
 	LiveSiteAccess,
 	LiveSiteOpenOptions,
 	ProviderSites,
+	PushChanges,
 	SitesProviderId,
 	SiteDomain,
 } from '@studio/providers';
@@ -159,7 +160,7 @@ interface HostSync {
 		signal?: AbortSignal
 	): Promise<
 		| ( Pick< SyncSite, 'name' | 'url' > &
-				Partial< Pick< SyncSite, 'isStaging' | 'environmentType' > > )
+				Partial< Pick< SyncSite, 'isStaging' | 'environmentType' > > & { changes?: PushChanges } )
 		| undefined
 	>;
 	pull(

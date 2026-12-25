@@ -26,6 +26,8 @@ case "$1 $2" in
 	'db tables') echo acme_options,acme_posts,acme_users ;;
 	'db export') echo dump > "$3" ;;
 	'db import') cat >> "$HOME/imported.sql" ;;
+	'eval '*studio_old_*) echo swapped >> "$HOME/swaps.log" ;;
+	'eval '*"'activated' =>"*) echo 'Warning: noise'; echo "$FAKE_REPORT"; exit "\${FAKE_REPORT_EXIT:-0}" ;;
 	'eval '*studio-engine:*) echo "studio-engine:\${FAKE_DB_ENGINE:-mysql}" ;;
 	'eval '*STUDIO_TABLES*) echo php-dump > "$STUDIO_FILE" ;;
 	'eval '*php://stdin*) cat >> "$HOME/php-imported.sql" ;;
@@ -145,6 +147,51 @@ describe.skipIf( process.platform === 'win32' )( 'pushing over SSH', () => {
 		) ) {
 			expect( call.length ).toBeLessThan( 32_767 );
 		}
+	} );
+
+	it.each( [
+		{
+			title: 'resolves with what changed on the site',
+			report:
+				'{"options":[{"name":"blogname","before":"Old","after":"New"}],"plugins":{"activated":[],"deactivated":[]},"content":[]}',
+			exit: '0',
+			changes: {
+				options: [ { name: 'blogname', before: 'Old', after: 'New' } ],
+				plugins: { activated: [], deactivated: [] },
+				content: [],
+			},
+		},
+		{
+			title: 'still pushes when the server can’t say what changed',
+			report: '',
+			exit: '1',
+			changes: undefined,
+		},
+	] )( '$title', async ( { report, exit, changes } ) => {
+		vi.stubEnv( 'FAKE_REPORT', report );
+		vi.stubEnv( 'FAKE_REPORT_EXIT', exit );
+		const local = path.join( server.dir, 'local' );
+		write( path.join( local, 'sql/wp_options.sql' ), 'INSERT INTO `wp_options` VALUES (1);\n' );
+		const archive = path.join( server.dir, 'site.tar.gz' );
+		execFileSync( 'tar', [ '-czf', archive, '-C', local, '.' ] );
+		const content = path.join( server.dir, 'www/wp-content' );
+		mkdirSync( content, { recursive: true } );
+
+		const result = await sshSites.push(
+			undefined,
+			{ id: `deploy@acme.test:${ server.dir }/www`, name: 'Acme', contentDir: content },
+			{
+				kind: 'archive',
+				file: createReadStream( archive ),
+				name: 'site.tar.gz',
+				size: statSync( archive ).size,
+			},
+			{},
+			() => {}
+		);
+
+		expect( result?.changes ).toEqual( changes );
+		expect( existsSync( path.join( server.dir, 'swaps.log' ) ) ).toBe( true );
 	} );
 
 	it( 'goes around WP-CLI’s db commands on a MySQL site that a leftover SQLite drop-in marks, and moves the drop-in to the backup', async () => {

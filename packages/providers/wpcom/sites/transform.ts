@@ -77,14 +77,14 @@ export function transformSitesResponse(
 ): SyncSite[] {
 	const connectedSiteIds = options?.connectedSiteIds ?? [];
 
-	const validatedSites = sites.reduce< SitesEndpointSite[] >( ( acc, rawSite ) => {
+	const validatedSites: SitesEndpointSite[] = [];
+	sites.forEach( ( rawSite ) => {
 		try {
-			return [ ...acc, sitesEndpointSiteSchema.parse( rawSite ) ];
+			validatedSites.push( sitesEndpointSiteSchema.parse( rawSite ) );
 		} catch ( error ) {
 			options?.onParseError?.( error );
-			return acc;
 		}
-	}, [] );
+	} );
 
 	return validatedSites
 		.filter( ( site ) => ! site.is_a8c )

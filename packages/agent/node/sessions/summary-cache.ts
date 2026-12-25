@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import type { AiSessionSummary } from '@studio/agent/protocol/sessions/types';
 
-export async function sessionFileFingerprint( filePath: string ): Promise< string > {
+export async function fingerprint( filePath: string ): Promise< string > {
 	const { ino, size, mtimeNs, ctimeNs } = await stat( filePath, { bigint: true } );
 	return `${ ino }:${ size }:${ mtimeNs }:${ ctimeNs }`;
 }
@@ -12,7 +12,7 @@ export async function readCachedSessionSummary(
 	readSummary: ( filePath: string ) => Promise< AiSessionSummary | undefined >
 ): Promise< AiSessionSummary | undefined > {
 	const cachePath = filePath.replace( /\.jsonl$/, '.studio-summary-v1.json' );
-	const before = await sessionFileFingerprint( filePath );
+	const before = await fingerprint( filePath );
 	try {
 		const cached = JSON.parse( await readFile( cachePath, 'utf8' ) );
 		if (
@@ -33,7 +33,7 @@ export async function readCachedSessionSummary(
 	const temporaryPath = `${ cachePath }.${ randomUUID() }.tmp`;
 	try {
 		// An append, replacement or migration during the read leaves the result uncached.
-		if ( ( await sessionFileFingerprint( filePath ) ) === before ) {
+		if ( ( await fingerprint( filePath ) ) === before ) {
 			await writeFile( temporaryPath, JSON.stringify( { fingerprint: before, summary } ), {
 				mode: 0o600,
 			} );

@@ -1,7 +1,7 @@
 import { hash } from 'node:crypto';
 import { clearTimeout, setTimeout } from 'node:timers';
 import { readNonEmptyLines } from './read-lines';
-import { sessionFileFingerprint } from './summary-cache';
+import { fingerprint as sessionFileFingerprint } from './summary-cache';
 import { extractAiSessionIdFromFilePath } from '@studio/agent/node/sessions/file-naming';
 import {
 	listSessionFilesRecursively,

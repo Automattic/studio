@@ -88,6 +88,7 @@ export const localLlmAi: NonNullable< ProviderServices< LocalLlmConfig >[ 'ai' ]
 		const [ facts ] = entries
 			? await readModelFacts( baseUrl, apiKey, [ entry ], { context: true } )
 			: [ {} ];
+		const images = facts.images ?? config.models.find( ( model ) => model.name === name )?.images;
 		return {
 			piProvider: 'local-llm',
 			apiKey: apiKey ?? NO_KEY,
@@ -113,7 +114,7 @@ export const localLlmAi: NonNullable< ProviderServices< LocalLlmConfig >[ 'ai' ]
 				provider: 'local-llm',
 				baseUrl,
 				reasoning: true,
-				input: facts.images ? [ 'text', 'image' ] : [ 'text' ],
+				input: images ? [ 'text', 'image' ] : [ 'text' ],
 				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 				contextWindow: facts.context ?? UNKNOWN_CONTEXT_WINDOW,
 				maxTokens: 32_000,
@@ -150,6 +151,7 @@ export const localLlmAi: NonNullable< ProviderServices< LocalLlmConfig >[ 'ai' ]
 				id: `${ LOCAL_LLM_MODEL_PREFIX }${ id }`,
 				label: id,
 				supportsImages: facts.images === true,
+				...( facts.images === undefined ? { imagesUnknown: true } : {} ),
 				contextWindow: facts.context,
 				recommended: facts.tools,
 			} )

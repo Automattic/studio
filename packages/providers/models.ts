@@ -1,6 +1,6 @@
 import { AI_PROVIDER_IDS, getProvider } from './registry';
 import type { GITHUB_COPILOT_MODEL_PREFIXES } from './github-copilot/descriptor';
-import type { AccountModel, AiModel, AiProviderId, ProviderId } from './types';
+import type { AccountModel, AiModel, AiProviderId, CatalogModel, ProviderId } from './types';
 import type { WPCOM_AI_MODELS } from './wpcom/descriptor';
 
 export type AiModelId =
@@ -57,6 +57,16 @@ export function getAiModels(
 			return inCatalog( provider, offered.id ) ? [ catalogModel( offered ) ] : [];
 		} ) ?? models
 	);
+}
+
+// A catalog's model with what the account's owner said of its images, when the provider can't tell.
+export function withOwnerImages(
+	model: CatalogModel,
+	offered: readonly AccountModel[] | undefined
+): CatalogModel {
+	return model.imagesUnknown && offered?.find( ( { id } ) => id === model.id )?.supportsImages
+		? { ...model, supportsImages: true }
+		: model;
 }
 
 // A model by its id, and the first provider that serves it.

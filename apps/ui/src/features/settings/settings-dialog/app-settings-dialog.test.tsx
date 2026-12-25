@@ -730,6 +730,55 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		);
 	} );
 
+	it( 'marks a local model as able to see images when its server can’t say', async () => {
+		const model = ( name: string, imagesUnknown?: boolean ) => ( {
+			id: `local-llm/${ name }` as const,
+			label: name,
+			supportsImages: false,
+			...( imagesUnknown ? { imagesUnknown } : {} ),
+		} );
+		const catalog = [ model( 'gemma', true ), model( 'qwen', true ), model( 'reported' ) ];
+		const [ gemma, , reported ] = catalog;
+		const withModels = ( models: typeof catalog ) => {
+			const settings = aiSettings( 'local-llm', [ 'local-llm' ] );
+			settings.accounts[ 'local-llm' ] = { connected: true, method: 'server', models };
+			return settings;
+		};
+		const { connector, user } = await setup( {
+			section: 'ai',
+			overrides: {
+				getAiSettings: async () => withModels( [ gemma, reported ] ),
+				listProviderModels: async () => catalog,
+				selectProviderModels: async ( _, models ) => withModels( models as typeof catalog ),
+			},
+		} );
+
+		// Only for a model that is on and whose server didn't say.
+		const group = within( await findProviderRow( 'local-llm-models' ) );
+		const checkbox = await group.findByRole( 'checkbox', { name: 'Can see images' } );
+		expect( checkbox ).toHaveAccessibleDescription( 'gemma' );
+		expect( checkbox ).not.toBeChecked();
+
+		await user.click( checkbox );
+		await waitFor( () =>
+			expect( connector.selectProviderModels ).toHaveBeenCalledWith( 'local-llm', [
+				{ ...gemma, supportsImages: true },
+				reported,
+			] )
+		);
+		await waitFor( () => expect( checkbox ).toBeEnabled() );
+		expect( checkbox ).toBeChecked();
+
+		await user.click( checkbox );
+		await waitFor( () =>
+			expect( connector.selectProviderModels ).toHaveBeenLastCalledWith( 'local-llm', [
+				gemma,
+				reported,
+			] )
+		);
+		await waitFor( () => expect( checkbox ).not.toBeChecked() );
+	} );
+
 	it( 'keeps model switches disabled while pinning a model enables it', async () => {
 		const models = [ 'First', 'Second', 'Third' ].map( ( label ) => ( {
 			id: `openrouter/example/${ label.toLowerCase() }` as const,

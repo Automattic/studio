@@ -216,6 +216,8 @@ export interface CatalogModel {
 	id: AiModelId;
 	label: string;
 	supportsImages: boolean;
+	// The provider can't tell whether it takes images, so the account's owner may say it does.
+	imagesUnknown?: boolean;
 	reasoning?: boolean;
 	contextWindow?: number;
 	maxTokens?: number;

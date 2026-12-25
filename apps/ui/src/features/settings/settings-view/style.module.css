@@ -456,6 +456,9 @@
 .modelChoice {
 	min-height: var( --control-size );
 }
+.modelImages {
+	padding-block-end: var( --space-2 );
+}
 .modelChoice,
 .modelLabel {
 	font-size: var( --text-xs );

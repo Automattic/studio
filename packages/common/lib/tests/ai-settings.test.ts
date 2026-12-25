@@ -200,6 +200,42 @@ describe( 'ai settings', () => {
 		} );
 	} );
 
+	it( 'keeps which local models see images when the server can’t say and the connection is edited', async () => {
+		writeProviders( {
+			configs: {
+				'local-llm': {
+					method: 'server',
+					baseUrl: 'http://127.0.0.1:8000/v1',
+					models: [
+						{ name: 'gemma', images: true },
+						{ name: 'qwen', images: false },
+					],
+				},
+			},
+		} );
+		vi.stubGlobal(
+			'fetch',
+			vi.fn( async ( url: string ) =>
+				url.endsWith( '/v1/models' )
+					? Response.json( { data: [ { id: 'gemma' }, { id: 'qwen' }, { id: 'new' } ] } )
+					: new Response( '', { status: 404 } )
+			)
+		);
+
+		await connectProvider( getProviderServices( 'local-llm' ), 'server', {
+			address: '127.0.0.1:8000',
+			apiKey: 'key',
+		} );
+
+		expect( await readProviderConfig( 'local-llm' ) ).toMatchObject( {
+			apiKey: 'key',
+			models: [
+				{ name: 'gemma', images: true },
+				{ name: 'qwen', images: false },
+			],
+		} );
+	} );
+
 	it( 'replaces a ChatGPT sign-in with an OpenAI API key', async () => {
 		const ids = [ 'gpt-6.2-sol', 'gpt-6.1-terra' ];
 		vi.stubGlobal(

@@ -165,6 +165,8 @@ Local LLM uses the models a server you run serves, such as [Ollama](https://olla
 
 The model menu offers your server’s chat models, those that can use tools first. To offer fewer models, pick them in **Local LLM models** under **Local LLM** on this page. Chats with a local model don’t need a WordPress.com account and keep working offline. If the model runs with too small a context, the chat says so: raise the context length in your server’s settings. WordPress Studio connects to one server at a time. To switch, connect again with the other address.
 
+Some servers, such as vLLM, don’t say whether a model can read images. WordPress Studio then treats it as text only and doesn’t send it screenshots. If your model can read images, select **Can see images** under it in **Local LLM models**.
+
 Local LLM is only offered in the desktop app, and in WordPress Studio UI when you open it on the same computer.
 
 ### Change or remove an AI provider

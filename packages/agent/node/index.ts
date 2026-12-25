@@ -48,3 +48,5 @@ export {
 } from './browser-utils';
 export { captureScreenshotBuffer } from '@studio/agent/core/tools/screenshot-helpers';
 export { validateBlocks } from '@studio/agent/core/block-validator';
+export { formatCallNotes } from '@studio/agent/node/runtime/call-notes';
+export { AfterChecks, checksSiteChanges } from '@studio/agent/node/runtime/tool-checks';

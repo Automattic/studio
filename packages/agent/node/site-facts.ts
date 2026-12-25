@@ -1,20 +1,12 @@
 import { existsSync, readFileSync } from 'fs';
 import path from 'path';
 import { getWordPressVersion } from '@studio/common/lib/get-wordpress-version';
+import { readWordPressSite } from '@studio/agent/node/site-database';
 import type { SiteInfo } from '@studio/agent/core/types';
 
 // Facts about a local site read from its own files and its SQLite database,
 // read-only and without starting it, one line each, stated on the site_create
 // and site_info results. A fact that can't be read is left out.
-
-function tablePrefix( root: string ): string {
-	try {
-		const config = readFileSync( path.join( root, 'wp-config.php' ), 'utf8' );
-		return config.match( /\$table_prefix\s*=\s*['"](\w+)['"]/ )?.[ 1 ] ?? 'wp_';
-	} catch {
-		return 'wp_';
-	}
-}
 
 /** WP_DEFAULT_THEME, the theme WordPress falls back to (wp-includes/default-constants.php). */
 function defaultTheme( root: string ): string | undefined {
@@ -27,40 +19,6 @@ function defaultTheme( root: string ): string | undefined {
 }
 
 /**
- * The active theme and the theme it loads with (the `stylesheet` and
- * `template` options), from the site's SQLite database opened read-only.
- */
-async function activeThemeOptions(
-	root: string
-): Promise< { stylesheet?: string; template?: string } > {
-	const dbPath = path.join( root, 'wp-content', 'database', '.ht.sqlite' );
-	if ( ! existsSync( dbPath ) ) {
-		return {};
-	}
-	try {
-		const { DatabaseSync } = await import( 'node:sqlite' );
-		// Waits out a running site's write rather than failing.
-		const db = new DatabaseSync( dbPath, { readOnly: true, timeout: 5000 } );
-		try {
-			const rows = db
-				.prepare(
-					`SELECT option_name AS name, option_value AS value FROM ${ tablePrefix(
-						root
-					) }options WHERE option_name IN ('stylesheet', 'template')`
-				)
-				.all() as { name: string; value: string }[];
-			const option = ( name: string ) =>
-				rows.find( ( row ) => row.name === name && row.value )?.value || undefined;
-			return { stylesheet: option( 'stylesheet' ), template: option( 'template' ) };
-		} finally {
-			db.close();
-		}
-	} catch {
-		return {};
-	}
-}
-
-/**
  * The WordPress version and the active theme (with its parent for a child
  * theme) of the local site at `root`, noting a theme that is that version's
  * default: models trained before a default changed assume an older one.
@@ -69,7 +27,10 @@ export async function readSiteFacts( root: string ): Promise< string[] > {
 	const version = getWordPressVersion( root );
 	const known = version !== '-' ? version : undefined;
 	const fallback = defaultTheme( root );
-	const { stylesheet, template } = await activeThemeOptions( root );
+	const [ stylesheet, template ] = await readWordPressSite( root, ( site ) => [
+		site.option( 'stylesheet' ),
+		site.option( 'template' ),
+	] );
 	const wordPress = known ? `WordPress ${ known }'s` : "WordPress's";
 	const describe = ( theme: string ) =>
 		theme === fallback ? `${ theme }, ${ wordPress } default theme` : theme;

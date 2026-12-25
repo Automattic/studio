@@ -1,5 +1,6 @@
 import { isNetworkError } from '@studio/common/lib/network-utils';
 import { reportHandledError } from 'cli/lib/error-reporting';
+import { AfterChecks, checksSiteChanges, formatCallNotes } from '@studio/agent/node';
 import type { AnyStudioAgentTool } from '@studio/agent/node';
 
 // The mistake in Studio's own code behind a failure, if there is one. A tool throws a plain
@@ -37,12 +38,30 @@ export async function runServedTool(
 		// The agent app that called, and the trace its call is part of, for a report of a bug.
 		client?: string;
 		traceparent?: string;
-	} = {}
+	} = {},
+	checks?: AfterChecks
 ) {
+	let notes: string[] = [];
+	const run = () => tool.rawHandler( args as never, context );
 	try {
-		const result = await tool.rawHandler( args as never, context );
+		const result = await ( checks && checksSiteChanges( tool, args )
+			? checks.run(
+					tool.name,
+					args,
+					{
+						surface: 'mcp',
+						signal: context.signal,
+						onNotes: ( found ) => {
+							notes = found;
+						},
+					},
+					run
+			  )
+			: run() );
 		return {
-			content: result.content,
+			content: notes.length
+				? [ ...result.content, { type: 'text' as const, text: formatCallNotes( notes ) } ]
+				: result.content,
 			structuredContent: result.structuredContent,
 			_meta: result._meta,
 			isError: false,
@@ -57,7 +76,12 @@ export async function runServedTool(
 		}
 		const message = error instanceof Error ? error.message : String( error );
 		return {
-			content: [ { type: 'text' as const, text: message } ],
+			content: [
+				{
+					type: 'text' as const,
+					text: notes.length ? `${ message }\n${ formatCallNotes( notes ) }` : message,
+				},
+			],
 			isError: true,
 		};
 	}

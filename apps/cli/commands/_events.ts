@@ -33,7 +33,7 @@ import {
 	mcpEventsSocketPath,
 } from 'cli/lib/daemon-client';
 import { getSiteDetails } from 'cli/lib/site-details';
-import { isSiteRunning } from 'cli/lib/site-utils';
+import { getSitesRunningStatus, isSiteRunning } from 'cli/lib/site-utils';
 import { SocketServer } from 'cli/lib/socket';
 import { SITE_PROCESS_PREFIX } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
@@ -45,44 +45,57 @@ function toSiteDetails( site: ConfigSite ) {
 	return siteDetailsSchema.parse( getSiteDetails( site ) );
 }
 
-const emitSiteEvent = sequential(
-	async ( event: SITE_EVENTS, siteId: string, running?: boolean ): Promise< void > => {
-		const cliConfig = await readConfig();
-		const site = cliConfig.sites.find( ( s ) => s.id === siteId );
-		const payload: SiteEvent = {
-			event,
-			siteId,
-			// Use provided running status, or query process manager if not provided
-			running: running ?? ( await isSiteRunning( siteId ) ),
-			site: site ? toSiteDetails( site ) : undefined,
-		};
+const queueSiteEvents = sequential( ( send: () => Promise< void > ) => send() );
 
-		logger.reportKeyValuePair( 'site-event', JSON.stringify( payload ) );
-	}
-);
+function reportSiteEvent(
+	event: SITE_EVENTS,
+	siteId: string,
+	running: boolean,
+	site?: ConfigSite
+) {
+	const payload: SiteEvent = {
+		event,
+		siteId,
+		running,
+		site: site ? toSiteDetails( site ) : undefined,
+	};
+	logger.reportKeyValuePair( 'site-event', JSON.stringify( payload ) );
+}
+
+function emitSiteEvent( event: SITE_EVENTS, siteId: string, running?: boolean ) {
+	return queueSiteEvents( async () => {
+		const { sites } = await readConfig();
+		const site = sites.find( ( s ) => s.id === siteId );
+		reportSiteEvent( event, siteId, running ?? ( await isSiteRunning( siteId ) ), site );
+	} );
+}
 
 async function emitAllSitesStatus(): Promise< void > {
-	const cliConfig = await readConfig();
-	for ( const site of cliConfig.sites ) {
+	const { sites } = await readConfig();
+	if ( ! sites.length ) {
+		return;
+	}
+	const running = await getSitesRunningStatus( sites );
+	for ( const site of sites ) {
 		if ( site.path && ( await isEmptyDir( site.path ).catch( () => true ) ) ) {
 			await removeSiteFromConfig( site.id );
-			await emitSiteEvent( SITE_EVENTS.DELETED, site.id );
+			reportSiteEvent( SITE_EVENTS.DELETED, site.id, false );
 			continue;
 		}
-		await emitSiteEvent( SITE_EVENTS.UPDATED, site.id );
+		// A failed list leaves the map empty. Keep checking individual sites in that case.
+		reportSiteEvent(
+			SITE_EVENTS.UPDATED,
+			site.id,
+			running.get( site.id ) ?? ( await isSiteRunning( site.id ) ),
+			site
+		);
 	}
 }
 
 async function emitAllSitesStopped(): Promise< void > {
-	const cliConfig = await readConfig();
-	for ( const site of cliConfig.sites ) {
-		const payload: SiteEvent = {
-			event: SITE_EVENTS.UPDATED,
-			siteId: site.id,
-			running: false,
-			site: toSiteDetails( site ),
-		};
-		logger.reportKeyValuePair( 'site-event', JSON.stringify( payload ) );
+	const { sites } = await readConfig();
+	for ( const site of sites ) {
+		reportSiteEvent( SITE_EVENTS.UPDATED, site.id, false, site );
 	}
 }
 
@@ -229,10 +242,10 @@ export async function runCommand( listener: EventsListener = 'desktop' ): Promis
 	} );
 
 	bus.on( 'daemon-kill', () => {
-		void emitAllSitesStopped();
+		void queueSiteEvents( emitAllSitesStopped );
 	} );
 
-	await emitAllSitesStatus();
+	await queueSiteEvents( emitAllSitesStatus );
 }
 
 export async function commandHandler( listener?: EventsListener ) {

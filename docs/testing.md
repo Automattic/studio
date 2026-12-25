@@ -74,7 +74,7 @@ Run the affected cases whenever you change the agent's prompt, tools, result sha
 
 ## CI
 
-Buildkite runs the checks in [`.buildkite/pipeline.yml`](../.buildkite/pipeline.yml). GitHub requires Lint, Unit Tests, E2E Tests and CLI E2E Tests before merge.
+Buildkite runs the checks in [`.buildkite/pipeline.yml`](../.buildkite/pipeline.yml), and GitHub Actions runs the Windows half of the unit, CLI E2E and desktop E2E tests in [`windows-tests.yml`](../.github/workflows/windows-tests.yml), with the same scripts and path rules. GitHub requires Lint, Unit Tests, E2E Tests and CLI E2E Tests before merge.
 
 | Check                 | Platforms                           | When                                                                                                                           |
 | --------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |

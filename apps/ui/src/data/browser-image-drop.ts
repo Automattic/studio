@@ -2,6 +2,7 @@ import {
 	STUDIO_CHAT_MAX_IMAGE_BYTES,
 	isStudioChatImageMimeType,
 } from '@studio/agent/protocol/chat-images';
+import { decodeImageBytes } from './image-bytes';
 
 const imageExtension = /\.(?:png|jpe?g|gif|webp)$/i;
 
@@ -38,10 +39,8 @@ export function readDroppedDataImage( source: string ): Blob | 'too-large' | nul
 	if ( source.length - header[ 0 ].length > Math.ceil( STUDIO_CHAT_MAX_IMAGE_BYTES / 3 ) * 4 ) {
 		return 'too-large';
 	}
-	const bytes = atob( source.slice( header[ 0 ].length ) );
-	return new Blob( [ Uint8Array.from( bytes, ( byte ) => byte.charCodeAt( 0 ) ) ], {
-		type: mimeType,
-	} );
+	const bytes = decodeImageBytes( source.slice( header[ 0 ].length ) );
+	return new Blob( [ bytes ], { type: mimeType } );
 }
 
 export function getDroppedImageName( source: string, mimeType: string ): string {

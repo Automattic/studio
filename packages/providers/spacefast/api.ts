@@ -4,6 +4,8 @@ import type { PushFile, SiteCreationVisibility } from '../types';
 export const API_URL = 'https://api.spacefast.com';
 export const CLIENT_ID = 'wordpress-studio';
 const UPLOAD_CONCURRENCY = 6;
+const MANIFEST_BATCH_FILES = 16;
+const MANIFEST_BATCH_BYTES = 1024 * 1024;
 const VERSION_POLL_INTERVAL_MS = 1000;
 const VERSION_POLL_TIMEOUT_MS = 10 * 60 * 1000;
 const MAX_UPLOAD_PAGES = 1000;
@@ -177,6 +179,41 @@ async function sha256( bytes: Uint8Array ): Promise< string > {
 	).join( '' );
 }
 
+async function buildManifest( files: PushFile[], signal?: AbortSignal ) {
+	const sorted = [ ...files ].sort( ( a, b ) => a.path.localeCompare( b.path ) );
+	const manifest = [];
+	for ( let start = 0; start < sorted.length;  ) {
+		// A file larger than the batch budget is read on its own.
+		let end = start + 1;
+		let bytes = sorted[ start ].size;
+		while (
+			end < sorted.length &&
+			end - start < MANIFEST_BATCH_FILES &&
+			bytes + sorted[ end ].size <= MANIFEST_BATCH_BYTES
+		) {
+			bytes += sorted[ end ].size;
+			end++;
+		}
+
+		// Finish open reads before the caller can clean up the export on failure.
+		const batch = await Promise.allSettled(
+			sorted.slice( start, end ).map( async ( file ) => {
+				signal?.throwIfAborted();
+				const contents = await file.read();
+				signal?.throwIfAborted();
+				return { path: file.path, size: file.size, sha256: await sha256( contents ) };
+			} )
+		);
+		for ( const result of batch ) {
+			if ( result.status === 'rejected' ) throw result.reason;
+			manifest.push( result.value );
+		}
+		start = end;
+	}
+	signal?.throwIfAborted();
+	return manifest;
+}
+
 // Publishes the files as a new live version of a Space. Only files whose content changed since the
 // previous version are uploaded. Resolves with null when nothing changed.
 export async function publishFiles(
@@ -189,15 +226,7 @@ export async function publishFiles(
 ): Promise< { versionId: string | null } > {
 	const spaceRoute = `/v1/spaces/${ encodeURIComponent( spaceId ) }`;
 	const byPath = new Map( files.map( ( file ) => [ file.path, file ] ) );
-	const manifest = [];
-	for ( const file of [ ...files ].sort( ( a, b ) => a.path.localeCompare( b.path ) ) ) {
-		signal?.throwIfAborted();
-		manifest.push( {
-			path: file.path,
-			size: file.size,
-			sha256: await sha256( await file.read() ),
-		} );
-	}
+	const manifest = await buildManifest( files, signal );
 
 	const {
 		data: { versionId, upload: firstUpload },

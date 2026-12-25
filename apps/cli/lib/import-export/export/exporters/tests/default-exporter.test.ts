@@ -2,6 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { promisify } from 'util';
+import ignore from 'ignore';
 import yauzl from 'yauzl';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { DefaultExporter } from '../default-exporter';
@@ -156,6 +157,45 @@ describe( 'DefaultExporter', () => {
 				'wp-content/uploads/photo.jpg': 0,
 				'wp-content/plugins/p/p.php': 8,
 			} );
+		} );
+
+		it( 'skips excluded subtrees before inspecting individual files', async () => {
+			const excluded = [
+				'wp-content/cache/page.html',
+				'wp-content/plugins/p/node_modules/lib/index.js',
+				'wp-content/plugins/p/.git/objects/data',
+			];
+			for ( const name of excluded ) {
+				fs.mkdirSync( p( sitePath, path.dirname( name ) ), { recursive: true } );
+				fs.writeFileSync( p( sitePath, name ), 'ignored' );
+			}
+			using checked = vi.spyOn( DefaultExporter.prototype, 'isExactPathExcluded' );
+			const entries = await exportZip();
+			expect( entries ).toHaveProperty( [ 'wp-content/plugins/p/p.php' ] );
+			for ( const name of excluded ) {
+				expect( entries ).not.toHaveProperty( [ name ] );
+				expect( checked ).not.toHaveBeenCalledWith( path.normalize( name ) );
+			}
+		} );
+
+		it( 'preserves similarly named files and directories in a filtered selection', async () => {
+			const plugin = p( sitePath, 'wp-content', 'plugins', 'p' );
+			fs.writeFileSync( p( plugin, 'node_modules' ), 'file' );
+			fs.mkdirSync( p( plugin, 'cache' ) );
+			fs.writeFileSync( p( plugin, 'cache', 'page.php' ), 'plugin file' );
+			fs.mkdirSync( p( plugin, '.GIT' ) );
+			fs.writeFileSync( p( plugin, '.GIT', 'keep' ), 'mixed case' );
+
+			const entries = await exportZip( {
+				specificSelectionPaths: [ 'plugins/p' ],
+				ignoreFilter: ignore().add( 'wp-content/plugins/p/p.php' ),
+			} );
+			expect( Object.keys( entries ).sort() ).toEqual( [
+				'meta.json',
+				'wp-content/plugins/p/.GIT/keep',
+				'wp-content/plugins/p/cache/page.php',
+				'wp-content/plugins/p/node_modules',
+			] );
 		} );
 
 		it( 'archives wp-config.php unless it is excluded', async () => {

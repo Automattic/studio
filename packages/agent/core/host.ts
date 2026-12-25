@@ -40,6 +40,7 @@ export interface HostSite {
 	phpVersion: string;
 	adminUsername?: string;
 	adminPassword?: string;
+	enableDebugLog?: boolean;
 }
 
 export interface WpCliOutput {
@@ -275,6 +276,9 @@ export interface StudioAgentHost {
 	// The agent is another app's, whose model no tool can call: it designs a site by answering the
 	// design steps' questions itself, unless the user picks from `designModels`.
 	agentDesigns?: boolean;
+	// Blocks Engine's PHP transformer, which html-to-blocks runs in a site's WordPress: the file
+	// that loads it, and its version. No host provides it yet.
+	blocksEngine?(): Promise< { bootstrap: string; version: string } >;
 	// Opens a live site, as `<provider>:<id>`, whose provider lets the agent change it with WP-CLI
 	// and its files; nothing for another provider's. The file tools and the tools that change a site then work there.
 	openLiveSite?(

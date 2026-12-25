@@ -7,6 +7,7 @@ import { getSharedBrowser } from '@studio/agent/node/browser-utils';
 
 export {
 	pageBrowserCheck,
+	pageHtml,
 	pageStatus,
 	type PageOptions,
 	type PageSignIn,

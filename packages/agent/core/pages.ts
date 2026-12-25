@@ -42,6 +42,7 @@ export type SignInCookies = () => Promise< { name: string; value: string }[] >;
 export type PageSignIn = boolean | SignInCookies;
 
 const statuses = new WeakMap< Page, number >();
+const responses = new WeakMap< Page, Response >();
 const browserChecks = new WeakMap< Page, string >();
 
 // The line of the page's title or opening text that reads like a browser check.
@@ -86,14 +87,15 @@ async function waitOutBrowserCheck( page: Page ): Promise< { check?: string; sta
 	return { check, status };
 }
 
-export type PageTarget = { url: string; signIn?: PageSignIn } | { html: string };
+export type PageTarget = { url: string; signIn?: PageSignIn } | { html: string; at?: string };
 
 // A browser the page tools open pages in.
 export interface PageBrowser {
 	/**
 	 * Opens a page and resolves once it has loaded. `signIn` opens a site page as the site's
 	 * administrator; a Studio site page that sends the browser to its login form is opened that way
-	 * too. `html` renders a document of its own.
+	 * too. `html` renders a document of its own, served at `at` when given, so the site's
+	 * stylesheets it links are of its own origin and their rules readable.
 	 */
 	open( target: PageTarget, options?: PageOptions ): Promise< Page >;
 	// Fetches a text resource, such as a site's robots.txt, without a page.
@@ -157,7 +159,13 @@ async function openPage(
 			await page.addInitScript( options.initScript );
 		}
 		let url: string;
-		if ( 'html' in target ) {
+		if ( 'html' in target && target.at ) {
+			const { html } = target;
+			url = target.at;
+			await page.route( url, ( route ) =>
+				route.fulfill( { status: 200, contentType: 'text/html; charset=utf-8', body: html } )
+			);
+		} else if ( 'html' in target ) {
 			if ( ! source.documentUrl ) {
 				await page.setContent( target.html, { waitUntil: 'load' } );
 				statuses.set( page, 0 );
@@ -215,6 +223,9 @@ async function openPage(
 			);
 		}
 		statuses.set( page, status );
+		if ( response && 'url' in target ) {
+			responses.set( page, response );
+		}
 		return page;
 	} catch ( error ) {
 		await page.close().catch( () => {} );
@@ -225,6 +236,14 @@ async function openPage(
 // The HTTP status of the page's own response; 0 for a rendered document.
 export function pageStatus( page: Page ): number {
 	return statuses.get( page ) ?? 0;
+}
+
+// The HTML the server sent for a site page, before its scripts ran; undefined for a rendered document.
+export async function pageHtml( page: Page ): Promise< string | undefined > {
+	return responses
+		.get( page )
+		?.text()
+		.catch( () => undefined );
 }
 
 // The text of the browser check the page still showed once openPage gave up waiting on it.

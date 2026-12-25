@@ -28,13 +28,13 @@ const STYLESHEET_HEADERS: HeadersInit | undefined =
 					'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36',
 		  };
 
-const slugify = ( name: string ) =>
+export const slugify = ( name: string ) =>
 	name
 		.toLowerCase()
 		.replace( /[^a-z0-9]+/g, '-' )
 		.replace( /^-+|-+$/g, '' );
 
-async function fetchOk( url: string, init?: RequestInit ): Promise< Response > {
+export async function fetchOk( url: string, init?: RequestInit ): Promise< Response > {
 	const response = await fetch( url, init );
 	if ( ! response.ok ) {
 		throw new Error( `${ url } responded with HTTP ${ response.status }` );
@@ -59,15 +59,16 @@ function parseFontFaces( css: string ): StylesheetFace[] {
 			continue;
 		}
 		const style = read( 'font-style' ) ?? 'normal';
-		const weight = Number( read( 'font-weight' ) ?? 400 );
+		// One weight, or the range "400 700" a variable font is served with.
+		const weights = ( read( 'font-weight' ) ?? '400' ).split( /\s+/ ).map( Number );
 		const face = faces.get( `${ url } ${ style }` );
 		if ( face ) {
-			face.weights.push( weight );
+			face.weights.push( ...weights );
 		} else {
 			faces.set( `${ url } ${ style }`, {
 				family,
 				style,
-				weights: [ weight ],
+				weights,
 				url,
 				unicodeRange: read( 'unicode-range' ),
 				subset,

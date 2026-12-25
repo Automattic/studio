@@ -74,6 +74,11 @@ async function getAvailableSiteTranslations( wpVersion: string ) {
 }
 
 export async function getPreferredSiteLanguage( wpVersion = 'latest' ): Promise< string > {
+	const preferredLanguage = await getAppLocale();
+	if ( preferredLanguage === defaultTranslation.language ) {
+		return preferredLanguage;
+	}
+
 	const availableTranslations = await getAvailableSiteTranslations( wpVersion );
 	const availableLanguages: string[] = availableTranslations
 		// Change format to conform locale representation
@@ -90,7 +95,6 @@ export async function getPreferredSiteLanguage( wpVersion = 'latest' ): Promise<
 		// Filter special locales
 		.filter( ( item ) => SKIP_LOCALE_TAGS.every( ( tagToSkip ) => ! item.endsWith( tagToSkip ) ) );
 
-	const preferredLanguage = await getAppLocale();
 	return match( [ preferredLanguage ], availableLanguages, DEFAULT_LOCALE )
 		.split( '-' )
 		.join( '_' );

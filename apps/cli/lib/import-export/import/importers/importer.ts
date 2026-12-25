@@ -94,20 +94,27 @@ abstract class BaseImporter extends ImportExportEventEmitter implements Importer
 		this.emit( ImportEvents.IMPORT_DATABASE_START );
 
 		const sortedSqlFiles = sqlFiles.sort( ( a, b ) => a.localeCompare( b ) );
-		let processedFiles = 0;
-		const totalFiles = sortedSqlFiles.length;
 		const previousTables = await this.listTables( site );
+		await this.importSqlFiles( site, sortedSqlFiles );
+		await this.useImportedTablePrefix( site, previousTables );
+		await updateSiteUrl( site );
+		await this.upgradeDatabase( site );
+		this.emit( ImportEvents.IMPORT_DATABASE_COMPLETE );
+	}
 
-		for ( const sqlFile of sortedSqlFiles ) {
+	protected reportSqlFile( files: string[], index: number ) {
+		this.emit( ImportEvents.IMPORT_DATABASE_PROGRESS, {
+			currentFile: path.basename( files[ index ] ),
+			processedFiles: index + 1,
+			totalFiles: files.length,
+		} );
+	}
+
+	protected async importSqlFiles( site: ConfigSite, files: string[] ) {
+		for ( const [ index, sqlFile ] of files.entries() ) {
 			const sqlTempFile = `${ generateBackupFilename( 'sql' ) }.sql`;
 			const tmpPath = path.join( site.path, sqlTempFile );
-			processedFiles++;
-
-			this.emit( ImportEvents.IMPORT_DATABASE_PROGRESS, {
-				currentFile: path.basename( sqlFile ),
-				processedFiles,
-				totalFiles,
-			} );
+			this.reportSqlFile( files, index );
 
 			try {
 				await move( sqlFile, tmpPath );
@@ -129,29 +136,31 @@ abstract class BaseImporter extends ImportExportEventEmitter implements Importer
 					}
 				);
 
-				const exitCode = await command.response.exitCode;
-				const stderr = await command.response.stderrText;
-
-				if ( stderr ) {
-					console.error( sprintf( __( 'Error during import of %s:' ), sqlFile ), stderr );
-				}
-
-				if ( exitCode !== 0 ) {
-					throw new LoggerError(
-						sprintf( __( 'Database import failed: %s' ), summarizeWpCliStderr( stderr ) ),
-						undefined,
-						'database_import'
-					);
-				}
+				this.checkImport(
+					sqlFile,
+					await command.response.exitCode,
+					await command.response.stderrText
+				);
 			} finally {
 				await this.safelyDeletePath( tmpPath );
 			}
 		}
+	}
 
-		await this.useImportedTablePrefix( site, previousTables );
-		await updateSiteUrl( site );
-		await this.upgradeDatabase( site );
-		this.emit( ImportEvents.IMPORT_DATABASE_COMPLETE );
+	protected checkImport( sqlFile: string, exitCode: number, stderr: string ) {
+		if ( stderr ) {
+			console.error( sprintf( __( 'Error during import of %s:' ), sqlFile ), stderr );
+		}
+		if ( exitCode !== 0 ) {
+			throw new LoggerError(
+				sprintf(
+					__( 'Database import failed: %s' ),
+					summarizeWpCliStderr( stderr ) || path.basename( sqlFile )
+				),
+				undefined,
+				'database_import'
+			);
+		}
 	}
 
 	// A database from an older WordPress would otherwise send wp-admin to its "Database Update
@@ -409,9 +418,85 @@ abstract class BaseBackupImporter extends BaseImporter {
 	}
 }
 
+// Keep sqlite import's bootstrap phase and a separate driver and parser for each file.
+const importTables = `WP_CLI::add_command( 'studio-import-tables', static function () {
+	$dir = getenv( 'STUDIO_IMPORT_DIR' );
+	$count = (int) getenv( 'STUDIO_IMPORT_COUNT' );
+	for ( $i = 0; $i < $count; ++$i ) {
+		fwrite( STDOUT, PHP_EOL . "studio-import:$i" . PHP_EOL );
+		WP_CLI::run_command(
+			[ 'sqlite', 'import', "$dir/$i.sql" ],
+			[ 'enable-ast-driver' => true ]
+		);
+		// Release any driver cycles still holding a transaction before the next file.
+		gc_collect_cycles();
+	}
+	fwrite( STDOUT, PHP_EOL . 'studio-import:done' . PHP_EOL );
+}, [ 'when' => 'after_wp_config_load' ] );`;
+
 export class JetpackImporter extends BaseBackupImporter {
 	// Jetpack importer follows merge strategy to support selective sync
 	protected shouldCleanUpBeforeImport = false;
+
+	protected async importSqlFiles( site: ConfigSite, files: string[] ) {
+		if ( files.length < 2 ) {
+			return super.importSqlFiles( site, files );
+		}
+
+		// Use the private extraction directory and keep archive names out of PHP and argv.
+		const root = await fs.promises.realpath( this.backup.extractionDirectory );
+		const dir = await fs.promises.mkdtemp( path.join( root, 'sql-' ) );
+		try {
+			for ( const [ index, file ] of files.entries() ) {
+				const source = await fs.promises.realpath( file );
+				if (
+					! source.startsWith( root + path.sep ) ||
+					! ( await fs.promises.lstat( file ) ).isFile()
+				) {
+					throw new LoggerError(
+						sprintf( __( 'Database import failed: %s' ), path.basename( file ) ),
+						undefined,
+						'database_import'
+					);
+				}
+				await fs.promises.rename( source, path.join( dir, `${ index }.sql` ) );
+			}
+			await using command = await runWpCliCommand(
+				site,
+				[
+					'studio-import-tables',
+					`--exec=${ importTables }`,
+					'--skip-plugins',
+					'--skip-themes',
+					'--quiet',
+				],
+				{
+					requireSqliteCliCommand: true,
+					phpVersion: this.resolvePhpVersion( site ),
+					env: { STUDIO_IMPORT_DIR: dir, STUDIO_IMPORT_COUNT: String( files.length ) },
+					streamStdout: true,
+				}
+			);
+			let next = 0;
+			let complete = false;
+			for await ( const line of createInterface( { input: command.response.stdout } ) ) {
+				if ( next < files.length && line === `studio-import:${ next }` ) {
+					this.reportSqlFile( files, next );
+					next++;
+				} else if ( next === files.length && line === 'studio-import:done' ) {
+					complete = true;
+				}
+			}
+			const exitCode = await command.response.exitCode;
+			this.checkImport(
+				files[ Math.max( 0, next - 1 ) ],
+				complete ? exitCode : 1,
+				await command.response.stderrText
+			);
+		} finally {
+			await this.safelyDeletePath( dir );
+		}
+	}
 
 	protected async parseMetaFile( site: ConfigSite ): Promise< MetaFileData | undefined > {
 		const metaFilePath = this.backup.metaFile;

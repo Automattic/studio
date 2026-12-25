@@ -11,6 +11,8 @@ import { getAiSessionsDirectoryForDate } from '@studio/agent/node/sessions/paths
 import { readNonEmptyLines } from '@studio/agent/node/sessions/read-lines';
 import { readAiSessionSummaryFromEntries } from '@studio/agent/node/sessions/summary';
 import { isPiHeader } from '@studio/agent/protocol/sessions/summarize-entries';
+import { captureException } from '@studio/common/lib/error-reporting';
+import { lockFileAsync, unlockFileAsync } from '@studio/common/lib/lockfile';
 import { readCachedSessionSummary } from './summary-cache';
 import type {
 	CustomEntry,
@@ -211,6 +213,31 @@ async function readHeaderId( file: FileHandle ): Promise< string | undefined > {
 	}
 }
 
+// Other app processes can choose the same parent between recheck and append.
+// A crashed writer leaves a lock for seconds. Bound the wait and keep rechecking
+// the transcript even without the lock, since Pi can write independently.
+async function tryLockAppend( rootDirectory: string, stats: BigIntStats ) {
+	const key = crypto
+		.createHash( 'sha256' )
+		.update( `${ stats.dev }:${ stats.ino }` )
+		.digest( 'hex' );
+	const lockPath = path.resolve( rootDirectory, `.studio-append-${ key }.lock` );
+	for ( let attempt = 0; ; attempt++ ) {
+		try {
+			await lockFileAsync( lockPath, { wait: 0 } );
+			return {
+				[ Symbol.asyncDispose ]: () => unlockFileAsync( lockPath ).catch( captureException ),
+			};
+		} catch ( error ) {
+			const code = ( error as NodeJS.ErrnoException ).code;
+			if ( code === 'EACCES' || code === 'EPERM' || code === 'EROFS' ) return;
+			if ( code !== 'ELOCKED' ) throw error;
+			if ( attempt === 12 ) return;
+			await delay( 1 );
+		}
+	}
+}
+
 // Start the chain before the directory lookup, which can finish out of order.
 // A prefix and the full id can both refer to the same transcript.
 const pendingWrites = new Map< string, Promise< void > >();
@@ -239,7 +266,10 @@ export async function withSessionWrite(
 		await migrateLegacyFileInPlace( filePath, '~/Studio' );
 		const flags = mode === 'append' ? fs.constants.O_RDWR | fs.constants.O_APPEND : 'r';
 		await using original = await fs.open( filePath, flags );
-		const initial = await original.stat( { bigint: true } );
+		const identity = await original.stat( { bigint: true } );
+		await using lock =
+			mode === 'append' ? await tryLockAppend( rootDirectory, identity ) : undefined;
+		const initial = lock ? await original.stat( { bigint: true } ) : identity;
 		const sameFile = ( stats: BigIntStats ) =>
 			stats.ino === initial.ino && stats.dev === initial.dev;
 		let expectedId = resolved?.id;

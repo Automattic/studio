@@ -2,6 +2,7 @@ import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import * as locks from '@studio/common/lib/lockfile';
 import { readChatQueues, writeChatQueue } from '../queue';
 import {
 	appendModelChangeEntry,
@@ -438,4 +439,59 @@ it.each( [ 'save', 'clear' ] )( 'checks the chat again before a queue %s', async
 	).rejects.toThrow( 'not found' );
 	expect( await readChatQueues( root ) ).toEqual( [ { ...existing, sessionId: id } ] );
 	expect( await fs.readdir( folder ) ).toEqual( before );
+} );
+
+it( 'checks the parent after a different process finishes its write', async () => {
+	const { id, filePath } = await createAiSession( root );
+	const acquire = locks.lockFileAsync;
+	const lock = vi.spyOn( locks, 'lockFileAsync' );
+	lock.mockImplementationOnce( async ( lockPath, options ) => {
+		await acquire( lockPath, { wait: 0 } );
+		try {
+			await acquire( lockPath, options );
+		} finally {
+			await fs.appendFile( filePath, '{"id":"from-other"}\n' );
+			await locks.unlockFileAsync( lockPath );
+		}
+	} );
+
+	await appendModelChangeEntry( root, id, '', 'mine' );
+	expect( lock ).toHaveBeenCalledTimes( 2 );
+	const lockPath = lock.mock.calls[ 0 ][ 0 ];
+	expect( lock.mock.calls[ 1 ][ 0 ] ).toBe( lockPath );
+	await expect( fs.stat( lockPath ) ).rejects.toMatchObject( { code: 'ENOENT' } );
+	const entries = await readPiFileEntries( filePath );
+	expect( entries.at( -1 ) ).toMatchObject( { parentId: 'from-other', modelId: 'mine' } );
+} );
+
+it( 'keeps queue saves and clears independent of the append lock', async () => {
+	const { id } = await createAiSession( root );
+	const lock = vi.spyOn( locks, 'lockFileAsync' );
+	await writeChatQueue( root, id, queue );
+	await writeChatQueue( root, id, { messages: [] } );
+	expect( lock ).not.toHaveBeenCalled();
+} );
+
+it.each( [ 'EACCES', 'ELOCKED' ] )(
+	'rechecks the parent when a lock is unavailable with %s',
+	async ( code ) => {
+		const { id, filePath } = await createAiSession( root );
+		const busy = Object.assign( new Error( 'lock unavailable' ), { code } );
+		const lock = vi.spyOn( locks, 'lockFileAsync' ).mockRejectedValue( busy );
+		const unlock = vi.spyOn( locks, 'unlockFileAsync' );
+		await saveWithConcurrentEdit( id, filePath, async ( attempt ) => {
+			if ( attempt === 1 ) await fs.appendFile( filePath, '{"id":"peer"}\n' );
+		} );
+		expect( lock ).toHaveBeenCalled();
+		expect( unlock ).not.toHaveBeenCalled();
+		const entries = await readPiFileEntries( filePath );
+		expect( entries.at( -1 ) ).toMatchObject( { parentId: 'peer' } );
+	}
+);
+
+it( 'reports unexpected lock errors before writing the chat', async () => {
+	const { id, filePath } = await createAiSession( root );
+	vi.spyOn( locks, 'lockFileAsync' ).mockRejectedValueOnce( new Error( 'unexpected' ) );
+	await expect( appendModelChangeEntry( root, id, '', 'mine' ) ).rejects.toThrow( 'unexpected' );
+	expect( await readPiFileEntries( filePath ) ).toHaveLength( 1 );
 } );

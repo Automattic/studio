@@ -28,9 +28,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Unit 1/3, script: run-unit-tests.sh windows, shard: 0, shards: 3 }
-          - { name: Unit 2/3, script: run-unit-tests.sh windows, shard: 1, shards: 3 }
-          - { name: Unit 3/3, script: run-unit-tests.sh windows, shard: 2, shards: 3 }
+          - { name: Unit 1/4, script: run-unit-tests.sh windows, shard: 0, shards: 4 }
+          - { name: Unit 2/4, script: run-unit-tests.sh windows, shard: 1, shards: 4 }
+          - { name: Unit 3/4, script: run-unit-tests.sh windows, shard: 2, shards: 4 }
+          - { name: Unit 4/4, script: run-unit-tests.sh windows, shard: 3, shards: 4 }
           - { name: CLI E2E, script: run-cli-e2e-tests.sh windows }
           - { name: Desktop E2E, script: run-e2e-tests.sh windows x64 }
     env:

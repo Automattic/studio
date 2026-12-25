@@ -20,6 +20,8 @@ vi.mock( 'cli/lib/dependency-management/php-binary', () => ( {
 vi.mock( 'cli/lib/site-runtime-stats', () => ( {
 	recordSiteRuntimeUsage: vi.fn(),
 } ) );
+// On Windows, the real one samples processes through PowerShell for several seconds.
+vi.mock( 'cli/lib/stalled-php', () => ( { diagnoseStalledPhp: vi.fn() } ) );
 vi.mock( 'cli/lib/sqlite-collations', () => ( {
 	getSiteDatabasePath: vi.fn(
 		( sitePath: string ) => `${ sitePath }/wp-content/database/.ht.sqlite`

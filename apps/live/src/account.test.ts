@@ -30,7 +30,11 @@ function memoryIndexedDb() {
 		setTimeout( () => done.oncomplete?.() );
 		return Object.assign( done, { objectStore: () => store } );
 	};
-	return { open: () => request( { createObjectStore: () => undefined, transaction } ) };
+	const transactions = vi.fn( ( _store: string, _mode: IDBTransactionMode ) => transaction() );
+	return {
+		open: () => request( { createObjectStore: () => undefined, transaction: transactions } ),
+		transactions,
+	};
 }
 
 const indexedDb = memoryIndexedDb();
@@ -206,6 +210,74 @@ it( 'keeps no chat that was being read while the data was deleted', async () => 
 	} );
 	await reading;
 	expect( [ ...values.keys() ] ).toEqual( [ 'settings' ] );
+} );
+
+it( 'keeps a complete page and resumes at the first unfinished entry after a disconnect', async () => {
+	const live = new LiveChats( vi.fn() );
+	chats = [ remoteChat( 'c1', { entryCount: 3 } ) ];
+	await live.refresh();
+	indexedDb.transactions.mockClear();
+	const part = ( seq: number ) => ( {
+		seq,
+		part: 0,
+		parts: 1,
+		data: base64( { type: 'custom', id: 'e' + seq } ),
+	} );
+	const split = part( 2 );
+	const first = { ...split, parts: 2, data: split.data.slice( 0, 8 ) };
+	const second = { ...split, part: 1, parts: 2, data: split.data.slice( 8 ) };
+	answers[ 'GET /api/chats/c1/entries?after=-1' ] = [
+		() => ( { parts: [ part( 1 ), part( 0 ), first ], entryCount: 3, more: true } ),
+	];
+	answers[ 'GET /api/chats/c1/entries?after=1' ] = [
+		() => Promise.reject( new Error( 'offline' ) ),
+		() => ( { parts: [ second, first ], entryCount: 3, more: false } ),
+	];
+	expect( ( await live.read( 'c1' ) )?.entries.map( ( entry ) => entry.id ) ).toEqual( [
+		'e0',
+		'e1',
+	] );
+	expect(
+		indexedDb.transactions.mock.calls.filter( ( [ , mode ] ) => mode === 'readwrite' )
+	).toHaveLength( 1 );
+	expect( await kvGet( 'chat:c1' ) ).toMatchObject( {
+		entryCount: 2,
+		synced: 2,
+		lastEntryId: 'e1',
+	} );
+	expect( ( await live.read( 'c1' ) )?.entries.map( ( entry ) => entry.id ) ).toEqual( [
+		'e0',
+		'e1',
+		'e2',
+	] );
+	expect( await kvGet( 'chat:c1' ) ).toMatchObject( {
+		entryCount: 3,
+		synced: 3,
+		lastEntryId: 'e2',
+	} );
+} );
+
+it( 'does not rewind the chat when an earlier page arrives late', async () => {
+	const live = new LiveChats( vi.fn() );
+	chats = [ remoteChat( 'c1', { entryCount: 2 } ) ];
+	await live.refresh();
+	const first = { seq: 0, part: 0, parts: 1, data: base64( { type: 'custom', id: 'e0' } ) };
+	const second = { ...first, seq: 1, data: base64( { type: 'custom', id: 'e1' } ) };
+	let answer = ( _value: unknown ) => {};
+	answers[ 'GET /api/chats/c1/entries?after=-1' ] = [
+		() => new Promise( ( resolve ) => ( answer = resolve ) ),
+		() => ( { parts: [ first, second ], entryCount: 2, more: false } ),
+	];
+	const earlier = live.read( 'c1' );
+	await vi.waitFor( () => expect( requests().at( -1 ) ).toContain( '/entries' ) );
+	await live.read( 'c1' );
+	answer( { parts: [ first ], entryCount: 1, more: false } );
+	expect( await earlier ).toMatchObject( {
+		entryCount: 2,
+		lastEntryId: 'e1',
+		remoteCount: 2,
+		entries: [ { id: 'e0' }, { id: 'e1' } ],
+	} );
 } );
 
 it( 'keeps only the sign-in of what the page stored', () => {

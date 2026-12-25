@@ -145,6 +145,11 @@ describe.skipIf( process.platform === 'win32' )( 'pushing over SSH', () => {
 		) ) {
 			expect( call.length ).toBeLessThan( 32_767 );
 		}
+
+		const scripts = readFileSync( path.join( server.dir, 'args.scripts' ), 'utf8' );
+		expect( scripts ).toContain( "'admin_email'" );
+		expect( scripts ).toContain( "'new_admin_email'" );
+		expect( scripts ).toContain( "'jetpack_active_modules'" );
 	} );
 
 	it( 'goes around WP-CLI’s db commands on a MySQL site that a leftover SQLite drop-in marks, and moves the drop-in to the backup', async () => {

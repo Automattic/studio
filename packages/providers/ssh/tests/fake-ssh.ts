@@ -27,6 +27,14 @@ esac
 case " $* " in *' ControlMaster=yes '*) : > "$control" ;; esac
 for command; do :; done
 [ -z "$FAKE_SSH_GATEWAY" ] || command=$(printf '%s' "$command" | tr '\\n' ' ' | xargs printf '%s ')
+# Scripts Studio sends on stdin, so a test can read what would run on the server.
+case "$command" in *'exec sh -c $(cat)'*)
+	script="$FAKE_SSH_ARGS.script"
+	cat > "$script"
+	cat "$script" >> "$FAKE_SSH_ARGS.scripts"
+	exec "$FAKE_SSH_SHELL" -c "$command" < "$script"
+	;;
+esac
 exec "$FAKE_SSH_SHELL" -c "$command"
 `;
 

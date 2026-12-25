@@ -45,6 +45,7 @@
 }
 
 .description {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
 	color: var( --muted-foreground );
 	font-size: var( --text-xs );
 	font-weight: var( --font-weight-normal );

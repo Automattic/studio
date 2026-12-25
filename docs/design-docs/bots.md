@@ -361,7 +361,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 - **Conversation header:** in a live site's conversation, its people and bots, each bot with its policy. The same for a chat on a person's computer, and whether each bot is online, are _(planned)_.
 - **Composer:** `@` mentions a bot for that message. A chat works like a group chat: people and bots are in it, and each bot's policy decides whether it answers. There is no menu for choosing a bot or a model.
 - **Messages:** an author's name and avatar whenever a chat has more than one bot or person.
-- **Bots screen:** the organization's bots, each with its job, which messages it answers and which sites it's on, and the **Add bot** action. A bot's model, owner, runtime and access join it later _(planned)_.
+- **Bots screen:** the organization's bots, each with its job, which messages it answers and which sites it's on, and the **Add bot** action. The bots on each live site are listed too, and that site's admins manage them in WordPress. A bot's model, owner, runtime and access join it later _(planned)_.
 
 Local chats use the same model of members, authors and policies, so a local chat and a site chat behave alike. WordPress Studio stays in sync by asking the site what changed since its last check. Live updates come later _(planned)_.
 

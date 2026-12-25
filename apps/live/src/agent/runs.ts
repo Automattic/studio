@@ -453,6 +453,12 @@ export class LiveAgentRuns {
 				autoMode: settings.autoMode,
 				onAskUser: ( questions ) => this.askUser( run, questions ),
 				onEvent: ( event ) => {
+					// Each update copies the whole message to every tab. Until message_end,
+					// streamingReplyEntry only shows text.
+					if ( event.type === 'message_update' ) {
+						const kind = event.assistantMessageEvent.type;
+						if ( kind === 'thinking_delta' || kind === 'toolcall_delta' ) return;
+					}
 					// The prompt's own message comes first, then the steers in the order they were sent.
 					if ( event.type === 'message_start' && event.message.role === 'user' ) {
 						const steered = promptStarted ? run.steering.shift() : undefined;

@@ -67,9 +67,12 @@ export class DefaultExporter extends ImportExportEventEmitter implements Exporte
 
 	// Excludes files inside directories with these names anywhere under the archived path.
 	// Expects a path relative to the site root so the site's own location never matches.
-	isPathExcludedByPattern( relativePath: string ) {
+	isPathExcludedByPattern( relativePath: string, type: 'file' | 'directory' = 'file' ) {
 		const DIRECTORY_NAMES_TO_EXCLUDE = [ '.git', 'node_modules' ];
-		const directoryParts = path.normalize( relativePath ).split( path.sep ).slice( 0, -1 );
+		const directoryParts = path.normalize( relativePath ).split( path.sep );
+		if ( type === 'file' ) {
+			directoryParts.pop();
+		}
 
 		return directoryParts.some( ( part ) => DIRECTORY_NAMES_TO_EXCLUDE.includes( part ) );
 	}
@@ -259,6 +262,14 @@ export class DefaultExporter extends ImportExportEventEmitter implements Exporte
 			dot: true,
 			follow: true,
 			nodir: true,
+			ignore: {
+				childrenIgnored: ( directory ) => {
+					const name = path.join( archivePath, directory.relative() );
+					return (
+						this.isExactPathExcluded( name ) || this.isPathExcludedByPattern( name, 'directory' )
+					);
+				},
+			},
 			// Keep entry names forward-slashed on Windows
 			posix: true,
 		} );

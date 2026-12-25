@@ -44,6 +44,16 @@ if ( '' !== $studio_request_host && ! in_array( $studio_request_host, $studio_al
 	return true;
 }
 
+// On a browser reload, check PHP edits now. OPcache otherwise waits two seconds
+// between timestamp checks. ini_set() lasts only for this request.
+if (
+	'GET' === $_SERVER['REQUEST_METHOD']
+	&& in_array( $_SERVER['HTTP_CACHE_CONTROL'] ?? '', array( 'max-age=0', 'no-cache' ), true )
+	&& str_contains( $_SERVER['HTTP_ACCEPT'] ?? '', 'text/html' )
+) {
+	ini_set( 'opcache.revalidate_freq', '0' );
+}
+
 $root = realpath( $_SERVER['DOCUMENT_ROOT'] ?? '' ) ?: getcwd();
 $path = rawurldecode( parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ) );
 $file = $root . $path;

@@ -575,8 +575,6 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	// Origin (same-origin navigations, the served SPA's same-origin fetches, curl,
 	// SSE) pass through; a present-but-disallowed Origin is rejected outright.
 	const allowedOrigins = new Set( [
-		`http://localhost:${ port }`,
-		`http://127.0.0.1:${ port }`,
 		// Vite dev server for `npm run dev:local --workspace=apps/ui`, which proxies
 		// the API but keeps the page's Origin on POSTs.
 		'http://localhost:5400',
@@ -3222,6 +3220,9 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	const address = server.address();
 	const listeningPort = typeof address === 'object' && address ? address.port : port;
 	const url = `http://localhost:${ listeningPort }`;
+	// With --port 0 the OS chooses the port when the server starts listening.
+	allowedOrigins.add( url );
+	allowedOrigins.add( `http://127.0.0.1:${ listeningPort }` );
 
 	return {
 		url,

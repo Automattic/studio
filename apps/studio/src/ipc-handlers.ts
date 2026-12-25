@@ -239,6 +239,7 @@ import type {
 	RemoteSessionSite,
 	SiteAgentSelection,
 } from '@studio/agent/protocol/sessions/types';
+import type { MysqlDatabase } from '@studio/common/sites/create';
 import type { RawDirectoryEntry } from '@studio/common/types/sync-tree';
 
 export {
@@ -759,6 +760,7 @@ export async function createSite(
 		adminUsername?: string;
 		adminPassword?: string;
 		adminEmail?: string;
+		mysql?: MysqlDatabase;
 		noStart?: boolean;
 		flowType?: TracksSiteCreateFlowType;
 	} = {}
@@ -776,6 +778,7 @@ export async function createSite(
 		adminUsername,
 		adminPassword,
 		adminEmail,
+		mysql,
 		noStart = false,
 		flowType,
 	} = config;
@@ -807,6 +810,7 @@ export async function createSite(
 			adminUsername,
 			adminPassword,
 			adminEmail,
+			mysql,
 			noStart,
 			flowType,
 		} );

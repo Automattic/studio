@@ -33,6 +33,7 @@ import type {
 import type { AccountSite, RemoteSiteConnection } from '@studio/common/lib/remote-sites';
 import type { SiteAgentFileOpenTarget } from '@studio/common/lib/site-agent-file-paths';
 import type { SiteFileAccess } from '@studio/common/lib/site-file-access';
+import type { MysqlDatabase } from '@studio/common/sites/create';
 import type { SiteOperation } from '@studio/common/lib/site-operation';
 import type { SkillDetails, SkillDraft } from '@studio/common/lib/skill-draft';
 import type { SnapshotUsage } from '@studio/common/lib/snapshots';
@@ -185,6 +186,7 @@ export interface SiteDetails {
 	status?: 'ready' | 'pulling' | 'pull-failed';
 	// The folder the email the site sends is saved in, from the CLI.
 	emailPath?: string;
+	// False for a site on the user's own MySQL server: `isMysqlSite`.
 	phpMyAdminSupported?: boolean;
 }
 
@@ -1091,6 +1093,8 @@ export interface CreateSiteParams {
 	adminUsername?: string;
 	adminPassword?: string;
 	adminEmail?: string;
+	// Runs the site on the user's own MySQL server instead of SQLite.
+	mysql?: MysqlDatabase;
 	// Creates the local shell without starting its server. Connect onboarding
 	// uses this so remote content lands before the first local start.
 	skipStart?: boolean;

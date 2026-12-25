@@ -68,6 +68,8 @@ import { updateServerFiles } from 'cli/lib/dependency-management/setup';
 import { downloadWordPress } from 'cli/lib/dependency-management/wordpress';
 import { getExternalDatabaseError } from 'cli/lib/external-database';
 import { copyLanguagePackToSite } from 'cli/lib/language-packs';
+import { createMysqlDatabase, dropMysqlTables, type MysqlDatabase } from 'cli/lib/mysql';
+import { ensureWpConfig } from 'cli/lib/native-php/site-setup';
 import { validateSupportedPhpVersion } from 'cli/lib/php-versions';
 import { confirm, input, password, select } from 'cli/lib/prompts';
 import { assertSiteCapacity } from 'cli/lib/site-capacity';
@@ -124,6 +126,8 @@ export type CreateCommandOptions = {
 	adminUsername?: string;
 	adminPassword?: string;
 	adminEmail?: string;
+	// The user's MySQL database, for a site that doesn't run on SQLite.
+	mysql?: MysqlDatabase;
 	noStart: boolean;
 	skipBrowser: boolean;
 	skipLogDetails: boolean;
@@ -293,6 +297,27 @@ export async function runCommand(
 
 		validateCustomDomain( options.customDomain, cliConfig.sites );
 
+		if ( options.mysql ) {
+			if ( isWordPressDirResult ) {
+				throw new LoggerError(
+					__(
+						'A folder that already has a WordPress site keeps its own database. Choose a new folder to run a site on this MySQL database.'
+					)
+				);
+			}
+			if ( ! ( await createMysqlDatabase( options.mysql ) ) ) {
+				throw new LoggerError(
+					sprintf(
+						// translators: %s: database name
+						__(
+							'The MySQL database "%s" already has tables. Choose another name to create a new database.'
+						),
+						options.mysql.name
+					)
+				);
+			}
+		}
+
 		logger.reportSuccess( __( 'Site configuration validated' ) );
 
 		if ( ! pathExistsResult ) {
@@ -341,9 +366,15 @@ export async function runCommand(
 			logger.reportSuccess( __( 'WordPress files copied' ) );
 		}
 
-		logger.reportStart( LoggerAction.INSTALL_SQLITE, __( 'Setting up SQLite integration…' ) );
-		await keepSqliteIntegrationUpdated( sitePath );
-		logger.reportSuccess( __( 'SQLite integration configured' ) );
+		// A wp-config.php pointing at a MySQL database, with none of SQLite's files, keeps the site
+		// off SQLite.
+		if ( options.mysql ) {
+			await ensureWpConfig( sitePath, phpVersion, undefined, { mysql: options.mysql } );
+		} else {
+			logger.reportStart( LoggerAction.INSTALL_SQLITE, __( 'Setting up SQLite integration…' ) );
+			await keepSqliteIntegrationUpdated( sitePath );
+			logger.reportSuccess( __( 'SQLite integration configured' ) );
+		}
 
 		try {
 			await installAiInstructionsToSite( { path: sitePath }, getAiInstructionsPath() );
@@ -464,6 +495,9 @@ export async function runCommand(
 					if ( ! isWordPressDirResult ) {
 						await fs.promises.rm( sitePath, { recursive: true, force: true } );
 					}
+					if ( options.mysql ) {
+						await dropMysqlTables( options.mysql ).catch( console.error );
+					}
 				}
 				const externalDatabaseError = getExternalDatabaseError( sitePath, error );
 				if ( externalDatabaseError ) {
@@ -506,6 +540,9 @@ export async function runCommand(
 					await removeSiteFromConfig( siteDetails.id );
 					if ( ! isWordPressDirResult ) {
 						await fs.promises.rm( sitePath, { recursive: true, force: true } );
+					}
+					if ( options.mysql ) {
+						await dropMysqlTables( options.mysql ).catch( console.error );
 					}
 				}
 				const externalDatabaseError = getExternalDatabaseError( sitePath, error );
@@ -746,6 +783,9 @@ export async function commandHandler(
 		adminUsername,
 		adminPassword,
 		adminEmail,
+		mysql: argv.dbName
+			? { host: argv.dbHost, user: argv.dbUser, password: argv.dbPassword, name: argv.dbName }
+			: undefined,
 		noStart: ! argv.start,
 		skipBrowser: !! argv.skipBrowser,
 		skipLogDetails: !! argv.skipLogDetails,

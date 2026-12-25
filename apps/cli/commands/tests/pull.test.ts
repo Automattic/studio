@@ -86,7 +86,10 @@ vi.mock( '@studio/common/lib/auth-token', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/common/lib/auth-token') >() ),
 	readAuthToken: vi.fn(),
 } ) );
-vi.mock( 'cli/lib/sqlite-integration' );
+vi.mock( 'cli/lib/sqlite-integration', () => ( {
+	keepSqliteIntegrationUpdated: vi.fn(),
+	needsSqliteSetup: vi.fn( () => true ),
+} ) );
 // The sites here aren't real WordPress folders; the store has its own tests.
 vi.mock( 'cli/lib/checkpoints' );
 vi.mock( 'cli/lib/pull/reprint-key', () => ( {
@@ -307,6 +310,44 @@ describe( 'CLI: studio pull single pull phase', () => {
 		expect( fs.existsSync( path.join( technicalSiteDirectory, 'pull.json' ) ) ).toBe( false );
 
 		fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
+	} );
+
+	it( 'pulls into the MySQL database of a site that runs on one', async () => {
+		const root = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-import-mysql-' ) );
+		const sitePath = path.join( root, 'site' );
+		const stateDirectory = path.join( root, 'state' );
+		fs.mkdirSync( path.join( sitePath, 'wp-content' ), { recursive: true } );
+		fs.mkdirSync( stateDirectory );
+		const reprint = stubReprint( sitePath );
+		const mysql = { host: 'localhost:/tmp/mysql.sock', user: 'root', password: 's', name: 'site' };
+
+		await runFullPull(
+			{
+				sitePath,
+				technicalSiteDirectory: root,
+				stateDirectory,
+				localUrl: 'http://localhost:8881',
+				mysql,
+			} as never,
+			'https://example.com/?reprint-api-jetpack',
+			false,
+			false,
+			{},
+			knownContentDirMetadata
+		);
+
+		const dbArgs = reprint.mock.calls
+			.map( ( [ args ] ) => args )
+			.find( ( [ command ] ) => command === 'pull-db' );
+		expect( dbArgs?.filter( ( arg ) => arg.startsWith( '--target-' ) ) ).toEqual( [
+			'--target-engine=mysql',
+			'--target-host=localhost:/tmp/mysql.sock',
+			'--target-port=3306',
+			'--target-user=root',
+			'--target-pass=s',
+			'--target-db=site',
+		] );
+		fs.rmSync( root, { recursive: true, force: true } );
 	} );
 
 	it( "leaves the site's database in place through a re-pull that excludes it", async () => {

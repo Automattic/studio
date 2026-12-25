@@ -9,7 +9,7 @@ import { requestHeaderPanel } from '@/data/use-open-header-panel';
 import { createFakeConnector, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
 import { PublishButton } from './index';
-import type { Connector, Snapshot, SyncSite } from '@/data/core';
+import type { Connector, SiteDetails, Snapshot, SyncSite } from '@/data/core';
 
 let siteCount = 0;
 const publishPanelName = /^(Choose a site|Preview details|Publish|Publish somewhere else)$/;
@@ -28,8 +28,12 @@ function pullablePreview( id: number ): SyncSite {
 	};
 }
 
-function setup( overrides: Partial< Connector > = {}, signedIn = true ) {
-	const site = makeSite( { id: `delivery-${ ++siteCount }` } );
+function setup(
+	overrides: Partial< Connector > = {},
+	signedIn = true,
+	details: Partial< SiteDetails > = {}
+) {
+	const site = makeSite( { id: `delivery-${ ++siteCount }`, ...details } );
 	let snapshots: Snapshot[] = [];
 	const connector = createFakeConnector(
 		{ sites: [ site ], user: signedIn ? TEST_USER : null },
@@ -1304,6 +1308,14 @@ it( 'opens WordPress.com checkout from launch without creating a preview', async
 		buildPublishCheckoutUrl( connector.state.sites[ 0 ] )
 	);
 	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
+} );
+
+it( 'offers only publishing for a MySQL site, which can’t have previews', async () => {
+	setup( {}, true, { phpMyAdminSupported: false } );
+	await userEvent.click( await screen.findByRole( 'button', { name: 'Publish…' } ) );
+	await screen.findByRole( 'button', { name: 'Continue on WordPress.com' } );
+	expect( screen.queryByRole( 'button', { name: 'Create preview' } ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'combobox', { name: 'Who can view' } ) ).not.toBeInTheDocument();
 } );
 
 it( 'opens checkout at the preview limit without creating a preview', async () => {

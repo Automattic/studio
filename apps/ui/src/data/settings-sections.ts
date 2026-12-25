@@ -831,6 +831,8 @@ export interface SectionCapabilities {
 	globalSkills?: boolean;
 	// The host saves and restores sites' checkpoints.
 	checkpoints?: boolean;
+	// The current site runs on MySQL, which checkpoints don't support yet.
+	siteOnMysql?: boolean;
 	// Chats can have several bots, so there's a place to add them.
 	bots?: boolean;
 	chatArchivePreference?: boolean;
@@ -848,6 +850,7 @@ export function getSections(
 		loopbackSignIn = true,
 		globalSkills = true,
 		checkpoints = true,
+		siteOnMysql = false,
 		bots = false,
 		chatArchivePreference = true,
 		followUpPreference = true,
@@ -867,6 +870,7 @@ export function getSections(
 		loopbackSignIn &&
 		globalSkills &&
 		checkpoints &&
+		! siteOnMysql &&
 		bots &&
 		followUpPreference &&
 		chatArchivePreference
@@ -878,6 +882,7 @@ export function getSections(
 		( globalSkills || id !== 'skills' ) &&
 		( bots || id !== 'bots' ) &&
 		( checkpoints || ! CHECKPOINT_IDS.has( id ) ) &&
+		! ( siteOnMysql && id.startsWith( 'site-checkpoints' ) ) &&
 		( followUpPreference || id !== 'follow-up-behavior' ) &&
 		( chatArchivePreference || id !== 'confirm-chat-archive' );
 	return sections

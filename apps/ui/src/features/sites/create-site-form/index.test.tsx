@@ -144,6 +144,20 @@ describe( 'CreateSiteForm suggestions', () => {
 		);
 	} );
 
+	it( 'runs the site on a MySQL server, naming the database after the site', async () => {
+		const { onSubmit } = await renderForm( { suggestedName: 'Hello Dolly' } );
+		await waitFor( () => expect( localPath() ).toHaveValue( 'Hello Dolly' ) );
+		advanced();
+		await chooseOption( 'Database', /MySQL server/ );
+		fireEvent.change( screen.getByLabelText( 'MySQL password' ), { target: { value: 'secret' } } );
+		fireEvent.click( submitButton() );
+		expect( onSubmit ).toHaveBeenCalledWith(
+			expect.objectContaining( {
+				mysql: { host: '127.0.0.1:3306', user: 'root', password: 'secret', name: 'hello_dolly' },
+			} )
+		);
+	} );
+
 	it( 'keeps a typed name when the placeholder suggestion arrives later', async () => {
 		const { update } = await renderForm( {
 			selectedFolder: {

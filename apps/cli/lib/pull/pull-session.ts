@@ -4,6 +4,7 @@ import { updateConfig } from '@studio/common/lib/config/store';
 import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
 import { getSiteUrl } from 'cli/lib/cli-config/sites';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
+import type { MysqlDatabase } from 'cli/lib/mysql';
 
 /** Where a site's pull keeps its files. */
 export interface PullSession {
@@ -11,6 +12,8 @@ export interface PullSession {
 	localUrl: string;
 	technicalSiteDirectory: string;
 	stateDirectory: string;
+	/** The database a MySQL site pulls into. Others pull into their SQLite file. */
+	mysql?: MysqlDatabase;
 }
 
 /**

@@ -1,4 +1,6 @@
 // Writes the tables in STUDIO_TABLES (comma-separated) to STUDIO_FILE as SQL, as mysqldump would.
+// STUDIO_PORTABLE replaces the collations only MySQL 8 or only MariaDB has, for a dump that goes to
+// another server.
 export const EXPORT_SQL = `ini_set( 'display_errors', 'stderr' );
 global $wpdb;
 $db = $wpdb->dbh;
@@ -21,15 +23,34 @@ $write( "/*!40101 SET NAMES utf8mb4 */;\\n/*!40014 SET FOREIGN_KEY_CHECKS=0 */;\
 foreach ( array_filter( explode( ',', getenv( 'STUDIO_TABLES' ) ) ) as $table ) {
 	$table = str_replace( '\`', '\`\`', $table );
 	$create = mysqli_query( $db, "SHOW CREATE TABLE \`$table\`" );
-	$rows = $create ? mysqli_query( $db, "SELECT * FROM \`$table\`", MYSQLI_USE_RESULT ) : false;
+	$fields = $create ? mysqli_query( $db, "SHOW COLUMNS FROM \`$table\`" ) : false;
+	$columns = array();
+	while ( $fields && $field = mysqli_fetch_assoc( $fields ) ) {
+		// The server computes generated columns and refuses values for them.
+		if ( ! preg_match( '/VIRTUAL|STORED|PERSISTENT/i', $field['Extra'] ) ) {
+			$columns[] = '\`' . str_replace( '\`', '\`\`', $field['Field'] ) . '\`';
+		}
+	}
+	$columns = implode( ',', $columns );
+	$rows = $columns ? mysqli_query( $db, "SELECT $columns FROM \`$table\`", MYSQLI_USE_RESULT ) : false;
 	if ( ! $rows ) {
 		WP_CLI::error( mysqli_error( $db ) );
 	}
-	$write( "\\nDROP TABLE IF EXISTS \`$table\`;\\n" . mysqli_fetch_row( $create )[1] . ";\\n" );
+	$create = mysqli_fetch_row( $create )[1];
+	if ( getenv( 'STUDIO_PORTABLE' ) ) {
+		$create = preg_replace(
+			array( '/\\b(utf8mb\\d)_0900_bin\\b/', '/\\b(utf8mb\\d)_\\w*(?:0900|uca1400)\\w*/' ),
+			array( '$1_bin', '$1_unicode_ci' ),
+			$create
+		);
+	}
+	$write( "\\nDROP TABLE IF EXISTS \`$table\`;\\n$create;\\n" );
 	// Binary strings go as hex, which no character set can change on the way.
 	$binary = array();
+	$bit = array();
 	foreach ( mysqli_fetch_fields( $rows ) as $field ) {
 		$binary[] = 63 === $field->charsetnr && $field->type >= 249 && $field->type <= 254;
+		$bit[] = MYSQLI_TYPE_BIT === $field->type;
 	}
 	$values = '';
 	while ( $row = mysqli_fetch_row( $rows ) ) {
@@ -38,18 +59,19 @@ foreach ( array_filter( explode( ',', getenv( 'STUDIO_TABLES' ) ) ) as $table ) 
 				$row[ $i ] = 'NULL';
 			} elseif ( $binary[ $i ] && '' !== $value ) {
 				$row[ $i ] = '0x' . bin2hex( $value );
-			} else {
+			} elseif ( ! $bit[ $i ] ) {
+				// A BIT value comes as a number, which quotes would turn into its characters.
 				$row[ $i ] = "'" . mysqli_real_escape_string( $db, $value ) . "'";
 			}
 		}
 		$values .= ( '' === $values ? '' : ',' ) . '(' . implode( ',', $row ) . ')';
 		if ( strlen( $values ) > 1048576 ) {
-			$write( "INSERT INTO \`$table\` VALUES $values;\\n" );
+			$write( "INSERT INTO \`$table\` ($columns) VALUES $values;\\n" );
 			$values = '';
 		}
 	}
 	if ( '' !== $values ) {
-		$write( "INSERT INTO \`$table\` VALUES $values;\\n" );
+		$write( "INSERT INTO \`$table\` ($columns) VALUES $values;\\n" );
 	}
 	mysqli_free_result( $rows );
 }
@@ -70,7 +92,8 @@ if ( ! $db instanceof mysqli ) {
 	WP_CLI::error( 'Studio can’t import into this database without the mysql client.' );
 }
 $run = function ( $sql ) use ( $db ) {
-	if ( '' !== trim( $sql ) && ! mysqli_query( $db, $sql ) ) {
+	// 1065: a statement of comments alone, such as one for a newer server.
+	if ( '' !== trim( $sql ) && ! mysqli_query( $db, $sql ) && 1065 !== mysqli_errno( $db ) ) {
 		WP_CLI::error( mysqli_error( $db ) );
 	}
 };

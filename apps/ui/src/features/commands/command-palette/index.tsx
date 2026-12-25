@@ -154,7 +154,7 @@ function SiteCommands( {
 	const preview = useSessionPreviewUI();
 	const dispatch = useSessionUIDispatch();
 	const openHeaderPanel = useOpenHeaderPanel();
-	const publishNeedsInput = usePublishEntryNeedsInput( site.id );
+	const publishNeedsInput = usePublishEntryNeedsInput( site );
 	const annotations = useSiteAnnotations( site.id );
 	const settingCommands = useSettingCommands( 'site', site );
 	const onNewChat = useEffectEvent( () => replaceOpenDialogs( actions.newChat ) );

@@ -48,6 +48,8 @@ const CONFIRMED_BY_CARD =
 const PASSWORD =
 	'A password the user types into the chat ends up in its history. The tool generates one and returns it, and the user can change it in wp-admin.';
 const NOT_YET = 'Not on the tool yet.';
+const MYSQL_SERVER =
+	'The MySQL connection needs a password, which would end up in the chat. The user picks MySQL in Add site or the terminal.';
 
 const parities: Parity[] = [
 	{
@@ -60,6 +62,10 @@ const parities: Parity[] = [
 			'static-site-importer-url': 'Only for `--from`.',
 			'static-site-importer-path': 'Only for `--from`.',
 			'admin-password': PASSWORD,
+			'db-name': MYSQL_SERVER,
+			'db-host': MYSQL_SERVER,
+			'db-user': MYSQL_SERVER,
+			'db-password': MYSQL_SERVER,
 			start: 'Everything an agent does next expects the new site running.',
 			'skip-browser': 'The tool never opens a browser.',
 			'skip-log-details': 'The tool returns the details instead of printing them.',

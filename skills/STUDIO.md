@@ -213,6 +213,8 @@ add_action( 'wp_enqueue_scripts', function () {
 
 ## Database: SQLite (not MySQL)
 
+This section is for sites on SQLite, the default. A site with no `wp-content/db.php` and no `wp-content/database/.ht.sqlite` runs on the user's own MySQL server, which `wp-config.php` names: keep its `DB_*` constants. Checkpoints, preview sites and static exports don't support it yet.
+
 Studio uses **SQLite** as the WordPress database backend via the [SQLite Database Integration](https://github.com/WordPress/sqlite-database-integration) plugin. There is no MySQL server. The plugin works as a MySQL emulation layer — it translates WordPress's MySQL queries into SQLite, so standard `$wpdb` queries work without any changes.
 
 **File locations:**

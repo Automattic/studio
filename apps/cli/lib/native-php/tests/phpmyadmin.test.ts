@@ -13,10 +13,10 @@ beforeEach( () => {
 } );
 afterEach( () => fs.rmSync( sitePath, { recursive: true, force: true } ) );
 
-function write( name: string ) {
+function write( name: string, content = '' ) {
 	const file = path.join( sitePath, name );
 	fs.mkdirSync( path.dirname( file ), { recursive: true } );
-	fs.writeFileSync( file, '' );
+	fs.writeFileSync( file, content );
 }
 
 it( 'keeps fresh SQLite sites startable before wp-config.php exists', () => {
@@ -29,7 +29,7 @@ it.each( [
 	'wp-content/mu-plugins/sqlite-database-integration/load.php',
 ] )( 'keeps repairable SQLite sites available with %s', ( artifact ) => {
 	write( 'wp-config.php' );
-	write( artifact );
+	write( artifact, "define( 'SQLITE_DB_DROPIN_VERSION', '1.8.0' );" );
 	expect( isPhpMyAdminSupported( { path: sitePath } ) ).toBe( true );
 } );
 
@@ -39,6 +39,6 @@ it( 'reports an external database consistently in lists and events without cachi
 	expect( isPhpMyAdminSupported( site ) ).toBe( false );
 	expect( pickPublicSiteFields( getSiteDetails( site ) ).phpMyAdminSupported ).toBe( false );
 	expect( siteDetailsSchema.parse( getSiteDetails( site ) ).phpMyAdminSupported ).toBe( false );
-	write( 'wp-content/db.php' );
+	write( 'wp-content/database/.ht.sqlite' );
 	expect( getSiteDetails( site ).phpMyAdminSupported ).toBe( true );
 } );

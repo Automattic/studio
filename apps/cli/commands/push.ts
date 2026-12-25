@@ -37,6 +37,7 @@ import { connectInTerminal } from 'cli/lib/providers';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { getSiteVersion } from 'cli/lib/site-versions';
 import { getSnapshotsFromConfig } from 'cli/lib/snapshots';
+import { assertRunsOnSqlite } from 'cli/lib/mysql';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { exportStaticContent } from 'cli/lib/static-content';
 import { syncedSite } from '@studio/common/lib/sync/synced-site';
@@ -221,6 +222,9 @@ async function runPush(
 	logger.reportStart( LoggerAction.LOAD_SITES, __( 'Loading site…' ) );
 	const site = await getSiteByFolder( siteFolder );
 	logger.reportSuccess( __( 'Site loaded' ) );
+	if ( sites.content === 'static' ) {
+		assertRunsOnSqlite( site.path );
+	}
 	if ( syncOptions && includeOnly?.length ) {
 		assertIncludeOnlyPathsExist( site.path, includeOnly );
 	}

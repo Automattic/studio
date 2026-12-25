@@ -27,7 +27,10 @@ vi.mock( 'cli/lib/cli-config/sites', () => ( {
 } ) );
 vi.mock( 'cli/lib/blueprint-export' );
 vi.mock( 'cli/lib/daemon-client' );
-vi.mock( 'cli/lib/sqlite-integration' );
+vi.mock( 'cli/lib/sqlite-integration', () => ( {
+	keepSqliteIntegrationUpdated: vi.fn(),
+	needsSqliteSetup: vi.fn( () => true ),
+} ) );
 vi.mock( import( 'cli/lib/import-export/export/export-manager' ), () => ( {
 	getExporter: vi.fn(),
 } ) );

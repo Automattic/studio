@@ -54,6 +54,7 @@ export function StaticImportPanel( { source, name }: { source: string; name: str
 				adminUsername: values.adminUsername || undefined,
 				adminPassword: values.adminPassword || undefined,
 				adminEmail: values.adminEmail || undefined,
+				mysql: values.mysql,
 				staticImportSource: source,
 			} );
 			placeNewSite( site.id );

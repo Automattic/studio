@@ -16,8 +16,8 @@ class CliSqliteProvider extends SqliteIntegrationProvider {
 
 const provider = new CliSqliteProvider();
 
-export function needsSqliteSetup( sitePath: string ) {
-	return provider.needsSqliteSetup( sitePath );
+export function needsSqliteSetup( sitePath: string, wpContentPath?: string ) {
+	return provider.needsSqliteSetup( sitePath, wpContentPath );
 }
 
 export async function isSqliteIntegrationAvailable() {
@@ -31,4 +31,3 @@ export async function keepSqliteIntegrationUpdated( sitePath: string ) {
 export async function isSqliteIntegrationInstalled( sitePath: string ) {
 	return provider.isSqliteInstalled( sitePath );
 }
-

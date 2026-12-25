@@ -51,7 +51,10 @@ vi.mock( 'cli/lib/import-export/export/export-manager' );
 vi.mock( 'cli/lib/site-operations', () => ( {
 	withSiteOperation: ( _folder: string, _kind: string, fn: () => unknown ) => fn(),
 } ) );
-vi.mock( 'cli/lib/sqlite-integration' );
+vi.mock( 'cli/lib/sqlite-integration', () => ( {
+	keepSqliteIntegrationUpdated: vi.fn(),
+	needsSqliteSetup: vi.fn( () => true ),
+} ) );
 vi.mock( 'cli/lib/site-versions', () => ( {
 	getSiteVersion: vi.fn().mockResolvedValue( 'before-upload' ),
 } ) );

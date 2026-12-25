@@ -211,14 +211,17 @@ platformTestSuite( 'SqliteIntegrationProvider', ( { normalize } ) => {
 			expect( result ).toBe( true );
 		} );
 
-		it( 'should return true when db.php exists', async () => {
+		it.each( [
+			[ 'SQLite', "define( 'SQLITE_DB_DROPIN_VERSION', '1.8.0' );", true ],
+			[ 'another plugin', '/* Plugin Name: Query Monitor */', false ],
+		] )( 'should recognize the db.php of %s', async ( _name, content, expected ) => {
 			volFromJSON( {
 				[ normalize( `${ MOCK_SITE_PATH }/wp-config.php` ) ]: 'config',
-				[ normalize( `${ MOCK_SITE_PATH }/wp-content/db.php` ) ]: '',
+				[ normalize( `${ MOCK_SITE_PATH }/wp-content/db.php` ) ]: content,
 			} );
 
 			const result = await provider.needsSqliteSetup( MOCK_SITE_PATH );
-			expect( result ).toBe( true );
+			expect( result ).toBe( expected );
 		} );
 
 		it( 'should return true when the SQLite database remains but db.php is missing', async () => {

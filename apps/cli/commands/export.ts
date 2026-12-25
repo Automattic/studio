@@ -10,6 +10,7 @@ import { ImportExportEventEmitter } from 'cli/lib/import-export/events';
 import { getExporter } from 'cli/lib/import-export/export/export-manager';
 import { ExportOptions } from 'cli/lib/import-export/export/types';
 import { withSiteOperation } from 'cli/lib/site-operations';
+import { assertRunsOnSqlite } from 'cli/lib/mysql';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { exportBlueprint } from 'cli/lib/blueprint-export';
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
@@ -145,6 +146,7 @@ async function exportSite(
 		logger.reportSuccess( __( 'SQLite integration configured as needed' ) );
 
 		if ( mode === 'blueprint' ) {
+			assertRunsOnSqlite( site.path );
 			logger.reportStart( LoggerAction.EXPORT_SITE, __( 'Exporting Blueprint…' ) );
 			await exportBlueprint( site, exportPath );
 		} else {

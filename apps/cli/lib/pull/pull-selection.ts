@@ -193,7 +193,7 @@ async function chooseSelection( params: {
 
 	// A site that has never started has no database to keep.
 	const assertLocalDatabaseAvailable = ( selection: PullSelection ): void => {
-		if ( ! selection.skipDatabase ) {
+		if ( ! selection.skipDatabase || session.mysql ) {
 			return;
 		}
 		if (

@@ -21,6 +21,12 @@ import { clearSiteLatestCliPid, getSiteByFolder } from 'cli/lib/cli-config/sites
 import { linkPulledPreview } from 'cli/lib/cli-config/snapshots';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { wpcomPreviews } from 'cli/lib/preview-sites';
+import {
+	listMysqlTables,
+	parseDbHost,
+	readSiteMysqlDatabase,
+	type MysqlDatabase,
+} from 'cli/lib/mysql';
 import { canUseExistingCore } from 'cli/lib/pull/local-core';
 import {
 	applySelection,
@@ -52,7 +58,7 @@ import {
 	type ReprintMetadata,
 } from 'cli/lib/pull/reprint-metadata';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
-import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
+import { keepSqliteIntegrationUpdated, needsSqliteSetup } from 'cli/lib/sqlite-integration';
 import { withSiteOperation } from 'cli/lib/site-operations';
 import { buildAutoLoginUrl } from 'cli/lib/site-utils';
 import { getSiteVersion } from 'cli/lib/site-versions';
@@ -347,6 +353,7 @@ async function pullSite(
 	// Fails early with an "update Jetpack" message on a site that can't export.
 	const { apiUrl } = await openExporter( sourceSite );
 	const studioMetadata = getPullSession( site );
+	studioMetadata.mysql = await findMysqlDatabase( studioMetadata );
 
 	const isRepull = Boolean( site.importComplete );
 
@@ -713,7 +720,8 @@ interface ReprintPullPlan {
 	verbose: boolean;
 	isFirstPull: boolean;
 	selection: PullSelection;
-	sqlitePath: string;
+	/** Reprint's arguments for the site's own database. */
+	databaseArgs: string[];
 	pullsCore: boolean;
 	filesArgs: string[];
 	/** Where `pull-files` writes the remote's core in the site folder, or null when unknown. */
@@ -748,7 +756,17 @@ export function planReprintPull(
 		verbose,
 		isFirstPull,
 		selection,
-		sqlitePath: path.join( metadata.sitePath, 'wp-content', 'database', '.ht.sqlite' ),
+		databaseArgs: metadata.mysql
+			? mysqlTargetArgs( metadata.mysql )
+			: [
+					'--target-engine=sqlite',
+					`--target-sqlite-path=${ path.join(
+						metadata.sitePath,
+						'wp-content',
+						'database',
+						'.ht.sqlite'
+					) }`,
+			  ],
 		pullsCore,
 		filesArgs: filesSelectionArgs( selection, pullsCore ),
 		pulledCoreDirectory: pulledCoreDirectory( metadata.sitePath, reprintMetadata ),
@@ -775,6 +793,37 @@ const REMAP_ARGS = [ '--remap', ':wp-content:', ':fs-root:/wp-content' ];
  */
 function localWpContentDirectory( metadata: PullSession ): string {
 	return path.join( metadata.technicalSiteDirectory, 'local-wp-content' );
+}
+
+/**
+ * The database of a MySQL site, checked to be reachable before the pull changes anything. A first
+ * pull that stopped partway left the site's SQLite files in the wp-content it moved aside.
+ */
+async function findMysqlDatabase( metadata: PullSession ): Promise< MysqlDatabase | undefined > {
+	const localWpContent = localWpContentDirectory( metadata );
+	if (
+		needsSqliteSetup(
+			metadata.sitePath,
+			fs.existsSync( localWpContent ) ? localWpContent : undefined
+		)
+	) {
+		return undefined;
+	}
+	const database = await readSiteMysqlDatabase( metadata.sitePath );
+	await listMysqlTables( database );
+	return database;
+}
+
+function mysqlTargetArgs( mysql: MysqlDatabase ): string[] {
+	const { host, port = 3306, socket } = parseDbHost( mysql.host );
+	return [
+		'--target-engine=mysql',
+		`--target-host=${ socket ? `${ host }:${ socket }` : host }`,
+		`--target-port=${ port }`,
+		`--target-user=${ mysql.user }`,
+		`--target-pass=${ mysql.password }`,
+		`--target-db=${ mysql.name }`,
+	];
 }
 
 /** Whether this pull downloads wp-content, and so merges the site's own into it on a first pull. */
@@ -910,7 +959,7 @@ function pullFiles( plan: ReprintPullPlan ) {
  * user added locally since, like a theme in progress, which a mirror would delete.
  */
 export async function downloadReprintPull( plan: ReprintPullPlan ): Promise< void > {
-	const { metadata, apiUrl, selection, sqlitePath } = plan;
+	const { metadata, apiUrl, selection, databaseArgs } = plan;
 
 	if ( parksWpContent( plan ) ) {
 		const siteWpContent = path.join( metadata.sitePath, 'wp-content' );
@@ -929,8 +978,7 @@ export async function downloadReprintPull( plan: ReprintPullPlan ): Promise< voi
 		await runReprintStep( plan, __( 'Pulling database' ), [
 			'pull-db',
 			apiUrl,
-			'--target-engine=sqlite',
-			`--target-sqlite-path=${ sqlitePath }`,
+			...databaseArgs,
 			`--new-site-url=${ metadata.localUrl! }`,
 			'--exclude-host-plugins',
 			'--no-adaptive',

@@ -28,6 +28,7 @@ Choose **New** to start with **Blank site** or a [Blueprint](https://wordpress.s
 -   **WordPress version**: keep **Auto-update** to let WordPress update itself, or pick a specific version.
 -   **PHP version**: see [PHP runtimes](https://wordpress.studio/docs/php-runtimes/).
 -   **File access**: see [File access](https://wordpress.studio/docs/php-runtimes/#file-access).
+-   **Database**: keep **SQLite**, or choose **MySQL server** to use [your own MySQL server](https://wordpress.studio/docs/frequently-asked-questions/#how-can-i-use-wordpress-studio-with-the-mysql-server-of-my-choice).
 -   **WordPress credentials**: click **Change** to set the admin **Username**, **Password**, and **Email**.
 -   **Domain name** and **HTTPS**: see [Use a custom domain and HTTPS](https://wordpress.studio/docs/sites/#use-a-custom-domain-and-https).
 
@@ -278,6 +279,8 @@ A checkpoint saves a site’s files and database together, so you can return the
 -   Before every restore, so you can undo the restore.
 
 To save one yourself, choose **Checkpoints → Save checkpoint…** from the [site menu](https://wordpress.studio/docs/sites/#site-menu), or click **Save checkpoint…** on the **Checkpoints** page of the site’s settings. You can give it a name, such as “Before redesign”.
+
+Checkpoints aren’t available for a site that uses [your own MySQL server](https://wordpress.studio/docs/frequently-asked-questions/#how-can-i-use-wordpress-studio-with-the-mysql-server-of-my-choice).
 
 If the site hasn’t changed since its latest checkpoint, WordPress Studio doesn’t save a new one automatically: the latest checkpoint already holds the site as it is, and it stands in for the new one. For example, when you answer a question the agent asked, your answer’s **Restore to before this** returns the site to that same checkpoint. A checkpoint you save yourself is always added.
 

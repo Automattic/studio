@@ -1,3 +1,4 @@
+import { isMysqlSite } from '@/data/mysql-site';
 import type { usePanelCommand } from '@/data/use-panel-command';
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import {
@@ -338,6 +339,7 @@ export function getSettingCommands( {
 		loopbackSignIn,
 		globalSkills,
 		checkpoints,
+		siteOnMysql: !! site && isMysqlSite( site ),
 		bots,
 	} ).flatMap( ( section ) => {
 		const folded = section.settings.filter( ( entry ) => entry.palette === 'section' );

@@ -6,6 +6,7 @@ import {
 	TrashIcon,
 } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
+import { isMysqlSite } from '@/data/mysql-site';
 import {
 	EXPORT_DATABASE_MUTATION_KEY,
 	EXPORT_FULL_SITE_MUTATION_KEY,
@@ -72,7 +73,7 @@ export function useSiteManagementActions(
 			id: 'duplicate',
 			icon: DuplicateIcon,
 			label: __( 'Duplicate' ),
-			disabled: isWriting,
+			disabled: isWriting || isMysqlSite( site ),
 			destructive: false,
 			run: () => copySite.mutate( site.id ),
 		},

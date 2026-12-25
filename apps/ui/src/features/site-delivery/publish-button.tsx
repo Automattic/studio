@@ -38,6 +38,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { dismissToast, toast } from '@/data/app-messages';
 import { getProviderUi } from '@studio/providers/ui';
 import { useConnector, type SiteDetails, type Snapshot, SyncSite } from '@/data/core';
+import { isMysqlSite } from '@/data/mysql-site';
 import { useAiSettings, useSpacefastConnection } from '@/data/queries/use-ai-settings';
 import { useAuthUser, useLogin } from '@/data/queries/use-auth-user';
 import {
@@ -131,7 +132,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 	const contentView = view.kind === 'existing' ? view.returnTo : view;
 	const [ pullRequest, setPullRequest ] = useState< PullRequest >();
 	const targets = usePublishTargets(
-		site.id,
+		site,
 		open,
 		contentView.kind === 'details' ? contentView.targetKey : undefined,
 		contentView.kind === 'details' ? contentView.previewSiteId : undefined
@@ -565,7 +566,10 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 			? !! previewLaunchUrl && connectedProviders.includes( publicDestination )
 			: !! publicDescriptor.previews );
 	const previewAccessKey = selected?.key ?? emptyDestination;
-	const previewPublicSelected = showPreviewAccess && publicPreviewKey === previewAccessKey;
+	// A MySQL site can't have previews yet.
+	const canOnlyPublish = ! selected && isMysqlSite( site );
+	const previewPublicSelected =
+		showPreviewAccess && ( canOnlyPublish || publicPreviewKey === previewAccessKey );
 	const openingCheckout = ! remote && preparing === 'checkout';
 	const openingDescription = sprintf(
 		/* translators: %s: hosting provider name. */
@@ -1154,7 +1158,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 						disabled={ disabled || selectedSignedOut }
 					/>
 				) }
-				{ ( showPreviewAccess || snapshot ) && (
+				{ ( showPreviewAccess || snapshot ) && ! canOnlyPublish && (
 					<PreviewAccessControl
 						publicSelected={ previewPublicSelected }
 						readOnly={ ! showPreviewAccess }

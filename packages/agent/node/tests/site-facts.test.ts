@@ -77,8 +77,13 @@ describe( 'readSiteFacts', () => {
 				"Active theme: eval-child; a child theme of ipsum, WordPress 7.2's default theme.",
 			],
 		],
-		[ 'no database and no default-constants.php', { version: '7.2' }, [ 'WordPress 7.2.' ] ],
-		[ 'nothing readable', {}, [] ],
+		[ 'no default-constants.php', { version: '7.2', options: {} }, [ 'WordPress 7.2.' ] ],
+		[ 'nothing readable', { options: {} }, [] ],
+		[
+			'no SQLite files',
+			{ version: '7.2' },
+			[ 'WordPress 7.2.', expect.stringContaining( 'MySQL server' ) ],
+		],
 	] )( 'states the facts of a local site with %s', async ( _, files, facts ) => {
 		writeSite( files );
 		expect( await readSiteFacts( site ) ).toEqual( facts );

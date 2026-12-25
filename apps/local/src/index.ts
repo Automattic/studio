@@ -1446,6 +1446,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				adminUsername?: string;
 				adminPassword?: string;
 				adminEmail?: string;
+				mysql?: SiteCreateOptions[ 'mysql' ];
 				skipStart?: boolean;
 				flowType?: TracksSiteCreateFlowType;
 				// A Library slug, an uploaded file or a picked path, or a Blueprint itself.
@@ -1495,6 +1496,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					adminUsername: body.adminUsername,
 					adminPassword: body.adminPassword,
 					adminEmail: body.adminEmail,
+					mysql: body.mysql,
 					noStart: body.skipStart,
 					flowType: body.flowType,
 					blueprint: staticImportSource ? undefined : body.blueprint,

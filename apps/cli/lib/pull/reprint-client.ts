@@ -116,7 +116,9 @@ async function runReprintCommandNative(
 ): Promise< ReprintProcessResult > {
 	if ( options.verboseCommands ) {
 		console.error(
-			`[reprint] php reprint.phar ${ args.join( ' ' ) } (native-php ${ phpVersion })`
+			`[reprint] php reprint.phar ${ args
+				.join( ' ' )
+				.replace( /--target-pass=\S*/, '--target-pass=***' ) } (native-php ${ phpVersion })`
 		);
 	}
 

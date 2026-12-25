@@ -4,6 +4,7 @@ import path from 'path';
 import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
 import { writeFile } from 'atomically';
 import { listArchiveEntries } from 'cli/lib/archive';
+import { hashMysqlTables, isMysqlSite, readSiteMysqlDatabase } from 'cli/lib/mysql';
 
 type FileEntry = { hash: string; size: number; mtimeMs: number };
 
@@ -107,7 +108,7 @@ function serializeValue( _: string, value: unknown ): unknown {
 
 /**
  * Hashes the rows of every table in the site's database, except the rows WordPress rewrites on its
- * own (see `isVolatileRow`).
+ * own (see `isVolatileRow`, which `php/mysql.php` mirrors for MySQL sites).
  */
 async function hashDatabase( siteFolder: string ): Promise< string | null > {
 	const databasePath = path.join( siteFolder, DATABASE_PATH );
@@ -150,7 +151,9 @@ async function hashDatabase( siteFolder: string ): Promise< string | null > {
  */
 export async function getSiteVersion( siteId: string, siteFolder: string ): Promise< string > {
 	const files = await hashFiles( siteFolder, readHashCache( siteId ) );
-	const database = await hashDatabase( siteFolder );
+	const database = isMysqlSite( siteFolder )
+		? await hashMysqlTables( await readSiteMysqlDatabase( siteFolder ) )
+		: await hashDatabase( siteFolder );
 	await writeHashCache( siteId, files );
 	const id = createHash( 'sha256' );
 	for ( const [ relativePath, { hash } ] of Object.entries( files ) ) {

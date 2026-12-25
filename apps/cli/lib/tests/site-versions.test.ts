@@ -79,6 +79,15 @@ describe( 'site versions', () => {
 		expect( ( await getSiteVersion( 'one', site ) ) === version ).toBe( ! changed );
 	} );
 
+	it( 'reads integers past what a JavaScript number holds', async () => {
+		query(
+			'CREATE TABLE wp_limits (value INTEGER); INSERT INTO wp_limits VALUES (9223372036854775807)'
+		);
+		const version = await getSiteVersion( 'one', site );
+		query( 'UPDATE wp_limits SET value = 9223372036854775806' );
+		expect( await getSiteVersion( 'one', site ) ).not.toBe( version );
+	} );
+
 	it.each( [
 		[ '_transient_feed', false ],
 		[ '_site_transient_feed', false ],
@@ -107,15 +116,6 @@ describe( 'site versions', () => {
 			expect( await getSiteVersion( 'one', site ) ).not.toBe( version );
 		}
 	);
-
-	it( 'reads integers past what a JavaScript number holds', async () => {
-		query(
-			'CREATE TABLE wp_limits (value INTEGER); INSERT INTO wp_limits VALUES (9223372036854775807)'
-		);
-		const version = await getSiteVersion( 'one', site );
-		query( 'UPDATE wp_limits SET value = 9223372036854775806' );
-		expect( await getSiteVersion( 'one', site ) ).not.toBe( version );
-	} );
 
 	it( 'reads the same version while the running site writes to its database', async () => {
 		const version = await getSiteVersion( 'one', site );

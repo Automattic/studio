@@ -315,6 +315,18 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			expect( startKeeper ).toHaveBeenCalledWith( expect.objectContaining( { idleMs: 600_000 } ) );
 		} );
 
+		it( 'passes every byte of a large binary input to the command', async () => {
+			const bytes = Buffer.alloc(
+				256 * 1024 + 1,
+				Buffer.from( Array.from( { length: 256 }, ( _, i ) => i ) )
+			);
+			const ssh = await openSsh( site(), { keep: true } );
+			await ssh.run( 'cat > "$HOME/received"', { stdin: bytes } );
+			await ssh.close();
+
+			expect( readFileSync( path.join( server.dir, 'received' ) ).equals( bytes ) ).toBe( true );
+		} );
+
 		it( 'shares one sign-in between processes that reach the same server at once', async () => {
 			const onConnecting = vi.fn();
 			const open = async () => {

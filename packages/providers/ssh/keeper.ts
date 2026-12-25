@@ -63,18 +63,26 @@ function keeperMain( options: KeeperOptions, load: NodeJS.Require ): void {
 	};
 
 	// What `printf` writes back byte for byte: `%` doubled, and all but plain characters as octal.
+	const formats = Array.from( { length: 256 }, ( _, byte ) => {
+		const char = String.fromCharCode( byte );
+		return char === '%'
+			? '%%'
+			: /[\w.,:/+@=-]/.test( char )
+			? char
+			: `\\${ byte.toString( 8 ).padStart( 3, '0' ) }`;
+	} );
 	const format = ( bytes: Buffer ) => {
 		let text = '';
+		// Join in batches so a large upload never retains a string node for every byte.
+		const part: string[] = [];
 		for ( const byte of bytes ) {
-			const char = String.fromCharCode( byte );
-			text +=
-				char === '%'
-					? '%%'
-					: /[\w.,:/+@=-]/.test( char )
-					? char
-					: `\\${ byte.toString( 8 ).padStart( 3, '0' ) }`;
+			part.push( formats[ byte ] );
+			if ( part.length === 8192 ) {
+				text += part.join( '' );
+				part.length = 0;
+			}
 		}
-		return text;
+		return text + part.join( '' );
 	};
 
 	type Client = import('node:net').Socket;
@@ -200,10 +208,10 @@ function keeperMain( options: KeeperOptions, load: NodeJS.Require ): void {
 			idle();
 		} );
 		client.on( 'data', ( chunk: string ) => {
-			input += chunk;
-			for ( let end = input.indexOf( '\n' ); end >= 0; end = input.indexOf( '\n' ) ) {
-				const line = input.slice( 0, end );
-				input = input.slice( end + 1 );
+			const lines = chunk.split( '\n' );
+			lines[ 0 ] = input + lines[ 0 ];
+			input = lines.pop()!;
+			for ( const line of lines ) {
 				if ( ! authorized ) {
 					const given = Buffer.from( line );
 					const expected = Buffer.from( token );

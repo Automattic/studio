@@ -35,5 +35,10 @@ async function onCrash( error: unknown ) {
 	process.exit( 1 );
 }
 
+// Whoever reads the output can go away while a command runs (`studio site list | head -1`, an
+// agent that stops listening). Without a listener the next write is an uncaught exception.
+process.stdout.on( 'error', () => undefined );
+process.stderr.on( 'error', () => undefined );
+
 process.on( 'uncaughtException', onCrash );
 void bootstrap().catch( onCrash );

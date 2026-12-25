@@ -1,79 +1,46 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { createReadStream, existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { Readable } from 'node:stream';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { __, sprintf } from '@wordpress/i18n';
 import { RemoteSiteError } from '../errors';
+import { keptConnectionOwner, keptConnectionsFolderPath } from './kept-owner';
+import {
+	KEPT_IDLE_SECONDS,
+	prepareWpCli,
+	type RunOptions as ScriptRunOptions,
+	type Ssh as ScriptSsh,
+	type SshConnection,
+	type SshInput,
+	type SshResult,
+	type WpCliPhar,
+} from './script';
+import { shellServer } from './shell-server';
 import type { SshTarget } from './address';
-import type { Readable } from 'node:stream';
+import { connectKeeper, startKeeper, type Keeper } from './keeper';
+import { restrictWindowsFolder, windowsExecutable } from './private-folder';
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
+
+export { inSite, shellQuote, syncFolder, wpJson, type SshConnection } from './script';
 
 type SshHost = Omit< SshTarget, 'path' >;
 
-// POSIX single quotes: everything inside is literal, except a quote, which closes and reopens them.
-export function shellQuote( value: string ): string {
-	return `'${ value.replace( /'/g, `'\\''` ) }'`;
+export function requireSingleSite( site: SshConnection ): void {
+	if ( site.multisite ) {
+		throw new RemoteSiteError(
+			__( 'Studio can’t push to or pull from a multisite network yet.' ),
+			'ssh_multisite'
+		);
+	}
 }
 
-// What Studio needs to reach a connected site: where it is, how PHP runs there, and where the site
-// keeps its content.
-export interface SshConnection extends SshTarget {
-	php: string;
-	contentDir: string;
-}
-
-/**
- * Shell lines that set `$base` to where Studio keeps its files on the server: the login user's home,
- * unless the site's folder holds it, where the web server might serve them. WP Engine deletes what a
- * session writes outside the site's folder, and keeps `_wpeprivate` in it off the web.
- */
-export function studioBase( sitePath: string ): string {
-	return `root=$(cd ${ shellQuote( sitePath ) } && pwd -P)
-home=$(cd ~ && pwd -P)
-if [ -d "$root/_wpeprivate" ] && [ -w "$root/_wpeprivate" ]; then base=$root/_wpeprivate
-else case "$home/" in "$root"/*) base=\${TMPDIR:-/tmp} ;; *) base=$home ;; esac
-fi`;
-}
-
-// Shell lines that set `$dir` to the folder of a push or pull named `run`.
-export function syncFolder( sitePath: string, run: string ): string {
-	return `${ studioBase( sitePath ) }
-dir="$base/.studio-sync/${ run }"`;
-}
-
-/**
- * Shell lines that move into the site's folder and define `studio_wp`, which runs Studio's WP-CLI
- * there, the phar `uploadWpCli` named. Its global flags come before the command, where a server that
- * sets `WP_CLI_STRICT_ARGS_MODE` accepts them. Hosts such as WordPress.com and Pressable keep
- * WordPress itself in a folder of its own, which the site's `wp-load.php` links into.
- */
-export function inSite(
-	{ path, php }: Pick< SshConnection, 'path' | 'php' >,
-	wpCli: string,
-	// Loads the site's plugins and theme, which the agent's commands on a live site need. A sync
-	// leaves them out, so that a broken plugin can't stop it.
-	{ loadSite = false }: { loadSite?: boolean } = {}
-): string {
-	return `${ studioBase( path ) }
-cd ${ shellQuote( path ) }
-studio_core=
-if [ ! -e wp-includes/version.php ] && [ -L wp-load.php ]; then
-	studio_core=$(dirname "$(readlink wp-load.php)")
-	case "$studio_core" in /*) ;; *) studio_core=${ shellQuote( path ) }/$studio_core ;; esac
-fi
-studio_wp() { ${ php } -d memory_limit=-1 "$base/.studio-sync/${ wpCli }" \${studio_core:+"--path=$studio_core"} $( [ "$(id -u)" != 0 ] || echo --allow-root )${
-		loadSite ? '' : ' --skip-plugins --skip-themes'
-	} "$@"; }`;
-}
-
-// Windows ships the OpenSSH client, which an app's PATH doesn't always include.
+// Windows ships the OpenSSH client.
 export function sshExecutable(): string {
-	const bundled =
-		process.platform === 'win32' && process.env.SystemRoot
-			? path.join( process.env.SystemRoot, 'System32', 'OpenSSH', 'ssh.exe' )
-			: undefined;
-	return bundled && existsSync( bundled ) ? bundled : 'ssh';
+	return windowsExecutable( 'OpenSSH', 'ssh.exe' ) ?? 'ssh';
 }
 
 interface ConnectOptions {
@@ -83,15 +50,17 @@ interface ConnectOptions {
 	master?: boolean;
 }
 
+// `remoteCommand` is what the server's login shell gets: `fromStdin` or `oneLine( … )`.
 function sshArgs(
-	{ destination, port }: SshHost,
-	command: string,
+	{ destination, port, identity }: SshHost,
+	remoteCommand: string,
 	{
 		acceptNewHostKey = false,
 		compress = false,
 		control,
 		master = false,
-	}: ConnectOptions & { compress?: boolean }
+		persist = 300,
+	}: ConnectOptions & { compress?: boolean; persist?: number }
 ): string[] {
 	// Without a terminal or prompts, a key ssh can't use fails instead of waiting.
 	const options = [
@@ -104,11 +73,22 @@ function sshArgs(
 		'RequestTTY=no',
 		'RemoteCommand=none',
 		'ClearAllForwardings=yes',
+		// The server never needs the user's agent or display, which a config may forward everywhere.
+		'ForwardAgent=no',
+		'ForwardX11=no',
+		...( identity
+			? [
+					`IdentityFile="${ identity.key }"`,
+					'IdentitiesOnly=yes',
+					`UserKnownHostsFile="${ identity.knownHosts }"`,
+			  ]
+			: [] ),
 		...( control
 			? [ `ControlPath=${ control }`, `ControlMaster=${ master ? 'yes' : 'no' }` ]
 			: [] ),
-		// A master left behind, by a crash, closes once it has been idle for 5 minutes.
-		...( master ? [ 'ControlPersist=300' ] : [] ),
+		// A master closes once it has been idle for `persist` seconds: one a crash left behind, or
+		// one kept for the next turn of a chat.
+		...( master ? [ `ControlPersist=${ persist }` ] : [] ),
 	];
 	return [
 		'-T',
@@ -117,11 +97,22 @@ function sshArgs(
 		...( port ? [ '-p', String( port ) ] : [] ),
 		'--',
 		destination,
-		// ssh exits with 255 when it fails, as PHP does on a fatal error: the command's own 255 comes
-		// back as 254.
-		oneLine( `(\n${ command }\n)\nstatus=$?\n[ "$status" != 255 ] || status=254\nexit "$status"` ),
+		remoteCommand,
 	];
 }
+
+// ssh exits with 255 when it fails, as PHP does on a fatal error: the command's own 255 comes back
+// as 254.
+function withExitCode( command: string ): string {
+	return `(\n${ command }\n)\nstatus=$?\n[ "$status" != 255 ] || status=254\nexit "$status"`;
+}
+
+/**
+ * Runs the script that ssh's stdin carries, which is then at its end for the script. A script of any
+ * length fits: Windows starts no program whose command line is over 32,767 characters, which a push's
+ * script exceeds once written as `oneLine` writes it.
+ */
+const fromStdin = 'set -f;IFS=;exec sh -c $(cat)';
 
 /**
  * Runs a script in `sh`, whatever the login shell, from a line that no SSH gateway changes. Some,
@@ -179,6 +170,28 @@ function sshError(
 			);
 		}
 		if ( stderr.includes( 'Permission denied' ) ) {
+			// The server also denies access when ssh had no key to offer.
+			const unusableKey = /^(?:Permissions .* are too open\.|Load key .*)$/m.exec( stderr )?.[ 0 ];
+			if ( unusableKey ) {
+				return new RemoteSiteError(
+					sprintf(
+						// translators: %s: the reason ssh reported, in English
+						__( 'SSH on this computer couldn’t use the private key: %s' ),
+						unusableKey
+					),
+					'ssh_auth'
+				);
+			}
+			if ( target.identity ) {
+				return new RemoteSiteError(
+					sprintf(
+						// translators: %s: an SSH destination, such as deploy@example.com
+						__( '%s didn’t accept the SSH key WordPress Studio added to the site. Try again.' ),
+						target.destination
+					),
+					'ssh_auth'
+				);
+			}
 			return new RemoteSiteError(
 				sprintf(
 					// translators: %s: an SSH destination, such as deploy@example.com
@@ -240,19 +253,18 @@ function spawnError( error: NodeJS.ErrnoException ): Error {
 	);
 }
 
-interface RunOptions {
-	// Compresses what the connection carries, for output that isn't compressed already.
-	compress?: boolean;
-	signal?: AbortSignal;
-	stdin?: Readable;
-	// Takes the output instead of the returned string.
-	stdout?: WritableStream< Uint8Array >;
-}
+// A command's stdin: what any connection takes, or a Node stream.
+type NodeInput = SshInput | Readable;
+type RunOptions = ScriptRunOptions< NodeInput >;
+export type Ssh = ScriptSsh< NodeInput >;
 
-interface SshResult {
-	exitCode: number | null;
-	stdout: string;
-	stderr: string;
+function nodeStream( input: NodeInput ): Readable {
+	if ( ArrayBuffer.isView( input ) ) {
+		return Readable.from( [ input ] );
+	}
+	return 'getReader' in input
+		? Readable.fromWeb( input as NodeReadableStream< Uint8Array > )
+		: input;
 }
 
 function spawnSsh(
@@ -261,14 +273,19 @@ function spawnSsh(
 	options: RunOptions & ConnectOptions
 ): Promise< SshResult > {
 	return new Promise( ( resolve, reject ) => {
-		const child = spawn( sshExecutable(), sshArgs( target, command, options ), {
-			stdio: [ options.stdin ? 'pipe' : 'ignore', 'pipe', 'pipe' ],
-			signal: options.signal,
-		} );
-		if ( options.stdin && child.stdin ) {
-			// The command may exit before it reads everything; its exit code says what happened.
-			child.stdin.on( 'error', () => undefined );
-			options.stdin.pipe( child.stdin );
+		// A command that reads data from stdin travels as an argument: these are short.
+		const script = withExitCode( command );
+		const child = spawn(
+			sshExecutable(),
+			sshArgs( target, options.stdin ? oneLine( script ) : fromStdin, options ),
+			{ stdio: [ 'pipe', 'pipe', 'pipe' ], signal: options.signal }
+		);
+		// The command may exit before it reads everything; its exit code says what happened.
+		child.stdin!.on( 'error', () => undefined );
+		if ( options.stdin ) {
+			nodeStream( options.stdin ).pipe( child.stdin! );
+		} else {
+			child.stdin!.end( script );
 		}
 		let stdout = '';
 		let stderr = '';
@@ -314,20 +331,27 @@ export async function runSsh(
 
 /*
  * Signs in once and leaves a master connection in the background, which the commands of one push,
- * pull or connection share. Windows' OpenSSH can't share a connection: there, each command connects.
+ * pull or connection share. Windows' OpenSSH can't share a connection, nor can servers whose SSH
+ * gateway, such as 20i's, runs one session per connection: there, each command connects.
  */
 async function openShared(
 	target: SshHost,
-	acceptNewHostKey: boolean
+	acceptNewHostKey: boolean,
+	control = path.join( os.tmpdir(), `studio-ssh-${ randomBytes( 6 ).toString( 'hex' ) }` ),
+	persist?: number
 ): Promise< string | undefined > {
 	if ( process.platform === 'win32' ) {
 		return undefined;
 	}
-	const control = path.join( os.tmpdir(), `studio-ssh-${ randomBytes( 6 ).toString( 'hex' ) }` );
 	await new Promise< void >( ( resolve, reject ) => {
 		const child = spawn(
 			sshExecutable(),
-			sshArgs( target, 'true', { acceptNewHostKey, control, master: true } ),
+			sshArgs( target, oneLine( withExitCode( 'true' ) ), {
+				acceptNewHostKey,
+				control,
+				master: true,
+				persist,
+			} ),
 			{ stdio: [ 'ignore', 'ignore', 'pipe' ] }
 		);
 		let stderr = '';
@@ -347,36 +371,239 @@ async function openShared(
 			}
 		} );
 	} );
+	// Signing in ran the connection's first session; a gateway refuses the second.
+	if ( ( await spawnSsh( target, 'true', { acceptNewHostKey, control } ) ).exitCode !== 0 ) {
+		await controlCommand( target, control, 'exit' );
+		return undefined;
+	}
 	return control;
 }
 
-function closeShared( { destination }: SshHost, control: string ): Promise< void > {
+function controlCommand(
+	{ destination }: SshHost,
+	control: string,
+	command: 'exit' | 'check'
+): Promise< boolean > {
 	return new Promise( ( resolve ) => {
-		spawn( sshExecutable(), [ '-O', 'exit', '-o', `ControlPath=${ control }`, '--', destination ], {
-			stdio: 'ignore',
-		} )
-			.on( 'error', () => resolve() )
-			.on( 'close', () => resolve() );
+		spawn(
+			sshExecutable(),
+			[ '-O', command, '-o', `ControlPath=${ control }`, '--', destination ],
+			{
+				stdio: 'ignore',
+			}
+		)
+			.on( 'error', () => resolve( false ) )
+			.on( 'close', ( exitCode ) => resolve( exitCode === 0 ) );
 	} );
 }
 
-export interface Ssh {
-	// Runs a command over the shared connection.
-	run( command: string, options?: RunOptions ): Promise< string >;
-	// Runs a command over the shared connection and resolves with how it ended, whatever its exit
-	// code: only failing to reach the server rejects.
-	exec( command: string, options?: RunOptions ): Promise< { exitCode: number } & SshResult >;
-	// Runs a command that moves an archive, on a connection of its own: a shared one slows it to a
-	// crawl.
-	transfer( command: string, options?: RunOptions ): Promise< string >;
+// The folder that holds the connections kept between processes: this user's alone, since a
+// connection in it runs commands on the server without signing in.
+async function keptConnectionsFolder(): Promise< string | undefined > {
+	if ( process.platform === 'win32' ) {
+		const folder = keptConnectionsFolderPath();
+		await mkdir( folder ).catch( () => undefined );
+		const isFolder = ( await lstat( folder ).catch( () => undefined ) )?.isDirectory();
+		return isFolder && ( await restrictWindowsFolder( folder ) ) ? folder : undefined;
+	}
+	const { uid } = os.userInfo();
+	const folder = keptConnectionsFolderPath();
+	await mkdir( folder, { mode: 0o700 } ).catch( () => undefined );
+	const stats = await lstat( folder ).catch( () => undefined );
+	const own = stats?.isDirectory() && stats.uid === uid && ( stats.mode & 0o077 ) === 0;
+	return own ? folder : undefined;
 }
 
-// Signs in to the server once, for commands to share until `close`.
+// How long a process waits for another to sign in to the same server, and after which a lock
+// left by a process that died no longer counts.
+const KEPT_LOCK_MS = 60_000;
+const KEPT_LOCK_POLL_MS = 200;
+
+/**
+ * A connection to the server that outlives the process, so the next process to reach the same
+ * server, such as the next turn of a chat or another chat on the site, skips signing in. `reuse`
+ * resolves with the one a process left, if it's still open, and `open` signs in for a new one, at
+ * `base`. Each owner (`ownKeptSshConnections`) has connections of its own, which close when it
+ * exits, or once idle for 10 minutes. While one process signs in, the others reaching the same
+ * server for the same owner wait for it and share its connection.
+ */
+async function openKept< T >(
+	target: SshHost,
+	onConnecting: ( () => void ) | undefined,
+	reuse: ( base: string ) => Promise< T | undefined >,
+	open: ( base: string ) => Promise< T >
+): Promise< T | undefined > {
+	const folder = await keptConnectionsFolder();
+	if ( ! folder ) {
+		return undefined;
+	}
+	// Short: a socket's path can't be much longer than 100 bytes.
+	const hash = createHash( 'sha256' )
+		.update( JSON.stringify( [ target.destination, target.port ?? null ] ) )
+		.digest( 'hex' )
+		.slice( 0, 12 );
+	const base = path.join( folder, `${ keptConnectionOwner() }-${ hash }` );
+	const lock = `${ base }.lock`;
+	const announce = () => {
+		onConnecting?.();
+		onConnecting = undefined;
+	};
+	for (;;) {
+		const kept = await reuse( base );
+		if ( kept ) {
+			return kept;
+		}
+		if (
+			await mkdir( lock ).then(
+				() => true,
+				() => false
+			)
+		) {
+			break;
+		}
+		const locked = await lstat( lock ).catch( () => undefined );
+		if ( ! locked ) {
+			continue;
+		}
+		if ( Date.now() - locked.mtimeMs > KEPT_LOCK_MS ) {
+			await rm( lock, { recursive: true, force: true } );
+			continue;
+		}
+		announce();
+		await sleep( KEPT_LOCK_POLL_MS );
+	}
+	try {
+		announce();
+		return await open( base );
+	} finally {
+		await rm( lock, { recursive: true, force: true } );
+	}
+}
+
+async function startKept( target: SshHost, acceptNewHostKey: boolean, base: string ) {
+	const ready = `studio-ready-${ randomBytes( 8 ).toString( 'hex' ) }`;
+	const started = await startKeeper( {
+		command: sshExecutable(),
+		args: sshArgs( target, oneLine( shellServer( ready ) ), { acceptNewHostKey } ),
+		ready,
+		info: `${ base }.json`,
+		idleMs: KEPT_IDLE_SECONDS * 1000,
+	} );
+	if ( 'spawnError' in started ) {
+		throw spawnError( Object.assign( new Error( started.message ), { code: started.spawnError } ) );
+	}
+	if ( ! ( 'ready' in started ) ) {
+		throw sshError( target, started.exitCode, started.stderr );
+	}
+	const keeper = await connectKeeper( `${ base }.json` );
+	if ( ! keeper ) {
+		throw sshError( target, 255, '' );
+	}
+	return keeper;
+}
+
+/*
+ * A connection that closes once idle for 10 minutes: a master connection (`ControlPersist`), or a
+ * keeper where commands can't share one.
+ */
+function openKeptConnection(
+	target: SshHost,
+	acceptNewHostKey: boolean,
+	onConnecting?: () => void
+): Promise< { control: string } | { keeper: Keeper } | undefined > {
+	return openKept(
+		target,
+		onConnecting,
+		async ( base ) => {
+			if ( existsSync( base ) && ( await controlCommand( target, base, 'check' ) ) ) {
+				return { control: base };
+			}
+			const keeper = await connectKeeper( `${ base }.json` );
+			return keeper && { keeper };
+		},
+		async ( base ) => {
+			// A master that ended without removing its socket, which would keep a new one from listening.
+			await rm( base, { force: true } );
+			const control = await openShared( target, acceptNewHostKey, base, KEPT_IDLE_SECONDS );
+			return control ? { control } : { keeper: await startKept( target, acceptNewHostKey, base ) };
+		}
+	);
+}
+
+async function readAll( stream: Readable ): Promise< Buffer > {
+	const chunks: Buffer[] = [];
+	for await ( const chunk of stream ) {
+		chunks.push( Buffer.from( chunk as Buffer | string ) );
+	}
+	return Buffer.concat( chunks );
+}
+
+// Runs commands through a keeper, which signed in for them.
+function keptSsh(
+	target: SshHost,
+	keeper: Keeper,
+	acceptNewHostKey: boolean
+): Ssh & { close(): Promise< void > } {
+	const exec = async ( command: string, options: RunOptions = {} ) => {
+		options.signal?.throwIfAborted();
+		const input = options.stdin ? await readAll( nodeStream( options.stdin ) ) : Buffer.alloc( 0 );
+		const result = await keeper.request( withExitCode( command ), input );
+		options.signal?.throwIfAborted();
+		if ( result.exitCode === 255 ) {
+			throw sshError( target, result.exitCode, result.stderr, result.stdout.toString() );
+		}
+		if ( ! options.stdout ) {
+			return { ...result, stdout: result.stdout.toString() };
+		}
+		const output = options.stdout.getWriter();
+		if ( result.stdout.length ) {
+			await output.write( result.stdout );
+		}
+		if ( result.exitCode === 0 ) {
+			await output.close();
+		} else {
+			await output.abort().catch( () => undefined );
+		}
+		return { ...result, stdout: '' };
+	};
+	return {
+		run: async ( command, options ) => {
+			const { exitCode, stdout, stderr } = await exec( command, options );
+			if ( exitCode !== 0 ) {
+				throw sshError( target, exitCode, stderr, stdout );
+			}
+			return stdout;
+		},
+		exec,
+		transfer: ( command, options ) => runSsh( target, command, { ...options, acceptNewHostKey } ),
+		close: async () => keeper.close(),
+	};
+}
+
+/**
+ * Signs in to the server once, for commands to share until `close`. With `keep`, `close` leaves the
+ * connection open for the next process, and opening reuses one a process left: a master connection,
+ * or where commands can't share one, a keeper process (`./keeper`). `onConnecting` runs when
+ * opening signs in.
+ */
 export async function openSsh(
 	target: SshHost,
-	{ acceptNewHostKey = false }: { acceptNewHostKey?: boolean } = {}
+	{
+		acceptNewHostKey = false,
+		keep = false,
+		onConnecting,
+	}: { acceptNewHostKey?: boolean; keep?: boolean; onConnecting?: () => void } = {}
 ): Promise< Ssh & { close(): Promise< void > } > {
-	const control = await openShared( target, acceptNewHostKey );
+	const kept = keep
+		? await openKeptConnection( target, acceptNewHostKey, onConnecting )
+		: undefined;
+	if ( kept && 'keeper' in kept ) {
+		return keptSsh( target, kept.keeper, acceptNewHostKey );
+	}
+	if ( ! kept ) {
+		onConnecting?.();
+	}
+	const control = kept?.control ?? ( await openShared( target, acceptNewHostKey ) );
 	return {
 		run: ( command, options ) =>
 			runSsh( target, command, { ...options, acceptNewHostKey, control } ),
@@ -389,8 +616,8 @@ export async function openSsh(
 		},
 		transfer: ( command, options ) => runSsh( target, command, { ...options, acceptNewHostKey } ),
 		close: async () => {
-			if ( control ) {
-				await closeShared( target, control );
+			if ( control && ! kept ) {
+				await controlCommand( target, control, 'exit' );
 			}
 		},
 	};
@@ -423,15 +650,8 @@ function studioWpCliName( file: string ): Promise< string > {
 	return studioWpCli.name;
 }
 
-/**
- * Puts Studio's WP-CLI on the server, in the folder Studio keeps there, unless it's there already,
- * and removes the ones older Studio versions put there. Resolves with its file name, for `inSite`.
- * One WP-CLI everywhere behaves the same on every server, whichever one the host installed.
- */
-export async function uploadWpCli(
-	ssh: Ssh,
-	site: Pick< SshConnection, 'destination' | 'path' | 'php' >
-): Promise< string > {
+// Studio's own WP-CLI as `uploadWpCli` takes it, read from the file when a server needs it.
+export async function studioWpCliPhar(): Promise< WpCliPhar< Readable > > {
 	const file = process.env.STUDIO_WP_CLI_PHAR;
 	if ( ! file || ! existsSync( file ) ) {
 		throw new RemoteSiteError(
@@ -439,40 +659,12 @@ export async function uploadWpCli(
 			'ssh_wp_cli'
 		);
 	}
-	const name = await studioWpCliName( file );
-	const phar = `"$base/.studio-sync/${ name }"`;
-	const state = (
-		await ssh.run( `${ studioBase( site.path ) }
-if ! command -v ${ site.php.split( ' ' )[ 0 ] } >/dev/null 2>&1; then echo php
-elif [ -s ${ phar } ]; then echo ready
-fi` )
-	)
-		.trim()
-		.split( '\n' )
-		.pop();
-	if ( state === 'php' ) {
-		throw new RemoteSiteError(
-			sprintf(
-				// translators: 1: a command, such as php, 2: an SSH destination, such as deploy@example.com
-				__(
-					'Studio runs WP-CLI on the server with PHP, but %2$s has no %1$s command. Install PHP there, or set the command that runs it when you connect the site.'
-				),
-				site.php,
-				site.destination
-			),
-			'ssh_php'
-		);
-	}
-	if ( state !== 'ready' ) {
-		await ssh.transfer(
-			`set -e
-${ studioBase( site.path ) }
-mkdir -p "$base/.studio-sync"
-cat > ${ phar }.part
-mv ${ phar }.part ${ phar }
-for old in "$base"/.studio-sync/wp-cli-*.phar; do [ "$old" = ${ phar } ] || rm -f "$old"; done`,
-			{ stdin: createReadStream( file ) }
-		);
-	}
-	return name;
+	return { name: await studioWpCliName( file ), content: async () => createReadStream( file ) };
+}
+
+export async function uploadWpCli(
+	ssh: Ssh,
+	site: Pick< SshConnection, 'destination' | 'path' | 'php' >
+): Promise< string > {
+	return ( await prepareWpCli( ssh, site, await studioWpCliPhar(), false ) ).name;
 }

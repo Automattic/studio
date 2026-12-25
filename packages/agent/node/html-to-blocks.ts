@@ -10,11 +10,11 @@
 import { createHash } from 'crypto';
 import { mkdir, readFile, rm, writeFile } from 'fs/promises';
 import path from 'path';
-import { BLOCK_DELIMITER } from '@studio/agent/node/block-validator';
+import { BLOCK_DELIMITER } from '@studio/agent/node/block-editor';
 import { readSiteFile, resolveSiteFile } from '@studio/agent/node/site-file';
 import { getSiteFileWriteRefusal } from '@studio/agent/node/site-file-guards';
-import { wpEvalJson } from '@studio/agent/node/tools/utils';
-import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
+import { wpEvalJson } from '@studio/agent/node/wp-eval';
+import type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
 import type { SiteFile } from '@studio/agent/node/site-file';
 
 export interface SupportStylesheet {

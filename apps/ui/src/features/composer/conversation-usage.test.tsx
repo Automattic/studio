@@ -77,13 +77,14 @@ describe( 'Conversation usage and model picker', () => {
 			await screen.findByRole( 'menu', { name: 'Other models' } );
 			if ( provider === 'wpcom' ) {
 				expect( await screen.findByRole( 'menuitemradio', { name: /Fast/ } ) ).toBeChecked();
-				for ( const name of [ /^Balanced/, /^Strong/ ] ) {
-					expect( screen.getByRole( 'menuitemradio', { name } ) ).toHaveAccessibleDescription(
-						'Needs credits'
-					);
+				for ( const name of [ 'Balanced', 'Strong' ] ) {
+					const row = screen.getByRole( 'menuitemradio', { name } );
+					expect( row ).toHaveAccessibleDescription( 'Needs credits' );
+					expect( row ).toHaveTextContent( 'Needs credits' );
+					expect( row ).toBeVisible();
 				}
 			}
-			expect( await screen.findByRole( 'menuitemradio', { name: /^Sonnet 5.5/ } ) ).toBeVisible();
+			expect( await screen.findByRole( 'menuitemradio', { name: /^Sonnet 5.6/ } ) ).toBeVisible();
 			expect( screen.getByRole( 'menuitem', { name: /^Connect providers/ } ) ).toBeVisible();
 			await user.keyboard( '{Escape}' );
 			if ( provider === 'wpcom' ) {
@@ -108,11 +109,11 @@ describe( 'Conversation usage and model picker', () => {
 		await user.click( await screen.findByRole( 'button', { name: 'Model' } ) );
 		( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) ).focus();
 		await user.keyboard( '{ArrowRight}' );
-		await user.click( await screen.findByRole( 'menuitemradio', { name: /^Sonnet 5.5/ } ) );
+		await user.click( await screen.findByRole( 'menuitemradio', { name: /^Sonnet 5.6/ } ) );
 		expect( connector.createSession ).not.toHaveBeenCalled();
 		expect( connector.setSessionProvider ).not.toHaveBeenCalled();
 		await waitFor( () =>
-			expect( screen.getByRole( 'button', { name: 'Model' } ) ).toHaveTextContent( 'Sonnet 5.5' )
+			expect( screen.getByRole( 'button', { name: 'Model' } ) ).toHaveTextContent( 'Sonnet 5.6' )
 		);
 		expect( screen.getByRole( 'button', { name: 'Model' } ) ).not.toHaveAttribute(
 			'aria-description',
@@ -127,7 +128,7 @@ describe( 'Conversation usage and model picker', () => {
 			expect( connector.setSessionProvider ).toHaveBeenCalledWith(
 				expect.any( String ),
 				'anthropic',
-				'claude-sonnet-5-5'
+				'claude-sonnet-5-6'
 			)
 		);
 		expect( connector.createSession ).toHaveBeenCalledTimes( 1 );

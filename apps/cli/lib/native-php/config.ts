@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { rootCertificates } from 'node:tls';
 import os from 'os';
@@ -131,20 +132,22 @@ const CA_BUNDLE_FILENAME = 'ca-bundle.crt';
 
 // Windows PHP reads its argv and loads extensions with ANSI APIs, which take
 // paths in the system code page instead of UTF-8, so from a profile like
-// `C:\Users\José` it loses php.ini or every extension. The directory's 8.3
-// short name is ASCII.
+// `C:\Users\José` it loses php.ini or every extension. getPhpReadablePath
+// gives PHP an ASCII form of the directory.
 function getPhpBinaryDir( phpVersion: SupportedPHPVersion ): string {
 	const binaryDir = resolveSymlinks( path.dirname( getPhpBinaryPath( phpVersion ) ) );
 	return getPhpReadablePath( binaryDir ) ?? binaryDir;
 }
 
-// A form of `dir` that Windows PHP can open, if there is one.
+// A form of `dir` that Windows PHP can open, if there is one: the path itself
+// when it is ASCII, then its 8.3 short name, then a junction under ProgramData.
+// Volumes with 8.3 names turned off (the default on many newer installs and on
+// drives other than C:) have no short name, so the junction is what's left.
 export function getPhpReadablePath( dir: string ): string | undefined {
 	if ( process.platform !== 'win32' || isAscii( dir ) ) {
 		return dir;
 	}
-	const shortPath = getWindowsShortPath( dir );
-	return isAscii( shortPath ) ? shortPath : undefined;
+	return getWindowsShortPath( dir ) ?? getAsciiJunctionPath( dir );
 }
 
 // php.ini holds absolute paths, so it must name the real directory: a php-bin reached
@@ -166,8 +169,10 @@ function isAscii( value: string ): boolean {
 	return /^[\x20-\x7e]*$/.test( value );
 }
 
-// Falls back to the long path when the volume doesn't create short names.
-function getWindowsShortPath( longPath: string ): string {
+// The directory's 8.3 short name, if the volume created one. cmd prints
+// characters it can't represent in the console code page as `?`, which is
+// ASCII too, so a short name only counts if it names a directory that exists.
+function getWindowsShortPath( longPath: string ): string | undefined {
 	const result = spawnSync(
 		'cmd.exe',
 		[ '/d', '/s', '/c', '"for %I in ("%STUDIO_LONG_PATH%") do @echo %~sI"' ],
@@ -180,7 +185,42 @@ function getWindowsShortPath( longPath: string ): string {
 		}
 	);
 	const shortPath = result.stdout?.trim();
-	return shortPath && isAscii( shortPath ) ? shortPath : longPath;
+	if ( ! shortPath || ! isAscii( shortPath ) || shortPath.includes( '?' ) ) {
+		return undefined;
+	}
+	return fs.existsSync( shortPath ) ? shortPath : undefined;
+}
+
+// An ASCII junction to `dir` under ProgramData, where every user may create
+// folders. Creating a junction needs no administrator rights, and PHP's own
+// file functions still reach the real directory through UTF-8 paths.
+function getAsciiJunctionPath( dir: string ): string | undefined {
+	const programData =
+		process.env.ProgramData ?? path.join( `${ process.env.SystemDrive ?? 'C:' }\\`, 'ProgramData' );
+	const hash = createHash( 'sha256' ).update( dir ).digest( 'hex' ).slice( 0, 16 );
+	const junctionPath = path.join( programData, 'Studio', 'php-paths', hash );
+	if ( ! isAscii( junctionPath ) ) {
+		return undefined;
+	}
+	try {
+		if ( pointsTo( junctionPath, dir ) ) {
+			return junctionPath;
+		}
+		fs.rmSync( junctionPath, { force: true, recursive: false } );
+		fs.mkdirSync( path.dirname( junctionPath ), { recursive: true } );
+		fs.symlinkSync( dir, junctionPath, 'junction' );
+		return pointsTo( junctionPath, dir ) ? junctionPath : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+function pointsTo( link: string, dir: string ): boolean {
+	try {
+		return fs.realpathSync( link ) === fs.realpathSync( dir );
+	} catch {
+		return false;
+	}
 }
 
 // PHP's INI parser on Windows accepts forward slashes inside quoted values
@@ -243,15 +283,30 @@ export function getNativePhpIniContents( phpVersion: SupportedPHPVersion ): stri
 // of the bundled binary — parent or child — loads the same config. Writes go
 // through `atomically` so concurrent Studio processes (e.g. a CLI invocation
 // while the daemon is already running) can't expose PHP to a half-written
-// config.
+// config. A file that already has the right contents is left alone: every
+// `studio wp` call gets here, and a rewrite fails where the directory can't be
+// written to at that moment (an agent's sandbox, antivirus holding the folder).
 export async function ensureNativePhpIniFiles( phpVersion: SupportedPHPVersion ): Promise< void > {
 	const binDir = getPhpBinaryDir( phpVersion );
-	await writeFile( path.join( binDir, CA_BUNDLE_FILENAME ), rootCertificates.join( os.EOL ), {
-		encoding: 'utf8',
-	} );
-	await writeFile( getNativePhpIniPath( phpVersion ), getNativePhpIniContents( phpVersion ), {
-		encoding: 'utf8',
-	} );
+	await writeFileIfChanged(
+		path.join( binDir, CA_BUNDLE_FILENAME ),
+		rootCertificates.join( os.EOL )
+	);
+	await writeFileIfChanged(
+		getNativePhpIniPath( phpVersion ),
+		getNativePhpIniContents( phpVersion )
+	);
+}
+
+async function writeFileIfChanged( filePath: string, contents: string ): Promise< void > {
+	try {
+		if ( ( await fs.promises.readFile( filePath, 'utf8' ) ) === contents ) {
+			return;
+		}
+	} catch {
+		// Missing or unreadable: write it.
+	}
+	await writeFile( filePath, contents, { encoding: 'utf8' } );
 }
 
 function getXdebugFilename(): string {

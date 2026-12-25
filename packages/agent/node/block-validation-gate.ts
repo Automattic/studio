@@ -32,17 +32,17 @@ import {
 	type PresetValuesResult,
 	type RendersAlike,
 	type ValidationReportBase,
-} from '@studio/agent/node/block-validator';
+} from '@studio/agent/node/block-editor';
 import { rewriteNotes } from '@studio/agent/node/file-rewrites';
 import { hash } from '@studio/agent/node/post-copies';
 import { readWordPressSite } from '@studio/agent/node/site-database';
 import { themePresets } from '@studio/agent/node/theme-presets';
 import { themesDir } from '@studio/agent/node/themes';
-import { validateHtmlBlockPolicy } from '@studio/agent/node/block-content-policy';
+import { validateHtmlBlockPolicy } from '@studio/agent/node/html-block-policy';
 import { boundedText } from '@studio/agent/node/bounded-list';
-import { printedJson, wpRead } from '@studio/agent/node/tools/utils';
+import { printedJson, wpRead } from '@studio/agent/node/wp-eval';
 import type { OpenProblems } from '@studio/agent/node/open-problems';
-import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
+import type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
 
 const THEME_MARKUP =
 	/[\\/]wp-content[\\/]themes[\\/][^\\/]+[\\/](templates|parts)[\\/][^\\/]+\.html$/;

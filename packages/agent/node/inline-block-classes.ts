@@ -22,7 +22,7 @@ import { readWordPressSite, type WordPressSite } from '@studio/agent/node/site-d
 import { themeGlobalStyles } from '@studio/agent/node/global-styles';
 import { inlineDisplayClasses, stylesCss } from '@studio/agent/node/theme-css-notes';
 import { activeThemes, themesDir } from '@studio/agent/node/themes';
-import { wpReadJson } from '@studio/agent/node/tools/utils';
+import { wpReadJson } from '@studio/agent/node/wp-eval';
 import type { SiteChangeSource } from '@studio/agent/node/site-changes';
 
 const KEY = 'inline block classes';

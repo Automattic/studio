@@ -3,7 +3,7 @@ import { RecommendedPHPVersion } from '@studio/common/types/php-versions';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useState, type ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createFakeConnector, type FakeConnector } from '@/test/fake-connector';
+import { createFakeConnector, makeSite, type FakeConnector } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
 import { CreateSiteForm } from './index';
 
@@ -28,7 +28,7 @@ async function renderForm(
 	initialProps: Partial< Props > = {},
 	connector: FakeConnector = createFakeConnector(
 		{},
-		{ capabilities: { nativeFolderPicker: true, annotatePreview: false, studioLogs: false } }
+		{ capabilities: { nativeFolderPicker: true, studioLogs: false } }
 	)
 ) {
 	const onSubmit = vi.fn();
@@ -205,7 +205,7 @@ describe( 'CreateSiteForm suggestions', () => {
 			initialValues: {
 				name: 'First Blueprint',
 				path: '/sites/first-blueprint',
-				phpVersion: '8.2',
+				phpVersion: '8.3',
 				wpVersion: '6.7',
 				customDomain: 'first.local',
 				enableHttps: true,
@@ -384,7 +384,7 @@ describe( 'CreateSiteForm path', () => {
 		await screen.findByText(
 			'Choose an empty folder to use a source. The selected folder already contains a WordPress site.'
 		);
-		expect( submitButton() ).toBeDisabled();
+		await waitFor( () => expect( submitButton() ).toBeDisabled() );
 		expect( onSubmit ).not.toHaveBeenCalled();
 		fireEvent.change( siteName(), { target: { value: 'Fresh' } } );
 		expect( localPath() ).toHaveValue( 'fresh' );
@@ -397,7 +397,7 @@ describe( 'CreateSiteForm path', () => {
 	it( 'keeps Change visible and disabled when the host has no folder picker', async () => {
 		const connector = createFakeConnector(
 			{},
-			{ capabilities: { nativeFolderPicker: false, annotatePreview: false, studioLogs: false } }
+			{ capabilities: { nativeFolderPicker: false, studioLogs: false } }
 		);
 		const { user } = await renderForm( { initialValues: { name: 'Bakery' } }, connector );
 		const change = screen.getByRole( 'button', { name: 'Change…' } );
@@ -628,6 +628,11 @@ describe( 'CreateSiteForm path', () => {
 		fireEvent.change( siteName(), { target: { value: 'My site' } } );
 		expect( submitButton() ).toBeEnabled();
 		fireEvent.click( submitButton() );
+		expect( screen.getByRole( 'button', { name: 'Adding site Add site' } ) ).toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
+		expect( screen.getByRole( 'button', { name: 'Advanced' } ) ).toBeDisabled();
 		expect( onSubmit ).not.toHaveBeenCalled();
 		await pending.resolve( { path: '/sites/my-site', isEmpty: true, isWordPress: false } );
 		await waitFor( () =>
@@ -635,6 +640,25 @@ describe( 'CreateSiteForm path', () => {
 				expect.objectContaining( { path: '/sites/my-site' } )
 			)
 		);
+		expect( submitButton() ).toHaveAccessibleName( 'Add site' );
+	} );
+
+	it( 'cancels a queued submit, and its loading state, when the form is edited', async () => {
+		const pending = deferred< ProposedPath >();
+		const connector = createFakeConnector();
+		connector.generateProposedSitePath.mockReturnValue( pending.promise );
+		const { onSubmit } = await renderForm( {}, connector );
+		fireEvent.change( siteName(), { target: { value: 'My site' } } );
+		fireEvent.click( submitButton() );
+		expect( submitButton() ).toHaveAccessibleName( 'Adding site Add site' );
+		fireEvent.change( siteName(), { target: { value: 'My other site' } } );
+		expect( submitButton() ).toHaveAccessibleName( 'Add site' );
+		expect( submitButton() ).toBeEnabled();
+		await pending.resolve( { path: '/sites/my-other-site', isEmpty: true, isWordPress: false } );
+		advanced();
+		await waitFor( () => expect( localPath() ).toHaveAttribute( 'title', '/sites/my-other-site' ) );
+		expect( submitButton() ).toHaveAccessibleName( 'Add site' );
+		expect( onSubmit ).not.toHaveBeenCalled();
 	} );
 
 	it( 'keeps a chosen folder over a generated one still pending', async () => {
@@ -742,6 +766,16 @@ describe( 'CreateSiteForm path', () => {
 		expect( submitButton() ).toBeDisabled();
 	} );
 
+	it( 'checks the folder against every site with a single call', async () => {
+		const sites = [ 'one', 'two', 'taken' ].map( ( name ) =>
+			makeSite( { id: name, name, path: `/sites/${ name }` } )
+		);
+		const { connector } = await renderForm( {}, createFakeConnector( { sites } ) );
+		fireEvent.change( siteName(), { target: { value: 'taken' } } );
+		await screen.findByText( /Another WordPress Studio site already uses this folder/ );
+		expect( connector.findSamePath ).toHaveBeenCalledOnce();
+	} );
+
 	it( 'says when no folder can be suggested for the name', async () => {
 		const connector = createFakeConnector();
 		connector.generateProposedSitePath.mockRejectedValue( new Error( 'offline' ) );
@@ -791,14 +825,14 @@ describe( 'CreateSiteForm fields', () => {
 		);
 		await user.click( siteName() );
 		expect( control ).toHaveAttribute( 'aria-expanded', 'true' );
-		await chooseOption( 'PHP version', '8.2' );
+		await chooseOption( 'PHP version', '8.3' );
 		fireEvent.click( control );
 		expect( control ).toHaveAttribute( 'aria-expanded', 'false' );
 		await waitFor( () =>
 			expect( screen.queryByRole( 'combobox', { name: 'PHP version' } ) ).not.toBeInTheDocument()
 		);
 		fireEvent.click( control );
-		expect( screen.getByRole( 'combobox', { name: 'PHP version' } ) ).toHaveTextContent( '8.2' );
+		expect( screen.getByRole( 'combobox', { name: 'PHP version' } ) ).toHaveTextContent( '8.3' );
 	} );
 
 	it( 'offers file access choices without a PHP runtime choice', async () => {

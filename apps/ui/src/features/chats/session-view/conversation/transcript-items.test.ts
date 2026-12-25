@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { streamingReplyEntry } from '@/data/agent-runs/streaming-reply';
 import {
 	appendStreamingReply,
+	getAnsweringBot,
 	entriesToRenderItems,
 	entriesToTranscriptItems,
 	getProgressMessage,
@@ -12,6 +13,7 @@ import {
 	agentQuestionEntry,
 	askUserAnswerEntry,
 	assistantTextEntry,
+	botTurnEntry,
 	assistantToolCallEntry,
 	promptEntry,
 	toolResultEntry,
@@ -19,6 +21,21 @@ import {
 	visualAnnotationsEntry,
 } from '@/test/session-entries';
 import type { SessionEntry } from '@/data/core';
+
+it( 'reports a failed gallery import without marking the edit as failed', () => {
+	const items = entriesToTranscriptItems( [
+		promptEntry( 'Edit the photo' ),
+		{
+			...turnClosedEntry( 'success' ),
+			data: { status: 'success', galleryImportFailed: true },
+		} as SessionEntry,
+	] );
+	expect( items ).toMatchObject( [
+		{ kind: 'user-text' },
+		{ kind: 'activity', status: 'success' },
+		{ kind: 'error-marker', message: expect.stringContaining( 'saved in chat' ) },
+	] );
+} );
 
 it.each( [ '', 'A partial reply' ] )(
 	'reuses completed conversation items while streaming %j',
@@ -34,9 +51,18 @@ it.each( [ '', 'A partial reply' ] )(
 			message: { role: 'assistant', content: [ { type: 'text', text } ] },
 		} );
 		const run = { running: true, startedAt: 1 };
-		for ( const prefix of [ completed, [ ...completed, promptEntry( 'Next question' ) ] ] ) {
+		for ( const prefix of [
+			completed,
+			[ ...completed, promptEntry( 'Next?' ), botTurnEntry( { id: 'ledger', name: 'Ledger' } ) ],
+		] ) {
 			const base = entriesToTranscriptItems( prefix, run );
-			const updated = appendStreamingReply( base, reply, prefix.length, run.startedAt );
+			const updated = appendStreamingReply(
+				base,
+				reply,
+				prefix.length,
+				run.startedAt,
+				getAnsweringBot( prefix )
+			);
 			expect( updated ).toEqual( entriesToTranscriptItems( [ ...prefix, reply ], run ) );
 			expect( updated[ 0 ] ).toBe( base[ 0 ] );
 			expect( updated[ 1 ] ).toBe( base[ 1 ] );
@@ -543,3 +569,28 @@ describe( 'turn activity', () => {
 		).toEqual( [ 'success', 'running' ] );
 	} );
 } );
+
+it.each( [ true, false ] )(
+	'preserves corrections inside the same activity (running %s)',
+	( running ) => {
+		const steer = ( id: string ) =>
+			( {
+				...promptEntry( id ),
+				data: { source: 'steer', inputId: id, text: id },
+			} ) as SessionEntry;
+		const entries = [
+			promptEntry( 'Start' ),
+			assistantTextEntry( 'Before' ),
+			steer( 'First' ),
+			steer( 'Second' ),
+			assistantTextEntry( 'After' ),
+		];
+		if ( ! running ) entries.push( turnClosedEntry( 'success' ) );
+		const rows = entriesToTranscriptItems( entries, { running, startedAt: 1 } );
+		expect( rows.map( ( row ) => row.kind ) ).toEqual( [ 'user-text', 'activity' ] );
+		const activity = rows[ 1 ];
+		expect(
+			activity.kind === 'activity' && activity.items.map( ( row ) => 'text' in row && row.text )
+		).toEqual( [ 'Before', 'First', 'Second', 'After' ] );
+	}
+);

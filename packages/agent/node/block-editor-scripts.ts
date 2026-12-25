@@ -28,8 +28,8 @@
  * blocks are reported.
  */
 import { blockCodeVersion, readBlockCode, seeBlockCode } from '@studio/agent/node/block-code';
-import { loadEditors, unregisteredInEditor } from '@studio/agent/node/block-validator';
-import { printedJson, wpEval } from '@studio/agent/node/tools/utils';
+import { loadEditors, unregisteredInEditor } from '@studio/agent/node/block-editor';
+import { printedJson, wpEval } from '@studio/agent/node/wp-eval';
 import type { SiteChangeSource } from '@studio/agent/node/site-changes';
 
 const KEY = 'block editor scripts';

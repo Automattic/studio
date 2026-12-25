@@ -6,7 +6,6 @@ import type { AiModel, Provider } from '../types';
 export const GITHUB_COPILOT_AI_MODELS = [
 	{ id: 'claude-sonnet-5-5', label: () => 'Sonnet 5.5' },
 	{ id: 'gpt-6.1-terra', label: () => 'GPT-6.1 Terra' },
-	{ id: 'gemini-4-argon', label: () => 'Gemini 4 Argon' },
 ] as const satisfies readonly AiModel[];
 
 // The makers whose models Copilot runs, in the order the catalog lists them.
@@ -46,6 +45,7 @@ export const githubCopilotProvider: Provider< GithubCopilotConfig > = {
 	ai: {
 		models: GITHUB_COPILOT_AI_MODELS,
 		defaultModel: 'claude-sonnet-5-5',
+		designModel: 'claude-opus-5-5',
 		catalog: { prefixes: GITHUB_COPILOT_MODEL_PREFIXES },
 	},
 };

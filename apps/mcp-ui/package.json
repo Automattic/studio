@@ -4,7 +4,7 @@
 	"version": "0.1.0",
 	"type": "module",
 	"scripts": {
-		"build": "vite build",
+		"build": "vite build && vite build --mode design-picker",
 		"typecheck": "tsc -p tsconfig.json --noEmit"
 	},
 	"dependencies": {
@@ -17,6 +17,6 @@
 		"@types/react": "^19.2.15",
 		"@types/react-dom": "^19.2.3",
 		"typescript": "~7.0.2",
-		"vite": "^8.3.5"
+		"vite": "^8.4.4"
 	}
 }

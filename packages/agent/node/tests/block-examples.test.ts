@@ -2,7 +2,7 @@ import { readFileSync } from 'fs';
 import path from 'path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { createBlockExampleNotes } from '@studio/agent/node/block-examples';
-import { cleanupValidatorPages } from '@studio/agent/node/block-validator';
+import { cleanupValidatorPages } from '@studio/agent/node/block-editor';
 import { createFakeHost } from '@studio/agent/node/tests/fake-host';
 
 // A running site's block editor and a WordPress to read core's block.json files from, e.g.

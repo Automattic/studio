@@ -1,4 +1,4 @@
-import { GlobeIcon } from '@studio/ds/icons';
+import { CloudIcon, GlobeIcon } from '@studio/ds/icons';
 import { clsx } from 'clsx';
 import { useTrafficLightSpace } from '@/data/host/use-traffic-light-space';
 import { useWindowControlsInset } from '@/data/host/use-window-controls-inset';
@@ -12,13 +12,17 @@ import type { ReactNode } from 'react';
 
 export function SessionHeader( {
 	start,
+	end,
 	siteName,
 	site,
+	live = false,
 	reserveSiteActions = true,
 }: {
 	start?: ReactNode;
+	end?: ReactNode;
 	siteName?: string;
 	site?: SiteDetails;
+	live?: boolean;
 	reserveSiteActions?: boolean;
 } ) {
 	const sidebarCollapsed = useSidebarCollapsed();
@@ -26,6 +30,7 @@ export function SessionHeader( {
 	const windowControlsInset = useWindowControlsInset( 'toolbar' );
 	const { host } = useSiteHeader();
 	const withSiteActions = !! site && host !== null;
+	const SiteIcon = live ? CloudIcon : GlobeIcon;
 
 	return (
 		<header
@@ -47,13 +52,14 @@ export function SessionHeader( {
 				{ site && ! isLiveSiteId( site.id ) ? <SiteMenu site={ site } /> : null }
 				{ ! site && siteName ? (
 					<>
-						<GlobeIcon className={ styles.headerSiteIcon } />
+						<SiteIcon className={ styles.headerSiteIcon } />
 						<span className={ styles.headerSite }>{ getSiteDisplayName( siteName ) }</span>
 					</>
 				) : null }
 			</div>
 
 			<span className={ styles.headerSpacer } aria-hidden="true" />
+			{ end }
 			{ withSiteActions && reserveSiteActions ? <SiteHeaderSpace /> : null }
 		</header>
 	);

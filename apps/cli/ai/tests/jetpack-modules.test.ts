@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { liveHost, liveSite } from 'cli/ai/tests/live-host';
 import type { StudioAgentHost } from '@studio/agent/node';
 
-// A real WordPress install, on Twenty Twenty-Five, when one is given.
+// A real WordPress install, when one is given.
 const WORDPRESS = process.env.STUDIO_TEST_WORDPRESS;
 
 describe.runIf( WORDPRESS )( 'jetpackModules', () => {

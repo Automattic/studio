@@ -8,10 +8,15 @@ import {
 	type SessionMetadata,
 } from '@studio/common/lib/session-metadata';
 import {
+	getSessionSiteAgent,
+	resolveActiveSiteFromEntries,
+} from '@studio/agent/protocol/sessions/active-site';
+import {
 	hydrateAiSessionSummaryWithPlacement,
 	setAiSessionSitePlacement,
 } from '@studio/agent/node/sessions/placement';
 import {
+	appendStudioEntry,
 	createAiSession,
 	deleteAiSession,
 	listAiSessions,
@@ -22,6 +27,7 @@ import type {
 	AiSessionSummary,
 	LoadedAiSession,
 	RemoteSessionSite,
+	SiteAgentSelection,
 } from '@studio/agent/protocol/sessions/types';
 import type { SessionPlacement } from '@studio/common/lib/config/schema';
 
@@ -41,7 +47,7 @@ export interface SessionSite {
 	path: string;
 }
 
-export function hydrateAiSessionSummary(
+function hydrateAiSessionSummary(
 	summary: AiSessionSummary,
 	metadata?: SessionMetadata
 ): AiSessionSummary {
@@ -49,6 +55,7 @@ export function hydrateAiSessionSummary(
 		{
 			...summary,
 			archived: metadata?.archived,
+			skipConfirmations: metadata?.skipConfirmations,
 			title: metadata?.title,
 			unread: metadata?.unread,
 		},
@@ -56,16 +63,20 @@ export function hydrateAiSessionSummary(
 	);
 }
 
-// Archives, renames, or marks a session read/unread, keeping only the known
-// fields so a host can pass a request body straight through.
+// Keep only recognized fields so a host can pass a request body straight through.
 export async function updateHydratedAiSessionMetadata(
 	rootDirectory: string,
 	sessionIdOrPrefix: string,
-	{ archived, title, unread }: AiSessionMetadata
+	{ archived, skipConfirmations, title, unread }: AiSessionMetadata
 ): Promise< AiSessionSummary > {
 	const { summary } = await loadAiSession( rootDirectory, sessionIdOrPrefix );
 	const patch = Object.fromEntries(
-		Object.entries( { archived, title, unread } ).filter( ( [ , value ] ) => value !== undefined )
+		Object.entries( {
+			archived,
+			skipConfirmations: typeof skipConfirmations === 'boolean' ? skipConfirmations : undefined,
+			title,
+			unread,
+		} ).filter( ( [ , value ] ) => value !== undefined )
 	);
 	return hydrateAiSessionSummary( summary, await updateSessionMetadata( summary.id, patch ) );
 }
@@ -177,7 +188,7 @@ export async function createHydratedAiSession(
 
 async function createRemoteAiSession(
 	rootDirectory: string,
-	{ id, name, url }: RemoteSessionSite
+	{ id, name, url, siteAgent }: RemoteSessionSite
 ): Promise< AiSessionSummary > {
 	if (
 		! parseRemoteSite( String( id ) ).identifier ||
@@ -189,9 +200,55 @@ async function createRemoteAiSession(
 	const created = await createAiSession( rootDirectory, {
 		site: { id, name, path: '', remoteSite: id, url },
 	} );
+	if ( siteAgent ) {
+		await appendStudioEntry( rootDirectory, created.id, 'studio.site_agent', {
+			siteId: id,
+			agentId: siteAgent.agentId,
+			model: siteAgent.model,
+		} );
+	}
 	const placement: SessionPlacement = { kind: 'remote', siteId: id, siteName: name, url };
 	await updateSessionMetadata( created.id, { placement } );
 	return hydrateAiSessionSummary( created, { placement } );
+}
+
+function getActiveSiteId( entries: LoadedAiSession[ 'entries' ] ): string | undefined {
+	const site = resolveActiveSiteFromEntries( entries );
+	return site?.remoteSite ?? site?.id;
+}
+
+export async function setSessionSiteAgent(
+	rootDirectory: string,
+	sessionId: string,
+	selection: SiteAgentSelection
+): Promise< void > {
+	const { summary, entries } = await loadAiSession( rootDirectory, sessionId );
+	const siteId = getActiveSiteId( entries );
+	if ( ! siteId ) {
+		throw new Error( `Session ${ summary.id } has no site` );
+	}
+	await appendStudioEntry( rootDirectory, summary.id, 'studio.site_agent', {
+		...selection,
+		siteId,
+	} );
+}
+
+// Switch only the model of the currently selected site agent.
+export async function setSessionSiteAgentModel(
+	rootDirectory: string,
+	sessionId: string,
+	model: string
+): Promise< void > {
+	const { summary, entries } = await loadAiSession( rootDirectory, sessionId );
+	const siteId = getActiveSiteId( entries );
+	const siteAgent = siteId && getSessionSiteAgent( entries, siteId );
+	if ( ! siteAgent ) {
+		throw new Error( `Session ${ summary.id } has no site agent` );
+	}
+	await appendStudioEntry( rootDirectory, summary.id, 'studio.site_agent', {
+		...siteAgent,
+		model,
+	} );
 }
 
 export { branchSession } from './branch';

@@ -17,7 +17,7 @@ export function formatComposerAttachmentSize( bytes: number ): string {
 	return `${ ( bytes / ( 1024 * 1024 ) ).toFixed( 1 ) } MB`;
 }
 
-export function getComposerAttachmentTypeLabel( name: string, fallbackLabel: string ): string {
+function getComposerAttachmentTypeLabel( name: string, fallbackLabel: string ): string {
 	const extension = name.split( '.' ).pop();
 	if ( extension && extension !== name ) {
 		return extension.slice( 0, 4 ).toUpperCase();

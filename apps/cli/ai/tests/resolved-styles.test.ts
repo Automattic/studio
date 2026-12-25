@@ -8,7 +8,7 @@ import { SiteChanges } from '@studio/agent/node/site-changes';
 import { readWordPressSite } from '@studio/agent/node/site-database';
 import { studioChange } from '@studio/agent/node/studio-file-changes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { liveHost, liveSite } from 'cli/ai/tests/live-host';
+import { activeTheme, liveHost, liveSite } from 'cli/ai/tests/live-host';
 import type { HostSite, StudioAgentHost } from '@studio/agent/node';
 
 vi.mock( 'cli/lib/cli-config/sites', () => ( {
@@ -17,13 +17,14 @@ vi.mock( 'cli/lib/cli-config/sites', () => ( {
 	),
 } ) );
 
-// A real WordPress install, on Twenty Twenty-Five, when one is given.
+// A real WordPress install, when one is given.
 const WORDPRESS = process.env.STUDIO_TEST_WORDPRESS;
 const RESOLVES = "WordPress now resolves the site's styles to:";
 
 let root: string;
 let config: string;
 let site: HostSite;
+let theme: string;
 let host: StudioAgentHost;
 let check: SiteChanges;
 
@@ -38,6 +39,20 @@ const wp = async ( ...args: string[] ) => {
 	return stdout.trim();
 };
 
+// A theme.json whose headings take a font it adds.
+const withHeadingFont = ( json: string ) => {
+	const theme = JSON.parse( json );
+	theme.settings.typography.fontFamilies.push( {
+		slug: 'fraunces',
+		name: 'Fraunces',
+		fontFamily: 'Fraunces, serif',
+	} );
+	const elements = ( ( theme.styles ??= {} ).elements ??= {} );
+	const heading = ( elements.heading ??= {} );
+	heading.typography = { ...heading.typography, fontFamily: 'var:preset|font-family|fraunces' };
+	return JSON.stringify( theme, null, '\t' );
+};
+
 describe.runIf( WORDPRESS )( 'the styles WordPress resolves after a call changed them', () => {
 	beforeEach( async () => {
 		config = mkdtempSync( path.join( os.tmpdir(), 'studio-config-' ) );
@@ -46,6 +61,7 @@ describe.runIf( WORDPRESS )( 'the styles WordPress resolves after a call changed
 		cpSync( WORDPRESS!, root, { recursive: true } );
 		site = liveSite( root, 'Seaside', 'live' );
 		host = liveHost( site );
+		theme = await activeTheme( root );
 		check = new SiteChanges( host, undefined, async () => [ site ], [
 			globalStylesFlag,
 			postCopies,
@@ -62,10 +78,9 @@ describe.runIf( WORDPRESS )( 'the styles WordPress resolves after a call changed
 		// WP-CLI started, as an earlier call of a session starts it.
 		await wp( 'eval', 'echo 1;' );
 		await check.snapshot();
-		const file = path.join( root, 'wp-content/themes/twentytwentyfive/theme.json' );
-		const theme = JSON.parse( readFileSync( file, 'utf8' ) );
-		theme.styles.elements.heading.typography.fontFamily = 'var:preset|font-family|fira-code';
-		writeFileSync( file, JSON.stringify( theme, null, '\t' ) );
+		const file = path.join( root, 'wp-content/themes', theme, 'theme.json' );
+		const json = withHeadingFont( readFileSync( file, 'utf8' ) );
+		writeFileSync( file, json );
 		const { summaries, problems } = await check.settle();
 		const taken = check.takeSourceMs();
 		const ms = taken[ 'check resolved styles' ];
@@ -73,10 +88,10 @@ describe.runIf( WORDPRESS )( 'the styles WordPress resolves after a call changed
 		log( 'theme.json edit:', JSON.stringify( { summaries, problems, ms } ) );
 		expect( summaries ).toEqual( [
 			expect.stringContaining(
-				`This call changed twentytwentyfive/theme.json. ${ RESOLVES } body text Manrope`
+				`This call changed ${ theme }/theme.json. ${ RESOLVES } body text `
 			),
 		] );
-		expect( summaries[ 0 ] ).toContain( 'headings Fira Code ("Fira Code", monospace), weight 400' );
+		expect( summaries[ 0 ] ).toContain( 'headings Fraunces (Fraunces, serif)' );
 		expect( summaries[ 0 ] ).not.toContain( 'This save changed' );
 		expect( problems ).toEqual( [] );
 	}, 120000 );
@@ -84,17 +99,14 @@ describe.runIf( WORDPRESS )( 'the styles WordPress resolves after a call changed
 	it( "states them after an edit to theme.json that Studio then fixes, as the edit's change", async () => {
 		await wp( 'eval', 'echo 1;' );
 		await check.snapshot();
-		const file = path.join( root, 'wp-content/themes/twentytwentyfive/theme.json' );
-		const theme = JSON.parse( readFileSync( file, 'utf8' ) );
-		theme.styles.elements.heading.typography.fontFamily = 'var:preset|font-family|fira-code';
-		writeFileSync( file, JSON.stringify( theme, null, '\t' ) );
+		const file = path.join( root, 'wp-content/themes', theme, 'theme.json' );
+		const json = withHeadingFont( readFileSync( file, 'utf8' ) );
+		writeFileSync( file, json );
 		// Studio's fix of the file the edit left, as it downloads the fonts a theme.json names.
-		await studioChange( file, async () =>
-			writeFileSync( file, JSON.stringify( theme, null, '\t' ) + '\n' )
-		);
+		await studioChange( file, async () => writeFileSync( file, json + '\n' ) );
 		const { summaries } = await check.settle();
 		expect( summaries ).toEqual( [
-			expect.stringContaining( `This call changed twentytwentyfive/theme.json. ${ RESOLVES }` ),
+			expect.stringContaining( `This call changed ${ theme }/theme.json. ${ RESOLVES }` ),
 		] );
 	}, 120000 );
 
@@ -160,7 +172,7 @@ describe.runIf( WORDPRESS )( 'the styles WordPress resolves after a call changed
 		await readWordPressSite( root, ( wp ) => postCopiesFact( wp, host ) );
 		await check.snapshot();
 		writeFileSync(
-			path.join( config, 'workspace', 'live', 'wp_global_styles', 'twentytwentyfive.json' ),
+			path.join( config, 'workspace', 'live', 'wp_global_styles', `${ theme }.json` ),
 			JSON.stringify( {
 				version: 3,
 				isGlobalStylesUserThemeJSON: true,

@@ -23,6 +23,29 @@ import type { ComponentType, ReactNode } from 'react';
 import type { z } from 'zod';
 
 // What Studio stores for each provider.
+// The app the user writes from, as an agent names it: `label` is shown, such as "WordPress Studio".
+export interface AgentClient {
+	name: string;
+	label: string;
+}
+
+// A person or one of the site's agents, as Agents API names who a message mentions.
+export interface Mention {
+	type: 'user' | 'agent';
+	id: string;
+}
+
+export interface SiteAgentOptions {
+	agentId: string;
+	sessionId: string;
+	model?: string;
+	client?: AgentClient;
+	// Who the message mentions.
+	mentions?: Mention[];
+	// What others said in the chat since the agent's last reply, which its site doesn't have.
+	missed?: string;
+}
+
 export interface ProviderConfigs {
 	wpcom: WpcomConfig;
 	anthropic: AnthropicConfig;
@@ -87,7 +110,7 @@ export type ConnectMethod = {
 	// What to do before connecting, in Markdown.
 	instructions?: () => string;
 	// Only a process on the user's computer can run it, such as the Desktop app, `studio ui`'s
-	// server or the CLI: Studio running elsewhere (Studio Cloud) can't reach what it checks.
+	// server or the CLI: a Studio running elsewhere can't reach what it checks.
 	hostOnly?: boolean;
 } & (
 	| // A form rendered from `input`.
@@ -97,7 +120,7 @@ export type ConnectMethod = {
 	| { kind: 'redirect' }
 	// Signing in on the provider's site, which redirects back to an address on
 	// this computer where Studio listens.
-	| { kind: 'loopback' }
+	| { kind: 'loopback'; callbackPath?: string }
 	// Approving a code on the provider's site while Studio waits.
 	| { kind: 'device' }
 );
@@ -142,7 +165,7 @@ export interface SiteRowsProps< Site extends RemoteSite = RemoteSite > {
 	Row: ComponentType< SiteRowProps >;
 }
 
-export interface SiteRowProps {
+interface SiteRowProps {
 	icon: ReactNode;
 	label: string;
 	trailing?: ReactNode;
@@ -152,6 +175,8 @@ export interface SiteRowProps {
 
 // What Studio gives a provider's own connect form.
 export interface ConnectFormProps {
+	findOnly?: boolean;
+	initialValues?: Record< string, string >;
 	disabled: boolean;
 	// Studio is reaching the site the form described.
 	pending: boolean;
@@ -217,11 +242,30 @@ export interface ConnectContext {
 	remembered?: Record< string, string >;
 }
 
+export type SiteActivationStep = 'eligibility' | 'initiate' | 'status';
+
+export type SiteActivationResult =
+	| {
+			step: 'eligibility';
+			eligible: boolean;
+			errors: string[];
+			warnings: {
+				name?: string;
+				description: string;
+				addressChange?: { from: string; to: string };
+			}[];
+	  }
+	| { step: 'initiate' }
+	| {
+			step: 'status';
+			// `none` when the site has never started a transfer.
+			status: 'none' | 'pending' | 'completed' | 'failed';
+			startedAt?: string;
+	  };
+
 export interface SiteLink {
 	title: string;
 	url: string;
-	// An SVG document drawn in `currentColor`; without it, an external-link icon.
-	icon?: string;
 }
 
 // How Studio presents a provider's remote sites, so the publish panel names no provider.
@@ -265,6 +309,15 @@ export interface ProviderSitesInfo< Site extends RemoteSite = RemoteSite > {
 	};
 	// Why the site can't be published to or pulled from now, or null.
 	issue?( site: Site, direction: 'push' | 'pull' ): string | null;
+	// Where the user can resolve a site issue on the provider.
+	issueAction?( site: Site ): SiteLink | undefined;
+	// Whether the site offers in-app hosting activation, when it is ready to use, and whether it
+	// may be finishing a recent activation.
+	activation?: {
+		available( site: Site ): boolean;
+		ready( site: Site ): boolean;
+		settling( site: Site ): boolean;
+	};
 	// Something to know before pushing the local site, which doesn't block it.
 	pushWarning?( site: Site, local: { multisite?: boolean } ): string | null;
 	// Whether the site keeps backups a selective pull can browse.
@@ -274,10 +327,16 @@ export interface ProviderSitesInfo< Site extends RemoteSite = RemoteSite > {
 	// Whether the agent works on the account's site directly, which live mode lists. Without it,
 	// live mode leaves the provider out.
 	live?( site: Site ): boolean;
+	// Whether the account can chat with the site's own agents but not change the site, so Studio's
+	// agent can't work there.
+	agentsOnly?( site: Site ): boolean;
+	// What the user does on the provider before the agent can work on one of the sites `live` lists,
+	// which its chats show in place of sending.
+	liveIssue?( site: Site ): { message: string; link: SiteLink } | undefined;
 }
 
 // How a provider's account connects, and what surfaces show of it.
-export interface ProviderAccount< Config > {
+interface ProviderAccount< Config > {
 	// What Studio stores.
 	configSchema: z.ZodType< Config >;
 	// The first is the default.
@@ -312,6 +371,8 @@ export interface Provider< Config = unknown, Site extends RemoteSite = RemoteSit
 		defaultModel: AiModelId;
 		// The default when the account has paid AI credits left.
 		paidDefaultModel?: AiModelId;
+		// The model that designs a site, whatever model the chat is on; the chat's without one.
+		designModel?: AiModelId;
 		// Whether the account generates images; without it, the provider doesn't.
 		generatesImages?( config: Config ): boolean;
 		// The provider runs more models than it lists: the account's owner picks which to offer
@@ -349,9 +410,19 @@ export interface AiConnection {
 	) => AssistantMessageEventStream;
 }
 
+// A picture an image request paints from.
+export interface ImageReference {
+	bytes: Uint8Array;
+	mediaType: string;
+}
+
 export interface GenerateImageRequest {
 	prompt: string;
 	aspectRatio?: string;
+	// Pixels, `<width>x<height>`; a provider paints the nearest canvas it renders.
+	size?: string;
+	quality?: 'low' | 'medium' | 'high';
+	references?: ImageReference[];
 }
 
 export interface GenerateImageResult {
@@ -402,6 +473,8 @@ export interface SiteVisibilityDetails {
 	visibility: SiteVisibility | 'unknown';
 	availableValues?: SiteVisibility[];
 	message?: string;
+	// Where to fix what `message` describes, in place of `ProviderSitesInfo.visibility.manage`.
+	link?: SiteLink;
 	url: string;
 	launchStatus?: string;
 }
@@ -412,7 +485,7 @@ export interface RemoteSite {
 	id: string | number;
 	name: string;
 	url: string;
-	// Experimental: the agents the site runs, which a chat can talk to in place of Studio's
+	// The agents the site runs, which a chat can talk to in place of Studio's
 	// (`SitesServices.agent`).
 	agents?: SiteAgent[];
 }
@@ -422,9 +495,39 @@ export interface SiteAgent {
 	id: string;
 	// As the site names it, not translated.
 	name: string;
+	// The agent's avatar as a data: URL, read when the site was connected.
+	icon?: string;
 	// The models the agent offers to run on, when the site lets the user pick one.
 	models?: { id: string; name: string }[];
 	defaultModel?: string;
+}
+
+// A conversation a site's agent keeps on the site. The id is also the id of the Studio chat it
+// belongs to, if it started in one.
+export interface SiteConversationSummary {
+	id: string;
+	title?: string;
+	// When its latest message was written.
+	updatedAt?: string;
+}
+
+export interface SiteConversation {
+	id: string;
+	updatedAt?: string;
+	messages: {
+		id: string;
+		role: 'user' | 'assistant';
+		text: string;
+		// The name of the person who wrote it.
+		author?: string;
+		// The id of the agent that wrote it.
+		agent?: string;
+	}[];
+}
+
+export interface SiteConversationMessage {
+	text: string;
+	mentions: Mention[];
 }
 
 // A temporary site a provider built from a local site.
@@ -542,7 +645,7 @@ export interface DomainSite extends RemoteSite {
 export type ResolveFrom = { id: string } | { input: Record< string, string > };
 
 // A search of a live site's files, as the agent's Grep asks for it.
-export interface LiveSiteGrep {
+interface LiveSiteGrep {
 	pattern: string;
 	// The file or folder to search, the site's folder when absent.
 	path?: string;
@@ -558,10 +661,12 @@ export interface LiveSiteGrep {
 
 // The files of a live site, as the agent's file tools reach them. Paths are absolute, on the server.
 export interface LiveSiteFiles {
-	read( file: string ): Promise< Buffer >;
+	// Throws when the file isn't there, with the code `ENOENT`, or can't be read, or with `write`,
+	// changed.
+	read( file: string, write?: boolean ): Promise< Uint8Array >;
+	// Makes the file's folder when it's missing.
 	write( file: string, content: string | Uint8Array ): Promise< void >;
-	// Throws when the file can't be read, or with `write`, changed.
-	check( file: string, write?: boolean ): Promise< void >;
+	remove( file: string ): Promise< void >;
 	mkdir( folder: string ): Promise< void >;
 	// Undefined when nothing is there.
 	type( file: string ): Promise< 'file' | 'directory' | undefined >;
@@ -575,6 +680,12 @@ export interface LiveSiteFiles {
 	grep( search: LiveSiteGrep ): Promise< string >;
 }
 
+export interface LiveSiteOpenOptions {
+	// Opening the site signs in to its server, rather than reusing a connection an earlier process
+	// left open.
+	onConnecting?: () => void;
+}
+
 // The agent's way into one of the provider's sites, to change it live: WP-CLI and its files.
 export interface LiveSiteAccess {
 	// The site's folder on the server.
@@ -583,7 +694,11 @@ export interface LiveSiteAccess {
 	url: string;
 	// A folder for drafts, such as post content to hand WP-CLI, which the site doesn't serve.
 	drafts: string;
-	wpCli( args: string[] ): Promise< { exitCode: number; stdout: string; stderr: string } >;
+	// With `io.stdout`, the output goes there instead of `stdout`.
+	wpCli(
+		args: string[],
+		io?: { stdin?: ReadableStream< Uint8Array >; stdout?: WritableStream< Uint8Array > }
+	): Promise< { exitCode: number; stdout: string; stderr: string } >;
 	files: LiveSiteFiles;
 	close(): Promise< void >;
 }
@@ -591,6 +706,11 @@ export interface LiveSiteAccess {
 // Sends local sites to a provider's sites and brings them back. The provider
 // owns the remote side; Studio builds the content and applies what it pulls.
 export interface SitesServices< Config, Site extends RemoteSite > {
+	activation?(
+		config: Config | undefined,
+		id: Site[ 'id' ],
+		step: SiteActivationStep
+	): Promise< SiteActivationResult >;
 	visibility?: {
 		get( config: Config | undefined, id: Site[ 'id' ] ): Promise< SiteVisibilityDetails >;
 		set(
@@ -599,14 +719,30 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 			value: SiteVisibility
 		): Promise< SiteVisibilityDetails >;
 	};
-	// Experimental: a connection to one of the site's agents (`RemoteSite.agents`), which a chat can
+	// A connection to one of the site's agents (`RemoteSite.agents`), which a chat can
 	// talk to in place of Studio's. `sessionId` names the chat, under which the agent keeps the
-	// conversation; `model` is one of the agent's `models`.
+	// conversation; `model` is one of the agent's `models`; `client` is the app the user writes from.
 	agent?(
 		config: Config | undefined,
 		id: Site[ 'id' ],
-		options: { agentId: SiteAgent[ 'id' ]; sessionId: string; model?: string }
+		options: SiteAgentOptions & { agentId: SiteAgent[ 'id' ] }
 	): AiConnection;
+	// The conversations one of the site's agents keeps on the site, for the user to read.
+	conversations?: {
+		// The agents that can take part, under the ids the conversations use.
+		agents?( config: Config | undefined, id: Site[ 'id' ] ): Promise< SiteAgent[] >;
+		list(
+			config: Config | undefined,
+			id: Site[ 'id' ],
+			agentId: SiteAgent[ 'id' ]
+		): Promise< SiteConversationSummary[] >;
+		get(
+			config: Config | undefined,
+			id: Site[ 'id' ],
+			agentId: SiteAgent[ 'id' ],
+			conversationId: string
+		): Promise< SiteConversation >;
+	};
 	// The sites the account can sync with. A deleted site stays in the list
 	// while it is connected (`connectedIds`).
 	list(
@@ -617,11 +753,12 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 	// descriptor's `connect` form, once the provider reached it.
 	resolve?( config: Config | undefined, from: ResolveFrom ): Promise< Site >;
 	// What the provider's connect form (`@studio/providers/ui`) asks of the computer, by name, such
-	// as the hosts of the user's SSH config.
+	// as the hosts of the user's SSH config. An action about a site the user keeps gets that site.
 	action?(
 		config: Config | undefined,
 		name: string,
-		input: Record< string, string >
+		input: Record< string, string >,
+		site?: Site
 	): Promise< unknown >;
 	// A new site to push to, for a provider that can create one.
 	create?( config: Config | undefined, site: NewSite ): Promise< Site >;
@@ -637,7 +774,11 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		// The connected site as Studio stored it; a preview update knows only its id.
 		site: Pick< Site, 'id' | 'name' > & Partial< Site >,
 		content: PushContent,
-		options: PushSyncOptions & { preview?: PreviewOptions },
+		options: PushSyncOptions & {
+			preview?: PreviewOptions;
+			// The stored config, renewed if needed, for a push that outlasts its credential.
+			renewConfig?: () => Promise< Config | undefined >;
+		},
 		onStatus: ( status: PushStatus ) => void,
 		signal?: AbortSignal
 	): Promise< void | { launchError: string } >;
@@ -712,8 +853,13 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 		onProgress: ( percent: number ) => void,
 		signal?: AbortSignal
 	): Promise< void >;
-	// Opens one of the sites `ProviderSitesInfo.live` lists, for the agent to change it there.
-	openLive?( config: Config | undefined, site: Site ): Promise< LiveSiteAccess >;
+	// Opens one of the sites `ProviderSitesInfo.live` lists, for the agent to change it there, or
+	// resolves undefined when the agent changes that site another way, such as the provider's API.
+	openLive?(
+		config: Config | undefined,
+		site: Site,
+		options?: LiveSiteOpenOptions
+	): Promise< LiveSiteAccess | undefined >;
 	pull?: {
 		// Backs the site up remotely and resolves with where to download the
 		// archive. `onProgress` gets the backup's percentage.
@@ -786,3 +932,75 @@ export interface ProviderServices< Config = unknown, Site extends RemoteSite = R
 	sites?: SitesServices< Config, Site >;
 	account?: AccountServices< Config >;
 }
+
+// An invite to a channel on a site and the bots named with it, as the site's Agents API returns it.
+export interface SiteInvite {
+	id: number;
+	channel_id: number;
+	agents: string[];
+	role: string;
+	// The only address that can accept. Empty for a link anyone can use.
+	email: string;
+	expires_gmt: string;
+}
+
+export interface SiteInviteChannel {
+	id: number;
+	name: string;
+}
+
+// In place of agent ids, every agent people can chat with on the site, now or later.
+export const ALL_SITE_AGENTS = '*';
+
+// The channels the user can invite people to, the bots to name, and the invites still open.
+export interface SiteInvites {
+	agents: Pick< SiteAgent, 'id' | 'name' >[];
+	// Whether the user can give access to all bots, including ones added later.
+	canInviteToAll: boolean;
+	channels: SiteInviteChannel[];
+	invites: SiteInvite[];
+}
+
+export interface CreatedSiteInvite {
+	invite: SiteInvite;
+	url: string;
+	email_sent: boolean;
+}
+
+export type SiteInviteAction = 'invites' | 'createChannel' | 'createInvite' | 'cancelInvite';
+
+// When a bot answers in a conversation, as the site's Agents API stores it. Fields WordPress Studio
+// doesn't show pass through unchanged.
+export interface SiteBotPolicy {
+	respond?: 'always' | 'mention' | 'never';
+	// In plain words, which messages the bot answers when it answers without being mentioned.
+	criteria?: string;
+	[ field: string ]: unknown;
+}
+
+export interface SitePerson {
+	type: 'person';
+	id: string;
+	name: string;
+	avatar?: string;
+}
+
+export type SiteMember =
+	| SitePerson
+	| {
+			type: 'bot';
+			id: string;
+			name: string;
+			avatar?: string;
+			// What applies in the conversation, and the part of it set there. The rest is inherited.
+			policy: SiteBotPolicy;
+			overrides: SiteBotPolicy;
+	  };
+
+export interface SiteMembers {
+	members: SiteMember[];
+	// Whether the user can change when the bots answer.
+	canUpdate: boolean;
+}
+
+export type SiteMemberAction = 'members' | 'updateMember';

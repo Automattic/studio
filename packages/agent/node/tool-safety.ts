@@ -1,15 +1,12 @@
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
-import type { StudioAgentHost } from './host';
+import { getPayloadLimitViolation, getStringParam } from '@studio/agent/core/tool-safety';
+import type { StudioAgentHost } from '@studio/agent/core/host';
 
 const CORE_ROOT_FILE = /^(index|xmlrpc|wp-(?!config\b)[a-z-]+)\.php$/;
 
-/**
- * Why a write to this file of a WordPress install, by its `/`-separated path
- * in the install, would be lost: it is WordPress core, which a WordPress update
- * replaces. Names where the change belongs.
- */
+/** Why a write to this file of a WordPress install, by its `/`-separated path in it, would be lost. */
 export function coreFileRefusal( relativePath: string ): string | undefined {
 	return relativePath.startsWith( 'wp-includes/' ) ||
 		relativePath.startsWith( 'wp-admin/' ) ||
@@ -35,15 +32,35 @@ async function findWordPressRoot( filePath: string ): Promise< string | undefine
 	return undefined;
 }
 
-function stringParam( params: unknown, key: string ): string | undefined {
-	const value = ( params as Record< string, unknown > | undefined )?.[ key ];
-	return typeof value === 'string' ? value : undefined;
+/**
+ * A Studio site's WordPress core is replaced when Studio updates WordPress, so
+ * a change there is lost. Refuses Write and Edit on it and names where the
+ * change belongs. WordPress trees that Studio doesn't manage stay writable.
+ * `resolvePath` resolves the tool's `path` the way the runtime's file tools do.
+ */
+export async function getFileWriteRefusal(
+	toolName: string,
+	params: unknown,
+	host: StudioAgentHost,
+	resolvePath: ( file: string ) => string
+): Promise< string | undefined > {
+	const filePath = getStringParam( params, 'path' );
+	if ( ( toolName !== 'Write' && toolName !== 'Edit' ) || ! filePath ) {
+		return undefined;
+	}
+	const absolutePath = resolvePath( filePath );
+	const root = await findWordPressRoot( absolutePath );
+	if ( ! root ) {
+		return undefined;
+	}
+	const relativePath = path.relative( root, absolutePath ).split( path.sep ).join( '/' );
+	const refusal = coreFileRefusal( relativePath );
+	return refusal && ( await host.sites.findByFolder( root ) ) ? `Not run: ${ refusal }` : undefined;
 }
 
 // The folders of Studio's settings directory the agent works in: payload files,
-// the user's skills, their global instructions and the copies of a site's posts
-// (post-copies.ts). The rest holds sign-ins and API keys.
-const AGENT_SETTINGS_FOLDERS = new Set( [ 'tmp', 'skills', 'knowledge', 'workspace' ] );
+// the user's skills and their global instructions. The rest holds sign-ins and API keys.
+const AGENT_SETTINGS_FOLDERS = new Set( [ 'tmp', 'skills', 'knowledge' ] );
 
 const SETTINGS_REFUSAL =
 	"Studio's settings folder holds the user's sign-ins and API keys, so Studio Code doesn't read or change it. Use Studio's tools for sites, previews and WordPress.com instead.";
@@ -69,36 +86,21 @@ function realPath( file: string ): string {
 	}
 }
 
+// What the organization's bots know, which they edit. Its WordPress is beside it.
+const isBotFile = ( [ folder, files ]: string[] ) =>
+	foldCase( folder ?? '' ) === 'organization' &&
+	foldCase( files ?? '' ).startsWith( 'datamachine-private-' );
+
 function isSettingsPath( segments: string[] ): boolean {
 	return (
-		! AGENT_SETTINGS_FOLDERS.has( foldCase( segments[ 0 ] ?? '' ) ) || segments.includes( '..' )
+		( ! AGENT_SETTINGS_FOLDERS.has( foldCase( segments[ 0 ] ?? '' ) ) &&
+			! isBotFile( segments ) ) ||
+		segments.includes( '..' )
 	);
 }
 
 // `.studio` as a path segment: `~/.studio`, `$HOME/.studio/config.json`, `.studio/shared.json`.
 const SETTINGS_IN_COMMAND = /(?:^|[\s'"`=:/\\])\.studio(?![\w.-])([^\s'"`;|&()<>]*)/gi;
-
-// A search command (find, grep -r, rg) of the disk or the home folder: the folder it names, if any.
-const SEARCH_COMMAND = /^\s*(?:sudo\s+)?(?:find|rg|grep\s+(?:-\S+\s+)*-\w*[rR]\w*)\b/;
-const TOP_FOLDER = /^["']?(\/|~\/?|\$HOME\/?|\$\{HOME\}\/?)["']?$/;
-function searchedTop( command: string ): string | undefined {
-	for ( const part of command.split( /&&|\|\||[;|\n]/ ) ) {
-		if ( SEARCH_COMMAND.test( part ) ) {
-			const top = part
-				.trim()
-				.split( /\s+/ )
-				.find( ( word ) => TOP_FOLDER.test( word ) );
-			if ( top ) {
-				return top.replace( /["']/g, '' );
-			}
-		}
-	}
-	return undefined;
-}
-
-// A browser the command drives itself, by installing Playwright or Puppeteer or
-// loading the copy inside the Studio app.
-const BROWSER_SCRIPT = /\b(?:playwright|puppeteer)\b/i;
 
 /**
  * Keeps the agent's file tools out of Studio's settings folder, where the
@@ -111,24 +113,18 @@ export function getSettingsAccessRefusal(
 	resolvePath: ( file: string ) => string
 ): string | undefined {
 	if ( toolName === 'Bash' ) {
-		const command = stringParam( params, 'command' ) ?? '';
+		const command = getStringParam( params, 'command' ) ?? '';
 		for ( const [ , rest ] of command.matchAll( SETTINGS_IN_COMMAND ) ) {
 			if ( isSettingsPath( rest.split( /[\\/]+/ ).filter( Boolean ) ) ) {
 				return `Not run: ${ SETTINGS_REFUSAL }`;
 			}
 		}
-		const searched = searchedTop( command );
-		if ( searched ) {
-			return `Not run: searching ${ searched } goes through the whole disk, Studio's settings folder with the user's sign-ins included, and can take minutes. Search a site's folder instead: its plugins are in wp-content/plugins, WordPress itself in wp-includes and wp-admin.`;
-		}
-		return BROWSER_SCRIPT.test( command )
-			? "Not run: Studio's browser renders pages for query_page, which reports the elements CSS selectors match (text, box, computed styles, contrast), signed in or as a visitor, scrolled or not, and take_screenshot."
-			: undefined;
+		return undefined;
 	}
 	if ( ! [ 'Read', 'Write', 'Edit', 'Grep' ].includes( toolName ) ) {
 		return undefined;
 	}
-	const filePath = stringParam( params, 'path' );
+	const filePath = getStringParam( params, 'path' );
 	if ( ! filePath ) {
 		return undefined;
 	}
@@ -147,33 +143,20 @@ export function getSettingsAccessRefusal(
 	return undefined;
 }
 
-/**
- * Every runtime runs this before a tool call: a refused call fails without
- * running. Keeps file tools out of Studio's settings folder, and refuses a
- * Write or Edit of a Studio site's WordPress core, for runtimes without the
- * Node runtime's site file checks (site-file-guards.ts). WordPress trees that
- * Studio doesn't manage stay writable. `resolvePath` resolves the tool's
- * `path` the way the runtime's file tools do.
- */
+// Every runtime runs this before a tool call: a refused call fails without
+// running. Calls cut off at the model's output limit never get here; pi's loop
+// fails them itself.
 export async function assertToolCallAllowed(
 	toolName: string,
 	params: unknown,
 	host: StudioAgentHost,
 	resolvePath: ( file: string ) => string
 ): Promise< void > {
-	const settingsRefusal = getSettingsAccessRefusal( toolName, params, resolvePath );
-	if ( settingsRefusal ) {
-		throw new Error( settingsRefusal );
-	}
-	const filePath = ( params as { path?: unknown } | undefined )?.path;
-	if ( ( toolName !== 'Write' && toolName !== 'Edit' ) || typeof filePath !== 'string' ) {
-		return;
-	}
-	const absolutePath = resolvePath( filePath );
-	const root = await findWordPressRoot( absolutePath );
 	const refusal =
-		root && coreFileRefusal( path.relative( root, absolutePath ).split( path.sep ).join( '/' ) );
-	if ( refusal && ( await host.sites.findByFolder( root ) ) ) {
+		getPayloadLimitViolation( toolName, params ) ??
+		getSettingsAccessRefusal( toolName, params, resolvePath ) ??
+		( await getFileWriteRefusal( toolName, params, host, resolvePath ) );
+	if ( refusal ) {
 		throw new Error( refusal );
 	}
 }

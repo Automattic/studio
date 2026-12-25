@@ -3,7 +3,7 @@ import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { selfHostThemeJsonFonts } from '../theme-fonts';
+import { selfHostThemeJsonFonts } from '../self-host-theme-fonts';
 import type { AddressInfo } from 'node:net';
 
 // Google Fonts as a theme's browser meets it: a css2 stylesheet that names its woff2 files.

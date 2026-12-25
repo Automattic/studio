@@ -8,9 +8,8 @@ import {
 	inspectPage,
 	renderedCapture,
 	forgetRenders,
-} from '@studio/agent/node/tools/screenshot-helpers';
+} from '@studio/agent/node/page-inspection';
 import type { AddressInfo } from 'net';
-
 
 // A real Chromium to load pages with, when one is installed.
 const CHROMIUM = existsSync( chromium.executablePath() );

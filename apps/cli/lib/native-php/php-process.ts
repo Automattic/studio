@@ -1,7 +1,7 @@
 import { ChildProcess, spawn, spawnSync } from 'node:child_process';
 import os from 'node:os';
 import { withoutOversizedEnvValues } from 'cli/lib/child-env';
-import { getPhpBinaryPath } from 'cli/lib/dependency-management/paths';
+import { getPhpBinaryPath, markPhpBinaryUsed } from 'cli/lib/dependency-management/paths';
 import { getDefaultPhpArgs } from 'cli/lib/native-php/config';
 import type { SupportedPHPVersion } from '@studio/common/types/php-versions';
 
@@ -74,12 +74,8 @@ function formatCommandOutputTail( label: string, output: string ): string | unde
 
 // Studio runs WP-CLI on sites it manages, so it skips WP-CLI's root check like the Playground
 // runtime did; otherwise every WP-CLI call fails when Studio runs as root (Docker, Linux CI).
-// A PHP child's environment: `base`, this process's unless given, with `env` over it.
-export function getPhpChildEnv(
-	env?: NodeJS.ProcessEnv,
-	base: NodeJS.ProcessEnv = process.env
-): NodeJS.ProcessEnv {
-	return withoutOversizedEnvValues( { ...base, WP_CLI_ALLOW_ROOT: '1', ...env } );
+export function getPhpChildEnv( env?: NodeJS.ProcessEnv ): NodeJS.ProcessEnv {
+	return withoutOversizedEnvValues( { ...process.env, WP_CLI_ALLOW_ROOT: '1', ...env } );
 }
 
 export function spawnPhpProcess(
@@ -106,6 +102,8 @@ export function spawnPhpProcess(
 		emailDirectory,
 	} );
 	const phpArgs = [ ...defaultArgs, ...args ];
+	// Server workers respawn long after the site started, so this keeps their build too.
+	markPhpBinaryUsed( phpVersion );
 	const phpScriptProcess = spawn( getPhpBinaryPath( phpVersion ), phpArgs, {
 		cwd: siteFolder,
 		env: getPhpChildEnv( env ),

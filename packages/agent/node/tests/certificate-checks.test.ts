@@ -1,18 +1,15 @@
 import { vi } from 'vitest';
 import { getSharedBrowser, launchChromiumWithInstall } from '@studio/agent/node/browser-utils';
-import { isStudioSiteUrl } from '@studio/agent/node/page-urls';
+import { isStudioSiteUrl } from '@studio/agent/core/page-urls';
 import { fetchText, openPage } from '@studio/agent/node/pages';
+import { bindTool } from '@studio/agent/core/tools/define-tool';
+import { openAnnotationBrowserTool } from '@studio/agent/node/tools/open-annotation-browser';
 import { createFakeHost } from './fake-host';
 
-vi.mock( '@studio/agent/node/browser-utils', () => {
-	const getSharedBrowser = vi.fn();
-	return {
-		getSharedBrowser,
-		launchChromiumWithInstall: vi.fn(),
-		// As the real one: a new page on the shared browser.
-		openSharedPage: async ( options?: object ) => ( await getSharedBrowser() ).newPage( options ),
-	};
-} );
+vi.mock( '@studio/agent/node/browser-utils', () => ( {
+	getSharedBrowser: vi.fn(),
+	launchChromiumWithInstall: vi.fn(),
+} ) );
 
 // The fake host has one site, at http://localhost:8888.
 const host = createFakeHost();
@@ -73,5 +70,25 @@ describe( 'browser certificate checks', () => {
 		[ 'not a url', false ],
 	] )( 'knows whether %s is a Studio site', async ( url, expected ) => {
 		await expect( isStudioSiteUrl( url, host ) ).resolves.toBe( expected );
+	} );
+
+	it( 'opens the annotation browser on a web page with certificate checks', async () => {
+		const newPage = vi.fn( async () => fakePage() );
+		vi.mocked( launchChromiumWithInstall ).mockResolvedValue( {
+			newPage,
+			on: vi.fn(),
+			close: vi.fn( async () => undefined ),
+		} as never );
+
+		void bindTool( openAnnotationBrowserTool, host )
+			.rawHandler( { url: 'https://example.com/' } )
+			.catch( () => undefined );
+
+		await vi.waitFor( () => expect( newPage ).toHaveBeenCalled() );
+		const [ launchOptions ] = vi.mocked( launchChromiumWithInstall ).mock.calls[ 0 ];
+		expect( launchOptions?.args ).not.toContain( '--ignore-certificate-errors' );
+		expect( newPage ).toHaveBeenCalledWith(
+			expect.objectContaining( { ignoreHTTPSErrors: false } )
+		);
 	} );
 } );

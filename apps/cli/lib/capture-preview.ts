@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { openSharedPage } from '@studio/agent/node';
+import { getSharedBrowser } from '@studio/agent/node';
 
 /**
  * Screenshots a site page for `studio ui`'s stopped-site preview, on the
@@ -14,11 +14,7 @@ export async function capturePreview(
 	if ( ! existsSync( chromium.executablePath() ) ) {
 		throw new Error( 'Chromium is not installed.' );
 	}
-	// A hosted `studio serve` serves its sites to itself with a certificate only it trusts.
-	const page = await openSharedPage( {
-		viewport: size,
-		ignoreHTTPSErrors: !! process.env.STUDIO_CA_BUNDLE,
-	} );
+	const page = await ( await getSharedBrowser() ).newPage( { viewport: size } );
 	try {
 		await page.goto( new URL( '/?studio-hide-adminbar', url ).href, {
 			waitUntil: 'load',

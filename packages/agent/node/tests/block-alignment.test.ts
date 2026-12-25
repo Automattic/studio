@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'os';
 import path from 'path';
 import { freeTrappedBlocks, trappedFullWidthNotes } from '@studio/agent/node/block-alignment';
-import { cleanupValidatorPages, validateBlocks } from '@studio/agent/node/block-validator';
+import { cleanupValidatorPages, validateBlocks } from '@studio/agent/node/block-editor';
 import { freeFullWidthBlocks } from '@studio/agent/node/site-file-guards';
 import { describe, expect, it } from 'vitest';
 

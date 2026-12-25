@@ -22,10 +22,10 @@ import {
 	renderFrontPage,
 } from '@studio/agent/node/front-page-render';
 import { readPosts } from '@studio/agent/node/post-content-check';
-import { printedJson, wpRead } from '@studio/agent/node/tools/utils';
+import { printedJson, wpRead } from '@studio/agent/node/wp-eval';
 import type { Thrown } from '@studio/agent/node/front-page-render';
 import type { ChangeReport, SiteChangeSource } from '@studio/agent/node/site-changes';
-import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
+import type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
 
 // The post types whose content the front end renders through the_content.
 const FRONT_END_TYPES = new Set( [ 'post', 'page' ] );

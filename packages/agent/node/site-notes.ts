@@ -7,9 +7,8 @@
  * - `beforeWrite`: a file tool is about to write a site's file. A note here
  *   refuses the write, and says where the change belongs.
  * - `write`: a file tool, or any call (site-file-writes.ts), wrote a site's
- *   file. Sources may act on the file (self-host its fonts, give its theme a
- *   thumbnail) and say what they did, or say what WordPress will render
- *   differently from it.
+ *   file. Sources may act on the file (self-host its fonts) and say what they
+ *   did, or say what WordPress will render differently from it.
  * - `result`: one of Studio's tools returned a result about a site.
  *
  * A new note is one more source in SOURCES, and reaches every surface that
@@ -24,7 +23,7 @@ import { convertWrittenTemplate } from '@studio/agent/node/html-to-blocks';
 import { repeatedStyleValueNotes } from '@studio/agent/node/repeated-style-values';
 import { savedCopyNotes } from '@studio/agent/node/saved-copies';
 import { createSharedBlockClassNotes } from '@studio/agent/node/shared-block-classes';
-import { readSiteFacts } from '@studio/agent/node/site-facts';
+import { readWordPressSiteFacts } from '@studio/agent/node/wordpress-site-facts';
 import { resolveSiteFile, type SiteFile } from '@studio/agent/node/site-file';
 import {
 	blockMarkupNotes,
@@ -45,12 +44,11 @@ import { themeJsonFileNotes, themeJsonSyntaxNotes } from '@studio/agent/node/the
 import { keepThemePresets } from '@studio/agent/node/theme-presets';
 import { themeRootPaddingNotes } from '@studio/agent/node/theme-root-padding';
 import { themeStyleOverrideNotes } from '@studio/agent/node/theme-style-overrides';
-import { writeThemeThumbnail } from '@studio/agent/node/theme-thumbnail';
 import { createResultNotes } from '@studio/agent/node/result-notes';
 import type { BlockValidationGate } from '@studio/agent/node/block-validation-gate';
 import type { OpenProblems } from '@studio/agent/node/open-problems';
 import type { SettledChanges } from '@studio/agent/node/site-changes';
-import type { StudioAgentHost } from '@studio/agent/node/host';
+import type { StudioAgentHost } from '@studio/agent/core/host';
 
 type Notes = string[] | Promise< string[] >;
 
@@ -95,7 +93,7 @@ function siteFactsSource(
 	stated: Map< string, string[][] >
 ): Sources[ 'result' ][ number ] {
 	return async ( sitePath ) => {
-		const facts = await readSiteFacts( host, sitePath );
+		const facts = await readWordPressSiteFacts( host, sitePath );
 		// A site's path, as the config and the request name it, is one key.
 		const key = path.resolve( sitePath );
 		const before = stated.get( key ) ?? [];
@@ -146,7 +144,6 @@ function sources(
 				return [];
 			},
 			'theme pattern cache': ( file ) => clearThemePatternCache( host, file ),
-			'theme thumbnail': ( file ) => writeThemeThumbnail( host, file ),
 			'block markup': blockMarkupNotes,
 			'theme.json': themeJsonNotes,
 			'theme.json file': ( file ) => themeJsonFileNotes( host, file, open ),

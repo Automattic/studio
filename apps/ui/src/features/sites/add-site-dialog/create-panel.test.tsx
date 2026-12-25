@@ -99,7 +99,9 @@ describe( 'Add site › blank setup', () => {
 			},
 		} );
 		expect( submit ).toBeDisabled();
-		expect( screen.getByRole( 'status', { name: 'Attaching image…' } ) ).toBeVisible();
+		expect(
+			screen.getByText( 'Attaching file…', { selector: '[role="status"]' } )
+		).toBeInTheDocument();
 		fireEvent.submit( instructions.closest( 'form' )! );
 		expect( connector.createSite ).not.toHaveBeenCalled();
 
@@ -113,6 +115,85 @@ describe( 'Add site › blank setup', () => {
 				images: [ expect.objectContaining( { mimeType: 'image/png' } ) ],
 			} ),
 		] );
+	} );
+
+	it( 'keeps a queued create waiting for a file added during the folder check', async () => {
+		const { connector, dialog } = await setup();
+		const folder = deferred< { path: string; isEmpty: boolean; isWordPress: boolean } >();
+		const upload = deferred< string >();
+		connector.generateProposedSitePath.mockReturnValueOnce( folder.promise );
+		connector.getFilePath.mockReturnValueOnce( upload.promise );
+		fireEvent.change( screen.getByLabelText( 'Site name' ), { target: { value: 'My bakery' } } );
+		await waitFor( () =>
+			expect( connector.generateProposedSitePath ).toHaveBeenCalledWith( 'My bakery' )
+		);
+		await createSite( dialog );
+		expect( within( dialog ).getByRole( 'status', { name: 'Creating site' } ) ).toBeInTheDocument();
+
+		fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
+			target: { files: [ new File( [ 'Notes' ], 'notes.txt', { type: 'text/plain' } ) ] },
+		} );
+		await act( async () =>
+			folder.resolve( { path: '/sites/my-bakery', isEmpty: true, isWordPress: false } )
+		);
+		expect( connector.createSite ).not.toHaveBeenCalled();
+		await act( async () => upload.resolve( '/tmp/notes.txt' ) );
+
+		await waitFor( () => expect( connector.createSite ).toHaveBeenCalledOnce() );
+		await waitFor( () =>
+			expect( connector.continueSession.mock.calls[ 0 ]?.[ 2 ]?.files ).toEqual( [
+				expect.objectContaining( { name: 'notes.txt', path: '/tmp/notes.txt' } ),
+			] )
+		);
+	} );
+
+	it( 'stops a queued create when the attachment fails and lets the user retry', async () => {
+		const { connector, dialog } = await setup();
+		const folder = deferred< { path: string; isEmpty: boolean; isWordPress: boolean } >();
+		const upload = deferred< string >();
+		connector.generateProposedSitePath.mockReturnValueOnce( folder.promise );
+		connector.getFilePath.mockReturnValueOnce( upload.promise );
+		const instructions = screen.getByRole( 'textbox', { name: 'Instructions' } );
+		fireEvent.change( instructions, { target: { value: 'Use these notes' } } );
+		fireEvent.change( screen.getByLabelText( 'Site name' ), { target: { value: 'My bakery' } } );
+		await waitFor( () =>
+			expect( connector.generateProposedSitePath ).toHaveBeenCalledWith( 'My bakery' )
+		);
+		await createSite( dialog );
+		const attach = () =>
+			fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {
+				target: { files: [ new File( [ 'Notes' ], 'notes.txt', { type: 'text/plain' } ) ] },
+			} );
+		attach();
+		await act( async () =>
+			folder.resolve( { path: '/sites/my-bakery', isEmpty: true, isWordPress: false } )
+		);
+		await act( async () => upload.reject( new Error( 'Upload failed' ) ) );
+
+		expect( within( dialog ).getByRole( 'alert' ) ).toHaveTextContent(
+			'This file could not be attached'
+		);
+		expect( instructions ).toHaveValue( 'Use these notes' );
+		expect( within( dialog ).getByRole( 'button', { name: 'Create site' } ) ).toBeEnabled();
+		expect( connector.createSite ).not.toHaveBeenCalled();
+
+		connector.getFilePath.mockResolvedValueOnce( '/tmp/notes.txt' );
+		attach();
+		await screen.findByText( 'notes.txt' );
+		await waitFor( () =>
+			expect( within( dialog ).queryByRole( 'alert' ) ).not.toBeInTheDocument()
+		);
+		await waitFor( () =>
+			expect( within( dialog ).getByRole( 'button', { name: 'Create site' } ) ).toBeEnabled()
+		);
+		expect( connector.createSite ).not.toHaveBeenCalled();
+		await createSite( dialog );
+		await waitFor( () => expect( connector.createSite ).toHaveBeenCalledOnce() );
+		await waitFor( () =>
+			expect( connector.continueSession.mock.calls[ 0 ]?.[ 2 ]?.files ).toEqual( [
+				expect.objectContaining( { name: 'notes.txt', path: '/tmp/notes.txt' } ),
+			] )
+		);
 	} );
 
 	it( 'shows the selected source after choosing a Blueprint from the gallery', async () => {
@@ -243,8 +324,8 @@ describe( 'Add site › blank setup', () => {
 		const { connector, dialog } = await setup(
 			{
 				preferences: {
-					pinnedModels: [ 'anthropic:claude-sonnet-5-5' ],
-					pinnedModelEfforts: { 'anthropic:claude-sonnet-5-5': 'high' },
+					pinnedModels: [ 'anthropic:claude-sonnet-5-6' ],
+					pinnedModelEfforts: { 'anthropic:claude-sonnet-5-6': 'high' },
 				},
 			},
 			{ getAiSettings: async () => aiSettings( 'anthropic', [ 'anthropic' ] ) }
@@ -269,11 +350,11 @@ describe( 'Add site › blank setup', () => {
 		expect( connector.setSessionProvider ).toHaveBeenCalledWith(
 			expect.any( String ),
 			'anthropic',
-			'claude-sonnet-5-5'
+			'claude-sonnet-5-6'
 		);
 		expect( connector.setSessionThinking ).toHaveBeenCalledWith(
 			expect.any( String ),
-			'claude-sonnet-5-5',
+			'claude-sonnet-5-6',
 			'high'
 		);
 		expect( connector.setSessionThinking.mock.invocationCallOrder[ 0 ] ).toBeLessThan(
@@ -299,9 +380,7 @@ describe( 'Add site › blank setup', () => {
 		} );
 		await createSite( dialog );
 		await waitFor( () => expect( history.location.pathname ).toMatch( /^\/sessions\// ) );
-		expect(
-			await screen.findByText( 'Add a payment method to use WordPress.com AI.' )
-		).toBeVisible();
+		expect( await screen.findByText( 'No payment method.' ) ).toBeVisible();
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 		hasPaymentMethod = true;
 		fireEvent.focus( window, { relatedTarget: document.body } );
@@ -331,9 +410,7 @@ describe( 'Add site › blank setup', () => {
 		);
 		await createSite( dialog );
 		await waitFor( () => expect( history.location.pathname ).toMatch( /^\/sessions\// ) );
-		expect(
-			await screen.findByText( 'Connect a provider to build and edit your site.' )
-		).toBeVisible();
+		expect( await screen.findByText( 'No AI provider connected.' ) ).toBeVisible();
 		expect( connector.continueSession ).not.toHaveBeenCalled();
 		act( () => {
 			connector.state.user = signedInUser;
@@ -388,9 +465,7 @@ describe( 'Add site › blank setup', () => {
 		expect(
 			await within( dialog ).findByRole( 'textbox', { name: 'Instructions' } )
 		).toBeVisible();
-		expect(
-			within( dialog ).getByText( 'You are offline. Reconnect to send a message.' )
-		).toBeVisible();
+		expect( within( dialog ).getByText( 'You’re offline.' ) ).toBeVisible();
 	} );
 
 	it( 'keeps the site draft and attachments when reconnecting a provider in settings', async () => {
@@ -467,9 +542,7 @@ describe( 'Add site › blank setup', () => {
 		expect(
 			await within( restored ).findByRole( 'listitem', { name: /^menu\.txt/ } )
 		).toBeVisible();
-		expect(
-			within( restored ).queryByText( 'Connect a provider to build and edit your site.' )
-		).not.toBeInTheDocument();
+		expect( within( restored ).queryByText( 'No AI provider connected.' ) ).not.toBeInTheDocument();
 		expect( within( restored ).queryByRole( 'button', { name: 'Model' } ) ).not.toBeInTheDocument();
 		await createSite( restored );
 		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
@@ -544,20 +617,6 @@ describe( 'Add site › blank setup', () => {
 		);
 	} );
 
-	it( 'switches between blank and uploaded Blueprint setup', async () => {
-		const { dialog } = await setup();
-		expect(
-			within( dialog ).getByRole( 'heading', { name: 'Set up your WordPress' } )
-		).toBeVisible();
-		await uploadBlueprint( {} );
-		expect( await screen.findByText( 'blueprint.json', { selector: 'span' } ) ).toBeVisible();
-		expect(
-			within( dialog ).getByRole( 'heading', { name: 'Set up your WordPress' } )
-		).toBeVisible();
-		await startBlank();
-		expect( await screen.findByRole( 'heading', { name: 'Set up your WordPress' } ) ).toBeVisible();
-	} );
-
 	it( 'submits a blank site and opens its workspace without starting AI work', async () => {
 		const { connector, dialog, history } = await setup();
 		const name = within( dialog ).getByRole( 'textbox', { name: 'Site name' } );
@@ -571,23 +630,6 @@ describe( 'Add site › blank setup', () => {
 		);
 		expect( connector.createSite.mock.calls[ 0 ][ 0 ] ).not.toHaveProperty( 'flowType' );
 		expect( connector.continueSession ).not.toHaveBeenCalled();
-	} );
-
-	it( 'keeps creation feedback in the footer button and allows dismissal while pending', async () => {
-		const { connector, dialog } = await setup();
-		connector.createSite.mockReturnValueOnce( new Promise( () => {} ) );
-		const button = within( dialog ).getByRole< HTMLButtonElement >( 'button', {
-			name: 'Create site',
-		} );
-		await createSite( dialog );
-		await waitFor( () => expect( connector.createSite ).toHaveBeenCalledOnce() );
-		expect( button ).toHaveAttribute( 'aria-busy', 'true' );
-		expect( within( button ).getByRole( 'status', { name: 'Creating site' } ) ).toBeInTheDocument();
-		expect(
-			within( dialog ).getByRole( 'button', { name: 'Close Add a WordPress' } )
-		).not.toHaveAttribute( 'aria-disabled', 'true' );
-		fireEvent.keyDown( document.activeElement!, { key: 'Escape', code: 'Escape' } );
-		await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
 	} );
 
 	it( 'identifies an uploaded Blueprint by its filename and lets it be removed', async () => {

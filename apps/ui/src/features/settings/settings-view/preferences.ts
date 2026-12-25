@@ -29,12 +29,12 @@ export interface PreferencesFormData {
 	analyticsEnabled: boolean;
 	defaultSiteDirectory: string;
 	autoStartSiteOnChat: boolean;
+	agentAutoMode?: boolean;
+	followUpBehavior?: 'queue' | 'steer';
+	confirmChatArchive?: boolean;
 	openChatOnSiteStart: boolean;
 	hideFrontendAdminBar: boolean;
 	batchAnnotations: boolean;
-	checkpointsEnabled: boolean;
-	// Absent while the host doesn't offer the Reprint pull.
-	reprintPull?: boolean;
 }
 
 // The saved locale can be any string the main process resolved (including ones
@@ -58,12 +58,13 @@ export function toPreferencesFormData( prefs: UserPreferences ): PreferencesForm
 		defaultSiteDirectory: prefs.defaultSiteDirectory,
 		autoStartSiteOnChat:
 			prefs.autoStartSiteOnChat ?? INTERFACE_PREFERENCE_DEFAULTS.autoStartSiteOnChat,
+		agentAutoMode: prefs.agentAutoMode,
+		confirmChatArchive: prefs.confirmChatArchive,
+		followUpBehavior: prefs.followUpBehavior,
 		openChatOnSiteStart:
 			prefs.openChatOnSiteStart ?? INTERFACE_PREFERENCE_DEFAULTS.openChatOnSiteStart,
 		batchAnnotations: prefs.batchAnnotations ?? INTERFACE_PREFERENCE_DEFAULTS.batchAnnotations,
 		hideFrontendAdminBar: prefs.hideFrontendAdminBar ?? DEFAULT_HIDE_FRONTEND_ADMIN_BAR,
-		checkpointsEnabled: prefs.checkpointsEnabled ?? true,
-		reprintPull: prefs.reprintPull,
 	};
 }
 

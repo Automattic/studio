@@ -41,7 +41,7 @@ Use warm natural window light and soft, muted color for all the imagery.
 
 ## How WordPress Studio Code generates images
 
-The agent plans every image a page needs before it writes the markup. It asks for them all at once, and right away gets each image’s file path, and for media library images, the attachment ID and URL. The images then generate in the background, five at a time, while the agent writes the markup that uses them.
+The agent plans every image a page needs before it writes the markup. It asks for them all at once, and right away gets each image’s file path, attachment ID and URL. The images then generate in the background, five at a time, while the agent writes the markup that uses them.
 
 Screenshots and design previews wait for the images to finish. If an image fails, the agent is told, so it can generate the image again or change the layout. Pages never keep a reference to an image that doesn’t exist.
 
@@ -66,14 +66,14 @@ There are eight styles: `photorealistic` (the default), `digital-art`, `illustra
 
 ## Where the files go
 
-WordPress Studio Code saves generated images in your site’s folder. Where an image goes depends on where it shows:
+WordPress Studio adds images you send in chat and images the agent generates to the active site’s **Media Library**. This includes reference images and screenshots you attach. On a live site, anyone with an image’s URL may be able to view it, even if you haven’t added it to a page.
 
-- **Theme images** show in the theme’s own files: templates, template parts such as the header or footer, and `style.css`. They’re saved in `wp-content/themes/<theme-slug>/assets/images/`, and the markup refers to them by path. They travel with the theme when you export or publish it.
-- **Content images** show inside a page or post, such as a page’s cover image, product shots, team photos, and gallery items. They’re imported into the **media library** as attachments. Blocks refer to them by attachment ID and URL, like an image you uploaded, so you can swap, crop, or reuse them in the editor.
+- **Theme images** show in the theme’s own files: templates, template parts such as the header or footer, and `style.css`. A copy is also saved in `wp-content/themes/<theme-slug>/assets/images/`, and the markup refers to them by path. They travel with the theme when you export or publish it.
+- **Content images** show inside a page or post, such as a page’s cover image, product shots, team photos, and gallery items. Blocks refer to them by attachment ID and URL, so you can swap, crop, or reuse them in the editor.
 
 Every content image gets descriptive alt text. Cover backgrounds are decorative, so they get empty alt text, because the heading on top of them already describes the section.
 
-WordPress Studio Code only saves images inside your WordPress Studio sites folder.
+WordPress Studio Code only saves images inside your WordPress Studio sites folder. In a chat on a [live site](https://wordpress.studio/docs/studio-code/#work-on-live-sites), it saves them in that site’s folder and media library on its server instead.
 
 ## Get better results
 

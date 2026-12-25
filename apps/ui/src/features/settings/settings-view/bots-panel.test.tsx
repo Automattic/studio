@@ -1,0 +1,80 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expect, it } from 'vitest';
+import { createFakeConnector, makeSite } from '@/test/fake-connector';
+import { renderWithProviders } from '@/test/render';
+import { BotsPanel } from './bots-panel';
+import type { OrganizationBot } from '@/data/core';
+
+const type = ( label: string, value: string ) =>
+	fireEvent.change( screen.getByLabelText( label ), { target: { value } } );
+const click = ( name: string ) =>
+	fireEvent.click( within( screen.getByRole( 'dialog' ) ).getByRole( 'button', { name } ) );
+
+it( 'adds, changes and deletes a bot', async () => {
+	let bots: OrganizationBot[] = [];
+	const connector = createFakeConnector(
+		{
+			sites: [ makeSite( { id: 'shop', name: 'Shop' } ), makeSite( { id: 'blog', name: 'Blog' } ) ],
+		},
+		{
+			getOrganizationBots: async () => bots,
+			saveOrganizationBot: async ( change ) => {
+				if ( 'answers' in change ) {
+					return ( bots = bots.map( ( bot ) =>
+						bot.id === change.id ? { ...bot, ...change } : bot
+					) );
+				}
+				const { id, name, job, sites } = change;
+				bots = id
+					? bots.map( ( bot ) => ( bot.id === id ? { ...bot, name, job, sites } : bot ) )
+					: [ ...bots, { id: 'ledger', name, job, sites, answers: 'mention' } ];
+				return bots;
+			},
+			deleteOrganizationBot: async ( id ) => ( bots = bots.filter( ( bot ) => bot.id !== id ) ),
+		}
+	);
+	renderWithProviders( <BotsPanel />, { connector } );
+	const add = await screen.findByRole( 'button', { name: 'Add bot' } );
+	await waitFor( () => expect( add ).toBeEnabled() );
+
+	fireEvent.click( add );
+	type( 'What should it do?', 'Track payments.' );
+	type( 'Name', 'wordpress studio' );
+	expect( screen.getByText( 'There’s already a bot with this name.' ) ).toBeVisible();
+	type( 'Name', 'Ledger' );
+	click( 'Add bot' );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( screen.getByText( 'Track payments.' ) ).toBeVisible();
+
+	const choose = async ( action: string ) => {
+		fireEvent.click( screen.getByRole( 'button', { name: 'Actions for Ledger' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: action } ) );
+	};
+	await choose( 'Edit' );
+	type( 'What should it do?', 'Send reminders.' );
+	await userEvent.click( screen.getByRole( 'checkbox', { name: 'All sites' } ) );
+	expect( screen.getByRole( 'button', { name: 'Save' } ) ).toBeDisabled();
+	await userEvent.click( screen.getByRole( 'checkbox', { name: 'Shop' } ) );
+	click( 'Save' );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( screen.getByText( 'Send reminders.' ) ).toBeVisible();
+	expect( screen.getByText( 'Only on Shop' ) ).toBeVisible();
+
+	await userEvent.click( screen.getByRole( 'combobox', { name: 'When Ledger answers' } ) );
+	await userEvent.click( await screen.findByRole( 'option', { name: 'Every message' } ) );
+	await waitFor( () => expect( bots[ 0 ].answers ).toBe( 'always' ) );
+
+	await userEvent.click( screen.getByRole( 'combobox', { name: 'When Ledger answers' } ) );
+	await userEvent.click( await screen.findByRole( 'option', { name: 'When it fits a rule' } ) );
+	type( 'Which messages should it answer?', 'Questions about payments.' );
+	click( 'Save' );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( bots[ 0 ] ).toMatchObject( { answers: 'rule', rule: 'Questions about payments.' } );
+
+	await choose( 'Delete' );
+	fireEvent.click(
+		within( await screen.findByRole( 'alertdialog' ) ).getByRole( 'button', { name: 'Delete' } )
+	);
+	await waitFor( () => expect( screen.queryByText( 'Send reminders.' ) ).not.toBeInTheDocument() );
+} );

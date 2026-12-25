@@ -9,7 +9,8 @@ import type { HostSite, StudioAgentHost } from '@studio/agent/node';
 
 // What the site's block editor registers, which needs the site served.
 const editor = vi.hoisted( () => ( { registers: [] as string[] } ) );
-vi.mock( '@studio/agent/node/block-validator', () => ( {
+vi.mock( '@studio/agent/node/block-editor', () => ( {
+	loadEditors: vi.fn(),
 	unregisteredInEditor: async ( names: string[] ) =>
 		names.filter( ( name ) => ! editor.registers.includes( name ) ),
 } ) );

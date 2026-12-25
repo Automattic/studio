@@ -18,8 +18,8 @@ import { readWordPressSite } from '@studio/agent/node/site-database';
 import { missingSourceText } from '@studio/agent/node/source-text';
 import { isUpdatableTheme } from '@studio/agent/node/themes';
 import { studioMessage } from '@studio/agent/node/studio-message';
-import { wpReadJson } from '@studio/agent/node/tools/utils';
-import type { StudioAgentHost } from '@studio/agent/node/host';
+import { wpReadJson } from '@studio/agent/node/wp-eval';
+import type { StudioAgentHost } from '@studio/agent/core/host';
 
 export class OpenProblems {
 	// The sites changed, whose state is checked at the end of the turn.

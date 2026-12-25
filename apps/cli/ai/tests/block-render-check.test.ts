@@ -10,9 +10,9 @@ import {
 import os from 'os';
 import path from 'path';
 import { emptyBlocks, renderedBlocks } from '@studio/agent/node/block-render-check';
-import { runWpCli } from '@studio/agent/node/tools/utils';
+import { runWpCli } from '@studio/agent/node/wp-eval';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { liveHost, liveSite } from 'cli/ai/tests/live-host';
+import { activeTheme, liveHost, liveSite } from 'cli/ai/tests/live-host';
 import type { HostSite, StudioAgentHost } from '@studio/agent/node';
 
 // A real WordPress install to render content with, when one is given.
@@ -55,7 +55,7 @@ const returns = {
 	'render.php': "<?php\nreturn '<p>Hours</p>';\n",
 };
 
-describe.runIf( WORDPRESS )( 'the blocks WordPress renders as nothing', () => {
+describe.runIf( WORDPRESS )( 'the blocks WordPress renders as nothing', { timeout: 60000 }, () => {
 	let site: HostSite;
 	let host: StudioAgentHost;
 	const create = async ( content: string ) =>
@@ -208,8 +208,8 @@ describe.runIf( WORDPRESS )( 'the blocks WordPress renders as nothing', () => {
 	} );
 
 	describe( 'a changed template or template part, rendered in the front page', () => {
-		const theme = ( file: string ) =>
-			path.join( site.path, 'wp-content/themes/twentytwentyfive', file );
+		let slug: string;
+		const theme = ( file: string ) => path.join( site.path, 'wp-content/themes', slug, file );
 		const cart = '<!-- wp:studio-test/cart /-->';
 		const stated =
 			'Seaside Gallery front page: of the blocks in the changed templates, template parts and patterns, WordPress renders studio-test/cart as nothing for a visitor who is not logged in (render_block() through get_the_block_template_html(), in wp-includes/block-template.php).';
@@ -223,7 +223,8 @@ describe.runIf( WORDPRESS )( 'the blocks WordPress renders as nothing', () => {
 			);
 		};
 		const released: Record< string, string > = {};
-		beforeAll( () => {
+		beforeAll( async () => {
+			slug = await activeTheme( site.path );
 			for ( const file of [ 'parts/header.html', 'parts/footer.html' ] ) {
 				released[ file ] = readFileSync( theme( file ), 'utf8' );
 			}

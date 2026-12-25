@@ -1,4 +1,5 @@
 import net from 'net';
+import { getSitePortValidationError, MAX_SITE_PORT, MIN_SITE_PORT } from './site-port';
 
 const basePortOverride = Number( process.env.STUDIO_BASE_PORT );
 const DEFAULT_PORT =
@@ -23,13 +24,28 @@ function canBind( port: number, host: string ): Promise< boolean > {
 	} );
 }
 
-async function isPortFree( portToCheck: number ): Promise< boolean > {
+export async function isPortFree( portToCheck: number ): Promise< boolean > {
 	for ( const host of LOCAL_ADDRESSES ) {
 		if ( ! ( await canBind( portToCheck, host ) ) ) {
 			return false;
 		}
 	}
 	return true;
+}
+
+/** Suggest a port without reserving it. Saving the setting checks availability again. */
+export async function suggestSitePort( assignedPorts: Iterable< number > ) {
+	const reserved = new Set( assignedPorts );
+	const first = Math.max( MIN_SITE_PORT, Math.min( DEFAULT_PORT, MAX_SITE_PORT ) );
+	for ( let port = first; port <= MAX_SITE_PORT; port++ ) {
+		if (
+			! reserved.has( port ) &&
+			! getSitePortValidationError( port, true ) &&
+			( await isPortFree( port ) )
+		) {
+			return port;
+		}
+	}
 }
 
 function addUnavailablePort( port?: number ): void {

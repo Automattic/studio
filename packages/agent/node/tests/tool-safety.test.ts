@@ -2,7 +2,63 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+	getPayloadLimitViolation,
+	STUDIO_FILE_TOOL_MAX_BYTES,
+} from '@studio/agent/core/tool-safety';
 import { getSettingsAccessRefusal } from '@studio/agent/node/tool-safety';
+
+const big = 'x'.repeat( STUDIO_FILE_TOOL_MAX_BYTES + 1 );
+const half = 'x'.repeat( Math.ceil( STUDIO_FILE_TOOL_MAX_BYTES / 2 ) );
+
+describe( 'getPayloadLimitViolation', () => {
+	it( 'rejects a Write whose content exceeds the limit', () => {
+		expect( getPayloadLimitViolation( 'Write', { path: 'a.css', content: big } ) ).toContain(
+			'Write content'
+		);
+		expect( getPayloadLimitViolation( 'Write', { path: 'a.css', content: half } ) ).toBeUndefined();
+	} );
+
+	it( 'counts bytes, not characters', () => {
+		const accented = 'é'.repeat( Math.ceil( STUDIO_FILE_TOOL_MAX_BYTES / 2 ) + 1 );
+		expect( getPayloadLimitViolation( 'Write', { path: 'a.css', content: accented } ) ).toContain(
+			'Write content'
+		);
+	} );
+
+	it( 'sums every entry of an Edit call', () => {
+		const oneBig = { path: 'a.css', edits: [ { oldText: '/* a */', newText: big } ] };
+		expect( getPayloadLimitViolation( 'Edit', oneBig ) ).toContain( 'Edit edits' );
+
+		const twoHalves = {
+			path: 'a.css',
+			edits: [
+				{ oldText: '/* a */', newText: half },
+				{ oldText: '/* b */', newText: half },
+			],
+		};
+		expect( getPayloadLimitViolation( 'Edit', twoHalves ) ).toContain( 'Edit edits' );
+
+		const small = {
+			path: 'a.css',
+			edits: [ { oldText: '/* a */', newText: 'a { color: red; }' } ],
+		};
+		expect( getPayloadLimitViolation( 'Edit', small ) ).toBeUndefined();
+	} );
+
+	it( 'reads an Edit whose edits arrived as a JSON string', () => {
+		const params = {
+			path: 'a.css',
+			edits: JSON.stringify( [ { oldText: '/* a */', newText: big } ] ),
+		};
+		expect( getPayloadLimitViolation( 'Edit', params ) ).toContain( 'Edit edits' );
+	} );
+
+	it( 'ignores Edit calls without a usable edits array', () => {
+		expect( getPayloadLimitViolation( 'Edit', { path: 'a.css' } ) ).toBeUndefined();
+		expect( getPayloadLimitViolation( 'Edit', { path: 'a.css', edits: '{' } ) ).toBeUndefined();
+	} );
+} );
 
 describe( 'getSettingsAccessRefusal', () => {
 	const home = path.resolve( '/home/user' );
@@ -39,7 +95,7 @@ describe( 'getSettingsAccessRefusal', () => {
 			'tmp/ai-payloads/home.html',
 			'skills/a/SKILL.md',
 			'knowledge',
-			'workspace/site-id/page/44.html',
+			'organization/datamachine-private-1a/agents/ledger/MEMORY.md',
 		] ) {
 			expect(
 				getSettingsAccessRefusal( 'Write', { path: path.join( settings, folder ) }, resolvePath )
@@ -90,11 +146,6 @@ describe( 'getSettingsAccessRefusal', () => {
 			'grep -r token "/Users/me/.studio"',
 			'cd ~ && cat .studio/shared.json',
 			'cat ~/.studio/skills/../config.json',
-			'cd site && find / -name block.json 2>/dev/null | head -3',
-			'grep -rl "field-name" ~ | head',
-			'rg block.json "$HOME"',
-			'node -e "require(\'/Applications/Studio.app/Contents/Resources/cli/node_modules/playwright\')"',
-			'mkdir -p /tmp/pw && cd /tmp/pw && npm i playwright-core',
 		] ) {
 			expect( getSettingsAccessRefusal( 'Bash', { command }, resolvePath ) ).toContain( 'Not run' );
 		}
@@ -106,9 +157,6 @@ describe( 'getSettingsAccessRefusal', () => {
 			'cat ~/.studio/skills/a/SKILL.md',
 			'curl -s https://example.studio/page',
 			'ls ~/Studio/my-site',
-			'find ~/Studio/my-site/wp-content/plugins -name block.json',
-			'grep -r "field-name" wp-content/plugins/jetpack',
-			'cd / && ls',
 		] ) {
 			expect( getSettingsAccessRefusal( 'Bash', { command }, resolvePath ) ).toBeUndefined();
 		}

@@ -84,13 +84,6 @@ describe( 'JsonAdapter IPC messaging', () => {
 		send.mockRestore();
 	} );
 
-	it( 'does nothing when onInterrupt is not set', () => {
-		const adapter = new JsonAdapter();
-		adapter.start();
-
-		expect( () => listeners[ 0 ]( { type: 'interrupt' } ) ).not.toThrow();
-	} );
-
 	it( 'removes the IPC listener on stop', () => {
 		const adapter = new JsonAdapter();
 		adapter.onInterrupt = vi.fn();
@@ -145,5 +138,36 @@ describe( 'JsonAdapter notices', () => {
 		expect( stderrWriteSpy ).toHaveBeenCalledTimes( 1 );
 		expect( String( stderrWriteSpy.mock.calls[ 0 ][ 0 ] ) ).toContain( 'studio telemetry off' );
 		expect( stdoutWriteSpy ).not.toHaveBeenCalled();
+	} );
+} );
+
+describe( 'JsonAdapter with no app attached', () => {
+	let originalSend: typeof process.send;
+	let stdout: MockInstance;
+
+	beforeEach( () => {
+		originalSend = process.send;
+		( process as unknown as { send?: typeof process.send } ).send = undefined;
+		stdout = vi.spyOn( process.stdout, 'write' ).mockImplementation( () => true );
+	} );
+
+	afterEach( () => {
+		( process as unknown as { send?: typeof process.send } ).send = originalSend;
+		stdout.mockRestore();
+	} );
+
+	it( 'declines what the agent asks, and still reports the question', async () => {
+		const adapter = new JsonAdapter();
+
+		expect( adapter.unattended ).toBe( true );
+		const answers = await adapter.askUser( [
+			{ question: 'Delete “Blog”', options: [], confirmation: { details: [ 'Blog' ] } },
+			{ question: 'Which theme?', options: [] },
+		] );
+
+		expect( answers[ 'Delete “Blog”' ] ).toMatch( /^Denied: this run is unattended/ );
+		expect( answers[ 'Which theme?' ] ).toMatch( /^No answer: this run is unattended/ );
+		const events = stdout.mock.calls.map( ( [ line ] ) => JSON.parse( String( line ) ).type );
+		expect( events ).toEqual( [ 'question.asked' ] );
 	} );
 } );

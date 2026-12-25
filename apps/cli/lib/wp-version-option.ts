@@ -19,7 +19,7 @@ import { LoggerError } from 'cli/lib/logger-error';
  */
 export const CLI_AUTO_UPDATE_WP_VERSION = 'auto-update';
 
-export function normalizeCliWpVersion( value: string ): string {
+function normalizeCliWpVersion( value: string ): string {
 	return value === CLI_AUTO_UPDATE_WP_VERSION ? DEFAULT_WORDPRESS_VERSION : value;
 }
 

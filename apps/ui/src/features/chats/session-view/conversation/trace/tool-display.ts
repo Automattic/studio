@@ -33,6 +33,7 @@ const TOOL_ICONS: Record< string, ComponentType< ComponentProps< 'svg' > > > = {
 	Grep: SearchIcon,
 	Ls: FolderOpenIcon,
 	Skill: SkillsIcon,
+	save_skill: SkillsIcon,
 	wp_cli: TerminalIcon,
 	wpcom_request: WordPressIcon,
 	domain_lookup: GlobeIcon,
@@ -40,6 +41,7 @@ const TOOL_ICONS: Record< string, ComponentType< ComponentProps< 'svg' > > > = {
 	site_create: GlobeIcon,
 	site_list: GlobeIcon,
 	site_info: GlobeIcon,
+	site_set: GlobeIcon,
 	site_start: GlobeIcon,
 	site_stop: GlobeIcon,
 	site_delete: GlobeIcon,
@@ -55,7 +57,16 @@ const TOOL_ICONS: Record< string, ComponentType< ComponentProps< 'svg' > > > = {
 	refresh_browser: RotateCwIcon,
 	scaffold_theme: CodeIcon,
 	pick_design: PaletteIcon,
+	compose_sections: PaletteIcon,
 	present_design_options: PaletteIcon,
+	design_models: PaletteIcon,
+	paint_heroes: PaletteIcon,
+	settle_brand: PaletteIcon,
+	paint_sections: PaletteIcon,
+	prepare_page: PaletteIcon,
+	cut_pictures: FileImageIcon,
+	check_page: FileImageIcon,
+	publish_page: CodeIcon,
 	inspect_design: PaletteIcon,
 	validate_blocks: CodeIcon,
 	take_screenshot: FileImageIcon,
@@ -133,6 +144,7 @@ export function getToolDisplay(
 			display.detail = '';
 			break;
 		case 'take_screenshot':
+		case 'inspect_design':
 		case 'open_annotation_browser':
 			display.detail = '';
 			break;

@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { createFakeConnector, makeSite } from '@/test/fake-connector';
 import { createTestQueryClient, renderWithProviders } from '@/test/render';
@@ -102,10 +102,14 @@ it( 'ignores closed dialogs that stay mounted', async () => {
 	expect( actions.openAdmin ).toHaveBeenCalledOnce();
 } );
 
-it( 'offers the design system and its shortcut once the site has global styles', async () => {
+it( 'hides an unreadable design system and its shortcut in the launcher', async () => {
 	const queryClient = createTestQueryClient();
 	const site = makeSite( { id: 'one', running: false } );
 	const openDesignSystem = vi.fn();
+	queryClient.setQueryData( [ 'site-design', 'one' ], {
+		design: '---\ncolors:\n  primary: red\n---',
+		themeJson: {},
+	} );
 	renderWithProviders(
 		<SiteToolLauncher
 			site={ site }
@@ -124,7 +128,32 @@ it( 'offers the design system and its shortcut once the site has global styles',
 	fireEvent.keyDown( document.body, { key: 's' } );
 	expect( openDesignSystem ).not.toHaveBeenCalled();
 	await act( () =>
-		queryClient.setQueryData( [ 'global-styles', 'one' ], { settings: {}, styles: {} } )
+		queryClient.setQueryData( [ 'site-design', 'one' ], {
+			design:
+				'---\ncolors:\n  primary: "#c2552b"\n  background: "#ffffff"\ntypography:\n  body:\n    fontFamily: "Inter"\n---',
+			themeJson: {},
+		} )
 	);
 	await screen.findByRole( 'button', { name: 'Design System S' } );
+} );
+
+it( 'offers a live site’s dashboard unless its preview can’t sign in', async () => {
+	const queryClient = createTestQueryClient();
+	const actions = {
+		openBrowser: vi.fn(),
+		openAdmin: vi.fn(),
+		openDatabase: vi.fn(),
+		openEmail: vi.fn(),
+		openDesignSystem: vi.fn(),
+	};
+	renderWithProviders(
+		<SiteToolLauncher site={ makeSite( { id: 'wpcom:456' } ) } actions={ actions } live />,
+		{ queryClient }
+	);
+	expect( await screen.findByRole( 'button', { name: 'Admin A' } ) ).toBeVisible();
+	expect( screen.queryByRole( 'button', { name: 'Database D' } ) ).not.toBeInTheDocument();
+	queryClient.setQueryData( [ 'live-preview-session', 'wpcom:456' ], null );
+	await waitFor( () =>
+		expect( screen.queryByRole( 'button', { name: 'Admin A' } ) ).not.toBeInTheDocument()
+	);
 } );

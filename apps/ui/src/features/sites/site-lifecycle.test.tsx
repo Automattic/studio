@@ -70,7 +70,6 @@ function lifecycle( siteName: string ) {
 
 const panelShown = () => screen.queryByRole( 'complementary', { name: 'Panel' } ) !== null;
 const frame = () => document.querySelector( 'iframe, webview' );
-const layoutMotion = () => document.querySelector( '[data-layout-moving]' );
 
 // jsdom's <webview> is a bare element; give it the guest id a loaded page reports.
 function loadWebview() {
@@ -97,6 +96,32 @@ afterEach( () => {
 } );
 
 describe( 'site lifecycle and preview', () => {
+	it.each( [
+		{ input: 'pointer', detail: 1 },
+		{ input: 'keyboard', detail: 0 },
+	] )(
+		'shows the preview when ready and hides it on stop without animating ($input)',
+		async ( { detail } ) => {
+			document.documentElement.style.setProperty( '--motion-duration-layout', '320ms' );
+			try {
+				setup( [ site() ], '/sites/one/new' );
+				const moving = () => !! document.querySelector( '[data-panel-moving]' );
+				fireEvent.click( await screen.findByRole( 'button', { name: 'Start site' } ), { detail } );
+				await waitFor( () => expect( frame() ).toBeInTheDocument() );
+				expect( panelShown() ).toBe( false );
+				expect( moving() ).toBe( false );
+				fireEvent.load( frame()! );
+				await waitFor( () => expect( panelShown() ).toBe( true ) );
+				expect( moving() ).toBe( false );
+				fireEvent.click( screen.getByRole( 'button', { name: 'Stop site' } ), { detail } );
+				expect( panelShown() ).toBe( false );
+				expect( moving() ).toBe( false );
+			} finally {
+				document.documentElement.style.removeProperty( '--motion-duration-layout' );
+			}
+		}
+	);
+
 	it.each( [ '/sites/one', '/sessions/one-chat' ] )(
 		'attaches a screenshot to the site composer from %s',
 		async ( path ) => {
@@ -202,10 +227,8 @@ describe( 'site lifecycle and preview', () => {
 			} else if ( control === 'thumbnail' ) {
 				fireEvent.click( await screen.findByRole( 'button', { name: 'Start from preview' } ) );
 			} else if ( control === 'composer' ) {
-				const input = await screen.findByRole( 'combobox', COMPOSER );
-				fireEvent.click(
-					within( input.closest( '[role="group"]' )! ).getByRole( 'button', { name: 'Start site' } )
-				);
+				fireEvent.click( await screen.findByRole( 'button', { name: 'Add' } ) );
+				fireEvent.click( await screen.findByRole( 'option', { name: 'Start site' } ) );
 			} else {
 				fireEvent.click( screen.getByRole( 'button', { name: 'Start My site' } ) );
 			}
@@ -228,7 +251,6 @@ describe( 'site lifecycle and preview', () => {
 			expect( panelShown() ).toBe( path === '/sites/one' );
 			fireEvent.load( frame()! );
 			await waitFor( assertLayout );
-			await waitFor( () => expect( layoutMotion() ).toBeNull() );
 			expect( history.location.pathname ).toBe( '/sites/one/new' );
 			expect( connector.createSession ).not.toHaveBeenCalled();
 		}
@@ -320,7 +342,6 @@ describe( 'site lifecycle and preview', () => {
 			await act( async () => stop.resolve() );
 			await screen.findByRole( 'button', { name: 'Start My site' } );
 			expect( panelShown() ).toBe( false );
-			expect( layoutMotion() ).toBeNull();
 			expect( composer ).toBeVisible();
 			expect( composerText( composer ) ).toBe( 'Keep this site draft' );
 			expect( screen.getByRole( 'combobox', { ...COMPOSER, hidden: true } ) ).toBe( composer );
@@ -420,6 +441,7 @@ describe( 'site lifecycle and preview', () => {
 		await waitFor( () => expect( panelShown() ).toBe( true ) );
 		connector.state.sites = [ site() ];
 		await act( async () => stop.resolve() );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Show sidebar' } ) );
 		await screen.findByRole( 'button', { name: 'Start My site' } );
 		expect( panelShown() ).toBe( true );
 	} );
@@ -523,6 +545,7 @@ describe( 'site lifecycle and preview', () => {
 		);
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Show panel' } ) );
 		await screen.findByRole( 'textbox', { name: 'Address' } );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Show sidebar' } ) );
 		fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for My site' } ) );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
 		await screen.findByRole( 'button', { name: 'Start My site' } );
@@ -798,6 +821,7 @@ describe( 'site lifecycle and preview', () => {
 			fireEvent.click( await screen.findByRole( 'button', { name: 'Show panel' } ) );
 			if ( layout === 'fullscreen' ) act( () => connector.emit( 'onSetWorkspaceLayout', 'panel' ) );
 			const pane = screen.getByRole( 'complementary', { name: 'Panel' } );
+			fireEvent.click( screen.getByRole( 'button', { name: 'Show sidebar' } ) );
 			fireEvent.click( screen.getByRole( 'button', { name: 'Start My site' } ) );
 			await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( 'one' ) );
 			expect( pane ).toBeVisible();
@@ -1001,7 +1025,10 @@ describe( 'site lifecycle and preview', () => {
 		expect( lifecycle( 'Another site' ) ).toHaveAccessibleName( 'Stop Another site' );
 		expect( lifecycle( 'Another site' ) ).toHaveAttribute( 'aria-busy', 'true' );
 		expect( screen.getByRole( 'button', { name: 'Start My site' } ) ).toBeEnabled();
-		expect( await screen.findByRole( 'button', { name: 'Site menu' } ) ).toBeVisible();
+		// Opening the site replaces the menu's button.
+		await waitFor( () =>
+			expect( screen.getByRole( 'button', { name: 'Site menu' } ) ).toBeVisible()
+		);
 		connector.state.sites = [ site(), { ...other, running: true } ];
 		await act( async () => start.resolve() );
 		expect(

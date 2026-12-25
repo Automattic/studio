@@ -4,7 +4,7 @@ import path from 'path';
 import { promisify } from 'util';
 import { describe, expect, it } from 'vitest';
 import { styleVariationContrast } from '@studio/agent/node/style-variation-contrast';
-import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
+import type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
 
 // Renders a running site's front page with a style variation of its active theme:
 // STUDIO_BLOCK_EDITOR_URL=http://localhost:8881 STUDIO_BLOCK_EDITOR_PATH=~/Studio/site npx vitest run style-variation-contrast

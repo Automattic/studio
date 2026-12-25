@@ -1,30 +1,24 @@
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { revealSite, toggleRevealedSite } from './sidebar-collections';
 
-// Sites whose chats show under their row. Opening a site unfolds it (and,
-// unless the user turned it off, folds the others); clicking the open site
-// again folds it.
+// Restore the initial site once its chats load. After that, only explicit
+// sidebar actions change which sites are unfolded.
 export function useRevealedSites(
 	activeSiteKey: string | undefined,
 	autoCollapse: boolean,
-	autoReveal: boolean
+	restoreInitialSite: boolean
 ) {
-	const [ revealed, setRevealed ] = useState< ReadonlySet< string > >(
-		() => new Set( activeSiteKey && autoReveal ? [ activeSiteKey ] : [] )
-	);
+	const [ revealed, setRevealed ] = useState< ReadonlySet< string > >( () => new Set() );
+	const [ initialized, setInitialized ] = useState( false );
+	if ( ! initialized && ( activeSiteKey || ! restoreInitialSite ) ) {
+		setInitialized( true );
+		if ( activeSiteKey && restoreInitialSite ) setRevealed( new Set( [ activeSiteKey ] ) );
+	}
 	const reveal = ( siteId: string ) => {
 		setRevealed( ( current ) =>
 			current.has( siteId ) ? current : revealSite( current, siteId, autoCollapse )
 		);
 	};
-	const revealActive = useEffectEvent( ( siteId: string ) => {
-		if ( autoReveal ) reveal( siteId );
-	} );
-	useEffect( () => {
-		if ( activeSiteKey ) {
-			revealActive( activeSiteKey );
-		}
-	}, [ activeSiteKey ] );
 	const collapseAll = useCallback( () => setRevealed( new Set() ), [] );
 	const fold = ( siteIds: string[] ) =>
 		setRevealed(
@@ -35,10 +29,12 @@ export function useRevealedSites(
 		active.current = activeSiteKey;
 	} );
 	const toggle = useCallback(
-		( siteId: string ) =>
+		( siteId: string ) => {
+			setInitialized( true );
 			setRevealed( ( current ) =>
 				toggleRevealedSite( current, siteId, active.current, autoCollapse )
-			),
+			);
+		},
 		[ autoCollapse ]
 	);
 	return { revealed, reveal, collapseAll, fold, toggle };

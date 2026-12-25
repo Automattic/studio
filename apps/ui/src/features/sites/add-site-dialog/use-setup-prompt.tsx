@@ -20,12 +20,13 @@ import {
 	IconButton,
 	InputGroup,
 	InputGroupTextarea,
+	VisuallyHidden,
 } from '@studio/ds';
 import { PaperclipIcon } from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAgentRunStore } from '@/data/agent-runs/context';
 import { toast } from '@/data/app-messages';
@@ -42,23 +43,32 @@ import {
 import {
 	ComposerAttachmentChip,
 	getComposerDraft,
-	PendingImageAttachments,
+	PendingAttachments,
 	saveComposerDraft,
 	useComposerNotice,
 } from '@/features/composer';
 import { useAddSite } from './context';
 import styles from './style.module.css';
-import type { SetupBrief } from './context';
+import type { CreatedSite, SetupBrief } from './context';
 
 export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	const connector = useConnector();
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
 	const { dispatchSession } = useAgentRunStore();
-	const { isDialogOpen, setProgress, formActions, briefDraftKey, createdSite, setCreatedSite } =
-		useAddSite();
+	const {
+		isDialogOpen,
+		finishCreation,
+		setProgress,
+		formActions,
+		briefDraftKey,
+		createdSite,
+		setCreatedSite,
+	} = useAddSite();
 	const inputId = useId();
 	const fileInput = useRef< HTMLInputElement >( null );
+	const instructionsRef = useRef< HTMLTextAreaElement >( null );
+	const focusInstructions = useCallback( () => instructionsRef.current?.focus(), [] );
 	const brief = useRef< SetupBrief | null >( null );
 	const [ initialDraft ] = useState( () => getComposerDraft( briefDraftKey ) );
 	const [ text, setText ] = useState( initialDraft.text );
@@ -66,7 +76,8 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	const {
 		attachments,
 		addFiles,
-		pendingDroppedImages,
+		pendingAttachments,
+		attachmentStatus,
 		removeAttachment,
 		pasteHandlers,
 		error: attachmentError,
@@ -97,15 +108,14 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 		setRetrying( true );
 		setProgress( __( 'Starting chat…' ) );
 		try {
-			chatId ??= ( await openNewSession( { connector, queryClient }, created.siteId ) ).id;
+			chatId ??= ( await openNewSession( { connector, queryClient }, created.site.id ) ).id;
 			if ( isDialogOpen() ) setCreatedSite( { ...created, chatId } );
 			await connector.setSessionProvider( chatId, provider, model );
 			const effort = pinnedModelEffort( preferences, provider, model );
 			if ( effort ) await connector.setSessionThinking( chatId, model, effort );
 			const session = await connector.getSession( chatId );
 			queryClient.setQueryData( [ ...SESSIONS_QUERY_KEY, chatId ], session );
-			const sessionId = chatId;
-			dispatchSession( sessionId, {
+			dispatchSession( chatId, {
 				type: 'queue_append',
 				prompt: {
 					id: crypto.randomUUID(),
@@ -114,15 +124,7 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 					...created.brief.attachments,
 				},
 			} );
-			const openChat = () => navigate( { to: '/sessions/$sessionId', params: { sessionId } } );
-			if ( isDialogOpen() ) await openChat();
-			else
-				toast.success( __( 'Your site was created' ), {
-					id: session.summary.ownerSitePath
-						? `create-site:${ session.summary.ownerSitePath }`
-						: undefined,
-					action: { label: __( 'Open chat' ), onClick: openChat },
-				} );
+			await finishCreation( created.site, { sessionId: chatId } );
 		} catch ( failure ) {
 			if ( ! isDialogOpen() ) {
 				toast.error( __( 'The site was created, but its chat couldn’t start.' ) );
@@ -146,7 +148,7 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 		<>
 			<Button
 				disabled={ retrying }
-				onClick={ () => createdSite && void openSite( createdSite.siteId ) }
+				onClick={ () => createdSite && void openSite( createdSite.site.id ) }
 			>
 				{ __( 'Open site' ) }
 			</Button>
@@ -167,9 +169,12 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	const field = enabled ? (
 		<Field className={ styles.brief } hidden={ ! providerConnected } inert={ ! providerConnected }>
 			<FieldLabel htmlFor={ inputId }>{ __( 'Instructions' ) }</FieldLabel>
+			<VisuallyHidden role="status" aria-atomic="true">
+				{ attachmentStatus }
+			</VisuallyHidden>
 			<InputGroup ref={ setDropTarget }>
 				{ dragging && <DropOverlay>{ __( 'Drop to attach' ) }</DropOverlay> }
-				{ ( attachments.length > 0 || pendingDroppedImages > 0 ) && (
+				{ ( attachments.length > 0 || pendingAttachments.length > 0 ) && (
 					<ul className={ styles.briefAttachments } aria-label={ __( 'Attachments' ) }>
 						{ attachments.map( ( attachment ) =>
 							attachment.kind === 'image' ? (
@@ -195,10 +200,11 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 								</AttachmentChip>
 							)
 						) }
-						<PendingImageAttachments count={ pendingDroppedImages } />
+						<PendingAttachments items={ pendingAttachments } onReturnFocus={ focusInstructions } />
 					</ul>
 				) }
 				<InputGroupTextarea
+					ref={ instructionsRef }
 					id={ inputId }
 					className={ styles.briefTextarea }
 					rows={ 3 }
@@ -236,7 +242,13 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 					{ notice.action && (
 						<>
 							{ ' ' }
-							<Button variant="inline-link" size="inline" onClick={ notice.action.onClick }>
+							<Button
+								variant="inline-link"
+								size="inline"
+								loading={ notice.action.loading }
+								loadingMode="replace"
+								onClick={ notice.action.onClick }
+							>
 								{ notice.action.label }
 							</Button>
 						</>
@@ -248,7 +260,8 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 	return {
 		field,
 		recovery,
-		isAttachingImage: enabled && pendingDroppedImages > 0,
+		isAttachingFile: enabled && pendingAttachments.length > 0,
+		hasAttachmentError: enabled && !! attachmentError,
 		hasCreatedSite: () => !! createdSite,
 		capture: () => {
 			const prompt = text.trim();
@@ -258,11 +271,11 @@ export function useSetupPrompt( { enabled = true, busy = false } = {} ) {
 					: null;
 			return !! brief.current;
 		},
-		finish: async ( siteId: string ) => {
-			const created = { siteId, brief: brief.current };
+		finish: async ( site: CreatedSite ) => {
+			const created = { site, brief: brief.current };
 			if ( isDialogOpen() ) setCreatedSite( created );
 			if ( created.brief ) await startChat( created );
-			else await openSite( siteId );
+			else await finishCreation( site );
 		},
 	};
 }

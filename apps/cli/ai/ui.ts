@@ -45,10 +45,10 @@ import {
 	formatUsageCapNotice,
 	getTotalRemainingAiCredits,
 } from '@studio/common/lib/studio-assistant-quota';
-import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import {
 	DEFAULT_PROVIDER_ID,
 	findAiModel,
+	formatRemoteSite,
 	getDefaultAiModel,
 	getProvider,
 	parseRemoteSite,
@@ -60,15 +60,16 @@ import {
 	DescriptionAwareAutocompleteProvider,
 	dimUnhighlighted,
 } from 'cli/ai/description-autocomplete';
-import { HOST_IDS, HOSTS, type HostId } from 'cli/ai/hosts';
 import { buildOptionPickerLines, OTHER_VALUE } from 'cli/ai/option-picker';
 import { type AiOutputAdapter } from 'cli/ai/output-adapter';
 import { getActiveSlashCommands } from 'cli/ai/slash-commands';
 import { initStudioTheme, refineStudioTheme, theme } from 'cli/ai/theme';
 import { getToolRenderDefinition } from 'cli/ai/tool-render-definitions';
 import { formatToolOutputLines } from 'cli/ai/tool-result-renderers';
+import { getWpComSites } from 'cli/lib/api';
 import { openBrowser } from 'cli/lib/browser';
 import { getSiteUrl } from 'cli/lib/cli-config/sites';
+import { notifyTerminal } from 'cli/lib/notify';
 import { STUDIO_SITES_ROOT } from 'cli/lib/site-paths';
 import { getSitesRunningStatus, isSiteRunning } from 'cli/lib/site-utils';
 import { formatTosNoticeLines } from 'cli/lib/tos-notice';
@@ -78,12 +79,8 @@ import type { AskUserQuestion, SiteInfo } from '@studio/agent/node';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 const SITE_PICKER_TAB_LOCAL = 'local' as const;
-type SitePickerTab = typeof SITE_PICKER_TAB_LOCAL | HostId;
-// The local sites, then the sites of each host Studio works on.
-const SITE_PICKER_TABS: SitePickerTab[] = [
-	SITE_PICKER_TAB_LOCAL,
-	...HOST_IDS.filter( ( id ) => HOSTS[ id ].sites ),
-];
+const SITE_PICKER_TAB_REMOTE = 'remote' as const;
+type SitePickerTab = typeof SITE_PICKER_TAB_LOCAL | typeof SITE_PICKER_TAB_REMOTE;
 
 type QueuedTerminalPrompt = {
 	id: string;
@@ -586,15 +583,12 @@ export class AiChatUI implements AiOutputAdapter {
 					void this.openSelectedSite();
 					return { consume: true };
 				}
-				const step = matchesKey( data, 'right' ) ? 1 : matchesKey( data, 'left' ) ? -1 : 0;
-				const tab =
-					step && SITE_PICKER_TABS[ SITE_PICKER_TABS.indexOf( this.sitePickerTab ) + step ];
-				if ( tab ) {
-					if ( tab === SITE_PICKER_TAB_LOCAL ) {
-						this.switchToLocalSites();
-					} else {
-						void this.switchToHostSites( tab );
-					}
+				if ( matchesKey( data, 'right' ) && this.sitePickerTab === SITE_PICKER_TAB_LOCAL ) {
+					void this.switchToRemoteSites();
+					return { consume: true };
+				}
+				if ( matchesKey( data, 'left' ) && this.sitePickerTab === SITE_PICKER_TAB_REMOTE ) {
+					this.switchToLocalSites();
 					return { consume: true };
 				}
 				if ( matchesKey( data, 'escape' ) ) {
@@ -678,41 +672,33 @@ export class AiChatUI implements AiOutputAdapter {
 		this.renderSitePicker();
 	}
 
-	private async switchToHostSites( hostId: HostId ): Promise< void > {
-		this.resetSitePickerTab( hostId );
+	private async switchToRemoteSites(): Promise< void > {
+		this.resetSitePickerTab( SITE_PICKER_TAB_REMOTE );
 		this.sitePickerRemoteLoading = true;
 		this.sitePickerRemoteItems = [];
 		this.renderSitePicker();
 
-		const host = HOSTS[ hostId ];
-		const listing = ( await host.sites?.list() ) ?? { signedIn: true, sites: [] };
-		if ( this.sitePickerTab !== hostId ) {
-			return;
-		}
-		if ( ! listing.signedIn ) {
+		const token = await readAuthToken();
+		if ( ! token ) {
 			this.showSitePickerError( __( 'Not logged in. Use /login first.' ) );
 			return;
 		}
-		if ( listing.error ) {
-			this.showSitePickerError(
-				sprintf(
-					/* translators: %s: a host, such as WordPress.com */
-					__( 'Failed to load %s sites. Please try again.' ),
-					host.name
-				)
-			);
-			return;
+
+		try {
+			const sites = await getWpComSites( token.accessToken );
+			this.sitePickerRemoteItems = sites.map( ( site ) => ( {
+				name: site.name,
+				path: '',
+				running: false,
+				remoteSite: formatRemoteSite( 'wpcom', site.id ),
+				url: site.url,
+			} ) );
+			this.sitePickerRemoteLoading = false;
+			this.rebuildSitePickerList();
+			this.renderSitePicker();
+		} catch {
+			this.showSitePickerError( __( 'Failed to load WordPress.com sites. Please try again.' ) );
 		}
-		this.sitePickerRemoteItems = listing.sites.map( ( site ) => ( {
-			name: site.name,
-			path: '',
-			running: false,
-			remoteSite: `${ hostId }:${ site.id }`,
-			url: site.url,
-		} ) );
-		this.sitePickerRemoteLoading = false;
-		this.rebuildSitePickerList();
-		this.renderSitePicker();
 	}
 
 	private showSitePickerError( message: string ): void {
@@ -771,9 +757,9 @@ export class AiChatUI implements AiOutputAdapter {
 
 	private rebuildSitePickerList(): void {
 		const allItems =
-			this.sitePickerTab === SITE_PICKER_TAB_LOCAL
-				? this.sitePickerItems
-				: this.sitePickerRemoteItems;
+			this.sitePickerTab === SITE_PICKER_TAB_REMOTE
+				? this.sitePickerRemoteItems
+				: this.sitePickerItems;
 		const filtered = this.sitePickerQuery
 			? allItems.filter( ( site ) => {
 					const query = this.sitePickerQuery.toLowerCase();
@@ -807,12 +793,12 @@ export class AiChatUI implements AiOutputAdapter {
 		this.sitePickerContainer.clear();
 
 		const isLocal = this.sitePickerTab === SITE_PICKER_TAB_LOCAL;
-		const tabs = SITE_PICKER_TABS.map( ( tab ) => {
-			const name = tab === SITE_PICKER_TAB_LOCAL ? __( 'Local' ) : HOSTS[ tab ].name;
-			return tab === this.sitePickerTab ? theme.bold( `[${ name }]` ) : theme.fg( 'muted', name );
-		} );
+		const localTab = isLocal ? theme.bold( __( '[Local]' ) ) : theme.fg( 'muted', __( 'Local' ) );
+		const remoteTab = isLocal
+			? theme.fg( 'muted', 'WordPress.com' )
+			: theme.bold( '[WordPress.com]' );
 		const pad = ' ';
-		const header = `${ pad }${ tabs.join( '  ' ) }`;
+		const header = `${ pad }${ localTab }  ${ remoteTab }`;
 
 		const searchLine = this.sitePickerQuery
 			? `${ pad }${ theme.fg( 'muted', __( 'Search:' ) ) } ${ this.sitePickerQuery }`
@@ -832,12 +818,7 @@ export class AiChatUI implements AiOutputAdapter {
 		}
 
 		if ( ! isLocal && this.sitePickerRemoteLoading ) {
-			const loading = sprintf(
-				/* translators: %s: a host, such as WordPress.com */
-				__( 'Loading %s sites…' ),
-				HOSTS[ this.sitePickerTab as HostId ].name
-			);
-			lines.push( theme.fg( 'muted', `${ pad }  ${ loading }` ) );
+			lines.push( theme.fg( 'muted', `${ pad }  ${ __( 'Loading WordPress.com sites…' ) }` ) );
 		} else if ( this.sitePickerSelectList ) {
 			const termWidth = process.stdout.columns ?? 80;
 			lines.push(
@@ -965,9 +946,11 @@ export class AiChatUI implements AiOutputAdapter {
 				}
 				break;
 			}
+			case 'wp_cli':
 			case 'preview_create':
 			case 'preview_list':
-			case 'preview_update': {
+			case 'preview_update':
+			case 'validate_blocks': {
 				const nameOrPath = toolInput?.nameOrPath;
 				if ( typeof nameOrPath === 'string' ) {
 					await this.selectLocalSiteFromTool( nameOrPath );
@@ -1177,10 +1160,6 @@ export class AiChatUI implements AiOutputAdapter {
 
 	start(): void {
 		this.tui.start();
-		readAgentAutoMode().then(
-			( on ) => this.setAutoMode( on ),
-			() => {}
-		);
 		void refineStudioTheme( this.tui ).then( ( changed ) => {
 			if ( changed ) {
 				this.tui.requestRender( true );
@@ -1604,6 +1583,21 @@ export class AiChatUI implements AiOutputAdapter {
 			this.messages.addChild( this.fallbackProgressText );
 		}
 		this.tui.requestRender();
+	}
+
+	setConnecting( connecting: boolean ): void {
+		if ( connecting ) {
+			this.showLoader( __( 'Connecting' ) );
+		} else if ( this.loaderVisible ) {
+			this.showLoader( randomThinkingMessage() );
+		}
+	}
+
+	setSavingCheckpoint( saving: { siteId: string; first: boolean } | null ): void {
+		this.setConnecting( false );
+		if ( saving ) {
+			this.showLoader( __( 'Saving a checkpoint' ) );
+		}
 	}
 
 	private showLoader( message?: string ): void {
@@ -2303,9 +2297,15 @@ export class AiChatUI implements AiOutputAdapter {
 						.join( '\n' )
 						.trim();
 					this.showError( errorText || fallbackText || __( 'Unknown error' ) );
+					if ( ! this.replayMode ) {
+						void notifyTerminal( __( 'Studio Code stopped with an error' ) );
+					}
 					return;
 				}
 
+				if ( ! this.replayMode ) {
+					void notifyTerminal( __( 'Studio Code finished' ) );
+				}
 				const thinkingSec = Math.round( ( this.nowMs() - this.turnStartTime ) / 1000 );
 				if ( ! this.hasShownResponseMarker ) {
 					this.messages.addChild(

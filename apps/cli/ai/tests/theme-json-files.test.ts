@@ -50,7 +50,13 @@ describe.runIf( WORDPRESS )( 'what WordPress makes of a theme.json just written'
 	);
 
 	// port c-2 climbing-gym: a "spacingScale" of 1.4 failed every page once the theme was active.
-	it( 'says what the read throws, and nothing once the value has its form', async () => {
+	it( 'says what the read throws, and nothing once the value has its form', async ( { skip } ) => {
+		// WordPress 7.2 reads this value, which every version before it throws on.
+		const core = await host.sites.wpCli( site, [
+			'eval',
+			"new WP_Theme_JSON( array( 'version' => 3, 'settings' => array( 'spacing' => array( 'spacingScale' => 1.4 ) ) ) );",
+		] );
+		skip( core.exitCode === 0, 'this WordPress reads the value without throwing' );
 		expect( await read( { version: 3, settings: { spacing: { spacingScale: 1.4 } } } ) ).toMatch(
 			/^WordPress fails reading theme\.json as new WP_Theme_JSON\( \$decoded \) .*: TypeError: array_keys\(\): Argument #1 \(\$array\) must be of type array, float given in wp-includes\/class-wp-theme-json\.php:\d+\./
 		);

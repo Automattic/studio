@@ -11,7 +11,7 @@ import {
 import os from 'os';
 import path from 'path';
 import { convertToBlocksTool } from '@studio/agent/node/tools/convert-to-blocks';
-import { bindTool } from '@studio/agent/node/tools/define-tool';
+import { bindTool } from '@studio/agent/core/tools/define-tool';
 import { postContentChanges } from '@studio/agent/node/post-content-check';
 import { createSiteNotes } from '@studio/agent/node/site-notes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,7 +20,7 @@ import type { HostSite, StudioAgentHost } from '@studio/agent/node';
 
 // The block editor is not served here: the conversion's validation reports
 // what it was given, and is tested where the editor runs.
-vi.mock( '@studio/agent/node/block-validator', async ( importOriginal ) => ( {
+vi.mock( '@studio/agent/node/block-editor', async ( importOriginal ) => ( {
 	...( await importOriginal< object >() ),
 	validateBlocks: async () => ( {
 		error: 'no editor',

@@ -1,7 +1,8 @@
 import { __, sprintf } from '@wordpress/i18n';
 import { Type } from 'typebox';
-import { defineTool, LOCAL_OVERWRITE } from './define-tool';
-import { failsAs, textResult } from './utils';
+import { defineTool, LOCAL_OVERWRITE } from '@studio/agent/core/tools/define-tool';
+import { textResult } from '@studio/agent/core/tools/utils';
+import { ToolError } from '@studio/agent/core/tools/tool-error';
 
 export const deleteSiteTool = defineTool(
 	'site_delete',
@@ -14,8 +15,8 @@ export const deleteSiteTool = defineTool(
 			} )
 		),
 	},
-	( args, context ) =>
-		failsAs( 'Failed to delete site', async () => {
+	async ( args, context ) => {
+		try {
 			const site = await context.host.sites.resolve( args.nameOrPath );
 			const { warnings } = await context.host.sites.delete(
 				site,
@@ -23,7 +24,13 @@ export const deleteSiteTool = defineTool(
 				context.onProgress
 			);
 			return textResult( [ `Site "${ site.name }" deleted.`, ...warnings ].join( '\n' ) );
-		} ),
+		} catch ( error ) {
+			throw new ToolError(
+				`Failed to delete site: ${ error instanceof Error ? error.message : String( error ) }`,
+				error
+			);
+		}
+	},
 	{
 		promptSnippet: 'Delete a site and its chats from Studio and optionally move its files to trash',
 		title: () => __( 'Delete a site' ),

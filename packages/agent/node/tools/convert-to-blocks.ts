@@ -6,7 +6,7 @@ import {
 	sitePresetValues,
 	validateBlockMarkup,
 } from '@studio/agent/node/block-validation-gate';
-import { validateBlocks } from '@studio/agent/node/block-validator';
+import { validateBlocks } from '@studio/agent/node/block-editor';
 import {
 	blockShape,
 	convertWithBlocksEngine,
@@ -15,8 +15,9 @@ import {
 } from '@studio/agent/node/html-to-blocks';
 import { readPosts } from '@studio/agent/node/post-content-check';
 import { saveMarkup } from '@studio/agent/node/site-markup';
-import { defineTool, LOCAL_CHANGE } from '@studio/agent/node/tools/define-tool';
-import { failsAs, textResult } from '@studio/agent/node/tools/utils';
+import { defineTool, LOCAL_CHANGE } from '@studio/agent/core/tools/define-tool';
+import { textResult } from '@studio/agent/core/tools/utils';
+import { failsAs } from '@studio/agent/node/wp-eval';
 
 export const convertToBlocksTool = defineTool(
 	'convert_to_blocks',

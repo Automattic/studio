@@ -2,19 +2,19 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { DatabaseSync } from 'node:sqlite';
 import path from 'path';
 import { describe, expect, it, vi } from 'vitest';
-import { storePresetValues, validateBlocks } from '@studio/agent/node/block-validator';
+import { storePresetValues, validateBlocks } from '@studio/agent/node/block-editor';
 import { OpenProblems } from '@studio/agent/node/open-problems';
 import { postContentChanges } from '@studio/agent/node/post-content-check';
 import { SiteChanges } from '@studio/agent/node/site-changes';
 import { createFakeHost } from '@studio/agent/node/tests/fake-host';
 import { createSite, postSaves } from '@studio/agent/node/tests/fixtures/wordpress-site';
-import type { HostSite } from '@studio/agent/node/host';
+import type { HostSite } from '@studio/agent/core/host';
 
 // The block editor, which the unit tests do not load: every block is valid,
 // and its save changes nothing.
-vi.mock( '@studio/agent/node/block-validator', async () => ( {
-	...( await vi.importActual< typeof import('@studio/agent/node/block-validator') >(
-		'@studio/agent/node/block-validator'
+vi.mock( '@studio/agent/node/block-editor', async () => ( {
+	...( await vi.importActual< typeof import('@studio/agent/node/block-editor') >(
+		'@studio/agent/node/block-editor'
 	) ),
 	validateBlocks: vi.fn( async () => ( {
 		totalBlocks: 1,

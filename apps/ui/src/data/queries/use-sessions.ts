@@ -131,11 +131,15 @@ export function useSessions() {
 	} );
 }
 
-export function useSession( sessionId: string | undefined ) {
+function useSessionQuery< Data = LoadedAiSession >(
+	sessionId: string | undefined,
+	select?: ( session: LoadedAiSession ) => Data
+) {
 	const connector = useConnector();
 	return useQuery( {
 		queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ],
 		queryFn: () => connector.getSession( sessionId! ),
+		select,
 		enabled: !! sessionId,
 		// `useAgentRun` mutates the cache during a live run and invalidates
 		// explicitly on `run.exited`. Any implicit refetch would race those
@@ -146,6 +150,17 @@ export function useSession( sessionId: string | undefined ) {
 		refetchOnReconnect: false,
 		staleTime: Infinity,
 	} );
+}
+
+export function useSession( sessionId: string | undefined ) {
+	return useSessionQuery( sessionId );
+}
+
+const selectSummary = ( session: LoadedAiSession ) => session.summary;
+
+// For what doesn't show the transcript, which changes with every word of a reply.
+export function useSessionSummary( sessionId: string | undefined ) {
+	return useSessionQuery( sessionId, selectSummary );
 }
 
 export function useSetSessionThinking( sessionId: string ) {
@@ -170,7 +185,7 @@ function mergeSessionMetadata(
 	return { ...summary, ...patch };
 }
 
-export function useUpdateSessionMetadata( sessionId?: string ) {
+export function useUpdateSessionMetadata( sessionId?: string, mutationKey?: readonly unknown[] ) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	return useMutation<
@@ -185,6 +200,7 @@ export function useUpdateSessionMetadata( sessionId?: string ) {
 			previousSession: LoadedAiSession | undefined;
 		}
 	>( {
+		mutationKey,
 		scope: sessionId ? { id: `session-metadata-${ sessionId }` } : undefined,
 		mutationFn: ( { sessionId, patch } ) => connector.updateSessionMetadata( sessionId, patch ),
 		onMutate: async ( { sessionId, patch } ) => {
@@ -235,6 +251,7 @@ export function useUpdateSessionMetadata( sessionId?: string ) {
 								summary: {
 									...current.summary,
 									archived: summary.archived,
+									skipConfirmations: summary.skipConfirmations,
 									title: summary.title,
 									unread: summary.unread,
 								},

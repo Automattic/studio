@@ -5,6 +5,7 @@ import {
 	CLIENT_INFO_META_KEY,
 	McpServer,
 	ResourceNotFoundError,
+	TRACEPARENT_META_KEY,
 	inputRequired,
 	inputResponse,
 	type ClientCapabilities,
@@ -18,21 +19,18 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import {
 	bindTool,
 	createAgent,
-	createSiteNotes,
-	createStudioInstructionsTool,
-	getSessionState,
-	SiteChanges,
 	type AnyStudioAgentTool,
+	type DesignTracksContext,
 	type HostSkills,
 	type StudioAgent,
 	type StudioAgentHost,
 } from '@studio/agent/node';
-import type { TracksAiIdentity } from '@studio/common/lib/record-tracks-event';
 import { type TSchema } from 'typebox';
 import { Value } from 'typebox/value';
+import { designPickerPage, MCP_APP_MIME_TYPE } from 'cli/ai/runtimes/mcp/design-picker';
 import { mcpAgentHost, stopSyncs } from 'cli/ai/runtimes/mcp/host';
-import { createLibraryTools, libraryPage, MCP_APP_MIME_TYPE } from 'cli/ai/runtimes/mcp/library';
-import { runServedTool, type ServedChecks } from 'cli/ai/runtimes/mcp/served-tool';
+import { type AppPage, createLibraryTools, libraryPage } from 'cli/ai/runtimes/mcp/library';
+import { runServedTool } from 'cli/ai/runtimes/mcp/served-tool';
 import {
 	getServedSkill,
 	listServedSkills,
@@ -43,7 +41,7 @@ import {
 import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 
 interface ClientSupport {
-	// Renders MCP Apps, such as the WordPress library.
+	// Renders MCP Apps, such as the design picker.
 	apps: boolean;
 	// Shows a local image in its conversation only from a file:// link; Claude's
 	// desktop app blocks those and opens a bare path in its side panel instead.
@@ -54,10 +52,12 @@ interface ClientSupport {
 	// Makes images with a tool of its own, on the user's plan, which the
 	// runbooks use when generate_images is left out.
 	ownImageTool: boolean;
-	wpcomRequest: boolean;
 	// Offers the skills this server serves and loads them itself. A host need not declare the
 	// Skills extension, so one that asks for the skills counts too.
 	skills: boolean;
+	// Gets wpcom_request, which reaches any WordPress.com endpoint. OpenAI's plugin
+	// review asks for a tool per operation instead, so Codex goes without it for now.
+	wpcomRequest: boolean;
 }
 
 function describeClient( info?: Implementation, capabilities?: ClientCapabilities ): ClientSupport {
@@ -71,8 +71,8 @@ function describeClient( info?: Implementation, capabilities?: ClientCapabilitie
 		// A client that declares elicitation without a mode has forms.
 		forms: Boolean( elicitation && ( elicitation.form || ! elicitation.url ) ),
 		ownImageTool: codex,
-		wpcomRequest: ! codex,
 		skills: Boolean( extensions?.[ SKILLS_EXTENSION_ID ] ),
+		wpcomRequest: ! codex,
 	};
 }
 
@@ -88,19 +88,27 @@ function createTools(
 	client: ClientSupport,
 	imageGeneration: boolean,
 	hostSkills?: HostSkills,
-	tracks?: TracksAiIdentity
+	tracks?: DesignTracksContext
 ): ServedTool[] {
+	const picker = client.apps ? designPickerPage() : null;
 	const tools = agent.tools( {
 		imageGeneration: imageGeneration && ! client.ownImageTool,
-		wpcomRequest: client.wpcomRequest,
+		canAskUser: true,
 		imageLink: ( file ) => ( client.fileImageLinks ? pathToFileURL( file ).href : file ),
+		picker: Boolean( picker ),
+		hostSkills,
 		tracks,
+		wpcomRequest: client.wpcomRequest,
 	} );
 	const library = client.apps ? libraryPage() : null;
 	return [
-		...[ bindTool( createStudioInstructionsTool( hostSkills ), host ), ...tools ].map(
-			( tool ) => ( { tool: tool as AnyStudioAgentTool } )
-		),
+		...tools.map( ( tool ) => ( {
+			tool,
+			listing:
+				picker && tool.name === 'present_design_options'
+					? { _meta: { ui: { resourceUri: picker.uri } } }
+					: undefined,
+		} ) ),
 		...( library
 			? createLibraryTools( library.uri ).map( ( { tool, listing } ) => ( {
 					tool: bindTool( tool, host ) as AnyStudioAgentTool,
@@ -110,10 +118,15 @@ function createTools(
 	];
 }
 
-// The MCP App pages: the WordPress library, once built.
-function appPages() {
-	const library = libraryPage();
-	return library ? [ library ] : [];
+// The MCP App pages that are built: the design picker and the WordPress library.
+function appPages(): AppPage[] {
+	return [ designPickerPage(), libraryPage() ].filter( ( page ) => page !== null );
+}
+
+// The trace a request is part of, when its client says so (W3C Trace Context).
+function traceparentOf( meta?: Record< string, unknown > ): string | undefined {
+	const traceparent = meta?.[ TRACEPARENT_META_KEY ];
+	return typeof traceparent === 'string' ? traceparent : undefined;
 }
 
 // The skills for hosts with the Skills extension: the ones users ask Studio for directly, and
@@ -141,8 +154,6 @@ interface ClientEnvelope {
 	[ CLIENT_CAPABILITIES_META_KEY ]?: ClientCapabilities;
 }
 
-// The client's calls are one session, whose block files the gate validates as Studio Code's
-// are, whatever server the call reaches.
 // How long a client on the 2026-07-28 revision may keep an answer before it asks again. A page's
 // URI holds a hash of its content, so the page at a URI never changes. The list of pages, and
 // what the server supports, change with a new build of Studio.
@@ -203,7 +214,7 @@ async function confirmCall(
 		: undefined;
 }
 
-interface Session extends ServedChecks {
+interface Session {
 	agent: StudioAgent;
 	host: StudioAgentHost;
 	id: string;
@@ -214,8 +225,7 @@ interface Session extends ServedChecks {
 // McpServer.registerTool: they depend on the client, and they answer invalid arguments with a
 // tool error the model can read. A client on the 2025 revisions names itself once, when it
 // connects; one on 2026-07-28 does so in every request.
-function createServer( session: Session ): McpServer {
-	const { agent, host, id, imageGeneration } = session;
+function createServer( { agent, host, id, imageGeneration }: Session ): McpServer {
 	const mcp = new McpServer(
 		{ name: 'studio', version: '1.0.0' },
 		{
@@ -232,8 +242,7 @@ function createServer( session: Session ): McpServer {
 	server.registerCapabilities( { tools: { listChanged: true }, resources: {} } );
 	let client = describeClient();
 	let known = false;
-	// The connection's agent session, for the Tracks events its tools' changes record.
-	let tracks: TracksAiIdentity | undefined;
+	let tracks: DesignTracksContext | undefined;
 	const hostSkills = (): HostSkills | undefined =>
 		client.skills
 			? {
@@ -320,7 +329,7 @@ function createServer( session: Session ): McpServer {
 				description: tool.description,
 				inputSchema: tool.parameters as unknown as Tool[ 'inputSchema' ],
 				...( tool.outputSchema
-					? { outputSchema: tool.outputSchema as unknown as Tool[ 'outputSchema' ] }
+					? { outputSchema: tool.outputSchema as Tool[ 'outputSchema' ] }
 					: {} ),
 				annotations: tool.annotations,
 				...listing,
@@ -354,9 +363,11 @@ function createServer( session: Session ): McpServer {
 		if ( unconfirmed ) {
 			return unconfirmed;
 		}
-		return runServedTool( host, tool, args, session, {
+		return runServedTool( tool, args, {
 			onProgress: progressReporter( context ),
 			signal: context.mcpReq.signal,
+			client: tracks?.agent_name,
+			traceparent: traceparentOf( request.params._meta ),
 		} );
 	} );
 
@@ -366,7 +377,6 @@ function createServer( session: Session ): McpServer {
 // Serves one client, over the process's stdio unless given another transport.
 export async function serveMcp( transport?: Transport ) {
 	const host = mcpAgentHost;
-	const { blockValidation: gate, openProblems: open } = getSessionState( host, {} );
 	const session: Session = {
 		agent: createAgent( { host } ),
 		host,
@@ -374,9 +384,6 @@ export async function serveMcp( transport?: Transport ) {
 		// Renewing the image provider's credential can fail, as when an agent app's sandbox keeps
 		// the CLI from writing to ~/.studio: serve without image generation rather than not at all.
 		imageGeneration: Boolean( await host.imageGenerator?.().catch( () => undefined ) ),
-		siteNotes: createSiteNotes( host, { gate, open } ),
-		siteChanges: new SiteChanges( host ),
-		gate,
 	};
 	// The client picks the protocol revision when it connects. One that asks which revisions
 	// the server has gets a server of its own for the answer, hence a server per call.

@@ -6,6 +6,7 @@ import { DEFAULT_PHP_VERSION } from '@studio/common/constants';
 import { updateConfig } from '@studio/common/lib/config/store';
 import { afterEach, expect, it, vi } from 'vitest';
 import { runStudioConversation } from 'cli/ai/eval-harnesses/studio';
+import { runCommand as runCreatePreviewCommand } from 'cli/commands/preview/create';
 import { disconnectFromDaemon, listProcesses } from 'cli/lib/daemon-client';
 import { SITE_PROCESS_PREFIX } from 'cli/lib/types/process-manager-ipc';
 
@@ -14,6 +15,7 @@ vi.mock( '@studio/agent/node', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/agent/node') >() ),
 	createAgent: vi.fn(),
 } ) );
+vi.mock( 'cli/commands/preview/create', () => ( { runCommand: vi.fn() } ) );
 vi.mock( 'cli/lib/daemon-client', () => ( {
 	listProcesses: vi.fn(),
 	disconnectFromDaemon: vi.fn(),
@@ -59,7 +61,6 @@ it( 'refreshes the site selected during a turn before passing it to the follow-u
 			interrupt: async () => {},
 			steer: async () => false,
 			hasTool: () => false,
-			systemPrompt: () => undefined,
 		} ) );
 		return { ...actual.createAgent( { host } ), runTurn };
 	} );
@@ -69,7 +70,6 @@ it( 'refreshes the site selected during a turn before passing it to the follow-u
 		{
 			cwd: root,
 			startedAt: Date.now(),
-			sitesBeforeTurn: [],
 			activeSite: { name: seeded.name, path: seeded.path, running: false },
 		}
 	);
@@ -84,4 +84,49 @@ it( 'refreshes the site selected during a turn before passing it to the follow-u
 		expect.objectContaining( { activeSite: { ...moved, running: false } } )
 	);
 	expect( disconnectFromDaemon ).toHaveBeenCalledTimes( 2 );
+} );
+
+it( 'records a made-up preview instead of creating a hosted one', async () => {
+	root = await mkdtemp( path.join( os.tmpdir(), 'studio-eval-' ) );
+	vi.stubEnv( 'DEV_CONFIG_DIR', root );
+	vi.stubEnv( 'STUDIO_EVAL_SESSION_DIR', path.join( root, 'sessions' ) );
+	const site = {
+		id: 'site',
+		name: 'My Site',
+		path: path.join( root, 'site' ),
+		url: 'http://localhost:8881',
+		phpVersion: DEFAULT_PHP_VERSION,
+	};
+	await updateConfig( ( config ) => {
+		config.sites = [ { ...site, port: 8881 } ];
+		config.providers.configs.wpcom = {
+			token: 'test-token',
+			user: { id: 1, email: 'eval@example.com', displayName: 'Eval' },
+		};
+	} );
+	const actual =
+		await vi.importActual< typeof import('@studio/agent/node') >( '@studio/agent/node' );
+	let previews: unknown;
+	vi.mocked( createAgent ).mockImplementation( ( { host } ) => ( {
+		...actual.createAgent( { host } ),
+		runTurn: () => ( {
+			result: ( async () => {
+				const preview = await host.previews.create( site, () => {} );
+				previews = [ [ preview ], await host.previews.list( site ) ];
+			} )(),
+			interrupt: async () => {},
+			steer: async () => false,
+			hasTool: () => false,
+		} ),
+	} ) );
+
+	const transcript = await runStudioConversation(
+		{ prompt: 'Share my site' },
+		{ cwd: root, startedAt: Date.now() }
+	);
+
+	expect( transcript.error ).toBeNull();
+	expect( runCreatePreviewCommand ).not.toHaveBeenCalled();
+	const saved = expect.objectContaining( { name: 'My Site Preview', localSiteId: 'site' } );
+	expect( previews ).toEqual( [ [ saved ], [ saved ] ] );
 } );

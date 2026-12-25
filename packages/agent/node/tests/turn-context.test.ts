@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { findSkill } from '@studio/agent/node/skills';
-import { buildTurnContext } from '@studio/agent/node/system-prompt';
+import { findSkill } from '@studio/agent/core/skills';
+import { buildTurnContext } from '@studio/agent/core/system-prompt';
 
 const LIVE = {
 	name: 'Live',
@@ -42,7 +42,7 @@ describe( 'buildTurnContext', () => {
 		);
 	} );
 
-	it( 'states a WordPress.com site without a runbook or a confirm rule', () => {
+	it( "states a live site and names its provider's skill, without its runbook or a confirm rule", () => {
 		const context = buildTurnContext( { activeSite: LIVE } );
 
 		expect( context ).toBe(
@@ -51,9 +51,11 @@ describe( 'buildTurnContext', () => {
 				'## Active site',
 				'',
 				'"Live" (ID: 123) at https://example.wordpress.com, live on WordPress.com',
+				'Skill: edit-manage-remote-site',
 				'</studio-context>',
 			].join( '\n' )
 		);
+		expect( context ).not.toContain( findSkill( 'edit-manage-remote-site' )?.body );
 		expect( context ).not.toContain( 'confirm_action' );
 	} );
 
@@ -77,6 +79,16 @@ describe( 'buildTurnContext', () => {
 		);
 		expect( context ).toContain( 'Skill: edit-manage-ssh-site' );
 		expect( context ).not.toContain( findSkill( 'edit-manage-ssh-site' )?.body );
+	} );
+
+	it( "names the server's skill for a WordPress.com site whose server the host opened", () => {
+		const context = buildTurnContext( {
+			activeSite: LIVE,
+			liveSite: { path: '/srv/htdocs', drafts: '/srv/htdocs/.studio-sync/drafts' },
+		} );
+
+		expect( context ).toContain( 'Skill: edit-manage-ssh-site' );
+		expect( context ).not.toContain( 'Skill: edit-manage-remote-site' );
 	} );
 
 	it( 'is empty without an active site', () => {

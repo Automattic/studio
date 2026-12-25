@@ -2,16 +2,17 @@ import { cpSync, mkdtempSync, rmSync } from 'fs';
 import os from 'os';
 import path from 'path';
 import { globalStylesFlag } from '@studio/agent/node/global-styles-flag';
-import { runWpCli } from '@studio/agent/node/tools/utils';
+import { runWpCli } from '@studio/agent/node/wp-eval';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { liveHost, liveSite } from 'cli/ai/tests/live-host';
+import { activeTheme, liveHost, liveSite } from 'cli/ai/tests/live-host';
 import type { StudioAgentHost } from '@studio/agent/node';
 
-// A real WordPress install, on Twenty Twenty-Five, when one is given.
+// A real WordPress install, when one is given.
 const WORDPRESS = process.env.STUDIO_TEST_WORDPRESS;
 
 describe.runIf( WORDPRESS )( 'globalStylesFlag', () => {
 	let root: string;
+	let theme: string;
 	const site = () => liveSite( root, 'Site' );
 	let host: StudioAgentHost;
 	const sql = async ( query: string, ...params: Array< string | number > ) => {
@@ -23,10 +24,11 @@ describe.runIf( WORDPRESS )( 'globalStylesFlag', () => {
 			db.close();
 		}
 	};
-	beforeEach( () => {
+	beforeEach( async () => {
 		root = mkdtempSync( path.join( os.tmpdir(), 'global-styles-flag-' ) );
 		cpSync( WORDPRESS!, root, { recursive: true } );
 		host = liveHost( site() );
+		theme = await activeTheme( root );
 	} );
 	afterEach( () => rmSync( root, { recursive: true, force: true } ) );
 
@@ -34,7 +36,7 @@ describe.runIf( WORDPRESS )( 'globalStylesFlag', () => {
 		const before = await globalStylesFlag.read( root, undefined, host );
 		// Global Styles saved as `wp post update` saves them, without the flag.
 		await sql(
-			`INSERT INTO wp_posts ( ID, post_author, post_type, post_status, post_name, post_title, post_content, post_date, post_date_gmt, post_modified, post_modified_gmt, post_excerpt, to_ping, pinged, post_content_filtered ) VALUES ( 900, 1, 'wp_global_styles', 'publish', 'wp-global-styles-twentytwentyfive', 'Custom Styles', ?, '2026-10-27', '2026-10-27', '2026-10-27', '2026-10-27', '', '', '', '' )`,
+			`INSERT INTO wp_posts ( ID, post_author, post_type, post_status, post_name, post_title, post_content, post_date, post_date_gmt, post_modified, post_modified_gmt, post_excerpt, to_ping, pinged, post_content_filtered ) VALUES ( 900, 1, 'wp_global_styles', 'publish', 'wp-global-styles-${ theme }', 'Custom Styles', ?, '2026-10-27', '2026-10-27', '2026-10-27', '2026-10-27', '', '', '', '' )`,
 			'{"version":3,"styles":{"color":{"background":"#f8f7f5"}}}'
 		);
 		const unflagged = await globalStylesFlag.read( root, undefined, host );
@@ -99,14 +101,14 @@ describe.runIf( WORDPRESS )( 'globalStylesFlag', () => {
 		expect( ( await globalStylesFlag.check( site(), before, after, host ) ).reports ).toEqual( [
 			{
 				key: `global styles theme ${ id }`,
-				summary: expect.stringContaining( 'Studio gave it the active theme, twentytwentyfive' ),
+				summary: expect.stringContaining( `Studio gave it the active theme, ${ theme }` ),
 			},
 		] );
 		expect( await applied() ).toEqual( [ '#f8f7f5', id ] );
 
 		// A second post with no theme, once the theme has one WordPress reads, is named, not given the theme: newer, it would replace the first.
 		await sql(
-			`INSERT INTO wp_posts ( ID, post_author, post_type, post_status, post_name, post_title, post_content, post_date, post_date_gmt, post_modified, post_modified_gmt, post_excerpt, to_ping, pinged, post_content_filtered ) VALUES ( 901, 1, 'wp_global_styles', 'publish', 'wp-global-styles-twentytwentyfive-2', 'Custom Styles', ?, '2030-01-01', '2030-01-01', '2030-01-01', '2030-01-01', '', '', '', '' )`,
+			`INSERT INTO wp_posts ( ID, post_author, post_type, post_status, post_name, post_title, post_content, post_date, post_date_gmt, post_modified, post_modified_gmt, post_excerpt, to_ping, pinged, post_content_filtered ) VALUES ( 901, 1, 'wp_global_styles', 'publish', 'wp-global-styles-${ theme }-2', 'Custom Styles', ?, '2030-01-01', '2030-01-01', '2030-01-01', '2030-01-01', '', '', '', '' )`,
 			'{"version":3,"isGlobalStylesUserThemeJSON":true,"styles":{"color":{"background":"#000000"}}}'
 		);
 		const second = await globalStylesFlag.read( root, undefined, host );
@@ -114,7 +116,7 @@ describe.runIf( WORDPRESS )( 'globalStylesFlag', () => {
 			{
 				key: 'global styles 901',
 				problem: expect.stringContaining(
-					`for twentytwentyfive that is post ${ id }. Make the change there`
+					`for ${ theme } that is post ${ id }. Make the change there`
 				),
 			},
 		] );

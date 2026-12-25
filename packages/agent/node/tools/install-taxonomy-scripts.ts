@@ -1,21 +1,22 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Type } from 'typebox';
-import { skillFiles } from '@studio/agent/node/skills';
-import { defineTool, LOCAL_CHANGE } from './define-tool';
-import { failsAs, textResult } from './utils';
+import { skillFiles } from '@studio/agent/core/skills';
+import { defineTool, LOCAL_CHANGE } from '@studio/agent/core/tools/define-tool';
+import { textResult } from '@studio/agent/core/tools/utils';
+import { ToolError } from '@studio/agent/core/tools/tool-error';
 
 const TAXONOMIST_SCRIPTS_DIR = 'tmp/taxonomist';
 
 export const installTaxonomyScriptsTool = defineTool(
 	'install_taxonomy_scripts',
-	'Copies the Taxonomist PHP scripts into a site so they can be run with `wp eval-file`. ' +
+	'Copies the Taxonomist PHP scripts into a site so they can be run via wp_cli eval-file. ' +
 		'Call this once before running any Taxonomist eval-file commands.',
 	{
 		nameOrPath: Type.String( { description: 'The site name or file system path to the site' } ),
 	},
-	( args, context ) =>
-		failsAs( 'Failed to install taxonomy scripts', async () => {
+	async ( args, context ) => {
+		try {
 			const site = await context.host.sites.resolve( args.nameOrPath );
 			const destDir = path.join( site.path, TAXONOMIST_SCRIPTS_DIR );
 			await mkdir( destDir, { recursive: true } );
@@ -26,6 +27,14 @@ export const installTaxonomyScriptsTool = defineTool(
 			return textResult(
 				`Taxonomist scripts installed to ${ TAXONOMIST_SCRIPTS_DIR }/ in the site directory.`
 			);
-		} ),
+		} catch ( error ) {
+			throw new ToolError(
+				`Failed to install taxonomy scripts: ${
+					error instanceof Error ? error.message : String( error )
+				}`,
+				error
+			);
+		}
+	},
 	{ annotations: LOCAL_CHANGE }
 );

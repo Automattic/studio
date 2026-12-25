@@ -1,87 +1,64 @@
-import {
-	NO_CHANGES,
-	notesAfterCall,
-	siteOfCall,
-	studioMessage,
-	validationLines,
-	type AnyStudioAgentTool,
-	type BlockValidationGate,
-	type SettledChanges,
-	type SiteChanges,
-	type SiteNotes,
-	type StudioAgentHost,
-} from '@studio/agent/node';
+import { isNetworkError } from '@studio/common/lib/network-utils';
+import { reportHandledError } from 'cli/lib/error-reporting';
+import type { AnyStudioAgentTool } from '@studio/agent/node';
 
-/** What checks the calls of one MCP session, as a Studio Code session's calls are checked. */
-export interface ServedChecks {
-	siteNotes: SiteNotes;
-	siteChanges?: SiteChanges;
-	gate?: Pick< BlockValidationGate, 'settle' >;
+// The mistake in Studio's own code behind a failure, if there is one. A tool throws a plain
+// `Error` to tell the agent what went wrong, such as a site that does not exist or a command
+// that failed, often around the error it caught. These types come from a bug instead.
+function findBug( error: unknown ): Error | undefined {
+	for (
+		let depth = 0;
+		error instanceof Error && depth < 5;
+		depth++, error = ( error as { cause?: unknown } ).cause
+	) {
+		const isBug =
+			error instanceof TypeError || error instanceof ReferenceError || error instanceof RangeError;
+		// `fetch()` also throws a `TypeError` when the connection is lost while it reads the response.
+		const isLostConnection = isNetworkError( error ) || error.message === 'terminated';
+		if ( isBug && ! isLostConnection ) {
+			return error;
+		}
+	}
+	return undefined;
 }
 
 // Runs a served tool for an MCP call. MCP wants `{content, isError}`; pi-native
 // handlers throw — translate.
 export async function runServedTool(
-	host: StudioAgentHost,
 	tool: AnyStudioAgentTool,
 	args: Record< string, unknown >,
-	{ siteNotes, siteChanges, gate }: ServedChecks,
-	context: Parameters< AnyStudioAgentTool[ 'rawHandler' ] >[ 1 ] = {}
+	{
+		client,
+		traceparent,
+		...context
+	}: {
+		onProgress?: ( message: string ) => void;
+		signal?: AbortSignal;
+		// The agent app that called, and the trace its call is part of, for a report of a bug.
+		client?: string;
+		traceparent?: string;
+	} = {}
 ) {
-	// The client changes sites between calls too, with its own file tools and
-	// shell, so what changed since the last call is reported with this one.
-	const since = await settled( siteChanges );
-	// A call that fails can still have changed content.
-	const changedContent = async ( result?: { site?: string; text: string } ) => {
-		const changes = [ since, await settled( siteChanges ) ];
-		const notes = await notesAfterCall( siteNotes, {
-			changes,
-			site: result?.site,
-			resultText: result?.text ?? '',
-		} );
-		const validation = gate ? await gate.settle() : undefined;
-		// The fixes the checks of a written file saved are no change of the
-		// client's: the next call compares with the sites as they leave them,
-		// read before the client can change them again.
-		if ( changes.some( ( changed ) => changed.written.length ) || validation?.saved.length ) {
-			await siteChanges?.snapshot().catch( () => undefined );
-		}
-		return [ ...notes, ...( validation ? validationLines( validation ) : [] ) ];
-	};
 	try {
 		const result = await tool.rawHandler( args as never, context );
-		const site = await siteOfCall( host, tool, args );
-		const notes = studioMessage( 'notes', [
-			...( await changedContent( {
-				site: site?.path,
-				text: result.content
-					.map( ( part ) => ( part.type === 'text' ? part.text : '' ) )
-					.join( '\n' ),
-			} ) ),
-			await result.pending,
-		] );
 		return {
-			content: notes
-				? [ ...result.content, { type: 'text' as const, text: notes } ]
-				: result.content,
-			_meta: result._meta,
+			content: result.content,
 			structuredContent: result.structuredContent,
+			_meta: result._meta,
 			isError: false,
 		};
 	} catch ( error ) {
-		const message = [
-			error instanceof Error ? error.message : String( error ),
-			studioMessage( 'notes', await changedContent() ),
-		]
-			.filter( Boolean )
-			.join( '\n' );
+		const bug = findBug( error );
+		if ( bug ) {
+			reportHandledError( bug, {
+				tags: { mcp_tool: tool.name, ...( client ? { mcp_client: client } : {} ) },
+				traceparent,
+			} );
+		}
+		const message = error instanceof Error ? error.message : String( error );
 		return {
 			content: [ { type: 'text' as const, text: message } ],
 			isError: true,
 		};
 	}
-}
-
-async function settled( siteChanges?: SiteChanges ): Promise< SettledChanges > {
-	return ( await siteChanges?.settle().catch( () => undefined ) ) ?? NO_CHANGES;
 }

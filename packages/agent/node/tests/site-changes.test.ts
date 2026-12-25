@@ -4,7 +4,7 @@ import path from 'path';
 import { describe, expect, it, vi } from 'vitest';
 import { SiteChanges, type SiteChangeSource } from '@studio/agent/node/site-changes';
 import { createFakeHost } from '@studio/agent/node/tests/fake-host';
-import type { HostSite } from '@studio/agent/node/host';
+import type { HostSite } from '@studio/agent/core/host';
 
 // A fingerprint a test gives a site, which otherwise has its own.
 const prints = vi.hoisted( () => new Map< string, string >() );

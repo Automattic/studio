@@ -1,13 +1,15 @@
 # @studio/agent
 
-The Studio Code agent: the model loop, its tools and skills, its system prompt, and the sessions it records. It runs in the CLI (`studio code`, the eval runner), and serves its tools to agent apps through `studio mcp`; the Desktop app, `studio ui` and Studio Cloud show it by forking the CLI.
+The Studio Code agent: the model loop, its tools and skills, its system prompt, and the sessions it records. It runs in the CLI (`studio code`, the eval runner), and serves its tools to agent apps through `studio mcp`; the Desktop app and `studio ui` show it by forking the CLI.
 
 ```
 protocol/   the contract between the agent and the apps that show it
-node/       the agent: its tools, skills and prompt, pi's coding-agent runtime, sessions, run-manager
+core/       the agent: its tools, skills, prompt and guards, with no Node imports
+node/       the runtime on a computer: pi's coding-agent runtime, local sites, sessions, run-manager
+browser/    the runtime in a browser: pi's agent loop over a live site
 ```
 
-The apps that show the agent import its **protocol**; the apps that run it import **node**.
+The apps that show the agent import its **protocol**; the apps that run it import a runtime, **node** or **browser**. Each runtime gives the core its platform (`core/platform.ts`): how to hash, wait, open pages and reach a local site.
 
 ## protocol/
 
@@ -46,7 +48,7 @@ const tools = agent.tools( { imageGeneration, canAskUser, imageLink, picker } );
 
 ### The host
 
-The host (`StudioAgentHost`, `node/host.ts`) is what the app running the agent provides. The agent never imports an app: what it needs from one comes through the host. Files and pages are not part of it: the agent reads and writes the sites' files and opens pages in Playwright's Chromium itself.
+The host (`StudioAgentHost`, `core/host.ts`) is what the app running the agent provides. The agent never imports an app: what it needs from one comes through the host. Files and pages are not part of it: the agent reads and writes the sites' files and opens pages in Playwright's Chromium itself.
 
 Every host provides:
 
@@ -87,7 +89,7 @@ A definition runs once bound to a host: `agent.tools()` returns bound tools, and
 
 A tool, or a mention in the prompt, that only makes sense in some apps depends on what the host provides, such as `host.ui`, so it never reaches an app where it would do nothing. The prompt's tool list is generated from the registered tools' snippets, so only behavioral mentions elsewhere in the prompt need that care.
 
-Where guidance goes: the system prompt (`node/system-prompt.ts`) holds only what is always true, plus skill routing; procedures go in skills (`node/skills/`); facts about one tool go in its description.
+Where guidance goes: the system prompt (`core/system-prompt.ts`) holds only what is always true, plus skill routing; procedures go in skills (`core/skills/`); facts about one tool go in its description.
 
 ### Models
 
@@ -96,17 +98,28 @@ The runtime never picks a provider or reads credentials. The app asks the provid
 ### Layout
 
 ```
+core/
+  host.ts         StudioAgentHost
+  platform.ts     what a runtime provides: hashing, waiting, pages, local sites
+  tools/          the tools that work on any site, local or live
+  skills/         the skills' runbooks, bundled as text
+  system-prompt.ts, site-access.ts, pages.ts, page-jobs.ts, runtime-guards/
 node/
   index.ts        the entry: createAgent, the host types, tool authoring, helpers the CLI shares
   agent.ts        createAgent
-  host.ts         StudioAgentHost
-  tools/          the tools
-  skills/         the skills' runbooks, bundled as text
+  tools/          the tools that need a computer: local sites, sync, previews
   runtime/        the pi coding-agent session, its file tools and compaction
   sessions/       session files and the sessions store
   pages.ts        pages in the shared Chromium, for screenshots, inspection, audits and block validation
   global-instructions.ts, run-manager.ts, local-media.ts, annotation-tracks.ts
+browser/
+  index.ts        the entry: createBrowserAgent, a turn over a live site with pi's agent loop
+  file-tools.ts, edit-text.ts, compaction.ts, models.ts
 ```
+
+### In a browser
+
+`createBrowserAgent( { host } )`, from `@studio/agent/browser`, runs a turn in a page or a worker: the same prompt, skills and tools, over a live site the host opens (`host.openLiveSite`), with the entries of the chat passed in and each new one handed to `append`. It has no local sites and no shell. Pages open in a hosted browser: the tools' page work is a job (`core/page-jobs.ts`) the platform sends to wherever that browser is, as JSON.
 
 The last line, and the sessions store, are for the apps that show the agent: the Desktop main process and `apps/local` read and write instructions and sessions, and fork the CLI to run turns. They import these modules by path (`@studio/agent/node/sessions/store`) rather than from the entry, so they never load the runtime. They and the entry are the package's exports.
 
@@ -116,6 +129,7 @@ Enforced by lint (`eslint.config.mjs`):
 
 - `apps/ui` imports only `@studio/agent/protocol/*`.
 - `protocol/` uses no Node APIs, and imports nothing from `node/`.
+- `core/` and `browser/` use no Node APIs.
 - The package imports no app code (`cli/*`, `src/*`).
 - Apps import the agent from `@studio/agent/node`, or one of the modules above by path.
 - `@studio/common` never imports this package; this package builds on it.

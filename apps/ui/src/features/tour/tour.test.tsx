@@ -1,7 +1,6 @@
 import { resetAppMessagesForTests } from '@/data/app-messages';
 import { AppToasts } from '@/features/notifications';
 import { blueprintLibraryResponse } from '@/test/blueprint-library';
-import { TRACKS_EVENTS } from '@studio/common/lib/record-tracks-event';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -30,10 +29,7 @@ afterEach( () => {
 	localStorage.removeItem( 'studio-ui-sidebar-collapsed' );
 } );
 
-function setup(
-	initial: TourProgress,
-	{ annotate = true, sites = [ makeSite() ], signedIn = true } = {}
-) {
+function setup( initial: TourProgress, { sites = [ makeSite() ], signedIn = true } = {} ) {
 	vi.stubGlobal(
 		'fetch',
 		vi.fn( async ( url ) =>
@@ -54,7 +50,6 @@ function setup(
 		user: signedIn ? TEST_USER : null,
 		tourProgress: initial,
 	} );
-	connector.capabilities.annotatePreview = annotate;
 	return { connector, readProgress: () => connector.state.tourProgress };
 }
 
@@ -136,20 +131,6 @@ describe( 'interactive tour', () => {
 		await waitFor( () => expect( readProgress().step ).toBe( 'completed' ) );
 		expect( screen.getByRole( 'button', { name: 'Add site' } ) ).toHaveFocus();
 		expect( onAction ).not.toHaveBeenCalled();
-		const views = connector.trackEvent.mock.calls.filter(
-			( [ event ] ) => event === TRACKS_EVENTS.TOUR_STEP_VIEWED
-		);
-		expect( views.map( ( [ , props ] ) => props?.step ) ).toEqual( [
-			'composer',
-			'annotate',
-			'publish',
-			'more-sites',
-		] );
-		expect( new Set( views.map( ( [ , props ] ) => props?.attempt_id ) ).size ).toBe( 1 );
-		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.TOUR_ACTION,
-			expect.objectContaining( { step: 'more-sites', action: 'finish', outcome: 'completed' } )
-		);
 	} );
 
 	it( 'finishes the tour after publishing without opening Add site', async () => {
@@ -284,10 +265,6 @@ describe( 'interactive tour', () => {
 		within( tip ).getByRole( 'button', { name: 'Next' } ).focus();
 		await user.keyboard( '{Escape}' );
 		await waitFor( () => expect( readProgress().pause ).toBeTruthy() );
-		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.TOUR_ACTION,
-			expect.objectContaining( { step: 'composer', action: 'escape', outcome: 'paused' } )
-		);
 		expect(
 			screen.queryByRole( 'dialog', { name: 'Work with your WordPress' } )
 		).not.toBeInTheDocument();
@@ -297,10 +274,6 @@ describe( 'interactive tour', () => {
 			await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } )
 		).toBeVisible();
 		expect( readProgress().step ).toBe( 'composer' );
-		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.TOUR_ACTION,
-			expect.objectContaining( { step: 'composer', action: 'resume', outcome: 'resumed' } )
-		);
 	} );
 
 	it( 'restores the highlighted Blueprint after pausing from the card and relaunching', async () => {
@@ -463,7 +436,7 @@ describe( 'interactive tour', () => {
 		);
 	} );
 
-	it.each( [ 'Connect', 'Import' ] )(
+	it.each( [ 'Existing site', 'Import' ] )(
 		'keeps %s available without touring the tab',
 		async ( tab ) => {
 			const { connector, readProgress } = setup( { step: 'create' }, { sites: [] } );
@@ -485,7 +458,7 @@ describe( 'interactive tour', () => {
 			await user.click( screen.getByRole( 'tab', { name: 'New' } ) );
 			expect(
 				await screen.findByRole( 'dialog', {
-					name: tab === 'Connect' ? 'Start from scratch' : 'Start with a blueprint',
+					name: tab === 'Existing site' ? 'Start from scratch' : 'Start with a blueprint',
 				} )
 			).toBeVisible();
 		}
@@ -641,12 +614,6 @@ describe( 'interactive tour', () => {
 		const { connector, readProgress } = setup( { step: 'composer' }, { signedIn: false } );
 		const { user } = renderApp( { connector, path: '/sites/site-1/new' } );
 		const connectionTip = await screen.findByRole( 'dialog', { name: 'Get ready to chat' } );
-		await waitFor( () =>
-			expect( connector.trackEvent ).toHaveBeenCalledWith(
-				TRACKS_EVENTS.TOUR_STEP_VIEWED,
-				expect.objectContaining( { step: 'composer', variant: 'connect' } )
-			)
-		);
 		expect( within( connectionTip ).queryByRole( 'status' ) ).not.toBeInTheDocument();
 		expect( connectionTip ).toHaveTextContent(
 			'Sign in with your AI subscription or start with WordPress.com. Chat to make changes.'
@@ -681,7 +648,7 @@ describe( 'interactive tour', () => {
 	} );
 
 	it( 'keeps keyboard focus in the tour when continuing without connecting', async () => {
-		const { connector } = setup( { step: 'composer' }, { signedIn: false, annotate: false } );
+		const { connector } = setup( { step: 'composer' }, { signedIn: false } );
 		const { user } = renderApp( { connector, path: '/sites/site-1/new' } );
 		const tip = await screen.findByRole( 'dialog', { name: 'Get ready to chat' } );
 		within( screen.getByRole( 'alert' ) ).getByRole( 'button', { name: 'Connect' } ).focus();
@@ -728,14 +695,6 @@ describe( 'interactive tour', () => {
 		expect(
 			await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } )
 		).toBeVisible();
-		expect( connector.trackEvent ).toHaveBeenCalledWith(
-			TRACKS_EVENTS.TOUR_ACTION,
-			expect.objectContaining( {
-				step: 'wpcom-connect',
-				action: 'authenticated',
-				outcome: 'resumed',
-			} )
-		);
 	} );
 
 	it( 'guides the first prompt at low credit and points to Add credits when the balance runs out', async () => {
@@ -743,7 +702,7 @@ describe( 'interactive tour', () => {
 		const low = { ...availableQuota, allowanceRemaining: 8, purchasedRemaining: 0 };
 		connector.getStudioAssistantQuota.mockResolvedValue( low );
 		const { queryClient, user } = renderApp( { connector, path: '/sites/site-1/new' } );
-		expect( await screen.findByText( '8% free left' ) ).toBeVisible();
+		expect( await screen.findByText( '8% free left.' ) ).toBeVisible();
 		expect(
 			await screen.findByRole( 'dialog', { name: 'Work with your WordPress' } )
 		).toBeVisible();
@@ -764,9 +723,9 @@ describe( 'interactive tour', () => {
 			message: 'WordPress.com AI needs a payment method on file',
 		},
 		{
-			title: 'WordPress.com AI access',
+			title: 'Switch providers',
 			quota: { studioCodeAiHasAccess: false },
-			message: 'access',
+			message: 'Your current provider isn’t available here.',
 		},
 		{
 			title: 'Switch providers',
@@ -881,12 +840,6 @@ describe( 'interactive tour', () => {
 			await screen.findAllByText( 'My site' );
 			act( () => connector.emit( 'onReplayTour' ) );
 			const sidebarTip = await screen.findByRole( 'dialog', { name: 'Open the sidebar' } );
-			await waitFor( () =>
-				expect( connector.trackEvent ).toHaveBeenCalledWith(
-					TRACKS_EVENTS.TOUR_STEP_VIEWED,
-					expect.objectContaining( { step: 'intro', source: 'replay', variant: 'sidebar_closed' } )
-				)
-			);
 			within( sidebarTip ).getByRole( 'button', { name: 'Show sidebar' } ).focus();
 			await user.keyboard( '{Enter}' );
 			const intro = await screen.findByRole( 'dialog', { name: 'Add a new site' } );

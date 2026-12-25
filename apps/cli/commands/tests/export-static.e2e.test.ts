@@ -54,8 +54,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: export-static', () => {
 		if ( ! env ) {
 			return;
 		}
-		await runCli( [ 'site', 'stop', '--all' ], env );
-		cleanupCliEnv( env );
+		await cleanupCliEnv( env );
 		env = undefined;
 	}, 60_000 );
 
@@ -81,6 +80,71 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: export-static', () => {
 			const home = fs.readFileSync( path.join( outputDir, 'index.html' ), 'utf8' );
 			expect( home.match( /https?:\/\/(localhost|example\.org)[^"' ]*/g ) ).toBeNull();
 			expect( fs.existsSync( path.join( outputDir, 'wp-content', 'themes' ) ) ).toBe( true );
+		}
+	);
+
+	it(
+		'uses the base URL only where a full URL is needed, so pages work at another address',
+		{ tags: [ 'e2e' ], timeout: 300_000 },
+		async () => {
+			const muPlugins = path.join( sitePath, 'wp-content', 'mu-plugins' );
+			fs.mkdirSync( muPlugins, { recursive: true } );
+			fs.writeFileSync(
+				path.join( muPlugins, 'social-tags.php' ),
+				`<?php add_action( 'wp_head', function () {
+					echo '<meta property="og:url" content="' . home_url( '/' ) . '">';
+				} );`
+			);
+
+			const baseUrl = 'https://my-site.example';
+			const outputDir = path.join( env!.root, 'base-url-output' );
+			await cli( 'export-static', outputDir, '--path', sitePath, '--base-url', baseUrl );
+			const read = ( file: string ) => fs.readFileSync( path.join( outputDir, file ), 'utf8' );
+
+			for ( const page of [ 'index.html', '404.html' ] ) {
+				const html = read( page );
+				expect( html ).toContain( `<meta property="og:url" content="${ baseUrl }/">` );
+				expect( html ).toMatch( /url\(["']?\/wp-content\/themes\/[^)]+\.woff2/ );
+				expect( html.replace( /<meta property="og:[^>]*>/g, '' ) ).not.toContain(
+					'my-site.example'
+				);
+			}
+			expect( read( 'feed/index.xml' ) ).toContain( `<link>${ baseUrl }/</link>` );
+			expect( read( 'wp-sitemap.xml' ) ).toContain(
+				`<loc>${ baseUrl }/wp-sitemap-posts-page-1.xml`
+			);
+		}
+	);
+
+	it(
+		'exports the assets of a symlinked theme',
+		{ tags: [ 'e2e' ], timeout: 300_000 },
+		async () => {
+			const themes = path.join( sitePath, 'wp-content', 'themes' );
+			const theme = path.join( env!.root, 'linked-theme' );
+			const active = await cli(
+				'wp',
+				'--path',
+				sitePath,
+				'theme',
+				'list',
+				'--status=active',
+				'--field=name'
+			);
+			fs.cpSync( path.join( themes, active.stdout.trim() ), theme, { recursive: true } );
+			fs.symlinkSync( theme, path.join( themes, 'linked-theme' ), 'junction' );
+			await cli( 'wp', '--path', sitePath, 'theme', 'activate', 'linked-theme' );
+
+			const outputDir = path.join( env!.root, 'symlink-output' );
+			const { stderr } = await cli( 'export-static', outputDir, '--path', sitePath );
+
+			expect( stderr ).not.toContain( 'could not be exported' );
+			const home = fs.readFileSync( path.join( outputDir, 'index.html' ), 'utf8' );
+			const assets = home.match( /\/wp-content\/themes\/linked-theme\/[\w./-]+\.\w+/g ) ?? [];
+			expect( assets.length ).toBeGreaterThan( 0 );
+			expect(
+				assets.filter( ( asset ) => ! fs.existsSync( path.join( outputDir, asset ) ) )
+			).toEqual( [] );
 		}
 	);
 } );

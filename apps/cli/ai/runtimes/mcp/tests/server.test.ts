@@ -10,37 +10,26 @@ import {
 	type JSONRPCMessage,
 } from '@modelcontextprotocol/server';
 import { updateConfig } from '@studio/common/lib/config/store';
+import { getPushUsersWarning } from '@studio/common/lib/sync/push-warnings';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetLocaleData, setLocaleData } from '@wordpress/i18n';
 import { cliAgentHost } from 'cli/ai/host';
 import { serveMcp } from 'cli/ai/runtimes/mcp';
-import { libraryPage } from '../library';
-import { connectToDaemon, disconnectFromDaemon, listProcesses } from 'cli/lib/daemon-client';
+import * as designPicker from 'cli/ai/runtimes/mcp/design-picker';
+import { listProcesses } from 'cli/lib/daemon-client';
+import * as errorReporting from 'cli/lib/error-reporting';
 import * as tracks from 'cli/lib/tracks';
 
 vi.mock( 'cli/lib/daemon-client' );
-vi.mock( 'cli/lib/api', async ( importOriginal ) => ( {
-	...( await importOriginal< typeof import('cli/lib/api') >() ),
-	getWpComSites: async () => [],
+// The design picker page comes from the apps/mcp-ui build, which the tests do not run.
+vi.mock( 'cli/ai/runtimes/mcp/design-picker', () => ( {
+	MCP_APP_MIME_TYPE: 'text/html;profile=mcp-app',
+	designPickerPage: vi.fn(),
 } ) );
-vi.mock( 'cli/lib/snapshots', () => ( { getSnapshotsFromConfig: async () => [] } ) );
-vi.mock( '../library/page', async ( importOriginal ) => ( {
-	...( await importOriginal< object >() ),
-	libraryPage: () => ( {
-		uri: 'ui://studio/library-test.html',
-		text: '<html>Library</html>',
-		_meta: {},
-	} ),
-} ) );
+const DESIGN_PICKER_URI = 'ui://studio/design-picker-test.html';
 vi.mock( 'cli/lib/i18n', () => ( { getAppLocale: async () => 'en' } ) );
 
 const APPS = { extensions: { 'io.modelcontextprotocol/ui': {} } };
-
-// The MCP App pages a client that renders them gets: the WordPress library, once built.
-const appUris = () => {
-	const library = libraryPage();
-	return library ? [ library.uri ] : [];
-};
 
 interface Listing {
 	tools: {
@@ -181,6 +170,11 @@ beforeEach( async () => {
 	vi.stubEnv( 'STUDIO_MCP_CLIENT', '' );
 	vi.spyOn( os, 'homedir' ).mockReturnValue( directory );
 	sessionStart = vi.spyOn( tracks, 'recordTracksEvent' ).mockResolvedValue( undefined );
+	vi.mocked( designPicker.designPickerPage ).mockReturnValue( {
+		uri: DESIGN_PICKER_URI,
+		name: 'Design options',
+		text: '<!doctype html>',
+	} );
 } );
 
 afterEach( async () => {
@@ -228,23 +222,32 @@ it( 'lets a client keep what a build of Studio fixes, and not the tools', async 
 		ttlMs: 600_000,
 		cacheScope: 'private',
 	} );
-	expect( await client.request( 'resources/read', { uri: appUris()[ 0 ] } ) ).toMatchObject( {
+	expect( await client.request( 'resources/read', { uri: DESIGN_PICKER_URI } ) ).toMatchObject( {
 		ttlMs: 86_400_000,
 		cacheScope: 'private',
 	} );
 	await client.close();
 } );
 
+it( 'offers explicit block validation to external agents', async () => {
+	const client = await connect( 'new' );
+	try {
+		expect( ( await client.tools() ).map( ( tool ) => tool.name ) ).toContain( 'validate_blocks' );
+	} finally {
+		await client.close();
+	}
+} );
+
 it( 'serves a page to a client that asks for it before it lists the tools', async () => {
 	const apps = await connect( 'new', 'some-agent', APPS );
 	const read = await apps.request< { contents: { uri: string }[] } >( 'resources/read', {
-		uri: appUris()[ 0 ],
+		uri: DESIGN_PICKER_URI,
 	} );
-	expect( read.contents[ 0 ].uri ).toBe( appUris()[ 0 ] );
+	expect( read.contents[ 0 ].uri ).toBe( DESIGN_PICKER_URI );
 	await apps.close();
 
 	const plain = await connect( 'new', 'some-agent' );
-	await expect( plain.request( 'resources/read', { uri: appUris()[ 0 ] } ) ).rejects.toThrow(
+	await expect( plain.request( 'resources/read', { uri: DESIGN_PICKER_URI } ) ).rejects.toThrow(
 		/not found/i
 	);
 	await plain.close();
@@ -264,14 +267,7 @@ describe.each( [ 'old', 'new' ] as const )( 'authentication on the %s revisions'
 		await updateConfig( ( { sites } ) => {
 			sites.push( site );
 		} );
-		vi.mocked( connectToDaemon ).mockResolvedValue( undefined );
-		vi.mocked( disconnectFromDaemon ).mockResolvedValue( undefined );
 		vi.mocked( listProcesses ).mockResolvedValue( [] );
-		// This test exercises the wire and account handoff, not the local WordPress probes.
-		vi.spyOn( cliAgentHost.sites, 'all' ).mockResolvedValue( [] );
-		vi.spyOn( cliAgentHost.sites, 'list' ).mockResolvedValue( [ { ...site, running: false } ] );
-		vi.spyOn( cliAgentHost.sites, 'isRunning' ).mockResolvedValue( false );
-		vi.spyOn( cliAgentHost.sites, 'findByFolder' ).mockResolvedValue( undefined );
 
 		const client = await connect( revision, 'some-agent' );
 		try {
@@ -338,6 +334,44 @@ describe.each( [ 'old', 'new' ] as const )(
 			expect( JSON.parse( result.content[ 0 ].text ) ).toEqual( result.structuredContent );
 			await client.close();
 		} );
+
+		it( 'reports a bug in a tool, in the trace the client names, and still answers the call', async () => {
+			const report = vi.spyOn( errorReporting, 'reportHandledError' ).mockReturnValue();
+			const bug = new TypeError( "Cannot read properties of undefined (reading 'name')" );
+			vi.spyOn( cliAgentHost.sites, 'list' ).mockRejectedValue( bug );
+			const client = await connect( revision, 'claude-code' );
+			const traceparent = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
+
+			const result = await client.call( 'site_list', {}, { traceparent } );
+
+			expect( result ).toMatchObject( {
+				isError: true,
+				content: [ { text: `Failed to list sites: ${ bug.message }` } ],
+			} );
+			expect( report ).toHaveBeenCalledWith( bug, {
+				tags: { mcp_tool: 'site_list', mcp_client: 'claude-code' },
+				traceparent,
+			} );
+			await client.close();
+		} );
+
+		it( 'does not report what a tool tells the agent went wrong', async () => {
+			const report = vi.spyOn( errorReporting, 'reportHandledError' ).mockReturnValue();
+			const list = vi.spyOn( cliAgentHost.sites, 'list' );
+			const client = await connect( revision, 'claude-code' );
+
+			list.mockRejectedValue( new Error( 'The sites could not be read.' ) );
+			expect( await client.call( 'site_list', {} ) ).toMatchObject( { isError: true } );
+			// No connection, which is not a bug.
+			list.mockRejectedValue( new TypeError( 'fetch failed' ) );
+			expect( await client.call( 'site_list', {} ) ).toMatchObject( { isError: true } );
+			// A connection lost while reading the response.
+			list.mockRejectedValue( new TypeError( 'terminated' ) );
+			expect( await client.call( 'site_list', {} ) ).toMatchObject( { isError: true } );
+
+			expect( report ).not.toHaveBeenCalled();
+			await client.close();
+		} );
 	}
 );
 
@@ -388,7 +422,11 @@ describe.each( [ 'old', 'new' ] as const )(
 				await client.close();
 			} );
 
-			it( 'names the remote site that a push replaces', async () => {
+			it.each( [
+				[ 'all', true ],
+				[ 'plugins, sqls', true ],
+				[ 'plugins,themes', false ],
+			] )( 'names the remote site that a push of %s replaces', async ( options, warnsOfUsers ) => {
 				vi.spyOn( cliAgentHost.sync, 'connectedSites' ).mockResolvedValue( [
 					{ provider: 'wpcom', site: { id: 123, name: 'Live Blog', url: 'https://example.com' } },
 				] as Awaited< ReturnType< typeof cliAgentHost.sync.connectedSites > > );
@@ -397,12 +435,13 @@ describe.each( [ 'old', 'new' ] as const )(
 
 				const { question } = await client.callAndAnswer(
 					'site_push',
-					{ nameOrPath: 'My Blog', remoteSite: 'https://example.com' },
+					{ nameOrPath: 'My Blog', remoteSite: 'https://example.com', options },
 					'decline'
 				);
 
 				expect( question ).toBe(
-					'Push "My Blog" to Live Blog (https://example.com)? This replaces what is on the remote site.'
+					'Push "My Blog" to Live Blog (https://example.com)? This replaces what is on the remote site.' +
+						( warnsOfUsers ? ` ${ getPushUsersWarning() }` : '' )
 				);
 				expect( push ).not.toHaveBeenCalled();
 				await client.close();
@@ -413,9 +452,7 @@ describe.each( [ 'old', 'new' ] as const )(
 
 				const result = await client.call( 'site_delete', { nameOrPath: 'My Blog' } );
 
-				expect( result ).toMatchObject( {
-					content: expect.arrayContaining( [ { type: 'text', text: 'Site "My Blog" deleted.' } ] ),
-				} );
+				expect( result ).toMatchObject( { content: [ { text: 'Site "My Blog" deleted.' } ] } );
 				await client.close();
 			} );
 		} );
@@ -474,20 +511,30 @@ describe.each( [ 'old', 'new' ] as const )(
 			const plain = await connect( revision, 'some-agent' );
 			const plainTools = await plain.tools();
 			expect( plainTools[ 0 ].name ).toBe( 'studio_instructions' );
+			expect( plainTools.map( ( tool ) => tool.name ) ).toContain( 'wpcom_request' );
+			expect(
+				plainTools.find( ( tool ) => tool.name === 'present_design_options' )?._meta
+			).toBeUndefined();
 			expect( await plain.resources() ).toEqual( [] );
 			expect( process.env.STUDIO_MCP_CLIENT ).toBe( 'some-agent' );
 			expect( sessionStart ).toHaveBeenCalledTimes( 1 );
 			await plain.close();
 
-			// Codex renders MCP Apps without declaring them.
+			// Codex renders MCP Apps without declaring them, and gets no wpcom_request.
 			const codex = await connect( revision, 'codex-mcp-client' );
-			await codex.tools();
-			expect( await codex.resources() ).toEqual( appUris() );
+			const codexTools = await codex.tools();
+			expect( codexTools.map( ( tool ) => tool.name ) ).not.toContain( 'wpcom_request' );
+			expect(
+				codexTools.find( ( tool ) => tool.name === 'present_design_options' )?._meta
+			).toEqual( {
+				ui: { resourceUri: DESIGN_PICKER_URI },
+			} );
+			expect( await codex.resources() ).toContain( DESIGN_PICKER_URI );
 			await codex.close();
 
 			const apps = await connect( revision, 'some-agent', APPS );
 			await apps.tools();
-			expect( await apps.resources() ).toEqual( appUris() );
+			expect( await apps.resources() ).toContain( DESIGN_PICKER_URI );
 			await apps.close();
 		} );
 
@@ -514,10 +561,25 @@ describe.each( [ 'old', 'new' ] as const )(
 	}
 );
 
+it( 'hands the design options to the agent when the picker page is not built', async () => {
+	vi.mocked( designPicker.designPickerPage ).mockReturnValue( null );
+	const client = await connect( 'new', 'some-agent', APPS );
+	const present = ( await client.tools() ).find(
+		( tool ) => tool.name === 'present_design_options'
+	);
+
+	expect( present?._meta ).toBeUndefined();
+	expect( present?.description ).not.toContain( 'clickable picker' );
+	expect( await client.resources() ).toEqual( [] );
+	await client.close();
+} );
+
 it( 'serves what fits a client on 2026-07-28 that does not name itself', async () => {
 	const client = await connect( 'new', undefined, APPS );
-	await client.tools();
-	expect( await client.resources() ).toEqual( appUris() );
+	expect(
+		( await client.tools() ).find( ( tool ) => tool.name === 'present_design_options' )?._meta
+	).toEqual( { ui: { resourceUri: DESIGN_PICKER_URI } } );
+	expect( await client.resources() ).toContain( DESIGN_PICKER_URI );
 	expect( sessionStart ).toHaveBeenCalledTimes( 1 );
 	await client.close();
 } );

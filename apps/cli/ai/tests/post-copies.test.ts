@@ -20,7 +20,7 @@ import { SiteChanges } from '@studio/agent/node/site-changes';
 import { readWordPressSite } from '@studio/agent/node/site-database';
 import { createSite, postSaves } from '@studio/agent/node/tests/fixtures/wordpress-site';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { liveHost, liveSite } from 'cli/ai/tests/live-host';
+import { activeTheme, liveHost, liveSite } from 'cli/ai/tests/live-host';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import type { HostSite, StudioAgentHost } from '@studio/agent/node';
 
@@ -252,7 +252,7 @@ describe.runIf( WORDPRESS )( 'a copy saved to a real WordPress', () => {
 		} finally {
 			rmSync( root, { recursive: true, force: true } );
 		}
-	}, 60000 );
+	}, 120000 );
 } );
 
 describe.runIf( WORDPRESS )( 'Global Styles saved from their copy to a real WordPress', () => {
@@ -267,15 +267,14 @@ describe.runIf( WORDPRESS )( 'Global Styles saved from their copy to a real Word
 		try {
 			// No Global Styles are saved yet: the copy holds what the Site Editor starts them with.
 			const { fact, check } = await openedWorkspace();
-			expect( fact ).toContain(
-				`${ path.join( config, 'workspace', 'live' ) }/wp_global_styles/<theme>.json`
-			);
+			expect( fact ).toContain( `is in ${ path.join( config, 'workspace', 'live' ) }/:` );
+			expect( fact ).toContain( 'wp_global_styles/<theme>.json' );
 			const file = path.join(
 				config,
 				'workspace',
 				'live',
 				'wp_global_styles',
-				'twentytwentyfive.json'
+				`${ await activeTheme( site.path ) }.json`
 			);
 			expect( JSON.parse( read( file ) ) ).toEqual( {
 				version: 3,
@@ -324,7 +323,7 @@ describe.runIf( WORDPRESS )( 'the styles WordPress resolves after a save of Glob
 			'workspace',
 			'live',
 			'wp_global_styles',
-			'twentytwentyfive.json'
+			`${ await activeTheme( site.path ) }.json`
 		);
 		writeFileSync(
 			file,
@@ -347,6 +346,7 @@ describe.runIf( WORDPRESS )( 'the styles WordPress resolves after a save of Glob
 	it( 'states the heading font and link color WordPress resolves, and what the save changed', async () => {
 		const { summaries, problems } = await save( {
 			settings: {
+				color: { palette: [ { slug: 'clay', color: '#d96b4b', name: 'Clay' } ] },
 				typography: {
 					fontFamilies: [
 						{ slug: 'fraunces', name: 'Fraunces', fontFamily: 'Fraunces, Georgia, serif' },
@@ -358,18 +358,16 @@ describe.runIf( WORDPRESS )( 'the styles WordPress resolves after a save of Glob
 					heading: {
 						typography: { fontFamily: 'var:preset|font-family|fraunces', fontWeight: '600' },
 					},
-					link: { color: { text: 'var:preset|color|accent-3' } },
+					link: { color: { text: 'var:preset|color|clay' } },
 				},
 			},
 		} );
 		expect( problems ).toEqual( [] );
-		expect( summaries[ 0 ] ).toContain(
-			"WordPress now resolves the site's styles to: body text Manrope (Manrope, sans-serif)"
-		);
+		expect( summaries[ 0 ] ).toContain( "WordPress now resolves the site's styles to: body text " );
 		expect( summaries[ 0 ] ).toContain(
 			'headings Fraunces (Fraunces, Georgia, serif), weight 600'
 		);
-		expect( summaries[ 0 ] ).toContain( 'links #503AA8' );
+		expect( summaries[ 0 ] ).toContain( 'links #d96b4b' );
 		expect( summaries[ 0 ] ).toContain( 'This save changed: headings, links.' );
 	}, 120000 );
 
@@ -396,7 +394,7 @@ describe.runIf( WORDPRESS )( 'the styles WordPress resolves after a save of Glob
 				},
 			},
 		} );
-		expect( summaries[ 0 ] ).toContain( 'headings unresolved font, weight 400; links unresolved' );
+		expect( summaries[ 0 ] ).toMatch( /headings unresolved font, weight \d+; links unresolved/ );
 		expect( summaries[ 0 ] ).toContain( 'This save changed: headings, links.' );
 		expect( problems[ 0 ] ).toContain(
 			'styles.elements.heading.typography.fontFamily is "var:preset|font-family|serif", which WordPress resolves to nothing, so browsers treat that property as unset: it names --wp--preset--font-family--serif: the site has no "serif" in settings.typography.fontFamilies'

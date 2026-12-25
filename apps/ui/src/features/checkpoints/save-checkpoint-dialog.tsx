@@ -81,7 +81,7 @@ function SaveCheckpointForm( {
 				<Input
 					id={ nameId }
 					ref={ input }
-					placeholder={ __( 'Before redesign' ) }
+					placeholder={ __( 'Before switching themes' ) }
 					aria-invalid={ !! error || undefined }
 					aria-describedby={ error ? errorId : undefined }
 					value={ name }

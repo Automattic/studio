@@ -47,7 +47,7 @@ import { activeIsBlockTheme, activeThemes } from '@studio/agent/node/themes';
 import { boundedLines } from '@studio/agent/node/bounded-list';
 import type { ChangeReport, SiteChangeSource, Versions } from '@studio/agent/node/site-changes';
 import type { WordPressSite } from '@studio/agent/node/site-database';
-import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
+import type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
 
 const MANIFEST = '.copies.json';
 

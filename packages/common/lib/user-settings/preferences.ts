@@ -23,9 +23,9 @@ export const DEFAULT_PREVIEW_TOOLBAR: readonly PreviewToolbarAction[] = [ 'annot
 export const QUIT_SITES_BEHAVIORS = [ 'stop', 'stop-and-auto-start', 'leave-running' ] as const;
 export type QuitSitesBehavior = ( typeof QUIT_SITES_BEHAVIORS )[ number ];
 
-export const DEFAULT_ACCENT_COLOR = '#3858e9';
-export const DEFAULT_TINT_INTENSITY = 0;
-export const DEFAULT_CONTRAST = 0;
+const DEFAULT_ACCENT_COLOR = '#3858e9';
+const DEFAULT_TINT_INTENSITY = 0;
+const DEFAULT_CONTRAST = 0;
 
 export interface ColorTint {
 	// A `#rrggbb` hex color.
@@ -82,7 +82,6 @@ export const INTERFACE_PREFERENCE_DEFAULTS = {
 	autoCollapseSites: true,
 	sidebarPinnedSort: 'type',
 	sidebarSiteSort: 'manual',
-	sidebarLiveSiteSort: 'name',
 	sidebarChatSort: 'updated',
 	accentColor: DEFAULT_ACCENT_COLOR,
 	tintIntensity: DEFAULT_TINT_INTENSITY,
@@ -91,14 +90,16 @@ export const INTERFACE_PREFERENCE_DEFAULTS = {
 
 export const SIDEBAR_PINNED_SORTS = [ 'type', 'manual' ] as const;
 export type SidebarPinnedSort = ( typeof SIDEBAR_PINNED_SORTS )[ number ];
-export const LIVE_SITE_SORTS = [ 'name', 'domain', 'created', 'status', 'manual' ] as const;
-export type LiveSiteSort = ( typeof LIVE_SITE_SORTS )[ number ];
-export const SIDEBAR_SITE_SORTS = [ 'status', 'manual' ] as const;
+export const SIDEBAR_SITE_SORTS = [
+	'status',
+	'manual',
+	'name',
+	'domain',
+	'created',
+	'type',
+] as const;
 export type SidebarSiteSort = ( typeof SIDEBAR_SITE_SORTS )[ number ];
 export const SIDEBAR_CHAT_SORTS = [ 'updated', 'manual' ] as const;
-// Which sites the sidebar lists: the local ones, or the remote ones a chat works on directly.
-export const SIDEBAR_MODES = [ 'local', 'live' ] as const;
-export type SidebarMode = ( typeof SIDEBAR_MODES )[ number ];
 export type SidebarChatSort = ( typeof SIDEBAR_CHAT_SORTS )[ number ];
 
 export function getDefaultSidebarChatSort(

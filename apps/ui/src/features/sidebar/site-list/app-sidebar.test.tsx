@@ -157,7 +157,7 @@ describe( 'Sidebar in the Studio workspace', () => {
 		unsubscribe();
 	} );
 
-	it( 'opens only the last site when another row is chosen before navigation starts', async () => {
+	it( 'opens only the last of several sites clicked before the first one opens', async () => {
 		const { connector, history, ready } = setup( {
 			path: '/sites/one/new',
 			sites: [
@@ -193,7 +193,13 @@ describe( 'Sidebar in the Studio workspace', () => {
 			'aria-expanded',
 			'true'
 		);
-		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/third-chat' ) );
+		await waitFor( () =>
+			expect( screen.getByRole( 'button', { name: 'Third site' } ) ).toHaveAttribute(
+				'aria-current',
+				'page'
+			)
+		);
+		expect( history.location.pathname ).toBe( '/sessions/third-chat' );
 		expect( connector.getSession ).not.toHaveBeenCalledWith( 'second-chat' );
 	} );
 
@@ -275,6 +281,29 @@ describe( 'Sidebar in the Studio workspace', () => {
 				.filter( ( action ) => action.closest( 'li' ) === row )
 				.map( ( action ) => action.getAttribute( 'aria-label' ) || action.textContent )
 		).toEqual( [ 'My site', 'New chat for My site', 'Start My site' ] );
+	} );
+
+	it( 'keeps the visible chat count steady when visiting an older chat', async () => {
+		const { ready, history } = setup( {
+			path: '/sessions/chat-0',
+			sessions: Array.from( { length: 8 }, ( _, index ) =>
+				chat( {
+					id: `chat-${ index }`,
+					title: `Chat ${ index }`,
+					updatedAt: new Date( 2026, 0, 8 - index ).toISOString(),
+				} )
+			),
+		} );
+		await ready();
+		const chats = within( await screen.findByRole( 'group', { name: 'My site chats' } ) );
+		await act( () => history.push( '/sessions/chat-7' ) );
+		expect( chats.getAllByRole( 'button', { name: /^Chat / } ) ).toHaveLength( 5 );
+		const recent = within( screen.getByRole( 'group', { name: 'Recent' } ) );
+		fireEvent.contextMenu( recent.getByRole( 'button', { name: 'Chat 7' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Show in site' } ) );
+		await waitFor( () => expect( chats.getByRole( 'button', { name: 'Chat 7' } ) ).toHaveFocus() );
+		await act( () => history.push( '/sessions/chat-0' ) );
+		expect( chats.getAllByRole( 'button', { name: /^Chat / } ) ).toHaveLength( 8 );
 	} );
 
 	it( 'reveals site chats in batches of ten after the first five', async () => {
@@ -387,6 +416,8 @@ describe( 'Sidebar in the Studio workspace', () => {
 		fireEvent.contextMenu( shortcut );
 		expect( await screen.findByRole( 'menuitem', { name: 'Unpin' } ) ).toBeVisible();
 		fireEvent.click( screen.getByRole( 'menuitem', { name: 'Archive' } ) );
+		const confirmation = await screen.findByRole( 'dialog', { name: 'Archive chat?' } );
+		fireEvent.click( within( confirmation ).getByRole( 'button', { name: 'Archive' } ) );
 		await waitFor( () =>
 			expect( screen.queryByRole( 'group', { name: 'Pinned' } ) ).not.toBeInTheDocument()
 		);
@@ -422,6 +453,8 @@ describe( 'Sidebar in the Studio workspace', () => {
 			fireEvent.click(
 				within( pinned.parentElement! ).getByRole( 'button', { name: 'Archive chat' } )
 			);
+			const confirmation = await screen.findByRole( 'dialog', { name: 'Archive chat?' } );
+			fireEvent.click( within( confirmation ).getByRole( 'button', { name: 'Archive' } ) );
 			await waitFor( () =>
 				expect( screen.queryAllByRole( 'button', { name: 'Pinned conversation' } ) ).toHaveLength(
 					0

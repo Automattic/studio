@@ -6,17 +6,24 @@ import {
 import { __ } from '@wordpress/i18n';
 import { toast } from '@/data/app-messages';
 import { resetPanelLayout } from '@/data/resizable-panels';
+import { useSidebarView } from '@/data/use-sidebar-view';
 import { useSaveUserPreferences } from './use-user-preferences';
 
 export function useResetInterface() {
+	const { setFilters } = useSidebarView();
 	const save = useSaveUserPreferences();
 	const reset = () => {
 		if ( save.isPending ) return;
 		save.mutate(
-			{ ...INTERFACE_PREFERENCE_DEFAULTS, sidebarGroupOrder: [] },
+			{
+				...INTERFACE_PREFERENCE_DEFAULTS,
+				sidebarGroupOrder: [],
+				sidebarSectionChange: { type: 'resetSorts' },
+			},
 			{
 				onSuccess: () => {
 					resetPanelLayout();
+					setFilters( {} );
 					toast.success( __( 'Interface reset.' ) );
 				},
 				onError: ( error ) =>

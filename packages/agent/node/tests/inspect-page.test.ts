@@ -4,12 +4,8 @@ import { chromium } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { closeSharedBrowser, getSharedBrowser } from '@studio/agent/node/browser-utils';
 import { pageTextFit } from '@studio/agent/node/tools/page-layout';
-import {
-	forgetRenders,
-	inspectPage,
-	renderedCapture,
-	VIEWPORTS,
-} from '@studio/agent/node/tools/screenshot-helpers';
+import { VIEWPORTS } from '@studio/agent/core/tools/screenshot-helpers';
+import { forgetRenders, inspectPage, renderedCapture } from '@studio/agent/node/page-inspection';
 import type { AddressInfo } from 'net';
 
 // A real Chromium to load pages with, when one is installed.

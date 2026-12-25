@@ -30,7 +30,6 @@ import type {
 export function getSiteCommands( {
 	site,
 	panelShown,
-	canAnnotate,
 	annotating,
 	actions,
 	destinations,
@@ -38,6 +37,7 @@ export function getSiteCommands( {
 	settingCommands,
 	openSettings,
 	openHeaderPanel,
+	publishNeedsInput,
 	newChat,
 	reloadPreview,
 	annotate,
@@ -45,7 +45,6 @@ export function getSiteCommands( {
 }: {
 	site: SiteDetails;
 	panelShown: boolean;
-	canAnnotate: boolean;
 	annotating: boolean;
 	actions: ReturnType< typeof useSiteActions >;
 	destinations: ReturnType< typeof useOpenInDestinations >;
@@ -53,6 +52,7 @@ export function getSiteCommands( {
 	settingCommands: PaletteCommand[];
 	openSettings: ReturnType< typeof useOpenSettings >;
 	openHeaderPanel: ReturnType< typeof useOpenHeaderPanel >;
+	publishNeedsInput: boolean;
 	newChat: () => void;
 	reloadPreview: () => void;
 	annotate: ( active: boolean ) => void;
@@ -213,7 +213,7 @@ export function getSiteCommands( {
 					},
 			  ]
 			: [] ),
-		...( panelShown && site.running && ( canAnnotate || annotating )
+		...( panelShown && site.running
 			? [
 					{
 						id: 'annotate',
@@ -228,7 +228,7 @@ export function getSiteCommands( {
 		{
 			id: 'publish',
 			group: 'commands',
-			label: __( 'Publish' ),
+			label: publishNeedsInput ? __( 'Publish…' ) : __( 'Publish' ),
 			icon: PublishIcon,
 			description,
 			keywords: [ __( 'Share' ), __( 'Preview link' ) ],

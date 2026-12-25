@@ -10,8 +10,8 @@
 import { RESOLVE_TEMPLATE } from '@studio/agent/node/front-page-render';
 import { openPage } from '@studio/agent/node/pages';
 import { pageContrast } from '@studio/agent/node/tools/page-layout';
-import { printedJson, wpRead } from '@studio/agent/node/tools/utils';
-import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
+import { printedJson, wpRead } from '@studio/agent/node/wp-eval';
+import type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
 
 const RENDER = ( file: string ) => `
 $variation = wp_json_file_decode( ${ JSON.stringify( file ) }, array( 'associative' => true ) );

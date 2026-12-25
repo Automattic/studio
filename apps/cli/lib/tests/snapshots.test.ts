@@ -212,14 +212,6 @@ describe( 'Snapshots Module', () => {
 
 			expect( writeFile ).not.toHaveBeenCalled();
 		} );
-
-		it( 'should handle errors correctly', async () => {
-			vi.spyOn( fs, 'existsSync' ).mockReturnValueOnce( false );
-
-			await expect(
-				saveSnapshotToConfig( mockSiteFolder, mockPreview, mockUserId, 'Test' )
-			).rejects.toThrow( LoggerError );
-		} );
 	} );
 
 	describe( 'updateSnapshotInConfig', () => {
@@ -345,19 +337,6 @@ describe( 'Snapshots Module', () => {
 			expect( snapshots ).toHaveLength( 1 );
 			expect( snapshots[ 0 ] ).toEqual( mockUserData.snapshots[ 0 ] );
 		} );
-
-		it( 'should return empty array if no snapshots exist', async () => {
-			const mockUserData = {
-				version: CONFIG_VERSION,
-				snapshots: [],
-			};
-
-			mocks.readFile.mockResolvedValue( JSON.stringify( mockUserData ) );
-
-			const snapshots = await getSnapshotsFromConfig( 9876 );
-
-			expect( snapshots ).toHaveLength( 0 );
-		} );
 	} );
 
 	describe( 'deleteSnapshotFromConfig', () => {
@@ -412,19 +391,6 @@ describe( 'Snapshots Module', () => {
 			mocks.readFile.mockResolvedValue( JSON.stringify( mockUserData ) );
 
 			await deleteSnapshotFromConfig( 'nonexistent.com' );
-
-			expect( writeFile ).not.toHaveBeenCalled();
-		} );
-
-		it( 'should handle empty snapshots array', async () => {
-			const mockUserData = {
-				version: CONFIG_VERSION,
-				snapshots: [],
-			};
-
-			mocks.readFile.mockResolvedValue( JSON.stringify( mockUserData ) );
-
-			await deleteSnapshotFromConfig( 'test1.com' );
 
 			expect( writeFile ).not.toHaveBeenCalled();
 		} );

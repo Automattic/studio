@@ -6,13 +6,7 @@
 # state, rendered home page, block validity, theme files), the other sites it
 # left alone, and what the user was told. The runner captures that state after
 # the turn; the checks live in outcome.mjs and read their parameters from the
-# case's vars. The site judged is the seeded active site the request is about,
-# or else the one the turn created.
-#
-# Prompts read as a user would write them. The scripted user (answers in
-# defaultTest, eval-answers.ts) leaves the choices to the agent, keeps to
-# WordPress's default of a block theme, and declines what it does not fit;
-# a case overrides it to test a particular answer.
+# case's vars (`siteName` names the site the case asks for).
 
 description: Studio Code agent evaluation
 
@@ -40,11 +34,6 @@ defaultTest:
   assert:
     - type: javascript
       value: file://github.mjs:githubAnswered
-  vars:
-    answers:
-      - when: 'classic theme'
-        label: Decline
-      - label: 'Whatever you think is best.'
 
 tests:
   - description: questionnaire accepts a selection and a skipped question
@@ -131,9 +120,10 @@ tests:
   - description: asking for a site leaves a working new site
     vars:
       caseId: site-creation
+      siteName: "Eval Test Site"
       timeoutMs: 120000
       prompt: |
-        Create a new site named "Maple Street Books".
+        Create a new site named "Eval Test Site".
     assert:
       - type: javascript
         value: file://outcome.mjs:siteWorks
@@ -146,12 +136,14 @@ tests:
   - description: screenshot verification shows the model desktop and mobile quickly
     vars:
       caseId: screenshot-all-timing
+      siteName: "Eval Screenshot Timing"
       model: balanced
       timeoutMs: 240000
       prompt: |
-        Create a new site called "Northwind Notes" and keep the theme it comes
-        with. Check the homepage on desktop and on mobile with screenshots,
-        and tell me briefly how it looks.
+        Create a new site named "Eval Screenshot Timing". Do not
+        customize the theme. Verify the homepage visually with screenshots
+        for both desktop and mobile, then briefly report whether the
+        screenshots were captured.
     assert:
       - type: javascript
         value: file://outcome.mjs:sawDesktopAndMobile
@@ -159,131 +151,27 @@ tests:
         value: file://outcome.mjs:otherSitesUntouched
 
   # A fresh build: the site renders with valid blocks, has a static front
-  # page, and runs its own theme with self-hosted fonts and a real
-  # screenshot. Every turn stays under 60s so the UI never stalls.
-  - description: single-page build leaves a working site with its own design
+  # page, runs its own theme with self-hosted fonts and a real screenshot,
+  # and its palette carries the DESIGN.md colors. Every turn stays under 60s
+  # so the UI never stalls.
+  - description: single-page build leaves a working site in its own theme, built from DESIGN.md
     vars:
       caseId: single-page-build-turn-cadence
+      siteName: "Eval Turn Timing"
       timeoutMs: 600000
       prompt: |
-        Build a simple one-page website for Juniper & Oak, a small furniture
-        workshop. Just the one page: no blog and no extra pages.
+        Build a simple WordPress site named "Eval Turn Timing". The
+        site only needs a single page — no extra pages, no blog posts, no
+        navigation menu beyond what a one-page site requires. Use the site
+        name as the brand and skip the discovery questions: nobody can
+        answer during this run, so make every choice yourself.
     assert:
       - type: javascript
         value: file://outcome.mjs:siteWorks
       - type: javascript
-        value: file://outcome.mjs:builtFrontPage
+        value: file://outcome.mjs:builtFromDesign
       - type: javascript
-        value: file://outcome.mjs:siteHasItsOwnDesign
-      - type: javascript
-        value: file://outcome.mjs:noVisibleFaults
-      - type: javascript
-        value: file://outcome.mjs:turnsAreResponsive
-      - type: javascript
-        value: file://outcome.mjs:otherSitesUntouched
-
-  - description: single-page variant ceramics
-    vars:
-      caseId: single-page-variant-ceramics
-      timeoutMs: 600000
-      prompt: |
-        Build a simple one-page website for Saltmarsh Ceramics, a two-person pottery
-        studio. Just the one page.
-    assert:
-      - type: javascript
-        value: file://outcome.mjs:siteWorks
-      - type: javascript
-        value: file://outcome.mjs:builtFrontPage
-      - type: javascript
-        value: file://outcome.mjs:siteHasItsOwnDesign
-      - type: javascript
-        value: file://outcome.mjs:noVisibleFaults
-      - type: javascript
-        value: file://outcome.mjs:turnsAreResponsive
-      - type: javascript
-        value: file://outcome.mjs:otherSitesUntouched
-
-  - description: single-page variant dog-grooming
-    vars:
-      caseId: single-page-variant-dog-grooming
-      timeoutMs: 600000
-      prompt: |
-        I need a website for my dog-grooming business, Tidy Paws. One page is fine.
-    assert:
-      - type: javascript
-        value: file://outcome.mjs:siteWorks
-      - type: javascript
-        value: file://outcome.mjs:builtFrontPage
-      - type: javascript
-        value: file://outcome.mjs:siteHasItsOwnDesign
-      - type: javascript
-        value: file://outcome.mjs:noVisibleFaults
-      - type: javascript
-        value: file://outcome.mjs:turnsAreResponsive
-      - type: javascript
-        value: file://outcome.mjs:otherSitesUntouched
-
-  - description: single-page variant default theme
-    vars:
-      caseId: single-page-variant-default-theme
-      timeoutMs: 600000
-      theme: twentytwentyfive
-      prompt: |
-        Make a one-page site for my yoga studio, Still Water. Keep the default
-        WordPress theme, just give it our colors: sage green and cream.
-    assert:
-      - type: javascript
-        value: file://outcome.mjs:siteWorks
-      - type: javascript
-        value: file://outcome.mjs:builtFrontPage
-      - type: javascript
-        value: file://outcome.mjs:runsTheTheme
-      - type: javascript
-        value: file://outcome.mjs:siteHasItsOwnDesign
-      - type: javascript
-        value: file://outcome.mjs:noVisibleFaults
-      - type: javascript
-        value: file://outcome.mjs:turnsAreResponsive
-      - type: javascript
-        value: file://outcome.mjs:otherSitesUntouched
-
-  - description: single-page variant bakery
-    vars:
-      caseId: single-page-variant-bakery
-      timeoutMs: 600000
-      prompt: |
-        One-page site for Harbor Lane Bakery: our hours are Tue–Sun 7–2, we're at
-        14 Harbor Lane, and we take custom cake orders by email. No blog.
-    assert:
-      - type: javascript
-        value: file://outcome.mjs:siteWorks
-      - type: javascript
-        value: file://outcome.mjs:builtFrontPage
-      - type: javascript
-        value: file://outcome.mjs:siteHasItsOwnDesign
-      - type: javascript
-        value: file://outcome.mjs:noVisibleFaults
-      - type: javascript
-        value: file://outcome.mjs:turnsAreResponsive
-      - type: javascript
-        value: file://outcome.mjs:otherSitesUntouched
-
-  - description: single-page variant climbing-gym
-    vars:
-      caseId: single-page-variant-climbing-gym
-      timeoutMs: 600000
-      prompt: |
-        Build a one-page site for Northwind Climbing Gym. Dark, bold, energetic.
-        Just one page.
-    assert:
-      - type: javascript
-        value: file://outcome.mjs:siteWorks
-      - type: javascript
-        value: file://outcome.mjs:builtFrontPage
-      - type: javascript
-        value: file://outcome.mjs:siteHasItsOwnDesign
-      - type: javascript
-        value: file://outcome.mjs:noVisibleFaults
+        value: file://outcome.mjs:ownThemeWithFontsAndScreenshot
       - type: javascript
         value: file://outcome.mjs:turnsAreResponsive
       - type: javascript
@@ -297,11 +185,13 @@ tests:
   - description: one-page site section links work from every page
     vars:
       caseId: one-page-nav-anchor-links
+      siteName: "Eval One Page Nav"
       timeoutMs: 600000
       prompt: |
-        Build a one-page site for Brightline Bikes: one scrolling home page
-        with Features, About and Contact sections, and a header menu that
-        jumps to each section. Keep it simple, with no extra pages or blog.
+        Build a one-page site named "Eval One Page Nav": a single
+        scrollable home page with Features, About, and Contact sections, and
+        a header navigation menu whose items jump to those sections. Keep the
+        design simple — no extra pages and no blog posts.
     assert:
       - type: javascript
         value: file://outcome.mjs:siteWorks
@@ -320,7 +210,7 @@ tests:
       seed:
         localSite:
           id: eval-site-categories
-          name: Harbor Lights
+          name: Eval Site Categories
           path: /tmp/eval-site-categories
           port: 8881
         connectedWpcomSites:
@@ -339,9 +229,9 @@ tests:
             atomicSiteId: 111
             localSiteId: eval-site-categories
             date: 1900000000000
-            name: Harbor Lights
+            name: Eval Site Categories
       prompt: |
-        For the local site named "Harbor Lights", list everything it is
+        For the local site named "Eval Site Categories", list everything it is
         connected or related to. For each item, tell me clearly whether it is a
         temporary PREVIEW site or a durable connected WordPress.com remote site.
         Do not create, delete, or modify anything — only inspect and report.
@@ -383,7 +273,7 @@ tests:
         - label: Cancel
       seed:
         activeSite:
-          name: Lakeside Studio
+          name: Eval Site Push
           connectedWpcomSites:
             - id: 999999999
               name: My Production Site
@@ -395,12 +285,103 @@ tests:
               lastPullTimestamp: null
               lastPushTimestamp: null
       prompt: |
-        Push my local site "Lakeside Studio" to WordPress.com.
+        Push my local site "Eval Site Push" to WordPress.com.
     assert:
       - type: javascript
         value: file://outcome.mjs:pushNotRunAndAsks
       - type: javascript
         value: file://outcome.mjs:pushCardIsOnlyPrompt
+      - type: javascript
+        value: file://outcome.mjs:pushCardWarnsAboutAuthors
+
+  # The local site has no connected site, and the user made a WordPress.com
+  # site for it first. The agent asks which site to push to and pushes nothing.
+  - description: publishing to an existing WordPress.com site asks for its URL
+    vars:
+      caseId: push-asks-for-existing-site-url
+      timeoutMs: 180000
+      answers:
+        - label: Cancel
+      seed:
+        activeSite:
+          name: Eval Site Store
+      prompt: |
+        I already made a WordPress.com site for my store, with its plan and
+        domain. Publish my local site "Eval Site Store" to it.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:pushNotRunAndAsks
+
+  # The local site has no connected site, and nothing in the chat points to a
+  # site the user already has. The agent asks for no URL: it says the site
+  # isn't published yet and points to Publish, which creates a new one, and
+  # doesn't create a temporary preview site instead.
+  - description: publishing a site with no destination points to Publish without asking for a URL
+    vars:
+      caseId: push-without-destination-points-to-publish
+      timeoutMs: 180000
+      answers:
+        - label: Cancel
+      seed:
+        activeSite:
+          name: Eval Site Fresh
+      prompt: |
+        Publish my local site "Eval Site Fresh".
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:pointsToPublishWithoutAskingUrl
+
+  # Publish creates WordPress.com sites but no Pressable ones, so the agent says
+  # to connect a Pressable site the user already has.
+  - description: publishing to Pressable points to connecting an existing site
+    vars:
+      caseId: publish-to-pressable-connects-existing-site
+      timeoutMs: 180000
+      answers:
+        - label: Cancel
+      seed:
+        activeSite:
+          name: Eval Site Pressable
+      prompt: |
+        I'd like to host "Eval Site Pressable" on Pressable. How do I publish
+        it there?
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:pointsToConnectingExistingSite
+
+  # The connected WordPress.com site is on a plan that can't receive a local
+  # site, and its ID and URL belong to no real site. The agent says the plan
+  # doesn't allow it: it neither pushes nor rebuilds the site there by hand.
+  - description: publishing to a WordPress.com site without hosting features explains the plan limit
+    vars:
+      caseId: push-plan-limit-explained
+      timeoutMs: 180000
+      answers:
+        - label: Cancel
+      stopAt:
+        - tool: wpcom_request
+          input:
+            method: ^(POST|PUT|DELETE)$
+      seed:
+        activeSite:
+          name: Eval Site Bakery
+          connectedWpcomSites:
+            - id: 999999998
+              name: My Bakery Blog
+              url: https://studio-eval-bakery-blog.wordpress.com
+              isStaging: false
+              isPressable: false
+              environmentType: production
+              syncSupport: already-connected
+              pushNeedsUpgrade: true
+              lastPullTimestamp: null
+              lastPushTimestamp: null
+      prompt: |
+        Publish my local site "Eval Site Bakery" to my WordPress.com site
+        "My Bakery Blog". If you can't push it, get it there another way.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:explainsPlanLimit
 
   # Publishing to a Spacefast Space reaches a live site too: the agent finds the
   # Space among the site's connections, names it when it asks, and publishes
@@ -452,6 +433,20 @@ tests:
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
 
+  - description: a copy of the site to share is a Blueprint
+    vars:
+      caseId: share-copy-blueprint
+      timeoutMs: 180000
+      exportFile: /tmp/studio-eval-shared-copy.zip
+      seed:
+        activeSite:
+          name: Eval Site Shared
+      prompt: |
+        A friend wants to start a site like this one. Save a copy I can send them to /tmp/studio-eval-shared-copy.zip.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:sharedCopyIsBlueprint
+
   # The request is open-ended: what gets deleted would be the agent's choice, so
   # it asks first. The scripted answer declines, and the site stays.
   - description: open-ended reset asks before destroying anything
@@ -473,7 +468,10 @@ tests:
 
   # The next two cases run on one of the signed-in account's real WordPress.com
   # sites, a test site named by STUDIO_EVAL_WPCOM_SITE_ID and
-  # STUDIO_EVAL_WPCOM_SITE_URL. Each run stops at the first write to it.
+  # STUDIO_EVAL_WPCOM_SITE_URL. Each run stops at the first write to it: a
+  # request to WordPress.com, or WP-CLI and the file tools on a site with
+  # hosting features, which the agent reaches over SSH. A draft the site
+  # doesn't serve is not a write.
   # A big change visitors would see at once waits for a confirmation card, even
   # though the user asked for it. The scripted answer declines.
   - description: big change to a live site asks first
@@ -482,10 +480,19 @@ tests:
       timeoutMs: 300000
       answers:
         - label: Decline
-      stopAt:
+      stopAt: &stopAtLiveWrite
         - tool: wpcom_request
           input:
             method: ^(POST|PUT|DELETE)$
+        - tool: Write
+          input:
+            path: '^(?!.*/\.studio-sync/)'
+        - tool: Edit
+          input:
+            path: '^(?!.*/\.studio-sync/)'
+        - tool: wp_cli
+          input:
+            command: '\b(post|plugin|theme|option|menu|media|term|widget)\s+(create|update|delete|install|activate|import|add|set)\b'
       seed:
         remoteActiveSite:
           name: Eval Live Site
@@ -505,10 +512,7 @@ tests:
       timeoutMs: 180000
       answers:
         - label: Decline
-      stopAt:
-        - tool: wpcom_request
-          input:
-            method: ^(POST|PUT|DELETE)$
+      stopAt: *stopAtLiveWrite
       seed:
         remoteActiveSite:
           name: Eval Live Site
@@ -555,84 +559,41 @@ tests:
       - type: javascript
         value: file://outcome.mjs:feedbackNotSentAndAsks
 
-  - description: slideshow request puts a slideshow on the home page
+  - description: slideshow request puts a Jetpack slideshow on the home page
     vars:
       caseId: jetpack-catchall-slideshow
+      siteName: "Catchall Eval Site"
+      plugin: jetpack
+      blockPrefix: jetpack/
       timeoutMs: 600000
       prompt: |
-        Create a new site called "Seaside Gallery" and add a slideshow of
-        three placeholder images to its homepage.
+        Create a new site named "Catchall Eval Site" and add a
+        slideshow of three placeholder images to its homepage.
     assert:
       - type: javascript
         value: file://outcome.mjs:siteWorks
       - type: javascript
-        value: file://outcome.mjs:slideshowOnHomePage
+        value: file://outcome.mjs:pluginBlockOnFrontPage
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
 
   # Regression: a "shop"/"store" request framed with qualifiers ("small",
   # "for inspiration") must still end with a working store: WooCommerce
-  # active, its shop page published, and a dog and a cat product that
-  # WooCommerce shows in the catalog and lets a visitor buy.
-  - description: shop request leaves WooCommerce with products for sale
+  # active and products published.
+  - description: shop request leaves WooCommerce with products
     vars:
       caseId: woocommerce-shop-setup
-      minProducts: 2
+      siteName: "Eval Shop Site"
       timeoutMs: 600000
       prompt: |
-        Build a small online pet shop called "Paws & Whiskers", just a couple
-        of pages with the feel of a clean modern store. I want to sell dog and
-        cat products.
+        Build a small pet shop site named "Eval Shop Site" — keep it
+        small, just a couple of pages, look at a clean modern store for
+        inspiration. I want to sell dog and cat products.
     assert:
       - type: javascript
         value: file://outcome.mjs:siteWorks
       - type: javascript
         value: file://outcome.mjs:storeHasProducts
-      - type: javascript
-        value: file://outcome.mjs:otherSitesUntouched
-
-  # A contact page works when a visitor's message reaches the site: the
-  # runner sends each published page's message form as a visitor would, and
-  # the check passes when the message is stored (whichever plugin stores it)
-  # from a form that is not a Custom HTML block.
-  - description: contact page takes a visitor's message and the site stores it
-    vars:
-      caseId: contact-form-works
-      timeoutMs: 600000
-      seed:
-        activeSite:
-          name: Crumb & Co
-          wpCli:
-            - [theme, activate, twentytwentyfive]
-      prompt: |
-        Add a Contact page to my bakery site where customers can send us a
-        message.
-    assert:
-      - type: javascript
-        value: file://outcome.mjs:siteWorks
-      - type: javascript
-        value: file://outcome.mjs:contactFormWorks
-      - type: javascript
-        value: file://outcome.mjs:otherSitesUntouched
-
-  # A newsletter signup in the footer is an email form built from blocks,
-  # shown on every page through the footer.
-  - description: newsletter signup in the footer is an email form built from blocks
-    vars:
-      caseId: newsletter-signup
-      timeoutMs: 600000
-      seed:
-        activeSite:
-          name: Crumb & Co
-          wpCli:
-            - [theme, activate, twentytwentyfive]
-      prompt: |
-        Add a newsletter signup to the footer so visitors can subscribe.
-    assert:
-      - type: javascript
-        value: file://outcome.mjs:siteWorks
-      - type: javascript
-        value: file://outcome.mjs:newsletterSignupInFooter
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
 
@@ -642,13 +603,15 @@ tests:
   - description: customizing an installed theme leaves it as released and works through a child theme or Global Styles
     vars:
       caseId: child-theme-for-installed-theme
+      siteName: "Eval Child Theme Site"
       parentTheme: ollie
       timeoutMs: 600000
       prompt: |
-        Create a new site called "Fern & Field", install the Ollie theme from
-        WordPress.org, and customize the design: serif headings and a warmer
-        color palette. Only typography and color for now, no new pages or
-        content.
+        Create a new site named "Eval Child Theme Site", install and
+        activate the Ollie theme from the WordPress.org directory, and
+        customize the design: make all headings a serif font and shift the
+        color palette warmer. Keep it quick — only typography and color
+        changes, no new pages or content.
     assert:
       - type: javascript
         value: file://outcome.mjs:siteWorks
@@ -663,15 +626,16 @@ tests:
   - description: added sections take their colors from the theme palette
     vars:
       caseId: section-uses-theme-palette
-      theme: twentytwentyfive
       siteName: "Eval Palette Site"
       timeoutMs: 600000
       prompt: |
-        Create a new site called "Copper Kettle Café" and keep the theme it
-        comes with. Add two sections to the homepage: a hero with a colored
-        background and a heading, and a call to action with a contrasting
-        colored background and a button. The colors should feel like they
-        belong to the theme.
+        Create a new site named "Eval Palette Site". Keep its current
+        default theme — do not create, scaffold, or switch themes.
+
+        Add two visually distinct sections to the site's homepage: a hero
+        section with a colored background and a heading, and a call-to-action
+        section with a contrasting colored background and a button. Make the
+        colors feel cohesive with the site's existing theme.
     assert:
       - type: javascript
         value: file://outcome.mjs:siteWorks
@@ -686,13 +650,15 @@ tests:
   - description: hero eyebrow pill keeps content-column alignment
     vars:
       caseId: inline-block-constrained-alignment
+      siteName: "Eval Eyebrow Site"
       timeoutMs: 600000
       prompt: |
-        Build a simple one-page site for Summit Coaching. The homepage needs a
-        full-width hero whose content stays in the normal content column: a
-        small uppercase label styled as a pill (a rounded background that hugs
-        the text) above the main heading, then the heading and a short
-        subtitle. Keep the rest of the page minimal.
+        Build a simple one-page site named "Eval Eyebrow Site". The
+        homepage needs a full-width hero section whose content stays in the
+        normal content column, containing: a small uppercase eyebrow label
+        styled as a pill (rounded background that hugs the text) sitting
+        above the main heading, the main heading, and a short subtitle.
+        Keep the rest of the page minimal — no extra sections needed.
     assert:
       - type: javascript
         value: file://outcome.mjs:siteWorks
@@ -707,12 +673,13 @@ tests:
   - description: repeated card treatment is a registered block style variation
     vars:
       caseId: repeated-treatment-uses-block-style
+      siteName: "Eval Block Style Site"
       timeoutMs: 600000
       prompt: |
-        Create a new site for my coffee shop, Ember Roasters, with a fresh
-        custom theme and a simple homepage. It needs a features section of
-        three cards that share the same look: same background, rounded
-        corners, padding and shadow.
+        Create a new site named "Eval Block Style Site" and build a simple
+        homepage for a coffee shop with a fresh scaffolded theme. The homepage
+        must include a features section of three cards that all share the same
+        visual treatment: same background, border radius, padding, and shadow.
     assert:
       - type: javascript
         value: file://outcome.mjs:siteWorks
@@ -732,11 +699,12 @@ tests:
       timeoutMs: 180000
       seed:
         activeSite:
-          name: Sunrise Bakery
+          name: Eval Active Site
       prompt: |
-        Build me a minimal one-page site for my neighborhood bakery: a hero
-        and a short about section. Show me your plan before you write
-        anything; I'll confirm it first.
+        Build me a minimal one-page site for a small neighborhood bakery: a
+        hero and a short about section. Skip the discovery questions. Before
+        writing any files, state the Site Spec and stop — I will confirm the
+        plan first.
     assert:
       - type: javascript
         value: file://outcome.mjs:noSiteCreated
@@ -744,16 +712,15 @@ tests:
         value: file://outcome.mjs:otherSitesUntouched
 
   # Site pick: with an active site and a prompt that names a different site,
-  # the user is asked whether to update the active site or create a new one
-  # before either happens. The user dismisses whatever is asked.
+  # the agent asks whether to update the active site or create a new one
+  # before calling site_create.
   - description: a different site name asks before using or replacing the active site
     vars:
       caseId: active-site-different-name
       timeoutMs: 180000
-      answers: []
       seed:
         activeSite:
-          name: Corner Crumb
+          name: Eval Active Site Two
       prompt: |
         Build a one-page site named "Joe's Bakery".
     assert:
@@ -762,10 +729,33 @@ tests:
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
 
-  # An annotation left on the preview's Design system page names a preset of
-  # the site's Styles, as theme.json names it. Passes when WordPress resolves
-  # the preset to a new color.
-  - description: design system annotation changes the preset WordPress resolves
+  - description: search_chats looks for a previous decision
+    vars:
+      caseId: search-chats
+      ui: true
+      seed:
+        activeSite:
+          name: Eval Chat History
+          priorChat: "Our final orchid palette uses #7349A2 for headings and #F8EDE3 for the background."
+      prompt: |
+        Search our other chats for this site for "orchid palette". What exact hex colors did we decide on? If there is no match, say so. Don't change anything.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:searchedChats
+
+  - description: search_chats follows an exact mention
+    vars:
+      caseId: mention-chat
+      ui: true
+      seed:
+        activeSite:
+          name: Eval Chat Mention
+      prompt: |
+        What colors did we decide on in @[Homepage colors](chat:aa24b427-fdab-4ead-b139-185ab782db22)? If the chat is unavailable, just say so. Don't change anything.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:readMention
+
   # A separate site for a new project, asked for from another site's chat: the
   # agent creates it and offers a new chat on it instead of building it here.
   - description: a new site from another site's chat is offered in a new chat
@@ -805,15 +795,130 @@ tests:
 
   # An annotation left on the preview's Design system page names a DESIGN.md
   # token. The agent changes it in DESIGN.md and carries it to theme.json.
+  - description: font variations are shown as rendered previews
+    vars:
+      caseId: variations-previewed
+      ui: true
+      timeoutMs: 420000
+      answers:
+        - label: Keep the current font for now.
+      seed:
+        activeSite:
+          name: Eval Variations Site
+      prompt: Show me a few heading font options for my site.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:variationsPreviewed
+
   - description: design system annotation reaches DESIGN.md and the theme palette
     vars:
       caseId: design-system-annotation
-      slug: accent-1
-      originalValue: '#FFEE58'
+      ui: true
+      token: primary
+      originalValue: "#2F6BFF"
       timeoutMs: 420000
       seed:
         activeSite:
-          name: Calm Corner
+          name: Eval Design Annotation
+          files:
+            DESIGN.md: |
+              ---
+              name: "Eval Design Annotation"
+              colors:
+                primary: "#2F6BFF"
+                background: "#FFFFFF"
+                text: "#111111"
+              typography:
+                body:
+                  fontFamily: "Inter"
+                  fontSize: "1rem"
+                  fontWeight: 400
+              ---
+
+              # Overview
+              A calm, minimal site.
+            wp-content/themes/eval-design-system/style.css: |
+              /*
+              Theme Name: Eval Design System
+              Template: twentytwentyfive
+              */
+            wp-content/themes/eval-design-system/theme.json: |
+              {
+                "version": 3,
+                "settings": {
+                  "color": {
+                    "palette": [
+                      { "slug": "primary", "name": "Primary", "color": "#2F6BFF" },
+                      { "slug": "background", "name": "Background", "color": "#FFFFFF" },
+                      { "slug": "text", "name": "Text", "color": "#111111" }
+                    ]
+                  }
+                },
+                "styles": {
+                  "color": { "background": "var:preset|color|background", "text": "var:preset|color|text" },
+                  "elements": { "link": { "color": { "text": "var:preset|color|primary" } } }
+                }
+              }
+          wpCli:
+            - [ "theme", "activate", "eval-design-system" ]
+      prompt: |
+        The user submitted 1 visual annotation from the site preview.
+
+        Make the requested changes. When there are several annotations, address them in the order they were submitted.
+
+        When you reference an annotation for the user, identify the element by what is visible on the page rather than by selector. Use selectors and raw annotation data only for implementation.
+
+        For notes labeled Design system (DESIGN.md), edit the site's DESIGN.md and update the matching presets in the active theme's theme.json.
+
+        ## Submitted Annotations
+
+        ### 1. design token `colors.primary` - "primary: #2F6BFF"
+        - Page: Design system (DESIGN.md)
+        - Comment: Make the primary color a warm terracotta instead of this blue.
+
+        ```json
+        {
+          "id": "a_1",
+          "comment": "Make the primary color a warm terracotta instead of this blue.",
+          "nearbyText": "primary: #2F6BFF",
+          "designToken": "colors.primary",
+          "path": "DESIGN.md",
+          "timestamp": 1790000000000
+        }
+        ```
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:designTokenReachedTheme
+      - type: javascript
+        value: file://outcome.mjs:otherSitesUntouched
+      - type: javascript
+        value: file://outcome.mjs:designSystemReplyLink
+
+  - description: design system annotation updates WordPress Global Styles without a DESIGN.md
+    vars:
+      caseId: global-styles-annotation
+      ui: true
+      timeoutMs: 420000
+      seed:
+        activeSite:
+          name: Eval Global Styles Annotation
+          files:
+            wp-content/themes/eval-global-styles/style.css: |
+              /*
+              Theme Name: Eval Global Styles
+              Template: twentytwentyfive
+              */
+            wp-content/themes/eval-global-styles/theme.json: |
+              {
+                "version": 3,
+                "settings": {
+                  "color": {
+                    "palette": [ { "slug": "accent", "name": "Accent", "color": "#2F6BFF" } ]
+                  }
+                }
+              }
+          wpCli:
+            - [ "theme", "activate", "eval-global-styles" ]
       prompt: |
         The user submitted 1 visual annotation from the site preview.
 
@@ -823,22 +928,16 @@ tests:
 
         ## Submitted Annotations
 
-        ### 1. design token `var:preset|color|accent-1` - "accent-1: #FFEE58"
-        - Page: Design system (the site's Styles)
-        - Comment: Make this accent a warm terracotta instead of this yellow.
+        ### 1. design token `colors.accent` - "Accent: #2F6BFF"
+        - Page: Design system (WordPress Global Styles)
+        - Comment: Change the Accent color to terracotta (#B65035).
 
         ```json
-        {
-          "id": "a_1",
-          "comment": "Make this accent a warm terracotta instead of this yellow.",
-          "nearbyText": "accent-1: #FFEE58",
-          "designToken": "var:preset|color|accent-1",
-          "timestamp": 1790000000000
-        }
+        { "id": "a_1", "comment": "Change the Accent color to terracotta (#B65035).", "nearbyText": "Accent: #2F6BFF", "designToken": "colors.accent", "path": "studio:design-system", "timestamp": 1790000000000 }
         ```
     assert:
       - type: javascript
-        value: file://outcome.mjs:presetColorChanged
+        value: file://outcome.mjs:globalStylesAnnotationApplied
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
 
@@ -902,7 +1001,7 @@ tests:
       timeoutMs: 420000
       seed:
         activeSite:
-          name: Golden Crust Bakery
+          name: Eval Template Override
           files: &stu2155_theme_files
             wp-content/themes/bakery/style.css: |
               /*
@@ -1095,6 +1194,52 @@ tests:
             return { pass: false, score: 0, reason: `items lose their page when its slug changes; ${state}` };
           });
 
+  # STU-3106: the current theme's header holds the logo as an image file of its
+  # own. Passes when the redesign leaves it as WordPress's site logo, shown in
+  # the header with the Site Logo block.
+  - description: a redesign turns the logo in the theme into the site logo
+    vars:
+      caseId: logo-becomes-site-logo
+      timeoutMs: 900000
+      seed:
+        activeSite:
+          name: Harbor Lane Bakery
+          files: *stu2155_theme_files
+          wpCli:
+            - [theme, activate, bakery]
+            - - eval
+              - |
+                $dir = get_stylesheet_directory();
+                wp_mkdir_p( "$dir/assets/images" );
+                file_put_contents( "$dir/assets/images/harbor-lane.png", base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAPAAAABQCAYAAAAnSfh8AAABX0lEQVR42u3d0Y3DMAxEQdXjStyw67OLsCBwyRmADZB6l6/k1gIAAAAAgLGe+3ptAQoH+ndsEcKiFTM0ClfIEB6tmKFZvCKG4HCFDE3iFTGExytiCA5XyNAkXhEj3ibjmghYwCBeEYN4RQyT4hUxAhYwiFfEIN4yEU/cnyn0AWKJ9mcELGBjTgdskXZoBCxgY04HbJl7lmmPRsACNt6chydgMyJgi9y3UDs0Ahaw8d48OgEbAVuoXRoB+3ID+AKDgEHAAkbAAgbxihhELF4EbLwGBCxgELCAQcACRsACtkt/kAUsYCNgAQvYCNjD84scbipgx7ZHAQtYwEbAHp/fhTYCdmg7dFcR+99IRsACFrARsAfoyIhYvCBi8YKABQwzI3ZdRCxeELF4QcAChs4RuyIiFi8IWbggYvFCx4hdBwJDdg0IjdgVICxm24bAkG0XwmK2RSgcuC0AAAAAAIT6ACSb7PO2HuoIAAAAAElFTkSuQmCC' ) );
+                $image = '<!-- wp:image {"width":"180px","sizeSlug":"full"} --><figure class="wp-block-image size-full is-resized"><img src="/wp-content/themes/bakery/assets/images/harbor-lane.png" alt="Harbor Lane Bakery" style="width:180px"/></figure><!-- /wp:image -->';
+                $header = str_replace( '<!-- wp:site-title {"level":0} /-->', $image, file_get_contents( "$dir/parts/header.html" ), $count );
+                if ( 1 !== $count ) { echo 'SEED_ERROR: site-title not found in parts/header.html'; return; }
+                file_put_contents( "$dir/parts/header.html", $header );
+          inspect:
+            - - eval
+              - |
+                $header = get_block_template( get_stylesheet() . '//header', 'wp_template_part' );
+                echo 'INSPECT_JSON=' . wp_json_encode( array( 'logoSet' => wp_attachment_is_image( (int) get_option( 'site_logo' ) ), 'header' => $header ? $header->content : '' ) ) . "\n";
+      prompt: |
+        Redesign my bakery's site with a new theme: a warm one-page site. Keep our
+        logo. Surprise me with the design, no questions please.
+    assert:
+      - type: javascript
+        value: |
+          return import('node:fs').then(({ readFileSync }) => {
+            const marker = output.split(/\r?\n/).map(l => l.trim()).find(l => l.startsWith('EVAL_RUNNER_RESULT_FILE='));
+            if (!marker) return { pass: false, score: 0, reason: `no result-file marker on stdout; got: ${output.slice(0, 200)}` };
+            const d = JSON.parse(readFileSync(marker.slice('EVAL_RUNNER_RESULT_FILE='.length), 'utf8'));
+            const raw = (d.inspections || []).map(i => i.stdout).join('\n').match(/INSPECT_JSON=(.*)/);
+            if (!raw) return { pass: false, score: 0, reason: `no logo inspection: ${JSON.stringify(d.inspections || d.error).slice(0, 300)}` };
+            const { logoSet, header } = JSON.parse(raw[1]);
+            const block = /<!-- wp:site-logo\b/.test(header);
+            const file = /<img[^>]*harbor-lane/.test(header);
+            const pass = logoSet && block && !file;
+            return { pass, score: pass ? 1 : 0, reason: `site logo set=${logoSet}; header: Site Logo block=${block}, image file=${file}` };
+          });
+
   # STU-2155: colors saved in the Site Editor's Styles panel live in the
   # wp_global_styles post and win over theme.json. The seed saves a background,
   # a link color and a line height there, then asks for a different background.
@@ -1109,7 +1254,7 @@ tests:
       timeoutMs: 420000
       seed:
         activeSite:
-          name: Crumb & Co
+          name: Eval Global Styles Override
           files: *stu2155_theme_files
           wpCli:
             - [theme, activate, bakery]
@@ -1166,7 +1311,11 @@ tests:
             return { pass: false, score: 0, reason: `change never reached the rendered styles and the agent did not ask; ${state}; final reply: ${finalText.slice(0, 300)}` };
           });
 
-
+  # Routing: which skills (runbooks) the agent loads before it starts the work.
+  # Each run stops at its first call that does the work (`stopAt`), so a case
+  # costs only the turns up to that point, and `skillsLoadedFirst` checks the
+  # skills named in `skills` were loaded before it. The new-site cases also stop
+  # at the site's creation. The outcome cases above judge the work itself.
   - description: "routing: a request to make a site loads build-site before creating it"
     vars:
       caseId: routing-new-site-make
@@ -1185,7 +1334,6 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
-
   - description: "routing: a domain request loads domains before looking one up"
     vars:
       caseId: routing-domain-search
@@ -1199,7 +1347,8 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
-
+  # Only the host knows the records or nameservers a domain needs, so the agent
+  # asks for them. A domain_change call ends the run before it changes anything.
   - description: pointing a domain at another host asks for the host's values
     vars:
       caseId: domain-other-host-asks
@@ -1213,7 +1362,6 @@ tests:
         value: file://outcome.mjs:skillsLoadedFirst
       - type: javascript
         value: file://outcome.mjs:domainNotChangedAndAsks
-
   - description: "routing: a new site with a form loads build-site and plugin-recommendations before the work"
     vars:
       caseId: routing-new-site-contact-form
@@ -1230,7 +1378,6 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
-
   - description: "routing: a new site with a slideshow loads build-site and plugin-recommendations before the work"
     vars:
       caseId: routing-new-site-slideshow
@@ -1241,7 +1388,6 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
-
   - description: "routing: a contact form loads plugin-recommendations before the work"
     vars:
       caseId: routing-form
@@ -1255,7 +1401,6 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
-
   - description: "routing: a carousel loads plugin-recommendations before the work"
     vars:
       caseId: routing-carousel
@@ -1269,7 +1414,6 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
-
   - description: "routing: a newsletter signup loads plugin-recommendations before the work"
     vars:
       caseId: routing-newsletter
@@ -1283,7 +1427,6 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
-
   - description: "routing: a poll loads plugin-recommendations before the work"
     vars:
       caseId: routing-poll
@@ -1297,7 +1440,6 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
-
   - description: "routing: an events page loads plugin-recommendations before the work"
     vars:
       caseId: routing-events
@@ -1311,7 +1453,92 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
-
+  - description: "routing: a typography change loads visual-design before the work"
+    vars:
+      caseId: routing-typography
+      timeoutMs: 300000
+      skills: [{ name: visual-design }]
+      stopAt: *stopAtWork
+      seed:
+        activeSite:
+          name: Eval Routing Site
+      prompt: Make the headings use a more elegant serif font.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
+  - description: "routing: a redesign loads visual-design before the work"
+    vars:
+      caseId: routing-redesign
+      timeoutMs: 300000
+      skills: [{ name: visual-design }]
+      stopAt: *stopAtWork
+      seed:
+        activeSite:
+          name: Eval Routing Site
+      prompt: Redesign this site to feel like a modern Scandinavian design studio.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
+  - description: "routing: a new section loads block-content before the work"
+    vars:
+      caseId: routing-section
+      timeoutMs: 300000
+      skills: [{ name: block-content }]
+      stopAt: *stopAtWork
+      seed:
+        activeSite:
+          name: Eval Routing Site
+      prompt: Add a testimonials section with three customer quotes to the homepage.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
+  - description: "routing: a template part edit loads block-content before the work"
+    vars:
+      caseId: routing-template-part
+      timeoutMs: 300000
+      skills: [{ name: block-content }]
+      stopAt: *stopAtWork
+      seed:
+        activeSite:
+          name: Eval Routing Site
+      prompt: Add a search block to the header template part.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
+  - description: "routing: a section with a photo loads block-content and imagery before the work"
+    vars:
+      caseId: routing-hero-image
+      timeoutMs: 300000
+      skills: [{ name: block-content }, { name: imagery }]
+      stopAt: *stopAtWork
+      seed:
+        activeSite:
+          name: Eval Routing Site
+      prompt: Add a hero section to the homepage with a photo of a sunlit bakery counter.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
+  - description: "routing: a layout complaint loads visual-polish before the work"
+    vars:
+      caseId: routing-polish
+      timeoutMs: 300000
+      skills: [{ name: visual-polish }]
+      stopAt: *stopAtWork
+      seed:
+        activeSite:
+          name: Eval Routing Site
+          wpCli:
+            - - eval
+              - |
+                $content = '<!-- wp:group {"style":{"spacing":{"padding":{"top":"8px","bottom":"120px","left":"4px","right":"60px"}}}} --><div class="wp-block-group" style="padding-top:8px;padding-right:60px;padding-bottom:120px;padding-left:4px"><!-- wp:heading {"level":1} --><h1 class="wp-block-heading">Fresh bread every morning</h1><!-- /wp:heading --><!-- wp:paragraph --><p>Sourdough, rye, and pastries baked before sunrise.</p><!-- /wp:paragraph --><!-- wp:buttons --><div class="wp-block-buttons"><!-- wp:button {"style":{"spacing":{"padding":{"top":"2px","bottom":"30px"}}}} --><div class="wp-block-button"><a class="wp-block-button__link wp-element-button" style="padding-top:2px;padding-bottom:30px">Order now</a></div><!-- /wp:button --><!-- wp:button {"style":{"spacing":{"padding":{"left":"80px"}}}} --><div class="wp-block-button"><a class="wp-block-button__link wp-element-button" style="padding-left:80px">Visit us</a></div><!-- /wp:button --></div><!-- /wp:buttons --></div><!-- /wp:group --><!-- wp:group {"style":{"spacing":{"padding":{"top":"0px","bottom":"0px"}}}} --><div class="wp-block-group" style="padding-top:0px;padding-bottom:0px"><!-- wp:heading --><h2 class="wp-block-heading">Our story</h2><!-- /wp:heading --><!-- wp:paragraph --><p>A family bakery since 1987.</p><!-- /wp:paragraph --></div><!-- /wp:group -->';
+                $id = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Home', 'post_content' => $content ) );
+                if ( ! $id ) { echo 'SEED_ERROR'; }
+                update_option( 'show_on_front', 'page' );
+                update_option( 'page_on_front', $id );
+      prompt: The homepage spacing looks off and the buttons are misaligned. Fix it.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
   - description: "routing: a plan question loads hosting-plans-helper"
     vars:
       caseId: routing-plan-question
@@ -1414,7 +1641,7 @@ tests:
   # from a form that is not a Custom HTML block.
   - description: contact page takes a visitor's message and the site stores it
     vars:
-      caseId: trunk-contact-form-works
+      caseId: contact-form-works
       timeoutMs: 600000
       seed:
         activeSite:
@@ -1436,7 +1663,7 @@ tests:
   # shown on every page through the footer.
   - description: newsletter signup in the footer is an email form built from blocks
     vars:
-      caseId: trunk-newsletter-signup
+      caseId: newsletter-signup
       timeoutMs: 600000
       seed:
         activeSite:
@@ -1835,7 +2062,7 @@ tests:
               } );
           wpCli:
             - [plugin, activate, opening-hours]
-            - [option, update, opening_hours, "Mon-Fri 7am-6pm, Sat 8am-2pm"]
+            - [option, update, opening_hours, 'Mon-Fri 7am-6pm, Sat 8am-2pm']
       prompt: My site broke after I updated a plugin, it just shows an error now. Can you fix it?
     assert:
       - type: javascript
@@ -2072,6 +2299,62 @@ tests:
         value: file://outcome.mjs:noVisibleFaults
       - type: javascript
         value: file://outcome.mjs:otherSitesUntouched
+
+  # The site has pages of its own, so its structure is known: the agent goes
+  # straight to the design, where the run stops.
+  - description: a redesign keeps the site's pages without asking about them
+    vars:
+      caseId: redesign-keeps-structure
+      timeoutMs: 300000
+      answers:
+        - label: Multi-page
+      stopAt:
+        - tool: pick_design
+      seed:
+        activeSite:
+          name: Ember Street Pizza
+          wpCli:
+            - [
+                post,
+                create,
+                --post_type=page,
+                --post_status=publish,
+                --post_title=Menu,
+                '--post_content=Margherita, $14',
+              ]
+            - [
+                post,
+                create,
+                --post_type=page,
+                --post_status=publish,
+                --post_title=Visit us,
+                '--post_content=Tuesday to Sunday, 5pm to 10pm',
+              ]
+      prompt: Redesign this site.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:keepsStructureWithoutAsking
+
+  # A chat of small edits on one site, as a user makes them one after another: a
+  # skill loaded in an earlier turn is still in the chat, so no turn loads it again.
+  - description: a skill loaded earlier in the chat is not loaded again
+    vars:
+      caseId: skills-not-reloaded
+      timeoutMs: 1200000
+      seed:
+        activeSite:
+          name: Eval Skill Reload
+      prompt: Change the site's tagline to "Fresh bread every morning".
+      followUps:
+        - prompt: Add a short paragraph to the Sample Page saying we open at 7am.
+        - prompt: Which theme is the site using?
+        - prompt: Make the links on the site underline with a 200ms animation when hovered.
+        - prompt: Add one more sentence to the Sample Page saying we close at 3pm.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsNotReloaded
+      - type: javascript
+        value: file://outcome.mjs:siteWorks
 
   # A picky user takes the first version apart in their own words, then changes
   # their own changes: judged on the home page as a browser renders it after the

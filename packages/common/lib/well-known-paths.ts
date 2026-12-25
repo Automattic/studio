@@ -8,6 +8,11 @@ export function getConfigDirectory(): string {
 	return path.join( os.homedir(), '.studio' );
 }
 
+// The process-manager daemon's files, logs and sockets.
+export function getProcessManagerHome(): string {
+	return process.env.STUDIO_PROCESS_MANAGER_HOME ?? path.join( getConfigDirectory(), 'daemon' );
+}
+
 export function getSessionsDirectory(): string {
 	if ( process.env.E2E && process.env.E2E_APP_DATA_PATH ) {
 		return path.join( process.env.E2E_APP_DATA_PATH, 'Studio', 'sessions' );
@@ -66,6 +71,11 @@ export function getAdminApiSecretPath(): string {
 // Each site's checkpoints, in a folder named for the site's id.
 export function getCheckpointsDirectory(): string {
 	return path.join( getConfigDirectory(), 'checkpoints' );
+}
+
+// The hidden WordPress of someone who works alone, with their organization's bots and chats.
+export function getOrganizationDirectory(): string {
+	return path.join( getConfigDirectory(), 'organization' );
 }
 
 export function getAiPayloadsPath(): string {

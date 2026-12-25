@@ -1,5 +1,8 @@
+import '@studio/agent/node/platform';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { type AgentMessage, type AgentTool } from '@earendil-works/pi-agent-core';
 import {
 	isContextOverflow,
@@ -23,65 +26,51 @@ import {
 	SettingsManager,
 	type AgentSession,
 	type AgentSessionEvent,
-	SessionManager,
+	type SessionManager,
+	type ToolDefinition,
 } from '@earendil-works/pi-coding-agent';
 import { readSkillsForAgent } from '@studio/common/lib/global-skills';
-import { type UserSkill } from '@studio/common/lib/user-skills';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
+import { type UserSkill } from '@studio/common/lib/user-skills';
 import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
+import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
 import { type TSchema } from 'typebox';
-import { environmentFacts } from '@studio/agent/node/environment-facts';
+import { withDesignSystemPreview } from '@studio/agent/node/design-system-preview';
+import { chatMediaContext } from '@studio/agent/core/chat-media';
+import { prepareLiveGalleryEdit, type LiveGalleryEdit } from '@studio/agent/core/live-gallery-edit';
+import { getFileToolPrompt } from '@studio/agent/core/file-tool-prompts';
 import { readGlobalInstructions } from '@studio/agent/node/global-instructions';
+import { createConnectionStream } from '@studio/agent/core/models';
 import {
-	describeOpenProblems,
-	describeStillInvalid,
-	withoutNoted,
-} from '@studio/agent/node/open-problems';
-import { SiteChanges } from '@studio/agent/node/site-changes';
-import { readActiveSiteFacts } from '@studio/agent/node/site-facts';
-import { createSiteNotes } from '@studio/agent/node/site-notes';
+	getPendingWork,
+	runWithPendingWork,
+	type PendingWork,
+} from '@studio/agent/core/pending-work';
+import { createResultNotes } from '@studio/agent/node/result-notes';
+import { withBlockMarkupReview } from '@studio/agent/core/block-markup-review';
+import { createLiveFileTools, serverPath } from '@studio/agent/node/runtime/live-file-tools';
+import { findActiveSiteDesign, readSiteFacts } from '@studio/agent/node/site-facts';
+import {
+	buildSystemPrompt,
+	buildTurnContext,
+	type SiteBot,
+	type ToolPromptContribution,
+} from '@studio/agent/core/system-prompt';
+import { assertToolCallAllowed } from '@studio/agent/node/tool-safety';
+import { resolveConversationTools } from '@studio/agent/node/tools';
 import {
 	findLastAssistant,
+	getAgentEndTurnResult,
 	getEmptyStopContinuation,
 	isEmptyStop,
 	MAX_EMPTY_STOP_CONTINUES,
 } from '@studio/agent/protocol/session-events';
 import { DEFAULT_THINKING_LEVEL } from '@studio/agent/protocol/thinking';
-import { createConnectionStream } from '@studio/agent/node/models';
-import { studioMessage } from '@studio/agent/node/studio-message';
-import { openSite } from '../site-access';
-import { createLiveFileTools } from './live-file-tools';
-import { findActiveSiteDesign } from '../site-selection';
-import { withLiveBlockEditors } from '../block-validator';
-import { getSiteEmailDirectory } from '@studio/common/sites/site-email-path';
-import { buildSystemPrompt, buildTurnContext } from '@studio/agent/node/system-prompt';
-import { resolveConversationTools } from '@studio/agent/node/tools';
-import { withStringEdits } from '@studio/agent/node/tools/edit-arguments';
-import { withDefaultTimeout } from './bash-timeout';
-import { placeCallNotes } from './call-notes';
-import { createConfirmer } from './confirmation';
-import { FileViews } from './file-views';
-import {
-	endsTurn,
-	OPEN_PROBLEMS_TYPE,
-	withoutContinuedReplies,
-	withoutReplyText,
-} from './held-reply';
-import { createMcpTools, isUserMcpTool, readMcpServers } from './mcp-tools';
-import { changesPreview } from './preview-reload';
-import { getSessionState, shareSessionState, type SessionState } from './session-state';
-import { SitePin } from './site-pin';
-import { SkillToolScope } from './skill-tool-scope';
-import { agentShell, ensureStudioShimDirectory, getStudioShims } from './studio-wp-shim';
-import { createSubagentTool } from './subagent';
-import { withTextOnlyImages } from './text-only-read';
-import { AfterChecks, toToolDefinition } from './tool-checks';
-import { type StudioToolPayloadGuardState, updateStudioToolPayloadGuardState } from './tool-safety';
-import { serveWpCli } from './wp-cli-server';
+import type { StudioAgentHost } from '@studio/agent/core/host';
+import type { AnyStudioAgentTool } from '@studio/agent/core/tools/define-tool';
+import type { AskUserHandler, ShowQuestionsHandler, SiteInfo } from '@studio/agent/core/types';
 import type { StudioChatImage } from '@studio/agent/protocol/chat-images';
-import type { StudioAgentHost } from '@studio/agent/node/host';
-import type { AskUserHandler, SiteInfo } from '@studio/agent/node/types';
-import type { AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/providers';
+import type { AgentClient, AiConnection, LiveSiteAccess, ThinkingLevel } from '@studio/providers';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AgentToolAny = AgentTool< any >;
@@ -198,33 +187,30 @@ function createOverflowEnding( ai: AiConnection ) {
 export interface StudioAgentTurnConfig {
 	prompt: string;
 	images?: StudioChatImage[];
+	liveGalleryEdit?: LiveGalleryEdit;
 	session: SessionManager;
 	// The model to run on, as the provider serving it connects to it.
 	ai: AiConnection;
 	// How much the model thinks; without it, Studio's default.
 	thinking?: ThinkingLevel;
 	activeSite?: SiteInfo | null;
+	// The bot that answers, in place of Studio Code.
+	bot?: SiteBot;
+	// Where the user talks to Studio Code from (`@studio/agent/core/clients`).
+	client?: AgentClient;
 	onAskUser?: AskUserHandler;
-	// Answers the harness's confirmations of irreversible calls. Defaults to
-	// onAskUser; a scripted user (the eval runner) answers without exposing
-	// AskUserQuestion to the agent.
-	onConfirm?: AskUserHandler;
+	// Shows AskUserQuestion's questions in the chat, which ends the turn; see `ConversationToolsOptions`.
+	onShowQuestions?: ShowQuestionsHandler;
+	// Nobody is there to answer `onAskUser` in this turn, which then only records what is asked.
+	unattended?: boolean;
 	onEvent: ( event: AgentSessionEvent ) => void;
-	// A turn run for another turn's subagent call, which runs no subagents of its own.
-	subagentOf?: SubagentParent;
-}
-
-/**
- * The turn running a subagent: the subagent shares its session's state and
- * its check of what calls change, so each agent hears what Studio finds in
- * what it wrote, and the parent turn's own checks cover the rest.
- */
-interface SubagentParent {
-	state: SessionState;
-	siteChanges: SiteChanges;
+	// The turn starts and stops signing in to the live site it works on, before the agent starts. A
+	// turn that reuses a connection an earlier one left open doesn't.
+	onConnecting?: ( connecting: boolean ) => void;
 }
 
 interface ResolvedStudioAgentTurnConfig extends StudioAgentTurnConfig {
+	declinedActions: Set< string >;
 	host: StudioAgentHost;
 }
 
@@ -234,8 +220,6 @@ export interface StudioAgentTurnHandle {
 	steer( text: string, images?: StudioChatImage[] ): Promise< boolean >;
 	/** Whether `name` is one of the turn's registered tools, not a name the model made up. */
 	hasTool( name: string ): boolean;
-	/** The system prompt the turn's model requests carry, once its session is set up. */
-	systemPrompt(): string | undefined;
 }
 
 export function runStudioAgentTurn(
@@ -244,52 +228,64 @@ export function runStudioAgentTurn(
 ): StudioAgentTurnHandle {
 	const controller = new AbortController();
 	let activeSession: AgentSession | undefined;
-	let systemPrompt: string | undefined;
+	const steering: StudioChatImage[][] = [];
 	let resolveReady!: () => void;
-	const ready = new Promise< void >( ( resolve ) => {
+	let ready = new Promise< void >( ( resolve ) => {
 		resolveReady = resolve;
 	} );
-	const resolvedConfig: ResolvedStudioAgentTurnConfig = { ...config, host };
+	const resolvedConfig: ResolvedStudioAgentTurnConfig = {
+		...config,
+		host,
+		declinedActions: new Set(),
+	};
 
 	if ( ! fs.existsSync( host.sitesRoot ) ) {
 		fs.mkdirSync( host.sitesRoot, { recursive: true } );
 	}
 
-	const result = runAgentSessionTurn( resolvedConfig, controller, ( session ) => {
+	const result = runAgentSessionTurn( resolvedConfig, controller, steering, ( session ) => {
 		activeSession = session;
-		systemPrompt = session?.systemPrompt ?? systemPrompt;
 		resolveReady();
 	} );
 
 	return {
 		result,
-		async steer( text, images = [] ) {
-			await ready;
-			if ( ! activeSession || controller.signal.aborted ) return false;
-			await activeSession.steer(
-				text,
-				images.map( ( image ) => ( {
-					type: 'image' as const,
-					mimeType: image.mimeType,
-					data: image.dataBase64,
-				} ) )
+		steer( text, images = [] ) {
+			// Pi delivers queued user messages in submission order.
+			const delivered = ready.then( async () => {
+				if ( ! activeSession || controller.signal.aborted ) return false;
+				steering.push( images );
+				try {
+					const status = await activeSession.steer(
+						text,
+						images.map( ( image ) => ( {
+							type: 'image' as const,
+							mimeType: image.mimeType,
+							data: image.dataBase64,
+						} ) )
+					);
+					if ( status === 'handled' ) {
+						steering.pop();
+						return false;
+					}
+				} catch ( error ) {
+					steering.pop();
+					throw error;
+				}
+				return true;
+			} );
+			ready = delivered.then(
+				() => undefined,
+				() => undefined
 			);
-			return true;
+			return delivered;
 		},
 		async interrupt() {
 			controller.abort();
 			await activeSession?.abort();
 		},
 		hasTool( name ) {
-			// A tool from the user's own MCP server is reported like a made-up one,
-			// so its name stays out of telemetry.
-			return (
-				! isUserMcpTool( name ) &&
-				( activeSession?.getAllTools().some( ( tool ) => tool.name === name ) ?? false )
-			);
-		},
-		systemPrompt() {
-			return systemPrompt;
+			return activeSession?.getAllTools().some( ( tool ) => tool.name === name ) ?? false;
 		},
 	};
 }
@@ -331,52 +327,87 @@ function syntheticErrorAgentEnd(
 async function runAgentSessionTurn(
 	config: ResolvedStudioAgentTurnConfig,
 	controller: AbortController,
+	steering: StudioChatImage[][],
 	setActiveSession: ( session: AgentSession | undefined ) => void
 ): Promise< void > {
 	let session: AgentSession | undefined;
-	let live: LiveSiteAccess | undefined;
 	let unsubscribe: ( () => void ) | undefined;
-	const payloadGuardState: StudioToolPayloadGuardState = {};
-	let heldReply: AgentSessionEvent[] = [];
-	const state = config.subagentOf
-		? shareSessionState( config.session, config.subagentOf.state )
-		: getSessionState( config.host, config.session );
+	let unsubscribeMedia: ( () => void ) | undefined;
+	let live: LiveSiteAccess | undefined;
+	let photo: Awaited< ReturnType< typeof prepareLiveGalleryEdit > >;
+	let succeeded = false;
+	const preview: PreviewState = { stale: false };
 	try {
-		const remote = config.activeSite?.remoteSite;
-		live = remote ? await config.host.openLiveSite?.( remote ) : undefined;
-		session = await createStudioAgentSession( config, state, payloadGuardState, live );
+		const remoteSite = config.activeSite?.remoteSite;
+		if ( remoteSite && config.host.openLiveSite ) {
+			let connecting = false;
+			live = await config.host
+				.openLiveSite( remoteSite, {
+					onConnecting: () => {
+						connecting = true;
+						config.onConnecting?.( true );
+					},
+				} )
+				.finally( () => connecting && config.onConnecting?.( false ) );
+		}
+		session = await createStudioAgentSession( config, live, preview );
+		controller.signal.throwIfAborted();
+		const context = { host: config.host, liveSite: live };
+		photo = await prepareLiveGalleryEdit( context, config.images, config.liveGalleryEdit );
+		// A local site's own agent gets the images themselves: importing them is Studio's agent's work.
+		const importsMedia = !! remoteSite || ! config.ai.stream;
+		const media = importsMedia
+			? await chatMediaContext( context, config.activeSite, config.images )
+			: '';
+		// Pi awaits agent listeners before persisting a message and calling the model.
+		// A queued correction may never reach message_start.
+		let initial = true;
+		unsubscribeMedia = session.agent.subscribe( async ( event ) => {
+			if ( event.type !== 'message_start' || event.message.role !== 'user' ) return;
+			if ( initial ) {
+				initial = false;
+				return;
+			}
+			const images = steering.shift();
+			if ( ! importsMedia || ! images?.length ) return;
+			const context = await chatMediaContext(
+				{ host: config.host, liveSite: live },
+				config.activeSite,
+				images
+			);
+			if ( ! context ) return;
+			if ( typeof event.message.content === 'string' ) event.message.content += context;
+			else event.message.content.push( { type: 'text', text: context } );
+		} );
 		setActiveSession( session );
-		const emit = ( event: AgentSessionEvent ) => {
-			config.onEvent( event );
-			if ( changesPreview( event ) ) {
-				config.host.ui?.reloadPreview();
-			}
-		};
-		// The end of each run is held until it is known whether the turn
-		// continues: consumers wait for the turn's real end. So is a reply that
-		// would end it, and what follows it, until Studio's checks of the turn.
-		let heldEnd: Extract< AgentSessionEvent, { type: 'agent_end' } > | undefined;
-		const route = ( event: AgentSessionEvent ) => {
-			if ( event.type === 'agent_end' && ! event.willRetry ) {
-				heldEnd = event;
-				return;
-			}
-			if ( heldReply.length || endsTurn( event ) ) {
-				heldReply.push( event );
-				return;
-			}
-			emit( event );
-		};
+		let emptyStopContinues = 0;
+		let continueAfterEmptyStop = false;
+		let continuation = '';
 		const overflowEnding = createOverflowEnding( config.ai );
 		unsubscribe = session.subscribe( ( event ) => {
-			updateStudioToolPayloadGuardState( event, payloadGuardState );
-			overflowEnding.handle( event ).forEach( route );
+			// A delivered steer can change the user's instructions mid-turn.
+			if ( event.type === 'message_start' && event.message.role === 'user' ) {
+				config.declinedActions.clear();
+			}
+			if (
+				event.type === 'agent_end' &&
+				! event.willRetry &&
+				emptyStopContinues < MAX_EMPTY_STOP_CONTINUES
+			) {
+				const lastAssistant = findLastAssistant( event.messages );
+				if ( isEmptyStop( lastAssistant ) ) {
+					// Not final: consumers wait for the turn's real end.
+					continueAfterEmptyStop = true;
+					continuation = getEmptyStopContinuation( lastAssistant );
+					config.onEvent( { ...event, willRetry: true } );
+					return;
+				}
+			}
+			if ( event.type === 'agent_end' && ! event.willRetry ) {
+				succeeded = getAgentEndTurnResult( event ).success;
+			}
+			overflowEnding.handle( event ).forEach( ( item ) => config.onEvent( item ) );
 		} );
-		const continueFrom = session.agent.transformContext;
-		session.agent.transformContext = async ( messages, signal ) =>
-			placeCallNotes(
-				withoutContinuedReplies( continueFrom ? await continueFrom( messages, signal ) : messages )
-			);
 
 		if ( controller.signal.aborted ) {
 			await session.abort();
@@ -384,254 +415,104 @@ async function runAgentSessionTurn(
 			return;
 		}
 
-		const { writers, pendingWork } = state;
-		let emptyStopContinues = 0;
-		// What continues the turn after a run ends, if anything: a reply cut off
-		// before it said anything, then the problems still open on the sites.
-		const continuation = async (
-			end: Extract< AgentSessionEvent, { type: 'agent_end' } >
-		): Promise< { customType: string; content: string } | undefined > => {
-			const lastAssistant = findLastAssistant( end.messages );
-			if ( isEmptyStop( lastAssistant ) && emptyStopContinues < MAX_EMPTY_STOP_CONTINUES ) {
-				emptyStopContinues++;
-				return {
+		await session.prompt( config.prompt + media + ( photo ? '\n\n' + photo.prompt : '' ), {
+			expandPromptTemplates: false,
+			source: 'rpc',
+			images: config.images?.map( ( image ) => ( {
+				type: 'image' as const,
+				data: image.dataBase64,
+				mimeType: image.mimeType,
+			} ) ),
+		} );
+		while ( continueAfterEmptyStop ) {
+			continueAfterEmptyStop = false;
+			if ( controller.signal.aborted ) {
+				config.onEvent( syntheticErrorAgentEnd( 'aborted', '' ) );
+				break;
+			}
+			emptyStopContinues++;
+			await session.sendCustomMessage(
+				{
 					customType: EMPTY_STOP_CONTINUE_TYPE,
-					content: getEmptyStopContinuation( lastAssistant ),
-				};
-			}
-			if ( lastAssistant?.stopReason !== 'stop' ) {
-				return undefined;
-			}
-			await pendingWork.settle();
-			// A block file the run wrote last is validated, and its lossless fix
-			// saved, before the sites are checked, as on any later tool result.
-			await state.blockValidation.settle( {
-				mine: ( file ) => writers.ofFile( file ) === pendingWork,
-			} );
-			// The sites as the turn leaves them are the parent turn's to check.
-			if ( config.subagentOf ) {
-				const notes = studioMessage( 'notes', [ pendingWork.takeReports() ] );
-				return notes ? { customType: OPEN_PROBLEMS_TYPE, content: notes } : undefined;
-			}
-			// The pages rendered after the last change: their problems are open
-			// until fixed, and a verdict of none ends nothing.
-			await state.renderCheck.settle();
-			await state.renderCheck.takeReports();
-			// The forms a visitor sends on what the turn changed, sent once: those
-			// that store nowhere, or that will not send, are open until fixed.
-			await state.formCheck.check().catch( () => undefined );
-			const raised = await state.openProblems.raise();
-			// The notes on the run's last calls, whose checks ran after their results.
-			const notes = pendingWork.takeReports();
-			// A problem a note here already says is not said again.
-			const problems = withoutNoted( raised, notes );
-			const content = [
-				studioMessage( 'notes', [ notes ] ),
-				problems.length ? describeOpenProblems( problems ) : undefined,
-			]
-				.filter( Boolean )
-				.join( '\n' );
-			// With nothing new, the turn ends: the invalid blocks it was told of and
-			// left as they were are said once more, each once (OpenProblems.remind()).
-			const reminder = content || describeStillInvalid( state.openProblems.remind() );
-			return reminder ? { customType: OPEN_PROBLEMS_TYPE, content: reminder } : undefined;
-		};
-
-		const runningSession = session;
-		const run = async () => {
-			await runningSession.prompt( config.prompt, {
-				expandPromptTemplates: false,
-				source: 'rpc',
-				images: config.images?.map( ( image ) => ( {
-					type: 'image' as const,
-					data: image.dataBase64,
-					mimeType: image.mimeType,
-				} ) ),
-			} );
-			for ( let end = heldEnd; end; end = heldEnd ) {
-				heldEnd = undefined;
-				const next = await continuation( end );
-				const held = heldReply;
-				heldReply = [];
-				if ( ! next ) {
-					held.forEach( emit );
-					emit( end );
-					break;
-				}
-				const rewinds = next.customType === OPEN_PROBLEMS_TYPE;
-				held.forEach( ( event ) => emit( rewinds ? withoutReplyText( event ) : event ) );
-				emit( { ...end, willRetry: true } );
-				if ( controller.signal.aborted ) {
-					config.onEvent( syntheticErrorAgentEnd( 'aborted', '' ) );
-					break;
-				}
-				await runningSession.sendCustomMessage(
-					{ ...next, display: false },
-					{ triggerTurn: true }
-				);
-			}
-			// A turn pi left on an overflow without compacting it ends with the connection's words.
-			const overflowed = overflowEnding.flush( controller.signal.aborted );
-			if ( overflowed.length ) {
-				heldReply.forEach( emit );
-				heldReply = [];
-				overflowed.forEach( emit );
-			}
-			await pendingWork.settle();
-		};
-		const signIn = live && ( await openSite( { host: config.host, liveSite: live }, '' ) ).signIn;
-		if ( live && typeof signIn === 'function' ) await withLiveBlockEditors( live.url, signIn, run );
-		else await run();
+					content: continuation,
+					display: false,
+				},
+				{ triggerTurn: true }
+			);
+		}
+		overflowEnding.flush( controller.signal.aborted ).forEach( ( item ) => config.onEvent( item ) );
+		await getPendingWork( config.session ).settle();
+		if ( succeeded && ! controller.signal.aborted ) await photo?.finish();
 	} catch ( error ) {
-		heldReply.forEach( config.onEvent );
 		const aborted = controller.signal.aborted;
 		const message = aborted ? '' : error instanceof Error ? error.message : String( error );
 		config.onEvent( syntheticErrorAgentEnd( aborted ? 'aborted' : 'error', message ) );
 	} finally {
+		if ( preview.stale ) config.host.ui?.reloadPreview();
+		unsubscribeMedia?.();
 		unsubscribe?.();
 		session?.dispose();
 		setActiveSession( undefined );
-		state.writers.release( state.pendingWork );
+		await photo?.cleanup();
 		await live?.close().catch( () => undefined );
 	}
 }
 
 async function createStudioAgentSession(
 	config: ResolvedStudioAgentTurnConfig,
-	state: SessionState,
-	payloadGuardState: StudioToolPayloadGuardState,
-	live?: LiveSiteAccess
+	live: LiveSiteAccess | undefined,
+	preview: PreviewState
 ): Promise< AgentSession > {
 	const { model } = config.ai;
 	const visionEnabled = model.input.includes( 'image' );
-	const [
-		userInstructions,
-		imageGenerationEnabled,
-		activeSiteFacts,
-		mcpServers,
-		wpCliServer,
-		localSites,
-		userSkills,
-		autoMode,
-	] = await Promise.all( [
-		readGlobalInstructions(),
-		config.host.imageGenerator?.().then( Boolean ) ?? false,
-		live ? [] : readActiveSiteFacts( config.host, config.activeSite ),
-		readMcpServers( config.host.remoteHosts ),
-		live ? undefined : serveWpCli( config.host ),
-		// With no active site, the turn's context names the user's sites.
-		config.activeSite ? undefined : config.host.sites.all(),
-		// A WordPress.com site has no folder of its own skills, only the global ones.
-		readSkillsForAgent(
-			config.activeSite && ! config.activeSite.remoteSite ? config.activeSite.path : undefined
-		),
-		readAgentAutoMode(),
-	] );
-	// With the user's Auto setting on, Studio acts without asking.
-	const confirm = createConfirmer( config.onConfirm ?? config.onAskUser, { autoMode } );
+	const [ userInstructions, imageGenerationEnabled, designPath, userSkills, autoMode, siteFacts ] =
+		await Promise.all( [
+			readGlobalInstructions(),
+			config.host.imageGenerator?.().then( Boolean ) ?? false,
+			findActiveSiteDesign( config.activeSite ),
+			// A WordPress.com site has no folder of its own skills, only the global ones.
+			readSkillsForAgent(
+				config.activeSite && ! config.activeSite.remoteSite ? config.activeSite.path : undefined
+			),
+			readAgentAutoMode( config.session.getSessionId() ),
+			config.activeSite && ! config.activeSite.remoteSite
+				? readSiteFacts( config.activeSite.path )
+				: [],
+		] );
 
-	const {
-		openProblems,
-		pendingWork,
-		blockValidation: blockValidationGate,
-		renderCheck,
-		writers,
-	} = state;
-	const sitePin = new SitePin( config.host, config.activeSite );
-	const site = config.activeSite;
-	const localSite = site && ! site.remoteSite ? site.path : undefined;
-	const siteNotes = createSiteNotes( config.host, {
-		// The turn's context already states this turn's facts.
-		stated: new Map( localSite ? [ [ path.resolve( localSite ), activeSiteFacts ] ] : [] ),
-		gate: blockValidationGate,
-		open: openProblems,
-	} );
-	// What a call changed on the request's sites, or on every local site until
-	// the request has one, reported on its result.
-	const siteChanges =
-		config.subagentOf?.siteChanges ??
-		new SiteChanges(
-			config.host,
-			openProblems,
-			async () => {
-				const sites = await config.host.sites.all();
-				const pinned = sitePin.localSitePaths();
-				return pinned.length
-					? sites.filter( ( { path: sitePath } ) => pinned.includes( path.resolve( sitePath ) ) )
-					: sites;
-			},
-			undefined,
-			( sitePath ) => sitePin.localSitePaths().includes( path.resolve( sitePath ) )
-		);
-	const afterChecks = new AfterChecks( pendingWork );
-	const fileViews = new FileViews();
-
-	const skillScope = new SkillToolScope( config.session );
-	let activateTools: () => void = () => {};
 	const tools = buildAgentTools(
 		config,
-		{ state, siteChanges },
-		// The site this request works on, once it has one: the active site, or
-		// the one it created or first changed.
-		async () => {
-			const sitePath = sitePin.localRequestSite();
-			if ( config.activeSite || ! sitePath ) {
-				return config.activeSite;
-			}
-			const site = await config.host.sites.findByFolder( sitePath );
-			return site && { ...site, running: await config.host.sites.isRunning( site ) };
-		},
 		imageGenerationEnabled,
 		visionEnabled,
-		wpCliServer,
 		userSkills,
-		( skillName ) => {
-			skillScope.unlock( skillName );
-			activateTools();
-		},
+		autoMode,
 		live
 	);
-	const mcpTools = await createMcpTools(
-		mcpServers,
-		confirm,
-		tools.map( ( tool ) => tool.name )
-	);
 	const systemPrompt = buildSystemPrompt( {
-		environmentFacts: environmentFacts(),
 		userInstructions,
+		tools: tools.map( toolPromptContribution ),
+		client: config.client,
+		bot: config.bot,
 	} );
 	const turnContext = buildTurnContext( {
-		designPath: await findActiveSiteDesign( site ),
-		emailPath: localSite && site?.id ? getSiteEmailDirectory( site.id ) : undefined,
-		shellDirectory: live ? undefined : shellDirectory( config ),
-		liveSite: live,
 		activeSite: config.activeSite,
-		activeSiteFacts: activeSiteFacts.flat(),
-		localSites,
+		liveSite: live && { path: live.path, drafts: live.drafts },
+		designPath,
+		emailPath:
+			config.activeSite?.id && ! config.activeSite.remoteSite
+				? getSiteEmailDirectory( config.activeSite.id )
+				: undefined,
+		facts: siteFacts,
 	} );
 
-	// Each site is rendered as the turn finds it before the first call that can
-	// change it (renderCheck.seen()), not as the turn starts: rendering a page is
-	// a visit, which writes to the site, as core/navigation creates a
-	// wp_navigation post when it has none to show (WP_Navigation_Fallback::get_fallback()
-	// in wp-includes/class-wp-navigation-fallback.php), and a turn that only
-	// answers or asks leaves the site as it was. A subagent's changes are
-	// rendered after the parent's call.
-	const renders = ! config.subagentOf;
-	const toolDefinitions = [ ...tools, ...mcpTools ].map( ( tool ) =>
-		toToolDefinition( config.host, tool, payloadGuardState, pendingWork, blockValidationGate, {
-			confirm,
-			live,
-			sitePin,
-			siteNotes,
-			siteChanges,
-			afterChecks,
-			renderCheck: renders ? renderCheck : undefined,
-			formCheck: state.formCheck,
-			openProblems,
-			writers,
-			fileViews,
-		} )
+	const pendingWork = getPendingWork( config.session );
+	const site = config.activeSite;
+	const notes = createResultNotes();
+	const resultNotes =
+		site && ! site.remoteSite ? ( text: string ) => notes( site.path, text ) : undefined;
+	const root = filesRoot( config );
+	const toolDefinitions = tools.map( ( tool ) =>
+		toToolDefinition( config.host, root, tool, pendingWork, preview, resultNotes )
 	);
 	const modelRuntime = await createModelRuntime( config.ai );
 	const settingsManager = createSettingsManager(
@@ -667,7 +548,7 @@ async function createStudioAgentSession(
 	await resourceLoader.reload();
 
 	const result = await createAgentSession( {
-		cwd: sitesRoot,
+		cwd: root,
 		agentDir: sitesRoot,
 		modelRuntime,
 		model,
@@ -680,15 +561,16 @@ async function createStudioAgentSession(
 		sessionStartEvent: { type: 'session_start', reason: 'startup' },
 	} );
 
-	const allToolNames = toolDefinitions.map( ( tool ) => tool.name );
-	activateTools = () =>
-		result.session.setActiveToolsByName( skillScope.activeToolNames( allToolNames ) );
-	activateTools();
-	// The turn's context comes with its prompt when it differs from the one
-	// the conversation last stated, also when compaction summed that one up.
-	if ( turnContext !== lastTurnContext( result.session.messages ) ) {
+	// The turn's context comes with its prompt when it differs from the one the
+	// conversation last stated, also when compaction summed that one up. A
+	// conversation that stated a site and now has none says so, rather than
+	// leave the model working on the site it last named.
+	const stated = lastTurnContext( result.session.messages );
+	// A site's own agent has its own tools and knows its site, so it gets only the user's words.
+	const context = config.ai.stream ? '' : turnContext || ( stated ? NO_ACTIVE_SITE : '' );
+	if ( context && context !== stated ) {
 		await result.session.sendCustomMessage(
-			{ customType: TURN_CONTEXT_TYPE, content: turnContext, display: false },
+			{ customType: TURN_CONTEXT_TYPE, content: context, display: false },
 			{ deliverAs: 'nextTurn' }
 		);
 	}
@@ -696,6 +578,8 @@ async function createStudioAgentSession(
 }
 
 const TURN_CONTEXT_TYPE = 'studio.turn_context';
+
+const NO_ACTIVE_SITE = '<studio-context>\nNo site is active.\n</studio-context>';
 
 function lastTurnContext( messages: AgentMessage[] ): string | undefined {
 	for ( let index = messages.length - 1; index >= 0; index-- ) {
@@ -765,8 +649,11 @@ function escapePiConfigValue( value: string ): string {
 // registration exists to run it through the connection's stream.
 function createProviderConfig( ai: AiConnection ): ProviderConfigInput {
 	const { apiKey, headers, model } = ai;
+	// pi rejects a provider without a base URL, but a connection that streams itself may
+	// have none up front, such as an SSH site agent that resolves its endpoint each turn.
+	const baseUrl = model.baseUrl || `${ ai.piProvider }:`;
 	return {
-		baseUrl: model.baseUrl,
+		baseUrl,
 		apiKey: escapePiConfigValue( apiKey ),
 		api: model.api,
 		headers,
@@ -776,7 +663,7 @@ function createProviderConfig( ai: AiConnection ): ProviderConfigInput {
 				id: model.id,
 				name: model.name,
 				api: model.api,
-				baseUrl: model.baseUrl,
+				baseUrl,
 				reasoning: model.reasoning,
 				input: model.input,
 				cost: model.cost,
@@ -799,92 +686,140 @@ function createSettingsManager( compaction: typeof STUDIO_COMPACTION_SETTINGS ):
 	);
 }
 
-function getStudioWpSpawnHook( wpCliServer: string | undefined ) {
-	const cliPath = process.env.STUDIO_CLI_BIN ?? path.join( import.meta.dirname, 'main.mjs' );
-	return agentShell(
-		ensureStudioShimDirectory( getStudioShims( process.execPath, cliPath ) ),
-		wpCliServer
-	);
+// pi's tools declare a prompt snippet and so do Studio's (see define-tool.ts);
+// the AgentTool type does not carry it, hence the cast.
+type ToolPromptFields = { promptSnippet?: string };
+
+function toolPromptContribution( tool: AgentToolAny ): ToolPromptContribution {
+	return { name: tool.name, promptSnippet: ( tool as ToolPromptFields ).promptSnippet };
 }
 
-// Bash starts in the active local site's folder, where most commands run and
-// where `studio wp` finds the site (getSiteContainingFolder() in cli/commands/wp.ts).
-function shellDirectory( config: ResolvedStudioAgentTurnConfig ): string {
-	const site = config.activeSite;
-	return site && ! site.remoteSite && fs.existsSync( site.path )
-		? site.path
-		: config.host.sitesRoot;
+// The folder the file tools and the shell start from: the chat's local site, so a relative path
+// such as `DESIGN.md` is that site's.
+function filesRoot( { activeSite, host }: ResolvedStudioAgentTurnConfig ): string {
+	return activeSite && ! activeSite.remoteSite ? activeSite.path : host.sitesRoot;
+}
+
+// Where pi's file tools put a path: with `~` expanded, where a `file://` URL points, or, on Windows,
+// on the drive a shell path such as `/c/Users` names.
+function resolveToolPath( root: string, file: string ): string {
+	if ( file.startsWith( 'file://' ) ) {
+		return fileURLToPath( file );
+	}
+	if ( process.platform === 'win32' ) {
+		file = file.replace(
+			/^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/([^\\]*))?$/i,
+			( _, drive: string, name = '' ) => `${ drive }:/${ name }`
+		);
+	}
+	const inHome = file === '~' || /^~[/\\]/.test( file );
+	return path.resolve( root, inHome ? path.join( os.homedir(), file.slice( 1 ) ) : file );
+}
+
+// Whether the site preview shows a page from before a change the turn made. A stale preview
+// reloads when the turn ends.
+interface PreviewState {
+	stale: boolean;
+}
+
+function onlyReads( tool: AgentToolAny, params: unknown ): boolean {
+	const { annotations, readsOnly } = tool as Partial<
+		Pick< AnyStudioAgentTool, 'annotations' | 'readsOnly' >
+	>;
+	return !! annotations?.readOnlyHint || !! readsOnly?.( params as never );
+}
+
+function toToolDefinition(
+	host: StudioAgentHost,
+	root: string,
+	tool: AgentToolAny,
+	pendingWork: PendingWork,
+	preview: PreviewState,
+	resultNotes?: ( text: string ) => Promise< string >
+): ToolDefinition {
+	return {
+		name: tool.name,
+		label: tool.label,
+		description: tool.description,
+		parameters: tool.parameters,
+		prepareArguments: tool.prepareArguments,
+		executionMode: tool.executionMode,
+		promptSnippet: ( tool as ToolPromptFields ).promptSnippet,
+		execute: async ( toolCallId, params, signal, onUpdate ) => {
+			await assertToolCallAllowed( tool.name, params, host, ( file ) =>
+				resolveToolPath( root, file )
+			);
+			const result = await runWithPendingWork(
+				{
+					settles: ( tool as { settlesPendingWork?: boolean } ).settlesPendingWork,
+					pendingWork,
+					resultNotes,
+				},
+				() => tool.execute( toolCallId, params, signal, onUpdate )
+			);
+			if ( tool.name === 'refresh_browser' ) {
+				preview.stale = false;
+			} else if ( ! onlyReads( tool, params ) ) {
+				preview.stale = true;
+			}
+			return result;
+		},
+	};
 }
 
 function buildAgentTools(
 	config: ResolvedStudioAgentTurnConfig,
-	checks: SubagentParent,
-	requestSite: () => Promise< SiteInfo | null | undefined >,
 	imageGenerationEnabled: boolean,
 	visionEnabled: boolean,
-	wpCliServer: string | undefined,
 	userSkills: UserSkill[],
-	onSkillLoad: ( skillName: string ) => void,
-	live?: LiveSiteAccess
+	autoMode: boolean,
+	live: LiveSiteAccess | undefined
 ): AgentToolAny[] {
 	const { host } = config;
-	// pi's tools are registered under Studio's names.
-	const renameTool = < S extends TSchema >( tool: AgentTool< S >, name: string ): AgentTool< S > =>
-		( { ...tool, name, label: name } ) as AgentTool< S >;
 
-	const { sitesRoot } = host;
+	// pi's tools are registered under Studio's names; the prompt text for them
+	// is Studio's too (file-tool-prompts.ts), so nothing of pi's wording leaks.
+	const renameTool = < S extends TSchema >( tool: AgentTool< S >, name: string ): AgentTool< S > =>
+		( { ...tool, name, label: name, ...getFileToolPrompt( name ) } ) as AgentTool< S >;
+
+	const root = filesRoot( config );
+	// On a live site the file tools work on its server, and there is no shell.
 	const piTools: AgentToolAny[] = live
 		? Object.entries( createLiveFileTools( live ) ).map( ( [ name, tool ] ) =>
 				renameTool( tool, name )
 		  )
 		: [
-				renameTool(
-					visionEnabled
-						? createReadTool( sitesRoot )
-						: withTextOnlyImages( createReadTool( sitesRoot ) ),
-					'Read'
-				),
-				renameTool( createWriteTool( sitesRoot ), 'Write' ),
-				renameTool( withStringEdits( createEditTool( sitesRoot ) ), 'Edit' ),
-				renameTool(
-					withDefaultTimeout(
-						createBashTool( shellDirectory( config ), {
-							spawnHook: getStudioWpSpawnHook( wpCliServer ),
-						} )
-					),
-					'Bash'
-				),
-				renameTool( createGrepTool( sitesRoot ), 'Grep' ),
-				renameTool( createFindTool( sitesRoot ), 'Glob' ),
-				renameTool( createLsTool( sitesRoot ), 'Ls' ),
+				renameTool( createReadTool( root ), 'Read' ),
+				withDesignSystemPreview( renameTool( createWriteTool( root ), 'Write' ), host, root ),
+				withDesignSystemPreview( renameTool( createEditTool( root ), 'Edit' ), host, root ),
+				renameTool( createBashTool( root ), 'Bash' ),
+				renameTool( createGrepTool( root ), 'Grep' ),
+				renameTool( createFindTool( root ), 'Glob' ),
+				renameTool( createLsTool( root ), 'Ls' ),
 		  ];
+	const siteId = config.activeSite?.remoteSite ?? config.activeSite?.id;
 	const conversationTools = resolveConversationTools( host, {
-		shell: ! live,
-		liveSite: live,
+		chatScope: siteId ? { siteId, sessionId: config.session.getSessionId() } : undefined,
 		imageGeneration: imageGenerationEnabled,
 		visionEnabled,
 		onAskUser: config.onAskUser,
+		onShowQuestions: config.onShowQuestions,
+		unattended: config.unattended,
+		declinedActions: config.declinedActions,
+		autoMode,
 		tracks: getAiTracksIdentity( config.session.getSessionId() ),
 		userSkills,
-		onSkillLoad: ( skill ) => onSkillLoad( skill.name ),
+		liveSite: live,
 	} ) as unknown as AgentToolAny[];
-	// A subagent's turn is this turn's, from a fresh session and with nobody to
-	// ask: confirmations still reach the user. Its active site is this
-	// request's, so it starts knowing the site as it is now.
-	const subagentTool: AgentToolAny[] = config.subagentOf
-		? []
-		: [
-				createSubagentTool( async ( task, onEvent ) =>
-					runStudioAgentTurn( host, {
-						prompt: task,
-						session: SessionManager.inMemory( sitesRoot ),
-						ai: config.ai,
-						activeSite: await requestSite(),
-						onConfirm: config.onConfirm ?? config.onAskUser,
-						onEvent,
-						subagentOf: checks,
-					} )
-				),
-		  ];
-	return [ ...conversationTools, ...subagentTool, ...piTools ];
+	return [
+		...conversationTools,
+		...piTools.map( ( tool ) =>
+			tool.name === 'Write' || tool.name === 'Edit'
+				? withBlockMarkupReview( tool, { host, liveSite: live }, ( file ) => {
+						const resolved = resolveToolPath( root, file );
+						return live ? serverPath( resolved ) : resolved;
+				  } )
+				: tool
+		),
+	];
 }

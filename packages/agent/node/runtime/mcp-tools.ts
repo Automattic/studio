@@ -301,10 +301,13 @@ function createMcpTool(
 	const call = async ( args: Record< string, unknown >, signal?: AbortSignal ) => {
 		const result = await (
 			await client()
-		).callTool( { name: tool.name, arguments: args }, {
-			signal,
-			timeout: 10 * 60_000,
-		} );
+		).callTool(
+			{ name: tool.name, arguments: args },
+			{
+				signal,
+				timeout: 10 * 60_000,
+			}
+		);
 		return {
 			content: ( result.content ?? [] ) as McpContent[],
 			isError: Boolean( result.isError ),

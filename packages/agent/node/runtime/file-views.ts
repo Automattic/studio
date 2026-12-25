@@ -6,6 +6,7 @@ import {
 	rewriteReport,
 	type LineSpan,
 } from '@studio/agent/node/file-rewrites';
+import { getStringParam } from '@studio/agent/core/tool-safety';
 
 /** Each file the agent holds, as it read when taken (FileViews.read()). */
 export type HeldTexts = Map< string, string | undefined >;
@@ -146,4 +147,20 @@ function readText( file: string ): string | undefined {
 	} catch {
 		return undefined;
 	}
+}
+
+/** The texts an Edit call looks for, however it gives its edits. */
+export function getEditedTexts( params: unknown ): string[] {
+	let edits = ( params as { edits?: unknown } | undefined )?.edits;
+	if ( typeof edits === 'string' ) {
+		try {
+			edits = JSON.parse( edits );
+		} catch {
+			edits = [];
+		}
+	}
+	return [ ...( Array.isArray( edits ) ? edits : [ edits ] ), params ].flatMap( ( edit ) => {
+		const text = getStringParam( edit, 'oldText' );
+		return text ? [ text ] : [];
+	} );
 }

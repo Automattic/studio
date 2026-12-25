@@ -3,10 +3,10 @@ import path from 'path';
 import { readWordPressSite } from '@studio/agent/node/site-database';
 import { activeIsBlockTheme, activeThemes, themesDir } from '@studio/agent/node/themes';
 import { boundedText } from '@studio/agent/node/bounded-list';
-import { wpReadJson } from '@studio/agent/node/tools/utils';
+import { wpReadJson } from '@studio/agent/node/wp-eval';
 import type { WordPressSite } from '@studio/agent/node/site-database';
 import type { SiteFile } from '@studio/agent/node/site-file';
-import type { StudioAgentHost } from '@studio/agent/node/host';
+import type { StudioAgentHost } from '@studio/agent/core/host';
 
 // A block theme's templates, template parts, and theme.json are only what
 // WordPress renders until someone saves a copy in the Site Editor: from then

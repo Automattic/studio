@@ -57,7 +57,7 @@ describe( 'notification details', () => {
 		await setup();
 		await screen.findByRole( 'dialog', { name: 'Notice 3' } );
 		expect( screen.queryByRole( 'dialog', { name: 'Notice 4' } ) ).not.toBeInTheDocument();
-		fireEvent.click( screen.getByRole( 'button', { name: 'Dismiss Notice 3' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Dismiss “Notice 3”' } ) );
 		expect( await screen.findByRole( 'dialog', { name: 'Notice 4' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'dialog', { name: 'Notice 3' } ) ).not.toBeInTheDocument();
 	} );
@@ -87,7 +87,12 @@ describe( 'notification details', () => {
 		await user.click( screen.getByRole( 'button', { name: 'Retry' } ) );
 		expect( onAction ).toHaveBeenCalledOnce();
 		expect( disclosure ).toHaveAttribute( 'aria-expanded', 'true' );
-		await user.click( screen.getByRole( 'button', { name: `Dismiss ${ title }` } ) );
+		const dismiss = screen.getByRole( 'button', { name: `Dismiss “${ title }”` } );
+		await user.hover( dismiss );
+		expect(
+			await screen.findByText( 'Dismiss', { selector: '[data-slot="tooltip-content"]' } )
+		).toBeVisible();
+		await user.click( dismiss );
 		expect( disclosure ).toHaveAttribute( 'aria-expanded', 'true' );
 		await waitFor( () => expect( card ).not.toBeInTheDocument() );
 	} );
@@ -96,6 +101,7 @@ describe( 'notification details', () => {
 		showToast( { title: 'Import failed', description: 'Full error details.' } );
 		await setup();
 		const notice = await screen.findByRole( 'dialog', { name: 'Import failed' } );
+		Object.assign( notice, { setPointerCapture: () => {} } );
 		const title = screen.getByText( 'Import failed' );
 		const disclosure = screen.getByRole( 'button', { name: 'View notification: Import failed' } );
 
@@ -111,6 +117,7 @@ describe( 'notification details', () => {
 		showToast( { title: 'Import failed', description: 'Full error details.' } );
 		await setup();
 		const notice = await screen.findByRole( 'dialog', { name: 'Import failed' } );
+		Object.assign( notice, { setPointerCapture: () => {} } );
 		const disclosure = screen.getByRole( 'button', { name: 'View notification: Import failed' } );
 
 		fireEvent.pointerDown( screen.getByText( 'Import failed' ), {
@@ -240,7 +247,7 @@ describe( 'sidebar cards', () => {
 		);
 		await screen.findByText( 'Downloading version 1.1.0' );
 		expect(
-			screen.getByRole( 'button', { name: 'Dismiss Downloading version 1.1.0' } )
+			screen.getByRole( 'button', { name: 'Dismiss “Downloading version 1.1.0”' } )
 		).toBeVisible();
 		expect( getVisibleToasts().find( ( notice ) => notice.id === 'app-update' ) ).toMatchObject( {
 			processing: true,
@@ -259,7 +266,7 @@ describe( 'sidebar cards', () => {
 		expect( screen.queryByText( 'Downloading version 1.1.0' ) ).not.toBeInTheDocument();
 		expect( await screen.findByText( 'Restart to finish updating' ) ).toBeVisible();
 		expect(
-			screen.getByRole( 'button', { name: 'Dismiss Restart to finish updating' } )
+			screen.getByRole( 'button', { name: 'Dismiss “Restart to finish updating”' } )
 		).toBeVisible();
 		expect( getVisibleToasts().filter( ( notice ) => notice.id === 'app-update' ) ).toHaveLength(
 			1
@@ -278,7 +285,7 @@ describe( 'sidebar cards', () => {
 		} );
 		await screen.findByText( 'Couldn’t update WordPress Studio' );
 		expect(
-			screen.getByRole( 'button', { name: 'Dismiss Couldn’t update WordPress Studio' } )
+			screen.getByRole( 'button', { name: 'Dismiss “Couldn’t update WordPress Studio”' } )
 		).toBeVisible();
 		const retryButtons = await screen.findAllByRole( 'button', { name: 'Try again' } );
 		fireEvent.click( retryButtons[ 0 ] );
@@ -323,7 +330,9 @@ describe( 'sidebar cards', () => {
 			</>,
 			{ connector }
 		);
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Dismiss Downloading update' } ) );
+		fireEvent.click(
+			await screen.findByRole( 'button', { name: 'Dismiss “Downloading update”' } )
+		);
 		await waitFor( () =>
 			expect( screen.queryByText( 'Downloading update' ) ).not.toBeInTheDocument()
 		);
@@ -374,7 +383,7 @@ describe( 'sidebar cards', () => {
 			}
 			const title = state === 'ready' ? 'Restart to finish updating' : 'Downloading version 2.1.0';
 			for ( let attempt = 0; attempt < 2; attempt++ ) {
-				fireEvent.click( await screen.findByRole( 'button', { name: `Dismiss ${ title }` } ) );
+				fireEvent.click( await screen.findByRole( 'button', { name: `Dismiss “${ title }”` } ) );
 				await waitFor( () => expect( screen.queryByText( title ) ).not.toBeInTheDocument() );
 
 				act( () =>

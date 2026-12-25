@@ -5,6 +5,7 @@ export type TurnStatus = 'success' | 'error' | 'max_turns' | 'interrupted';
 
 export interface AiSessionMetadata {
 	archived?: boolean;
+	skipConfirmations?: boolean;
 	title?: string;
 	unread?: boolean;
 }
@@ -38,6 +39,12 @@ export interface RemoteSessionSite {
 	id: string;
 	name: string;
 	url: string;
+	siteAgent?: SiteAgentSelection;
+}
+
+export interface SiteAgentSelection {
+	agentId: string;
+	model?: string;
 }
 
 export interface LoadedAiSession {

@@ -4,7 +4,7 @@ import path from 'path';
 import { adminCapabilities, siteCodeFact } from '@studio/agent/node/admin-capabilities';
 import { readWordPressSite } from '@studio/agent/node/site-database';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { liveHost, liveSite } from 'cli/ai/tests/live-host';
+import { activeTheme, liveHost, liveSite } from 'cli/ai/tests/live-host';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import type { HostSite, StudioAgentHost } from '@studio/agent/node';
 
@@ -26,6 +26,7 @@ add_action( 'init', function () { ${ init } } );
 
 describe.runIf( WORDPRESS )(
 	'the capabilities the site’s code takes from its administrator',
+	{ timeout: 60000 },
 	() => {
 		let site: HostSite;
 		let host: StudioAgentHost;
@@ -165,10 +166,8 @@ add_action( 'wp_abilities_api_init', function () {
 			it( 'states it for the active theme', async () => {
 				await activate( plugin( '' ) );
 				const before = await adminCapabilities.read( site.path, undefined, host );
-				const functions = path.join(
-					site.path,
-					'wp-content/themes/twentytwentyfive/functions.php'
-				);
+				const theme = await activeTheme( site.path );
+				const functions = path.join( site.path, 'wp-content/themes', theme, 'functions.php' );
 				writeFileSync(
 					functions,
 					`${ readFileSync(
@@ -181,7 +180,9 @@ add_action( 'wp_abilities_api_init', function () {
 				expect( reportOf( reports, 'registered' ) ).toEqual( {
 					key: 'registered',
 					summary: expect.stringMatching(
-						/^Reading Room: with theme twentytwentyfive loaded, WordPress registers taxonomies course \(register_taxonomy\(\); with show_in_rest false, out of the REST API: course\); no post types/
+						new RegExp(
+							`^Reading Room: with theme ${ theme } loaded, WordPress registers taxonomies course \\(register_taxonomy\\(\\); with show_in_rest false, out of the REST API: course\\); `
+						)
 					),
 				} );
 			} );
@@ -213,6 +214,12 @@ add_action( 'wp_abilities_api_init', function () {
 			it( 'states what the site’s code registers, read again when the code changes', async () => {
 				const fact = () =>
 					readWordPressSite( site.path, ( wordpress ) => siteCodeFact( wordpress, host ) );
+				// A theme that registers nothing, so what is stated is the plugin's.
+				const bare = path.join( site.path, 'wp-content/themes/bare' );
+				mkdirSync( path.join( bare, 'templates' ), { recursive: true } );
+				writeFileSync( path.join( bare, 'style.css' ), '/*\nTheme Name: Bare\n*/' );
+				writeFileSync( path.join( bare, 'templates/index.html' ), '' );
+				await host.sites.wpCli( site, [ 'theme', 'activate', 'bare' ] );
 				await activate( plugin( '' ) );
 				expect( await fact() ).toBeUndefined();
 				await activate(

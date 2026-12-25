@@ -270,7 +270,6 @@ describe( 'useTextContextMenu', () => {
 		if ( item.kind !== 'assistant-text' ) throw new Error( 'Expected assistant text' );
 		const quoteListener = vi.fn();
 		const stopWatching = watchComposerTextQuote( quoteListener );
-		connector = createFakeConnector( {}, { capabilities: { messageReplies: true } } );
 		connector.showTextContextMenu.mockResolvedValueOnce( {
 			action: 'quote-selection',
 			selectionText: 'Growing reply',

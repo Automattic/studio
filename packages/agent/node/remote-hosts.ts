@@ -7,7 +7,7 @@
  * `StudioAgentHost.sync`. The app running the agent provides its hosts
  * (`StudioAgentHost.remoteHosts`).
  */
-import type { SiteInfo } from './types';
+import type { SiteInfo } from '@studio/agent/core/types';
 
 /** A question the harness asks the user before a call that needs their yes. */
 export interface Confirmation {

@@ -18,11 +18,12 @@ import path from 'path';
 import { readVersions } from '@studio/agent/node/post-content-check';
 import { readWordPressSite } from '@studio/agent/node/site-database';
 import { themesDir } from '@studio/agent/node/themes';
-import { forgetRenders, inspectPage, VIEWPORTS } from '@studio/agent/node/tools/screenshot-helpers';
+import { VIEWPORTS } from '@studio/agent/core/tools/screenshot-helpers';
+import { forgetRenders, inspectPage } from '@studio/agent/node/page-inspection';
 import type { OpenProblems } from '@studio/agent/node/open-problems';
-import type { PendingWork } from '@studio/agent/node/runtime/pending-work';
-import type { StudioAgentHost } from '@studio/agent/node/host';
-import type { PageInspection } from '@studio/agent/node/tools/screenshot-helpers';
+import type { PendingWork } from '@studio/agent/core/pending-work';
+import type { StudioAgentHost } from '@studio/agent/core/host';
+import type { PageInspection } from '@studio/agent/node/page-inspection';
 
 // The front page and the first published pages: a site's own pages, not a shop's catalogue.
 const MAX_PAGES = 6;
@@ -215,7 +216,7 @@ export class RenderCheck {
 
 	private async check( sitePath: string, state: SiteState ): Promise< void > {
 		const renderedFrom = state.fingerprint;
-		await state.writing?.settleFilesUnder( sitePath );
+		await state.writing?.settle();
 		const pages = await this.render( sitePath, () => state.fingerprint !== renderedFrom );
 		if ( ! pages || state.fingerprint !== renderedFrom ) {
 			return;

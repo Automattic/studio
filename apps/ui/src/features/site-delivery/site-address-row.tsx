@@ -1,4 +1,4 @@
-import { GlobeIcon } from '@studio/ds/icons';
+import { CloudIcon, GlobeIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useConnector } from '@/data/core';
 import { DestinationRow } from './destination-row';
@@ -9,6 +9,7 @@ export function SiteAddressRow( {
 	url,
 	hostname,
 	label,
+	live = false,
 	preview = false,
 	disabled,
 	onOpen,
@@ -17,6 +18,7 @@ export function SiteAddressRow( {
 	url: string;
 	hostname: string;
 	label: string;
+	live?: boolean;
 	preview?: boolean;
 	disabled?: boolean;
 	onOpen?: () => void;
@@ -34,7 +36,7 @@ export function SiteAddressRow( {
 				render={ <a href={ url } target="_blank" rel="noopener noreferrer" /> }
 				nativeButton={ false }
 				role="link"
-				icon={ <GlobeIcon /> }
+				icon={ live ? <CloudIcon /> : <GlobeIcon /> }
 				label={ hostname }
 				title={ hostname }
 				aria-label={ sprintf(

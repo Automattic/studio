@@ -11,6 +11,7 @@ import {
 import { SETTINGS_AI_PROVIDER_IDS } from '@/data/settings-sections';
 import { createPendingSlot } from '@/lib/pending-slot';
 import { ModelProviderIcon } from './icon';
+import type { Connector } from '@/data/core';
 import type { AiSettings } from '@studio/common/lib/ai-settings';
 
 export type ProviderConnectionRequest = {
@@ -49,9 +50,15 @@ export function getProviderConnectMethods( id: ProviderId, loopbackSignIn: boole
 	);
 }
 
-export function getConnectableAiProviders( loopbackSignIn: boolean ) {
+// Hosted web uses the WordPress.com account for AI.
+export function getConnectableAiProviders( {
+	loopbackSignIn,
+	localMachine,
+}: Pick< Connector[ 'capabilities' ], 'loopbackSignIn' | 'localMachine' > ) {
 	return SETTINGS_AI_PROVIDER_IDS.filter(
-		( id ) => id === 'wpcom' || getProviderConnectMethods( id, loopbackSignIn ).length > 0
+		( id ) =>
+			id === 'wpcom' ||
+			( localMachine && getProviderConnectMethods( id, loopbackSignIn ).length > 0 )
 	);
 }
 export function getAiProviderOptions(

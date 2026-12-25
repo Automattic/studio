@@ -28,14 +28,14 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio push and pull pi
 	let env: CliEnv | undefined;
 	let terminal: CliTerminal | undefined;
 
-	afterEach( () => {
+	afterEach( async () => {
 		terminal?.kill();
 		terminal = undefined;
 		if ( env ) {
-			cleanupCliEnv( env );
+			await cleanupCliEnv( env );
 			env = undefined;
 		}
-	} );
+	}, 60_000 );
 
 	async function createSite( cliEnv: CliEnv ) {
 		const sitePath = path.join( cliEnv.sitesDir, 'sync-site' );
@@ -66,7 +66,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio push and pull pi
 
 	async function signIn( cliEnv: CliEnv ) {
 		terminal = runCliInTerminal( [ 'auth', 'login' ], cliEnv );
-		await terminal.waitForPrompt( 'Authentication token:' );
+		await terminal.waitForPrompt( 'Address or token:' );
 		terminal.type( 'e2e-token\r' );
 		expect( await terminal.exited ).toBe( 0 );
 	}
@@ -81,7 +81,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio push and pull pi
 
 			await terminal.waitForPrompt( 'Log in now?' );
 			terminal.type( 'y\r' );
-			await terminal.waitForPrompt( 'Authentication token:' );
+			await terminal.waitForPrompt( 'Address or token:' );
 			terminal.type( 'e2e-token\r' );
 
 			await terminal.waitForPrompt( 'Select a site to push to' );

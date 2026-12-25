@@ -1,155 +1,112 @@
 import { describe, expect, it } from 'vitest';
-import { getSkillScopedToolNames, loadSkills } from '@studio/agent/node/skills';
-import {
-	buildSystemPrompt,
-	buildTurnContext,
-	AGENT_IDENTITY,
-} from '@studio/agent/node/system-prompt';
-import { resolveStudioTools } from '@studio/agent/node/tools';
-import { createFakeHost, fakeWpcom } from './fake-host';
+import { CLI_CLIENT } from '@studio/agent/core/clients';
+import { loadSkills } from '@studio/agent/core/skills';
+import { buildSystemPrompt } from '@studio/agent/core/system-prompt';
+import { resolveStudioTools, type StudioToolsOptions } from '@studio/agent/node/tools';
+import { createFakeHost } from './fake-host';
 
-// Every tool Studio has: an app shows the conversation, Studio generates images,
-// and sends feedback.
-const allTools = () =>
-	resolveStudioTools(
-		{
-			...createFakeHost(),
-			ui: { showArtifact: () => {}, reloadPreview: () => {} },
-			sendFeedback: async () => ( { feedbackId: 1 } ),
-		},
-		{ imageGeneration: true }
-	);
+function extractReferencedSkillNames( prompt: string ): string[] {
+	return [
+		...new Set( Array.from( prompt.matchAll( /`([a-z0-9-]+)` skill/g ), ( match ) => match[ 1 ] ) ),
+	].sort();
+}
+
+const toolsFor = ( options: StudioToolsOptions ) =>
+	resolveStudioTools( createFakeHost(), options ).map( ( tool ) => ( {
+		name: tool.name,
+		promptSnippet: tool.promptSnippet,
+	} ) );
 
 describe( 'buildSystemPrompt', () => {
-	it( 'opens with the identity line', () => {
-		expect( AGENT_IDENTITY ).toBe( 'You are WordPress Studio, built by Automattic.' );
-		expect( buildSystemPrompt().startsWith( `${ AGENT_IDENTITY }\n\n## Environment` ) ).toBe(
-			true
+	it( 'routes site builds to the build-site skill in every runtime', () => {
+		for ( const prompt of [ buildSystemPrompt( {} ), buildSystemPrompt( { external: true } ) ] ) {
+			expect( prompt ).toContain( 'load the `build-site` skill first' );
+		}
+	} );
+
+	it( 'routes live-site work to the skill the Active site context names, before any change', () => {
+		expect( buildSystemPrompt() ).toContain(
+			'Work on a live site loads the skill the Active site context names, before any change.'
 		);
+		expect( buildSystemPrompt() ).not.toContain( '## Common wp/v2 Endpoints' );
 	} );
 
-	it( 'states identity and environment only', () => {
-		const remoteHosts = { wpcom: fakeWpcom() };
-		for ( const prompt of [
-			buildSystemPrompt( { remoteHosts } ),
-			buildSystemPrompt( { external: true, remoteHosts } ),
-		] ) {
-			expect( prompt ).toContain( 'wp-includes/' );
-			expect( prompt ).toContain( remoteHosts.wpcom.environment );
-			expect( prompt ).not.toMatch( /\b(MUST|never|always|do not|don't)\b/i );
-			expect( prompt.length ).toBeLessThan( 1600 );
-		}
+	it( 'references only bundled skills', () => {
+		const availableSkillNames = new Set( loadSkills().map( ( skill ) => skill.name ) );
+		const missingSkillNames = extractReferencedSkillNames( buildSystemPrompt() ).filter(
+			( skillName ) => ! availableSkillNames.has( skillName )
+		);
+
+		expect( missingSkillNames ).toEqual( [] );
 	} );
 
-	it( 'names no tool and no skill; their definitions describe themselves', () => {
-		const prompt = buildSystemPrompt();
-		for ( const tool of allTools() ) {
-			expect( prompt ).not.toContain( tool.name );
-		}
-		for ( const skill of loadSkills() ) {
-			expect( prompt ).not.toContain( `\`${ skill.name }\`` );
-		}
-	} );
-
-	it( 'leaves the identity to the external agent', () => {
-		expect( buildSystemPrompt( { external: true } ) ).not.toContain( 'You are' );
-	} );
-
-	it( 'appends the user standing instructions when set', () => {
-		const prompt = buildSystemPrompt( { userInstructions: 'Always answer in French.' } );
-		expect( prompt ).toContain( "## The user's standing instructions" );
-		expect( prompt ).toContain( 'Always answer in French.' );
-		expect( buildSystemPrompt() ).not.toContain( 'standing instructions' );
-	} );
-
-	it( 'truncates oversized standing instructions with a visible notice', () => {
-		const prompt = buildSystemPrompt( { userInstructions: 'a'.repeat( 20_000 ) } );
-		expect( prompt ).toContain( 'truncated here' );
-		expect( prompt ).not.toContain( 'a'.repeat( 17_000 ) );
-	} );
-} );
-
-describe( 'buildTurnContext', () => {
-	it( "names the user's local sites when none is active, up to a bound", () => {
-		const sites = Array.from( { length: 23 }, ( _, i ) => ( {
-			name: `Site ${ i }`,
-			path: i ? `/sites/site-${ i }` : '/elsewhere/site-0',
-		} ) );
-		const prompt = buildTurnContext( { shellDirectory: '/sites', localSites: sites } );
+	it( 'lists the registered tools that have a snippet', () => {
+		const prompt = buildSystemPrompt( {
+			tools: [
+				{ name: 'wp_cli', promptSnippet: 'Run WP-CLI commands on a running site' },
+				{ name: 'hidden' },
+			],
+		} );
 		expect( prompt ).toContain(
-			'- No site is open in Studio. The user\'s local sites: "Site 0" (/elsewhere/site-0), "Site 1" (site-1),'
+			'## Available tools\n\n- wp_cli: Run WP-CLI commands on a running site'
 		);
-		expect( prompt ).toContain( '"Site 19" (site-19), and 3 more.' );
-		expect( prompt ).not.toContain( 'Site 20' );
-		expect( buildTurnContext( { localSites: [] } ) ).toContain(
-			'No site is open in Studio, and the user has no local sites yet.'
-		);
+		expect( prompt ).not.toContain( '- hidden' );
+	} );
+
+	it( "gives external agents their own intro instead of Studio Code's identity and cadence", () => {
+		const prompt = buildSystemPrompt( { external: true } );
+		expect( prompt ).toContain( 'Edit site files with your own file tools' );
+		expect( prompt ).not.toContain( 'WordPress Studio Code' );
+		expect( prompt ).not.toContain( '## Working cadence' );
+	} );
+
+	// WordPress.com's AI proxy refuses Studio prompts whose opening it doesn't list.
+	it( 'opens a bot’s prompt as WordPress Studio, then says who the bot is', () => {
+		const prompt = buildSystemPrompt( { bot: { name: 'Ledger', files: [] } } );
+		expect( prompt.startsWith( 'You are WordPress Studio, built by Automattic. ' ) ).toBe( true );
+		expect( prompt ).toContain( 'In this chat you are Ledger' );
+	} );
+
+	it( 'gives a bot the shared rules without Studio Code’s own instructions', () => {
+		const prompt = buildSystemPrompt( { bot: { name: 'Ledger', files: [] } } );
+		expect( prompt ).toContain( 'A request works on exactly one site' );
+		expect( prompt ).not.toMatch( /You manage and modify|Working cadence|Skill routing|Pressable/ );
+	} );
+
+	it( 'describes the screenshot and inspect tools for models without vision', () => {
+		const withVision = buildSystemPrompt( { tools: toolsFor( { visionEnabled: true } ) } );
+		expect( withVision ).toContain( 'Pair with take_screenshot' );
+		expect( withVision ).not.toContain( 'You cannot view' );
+
+		const textOnly = buildSystemPrompt( { tools: toolsFor( { visionEnabled: false } ) } );
+		expect( textOnly ).toContain( 'it still sets the theme screenshot' );
+		expect( textOnly ).not.toContain( 'Pair with take_screenshot' );
+	} );
+
+	it( 'names no site tool outside the tool list, since Studio Cloud has none', () => {
 		expect(
-			buildTurnContext( {
-				localSites: sites,
-				activeSite: { name: 'My Site', path: '/sites/my-site', running: true },
-			} )
-		).not.toContain( 'Site 0' );
+			buildSystemPrompt( { tools: [ { name: 'wp_cli', promptSnippet: 'Run WP-CLI' } ] } )
+		).not.toMatch( /site_(list|info|create|start)/ );
 	} );
 
-	it( "states the active site in its own section, tagged as Studio's", () => {
-		const context = buildTurnContext( {
-			shellDirectory: '/sites/my-site',
-			activeSite: { name: 'My Site', path: '/sites/my-site', running: true },
-		} );
-
-		expect( context ).toBe(
-			'<studio-context>\n- Each Bash command starts in /sites/my-site.\n\n## Active site\n\n"My Site" at /sites/my-site (running)\n</studio-context>'
+	it( 'says where the user talks to Studio Code from', () => {
+		expect( buildSystemPrompt( { client: CLI_CLIENT } ) ).toContain(
+			'generate content for these sites. You are replying in WordPress Studio CLI.'
 		);
-		expect( buildTurnContext( {} ) ).not.toContain( '## Active site' );
+		expect( buildSystemPrompt() ).not.toContain( 'You are replying in' );
 	} );
 
-	it( "lists the active site's facts under it, one per line", () => {
-		const prompt = buildTurnContext( {
-			activeSite: { name: 'My Site', path: '/sites/my-site', running: true },
-			activeSiteFacts: [ 'WordPress 7.1.3.' ],
-		} );
-
-		expect( prompt ).toContain( '"My Site" at /sites/my-site (running)\nWordPress 7.1.3.' );
+	it( 'appends the user global instructions when set', () => {
+		const prompt = buildSystemPrompt( { userInstructions: 'Always answer in French.' } );
+		expect( prompt ).toContain( "## User's global instructions" );
+		expect( prompt ).toContain( 'Always answer in French.' );
+		expect( buildSystemPrompt( {} ) ).not.toContain( "## User's global instructions" );
 	} );
 
-	it( 'states a WordPress.com active site with its ID and URL', () => {
-		const prompt = buildTurnContext( {
-			activeSite: {
-				name: 'Live',
-				path: '',
-				running: false,
-				remoteSite: 'wpcom:123',
-				url: 'https://example.wordpress.com',
-			},
-			remoteHosts: { wpcom: fakeWpcom() },
-		} );
+	it( 'truncates oversized global instructions with a visible notice', () => {
+		const prompt = buildSystemPrompt( { userInstructions: 'a'.repeat( 20_000 ) } );
 
-		expect( prompt ).toContain(
-			'## Active site\n\n"Live" (ID: 123) at https://example.wordpress.com, live on WordPress.com'
-		);
-	} );
-
-	// What Studio knows of the site, such as where it saves the email the site
-	// sends, is one of its facts (site-facts.ts), stated once, after this line.
-	it( 'states the active site, then its facts', () => {
-		const prompt = buildTurnContext( {
-			activeSite: { id: 'site-1', name: 'Mailer', path: '/sites/mailer', running: true },
-			activeSiteFacts: [ 'Email it sends: /email/site-1 (one .eml file per message).' ],
-		} );
-
-		expect( prompt ).toContain(
-			'## Active site\n\n"Mailer" at /sites/mailer (running)\nEmail it sends: /email/site-1 (one .eml file per message).'
-		);
-		expect( prompt.match( /email it sends/gi ) ).toHaveLength( 1 );
-	} );
-} );
-
-describe( 'skill-scoped tools', () => {
-	it( 'every tool a skill brings is a Studio tool', () => {
-		const known = new Set( allTools().map( ( tool ) => tool.name ) );
-		for ( const name of getSkillScopedToolNames() ) {
-			expect( known ).toContain( name );
-		}
+		expect( prompt ).toContain( 'was truncated here' );
+		expect( prompt ).not.toContain( 'a'.repeat( 17_000 ) );
 	} );
 } );

@@ -38,10 +38,10 @@ import {
 	rolledBack,
 	runWpCli,
 	WITHOUT_CRON,
-} from '@studio/agent/node/tools/utils';
+} from '@studio/agent/node/wp-eval';
 import type { SiteChangeSource, Versions } from '@studio/agent/node/site-changes';
 import type { WordPressSite } from '@studio/agent/node/site-database';
-import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
+import type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
 
 const KEY = 'administrator capabilities';
 

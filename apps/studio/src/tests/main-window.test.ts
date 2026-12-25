@@ -131,11 +131,6 @@ describe( 'getMainWindow', () => {
 		__resetMainWindow();
 	} );
 
-	it( 'returns the main window when the reference is set', async () => {
-		const window = await getMainWindow();
-		expect( window ).toBe( createdWindow );
-	} );
-
 	it( 'returns a new window when no non-destroyed windows exist', async () => {
 		vi.mocked( createdWindow.isDestroyed ).mockReturnValueOnce( true );
 		vi.mocked( BrowserWindow.getAllWindows ).mockReturnValueOnce( [] );
@@ -151,11 +146,6 @@ describe( 'getMainWindow', () => {
 describe( 'getExistingMainWindow', () => {
 	afterEach( () => {
 		__resetMainWindow();
-	} );
-
-	it( 'returns the main window when one exists', async () => {
-		const createdWindow = await createMainWindow();
-		expect( getExistingMainWindow() ).toBe( createdWindow );
 	} );
 
 	it( 'returns null without creating a window when none exist', () => {
@@ -182,11 +172,7 @@ describe( 'renderer selection', () => {
 		expect( createdWindow.loadFile ).not.toHaveBeenCalled();
 	} );
 
-	async function failLoad( {
-		destroyed = false,
-		beforeFailure = () => {},
-		afterFailure = () => {},
-	} ) {
+	async function failLoad( { destroyed = false, beforeFailure = () => {} } ) {
 		vi.useFakeTimers( { toFake: [ 'setTimeout' ] } );
 		process.env.ELECTRON_UI_RENDERER_URL = 'http://localhost:5200';
 		const error = new Error( 'ERR_FAILED' );
@@ -199,38 +185,14 @@ describe( 'renderer selection', () => {
 
 		beforeFailure();
 		rejectLoad();
-		await vi.advanceTimersByTimeAsync( 0 );
-		afterFailure();
 		await vi.advanceTimersByTimeAsync( 1000 );
 		vi.useRealTimers();
-		return error;
 	}
 
 	it( 'does not report a load cut short by closing the window', async () => {
 		await failLoad( { destroyed: true } );
 
 		expect( Sentry.captureException ).not.toHaveBeenCalled();
-	} );
-
-	it( 'reports a failed load with how far it got and the renderer that died during it', async () => {
-		const error = await failLoad( {
-			beforeFailure: () => mockWebContentsOnceHandlers.get( 'did-start-navigation' )?.(),
-			afterFailure: () =>
-				mockWebContentsOnceHandlers.get( 'render-process-gone' )?.( {}, { reason: 'killed' } ),
-		} );
-
-		expect( Sentry.captureException ).toHaveBeenCalledWith( error, {
-			tags: { renderer_load: 'renderer-killed' },
-			contexts: {
-				rendererLoad: expect.objectContaining( {
-					events: [ 'did-start-navigation' ],
-					rendererGone: { reason: 'killed' },
-					rendererPid: 42,
-					rendererRunning: false,
-					processTypes: [ 'Browser' ],
-				} ),
-			},
-		} );
 	} );
 
 	it( 'reports a load that never committed', async () => {

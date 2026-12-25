@@ -2,8 +2,8 @@ import { __ } from '@wordpress/i18n';
 import { normalizeHostname } from '@studio/common/lib/normalize-hostname';
 import { getSnapshotLink } from '@studio/common/lib/snapshots';
 import { Type } from 'typebox';
-import { defineTool, REMOTE_OVERWRITE } from './define-tool';
-import { failsAs, textResult } from './utils';
+import { defineTool, REMOTE_OVERWRITE } from '@studio/agent/core/tools/define-tool';
+import { runPreviewCommand } from './preview-helpers';
 
 export const updatePreviewTool = defineTool(
 	'preview_update',
@@ -22,7 +22,7 @@ export const updatePreviewTool = defineTool(
 	},
 	async ( args, context ) => {
 		const normalizedHost = normalizeHostname( args.host );
-		return failsAs( 'Failed to update preview site', async () => {
+		return runPreviewCommand( async () => {
 			const site = await context.host.sites.resolve( args.nameOrPath );
 			const preview = await context.host.previews.update(
 				site,
@@ -36,10 +36,8 @@ export const updatePreviewTool = defineTool(
 				preview.url !== normalizedHost
 					? ' The preview moved to WordPress.com, so its link changed; use the new link from now on.'
 					: '';
-			return textResult(
-				`Preview site "${ preview.name }" updated from "${ site.name }": ${ link }${ moved }`
-			);
-		} );
+			return `Preview site "${ preview.name }" updated from "${ site.name }": ${ link }${ moved }`;
+		}, 'Failed to update preview site' );
 	},
 	{
 		promptSnippet:

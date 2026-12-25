@@ -4,8 +4,8 @@ import { createGlobalSkill } from '@studio/common/lib/global-skills';
 import { getGlobalSkillsDirectory } from '@studio/common/lib/well-known-paths';
 import { Type } from 'typebox';
 import { RESERVED_SKILL_NAMES } from '@studio/agent/protocol/reserved-skill-names';
-import { defineTool, LOCAL_CHANGE } from './define-tool';
-import { textResult } from './utils';
+import { defineTool, LOCAL_CHANGE } from '@studio/agent/core/tools/define-tool';
+import { textResult } from '@studio/agent/core/tools/utils';
 
 export const saveSkillTool = defineTool(
 	'save_skill',

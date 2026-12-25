@@ -3,13 +3,14 @@ import os from 'os';
 import path from 'path';
 import { themeErrors } from '@studio/agent/node/theme-errors';
 import { afterAll, beforeAll, expect, it, describe } from 'vitest';
-import { liveHost, liveSite } from 'cli/ai/tests/live-host';
+import { activeTheme, liveHost, liveSite } from 'cli/ai/tests/live-host';
 import type { HostSite, StudioAgentHost } from '@studio/agent/node';
 
 // A real WordPress install to read themes with, when one is given.
 const WORDPRESS = process.env.STUDIO_TEST_WORDPRESS;
 
-const CHILD = '/*\nTheme Name: Paws\nTemplate: twentytwentyfive\n*/\n';
+let parent: string;
+const child = () => `/*\nTheme Name: Paws\nTemplate: ${ parent }\n*/\n`;
 const MISSING =
 	'Template is missing. Standalone themes need to have a templates/index.html or index.php template file. Child themes need to have a Template header in the style.css stylesheet.';
 
@@ -37,6 +38,7 @@ describe.runIf( WORDPRESS )( 'the themes a call broke, as WordPress lists them',
 		cpSync( WORDPRESS!, root, { recursive: true } );
 		site = liveSite( root, 'Paws & Whiskers' );
 		host = liveHost( site );
+		parent = await activeTheme( root );
 		dir = path.join( root, 'wp-content/themes/paws' );
 		versions = await themeErrors.read( root, undefined, host );
 	} );
@@ -46,11 +48,11 @@ describe.runIf( WORDPRESS )( 'the themes a call broke, as WordPress lists them',
 		// Being made, over several calls: blockTheme's to report until WordPress lists it whole.
 		expect( await call( () => write( 'theme.json', '{}' ) ) ).toEqual( [] );
 		expect( await call( () => write( 'style.css', '/*\nTheme Name: Paws\n*/\n' ) ) ).toEqual( [] );
-		expect( await call( () => write( 'style.css', CHILD ) ) ).toEqual( [] );
+		expect( await call( () => write( 'style.css', child() ) ) ).toEqual( [] );
 		// A CSS change leaves what WordPress lists the theme from as it was.
-		expect( await call( () => write( 'style.css', `${ CHILD }body { color: red; }\n` ) ) ).toEqual(
-			[]
-		);
+		expect(
+			await call( () => write( 'style.css', `${ child() }body { color: red; }\n` ) )
+		).toEqual( [] );
 
 		// The header rewritten without its Template.
 		expect(
@@ -61,7 +63,7 @@ describe.runIf( WORDPRESS )( 'the themes a call broke, as WordPress lists them',
 				problem: `Paws & Whiskers: WordPress lists the theme paws (wp-content/themes/paws) as broken: "${ MISSING }" (WP_Theme::errors() in wp-includes/class-wp-theme.php). WordPress activates no broken theme, and switches an active one missing its files for WP_DEFAULT_THEME (validate_current_theme() in wp-includes/theme.php).`,
 			},
 		] );
-		expect( await call( () => write( 'style.css', CHILD ) ) ).toEqual( [
+		expect( await call( () => write( 'style.css', child() ) ) ).toEqual( [
 			{ key: 'theme errors paws', problem: undefined },
 		] );
 		expect( await call() ).toEqual( [] );
@@ -82,9 +84,9 @@ describe.runIf( WORDPRESS )( 'the themes a call broke, as WordPress lists them',
 	}, 60000 );
 
 	it( 'reports a theme the site had when first read, once a call breaks it', async () => {
-		const index = path.join( site.path, 'wp-content/themes/twentytwentyfive/templates/index.html' );
+		const index = path.join( site.path, 'wp-content/themes', parent, 'templates/index.html' );
 		expect( ( await call( () => rmSync( index ) ) )[ 0 ] ).toMatchObject( {
-			key: 'theme errors twentytwentyfive',
+			key: `theme errors ${ parent }`,
 			problem: expect.stringContaining( `as broken: "${ MISSING }"` ),
 		} );
 	}, 60000 );

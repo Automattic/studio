@@ -8,7 +8,7 @@ import { readFileSync } from 'fs';
 import { access, readFile, writeFile } from 'fs/promises';
 import path from 'path';
 import { rewriteJson } from '@studio/common/lib/json-text';
-import { selfHostThemeJsonFonts } from '@studio/common/lib/theme-fonts';
+import { selfHostThemeJsonFonts } from '@studio/common/lib/self-host-theme-fonts';
 import { freeTrappedBlocks, trappedFullWidthNotes } from '@studio/agent/node/block-alignment';
 import { buttonsWithoutLinkNotes } from '@studio/agent/node/button-links';
 import { imagePlaceholderNotes } from '@studio/agent/node/image-placeholders';
@@ -27,8 +27,8 @@ import {
 } from '@studio/agent/node/theme-file-changes';
 import { isUpdatableTheme, parentThemeDir, wordPressOrgNamesake } from '@studio/agent/node/themes';
 import { coreFileRefusal } from '@studio/agent/node/tool-safety';
-import { WITHOUT_CRON } from '@studio/agent/node/tools/utils';
-import type { StudioAgentHost } from '@studio/agent/node/host';
+import { WITHOUT_CRON } from '@studio/agent/node/wp-eval';
+import type { StudioAgentHost } from '@studio/agent/core/host';
 
 /**
  * Why a write to this file of a Studio site would be lost, and where the

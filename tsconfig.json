@@ -10,10 +10,14 @@
 			"vendor/*": [ "./vendor/*" ],
 			"@studio/common/*": [ "./packages/common/*" ],
 			"@studio/agent/*": [ "./packages/agent/*" ],
+			"@studio/design-md": [ "./packages/design-md/index.ts" ],
+			"@studio/blocks-engine": [ "./packages/blocks-engine/index.ts" ],
+			"@studio/images": [ "./packages/images/index.ts" ],
 			"@studio/providers": [ "./packages/providers/index.ts" ],
 			"@studio/providers/*": [ "./packages/providers/*" ],
 			"@studio/blueprints": [ "./packages/blueprints/index.ts" ],
-			"@studio/blueprints/node": [ "./packages/blueprints/node.ts" ]
+			"@studio/blueprints/node": [ "./packages/blueprints/node.ts" ],
+			"@studio/snapshots": [ "./packages/snapshots/index.ts" ]
 		}
 	},
 	"include": [
@@ -22,8 +26,12 @@
 		"./apps/cli/**/*",
 		"./packages/common/**/*",
 		"./packages/agent/**/*",
+		"./packages/design-md/**/*",
+		"./packages/blocks-engine/**/*",
+		"./packages/images/**/*",
 		"./packages/providers/**/*",
 		"./packages/blueprints/**/*",
+		"./packages/snapshots/**/*",
 		"./vitest.global-setup.ts",
 		"./vitest.setup-config-dir.ts",
 		"./scripts/**/*"

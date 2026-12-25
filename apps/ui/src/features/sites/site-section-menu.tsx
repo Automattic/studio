@@ -18,8 +18,8 @@ import {
 } from '@studio/ds';
 import { FolderSectionIcon, PlusIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { createContext, useContext, useId, useRef, useState } from 'react';
-import { isLiveSiteId } from '@/data/queries/use-live-sites';
+import { createContext, useContext, useId, useRef, useState, type FormEvent } from 'react';
+import { friendlyErrorMessage, knownErrorDescription, toast } from '@/data/app-messages';
 import { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { customGroupId, getSiteGroupIds, mainSiteGroupId } from './site-section-order';
 import styles from './site-menu/style.module.css';
@@ -106,23 +106,49 @@ export function SectionDialog( {
 	editor: SectionEditor;
 	sections: SidebarSection[];
 	onClose: () => void;
-	onSave: ( name: string ) => void;
+	onSave: ( name: string ) => Promise< unknown >;
 } ) {
 	const [ name, setName ] = useState( editor.section?.name ?? '' );
+	const [ saving, setSaving ] = useState( false );
+	const [ saveError, setSaveError ] = useState( '' );
 	const errorId = useId();
 	const input = useRef< HTMLInputElement >( null );
+	const revision = useRef( 0 );
 	const trimmedName = name.trim();
 	const duplicate = hasSidebarSectionName( sections, trimmedName, editor.section?.id );
+	const error = duplicate ? __( 'A section with this name already exists.' ) : saveError;
+	const failure = editor.section
+		? __( 'Couldn’t rename section' )
+		: __( 'Couldn’t create section' );
+	const dismiss = () => {
+		revision.current++;
+		onClose();
+	};
+	const submit = async ( event: FormEvent< HTMLFormElement > ) => {
+		event.preventDefault();
+		if ( saving || ! trimmedName || duplicate ) return;
+		const form = event.currentTarget;
+		const started = revision.current;
+		const stillOpen = () => form.isConnected && revision.current === started;
+		setSaveError( '' );
+		setSaving( true );
+		try {
+			await onSave( trimmedName );
+			if ( stillOpen() ) dismiss();
+		} catch ( cause ) {
+			if ( stillOpen() ) setSaveError( friendlyErrorMessage( cause, failure ) );
+			else {
+				const description = knownErrorDescription( cause );
+				toast.error( failure, description ? { description } : undefined );
+			}
+		} finally {
+			setSaving( false );
+		}
+	};
 	return (
-		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
+		<Dialog open onOpenChange={ ( open ) => ! open && dismiss() }>
 			<DialogContent layout="compact" initialFocus={ input }>
-				<form
-					className={ styles.sectionForm }
-					onSubmit={ ( event ) => {
-						event.preventDefault();
-						if ( trimmedName && ! duplicate ) onSave( trimmedName );
-					} }
-				>
+				<form className={ styles.sectionForm } onSubmit={ submit }>
 					<DialogHeader>
 						<DialogTitle>
 							{ editor.section ? __( 'Rename section' ) : __( 'Create section' ) }
@@ -140,21 +166,29 @@ export function SectionDialog( {
 								if ( editor.section ) event.target.select();
 							} }
 							aria-label={ __( 'Section name' ) }
-							aria-describedby={ duplicate ? errorId : undefined }
-							aria-invalid={ duplicate || undefined }
+							aria-describedby={ error ? errorId : undefined }
+							aria-invalid={ !! error || undefined }
 							placeholder={ __( 'Section name' ) }
 							value={ name }
-							onChange={ ( event ) => setName( event.target.value ) }
+							disabled={ saving }
+							onChange={ ( event ) => {
+								setName( event.target.value );
+								setSaveError( '' );
+							} }
 						/>
-						{ duplicate && (
-							<FieldError id={ errorId }>
-								{ __( 'A section with this name already exists.' ) }
-							</FieldError>
-						) }
+						{ error && <FieldError id={ errorId }>{ error }</FieldError> }
 					</Field>
 					<DialogFooter>
-						<DialogClose render={ <Button variant="outline" /> }>{ __( 'Cancel' ) }</DialogClose>
-						<Button variant="accent" type="submit" disabled={ ! trimmedName || duplicate }>
+						<DialogClose render={ <Button variant="outline" /> } disabled={ saving }>
+							{ __( 'Cancel' ) }
+						</DialogClose>
+						<Button
+							variant="accent"
+							type="submit"
+							loadingMode="replace"
+							loading={ saving }
+							disabled={ ! trimmedName || duplicate }
+						>
 							{ editor.section ? __( 'Save' ) : __( 'Create section' ) }
 						</Button>
 					</DialogFooter>
@@ -165,7 +199,7 @@ export function SectionDialog( {
 }
 
 export function saveNewSiteSection(
-	save: ReturnType< typeof useSidebarPreferences >[ 'save' ],
+	saveForForm: ReturnType< typeof useSidebarPreferences >[ 'saveForForm' ],
 	editor: Extract< SectionEditor, { section?: undefined } >,
 	name: string,
 	groupIds: string[],
@@ -173,7 +207,7 @@ export function saveNewSiteSection(
 ) {
 	const sectionId = crypto.randomUUID();
 	const afterGroupId = groupIds.includes( editor.afterGroupId ) ? editor.afterGroupId : mainGroupId;
-	save( {
+	return saveForForm( {
 		sidebarSectionChange: { type: 'create', sectionId, name, siteIds: editor.siteIds },
 		sidebarGroupOrder: groupIds.flatMap( ( id ) =>
 			id === afterGroupId ? [ id, customGroupId( sectionId ) ] : [ id ]
@@ -182,15 +216,14 @@ export function saveNewSiteSection(
 }
 
 export function useSiteSectionMenu( siteId: string, pinned: boolean ) {
-	const live = isLiveSiteId( siteId );
 	const {
 		customSections = EMPTY_SECTIONS,
 		groupOrder,
-		save,
+		saveForForm,
 		moveSitesToSection,
-	} = useSidebarPreferences( live );
+	} = useSidebarPreferences();
 	const [ editor, setEditor ] = useState< { siteId: string; afterGroupId: string } | null >( null );
-	const mainGroupId = mainSiteGroupId( live );
+	const mainGroupId = mainSiteGroupId;
 
 	return {
 		sectionMenu: (
@@ -219,7 +252,7 @@ export function useSiteSectionMenu( siteId: string, pinned: boolean ) {
 				editor={ editor }
 				sections={ customSections }
 				onClose={ () => setEditor( null ) }
-				onSave={ ( name ) => {
+				onSave={ async ( name ) => {
 					const groupIds = getSiteGroupIds(
 						[
 							'pinned',
@@ -229,14 +262,13 @@ export function useSiteSectionMenu( siteId: string, pinned: boolean ) {
 						],
 						groupOrder
 					);
-					saveNewSiteSection(
-						save,
+					await saveNewSiteSection(
+						saveForForm,
 						{ ...editor, siteIds: [ siteId ] },
 						name,
 						groupIds,
 						mainGroupId
 					);
-					setEditor( null );
 				} }
 			/>
 		),

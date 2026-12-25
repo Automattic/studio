@@ -1,22 +1,3 @@
-/* A column edge's short separator inside the top band. Set
-   `--studio-column-edge` to its inline offset. */
-.studio-column-edge::before {
-	content: '';
-	position: absolute;
-	inset-inline-start: var( --studio-column-edge, 0 );
-	top: calc( ( var( --band-height ) - var( --band-separator-height ) ) / 2 );
-	width: 1px;
-	height: var( --band-separator-height );
-	background-color: var( --border );
-	pointer-events: none;
-}
-
-@media ( width < 640px ) {
-	.studio-column-edge::before {
-		content: none;
-	}
-}
-
 /* Interactive elements inside drag-region ancestors (title bars, section
    headers) need to opt out so clicks and focus still land. Harmless where no
    drag region is active. `[data-base-ui-portal] *` covers the @base-ui Menu
@@ -28,13 +9,24 @@ input,
 textarea,
 [role='button'],
 [data-base-ui-portal],
-[data-base-ui-portal] *,
-/* Menus and dialogs dismiss from the title bar; guidance tips keep it draggable. */
-body:has(
-	[data-base-ui-portal]
-		:is([role='menu'], [role='dialog'])[data-open]:not([data-preserve-window-drag])
-) * {
+[data-base-ui-portal] * {
 	-webkit-app-region: no-drag;
+}
+
+/* Menus and dialogs dismiss from the title bar; guidance tips keep it draggable. The elements read
+   the state from a property: `body:has( … ) *` restyles the whole page whenever any of it changes. */
+body:has(
+		[data-base-ui-portal]
+			:is( [role='menu'], [role='dialog'] )[data-open]:not( [data-preserve-window-drag] )
+	) {
+	--window-drag: off;
+}
+
+@container style( --window-drag: off ) {
+	* {
+		/* eslint-disable-next-line css/no-important -- Drag regions are set by class, which `*` can't beat. */
+		-webkit-app-region: no-drag !important;
+	}
 }
 
 /* Text that is working: a highlight band sweeps across it, dimming it in light

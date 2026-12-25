@@ -7,7 +7,6 @@ import {
 	ValidatorEvents,
 } from '@studio/common/lib/import-export-events';
 import { __, sprintf } from '@wordpress/i18n';
-import { resetSqliteJournalModeToRollback } from 'cli/lib/sqlite-journal-mode';
 import { LoggerError } from 'cli/logger';
 import { ImportExportEventEmitter } from '../events';
 import { BackupHandlerFactory } from './handlers/backup-handler-factory';
@@ -135,15 +134,7 @@ class BackupImporter extends ImportExportEventEmitter implements Importer {
 				throw new LoggerError( __( 'Failed to extract backup' ), error, 'extract' );
 			}
 
-			const result = await importer.import( site );
-
-			// Normalize the freshly written database before the caller restarts the
-			// server: the single point every importer and both `import` and `pull`
-			// funnel through. Site start does the same conversion, but doing it here
-			// keeps the imported database ready for whoever opens it first.
-			await resetSqliteJournalModeToRollback( site.path );
-
-			return result;
+			return await importer.import( site );
 		} finally {
 			await fs.promises.rm( extractionDirectory, { recursive: true } );
 		}

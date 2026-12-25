@@ -1,6 +1,6 @@
 import path from 'path';
-import { cliAgentHost, runAgentWpCli } from 'cli/ai/host';
-import { resolveWpCliProcess, runLoadedWpCli } from 'cli/commands/wp';
+import { cliAgentHost } from 'cli/ai/host';
+import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import type { HostSite, StudioAgentHost } from '@studio/agent/node';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
@@ -8,6 +8,20 @@ import type { ConfigSite } from '@studio/common/lib/config/schema';
 // runs on it as it does on a registered site.
 export function liveSite( root: string, name = 'Live Site', id = path.basename( root ) ): HostSite {
 	return { id, name, path: root, url: 'http://localhost:8881', phpVersion: '8.3' };
+}
+
+// The theme active on a WordPress install, whichever its version starts with.
+export async function activeTheme( root: string ): Promise< string > {
+	const { DatabaseSync } = await import( 'node:sqlite' );
+	const db = new DatabaseSync( path.join( root, 'wp-content/database/.ht.sqlite' ) );
+	try {
+		const row = db
+			.prepare( "SELECT option_value AS slug FROM wp_options WHERE option_name = 'stylesheet'" )
+			.get() as { slug: string };
+		return row.slug;
+	} finally {
+		db.close();
+	}
 }
 
 // The host of the sites given, or, given none, of any folder as a site.
@@ -26,21 +40,14 @@ export function liveHost( ...sites: HostSite[] ): StudioAgentHost {
 				Promise.reject( new Error( `No site ${ nameOrPath }` ) ),
 			findByFolder: async ( folder ) => byFolder( folder ),
 			all: async () => sites,
-			wpCliProcess: ( cwd, argv, env ) =>
-				resolveWpCliProcess( cwd, argv, env, async ( folder ) => {
-					const site = byFolder( folder );
-					return site
-						? ( site as unknown as ConfigSite )
-						: Promise.reject( new Error( `No site at ${ folder }` ) );
-				} ),
-			wpCli: ( site, args ) => runAgentWpCli( site as unknown as ConfigSite, args ),
-			wpCliLoaded: ( cwd, argv, env ) =>
-				runLoadedWpCli( cwd, argv, env, async ( folder ) => {
-					const site = byFolder( folder );
-					return site
-						? ( site as unknown as ConfigSite )
-						: Promise.reject( new Error( `No site at ${ folder }` ) );
-				} ),
+			wpCli: async ( site, args ) => {
+				await using command = await runWpCliCommand( site as unknown as ConfigSite, args );
+				return {
+					exitCode: await command.response.exitCode,
+					stdout: await command.response.stdoutText,
+					stderr: await command.response.stderrText,
+				};
+			},
 		},
 	};
 }

@@ -1,30 +1,31 @@
 import { DESIGN_SYSTEM_PREVIEW_PATH } from '@studio/agent/protocol/chat-artifacts';
 import {
+	designDrift,
 	designSheet,
 	fontFamilyName,
 	googleFontsUrl,
-	presetList,
+	parseDesignMd,
 	themeJsonDesign,
 	type Style,
-} from '@studio/common/sites/design-sheet';
+	titleCase,
+} from '@studio/design-md';
 import { __, sprintf } from '@wordpress/i18n';
 import { useMemo } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { PanelLoadError } from '@/features/sites/panel-load-error';
 import { DesignAnnotationFrame, designTarget, type DesignAnnotationProps } from './annotations';
+import { DriftBanner } from './drift-banner';
 import styles from './style.module.css';
-import type { GlobalStyles } from '@/data/core';
+import type { SiteDesign } from '@/data/core';
 import type { CSSProperties } from 'react';
 
 const dimension = ( value: unknown ) =>
 	typeof value === 'number' ? `${ value }px` : value === undefined ? undefined : String( value );
 
-const titleCase = ( key: string ) =>
-	key.replace( /[-_]+/g, ' ' ).replace( /\b\w/g, ( char ) => char.toUpperCase() );
-
 function fontStyle( style: Style ): CSSProperties {
-	const family = fontFamilyName( style.fontFamily );
 	return {
-		fontFamily: family ? `"${ family }", sans-serif` : undefined,
+		fontFamily: typeof style.fontFamily === 'string' ? style.fontFamily : undefined,
 		fontWeight: style.fontWeight as CSSProperties[ 'fontWeight' ],
 		letterSpacing: dimension( style.letterSpacing ),
 		textTransform: style.textTransform as CSSProperties[ 'textTransform' ],
@@ -43,18 +44,20 @@ function styleSpecs( style: Style ): string {
 		.join( ' · ' );
 }
 
-// Where WordPress keeps each role the sheet shows, named as theme.json names it:
-// a preset by its reference, a style by its path in `styles`.
-const STYLE_PATHS: Record< string, string > = {
-	display: 'styles.elements.h1',
-	headline: 'styles.elements.h2',
-	body: 'styles.typography',
-	label: 'styles.elements.button.typography',
-};
+function proseSections( design: string ): Array< { title: string; body: string } > {
+	const body = design.trimStart().replace( /^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '' );
+	return body
+		.split( /^#\s+/m )
+		.map( ( section ) => {
+			const [ title = '', ...rest ] = section.split( '\n' );
+			return { title: title.trim(), body: rest.join( '\n' ).trim() };
+		} )
+		.filter( ( section ) => section.title && section.body );
+}
 
 export function DesignSystemView( {
 	siteId,
-	globalStyles,
+	siteDesign,
 	error,
 	onRetry,
 	retrying,
@@ -62,26 +65,32 @@ export function DesignSystemView( {
 	...inspector
 }: {
 	siteId: string;
-	globalStyles: GlobalStyles;
+	siteDesign: SiteDesign | null;
 	error?: Error | null;
 	onRetry: () => void;
 	retrying?: boolean;
 	onReadyChange?: ( ready: boolean ) => void;
 } & DesignAnnotationProps ) {
 	const view = useMemo( () => {
-		if ( ! globalStyles ) {
+		if ( ! siteDesign ) {
 			return null;
 		}
 		try {
-			const tokens = themeJsonDesign( globalStyles );
-			const palette = presetList(
-				( globalStyles.settings.color as { palette?: unknown } | undefined )?.palette
-			);
-			return { tokens, sheet: designSheet( tokens ), palette };
+			const tokens = siteDesign.design
+				? parseDesignMd( siteDesign.design )
+				: themeJsonDesign( siteDesign.themeJson );
+			return {
+				tokens,
+				sheet: designSheet( tokens ),
+				drift: siteDesign.design
+					? designDrift( tokens, siteDesign.themeJson, siteDesign.savedStyles )
+					: [],
+				prose: siteDesign.design ? proseSections( siteDesign.design ) : [],
+			};
 		} catch ( error ) {
 			return { error: error instanceof Error ? error.message : String( error ) };
 		}
-	}, [ globalStyles ] );
+	}, [ siteDesign ] );
 
 	if ( error || ( view && 'error' in view ) ) {
 		return (
@@ -96,18 +105,17 @@ export function DesignSystemView( {
 	if ( ! view ) {
 		return (
 			<div className={ styles.message }>
-				<p>{ __( 'This site has no design system.' ) }</p>
+				<p>{ __( 'No design system is available for this theme.' ) }</p>
 				<p className={ styles.messageDetail }>
-					{ __( 'The design system shows the Styles of a block theme.' ) }
+					{ __( 'Design systems are available for block themes.' ) }
 				</p>
 			</div>
 		);
 	}
 
-	const { tokens, sheet, palette } = view;
+	const { tokens, sheet, drift, prose } = view;
 	const fontsUrl = googleFontsUrl( sheet.styles.map( ( [ , style ] ) => style ) );
-	// theme.json sets one corner radius the sheet shows: the button's.
-	const rounded = tokens.rounded?.sm === undefined ? [] : [ [ 'button', tokens.rounded.sm ] ];
+	const rounded = Object.entries( tokens.rounded ?? {} );
 	const spacing = Object.entries( tokens.spacing ?? {} );
 	const small = dimension( tokens.rounded?.sm ?? tokens.rounded?.md ?? 0 );
 	const accents = sheet.palette.slice( 3 );
@@ -128,22 +136,20 @@ export function DesignSystemView( {
 		...fontStyle( sheet.body ),
 	} as CSSProperties;
 
-	const styleName = ( style: Style ) =>
-		sheet.styles.find( ( [ , candidate ] ) => candidate === style )?.[ 0 ] ?? 'body';
-	const styleToken = ( style: Style ) => STYLE_PATHS[ styleName( style ) ];
+	const styleToken = ( style: Style ) =>
+		`typography.${ sheet.styles.find( ( [ , candidate ] ) => candidate === style )?.[ 0 ] }`;
 	const tile = ( [ name, value ]: [ string, string ] ) => {
-		const slug = palette.find( ( preset ) => preset.color === value )?.slug;
-		const token = slug ? `var:preset|color|${ slug }` : `styles.color.${ name }`;
+		const color = sheet.colors.find( ( [ , candidate ] ) => candidate === value )?.[ 0 ] ?? name;
 		return (
 			<div
 				key={ name }
 				className={ styles.tile }
 				data-background={ value === sheet.background || undefined }
 				style={ { backgroundColor: value, color: sheet.ink( value ) } }
-				{ ...designTarget( token, slug ?? name, value, token ) }
+				{ ...designTarget( `colors.${ color }`, name, value, `colors.${ color }` ) }
 			>
 				<span className={ styles.tileHex }>{ value }</span>
-				<span className={ styles.tileName }>{ slug ?? name }</span>
+				<span className={ styles.tileName }>{ name }</span>
 			</div>
 		);
 	};
@@ -152,7 +158,7 @@ export function DesignSystemView( {
 			className={ styles.specimen }
 			{ ...designTarget(
 				styleToken( style ),
-				titleCase( styleName( style ) ),
+				titleCase( styleToken( style ).slice( 'typography.'.length ) ),
 				styleSpecs( style ),
 				styleToken( style )
 			) }
@@ -169,9 +175,29 @@ export function DesignSystemView( {
 	const board = (
 		<div className={ styles.root } style={ rootStyle }>
 			<header className={ styles.header }>
-				<p className={ styles.eyebrow } style={ fontStyle( sheet.label ) }>
-					{ __( 'Design System' ) }
-				</p>
+				<p className={ styles.eyebrow }>{ __( 'Design System' ) }</p>
+				{ tokens.name ? (
+					<h1
+						className={ styles.title }
+						style={ fontStyle( sheet.display ) }
+						{ ...designTarget( 'name', __( 'Site name' ), String( tokens.name ), 'name' ) }
+					>
+						{ String( tokens.name ) }
+					</h1>
+				) : null }
+				{ tokens.description ? (
+					<p
+						className={ styles.description }
+						{ ...designTarget(
+							'description',
+							__( 'Tagline' ),
+							String( tokens.description ),
+							'description'
+						) }
+					>
+						{ String( tokens.description ) }
+					</p>
+				) : null }
 			</header>
 
 			<div className={ styles.sections }>
@@ -204,10 +230,10 @@ export function DesignSystemView( {
 								key={ name }
 								className={ styles.scaleRow }
 								{ ...designTarget(
-									STYLE_PATHS[ name ],
+									`typography.${ name }`,
 									titleCase( name ),
 									styleSpecs( style ),
-									STYLE_PATHS[ name ]
+									`typography.${ name }`
 								) }
 							>
 								<div className={ styles.scaleMeta }>
@@ -250,10 +276,10 @@ export function DesignSystemView( {
 										padding: dimension( sheet.button.padding ),
 									} }
 									{ ...designTarget(
-										'styles.elements.button',
+										'components.button-primary',
 										__( 'Primary button' ),
 										undefined,
-										'styles.elements.button'
+										'components.button-primary'
 									) }
 								>
 									{ __( 'Button' ) }
@@ -316,14 +342,14 @@ export function DesignSystemView( {
 									key={ name }
 									className={ styles.spacingRow }
 									{ ...designTarget(
-										`var:preset|spacing|${ name }`,
+										`spacing.${ name }`,
 										sprintf(
 											/* translators: %s: spacing step name, e.g. "md" */
 											__( 'Spacing %s' ),
 											name
 										),
 										dimension( value ),
-										`var:preset|spacing|${ name }`
+										`spacing.${ name }`
 									) }
 								>
 									<span className={ styles.spacingName }>{ name }</span>
@@ -339,35 +365,69 @@ export function DesignSystemView( {
 							<div className={ styles.corners }>
 								{ rounded.map( ( [ name, value ] ) => (
 									<figure
-										key={ String( name ) }
+										key={ name }
 										className={ styles.corner }
 										{ ...designTarget(
-											'styles.elements.button.border.radius',
-											__( 'Button corners' ),
+											`rounded.${ name }`,
+											sprintf(
+												/* translators: %s: corner radius name, e.g. "sm" */
+												__( 'Corner %s' ),
+												name
+											),
 											dimension( value ),
-											'styles.elements.button.border.radius'
+											`rounded.${ name }`
 										) }
 									>
 										<div style={ { borderRadius: `min(${ dimension( value ) }, 32px)` } } />
-										<figcaption>{ dimension( value ) }</figcaption>
+										<figcaption>
+											{ name } · { dimension( value ) }
+										</figcaption>
 									</figure>
 								) ) }
 							</div>
 						) : null }
 					</section>
 				) : null }
+
+				{ prose.length ? (
+					<section className={ `${ styles.section } ${ styles.wide }` }>
+						<h2 className={ styles.sectionTitle }>{ __( 'Guidelines' ) }</h2>
+						<div className={ styles.guidelines }>
+							{ prose.map( ( section ) => (
+								<article
+									key={ section.title }
+									className={ styles.guideline }
+									{ ...designTarget(
+										`guidelines.${ section.title }`,
+										sprintf(
+											/* translators: %s: DESIGN.md section title, e.g. "Voice" */
+											__( 'Guideline: %s' ),
+											section.title
+										)
+									) }
+								>
+									<h3 style={ fontStyle( sheet.headline ) }>{ section.title }</h3>
+									<ReactMarkdown remarkPlugins={ [ remarkGfm ] }>{ section.body }</ReactMarkdown>
+								</article>
+							) ) }
+						</div>
+					</section>
+				) : null }
 			</div>
 		</div>
 	);
 	return (
-		<DesignAnnotationFrame
-			siteId={ siteId }
-			path={ DESIGN_SYSTEM_PREVIEW_PATH }
-			fontsUrl={ fontsUrl }
-			onReadyChange={ onReadyChange }
-			{ ...inspector }
-		>
-			{ board }
-		</DesignAnnotationFrame>
+		<div className={ styles.shell }>
+			{ drift.length ? <DriftBanner siteId={ siteId } drift={ drift } /> : null }
+			<DesignAnnotationFrame
+				siteId={ siteId }
+				path={ siteDesign?.design ? 'DESIGN.md' : DESIGN_SYSTEM_PREVIEW_PATH }
+				fontsUrl={ fontsUrl }
+				onReadyChange={ onReadyChange }
+				{ ...inspector }
+			>
+				{ board }
+			</DesignAnnotationFrame>
+		</div>
 	);
 }

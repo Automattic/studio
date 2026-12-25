@@ -121,7 +121,7 @@ function makeSiteRecord( over: Record< string, unknown > = {} ): Record< string,
 		name: 'Test Site',
 		path: '/tmp/test-site',
 		port: 8901,
-		phpVersion: '8.2',
+		phpVersion: '8.3',
 		status: 'ready',
 		isWpAutoUpdating: true,
 		enableHttps: false,
@@ -1199,6 +1199,22 @@ describe( 'CLI: studio pull requires an existing site', () => {
 		expect( saveCheckpointBefore ).not.toHaveBeenCalled();
 	} );
 
+	it( 'finds the remote site when it is named with its provider', async () => {
+		const { runCommand } = await loadRunCommandWithFakeHome();
+		const site = mockWpComPullSource();
+		const sitePath = path.join( fakeHome, 'Studio', 'Existing-Site' );
+		seedConfigSites( fakeHome, [ makeSiteRecord( { name: 'Existing Site', path: sitePath } ) ] );
+		const logged = vi.spyOn( console, 'log' ).mockImplementation( () => undefined );
+
+		await runCommand( sitePath, `wpcom:${ site.id }`, false, undefined, undefined, {
+			dryRun: true,
+		} );
+
+		expect( logged.mock.calls.flat().join( '\n' ) ).toContain(
+			'Pull Example (https://example.com) into "Existing Site"'
+		);
+	} );
+
 	it( 'reports the Reprint source environment without inferring it from wpcomstaging.com', async () => {
 		const { runCommand } = await loadRunCommandWithFakeHome();
 		const source = mockWpComPullSource( 'https://example.wpcomstaging.com' );
@@ -1215,6 +1231,28 @@ describe( 'CLI: studio pull requires an existing site', () => {
 		expect( logged.mock.calls.flat().join( '\n' ) ).toContain(
 			'Remote environment: {"isStaging":false,"environmentType":"production"}'
 		);
+	} );
+
+	it( 'tells the app that a pull which failed at the remote left the site unchanged', async () => {
+		const { runCommand } = await loadRunCommandWithFakeHome();
+		mockWpComPullSource();
+		const sitePath = path.join( fakeHome, 'Studio', 'Existing-Site' );
+		seedConfigSites( fakeHome, [ makeSiteRecord( { id: 'existing-id', path: sitePath } ) ] );
+		const reprint = await import( 'cli/lib/pull/reprint-client' );
+		vi.spyOn( reprint, 'runReprintCommandUntilComplete' ).mockRejectedValue(
+			new Error( 'connection refused' )
+		);
+		const syncActivity = await import( 'cli/lib/sync-activity' );
+		const reportSyncActivity = vi.spyOn( syncActivity, 'reportSyncActivity' );
+		vi.spyOn( console, 'log' ).mockImplementation( () => undefined );
+		vi.spyOn( console, 'error' ).mockImplementation( () => undefined );
+
+		await expect( runCommand( sitePath, 'https://example.com', false ) ).rejects.toThrow();
+
+		expect( reportSyncActivity.mock.calls.at( -1 ) ).toEqual( [
+			'existing-id',
+			expect.objectContaining( { kind: 'error', direction: 'pull', localChangesApplied: false } ),
+		] );
 	} );
 
 	it( 'exits non-zero when the remote site cannot be reached', async () => {

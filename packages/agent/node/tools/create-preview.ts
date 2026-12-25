@@ -1,8 +1,8 @@
 import { __ } from '@wordpress/i18n';
 import { getSnapshotLink } from '@studio/common/lib/snapshots';
 import { Type } from 'typebox';
-import { defineTool, REMOTE_CHANGE } from './define-tool';
-import { failsAs, textResult } from './utils';
+import { defineTool, REMOTE_CHANGE } from '@studio/agent/core/tools/define-tool';
+import { runPreviewCommand } from './preview-helpers';
 
 export const createPreviewTool = defineTool(
 	'preview_create',
@@ -12,20 +12,19 @@ export const createPreviewTool = defineTool(
 			description: 'The local site name or file system path to preview',
 		} ),
 	},
-	( args, context ) =>
-		failsAs( 'Failed to create preview site', async () => {
+	async ( args, context ) => {
+		return runPreviewCommand( async () => {
 			const site = await context.host.sites.resolve( args.nameOrPath );
 			const preview = await context.host.previews.create(
 				site,
 				context.onProgress,
 				context.tracks
 			);
-			return textResult(
-				`Preview site "${ preview.name }" created from "${ site.name }": ${ getSnapshotLink(
-					preview
-				) }`
-			);
-		} ),
+			return `Preview site "${ preview.name }" created from "${ site.name }": ${ getSnapshotLink(
+				preview
+			) }`;
+		}, 'Failed to create preview site' );
+	},
 	{
 		promptSnippet:
 			'Create a preview site (a temporary, expiring hosted preview) for a local site; when a local site is selected, preview that site instead of creating a new local site; requires WordPress.com authentication and can take a few minutes, so tell the user to wait',

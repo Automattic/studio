@@ -73,11 +73,11 @@ async function renderPicker( model: AiModelId, connector: FakeConnector, onModel
 describe( 'Chat model picker', () => {
 	it( 'opens with the current model selected for keyboard navigation', async () => {
 		const { trigger } = await renderPicker(
-			'claude-opus-5-5',
+			'claude-opus-5-6',
 			connectorFor( { anthropic: true } )
 		);
 		fireEvent.click( trigger );
-		const current = await screen.findByRole( 'menuitemradio', { name: /Opus 5.5/ } );
+		const current = await screen.findByRole( 'menuitemradio', { name: /Opus 5.6/ } );
 		expect( current ).toBeChecked();
 	} );
 
@@ -99,7 +99,7 @@ describe( 'Chat model picker', () => {
 		await user.click( providers.getByRole( 'menuitem', { name: 'WordPress.com' } ) );
 		await waitFor( () =>
 			expect( connector.authenticate ).toHaveBeenCalledExactlyOnceWith(
-				true,
+				false,
 				'assistant_tab',
 				expect.objectContaining( { account_choice: 'browser' } )
 			)
@@ -265,9 +265,9 @@ describe( 'Chat model picker', () => {
 			};
 			return createFakeConnector( {}, { getAiSettings: async () => settings } );
 		};
-		const subscription = await renderPicker( 'claude-opus-5-5', connectedWith( 'setup-token' ) );
+		const subscription = await renderPicker( 'claude-opus-5-6', connectedWith( 'setup-token' ) );
 		fireEvent.click( subscription.trigger );
-		await screen.findByRole( 'menuitemradio', { name: /Opus 5.5/ } );
+		await screen.findByRole( 'menuitemradio', { name: /Opus 5.6/ } );
 		expect( subscription.trigger ).toHaveAttribute(
 			'aria-description',
 			expect.stringContaining( 'Using Claude plan' )
@@ -275,9 +275,9 @@ describe( 'Chat model picker', () => {
 		expect( screen.queryByRole( 'menuitem', { name: /Manage usage/ } ) ).not.toBeInTheDocument();
 		subscription.unmount();
 
-		const apiKey = await renderPicker( 'claude-opus-5-5', connectedWith( 'api-key' ) );
+		const apiKey = await renderPicker( 'claude-opus-5-6', connectedWith( 'api-key' ) );
 		fireEvent.click( apiKey.trigger );
-		await screen.findByRole( 'menuitemradio', { name: /Opus 5.5/ } );
+		await screen.findByRole( 'menuitemradio', { name: /Opus 5.6/ } );
 		expect( apiKey.trigger ).not.toHaveAttribute(
 			'aria-description',
 			expect.stringContaining( 'Using Claude plan' )
@@ -370,9 +370,10 @@ describe( 'Chat model picker', () => {
 		expect(
 			screen.getByRole( 'menuitemradio', { name: /^Fast/ } )
 		).not.toHaveAccessibleDescription( 'Needs credits' );
-		expect( screen.getByRole( 'menuitemradio', { name: /^Strong/ } ) ).toHaveAccessibleDescription(
-			'Needs credits'
-		);
+		const strong = screen.getByRole( 'menuitemradio', { name: 'Strong' } );
+		expect( strong ).toHaveAccessibleDescription( 'Needs credits' );
+		expect( strong ).toHaveTextContent( 'Needs credits' );
+		expect( strong ).toBeVisible();
 	} );
 
 	it( 'shows the legacy monthly allowance on the trigger', async () => {

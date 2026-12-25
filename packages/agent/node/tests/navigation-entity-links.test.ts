@@ -5,7 +5,7 @@ import path from 'path';
 import { promisify } from 'util';
 import { describe, expect, it } from 'vitest';
 import { navigationEntityLinkReport } from '@studio/agent/node/navigation-entity-links';
-import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
+import type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
 
 // A WordPress install to link menus on with WP-CLI's `wp`, as a copy:
 // STUDIO_TEST_WORDPRESS=~/Studio/site npx vitest run navigation-entity-links
@@ -29,6 +29,8 @@ describe.runIf( wordpress )( 'menu items written as a url (live)', () => {
 		cpSync( wordpress!, root, { recursive: true } );
 		try {
 			const site = { path: root, url: await wp( root, [ 'option', 'get', 'home' ] ), name: 'Nav' };
+			// With pretty permalinks, so a page's address holds its slug.
+			await wp( root, [ 'option', 'update', 'permalink_structure', '/%postname%/' ] );
 			const page = await wp( root, [
 				'post',
 				'create',

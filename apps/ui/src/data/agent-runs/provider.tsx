@@ -4,9 +4,10 @@ import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attach
 import { getAgentEndFailure } from '@studio/agent/protocol/errors';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { getStudioToolProgress } from '@studio/agent/protocol/tool-progress';
-import { SKIPPED_QUESTION, STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
-import { useQueryClient } from '@tanstack/react-query';
+import { STOPPED_WITHOUT_ANSWER } from '@studio/agent/protocol/tools';
+import { replaceEqualDeep, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
+import { CONNECTING_ENTRY_ID } from '@/data/live-site-connection';
 import { getAccountJourney, completeAccountJourney } from '@/data/account-analytics';
 import { dismissToast, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
@@ -25,7 +26,6 @@ import {
 	initialAgentRunState,
 	OPTIMISTIC_QUESTION_ID_PREFIX,
 	type AgentRunAction,
-	type AgentRunState,
 	type QueuedPrompt,
 	type SendMessageOptions,
 } from './store';
@@ -39,6 +39,9 @@ import type {
 } from '@/data/core';
 import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
 import type { AuthAnalytics } from '@studio/common/lib/auth-tracks';
+
+// The entry a turn has while it saves its checkpoint.
+const CHECKPOINT_SAVING_ENTRY_ID = 'checkpoint-saving';
 
 function nowIso(): string {
 	return new Date().toISOString();
@@ -183,6 +186,8 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 					startedAt: run.startedAt,
 					interrupting: run.phase === 'interrupting',
 					pendingQuestions: run.pendingQuestions,
+					pendingAnswers: run.pendingAnswers,
+					questionRequestId: run.questionRequestId,
 				} );
 			}
 		};
@@ -446,6 +451,59 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 								  } as SessionEntry )
 						);
 					return;
+				case 'bot.turn':
+					updateCache( payload.sessionId, ( entries ) => [
+						...entries,
+						{
+							type: 'custom',
+							id: `bot-turn-${ event.timestamp }`,
+							parentId: null,
+							timestamp: event.timestamp,
+							customType: 'studio.bot_turn',
+							data: { bot: event.bot },
+						} as SessionEntry,
+					] );
+					return;
+				case 'site.connecting':
+					// Until the turn has reached its live site, the turn says it is connecting rather
+					// than working: the progress a turn shows until something replaces it.
+					updateCache( payload.sessionId, ( entries ) => {
+						const others = entries.filter( ( entry ) => entry.id !== CONNECTING_ENTRY_ID );
+						return event.connecting
+							? [
+									...others,
+									{
+										type: 'custom',
+										id: CONNECTING_ENTRY_ID,
+										parentId: null,
+										timestamp: event.timestamp,
+										customType: 'studio.tool_progress',
+										data: { message: __( 'Connecting' ) },
+									} as SessionEntry,
+							  ]
+							: others;
+					} );
+					return;
+				case 'checkpoint.saving': {
+					const { saving } = event;
+					updateCache( payload.sessionId, ( entries ) => {
+						const others = entries.filter( ( entry ) => entry.id !== CHECKPOINT_SAVING_ENTRY_ID );
+						return saving
+							? [
+									...others,
+									{
+										type: 'custom',
+										id: CHECKPOINT_SAVING_ENTRY_ID,
+										parentId: null,
+										timestamp: event.timestamp,
+										customType: 'studio.checkpoint_saving',
+										data: saving,
+									} as SessionEntry,
+							  ]
+							: others;
+					} );
+					return;
+				}
 				case 'chat.artifact':
 					updateCache( payload.sessionId, ( entries ) => [
 						...entries,
@@ -459,27 +517,38 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 						} as SessionEntry,
 					] );
 					return;
-				case 'question.asked':
-					if ( event.questions.length === 0 ) return;
+				case 'question.asked': {
+					if (
+						event.questions.length === 0 ||
+						( event.questionRequestId &&
+							stateStore.getState()[ payload.sessionId ]?.questionRequestId ===
+								event.questionRequestId )
+					)
+						return;
+					const batchId = event.questionRequestId ?? shortEntryId();
 					updateCache( payload.sessionId, ( entries ) => [
 						...entries,
 						...event.questions.map(
-							( q ) =>
+							( q, index ) =>
 								( {
 									type: 'custom',
-									id: OPTIMISTIC_QUESTION_ID_PREFIX + shortEntryId(),
+									id: OPTIMISTIC_QUESTION_ID_PREFIX + batchId + ':' + index,
 									parentId: null,
 									timestamp: event.timestamp,
 									customType: 'studio.agent_question',
-									data: q,
+									data: event.endsTurn ? { ...q, endsTurn: true } : q,
 								} ) as SessionEntry
 						),
 					] );
+					// The turn ends with these questions, so no run waits for an answer.
+					if ( event.endsTurn ) return;
 					dispatchSession( payload.sessionId, {
 						type: 'questions_added',
 						questions: event.questions,
+						questionRequestId: event.questionRequestId,
 					} );
 					return;
+				}
 			}
 		} );
 	}, [ connector, dispatchSession, endStreamingReply, queryClient, stateStore, updateCache ] );
@@ -580,13 +649,18 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 				} );
 				subscribedRunIdsBySessionRef.current.set( sessionId, newRunId );
 			} catch ( err ) {
+				const stoppedBeforeStart = interruptPendingStartSessionIdsRef.current.delete( sessionId );
+				if (
+					sessionRevisionsRef.current.get( sessionId ) !== revision &&
+					( ! stoppedBeforeStart || stateStore.getState()[ sessionId ]?.runId )
+				)
+					return;
 				accountJourneysRef.current.delete( sessionId );
 				updateCache( sessionId, ( entries ) => {
 					const idx = entries.lastIndexOf( optimisticEntry );
 					if ( idx === -1 ) return entries;
 					return [ ...entries.slice( 0, idx ), ...entries.slice( idx + 1 ) ];
 				} );
-				interruptPendingStartSessionIdsRef.current.delete( sessionId );
 				dispatchSession( sessionId, { type: 'run_ended' } );
 				toast.error( __( 'Couldn’t send the message' ), {
 					description: getErrorMessage( err ),
@@ -595,7 +669,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 				throw err;
 			}
 		},
-		[ connector, dispatchSession, queryClient, updateCache ]
+		[ connector, dispatchSession, queryClient, updateCache, stateStore ]
 	);
 
 	const startQueuedPrompt = useCallback(
@@ -621,6 +695,13 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 		[ dispatchSession, startRun, stateStore ]
 	);
 
+	const submitAnswers = useCallback(
+		( runId: string, answers: Record< string, string >, requestId?: string ) =>
+			requestId
+				? connector.answerAgentQuestion( runId, answers, requestId )
+				: connector.answerAgentQuestion( runId, answers ),
+		[ connector ]
+	);
 	const interrupt = useCallback(
 		async ( sessionId: string ) => {
 			const state = stateStore.getState()[ sessionId ] ?? initialAgentRunState;
@@ -637,14 +718,18 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			// A run blocked on `ask_user` is killed mid-call, so settle the call
 			// first. Without a result the model treats the question UI as broken
 			// and falls back to prose for the rest of the session.
-			if ( state.runId && state.pendingQuestions.length > 0 ) {
+			if ( state.runId && ! state.sendingAnswers && state.pendingQuestions.length > 0 ) {
 				const answers = { ...state.pendingAnswers };
 				for ( const pending of state.pendingQuestions ) {
 					if ( typeof answers[ pending.question ] !== 'string' ) {
 						answers[ pending.question ] = STOPPED_WITHOUT_ANSWER;
 					}
 				}
-				await connector.answerAgentQuestion( state.runId, answers );
+				// A stale question or failed acknowledgement must not prevent Stop.
+				await submitAnswers( state.runId, answers, state.questionRequestId ).catch(
+					() => undefined
+				);
+				if ( stateStore.getState()[ sessionId ]?.runId !== state.runId ) return;
 			}
 			const interruptedRunId = state.runId;
 			if ( interruptedRunId ) {
@@ -654,17 +739,18 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			}
 			subscribedRunIdsBySessionRef.current.delete( sessionId );
 			endStreamingReply( sessionId );
-			updateCache( sessionId, ( entries ) => [
-				...entries,
-				{
-					type: 'custom',
-					id: shortEntryId(),
-					parentId: null,
-					timestamp: nowIso(),
-					customType: 'studio.turn_closed',
-					data: { status: 'interrupted' },
-				} as SessionEntry,
-			] );
+			if ( interruptedRunId )
+				updateCache( sessionId, ( entries ) => [
+					...entries,
+					{
+						type: 'custom',
+						id: shortEntryId(),
+						parentId: null,
+						timestamp: nowIso(),
+						customType: 'studio.turn_closed',
+						data: { status: 'interrupted' },
+					} as SessionEntry,
+				] );
 			dispatchSession( sessionId, { type: 'interrupt_requested' } );
 			if ( interruptedRunId ) {
 				await connector.interruptAgentRun( interruptedRunId );
@@ -672,7 +758,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 				void syncActiveRunsRef.current();
 			}
 		},
-		[ connector, dispatchSession, endStreamingReply, stateStore, updateCache ]
+		[ connector, dispatchSession, endStreamingReply, stateStore, updateCache, submitAnswers ]
 	);
 
 	// The transcript reads the highlight straight off the cached entry, so a pick
@@ -713,89 +799,94 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 		[ updateCache ]
 	);
 
-	// Arming a free-form reply retracts the pick it replaces, so the batch stays
-	// open until the typed answer lands.
-	const clearQuestionAnswer = useCallback(
-		( sessionId: string, question: string ) => {
-			setCachedSelectedLabel( sessionId, question, undefined );
-			dispatchSession( sessionId, { type: 'question_answer_cleared', question } );
-		},
-		[ dispatchSession, setCachedSelectedLabel ]
-	);
-	const sendQuestionAnswers = useCallback(
-		async ( sessionId: string, state: AgentRunState, answers: Record< string, string > ) => {
-			if ( ! state.runId ) return;
-			dispatchSession( sessionId, { type: 'batch_dispatched' } );
-			try {
-				await connector.answerAgentQuestion( state.runId, answers );
-			} catch ( error ) {
+	const answerQuestions = useCallback(
+		async ( sessionId: string, updates: Record< string, string > ) => {
+			const state = stateStore.getState()[ sessionId ];
+			if (
+				! state?.runId ||
+				state.sendingAnswers ||
+				! Object.keys( updates ).length ||
+				Object.keys( updates ).some(
+					( question ) => ! state.pendingQuestions.some( ( q ) => q.question === question )
+				)
+			)
+				return false;
+			const answers = { ...state.pendingAnswers, ...updates };
+			const complete = state.pendingQuestions.every(
+				( q ) => typeof answers[ q.question ] === 'string'
+			);
+			dispatchSession( sessionId, { type: 'batch_sending' } );
+			const isCurrent = () => {
 				const current = stateStore.getState()[ sessionId ];
+				return (
+					current?.runId === state.runId &&
+					current.sendingAnswers &&
+					current.pendingQuestions === state.pendingQuestions &&
+					current.phase === 'running'
+				);
+			};
+			try {
+				await submitAnswers( state.runId, updates, state.questionRequestId );
+				if ( isCurrent() && ! complete ) {
+					for ( const [ question, answer ] of Object.entries( updates ) )
+						dispatchSession( sessionId, { type: 'question_answered', question, answer } );
+				} else if ( isCurrent() ) {
+					for ( const [ question, answer ] of Object.entries( answers ) )
+						setCachedSelectedLabel( sessionId, question, answer );
+					dispatchSession( sessionId, { type: 'batch_dispatched' } );
+				}
+				return true;
+			} catch ( error ) {
+				if ( ! isCurrent() ) return false;
+				// The host may have applied the answer before the connection dropped.
+				const runs = await connector.getActiveAgentRuns().catch( () => undefined );
+				if ( ! isCurrent() ) return false;
+				const active = runs?.find( ( run ) => run.runId === state.runId );
+				const pending = active?.pendingQuestions;
 				if (
-					current?.runId !== state.runId ||
-					current.phase !== 'running' ||
-					current.pendingQuestions.length
+					! complete &&
+					active?.questionRequestId === state.questionRequestId &&
+					Object.entries( updates ).every(
+						( [ key, value ] ) => active?.pendingAnswers?.[ key ] === value
+					)
 				) {
-					return;
+					for ( const [ question, answer ] of Object.entries( updates ) )
+						dispatchSession( sessionId, { type: 'question_answered', question, answer } );
+					return true;
+				}
+				if ( runs && state.questionRequestId && ! active ) {
+					dispatchSession( sessionId, { type: 'run_ended' } );
+					void queryClient.invalidateQueries( { queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ] } );
+					return false;
+				}
+				if (
+					pending &&
+					( active?.questionRequestId !== state.questionRequestId ||
+						replaceEqualDeep( state.pendingQuestions, pending ) !== state.pendingQuestions )
+				) {
+					dispatchSession( sessionId, { type: 'batch_dispatched' } );
+					if ( pending.length )
+						dispatchSession( sessionId, {
+							type: 'questions_added',
+							questions: pending,
+							questionRequestId: active?.questionRequestId,
+						} );
+					void queryClient.invalidateQueries( { queryKey: [ ...SESSIONS_QUERY_KEY, sessionId ] } );
+					return false;
 				}
 				dispatchSession( sessionId, {
 					type: 'batch_dispatch_failed',
 					questions: state.pendingQuestions,
 					answers: state.pendingAnswers,
 				} );
-				throw error;
+				toast.error( __( 'Couldn’t send the answers' ), {
+					description: getErrorMessage( error ),
+				} );
+				return false;
 			}
 		},
-		[ connector, dispatchSession, stateStore ]
+		[ connector, dispatchSession, stateStore, queryClient, setCachedSelectedLabel, submitAnswers ]
 	);
-	const dismissUnansweredQuestions = useCallback(
-		async ( sessionId: string ) => {
-			const state = stateStore.getState()[ sessionId ];
-			if ( ! state?.runId || state.isInterrupting || ! state.pendingQuestions.length ) return;
-			const answers = { ...state.pendingAnswers };
-			for ( const { question } of state.pendingQuestions ) {
-				answers[ question ] ??= SKIPPED_QUESTION;
-			}
-			try {
-				await sendQuestionAnswers( sessionId, state, answers );
-			} catch ( error ) {
-				toast.error( __( 'Couldn’t send the message' ), { description: getErrorMessage( error ) } );
-				throw error;
-			}
-		},
-		[ sendQuestionAnswers, stateStore ]
-	);
-
-	const answerQuestion = useCallback(
-		( sessionId: string, question: string, answer: string ) => {
-			const state = stateStore.getState()[ sessionId ] ?? initialAgentRunState;
-			if ( ! state.runId ) {
-				return;
-			}
-			// Only a real selection lights up an option. A typed reply renders as a
-			// message instead, so recording it here would show it twice.
-			const isListedOption = state.pendingQuestions
-				.find( ( pending ) => pending.question === question )
-				?.options.some( ( option ) => option.label === answer );
-			if ( isListedOption || answer === SKIPPED_QUESTION ) {
-				setCachedSelectedLabel( sessionId, question, answer );
-			}
-			const nextAnswers = { ...state.pendingAnswers, [ question ]: answer };
-			const complete = state.pendingQuestions.every(
-				( q ) => typeof nextAnswers[ q.question ] === 'string'
-			);
-			if ( complete ) {
-				void sendQuestionAnswers( sessionId, state, nextAnswers ).catch( ( error ) =>
-					toast.error( __( 'Couldn’t send the answers' ), {
-						description: getErrorMessage( error ),
-					} )
-				);
-			} else {
-				dispatchSession( sessionId, { type: 'question_answered', question, answer } );
-			}
-		},
-		[ dispatchSession, sendQuestionAnswers, setCachedSelectedLabel, stateStore ]
-	);
-
 	const value = useMemo< AgentRunStore >(
 		() => ( {
 			stateStore,
@@ -804,15 +895,11 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 			startRun,
 			startQueuedPrompt,
 			interrupt,
-			answerQuestion,
-			dismissUnansweredQuestions,
-			clearQuestionAnswer,
+			answerQuestions,
 			syncActiveRuns: () => syncActiveRunsRef.current(),
 		} ),
 		[
-			answerQuestion,
-			dismissUnansweredQuestions,
-			clearQuestionAnswer,
+			answerQuestions,
 			dispatchSession,
 			interrupt,
 			reconcileQueue,

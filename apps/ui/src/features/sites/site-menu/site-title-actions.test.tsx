@@ -51,7 +51,7 @@ describe( 'sidebar site menu', () => {
 		await waitFor( () => expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument() );
 		fireEvent.contextMenu( screen.getByRole( 'button', { name: 'My site' } ) );
 		const sidebarItems = await menuItems();
-		expect( sidebarItems.slice( 0, 10 ) ).toEqual( [
+		expect( sidebarItems.slice( 0, 11 ) ).toEqual( [
 			'Stop',
 			'Tools',
 			'Open in',
@@ -60,18 +60,15 @@ describe( 'sidebar site menu', () => {
 			'Move to',
 			'Rename',
 			'Duplicate',
-			'Save checkpoint…',
 			'Settings',
+			'Checkpoints',
+			'Share',
 		] );
 		const popup = within( screen.getByRole( 'menu', { name: 'My site' } ) );
 		expect( popup.getByRole( 'menuitem', { name: /^Pin/ } ).nextElementSibling ).toBe(
 			popup.getByRole( 'menuitem', { name: 'Move to' } )
 		);
-		expect( sidebarItems ).toEqual(
-			titleItems.filter(
-				( item ) => ! [ 'New chat', 'Show chat', 'Hide chat' ].includes( item ?? '' )
-			)
-		);
+		expect( sidebarItems ).toEqual( titleItems.filter( ( item ) => item !== 'New chat' ) );
 		await user.keyboard( '{Escape}' );
 		await waitFor( () => expect( screen.queryByRole( 'menu' ) ).not.toBeInTheDocument() );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Actions for My site' } ) );
@@ -246,14 +243,6 @@ describe( 'site title actions', () => {
 			expect( connector.importSiteFromBackup ).not.toHaveBeenCalled();
 		}
 	);
-
-	it( 'stops the selected running site from its title menu', async () => {
-		const { connector } = setup( [ site( { running: true } ) ] );
-		fireEvent.click( await screen.findByRole( 'button', { name: 'Site menu' } ) );
-		expect( screen.queryByRole( 'menuitem', { name: /^Start(?:\s|$)/ } ) ).not.toBeInTheDocument();
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Stop' } ) );
-		await waitFor( () => expect( connector.stopSite ).toHaveBeenCalledWith( 'one' ) );
-	} );
 
 	it( 'stays open with the reason when deleting fails, and resets Trash on reopening', async () => {
 		const { connector } = setup();

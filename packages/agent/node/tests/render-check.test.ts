@@ -3,10 +3,10 @@ import path from 'path';
 import { describe, expect, it, vi } from 'vitest';
 import { OpenProblems } from '@studio/agent/node/open-problems';
 import { RenderCheck } from '@studio/agent/node/render-check';
-import { PendingWork } from '@studio/agent/node/runtime/pending-work';
+import { PendingWork } from '@studio/agent/core/pending-work';
 import { createFakeHost } from '@studio/agent/node/tests/fake-host';
 import { createSite } from '@studio/agent/node/tests/fixtures/wordpress-site';
-import type { HostSite } from '@studio/agent/node/host';
+import type { HostSite } from '@studio/agent/core/host';
 
 // A site with an About page, whose server answers, and a browser that finds
 // the problems the test sets for each page and viewport.
@@ -214,10 +214,7 @@ describe( 'RenderCheck', () => {
 					problems[ '/ desktop' ] = [];
 					resolve( undefined );
 				};
-			} ),
-			// As generate_images names them: paths in the site.
-			[ 'wp-content/uploads/2026/10/hero.png' ],
-			site.root
+			} )
 		);
 		appendFileSync( path.join( site.root, 'wp-content/themes/bakery/style.css' ), '\n' );
 		await check.changed( site.root, work );

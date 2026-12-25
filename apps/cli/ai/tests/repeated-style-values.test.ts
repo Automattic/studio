@@ -5,7 +5,7 @@ import {
 	sitePresetValues,
 	validateBlockMarkupFile,
 } from '@studio/agent/node/block-validation-gate';
-import { cleanupValidatorPages, validateBlocks } from '@studio/agent/node/block-validator';
+import { cleanupValidatorPages, validateBlocks } from '@studio/agent/node/block-editor';
 import { postContentChanges } from '@studio/agent/node/post-content-check';
 import {
 	repeatedLooks,
@@ -15,14 +15,14 @@ import {
 import { resolvedStyles } from '@studio/agent/node/resolved-styles';
 import { SiteChanges } from '@studio/agent/node/site-changes';
 import { resolveSiteFile } from '@studio/agent/node/site-file';
-import { runWpCli } from '@studio/agent/node/tools/utils';
+import { runWpCli } from '@studio/agent/node/wp-eval';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { liveHost, liveSite } from 'cli/ai/tests/live-host';
 import type { StudioAgentHost } from '@studio/agent/node';
 
 // The copy of WordPress the tests write to is not one of Studio's sites.
-vi.mock( '@studio/agent/node/tools/utils', async ( importOriginal ) => ( {
-	...( await importOriginal< typeof import('@studio/agent/node/tools/utils') >() ),
+vi.mock( '@studio/agent/core/tools/utils', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('@studio/agent/core/tools/utils') >() ),
 	resolveSite: async ( root: string ) => ( { id: 'site', name: 'Ember Roasters', path: root } ),
 } ) );
 // Its block editor is the one the given URL serves.
@@ -239,7 +239,7 @@ describe.runIf( WORDPRESS )( 'repeatedStyleValueNotes', () => {
 	} );
 
 	it( "names the presets of the file's theme, active or not", async () => {
-		// The theme being built while Twenty Twenty-Five is still active.
+		// The theme being built while another is still active.
 		await write( 'wp-content/themes/studio-test-ember/style.css', '/*\nTheme Name: Ember\n*/' );
 		await write(
 			'wp-content/themes/studio-test-ember/theme.json',

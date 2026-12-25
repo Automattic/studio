@@ -19,7 +19,8 @@ let updateStatus: AppUpdateStatus =
 		: initialState === 'idle' || initialState === 'checking'
 		? { state: initialState, currentVersion }
 		: {
-				state: initialState === 'ready' ? 'ready' : 'downloading',
+				state:
+					initialState === 'ready' || initialState === 'available' ? initialState : 'downloading',
 				currentVersion,
 				newVersion: '2.1.1',
 		  };

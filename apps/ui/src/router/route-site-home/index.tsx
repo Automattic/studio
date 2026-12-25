@@ -12,7 +12,7 @@ function useLeaveDeletedSite( siteId: string ) {
 	const siteExists = useSiteExists( siteId ) ?? true;
 	useEffect( () => {
 		if ( ! siteExists ) {
-			void navigate( { to: '/' } );
+			void navigate( { to: '/leave', search: true } );
 		}
 	}, [ siteExists, navigate ] );
 }

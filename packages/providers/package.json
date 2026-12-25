@@ -10,20 +10,23 @@
 	"exports": {
 		".": "./index.ts",
 		"./services": "./services.ts",
+		"./site-agent": "./site-agent.ts",
+		"./ssh-owner": "./ssh-owner.ts",
+		"./mysql-backup": "./mysql-backup.ts",
 		"./wpcom": "./wpcom.ts",
+		"./wpcom/browser": "./wpcom/browser.ts",
 		"./ui": "./ui.tsx"
 	},
 	"scripts": {
 		"typecheck": "tsc -p tsconfig.json --noEmit"
 	},
 	"dependencies": {
-		"@earendil-works/pi-ai": "1.8.0",
-		"@jsquash/jpeg": "^1.6.0",
-		"@jsquash/png": "^3.1.1",
-		"@jsquash/webp": "^1.5.0",
+		"@earendil-works/pi-ai": "1.11.0",
 		"@studio/ds": "file:../ds",
+		"@studio/images": "file:../images",
 		"@wordpress/i18n": "^6.30.0",
 		"atomically": "^2.1.1",
+		"minimatch": "^11.0.9",
 		"react": "^19.2.6",
 		"tus-js-client": "^4.3.1",
 		"wpcom": "^7.1.1",

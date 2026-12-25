@@ -5,19 +5,19 @@ import {
 	storePresetValues,
 	validateBlocks,
 	type ValidationReport,
-} from '@studio/agent/node/block-validator';
+} from '@studio/agent/node/block-editor';
 import { postContentChanges } from '@studio/agent/node/post-content-check';
 import { SiteChanges } from '@studio/agent/node/site-changes';
 import { createSite, postSaves } from '@studio/agent/node/tests/fixtures/wordpress-site';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { liveHost, liveSite } from 'cli/ai/tests/live-host';
+import { activeTheme, liveHost, liveSite } from 'cli/ai/tests/live-host';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import type { HostSite, StudioAgentHost } from '@studio/agent/node';
 
-vi.mock( '@studio/agent/node/block-validator', async () => {
+vi.mock( '@studio/agent/node/block-editor', async () => {
 	const { blockNames, BLOCK_DELIMITER, dropCommentsBetweenBlocks } = await vi.importActual<
-		typeof import('@studio/agent/node/block-validator')
-	>( '@studio/agent/node/block-validator' );
+		typeof import('@studio/agent/node/block-editor')
+	>( '@studio/agent/node/block-editor' );
 	return {
 		validateBlocks: vi.fn(),
 		storePresetValues: vi.fn( async ( content: string ) => ( {
@@ -329,7 +329,7 @@ describe.runIf( WORDPRESS )( 'a saved template that names no theme', () => {
 			name: "is given the active theme, which then serves it, and the area of the theme's part",
 			reported: [
 				'Workshop wp_template_part ',
-				' "Footer" named no theme, and WordPress serves a saved template or template part only for the theme its wp_theme term names (get_block_templates() in wp-includes/block-template-utils.php). Studio gave it the active theme, twentytwentyfive,',
+				' "Footer" named no theme, and WordPress serves a saved template or template part only for the theme its wp_theme term names (get_block_templates() in wp-includes/block-template-utils.php). Studio gave it the active theme, ',
 			],
 			source: 'custom',
 			area: 'footer',
@@ -371,6 +371,9 @@ describe.runIf( WORDPRESS )( 'a saved template that names no theme', () => {
 			expect( summaries ).toHaveLength( reported.length ? 1 : 0 );
 			for ( const part of reported ) {
 				expect( summaries[ 0 ] ).toContain( part );
+			}
+			if ( reported.length ) {
+				expect( summaries[ 0 ] ).toContain( `theme, ${ await activeTheme( wordpress.path ) },` );
 			}
 			expect( await served() ).toBe( source );
 			expect(

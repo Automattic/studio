@@ -1,9 +1,11 @@
 import { Type } from 'typebox';
-import { checkPageUrl, isStudioSiteUrl, sitePageUrl } from '@studio/agent/node/page-urls';
-import { defineTool, READ_ONLY } from './define-tool';
+import { checkPageUrl, isStudioSiteUrl, sitePageUrl } from '@studio/agent/core/page-urls';
+import { defineTool, READ_ONLY } from '@studio/agent/core/tools/define-tool';
 import { MAX_MATCHES } from './page-query';
-import { queryPage, VIEWPORTS } from './screenshot-helpers';
-import { failsAs, textResult } from './utils';
+import { VIEWPORTS } from '@studio/agent/core/tools/screenshot-helpers';
+import { queryPage } from '@studio/agent/node/page-inspection';
+import { textResult } from '@studio/agent/core/tools/utils';
+import { failsAs } from '@studio/agent/node/wp-eval';
 
 const MAX_SELECTORS = 12;
 
@@ -95,6 +97,5 @@ export const queryPageTool = defineTool(
 	{
 		annotations: READ_ONLY,
 		settlesPendingWork: true,
-		changesNoSite: true,
 	}
 );

@@ -1,7 +1,6 @@
 import { readFileSync } from 'fs';
-import { closedWithoutAnswering } from '@studio/agent/node/tools/ask-user-question';
 import type { Confirmation } from '@studio/agent/node/remote-hosts';
-import type { AskUserHandler, AskUserQuestion } from '@studio/agent/node/types';
+import type { AskUserHandler, AskUserQuestion } from '@studio/agent/core/types';
 
 // The harness asks the user before calls that need their yes, so the agent
 // cannot skip the question and needs no rule telling it to ask. Calls that
@@ -10,6 +9,9 @@ import type { AskUserHandler, AskUserQuestion } from '@studio/agent/node/types';
 // here; site-pin.ts describes changes to a site other than the request's.
 
 export type { Confirmation };
+
+const closedWithoutAnswering = ( question: string ) =>
+	`The user closed without answering: ${ question } The turn ends here, and the user replies when ready.`;
 
 // Studio's confirmation card: its heading, a line for what the call does, and approve then decline.
 const APPROVE = 'Approve';
@@ -198,7 +200,7 @@ export function createConfirmer(
 		queue = answer.catch( () => undefined );
 		const given = ( await answer )[ call.question ]?.trim();
 		if ( ! given ) {
-			return { text: `Not run: ${ closedWithoutAnswering( [ call.question ] ) }`, endsTurn: true };
+			return { text: `Not run: ${ closedWithoutAnswering( call.question ) }`, endsTurn: true };
 		}
 		return given === APPROVE
 			? undefined

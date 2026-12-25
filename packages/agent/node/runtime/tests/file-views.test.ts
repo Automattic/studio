@@ -3,8 +3,7 @@ import os from 'os';
 import path from 'path';
 import { rewriteJson } from '@studio/common/lib/json-text';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { FileViews } from '../file-views';
-import { getEditedTexts } from '../tool-safety';
+import { FileViews, getEditedTexts } from '../file-views';
 
 const paragraph = ( attributes: string, tag: string ) =>
 	`<!-- wp:paragraph ${ attributes } -->\n${ tag }Visit us</p>\n<!-- /wp:paragraph -->`;

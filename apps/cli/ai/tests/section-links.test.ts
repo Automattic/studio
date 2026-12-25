@@ -3,7 +3,7 @@ import os from 'os';
 import path from 'path';
 import { linksToNowhereChanges } from '@studio/agent/node/links-to-nowhere';
 import { sectionLinks } from '@studio/agent/node/section-links';
-import { runWpCli } from '@studio/agent/node/tools/utils';
+import { runWpCli } from '@studio/agent/node/wp-eval';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { liveHost, liveSite } from 'cli/ai/tests/live-host';
 import type { HostSite, StudioAgentHost } from '@studio/agent/node';
@@ -192,6 +192,8 @@ describe.runIf( WORDPRESS )( 'navigation links to sections of the front page', (
 		);
 		// A release of the theme WordPress.org has, as it answers for it.
 		writeFileSync( theme( 'style.css' ), '/*\nTheme Name: Sections\nVersion: 1.0\n*/' );
+		// Installed since WordPress's last update check, so WordPress.org is asked.
+		await wp( 'option', 'delete', '_site_transient_update_themes' );
 		const { reports } = await check( async () =>
 			writeFileSync(
 				theme( 'parts/header.html' ),
@@ -230,6 +232,11 @@ describe.runIf( WORDPRESS )( 'a site whose markup links to no section', () => {
 					},
 				},
 			};
+			const bare = path.join( root, 'wp-content/themes/bare' );
+			mkdirSync( path.join( bare, 'templates' ), { recursive: true } );
+			writeFileSync( path.join( bare, 'style.css' ), '/*\nTheme Name: Bare\n*/' );
+			writeFileSync( path.join( bare, 'templates/index.html' ), '<!-- wp:post-content /-->' );
+			await runWpCli( host, site, [ 'theme', 'activate', 'bare' ] );
 			const before = await sectionLinks.read( root, undefined, counted );
 			await runWpCli( host, site, [ 'option', 'update', 'blogname', 'Plain' ] );
 			await runWpCli( host, site, [
@@ -246,7 +253,7 @@ describe.runIf( WORDPRESS )( 'a site whose markup links to no section', () => {
 				counted
 			);
 			expect( reports ).toEqual( [] );
-			// Twenty Twenty-Five's front page renders core's skip link to its own main.
+			// The front page renders core's skip link to its own main.
 			expect( renders ).toEqual( [] );
 		} finally {
 			rmSync( root, { recursive: true, force: true } );

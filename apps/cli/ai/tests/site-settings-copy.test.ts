@@ -32,10 +32,12 @@ describe.runIf( WORDPRESS )( 'the settings copy saved to a real WordPress', () =
 			(
 				await host.sites.wpCli( site, [ 'eval', `echo get_option( '${ name }' );` ] )
 			).stdout.trim();
+		await host.sites.wpCli( site, [ 'option', 'update', 'show_on_front', 'posts' ] );
 		try {
 			const fact = await readWordPressSite( root, ( wp ) => postCopiesFact( wp, host ) );
 			const workspace = path.join( config, 'workspace', 'live' );
-			expect( fact ).toContain( `${ workspace }/settings.json` );
+			expect( fact ).toContain( `is in ${ workspace }/:` );
+			expect( fact ).toContain( 'are in settings.json there' );
 			const check = new SiteChanges( host, undefined, async () => [ site ], [
 				postCopies,
 				siteSettingsCopy,
@@ -61,9 +63,8 @@ describe.runIf( WORDPRESS )( 'the settings copy saved to a real WordPress', () =
 			);
 			const { summaries, problems } = await check.settle();
 			expect( problems ).toEqual( [] );
-			// Saved are the options it changed: this site's homepage was a page already.
 			expect( summaries ).toContain(
-				`Spoke: Studio saved blogname, blogdescription, page_on_front from ${ settings } (update_option()).`
+				`Spoke: Studio saved blogname, blogdescription, show_on_front, page_on_front from ${ settings } (update_option()).`
 			);
 			const home = await host.sites.wpCli( site, [
 				'eval',

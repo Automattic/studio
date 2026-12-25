@@ -7,10 +7,17 @@ import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failu
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { useContext, useEffect, useMemo, useRef } from 'react';
-import { dismissToast, openStudioLogsAction, toast } from '@/data/app-messages';
+import {
+	clearToast,
+	dismissToast,
+	openStudioLogsAction,
+	toast,
+	type ToastAction,
+} from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { PortConflictError } from '@/data/core/port-conflict';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
+import { updateSiteAgents } from '@/data/queries/use-site-agents';
 import { WP_VERSION_QUERY_KEY } from '@/data/queries/use-wordpress-versions';
 import { updateResponsivePreview } from '@/data/responsive-preview';
 import {
@@ -20,6 +27,7 @@ import {
 	useIsSiteRestarting,
 } from '@/data/site-restarts';
 import { useOpenSite } from '@/data/use-open-site';
+import { OpenSettingsContext } from '@/data/use-open-settings';
 import { CloseSitePanelContext } from '@/data/use-panel-command';
 import type { Connector, CreateSiteParams, SiteDetails } from '@/data/core';
 import type { SiteEvent, SiteListItem } from '@studio/common/lib/cli-events';
@@ -43,13 +51,13 @@ const SITE_CREATED_NOTICE_DELAY_MS = 320;
 // component that created it, so a remounted screen would report "idle" while
 // the work is still running. Counting the mutation cache instead is the same
 // trick `useIsSiteStarting` uses.
-const COPY_SITE_MUTATION_KEY = [ 'copySite' ] as const;
 export const EXPORT_FULL_SITE_MUTATION_KEY = [ 'exportFullSite' ] as const;
 export const EXPORT_DATABASE_MUTATION_KEY = [ 'exportDatabase' ] as const;
 
 export async function fetchSites( connector: Connector, queryClient: QueryClient ) {
 	const sites = await connector.getSites();
 	for ( const site of sites ) {
+		if ( ! site.running ) updateSiteAgents( queryClient, site.id, false );
 		if ( ! site.running && ! isSiteRestarting( queryClient, site.id ) )
 			updateResponsivePreview( site.id, { enabled: false } );
 	}
@@ -63,14 +71,24 @@ export function useSites() {
 		queryKey: SITES_QUERY_KEY,
 		queryFn: () => fetchSites( connector, queryClient ),
 		// Also catches running states that changed without a site event (e.g. a daemon crash).
-		// Only while the window has focus: a remote server that sleeps when idle counts each
-		// request as use, so a tab left open in the background would keep it awake. Focusing the
-		// window again refetches anyway.
-		refetchInterval: () => ( document.hasFocus() ? 5 * 60 * 1000 : false ),
+		refetchInterval: 2 * 60 * 1000,
 		// The sidebar mounts another reader once the list stops loading: a failed
 		// list refetched on each new mount would go back to loading, unmount that
 		// reader, fail again and repeat forever.
 		retryOnMount: false,
+	} );
+}
+
+export function notifySiteCreated(
+	{ name, path, running }: { name: string; path?: string; running?: boolean },
+	action?: ToastAction
+) {
+	// translators: %s is the site name.
+	toast.success( sprintf( __( 'Site created: %s' ), getSiteDisplayName( name ) ), {
+		id: path ? `create-site:${ path }` : undefined,
+		action,
+		// Leave time for the preview to open when entering the first site.
+		delayMs: running && ! action ? SITE_CREATED_NOTICE_DELAY_MS : undefined,
 	} );
 }
 
@@ -79,17 +97,10 @@ export function useCreateSite() {
 	const queryClient = useQueryClient();
 	return useMutation( {
 		mutationFn: ( params: CreateSiteParams ) => connector.createSite( params ),
-		onSuccess: async ( site, { path, flowType } ) => {
+		onSuccess: async ( _site, { path } ) => {
 			await queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
-			// translators: %s is the site name.
-			toast.success( sprintf( __( 'Site created: %s' ), getSiteDisplayName( site.name ) ), {
-				id: `create-site:${ path }`,
-				// Leave time for the dialog to navigate and the preview panel to open.
-				delayMs:
-					site.running && flowType !== 'import' && flowType !== 'sync'
-						? SITE_CREATED_NOTICE_DELAY_MS
-						: undefined,
-			} );
+			// Clear any earlier failure. The dialog announces success after setup finishes.
+			clearToast( `create-site:${ path }` );
 		},
 		onError: ( error, { name, path } ) =>
 			// translators: %s is the site name.
@@ -135,9 +146,6 @@ export function useCopySite() {
 	const queryClient = useQueryClient();
 	const openSite = useOpenSite();
 	return useMutation( {
-		// Keyed so `useSiteOperation` can spot an in-flight copy. Duplication is
-		// the one kind no CLI command records — see `SITE_OPERATIONS`.
-		mutationKey: COPY_SITE_MUTATION_KEY,
 		mutationFn: ( sourceSiteId: string ) => connector.copySite( sourceSiteId ),
 		onMutate: ( sourceSiteId ) =>
 			toast.processing( __( 'Duplicating site…' ), {
@@ -216,6 +224,7 @@ export const useExportDatabase = () => useExportSite( true );
 export function useStartSite() {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
+	const openSettings = useContext( OpenSettingsContext );
 	const retry = useRef< ( id: string ) => void >( undefined );
 	const mutation = useMutation( {
 		mutationKey: START_SITE_MUTATION_KEY,
@@ -244,9 +253,35 @@ export function useStartSite() {
 				showBusyNotice( queryClient, id, __( 'Try starting the site again when this finishes.' ) )
 			)
 				return;
-			const holder = error instanceof PortConflictError ? error.conflict.holder : undefined;
+			const conflict = error instanceof PortConflictError ? error.conflict : undefined;
+			const holder = conflict?.holder;
+			if ( conflict?.canChangeSitePort && connector.capabilities.localMachine && openSettings ) {
+				const { port, suggestedPort } = conflict;
+				const title = holder?.isStudioSite
+					? /* translators: %d: port number. */ sprintf(
+							__( 'Another site is using port %d' ),
+							port
+					  )
+					: holder
+					? sprintf(
+							/* translators: 1: app name, 2: port number. */ __( '%1$s is using port %2$d' ),
+							holder.name,
+							port
+					  )
+					: sprintf( /* translators: %d: port number. */ __( 'Port %d is in use' ), port );
+				toast.error( title, {
+					id: `start-${ id }`,
+					durationMs: 0,
+					action: {
+						label: __( 'Change port…' ),
+						onClick: () =>
+							openSettings( 'site', id, 'site-port', { portRecovery: suggestedPort ?? true } ),
+					},
+				} );
+				return;
+			}
 			if ( holder && connector.closePortHolder ) {
-				const { port } = ( error as PortConflictError ).conflict;
+				const { port } = conflict;
 				const title = holder.isStudioSite
 					? __( 'Another site is blocking startup' )
 					: /* translators: 1: app name, 2: port number. */
@@ -278,7 +313,7 @@ export function useStartSite() {
 }
 
 // A click can arrive before the start command has claimed the site. Wait for
-// its acknowledgement, or for the start to settle on an older server.
+// its acknowledgement, or for the start to settle.
 function waitForStartToAcceptStop( client: QueryClient, id: string ): Promise< void > {
 	const ready = () =>
 		! isSiteMutating( client, START_SITE_MUTATION_KEY, id ) ||
@@ -369,6 +404,7 @@ interface UpdateSiteInput {
 	// Provided only when the user switched WP version; undefined means the
 	// site stays on its current auto-updating track.
 	wpVersion?: string;
+	port?: number;
 }
 
 // Spaced values (1000, 2000, …), the convention of this stored field.
@@ -411,8 +447,12 @@ export function useUpdateSite() {
 	return useMutation( {
 		// The refetch is awaited so the settings form, which re-seeds from the
 		// list once the save settles, never re-seeds from the pre-save site.
-		mutationFn: async ( { site, wpVersion }: UpdateSiteInput ) => {
-			await connector.updateSite( site, wpVersion );
+		mutationFn: async ( { site, wpVersion, port }: UpdateSiteInput ) => {
+			if ( port === undefined ) {
+				await connector.updateSite( site, wpVersion );
+			} else {
+				await connector.updateSite( site, wpVersion, port );
+			}
 			await queryClient.invalidateQueries( { queryKey: SITES_QUERY_KEY } );
 		},
 		onSuccess: ( _data, { site, wpVersion } ) => {
@@ -502,17 +542,12 @@ export function useIsSiteStopping( siteId: string | undefined ): boolean {
 }
 
 /**
- * The operation currently holding the site, or null. Mostly read from the site
- * record the CLI writes, so it covers work the agent or another Studio window
- * started — not just this client's own mutations.
- *
- * Duplication is the exception: no CLI command performs it, so it's read from
- * the in-flight mutation. That only sees this window, which is enough because
- * a duplicate can't originate anywhere else.
+ * The operation currently holding the site, or null. Read from the site record
+ * the CLI writes, so it covers work the agent or another Studio window started,
+ * not just this client's own mutations.
  */
 export function useSiteOperation( site: SiteDetails | undefined ): SiteOperationKind | null {
-	const isDuplicating = useIsSiteMutating( site?.id, COPY_SITE_MUTATION_KEY );
-	return site?.operation?.kind ?? ( isDuplicating ? 'duplicate' : null );
+	return site?.operation?.kind ?? null;
 }
 
 /**
@@ -543,6 +578,9 @@ export function useIsSiteBusy( site: SiteDetails | undefined ): boolean {
  * have, or a create or delete, which change which sites there are.
  */
 function applySiteEvent( queryClient: QueryClient, event: SiteEvent ): boolean {
+	if ( event.event === SITE_EVENTS.UPDATED ) {
+		updateSiteAgents( queryClient, event.siteId, event.running );
+	}
 	if (
 		event.event === SITE_EVENTS.UPDATED &&
 		! event.running &&

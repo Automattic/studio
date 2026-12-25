@@ -3,15 +3,16 @@ import { useMediaQuery } from '@studio/ds/hooks';
 import { useQueryClient } from '@tanstack/react-query';
 import { createRoute, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { __, isRTL } from '@wordpress/i18n';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useConnector } from '@/data/core';
+import { useSyncActivityEvents } from '@/data/queries/use-sync-site';
 import {
 	useInlineEndControlsInset,
 	WindowControlsCornerContext,
 } from '@/data/host/use-window-controls-inset';
 import { hasConnectedProvider, useAiSettings } from '@/data/queries/use-ai-settings';
 import { isLiveSiteId, useWorkspaceSites } from '@/data/queries/use-live-sites';
-import { useSession, useSessions } from '@/data/queries/use-sessions';
+import { useSessionSummary, useSessions } from '@/data/queries/use-sessions';
 import {
 	getSiteStopState,
 	useIsSiteStarting,
@@ -31,15 +32,10 @@ import {
 } from '@/data/use-workspace-layout-tracks';
 import { AccountPromptDialog } from '@/features/account';
 import { getSiteAnnotations, requestAnnotationSend, setAnnotating } from '@/features/annotations';
-import { SiteWorkspace, SessionHeader } from '@/features/chats';
+import { pendingPreviewChat, SiteWorkspace, SessionHeader } from '@/features/chats';
 import { CommandPalette } from '@/features/commands';
 import { pendingComposerFilesSlot } from '@/features/composer';
-import {
-	SidebarLayout,
-	HeaderSidebarToggle,
-	rememberVisit,
-	useSidebarModeFollowsSite,
-} from '@/features/sidebar';
+import { SidebarLayout, HeaderSidebarToggle, rememberVisit } from '@/features/sidebar';
 import {
 	PanelSplitFrame,
 	type PanelSplitFramePanelProps,
@@ -85,7 +81,7 @@ function preservesPanelForStop(
 // (and warm) while navigating between sessions, sites, and other routes. The
 // previewed site follows the current session; routes without one keep the
 // last previewed site loaded behind a closed panel.
-function DashboardLayout() {
+export function DashboardLayout( { children }: { children?: ReactNode } ) {
 	const navigate = useNavigate();
 	const connector = useConnector();
 	const openSettings = useOpenSettings();
@@ -103,10 +99,13 @@ function DashboardLayout() {
 	const newSessionSiteId = getNewSessionSiteId( pathname );
 	const { data: sites } = useSites();
 	const workspaceSites = useWorkspaceSites();
-	const { data: sessionData } = useSession( sessionId );
+	const emptyHostedWorkspace =
+		! connector.capabilities.localMachine &&
+		( pathname === '/' || pathname === '/sites' ) &&
+		! workspaceSites?.length;
+	const { data: loadedSummary } = useSessionSummary( sessionId );
 	const { data: sessions } = useSessions();
-	const sessionSummary =
-		sessionData?.summary ?? sessions?.find( ( session ) => session.id === sessionId );
+	const sessionSummary = loadedSummary ?? sessions?.find( ( session ) => session.id === sessionId );
 	const preview = useSessionPreviewUI();
 	const { data: preferences } = useUserPreferences();
 	const sessionSite = findAiSessionOwnerSite( workspaceSites, sessionSummary );
@@ -117,7 +116,6 @@ function DashboardLayout() {
 		? workspaceSites?.find( ( site ) => site.id === newSessionSiteId )
 		: undefined;
 	const routeSite = homeSite ?? newSessionSite ?? sessionSite;
-	useSidebarModeFollowsSite( routeSite?.id );
 	// The command palette only registers local site commands for local sites.
 	const routeLocalSite = isLiveSiteId( routeSite?.id ) ? undefined : routeSite;
 	// While session or site data is still loading, preview-capable routes stay
@@ -126,7 +124,7 @@ function DashboardLayout() {
 	const supportsPreview =
 		homeSiteId !== undefined ||
 		newSessionSiteId !== undefined ||
-		( sessionId !== undefined && ( sessionData === undefined || !! routeSite ) );
+		( sessionId !== undefined && ( loadedSummary === undefined || !! routeSite ) );
 	// Remember the last previewed site by id (looked up fresh each render so
 	// `running` and friends don't go stale) to keep its webview warm across
 	// routes and to bridge the gap while the next route's site resolves.
@@ -155,16 +153,27 @@ function DashboardLayout() {
 	const liveUrl = isLiveSiteId( previewSiteId )
 		? previewSite?.url?.replace( /\/+$/, '' )
 		: undefined;
-	const { setSite: setPreviewSite } = preview;
+	const { setSite: setPreviewSite, setOpen, setChatHidden } = preview;
 	useLayoutEffect( () => {
 		if ( previewSiteId ) {
 			setPreviewSite( previewSiteId, { running: !! previewSite?.running || !! liveUrl } );
+			// On narrow screens the preview would cover the chat the user just started.
+			if ( narrow && pendingPreviewChat.getSnapshot()?.siteId === previewSiteId ) {
+				setOpen( false, { siteId: previewSiteId } );
+			}
 		}
-	}, [ previewSiteId, previewSite?.running, liveUrl, preview.siteId, setPreviewSite ] );
+	}, [
+		previewSiteId,
+		previewSite?.running,
+		liveUrl,
+		preview.siteId,
+		setPreviewSite,
+		narrow,
+		setOpen,
+	] );
 	// Look up by the route's site so the path is right even before the
 	// `setPreviewSite` effect lands.
 	const previewPath = pathForSite( preview.pathsBySiteId, previewSiteId );
-	// A site's own page always shows its preview.
 	const startPending = useIsSiteStarting( previewSite?.id );
 	const stopPending = useIsSiteStopping( previewSite?.id );
 	const previewOperation = useSiteOperation( previewSite );
@@ -173,7 +182,6 @@ function DashboardLayout() {
 	const restarting = !! previewSiteId && isSiteRestarting( queryClient, previewSiteId );
 	const previewStarting = restarting || startPending || previewOperation === 'start';
 	const previewStopping = ! restarting && ( stopPending || previewOperation === 'stop' );
-	const { setOpen, setChatHidden } = preview;
 	const localPreviewStopping = previewStopping && ! liveUrl;
 	const siteActive =
 		! localPreviewStopping && ( !! liveUrl || !! previewSite?.running || previewStarting );
@@ -187,7 +195,10 @@ function DashboardLayout() {
 		open: false,
 	} );
 	const keepPanelVisible = visiblePanel.siteId === previewSiteId && visiblePanel.open;
+	// On mobile a stopped local site has one view until there's a page to show.
+	const panelAvailable = ! narrow || !! liveUrl || !! previewSite?.running || restarting;
 	const showPanel =
+		panelAvailable &&
 		( ! previewLoading || keepPanelVisible ) &&
 		supportsPreview &&
 		!! previewSite &&
@@ -209,7 +220,7 @@ function DashboardLayout() {
 		narrow,
 	} );
 	const panelExpanded = showPanel && ( ! narrow || chatHidden );
-	const showFullView = showPanel;
+	const showFullView = showPanel && ! narrow;
 	const [ tabHeader, setTabHeader ] = useState< HTMLDivElement | null >( null );
 	const routeSiteId = routeSite?.id;
 	useLayoutEffect( () => {
@@ -217,8 +228,13 @@ function DashboardLayout() {
 		const lead = tabHeader.querySelector< HTMLElement >( '[data-site-header-reserved]' );
 		const actions = tabHeader.querySelector< HTMLElement >( '[data-site-header-delivery]' );
 		const actionsContainer = tabHeader.querySelector< HTMLElement >( '[data-site-header-actions]' );
-		if ( ! lead ) return;
+		const controls = tabHeader.querySelector< HTMLElement >( '[data-layout-controls]' );
+		if ( ! lead || ! controls ) return;
 		const measure = () => {
+			tabHeader.style.setProperty(
+				'--layout-controls-width',
+				`${ controls.getBoundingClientRect().width }px`
+			);
 			const box = tabHeader.getBoundingClientRect();
 			const title = lead.getBoundingClientRect();
 			tabHeader.style.setProperty(
@@ -226,10 +242,7 @@ function DashboardLayout() {
 				`${ isRTL() ? box.right - title.left : title.right - box.left }px`
 			);
 			if ( ! actions || ! actionsContainer ) {
-				tabHeader.style.setProperty(
-					'--tabs-actions-width',
-					`calc(var(--band-inset) + ${ inlineEndControlsInset }px)`
-				);
+				tabHeader.style.setProperty( '--tabs-actions-width', inlineEndControlsInset );
 				return;
 			}
 			const buttons = actions.getBoundingClientRect();
@@ -240,6 +253,7 @@ function DashboardLayout() {
 		};
 		const observer = new ResizeObserver( measure );
 		observer.observe( lead );
+		observer.observe( controls );
 		if ( actions ) observer.observe( actions );
 		observer.observe( tabHeader );
 		measure();
@@ -329,21 +343,31 @@ function DashboardLayout() {
 		setOpen,
 		runLayoutTransition,
 	] );
+	const syncSidebarForPanel = useRef< ( open: boolean ) => void >( null );
 	const setPanelOpen = useCallback(
-		( open: boolean, options?: { instant?: boolean; userInitiated?: boolean } ) => {
-			runLayoutTransition(
-				() => {
-					setOpen( open, { siteId: previewSiteId, instant: options?.instant } );
-					if ( homeSiteId )
-						return navigate( { to: '/sites/$siteId/new', params: { siteId: homeSiteId } } );
-				},
-				options?.userInitiated
-			);
+		( open: boolean, { fullscreen }: { fullscreen?: boolean } = {} ) => {
+			if ( ! panelAvailable ) return;
+			runLayoutTransition( () => {
+				if ( open !== panelVisible ) syncSidebarForPanel.current?.( open );
+				setOpen( open, { siteId: previewSiteId } );
+				if ( fullscreen !== undefined ) setChatHidden( fullscreen, previewSiteId );
+				if ( homeSiteId )
+					return navigate( { to: '/sites/$siteId/new', params: { siteId: homeSiteId } } );
+			}, true );
 		},
-		[ setOpen, previewSiteId, homeSiteId, navigate, runLayoutTransition ]
+		[
+			panelAvailable,
+			panelVisible,
+			setOpen,
+			setChatHidden,
+			previewSiteId,
+			homeSiteId,
+			navigate,
+			runLayoutTransition,
+		]
 	);
 	const closePanel = () => {
-		if ( panelVisible ) setPanelOpen( false, { instant: true, userInitiated: true } );
+		if ( panelVisible ) setPanelOpen( false );
 	};
 	const previousSite = useRef< {
 		id: string;
@@ -382,35 +406,17 @@ function DashboardLayout() {
 		}
 	}, [ homeSiteId, previewSiteId, siteActive, navigate, restarting, restartStates, queryClient ] );
 	const setPanelFullscreen = useCallback(
-		( fullscreen: boolean, options?: { instant?: boolean; userInitiated?: boolean } ) => {
-			runLayoutTransition(
-				() => {
-					setOpen( true, { instant: options?.instant } );
-					setChatHidden( fullscreen, previewSiteId, { instant: options?.instant } );
-					if ( homeSiteId ) {
-						return navigate( { to: '/sites/$siteId/new', params: { siteId: homeSiteId } } );
-					}
-				},
-				options?.userInitiated
-			);
-		},
-		[ setOpen, setChatHidden, previewSiteId, homeSiteId, navigate, runLayoutTransition ]
+		( fullscreen: boolean ) => setPanelOpen( true, { fullscreen } ),
+		[ setPanelOpen ]
 	);
 	const changePanelFullscreen = ( fullscreen: boolean ) => {
 		if ( ! fullscreen ) window.dispatchEvent( new Event( CHAT_WIDTH_RESET_EVENT ) );
-		setPanelFullscreen( fullscreen, { instant: true, userInitiated: true } );
-	};
-	const toggleChat = () => {
-		if ( narrow ) {
-			setPanelOpen( ! panelVisible, { instant: true, userInitiated: true } );
-		} else {
-			changePanelFullscreen( ! chatHidden );
-		}
+		setPanelOpen( true, { fullscreen } );
 	};
 	useEffect(
 		() =>
 			connector.onTogglePanel( () => {
-				if ( supportsPreview && routeSite ) setPanelOpen( ! panelVisible, { userInitiated: true } );
+				if ( supportsPreview && routeSite ) setPanelOpen( ! panelVisible );
 			} ),
 		[ connector, supportsPreview, routeSite, setPanelOpen, panelVisible ]
 	);
@@ -419,8 +425,8 @@ function DashboardLayout() {
 		() =>
 			connector.onSetWorkspaceLayout?.( ( layout ) => {
 				if ( ! supportsPreview || ! routeSite || isDialogOpen() ) return;
-				if ( layout === 'chat' ) setPanelOpen( false, { userInitiated: true } );
-				else setPanelFullscreen( layout === 'panel', { instant: true, userInitiated: true } );
+				if ( layout === 'chat' ) setPanelOpen( false );
+				else setPanelFullscreen( layout === 'panel' );
 			} ),
 		[ connector, supportsPreview, routeSite, setPanelOpen, setPanelFullscreen ]
 	);
@@ -446,7 +452,7 @@ function DashboardLayout() {
 		[ hasProvider, navigate, sessionId, sessionSite?.id, setChatHidden ]
 	);
 
-	const attachScreenshot = ( siteId: string, file: File ) => {
+	const attachPreviewImage = ( siteId: string, file: File | string ) => {
 		const pending = pendingComposerFilesSlot.getSnapshot();
 		pendingComposerFilesSlot.set( {
 			siteId,
@@ -468,28 +474,33 @@ function DashboardLayout() {
 				reloadNonce={ preview.reloadNonce }
 				onSendAnnotations={ sendAnnotations }
 				onStartAnnotating={ startAnnotating }
-				onAttachScreenshot={ attachScreenshot }
+				onAttachPreviewImage={ attachPreviewImage }
 				onPathChange={ preview.updatePath }
 				collapsed={ collapsed || ! panelExpanded }
 			/>
 		) : null;
 
-	const workspaceSiteId = newSessionSiteId ?? sessionSite?.id;
-	const workspace =
-		( sessionId || newSessionSiteId ) && workspaceSiteId ? (
-			<SiteWorkspace
-				key={ workspaceSiteId }
-				sessionId={ sessionId }
-				siteId={ workspaceSiteId }
-				hideHeader
-				panelVisible={ panelExpanded }
-			/>
-		) : (
-			<Outlet />
-		);
+	const workspaceSiteId =
+		newSessionSiteId ?? sessionSite?.id ?? ( narrow && ! showPanel ? homeSite?.id : undefined );
+	const workspace = workspaceSiteId ? (
+		<SiteWorkspace
+			key={ workspaceSiteId }
+			sessionId={ sessionId }
+			siteId={ workspaceSiteId }
+			hideHeader
+			panelVisible={ panelExpanded }
+		/>
+	) : (
+		children ?? <Outlet />
+	);
 
 	const content = (
-		<SidebarLayout chatOnly={ ! panelVisible && !! ( sessionId || newSessionSiteId ) }>
+		<SidebarLayout
+			panelToggleRef={ syncSidebarForPanel }
+			panelOpen={ panelVisible }
+			showSidebar={ ! emptyHostedWorkspace }
+			chatOnly={ ! panelVisible && !! ( sessionId || newSessionSiteId ) }
+		>
 			<AccountPromptDialog
 				open={ providerPromptOpen }
 				onOpenChange={ setProviderPromptOpen }
@@ -513,12 +524,10 @@ function DashboardLayout() {
 			<SiteHeaderActionsProvider host={ panelExpanded ? 'panel' : 'chat' }>
 				<PanelSplitFrame
 					siteId={ previewSiteId }
-					navigationKey={ routeSite ? `/sites/${ routeSite.id }` : pathname }
 					panelOpen={ showPanel }
-					onPanelClose={ () => setPanelOpen( false, { userInitiated: true } ) }
-					onChatClose={ () => setPanelFullscreen( true, { userInitiated: true } ) }
+					onPanelClose={ () => setPanelOpen( false ) }
+					onChatClose={ () => setPanelFullscreen( true ) }
 					chatHidden={ chatHidden }
-					instant={ ( ! previewStopping || ! preview.open ) && preview.instant }
 					panel={ renderPanel }
 					header={
 						supportsPreview && routeSite ? (
@@ -528,7 +537,6 @@ function DashboardLayout() {
 									data-sidebar-flyout-header
 									className={ styles.header }
 									data-panel-open={ showPanel || undefined }
-									data-full-view-control={ showFullView || undefined }
 									data-panel-fullscreen={ ( showPanel && chatHidden ) || undefined }
 								>
 									<div className={ styles.chatHeader }>
@@ -539,31 +547,35 @@ function DashboardLayout() {
 										/>
 									</div>
 									<SiteHeaderActions site={ routeSite } />
+									{ ! narrow && (
+										<div
+											className={ styles.previewTabs }
+											aria-hidden={ ! showPanel || undefined }
+											inert={ ! showPanel }
+										>
+											<PreviewTabs
+												site={ routeSite }
+												liveUrl={ liveUrl }
+												path={ previewPath }
+												onClosePanel={ closePanel }
+											/>
+										</div>
+									) }
 									<div
-										className={ styles.previewTabs }
-										aria-hidden={ ! showPanel || undefined }
-										inert={ ! showPanel }
-									>
-										<PreviewTabs
-											site={ routeSite }
-											liveUrl={ liveUrl }
-											path={ previewPath }
-											onClosePanel={ closePanel }
-										/>
-									</div>
-									<div
+										data-layout-controls
 										className={ styles.layoutControls }
-										style={ {
-											insetInlineEnd: `calc(var(--band-inset) + ${ inlineEndControlsInset }px)`,
-										} }
+										style={ { insetInlineEnd: inlineEndControlsInset } }
 									>
-										<PanelLayoutControls
-											showFullView={ showFullView }
-											open={ panelVisible }
-											onOpenChange={ ( open ) => setPanelOpen( open, { userInitiated: true } ) }
-											fullscreen={ chatHidden }
-											onFullscreenChange={ changePanelFullscreen }
-										/>
+										{ panelAvailable && (
+											<PanelLayoutControls
+												narrow={ narrow }
+												showFullView={ showFullView }
+												open={ panelVisible }
+												onOpenChange={ setPanelOpen }
+												fullscreen={ chatHidden }
+												onFullscreenChange={ changePanelFullscreen }
+											/>
+										) }
 									</div>
 								</div>
 							</WindowControlsCornerContext.Provider>
@@ -575,20 +587,21 @@ function DashboardLayout() {
 			</SiteHeaderActionsProvider>
 			<CommandPalette
 				site={ routeLocalSite }
-				session={ sessionData?.summary }
+				session={ sessionSummary }
+				draftSiteId={ newSessionSite?.id }
 				panelShown={ panelVisible }
 			/>
 		</SidebarLayout>
 	);
 	const panelCommand = {
+		canToggle: panelAvailable,
 		siteId: routeSite?.id,
 		isLive: !! liveUrl,
 		close: closePanel,
 		chatHidden,
-		toggleChat: panelVisible ? toggleChat : undefined,
 		toggle: () => {
 			if ( panelVisible ) closePanel();
-			else setPanelFullscreen( false, { instant: true, userInitiated: true } );
+			else setPanelFullscreen( false );
 		},
 	};
 	const shownPanel = useRef( panelCommand );
@@ -601,6 +614,7 @@ function DashboardLayout() {
 	}, [] );
 	return (
 		<PanelCommandContext.Provider value={ panelCommand }>
+			<SyncActivityEvents />
 			<CloseSitePanelContext.Provider value={ closeSitePanel }>
 				<WorkspaceLayoutTracksContext.Provider value={ runLayoutTransition }>
 					{ content }
@@ -608,6 +622,11 @@ function DashboardLayout() {
 			</CloseSitePanelContext.Provider>
 		</PanelCommandContext.Provider>
 	);
+}
+
+function SyncActivityEvents() {
+	useSyncActivityEvents();
+	return null;
 }
 
 export const dashboardLayoutRoute = createRoute( {

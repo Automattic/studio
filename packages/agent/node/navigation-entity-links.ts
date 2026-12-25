@@ -17,9 +17,9 @@
  * link with an id and no url: resolving a url takes the site's WordPress, and
  * a page's id belongs in the site's saved content, not a theme's files.
  */
-import { AS_ADMINISTRATOR, printedJson, wpEval } from '@studio/agent/node/tools/utils';
+import { AS_ADMINISTRATOR, printedJson, wpEval } from '@studio/agent/node/wp-eval';
 import type { ChangeReport } from '@studio/agent/node/site-changes';
-import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
+import type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
 
 const NAVIGATION_LINK = /<!--\s+wp:navigation-(?:link|submenu)\s/;
 

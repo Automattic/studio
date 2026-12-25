@@ -28,10 +28,10 @@ import {
 	savePosts,
 } from '@studio/agent/node/site-markup';
 import { validationSummary } from '@studio/agent/node/studio-message';
-import { printedJson, wpEval } from '@studio/agent/node/tools/utils';
-import type { PresetValues } from '@studio/agent/node/block-validator';
+import { printedJson, wpEval } from '@studio/agent/node/wp-eval';
+import type { PresetValues } from '@studio/agent/node/block-editor';
 import type { ChangeReport, SiteChangeSource, Versions } from '@studio/agent/node/site-changes';
-import type { HostSite, StudioAgentHost } from '@studio/agent/node/host';
+import type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
 
 interface Row {
 	id: number;

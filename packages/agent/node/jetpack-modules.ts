@@ -13,7 +13,7 @@
 import { activePlugins } from '@studio/agent/node/plugins';
 import { readWordPressSite } from '@studio/agent/node/site-database';
 import { joinWithAnd as list } from '@studio/agent/node/bounded-list';
-import { printedJson, wpEval } from '@studio/agent/node/tools/utils';
+import { printedJson, wpEval } from '@studio/agent/node/wp-eval';
 import type { SiteChangeSource, Versions } from '@studio/agent/node/site-changes';
 
 const KEY = 'jetpack modules';

@@ -79,7 +79,7 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio import of a data
 			const backup = path.join( env.root, 'subdirectory.sql' );
 			const home = 'https://origin.test';
 			const external = '<a href="https://origin.test.example/about/">External</a>';
-			const escape = ( value: string ) => value.replace( /\//g, '\\/' );
+			const escape = ( value: string ) => value.split( '/' ).join( '\\/' );
 			const links = ( base: string, core: string ) =>
 				[
 					`<a href="${ base }/about/">About</a>`,

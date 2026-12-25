@@ -84,22 +84,49 @@ describe( 'createSiteRows', () => {
 } );
 
 describe( 'getActiveSiteKeys', () => {
-	it( 'finds the open chat’s site, or the site of a new chat', () => {
+	it( 'keeps drafts under their owner and never rebinds a deleted site by path', () => {
+		const route = { activeSessionId: 'draft', pathname: '/sessions/draft' };
+		const draft = chat( 'draft', 'b', '2026-01-01', {
+			firstPrompt: undefined,
+			ownerSitePath: '/sites/a',
+		} );
+		expect( getActiveSiteKeys( sites, [ draft ], route ).chat ).toBe( 'b' );
 		expect(
-			getActiveSiteKeys( rows, { activeSessionId: 'b1', pathname: '/sessions/b1' } )
-		).toEqual( { chat: 'b', context: undefined } );
-		expect( getActiveSiteKeys( rows, { activeSiteId: 'a', pathname: '/sites/a/new' } ).chat ).toBe(
+			getActiveSiteKeys( sites, [ { ...draft, ownerSiteId: 'gone' } ], route ).chat
+		).toBeUndefined();
+		expect( getActiveSiteKeys( sites, [ { ...draft, ownerSiteId: undefined } ], route ).chat ).toBe(
 			'a'
 		);
+		expect( getActiveSiteKeys( sites, undefined, route ).chat ).toBeUndefined();
+	} );
+
+	it( 'uses the first site in sidebar order for duplicate chat ids', () => {
+		const duplicate = [ chat( 'same', 'b', '2026-01-02' ), chat( 'same', 'a', '2026-01-01' ) ];
+		expect(
+			getActiveSiteKeys( sites, duplicate, { activeSessionId: 'same', pathname: '/sessions/same' } )
+				.chat
+		).toBe( 'a' );
+	} );
+
+	it( 'finds the open chat’s site, or the site of a new chat', () => {
+		expect(
+			getActiveSiteKeys( sites, sessions, { activeSessionId: 'b1', pathname: '/sessions/b1' } )
+		).toEqual( { chat: 'b', context: undefined } );
+		expect(
+			getActiveSiteKeys( sites, sessions, { activeSiteId: 'a', pathname: '/sites/a/new' } ).chat
+		).toBe( 'a' );
 	} );
 
 	it( 'reports the site whose own page or settings are open', () => {
-		expect( getActiveSiteKeys( rows, { activeSiteId: 'a', pathname: '/sites/a' } ) ).toEqual( {
+		expect(
+			getActiveSiteKeys( sites, sessions, { activeSiteId: 'a', pathname: '/sites/a' } )
+		).toEqual( {
 			chat: undefined,
 			context: 'a',
 		} );
 		expect(
-			getActiveSiteKeys( rows, { activeSiteId: 'a', pathname: '/sites/a/settings' } ).context
+			getActiveSiteKeys( sites, sessions, { activeSiteId: 'a', pathname: '/sites/a/settings' } )
+				.context
 		).toBe( 'a' );
 	} );
 } );

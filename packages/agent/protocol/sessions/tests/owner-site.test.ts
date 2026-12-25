@@ -1,8 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import {
 	aiSessionBelongsToSite,
+	createAiSessionOwnerLookup,
 	findAiSessionOwnerSite,
 } from '@studio/agent/protocol/sessions/owner-site';
+
+it( 'resolves indexed owners exactly like individual lookups, including the first matching path', () => {
+	const sites = [
+		{ id: 'local', path: '/same' },
+		{ id: 'other', path: '/same' },
+		{ id: 'local', path: '/different' },
+		{ id: 'wpcom:81', path: '' },
+		{ id: 'wpcom:82' },
+	];
+	const findOwner = createAiSessionOwnerLookup( sites );
+	for ( const session of [
+		{ ownerSiteId: 'local' },
+		{ ownerSiteId: 'wpcom:82', ownerSitePath: '/same' },
+		{ ownerSiteId: 'deleted', ownerSitePath: '/same' },
+		{ ownerSitePath: '/same' },
+		{ ownerSiteId: '', ownerSitePath: '/different' },
+		{ ownerSitePath: '' },
+		{},
+	] ) {
+		expect( findOwner( session ) ).toBe( findAiSessionOwnerSite( sites, session ) );
+	}
+} );
 
 describe( 'aiSessionBelongsToSite', () => {
 	const site = { id: 'site-a', path: '/sites/my-site' };

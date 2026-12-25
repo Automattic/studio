@@ -1,4 +1,7 @@
-import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
+import {
+	aiSessionBelongsToSite,
+	createAiSessionOwnerLookup,
+} from '@studio/agent/protocol/sessions/owner-site';
 import {
 	getDefaultSidebarChatSort,
 	type SidebarPinnedSort,
@@ -47,9 +50,10 @@ export function createSiteRows(
 		chats: [],
 	} ) );
 	const rowsBySiteId = new Map( rows.map( ( row ) => [ row.site.id, row ] ) );
+	const findOwner = createAiSessionOwnerLookup( sites );
 
 	for ( const session of sessions ?? [] ) {
-		const ownerSite = findAiSessionOwnerSite( sites, session );
+		const ownerSite = findOwner( session );
 		const row = ownerSite ? rowsBySiteId.get( ownerSite.id ) : undefined;
 		if ( ! row ) {
 			continue;
@@ -74,7 +78,8 @@ function findSessionSiteRow( rows: SiteRow[], sessionId: string ): SiteRow | und
 // The site a chat, conversation or new-chat route belongs to, and the site whose own page
 // (overview or settings) is open.
 export function getActiveSiteKeys(
-	rows: SiteRow[],
+	sites: SiteDetails[],
+	sessions: AiSessionSummary[] | undefined,
 	{
 		activeSessionId,
 		activeSiteId,
@@ -83,8 +88,17 @@ export function getActiveSiteKeys(
 ): { chat?: string; context?: string } {
 	// A live site's id has a colon, which the path may carry encoded.
 	const path = decodeURIComponent( pathname );
+	// Include drafts and preserve sidebar order if more than one chat has the same id.
+	const active = activeSessionId
+		? sessions?.filter( ( session ) => session.id === activeSessionId )
+		: undefined;
+	const owner = active?.length
+		? sites.find( ( site ) =>
+				active.some( ( session ) => aiSessionBelongsToSite( session, site ) )
+		  )
+		: undefined;
 	const chat =
-		( activeSessionId ? findSessionSiteRow( rows, activeSessionId )?.site.id : undefined ) ||
+		owner?.id ||
 		( activeSiteId &&
 		( path === `/sites/${ activeSiteId }/new` ||
 			path.startsWith( `/sites/${ activeSiteId }/conversations/` ) )

@@ -246,7 +246,7 @@ export function SiteList( {
 	);
 	const { chat: activeChatSiteKey, context: activeContextSiteKey } = useMemo(
 		() =>
-			getActiveSiteKeys( createSiteRows( orderedSites, allSessions ), {
+			getActiveSiteKeys( orderedSites, allSessions, {
 				activeSessionId,
 				activeSiteId,
 				pathname,

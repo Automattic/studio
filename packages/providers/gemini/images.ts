@@ -1,5 +1,5 @@
 import { NotConnectedError } from '../errors';
-import { toBase64 } from '../base64';
+import { toBase64 } from '@studio/images';
 import {
 	decodeImage,
 	generateImagesOn,

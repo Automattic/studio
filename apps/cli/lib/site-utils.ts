@@ -16,11 +16,7 @@ import {
 import { addDomainToHosts } from 'cli/lib/hosts-file';
 import { sudoExec } from 'cli/lib/sudo-exec';
 import { getCliInstallKind } from 'cli/lib/update-notifier';
-import {
-	isServerRunning,
-	SITE_PROCESS_PREFIX,
-	subscribeForReadyOrExit,
-} from 'cli/lib/wordpress-server-manager';
+import { SITE_PROCESS_PREFIX, subscribeForReadyOrExit } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
@@ -183,25 +179,26 @@ export async function stopProxyIfNoSitesNeedIt(
 	stoppedSiteIds: string | string[],
 	logger: Logger< LoggerAction >
 ): Promise< void > {
-	const stoppedSiteIdsArray = Array.isArray( stoppedSiteIds ) ? stoppedSiteIds : [ stoppedSiteIds ];
-
-	const proxyProcess = await isProxyProcessRunning();
-	if ( ! proxyProcess ) {
+	if ( ! ( await isProxyProcessRunning() ) ) {
 		return;
 	}
 
-	const cliConfig = await readConfig();
-
-	const remainingSitesWithCustomDomains = cliConfig.sites.filter(
-		( site ) => ! stoppedSiteIdsArray.includes( site.id ) && site.customDomain
+	const { sites } = await readConfig();
+	const stopped = new Set( Array.isArray( stoppedSiteIds ) ? stoppedSiteIds : [ stoppedSiteIds ] );
+	const candidates = new Set(
+		sites
+			.filter( ( site ) => site.customDomain && ! stopped.has( site.id ) )
+			.map( ( site ) => SITE_PROCESS_PREFIX + site.id )
 	);
-
-	const sitesStillRunning = await Promise.all(
-		remainingSitesWithCustomDomains.map( ( site ) => isServerRunning( site.id ) )
-	);
-
-	if ( sitesStillRunning.some( ( isRunning ) => isRunning ) ) {
-		return;
+	if ( candidates.size ) {
+		// A failed status check isn't evidence that every domain is offline.
+		const processes = await listProcesses().catch( () => undefined );
+		if (
+			! processes ||
+			processes.some( ( p ) => p.status === 'online' && candidates.has( p.name ) )
+		) {
+			return;
+		}
 	}
 
 	logger.reportStart( LoggerAction.STOP_PROXY, __( 'Stopping HTTP proxy server…' ) );

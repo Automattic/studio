@@ -62,7 +62,7 @@ import {
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
 import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
-import { STUDIO_BOT } from '@studio/common/sites/bots';
+import { isBotOnSite, STUDIO_BOT } from '@studio/common/sites/bots';
 import {
 	isOrganizationListed,
 	readOrganizationBots,
@@ -804,7 +804,9 @@ export async function runCommand( options: {
 			isMultiplayerEnabled() &&
 			! site?.remoteSite &&
 			! ( site?.id && getSessionSiteAgent( sm.getEntries(), site.id ) );
-		const bots = inOrganization ? await readOrganizationBots() : [];
+		const bots = inOrganization
+			? ( await readOrganizationBots() ).filter( ( bot ) => isBotOnSite( bot, site?.id ) )
+			: [];
 		// Bots that live on the chat's site, while it runs. The home says when they answer too, so
 		// they wait until it's set up.
 		const onSite =
@@ -832,6 +834,7 @@ export async function runCommand( options: {
 				ended: known?.turn && { turn: known.turn, status: 'cancelled' },
 				message: displayMessage,
 				mentions: getMentions( prompt ).map( ( { id } ) => id ),
+				site: site?.id,
 				siteBots,
 			} );
 		} catch ( error ) {

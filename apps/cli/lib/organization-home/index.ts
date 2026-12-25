@@ -273,7 +273,9 @@ export async function takeHomeTurn( input: {
 	ended?: EndedHomeTurn;
 	message?: string;
 	mentions?: string[];
-	// The bots of the site the chat is on, which only this chat has.
+	// The site the chat is on, which decides the bots in it.
+	site?: string;
+	// The bots of that site, which only this chat has.
 	siteBots?: { id: string; name: string; policy: Record< string, unknown > }[];
 } ): Promise< { chat: string; turn: HomeTurn | null } > {
 	return z.object( { chat: z.string(), turn: homeTurnSchema.nullable() } ).parse(

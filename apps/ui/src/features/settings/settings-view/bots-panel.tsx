@@ -1,6 +1,7 @@
 import {
 	AlertDialog,
 	Button,
+	Checkbox,
 	Dialog,
 	DialogClose,
 	DialogContent,
@@ -11,6 +12,7 @@ import {
 	Field,
 	FieldError,
 	FieldLabel,
+	FieldTitle,
 	IconButton,
 	Input,
 	Menu,
@@ -24,6 +26,9 @@ import {
 	useOrganizationBots,
 	useUpdateOrganizationBots,
 } from '@/data/queries/use-organization-bots';
+import { isLiveSiteId } from '@/data/queries/use-live-sites';
+import { useSites } from '@/data/queries/use-sites';
+import { getSiteDisplayName } from '@/data/site-display-name';
 import { AgentAvatar } from '@/lib/agent-avatar';
 import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
 import styles from './style.module.css';
@@ -39,6 +44,14 @@ const BotAvatar = ( props: ComponentProps< typeof AgentAvatar > ) => (
 	</span>
 );
 
+// The sites whose chats a bot can be in: the ones on this computer.
+function useBotSites() {
+	const { data } = useSites();
+	return ( data ?? [] )
+		.filter( ( { id } ) => ! isLiveSiteId( id ) )
+		.map( ( { id, name } ) => ( { id, name: getSiteDisplayName( name ) } ) );
+}
+
 function BotFormDialog( {
 	bot,
 	bots,
@@ -53,6 +66,13 @@ function BotFormDialog( {
 	const save = useUpdateOrganizationBots();
 	const [ name, setName ] = useState( bot?.name ?? '' );
 	const [ job, setJob ] = useState( bot?.job ?? '' );
+	const sites = useBotSites();
+	const [ allSites, setAllSites ] = useState( ! bot?.sites );
+	const [ chosen, setChosen ] = useState( bot?.sites ?? [] );
+	// A chosen site may have been deleted since.
+	const chosenSites = sites
+		.map( ( site ) => site.id )
+		.filter( ( site ) => chosen.includes( site ) );
 	const wanted = name.trim();
 	// Two bots with one name can't be told apart when mentioned.
 	const taken = [ ...bots, { id: STUDIO_BOT_ID, name: 'WordPress Studio' } ].some(
@@ -60,7 +80,11 @@ function BotFormDialog( {
 			other.id !== bot?.id && other.name.toLocaleLowerCase() === wanted.toLocaleLowerCase()
 	);
 	// A bot that came from elsewhere may have its job in other words.
-	const ready = !! wanted && ! taken && ( !! job.trim() || ( !! bot && ! bot.job ) );
+	const ready =
+		!! wanted &&
+		! taken &&
+		( !! job.trim() || ( !! bot && ! bot.job ) ) &&
+		( allSites || !! chosenSites.length );
 	return (
 		<Dialog open onOpenChange={ ( open ) => ! open && ! save.isPending && onClose() }>
 			<DialogContent layout="compact">
@@ -75,7 +99,15 @@ function BotFormDialog( {
 					onSubmit={ ( event ) => {
 						event.preventDefault();
 						if ( ready && ! save.isPending ) {
-							save.mutate( { id: bot?.id, name: wanted, job: job.trim() }, { onSuccess: onClose } );
+							save.mutate(
+								{
+									id: bot?.id,
+									name: wanted,
+									job: job.trim(),
+									sites: allSites ? undefined : chosenSites,
+								},
+								{ onSuccess: onClose }
+							);
 						}
 					} }
 				>
@@ -112,6 +144,37 @@ function BotFormDialog( {
 							disabled={ save.isPending }
 							onChange={ ( event ) => setJob( event.target.value ) }
 						/>
+					</Field>
+					<Field role="group" aria-labelledby={ `${ id }-sites` }>
+						<FieldTitle id={ `${ id }-sites` }>{ __( 'Sites' ) }</FieldTitle>
+						<div className={ styles.botSites }>
+							<Field orientation="horizontal">
+								<Checkbox
+									id={ `${ id }-all-sites` }
+									checked={ allSites }
+									disabled={ save.isPending }
+									onCheckedChange={ setAllSites }
+								/>
+								<FieldLabel htmlFor={ `${ id }-all-sites` }>{ __( 'All sites' ) }</FieldLabel>
+							</Field>
+							{ sites.map( ( site ) => (
+								<Field key={ site.id } orientation="horizontal">
+									<Checkbox
+										id={ `${ id }-site-${ site.id }` }
+										checked={ allSites || chosen.includes( site.id ) }
+										disabled={ allSites || save.isPending }
+										onCheckedChange={ ( checked ) =>
+											setChosen( ( current ) =>
+												checked
+													? [ ...current, site.id ]
+													: current.filter( ( value ) => value !== site.id )
+											)
+										}
+									/>
+									<FieldLabel htmlFor={ `${ id }-site-${ site.id }` }>{ site.name }</FieldLabel>
+								</Field>
+							) ) }
+						</div>
 					</Field>
 					{ save.error && <FieldError>{ errorMessage( save.error ) }</FieldError> }
 					<DialogFooter>
@@ -237,6 +300,7 @@ function DeleteBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () 
 export function BotsPanel() {
 	const { data, error, isFetching, refetch } = useOrganizationBots( { enabled: true } );
 	const answers = useUpdateOrganizationBots();
+	const sites = useBotSites();
 	const [ dialog, setDialog ] = useState< {
 		bot?: OrganizationBot;
 		action?: 'delete' | 'rule';
@@ -245,6 +309,16 @@ export function BotsPanel() {
 		answers.variables && 'answers' in answers.variables ? answers.variables : undefined;
 	const getAnswersError = ( { id }: OrganizationBot ) =>
 		answers.error && answersChange?.id === id ? errorMessage( answers.error ) : undefined;
+	const describeSites = ( ids: string[] ) => {
+		const names = sites.filter( ( { id } ) => ids.includes( id ) ).map( ( { name } ) => name );
+		return names.length
+			? sprintf(
+					/* translators: %s: the names of one or more sites, separated by commas. */
+					__( 'Only on %s' ),
+					names.join( ', ' )
+			  )
+			: __( 'Not on any site' );
+	};
 	// Which messages a bot answers when they mention no one.
 	const renderAnswers = ( bot: OrganizationBot ) => (
 		<>
@@ -311,7 +385,16 @@ export function BotsPanel() {
 						title={ bot.name }
 						showCopyLink={ false }
 						icon={ <BotAvatar name={ bot.name } icon={ bot.icon } /> }
-						description={ bot.job && <span className={ styles.botJob }>{ bot.job }</span> }
+						description={
+							( bot.job || bot.sites ) && (
+								<>
+									{ bot.job && <span className={ styles.botJob }>{ bot.job }</span> }
+									{ bot.sites && (
+										<span className={ styles.botJob }>{ describeSites( bot.sites ) }</span>
+									) }
+								</>
+							)
+						}
 					>
 						{ renderAnswers( bot ) }
 						<Menu.Root>

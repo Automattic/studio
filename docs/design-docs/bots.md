@@ -113,7 +113,7 @@ A bot reaches a site in one of three ways:
 | **Install one**    | A plugin or a portable bot package | Game Master comes with its plugin |
 | **Bring your own** | A person adds the bot they run     | The WordPress Studio bot          |
 
-In WordPress Studio, **Add bot** asks for a name and what the bot should do. Everything else has a default that can be changed later. Installing a bot from the same place is _(planned)_.
+In WordPress Studio, **Add bot** asks for a name and what the bot should do. Everything else has a default that can be changed later, including which sites the bot is on: all of them, or only the ones chosen. In the chats of other sites it isn't offered and never answers. Installing a bot from the same place is _(planned)_.
 
 Adding a bot changes nothing for the bots already there. It answers in the chats and channels started with it, and elsewhere when it's mentioned. See [Who answers](#who-answers).
 
@@ -169,6 +169,7 @@ Once it exists:
 - **There is no separate global level.** What would be global is the person's own organization, and it works like any other.
 - **People never have to know it's there.** They see bots and chats, not another site to set up or look after.
 - **Its bots can work on many sites.** Each works on the sites it has been given access to, and keeps one memory of its own.
+- **A local site's own bots join in.** While that site runs, they can be mentioned in its chats alongside the others. They answer from the site, and their memory stays there.
 - **WordPress Studio's agent lives here.** In another organization's channels it is that person's bot, so their files and memory stay on their computer. See [The WordPress Studio bot](#the-wordpress-studio-bot).
 - **A shared organization needs a hosted home.** Teammates can't reach a WordPress on someone else's computer, so inviting the first one means moving the bots they'll share to the business's site or a private hosted WordPress. A person's own bots can stay.
 - **WordPress Studio works without it.** If it doesn't start, sites and WordPress Studio's agent still work.
@@ -276,7 +277,7 @@ Data Machine runs the triggers and steps, and Agents API dispatches the message.
 
 ## Bringing in your team
 
-Adding a person takes one step, and leaves them ready to talk to the bots. The site handles invites, and **Invite people** in a site's menu in WordPress Studio creates them. That works for sites connected over SSH; WordPress.com sites come next _(planned)_.
+Adding a person takes one step, and leaves them ready to talk to the bots. The site handles invites, and **Invite people** in a site's menu in WordPress Studio creates them. That works for sites connected over SSH; WordPress.com sites come next _(in review)_.
 
 1. **A team channel comes with the first bot** _(planned)_**.** Its members are the owner and that bot, so there's always somewhere to invite people to. It looks like an ordinary chat until someone joins.
 2. **Invite by email or link,** from the conversation. The owner picks from plain choices, such as "can chat" or "can also edit the site", and the site maps them to WordPress roles.
@@ -357,7 +358,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 - **Conversation header:** in a live site's conversation, its people and bots, each bot with its policy. The same for a chat on a person's computer, and whether each bot is online, are _(planned)_.
 - **Composer:** `@` mentions a bot for that message. A chat works like a group chat: people and bots are in it, and each bot's policy decides whether it answers. There is no menu for choosing a bot or a model.
 - **Messages:** an author's name and avatar whenever a chat has more than one bot or person.
-- **Bots screen:** the organization's bots, each with its job and which messages it answers, and the **Add bot** action. A bot's model, owner, runtime and access join it later _(planned)_.
+- **Bots screen:** the organization's bots, each with its job, which messages it answers and which sites it's on, and the **Add bot** action. A bot's model, owner, runtime and access join it later _(planned)_.
 
 Local chats use the same model of members, authors and policies, so a local chat and a site chat behave alike. WordPress Studio stays in sync by asking the site what changed since its last check. Live updates come later _(planned)_.
 
@@ -414,7 +415,7 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 
 **2. Live sites and the team.**
 
-- [ ] **Invite people** for WordPress.com sites
+- [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
 - [ ] Channels beyond sites in the sidebar, and the organization switcher
 - [ ] Moving a bot from the computer to a server

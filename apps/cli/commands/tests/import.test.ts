@@ -111,6 +111,7 @@ describe( 'CLI: studio import', () => {
 			serverRunning = false;
 		} );
 		vi.mocked( keepSqliteIntegrationUpdated ).mockResolvedValue( undefined );
+		vi.mocked( saveCheckpointBefore ).mockResolvedValue( true );
 		vi.mocked( isWordPressDirectory ).mockReturnValue( true );
 		vi.mocked( getServerFilesPath ).mockReturnValue( '/server-files' );
 		vi.mocked( recursiveCopyDirectory ).mockResolvedValue( undefined );
@@ -212,6 +213,43 @@ describe( 'CLI: studio import', () => {
 		);
 		expect( reportProgressSpy ).toHaveBeenCalledWith( 'Importing database files… (1/2)' );
 		expect( reportSuccessSpy ).toHaveBeenCalledWith( 'Site imported successfully' );
+	} );
+
+	it( 'saves a Before import checkpoint first and explains how to recover when import fails', async () => {
+		const reportWarningSpy = vi.spyOn( Logger.prototype, 'reportWarning' );
+		const importer = createImporter( async () => {
+			importer.emit( ImporterEvents.IMPORT_START, 'jetpack' );
+			throw new Error( 'Database import failed: Failed to parse the MySQL query.' );
+		} );
+		vi.mocked( getImporter ).mockReturnValue( importer as never );
+
+		await expect( runCommand( testSitePath, testImportPath ) ).rejects.toThrow(
+			'Database import failed: Failed to parse the MySQL query.'
+		);
+		expect( saveCheckpointBefore ).toHaveBeenCalledWith(
+			testSite,
+			'import',
+			expect.anything(),
+			LoggerAction.SAVE_CHECKPOINT
+		);
+		expect( reportWarningSpy ).toHaveBeenCalledWith(
+			'The site may be incomplete. Restore the Before import checkpoint to recover its files and database.'
+		);
+	} );
+
+	it( 'does not mention checkpoint recovery when no Before import checkpoint was saved', async () => {
+		vi.mocked( saveCheckpointBefore ).mockResolvedValue( false );
+		const reportWarningSpy = vi.spyOn( Logger.prototype, 'reportWarning' );
+		const importer = createImporter( async () => {
+			importer.emit( ImporterEvents.IMPORT_START, 'jetpack' );
+			throw new Error( 'import failed' );
+		} );
+		vi.mocked( getImporter ).mockReturnValue( importer as never );
+
+		await expect( runCommand( testSitePath, testImportPath ) ).rejects.toThrow( 'import failed' );
+		expect( reportWarningSpy ).not.toHaveBeenCalledWith(
+			'The site may be incomplete. Restore the Before import checkpoint to recover its files and database.'
+		);
 	} );
 
 	it( 'preserves import error when restore steps fail', async () => {

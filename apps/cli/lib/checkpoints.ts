@@ -196,15 +196,16 @@ export async function saveCheckpoint(
  * Saves the "Before pull" or "Before import" checkpoint of a site the pull or import is about to
  * overwrite, unless automatic checkpoints are off or the site's latest checkpoint already holds it
  * as it is. When it can't be saved, it throws, so the caller stops before changing the site.
+ * Returns whether a checkpoint of the site as it was is available to restore afterwards.
  */
 export async function saveCheckpointBefore< T extends string >(
 	site: ConfigSite,
 	kind: 'pull' | 'import',
 	logger: Logger< T >,
 	action: T
-): Promise< void > {
+): Promise< boolean > {
 	if ( ! ( await hasAutomaticCheckpoints( site ) ) ) {
-		return;
+		return false;
 	}
 	logger.reportStart( action, __( 'Saving a checkpoint of the site…' ) );
 	try {
@@ -217,6 +218,7 @@ export async function saveCheckpointBefore< T extends string >(
 		);
 	}
 	logger.reportSuccess( __( 'Checkpoint saved' ) );
+	return true;
 }
 
 /** The site's checkpoints, newest first. */

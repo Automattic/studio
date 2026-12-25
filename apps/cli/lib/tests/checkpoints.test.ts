@@ -176,7 +176,7 @@ describe( 'checkpoint store', () => {
 		const logger = { reportStart: vi.fn(), reportSuccess: vi.fn() } as unknown as Logger< string >;
 		const pulled = { ...site, name: 'Site', port: 8881, phpVersion: '8.3' };
 
-		await saveCheckpointBefore( pulled, 'pull', logger, 'save' );
+		expect( await saveCheckpointBefore( pulled, 'pull', logger, 'save' ) ).toBe( true );
 		expect( ( await listCheckpoints( site.id ) ).map( ( { origin } ) => origin ) ).toEqual( [
 			{ kind: 'pull' },
 		] );
@@ -189,7 +189,7 @@ describe( 'checkpoint store', () => {
 		await updateConfig( ( { preferences } ) => {
 			preferences.checkpointsEnabled = false;
 		} );
-		await saveCheckpointBefore( pulled, 'pull', logger, 'save' );
+		expect( await saveCheckpointBefore( pulled, 'pull', logger, 'save' ) ).toBe( false );
 		expect( logger.reportStart ).toHaveBeenCalledTimes( 2 );
 	} );
 

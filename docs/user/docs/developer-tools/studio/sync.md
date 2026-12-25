@@ -129,9 +129,9 @@ A local site can be connected to more than one website, for example when you pul
 To see every website a local site is connected to, open the site’s settings and choose **Connections**. Each website shows when you last published to it and pulled from it. From there you can:
 
 - Click **Publish…** or **Pull…** to start from that website.
-- Click **Add connection…** to connect another website.
+- Click **Add connection** to connect another website.
 - Open the website’s actions menu (**⋮**) and choose **Test connection** to check that WordPress Studio can still reach it. If it can’t, WordPress Studio shows what’s wrong.
-- For a website connected over SSH, choose **Edit connection…** in the same menu to change its host, WordPress folder, or PHP command.
+- For a website connected over SSH, choose **Edit connection** in the same menu to change its host, WordPress folder, or PHP command.
 
 ### Disconnect a website
 

@@ -79,13 +79,12 @@ it( 'edits a connection from its current values', async () => {
 	connector.resolveRemoteSite.mockResolvedValue( moved );
 
 	const menu = await openMenu( user, 'acme.test' );
-	await user.click( menu.getByRole( 'menuitem', { name: 'Edit connection…' } ) );
-	const dialog = within( await screen.findByRole( 'dialog', { name: 'Edit connection' } ) );
-	const folder = dialog.getByRole( 'textbox', { name: 'WordPress folder' } );
+	await user.click( menu.getByRole( 'menuitem', { name: 'Edit connection' } ) );
+	const folder = await screen.findByRole( 'textbox', { name: 'WordPress folder' } );
 	expect( folder ).toHaveValue( '/srv/www' );
 	await user.clear( folder );
 	await user.type( folder, '/srv/new' );
-	await user.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+	await user.click( screen.getByRole( 'button', { name: 'Save' } ) );
 
 	await waitFor( () =>
 		expect( connector.editRemoteSite ).toHaveBeenCalledWith( 'ssh', SITE.id, server.id, moved )
@@ -95,9 +94,7 @@ it( 'edits a connection from its current values', async () => {
 		expect.objectContaining( { host: 'deploy@acme.test', path: '/srv/new', php: '/opt/php83' } )
 	);
 	expect( connector.connectRemoteSite ).not.toHaveBeenCalled();
-	await waitFor( () =>
-		expect( screen.queryByRole( 'dialog', { name: 'Edit connection' } ) ).not.toBeInTheDocument()
-	);
+	expect( await row( 'acme.test' ) ).toBeVisible();
 } );
 
 it( 'says what is wrong when a connection test fails, then that it works', async () => {

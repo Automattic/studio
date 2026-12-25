@@ -1,17 +1,10 @@
-import {
-	Button,
-	Dialog,
-	DialogContent,
-	DialogHeader,
-	DialogTitle,
-	IconButton,
-	Menu,
-} from '@studio/ds';
+import { Button, IconButton, Menu } from '@studio/ds';
 import { useOffline } from '@studio/ds/hooks';
-import { EllipsisVerticalIcon } from '@studio/ds/icons';
+import { ArrowLeftIcon, EllipsisVerticalIcon, PlusIcon } from '@studio/ds/icons';
 import { getProvider, getProviderSites, type SitesProviderId } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useConnectedHostingProviders, useSitesProviders } from '@/data/queries/use-remote-sites';
 import { useIsSiteBusy } from '@/data/queries/use-sites';
 import { useEditRemoteSite, useTestRemoteSite } from '@/data/queries/use-sync-site';
@@ -34,6 +27,7 @@ import {
 	ProviderLogo,
 	useSiteConnections,
 } from '@/features/site-delivery';
+import { useSettingsDialog } from './context';
 import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 
@@ -61,7 +55,15 @@ function useTransferTimes( { provider, remote }: Connection ) {
 	return times;
 }
 
-function ConnectionRow( { site, connection }: { site: SiteDetails; connection: Connection } ) {
+function ConnectionRow( {
+	site,
+	connection,
+	onEdit,
+}: {
+	site: SiteDetails;
+	connection: Connection;
+	onEdit: () => void;
+} ) {
 	const { provider, remote, label } = connection;
 	const descriptor = getProviderSites( provider );
 	const times = useTransferTimes( connection );
@@ -69,8 +71,7 @@ function ConnectionRow( { site, connection }: { site: SiteDetails; connection: C
 	const siteBusy = useIsSiteBusy( site );
 	const activity = useSiteSyncActivity( site.id );
 	const test = useTestRemoteSite();
-	const edit = useEditRemoteSite();
-	const [ dialog, setDialog ] = useState< 'publish' | 'pull' | 'edit' | 'disconnect' >();
+	const [ dialog, setDialog ] = useState< 'publish' | 'pull' | 'disconnect' >();
 	const publishButton = useRef< HTMLButtonElement >( null );
 	const pullButton = useRef< HTMLButtonElement >( null );
 	const menuButton = useRef< HTMLButtonElement >( null );
@@ -158,8 +159,8 @@ function ConnectionRow( { site, connection }: { site: SiteDetails; connection: C
 							/>
 							<Menu.Popup align="end">
 								{ descriptor.connect && (
-									<Menu.Item disabled={ disabled } onClick={ () => setDialog( 'edit' ) }>
-										{ __( 'Edit connection…' ) }
+									<Menu.Item disabled={ disabled } onClick={ onEdit }>
+										{ __( 'Edit connection' ) }
 									</Menu.Item>
 								) }
 								<Menu.Item
@@ -198,32 +199,6 @@ function ConnectionRow( { site, connection }: { site: SiteDetails; connection: C
 					returnFocus={ dialog === 'publish' ? publishButton : pullButton }
 				/>
 			) }
-			{ dialog === 'edit' && (
-				<Dialog open onOpenChange={ ( open ) => ! open && close() }>
-					<DialogContent layout="compact" finalFocus={ menuButton }>
-						<DialogHeader>
-							<DialogTitle>{ __( 'Edit connection' ) }</DialogTitle>
-						</DialogHeader>
-						<ConnectSiteForm
-							provider={ provider }
-							siteId={ site.id }
-							site={ remote }
-							disabled={ disabled }
-							onCancel={ close }
-							onSite={ async ( edited ) => {
-								await edit.mutateAsync( {
-									provider,
-									siteId: site.id,
-									remoteSiteId: remote.id,
-									site: edited,
-								} );
-								test.reset();
-								close();
-							} }
-						/>
-					</DialogContent>
-				</Dialog>
-			) }
 			{ dialog === 'disconnect' && (
 				<DisconnectSiteDialog
 					siteId={ site.id }
@@ -239,7 +214,79 @@ function ConnectionRow( { site, connection }: { site: SiteDetails; connection: C
 	);
 }
 
-function AddConnectionDialog( {
+// A form in the list's place, with an arrow back to where it was opened from.
+function ConnectionForm( {
+	heading,
+	title,
+	description,
+	onBack,
+	children,
+}: {
+	heading: string;
+	title: string;
+	description?: string;
+	onBack: () => void;
+	children: ReactNode;
+} ) {
+	return (
+		<div className={ styles.connectionForm }>
+			<SettingsGroup title={ heading }>
+				<SettingsRow
+					icon={
+						<IconButton
+							autoFocus
+							icon={ <ArrowLeftIcon /> }
+							label={ __( 'Back' ) }
+							onClick={ onBack }
+						/>
+					}
+					title={ title }
+					description={ description }
+				/>
+			</SettingsGroup>
+			{ children }
+		</div>
+	);
+}
+
+function EditConnection( {
+	site,
+	connection: { provider, remote, label },
+	onClose,
+}: {
+	site: SiteDetails;
+	connection: Connection;
+	onClose: () => void;
+} ) {
+	const edit = useEditRemoteSite();
+	return (
+		<ConnectionForm
+			heading={ __( 'Edit connection' ) }
+			title={ label }
+			description={ getRemoteSiteHostname( remote.url ) }
+			onBack={ onClose }
+		>
+			<ConnectSiteForm
+				provider={ provider }
+				siteId={ site.id }
+				site={ remote }
+				disabled={ false }
+				onCancel={ onClose }
+				onSite={ async ( edited ) => {
+					await edit.mutateAsync( {
+						provider,
+						siteId: site.id,
+						remoteSiteId: remote.id,
+						site: edited,
+					} );
+					onClose();
+				} }
+			/>
+		</ConnectionForm>
+	);
+}
+
+function AddConnection( {
 	site,
 	onManageProviders,
 	onClose,
@@ -252,26 +299,25 @@ function AddConnectionDialog( {
 	const { connected } = useConnectedHostingProviders( providers );
 	const [ form, setForm ] = useState< SitesProviderId >();
 	return (
-		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
-			<DialogContent layout="compact">
-				<DialogHeader>
-					<DialogTitle>
-						{ form ? getProviderSites( form ).intro.title() : __( 'Choose an existing site' ) }
-					</DialogTitle>
-				</DialogHeader>
-				<ExistingSiteStep
-					key={ form }
-					providers={ form ? [ form ] : connected }
-					availableProviders={ form ? [] : providers }
-					siteId={ site.id }
-					disabled={ false }
-					onConnectProvider={ onManageProviders }
-					onShowConnectForm={ form ? undefined : setForm }
-					onCancel={ () => setForm( undefined ) }
-					onConnected={ onClose }
-				/>
-			</DialogContent>
-		</Dialog>
+		<ConnectionForm
+			key={ form }
+			heading={ __( 'Add connection' ) }
+			title={ form ? getProviderSites( form ).intro.title() : __( 'Choose an existing site' ) }
+			description={
+				form ? undefined : __( 'Publish to a site you already have, or pull from it.' )
+			}
+			onBack={ form ? () => setForm( undefined ) : onClose }
+		>
+			<ExistingSiteStep
+				providers={ form ? [ form ] : connected }
+				availableProviders={ form ? [] : providers }
+				siteId={ site.id }
+				disabled={ false }
+				onConnectProvider={ onManageProviders }
+				onShowConnectForm={ form ? undefined : setForm }
+				onConnected={ onClose }
+			/>
+		</ConnectionForm>
 	);
 }
 
@@ -286,9 +332,38 @@ export function SiteConnections( {
 	const { connections, isPending, unavailableProviders, retry, signedOutProviders } =
 		useSiteConnections( site.id );
 	const offline = useOffline();
+	const { actions } = useSettingsDialog();
 	const [ adding, setAdding ] = useState( false );
+	const [ editing, setEditing ] = useState< Connection >();
+
+	if ( editing ) {
+		return (
+			<EditConnection
+				site={ site }
+				connection={ editing }
+				onClose={ () => setEditing( undefined ) }
+			/>
+		);
+	}
+	if ( adding ) {
+		return (
+			<AddConnection
+				site={ site }
+				onManageProviders={ onManageProviders }
+				onClose={ () => setAdding( false ) }
+			/>
+		);
+	}
 	return (
 		<>
+			{ actions &&
+				createPortal(
+					<Button disabled={ offline } onClick={ () => setAdding( true ) }>
+						<PlusIcon data-icon="inline-start" aria-hidden="true" />
+						{ __( 'Add connection' ) }
+					</Button>,
+					actions
+				) }
 			<SettingsGroup
 				settingId="site-connection-list"
 				title={ __( 'Connected sites' ) }
@@ -301,7 +376,12 @@ export function SiteConnections( {
 			>
 				{ isPending && <SettingsLoadState loadFailed={ false } onRetry={ retry } /> }
 				{ connections.map( ( connection ) => (
-					<ConnectionRow key={ connection.key } site={ site } connection={ connection } />
+					<ConnectionRow
+						key={ connection.key }
+						site={ site }
+						connection={ connection }
+						onEdit={ () => setEditing( connection ) }
+					/>
 				) ) }
 				{ unavailableProviders.map( ( provider ) => (
 					<SettingsRow
@@ -325,22 +405,18 @@ export function SiteConnections( {
 						<Button onClick={ onManageProviders }>{ __( 'Log in' ) }</Button>
 					</SettingsRow>
 				) ) }
-				<SettingsRow
-					title={ __( 'Connect an existing site' ) }
-					description={ __( 'Publish to a site you already have, or pull from it.' ) }
-				>
-					<Button disabled={ offline } onClick={ () => setAdding( true ) }>
-						{ __( 'Add connection…' ) }
-					</Button>
-				</SettingsRow>
+				{ ! isPending &&
+					! connections.length &&
+					! unavailableProviders.length &&
+					! signedOutProviders.length && (
+						<SettingsRow
+							title={ __( 'No connected sites yet' ) }
+							description={ __(
+								'Add a connection to publish to a site you already have, or pull from it.'
+							) }
+						/>
+					) }
 			</SettingsGroup>
-			{ adding && (
-				<AddConnectionDialog
-					site={ site }
-					onManageProviders={ onManageProviders }
-					onClose={ () => setAdding( false ) }
-				/>
-			) }
 		</>
 	);
 }

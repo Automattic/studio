@@ -37,7 +37,6 @@ export function ExistingSiteStep( {
 	disabled,
 	onConnectProvider,
 	onShowConnectForm,
-	onCancel,
 	onConnected,
 }: {
 	providers: SitesProviderId[];
@@ -47,8 +46,6 @@ export function ExistingSiteStep( {
 	onConnectProvider: ( provider: SitesProviderId ) => void;
 	// Opens a provider's `sites.connect` form; without it, the forms show here.
 	onShowConnectForm?: ( provider: SitesProviderId ) => void;
-	// Leaves a provider's form, where nothing around the step does.
-	onCancel?: () => void;
 	onConnected: ( provider: SitesProviderId, id: string | number ) => void;
 } ) {
 	const connector = useConnector();
@@ -221,7 +218,6 @@ export function ExistingSiteStep( {
 						siteId={ siteId }
 						disabled={ disabled || connect.isPending }
 						onSite={ ( site ) => connect.mutateAsync( { provider, site } ) }
-						onCancel={ onCancel }
 					/>
 				)
 			) }

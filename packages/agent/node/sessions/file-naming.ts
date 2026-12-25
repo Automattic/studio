@@ -35,3 +35,12 @@ export function extractAiSessionIdFromFilePath( filePath: string ): string {
 	const uuidMatch = fileName.match( SESSION_ID_REGEX );
 	return uuidMatch?.[ 1 ] ?? fileName;
 }
+
+// Pi creates both terminal chats and branches with a millisecond timestamp and an
+// underscore, which isn't a word boundary for SESSION_ID_REGEX.
+const SESSION_FILE = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-(?:\d{3}Z_)?(.+)\.jsonl$/;
+
+export function getCanonicalSessionId( filePath: string ): string | undefined {
+	const id = path.basename( filePath ).match( SESSION_FILE )?.[ 1 ];
+	if ( id && id.match( SESSION_ID_REGEX )?.[ 1 ] === id ) return id;
+}

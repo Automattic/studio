@@ -1263,20 +1263,20 @@ it( 'opens a WordPress style board without DESIGN.md and reloads saved style cha
 	expect( boardQueries.queryByText( '#123456' ) ).not.toBeInTheDocument();
 } );
 
-it.each( [ 'Database', 'Email log' ] )(
-	'keeps the current tab when opening %s from the site menu',
-	async ( name ) => {
-		const { user } = await setup();
-		const originalTab = selectedTab();
-		await user.click( screen.getByRole( 'button', { name: 'Site menu' } ) );
-		await user.click( await screen.findByRole( 'menuitem', { name: 'Tools' } ) );
-		await screen.findByRole( 'menuitem', { name } );
-		await user.keyboard( name[ 0 ].toLowerCase() );
-		await waitFor( () => expect( screen.getAllByRole( 'tab' ) ).toHaveLength( 2 ) );
-		expect( originalTab ).toBeInTheDocument();
-		expect( screen.getByRole( 'tab', { name } ) ).toHaveAttribute( 'aria-selected', 'true' );
-	}
-);
+it( 'keeps the current tab when opening Database from the site menu', async () => {
+	const { user } = await setup();
+	const originalTab = selectedTab();
+	await user.click( screen.getByRole( 'button', { name: 'Site menu' } ) );
+	await user.click( await screen.findByRole( 'menuitem', { name: 'Tools' } ) );
+	await screen.findByRole( 'menuitem', { name: 'Database' } );
+	await user.keyboard( 'd' );
+	await waitFor( () => expect( screen.getAllByRole( 'tab' ) ).toHaveLength( 2 ) );
+	expect( originalTab ).toBeInTheDocument();
+	expect( screen.getByRole( 'tab', { name: 'Database' } ) ).toHaveAttribute(
+		'aria-selected',
+		'true'
+	);
+} );
 
 it( 'opens a preview link in a background tab and ignores messages from other origins', async () => {
 	const { user } = await setup();

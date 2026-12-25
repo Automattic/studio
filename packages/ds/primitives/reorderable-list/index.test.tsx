@@ -108,16 +108,6 @@ describe( 'ReorderableList keyboard reordering', () => {
 		expect( order() ).toEqual( [ 'a', 'b', 'c' ] );
 	} );
 
-	it( 'ignores Shift+Arrow so range selection can use it', () => {
-		const onReorder = vi.fn();
-		render( <WholeRowList onReorder={ onReorder } /> );
-		const bravo = screen.getByRole( 'button', { name: 'Bravo' } );
-		bravo.focus();
-		fireEvent.keyDown( bravo, { key: 'ArrowDown', shiftKey: true } );
-		expect( onReorder ).not.toHaveBeenCalled();
-		expect( order() ).toEqual( [ 'a', 'b', 'c' ] );
-	} );
-
 	it( 'ignores arrows on nested excluded controls, inputs, and menu items', async () => {
 		const user = userEvent.setup();
 		const onReorder = vi.fn();

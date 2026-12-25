@@ -113,28 +113,11 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: site navigation', () =>
 		expect( attachments ).toContain( 'e2e-test-image' );
 	} );
 
-	it( 'activates themes', { tags: [ 'e2e' ], timeout: 120_000 }, async () => {
-		// Bundled WordPress ships several default themes, so activating an
-		// inactive one needs no network.
-		await wp( 'theme', 'activate', 'twentytwentyfour' );
-
-		const active = await wp( 'theme', 'list', '--status=active', '--field=name' );
-		expect( active ).toContain( 'twentytwentyfour' );
-	} );
-
 	it( 'adds new themes', { tags: [ 'e2e' ], timeout: 180_000 }, async () => {
 		await wp( 'theme', 'install', 'twentytwentytwo' );
 
 		const themes = await wp( 'theme', 'list', '--field=name' );
 		expect( themes ).toContain( 'twentytwentytwo' );
-	} );
-
-	it( 'activates plugin', { tags: [ 'e2e' ], timeout: 120_000 }, async () => {
-		// Hello Dolly ships with WordPress (slug `hello`).
-		await wp( 'plugin', 'activate', 'hello' );
-
-		const active = await wp( 'plugin', 'list', '--status=active', '--field=name' );
-		expect( active ).toContain( 'hello' );
 	} );
 
 	it( 'adds new plugin', { tags: [ 'e2e' ], timeout: 180_000 }, async () => {

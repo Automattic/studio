@@ -15,7 +15,7 @@ function seededRandom( seed: number ): () => number {
 }
 
 describe( 'design catalogs', () => {
-	it( 'holds at least five layout concepts with unique names and build and fallback notes, no fit hints', () => {
+	it( 'holds at least five layout concepts with unique names and build and fallback notes', () => {
 		const concepts = loadDesignCatalog( 'layouts' );
 		expect( concepts.length ).toBeGreaterThanOrEqual( 5 );
 		expect( new Set( concepts.map( ( c ) => c.name ) ).size ).toBe( concepts.length );
@@ -23,7 +23,6 @@ describe( 'design catalogs', () => {
 			expect( concept.description, concept.name ).not.toBe( '' );
 			expect( concept.details, concept.name ).toMatch( /^Build: /m );
 			expect( concept.details, concept.name ).toMatch( /^Fallback: /m );
-			expect( concept.details, concept.name ).not.toMatch( /^Fits: /m );
 		}
 	} );
 

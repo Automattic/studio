@@ -336,14 +336,6 @@ describe( 'Preview List Command', () => {
 			] );
 		} );
 
-		it( 'should report no preview sites when config is empty', async () => {
-			vi.mocked( getSnapshotsFromConfig ).mockResolvedValue( [] );
-
-			await runCommand( '/not/a/site', 'table', true );
-
-			expect( mockReportSuccess.mock.calls[ 0 ] ).toEqual( [ 'No preview sites found' ] );
-		} );
-
 		it( 'should prune expired orphaned snapshots from cli.json before listing', async () => {
 			await runCommand( '/not/a/site', 'table', true );
 

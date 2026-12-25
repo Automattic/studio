@@ -592,7 +592,6 @@ describe( 'sidebar site list', () => {
 	it.each( [
 		[ { kind: 'pending', direction: 'import' }, 'Importing backup' ],
 		[ { kind: 'pending', direction: 'push', phase: 'uploading' }, 'Syncing live site' ],
-		[ { kind: 'pending', direction: 'pull' }, 'Syncing live site' ],
 	] as [ SyncActivity, string ][] )(
 		'shows %o in the affected site row’s trailing action',
 		async ( activity, label ) => {

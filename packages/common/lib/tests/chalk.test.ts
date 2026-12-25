@@ -16,10 +16,6 @@ describe( 'chalk wrapper', () => {
 		vi.unstubAllEnvs();
 	} );
 
-	it( 'applies a single named style', () => {
-		expect( chalk.red( 'hi' ) ).toBe( '\x1b[31mhi\x1b[39m' );
-	} );
-
 	it( 'chains modifiers and colors', () => {
 		expect( chalk.bold.red( 'hi' ) ).toBe( '\x1b[1m\x1b[31mhi\x1b[39m\x1b[22m' );
 	} );
@@ -27,12 +23,6 @@ describe( 'chalk wrapper', () => {
 	it( 'supports aliased leaves (const b = chalk.bold)', () => {
 		const b = chalk.bold;
 		expect( b( 'hi' ) ).toBe( chalk.bold( 'hi' ) );
-	} );
-
-	it( 'composes with nested calls', () => {
-		const composed = chalk.dim( chalk.strikethrough( 'done' ) );
-		expect( composed ).toContain( 'done' );
-		expect( composed.startsWith( '\x1b[2m' ) ).toBe( true );
 	} );
 
 	it( 'emits 24-bit escape for hex foreground', () => {

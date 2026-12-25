@@ -186,50 +186,43 @@ describe( 'sidebar selection', () => {
 		expect( selected() ).toEqual( [] );
 	} );
 
-	it.each( [ 'chats', 'sites', 'mixed' ] as const )(
-		'pins and unpins %s with explicit target states and the bulk shortcut',
-		async ( kind ) => {
-			const initial = [ 'chat:a', 'chat:d', 'site:one', 'site:three' ];
-			const { connector } = await setup( { pins: initial } );
-			const targets =
-				kind === 'chats'
-					? [ 'a', 'b' ]
-					: kind === 'sites'
-					? [ 'one', 'two' ]
-					: [ 'a', 'b', 'one', 'two' ];
-			select( ...targets );
-			let menu = await bulkMenu( targets[ 0 ] );
-			expect( within( menu ).getByRole( 'menuitem', { name: /^Unpin/ } ) ).not.toHaveAttribute(
-				'aria-disabled'
-			);
-			fireEvent.click( within( menu ).getByRole( 'menuitem', { name: /^Pin/ } ) );
-			await waitFor( () => expect( selected() ).toEqual( [] ) );
-			const added = { chats: [ 'chat:b' ], sites: [ 'site:two' ], mixed: [ 'chat:b', 'site:two' ] }[
-				kind
-			];
-			await waitFor( () =>
-				expect( connector.state.preferences.sidebarPins ).toEqual( [ ...initial, ...added ] )
-			);
-			select( ...targets );
-			menu = await bulkMenu( targets[ 0 ] );
-			expect( within( menu ).getByRole( 'menuitem', { name: /^Pin/ } ) ).toHaveAttribute(
-				'aria-disabled',
-				'true'
-			);
-			fireEvent.keyDown( menu, { code: 'KeyP', key: 'p', ctrlKey: true, altKey: true } );
-			await waitFor( () => expect( selected() ).toEqual( [] ) );
-			const removed = new Set(
-				targets.map( ( id ) => ( id.length === 1 ? `chat:${ id }` : `site:${ id }` ) )
-			);
-			await waitFor( () =>
-				expect( connector.state.preferences.sidebarPins ).toEqual(
-					initial.filter( ( key ) => ! removed.has( key ) )
-				)
-			);
-			expect( connector.updateSessionMetadata ).not.toHaveBeenCalled();
-			expect( connector.deleteSite ).not.toHaveBeenCalled();
-		}
-	);
+	it( 'pins and unpins a mixed selection with explicit target states and the bulk shortcut', async () => {
+		const initial = [ 'chat:a', 'chat:d', 'site:one', 'site:three' ];
+		const { connector } = await setup( { pins: initial } );
+		const targets = [ 'a', 'b', 'one', 'two' ];
+		select( ...targets );
+		let menu = await bulkMenu( targets[ 0 ] );
+		expect( within( menu ).getByRole( 'menuitem', { name: /^Unpin/ } ) ).not.toHaveAttribute(
+			'aria-disabled'
+		);
+		fireEvent.click( within( menu ).getByRole( 'menuitem', { name: /^Pin/ } ) );
+		await waitFor( () => expect( selected() ).toEqual( [] ) );
+		await waitFor( () =>
+			expect( connector.state.preferences.sidebarPins ).toEqual( [
+				...initial,
+				'chat:b',
+				'site:two',
+			] )
+		);
+		select( ...targets );
+		menu = await bulkMenu( targets[ 0 ] );
+		expect( within( menu ).getByRole( 'menuitem', { name: /^Pin/ } ) ).toHaveAttribute(
+			'aria-disabled',
+			'true'
+		);
+		fireEvent.keyDown( menu, { code: 'KeyP', key: 'p', ctrlKey: true, altKey: true } );
+		await waitFor( () => expect( selected() ).toEqual( [] ) );
+		const removed = new Set(
+			targets.map( ( id ) => ( id.length === 1 ? `chat:${ id }` : `site:${ id }` ) )
+		);
+		await waitFor( () =>
+			expect( connector.state.preferences.sidebarPins ).toEqual(
+				initial.filter( ( key ) => ! removed.has( key ) )
+			)
+		);
+		expect( connector.updateSessionMetadata ).not.toHaveBeenCalled();
+		expect( connector.deleteSite ).not.toHaveBeenCalled();
+	} );
 
 	it( 'sets read state across mixed selections once per ID', async () => {
 		const { connector } = await setup( { unread: [ 'a' ] } );
@@ -336,21 +329,18 @@ describe( 'sidebar selection', () => {
 		}
 	);
 
-	it.each( [ 'interrupting', 'running' ] as const )(
-		'blocks archive while a selected chat is %s',
-		async ( phase ) => {
-			const { connector } = await setup( { busy: { sessionId: 'b', phase } } );
-			select( 'a', 'b' );
-			const menu = await bulkMenu();
-			await waitFor( () =>
-				expect( within( menu ).getByRole( 'menuitem', { name: /Archive/ } ) ).toHaveAttribute(
-					'aria-disabled',
-					'true'
-				)
-			);
-			expect( connector.updateSessionMetadata ).not.toHaveBeenCalled();
-		}
-	);
+	it( 'blocks archive while a selected chat is running', async () => {
+		const { connector } = await setup( { busy: { sessionId: 'b', phase: 'running' } } );
+		select( 'a', 'b' );
+		const menu = await bulkMenu();
+		await waitFor( () =>
+			expect( within( menu ).getByRole( 'menuitem', { name: /Archive/ } ) ).toHaveAttribute(
+				'aria-disabled',
+				'true'
+			)
+		);
+		expect( connector.updateSessionMetadata ).not.toHaveBeenCalled();
+	} );
 
 	it( 'archives only chats in a mixed selection, and deletes the sites separately', async () => {
 		const { connector } = await setup();

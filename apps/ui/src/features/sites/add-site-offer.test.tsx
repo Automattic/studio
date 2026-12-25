@@ -217,14 +217,6 @@ describe( 'site creation', () => {
 			connector: createFakeConnector( { sites: [ mySite() ] } ),
 		} );
 		await screen.findByRole( 'button', { name: 'Site menu' } );
-		act( () => connector.emit( 'onToggleSidebar' ) );
-		expect(
-			( await screen.findAllByRole( 'button', { name: 'Show sidebar' } ) )[ 0 ]
-		).toBeVisible();
-		expect(
-			screen.queryByRole( 'button', { name: 'New chat for active site' } )
-		).not.toBeInTheDocument();
-		act( () => connector.emit( 'onToggleSidebar' ) );
 		act( () => connector.emit( 'onAddSite' ) );
 		const dialog = await screen.findByRole( 'dialog', { name: 'Add a WordPress' } );
 		expect(

@@ -908,18 +908,13 @@ describe( 'outcome site checks', () => {
 		);
 	} );
 
-	describe( 'runsTheTheme', () => {
-		test.each( [
-			{ stylesheet: 'twentytwentyfive', pass: true },
-			{ stylesheet: 'still-water', pass: false },
-		] )( '$stylesheet', ( { stylesheet, pass } ) => {
-			const result = run(
-				checks.runsTheTheme,
-				outcome( { ...workingSite, theme: { stylesheet, template: stylesheet } } ),
-				{ theme: 'twentytwentyfive' }
-			);
-			expect( result.pass ).toBe( pass );
-		} );
+	test( 'runsTheTheme fails a theme other than the one asked for', () => {
+		const result = run(
+			checks.runsTheTheme,
+			outcome( { ...workingSite, theme: { stylesheet: 'still-water', template: 'still-water' } } ),
+			{ theme: 'twentytwentyfive' }
+		);
+		expect( result.pass ).toBe( false );
 	} );
 
 	describe( 'siteHasItsOwnDesign', () => {

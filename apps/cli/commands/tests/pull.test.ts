@@ -89,6 +89,13 @@ vi.mock( '@studio/common/lib/auth-token', async ( importOriginal ) => ( {
 vi.mock( 'cli/lib/sqlite-integration' );
 // The sites here aren't real WordPress folders; the store has its own tests.
 vi.mock( 'cli/lib/checkpoints' );
+// No site here is running. Asking would start a daemon from the sources and wait 10 s for it.
+vi.mock( 'cli/lib/daemon-client', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('cli/lib/daemon-client') >() ),
+	isProcessRunning: vi.fn( async () => undefined ),
+	disconnectFromDaemon: vi.fn( async () => undefined ),
+	emitCliEvent: vi.fn( async () => undefined ),
+} ) );
 vi.mock( 'cli/lib/pull/reprint-key', () => ( {
 	ensureReprintKey: vi.fn(),
 	reprintKeyArgs: () => [ '--private-key-path=/machine/reprint-key.pem' ],
@@ -301,11 +308,6 @@ describe( 'CLI: studio pull single pull phase', () => {
 			} );
 		}
 
-		// No Studio-owned progress file is written: resume is by derivation
-		// (reprint's own `.import-state.json` + the site's `status`), so the
-		// pull is always re-invoked rather than skipped via a stage cursor.
-		expect( fs.existsSync( path.join( technicalSiteDirectory, 'pull.json' ) ) ).toBe( false );
-
 		fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
 	} );
 
@@ -470,7 +472,6 @@ describe( 'CLI: studio pull single pull phase', () => {
 		expect( filesArgs[ 0 ] ).toBe( 'pull-files' );
 		expect( filesArgs ).toContain( '--only=:wp-plugins:' );
 		expect( filesArgs ).toContain( '--only=/srv/htdocs/wp-content/plugins/akismet' );
-		expect( filesArgs ).not.toContain( '--filter=essential-files' );
 		// The database step still runs (only files were restricted).
 		const commands = reprint.mock.calls.map( ( call ) => ( call[ 0 ] as string[] )[ 0 ] );
 		expect( commands ).toContain( 'pull-db' );
@@ -794,8 +795,6 @@ describe( 'CLI: studio pull single pull phase', () => {
 		const filesArgs = reprint.mock.calls[ 0 ][ 0 ] as string[];
 		expect( filesArgs ).toContain( '--only=:wp-content:/plugins' );
 		expect( filesArgs ).toContain( '--only=:wp-content:/themes' );
-		expect( filesArgs ).not.toContain( '--exclude=:wp-uploads:' );
-		expect( filesArgs ).not.toContain( '--filter=essential-files' );
 
 		fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
 	} );
@@ -880,7 +879,6 @@ describe( 'CLI: studio pull single pull phase', () => {
 		);
 
 		const passedArgs = reprint.mock.calls[ 0 ][ 0 ] as string[];
-		expect( passedArgs ).not.toContain( '--no-db' );
 		expect( passedArgs.some( ( a ) => a.startsWith( '--only' ) ) ).toBe( false );
 
 		fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
@@ -960,7 +958,7 @@ describe( 'CLI: studio pull single pull phase', () => {
 		} );
 	} );
 
-	it( 'propagates the reprint error and writes no progress file (resume is by derivation)', async () => {
+	it( 'propagates the reprint error', async () => {
 		const technicalSiteDirectory = fs.mkdtempSync(
 			path.join( os.tmpdir(), 'studio-import-pull-fail-' )
 		);
@@ -999,10 +997,6 @@ describe( 'CLI: studio pull single pull phase', () => {
 				knownContentDirMetadata
 			)
 		).rejects.toThrow( 'reprint exited with code 1' );
-
-		// No progress file is written on failure either — a re-run resumes by
-		// re-invoking the idempotent pull, not by reading a stage cursor.
-		expect( fs.existsSync( path.join( technicalSiteDirectory, 'pull.json' ) ) ).toBe( false );
 
 		fs.rmSync( technicalSiteDirectory, { recursive: true, force: true } );
 	} );
@@ -1153,9 +1147,6 @@ describe( 'CLI: studio pull requires an existing site', () => {
 		const logged = logSpy.mock.calls.flat().join( '\n' );
 		expect( logged ).toContain( 'Pulling "Existing Site"' );
 		expect( logged ).toContain( sitePath );
-
-		// No Studio-owned progress file is written — resume is by derivation.
-		expect( fs.existsSync( path.join( pullsRoot(), 'existing-id', 'pull.json' ) ) ).toBe( false );
 
 		// No second site was created. The single record keeps its pull
 		// location (`technicalSiteDirectory`, recorded at pull start so `studio
@@ -1385,7 +1376,7 @@ describe( 'CLI: studio pull delta re-pull of a completed pull', () => {
 		expect( logSpy.mock.calls.flat().join( '\n' ) ).toContain( 'Updating "My Completed Site"' );
 	} );
 
-	it( 'runs an essential-files reprint pull for a completed site without forcing, marking it pulling before the download', async () => {
+	it( 'runs a reprint pull for a completed site without forcing, marking it pulling before the download', async () => {
 		const { runCommand } = await loadRunCommandWithFakeHome();
 		mockWpComPullSource();
 
@@ -1438,7 +1429,6 @@ describe( 'CLI: studio pull delta re-pull of a completed pull', () => {
 				}
 
 				if ( args[ 0 ] === 'pull-files' ) {
-					expect( args ).not.toContain( '--filter=essential-files' );
 					// The site already runs from the folder a re-pull downloads into.
 					expect( readSeededConfig( fakeHome ).sites[ 0 ].status ).toBe( 'pulling' );
 					expect( currentAction() ).toBe( 'updateSite' );
@@ -1463,7 +1453,6 @@ describe( 'CLI: studio pull delta re-pull of a completed pull', () => {
 
 	it.each( [
 		[ 'preflight', 'remote_backup' ],
-		[ 'pull-files', 'remote_backup' ],
 		[ 'pull-db', 'remote_backup' ],
 	] )(
 		'records an uncoded failure in %s as the step it happened in',

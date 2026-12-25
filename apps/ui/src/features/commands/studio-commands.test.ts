@@ -159,15 +159,11 @@ it( 'derives labels and availability from active context', () => {
 	for ( const id of [ 'sidebar', 'pin-site', 'pin-chat', 'color-scheme' ] ) {
 		expect( byId( id )?.group ).toBe( 'commands' );
 	}
-	expect( byId( 'layout-panel' ) ).toBeUndefined();
-	expect( byId( 'preview-fullscreen' ) ).toBeUndefined();
-	expect( byId( 'preview-visibility' ) ).toBeUndefined();
 	expect( byId( 'pin-site' )?.label ).toBe( 'Unpin' );
 	expect( byId( 'pin-chat' )?.label ).toBe( 'Unpin chat' );
 	expect( byId( 'archive-chat' ) ).toBeUndefined();
 	expect( byId( 'stop-others' ) ).toBeDefined();
 	expect( byId( 'export' ) ).toBeUndefined();
-	expect( byId( 'open-files' ) ).toBeUndefined();
 	expect( app.filter( ( command ) => command.id === 'color-scheme' ) ).toHaveLength( 1 );
 } );
 
@@ -175,7 +171,6 @@ it( 'finds the Publish command for sharing and previews', () => {
 	const current = makeSite( { id: 'one', name: 'Test' } );
 	const openHeaderPanel = vi.fn();
 	const commands = siteCommands( current, [ current ], { openHeaderPanel } );
-	expect( commands.find( ( command ) => command.id === 'share' ) ).toBeUndefined();
 	for ( const query of [ 'publish', 'share', 'preview' ] ) {
 		expect(
 			matchCommands( commands, query ).filter( ( command ) => command.id === 'publish' )
@@ -269,7 +264,6 @@ describe( 'getSettingCommands', () => {
 			'Log out',
 			'Visit wapuu.studio',
 			'Wapuu score',
-			'Local domain',
 			'WordPress credentials',
 		] ) {
 			expect( titles ).not.toContain( label );

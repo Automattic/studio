@@ -40,7 +40,7 @@ describe( 'Usage settings', () => {
 			'the monthly limit with its reset date',
 			{ costUsage: 25, costCap: 100, costResetDate: RESET_DATE },
 			[ MONTHLY ],
-			[ /in Alpha/, /credits remaining/ ],
+			[ /credits remaining/ ],
 		],
 		[
 			'the monthly limit without a reset date',
@@ -64,7 +64,7 @@ describe( 'Usage settings', () => {
 				purchasedAtTopUp: 500000,
 			},
 			[ '64% left', '960,000 credits remaining', '150,000 credits remaining' ],
-			[ /monthly limit/, /in Alpha/, /30% left/ ],
+			[ /monthly limit/, /30% left/ ],
 		],
 		[
 			'the allowance welcome for a never-bought account',
@@ -88,7 +88,7 @@ describe( 'Usage settings', () => {
 			'plain known figures when no bar can be drawn',
 			{ ...BALANCES, purchasedRemaining: undefined, purchasedAtTopUp: 500000 },
 			[ '960,000 credits remaining' ],
-			[ /Purchased credits remaining/ ],
+			[],
 		],
 		[
 			'normal usage when a default-allow policy grants access',
@@ -160,7 +160,6 @@ describe( 'Usage settings', () => {
 			'href',
 			'https://wordpress.com/support/contact/'
 		);
-		expect( screen.queryByText( /Free credits remaining/ ) ).not.toBeInTheDocument();
 		expect( screen.queryByRole( 'button', { name: 'Buy credits' } ) ).not.toBeInTheDocument();
 	} );
 

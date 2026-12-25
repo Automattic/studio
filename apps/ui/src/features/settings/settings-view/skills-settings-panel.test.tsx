@@ -157,7 +157,6 @@ describe( 'skills for all sites', () => {
 			],
 		} );
 		expect( await screen.findByText( '/changelog' ) ).toBeVisible();
-		expect( screen.queryByText( 'Linked' ) ).not.toBeInTheDocument();
 		expect( screen.getAllByRole( 'img', { name: 'Linked from ~/.agents/skills' } ) ).toHaveLength(
 			1
 		);

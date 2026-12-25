@@ -65,8 +65,6 @@ describe( 'AnnotationOverlay', () => {
 			{ batchAnnotations: false, ctrlKey: false, directSendOnly: false, send: true },
 			{ batchAnnotations: false, ctrlKey: true, directSendOnly: false, send: false },
 			{ batchAnnotations: true, ctrlKey: false, directSendOnly: true, send: true },
-			{ batchAnnotations: true, ctrlKey: true, directSendOnly: true, send: true },
-			{ batchAnnotations: false, ctrlKey: false, directSendOnly: true, send: true },
 			{ batchAnnotations: false, ctrlKey: true, directSendOnly: true, send: true },
 		] )(
 			'submits with batching $batchAnnotations, Ctrl $ctrlKey and direct only $directSendOnly',

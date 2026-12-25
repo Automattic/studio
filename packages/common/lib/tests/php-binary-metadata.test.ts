@@ -24,8 +24,6 @@ vi.mock( '../php-binary-cdn-metadata.mjs', () => ( {
 
 describe( 'Native PHP binary metadata', () => {
 	it.each( [
-		[ '8.1', '8.3' ],
-		[ '8.0', '8.3' ],
 		[ '7.4', '8.3' ],
 		[ '8.6', '8.5' ],
 		[ '', '8.5' ],

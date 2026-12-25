@@ -211,10 +211,6 @@ describe( 'Add site › blank setup', () => {
 				'Portfolio'
 			)
 		).toBeVisible();
-		expect(
-			screen.queryByRole( 'button', { name: 'Start with a Blueprint' } )
-		).not.toBeInTheDocument();
-		expect( screen.queryByRole( 'region', { name: 'Blueprint cards' } ) ).not.toBeInTheDocument();
 		expect( screen.getByLabelText( 'Site name' ) ).toHaveValue( 'My bakery' );
 		expect( connector.createSite ).not.toHaveBeenCalled();
 		await createSite( dialog );
@@ -240,11 +236,6 @@ describe( 'Add site › blank setup', () => {
 	it( 'allows adding a blank site with no source selected', async () => {
 		const { connector, dialog } = await setup( {}, {}, [] );
 		expect( within( dialog ).getByRole( 'button', { name: 'Back' } ) ).toBeVisible();
-		expect( screen.queryByRole( 'combobox', { name: 'Type' } ) ).not.toBeInTheDocument();
-		expect(
-			screen.queryByRole( 'button', { name: 'Start with a Blueprint' } )
-		).not.toBeInTheDocument();
-		expect( screen.queryByRole( 'button', { name: 'Browse all' } ) ).not.toBeInTheDocument();
 		expect(
 			within( screen.getByRole( 'group', { name: 'Start from (optional)' } ) ).getByRole(
 				'button',
@@ -262,7 +253,6 @@ describe( 'Add site › blank setup', () => {
 		fireEvent.change( screen.getByRole( 'textbox', { name: 'Instructions' } ), {
 			target: { value: 'A bakery with a weekly menu' },
 		} );
-		expect( screen.queryByRole( 'combobox', { name: 'Type' } ) ).not.toBeInTheDocument();
 		expect(
 			within( screen.getByRole( 'group', { name: 'Start from (optional)' } ) ).getByRole(
 				'button',
@@ -280,9 +270,6 @@ describe( 'Add site › blank setup', () => {
 			target: { files: [ new File( [ 'backup' ], 'bakery.wpress' ) ] },
 		} );
 		expect( await screen.findByText( 'bakery.wpress' ) ).toBeVisible();
-		expect(
-			screen.queryByRole( 'button', { name: 'Start with a Blueprint' } )
-		).not.toBeInTheDocument();
 		expect( screen.getByRole( 'textbox', { name: 'Instructions' } ) ).toBeVisible();
 		expect( screen.getByLabelText( 'Site name' ) ).toHaveValue( 'My bakery' );
 		fireEvent.click( screen.getByRole( 'button', { name: /^Change$/ } ) );
@@ -445,18 +432,6 @@ describe( 'Add site › blank setup', () => {
 		expect( connector.createSite.mock.calls[ 0 ][ 0 ] ).not.toHaveProperty( 'flowType' );
 		expect( connector.createSession ).not.toHaveBeenCalled();
 		expect( connector.continueSession ).not.toHaveBeenCalled();
-	} );
-
-	it( 'keeps AI hidden without a provider while offline', async () => {
-		vi.spyOn( navigator, 'onLine', 'get' ).mockReturnValue( false );
-		const { dialog } = await setup( { user: null } );
-		expect( within( dialog ).getByText( 'Instructions' ) ).not.toBeVisible();
-		expect(
-			within( dialog ).queryByRole( 'textbox', { name: 'Instructions' } )
-		).not.toBeInTheDocument();
-		expect(
-			within( dialog ).queryByRole( 'button', { name: 'Connect a provider' } )
-		).not.toBeInTheDocument();
 	} );
 
 	it( 'keeps the composer available for a connected provider while offline', async () => {

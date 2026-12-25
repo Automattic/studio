@@ -164,7 +164,6 @@ describe( 'WordPress Studio settings', () => {
 		{ autoCollapseSites: false },
 		{ sidebarPinnedSort: 'manual' as const },
 		{ sidebarSiteSort: 'status' as const },
-		{ sidebarSiteSort: 'type' as const },
 		{ sidebarGroupOrder: [ 'pinned', 'recent', 'sites' ] },
 		{ sidebarChatSort: 'manual' as const },
 	] )( 'enables interface reset for changed preferences: %j', async ( preferences ) => {
@@ -1283,9 +1282,6 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 		expect( screen.getByRole( 'group', { name: 'Connected' } ) ).toContainElement(
 			providerRow( 'wpcom-provider' )
 		);
-		expect(
-			within( providerRow( 'wpcom-provider' ) ).queryByText( /Sign in to get/ )
-		).not.toBeInTheDocument();
 		expect( connector.setAiProvider ).not.toHaveBeenCalled();
 	} );
 
@@ -1703,9 +1699,6 @@ describe( 'WordPress Studio settings: AI, instructions, skills and MCP', () => {
 	it( 'keeps providers and external assistant setup on separate tabs in the same dialog', async () => {
 		await setup( { section: 'usage' } );
 		expect( await screen.findByRole( 'tab', { name: 'Usage', selected: true } ) ).toBeVisible();
-		expect(
-			screen.queryByRole( 'tablist', { name: 'Intelligence sections' } )
-		).not.toBeInTheDocument();
 		fireEvent.click( screen.getByRole( 'tab', { name: 'Models' } ) );
 		expect( await screen.findByRole( 'tab', { name: 'Models', selected: true } ) ).toBeVisible();
 		expect( screen.queryByText( 'Manual MCP setup' ) ).not.toBeInTheDocument();

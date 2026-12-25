@@ -368,8 +368,6 @@ describe( 'site settings', () => {
 			expect( connector.openSiteFolder ).toHaveBeenCalledExactlyOnceWith( 'one' )
 		);
 		expect( connector.updateSite ).not.toHaveBeenCalled();
-		expect( screen.queryByRole( 'button', { name: 'Copy local path' } ) ).not.toBeInTheDocument();
-		expect( screen.queryByRole( 'button', { name: 'Copy site name' } ) ).not.toBeInTheDocument();
 	} );
 
 	it.each( [

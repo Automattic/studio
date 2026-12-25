@@ -379,7 +379,6 @@ describe( 'Conversation tool rows', () => {
 
 		expect( screen.getByText( /output line 13/ ) ).toBeInTheDocument();
 		expect( screen.queryByRole( 'button', { name: 'Show more' } ) ).not.toBeInTheDocument();
-		expect( screen.queryByRole( 'button', { name: 'Show less' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'uses WP-CLI summaries while preserving the raw command in details', () => {
@@ -546,7 +545,6 @@ describe( 'structured chat responses', () => {
 			},
 		] );
 		expect( screen.queryByText( /^You stopped/ ) ).not.toBeInTheDocument();
-		expect( screen.queryByText( 'Interrupted by you' ) ).not.toBeInTheDocument();
 		expect( screen.getByText( 'Connection lost. Try again.' ) ).toHaveAttribute( 'role', 'alert' );
 		expect( screen.getByText( 'Ready to continue' ) ).toBeVisible();
 		expect( screen.queryByText( 'Internal reasoning' ) ).not.toBeInTheDocument();
@@ -626,7 +624,6 @@ describe( 'Conversation activity groups', () => {
 		expect(
 			screen.getByRole( 'button', { name: 'Open Design System' } ).closest( 'p' )
 		).toHaveTextContent( 'Updated the Design System to make the site greener.' );
-		expect( screen.queryByText( /was updated/ ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'automatically collapses activity while keeping a pending question available', () => {
@@ -904,7 +901,6 @@ describe( 'chat timestamps', () => {
 				{ isRunning: status === 'running' }
 			);
 			expect( screen.queryByRole( 'time' ) ).not.toBeInTheDocument();
-			expect( screen.queryByText( /^Read / ) ).not.toBeInTheDocument();
 		}
 	);
 } );

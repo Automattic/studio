@@ -58,6 +58,13 @@ restore_cache "$FIXTURES_CACHE_KEY"
 npm run e2e:fixtures -- --require
 save_cache test-fixtures/downloads "$FIXTURES_CACHE_KEY"
 
+if [ "$PLATFORM" != "linux" ]; then
+  # Downloads while the app is packaged below. The tests need only Chromium (see the Linux
+  # test run at the end, which installs it as the user that runs the tests).
+  npx playwright install chromium > /tmp/playwright-install.log 2>&1 &
+  PLAYWRIGHT_INSTALL_PID=$!
+fi
+
 export IS_DEV_BUILD=true
 
 # Map platform names to electron-forge platform values
@@ -187,8 +194,11 @@ if [ "$PLATFORM" = "linux" ]; then
 
   exit "$test_exit"
 else
-  echo 'Installing Playwright browsers...'
-  npx playwright install
+  echo 'Waiting for Playwright Chromium...'
+  if ! wait "$PLAYWRIGHT_INSTALL_PID"; then
+    cat /tmp/playwright-install.log
+    exit 1
+  fi
 
   echo 'Running Playwright tests...'
   # Each test session runs its own daemon; it copies its logs here before

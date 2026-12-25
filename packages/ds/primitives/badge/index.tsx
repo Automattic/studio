@@ -8,8 +8,8 @@ export function Badge( {
 	size = 'default',
 	...props
 }: ComponentProps< 'span' > & {
-	variant?: 'default' | 'accent' | 'on-accent' | 'secondary' | 'muted' | 'destructive';
-	size?: 'default' | 'count' | 'xs' | 'icon';
+	variant?: 'accent' | 'on-accent' | 'muted';
+	size?: 'default' | 'xs' | 'icon';
 } ) {
 	return (
 		<span

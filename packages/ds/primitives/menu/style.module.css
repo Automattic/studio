@@ -16,14 +16,6 @@
 		overflow-y: auto;
 	}
 
-	.actionButton {
-		width: 100%;
-	}
-
-	.actionButton[data-highlighted] {
-		background-color: var( --button-hover-background );
-	}
-
 	.destructive {
 		color: var( --destructive );
 	}

@@ -22,13 +22,6 @@
 		pointer-events: none;
 	}
 
-	.badge[data-size='count'] {
-		min-width: 20px;
-		padding-inline: var( --space-1 );
-		border-radius: var( --radius-full );
-		font-variant-numeric: tabular-nums;
-	}
-
 	.badge[data-size='xs'] {
 		gap: var( --space-0_5 );
 		height: auto;
@@ -52,11 +45,6 @@
 		height: 16px;
 	}
 
-	.badge[data-variant='default'] {
-		background-color: var( --primary );
-		color: var( --primary-foreground );
-	}
-
 	.badge[data-variant='accent'] {
 		background-color: var( --accent-subtle );
 		color: var( --accent-text );
@@ -67,22 +55,10 @@
 		color: var( --accent );
 	}
 
-	.badge[data-variant='secondary'] {
-		background-color: var( --secondary );
-		color: var( --secondary-foreground );
-	}
-
 	.badge[data-variant='muted'] {
 		--text-surface: var( --muted );
 
 		background-color: var( --muted );
 		color: var( --foreground );
-	}
-
-	.badge[data-variant='destructive'] {
-		--surface: var( --destructive-surface );
-
-		background-color: var( --surface );
-		color: var( --destructive );
 	}
 }

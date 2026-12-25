@@ -10,7 +10,6 @@ Use the shared primitives from `@studio/ds` so dropdowns inherit keyboard behavi
 | Change an option inside an action menu, such as sort order      | `Menu.RadioGroup` with `Menu.RadioItem` |
 | Toggle an independent option inside a menu                      | `Menu.CheckboxItem`                     |
 | Pick a field value, such as Language                            | `Select`                                |
-| Find choices in a long, searchable list                         | `Combobox`                              |
 | Interact with form fields or other controls in a floating panel | `Popover`                               |
 
 ## Build the menu

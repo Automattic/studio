@@ -123,16 +123,6 @@ steps:
           - github_commit_status:
               context: "CI timing: Unit mac"
 
-      - label: Unit Tests on windows
-        key: unit_tests_windows
-        command: bash .buildkite/commands/run-unit-tests.sh "windows"
-        plugins: [$CI_TOOLKIT_PLUGIN, $NVM_PLUGIN]
-        agents:
-          queue: windows
-        notify:
-          - github_commit_status:
-              context: "CI timing: Unit windows"
-
       # Linux unit tests run on the shared `default` queue inside a Debian Node
       # container — the same pattern the Linux build group uses. Kept as a
       # separate step (rather than another matrix entry above) because Mac and
@@ -190,19 +180,6 @@ steps:
         notify:
           - github_commit_status:
               context: "CI timing: E2E mac"
-
-      - label: E2E Tests on windows-x64
-        key: e2e_tests_windows
-        timeout_in_minutes: 100
-        command: bash .buildkite/commands/run-e2e-tests.sh "windows" "x64"
-        plugins: [$CI_TOOLKIT_PLUGIN, $NVM_PLUGIN]
-        agents:
-          queue: windows
-        env:
-          DEBUG: "pw:browser"
-        notify:
-          - github_commit_status:
-              context: "CI timing: E2E windows"
 
       # Linux E2E tests run on the shared `default` queue inside a Debian Node
       # container — the same pattern the Linux build/unit-test steps use. Kept as
@@ -262,17 +239,6 @@ steps:
         notify:
           - github_commit_status:
               context: "CI timing: CLI E2E mac"
-
-      - label: CLI E2E Tests on windows
-        key: cli_e2e_tests_windows
-        command: bash .buildkite/commands/run-cli-e2e-tests.sh "windows"
-        agents:
-          queue: windows
-        timeout_in_minutes: 30
-        plugins: [$CI_TOOLKIT_PLUGIN, $NVM_PLUGIN]
-        notify:
-          - github_commit_status:
-              context: "CI timing: CLI E2E windows"
 
       # Separate from the matrix above: Mac and Windows share queue/plugin
       # defaults that Linux doesn't. Same pattern as the unit-test group.

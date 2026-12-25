@@ -76,7 +76,7 @@ describe( 'Chat images', () => {
 		expect( Number.parseFloat( image.style.width ) ).toBeCloseTo( Math.sqrt( 78 * 390 ) );
 		await user.click( artwork );
 		expect( artwork ).toHaveAccessibleName( 'Zoom out' );
-		expect( image ).toHaveStyle( { width: '' } );
+		expect( image ).toHaveStyle( { width: 'auto' } );
 		await user.keyboard( '{Escape}' );
 		expect( artwork ).toHaveAccessibleName( 'Zoom in' );
 		await user.keyboard( '{Enter}' );
@@ -87,7 +87,7 @@ describe( 'Chat images', () => {
 		expect( artwork ).toHaveAccessibleName( 'Zoom in' );
 		await user.click( artwork );
 		await user.keyboard( '{Escape}' );
-		expect( image ).toHaveStyle( { width: '' } );
+		expect( image ).toHaveStyle( { width: 'auto' } );
 		await user.keyboard( '{Escape}' );
 		expect( tile ).toHaveFocus();
 	} );

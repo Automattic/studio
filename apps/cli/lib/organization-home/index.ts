@@ -9,14 +9,18 @@ import { downloadFile } from '@studio/common/lib/download-file';
 import { pathExists, recursiveCopyDirectory } from '@studio/common/lib/fs-utils';
 import { lockFileAsync, unlockFileAsync } from '@studio/common/lib/lockfile';
 import { createPassword } from '@studio/common/lib/passwords';
-import { portFinder } from '@studio/common/lib/port-finder';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
-import { saveOrganizationBots, type OrganizationBot } from '@studio/common/sites/organization-bots';
+import {
+	saveOrganizationBots,
+	type BotChange,
+	type OrganizationBot,
+} from '@studio/common/sites/organization-bots';
 import { z } from 'zod';
 import { connectToDaemon, isProcessRunning, stopProcess } from 'cli/lib/daemon-client';
 import { installFromZip } from 'cli/lib/dependency-management/install-from-zip';
 import { getWordPressVersionPath } from 'cli/lib/dependency-management/paths';
+import { getAvailablePorts } from 'cli/lib/native-php/worker-ports';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { setUpSite, startHiddenServer } from 'cli/lib/wordpress-server-manager';
@@ -30,13 +34,13 @@ import type { SiteBot } from '@studio/agent/core/system-prompt';
 const PLUGINS = [
 	{
 		slug: 'data-machine',
-		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.259.4/data-machine.zip',
-		sha256: 'f664acaee857b100211f5639e53830b5585a9b0564947bd056a1f7d8b5a08c37',
+		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.266.3/data-machine.zip',
+		sha256: 'b979c6c782a29fc2e0a99e605495987458c249cb7aab759bca333724efa4c565',
 	},
 	{
 		slug: 'intelligence',
-		url: 'https://github.com/Automattic/intelligence/releases/download/v1.1.6/intelligence.zip',
-		sha256: '4667075f5a19e8ba287ca9efee3781e655e2fc9cafa58cc992e450cae8850131',
+		url: 'https://github.com/Automattic/intelligence/releases/download/v2.0.1/intelligence.zip',
+		sha256: '8976a047f0945bce69a5a8fe979908e5e53957eb6c7b9411db320b8a9d73fc66',
 	},
 ];
 
@@ -56,7 +60,12 @@ const getServerPath = () => path.join( getOrganizationDirectory(), 'server.json'
 
 // Never in Studio's config, so no list of sites has it.
 const getHomeSite = (): ConfigSite => ( {
-	id: 'organization-home',
+	// Its server's temporary files are named after the id, and each settings folder has its own home.
+	id: `organization-home-${ crypto
+		.createHash( 'sha256' )
+		.update( getHomePath() )
+		.digest( 'hex' )
+		.slice( 0, 12 ) }`,
 	name: 'Home',
 	path: getHomePath(),
 	port: 8880,
@@ -180,8 +189,10 @@ async function getServer( logger: Logger< string > ) {
 			}
 			await connectToDaemon();
 			await stopProcess( SERVER_PROCESS );
+			// Any free port outside the ones sites get, since a stopped site still needs its own.
+			const [ port ] = await getAvailablePorts( 1 );
 			const server = {
-				port: await portFinder.getOpenPort( getHomeSite().port ),
+				port,
 				secret: crypto.randomBytes( 32 ).toString( 'hex' ),
 			};
 			await fs.rm( getServerPath(), { force: true } );
@@ -195,7 +206,9 @@ async function getServer( logger: Logger< string > ) {
 
 const answerSchema = z.object( { result: z.unknown(), error: z.string().optional() } );
 
-async function askHome( input: { do: 'bots' | 'turn' } & Record< string, unknown > ) {
+async function askHome(
+	input: { do: 'bots' | 'save' | 'delete' | 'turn' } & Record< string, unknown >
+) {
 	const { port, secret } = await getServer( new Logger() );
 	const response = await fetch( `http://localhost:${ port }/`, {
 		method: 'POST',
@@ -225,10 +238,23 @@ export async function listOrganizationBots(): Promise< OrganizationBot[] > {
 	return saveOrganizationBots( await askHome( { do: 'bots' } ) );
 }
 
+/** Adds a bot, or changes the one with that id. Resolves with the bots there are now. */
+export async function saveHomeBot( change: BotChange ): Promise< OrganizationBot[] > {
+	return saveOrganizationBots( await askHome( { ...change, do: 'save' } ) );
+}
+
+/** Deletes a bot, its instructions and its memory. Resolves with the bots left. */
+export async function deleteHomeBot( id: string ): Promise< OrganizationBot[] > {
+	return saveOrganizationBots( await askHome( { id, do: 'delete' } ) );
+}
+
 const homeTurnSchema = z.object( {
 	agent: z.string(),
 	runId: z.string(),
 	claimToken: z.string(),
+	// The bot decides whether to answer, by its rule when it has one.
+	judge: z.boolean().optional(),
+	rule: z.string().optional(),
 } );
 
 /** A reply the home asked for. Only the holder of its claim can end it. */
@@ -247,12 +273,17 @@ export async function takeHomeTurn( input: {
 	ended?: EndedHomeTurn;
 	message?: string;
 	mentions?: string[];
+	// The site the chat is on, which decides the bots in it.
+	site?: string;
+	// The bots of that site, which only this chat has.
+	siteBots?: { id: string; name: string; policy: Record< string, unknown > }[];
 } ): Promise< { chat: string; turn: HomeTurn | null } > {
 	return z.object( { chat: z.string(), turn: homeTurnSchema.nullable() } ).parse(
 		await askHome( {
 			...input,
 			do: 'turn',
 			mentions: input.mentions ?? [],
+			siteBots: input.siteBots?.map( ( { id, name, policy } ) => ( { id, name, policy } ) ) ?? [],
 			ended: input.ended && { ...input.ended, mentions: input.ended.mentions ?? [] },
 		} )
 	);

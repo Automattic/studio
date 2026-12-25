@@ -303,6 +303,7 @@ export function getSettingCommands( {
 	loopbackSignIn,
 	globalSkills,
 	checkpoints,
+	bots,
 	toggles,
 	actions = {},
 	openSettings,
@@ -318,6 +319,7 @@ export function getSettingCommands( {
 	loopbackSignIn?: boolean;
 	globalSkills?: boolean;
 	checkpoints?: boolean;
+	bots?: boolean;
 	// The boolean preferences setting commands turn on or off in place, by the
 	// id of their row in Settings.
 	toggles: SettingToggles;
@@ -336,6 +338,7 @@ export function getSettingCommands( {
 		loopbackSignIn,
 		globalSkills,
 		checkpoints,
+		bots,
 	} ).flatMap( ( section ) => {
 		const folded = section.settings.filter( ( entry ) => entry.palette === 'section' );
 		const navigation: PaletteCommand[] = ! section.command

@@ -42,6 +42,8 @@ export interface SiteAgentOptions {
 	client?: AgentClient;
 	// Who the message mentions.
 	mentions?: Mention[];
+	// What others said in the chat since the agent's last reply, which its site doesn't have.
+	missed?: string;
 }
 
 export interface ProviderConfigs {

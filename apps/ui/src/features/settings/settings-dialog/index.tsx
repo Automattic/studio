@@ -56,6 +56,7 @@ import { pendingComposerDraftSlot } from '@/features/composer';
 import {
 	ProvidersPanel,
 	AppearanceSettings,
+	BotsPanel,
 	ExternalAppsPanel,
 	GeneralSettings,
 	InstructionsSettings,
@@ -111,6 +112,8 @@ function StudioSection( {
 					spacefast={ spacefast }
 				/>
 			);
+		case 'bots':
+			return <BotsPanel />;
 		case 'mcp':
 			return <ExternalAppsPanel />;
 		case 'usage':
@@ -491,6 +494,7 @@ export function SettingsDialog() {
 		loopbackSignIn,
 		globalSkills,
 		checkpoints,
+		bots: localMachine && preferences?.multiplayer,
 		chatArchivePreference: preferences?.confirmChatArchive !== undefined,
 		followUpPreference: preferences?.followUpBehavior !== undefined,
 		experimentalFeatures: preferences?.experimentalFeatures,

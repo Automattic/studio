@@ -23,6 +23,7 @@ import {
 	SkillsIcon,
 	TerminalIcon,
 	UsageGaugeIcon,
+	UsersIcon,
 } from '@studio/ds/icons';
 import {
 	AI_PROVIDER_IDS,
@@ -44,6 +45,7 @@ const STUDIO_SECTIONS = [
 	'providers',
 	'hosting',
 	'usage',
+	'bots',
 	'mcp',
 	'sharing',
 	'skills',
@@ -485,6 +487,19 @@ function getStudioSections(
 			],
 		},
 		{
+			id: 'bots',
+			label: __( 'Bots' ),
+			icon: UsersIcon,
+			settings: [
+				setting(
+					'navigate',
+					__( 'Add bot' ),
+					__( 'Give a bot a name and a job, then mention it in a chat.' ),
+					'add-bot'
+				),
+			],
+		},
+		{
 			id: 'mcp',
 			label: __( 'Agents' ),
 			icon: SparklesIcon,
@@ -833,6 +848,8 @@ export interface SectionCapabilities {
 	globalSkills?: boolean;
 	// The host saves and restores sites' checkpoints.
 	checkpoints?: boolean;
+	// Chats can have several bots, so there's a place to add them.
+	bots?: boolean;
 	chatArchivePreference?: boolean;
 	followUpPreference?: boolean;
 	// The experimental features the host offers; the others are left out.
@@ -848,6 +865,7 @@ export function getSections(
 		loopbackSignIn = true,
 		globalSkills = true,
 		checkpoints = true,
+		bots = false,
 		chatArchivePreference = true,
 		followUpPreference = true,
 		experimentalFeatures = {},
@@ -866,6 +884,7 @@ export function getSections(
 		loopbackSignIn &&
 		globalSkills &&
 		checkpoints &&
+		bots &&
 		followUpPreference &&
 		chatArchivePreference
 	) {
@@ -874,6 +893,7 @@ export function getSections(
 	const shown = ( id = '' ) =>
 		( localMachine || ! LOCAL_MACHINE_IDS.has( id ) ) &&
 		( globalSkills || id !== 'skills' ) &&
+		( bots || id !== 'bots' ) &&
 		( checkpoints || ! CHECKPOINT_IDS.has( id ) ) &&
 		( followUpPreference || id !== 'follow-up-behavior' ) &&
 		( chatArchivePreference || id !== 'confirm-chat-archive' );

@@ -23,6 +23,8 @@ export type {
 	RemoteSiteConnection,
 	SessionEntry,
 	SelectedSiteFolder,
+	BotChange,
+	OrganizationBot,
 	SiteConversation,
 	SiteConversationSummary,
 	SiteDesign,

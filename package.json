@@ -94,7 +94,7 @@
 		"eslint-plugin-studio": "file:tools/eslint-plugin-studio",
 		"fs-extra": "^11.3.3",
 		"glob": "^14.0.7",
-		"jsdom": "^24.0.0",
+		"jsdom": "^31.3.0",
 		"knip": "^6.41.0",
 		"memfs": "^4.57.1",
 		"nock": "^13.5.6",

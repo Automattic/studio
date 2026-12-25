@@ -179,10 +179,7 @@ async function resolveSessionFromFiles(
 	);
 }
 
-export async function resolveSessionByIdOrPrefix(
-	rootDirectory: string,
-	sessionIdOrPrefix: string
-) {
+async function resolveSessionByIdOrPrefix( rootDirectory: string, sessionIdOrPrefix: string ) {
 	const filePaths = await listSessionFilesRecursively( rootDirectory );
 	return resolveSessionFromFiles(
 		filePaths,

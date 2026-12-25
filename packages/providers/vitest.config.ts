@@ -7,6 +7,8 @@ export default mergeConfig(
 		test: {
 			name: 'providers',
 			include: [ '**/*.test.ts' ],
+			// The SSH tests run real shells, up to hundreds of processes in one test.
+			testTimeout: 30_000,
 		},
 	} )
 );

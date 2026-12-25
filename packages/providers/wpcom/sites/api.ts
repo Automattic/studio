@@ -31,16 +31,16 @@ const SITE_FIELDS = [
 	'is_wpcom_staging_site',
 	'site_agent',
 	'site_agent_name',
-	'site_agent_icon',
 	'site_agent_models',
 	'site_agent_default_model',
 ].join( ',' );
 
 export async function fetchSyncableSites(
 	token: string,
-	options: { connectedSiteIds?: number[]; planRequired?: boolean } = {}
+	options: { connectedSiteIds?: number[]; planRequired?: boolean; includeAgentIcons?: boolean } = {}
 ): Promise< SyncSite[] > {
 	const wpcom = wpcomClient( token );
+	const includeAgentIcons = options.includeAgentIcons !== false;
 
 	const rawResponse = await wpcom.req.get(
 		{
@@ -48,7 +48,7 @@ export async function fetchSyncableSites(
 			path: '/me/sites',
 		},
 		{
-			fields: SITE_FIELDS,
+			fields: includeAgentIcons ? `${ SITE_FIELDS },site_agent_icon` : SITE_FIELDS,
 			filter: 'atomic,wpcom',
 			options: 'created_at',
 			site_activity: 'active',

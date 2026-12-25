@@ -288,7 +288,9 @@ import type { UserPreferencesContext } from '@studio/common/lib/user-settings/us
 import type { PullSyncOptions, PushSyncOptions } from '@studio/common/types/sync';
 import type { Request, Response } from 'express';
 
-const wpcomSites = getProviderServices( 'wpcom' ).sites!;
+function listPublishSites( token: string ) {
+	return getProviderServices( 'wpcom' ).sites!.list( { token }, { includeAgentIcons: false } );
+}
 
 /**
  * The local Studio web server: the browser analog of the desktop app, exposed
@@ -484,7 +486,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			}
 			let matchId: number | undefined;
 			try {
-				const sites = await wpcomSites.list( { token: accessToken } );
+				const sites = await listPublishSites( accessToken );
 				const fresh = sites.filter( ( candidate ) => ! knownIds.has( candidate.id ) );
 				const match =
 					fresh.find(
@@ -2592,7 +2594,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			const site = ( await listSites( execute ) ).find( ( s ) => s.id === studioSiteId );
 			const expectedName = site?.customDomain ?? site?.name ?? '';
 			const knownIds = new Set(
-				( await wpcomSites.list( { token: token.accessToken } ) ).map( ( s ) => s.id )
+				( await listPublishSites( token.accessToken ) ).map( ( s ) => s.id )
 			);
 			startPublishWatch( studioSiteId, expectedName, token.accessToken, knownIds );
 			res.sendStatus( 202 );

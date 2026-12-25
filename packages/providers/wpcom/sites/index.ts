@@ -349,6 +349,7 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 			fetchSyncableSites( requireToken( config ), {
 				connectedSiteIds: options.connectedIds,
 				planRequired: options.planRequired,
+				includeAgentIcons: options.includeAgentIcons,
 			} )
 		),
 

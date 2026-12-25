@@ -51,6 +51,7 @@ it( 'mentions the organization’s bots and credits each reply in a group chat',
 		{
 			getOrganizationBots: async () => [
 				{ ...ledger, icon: ICON },
+				{ id: 'baker', name: 'Baker', sites: [ 'elsewhere' ] },
 				{ id: 'studio', name: 'WordPress Studio' },
 			],
 			getSiteAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
@@ -75,6 +76,8 @@ it( 'mentions the organization’s bots and credits each reply in a group chat',
 	setComposerText( input, '@led' );
 	fireEvent.click( await screen.findByRole( 'option', { name: /Ledger.*ledger/ } ) );
 	expect( composerText( input ) ).toBe( '@[Ledger](bot:ledger) ' );
+	setComposerText( input, '@bak' );
+	await waitFor( () => expect( screen.queryByRole( 'option' ) ).not.toBeInTheDocument() );
 	setComposerText( input, '@wordp' );
 	expect( await screen.findByRole( 'option', { name: /WordPress Studio/ } ) ).toBeVisible();
 } );

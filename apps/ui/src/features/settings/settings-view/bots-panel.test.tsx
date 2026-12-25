@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';
-import { createFakeConnector } from '@/test/fake-connector';
+import { createFakeConnector, makeSite } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
 import { BotsPanel } from './bots-panel';
 import type { OrganizationBot } from '@/data/core';
@@ -14,7 +14,9 @@ const click = ( name: string ) =>
 it( 'adds, changes and deletes a bot', async () => {
 	let bots: OrganizationBot[] = [];
 	const connector = createFakeConnector(
-		{},
+		{
+			sites: [ makeSite( { id: 'shop', name: 'Shop' } ), makeSite( { id: 'blog', name: 'Blog' } ) ],
+		},
 		{
 			getOrganizationBots: async () => bots,
 			saveOrganizationBot: async ( change ) => {
@@ -23,10 +25,10 @@ it( 'adds, changes and deletes a bot', async () => {
 						bot.id === change.id ? { ...bot, ...change } : bot
 					) );
 				}
-				const { id, name, job } = change;
+				const { id, name, job, sites } = change;
 				bots = id
-					? bots.map( ( bot ) => ( bot.id === id ? { ...bot, name, job } : bot ) )
-					: [ ...bots, { id: 'ledger', name, job, answers: 'mention' } ];
+					? bots.map( ( bot ) => ( bot.id === id ? { ...bot, name, job, sites } : bot ) )
+					: [ ...bots, { id: 'ledger', name, job, sites, answers: 'mention' } ];
 				return bots;
 			},
 			deleteOrganizationBot: async ( id ) => ( bots = bots.filter( ( bot ) => bot.id !== id ) ),
@@ -51,9 +53,13 @@ it( 'adds, changes and deletes a bot', async () => {
 	};
 	await choose( 'Edit' );
 	type( 'What should it do?', 'Send reminders.' );
+	await userEvent.click( screen.getByRole( 'checkbox', { name: 'All sites' } ) );
+	expect( screen.getByRole( 'button', { name: 'Save' } ) ).toBeDisabled();
+	await userEvent.click( screen.getByRole( 'checkbox', { name: 'Shop' } ) );
 	click( 'Save' );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	expect( screen.getByText( 'Send reminders.' ) ).toBeVisible();
+	expect( screen.getByText( 'Only on Shop' ) ).toBeVisible();
 
 	await userEvent.click( screen.getByRole( 'combobox', { name: 'When Ledger answers' } ) );
 	await userEvent.click( await screen.findByRole( 'option', { name: 'Every message' } ) );

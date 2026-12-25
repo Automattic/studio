@@ -612,3 +612,10 @@
 	-webkit-line-clamp: 2;
 	line-clamp: 2;
 }
+
+.botSites {
+	display: grid;
+	gap: var( --space-2 );
+	max-height: 200px;
+	overflow-y: auto;
+}

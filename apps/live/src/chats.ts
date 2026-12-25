@@ -172,6 +172,7 @@ export class LiveChats {
 	private readonly holder = shortId() + shortId();
 	private readonly pushes = new Map< string, Promise< void > >();
 	private readonly leases = new Map< string, ReturnType< typeof setInterval > >();
+	private retryEmptyRead = false;
 
 	// `onChanged` hears of a chat that changed on the service, or of the list with no id.
 	constructor( private readonly onChanged: ( sessionId?: string ) => void ) {}
@@ -188,6 +189,10 @@ export class LiveChats {
 		if ( record?.remoteCount && record.remoteCount > record.entryCount ) {
 			await this.pullEntries( id ).catch( () => undefined );
 			record = await kvGet< ChatRecord >( chatKey( id ) );
+			// A failed first page looks like an unopened chat. Let the next poll prompt a retry.
+			if ( record?.remoteCount && ! record.entryCount ) {
+				this.retryEmptyRead = true;
+			}
 		}
 		return record && { ...record, entries: await kvRange< SessionEntry >( entryPrefix( id ) ) };
 	}
@@ -326,7 +331,19 @@ export class LiveChats {
 			const sameRow =
 				local?.dirty ||
 				JSON.stringify( local?.metadata ) === JSON.stringify( remote.summary.metadata );
-			if ( local && ! ahead && sameRow && local.lease?.expiresAt === lease?.expiresAt ) {
+			// Until the chat is opened, only its row is here. A partial copy still needs a pull.
+			const alreadyListed =
+				local?.entryCount === 0 &&
+				local.remoteCount === remote.entryCount &&
+				JSON.stringify( local.site ) === JSON.stringify( remote.summary.site ) &&
+				JSON.stringify( local.remoteSummary ) === JSON.stringify( remote.summary.summary );
+			if (
+				local &&
+				( ! ahead || alreadyListed ) &&
+				sameRow &&
+				local.lease?.holder === lease?.holder &&
+				local.lease?.expiresAt === lease?.expiresAt
+			) {
 				continue;
 			}
 			listChanged = true;
@@ -361,7 +378,8 @@ export class LiveChats {
 				listChanged = true;
 			}
 		}
-		if ( listChanged ) {
+		if ( listChanged || this.retryEmptyRead ) {
+			this.retryEmptyRead = false;
 			this.onChanged();
 		}
 	}

@@ -158,7 +158,7 @@ If you installed WordPress Studio from the Microsoft Store, the Store updates it
 -   **Accent color** sets the accent color. **Tint intensity** adjusts the strength of the tint, and **Contrast** adjusts how clearly app surfaces stand apart.
 -   **Reset** under **Reset appearance** restores the default theme, accent, intensity, and contrast.
 
-To change the color scheme of the site in the browser preview, open **Browser options → Appearance** in the preview toolbar. See [Browser options](https://wordpress.studio/docs/sites/#browser-options).
+To preview a site’s own light or dark mode, open **Browser options → Site color scheme** in the preview toolbar. See [Browser options](https://wordpress.studio/docs/sites/#browser-options).
 
 ## Connect to WordPress.com
 

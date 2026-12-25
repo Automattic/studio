@@ -153,6 +153,26 @@ export function usePublishEntryNeedsInput( siteId: string ) {
 	return ! loadingTargets && entryView.kind !== 'details';
 }
 
+// The sites the local site is connected to, without its previews.
+export function useSiteConnections( siteId: string ) {
+	const { targets, connections, unavailableProviders, signedOutProviders } = usePublishDestinations(
+		siteId,
+		true
+	);
+	return {
+		connections: targets.flatMap( ( { remote, ...target } ) =>
+			remote ? [ { ...target, remote } ] : []
+		),
+		isPending: connections.some( ( query ) => query.isPending ),
+		unavailableProviders,
+		retry: () =>
+			connections.forEach( ( query ) => {
+				if ( query.isError ) void query.refetch();
+			} ),
+		signedOutProviders,
+	};
+}
+
 export function usePublishTargets(
 	siteId: string,
 	open: boolean,

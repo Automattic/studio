@@ -573,6 +573,12 @@ export function createIpcConnector(): Connector {
 		async connectRemoteSite( provider, localSiteId, site ): Promise< void > {
 			await ipcApi.connectRemoteSite( provider, localSiteId, site );
 		},
+		async editRemoteSite( provider, localSiteId, remoteSiteId, site ): Promise< void > {
+			await unwrapIpcError( ipcApi.editRemoteSite( provider, localSiteId, remoteSiteId, site ) );
+		},
+		async testRemoteSite( provider, localSiteId, remoteSiteId ): Promise< void > {
+			await unwrapIpcError( ipcApi.testRemoteSite( provider, localSiteId, remoteSiteId ) );
+		},
 
 		async runSitesAction( provider, action, input ) {
 			return unwrapIpcError( ipcApi.runSitesAction( provider, action, input ) );

@@ -256,6 +256,8 @@ export {
 	setSiteVisibility,
 	addRemoteSite,
 	connectRemoteSite,
+	editRemoteSite,
+	testRemoteSite,
 	removeRemoteSite,
 	resolveRemoteSite,
 	runSitesAction,

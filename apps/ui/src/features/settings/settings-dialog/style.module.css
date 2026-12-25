@@ -68,9 +68,14 @@
 	border-radius: var( --radius-control );
 }
 
-.checkpointActions {
+.rowActions {
 	display: flex;
 	gap: var( --space-2 );
+}
+
+.connectionLine {
+	display: block;
+	overflow-wrap: anywhere;
 }
 
 .content :global( [data-variant='settings'] > [data-settings-match] ) {

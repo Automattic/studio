@@ -143,6 +143,10 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'removeRemoteSite', provider, remoteSiteId ),
 	connectRemoteSite: ( provider, localSiteId, site ) =>
 		ipcRendererInvoke( 'connectRemoteSite', provider, localSiteId, site ),
+	editRemoteSite: ( provider, localSiteId, remoteSiteId, site ) =>
+		ipcRendererInvoke( 'editRemoteSite', provider, localSiteId, remoteSiteId, site ),
+	testRemoteSite: ( provider, localSiteId, remoteSiteId ) =>
+		ipcRendererInvoke( 'testRemoteSite', provider, localSiteId, remoteSiteId ),
 	resolveRemoteSite: ( provider, input ) =>
 		ipcRendererInvoke( 'resolveRemoteSite', provider, input ),
 	runSitesAction: ( provider, action, input ) =>

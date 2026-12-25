@@ -158,7 +158,6 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 		! publishingNewSite && ( contentView.kind === 'details' || ( ! open && view.kind === 'entry' ) )
 			? targets.selected
 			: undefined;
-	const hasLiveSite = targets.siteTargets.length > 0;
 	const snapshot = selected?.snapshot;
 	const remote = selected?.remote;
 	const descriptor = selected ? getProviderSites( selected.provider ) : undefined;
@@ -1522,7 +1521,6 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 									providers={ view.provider ? [ view.provider ] : connectedProviders }
 									availableProviders={ view.provider ? [] : targets.providers }
 									siteId={ site.id }
-									replacing={ hasLiveSite }
 									disabled={ disabled || wpcomLogin.isPending }
 									onConnectProvider={ selectProvider }
 									onShowConnectForm={

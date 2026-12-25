@@ -49,7 +49,7 @@ function CheckpointRow( {
 			description={ details.join( ' · ' ) || undefined }
 		>
 			{ ( control ) => (
-				<div className={ styles.checkpointActions }>
+				<div className={ styles.rowActions }>
 					<Button { ...control } onClick={ onRestore }>
 						{ __( 'Restore' ) }
 					</Button>

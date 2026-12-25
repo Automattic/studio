@@ -17,6 +17,7 @@ import {
 	EarthIcon,
 	MapPinIcon,
 	ModelsIcon,
+	PlugsConnectedIcon,
 	ShareIcon,
 	SlidersVerticalIcon,
 	SkillsIcon,
@@ -51,6 +52,7 @@ const STUDIO_SECTIONS = [
 ] as const;
 const SITE_SECTIONS = [
 	'site',
+	'site-connections',
 	'development',
 	'site-skills',
 	'site-instructions',
@@ -693,6 +695,20 @@ function getSiteSections(): Section[] {
 			],
 		},
 		{
+			id: 'site-connections',
+			label: __( 'Connections' ),
+			aliases: [ __( 'Publish' ), __( 'Pull' ), __( 'Disconnect' ) ],
+			icon: PlugsConnectedIcon,
+			settings: [
+				setting(
+					'section',
+					__( 'Connected sites' ),
+					__( 'The live sites this site publishes to and pulls from.' ),
+					'site-connection-list'
+				),
+			],
+		},
+		{
 			id: 'development',
 			label: __( 'Development' ),
 			aliases: [ __( 'Debugging' ), __( 'Debug' ) ],
@@ -788,6 +804,7 @@ const LOCAL_MACHINE_IDS = new Set( [
 	'mcp',
 	'custom-domain',
 	'site-port',
+	'site-connections',
 	'https',
 	'xdebug',
 	'hosting',

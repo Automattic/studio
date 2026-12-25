@@ -125,6 +125,7 @@ import {
 	TRACKS_EVENTS,
 } from '@studio/common/lib/record-tracks-event';
 import {
+	editRemoteSite,
 	forgetRemoteSite,
 	getRemoteSites,
 	hasSignedOutConnections,
@@ -216,6 +217,7 @@ import {
 	setSiteVisibility,
 	resolveRemoteSite,
 	runSitesAction,
+	testRemoteSite,
 	createRemoteSite,
 	getRemoteBackupId,
 	listAccountSites,
@@ -2325,6 +2327,37 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			const provider = readSitesProvider( req, res );
 			if ( provider ) {
 				await connectPublishingSite( provider, req.params.id, req.body );
+				res.sendStatus( 204 );
+			}
+		} )
+	);
+
+	api.put(
+		'/sites/:id/remote-sites/:provider/:remoteSiteId',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( provider ) {
+				await editRemoteSite(
+					provider,
+					req.params.id,
+					remoteSiteIdParam( provider, req ),
+					req.body
+				);
+				res.sendStatus( 204 );
+			}
+		} )
+	);
+
+	api.post(
+		'/sites/:id/remote-sites/:provider/:remoteSiteId/test',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const provider = readSitesProvider( req, res );
+			if ( provider ) {
+				await testRemoteSite(
+					getProviderServices( provider ),
+					req.params.id,
+					remoteSiteIdParam( provider, req )
+				);
 				res.sendStatus( 204 );
 			}
 		} )

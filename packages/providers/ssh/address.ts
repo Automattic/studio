@@ -71,6 +71,25 @@ export function formatSshAddress( { destination, port, path }: SshTarget ): stri
 	return port ? `ssh://${ destination }:${ port }${ path }` : `${ destination }:${ path }`;
 }
 
+// The connect form's values for a site.
+export function connectValues( site: {
+	id: string;
+	php?: string;
+	wpUser?: string;
+} ): Record< string, string > {
+	const target = parseSshAddress( site.id );
+	return {
+		...( target
+			? {
+					host: target.port ? `${ target.destination }:${ target.port }` : target.destination,
+					path: target.path,
+			  }
+			: { host: site.id } ),
+		php: site.php ?? '',
+		wpUser: site.wpUser ?? '',
+	};
+}
+
 // A command such as `/opt/plesk/php/8.3/bin/php`: words of path characters, which the server's shell
 // runs.
 export function isPhpCommand( command: string ): boolean {

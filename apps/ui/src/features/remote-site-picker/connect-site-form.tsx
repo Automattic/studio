@@ -5,7 +5,7 @@ import { getProviderUi } from '@studio/providers/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { useConnector } from '@/data/core';
-import type { ProviderSites, SitesProviderId } from '@studio/providers';
+import type { ProviderSites, RemoteSite, SitesProviderId } from '@studio/providers';
 
 // A site the user describes in the provider's own form, once the provider reached it.
 export function ConnectSiteForm( {
@@ -15,7 +15,9 @@ export function ConnectSiteForm( {
 	description,
 	findOnly,
 	initialValues,
+	site: editing,
 	onSite,
+	onCancel,
 }: {
 	provider: SitesProviderId;
 	// The local site, when there is one yet.
@@ -25,10 +27,13 @@ export function ConnectSiteForm( {
 	description?: string;
 	findOnly?: boolean;
 	initialValues?: Record< string, string >;
+	// The connected site whose connection the form edits.
+	site?: RemoteSite;
 	onSite: (
 		site: ProviderSites[ SitesProviderId ],
 		input: Record< string, string >
 	) => Promise< void > | void;
+	onCancel?: () => void;
 } ) {
 	const connector = useConnector();
 	const run = useCallback(
@@ -39,15 +44,17 @@ export function ConnectSiteForm( {
 	const connect = useMutation( {
 		mutationFn: async ( input: Record< string, string > ) => {
 			const site = await connector.resolveRemoteSite( provider, input ).catch( ( error ) => {
-				void connector.trackEvent(
-					TRACKS_EVENTS.SYNC_CONNECT,
-					{
-						success: false,
-						sync_type: getSyncType( undefined, provider ),
-						failure_reason: classifySyncFailure( error ),
-					},
-					siteId
-				);
+				if ( ! editing ) {
+					void connector.trackEvent(
+						TRACKS_EVENTS.SYNC_CONNECT,
+						{
+							success: false,
+							sync_type: getSyncType( undefined, provider ),
+							failure_reason: classifySyncFailure( error ),
+						},
+						siteId
+					);
+				}
 				throw error;
 			} );
 			await onSite( site, input );
@@ -62,6 +69,8 @@ export function ConnectSiteForm( {
 				pending={ connect.isPending }
 				error={ connect.error?.message }
 				onSubmit={ ( input ) => connect.mutate( input ) }
+				onCancel={ onCancel }
+				site={ editing }
 				run={ run }
 				description={ description }
 				findOnly={ findOnly }

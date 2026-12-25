@@ -768,6 +768,22 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				body: JSON.stringify( site ),
 			} );
 		},
+		async editRemoteSite( provider, localSiteId, remoteSiteId, site ) {
+			await api(
+				`/sites/${ encodeURIComponent(
+					localSiteId
+				) }/remote-sites/${ provider }/${ encodeURIComponent( remoteSiteId ) }`,
+				{ method: 'PUT', body: JSON.stringify( site ) }
+			);
+		},
+		async testRemoteSite( provider, localSiteId, remoteSiteId ) {
+			await api(
+				`/sites/${ encodeURIComponent(
+					localSiteId
+				) }/remote-sites/${ provider }/${ encodeURIComponent( remoteSiteId ) }/test`,
+				{ method: 'POST' }
+			);
+		},
 		async runSitesAction( provider, action, input = {} ) {
 			return api( `/remote-sites/${ provider }/actions/${ action }`, {
 				method: 'POST',

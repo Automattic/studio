@@ -175,12 +175,16 @@ interface SiteRowProps {
 export interface ConnectFormProps {
 	findOnly?: boolean;
 	initialValues?: Record< string, string >;
+	// The connected site whose connection the form edits, in place of adding one.
+	site?: RemoteSite;
 	disabled: boolean;
 	// Studio is reaching the site the form described.
 	pending: boolean;
 	error?: string;
 	// Reaches the site the values describe, with the services' `resolve`.
 	onSubmit( input: Record< string, string > ): void;
+	// Leaves the form, where nothing around it does.
+	onCancel?(): void;
 	// Runs one of the services' actions on the computer.
 	run( action: string, input?: Record< string, string > ): Promise< unknown >;
 	// What the site is for, in place of the form's own description.
@@ -750,6 +754,9 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 	// The site with that id, as `--remote-site` names it, or the one the user described in the
 	// descriptor's `connect` form, once the provider reached it.
 	resolve?( config: Config | undefined, from: ResolveFrom ): Promise< Site >;
+	// Reaches a connected site as a push or pull would, and throws what's wrong when it can't.
+	// Without it, a site works while the account lists it without an issue.
+	test?( config: Config | undefined, site: Site ): Promise< void >;
 	// What the provider's connect form (`@studio/providers/ui`) asks of the computer, by name, such
 	// as the hosts of the user's SSH config. An action about a site the user keeps gets that site.
 	action?(

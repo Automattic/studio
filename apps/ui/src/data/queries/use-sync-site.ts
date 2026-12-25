@@ -37,7 +37,7 @@ import type {
 	Snapshot,
 } from '@/data/core';
 import type { SyncDirection } from '@studio/common/lib/sync/activity';
-import type { RemoteSite, SitesProviderId } from '@studio/providers';
+import type { ProviderSites, RemoteSite, SitesProviderId } from '@studio/providers';
 import { getSiteDisplayName } from '@/data/site-display-name';
 
 const PUSH_TO_LIVE_MUTATION_KEY = [ 'pushSite' ] as const;
@@ -519,7 +519,7 @@ export const usePullSite = () =>
 		connector.pullSite( provider, siteId, remoteSiteId, options )
 	);
 
-type DisconnectVariables = {
+type ConnectionVariables = {
 	provider: SitesProviderId;
 	siteId: string;
 	remoteSiteId: string | number;
@@ -527,10 +527,39 @@ type DisconnectVariables = {
 
 export function useDisconnectRemoteSite() {
 	const connector = useConnector();
+	return useConnectionMutation( ( { provider, siteId, remoteSiteId }: ConnectionVariables ) =>
+		connector.disconnectRemoteSite( provider, siteId, remoteSiteId )
+	);
+}
+
+export function useEditRemoteSite() {
+	const connector = useConnector();
+	return useConnectionMutation(
+		( {
+			provider,
+			siteId,
+			remoteSiteId,
+			site,
+		}: ConnectionVariables & {
+			site: ProviderSites[ SitesProviderId ];
+		} ) => connector.editRemoteSite( provider, siteId, remoteSiteId, site )
+	);
+}
+
+export function useTestRemoteSite() {
+	const connector = useConnector();
+	return useMutation( {
+		mutationFn: ( { provider, siteId, remoteSiteId }: ConnectionVariables ) =>
+			connector.testRemoteSite( provider, siteId, remoteSiteId ),
+	} );
+}
+
+function useConnectionMutation< Variables extends ConnectionVariables >(
+	mutationFn: ( variables: Variables ) => Promise< void >
+) {
 	const queryClient = useQueryClient();
 	return useMutation( {
-		mutationFn: ( { provider, siteId, remoteSiteId }: DisconnectVariables ) =>
-			connector.disconnectRemoteSite( provider, siteId, remoteSiteId ),
+		mutationFn,
 		onSuccess: ( _result, { provider, siteId } ) =>
 			Promise.all( [
 				queryClient.invalidateQueries( { queryKey: remoteSitesQueryKey( provider, siteId ) } ),

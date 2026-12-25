@@ -15,6 +15,7 @@ it( 'adds, changes and deletes a bot', async () => {
 	let bots: OrganizationBot[] = [];
 	const connector = createFakeConnector(
 		{
+			user: TEST_USER,
 			sites: [ makeSite( { id: 'shop', name: 'Shop' } ), makeSite( { id: 'blog', name: 'Blog' } ) ],
 		},
 		{
@@ -25,9 +26,11 @@ it( 'adds, changes and deletes a bot', async () => {
 						bot.id === change.id ? { ...bot, ...change } : bot
 					) );
 				}
-				const { id, name, job, sites } = change;
+				const { id, name, job, sites, provider, model } = change;
 				bots = id
-					? bots.map( ( bot ) => ( bot.id === id ? { ...bot, name, job, sites } : bot ) )
+					? bots.map( ( bot ) =>
+							bot.id === id ? { ...bot, name, job, sites, provider, model } : bot
+					  )
 					: [ ...bots, { id: 'ledger', name, job, sites, answers: 'mention' } ];
 				return bots;
 			},
@@ -56,10 +59,13 @@ it( 'adds, changes and deletes a bot', async () => {
 	await userEvent.click( screen.getByRole( 'checkbox', { name: 'All sites' } ) );
 	expect( screen.getByRole( 'button', { name: 'Save' } ) ).toBeDisabled();
 	await userEvent.click( screen.getByRole( 'checkbox', { name: 'Shop' } ) );
+	await userEvent.click( screen.getByRole( 'combobox', { name: 'Model' } ) );
+	await userEvent.click( await screen.findByRole( 'option', { name: 'Fast' } ) );
 	click( 'Save' );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	expect( screen.getByText( 'Send reminders.' ) ).toBeVisible();
 	expect( screen.getByText( 'Only on Shop' ) ).toBeVisible();
+	expect( bots[ 0 ] ).toMatchObject( { provider: 'wpcom', model: 'fast' } );
 
 	await userEvent.click( screen.getByRole( 'combobox', { name: 'When Ledger answers' } ) );
 	await userEvent.click( await screen.findByRole( 'option', { name: 'Every message' } ) );

@@ -705,6 +705,30 @@ describe( 'AI runCommand — group chat', () => {
 		);
 	} );
 
+	it.each( [
+		[ 'its own model', true, 'anthropic', 'claude-sonnet-5-6' ],
+		[ 'the chat’s model when its provider isn’t connected', false, 'wpcom', 'fast' ],
+	] )( 'runs a bot on %s', async ( _, connected, provider, model ) => {
+		( readOrganizationBots as Mock ).mockResolvedValue( [
+			{
+				id: 'ledger',
+				name: 'Ledger',
+				provider: 'anthropic',
+				model: 'claude-sonnet-5-6',
+				files: [],
+			},
+		] );
+		( isProviderConnected as Mock ).mockImplementation(
+			async ( id ) => id !== 'anthropic' || connected
+		);
+		( takeHomeTurn as Mock )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: turn( 'ledger' ) } )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: null } );
+		await say( 'Who is due?' );
+
+		expect( resolveAiConnection ).toHaveBeenLastCalledWith( provider, model, expect.anything() );
+	} );
+
 	it( 'ends a turn Studio quit during before sending the next message', async () => {
 		entries.push( { type: 'custom', customType: 'studio.bot_turn', data: { home: open } } );
 		( takeHomeTurn as Mock ).mockResolvedValue( { chat: 'home-chat', turn: null } );

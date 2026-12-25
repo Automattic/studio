@@ -229,18 +229,27 @@ interface Replier {
 	isFirst: boolean;
 }
 
-// The bot's own model when the person's provider has it, then Sonnet, then the chat's model.
-function getBotModel(
-	bot: Pick< OrganizationBot, 'model' >,
-	provider: AiProviderId,
-	chatModel: AiModelId
-): AiModelId {
-	const ids = getAiModels( provider ).map( ( { id } ) => id );
-	return (
-		ids.find( ( id ) => id === bot.model ) ??
-		ids.find( ( id ) => id.includes( 'sonnet' ) ) ??
-		chatModel
-	);
+interface ModelChoice {
+	provider: AiProviderId;
+	model: AiModelId;
+}
+
+// The bot's own model, from its own provider or else the chat's. Without one, or when neither can
+// run it, the chat's model.
+async function resolveBotModel(
+	bot: Pick< OrganizationBot, 'provider' | 'model' >,
+	chat: ModelChoice
+): Promise< ModelChoice > {
+	const model = bot.model;
+	if ( model ) {
+		const own = AI_PROVIDER_IDS.find( ( id ) => id === bot.provider );
+		for ( const provider of own ? [ own, chat.provider ] : [ chat.provider ] ) {
+			if ( ( await offersModel( provider, model ) ) && ( await isProviderConnected( provider ) ) ) {
+				return { provider, model: model as AiModelId };
+			}
+		}
+	}
+	return chat;
 }
 
 function sumEdits( before?: number, after?: number ) {
@@ -979,9 +988,10 @@ export async function runCommand( options: {
 		const sm = await ensureSession();
 		const chat = readRecentMessages( sm.getEntries(), message );
 		try {
-			const model = bot ? getBotModel( bot, currentProvider, currentModel ) : currentModel;
+			const chatModel = { provider: currentProvider, model: currentModel };
+			const { provider, model } = bot ? await resolveBotModel( bot, chatModel ) : chatModel;
 			return await judgeMessage(
-				await resolveAiConnection( currentProvider, model, { sessionId: sm.getSessionId() } ),
+				await resolveAiConnection( provider, model, { sessionId: sm.getSessionId() } ),
 				bot ? await readBotFiles( bot ) : { name: siteBot?.name ?? STUDIO_BOT.name, files: [] },
 				turn.rule ?? '',
 				chat
@@ -1008,9 +1018,10 @@ export async function runCommand( options: {
 		await maybeAutoSwitchProvider();
 		const sm = await ensureSession();
 		const sessionId = sm.getSessionId();
-		const model = replier?.bot
-			? getBotModel( replier.bot, currentProvider, currentModel )
-			: currentModel;
+		const chatModel = { provider: currentProvider, model: currentModel };
+		const { provider, model } = replier?.bot
+			? await resolveBotModel( replier.bot, chatModel )
+			: chatModel;
 		const thinking = resolveSessionThinking( sm.getEntries(), model );
 		const site = ui.activeSite;
 		const remoteSite = site?.remoteSite;
@@ -1039,7 +1050,7 @@ export async function runCommand( options: {
 		const ai = siteBotOptions
 			? resolveLocalSiteAgent( siteData, !! site?.running, siteBotOptions )
 			: ! siteAgentOptions
-			? await resolveAiConnection( currentProvider, model, { sessionId, thinking } )
+			? await resolveAiConnection( provider, model, { sessionId, thinking } )
 			: remoteSite
 			? await resolveSiteAgent( remoteSite, siteAgentOptions )
 			: resolveLocalSiteAgent( siteData, !! site?.running, siteAgentOptions );
@@ -1099,7 +1110,7 @@ export async function runCommand( options: {
 			turn_id:
 				( isFirst && z.string().uuid().safeParse( requestedTurnId ).data ) || crypto.randomUUID(),
 			...getAiTracksIdentity( sessionId ),
-			...( await getAiTurnTracksProps( currentProvider, model ) ),
+			...( await getAiTurnTracksProps( provider, model ) ),
 			thinking: thinking ?? 'default',
 		};
 		const turnStartedAt = Date.now();

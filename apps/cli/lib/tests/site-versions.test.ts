@@ -3,6 +3,7 @@ import fs from 'fs';
 import { DatabaseSync } from 'node:sqlite';
 import os from 'os';
 import path from 'path';
+import { listArchiveEntries } from 'cli/lib/archive';
 import { getSiteVersion } from 'cli/lib/site-versions';
 
 describe( 'site versions', () => {
@@ -55,6 +56,10 @@ describe( 'site versions', () => {
 		],
 		[ 'a published post', true, () => query( "INSERT INTO wp_posts VALUES ('Hello', 'publish')" ) ],
 		[ 'a debug log', false, () => write( 'wp-content/debug.log', 'notice' ) ],
+		[ 'a file named cache', true, () => write( 'wp-content/cache', 'file' ) ],
+		[ 'a directory with different casing', true, () => write( 'wp-content/Cache/a', 'css' ) ],
+		[ 'a sibling directory', true, () => write( 'wp-content/cache-other/a', 'css' ) ],
+		[ 'a nested cache', true, () => write( 'wp-content/plugins/cache/a', 'css' ) ],
 		[ 'a page cache', false, () => write( 'wp-content/cache/page_optimize/a', 'css' ) ],
 		[
 			'a file rewritten with the same content',
@@ -77,6 +82,35 @@ describe( 'site versions', () => {
 		const version = await getSiteVersion( 'one', site );
 		change();
 		expect( ( await getSiteVersion( 'one', site ) ) === version ).toBe( ! changed );
+	} );
+
+	it( 'avoids resolving cache files for versions but still lists them for previews', async () => {
+		const version = await getSiteVersion( 'one', site );
+		const name = 'wp-content/cache/pages/style.css';
+		write( name, 'css' );
+		write( 'wp-content/cache/.deployignore', 'ignored.css' );
+		write( 'wp-content/cache/ignored.css', 'css' );
+
+		using realpath = vi.spyOn( fs, 'realpathSync' );
+		expect( await getSiteVersion( 'one', site ) ).toBe( version );
+		expect( realpath ).not.toHaveBeenCalledWith( path.join( site, name ) );
+
+		const entries = await listArchiveEntries( site, { onWpcom: false } );
+		expect( entries.map( ( entry ) => entry.name ) ).toContain( name );
+		expect( entries.map( ( entry ) => entry.name ) ).not.toContain(
+			'wp-content/cache/ignored.css'
+		);
+	} );
+
+	it( 'keeps tracking files linked from outside the cache directory', async () => {
+		write( 'wp-content/cache/files/a.css', 'css' );
+		const version = await getSiteVersion( 'one', site );
+		fs.symlinkSync(
+			path.join( site, 'wp-content/cache/files' ),
+			path.join( site, 'wp-content/uploads' ),
+			'junction'
+		);
+		expect( await getSiteVersion( 'one', site ) ).not.toBe( version );
 	} );
 
 	it( 'reads integers past what a JavaScript number holds', async () => {

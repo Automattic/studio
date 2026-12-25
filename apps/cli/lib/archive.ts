@@ -51,7 +51,7 @@ export type PreviewArchiveOptions = {
  */
 export async function listArchiveEntries(
 	siteFolder: string,
-	{ onWpcom }: PreviewArchiveOptions
+	{ onWpcom, skipCacheDirectory }: PreviewArchiveOptions & { skipCacheDirectory?: boolean }
 ): Promise< ArchiveEntry[] > {
 	const deployIgnore = await createDeployIgnoreFilter( siteFolder );
 	const activeThemes = await readActiveThemes( siteFolder );
@@ -75,6 +75,9 @@ export async function listArchiveEntries(
 		dot: true,
 		follow: true,
 		nodir: true,
+		ignore: skipCacheDirectory
+			? { childrenIgnored: ( directory ) => directory.relativePosix() === 'cache' }
+			: undefined,
 		// Keep entry names forward-slashed on Windows
 		posix: true,
 	} );

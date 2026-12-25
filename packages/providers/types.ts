@@ -747,7 +747,7 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 	// while it is connected (`connectedIds`).
 	list(
 		config: Config | undefined,
-		options?: { connectedIds?: Site[ 'id' ][]; planRequired?: boolean }
+		options?: { connectedIds?: Site[ 'id' ][]; planRequired?: boolean; includeAgentIcons?: boolean }
 	): Promise< Site[] >;
 	// The site with that id, as `--remote-site` names it, or the one the user described in the
 	// descriptor's `connect` form, once the provider reached it.

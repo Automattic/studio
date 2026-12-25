@@ -31,16 +31,16 @@ const SITE_FIELDS = [
 	'is_wpcom_staging_site',
 	'site_agent',
 	'site_agent_name',
-	'site_agent_icon',
 	'site_agent_models',
 	'site_agent_default_model',
 ].join( ',' );
 
 export async function fetchSyncableSites(
 	token: string,
-	options: { connectedSiteIds?: number[]; planRequired?: boolean } = {}
+	options: { connectedSiteIds?: number[]; planRequired?: boolean; includeAgentIcons?: boolean } = {}
 ): Promise< SyncSite[] > {
 	const wpcom = wpcomClient( token );
+	const includeAgentIcons = options.includeAgentIcons !== false;
 
 	const rawResponse = await wpcom.req.get(
 		{
@@ -48,7 +48,7 @@ export async function fetchSyncableSites(
 			path: '/me/sites',
 		},
 		{
-			fields: SITE_FIELDS,
+			fields: includeAgentIcons ? `${ SITE_FIELDS },site_agent_icon` : SITE_FIELDS,
 			filter: 'atomic,wpcom',
 			options: 'created_at',
 			site_activity: 'active',
@@ -56,17 +56,18 @@ export async function fetchSyncableSites(
 	);
 
 	const parsed = sitesEndpointResponseSchema.parse( rawResponse );
-	return Promise.all( transformSitesResponse( parsed.sites, options ).map( withAgentIcons ) );
+	const sites = transformSitesResponse( parsed.sites, options );
+	return Promise.all( sites.map( ( site ) => withAgentIcons( site, includeAgentIcons ) ) );
 }
 
 // Swaps each site agent's avatar URL for the image itself, or drops an avatar that can't be read.
-async function withAgentIcons( site: SyncSite ): Promise< SyncSite > {
+async function withAgentIcons( site: SyncSite, includeAgentIcons: boolean ): Promise< SyncSite > {
 	if ( ! site.agents?.some( ( agent ) => agent.icon ) ) {
 		return site;
 	}
 	const agents = await Promise.all(
 		site.agents.map( async ( { icon, ...agent } ) => {
-			const image = icon ? await readAgentIcon( icon ) : undefined;
+			const image = includeAgentIcons && icon ? await readAgentIcon( icon ) : undefined;
 			return image ? { ...agent, icon: image } : agent;
 		} )
 	);

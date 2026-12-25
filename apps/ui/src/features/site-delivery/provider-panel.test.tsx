@@ -243,6 +243,8 @@ it( 'checks only the selected destination in the background and refreshes the ot
 		expect( connector.getSitePublishStatus ).not.toHaveBeenCalled();
 	} finally {
 		unmount();
+		// jsdom runs no more animation frames if the timer for its next one goes away with the fake timers.
+		vi.runOnlyPendingTimers();
 		vi.useRealTimers();
 	}
 } );
@@ -1759,8 +1761,7 @@ it( 'offers WordPress.com directly when Spacefast is the only connected destinat
 it( 'connects Spacefast from the destination picker and returns to publishing', async () => {
 	const signIn = {
 		url: 'https://auth.example.test/spacefast',
-		code: 'ABCD-EFGH',
-		handoff: { deviceCode: 'device-1' },
+		handoff: { attemptId: 'attempt-1' },
 	};
 	const { connector, user } = setup( {
 		getAuthUser: async () => null,
@@ -1792,12 +1793,10 @@ it( 'connects Spacefast from the destination picker and returns to publishing', 
 		await within( panel ).findByRole( 'button', { name: 'Connect to Spacefast' } )
 	);
 	let dialog = await screen.findByRole( 'dialog', { name: 'Connect to Spacefast' } );
-	expect( await within( dialog ).findByText( signIn.code ) ).toBeVisible();
 	expect(
-		within( dialog ).getByText(
-			'Make sure the codes match in your browser, then approve the connection.'
-		)
+		await within( dialog ).findByText( 'Approve the connection in your browser.' )
 	).toBeVisible();
+	expect( within( dialog ).queryByRole( 'button', { name: 'Copy code' } ) ).not.toBeInTheDocument();
 	expect( screen.queryByRole( 'dialog', { name: 'Publish' } ) ).not.toBeInTheDocument();
 	await waitFor( () =>
 		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith( signIn.url )
@@ -1810,7 +1809,7 @@ it( 'connects Spacefast from the destination picker and returns to publishing', 
 	expect( destination ).toHaveAccessibleDescription( 'Spacefast' );
 	await user.click( screen.getByRole( 'button', { name: 'Connect to Spacefast' } ) );
 	dialog = await screen.findByRole( 'dialog', { name: 'Connect to Spacefast' } );
-	expect( await within( dialog ).findByText( signIn.code ) ).toBeVisible();
+	expect( await within( dialog ).findByText( 'Waiting for approval…' ) ).toBeVisible();
 	await waitFor( () => expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 2 ) );
 	await user.click( within( dialog ).getByRole( 'button', { name: 'Continue on Spacefast' } ) );
 	expect( connector.openExternalUrl ).toHaveBeenCalledTimes( 3 );
@@ -1838,8 +1837,7 @@ it( 'returns to existing sites after connecting Spacefast', async () => {
 	} );
 	connector.startProviderConnect.mockResolvedValue( {
 		url: 'https://auth.example.test/spacefast',
-		code: 'ABCD-EFGH',
-		handoff: { deviceCode: 'device-1' },
+		handoff: { attemptId: 'attempt-1' },
 	} );
 	let approve!: () => void;
 	connector.connectProvider.mockReturnValue(
@@ -1855,7 +1853,7 @@ it( 'returns to existing sites after connecting Spacefast', async () => {
 	await openExistingSitePicker( user );
 	await user.click( screen.getByRole( 'button', { name: 'Connect to Spacefast' } ) );
 	const signIn = await screen.findByRole( 'dialog', { name: 'Connect to Spacefast' } );
-	expect( await within( signIn ).findByText( 'ABCD-EFGH' ) ).toBeVisible();
+	expect( await within( signIn ).findByText( 'Waiting for approval…' ) ).toBeVisible();
 	await act( async () => approve() );
 	const step = await screen.findByRole( 'dialog', { name: 'Choose an existing site' } );
 	expect(
@@ -1946,11 +1944,7 @@ it( 'does not open Spacefast if its connection dialog is closed before the link 
 		getRemoteSites: async () => [],
 		getSnapshots: async () => [],
 	} );
-	let finishStart!: ( value: {
-		url: string;
-		code: string;
-		handoff: Record< string, string >;
-	} ) => void;
+	let finishStart!: ( value: { url: string; handoff: Record< string, string > } ) => void;
 	connector.startProviderConnect.mockReturnValue(
 		new Promise( ( resolve ) => ( finishStart = resolve ) )
 	);
@@ -1962,7 +1956,7 @@ it( 'does not open Spacefast if its connection dialog is closed before the link 
 	const dialog = await screen.findByRole( 'dialog', { name: 'Connect to Spacefast' } );
 	await user.click( within( dialog ).getByRole( 'button', { name: 'Close' } ) );
 	await act( async () =>
-		finishStart( { url: 'https://auth.example.test/spacefast', code: 'ABCD', handoff: {} } )
+		finishStart( { url: 'https://auth.example.test/spacefast', handoff: {} } )
 	);
 	await waitFor( () => expect( connector.connectProvider ).toHaveBeenCalledOnce() );
 	expect( connector.openExternalUrl ).not.toHaveBeenCalled();

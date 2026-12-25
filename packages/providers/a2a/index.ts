@@ -243,6 +243,8 @@ type ConnectionOptions = Partial< A2AConversation > & {
 	// Who the message mentions, for a site that routes it among its agents. Without
 	// this, even empty, the chat has one agent and shows only the task's own reply.
 	mentions?: Mention[];
+	// What was said in the chat out of the agent's sight, sent ahead of the message.
+	missed?: string;
 	// Called as each turn settles, including one that fails after the server named its context.
 	onConversation?: ( conversation: A2AConversation ) => void;
 } & ( EndpointOptions | { resolve: ( signal?: AbortSignal ) => Promise< EndpointOptions > } );
@@ -527,7 +529,10 @@ async function runTurn(
 					messageId: crypto.randomUUID(),
 					contextId: connection.contextId,
 					taskId: connection.taskId,
-					parts: messageParts( context ),
+					parts: [
+						...( connection.missed ? [ { text: connection.missed } ] : [] ),
+						...messageParts( context ),
+					],
 					...( connection.client && { extensions: [ CLIENT_CONTEXT_EXTENSION ] } ),
 					...( ( connection.client || connection.mentions?.length ) && {
 						metadata: {

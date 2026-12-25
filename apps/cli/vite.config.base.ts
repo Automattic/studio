@@ -313,6 +313,8 @@ export const baseConfig = defineConfig( {
 			'@studio/agent': resolve( __dirname, '../../packages/agent' ),
 			'@studio/providers': resolve( __dirname, '../../packages/providers' ),
 			'@studio/design-md': resolve( __dirname, '../../packages/design-md/index.ts' ),
+			'@studio/blocks-engine': resolve( __dirname, '../../packages/blocks-engine/index.ts' ),
+			'@studio/images': resolve( __dirname, '../../packages/images/index.ts' ),
 			// The `studio ui` local server (apps/local) is bundled into the CLI
 			// from source, the same way `@studio/common` is.
 			'@studio/local': resolve( __dirname, '../local/src' ),

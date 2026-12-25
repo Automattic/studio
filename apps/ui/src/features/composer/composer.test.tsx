@@ -94,7 +94,7 @@ function sessionContextEntry( provider: string ): SessionEntry {
 		parentId: null,
 		timestamp: '2026-06-26T12:00:00.000Z',
 		customType: 'studio.session_context',
-		data: { provider, model: 'claude-sonnet-5-5' },
+		data: { provider, model: 'claude-sonnet-5-6' },
 	} as SessionEntry;
 }
 
@@ -598,6 +598,14 @@ describe( 'Chat composer', () => {
 		expect( skillEditor().state.selection.main.head ).toBe( 'Please /annotate '.length );
 		expect( onSend ).not.toHaveBeenCalled();
 		await waitFor( () => expect( screen.queryByRole( 'listbox' ) ).not.toBeInTheDocument() );
+	} );
+
+	it( 'names the command of a skill found by typing it', async () => {
+		const { input } = await setup();
+		setComposerText( input, '/need' );
+		expect( await screen.findByRole( 'option', { name: /^Performance audit/ } ) ).toHaveTextContent(
+			'/need-for-speed'
+		);
 	} );
 
 	it( 'shows the authored description of a built-in skill', async () => {
@@ -1291,7 +1299,7 @@ describe( 'Composer model picker', () => {
 		fireEvent.click( trigger );
 		await screen.findByRole( 'menuitemradio', { name: /^Fast/ } );
 		expect(
-			screen.queryByRole( 'menuitemradio', { name: /^Sonnet 5.5/ } )
+			screen.queryByRole( 'menuitemradio', { name: /^Sonnet 5.6/ } )
 		).not.toBeInTheDocument();
 	} );
 
@@ -1379,9 +1387,9 @@ describe( 'Composer model picker', () => {
 
 		fireEvent.click( await modelButton() );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
-		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: /^Sonnet 5.5/ } ) );
+		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: /^Sonnet 5.6/ } ) );
 		const dialog = await screen.findByRole( 'dialog', {
-			name: 'Start a new chat with Sonnet 5.5?',
+			name: 'Start a new chat with Sonnet 5.6?',
 		} );
 		expect( connector.createSession ).not.toHaveBeenCalled();
 		expect( dialog ).toHaveAccessibleDescription(
@@ -1398,7 +1406,7 @@ describe( 'Composer model picker', () => {
 		expect( connector.setSessionProvider ).toHaveBeenCalledWith(
 			'fresh-session',
 			'anthropic',
-			'claude-sonnet-5-5'
+			'claude-sonnet-5-6'
 		);
 		const cached = queryClient.getQueryData< LoadedAiSession >( [
 			...SESSIONS_QUERY_KEY,
@@ -1408,7 +1416,7 @@ describe( 'Composer model picker', () => {
 		expect( cached?.entries ).toEqual( [
 			expect.objectContaining( {
 				customType: 'studio.session_context',
-				data: { provider: 'anthropic-api-key', model: 'claude-sonnet-5-5' },
+				data: { provider: 'anthropic-api-key', model: 'claude-sonnet-5-6' },
 			} ),
 		] );
 	} );
@@ -1601,12 +1609,12 @@ describe( 'Composer sending', () => {
 		const connector = createFakeConnector( {}, { getAiSettings: async () => ANTHROPIC_KEY } );
 		connector.getStudioAssistantQuota.mockResolvedValue( OUT_OF_CREDITS );
 		const { input, onSend } = await setup(
-			{ model: 'claude-sonnet-5-5', entries: [ sessionContextEntry( 'anthropic' ) ] },
+			{ model: 'claude-sonnet-5-6', entries: [ sessionContextEntry( 'anthropic' ) ] },
 			connector
 		);
 		const trigger = await modelButton();
 		await waitFor( () =>
-			expect( trigger ).toHaveAccessibleDescription( 'Sonnet 5.5 · Anthropic' )
+			expect( trigger ).toHaveAccessibleDescription( 'Sonnet 5.6 · Anthropic' )
 		);
 
 		setComposerText( input, 'One more' );
@@ -2109,7 +2117,7 @@ it( 'opens the new provider chat from its notification after dismissal', async (
 	setComposerText( input, 'Keep working on the footer' );
 	fireEvent.click( await modelButton() );
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
-	fireEvent.click( await screen.findByRole( 'menuitemradio', { name: /^Sonnet 5.5/ } ) );
+	fireEvent.click( await screen.findByRole( 'menuitemradio', { name: /^Sonnet 5.6/ } ) );
 	const dialog = within( await screen.findByRole( 'dialog', { name: /Start a new chat/ } ) );
 	fireEvent.click( dialog.getByRole( 'button', { name: 'Start new chat' } ) );
 	await waitFor( () => expect( connector.createSession ).toHaveBeenCalledOnce() );

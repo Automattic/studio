@@ -154,12 +154,14 @@ export async function main() {
 			{ registerCommand: registerAiCommand },
 			{ registerCommand: registerAiConnectCommand },
 			{ registerCommand: registerAiSignInPreviewCommand },
+			{ registerCommand: registerAiOrganizationCommand, registerBotCommand: registerAiBotCommand },
 			{ setSshAgentHost },
 			{ sshAgentHost },
 		] = await Promise.all( [
 			import( 'cli/commands/ai' ),
 			import( 'cli/commands/ai/connect' ),
 			import( 'cli/commands/ai/sign-in-preview' ),
+			import( 'cli/commands/ai/organization' ),
 			import( '@studio/providers/services' ),
 			import( '@studio/common/lib/ssh-agent-host' ),
 		] );
@@ -167,6 +169,8 @@ export async function main() {
 		registerAiCommand( aiYargs );
 		registerAiConnectCommand( aiYargs );
 		registerAiSignInPreviewCommand( aiYargs );
+		registerAiOrganizationCommand( aiYargs );
+		registerAiBotCommand( aiYargs );
 		aiYargs.command(
 			'sessions',
 			__( 'List, resume, and delete code sessions' ),
@@ -278,6 +282,25 @@ export async function main() {
 		'checkpoint',
 		__( 'Save and restore checkpoints of a site’s files and database' ),
 		checkpointCommandBuilder
+	);
+
+	studioArgv.command(
+		'email',
+		__( 'Read the email a site sent, which WordPress Studio saves instead of delivering' ),
+		async ( emailYargs ) => {
+			const [
+				{ registerCommand: registerEmailListCommand },
+				{ registerCommand: registerEmailShowCommand },
+			] = await Promise.all( [
+				import( 'cli/commands/email/list' ),
+				import( 'cli/commands/email/show' ),
+			] );
+			registerEmailListCommand( emailYargs );
+			registerEmailShowCommand( emailYargs );
+			emailYargs
+				.version( false )
+				.demandCommand( 1, __( 'You must provide a valid email command' ) );
+		}
 	);
 
 	studioArgv.command( {

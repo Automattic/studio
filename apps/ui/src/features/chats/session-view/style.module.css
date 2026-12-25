@@ -66,7 +66,6 @@
 	flex-direction: column;
 	overflow-x: hidden;
 	overflow-y: auto;
-	scrollbar-gutter: stable both-edges;
 	scrollbar-width: thin;
 	overscroll-behavior-y: contain;
 	padding-block-end: var( --chat-bottom-inset );
@@ -132,10 +131,11 @@
 
 /* The conversation and the composer share one reading column. */
 .column {
-	max-width: min(
+	--column-width: min(
 		var( --column-max-width ),
 		var( --content-column-width, 100cqi ) - 2 * var( --space-chat-gutter )
 	);
+	max-width: var( --column-width );
 	margin: 0 auto;
 }
 
@@ -153,6 +153,9 @@
 
 .conversationSpacing {
 	padding-block: var( --space-4 ) var( --space-10 );
+	/* Center on the pane, not the space beside the scrollbar, to stay aligned with
+	   the composer. Safari misplaces content with scrollbar-gutter's both-edges. */
+	margin-inline-start: calc( ( 100cqi - var( --column-width ) ) / 2 );
 }
 
 /* Anchors the scroll-to-latest button to the composer column, floating it

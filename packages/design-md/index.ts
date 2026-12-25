@@ -214,11 +214,15 @@ export function themeJsonFromDesign(
 			...settings,
 			color: {
 				...( settings.color as object ),
-				palette: colors.map( ( [ slug, value ] ) => ( {
-					slug,
-					color: value,
-					name: titleCase( slug ),
-				} ) ),
+				// WordPress's own presets would win over the design's of the same name.
+				defaultPalette: false,
+				palette: textFirst(
+					colors.map( ( [ slug, value ] ) => ( {
+						slug,
+						color: value,
+						name: titleCase( slug ),
+					} ) )
+				),
 			},
 			...( families.size && {
 				typography: {
@@ -236,6 +240,7 @@ export function themeJsonFromDesign(
 							size: dimension( style.fontSize ),
 							name: titleCase( slug ),
 						} ) ),
+					defaultFontSizes: false,
 				},
 			} ),
 			...( spacing.length && {
@@ -296,6 +301,16 @@ export function themeJsonFromDesign(
 			plural( spacing.length, 'spacing step', 'spacing steps' ),
 		].join( ', ' ),
 	};
+}
+
+/**
+ * WordPress prints a preset's class in palette order, and the `text` one, `has-text-color`,
+ * is also on every block with a text color: a color listed before it would lose to it.
+ */
+function textFirst< T extends { slug?: unknown } >( palette: T[] ): T[] {
+	return [ ...palette ].sort(
+		( a, b ) => Number( b.slug === 'text' ) - Number( a.slug === 'text' )
+	);
 }
 
 // A pill radius turns a textarea into a stadium that clips its text, so form
@@ -755,12 +770,14 @@ export function applyDesignToThemeJson(
 		const current = presets( settings, group, list );
 		const index = current.findIndex( ( entry ) => entry.slug === preset.slug );
 		if ( index === -1 || replace ) {
+			const updated =
+				index === -1
+					? [ ...current, preset ]
+					: current.map( ( entry, position ) => ( position === index ? preset : entry ) );
 			settings = setIn(
 				settings,
 				[ group, list ],
-				index === -1
-					? [ ...current, preset ]
-					: current.map( ( entry, position ) => ( position === index ? preset : entry ) )
+				list === 'palette' ? textFirst( updated ) : updated
 			);
 		}
 	};

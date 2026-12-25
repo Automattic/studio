@@ -9,13 +9,24 @@ input,
 textarea,
 [role='button'],
 [data-base-ui-portal],
-[data-base-ui-portal] *,
-/* Menus and dialogs dismiss from the title bar; guidance tips keep it draggable. */
-body:has(
-	[data-base-ui-portal]
-		:is([role='menu'], [role='dialog'])[data-open]:not([data-preserve-window-drag])
-) * {
+[data-base-ui-portal] * {
 	-webkit-app-region: no-drag;
+}
+
+/* Menus and dialogs dismiss from the title bar; guidance tips keep it draggable. The elements read
+   the state from a property: `body:has( … ) *` restyles the whole page whenever any of it changes. */
+body:has(
+		[data-base-ui-portal]
+			:is( [role='menu'], [role='dialog'] )[data-open]:not( [data-preserve-window-drag] )
+	) {
+	--window-drag: off;
+}
+
+@container style( --window-drag: off ) {
+	* {
+		/* eslint-disable-next-line css/no-important -- Drag regions are set by class, which `*` can't beat. */
+		-webkit-app-region: no-drag !important;
+	}
 }
 
 /* Text that is working: a highlight band sweeps across it, dimming it in light

@@ -2,6 +2,7 @@ import '@studio/agent/node/platform';
 import {
 	bindConversationTools,
 	bindStudioTools,
+	bindWorkOfArtTools,
 	type ConversationToolsOptions,
 	type StudioToolsOptions,
 } from '@studio/agent/core/tools';
@@ -70,7 +71,6 @@ export function studioToolDefinitions( host: StudioAgentHost ): StudioToolDefini
 		scaffoldThemeTool,
 		pickDesignTool,
 		composeSectionsTool,
-		validateBlocksTool,
 		takeScreenshotTool,
 		inspectDesignTool,
 		generateImagesTool,
@@ -137,6 +137,7 @@ export function resolveExternalTools(
 ): AnyStudioAgentTool[] {
 	const tools = [
 		...resolveStudioTools( host, options ),
+		bindTool( validateBlocksTool, host ),
 		bindTool(
 			createPresentDesignOptionsTool( {
 				imageLink: options.imageLink,
@@ -145,6 +146,7 @@ export function resolveExternalTools(
 			} ),
 			host
 		),
+		...bindWorkOfArtTools( host, options ),
 	] as AnyStudioAgentTool[];
 	const notes = createResultNotes();
 	return [ bindTool( createStudioInstructionsTool( tools, hostSkills ), host ), ...tools ].map(

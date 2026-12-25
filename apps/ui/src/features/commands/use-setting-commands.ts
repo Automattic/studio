@@ -115,10 +115,12 @@ export function useSettingCommands(
 		hasAiProviderChoice: hasAiProviderChoice( aiSettings ),
 		chatArchivePreference: preferences?.confirmChatArchive !== undefined,
 		followUpPreference: preferences?.followUpBehavior !== undefined,
+		experimentalFeatures: preferences?.experimentalFeatures,
 		localMachine: connector.capabilities.localMachine,
 		loopbackSignIn: connector.capabilities.loopbackSignIn,
 		globalSkills: connector.capabilities.globalSkills,
 		checkpoints: connector.capabilities.checkpoints,
+		bots: connector.capabilities.localMachine && preferences?.multiplayer,
 		toggles,
 		actions: {
 			'reset-appearance': {

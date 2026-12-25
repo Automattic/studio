@@ -366,6 +366,21 @@ export function SiteList( {
 			),
 		[ saveAsync ]
 	);
+	const openingSite = useRef< SiteDetails >( undefined );
+	// Mounting a site's workspace blocks painting, so the unfolded row gets a frame of its own first.
+	const openSiteAfterPaint = useCallback(
+		( site: SiteDetails ) => {
+			openingSite.current = site;
+			requestAnimationFrame( () =>
+				setTimeout( () => {
+					if ( openingSite.current !== site ) return;
+					openingSite.current = undefined;
+					openSite( site );
+				} )
+			);
+		},
+		[ openSite ]
+	);
 	const selectSite = useCallback(
 		( site: SiteDetails ) => {
 			if ( narrow ) {
@@ -374,13 +389,25 @@ export function SiteList( {
 				if ( site.id === activeSiteKey ) return;
 			} else if ( sections ) {
 				toggle( site.id );
-				if ( site.id === activeChatSiteKey ) return;
+				if ( site.id === activeChatSiteKey ) openingSite.current = undefined;
+				else openSiteAfterPaint( site );
+				return;
 			} else {
 				onSiteOpen?.();
 			}
 			openSite( site );
 		},
-		[ activeChatSiteKey, activeSiteKey, narrow, onSiteOpen, openSite, preview, sections, toggle ]
+		[
+			activeChatSiteKey,
+			activeSiteKey,
+			narrow,
+			onSiteOpen,
+			openSite,
+			openSiteAfterPaint,
+			preview,
+			sections,
+			toggle,
+		]
 	);
 	const renderSiteRow = ( row: SiteRow, itemProps?: ReorderableItemProps ) => {
 		const ownsActiveChat = row.site.id === activeChatSiteKey;

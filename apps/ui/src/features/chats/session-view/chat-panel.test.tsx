@@ -672,7 +672,7 @@ describe( 'Chat target selection', () => {
 				.queryAllByRole( 'menuitemradio' )
 				.filter( ( row ) => row.getAttribute( 'aria-description' ) === 'Needs credits' )
 		).toHaveLength( connections.signedIn ? 2 : 0 );
-		for ( const name of [ 'Sonnet 5.5', 'Opus 5.5' ] ) {
+		for ( const name of [ 'Sonnet 5.6', 'Opus 5.6' ] ) {
 			expect( !! screen.queryByRole( 'menuitemradio', { name: new RegExp( `^${ name }` ) } ) ).toBe(
 				connections.hasAnthropicApiKey
 			);
@@ -723,23 +723,23 @@ describe( 'Chat target selection', () => {
 		setComposerText( input, 'Preserve this draft' );
 		fireEvent.click( screen.getByRole( 'button', { name: 'Model' } ) );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Other models/ } ) );
-		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: /^Opus 5.5/ } ) );
+		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: /^Opus 5.6/ } ) );
 		await waitFor( () =>
-			expect( connector.setSessionModel ).toHaveBeenCalledWith( 'chat', 'claude-opus-5-5' )
+			expect( connector.setSessionModel ).toHaveBeenCalledWith( 'chat', 'claude-opus-5-6' )
 		);
 		expect(
 			composerText( screen.getByRole( 'combobox', { name: 'Message WordPress Studio' } ) )
 		).toBe( 'Preserve this draft' );
 		expect( screen.getByRole( 'button', { name: 'Model' } ) ).toHaveAttribute(
 			'aria-description',
-			'Opus 5.5 · Anthropic'
+			'Opus 5.6 · Anthropic'
 		);
 	} );
 
 	it.each( [ false, true ] )(
 		'starts a pinned model with its saved effort or a chat override (override %s)',
 		async ( override ) => {
-			const model = 'claude-sonnet-5-5';
+			const model = 'claude-sonnet-5-6';
 			const key = 'anthropic:' + model;
 			const connector = createFakeConnector(
 				{ sites: [ makeSite( { id: 'one', running: true } ) ] },
@@ -774,14 +774,14 @@ describe( 'Chat target selection', () => {
 	it.each( [ 'high', undefined ] as const )(
 		'applies the new provider effort when two providers share a model ID (%s)',
 		async ( effort ) => {
-			const model = 'claude-sonnet-5-5';
+			const model = 'claude-sonnet-5-6';
 			const key = `github-copilot:${ model }`;
 			const provider = 'github-copilot';
 			const settings = aiSettings( 'anthropic', [ 'anthropic', provider ] );
 			settings.accounts[ provider ] = {
 				connected: true,
 				method: 'github',
-				models: [ { id: model } ],
+				models: [ { id: model, label: 'Sonnet 5.6' } ],
 			};
 			const entries = [
 				{ type: 'custom', customType: 'studio.user_prompt', data: { text: 'Hello' } },
@@ -803,7 +803,7 @@ describe( 'Chat target selection', () => {
 			expect( picker ).toHaveTextContent( 'Low' );
 			fireEvent.click( picker );
 			const copilot = await screen.findByRole( 'menuitemradio', {
-				name: 'Sonnet 5.5',
+				name: 'Sonnet 5.6',
 				checked: false,
 			} );
 			expect( copilot ).toHaveAttribute( 'aria-description', 'GitHub Copilot' );
@@ -816,7 +816,7 @@ describe( 'Chat target selection', () => {
 					effort ?? 'default'
 				)
 			);
-			expect( picker ).toHaveTextContent( effort ? 'High' : /^Sonnet 5\.5$/ );
+			expect( picker ).toHaveTextContent( effort ? 'High' : /^Sonnet 5\.6$/ );
 		}
 	);
 
@@ -830,7 +830,7 @@ describe( 'Chat target selection', () => {
 			} as SessionEntry );
 		} );
 		const picker = screen.getByRole( 'button', { name: 'Model' } );
-		expect( picker ).toHaveTextContent( /^Sonnet 5\.5$/ );
+		expect( picker ).toHaveTextContent( /^Sonnet 5\.6$/ );
 		fireEvent.click( picker );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Effort/ } ) );
 		expect( await screen.findByRole( 'menuitemradio', { name: 'Medium' } ) ).toBeChecked();
@@ -838,19 +838,19 @@ describe( 'Chat target selection', () => {
 		await waitFor( () =>
 			expect( picker ).toHaveAttribute(
 				'aria-description',
-				'Sonnet 5.5 · Anthropic · Thinking: Off'
+				'Sonnet 5.6 · Anthropic · Thinking: Off'
 			)
 		);
 		expect( connector.setSessionThinking ).toHaveBeenCalledWith(
 			'chat',
-			'claude-sonnet-5-5',
+			'claude-sonnet-5-6',
 			'off'
 		);
 		expect( picker ).toHaveTextContent( 'Off' );
 		fireEvent.click( picker );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: /^Effort/ } ) );
 		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'Medium' } ) );
-		await waitFor( () => expect( picker ).toHaveTextContent( /^Sonnet 5\.5$/ ) );
+		await waitFor( () => expect( picker ).toHaveTextContent( /^Sonnet 5\.6$/ ) );
 	} );
 
 	it( 'shows an explicit local model effort and leaves its server default unlabeled', async () => {

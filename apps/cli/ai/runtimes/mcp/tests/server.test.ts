@@ -10,6 +10,7 @@ import {
 	type JSONRPCMessage,
 } from '@modelcontextprotocol/server';
 import { updateConfig } from '@studio/common/lib/config/store';
+import { getPushUsersWarning } from '@studio/common/lib/sync/push-warnings';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetLocaleData, setLocaleData } from '@wordpress/i18n';
 import { cliAgentHost } from 'cli/ai/host';
@@ -228,6 +229,15 @@ it( 'lets a client keep what a build of Studio fixes, and not the tools', async 
 	await client.close();
 } );
 
+it( 'offers explicit block validation to external agents', async () => {
+	const client = await connect( 'new' );
+	try {
+		expect( ( await client.tools() ).map( ( tool ) => tool.name ) ).toContain( 'validate_blocks' );
+	} finally {
+		await client.close();
+	}
+} );
+
 it( 'serves a page to a client that asks for it before it lists the tools', async () => {
 	const apps = await connect( 'new', 'some-agent', APPS );
 	const read = await apps.request< { contents: { uri: string }[] } >( 'resources/read', {
@@ -412,7 +422,11 @@ describe.each( [ 'old', 'new' ] as const )(
 				await client.close();
 			} );
 
-			it( 'names the remote site that a push replaces', async () => {
+			it.each( [
+				[ 'all', true ],
+				[ 'plugins, sqls', true ],
+				[ 'plugins,themes', false ],
+			] )( 'names the remote site that a push of %s replaces', async ( options, warnsOfUsers ) => {
 				vi.spyOn( cliAgentHost.sync, 'connectedSites' ).mockResolvedValue( [
 					{ provider: 'wpcom', site: { id: 123, name: 'Live Blog', url: 'https://example.com' } },
 				] as Awaited< ReturnType< typeof cliAgentHost.sync.connectedSites > > );
@@ -421,12 +435,13 @@ describe.each( [ 'old', 'new' ] as const )(
 
 				const { question } = await client.callAndAnswer(
 					'site_push',
-					{ nameOrPath: 'My Blog', remoteSite: 'https://example.com' },
+					{ nameOrPath: 'My Blog', remoteSite: 'https://example.com', options },
 					'decline'
 				);
 
 				expect( question ).toBe(
-					'Push "My Blog" to Live Blog (https://example.com)? This replaces what is on the remote site.'
+					'Push "My Blog" to Live Blog (https://example.com)? This replaces what is on the remote site.' +
+						( warnsOfUsers ? ` ${ getPushUsersWarning() }` : '' )
 				);
 				expect( push ).not.toHaveBeenCalled();
 				await client.close();

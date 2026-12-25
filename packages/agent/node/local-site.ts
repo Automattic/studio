@@ -1,4 +1,5 @@
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import type { HostSite, StudioAgentHost } from '@studio/agent/core/host';
 import type { SiteAccess } from '@studio/agent/core/site-access';
@@ -21,6 +22,16 @@ export function localSite( host: StudioAgentHost, site: HostSite ): SiteAccess {
 				const stats = await stat( resolve( file ) ).catch( () => undefined );
 				return stats && ( stats.isDirectory() ? 'directory' : 'file' );
 			},
+		},
+		withDraft: async ( content, run ) => {
+			const dir = await mkdtemp( path.join( os.tmpdir(), 'studio-post-' ) );
+			try {
+				const file = path.join( dir, 'post.html' );
+				await writeFile( file, content );
+				return await run( file );
+			} finally {
+				await rm( dir, { recursive: true, force: true } );
+			}
 		},
 		resolve,
 		wpCli: ( args, signal ) => host.sites.wpCli( site, args, signal ),

@@ -79,6 +79,7 @@ function mockWpCli( exitCode = 0 ) {
 }
 
 afterEach( () => {
+	vi.restoreAllMocks();
 	vi.clearAllMocks();
 	for ( const root of roots.splice( 0 ) ) {
 		fs.rmSync( root, { recursive: true, force: true } );
@@ -120,6 +121,88 @@ describe( 'exportStaticSite', () => {
 			count: 0,
 		} );
 		database.close();
+	} );
+
+	it( 'moves the finished export over an explicitly replaceable folder', async () => {
+		const site = createSite();
+		const outputDir = tempDir();
+		fs.writeFileSync( path.join( outputDir, 'old.html' ), 'old' );
+		mockWpCli();
+		const rename = vi.spyOn( fs.promises, 'rename' );
+
+		await exportStaticSite( {
+			site,
+			sourceUrl: 'http://localhost:8881',
+			outputDir,
+			overwrite: true,
+		} );
+
+		expect( rename ).toHaveBeenCalledWith(
+			expect.stringContaining( '.studio-static-export-' ),
+			outputDir
+		);
+		expect( fs.readdirSync( outputDir ) ).toEqual( [ 'index.html' ] );
+		expect( stagingDirs( site ) ).toEqual( [] );
+	} );
+
+	it.each( [ 'EXDEV', 'EACCES', 'EPERM', 'EBUSY' ] )(
+		'copies when a move fails with %s',
+		async ( code ) => {
+			const site = createSite();
+			const outputDir = path.join( tempDir(), 'new', 'out' );
+			mockWpCli();
+			vi.spyOn( fs.promises, 'rename' ).mockRejectedValueOnce(
+				Object.assign( new Error(), { code } )
+			);
+
+			await exportStaticSite( { site, sourceUrl: 'http://localhost:8881', outputDir } );
+
+			expect( fs.readFileSync( path.join( outputDir, 'index.html' ), 'utf8' ) ).toBe(
+				'http://localhost:8881'
+			);
+			expect( stagingDirs( site ) ).toEqual( [] );
+		}
+	);
+
+	it( 'keeps a hard-linked file independent of the original', async () => {
+		const site = createSite();
+		const outputDir = tempDir();
+		const original = path.join( site.path, 'asset.txt' );
+		fs.writeFileSync( original, 'original' );
+		mockWpCli();
+
+		await exportStaticSite( {
+			site,
+			sourceUrl: 'http://localhost:8881',
+			outputDir,
+			onProgress: () =>
+				fs.linkSync(
+					original,
+					path.join( site.path, stagingDirs( site )[ 0 ], 'output', 'asset.txt' )
+				),
+		} );
+
+		fs.writeFileSync( path.join( outputDir, 'asset.txt' ), 'changed' );
+		expect( fs.readFileSync( original, 'utf8' ) ).toBe( 'original' );
+	} );
+
+	it( 'does not remove files added to an empty destination during the crawl', async () => {
+		const site = createSite();
+		const outputDir = tempDir();
+		const keep = path.join( outputDir, 'index.html' );
+		mockWpCli();
+
+		await expect(
+			exportStaticSite( {
+				site,
+				sourceUrl: 'http://localhost:8881',
+				outputDir,
+				onProgress: () => fs.writeFileSync( keep, 'new' ),
+			} )
+		).rejects.toThrow();
+
+		expect( fs.readFileSync( keep, 'utf8' ) ).toBe( 'new' );
+		expect( stagingDirs( site ) ).toEqual( [] );
 	} );
 
 	it( 'reports a failed export and cleans up the staging directory', async () => {

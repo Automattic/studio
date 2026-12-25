@@ -94,9 +94,7 @@ export async function exportStaticSite( {
 			);
 		}
 
-		await fs.promises.rm( outputDir, { recursive: true, force: true } );
-		await fs.promises.mkdir( path.dirname( outputDir ), { recursive: true } );
-		await fs.promises.cp( path.join( stagingDir, 'output' ), outputDir, { recursive: true } );
+		await deliverExport( path.join( stagingDir, 'output' ), outputDir, overwrite );
 
 		// URLs of the pages and files the driver could not export.
 		const skippedUrls: string[] = await fs.promises
@@ -108,6 +106,66 @@ export async function exportStaticSite( {
 		forgetStaging();
 		await removeStaging();
 	}
+}
+
+// Moving a relative symlink can change its target. A hard link would keep the exported
+// file tied to the original. Keep copy semantics for those and other unusual entries.
+async function canMoveExport( directory: string ): Promise< boolean > {
+	if ( ! ( await fs.promises.lstat( directory ) ).isDirectory() ) {
+		return false;
+	}
+	const entries = await fs.promises.readdir( directory, { recursive: true, withFileTypes: true } );
+	const batchSize = 64;
+	for ( let i = 0; i < entries.length; i += batchSize ) {
+		const batch = entries.slice( i, i + batchSize );
+		const stats = await Promise.all(
+			batch.map( ( entry ) => fs.promises.lstat( path.join( entry.parentPath, entry.name ) ) )
+		);
+		if (
+			stats.some( ( stat ) => ! stat.isDirectory() && ! ( stat.isFile() && stat.nlink === 1 ) )
+		) {
+			return false;
+		}
+	}
+	return true;
+}
+
+async function deliverExport(
+	source: string,
+	destination: string,
+	overwrite: boolean
+): Promise< void > {
+	const move = await canMoveExport( source );
+	if ( overwrite ) {
+		await fs.promises.rm( destination, { recursive: true, force: true } );
+	} else {
+		// Don't delete files that appeared while the site was being crawled.
+		try {
+			await fs.promises.rmdir( destination );
+		} catch ( error ) {
+			if ( ( error as NodeJS.ErrnoException ).code !== 'ENOENT' ) {
+				throw error;
+			}
+		}
+	}
+	await fs.promises.mkdir( path.dirname( destination ), { recursive: true } );
+	if ( move ) {
+		try {
+			await fs.promises.rename( source, destination );
+			return;
+		} catch ( error ) {
+			// The output may live on another drive or be open in another program on Windows.
+			const { code } = error as NodeJS.ErrnoException;
+			if ( code !== 'EXDEV' && code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY' ) {
+				throw error;
+			}
+		}
+	}
+	await fs.promises.cp( source, destination, {
+		recursive: true,
+		force: false,
+		errorOnExist: true,
+	} );
 }
 
 function isSameOrInside( child: string, parent: string ): boolean {

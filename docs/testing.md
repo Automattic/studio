@@ -34,10 +34,10 @@ The Lint check runs `npm run lint`, `npm run knip` and `npm run typecheck`, then
   node apps/cli/dist/cli/main.mjs site list
   ```
 
-- Run every suite the way CI does, one file at a time:
+- Run every suite the way CI does, three files at a time:
 
   ```bash
-  npm test -- --project cli --tagsFilter='e2e' --no-file-parallelism .e2e.test.ts
+  npm test -- --project cli --tagsFilter='e2e' --maxWorkers=3 .e2e.test.ts
   ```
 
 - The harness, [`cli-e2e.ts`](../apps/cli/commands/site/tests/helpers/cli-e2e.ts), gives each test its own config directory, sites directory, daemon and ports, so tests never touch your sites. It shares `~/.studio/php-bin`, so the first run downloads PHP, and the Blueprint suites need the network.

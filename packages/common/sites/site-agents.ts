@@ -25,7 +25,14 @@ const outputSchema = z.object( {
 	policy: z.record( z.string(), z.unknown() ).optional(),
 	// The agents without a runtime of their own, by slug. WordPress Studio runs these.
 	unrun: z
-		.record( z.string(), z.object( { model: z.string(), files: z.array( botFileSchema ) } ) )
+		.record(
+			z.string(),
+			z.object( {
+				provider: z.string().optional(),
+				model: z.string(),
+				files: z.array( botFileSchema ),
+			} )
+		)
 		.optional(),
 } );
 type SiteAgentsOutput = z.infer< typeof outputSchema >;
@@ -42,9 +49,9 @@ foreach ( $agents as $item ) {
 	}
 	$known = $memory ? $memory->execute( array( 'agent_slug' => $item['id'], 'include_content' => true ) ) : null;
 	$files = array();
-	$model = '';
+	$model = array();
 	if ( is_array( $known ) ) {
-		$model = (string) ( $known['agent']['model']['model'] ?? '' );
+		$model = $known['agent']['model'] ?? array();
 		foreach ( $known['files'] as $file ) {
 			$file = array_intersect_key( $file, array_flip( array( 'filename', 'layer', 'path', 'content' ) ) );
 			if ( is_file( $file['path'] ) ) {
@@ -62,7 +69,8 @@ foreach ( $agents as $item ) {
 			break;
 		}
 	}
-	$unrun[ $item['id'] ] = array( 'model' => $model ? $model : (string) ( $config['model'] ?? '' ), 'files' => $files );
+	$model = empty( $model['model'] ) ? $config : $model;
+	$unrun[ $item['id'] ] = array( 'provider' => (string) ( $model['provider'] ?? '' ), 'model' => (string) ( $model['model'] ?? '' ), 'files' => $files );
 }`;
 
 // WP-CLI arguments that print a site's agents. A pulled site's database can still hold the live
@@ -109,7 +117,7 @@ export interface LocalSiteBot {
 	card: string;
 	policy: Record< string, unknown >;
 	// What WordPress Studio runs it with. Without it, the site's own runtime does.
-	run?: Pick< OrganizationBot, 'model' | 'files' >;
+	run?: Pick< OrganizationBot, 'provider' | 'model' | 'files' >;
 }
 
 /** The bots that live on a local site, as the site last listed them. */

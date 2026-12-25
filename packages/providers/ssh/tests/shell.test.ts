@@ -351,6 +351,25 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			expect( Buffer.concat( chunks ).toString() ).toBe( long );
 		} );
 
+		it( 'keeps binary output and multi-byte errors separate across pipe reads', async () => {
+			const binary = Buffer.alloc( 1024 * 1024 + 1, Buffer.from( [ 0, 10, 255 ] ) );
+			const errors = '読み込みエラー 🙂\n'.repeat( 10_000 );
+			writeFileSync( path.join( server.dir, 'out' ), binary );
+			writeFileSync( path.join( server.dir, 'err' ), errors );
+			const ssh = await openSsh( site(), { keep: true } );
+			const chunks: Uint8Array[] = [];
+			const [ output, empty ] = await Promise.all( [
+				ssh.exec( 'cat "$HOME/out"; cat "$HOME/err" >&2', {
+					stdout: new WritableStream( { write: ( chunk ) => void chunks.push( chunk ) } ),
+				} ),
+				ssh.exec( 'true' ),
+			] );
+			await ssh.close();
+			expect( output ).toMatchObject( { exitCode: 0, stdout: '', stderr: errors } );
+			expect( Buffer.concat( chunks ).equals( binary ) ).toBe( true );
+			expect( empty ).toMatchObject( { exitCode: 0, stdout: '', stderr: '' } );
+		} );
+
 		it( 'reports a command that exits with 255, as PHP does on a fatal error, as its own error', async () => {
 			const ssh = await openSsh( site(), { keep: true } );
 			await expect(

@@ -4,6 +4,7 @@ import path from 'path';
 import {
 	buildAiSessionFileName,
 	extractAiSessionIdFromFilePath,
+	getCanonicalSessionId,
 } from '@studio/agent/node/sessions/file-naming';
 import { migrateLegacyFileInPlace } from '@studio/agent/node/sessions/migration';
 import { getAiSessionsDirectoryForDate } from '@studio/agent/node/sessions/paths';
@@ -125,6 +126,24 @@ function matchingSessionFiles( filePaths: string[], sessionIdOrPrefix: string ):
 	);
 }
 
+// Check exact Pi filenames alongside renamed files so a newer copy still wins.
+// Without an exact match, preserve the original order for prefix and legacy lookups.
+export function partitionSessionFiles( files: string[], ids: ReadonlySet< string > ) {
+	const candidates: string[] = [];
+	const others: string[] = [];
+	let matched = false;
+	for ( const file of files ) {
+		const id = getCanonicalSessionId( file );
+		if ( id && ! ids.has( id ) ) {
+			others.push( file );
+		} else {
+			if ( id ) matched = true;
+			candidates.push( file );
+		}
+	}
+	return matched ? { candidates, others } : { candidates: [], others: files };
+}
+
 function selectSessionByIdOrPrefix(
 	sessions: AiSessionSummary[],
 	sessionIdOrPrefix: string
@@ -161,6 +180,14 @@ async function resolveSessionFromFiles(
 	sessionIdOrPrefix: string
 ): Promise< AiSessionSummary > {
 	if ( matchingFiles.length === 0 ) {
+		const { candidates } = partitionSessionFiles( filePaths, new Set( [ sessionIdOrPrefix ] ) );
+		if ( candidates.length ) {
+			const exact = ( await readAiSessionSummaries( candidates ) ).find(
+				( session ) => session.id === sessionIdOrPrefix
+			);
+			if ( exact ) return exact;
+		}
+
 		return selectSessionByIdOrPrefix(
 			await readAiSessionSummaries( filePaths ),
 			sessionIdOrPrefix

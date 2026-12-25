@@ -41,10 +41,13 @@ export interface AiSettings {
 	imageProvider: AiProviderId | null;
 }
 
+function selectedAiProvider( value: string | undefined ): AiProviderId | undefined {
+	return value === undefined ? undefined : normalizeProviderId( value, AI_PROVIDER_IDS );
+}
+
 /** The saved chat provider, or undefined when none was ever chosen. */
 export async function readSelectedAiProvider(): Promise< AiProviderId | undefined > {
-	const aiProvider = await readSelectedProvider();
-	return aiProvider === undefined ? undefined : normalizeProviderId( aiProvider, AI_PROVIDER_IDS );
+	return selectedAiProvider( await readSelectedProvider() );
 }
 
 // What surfaces show of the provider's account, from its config.
@@ -59,18 +62,16 @@ export function describeAccount( id: ProviderId, config: unknown ): ProviderAcco
 
 /** The provider picked for image generation, or undefined to pick it automatically. */
 export async function readSelectedImageProvider(): Promise< AiProviderId | undefined > {
-	const { selectedImage } = ( await readConfig() ).providers;
-	return selectedImage === undefined
-		? undefined
-		: normalizeProviderId( selectedImage, AI_PROVIDER_IDS );
+	return selectedAiProvider( ( await readConfig() ).providers.selectedImage );
 }
 
 export async function readAiSettings(): Promise< AiSettings > {
-	const [ provider, imageProvider, configs ] = await Promise.all( [
-		readSelectedAiProvider(),
-		readSelectedImageProvider(),
-		Promise.all( PROVIDER_IDS.map( ( id ) => readProviderConfig( id ) ) ),
-	] );
+	const { providers } = await readConfig();
+	const provider = selectedAiProvider( providers.selected );
+	const imageProvider = selectedAiProvider( providers.selectedImage );
+	const configs = await Promise.all(
+		PROVIDER_IDS.map( ( id ) => readProviderConfig( id, providers ) )
+	);
 	const imageProviders = AI_PROVIDER_IDS.filter( ( id ) => {
 		const config = configs[ PROVIDER_IDS.indexOf( id ) ];
 		return config !== undefined && generatesImages( id, config );

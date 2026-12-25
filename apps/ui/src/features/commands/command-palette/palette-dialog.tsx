@@ -14,9 +14,9 @@ import {
 	handleCommandKey,
 } from '@studio/ds';
 import { ChevronDownIcon, SearchIcon } from '@studio/ds/icons';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { hashKey, useQuery, useQueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useConnector } from '@/data/core';
 import { groupCommands, matchCommands } from '@/features/commands/command-search';
@@ -63,8 +63,12 @@ export function PaletteDialog( { open, onOpenChange, commands, chats, scope }: P
 	const canSearch =
 		connector.capabilities.localMachine && term.length >= 2 && sessionIds.length > 0;
 	const searching = open && canSearch && term === debounced;
+	const searchKey = useMemo( () => {
+		const queryKey = [ 'message-search', debounced, searching ? sessionVersions : null ];
+		return { queryKey, queryHash: hashKey( queryKey ) };
+	}, [ debounced, searching, sessionVersions ] );
 	const { data: results, isFetching } = useQuery( {
-		queryKey: [ 'message-search', debounced, searching ? sessionVersions : null ],
+		...searchKey,
 		queryFn: ( { signal } ) => connector.searchMessages( debounced, sessionIds, signal ),
 		enabled: searching,
 		retry: false,
@@ -104,16 +108,19 @@ export function PaletteDialog( { open, onOpenChange, commands, chats, scope }: P
 	}, [ matches, scoped, limit ] );
 	const active = getActiveCommand( groups, highlight );
 
-	const run = ( id: string ) => {
-		if ( id === SHOW_MORE ) {
-			setHighlight( matches[ limit ]?.id );
-			setLimit( limit + PAGE_SIZE );
-			return;
-		}
-		// Restore the dialog’s accessibility attributes before a command hides another pane.
-		flushSync( () => onOpenChange( false ) );
-		matches.find( ( command ) => command.id === id )?.run();
-	};
+	const run = useCallback(
+		( id: string ) => {
+			if ( id === SHOW_MORE ) {
+				setHighlight( matches[ limit ]?.id );
+				setLimit( limit + PAGE_SIZE );
+				return;
+			}
+			// Restore the dialog’s accessibility attributes before a command hides another pane.
+			flushSync( () => onOpenChange( false ) );
+			matches.find( ( command ) => command.id === id )?.run();
+		},
+		[ matches, limit, onOpenChange ]
+	);
 
 	return (
 		<Dialog

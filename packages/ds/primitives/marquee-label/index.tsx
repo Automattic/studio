@@ -48,7 +48,7 @@ export function MarqueeLabel( { children, className, ...props }: ComponentProps<
 				( ( hovered && hoverPointer.matches ) ||
 					row.matches( ':focus-visible' ) ||
 					row.querySelector( ':focus-visible' ) !== null ||
-					row.hasAttribute( 'data-highlighted' ) );
+					row.matches( '[data-highlighted], [role="option"][aria-selected="true"]' ) );
 			const nextDistance = Math.max( 0, text.scrollWidth - viewport.clientWidth );
 			if ( ! active || reducedMotion.matches || nextDistance !== distance ) {
 				cancel();
@@ -105,7 +105,13 @@ export function MarqueeLabel( { children, className, ...props }: ComponentProps<
 		const state = new MutationObserver( update );
 		state.observe( row, {
 			attributes: true,
-			attributeFilter: [ 'data-highlighted', 'disabled', 'aria-disabled', 'data-disabled' ],
+			attributeFilter: [
+				'data-highlighted',
+				'aria-selected',
+				'disabled',
+				'aria-disabled',
+				'data-disabled',
+			],
 		} );
 		row.addEventListener( 'mouseenter', enter );
 		row.addEventListener( 'mouseleave', leave );

@@ -167,14 +167,42 @@ export async function isEmptyDir( directory: string ): Promise< boolean > {
 	return files.length === 0;
 }
 
+const LOG_TAIL_BYTES = 64 * 1024;
+
+function nonEmptyLines( content: string ): string[] {
+	return content.split( '\n' ).filter( ( line ) => line.trim() );
+}
+
+function readLogTail( file: number, maxLines: number ): string[] | undefined {
+	const { size } = fs.fstatSync( file );
+	if ( size <= LOG_TAIL_BYTES || maxLines < 1 ) {
+		return undefined;
+	}
+
+	const tail = Buffer.alloc( LOG_TAIL_BYTES );
+	if ( fs.readSync( file, tail, 0, tail.length, size - tail.length ) !== tail.length ) {
+		return undefined;
+	}
+
+	// The buffer may start partway through a line or a UTF-8 character.
+	const firstBreak = tail.indexOf( '\n' );
+	if ( firstBreak === -1 ) {
+		return undefined;
+	}
+	const lines = nonEmptyLines( tail.toString( 'utf8', firstBreak + 1 ) );
+	return lines.length >= maxLines ? lines : undefined;
+}
+
 export function readLastLines( filePath: string, maxLines: number ): string[] | undefined {
 	try {
-		if ( ! fs.existsSync( filePath ) ) {
-			return undefined;
+		const file = fs.openSync( filePath, 'r' );
+		try {
+			const lines =
+				readLogTail( file, maxLines ) ?? nonEmptyLines( fs.readFileSync( file, 'utf8' ) );
+			return lines.slice( -maxLines );
+		} finally {
+			fs.closeSync( file );
 		}
-		const content = fs.readFileSync( filePath, 'utf-8' );
-		const lines = content.split( '\n' ).filter( ( line ) => line.trim() );
-		return lines.slice( -maxLines );
 	} catch {
 		return undefined;
 	}

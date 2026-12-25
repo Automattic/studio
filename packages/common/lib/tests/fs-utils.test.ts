@@ -2,7 +2,11 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { vi } from 'vitest';
-import { calculateDirectorySizeForArchive, confineToRoot } from '@studio/common/lib/fs-utils';
+import {
+	calculateDirectorySizeForArchive,
+	confineToRoot,
+	readLastLines,
+} from '@studio/common/lib/fs-utils';
 
 describe( 'calculateDirectorySizeForArchive', () => {
 	let tempDir: string;
@@ -87,5 +91,51 @@ describe( 'confineToRoot', () => {
 
 	it( 'resolves relative candidates against the root, not the cwd', () => {
 		expect( confineToRoot( root, 'my-site' ) ).toBe( path.resolve( root, 'my-site' ) );
+	} );
+} );
+
+describe( 'readLastLines', () => {
+	let logPath: string;
+
+	beforeEach( () => {
+		const dir = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-log-' ) );
+		logPath = path.join( dir, 'debug.log' );
+	} );
+
+	afterEach( () => {
+		vi.restoreAllMocks();
+		fs.rmSync( path.dirname( logPath ), { recursive: true, force: true } );
+	} );
+
+	it( 'distinguishes a missing log from an empty one', () => {
+		expect( readLastLines( logPath, 50 ) ).toBeUndefined();
+		fs.writeFileSync( logPath, '' );
+		expect( readLastLines( logPath, 50 ) ).toEqual( [] );
+	} );
+
+	it( 'reads complete non-blank lines without loading the whole log', () => {
+		const end = Buffer.concat( [
+			Buffer.from( '\n  Warning ⚠️  \r\n\t\r\nFatal error' ),
+			Buffer.from( [ 0xff ] ),
+		] );
+		// Start the 64 KiB tail in the middle of the four-byte character.
+		const prefix = Buffer.from( '📦' + 'x'.repeat( 64 * 1024 - end.length - 2 ) );
+		fs.writeFileSync( logPath, Buffer.concat( [ prefix, end ] ) );
+		const readFile = vi.spyOn( fs, 'readFileSync' );
+
+		expect( readLastLines( logPath, 2 ) ).toEqual( [ '  Warning ⚠️  \r', 'Fatal error\ufffd' ] );
+		expect( readFile ).not.toHaveBeenCalled();
+	} );
+
+	it( 'keeps the entire first requested line when it crosses the tail boundary', () => {
+		const long = '警告'.repeat( 20000 );
+		fs.writeFileSync( logPath, `old\n${ long }\n \nlast\n` );
+		expect( readLastLines( logPath, 2 ) ).toEqual( [ long, 'last' ] );
+	} );
+
+	it( 'falls back to the complete log on a short read', () => {
+		fs.writeFileSync( logPath, 'old\n'.repeat( 20000 ) + 'final\n' );
+		vi.spyOn( fs, 'readSync' ).mockReturnValueOnce( 0 );
+		expect( readLastLines( logPath, 1 ) ).toEqual( [ 'final' ] );
 	} );
 } );

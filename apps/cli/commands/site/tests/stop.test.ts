@@ -4,8 +4,10 @@ import {
 	connectToDaemon,
 	disconnectFromDaemon,
 	killDaemonAndChildren,
+	listProcesses,
 } from 'cli/lib/daemon-client';
 import { stopProxyIfNoSitesNeedIt } from 'cli/lib/site-utils';
+import { recordTracksEvent, TRACKS_EVENTS } from 'cli/lib/tracks';
 import { ProcessDescription } from 'cli/lib/types/process-manager-ipc';
 import {
 	getRunningSiteCount,
@@ -38,7 +40,13 @@ vi.mock( 'cli/lib/site-operations', async ( importOriginal ) => ( {
 	withSiteOperation: ( _folder: string, _kind: string, fn: () => unknown ) => fn(),
 } ) );
 vi.mock( 'cli/lib/site-utils' );
-vi.mock( 'cli/lib/wordpress-server-manager' );
+vi.mock( 'cli/lib/tracks' );
+vi.mock( 'cli/lib/wordpress-server-manager', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('cli/lib/wordpress-server-manager') >() ),
+	getRunningSiteCount: vi.fn(),
+	isServerRunning: vi.fn(),
+	stopWordPressServer: vi.fn(),
+} ) );
 
 describe( 'CLI: studio site stop', () => {
 	// Simple test data
@@ -135,12 +143,12 @@ describe( 'CLI: studio site stop --all', () => {
 		},
 	];
 
-	const testProcessDescription: ProcessDescription = {
-		name: 'studio-site-site-1',
+	const online = ( siteId: string ): ProcessDescription => ( {
+		name: 'studio-site-' + siteId,
 		pmId: 0,
 		pid: 12345,
 		status: 'online',
-	};
+	} );
 
 	beforeEach( () => {
 		vi.clearAllMocks();
@@ -148,6 +156,7 @@ describe( 'CLI: studio site stop --all', () => {
 		vi.mocked( connectToDaemon ).mockResolvedValue( undefined );
 		vi.mocked( disconnectFromDaemon ).mockResolvedValue( undefined );
 		vi.mocked( isServerRunning ).mockResolvedValue( undefined );
+		vi.mocked( listProcesses ).mockResolvedValue( [] );
 		vi.mocked( killDaemonAndChildren ).mockResolvedValue( undefined );
 		vi.mocked( clearSiteLatestCliPid ).mockResolvedValue( undefined );
 		vi.mocked( getRunningSiteCount ).mockResolvedValue( 0 );
@@ -161,46 +170,65 @@ describe( 'CLI: studio site stop --all', () => {
 	const latestCliPids = () => config.sites.map( ( site ) => site.latestCliPid );
 
 	describe( 'Success Cases', () => {
-		it( 'should kill daemon even if no sites are running', async () => {
-			vi.mocked( isServerRunning ).mockResolvedValue( undefined );
+		it( 'skips the lookup for an empty account', async () => {
+			config.sites = [];
 
 			await runCommand( Mode.STOP_ALL_SITES, undefined );
 
-			expect( connectToDaemon ).toHaveBeenCalled();
-			expect( isServerRunning ).toHaveBeenCalledTimes( 3 );
+			expect( listProcesses ).not.toHaveBeenCalled();
 			expect( killDaemonAndChildren ).toHaveBeenCalledTimes( 1 );
-			expect( clearSiteLatestCliPid ).not.toHaveBeenCalled();
 		} );
 
-		it( 'should stop all running sites', async () => {
-			vi.mocked( isServerRunning ).mockResolvedValue( testProcessDescription );
-
+		it( 'should kill daemon even if no sites are running', async () => {
 			await runCommand( Mode.STOP_ALL_SITES, undefined );
 
 			expect( connectToDaemon ).toHaveBeenCalled();
-			expect( isServerRunning ).toHaveBeenCalledTimes( 3 );
-			expect( isServerRunning ).toHaveBeenCalledWith( 'site-1' );
-			expect( isServerRunning ).toHaveBeenCalledWith( 'site-2' );
-			expect( isServerRunning ).toHaveBeenCalledWith( 'site-3' );
-
+			expect( listProcesses ).toHaveBeenCalledTimes( 1 );
 			expect( killDaemonAndChildren ).toHaveBeenCalledTimes( 1 );
+			expect( latestCliPids() ).toEqual( [ 100, 100, 100 ] );
+			expect( recordTracksEvent ).not.toHaveBeenCalled();
+		} );
 
+		it( 'should stop all running sites with one process list', async () => {
+			vi.mocked( listProcesses ).mockResolvedValue(
+				testSites.map( ( site ) => online( site.id ) )
+			);
+
+			await runCommand( Mode.STOP_ALL_SITES, undefined );
+
+			expect( listProcesses ).toHaveBeenCalledTimes( 1 );
+			expect( isServerRunning ).not.toHaveBeenCalled();
+			expect( killDaemonAndChildren ).toHaveBeenCalledTimes( 1 );
 			expect( latestCliPids() ).toEqual( [ undefined, undefined, undefined ] );
 		} );
 
-		it( 'should stop only running sites (mixed state)', async () => {
-			vi.mocked( isServerRunning )
-				.mockResolvedValueOnce( testProcessDescription ) // site-1 running
-				.mockResolvedValueOnce( undefined ) // site-2 not running
-				.mockResolvedValueOnce( testProcessDescription ); // site-3 running
+		it( 'counts only online configured sites, including ones with a stale PID', async () => {
+			vi.mocked( listProcesses ).mockResolvedValue( [
+				online( 'site-1' ),
+				{ name: 'studio-site-site-2', pmId: 2, status: 'stopped' },
+				online( 'site-3' ),
+				online( 'unconfigured' ),
+				{ ...online( 'site-2' ), name: 'proxy' },
+			] );
+
+			await runCommand( Mode.STOP_ALL_SITES, undefined );
+
+			expect( latestCliPids() ).toEqual( [ undefined, 100, undefined ] );
+			expect( vi.mocked( recordTracksEvent ).mock.calls ).toEqual( [
+				[ TRACKS_EVENTS.SITE_STOP, { running_site_count: 1 } ],
+				[ TRACKS_EVENTS.SITE_STOP, { running_site_count: 0 } ],
+			] );
+		} );
+
+		it( 'checks sites individually when the first daemon request fails', async () => {
+			vi.mocked( listProcesses ).mockRejectedValueOnce( new Error( 'Connection lost' ) );
+			vi.mocked( isServerRunning ).mockResolvedValueOnce( online( 'site-1' ) );
 
 			await runCommand( Mode.STOP_ALL_SITES, undefined );
 
 			expect( isServerRunning ).toHaveBeenCalledTimes( 3 );
-
 			expect( killDaemonAndChildren ).toHaveBeenCalledTimes( 1 );
-
-			expect( latestCliPids() ).toEqual( [ undefined, 100, undefined ] );
+			expect( latestCliPids() ).toEqual( [ undefined, 100, 100 ] );
 		} );
 	} );
 } );

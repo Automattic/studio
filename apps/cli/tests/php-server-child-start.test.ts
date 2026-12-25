@@ -112,10 +112,13 @@ it.each( [
 		install: true,
 	},
 	{ database: true, redirect: '/wp-login.php', check: false, install: false },
+	{ database: true, nestedCore: true, check: false, install: false },
+	{ database: true, missingLoader: true, check: false, install: false },
+	{ database: true, autoPrependFile: 'runtime.php', check: false, install: false },
 	{ database: false, redirect: undefined, check: true, install: true },
 	{ database: true, blueprint: true, redirect: undefined, check: true, install: true },
 ] )(
-	'starts with $database database, $redirect redirect, blueprint=$blueprint',
+	'starts with $database database, $redirect redirect, blueprint=$blueprint (case %#)',
 	async ( scenario ) => {
 		const sitePath = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-start-test-' ) );
 		vi.stubGlobal(
@@ -129,6 +132,12 @@ it.each( [
 			} )
 		);
 		try {
+			if ( ! scenario.nestedCore ) {
+				fs.writeFileSync( path.join( sitePath, 'wp-settings.php' ), '' );
+			}
+			if ( ! scenario.missingLoader ) {
+				fs.writeFileSync( path.join( sitePath, 'wp-load.php' ), '' );
+			}
 			if ( scenario.database ) {
 				const databasePath = getSiteDatabasePath( sitePath );
 				fs.mkdirSync( path.dirname( databasePath ), { recursive: true } );
@@ -147,6 +156,7 @@ it.each( [
 							sitePath,
 							port: 0,
 							fileAccess: 'all-files',
+							autoPrependFile: scenario.autoPrependFile,
 							...( scenario.blueprint ? { blueprint: { contents: {}, uri: 'test' } } : {} ),
 						},
 					},
@@ -166,6 +176,12 @@ it.each( [
 							: []
 					);
 				expect( phases.filter( ( { phase } ) => phase === 'php_workers' ) ).toHaveLength( 1 );
+				const probe = vi.mocked( fetch ).mock.calls[ 0 ][ 0 ];
+				expect( new URL( String( probe ) ).pathname ).toBe(
+					scenario.nestedCore || scenario.missingLoader || scenario.autoPrependFile
+						? '/'
+						: '/wp-load.php'
+				);
 				const commands = vi.mocked( runPhpCommand ).mock.calls.map( ( [ args ] ) => args );
 				expect(
 					commands.some(

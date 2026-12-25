@@ -1,4 +1,3 @@
-import { appendFileSync, renameSync, writeFileSync } from 'node:fs';
 import fs from 'fs/promises';
 import os from 'os';
 import path from 'path';
@@ -11,6 +10,7 @@ import {
 	listAiSessions,
 	readPiFileEntries,
 } from '../store';
+import type { StatOptions } from 'node:fs';
 
 let root: string;
 const queue = { messages: [ { id: 'next', prompt: 'Try again', images: [] } ] };
@@ -164,14 +164,19 @@ it( 'checks the actual file opened for append if the transcript was replaced', a
 	expect( await readPiFileEntries( filePath ) ).toHaveLength( 1 );
 } );
 
-// Simulate a second process changing the transcript after the last entry was read.
-async function saveWithConcurrentEdit( id: string, change: ( id: string ) => void ) {
-	const parse = JSON.parse;
-	using spy = vi.spyOn( JSON, 'parse' );
-	spy.mockImplementation( ( text, reviver ) => {
-		const entry = parse( text, reviver );
-		if ( entry?.type === 'model_change' ) change( entry.id );
-		return entry;
+// Run the competing edit just before the path is checked, outside the JSON parser.
+async function saveWithConcurrentEdit(
+	id: string,
+	filePath: string,
+	change: ( attempt: number ) => Promise< string | void >
+) {
+	const stat = fs.stat;
+	let attempts = 0;
+	using spy = vi.spyOn( fs, 'stat' );
+	spy.mockImplementation( async ( target, options ) => {
+		if ( target !== filePath ) return stat( target, options );
+		const replacement = await change( ++attempts );
+		return stat( replacement ?? target, options );
 	} );
 	await appendModelChangeEntry( root, id, '', 'mine' );
 }
@@ -179,11 +184,10 @@ async function saveWithConcurrentEdit( id: string, change: ( id: string ) => voi
 it( 'selects a fresh parent before appending once when another process writes', async () => {
 	const { id, filePath } = await createAiSession( root );
 	const peer = ( n: number ) =>
-		appendFileSync( filePath, JSON.stringify( { type: 'model_change', id: 'peer-' + n } ) + '\n' );
-	peer( 0 );
-	let count = 0;
-	await saveWithConcurrentEdit( id, ( entryId ) => {
-		if ( count < 3 && entryId === 'peer-' + count ) peer( ++count );
+		fs.appendFile( filePath, JSON.stringify( { type: 'model_change', id: 'peer-' + n } ) + '\n' );
+	await peer( 0 );
+	await saveWithConcurrentEdit( id, filePath, async ( attempt ) => {
+		if ( attempt <= 3 ) await peer( attempt );
 	} );
 	const entries = await readPiFileEntries( filePath );
 	expect( entries ).toHaveLength( 6 );
@@ -194,7 +198,9 @@ it( 'picks up a shorter transcript when the same chat was truncated', async () =
 	const { id, filePath } = await createAiSession( root );
 	const header = await fs.readFile( filePath, 'utf8' );
 	await appendModelChangeEntry( root, id, '', 'first' );
-	await saveWithConcurrentEdit( id, () => writeFileSync( filePath, header ) );
+	await saveWithConcurrentEdit( id, filePath, async ( attempt ) => {
+		if ( attempt === 1 ) await fs.writeFile( filePath, header );
+	} );
 	expect( ( await readPiFileEntries( filePath ) ).at( -1 ) ).toMatchObject( { parentId: id } );
 } );
 
@@ -205,23 +211,54 @@ it.each( [ 'replaced', 'overwritten', 'emptied' ] )(
 		const other = await createAiSession( root );
 		const contents = change === 'emptied' ? '' : await fs.readFile( other.filePath, 'utf8' );
 		await appendModelChangeEntry( root, id, '', 'first' );
-		let reads = 0;
-		const write = saveWithConcurrentEdit( id, () => {
-			if ( ++reads < 4 ) {
-				appendFileSync(
+		let expected = '';
+		let attempts = 0;
+		const write = saveWithConcurrentEdit( id, filePath, async ( attempt ) => {
+			attempts = attempt;
+			if ( attempt < 4 ) {
+				return fs.appendFile(
 					filePath,
-					JSON.stringify( { type: 'model_change', id: 'peer-' + reads } ) + '\n'
+					JSON.stringify( { type: 'model_change', id: 'peer-' + attempt } ) + '\n'
 				);
-			} else if ( change === 'replaced' ) {
-				renameSync( other.filePath, filePath );
-			} else {
-				writeFileSync( filePath, contents );
 			}
+			if ( change === 'replaced' ) {
+				// Windows can deny renaming over an open file. Check the replacement's real stats instead.
+				expected = await fs.readFile( filePath, 'utf8' );
+				return other.filePath;
+			}
+			expected = contents;
+			await fs.writeFile( filePath, contents );
 		} );
 		await expect( write ).rejects.toThrow( 'not found' );
-		expect( await fs.readFile( filePath, 'utf8' ) ).toBe( contents );
+		expect( attempts ).toBe( 4 );
+		expect( await fs.readFile( filePath, 'utf8' ) ).toBe( expected );
+		if ( change === 'replaced' ) {
+			expect( await fs.readFile( other.filePath, 'utf8' ) ).toBe( contents );
+		}
 	}
 );
+
+it( 'distinguishes file IDs that round to the same JavaScript number', async () => {
+	const { id, filePath } = await createAiSession( root );
+	const first = BigInt( Number.MAX_SAFE_INTEGER + 1 );
+	const stat = fs.stat;
+	const withId = async ( ino: bigint, options?: StatOptions ) => {
+		const stats = await stat( filePath, options );
+		stats.ino = options?.bigint ? ino : Number( ino );
+		return stats;
+	};
+	const open = fs.open;
+	vi.spyOn( fs, 'open' ).mockImplementationOnce( async ( ...args ) => {
+		const file = await open( ...args );
+		vi.spyOn( file, 'stat' ).mockImplementation( ( options ) => withId( first, options ) );
+		return file;
+	} );
+	vi.spyOn( fs, 'stat' ).mockImplementation( ( _, options ) =>
+		withId( first + BigInt( 1 ), options )
+	);
+	await expect( appendModelChangeEntry( root, id, '', 'mine' ) ).rejects.toThrow( 'not found' );
+	expect( await readPiFileEntries( filePath ) ).toHaveLength( 1 );
+} );
 
 it( 'never retries a write that may already have landed', async () => {
 	const { id, filePath } = await createAiSession( root );

@@ -22,7 +22,7 @@ import type {
 	StudioCustomEntryType,
 } from '@studio/agent/protocol/sessions/entry-types';
 import type { AiSessionSummary, LoadedAiSession } from '@studio/agent/protocol/sessions/types';
-import type { Stats } from 'node:fs';
+import type { BigIntStats } from 'node:fs';
 
 // Summaries are read a few files at a time: each streams a whole session file,
 // and a long session with screenshots can be hundreds of megabytes.
@@ -221,7 +221,7 @@ export async function withSessionWrite(
 		id: string;
 		filePath: string;
 		file: FileHandle;
-		stats: Stats;
+		stats: BigIntStats;
 	} ) => Promise< void >
 ): Promise< void > {
 	const run = async () => {
@@ -236,7 +236,7 @@ export async function withSessionWrite(
 		await migrateLegacyFileInPlace( filePath, '~/Studio' );
 		const flags = mode === 'append' ? fs.constants.O_RDWR | fs.constants.O_APPEND : 'r';
 		await using file = await fs.open( filePath, flags );
-		const stats = await file.stat();
+		const stats = await file.stat( { bigint: true } );
 		// Verify the open transcript itself, even if a cached summary supplied the path.
 		const id = await readHeaderId( file );
 		if ( ! id || ( resolved ? id !== resolved.id : ! id.startsWith( sessionIdOrPrefix ) ) ) {
@@ -417,7 +417,7 @@ async function appendEntry(
 		const { file, filePath, id } = session;
 		let before = session.stats;
 		for ( let attempt = 1; attempt <= MAX_PARENT_READS; attempt++ ) {
-			const { size } = before;
+			const size = Number( before.size );
 			const buffer = Buffer.alloc( Math.min( size, 16 * 1024 ) );
 			const { bytesRead } = await file.read( buffer, 0, buffer.length, size - buffer.length );
 			const tail = bytesRead === buffer.length ? buffer.toString( 'utf8' ) : '';
@@ -426,8 +426,8 @@ async function appendEntry(
 			const entry = { type, id: shortId(), parentId, timestamp: new Date().toISOString(), ...data };
 			const line = ( tail.endsWith( '\n' ) ? '' : '\n' ) + JSON.stringify( entry ) + '\n';
 
-			const after = await fs.stat( filePath );
-			const changed = after.size !== size || after.mtimeMs !== before.mtimeMs;
+			const after = await fs.stat( filePath, { bigint: true } );
+			const changed = after.size !== before.size || after.mtimeNs !== before.mtimeNs;
 			if (
 				after.ino !== before.ino ||
 				after.dev !== before.dev ||
@@ -437,7 +437,7 @@ async function appendEntry(
 			}
 
 			// Another process may keep appending. A truncation can invalidate the parent entirely.
-			if ( ! changed || ( attempt === MAX_PARENT_READS && after.size > size ) ) {
+			if ( ! changed || ( attempt === MAX_PARENT_READS && after.size > before.size ) ) {
 				await file.appendFile( line );
 				return;
 			}

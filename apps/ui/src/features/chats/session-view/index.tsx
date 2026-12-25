@@ -53,6 +53,7 @@ import { useOrganizationBots } from '@/data/queries/use-organization-bots';
 import { getSiteBotId, isBotOnSite, STUDIO_BOT } from '@studio/common/sites/bots';
 import { useSiteAgents } from '@/data/queries/use-site-agents';
 import { resolveDraftSiteAgent, useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
+import { useConversationAgents } from '@/data/queries/use-site-conversations';
 import { useChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import {
 	isSiteIncomplete,
@@ -226,13 +227,18 @@ function SessionViewContent( {
 		[ organizationBots, ownerSite?.id ]
 	);
 
-	// WordPress.com runs one agent per site, so a chat there switches agents instead.
-	const mentionsAgents =
-		multiplayer &&
-		!! siteAgent &&
-		!! agents &&
-		agents.length > 1 &&
-		! ownerSite?.id.startsWith( 'wpcom:' );
+	// With multiplayer on, the site decides which of its bots answer and on which model, and a message
+	// can mention any of them.
+	const siteAnswers = multiplayer && !! siteAgent;
+	const siteBots = useConversationAgents(
+		siteAnswers && effectiveEnvironment === 'live' ? ownerSite : undefined
+	);
+	const siteMembers = siteBots ?? agents;
+	// A reply can name the site's main bot by the ID its chats start with.
+	const repliers = useMemo(
+		() => ( siteBots && agents ? [ ...siteBots, ...agents ] : agents ?? organizationBots ),
+		[ siteBots, agents, organizationBots ]
+	);
 	const { mutate: switchSiteAgent, isPending: switchingSiteAgent } = useMutation( {
 		mutationFn: async ( selection: SiteAgentSelection ) => {
 			if ( ! sessionId ) return;
@@ -933,15 +939,14 @@ function SessionViewContent( {
 						onAnnotate={ beginAnnotating }
 						annotationDisabled={ ! ownerSite || ! preview }
 						environment={ effectiveEnvironment }
-						bots={ mentionsAgents ? agents : mentionedBots }
-						siteAgents={ agents }
+						bots={ siteAnswers ? siteMembers : mentionedBots }
+						siteAgents={ siteAnswers ? undefined : agents }
 						showInitials={ multiplayer }
 						siteAgent={ siteAgent }
 						offerStudioAgent={ ! ownerSite?.agentsOnly && ( ! sessionId || ! siteAgent ) }
 						onAgentChange={
-							// A chat with a site agent can move to another of the site's agents, unless
-							// messages mention them.
-							sessionId && data && siteAgent && ! mentionsAgents
+							// A chat with a site agent can move to another of the site's agents.
+							sessionId && data && siteAgent
 								? ( selection ) => {
 										if ( selection && selection.agentId !== siteAgent.agentId ) {
 											switchSiteAgent( selection );
@@ -991,7 +996,7 @@ function SessionViewContent( {
 				) : data ? (
 					<Conversation
 						data={ data }
-						siteAgents={ agents ?? organizationBots }
+						siteAgents={ repliers }
 						showAvatars={ multiplayer }
 						isRunning={ isRunning }
 						startedAt={ startedAt }

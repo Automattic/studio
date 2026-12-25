@@ -8,6 +8,20 @@ export function getSiteRowName( site: SiteDetails ) {
 	return isLiveSiteId( site.id ) ? getRemoteSiteName( site ) : getSiteDisplayName( site.name );
 }
 
+/** The sites with a namesake in the other place: usually a live site and its copy on this computer. */
+export function findNamesakes( sites: SiteDetails[] ) {
+	const key = ( site: SiteDetails ) => getSiteRowName( site ).trim().toLocaleLowerCase();
+	const [ live, local ] = [ true, false ].map(
+		( isLive ) =>
+			new Set( sites.filter( ( site ) => isLiveSiteId( site.id ) === isLive ).map( key ) )
+	);
+	return new Set(
+		sites
+			.filter( ( site ) => live.has( key( site ) ) && local.has( key( site ) ) )
+			.map( ( { id } ) => id )
+	);
+}
+
 function siteStatus( site: SiteDetails ) {
 	if ( ! isLiveSiteId( site.id ) ) return site.running ? 0 : 4;
 	const rank = { public: 0, 'coming-soon': 1, private: 2 };

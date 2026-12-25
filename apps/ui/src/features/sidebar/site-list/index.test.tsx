@@ -528,6 +528,24 @@ describe( 'sidebar site list', () => {
 		expect( connector.updateSitesSortOrder ).not.toHaveBeenCalled();
 	} );
 
+	it( 'says which of two sites with one name is local and which is live', async () => {
+		const connector = createFakeConnector(
+			{ sites: [ mySite, runningSite ], user: TEST_USER },
+			{
+				listAccountSites: async ( provider ) =>
+					provider === 'wpcom'
+						? ( [
+								{ id: 41, name: 'My site', url: 'https://my.example', syncSupport: 'syncable' },
+						  ] as never )
+						: [],
+			}
+		);
+		renderApp( { connector, path: '/sites/one' } );
+		expect( await screen.findByText( 'Live' ) ).toBeVisible();
+		// Only the copy, and not the site with a name of its own.
+		expect( screen.getAllByText( 'Local' ) ).toHaveLength( 1 );
+	} );
+
 	it( 'shows a dropped chat in its new slot before the order is saved', async () => {
 		const { connector } = await setup( {
 			sessions: [

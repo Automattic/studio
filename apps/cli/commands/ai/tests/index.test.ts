@@ -457,7 +457,7 @@ describe( 'AI runCommand — active site banner running state', () => {
 		{ agentId: 'site-agent', model: undefined, expectedAgent: 'site-agent', client: 'studio' },
 		{ agentId: 'editor', model: 'fast', expectedAgent: 'editor', client: undefined },
 		{ agentId: undefined, model: undefined, expectedAgent: 'site-agent', client: 'other' },
-		// The site routes mentions, without the model chosen for the chat's own agent.
+		// With multiplayer, the site routes mentions and each agent has its own model.
 		{
 			agentId: 'editor',
 			model: 'fast',
@@ -527,7 +527,7 @@ describe( 'AI runCommand — active site banner running state', () => {
 				expect( agent ).toHaveBeenCalledExactlyOnceWith( { token: 'inline-token' }, '123', {
 					agentId: expectedAgent,
 					sessionId: 'session-id',
-					model: mentions?.length ? undefined : model,
+					model: mentions ? undefined : model,
 					mentions,
 					client: client === 'studio' ? APP_CLIENT : CLI_CLIENT,
 				} );

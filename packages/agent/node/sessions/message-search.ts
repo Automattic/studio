@@ -1,4 +1,6 @@
+import { setTimeout } from 'node:timers';
 import { readNonEmptyLines } from './read-lines';
+import { sessionFileFingerprint } from './summary-cache';
 import { extractAiSessionIdFromFilePath } from '@studio/agent/node/sessions/file-naming';
 import {
 	listSessionFilesRecursively,
@@ -7,7 +9,8 @@ import {
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import {
 	getMessageSearchQuery,
-	searchMessagesInSessions,
+	searchMessageTexts,
+	searchTextInSessions,
 } from '@studio/agent/protocol/sessions/message-search';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 
@@ -72,6 +75,80 @@ export async function readSearchEntries(
 	return entries;
 }
 
+// Keep only visible text between keystrokes. The first chats in search order
+// get the space, so a list larger than the budget never evicts itself on every pass.
+const MAX_SEARCH_CHARS = 16 * 1024 * 1024;
+const MAX_SEARCH_FILES = 4096;
+const searchCache = new Map< string, { filePath: string; fingerprint: string; text: string } >();
+let cachedChars = 0;
+let expiry: NodeJS.Timeout | undefined;
+
+function* rememberSearchMessages(
+	filePath: string,
+	id: string,
+	fingerprint: string,
+	messages: Iterable< string >
+) {
+	const visible: string[] = [];
+	let length = 0;
+	for ( const text of messages ) {
+		yield text;
+		if ( text ) {
+			length += text.length + 1;
+			if ( length <= MAX_SEARCH_CHARS ) visible.push( text );
+		}
+	}
+	// A match or cancellation stops iteration early. Only a complete scan reaches here.
+	if (
+		searchCache.has( id ) ||
+		searchCache.size >= MAX_SEARCH_FILES ||
+		cachedChars + length > MAX_SEARCH_CHARS
+	) {
+		return;
+	}
+	// Whitespace in each message is already flattened. A one-element join
+	// can retain a substring's entire source, including hidden media.
+	const text = visible.length === 1 ? structuredClone( visible[ 0 ] ) : visible.join( '\n' );
+	searchCache.set( id, { filePath, fingerprint, text } );
+	cachedChars += text.length;
+	if ( ! expiry ) {
+		expiry = setTimeout( () => {
+			searchCache.clear();
+			cachedChars = 0;
+			expiry = undefined;
+		}, 30_000 ).unref();
+	}
+}
+
+async function readSearchMessages( filePath: string, id: string, signal?: AbortSignal ) {
+	try {
+		const before = await sessionFileFingerprint( filePath );
+		signal?.throwIfAborted();
+		const cached = searchCache.get( id );
+		if ( cached ) {
+			if ( cached.filePath === filePath && cached.fingerprint === before ) {
+				return cached.text.split( '\n' );
+			}
+			searchCache.delete( id );
+			cachedChars -= cached.text.length;
+		}
+
+		const entries = await readSearchEntries( filePath, id, signal );
+		const messages = searchMessageTexts( entries );
+		if (
+			! entries.length ||
+			searchCache.size >= MAX_SEARCH_FILES ||
+			( await sessionFileFingerprint( filePath ) ) !== before
+		) {
+			return messages;
+		}
+		return rememberSearchMessages( filePath, id, before, messages );
+	} catch ( error ) {
+		if ( ( error as NodeJS.ErrnoException ).code === 'ENOENT' ) return [];
+		throw error;
+	}
+}
+
 async function readHeaderId( filePath: string ): Promise< string | undefined > {
 	try {
 		for await ( const line of readNonEmptyLines( filePath ) ) {
@@ -115,10 +192,17 @@ export async function searchSessionMessages(
 		const filePath = paths.get( id );
 		return filePath ? [ { id, filePath } ] : [];
 	} );
-	return searchMessagesInSessions(
+	for ( const [ id, cached ] of searchCache ) {
+		if ( paths.get( id ) !== cached.filePath ) {
+			searchCache.delete( id );
+			cachedChars -= cached.text.length;
+		}
+	}
+	expiry?.refresh();
+	return searchTextInSessions(
 		term,
 		sessions,
-		( session ) => readSearchEntries( session.filePath, session.id, signal ),
+		( session ) => readSearchMessages( session.filePath, session.id, signal ),
 		signal
 	);
 }

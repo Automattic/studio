@@ -4,6 +4,7 @@ import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { searchSessionMessages } from '../message-search';
+import * as store from '../store';
 
 let root: string;
 
@@ -105,6 +106,7 @@ describe( 'searching session files', () => {
 			file,
 			entries.map( ( entry ) => JSON.stringify( entry ) ).join( '\n' ) + '\n'
 		);
+		expect( await searchSessionMessages( root, 'hidden', [ id ] ) ).toEqual( [] );
 		for ( const [ query, snippet ] of [
 			[ 'theme__draft.css', 'Edit theme__draft.css' ],
 			[ 'lavender', 'Which color? Lavender' ],
@@ -115,6 +117,70 @@ describe( 'searching session files', () => {
 			] );
 		}
 		expect( await searchSessionMessages( root, 'hidden', [ id ] ) ).toEqual( [] );
+	} );
+
+	it( 'refines a search without reading unchanged transcripts or combining messages', async () => {
+		const id = crypto.randomUUID();
+		const file = await writeSession( `${ id }.jsonl`, id, 'First blue' );
+		const next = {
+			type: 'custom',
+			customType: 'studio.user_prompt',
+			data: { source: 'prompt', text: 'Second   blue' },
+		};
+		await fs.appendFile( file, JSON.stringify( next ) + '\n' );
+		const read = vi.spyOn( store, 'streamPiFileEntries' );
+
+		expect( await searchSessionMessages( root, 'blueberry', [ id ] ) ).toEqual( [] );
+		expect( await searchSessionMessages( root, 'first second', [ id ] ) ).toEqual( [] );
+		expect( await searchSessionMessages( root, 'blue', [ id ] ) ).toEqual( [
+			{ sessionId: id, snippet: 'Second blue' },
+		] );
+		expect( read ).toHaveBeenCalledTimes( 1 );
+
+		next.data.text = 'Third blue';
+		await fs.appendFile( file, JSON.stringify( next ) + '\n' );
+		expect( await searchSessionMessages( root, 'blue', [ id ] ) ).toEqual( [
+			{ sessionId: id, snippet: 'Third blue' },
+		] );
+		expect( read ).toHaveBeenCalledTimes( 2 );
+	} );
+
+	it( 'rechecks changed, replaced, ineligible and deleted chats', async () => {
+		const id = crypto.randomUUID();
+		const other = crypto.randomUUID();
+		const file = await writeSession( `${ id }.jsonl`, id, 'First blue' );
+		await writeSession( `${ other }.jsonl`, other, 'Other' );
+		expect( await searchSessionMessages( root, 'green', [ id, other ] ) ).toEqual( [] );
+		expect( await searchSessionMessages( root, 'blue', [ other ] ) ).toEqual( [] );
+		expect( await searchSessionMessages( root, 'green', [ id ] ) ).toEqual( [] );
+
+		const replacement = await writeSession( 'new.tmp', id, 'Fresh pink' );
+		await fs.rename( replacement, file );
+		expect( await searchSessionMessages( root, 'blue', [ id ] ) ).toEqual( [] );
+		expect( await searchSessionMessages( root, 'pink', [ id ] ) ).toHaveLength( 1 );
+
+		await writeSession( `${ id }.jsonl`, other, 'Wrong chat' );
+		expect( await searchSessionMessages( root, 'wrong', [ id ] ) ).toEqual( [] );
+		await fs.rm( file );
+		expect( await searchSessionMessages( root, 'pink', [ id ] ) ).toEqual( [] );
+	} );
+
+	it( 'does not reuse a partial scan or a transcript changed while reading', async () => {
+		const id = crypto.randomUUID();
+		const file = await writeSession( `${ id }.jsonl`, id, 'First blue' );
+		const stream = store.streamPiFileEntries;
+		vi.spyOn( store, 'streamPiFileEntries' ).mockImplementationOnce( async function* ( ...args ) {
+			yield* stream( ...args );
+			const next = {
+				type: 'custom',
+				customType: 'studio.user_prompt',
+				data: { source: 'prompt', text: 'Added green' },
+			};
+			await fs.appendFile( file, JSON.stringify( next ) + '\n' );
+		} );
+		expect( await searchSessionMessages( root, 'green', [ id ] ) ).toEqual( [] );
+		expect( await searchSessionMessages( root, 'green', [ id ] ) ).toHaveLength( 1 );
+		expect( await searchSessionMessages( root, 'blue', [ id ] ) ).toHaveLength( 1 );
 	} );
 
 	it( 'does not start a search that was already cancelled', async () => {

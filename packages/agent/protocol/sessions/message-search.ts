@@ -55,10 +55,30 @@ export function getMessageSearchQuery( value: unknown ): string {
 	return typeof value === 'string' ? value.trim().slice( 0, 200 ).trimEnd().toLowerCase() : '';
 }
 
-export async function searchMessagesInSessions< T extends Pick< AiSessionSummary, 'id' > >(
+export function* searchMessageTexts( entries: SessionEntry[] ) {
+	for ( let index = entries.length - 1; index >= 0; index-- ) {
+		yield searchableText( entries, index ).replace( /\s+/g, ' ' ).trim();
+	}
+}
+
+export function searchMessagesInSessions< T extends Pick< AiSessionSummary, 'id' > >(
 	query: string,
 	sessions: readonly T[],
 	loadEntries: ( session: T ) => Promise< SessionEntry[] >,
+	signal?: AbortSignal
+): Promise< MessageSearchResult[] > {
+	return searchTextInSessions(
+		query,
+		sessions,
+		async ( session ) => searchMessageTexts( await loadEntries( session ) ),
+		signal
+	);
+}
+
+export async function searchTextInSessions< T extends Pick< AiSessionSummary, 'id' > >(
+	query: string,
+	sessions: readonly T[],
+	loadMessages: ( session: T ) => Promise< Iterable< string > >,
 	signal?: AbortSignal
 ): Promise< MessageSearchResult[] > {
 	const normalizedQuery = getMessageSearchQuery( query );
@@ -69,15 +89,14 @@ export async function searchMessagesInSessions< T extends Pick< AiSessionSummary
 	let examined = 0;
 	for ( const session of sessions ) {
 		signal?.throwIfAborted();
-		const entries = await loadEntries( session );
+		const messages = await loadMessages( session );
 		signal?.throwIfAborted();
-		for ( let index = entries.length - 1; index >= 0; index-- ) {
+		for ( const text of messages ) {
 			if ( ++examined % 128 === 0 && performance.now() - lastYield > 8 ) {
 				await new Promise( ( resolve ) => setTimeout( resolve, 0 ) );
 				signal?.throwIfAborted();
 				lastYield = performance.now();
 			}
-			const text = searchableText( entries, index ).replace( /\s+/g, ' ' ).trim();
 			const normalized = text.toLowerCase();
 			if ( ! words.every( ( word ) => normalized.includes( word ) ) ) continue;
 			const matchAt = normalized.indexOf( words[ 0 ] );

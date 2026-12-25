@@ -12,7 +12,7 @@ import {
 	setAiProvider,
 	setImageProvider,
 } from '@studio/common/lib/ai-settings';
-import { getConfigPath } from '@studio/common/lib/config/store';
+import * as configStore from '@studio/common/lib/config/store';
 import {
 	forgetRejectedConfig,
 	readFreshProviderConfig,
@@ -29,9 +29,10 @@ describe( 'ai settings', () => {
 	let configDir: string;
 	let previousDevConfigDir: string | undefined;
 
-	const readProviders = () => JSON.parse( fs.readFileSync( getConfigPath(), 'utf8' ) ).providers;
+	const readProviders = () =>
+		JSON.parse( fs.readFileSync( configStore.getConfigPath(), 'utf8' ) ).providers;
 	const writeProviders = ( providers: object ) =>
-		fs.writeFileSync( getConfigPath(), JSON.stringify( { version: 1, providers } ) );
+		fs.writeFileSync( configStore.getConfigPath(), JSON.stringify( { version: 1, providers } ) );
 	const signedIn = {
 		token: 'token',
 		expiresAt: Date.now() + 3600_000,
@@ -63,6 +64,32 @@ describe( 'ai settings', () => {
 			imageProviders: [],
 			imageProvider: null,
 		} );
+	} );
+
+	it( 'reads one fresh config for the selections and accounts on each request', async () => {
+		await configStore.updateConfig( ( { providers } ) => {
+			providers.selected = 'anthropic-api-key';
+			providers.selectedImage = 'gemini';
+			providers.configs.gemini = { method: 'api-key', apiKey: 'gemini-key' };
+		} );
+		using read = vi.spyOn( configStore, 'readConfig' );
+		await expect( readAiSettings() ).resolves.toMatchObject( {
+			provider: 'anthropic',
+			accounts: { gemini: { connected: true } },
+			imageProvider: 'gemini',
+		} );
+		expect( read ).toHaveBeenCalledTimes( 1 );
+
+		await configStore.updateConfig( ( { providers } ) => {
+			providers.selected = 'wpcom';
+			delete providers.configs.gemini;
+		} );
+		await expect( readAiSettings() ).resolves.toMatchObject( {
+			provider: 'wpcom',
+			accounts: { gemini: disconnected },
+			imageProvider: null,
+		} );
+		expect( read ).toHaveBeenCalledTimes( 2 );
 	} );
 
 	it( 'stores an accepted key where every build reads it, and makes it the default without another', async () => {
@@ -263,7 +290,7 @@ describe( 'ai settings', () => {
 		await expect(
 			connectProvider( anthropic, 'api-key', { apiKey: 'sk-ant-api03-rejected' } )
 		).rejects.toBeInstanceOf( ConnectError );
-		expect( fs.existsSync( getConfigPath() ) ).toBe( false );
+		expect( fs.existsSync( configStore.getConfigPath() ) ).toBe( false );
 	} );
 
 	it( 'selects only a connected provider, storing the id older builds read', async () => {
@@ -278,7 +305,7 @@ describe( 'ai settings', () => {
 
 	it( 'disconnects, falls back to WordPress.com, and keeps unrelated fields', async () => {
 		fs.writeFileSync(
-			getConfigPath(),
+			configStore.getConfigPath(),
 			JSON.stringify( {
 				version: 1,
 				providers: {
@@ -295,7 +322,7 @@ describe( 'ai settings', () => {
 			imageProviders: [],
 			imageProvider: null,
 		} );
-		const written = JSON.parse( fs.readFileSync( getConfigPath(), 'utf8' ) );
+		const written = JSON.parse( fs.readFileSync( configStore.getConfigPath(), 'utf8' ) );
 		expect( written ).toMatchObject( {
 			providers: { selected: 'wpcom', configs: {} },
 			preferences: { locale: 'es' },

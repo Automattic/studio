@@ -1,6 +1,7 @@
 import { Menu, IconButton, Tooltip, TooltipContent, TooltipTrigger } from '@studio/ds';
 import { EllipsisVerticalIcon, PinIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
+import { useId } from 'react';
 import styles from './style.module.css';
 import type { PreviewColorScheme } from '../preview-surface/webview';
 import type { AnnotateButton } from './annotate-button';
@@ -110,6 +111,7 @@ function BrowserMenuItems( {
 	shortcuts,
 	pinDisabled,
 }: BrowserMenuItemsProps & BrowserMenuOptions ) {
+	const colorSchemeNoteId = useId();
 	return (
 		<>
 			{ annotation ? (
@@ -167,18 +169,27 @@ function BrowserMenuItems( {
 					</ShortcutMenuItem>
 					<Menu.Separator />
 					<Menu.SubmenuRoot>
-						<Menu.SubmenuTrigger disabled={ disabled }>{ __( 'Appearance' ) }</Menu.SubmenuTrigger>
+						<Menu.SubmenuTrigger disabled={ disabled }>
+							{ __( 'Site color scheme' ) }
+						</Menu.SubmenuTrigger>
 						<Menu.SubmenuPopup>
 							<Menu.RadioGroup
+								aria-label={ __( 'Site color scheme' ) }
+								aria-describedby={ colorSchemeNoteId }
 								value={ actions.colorScheme }
 								onValueChange={ ( value ) =>
 									actions.onColorSchemeChange( value as PreviewColorScheme )
 								}
 							>
-								<Menu.RadioItem value="system">{ __( 'System' ) }</Menu.RadioItem>
+								{ /* Follows the app's Interface theme, which can differ from the computer's. */ }
+								<Menu.RadioItem value="system">{ __( 'Match WordPress Studio' ) }</Menu.RadioItem>
 								<Menu.RadioItem value="light">{ __( 'Light' ) }</Menu.RadioItem>
 								<Menu.RadioItem value="dark">{ __( 'Dark' ) }</Menu.RadioItem>
 							</Menu.RadioGroup>
+							<Menu.Separator />
+							<p id={ colorSchemeNoteId } className={ styles.colorSchemeNote }>
+								{ __( 'Shows the site in light or dark mode, if the site supports it.' ) }
+							</p>
 						</Menu.SubmenuPopup>
 					</Menu.SubmenuRoot>
 					<Menu.Item

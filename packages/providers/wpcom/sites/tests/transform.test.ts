@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { wpcomProvider } from '../../descriptor';
 import { withWpcomDetails } from '../site';
 import { transformSitesResponse } from '../transform';
@@ -64,6 +64,24 @@ function atomicSite() {
 }
 
 describe( 'transformSitesResponse', () => {
+	it( 'reports each invalid site and keeps the remaining sites in response order', () => {
+		const onParseError = vi.fn();
+		const result = transformSitesResponse(
+			[
+				atomicSite(),
+				null,
+				{ ...freeSite(), is_deleted: true },
+				{ ...atomicSite(), ID: 'invalid' },
+				{ ...atomicSite(), ID: 4, is_deleted: true },
+				simpleBusinessSite(),
+			],
+			{ connectedSiteIds: [ 2 ], onParseError }
+		);
+
+		expect( onParseError ).toHaveBeenCalledTimes( 2 );
+		expect( result.map( ( site ) => site.id ) ).toEqual( [ 3, 2, 1 ] );
+	} );
+
 	it.each( [
 		[ { site_agent: false }, undefined ],
 		[ {}, undefined ],

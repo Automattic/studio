@@ -67,23 +67,25 @@ function getAssistantReplyPreview( entry: SessionEntry ): string | undefined {
 
 // The summary of a session from its entries, read in one pass so a caller can
 // stream them. `getFallbackTimestamp` dates a session whose entries carry no
-// timestamp.
+// timestamp. For an append, pass the previous raw summary and just the new
+// entries from the same session.
 export async function summarizeAiSessionEntries(
 	filePath: string,
 	fileEntries:
 		| Iterable< SessionEntry | PiSessionHeader >
 		| AsyncIterable< SessionEntry | PiSessionHeader >,
-	getFallbackTimestamp: () => Promise< string >
+	getFallbackTimestamp: () => Promise< string >,
+	previous?: AiSessionSummary
 ): Promise< AiSessionSummary | undefined > {
-	let isEmpty = true;
+	let isEmpty = ! previous;
 	let header: PiSessionHeader | undefined;
-	let lastEntryTimestamp: string | undefined;
-	let firstPrompt: string | undefined;
-	let assistantReplyPreview: string | undefined;
-	let selectedSiteName: string | undefined;
-	let selectedRemoteSiteId: string | undefined;
-	let endReason: 'error' | 'stopped' | undefined;
-	let entryCount = 0;
+	let lastEntryTimestamp = previous?.updatedAt;
+	let firstPrompt = previous?.firstPrompt;
+	let assistantReplyPreview = previous?.assistantReplyPreview;
+	let selectedSiteName = previous?.selectedSiteName;
+	let selectedRemoteSiteId = previous?.selectedRemoteSiteId;
+	let endReason = previous?.endReason;
+	let entryCount = previous?.eventCount ?? 0;
 
 	for await ( const entry of fileEntries ) {
 		isEmpty = false;
@@ -126,8 +128,8 @@ export async function summarizeAiSessionEntries(
 
 	if ( isEmpty ) return undefined;
 
-	const sessionId = header?.id ?? '';
-	const createdAt = header?.timestamp;
+	const sessionId = header?.id ?? previous?.id ?? '';
+	const createdAt = header?.timestamp ?? previous?.createdAt;
 	const updatedAt = lastEntryTimestamp ?? createdAt;
 	const fallbackTimestamp = createdAt && updatedAt ? createdAt : await getFallbackTimestamp();
 

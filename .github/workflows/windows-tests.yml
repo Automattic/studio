@@ -1,0 +1,149 @@
+name: Windows Tests
+
+# The Windows half of the checks in .buildkite/pipeline.yml, running the same scripts. GitHub starts
+# a Windows machine in seconds, and its standard runners are free for public repositories.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [trunk]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    name: Choose Windows tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      # A pull request is checked out as its merge with the base branch, so the base is the first parent.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+
+      # For `check_changed_files`, which should-skip-job.sh runs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: Automattic/a8c-ci-toolkit-buildkite-plugin
+          ref: e8381ef306a991432ee8be17cc6690f1ecc08b85 # 8.4.0
+          path: vendor/a8c-ci-toolkit
+          persist-credentials: false
+
+      - name: Choose the tests the changes need
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          PUSH_BASE: ${{ github.ref_type == 'branch' && github.event.before || '' }}
+        run: |
+          export PATH="$PWD/vendor/a8c-ci-toolkit/bin:$PATH"
+
+          # Without a base, every test runs.
+          base=''
+          if [ "$EVENT" = pull_request ]; then
+            base=$(git rev-parse HEAD^1)
+          elif [ -n "$PUSH_BASE" ] && git fetch -q --depth 1 origin "$PUSH_BASE"; then
+            base=$PUSH_BASE
+          fi
+          # should-skip-job.sh counts .github as non-code, but these files run the tests.
+          if [ -n "$base" ] && check_changed_files --base "$base" \
+            --any-match '.github/workflows/windows-tests.yml' '.github/ci-toolkit/*'; then
+            base=''
+          fi
+
+          jobs='[]'
+          add() { # name, script and its arguments, number of machines
+            jobs=$(jq -c --arg name "$1" --arg script "$2" --argjson shards "$3" \
+              '. + [range($shards) | {name: "\($name) \(. + 1)/\($shards)", script: $script, shard: ., shards: $shards}]' \
+              <<< "$jobs")
+          }
+          if [ "$(.buildkite/commands/should-skip-job.sh validation "$base")" = false ]; then
+            add 'Unit' 'run-unit-tests.sh windows' 6
+            add 'CLI E2E' 'run-cli-e2e-tests.sh windows' 3
+          fi
+          if [ "$DRAFT" != true ] &&
+            [ "$(.buildkite/commands/should-skip-job.sh e2e "$base")" = false ]; then
+            add 'Desktop E2E' 'run-e2e-tests.sh windows x64' 6
+          fi
+          echo "jobs=$jobs" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: ${{ matrix.name }}
+    needs: plan
+    if: needs.plan.outputs.jobs != '[]'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    env:
+      BUILDKITE_PIPELINE_SLUG: studio
+      BUILDKITE_PARALLEL_JOB: ${{ matrix.shard }}
+      BUILDKITE_PARALLEL_JOB_COUNT: ${{ matrix.shards }}
+      # The postinstall downloads use the GitHub API, which rate-limits anonymous runners.
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      # Windows runners check out text files with CRLF by default, which breaks the shell scripts.
+      - run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: '.nvmrc'
+
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            vendor/npm
+            vendor/studio-downloads
+            test-fixtures/downloads
+          key: windows-tests-${{ hashFiles('package-lock.json', 'test-fixtures/manifest.json') }}
+          restore-keys: windows-tests-
+
+      - name: Run the tests
+        env:
+          SCRIPT: ${{ matrix.script }}
+          # The tests create their sites in the temporary folder. On the default C: drive the CLI
+          # end-to-end tests took about twice as long.
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+        run: |
+          export PATH="$PWD/.github/ci-toolkit:$PATH"
+          bash .buildkite/commands/$SCRIPT
+
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: test-results-${{ strategy.job-index }}
+          path: test-results
+          if-no-files-found: ignore
+
+  # One check for the branch rules to require, whichever tests ran.
+  result:
+    name: Windows Tests
+    needs: [plan, test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          PLAN: ${{ needs.plan.result }}
+          TESTS: ${{ needs.test.result }}
+        run: |
+          echo "Plan: $PLAN, tests: $TESTS"
+          [ "$PLAN" = success ] && { [ "$TESTS" = success ] || [ "$TESTS" = skipped ]; }

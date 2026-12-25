@@ -12,6 +12,45 @@ async function readText( stream: PassThrough ): Promise< string > {
 }
 
 describe( 'teeToBoundedTail', () => {
+	it( 'retains the last MiB in order across uneven chunks and multiple wraps', async () => {
+		const source = new PassThrough();
+		const tail = teeToBoundedTail( source );
+		const chunks = [ 13, 8191, 650000, 470000, 1050000, 860000, 410000, 371 ].map(
+			( length, index ) => Buffer.alloc( length, index )
+		);
+		for ( const chunk of chunks ) {
+			source.write( chunk );
+		}
+		source.end();
+		await once( tail, 'readable' );
+
+		const expected = Buffer.concat( chunks ).subarray( -( 1024 * 1024 ) );
+		expect( tail.read().equals( expected ) ).toBe( true );
+	} );
+
+	it( 'keeps short output without allocating a full MiB', async () => {
+		const source = new PassThrough();
+		const tail = teeToBoundedTail( source );
+		source.write( 'Importing' );
+		source.end( '…' );
+		await once( tail, 'readable' );
+
+		const result: Buffer = tail.read();
+		expect( result.toString() ).toBe( 'Importing…' );
+		expect( result.buffer.byteLength ).toBeLessThan( 1024 * 1024 );
+	} );
+
+	it( 'does not keep the entire backing store of an oversized chunk', async () => {
+		const source = new PassThrough();
+		const tail = teeToBoundedTail( source );
+		source.end( Buffer.alloc( 2 * 1024 * 1024 ) );
+		await once( tail, 'readable' );
+
+		const result: Buffer = tail.read();
+		expect( result.length ).toBe( 1024 * 1024 );
+		expect( result.buffer.byteLength ).toBe( 1024 * 1024 );
+	} );
+
 	it( 'pauses for a slow destination, resumes on drain, and retains a 1 MiB tail', async () => {
 		const source = new PassThrough();
 		const received: Buffer[] = [];

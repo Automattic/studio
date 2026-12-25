@@ -19,7 +19,6 @@ import {
 vi.mock( 'fs' );
 vi.mock( 'src/ipc-utils' );
 vi.mock( '@sentry/electron/main', () => ( { captureException: vi.fn() } ) );
-vi.mock( 'atomically' );
 
 const { mockLoadURL } = vi.hoisted( () => ( { mockLoadURL: vi.fn() } ) );
 const mockWebContentsEventHandlers = new Map< string, ( ( ...args: any[] ) => void )[] >();
@@ -27,15 +26,10 @@ const mockWebContentsOnceHandlers = new Map< string, ( ...args: any[] ) => void 
 
 vi.mock( 'electron', () => {
 	class MockBrowserWindow {
-		static fromWebContents = vi.fn().mockImplementation( () => new MockBrowserWindow() );
-		static getFocusedWindow = vi.fn();
-		static getAllWindows = vi.fn().mockReturnValue( [] );
-
 		isDestroyed = vi.fn().mockReturnValue( false );
 		isFullScreen = vi.fn().mockReturnValue( false );
 		loadFile = vi.fn().mockResolvedValue( undefined );
 		loadURL = mockLoadURL;
-		setBackgroundColor = vi.fn();
 		setTitleBarOverlay = vi.fn();
 		setWindowButtonVisibility = vi.fn();
 		getBounds = vi.fn().mockReturnValue( { x: 0, y: 0, width: 800, height: 600 } );
@@ -88,19 +82,7 @@ vi.mock( 'electron', () => {
 		screen: {
 			getAllDisplays: vi.fn().mockReturnValue( [] ),
 		},
-		webContents: {
-			getAllWebContents: vi.fn().mockReturnValue( [] ),
-		},
 		BrowserWindow: MockBrowserWindow,
-		shell: {
-			trashItem: vi.fn(),
-		},
-		Menu: vi.fn(),
-		MenuItem: vi.fn(),
-		clipboard: {
-			writeText: vi.fn(),
-		},
-		Notification: vi.fn(),
 	};
 } );
 
@@ -112,7 +94,6 @@ const mockUserData = {
 vi.mocked( readFile ).mockResolvedValue( Buffer.from( JSON.stringify( mockUserData ) ) );
 
 beforeEach( () => {
-	delete process.env.ENABLE_AGENTIC_UI;
 	delete process.env.ELECTRON_UI_RENDERER_URL;
 	mockWebContentsEventHandlers.clear();
 	mockWebContentsOnceHandlers.clear();
@@ -133,7 +114,6 @@ describe( 'getMainWindow', () => {
 
 	it( 'returns a new window when no non-destroyed windows exist', async () => {
 		vi.mocked( createdWindow.isDestroyed ).mockReturnValueOnce( true );
-		vi.mocked( BrowserWindow.getAllWindows ).mockReturnValueOnce( [] );
 
 		const window = await getMainWindow();
 
@@ -149,7 +129,6 @@ describe( 'getExistingMainWindow', () => {
 	} );
 
 	it( 'returns null without creating a window when none exist', () => {
-		vi.mocked( BrowserWindow.getAllWindows ).mockReturnValueOnce( [] );
 		expect( getExistingMainWindow() ).toBeNull();
 	} );
 } );

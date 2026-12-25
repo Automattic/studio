@@ -9,6 +9,7 @@ export default mergeConfig(
 	defineProject( {
 		test: {
 			name: 'live',
+			environment: 'jsdom',
 			include: [ 'src/**/*.test.ts' ],
 		},
 		resolve: {

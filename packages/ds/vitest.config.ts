@@ -9,6 +9,7 @@ export default mergeConfig(
 	defineProject( {
 		test: {
 			name: 'ds',
+			environment: 'jsdom',
 			include: [ '**/*.test.{ts,tsx}' ],
 			setupFiles: [ path.resolve( __dirname, './vitest.setup.ts' ) ],
 		},

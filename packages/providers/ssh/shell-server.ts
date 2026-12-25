@@ -106,6 +106,7 @@ export async function openServerShell( start: StartShellSession ): Promise< Serv
 	>();
 	const queue: ( () => void )[] = [];
 	let buffer: Uint8Array = new Uint8Array( 0 );
+	let received = 0;
 	let frame: { id: number; exitCode: number; out: number; err: number } | undefined;
 	let opened: ( () => void ) | undefined;
 	let failure: Error | undefined;
@@ -116,11 +117,16 @@ export async function openServerShell( start: StartShellSession ): Promise< Serv
 	};
 	let nextId = 0;
 
+	const consume = ( length: number ) => {
+		received -= length;
+		buffer = received ? buffer.subarray( length ) : new Uint8Array( 0 );
+	};
 	const failShell = ( error: Error ) => {
 		if ( failure ) {
 			return;
 		}
 		failure = error;
+		consume( received );
 		opened?.();
 		for ( const { fail } of waiting.values() ) {
 			fail( error );
@@ -133,18 +139,24 @@ export async function openServerShell( start: StartShellSession ): Promise< Serv
 		if ( failure ) {
 			return;
 		}
-		const joined = new Uint8Array( buffer.length + chunk.length );
-		joined.set( buffer );
-		joined.set( chunk, buffer.length );
-		buffer = joined;
+		const size = received + chunk.length;
+		if ( size > buffer.length ) {
+			// Grow with the bytes received. A reply header alone must never reserve its stated size.
+			const capacity = frame ? Math.min( received * 2, frame.out + frame.err ) : received * 2;
+			const grown = new Uint8Array( Math.max( size, capacity ) );
+			grown.set( buffer.subarray( 0, received ) );
+			buffer = grown;
+		}
+		buffer.set( chunk, received );
+		received = size;
 		for (;;) {
 			if ( ! frame ) {
-				const end = buffer.indexOf( 10 );
+				const end = buffer.subarray( 0, received ).indexOf( 10 );
 				if ( end < 0 ) {
 					return;
 				}
 				const line = decoder.decode( buffer.subarray( 0, end ) ).trim();
-				buffer = buffer.subarray( end + 1 );
+				consume( end + 1 );
 				if ( opened ) {
 					// What the login shell prints before the server starts.
 					if ( line === ready ) {
@@ -168,7 +180,7 @@ export async function openServerShell( start: StartShellSession ): Promise< Serv
 				}
 				frame = { id, exitCode, out, err };
 			}
-			if ( buffer.length < frame.out + frame.err ) {
+			if ( received < frame.out + frame.err ) {
 				return;
 			}
 			const request = waiting.get( frame.id );
@@ -177,7 +189,7 @@ export async function openServerShell( start: StartShellSession ): Promise< Serv
 				stdout: buffer.slice( 0, frame.out ),
 				stderr: decoder.decode( buffer.subarray( frame.out, frame.out + frame.err ) ),
 			};
-			buffer = buffer.subarray( frame.out + frame.err );
+			consume( frame.out + frame.err );
 			frame = undefined;
 			if ( request ) {
 				waiting.delete( request.id );

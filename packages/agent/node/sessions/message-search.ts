@@ -1,4 +1,5 @@
-import { setTimeout } from 'node:timers';
+import { hash } from 'node:crypto';
+import { clearTimeout, setTimeout } from 'node:timers';
 import { readNonEmptyLines } from './read-lines';
 import { sessionFileFingerprint } from './summary-cache';
 import { extractAiSessionIdFromFilePath } from '@studio/agent/node/sessions/file-naming';
@@ -9,8 +10,7 @@ import {
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import {
 	getMessageSearchQuery,
-	searchMessageTexts,
-	searchTextInSessions,
+	searchMessagesInSessions,
 } from '@studio/agent/protocol/sessions/message-search';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 
@@ -75,80 +75,6 @@ export async function readSearchEntries(
 	return entries;
 }
 
-// Keep only visible text between keystrokes. The first chats in search order
-// get the space, so a list larger than the budget never evicts itself on every pass.
-const MAX_SEARCH_CHARS = 16 * 1024 * 1024;
-const MAX_SEARCH_FILES = 4096;
-const searchCache = new Map< string, { filePath: string; fingerprint: string; text: string } >();
-let cachedChars = 0;
-let expiry: NodeJS.Timeout | undefined;
-
-function* rememberSearchMessages(
-	filePath: string,
-	id: string,
-	fingerprint: string,
-	messages: Iterable< string >
-) {
-	const visible: string[] = [];
-	let length = 0;
-	for ( const text of messages ) {
-		yield text;
-		if ( text ) {
-			length += text.length + 1;
-			if ( length <= MAX_SEARCH_CHARS ) visible.push( text );
-		}
-	}
-	// A match or cancellation stops iteration early. Only a complete scan reaches here.
-	if (
-		searchCache.has( id ) ||
-		searchCache.size >= MAX_SEARCH_FILES ||
-		cachedChars + length > MAX_SEARCH_CHARS
-	) {
-		return;
-	}
-	// Whitespace in each message is already flattened. A one-element join
-	// can retain a substring's entire source, including hidden media.
-	const text = visible.length === 1 ? structuredClone( visible[ 0 ] ) : visible.join( '\n' );
-	searchCache.set( id, { filePath, fingerprint, text } );
-	cachedChars += text.length;
-	if ( ! expiry ) {
-		expiry = setTimeout( () => {
-			searchCache.clear();
-			cachedChars = 0;
-			expiry = undefined;
-		}, 30_000 ).unref();
-	}
-}
-
-async function readSearchMessages( filePath: string, id: string, signal?: AbortSignal ) {
-	try {
-		const before = await sessionFileFingerprint( filePath );
-		signal?.throwIfAborted();
-		const cached = searchCache.get( id );
-		if ( cached ) {
-			if ( cached.filePath === filePath && cached.fingerprint === before ) {
-				return cached.text.split( '\n' );
-			}
-			searchCache.delete( id );
-			cachedChars -= cached.text.length;
-		}
-
-		const entries = await readSearchEntries( filePath, id, signal );
-		const messages = searchMessageTexts( entries );
-		if (
-			! entries.length ||
-			searchCache.size >= MAX_SEARCH_FILES ||
-			( await sessionFileFingerprint( filePath ) ) !== before
-		) {
-			return messages;
-		}
-		return rememberSearchMessages( filePath, id, before, messages );
-	} catch ( error ) {
-		if ( ( error as NodeJS.ErrnoException ).code === 'ENOENT' ) return [];
-		throw error;
-	}
-}
-
 async function readHeaderId( filePath: string ): Promise< string | undefined > {
 	try {
 		for await ( const line of readNonEmptyLines( filePath ) ) {
@@ -160,12 +86,47 @@ async function readHeaderId( filePath: string ): Promise< string | undefined > {
 	}
 }
 
+// Extending a query can only narrow the matches. Remember the latest misses
+// as digests so the cache holds no messages, snippets, paths or search text.
+const MAX_MISSES = 4096;
+const REFINEMENT_WINDOW_MS = 5000;
+
+interface SearchMisses {
+	queryDigest: string;
+	length: number;
+	misses: Set< string >;
+	expiresAt: number;
+	timer: NodeJS.Timeout;
+}
+
+let generation = 0;
+let lastSearch: SearchMisses | undefined;
+
+async function searchFileKey( id: string, filePath: string ) {
+	try {
+		const fingerprint = await sessionFileFingerprint( filePath );
+		return hash( 'sha256', JSON.stringify( [ id, filePath, fingerprint ] ) );
+	} catch ( error ) {
+		if ( ( error as NodeJS.ErrnoException ).code === 'ENOENT' ) return;
+		throw error;
+	}
+}
+
+function clearLastSearch() {
+	clearTimeout( lastSearch?.timer );
+	lastSearch = undefined;
+}
+
 export async function searchSessionMessages(
 	root: string,
 	query: unknown,
 	sessionIds: unknown,
 	signal?: AbortSignal
 ) {
+	// An older search must not repopulate the cache after a newer one clears it.
+	const current = ++generation;
+	const previous = lastSearch;
+	clearLastSearch();
 	const term = getMessageSearchQuery( query );
 	if ( term.length < 2 || ! Array.isArray( sessionIds ) || ! sessionIds.length ) return [];
 	signal?.throwIfAborted();
@@ -192,17 +153,41 @@ export async function searchSessionMessages(
 		const filePath = paths.get( id );
 		return filePath ? [ { id, filePath } ] : [];
 	} );
-	for ( const [ id, cached ] of searchCache ) {
-		if ( paths.get( id ) !== cached.filePath ) {
-			searchCache.delete( id );
-			cachedChars -= cached.text.length;
-		}
-	}
-	expiry?.refresh();
-	return searchTextInSessions(
+	const digest = ( text: string ) => hash( 'sha256', JSON.stringify( [ root, text ] ) );
+	const refinement =
+		previous &&
+		previous.expiresAt > performance.now() &&
+		digest( term.slice( 0, previous.length ) ) === previous.queryDigest;
+	const checked = new Map< string, string >();
+	const results = await searchMessagesInSessions(
 		term,
 		sessions,
-		( session ) => readSearchMessages( session.filePath, session.id, signal ),
+		async ( { id, filePath } ) => {
+			if ( checked.size >= MAX_MISSES ) return readSearchEntries( filePath, id, signal );
+
+			// Compare the stamp from before the original read with a fresh one
+			// at reuse, so even changes during the read invalidate the miss.
+			const key = await searchFileKey( id, filePath );
+			signal?.throwIfAborted();
+			if ( ! key ) return [];
+			const skip = refinement && previous.misses.has( key );
+			const entries = skip ? [] : await readSearchEntries( filePath, id, signal );
+			if ( skip || entries.length ) checked.set( id, key );
+			return entries;
+		},
 		signal
 	);
+	for ( const { sessionId } of results ) checked.delete( sessionId );
+	const expiresAt = refinement ? previous.expiresAt : performance.now() + REFINEMENT_WINDOW_MS;
+	const lifetime = expiresAt - performance.now();
+	if ( current === generation && checked.size && lifetime > 0 ) {
+		lastSearch = {
+			queryDigest: digest( term ),
+			length: term.length,
+			misses: new Set( checked.values() ),
+			expiresAt,
+			timer: setTimeout( clearLastSearch, lifetime ).unref(),
+		};
+	}
+	return results;
 }

@@ -106,7 +106,6 @@ describe( 'searching session files', () => {
 			file,
 			entries.map( ( entry ) => JSON.stringify( entry ) ).join( '\n' ) + '\n'
 		);
-		expect( await searchSessionMessages( root, 'hidden', [ id ] ) ).toEqual( [] );
 		for ( const [ query, snippet ] of [
 			[ 'theme__draft.css', 'Edit theme__draft.css' ],
 			[ 'lavender', 'Which color? Lavender' ],
@@ -119,53 +118,94 @@ describe( 'searching session files', () => {
 		expect( await searchSessionMessages( root, 'hidden', [ id ] ) ).toEqual( [] );
 	} );
 
-	it( 'refines a search without reading unchanged transcripts or combining messages', async () => {
-		const id = crypto.randomUUID();
-		const file = await writeSession( `${ id }.jsonl`, id, 'First blue' );
+	it( 'skips only previous misses when extending the query and checks hits again', async () => {
+		const match = crypto.randomUUID();
+		const miss = crypto.randomUUID();
+		await writeSession( `${ match }.jsonl`, match, 'Blueberry pie' );
+		const file = await writeSession( `${ miss }.jsonl`, miss, 'Apple pie' );
+		const ids = [ match, miss ];
+		const read = vi.spyOn( store, 'streamPiFileEntries' );
+
+		expect( await searchSessionMessages( root, 'BLUE', ids ) ).toHaveLength( 1 );
+		expect( await searchSessionMessages( root, 'blueberry', ids ) ).toEqual( [
+			{ sessionId: match, snippet: 'Blueberry pie' },
+		] );
+		expect( read ).toHaveBeenCalledTimes( 3 );
+
 		const next = {
 			type: 'custom',
 			customType: 'studio.user_prompt',
-			data: { source: 'prompt', text: 'Second   blue' },
+			data: { source: 'prompt', text: 'Blueberry tart' },
 		};
 		await fs.appendFile( file, JSON.stringify( next ) + '\n' );
+		expect( await searchSessionMessages( root, 'blueberry tart', ids ) ).toEqual( [
+			{ sessionId: miss, snippet: 'Blueberry tart' },
+		] );
+		expect( await searchSessionMessages( root, 'blueberry', ids ) ).toHaveLength( 2 );
+		expect( await searchSessionMessages( root, 'apple tart', ids ) ).toEqual( [] );
+	} );
+
+	it( 'starts fresh after changing the query or clearing the scope', async () => {
+		const id = crypto.randomUUID();
+		await writeSession( `${ id }.jsonl`, id, 'First blue' );
 		const read = vi.spyOn( store, 'streamPiFileEntries' );
-
-		expect( await searchSessionMessages( root, 'blueberry', [ id ] ) ).toEqual( [] );
-		expect( await searchSessionMessages( root, 'first second', [ id ] ) ).toEqual( [] );
-		expect( await searchSessionMessages( root, 'blue', [ id ] ) ).toEqual( [
-			{ sessionId: id, snippet: 'Second blue' },
-		] );
+		expect( await searchSessionMessages( root, 'red', [ id ] ) ).toEqual( [] );
+		expect( await searchSessionMessages( root, 'red', [ id ] ) ).toEqual( [] );
 		expect( read ).toHaveBeenCalledTimes( 1 );
+		expect( await searchSessionMessages( root, 'red', [] ) ).toEqual( [] );
+		expect( await searchSessionMessages( root, 'red', [ id ] ) ).toEqual( [] );
+		expect( read ).toHaveBeenCalledTimes( 2 );
+		expect( await searchSessionMessages( root, 'blue', [ id ] ) ).toHaveLength( 1 );
+	} );
 
-		next.data.text = 'Third blue';
-		await fs.appendFile( file, JSON.stringify( next ) + '\n' );
-		expect( await searchSessionMessages( root, 'blue', [ id ] ) ).toEqual( [
-			{ sessionId: id, snippet: 'Third blue' },
-		] );
+	it( 'does not extend the cache lifetime as the query grows', async () => {
+		const id = crypto.randomUUID();
+		await writeSession( `${ id }.jsonl`, id, 'First blue' );
+		const read = vi.spyOn( store, 'streamPiFileEntries' );
+		const clock = vi.spyOn( performance, 'now' ).mockReturnValue( 0 );
+
+		await searchSessionMessages( root, 're', [ id ] );
+		clock.mockReturnValue( 4000 );
+		await searchSessionMessages( root, 'red', [ id ] );
+		expect( read ).toHaveBeenCalledTimes( 1 );
+		clock.mockReturnValue( 5001 );
+		await searchSessionMessages( root, 'reddish', [ id ] );
 		expect( read ).toHaveBeenCalledTimes( 2 );
 	} );
 
-	it( 'rechecks changed, replaced, ineligible and deleted chats', async () => {
+	it( 'discards misses from a search superseded while reading', async () => {
+		const id = crypto.randomUUID();
+		await writeSession( `${ id }.jsonl`, id, 'First blue' );
+		const stream = store.streamPiFileEntries;
+		const read = vi.spyOn( store, 'streamPiFileEntries' ).mockImplementationOnce( async function* (
+			...args
+		) {
+			yield* stream( ...args );
+			await searchSessionMessages( root, 'red', [] );
+		} );
+		await searchSessionMessages( root, 'red', [ id ] );
+		await searchSessionMessages( root, 'reddish', [ id ] );
+		expect( read ).toHaveBeenCalledTimes( 2 );
+	} );
+
+	it( 'rechecks replaced, ineligible and deleted chats', async () => {
 		const id = crypto.randomUUID();
 		const other = crypto.randomUUID();
 		const file = await writeSession( `${ id }.jsonl`, id, 'First blue' );
 		await writeSession( `${ other }.jsonl`, other, 'Other' );
-		expect( await searchSessionMessages( root, 'green', [ id, other ] ) ).toEqual( [] );
-		expect( await searchSessionMessages( root, 'blue', [ other ] ) ).toEqual( [] );
-		expect( await searchSessionMessages( root, 'green', [ id ] ) ).toEqual( [] );
+		expect( await searchSessionMessages( root, 'pink', [ id, other ] ) ).toEqual( [] );
 
 		const replacement = await writeSession( 'new.tmp', id, 'Fresh pink' );
 		await fs.rename( replacement, file );
-		expect( await searchSessionMessages( root, 'blue', [ id ] ) ).toEqual( [] );
 		expect( await searchSessionMessages( root, 'pink', [ id ] ) ).toHaveLength( 1 );
-
+		expect( await searchSessionMessages( root, 'pink', [ other ] ) ).toEqual( [] );
 		await writeSession( `${ id }.jsonl`, other, 'Wrong chat' );
 		expect( await searchSessionMessages( root, 'wrong', [ id ] ) ).toEqual( [] );
 		await fs.rm( file );
 		expect( await searchSessionMessages( root, 'pink', [ id ] ) ).toEqual( [] );
 	} );
 
-	it( 'does not reuse a partial scan or a transcript changed while reading', async () => {
+	it( 'rechecks a transcript changed while reading', async () => {
 		const id = crypto.randomUUID();
 		const file = await writeSession( `${ id }.jsonl`, id, 'First blue' );
 		const stream = store.streamPiFileEntries;

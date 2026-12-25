@@ -1520,6 +1520,7 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 								<ExistingSiteStep
 									providers={ view.provider ? [ view.provider ] : connectedProviders }
 									availableProviders={ view.provider ? [] : targets.providers }
+									defaultProvider={ emptyDestination }
 									siteId={ site.id }
 									disabled={ disabled || wpcomLogin.isPending }
 									onConnectProvider={ selectProvider }

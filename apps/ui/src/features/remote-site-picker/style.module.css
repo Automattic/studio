@@ -1,3 +1,7 @@
+.picker {
+	container-type: inline-size;
+}
+
 .picker,
 .unavailable {
 	display: flex;
@@ -14,20 +18,40 @@
 	min-width: 0;
 }
 
-.search {
-	flex: 1;
-	min-width: 0;
-}
-
-.connectToolbar,
+.toolbar,
 .toolbarActions {
 	justify-content: flex-end;
 	flex-wrap: wrap;
 }
 
-.connectToolbar > :is( .search, .skeletonSearch, .notice ) {
+.toolbar > :is( .search, .skeletonSearch, .notice ) {
 	flex: 1 1 min( 100%, 24rem );
 	min-width: 0;
+}
+
+/* A narrow panel, such as Publish, keeps the search and the actions on one line. */
+@container ( width < 24rem ) {
+	.toolbar > :is( .search, .skeletonSearch ) {
+		flex-basis: 0;
+	}
+
+	.toolbarActions {
+		flex-wrap: nowrap;
+	}
+
+	.refresh {
+		width: var( --control-size );
+		padding: 0;
+	}
+
+	.refreshLabel {
+		position: absolute;
+		clip-path: inset( 50% );
+	}
+}
+
+.sectionHeader {
+	padding-inline: var( --space-4 );
 }
 
 .sectionHeader h2 {
@@ -47,7 +71,7 @@
 	container-type: inline-size;
 	display: flex;
 	flex-direction: column;
-	gap: var( --space-2 );
+	gap: var( --space-row-gap );
 }
 
 .site {
@@ -70,6 +94,8 @@
 	gap: var( --space-3 );
 	width: 100%;
 	min-width: 0;
+	padding: var( --space-2 ) var( --space-control-inline );
+	border-radius: var( --radius-menu-row );
 }
 
 .siteGroup {
@@ -77,15 +103,6 @@
 
 	padding: var( --site-list-inset );
 	border-radius: calc( var( --radius-menu-row ) + var( --site-list-inset ) );
-}
-
-.groupedList {
-	gap: var( --space-row-gap );
-}
-
-.plainSiteRow {
-	padding: var( --space-2 ) var( --space-control-inline );
-	border-radius: var( --radius-menu-row );
 }
 
 .siteDetails {
@@ -151,28 +168,11 @@
 	transform: scaleX( -1 );
 }
 
-.picker > .siteList + .unavailable {
+.siteGroup + .unavailable {
 	margin-block-start: calc( var( --space-8 ) - var( --space-3 ) );
 }
 
-.siteRowWithLink {
-	display: flex;
-	align-items: center;
-	gap: var( --space-1 );
-	width: 100%;
-	padding-inline-end: var( --space-1 );
-	border-radius: var( --radius-lg );
-	box-shadow: inset 0 0 0 var( --border-width ) var( --border );
-}
-
-.siteRowWithLink > .siteRow {
-	flex: 1;
-	min-width: 0;
-	border-color: transparent;
-}
-
 .skeletonSearch {
-	flex: 1;
 	height: var( --control-size );
 	border-radius: var( --radius-control );
 }
@@ -193,16 +193,8 @@
 	display: flex;
 	align-items: center;
 	gap: var( --space-3 );
-	padding: var( --space-2 ) var( --space-control-inline );
-	border: var( --border-width ) solid var( --border );
-	border-radius: var( --radius-control );
-}
-
-.plainSkeletonRow {
-	padding-inline: var( --space-control-inline );
 	min-height: calc( var( --control-size ) + var( --space-3 ) );
-	border: 0;
-	border-radius: 0;
+	padding: var( --space-2 ) var( --space-control-inline );
 }
 
 .skeletonLabels {
@@ -217,34 +209,4 @@
 	width: var( --site-thumbnail-width );
 	aspect-ratio: 16 / 10;
 	border-radius: var( --radius-sm );
-}
-
-/* Where `.siteRowWithLink` puts its open link: an icon centred in a control after the row button. */
-.skeletonLinkIcon {
-	--icon-inset: calc( ( var( --control-size ) - 16px ) / 2 );
-
-	flex: none;
-	width: 16px;
-	height: 16px;
-	margin-inline-start: calc(
-		var( --space-control-inline ) + var( --border-width ) + var( --space-1 ) + var( --icon-inset ) -
-			var( --space-3 )
-	);
-	margin-inline-end: calc(
-		var( --icon-inset ) + var( --space-1 ) - var( --space-control-inline ) - var( --border-width )
-	);
-	border-radius: var( --radius-sm );
-}
-
-.skeletonIconButton {
-	flex: none;
-	width: var( --control-size );
-	height: var( --control-size );
-	border-radius: var( --radius-control );
-}
-
-.skeletonBadge {
-	width: 56px;
-	height: 20px;
-	border-radius: var( --radius-full );
 }

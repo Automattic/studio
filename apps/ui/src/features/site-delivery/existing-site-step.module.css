@@ -5,3 +5,19 @@
 	min-height: 0;
 	min-width: 0;
 }
+
+.issue {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var( --space-1 );
+	padding-block-end: var( --space-2 );
+	padding-inline: calc( var( --space-control-inline ) + var( --site-text-inset ) )
+		var( --space-control-inline );
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+
+.issue:empty {
+	display: none;
+}

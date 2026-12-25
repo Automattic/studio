@@ -89,9 +89,9 @@ When the site has more than one agent, use **Agent** during a chat to choose whi
 4.  Choose **Connect to an existing site**. On a site you haven’t published or shared yet, it’s an option of **Destination**. Otherwise, it’s at the bottom of the panel.
 5.  In the **Choose an existing site** list, click the website.
 
-![The Choose an existing site step of the WordPress Studio Publish panel, with a Search sites field and a Refresh list button, WordPress.com sites with their address and Production or Staging environment, and a site listed under Unavailable with the reason.](../../../screenshots/images/publish-choose-site.webp)
+![The Choose an existing site step of the WordPress Studio Publish panel, with a Search sites field and a Refresh button, WordPress.com sites with their address and Production or Staging environment, and a site listed under Unavailable with the reason.](../../../screenshots/images/publish-choose-site.webp)
 
-The list shows each site’s name, address, and whether it’s a **Production**, **Staging**, or **Development** site. Use **Search sites** to filter it, and **Refresh list** to load it again. Sites you can’t publish to, such as sites that need a plan upgrade, are listed under **Unavailable**, with the reason. A site that only needs its hosting features turned on can be [activated from the list](https://wordpress.studio/docs/sync/#activate-hosting-features). To go back without connecting, click **Back**.
+The list shows each site’s name, address, and whether it’s a **Production**, **Staging**, or **Development** site. Use **Search sites** to filter it, and **Refresh** to load it again. If you’re connected to both WordPress.com and Spacefast, the list shows one at a time: switch between them above the search. Sites you can’t publish to, such as sites that need a plan upgrade, are listed under **Unavailable**, with the reason. A site that only needs its hosting features turned on can be [activated from the list](https://wordpress.studio/docs/sync/#activate-hosting-features). To go back without connecting, click **Back**.
 
 You can connect a local site to several websites, such as a staging site and a production site. Connecting one keeps the others.
 
@@ -278,7 +278,7 @@ You can connect a multisite network to work on its main site directly and chat w
 
 To connect an existing site over SSH:
 
-1.  Open **Add site → Existing site → Use SSH…**. To connect a local site you already have, click **Publish** at the top right of its preview, choose **Connect to an existing site**, and select **SSH**. You can also choose **SSH** directly under **Destination** when it appears.
+1.  Open **Add site → Existing site → Use SSH…**. To connect a local site you already have, click **Publish** at the top right of its preview, choose **Connect to an existing site**, and click **Use SSH…**. You can also choose **SSH** directly under **Destination** when it appears.
 2.  Under **Host**, pick a host from your `~/.ssh/config`, or choose **Add SSH host…** to enter a **Name**, **Server** (`user@example.com`), optional **Port**, and optional **SSH key** path (saved to `~/.ssh/studio_config` and included in `~/.ssh/config`).
 3.  Enter the **WordPress folder** on the server (the directory containing `wp-config.php`, such as `/var/www/html`).
 4.  (Optional) Enter a **PHP command** if `php` on the server uses another name or path.

@@ -169,3 +169,46 @@ it( 'saves the resolved id even if a queue request includes a different id', asy
 	await writeChatQueue( root, id, body );
 	expect( await readChatQueues( root ) ).toEqual( [ { ...queue, sessionId: id } ] );
 } );
+
+it( 'leaves a queue staged by another process intact when replacing a damaged queue', async () => {
+	const { id, filePath } = await createAiSession( root );
+	const saved = filePath.replace( /\.jsonl$/, '.queue.json' );
+	await fs.writeFile( saved, '{"messages":[' );
+	expect( await readChatQueues( root ) ).toEqual( [] );
+
+	// Older writers stage their next queue at this exact path.
+	const other = { ...queue, pauseReason: 'error', sessionId: id };
+	await fs.writeFile( `${ saved }.tmp`, JSON.stringify( other ) );
+	await writeChatQueue( root, id, queue );
+	expect( await readChatQueues( root ) ).toEqual( [ { ...queue, sessionId: id } ] );
+	await fs.rename( `${ saved }.tmp`, saved );
+	expect( await readChatQueues( root ) ).toEqual( [ other ] );
+} );
+
+it( 'cleans up its temporary file when a queue save fails and lets the next save through', async () => {
+	const { id, filePath } = await createAiSession( root );
+	const saved = filePath.replace( /\.jsonl$/, '.queue.json' );
+	const folder = path.dirname( filePath );
+	await fs.mkdir( saved );
+	const before = await fs.readdir( folder );
+	await expect( writeChatQueue( root, id, queue ) ).rejects.toThrow();
+	expect( await fs.readdir( folder ) ).toEqual( before );
+	await fs.rmdir( saved );
+	await writeChatQueue( root, id, queue );
+	expect( await readChatQueues( root ) ).toEqual( [ { ...queue, sessionId: id } ] );
+} );
+
+it( 'orders a queue clear with a save by prefix', async () => {
+	const { id } = await createAiSession( root );
+	const prefix = id.slice( 0, 8 );
+	await Promise.all( [
+		writeChatQueue( root, prefix, queue ),
+		writeChatQueue( root, id, { messages: [] } ),
+	] );
+	expect( await readChatQueues( root ) ).toEqual( [] );
+	await Promise.all( [
+		writeChatQueue( root, id, { messages: [] } ),
+		writeChatQueue( root, prefix, queue ),
+	] );
+	expect( await readChatQueues( root ) ).toEqual( [ { ...queue, sessionId: id } ] );
+} );

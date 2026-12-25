@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { listSessionFilesRecursively, withSessionWrite } from './store';
 import type { ChatQueue } from '@studio/agent/protocol/sessions/types';
@@ -28,8 +29,14 @@ export async function writeChatQueue(
 			await rm( queuePath, { force: true } );
 			return;
 		}
-		// Moved into place, so quitting mid-write can't leave half a queue.
-		await writeFile( `${ queuePath }.tmp`, JSON.stringify( { ...queue, sessionId: id } ) );
-		await rename( `${ queuePath }.tmp`, queuePath );
+		// Separate processes can save the same queue at once.
+		const temporaryPath = `${ queuePath }.${ randomUUID() }.tmp`;
+		try {
+			await writeFile( temporaryPath, JSON.stringify( { ...queue, sessionId: id } ) );
+			await rename( temporaryPath, queuePath );
+		} catch ( error ) {
+			await rm( temporaryPath, { force: true } ).catch( () => undefined );
+			throw error;
+		}
 	} );
 }

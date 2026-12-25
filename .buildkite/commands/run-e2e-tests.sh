@@ -204,8 +204,12 @@ else
   # Each test session runs its own daemon; it copies its logs here before
   # cleanup. They are uploaded only when the run fails.
   export STUDIO_E2E_DAEMON_LOGS_DIR=test-results/daemon-logs
+  SHARD_ARGS=()
+  if [ -n "${BUILDKITE_PARALLEL_JOB_COUNT:-}" ]; then
+    SHARD_ARGS=(--shard="$((BUILDKITE_PARALLEL_JOB + 1))/$BUILDKITE_PARALLEL_JOB_COUNT")
+  fi
   test_exit=0
-  npx playwright test || test_exit=$?
+  npx playwright test ${SHARD_ARGS[@]+"${SHARD_ARGS[@]}"} || test_exit=$?
   if [ "$test_exit" -eq 0 ]; then
     rm -rf "$STUDIO_E2E_DAEMON_LOGS_DIR"
   fi

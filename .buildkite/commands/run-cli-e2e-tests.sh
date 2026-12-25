@@ -25,8 +25,12 @@ echo '--- :vitest: Run CLI E2E Tests'
 # low: every file boots WordPress sites, and too many at once starve the CI host.
 # Each test's daemon logs record why a site process died; keep them only when a test fails.
 export STUDIO_E2E_DAEMON_LOGS_DIR=test-results/daemon-logs
+SHARD_ARGS=()
+if [ -n "${BUILDKITE_PARALLEL_JOB_COUNT:-}" ]; then
+  SHARD_ARGS=(--shard="$((BUILDKITE_PARALLEL_JOB + 1))/$BUILDKITE_PARALLEL_JOB_COUNT")
+fi
 test_exit=0
-npm test -- --project cli --tagsFilter='e2e' --maxWorkers=3 .e2e.test.ts || test_exit=$?
+npm test -- --project cli --tagsFilter='e2e' --maxWorkers=3 ${SHARD_ARGS[@]+"${SHARD_ARGS[@]}"} .e2e.test.ts || test_exit=$?
 if [ "$test_exit" -eq 0 ]; then
   rm -rf "$STUDIO_E2E_DAEMON_LOGS_DIR"
 fi

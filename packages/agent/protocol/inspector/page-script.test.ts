@@ -812,7 +812,7 @@ describe( 'annotation inspector', () => {
 		const style = document.querySelector( '#__studio-inspector-host + style' ) as HTMLStyleElement;
 		const rule = style.firstChild;
 		expect( style ).toHaveTextContent( /cursor:crosshair/ );
-		expect( style ).toHaveTextContent( /touch\-action:none/ );
+		expect( style ).toHaveTextContent( /touch-action:none/ );
 
 		publish( { ...state, editingId: 'pending' } );
 		expect( style.firstChild ).toBe( rule );
@@ -821,7 +821,7 @@ describe( 'annotation inspector', () => {
 		expect( style ).toHaveTextContent( /cursor:url\(/ );
 		publish( { ...state, areaSelection: false } );
 		expect( style ).toHaveTextContent( /cursor:crosshair/ );
-		expect( style ).not.toHaveTextContent( /touch\-action/ );
+		expect( style ).not.toHaveTextContent( /touch-action/ );
 		publish( { ...state, active: false } );
 		expect( style ).toHaveTextContent( '' );
 	} );

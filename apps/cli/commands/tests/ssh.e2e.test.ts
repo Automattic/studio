@@ -138,6 +138,50 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 		await wp( 'option', 'delete', 'wpcom_public_coming_soon' );
 	} );
 
+	it(
+		'keeps the server’s admin email, including a pending change or its absence',
+		TEST,
+		async () => {
+			const pendingEmail = () =>
+				onServer( 'acme-wp option list --search=new_admin_email --field=option_value' ).trim();
+			await wp( 'option', 'update', 'admin_email', 'admin@localhost.com' );
+			onServer( 'acme-wp option update admin_email boss@acme.test' );
+			onServer( 'acme-wp option update new_admin_email pending@acme.test' );
+			expect( await sync( 'push', 'sqls' ) ).toMatchObject( { code: 0 } );
+			expect( onServer( 'acme-wp option get admin_email' ).trim() ).toBe( 'boss@acme.test' );
+			expect( pendingEmail() ).toBe( 'pending@acme.test' );
+
+			// A pending change on the local site must not land on a server that has none.
+			await wp( 'option', 'update', 'new_admin_email', 'pending@localhost.com' );
+			onServer( 'acme-wp option delete new_admin_email' );
+			expect( await sync( 'push', 'sqls' ) ).toMatchObject( { code: 0 } );
+			expect( onServer( 'acme-wp option get admin_email' ).trim() ).toBe( 'boss@acme.test' );
+			expect( pendingEmail() ).toBe( '' );
+			await wp( 'option', 'delete', 'new_admin_email' );
+		}
+	);
+
+	it( 'keeps the server’s Jetpack active modules', TEST, async () => {
+		const modules = () =>
+			onServer( 'acme-wp option list --search=jetpack_active_modules --format=json' ).trim();
+		// Quotes in the command would be dropped by the gateway server.
+		const setModules = ( php: string ) => {
+			execFileSync( 'ssh', [ 'acme', 'cat > /tmp/studio-jetpack-modules.php' ], { input: php } );
+			onServer( 'acme-wp eval-file /tmp/studio-jetpack-modules.php' );
+		};
+		setModules( "<?php\nupdate_option( 'jetpack_active_modules', array( 'sso', 'stats' ) );\n" );
+		await wp( 'option', 'delete', 'jetpack_active_modules' );
+		expect( await sync( 'push', 'sqls' ) ).toMatchObject( { code: 0 } );
+		expect( modules() ).toContain( 'sso' );
+		expect( modules() ).toContain( 'stats' );
+
+		setModules( "<?php\ndelete_option( 'jetpack_active_modules' );\n" );
+		await wp( 'option', 'update', 'jetpack_active_modules', '["sso"]', '--format=json' );
+		expect( await sync( 'push', 'sqls' ) ).toMatchObject( { code: 0 } );
+		expect( modules() ).toBe( '[]' );
+		onServer( 'rm -f /tmp/studio-jetpack-modules.php' );
+	} );
+
 	it( 'keeps Jetpack active on a server that has it', TEST, async () => {
 		// Plain words, since the gateway server drops quotes.
 		const plugins = '/var/www/html/wp-content/plugins';

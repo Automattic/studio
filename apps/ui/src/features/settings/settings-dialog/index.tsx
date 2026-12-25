@@ -69,13 +69,18 @@ import { SiteSettingsForm } from '@/features/settings/site-settings-view';
 import { readLastVisited } from '@/features/sidebar';
 import { isImeComposing } from '@/lib/keyboard';
 import { ProviderSignIn } from '../provider-sign-in';
-import { ProviderSignInContext, SettingsDialogContext, SettingsLinkContext } from './context';
+import {
+	ProviderSignInContext,
+	SettingsDialogContext,
+	SettingsLinkContext,
+	type SettingsSubpage,
+	type SiteSettingsSectionId,
+} from './context';
 import { SiteAgentFiles } from './site-agent-files';
 import { SiteCheckpoints } from './site-checkpoints';
 import { SiteConnections } from './site-connections';
 import { SiteSkillsLibrary } from './site-skills-library';
 import styles from './style.module.css';
-import type { SiteSettingsSectionId } from './context';
 import type { SkillDraft } from '@/data/core';
 import type { SettingsScope, SettingsSectionId } from '@/data/settings-sections';
 import type { SpacefastConnectControl } from '@/features/settings/settings-view/spacefast-provider-row';
@@ -278,6 +283,8 @@ export function SettingsDialog() {
 		setShowingSpacefast( false );
 	}
 	const [ actions, setActions ] = useState< HTMLElement | null >( null );
+	const [ subpage, setSubpage ] = useState< SettingsSubpage | null >( null );
+	const subpageBack = useRef< HTMLButtonElement >( null );
 	const [ content, setContent ] = useState< HTMLDivElement | null >( null );
 	const pendingExit = useRef< ( () => void ) | null >( null );
 	const panelId = useId();
@@ -289,6 +296,10 @@ export function SettingsDialog() {
 			( showNavigation ? searchInput.current : panelTitle.current )?.focus();
 		}
 	}, [ narrow, settingsOpen, showNavigation ] );
+
+	useLayoutEffect( () => {
+		if ( subpage ) subpageBack.current?.focus();
+	}, [ subpage ] );
 
 	// Each opening starts fresh.
 	useEffect( () => {
@@ -365,6 +376,10 @@ export function SettingsDialog() {
 	};
 
 	const traverse = ( step: -1 | 1 ) => {
+		if ( step === -1 && subpage ) {
+			subpage.onBack();
+			return;
+		}
 		const index = history.index + step;
 		const next = history.entries[ index ];
 		if ( next ) {
@@ -548,6 +563,7 @@ export function SettingsDialog() {
 	};
 	const sections = getSections( scope, sectionCapabilities );
 	const current = sections.find( ( entry ) => entry.id === section ) ?? sections[ 0 ];
+	const title = subpage?.title ?? current.label;
 
 	const providerSignInDialog = providerSignInOpen && providerSignIn && (
 		<ProviderSignIn { ...providerSignIn } onClose={ closeProviderSignIn } />
@@ -720,15 +736,21 @@ export function SettingsDialog() {
 								title={
 									narrow ? (
 										<span ref={ panelTitle } tabIndex={ -1 } className={ styles.focusTitle }>
-											{ current.label }
+											{ title }
 										</span>
 									) : (
-										current.label
+										title
 									)
 								}
 								titleAlign="center"
 								leading={
-									narrow ? (
+									subpage ? (
+										<DialogBackButton
+											key="subpage"
+											ref={ subpageBack }
+											onClick={ subpage.onBack }
+										/>
+									) : narrow ? (
 										<DialogBackButton
 											label={ __( 'Back to settings sections' ) }
 											onClick={ () => setShowNavigation( true ) }
@@ -753,7 +775,7 @@ export function SettingsDialog() {
 						}
 					>
 						<SettingsDialogContext.Provider
-							value={ { actions, setSiteDirty, setSkillDirty, settle } }
+							value={ { actions, setSubpage, setSiteDirty, setSkillDirty, settle } }
 						>
 							{ scope === 'studio' ? (
 								<SettingsLinkContext.Provider value>

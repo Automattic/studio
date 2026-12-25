@@ -53,7 +53,7 @@ The bots differ in job, tools, model and where they run. To the people using the
 - **Organization**: the people, bots, channels, knowledge and sites that share one home. A person can belong to several.
 - **Home**: the WordPress an organization lives in. It can be the business's own site, a private WordPress, or Studio's own site. Where this document says the site stores a conversation or decides who answers, it means the home.
 - **Studio's own site**: a WordPress that WordPress Studio runs out of sight on a person's computer. It's the home of their own organization, created when they add their first bot that doesn't belong to a site's organization.
-- **Runtime**: what runs a bot's turn: WordPress Studio on a laptop, WordPress.com, a coding agent on a server, or a remote service. An organization's bots run on [Pi](#connecting-bots) wherever they live.
+- **Runtime**: what runs a bot's turn: WordPress Studio on a laptop, WordPress.com, a coding agent on a server, a remote service, or the site itself. The bots people use in WordPress Studio run on [Pi](#connecting-bots) by default.
 - **Space**: a top-level group of channels.
 - **Channel**: a named place in an organization with members, such as `#general`. It can be about a site, or about anything else.
 - **Thread**: one conversation in a channel. The site stores its transcript.
@@ -127,15 +127,17 @@ Adding a bot changes nothing for the bots already there. It answers in the chats
 
 ## Connecting bots
 
-**An organization's bots run on Pi,** the same runtime as WordPress Studio's agent, both on a person's computer and on WordPress.com. A bot then works the same way wherever it runs, and an improvement to the runtime reaches all of them. Bots that a coding agent or another service already runs keep their own runtime.
+**The bots people use in WordPress Studio run on Pi by default,** the same runtime as WordPress Studio's agent, both on a person's computer and on WordPress.com. A bot then works the same way wherever it runs, and an improvement to the runtime reaches all of them. Bots that a coding agent or another service already runs keep their own runtime.
 
-Every bot is registered on the site, whatever runs it. When it is the bot's turn, its runtime gets the turn in one of three ways:
+Every bot is registered on the site, whatever runs it. When it is the bot's turn, its runtime gets the turn in one of four ways:
 
 1. **WordPress Studio or WordPress.com runs it.** Pi runs the turn with the bot's instructions and memory from the site. For a local site's own bots this is _(planned)_: today WordPress Studio sends them the turn, and a site without a runtime answers in PHP with its own AI provider.
 2. **The runtime collects the turn.** The site queues the turn, and the runtime asks for its work over an outbound connection. This works behind a home router, so it is how WordPress Studio on a laptop connects, and how coding agents running next to a site do.
 3. **The site calls the runtime.** The site sends the turn to an A2A address or an HTTP endpoint.
 
-The contract is the same for all three:
+4. **The site runs it in PHP.** This is an option for background tasks, customer-facing bots and similar work.
+
+The contract is the same for all four:
 
 - The first turn in a conversation carries the transcript so far, with authors.
 - The runtime is told who is speaking and where they are talking from.
@@ -366,14 +368,14 @@ Local chats use the same model of members, authors and policies, so a local chat
 
 ## Who owns what
 
-| Layer                | Owns                                                                                                   |
-| -------------------- | ------------------------------------------------------------------------------------------------------ |
-| **Agents API**       | Bot registration, channels, members, policies, transcripts, access, search, the A2A server             |
-| **Data Machine**     | The bots themselves: creating and installing them, instructions, memory, tools, models and automations |
-| **Intelligence**     | Shared knowledge: the organization's documents, and searching them                                     |
-| **WP Coding Agents** | Runtimes: queueing turns, runtimes that collect them, calls to remote bots, bridges                    |
-| **WordPress Studio** | The interface, and the runtime for the bots on a person's computer, including its own                  |
-| **WordPress.com**    | Hosting: running a site's bot in the cloud                                                             |
+| Layer                | Owns                                                                                                                          |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| **Agents API**       | Bot registration, channels, members, policies, transcripts, access, search, the A2A server                                    |
+| **Data Machine**     | The bots themselves: creating and installing them, instructions, memory, tools, models, automations, and running turns in PHP |
+| **Intelligence**     | Shared knowledge: the organization's documents, and searching them                                                            |
+| **WP Coding Agents** | Runtimes: queueing turns, runtimes that collect them, calls to remote bots, bridges                                           |
+| **WordPress Studio** | The interface, and the runtime for the bots on a person's computer, including its own                                         |
+| **WordPress.com**    | Hosting: running a site's bot in the cloud                                                                                    |
 
 **Talking to bots needs only Agents API** and the runtime contract. That covers chats, channels, members and mentions, whatever supplies the bots. It also covers approvals and who may use which bot, which a site's admins can grant and remove.
 
@@ -389,7 +391,7 @@ Agents API defines what a bot is and how conversations work, and leaves the rest
 - **Instructions and memory,** kept as Markdown files that people and bots can both edit.
 - **Tools and models:** which tools each bot can use, and which model it runs on.
 - **Automations:** schedules, multi-step jobs, retries and history.
-- **Running turns in PHP.** Bots in WordPress Studio are moving to Pi. Whether PHP turns stay for other uses, such as a game's narrator, isn't decided.
+- **Running turns in PHP,** for background tasks, customer-facing bots and similar work.
 
 An organization's home has Data Machine installed, including Studio's own site. A site that people only chat on doesn't need it if its bots come from somewhere else.
 
@@ -501,4 +503,4 @@ Settled in December 2026. Changing one takes a reason, recorded here.
 18. **The sidebar is a simple list:** the organization, its sites, its bots and its people, with other channels added later.
 19. **External bots come last.** The plumbing supports them, and WordPress Studio has no screen for adding one. See [External bots](#external-bots).
 20. **WordPress Studio's agent is a bot like any other, and no bot inherits its instructions.** Every bot shares a short prompt about its tools and sites. Everything else belongs to one bot.
-21. **Bots run on Pi.** One runtime for an organization's bots, on a computer and on WordPress.com. External bots keep their own.
+21. **Bots in WordPress Studio run on Pi by default,** on a computer and on WordPress.com. Running turns in PHP on the site stays an option for background tasks, customer-facing bots and similar work. External bots keep their own runtime.

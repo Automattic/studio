@@ -83,8 +83,8 @@ async function findAgentCard( site: ConfigSite, agentId: string, signal?: AbortS
 export function resolveLocalSiteAgent(
 	site: ConfigSite | undefined,
 	running: boolean,
-	// `card` is the agent's, when the caller has it.
-	options: SiteAgentOptions & { card?: string }
+	// `card` is the agent's, when the caller has it. `prepare` readies the running site.
+	options: SiteAgentOptions & { card?: string; prepare?: () => Promise< void > }
 ): AiConnection {
 	return createSiteAgentConnection( options, getKeychain, async ( signal ) => {
 		if ( site && ! running ) {
@@ -93,6 +93,7 @@ export function resolveLocalSiteAgent(
 				'site_agent_stopped'
 			);
 		}
+		await options.prepare?.();
 		const card =
 			site && ( options.card ?? ( await findAgentCard( site, options.agentId, signal ) ) );
 		if ( ! card ) {

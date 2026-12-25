@@ -37,7 +37,7 @@ import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { isSiteRunning } from 'cli/lib/site-utils';
 import { recordTracksEvent } from 'cli/lib/tracks';
 import { readOrganizationBots } from '@studio/common/sites/organization-bots';
-import { readSiteBots } from '@studio/common/sites/site-agents';
+import { readSiteBots, saveChatsOnSite } from '@studio/common/sites/site-agents';
 import { resolveLocalSiteAgent } from 'cli/ai/local-site-agent';
 import { judgeMessage } from '@studio/agent/core/judge-message';
 import { takeHomeTurn } from 'cli/lib/organization-home';
@@ -96,6 +96,7 @@ vi.mock( '@studio/common/sites/organization-bots', () => ( {
 vi.mock( '@studio/common/sites/site-agents', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/common/sites/site-agents') >() ),
 	readSiteBots: vi.fn( async () => [] ),
+	saveChatsOnSite: vi.fn(),
 } ) );
 vi.mock( 'cli/ai/local-site-agent', async ( importOriginal ) => {
 	const { resolveLocalSiteAgent } =
@@ -664,6 +665,50 @@ describe( 'AI runCommand — group chat', () => {
 			} else {
 				expect( resolveLocalSiteAgent ).not.toHaveBeenCalled();
 			}
+		}
+	);
+
+	it.each( [ 'Save chats', 'Not now' ] )(
+		'asks before a site bot has its site save chats (%s)',
+		async ( answer ) => {
+			( readSiteBots as Mock ).mockResolvedValueOnce( [
+				{
+					id: 'site-1-franklin',
+					name: 'Franklin',
+					policy: {},
+					agentId: 'franklin',
+					card: 'http://localhost/card.json',
+					needsSavedChats: true,
+				},
+			] );
+			( findSiteById as Mock ).mockResolvedValue( { id: 'site-1', name: 'Shop', path: '/shop' } );
+			( isSiteRunning as Mock ).mockResolvedValue( true );
+			( takeHomeTurn as Mock ).mockResolvedValue( { chat: 'home-chat', turn: null } );
+			( takeHomeTurn as Mock ).mockResolvedValueOnce( {
+				chat: 'home-chat',
+				turn: turn( 'site-1-franklin' ),
+			} );
+			const adapter = new JsonAdapter();
+			const askUser = vi.spyOn( adapter, 'askUser' ).mockResolvedValue( { question: answer } );
+			await runCommand( {
+				adapter,
+				initialMessage: '@[Franklin](bot:site-1-franklin) when?',
+				activeSite: { id: 'site-1', name: 'Shop', path: '/shop' },
+			} );
+			const { prepare } = ( resolveLocalSiteAgent as Mock ).mock.lastCall![ 2 ];
+
+			expect( saveChatsOnSite ).not.toHaveBeenCalled();
+			if ( answer === 'Save chats' ) {
+				await prepare();
+				await prepare();
+				expect( saveChatsOnSite ).toHaveBeenCalledWith( 'site-1' );
+			} else {
+				await expect( prepare() ).rejects.toThrow(
+					'Franklin can’t answer until Shop saves chats.'
+				);
+				expect( saveChatsOnSite ).not.toHaveBeenCalled();
+			}
+			expect( askUser ).toHaveBeenCalledOnce();
 		}
 	);
 

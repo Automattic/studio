@@ -68,7 +68,7 @@ import {
 	readOrganizationBots,
 	type OrganizationBot,
 } from '@studio/common/sites/organization-bots';
-import { readSiteBots, type LocalSiteBot } from '@studio/common/sites/site-agents';
+import { readSiteBots, saveChatsOnSite, type LocalSiteBot } from '@studio/common/sites/site-agents';
 import {
 	AI_PROVIDER_IDS,
 	DEFAULT_PROVIDER_ID,
@@ -953,6 +953,48 @@ export async function runCommand( options: {
 		}
 	}
 
+	// A bot that lives on a site follows a chat only if the site saves chats, which the user decides.
+	async function askToSaveChats(
+		siteBot: LocalSiteBot,
+		site: typeof ui.activeSite
+	): Promise< void > {
+		if ( ! siteBot.needsSavedChats || ! site?.id ) return;
+		const approve = __( 'Save chats' );
+		const answers = await ui.askUser( [
+			{
+				/* translators: %s: a site's name. */
+				question: sprintf( __( 'Save chats on “%s”' ), site.name ),
+				options: [
+					{ label: approve, description: '' },
+					{ label: __( 'Not now' ), description: '' },
+				],
+				confirmation: {
+					details: [
+						sprintf(
+							/* translators: %s: a bot's name. */
+							__(
+								'%s can’t answer until the site saves the chats with its bots. They stay in the site’s database.'
+							),
+							siteBot.name
+						),
+					],
+				},
+			},
+		] );
+		if ( Object.values( answers )[ 0 ] !== approve ) {
+			throw new Error(
+				sprintf(
+					/* translators: 1: a bot's name. 2: a site's name. */
+					__( '%1$s can’t answer until %2$s saves chats.' ),
+					siteBot.name,
+					site.name
+				)
+			);
+		}
+		await saveChatsOnSite( site.id );
+		siteBot.needsSavedChats = false;
+	}
+
 	async function runReply(
 		prompt: string,
 		displayMessage: string,
@@ -988,6 +1030,7 @@ export async function runCommand( options: {
 			sessionId: `${ sessionId }.${ siteBot.agentId }`,
 			client,
 			missed: describeMissedMessages( sm.getEntries(), siteBot.id ),
+			prepare: () => askToSaveChats( siteBot, site ),
 		};
 		const siteAgentOptions = siteAgent && {
 			agentId: siteAgent.agentId,

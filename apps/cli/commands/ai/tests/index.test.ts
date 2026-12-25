@@ -38,7 +38,7 @@ import { isSiteRunning } from 'cli/lib/site-utils';
 import { recordTracksEvent } from 'cli/lib/tracks';
 import { readOrganizationBots } from '@studio/common/sites/organization-bots';
 import { readSiteBots } from '@studio/common/sites/site-agents';
-import { resolveLocalSiteAgent } from 'cli/ai/local-site-agent';
+import { resolveLocalSiteAgent, saveSiteBotReply } from 'cli/ai/local-site-agent';
 import { judgeMessage } from '@studio/agent/core/judge-message';
 import { takeHomeTurn } from 'cli/lib/organization-home';
 import { runCommand } from '../index';
@@ -89,7 +89,8 @@ vi.mock( 'cli/lib/run-wp-cli-command', () => ( { runWpCliCommand: vi.fn() } ) );
 vi.mock( 'cli/lib/site-utils', () => ( {
 	isSiteRunning: vi.fn(),
 } ) );
-vi.mock( '@studio/common/sites/organization-bots', () => ( {
+vi.mock( '@studio/common/sites/organization-bots', async ( importOriginal ) => ( {
+	...( await importOriginal< typeof import('@studio/common/sites/organization-bots') >() ),
 	isOrganizationListed: vi.fn( async () => true ),
 	readOrganizationBots: vi.fn( async () => [] ),
 } ) );
@@ -100,7 +101,10 @@ vi.mock( '@studio/common/sites/site-agents', async ( importOriginal ) => ( {
 vi.mock( 'cli/ai/local-site-agent', async ( importOriginal ) => {
 	const { resolveLocalSiteAgent } =
 		await importOriginal< typeof import('cli/ai/local-site-agent') >();
-	return { resolveLocalSiteAgent: vi.fn( resolveLocalSiteAgent ) };
+	return {
+		resolveLocalSiteAgent: vi.fn( resolveLocalSiteAgent ),
+		saveSiteBotReply: vi.fn( async () => {} ),
+	};
 } );
 vi.mock( '@studio/agent/core/judge-message', () => ( { judgeMessage: vi.fn() } ) );
 vi.mock( 'cli/lib/organization-home', () => ( {
@@ -666,6 +670,40 @@ describe( 'AI runCommand — group chat', () => {
 			}
 		}
 	);
+
+	it( 'runs a bot of the site that has no runtime there, and saves its reply on the site', async () => {
+		( readSiteBots as Mock ).mockResolvedValueOnce( [
+			{
+				id: 'site-1-booker',
+				name: 'Booker',
+				agentId: 'booker',
+				card: 'http://localhost/card.json',
+				policy: {},
+				run: { model: '', files: [] },
+			},
+		] );
+		const site = { id: 'site-1', name: 'Shop', path: '/shop' };
+		( findSiteById as Mock ).mockResolvedValue( site );
+		( isSiteRunning as Mock ).mockResolvedValue( true );
+		( takeHomeTurn as Mock )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: turn( 'site-1-booker' ) } )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: null } );
+		await runCommand( {
+			adapter: new JsonAdapter(),
+			initialMessage: '@[Booker](bot:site-1-booker) when?',
+			activeSite: site,
+		} );
+
+		expect( repliers() ).toEqual( [ 'Booker' ] );
+		expect( resolveLocalSiteAgent ).not.toHaveBeenCalled();
+		expect( saveSiteBotReply ).toHaveBeenCalledWith(
+			expect.objectContaining( { id: 'site-1' } ),
+			'booker',
+			'session-id.booker',
+			'@Booker when?',
+			'Over to @WordPress Studio.'
+		);
+	} );
 
 	it( 'ends a turn Studio quit during before sending the next message', async () => {
 		entries.push( { type: 'custom', customType: 'studio.bot_turn', data: { home: open } } );

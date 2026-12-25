@@ -10,6 +10,14 @@ import { z } from 'zod';
 // a hidden WordPress on their computer. It says which bots there are and where their files are;
 // Studio keeps that answer, so a chat without bots never waits for WordPress.
 
+// What a bot is or knows. `content` is for what WordPress keeps outside the file at that path.
+export const botFileSchema = z.object( {
+	filename: z.string(),
+	layer: z.string(),
+	path: z.string(),
+	content: z.string().optional(),
+} );
+
 const organizationBotsSchema = z.array(
 	z.object( {
 		id: z.string(),
@@ -25,7 +33,7 @@ const organizationBotsSchema = z.array(
 		model: z.string().optional(),
 		// The ids of the only sites whose chats it's in. Without them, it's in every chat.
 		sites: z.array( z.string() ).optional(),
-		files: z.array( z.object( { filename: z.string(), layer: z.string(), path: z.string() } ) ),
+		files: z.array( botFileSchema ),
 	} )
 );
 

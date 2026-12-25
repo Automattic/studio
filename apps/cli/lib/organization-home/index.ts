@@ -290,11 +290,15 @@ export async function takeHomeTurn( input: {
 }
 
 /** One of the bots, with its files as they are now. */
-export async function readBotFiles( bot: OrganizationBot ): Promise< SiteBot > {
+export async function readBotFiles(
+	bot: Pick< OrganizationBot, 'name' | 'files' >
+): Promise< SiteBot > {
 	const files = await Promise.all(
 		bot.files.map( async ( file ) => ( {
 			...file,
-			content: ( await fs.readFile( file.path, 'utf8' ).catch( () => '' ) ).trim(),
+			content: (
+				file.content ?? ( await fs.readFile( file.path, 'utf8' ).catch( () => '' ) )
+			).trim(),
 		} ) )
 	);
 	return { name: bot.name, files: files.filter( ( { content } ) => content ) };

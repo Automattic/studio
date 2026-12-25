@@ -1,4 +1,5 @@
-import { useIsMutating, useMutationState } from '@tanstack/react-query';
+import { useMutationState } from '@tanstack/react-query';
+import { isSiteMutating, useIsSiteMutating } from './use-is-site-mutating';
 import type { SiteDetails } from '@/data/core';
 import type { QueryClient } from '@tanstack/react-query';
 
@@ -14,10 +15,7 @@ const restartsInOperation = ( site: SiteDetails | undefined ) => !! site?.operat
 /** Whether the site's server is down only until this window or an operation starts it again. */
 export function isSiteRestarting( queryClient: QueryClient | undefined, siteId: string ) {
 	return (
-		( queryClient?.isMutating( {
-			mutationKey: RESTART_SITE_MUTATION_KEY,
-			predicate: ( mutation ) => mutation.state.variables === siteId,
-		} ) ?? 0 ) > 0 ||
+		( !! queryClient && isSiteMutating( queryClient, RESTART_SITE_MUTATION_KEY, siteId ) ) ||
 		restartsInOperation(
 			queryClient
 				?.getQueryData< SiteDetails[] >( SITES_QUERY_KEY )
@@ -27,11 +25,7 @@ export function isSiteRestarting( queryClient: QueryClient | undefined, siteId: 
 }
 
 export function useIsSiteRestarting( site: SiteDetails | undefined ) {
-	const byThisWindow =
-		useIsMutating( {
-			mutationKey: RESTART_SITE_MUTATION_KEY,
-			predicate: ( mutation ) => mutation.state.variables === site?.id,
-		} ) > 0;
+	const byThisWindow = useIsSiteMutating( site?.id, RESTART_SITE_MUTATION_KEY );
 	return byThisWindow || restartsInOperation( site );
 }
 

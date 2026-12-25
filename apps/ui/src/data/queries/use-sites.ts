@@ -4,7 +4,7 @@ import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { isErrnoException } from '@studio/common/lib/is-errno-exception';
 import { getSiteOperationLabel } from '@studio/common/lib/site-operation-labels';
 import { classifySyncFailure } from '@studio/common/lib/sync/classify-sync-failure';
-import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
 import { useContext, useEffect, useMemo, useRef } from 'react';
 import {
@@ -26,6 +26,7 @@ import {
 	SITES_QUERY_KEY,
 	useIsSiteRestarting,
 } from '@/data/site-restarts';
+import { isSiteMutating, useIsSiteMutating } from '@/data/use-is-site-mutating';
 import { useOpenSite } from '@/data/use-open-site';
 import { OpenSettingsContext } from '@/data/use-open-settings';
 import { CloseSitePanelContext } from '@/data/use-panel-command';
@@ -35,7 +36,7 @@ import type { SiteOperationKind } from '@studio/common/lib/site-operation';
 import type { QueryClient } from '@tanstack/react-query';
 import { getSiteDisplayName } from '@/data/site-display-name';
 
-export { SITES_QUERY_KEY };
+export { SITES_QUERY_KEY, useIsSiteMutating };
 
 // The index route's redirect `beforeLoad` fetches the site and session lists to
 // choose a destination. Refreshing those lists after a delete with the default
@@ -480,32 +481,6 @@ export function useUpdateSite() {
 export function useXdebugEnabledSite(): SiteDetails | null {
 	const { data: sites } = useSites();
 	return useMemo( () => sites?.find( ( site ) => site.enableXdebug ) ?? null, [ sites ] );
-}
-
-export function useIsSiteMutating(
-	siteId: string | undefined,
-	mutationKey: readonly string[]
-): boolean {
-	const count = useIsMutating( {
-		mutationKey,
-		predicate: ( mutation ) => mutation.state.variables === siteId,
-	} );
-	return count > 0;
-}
-
-// Imperative twin of `useIsSiteMutating`, for reading the same state from
-// inside a `mutationFn` where hooks aren't available.
-function isSiteMutating(
-	queryClient: QueryClient,
-	mutationKey: readonly string[],
-	siteId: string
-): boolean {
-	return (
-		queryClient.isMutating( {
-			mutationKey,
-			predicate: ( mutation ) => mutation.state.variables === siteId,
-		} ) > 0
-	);
 }
 
 /**

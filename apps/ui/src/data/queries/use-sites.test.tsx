@@ -1,11 +1,13 @@
 import { SITE_EVENTS } from '@studio/common/lib/cli-events';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { dismissToast, getVisibleToasts, runNoticeAction } from '@/data/app-messages';
 import { ConnectorProvider } from '@/data/core';
 import { PortConflictError } from '@/data/core/port-conflict';
 import { updateResponsivePreview, useResponsivePreview } from '@/data/responsive-preview';
+import { useIsSiteRestarting } from '@/data/site-restarts';
+import { deferred } from '@/test/deferred';
 import { createFakeConnector, makeSite, type FakeConnector } from '@/test/fake-connector';
 import { createTestQueryClient } from '@/test/render';
 import {
@@ -14,6 +16,10 @@ import {
 	useCreateSite,
 	useExportFullSite,
 	useExportDatabase,
+	useIsSiteBusy,
+	useIsSiteStarting,
+	useIsSiteStopping,
+	useRestartSite,
 	useSites,
 	useStartSite,
 	useStopSite,
@@ -22,14 +28,66 @@ import {
 import type { SiteDetails } from '@/data/core';
 import type { ReactNode } from 'react';
 
-function providers( connector: FakeConnector ) {
-	const queryClient = createTestQueryClient();
+function providers( connector: FakeConnector, queryClient = createTestQueryClient() ) {
 	return ( { children }: { children: ReactNode } ) => (
 		<ConnectorProvider connector={ connector }>
 			<QueryClientProvider client={ queryClient }>{ children }</QueryClientProvider>
 		</ConnectorProvider>
 	);
 }
+
+describe( 'site mutation status', () => {
+	it( 'does not rescan pending mutations when an idle observer updates its options', () => {
+		const client = createTestQueryClient();
+		const wrapper = providers( createFakeConnector(), client );
+		const cache = client.getMutationCache();
+		const status = renderHook( () => useIsSiteBusy( makeSite() ), { wrapper } );
+		const start = renderHook( useStartSite, { wrapper } );
+		const scans = vi.spyOn( cache, 'getAll' );
+
+		start.rerender();
+
+		expect( scans ).not.toHaveBeenCalled();
+		status.unmount();
+		expect( cache.hasListeners() ).toBe( false );
+	} );
+
+	it( 'tracks each phase of a restart for the selected site until a failed start settles', async () => {
+		const site = makeSite( { id: 'restarting' } );
+		const connector = createFakeConnector( { sites: [ site ] } );
+		const stop = deferred< void >();
+		const start = deferred< void >();
+		connector.stopSite.mockReturnValueOnce( stop.promise );
+		connector.startSite.mockReturnValueOnce( start.promise );
+		const wrapper = providers( connector );
+		const restart = renderHook( useRestartSite, { wrapper } );
+		const { result, rerender } = renderHook(
+			( current ) => ( {
+				busy: useIsSiteBusy( current ),
+				restarting: useIsSiteRestarting( current ),
+				starting: useIsSiteStarting( current.id ),
+				stopping: useIsSiteStopping( current.id ),
+			} ),
+			{ wrapper, initialProps: site }
+		);
+		const idle = { busy: false, restarting: false, starting: false, stopping: false };
+
+		const pending = restart.result.current.mutateAsync( site.id );
+		await waitFor( () =>
+			expect( result.current ).toEqual( { ...idle, busy: true, restarting: true, stopping: true } )
+		);
+		rerender( makeSite( { id: 'other' } ) );
+		expect( result.current ).toEqual( idle );
+		stop.resolve();
+		await waitFor( () => expect( connector.startSite ).toHaveBeenCalledWith( site.id ) );
+		rerender( site );
+		expect( result.current ).toEqual( { ...idle, busy: true, restarting: true, starting: true } );
+
+		start.reject( new Error( 'Could not start' ) );
+		await expect( pending ).rejects.toThrow( 'Could not start' );
+		await waitFor( () => expect( result.current ).toEqual( idle ) );
+	} );
+} );
 
 describe( 'useAutoStartSites', () => {
 	function renderAutoStart() {

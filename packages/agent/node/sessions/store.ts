@@ -9,8 +9,14 @@ import { migrateLegacyFileInPlace } from '@studio/agent/node/sessions/migration'
 import { getAiSessionsDirectoryForDate } from '@studio/agent/node/sessions/paths';
 import { readNonEmptyLines } from '@studio/agent/node/sessions/read-lines';
 import { readAiSessionSummaryFromEntries } from '@studio/agent/node/sessions/summary';
+import { isPiHeader } from '@studio/agent/protocol/sessions/summarize-entries';
 import { readCachedSessionSummary } from './summary-cache';
-import type { SessionEntry } from '@earendil-works/pi-coding-agent';
+import type {
+	CustomEntry,
+	FileEntry,
+	ModelChangeEntry,
+	SessionEntry,
+} from '@earendil-works/pi-coding-agent';
 import type {
 	StudioCustomEntryDataMap,
 	StudioCustomEntryType,
@@ -185,6 +191,27 @@ export async function resolveSessionByIdOrPrefix(
 	);
 }
 
+// An entry or a queue needs only the chat's id and path. Verify the header for a
+// single match and keep normal lookup for ambiguous or old names.
+export async function resolveSessionFile(
+	rootDirectory: string,
+	sessionIdOrPrefix: string
+): Promise< Pick< AiSessionSummary, 'id' | 'filePath' > > {
+	const filePaths = await listSessionFilesRecursively( rootDirectory );
+	const matches = matchingSessionFiles( filePaths, sessionIdOrPrefix );
+	if ( matches.length === 1 ) {
+		const [ filePath ] = matches;
+		for await ( const entry of streamPiFileEntries( filePath ) ) {
+			const header = entry as FileEntry;
+			if ( isPiHeader( header ) && header.id.startsWith( sessionIdOrPrefix ) ) {
+				return { id: header.id, filePath };
+			}
+			break;
+		}
+	}
+	return resolveSessionFromFiles( filePaths, matches, sessionIdOrPrefix );
+}
+
 async function pruneEmptySessionDirectories(
 	rootDirectory: string,
 	startDirectory: string
@@ -313,13 +340,50 @@ export async function createAiSession(
 	return summary;
 }
 
-async function readLastEntryId( filePath: string ): Promise< string | null > {
-	const entries = await readPiFileEntries( filePath );
-	for ( let i = entries.length - 1; i >= 0; i -= 1 ) {
-		const id = ( entries[ i ] as { id?: unknown } ).id;
-		if ( typeof id === 'string' && id.length > 0 ) return id;
+async function readLastEntryId(
+	filePath: string,
+	tail: string,
+	wholeFile: boolean
+): Promise< string | null > {
+	const lines = tail.split( /[\r\n]/ );
+	// The first line may start in the middle of an entry, even if it looks like JSON.
+	for ( let i = lines.length - 1; i >= ( wholeFile ? 0 : 1 ); i-- ) {
+		const line = lines[ i ].trim();
+		if ( ! line ) continue;
+		try {
+			const id = JSON.parse( line )?.id;
+			if ( typeof id === 'string' && id ) return id;
+		} catch {
+			// Ignore malformed lines, as streamPiFileEntries does.
+		}
 	}
-	return null;
+
+	// A screenshot in the last entry can put its start outside the tail.
+	let lastId: string | null = null;
+	for await ( const entry of streamPiFileEntries( filePath ) ) {
+		if ( typeof entry?.id === 'string' && entry.id ) lastId = entry.id;
+	}
+	return lastId;
+}
+
+async function appendEntry(
+	rootDirectory: string,
+	sessionIdOrPrefix: string,
+	fields:
+		| Pick< CustomEntry, 'type' | 'customType' | 'data' >
+		| Pick< ModelChangeEntry, 'type' | 'provider' | 'modelId' >
+): Promise< void > {
+	const { filePath } = await resolveSessionFile( rootDirectory, sessionIdOrPrefix );
+	await using file = await fs.open( filePath, fs.constants.O_RDWR | fs.constants.O_APPEND );
+	const { size } = await file.stat();
+	const buffer = Buffer.alloc( Math.min( size, 16 * 1024 ) );
+	const { bytesRead } = await file.read( buffer, 0, buffer.length, size - buffer.length );
+	const tail = bytesRead === buffer.length ? buffer.toString( 'utf8' ) : '';
+	const parentId = await readLastEntryId( filePath, tail, bytesRead === size );
+	const { type, ...data } = fields;
+	const entry = { type, id: shortId(), parentId, timestamp: new Date().toISOString(), ...data };
+	const separator = tail.endsWith( '\n' ) ? '' : '\n';
+	await file.appendFile( separator + JSON.stringify( entry ) + '\n' );
 }
 
 export async function appendStudioEntry< T extends StudioCustomEntryType >(
@@ -328,17 +392,7 @@ export async function appendStudioEntry< T extends StudioCustomEntryType >(
 	customType: T,
 	data: StudioCustomEntryDataMap[ T ]
 ): Promise< void > {
-	const summary = await resolveSessionByIdOrPrefix( rootDirectory, sessionIdOrPrefix );
-	const parentId = await readLastEntryId( summary.filePath );
-	const entry = {
-		type: 'custom',
-		id: shortId(),
-		parentId,
-		timestamp: new Date().toISOString(),
-		customType,
-		data,
-	};
-	await fs.appendFile( summary.filePath, JSON.stringify( entry ) + '\n', { encoding: 'utf8' } );
+	await appendEntry( rootDirectory, sessionIdOrPrefix, { type: 'custom', customType, data } );
 }
 
 export async function appendModelChangeEntry(
@@ -347,17 +401,11 @@ export async function appendModelChangeEntry(
 	provider: string,
 	modelId: string
 ): Promise< void > {
-	const summary = await resolveSessionByIdOrPrefix( rootDirectory, sessionIdOrPrefix );
-	const parentId = await readLastEntryId( summary.filePath );
-	const entry = {
+	await appendEntry( rootDirectory, sessionIdOrPrefix, {
 		type: 'model_change',
-		id: shortId(),
-		parentId,
-		timestamp: new Date().toISOString(),
 		provider,
 		modelId,
-	};
-	await fs.appendFile( summary.filePath, JSON.stringify( entry ) + '\n', { encoding: 'utf8' } );
+	} );
 }
 
 export async function deleteAiSession(

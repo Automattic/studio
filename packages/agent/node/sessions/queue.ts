@@ -1,5 +1,5 @@
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { listSessionFilesRecursively, resolveSessionByIdOrPrefix } from './store';
+import { listSessionFilesRecursively, resolveSessionFile } from './store';
 import type { ChatQueue } from '@studio/agent/protocol/sessions/types';
 
 // Next to the transcript, so deleting the chat deletes its queue.
@@ -22,7 +22,7 @@ export async function writeChatQueue(
 	sessionIdOrPrefix: string,
 	queue: Omit< ChatQueue, 'sessionId' >
 ): Promise< void > {
-	const { id, filePath } = await resolveSessionByIdOrPrefix( rootDirectory, sessionIdOrPrefix );
+	const { id, filePath } = await resolveSessionFile( rootDirectory, sessionIdOrPrefix );
 	const queuePath = filePath.replace( /\.jsonl$/, QUEUE_EXTENSION );
 	if ( ! queue.messages.length ) {
 		await rm( queuePath, { force: true } );

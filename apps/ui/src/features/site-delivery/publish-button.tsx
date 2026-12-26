@@ -677,25 +677,32 @@ export function PublishButton( { site }: { site: SiteDetails } ) {
 					setFailure( __( 'Could not open the setup page. Please try again.' ) );
 					return;
 				}
-				clearPublishSetupError( site.id );
-				void connector.trackEvent(
-					TRACKS_EVENTS.SYNC_PUBLISH_SITE,
-					{
-						entry_point: entryPoint,
-						// Checkout for a preview's site: the preview is the WordPress.com site bought.
-						...( snapshot ? { blog_id: snapshot.atomicSiteId } : {} ),
-					},
-					site.id
-				);
-				if ( ! snapshot ) {
-					void connector.watchForPublishedSite?.( site.id ).catch( ( error ) => {
-						toast.error( __( 'Couldn’t watch for your new site' ), {
-							description: getErrorMessage( error ),
+				const openCheckout = async () => {
+					clearPublishSetupError( site.id );
+					void connector.trackEvent(
+						TRACKS_EVENTS.SYNC_PUBLISH_SITE,
+						{
+							entry_point: entryPoint,
+							// Checkout for a preview's site: the preview is the WordPress.com site bought.
+							...( snapshot ? { blog_id: snapshot.atomicSiteId } : {} ),
+						},
+						site.id
+					);
+					if ( ! snapshot ) {
+						void connector.watchForPublishedSite?.( site.id ).catch( ( error ) => {
+							toast.error( __( 'Couldn’t watch for your new site' ), {
+								description: getErrorMessage( error ),
+							} );
 						} );
-					} );
+					}
+					await connector.openExternalUrl( checkoutUrl );
+					if ( snapshot ) setPublicPreviewKey( undefined );
+				};
+				if ( snapshot && previewLaunchUrl && preview.status.data?.localChanged === true ) {
+					await preview.updatePreview( snapshot, openCheckout );
+				} else {
+					await openCheckout();
 				}
-				await connector.openExternalUrl( checkoutUrl );
-				if ( snapshot ) setPublicPreviewKey( undefined );
 			} else if ( sites.newSite === 'create' ) {
 				const staged = stagedSite.current;
 				const remote =

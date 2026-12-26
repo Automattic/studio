@@ -31,6 +31,7 @@ export function usePublishPreview(
 	const [ overwrite, setOverwrite ] = useState< {
 		snapshot: Snapshot;
 		unknown: boolean;
+		onUpdated?: () => Promise< void >;
 	} >();
 	const preparingRef = useRef( false );
 	const activity = useSiteSyncActivity( site.id );
@@ -165,10 +166,11 @@ export function usePublishPreview(
 			toast.error( __( 'Couldn’t stop the preview update' ) );
 		}
 	};
-	const updatePreview = async ( snapshot = selectedPreview ) => {
+	const updatePreview = async ( snapshot = selectedPreview, onUpdated?: () => Promise< void > ) => {
 		if ( ! canUpdate || preparingRef.current || ! snapshot ) return;
 		preparingRef.current = true;
 		setPreparing( true );
+		let updated = false;
 		try {
 			const latestStatus = await client
 				.fetchQuery( previewStatusQuery( connector, snapshot ) )
@@ -178,16 +180,22 @@ export function usePublishPreview(
 				return;
 			}
 			if ( latestStatus.previewChanged !== false ) {
-				setOverwrite( { snapshot, unknown: latestStatus.previewChanged === null } );
+				setOverwrite( {
+					snapshot,
+					unknown: latestStatus.previewChanged === null,
+					onUpdated,
+				} );
 				return;
 			}
 			await upload( snapshot );
+			updated = true;
 		} catch {
 			// The preview mutation reports the failure.
 		} finally {
 			preparingRef.current = false;
 			setPreparing( false );
 		}
+		if ( updated ) await onUpdated?.();
 	};
 	const confirmOverwrite = async () => {
 		if (
@@ -199,15 +207,18 @@ export function usePublishPreview(
 			return;
 		preparingRef.current = true;
 		setPreparing( true );
+		let updated = false;
 		try {
 			setOverwrite( undefined );
 			await upload( overwrite.snapshot );
+			updated = true;
 		} catch {
 			// A retry checks for edits again.
 		} finally {
 			preparingRef.current = false;
 			setPreparing( false );
 		}
+		if ( updated ) await overwrite.onUpdated?.();
 	};
 	const unavailable = ! user.data
 		? __( 'Sign in to create a preview link.' )

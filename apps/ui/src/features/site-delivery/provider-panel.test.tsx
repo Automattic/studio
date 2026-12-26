@@ -3487,7 +3487,7 @@ it( 'lets a preview switch between a share link and launching that same preview 
 		getSnapshots: async () => [ preview, second ],
 		getPreviewStatus: async () => ( {
 			localSiteId: site.id,
-			localChanged: true,
+			localChanged: false,
 			previewChanged: false,
 		} ),
 	} );
@@ -3517,7 +3517,6 @@ it( 'lets a preview switch between a share link and launching that same preview 
 	).not.toBeInTheDocument();
 	await choose( 'Anyone with the link' );
 	expect( access.querySelector( 'svg' )?.innerHTML ).toBe( linkIcon );
-	expect( within( panel ).getByRole( 'button', { name: 'Update' } ) ).toBeVisible();
 	await choose( 'Everyone' );
 	expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 	const proceed = within( panel ).getByRole( 'button', { name: 'Continue on WordPress.com' } );
@@ -3536,6 +3535,131 @@ it( 'lets a preview switch between a share link and launching that same preview 
 	expect( connector.watchForPublishedSite ).not.toHaveBeenCalled();
 	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
 	expect( connector.pushSite ).not.toHaveBeenCalled();
+} );
+
+it( 'updates an outdated standalone preview before opening launch checkout', async () => {
+	let finishUpdate!: ( result: { url: string } ) => void;
+	const { user, connector } = setup( {
+		getRemoteSites: async () => [],
+		getPreviewStatus: async () => ( {
+			localSiteId: site.id,
+			localChanged: true,
+			previewChanged: false,
+		} ),
+		publishPreviewSite: () => new Promise( ( resolve ) => ( finishUpdate = resolve ) ),
+	} );
+	await openShare();
+	await user.click( screen.getByRole( 'button', { name: 'Launch on WordPress.com' } ) );
+	await waitFor( () =>
+		expect( connector.publishPreviewSite ).toHaveBeenCalledExactlyOnceWith(
+			site.id,
+			preview.url,
+			undefined
+		)
+	);
+	expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+	await act( async () => finishUpdate( { url: preview.url } ) );
+	await waitFor( () =>
+		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith( preview.launchUrl )
+	);
+	expect( connector.getPublishCheckoutUrl ).not.toHaveBeenCalled();
+	expect( connector.watchForPublishedSite ).not.toHaveBeenCalled();
+} );
+
+it.each( [
+	{ kind: 'current', localChanged: false },
+	{ kind: 'unknown', localChanged: null },
+] )(
+	'opens launch checkout directly when a standalone preview is $kind',
+	async ( { localChanged } ) => {
+		const { user, connector } = setup( {
+			getRemoteSites: async () => [],
+			getPreviewStatus: async () => ( {
+				localSiteId: site.id,
+				localChanged,
+				previewChanged: false,
+			} ),
+		} );
+		await openShare();
+		await user.click( screen.getByRole( 'button', { name: 'Launch on WordPress.com' } ) );
+		await waitFor( () =>
+			expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith( preview.launchUrl )
+		);
+		expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
+	}
+);
+
+it( 'does not open launch checkout when updating an outdated preview fails', async () => {
+	const { user, connector } = setup( {
+		getRemoteSites: async () => [],
+		getPreviewStatus: async () => ( {
+			localSiteId: site.id,
+			localChanged: true,
+			previewChanged: false,
+		} ),
+		publishPreviewSite: async () => {
+			throw new Error( 'Preview update failed' );
+		},
+	} );
+	await openShare();
+	await user.click( screen.getByRole( 'button', { name: 'Launch on WordPress.com' } ) );
+	await waitFor( () =>
+		expect( connector.publishPreviewSite ).toHaveBeenCalledExactlyOnceWith(
+			site.id,
+			preview.url,
+			undefined
+		)
+	);
+	expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+} );
+
+it( 'does not open launch checkout when overwrite confirmation is canceled', async () => {
+	const { user, connector } = setup( {
+		getRemoteSites: async () => [],
+		getPreviewStatus: async () => ( {
+			localSiteId: site.id,
+			localChanged: true,
+			previewChanged: true,
+		} ),
+	} );
+	await openShare();
+	await user.click( screen.getByRole( 'button', { name: 'Launch on WordPress.com' } ) );
+	expect(
+		await screen.findByRole( 'heading', { name: `Replace ${ preview.url }?` } )
+	).toBeVisible();
+	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
+	expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+	await user.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
+	expect( connector.publishPreviewSite ).not.toHaveBeenCalled();
+	expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+} );
+
+it( 'opens launch checkout after confirming an overwrite of an outdated preview', async () => {
+	const { user, connector } = setup( {
+		getRemoteSites: async () => [],
+		getPreviewStatus: async () => ( {
+			localSiteId: site.id,
+			localChanged: true,
+			previewChanged: true,
+		} ),
+	} );
+	await openShare();
+	await user.click( screen.getByRole( 'button', { name: 'Launch on WordPress.com' } ) );
+	expect(
+		await screen.findByRole( 'heading', { name: `Replace ${ preview.url }?` } )
+	).toBeVisible();
+	expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+	await user.click( screen.getByRole( 'button', { name: 'Replace preview' } ) );
+	await waitFor( () =>
+		expect( connector.publishPreviewSite ).toHaveBeenCalledExactlyOnceWith(
+			site.id,
+			preview.url,
+			undefined
+		)
+	);
+	await waitFor( () =>
+		expect( connector.openExternalUrl ).toHaveBeenCalledExactlyOnceWith( preview.launchUrl )
+	);
 } );
 
 it.each( [ undefined, live.id ] )(

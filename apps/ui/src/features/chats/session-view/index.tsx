@@ -825,6 +825,9 @@ function SessionViewContent( {
 			composer={
 				<div inert={ !! incoming } className={ clsx( styles.column, styles.composerColumn ) }>
 					{ gallery ? createPortal( activity, gallery.node ) : activity }
+					<div className={ styles.chatActivity } role="status" aria-label={ __( 'Chat activity' ) }>
+						{ isRunning && ! isInterrupting && ! pendingQuestions.length ? __( 'Working' ) : null }
+					</div>
 					<Composer
 						ref={ composerRef }
 						contextImage={ gallery?.image }

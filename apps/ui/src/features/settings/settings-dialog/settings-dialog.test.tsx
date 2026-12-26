@@ -40,6 +40,30 @@ describe( 'Shared settings dialog', () => {
 		expect( screen.getAllByRole( 'dialog', { name: 'Settings' } ) ).toEqual( [ dialog ] );
 	} );
 
+	it( 'reuses the open dialog when the app menu opens Settings again', async () => {
+		const { connector, history } = renderApp( {
+			connector: createFakeConnector( { sites: [ makeSite( { id: 'one', name: 'Example' } ) ] } ),
+			path: '/sites/one',
+		} );
+		await screen.findByRole( 'group', { name: 'Sites' } );
+		act( () => connector.emit( 'onOpenSettings', {} ) );
+		const dialog = await screen.findByRole( 'dialog', { name: 'Settings' } );
+		fireEvent.click( within( dialog ).getByRole( 'tab', { name: 'Appearance' } ) );
+		expect( await screen.findByRole( 'heading', { name: 'Appearance' } ) ).toBeVisible();
+
+		act( () => connector.emit( 'onOpenSettings', {} ) );
+		expect( await screen.findByRole( 'heading', { name: 'General' } ) ).toBeVisible();
+		expect( screen.getAllByRole( 'dialog', { name: 'Settings' } ) ).toEqual( [ dialog ] );
+
+		fireEvent.click( screen.getByRole( 'button', { name: 'Close settings' } ) );
+		await waitFor( () =>
+			expect( screen.queryByRole( 'dialog', { name: 'Settings' } ) ).not.toBeInTheDocument()
+		);
+		act( () => history.back() );
+		await waitFor( () => expect( history.location.search ).toBe( '' ) );
+		expect( screen.queryByRole( 'dialog', { name: 'Settings' } ) ).not.toBeInTheDocument();
+	} );
+
 	it( 'opens the command palette through the Settings guard when clean', async () => {
 		await renderDialog();
 		const dialog = screen.getByRole( 'dialog', { name: 'Settings' } );

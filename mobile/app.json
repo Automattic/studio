@@ -1,0 +1,32 @@
+{
+	"expo": {
+		"name": "WordPress Studio Mobile",
+		"slug": "wordpress-studio-mobile",
+		"scheme": [ "studio-agents", "wp-studio" ],
+		"version": "1.0.0",
+		"icon": "./assets/icon.png",
+		"userInterfaceStyle": "automatic",
+		"ios": {
+			"bundleIdentifier": "com.automattic.studioagents",
+			"supportsTablet": true,
+			"infoPlist": {
+				"NSAppTransportSecurity": { "NSAllowsLocalNetworking": true },
+				"NSLocalNetworkUsageDescription": "Connect to WordPress development sites on your local network."
+			}
+		},
+		"android": {
+			"package": "com.automattic.studioagents",
+			"adaptiveIcon": {
+				"backgroundColor": "#E6F4FE",
+				"foregroundImage": "./assets/android-icon-foreground.png",
+				"backgroundImage": "./assets/android-icon-background.png",
+				"monochromeImage": "./assets/android-icon-monochrome.png"
+			}
+		},
+		"plugins": [
+			"expo-web-browser",
+			"expo-secure-store",
+			[ "expo-build-properties", { "android": { "usesCleartextTraffic": true } } ]
+		]
+	}
+}

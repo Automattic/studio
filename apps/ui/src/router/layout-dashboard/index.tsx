@@ -40,6 +40,7 @@ import {
 	PanelSplitFrame,
 	type PanelSplitFramePanelProps,
 	SiteHeaderActions,
+	useFileAccessNotice,
 	SiteHeaderActionsProvider,
 	SitePreview,
 	PanelLayoutControls,
@@ -118,6 +119,7 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 	const routeSite = homeSite ?? newSessionSite ?? sessionSite;
 	// The command palette only registers local site commands for local sites.
 	const routeLocalSite = isLiveSiteId( routeSite?.id ) ? undefined : routeSite;
+	useFileAccessNotice( routeLocalSite );
 	// While session or site data is still loading, preview-capable routes stay
 	// preview-capable so navigation doesn't close and reopen the panel around
 	// the fetch.

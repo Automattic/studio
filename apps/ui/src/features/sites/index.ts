@@ -59,3 +59,4 @@ export { AnnotationFrame } from './design-system-view/annotations';
 export { AnnotateButton } from './site-preview/preview-header/annotate-button';
 export { useAnnotationTools } from './site-preview/use-annotation-tools';
 export { usePreviewAnnotations } from './site-preview/use-preview-annotations';
+export { useFileAccessNotice } from './file-access-notice/use-file-access-notice';

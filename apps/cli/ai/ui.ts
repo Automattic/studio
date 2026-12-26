@@ -36,6 +36,7 @@ import {
 } from '@studio/agent/protocol/errors';
 import { findLastAssistant } from '@studio/agent/protocol/session-events';
 import { randomThinkingMessage } from '@studio/agent/protocol/thinking-messages';
+import { getFileBeingWritten } from '@studio/agent/protocol/tools';
 import { readAuthToken } from '@studio/common/lib/auth-token';
 import { readConfig } from '@studio/common/lib/config/store';
 import {
@@ -298,6 +299,7 @@ export class AiChatUI implements AiOutputAdapter {
 	private _activeSiteData: ConfigSite | null = null;
 	private siteSelectedCallback: ( ( site: SiteInfo ) => void ) | null = null;
 	private replayMode = false;
+	private fileBeingWritten: string | undefined;
 	private replayTimestampMs: number | null = null;
 	private pendingToolCalls = new Map<
 		string,
@@ -2149,11 +2151,21 @@ export class AiChatUI implements AiOutputAdapter {
 					this.showInfo( __( 'Conversation history compacted' ) );
 				}
 				return;
+			case 'message_update': {
+				const writing = getFileBeingWritten( event.message );
+				if ( writing && writing !== this.fileBeingWritten ) {
+					this.fileBeingWritten = writing;
+					this.showLoader( writing );
+				}
+				return;
+			}
 			case 'message_end': {
 				const message = event.message;
 				if ( message.role !== 'assistant' ) {
 					return;
 				}
+				const wasWriting = this.fileBeingWritten !== undefined;
+				this.fileBeingWritten = undefined;
 
 				// Detect the WordPress.com proxy's quota refusals — the monthly
 				// usage cap (429) and out-of-credits (402, STU-2236). pi-ai
@@ -2212,7 +2224,7 @@ export class AiChatUI implements AiOutputAdapter {
 						this.pendingToolCalls.set( block.id, { component, toolName: block.name, input } );
 					}
 				}
-				if ( ! this.replayMode && ! this.loaderVisible ) {
+				if ( ! this.replayMode && ( wasWriting || ! this.loaderVisible ) ) {
 					this.showLoader( randomThinkingMessage() );
 				}
 				return;
@@ -2323,7 +2335,7 @@ export class AiChatUI implements AiOutputAdapter {
 				return;
 			}
 			default:
-				// agent_start / turn_start / message_start / message_update /
+				// agent_start / turn_start / message_start /
 				// tool_execution_end / auto_retry_end — UI doesn't act on these
 				// directly; pi events drive incremental state but the visible
 				// transitions happen at message_end / turn_end / agent_end.

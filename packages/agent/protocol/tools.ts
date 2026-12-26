@@ -572,3 +572,59 @@ export function getToolResultDiff( details: unknown ): string | undefined {
 	const diff = ( details as { diff?: unknown } ).diff;
 	return typeof diff === 'string' && diff.length > 0 ? diff : undefined;
 }
+
+/**
+ * The file tool call at the end of a message that is still streaming in. Only
+ * file tools: their calls carry whole files and can take most of a minute to
+ * arrive.
+ */
+export function getStreamingFileCall(
+	message: unknown
+): { name: 'Write' | 'Edit'; input: Record< string, unknown > } | undefined {
+	const content = ( message as { content?: unknown } | undefined )?.content;
+	const block = Array.isArray( content ) ? content.at( -1 ) : undefined;
+	if ( block?.type !== 'toolCall' || ( block.name !== 'Write' && block.name !== 'Edit' ) ) {
+		return undefined;
+	}
+	return { name: block.name, input: block.arguments ?? {} };
+}
+
+/**
+ * Which file the assistant is writing and how far it has got. The count comes
+ * first so that a narrow terminal cuts the path, not the progress.
+ */
+export function getFileBeingWritten( message: unknown ): string | undefined {
+	const call = getStreamingFileCall( message );
+	if ( ! call ) {
+		return undefined;
+	}
+	const { name, input } = call;
+	const file = getToolDetail( name, input );
+	if ( ! file ) {
+		return undefined;
+	}
+	const edits = Array.isArray( input.edits ) ? input.edits : [];
+	const lines = [ input.content, ...edits.map( ( edit ) => edit?.newText ) ]
+		.filter( ( text ): text is string => typeof text === 'string' && text !== '' )
+		.reduce( ( total, text ) => total + text.replace( /\n$/, '' ).split( '\n' ).length, 0 );
+	if ( name === 'Write' ) {
+		return lines
+			? sprintf(
+					/* translators: 1: number of lines written so far. 2: file path. */
+					_n( 'Writing %1$d line to %2$s', 'Writing %1$d lines to %2$s', lines ),
+					lines,
+					file
+			  )
+			: /* translators: %s: file path. */
+			  sprintf( __( 'Writing %s' ), file );
+	}
+	return lines
+		? sprintf(
+				/* translators: 1: number of new lines written so far. 2: file path. */
+				_n( 'Editing %1$d line in %2$s', 'Editing %1$d lines in %2$s', lines ),
+				lines,
+				file
+		  )
+		: /* translators: %s: file path. */
+		  sprintf( __( 'Editing %s' ), file );
+}

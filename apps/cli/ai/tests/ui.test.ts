@@ -366,6 +366,26 @@ describe( 'AiChatUI.handleEvent', () => {
 		return { ui, messages };
 	};
 
+	it( 'shows the file being written until its tool call is complete', () => {
+		const { ui } = makeRenderUi();
+		const setMessage = vi.fn();
+		Object.assign( ui, { replayMode: false, loaderVisible: true, loader: { setMessage } } );
+		const content = [
+			{
+				type: 'toolCall',
+				id: 'w',
+				name: 'Write',
+				arguments: { path: 'theme/style.css', content: 'a' },
+			},
+		];
+
+		ui.handleEvent( { type: 'message_update', message: { role: 'assistant', content } } );
+		expect( setMessage ).toHaveBeenLastCalledWith( 'Writing 1 line to theme/style.css\n' );
+
+		ui.handleEvent( { type: 'message_end', message: { role: 'assistant', content } } );
+		expect( setMessage ).not.toHaveBeenLastCalledWith( expect.stringContaining( 'Writing' ) );
+	} );
+
 	it( 'renders each tool result directly under its matching tool row', () => {
 		const { ui, messages } = makeRenderUi();
 

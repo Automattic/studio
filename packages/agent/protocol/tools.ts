@@ -374,6 +374,8 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		Skill: __( 'Load skill' ),
 		save_skill: __( 'Save skill' ),
 		save_memory: __( 'Save memory' ),
+		read_knowledge: __( 'Look up knowledge' ),
+		save_knowledge: __( 'Save knowledge' ),
 		Task: __( 'Run task' ),
 		TodoWrite: __( 'Update todo list' ),
 	};

@@ -284,7 +284,7 @@ The rules:
 
 **A bot can also judge for itself.** Instead of answering every message, its model reads the conversation and decides whether to reply. A team can write what each bot should answer, such as "only questions about events". This applies once another person or bot is in the chat. A mention always gets an answer, and so does someone alone with the bot. If every bot declines, nobody answers.
 
-**In WordPress Studio,** each bot, WordPress Studio's agent included, has one of three settings: **When mentioned**, **When it fits a rule** or **Every message**. The rule is the team's own words for what the bot should answer. In a chat on a person's computer, WordPress Studio's agent answers when no other bot does, and the chat says so. In a live site's conversation, the list of its people and bots shows when each bot answers there, and someone the site allows can change it. Setting it for one chat on a person's computer is _(planned)_.
+**In WordPress Studio,** each bot, WordPress Studio's agent included, has one of three settings: **When mentioned**, **When it fits a rule** or **Every message**. The rule is the team's own words for what the bot should answer. In a chat on a person's computer, WordPress Studio's agent answers when no other bot does, and the chat says so. A chat's member list shows when each bot answers there. In a live site's chat, someone the site allows can change it; on a person's own computer, they always can.
 
 Other settings on the site include answering only certain people. WordPress Studio leaves those as advanced settings.
 
@@ -406,7 +406,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 - **Composer:** `@` mentions a bot for that message. A chat works like a group chat: people and bots are in it, and each bot's policy decides whether it answers. There is no menu for choosing a bot or a model.
 - **Messages:** an author's name and avatar whenever a chat has more than one bot or person.
 - **Members:** each channel lists its people and bots together, and bots have a **Bot** label. The organization has the same list, with everyone in it _(planned)_. A filter shows only people or only bots. Someone who manages the channel selects a bot there to choose which messages it answers. Local chats have the same list.
-- **Bots screen:** the organization's bots, each with its job, its model, which messages it answers and which sites it's on, and the **Add bot** action. A bot can use any model from a provider the person has connected. The bots on each live site are listed too, and that site's admins manage them in WordPress. A bot's owner, runtime and access join it later _(planned)_.
+- **Bots screen:** the organization's bots, each with its job, its model, which messages it answers and which sites it's on, and the **Add bot** action. A bot can use any model from a provider the person has connected. The bots on each live site are listed too, and that site's admins manage them in WordPress. Each bot has a picture: WordPress Studio's agent has the app's icon, and people pick one for their own bots _(planned)_. Without one, a bot shows its initial. A bot's owner, runtime and access join it later _(planned)_.
 
 Local chats use the same model of members, authors and policies, so a local chat and a site chat behave alike. WordPress Studio stays in sync by asking the site what changed since its last check. Live updates come later _(planned)_.
 
@@ -452,6 +452,7 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 **1. Everyday use.**
 
 - [ ] Each bot's owner, runtime and access in the Bots screen, and installing a bot from it
+- [ ] The WordPress Studio icon for its agent, and a picture people can pick for each bot ([#7225](https://github.com/Automattic/studio/issues/7225))
 - [ ] WordPress Studio's agent as a bot like any other: a short prompt every bot shares, and its own instructions kept apart from it. It reads its own `SOUL.md`, `USER.md` and `MEMORY.md`, and no bot is told about Studio's own site as if it were one of the person's sites
 - [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): what each change did to the site ([#6682](https://github.com/Automattic/studio/pull/6682), draft), and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
 - [ ] Approvals in a local site's chats

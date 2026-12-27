@@ -166,7 +166,7 @@ If you've built a substantial new feature — especially one generated with AI a
 
 **IMPORTANT - Agent Tools Reach a Site Through `SiteAccess`**: A Studio Code tool that reads or writes a site's files, runs WP-CLI on it or opens its pages gets the site from `openSite` or `openSiteOf` (`packages/agent/core/site-access.ts`) and works through the `SiteAccess` it returns, never through `node:fs`, `host.sites.resolve` or `host.sites.wpCli` directly. In a live chat that access is the site on its own server (an SSH site), so a tool that goes around it works on local sites and quietly breaks there, with no test failing. See "Working on the server" in `docs/design-docs/live-mode.md`.
 
-**IMPORTANT - Where Agent Guidance Goes**: The system prompt (`packages/agent/core/system-prompt.ts`) holds only what is always true, plus skill routing. Procedures go in skills (`packages/agent/core/skills/`), and facts about a single tool go in that tool's description. Studio Code and `studio mcp` share this split, so guidance reaches every agent.
+**IMPORTANT - Where Agent Guidance Goes**: In Multiplayer mode, the shared system prompt (`packages/agent/core/system-prompt.ts`) holds guidance for every bot. WordPress Studio Code's identity, working cadence, and skill routing ship in `packages/agent/core/studio-agent-instructions.ts`, separate from the bot's files in WordPress. Procedures go in skills (`packages/agent/core/skills/`), and facts about a single tool go in that tool's description.
 
 **CRITICAL - WordPress Core Files**: Do NOT edit WordPress core files within site directories. WordPress core updates replace those files, so modifications are lost.
 

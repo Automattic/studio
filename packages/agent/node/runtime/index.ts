@@ -194,7 +194,7 @@ export interface StudioAgentTurnConfig {
 	// How much the model thinks; without it, Studio's default.
 	thinking?: ThinkingLevel;
 	activeSite?: SiteInfo | null;
-	// The bot that answers, in place of Studio Code.
+	// The bot that answers in Multiplayer mode.
 	bot?: SiteBot;
 	// Where the user talks to Studio Code from (`@studio/agent/core/clients`).
 	client?: AgentClient;

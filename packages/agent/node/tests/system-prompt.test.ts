@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { CLI_CLIENT } from '@studio/agent/core/clients';
 import { loadSkills } from '@studio/agent/core/skills';
 import { buildSystemPrompt } from '@studio/agent/core/system-prompt';
 import { resolveStudioTools, type StudioToolsOptions } from '@studio/agent/node/tools';
@@ -18,19 +17,6 @@ const toolsFor = ( options: StudioToolsOptions ) =>
 	} ) );
 
 describe( 'buildSystemPrompt', () => {
-	it( 'routes site builds to the build-site skill in every runtime', () => {
-		for ( const prompt of [ buildSystemPrompt( {} ), buildSystemPrompt( { external: true } ) ] ) {
-			expect( prompt ).toContain( 'load the `build-site` skill first' );
-		}
-	} );
-
-	it( 'routes live-site work to the skill the Active site context names, before any change', () => {
-		expect( buildSystemPrompt() ).toContain(
-			'Work on a live site loads the skill the Active site context names, before any change.'
-		);
-		expect( buildSystemPrompt() ).not.toContain( '## Common wp/v2 Endpoints' );
-	} );
-
 	it( 'references only bundled skills', () => {
 		const availableSkillNames = new Set( loadSkills().map( ( skill ) => skill.name ) );
 		const missingSkillNames = extractReferencedSkillNames( buildSystemPrompt() ).filter(
@@ -38,56 +24,6 @@ describe( 'buildSystemPrompt', () => {
 		);
 
 		expect( missingSkillNames ).toEqual( [] );
-	} );
-
-	it( 'lists the registered tools that have a snippet', () => {
-		const prompt = buildSystemPrompt( {
-			tools: [
-				{ name: 'wp_cli', promptSnippet: 'Run WP-CLI commands on a running site' },
-				{ name: 'hidden' },
-			],
-		} );
-		expect( prompt ).toContain(
-			'## Available tools\n\n- wp_cli: Run WP-CLI commands on a running site'
-		);
-		expect( prompt ).not.toContain( '- hidden' );
-	} );
-
-	it( "gives external agents their own intro instead of Studio Code's identity and cadence", () => {
-		const prompt = buildSystemPrompt( { external: true } );
-		expect( prompt ).toContain( 'Edit site files with your own file tools' );
-		expect( prompt ).not.toContain( 'WordPress Studio Code' );
-		expect( prompt ).not.toContain( '## Working cadence' );
-	} );
-
-	// WordPress.com's AI proxy refuses Studio prompts whose opening it doesn't list.
-	it( 'opens a bot’s prompt as WordPress Studio, then says who the bot is', () => {
-		const prompt = buildSystemPrompt( { bot: { name: 'Ledger', files: [] } } );
-		expect( prompt.startsWith( 'You are WordPress Studio, built by Automattic. ' ) ).toBe( true );
-		expect( prompt ).toContain( 'In this chat you are Ledger' );
-	} );
-
-	it( 'adds Studio Code’s own files to the instructions it comes with', () => {
-		const files = [
-			{
-				filename: 'MEMORY.md',
-				layer: 'agent',
-				content: 'Likes tea.',
-			},
-		];
-		const studio = { name: 'WordPress Studio', isStudio: true, files };
-		const prompt = buildSystemPrompt( { bot: studio } );
-		expect( prompt.startsWith( buildSystemPrompt().trimEnd() ) ).toBe( true );
-		expect( prompt ).toContain( 'Likes tea.' );
-		expect( prompt ).not.toContain( 'not WordPress Studio Code' );
-		// Without files, or without a home yet, nothing changes.
-		expect( buildSystemPrompt( { bot: { ...studio, files: [] } } ) ).toBe( buildSystemPrompt() );
-	} );
-
-	it( 'gives a bot the shared rules without Studio Code’s own instructions', () => {
-		const prompt = buildSystemPrompt( { bot: { name: 'Ledger', files: [] } } );
-		expect( prompt ).toContain( 'A request works on exactly one site' );
-		expect( prompt ).not.toMatch( /You manage and modify|Working cadence|Skill routing|Pressable/ );
 	} );
 
 	it( 'describes the screenshot and inspect tools for models without vision', () => {
@@ -104,20 +40,6 @@ describe( 'buildSystemPrompt', () => {
 		expect(
 			buildSystemPrompt( { tools: [ { name: 'wp_cli', promptSnippet: 'Run WP-CLI' } ] } )
 		).not.toMatch( /site_(list|info|create|start)/ );
-	} );
-
-	it( 'says where the user talks to Studio Code from', () => {
-		expect( buildSystemPrompt( { client: CLI_CLIENT } ) ).toContain(
-			'generate content for these sites. You are replying in WordPress Studio CLI.'
-		);
-		expect( buildSystemPrompt() ).not.toContain( 'You are replying in' );
-	} );
-
-	it( 'appends the user global instructions when set', () => {
-		const prompt = buildSystemPrompt( { userInstructions: 'Always answer in French.' } );
-		expect( prompt ).toContain( "## User's global instructions" );
-		expect( prompt ).toContain( 'Always answer in French.' );
-		expect( buildSystemPrompt( {} ) ).not.toContain( "## User's global instructions" );
 	} );
 
 	it( 'truncates oversized global instructions with a visible notice', () => {

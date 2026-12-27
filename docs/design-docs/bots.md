@@ -32,6 +32,8 @@ Three rules describe the whole model:
 
 People and bots share channels, and a person mentions a bot to bring it in. WordPress Studio is where people create bots, talk to them and manage them.
 
+**This is where the whole app is heading.** WordPress Studio becomes a place like Slack or Discord, where people and bots work together on WordPress sites. The conversations are the app, and sites, channels, bots and people are what's in its sidebar _(planned)_. Someone working alone gets the same app with just their bots in it.
+
 A bot is closer to a teammate than to a chat window: it has a role, a place where it works, and a history other people can read.
 
 ### An example: Extra Chill
@@ -408,7 +410,7 @@ This document describes one system, built as two projects that can move separate
 
 ### Bots in WordPress Studio
 
-Bots come first, and channels and teammates follow, so nobody opens WordPress Studio one day to find a full team chat app.
+Bots come first, and channels and teammates follow. The app ends up [like Slack or Discord](#the-idea), but it gets there gradually, so nobody opens WordPress Studio one day to find a different app.
 
 **1. Everyday use.**
 
@@ -453,7 +455,8 @@ Running bots on WordPress.com is a separate project with its own plan, and neith
 - The flag hides interface. It is not a permission: the site still decides who can see a channel or talk to a bot.
 - Chatting with a site's own bot is outside the flag. It appears only on sites that have one.
 - The flag is **Settings → General → Experimental → Multiplayer mode**, or `STUDIO_MULTIPLAYER=1` for the desktop app, the browser app and the CLI. Each piece can reach trunk behind it as soon as it's ready.
-- The flag is removed when the feature is released to everyone.
+- **The feature is called Bots.** "Multiplayer mode" is only the name of the experiment.
+- At launch there is no switch. Bots gradually replace the default experience, one piece at a time, and a piece leaves the flag when it's ready for everyone _(planned)_. The flag is removed with the last one.
 
 ## External bots
 

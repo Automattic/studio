@@ -242,7 +242,7 @@ A private one-to-one chat with a bot is a conversation without a channel.
 
 ### Threads work like Discord's
 
-Today a channel is a list of threads. The rest of this section is _(planned)_:
+A site's channels work this way. WordPress Studio shows a channel as a list of threads until its channels sidebar is built, and the rest is _(planned)_ there:
 
 - **A channel has a main conversation** where people talk to each other, and threads for work on one thing.
 - **A bot answers in a thread by default.** When someone's message in the main conversation is for a bot, a thread starts from that message and the bot replies there. The channel stays readable, several jobs can run at once, and each bot turn has only its own thread to read.
@@ -400,7 +400,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 ## In WordPress Studio
 
 - **Sidebar:** the organization at the top, then its channels with their threads. Someone with several organizations switches between them there. Bots and people aren't listed in the sidebar. Bots are added and changed in the Bots screen. A one-to-one chat with a bot or a person gets its own row once it's started _(planned)_. For now the channels are the sites: each site has one, with its threads under it, and a live site shares its entry with its connected copy on the person's computer, as **Live** and **Local**. Channels then become their own list _(planned)_. Each site keeps the channel it has, so nothing moves, and that channel can be renamed, linked to something else or joined by others about the same site.
-- **Sites** _(planned)_: a screen with every site the organization manages, where people add a site and open it. It becomes **Sites and accounts** once the first kind of account can be connected, so the name never promises something that isn't there.
+- **Sites:** a screen with every site the organization manages, where people add a site and open it. It becomes **Sites and accounts** once the first kind of account can be connected, so the name never promises something that isn't there.
 - **Organization switcher:** appears only for someone who belongs to two or more.
 - **Conversation header:** the conversation's members, each bot with its policy. Whether each bot is online is _(planned)_.
 - **Composer:** `@` mentions a bot for that message. A chat works like a group chat: people and bots are in it, and each bot's policy decides whether it answers. There is no menu for choosing a bot or a model.
@@ -464,15 +464,14 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
-- [ ] Sites on their own screen
 - [ ] Channels as their own list in the sidebar, each linked to a site or to nothing, with joined and active threads under them
 - [ ] The organization's member list
 - [ ] Direct messages with a bot or a person in the sidebar
-- [ ] A main conversation in each channel, with threads started from messages
-- [ ] Where bots answer in a channel: a new thread, the main conversation, or only threads people start
+- [ ] Each channel's main conversation in the app, with threads started from its messages
+- [ ] Choosing in the app where bots answer in a channel: a new thread, the main conversation, or only threads people start
 - [ ] Adding people and bots to a single thread
 - [ ] All of a bot's answering settings, with names for the common ones, and changing them by asking the bot
-- [ ] Only joined and active threads in the sidebar, and a list of all of a channel's threads
+- [ ] Joining and leaving threads in the app, with only joined and active ones in the sidebar, and a list of all of a channel's threads
 - [ ] Channels linked to several sites and accounts
 - [ ] **Add bot** on a live site
 - [ ] Moving a bot from the computer to a server

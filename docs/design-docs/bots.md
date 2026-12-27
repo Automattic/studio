@@ -402,10 +402,10 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 - **Sidebar:** the organization at the top, then its channels with their threads. Someone with several organizations switches between them there. Bots and people aren't listed in the sidebar. Bots are added and changed in the Bots screen. A one-to-one chat with a bot or a person gets its own row once it's started _(planned)_. For now the channels are the sites: each site has one, with its threads under it, and a live site shares its entry with its connected copy on the person's computer, as **Live** and **Local**. Channels then become their own list _(planned)_. Each site keeps the channel it has, so nothing moves, and that channel can be renamed, linked to something else or joined by others about the same site.
 - **Sites** _(planned)_: a screen with every site the organization manages, where people add a site and open it. It becomes **Sites and accounts** once the first kind of account can be connected, so the name never promises something that isn't there.
 - **Organization switcher:** appears only for someone who belongs to two or more.
-- **Conversation header:** in a live site's conversation, its people and bots, each bot with its policy. The same for a chat on a person's computer, and whether each bot is online, are _(planned)_.
+- **Conversation header:** the conversation's members, each bot with its policy. Whether each bot is online is _(planned)_.
 - **Composer:** `@` mentions a bot for that message. A chat works like a group chat: people and bots are in it, and each bot's policy decides whether it answers. There is no menu for choosing a bot or a model.
 - **Messages:** an author's name and avatar whenever a chat has more than one bot or person.
-- **Members:** each channel lists its people and bots together, and bots have a **Bot** label. The organization has the same list, with everyone in it _(planned)_. A filter shows only people or only bots. Someone who manages the channel selects a bot there to choose which messages it answers. Local chats get the same list _(planned)_.
+- **Members:** each channel lists its people and bots together, and bots have a **Bot** label. The organization has the same list, with everyone in it _(planned)_. A filter shows only people or only bots. Someone who manages the channel selects a bot there to choose which messages it answers. Local chats have the same list.
 - **Bots screen:** the organization's bots, each with its job, its model, which messages it answers and which sites it's on, and the **Add bot** action. A bot can use any model from a provider the person has connected. The bots on each live site are listed too, and that site's admins manage them in WordPress. A bot's owner, runtime and access join it later _(planned)_.
 
 Local chats use the same model of members, authors and policies, so a local chat and a site chat behave alike. WordPress Studio stays in sync by asking the site what changed since its last check. Live updates come later _(planned)_.
@@ -452,7 +452,6 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 **1. Everyday use.**
 
 - [ ] Each bot's owner, runtime and access in the Bots screen, and installing a bot from it
-- [ ] The member list in local chats, and which messages each bot answers there
 - [ ] WordPress Studio's agent as a bot like any other: a short prompt every bot shares, and its own instructions kept apart from it. It reads its own `SOUL.md`, `USER.md` and `MEMORY.md`, and no bot is told about Studio's own site as if it were one of the person's sites
 - [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): what each change did to the site ([#6682](https://github.com/Automattic/studio/pull/6682), draft), and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
 - [ ] Approvals in a local site's chats

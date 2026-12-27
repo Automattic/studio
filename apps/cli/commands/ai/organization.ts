@@ -67,6 +67,8 @@ export async function runBotCommand(
 		job?: string;
 		answers?: string;
 		rule?: string;
+		provider?: string;
+		model?: string;
 		sites?: string[];
 	}
 ): Promise< void > {
@@ -91,10 +93,12 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 				.option( 'job', { type: 'string' } )
 				.option( 'answers', { type: 'string' } )
 				.option( 'rule', { type: 'string' } )
+				.option( 'provider', { type: 'string' } )
+				.option( 'model', { type: 'string' } )
 				// Site ids, separated by commas.
 				.option( 'sites', { type: 'string' } )
 				.option( 'path', { hidden: true } ),
-		handler: async ( { action, id, name, job, answers, rule, sites } ) => {
+		handler: async ( { action, id, name, job, answers, rule, provider, model, sites } ) => {
 			try {
 				await runBotCommand( action, {
 					id,
@@ -102,6 +106,8 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 					job,
 					answers,
 					rule,
+					provider,
+					model,
 					sites: sites?.split( ',' ),
 				} );
 			} catch ( error ) {

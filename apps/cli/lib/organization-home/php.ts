@@ -85,6 +85,16 @@ function studio_save_bot_sites( $slug, $sites ) {
 	update_option( 'studio_bot_sites', $sites ? $saved + array( $slug => $sites ) : $saved );
 }
 
+// The model a bot runs on. Without one, it's the chat's.
+function studio_save_bot_model( $agent_id, $input ) {
+	$config = studio_run( 'datamachine/get-agent', array( 'agent_id' => $agent_id ) )['agent']['agent_config'] ?? array();
+	$model  = empty( $input['model'] ) ? array() : array( 'default_provider' => $input['provider'] ?? '', 'default_model' => $input['model'] );
+	$wanted = $model + array_diff_key( $config, array( 'default_provider' => 1, 'default_model' => 1 ) );
+	if ( $wanted != $config ) {
+		studio_run( 'datamachine/update-agent', array( 'agent_id' => $agent_id, 'agent_config' => $wanted ) );
+	}
+}
+
 // Which messages a member answers, as the Bots screen offers it.
 function studio_read_answers( $policy ) {
 	$rule = 'always' === $policy['respond'] ? trim( $policy['criteria'] ?? '' ) : '';
@@ -117,6 +127,7 @@ function studio_list_bots() {
 			'name'  => $bot['agent_name'],
 			'job'   => studio_read_instructions( $bot['agent_id'], 'Job' ),
 			'icon'  => $icon( $files['agent']['icon_url'] ?? '' ),
+			'provider' => (string) ( $agent['agent_config']['default_provider'] ?? '' ),
 			'model' => (string) ( $agent['agent_config']['default_model'] ?? '' ),
 			'files' => $files['files'] ?? array(),
 		) + studio_read_answers( $policies[ 'agent:' . $bot['agent_slug'] ] )
@@ -174,6 +185,7 @@ function studio_save_bot( $input ) {
 		if ( studio_read_instructions( $bot['agent_id'], 'Job' ) !== $input['job'] ) {
 			studio_write_instructions( $bot['agent_id'], 'Job', $input['job'] );
 		}
+		studio_save_bot_model( $bot['agent_id'], $input );
 		studio_save_bot_sites( $input['id'], $input['sites'] ?? array() );
 		return studio_list_bots();
 	}
@@ -189,6 +201,7 @@ function studio_save_bot( $input ) {
 	try {
 		studio_write_instructions( $agent_id, 'Identity', studio_introduce( $input['name'] ) );
 		studio_write_instructions( $agent_id, 'Job', $input['job'] );
+		studio_save_bot_model( $agent_id, $input );
 		studio_save_bot_sites( $slug, $input['sites'] ?? array() );
 	} catch ( Throwable $error ) {
 		studio_delete_bot( $slug );

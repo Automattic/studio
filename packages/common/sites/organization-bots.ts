@@ -29,7 +29,8 @@ const organizationBotsSchema = z.array(
 		answers: z.enum( [ 'always', 'mention', 'never', 'rule' ] ).optional(),
 		// With `rule`, the messages it answers in plain words.
 		rule: z.string().optional(),
-		// The model the bot runs on. Without one, Studio picks its default.
+		// The model the bot runs on, and the provider it was picked from. Without them, the chat's.
+		provider: z.string().optional(),
 		model: z.string().optional(),
 		// The ids of the only sites whose chats it's in. Without them, it's in every chat.
 		sites: z.array( z.string() ).optional(),
@@ -68,7 +69,7 @@ export async function saveOrganizationBots( listed: unknown ): Promise< Organiza
 // What the apps show of a bot.
 export type ListedBot = Pick<
 	OrganizationBot,
-	'id' | 'name' | 'icon' | 'job' | 'answers' | 'rule' | 'sites'
+	'id' | 'name' | 'icon' | 'job' | 'answers' | 'rule' | 'provider' | 'model' | 'sites'
 >;
 
 /** A bot to add, or with an id, one to change. */
@@ -76,6 +77,9 @@ const botDraftSchema = z.object( {
 	id: z.string().optional(),
 	name: z.string().trim().min( 1 ),
 	job: z.string().trim(),
+	// The chat's model without them.
+	provider: z.string().min( 1 ).optional(),
+	model: z.string().min( 1 ).optional(),
 	// All sites without it.
 	sites: z.array( z.string().min( 1 ) ).min( 1 ).optional(),
 } );
@@ -101,13 +105,15 @@ async function runOrganizationCommand(
 	}
 	const bots = await runCliCommand( execute, [ 'code', ...args ], organizationBotsSchema );
 	return bots.length > 1
-		? bots.map( ( { id, name, icon, job, answers, rule, sites } ) => ( {
+		? bots.map( ( { id, name, icon, job, answers, rule, provider, model, sites } ) => ( {
 				id,
 				name,
 				icon,
 				job,
 				answers,
 				rule,
+				provider,
+				model,
 				sites,
 		  } ) )
 		: [];

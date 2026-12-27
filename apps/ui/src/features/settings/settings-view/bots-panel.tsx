@@ -20,6 +20,12 @@ import {
 	Textarea,
 } from '@studio/ds';
 import { EllipsisVerticalIcon, PencilIcon, TrashIcon } from '@studio/ds/icons';
+import {
+	AI_PROVIDER_IDS,
+	findAiModel,
+	getAiModels,
+	getProviderAccountLabel,
+} from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { useId, useRef, useState } from 'react';
 import { errorMessage } from '@/data/app-messages';
@@ -30,6 +36,9 @@ import {
 import { isLiveSiteId, useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useConversationAgents } from '@/data/queries/use-site-conversations';
 import { useSites } from '@/data/queries/use-sites';
+import { useAiSettings } from '@/data/queries/use-ai-settings';
+import { ModelProviderIcon } from '@/features/model-presentation';
+import { useModelAccess } from '@/features/composer';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { AgentAvatar } from '@/lib/agent-avatar';
@@ -55,6 +64,43 @@ function useBotSites() {
 		.map( ( { id, name } ) => ( { id, name: getSiteDisplayName( name ) } ) );
 }
 
+// The models a bot can run on, by provider and id: the ones of every connected provider, without
+// those the account has no credits for.
+function useBotModels( bot?: OrganizationBot ) {
+	const { data: settings } = useAiSettings();
+	const { isModelLocked } = useModelAccess( {} );
+	const models = AI_PROVIDER_IDS.flatMap( ( provider ) => {
+		const account = settings?.accounts[ provider ];
+		return account?.connected
+			? getAiModels( provider, account )
+					.filter( ( { id } ) => ! isModelLocked( id ) )
+					.map( ( { id, label } ) => ( {
+						value: `${ provider }:${ id }`,
+						provider: provider as string,
+						model: id as string,
+						label: label(),
+						icon: <ModelProviderIcon provider={ provider } method={ account.method } />,
+						description: getProviderAccountLabel( provider, account ),
+					} ) )
+			: [];
+	} );
+	const saved = bot?.model ? `${ bot.provider }:${ bot.model }` : '';
+	if ( bot?.model && ! models.some( ( { value } ) => value === saved ) ) {
+		return [
+			...models,
+			{
+				value: saved,
+				provider: bot.provider ?? '',
+				model: bot.model,
+				label: findAiModel( bot.model )?.model.label() ?? bot.model,
+				icon: undefined,
+				description: __( 'Not available now, so it uses the chat’s model.' ),
+			},
+		];
+	}
+	return models;
+}
+
 function BotFormDialog( {
 	bot,
 	bots,
@@ -69,6 +115,8 @@ function BotFormDialog( {
 	const save = useUpdateOrganizationBots();
 	const [ name, setName ] = useState( bot?.name ?? '' );
 	const [ job, setJob ] = useState( bot?.job ?? '' );
+	const models = useBotModels( bot );
+	const [ model, setModel ] = useState( bot?.model ? `${ bot.provider }:${ bot.model }` : '' );
 	const sites = useBotSites();
 	const [ allSites, setAllSites ] = useState( ! bot?.sites );
 	const [ chosen, setChosen ] = useState( bot?.sites ?? [] );
@@ -102,11 +150,14 @@ function BotFormDialog( {
 					onSubmit={ ( event ) => {
 						event.preventDefault();
 						if ( ready && ! save.isPending ) {
+							const picked = models.find( ( { value } ) => value === model );
 							save.mutate(
 								{
 									id: bot?.id,
 									name: wanted,
 									job: job.trim(),
+									provider: picked?.provider || undefined,
+									model: picked?.model,
 									sites: allSites ? undefined : chosenSites,
 								},
 								{ onSuccess: onClose }
@@ -146,6 +197,22 @@ function BotFormDialog( {
 							value={ job }
 							disabled={ save.isPending }
 							onChange={ ( event ) => setJob( event.target.value ) }
+						/>
+					</Field>
+					<Field orientation="horizontal">
+						<FieldTitle>{ __( 'Model' ) }</FieldTitle>
+						<SettingsSelect
+							label={ __( 'Model' ) }
+							value={ model }
+							options={ [
+								{
+									value: '',
+									label: __( 'Same as the chat' ),
+								},
+								...models,
+							] }
+							disabled={ save.isPending }
+							onChange={ setModel }
 						/>
 					</Field>
 					<Field

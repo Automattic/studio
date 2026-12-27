@@ -32,9 +32,10 @@ import {
 import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
-import { errorMessage, toast } from '@/data/app-messages';
+import { errorMessage, knownErrorDescription, toast } from '@/data/app-messages';
 import {
 	useOrganizationBots,
+	useIsUpdatingOrganizationBots,
 	useUpdateOrganizationBots,
 } from '@/data/queries/use-organization-bots';
 import { isLiveSiteId, useWorkspaceSites } from '@/data/queries/use-live-sites';
@@ -147,16 +148,17 @@ function useDialogUpdate( failure: string ) {
 	}, [] );
 	return useUpdateOrganizationBots( {
 		onError: ( error ) => {
-			if ( closed.current ) toast.error( failure, { description: errorMessage( error ) } );
+			if ( closed.current ) toast.error( failure, { description: knownErrorDescription( error ) } );
 		},
 	} );
 }
 
 function SaveError( { title, error }: { title: string; error: Error | null } ) {
+	const description = knownErrorDescription( error );
 	return error ? (
 		<Alert variant="destructive">
 			<AlertTitle>{ title }</AlertTitle>
-			<AlertDescription>{ errorMessage( error ) }</AlertDescription>
+			{ description && <AlertDescription>{ description }</AlertDescription> }
 		</Alert>
 	) : null;
 }
@@ -495,6 +497,7 @@ function SiteBotRows( { site }: { site: SiteDetails } ) {
 export function BotsPanel() {
 	const { data, error, isFetching, refetch } = useOrganizationBots( { enabled: true } );
 	const answers = useUpdateOrganizationBots();
+	const isUpdating = useIsUpdatingOrganizationBots();
 	const sites = useBotSites();
 	const liveSites = useWorkspaceSites()?.filter(
 		( { id, agents } ) => isLiveSiteId( id ) && agents?.length
@@ -503,6 +506,8 @@ export function BotsPanel() {
 		bot?: OrganizationBot;
 		action?: 'delete' | 'rule';
 	} | null >( null );
+	// A dialog shows its own progress until it's closed.
+	const isSavingClosed = isUpdating && ! answers.isPending && ! dialog;
 	const answersChange =
 		answers.variables && 'answers' in answers.variables ? answers.variables : undefined;
 	const getAnswersError = ( { id }: OrganizationBot ) =>
@@ -528,7 +533,7 @@ export function BotsPanel() {
 						__( 'Change which messages %s answers' ),
 						bot.name
 					) }
-					disabled={ answers.isPending }
+					disabled={ isUpdating }
 					onClick={ () => setDialog( { bot, action: 'rule' } ) }
 				/>
 			) }
@@ -550,7 +555,7 @@ export function BotsPanel() {
 				] }
 				// Someone can turn a bot off in its WordPress.
 				placeholder={ __( 'Never' ) }
-				disabled={ answers.isPending }
+				disabled={ isUpdating }
 				onChange={ ( value ) => {
 					if ( value === 'rule' ) setDialog( { bot, action: 'rule' } );
 					else if ( value !== 'never' ) answers.mutate( { id: bot.id, answers: value } );
@@ -563,6 +568,7 @@ export function BotsPanel() {
 			<Menu.Trigger
 				render={
 					<IconButton
+						disabled={ isUpdating }
 						icon={ <EllipsisVerticalIcon /> }
 						label={ sprintf(
 							/* translators: %s: a bot's name. */
@@ -638,7 +644,15 @@ export function BotsPanel() {
 				<SettingsRow
 					title={ __( 'Add bot' ) }
 					settingId="add-bot"
-					description={ __( 'Give a bot a name and a job.' ) }
+					description={
+						isSavingClosed ? (
+							<span role="status">
+								{ __( 'Saving your changes. The first time can take a minute.' ) }
+							</span>
+						) : (
+							__( 'Give a bot a name and a job.' )
+						)
+					}
 					error={ error && ! isFetching ? errorMessage( error ) : undefined }
 				>
 					{ error && ! data ? (
@@ -646,7 +660,11 @@ export function BotsPanel() {
 							{ __( 'Retry' ) }
 						</Button>
 					) : (
-						<Button loading={ ! data } disabled={ ! data } onClick={ () => setDialog( {} ) }>
+						<Button
+							loading={ ! data || isSavingClosed }
+							disabled={ ! data || isUpdating }
+							onClick={ () => setDialog( {} ) }
+						>
 							{ __( 'Add bot' ) }
 						</Button>
 					) }

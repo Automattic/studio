@@ -63,6 +63,7 @@ import {
 	useIsSiteStopping,
 	useStartSite,
 	useStopSiteAction,
+	waitForSiteStart,
 } from '@/data/queries/use-sites';
 import { pinnedModelEffort, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
@@ -554,7 +555,9 @@ function SessionViewContent( {
 			const mentionsSiteBot = getMentions( prompt ).some(
 				( { id } ) => organizationBots?.some( ( bot ) => bot.siteName && bot.id === id )
 			);
-			if ( startsOnSend && ( hasSiteAgent || mentionsSiteBot ) ) {
+			if ( mentionsSiteBot && ownerSite && ! startsOnSend ) {
+				await waitForSiteStart( queryClient, ownerSite.id );
+			} else if ( startsOnSend && ( hasSiteAgent || mentionsSiteBot ) ) {
 				await startSiteAsync( ownerSite.id );
 			} else if ( startsOnSend ) {
 				startSite( ownerSite.id );
@@ -569,6 +572,7 @@ function SessionViewContent( {
 			startsOnSend,
 			hasSiteAgent,
 			organizationBots,
+			queryClient,
 			ownerSite,
 			sendMessage,
 			startSite,

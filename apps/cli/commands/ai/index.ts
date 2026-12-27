@@ -939,6 +939,8 @@ export async function runCommand( options: {
 		};
 		let result: AgentTurnResult | undefined;
 		let replied: StudioBotTurnData[ 'bot' ];
+		// A turn the home couldn't be told about, for the next message to end.
+		let unended: HomeTurn | undefined;
 		while ( next.turn ) {
 			const turn: HomeTurn = next.turn;
 			const local = siteBots.find( ( { id } ) => id === turn.agent );
@@ -963,6 +965,8 @@ export async function runCommand( options: {
 				ui.onInterrupt = null;
 				const stopped = stop.signal.aborted;
 				if ( stopped || ! answers ) {
+					// First, as a stopped run has only seconds left. The entry above still ends the turn.
+					const stoppedResult = stopped && ! result ? await saveStoppedMessage() : undefined;
 					try {
 						next = await takeHomeTurn( {
 							chat: home.chat,
@@ -974,11 +978,12 @@ export async function runCommand( options: {
 						);
 					} catch ( error ) {
 						next = { chat: home.chat, turn: null };
+						unended = turn;
 						ui.showInfo( getErrorMessage( error ) );
 					}
 					if ( stopped ) {
 						await saving;
-						return result ? { ...result, status: 'interrupted' } : await saveStoppedMessage();
+						return stoppedResult ?? { ...result!, status: 'interrupted' };
 					}
 					continue;
 				}
@@ -1042,7 +1047,7 @@ export async function runCommand( options: {
 		await saving;
 		if ( ! result ) {
 			ui.showInfo( __( 'No bot is set to answer this message, so WordPress Studio does.' ) );
-			await setTurn( { home } );
+			await setTurn( { home: { ...home, turn: unended } } );
 			return runTurn();
 		}
 		return result;

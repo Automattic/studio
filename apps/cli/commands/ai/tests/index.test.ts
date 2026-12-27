@@ -852,11 +852,29 @@ describe( 'AI runCommand — group chat', () => {
 		expect( takeHomeTurn ).toHaveBeenLastCalledWith(
 			expect.objectContaining( { ended: { turn: judged, status: 'cancelled' } } )
 		);
-		expect( entries.slice( -2 ) ).toMatchObject( [
+		// The message is saved before the home hears of it, which can take longer than a stop allows.
+		expect( entries.slice( -4 ) ).toMatchObject( [
+			{ customType: 'studio.bot_turn', data: { home: { turn: judged } } },
 			{ customType: 'studio.user_prompt', data: { text: 'Who is due?' } },
 			{ customType: 'studio.turn_closed', data: { status: 'interrupted' } },
+			{ customType: 'studio.bot_turn' },
 		] );
 		expect( repliers() ).toEqual( [] );
+	} );
+
+	it( 'leaves a turn the home couldn’t end for the next message', async () => {
+		const judged = { ...turn( 'ledger' ), judge: true, rule: 'Payments' };
+		( judgeMessage as Mock ).mockResolvedValue( false );
+		( takeHomeTurn as Mock )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: judged } )
+			.mockRejectedValueOnce( new Error( 'broken' ) )
+			.mockResolvedValue( { chat: 'home-chat', turn: null } );
+		await say( 'Who is due?' );
+		await say( 'Still there?' );
+		expect( takeHomeTurn ).toHaveBeenNthCalledWith(
+			3,
+			expect.objectContaining( { ended: { turn: judged, status: 'cancelled' } } )
+		);
 	} );
 
 	it( 'answers as Studio when no bot is set to', async () => {

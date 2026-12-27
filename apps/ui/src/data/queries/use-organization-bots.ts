@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useConnector, type BotChange } from '@/data/core';
 
 const ORGANIZATION_BOTS_QUERY_KEY = [ 'organization-bots' ];
@@ -26,6 +26,7 @@ export function useUpdateOrganizationBots( {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	return useMutation( {
+		mutationKey: ORGANIZATION_BOTS_QUERY_KEY,
 		mutationFn: ( change: BotChange | { remove: string } ) =>
 			'remove' in change
 				? connector.deleteOrganizationBot( change.remove )
@@ -34,3 +35,7 @@ export function useUpdateOrganizationBots( {
 		onSuccess: ( bots ) => queryClient.setQueryData( ORGANIZATION_BOTS_QUERY_KEY, bots ),
 	} );
 }
+
+/** Whether a bot is being added, changed or deleted, also from a dialog that was closed. */
+export const useIsUpdatingOrganizationBots = () =>
+	useIsMutating( { mutationKey: ORGANIZATION_BOTS_QUERY_KEY } ) > 0;

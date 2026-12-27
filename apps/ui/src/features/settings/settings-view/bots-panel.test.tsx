@@ -162,10 +162,13 @@ it( 'reports a save that fails after its dialog was closed', async () => {
 	await screen.findByText( /can take a minute/ );
 	await userEvent.keyboard( '{Escape}' );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
-	fail( new Error( 'No connection' ) );
+	// The panel says it's still saving, and takes no second change meanwhile.
+	expect( screen.getByRole( 'status' ) ).toHaveTextContent( /Saving your changes/ );
+	expect( add ).toBeDisabled();
+	fail( new Error( 'fetch failed' ) );
 	await waitFor( () =>
 		expect( getVisibleToasts() ).toMatchObject( [
-			{ title: 'Couldn’t save bot', description: 'No connection' },
+			{ title: 'Couldn’t save bot', description: 'Couldn’t connect' },
 		] )
 	);
 } );

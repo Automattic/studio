@@ -872,18 +872,25 @@ export async function runCommand( options: {
 		const known = lastTurn?.home?.sessionId === sessionId ? lastTurn.home : undefined;
 		const findBot = ( id: string ) => bots.find( ( bot ) => bot.id === id );
 		let next: Awaited< ReturnType< typeof takeHomeTurn > >;
+		// Until a bot replies, which handles a stop itself.
+		const stop = new AbortController();
+		const stopped = new Promise< true >( ( resolve ) =>
+			stop.signal.addEventListener( 'abort', () => resolve( true ) )
+		);
+		const listenForStop = () => {
+			ui.onInterrupt = () => stop.abort();
+		};
+		listenForStop();
 		const preparing = ! ( await isHomeReady() );
 		try {
 			if ( preparing ) {
 				ui.setPreparingBots( true );
-				const stopped = new Promise< true >( ( resolve ) => {
-					ui.onInterrupt = () => resolve( true );
-				} );
 				if ( await Promise.race( [ stopped, prepareHome() ] ) ) {
+					ui.onInterrupt = null;
 					return await saveStoppedMessage();
 				}
 			}
-			next = await takeHomeTurn( {
+			const taking = takeHomeTurn( {
 				chat: known?.chat,
 				// Studio quit during that turn, and the chat waits for it.
 				ended: known?.turn && { turn: known.turn, status: 'cancelled' },
@@ -892,6 +899,22 @@ export async function runCommand( options: {
 				site: site?.id,
 				siteBots,
 			} );
+			// The home can need a while to start, and a stopped run has only seconds left.
+			if ( ( await Promise.race( [ stopped, taking ] ) ) === true ) {
+				ui.onInterrupt = null;
+				const result = await saveStoppedMessage();
+				const taken = await taking.catch( () => undefined );
+				if ( taken ) {
+					// The next message ends the turn.
+					await append( ( s ) =>
+						appendStudioEntry( s, 'studio.bot_turn', {
+							home: { sessionId, chat: taken.chat, turn: taken.turn ?? undefined },
+						} )
+					);
+				}
+				return result;
+			}
+			next = await taking;
 		} catch ( error ) {
 			ui.showInfo(
 				sprintf(
@@ -904,7 +927,6 @@ export async function runCommand( options: {
 			return runTurn();
 		} finally {
 			if ( preparing ) {
-				ui.onInterrupt = null;
 				ui.setPreparingBots( false );
 			}
 		}
@@ -948,29 +970,28 @@ export async function runCommand( options: {
 			const siteBot = bot ? undefined : local;
 			const named = bot ?? siteBot;
 			const credit = named && { id: named.id, name: named.name };
-			if ( turn.judge ) {
+			if ( turn.judge || stop.signal.aborted ) {
 				// Saved first, so the next message can end this turn if Studio quits meanwhile.
 				await append( ( s ) =>
 					appendStudioEntry( s, 'studio.bot_turn', { bot: replied, home: { ...home, turn } } )
 				);
-				const stop = new AbortController();
-				ui.onInterrupt = () => stop.abort();
-				const answers = await shouldAnswer(
-					turn,
-					bot ?? ( siteBot ? undefined : studio ),
-					siteBot,
-					stop.signal,
-					result ? undefined : prompt
-				);
-				ui.onInterrupt = null;
-				const stopped = stop.signal.aborted;
-				if ( stopped || ! answers ) {
+				const answers =
+					! stop.signal.aborted &&
+					( await shouldAnswer(
+						turn,
+						bot ?? ( siteBot ? undefined : studio ),
+						siteBot,
+						stop.signal,
+						result ? undefined : prompt
+					) );
+				const isStopped = stop.signal.aborted;
+				if ( isStopped || ! answers ) {
 					// First, as a stopped run has only seconds left. The entry above still ends the turn.
-					const stoppedResult = stopped && ! result ? await saveStoppedMessage() : undefined;
+					const stoppedResult = isStopped && ! result ? await saveStoppedMessage() : undefined;
 					try {
 						next = await takeHomeTurn( {
 							chat: home.chat,
-							ended: { turn, status: stopped ? 'cancelled' : 'completed' },
+							ended: { turn, status: isStopped ? 'cancelled' : 'completed' },
 							siteBots,
 						} );
 						await append( ( s ) =>
@@ -981,7 +1002,8 @@ export async function runCommand( options: {
 						unended = turn;
 						ui.showInfo( getErrorMessage( error ) );
 					}
-					if ( stopped ) {
+					if ( isStopped ) {
+						ui.onInterrupt = null;
 						await saving;
 						return stoppedResult ?? { ...result!, status: 'interrupted' };
 					}
@@ -1010,6 +1032,7 @@ export async function runCommand( options: {
 					edits: result ? sumEdits( result.edits, taken.edits ) : taken.edits,
 				};
 			} finally {
+				listenForStop();
 				const text = getLastReplyText( sm.getEntries().slice( firstEntry ) );
 				const ended: EndedHomeTurn = {
 					turn,
@@ -1045,7 +1068,9 @@ export async function runCommand( options: {
 			}
 		}
 		await saving;
+		ui.onInterrupt = null;
 		if ( ! result ) {
+			if ( stop.signal.aborted ) return await saveStoppedMessage();
 			ui.showInfo( __( 'No bot is set to answer this message, so WordPress Studio does.' ) );
 			await setTurn( { home: { ...home, turn: unended } } );
 			return runTurn();

@@ -862,6 +862,25 @@ describe( 'AI runCommand — group chat', () => {
 		expect( repliers() ).toEqual( [] );
 	} );
 
+	it( 'keeps a message stopped while the home picks who answers', async () => {
+		const adapter = new JsonAdapter();
+		( takeHomeTurn as Mock ).mockImplementationOnce( async () => {
+			adapter.onInterrupt?.();
+			await new Promise( ( resolve ) => setTimeout( resolve ) );
+			expect( entries.at( -1 ) ).toMatchObject( { customType: 'studio.turn_closed' } );
+			return { chat: 'home-chat', turn: turn( 'ledger' ) };
+		} );
+		await runCommand( { adapter, initialMessage: 'Who is due?' } );
+
+		expect( entries ).toMatchObject( [
+			{ customType: 'studio.user_prompt', data: { text: 'Who is due?' } },
+			{ customType: 'studio.turn_closed', data: { status: 'interrupted' } },
+			// For the next message to end.
+			{ customType: 'studio.bot_turn', data: { home: { turn: turn( 'ledger' ) } } },
+		] );
+		expect( repliers() ).toEqual( [] );
+	} );
+
 	it( 'leaves a turn the home couldn’t end for the next message', async () => {
 		const judged = { ...turn( 'ledger' ), judge: true, rule: 'Payments' };
 		( judgeMessage as Mock ).mockResolvedValue( false );

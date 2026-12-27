@@ -508,11 +508,16 @@ function isSiteMutating(
 	);
 }
 
-/** Waits for a start of the site that's under way in this window. */
+/** Waits for a start or restart of the site that's under way in this window. */
 export async function waitForSiteStart( queryClient: QueryClient, siteId: string ) {
 	await new Promise< void >( ( resolve ) => {
 		const check = () => {
-			if ( isSiteMutating( queryClient, START_SITE_MUTATION_KEY, siteId ) ) return;
+			if (
+				isSiteMutating( queryClient, START_SITE_MUTATION_KEY, siteId ) ||
+				isSiteMutating( queryClient, RESTART_SITE_MUTATION_KEY, siteId )
+			) {
+				return;
+			}
 			unsubscribe();
 			resolve();
 		};

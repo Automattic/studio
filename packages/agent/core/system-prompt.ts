@@ -22,6 +22,14 @@ export interface ToolPromptContribution {
 	promptSnippet?: string;
 }
 
+// A section a bot changes in one of its own files.
+export interface MemoryChange {
+	file: 'MEMORY.md' | 'SOUL.md';
+	section: string;
+	content: string;
+	mode: 'append' | 'set';
+}
+
 // One of the organization's bots, which Studio's engine answers as.
 export interface SiteBot {
 	name: string;
@@ -29,7 +37,9 @@ export interface SiteBot {
 	isStudio?: boolean;
 	// Who it is and what it knows, in the order WordPress gives them. Those in the `agent` layer
 	// are its own; the others it shares with the organization's other bots.
-	files: { filename: string; layer: string; path: string; content: string }[];
+	files: { filename: string; layer: string; content: string }[];
+	// Changes its own files, where its memory is kept. Without it, it has none.
+	saveMemory?( change: MemoryChange ): Promise< void >;
 }
 
 /** How a bot decides whether a message that mentions no one is one it answers. */
@@ -140,8 +150,8 @@ function buildBotSection( bot: SiteBot ): string {
 	if ( bot.isStudio && ! bot.files.length ) {
 		return '';
 	}
-	const memory = bot.files.some( ( { filename, path } ) => filename === 'MEMORY.md' && path )
-		? ' Your own files outlast this chat: when you learn something worth keeping, or the user asks you to remember it, change your MEMORY.md with Edit before you say you will remember it.'
+	const memory = bot.saveMemory
+		? ' Your own files outlast this chat: when you learn something worth keeping, or the user asks you to remember it, save it with save_memory before you say you will remember it.'
 		: '';
 	const intro = bot.isStudio
 		? `## Your own files
@@ -158,8 +168,8 @@ ${ intro }
 
 ${ bot.files
 	.map(
-		( { filename, layer, path, content } ) =>
-			`<file name="${ filename }"${ path ? ` path="${ path }"` : '' }${
+		( { filename, layer, content } ) =>
+			`<file name="${ filename }"${
 				layer === 'agent' ? ' yours="true"' : ''
 			}>\n${ content }\n</file>`
 	)

@@ -88,7 +88,11 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { refreshActiveSite } from 'cli/ai/active-site';
-import { resolveLocalSiteAgent, saveSiteBotReply } from 'cli/ai/local-site-agent';
+import {
+	resolveLocalSiteAgent,
+	saveSiteBotMemory,
+	saveSiteBotReply,
+} from 'cli/ai/local-site-agent';
 import { saveTurnCheckpoint } from 'cli/ai/turn-checkpoint';
 import {
 	resolveAiConnection,
@@ -111,6 +115,7 @@ import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { notifyTerminal } from 'cli/lib/notify';
 import {
 	readBotFiles,
+	saveHomeBotMemory,
 	takeHomeTurn,
 	type EndedHomeTurn,
 	type HomeTurn,
@@ -222,7 +227,10 @@ async function resolveWpcomDefaultModel(): Promise< AiModelId > {
 type RunnableBot = Pick<
 	OrganizationBot,
 	'id' | 'name' | 'provider' | 'model' | 'fallback' | 'files'
->;
+> & {
+	// Its id on the chat's site, when it lives there.
+	agentId?: string;
+};
 
 // Who writes a reply in a chat with the organization's bots; Studio's own agent without either.
 interface Replier {
@@ -1075,8 +1083,13 @@ export async function runCommand( options: {
 			? await resolveSiteAgent( remoteSite, siteAgentOptions )
 			: resolveLocalSiteAgent( siteData, !! site?.running, siteAgentOptions );
 		const bot = runs && ( await readBotFiles( runs ) );
-		// On a live site the file tools can work on its server, where the bot's files aren't.
-		if ( bot && remoteSite ) bot.files = bot.files.map( ( file ) => ( { ...file, path: '' } ) );
+		if ( bot && runs?.files.some( ( { filename } ) => filename === 'MEMORY.md' ) ) {
+			// A bot that lives on the site keeps its memory there.
+			bot.saveMemory = ( change ) =>
+				runs.agentId && siteData
+					? saveSiteBotMemory( siteData, runs.agentId, change )
+					: saveHomeBotMemory( runs.id, change );
+		}
 
 		ui.beginAgentTurn( sessionId );
 

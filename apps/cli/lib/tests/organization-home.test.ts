@@ -24,7 +24,7 @@ it( 'reads a bot’s latest memory, leaving out empty and missing files', async 
 		expect( await readBotFiles( bot ) ).toEqual( {
 			name: 'Ledger',
 			isStudio: false,
-			files: [ { ...file( 'MEMORY.md' ), content: 'Grey Seal pays on the 21st.' } ],
+			files: [ { filename: 'MEMORY.md', layer: 'agent', content: 'Grey Seal pays on the 21st.' } ],
 		} );
 	} finally {
 		await fs.rm( root, { recursive: true, force: true } );

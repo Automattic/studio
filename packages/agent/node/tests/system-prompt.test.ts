@@ -72,7 +72,6 @@ describe( 'buildSystemPrompt', () => {
 			{
 				filename: 'MEMORY.md',
 				layer: 'agent',
-				path: '/bots/studio/MEMORY.md',
 				content: 'Likes tea.',
 			},
 		];

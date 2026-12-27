@@ -800,6 +800,7 @@ function buildAgentTools(
 	const siteId = config.activeSite?.remoteSite ?? config.activeSite?.id;
 	const conversationTools = resolveConversationTools( host, {
 		chatScope: siteId ? { siteId, sessionId: config.session.getSessionId() } : undefined,
+		saveMemory: config.bot?.saveMemory,
 		imageGeneration: imageGenerationEnabled,
 		visionEnabled,
 		onAskUser: config.onAskUser,

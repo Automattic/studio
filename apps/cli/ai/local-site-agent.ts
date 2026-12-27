@@ -13,6 +13,7 @@ import { createSiteAgentConnection } from '@studio/providers/site-agent';
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
+import type { MemoryChange } from '@studio/agent/core/system-prompt';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 async function runWpCli(
@@ -157,6 +158,27 @@ $create->execute( json_decode( base64_decode( '${ chatInput }' ), true ) );
 ${ append }`,
 		( php ) => runPhp( site, php, { STUDIO_WP_USER: site.adminUsername ?? DEFAULT_ADMIN_USERNAME } )
 	);
+	assertSaved( result );
+}
+
+/** Changes a section of one of the files a site's bot keeps there. */
+export async function saveSiteBotMemory(
+	site: ConfigSite,
+	agentId: string,
+	change: MemoryChange
+): Promise< void > {
+	const input = Buffer.from( JSON.stringify( { agentId, change } ) ).toString( 'base64' );
+	const result = await runSiteAbilities(
+		'datamachine/update-agent-memory',
+		`$input = json_decode( base64_decode( '${ input }' ), true );
+$agent = $run( 'datamachine/list-injectable-memory-files', array( 'agent_slug' => $input['agentId'] ) )['agent'];
+echo json_encode( $run( 'datamachine/update-agent-memory', array( 'agent_id' => $agent['agent_id'] ) + $input['change'] ) );`,
+		( php ) => runPhp( site, php, { STUDIO_WP_USER: site.adminUsername ?? DEFAULT_ADMIN_USERNAME } )
+	);
+	assertSaved( result );
+}
+
+function assertSaved( result: unknown ) {
 	const { error } = z
 		.object( { error: z.string().optional() } )
 		.parse( result ?? { error: 'wp_cli' } );

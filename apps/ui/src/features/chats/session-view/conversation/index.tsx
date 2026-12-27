@@ -18,6 +18,7 @@ import {
 } from '@studio/agent/protocol/errors';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { formatUsageCapNotice } from '@studio/common/lib/studio-assistant-quota';
+import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { VisuallyHidden } from '@studio/ds';
 import { replaceEqualDeep } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
@@ -141,7 +142,8 @@ function useTranscriptItems(
 	entries: SessionEntry[],
 	running: boolean,
 	startedAt: number | null,
-	sessionId: string
+	sessionId: string,
+	showStudioAvatar: boolean
 ) {
 	const streaming = running ? getStreamingTail( entries ) : undefined;
 	const baseEntries = useStableItems( streaming ? entries.slice( 0, -1 ) : entries );
@@ -164,7 +166,9 @@ function useTranscriptItems(
 				: baseItems,
 		[ baseEntries, baseItems, startedAt, streaming ]
 	);
-	const studioReplyKeys = useStableItems( useMemo( () => getStudioReplyKeys( items ), [ items ] ) );
+	const studioReplyKeys = useStableItems(
+		useMemo( () => getStudioReplyKeys( items, showStudioAvatar ), [ items, showStudioAvatar ] )
+	);
 	const history = useMemo( () => galleryHistory( baseItems ), [ baseItems ] );
 	return { items, baseEntries, history, studioReplyKeys };
 }
@@ -286,6 +290,7 @@ export const Conversation = memo( function Conversation( {
 	data,
 	siteAgents,
 	showAvatars,
+	showStudioAvatar = false,
 	isRunning,
 	startedAt,
 	pendingQuestions,
@@ -310,6 +315,7 @@ export const Conversation = memo( function Conversation( {
 	data: LoadedAiSession;
 	siteAgents?: SiteAgent[];
 	showAvatars?: boolean;
+	showStudioAvatar?: boolean;
 	isRunning: boolean;
 	startedAt: number | null;
 	pendingQuestions: Set< string >;
@@ -353,7 +359,8 @@ export const Conversation = memo( function Conversation( {
 		entries,
 		isRunning,
 		startedAt,
-		data.summary.id
+		data.summary.id,
+		showStudioAvatar
 	);
 	const submitted = sendingPrompt ? getSubmittedInputIds( entries ) : undefined;
 	const today = useToday();
@@ -455,7 +462,10 @@ export const Conversation = memo( function Conversation( {
 							/>
 						);
 					case 'assistant-text': {
-						const agent = siteAgents?.find( ( { id } ) => id === item.agent );
+						const byStudio = studioReplyKeys.includes( item.key );
+						const agent = byStudio
+							? STUDIO_BOT
+							: siteAgents?.find( ( { id } ) => id === item.agent );
 						return (
 							<AssistantText
 								key={ item.key }
@@ -476,10 +486,9 @@ export const Conversation = memo( function Conversation( {
 								onReply={ onReply }
 								text={ item.text }
 								messageText={ item.messageText }
-								agentName={ item.agent && ( agent?.name || item.agentName || item.agent ) }
+								agentName={ agent?.name || ( item.agent && ( item.agentName || item.agent ) ) }
 								agentIcon={ agent?.icon }
-								showAvatar={ showAvatars }
-								byStudio={ studioReplyKeys.includes( item.key ) }
+								showAvatar={ byStudio || showAvatars }
 								copyText={ item.copyText }
 								streaming={ item.streaming }
 								{ ...joined }

@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { STUDIO_BOT } from './bots';
 import { getOrganizationBots } from './organization-bots';
 
 let config: string;
@@ -18,9 +19,7 @@ afterEach( async () => {
 it( 'lists the bots without waiting for their WordPress, and updates it only once it’s there', async () => {
 	// Never answers, like a WordPress that takes long to update.
 	const execute = vi.fn( () => [ { on: () => {} } ] as never );
-	expect( await getOrganizationBots( execute ) ).toEqual( [
-		{ id: 'studio', name: 'WordPress Studio' },
-	] );
+	expect( await getOrganizationBots( execute ) ).toEqual( [ STUDIO_BOT ] );
 	expect( execute ).not.toHaveBeenCalled();
 	expect( await fs.readdir( config ) ).toEqual( [] );
 

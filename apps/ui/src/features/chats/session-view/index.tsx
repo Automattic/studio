@@ -1122,6 +1122,7 @@ function SessionViewContent( {
 						data={ data }
 						siteAgents={ repliers }
 						showAvatars={ multiplayer }
+						showStudioAvatar={ inOrganization }
 						isRunning={ isRunning }
 						startedAt={ startedAt }
 						pendingQuestions={ pendingQuestionTexts }

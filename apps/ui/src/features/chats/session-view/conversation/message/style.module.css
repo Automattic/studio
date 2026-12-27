@@ -188,11 +188,3 @@
 .assistantTurn:dir( rtl ) .messageActions .replyIcon {
 	scale: -1 1;
 }
-
-/* The Studio logo, cropped like an avatar: beats StudioIcon's own size and shape. */
-span.studioIcon {
-	--preview-frame-shadow: 0 0 0 1px var( --border );
-	width: 16px;
-	height: 16px;
-	border-radius: 50%;
-}

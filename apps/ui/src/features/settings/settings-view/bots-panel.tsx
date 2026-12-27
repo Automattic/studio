@@ -130,7 +130,7 @@ function SetupProgress( { bots, saving }: { bots: OrganizationBot[]; saving: boo
 	const isFirst = ! bots.find( ( { id } ) => id === STUDIO_BOT_ID )?.answers;
 	return saving && isFirst ? (
 		<FieldDescription role="status">
-			{ __( 'Getting your bots ready. The first time takes about a minute.' ) }
+			{ __( 'Getting your bots ready. This can take a minute.' ) }
 		</FieldDescription>
 	) : null;
 }

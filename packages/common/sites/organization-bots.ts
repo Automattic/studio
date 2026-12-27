@@ -61,9 +61,16 @@ export const isOrganizationListed = () =>
 		() => false
 	);
 
+/** Writes a file that's read at any time, so no one gets half of it. */
+export async function replaceFile( file: string, content: string ): Promise< void > {
+	const next = `${ file }.${ process.pid }`;
+	await fs.writeFile( next, content );
+	await fs.rename( next, file );
+}
+
 export async function saveOrganizationBots( listed: unknown ): Promise< OrganizationBot[] > {
 	const bots = organizationBotsSchema.parse( listed );
-	await fs.writeFile( getBotsPath(), JSON.stringify( bots, null, '\t' ) );
+	await replaceFile( getBotsPath(), JSON.stringify( bots, null, '\t' ) );
 	return bots;
 }
 

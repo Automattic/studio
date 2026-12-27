@@ -66,11 +66,7 @@ import {
 } from '@studio/common/lib/user-settings/user-preferences';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { isBotOnSite, listBotModels, STUDIO_BOT } from '@studio/common/sites/bots';
-import {
-	isOrganizationListed,
-	readOrganizationBots,
-	type OrganizationBot,
-} from '@studio/common/sites/organization-bots';
+import { readOrganizationBots, type OrganizationBot } from '@studio/common/sites/organization-bots';
 import { readSiteBots, type LocalSiteBot } from '@studio/common/sites/site-agents';
 import {
 	AI_PROVIDER_IDS,
@@ -117,6 +113,8 @@ import {
 	getHomeKnowledge,
 	readBotFiles,
 	saveHomeBotMemory,
+	isHomeReady,
+	prepareHome,
 	takeHomeTurn,
 	type EndedHomeTurn,
 	type HomeTurn,
@@ -855,11 +853,33 @@ export async function runCommand( options: {
 		}
 
 		const known = lastTurn?.home?.sessionId === sessionId ? lastTurn.home : undefined;
-		const preparing = ! ( await isOrganizationListed() );
-		if ( preparing ) ui.setPreparingBots( true );
 		const findBot = ( id: string ) => bots.find( ( bot ) => bot.id === id );
 		let next: Awaited< ReturnType< typeof takeHomeTurn > >;
+		const preparing = ! ( await isHomeReady() );
 		try {
+			if ( preparing ) {
+				ui.setPreparingBots( true );
+				const stopped = new Promise< true >( ( resolve ) => {
+					ui.onInterrupt = () => resolve( true );
+				} );
+				if ( await Promise.race( [ stopped, prepareHome() ] ) ) {
+					// The message stays in the chat, as when a reply is stopped.
+					const turnId = z.string().uuid().safeParse( requestedTurnId ).data ?? crypto.randomUUID();
+					await append( ( s ) => {
+						appendStudioEntry( s, 'studio.user_prompt', {
+							text: displayMessage,
+							source: 'prompt',
+							inputId: turnId,
+							reply,
+							sitePath: site?.path,
+							attachments: buildChatAttachmentSummaries( images, files ),
+							visualAnnotations,
+						} );
+						return appendStudioEntry( s, 'studio.turn_closed', { status: 'interrupted' } );
+					} );
+					return { status: 'interrupted', sessionId, turnId };
+				}
+			}
 			next = await takeHomeTurn( {
 				chat: known?.chat,
 				// Studio quit during that turn, and the chat waits for it.
@@ -880,7 +900,10 @@ export async function runCommand( options: {
 			await setTurn( {} );
 			return runTurn();
 		} finally {
-			if ( preparing ) ui.setPreparingBots( false );
+			if ( preparing ) {
+				ui.onInterrupt = null;
+				ui.setPreparingBots( false );
+			}
 		}
 
 		const home = { sessionId, chat: next.chat };

@@ -472,8 +472,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 						const others = entries.filter( ( entry ) => entry.id !== CONNECTING_ENTRY_ID );
 						const message =
 							event.type === 'bots.preparing'
-								? event.preparing &&
-								  __( 'Getting this site’s bots ready. The first time takes about a minute.' )
+								? event.preparing && __( 'Getting your bots ready. This can take a minute.' )
 								: event.connecting && __( 'Connecting' );
 						return message
 							? [

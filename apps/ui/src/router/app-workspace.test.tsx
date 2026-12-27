@@ -1086,7 +1086,7 @@ describe( 'Studio workspace', () => {
 		expect( screen.queryByText( 'Connecting' ) ).not.toBeInTheDocument();
 
 		act( () => emit( { type: 'bots.preparing', timestamp, preparing: true } ) );
-		expect( await screen.findByText( /Getting this site’s bots ready/ ) ).toBeVisible();
+		expect( await screen.findByText( /Getting your bots ready/ ) ).toBeVisible();
 		act( () => emit( { type: 'bots.preparing', timestamp, preparing: false } ) );
 		expect( await screen.findByText( 'Working' ) ).toBeVisible();
 	} );

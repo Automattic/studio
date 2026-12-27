@@ -124,11 +124,11 @@ it( 'sets the bots up with the first one, and keeps what was typed when that fai
 	type( 'Name', 'Ledger' );
 	type( 'What should it do?', 'Track payments.' );
 	click( 'Add bot' );
-	expect( await screen.findByText( /takes about a minute/ ) ).toBeVisible();
+	expect( await screen.findByText( /can take a minute/ ) ).toBeVisible();
 
 	fail( new Error( 'No connection' ) );
 	expect( await screen.findByText( 'No connection' ) ).toBeVisible();
-	expect( screen.queryByText( /takes about a minute/ ) ).not.toBeInTheDocument();
+	expect( screen.queryByText( /can take a minute/ ) ).not.toBeInTheDocument();
 	click( 'Add bot' );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	expect( screen.getByText( 'Track payments.' ) ).toBeVisible();

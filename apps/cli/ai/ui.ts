@@ -1595,9 +1595,7 @@ export class AiChatUI implements AiOutputAdapter {
 
 	setPreparingBots( preparing: boolean ): void {
 		if ( preparing ) {
-			this.showLoader(
-				__( 'Getting this site’s bots ready. The first time takes about a minute.' )
-			);
+			this.showLoader( __( 'Getting your bots ready. This can take a minute.' ) );
 		} else {
 			this.setConnecting( false );
 		}

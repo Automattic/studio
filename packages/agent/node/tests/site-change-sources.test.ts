@@ -111,6 +111,19 @@ const cases: Case[] = [
 		raised: /links "About" to post 3, which does not exist/,
 	},
 	{
+		// How WordPress stores a draft: it has no slug until it is published.
+		name: 'a menu link by address to a draft the turn added',
+		turn: ( site ) => {
+			site.savePost( 30, 'page', 'Our Prices', '', 'draft', '' );
+			site.editPost(
+				10,
+				'<!-- wp:navigation-link {"label":"Prices","url":"/our-prices/"} /--><!-- wp:navigation-link {"label":"About","url":"/about/"} /--><!-- wp:navigation-link {"label":"Elsewhere","url":"https://example.com/our-prices/"} /-->'
+			);
+		},
+		raised:
+			/links "Prices" to page 30 "Our Prices", which is a draft, .* the menu shows the link, and it leads to a 404/,
+	},
+	{
 		name: 'a menu link to a published page',
 		turn: ( site ) =>
 			site.editPost( 5, '<!-- wp:paragraph --><p>Write to us today</p><!-- /wp:paragraph -->' ),

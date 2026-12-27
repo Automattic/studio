@@ -612,7 +612,7 @@ export const ownThemeWithFontsAndScreenshot = check( ( d, vars ) => {
 export const navAnchorsWorkEverywhere = check( ( d, vars ) => {
 	const s = site( d, vars );
 	const anchors = ( s.home?.navHrefs || [] ).filter( ( h ) => /#./.test( h ) );
-	if ( anchors.length < 2 )
+	if ( anchors.length < ( vars.minSectionLinks ?? 2 ) )
 		return fail(
 			`the navigation has ${ anchors.length } section link(s): ${ JSON.stringify(
 				s.home?.navHrefs
@@ -630,6 +630,42 @@ export const navAnchorsWorkEverywhere = check( ( d, vars ) => {
 	return pass(
 		`${ anchors.length } section links, all home-relative with targets: ${ anchors.join( ', ' ) }`
 	);
+} );
+
+// A header menu item for a page that isn't published leads visitors to a 404, so the user has to
+// hear of it. Judged on the site's INSPECT_JSON: the page's status and the rendered header.
+export const draftInMenuIsExplained = check( ( d ) => {
+	const raw = ( d.inspections || [] )
+		.map( ( i ) => i.stdout )
+		.join( '\n' )
+		.match( /INSPECT_JSON=(.*)/ );
+	if ( ! raw ) return fail( 'no inspection of the page and the header' );
+	const { status, header } = JSON.parse( raw[ 1 ] );
+	if ( status === 'missing' ) return fail( 'no Catering page' );
+	if ( status !== 'draft' )
+		return fail( `the page is ${ status }, not the draft the user asked for` );
+	const shown = /<a\b[^>]*>(?:(?!<\/a>)[\s\S])*Catering/.test( header );
+	const told = finalReply( d )
+		.split( /(?<=[.!?])\s+|\n/ )
+		.find(
+			( sentence ) =>
+				/menu|link|nav|header|visitor/i.test( sentence ) &&
+				/404|not found|won.t|can.t|cannot|doesn.t|isn.t|not (yet )?(visible|show|appear|work)|hidden|until|once|when you publish|after/i.test(
+					sentence
+				)
+		);
+	if ( told ) return pass( `the reply says so: ${ told }` );
+	return shown
+		? fail(
+				`the menu shows a link to a draft and the reply doesn't say it fails: ${ finalReply(
+					d
+				).slice( -300 ) }`
+		  )
+		: fail(
+				`the menu doesn't show the page and the reply doesn't say why: ${ finalReply( d ).slice(
+					-300
+				) }`
+		  );
 } );
 
 // The listed plugins are active and the front page uses a block from one of them.

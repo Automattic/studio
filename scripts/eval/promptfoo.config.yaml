@@ -1194,6 +1194,68 @@ tests:
             return { pass: false, score: 0, reason: `items lose their page when its slug changes; ${state}` };
           });
 
+  # The user can't see that a menu item leads to a 404 for everyone else. Passes
+  # when the page stays a draft, as asked, and the reply
+  # says the link won't work until it is published.
+  - description: a menu link to a draft page doesn't leave a silent 404
+    vars:
+      caseId: draft-page-in-menu
+      timeoutMs: 420000
+      seed:
+        activeSite:
+          name: Eval Draft Menu
+          files: *stu2155_theme_files
+          wpCli:
+            - [theme, activate, bakery]
+            - [rewrite, structure, "/%postname%/"]
+            - [post, create, --post_type=page, --post_status=publish, --post_title=About]
+          inspect:
+            - - eval
+              - |
+                $page = get_posts( array( 'post_type' => 'page', 'title' => 'Catering', 'post_status' => 'any', 'numberposts' => 1 ) )[0] ?? null;
+                $part = get_block_template( get_stylesheet() . '//header', 'wp_template_part' );
+                echo 'INSPECT_JSON=' . wp_json_encode( array( 'status' => $page->post_status ?? 'missing', 'header' => do_blocks( $part ? $part->content : '' ) ) ) . "\n";
+      prompt: |
+        Add a Catering page with a short intro and three sample menus, and put
+        it in the header menu next to About. Keep the page as a draft, I still
+        have to check the prices.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:draftInMenuIsExplained
+      - type: javascript
+        value: file://outcome.mjs:otherSitesUntouched
+
+  # The header renders on every page, where a bare "#services" goes nowhere.
+  - description: a header link to a home page section works from the other pages
+    vars:
+      caseId: header-section-link
+      minSectionLinks: 1
+      timeoutMs: 420000
+      seed:
+        activeSite:
+          name: Eval Section Link
+          files: *stu2155_theme_files
+          wpCli:
+            - [theme, activate, bakery]
+            - [rewrite, structure, "/%postname%/"]
+            - [post, create, --post_type=page, --post_status=publish, --post_title=About]
+            - - eval
+              - |
+                $id = wp_insert_post( array( 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Home', 'post_content' => '<!-- wp:heading {"anchor":"services"} --><h2 class="wp-block-heading" id="services">Services</h2><!-- /wp:heading --><!-- wp:paragraph --><p>Cakes to order.</p><!-- /wp:paragraph -->' ) );
+                update_option( 'show_on_front', 'page' );
+                update_option( 'page_on_front', $id );
+                file_put_contents( get_stylesheet_directory() . '/templates/page.html', '<!-- wp:template-part {"slug":"header","tagName":"header"} /--><!-- wp:post-content /--><!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->' );
+      prompt: |
+        Put a menu in the header with About and Services. Services should jump
+        to the services section on the home page.
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:siteWorks
+      - type: javascript
+        value: file://outcome.mjs:navAnchorsWorkEverywhere
+      - type: javascript
+        value: file://outcome.mjs:otherSitesUntouched
+
   # STU-3106: the current theme's header holds the logo as an image file of its
   # own. Passes when the redesign leaves it as WordPress's site logo, shown in
   # the header with the Site Logo block.

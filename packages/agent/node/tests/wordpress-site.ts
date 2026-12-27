@@ -92,6 +92,7 @@ export function createWordPressSite() {
 	return {
 		root,
 		themeFile,
+		savePost,
 		// A template saved in the Site Editor for the active theme.
 		saveTemplate: ( id: number, slug: string, content: string ) => {
 			savePost( id, 'wp_template', slug, content, 'publish', slug );

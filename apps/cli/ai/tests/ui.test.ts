@@ -27,7 +27,7 @@ function renderedContainerText( container: Container ): string {
 
 vi.mock( '@studio/common/lib/config/store', () => ( {
 	readConfig: vi.fn(),
-	readConfigSync: vi.fn( () => ( {} ) ),
+	readConfigSync: () => ( {} ),
 } ) );
 
 vi.mock( 'cli/lib/cli-config/sites', async ( importOriginal ) => {

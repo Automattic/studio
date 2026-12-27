@@ -332,7 +332,7 @@ The bot can't approve its own request, and a request can be given a time after w
 
 By default the person who asked and the site's admins can decide. Agents API stores the requests and carries out approved ones. Showing them in a conversation is _(planned)_.
 
-**This is not the confirmation card.** WordPress Studio's agent also asks "are you sure?" before a risky action that the person is allowed to take. That belongs to the agent's own safety checks, not to the bot system, and is tracked in [#6671](https://github.com/Automattic/studio/issues/6671).
+**Being allowed to do something doesn't make it safe.** WordPress Studio's agent also asks "are you sure?" before a risky action the person is allowed to take. Every bot needs that check, wherever it runs _(planned)_. It is separate from asking for approval: the person in the conversation can answer it, and it never gives anyone a permission they don't have. How a bot decides that an action is risky is still open ([#6671](https://github.com/Automattic/studio/issues/6671)).
 
 ### How the limits are enforced
 
@@ -420,6 +420,7 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 - [ ] Tools for a bot's own home: memory first, then shared knowledge and automations
 - [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): what each change did to the site ([#6682](https://github.com/Automattic/studio/pull/6682), draft), and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
 - [ ] Approvals in the conversation, on hold while its design is discussed
+- [ ] The same "are you sure?" check for every bot, on hold with approvals
 - [ ] The sidebar with the organization, sites, bots and people
 - [ ] Bots read and add to shared documents, and people have a place to do the same
 - [ ] Automations: the rules, creating one in chat, and the list on each bot

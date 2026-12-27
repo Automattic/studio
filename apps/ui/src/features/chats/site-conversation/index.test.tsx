@@ -222,3 +222,28 @@ it( 'offers to send a failed message again when the next one is being written', 
 		mentions: [],
 	} );
 } );
+
+it( 'keeps both messages when two fail together', async () => {
+	const { connector, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+	const fails: Array< ( error: Error ) => void > = [];
+	connector.sendSiteConversationMessage.mockImplementation(
+		() => new Promise< void >( ( _resolve, reject ) => fails.push( reject ) )
+	);
+	const composer = await screen.findByRole( 'combobox', { name: 'Message this conversation' } );
+	await user.type( composer, 'First{Enter}' );
+	await user.type( composer, 'Second{Enter}' );
+	await pass( 1_000 );
+	fails.forEach( ( fail ) => fail( new Error( 'Offline' ) ) );
+	const retry = await screen.findByRole( 'button', { name: 'Try again' } );
+	await waitFor( () => expect( composer ).toHaveTextContent( 'First' ) );
+
+	// The site had the second one after all, so it isn't sent twice.
+	const conversation = await connector.getSiteConversation( 'wpcom', 123, 'site-agent', 'u1-abc' );
+	connector.getSiteConversation.mockResolvedValue( {
+		...conversation,
+		messages: [ ...conversation.messages, { id: 'late', role: 'user', text: 'Second' } ],
+	} );
+	await user.click( retry );
+	expect( await screen.findByText( 'Second' ) ).toBeVisible();
+	expect( connector.sendSiteConversationMessage ).toHaveBeenCalledTimes( 2 );
+} );

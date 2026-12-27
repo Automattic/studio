@@ -166,6 +166,7 @@ it.each( [ 'link', 'failure' ] )(
 		}
 		await user.click( await screen.findByRole( 'button', { name: 'Copy link' } ) );
 		expect( connector.copyText ).toHaveBeenCalledWith( link );
+		expect( await screen.findByRole( 'button', { name: 'Copied' } ) ).toBeVisible();
 	}
 );
 

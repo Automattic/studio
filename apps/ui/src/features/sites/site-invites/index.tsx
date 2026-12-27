@@ -32,7 +32,7 @@ import {
 import { ALL_SITE_AGENTS } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { showToast, toast } from '@/data/app-messages';
+import { knownErrorDescription, showToast, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { useSiteInvites } from '@/data/queries/use-site-invites';
@@ -57,22 +57,37 @@ export function SiteInvitesDialog( { site, onClose }: { site: SiteDetails; onClo
 	const { invites, create, cancel } = useSiteInvites( site, {
 		onCreated: ( { invite, url, email_sent: sent } ) => {
 			if ( ! closed.current ) return;
-			showToast( {
-				intent: invite.email && ! sent ? 'warning' : 'success',
-				title: __( 'Invite ready' ),
-				description: describeInvite( invite, sent ),
-				// The site gives the link only once.
-				durationMs: 0,
-				action: { label: __( 'Copy link' ), onClick: () => connector.copyText( url ) },
-			} );
+			const id = `invite-${ invite.id }`;
+			const show = ( label: string ) =>
+				showToast( {
+					id,
+					intent: invite.email && ! sent ? 'warning' : 'success',
+					title: __( 'Invite ready' ),
+					description: describeInvite( invite, sent ),
+					// The site gives the link only once, so it stays after it's copied.
+					durationMs: 0,
+					action: {
+						label,
+						dismissOnSuccess: false,
+						onClick: async () => {
+							await connector.copyText( url );
+							show( __( 'Copied' ) );
+						},
+					},
+				} );
+			show( __( 'Copy link' ) );
 		},
 		onCreateError: ( error ) => {
 			if ( ! closed.current ) return;
-			toast.error( __( 'Couldn’t create invite' ), { description: error.message } );
+			toast.error( __( 'Couldn’t create invite' ), {
+				description: knownErrorDescription( error ),
+			} );
 		},
 		onCancelError: ( error ) => {
 			if ( ! closed.current ) return;
-			toast.error( __( 'Couldn’t cancel invite' ), { description: error.message } );
+			toast.error( __( 'Couldn’t cancel invite' ), {
+				description: knownErrorDescription( error ),
+			} );
 		},
 	} );
 	const created = create.data;

@@ -87,7 +87,11 @@ export function SiteConversationView( {
 			( error: unknown ) => {
 				const arrived = error instanceof SendError && error.arrived;
 				// The text goes back in the composer, unless the next message is already there.
-				const keepsText = ! arrived && hasComposerDraft( draftKey );
+				// Another failed message can be on its way there too.
+				const keepsText =
+					! arrived &&
+					( hasComposerDraft( draftKey ) ||
+						pendingComposerDraftSlot.getSnapshot()?.draftKey === draftKey );
 				showToast( {
 					// Each unsent message needs its own notice to be sent again from.
 					id: keepsText ? id : undefined,
@@ -95,7 +99,13 @@ export function SiteConversationView( {
 					title: arrived ? __( 'No answer from the site' ) : __( 'Couldn’t send the message' ),
 					description: getErrorMessage( error ),
 					action: keepsText
-						? { label: __( 'Try again' ), onClick: () => void onSend( prompt ) }
+						? {
+								label: __( 'Try again' ),
+								onClick: async () => {
+									if ( error instanceof SendError && ( await error.checkArrived() ) ) return;
+									void onSend( prompt );
+								},
+						  }
 						: undefined,
 				} );
 				if ( ! arrived && ! keepsText ) {

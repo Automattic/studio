@@ -31,14 +31,14 @@ export interface MemoryChange {
 }
 
 // A document the organization's bots share.
-export interface KnowledgeChange {
+interface KnowledgeChange {
 	document?: number;
 	title?: string;
 	find?: string;
 	content: string;
 }
 
-export type KnowledgeResult = {
+type KnowledgeResult = {
 	documents?: { id: number; title: string; excerpt?: string }[];
 	title?: string;
 	content?: string;

@@ -164,7 +164,7 @@ The contract is the same for all four:
 
 ### The WordPress Studio bot
 
-**WordPress Studio's agent is a bot like any other** _(planned)_. It has the same parts as the rest, its site-building guidance and hosting recommendations are its own instructions, and it appears in the same list of bots. It uses this format even before Studio's own site exists, so nothing is converted when it joins. Two things set it apart: it's there from the start, and its base instructions come with the app, so they improve with each update. Its memory, and what the person changes about it, are kept like any other bot's.
+**WordPress Studio's agent is a bot like any other.** It has the same parts as the rest, its site-building guidance and hosting recommendations are its own instructions, and it appears in the same list of bots. It uses this format even before Studio's own site exists, so nothing is converted when it joins. Two things set it apart: it's there from the start, and its base instructions come with the app, so they improve with each update. Its memory, and what the person changes about it, are kept like any other bot's.
 
 WordPress Studio's built-in agent can join a site as that person's bot, for example `studio-chris` _(in review)_. It brings the tools on their computer: local sites, files and WP-CLI.
 
@@ -405,7 +405,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 - **Conversation header:** the conversation's members, each bot with its policy. Whether each bot is online is _(planned)_.
 - **Composer:** `@` mentions a bot for that message. A chat works like a group chat: people and bots are in it, and each bot's policy decides whether it answers. There is no menu for choosing a bot or a model.
 - **Messages:** an author's name and avatar whenever a chat has more than one bot or person.
-- **Members:** each channel lists its people and bots together, and bots have a **Bot** label. The organization has the same list, with everyone in it _(planned)_. A filter shows only people or only bots. Someone who manages the channel selects a bot there to choose which messages it answers. Local chats have the same list.
+- **Members:** each channel lists its people and bots together, and bots have a **Bot** label. The organization has the same list, with everyone in it, in the menu under its name. A filter shows only people or only bots. Someone who manages the channel selects a bot there to choose which messages it answers. Local chats have the same list.
 - **Bots screen:** the organization's bots, each with its job, its model, which messages it answers and which sites it's on, and the **Add bot** action. A bot can use any model from a provider the person has connected. The bots on each live site are listed too, and that site's admins manage them in WordPress. Each bot has a picture: WordPress Studio's agent has the app's icon, and people pick one for their own bots _(planned)_. Without one, a bot shows its initial. A bot's owner, runtime and access join it later _(planned)_.
 
 Local chats use the same model of members, authors and policies, so a local chat and a site chat behave alike. WordPress Studio stays in sync by asking the site what changed since its last check. Live updates come later _(planned)_.
@@ -453,7 +453,6 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 
 - [ ] Each bot's owner, runtime and access in the Bots screen, and installing a bot from it
 - [ ] The WordPress Studio icon for its agent, and a picture people can pick for each bot ([#7225](https://github.com/Automattic/studio/issues/7225))
-- [ ] WordPress Studio's agent as a bot like any other: a short prompt every bot shares, and its own instructions kept apart from it. It reads its own `SOUL.md`, `USER.md` and `MEMORY.md`, and no bot is told about Studio's own site as if it were one of the person's sites
 - [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): what each change did to the site ([#6682](https://github.com/Automattic/studio/pull/6682), draft), and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
 - [ ] Approvals in a local site's chats
 - [ ] The same "are you sure?" check for every bot, using the decision model WordPress.com hosts
@@ -465,7 +464,6 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
 - [ ] Channels as their own list in the sidebar, each linked to a site or to nothing, with joined and active threads under them
-- [ ] The organization's member list
 - [ ] Direct messages with a bot or a person in the sidebar
 - [ ] Each channel's main conversation in the app, with threads started from its messages
 - [ ] Choosing in the app where bots answer in a channel: a new thread, the main conversation, or only threads people start

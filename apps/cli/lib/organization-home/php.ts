@@ -6,6 +6,19 @@ export const HOME_HEADER = 'X-Studio-Organization';
 export const HOME_MU_PLUGIN = `<?php
 // Written by WordPress Studio.
 add_filter( 'agents_api_enable_default_conversation_store', static fn() => 'table' );
+// The person's sites are elsewhere, so what Data Machine writes about this one would mislead the bots.
+add_action( 'datamachine_memory_file_registered', static function ( $file ) {
+	if ( 'SITE.md' === $file ) {
+		DataMachine\\Engine\\AI\\MemoryFileRegistry::deregister( $file );
+	}
+} );
+add_filter( 'datamachine_scaffold_content', static function ( $content, $file ) {
+	return match ( $file ) {
+		'MEMORY.md' => "# Agent Memory\\n\\n## Lessons Learned\\n\\n## Context\\n",
+		'USER.md'   => "# User Profile\\n\\n## About\\n\\n## Preferences\\n\\n## Goals\\n",
+		default     => $content,
+	};
+}, 5, 2 );
 // Nothing here is scheduled yet, and looking for due jobs would slow the requests down.
 defined( 'DISABLE_WP_CRON' ) || define( 'DISABLE_WP_CRON', true );
 
@@ -116,6 +129,10 @@ function studio_read_answers( $policy ) {
 	return '' === $rule ? array( 'answers' => $policy['respond'] ) : array( 'answers' => 'rule', 'rule' => $rule );
 }
 
+function studio_list_files( $agent_id ) {
+	return studio_run( 'datamachine/list-injectable-memory-files', array( 'agent_id' => $agent_id, 'user_id' => get_current_user_id() ) );
+}
+
 function studio_list_bots() {
 	$bots     = studio_get_bots();
 	$policies = studio_sync_channel( $bots )['policies'];
@@ -135,7 +152,7 @@ function studio_list_bots() {
 		return str_starts_with( $type, 'image/' ) && $image ? "data:$type;base64," . base64_encode( $image ) : '';
 	};
 	$listed = array_values( array_map( static function ( $bot ) use ( $icon, $policies, $sites ) {
-		$files = studio_run( 'datamachine/list-injectable-memory-files', array( 'agent_id' => $bot['agent_id'], 'user_id' => get_current_user_id() ) );
+		$files = studio_list_files( $bot['agent_id'] );
 		return array(
 			'id'    => $bot['agent_slug'],
 			'name'  => $bot['agent_name'],
@@ -147,8 +164,13 @@ function studio_list_bots() {
 			+ ( isset( $sites[ $bot['agent_slug'] ] ) ? array( 'sites' => $sites[ $bot['agent_slug'] ] ) : array() );
 	}, $bots ) );
 	// Studio's own agent follows its policy like the others.
-	$listed[] = array( 'id' => 'studio', 'name' => 'WordPress Studio', 'files' => array() )
-		+ studio_read_bot_model( studio_get_agents()['studio']['agent_id'] )
+	$studio = studio_get_agents()['studio'];
+	// Data Machine's starter text says it manages this WordPress.
+	if ( str_starts_with( studio_read_instructions( $studio['agent_id'], 'Identity' ), 'You are **' . $studio['agent_name'] . '**, an AI assistant managing' ) ) {
+		studio_write_instructions( $studio['agent_id'], 'Identity', 'WordPress Studio gives you your instructions. What this file says adds to them.' );
+	}
+	$listed[] = array( 'id' => 'studio', 'name' => 'WordPress Studio', 'files' => studio_list_files( $studio['agent_id'] )['files'] ?? array() )
+		+ studio_read_bot_model( $studio['agent_id'] )
 		+ studio_read_answers( $policies['agent:studio'] );
 	return $listed;
 }

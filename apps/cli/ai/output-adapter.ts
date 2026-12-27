@@ -37,6 +37,8 @@ export interface AiOutputAdapter {
 	setLoaderMessage( message: string, update?: boolean ): void;
 	// The turn connects to the live site it works on, before the agent starts.
 	setConnecting( connecting: boolean ): void;
+	// The bots' WordPress is being set up, before anyone answers.
+	setPreparingBots( preparing: boolean ): void;
 	// The turn saves a checkpoint of this site, its first when `first`, or null once it's done.
 	setSavingCheckpoint( saving: { siteId: string; first: boolean } | null ): void;
 
@@ -163,6 +165,10 @@ export class JsonAdapter implements AiOutputAdapter {
 
 	setConnecting( connecting: boolean ): void {
 		emitEvent( { type: 'site.connecting', timestamp: new Date().toISOString(), connecting } );
+	}
+
+	setPreparingBots( preparing: boolean ): void {
+		emitEvent( { type: 'bots.preparing', timestamp: new Date().toISOString(), preparing } );
 	}
 
 	setSavingCheckpoint( saving: { siteId: string; first: boolean } | null ): void {

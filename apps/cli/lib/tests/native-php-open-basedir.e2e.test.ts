@@ -7,6 +7,7 @@ import { DEFAULT_PHP_VERSION } from '@studio/common/constants';
 import { resolveSupportedPhpVersion } from '@studio/common/lib/php-binary-metadata';
 import nock from 'nock';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ensurePhpBinaryAvailable } from 'cli/lib/dependency-management/php-binary';
 import { spawnPhpProcess } from 'cli/lib/native-php/php-process';
 import { writeSiteUrlPrependFile } from 'cli/lib/native-php/site-setup';
 
@@ -68,11 +69,12 @@ async function startWorker( {
 }
 
 describe( 'Site directory open_basedir jail', { tags: [ 'e2e' ] }, () => {
-	beforeAll( () => {
-		nock.enableNetConnect( '127.0.0.1' );
+	beforeAll( async () => {
 		fixtureDirectory = fs.realpathSync(
 			fs.mkdtempSync( path.join( os.tmpdir(), 'studio-open-basedir-' ) )
 		);
+		await ensurePhpBinaryAvailable( phpVersion );
+		nock.enableNetConnect( '127.0.0.1' );
 		siteRoot = path.join( fixtureDirectory, 'site' );
 		fs.mkdirSync( siteRoot );
 		secretPath = path.join( fixtureDirectory, 'secret.txt' );
@@ -108,7 +110,12 @@ describe( 'Site directory open_basedir jail', { tags: [ 'e2e' ] }, () => {
 
 	it( 'jails every request while keeping the realpath cache on', async () => {
 		const baseUrl = await startWorker( {
-			autoPrependFile: writeSiteUrlPrependFile( 'open-basedir-e2e', 'http://localhost', undefined, allowlist ),
+			autoPrependFile: writeSiteUrlPrependFile(
+				'open-basedir-e2e',
+				'http://localhost',
+				undefined,
+				allowlist
+			),
 		} );
 
 		for ( let attempt = 0; attempt < 2; attempt++ ) {
@@ -132,7 +139,12 @@ describe( 'Site directory open_basedir jail', { tags: [ 'e2e' ] }, () => {
 	it( 'refuses to serve when ini_set cannot set the jail', async () => {
 		// A startup open_basedir that leaves out the site makes the prepend's ini_set fail,
 		// since a running request may only narrow it.
-		const autoPrependFile = writeSiteUrlPrependFile( 'open-basedir-e2e', 'http://localhost', undefined, allowlist );
+		const autoPrependFile = writeSiteUrlPrependFile(
+			'open-basedir-e2e',
+			'http://localhost',
+			undefined,
+			allowlist
+		);
 		const startupOpenBasedir = [ path.dirname( autoPrependFile ), path.dirname( routerPath ) ];
 		const baseUrl = await startWorker( {
 			autoPrependFile,

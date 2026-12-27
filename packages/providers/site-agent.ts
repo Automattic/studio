@@ -205,7 +205,7 @@ export async function resolveSiteAgentEndpoint(
 }
 
 export function createSiteAgentConnection(
-	{ agentId, sessionId, model, client, mentions }: SiteAgentOptions,
+	{ agentId, sessionId, model, client, mentions, missed }: SiteAgentOptions,
 	getKeychain: () => Promise< SiteAgentKeychain | undefined >,
 	openSite: ( signal?: AbortSignal ) => Promise< SiteAgentAccess >
 ): AiConnection {
@@ -215,6 +215,7 @@ export function createSiteAgentConnection(
 		model,
 		client,
 		mentions,
+		missed,
 		resolve: ( signal ) => resolveSiteAgentEndpoint( getKeychain, openSite, signal ),
 	} );
 }

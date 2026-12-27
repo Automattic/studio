@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useConnector } from '@/data/core';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 import type { SiteDetails } from '@/data/core';
@@ -34,12 +34,24 @@ export function useSitePeople(
 	return data?.members.filter( ( member ) => member.type === 'person' );
 }
 
+export function useSiteOrganizationMembers( site: SiteDetails ) {
+	const connector = useConnector();
+	const remote = site.liveRemote!;
+	return useQuery( {
+		queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id, 'organizationMembers' ],
+		queryFn: async () =>
+			( await connector.runSitesAction( remote.provider, 'organizationMembers', {
+				site: String( remote.site.id ),
+			} ) ) as SiteMembers,
+		gcTime: 0,
+		refetchOnWindowFocus: false,
+		retry: false,
+		meta: { persist: false },
+	} );
+}
+
 /** The people and bots in a conversation a live site keeps, and when each bot answers. */
-export function useSiteMembers(
-	site: SiteDetails,
-	conversation: string,
-	{ onSaveError }: { onSaveError: ( error: Error ) => void }
-) {
+export function useSiteMembers( site: SiteDetails, conversation: string ) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	const queryKey = membersKey( site.id, conversation );
@@ -61,14 +73,14 @@ export function useSiteMembers(
 		retry: false,
 		meta: { persist: false },
 	} );
-	const save = useMutation( {
-		mutationFn: async ( policies: Record< string, SiteBotPolicy > ) => {
+	const save = async ( policies: Record< string, SiteBotPolicy > ) => {
+		try {
 			for ( const [ bot, policy ] of Object.entries( policies ) ) {
 				await run( 'updateMember', { bot, policy: JSON.stringify( policy ) } );
 			}
-		},
-		onError: onSaveError,
-		onSettled: () => void queryClient.invalidateQueries( { queryKey } ),
-	} );
+		} finally {
+			void queryClient.invalidateQueries( { queryKey } );
+		}
+	};
 	return { members, save };
 }

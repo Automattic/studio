@@ -465,11 +465,16 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 					] );
 					return;
 				case 'site.connecting':
-					// Until the turn has reached its live site, the turn says it is connecting rather
-					// than working: the progress a turn shows until something replaces it.
+				case 'bots.preparing':
+					// What the turn waits for before the agent works: the progress it shows until
+					// something replaces it.
 					updateCache( payload.sessionId, ( entries ) => {
 						const others = entries.filter( ( entry ) => entry.id !== CONNECTING_ENTRY_ID );
-						return event.connecting
+						const message =
+							event.type === 'bots.preparing'
+								? event.preparing && __( 'Getting your bots ready. This can take a minute.' )
+								: event.connecting && __( 'Connecting' );
+						return message
 							? [
 									...others,
 									{
@@ -478,7 +483,7 @@ export function AgentRunProvider( { children }: PropsWithChildren ) {
 										parentId: null,
 										timestamp: event.timestamp,
 										customType: 'studio.tool_progress',
-										data: { message: __( 'Connecting' ) },
+										data: { message },
 									} as SessionEntry,
 							  ]
 							: others;

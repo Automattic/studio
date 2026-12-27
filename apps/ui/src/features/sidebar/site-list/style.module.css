@@ -10,6 +10,11 @@
 	-webkit-app-region: no-drag;
 }
 
+.organizationTrigger {
+	margin-block-end: var( --space-2 );
+	font-weight: var( --font-weight-semibold );
+}
+
 body:has( .root [data-reordering] ) .siteThumbnail {
 	display: none;
 }
@@ -61,6 +66,11 @@ body:has( .root [data-reordering] ) .siteThumbnail {
    footer, which paint over the scrollport's edges. */
 .site {
 	scroll-margin-block: var( --space-16 );
+}
+
+.places {
+	padding-inline-start: var( --space-4 );
+	padding-block-start: var( --space-row-gap );
 }
 
 .siteText {

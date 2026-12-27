@@ -34,6 +34,22 @@ export function useSitePeople(
 	return data?.members.filter( ( member ) => member.type === 'person' );
 }
 
+export function useSiteOrganizationMembers( site: SiteDetails ) {
+	const connector = useConnector();
+	const remote = site.liveRemote!;
+	return useQuery( {
+		queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id, 'organizationMembers' ],
+		queryFn: async () =>
+			( await connector.runSitesAction( remote.provider, 'organizationMembers', {
+				site: String( remote.site.id ),
+			} ) ) as SiteMembers,
+		gcTime: 0,
+		refetchOnWindowFocus: false,
+		retry: false,
+		meta: { persist: false },
+	} );
+}
+
 /** The people and bots in a conversation a live site keeps, and when each bot answers. */
 export function useSiteMembers( site: SiteDetails, conversation: string ) {
 	const connector = useConnector();

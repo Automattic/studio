@@ -34,7 +34,14 @@ import { useMutation } from '@tanstack/react-query';
 import { ChevronDownIcon, UsersIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { useId, useRef, useState, type ComponentProps, type FormEvent } from 'react';
+import {
+	useId,
+	useRef,
+	useState,
+	type ComponentProps,
+	type FormEvent,
+	type RefObject,
+} from 'react';
 import { toast } from '@/data/app-messages';
 import { AgentAvatar } from '@/lib/agent-avatar';
 import styles from './style.module.css';
@@ -97,21 +104,29 @@ export function MembersButton( {
 	);
 }
 
+type SaveMembers = ReturnType< typeof useMutation< void, Error, Record< string, SiteBotPolicy > > >;
+
 export function MembersDialog( {
 	members,
 	onSave,
 	onClose,
+	returnFocus,
 	loadingLabel = __( 'Loading members…' ),
 }: {
 	members: { data?: SiteMembers; error?: Error | null };
-	onSave: ( policies: Record< string, SiteBotPolicy > ) => Promise< void >;
+	onSave?: ( policies: Record< string, SiteBotPolicy > ) => Promise< void >;
 	onClose: () => void;
+	returnFocus?: RefObject< HTMLButtonElement | null >;
 	loadingLabel?: string;
 } ) {
 	const [ drafts, setDrafts ] = useState< Record< string, Answers > >( {} );
 	const [ confirmingDiscard, setConfirmingDiscard ] = useState( false );
 	const keepEditing = useRef< HTMLButtonElement >( null );
 	const closed = useRef( false );
+	const close = () => {
+		closed.current = true;
+		onClose();
+	};
 	const save = useMutation( {
 		mutationFn: onSave,
 		onError: ( error ) => {
@@ -120,13 +135,10 @@ export function MembersDialog( {
 			}
 		},
 	} );
-	const close = () => {
-		closed.current = true;
-		onClose();
-	};
 	const hasUnsavedText =
+		onSave &&
 		! save.isPending &&
-		!! members.data?.members.some(
+		members.data?.members.some(
 			( member ) =>
 				member.type === 'bot' &&
 				drafts[ member.id ] &&
@@ -141,19 +153,22 @@ export function MembersDialog( {
 				else close();
 			} }
 		>
-			<DialogContent layout="compact">
+			<DialogContent layout="compact" finalFocus={ returnFocus }>
 				<DialogHeader>
 					<DialogTitle>{ __( 'Members' ) }</DialogTitle>
 				</DialogHeader>
 				{ members.data ? (
 					<Members
 						data={ members.data }
-						drafts={ drafts }
-						onDraft={ ( bot, answers ) =>
-							setDrafts( ( current ) => ( { ...current, [ bot ]: answers } ) )
+						settings={
+							onSave && {
+								drafts,
+								onDraft: ( bot, answers ) =>
+									setDrafts( ( current ) => ( { ...current, [ bot ]: answers } ) ),
+								save,
+								onSaved: close,
+							}
 						}
-						save={ save }
-						onSaved={ close }
 					/>
 				) : members.error ? (
 					<Alert variant="destructive">
@@ -191,17 +206,17 @@ export function MembersDialog( {
 
 function Members( {
 	data: { members, canUpdate },
-	drafts,
-	onDraft,
-	save,
-	onSaved,
+	settings,
 }: {
 	data: SiteMembers;
-	drafts: Record< string, Answers >;
-	onDraft: ( bot: string, answers: Answers ) => void;
-	save: ReturnType< typeof useMutation< void, Error, Record< string, SiteBotPolicy > > >;
-	onSaved: () => void;
+	settings?: {
+		drafts: Record< string, Answers >;
+		onDraft: ( bot: string, answers: Answers ) => void;
+		save: SaveMembers;
+		onSaved: () => void;
+	};
 } ) {
+	const { drafts = {}, save, onSaved } = settings ?? {};
 	const [ filter, setFilter ] = useState< Filter >( 'all' );
 	const [ openBot, setOpenBot ] = useState< string >();
 	const bots = members.filter( ( member ) => member.type === 'bot' );
@@ -217,7 +232,7 @@ function Members( {
 	);
 	const submit = ( event: FormEvent ) => {
 		event.preventDefault();
-		if ( ! save.isPending ) save.mutate( changes, { onSuccess: onSaved } );
+		if ( save && ! save.isPending ) save.mutate( changes, { onSuccess: onSaved } );
 	};
 	const editing = shown.some( ( { type, id } ) => type === 'bot' && id === openBot );
 	const hasChanges = Object.keys( changes ).length > 0;
@@ -238,10 +253,11 @@ function Members( {
 			<ul className={ styles.list }>
 				{ shown.map( ( member ) => (
 					<li key={ `${ member.type }:${ member.id }` }>
-						{ member.type === 'person' ? (
+						{ member.type === 'person' || ! settings ? (
 							<span className={ clsx( styles.name, styles.person ) }>
 								<AgentAvatar name={ member.name } icon={ member.avatar } />
 								{ member.name }
+								{ member.type === 'bot' && <Badge size="xs">{ __( 'Bot' ) }</Badge> }
 							</span>
 						) : (
 							<BotMember
@@ -250,20 +266,20 @@ function Members( {
 								onToggle={ () => setOpenBot( openBot === member.id ? undefined : member.id ) }
 								answers={ drafts[ member.id ] ?? currentAnswers( member ) }
 								readOnly={ ! canUpdate }
-								disabled={ save.isPending }
-								onChange={ ( answers ) => onDraft( member.id, answers ) }
+								disabled={ settings.save.isPending }
+								onChange={ ( answers ) => settings.onDraft( member.id, answers ) }
 							/>
 						) }
 					</li>
 				) ) }
 			</ul>
-			{ save.error && (
+			{ save?.error && (
 				<Alert variant="destructive">
 					<AlertTitle>{ __( 'Couldn’t save changes' ) }</AlertTitle>
 					<AlertDescription>{ save.error.message }</AlertDescription>
 				</Alert>
 			) }
-			{ canUpdate && ( editing || hasChanges ) && (
+			{ save && canUpdate && ( editing || hasChanges ) && (
 				<DialogFooter>
 					<DialogClose render={ <Button variant="outline" /> }>{ __( 'Cancel' ) }</DialogClose>
 					<Button

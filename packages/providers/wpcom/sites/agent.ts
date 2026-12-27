@@ -101,10 +101,11 @@ export function runConversationAction(
 		const path = `/wp-abilities/v1/abilities/${ name }/run/`;
 		// WordPress runs an ability that only reads on GET, and the others on POST.
 		const body =
-			action === 'members'
+			action === 'members' || action === 'organizationMembers'
 				? await getJetpackBridge( blogId, token, path, { input } )
 				: jetpackBridgeInnerBody( await postJetpackBridge( blogId, token, path, { input } ) );
 		const result = z.object( { data: z.unknown(), error: z.undefined().optional() } );
-		return result.safeParse( body ).data?.data ?? body;
+		const error = z.object( { code: z.string() } ).safeParse( body );
+		return error.success ? { error: error.data.code } : result.safeParse( body ).data?.data ?? body;
 	} );
 }

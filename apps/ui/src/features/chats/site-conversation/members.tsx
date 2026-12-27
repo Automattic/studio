@@ -3,7 +3,9 @@ import {
 	AlertDescription,
 	AlertDialog,
 	AlertTitle,
+	Badge,
 	Button,
+	CollapsiblePanel,
 	Dialog,
 	DialogClose,
 	DialogContent,
@@ -28,9 +30,10 @@ import {
 	Textarea,
 	ToolbarButton,
 } from '@studio/ds';
-import { UsersIcon } from '@studio/ds/icons';
+import { ChevronDownIcon, UsersIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { clsx } from 'clsx';
+import { useId, useRef, useState, type ComponentProps, type FormEvent } from 'react';
 import { toast } from '@/data/app-messages';
 import { useSiteMembers } from '@/data/queries/use-site-members';
 import { AgentAvatar } from '@/lib/agent-avatar';
@@ -90,7 +93,7 @@ export function SiteMembersButton( {
 		<>
 			<ToolbarButton onClick={ () => setOpen( true ) }>
 				<UsersIcon data-icon="inline-start" />
-				{ __( 'People and bots' ) }
+				{ __( 'Members' ) }
 			</ToolbarButton>
 			{ open && (
 				<SiteMembersDialog
@@ -146,12 +149,7 @@ function SiteMembersDialog( {
 		>
 			<DialogContent layout="compact">
 				<DialogHeader>
-					<DialogTitle>{ __( 'People and bots' ) }</DialogTitle>
-					<DialogDescription>
-						{ members.data?.canUpdate
-							? __( 'Choose when each bot answers here.' )
-							: __( 'See who’s here and when bots answer.' ) }
-					</DialogDescription>
+					<DialogTitle>{ __( 'Members' ) }</DialogTitle>
 				</DialogHeader>
 				{ members.data ? (
 					<Members
@@ -165,7 +163,7 @@ function SiteMembersDialog( {
 					/>
 				) : members.error ? (
 					<Alert variant="destructive">
-						<AlertTitle>{ __( 'Couldn’t load people and bots' ) }</AlertTitle>
+						<AlertTitle>{ __( 'Couldn’t load members' ) }</AlertTitle>
 						<AlertDescription>{ members.error.message }</AlertDescription>
 					</Alert>
 				) : (
@@ -211,6 +209,7 @@ function Members( {
 	onSaved: () => void;
 } ) {
 	const [ filter, setFilter ] = useState< Filter >( 'all' );
+	const [ openBot, setOpenBot ] = useState< string >();
 	const bots = members.filter( ( member ) => member.type === 'bot' );
 	const hasBoth = bots.length > 0 && bots.length < members.length;
 	const shown = members
@@ -226,6 +225,8 @@ function Members( {
 		event.preventDefault();
 		if ( ! save.isPending ) save.mutate( changes, { onSuccess: onSaved } );
 	};
+	const editing = shown.some( ( { type, id } ) => type === 'bot' && id === openBot );
+	const hasChanges = Object.keys( changes ).length > 0;
 	return (
 		<form className={ styles.members } onSubmit={ submit }>
 			{ hasBoth && (
@@ -244,13 +245,15 @@ function Members( {
 				{ shown.map( ( member ) => (
 					<li key={ `${ member.type }:${ member.id }` }>
 						{ member.type === 'person' ? (
-							<span className={ styles.name }>
+							<span className={ clsx( styles.name, styles.person ) }>
 								<AgentAvatar name={ member.name } icon={ member.avatar } />
 								{ member.name }
 							</span>
 						) : (
-							<BotAnswers
+							<BotMember
 								bot={ member }
+								open={ openBot === member.id }
+								onToggle={ () => setOpenBot( openBot === member.id ? undefined : member.id ) }
 								answers={ drafts[ member.id ] ?? currentAnswers( member ) }
 								readOnly={ ! canUpdate }
 								disabled={ save.isPending }
@@ -266,7 +269,7 @@ function Members( {
 					<AlertDescription>{ save.error.message }</AlertDescription>
 				</Alert>
 			) }
-			{ canUpdate && bots.length > 0 && (
+			{ canUpdate && ( editing || hasChanges ) && (
 				<DialogFooter>
 					<DialogClose render={ <Button variant="outline" /> }>{ __( 'Cancel' ) }</DialogClose>
 					<Button
@@ -274,13 +277,44 @@ function Members( {
 						type="submit"
 						loadingMode="replace"
 						loading={ save.isPending }
-						disabled={ ! Object.keys( changes ).length }
+						disabled={ ! hasChanges }
 					>
 						{ __( 'Save' ) }
 					</Button>
 				</DialogFooter>
 			) }
 		</form>
+	);
+}
+
+function BotMember( {
+	open,
+	onToggle,
+	...answers
+}: ComponentProps< typeof BotAnswers > & { open: boolean; onToggle: () => void } ) {
+	const { bot } = answers;
+	return (
+		<>
+			<Button
+				variant="ghost"
+				highlightOnToggle={ false }
+				className={ styles.botRow }
+				aria-expanded={ open }
+				onClick={ onToggle }
+			>
+				<span className={ styles.name }>
+					<AgentAvatar name={ bot.name } icon={ bot.avatar } />
+					{ bot.name }
+				</span>
+				<Badge size="xs">{ __( 'Bot' ) }</Badge>
+				<ChevronDownIcon className={ styles.chevron } />
+			</Button>
+			<CollapsiblePanel open={ open }>
+				<div className={ styles.answers }>
+					<BotAnswers { ...answers } />
+				</div>
+			</CollapsiblePanel>
+		</>
 	);
 }
 
@@ -303,10 +337,6 @@ function BotAnswers( {
 	if ( readOnly ) {
 		return (
 			<div className={ styles.bot }>
-				<span className={ styles.name }>
-					<AgentAvatar name={ bot.name } icon={ bot.avatar } />
-					{ bot.name }
-				</span>
 				<span className={ styles.details }>
 					{ options.find( ( { value } ) => value === respond )!.label }
 				</span>
@@ -319,10 +349,6 @@ function BotAnswers( {
 	return (
 		<FieldGroup>
 			<Field>
-				<FieldLabel htmlFor={ `${ id }-respond` } className={ styles.name }>
-					<AgentAvatar name={ bot.name } icon={ bot.avatar } />
-					{ bot.name }
-				</FieldLabel>
 				<Select
 					items={ options }
 					value={ respond }
@@ -330,7 +356,6 @@ function BotAnswers( {
 					onValueChange={ ( next ) => next && onChange( { ...answers, respond: next } ) }
 				>
 					<SelectTrigger
-						id={ `${ id }-respond` }
 						fullWidth
 						aria-label={ sprintf(
 							/* translators: %s: bot name. */ __( 'When %s answers' ),

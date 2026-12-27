@@ -15,9 +15,13 @@
 	display: contents;
 }
 
+.person {
+	min-block-size: var( --control-size );
+}
+
 .list {
 	display: grid;
-	gap: var( --space-4 );
+	gap: var( --space-1 );
 	font-size: var( --text-sm );
 }
 
@@ -27,6 +31,28 @@
 	gap: var( --space-1 );
 	min-width: 0;
 	overflow-wrap: anywhere;
+}
+
+.botRow {
+	inline-size: 100%;
+	justify-content: flex-start;
+	padding-inline: 0;
+	border-inline-width: 0;
+	font-size: inherit;
+}
+
+.chevron {
+	margin-inline-start: auto;
+	color: var( --muted-foreground );
+	transition: rotate var( --motion-duration-disclosure ) var( --motion-ease-layout );
+}
+
+.botRow[aria-expanded='true'] .chevron {
+	rotate: 180deg;
+}
+
+.answers {
+	padding-block: var( --space-2 );
 }
 
 .bot {

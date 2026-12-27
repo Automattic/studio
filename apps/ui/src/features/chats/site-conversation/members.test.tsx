@@ -47,15 +47,17 @@ async function openMembers( canUpdate: boolean ) {
 		connector,
 		path: `/sites/ssh:${ encodeURIComponent( server.id ) }/conversations/c1`,
 	} );
-	await user.click( await screen.findByRole( 'button', { name: 'People and bots' } ) );
-	const dialog = within( await screen.findByRole( 'dialog', { name: 'People and bots' } ) );
+	await user.click( await screen.findByRole( 'button', { name: 'Members' } ) );
+	const dialog = within( await screen.findByRole( 'dialog', { name: 'Members' } ) );
 	await dialog.findByText( 'Dana' );
 	return { user, connector, dialog, failures };
 }
 
 it( 'changes when a bot answers, keeps its other settings, and leaves other bots alone', async () => {
 	const { user, connector, dialog, failures } = await openMembers( true );
-	expect( dialog.getByRole( 'button', { name: 'Save' } ) ).toBeDisabled();
+	expect( dialog.queryByRole( 'button', { name: 'Save' } ) ).not.toBeInTheDocument();
+	expect( dialog.queryByRole( 'combobox' ) ).not.toBeInTheDocument();
+	await user.click( dialog.getByRole( 'button', { name: /^Helper/ } ) );
 	await user.click( dialog.getByRole( 'combobox', { name: 'When Helper answers' } ) );
 	await user.click( await screen.findByRole( 'option', { name: 'Answers everything' } ) );
 	await user.type( dialog.getByLabelText( /^What should Helper answer/ ), 'Venue questions' );
@@ -81,13 +83,15 @@ it( 'changes when a bot answers, keeps its other settings, and leaves other bots
 	} );
 } );
 
-it( 'lists people and bots together and filters them without losing changes', async () => {
+it( 'lists everyone together, labels bots, and filters them without losing changes', async () => {
 	const { user, dialog } = await openMembers( true );
 	const names = () =>
 		dialog
 			.getAllByRole( 'listitem' )
 			.map( ( item ) => /Baker|Dana|Helper/.exec( item.textContent )![ 0 ] );
 	expect( names() ).toEqual( [ 'Baker', 'Dana', 'Helper' ] );
+	expect( dialog.getAllByText( 'Bot' ) ).toHaveLength( 2 );
+	await user.click( dialog.getByRole( 'button', { name: /^Baker/ } ) );
 	await user.type( dialog.getByLabelText( /^What should Baker answer/ ), 'Bread' );
 	await user.click( dialog.getByRole( 'tab', { name: 'People' } ) );
 	expect( names() ).toEqual( [ 'Dana' ] );
@@ -98,9 +102,9 @@ it( 'lists people and bots together and filters them without losing changes', as
 } );
 
 it( 'only shows the settings to someone who can’t change them', async () => {
-	const { dialog } = await openMembers( false );
+	const { user, dialog } = await openMembers( false );
+	await user.click( dialog.getByRole( 'button', { name: /^Helper/ } ) );
 	expect( dialog.getByText( 'Answers when mentioned' ) ).toBeVisible();
-	expect( dialog.getByText( 'Answers everything' ) ).toBeVisible();
 	expect( dialog.queryByRole( 'combobox' ) ).not.toBeInTheDocument();
 	expect( dialog.queryByRole( 'button', { name: 'Save' } ) ).not.toBeInTheDocument();
 } );
@@ -114,6 +118,7 @@ it( 'shows a person’s initial when their avatar can’t load', async () => {
 
 it( 'asks before discarding what someone wrote', async () => {
 	const { user, dialog } = await openMembers( true );
+	await user.click( dialog.getByRole( 'button', { name: /^Baker/ } ) );
 	await user.type( dialog.getByLabelText( /^What should Baker answer/ ), 'Bread' );
 	await user.keyboard( '{Escape}' );
 	const confirm = within( await screen.findByRole( 'alertdialog', { name: 'Discard changes?' } ) );
@@ -128,6 +133,7 @@ it( 'asks before discarding what someone wrote', async () => {
 
 it( 'reports a failed save after the dialog is closed', async () => {
 	const { user, connector, dialog } = await openMembers( true );
+	await user.click( dialog.getByRole( 'button', { name: /^Baker/ } ) );
 	await user.type( dialog.getByLabelText( /^What should Baker answer/ ), 'Bread' );
 	let failSave!: ( error: Error ) => void;
 	connector.runSitesAction.mockReturnValueOnce(

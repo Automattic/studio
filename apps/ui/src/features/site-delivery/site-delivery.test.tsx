@@ -2051,7 +2051,7 @@ it( 'hides provider settings while visibility loads and after it succeeds', asyn
 			'Everyone'
 		)
 	);
-	expect( screen.getByRole( 'option', { name: 'Everyone', selected: true } ) ).toBeVisible();
+	expect( await screen.findByRole( 'option', { name: 'Everyone', selected: true } ) ).toBeVisible();
 	expect(
 		screen.queryByRole( 'option', { name: 'Manage on WordPress.com' } )
 	).not.toBeInTheDocument();

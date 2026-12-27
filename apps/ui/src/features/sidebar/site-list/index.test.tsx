@@ -139,7 +139,7 @@ describe( 'sidebar organizations', () => {
 	const helper = { id: 'helper', name: 'Site helper' };
 	const group = ( name: string ) => within( screen.getByRole( 'group', { name } ) );
 	const switcher = ( name: string ) =>
-		screen.getByRole( 'button', { name: `Switch organization: ${ name }`, expanded: false } );
+		screen.getByRole( 'button', { name: `Organization: ${ name }`, expanded: false } );
 
 	it.each( [ false, true ] )(
 		'names the personal organization only with Multiplayer (%s)',
@@ -151,20 +151,39 @@ describe( 'sidebar organizations', () => {
 			} );
 			expect( await siteButton( 'My site' ) ).toBeVisible();
 			expect( await siteButton( 'Running site' ) ).toBeVisible();
-			expect(
-				screen.queryByRole( 'button', { name: 'Switch organization: My organization' } )
-			).not.toBeInTheDocument();
 			if ( multiplayer ) {
-				expect( screen.getByText( 'My organization' ) ).toBeVisible();
+				expect( switcher( 'My organization' ) ).toBeVisible();
 			} else {
 				expect( await siteButton( 'North site' ) ).toBeVisible();
 				expect(
-					screen.queryByRole( 'button', { name: /^Switch organization:/ } )
+					screen.queryByRole( 'button', { name: /^Organization:/ } )
 				).not.toBeInTheDocument();
 				expect( screen.queryByText( 'My organization' ) ).not.toBeInTheDocument();
 			}
 		}
 	);
+
+	it( 'lists the person and bots on this computer even without another organization', async () => {
+		const { user } = await setup( {
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			methods: { getOrganizationBots: async () => [ { id: 'helper', name: 'Helper' } ] },
+		} );
+		const trigger = switcher( TEST_USER.displayName );
+		await user.click( trigger );
+		const menu = within( await screen.findByRole( 'menu' ) );
+		expect( menu.getAllByRole( 'menuitem' ) ).toHaveLength( 1 );
+		await user.click( menu.getByRole( 'menuitem', { name: 'Members' } ) );
+		const dialog = within( await screen.findByRole( 'dialog', { name: 'Members' } ) );
+		expect( await dialog.findByText( TEST_USER.displayName ) ).toBeVisible();
+		expect( dialog.getByText( 'Helper' ) ).toBeVisible();
+		expect( dialog.getByText( 'Bot' ) ).toBeVisible();
+		expect( dialog.getAllByRole( 'button' ) ).toEqual( [
+			dialog.getByRole( 'button', { name: 'Close' } ),
+		] );
+		await user.keyboard( '{Escape}' );
+		await waitFor( () => expect( trigger ).toHaveFocus() );
+	} );
 
 	it( 'switches organizations without navigating, restores the choice and reveals an outside chat', async () => {
 		const siteChat = ( id: string, ownerSiteId: string ) => ( {
@@ -189,7 +208,7 @@ describe( 'sidebar organizations', () => {
 		const trigger = switcher( TEST_USER.displayName );
 		trigger.focus();
 		await view.user.keyboard( '{Enter}' );
-		const option = await screen.findByRole( 'menuitemradio', { name: 'North site' } );
+		const option = await screen.findByRole( 'menuitem', { name: 'North site' } );
 		await view.user.keyboard( '{End}' );
 		expect( option ).toHaveFocus();
 		await view.user.keyboard( '{Enter}' );
@@ -223,14 +242,11 @@ describe( 'sidebar organizations', () => {
 		const options = { user: TEST_USER, preferences: { multiplayer: true } };
 		const view = await setup( { ...options, methods: liveCopy( 'North site', true, [ helper ] ) } );
 		await view.user.click( switcher( TEST_USER.displayName ) );
-		await view.user.click( await screen.findByRole( 'menuitemradio', { name: 'North site' } ) );
+		await view.user.click( await screen.findByRole( 'menuitem', { name: 'North site' } ) );
 		expect( switcher( 'North site' ) ).toBeVisible();
 		view.unmount();
 		await setup( options );
-		expect( screen.getByText( TEST_USER.displayName ) ).toBeVisible();
-		expect(
-			screen.queryByRole( 'button', { name: /^Switch organization:/ } )
-		).not.toBeInTheDocument();
+		expect( switcher( TEST_USER.displayName ) ).toBeVisible();
 		expect( await siteButton( 'Running site' ) ).toBeVisible();
 	} );
 } );

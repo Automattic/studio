@@ -15,13 +15,8 @@ afterEach( async () => {
 	await fs.rm( config, { recursive: true, force: true } );
 } );
 
-it( 'lists the bots without waiting for their WordPress, and updates it only once it’s there', async () => {
-	// Never answers, like a WordPress that takes long to update.
-	const execute = vi.fn( () => [ { on: () => {} } ] as never );
-	expect( await getOrganizationBots( execute ) ).toEqual( [
-		{ id: 'studio', name: 'WordPress Studio' },
-	] );
-	expect( execute ).not.toHaveBeenCalled();
+it( 'lists the saved bots without setting up their WordPress', async () => {
+	expect( await getOrganizationBots() ).toEqual( [ { id: 'studio', name: 'WordPress Studio' } ] );
 	expect( await fs.readdir( config ) ).toEqual( [] );
 
 	await fs.mkdir( path.join( config, 'organization' ) );
@@ -30,8 +25,5 @@ it( 'lists the bots without waiting for their WordPress, and updates it only onc
 		path.join( config, 'organization', 'bots.json' ),
 		JSON.stringify( [ ledger ] )
 	);
-	for ( let i = 0; i < 2; i++ ) {
-		expect( await getOrganizationBots( execute ) ).toEqual( [ { id: 'ledger', name: 'Ledger' } ] );
-	}
-	expect( execute ).toHaveBeenCalledOnce();
+	expect( await getOrganizationBots() ).toEqual( [ { id: 'ledger', name: 'Ledger' } ] );
 } );

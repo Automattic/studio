@@ -67,7 +67,9 @@ export function useSidebarOrganization( {
 		if ( id ) storedOrganization.set( id );
 		else storedOrganization.delete();
 	}, [] );
-	const organizations = enabled ? liveSites.filter( ( site ) => site.agents?.length ) : [];
+	const organizations = enabled
+		? liveSites.filter( ( site ) => site.liveRemote && site.agents?.length )
+		: [];
 	const site = organizations.find( ( site ) => site.id === selectedId );
 	const siteIds = site && organizationSiteIds( site.id, connections );
 	const outside = !! ( siteIds && activeSiteId && ! siteIds.has( activeSiteId ) );

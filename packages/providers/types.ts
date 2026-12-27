@@ -1003,7 +1003,7 @@ export interface SiteMembers {
 	canUpdate: boolean;
 }
 
-export type SiteMemberAction = 'members' | 'updateMember';
+export type SiteMemberAction = 'members' | 'organizationMembers' | 'updateMember';
 
 export interface SiteApprovalChange {
 	// What the text is, when it isn't a replacement.

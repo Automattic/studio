@@ -1,8 +1,11 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { expect, it } from 'vitest';
-import { createFakeConnector } from '@/test/fake-connector';
+import { runConversationAction } from '@studio/providers/wpcom/browser';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { createFakeConnector, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderApp } from '@/test/render';
 import type { SiteMembers } from '@studio/providers';
+
+beforeEach( () => localStorage.clear() );
 
 const server = {
 	id: 'deploy@acme.test:/srv/www',
@@ -52,6 +55,100 @@ async function openMembers( canUpdate: boolean ) {
 	await dialog.findByText( 'Dana' );
 	return { user, connector, dialog, failures };
 }
+
+async function openOrganizationMembers( page: ( offset: number, limit: number ) => object ) {
+	const fetch = globalThis.fetch;
+	const bridge = vi.spyOn( globalThis, 'fetch' ).mockImplementation( async ( url, options ) => {
+		const request = new URL( String( url ), window.location.href );
+		if (
+			request.searchParams.get( 'path' ) !== '/wp-abilities/v1/abilities/agents/list-members/run/'
+		) {
+			return fetch( url, options );
+		}
+		const { input } = JSON.parse( request.searchParams.get( 'query' )! );
+		expect( input.scope ).toEqual( { type: 'site' } );
+		return Response.json( { body: page( input.offset, input.limit ) } );
+	} );
+	const connector = createFakeConnector(
+		{ user: TEST_USER, sites: [ makeSite( { id: 'one' } ) ], preferences: { multiplayer: true } },
+		{
+			listAccountSites: async ( provider ) =>
+				( provider === 'wpcom' ? [ { ...server, id: 41, syncSupport: 'syncable' } ] : [] ) as never,
+			runSitesAction: async ( _provider, action, input = {} ) => {
+				if ( action === 'organizationMembers' ) {
+					return runConversationAction(
+						{ token: 'fake', blogId: Number( input.site ) },
+						action,
+						input
+					);
+				}
+				return [];
+			},
+		}
+	);
+	const { user } = renderApp( { connector, path: '/sites/one' } );
+	try {
+		await user.click(
+			await screen.findByRole( 'button', {
+				name: `Organization: ${ TEST_USER.displayName }`,
+				expanded: false,
+			} )
+		);
+		await user.click( await screen.findByRole( 'menuitem', { name: 'Acme' } ) );
+		await user.click(
+			screen.getByRole( 'button', { name: 'Organization: Acme', expanded: false } )
+		);
+		await user.click( await screen.findByRole( 'menuitem', { name: 'Members' } ) );
+		const dialog = within( await screen.findByRole( 'dialog', { name: 'Members' } ) );
+		await waitFor( () => expect( dialog.queryByRole( 'status' ) ).not.toBeInTheDocument() );
+		return { dialog, user };
+	} finally {
+		bridge.mockRestore();
+	}
+}
+
+it( 'lists members from every page of the live organization and filters the plain rows', async () => {
+	const people = Array.from( { length: 100 }, ( _, id ) => ( {
+		member: `user:${ id }`,
+		name: `Person ${ id }`,
+	} ) );
+	const roster = [
+		...people,
+		{ member: 'agent:helper', name: 'Helper', avatar_url: 'https://acme.test/helper.png' },
+	];
+	const { dialog, user } = await openOrganizationMembers( ( offset, limit ) => ( {
+		data: {
+			members: roster.slice( offset, offset + limit ),
+			has_more: offset + limit < roster.length,
+		},
+	} ) );
+	expect( dialog.getAllByRole( 'listitem' ) ).toHaveLength( 101 );
+	expect( dialog.getByText( 'Helper' ).querySelector( 'img' ) ).toHaveAttribute(
+		'src',
+		'https://acme.test/helper.png'
+	);
+	expect( dialog.queryByRole( 'button', { name: /^Helper|^Save$/ } ) ).not.toBeInTheDocument();
+	await user.click( dialog.getByRole( 'tab', { name: 'People' } ) );
+	expect( dialog.getAllByRole( 'listitem' ) ).toHaveLength( 100 );
+	await user.click( dialog.getByRole( 'tab', { name: 'Bots' } ) );
+	expect( dialog.getByRole( 'listitem' ) ).toHaveTextContent( 'HelperBot' );
+	await user.click( dialog.getByRole( 'tab', { name: 'All' } ) );
+	expect( dialog.getAllByRole( 'listitem' ) ).toHaveLength( 101 );
+} );
+
+it.each( [
+	[
+		{ code: 'rest_invalid_param' },
+		'Update the site’s Agents API to see the organization’s members.',
+	],
+	[
+		{ error: 'ability_invalid_permissions' },
+		'Only members of the site’s team can see this list.',
+	],
+] )( 'explains why the site refused the organization roster (%j)', async ( response, message ) => {
+	const { dialog } = await openOrganizationMembers( () => response );
+	expect( dialog.getByRole( 'alert' ) ).toHaveTextContent( message );
+} );
 
 it( 'changes when a bot answers, keeps its other settings, and leaves other bots alone', async () => {
 	const { user, connector, dialog, failures } = await openMembers( true );

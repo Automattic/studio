@@ -12,8 +12,7 @@ const policySchema = z.looseObject( {
 	criteria: z.string().optional(),
 } );
 
-const membersSchema = z.object( {
-	can_update: z.boolean(),
+const memberListSchema = z.object( {
 	members: z.array(
 		z.object( {
 			member: z.string(),
@@ -25,6 +24,9 @@ const membersSchema = z.object( {
 	),
 } );
 
+const membersSchema = memberListSchema.extend( { can_update: z.boolean() } );
+const organizationPageSchema = memberListSchema.extend( { has_more: z.boolean() } );
+
 const conversation = z.string().min( 1 );
 const membersInput = z.object( { conversation } );
 const updateInput = z.object( {
@@ -33,7 +35,11 @@ const updateInput = z.object( {
 	policy: z.string().transform( ( value ) => policySchema.parse( JSON.parse( value ) ) ),
 } );
 
-const ACTIONS: readonly string[] = [ 'members', 'updateMember' ] satisfies SiteMemberAction[];
+const ACTIONS: readonly string[] = [
+	'members',
+	'organizationMembers',
+	'updateMember',
+] satisfies SiteMemberAction[];
 
 export function isSiteMemberAction( name: string ): name is SiteMemberAction {
 	return ACTIONS.includes( name );
@@ -44,7 +50,7 @@ export function isSiteMemberAction( name: string ): name is SiteMemberAction {
 export type RunAbility = ( name: string, input: object ) => Promise< unknown >;
 
 function runAction(
-	action: SiteMemberAction,
+	action: Exclude< SiteMemberAction, 'organizationMembers' >,
 	input: Record< string, string >,
 	runAbility: RunAbility
 ) {
@@ -75,11 +81,72 @@ function failureMessage( code: string | undefined ): string {
 	}
 }
 
+function toMember( {
+	member,
+	name,
+	avatar_url: avatar,
+	policy,
+	overrides,
+}: z.infer< typeof memberListSchema >[ 'members' ][ number ] ): SiteMembers[ 'members' ][ number ] {
+	const [ type, id ] = member.split( /:(.*)/ );
+	return type === 'agent'
+		? {
+				type: 'bot',
+				id,
+				name: name ?? id,
+				avatar,
+				policy: policy ?? {},
+				overrides: overrides ?? {},
+		  }
+		: { type: 'person', id, name: name ?? __( 'Unknown person' ), avatar };
+}
+
+function organizationFailureMessage( code: string | undefined ): string {
+	switch ( code ) {
+		case 'ability_invalid_permissions':
+		case 'agents_site_roster_forbidden':
+			return __( 'Only members of the site’s team can see this list.' );
+		case 'outdated_agents_api':
+		case 'ability_invalid_input':
+		case 'agents_member_invalid_scope':
+		case 'rest_invalid_param':
+		case 'rest_no_route':
+			return __( 'Update the site’s Agents API to see the organization’s members.' );
+		default:
+			return failureMessage( code );
+	}
+}
+
+async function listOrganizationMembers( runAbility: RunAbility ): Promise< SiteMembers > {
+	const members: SiteMembers[ 'members' ] = [];
+	const limit = 100;
+	while ( true ) {
+		const output = await runAbility( 'agents/list-members', {
+			scope: { type: 'site' },
+			limit,
+			offset: members.length,
+		} );
+		const page = organizationPageSchema.safeParse( output );
+		if ( ! page.success ) {
+			throw new RemoteSiteError(
+				organizationFailureMessage( siteAbilityError( output ) ),
+				'site_members'
+			);
+		}
+		members.push( ...page.data.members.map( toMember ) );
+		if ( ! page.data.has_more ) return { members, canUpdate: false };
+		if ( ! page.data.members.length ) {
+			throw new RemoteSiteError( failureMessage( undefined ), 'site_members' );
+		}
+	}
+}
+
 export async function runSiteMemberAction(
 	action: SiteMemberAction,
 	input: Record< string, string >,
 	runAbility: RunAbility
 ): Promise< SiteMembers | { success: true } > {
+	if ( action === 'organizationMembers' ) return listOrganizationMembers( runAbility );
 	const output = await runAction( action, input, runAbility );
 	if ( action === 'updateMember' ) {
 		const updated = z.object( { success: z.literal( true ) } ).safeParse( output );
@@ -91,21 +158,7 @@ export async function runSiteMemberAction(
 		if ( listed.success ) {
 			return {
 				canUpdate: listed.data.can_update,
-				members: listed.data.members.map(
-					( { member, name, avatar_url: avatar, policy, overrides } ) => {
-						const [ type, id ] = member.split( /:(.*)/ );
-						return type === 'agent'
-							? {
-									type: 'bot',
-									id,
-									name: name ?? id,
-									avatar,
-									policy: policy ?? {},
-									overrides: overrides ?? {},
-							  }
-							: { type: 'person', id, name: name ?? __( 'Unknown person' ), avatar };
-					}
-				),
+				members: listed.data.members.map( toMember ),
 			};
 		}
 		// Versions before names and `can_update` list members without them.

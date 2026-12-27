@@ -1,6 +1,12 @@
+import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
+import { loadAiSession } from '@studio/agent/node/sessions/store';
+import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
+import { readSiteBots } from '@studio/common/sites/site-agents';
+import { readSite } from '@studio/common/sites/site-path';
 import { STUDIO_BOT } from '@studio/common/sites/bots';
 import {
 	botChangeSchema,
+	chatMembersInputSchema,
 	isOrganizationListed,
 	readOrganizationBots,
 } from '@studio/common/sites/organization-bots';
@@ -9,11 +15,13 @@ import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import {
 	deleteHomeBot,
 	ensureOrganizationHome,
+	getHomeChatMembers,
 	listOrganizationBots,
 	runOrganizationWpCli,
 	saveHomeBot,
 	stopOrganizationHome,
 } from 'cli/lib/organization-home';
+import { isServerRunning } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
 
@@ -114,6 +122,45 @@ export async function runBotCommand(
 			: await deleteHomeBot( change.id ?? '' )
 	);
 }
+
+export const registerMembersCommand = ( yargs: StudioArgv ) =>
+	yargs.command( {
+		command: 'organization-members',
+		describe: false,
+		builder: ( args ) =>
+			args
+				.option( 'input', { type: 'string', demandOption: true } )
+				.option( 'path', { hidden: true } ),
+		handler: async ( { input } ) => {
+			try {
+				const request = chatMembersInputSchema.parse( JSON.parse( input ) );
+				const session =
+					request.session && ( await loadAiSession( getSessionsDirectory(), request.session ) );
+				const home = session
+					? session.entries
+							.filter( ( entry ) => isStudioCustomEntryOfType( entry, 'studio.bot_turn' ) )
+							.reverse()
+							.find( ( entry ) => entry.data?.home?.sessionId === request.session )?.data?.home
+					: undefined;
+				if ( request.changes && ! session ) {
+					throw new Error( __( 'A chat is required to save changes.' ) );
+				}
+				const siteBots =
+					request.site &&
+					( await readSite( request.site ) ) &&
+					( await isServerRunning( request.site ) )
+						? await readSiteBots( request.site )
+						: [];
+				logger.reportResult(
+					await getHomeChatMembers( { ...request, chat: home?.chat, siteBots } )
+				);
+			} catch ( error ) {
+				logger.reportError( new LoggerError( __( 'Failed to load or save chat members' ), error ) );
+			} finally {
+				await disconnectFromDaemon();
+			}
+		},
+	} );
 
 export const registerBotCommand = ( yargs: StudioArgv ) => {
 	return yargs.command( {

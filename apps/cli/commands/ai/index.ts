@@ -852,8 +852,8 @@ export async function runCommand( options: {
 			return runTurn();
 		}
 
-		// Stopped before anyone replied: the message stays in the chat, as when a reply is stopped.
-		const saveStoppedMessage = async (): Promise< AgentTurnResult > => {
+		// Nobody replied: the message stays in the chat, as when a reply is stopped.
+		const saveMessage = async ( status: 'interrupted' | 'success' ): Promise< AgentTurnResult > => {
 			const turnId = z.string().uuid().safeParse( requestedTurnId ).data ?? crypto.randomUUID();
 			await append( ( s ) => {
 				appendStudioEntry( s, 'studio.user_prompt', {
@@ -865,9 +865,9 @@ export async function runCommand( options: {
 					attachments: buildChatAttachmentSummaries( images, files ),
 					visualAnnotations,
 				} );
-				return appendStudioEntry( s, 'studio.turn_closed', { status: 'interrupted' } );
+				return appendStudioEntry( s, 'studio.turn_closed', { status } );
 			} );
-			return { status: 'interrupted', sessionId, turnId };
+			return { status, sessionId, turnId };
 		};
 		const known = lastTurn?.home?.sessionId === sessionId ? lastTurn.home : undefined;
 		const findBot = ( id: string ) => bots.find( ( bot ) => bot.id === id );
@@ -887,11 +887,12 @@ export async function runCommand( options: {
 				ui.setPreparingBots( true );
 				if ( await Promise.race( [ stopped, prepareHome() ] ) ) {
 					ui.onInterrupt = null;
-					return await saveStoppedMessage();
+					return await saveMessage( 'interrupted' );
 				}
 			}
 			const taking = takeHomeTurn( {
 				chat: known?.chat,
+				session: sessionId,
 				// Studio quit during that turn, and the chat waits for it.
 				ended: known?.turn && { turn: known.turn, status: 'cancelled' },
 				message: displayMessage,
@@ -902,7 +903,7 @@ export async function runCommand( options: {
 			// The home can need a while to start, and a stopped run has only seconds left.
 			if ( ( await Promise.race( [ stopped, taking ] ) ) === true ) {
 				ui.onInterrupt = null;
-				const result = await saveStoppedMessage();
+				const result = await saveMessage( 'interrupted' );
 				const taken = await taking.catch( () => undefined );
 				if ( taken ) {
 					// The next message ends the turn.
@@ -932,11 +933,7 @@ export async function runCommand( options: {
 		}
 
 		const home = { sessionId, chat: next.chat };
-		if ( ! next.turn ) {
-			ui.showInfo( __( 'No bot is set to answer this message, so WordPress Studio does.' ) );
-			await setTurn( { home } );
-			return runTurn();
-		}
+		const { studioFallback } = next;
 		let saving = Promise.resolve();
 		const saveOnSite = async ( bot: LocalSiteBot, message: string, reply: string ) => {
 			try {
@@ -987,7 +984,8 @@ export async function runCommand( options: {
 				const isStopped = stop.signal.aborted;
 				if ( isStopped || ! answers ) {
 					// First, as a stopped run has only seconds left. The entry above still ends the turn.
-					const stoppedResult = isStopped && ! result ? await saveStoppedMessage() : undefined;
+					const stoppedResult =
+						isStopped && ! result ? await saveMessage( 'interrupted' ) : undefined;
 					try {
 						next = await takeHomeTurn( {
 							chat: home.chat,
@@ -998,7 +996,7 @@ export async function runCommand( options: {
 							appendStudioEntry( s, 'studio.bot_turn', { bot: replied, home } )
 						);
 					} catch ( error ) {
-						next = { chat: home.chat, turn: null };
+						next = { chat: home.chat, turn: null, studioFallback };
 						unended = turn;
 						ui.showInfo( getErrorMessage( error ) );
 					}
@@ -1062,7 +1060,7 @@ export async function runCommand( options: {
 					);
 				} catch ( error ) {
 					// This reply is in the chat. The next message ends the turn first.
-					next = { chat: home.chat, turn: null };
+					next = { chat: home.chat, turn: null, studioFallback };
 					ui.showInfo( getErrorMessage( error ) );
 				}
 			}
@@ -1070,9 +1068,11 @@ export async function runCommand( options: {
 		await saving;
 		ui.onInterrupt = null;
 		if ( ! result ) {
-			if ( stop.signal.aborted ) return await saveStoppedMessage();
-			ui.showInfo( __( 'No bot is set to answer this message, so WordPress Studio does.' ) );
+			if ( stop.signal.aborted ) return await saveMessage( 'interrupted' );
 			await setTurn( { home: { ...home, turn: unended } } );
+			// Everyone, Studio included, is set not to answer this message.
+			if ( ! studioFallback ) return await saveMessage( 'success' );
+			ui.showInfo( __( 'No bot is set to answer this message, so WordPress Studio does.' ) );
 			return runTurn();
 		}
 		return result;

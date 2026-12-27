@@ -73,10 +73,6 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	--sidebar-unread-label-weight: var( --font-weight-semibold );
 }
 
-.channelThreads {
-	--sidebar-idle-action-opacity: 0;
-}
-
 .channelRow:is( :hover, :focus-within ) :has( + .channelActions > :nth-child( 3 ) ).channelButton {
 	padding-inline-end: calc(
 		var( --sidebar-row-action-inset ) + 3 * var( --sidebar-row-action-size ) + 2 *

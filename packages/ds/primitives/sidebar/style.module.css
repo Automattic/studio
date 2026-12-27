@@ -175,13 +175,9 @@
 			:has( > .actions:hover ),
 			:has( > .actions :focus-visible )
 		)
-		> .actions
+		> .actions[data-show-on-hover]
 		> :not( [aria-busy='true'] ) {
-		opacity: var( --sidebar-idle-action-opacity, 1 );
-	}
-
-	.actions[data-show-on-hover] {
-		--sidebar-idle-action-opacity: 0;
+		opacity: 0;
 	}
 
 	/* A lone action or a visible spinner needs one slot beside the label. */

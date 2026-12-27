@@ -245,6 +245,7 @@ export function ChannelRow( {
 						key={ chat.id }
 						session={ chat }
 						nested
+						hideActions
 						active={ chat.id === activeSessionId }
 						onOpen={ onSiteOpen }
 					/>

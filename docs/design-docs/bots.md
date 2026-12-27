@@ -103,6 +103,8 @@ A bot's prompt has two parts. WordPress Studio builds it this way for the bots p
 
 **WordPress rules are checks, not instructions.** WordPress Studio checks what a bot changed and puts the result in front of the bot. When a bot writes blocks to a file or a post, they are checked as part of the same step. Checking what else a change did to the site, and whether its pages still render, is _(planned)_. Every bot that works on a site gets the same checks, so none of them needs a long prompt about WordPress.
 
+**A bot has tools for its own home** _(planned)_. It can read and update its own memory, use shared knowledge, and set up its automations. These are tools it calls directly, with the same limits as everything else it does, not commands listed in its instructions. It changes only its own files.
+
 ## Creating bots
 
 A bot reaches a site in one of three ways:
@@ -330,6 +332,8 @@ The bot can't approve its own request, and a request can be given a time after w
 
 By default the person who asked and the site's admins can decide. Agents API stores the requests and carries out approved ones. Showing them in a conversation is _(planned)_.
 
+**Still open:** how this fits with the confirmation card WordPress Studio's agent shows before a risky action ([#6671](https://github.com/Automattic/studio/issues/6671)). What decides that a change needs a yes, and whether Auto skips it for other bots, isn't settled.
+
 ### How the limits are enforced
 
 The runtime enforces this on every turn. A runtime that can't tell speakers apart must answer only its owner, as the WordPress Studio bot does.
@@ -412,9 +416,10 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 - [ ] No model menu in any chat: WordPress Studio's agent always uses the provider and model set for it in Studio's own site
 - [ ] Each bot's owner, runtime and access in the Bots screen, and installing a bot from it
 - [ ] Which messages a bot answers in one chat on a person's computer
-- [ ] WordPress Studio's agent as a bot like any other: a short prompt every bot shares, and its own instructions kept apart from it
+- [ ] WordPress Studio's agent as a bot like any other: a short prompt every bot shares, and its own instructions kept apart from it. It reads its own `SOUL.md`, `USER.md` and `MEMORY.md`, and no bot is told about Studio's own site as if it were one of the person's sites
+- [ ] Tools for a bot's own home: memory first, then shared knowledge and automations
 - [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): what each change did to the site ([#6682](https://github.com/Automattic/studio/pull/6682), draft), and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
-- [ ] Approvals in the conversation
+- [ ] Approvals in the conversation, on hold until the [open questions](#asking-for-approval) are settled
 - [ ] The sidebar with the organization, sites, bots and people
 - [ ] Bots read and add to shared documents, and people have a place to do the same
 - [ ] Automations: the rules, creating one in chat, and the list on each bot

@@ -48,6 +48,7 @@ export function ChatRow( {
 	session,
 	active,
 	nested = false,
+	hideActions = false,
 	navigation = 'site',
 	siteName,
 	onOpen,
@@ -58,6 +59,8 @@ export function ChatRow( {
 	active: boolean;
 	// Under its site the row indents to the site's name and drops its icon.
 	nested?: boolean;
+	// Keeps the open chat's actions hidden until the row is hovered or focused.
+	hideActions?: boolean;
 	navigation?: 'recent' | 'pinned' | 'site';
 	// Away from its site, the row names it in a tooltip.
 	siteName?: string;
@@ -169,7 +172,7 @@ export function ChatRow( {
 							{ needsInput || isPreview ? null : (
 								<SidebarMenuActions
 									className={ styles.chatActions }
-									showOnHover={ ! actions.archiveBlocked && ! active }
+									showOnHover={ ! actions.archiveBlocked && ( hideActions || ! active ) }
 									data-reorder-exclude
 								>
 									{ ! actions.archiveBlocked && (

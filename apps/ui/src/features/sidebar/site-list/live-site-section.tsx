@@ -10,7 +10,6 @@ import {
 	type createThumbnailPreviewHandle,
 } from '@studio/ds';
 import { SquarePenIcon, TriangleAlertIcon } from '@studio/ds/icons';
-import { useParams } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useState } from 'react';
@@ -18,10 +17,8 @@ import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
 import { describePreviewExpiry } from '@/data/live-preview';
 import { getEnvironmentLabel, getSiteType, siteIcons } from '@/data/site-environment';
 import { sitePinKey } from '@/data/queries/use-sidebar-pins';
-import { useSiteConversations } from '@/data/queries/use-site-conversations';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useUserLocale } from '@/data/queries/use-user-locale';
-import { useSidebarOpen } from '@/data/use-sidebar-collapsed';
 import { LiveSiteMenuItems, SiteSectionSubmenu, useLiveSiteActions } from '@/features/sites';
 import { useRowPressed, useSelectableRow } from './selection';
 import { SiteRowActionsMenu, SiteRowMenu } from './site-row-menu';
@@ -35,8 +32,6 @@ import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 // A remote site in live mode: its chats work on it directly, and it has no server to start.
 export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	rowLabel,
-	placeLabel,
-	placeReorderKeys,
 	thumbnailPreview,
 	row,
 	hasNamesake,
@@ -56,8 +51,6 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	itemProps,
 }: {
 	rowLabel: string;
-	placeLabel?: string;
-	placeReorderKeys?: string;
 	thumbnailPreview: ReturnType< typeof createThumbnailPreviewHandle< string > >;
 	row: SiteRow;
 	hasNamesake: boolean;
@@ -89,28 +82,17 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	const locale = useUserLocale();
 	const preview = site.liveRemote?.site.preview;
 	const expiry = preview && describePreviewExpiry( preview, { format: 'date', locale } );
-	const note =
-		expiry ??
-		( ! placeLabel ? environment ?? ( hasNamesake ? __( 'Live' ) : undefined ) : undefined );
+	const note = expiry ?? environment ?? ( hasNamesake ? __( 'Live' ) : undefined );
 	const { draft } = useSiteChatDraft( site.id );
 	const pendingChat =
 		draft.pendingPrompt !== undefined && ! chats.some( ( chat ) => chat.id === draft.sessionId );
-	const conversations = useSiteConversations( site, useSidebarOpen() && expanded );
-	const activeConversationId = useParams( {
-		strict: false,
-		select: ( params ) => ( params.siteId === site.id ? params.conversationId : undefined ),
-	} );
-	const hasChats = chats.length > 0 || pendingChat || conversations.length > 0;
+	const hasChats = chats.length > 0 || pendingChat;
 	const showChats = expanded && ( hasChats || loadError );
 	const agentActivity = useSiteAgentActivity( row.sessionIds );
 	const needsInput = ! expanded && agentActivity === 'pending-question';
 	const highlighted =
 		isContextActive ||
-		( isChatActive &&
-			( ! showChats ||
-				( ! activeSessionId &&
-					! pendingChat &&
-					! conversations.some( ( { id } ) => id === activeConversationId ) ) ) );
+		( isChatActive && ( ! showChats || ( ! activeSessionId && ! pendingChat ) ) );
 	const actions = useLiveSiteActions( site, { onOpen: onSiteOpen } );
 	const sectionMenu = <SiteSectionSubmenu siteIds={ [ site.id ] } pinned={ actions.pinned } />;
 
@@ -143,11 +125,10 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 											aria-description={ note ?? __( 'Live site' ) }
 											aria-current={ isChatActive || isContextActive ? 'page' : undefined }
 											aria-pressed={ pressed }
-											aria-keyshortcuts={ placeReorderKeys ?? itemProps?.[ 'data-reorder-keys' ] }
-											data-place-reorder={ placeReorderKeys ? true : undefined }
+											aria-keyshortcuts={ itemProps?.[ 'data-reorder-keys' ] }
 											aria-expanded={ ! narrow && onToggle && hasChats ? showChats : undefined }
 										>
-											{ placeLabel ?? rowLabel }
+											{ rowLabel }
 										</SidebarMenuLabel>
 
 										{ note && <span className={ styles.environment }>{ note }</span> }
@@ -216,12 +197,10 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 						pendingChat
 							? {
 									label: draft.pendingPrompt ?? '',
-									active: isChatActive && ! activeSessionId && ! activeConversationId,
+									active: isChatActive && ! activeSessionId,
 							  }
 							: undefined
 					}
-					conversations={ conversations }
-					activeConversationId={ activeConversationId }
 					onOpenDraft={ actions.newChat }
 					onReorderChats={ ( ids ) => onReorderChats( row, ids ) }
 					onSiteOpen={ onSiteOpen }

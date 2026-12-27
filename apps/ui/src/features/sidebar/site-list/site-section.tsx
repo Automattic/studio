@@ -28,7 +28,7 @@ import { useSiteActions } from '@/features/sites';
 import { useRowPressed, useSelectableRow } from './selection';
 import { memoRow } from './sidebar-reorderable-list';
 import { SiteChats, SiteChatsToggle } from './site-chats';
-import { SiteRowMenu } from './site-row-menu';
+import { LocalRowMenuItems, SiteRowMenu } from './site-row-menu';
 import { getSiteStatus } from './site-status';
 import { SiteStatusButton } from './site-status-button';
 import styles from './style.module.css';
@@ -166,7 +166,12 @@ export const SiteSection = memoRow( function SiteSection( {
 						</div>
 					</SidebarMenuButton>
 				}
-			/>
+			>
+				<LocalRowMenuItems
+					actions={ actions }
+					closeMenu={ () => handleMenuChange( 'context', false ) }
+				/>
+			</SiteRowMenu>
 			{ ! isPreview &&
 				( narrow ? (
 					onToggle &&

@@ -43,6 +43,7 @@ import { AppToasts } from '@/features/notifications';
 import { SidebarHeader } from '@/features/sidebar/sidebar-header';
 import { SiteList } from '@/features/sidebar/site-list';
 import {
+	SidebarOrganizationContext,
 	useSidebarOrganization,
 	type SidebarOrganization,
 } from '../site-list/sidebar-organization';
@@ -585,7 +586,9 @@ export function SidebarLayout( {
 											onDoublePress={ toggleSidebar }
 										/>
 									) : null }
-									{ children }
+									<SidebarOrganizationContext.Provider value={ organization }>
+										{ children }
+									</SidebarOrganizationContext.Provider>
 								</main>
 								{ sidebarResize.isResizing ? <ResizeOverlay /> : null }
 								<AppToasts topCenter={ chatOnly } />

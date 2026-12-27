@@ -83,12 +83,15 @@ function refreshSidebarSiteOrder( queryClient: QueryClient, connector: Connector
 // Desktop app and `studio ui` share the same config), so the persisted cache paints instantly
 // and a mount/focus refetch reconciles it. Settings save on change, so a
 // background refetch can't wipe in-progress edits.
-export function useUserPreferences() {
-	const connector = useConnector();
-	return useQuery( {
+export function userPreferencesQuery( connector: Connector ) {
+	return {
 		queryKey: USER_PREFERENCES_QUERY_KEY,
 		queryFn: () => connector.getUserPreferences(),
-	} );
+	};
+}
+
+export function useUserPreferences() {
+	return useQuery( userPreferencesQuery( useConnector() ) );
 }
 
 type PreferencesPatch = Partial< WritableUserPreferences > & { source?: PreferenceChangeSource };

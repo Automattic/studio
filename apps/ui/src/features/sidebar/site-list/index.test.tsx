@@ -235,6 +235,88 @@ describe( 'sidebar organizations', () => {
 	} );
 } );
 
+describe( 'Sites workspace', () => {
+	it( 'opens from the sidebar, follows the organization, and opens a connected site', async () => {
+		const options = {
+			user: TEST_USER,
+			methods: liveCopy( 'North site', true, [ { id: 'helper', name: 'Site helper' } ] ),
+			preferences: { multiplayer: true },
+		};
+		const view = await setup( options );
+		await view.user.click( screen.getByRole( 'link', { name: 'Sites' } ) );
+		const sites = within( await screen.findByRole( 'region', { name: 'Sites' } ) );
+		const pair = await sites.findByRole( 'button', {
+			name: 'North site',
+			description: 'Live and Local',
+		} );
+		expect( sites.getAllByRole( 'listitem' ) ).toHaveLength( 2 );
+		expect(
+			sites.getByRole( 'button', { name: 'Running site', description: 'Local' } )
+		).toBeVisible();
+		await view.user.click(
+			screen.getByRole( 'button', { name: `Switch organization: ${ TEST_USER.displayName }` } )
+		);
+		await view.user.click( await screen.findByRole( 'menuitemradio', { name: 'North site' } ) );
+		expect( sites.getAllByRole( 'listitem' ) ).toHaveLength( 1 );
+
+		fireEvent.contextMenu( pair );
+		expect( await screen.findByRole( 'menuitem', { name: 'Open in Browser' } ) ).toBeVisible();
+		await view.user.keyboard( '{Escape}' );
+		pair.focus();
+		await view.user.tab();
+		expect( sites.getByRole( 'button', { name: 'Actions for North site' } ) ).toHaveFocus();
+		await view.user.keyboard( '{Enter}' );
+		expect( await screen.findByRole( 'menuitem', { name: 'Rename' } ) ).toBeVisible();
+		await view.user.keyboard( '{Escape}' );
+		await view.user.click( pair );
+		await waitFor( () =>
+			expect( decodeURIComponent( view.history.location.pathname ) ).toBe( '/sites/wpcom:41/new' )
+		);
+
+		const navigation = () =>
+			within( screen.getByRole( 'main' ) ).getByRole( 'group', { name: 'Workspace navigation' } );
+		await view.user.click( within( navigation() ).getByRole( 'button', { name: 'Back' } ) );
+		expect( await screen.findByRole( 'heading', { name: 'Sites' } ) ).toBeVisible();
+		await view.user.click( within( navigation() ).getByRole( 'button', { name: 'Forward' } ) );
+		await waitFor( () =>
+			expect( decodeURIComponent( view.history.location.pathname ) ).toBe( '/sites/wpcom:41/new' )
+		);
+		await view.user.click( screen.getByRole( 'link', { name: 'Sites' } ) );
+		await screen.findByRole( 'heading', { name: 'Sites' } );
+		view.unmount();
+		renderApp( { connector: view.connector, path: '/' } );
+		expect(
+			await screen.findByRole( 'button', { name: 'North site', description: 'Live and Local' } )
+		).toBeVisible();
+	} );
+
+	it( 'filters a long list and opens the existing Add site dialog', async () => {
+		const { user } = await setup( {
+			sites: [
+				mySite,
+				runningSite,
+				...[ 'Alpha', 'Beta', 'Gamma' ].map( ( name ) => makeSite( { id: name, name } ) ),
+			],
+			preferences: { multiplayer: true },
+		} );
+		await user.click( screen.getByRole( 'link', { name: 'Sites' } ) );
+		const sites = within( await screen.findByRole( 'region', { name: 'Sites' } ) );
+		await user.type( await sites.findByRole( 'searchbox', { name: 'Search sites' } ), 'alpha' );
+		expect( sites.getAllByRole( 'listitem' ) ).toHaveLength( 1 );
+		expect( sites.getByRole( 'button', { name: 'Alpha' } ) ).toBeVisible();
+		await user.click( sites.getByRole( 'button', { name: 'Add site' } ) );
+		expect( await screen.findByRole( 'dialog', { name: 'Add a WordPress' } ) ).toBeVisible();
+	} );
+
+	it( 'does not open the workspace directly with Multiplayer off', async () => {
+		const connector = createFakeConnector( { sites: [ mySite ] } );
+		const { history } = renderApp( { connector, path: '/workspace/sites' } );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sites/one/new' ) );
+		expect( screen.queryByRole( 'link', { name: 'Sites' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'heading', { name: 'Sites' } ) ).not.toBeInTheDocument();
+	} );
+} );
+
 describe( 'sidebar site list', () => {
 	it.each( [
 		{

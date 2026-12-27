@@ -1253,6 +1253,11 @@ export class AiChatUI implements AiOutputAdapter {
 
 	set onInterrupt( fn: ( () => void ) | null ) {
 		this.interruptCallback = fn;
+		if ( fn && ! this._inAgentTurn ) {
+			// Another message, which can be stopped again.
+			this.wasInterrupted = false;
+			this.interruptionNoticeShown = false;
+		}
 		this.updateHints();
 	}
 

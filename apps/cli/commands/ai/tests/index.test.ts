@@ -824,10 +824,76 @@ describe( 'AI runCommand — group chat', () => {
 			} )
 			.mockResolvedValue( { chat: 'home-chat', turn: null } );
 		await say( 'Who is due?' );
-		expect( judgeMessage ).toHaveBeenCalledWith( undefined, expect.anything(), 'Payments', [
-			{ name: 'User', text: 'Who is due?' },
-		] );
+		expect( judgeMessage ).toHaveBeenCalledWith(
+			undefined,
+			expect.anything(),
+			'Payments',
+			[ { name: 'User', text: 'Who is due?' } ],
+			expect.any( AbortSignal )
+		);
 		expect( repliers() ).toEqual( expected );
+	} );
+
+	it( 'keeps a message stopped while a bot reads it, and ends its turn', async () => {
+		const judged = { ...turn( 'ledger' ), judge: true, rule: 'Payments' };
+		( takeHomeTurn as Mock )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: judged } )
+			.mockResolvedValue( { chat: 'home-chat', turn: null } );
+		const adapter = new JsonAdapter();
+		( judgeMessage as Mock ).mockImplementationOnce(
+			( _ai, _bot, _rule, _chat, signal: AbortSignal ) =>
+				new Promise( ( _resolve, reject ) => {
+					signal.addEventListener( 'abort', () => reject( signal.reason ) );
+					adapter.onInterrupt?.();
+				} )
+		);
+		await runCommand( { adapter, initialMessage: 'Who is due?' } );
+
+		expect( takeHomeTurn ).toHaveBeenLastCalledWith(
+			expect.objectContaining( { ended: { turn: judged, status: 'cancelled' } } )
+		);
+		// The message is saved before the home hears of it, which can take longer than a stop allows.
+		expect( entries.slice( -4 ) ).toMatchObject( [
+			{ customType: 'studio.bot_turn', data: { home: { turn: judged } } },
+			{ customType: 'studio.user_prompt', data: { text: 'Who is due?' } },
+			{ customType: 'studio.turn_closed', data: { status: 'interrupted' } },
+			{ customType: 'studio.bot_turn' },
+		] );
+		expect( repliers() ).toEqual( [] );
+	} );
+
+	it( 'keeps a message stopped while the home picks who answers', async () => {
+		const adapter = new JsonAdapter();
+		( takeHomeTurn as Mock ).mockImplementationOnce( async () => {
+			adapter.onInterrupt?.();
+			await new Promise( ( resolve ) => setTimeout( resolve ) );
+			expect( entries.at( -1 ) ).toMatchObject( { customType: 'studio.turn_closed' } );
+			return { chat: 'home-chat', turn: turn( 'ledger' ) };
+		} );
+		await runCommand( { adapter, initialMessage: 'Who is due?' } );
+
+		expect( entries ).toMatchObject( [
+			{ customType: 'studio.user_prompt', data: { text: 'Who is due?' } },
+			{ customType: 'studio.turn_closed', data: { status: 'interrupted' } },
+			// For the next message to end.
+			{ customType: 'studio.bot_turn', data: { home: { turn: turn( 'ledger' ) } } },
+		] );
+		expect( repliers() ).toEqual( [] );
+	} );
+
+	it( 'leaves a turn the home couldn’t end for the next message', async () => {
+		const judged = { ...turn( 'ledger' ), judge: true, rule: 'Payments' };
+		( judgeMessage as Mock ).mockResolvedValue( false );
+		( takeHomeTurn as Mock )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: judged } )
+			.mockRejectedValueOnce( new Error( 'broken' ) )
+			.mockResolvedValue( { chat: 'home-chat', turn: null } );
+		await say( 'Who is due?' );
+		await say( 'Still there?' );
+		expect( takeHomeTurn ).toHaveBeenNthCalledWith(
+			3,
+			expect.objectContaining( { ended: { turn: judged, status: 'cancelled' } } )
+		);
 	} );
 
 	it( 'answers as Studio when no bot is set to', async () => {

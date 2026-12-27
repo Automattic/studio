@@ -1,5 +1,6 @@
 import { gallerySubmission, pendingGalleryEdit } from './conversation/image-gallery/versions';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
+import { getMentions } from '@studio/agent/protocol/bot-mention';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { AI_PROVIDER_IDS, findAiModel } from '@studio/providers';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -62,6 +63,7 @@ import {
 	useIsSiteStopping,
 	useStartSite,
 	useStopSiteAction,
+	waitForSiteStart,
 } from '@/data/queries/use-sites';
 import { pinnedModelEffort, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
@@ -549,7 +551,13 @@ function SessionViewContent( {
 		: draft.thinking ?? pinnedThinking;
 	const sendWithAutoStart = useCallback(
 		async ( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
-			if ( startsOnSend && hasSiteAgent ) {
+			// A bot that lives on the site can only answer once it runs.
+			const mentionsSiteBot = getMentions( prompt ).some(
+				( { id } ) => organizationBots?.some( ( bot ) => bot.siteName && bot.id === id )
+			);
+			if ( mentionsSiteBot && ownerSite && ! startsOnSend ) {
+				await waitForSiteStart( queryClient, ownerSite.id );
+			} else if ( startsOnSend && ( hasSiteAgent || mentionsSiteBot ) ) {
 				await startSiteAsync( ownerSite.id );
 			} else if ( startsOnSend ) {
 				startSite( ownerSite.id );
@@ -563,6 +571,8 @@ function SessionViewContent( {
 		[
 			startsOnSend,
 			hasSiteAgent,
+			organizationBots,
+			queryClient,
 			ownerSite,
 			sendMessage,
 			startSite,

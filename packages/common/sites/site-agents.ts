@@ -11,7 +11,11 @@ import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { parseJsonFromPhpOutput } from '@studio/common/lib/php-output-parser';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
 import { getSiteBotId } from '@studio/common/sites/bots';
-import { botFileSchema, type OrganizationBot } from '@studio/common/sites/organization-bots';
+import {
+	botFileSchema,
+	replaceFile,
+	type OrganizationBot,
+} from '@studio/common/sites/organization-bots';
 import { captureWpCli } from '@studio/common/sites/site-identity';
 import { getSiteUrl } from '@studio/common/sites/site-url';
 import type { ExecuteCliCommand } from '@studio/common/lib/cli-process';
@@ -112,7 +116,8 @@ const getSiteBotsPath = ( siteId: string ) =>
 async function saveSiteBots( siteId: string, output: SiteAgentsOutput ) {
 	const file = getSiteBotsPath( siteId );
 	await fs.mkdir( path.dirname( file ), { recursive: true } );
-	await fs.writeFile( file, JSON.stringify( output ) );
+	// A chat can read it at any time.
+	await replaceFile( file, JSON.stringify( output ) );
 }
 
 /** A bot that lives on a local site, where its memory stays, and takes part in the chats there. */

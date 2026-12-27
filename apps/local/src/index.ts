@@ -90,6 +90,7 @@ import {
 	deleteOrganizationBot,
 	getOrganizationBots,
 	saveOrganizationBot,
+	stopOrganizationWhenOff,
 } from '@studio/common/sites/organization-bots';
 import { CliCommandError, createCliRunner, runCliCommand } from '@studio/common/lib/cli-process';
 import {
@@ -1876,6 +1877,9 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					await options.recordTracksEvent?.( event, props ).catch( () => undefined );
 				},
 			} );
+			if ( parsed.data.experimentalFeatureChange ) {
+				void stopOrganizationWhenOff( execute ).catch( ( error ) => console.error( error ) );
+			}
 			res.status( 204 ).end();
 		} )
 	);

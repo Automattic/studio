@@ -8,6 +8,7 @@ import { type ConfigSite } from '@studio/common/lib/config/schema';
 import { downloadFile } from '@studio/common/lib/download-file';
 import { pathExists, recursiveCopyDirectory } from '@studio/common/lib/fs-utils';
 import { lockFileAsync, unlockFileAsync } from '@studio/common/lib/lockfile';
+import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { createPassword } from '@studio/common/lib/passwords';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
@@ -16,6 +17,7 @@ import {
 	type BotChange,
 	type OrganizationBot,
 } from '@studio/common/sites/organization-bots';
+import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import { connectToDaemon, isProcessRunning, stopProcess } from 'cli/lib/daemon-client';
 import { installFromZip } from 'cli/lib/dependency-management/install-from-zip';
@@ -187,6 +189,10 @@ async function getServer( logger: Logger< string > ) {
 			if ( running ) {
 				return running;
 			}
+			// A chat can still be running when it's turned off.
+			if ( ! isMultiplayerEnabled() ) {
+				throw new Error( __( 'Multiplayer mode is off.' ) );
+			}
 			await connectToDaemon();
 			await stopProcess( SERVER_PROCESS );
 			// Any free port outside the ones sites get, since a stopped site still needs its own.
@@ -202,6 +208,17 @@ async function getServer( logger: Logger< string > ) {
 			return server;
 		} )
 	);
+}
+
+/** Stops the home's server, unless multiplayer was turned on again. */
+export async function stopOrganizationHome(): Promise< void > {
+	await withHomeLock( async () => {
+		if ( ! isMultiplayerEnabled() && ( await pathExists( getServerPath() ) ) ) {
+			await connectToDaemon();
+			await stopProcess( SERVER_PROCESS );
+			await fs.rm( getServerPath(), { force: true } );
+		}
+	} );
 }
 
 const answerSchema = z.object( { result: z.unknown(), error: z.string().optional() } );

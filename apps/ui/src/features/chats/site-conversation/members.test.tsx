@@ -81,6 +81,22 @@ it( 'changes when a bot answers, keeps its other settings, and leaves other bots
 	} );
 } );
 
+it( 'lists people and bots together and filters them without losing changes', async () => {
+	const { user, dialog } = await openMembers( true );
+	const names = () =>
+		dialog
+			.getAllByRole( 'listitem' )
+			.map( ( item ) => /Baker|Dana|Helper/.exec( item.textContent )![ 0 ] );
+	expect( names() ).toEqual( [ 'Baker', 'Dana', 'Helper' ] );
+	await user.type( dialog.getByLabelText( /^What should Baker answer/ ), 'Bread' );
+	await user.click( dialog.getByRole( 'tab', { name: 'People' } ) );
+	expect( names() ).toEqual( [ 'Dana' ] );
+	expect( dialog.getByRole( 'button', { name: 'Save' } ) ).toBeEnabled();
+	await user.click( dialog.getByRole( 'tab', { name: 'Bots' } ) );
+	expect( names() ).toEqual( [ 'Baker', 'Helper' ] );
+	expect( dialog.getByLabelText( /^What should Baker answer/ ) ).toHaveValue( 'Bread' );
+} );
+
 it( 'only shows the settings to someone who can’t change them', async () => {
 	const { dialog } = await openMembers( false );
 	expect( dialog.getByText( 'Answers when mentioned' ) ).toBeVisible();
@@ -91,7 +107,7 @@ it( 'only shows the settings to someone who can’t change them', async () => {
 
 it( 'shows a person’s initial when their avatar can’t load', async () => {
 	const { dialog } = await openMembers( true );
-	const person = dialog.getByRole( 'listitem' );
+	const person = dialog.getByText( 'Dana' );
 	fireEvent.error( person.querySelector( 'img[src="https://acme.test/dana.png"]' )! );
 	expect( person.querySelector( '[data-initial="D"]' ) ).toBeInTheDocument();
 } );

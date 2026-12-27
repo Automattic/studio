@@ -5,7 +5,7 @@ import { DEFAULT_PROVIDER_ID, getDefaultAiModel } from '@studio/providers';
 import { __ } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useState, type ReactNode } from 'react';
-import { toast } from '@/data/app-messages';
+import { showToast } from '@/data/app-messages';
 import { useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useSiteApprovals } from '@/data/queries/use-site-approvals';
 import { useSitePeople } from '@/data/queries/use-site-members';
@@ -86,26 +86,47 @@ export function SiteConversationView( {
 		send( id, { text: prompt.replace( mentionPattern, '@$1' ), mentions } ).catch(
 			( error: unknown ) => {
 				const arrived = error instanceof SendError && error.arrived;
-				toast.error(
-					arrived ? __( 'No answer from the site' ) : __( 'Couldn’t send the message' ),
-					{ description: getErrorMessage( error ) }
-				);
-				if ( ! arrived && ! hasComposerDraft( draftKey ) ) {
+				// The text goes back in the composer, unless the next message is already there.
+				// Another failed message, of any chat, can be on its way to a composer.
+				const keepsText =
+					! arrived &&
+					( hasComposerDraft( draftKey ) || !! pendingComposerDraftSlot.getSnapshot() );
+				showToast( {
+					// Each unsent message needs its own notice to be sent again from.
+					id: keepsText ? id : undefined,
+					intent: 'error',
+					title: arrived ? __( 'No answer from the site' ) : __( 'Couldn’t send the message' ),
+					description: getErrorMessage( error ),
+					action: keepsText
+						? {
+								label: __( 'Try again' ),
+								onClick: async () => {
+									if ( error instanceof SendError && ( await error.checkArrived() ) ) return;
+									void onSend( prompt );
+								},
+						  }
+						: undefined,
+				} );
+				if ( ! arrived && ! keepsText ) {
 					pendingComposerDraftSlot.set( { draftKey, text: prompt } );
 				}
 			}
 		);
 	};
-	const error = isError ? (
+	// Without a bot to read it through, the site can't be asked for the conversation.
+	const unreadable = isError || ( !! site && ! site.agents?.length );
+	const error = unreadable ? (
 		<div className={ sessionStyles.loadError } role="alert">
 			<span>
 				{ data
 					? __( 'New messages could not load from the site.' )
 					: __( 'This conversation could not load from the site.' ) }
 			</span>
-			<Button loading={ isFetching } onClick={ () => void refetch() }>
-				{ __( 'Retry' ) }
-			</Button>
+			{ isError ? (
+				<Button loading={ isFetching } onClick={ () => void refetch() }>
+					{ __( 'Retry' ) }
+				</Button>
+			) : null }
 		</div>
 	) : null;
 
@@ -191,7 +212,11 @@ export function SiteConversationView( {
 						{ sending.length ? <StartingActivity label={ __( 'Working' ) } /> : null }
 					</div>
 				</div>
-			) : null }
+			) : unreadable ? null : (
+				<div className={ clsx( sessionStyles.column, sessionStyles.conversationSpacing ) }>
+					<StartingActivity label={ __( 'Loading' ) } />
+				</div>
+			) }
 			{ error }
 		</SessionFrame>
 	);

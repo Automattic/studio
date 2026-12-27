@@ -538,12 +538,17 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		if ( ! pendingDraft || pendingDraft.draftKey !== draftKey ) {
 			return;
 		}
+		// Saved right away, so what comes next finds a draft here before this renders.
+		saveComposerDraft( draftKey, {
+			text: pendingDraft.text,
+			attachments: pendingDraft.attachments ?? draftAttachments,
+		} );
 		pendingComposerDraftSlot.clear( pendingDraft );
 		insertedCursorRef.current = pendingDraft.text.length;
 		setValue( pendingDraft.text );
 		if ( pendingDraft.attachments ) restoreAttachments( pendingDraft.attachments );
 		textareaRef.current?.focus();
-	}, [ draftKey, pendingDraft, restoreAttachments ] );
+	}, [ draftKey, pendingDraft, draftAttachments, restoreAttachments ] );
 
 	const finishDraftEdit = useCallback(
 		( save: boolean ) => {

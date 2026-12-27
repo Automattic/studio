@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { runCliCommand, type ExecuteCliCommand } from '@studio/common/lib/cli-process';
+import { pathExists } from '@studio/common/lib/fs-utils';
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
 import { z } from 'zod';
@@ -116,6 +117,17 @@ async function runOrganizationCommand(
  */
 export const getOrganizationBots = ( execute: ExecuteCliCommand ) =>
 	runOrganizationCommand( execute, [ 'organization' ] );
+
+/**
+ * Stops the home's server once multiplayer is off. Its files stay, so the bots are back when it's
+ * on again.
+ */
+export async function stopOrganizationWhenOff( execute: ExecuteCliCommand ): Promise< void > {
+	if ( isMultiplayerEnabled() || ! ( await pathExists( getOrganizationDirectory() ) ) ) {
+		return;
+	}
+	await runCliCommand( execute, [ 'code', 'organization-stop' ], z.unknown() );
+}
 
 /** Adds or changes a bot, and resolves with the bots there are now. */
 export const saveOrganizationBot = ( execute: ExecuteCliCommand, change: BotChange ) =>

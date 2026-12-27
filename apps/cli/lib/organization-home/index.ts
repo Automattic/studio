@@ -294,7 +294,7 @@ export async function stopOrganizationHome(): Promise< void > {
 	} );
 }
 
-const answerSchema = z.object( { result: z.unknown(), error: z.string().optional() } );
+const answerSchema = z.object( { result: z.unknown().optional(), error: z.string().optional() } );
 
 async function askHome(
 	input: { do: 'bots' | 'save' | 'delete' | 'memory' | 'knowledge' | 'turn' | 'members' } & Record<

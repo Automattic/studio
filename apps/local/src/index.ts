@@ -11,7 +11,6 @@ import {
 	updateHydratedAiSessionMetadata,
 	writeChatQueue,
 } from '@studio/agent/node/sessions/manage';
-import { __ } from '@wordpress/i18n';
 import { validateReplyReference } from '@studio/agent/protocol/reply-reference';
 import crypto from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync, mkdtempSync, rm } from 'node:fs';
@@ -2909,7 +2908,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		asyncHandler( async ( req: Request, res: Response ) => {
 			const input = chatMembersInputSchema.safeParse( req.body );
 			if ( ! input.success ) {
-				res.status( 400 ).json( { error: __( 'Invalid chat members request' ) } );
+				res.status( 400 ).json( { error: 'Invalid chat members request' } );
 				return;
 			}
 			res.json( await getOrganizationChatMembers( execute, input.data ) );

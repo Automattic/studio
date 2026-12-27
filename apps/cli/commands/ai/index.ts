@@ -60,9 +60,12 @@ import {
 	fetchStudioAssistantQuota,
 } from '@studio/common/lib/studio-assistant-quota';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
-import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
+import {
+	readAgentAutoMode,
+	readPinnedModelEffort,
+} from '@studio/common/lib/user-settings/user-preferences';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
-import { isBotOnSite, STUDIO_BOT } from '@studio/common/sites/bots';
+import { isBotOnSite, listBotModels, STUDIO_BOT } from '@studio/common/sites/bots';
 import {
 	isOrganizationListed,
 	readOrganizationBots,
@@ -216,7 +219,10 @@ async function resolveWpcomDefaultModel(): Promise< AiModelId > {
 }
 
 // A bot WordPress Studio runs itself, wherever it lives.
-type RunnableBot = Pick< OrganizationBot, 'id' | 'name' | 'provider' | 'model' | 'files' >;
+type RunnableBot = Pick<
+	OrganizationBot,
+	'id' | 'name' | 'provider' | 'model' | 'fallback' | 'files'
+>;
 
 // Who writes a reply in a chat with the organization's bots; Studio's own agent without either.
 interface Replier {
@@ -233,22 +239,19 @@ interface ModelChoice {
 	model: AiModelId;
 }
 
-// The bot's own model, from its own provider or else the chat's. Without one, or when neither can
-// run it, the chat's model.
+type BotModelSettings = Pick< OrganizationBot, 'provider' | 'model' | 'fallback' >;
+
+// The first of the bot's models that can run here, or else the usual one.
 async function resolveBotModel(
-	bot: Pick< OrganizationBot, 'provider' | 'model' >,
-	chat: ModelChoice
+	bot: BotModelSettings,
+	usual: ModelChoice
 ): Promise< ModelChoice > {
-	const model = bot.model;
-	if ( model ) {
-		const own = AI_PROVIDER_IDS.find( ( id ) => id === bot.provider );
-		for ( const provider of own ? [ own, chat.provider ] : [ chat.provider ] ) {
-			if ( ( await offersModel( provider, model ) ) && ( await isProviderConnected( provider ) ) ) {
-				return { provider, model: model as AiModelId };
-			}
+	for ( const { provider, model } of listBotModels( bot, AI_PROVIDER_IDS, usual.provider ) ) {
+		if ( ( await offersModel( provider, model ) ) && ( await isProviderConnected( provider ) ) ) {
+			return { provider, model: model as AiModelId };
 		}
 	}
-	return chat;
+	return usual;
 }
 
 function sumEdits( before?: number, after?: number ) {
@@ -382,7 +385,10 @@ export async function runCommand( options: {
 				: undefined,
 	};
 	const agent = createAgent( { host } );
-	const resumeContext = resolveResumeSessionContext( options.resumeSession );
+	// With multiplayer on, each bot's settings say what it runs on, not the chat.
+	const resumeContext = isMultiplayerEnabled()
+		? {}
+		: resolveResumeSessionContext( options.resumeSession );
 	let currentProvider: AiProviderId =
 		resumeContext.provider ?? ( await resolveInitialAiProvider() );
 	// A pin whose provider can't run (e.g. its key was removed) falls back to
@@ -465,7 +471,9 @@ export async function runCommand( options: {
 						match = file;
 						// Adopt the recorded model only when the provider still
 						// offers it; otherwise keep the (quota-based) default.
-						const sessionModel = readRecordedSessionModel( sm.getEntries() );
+						const sessionModel = isMultiplayerEnabled()
+							? undefined
+							: readRecordedSessionModel( sm.getEntries() );
 						if ( sessionModel && ( await offersModel( currentProvider, sessionModel ) ) ) {
 							quotaDefaultApplicable = false;
 							currentModel = sessionModel;
@@ -502,6 +510,8 @@ export async function runCommand( options: {
 	// (persistProviderPin), and a per-turn write would overwrite it with the
 	// effective provider.
 	async function persistSessionContext(): Promise< void > {
+		// Keeps what was picked in the chat, for when multiplayer is off again.
+		if ( isMultiplayerEnabled() ) return;
 		await append( ( sm ) =>
 			appendStudioEntry( sm, 'studio.session_context', {
 				model: currentModel,
@@ -800,13 +810,13 @@ export async function runCommand( options: {
 			.at( -1 )?.data;
 		const site = ui.activeSite;
 		// A chat with a site's own agent stays with that site's agents.
-		const inOrganization =
-			isMultiplayerEnabled() &&
-			! site?.remoteSite &&
-			! ( site?.id && getSessionSiteAgent( sm.getEntries(), site.id ) );
-		const listed = inOrganization ? await readOrganizationBots() : [];
+		const siteId = site?.remoteSite ?? site?.id;
+		const withStudio =
+			isMultiplayerEnabled() && ! ( siteId && getSessionSiteAgent( sm.getEntries(), siteId ) );
+		const inOrganization = withStudio && ! site?.remoteSite;
+		const listed = withStudio ? await readOrganizationBots() : [];
 		const bots = listed.filter(
-			( bot ) => bot.id !== STUDIO_BOT.id && isBotOnSite( bot, site?.id )
+			( bot ) => inOrganization && bot.id !== STUDIO_BOT.id && isBotOnSite( bot, site?.id )
 		);
 		// Bots that live on the chat's site, while it runs. The home says when they answer too, so
 		// they wait until it's set up.
@@ -816,11 +826,7 @@ export async function runCommand( options: {
 				: [];
 		if ( onSite.length ) await refreshActiveSite( site );
 		const siteBots = site?.running ? onSite : [];
-		// In a chat with other bots, Studio's own agent has a model of its own too.
-		const studio =
-			bots.length || siteBots.length
-				? listed.find( ( { id } ) => id === STUDIO_BOT.id )
-				: undefined;
+		const studio = listed.find( ( { id } ) => id === STUDIO_BOT.id );
 		const runTurn = ( replier?: Replier ) =>
 			runReply(
 				prompt,
@@ -995,14 +1001,16 @@ export async function runCommand( options: {
 		turn: HomeTurn,
 		bot: RunnableBot | undefined,
 		siteBot: LocalSiteBot | undefined,
-		modelOf: Pick< OrganizationBot, 'provider' | 'model' > | undefined,
+		modelOf: BotModelSettings | undefined,
 		message?: string
 	): Promise< boolean > {
 		const sm = await ensureSession();
 		const chat = readRecentMessages( sm.getEntries(), message );
 		try {
-			const chatModel = { provider: currentProvider, model: currentModel };
-			const { provider, model } = modelOf ? await resolveBotModel( modelOf, chatModel ) : chatModel;
+			const usualModel = { provider: currentProvider, model: currentModel };
+			const { provider, model } = modelOf
+				? await resolveBotModel( modelOf, usualModel )
+				: usualModel;
 			return await judgeMessage(
 				await resolveAiConnection( provider, model, { sessionId: sm.getSessionId() } ),
 				bot ? await readBotFiles( bot ) : { name: siteBot?.name ?? STUDIO_BOT.name, files: [] },
@@ -1024,7 +1032,7 @@ export async function runCommand( options: {
 		requestedTurnId: string | undefined,
 		reply: ReplyReference | undefined,
 		replier?: Replier,
-		modelOf?: Pick< OrganizationBot, 'provider' | 'model' >
+		modelOf?: BotModelSettings
 	): Promise< AgentTurnResult > {
 		const isFirst = replier?.isFirst ?? true;
 		// The quota-based default must land before the turn captures its model.
@@ -1032,9 +1040,12 @@ export async function runCommand( options: {
 		await maybeAutoSwitchProvider();
 		const sm = await ensureSession();
 		const sessionId = sm.getSessionId();
-		const chatModel = { provider: currentProvider, model: currentModel };
-		const { provider, model } = modelOf ? await resolveBotModel( modelOf, chatModel ) : chatModel;
-		const thinking = resolveSessionThinking( sm.getEntries(), model );
+		const usualModel = { provider: currentProvider, model: currentModel };
+		const { provider, model } = modelOf ? await resolveBotModel( modelOf, usualModel ) : usualModel;
+		const thinking = isMultiplayerEnabled()
+			? await readPinnedModelEffort( provider, model )
+			: resolveSessionThinking( sm.getEntries(), model );
+		if ( isMultiplayerEnabled() ) ui.currentModel = model;
 		const site = ui.activeSite;
 		const remoteSite = site?.remoteSite;
 		const siteData = await refreshActiveSite( site );
@@ -1504,7 +1515,7 @@ export async function runCommand( options: {
 			const loaded = await loadHydratedAiSession( getSessionsDirectory(), summary.id );
 			session = await agent.sessions.open( summary.filePath );
 			ui.setAutoMode( await readAgentAutoMode( summary.id ) );
-			const context = resolveResumeSessionContext( loaded );
+			const context = isMultiplayerEnabled() ? {} : resolveResumeSessionContext( loaded );
 			if ( context.provider ) {
 				currentProvider = context.provider;
 				ui.currentProvider = currentProvider;

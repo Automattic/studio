@@ -12,7 +12,7 @@ const click = ( name: string ) =>
 	fireEvent.click( within( screen.getByRole( 'dialog' ) ).getByRole( 'button', { name } ) );
 
 it( 'adds, changes and deletes a bot', async () => {
-	let bots: OrganizationBot[] = [];
+	let bots: OrganizationBot[] = [ { id: 'studio', name: 'WordPress Studio', answers: 'always' } ];
 	const connector = createFakeConnector(
 		{
 			user: TEST_USER,
@@ -36,10 +36,7 @@ it( 'adds, changes and deletes a bot', async () => {
 					? bots.map( ( bot ) =>
 							bot.id === id ? { ...bot, name, job, sites, provider, model } : bot
 					  )
-					: [
-							{ id: 'studio', name: 'WordPress Studio', answers: 'always' },
-							{ id: 'ledger', name, job, sites, answers: 'mention' },
-					  ];
+					: [ ...bots, { id: 'ledger', name, job, sites, answers: 'mention' } ];
 				return bots;
 			},
 			deleteOrganizationBot: async ( id ) => ( bots = bots.filter( ( bot ) => bot.id !== id ) ),
@@ -48,6 +45,10 @@ it( 'adds, changes and deletes a bot', async () => {
 	renderWithProviders( <BotsPanel />, { connector } );
 	const add = await screen.findByRole( 'button', { name: 'Add bot' } );
 	await waitFor( () => expect( add ).toBeEnabled() );
+
+	// Alone, WordPress Studio's own agent has only its model to change.
+	expect( screen.getByRole( 'button', { name: 'Actions for WordPress Studio' } ) ).toBeVisible();
+	expect( screen.queryByRole( 'combobox' ) ).not.toBeInTheDocument();
 
 	fireEvent.click( add );
 	type( 'What should it do?', 'Track payments.' );

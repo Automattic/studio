@@ -95,10 +95,12 @@ function studio_read_config( $agent_id ) {
 
 function studio_read_bot_model( $agent_id ) {
 	$config = studio_read_config( $agent_id );
-	return array( 'provider' => (string) ( $config['default_provider'] ?? '' ), 'model' => (string) ( $config['default_model'] ?? '' ) );
+	$model  = array( 'provider' => (string) ( $config['default_provider'] ?? '' ), 'model' => (string) ( $config['default_model'] ?? '' ) );
+	$home   = DataMachine\\Core\\PluginSettings::getModelForMode( 'chat' );
+	return $model + ( $home['provider'] && $home['model'] ? array( 'fallback' => $home ) : array() );
 }
 
-// The model a bot runs on. Without one, it's the chat's.
+// The model a bot runs on. Without one, it's the home's default.
 function studio_save_bot_model( $agent_id, $input ) {
 	$config = studio_read_config( $agent_id );
 	$model  = empty( $input['model'] ) ? array() : array( 'default_provider' => $input['provider'] ?? '', 'default_model' => $input['model'] );

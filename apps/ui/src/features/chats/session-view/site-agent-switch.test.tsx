@@ -112,7 +112,7 @@ it.each( [
 	expect( screen.queryByText( 'WP-CLI failed' ) ).not.toBeInTheDocument();
 } );
 
-it( 'starts a local site’s chat without an agent picker in multiplayer mode', async () => {
+it( 'starts a local site’s chat without an agent or model picker in multiplayer mode', async () => {
 	const connector = localConnector( true, async () => [ { id: 'editor', name: 'Editor' } ], {
 		multiplayer: true,
 	} );
@@ -120,6 +120,11 @@ it( 'starts a local site’s chat without an agent picker in multiplayer mode', 
 	const input = await screen.findByRole( 'combobox', COMPOSER );
 	await waitFor( () => expect( connector.getOrganizationBots ).toHaveBeenCalled() );
 	expect( screen.queryByRole( 'button', { name: 'Agent' } ) ).not.toBeInTheDocument();
+	// Each bot's settings say what it runs on, WordPress Studio's own agent's too when it's alone.
+	expect( screen.queryByRole( 'button', { name: 'Model' } ) ).not.toBeInTheDocument();
+	setComposerText( input, '/' );
+	expect( await screen.findAllByRole( 'option' ) ).not.toHaveLength( 0 );
+	expect( screen.queryByRole( 'option', { name: /^\/?model/i } ) ).not.toBeInTheDocument();
 	setComposerText( input, 'Hello' );
 	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
 	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );

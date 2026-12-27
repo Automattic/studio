@@ -5,7 +5,11 @@ import { isAutomatticianFromToken, readAuthToken } from '@studio/common/lib/auth
 import { fetchStudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AI_CHAT_SLASH_COMMANDS, type SlashCommandContext } from 'cli/ai/slash-commands';
+import {
+	AI_CHAT_SLASH_COMMANDS,
+	getActiveSlashCommands,
+	type SlashCommandContext,
+} from 'cli/ai/slash-commands';
 import { runCommand as runPushCommand } from 'cli/commands/push';
 import { readTerminalNotificationsSetting } from 'cli/lib/notify';
 import { fetchSyncableSites } from 'cli/lib/sync-api';
@@ -581,4 +585,16 @@ describe( '/publish slash command', () => {
 		expect( pickerQuestion.options.map( ( o ) => o.label ) ).toEqual( [ 'Acme', 'Blog' ] );
 		expect( vi.mocked( runPushCommand ).mock.calls[ 0 ][ 2 ] ).toBe( '3' );
 	} );
+} );
+
+it.each( [
+	[ '', [ 'model', 'provider', 'thinking' ] ],
+	[ '1', [] ],
+] )( 'offers a chat’s own model choices only outside multiplayer mode (%j)', ( mode, expected ) => {
+	vi.stubEnv( 'STUDIO_MULTIPLAYER', mode );
+	const choices = getActiveSlashCommands().filter( ( { name } ) =>
+		[ 'model', 'provider', 'thinking' ].includes( name )
+	);
+	expect( choices.map( ( { name } ) => name ) ).toEqual( expected );
+	vi.unstubAllEnvs();
 } );

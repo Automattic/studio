@@ -247,6 +247,18 @@ export async function readDefaultSiteDirectory( sitesRoot: string ): Promise< st
 	return getDefaultSiteDirectory( ( await readConfig() ).preferences, sitesRoot );
 }
 
+/** The thinking level set for one of the user's favorite models in settings, if any. */
+export async function readPinnedModelEffort(
+	provider: string,
+	model: string
+): Promise< ThinkingLevel | undefined > {
+	const { preferences } = await readConfig();
+	const key = provider + ':' + model;
+	return readPinnedModels( preferences ).includes( key )
+		? pinnedModelEffortsSchema.catch( {} ).parse( preferences.pinnedModelEfforts )[ key ]
+		: undefined;
+}
+
 export async function readUserPreferences( {
 	sitesRoot,
 }: UserPreferencesContext ): Promise< UserPreferences > {

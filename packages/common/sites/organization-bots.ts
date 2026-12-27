@@ -28,9 +28,11 @@ const organizationBotsSchema = z.array(
 		answers: z.enum( [ 'always', 'mention', 'never', 'rule' ] ).optional(),
 		// With `rule`, the messages it answers in plain words.
 		rule: z.string().optional(),
-		// The model the bot runs on, and the provider it was picked from. Without them, the chat's.
+		// The model the bot runs on, and the provider it was picked from.
 		provider: z.string().optional(),
 		model: z.string().optional(),
+		// The home's default model, for a bot without its own.
+		fallback: z.object( { provider: z.string(), model: z.string() } ).optional(),
 		// The ids of the only sites whose chats it's in. Without them, it's in every chat.
 		sites: z.array( z.string() ).optional(),
 		files: z.array( botFileSchema ),
@@ -66,10 +68,10 @@ export async function saveOrganizationBots( listed: unknown ): Promise< Organiza
 // What the apps show of a bot.
 export type ListedBot = Pick<
 	OrganizationBot,
-	'id' | 'name' | 'icon' | 'job' | 'answers' | 'rule' | 'provider' | 'model' | 'sites'
+	'id' | 'name' | 'icon' | 'job' | 'answers' | 'rule' | 'provider' | 'model' | 'fallback' | 'sites'
 >;
 
-// The chat's model without them.
+// The home's default model without them.
 const botModelSchema = z.object( {
 	provider: z.string().min( 1 ).optional(),
 	model: z.string().min( 1 ).optional(),
@@ -92,7 +94,7 @@ const botAnswersSchema = z.discriminatedUnion( 'answers', [
 		rule: z.string().trim().min( 1 ).max( 1000 ),
 	} ),
 ] );
-/** The model Studio's own agent runs on in chats with other bots, the only thing to edit there. */
+/** The model Studio's own agent runs on, the only thing to edit there. */
 const studioModelSchema = botModelSchema.extend( { id: z.literal( 'studio' ) } );
 export const botChangeSchema = z.union( [ botAnswersSchema, botDraftSchema, studioModelSchema ] );
 export type BotChange = z.infer< typeof botChangeSchema >;
@@ -105,25 +107,12 @@ async function runOrganizationCommand(
 		return [];
 	}
 	const bots = await runCliCommand( execute, [ 'code', ...args ], organizationBotsSchema );
-	return bots.length > 1
-		? bots.map( ( { id, name, icon, job, answers, rule, provider, model, sites } ) => ( {
-				id,
-				name,
-				icon,
-				job,
-				answers,
-				rule,
-				provider,
-				model,
-				sites,
-		  } ) )
-		: [];
+	return bots.map( ( { files: _files, ...bot } ) => bot );
 }
 
 /**
  * The bots a message can mention, for the apps, through `studio code organization`, which sets the
- * home up the first time. Studio's own agent is one once there's another. None unless
- * multiplayer is on.
+ * home up the first time. Studio's own agent is always one. None unless multiplayer is on.
  */
 export const getOrganizationBots = ( execute: ExecuteCliCommand ) =>
 	runOrganizationCommand( execute, [ 'organization' ] );

@@ -707,7 +707,7 @@ describe( 'AI runCommand — group chat', () => {
 
 	it.each( [
 		[ 'its own model', true, 'anthropic', 'claude-sonnet-5-6' ],
-		[ 'the chat’s model when its provider isn’t connected', false, 'wpcom', 'fast' ],
+		[ 'the usual model when its provider isn’t connected', false, 'wpcom', 'fast' ],
 	] )( 'runs a bot on %s', async ( _, connected, provider, model ) => {
 		( readOrganizationBots as Mock ).mockResolvedValue( [
 			{
@@ -729,12 +729,25 @@ describe( 'AI runCommand — group chat', () => {
 		expect( resolveAiConnection ).toHaveBeenLastCalledWith( provider, model, expect.anything() );
 	} );
 
-	it( 'runs Studio’s own agent on its own model once there are other bots', async () => {
+	it( 'runs Studio’s own agent on its settings, whatever the chat recorded', async () => {
+		const fallback = { provider: 'wpcom', model: 'balanced' };
 		const studio = { id: 'studio', name: 'WordPress Studio', provider: 'wpcom', model: 'strong' };
 		( isProviderConnected as Mock ).mockResolvedValue( true );
-		( readOrganizationBots as Mock ).mockResolvedValue( [ studio ] );
-		await say( 'Hello' );
-		expect( resolveAiConnection ).toHaveBeenLastCalledWith( 'wpcom', 'fast', expect.anything() );
+		( resolveResumeSessionContext as Mock ).mockReturnValue( {
+			provider: 'anthropic',
+			model: 'claude-sonnet-5-6',
+		} );
+		for ( const [ bots, model ] of [
+			[ [], 'fast' ],
+			[ [ { ...studio, model: '', fallback } ], 'balanced' ],
+			[ [ { ...studio, fallback } ], 'strong' ],
+		] as const ) {
+			( readOrganizationBots as Mock ).mockResolvedValue( bots );
+			await say( 'Hello' );
+			expect( resolveAiConnection ).toHaveBeenLastCalledWith( 'wpcom', model, expect.anything() );
+		}
+		( resolveResumeSessionContext as Mock ).mockReturnValue( {} );
+		expect( takeHomeTurn ).not.toHaveBeenCalled();
 
 		( readOrganizationBots as Mock ).mockResolvedValue( [
 			studio,

@@ -475,7 +475,7 @@ export async function takeHomeTurn( input: {
 
 /** One of the bots, with its files as they are now. */
 export async function readBotFiles(
-	bot: Pick< OrganizationBot, 'id' | 'name' | 'files' >
+	bot: Pick< OrganizationBot, 'name' | 'files' >
 ): Promise< SiteBot > {
 	const files = await Promise.all(
 		bot.files.map( async ( file ) => ( {
@@ -488,7 +488,6 @@ export async function readBotFiles(
 	);
 	return {
 		name: bot.name,
-		isStudio: bot.id === STUDIO_BOT.id,
 		files: files.filter( ( { content } ) => content ),
 	};
 }

@@ -10,17 +10,9 @@
 	-webkit-app-region: no-drag;
 }
 
-.organizationName,
 .organizationTrigger {
 	margin-block-end: var( --space-2 );
 	font-weight: var( --font-weight-semibold );
-}
-
-.organizationName {
-	padding: var( --space-2 );
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 
 body:has( .root [data-reordering] ) .siteThumbnail {

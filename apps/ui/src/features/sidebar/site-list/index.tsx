@@ -14,9 +14,15 @@ import {
 	ThumbnailTooltipImage,
 } from '@studio/ds';
 import { useMediaQuery } from '@studio/ds/hooks';
-import { CollapseAllIcon, PlusIcon, SearchIcon, SquarePenIcon } from '@studio/ds/icons';
+import {
+	CollapseAllIcon,
+	PlusIcon,
+	SearchIcon,
+	SiteGlobeIcon,
+	SquarePenIcon,
+} from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { useParams, useRouterState } from '@tanstack/react-router';
+import { Link, useParams, useRouterState } from '@tanstack/react-router';
 import { getProvider } from '@studio/providers';
 import { getEnvironmentLabel, getSiteType, siteAddress } from '@/data/site-environment';
 import { __, _x, sprintf } from '@wordpress/i18n';
@@ -91,9 +97,14 @@ import {
 } from './sidebar-collections';
 import { SiteListGroup } from './sidebar-group';
 import { SidebarReorderableList } from './sidebar-reorderable-list';
-import { SiteSearchOrFilter } from './site-filters';
+import { MIN_ITEMS_FOR_SEARCH, SiteSearchOrFilter } from './site-filters';
 import { SiteSection } from './site-section';
-import { findNamesakes, getSiteRowName, sortSidebarSites } from './site-order';
+import {
+	findNamesakes,
+	getSiteRowName,
+	sortSidebarSites,
+	useOrderedWorkspaceSites,
+} from './site-order';
 import { PinnedSortMenu } from './sort-menu';
 import styles from './style.module.css';
 import { useRevealedSites } from './use-revealed-sites';
@@ -105,7 +116,6 @@ import type { SidebarSection } from '@studio/common/lib/user-settings/sidebar-se
 import type { AiSessionSummary, SiteDetails, UserPreferences } from '@/data/core';
 import { ReorderableList, type ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
-const MIN_ITEMS_FOR_SEARCH = 5;
 const NO_CHATS: AiSessionSummary[] = [];
 
 function getDropSiteIds( row: HTMLElement ): string[] {
@@ -182,7 +192,6 @@ export function SiteList( {
 	const queryClient = useQueryClient();
 	const {
 		customSections: savedSections,
-		siteNames,
 		moveSitesToSection,
 		siteOrder,
 		groupOrder,
@@ -234,20 +243,7 @@ export function SiteList( {
 	} );
 	const updateSitesSortOrder = useUpdateSitesSortOrder();
 
-	const orderedSites = useMemo(
-		() =>
-			sortSidebarSites(
-				[
-					...( local.data ?? [] ),
-					...( live.data ?? [] ).map( ( site ) =>
-						siteNames?.[ site.id ] ? { ...site, name: siteNames[ site.id ] } : site
-					),
-				],
-				siteSort,
-				siteOrder
-			),
-		[ local.data, live.data, siteNames, siteSort, siteOrder ]
-	);
+	const orderedSites = useOrderedWorkspaceSites( local.data, live.data );
 	const hasLiveSites = !! live.data?.length;
 	const useWorkspaceOrder = hasLiveSites || !! siteOrder?.length;
 	const workspaceRanks = useMemo(
@@ -816,12 +812,44 @@ export function SiteList( {
 	const canCollapseAll = sections && hasSeveralUnfoldedSites( siteRows, chatsBySite, revealed );
 	useProvideCollapseAll( active && canCollapseAll ? collapseAll : undefined );
 
+	const chatSite =
+		currentSite && ( ! siteIds || siteIds.has( currentSite.id ) )
+			? currentSite
+			: siteRows[ 0 ]?.site;
+	const organizationNavigation = sections && organization.enabled && (
+		<>
+			<OrganizationSwitcher organization={ organization } />
+			<SidebarMenu>
+				<SidebarMenuItem>
+					<SidebarMenuButton
+						disabled={ ! chatSite }
+						onClick={ () => {
+							if ( ! chatSite ) return;
+							onSiteOpen?.();
+							openNewChat( chatSite.id );
+						} }
+					>
+						<SquarePenIcon />
+						<SidebarMenuLabel>{ __( 'New chat' ) }</SidebarMenuLabel>
+					</SidebarMenuButton>
+				</SidebarMenuItem>
+				<SidebarMenuItem>
+					<SidebarMenuButton
+						render={ <Link to="/workspace/sites" onClick={ () => onSiteOpen?.() } /> }
+						active={ pathname === '/workspace/sites' }
+					>
+						<SiteGlobeIcon />
+						<SidebarMenuLabel>{ __( 'Sites' ) }</SidebarMenuLabel>
+					</SidebarMenuButton>
+				</SidebarMenuItem>
+			</SidebarMenu>
+		</>
+	);
+
 	if ( ! sections || showSkeleton ) {
 		return (
 			<div className={ clsx( styles.root, className ) }>
-				{ sections && organization.enabled && (
-					<OrganizationSwitcher organization={ organization } />
-				) }
+				{ organizationNavigation }
 				{ listContent }
 			</div>
 		);
@@ -1091,7 +1119,7 @@ export function SiteList( {
 
 	return (
 		<div ref={ listRef } className={ clsx( styles.root, className ) }>
-			{ organization.enabled && <OrganizationSwitcher organization={ organization } /> }
+			{ organizationNavigation }
 			<ThumbnailPreviewCard
 				handle={ thumbnailPreview }
 				className={ styles.siteThumbnail }

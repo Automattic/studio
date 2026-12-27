@@ -1,7 +1,7 @@
 import { useQueries } from '@tanstack/react-query';
 import { useRouterState } from '@tanstack/react-router';
 import { formatRemoteSite } from '@studio/providers';
-import { useCallback, useEffect, useState } from 'react';
+import { createContext, useCallback, useEffect, useState } from 'react';
 import { useConnector, type SiteDetails } from '@/data/core';
 import { allRemoteConnectionsQuery } from '@/data/queries/use-remote-sites';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
@@ -92,6 +92,8 @@ export function useSidebarOrganization( {
 		site: switchHome ? undefined : site,
 		siteIds: switchHome ? undefined : siteIds,
 		connections,
+		connectionsLoading,
+		connectionsError: results.some( ( result ) => result.isError && ! result.data ),
 		select: ( id?: string ) => {
 			setSelectionPath( pathname );
 			select( id );
@@ -100,3 +102,4 @@ export function useSidebarOrganization( {
 }
 
 export type SidebarOrganization = ReturnType< typeof useSidebarOrganization >;
+export const SidebarOrganizationContext = createContext< SidebarOrganization | null >( null );

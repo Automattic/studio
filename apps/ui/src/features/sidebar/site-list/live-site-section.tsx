@@ -1,6 +1,5 @@
 import {
 	Badge,
-	Menu,
 	SidebarIconButton,
 	SidebarMenuActions,
 	SidebarMenuButton,
@@ -10,31 +9,28 @@ import {
 	ThumbnailPreviewTrigger,
 	type createThumbnailPreviewHandle,
 } from '@studio/ds';
-import { EllipsisVerticalIcon, SquarePenIcon, TriangleAlertIcon } from '@studio/ds/icons';
+import { SquarePenIcon, TriangleAlertIcon } from '@studio/ds/icons';
 import { useParams } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { useState, type MouseEvent, type PointerEvent } from 'react';
+import { useState } from 'react';
 import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
 import { describePreviewExpiry } from '@/data/live-preview';
 import { getEnvironmentLabel, getSiteType, siteIcons } from '@/data/site-environment';
-import { getRemoteSiteName } from '@/data/remote-site-name';
 import { sitePinKey } from '@/data/queries/use-sidebar-pins';
 import { useSiteConversations } from '@/data/queries/use-site-conversations';
 import { useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useSidebarOpen } from '@/data/use-sidebar-collapsed';
 import { LiveSiteMenuItems, SiteSectionSubmenu, useLiveSiteActions } from '@/features/sites';
-import { BulkMenu, useIsBulkTarget, useRowPressed, useSelectableRow } from './selection';
+import { useRowPressed, useSelectableRow } from './selection';
+import { SiteRowActionsMenu, SiteRowMenu } from './site-row-menu';
 import { memoRow } from './sidebar-reorderable-list';
 import { SiteChats, SiteChatsToggle } from './site-chats';
 import styles from './style.module.css';
 import type { SiteRow } from './sidebar-collections';
 import type { AiSessionSummary } from '@/data/core';
 import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
-
-const stopPropagation = ( event: MouseEvent< HTMLElement > | PointerEvent< HTMLElement > ) =>
-	event.stopPropagation();
 
 // A remote site in live mode: its chats work on it directly, and it has no server to start.
 export const LiveSiteSection = memoRow( function LiveSiteSection( {
@@ -83,7 +79,6 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	const { site } = row;
 	const SiteIcon = siteIcons[ getSiteType( site.liveRemote?.site ) ];
 	const selectable = useSelectableRow( sitePinKey( site.id ) );
-	const bulk = useIsBulkTarget( sitePinKey( site.id ) );
 	const pressed = useRowPressed( sitePinKey( site.id ) );
 	const [ menuOpen, setMenuOpen ] = useState< 'context' | 'actions' | null >( null );
 	const handleMenuChange = ( menu: 'context' | 'actions', open: boolean ) => {
@@ -117,7 +112,6 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 					! pendingChat &&
 					! conversations.some( ( { id } ) => id === activeConversationId ) ) ) );
 	const actions = useLiveSiteActions( site, { onOpen: onSiteOpen } );
-	const siteName = getRemoteSiteName( site );
 	const sectionMenu = <SiteSectionSubmenu siteIds={ [ site.id ] } pinned={ actions.pinned } />;
 
 	return (
@@ -128,59 +122,41 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 				disabled={ menuOpen !== null || !! itemProps?.[ 'data-reorder-preview' ] }
 				render={
 					<SidebarMenuRow>
-						<Menu.ContextMenuRoot
+						<SiteRowMenu
+							actions={ actions }
 							open={ menuOpen === 'context' }
 							onOpenChange={ ( open ) => handleMenuChange( 'context', open ) }
-						>
-							<Menu.ContextMenuTrigger
-								{ ...actions.shortcuts }
-								render={
-									<SidebarMenuButton
-										render={ <div /> }
-										{ ...selectable }
-										active={ highlighted }
-										className={ styles.siteRow }
-										data-has-expiry={ !! expiry || undefined }
-										data-needs-input={ ( ! narrow && needsInput ) || undefined }
-										onClick={ () => onSelectSite( site ) }
-									>
-										<SiteIcon />
-										<div className={ styles.siteText }>
-											<SidebarMenuLabel
-												render={ <button type="button" /> }
-												aria-description={ note ?? __( 'Live site' ) }
-												aria-current={ isChatActive || isContextActive ? 'page' : undefined }
-												aria-pressed={ pressed }
-												aria-keyshortcuts={ placeReorderKeys ?? itemProps?.[ 'data-reorder-keys' ] }
-												data-place-reorder={ placeReorderKeys ? true : undefined }
-												aria-expanded={ ! narrow && onToggle && hasChats ? showChats : undefined }
-											>
-												{ placeLabel ?? rowLabel }
-											</SidebarMenuLabel>
-
-											{ note && <span className={ styles.environment }>{ note }</span> }
-										</div>
-									</SidebarMenuButton>
-								}
-							/>
-							{ bulk ? (
-								<BulkMenu
-									sourceSiteId={ site.id }
-									onClose={ () => setMenuOpen( null ) }
-									onClick={ stopPropagation }
-									onPointerDown={ stopPropagation }
-								/>
-							) : (
-								<Menu.ContextPopup
-									aria-label={ siteName }
-									onClick={ stopPropagation }
-									onPointerDown={ stopPropagation }
-									{ ...actions.shortcuts }
+							trigger={
+								<SidebarMenuButton
+									render={ <div /> }
+									{ ...selectable }
+									active={ highlighted }
+									className={ styles.siteRow }
+									data-has-expiry={ !! expiry || undefined }
+									data-needs-input={ ( ! narrow && needsInput ) || undefined }
+									onClick={ () => onSelectSite( site ) }
 								>
-									<LiveSiteMenuItems actions={ actions } sectionMenu={ sectionMenu } />
-								</Menu.ContextPopup>
-							) }
-						</Menu.ContextMenuRoot>
+									<SiteIcon />
+									<div className={ styles.siteText }>
+										<SidebarMenuLabel
+											render={ <button type="button" /> }
+											aria-description={ note ?? __( 'Live site' ) }
+											aria-current={ isChatActive || isContextActive ? 'page' : undefined }
+											aria-pressed={ pressed }
+											aria-keyshortcuts={ placeReorderKeys ?? itemProps?.[ 'data-reorder-keys' ] }
+											data-place-reorder={ placeReorderKeys ? true : undefined }
+											aria-expanded={ ! narrow && onToggle && hasChats ? showChats : undefined }
+										>
+											{ placeLabel ?? rowLabel }
+										</SidebarMenuLabel>
+
+										{ note && <span className={ styles.environment }>{ note }</span> }
+									</div>
+								</SidebarMenuButton>
+							}
+						>
+							<LiveSiteMenuItems actions={ actions } sectionMenu={ sectionMenu } />
+						</SiteRowMenu>
 						{ narrow ? (
 							onToggle &&
 							( hasChats || loadError ) && (
@@ -213,23 +189,13 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 									label={ sprintf( __( 'New chat for %s' ), rowLabel ) }
 									onClick={ actions.newChat }
 								/>
-								<Menu.Root
-									modal={ false }
+								<SiteRowActionsMenu
+									actions={ actions }
+									open={ menuOpen === 'actions' }
 									onOpenChange={ ( open ) => handleMenuChange( 'actions', open ) }
 								>
-									<Menu.Trigger
-										render={
-											<SidebarIconButton
-												icon={ <EllipsisVerticalIcon /> }
-												label={ sprintf( __( 'Actions for %s' ), rowLabel ) }
-												{ ...actions.shortcuts }
-											/>
-										}
-									/>
-									<Menu.Popup aria-label={ siteName } { ...actions.shortcuts }>
-										<LiveSiteMenuItems actions={ actions } sectionMenu={ sectionMenu } />
-									</Menu.Popup>
-								</Menu.Root>
+									<LiveSiteMenuItems actions={ actions } sectionMenu={ sectionMenu } />
+								</SiteRowActionsMenu>
 							</SidebarMenuActions>
 						) }
 					</SidebarMenuRow>

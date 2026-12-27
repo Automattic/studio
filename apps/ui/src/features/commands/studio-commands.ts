@@ -1,5 +1,5 @@
 import type { usePanelCommand } from '@/data/use-panel-command';
-import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
+import { createAiSessionOwnerLookup } from '@studio/agent/protocol/sessions/owner-site';
 import {
 	AvatarIcon,
 	LoginIcon,
@@ -89,8 +89,9 @@ export function getPaletteChats(
 	sessions: AiSessionSummary[],
 	sites: SiteDetails[]
 ): PaletteChat[] {
+	const findOwner = createAiSessionOwnerLookup( sites );
 	return sessions
-		.map( ( session ) => ( { session, site: findAiSessionOwnerSite( sites, session ) } ) )
+		.map( ( session ) => ( { session, site: findOwner( session ) } ) )
 		.sort(
 			( a, b ) =>
 				( Date.parse( b.session.updatedAt ) || 0 ) - ( Date.parse( a.session.updatedAt ) || 0 )

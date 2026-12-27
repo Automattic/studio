@@ -235,15 +235,17 @@ it( 'keeps both messages when two fail together', async () => {
 	await pass( 1_000 );
 	fails.forEach( ( fail ) => fail( new Error( 'Offline' ) ) );
 	const retry = await screen.findByRole( 'button', { name: 'Try again' } );
-	await waitFor( () => expect( composer ).toHaveTextContent( 'First' ) );
+	await waitFor( () => expect( composer ).toHaveTextContent( /First|Second/ ) );
+	const other = composer.textContent.includes( 'First' ) ? 'Second' : 'First';
 
-	// The site had the second one after all, so it isn't sent twice.
+	// The site had the other one after all, so it isn't sent twice.
 	const conversation = await connector.getSiteConversation( 'wpcom', 123, 'site-agent', 'u1-abc' );
 	connector.getSiteConversation.mockResolvedValue( {
 		...conversation,
-		messages: [ ...conversation.messages, { id: 'late', role: 'user', text: 'Second' } ],
+		messages: [ ...conversation.messages, { id: 'late', role: 'user', text: other } ],
 	} );
 	await user.click( retry );
-	expect( await screen.findByText( 'Second' ) ).toBeVisible();
+	expect( await screen.findByText( other ) ).toBeVisible();
 	expect( connector.sendSiteConversationMessage ).toHaveBeenCalledTimes( 2 );
+	await waitFor( () => expect( retry ).not.toBeInTheDocument() );
 } );

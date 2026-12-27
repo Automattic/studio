@@ -270,9 +270,9 @@ describe( 'Sites workspace', () => {
 			sites.getByRole( 'button', { name: 'Running site', description: 'Local' } )
 		).toBeVisible();
 		await view.user.click(
-			screen.getByRole( 'button', { name: `Switch organization: ${ TEST_USER.displayName }` } )
+			screen.getByRole( 'button', { name: `Organization: ${ TEST_USER.displayName }` } )
 		);
-		await view.user.click( await screen.findByRole( 'menuitemradio', { name: 'North site' } ) );
+		await view.user.click( await screen.findByRole( 'menuitem', { name: 'North site' } ) );
 		expect( sites.getAllByRole( 'listitem' ) ).toHaveLength( 1 );
 
 		fireEvent.contextMenu( pair );

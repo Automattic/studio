@@ -62,7 +62,12 @@ export function SiteStatusButton( {
 
 	if ( site.running && ! actions.busy && ! isSyncPending ) {
 		return (
-			<SiteRowActionsMenu actions={ actions } open={ menuOpen } onOpenChange={ onMenuOpenChange }>
+			<SiteRowActionsMenu
+				actions={ actions }
+				open={ menuOpen }
+				onOpenChange={ onMenuOpenChange }
+				data-state="running"
+			>
 				<LocalRowMenuItems actions={ actions } closeMenu={ () => onMenuOpenChange( false ) } />
 			</SiteRowActionsMenu>
 		);

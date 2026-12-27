@@ -55,7 +55,13 @@ export function SiteRowMenu( {
 	);
 }
 
-export function SiteRowActionsMenu( { actions, open, onOpenChange, children }: RowMenuProps ) {
+export function SiteRowActionsMenu( {
+	actions,
+	open,
+	onOpenChange,
+	children,
+	'data-state': state,
+}: RowMenuProps & { 'data-state'?: 'running' } ) {
 	const name = getSiteRowName( actions.site );
 	return (
 		<Menu.Root modal={ false } open={ open } onOpenChange={ onOpenChange }>
@@ -64,6 +70,7 @@ export function SiteRowActionsMenu( { actions, open, onOpenChange, children }: R
 					<SidebarIconButton
 						icon={ <EllipsisVerticalIcon /> }
 						label={ sprintf( __( 'Actions for %s' ), name ) }
+						data-state={ state }
 						{ ...actions.shortcuts }
 					/>
 				}

@@ -180,7 +180,9 @@ function buildBotSection( bot: SiteBot ): string {
 
 ## Who you are
 
-These files say who you are and what you know.${ memory }${ knowledge }
+These files say who you are and what you know. You are ${
+		bot.name
+	}, whatever the tools are called.${ memory }${ knowledge }
 
 Others reply in this chat too. A <group_chat> note after each message says who wrote the reply to it.
 

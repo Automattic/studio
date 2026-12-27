@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { clearComposerDrafts } from '@/features/composer';
 import { createFakeConnector, TEST_USER } from '@/test/fake-connector';
 import { createTestQueryClient, renderApp } from '@/test/render';
 import type { SiteConversation, SiteConversationSummary, UserPreferences } from '@/data/core';
@@ -14,13 +15,14 @@ const messages: SiteConversation[ 'messages' ] = [
 
 beforeEach( () => {
 	localStorage.clear();
+	clearComposerDrafts();
 	vi.useFakeTimers( { shouldAdvanceTime: true } );
 } );
 afterEach( () => {
 	vi.useRealTimers();
 } );
 
-function setup( { multiplayer = true, path = '/' } = {} ) {
+function setup( { multiplayer = true, path = '/', hasAgents = true } = {} ) {
 	let list: SiteConversationSummary[] = [
 		{ id: 'u1-abc', title: 'Spring menu', updatedAt: FIRST },
 		{ id: 'u1-def', updatedAt: FIRST },
@@ -46,10 +48,12 @@ function setup( { multiplayer = true, path = '/' } = {} ) {
 								url: 'https://example.test',
 								name: 'Bakery',
 								syncSupport: 'syncable',
-								agents: [
-									{ id: 'private-agent', name: 'Private Bot' },
-									{ id: 'site-agent', name: 'Baker Bot' },
-								],
+								agents: hasAgents
+									? [
+											{ id: 'private-agent', name: 'Private Bot' },
+											{ id: 'site-agent', name: 'Baker Bot' },
+									  ]
+									: [],
 							},
 					  ]
 					: [] ) as never,
@@ -123,7 +127,7 @@ it( 'offers to retry a conversation the site can’t return', async () => {
 } );
 
 it( 'asks the site for nothing when multiplayer mode is off', async () => {
-	const { connector } = setup( {
+	const { connector, history } = setup( {
 		multiplayer: false,
 		path: '/sites/wpcom:123/conversations/u1-abc',
 	} );
@@ -131,6 +135,14 @@ it( 'asks the site for nothing when multiplayer mode is off', async () => {
 	await pass( 60_000 );
 	expect( connector.listSiteConversations ).not.toHaveBeenCalled();
 	expect( connector.getSiteConversation ).not.toHaveBeenCalled();
+	expect( connector.runSitesAction ).not.toHaveBeenCalled();
+	// Its address opens a new chat instead of an empty page.
+	expect( decodeURIComponent( history.location.pathname ) ).toBe( '/sites/wpcom:123/new' );
+} );
+
+it( 'says so when no bot can read the conversation', async () => {
+	setup( { hasAgents: false, path: '/sites/wpcom:123/conversations/u1-abc' } );
+	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( 'could not load' );
 } );
 
 it( 'sends a message that mentions a bot, and shows who answers', async () => {
@@ -189,4 +201,24 @@ it( 'puts a message the site didn’t take back in the composer', async () => {
 	await user.type( composer, 'Hello all{Enter}' );
 	expect( await screen.findByText( 'Couldn’t send the message' ) ).toBeVisible();
 	await waitFor( () => expect( composer ).toHaveTextContent( 'Hello all' ) );
+} );
+
+it( 'offers to send a failed message again when the next one is being written', async () => {
+	const { connector, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+	let fail = ( _error: Error ) => {};
+	connector.sendSiteConversationMessage.mockReturnValueOnce(
+		new Promise< void >( ( _resolve, reject ) => ( fail = reject ) )
+	);
+	const composer = await screen.findByRole( 'combobox', { name: 'Message this conversation' } );
+	await user.type( composer, 'Hello all{Enter}' );
+	await user.type( composer, 'Next' );
+	await pass( 1_000 );
+	fail( new Error( 'Offline' ) );
+	await user.click( await screen.findByRole( 'button', { name: 'Try again' } ) );
+	expect( composer ).toHaveTextContent( 'Next' );
+	expect( connector.sendSiteConversationMessage ).toHaveBeenCalledTimes( 2 );
+	expect( connector.sendSiteConversationMessage.mock.lastCall?.[ 4 ] ).toEqual( {
+		text: 'Hello all',
+		mentions: [],
+	} );
 } );

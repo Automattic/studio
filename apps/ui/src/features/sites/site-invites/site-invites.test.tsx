@@ -34,6 +34,7 @@ function setup( {
 		invites: [],
 	};
 	const failures: Error[] = [];
+	let answered: Promise< void > | undefined;
 	connector.runSitesAction.mockImplementation( async ( _provider, action, input = {} ) => {
 		if ( action === 'invites' ) return structuredClone( site );
 		if ( action === 'createChannel' ) {
@@ -45,6 +46,7 @@ function setup( {
 			site.invites = site.invites.filter( ( { id } ) => String( id ) !== input.invite );
 			return { success: true };
 		}
+		await answered;
 		const failure = failures.shift();
 		if ( failure ) throw failure;
 		const invite = {
@@ -71,7 +73,13 @@ function setup( {
 	};
 	const calls = ( action: string ) =>
 		connector.runSitesAction.mock.calls.filter( ( call ) => call[ 1 ] === action );
-	return { user, failures, openMenu, openInvites, calls };
+	// Holds the site's answer to a new invite until the returned function is called.
+	const holdAnswer = () => {
+		let answer = () => {};
+		answered = new Promise( ( resolve ) => ( answer = resolve ) );
+		return answer;
+	};
+	return { user, connector, failures, holdAnswer, openMenu, openInvites, calls };
 }
 
 it( 'makes a link to a new channel once, even when the first invite fails, and cancels it', async () => {
@@ -121,6 +129,45 @@ it( 'emails an invite to an existing channel and all bots', async () => {
 		role: '',
 	} );
 } );
+
+it( 'says what an invite needs before asking the site for it', async () => {
+	const { user, openInvites, calls } = setup();
+	const dialog = await openInvites();
+	const name = await dialog.findByRole( 'textbox', { name: 'New channel name' } );
+	await user.clear( name );
+	await user.click( dialog.getByRole( 'button', { name: 'Create link' } ) );
+	expect( name ).toHaveAccessibleDescription( 'Enter a channel name' );
+	expect( name ).toHaveFocus();
+	const bots = dialog.getByRole( 'group', { name: 'Bots they can chat with' } );
+	expect( bots ).toHaveAccessibleDescription( 'Choose at least one bot' );
+	await user.type( name, 'Kitchen' );
+	await user.click( dialog.getByRole( 'checkbox', { name: 'Baker' } ) );
+	expect( dialog.queryByRole( 'alert' ) ).not.toBeInTheDocument();
+	expect( calls( 'createChannel' ) ).toHaveLength( 0 );
+} );
+
+it.each( [ 'link', 'failure' ] )(
+	'gives the %s of an invite whose dialog was closed',
+	async ( result ) => {
+		const { user, connector, failures, holdAnswer, openInvites } = setup( {
+			channels: [ { id: 3, name: 'Kitchen' } ],
+		} );
+		const answer = holdAnswer();
+		if ( result === 'failure' ) failures.push( new Error( 'Offline' ) );
+		const dialog = await openInvites();
+		await user.click( await dialog.findByRole( 'checkbox', { name: 'Helper' } ) );
+		await user.click( dialog.getByRole( 'button', { name: 'Create link' } ) );
+		await user.keyboard( '{Escape}' );
+		await expect.poll( () => screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
+		answer();
+		if ( result === 'failure' ) {
+			expect( await screen.findByText( 'Couldn’t create invite' ) ).toBeVisible();
+			return;
+		}
+		await user.click( await screen.findByRole( 'button', { name: 'Copy link' } ) );
+		expect( connector.copyText ).toHaveBeenCalledWith( link );
+	}
+);
 
 it( 'offers invites only in multiplayer mode', async () => {
 	const { openMenu } = setup( { multiplayer: false } );

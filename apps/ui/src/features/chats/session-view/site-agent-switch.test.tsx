@@ -4,7 +4,7 @@ import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fa
 import { setComposerText } from '@/test/composer-input';
 import { renderApp } from '@/test/render';
 import { assistantTextEntry, promptEntry, turnClosedEntry } from '@/test/session-entries';
-import type { SessionEntry, SyncSite } from '@/data/core';
+import type { SessionEntry, SyncSite, UserPreferences } from '@/data/core';
 import type { SiteAgent } from '@studio/providers';
 
 const siteId = 'wpcom:123';
@@ -143,6 +143,16 @@ it( 'asks a local site for its agents again each time it starts', async () => {
 	await waitFor( () => expect( connector.getSiteAgents ).toHaveBeenCalledTimes( 2 ) );
 } );
 
+it( 'asks a running local site for its agents again when multiplayer mode is turned on', async () => {
+	const connector = localConnector( true, async () => [ { id: 'editor', name: 'Editor' } ], {
+		experimentalFeatures: { multiplayer: false },
+	} );
+	const { user } = renderApp( { connector, path: '/sites/one/new?settings=general' } );
+	await waitFor( () => expect( connector.getSiteAgents ).toHaveBeenCalledOnce() );
+	await user.click( await screen.findByRole( 'switch', { name: 'Multiplayer mode' } ) );
+	await waitFor( () => expect( connector.getSiteAgents ).toHaveBeenCalledTimes( 2 ) );
+} );
+
 it( 'asks to start a stopped local site before its agent can answer', async () => {
 	const connector = localConnector( false, async () => [ { id: 'editor', name: 'Editor' } ] );
 	const { id } = await connector.createSession( 'one' );
@@ -156,7 +166,7 @@ it( 'asks to start a stopped local site before its agent can answer', async () =
 function localConnector(
 	running: boolean,
 	getSiteAgents: () => Promise< SiteAgent[] >,
-	preferences?: { multiplayer: boolean }
+	preferences?: Partial< UserPreferences >
 ) {
 	const sites = [
 		makeSite( { id: 'one', path: '/sites/one', running } ),

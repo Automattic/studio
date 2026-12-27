@@ -587,6 +587,76 @@ describe( 'sidebar site list', () => {
 		).toBeVisible();
 	} );
 
+	it.each( [ 'unavailable', 'failed' ] )(
+		'keeps the right channel rows when discovery is %s',
+		async ( outcome ) => {
+			const queryClient = new QueryClient( { defaultOptions: { queries: { retry: false } } } );
+			const updatedAt = ago( 1 );
+			const threads = Array.from( { length: 7 }, ( _, index ) => ( {
+				id: `thread-${ index }`,
+				title: `Lunch ${ index }`,
+				updatedAt,
+			} ) );
+			let refreshed = false;
+			const { connector, user } = await setup( {
+				queryClient,
+				user: TEST_USER,
+				preferences: { multiplayer: true },
+				methods: {
+					...liveCopy( 'North Studio', true, [ { id: 'helper', name: 'Site helper' } ] ),
+					listSiteConversations: async () => [
+						{ ...threads[ 0 ] },
+						{ id: 'unfollowed', title: 'Unfollowed', updatedAt, channelId: '42' },
+						{ id: 'direct', title: 'Direct chat', updatedAt },
+					],
+					runSitesAction: async ( _provider, action ) => {
+						if ( action !== 'listChannels' ) return null;
+						if ( outcome === 'unavailable' ) return null;
+						if ( refreshed ) throw new Error( 'Offline' );
+						return [
+							{
+								id: '42',
+								name: 'Kitchen',
+								mainConversationId: 'main',
+								threads: [ ...threads, { id: 'old', title: 'Last week', updatedAt: ago( 8 ) } ],
+							},
+						];
+					},
+				},
+			} );
+			await user.click( screen.getByRole( 'button', { name: 'Chats for North Studio' } ) );
+			const direct = within( await screen.findByRole( 'group', { name: 'North Studio chats' } ) );
+			expect( await direct.findByRole( 'button', { name: 'Direct chat' } ) ).toBeVisible();
+			expect(
+				connector.runSitesAction.mock.calls.filter( ( [ , action ] ) => action === 'listChannels' )
+			).toEqual( [ [ 'wpcom', 'listChannels', { site: '41' } ] ] );
+			if ( outcome === 'unavailable' ) {
+				expect( direct.getByRole( 'button', { name: 'Lunch 0' } ) ).toBeVisible();
+				expect( screen.queryByRole( 'button', { name: 'Kitchen' } ) ).not.toBeInTheDocument();
+				return;
+			}
+			await channelButton( 'Kitchen' );
+			const toggle = screen.getByRole( 'button', { name: 'Threads for Kitchen' } );
+			expect( toggle.parentElement ).toHaveAttribute( 'data-show-on-hover', 'true' );
+			await user.click( toggle );
+			const kitchen = within( screen.getByRole( 'group', { name: 'Kitchen threads' } ) );
+			expect( screen.getAllByRole( 'button', { name: 'Lunch 0' } ) ).toHaveLength( 1 );
+			expect( kitchen.getAllByRole( 'button', { name: /^Lunch/ } ) ).toHaveLength( 5 );
+			await user.click( kitchen.getByRole( 'button', { name: 'Show more' } ) );
+			expect( kitchen.getAllByRole( 'button', { name: /^Lunch/ } ) ).toHaveLength( 7 );
+			expect(
+				screen.queryByRole( 'button', { name: /Last week|Unfollowed/ } )
+			).not.toBeInTheDocument();
+			refreshed = true;
+			await act( () =>
+				queryClient.refetchQueries( {
+					predicate: ( query ) => query.queryKey.at( -1 ) === 'channels',
+				} )
+			);
+			expect( kitchen.getByRole( 'button', { name: 'Lunch 0' } ) ).toBeVisible();
+		}
+	);
+
 	it( 'shows unread and waiting marks on threads and their folded channel', async () => {
 		const unread = chat( 'unread', ago( 0 ) );
 		unread.summary.unread = true;

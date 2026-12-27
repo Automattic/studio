@@ -2,9 +2,10 @@ import { getMentions, mentionPattern } from '@studio/agent/protocol/bot-mention'
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { Button } from '@studio/ds';
 import { DEFAULT_PROVIDER_ID, getDefaultAiModel } from '@studio/providers';
-import { __ } from '@wordpress/i18n';
+import { Link } from '@tanstack/react-router';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { showToast } from '@/data/app-messages';
 import { useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useSiteApprovals } from '@/data/queries/use-site-approvals';
@@ -49,6 +50,44 @@ function SiteMembersDialog( {
 }
 
 type Message = SiteConversation[ 'messages' ][ number ];
+
+function ThreadLink( {
+	siteId,
+	thread,
+}: {
+	siteId: string;
+	thread: NonNullable< Message[ 'thread' ] >;
+} ) {
+	const date = new Date( thread.updatedAt ?? '' );
+	return (
+		<Link
+			className={ styles.threadLink }
+			to="/sites/$siteId/conversations/$conversationId"
+			params={ { siteId, conversationId: thread.id } }
+		>
+			<span>{ thread.title || __( 'Untitled thread' ) }</span>
+			<span className={ styles.threadDetails }>
+				{ sprintf(
+					/* translators: %d: number of messages in the thread. */
+					_n( '%d message', '%d messages', thread.messageCount ),
+					thread.messageCount
+				) }
+				{ Number.isFinite( date.getTime() ) && (
+					<>
+						{ ' ' }
+						·{ ' ' }
+						<time dateTime={ date.toISOString() }>
+							{ new Intl.DateTimeFormat( undefined, {
+								dateStyle: 'medium',
+								timeStyle: 'short',
+							} ).format( date ) }
+						</time>
+					</>
+				) }
+			</span>
+		</Link>
+	);
+}
 
 // Consecutive messages from the same person or agent read as one group.
 function groupMessages( messages: Message[] ) {
@@ -178,7 +217,13 @@ export function SiteConversationView( {
 					<div className={ clsx( sessionStyles.column, sessionStyles.composerColumn ) }>
 						<Composer
 							textOnly
-							ariaLabel={ __( 'Message this conversation' ) }
+							ariaLabel={
+								data.isMain
+									? __( 'Message this channel' )
+									: data.channelId
+									? __( 'Message this thread' )
+									: __( 'Message this conversation' )
+							}
 							draftKey={ draftKey }
 							// The site picks the model, and which of its agents answer.
 							siteAgent={ { agentId: data.agentId } }
@@ -210,20 +255,22 @@ export function SiteConversationView( {
 								{ first.role === 'user' && first.author ? (
 									<span className={ styles.author }>{ first.author }</span>
 								) : null }
-								{ [ first, ...rest ].map( ( { id, role, text } ) =>
-									role === 'user' ? (
-										<UserTurn key={ id } entryId={ id } showActions text={ text } />
-									) : (
-										<AssistantText
-											key={ id }
-											entryId={ id }
-											text={ text }
-											messageText={ text }
-											copyText={ text }
-											agentName={ id === first.id ? agentName( first.agent ) : undefined }
-										/>
-									)
-								) }
+								{ [ first, ...rest ].map( ( { id, role, text, thread } ) => (
+									<Fragment key={ id }>
+										{ role === 'user' ? (
+											<UserTurn entryId={ id } showActions text={ text } />
+										) : (
+											<AssistantText
+												entryId={ id }
+												text={ text }
+												messageText={ text }
+												copyText={ text }
+												agentName={ id === first.id ? agentName( first.agent ) : undefined }
+											/>
+										) }
+										{ thread && <ThreadLink siteId={ siteId } thread={ thread } /> }
+									</Fragment>
+								) ) }
 							</div>
 						) ) }
 						{ site &&

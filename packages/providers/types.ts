@@ -509,11 +509,23 @@ export interface SiteConversationSummary {
 	title?: string;
 	// When its latest message was written.
 	updatedAt?: string;
+	channelId?: string;
 }
+
+export interface SiteChannel {
+	id: string;
+	name: string;
+	mainConversationId: string | null;
+	threads: SiteConversationSummary[];
+}
+
+export type SiteChannelAction = 'listChannels' | 'openChannel' | 'readChannelConversation';
 
 export interface SiteConversation {
 	id: string;
 	updatedAt?: string;
+	channelId?: string;
+	isMain?: boolean;
 	messages: {
 		id: string;
 		role: 'user' | 'assistant';
@@ -522,6 +534,7 @@ export interface SiteConversation {
 		author?: string;
 		// The id of the agent that wrote it.
 		agent?: string;
+		thread?: SiteConversationSummary & { messageCount: number };
 	}[];
 }
 

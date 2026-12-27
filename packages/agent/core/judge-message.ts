@@ -13,7 +13,8 @@ export async function judgeMessage(
 	ai: AiConnection,
 	bot: SiteBot,
 	rule: string,
-	chat: { name: string; text: string }[]
+	chat: { name: string; text: string }[],
+	signal: AbortSignal
 ): Promise< boolean > {
 	const text = chat.map( ( message ) => `[${ message.name }]: ${ message.text }` ).join( '\n\n' );
 	const stream = ( ai.stream ?? createConnectionStream( ai ) )(
@@ -31,7 +32,7 @@ export async function judgeMessage(
 		{
 			apiKey: ai.apiKey,
 			headers: ai.headers,
-			signal: AbortSignal.timeout( TIMEOUT_MS ),
+			signal: AbortSignal.any( [ signal, AbortSignal.timeout( TIMEOUT_MS ) ] ),
 			cacheRetention: 'none',
 		}
 	);

@@ -8,14 +8,25 @@ import { type ConfigSite } from '@studio/common/lib/config/schema';
 import { downloadFile } from '@studio/common/lib/download-file';
 import { pathExists, recursiveCopyDirectory } from '@studio/common/lib/fs-utils';
 import { lockFileAsync, unlockFileAsync } from '@studio/common/lib/lockfile';
+import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
+import { isNetworkError } from '@studio/common/lib/network-utils';
 import { createPassword } from '@studio/common/lib/passwords';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
+import { STUDIO_BOT, isBotOnSite } from '@studio/common/sites/bots';
 import {
+	chatMemberPoliciesSchema,
+	isOrganizationListed,
+	readOrganizationBots,
+	replaceFile,
 	saveOrganizationBots,
 	type BotChange,
+	type ChatMemberPolicies,
+	type ChatMembersInput,
 	type OrganizationBot,
 } from '@studio/common/sites/organization-bots';
+import type { LocalSiteBot } from '@studio/common/sites/site-agents';
+import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import { connectToDaemon, isProcessRunning, stopProcess } from 'cli/lib/daemon-client';
 import { installFromZip } from 'cli/lib/dependency-management/install-from-zip';
@@ -23,10 +34,11 @@ import { getWordPressVersionPath } from 'cli/lib/dependency-management/paths';
 import { getAvailablePorts } from 'cli/lib/native-php/worker-ports';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
-import { setUpSite, startHiddenServer } from 'cli/lib/wordpress-server-manager';
+import { getProcessName, setUpSite, startHiddenServer } from 'cli/lib/wordpress-server-manager';
+import { ExpectedLoggerError } from 'cli/lib/logger-error';
 import { Logger } from 'cli/logger';
 import { HOME_HEADER, HOME_MU_PLUGIN } from './php';
-import type { SiteBot } from '@studio/agent/core/system-prompt';
+import type { Knowledge, MemoryChange, SiteBot } from '@studio/agent/core/system-prompt';
 
 // The plugins WordPress.com installs for a site's agent too. Data Machine brings the Agents API,
 // which keeps the bots, the chats' members and who answers. Intelligence keeps the knowledge the
@@ -88,42 +100,79 @@ async function runHomeWp(
 	return { stdout, stderr, exitCode };
 }
 
-async function installPlugin( { slug, url, sha256 }: ( typeof PLUGINS )[ number ] ) {
-	const zip = path.join( getOrganizationDirectory(), `${ slug }.zip` );
-	try {
-		await downloadFile( url, zip );
-		const hash = crypto.createHash( 'sha256' );
-		await pipeline( createReadStream( zip ), hash );
-		if ( hash.digest( 'hex' ) !== sha256 ) {
-			throw new Error( `The ${ slug } download is damaged.` );
-		}
-		const target = path.join( getHomePath(), 'wp-content', 'plugins', slug );
-		await fs.rm( target, { recursive: true, force: true } );
-		await installFromZip( zip, slug, target, ( folder ) =>
-			pathExists( path.join( folder, `${ slug }.php` ) )
-		);
-	} finally {
-		await fs.rm( zip, { force: true } );
+const getZipPath = ( slug: string ) => path.join( getOrganizationDirectory(), `${ slug }.zip` );
+
+async function downloadPlugin( { slug, url, sha256 }: ( typeof PLUGINS )[ number ] ) {
+	const zip = getZipPath( slug );
+	await downloadFile( url, zip ).catch( ( error ) => {
+		throw isNetworkError( error )
+			? new ExpectedLoggerError(
+					__(
+						'WordPress Studio couldn’t download what your bots need. Check your internet connection and try again.'
+					)
+			  )
+			: error;
+	} );
+	const hash = crypto.createHash( 'sha256' );
+	await pipeline( createReadStream( zip ), hash );
+	if ( hash.digest( 'hex' ) !== sha256 ) {
+		throw new Error( `The ${ slug } download is damaged.` );
+	}
+}
+
+async function installPlugin( { slug }: ( typeof PLUGINS )[ number ] ) {
+	const target = path.join( getHomePath(), 'wp-content', 'plugins', slug );
+	await fs.rm( target, { recursive: true, force: true } );
+	await installFromZip( getZipPath( slug ), slug, target, ( folder ) =>
+		pathExists( path.join( folder, `${ slug }.php` ) )
+	);
+}
+
+// All of them, even when one fails, so none is still at it once the lock is released.
+async function forPlugins(
+	plugins: typeof PLUGINS,
+	run: ( plugin: ( typeof PLUGINS )[ number ] ) => Promise< void >
+) {
+	const failed = ( await Promise.allSettled( plugins.map( run ) ) ).find(
+		( { status } ) => status === 'rejected'
+	);
+	if ( failed ) {
+		throw ( failed as PromiseRejectedResult ).reason;
 	}
 }
 
 async function setUpHome( logger: Logger< string > ) {
 	const site = getHomeSite();
-	// `ready.json` is written last, so without it WordPress is new or half set up.
-	if ( ! ( await pathExists( getReadyPath() ) ) ) {
-		await fs.rm( site.path, { recursive: true, force: true } );
-		await recursiveCopyDirectory( getWordPressVersionPath( DEFAULT_WORDPRESS_VERSION ), site.path );
-		await keepSqliteIntegrationUpdated( site.path );
-		await setUpSite(
-			// Data Machine names the site's default agent after its administrator.
-			{ ...site, adminUsername: 'studio', adminPassword: createPassword() },
-			logger,
-			{ wpVersion: DEFAULT_WORDPRESS_VERSION }
+	const { plugins: installed = [] } = await readReady();
+	const plugins = PLUGINS.filter( ( { sha256 } ) => ! installed.includes( sha256 ) );
+	try {
+		// First, so an update that can't download leaves the bots working as they were.
+		await forPlugins( plugins, downloadPlugin );
+		// `ready.json` is written last, so without it WordPress is new or half set up.
+		if ( ! ( await pathExists( getReadyPath() ) ) ) {
+			// Left by a setup that was stopped.
+			await stopProcess( getProcessName( site.id ) );
+			await fs.rm( site.path, { recursive: true, force: true } );
+			await recursiveCopyDirectory(
+				getWordPressVersionPath( DEFAULT_WORDPRESS_VERSION ),
+				site.path
+			);
+			await keepSqliteIntegrationUpdated( site.path );
+			await setUpSite(
+				// Data Machine names the site's default agent after its administrator.
+				{ ...site, adminUsername: 'studio', adminPassword: createPassword() },
+				logger,
+				{ wpVersion: DEFAULT_WORDPRESS_VERSION }
+			);
+		}
+		// An update replaces the plugins and Studio's own file. The bots' files are outside WordPress.
+		await stopProcess( SERVER_PROCESS );
+		await forPlugins( plugins, installPlugin );
+	} finally {
+		await Promise.all(
+			plugins.map( ( { slug } ) => fs.rm( getZipPath( slug ), { force: true } ) )
 		);
 	}
-	// An update replaces the plugins and Studio's own file. The bots' files are outside WordPress.
-	await stopProcess( SERVER_PROCESS );
-	await Promise.all( PLUGINS.map( installPlugin ) );
 	const muPlugins = path.join( site.path, 'wp-content', 'mu-plugins' );
 	await fs.mkdir( muPlugins, { recursive: true } );
 	await fs.writeFile( path.join( muPlugins, '0-studio-organization.php' ), HOME_MU_PLUGIN );
@@ -135,17 +184,30 @@ async function setUpHome( logger: Logger< string > ) {
 	if ( exitCode !== 0 ) {
 		throw new Error( `The organization's plugins didn't start: ${ stderr.trim() }` );
 	}
-	await fs.writeFile( getReadyPath(), JSON.stringify( { setup: SETUP } ) );
+	await replaceFile(
+		getReadyPath(),
+		JSON.stringify( { setup: SETUP, plugins: PLUGINS.map( ( { sha256 } ) => sha256 ) } )
+	);
 }
 
-async function isHomeReady(): Promise< boolean > {
-	const ready = await fs.readFile( getReadyPath(), 'utf8' ).catch( () => '{}' );
-	return JSON.parse( ready ).setup === SETUP;
+const readySchema = z.object( { setup: z.string(), plugins: z.array( z.string() ) } ).partial();
+
+// What the last finished setup left. One that can't be read is out of date.
+async function readReady(): Promise< z.infer< typeof readySchema > > {
+	try {
+		return readySchema.parse( JSON.parse( await fs.readFile( getReadyPath(), 'utf8' ) ) );
+	} catch {
+		return {};
+	}
 }
 
-async function withHomeLock< T >( run: () => Promise< T > ): Promise< T > {
+/** Whether the home is set up, as this version of Studio does it, and has listed its bots. */
+export const isHomeReady = async () =>
+	( await readReady() ).setup === SETUP && ( await isOrganizationListed() );
+
+async function withLock< T >( name: string, run: () => Promise< T > ): Promise< T > {
 	await fs.mkdir( getOrganizationDirectory(), { recursive: true } );
-	const lock = path.join( getOrganizationDirectory(), 'setup.lock' );
+	const lock = path.join( getOrganizationDirectory(), name );
 	// Another process may be setting it up, which takes about a minute.
 	await lockFileAsync( lock, { wait: 5 * 60_000 } );
 	try {
@@ -155,17 +217,33 @@ async function withHomeLock< T >( run: () => Promise< T > ): Promise< T > {
 	}
 }
 
+const withHomeLock = < T >( run: () => Promise< T > ) => withLock( 'setup.lock', run );
+
+// A chat can still be running when it's turned off.
+function assertMultiplayerEnabled() {
+	if ( ! isMultiplayerEnabled() ) {
+		throw new Error( __( 'Multiplayer mode is off.' ) );
+	}
+}
+
 /** Sets the organization's hidden WordPress up, or updates it, unless that's done. */
 export async function ensureOrganizationHome( logger: Logger< string > ): Promise< void > {
 	if ( await isHomeReady() ) {
 		return;
 	}
-	await withHomeLock( async () => {
-		if ( ! ( await isHomeReady() ) ) {
-			await connectToDaemon();
-			await setUpHome( logger );
+	const updated = await withHomeLock( async () => {
+		if ( ( await readReady() ).setup === SETUP ) {
+			return false;
 		}
+		assertMultiplayerEnabled();
+		await connectToDaemon();
+		await setUpHome( logger );
+		return true;
 	} );
+	// Another version may list its bots in another way.
+	if ( updated || ! ( await isOrganizationListed() ) ) {
+		await listOrganizationBots();
+	}
 }
 
 const serverSchema = z.object( { port: z.number(), secret: z.string() } );
@@ -187,6 +265,7 @@ async function getServer( logger: Logger< string > ) {
 			if ( running ) {
 				return running;
 			}
+			assertMultiplayerEnabled();
 			await connectToDaemon();
 			await stopProcess( SERVER_PROCESS );
 			// Any free port outside the ones sites get, since a stopped site still needs its own.
@@ -204,10 +283,24 @@ async function getServer( logger: Logger< string > ) {
 	);
 }
 
-const answerSchema = z.object( { result: z.unknown(), error: z.string().optional() } );
+/** Stops the home's server, unless multiplayer was turned on again. */
+export async function stopOrganizationHome(): Promise< void > {
+	await withHomeLock( async () => {
+		if ( ! isMultiplayerEnabled() && ( await pathExists( getServerPath() ) ) ) {
+			await connectToDaemon();
+			await stopProcess( SERVER_PROCESS );
+			await fs.rm( getServerPath(), { force: true } );
+		}
+	} );
+}
+
+const answerSchema = z.object( { result: z.unknown().optional(), error: z.string().optional() } );
 
 async function askHome(
-	input: { do: 'bots' | 'save' | 'delete' | 'turn' } & Record< string, unknown >
+	input: { do: 'bots' | 'save' | 'delete' | 'memory' | 'knowledge' | 'turn' | 'members' } & Record<
+		string,
+		unknown
+	>
 ) {
 	const { port, secret } = await getServer( new Logger() );
 	const response = await fetch( `http://localhost:${ port }/`, {
@@ -233,19 +326,53 @@ export async function runOrganizationWpCli( args: string[] ): Promise< number > 
 	return await command.exitCode;
 }
 
+// One at a time, so an older list never replaces a newer one.
+const askForBots = ( input: Parameters< typeof askHome >[ 0 ] ) =>
+	withLock( 'bots.lock', async () => saveOrganizationBots( await askHome( input ) ) );
+
 /** The organization's bots as its home lists them now. */
 export async function listOrganizationBots(): Promise< OrganizationBot[] > {
-	return saveOrganizationBots( await askHome( { do: 'bots' } ) );
+	return askForBots( { do: 'bots' } );
 }
 
 /** Adds a bot, or changes the one with that id. Resolves with the bots there are now. */
 export async function saveHomeBot( change: BotChange ): Promise< OrganizationBot[] > {
-	return saveOrganizationBots( await askHome( { ...change, do: 'save' } ) );
+	return askForBots( { ...change, do: 'save' } );
 }
 
 /** Deletes a bot, its instructions and its memory. Resolves with the bots left. */
 export async function deleteHomeBot( id: string ): Promise< OrganizationBot[] > {
-	return saveOrganizationBots( await askHome( { id, do: 'delete' } ) );
+	return askForBots( { id, do: 'delete' } );
+}
+
+/** Changes a section of one of a bot's own files. */
+export async function saveHomeBotMemory( id: string, change: MemoryChange ): Promise< void > {
+	// A home set up before bots could do this is updated first.
+	await ensureOrganizationHome( new Logger() );
+	await askForBots( { ...change, id, do: 'memory' } );
+}
+
+const knowledgeSchema = z.object( {
+	documents: z
+		.array( z.object( { id: z.number(), title: z.string(), excerpt: z.string().optional() } ) )
+		.optional(),
+	title: z.string().optional(),
+	content: z.string().optional(),
+	changed: z.string().optional(),
+	changedBy: z.string().optional(),
+} );
+
+/** The documents the home's bots share. What a bot changes there has its name on it. */
+export function getHomeKnowledge( { id, name }: { id: string; name: string } ): Knowledge {
+	const ask = async ( input: object ) => {
+		await ensureOrganizationHome( new Logger() );
+		return askHome( { ...input, id, name, do: 'knowledge' } );
+	};
+	return {
+		read: async ( input ) => knowledgeSchema.parse( await ask( input ) ),
+		save: async ( change ) =>
+			z.object( { id: z.number(), title: z.string() } ).parse( await ask( change ) ),
+	};
 }
 
 const homeTurnSchema = z.object( {
@@ -267,9 +394,61 @@ export interface EndedHomeTurn {
 	mentions?: string[];
 }
 
+/** Gets the home ready for a chat's turns. */
+export async function prepareHome(): Promise< void > {
+	try {
+		await ensureOrganizationHome( new Logger() );
+	} catch ( error ) {
+		// The bots of a home that can't be updated now still answer.
+		if ( ! ( await isOrganizationListed() ) ) {
+			throw error;
+		}
+	}
+}
+
+export async function getHomeChatMembers(
+	input: ChatMembersInput & { chat?: string; siteBots: LocalSiteBot[] }
+): Promise< ChatMemberPolicies > {
+	assertMultiplayerEnabled();
+	const siteBots = input.siteBots.map( ( { id, policy } ) => ( { id, policy } ) );
+	if ( input.changes ) {
+		await ensureOrganizationHome( new Logger() );
+	} else if ( ! ( await isHomeReady() ) ) {
+		const bots = await readOrganizationBots();
+		if ( ! bots.length ) bots.push( { ...STUDIO_BOT, files: [] } );
+		return chatMemberPoliciesSchema.parse(
+			Object.fromEntries( [
+				...bots
+					.filter( ( bot ) => isBotOnSite( bot, input.site ) )
+					.map( ( { id, answers, rule } ) => [
+						id,
+						{
+							policy: {
+								respond:
+									answers === 'rule'
+										? 'always'
+										: answers ?? ( id === STUDIO_BOT.id ? 'always' : 'mention' ),
+								criteria: rule,
+							},
+							overrides: {},
+						},
+					] ),
+				...siteBots.map( ( { id, policy } ) => [
+					id,
+					{ policy: { respond: 'mention', ...policy }, overrides: {} },
+				] ),
+			] )
+		);
+	}
+	const run = async () =>
+		chatMemberPoliciesSchema.parse( await askHome( { ...input, siteBots, do: 'members' } ) );
+	return input.changes ? withLock( 'chat.lock', run ) : run();
+}
+
 /** Ends a turn, sends a message, or both, and resolves with the chat and whose turn is next. */
 export async function takeHomeTurn( input: {
 	chat?: string;
+	session?: string;
 	ended?: EndedHomeTurn;
 	message?: string;
 	mentions?: string[];
@@ -277,29 +456,39 @@ export async function takeHomeTurn( input: {
 	site?: string;
 	// The bots of that site, which only this chat has.
 	siteBots?: { id: string; name: string; policy: Record< string, unknown > }[];
-} ): Promise< { chat: string; turn: HomeTurn | null } > {
-	return z.object( { chat: z.string(), turn: homeTurnSchema.nullable() } ).parse(
-		await askHome( {
-			...input,
-			do: 'turn',
-			mentions: input.mentions ?? [],
-			siteBots: input.siteBots?.map( ( { id, name, policy } ) => ( { id, name, policy } ) ) ?? [],
-			ended: input.ended && { ...input.ended, mentions: input.ended.mentions ?? [] },
-		} )
+} ): Promise< { chat: string; turn: HomeTurn | null; studioFallback: boolean } > {
+	return withLock( 'chat.lock', async () =>
+		z
+			.object( { chat: z.string(), turn: homeTurnSchema.nullable(), studioFallback: z.boolean() } )
+			.parse(
+				await askHome( {
+					...input,
+					do: 'turn',
+					mentions: input.mentions ?? [],
+					siteBots:
+						input.siteBots?.map( ( { id, name, policy } ) => ( { id, name, policy } ) ) ?? [],
+					ended: input.ended && { ...input.ended, mentions: input.ended.mentions ?? [] },
+				} )
+			)
 	);
 }
 
 /** One of the bots, with its files as they are now. */
 export async function readBotFiles(
-	bot: Pick< OrganizationBot, 'name' | 'files' >
+	bot: Pick< OrganizationBot, 'id' | 'name' | 'files' >
 ): Promise< SiteBot > {
 	const files = await Promise.all(
 		bot.files.map( async ( file ) => ( {
-			...file,
+			filename: file.filename,
+			layer: file.layer,
 			content: (
 				file.content ?? ( await fs.readFile( file.path, 'utf8' ).catch( () => '' ) )
 			).trim(),
 		} ) )
 	);
-	return { name: bot.name, files: files.filter( ( { content } ) => content ) };
+	return {
+		name: bot.name,
+		isStudio: bot.id === STUDIO_BOT.id,
+		files: files.filter( ( { content } ) => content ),
+	};
 }

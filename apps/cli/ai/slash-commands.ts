@@ -7,6 +7,7 @@ import {
 import { changeAiSettings } from '@studio/common/lib/ai-provider-tracks';
 import { describeAccount, disconnectProvider } from '@studio/common/lib/ai-settings';
 import { isAutomatticianFromToken, readAuthToken } from '@studio/common/lib/auth-token';
+import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { readProviderConfig } from '@studio/common/lib/provider-config';
 import {
 	clampQuotaFraction,
@@ -91,7 +92,11 @@ export interface SlashCommandDef {
 export function getActiveSlashCommands(): SlashCommandDef[] {
 	// Alphabetical order is what the autocomplete shows for a bare `/`; once
 	// the user types a query, fuzzy-match scoring takes over the ordering.
-	return [ ...AI_CHAT_SLASH_COMMANDS ].sort( ( a, b ) => a.name.localeCompare( b.name ) );
+	// With multiplayer on, each bot's settings say what it runs on.
+	const unavailable = isMultiplayerEnabled() ? [ 'model', 'provider', 'thinking' ] : [];
+	return AI_CHAT_SLASH_COMMANDS.filter( ( { name } ) => ! unavailable.includes( name ) ).sort(
+		( a, b ) => a.name.localeCompare( b.name )
+	);
 }
 
 function isPromptAbortError( error: unknown ): boolean {

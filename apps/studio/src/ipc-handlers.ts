@@ -129,6 +129,9 @@ import { undoSessionImage } from '@studio/common/sites/gallery-edit';
 import {
 	deleteOrganizationBot as deleteBot,
 	getOrganizationBots as listOrganizationBots,
+	getOrganizationChatMembers as organizationChatMembers,
+	chatMembersInputSchema,
+	type ChatMembersInput,
 	saveOrganizationBot as saveBot,
 	type BotChange,
 	type ListedBot,
@@ -636,6 +639,13 @@ export async function updateSkill(
 
 export async function getOrganizationBots( _event: IpcMainInvokeEvent ): Promise< ListedBot[] > {
 	return listOrganizationBots( executeCliCommand );
+}
+
+export async function getOrganizationChatMembers(
+	_event: IpcMainInvokeEvent,
+	input: ChatMembersInput
+) {
+	return organizationChatMembers( executeCliCommand, chatMembersInputSchema.parse( input ) );
 }
 
 export async function saveOrganizationBot(

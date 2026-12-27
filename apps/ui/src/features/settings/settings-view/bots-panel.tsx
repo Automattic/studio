@@ -1,5 +1,8 @@
 import {
+	Alert,
+	AlertDescription,
 	AlertDialog,
+	AlertTitle,
 	Button,
 	Checkbox,
 	Dialog,
@@ -26,11 +29,13 @@ import {
 	getAiModels,
 	getProviderAccountLabel,
 } from '@studio/providers';
+import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { __, sprintf } from '@wordpress/i18n';
-import { useId, useRef, useState } from 'react';
-import { errorMessage } from '@/data/app-messages';
+import { useEffect, useId, useRef, useState } from 'react';
+import { errorMessage, knownErrorDescription, toast } from '@/data/app-messages';
 import {
 	useOrganizationBots,
+	useIsUpdatingOrganizationBots,
 	useUpdateOrganizationBots,
 } from '@/data/queries/use-organization-bots';
 import { isLiveSiteId, useWorkspaceSites } from '@/data/queries/use-live-sites';
@@ -46,9 +51,6 @@ import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
 import styles from './style.module.css';
 import type { OrganizationBot, SiteDetails } from '@/data/core';
 import type { ComponentProps } from 'react';
-
-// Studio's own agent, which is always there. Only its model and what it answers change here.
-const STUDIO_BOT_ID = 'studio';
 
 const BotAvatar = ( props: ComponentProps< typeof AgentAvatar > ) => (
 	<span className={ styles.botAvatar }>
@@ -94,7 +96,7 @@ function useBotModels( bot?: OrganizationBot ) {
 				model: bot.model,
 				label: findAiModel( bot.model )?.model.label() ?? bot.model,
 				icon: undefined,
-				description: __( 'Not available now, so it uses the chat’s model.' ),
+				description: __( 'Not available now, so it uses the default model.' ),
 			},
 		];
 	}
@@ -116,7 +118,7 @@ function useBotModelField( bot: OrganizationBot | undefined, disabled: boolean )
 				<SettingsSelect
 					label={ __( 'Model' ) }
 					value={ value }
-					options={ [ { value: '', label: __( 'Same as the chat' ) }, ...models ] }
+					options={ [ { value: '', label: __( 'Default' ) }, ...models ] }
 					disabled={ disabled }
 					onChange={ setValue }
 				/>
@@ -125,16 +127,53 @@ function useBotModelField( bot: OrganizationBot | undefined, disabled: boolean )
 	};
 }
 
+// The first save sets the bots' WordPress up. Until then nothing says what Studio's own agent answers.
+function SetupProgress( { bots, saving }: { bots: OrganizationBot[]; saving: boolean } ) {
+	const isFirst = ! bots.find( ( { id } ) => id === STUDIO_BOT.id )?.answers;
+	return saving && isFirst ? (
+		<FieldDescription role="status">
+			{ __( 'Getting your bots ready. This can take a minute.' ) }
+		</FieldDescription>
+	) : null;
+}
+
+// Closing a dialog doesn't stop its save, so a notice says when that fails.
+function useDialogUpdate( failure: string ) {
+	const closed = useRef( false );
+	useEffect( () => {
+		closed.current = false;
+		return () => {
+			closed.current = true;
+		};
+	}, [] );
+	return useUpdateOrganizationBots( {
+		onError: ( error ) => {
+			if ( closed.current ) toast.error( failure, { description: knownErrorDescription( error ) } );
+		},
+	} );
+}
+
+function SaveError( { title, error }: { title: string; error: Error | null } ) {
+	const description = knownErrorDescription( error );
+	return error ? (
+		<Alert variant="destructive">
+			<AlertTitle>{ title }</AlertTitle>
+			{ description && <AlertDescription>{ description }</AlertDescription> }
+		</Alert>
+	) : null;
+}
+
 function StudioBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () => void } ) {
-	const save = useUpdateOrganizationBots();
+	const failure = __( 'Couldn’t save bot' );
+	const save = useDialogUpdate( failure );
 	const { choice, field } = useBotModelField( bot, save.isPending );
 	return (
-		<Dialog open onOpenChange={ ( open ) => ! open && ! save.isPending && onClose() }>
+		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
 			<DialogContent layout="compact">
 				<DialogHeader>
 					<DialogTitle>{ __( 'Edit bot' ) }</DialogTitle>
 					<DialogDescription>
-						{ __( 'The model WordPress Studio uses in chats with your other bots.' ) }
+						{ __( 'The model WordPress Studio uses in your chats.' ) }
 					</DialogDescription>
 				</DialogHeader>
 				<form
@@ -142,12 +181,13 @@ function StudioBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () 
 					onSubmit={ ( event ) => {
 						event.preventDefault();
 						if ( ! save.isPending ) {
-							save.mutate( { id: STUDIO_BOT_ID, ...choice }, { onSuccess: onClose } );
+							save.mutate( { id: STUDIO_BOT.id, ...choice }, { onSuccess: onClose } );
 						}
 					} }
 				>
 					{ field }
-					{ save.error && <FieldError>{ errorMessage( save.error ) }</FieldError> }
+					<SetupProgress bots={ [ bot ] } saving={ save.isPending } />
+					<SaveError title={ failure } error={ save.error } />
 					<DialogFooter>
 						<DialogClose render={ <Button /> } disabled={ save.isPending }>
 							{ __( 'Cancel' ) }
@@ -173,7 +213,8 @@ function BotFormDialog( {
 	onClose: () => void;
 } ) {
 	const id = useId();
-	const save = useUpdateOrganizationBots();
+	const failure = __( 'Couldn’t save bot' );
+	const save = useDialogUpdate( failure );
 	const [ name, setName ] = useState( bot?.name ?? '' );
 	const [ job, setJob ] = useState( bot?.job ?? '' );
 	const model = useBotModelField( bot, save.isPending );
@@ -186,18 +227,24 @@ function BotFormDialog( {
 		.filter( ( site ) => chosen.includes( site ) );
 	const wanted = name.trim();
 	// Two bots with one name can't be told apart when mentioned.
-	const taken = [ ...bots, { id: STUDIO_BOT_ID, name: 'WordPress Studio' } ].some(
+	const taken = bots.some(
 		( other ) =>
 			other.id !== bot?.id && other.name.toLocaleLowerCase() === wanted.toLocaleLowerCase()
 	);
+	const [ submitted, setSubmitted ] = useState( false );
+	const nameInput = useRef< HTMLInputElement >( null );
+	const jobInput = useRef< HTMLTextAreaElement >( null );
+	const noName = ! wanted;
 	// A bot that came from elsewhere may have its job in other words.
-	const ready =
-		!! wanted &&
-		! taken &&
-		( !! job.trim() || ( !! bot && ! bot.job ) ) &&
-		( allSites || !! chosenSites.length );
+	const noJob = ! job.trim() && ! ( bot && ! bot.job );
+	const noSites = ! allSites && ! chosenSites.length;
+	const nameError = taken
+		? __( 'Another bot has this name' )
+		: submitted && noName && __( 'Enter a name' );
+	const jobError = submitted && noJob && __( 'Say what it should do' );
+	const sitesError = submitted && noSites && __( 'Choose at least one site' );
 	return (
-		<Dialog open onOpenChange={ ( open ) => ! open && ! save.isPending && onClose() }>
+		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
 			<DialogContent layout="compact">
 				<DialogHeader>
 					<DialogTitle>{ bot ? __( 'Edit bot' ) : __( 'Add bot' ) }</DialogTitle>
@@ -209,7 +256,12 @@ function BotFormDialog( {
 					className={ styles.providerDialogForm }
 					onSubmit={ ( event ) => {
 						event.preventDefault();
-						if ( ready && ! save.isPending ) {
+						if ( save.isPending ) return;
+						const incomplete = noName || taken || noJob || noSites;
+						setSubmitted( incomplete );
+						if ( noName || taken ) nameInput.current?.focus();
+						else if ( noJob ) jobInput.current?.focus();
+						if ( ! incomplete ) {
 							save.mutate(
 								{
 									id: bot?.id,
@@ -233,15 +285,12 @@ function BotFormDialog( {
 							placeholder={ __( 'Bookkeeper' ) }
 							value={ name }
 							disabled={ save.isPending }
-							aria-invalid={ taken || undefined }
-							aria-describedby={ taken ? `${ id }-taken` : undefined }
+							ref={ nameInput }
+							aria-invalid={ !! nameError || undefined }
+							aria-describedby={ nameError ? `${ id }-name-error` : undefined }
 							onChange={ ( event ) => setName( event.target.value ) }
 						/>
-						{ taken && (
-							<FieldError id={ `${ id }-taken` }>
-								{ __( 'There’s already a bot with this name.' ) }
-							</FieldError>
-						) }
+						<FieldError id={ `${ id }-name-error` }>{ nameError }</FieldError>
 					</Field>
 					<Field>
 						<FieldLabel htmlFor={ `${ id }-job` }>{ __( 'What should it do?' ) }</FieldLabel>
@@ -254,14 +303,20 @@ function BotFormDialog( {
 							) }
 							value={ job }
 							disabled={ save.isPending }
+							ref={ jobInput }
+							aria-invalid={ !! jobError || undefined }
+							aria-describedby={ jobError ? `${ id }-job-error` : undefined }
 							onChange={ ( event ) => setJob( event.target.value ) }
 						/>
+						<FieldError id={ `${ id }-job-error` }>{ jobError }</FieldError>
 					</Field>
 					{ model.field }
 					<Field
 						role="group"
 						aria-labelledby={ `${ id }-sites` }
-						aria-describedby={ `${ id }-sites-help` }
+						aria-describedby={
+							sitesError ? `${ id }-sites-help ${ id }-sites-error` : `${ id }-sites-help`
+						}
 					>
 						<FieldTitle id={ `${ id }-sites` }>{ __( 'Sites' ) }</FieldTitle>
 						<FieldDescription id={ `${ id }-sites-help` }>
@@ -295,18 +350,15 @@ function BotFormDialog( {
 								</Field>
 							) ) }
 						</div>
+						<FieldError id={ `${ id }-sites-error` }>{ sitesError }</FieldError>
 					</Field>
-					{ save.error && <FieldError>{ errorMessage( save.error ) }</FieldError> }
+					<SetupProgress bots={ bots } saving={ save.isPending } />
+					<SaveError title={ failure } error={ save.error } />
 					<DialogFooter>
 						<DialogClose render={ <Button /> } disabled={ save.isPending }>
 							{ __( 'Cancel' ) }
 						</DialogClose>
-						<Button
-							variant="accent"
-							type="submit"
-							loading={ save.isPending }
-							disabled={ ! ready || save.isPending }
-						>
+						<Button variant="accent" type="submit" loading={ save.isPending }>
 							{ bot ? __( 'Save' ) : __( 'Add bot' ) }
 						</Button>
 					</DialogFooter>
@@ -318,11 +370,14 @@ function BotFormDialog( {
 
 function BotRuleDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () => void } ) {
 	const id = useId();
-	const save = useUpdateOrganizationBots();
+	const failure = __( 'Couldn’t save bot' );
+	const save = useDialogUpdate( failure );
 	const [ rule, setRule ] = useState( bot.rule ?? '' );
-	const ready = !! rule.trim() && ! save.isPending;
+	const [ submitted, setSubmitted ] = useState( false );
+	const ruleInput = useRef< HTMLTextAreaElement >( null );
+	const ruleError = submitted && ! rule.trim() && __( 'Say which messages it answers' );
 	return (
-		<Dialog open onOpenChange={ ( open ) => ! open && ! save.isPending && onClose() }>
+		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
 			<DialogContent layout="compact">
 				<DialogHeader>
 					<DialogTitle>
@@ -342,7 +397,11 @@ function BotRuleDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () =>
 					className={ styles.providerDialogForm }
 					onSubmit={ ( event ) => {
 						event.preventDefault();
-						if ( ready ) {
+						if ( save.isPending ) return;
+						setSubmitted( ! rule.trim() );
+						if ( ! rule.trim() ) {
+							ruleInput.current?.focus();
+						} else {
 							save.mutate(
 								{ id: bot.id, answers: 'rule', rule: rule.trim() },
 								{ onSuccess: onClose }
@@ -360,15 +419,19 @@ function BotRuleDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () =>
 							placeholder={ __( 'Questions about invoices, payments or clients.' ) }
 							value={ rule }
 							disabled={ save.isPending }
+							ref={ ruleInput }
+							aria-invalid={ !! ruleError || undefined }
+							aria-describedby={ ruleError ? `${ id }-error` : undefined }
 							onChange={ ( event ) => setRule( event.target.value ) }
 						/>
+						<FieldError id={ `${ id }-error` }>{ ruleError }</FieldError>
 					</Field>
-					{ save.error && <FieldError>{ errorMessage( save.error ) }</FieldError> }
+					<SaveError title={ failure } error={ save.error } />
 					<DialogFooter>
 						<DialogClose render={ <Button /> } disabled={ save.isPending }>
 							{ __( 'Cancel' ) }
 						</DialogClose>
-						<Button variant="accent" type="submit" loading={ save.isPending } disabled={ ! ready }>
+						<Button variant="accent" type="submit" loading={ save.isPending }>
 							{ __( 'Save' ) }
 						</Button>
 					</DialogFooter>
@@ -380,9 +443,10 @@ function BotRuleDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () =>
 
 function DeleteBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () => void } ) {
 	const cancel = useRef< HTMLButtonElement >( null );
-	const remove = useUpdateOrganizationBots();
+	const failure = __( 'Couldn’t delete bot' );
+	const remove = useDialogUpdate( failure );
 	return (
-		<AlertDialog open onOpenChange={ ( open ) => ! open && ! remove.isPending && onClose() }>
+		<AlertDialog open onOpenChange={ ( open ) => ! open && onClose() }>
 			<DialogContent layout="compact" initialFocus={ cancel }>
 				<DialogHeader>
 					<DialogTitle>
@@ -398,7 +462,7 @@ function DeleteBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () 
 						) }
 					</DialogDescription>
 				</DialogHeader>
-				{ remove.error && <FieldError>{ errorMessage( remove.error ) }</FieldError> }
+				<SaveError title={ failure } error={ remove.error } />
 				<DialogFooter>
 					<Button ref={ cancel } disabled={ remove.isPending } onClick={ onClose }>
 						{ __( 'Cancel' ) }
@@ -433,6 +497,7 @@ function SiteBotRows( { site }: { site: SiteDetails } ) {
 export function BotsPanel() {
 	const { data, error, isFetching, refetch } = useOrganizationBots( { enabled: true } );
 	const answers = useUpdateOrganizationBots();
+	const isUpdating = useIsUpdatingOrganizationBots();
 	const sites = useBotSites();
 	const liveSites = useWorkspaceSites()?.filter(
 		( { id, agents } ) => isLiveSiteId( id ) && agents?.length
@@ -441,6 +506,8 @@ export function BotsPanel() {
 		bot?: OrganizationBot;
 		action?: 'delete' | 'rule';
 	} | null >( null );
+	// A dialog shows its own progress until it's closed.
+	const isSavingClosed = isUpdating && ! answers.isPending && ! dialog;
 	const answersChange =
 		answers.variables && 'answers' in answers.variables ? answers.variables : undefined;
 	const getAnswersError = ( { id }: OrganizationBot ) =>
@@ -466,7 +533,7 @@ export function BotsPanel() {
 						__( 'Change which messages %s answers' ),
 						bot.name
 					) }
-					disabled={ answers.isPending }
+					disabled={ isUpdating }
 					onClick={ () => setDialog( { bot, action: 'rule' } ) }
 				/>
 			) }
@@ -488,7 +555,7 @@ export function BotsPanel() {
 				] }
 				// Someone can turn a bot off in its WordPress.
 				placeholder={ __( 'Never' ) }
-				disabled={ answers.isPending }
+				disabled={ isUpdating }
 				onChange={ ( value ) => {
 					if ( value === 'rule' ) setDialog( { bot, action: 'rule' } );
 					else if ( value !== 'never' ) answers.mutate( { id: bot.id, answers: value } );
@@ -501,6 +568,7 @@ export function BotsPanel() {
 			<Menu.Trigger
 				render={
 					<IconButton
+						disabled={ isUpdating }
 						icon={ <EllipsisVerticalIcon /> }
 						label={ sprintf(
 							/* translators: %s: a bot's name. */
@@ -515,7 +583,7 @@ export function BotsPanel() {
 					<PencilIcon />
 					{ __( 'Edit' ) }
 				</Menu.Item>
-				{ bot.id !== STUDIO_BOT_ID && (
+				{ bot.id !== STUDIO_BOT.id && (
 					<>
 						<Menu.Separator />
 						<Menu.Item destructive onClick={ () => setDialog( { bot, action: 'delete' } ) }>
@@ -527,8 +595,8 @@ export function BotsPanel() {
 			</Menu.Popup>
 		</Menu.Root>
 	);
-	const studio = data?.find( ( { id } ) => id === STUDIO_BOT_ID );
-	const bots = ( data ?? [] ).filter( ( { id } ) => id !== STUDIO_BOT_ID );
+	const studio = data?.find( ( { id } ) => id === STUDIO_BOT.id );
+	const bots = ( data ?? [] ).filter( ( { id } ) => id !== STUDIO_BOT.id );
 	const close = () => setDialog( null );
 	return (
 		<div className={ styles.preferencesPanel }>
@@ -545,7 +613,8 @@ export function BotsPanel() {
 				>
 					{ studio && (
 						<>
-							{ renderAnswers( studio ) }
+							{ /* Alone, it answers every message. */ }
+							{ bots.length > 0 && renderAnswers( studio ) }
 							{ renderActions( studio ) }
 						</>
 					) }
@@ -576,9 +645,13 @@ export function BotsPanel() {
 					title={ __( 'Add bot' ) }
 					settingId="add-bot"
 					description={
-						data || error
-							? __( 'Give a bot a name and a job.' )
-							: __( 'Getting your bots ready. The first time takes about a minute.' )
+						isSavingClosed ? (
+							<span role="status">
+								{ __( 'Saving your changes. The first time can take a minute.' ) }
+							</span>
+						) : (
+							__( 'Give a bot a name and a job.' )
+						)
 					}
 					error={ error && ! isFetching ? errorMessage( error ) : undefined }
 				>
@@ -587,7 +660,11 @@ export function BotsPanel() {
 							{ __( 'Retry' ) }
 						</Button>
 					) : (
-						<Button loading={ ! data } disabled={ ! data } onClick={ () => setDialog( {} ) }>
+						<Button
+							loading={ ! data || isSavingClosed }
+							disabled={ ! data || isUpdating }
+							onClick={ () => setDialog( {} ) }
+						>
 							{ __( 'Add bot' ) }
 						</Button>
 					) }
@@ -605,12 +682,12 @@ export function BotsPanel() {
 			) }
 			{ dialog?.bot && dialog.action === 'delete' ? (
 				<DeleteBotDialog bot={ dialog.bot } onClose={ close } />
-			) : dialog?.bot?.id === STUDIO_BOT_ID && ! dialog.action ? (
+			) : dialog?.bot?.id === STUDIO_BOT.id && ! dialog.action ? (
 				<StudioBotDialog bot={ dialog.bot } onClose={ close } />
 			) : dialog?.bot && dialog.action === 'rule' ? (
 				<BotRuleDialog bot={ dialog.bot } onClose={ close } />
 			) : dialog ? (
-				<BotFormDialog bot={ dialog.bot } bots={ bots } onClose={ close } />
+				<BotFormDialog bot={ dialog.bot } bots={ data ?? [] } onClose={ close } />
 			) : null }
 		</div>
 	);

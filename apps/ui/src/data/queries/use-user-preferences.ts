@@ -3,6 +3,7 @@ import type { MutationKey, QueryClient } from '@tanstack/react-query';
 import { fetchSites, SITES_QUERY_KEY } from './use-sites';
 import { USAGE_NOTICE_QUERY_KEY } from './use-usage-notice';
 import { useConnector } from '@/data/core';
+import { SITE_AGENTS_QUERY_KEY } from '@/data/queries/use-site-agents';
 import { ACCOUNT_SITES_QUERY_KEY } from '@/data/queries/user-scoped-query-keys';
 import type {
 	Connector,
@@ -82,12 +83,15 @@ function refreshSidebarSiteOrder( queryClient: QueryClient, connector: Connector
 // Desktop app and `studio ui` share the same config), so the persisted cache paints instantly
 // and a mount/focus refetch reconciles it. Settings save on change, so a
 // background refetch can't wipe in-progress edits.
-export function useUserPreferences() {
-	const connector = useConnector();
-	return useQuery( {
+export function userPreferencesQuery( connector: Connector ) {
+	return {
 		queryKey: USER_PREFERENCES_QUERY_KEY,
 		queryFn: () => connector.getUserPreferences(),
-	} );
+	};
+}
+
+export function useUserPreferences() {
+	return useQuery( userPreferencesQuery( useConnector() ) );
 }
 
 type PreferencesPatch = Partial< WritableUserPreferences > & { source?: PreferenceChangeSource };
@@ -148,6 +152,10 @@ export function useSaveUserPreferences( mutationKey?: MutationKey ) {
 			// The Jetpack Backup pull needs a plan, so the pull engine changes which sites are listed.
 			if ( partial.experimentalFeatureChange?.id === 'reprintPull' ) {
 				void queryClient.invalidateQueries( { queryKey: ACCOUNT_SITES_QUERY_KEY } );
+			}
+			// Studio only tells a chat's runs which bots a local site has when it reads them in multiplayer mode.
+			if ( partial.experimentalFeatureChange?.id === 'multiplayer' ) {
+				void queryClient.invalidateQueries( { queryKey: SITE_AGENTS_QUERY_KEY } );
 			}
 			if ( 'analyticsEnabled' in partial ) {
 				void queryClient.invalidateQueries( { queryKey: USAGE_NOTICE_QUERY_KEY } );

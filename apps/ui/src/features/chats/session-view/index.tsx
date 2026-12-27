@@ -1,8 +1,9 @@
 import { gallerySubmission, pendingGalleryEdit } from './conversation/image-gallery/versions';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
+import { getMentions } from '@studio/agent/protocol/bot-mention';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
-import { findAiModel } from '@studio/providers';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { AI_PROVIDER_IDS, findAiModel } from '@studio/providers';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
 	getEffectiveSessionProvider,
 	offersSessionModel,
@@ -50,7 +51,7 @@ import {
 	useSetSessionThinking,
 } from '@/data/queries/use-sessions';
 import { useOrganizationBots } from '@/data/queries/use-organization-bots';
-import { getSiteBotId, isBotOnSite, STUDIO_BOT } from '@studio/common/sites/bots';
+import { getSiteBotId, isBotOnSite, listBotModels, STUDIO_BOT } from '@studio/common/sites/bots';
 import { useSiteAgents } from '@/data/queries/use-site-agents';
 import { resolveDraftSiteAgent, useSiteChatDraft } from '@/data/queries/use-site-chat-draft';
 import { useConversationAgents } from '@/data/queries/use-site-conversations';
@@ -62,6 +63,7 @@ import {
 	useIsSiteStopping,
 	useStartSite,
 	useStopSiteAction,
+	waitForSiteStart,
 } from '@/data/queries/use-sites';
 import { pinnedModelEffort, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
@@ -90,7 +92,8 @@ import {
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { StoppedSitePreview } from '@/features/sites';
 import type { QueuedPrompt } from '@/data/agent-runs/store';
-import type { OrganizationBot } from '@/data/core';
+import type { SiteBotPolicy } from '@studio/providers';
+import type { AiModelId, OrganizationBot } from '@/data/core';
 import { pendingPreviewChat } from '../pending-preview-chat';
 import { Conversation, PendingTurn } from './conversation';
 import { QueuedPrompts } from './queued-prompts';
@@ -99,6 +102,7 @@ import { getQueuedPromptDraft, updateQueuedPromptDraft } from './queued-prompts/
 import { useGalleryComposer } from './conversation/image-gallery/composer-context';
 import { SessionFrame } from './session-frame';
 import { SessionHeader } from './session-header';
+import { MembersButton, MembersDialog } from '../site-conversation/members';
 import { SelectionReply } from './selection-reply';
 import styles from './style.module.css';
 import { useAnchoredScroll } from './use-anchored-scroll';
@@ -114,6 +118,7 @@ interface SessionViewProps {
 	siteId?: string;
 	headerStart?: ReactNode;
 	hideHeader?: boolean;
+	headerEndTarget?: HTMLElement | null;
 	panelVisible?: boolean;
 }
 
@@ -157,12 +162,74 @@ function ComposerActivity( {
 	);
 }
 
+function LocalMembersDialog( {
+	session,
+	site,
+	bots,
+	onCreate,
+	onClose,
+}: {
+	session?: string;
+	site?: string;
+	bots: OrganizationBot[];
+	onCreate: ( id: string ) => void;
+	onClose: () => void;
+} ) {
+	const connector = useConnector();
+	const { data: user } = useAuthUser();
+	const queryClient = useQueryClient();
+	const queryKey = [ 'organization-chat-members', session, site ];
+	const { data: policies, error } = useQuery( {
+		queryKey,
+		queryFn: () => connector.getOrganizationChatMembers!( { session, site } ),
+		gcTime: 0,
+		retry: false,
+		refetchOnWindowFocus: false,
+		meta: { persist: false },
+	} );
+	return (
+		<MembersDialog
+			members={ {
+				error,
+				data: policies && {
+					canUpdate: true,
+					members: [
+						{
+							type: 'person',
+							id: String( user?.id ?? 'local' ),
+							name: user?.displayName || __( 'You' ),
+						},
+						...bots.flatMap( ( { id, name, icon } ) =>
+							policies[ id ]
+								? [ { type: 'bot' as const, id, name, avatar: icon, ...policies[ id ] } ]
+								: []
+						),
+					],
+				},
+			} }
+			onSave={ async ( changes: Record< string, SiteBotPolicy > ) => {
+				let id = session;
+				if ( ! id ) {
+					id = ( await connector.createSession( site ) ).id;
+					onCreate( id );
+				}
+				await connector.getOrganizationChatMembers!( { session: id, site, changes } );
+				void queryClient.invalidateQueries( {
+					queryKey: [ 'organization-chat-members', id, site ],
+				} );
+			} }
+			onClose={ onClose }
+		/>
+	);
+}
+
 function SessionViewContent( {
 	messageId,
 	sessionId,
 	siteId,
 	headerStart,
 	hideHeader,
+	headerEndTarget,
 	panelVisible = false,
 }: SessionViewProps ) {
 	const queryClient = useQueryClient();
@@ -206,7 +273,12 @@ function SessionViewContent( {
 		sessionId || inOrganization
 			? recordedSiteAgent
 			: resolveDraftSiteAgent( ownerSite, agents, draft );
-	const { data: homeBots } = useOrganizationBots( { enabled: inOrganization } );
+	const { data: listedBots } = useOrganizationBots( { enabled: multiplayer && ! siteAgent } );
+	// The bots to mention: WordPress Studio's own agent is one once there's another.
+	const homeBots = useMemo( () => {
+		if ( ! inOrganization ) return undefined;
+		return listedBots?.length === 1 ? [] : listedBots;
+	}, [ inOrganization, listedBots ] );
 	// The bots that live on the site take part in its chats too, once the home can say when.
 	const organizationBots = useMemo( ():
 		| Array< OrganizationBot & { siteName?: string } >
@@ -298,28 +370,46 @@ function SessionViewContent( {
 	// back to pending; only the first check holds the chat back.
 	const isQuotaLoading = ! siteAgent && isQuotaPending && ! isQuotaFetched;
 	const { data: aiSettings } = useAiSettings();
+	// With multiplayer on, its settings say what Studio's own agent runs on, not the chat.
+	const modelEntries = useMemo(
+		() => ( multiplayer ? [] : data?.entries ?? [] ),
+		[ multiplayer, data?.entries ]
+	);
+	const usualProvider = getEffectiveSessionProvider( modelEntries, aiSettings );
+	const studioModel = multiplayer
+		? listBotModels(
+				listedBots?.find( ( { id } ) => id === STUDIO_BOT.id ),
+				AI_PROVIDER_IDS,
+				usualProvider
+		  ).find(
+				( { provider, model } ) =>
+					aiSettings?.accounts[ provider ].connected &&
+					offersSessionModel( provider, model, aiSettings.accounts[ provider ] )
+		  )
+		: undefined;
 	const sessionProvider =
-		( ! sessionId && draft.provider ) ||
-		getEffectiveSessionProvider( data?.entries ?? [], aiSettings );
+		studioModel?.provider ??
+		( ( ! multiplayer && ! sessionId && draft.provider ) || usualProvider );
 	const isWpcom = ! siteAgent && sessionProvider === 'wpcom';
 	const studioNotice = useComposerNotice( sessionProvider, ownerSite );
 	// A fresh wpcom session defaults to balanced when the paid tiers are
 	// unlocked, fast otherwise.
 	const defaultModel = useMemo(
 		() =>
-			resolveSessionModelForProvider( data?.entries ?? [], sessionProvider, {
+			resolveSessionModelForProvider( modelEntries, sessionProvider, {
 				canUsePaidModels: canUsePaidAiModels( quota, authUser?.email ),
 				account: aiSettings?.accounts[ sessionProvider ],
 			} ),
-		[ data?.entries, sessionProvider, quota, authUser?.email, aiSettings ]
+		[ modelEntries, sessionProvider, quota, authUser?.email, aiSettings ]
 	);
 	const draftModel =
+		! multiplayer &&
 		! sessionId &&
 		draft.model &&
 		offersSessionModel( sessionProvider, draft.model, aiSettings?.accounts[ sessionProvider ] )
 			? draft.model
 			: undefined;
-	const currentModel = draftModel || defaultModel;
+	const currentModel = ( studioModel?.model as AiModelId ) || draftModel || defaultModel;
 	const pinnedThinking = pinnedModelEffort( preferences, sessionProvider, currentModel );
 	const previewRequest = useSyncExternalStore(
 		pendingPreviewChat.subscribe,
@@ -519,12 +609,20 @@ function SessionViewContent( {
 			: undefined;
 	const notice = siteAgent ? stoppedAgentNotice : studioNotice;
 	const { mutate: setThinking } = useSetSessionThinking( sessionId ?? '' );
-	const thinking = sessionId
+	const thinking = multiplayer
+		? pinnedThinking
+		: sessionId
 		? resolveSessionThinking( data?.entries ?? [], currentModel )
 		: draft.thinking ?? pinnedThinking;
 	const sendWithAutoStart = useCallback(
 		async ( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
-			if ( startsOnSend && hasSiteAgent ) {
+			// A bot that lives on the site can only answer once it runs.
+			const mentionsSiteBot = getMentions( prompt ).some(
+				( { id } ) => organizationBots?.some( ( bot ) => bot.siteName && bot.id === id )
+			);
+			if ( mentionsSiteBot && ownerSite && ! startsOnSend ) {
+				await waitForSiteStart( queryClient, ownerSite.id );
+			} else if ( startsOnSend && ( hasSiteAgent || mentionsSiteBot ) ) {
 				await startSiteAsync( ownerSite.id );
 			} else if ( startsOnSend ) {
 				startSite( ownerSite.id );
@@ -538,6 +636,8 @@ function SessionViewContent( {
 		[
 			startsOnSend,
 			hasSiteAgent,
+			organizationBots,
+			queryClient,
 			ownerSite,
 			sendMessage,
 			startSite,
@@ -806,6 +906,25 @@ function SessionViewContent( {
 		</span>
 	);
 
+	const membersButton = inOrganization &&
+		connector.getOrganizationChatMembers &&
+		mentionedBots?.some(
+			// The bots of a stopped site can't say when they answer.
+			( bot ) => bot.id !== STUDIO_BOT.id && ( ! bot.siteName || ownerSite?.running )
+		) && (
+			<MembersButton>
+				{ ( close ) => (
+					<LocalMembersDialog
+						session={ sessionId ?? draft.sessionId }
+						site={ ownerSite?.id }
+						bots={ mentionedBots }
+						onCreate={ ( id ) => updateDraft( { sessionId: id } ) }
+						onClose={ close }
+					/>
+				) }
+			</MembersButton>
+		);
+
 	return (
 		<SessionFrame
 			session={ data?.summary }
@@ -813,12 +932,17 @@ function SessionViewContent( {
 			scrollRef={ setScrollNode }
 			rootRef={ setFrameNode }
 			header={
-				hideHeader ? null : (
+				hideHeader ? (
+					headerEndTarget && membersButton ? (
+						createPortal( membersButton, headerEndTarget )
+					) : null
+				) : (
 					<SessionHeader
 						start={ headerStart }
 						siteName={ data?.summary.ownerSiteName }
 						site={ ownerSite }
 						live={ isLiveSiteId( sessionSummary?.ownerSiteId ) }
+						end={ membersButton }
 					/>
 				)
 			}

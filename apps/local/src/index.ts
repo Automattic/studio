@@ -89,7 +89,10 @@ import {
 	botChangeSchema,
 	deleteOrganizationBot,
 	getOrganizationBots,
+	getOrganizationChatMembers,
+	chatMembersInputSchema,
 	saveOrganizationBot,
+	stopOrganizationWhenOff,
 } from '@studio/common/sites/organization-bots';
 import { CliCommandError, createCliRunner, runCliCommand } from '@studio/common/lib/cli-process';
 import {
@@ -1876,6 +1879,9 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					await options.recordTracksEvent?.( event, props ).catch( () => undefined );
 				},
 			} );
+			if ( parsed.data.experimentalFeatureChange ) {
+				void stopOrganizationWhenOff( execute ).catch( ( error ) => console.error( error ) );
+			}
 			res.status( 204 ).end();
 		} )
 	);
@@ -2894,6 +2900,18 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				return;
 			}
 			res.json( await saveOrganizationBot( execute, draft.data ) );
+		} )
+	);
+
+	api.post(
+		'/organization/chat-members',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const input = chatMembersInputSchema.safeParse( req.body );
+			if ( ! input.success ) {
+				res.status( 400 ).json( { error: 'Invalid chat members request' } );
+				return;
+			}
+			res.json( await getOrganizationChatMembers( execute, input.data ) );
 		} )
 	);
 

@@ -23,12 +23,47 @@ export interface ToolPromptContribution {
 	promptSnippet?: string;
 }
 
+// A section a bot changes in one of its own files.
+export interface MemoryChange {
+	file: 'MEMORY.md' | 'SOUL.md';
+	section: string;
+	content: string;
+	mode: 'append' | 'set';
+}
+
+// A document the organization's bots share.
+interface KnowledgeChange {
+	document?: number;
+	title?: string;
+	find?: string;
+	content: string;
+}
+
+type KnowledgeResult = {
+	documents?: { id: number; title: string; excerpt?: string }[];
+	title?: string;
+	content?: string;
+	changed?: string;
+	changedBy?: string;
+};
+
+export interface Knowledge {
+	read( input: { query?: string; document?: number } ): Promise< KnowledgeResult >;
+	save( change: KnowledgeChange ): Promise< { id: number; title: string } >;
+}
+
 // One of the organization's bots, which Studio's engine answers as.
 export interface SiteBot {
 	name: string;
+	// Studio Code itself, whose files add to the instructions it comes with.
+	isStudio?: boolean;
 	// Who it is and what it knows, in the order WordPress gives them. Those in the `agent` layer
 	// are its own; the others it shares with the organization's other bots.
-	files: { filename: string; layer: string; path: string; content: string }[];
+	files: { filename: string; layer: string; content: string }[];
+	// Changes its own files, where its memory is kept. Without it, it has none.
+	saveMemory?( change: MemoryChange ): Promise< void >;
+	// What it shares with the organization's other bots.
+	knowledge?: Knowledge;
 }
 
 /** How a bot decides whether a message that mentions no one is one it answers. */
@@ -47,7 +82,7 @@ export function buildJudgePrompt( bot: SiteBot, rule: string ): string {
 }
 
 export interface BuildSystemPromptOptions {
-	// The bot that replies, in place of Studio Code.
+	// The bot that replies, with its own files. Studio Code replies without one, too.
 	bot?: SiteBot;
 	// The tools registered for this session; the prompt lists them instead of
 	// hand-writing the list.
@@ -106,7 +141,7 @@ export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): str
 	const tools = renderToolSections( options.tools ?? [] );
 	const userInstructions = buildUserInstructionsSection( options.userInstructions );
 
-	if ( options.bot ) {
+	if ( options.bot && ! options.bot.isStudio ) {
 		return `${ BOT_OPENING } In this chat you are ${
 			options.bot.name
 		}, a bot in the user's organization.${ client }
@@ -128,30 +163,39 @@ ${ SHARED_RULES }
 
 ${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ tools }${
 		options.external ? buildExternalSkillsSection( options.hostSkills ) : ''
-	}${ buildUserSkillsSection( options.userSkills ) }${ userInstructions }
+	}${ buildUserSkillsSection( options.userSkills ) }${ userInstructions }${
+		options.bot ? buildBotSection( options.bot ) : ''
+	}
 `;
 }
 
 function buildBotSection( bot: SiteBot ): string {
-	const memory = bot.files.some( ( { filename, path } ) => filename === 'MEMORY.md' && path );
+	if ( bot.isStudio && ! bot.files.length ) {
+		return '';
+	}
+	const memory = bot.saveMemory
+		? ' Your own files outlast this chat: when you learn something worth keeping, or the user asks you to remember it, save it with save_memory before you say you will remember it.'
+		: '';
+	const knowledge = bot.knowledge
+		? ' What all the user’s bots know is in shared documents. When a request depends on the user’s business, clients, style or decisions, look there with read_knowledge first, even if your memory has an answer: your notes may be out of date, and the documents are right when they differ.'
+		: '';
+	const intro = bot.isStudio
+		? `## Your own files
+
+These files add to the instructions above: what you know, and how the user wants you to work.${ memory }${ knowledge }`
+		: `## Who you are
+
+These files say who you are and what you know. You are ${ bot.name }, not WordPress Studio Code, whatever the tools are called.${ memory }${ knowledge }
+
+Others reply in this chat too. A <group_chat> note after each message says who wrote the reply to it.`;
 	return `
 
-## Who you are
-
-These files say who you are and what you know. You are ${
-		bot.name
-	}, not WordPress Studio Code, whatever the tools are called.${
-		memory
-			? ' Your own files outlast this chat: when you learn something worth keeping, or the user asks you to remember it, change your MEMORY.md with Edit before you say you will remember it.'
-			: ''
-	}
-
-Others reply in this chat too. A <group_chat> note after each message says who wrote the reply to it.
+${ intro }
 
 ${ bot.files
 	.map(
-		( { filename, layer, path, content } ) =>
-			`<file name="${ filename }"${ path ? ` path="${ path }"` : '' }${
+		( { filename, layer, content } ) =>
+			`<file name="${ filename }"${
 				layer === 'agent' ? ' yours="true"' : ''
 			}>\n${ content }\n</file>`
 	)

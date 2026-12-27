@@ -221,6 +221,7 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 	} );
 	const panelExpanded = showPanel && ( ! narrow || chatHidden );
 	const showFullView = showPanel && ! narrow;
+	const [ chatHeaderEnd, setChatHeaderEnd ] = useState< HTMLDivElement | null >( null );
 	const [ tabHeader, setTabHeader ] = useState< HTMLDivElement | null >( null );
 	const routeSiteId = routeSite?.id;
 	useLayoutEffect( () => {
@@ -488,6 +489,7 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 			sessionId={ sessionId }
 			siteId={ workspaceSiteId }
 			hideHeader
+			headerEndTarget={ chatHidden ? null : chatHeaderEnd }
 			panelVisible={ panelExpanded }
 		/>
 	) : (
@@ -496,6 +498,7 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 
 	const content = (
 		<SidebarLayout
+			sessionSiteId={ sessionSiteId ?? sessionSummary?.ownerSiteId }
 			panelToggleRef={ syncSidebarForPanel }
 			panelOpen={ panelVisible }
 			showSidebar={ ! emptyHostedWorkspace }
@@ -543,6 +546,7 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 										<SessionHeader
 											start={ <HeaderSidebarToggle /> }
 											site={ routeSite }
+											end={ <div ref={ setChatHeaderEnd } style={ { display: 'contents' } } /> }
 											reserveSiteActions={ ! showPanel || chatHidden }
 										/>
 									</div>

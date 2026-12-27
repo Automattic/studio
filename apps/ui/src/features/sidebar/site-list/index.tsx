@@ -14,9 +14,15 @@ import {
 	ThumbnailTooltipImage,
 } from '@studio/ds';
 import { useMediaQuery } from '@studio/ds/hooks';
-import { CollapseAllIcon, PlusIcon, SearchIcon, SquarePenIcon } from '@studio/ds/icons';
+import {
+	CollapseAllIcon,
+	PlusIcon,
+	SearchIcon,
+	SiteGlobeIcon,
+	SquarePenIcon,
+} from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { useParams, useRouterState } from '@tanstack/react-router';
+import { Link, useParams, useRouterState } from '@tanstack/react-router';
 import { getProvider } from '@studio/providers';
 import { getEnvironmentLabel, getSiteType, siteAddress } from '@/data/site-environment';
 import { __, _x, sprintf } from '@wordpress/i18n';
@@ -73,21 +79,32 @@ import { ChatRow, RetryLoadingChats } from './chat-row';
 import { LiveSiteSection } from './live-site-section';
 import { useProvideCollapseAll } from './collapse-all';
 import { SiteGroupMenu } from './custom-sections';
+import { ConnectedSiteEntry } from './connected-site-entry';
 import { SidebarSelection } from './selection';
+import { OrganizationSwitcher } from './organization-switcher';
+import type { SidebarOrganization } from './sidebar-organization';
 import {
 	createSiteRows,
 	getActiveSiteKeys,
 	getListedSessions,
 	getSidebarCollections,
+	groupSiteRows,
 	hasSeveralUnfoldedSites,
+	type SiteEntry,
 	mergeVisibleOrder,
+	scopeSidebarCollections,
 	type SiteRow,
 } from './sidebar-collections';
 import { SiteListGroup } from './sidebar-group';
 import { SidebarReorderableList } from './sidebar-reorderable-list';
-import { SiteSearchOrFilter } from './site-filters';
+import { MIN_ITEMS_FOR_SEARCH, SiteSearchOrFilter } from './site-filters';
 import { SiteSection } from './site-section';
-import { findNamesakes, getSiteRowName, sortSidebarSites } from './site-order';
+import {
+	findNamesakes,
+	getSiteRowName,
+	sortSidebarSites,
+	useOrderedWorkspaceSites,
+} from './site-order';
 import { PinnedSortMenu } from './sort-menu';
 import styles from './style.module.css';
 import { useRevealedSites } from './use-revealed-sites';
@@ -99,8 +116,11 @@ import type { SidebarSection } from '@studio/common/lib/user-settings/sidebar-se
 import type { AiSessionSummary, SiteDetails, UserPreferences } from '@/data/core';
 import { ReorderableList, type ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
-const MIN_ITEMS_FOR_SEARCH = 5;
 const NO_CHATS: AiSessionSummary[] = [];
+
+function getDropSiteIds( row: HTMLElement ): string[] {
+	return row.dataset.placeIds?.split( ',' ) ?? [ row.dataset.reorderId! ];
+}
 
 function SiteRowThumbnail( { site }: { site: SiteDetails } ) {
 	const remote = site.liveRemote;
@@ -139,12 +159,14 @@ function SiteRowThumbnail( { site }: { site: SiteDetails } ) {
 }
 
 export function SiteList( {
+	organization,
 	active = true,
 	className,
 	onSiteOpen,
 	reorderable = true,
 	sections = false,
 }: {
+	organization: SidebarOrganization;
 	className?: string;
 	active?: boolean;
 	onSiteOpen?: () => void;
@@ -169,8 +191,7 @@ export function SiteList( {
 	} = useConnector().capabilities;
 	const queryClient = useQueryClient();
 	const {
-		customSections,
-		siteNames,
+		customSections: savedSections,
 		moveSitesToSection,
 		siteOrder,
 		groupOrder,
@@ -185,6 +206,8 @@ export function SiteList( {
 		saveAsync,
 		saveForForm,
 	} = useSidebarPreferences();
+	const { connections, siteIds } = organization;
+	const customSections = siteIds ? undefined : savedSections;
 	const { filters, setFilters } = useSidebarView();
 	const sectionsById = useMemo(
 		() => new Map( customSections?.map( ( section ) => [ section.id, section ] ) ),
@@ -220,20 +243,7 @@ export function SiteList( {
 	} );
 	const updateSitesSortOrder = useUpdateSitesSortOrder();
 
-	const orderedSites = useMemo(
-		() =>
-			sortSidebarSites(
-				[
-					...( local.data ?? [] ),
-					...( live.data ?? [] ).map( ( site ) =>
-						siteNames?.[ site.id ] ? { ...site, name: siteNames[ site.id ] } : site
-					),
-				],
-				siteSort,
-				siteOrder
-			),
-		[ local.data, live.data, siteNames, siteSort, siteOrder ]
-	);
+	const orderedSites = useOrderedWorkspaceSites( local.data, live.data );
 	const hasLiveSites = !! live.data?.length;
 	const useWorkspaceOrder = hasLiveSites || !! siteOrder?.length;
 	const workspaceRanks = useMemo(
@@ -255,7 +265,7 @@ export function SiteList( {
 	);
 	const { pinnedItems, siteRows, chatsBySite, recentChats } = useMemo(
 		() =>
-			getSidebarCollections( rows, sessions, {
+			getSidebarCollections( ...scopeSidebarCollections( rows, sessions, siteIds ), {
 				pins: sections ? pins : [],
 				chatOrder,
 				pinnedSort,
@@ -264,9 +274,21 @@ export function SiteList( {
 					? ( siteId ) => sectionsById.get( sectionBySite.get( siteId ) ?? '' )?.chatSort
 					: undefined,
 			} ),
-		[ rows, sessions, sections, pins, chatOrder, pinnedSort, chatSort, sectionsById, sectionBySite ]
+		[
+			rows,
+			sessions,
+			siteIds,
+			sections,
+			pins,
+			chatOrder,
+			pinnedSort,
+			chatSort,
+			sectionsById,
+			sectionBySite,
+		]
 	);
 	const pinnedIsEmpty =
+		! siteIds &&
 		sections &&
 		!! groupOrder &&
 		! sitesLoading &&
@@ -333,8 +355,14 @@ export function SiteList( {
 
 	const namesakes = useMemo( () => findNamesakes( orderedSites ), [ orderedSites ] );
 	const getRowLabel = ( { site }: SiteRow ) => getSiteRowName( site );
+	const workspaceIds = new Set( orderedSites.map( ( site ) => site.id ) );
+	const connectedIds = new Set(
+		connections.flatMap( ( { liveId, localSiteId } ) =>
+			workspaceIds.has( liveId ) && workspaceIds.has( localSiteId ) ? [ liveId, localSiteId ] : []
+		)
+	);
 	const getFilter = ( sectionId?: string ) =>
-		localMachine ? filters[ sectionId ?? mainGroupId ] ?? 'all' : 'all';
+		localMachine && ! siteIds ? filters[ sectionId ?? mainGroupId ] ?? 'all' : 'all';
 	const setFilter = ( filter: SiteFilter, sectionId?: string ) => {
 		const id = sectionId ?? mainGroupId;
 		setFilters( ( current ) => {
@@ -410,7 +438,12 @@ export function SiteList( {
 			toggle,
 		]
 	);
-	const renderSiteRow = ( row: SiteRow, itemProps?: ReorderableItemProps ) => {
+	const renderSiteRow = (
+		row: SiteRow,
+		itemProps?: ReorderableItemProps,
+		placeLabel?: string,
+		placeReorderKeys?: string
+	) => {
 		const ownsActiveChat = row.site.id === activeChatSiteKey;
 		const isChatActive = ownsActiveChat && ! activeChatIsShortcut && ! showingSite;
 		const expanded = sections && revealed.has( row.site.id );
@@ -418,13 +451,17 @@ export function SiteList( {
 			thumbnailPreview,
 			itemProps,
 			row,
-			hasNamesake: namesakes.has( row.site.id ),
+			hasNamesake:
+				! placeLabel && ( namesakes.has( row.site.id ) || connectedIds.has( row.site.id ) ),
+			placeLabel,
+			placeReorderKeys,
 			chats: chatsBySite.get( row.site.id ) ?? NO_CHATS,
 			narrow,
 			isChatActive,
 			isContextActive: row.site.id === activeContextSiteKey || ( showingSite && ownsActiveChat ),
 			activeSessionId: isChatActive ? activeSessionId : undefined,
-			revealChatId: isChatActive ? revealChatId : undefined,
+			revealChatId:
+				placeLabel && ownsActiveChat ? activeSessionId : isChatActive ? revealChatId : undefined,
 			expanded,
 			loadError: sessionsError,
 			reorderable,
@@ -441,6 +478,80 @@ export function SiteList( {
 			<LiveSiteSection key={ row.site.id } { ...sectionProps } rowLabel={ getRowLabel( row ) } />
 		) : (
 			<SiteSection key={ row.site.id } { ...sectionProps } />
+		);
+	};
+
+	const chatSection = activeChatSiteKey ? sectionBySite.get( activeChatSiteKey ) : undefined;
+	const groupedChatSite =
+		activeChatSiteKey &&
+		connections.length &&
+		groupSiteRows(
+			siteRows.filter(
+				( { site } ) =>
+					sectionBySite.get( site.id ) === chatSection && matchesFilter( site.id, chatSection )
+			),
+			connections
+		).some(
+			( entry ) =>
+				entry.places.length > 1 &&
+				entry.places.some( ( { site } ) => site.id === activeChatSiteKey )
+		)
+			? activeChatSiteKey
+			: undefined;
+	const revealGroupedChat = useEffectEvent( ( siteId: string ) => {
+		const openGroup = chatSection ? openCustom.current.get( chatSection ) : openSites.current;
+		openGroup?.();
+		reveal( siteId );
+	} );
+	const historyKey = useRouterState( {
+		select: ( state ) => ( groupedChatSite ? state.location.state.__TSR_key : undefined ),
+	} );
+	const navigationKey = historyKey ?? pathname;
+	useEffect( () => {
+		if ( groupedChatSite ) revealGroupedChat( groupedChatSite );
+	}, [ groupedChatSite, navigationKey ] );
+
+	const renderEntry = ( entry: SiteEntry, itemProps?: ReorderableItemProps ) => {
+		if ( entry.places.length === 1 ) return renderSiteRow( entry.primary, itemProps );
+		const lives = entry.places.filter( ( { site } ) => site.liveRemote );
+		const locals = entry.places.filter( ( { site } ) => ! site.liveRemote );
+		const placeIds = entry.places.map( ( { site } ) => site.id );
+		return (
+			<ConnectedSiteEntry
+				key={ entry.id }
+				name={ getRowLabel( entry.primary ) }
+				site={ entry.primary.site }
+				placeIds={ placeIds }
+				sessionIds={ entry.places.flatMap( ( row ) => row.sessionIds ) }
+				itemProps={ itemProps }
+				openPlace={ placeIds.some( ( id ) => revealed.has( id ) ) }
+				chatKey={
+					activeChatSiteKey && placeIds.includes( activeChatSiteKey ) ? navigationKey : undefined
+				}
+				onFold={ () => fold( placeIds ) }
+				onOpen={ () => {
+					if ( narrow ) selectSite( entry.primary.site );
+					else openSiteAfterPaint( entry.primary.site );
+				} }
+			>
+				{ [ entry.primary, ...lives.filter( ( row ) => row !== entry.primary ) ].map( ( row ) =>
+					renderSiteRow(
+						row,
+						undefined,
+						getEnvironmentLabel( row.site.liveRemote?.site ) ??
+							( lives.length > 1 ? __( 'Production' ) : __( 'Live' ) ),
+						itemProps?.[ 'data-reorder-keys' ]
+					)
+				) }
+				{ locals.map( ( row ) =>
+					renderSiteRow(
+						row,
+						undefined,
+						locals.length === 1 ? __( 'Local' ) : getRowLabel( row ),
+						itemProps?.[ 'data-reorder-keys' ]
+					)
+				) }
+			</ConnectedSiteEntry>
 		);
 	};
 
@@ -464,10 +575,15 @@ export function SiteList( {
 				</p>
 			);
 		}
+		const entries = groupSiteRows( groupRows, connections );
+		const idsByEntry = new Map(
+			entries.map( ( entry ) => [ entry.id, entry.places.map( ( { site } ) => site.id ) ] )
+		);
+		const hasGroups = entries.length < groupRows.length;
 		if ( ! reorderable ) {
 			return (
 				<SidebarMenu>
-					{ groupRows.map( ( row ) => renderSiteRow( row ) ) }
+					{ entries.map( ( entry ) => renderEntry( entry ) ) }
 					{ footer }
 				</SidebarMenu>
 			);
@@ -475,7 +591,8 @@ export function SiteList( {
 		return (
 			<SidebarReorderableList
 				className={ styles.siteDropList }
-				items={ groupRows }
+				items={ entries }
+				additionalKeyboardHandles={ hasGroups ? '[data-place-reorder]' : undefined }
 				externalDrop={
 					sections && customSections?.length
 						? {
@@ -493,7 +610,10 @@ export function SiteList( {
 
 									const list = hit.closest( `.${ styles.siteDropList }` );
 									if ( ! list ) return;
-									let row = hit.closest< HTMLElement >( `.${ styles.site }` );
+									let row = hit.closest< HTMLElement >( '[data-reorder-id]' );
+									while ( row && row.parentElement !== list ) {
+										row = row.parentElement?.closest( '[data-reorder-id]' ) ?? null;
+									}
 									if ( ! row ) {
 										const rows = Array.from(
 											list.querySelectorAll< HTMLElement >( ':scope > [data-reorder-id]' )
@@ -504,7 +624,6 @@ export function SiteList( {
 											null;
 									}
 									if ( ! row ) return { element: section };
-									if ( row.parentElement !== list ) return;
 									const { top, height } = row.getBoundingClientRect();
 									return { element: row, position: y < top + height / 2 ? 'before' : 'after' };
 								},
@@ -512,23 +631,30 @@ export function SiteList( {
 									const destination =
 										element.closest< HTMLElement >( '[data-site-section]' )?.dataset.siteSection ||
 										undefined;
+									const siteIds = idsByEntry.get( siteId ) ?? [ siteId ];
 									let saved: boolean;
 									if ( position ) {
-										const anchorSiteId = element.dataset.reorderId;
+										const anchors = getDropSiteIds( element );
+										const anchorSiteId = position === 'after' ? anchors.at( -1 ) : anchors[ 0 ];
 										const list = element.parentElement;
 										if ( ! anchorSiteId || ! list ) return false;
 										const order = Array.from(
 											list.querySelectorAll< HTMLElement >( ':scope > [data-reorder-id]' ),
-											( row ) => row.dataset.reorderId!
-										);
+											getDropSiteIds
+										).flat();
 										saved = await saveAsync(
 											{
 												sidebarSectionChange: {
 													type: 'reorderSite',
 													insertion: { anchorSiteId, position },
 													sectionId: destination,
-													siteId,
-													order: [ ...order, siteId ],
+													siteId: siteIds[ 0 ],
+													...( siteIds.length > 1 && { siteIds } ),
+													...( ( siteIds.length > 1 ||
+														list.querySelector( ':scope > [data-place-ids]' ) ) && {
+														grouped: true as const,
+													} ),
+													order: [ ...order, ...siteIds ],
 													...( useWorkspaceOrder && {
 														workspaceOrder: workspaceRanks,
 													} ),
@@ -540,7 +666,7 @@ export function SiteList( {
 										saved = await saveAsync( {
 											sidebarSectionChange: {
 												type: 'moveSites',
-												siteIds: [ siteId ],
+												siteIds,
 												sectionId: destination,
 											},
 										} );
@@ -551,25 +677,30 @@ export function SiteList( {
 									);
 									const savedSections = stored?.sidebarSections;
 									if ( ! savedSections ) return false;
-									return (
-										savedSections.find( ( section ) => section.siteIds.includes( siteId ) )?.id ===
-										destination
+									return siteIds.every(
+										( id ) =>
+											savedSections.find( ( section ) => section.siteIds.includes( id ) )?.id ===
+											destination
 									);
 								},
 						  }
 						: undefined
 				}
-				getItemId={ ( row ) => row.site.id }
-				getItemLabel={ getRowLabel }
-				renderItem={ renderSiteRow }
-				onReorder={ ( ids, movedId ) => {
+				getItemId={ ( entry ) => entry.id }
+				getItemLabel={ ( entry ) => getRowLabel( entry.primary ) }
+				renderItem={ renderEntry }
+				onReorder={ ( entryIds, movedId ) => {
+					const ids = entryIds.flatMap( ( id ) => idsByEntry.get( id )! );
+					const movedIds = idsByEntry.get( movedId )!;
 					if ( useWorkspaceOrder ) {
 						return saveAsync(
 							{
 								sidebarSectionChange: {
 									type: 'reorderSite',
 									sectionId,
-									siteId: movedId,
+									siteId: movedIds[ 0 ],
+									...( movedIds.length > 1 && { siteIds: movedIds } ),
+									...( hasGroups && { grouped: true as const } ),
 									order: ids,
 									workspaceOrder: workspaceRanks,
 								},
@@ -608,7 +739,7 @@ export function SiteList( {
 						)
 						.catch( () => false );
 				} }
-				onDragStart={ ( row ) => fold( [ row.site.id ] ) }
+				onDragStart={ ( entry ) => fold( idsByEntry.get( entry.id )! ) }
 			>
 				{ footer }
 			</SidebarReorderableList>
@@ -630,6 +761,11 @@ export function SiteList( {
 			.slice( 0, liveSiteCount )
 			.map( ( { site } ) => site.id )
 	);
+	for ( const entry of connections.length ? groupSiteRows( matching, connections ) : [] ) {
+		if ( entry.places.length > 1 ) {
+			for ( const { site } of entry.places ) visibleLiveIds.add( site.id );
+		}
+	}
 	const visibleSites = matching.filter(
 		( { site } ) =>
 			! sections ||
@@ -676,8 +812,47 @@ export function SiteList( {
 	const canCollapseAll = sections && hasSeveralUnfoldedSites( siteRows, chatsBySite, revealed );
 	useProvideCollapseAll( active && canCollapseAll ? collapseAll : undefined );
 
+	const chatSite =
+		currentSite && ( ! siteIds || siteIds.has( currentSite.id ) )
+			? currentSite
+			: siteRows[ 0 ]?.site;
+	const organizationNavigation = sections && organization.enabled && (
+		<>
+			<OrganizationSwitcher organization={ organization } />
+			<SidebarMenu>
+				<SidebarMenuItem>
+					<SidebarMenuButton
+						disabled={ ! chatSite }
+						onClick={ () => {
+							if ( ! chatSite ) return;
+							onSiteOpen?.();
+							openNewChat( chatSite.id );
+						} }
+					>
+						<SquarePenIcon />
+						<SidebarMenuLabel>{ __( 'New chat' ) }</SidebarMenuLabel>
+					</SidebarMenuButton>
+				</SidebarMenuItem>
+				<SidebarMenuItem>
+					<SidebarMenuButton
+						render={ <Link to="/workspace/sites" onClick={ () => onSiteOpen?.() } /> }
+						active={ pathname === '/workspace/sites' }
+					>
+						<SiteGlobeIcon />
+						<SidebarMenuLabel>{ __( 'Sites' ) }</SidebarMenuLabel>
+					</SidebarMenuButton>
+				</SidebarMenuItem>
+			</SidebarMenu>
+		</>
+	);
+
 	if ( ! sections || showSkeleton ) {
-		return <div className={ clsx( styles.root, className ) }>{ listContent }</div>;
+		return (
+			<div className={ clsx( styles.root, className ) }>
+				{ organizationNavigation }
+				{ listContent }
+			</div>
+		);
 	}
 
 	const loaded = ! sitesLoading && ! sessionsLoading;
@@ -757,7 +932,7 @@ export function SiteList( {
 						name={ section?.name }
 						sorts={ sorts }
 						filter={ filter }
-						onFilter={ localMachine ? updateFilter : undefined }
+						onFilter={ localMachine && ! siteIds ? updateFilter : undefined }
 						onCreate={
 							customSections
 								? () =>
@@ -914,7 +1089,7 @@ export function SiteList( {
 							onClick={ () => setCommandPaletteOpen( 'chats' ) }
 						/>
 					) }
-					{ currentSite && (
+					{ currentSite && ( ! siteIds || siteIds.has( currentSite.id ) ) && (
 						<SidebarIconButton
 							icon={ <SquarePenIcon /> }
 							label={ sprintf( __( 'New chat in %s' ), getSiteRowName( currentSite ) ) }
@@ -940,10 +1115,11 @@ export function SiteList( {
 	const ids = getSiteGroupIds( [ ...byId.keys() ], groupOrder );
 	const ordered = ids.map( ( id ) => byId.get( id )! );
 	const visible = ordered.filter( ( group ) => ! group.props.hidden );
-	const canReorderSections = !! groupOrder && visible.length > 1;
+	const canReorderSections = ! siteIds && !! groupOrder && visible.length > 1;
 
 	return (
 		<div ref={ listRef } className={ clsx( styles.root, className ) }>
+			{ organizationNavigation }
 			<ThumbnailPreviewCard
 				handle={ thumbnailPreview }
 				className={ styles.siteThumbnail }

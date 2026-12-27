@@ -61,6 +61,8 @@ import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
 import type { WpEnvironmentType } from '@studio/common/lib/wp-environment-type';
 import type { Checkpoint } from '@studio/common/sites/checkpoints';
 import type {
+	ChatMemberPolicies,
+	ChatMembersInput,
 	BotChange,
 	ListedBot as OrganizationBot,
 } from '@studio/common/sites/organization-bots';
@@ -812,8 +814,9 @@ export interface Connector {
 	getSkill( siteId: string | null, id: string ): Promise< SkillDetails >;
 	updateSkill( siteId: string | null, id: string, draft: SkillDraft ): Promise< string >;
 
-	// The bots a message in a chat on this computer can mention.
+	// The bots of the chats on this computer, Studio's own agent included.
 	getOrganizationBots(): Promise< OrganizationBot[] >;
+	getOrganizationChatMembers?( input: ChatMembersInput ): Promise< ChatMemberPolicies >;
 	// Adds a bot, or changes the one with the draft's id. Both writes return the bots there are then.
 	saveOrganizationBot( draft: BotChange ): Promise< OrganizationBot[] >;
 	deleteOrganizationBot( id: string ): Promise< OrganizationBot[] >;

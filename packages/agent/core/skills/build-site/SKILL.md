@@ -6,7 +6,7 @@ user-invokable: true
 
 # Build a Site
 
-Follow these steps in order. Run every step even when the prompt already answers the discovery questions: skip the questions, but still produce the Site Spec.
+Follow these steps in order, to the end: the build isn't finished until your closing message lists the next steps (step 8). Run every step even when the prompt already answers the discovery questions: skip the questions, but still produce the Site Spec.
 
 ## 1. Pick or create the site
 

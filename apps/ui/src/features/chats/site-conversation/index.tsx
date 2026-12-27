@@ -87,11 +87,10 @@ export function SiteConversationView( {
 			( error: unknown ) => {
 				const arrived = error instanceof SendError && error.arrived;
 				// The text goes back in the composer, unless the next message is already there.
-				// Another failed message can be on its way there too.
+				// Another failed message, of any chat, can be on its way to a composer.
 				const keepsText =
 					! arrived &&
-					( hasComposerDraft( draftKey ) ||
-						pendingComposerDraftSlot.getSnapshot()?.draftKey === draftKey );
+					( hasComposerDraft( draftKey ) || !! pendingComposerDraftSlot.getSnapshot() );
 				showToast( {
 					// Each unsent message needs its own notice to be sent again from.
 					id: keepsText ? id : undefined,

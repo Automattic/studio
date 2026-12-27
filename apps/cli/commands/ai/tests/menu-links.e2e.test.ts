@@ -51,7 +51,7 @@ it.skipIf( ! cliE2ePrerequisitesMet() )(
 				);
 			const about = await page( 'About' );
 			const contact = await page( 'Contact' );
-			await page( 'Plans', 'draft' );
+			const plans = await page( 'Our Plans', 'draft' );
 
 			// Each item as written, and the page it should be linked to.
 			const items: Array< [ object, number? ] > = [
@@ -61,7 +61,9 @@ it.skipIf( ! cliE2ePrerequisitesMet() )(
 				[ { id: about, url: 'https://example.com/' } ],
 				[ { id: about, url: '/category/news/' } ],
 				[ { id: about, type: 'category' } ],
-				[ { url: '/plans/' } ],
+				[ { url: '/our-plans/' }, plans ],
+				[ { url: '/category/our-plans/' } ],
+				[ { url: '/missing/' } ],
 			];
 			const written = items.map(
 				( [ item ] ) =>
@@ -81,11 +83,19 @@ it.skipIf( ! cliE2ePrerequisitesMet() )(
 				}
 			} );
 
+			const render = ( line: string ) =>
+				wp(
+					'eval',
+					`echo do_blocks( base64_decode( '${ Buffer.from( line ).toString( 'base64' ) }' ) );`
+				);
 			await wp( 'post', 'update', String( about ), '--post_name=about-us' );
-			const markup = Buffer.from( lines[ 0 ] ).toString( 'base64' );
-			expect( await wp( 'eval', `echo do_blocks( base64_decode( '${ markup }' ) );` ) ).toMatch(
-				/href="[^"]*\/about-us\/"/
-			);
+			expect( await render( lines[ 0 ] ) ).toMatch( /href="[^"]*\/about-us\/"/ );
+
+			// A draft's item stays out of the menu until the page is published.
+			const draft = lines[ items.findIndex( ( [ , id ] ) => id === plans ) ];
+			expect( await render( draft ) ).toBe( '' );
+			await wp( 'post', 'update', String( plans ), '--post_status=publish' );
+			expect( await render( draft ) ).toMatch( /href="[^"]*\/our-plans\/"/ );
 		} finally {
 			await cleanupCliEnv( env );
 		}

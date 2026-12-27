@@ -332,9 +332,13 @@ When someone asks for a change they can't make themselves, the bot can prepare i
 
 The bot can't approve its own request, and a request can be given a time after which it expires.
 
-By default the person who asked and the site's admins can decide. Agents API stores the requests and carries out approved ones. Showing them in a conversation is _(planned)_.
+By default the person who asked and the site's admins can decide. Everyone in the conversation sees the request, and only someone who can decide gets the buttons. Agents API stores the requests, carries out approved ones, and adds each decision to the conversation as a message from the person who made it, so the bot reads it on its next turn.
 
-**Being allowed to do something doesn't make it safe.** WordPress Studio's agent also asks "are you sure?" before a risky action the person is allowed to take. Every bot needs that check, wherever it runs _(planned)_. It is separate from asking for approval: the person in the conversation can answer it, and it never gives anyone a permission they don't have. How a bot decides that an action is risky is still open ([#6671](https://github.com/Automattic/studio/issues/6671)).
+WordPress Studio shows requests in a live site's chats. Showing them in a local site's chats is _(planned)_.
+
+**Approvals add permission. They don't take any away.** A bot that already has full access to a site, such as one with a shell, can still change it without asking. What limits a bot is its own access and the access of the person it answers.
+
+**Being allowed to do something doesn't make it safe.** WordPress Studio's agent also asks "are you sure?" before a risky action the person is allowed to take. Every bot needs that check, wherever it runs _(planned)_. It is separate from asking for approval: the person in the conversation can answer it, and it never gives anyone a permission they don't have. A decision model that WordPress.com hosts judges whether an action is risky, instead of rules in the bot's instructions ([#6671](https://github.com/Automattic/studio/issues/6671)).
 
 ### How the limits are enforced
 

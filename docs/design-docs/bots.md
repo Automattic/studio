@@ -101,7 +101,7 @@ What people may see and do isn't a default. Sites decide that, and no setting in
 | Knowledge    | Documents it shares with the other bots there | Home                         |
 | Policies     | When it answers, per channel or thread        | Home                         |
 
-**Each bot has its own model,** set in WordPress with its other settings. A bot without one uses its home's default. WordPress Studio's agent works the same way, and the message box has no model switcher in any chat _(planned for chats with only that agent)_. Until Studio's own site exists, the agent runs on WordPress Studio's usual model.
+**Each bot has its own model,** set in WordPress with its other settings. A bot without one uses its home's default. WordPress Studio's agent works the same way, and the message box has no model switcher in any chat. Until Studio's own site exists, the agent runs on WordPress Studio's usual model.
 
 Agents API defines these parts. For bots created in WordPress, [Data Machine](#what-data-machine-adds) stores and manages most of them: instructions, memory, tools and models.
 
@@ -118,7 +118,7 @@ A bot's prompt has two parts. WordPress Studio builds it this way for the bots p
 
 **WordPress rules are checks, not instructions.** WordPress Studio checks what a bot changed and puts the result in front of the bot. When a bot writes blocks to a file or a post, they are checked as part of the same step. Checking what else a change did to the site, and whether its pages still render, is _(planned)_. Every bot that works on a site gets the same checks, so none of them needs a long prompt about WordPress.
 
-**A bot has tools for its own home** _(planned)_. It can read and update its own memory, use shared knowledge, and set up its automations. These are tools it calls directly, with the same limits as everything else it does, not commands listed in its instructions. It changes only its own files.
+**A bot has tools for its own home.** It can update its own memory, use shared knowledge, and set up its automations _(planned)_. These are tools it calls directly, with the same limits as everything else it does, not commands listed in its instructions. It changes only its own files.
 
 ## Creating bots
 
@@ -181,7 +181,7 @@ The message is saved and the turn waits in the queue. The conversation shows tha
 
 Everybody can have an organization of their own in WordPress Studio. Its home is a WordPress that Studio runs out of sight on their computer. It holds WordPress Studio's agent, the bots they create, and their chats with them.
 
-**It's created with the first bot that needs it** _(planned)_: one they add themselves that doesn't belong to the organization of a hosted site. WordPress Studio's agent isn't tied to a site either, but it's built into Studio and runs without a WordPress of its own. Someone who only uses that agent has nothing extra set up or running, and their preferences and chats stay in Studio's own files. When Studio's own site is created, the agent joins it as a member, so it can share chats with the other bots.
+**It's created with the first bot that needs it**: one they add themselves that doesn't belong to the organization of a hosted site. WordPress Studio's agent isn't tied to a site either, but it's built into Studio and runs without a WordPress of its own. Someone who only uses that agent has nothing extra set up or running, and their preferences and chats stay in Studio's own files. When Studio's own site is created, the agent joins it as a member, so it can share chats with the other bots.
 
 - **Setup is part of adding the bot.** It takes about a minute and shows its progress. If it fails, WordPress Studio's agent keeps working and the person can try again.
 - **Earlier chats stay where they are** and keep working. New chats use the hidden WordPress once it exists.
@@ -202,7 +202,7 @@ While it is only on one computer, its bots don't follow the person to their phon
 
 ## Shared knowledge
 
-Memory is what one bot has learned. **Knowledge** is what the whole organization knows: how the business works, its clients, its style, its decisions. Every bot there reads the same documents, so nobody explains the business to each bot in turn _(planned in WordPress Studio)_.
+Memory is what one bot has learned. **Knowledge** is what the whole organization knows: how the business works, its clients, its style, its decisions. Every bot there reads the same documents, so nobody explains the business to each bot in turn.
 
 - It's kept in the home WordPress, as documents people can read and edit.
 - It's private unless the organization makes it public, and access is checked on every read.
@@ -401,11 +401,11 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 
 - **Sidebar:** the organization at the top, then its channels with their threads. Someone with several organizations switches between them there. Bots and people aren't listed in the sidebar. Bots are added and changed in the Bots screen. A one-to-one chat with a bot or a person gets its own row once it's started _(planned)_. For now the channels are the sites: each site has one, with its threads under it, and a live site shares its entry with its connected copy on the person's computer, as **Live** and **Local**. Channels then become their own list _(planned)_. Each site keeps the channel it has, so nothing moves, and that channel can be renamed, linked to something else or joined by others about the same site.
 - **Sites and accounts** _(planned)_: a screen with everything the organization manages, where people connect a site or an account and open it.
-- **Organization switcher** _(planned)_: appears only for someone who belongs to two or more.
+- **Organization switcher:** appears only for someone who belongs to two or more.
 - **Conversation header:** in a live site's conversation, its people and bots, each bot with its policy. The same for a chat on a person's computer, and whether each bot is online, are _(planned)_.
 - **Composer:** `@` mentions a bot for that message. A chat works like a group chat: people and bots are in it, and each bot's policy decides whether it answers. There is no menu for choosing a bot or a model.
 - **Messages:** an author's name and avatar whenever a chat has more than one bot or person.
-- **Members:** each channel lists its people and bots together, and bots have a **Bot** label. The organization has the same list, with everyone in it _(planned)_. A filter shows only people or only bots _(in review)_. Someone who manages the channel selects a bot there to choose which messages it answers. Local chats get the same list _(planned)_.
+- **Members:** each channel lists its people and bots together, and bots have a **Bot** label. The organization has the same list, with everyone in it _(planned)_. A filter shows only people or only bots. Someone who manages the channel selects a bot there to choose which messages it answers. Local chats get the same list _(planned)_.
 - **Bots screen:** the organization's bots, each with its job, its model, which messages it answers and which sites it's on, and the **Add bot** action. A bot can use any model from a provider the person has connected. The bots on each live site are listed too, and that site's admins manage them in WordPress. A bot's owner, runtime and access join it later _(planned)_.
 
 Local chats use the same model of members, authors and policies, so a local chat and a site chat behave alike. WordPress Studio stays in sync by asking the site what changed since its last check. Live updates come later _(planned)_.
@@ -451,16 +451,13 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 
 **1. Everyday use.**
 
-- [ ] Create Studio's own site when the first bot that needs it is added, instead of when someone opens a chat or the Bots screen
-- [ ] No model menu in any chat: WordPress Studio's agent always uses the provider and model set for it in Studio's own site
 - [ ] Each bot's owner, runtime and access in the Bots screen, and installing a bot from it
 - [ ] The member list in local chats, and which messages each bot answers there
 - [ ] WordPress Studio's agent as a bot like any other: a short prompt every bot shares, and its own instructions kept apart from it. It reads its own `SOUL.md`, `USER.md` and `MEMORY.md`, and no bot is told about Studio's own site as if it were one of the person's sites
-- [ ] Tools for a bot's own home: memory first, then shared knowledge and automations
 - [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): what each change did to the site ([#6682](https://github.com/Automattic/studio/pull/6682), draft), and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
 - [ ] Approvals in a local site's chats
 - [ ] The same "are you sure?" check for every bot, using the decision model WordPress.com hosts
-- [ ] Bots read and add to shared documents, and people have a place to do the same
+- [ ] A place for people to read, edit and add shared documents
 - [ ] Automations: the rules, creating one in chat, and the list on each bot
 
 **2. Live sites and the team.**

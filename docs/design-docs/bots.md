@@ -332,7 +332,7 @@ When someone asks for a change they can't make themselves, the bot can prepare i
 
 The bot can't approve its own request, and a request can be given a time after which it expires.
 
-By default the person who asked and the site's admins can decide. Everyone in the conversation sees the request, and only someone who can decide gets the buttons. Agents API stores the requests, carries out approved ones, and adds each decision to the conversation as a message from the person who made it, so the bot reads it on its next turn.
+By default the person who asked and the site's admins can decide. Everyone in the conversation sees the request, and only someone who can decide gets the buttons. Agents API stores the requests, carries out approved ones, and adds each decision to the conversation as a message from the person who made it. The bot reads it on its next turn _(planned, [agents-api#740](https://github.com/Automattic/agents-api/issues/740))_.
 
 WordPress Studio shows requests in a live site's chats. Showing them in a local site's chats is _(planned)_.
 
@@ -427,6 +427,7 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] WordPress Studio's agent as a bot like any other: a short prompt every bot shares, and its own instructions kept apart from it. It reads its own `SOUL.md`, `USER.md` and `MEMORY.md`, and no bot is told about Studio's own site as if it were one of the person's sites
 - [ ] Tools for a bot's own home: memory first, then shared knowledge and automations
 - [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): what each change did to the site ([#6682](https://github.com/Automattic/studio/pull/6682), draft), and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
+- [ ] A bot that sees whether its request was approved ([agents-api#740](https://github.com/Automattic/agents-api/issues/740))
 - [ ] Approvals in a local site's chats
 - [ ] The same "are you sure?" check for every bot, using the decision model WordPress.com hosts
 - [ ] The sidebar with the organization, sites, bots and people

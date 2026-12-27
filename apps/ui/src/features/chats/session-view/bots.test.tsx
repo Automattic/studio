@@ -99,6 +99,7 @@ it( 'starts a stopped site before a bot that lives there is asked', async () => 
 	const input = await screen.findByRole( 'combobox' );
 	await waitFor( () => expect( connector.getSiteAgents ).toHaveBeenCalled() );
 	await act( () => connector.stopSite( 'local' ) );
+	await screen.findByRole( 'button', { name: 'Start site' } );
 	let started = () => {};
 	const start = connector.startSite.getMockImplementation()!;
 	connector.startSite.mockImplementation( async ( ...args ) => {

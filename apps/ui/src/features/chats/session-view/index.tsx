@@ -552,8 +552,7 @@ function SessionViewContent( {
 		async ( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
 			// A bot that lives on the site can only answer once it runs.
 			const mentionsSiteBot = getMentions( prompt ).some(
-				( { id } ) =>
-					agents?.some( ( agent ) => getSiteBotId( ownerSite?.id ?? '', agent.id ) === id )
+				( { id } ) => organizationBots?.some( ( bot ) => bot.siteName && bot.id === id )
 			);
 			if ( startsOnSend && ( hasSiteAgent || mentionsSiteBot ) ) {
 				await startSiteAsync( ownerSite.id );
@@ -569,7 +568,7 @@ function SessionViewContent( {
 		[
 			startsOnSend,
 			hasSiteAgent,
-			agents,
+			organizationBots,
 			ownerSite,
 			sendMessage,
 			startSite,

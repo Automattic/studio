@@ -4,6 +4,7 @@
 import { rmSync } from 'node:fs';
 import path from 'node:path';
 import { findTitlelessTemplates } from '@studio/agent/core/page-template';
+import { runWpCliTool } from '@studio/agent/core/tools/wp-cli';
 import { expect, it } from 'vitest';
 import {
 	cleanupCliEnv,
@@ -25,11 +26,10 @@ it.skipIf( ! cliE2ePrerequisitesMet() )(
 			return result.stdout.trim();
 		};
 		const site = {
-			wpCli: async ( args: string[] ) => ( {
-				exitCode: 0,
-				stderr: '',
-				stdout: await wp( ...args ),
-			} ),
+			wpCli: async ( args: string[] ) => {
+				const { code, ...output } = await runCli( [ 'wp', '--path', folder, ...args ], env );
+				return { exitCode: code, ...output };
+			},
 		} as unknown as SiteAccess;
 		const own =
 			'<!-- wp:heading {"level":1} --><h1 class="wp-block-heading">Fresh bread</h1><!-- /wp:heading -->';
@@ -50,7 +50,7 @@ it.skipIf( ! cliE2ePrerequisitesMet() )(
 				[ [], own, [ page, post ], [ 'page-no-title', undefined ] ],
 				[ newPage, own, [ 0 ], [ 'page-no-title' ] ],
 				[ [], own, [ 0 ], [ undefined ] ],
-				[ [], own.replaceAll( 'h1', 'h2' ), [ page ], [ undefined ] ],
+				[ [], own.replace( /h1/g, 'h2' ), [ page ], [ undefined ] ],
 				[ [ '--page_template=default' ], own, [ page ], [ undefined ] ],
 			];
 			for ( const [ args, content, ids, expected ] of cases ) {
@@ -71,6 +71,13 @@ it.skipIf( ! cliE2ePrerequisitesMet() )(
 			const theme = await wp( 'option', 'get', 'stylesheet' );
 			rmSync( path.join( folder, 'wp-content/themes', theme, 'templates', 'page-no-title.html' ) );
 			expect( await findTitlelessTemplates( site, [], own, [ page ] ) ).toEqual( [ undefined ] );
+
+			// WordPress refuses every update to a page whose template is gone, though it saves the change.
+			await runWpCliTool.handler(
+				{ nameOrPath: 'Titles', command: `post update ${ saved } --post_title=Bakery` },
+				{ liveSite: site } as never
+			);
+			expect( await wp( 'post', 'get', String( saved ), '--field=post_title' ) ).toBe( 'Bakery' );
 		} finally {
 			await cleanupCliEnv( env );
 		}

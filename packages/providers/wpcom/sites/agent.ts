@@ -1,9 +1,12 @@
 import { z } from 'zod';
 import { createA2AConnection, getConversation, listConversations } from '../../a2a';
 import { readAgentIcon } from '../../a2a/icon';
-import { runSiteMemberAction } from '../../site-members';
+import {
+	runSiteConversationAction,
+	type SiteConversationAction,
+} from '../../site-conversation-actions';
 import { getJetpackBridge, jetpackBridgeInnerBody, postJetpackBridge } from './jetpack-bridge';
-import type { AiConnection, SiteAgent, SiteAgentOptions, SiteMemberAction } from '../../types';
+import type { AiConnection, SiteAgent, SiteAgentOptions } from '../../types';
 
 const accessibleAgents = z.object( {
 	data: z.object( {
@@ -88,13 +91,13 @@ export async function getSiteConversation(
 	return getConversation( agentEndpoint( auth, agentId ), conversationId );
 }
 
-// Who is in one of the site's conversations, or a change to when a bot answers there.
-export function runConversationMemberAction(
+// Who is in one of the site's conversations and when each bot answers, or what a bot asks to do there.
+export function runConversationAction(
 	{ token, blogId }: SiteAuth,
-	action: SiteMemberAction,
+	action: SiteConversationAction,
 	values: Record< string, string >
 ) {
-	return runSiteMemberAction( action, values, async ( name, input ) => {
+	return runSiteConversationAction( action, values, async ( name, input ) => {
 		const path = `/wp-abilities/v1/abilities/${ name }/run/`;
 		// WordPress runs an ability that only reads on GET, and the others on POST.
 		const body =

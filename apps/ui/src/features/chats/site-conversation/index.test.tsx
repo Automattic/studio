@@ -164,10 +164,11 @@ it( 'sends a message that mentions a bot, and shows who answers', async () => {
 
 it( 'mentions a person in the conversation', async () => {
 	const { connector, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
-	connector.runSitesAction.mockResolvedValue( {
-		canUpdate: false,
-		members: [ { type: 'person', id: '5', name: 'Dana Baker' } ],
-	} );
+	connector.runSitesAction.mockImplementation( async ( _provider, action ) =>
+		action === 'members'
+			? { canUpdate: false, members: [ { type: 'person', id: '5', name: 'Dana Baker' } ] }
+			: []
+	);
 	const composer = await screen.findByRole( 'combobox', { name: 'Message this conversation' } );
 	await user.type( composer, 'Hi @dan' );
 	await user.click( await screen.findByRole( 'option', { name: /Dana Baker/ } ) );

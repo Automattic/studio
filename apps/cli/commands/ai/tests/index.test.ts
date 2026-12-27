@@ -605,6 +605,16 @@ describe( 'AI runCommand — group chat', () => {
 	const repliers = () =>
 		( runStudioAgentTurn as Mock ).mock.calls.map( ( [ , { bot } ] ) => bot?.name ?? 'Studio' );
 
+	it( 'keeps the provider and model picked in a chat before', async () => {
+		( readSelectedAiProvider as Mock ).mockResolvedValueOnce( undefined );
+		( takeHomeTurn as Mock ).mockResolvedValueOnce( { chat: 'home-chat', turn: null } );
+		await say( 'hello' );
+
+		expect( entries.map( ( { customType } ) => customType ) ).not.toContain(
+			'studio.session_context'
+		);
+	} );
+
 	it( 'runs each turn the home hands over and tells it what was said', async () => {
 		( takeHomeTurn as Mock )
 			.mockResolvedValueOnce( { chat: 'home-chat', turn: turn( 'ledger' ) } )

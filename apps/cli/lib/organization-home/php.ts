@@ -283,6 +283,8 @@ function studio_use_knowledge( $input ) {
 	}
 	$agents->register( $input['id'], array( 'label' => $input['name'] ) );
 	add_filter( 'agents_api_execution_principal', static fn() => AgentsAPI\\AI\\WP_Agent_Execution_Principal::user_session( get_current_user_id(), $input['id'] ) );
+	// Intelligence 2.0.1 saves the text as it is, and WordPress then removes its backslashes.
+	add_filter( 'wp_insert_post_data', static fn( $post ) => 'wiki' === $post['post_type'] ? array( 'post_content' => wp_slash( $post['post_content'] ) ) + $post : $post );
 	$document = (string) ( $input['document'] ?? '' );
 	$all      = static fn() => array_map( static fn( $post ) => array( 'id' => $post->ID, 'title' => $post->post_title ), get_posts( array( 'post_type' => 'wiki', 'numberposts' => 200, 'orderby' => 'title', 'order' => 'ASC' ) ) );
 

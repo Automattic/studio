@@ -370,7 +370,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 
 ## In WordPress Studio
 
-- **Sidebar** _(planned)_: the organization at the top, then its sites, bots and people. A site is a channel like any other, with its threads under it, and other channels join the list later. A local site and its live version keep separate entries.
+- **Sidebar** _(planned)_: the organization at the top, then its sites, bots and people. A site is a channel like any other, with its threads under it, and other channels join the list later. A live site and its connected copy on the person's computer share one entry, with **Live** and **On this computer** under it, each with its own threads.
 - **Organization switcher** _(planned)_: appears only for someone who belongs to two or more.
 - **Conversation header:** in a live site's conversation, its people and bots, each bot with its policy. The same for a chat on a person's computer, and whether each bot is online, are _(planned)_.
 - **Composer:** `@` mentions a bot for that message. A chat works like a group chat: people and bots are in it, and each bot's policy decides whether it answers. There is no menu for choosing a bot or a model.

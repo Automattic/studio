@@ -6,7 +6,6 @@ import { siteThumbnailQueryKey } from '@/data/queries/use-site-thumbnail';
 import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/use-user-preferences';
 import { rememberVisit } from '@/features/sidebar/last-visited';
 import { deferred } from '@/test/deferred';
-import { composerText, setComposerText } from '@/test/composer-input';
 import type { SiteAgent } from '@studio/providers';
 import {
 	createFakeConnector,
@@ -138,21 +137,17 @@ function liveCopy( liveName = 'North Studio', connected = true, agents?: SiteAge
 
 describe( 'sidebar organizations', () => {
 	const helper = { id: 'helper', name: 'Site helper' };
-	const planner = { id: 'planner', name: 'Planner' };
 	const group = ( name: string ) => within( screen.getByRole( 'group', { name } ) );
 	const switcher = ( name: string ) =>
 		screen.getByRole( 'button', { name: `Switch organization: ${ name }`, expanded: false } );
 
 	it.each( [ false, true ] )(
-		'shows personal organization and bots only with Multiplayer (%s)',
+		'names the personal organization only with Multiplayer (%s)',
 		async ( multiplayer ) => {
-			const { connector } = await setup( {
+			await setup( {
 				user: multiplayer ? null : TEST_USER,
 				preferences: { multiplayer },
-				methods: {
-					...( multiplayer ? {} : liveCopy( 'North site', true, [ helper ] ) ),
-					getOrganizationBots: async () => [ planner ],
-				},
+				methods: multiplayer ? {} : liveCopy( 'North site', true, [ helper ] ),
 			} );
 			expect( await siteButton( 'My site' ) ).toBeVisible();
 			expect( await siteButton( 'Running site' ) ).toBeVisible();
@@ -161,17 +156,12 @@ describe( 'sidebar organizations', () => {
 			).not.toBeInTheDocument();
 			if ( multiplayer ) {
 				expect( screen.getByText( 'My organization' ) ).toBeVisible();
-				expect( await group( 'Bots' ).findByRole( 'button', { name: 'Planner' } ) ).toBeVisible();
-				expect( group( 'Bots' ).getByRole( 'button', { name: 'WordPress Studio' } ) ).toBeVisible();
 			} else {
 				expect( await siteButton( 'North site' ) ).toBeVisible();
 				expect(
 					screen.queryByRole( 'button', { name: /^Switch organization:/ } )
 				).not.toBeInTheDocument();
 				expect( screen.queryByText( 'My organization' ) ).not.toBeInTheDocument();
-				expect( screen.queryByRole( 'group', { name: 'Bots' } ) ).not.toBeInTheDocument();
-				expect( connector.getOrganizationBots ).not.toHaveBeenCalled();
-				expect( connector.listConversationAgents ).not.toHaveBeenCalled();
 			}
 		}
 	);
@@ -191,14 +181,9 @@ describe( 'sidebar organizations', () => {
 				siteChat( 'Local recent', 'one' ),
 				siteChat( 'Outside recent', 'two' ),
 			],
-			methods: {
-				...liveCopy( 'North site', true, [ helper ] ),
-				getOrganizationBots: async () => [ planner ],
-				listConversationAgents: async () => [ { ...helper, name: 'Live helper' } ],
-			},
+			methods: liveCopy( 'North site', true, [ helper ] ),
 		};
 		const view = await setup( options );
-		expect( await group( 'Bots' ).findByRole( 'button', { name: 'Planner' } ) ).toBeVisible();
 		expect( await siteButton( 'Running site' ) ).toBeVisible();
 		expect( group( 'Pinned' ).getByRole( 'button', { name: 'Outside pin' } ) ).toBeVisible();
 		const trigger = switcher( TEST_USER.displayName );
@@ -223,30 +208,12 @@ describe( 'sidebar organizations', () => {
 			expect(
 				group( 'Recent' ).queryByRole( 'button', { name: 'Outside recent' } )
 			).not.toBeInTheDocument();
-			expect( await group( 'Bots' ).findByRole( 'button', { name: 'Live helper' } ) ).toBeVisible();
-			expect(
-				group( 'Bots' ).queryByRole( 'button', { name: 'Planner' } )
-			).not.toBeInTheDocument();
-			expect(
-				group( 'Bots' ).queryByRole( 'button', { name: 'Add bot' } )
-			).not.toBeInTheDocument();
 		};
 		await expectLiveScope();
 		view.unmount();
 		const restarted = await setup( options );
 		await expectLiveScope();
 		expect( switcher( 'North site' ) ).toBeVisible();
-		const liveBot = group( 'Bots' ).getByRole( 'button', { name: 'Live helper' } );
-		liveBot.focus();
-		await restarted.user.keyboard( '{Enter}' );
-		await waitFor( () => {
-			expect( decodeURIComponent( restarted.history.location.pathname ) ).toBe(
-				'/sites/wpcom:41/new'
-			);
-			expect( composerText( screen.getByRole( 'combobox', { name: /^Message / } ) ) ).toBe(
-				'@[Live helper](bot:helper) '
-			);
-		} );
 		await act( () => restarted.history.push( '/sessions/Outside%20recent' ) );
 		await waitFor( () => expect( switcher( TEST_USER.displayName ) ).toBeVisible() );
 		expect( await siteButton( 'Running site' ) ).toBeVisible();
@@ -266,62 +233,6 @@ describe( 'sidebar organizations', () => {
 		).not.toBeInTheDocument();
 		expect( await siteButton( 'Running site' ) ).toBeVisible();
 	} );
-
-	it.each( [ 'Add bot', 'Edit' ] )( 'opens Bots settings from %s', async ( action ) => {
-		const { user } = await setup( {
-			preferences: { multiplayer: true },
-			methods: { getOrganizationBots: async () => [ planner ] },
-		} );
-		if ( action === 'Edit' ) {
-			await user.click(
-				await group( 'Bots' ).findByRole( 'button', { name: 'Actions for Planner' } )
-			);
-			await user.click( await screen.findByRole( 'menuitem', { name: 'Edit' } ) );
-		} else {
-			await user.click( group( 'Bots' ).getByRole( 'button', { name: 'Add bot' } ) );
-		}
-		const settings = within( await screen.findByRole( 'dialog', { name: 'Settings' } ) );
-		expect( await settings.findByText( 'Your bots' ) ).toBeVisible();
-	} );
-
-	it( 'keeps sites visible while bots load or fail', async () => {
-		const bots = deferred< never >();
-		await setup( {
-			preferences: { multiplayer: true },
-			methods: { getOrganizationBots: () => bots.promise },
-		} );
-		expect( await siteButton( 'My site' ) ).toBeVisible();
-		expect( group( 'Bots' ).getByText( 'Loading bots…' ) ).toBeVisible();
-		bots.reject( new Error( 'Unavailable' ) );
-		expect( await group( 'Bots' ).findByText( 'Couldn’t load bots' ) ).toBeVisible();
-		expect( await siteButton( 'My site' ) ).toBeVisible();
-	} );
-
-	it.each( [ 'one', 'two' ] )(
-		'mentions a bot on an eligible site and keeps the draft (from %s)',
-		async ( from ) => {
-			const { history, user } = await setup( {
-				path: '/sites/one/new',
-				sites: [
-					makeSite( { id: 'three', name: 'A spare site', path: '/sites/spare' } ),
-					mySite,
-					runningSite,
-				],
-				preferences: { multiplayer: true },
-				methods: { getOrganizationBots: async () => [ { ...planner, sites: [ 'three', 'one' ] } ] },
-			} );
-			const input = () => screen.findByRole( 'combobox', { name: 'Message WordPress Studio' } );
-			setComposerText( await input(), 'Keep this draft' );
-			if ( from === 'two' ) await act( () => history.push( '/sites/two/new' ) );
-			const bot = await group( 'Bots' ).findByRole( 'button', { name: 'Planner' } );
-			bot.focus();
-			await user.keyboard( '{Enter}' );
-			await waitFor( async () => {
-				expect( history.location.pathname ).toBe( '/sites/one/new' );
-				expect( composerText( await input() ) ).toBe( '@[Planner](bot:planner) Keep this draft' );
-			} );
-		}
-	);
 } );
 
 describe( 'sidebar site list', () => {

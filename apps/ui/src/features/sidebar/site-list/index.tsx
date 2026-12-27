@@ -76,7 +76,6 @@ import { SiteGroupMenu } from './custom-sections';
 import { ConnectedSiteEntry } from './connected-site-entry';
 import { SidebarSelection } from './selection';
 import { OrganizationSwitcher } from './organization-switcher';
-import { SidebarBots } from './sidebar-bots';
 import type { SidebarOrganization } from './sidebar-organization';
 import {
 	createSiteRows,
@@ -1128,7 +1127,6 @@ export function SiteList( {
 						getItemId={ ( group ) => group.props.id }
 						getItemLabel={ ( group ) => group.props.title }
 						headerSelector={ `.${ styles.groupHeader } > :first-child` }
-						excludeSelector="[data-sidebar-bots]"
 						disabled={ ! canReorderSections }
 						onReorder={ ( visibleIds ) =>
 							saveAsync( { sidebarGroupOrder: mergeVisibleOrder( ids, visibleIds ) } )
@@ -1156,17 +1154,6 @@ export function SiteList( {
 									}
 								>
 									{ cloneElement( group, { reorderable: canReorderSections } ) }
-									{ group.props.id === mainGroupId && organization.enabled && (
-										<div data-sidebar-bots>
-											<SidebarBots
-												site={ organization.site }
-												organizationSiteIds={ siteIds }
-												sites={ orderedSites }
-												currentSiteId={ activeSiteKey }
-												onSiteOpen={ onSiteOpen }
-											/>
-										</div>
-									) }
 								</li>
 							);
 						} }

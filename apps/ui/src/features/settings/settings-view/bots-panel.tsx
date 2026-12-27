@@ -94,7 +94,7 @@ function useBotModels( bot?: OrganizationBot ) {
 				model: bot.model,
 				label: findAiModel( bot.model )?.model.label() ?? bot.model,
 				icon: undefined,
-				description: __( 'Not available now, so it uses the chat’s model.' ),
+				description: __( 'Not available now, so it uses the default model.' ),
 			},
 		];
 	}
@@ -116,7 +116,7 @@ function useBotModelField( bot: OrganizationBot | undefined, disabled: boolean )
 				<SettingsSelect
 					label={ __( 'Model' ) }
 					value={ value }
-					options={ [ { value: '', label: __( 'Same as the chat' ) }, ...models ] }
+					options={ [ { value: '', label: __( 'Default' ) }, ...models ] }
 					disabled={ disabled }
 					onChange={ setValue }
 				/>
@@ -134,7 +134,7 @@ function StudioBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () 
 				<DialogHeader>
 					<DialogTitle>{ __( 'Edit bot' ) }</DialogTitle>
 					<DialogDescription>
-						{ __( 'The model WordPress Studio uses in chats with your other bots.' ) }
+						{ __( 'The model WordPress Studio uses in your chats.' ) }
 					</DialogDescription>
 				</DialogHeader>
 				<form
@@ -545,7 +545,8 @@ export function BotsPanel() {
 				>
 					{ studio && (
 						<>
-							{ renderAnswers( studio ) }
+							{ /* Alone, it answers every message. */ }
+							{ bots.length > 0 && renderAnswers( studio ) }
 							{ renderActions( studio ) }
 						</>
 					) }

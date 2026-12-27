@@ -812,7 +812,7 @@ export interface Connector {
 	getSkill( siteId: string | null, id: string ): Promise< SkillDetails >;
 	updateSkill( siteId: string | null, id: string, draft: SkillDraft ): Promise< string >;
 
-	// The bots a message in a chat on this computer can mention.
+	// The bots of the chats on this computer, Studio's own agent included.
 	getOrganizationBots(): Promise< OrganizationBot[] >;
 	// Adds a bot, or changes the one with the draft's id. Both writes return the bots there are then.
 	saveOrganizationBot( draft: BotChange ): Promise< OrganizationBot[] >;

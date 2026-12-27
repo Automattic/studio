@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { createServer, type IncomingHttpHeaders, type RequestListener } from 'node:http';
 import path from 'node:path';
 import { text } from 'node:stream/consumers';
@@ -72,6 +72,30 @@ describe.skipIf( process.platform === 'win32' )( 'connecting an SSH site', () =>
 			'StrictHostKeyChecking=accept-new'
 		);
 	} );
+
+	it.skipIf( process.getuid?.() === 0 )(
+		'finds a Cloudways site using private_html when the SSH home is read-only',
+		async () => {
+			const home = site();
+			const root = path.join( home, 'public_html' );
+			const privateFolder = path.join( home, 'private_html' );
+			mkdirSync( root );
+			mkdirSync( privateFolder );
+			vi.stubEnv( 'HOME', home );
+			chmodSync( home, 0o555 );
+			try {
+				await expect(
+					sshSites.resolve!( undefined, { input: { host: 'deploy@acme.test', path: root } } )
+				).resolves.toMatchObject( { name: 'Acme' } );
+				expect( readdirSync( path.join( privateFolder, '.studio-sync' ) ) ).toEqual( [
+					expect.stringMatching( /^wp-cli-[0-9a-f]{12}\.phar$/ ),
+				] );
+				expect( existsSync( path.join( root, '.studio-sync' ) ) ).toBe( false );
+			} finally {
+				chmodSync( home, 0o755 );
+			}
+		}
+	);
 
 	it( 'connects a multisite network with its human-facing agents', async () => {
 		vi.stubEnv( 'FAKE_MULTISITE', 'true' );

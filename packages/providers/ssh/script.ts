@@ -21,13 +21,17 @@ export interface SshConnection extends SshTarget {
 /**
  * Shell lines that set `$base` to where Studio keeps its files on the server: the login user's home,
  * unless the site's folder holds it, where the web server might serve them. WP Engine deletes what a
- * session writes outside the site's folder, and keeps `_wpeprivate` in it off the web.
+ * session writes outside the site's folder, and keeps `_wpeprivate` in it off the web. Cloudways
+ * application users can write to `private_html` beside `public_html` even when their home is read-only.
  */
 function studioBase( sitePath: string ): string {
 	return `root=$(cd ${ shellQuote( sitePath ) } && pwd -P)
 home=$(cd ~ && pwd -P)
+private=$home/private_html
+case "$home/" in "$root"/*) base=\${TMPDIR:-/tmp} ;; *) base=$home ;; esac
 if [ -d "$root/_wpeprivate" ] && [ -w "$root/_wpeprivate" ]; then base=$root/_wpeprivate
-else case "$home/" in "$root"/*) base=\${TMPDIR:-/tmp} ;; *) base=$home ;; esac
+elif [ ! -w "$home" ] && [ -d "$private" ] && [ ! -L "$private" ] && [ -w "$private" ] && [ -x "$private" ]; then
+	case "$root/" in "$home/public_html/"*) base=$private ;; esac
 fi`;
 }
 

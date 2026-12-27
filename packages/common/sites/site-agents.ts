@@ -73,9 +73,13 @@ foreach ( $agents as $item ) {
 	$unrun[ $item['id'] ] = array( 'provider' => (string) ( $model['provider'] ?? '' ), 'model' => (string) ( $model['model'] ?? '' ), 'files' => $files );
 }`;
 
-// WP-CLI arguments that print a site's agents. A pulled site's database can still hold the live
-// site's address, so WordPress gets the local one, as Studio's server gives it.
-export function siteAgentsCommand( siteUrl: string ): string[] {
+const POLICY_PHP = `$members = 'AgentsAPI\\Core\\Database\\Chat\\WP_Agent_Conversation_Member_Store';
+$policy = is_callable( array( $members, 'site_policy' ) ) ? $members::site_policy() : array();`;
+
+// WP-CLI arguments that print a site's agents, and with `withBots`, what WordPress Studio needs to
+// have them in its chats. A pulled site's database can still hold the live site's address, so
+// WordPress gets the local one, as Studio's server gives it.
+export function siteAgentsCommand( siteUrl: string, withBots = false ): string[] {
 	const url = siteUrl.replace( /[\\']/g, '\\$&' );
 	const define = [ 'WP_HOME', 'WP_SITEURL' ]
 		.map( ( name ) => `defined( '${ name }' ) || define( '${ name }', '${ url }' );` )
@@ -83,11 +87,13 @@ export function siteAgentsCommand( siteUrl: string ): string[] {
 	return [
 		`--exec=${ define }`,
 		'eval',
-		`${ SITE_AGENTS_PHP }
+		withBots
+			? `${ SITE_AGENTS_PHP }
 ${ UNRUN_AGENTS_PHP }
-$members = 'AgentsAPI\\Core\\Database\\Chat\\WP_Agent_Conversation_Member_Store';
-$policy = is_callable( array( $members, 'site_policy' ) ) ? $members::site_policy() : array();
-echo json_encode( array( 'agents' => $agents, 'policy' => (object) $policy, 'unrun' => (object) $unrun ) );`,
+${ POLICY_PHP }
+echo json_encode( array( 'agents' => $agents, 'policy' => (object) $policy, 'unrun' => (object) $unrun ) );`
+			: `${ SITE_AGENTS_PHP }
+echo json_encode( array( 'agents' => $agents ) );`,
 	];
 }
 
@@ -150,9 +156,10 @@ export async function readSiteAgents(
 		return [];
 	}
 	const url = getSiteUrl( site );
-	const stdout = await captureWpCli( execute, site.path, siteAgentsCommand( url ) );
+	const withBots = isMultiplayerEnabled();
+	const stdout = await captureWpCli( execute, site.path, siteAgentsCommand( url, withBots ) );
 	const output = parseOutput( stdout );
-	if ( isMultiplayerEnabled() ) {
+	if ( withBots ) {
 		await saveSiteBots( site.id, output );
 	}
 	return describeSiteAgents( output.agents, new URL( url ).origin );

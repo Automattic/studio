@@ -144,6 +144,7 @@ export type ReorderableListProps< T > = {
 	previewClassName?: string;
 	/** Pointer-downs and keyboard reordering inside a match of this selector are ignored. */
 	excludeSelector?: string;
+	additionalKeyboardHandles?: string;
 	/** Restricts dragging and keyboard reordering to this handle. */
 	handleSelector?: string;
 	/** Drag a section by its header and align its header-only preview to it. */
@@ -180,6 +181,7 @@ export function ReorderableList< T >( {
 	itemClassName,
 	previewClassName,
 	excludeSelector,
+	additionalKeyboardHandles,
 	handleSelector,
 	headerSelector,
 	portalPreview = false,
@@ -698,7 +700,11 @@ export function ReorderableList< T >( {
 		if ( ! row || row.parentElement !== event.currentTarget ) return;
 		if ( dragHandle ) {
 			if ( ! focused.matches( dragHandle ) ) return;
-		} else if ( focused !== row && focused !== row.querySelector( 'button, a[href]' ) ) {
+		} else if (
+			focused !== row &&
+			focused !== row.querySelector( 'button, a[href]' ) &&
+			! ( additionalKeyboardHandles && focused.matches( additionalKeyboardHandles ) )
+		) {
 			return;
 		}
 		const overlay = focused.closest(

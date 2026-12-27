@@ -6,6 +6,7 @@ import {
 	listOrganizationBots,
 	runOrganizationWpCli,
 	saveHomeBot,
+	stopOrganizationHome,
 } from 'cli/lib/organization-home';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
@@ -51,6 +52,29 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					error instanceof LoggerError
 						? error
 						: new LoggerError( __( 'Failed to list the organization’s bots' ), error )
+				);
+			} finally {
+				await disconnectFromDaemon();
+			}
+		},
+	} );
+};
+
+export const registerStopCommand = ( yargs: StudioArgv ) => {
+	return yargs.command( {
+		command: 'organization-stop',
+		// What the apps run when multiplayer is turned off: not for people.
+		describe: false,
+		builder: ( stopYargs ) => stopYargs.option( 'path', { hidden: true } ),
+		handler: async () => {
+			try {
+				await stopOrganizationHome();
+				logger.reportResult( [] );
+			} catch ( error ) {
+				logger.reportError(
+					error instanceof LoggerError
+						? error
+						: new LoggerError( __( 'Failed to stop the organization’s WordPress' ), error )
 				);
 			} finally {
 				await disconnectFromDaemon();

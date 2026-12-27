@@ -86,7 +86,7 @@ The bots differ in job, tools, model and where they run. To the people using the
 | Knowledge    | Documents it shares with the other bots there | Home                         |
 | Policies     | When it answers, per channel or thread        | Home                         |
 
-**Each bot has its own model,** set in WordPress with its other settings. A bot without one uses its home's default. The message box has no model switcher.
+**Each bot has its own model,** set in WordPress with its other settings. A bot without one uses its home's default. WordPress Studio's agent works the same way, and the message box has no model switcher in any chat _(planned for chats with only that agent)_. Until Studio's own site exists, the agent runs on WordPress Studio's usual model.
 
 Agents API defines these parts. For bots created in WordPress, [Data Machine](#what-data-machine-adds) stores and manages most of them: instructions, memory, tools and models.
 
@@ -361,7 +361,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 - **Conversation header:** in a live site's conversation, its people and bots, each bot with its policy. The same for a chat on a person's computer, and whether each bot is online, are _(planned)_.
 - **Composer:** `@` mentions a bot for that message. A chat works like a group chat: people and bots are in it, and each bot's policy decides whether it answers. There is no menu for choosing a bot or a model.
 - **Messages:** an author's name and avatar whenever a chat has more than one bot or person.
-- **Bots screen:** the organization's bots, each with its job, its model, which messages it answers and which sites it's on, and the **Add bot** action. A bot can use any model from a provider the person has connected, or the same one as the chat. The bots on each live site are listed too, and that site's admins manage them in WordPress. A bot's owner, runtime and access join it later _(planned)_.
+- **Bots screen:** the organization's bots, each with its job, its model, which messages it answers and which sites it's on, and the **Add bot** action. A bot can use any model from a provider the person has connected. The bots on each live site are listed too, and that site's admins manage them in WordPress. A bot's owner, runtime and access join it later _(planned)_.
 
 Local chats use the same model of members, authors and policies, so a local chat and a site chat behave alike. WordPress Studio stays in sync by asking the site what changed since its last check. Live updates come later _(planned)_.
 
@@ -407,6 +407,7 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 **1. Everyday use.**
 
 - [ ] Create Studio's own site when the first bot that needs it is added, instead of when someone opens a chat or the Bots screen
+- [ ] No model menu in any chat: WordPress Studio's agent always uses the provider and model set for it in Studio's own site
 - [ ] Each bot's owner, runtime and access in the Bots screen, and installing a bot from it
 - [ ] Which messages a bot answers in one chat on a person's computer
 - [ ] WordPress Studio's agent as a bot like any other: a short prompt every bot shares, and its own instructions kept apart from it

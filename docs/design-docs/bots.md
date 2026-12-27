@@ -58,8 +58,8 @@ The bots differ in job, tools, model and where they run. To the people using the
 - **Runtime**: what runs a bot's turn: WordPress Studio on a laptop, WordPress.com, a coding agent on a server, a remote service, or the site itself. The bots people use in WordPress Studio run on [Pi](#connecting-bots) by default.
 - **Space**: a top-level group of channels.
 - **Sites and accounts**: what an organization manages, such as a WordPress site, an Instagram account or a GitHub repository. They belong to the organization, not to a channel.
-- **Channel**: a named place in an organization with members, such as `#general`. It can be about any of the organization's sites and accounts, or none.
-- **Thread**: one conversation in a channel. The site stores its transcript.
+- **Channel**: a named place in an organization with members, such as `#general`. It has a main conversation _(planned)_ and threads. It can be about any of the organization's sites and accounts, or none.
+- **Thread**: a named conversation about one thing, inside a channel. The site stores its transcript.
 - **Member**: a person or a bot that belongs to an organization, a channel or a thread.
 - **Response policy**: when a bot answers in a given place.
 - **Surface**: where someone is talking from: WordPress Studio, WP Admin, mobile, Discord, Slack.
@@ -224,9 +224,21 @@ A channel's purpose comes from its site or topic, not from the bots in it. Bots 
 - Organizations, channels and threads can all have members:
   - An **organization's** members can be added to its channels. They see the channels that are open to everyone, not the members-only ones.
   - A **channel's** members see every thread in it. There are no hidden threads: a conversation that needs fewer people is its own channel or a private chat.
-  - A **thread** has the channel's members, and can add others. Someone added to a thread sees that thread, not the rest of the channel.
+  - A **thread** is for people who can see its channel. Joining one, or being mentioned in it, puts it in that person's sidebar. Someone who should see only one conversation gets a channel for it. Agents API can also let a person into a single thread, but WordPress Studio doesn't offer that.
 
 A private one-to-one chat with a bot is a conversation without a channel.
+
+### Threads work like Discord's
+
+Today a channel is a list of threads. The rest of this section is _(planned)_:
+
+- **A channel has a main conversation** where people talk to each other, and threads for work on one thing.
+- **A bot answers in a thread.** When someone's message in the main conversation is for a bot, a thread starts from that message and the bot replies there. The channel stays readable, several jobs can run at once, and each bot turn has only its own thread to read.
+- **Anyone who can post can start a thread,** from a message or on its own. The message shows a link to its thread, and the thread shows the message it came from.
+- **A thread is a full conversation** with a name, its own page and its own row under the channel in the sidebar. It isn't a side column of replies to a message.
+- **The sidebar shows the threads a person has joined that are still active.** A quiet thread leaves the sidebar after a while, and stays in the channel's list of threads. A new message brings it back.
+
+A site's channel already behaves this way for one person: each new chat is a thread with the bot. So today's chats become threads with nothing to move.
 
 ## Who answers
 
@@ -446,6 +458,8 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] Channels as their own list in the sidebar, each linked to a site or to nothing, with sites on their own screen
 - [ ] The organization's member list
 - [ ] Direct messages with a bot or a person in the sidebar
+- [ ] A main conversation in each channel, with threads started from messages
+- [ ] Only joined and active threads in the sidebar, and a list of all of a channel's threads
 - [ ] Channels linked to several sites and accounts
 - [ ] **Add bot** on a live site
 - [ ] Moving a bot from the computer to a server
@@ -526,7 +540,8 @@ Settled in December 2026. Changing one takes a reason, recorded here.
 15. **People can be invited by a link that anyone can use, or by email.** A link gives only "can chat".
 16. **Start with the basics and iterate.** Extra screens, such as one list of everything waiting for approval, wait until people are using the basics.
 17. **Being in an organization means having been added to it.** An account on the home isn't enough, so a public site's subscribers and customers never see its channels.
-18. **The sidebar lists places, like Discord:** the organization, then its channels and their threads. Sites and accounts have their own screen. Bots and people are together in each channel's member list, with a filter for either. In the sidebar, a list of them would grow with the team and only be a shortcut to starting a chat.
-19. **External bots come last.** The plumbing supports them, and WordPress Studio has no screen for adding one. See [External bots](#external-bots).
-20. **WordPress Studio's agent is a bot like any other, and no bot inherits its instructions.** Every bot shares a short prompt about its tools and sites. Everything else belongs to one bot.
-21. **Bots in WordPress Studio run on Pi by default,** on a computer and on WordPress.com. Running turns in PHP on the site stays an option for background tasks, customer-facing bots and similar work. External bots keep their own runtime.
+18. **Threads work like Discord's.** They are named conversations listed under their channel, and a bot's work happens in one, not in the channel's main conversation.
+19. **The sidebar lists places, like Discord:** the organization, then its channels and their threads. Sites and accounts have their own screen. Bots and people are together in each channel's member list, with a filter for either. In the sidebar, a list of them would grow with the team and only be a shortcut to starting a chat.
+20. **External bots come last.** The plumbing supports them, and WordPress Studio has no screen for adding one. See [External bots](#external-bots).
+21. **WordPress Studio's agent is a bot like any other, and no bot inherits its instructions.** Every bot shares a short prompt about its tools and sites. Everything else belongs to one bot.
+22. **Bots in WordPress Studio run on Pi by default,** on a computer and on WordPress.com. Running turns in PHP on the site stays an option for background tasks, customer-facing bots and similar work. External bots keep their own runtime.

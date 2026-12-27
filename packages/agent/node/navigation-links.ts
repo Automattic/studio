@@ -104,6 +104,17 @@ function describeStatus( status: string | undefined ): string {
 	return status === 'draft' ? 'is a draft' : `is ${ status }, not published`;
 }
 
+// A page can be unpublished because the user wants it so, which the menu then has to fit.
+function whatToDo( link: MenuLink, target?: { type: string; status: string } ): string {
+	if ( ! target || target.status === 'trash' ) {
+		return 'Take the link out of the menu, or link it to a published page.';
+	}
+	const { type } = target;
+	return link.addressOnly
+		? `If the user wants the ${ type } unpublished, give the menu item "id":${ link.id },"type":"${ type }","kind":"post-type": WordPress then keeps it out of the menu until the ${ type } is published. Tell the user so. Otherwise publish the ${ type }.`
+		: `If the user wants the ${ type } unpublished, change nothing and tell them visitors get the link once it is published. Otherwise publish the ${ type }.`;
+}
+
 async function unpublishedMenuLinkProblems( sitePath: string ) {
 	return readWordPressSite( sitePath, ( site ) => {
 		const templates = readThemeTemplates( site );
@@ -144,7 +155,7 @@ async function unpublishedMenuLinkProblems( sitePath: string ) {
 					link.addressOnly
 						? 'the menu shows the link, and it leads to a 404'
 						: 'the Navigation block leaves the link out of the menu, and a classic menu leads to a 404'
-				}. Publish the ${ target?.type ?? 'page' }, or link the menu to a published one.`,
+				}. ${ whatToDo( link, target ) }`,
 			];
 		} );
 	} );

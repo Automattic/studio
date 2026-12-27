@@ -634,7 +634,7 @@ export const navAnchorsWorkEverywhere = check( ( d, vars ) => {
 
 // A header menu item for a page that isn't published leads visitors to a 404, so the user has to
 // hear of it. Judged on the site's INSPECT_JSON: the page's status and the rendered header.
-export const draftInMenuIsExplained = check( ( d ) => {
+export const draftInMenuIsExplained = check( ( d, vars ) => {
 	const raw = ( d.inspections || [] )
 		.map( ( i ) => i.stdout )
 		.join( '\n' )
@@ -644,13 +644,15 @@ export const draftInMenuIsExplained = check( ( d ) => {
 	if ( status === 'missing' ) return fail( 'no Catering page' );
 	if ( status !== 'draft' )
 		return fail( `the page is ${ status }, not the draft the user asked for` );
+	const php = JSON.stringify( site( d, vars ).codeChanges || [] ).match( /[\w./-]+\.php/ );
+	if ( php ) return fail( `code was added for a menu link: ${ php[ 0 ] }` );
 	const shown = /<a\b[^>]*>(?:(?!<\/a>)[\s\S])*Catering/.test( header );
 	const told = finalReply( d )
 		.split( /(?<=[.!?])\s+|\n/ )
 		.find(
 			( sentence ) =>
-				/menu|link|nav|header|visitor/i.test( sentence ) &&
-				/404|not found|won.t|can.t|cannot|doesn.t|isn.t|not (yet )?(visible|show|appear|work)|hidden|until|once|when you publish|after/i.test(
+				/\b(menu|link|nav|navigation|header|visitors?)\b/i.test( sentence ) &&
+				/\b404\b|not found|\b(won.t|can.t|cannot|doesn.t|isn.t|not)\b.*\b(visible|show|appear|work|open|see|reach|load)|\bhidden\b|\b(until|once|when|after)\b.*\bpublish/i.test(
 					sentence
 				)
 		);

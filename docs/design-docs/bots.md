@@ -115,6 +115,8 @@ A bot reaches a site in one of three ways:
 
 In WordPress Studio, **Add bot** asks for a name and what the bot should do. Everything else has a default that can be changed later, including which sites the bot is on: all of them, or only the ones chosen. In the chats of other sites it isn't offered and never answers. Choosing a site installs nothing on it: the bot stays one bot, with one memory, in its home. Installing a bot from the same place is _(planned)_.
 
+**A bot can also be added to a live site from WordPress Studio** _(planned)_. **Add bot** asks where the bot lives: on this computer, or on one of the person's live sites that can run bots. On a live site, the bot is created in that site's own WordPress, with the same name, job and model, and only the site's admins can do it. It runs on the server, so everyone the site allows can talk to it while the person's computer is off.
+
 Adding a bot changes nothing for the bots already there. It answers in the chats and channels started with it, and elsewhere when it's mentioned. See [Who answers](#who-answers).
 
 **Start with one.** WordPress Studio's agent is there from the start, and it stays when other bots are added. Each new bot does its own job, and that job can include building and design. More bots are added one at a time, when there is a job for them. Nobody has to pick from a lineup to begin.
@@ -422,6 +424,7 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
 - [ ] Channels beyond sites in the sidebar, and the organization switcher
+- [ ] **Add bot** on a live site
 - [ ] Moving a bot from the computer to a server
 - [ ] Conversations with several bots and people on WordPress.com sites. The site decides who answers and WordPress.com runs each bot; this is on for a test site only
 - [ ] Automations that post in a site's own channels

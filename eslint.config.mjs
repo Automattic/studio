@@ -23,6 +23,8 @@ const PRIMITIVE_HOOKS = [
 	'--button-background',
 	'--button-hover-background',
 	'--button-hover-color',
+	'--sidebar-unread-label-weight',
+	'--sidebar-idle-action-opacity',
 ];
 const CONTROL_METRICS = [
 	'--band-gap',

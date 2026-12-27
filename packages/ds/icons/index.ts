@@ -51,6 +51,7 @@ export { CreditIcon } from './credit-icon';
 export * from './gauge-icon';
 export * from './usage-gauge-icon';
 export * from './globe-icon';
+export * from './hash-icon';
 export * from './hand-raised-icon';
 export * from './keyboard-icon';
 export * from './laptop-icon';

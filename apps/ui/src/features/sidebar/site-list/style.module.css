@@ -68,9 +68,20 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	scroll-margin-block: var( --space-16 );
 }
 
-.places {
-	padding-inline-start: var( --space-4 );
-	padding-block-start: var( --space-row-gap );
+.channelRow,
+.channelThreads {
+	--sidebar-unread-label-weight: var( --font-weight-semibold );
+}
+
+.channelThreads {
+	--sidebar-idle-action-opacity: 0;
+}
+
+.channelRow:is( :hover, :focus-within ) :has( + .channelActions > :nth-child( 3 ) ).channelButton {
+	padding-inline-end: calc(
+		var( --sidebar-row-action-inset ) + 3 * var( --sidebar-row-action-size ) + 2 *
+			var( --sidebar-row-action-gap ) + var( --space-2 )
+	);
 }
 
 .siteText {

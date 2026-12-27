@@ -134,6 +134,10 @@
 		background-color: var( --hover );
 	}
 
+	.label:has( + [data-slot='notification-dot'] ) {
+		font-weight: var( --sidebar-unread-label-weight, inherit );
+	}
+
 	.label {
 		--shimmer-highlight: var( --muted-foreground );
 
@@ -171,9 +175,13 @@
 			:has( > .actions:hover ),
 			:has( > .actions :focus-visible )
 		)
-		> .actions[data-show-on-hover]
+		> .actions
 		> :not( [aria-busy='true'] ) {
-		opacity: 0;
+		opacity: var( --sidebar-idle-action-opacity, 1 );
+	}
+
+	.actions[data-show-on-hover] {
+		--sidebar-idle-action-opacity: 0;
 	}
 
 	/* A lone action or a visible spinner needs one slot beside the label. */

@@ -17,7 +17,7 @@ export function useOrganizationBots( { enabled }: { enabled: boolean } ) {
 }
 
 /**
- * Adds, changes or deletes a bot. The first time, setting the bots up takes about a minute. The
+ * Adds, changes, deletes or moves a bot. The first time, setting the bots up takes about a minute. The
  * composer can mention a new one right after.
  */
 export function useUpdateOrganizationBots( {
@@ -27,15 +27,16 @@ export function useUpdateOrganizationBots( {
 	const queryClient = useQueryClient();
 	return useMutation( {
 		mutationKey: ORGANIZATION_BOTS_QUERY_KEY,
-		mutationFn: ( change: BotChange | { remove: string } ) =>
-			'remove' in change
-				? connector.deleteOrganizationBot( change.remove )
-				: connector.saveOrganizationBot( change ),
+		mutationFn: ( change: BotChange | { remove: string } | { move: string; site: string } ) => {
+			if ( 'remove' in change ) return connector.deleteOrganizationBot( change.remove );
+			if ( 'move' in change ) return connector.moveOrganizationBot( change.move, change.site );
+			return connector.saveOrganizationBot( change );
+		},
 		onError,
 		onSuccess: ( bots ) => queryClient.setQueryData( ORGANIZATION_BOTS_QUERY_KEY, bots ),
 	} );
 }
 
-/** Whether a bot is being added, changed or deleted, also from a dialog that was closed. */
+/** Whether a bot is being added, changed, deleted or moved, also from a dialog that was closed. */
 export const useIsUpdatingOrganizationBots = () =>
 	useIsMutating( { mutationKey: ORGANIZATION_BOTS_QUERY_KEY } ) > 0;

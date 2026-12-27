@@ -820,6 +820,8 @@ export interface Connector {
 	// Adds a bot, or changes the one with the draft's id. Both writes return the bots there are then.
 	saveOrganizationBot( draft: BotChange ): Promise< OrganizationBot[] >;
 	deleteOrganizationBot( id: string ): Promise< OrganizationBot[] >;
+	// Moves a bot to a live site, and resolves with the bots left once it has said hello there.
+	moveOrganizationBot( id: string, site: string ): Promise< OrganizationBot[] >;
 
 	// One site's skills and instruction files. Switching one off keeps its
 	// edits, out of the folders agents read.

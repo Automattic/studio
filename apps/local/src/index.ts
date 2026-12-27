@@ -88,6 +88,7 @@ import { undoSessionImage } from '@studio/common/sites/gallery-edit';
 import {
 	botChangeSchema,
 	deleteOrganizationBot,
+	moveOrganizationBot,
 	getOrganizationBots,
 	getOrganizationChatMembers,
 	chatMembersInputSchema,
@@ -2919,6 +2920,18 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		'/organization/bots/:id',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			res.json( await deleteOrganizationBot( execute, req.params.id ) );
+		} )
+	);
+
+	api.post(
+		'/organization/bots/:id/move',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const move = z.object( { site: z.string().min( 1 ) } ).safeParse( req.body );
+			if ( ! move.success ) {
+				res.status( 400 ).json( { error: 'Invalid site' } );
+				return;
+			}
+			res.json( await moveOrganizationBot( execute, req.params.id, move.data.site ) );
 		} )
 	);
 

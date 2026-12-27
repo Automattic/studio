@@ -10,6 +10,7 @@ import {
 	isOrganizationListed,
 	readOrganizationBots,
 } from '@studio/common/sites/organization-bots';
+import { RemoteSiteError } from '@studio/providers/errors';
 import { __ } from '@wordpress/i18n';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import {
@@ -17,11 +18,13 @@ import {
 	ensureOrganizationHome,
 	getHomeChatMembers,
 	listOrganizationBots,
+	moveHomeBot,
 	runOrganizationWpCli,
 	saveHomeBot,
 	stopOrganizationHome,
 } from 'cli/lib/organization-home';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
+import { ExpectedLoggerError } from 'cli/lib/logger-error';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
 
@@ -103,8 +106,9 @@ export const registerStopCommand = ( yargs: StudioArgv ) => {
 };
 
 export async function runBotCommand(
-	action: 'save' | 'delete',
+	action: 'save' | 'delete' | 'move',
 	change: {
+		site?: string;
 		id?: string;
 		name?: string;
 		job?: string;
@@ -117,11 +121,13 @@ export async function runBotCommand(
 	}
 ): Promise< void > {
 	await ensureOrganizationHome( logger );
-	logger.reportResult(
-		action === 'save'
-			? await saveHomeBot( botChangeSchema.parse( change ) )
-			: await deleteHomeBot( change.id ?? '' )
-	);
+	const { site = '', ...bot } = change;
+	const run = {
+		save: () => saveHomeBot( botChangeSchema.parse( bot ) ),
+		delete: () => deleteHomeBot( bot.id ?? '' ),
+		move: () => moveHomeBot( bot.id ?? '', site ),
+	};
+	logger.reportResult( await run[ action ]() );
 }
 
 export const registerMembersCommand = ( yargs: StudioArgv ) =>
@@ -166,11 +172,14 @@ export const registerMembersCommand = ( yargs: StudioArgv ) =>
 export const registerBotCommand = ( yargs: StudioArgv ) => {
 	return yargs.command( {
 		command: 'organization-bot <action>',
-		// What the apps run to add, change and delete a bot: not for people.
+		// What the apps run to add, change, delete and move a bot: not for people.
 		describe: false,
 		builder: ( botYargs ) =>
 			botYargs
-				.positional( 'action', { choices: [ 'save', 'delete' ] as const, demandOption: true } )
+				.positional( 'action', {
+					choices: [ 'save', 'delete', 'move' ] as const,
+					demandOption: true,
+				} )
 				.option( 'id', { type: 'string' } )
 				.option( 'name', { type: 'string' } )
 				.option( 'job', { type: 'string' } )
@@ -181,8 +190,22 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 				.option( 'model', { type: 'string' } )
 				// Site ids, separated by commas.
 				.option( 'sites', { type: 'string' } )
+				// The live site a bot moves to.
+				.option( 'site', { type: 'string' } )
 				.option( 'path', { hidden: true } ),
-		handler: async ( { action, id, name, job, icon, answers, rule, provider, model, sites } ) => {
+		handler: async ( {
+			action,
+			id,
+			name,
+			job,
+			icon,
+			answers,
+			rule,
+			provider,
+			model,
+			sites,
+			site,
+		} ) => {
 			try {
 				await runBotCommand( action, {
 					id,
@@ -194,15 +217,20 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 					provider,
 					model,
 					sites: sites?.split( ',' ),
+					site,
 				} );
 			} catch ( error ) {
 				logger.reportError(
 					error instanceof LoggerError
 						? error
+						: error instanceof RemoteSiteError
+						? new ExpectedLoggerError( error.message )
 						: new LoggerError(
-								action === 'save'
-									? __( 'Failed to save the bot' )
-									: __( 'Failed to delete the bot' ),
+								{
+									save: __( 'Failed to save the bot' ),
+									delete: __( 'Failed to delete the bot' ),
+									move: __( 'Failed to move the bot' ),
+								}[ action ],
 								error
 						  )
 				);

@@ -26,6 +26,10 @@ import {
 	type OrganizationBot,
 } from '@studio/common/sites/organization-bots';
 import type { LocalSiteBot } from '@studio/common/sites/site-agents';
+import { addBotToSite } from '@studio/common/sites/remote-sites';
+import { APP_CLIENT } from '@studio/agent/core/clients';
+import { parseRemoteSite } from '@studio/providers';
+import { getProviderServices } from '@studio/providers/services';
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import { connectToDaemon, isProcessRunning, stopProcess } from 'cli/lib/daemon-client';
@@ -46,8 +50,8 @@ import type { Knowledge, MemoryChange, SiteBot } from '@studio/agent/core/system
 const PLUGINS = [
 	{
 		slug: 'data-machine',
-		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.267.1/data-machine.zip',
-		sha256: 'dd2ac79cb1502c8bac21fc46f6a9c8f3e5a849cd02ca40760da5172e11ab9f78',
+		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.273.0/data-machine.zip',
+		sha256: '0d5751c1e87424eff08c36dae3288170e8ffcff1434b5fa4d8f8ebf4f880e6a5',
 	},
 	{
 		slug: 'intelligence',
@@ -297,10 +301,18 @@ export async function stopOrganizationHome(): Promise< void > {
 const answerSchema = z.object( { result: z.unknown().optional(), error: z.string().optional() } );
 
 async function askHome(
-	input: { do: 'bots' | 'save' | 'delete' | 'memory' | 'knowledge' | 'turn' | 'members' } & Record<
-		string,
-		unknown
-	>
+	input: {
+		do:
+			| 'bots'
+			| 'save'
+			| 'delete'
+			| 'export'
+			| 'moved'
+			| 'memory'
+			| 'knowledge'
+			| 'turn'
+			| 'members';
+	} & Record< string, unknown >
 ) {
 	const { port, secret } = await getServer( new Logger() );
 	const response = await fetch( `http://localhost:${ port }/`, {
@@ -343,6 +355,17 @@ export async function saveHomeBot( change: BotChange ): Promise< OrganizationBot
 /** Deletes a bot, its instructions and its memory. Resolves with the bots left. */
 export async function deleteHomeBot( id: string ): Promise< OrganizationBot[] > {
 	return askForBots( { id, do: 'delete' } );
+}
+
+/** Moves a bot to a live site. It answers here until it has said hello there. */
+export async function moveHomeBot( id: string, site: string ): Promise< OrganizationBot[] > {
+	const { provider, identifier } = parseRemoteSite( site );
+	if ( ! identifier ) {
+		throw new Error( `Not a live site: ${ site }` );
+	}
+	const bundle = z.record( z.string(), z.unknown() ).parse( await askHome( { id, do: 'export' } ) );
+	await addBotToSite( getProviderServices( provider ), identifier, { id, bundle }, APP_CLIENT );
+	return askForBots( { id, do: 'moved' } );
 }
 
 /** Changes a section of one of a bot's own files. */

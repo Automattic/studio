@@ -29,7 +29,7 @@ import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { setUpSite, startHiddenServer } from 'cli/lib/wordpress-server-manager';
 import { Logger } from 'cli/logger';
 import { HOME_HEADER, HOME_MU_PLUGIN } from './php';
-import type { SiteBot } from '@studio/agent/core/system-prompt';
+import type { MemoryChange, SiteBot } from '@studio/agent/core/system-prompt';
 
 // The plugins WordPress.com installs for a site's agent too. Data Machine brings the Agents API,
 // which keeps the bots, the chats' members and who answers. Intelligence keeps the knowledge the
@@ -230,7 +230,7 @@ export async function stopOrganizationHome(): Promise< void > {
 const answerSchema = z.object( { result: z.unknown(), error: z.string().optional() } );
 
 async function askHome(
-	input: { do: 'bots' | 'save' | 'delete' | 'turn' } & Record< string, unknown >
+	input: { do: 'bots' | 'save' | 'delete' | 'memory' | 'turn' } & Record< string, unknown >
 ) {
 	const { port, secret } = await getServer( new Logger() );
 	const response = await fetch( `http://localhost:${ port }/`, {
@@ -269,6 +269,13 @@ export async function saveHomeBot( change: BotChange ): Promise< OrganizationBot
 /** Deletes a bot, its instructions and its memory. Resolves with the bots left. */
 export async function deleteHomeBot( id: string ): Promise< OrganizationBot[] > {
 	return saveOrganizationBots( await askHome( { id, do: 'delete' } ) );
+}
+
+/** Changes a section of one of a bot's own files. */
+export async function saveHomeBotMemory( id: string, change: MemoryChange ): Promise< void > {
+	// A home set up before bots could do this is updated first.
+	await ensureOrganizationHome( new Logger() );
+	await saveOrganizationBots( await askHome( { ...change, id, do: 'memory' } ) );
 }
 
 const homeTurnSchema = z.object( {
@@ -318,7 +325,8 @@ export async function readBotFiles(
 ): Promise< SiteBot > {
 	const files = await Promise.all(
 		bot.files.map( async ( file ) => ( {
-			...file,
+			filename: file.filename,
+			layer: file.layer,
 			content: (
 				file.content ?? ( await fs.readFile( file.path, 'utf8' ).catch( () => '' ) )
 			).trim(),

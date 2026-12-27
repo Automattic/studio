@@ -741,7 +741,13 @@ describe( 'AI runCommand — group chat', () => {
 
 	it( 'runs Studio’s own agent on its settings, whatever the chat recorded', async () => {
 		const fallback = { provider: 'wpcom', model: 'balanced' };
-		const studio = { id: 'studio', name: 'WordPress Studio', provider: 'wpcom', model: 'strong' };
+		const studio = {
+			id: 'studio',
+			name: 'WordPress Studio',
+			provider: 'wpcom',
+			model: 'strong',
+			files: [],
+		};
 		( isProviderConnected as Mock ).mockResolvedValue( true );
 		( resolveResumeSessionContext as Mock ).mockReturnValue( {
 			provider: 'anthropic',

@@ -37,6 +37,7 @@ if ( 'cli' !== PHP_SAPI ) {
 				'bots'   => studio_list_bots(),
 				'save'   => studio_save_bot( $input ),
 				'delete' => studio_delete_bot( $input['id'] ),
+				'memory' => studio_save_memory( $input ),
 				'turn'   => studio_take_turn( $input ),
 			} );
 		} catch ( Throwable $error ) {
@@ -248,6 +249,16 @@ function studio_save_bot( $input ) {
 		studio_delete_bot( $slug );
 		throw $error;
 	}
+	return studio_list_bots();
+}
+
+// A bot changes its own files, never another's.
+function studio_save_memory( $input ) {
+	$bot = studio_get_agents()[ $input['id'] ] ?? null;
+	if ( ! $bot ) {
+		throw new Exception( 'That bot is no longer there.' );
+	}
+	studio_run( 'datamachine/update-agent-memory', array( 'agent_id' => $bot['agent_id'] ) + array_intersect_key( $input, array_flip( array( 'file', 'section', 'content', 'mode' ) ) ) );
 	return studio_list_bots();
 }
 

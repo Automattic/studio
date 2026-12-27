@@ -24,6 +24,7 @@ import { validateBlocksTool } from '@studio/agent/core/tools/validate-blocks';
 import { runWpCliTool } from '@studio/agent/core/tools/wp-cli';
 import { createWpcomRequestTool } from '@studio/agent/core/tools/wpcom-request';
 import { createResultNotes } from '@studio/agent/node/result-notes';
+import { createSaveMemoryTool } from '@studio/agent/node/tools/save-memory';
 import { saveSkillTool } from '@studio/agent/node/tools/save-skill';
 import { createPreviewTool } from './create-preview';
 import { createSiteTool } from './create-site';
@@ -50,6 +51,7 @@ import type {
 	StudioToolDefinition,
 } from '@studio/agent/core/tools/define-tool';
 import type { StudioAgentHost } from '@studio/agent/core/host';
+import type { SiteBot } from '@studio/agent/core/system-prompt';
 
 export { withChatArtifactEmission, type StudioToolsOptions } from '@studio/agent/core/tools';
 
@@ -105,13 +107,21 @@ export function resolveConversationTools(
 	host: StudioAgentHost,
 	{
 		chatScope,
+		saveMemory,
 		...options
-	}: ConversationToolsOptions & { chatScope?: { siteId: string; sessionId: string } }
+	}: ConversationToolsOptions & {
+		chatScope?: { siteId: string; sessionId: string };
+		saveMemory?: SiteBot[ 'saveMemory' ];
+	}
 ): AnyStudioAgentTool[] {
 	return bindConversationTools( studioToolDefinitions( host ), host, {
 		...options,
-		chatTools:
-			host.ui && chatScope && ! options.unattended ? [ createSearchChatsTool( chatScope ) ] : [],
+		chatTools: [
+			...( host.ui && chatScope && ! options.unattended
+				? [ createSearchChatsTool( chatScope ) ]
+				: [] ),
+			...( saveMemory ? [ createSaveMemoryTool( saveMemory ) as StudioToolDefinition ] : [] ),
+		],
 		skillTools: [ saveSkillTool ],
 	} );
 }

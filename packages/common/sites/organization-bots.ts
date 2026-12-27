@@ -63,16 +63,13 @@ const automationsSchema = z.array(
 		chat: z.string(),
 		// Its message to the bot on each run.
 		message: z.string(),
-		// When it runs: a cron expression in that timezone, and the same in words.
+		// When it runs: a cron expression on the person's clock, and the same in words.
 		schedule: z.string(),
-		timezone: z.string(),
 		when: z.string(),
 		paused: z.boolean(),
-		// How many of its latest runs failed in a row.
-		failures: z.number(),
 		// In seconds, like the home's.
 		next: z.number().nullable(),
-		last: z.number().optional(),
+		last: z.number().nullable(),
 	} )
 );
 

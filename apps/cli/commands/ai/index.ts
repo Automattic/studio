@@ -244,6 +244,8 @@ interface Replier {
 	others: { id: string; name: string }[];
 	// Later repliers have the message and the replies before theirs in the chat already.
 	isFirst: boolean;
+	// What it's asked, when that's more than the chat shows.
+	message?: string;
 }
 
 interface ModelChoice {
@@ -998,13 +1000,13 @@ export async function runCommand( options: {
 				( describeMissedMessages( sm.getEntries(), local.id ) ?? '' ) +
 					( result ? '' : displayMessage );
 			let status: TurnStatus = 'error';
-			const isAutomationTurn = automation && ! result;
 			try {
 				const taken: AgentTurnResult = await runTurn( {
 					bot,
 					siteBot,
 					others: [ ...bots, ...siteBots, STUDIO_BOT ].filter( ( { id } ) => id !== turn.agent ),
 					isFirst: ! result,
+					message: automation && ! result ? turn.message : undefined,
 				} );
 				status = taken.status;
 				result = {
@@ -1037,7 +1039,7 @@ export async function runCommand( options: {
 						chat: home.chat,
 						ended,
 						siteBots,
-						...( isAutomationTurn ? { automation: automation.id } : {} ),
+						automation: automation?.id,
 					} );
 					if ( next.paused ) await sayAutomationPaused();
 					await append( ( s ) =>
@@ -1202,7 +1204,8 @@ export async function runCommand( options: {
 		// prompt. Remote (WordPress.com) sites only have a URL and site ID; local
 		// sites have a filesystem path and running state.
 		let enrichedPrompt = isFirst
-			? formatReplyPrompt( siteAgent ? prompt.replace( mentionPattern, '@$1' ) : prompt, reply )
+			? replier?.message ??
+			  formatReplyPrompt( siteAgent ? prompt.replace( mentionPattern, '@$1' ) : prompt, reply )
 			: 'It’s your turn to reply in this chat.';
 
 		// Non-image files ride as absolute-path references the agent reads with

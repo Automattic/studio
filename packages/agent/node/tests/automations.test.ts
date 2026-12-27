@@ -18,11 +18,10 @@ const automation = {
 	chat: 'chat',
 	message: 'List the overdue invoices.',
 	schedule: '0 9 * * 1',
-	timezone: 'America/New_York',
 	when: 'Every Monday at 9:00',
 	paused: false,
-	failures: 0,
 	next: NOW / 1000,
+	last: null,
 };
 
 describe( 'runAutomationsWhenDue', () => {

@@ -28,11 +28,15 @@ if ( 'cli' !== PHP_SAPI ) {
 		http_response_code( 404 );
 		exit;
 	}
-	add_action( 'wp_loaded', static function () {
+	$input = json_decode( file_get_contents( 'php://input' ), true );
+	// Schedules follow the person's clock. This is before Data Machine reads it.
+	update_option( 'timezone_string', $input['timezone'] );
+	// It leaves out flows on most requests.
+	add_filter( 'datamachine_should_load_full_runtime', '__return_true' );
+	add_action( 'wp_loaded', static function () use ( $input ) {
 		$level = ob_get_level();
 		ob_start();
 		try {
-			$input  = json_decode( file_get_contents( 'php://input' ), true );
 			$answer = array( 'result' => match ( $input['do'] ) {
 				'bots'   => studio_list_bots(),
 				'save'   => studio_save_bot( $input ),
@@ -319,14 +323,15 @@ function studio_use_knowledge( $input ) {
 }
 
 function studio_delete_bot( $id ) {
-	studio_run( 'datamachine/delete-agent', array( 'agent_id' => studio_find_bot( $id )['agent_id'], 'delete_files' => true ) );
-	// A later bot can get the same slug.
-	studio_save_bot_sites( $id, array() );
-	foreach ( studio_get_automations() as $automation ) {
-		if ( $id === $automation['bot'] ) {
-			studio_delete_automation( $automation['id'] );
+	$bot = studio_find_bot( $id );
+	foreach ( studio_get_automations() as $flow_id => $flow ) {
+		if ( $id === $flow['sends']['agent'] ) {
+			studio_delete_automation( $flow_id );
 		}
 	}
+	studio_run( 'datamachine/delete-agent', array( 'agent_id' => $bot['agent_id'], 'delete_files' => true ) );
+	// A later bot can get the same slug.
+	studio_save_bot_sites( $id, array() );
 	return studio_list_bots();
 }
 
@@ -354,105 +359,138 @@ function studio_sync_chat( $chat, $bots, $site, $site_bots ) {
 	}
 }
 
-// A bot's automations: Agents API routines, which Action Scheduler keeps the time of. They're
-// registered on each request that needs them, as Agents API expects.
+// A bot's automations: Data Machine flows that message it, each in a pipeline of its own. The flow
+// keeps what Studio adds, which is the chat it writes in and its schedule in words.
 function studio_get_automations() {
-	return get_option( 'studio_automations', array() );
-}
-
-function studio_routines() {
-	foreach ( studio_get_automations() as $automation ) {
-		$routine = wp_register_routine( $automation['id'], array(
-			'label'      => $automation['name'],
-			'agent'      => $automation['bot'],
-			'expression' => $automation['schedule'],
-			'timezone'   => $automation['timezone'],
-			'prompt'     => $automation['message'],
-			'session_id' => $automation['session'],
-		) );
-		if ( is_wp_error( $routine ) ) {
-			throw new Exception( $routine->get_error_message() );
+	$found = array();
+	foreach ( studio_run( 'datamachine/get-flows', array( 'per_page' => 0 ) )['flows'] as $flow ) {
+		$steps = array_filter( $flow['flow_config'], static fn( $step ) => 'agent_message' === $step['step_type'] );
+		if ( isset( $flow['scheduling_config']['studio'] ) && $steps ) {
+			$found[ $flow['flow_id'] ] = array( 'step' => (string) array_key_first( $steps ), 'sends' => reset( $steps )['handler_config'] ) + $flow;
 		}
 	}
-	return AgentsAPI\\AI\\Routines\\WP_Agent_Routine_Registry::backend();
+	return $found;
+}
+
+function studio_get_automation( $id ) {
+	return studio_get_automations()[ $id ] ?? throw new Exception( 'There is no automation ' . $id . '.' );
 }
 
 function studio_list_automations() {
-	$automations = studio_get_automations();
-	$backend     = studio_routines();
-	$next        = $backend->next_runs( array_keys( $automations ) );
-	return array_values( array_map( static fn( $automation ) => array_diff_key( $automation, array( 'session' => 1 ) ) + array(
-		'paused' => $backend->is_paused( $automation['id'] ),
-		'next'   => $next[ $automation['id'] ] ?? null,
-	), $automations ) );
+	$time = static fn( $date ) => $date ? strtotime( $date . ' UTC' ) : null;
+	return array_values( array_map( static fn( $flow ) => array(
+		'id'       => (string) $flow['flow_id'],
+		'name'     => $flow['flow_name'],
+		'bot'      => $flow['sends']['agent'],
+		'chat'     => $flow['scheduling_config']['studio']['chat'],
+		'message'  => $flow['sends']['message'],
+		'schedule' => $flow['scheduling_config']['cron_expression'],
+		'when'     => $flow['scheduling_config']['studio']['when'],
+		'paused'   => ! $flow['enabled'],
+		'next'     => $time( $flow['next_run'] ),
+		'last'     => $time( $flow['last_run'] ),
+	), studio_get_automations() ) );
 }
 
-function studio_store_automation( $automation ) {
-	update_option( 'studio_automations', array( $automation['id'] => $automation ) + studio_get_automations(), false );
+function studio_save_automation( $input ) {
+	$schedule = array( 'interval' => 'cron', 'cron_expression' => $input['schedule'] );
+	if ( isset( $input['id'] ) ) {
+		$flow = studio_get_automation( $input['id'] );
+		$old  = $flow['scheduling_config'];
+		studio_run( 'datamachine/update-flow-step', array( 'flow_step_id' => $flow['step'], 'flow_step_settings' => array( 'message' => $input['message'] ) + $flow['sends'] ) );
+		studio_run( 'datamachine/update-flow', array(
+			'flow_id'           => $flow['flow_id'],
+			'flow_name'         => wp_slash( $input['name'] ),
+			'scheduling_config' => $schedule + array( 'studio' => array( 'when' => $input['when'] ) + $old['studio'] ) + $old,
+		) );
+		return;
+	}
+	studio_run( 'datamachine/create-pipeline', array(
+		'pipeline_name' => wp_slash( $input['name'] ),
+		// The home has no agent for a site's bot, so the step names it.
+		'agent_id'      => (int) ( studio_get_agents()[ $input['bot'] ]['agent_id'] ?? 0 ),
+		'workflow'      => array( 'steps' => array( array(
+			'step_type'          => 'agent_message',
+			'flow_step_settings' => array(
+				'message'    => $input['message'],
+				'agent'      => $input['bot'],
+				'session_id' => studio_create_chat( studio_sync_channel( studio_get_bots() )['id'] ),
+			),
+		) ) ),
+		'flow_config'   => array(
+			'flow_name'         => wp_slash( $input['name'] ),
+			'scheduling_config' => $schedule + array( 'studio' => array( 'chat' => $input['chat'], 'when' => $input['when'] ) ),
+		),
+	) );
 }
 
 function studio_delete_automation( $id ) {
-	studio_routines();
-	AgentsAPI\\AI\\Routines\\WP_Agent_Routine_Registry::unregister( $id );
-	update_option( 'studio_automations', array_diff_key( studio_get_automations(), array( $id => 1 ) ), false );
+	studio_run( 'datamachine/delete-pipeline', array( 'pipeline_id' => studio_get_automation( $id )['pipeline_id'] ) );
 }
 
 // Lists the automations after a change, or says when a schedule would run.
 function studio_change_automations( $input ) {
 	studio_get_agents();
 	if ( isset( $input['preview'] ) ) {
-		$cron  = 'AgentsAPI\\AI\\Routines\\WP_Agent_Routine_Cron';
-		$first = $cron::is_valid( $input['preview'] ) ? $cron::next( $input['preview'], $input['timezone'], time() ) : null;
-		return $first ? array( $first, $cron::next( $input['preview'], $input['timezone'], $first ) ) : array();
+		$next  = static fn( $after ) => DataMachine\\Engine\\Scheduling\\FlowRoutines::next_cron_run( $input['preview'], $after );
+		$first = $next( time() );
+		return $first ? array_filter( array( $first, $next( $first ) ) ) : array();
 	}
 	if ( isset( $input['delete'] ) ) {
 		studio_delete_automation( $input['delete'] );
 	}
 	if ( isset( $input['save'] ) ) {
-		$automation = $input['save'] + ( studio_get_automations()[ $input['save']['id'] ?? '' ] ?? array( 'id' => wp_generate_uuid4(), 'failures' => 0 ) );
-		if ( ! isset( $automation['session'] ) ) {
-			$automation['session'] = studio_create_chat( studio_sync_channel( studio_get_bots() )['id'] );
-		}
-		studio_store_automation( $automation );
+		studio_save_automation( $input['save'] );
 	}
 	if ( isset( $input['pause'] ) ) {
-		studio_routines();
+		$flow = studio_get_automation( $input['pause']['id'] );
 		if ( $input['pause']['paused'] ) {
-			AgentsAPI\\AI\\Routines\\WP_Agent_Routine_Registry::pause( $input['pause']['id'] );
+			studio_run( 'datamachine/pause-flow', array( 'flow_id' => $flow['flow_id'] ) );
 		} else {
-			studio_store_automation( array( 'failures' => 0 ) + studio_get_automations()[ $input['pause']['id'] ] );
-			AgentsAPI\\AI\\Routines\\WP_Agent_Routine_Registry::resume( $input['pause']['id'] );
+			// Failures up to now no longer count.
+			$config = array( 'enabled' => true ) + $flow['scheduling_config'];
+			$config['studio']['resumed'] = (int) ( studio_get_runs( $flow['flow_id'] )[0]['job_id'] ?? 0 );
+			studio_run( 'datamachine/update-flow', array( 'flow_id' => $flow['flow_id'], 'scheduling_config' => $config ) );
 		}
 	}
 	return studio_list_automations();
 }
 
-// Runs an automation that's due: Agents API sends its message to the bot, and Action Scheduler
-// sets the next time. Resolves with whether it was due, which it's only once.
-function studio_run_automation( $id ) {
-	$backend = studio_routines();
-	$next    = $backend->next_runs( array( $id ) )[ $id ] ?? null;
-	if ( ! $next || $next > time() ) {
+// The latest runs of an automation, newest first.
+function studio_get_runs( $id ) {
+	return studio_run( 'datamachine/get-jobs', array( 'flow_id' => (int) $id, 'per_page' => 3 ) )['jobs'];
+}
+
+// Runs the steps that are ready, up to the next reply it waits for. Resolves with how that went.
+function studio_continue_run( $id ) {
+	$run = studio_get_runs( $id )[0] ?? null;
+	if ( $run ) {
+		// A run that waits is an error to it.
+		wp_get_ability( 'datamachine/drain-job' )->execute( array( 'job_id' => (int) $run['job_id'] ) );
+	}
+	return studio_get_runs( $id )[0]['status'] ?? '';
+}
+
+// Runs an automation that's due, and Action Scheduler sets the next time. Resolves with whether it
+// ran: it's due only once, and its earlier steps can end it when they find nothing to send.
+function studio_run_automation( $flow ) {
+	if ( ! $flow['next_run'] || strtotime( $flow['next_run'] . ' UTC' ) > time() ) {
 		return false;
 	}
-	ActionScheduler::runner()->process_action( $backend->pending_by_routine()[ $id ][0], 'WordPress Studio' );
-	studio_store_automation( array( 'last' => time() ) + studio_get_automations()[ $id ] );
-	return true;
+	$id      = $flow['flow_id'];
+	$pending = AgentsAPI\\AI\\Routines\\WP_Agent_Routine_Registry::backend()->pending_by_routine();
+	ActionScheduler::runner()->process_action( $pending[ 'flow-' . $id ][0], 'WordPress Studio' );
+	return ! str_starts_with( studio_continue_run( $id ), 'completed' );
 }
 
 // Pauses an automation once it has failed three times in a row. Resolves with whether it did.
-function studio_count_failure( $id, $status ) {
-	$automation = studio_get_automations()[ $id ] ?? null;
-	if ( ! $automation || 'cancelled' === $status ) {
+function studio_pause_failing( $flow ) {
+	$since  = $flow['scheduling_config']['studio']['resumed'] ?? 0;
+	$failed = array_filter( studio_get_runs( $flow['flow_id'] ), static fn( $run ) => $run['job_id'] > $since && str_starts_with( $run['status'], 'failed' ) );
+	if ( ! $flow['enabled'] || count( $failed ) < 3 ) {
 		return false;
 	}
-	$failures = 'failed' === $status ? $automation['failures'] + 1 : 0;
-	studio_store_automation( array( 'failures' => $failures ) + $automation );
-	if ( $failures < 3 ) {
-		return false;
-	}
-	studio_routines();
-	AgentsAPI\\AI\\Routines\\WP_Agent_Routine_Registry::pause( $id );
+	studio_run( 'datamachine/pause-flow', array( 'flow_id' => $flow['flow_id'] ) );
 	return true;
 }
 
@@ -473,7 +511,7 @@ function studio_take_turn( $input ) {
 	}
 	add_filter( 'wp_agent_chat_handler', static function () use ( &$turns ) {
 		return static function ( $turn ) use ( &$turns ) {
-			$turns[] = array( 'agent' => $turn['agent'], 'runId' => $turn['run_id'], 'claimToken' => $turn['_agents_run_claim_token'], 'judge' => ! empty( $turn['judge'] ), 'rule' => $turn['judge_criteria'] ?? '' );
+			$turns[] = array( 'agent' => $turn['agent'], 'runId' => $turn['run_id'], 'claimToken' => $turn['_agents_run_claim_token'], 'judge' => ! empty( $turn['judge'] ), 'rule' => $turn['judge_criteria'] ?? '', 'message' => $turn['message'] ?? '' );
 			return array( 'session_id' => $turn['session_id'], 'reply' => '', 'status' => 'pending', 'completed' => false );
 		};
 	}, 1000 );
@@ -501,26 +539,30 @@ function studio_take_turn( $input ) {
 	}
 
 	$chat = $input['chat'] ?? '';
-	$id   = $input['automation'] ?? '';
-	$due  = false;
-	if ( isset( $input['message'] ) || ( $id && ! $ended ) ) {
+	// Not there once it's deleted.
+	$automation = isset( $input['automation'] ) ? studio_get_automations()[ $input['automation'] ] ?? null : null;
+	$due        = false;
+	if ( $automation && $ended ) {
+		studio_continue_run( $automation['flow_id'] );
+	}
+	if ( isset( $input['message'] ) || ( $automation && ! $ended ) ) {
 		$channel = studio_sync_channel( $bots )['id'];
-		if ( $id ) {
-			$chat = studio_get_automations()[ $id ]['session'] ?? '';
+		if ( $automation ) {
+			$chat = $automation['sends']['session_id'];
 		}
 		if ( '' === $chat ) {
 			$chat = studio_create_chat( $channel );
 		}
 		studio_sync_chat( $chat, $bots, $input['site'] ?? '', $input['siteBots'] ?? array() );
-		if ( $id ) {
-			$due = studio_run_automation( $id );
+		if ( $automation ) {
+			$due = studio_run_automation( $automation );
 		} else {
 			studio_run( 'agents/chat', array( 'agent' => 'studio', 'session_id' => $chat, 'message' => $input['message'], 'mentions' => $mentions( $input['mentions'] ) ) );
 		}
 	}
-	return array( 'chat' => $chat, 'turn' => $turns[0] ?? null ) + ( $id ? array(
+	return array( 'chat' => $chat, 'turn' => $turns[0] ?? null ) + ( isset( $input['automation'] ) ? array(
 		'due'         => $due,
-		'paused'      => studio_count_failure( $id, $due && ! $turns ? 'failed' : $ended['status'] ?? 'cancelled' ),
+		'paused'      => $automation && ( $due || $ended ) && studio_pause_failing( $automation ),
 		'automations' => studio_list_automations(),
 	) : array() );
 }

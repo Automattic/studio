@@ -297,7 +297,7 @@ export async function stopOrganizationHome(): Promise< void > {
 	} );
 }
 
-const answerSchema = z.object( { result: z.unknown(), error: z.string().optional() } );
+const answerSchema = z.object( { result: z.unknown().optional(), error: z.string().optional() } );
 
 async function askHome(
 	input: {
@@ -308,7 +308,10 @@ async function askHome(
 	const response = await fetch( `http://localhost:${ port }/`, {
 		method: 'POST',
 		headers: { [ HOME_HEADER ]: secret },
-		body: JSON.stringify( input ),
+		body: JSON.stringify( {
+			...input,
+			timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+		} ),
 		signal: AbortSignal.timeout( 60_000 ),
 	} );
 	const body = await response.text();
@@ -366,7 +369,6 @@ export async function changeAutomations( change: {
 
 /** The automations of one bot, which can change no other's. A new one writes in this chat. */
 export function getBotAutomations( bot: string, chat: string ): Automations {
-	const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 	const find = async ( id: string ) => {
 		const found = ( await readAutomations() ).find( ( item ) => item.id === id );
 		if ( found?.bot !== bot ) {
@@ -380,12 +382,12 @@ export function getBotAutomations( bot: string, chat: string ): Automations {
 			await ensureOrganizationHome( new Logger() );
 			return z
 				.array( z.number() )
-				.parse( await askHome( { preview: schedule, timezone, do: 'automations' } ) );
+				.parse( await askHome( { preview: schedule, do: 'automations' } ) );
 		},
 		save: async ( id, change ) => {
 			if ( id ) await find( id );
 			await changeAutomations( {
-				save: { ...change, timezone, ...( id ? { id } : { bot, chat } ) },
+				save: { ...change, ...( id ? { id } : { bot, chat } ) },
 			} );
 		},
 		pause: async ( id, paused ) => {
@@ -436,6 +438,8 @@ const homeTurnSchema = z.object( {
 	// The bot decides whether to answer, by its rule when it has one.
 	judge: z.boolean().optional(),
 	rule: z.string().optional(),
+	// What the bot is asked, which for an automation includes what its earlier steps found.
+	message: z.string().optional(),
 } );
 
 /** A reply the home asked for. Only the holder of its claim can end it. */

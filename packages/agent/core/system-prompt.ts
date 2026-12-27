@@ -62,7 +62,7 @@ export interface Automations {
 			when: string;
 			paused: boolean;
 			next: number | null;
-			last?: number;
+			last: number | null;
 		}[]
 	>;
 	// The next two times a cron expression stands for. None when it's not one.

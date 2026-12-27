@@ -135,8 +135,9 @@ it( 'sets the bots up with the first one, and keeps what was typed when that fai
 	click( 'Add bot' );
 	expect( await screen.findByText( /can take a minute/ ) ).toBeVisible();
 
-	fail( new Error( 'No connection' ) );
-	expect( await screen.findByText( 'No connection' ) ).toBeVisible();
+	fail( new Error( 'fetch failed' ) );
+	expect( await screen.findByText( 'Couldn’t save bot' ) ).toBeVisible();
+	expect( screen.getByText( 'Couldn’t connect' ) ).toBeVisible();
 	expect( screen.queryByText( /can take a minute/ ) ).not.toBeInTheDocument();
 	click( 'Add bot' );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
@@ -164,7 +165,7 @@ it( 'reports a save that fails after its dialog was closed', async () => {
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	// The panel says it's still saving, and takes no second change meanwhile.
 	expect( screen.getByRole( 'status' ) ).toHaveTextContent( /Saving your changes/ );
-	expect( add ).toBeDisabled();
+	expect( add ).toHaveAttribute( 'aria-disabled', 'true' );
 	fail( new Error( 'fetch failed' ) );
 	await waitFor( () =>
 		expect( getVisibleToasts() ).toMatchObject( [

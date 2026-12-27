@@ -39,6 +39,8 @@ const stopPropagation = ( event: MouseEvent< HTMLElement > | PointerEvent< HTMLE
 // A remote site in live mode: its chats work on it directly, and it has no server to start.
 export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	rowLabel,
+	placeLabel,
+	placeReorderKeys,
 	thumbnailPreview,
 	row,
 	hasNamesake,
@@ -58,6 +60,8 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	itemProps,
 }: {
 	rowLabel: string;
+	placeLabel?: string;
+	placeReorderKeys?: string;
 	thumbnailPreview: ReturnType< typeof createThumbnailPreviewHandle< string > >;
 	row: SiteRow;
 	hasNamesake: boolean;
@@ -90,7 +94,9 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 	const locale = useUserLocale();
 	const preview = site.liveRemote?.site.preview;
 	const expiry = preview && describePreviewExpiry( preview, { format: 'date', locale } );
-	const note = expiry ?? environment ?? ( hasNamesake ? __( 'Live' ) : undefined );
+	const note =
+		expiry ??
+		( ! placeLabel ? environment ?? ( hasNamesake ? __( 'Live' ) : undefined ) : undefined );
 	const { draft } = useSiteChatDraft( site.id );
 	const pendingChat =
 		draft.pendingPrompt !== undefined && ! chats.some( ( chat ) => chat.id === draft.sessionId );
@@ -145,10 +151,11 @@ export const LiveSiteSection = memoRow( function LiveSiteSection( {
 												aria-description={ note ?? __( 'Live site' ) }
 												aria-current={ isChatActive || isContextActive ? 'page' : undefined }
 												aria-pressed={ pressed }
-												aria-keyshortcuts={ itemProps?.[ 'data-reorder-keys' ] }
+												aria-keyshortcuts={ placeReorderKeys ?? itemProps?.[ 'data-reorder-keys' ] }
+												data-place-reorder={ placeReorderKeys ? true : undefined }
 												aria-expanded={ ! narrow && onToggle && hasChats ? showChats : undefined }
 											>
-												{ rowLabel }
+												{ placeLabel ?? rowLabel }
 											</SidebarMenuLabel>
 
 											{ note && <span className={ styles.environment }>{ note }</span> }

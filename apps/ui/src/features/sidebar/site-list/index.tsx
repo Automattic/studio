@@ -537,6 +537,7 @@ export function SiteList( {
 			<ConnectedSiteEntry
 				key={ entry.id }
 				name={ getRowLabel( entry.primary ) }
+				site={ entry.primary.site }
 				placeIds={ placeIds }
 				sessionIds={ entry.places.flatMap( ( row ) => row.sessionIds ) }
 				itemProps={ itemProps }

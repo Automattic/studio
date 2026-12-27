@@ -13,11 +13,14 @@ import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useState, type ReactNode } from 'react';
 import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
+import { getSiteType, siteIcons } from '@/data/site-environment';
 import styles from './style.module.css';
+import type { SiteDetails } from '@/data/core';
 import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
 export function ConnectedSiteEntry( {
 	name,
+	site,
 	placeIds,
 	sessionIds,
 	itemProps,
@@ -28,6 +31,7 @@ export function ConnectedSiteEntry( {
 	children,
 }: {
 	name: string;
+	site: SiteDetails;
 	placeIds: string[];
 	sessionIds: string[];
 	itemProps?: ReorderableItemProps;
@@ -43,6 +47,7 @@ export function ConnectedSiteEntry( {
 		setPrevious( { openPlace, chatKey } );
 		if ( openPlace || ( chatKey && chatKey !== previous.chatKey ) ) setExpanded( true );
 	}
+	const SiteIcon = siteIcons[ getSiteType( site.liveRemote?.site ) ];
 	const isPreview = !! itemProps?.[ 'data-reorder-preview' ];
 	const needsInput = useSiteAgentActivity( sessionIds ) === 'pending-question';
 	const showPlaces = expanded && ! isPreview && ! itemProps?.[ 'data-drag-source' ];
@@ -61,6 +66,7 @@ export function ConnectedSiteEntry( {
 						onOpen();
 					} }
 				>
+					<SiteIcon />
 					<SidebarMenuLabel>{ name }</SidebarMenuLabel>
 				</SidebarMenuButton>
 				{ ! isPreview && (

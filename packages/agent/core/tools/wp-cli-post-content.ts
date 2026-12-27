@@ -1,5 +1,6 @@
 import { reviewBlockMarkup } from '../block-markup';
 import { toText } from '../bytes';
+import { linkMenuItems } from '../menu-links';
 import { runSiteWpCli, type SiteAccess } from '../site-access';
 
 const UNSUPPORTED_WP_CLI_POST_CONTENT_MESSAGE =
@@ -81,6 +82,8 @@ export async function runWithPostContentReview< T >(
 	if ( ! content || ! /<!--\s*wp:/.test( content ) ) {
 		return [ await run( args ) ];
 	}
+	const linked = await linkMenuItems( site, content );
+	notes.push( ...linked.notes );
 	const reviewed = await Promise.all(
 		( ids.length ? ids : [ undefined ] ).map( async ( id ) => {
 			const previous = id
@@ -99,7 +102,7 @@ export async function runWithPostContentReview< T >(
 			const review = await reviewBlockMarkup(
 				site,
 				id ? `Post ${ id }` : file ?? 'New post',
-				content,
+				linked.content,
 				previous
 			);
 			return review;

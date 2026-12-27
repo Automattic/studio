@@ -216,7 +216,7 @@ async function resolveWpcomDefaultModel(): Promise< AiModelId > {
 }
 
 // A bot WordPress Studio runs itself, wherever it lives.
-type RunnableBot = Pick< OrganizationBot, 'id' | 'name' | 'model' | 'files' >;
+type RunnableBot = Pick< OrganizationBot, 'id' | 'name' | 'provider' | 'model' | 'files' >;
 
 // Who writes a reply in a chat with the organization's bots; Studio's own agent without either.
 interface Replier {
@@ -792,17 +792,6 @@ export async function runCommand( options: {
 		requestedTurnId?: string,
 		reply?: ReplyReference
 	): Promise< AgentTurnResult > {
-		const runTurn = ( replier?: Replier ) =>
-			runReply(
-				prompt,
-				displayMessage,
-				images,
-				files,
-				visualAnnotations,
-				requestedTurnId,
-				reply,
-				replier
-			);
 		const sm = await ensureSession();
 		const sessionId = sm.getSessionId();
 		const lastTurn = sm
@@ -815,9 +804,10 @@ export async function runCommand( options: {
 			isMultiplayerEnabled() &&
 			! site?.remoteSite &&
 			! ( site?.id && getSessionSiteAgent( sm.getEntries(), site.id ) );
-		const bots = inOrganization
-			? ( await readOrganizationBots() ).filter( ( bot ) => isBotOnSite( bot, site?.id ) )
-			: [];
+		const listed = inOrganization ? await readOrganizationBots() : [];
+		const bots = listed.filter(
+			( bot ) => bot.id !== STUDIO_BOT.id && isBotOnSite( bot, site?.id )
+		);
 		// Bots that live on the chat's site, while it runs. The home says when they answer too, so
 		// they wait until it's set up.
 		const onSite =
@@ -826,6 +816,23 @@ export async function runCommand( options: {
 				: [];
 		if ( onSite.length ) await refreshActiveSite( site );
 		const siteBots = site?.running ? onSite : [];
+		// In a chat with other bots, Studio's own agent has a model of its own too.
+		const studio =
+			bots.length || siteBots.length
+				? listed.find( ( { id } ) => id === STUDIO_BOT.id )
+				: undefined;
+		const runTurn = ( replier?: Replier ) =>
+			runReply(
+				prompt,
+				displayMessage,
+				images,
+				files,
+				visualAnnotations,
+				requestedTurnId,
+				reply,
+				replier,
+				replier?.bot ?? studio
+			);
 		const setTurn = async ( data: StudioBotTurnData ) => {
 			await append( ( s ) => appendStudioEntry( s, 'studio.bot_turn', data ) );
 			if ( ui instanceof JsonAdapter ) ui.setBot( data.bot );
@@ -898,7 +905,13 @@ export async function runCommand( options: {
 			const credit = named && { id: named.id, name: named.name };
 			if (
 				turn.judge &&
-				! ( await shouldAnswer( turn, bot, siteBot, result ? undefined : prompt ) )
+				! ( await shouldAnswer(
+					turn,
+					bot,
+					siteBot,
+					bot ?? ( siteBot ? undefined : studio ),
+					result ? undefined : prompt
+				) )
 			) {
 				try {
 					next = await takeHomeTurn( {
@@ -982,13 +995,14 @@ export async function runCommand( options: {
 		turn: HomeTurn,
 		bot: RunnableBot | undefined,
 		siteBot: LocalSiteBot | undefined,
+		modelOf: Pick< OrganizationBot, 'provider' | 'model' > | undefined,
 		message?: string
 	): Promise< boolean > {
 		const sm = await ensureSession();
 		const chat = readRecentMessages( sm.getEntries(), message );
 		try {
 			const chatModel = { provider: currentProvider, model: currentModel };
-			const { provider, model } = bot ? await resolveBotModel( bot, chatModel ) : chatModel;
+			const { provider, model } = modelOf ? await resolveBotModel( modelOf, chatModel ) : chatModel;
 			return await judgeMessage(
 				await resolveAiConnection( provider, model, { sessionId: sm.getSessionId() } ),
 				bot ? await readBotFiles( bot ) : { name: siteBot?.name ?? STUDIO_BOT.name, files: [] },
@@ -1009,7 +1023,8 @@ export async function runCommand( options: {
 		visualAnnotations: StudioVisualAnnotationSummary[] | undefined,
 		requestedTurnId: string | undefined,
 		reply: ReplyReference | undefined,
-		replier?: Replier
+		replier?: Replier,
+		modelOf?: Pick< OrganizationBot, 'provider' | 'model' >
 	): Promise< AgentTurnResult > {
 		const isFirst = replier?.isFirst ?? true;
 		// The quota-based default must land before the turn captures its model.
@@ -1018,9 +1033,7 @@ export async function runCommand( options: {
 		const sm = await ensureSession();
 		const sessionId = sm.getSessionId();
 		const chatModel = { provider: currentProvider, model: currentModel };
-		const { provider, model } = replier?.bot
-			? await resolveBotModel( replier.bot, chatModel )
-			: chatModel;
+		const { provider, model } = modelOf ? await resolveBotModel( modelOf, chatModel ) : chatModel;
 		const thinking = resolveSessionThinking( sm.getEntries(), model );
 		const site = ui.activeSite;
 		const remoteSite = site?.remoteSite;

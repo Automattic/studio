@@ -293,8 +293,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const showAgentPicker = ! isField && ! draftEdit.editing && !! siteAgents?.length;
 	const showModelPicker =
 		! draftEdit.editing &&
-		// Each of the organization's bots has its own model.
-		( siteAgent ? !! siteModels?.length : providers.length > 0 && ! bots?.length );
+		// Each of the organization's bots has its own model, WordPress Studio's included once it isn't
+		// alone.
+		( siteAgent ? !! siteModels?.length : providers.length > 0 && ( bots?.length ?? 0 ) < 2 );
 	const isWpcom = ! siteAgent && sessionProvider === 'wpcom';
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
 	const lowCreditNotice = useLowCreditNotice(

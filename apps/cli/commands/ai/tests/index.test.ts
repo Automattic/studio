@@ -821,6 +821,7 @@ describe( 'AI runCommand — group chat', () => {
 			.mockResolvedValueOnce( {
 				chat: 'home-chat',
 				turn: { ...turn( 'ledger' ), judge: true, rule: 'Payments' },
+				studioFallback: true,
 			} )
 			.mockResolvedValue( { chat: 'home-chat', turn: null } );
 		await say( 'Who is due?' );
@@ -896,11 +897,21 @@ describe( 'AI runCommand — group chat', () => {
 		);
 	} );
 
-	it( 'answers as Studio when no bot is set to', async () => {
-		( takeHomeTurn as Mock ).mockResolvedValue( { chat: 'home-chat', turn: null } );
-		await say( 'Hello' );
-		expect( repliers() ).toEqual( [ 'Studio' ] );
-	} );
+	it.each( [ true, false ] )(
+		'honors the home’s fallback decision (%s)',
+		async ( studioFallback ) => {
+			( takeHomeTurn as Mock ).mockResolvedValue( {
+				chat: 'home-chat',
+				turn: null,
+				studioFallback,
+			} );
+			await say( 'Hello' );
+			expect( repliers() ).toEqual( studioFallback ? [ 'Studio' ] : [] );
+			expect( entries ).toContainEqual(
+				expect.objectContaining( { customType: 'studio.user_prompt' } )
+			);
+		}
+	);
 
 	it( 'keeps a message stopped while the bots get ready', async () => {
 		( isHomeReady as Mock ).mockResolvedValueOnce( false );

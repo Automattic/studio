@@ -30,15 +30,14 @@ import {
 	Textarea,
 	ToolbarButton,
 } from '@studio/ds';
+import { useMutation } from '@tanstack/react-query';
 import { ChevronDownIcon, UsersIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { useId, useRef, useState, type ComponentProps, type FormEvent } from 'react';
 import { toast } from '@/data/app-messages';
-import { useSiteMembers } from '@/data/queries/use-site-members';
 import { AgentAvatar } from '@/lib/agent-avatar';
 import styles from './style.module.css';
-import type { SiteDetails } from '@/data/core';
 import type { SiteBotPolicy, SiteMember, SiteMembers } from '@studio/providers';
 
 type Bot = Extract< SiteMember, { type: 'bot' } >;
@@ -81,12 +80,10 @@ function changedPolicy( bot: Bot, answers: Answers ): SiteBotPolicy | undefined 
 	return Object.keys( changes ).length ? { ...bot.overrides, ...changes } : undefined;
 }
 
-export function SiteMembersButton( {
-	site,
-	conversationId,
+export function MembersButton( {
+	children,
 }: {
-	site: SiteDetails;
-	conversationId: string;
+	children: ( close: () => void ) => React.ReactNode;
 } ) {
 	const [ open, setOpen ] = useState( false );
 	return (
@@ -95,32 +92,29 @@ export function SiteMembersButton( {
 				<UsersIcon data-icon="inline-start" />
 				{ __( 'Members' ) }
 			</ToolbarButton>
-			{ open && (
-				<SiteMembersDialog
-					site={ site }
-					conversationId={ conversationId }
-					onClose={ () => setOpen( false ) }
-				/>
-			) }
+			{ open && children( () => setOpen( false ) ) }
 		</>
 	);
 }
 
-function SiteMembersDialog( {
-	site,
-	conversationId,
+export function MembersDialog( {
+	members,
+	onSave,
 	onClose,
+	loadingLabel = __( 'Loading members…' ),
 }: {
-	site: SiteDetails;
-	conversationId: string;
+	members: { data?: SiteMembers; error?: Error | null };
+	onSave: ( policies: Record< string, SiteBotPolicy > ) => Promise< void >;
 	onClose: () => void;
+	loadingLabel?: string;
 } ) {
 	const [ drafts, setDrafts ] = useState< Record< string, Answers > >( {} );
 	const [ confirmingDiscard, setConfirmingDiscard ] = useState( false );
 	const keepEditing = useRef< HTMLButtonElement >( null );
 	const closed = useRef( false );
-	const { members, save } = useSiteMembers( site, conversationId, {
-		onSaveError: ( error ) => {
+	const save = useMutation( {
+		mutationFn: onSave,
+		onError: ( error ) => {
 			if ( closed.current ) {
 				toast.error( __( 'Couldn’t save changes' ), { description: error.message } );
 			}
@@ -169,7 +163,7 @@ function SiteMembersDialog( {
 				) : (
 					<p role="status" className={ styles.loading }>
 						<Spinner />
-						{ __( 'Connecting to your site…' ) }
+						{ loadingLabel }
 					</p>
 				) }
 				<AlertDialog open={ confirmingDiscard } onOpenChange={ setConfirmingDiscard }>
@@ -205,7 +199,7 @@ function Members( {
 	data: SiteMembers;
 	drafts: Record< string, Answers >;
 	onDraft: ( bot: string, answers: Answers ) => void;
-	save: ReturnType< typeof useSiteMembers >[ 'save' ];
+	save: ReturnType< typeof useMutation< void, Error, Record< string, SiteBotPolicy > > >;
 	onSaved: () => void;
 } ) {
 	const [ filter, setFilter ] = useState< Filter >( 'all' );

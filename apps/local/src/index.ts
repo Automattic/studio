@@ -2887,7 +2887,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 	api.get(
 		'/organization/bots',
 		asyncHandler( async ( _req: Request, res: Response ) => {
-			res.json( await getOrganizationBots() );
+			res.json( await getOrganizationBots( execute ) );
 		} )
 	);
 

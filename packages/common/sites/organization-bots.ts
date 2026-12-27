@@ -158,14 +158,24 @@ export async function getOrganizationChatMembers(
 	);
 }
 
+let updatingHome: Promise< unknown > | undefined;
+
 /**
  * The bots a message can mention, for the apps, as the home last listed them. Studio's own agent is
  * always one, and the only one until something needs the home. None unless multiplayer is on.
  */
-export async function getOrganizationBots(): Promise< ListedBot[] > {
+export async function getOrganizationBots( execute: ExecuteCliCommand ): Promise< ListedBot[] > {
 	if ( ! isMultiplayerEnabled() ) {
 		return [];
 	}
+	if ( ! ( await isOrganizationListed() ) ) {
+		return [ STUDIO_BOT ];
+	}
+	// Once each time the app runs, since it may be a newer one. If it fails, the next message or
+	// change tries again.
+	updatingHome ??= runOrganizationCommand( execute, [ 'organization' ] ).catch( ( error ) =>
+		console.error( 'Failed to update the organization’s WordPress:', error )
+	);
 	const bots = await readOrganizationBots();
 	return bots.length ? bots.map( toListedBot ) : [ STUDIO_BOT ];
 }

@@ -638,7 +638,7 @@ export async function updateSkill(
 }
 
 export async function getOrganizationBots( _event: IpcMainInvokeEvent ): Promise< ListedBot[] > {
-	return listOrganizationBots();
+	return listOrganizationBots( executeCliCommand );
 }
 
 export async function getOrganizationChatMembers(

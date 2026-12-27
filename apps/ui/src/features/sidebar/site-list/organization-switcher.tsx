@@ -30,7 +30,7 @@ export function OrganizationSwitcher( { organization }: { organization: SidebarO
 					render={ <SidebarMenuButton className={ styles.organizationTrigger } /> }
 				>
 					<SidebarMenuLabel>{ name }</SidebarMenuLabel>
-					{ organizations.length > 0 && <ChevronDownIcon /> }
+					<ChevronDownIcon />
 				</Menu.Trigger>
 				<Menu.Popup>
 					<Menu.Item onClick={ () => setOpen( true ) }>

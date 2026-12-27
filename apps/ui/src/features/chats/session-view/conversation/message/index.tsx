@@ -6,7 +6,7 @@ import { AgentAvatar } from '@/lib/agent-avatar';
 import { chatMentionPattern } from '@/lib/chat-mention';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
 import { AttachmentChip, AttachmentChipTrigger, StudioIcon } from '@studio/ds';
-import { MessageSquareTextIcon, AttachmentIcon, CodeIcon } from '@studio/ds/icons';
+import { MessageSquareTextIcon, AttachmentIcon, ClockIcon, CodeIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
 import { memo, type ReactNode } from 'react';
 import { MessageActions, type MessageMenuProps } from './message-menu';
@@ -133,6 +133,7 @@ export const UserTurn = memo( function UserTurn( {
 	onOpenReply,
 	onOpenChat,
 	text,
+	automation,
 	attachments,
 	replyPreview,
 	annotation,
@@ -148,6 +149,8 @@ export const UserTurn = memo( function UserTurn( {
 	onOpenReply?: ( reply: ReplyReference ) => void;
 	onOpenChat?: ( sessionId: string ) => void;
 	text: string;
+	// The name of the automation that sent it.
+	automation?: string;
 	attachments?: StudioChatAttachmentSummary[];
 	replyPreview?: string;
 	annotation?: StudioVisualAnnotationSummary;
@@ -207,6 +210,7 @@ export const UserTurn = memo( function UserTurn( {
 		<div
 			className={ styles.userTurn }
 			data-gallery-only={ galleryOnly || undefined }
+			data-automation={ automation ? '' : undefined }
 			data-message-id={ entryId }
 			{ ...joinedAttributes( joined ) }
 			{ ...{ [ MESSAGE_TEXT_ATTRIBUTE ]: text, [ SCROLL_ANCHOR_ATTRIBUTE ]: '' } }
@@ -226,7 +230,7 @@ export const UserTurn = memo( function UserTurn( {
 				{ text ? (
 					<div
 						className={ styles.userText }
-						data-side="user"
+						data-side={ automation ? undefined : 'user' }
 						{ ...joinedAttributes( {
 							...joined,
 							joinedAbove:
@@ -234,6 +238,12 @@ export const UserTurn = memo( function UserTurn( {
 								( joined.joinedAbove && ! thumbnailAboveText ),
 						} ) }
 					>
+						{ automation && (
+							<div className={ styles.agentName }>
+								<ClockIcon aria-hidden="true" width="1em" height="1em" />
+								{ automation }
+							</div>
+						) }
 						<div className={ styles.userTextBody }>{ renderUserText( text, onOpenChat ) }</div>
 					</div>
 				) : (

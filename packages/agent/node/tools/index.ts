@@ -24,6 +24,7 @@ import { validateBlocksTool } from '@studio/agent/core/tools/validate-blocks';
 import { runWpCliTool } from '@studio/agent/core/tools/wp-cli';
 import { createWpcomRequestTool } from '@studio/agent/core/tools/wpcom-request';
 import { createResultNotes } from '@studio/agent/node/result-notes';
+import { createAutomationTools } from '@studio/agent/node/tools/automations';
 import { createKnowledgeTools } from '@studio/agent/node/tools/knowledge';
 import { createSaveMemoryTool } from '@studio/agent/node/tools/save-memory';
 import { saveSkillTool } from '@studio/agent/node/tools/save-skill';
@@ -124,6 +125,12 @@ export function resolveConversationTools(
 			...( [
 				...( bot?.saveMemory ? [ createSaveMemoryTool( bot.saveMemory ) ] : [] ),
 				...( bot?.knowledge ? createKnowledgeTools( bot.knowledge ) : [] ),
+				...( bot?.automations
+					? createAutomationTools(
+							bot.automations,
+							options.unattended ? undefined : options.onAskUser
+					  )
+					: [] ),
 			] as StudioToolDefinition[] ),
 		],
 		skillTools: [ saveSkillTool ],

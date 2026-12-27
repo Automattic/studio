@@ -51,6 +51,8 @@ type RenderItem =
 	| { kind: 'branch-origin'; key: string; sessionId: string; entryId: string }
 	| {
 			kind: 'user-text';
+			// The automation that sent it.
+			automation?: string;
 			timestamp: number | null;
 			entryId?: string;
 			reply?: import('@studio/agent/protocol/reply-reference').ReplyReference;
@@ -410,6 +412,7 @@ export function entriesToRenderItems( entries: SessionEntry[], sessionId?: strin
 			}
 			items.push( {
 				kind: 'user-text',
+				automation: data.automation?.name,
 				timestamp,
 				entryId: data.inputId ?? entry.id,
 				reply: data.reply,

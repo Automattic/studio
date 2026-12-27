@@ -51,6 +51,31 @@ export interface Knowledge {
 	save( change: KnowledgeChange ): Promise< { id: number; title: string } >;
 }
 
+// What a bot does by itself on a schedule. Times are in seconds.
+export interface Automations {
+	list(): Promise<
+		{
+			id: string;
+			name: string;
+			message: string;
+			schedule: string;
+			when: string;
+			paused: boolean;
+			next: number | null;
+			last?: number;
+		}[]
+	>;
+	// The next two times a cron expression stands for. None when it's not one.
+	preview( schedule: string ): Promise< number[] >;
+	// Adds one that writes in this chat, or changes the one with that id.
+	save(
+		id: string | undefined,
+		change: { name: string; message: string; schedule: string; when: string }
+	): Promise< void >;
+	pause( id: string, paused: boolean ): Promise< void >;
+	delete( id: string ): Promise< void >;
+}
+
 // One of the organization's bots, which Studio's engine answers as.
 export interface SiteBot {
 	name: string;
@@ -63,6 +88,7 @@ export interface SiteBot {
 	saveMemory?( change: MemoryChange ): Promise< void >;
 	// What it shares with the organization's other bots.
 	knowledge?: Knowledge;
+	automations?: Automations;
 }
 
 /** How a bot decides whether a message that mentions no one is one it answers. */

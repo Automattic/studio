@@ -1,0 +1,102 @@
+import fs from 'fs/promises';
+import os from 'os';
+import path from 'path';
+import { bindTool } from '@studio/agent/core/tools/define-tool';
+import { runAutomationsWhenDue } from '@studio/agent/node/automations';
+import { createAutomationTools } from '@studio/agent/node/tools/automations';
+import { saveAutomations } from '@studio/common/sites/organization-bots';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createFakeHost } from './fake-host';
+
+const NOW = Date.parse( '2026-12-28T14:00:00Z' );
+const WEEK = 7 * 24 * 3600;
+
+const automation = {
+	id: 'invoices',
+	name: 'Overdue invoices',
+	bot: 'ledger',
+	chat: 'chat',
+	message: 'List the overdue invoices.',
+	schedule: '0 9 * * 1',
+	timezone: 'America/New_York',
+	when: 'Every Monday at 9:00',
+	paused: false,
+	failures: 0,
+	next: NOW / 1000,
+};
+
+describe( 'runAutomationsWhenDue', () => {
+	let directory: string;
+
+	beforeEach( async () => {
+		directory = await fs.mkdtemp( path.join( os.tmpdir(), 'automations-' ) );
+		await fs.mkdir( path.join( directory, 'organization' ) );
+		vi.stubEnv( 'DEV_CONFIG_DIR', directory );
+		vi.stubEnv( 'STUDIO_MULTIPLAYER', '1' );
+		vi.useFakeTimers( { now: NOW, toFake: [ 'Date', 'setInterval', 'clearInterval' ] } );
+	} );
+
+	afterEach( async () => {
+		vi.useRealTimers();
+		vi.unstubAllEnvs();
+		await fs.rm( directory, { recursive: true, force: true } );
+	} );
+
+	it( 'runs each one once when it’s due and its chat is quiet', async () => {
+		const busy = [ { runId: 'run', sessionId: 'busy', startedAt: NOW, phase: 'running' as const } ];
+		const start = vi.fn();
+		await saveAutomations( [
+			automation,
+			{ ...automation, id: 'later', next: automation.next + 3600 },
+			{ ...automation, id: 'paused', paused: true },
+			{ ...automation, id: 'waits', chat: 'busy' },
+		] );
+		const stop = runAutomationsWhenDue( { listActiveAgentRuns: () => busy }, start );
+		const check = async () => {
+			vi.advanceTimersByTime( 30_000 );
+			await new Promise( ( resolve ) => setTimeout( resolve, 50 ) );
+			return start.mock.calls.splice( 0 ).map( ( [ run ] ) => run.automation );
+		};
+
+		expect( await check() ).toEqual( [ 'invoices' ] );
+		busy.length = 0;
+		expect( await check() ).toEqual( [ 'waits' ] );
+		expect( await check() ).toEqual( [] );
+		vi.stubEnv( 'STUDIO_MULTIPLAYER', '' );
+		vi.setSystemTime( NOW + 3600_000 );
+		expect( await check() ).toEqual( [] );
+		stop();
+	} );
+} );
+
+describe( 'save_automation', () => {
+	const change = {
+		name: automation.name,
+		message: automation.message,
+		schedule: automation.schedule,
+		when: automation.when,
+	};
+
+	it.each( [
+		[ 'saves what the user approves', 'Approve', WEEK, 1 ],
+		[ 'saves nothing the user declines', 'Decline', WEEK, 0 ],
+		[ 'saves nothing when nobody is there to approve it', undefined, WEEK, 0 ],
+		[ 'refuses one that runs all the time', 'Approve', 60, 0 ],
+	] )( '%s', async ( _, answer, every, saves ) => {
+		const save = vi.fn();
+		const tools = createAutomationTools(
+			{
+				list: async () => [],
+				preview: async () => [ automation.next, automation.next + every ],
+				save,
+				pause: vi.fn(),
+				delete: vi.fn(),
+			},
+			answer ? async ( [ { question } ] ) => ( { [ question ]: answer } ) : undefined
+		);
+		await bindTool( tools[ 1 ], createFakeHost() )
+			.rawHandler( change as never )
+			.catch( () => undefined );
+		expect( save ).toHaveBeenCalledTimes( saves );
+	} );
+} );

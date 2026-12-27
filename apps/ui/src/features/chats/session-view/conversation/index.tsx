@@ -447,6 +447,7 @@ export const Conversation = memo( function Conversation( {
 								onReply={ onReply }
 								key={ item.key }
 								text={ item.text }
+								automation={ item.automation }
 								attachments={ item.attachments }
 								replyPreview={ item.replyPreview }
 								annotation={ item.annotation }

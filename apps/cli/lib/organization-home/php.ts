@@ -19,7 +19,7 @@ add_filter( 'datamachine_scaffold_content', static function ( $content, $file ) 
 		default     => $content,
 	};
 }, 5, 2 );
-// Nothing here is scheduled yet, and looking for due jobs would slow the requests down.
+// Studio says when a due automation runs, and looking for jobs would slow the requests down.
 defined( 'DISABLE_WP_CRON' ) || define( 'DISABLE_WP_CRON', true );
 
 if ( 'cli' !== PHP_SAPI ) {
@@ -39,6 +39,7 @@ if ( 'cli' !== PHP_SAPI ) {
 				'delete' => studio_delete_bot( $input['id'] ),
 				'memory' => studio_save_memory( $input ),
 				'knowledge' => studio_use_knowledge( $input ),
+				'automations' => studio_change_automations( $input ),
 				'turn'   => studio_take_turn( $input ),
 			} );
 		} catch ( Throwable $error ) {
@@ -321,6 +322,11 @@ function studio_delete_bot( $id ) {
 	studio_run( 'datamachine/delete-agent', array( 'agent_id' => studio_find_bot( $id )['agent_id'], 'delete_files' => true ) );
 	// A later bot can get the same slug.
 	studio_save_bot_sites( $id, array() );
+	foreach ( studio_get_automations() as $automation ) {
+		if ( $id === $automation['bot'] ) {
+			studio_delete_automation( $automation['id'] );
+		}
+	}
 	return studio_list_bots();
 }
 
@@ -346,6 +352,112 @@ function studio_sync_chat( $chat, $bots, $site, $site_bots ) {
 			studio_run( 'agents/update-member', array( 'scope' => $scope, 'member' => $member, 'operation' => 'set', 'policy' => $policy ) );
 		}
 	}
+}
+
+// A bot's automations: Agents API routines, which Action Scheduler keeps the time of. They're
+// registered on each request that needs them, as Agents API expects.
+function studio_get_automations() {
+	return get_option( 'studio_automations', array() );
+}
+
+function studio_routines() {
+	foreach ( studio_get_automations() as $automation ) {
+		$routine = wp_register_routine( $automation['id'], array(
+			'label'      => $automation['name'],
+			'agent'      => $automation['bot'],
+			'expression' => $automation['schedule'],
+			'timezone'   => $automation['timezone'],
+			'prompt'     => $automation['message'],
+			'session_id' => $automation['session'],
+		) );
+		if ( is_wp_error( $routine ) ) {
+			throw new Exception( $routine->get_error_message() );
+		}
+	}
+	return AgentsAPI\\AI\\Routines\\WP_Agent_Routine_Registry::backend();
+}
+
+function studio_list_automations() {
+	$automations = studio_get_automations();
+	$backend     = studio_routines();
+	$next        = $backend->next_runs( array_keys( $automations ) );
+	return array_values( array_map( static fn( $automation ) => array_diff_key( $automation, array( 'session' => 1 ) ) + array(
+		'paused' => $backend->is_paused( $automation['id'] ),
+		'next'   => $next[ $automation['id'] ] ?? null,
+	), $automations ) );
+}
+
+function studio_store_automation( $automation ) {
+	update_option( 'studio_automations', array( $automation['id'] => $automation ) + studio_get_automations(), false );
+}
+
+function studio_delete_automation( $id ) {
+	studio_routines();
+	AgentsAPI\\AI\\Routines\\WP_Agent_Routine_Registry::unregister( $id );
+	update_option( 'studio_automations', array_diff_key( studio_get_automations(), array( $id => 1 ) ), false );
+}
+
+// Lists the automations after a change, or says when a schedule would run.
+function studio_change_automations( $input ) {
+	studio_get_agents();
+	if ( isset( $input['preview'] ) ) {
+		$cron  = 'AgentsAPI\\AI\\Routines\\WP_Agent_Routine_Cron';
+		$first = $cron::is_valid( $input['preview'] ) ? $cron::next( $input['preview'], $input['timezone'], time() ) : null;
+		return $first ? array( $first, $cron::next( $input['preview'], $input['timezone'], $first ) ) : array();
+	}
+	if ( isset( $input['delete'] ) ) {
+		studio_delete_automation( $input['delete'] );
+	}
+	if ( isset( $input['save'] ) ) {
+		$automation = $input['save'] + ( studio_get_automations()[ $input['save']['id'] ?? '' ] ?? array( 'id' => wp_generate_uuid4(), 'failures' => 0 ) );
+		if ( ! isset( $automation['session'] ) ) {
+			$automation['session'] = studio_create_chat( studio_sync_channel( studio_get_bots() )['id'] );
+		}
+		studio_store_automation( $automation );
+	}
+	if ( isset( $input['pause'] ) ) {
+		studio_routines();
+		if ( $input['pause']['paused'] ) {
+			AgentsAPI\\AI\\Routines\\WP_Agent_Routine_Registry::pause( $input['pause']['id'] );
+		} else {
+			studio_store_automation( array( 'failures' => 0 ) + studio_get_automations()[ $input['pause']['id'] ] );
+			AgentsAPI\\AI\\Routines\\WP_Agent_Routine_Registry::resume( $input['pause']['id'] );
+		}
+	}
+	return studio_list_automations();
+}
+
+// Runs an automation that's due: Agents API sends its message to the bot, and Action Scheduler
+// sets the next time. Resolves with whether it was due, which it's only once.
+function studio_run_automation( $id ) {
+	$backend = studio_routines();
+	$next    = $backend->next_runs( array( $id ) )[ $id ] ?? null;
+	if ( ! $next || $next > time() ) {
+		return false;
+	}
+	ActionScheduler::runner()->process_action( $backend->pending_by_routine()[ $id ][0], 'WordPress Studio' );
+	studio_store_automation( array( 'last' => time() ) + studio_get_automations()[ $id ] );
+	return true;
+}
+
+// Pauses an automation once it has failed three times in a row. Resolves with whether it did.
+function studio_count_failure( $id, $status ) {
+	$automation = studio_get_automations()[ $id ] ?? null;
+	if ( ! $automation || 'cancelled' === $status ) {
+		return false;
+	}
+	$failures = 'failed' === $status ? $automation['failures'] + 1 : 0;
+	studio_store_automation( array( 'failures' => $failures ) + $automation );
+	if ( $failures < 3 ) {
+		return false;
+	}
+	studio_routines();
+	AgentsAPI\\AI\\Routines\\WP_Agent_Routine_Registry::pause( $id );
+	return true;
+}
+
+function studio_create_chat( $channel ) {
+	return studio_run( 'agents/create-conversation-session', array( 'agent' => 'studio', 'session_owner' => array( 'type' => 'channel', 'key' => $channel ) ) )['session']['session_id'];
 }
 
 // Ends the turn that ran, sends the message if there is one, and answers with the next turn. The
@@ -389,14 +501,27 @@ function studio_take_turn( $input ) {
 	}
 
 	$chat = $input['chat'] ?? '';
-	if ( isset( $input['message'] ) ) {
+	$id   = $input['automation'] ?? '';
+	$due  = false;
+	if ( isset( $input['message'] ) || ( $id && ! $ended ) ) {
 		$channel = studio_sync_channel( $bots )['id'];
+		if ( $id ) {
+			$chat = studio_get_automations()[ $id ]['session'] ?? '';
+		}
 		if ( '' === $chat ) {
-			$chat = studio_run( 'agents/create-conversation-session', array( 'agent' => 'studio', 'session_owner' => array( 'type' => 'channel', 'key' => $channel ) ) )['session']['session_id'];
+			$chat = studio_create_chat( $channel );
 		}
 		studio_sync_chat( $chat, $bots, $input['site'] ?? '', $input['siteBots'] ?? array() );
-		studio_run( 'agents/chat', array( 'agent' => 'studio', 'session_id' => $chat, 'message' => $input['message'], 'mentions' => $mentions( $input['mentions'] ) ) );
+		if ( $id ) {
+			$due = studio_run_automation( $id );
+		} else {
+			studio_run( 'agents/chat', array( 'agent' => 'studio', 'session_id' => $chat, 'message' => $input['message'], 'mentions' => $mentions( $input['mentions'] ) ) );
+		}
 	}
-	return array( 'chat' => $chat, 'turn' => $turns[0] ?? null );
+	return array( 'chat' => $chat, 'turn' => $turns[0] ?? null ) + ( $id ? array(
+		'due'         => $due,
+		'paused'      => studio_count_failure( $id, $due && ! $turns ? 'failed' : $ended['status'] ?? 'cancelled' ),
+		'automations' => studio_list_automations(),
+	) : array() );
 }
 `;

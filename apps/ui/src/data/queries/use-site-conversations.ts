@@ -1,6 +1,6 @@
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
-import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo, useState } from 'react';
+import { queryOptions, useQueries, useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { useSessions } from '@/data/queries/use-sessions';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
@@ -9,7 +9,6 @@ import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 import type { SiteConversation, SiteConversationSummary, SiteDetails } from '@/data/core';
 import type { SiteConversationMessage } from '@studio/providers';
 
-const LIST_LIMIT = 20;
 const LIST_REFRESH_MS = 30_000;
 // A site that can't be read is asked less often: over SSH, each try can sign in again.
 const LIST_REFRESH_AFTER_ERROR_MS = 5 * 60_000;
@@ -32,56 +31,67 @@ export function isSiteConversationUnread(
 	return seenAt !== undefined && time( updatedAt ) > time( seenAt );
 }
 
-function useAgents( site: SiteDetails | undefined ) {
-	const { data: preferences } = useUserPreferences();
+function siteAgents( site: SiteDetails | undefined, multiplayer?: boolean ) {
 	const remote = site?.liveRemote;
 	const agentIds = site?.agents?.map( ( agent ) => agent.id ) ?? [];
-	return preferences?.multiplayer && remote && agentIds.length
+	return multiplayer && remote && agentIds.length
 		? { provider: remote.provider, id: remote.site.id, agentIds }
 		: undefined;
 }
 
-// The conversations the site's agents keep on the site, newest first, without the ones that are
-// also Studio chats.
-export function useSiteConversations( site: SiteDetails, showing: boolean ) {
+function useAgents( site: SiteDetails | undefined ) {
+	return siteAgents( site, useUserPreferences().data?.multiplayer );
+}
+
+export function useChannelConversations( sites: SiteDetails[], showing: boolean ) {
 	const connector = useConnector();
 	const { data: sessions } = useSessions();
-	const agents = useAgents( site );
-	const { data } = useQuery( {
-		queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id, 'list', agents?.agentIds ],
-		queryFn: async () => {
-			const { provider, id, agentIds } = agents!;
-			// The user may be allowed to chat with only some of the agents.
-			const results = await Promise.allSettled(
-				agentIds.map( ( agentId ) => connector.listSiteConversations( provider, id, agentId ) )
-			);
-			const lists = results.filter( ( result ) => result.status === 'fulfilled' );
-			if ( ! lists.length ) {
-				throw results.find( ( result ) => result.status === 'rejected' )?.reason;
-			}
-			const conversations = lists
-				.flatMap( ( { value } ) => value )
-				.sort( ( a, b ) => time( b.updatedAt ) - time( a.updatedAt ) );
-			if ( baseline.get( site.id ) === undefined ) {
-				baseline.set( site.id, conversations[ 0 ]?.updatedAt ?? '' );
-			}
-			return conversations;
-		},
-		enabled: showing && !! agents && !! sessions,
-		refetchInterval: ( { state } ) =>
-			state.status === 'error' ? LIST_REFRESH_AFTER_ERROR_MS : LIST_REFRESH_MS,
-		retry: false,
-		meta: { persist: false },
+	const multiplayer = useUserPreferences().data?.multiplayer;
+	const results = useQueries( {
+		queries: sites.map( ( site ) => {
+			const agents = siteAgents( site, multiplayer );
+			return queryOptions( {
+				queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id, 'list', agents?.agentIds ],
+				queryFn: async () => {
+					const { provider, id, agentIds } = agents!;
+					// The user may be allowed to chat with only some of the agents.
+					const results = await Promise.allSettled(
+						agentIds.map( ( agentId ) => connector.listSiteConversations( provider, id, agentId ) )
+					);
+					const lists = results.filter( ( result ) => result.status === 'fulfilled' );
+					if ( ! lists.length ) {
+						throw results.find( ( result ) => result.status === 'rejected' )?.reason;
+					}
+					const conversations = lists
+						.flatMap( ( { value } ) => value )
+						.sort( ( a, b ) => time( b.updatedAt ) - time( a.updatedAt ) );
+					if ( baseline.get( site.id ) === undefined ) {
+						baseline.set( site.id, conversations[ 0 ]?.updatedAt ?? '' );
+					}
+					return conversations;
+				},
+				enabled: showing && !! agents && !! sessions,
+				refetchInterval: ( { state } ) =>
+					! showing
+						? false
+						: state.status === 'error'
+						? LIST_REFRESH_AFTER_ERROR_MS
+						: LIST_REFRESH_MS,
+				retry: false,
+				meta: { persist: false },
+			} );
+		} ),
 	} );
-	const enabled = !! agents;
-	return useMemo( () => {
-		if ( ! enabled || ! data ) return [];
+	const studioIds = new Set( sessions?.map( ( session ) => session.id ) );
+	return results.flatMap( ( { data }, index ) => {
 		// Several agents can list the same conversation.
-		const listed = new Set( sessions?.map( ( session ) => session.id ) );
-		return data
-			.filter( ( { id } ) => ! listed.has( id ) && listed.add( id ) )
-			.slice( 0, LIST_LIMIT );
-	}, [ enabled, data, sessions ] );
+		const listed = new Set( studioIds );
+		return ( data ?? [] ).flatMap( ( conversation ) => {
+			if ( listed.has( conversation.id ) ) return [];
+			listed.add( conversation.id );
+			return [ { siteId: sites[ index ].id, conversation } ];
+		} );
+	} );
 }
 
 // The agents that can take part in the site's conversations. A site that doesn't list them has the

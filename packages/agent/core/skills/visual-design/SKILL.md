@@ -1,6 +1,6 @@
 ---
 name: visual-design
-description: Plan and execute high-quality visual direction. Load it before writing design files or block markup for a new look — a new site, a redesign, a landing page, or a change of typography, colors, or motion. A change that keeps the site's look, such as adding a section or a page, follows the design the site already has instead.
+description: Plan and execute high-quality visual direction. Load it before writing design files or block markup for a new look — a new site, a redesign, a landing page, or new typography and colors across the site. A smaller change, such as adding a section or a page or swapping a font, follows the design the site already has instead.
 ---
 
 # Visual Design

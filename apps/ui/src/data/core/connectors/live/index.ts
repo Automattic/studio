@@ -488,6 +488,8 @@ export function createLiveConnector( { assets }: LiveConnectorOptions ): Connect
 		getOrganizationBots: async () => [],
 		saveOrganizationBot: async () => [],
 		deleteOrganizationBot: async () => [],
+		getOrganizationAutomations: async () => [],
+		changeOrganizationAutomation: async () => [],
 		getSiteAgentFiles: async () => [],
 		setSiteAgentFileEnabled: local( 'setSiteAgentFileEnabled' ),
 		removeSiteAgentFile: local( 'removeSiteAgentFile' ),

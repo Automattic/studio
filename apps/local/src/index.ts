@@ -88,7 +88,10 @@ import {
 import { undoSessionImage } from '@studio/common/sites/gallery-edit';
 import {
 	botChangeSchema,
+	automationChangeSchema,
+	changeOrganizationAutomation,
 	deleteOrganizationBot,
+	getOrganizationAutomations,
 	getOrganizationBots,
 	getOrganizationChatMembers,
 	chatMembersInputSchema,
@@ -2921,6 +2924,25 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		'/organization/bots/:id',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			res.json( await deleteOrganizationBot( execute, req.params.id ) );
+		} )
+	);
+
+	api.get(
+		'/organization/automations',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( await getOrganizationAutomations() );
+		} )
+	);
+
+	api.put(
+		'/organization/automations',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const change = automationChangeSchema.safeParse( req.body );
+			if ( ! change.success ) {
+				res.status( 400 ).json( { error: 'Invalid automation change' } );
+				return;
+			}
+			res.json( await changeOrganizationAutomation( execute, change.data ) );
 		} )
 	);
 

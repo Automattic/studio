@@ -2,10 +2,10 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { getVisibleToasts } from '@/data/app-messages';
-import { createFakeConnector, makeSite, TEST_USER } from '@/test/fake-connector';
+import { createFakeConnector, makeSession, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
 import { BotsPanel } from './bots-panel';
-import type { OrganizationBot, SyncSite } from '@/data/core';
+import type { Automation, AutomationChange, OrganizationBot, SyncSite } from '@/data/core';
 
 const type = ( label: string, value: string ) =>
 	fireEvent.change( screen.getByLabelText( label ), { target: { value } } );
@@ -201,4 +201,71 @@ it( 'lists the bots that live on each live site', async () => {
 	expect( await screen.findByText( 'Ledger' ) ).toBeVisible();
 	expect( screen.getByText( 'Franklin Jr.' ) ).toBeVisible();
 	expect( screen.getAllByText( 'Franklin Works' ) ).toHaveLength( 2 );
+} );
+
+it( 'lists automations, and pauses and deletes one', async () => {
+	let automations: Automation[] = [
+		{
+			id: '7',
+			name: 'Overdue invoices',
+			bot: 'ledger',
+			chat: 'chat-1',
+			message: 'List the overdue invoices.',
+			schedule: '0 9 * * 1',
+			when: 'Every Monday at 9:00',
+			paused: false,
+			next: null,
+			last: null,
+		},
+	];
+	const change = vi
+		.fn()
+		.mockRejectedValueOnce( new Error( 'fetch failed' ) )
+		.mockImplementation( async ( { action }: AutomationChange ) => {
+			automations =
+				action === 'delete'
+					? []
+					: automations.map( ( item ) => ( { ...item, paused: action === 'pause' } ) );
+			return automations;
+		} );
+	const connector = createFakeConnector(
+		{
+			user: TEST_USER,
+			sessions: [ { summary: makeSession( { id: 'chat-1', title: 'Books' } ), entries: [] } ],
+		},
+		{
+			getOrganizationBots: async () => [
+				{ id: 'studio', name: 'WordPress Studio', answers: 'always' },
+				{ id: 'ledger', name: 'Ledger', answers: 'mention' },
+			],
+			getOrganizationAutomations: async () => automations,
+			changeOrganizationAutomation: change,
+		}
+	);
+	const { history } = renderWithProviders( <BotsPanel />, { connector } );
+	const toggle = await screen.findByRole( 'switch', { name: 'Run Overdue invoices' } );
+	expect( await screen.findByText( 'Ledger · Every Monday at 9:00' ) ).toBeVisible();
+	expect( await screen.findByText( 'Replies in “Books”' ) ).toBeVisible();
+	expect( screen.getByText( 'Hasn’t run yet' ) ).toBeVisible();
+
+	await userEvent.click( toggle );
+	expect( await screen.findByText( 'fetch failed' ) ).toBeVisible();
+	expect( toggle ).toBeChecked();
+	await userEvent.click( toggle );
+	await waitFor( () => expect( automations[ 0 ].paused ).toBe( true ) );
+	await waitFor( () => expect( toggle ).not.toBeChecked() );
+
+	const choose = async ( name: string ) => {
+		const actions = screen.getByRole( 'button', { name: 'Actions for Overdue invoices' } );
+		await waitFor( () => expect( actions ).toBeEnabled() );
+		await userEvent.click( actions );
+		await userEvent.click( await screen.findByRole( 'menuitem', { name } ) );
+	};
+	await choose( 'Open chat' );
+	expect( history.location.pathname ).toBe( '/sessions/chat-1' );
+	await choose( 'Delete' );
+	fireEvent.click(
+		within( screen.getByRole( 'alertdialog' ) ).getByRole( 'button', { name: 'Delete' } )
+	);
+	await waitFor( () => expect( toggle ).not.toBeInTheDocument() );
 } );

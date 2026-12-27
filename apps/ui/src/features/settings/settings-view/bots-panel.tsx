@@ -46,17 +46,11 @@ import { ModelProviderIcon } from '@/features/model-presentation';
 import { useModelAccess } from '@/features/composer';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSiteDisplayName } from '@/data/site-display-name';
-import { AgentAvatar } from '@/lib/agent-avatar';
+import { AutomationsGroup } from './automations-group';
+import { BotAvatar } from './bot-avatar';
 import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
 import styles from './style.module.css';
 import type { OrganizationBot, SiteDetails } from '@/data/core';
-import type { ComponentProps } from 'react';
-
-const BotAvatar = ( props: ComponentProps< typeof AgentAvatar > ) => (
-	<span className={ styles.botAvatar }>
-		<AgentAvatar { ...props } />
-	</span>
-);
 
 // The sites whose chats a bot can be in: the ones on this computer.
 function useBotSites() {
@@ -670,6 +664,7 @@ export function BotsPanel() {
 					) }
 				</SettingsRow>
 			</SettingsGroup>
+			<AutomationsGroup bots={ data ?? [] } />
 			{ !! liveSites?.length && (
 				<SettingsGroup
 					title={ __( 'On your live sites' ) }

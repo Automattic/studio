@@ -18,17 +18,24 @@ const toolsFor = ( options: StudioToolsOptions ) =>
 	} ) );
 
 describe( 'buildSystemPrompt', () => {
-	it( 'routes site builds to the build-site skill in every runtime', () => {
-		for ( const prompt of [ buildSystemPrompt( {} ), buildSystemPrompt( { external: true } ) ] ) {
-			expect( prompt ).toContain( 'load the `build-site` skill first' );
-		}
+	it( 'tells an external agent when to load the skills its app and tools do not list', () => {
+		const prompt = buildSystemPrompt( { external: true, hostSkills: [ 'imagery' ] } );
+		const listed = Array.from( prompt.matchAll( /^- ([a-z-]+): .*[Ll]oad (?:it )?before/gm ) );
+		expect( listed.map( ( match ) => match[ 1 ] ) ).toEqual(
+			expect.arrayContaining( [ 'block-content', 'plugin-recommendations', 'visual-design' ] )
+		);
+		expect( prompt ).not.toContain( '- imagery:' );
 	} );
 
-	it( 'routes live-site work to the skill the Active site context names, before any change', () => {
-		expect( buildSystemPrompt() ).toContain(
-			'Work on a live site loads the skill the Active site context names, before any change.'
-		);
-		expect( buildSystemPrompt() ).not.toContain( '## Common wp/v2 Endpoints' );
+	it( 'sends live-site work to the skill the Active site context names', () => {
+		for ( const prompt of [
+			buildSystemPrompt(),
+			buildSystemPrompt( { bot: { name: 'Ledger', files: [] } } ),
+		] ) {
+			expect( prompt ).toContain(
+				'Before changing a live site, load the skill the Active site context names.'
+			);
+		}
 	} );
 
 	it( 'references only bundled skills', () => {
@@ -70,7 +77,7 @@ describe( 'buildSystemPrompt', () => {
 	it( 'gives a bot the shared rules without Studio Code’s own instructions', () => {
 		const prompt = buildSystemPrompt( { bot: { name: 'Ledger', files: [] } } );
 		expect( prompt ).toContain( 'A request works on exactly one site' );
-		expect( prompt ).not.toMatch( /You manage and modify|Working cadence|Skill routing|Pressable/ );
+		expect( prompt ).not.toMatch( /You manage and modify|Working cadence|Pressable/ );
 	} );
 
 	it( 'describes the screenshot and inspect tools for models without vision', () => {

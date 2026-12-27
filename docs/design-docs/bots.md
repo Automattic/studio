@@ -60,7 +60,7 @@ The bots differ in job, tools, model and where they run. To the people using the
 - **Sites and accounts**: what an organization manages, such as a WordPress site, an Instagram account or a GitHub repository. They belong to the organization, not to a channel.
 - **Channel**: a named place in an organization with members, such as `#general`. It can be about any of the organization's sites and accounts, or none.
 - **Thread**: one conversation in a channel. The site stores its transcript.
-- **Member**: a person or a bot that belongs to a channel or thread.
+- **Member**: a person or a bot that belongs to an organization, a channel or a thread.
 - **Response policy**: when a bot answers in a given place.
 - **Surface**: where someone is talking from: WordPress Studio, WP Admin, mobile, Discord, Slack.
 
@@ -221,7 +221,10 @@ A channel's purpose comes from its site or topic, not from the bots in it. Bots 
 - A channel is visible to its **members** (the default) or to everyone in the organization.
 - **Everyone in the organization** means the people who were added to it, by an invite or by an admin. Having an account on the home isn't enough, because a public site's subscribers and customers have one too. People who can edit posts count as added.
 - Whoever creates a channel manages its members.
-- Threads inherit the channel's members. A thread can add its own.
+- Organizations, channels and threads can all have members:
+  - An **organization's** members can be added to its channels. They see the channels that are open to everyone, not the members-only ones.
+  - A **channel's** members see every thread in it. There are no hidden threads: a conversation that needs fewer people is its own channel or a private chat.
+  - A **thread** has the channel's members, and can add others. Someone added to a thread sees that thread, not the rest of the channel.
 
 A private one-to-one chat with a bot is a conversation without a channel.
 
@@ -377,7 +380,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 - **Conversation header:** in a live site's conversation, its people and bots, each bot with its policy. The same for a chat on a person's computer, and whether each bot is online, are _(planned)_.
 - **Composer:** `@` mentions a bot for that message. A chat works like a group chat: people and bots are in it, and each bot's policy decides whether it answers. There is no menu for choosing a bot or a model.
 - **Messages:** an author's name and avatar whenever a chat has more than one bot or person.
-- **Member list:** each channel lists its people and bots together. A filter shows only people or only bots _(in review)_. Someone who manages the channel chooses there which messages each bot answers. Local chats get the same list _(planned)_.
+- **Member list:** each channel lists its people and bots together. The organization has the same list, with everyone in it _(planned)_. A filter shows only people or only bots _(in review)_. Someone who manages the channel chooses there which messages each bot answers. Local chats get the same list _(planned)_.
 - **Bots screen:** the organization's bots, each with its job, its model, which messages it answers and which sites it's on, and the **Add bot** action. A bot can use any model from a provider the person has connected. The bots on each live site are listed too, and that site's admins manage them in WordPress. A bot's owner, runtime and access join it later _(planned)_.
 
 Local chats use the same model of members, authors and policies, so a local chat and a site chat behave alike. WordPress Studio stays in sync by asking the site what changed since its last check. Live updates come later _(planned)_.
@@ -441,6 +444,7 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
 - [ ] Channels as their own list in the sidebar, each linked to a site or to nothing, with sites on their own screen
+- [ ] The organization's member list
 - [ ] Direct messages with a bot or a person in the sidebar
 - [ ] Channels linked to several sites and accounts
 - [ ] **Add bot** on a live site

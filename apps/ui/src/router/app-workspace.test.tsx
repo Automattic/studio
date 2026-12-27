@@ -1065,7 +1065,7 @@ describe( 'Studio workspace', () => {
 		expect( connector.connectLiveSite ).not.toHaveBeenCalled();
 	} );
 
-	it( 'says a turn is connecting until it reaches the live site, then working', async () => {
+	it( 'says what a turn waits for, the live site or the bots, then working', async () => {
 		const chatWithPrompt = chat( liveChat.summary, [ prompt( 'Change the title' ) ] );
 		const { connector } = setup( {
 			...withRemoteSite( [ chatWithPrompt ] ),
@@ -1084,6 +1084,11 @@ describe( 'Studio workspace', () => {
 		act( () => emit( { type: 'site.connecting', timestamp, connecting: false } ) );
 		expect( await screen.findByText( 'Working' ) ).toBeVisible();
 		expect( screen.queryByText( 'Connecting' ) ).not.toBeInTheDocument();
+
+		act( () => emit( { type: 'bots.preparing', timestamp, preparing: true } ) );
+		expect( await screen.findByText( /Getting this site’s bots ready/ ) ).toBeVisible();
+		act( () => emit( { type: 'bots.preparing', timestamp, preparing: false } ) );
+		expect( await screen.findByText( 'Working' ) ).toBeVisible();
 	} );
 
 	it( 'omits visibility controls for a Pressable site', async () => {

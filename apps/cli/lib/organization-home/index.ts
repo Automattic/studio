@@ -9,6 +9,7 @@ import { downloadFile } from '@studio/common/lib/download-file';
 import { pathExists, recursiveCopyDirectory } from '@studio/common/lib/fs-utils';
 import { lockFileAsync, unlockFileAsync } from '@studio/common/lib/lockfile';
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
+import { isNetworkError } from '@studio/common/lib/network-utils';
 import { createPassword } from '@studio/common/lib/passwords';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
@@ -27,6 +28,7 @@ import { getAvailablePorts } from 'cli/lib/native-php/worker-ports';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
 import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { setUpSite, startHiddenServer } from 'cli/lib/wordpress-server-manager';
+import { ExpectedLoggerError } from 'cli/lib/logger-error';
 import { Logger } from 'cli/logger';
 import { HOME_HEADER, HOME_MU_PLUGIN } from './php';
 import type { Knowledge, MemoryChange, SiteBot } from '@studio/agent/core/system-prompt';
@@ -94,7 +96,15 @@ async function runHomeWp(
 async function installPlugin( { slug, url, sha256 }: ( typeof PLUGINS )[ number ] ) {
 	const zip = path.join( getOrganizationDirectory(), `${ slug }.zip` );
 	try {
-		await downloadFile( url, zip );
+		await downloadFile( url, zip ).catch( ( error ) => {
+			throw isNetworkError( error )
+				? new ExpectedLoggerError(
+						__(
+							'WordPress Studio couldn’t download what your bots need. Check your internet connection and try again.'
+						)
+				  )
+				: error;
+		} );
 		const hash = crypto.createHash( 'sha256' );
 		await pipeline( createReadStream( zip ), hash );
 		if ( hash.digest( 'hex' ) !== sha256 ) {

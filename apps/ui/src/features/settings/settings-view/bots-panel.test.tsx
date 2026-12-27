@@ -102,7 +102,7 @@ it( 'adds, changes and deletes a bot', async () => {
 } );
 
 it( 'sets the bots up with the first one, and keeps what was typed when that fails', async () => {
-	const save = Promise.withResolvers< OrganizationBot[] >();
+	let fail = ( _error: Error ) => {};
 	const studio = { id: 'studio', name: 'WordPress Studio' };
 	const connector = createFakeConnector(
 		{ user: TEST_USER },
@@ -110,7 +110,7 @@ it( 'sets the bots up with the first one, and keeps what was typed when that fai
 			getOrganizationBots: async () => [ studio ],
 			saveOrganizationBot: vi
 				.fn()
-				.mockReturnValueOnce( save.promise )
+				.mockReturnValueOnce( new Promise( ( _, reject ) => ( fail = reject ) ) )
 				.mockImplementation( async ( { name, job } ) => [
 					{ ...studio, answers: 'always' },
 					{ id: 'ledger', name, job, answers: 'mention' },
@@ -126,7 +126,7 @@ it( 'sets the bots up with the first one, and keeps what was typed when that fai
 	click( 'Add bot' );
 	expect( await screen.findByText( /takes about a minute/ ) ).toBeVisible();
 
-	save.reject( new Error( 'No connection' ) );
+	fail( new Error( 'No connection' ) );
 	expect( await screen.findByText( 'No connection' ) ).toBeVisible();
 	expect( screen.queryByText( /takes about a minute/ ) ).not.toBeInTheDocument();
 	click( 'Add bot' );

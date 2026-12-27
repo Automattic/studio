@@ -756,6 +756,8 @@ describe( 'AI runCommand — group chat', () => {
 			await say( 'Hello' );
 			expect( resolveAiConnection ).toHaveBeenLastCalledWith( 'wpcom', model, expect.anything() );
 		}
+		// Its own files come along, even alone.
+		expect( repliers() ).toEqual( [ 'Studio', 'WordPress Studio', 'WordPress Studio' ] );
 		( resolveResumeSessionContext as Mock ).mockReturnValue( {} );
 		expect( takeHomeTurn ).not.toHaveBeenCalled();
 

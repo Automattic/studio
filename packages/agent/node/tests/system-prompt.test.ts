@@ -67,6 +67,24 @@ describe( 'buildSystemPrompt', () => {
 		expect( prompt ).toContain( 'In this chat you are Ledger' );
 	} );
 
+	it( 'adds Studio Code’s own files to the instructions it comes with', () => {
+		const files = [
+			{
+				filename: 'MEMORY.md',
+				layer: 'agent',
+				path: '/bots/studio/MEMORY.md',
+				content: 'Likes tea.',
+			},
+		];
+		const studio = { name: 'WordPress Studio', isStudio: true, files };
+		const prompt = buildSystemPrompt( { bot: studio } );
+		expect( prompt.startsWith( buildSystemPrompt().trimEnd() ) ).toBe( true );
+		expect( prompt ).toContain( 'Likes tea.' );
+		expect( prompt ).not.toContain( 'not WordPress Studio Code' );
+		// Without files, or without a home yet, nothing changes.
+		expect( buildSystemPrompt( { bot: { ...studio, files: [] } } ) ).toBe( buildSystemPrompt() );
+	} );
+
 	it( 'gives a bot the shared rules without Studio Code’s own instructions', () => {
 		const prompt = buildSystemPrompt( { bot: { name: 'Ledger', files: [] } } );
 		expect( prompt ).toContain( 'A request works on exactly one site' );

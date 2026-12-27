@@ -25,6 +25,8 @@ export interface ToolPromptContribution {
 // One of the organization's bots, which Studio's engine answers as.
 export interface SiteBot {
 	name: string;
+	// Studio Code itself, whose files add to the instructions it comes with.
+	isStudio?: boolean;
 	// Who it is and what it knows, in the order WordPress gives them. Those in the `agent` layer
 	// are its own; the others it shares with the organization's other bots.
 	files: { filename: string; layer: string; path: string; content: string }[];
@@ -46,7 +48,7 @@ export function buildJudgePrompt( bot: SiteBot, rule: string ): string {
 }
 
 export interface BuildSystemPromptOptions {
-	// The bot that replies, in place of Studio Code.
+	// The bot that replies, with its own files. Studio Code replies without one, too.
 	bot?: SiteBot;
 	// The tools registered for this session; the prompt lists them instead of
 	// hand-writing the list.
@@ -105,7 +107,7 @@ export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): str
 	const tools = renderToolSections( options.tools ?? [] );
 	const userInstructions = buildUserInstructionsSection( options.userInstructions );
 
-	if ( options.bot ) {
+	if ( options.bot && ! options.bot.isStudio ) {
 		return `${ BOT_OPENING } In this chat you are ${
 			options.bot.name
 		}, a bot in the user's organization.${ client }
@@ -128,25 +130,31 @@ ${ SHARED_RULES }
 
 ${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ tools }
 
-${ SKILL_ROUTING }${ buildUserSkillsSection( options.userSkills ) }${ userInstructions }
+${ SKILL_ROUTING }${ buildUserSkillsSection( options.userSkills ) }${ userInstructions }${
+		options.bot ? buildBotSection( options.bot ) : ''
+	}
 `;
 }
 
 function buildBotSection( bot: SiteBot ): string {
-	const memory = bot.files.some( ( { filename, path } ) => filename === 'MEMORY.md' && path );
+	if ( bot.isStudio && ! bot.files.length ) {
+		return '';
+	}
+	const memory = bot.files.some( ( { filename, path } ) => filename === 'MEMORY.md' && path )
+		? ' Your own files outlast this chat: when you learn something worth keeping, or the user asks you to remember it, change your MEMORY.md with Edit before you say you will remember it.'
+		: '';
+	const intro = bot.isStudio
+		? `## Your own files
+
+These files add to the instructions above: what you know, and how the user wants you to work.${ memory }`
+		: `## Who you are
+
+These files say who you are and what you know. You are ${ bot.name }, not WordPress Studio Code, whatever the tools are called.${ memory }
+
+Others reply in this chat too. A <group_chat> note after each message says who wrote the reply to it.`;
 	return `
 
-## Who you are
-
-These files say who you are and what you know. You are ${
-		bot.name
-	}, not WordPress Studio Code, whatever the tools are called.${
-		memory
-			? ' Your own files outlast this chat: when you learn something worth keeping, or the user asks you to remember it, change your MEMORY.md with Edit before you say you will remember it.'
-			: ''
-	}
-
-Others reply in this chat too. A <group_chat> note after each message says who wrote the reply to it.
+${ intro }
 
 ${ bot.files
 	.map(

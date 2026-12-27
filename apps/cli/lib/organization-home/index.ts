@@ -12,6 +12,7 @@ import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { createPassword } from '@studio/common/lib/passwords';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
+import { STUDIO_BOT } from '@studio/common/sites/bots';
 import {
 	saveOrganizationBots,
 	type BotChange,
@@ -313,7 +314,7 @@ export async function takeHomeTurn( input: {
 
 /** One of the bots, with its files as they are now. */
 export async function readBotFiles(
-	bot: Pick< OrganizationBot, 'name' | 'files' >
+	bot: Pick< OrganizationBot, 'id' | 'name' | 'files' >
 ): Promise< SiteBot > {
 	const files = await Promise.all(
 		bot.files.map( async ( file ) => ( {
@@ -323,5 +324,9 @@ export async function readBotFiles(
 			).trim(),
 		} ) )
 	);
-	return { name: bot.name, files: files.filter( ( { content } ) => content ) };
+	return {
+		name: bot.name,
+		isStudio: bot.id === STUDIO_BOT.id,
+		files: files.filter( ( { content } ) => content ),
+	};
 }

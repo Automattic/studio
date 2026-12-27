@@ -838,7 +838,7 @@ export async function runCommand( options: {
 				requestedTurnId,
 				reply,
 				replier,
-				replier?.bot ?? studio
+				replier?.bot ?? ( replier?.siteBot ? undefined : studio )
 			);
 		const setTurn = async ( data: StudioBotTurnData ) => {
 			await append( ( s ) => appendStudioEntry( s, 'studio.bot_turn', data ) );
@@ -914,9 +914,8 @@ export async function runCommand( options: {
 				turn.judge &&
 				! ( await shouldAnswer(
 					turn,
-					bot,
-					siteBot,
 					bot ?? ( siteBot ? undefined : studio ),
+					siteBot,
 					result ? undefined : prompt
 				) )
 			) {
@@ -1000,21 +999,18 @@ export async function runCommand( options: {
 	// isn't in the chat yet.
 	async function shouldAnswer(
 		turn: HomeTurn,
-		bot: RunnableBot | undefined,
+		runs: RunnableBot | undefined,
 		siteBot: LocalSiteBot | undefined,
-		modelOf: BotModelSettings | undefined,
 		message?: string
 	): Promise< boolean > {
 		const sm = await ensureSession();
 		const chat = readRecentMessages( sm.getEntries(), message );
 		try {
 			const usualModel = { provider: currentProvider, model: currentModel };
-			const { provider, model } = modelOf
-				? await resolveBotModel( modelOf, usualModel )
-				: usualModel;
+			const { provider, model } = runs ? await resolveBotModel( runs, usualModel ) : usualModel;
 			return await judgeMessage(
 				await resolveAiConnection( provider, model, { sessionId: sm.getSessionId() } ),
-				bot ? await readBotFiles( bot ) : { name: siteBot?.name ?? STUDIO_BOT.name, files: [] },
+				runs ? await readBotFiles( runs ) : { name: siteBot?.name ?? STUDIO_BOT.name, files: [] },
 				turn.rule ?? '',
 				chat
 			);
@@ -1033,7 +1029,8 @@ export async function runCommand( options: {
 		requestedTurnId: string | undefined,
 		reply: ReplyReference | undefined,
 		replier?: Replier,
-		modelOf?: BotModelSettings
+		// The bot whose model and files the reply uses, Studio's own agent's once it has some.
+		runs?: RunnableBot
 	): Promise< AgentTurnResult > {
 		const isFirst = replier?.isFirst ?? true;
 		// The quota-based default must land before the turn captures its model.
@@ -1042,7 +1039,7 @@ export async function runCommand( options: {
 		const sm = await ensureSession();
 		const sessionId = sm.getSessionId();
 		const usualModel = { provider: currentProvider, model: currentModel };
-		const { provider, model } = modelOf ? await resolveBotModel( modelOf, usualModel ) : usualModel;
+		const { provider, model } = runs ? await resolveBotModel( runs, usualModel ) : usualModel;
 		const thinking = isMultiplayerEnabled()
 			? await readPinnedModelEffort( provider, model )
 			: resolveSessionThinking( sm.getEntries(), model );
@@ -1078,7 +1075,9 @@ export async function runCommand( options: {
 			: remoteSite
 			? await resolveSiteAgent( remoteSite, siteAgentOptions )
 			: resolveLocalSiteAgent( siteData, !! site?.running, siteAgentOptions );
-		const bot = replier?.bot && ( await readBotFiles( replier.bot ) );
+		const bot = runs && ( await readBotFiles( runs ) );
+		// On a live site the file tools can work on its server, where the bot's files aren't.
+		if ( bot && remoteSite ) bot.files = bot.files.map( ( file ) => ( { ...file, path: '' } ) );
 
 		ui.beginAgentTurn( sessionId );
 

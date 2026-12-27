@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { remoteSitesQueryKey } from '@/data/queries/use-remote-sites';
 import { siteThumbnailQueryKey } from '@/data/queries/use-site-thumbnail';
 import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/use-user-preferences';
 import { rememberVisit } from '@/features/sidebar/last-visited';
@@ -41,13 +42,21 @@ function chat( id: string, updatedAt: string, archived?: boolean ) {
 async function setup( {
 	path = '/sites/two',
 	queryClient,
+	methods,
 	...state
-}: FakeConnectorInitialState & { path?: string; queryClient?: QueryClient } = {} ) {
-	const connector = createFakeConnector( {
-		sites: [ mySite, runningSite ],
-		...state,
-		preferences: { autoCollapseSites: false, ...state.preferences },
-	} );
+}: FakeConnectorInitialState & {
+	path?: string;
+	queryClient?: QueryClient;
+	methods?: Parameters< typeof createFakeConnector >[ 1 ];
+} = {} ) {
+	const connector = createFakeConnector(
+		{
+			sites: [ mySite, runningSite ],
+			...state,
+			preferences: { autoCollapseSites: false, ...state.preferences },
+		},
+		methods
+	);
 	return settled( renderApp( { connector, path, queryClient } ), path );
 }
 
@@ -101,7 +110,194 @@ function pointAt( element: HTMLElement ) {
 
 beforeEach( () => localStorage.clear() );
 
+function liveCopy( liveName = 'North Studio', connected = true ) {
+	const live = {
+		id: 41,
+		name: liveName,
+		url: 'https://north.example',
+		syncSupport: 'syncable',
+	} as const;
+	return {
+		listAccountSites: async ( provider ) => ( provider === 'wpcom' ? ( [ live ] as never ) : [] ),
+		getRemoteSites: async ( provider ) =>
+			provider === 'wpcom' && connected
+				? ( [
+						{
+							...live,
+							localSiteId: mySite.id,
+							lastPushTimestamp: null,
+							lastPullTimestamp: null,
+						},
+				  ] as never )
+				: [],
+	} satisfies Parameters< typeof createFakeConnector >[ 1 ];
+}
+
 describe( 'sidebar site list', () => {
+	it.each( [
+		{
+			case: 'connected with different names',
+			liveName: 'North Studio',
+			connected: true,
+			multiplayer: true,
+			pinned: false,
+			grouped: true,
+		},
+		{
+			case: 'same name without a connection',
+			liveName: 'My site',
+			connected: false,
+			multiplayer: true,
+			pinned: false,
+			grouped: false,
+		},
+		{
+			case: 'Multiplayer off',
+			liveName: 'North Studio',
+			connected: true,
+			multiplayer: false,
+			pinned: false,
+			grouped: false,
+		},
+		{
+			case: 'one place pinned',
+			liveName: 'North Studio',
+			connected: true,
+			multiplayer: true,
+			pinned: true,
+			grouped: false,
+		},
+	] )(
+		'lists the right rows for $case',
+		async ( { liveName, connected, multiplayer, pinned, grouped } ) => {
+			const { connector } = await setup( {
+				user: TEST_USER,
+				methods: liveCopy( liveName, connected ),
+				preferences: { multiplayer, sidebarPins: pinned ? [ 'site:one' ] : [] },
+			} );
+			if ( grouped ) {
+				expect( await siteButton( liveName ) ).toHaveAttribute( 'aria-expanded', 'false' );
+				expect( screen.queryByRole( 'button', { name: 'My site' } ) ).not.toBeInTheDocument();
+			} else if ( liveName === 'My site' ) {
+				const sites = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
+				expect( await sites.findAllByRole( 'button', { name: 'My site' } ) ).toHaveLength( 2 );
+			} else {
+				expect( await siteButton( liveName ) ).not.toHaveAttribute( 'aria-expanded' );
+				if ( pinned ) {
+					const pins = within( await screen.findByRole( 'group', { name: 'Pinned' } ) );
+					expect( pins.getByRole( 'button', { name: 'My site' } ) ).toBeVisible();
+					expect( await pins.findByText( 'Local' ) ).toBeVisible();
+				} else {
+					expect( await siteButton( 'My site' ) ).toBeVisible();
+				}
+			}
+			if ( multiplayer ) expect( connector.getRemoteSites ).toHaveBeenCalledWith( 'wpcom' );
+			else
+				expect(
+					connector.getRemoteSites.mock.calls.filter( ( call ) => call.length === 1 )
+				).toEqual( [] );
+		}
+	);
+
+	it( 'shows separate rows while connections load and keeps the entry if refreshing fails', async () => {
+		const methods = liveCopy();
+		const connections = await methods.getRemoteSites( 'wpcom' );
+		const pending = deferred< typeof connections >();
+		const { connector, queryClient } = await setup( {
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			methods: {
+				...methods,
+				getRemoteSites: ( provider, siteId ) =>
+					provider === 'wpcom' && ! siteId ? pending.promise : Promise.resolve( [] ),
+			},
+		} );
+		expect( await siteButton( 'North Studio' ) ).not.toHaveAttribute( 'aria-expanded' );
+		expect( await siteButton( 'My site' ) ).toBeVisible();
+		pending.resolve( connections );
+		await screen.findByRole( 'button', { name: 'Places for North Studio' } );
+		const entry = await siteButton( 'North Studio' );
+		connector.getRemoteSites.mockRejectedValue( new Error( 'Unavailable' ) );
+		await act( () =>
+			queryClient.invalidateQueries( { queryKey: remoteSitesQueryKey( 'wpcom' ), exact: true } )
+		);
+		expect( await siteButton( 'North Studio' ) ).toBe( entry );
+		expect( screen.queryByRole( 'button', { name: 'My site' } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'reveals the local place when opening a chat and lets keyboard users fold it', async () => {
+		const { user } = await setup( {
+			user: TEST_USER,
+			methods: liveCopy(),
+			preferences: { multiplayer: true },
+			sessions: [
+				chat( 'latest', '2026-06-20T12:00:00Z' ),
+				{
+					summary: makeSession( {
+						id: 'live-chat',
+						firstPrompt: 'Live chat',
+						ownerSiteId: 'wpcom:41',
+					} ),
+					entries: [],
+				},
+			],
+		} );
+		const entry = await siteButton( 'North Studio' );
+		const recent = within( await screen.findByRole( 'group', { name: 'Recent' } ) );
+		await user.click( recent.getByRole( 'button', { name: 'Prompt of latest' } ) );
+		const local = await siteButton( 'Local' );
+		const live = await siteButton( 'Live' );
+		expect( entry ).toHaveAttribute( 'aria-expanded', 'true' );
+		expect( local ).toHaveAttribute( 'aria-expanded', 'true' );
+		expect(
+			within( local.closest( 'li' )! ).getByRole( 'button', { name: 'Prompt of latest' } )
+		).toBeVisible();
+		const toggle = screen.getByRole( 'button', { name: 'Places for North Studio' } );
+		toggle.focus();
+		await user.tab();
+		expect( live ).toHaveFocus();
+		for ( let count = 0; count < 5 && document.activeElement !== local; count++ ) await user.tab();
+		expect( local ).toHaveFocus();
+		await user.keyboard( '{Enter}' );
+		expect( local ).toHaveAttribute( 'aria-expanded', 'false' );
+		await user.click( recent.getByRole( 'button', { name: 'Live chat' } ) );
+		await waitFor( () => expect( live ).toHaveAttribute( 'aria-expanded', 'true' ) );
+		live.focus();
+		await user.keyboard( '{Enter}' );
+		expect( live ).toHaveAttribute( 'aria-expanded', 'false' );
+		expect( entry ).toHaveAttribute( 'aria-expanded', 'true' );
+		toggle.focus();
+		await user.keyboard( ' ' );
+		expect( entry ).toHaveAttribute( 'aria-expanded', 'false' );
+		expect( local ).not.toBeInTheDocument();
+	} );
+
+	it( 'opens the live site from the entry and moves both places together', async () => {
+		const { user, history, connector } = await setup( {
+			user: TEST_USER,
+			methods: liveCopy(),
+			preferences: { multiplayer: true },
+		} );
+		const entry = await siteButton( 'North Studio' );
+		const running = await siteButton( 'Running site' );
+		expect(
+			entry.compareDocumentPosition( running ) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		await user.click( entry );
+		await waitFor( () =>
+			expect( decodeURIComponent( history.location.pathname ) ).toBe( '/sites/wpcom:41/new' )
+		);
+		const local = await siteButton( 'Local' );
+		local.focus();
+		await user.keyboard( '{ArrowDown}' );
+		await waitFor( () =>
+			expect( connector.state.preferences.sidebarSiteOrder ).toEqual( [ 'two', 'one', 'wpcom:41' ] )
+		);
+		expect(
+			running.compareDocumentPosition( entry ) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+	} );
+
 	it( 'moves a custom section with its sites and preserves the hidden Pinned position', async () => {
 		const { connector } = await setup( {
 			sessions: [ chat( 'latest', '2026-06-20T12:00:00Z' ) ],

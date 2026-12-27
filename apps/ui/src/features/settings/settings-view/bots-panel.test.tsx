@@ -26,12 +26,20 @@ it( 'adds, changes and deletes a bot', async () => {
 						bot.id === change.id ? { ...bot, ...change } : bot
 					) );
 				}
+				if ( ! ( 'name' in change ) ) {
+					return ( bots = bots.map( ( bot ) =>
+						bot.id === change.id ? { ...bot, provider: change.provider, model: change.model } : bot
+					) );
+				}
 				const { id, name, job, sites, provider, model } = change;
 				bots = id
 					? bots.map( ( bot ) =>
 							bot.id === id ? { ...bot, name, job, sites, provider, model } : bot
 					  )
-					: [ ...bots, { id: 'ledger', name, job, sites, answers: 'mention' } ];
+					: [
+							{ id: 'studio', name: 'WordPress Studio', answers: 'always' },
+							{ id: 'ledger', name, job, sites, answers: 'mention' },
+					  ];
 				return bots;
 			},
 			deleteOrganizationBot: async ( id ) => ( bots = bots.filter( ( bot ) => bot.id !== id ) ),
@@ -50,10 +58,17 @@ it( 'adds, changes and deletes a bot', async () => {
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	expect( screen.getByText( 'Track payments.' ) ).toBeVisible();
 
-	const choose = async ( action: string ) => {
-		fireEvent.click( screen.getByRole( 'button', { name: 'Actions for Ledger' } ) );
+	const choose = async ( action: string, bot = 'Ledger' ) => {
+		fireEvent.click( screen.getByRole( 'button', { name: `Actions for ${ bot }` } ) );
 		fireEvent.click( await screen.findByRole( 'menuitem', { name: action } ) );
 	};
+	await choose( 'Edit', 'WordPress Studio' );
+	await userEvent.click( screen.getByRole( 'combobox', { name: 'Model' } ) );
+	await userEvent.click( await screen.findByRole( 'option', { name: 'Fast' } ) );
+	click( 'Save' );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( bots[ 0 ] ).toMatchObject( { answers: 'always', provider: 'wpcom', model: 'fast' } );
+
 	await choose( 'Edit' );
 	type( 'What should it do?', 'Send reminders.' );
 	await userEvent.click( screen.getByRole( 'checkbox', { name: 'All sites' } ) );
@@ -65,18 +80,18 @@ it( 'adds, changes and deletes a bot', async () => {
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	expect( screen.getByText( 'Send reminders.' ) ).toBeVisible();
 	expect( screen.getByText( 'Only on Shop' ) ).toBeVisible();
-	expect( bots[ 0 ] ).toMatchObject( { provider: 'wpcom', model: 'fast' } );
+	expect( bots[ 1 ] ).toMatchObject( { provider: 'wpcom', model: 'fast' } );
 
 	await userEvent.click( screen.getByRole( 'combobox', { name: 'When Ledger answers' } ) );
 	await userEvent.click( await screen.findByRole( 'option', { name: 'Every message' } ) );
-	await waitFor( () => expect( bots[ 0 ].answers ).toBe( 'always' ) );
+	await waitFor( () => expect( bots[ 1 ].answers ).toBe( 'always' ) );
 
 	await userEvent.click( screen.getByRole( 'combobox', { name: 'When Ledger answers' } ) );
 	await userEvent.click( await screen.findByRole( 'option', { name: 'When it fits a rule' } ) );
 	type( 'Which messages should it answer?', 'Questions about payments.' );
 	click( 'Save' );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
-	expect( bots[ 0 ] ).toMatchObject( { answers: 'rule', rule: 'Questions about payments.' } );
+	expect( bots[ 1 ] ).toMatchObject( { answers: 'rule', rule: 'Questions about payments.' } );
 
 	await choose( 'Delete' );
 	fireEvent.click(

@@ -3,7 +3,6 @@ import path from 'node:path';
 import { runCliCommand, type ExecuteCliCommand } from '@studio/common/lib/cli-process';
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
-import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { z } from 'zod';
 
 // An organization lives in one WordPress, its home. For someone alone in WordPress Studio, that's
@@ -42,12 +41,10 @@ export type OrganizationBot = z.infer< typeof organizationBotsSchema >[ number ]
 
 const getBotsPath = () => path.join( getOrganizationDirectory(), 'bots.json' );
 
-/** The organization's bots as its home last listed them, without Studio's own agent. */
+/** The organization's bots as its home last listed them, Studio's own agent included. */
 export async function readOrganizationBots(): Promise< OrganizationBot[] > {
 	try {
-		return organizationBotsSchema
-			.parse( JSON.parse( await fs.readFile( getBotsPath(), 'utf8' ) ) )
-			.filter( ( { id } ) => id !== STUDIO_BOT.id );
+		return organizationBotsSchema.parse( JSON.parse( await fs.readFile( getBotsPath(), 'utf8' ) ) );
 	} catch {
 		return [];
 	}
@@ -72,14 +69,16 @@ export type ListedBot = Pick<
 	'id' | 'name' | 'icon' | 'job' | 'answers' | 'rule' | 'provider' | 'model' | 'sites'
 >;
 
+// The chat's model without them.
+const botModelSchema = z.object( {
+	provider: z.string().min( 1 ).optional(),
+	model: z.string().min( 1 ).optional(),
+} );
 /** A bot to add, or with an id, one to change. */
-const botDraftSchema = z.object( {
+const botDraftSchema = botModelSchema.extend( {
 	id: z.string().optional(),
 	name: z.string().trim().min( 1 ),
 	job: z.string().trim(),
-	// The chat's model without them.
-	provider: z.string().min( 1 ).optional(),
-	model: z.string().min( 1 ).optional(),
 	// All sites without it.
 	sites: z.array( z.string().min( 1 ) ).min( 1 ).optional(),
 } );
@@ -93,7 +92,9 @@ const botAnswersSchema = z.discriminatedUnion( 'answers', [
 		rule: z.string().trim().min( 1 ).max( 1000 ),
 	} ),
 ] );
-export const botChangeSchema = z.union( [ botAnswersSchema, botDraftSchema ] );
+/** The model Studio's own agent runs on in chats with other bots, the only thing to edit there. */
+const studioModelSchema = botModelSchema.extend( { id: z.literal( 'studio' ) } );
+export const botChangeSchema = z.union( [ botAnswersSchema, botDraftSchema, studioModelSchema ] );
 export type BotChange = z.infer< typeof botChangeSchema >;
 
 async function runOrganizationCommand(

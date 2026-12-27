@@ -46,11 +46,15 @@ function studio_run( $ability, $input ) {
 	return $result;
 }
 
-function studio_get_bots() {
+function studio_get_agents() {
 	$admins = get_users( array( 'role' => 'administrator', 'number' => 1, 'orderby' => 'ID', 'fields' => 'ID' ) );
 	wp_set_current_user( (int) ( $admins[0] ?? 0 ) );
-	// The home's default agent is Studio's own, named after its administrator.
-	return array_filter( studio_run( 'datamachine/list-agents', array() )['agents'] ?? array(), static fn( $agent ) => 'studio' !== $agent['agent_slug'] );
+	return array_column( studio_run( 'datamachine/list-agents', array() )['agents'] ?? array(), null, 'agent_slug' );
+}
+
+// The home's default agent is Studio's own, named after its administrator.
+function studio_get_bots() {
+	return array_diff_key( studio_get_agents(), array( 'studio' => 1 ) );
 }
 
 // The channel the chats are in, with every bot as a member. Resolves with its id and each member's
@@ -85,9 +89,18 @@ function studio_save_bot_sites( $slug, $sites ) {
 	update_option( 'studio_bot_sites', $sites ? $saved + array( $slug => $sites ) : $saved );
 }
 
+function studio_read_config( $agent_id ) {
+	return studio_run( 'datamachine/get-agent', array( 'agent_id' => $agent_id ) )['agent']['agent_config'] ?? array();
+}
+
+function studio_read_bot_model( $agent_id ) {
+	$config = studio_read_config( $agent_id );
+	return array( 'provider' => (string) ( $config['default_provider'] ?? '' ), 'model' => (string) ( $config['default_model'] ?? '' ) );
+}
+
 // The model a bot runs on. Without one, it's the chat's.
 function studio_save_bot_model( $agent_id, $input ) {
-	$config = studio_run( 'datamachine/get-agent', array( 'agent_id' => $agent_id ) )['agent']['agent_config'] ?? array();
+	$config = studio_read_config( $agent_id );
 	$model  = empty( $input['model'] ) ? array() : array( 'default_provider' => $input['provider'] ?? '', 'default_model' => $input['model'] );
 	$wanted = $model + array_diff_key( $config, array( 'default_provider' => 1, 'default_model' => 1 ) );
 	if ( $wanted != $config ) {
@@ -121,20 +134,20 @@ function studio_list_bots() {
 	};
 	$listed = array_values( array_map( static function ( $bot ) use ( $icon, $policies, $sites ) {
 		$files = studio_run( 'datamachine/list-injectable-memory-files', array( 'agent_id' => $bot['agent_id'], 'user_id' => get_current_user_id() ) );
-		$agent = studio_run( 'datamachine/get-agent', array( 'agent_id' => $bot['agent_id'] ) )['agent'] ?? array();
 		return array(
 			'id'    => $bot['agent_slug'],
 			'name'  => $bot['agent_name'],
 			'job'   => studio_read_instructions( $bot['agent_id'], 'Job' ),
 			'icon'  => $icon( $files['agent']['icon_url'] ?? '' ),
-			'provider' => (string) ( $agent['agent_config']['default_provider'] ?? '' ),
-			'model' => (string) ( $agent['agent_config']['default_model'] ?? '' ),
 			'files' => $files['files'] ?? array(),
-		) + studio_read_answers( $policies[ 'agent:' . $bot['agent_slug'] ] )
+		) + studio_read_bot_model( $bot['agent_id'] )
+			+ studio_read_answers( $policies[ 'agent:' . $bot['agent_slug'] ] )
 			+ ( isset( $sites[ $bot['agent_slug'] ] ) ? array( 'sites' => $sites[ $bot['agent_slug'] ] ) : array() );
 	}, $bots ) );
 	// Studio's own agent follows its policy like the others.
-	$listed[] = array( 'id' => 'studio', 'name' => 'WordPress Studio', 'files' => array() ) + studio_read_answers( $policies['agent:studio'] );
+	$listed[] = array( 'id' => 'studio', 'name' => 'WordPress Studio', 'files' => array() )
+		+ studio_read_bot_model( studio_get_agents()['studio']['agent_id'] )
+		+ studio_read_answers( $policies['agent:studio'] );
 	return $listed;
 }
 
@@ -171,6 +184,10 @@ function studio_save_bot( $input ) {
 			// With criteria, the agent judges each message by them.
 			'policy'    => 'rule' === $input['answers'] ? array( 'respond' => 'always', 'criteria' => $input['rule'] ) : array( 'respond' => $input['answers'] ),
 		) );
+		return studio_list_bots();
+	}
+	if ( 'studio' === ( $input['id'] ?? '' ) ) {
+		studio_save_bot_model( studio_get_agents()['studio']['agent_id'], $input );
 		return studio_list_bots();
 	}
 	if ( ! empty( $input['id'] ) ) {

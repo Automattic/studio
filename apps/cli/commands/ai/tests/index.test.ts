@@ -729,6 +729,24 @@ describe( 'AI runCommand — group chat', () => {
 		expect( resolveAiConnection ).toHaveBeenLastCalledWith( provider, model, expect.anything() );
 	} );
 
+	it( 'runs Studio’s own agent on its own model once there are other bots', async () => {
+		const studio = { id: 'studio', name: 'WordPress Studio', provider: 'wpcom', model: 'strong' };
+		( isProviderConnected as Mock ).mockResolvedValue( true );
+		( readOrganizationBots as Mock ).mockResolvedValue( [ studio ] );
+		await say( 'Hello' );
+		expect( resolveAiConnection ).toHaveBeenLastCalledWith( 'wpcom', 'fast', expect.anything() );
+
+		( readOrganizationBots as Mock ).mockResolvedValue( [
+			studio,
+			{ id: 'ledger', name: 'Ledger', files: [] },
+		] );
+		( takeHomeTurn as Mock )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: turn( 'studio' ) } )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: null } );
+		await say( 'Hello' );
+		expect( resolveAiConnection ).toHaveBeenLastCalledWith( 'wpcom', 'strong', expect.anything() );
+	} );
+
 	it( 'ends a turn Studio quit during before sending the next message', async () => {
 		entries.push( { type: 'custom', customType: 'studio.bot_turn', data: { home: open } } );
 		( takeHomeTurn as Mock ).mockResolvedValue( { chat: 'home-chat', turn: null } );

@@ -1,13 +1,8 @@
 import { GLOBAL_INSTRUCTIONS_MAX_LENGTH } from '@studio/agent/protocol/global-instructions-length';
 import { parseRemoteSite, type AgentClient } from '@studio/providers';
 import { formatActiveSite } from './site-selection';
-import { findLiveSkill } from './skills';
-import {
-	AGENT_INTRO,
-	SKILL_ROUTING,
-	STRUCTURED_CHANGES,
-	WORKING_CADENCE,
-} from './studio-agent-instructions';
+import { findLiveSkill, loadSkills } from './skills';
+import { AGENT_INTRO, STRUCTURED_CHANGES, WORKING_CADENCE } from './studio-agent-instructions';
 import type { SiteInfo } from './types';
 
 // How every bot's prompt opens. WordPress.com's AI proxy only accepts the Studio openings it lists,
@@ -17,7 +12,8 @@ const BOT_OPENING = 'You are WordPress Studio, built by Automattic.';
 const SHARED_RULES = `## General rules
 
 - You MUST use your Studio tools to manage WordPress sites. Never create, start, or stop sites using Bash commands, shell scripts, or manual file operations. Never run \`wp\` commands via Bash — always use the wp_cli tool instead. The Studio tools handle all server management, database setup, and WordPress provisioning automatically.
-- A request works on exactly one site, settled before any change: the active site, unless the prompt names another. With no active site and nothing to go on, ask whether to use an existing site or create a new one; create one only when the user asks for it.`;
+- A request works on exactly one site, settled before any change: the active site, unless the prompt names another. With no active site and nothing to go on, ask whether to use an existing site or create a new one; create one only when the user asks for it.
+- Before changing a live site, load the skill the Active site context names.`;
 
 // What a registered tool contributes to the prompt: its one-line entry in the
 // tool list. Only tools with a snippet are listed.
@@ -148,7 +144,6 @@ export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): str
 		}, a bot in the user's organization.${ client }
 
 ${ SHARED_RULES }
-- Before changing a live site, load the skill the Active site context names. Load another skill when your work calls for it.
 
 ${ tools }${ userInstructions }${ buildBotSection( options.bot ) }
 `;
@@ -163,9 +158,9 @@ ${ tools }${ userInstructions }${ buildBotSection( options.bot ) }
 ${ SHARED_RULES }
 ${ STRUCTURED_CHANGES }
 
-${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ tools }
-
-${ SKILL_ROUTING }${ buildUserSkillsSection( options.userSkills ) }${ userInstructions }
+${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ tools }${
+		options.external ? buildExternalSkillsSection( options.hostSkills ) : ''
+	}${ buildUserSkillsSection( options.userSkills ) }${ userInstructions }
 `;
 }
 
@@ -220,6 +215,21 @@ function buildActiveSiteSection(
 			: [] ),
 		...( skill ? [ `Skill: ${ skill }` ] : [] ),
 	].join( '\n' ) }`;
+}
+
+// Studio's own agent reads these in the Skill tool, and studio_instructions describes the
+// skills users ask for directly; an external agent learns of the rest here.
+function buildExternalSkillsSection( hostSkills: string[] = [] ) {
+	return `
+
+## Skills
+
+Load a skill before you start the work its description names.
+
+${ loadSkills()
+	.filter( ( skill ) => ! skill.userInvokable && ! hostSkills.includes( skill.name ) )
+	.map( ( skill ) => `- ${ skill.name }: ${ skill.description }` )
+	.join( '\n' ) }`;
 }
 
 function buildUserSkillsSection( userSkills: { name: string; description: string }[] = [] ) {

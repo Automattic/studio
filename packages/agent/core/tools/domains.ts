@@ -28,7 +28,7 @@ function required< T >( value: T | undefined, name: string, action: string ): T 
 
 export const domainLookupTool = defineTool(
 	'domain_lookup',
-	'Reads domains on WordPress.com as the signed-in user, changing nothing. ' +
+	'Reads domains on WordPress.com as the signed-in user, changing nothing. The `domains` skill says how to use it; load it first. ' +
 		'`search` suggests available domains for `query`, and `check` says how each of `domains` can be had: `kinds` lists `register`, `transfer` (from its registrar) or `connect` (kept at its registrar, pointed at a WordPress.com site), empty with a `reason` when it can’t be had. `price` is the first year’s, which can be on sale below `renewalPrice`; `free` means the plan of `remoteSite` pays the first year. ' +
 		'`list` gives the domains of `remoteSite`, or of the whole account without it. ' +
 		'`dns` gives the DNS records of `domain`; `managed` ones are set by WordPress.com. `nameservers` gives its nameservers; `usesProvider` false means its WordPress.com DNS records have no effect.',

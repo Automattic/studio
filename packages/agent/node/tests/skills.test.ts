@@ -14,6 +14,9 @@ describe( 'bundled skills', () => {
 		expect( skill?.body ).toContain( 'wp_enqueue_script' );
 		expect( skill?.body ).toContain( 'Jetpack or WooCommerce' );
 		expect( skill?.body ).toContain( 'do not ask the user or wait until publish' );
+		expect( skill?.description ).toContain(
+			'before editing CSS or JS in a custom theme or plugin'
+		);
 	} );
 
 	it( 'points site-work runbooks at the block-content asset-version rules', () => {

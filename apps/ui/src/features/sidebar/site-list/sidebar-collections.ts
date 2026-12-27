@@ -113,6 +113,17 @@ export function createSiteRows(
 	return rows;
 }
 
+export function scopeSidebarCollections(
+	rows: SiteRow[],
+	sessions: AiSessionSummary[] | undefined,
+	siteIds: ReadonlySet< string > | undefined
+): [ SiteRow[], AiSessionSummary[] | undefined ] {
+	if ( ! siteIds ) return [ rows, sessions ];
+	const visible = rows.filter( ( { site } ) => siteIds.has( site.id ) );
+	const sessionIds = new Set( visible.flatMap( ( row ) => row.sessionIds ) );
+	return [ visible, sessions?.filter( ( session ) => sessionIds.has( session.id ) ) ];
+}
+
 function findSessionSiteRow( rows: SiteRow[], sessionId: string ): SiteRow | undefined {
 	return rows.find( ( row ) => row.sessionIds.includes( sessionId ) );
 }

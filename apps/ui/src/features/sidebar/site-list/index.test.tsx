@@ -6,6 +6,7 @@ import { siteThumbnailQueryKey } from '@/data/queries/use-site-thumbnail';
 import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/use-user-preferences';
 import { rememberVisit } from '@/features/sidebar/last-visited';
 import { deferred } from '@/test/deferred';
+import type { SiteAgent } from '@studio/providers';
 import {
 	createFakeConnector,
 	makeSession,
@@ -110,12 +111,13 @@ function pointAt( element: HTMLElement ) {
 
 beforeEach( () => localStorage.clear() );
 
-function liveCopy( liveName = 'North Studio', connected = true ) {
+function liveCopy( liveName = 'North Studio', connected = true, agents?: SiteAgent[] ) {
 	const live = {
 		id: 41,
 		name: liveName,
 		url: 'https://north.example',
 		syncSupport: 'syncable',
+		agents,
 	} as const;
 	return {
 		listAccountSites: async ( provider ) => ( provider === 'wpcom' ? ( [ live ] as never ) : [] ),
@@ -132,6 +134,106 @@ function liveCopy( liveName = 'North Studio', connected = true ) {
 				: [],
 	} satisfies Parameters< typeof createFakeConnector >[ 1 ];
 }
+
+describe( 'sidebar organizations', () => {
+	const helper = { id: 'helper', name: 'Site helper' };
+	const group = ( name: string ) => within( screen.getByRole( 'group', { name } ) );
+	const switcher = ( name: string ) =>
+		screen.getByRole( 'button', { name: `Switch organization: ${ name }`, expanded: false } );
+
+	it.each( [ false, true ] )(
+		'names the personal organization only with Multiplayer (%s)',
+		async ( multiplayer ) => {
+			await setup( {
+				user: multiplayer ? null : TEST_USER,
+				preferences: { multiplayer },
+				methods: multiplayer ? {} : liveCopy( 'North site', true, [ helper ] ),
+			} );
+			expect( await siteButton( 'My site' ) ).toBeVisible();
+			expect( await siteButton( 'Running site' ) ).toBeVisible();
+			expect(
+				screen.queryByRole( 'button', { name: 'Switch organization: My organization' } )
+			).not.toBeInTheDocument();
+			if ( multiplayer ) {
+				expect( screen.getByText( 'My organization' ) ).toBeVisible();
+			} else {
+				expect( await siteButton( 'North site' ) ).toBeVisible();
+				expect(
+					screen.queryByRole( 'button', { name: /^Switch organization:/ } )
+				).not.toBeInTheDocument();
+				expect( screen.queryByText( 'My organization' ) ).not.toBeInTheDocument();
+			}
+		}
+	);
+
+	it( 'switches organizations without navigating, restores the choice and reveals an outside chat', async () => {
+		const siteChat = ( id: string, ownerSiteId: string ) => ( {
+			summary: makeSession( { id, ownerSiteId, firstPrompt: id } ),
+			entries: [],
+		} );
+		const options = {
+			path: '/sites/one',
+			user: TEST_USER,
+			preferences: { multiplayer: true, sidebarPins: [ 'chat:Live pin', 'chat:Outside pin' ] },
+			sessions: [
+				siteChat( 'Live pin', 'wpcom:41' ),
+				siteChat( 'Outside pin', 'two' ),
+				siteChat( 'Local recent', 'one' ),
+				siteChat( 'Outside recent', 'two' ),
+			],
+			methods: liveCopy( 'North site', true, [ helper ] ),
+		};
+		const view = await setup( options );
+		expect( await siteButton( 'Running site' ) ).toBeVisible();
+		expect( group( 'Pinned' ).getByRole( 'button', { name: 'Outside pin' } ) ).toBeVisible();
+		const trigger = switcher( TEST_USER.displayName );
+		trigger.focus();
+		await view.user.keyboard( '{Enter}' );
+		const option = await screen.findByRole( 'menuitemradio', { name: 'North site' } );
+		await view.user.keyboard( '{End}' );
+		expect( option ).toHaveFocus();
+		await view.user.keyboard( '{Enter}' );
+		expect( view.history.location.pathname ).toBe( '/sites/one' );
+		const expectLiveScope = async () => {
+			expect( await siteButton( 'North site' ) ).toBeVisible();
+			expect( await siteButton( 'Local' ) ).toBeVisible();
+			expect(
+				group( 'Sites' ).queryByRole( 'button', { name: 'Running site' } )
+			).not.toBeInTheDocument();
+			expect( group( 'Pinned' ).getByRole( 'button', { name: 'Live pin' } ) ).toBeVisible();
+			expect(
+				group( 'Pinned' ).queryByRole( 'button', { name: 'Outside pin' } )
+			).not.toBeInTheDocument();
+			expect( group( 'Recent' ).getByRole( 'button', { name: 'Local recent' } ) ).toBeVisible();
+			expect(
+				group( 'Recent' ).queryByRole( 'button', { name: 'Outside recent' } )
+			).not.toBeInTheDocument();
+		};
+		await expectLiveScope();
+		view.unmount();
+		const restarted = await setup( options );
+		await expectLiveScope();
+		expect( switcher( 'North site' ) ).toBeVisible();
+		await act( () => restarted.history.push( '/sessions/Outside%20recent' ) );
+		await waitFor( () => expect( switcher( TEST_USER.displayName ) ).toBeVisible() );
+		expect( await siteButton( 'Running site' ) ).toBeVisible();
+	} );
+
+	it( 'falls back to the personal organization when the selected site disappears', async () => {
+		const options = { user: TEST_USER, preferences: { multiplayer: true } };
+		const view = await setup( { ...options, methods: liveCopy( 'North site', true, [ helper ] ) } );
+		await view.user.click( switcher( TEST_USER.displayName ) );
+		await view.user.click( await screen.findByRole( 'menuitemradio', { name: 'North site' } ) );
+		expect( switcher( 'North site' ) ).toBeVisible();
+		view.unmount();
+		await setup( options );
+		expect( screen.getByText( TEST_USER.displayName ) ).toBeVisible();
+		expect(
+			screen.queryByRole( 'button', { name: /^Switch organization:/ } )
+		).not.toBeInTheDocument();
+		expect( await siteButton( 'Running site' ) ).toBeVisible();
+	} );
+} );
 
 describe( 'sidebar site list', () => {
 	it.each( [

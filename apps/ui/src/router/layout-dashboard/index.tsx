@@ -496,6 +496,7 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 
 	const content = (
 		<SidebarLayout
+			sessionSiteId={ sessionSiteId ?? sessionSummary?.ownerSiteId }
 			panelToggleRef={ syncSidebarForPanel }
 			panelOpen={ panelVisible }
 			showSidebar={ ! emptyHostedWorkspace }

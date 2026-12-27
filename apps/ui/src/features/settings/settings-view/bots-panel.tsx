@@ -22,7 +22,7 @@ import {
 	Menu,
 	Textarea,
 } from '@studio/ds';
-import { EllipsisVerticalIcon, PencilIcon, TrashIcon } from '@studio/ds/icons';
+import { CameraIcon, EllipsisVerticalIcon, PencilIcon, TrashIcon } from '@studio/ds/icons';
 import {
 	AI_PROVIDER_IDS,
 	findAiModel,
@@ -202,6 +202,32 @@ function StudioBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () 
 	);
 }
 
+async function resizeBotPicture( file: File ) {
+	const bitmap = await createImageBitmap( file );
+	try {
+		const canvas = document.createElement( 'canvas' );
+		canvas.width = canvas.height = 64;
+		const context = canvas.getContext( '2d' );
+		if ( ! context ) throw new Error();
+		const { width, height } = bitmap;
+		const side = Math.min( width, height );
+		context.drawImage(
+			bitmap,
+			( width - side ) / 2,
+			( height - side ) / 2,
+			side,
+			side,
+			0,
+			0,
+			64,
+			64
+		);
+		return canvas.toDataURL( 'image/png' );
+	} finally {
+		bitmap.close();
+	}
+}
+
 function BotFormDialog( {
 	bot,
 	bots,
@@ -217,6 +243,12 @@ function BotFormDialog( {
 	const save = useDialogUpdate( failure );
 	const [ name, setName ] = useState( bot?.name ?? '' );
 	const [ job, setJob ] = useState( bot?.job ?? '' );
+	const [ icon, setIcon ] = useState< string >();
+	const [ readingPicture, setReadingPicture ] = useState( false );
+	const [ pictureError, setPictureError ] = useState( false );
+	const pictureInput = useRef< HTMLInputElement >( null );
+	const picture = icon ?? bot?.icon;
+	const pictureLabel = picture ? __( 'Change bot picture' ) : __( 'Choose bot picture' );
 	const model = useBotModelField( bot, save.isPending );
 	const sites = useBotSites();
 	const [ allSites, setAllSites ] = useState( ! bot?.sites );
@@ -256,7 +288,7 @@ function BotFormDialog( {
 					className={ styles.providerDialogForm }
 					onSubmit={ ( event ) => {
 						event.preventDefault();
-						if ( save.isPending ) return;
+						if ( save.isPending || readingPicture ) return;
 						const incomplete = noName || taken || noJob || noSites;
 						setSubmitted( incomplete );
 						if ( noName || taken ) nameInput.current?.focus();
@@ -267,6 +299,7 @@ function BotFormDialog( {
 									id: bot?.id,
 									name: wanted,
 									job: job.trim(),
+									icon,
 									...model.choice,
 									sites: allSites ? undefined : chosenSites,
 								},
@@ -275,23 +308,81 @@ function BotFormDialog( {
 						}
 					} }
 				>
-					<Field>
-						<FieldLabel htmlFor={ `${ id }-name` }>{ __( 'Name' ) }</FieldLabel>
-						<Input
-							id={ `${ id }-name` }
-							autoFocus
-							autoComplete="off"
-							maxLength={ 60 }
-							placeholder={ __( 'Bookkeeper' ) }
-							value={ name }
-							disabled={ save.isPending }
-							ref={ nameInput }
-							aria-invalid={ !! nameError || undefined }
-							aria-describedby={ nameError ? `${ id }-name-error` : undefined }
-							onChange={ ( event ) => setName( event.target.value ) }
-						/>
-						<FieldError id={ `${ id }-name-error` }>{ nameError }</FieldError>
-					</Field>
+					<div className={ styles.botPictureFields }>
+						<div className={ styles.botPicture }>
+							<Button
+								type="button"
+								variant="outline"
+								aria-label={ pictureLabel }
+								title={ pictureLabel }
+								disabled={ save.isPending || readingPicture }
+								onClick={ () => pictureInput.current?.click() }
+							>
+								{ picture || wanted ? (
+									<AgentAvatar name={ wanted } icon={ picture } />
+								) : (
+									<CameraIcon />
+								) }
+							</Button>
+							<input
+								type="file"
+								accept="image/png,image/jpeg,image/webp,image/gif"
+								aria-label={ pictureLabel }
+								ref={ pictureInput }
+								hidden
+								onChange={ async ( { currentTarget } ) => {
+									const file = currentTarget.files?.[ 0 ];
+									currentTarget.value = '';
+									if ( ! file ) return;
+									setReadingPicture( true );
+									setPictureError( false );
+									try {
+										setIcon( await resizeBotPicture( file ) );
+									} catch {
+										setPictureError( true );
+									} finally {
+										setReadingPicture( false );
+									}
+								} }
+							/>
+							{ picture && (
+								<Button
+									type="button"
+									variant="ghost"
+									size="inline"
+									disabled={ save.isPending || readingPicture }
+									onClick={ () => {
+										setIcon( '' );
+										setPictureError( false );
+									} }
+								>
+									{ __( 'Remove' ) }
+								</Button>
+							) }
+						</div>
+						<Field>
+							<FieldLabel htmlFor={ `${ id }-name` }>{ __( 'Name' ) }</FieldLabel>
+							<Input
+								id={ `${ id }-name` }
+								autoFocus
+								autoComplete="off"
+								maxLength={ 60 }
+								placeholder={ __( 'Bookkeeper' ) }
+								value={ name }
+								disabled={ save.isPending }
+								ref={ nameInput }
+								aria-invalid={ !! nameError || undefined }
+								aria-describedby={ nameError ? `${ id }-name-error` : undefined }
+								onChange={ ( event ) => setName( event.target.value ) }
+							/>
+							<FieldError id={ `${ id }-name-error` }>{ nameError }</FieldError>
+						</Field>
+						{ pictureError && (
+							<FieldError className={ styles.botPictureError } role="alert">
+								{ __( 'Couldn’t open the picture. Try a PNG, JPEG, WebP, or GIF.' ) }
+							</FieldError>
+						) }
+					</div>
 					<Field>
 						<FieldLabel htmlFor={ `${ id }-job` }>{ __( 'What should it do?' ) }</FieldLabel>
 						<Textarea
@@ -358,7 +449,12 @@ function BotFormDialog( {
 						<DialogClose render={ <Button /> } disabled={ save.isPending }>
 							{ __( 'Cancel' ) }
 						</DialogClose>
-						<Button variant="accent" type="submit" loading={ save.isPending }>
+						<Button
+							variant="accent"
+							type="submit"
+							loading={ save.isPending }
+							disabled={ readingPicture }
+						>
 							{ bot ? __( 'Save' ) : __( 'Add bot' ) }
 						</Button>
 					</DialogFooter>
@@ -605,9 +701,9 @@ export function BotsPanel() {
 				description={ __( 'Mention a bot in a local site’s chat and only that bot answers.' ) }
 			>
 				<SettingsRow
-					title="WordPress Studio"
+					title={ STUDIO_BOT.name }
 					showCopyLink={ false }
-					icon={ <BotAvatar name="WordPress Studio" /> }
+					icon={ <BotAvatar { ...STUDIO_BOT } /> }
 					description={ __( 'Builds and changes your sites.' ) }
 					error={ studio && getAnswersError( studio ) }
 				>

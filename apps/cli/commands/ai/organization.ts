@@ -108,6 +108,7 @@ export async function runBotCommand(
 		id?: string;
 		name?: string;
 		job?: string;
+		icon?: string;
 		answers?: string;
 		rule?: string;
 		provider?: string;
@@ -173,6 +174,7 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 				.option( 'id', { type: 'string' } )
 				.option( 'name', { type: 'string' } )
 				.option( 'job', { type: 'string' } )
+				.option( 'icon', { type: 'string' } )
 				.option( 'answers', { type: 'string' } )
 				.option( 'rule', { type: 'string' } )
 				.option( 'provider', { type: 'string' } )
@@ -180,12 +182,13 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 				// Site ids, separated by commas.
 				.option( 'sites', { type: 'string' } )
 				.option( 'path', { hidden: true } ),
-		handler: async ( { action, id, name, job, answers, rule, provider, model, sites } ) => {
+		handler: async ( { action, id, name, job, icon, answers, rule, provider, model, sites } ) => {
 			try {
 				await runBotCommand( action, {
 					id,
 					name,
 					job,
+					icon,
 					answers,
 					rule,
 					provider,

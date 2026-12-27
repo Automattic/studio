@@ -114,6 +114,7 @@ import { findSiteByFolder } from 'cli/lib/cli-config/sites';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { notifyTerminal } from 'cli/lib/notify';
 import {
+	getHomeKnowledge,
 	readBotFiles,
 	saveHomeBotMemory,
 	takeHomeTurn,
@@ -1089,6 +1090,7 @@ export async function runCommand( options: {
 				runs.agentId && siteData
 					? saveSiteBotMemory( siteData, runs.agentId, change )
 					: saveHomeBotMemory( runs.id, change );
+			bot.knowledge = getHomeKnowledge( runs );
 		}
 
 		ui.beginAgentTurn( sessionId );

@@ -38,6 +38,7 @@ if ( 'cli' !== PHP_SAPI ) {
 				'save'   => studio_save_bot( $input ),
 				'delete' => studio_delete_bot( $input['id'] ),
 				'memory' => studio_save_memory( $input ),
+				'knowledge' => studio_use_knowledge( $input ),
 				'turn'   => studio_take_turn( $input ),
 			} );
 		} catch ( Throwable $error ) {
@@ -260,6 +261,58 @@ function studio_save_memory( $input ) {
 	}
 	studio_run( 'datamachine/update-agent-memory', array( 'agent_id' => $bot['agent_id'] ) + array_intersect_key( $input, array_flip( array( 'file', 'section', 'content', 'mode' ) ) ) );
 	return studio_list_bots();
+}
+
+// What the bots share is Intelligence's wiki.
+function studio_run_wiki( $ability, $input ) {
+	$result = studio_run( 'intelligence/wiki-' . $ability, $input );
+	if ( empty( $result['success'] ) ) {
+		throw new Exception( $result['message'] ?? 'The knowledge could not be reached.' );
+	}
+	return $result;
+}
+
+// Finds, reads, adds or changes a document, as the bot that asks.
+function studio_use_knowledge( $input ) {
+	studio_get_agents();
+	// A document names the bot that changed it. One that lives on a site isn't an agent here, and
+	// Data Machine names Studio's own after this WordPress.
+	$agents = WP_Agents_Registry::get_instance();
+	if ( $agents->is_registered( $input['id'] ) ) {
+		$agents->unregister( $input['id'] );
+	}
+	$agents->register( $input['id'], array( 'label' => $input['name'] ) );
+	add_filter( 'agents_api_execution_principal', static fn() => AgentsAPI\\AI\\WP_Agent_Execution_Principal::user_session( get_current_user_id(), $input['id'] ) );
+	$document = (string) ( $input['document'] ?? '' );
+	$all      = static fn() => array_map( static fn( $post ) => array( 'id' => $post->ID, 'title' => $post->post_title ), get_posts( array( 'post_type' => 'wiki', 'numberposts' => 200, 'orderby' => 'title', 'order' => 'ASC' ) ) );
+
+	if ( ! isset( $input['content'] ) ) {
+		if ( '' !== $document ) {
+			$article = studio_run_wiki( 'read', array( 'slug' => $document ) )['article'];
+			$editor  = $article['last_editor'] ?? array();
+			return array( 'title' => $article['title'], 'content' => $article['content'], 'changed' => $article['modified'], 'changedBy' => $editor['bot']['label'] ?? 'the user' );
+		}
+		$query = trim( $input['query'] ?? '' );
+		$found = '' === $query ? array() : studio_run_wiki( 'search', array( 'query' => $query, 'limit' => 20 ) )['results'];
+		return array( 'documents' => $found ? array_map( static fn( $item ) => array( 'id' => $item['id'], 'title' => $item['title'], 'excerpt' => $item['snippet'] ?? '' ), $found ) : $all() );
+	}
+	if ( '' === $document ) {
+		$title = trim( $input['title'] ?? '' );
+		if ( '' === $title ) {
+			throw new Exception( 'A new document needs a title.' );
+		}
+		foreach ( $all() as $known ) {
+			if ( 0 === strcasecmp( $known['title'], $title ) ) {
+				throw new Exception( 'Document ' . $known['id'] . ' already has that title. Change it instead.' );
+			}
+		}
+		$saved = studio_run_wiki( 'create', array( 'title' => $title, 'content' => $input['content'] ) );
+	} elseif ( isset( $input['find'] ) ) {
+		$saved = studio_run_wiki( 'patch', array( 'slug' => $document, 'find' => $input['find'], 'replace' => $input['content'] ) );
+	} else {
+		$saved = studio_run_wiki( 'update', array( 'slug' => $document ) + array_intersect_key( $input, array( 'title' => 1, 'content' => 1 ) ) );
+	}
+	return array( 'id' => $saved['article']['id'], 'title' => $saved['article']['title'] );
 }
 
 function studio_delete_bot( $id ) {

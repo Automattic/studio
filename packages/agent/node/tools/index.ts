@@ -24,6 +24,7 @@ import { validateBlocksTool } from '@studio/agent/core/tools/validate-blocks';
 import { runWpCliTool } from '@studio/agent/core/tools/wp-cli';
 import { createWpcomRequestTool } from '@studio/agent/core/tools/wpcom-request';
 import { createResultNotes } from '@studio/agent/node/result-notes';
+import { createKnowledgeTools } from '@studio/agent/node/tools/knowledge';
 import { createSaveMemoryTool } from '@studio/agent/node/tools/save-memory';
 import { saveSkillTool } from '@studio/agent/node/tools/save-skill';
 import { createPreviewTool } from './create-preview';
@@ -107,11 +108,11 @@ export function resolveConversationTools(
 	host: StudioAgentHost,
 	{
 		chatScope,
-		saveMemory,
+		bot,
 		...options
 	}: ConversationToolsOptions & {
 		chatScope?: { siteId: string; sessionId: string };
-		saveMemory?: SiteBot[ 'saveMemory' ];
+		bot?: SiteBot;
 	}
 ): AnyStudioAgentTool[] {
 	return bindConversationTools( studioToolDefinitions( host ), host, {
@@ -120,7 +121,10 @@ export function resolveConversationTools(
 			...( host.ui && chatScope && ! options.unattended
 				? [ createSearchChatsTool( chatScope ) ]
 				: [] ),
-			...( saveMemory ? [ createSaveMemoryTool( saveMemory ) as StudioToolDefinition ] : [] ),
+			...( [
+				...( bot?.saveMemory ? [ createSaveMemoryTool( bot.saveMemory ) ] : [] ),
+				...( bot?.knowledge ? createKnowledgeTools( bot.knowledge ) : [] ),
+			] as StudioToolDefinition[] ),
 		],
 		skillTools: [ saveSkillTool ],
 	} );

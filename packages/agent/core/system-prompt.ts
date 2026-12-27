@@ -30,6 +30,27 @@ export interface MemoryChange {
 	mode: 'append' | 'set';
 }
 
+// A document the organization's bots share.
+export interface KnowledgeChange {
+	document?: number;
+	title?: string;
+	find?: string;
+	content: string;
+}
+
+export type KnowledgeResult = {
+	documents?: { id: number; title: string; excerpt?: string }[];
+	title?: string;
+	content?: string;
+	changed?: string;
+	changedBy?: string;
+};
+
+export interface Knowledge {
+	read( input: { query?: string; document?: number } ): Promise< KnowledgeResult >;
+	save( change: KnowledgeChange ): Promise< { id: number; title: string } >;
+}
+
 // One of the organization's bots, which Studio's engine answers as.
 export interface SiteBot {
 	name: string;
@@ -40,6 +61,8 @@ export interface SiteBot {
 	files: { filename: string; layer: string; content: string }[];
 	// Changes its own files, where its memory is kept. Without it, it has none.
 	saveMemory?( change: MemoryChange ): Promise< void >;
+	// What it shares with the organization's other bots.
+	knowledge?: Knowledge;
 }
 
 /** How a bot decides whether a message that mentions no one is one it answers. */
@@ -153,13 +176,16 @@ function buildBotSection( bot: SiteBot ): string {
 	const memory = bot.saveMemory
 		? ' Your own files outlast this chat: when you learn something worth keeping, or the user asks you to remember it, save it with save_memory before you say you will remember it.'
 		: '';
+	const knowledge = bot.knowledge
+		? ' What all the user’s bots know is in shared documents. When a request depends on the user’s business, clients, style or decisions, look there with read_knowledge first, even if your memory has an answer: your notes may be out of date, and the documents are right when they differ.'
+		: '';
 	const intro = bot.isStudio
 		? `## Your own files
 
-These files add to the instructions above: what you know, and how the user wants you to work.${ memory }`
+These files add to the instructions above: what you know, and how the user wants you to work.${ memory }${ knowledge }`
 		: `## Who you are
 
-These files say who you are and what you know. You are ${ bot.name }, not WordPress Studio Code, whatever the tools are called.${ memory }
+These files say who you are and what you know. You are ${ bot.name }, not WordPress Studio Code, whatever the tools are called.${ memory }${ knowledge }
 
 Others reply in this chat too. A <group_chat> note after each message says who wrote the reply to it.`;
 	return `

@@ -27,7 +27,7 @@ import { keepSqliteIntegrationUpdated } from 'cli/lib/sqlite-integration';
 import { setUpSite, startHiddenServer } from 'cli/lib/wordpress-server-manager';
 import { Logger } from 'cli/logger';
 import { HOME_HEADER, HOME_MU_PLUGIN } from './php';
-import type { MemoryChange, SiteBot } from '@studio/agent/core/system-prompt';
+import type { Knowledge, MemoryChange, SiteBot } from '@studio/agent/core/system-prompt';
 
 // The plugins WordPress.com installs for a site's agent too. Data Machine brings the Agents API,
 // which keeps the bots, the chats' members and who answers. Intelligence keeps the knowledge the
@@ -208,7 +208,10 @@ async function getServer( logger: Logger< string > ) {
 const answerSchema = z.object( { result: z.unknown(), error: z.string().optional() } );
 
 async function askHome(
-	input: { do: 'bots' | 'save' | 'delete' | 'memory' | 'turn' } & Record< string, unknown >
+	input: { do: 'bots' | 'save' | 'delete' | 'memory' | 'knowledge' | 'turn' } & Record<
+		string,
+		unknown
+	>
 ) {
 	const { port, secret } = await getServer( new Logger() );
 	const response = await fetch( `http://localhost:${ port }/`, {
@@ -254,6 +257,29 @@ export async function saveHomeBotMemory( id: string, change: MemoryChange ): Pro
 	// A home set up before bots could do this is updated first.
 	await ensureOrganizationHome( new Logger() );
 	await saveOrganizationBots( await askHome( { ...change, id, do: 'memory' } ) );
+}
+
+const knowledgeSchema = z.object( {
+	documents: z
+		.array( z.object( { id: z.number(), title: z.string(), excerpt: z.string().optional() } ) )
+		.optional(),
+	title: z.string().optional(),
+	content: z.string().optional(),
+	changed: z.string().optional(),
+	changedBy: z.string().optional(),
+} );
+
+/** The documents the home's bots share. What a bot changes there has its name on it. */
+export function getHomeKnowledge( { id, name }: { id: string; name: string } ): Knowledge {
+	const ask = async ( input: object ) => {
+		await ensureOrganizationHome( new Logger() );
+		return askHome( { ...input, id, name, do: 'knowledge' } );
+	};
+	return {
+		read: async ( input ) => knowledgeSchema.parse( await ask( input ) ),
+		save: async ( change ) =>
+			z.object( { id: z.number(), title: z.string() } ).parse( await ask( change ) ),
+	};
 }
 
 const homeTurnSchema = z.object( {

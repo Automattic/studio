@@ -1,5 +1,5 @@
 import { pageJobs } from '@studio/agent/core/page-jobs';
-import { AGENT_IDENTITY } from '@studio/agent/core/system-prompt';
+import { AGENT_IDENTITY } from '@studio/agent/core/studio-agent-instructions';
 import type { ToolContext } from '@studio/agent/core/tools/define-tool';
 import type { Capabilities } from './types';
 

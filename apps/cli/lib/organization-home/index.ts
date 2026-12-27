@@ -157,6 +157,13 @@ async function withHomeLock< T >( run: () => Promise< T > ): Promise< T > {
 	}
 }
 
+// A chat can still be running when it's turned off.
+function assertMultiplayerEnabled() {
+	if ( ! isMultiplayerEnabled() ) {
+		throw new Error( __( 'Multiplayer mode is off.' ) );
+	}
+}
+
 /** Sets the organization's hidden WordPress up, or updates it, unless that's done. */
 export async function ensureOrganizationHome( logger: Logger< string > ): Promise< void > {
 	if ( await isHomeReady() ) {
@@ -164,6 +171,7 @@ export async function ensureOrganizationHome( logger: Logger< string > ): Promis
 	}
 	await withHomeLock( async () => {
 		if ( ! ( await isHomeReady() ) ) {
+			assertMultiplayerEnabled();
 			await connectToDaemon();
 			await setUpHome( logger );
 		}
@@ -189,10 +197,7 @@ async function getServer( logger: Logger< string > ) {
 			if ( running ) {
 				return running;
 			}
-			// A chat can still be running when it's turned off.
-			if ( ! isMultiplayerEnabled() ) {
-				throw new Error( __( 'Multiplayer mode is off.' ) );
-			}
+			assertMultiplayerEnabled();
 			await connectToDaemon();
 			await stopProcess( SERVER_PROCESS );
 			// Any free port outside the ones sites get, since a stopped site still needs its own.

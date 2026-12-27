@@ -245,7 +245,7 @@ describe( 'sidebar site list', () => {
 		const entry = await siteButton( 'North Studio' );
 		const recent = within( await screen.findByRole( 'group', { name: 'Recent' } ) );
 		await user.click( recent.getByRole( 'button', { name: 'Prompt of latest' } ) );
-		const local = await siteButton( 'On this computer' );
+		const local = await siteButton( 'Local' );
 		const live = await siteButton( 'Live' );
 		expect( entry ).toHaveAttribute( 'aria-expanded', 'true' );
 		expect( local ).toHaveAttribute( 'aria-expanded', 'true' );
@@ -287,7 +287,7 @@ describe( 'sidebar site list', () => {
 		await waitFor( () =>
 			expect( decodeURIComponent( history.location.pathname ) ).toBe( '/sites/wpcom:41/new' )
 		);
-		const local = await siteButton( 'On this computer' );
+		const local = await siteButton( 'Local' );
 		local.focus();
 		await user.keyboard( '{ArrowDown}' );
 		await waitFor( () =>

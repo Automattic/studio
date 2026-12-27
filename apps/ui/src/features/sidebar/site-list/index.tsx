@@ -564,7 +564,7 @@ export function SiteList( {
 					renderSiteRow(
 						row,
 						undefined,
-						locals.length === 1 ? __( 'On this computer' ) : getRowLabel( row ),
+						locals.length === 1 ? __( 'Local' ) : getRowLabel( row ),
 						itemProps?.[ 'data-reorder-keys' ]
 					)
 				) }

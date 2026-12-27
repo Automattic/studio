@@ -1,8 +1,28 @@
+import { useMemo } from 'react';
+import { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { isLiveSiteId } from '@/data/queries/use-live-sites';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import type { SiteDetails } from '@/data/core';
 import type { SidebarSiteSort } from '@studio/common/lib/user-settings/preferences';
+
+export function useOrderedWorkspaceSites( local: SiteDetails[] | undefined, live: SiteDetails[] ) {
+	const { siteNames, siteSort, siteOrder } = useSidebarPreferences();
+	return useMemo(
+		() =>
+			sortSidebarSites(
+				[
+					...( local ?? [] ),
+					...live.map( ( site ) =>
+						siteNames?.[ site.id ] ? { ...site, name: siteNames[ site.id ] } : site
+					),
+				],
+				siteSort,
+				siteOrder
+			),
+		[ local, live, siteNames, siteSort, siteOrder ]
+	);
+}
 
 export function getSiteRowName( site: SiteDetails ) {
 	return isLiveSiteId( site.id ) ? getRemoteSiteName( site ) : getSiteDisplayName( site.name );

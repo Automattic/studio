@@ -60,12 +60,14 @@ function deferred() {
 	return { promise, resolve };
 }
 
-// The sidebar row's start/stop control, whatever its busy label.
 function lifecycle( siteName: string ) {
-	return screen
+	const row = screen
 		.getByRole( 'button', { name: siteName } )
-		.closest( 'li, section' )!
-		.querySelector< HTMLButtonElement >( 'button[data-state]' )!;
+		.closest< HTMLElement >( 'li, section' )!;
+	return (
+		row.querySelector< HTMLButtonElement >( 'button[data-state]' ) ??
+		within( row ).getByRole( 'button', { name: `Actions for ${ siteName }` } )
+	);
 }
 
 const panelShown = () => screen.queryByRole( 'complementary', { name: 'Panel' } ) !== null;

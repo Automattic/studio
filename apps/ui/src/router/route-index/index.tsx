@@ -9,6 +9,7 @@ import {
 } from '@/data/queries/use-live-sites';
 import { SESSIONS_QUERY_KEY } from '@/data/queries/use-sessions';
 import { SITES_QUERY_KEY } from '@/data/queries/use-sites';
+import { userPreferencesQuery } from '@/data/queries/use-user-preferences';
 import { readLastVisited, resumeChat } from '@/features/sidebar';
 import { DashboardLayout, dashboardLayoutRoute } from '../layout-dashboard';
 import { NoSites } from '../route-no-sites';
@@ -47,6 +48,16 @@ async function openLastVisited( {
 } ): Promise< void > {
 	const lastVisited = readLastVisited();
 	const { queryClient, connector } = context;
+	if (
+		lastVisited.sitesScreen &&
+		(
+			await queryClient
+				.ensureQueryData( userPreferencesQuery( connector ) )
+				.catch( () => undefined )
+		)?.multiplayer
+	) {
+		throw redirect( { to: '/workspace/sites', search } );
+	}
 	const liveSite =
 		lastVisited.siteId && isLiveSiteId( lastVisited.siteId )
 			? await fetchLiveSite( queryClient, connector, lastVisited.siteId )

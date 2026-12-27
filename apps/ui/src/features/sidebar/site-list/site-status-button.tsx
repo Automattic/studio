@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { SidebarIconButton, Menu, Spinner } from '@studio/ds';
-import { EllipsisVerticalIcon, PlayIcon, SquareIcon } from '@studio/ds/icons';
+import { SidebarIconButton, Spinner } from '@studio/ds';
+import { PlayIcon, SquareIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useSiteLifecycleState } from '@/data/use-site-lifecycle-state';
 import { getSiteDisplayName } from '@/data/site-display-name';
-import { SiteMenuItems, SiteSectionSubmenu, type SiteActions } from '@/features/sites';
+import { type SiteActions } from '@/features/sites';
+import { LocalRowMenuItems, SiteRowActionsMenu } from './site-row-menu';
 import { getSiteStatus, getSiteStatusName } from './site-status';
 import styles from './style.module.css';
 
@@ -61,26 +62,9 @@ export function SiteStatusButton( {
 
 	if ( site.running && ! actions.busy && ! isSyncPending ) {
 		return (
-			<Menu.Root modal={ false } open={ menuOpen } onOpenChange={ onMenuOpenChange }>
-				<Menu.Trigger
-					render={
-						<SidebarIconButton
-							icon={ <EllipsisVerticalIcon /> }
-							label={ sprintf( __( 'Actions for %s' ), siteName ) }
-							data-state="running"
-							{ ...actions.shortcuts }
-						/>
-					}
-				/>
-				<Menu.Popup aria-label={ siteName } { ...actions.shortcuts }>
-					<SiteMenuItems
-						closeMenu={ () => onMenuOpenChange( false ) }
-						actions={ actions }
-						inSidebar
-						sectionMenu={ <SiteSectionSubmenu siteIds={ [ site.id ] } pinned={ actions.pinned } /> }
-					/>
-				</Menu.Popup>
-			</Menu.Root>
+			<SiteRowActionsMenu actions={ actions } open={ menuOpen } onOpenChange={ onMenuOpenChange }>
+				<LocalRowMenuItems actions={ actions } closeMenu={ () => onMenuOpenChange( false ) } />
+			</SiteRowActionsMenu>
 		);
 	}
 

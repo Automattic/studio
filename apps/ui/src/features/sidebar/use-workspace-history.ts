@@ -2,7 +2,6 @@ import { useRouter, type RouterHistory } from '@tanstack/react-router';
 import { useSyncExternalStore } from 'react';
 import { useSessions } from '@/data/queries/use-sessions';
 import { useWorkspaceSites } from '@/data/queries/use-live-sites';
-
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 
 type Location = RouterHistory[ 'location' ];

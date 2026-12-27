@@ -170,13 +170,19 @@ export async function ensureOrganizationHome( logger: Logger< string > ): Promis
 	if ( await isHomeReady() ) {
 		return;
 	}
-	await withHomeLock( async () => {
-		if ( ! ( await isHomeReady() ) ) {
-			assertMultiplayerEnabled();
-			await connectToDaemon();
-			await setUpHome( logger );
+	const changed = await withHomeLock( async () => {
+		if ( await isHomeReady() ) {
+			return false;
 		}
+		assertMultiplayerEnabled();
+		await connectToDaemon();
+		await setUpHome( logger );
+		return true;
 	} );
+	// Another version may list its bots in another way.
+	if ( changed ) {
+		await listOrganizationBots();
+	}
 }
 
 const serverSchema = z.object( { port: z.number(), secret: z.string() } );
@@ -334,6 +340,7 @@ export async function takeHomeTurn( input: {
 	// The bots of that site, which only this chat has.
 	siteBots?: { id: string; name: string; policy: Record< string, unknown > }[];
 } ): Promise< { chat: string; turn: HomeTurn | null } > {
+	await ensureOrganizationHome( new Logger() );
 	return z.object( { chat: z.string(), turn: homeTurnSchema.nullable() } ).parse(
 		await askHome( {
 			...input,

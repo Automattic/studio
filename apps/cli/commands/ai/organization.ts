@@ -1,3 +1,9 @@
+import { STUDIO_BOT } from '@studio/common/sites/bots';
+import {
+	botChangeSchema,
+	isOrganizationListed,
+	readOrganizationBots,
+} from '@studio/common/sites/organization-bots';
 import { __ } from '@wordpress/i18n';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import {
@@ -10,29 +16,34 @@ import {
 } from 'cli/lib/organization-home';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
-import { botChangeSchema } from '@studio/common/sites/organization-bots';
 
 const logger = new Logger< string >();
 
 /**
- * Sets up the organization's hidden WordPress and lists its bots, or runs WP-CLI in it when given
+ * Updates the organization's hidden WordPress and lists its bots, or runs WP-CLI in it when given
  * arguments.
  */
 export async function runCommand( wpCliArgs: string[] ): Promise< void > {
-	await ensureOrganizationHome( logger );
 	if ( wpCliArgs.length ) {
+		await ensureOrganizationHome( logger );
 		process.exitCode = await runOrganizationWpCli( wpCliArgs );
+		await listOrganizationBots();
+		return;
 	}
-	const bots = await listOrganizationBots();
-	if ( ! wpCliArgs.length ) {
-		logger.reportResult( bots );
+	// The first bot sets it up.
+	if ( ! ( await isOrganizationListed() ) ) {
+		logger.reportResult( [ { ...STUDIO_BOT, files: [] } ] );
+		return;
 	}
+	await ensureOrganizationHome( logger );
+	const saved = await readOrganizationBots();
+	logger.reportResult( saved.length ? saved : await listOrganizationBots() );
 }
 
 export const registerCommand = ( yargs: StudioArgv ) => {
 	return yargs.command( {
 		command: 'organization [wp-cli-args..]',
-		// What the apps run to list the bots: not for people.
+		// What the apps run to update the home after an update of their own: not for people.
 		describe: false,
 		builder: ( organizationYargs ) =>
 			organizationYargs

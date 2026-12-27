@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { createFakeConnector, makeSite, TEST_USER } from '@/test/fake-connector';
 import { renderWithProviders } from '@/test/render';
 import { BotsPanel } from './bots-panel';
@@ -99,6 +99,39 @@ it( 'adds, changes and deletes a bot', async () => {
 		within( await screen.findByRole( 'alertdialog' ) ).getByRole( 'button', { name: 'Delete' } )
 	);
 	await waitFor( () => expect( screen.queryByText( 'Send reminders.' ) ).not.toBeInTheDocument() );
+} );
+
+it( 'sets the bots up with the first one, and keeps what was typed when that fails', async () => {
+	const save = Promise.withResolvers< OrganizationBot[] >();
+	const studio = { id: 'studio', name: 'WordPress Studio' };
+	const connector = createFakeConnector(
+		{ user: TEST_USER },
+		{
+			getOrganizationBots: async () => [ studio ],
+			saveOrganizationBot: vi
+				.fn()
+				.mockReturnValueOnce( save.promise )
+				.mockImplementation( async ( { name, job } ) => [
+					{ ...studio, answers: 'always' },
+					{ id: 'ledger', name, job, answers: 'mention' },
+				] ),
+		}
+	);
+	renderWithProviders( <BotsPanel />, { connector } );
+	const add = await screen.findByRole( 'button', { name: 'Add bot' } );
+	await waitFor( () => expect( add ).toBeEnabled() );
+	fireEvent.click( add );
+	type( 'Name', 'Ledger' );
+	type( 'What should it do?', 'Track payments.' );
+	click( 'Add bot' );
+	expect( await screen.findByText( /takes about a minute/ ) ).toBeVisible();
+
+	save.reject( new Error( 'No connection' ) );
+	expect( await screen.findByText( 'No connection' ) ).toBeVisible();
+	expect( screen.queryByText( /takes about a minute/ ) ).not.toBeInTheDocument();
+	click( 'Add bot' );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( screen.getByText( 'Track payments.' ) ).toBeVisible();
 } );
 
 it( 'lists the bots that live on each live site', async () => {

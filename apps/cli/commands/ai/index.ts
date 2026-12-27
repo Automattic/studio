@@ -828,12 +828,8 @@ export async function runCommand( options: {
 		const bots = listed.filter(
 			( bot ) => inOrganization && bot.id !== STUDIO_BOT.id && isBotOnSite( bot, site?.id )
 		);
-		// Bots that live on the chat's site, while it runs. The home says when they answer too, so
-		// they wait until it's set up.
-		const onSite =
-			inOrganization && site?.id && ( await isOrganizationListed() )
-				? await readSiteBots( site.id )
-				: [];
+		// Bots that live on the chat's site, while it runs. The home says when they answer too.
+		const onSite = inOrganization && site?.id ? await readSiteBots( site.id ) : [];
 		if ( onSite.length ) await refreshActiveSite( site );
 		const siteBots = site?.running ? onSite : [];
 		const studio = listed.find( ( { id } ) => id === STUDIO_BOT.id );
@@ -859,6 +855,8 @@ export async function runCommand( options: {
 		}
 
 		const known = lastTurn?.home?.sessionId === sessionId ? lastTurn.home : undefined;
+		const preparing = ! ( await isOrganizationListed() );
+		if ( preparing ) ui.setPreparingBots( true );
 		const findBot = ( id: string ) => bots.find( ( bot ) => bot.id === id );
 		let next: Awaited< ReturnType< typeof takeHomeTurn > >;
 		try {
@@ -881,6 +879,8 @@ export async function runCommand( options: {
 			);
 			await setTurn( {} );
 			return runTurn();
+		} finally {
+			if ( preparing ) ui.setPreparingBots( false );
 		}
 
 		const home = { sessionId, chat: next.chat };

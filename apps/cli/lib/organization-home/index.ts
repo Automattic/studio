@@ -13,14 +13,19 @@ import { isNetworkError } from '@studio/common/lib/network-utils';
 import { createPassword } from '@studio/common/lib/passwords';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
-import { STUDIO_BOT } from '@studio/common/sites/bots';
+import { STUDIO_BOT, isBotOnSite } from '@studio/common/sites/bots';
 import {
+	chatMemberPoliciesSchema,
 	isOrganizationListed,
+	readOrganizationBots,
 	replaceFile,
 	saveOrganizationBots,
 	type BotChange,
+	type ChatMemberPolicies,
+	type ChatMembersInput,
 	type OrganizationBot,
 } from '@studio/common/sites/organization-bots';
+import type { LocalSiteBot } from '@studio/common/sites/site-agents';
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import { connectToDaemon, isProcessRunning, stopProcess } from 'cli/lib/daemon-client';
@@ -289,10 +294,10 @@ export async function stopOrganizationHome(): Promise< void > {
 	} );
 }
 
-const answerSchema = z.object( { result: z.unknown(), error: z.string().optional() } );
+const answerSchema = z.object( { result: z.unknown().optional(), error: z.string().optional() } );
 
 async function askHome(
-	input: { do: 'bots' | 'save' | 'delete' | 'memory' | 'knowledge' | 'turn' } & Record<
+	input: { do: 'bots' | 'save' | 'delete' | 'memory' | 'knowledge' | 'turn' | 'members' } & Record<
 		string,
 		unknown
 	>
@@ -401,9 +406,49 @@ export async function prepareHome(): Promise< void > {
 	}
 }
 
+export async function getHomeChatMembers(
+	input: ChatMembersInput & { chat?: string; siteBots: LocalSiteBot[] }
+): Promise< ChatMemberPolicies > {
+	assertMultiplayerEnabled();
+	const siteBots = input.siteBots.map( ( { id, policy } ) => ( { id, policy } ) );
+	if ( input.changes ) {
+		await ensureOrganizationHome( new Logger() );
+	} else if ( ! ( await isHomeReady() ) ) {
+		const bots = await readOrganizationBots();
+		if ( ! bots.length ) bots.push( { ...STUDIO_BOT, files: [] } );
+		return chatMemberPoliciesSchema.parse(
+			Object.fromEntries( [
+				...bots
+					.filter( ( bot ) => isBotOnSite( bot, input.site ) )
+					.map( ( { id, answers, rule } ) => [
+						id,
+						{
+							policy: {
+								respond:
+									answers === 'rule'
+										? 'always'
+										: answers ?? ( id === STUDIO_BOT.id ? 'always' : 'mention' ),
+								criteria: rule,
+							},
+							overrides: {},
+						},
+					] ),
+				...siteBots.map( ( { id, policy } ) => [
+					id,
+					{ policy: { respond: 'mention', ...policy }, overrides: {} },
+				] ),
+			] )
+		);
+	}
+	const run = async () =>
+		chatMemberPoliciesSchema.parse( await askHome( { ...input, siteBots, do: 'members' } ) );
+	return input.changes ? withLock( 'chat.lock', run ) : run();
+}
+
 /** Ends a turn, sends a message, or both, and resolves with the chat and whose turn is next. */
 export async function takeHomeTurn( input: {
 	chat?: string;
+	session?: string;
 	ended?: EndedHomeTurn;
 	message?: string;
 	mentions?: string[];
@@ -411,15 +456,20 @@ export async function takeHomeTurn( input: {
 	site?: string;
 	// The bots of that site, which only this chat has.
 	siteBots?: { id: string; name: string; policy: Record< string, unknown > }[];
-} ): Promise< { chat: string; turn: HomeTurn | null } > {
-	return z.object( { chat: z.string(), turn: homeTurnSchema.nullable() } ).parse(
-		await askHome( {
-			...input,
-			do: 'turn',
-			mentions: input.mentions ?? [],
-			siteBots: input.siteBots?.map( ( { id, name, policy } ) => ( { id, name, policy } ) ) ?? [],
-			ended: input.ended && { ...input.ended, mentions: input.ended.mentions ?? [] },
-		} )
+} ): Promise< { chat: string; turn: HomeTurn | null; studioFallback: boolean } > {
+	return withLock( 'chat.lock', async () =>
+		z
+			.object( { chat: z.string(), turn: homeTurnSchema.nullable(), studioFallback: z.boolean() } )
+			.parse(
+				await askHome( {
+					...input,
+					do: 'turn',
+					mentions: input.mentions ?? [],
+					siteBots:
+						input.siteBots?.map( ( { id, name, policy } ) => ( { id, name, policy } ) ) ?? [],
+					ended: input.ended && { ...input.ended, mentions: input.ended.mentions ?? [] },
+				} )
+			)
 	);
 }
 

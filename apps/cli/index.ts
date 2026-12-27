@@ -157,6 +157,7 @@ export async function main() {
 			{
 				registerCommand: registerAiOrganizationCommand,
 				registerBotCommand: registerAiBotCommand,
+				registerMembersCommand: registerAiMembersCommand,
 				registerStopCommand: registerAiOrganizationStopCommand,
 			},
 			{ setSshAgentHost },
@@ -175,6 +176,7 @@ export async function main() {
 		registerAiSignInPreviewCommand( aiYargs );
 		registerAiOrganizationCommand( aiYargs );
 		registerAiBotCommand( aiYargs );
+		registerAiMembersCommand( aiYargs );
 		registerAiOrganizationStopCommand( aiYargs );
 		aiYargs.command(
 			'sessions',

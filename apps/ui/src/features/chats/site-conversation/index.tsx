@@ -8,7 +8,7 @@ import { useState, type ReactNode } from 'react';
 import { showToast } from '@/data/app-messages';
 import { useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useSiteApprovals } from '@/data/queries/use-site-approvals';
-import { useSitePeople } from '@/data/queries/use-site-members';
+import { useSiteMembers, useSitePeople } from '@/data/queries/use-site-members';
 import {
 	SendError,
 	useConversationAgents,
@@ -24,9 +24,29 @@ import sessionStyles from '@/features/chats/session-view/style.module.css';
 import { useAnchoredScroll } from '@/features/chats/session-view/use-anchored-scroll';
 import { Composer, hasComposerDraft, pendingComposerDraftSlot } from '@/features/composer';
 import { ApprovalCard } from './approval-card';
-import { SiteMembersButton } from './members';
+import { MembersButton, MembersDialog } from './members';
 import styles from './style.module.css';
-import type { SiteConversation } from '@/data/core';
+import type { SiteConversation, SiteDetails } from '@/data/core';
+
+function SiteMembersDialog( {
+	site,
+	conversationId,
+	onClose,
+}: {
+	site: SiteDetails;
+	conversationId: string;
+	onClose: () => void;
+} ) {
+	const { members, save } = useSiteMembers( site, conversationId );
+	return (
+		<MembersDialog
+			members={ members }
+			onSave={ save }
+			onClose={ onClose }
+			loadingLabel={ __( 'Connecting to your site…' ) }
+		/>
+	);
+}
 
 type Message = SiteConversation[ 'messages' ][ number ];
 
@@ -139,7 +159,15 @@ export function SiteConversationView( {
 					live
 					end={
 						data && site ? (
-							<SiteMembersButton site={ site } conversationId={ conversationId } />
+							<MembersButton>
+								{ ( close ) => (
+									<SiteMembersDialog
+										site={ site }
+										conversationId={ conversationId }
+										onClose={ close }
+									/>
+								) }
+							</MembersButton>
 						) : null
 					}
 				/>

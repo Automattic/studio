@@ -332,7 +332,7 @@ The bot can't approve its own request, and a request can be given a time after w
 
 By default the person who asked and the site's admins can decide. Agents API stores the requests and carries out approved ones. Showing them in a conversation is _(planned)_.
 
-**Still open:** how this fits with the confirmation card WordPress Studio's agent shows before a risky action ([#6671](https://github.com/Automattic/studio/issues/6671)). What decides that a change needs a yes, and whether Auto skips it for other bots, isn't settled.
+**This is not the confirmation card.** WordPress Studio's agent also asks "are you sure?" before a risky action that the person is allowed to take. That belongs to the agent's own safety checks, not to the bot system, and is tracked in [#6671](https://github.com/Automattic/studio/issues/6671).
 
 ### How the limits are enforced
 
@@ -419,7 +419,7 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 - [ ] WordPress Studio's agent as a bot like any other: a short prompt every bot shares, and its own instructions kept apart from it. It reads its own `SOUL.md`, `USER.md` and `MEMORY.md`, and no bot is told about Studio's own site as if it were one of the person's sites
 - [ ] Tools for a bot's own home: memory first, then shared knowledge and automations
 - [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): what each change did to the site ([#6682](https://github.com/Automattic/studio/pull/6682), draft), and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
-- [ ] Approvals in the conversation, on hold until the [open questions](#asking-for-approval) are settled
+- [ ] Approvals in the conversation, on hold while its design is discussed
 - [ ] The sidebar with the organization, sites, bots and people
 - [ ] Bots read and add to shared documents, and people have a place to do the same
 - [ ] Automations: the rules, creating one in chat, and the list on each bot

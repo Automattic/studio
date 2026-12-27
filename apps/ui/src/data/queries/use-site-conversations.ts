@@ -87,9 +87,13 @@ export function useSiteConversations( site: SiteDetails, showing: boolean ) {
 // The agents that can take part in the site's conversations. A site that doesn't list them has the
 // ones Studio already knows.
 export function useConversationAgents( site: SiteDetails | undefined ) {
+	return useConversationAgentsQuery( site ).data;
+}
+
+export function useConversationAgentsQuery( site: SiteDetails | undefined ) {
 	const connector = useConnector();
 	const agents = useAgents( site );
-	const { data } = useQuery( {
+	const { data, isPending, isError } = useQuery( {
 		queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site?.id, 'agents' ],
 		queryFn: () => connector.listConversationAgents( agents!.provider, agents!.id ),
 		enabled: !! agents,
@@ -97,7 +101,7 @@ export function useConversationAgents( site: SiteDetails | undefined ) {
 		retry: false,
 		meta: { persist: false },
 	} );
-	return data?.length ? data : site?.agents;
+	return { data: data?.length ? data : site?.agents, isPending, isError };
 }
 
 // An open conversation, followed as messages arrive.

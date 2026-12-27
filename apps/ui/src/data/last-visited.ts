@@ -9,6 +9,7 @@ import { createStoredValue } from '@/lib/stored-map';
 
 interface LastVisited {
 	siteId?: string;
+	siteOrder?: string[];
 	chats?: Record< string, string | null >;
 }
 
@@ -19,9 +20,10 @@ export function readLastVisited(): LastVisited {
 }
 
 export function rememberVisit( siteId: string, sessionId?: string | null ): void {
-	const { chats } = readLastVisited();
+	const { chats, siteOrder = [] } = readLastVisited();
 	lastVisited.set( {
 		siteId,
+		siteOrder: [ siteId, ...siteOrder.filter( ( id ) => id !== siteId ) ],
 		chats: sessionId !== undefined ? { ...chats, [ siteId ]: sessionId } : chats,
 	} );
 }

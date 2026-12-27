@@ -87,22 +87,7 @@ WordPress inserts a `margin-block-start` equal to the block gap between the top-
 
 ## Page Titles
 
-`templates/page.html` renders `core/post-title` as the page's `h1`, above `core/post-content`. Page content must not repeat that title — a designed hero with its own heading stacked under the template's title gives the page a stray "Home" above the hero and **two `h1` elements**, which is an accessibility and SEO problem, not just a visual duplication.
-
-Pick one of the two per page:
-
-- **Ordinary page** (Privacy Policy, Terms, a plain About): let the template's title stand and start the page content at `h2`.
-- **Designed page** whose hero carries its own heading (home, landing, anything built from sections): assign the no-title template. Themes from `scaffold_theme` ship `templates/page-no-title.html`, registered in `theme.json` under `customTemplates`. Assign it to the page after creating it:
-
-```text
-wp_cli post meta update <id> _wp_page_template page-no-title
-```
-
-Do **not** solve this by deleting `core/post-title` from `page.html` — every ordinary page then renders untitled, and a missing `h1` is worse than a duplicated one. In a theme with no no-title template, add one (a copy of `page.html` without the title group) and register it in `customTemplates` rather than stripping the title.
-
-A site's home page is the usual case for this: with a static front page and no `front-page.html`, WordPress falls through to `page.html`, so the page least likely to want a title block gets one by default.
-
-**Do not add a `front-page.html` to solve it.** That template overrides _every_ other template for the front page — the hierarchy is `front-page → home → index` — and it applies whether the front page shows a static page or the latest posts. One containing `core/post-content` therefore breaks a blog-first site, whose front page belongs to `home.html`/`index.html`. Assigning `page-no-title` to the home page achieves the same result with no hierarchy side effects. Add a `front-page.html` only when the front page needs a structure that genuinely differs from a page's, and the site's front page is definitely static.
+A page shows its title as the `h1`, above its content. On an ordinary page, start the content at `h2`. On a designed page, give the hero its own `h1`: when `wp_cli post create/update` saves it, Studio gives the page a template without the title, if the theme has one (themes from `scaffold_theme` do). In a theme with none, add a copy of `page.html` without the title and register it in theme.json `customTemplates` before saving; leave the title in `page.html`, which ordinary pages need, and don't add a `front-page.html` for this, since it also replaces the front page of a blog.
 
 ## Menus
 
@@ -179,7 +164,7 @@ wp_cli post create --post_content=""
 5. Apply the content once:
 
 ```text
-wp_cli eval '$content = file_get_contents(ABSPATH . "tmp/page-<slug>.html"); wp_update_post(["ID" => <id>, "post_content" => $content]); echo "ok";'
+wp_cli post update <id> tmp/page-<slug>.html
 ```
 
 Do not use `--post_content-file=<path>`: it is not a WP-CLI option, so WP-CLI never reads the file and the post content is not updated.

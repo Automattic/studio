@@ -16,22 +16,42 @@ interface LinkedPost {
 	id: number;
 	type: string;
 	url: string;
+	status: string;
 }
 
-// The published post each link names by its address on this site, or by its ID when it has no
+// The post each link names by its address on this site, or by its ID when it has no
 // address. An address decides over an ID, which can be left from the page the item had before.
+// An unpublished page is linked too: WordPress hides its item until the page is published, where a
+// plain address would lead visitors to a 404. WordPress finds no such page by address, and a draft
+// can have no slug yet, so its title gives the one it will get.
 const FIND_POSTS = `$home = wp_parse_url( home_url() );
 $origin = $home['scheme'] . '://' . $home['host'] . ( isset( $home['port'] ) ? ':' . $home['port'] : '' );
-echo 'LINKED=' . wp_json_encode( array_map( function ( $link ) use ( $origin ) {
+$unpublished = array( 'draft', 'pending', 'future', 'private' );
+$find_unpublished = function ( $url ) use ( $origin, $home, $unpublished ) {
+	$path = trim( substr( (string) wp_parse_url( $url, PHP_URL_PATH ), strlen( untrailingslashit( $home['path'] ?? '' ) ) ), '/' );
+	if ( '' === $path || ! str_starts_with( $url, $origin . '/' ) ) {
+		return null;
+	}
+	foreach ( get_posts( array( 'post_type' => 'page', 'post_status' => $unpublished, 'numberposts' => -1 ) ) as $page ) {
+		$slug = $page->post_name ? $page->post_name : sanitize_title( $page->post_title );
+		if ( ( $page->post_parent ? get_page_uri( $page->post_parent ) . '/' : '' ) . $slug === $path ) {
+			return $page;
+		}
+	}
+	return null;
+};
+echo 'LINKED=' . wp_json_encode( array_map( function ( $link ) use ( $origin, $unpublished, $find_unpublished ) {
 	$url  = (string) ( $link['url'] ?? '' );
 	$id   = (int) ( $link['id'] ?? 0 );
 	$type = $link['type'] ?? '';
-	$post = get_post( $url ? url_to_postid( str_starts_with( $url, '/' ) ? $origin . $url : $url ) : $id );
+	$url  = str_starts_with( $url, '/' ) ? $origin . $url : $url;
+	$id   = $url ? url_to_postid( $url ) : $id;
+	$post = $id ? get_post( $id ) : $find_unpublished( $url );
 	if ( ! $url && $type && $post && $type !== $post->post_type ) {
 		return null; // The ID of something else, such as a category.
 	}
-	return $post && 'publish' === $post->post_status && is_post_type_viewable( $post->post_type )
-		? array( 'id' => $post->ID, 'type' => $post->post_type, 'url' => get_permalink( $post ) )
+	return $post && in_array( $post->post_status, array( 'publish', ...$unpublished ), true ) && is_post_type_viewable( $post->post_type )
+		? array( 'id' => $post->ID, 'type' => $post->post_type, 'url' => get_permalink( $post ), 'status' => $post->post_status )
 		: null;
 }, $data ) );`;
 
@@ -117,7 +137,13 @@ export async function linkMenuItems(
 			comment,
 			comment.replace( json, () => blockJson( bound ) )
 		);
-		linked.push( `"${ attributes.label ?? post.url }" (${ post.type } ${ post.id })` );
+		linked.push(
+			`"${ attributes.label ?? post.url }" (${ post.type } ${ post.id }${
+				post.status === 'publish'
+					? ''
+					: `, ${ post.status }: visitors don't see the item until it is published`
+			})`
+		);
 	} );
 	return {
 		content: content.replace( LINK, ( comment ) => replacements.get( comment ) ?? comment ),

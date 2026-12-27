@@ -526,6 +526,7 @@ export async function runCommand( options: {
 	}
 
 	async function persistProviderPin(): Promise< void > {
+		if ( isMultiplayerEnabled() ) return;
 		await append( ( sm ) =>
 			appendStudioEntry( sm, 'studio.session_context', {
 				provider: toStoredProviderId( currentProvider ),

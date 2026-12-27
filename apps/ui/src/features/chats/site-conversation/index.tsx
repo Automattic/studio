@@ -7,6 +7,7 @@ import { clsx } from 'clsx';
 import { useState, type ReactNode } from 'react';
 import { toast } from '@/data/app-messages';
 import { useWorkspaceSites } from '@/data/queries/use-live-sites';
+import { useSiteApprovals } from '@/data/queries/use-site-approvals';
 import { useSitePeople } from '@/data/queries/use-site-members';
 import {
 	SendError,
@@ -22,6 +23,7 @@ import { SessionHeader } from '@/features/chats/session-view/session-header';
 import sessionStyles from '@/features/chats/session-view/style.module.css';
 import { useAnchoredScroll } from '@/features/chats/session-view/use-anchored-scroll';
 import { Composer, hasComposerDraft, pendingComposerDraftSlot } from '@/features/composer';
+import { ApprovalCard } from './approval-card';
 import { SiteMembersButton } from './members';
 import styles from './style.module.css';
 import type { SiteConversation } from '@/data/core';
@@ -62,11 +64,14 @@ export function SiteConversationView( {
 	const { sending, send } = useSendToSiteConversation( site, query );
 	const agents = useConversationAgents( site );
 	const people = useSitePeople( site, conversationId, !! data );
+	const approvals = useSiteApprovals( site, data );
 	const [ scrollNode, setScrollNode ] = useState< HTMLDivElement | null >( null );
 	const { prepareSend } = useAnchoredScroll( {
 		scrollNode,
 		sessionId: `${ siteId }/${ conversationId }`,
-		content: `${ data?.messages.length }/${ sending.map( ( { id } ) => id ).join() }`,
+		content: `${ data?.messages.length }/${ sending
+			.map( ( { id } ) => id )
+			.join() }/${ approvals?.length }`,
 		paused: false,
 	} );
 	const agentName = ( id: string | undefined ) =>
@@ -172,6 +177,10 @@ export function SiteConversationView( {
 								) }
 							</div>
 						) ) }
+						{ site &&
+							approvals?.map( ( approval ) => (
+								<ApprovalCard key={ approval.id } site={ site } approval={ approval } />
+							) ) }
 						{ sending
 							.filter( ( message ) => ! message.arrived )
 							.map( ( { id, text } ) => (

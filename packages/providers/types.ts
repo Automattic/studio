@@ -1004,3 +1004,21 @@ export interface SiteMembers {
 }
 
 export type SiteMemberAction = 'members' | 'updateMember';
+
+export interface SiteApprovalChange {
+	// What the text is, when it isn't a replacement.
+	label?: string;
+	before?: string;
+	after: string;
+}
+
+// Something a bot asks to do, waiting for a decision.
+export interface SiteApproval {
+	id: string;
+	summary: string;
+	changes: SiteApprovalChange[];
+	canApprove: boolean;
+	canDecline: boolean;
+}
+
+export type SiteApprovalAction = 'approvals' | 'resolveApproval';

@@ -40,7 +40,7 @@ import { readOrganizationBots } from '@studio/common/sites/organization-bots';
 import { readSiteBots } from '@studio/common/sites/site-agents';
 import { resolveLocalSiteAgent, saveSiteBotReply } from 'cli/ai/local-site-agent';
 import { judgeMessage } from '@studio/agent/core/judge-message';
-import { takeHomeTurn } from 'cli/lib/organization-home';
+import { isHomeReady, prepareHome, takeHomeTurn } from 'cli/lib/organization-home';
 import { runCommand } from '../index';
 
 type AskUserCallback = ( questions: AskUserQuestion[] ) => Promise< Record< string, string > >;
@@ -91,7 +91,6 @@ vi.mock( 'cli/lib/site-utils', () => ( {
 } ) );
 vi.mock( '@studio/common/sites/organization-bots', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/common/sites/organization-bots') >() ),
-	isOrganizationListed: vi.fn( async () => true ),
 	readOrganizationBots: vi.fn( async () => [] ),
 } ) );
 vi.mock( '@studio/common/sites/site-agents', async ( importOriginal ) => ( {
@@ -109,6 +108,8 @@ vi.mock( 'cli/ai/local-site-agent', async ( importOriginal ) => {
 vi.mock( '@studio/agent/core/judge-message', () => ( { judgeMessage: vi.fn() } ) );
 vi.mock( 'cli/lib/organization-home', () => ( {
 	readBotFiles: vi.fn( async ( { name } ) => ( { name, files: [] } ) ),
+	isHomeReady: vi.fn( async () => true ),
+	prepareHome: vi.fn( async () => {} ),
 	takeHomeTurn: vi.fn(),
 } ) );
 vi.mock( 'cli/lib/daemon-client', () => ( {
@@ -833,6 +834,23 @@ describe( 'AI runCommand — group chat', () => {
 		( takeHomeTurn as Mock ).mockResolvedValue( { chat: 'home-chat', turn: null } );
 		await say( 'Hello' );
 		expect( repliers() ).toEqual( [ 'Studio' ] );
+	} );
+
+	it( 'keeps a message stopped while the bots get ready', async () => {
+		( isHomeReady as Mock ).mockResolvedValueOnce( false );
+		const adapter = new JsonAdapter();
+		( prepareHome as Mock ).mockImplementationOnce( () => {
+			adapter.onInterrupt?.();
+			return new Promise( () => {} );
+		} );
+		await runCommand( { adapter, initialMessage: 'Who is due?' } );
+
+		expect( entries ).toMatchObject( [
+			{ customType: 'studio.user_prompt', data: { text: 'Who is due?' } },
+			{ customType: 'studio.turn_closed', data: { status: 'interrupted' } },
+		] );
+		expect( takeHomeTurn ).not.toHaveBeenCalled();
+		expect( repliers() ).toEqual( [] );
 	} );
 
 	it( 'answers as Studio when the home can’t run', async () => {

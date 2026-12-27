@@ -125,6 +125,16 @@ function useBotModelField( bot: OrganizationBot | undefined, disabled: boolean )
 	};
 }
 
+// The first save sets the bots' WordPress up. Until then nothing says what Studio's own agent answers.
+function SetupProgress( { bots, saving }: { bots: OrganizationBot[]; saving: boolean } ) {
+	const isFirst = ! bots.find( ( { id } ) => id === STUDIO_BOT_ID )?.answers;
+	return saving && isFirst ? (
+		<FieldDescription role="status">
+			{ __( 'Getting your bots ready. This can take a minute.' ) }
+		</FieldDescription>
+	) : null;
+}
+
 function StudioBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () => void } ) {
 	const save = useUpdateOrganizationBots();
 	const { choice, field } = useBotModelField( bot, save.isPending );
@@ -147,6 +157,7 @@ function StudioBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () 
 					} }
 				>
 					{ field }
+					<SetupProgress bots={ [ bot ] } saving={ save.isPending } />
 					{ save.error && <FieldError>{ errorMessage( save.error ) }</FieldError> }
 					<DialogFooter>
 						<DialogClose render={ <Button /> } disabled={ save.isPending }>
@@ -186,7 +197,7 @@ function BotFormDialog( {
 		.filter( ( site ) => chosen.includes( site ) );
 	const wanted = name.trim();
 	// Two bots with one name can't be told apart when mentioned.
-	const taken = [ ...bots, { id: STUDIO_BOT_ID, name: 'WordPress Studio' } ].some(
+	const taken = bots.some(
 		( other ) =>
 			other.id !== bot?.id && other.name.toLocaleLowerCase() === wanted.toLocaleLowerCase()
 	);
@@ -296,6 +307,7 @@ function BotFormDialog( {
 							) ) }
 						</div>
 					</Field>
+					<SetupProgress bots={ bots } saving={ save.isPending } />
 					{ save.error && <FieldError>{ errorMessage( save.error ) }</FieldError> }
 					<DialogFooter>
 						<DialogClose render={ <Button /> } disabled={ save.isPending }>
@@ -576,11 +588,7 @@ export function BotsPanel() {
 				<SettingsRow
 					title={ __( 'Add bot' ) }
 					settingId="add-bot"
-					description={
-						data || error
-							? __( 'Give a bot a name and a job.' )
-							: __( 'Getting your bots ready. The first time takes about a minute.' )
-					}
+					description={ __( 'Give a bot a name and a job.' ) }
 					error={ error && ! isFetching ? errorMessage( error ) : undefined }
 				>
 					{ error && ! data ? (
@@ -611,7 +619,7 @@ export function BotsPanel() {
 			) : dialog?.bot && dialog.action === 'rule' ? (
 				<BotRuleDialog bot={ dialog.bot } onClose={ close } />
 			) : dialog ? (
-				<BotFormDialog bot={ dialog.bot } bots={ bots } onClose={ close } />
+				<BotFormDialog bot={ dialog.bot } bots={ data ?? [] } onClose={ close } />
 			) : null }
 		</div>
 	);

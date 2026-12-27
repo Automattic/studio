@@ -4,6 +4,7 @@ import { runCliCommand, type ExecuteCliCommand } from '@studio/common/lib/cli-pr
 import { pathExists } from '@studio/common/lib/fs-utils';
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
+import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { z } from 'zod';
 
 // An organization lives in one WordPress, its home. For someone alone in WordPress Studio, that's
@@ -60,9 +61,16 @@ export const isOrganizationListed = () =>
 		() => false
 	);
 
+/** Writes a file that's read at any time, so no one gets half of it. */
+export async function replaceFile( file: string, content: string ): Promise< void > {
+	const next = `${ file }.${ process.pid }`;
+	await fs.writeFile( next, content );
+	await fs.rename( next, file );
+}
+
 export async function saveOrganizationBots( listed: unknown ): Promise< OrganizationBot[] > {
 	const bots = organizationBotsSchema.parse( listed );
-	await fs.writeFile( getBotsPath(), JSON.stringify( bots, null, '\t' ) );
+	await replaceFile( getBotsPath(), JSON.stringify( bots, null, '\t' ) );
 	return bots;
 }
 
@@ -100,6 +108,8 @@ const studioModelSchema = botModelSchema.extend( { id: z.literal( 'studio' ) } )
 export const botChangeSchema = z.union( [ botAnswersSchema, botDraftSchema, studioModelSchema ] );
 export type BotChange = z.infer< typeof botChangeSchema >;
 
+const toListedBot = ( { files: _files, ...bot }: OrganizationBot ): ListedBot => bot;
+
 async function runOrganizationCommand(
 	execute: ExecuteCliCommand,
 	args: string[]
@@ -108,15 +118,30 @@ async function runOrganizationCommand(
 		return [];
 	}
 	const bots = await runCliCommand( execute, [ 'code', ...args ], organizationBotsSchema );
-	return bots.map( ( { files: _files, ...bot } ) => bot );
+	return bots.map( toListedBot );
 }
 
+let updatingHome: Promise< unknown > | undefined;
+
 /**
- * The bots a message can mention, for the apps, through `studio code organization`, which sets the
- * home up the first time. Studio's own agent is always one. None unless multiplayer is on.
+ * The bots a message can mention, for the apps, as the home last listed them. Studio's own agent is
+ * always one, and the only one until something needs the home. None unless multiplayer is on.
  */
-export const getOrganizationBots = ( execute: ExecuteCliCommand ) =>
-	runOrganizationCommand( execute, [ 'organization' ] );
+export async function getOrganizationBots( execute: ExecuteCliCommand ): Promise< ListedBot[] > {
+	if ( ! isMultiplayerEnabled() ) {
+		return [];
+	}
+	if ( ! ( await isOrganizationListed() ) ) {
+		return [ STUDIO_BOT ];
+	}
+	// Once each time the app runs, since it may be a newer one. If it fails, the next message or
+	// change tries again.
+	updatingHome ??= runOrganizationCommand( execute, [ 'organization' ] ).catch( ( error ) =>
+		console.error( 'Failed to update the organization’s WordPress:', error )
+	);
+	const bots = await readOrganizationBots();
+	return bots.length ? bots.map( toListedBot ) : [ STUDIO_BOT ];
+}
 
 /**
  * Stops the home's server once multiplayer is off. Its files stay, so the bots are back when it's

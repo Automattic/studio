@@ -1593,6 +1593,14 @@ export class AiChatUI implements AiOutputAdapter {
 		}
 	}
 
+	setPreparingBots( preparing: boolean ): void {
+		if ( preparing ) {
+			this.showLoader( __( 'Getting your bots ready. This can take a minute.' ) );
+		} else {
+			this.setConnecting( false );
+		}
+	}
+
 	setSavingCheckpoint( saving: { siteId: string; first: boolean } | null ): void {
 		this.setConnecting( false );
 		if ( saving ) {

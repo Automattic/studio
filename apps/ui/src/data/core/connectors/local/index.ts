@@ -1261,6 +1261,8 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			return saved.id;
 		},
 		getOrganizationBots: () => api( '/organization/bots' ),
+		getOrganizationChatMembers: ( input ) =>
+			api( '/organization/chat-members', { method: 'POST', body: JSON.stringify( input ) } ),
 		saveOrganizationBot: ( draft ) =>
 			api( '/organization/bots', { method: 'PUT', body: JSON.stringify( draft ) } ),
 		deleteOrganizationBot: ( id ) =>

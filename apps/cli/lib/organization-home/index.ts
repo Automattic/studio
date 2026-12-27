@@ -13,17 +13,22 @@ import { isNetworkError } from '@studio/common/lib/network-utils';
 import { createPassword } from '@studio/common/lib/passwords';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
-import { STUDIO_BOT } from '@studio/common/sites/bots';
+import { STUDIO_BOT, isBotOnSite } from '@studio/common/sites/bots';
 import {
+	chatMemberPoliciesSchema,
 	isOrganizationListed,
 	readAutomations,
+	readOrganizationBots,
 	replaceFile,
 	saveAutomations,
 	saveOrganizationBots,
 	type Automation,
 	type BotChange,
+	type ChatMemberPolicies,
+	type ChatMembersInput,
 	type OrganizationBot,
 } from '@studio/common/sites/organization-bots';
+import type { LocalSiteBot } from '@studio/common/sites/site-agents';
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import { connectToDaemon, isProcessRunning, stopProcess } from 'cli/lib/daemon-client';
@@ -49,8 +54,8 @@ import type {
 const PLUGINS = [
 	{
 		slug: 'data-machine',
-		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.269.1/data-machine.zip',
-		sha256: 'e2c5b8e0473c15bd7f97a96eb4bb64b3dfc4a4e4cb174a5846ba995270fba78e',
+		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.272.0/data-machine.zip',
+		sha256: 'b1f30560a51a03444d0cca113fc620aa23d4b01cbb3da80a9d3e2c650da36898',
 	},
 	{
 		slug: 'intelligence',
@@ -301,7 +306,7 @@ const answerSchema = z.object( { result: z.unknown().optional(), error: z.string
 
 async function askHome(
 	input: {
-		do: 'bots' | 'save' | 'delete' | 'memory' | 'knowledge' | 'automations' | 'turn';
+		do: 'bots' | 'save' | 'delete' | 'memory' | 'knowledge' | 'automations' | 'turn' | 'members';
 	} & Record< string, unknown >
 ) {
 	const { port, secret } = await getServer( new Logger() );
@@ -455,6 +460,8 @@ export interface EndedHomeTurn {
 const nextTurnSchema = z.object( {
 	chat: z.string(),
 	turn: homeTurnSchema.nullable(),
+	// Whether Studio's agent answers when no bot does.
+	studioFallback: z.boolean(),
 	// For an automation: whether it was due, and whether it's paused now because it keeps failing.
 	due: z.boolean().optional(),
 	paused: z.boolean().optional(),
@@ -473,12 +480,52 @@ export async function prepareHome(): Promise< void > {
 	}
 }
 
+export async function getHomeChatMembers(
+	input: ChatMembersInput & { chat?: string; siteBots: LocalSiteBot[] }
+): Promise< ChatMemberPolicies > {
+	assertMultiplayerEnabled();
+	const siteBots = input.siteBots.map( ( { id, policy } ) => ( { id, policy } ) );
+	if ( input.changes ) {
+		await ensureOrganizationHome( new Logger() );
+	} else if ( ! ( await isHomeReady() ) ) {
+		const bots = await readOrganizationBots();
+		if ( ! bots.length ) bots.push( { ...STUDIO_BOT, files: [] } );
+		return chatMemberPoliciesSchema.parse(
+			Object.fromEntries( [
+				...bots
+					.filter( ( bot ) => isBotOnSite( bot, input.site ) )
+					.map( ( { id, answers, rule } ) => [
+						id,
+						{
+							policy: {
+								respond:
+									answers === 'rule'
+										? 'always'
+										: answers ?? ( id === STUDIO_BOT.id ? 'always' : 'mention' ),
+								criteria: rule,
+							},
+							overrides: {},
+						},
+					] ),
+				...siteBots.map( ( { id, policy } ) => [
+					id,
+					{ policy: { respond: 'mention', ...policy }, overrides: {} },
+				] ),
+			] )
+		);
+	}
+	const run = async () =>
+		chatMemberPoliciesSchema.parse( await askHome( { ...input, siteBots, do: 'members' } ) );
+	return input.changes ? withLock( 'chat.lock', run ) : run();
+}
+
 /**
  * Ends a turn, sends a message, or both, and resolves with the chat and whose turn is next. With an
  * automation, it runs that if it's due, or counts how its turn ended.
  */
 export async function takeHomeTurn( input: {
 	chat?: string;
+	session?: string;
 	ended?: EndedHomeTurn;
 	message?: string;
 	automation?: string;
@@ -488,15 +535,18 @@ export async function takeHomeTurn( input: {
 	// The bots of that site, which only this chat has.
 	siteBots?: { id: string; name: string; policy: Record< string, unknown > }[];
 } ): Promise< z.infer< typeof nextTurnSchema > > {
-	const ask = async () =>
-		nextTurnSchema.parse(
-			await askHome( {
-				...input,
-				do: 'turn',
-				mentions: input.mentions ?? [],
-				siteBots: input.siteBots?.map( ( { id, name, policy } ) => ( { id, name, policy } ) ) ?? [],
-				ended: input.ended && { ...input.ended, mentions: input.ended.mentions ?? [] },
-			} )
+	const ask = () =>
+		withLock( 'chat.lock', async () =>
+			nextTurnSchema.parse(
+				await askHome( {
+					...input,
+					do: 'turn',
+					mentions: input.mentions ?? [],
+					siteBots:
+						input.siteBots?.map( ( { id, name, policy } ) => ( { id, name, policy } ) ) ?? [],
+					ended: input.ended && { ...input.ended, mentions: input.ended.mentions ?? [] },
+				} )
+			)
 		);
 	if ( ! input.automation ) {
 		return ask();

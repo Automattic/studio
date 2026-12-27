@@ -1019,6 +1019,8 @@ export function createIpcConnector(): Connector {
 			return unwrapIpcError( ipcApi.updateSkill( siteId, id, draft ) );
 		},
 		getOrganizationBots: () => ipcApi.getOrganizationBots(),
+		getOrganizationChatMembers: ( input ) =>
+			unwrapIpcError( ipcApi.getOrganizationChatMembers( input ) ),
 		saveOrganizationBot: ( draft ) => unwrapIpcError( ipcApi.saveOrganizationBot( draft ) ),
 		deleteOrganizationBot: ( id ) => unwrapIpcError( ipcApi.deleteOrganizationBot( id ) ),
 		async getSiteAgentFiles( siteId, kind ) {

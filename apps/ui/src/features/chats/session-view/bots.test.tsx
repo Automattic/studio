@@ -1,5 +1,5 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { expect, it, vi } from 'vitest';
 import { composerText, setComposerText } from '@/test/composer-input';
 import {
 	aiSettings,
@@ -80,6 +80,82 @@ it( 'mentions the organization’s bots and credits each reply in a group chat',
 	await waitFor( () => expect( screen.queryByRole( 'option' ) ).not.toBeInTheDocument() );
 	setComposerText( input, '@wordp' );
 	expect( await screen.findByRole( 'option', { name: /WordPress Studio/ } ) ).toBeVisible();
+} );
+
+it.each( [ 'stopped', 'starting' ] )(
+	'waits for a %s site before asking its bot',
+	async ( state ) => {
+		const connector = createFakeConnector(
+			{
+				user: TEST_USER,
+				preferences: { multiplayer: true, autoStartSiteOnChat: true },
+				sites: [ makeSite( { id: 'local', name: 'Shop', running: true } ) ],
+				sessions: [ { summary: makeSession( { id: 'chat', ownerSiteId: 'local' } ), entries: [] } ],
+			},
+			{
+				getOrganizationBots: async () => [ { id: 'studio', name: 'WordPress Studio' } ],
+				getSiteAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
+			}
+		);
+		renderApp( { connector, path: '/sessions/chat' } );
+		const input = await screen.findByRole( 'combobox' );
+		await waitFor( () => expect( connector.getSiteAgents ).toHaveBeenCalled() );
+		await act( () => connector.stopSite( 'local' ) );
+		await screen.findByRole( 'button', { name: 'Start site' } );
+		let started = () => {};
+		const start = connector.startSite.getMockImplementation()!;
+		connector.startSite.mockImplementation( async ( ...args ) => {
+			await new Promise< void >( ( resolve ) => ( started = resolve ) );
+			return start( ...args );
+		} );
+		if ( state === 'starting' ) {
+			fireEvent.click( screen.getByRole( 'button', { name: 'Start site' } ) );
+			await waitFor( () => expect( connector.startSite ).toHaveBeenCalled() );
+		}
+		setComposerText( input, '@[Ledger](bot:local-ledger) who is due?' );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+		await waitFor( () => expect( connector.startSite ).toHaveBeenCalled() );
+		expect( connector.continueSession ).not.toHaveBeenCalled();
+		await act( async () => started() );
+		await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
+		expect( connector.startSite ).toHaveBeenCalledOnce();
+	}
+);
+
+it( 'sets when a running site’s bot answers in a new local chat', async () => {
+	const connector = createFakeConnector(
+		{
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			sites: [ makeSite( { id: 'local', running: true } ) ],
+		},
+		{
+			getOrganizationBots: async () => [ { id: 'studio', name: 'WordPress Studio' } ],
+			getSiteAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
+			getOrganizationChatMembers: async () => ( {
+				studio: { policy: { respond: 'always' }, overrides: {} },
+				'local-ledger': { policy: { respond: 'mention' }, overrides: {} },
+			} ),
+		}
+	);
+	const { user } = renderApp( { connector, path: '/sites/local/new' } );
+	await user.click( await screen.findByRole( 'button', { name: 'Members' } ) );
+	const dialog = within( await screen.findByRole( 'dialog', { name: 'Members' } ) );
+	await dialog.findByText( TEST_USER.displayName );
+	expect( dialog.getByRole( 'button', { name: 'WordPress Studio Bot' } ) ).toBeVisible();
+	expect( dialog.queryByRole( 'combobox' ) ).not.toBeInTheDocument();
+	expect( connector.createSession ).not.toHaveBeenCalled();
+	await user.click( dialog.getByRole( 'button', { name: 'Ledger Bot' } ) );
+	await user.click( dialog.getByRole( 'combobox', { name: 'When Ledger answers' } ) );
+	await user.click( await screen.findByRole( 'option', { name: 'Never answers' } ) );
+	await user.click( dialog.getByRole( 'button', { name: 'Save' } ) );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	const { id } = await vi.mocked( connector.createSession ).mock.results[ 0 ].value;
+	expect( connector.getOrganizationChatMembers ).toHaveBeenCalledWith( {
+		session: id,
+		site: 'local',
+		changes: { 'local-ledger': { respond: 'never' } },
+	} );
 } );
 
 const AGENTS = [

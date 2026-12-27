@@ -1,8 +1,9 @@
 import { gallerySubmission, pendingGalleryEdit } from './conversation/image-gallery/versions';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
+import { getMentions } from '@studio/agent/protocol/bot-mention';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { AI_PROVIDER_IDS, findAiModel } from '@studio/providers';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
 	getEffectiveSessionProvider,
 	offersSessionModel,
@@ -62,6 +63,7 @@ import {
 	useIsSiteStopping,
 	useStartSite,
 	useStopSiteAction,
+	waitForSiteStart,
 } from '@/data/queries/use-sites';
 import { pinnedModelEffort, useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
@@ -90,6 +92,7 @@ import {
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { StoppedSitePreview } from '@/features/sites';
 import type { QueuedPrompt } from '@/data/agent-runs/store';
+import type { SiteBotPolicy } from '@studio/providers';
 import type { AiModelId, OrganizationBot } from '@/data/core';
 import { pendingPreviewChat } from '../pending-preview-chat';
 import { Conversation, PendingTurn } from './conversation';
@@ -99,6 +102,7 @@ import { getQueuedPromptDraft, updateQueuedPromptDraft } from './queued-prompts/
 import { useGalleryComposer } from './conversation/image-gallery/composer-context';
 import { SessionFrame } from './session-frame';
 import { SessionHeader } from './session-header';
+import { MembersButton, MembersDialog } from '../site-conversation/members';
 import { SelectionReply } from './selection-reply';
 import styles from './style.module.css';
 import { useAnchoredScroll } from './use-anchored-scroll';
@@ -114,6 +118,7 @@ interface SessionViewProps {
 	siteId?: string;
 	headerStart?: ReactNode;
 	hideHeader?: boolean;
+	headerEndTarget?: HTMLElement | null;
 	panelVisible?: boolean;
 }
 
@@ -157,12 +162,74 @@ function ComposerActivity( {
 	);
 }
 
+function LocalMembersDialog( {
+	session,
+	site,
+	bots,
+	onCreate,
+	onClose,
+}: {
+	session?: string;
+	site?: string;
+	bots: OrganizationBot[];
+	onCreate: ( id: string ) => void;
+	onClose: () => void;
+} ) {
+	const connector = useConnector();
+	const { data: user } = useAuthUser();
+	const queryClient = useQueryClient();
+	const queryKey = [ 'organization-chat-members', session, site ];
+	const { data: policies, error } = useQuery( {
+		queryKey,
+		queryFn: () => connector.getOrganizationChatMembers!( { session, site } ),
+		gcTime: 0,
+		retry: false,
+		refetchOnWindowFocus: false,
+		meta: { persist: false },
+	} );
+	return (
+		<MembersDialog
+			members={ {
+				error,
+				data: policies && {
+					canUpdate: true,
+					members: [
+						{
+							type: 'person',
+							id: String( user?.id ?? 'local' ),
+							name: user?.displayName || __( 'You' ),
+						},
+						...bots.flatMap( ( { id, name, icon } ) =>
+							policies[ id ]
+								? [ { type: 'bot' as const, id, name, avatar: icon, ...policies[ id ] } ]
+								: []
+						),
+					],
+				},
+			} }
+			onSave={ async ( changes: Record< string, SiteBotPolicy > ) => {
+				let id = session;
+				if ( ! id ) {
+					id = ( await connector.createSession( site ) ).id;
+					onCreate( id );
+				}
+				await connector.getOrganizationChatMembers!( { session: id, site, changes } );
+				void queryClient.invalidateQueries( {
+					queryKey: [ 'organization-chat-members', id, site ],
+				} );
+			} }
+			onClose={ onClose }
+		/>
+	);
+}
+
 function SessionViewContent( {
 	messageId,
 	sessionId,
 	siteId,
 	headerStart,
 	hideHeader,
+	headerEndTarget,
 	panelVisible = false,
 }: SessionViewProps ) {
 	const queryClient = useQueryClient();
@@ -549,7 +616,13 @@ function SessionViewContent( {
 		: draft.thinking ?? pinnedThinking;
 	const sendWithAutoStart = useCallback(
 		async ( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
-			if ( startsOnSend && hasSiteAgent ) {
+			// A bot that lives on the site can only answer once it runs.
+			const mentionsSiteBot = getMentions( prompt ).some(
+				( { id } ) => organizationBots?.some( ( bot ) => bot.siteName && bot.id === id )
+			);
+			if ( mentionsSiteBot && ownerSite && ! startsOnSend ) {
+				await waitForSiteStart( queryClient, ownerSite.id );
+			} else if ( startsOnSend && ( hasSiteAgent || mentionsSiteBot ) ) {
 				await startSiteAsync( ownerSite.id );
 			} else if ( startsOnSend ) {
 				startSite( ownerSite.id );
@@ -563,6 +636,8 @@ function SessionViewContent( {
 		[
 			startsOnSend,
 			hasSiteAgent,
+			organizationBots,
+			queryClient,
 			ownerSite,
 			sendMessage,
 			startSite,
@@ -831,6 +906,25 @@ function SessionViewContent( {
 		</span>
 	);
 
+	const membersButton = inOrganization &&
+		connector.getOrganizationChatMembers &&
+		mentionedBots?.some(
+			// The bots of a stopped site can't say when they answer.
+			( bot ) => bot.id !== STUDIO_BOT.id && ( ! bot.siteName || ownerSite?.running )
+		) && (
+			<MembersButton>
+				{ ( close ) => (
+					<LocalMembersDialog
+						session={ sessionId ?? draft.sessionId }
+						site={ ownerSite?.id }
+						bots={ mentionedBots }
+						onCreate={ ( id ) => updateDraft( { sessionId: id } ) }
+						onClose={ close }
+					/>
+				) }
+			</MembersButton>
+		);
+
 	return (
 		<SessionFrame
 			session={ data?.summary }
@@ -838,12 +932,17 @@ function SessionViewContent( {
 			scrollRef={ setScrollNode }
 			rootRef={ setFrameNode }
 			header={
-				hideHeader ? null : (
+				hideHeader ? (
+					headerEndTarget && membersButton ? (
+						createPortal( membersButton, headerEndTarget )
+					) : null
+				) : (
 					<SessionHeader
 						start={ headerStart }
 						siteName={ data?.summary.ownerSiteName }
 						site={ ownerSite }
 						live={ isLiveSiteId( sessionSummary?.ownerSiteId ) }
+						end={ membersButton }
 					/>
 				)
 			}

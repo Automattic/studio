@@ -104,9 +104,14 @@ export const isOrganizationListed = () =>
 
 /** Writes a file that's read at any time, so no one gets half of it. */
 export async function replaceFile( file: string, content: string ): Promise< void > {
-	const next = `${ file }.${ process.pid }`;
-	await fs.writeFile( next, content );
-	await fs.rename( next, file );
+	const next = `${ file }.${ crypto.randomUUID() }`;
+	try {
+		await fs.writeFile( next, content );
+		await fs.rename( next, file );
+	} catch ( error ) {
+		await fs.rm( next, { force: true } );
+		throw error;
+	}
 }
 
 export async function saveOrganizationBots( listed: unknown ): Promise< OrganizationBot[] > {
@@ -160,6 +165,38 @@ async function runOrganizationCommand(
 	}
 	const bots = await runCliCommand( execute, [ 'code', ...args ], organizationBotsSchema );
 	return bots.map( toListedBot );
+}
+
+const chatPolicySchema = z.looseObject( {
+	respond: z.enum( [ 'always', 'mention', 'never' ] ).optional(),
+	criteria: z.string().max( 1000 ).optional(),
+} );
+
+export const chatMembersInputSchema = z.object( {
+	session: z.string().uuid().optional(),
+	site: z.string().min( 1 ).optional(),
+	changes: z
+		.record( z.string().regex( /^[a-z0-9_-]{1,185}$/ ), chatPolicySchema )
+		.refine( ( changes ) => Object.keys( changes ).length > 0 )
+		.optional(),
+} );
+export type ChatMembersInput = z.infer< typeof chatMembersInputSchema >;
+
+export const chatMemberPoliciesSchema = z.record(
+	z.string(),
+	z.object( { policy: chatPolicySchema, overrides: chatPolicySchema } )
+);
+export type ChatMemberPolicies = z.infer< typeof chatMemberPoliciesSchema >;
+
+export async function getOrganizationChatMembers(
+	execute: ExecuteCliCommand,
+	input: ChatMembersInput
+): Promise< ChatMemberPolicies > {
+	return runCliCommand(
+		execute,
+		[ 'code', 'organization-members', `--input=${ JSON.stringify( input ) }` ],
+		chatMemberPoliciesSchema
+	);
 }
 
 let updatingHome: Promise< unknown > | undefined;

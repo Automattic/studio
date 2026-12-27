@@ -45,6 +45,7 @@ if ( 'cli' !== PHP_SAPI ) {
 				'knowledge' => studio_use_knowledge( $input ),
 				'automations' => studio_change_automations( $input ),
 				'turn'   => studio_take_turn( $input ),
+				'members' => studio_chat_members( $input ),
 			} );
 		} catch ( Throwable $error ) {
 			$answer = array( 'error' => $error->getMessage() );
@@ -335,28 +336,85 @@ function studio_delete_bot( $id ) {
 	return studio_list_bots();
 }
 
-// Adds the bots that live on the chat's site, each with the response policy its site last gave. The
-// home's own bots that are only on other sites never answer in this chat.
-function studio_sync_chat( $chat, $bots, $site, $site_bots ) {
-	$scope = array( 'type' => 'session', 'id' => $chat );
-	$known = array_column( studio_run( 'agents/list-members', array( 'scope' => $scope ) )['members'], null, 'member' );
+function studio_chat_policies( $bots, $site, $site_bots ) {
 	$sites = get_option( 'studio_bot_sites', array() );
-	$never = array( 'respond' => 'never' );
+	$policies = array( 'studio' => array() );
 	foreach ( $bots as $bot ) {
-		$member = 'agent:' . $bot['agent_slug'];
-		$away   = isset( $sites[ $bot['agent_slug'] ] ) && ! in_array( $site, $sites[ $bot['agent_slug'] ], true );
-		if ( $away !== ( ( $known[ $member ]['overrides'] ?? array() ) == $never ) ) {
-			// Without its own policy here, it follows the channel's again.
-			studio_run( 'agents/update-member', array( 'scope' => $scope, 'member' => $member ) + ( $away ? array( 'operation' => 'set', 'policy' => $never ) : array( 'operation' => 'remove' ) ) );
-		}
+		$id = $bot['agent_slug'];
+		$policies[ $id ] = isset( $sites[ $id ] ) && ! in_array( $site, $sites[ $id ], true ) ? null : array();
 	}
 	foreach ( $site_bots as $bot ) {
-		$member = 'agent:' . $bot['id'];
-		$policy = $bot['policy'] + array( 'respond' => 'mention' );
-		if ( ! isset( $known[ $member ] ) || ( $known[ $member ]['overrides'] ?? array() ) != $policy ) {
-			studio_run( 'agents/update-member', array( 'scope' => $scope, 'member' => $member, 'operation' => 'set', 'policy' => $policy ) );
+		$policies[ $bot['id'] ] = $bot['policy'] + array( 'respond' => 'mention' );
+	}
+	return $policies;
+}
+
+function studio_sync_chat( $chat, $policies, $overrides ) {
+	$scope = array( 'type' => 'session', 'id' => $chat );
+	$known = array_column( studio_run( 'agents/list-members', array( 'scope' => $scope ) )['members'], 'overrides', 'member' );
+	foreach ( $known as $member => $policy ) {
+		if ( str_starts_with( $member, 'agent:' ) && ! array_key_exists( substr( $member, 6 ), $policies ) ) {
+			studio_run( 'agents/update-member', array( 'scope' => $scope, 'member' => $member, 'operation' => 'remove' ) );
 		}
 	}
+	foreach ( $policies as $id => $base ) {
+		$member = 'agent:' . $id;
+		$policy = null === $base ? array( 'respond' => 'never' ) : ( $overrides[ $id ] ?? array() ) + $base;
+		if ( $policy != ( $known[ $member ] ?? array() ) ) {
+			studio_run( 'agents/update-member', array( 'scope' => $scope, 'member' => $member ) + ( $policy ? array( 'operation' => 'set', 'policy' => $policy ) : array( 'operation' => 'remove' ) ) );
+		}
+	}
+}
+
+function studio_home_chat( $input, $channel = '' ) {
+	$key = empty( $input['session'] ) ? '' : 'studio_chat_' . $input['session'];
+	$chat = ( $input['chat'] ?? '' ) ?: ( $key ? get_option( $key, '' ) : '' );
+	if ( '' === $chat && '' !== $channel ) {
+		$chat = studio_run( 'agents/create-conversation-session', array( 'agent' => 'studio', 'session_owner' => array( 'type' => 'channel', 'key' => $channel ) ) )['session']['session_id'];
+	}
+	if ( $key && '' !== $channel ) {
+		update_option( $key, $chat, false );
+	}
+	return $chat;
+}
+
+function studio_chat_members( $input ) {
+	$bots = studio_get_bots();
+	$policies = studio_chat_policies( $bots, $input['site'] ?? '', $input['siteBots'] );
+	$channel = (string) get_option( 'studio_channel', '' );
+	if ( isset( $input['changes'] ) ) {
+		foreach ( array_keys( $input['changes'] ) as $id ) {
+			if ( ! isset( $policies[ $id ] ) ) {
+				throw new Exception( __( 'That bot is no longer in this chat.' ) );
+			}
+		}
+		$channel = studio_sync_channel( $bots )['id'];
+	}
+	$chat = studio_home_chat( $input, isset( $input['changes'] ) ? $channel : '' );
+	$key = 'studio_chat_policy_' . $chat;
+	$overrides = $chat ? get_option( $key, array() ) : array();
+	if ( isset( $input['changes'] ) ) {
+		foreach ( $input['changes'] as $id => $policy ) {
+			$overrides[ $id ] = $policy + ( $overrides[ $id ] ?? array() );
+		}
+		studio_sync_chat( $chat, $policies, $overrides );
+		update_option( $key, $overrides, false );
+	}
+	$defaults = $channel ? array_column( studio_run( 'agents/list-members', array( 'scope' => array( 'type' => 'channel', 'id' => $channel ) ) )['members'], 'overrides', 'member' ) : array();
+	$session_policies = $chat ? array_column( studio_run( 'agents/list-members', array( 'scope' => array( 'type' => 'session', 'id' => $chat ) ) )['members'], 'policy', 'member' ) : array();
+	$defaults_at_home = AgentsAPI\\Core\\Database\\Chat\\WP_Agent_Conversation_Member_Store::site_policy();
+	$members = array();
+	foreach ( $policies as $id => $base ) {
+		if ( null === $base ) {
+			continue;
+		}
+		$local = $overrides[ $id ] ?? array();
+		$member = 'agent:' . $id;
+		$policy = $local + $base + ( $defaults[ $member ] ?? array() ) + $defaults_at_home + array( 'respond' => 'studio' === $id ? 'always' : 'mention' );
+		$policy += $session_policies[ $member ] ?? array();
+		$members[ $id ] = array( 'policy' => (object) $policy, 'overrides' => (object) $local );
+	}
+	return (object) $members;
 }
 
 // A bot's automations: Data Machine flows that message it, each in a pipeline of its own. The flow
@@ -414,7 +472,7 @@ function studio_save_automation( $input ) {
 			'flow_step_settings' => array(
 				'message'    => $input['message'],
 				'agent'      => $input['bot'],
-				'session_id' => studio_create_chat( studio_sync_channel( studio_get_bots() )['id'] ),
+				'session_id' => studio_home_chat( array(), studio_sync_channel( studio_get_bots() )['id'] ),
 			),
 		) ) ),
 		'flow_config'   => array(
@@ -494,10 +552,6 @@ function studio_pause_failing( $flow ) {
 	return true;
 }
 
-function studio_create_chat( $channel ) {
-	return studio_run( 'agents/create-conversation-session', array( 'agent' => 'studio', 'session_owner' => array( 'type' => 'channel', 'key' => $channel ) ) )['session']['session_id'];
-}
-
 // Ends the turn that ran, sends the message if there is one, and answers with the next turn. The
 // home decides who takes it, from the chat's members, their response policies and the mentions;
 // Studio runs it, so the home only hands it over.
@@ -547,20 +601,20 @@ function studio_take_turn( $input ) {
 	}
 	if ( isset( $input['message'] ) || ( $automation && ! $ended ) ) {
 		$channel = studio_sync_channel( $bots )['id'];
-		if ( $automation ) {
-			$chat = $automation['sends']['session_id'];
-		}
-		if ( '' === $chat ) {
-			$chat = studio_create_chat( $channel );
-		}
-		studio_sync_chat( $chat, $bots, $input['site'] ?? '', $input['siteBots'] ?? array() );
+		// An automation has a chat of its own here, where bots follow what's set in the one it writes in.
+		$chat = $automation ? $automation['sends']['session_id'] : studio_home_chat( $input, $channel );
+		$set_in = $automation ? studio_home_chat( array( 'session' => $automation['scheduling_config']['studio']['chat'] ) ) : $chat;
+		$policies = studio_chat_policies( $bots, $input['site'] ?? '', $input['siteBots'] ?? array() );
+		$overrides = get_option( 'studio_chat_policy_' . $set_in, array() );
+		studio_sync_chat( $chat, $policies, $overrides );
+		$studio_fallback = empty( $overrides['studio'] );
 		if ( $automation ) {
 			$due = studio_run_automation( $automation );
 		} else {
 			studio_run( 'agents/chat', array( 'agent' => 'studio', 'session_id' => $chat, 'message' => $input['message'], 'mentions' => $mentions( $input['mentions'] ) ) );
 		}
 	}
-	return array( 'chat' => $chat, 'turn' => $turns[0] ?? null ) + ( isset( $input['automation'] ) ? array(
+	return array( 'chat' => $chat, 'turn' => $turns[0] ?? null, 'studioFallback' => $studio_fallback ?? true ) + ( isset( $input['automation'] ) ? array(
 		'due'         => $due,
 		'paused'      => $automation && ( $due || $ended ) && studio_pause_failing( $automation ),
 		'automations' => studio_list_automations(),

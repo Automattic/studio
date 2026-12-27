@@ -349,6 +349,8 @@ An organization's home is always WordPress, but its public site may not be, and 
 1. Someone who manages the site or account connects it to the organization, for example through its API or its code repository.
 2. The home decides which bots and people can use that connection. An admin can see it and remove it.
 
+**Connecting is a button, not setup work.** The person signs in to the service, picks what the organization may use, such as one GitHub repository, and is done. Nobody creates an account for a bot or copies a key. On the service, changes show as made by the app, with the name of the bot and of the person who asked.
+
 This connection belongs to the organization, unlike a person's own account. Tying a channel to a site doesn't create one: it only tells the bots which site is meant.
 
 ## Surfaces
@@ -437,7 +439,7 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] Conversations with several bots and people on WordPress.com sites. The site decides who answers and WordPress.com runs each bot; this is on for a test site only
 - [ ] Automations that post in a site's own channels
 - [ ] The mobile app ([#6731](https://github.com/Automattic/studio/pull/6731), draft), with notifications
-- [ ] Sites and accounts that aren't WordPress
+- [ ] Sites and accounts that aren't WordPress, starting with GitHub
 
 **3. The WordPress Studio bot in a live site's conversations** ([#6984](https://github.com/Automattic/studio/pull/6984), draft). The site keeps the conversation and hands the turn to the app on its owner's computer.
 

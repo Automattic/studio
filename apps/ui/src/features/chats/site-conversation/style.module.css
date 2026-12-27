@@ -52,3 +52,26 @@
 .details {
 	color: var( --muted-foreground );
 }
+
+.changes {
+	display: grid;
+	gap: var( --space-2 );
+	max-block-size: 320px;
+	overflow-y: auto;
+	font-size: var( --text-sm );
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.changes > div {
+	display: grid;
+	gap: var( --space-1 );
+}
+
+.changes del {
+	color: var( --muted-foreground );
+}
+
+.changes ins {
+	text-decoration: none;
+}

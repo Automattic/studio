@@ -171,7 +171,11 @@ export async function saveSiteBotMemory(
 	const result = await runSiteAbilities(
 		'datamachine/update-agent-memory',
 		`$input = json_decode( base64_decode( '${ input }' ), true );
-$agent = $run( 'datamachine/list-injectable-memory-files', array( 'agent_slug' => $input['agentId'] ) )['agent'];
+$agent = $run( 'datamachine/list-injectable-memory-files', array( 'agent_slug' => $input['agentId'] ) )['agent'] ?? array();
+// An older Data Machine ignores the slug, and without an id the change goes to another agent.
+if ( empty( $agent['agent_id'] ) || ( $agent['agent_slug'] ?? '' ) !== $input['agentId'] ) {
+	$fail( 'outdated_agents_api' );
+}
 echo json_encode( $run( 'datamachine/update-agent-memory', array( 'agent_id' => $agent['agent_id'] ) + $input['change'] ) );`,
 		( php ) => runPhp( site, php, { STUDIO_WP_USER: site.adminUsername ?? DEFAULT_ADMIN_USERNAME } )
 	);

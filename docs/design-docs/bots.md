@@ -131,7 +131,7 @@ Adding a bot changes nothing for the bots already there. It answers in the chats
 
 Every bot is registered on the site, whatever runs it. When it is the bot's turn, its runtime gets the turn in one of four ways:
 
-1. **WordPress Studio or WordPress.com runs it.** Pi runs the turn with the bot's instructions and memory from the site. For a local site's own bots this is _(planned)_: today WordPress Studio sends them the turn, and a site without a runtime answers in PHP with its own AI provider.
+1. **WordPress Studio or WordPress.com runs it.** Pi runs the turn with the bot's instructions and memory from the site. A local site's own bots run this way too, unless the site has a runtime for them.
 2. **The runtime collects the turn.** The site queues the turn, and the runtime asks for its work over an outbound connection. This works behind a home router, so it is how WordPress Studio on a laptop connects, and how coding agents running next to a site do.
 3. **The site calls the runtime.** The site sends the turn to an A2A address or an HTTP endpoint.
 4. **The site runs it in PHP.** This is an option for background tasks, customer-facing bots and similar work.
@@ -172,7 +172,7 @@ Once it exists:
 - **There is no separate global level.** What would be global is the person's own organization, and it works like any other.
 - **People never have to know it's there.** They see bots and chats, not another site to set up or look after.
 - **Its bots can work on many sites.** Each works on the sites it has been given access to, and keeps one memory of its own.
-- **A local site's own bots join in.** While that site runs, they can be mentioned in its chats alongside the others. Their instructions and memory stay on the site, and so does the chat. WordPress Studio runs their turns on Pi _(planned)_, so the site needs no AI provider of its own. A site bot with its own runtime keeps using it.
+- **A local site's own bots join in.** While that site runs, they can be mentioned in its chats alongside the others. Their instructions and memory stay on the site, and so does the chat. WordPress Studio runs their turns on Pi, so the site needs no AI provider of its own. A site bot with its own runtime keeps using it.
 - **WordPress Studio's agent lives here.** In another organization's channels it is that person's bot, so their files and memory stay on their computer. See [The WordPress Studio bot](#the-wordpress-studio-bot).
 - **A shared organization needs a hosted home.** Teammates can't reach a WordPress on someone else's computer, so inviting the first one means moving the bots they'll share to the business's site or a private hosted WordPress. A person's own bots can stay.
 - **WordPress Studio works without it.** If it doesn't start, sites and WordPress Studio's agent still work.
@@ -361,7 +361,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 - **Conversation header:** in a live site's conversation, its people and bots, each bot with its policy. The same for a chat on a person's computer, and whether each bot is online, are _(planned)_.
 - **Composer:** `@` mentions a bot for that message. A chat works like a group chat: people and bots are in it, and each bot's policy decides whether it answers. There is no menu for choosing a bot or a model.
 - **Messages:** an author's name and avatar whenever a chat has more than one bot or person.
-- **Bots screen:** the organization's bots, each with its job, which messages it answers and which sites it's on, and the **Add bot** action. The bots on each live site are listed too, and that site's admins manage them in WordPress. A bot's model, owner, runtime and access join it later _(planned)_.
+- **Bots screen:** the organization's bots, each with its job, its model, which messages it answers and which sites it's on, and the **Add bot** action. A bot can use any model from a provider the person has connected, or the same one as the chat. The bots on each live site are listed too, and that site's admins manage them in WordPress. A bot's owner, runtime and access join it later _(planned)_.
 
 Local chats use the same model of members, authors and policies, so a local chat and a site chat behave alike. WordPress Studio stays in sync by asking the site what changed since its last check. Live updates come later _(planned)_.
 
@@ -407,8 +407,7 @@ Bots come first, and channels and teammates follow, so nobody opens WordPress St
 **1. Everyday use.**
 
 - [ ] Create Studio's own site when the first bot that needs it is added, instead of when someone opens a chat or the Bots screen
-- [ ] Each bot's model, owner, runtime and access in the Bots screen, and installing a bot from it
-- [ ] A local site's own bots run on WordPress Studio's Pi, with their instructions and memory from the site and the chat saved there
+- [ ] Each bot's owner, runtime and access in the Bots screen, and installing a bot from it
 - [ ] Which messages a bot answers in one chat on a person's computer
 - [ ] WordPress Studio's agent as a bot like any other: a short prompt every bot shares, and its own instructions kept apart from it
 - [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): what each change did to the site ([#6682](https://github.com/Automattic/studio/pull/6682), draft), and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)

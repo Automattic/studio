@@ -75,6 +75,18 @@ The bots differ in job, tools, model and where they run. To the people using the
 7. **One bot is the simple case.** Someone with one bot sees an ordinary chat. Channels, members and policies appear when there is a reason for them.
 8. **WordPress Studio uses the WordPress plugins.** Agents API provides conversations, Data Machine provides the bots, and Intelligence provides shared knowledge. Each is its own plugin. When one is missing something Studio needs, it's added there. Studio carries no copies or workarounds.
 
+### Defaults, not rules
+
+People should be able to run their work in WordPress Studio the way that suits them. It has opinions about what works best, and ships them as defaults that anyone who manages the place can change:
+
+- **What Agents API can do, WordPress Studio can do.** If a choice exists there, the app has a way to make it _(planned)_. It doesn't decide for people that they won't need it.
+- **Nothing to set up first.** The defaults work untouched, and settings stay out of sight until someone selects the thing they belong to.
+- **Common setups have a name, with the details underneath.** Most people pick "When mentioned". Someone who wants more can set each part, and a mix that matches no name shows as **Custom** _(planned)_.
+- **The closest setting wins.** An organization sets how its channels work, a channel can differ, and a thread can differ from its channel.
+- **Asking works too.** "Only answer when we mention you in here" changes the setting for that channel, if the person asking may change it _(planned)_.
+
+What people may see and do isn't a default. Sites decide that, and no setting in a chat goes around it.
+
 ## What a bot is made of
 
 | Part         | What it holds                                 | Where it lives               |
@@ -223,8 +235,8 @@ A channel's purpose comes from its site or topic, not from the bots in it. Bots 
 - Whoever creates a channel manages its members.
 - Organizations, channels and threads can all have members:
   - An **organization's** members can be added to its channels. They see the channels that are open to everyone, not the members-only ones.
-  - A **channel's** members see every thread in it. There are no hidden threads: a conversation that needs fewer people is its own channel or a private chat.
-  - A **thread** is for people who can see its channel. Joining one, or being mentioned in it, puts it in that person's sidebar. Someone who should see only one conversation gets a channel for it. Agents API can also let a person into a single thread, but WordPress Studio doesn't offer that.
+  - A **channel's** members see every thread in it.
+  - A **thread** has its channel's members, and can have its own. Someone added only to a thread, such as a client or a freelancer, sees that thread and nothing else in the channel. WordPress Studio shows both in the thread's member list, and people are added there _(planned)_.
 
 A private one-to-one chat with a bot is a conversation without a channel.
 
@@ -233,7 +245,8 @@ A private one-to-one chat with a bot is a conversation without a channel.
 Today a channel is a list of threads. The rest of this section is _(planned)_:
 
 - **A channel has a main conversation** where people talk to each other, and threads for work on one thing.
-- **A bot answers in a thread.** When someone's message in the main conversation is for a bot, a thread starts from that message and the bot replies there. The channel stays readable, several jobs can run at once, and each bot turn has only its own thread to read.
+- **A bot answers in a thread by default.** When someone's message in the main conversation is for a bot, a thread starts from that message and the bot replies there. The channel stays readable, several jobs can run at once, and each bot turn has only its own thread to read.
+- **Each channel can choose where bots answer:** in a new thread, right in the main conversation, or only in threads people start. A small channel with one bot may read better as a single conversation.
 - **Anyone who can post can start a thread,** from a message or on its own. The message shows a link to its thread, and the thread shows the message it came from.
 - **A thread is a full conversation** with a name, its own page and its own row under the channel in the sidebar. It isn't a side column of replies to a message.
 - **The sidebar shows the threads a person has joined that are still active.** A quiet thread leaves the sidebar after a while, and stays in the channel's list of threads. A new message brings it back.
@@ -458,6 +471,9 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] The organization's member list
 - [ ] Direct messages with a bot or a person in the sidebar
 - [ ] A main conversation in each channel, with threads started from messages
+- [ ] Where bots answer in a channel: a new thread, the main conversation, or only threads people start
+- [ ] Adding people and bots to a single thread
+- [ ] All of a bot's answering settings, with names for the common ones, and changing them by asking the bot
 - [ ] Only joined and active threads in the sidebar, and a list of all of a channel's threads
 - [ ] Channels linked to several sites and accounts
 - [ ] **Add bot** on a live site
@@ -539,8 +555,9 @@ Settled in December 2026. Changing one takes a reason, recorded here.
 15. **People can be invited by a link that anyone can use, or by email.** A link gives only "can chat".
 16. **Start with the basics and iterate.** Extra screens, such as one list of everything waiting for approval, wait until people are using the basics.
 17. **Being in an organization means having been added to it.** An account on the home isn't enough, so a public site's subscribers and customers never see its channels.
-18. **Threads work like Discord's.** They are named conversations listed under their channel, and a bot's work happens in one, not in the channel's main conversation.
+18. **Threads work like Discord's.** They are named conversations listed under their channel. By default a bot's work happens in one, not in the channel's main conversation.
 19. **The sidebar lists places, like Discord:** the organization, then its channels and their threads. Sites and accounts have their own screen. Bots and people are together in each channel's member list, with a filter for either. In the sidebar, a list of them would grow with the team and only be a shortcut to starting a chat.
 20. **External bots come last.** The plumbing supports them, and WordPress Studio has no screen for adding one. See [External bots](#external-bots).
 21. **WordPress Studio's agent is a bot like any other, and no bot inherits its instructions.** Every bot shares a short prompt about its tools and sites. Everything else belongs to one bot.
-22. **Bots in WordPress Studio run on Pi by default,** on a computer and on WordPress.com. Running turns in PHP on the site stays an option for background tasks, customer-facing bots and similar work. External bots keep their own runtime.
+22. **WordPress Studio's opinions are defaults.** How people use channels, threads, members and bots is theirs to change. Only permissions are fixed, by each site.
+23. **Bots in WordPress Studio run on Pi by default,** on a computer and on WordPress.com. Running turns in PHP on the site stays an option for background tasks, customer-facing bots and similar work. External bots keep their own runtime.

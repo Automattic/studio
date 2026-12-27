@@ -1,5 +1,6 @@
 import { gallerySubmission, pendingGalleryEdit } from './conversation/image-gallery/versions';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
+import { getMentions } from '@studio/agent/protocol/bot-mention';
 import { getBranchOrigin, getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { AI_PROVIDER_IDS, findAiModel } from '@studio/providers';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -549,7 +550,12 @@ function SessionViewContent( {
 		: draft.thinking ?? pinnedThinking;
 	const sendWithAutoStart = useCallback(
 		async ( prompt: string, attachments?: Parameters< typeof sendMessage >[ 1 ] ) => {
-			if ( startsOnSend && hasSiteAgent ) {
+			// A bot that lives on the site can only answer once it runs.
+			const mentionsSiteBot = getMentions( prompt ).some(
+				( { id } ) =>
+					agents?.some( ( agent ) => getSiteBotId( ownerSite?.id ?? '', agent.id ) === id )
+			);
+			if ( startsOnSend && ( hasSiteAgent || mentionsSiteBot ) ) {
 				await startSiteAsync( ownerSite.id );
 			} else if ( startsOnSend ) {
 				startSite( ownerSite.id );
@@ -563,6 +569,7 @@ function SessionViewContent( {
 		[
 			startsOnSend,
 			hasSiteAgent,
+			agents,
 			ownerSite,
 			sendMessage,
 			startSite,

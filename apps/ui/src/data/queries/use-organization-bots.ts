@@ -20,7 +20,9 @@ export function useOrganizationBots( { enabled }: { enabled: boolean } ) {
  * Adds, changes or deletes a bot. The first time, setting the bots up takes about a minute. The
  * composer can mention a new one right after.
  */
-export function useUpdateOrganizationBots() {
+export function useUpdateOrganizationBots( {
+	onError,
+}: { onError?: ( error: Error ) => void } = {} ) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	return useMutation( {
@@ -28,6 +30,7 @@ export function useUpdateOrganizationBots() {
 			'remove' in change
 				? connector.deleteOrganizationBot( change.remove )
 				: connector.saveOrganizationBot( change ),
+		onError,
 		onSuccess: ( bots ) => queryClient.setQueryData( ORGANIZATION_BOTS_QUERY_KEY, bots ),
 	} );
 }

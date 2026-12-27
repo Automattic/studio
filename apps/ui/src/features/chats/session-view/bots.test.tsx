@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { composerText, setComposerText } from '@/test/composer-input';
 import {
@@ -80,6 +80,37 @@ it( 'mentions the organization’s bots and credits each reply in a group chat',
 	await waitFor( () => expect( screen.queryByRole( 'option' ) ).not.toBeInTheDocument() );
 	setComposerText( input, '@wordp' );
 	expect( await screen.findByRole( 'option', { name: /WordPress Studio/ } ) ).toBeVisible();
+} );
+
+it( 'starts a stopped site before a bot that lives there is asked', async () => {
+	const connector = createFakeConnector(
+		{
+			user: TEST_USER,
+			preferences: { multiplayer: true, autoStartSiteOnChat: true },
+			sites: [ makeSite( { id: 'local', name: 'Shop', running: true } ) ],
+			sessions: [ { summary: makeSession( { id: 'chat', ownerSiteId: 'local' } ), entries: [] } ],
+		},
+		{
+			getOrganizationBots: async () => [ { id: 'studio', name: 'WordPress Studio' } ],
+			getSiteAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
+		}
+	);
+	renderApp( { connector, path: '/sessions/chat' } );
+	const input = await screen.findByRole( 'combobox' );
+	await waitFor( () => expect( connector.getSiteAgents ).toHaveBeenCalled() );
+	await act( () => connector.stopSite( 'local' ) );
+	let started = () => {};
+	const start = connector.startSite.getMockImplementation()!;
+	connector.startSite.mockImplementation( async ( ...args ) => {
+		await new Promise< void >( ( resolve ) => ( started = resolve ) );
+		return start( ...args );
+	} );
+	setComposerText( input, '@[Ledger](bot:local-ledger) who is due?' );
+	fireEvent.click( screen.getByRole( 'button', { name: 'Send message' } ) );
+	await waitFor( () => expect( connector.startSite ).toHaveBeenCalled() );
+	expect( connector.continueSession ).not.toHaveBeenCalled();
+	await act( async () => started() );
+	await waitFor( () => expect( connector.continueSession ).toHaveBeenCalledOnce() );
 } );
 
 const AGENTS = [

@@ -1,3 +1,7 @@
+import { useCallback } from 'react';
+import { __ } from '@wordpress/i18n';
+import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
+import type { AiSessionSummary, SiteDetails } from '@/data/core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { SESSIONS_QUERY_KEY, useConnector } from '@/data/core';
 import { primeSessionQueryData } from './use-sessions';
@@ -27,13 +31,44 @@ export function useChangeOrganizationChannel() {
 	};
 }
 
+export function hasDefaultChannel( site?: SiteDetails ) {
+	return ! site?.liveRemote || ( ! site.hasChannels && ! site.agents?.length && ! site.agentsOnly );
+}
+
+export function defaultChannelName( channels?: { name: string }[] ) {
+	return channels?.some( ( { name } ) => name.trim().toLowerCase() === 'general' )
+		? __( 'General (default)' )
+		: __( 'general' );
+}
+
+export function isDefaultChannelChat(
+	session: AiSessionSummary,
+	sites: SiteDetails[] | undefined,
+	siteId?: string
+) {
+	return (
+		! session.channelId &&
+		( session.isChannelMain
+			? session.ownerSiteId === siteId
+			: findAiSessionOwnerSite( sites, session )?.id === siteId )
+	);
+}
+
 export function useOpenOrganizationChat() {
 	const connector = useConnector();
 	const client = useQueryClient();
-	return async ( channelId: string, isChannelMain: boolean ) => {
-		const summary = await connector.createSession( undefined, undefined, channelId, isChannelMain );
-		primeSessionQueryData( client, summary );
-		void client.invalidateQueries( { queryKey: SESSIONS_QUERY_KEY } );
-		return summary.id;
-	};
+	return useCallback(
+		async ( channelId: string | undefined, isChannelMain: boolean, site?: SiteDetails ) => {
+			const summary = await connector.createSession(
+				site?.liveRemote ? undefined : site?.id,
+				site?.liveRemote ? { id: site.id, name: site.name, url: site.url ?? '' } : undefined,
+				channelId,
+				isChannelMain
+			);
+			primeSessionQueryData( client, summary );
+			void client.invalidateQueries( { queryKey: SESSIONS_QUERY_KEY } );
+			return summary.id;
+		},
+		[ connector, client ]
+	);
 }

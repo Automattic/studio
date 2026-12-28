@@ -22,6 +22,7 @@ import { ConfigTooNewError, getConfigPath, readConfig } from '@studio/common/lib
 import { refreshAgentPlugins } from '@studio/common/lib/connect-agent-app';
 import { prepareErrorEvent, setErrorReporter } from '@studio/common/lib/error-reporting';
 import { getOrCreateSentryUserId, readSentryUserId } from '@studio/common/lib/install';
+import { startAutomations } from 'src/modules/ai-agent/run-manager';
 import { getSentryReleaseInfo } from '@studio/common/lib/sentry-release';
 import { runStartupTasks } from '@studio/common/lib/startup-tasks';
 import { suppressPunycodeWarning } from '@studio/common/lib/suppress-punycode-warning';
@@ -702,6 +703,7 @@ async function appBoot() {
 		await initializeTour();
 
 		await createMainWindow();
+		startAutomations();
 
 		void setupSentryUserId().catch( Sentry.captureException );
 

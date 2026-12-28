@@ -551,7 +551,18 @@ export interface SiteChannelThreadsPage {
 	nextOffset: number | null;
 }
 
+export interface SiteMention {
+	conversationId: string;
+	conversationTitle: string;
+	channel: { id: string; name: string } | null;
+	messageId: string;
+	author: { id?: string; displayName?: string; isBot?: boolean; agentSlug?: string };
+	preview: string;
+	createdAt: string;
+}
+
 export type SiteChannelAction =
+	| 'listMentions'
 	| 'listChannels'
 	| 'openChannel'
 	| 'createChannel'

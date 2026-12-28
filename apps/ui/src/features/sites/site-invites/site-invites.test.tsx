@@ -37,7 +37,7 @@ function setup( {
 	let answered: Promise< void > | undefined;
 	connector.runSitesAction.mockImplementation( async ( _provider, action, input = {} ) => {
 		if ( action === 'invites' ) return structuredClone( site );
-		if ( action === 'listChannels' ) return null;
+		if ( action === 'listChannels' || action === 'listMentions' ) return null;
 		if ( action === 'createChannel' ) {
 			const channel = { id: 5, name: input.name };
 			site.channels.push( channel );

@@ -328,6 +328,7 @@ export {
 	setUserPreferences,
 } from 'src/modules/user-settings/lib/ipc-handlers';
 
+export { notifySiteMentions } from 'src/lib/site-mention-notifications';
 export { importSite, exportSite } from 'src/modules/import-export/lib/ipc-handlers';
 
 export async function recordAnalyticsEvent(

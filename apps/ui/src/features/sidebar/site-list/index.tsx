@@ -46,6 +46,7 @@ import { useConnector } from '@/data/core';
 import { isLiveSiteId, useWorkspaceSiteLists } from '@/data/queries/use-live-sites';
 import { useSessions } from '@/data/queries/use-sessions';
 import { useCachedSiteConversation, useSiteChannels } from '@/data/queries/use-site-conversations';
+import { useSiteMentions } from '@/data/queries/use-site-mentions';
 import { useSidebarOpen } from '@/data/use-sidebar-collapsed';
 import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
@@ -339,6 +340,15 @@ export function SiteList( {
 				? [ id ]
 				: []
 		)
+	);
+	// Checked while the list is hidden too, so desktop alerts still arrive.
+	const mentions = useSiteMentions(
+		channelSites.filter( ( { id, agents, hasChannels } ) => {
+			const listing = nativeChannels.get( id );
+			return listing
+				? listing.channels.length || listing.addedThreads.length
+				: agents?.length || hasChannels;
+		} )
 	);
 	const newChannelButton = useRef< HTMLButtonElement >( null );
 	const [ creatingChannel, setCreatingChannel ] = useState( false );
@@ -877,6 +887,7 @@ export function SiteList( {
 					key={ key }
 					site={ site }
 					channel={ channel }
+					mentions={ mentions.get( site.id ) }
 					activeId={ ! showingSite && activeSiteId === site.id ? params.conversationId : undefined }
 					activeThread={
 						! showingSite &&
@@ -897,6 +908,9 @@ export function SiteList( {
 					key={ `${ site.id }/thread/${ thread.id }` }
 					siteId={ site.id }
 					conversation={ thread }
+					mentioned={ mentions
+						.get( site.id )
+						?.some( ( mention ) => mention.conversationId === thread.id ) }
 					active={
 						! showingSite && activeSiteId === site.id && params.conversationId === thread.id
 					}

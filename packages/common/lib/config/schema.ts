@@ -201,6 +201,9 @@ const promptResultSchema = z.object( {
 // State only the Desktop app reads.
 const desktopSchema = z.looseObject( {
 	windowBounds: optional( windowBoundsSchema ),
+	siteMentionCursors: optional(
+		z.record( z.string(), z.object( { at: z.string(), ids: z.array( z.string() ) } ) )
+	),
 	devToolsOpen: optional( z.boolean() ),
 	wapuuScore: optional( z.number() ),
 	lastNightlyUpdateCheck: optional( z.number() ),

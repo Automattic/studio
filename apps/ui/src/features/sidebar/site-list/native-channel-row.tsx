@@ -1,4 +1,5 @@
 import {
+	Badge,
 	NotificationDot,
 	SidebarIconButton,
 	SidebarMenu,
@@ -23,7 +24,7 @@ import { ChannelActions, ThreadActions } from '@/features/chats';
 import { SiteConversationRow } from './site-conversation-row';
 import styles from './style.module.css';
 import type { SiteConversationSummary, SiteDetails } from '@/data/core';
-import type { SiteChannel } from '@studio/providers';
+import type { SiteChannel, SiteMention } from '@studio/providers';
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 
@@ -32,6 +33,7 @@ export function NativeChannelRow( {
 	channel,
 	activeId,
 	activeThread,
+	mentions = [],
 	expanded,
 	onToggle,
 	onExpand,
@@ -41,6 +43,7 @@ export function NativeChannelRow( {
 	channel: SiteChannel;
 	activeId?: string;
 	activeThread?: SiteConversationSummary;
+	mentions?: SiteMention[];
 	expanded: boolean;
 	onToggle: () => void;
 	onExpand: () => void;
@@ -72,6 +75,14 @@ export function NativeChannelRow( {
 		( thread ) => listed.has( thread.id ) || thread.id === activeId
 	);
 	const active = !! activeId && channel.mainConversationId === activeId;
+	const mentioned = mentions.some(
+		( mention ) =>
+			mention.conversationId !== activeId &&
+			( mention.conversationId === channel.mainConversationId ||
+				( ! expanded &&
+					( mention.channel?.id === channel.id ||
+						channel.threads.some( ( thread ) => thread.id === mention.conversationId ) ) ) )
+	);
 	const unread =
 		useChannelUnread( site.id, channel, active ) ||
 		( ! expanded &&
@@ -110,7 +121,18 @@ export function NativeChannelRow( {
 				>
 					<HashIcon />
 					<SidebarMenuLabel>{ name }</SidebarMenuLabel>
-					{ unread && <NotificationDot position="inline" label={ __( 'Unread' ) } /> }
+					{ mentioned ? (
+						<Badge
+							variant="accent"
+							size="count"
+							role="img"
+							aria-label={ __( 'You were mentioned' ) }
+						>
+							@
+						</Badge>
+					) : (
+						unread && <NotificationDot position="inline" label={ __( 'Unread' ) } />
+					) }
 				</SidebarMenuButton>
 				<SidebarMenuActions showOnHover>
 					{ !! visible.length && (
@@ -137,6 +159,7 @@ export function NativeChannelRow( {
 								siteId={ site.id }
 								conversation={ thread }
 								active={ activeId === thread.id }
+								mentioned={ mentions.some( ( mention ) => mention.conversationId === thread.id ) }
 								onOpen={ openChat }
 								actions={
 									channel.threads.some( ( row ) => row.id === thread.id ) ? (

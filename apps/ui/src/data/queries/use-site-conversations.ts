@@ -28,9 +28,9 @@ import type {
 	SiteConversationMessage,
 } from '@studio/providers';
 
-const LIST_REFRESH_MS = 30_000;
+export const LIST_REFRESH_MS = 30_000;
 // A site that can't be read is asked less often: over SSH, each try can sign in again.
-const LIST_REFRESH_AFTER_ERROR_MS = 5 * 60_000;
+export const LIST_REFRESH_AFTER_ERROR_MS = 5 * 60_000;
 const CONVERSATION_REFRESH_MS = 5_000;
 const SENDING_REFRESH_MS = 2_000;
 
@@ -50,24 +50,29 @@ export function isSiteConversationUnread(
 	thread: boolean | 'main' = false
 ): boolean {
 	const seenAt =
-		seen.get( seenKey( siteId, id ) ) ??
+		siteConversationSeenAt( siteId, id ) ??
 		baseline.get(
 			thread === 'main' ? `${ siteId }/channel-mains` : thread ? `${ siteId }/channels` : siteId
 		);
 	return seenAt !== undefined && time( updatedAt ) > time( seenAt );
 }
 
+export function siteConversationSeenAt( siteId: string, id: string ) {
+	return seen.get( seenKey( siteId, id ) );
+}
+
 function markSeen( siteId: string, id: string, updatedAt: string ) {
 	const key = seenKey( siteId, id );
 	if ( seen.get( key ) === undefined || time( updatedAt ) > time( seen.get( key ) ) ) {
 		seen.set( key, updatedAt );
+		window.dispatchEvent( new Event( 'site-conversation-seen' ) );
 	}
 }
 
 export function useChannelUnread( siteId: string, channel: SiteChannel, active: boolean ) {
 	const { mainConversationId: id, mainActivityAt: updatedAt } = channel;
 	useEffect( () => {
-		if ( active && id && updatedAt ) markSeen( siteId, id, updatedAt );
+		if ( active && id && updatedAt && document.hasFocus() ) markSeen( siteId, id, updatedAt );
 	}, [ active, siteId, id, updatedAt ] );
 	return (
 		! active &&
@@ -811,8 +816,12 @@ export function useSiteConversation( site: SiteDetails | undefined, conversation
 	const siteId = site?.id;
 	const { data } = query;
 	useEffect( () => {
-		if ( siteId && data ) {
-			markSeen( siteId, conversationId, data.updatedAt ?? '' );
+		if ( ! siteId || ! data ) return;
+		const read = () => markSeen( siteId, conversationId, data.updatedAt ?? '' );
+		if ( ! data.channelId || document.hasFocus() ) read();
+		if ( data.channelId ) {
+			window.addEventListener( 'focus', read );
+			return () => window.removeEventListener( 'focus', read );
 		}
 	}, [ siteId, conversationId, data ] );
 	return query;

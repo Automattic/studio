@@ -1,7 +1,7 @@
 import { getMentions, mentionPattern } from '@studio/agent/protocol/bot-mention';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { Button, ToolbarButton } from '@studio/ds';
-import { ChevronRightIcon } from '@studio/ds/icons';
+import { ChevronRightIcon, GlobeIcon } from '@studio/ds/icons';
 import { DEFAULT_PROVIDER_ID, getDefaultAiModel, normalizeChannelSiteUrl } from '@studio/providers';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -352,6 +352,7 @@ export function SiteConversationView( {
 											: void connector.openExternalUrl( linkedUrl )
 									}
 								>
+									<GlobeIcon data-icon="inline-start" aria-hidden="true" />
 									{ linkedSite?.liveRemote
 										? getRemoteSiteName( linkedSite.liveRemote.site )
 										: linkedSite

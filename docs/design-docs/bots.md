@@ -406,7 +406,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 
 ## In WordPress Studio
 
-- **Sidebar:** the organization at the top, then its own channels _(planned)_, then its sites. Each site has its chats and its channels inside it, and each channel has its threads _(in review)_. Sites look the same as without bots, with an icon for a live site and another for one on this computer. Someone with several organizations switches between them at the top. Bots and people aren't listed in the sidebar. Bots are added and changed in the Bots screen. A one-to-one chat with a bot or a person gets its own row once it's started _(planned)_.
+- **Sidebar:** the organization at the top, then its own channels _(planned)_, then its sites. Each site has its chats and its channels inside it, and each channel has its threads. Sites look the same as without bots, with an icon for a live site and another for one on this computer. Someone with several organizations switches between them at the top. Bots and people aren't listed in the sidebar. Bots are added and changed in the Bots screen. A one-to-one chat with a bot or a person gets its own row once it's started _(planned)_.
 - **Sites:** a screen with every site the organization manages, where people add a site and open it. It becomes **Sites and accounts** once the first kind of account can be connected, so the name never promises something that isn't there.
 - **Organization switcher:** appears only for someone who belongs to two or more.
 - **Conversation header:** the conversation's members, each bot with its policy. Whether each bot is online is _(planned)_.
@@ -472,7 +472,6 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
 - [ ] Bots answering right in the channel by default, on every site
-- [ ] Channels inside their site in the sidebar ([#7275](https://github.com/Automattic/studio/issues/7275))
 - [ ] Channels without a site on the person's computer ([#7271](https://github.com/Automattic/studio/issues/7271))
 - [ ] Changing a bot's answering settings by asking it, in local chats
 - [ ] Channels linked to several sites and accounts

@@ -82,7 +82,7 @@ function ActionButtons( {
 	}
 	if ( threadAction ) {
 		actions.push( {
-			label: threadAction.open ? __( 'Open thread' ) : __( 'Start thread' ),
+			label: threadAction.open ? __( 'Open thread' ) : __( 'Reply in thread' ),
 			icon: <BranchIcon />,
 			onClick: threadAction.run,
 		} );

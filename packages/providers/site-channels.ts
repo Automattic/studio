@@ -71,9 +71,40 @@ const session = z.object( {
 	title: z.string(),
 	last_activity_at: z.string().nullish(),
 } );
+const authorMetadata = z.object( {
+	author_id: z.union( [ id, z.number().int() ] ).transform( String ).nullish().catch( undefined ),
+	author_display_name: z.string().nullish(),
+	agent_slug: z.string().nullish(),
+} );
+const threadSummary = session.extend( {
+	origin_item_id: id.nullish().catch( undefined ),
+	last_message: authorMetadata
+		.extend( {
+			role: z.enum( [ 'user', 'assistant' ] ),
+			author: authorMetadata.nullish(),
+			metadata: authorMetadata.nullish(),
+			preview: z.string(),
+			created_gmt: z.string().nullish(),
+		} )
+		.nullish()
+		.catch( undefined ),
+	participants: z
+		.array(
+			authorMetadata.extend( {
+				id: z.union( [ id, z.number().int() ] ).transform( String ).optional(),
+				type: z.enum( [ 'user', 'agent', 'person', 'bot' ] ).optional(),
+				author_is_bot: z.boolean().optional(),
+				name: z.string().optional(),
+				avatar_url: z.string().nullish(),
+			} )
+		)
+		.nullish()
+		.catch( undefined ),
+	participant_count: cursor.nullish().catch( undefined ),
+} );
 const threadsOutput = z.object( {
 	sessions: z.array(
-		session.extend( {
+		threadSummary.extend( {
 			message_count: cursor.nullish(),
 			is_following: z.boolean().optional(),
 			is_main: z.boolean().optional(),
@@ -117,6 +148,8 @@ const sessionOutput = z.object( {
 	session: session.extend( {
 		is_main: z.boolean().optional(),
 		viewer: z.string().nullable().optional(),
+		parent_session_id: id.nullish(),
+		origin_item_id: id.nullish(),
 		owner_type: z.string(),
 		owner_key: z.string(),
 		agent_slug: z.string(),
@@ -137,7 +170,7 @@ const message = z.object( {
 		} )
 		.optional()
 		.catch( undefined ),
-	thread: session.extend( { message_count: z.number().int().nonnegative() } ).optional(),
+	thread: threadSummary.extend( { message_count: cursor } ).optional(),
 } );
 
 const actions: readonly string[] = [
@@ -220,6 +253,46 @@ function summary( row: z.infer< typeof session > ) {
 		id: row.session_id,
 		title: row.title.trim() || undefined,
 		updatedAt: activity( row.last_activity_at ),
+	};
+}
+
+function threadDetails( row: z.infer< typeof threadSummary > ) {
+	const last = row.last_message;
+	const author = last?.author ?? last?.metadata ?? last;
+	return {
+		...summary( row ),
+		...( row.origin_item_id && { originMessageId: row.origin_item_id } ),
+		...( last !== undefined && {
+			lastMessage: last && {
+				role: last.role,
+				author: author?.author_display_name ?? undefined,
+				authorId: author?.author_id ?? undefined,
+				agent: author?.agent_slug ?? undefined,
+				preview: last.preview,
+				createdAt: activity( last.created_gmt ),
+			},
+		} ),
+		...( row.participants && {
+			participants: row.participants.flatMap( ( participant ) => {
+				const bot =
+					participant.author_is_bot ??
+					( !! participant.agent_slug ||
+						participant.type === 'agent' ||
+						participant.type === 'bot' );
+				const id = ( bot ? participant.agent_slug : participant.author_id ) ?? participant.id;
+				return id
+					? [
+							{
+								id,
+								type: bot ? ( 'bot' as const ) : ( 'person' as const ),
+								name: participant.author_display_name ?? participant.name,
+								avatar: participant.avatar_url ?? undefined,
+							},
+					  ]
+					: [];
+			} ),
+		} ),
+		...( row.participant_count != null && { participantCount: row.participant_count } ),
 	};
 }
 
@@ -363,7 +436,7 @@ async function listChannelThreads(
 		threads: sessions
 			.filter( ( row ) => ! row.is_main )
 			.map( ( row ) => ( {
-				...summary( row ),
+				...threadDetails( row ),
 				messageCount: row.message_count ?? undefined,
 				joined: row.is_following === true,
 			} ) ),
@@ -386,11 +459,33 @@ async function readConversation(
 				...( cursor === undefined ? {} : { cursor } ),
 			} )
 		).session;
+	const parseMessages = ( page: Awaited< ReturnType< typeof read > > ) =>
+		page.messages.flatMap( ( value ) => {
+			const parsed = message.safeParse( value );
+			if ( ! parsed.success ) return [];
+			const { id, role, content, metadata, thread } = parsed.data;
+			if ( ! content.trim() && ! thread && id !== page.origin_item_id ) return [];
+			return [
+				{
+					id,
+					role,
+					text: content,
+					author: metadata?.author_display_name,
+					authorId: metadata?.author_id,
+					agent: metadata?.agent_slug || page.agent_slug || undefined,
+					thread: thread && { ...threadDetails( thread ), messageCount: thread.message_count },
+				},
+			];
+		} );
 	let start: number;
 	let page: Awaited< ReturnType< typeof read > >;
+	let originMessage: SiteConversation[ 'messages' ][ number ] | undefined;
 	if ( before === undefined ) {
 		page = await read();
 		start = page.next_cursor === null ? 0 : Math.max( 0, page.message_count - limit );
+		if ( page.parent_session_id && page.origin_item_id ) {
+			originMessage = parseMessages( page ).find( ( row ) => row.id === page.origin_item_id );
+		}
 		if ( start ) page = await read( start );
 	} else {
 		start = Math.max( 0, before - limit );
@@ -403,23 +498,15 @@ async function readConversation(
 		isMain: page.is_main,
 		viewer: page.viewer,
 		...( start && { earlier: start } ),
-		messages: page.messages.flatMap( ( value ) => {
-			const parsed = message.safeParse( value );
-			if ( ! parsed.success ) return [];
-			const { id, role, content, metadata, thread } = parsed.data;
-			if ( ! content.trim() && ! thread ) return [];
-			return [
-				{
-					id,
-					role,
-					text: content,
-					author: metadata?.author_display_name,
-					authorId: metadata?.author_id,
-					agent: metadata?.agent_slug || page.agent_slug || undefined,
-					thread: thread && { ...summary( thread ), messageCount: thread.message_count },
+		...( originMessage &&
+			page.parent_session_id && {
+				origin: {
+					conversationId: page.parent_session_id,
+					message: originMessage,
+					replyCount: Math.max( 0, page.message_count - 1 ),
 				},
-			];
-		} ),
+			} ),
+		messages: parseMessages( page ),
 	};
 }
 
@@ -474,13 +561,13 @@ export async function runSiteChannelAction(
 		case 'startChannelThread': {
 			const { conversation, message } = readInput.extend( { message: id } ).parse( input );
 			const { session: thread } = parse(
-				z.object( { session: session.extend( { message_count: cursor } ) } ),
+				z.object( { session: threadSummary.extend( { message_count: cursor } ) } ),
 				await run( 'agents/create-conversation-session', {
 					parent_session_id: conversation,
 					origin_item_id: message,
 				} )
 			);
-			return { ...summary( thread ), messageCount: thread.message_count };
+			return { ...threadDetails( thread ), messageCount: thread.message_count };
 		}
 		case 'postChannelMessage': {
 			const { conversation, text, mentions } = postInput.parse( input );

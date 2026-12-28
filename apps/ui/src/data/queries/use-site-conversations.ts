@@ -663,13 +663,16 @@ export function useStartChannelThread() {
 		site: SiteDetails,
 		channel: SiteChannel,
 		conversation: string,
-		message: string
+		message: string,
+		knownThreadId?: string
 	) => {
 		const parentKey = conversationKey( site.id, conversation );
 		const existing = client
 			.getQueryData< SiteConversation >( parentKey )
 			?.messages.find( ( row ) => row.id === message )?.thread;
 		if ( existing ) return existing.id;
+		if ( knownThreadId ) return knownThreadId;
+		// The site atomically returns or creates the thread for this source message.
 		const thread = ( await run( site, 'startChannelThread', {
 			conversation,
 			message,
@@ -1071,6 +1074,32 @@ export interface SendingMessage {
 	arrived: boolean;
 }
 
+async function postSiteMessage(
+	connector: Connector,
+	remote: NonNullable< SiteDetails[ 'liveRemote' ] >,
+	conversation: string,
+	message: SiteConversationMessage,
+	agentId?: string
+) {
+	const { provider, site } = remote;
+	if ( agentId ) {
+		await connector.sendSiteConversationMessage(
+			provider,
+			site.id,
+			agentId,
+			conversation,
+			message
+		);
+	} else {
+		await connector.runSitesAction( provider, 'postChannelMessage', {
+			site: String( site.id ),
+			conversation,
+			text: message.text,
+			mentions: JSON.stringify( message.mentions ),
+		} );
+	}
+}
+
 // Sends messages to an open conversation, and tracks the ones the site hasn't finished answering.
 export function useSendToSiteConversation(
 	site: SiteDetails | undefined,
@@ -1097,29 +1126,42 @@ export function useSendToSiteConversation(
 				arrived: hasMessage( data, text, known ),
 			} )
 		),
+		async sendThreadReply( sourceId: string, threadId: string, message: SiteConversationMessage ) {
+			if ( ! remote || ! data ) throw new Error( 'Missing channel conversation' );
+			const key = conversationKey( site.id, data.id );
+			const before = client
+				.getQueryData< SiteConversation >( key )
+				?.messages.find( ( row ) => row.id === sourceId )?.thread;
+			await postSiteMessage( connector, remote, threadId, message, data.agentId );
+			client.setQueryData< SiteConversation >(
+				key,
+				( current ) =>
+					current && {
+						...current,
+						messages: current.messages.map( ( row ) =>
+							row.id === sourceId && row.thread?.id === threadId && row.thread === before
+								? { ...row, thread: { ...row.thread, messageCount: row.thread.messageCount + 1 } }
+								: row
+						),
+					}
+			);
+			void refetch();
+			void client.invalidateQueries( { queryKey: channelsKey( site.id ), exact: true } );
+			void client.invalidateQueries( {
+				queryKey: conversationKey( site.id, threadId ),
+				exact: true,
+			} );
+			if ( data.channelId ) {
+				void client.invalidateQueries( { queryKey: threadPagesKey( site.id, data.channelId ) } );
+			}
+		},
 		// Rejects with whether the conversation has the message anyway.
 		async send( id: string, message: SiteConversationMessage ) {
 			if ( ! remote || ! data ) return;
 			const known = new Set( data.messages.map( ( { id } ) => id ) );
 			setSending( ( current ) => [ ...current, { id, text: message.text, known } ] );
 			try {
-				if ( data.agentId ) {
-					await connector.sendSiteConversationMessage(
-						remote.provider,
-						remote.site.id,
-						data.agentId,
-						data.id,
-						message
-					);
-				} else {
-					// Without a bot to run, the message goes straight to the site.
-					await connector.runSitesAction( remote.provider, 'postChannelMessage', {
-						site: String( remote.site.id ),
-						conversation: data.id,
-						text: message.text,
-						mentions: JSON.stringify( message.mentions ),
-					} );
-				}
+				await postSiteMessage( connector, remote, data.id, message, data.agentId );
 				await refetch();
 				// Posting in a thread joins it.
 				void client.invalidateQueries( { queryKey: channelsKey( site.id ), exact: true } );

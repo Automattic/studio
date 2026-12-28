@@ -389,6 +389,79 @@ it.each( [
 	}
 );
 
+it( 'parses the same optional reply preview and participants on messages and in the thread list', async () => {
+	const thread = {
+		session_id: 'lunch',
+		title: 'Lunch',
+		origin_item_id: 'm1',
+		message_count: 2,
+		last_message: {
+			role: 'user',
+			metadata: { author_id: 17, author_display_name: 'Dana' },
+			preview: 'Yes',
+			created_gmt: '2026-12-22 21:30:18',
+		},
+		participants: [
+			{ author_id: 17, author_display_name: 'Dana', avatar_url: 'https://example.test/dana.png' },
+			{ agent_slug: 'baker', author_display_name: 'Baker' },
+		],
+		participant_count: 2,
+	};
+	const expected = {
+		id: 'lunch',
+		title: 'Lunch',
+		originMessageId: 'm1',
+		messageCount: 2,
+		participantCount: 2,
+		lastMessage: {
+			role: 'user',
+			author: 'Dana',
+			authorId: '17',
+			preview: 'Yes',
+			createdAt: '2026-12-22T21:30:18Z',
+		},
+		participants: [
+			{ type: 'person', id: '17', name: 'Dana', avatar: 'https://example.test/dana.png' },
+			{ type: 'bot', id: 'baker', name: 'Baker' },
+		],
+	};
+	reply = {
+		body: {
+			body: { sessions: [ thread, { ...thread, session_id: 'empty', last_message: null } ] },
+		},
+	};
+	await expect(
+		wpcomSites.action!( config, 'listChannelThreads', { site: '123', channel: '42' } )
+	).resolves.toMatchObject( {
+		threads: [
+			{ ...expected, joined: false },
+			{ id: 'empty', lastMessage: null },
+		],
+		nextOffset: null,
+	} );
+	reply = {
+		body: {
+			body: {
+				session: {
+					session_id: 'main',
+					title: '',
+					owner_type: 'channel',
+					owner_key: '42',
+					agent_slug: '',
+					message_count: 1,
+					next_cursor: null,
+					messages: [ { id: 'm1', role: 'user', content: 'Lunch?', thread } ],
+				},
+			},
+		},
+	};
+	await expect(
+		wpcomSites.action!( config, 'readChannelConversation', { site: '123', conversation: 'main' } )
+	).resolves.toMatchObject( {
+		messages: [ { id: 'm1', thread: expected } ],
+	} );
+} );
+
 it( 'reads a long channel’s latest messages, then the ones before them', async () => {
 	const all = Array.from( { length: 250 }, ( _, index ) => ( {
 		id: `m${ index }`,
@@ -433,6 +506,50 @@ it.each( [
 		wpcomSites.action!( config, 'updateChannel', { site: '123', channel: '42', site_url } )
 	).rejects.toThrow( 'Enter a valid site address.' );
 	expect( requests ).toHaveLength( 0 );
+} );
+
+it( 'keeps the thread origin when the latest replies no longer include it', async () => {
+	reply = ( body ) => {
+		const { cursor } = JSON.parse( ( body as { body: string } ).body ).input;
+		return {
+			body: {
+				body: {
+					session: {
+						session_id: 'lunch',
+						title: '',
+						owner_type: 'channel',
+						owner_key: '42',
+						agent_slug: '',
+						parent_session_id: 'main',
+						origin_item_id: 'm1',
+						message_count: 101,
+						next_cursor: cursor ? null : 100,
+						messages: cursor
+							? [ { id: 'm2', role: 'user', content: 'Yes' } ]
+							: [
+									{
+										id: 'm1',
+										role: 'user',
+										content: 'Lunch?',
+										metadata: { author_display_name: 'Sam' },
+									},
+							  ],
+					},
+				},
+			},
+		};
+	};
+	await expect(
+		wpcomSites.action!( config, 'readChannelConversation', { site: '123', conversation: 'lunch' } )
+	).resolves.toMatchObject( {
+		earlier: 1,
+		origin: {
+			conversationId: 'main',
+			replyCount: 100,
+			message: { id: 'm1', text: 'Lunch?', author: 'Sam' },
+		},
+		messages: [ { id: 'm2', text: 'Yes' } ],
+	} );
 } );
 
 it.each( [

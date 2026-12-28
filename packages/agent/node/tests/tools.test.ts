@@ -1557,6 +1557,43 @@ describe( 'Studio AI MCP tools', () => {
 			);
 		} );
 
+		it( 'keeps every numbered slice of a font and leaves the list out of its reply', async () => {
+			await writeNunitoDesign();
+			const slices = Array.from( { length: 30 }, ( _, index ) => index );
+			vi.stubGlobal(
+				'fetch',
+				vi.fn( async ( url: string ) =>
+					url.startsWith( 'https://fonts.googleapis.com/' )
+						? new Response(
+								slices
+									.map(
+										( slice ) =>
+											`@font-face {\n  font-family: 'Nunito';\n  font-weight: 400;\n  src: url(https://fonts.gstatic.com/nunito.${ slice }.woff2) format('woff2');\n  unicode-range: U+${ slice };\n}\n`
+									)
+									.join( '' )
+						  )
+						: new Response( new Uint8Array( [ Number( url.match( /(\d+)\.woff2$/ )?.[ 1 ] ) ] ) )
+				)
+			);
+
+			const result = await getTool( 'scaffold_theme' ).rawHandler( {
+				nameOrPath: scaffoldSite.name,
+				name: 'Acme Studio',
+				activate: false,
+			} as never );
+
+			const themeDir = path.join( tempSiteRoot, 'wp-content', 'themes', 'acme-studio' );
+			const themeJson = JSON.parse( await readFile( path.join( themeDir, 'theme.json' ), 'utf8' ) );
+			const files = await Promise.all(
+				themeJson.settings.typography.fontFamilies[ 0 ].fontFace.map( ( face: { src: string[] } ) =>
+					readFile( path.join( themeDir, face.src[ 0 ].replace( 'file:./', '' ) ) )
+				)
+			);
+			expect( files.map( ( file ) => file[ 0 ] ) ).toEqual( slices );
+			expect( getTextContent( result ) ).toContain( '(30 font files, left out here)' );
+			expect( getTextContent( result ) ).not.toContain( 'unicodeRange' );
+		} );
+
 		it( 'honors an explicit slug argument over the derived one', async () => {
 			await getTool( 'scaffold_theme' ).rawHandler( {
 				nameOrPath: scaffoldSite.name,

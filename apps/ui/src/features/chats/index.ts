@@ -13,6 +13,7 @@ export {
 export { SessionHeader } from './session-view/session-header';
 export { getSessionTitle } from './session-view/session-chat-actions';
 export { SiteConversationView } from './site-conversation';
+export { ThreadActions } from './site-conversation/thread-actions';
 export { MembersDialog } from './site-conversation/members';
 export { SiteWorkspace } from './site-workspace';
 export { useTextContextMenu } from './use-text-context-menu';

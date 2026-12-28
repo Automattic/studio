@@ -519,10 +519,26 @@ export interface SiteChannel {
 	threads: SiteConversationSummary[];
 }
 
-export type SiteChannelAction = 'listChannels' | 'openChannel' | 'readChannelConversation';
+export interface SiteChannelThread extends SiteConversationSummary {
+	messageCount?: number;
+	joined: boolean;
+}
+
+export interface SiteChannelThreadsPage {
+	threads: SiteChannelThread[];
+	nextOffset: number | null;
+}
+
+export type SiteChannelAction =
+	| 'listChannels'
+	| 'openChannel'
+	| 'readChannelConversation'
+	| 'listChannelThreads'
+	| 'setThreadJoined';
 
 export interface SiteConversation {
 	id: string;
+	title?: string;
 	updatedAt?: string;
 	channelId?: string;
 	isMain?: boolean;

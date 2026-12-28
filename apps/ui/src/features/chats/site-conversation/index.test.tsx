@@ -198,6 +198,157 @@ it.each( [
 	}
 );
 
+const threadPath = '/sites/wpcom:123/conversations/lunch';
+const lunch = () => ( { id: 'lunch', title: 'Lunch plans', updatedAt: new Date().toISOString() } );
+
+function setupThreads( { path, joined = false }: { path?: string; joined?: boolean } = {} ) {
+	const app = setup( { path } );
+	const thread = lunch();
+	const channels = ( isJoined: boolean ) => [
+		{
+			id: '42',
+			name: 'Kitchen',
+			mainConversationId: 'main',
+			threads: isJoined ? [ thread ] : [],
+		},
+	];
+	const run = async ( _provider: string, action: string, input?: Record< string, string > ) => {
+		switch ( action ) {
+			case 'listChannels':
+				return channels( joined );
+			case 'listChannelThreads':
+				return input?.offset === '0'
+					? {
+							threads: [
+								{ ...thread, messageCount: 2, joined },
+								{ id: 'breakfast', title: 'Breakfast', joined: true, updatedAt: FIRST },
+							],
+							nextOffset: 30,
+					  }
+					: { threads: [ { id: 'dinner', title: 'Dinner', joined: false } ], nextOffset: null };
+			case 'readChannelConversation':
+				return input?.conversation === 'main'
+					? { id: 'main', channelId: '42', isMain: true, messages: [] }
+					: { ...thread, channelId: '42', messages };
+			default:
+				return null;
+		}
+	};
+	app.connector.runSitesAction.mockImplementation( run );
+	app.connector.getSiteConversation.mockRejectedValue( new Error( 'Not found' ) );
+	return { ...app, run, channels };
+}
+
+it( 'opens and pages through the channel’s threads on demand, then locates an unjoined thread in the sidebar', async () => {
+	const { connector, user } = setupThreads();
+	await user.click( await row( /^Kitchen$/ ) );
+	const header = within( screen.getByRole( 'banner' ) );
+	const button = await header.findByRole( 'button', { name: 'Threads' } );
+	expect( header.getByText( 'Kitchen' ) ).toBeVisible();
+	expect( header.getByRole( 'button', { name: /Bakery/ } ) ).toBeVisible();
+	expect( header.getByRole( 'button', { name: 'Members' } ) ).toBeVisible();
+	expect(
+		connector.runSitesAction.mock.calls.some( ( [ , action ] ) => action === 'listChannelThreads' )
+	).toBe( false );
+	button.focus();
+	await user.keyboard( '{Enter}' );
+	const dialog = within( await screen.findByRole( 'dialog', { name: 'Threads' } ) );
+	const list = within( await dialog.findByRole( 'group', { name: 'Channel threads' } ) );
+	const [ first, second ] = list.getAllByRole( 'button' );
+	expect( first ).toHaveAccessibleName( 'Lunch plans' );
+	expect( first ).toHaveAccessibleDescription( /^2 messages · .+/ );
+	expect( second ).toHaveAccessibleName( 'Breakfast' );
+	expect( second ).toHaveAccessibleDescription( /Joined/ );
+	expect( second ).not.toHaveAccessibleDescription( /messages/ );
+	await user.click( dialog.getByRole( 'button', { name: 'Load more' } ) );
+	expect( await list.findByRole( 'button', { name: 'Dinner' } ) ).toBeVisible();
+	expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'listChannelThreads', {
+		site: '123',
+		channel: '42',
+		offset: '30',
+	} );
+	first.focus();
+	await user.keyboard( '{Enter}' );
+	expect( await row( /^Lunch plans$/ ) ).toHaveAttribute( 'aria-current', 'page' );
+	const threadHeader = within( screen.getByRole( 'banner' ) );
+	expect( threadHeader.getByText( 'Lunch plans' ) ).toBeVisible();
+	expect( await threadHeader.findByRole( 'button', { name: 'Join' } ) ).toBeVisible();
+	await user.click( threadHeader.getByRole( 'link', { name: 'Kitchen' } ) );
+	expect( await screen.findByRole( 'button', { name: 'Threads' } ) ).toBeVisible();
+	expect( screen.queryByRole( 'button', { name: 'Lunch plans' } ) ).not.toBeInTheDocument();
+} );
+
+it.each( [
+	{ action: 'Join', joined: false, fails: false },
+	{ action: 'Join', joined: false, fails: true },
+	{ action: 'Leave from header', joined: true, fails: false },
+	{ action: 'Leave from sidebar', joined: true, fails: true },
+] )(
+	'$action updates the sidebar despite an in-flight poll (site refuses: $fails)',
+	async ( { action, joined, fails } ) => {
+		const { user, connector, run, channels, history } = setupThreads( {
+			path: threadPath,
+			joined,
+		} );
+		const header = within( await screen.findByRole( 'banner' ) );
+		const hasSidebarActions = () =>
+			screen.queryByRole( 'button', { name: 'Thread actions for Lunch plans' } );
+		let finishPoll!: ( result: ReturnType< typeof channels > ) => void;
+		let finishWrite!: ( result: { joined: boolean } ) => void;
+		let rejectWrite!: ( error: Error ) => void;
+		await row( /^Lunch plans$/ );
+		connector.runSitesAction.mockImplementation( ( provider, name, input ) => {
+			if ( name === 'listChannels' )
+				return new Promise( ( resolve ) => {
+					finishPoll = resolve;
+				} );
+			if ( name === 'setThreadJoined' )
+				return new Promise( ( resolve, reject ) => {
+					finishWrite = resolve;
+					rejectWrite = reject;
+				} );
+			return run( provider, name, input );
+		} );
+		await pass( 30_100 );
+		expect( finishPoll ).toBeTypeOf( 'function' );
+		if ( joined ) {
+			const trigger =
+				action === 'Leave from sidebar'
+					? hasSidebarActions()!
+					: header.getByRole( 'button', { name: 'Thread actions' } );
+			trigger.focus();
+			await user.keyboard( '{Enter}' );
+			const leave = await screen.findByRole( 'menuitem', { name: 'Leave thread' } );
+			expect( leave ).toHaveFocus();
+			await user.keyboard( '{Enter}' );
+		} else {
+			await user.click( header.getByRole( 'button', { name: 'Join' } ) );
+		}
+		await waitFor( () =>
+			expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'setThreadJoined', {
+				site: '123',
+				conversation: 'lunch',
+				joined: String( ! joined ),
+			} )
+		);
+		const expectMembership = ( isJoined: boolean ) =>
+			waitFor( () => expect( !! hasSidebarActions() ).toBe( isJoined ) );
+		await expectMembership( ! joined );
+		await act( async () => finishPoll( channels( joined ) ) );
+		await expectMembership( ! joined );
+		if ( fails ) {
+			await act( async () => rejectWrite( new Error( 'The site refused this change.' ) ) );
+			expect( await screen.findByText( 'The site refused this change.' ) ).toBeVisible();
+		} else {
+			await act( async () => finishWrite( { joined: ! joined } ) );
+		}
+		await expectMembership( fails ? joined : ! joined );
+		expect( decodeURIComponent( history.location.pathname ) ).toBe( threadPath );
+		expect( await row( /^Lunch plans$/ ) ).toHaveAttribute( 'aria-current', 'page' );
+		expect( screen.getByText( 'Is the menu live?' ) ).toBeVisible();
+	}
+);
+
 it( 'offers to retry a conversation the site can’t return', async () => {
 	const { connector, user } = setup( { path: '/' } );
 	connector.getSiteConversation
@@ -207,6 +358,9 @@ it( 'offers to retry a conversation the site can’t return', async () => {
 	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( 'could not load' );
 	await user.click( screen.getByRole( 'button', { name: 'Retry' } ) );
 	expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
+	const header = within( screen.getByRole( 'banner' ) );
+	expect( header.queryByRole( 'button', { name: 'Threads' } ) ).not.toBeInTheDocument();
+	expect( header.queryByRole( 'button', { name: 'Join' } ) ).not.toBeInTheDocument();
 } );
 
 it( 'asks the site for nothing when multiplayer mode is off', async () => {

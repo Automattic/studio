@@ -15,9 +15,10 @@ import { useEffect, useState } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
 import { isSiteConversationUnread, useOpenChannel } from '@/data/queries/use-site-conversations';
 import { useRevealSiteChat } from '@/data/use-open-site';
+import { ThreadActions } from '@/features/chats';
 import { SiteConversationRow } from './site-conversation-row';
 import styles from './style.module.css';
-import type { SiteDetails } from '@/data/core';
+import type { SiteConversationSummary, SiteDetails } from '@/data/core';
 import type { SiteChannel } from '@studio/providers';
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -26,6 +27,7 @@ export function NativeChannelRow( {
 	site,
 	channel,
 	activeId,
+	activeThread,
 	expanded,
 	onToggle,
 	onExpand,
@@ -34,6 +36,7 @@ export function NativeChannelRow( {
 	site: SiteDetails;
 	channel: SiteChannel;
 	activeId?: string;
+	activeThread?: SiteConversationSummary;
 	expanded: boolean;
 	onToggle: () => void;
 	onExpand: () => void;
@@ -65,6 +68,9 @@ export function NativeChannelRow( {
 		( thread ) => listed.has( thread.id ) || thread.id === activeId
 	);
 	const active = !! activeId && channel.mainConversationId === activeId;
+	if ( ! active && activeThread && ! visible.some( ( thread ) => thread.id === activeThread.id ) ) {
+		visible.push( activeThread );
+	}
 	return (
 		<SidebarMenuItem className={ styles.site }>
 			<SidebarMenuRow className={ styles.channelRow }>
@@ -125,6 +131,17 @@ export function NativeChannelRow( {
 								conversation={ thread }
 								active={ activeId === thread.id }
 								onOpen={ openChat }
+								actions={
+									channel.threads.some( ( row ) => row.id === thread.id ) ? (
+										<ThreadActions
+											site={ site }
+											channelId={ channel.id }
+											thread={ thread }
+											joined
+											sidebar
+										/>
+									) : undefined
+								}
 								thread
 							/>
 						) ) }

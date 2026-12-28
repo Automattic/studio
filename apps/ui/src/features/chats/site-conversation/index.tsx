@@ -1,18 +1,21 @@
 import { getMentions, mentionPattern } from '@studio/agent/protocol/bot-mention';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
-import { Button } from '@studio/ds';
+import { Button, ToolbarButton } from '@studio/ds';
+import { ChevronRightIcon } from '@studio/ds/icons';
 import { DEFAULT_PROVIDER_ID, getDefaultAiModel } from '@studio/providers';
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { Fragment, useState, type ReactNode } from 'react';
-import { showToast } from '@/data/app-messages';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
+import { errorMessage, showToast, toast } from '@/data/app-messages';
 import { useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useSiteApprovals } from '@/data/queries/use-site-approvals';
 import { useSiteMembers, useSitePeople } from '@/data/queries/use-site-members';
 import {
 	SendError,
 	useConversationAgents,
+	useConversationChannel,
+	useOpenChannel,
 	useSendToSiteConversation,
 	useSiteConversation,
 } from '@/data/queries/use-site-conversations';
@@ -25,6 +28,8 @@ import sessionStyles from '@/features/chats/session-view/style.module.css';
 import { useAnchoredScroll } from '@/features/chats/session-view/use-anchored-scroll';
 import { Composer, hasComposerDraft, pendingComposerDraftSlot } from '@/features/composer';
 import { ApprovalCard } from './approval-card';
+import { ChannelThreads } from './channel-threads';
+import { ThreadActions } from './thread-actions';
 import { MembersButton, MembersDialog } from './members';
 import styles from './style.module.css';
 import type { SiteConversation, SiteDetails } from '@/data/core';
@@ -120,6 +125,16 @@ export function SiteConversationView( {
 	const site = useWorkspaceSites()?.find( ( candidate ) => candidate.id === siteId );
 	const query = useSiteConversation( site, conversationId );
 	const { data, isError, isFetching, refetch } = query;
+	const channel = useConversationChannel( site, conversationId, data?.channelId );
+	const isChannel = !! channel && ( data?.isMain || channel.mainConversationId === conversationId );
+	const joinedThread = channel?.threads.find( ( thread ) => thread.id === conversationId );
+	const channelName = channel?.name || __( 'Untitled channel' );
+	const threadName = data?.title || joinedThread?.title || __( 'Untitled thread' );
+	const openChannel = useOpenChannel();
+	const navigate = useNavigate();
+	const [ openingChannel, setOpeningChannel ] = useState( false );
+	const threadsButton = useRef< HTMLButtonElement >( null );
+	const [ browsing, setBrowsing ] = useState< string >();
 	const { sending, send } = useSendToSiteConversation( site, query );
 	const agents = useConversationAgents( site );
 	const people = useSitePeople( site, conversationId, !! data );
@@ -179,6 +194,10 @@ export function SiteConversationView( {
 			<span>
 				{ data
 					? __( 'New messages could not load from the site.' )
+					: isChannel
+					? __( 'This channel could not load from the site.' )
+					: channel
+					? __( 'This thread could not load from the site.' )
 					: __( 'This conversation could not load from the site.' ) }
 			</span>
 			{ isError ? (
@@ -196,18 +215,96 @@ export function SiteConversationView( {
 					start={ headerStart }
 					site={ site }
 					live
-					end={
-						data && site ? (
-							<MembersButton>
-								{ ( close ) => (
-									<SiteMembersDialog
-										site={ site }
-										conversationId={ conversationId }
-										onClose={ close }
-									/>
+					context={
+						site &&
+						channel && (
+							<div className={ styles.breadcrumb }>
+								<ChevronRightIcon aria-hidden="true" />
+								{ isChannel ? (
+									<span aria-current="page">{ channelName }</span>
+								) : channel.mainConversationId ? (
+									<Link
+										to="/sites/$siteId/conversations/$conversationId"
+										params={ { siteId, conversationId: channel.mainConversationId } }
+									>
+										{ channelName }
+									</Link>
+								) : (
+									<ToolbarButton
+										loading={ openingChannel }
+										onClick={ async () => {
+											setOpeningChannel( true );
+											try {
+												const id = await openChannel( site, channel );
+												await navigate( {
+													to: '/sites/$siteId/conversations/$conversationId',
+													params: { siteId, conversationId: id },
+												} );
+											} catch ( error ) {
+												toast.error( __( 'Couldn’t open the channel' ), {
+													description: errorMessage( error ),
+												} );
+											} finally {
+												setOpeningChannel( false );
+											}
+										} }
+									>
+										{ channelName }
+									</ToolbarButton>
 								) }
-							</MembersButton>
-						) : null
+								{ ! isChannel && (
+									<>
+										<ChevronRightIcon aria-hidden="true" />
+										<span aria-current="page">{ threadName }</span>
+									</>
+								) }
+							</div>
+						)
+					}
+					end={
+						<>
+							{ site && channel && isChannel && (
+								<>
+									<ToolbarButton
+										ref={ threadsButton }
+										onClick={ () => setBrowsing( conversationId ) }
+									>
+										{ __( 'Threads' ) }
+									</ToolbarButton>
+									{ browsing === conversationId && (
+										<ChannelThreads
+											site={ site }
+											channelId={ channel.id }
+											returnFocus={ threadsButton }
+											onClose={ () => setBrowsing( undefined ) }
+										/>
+									) }
+								</>
+							) }
+							{ site && channel && ! isChannel && data && (
+								<ThreadActions
+									site={ site }
+									channelId={ channel.id }
+									thread={ {
+										id: data.id,
+										title: threadName,
+										updatedAt: data.updatedAt ?? joinedThread?.updatedAt,
+									} }
+									joined={ !! joinedThread }
+								/>
+							) }
+							{ data && site ? (
+								<MembersButton>
+									{ ( close ) => (
+										<SiteMembersDialog
+											site={ site }
+											conversationId={ conversationId }
+											onClose={ close }
+										/>
+									) }
+								</MembersButton>
+							) : null }
+						</>
 					}
 				/>
 			}

@@ -746,7 +746,9 @@ describe( 'sidebar site list', () => {
 		expect( added ).not.toBeInTheDocument();
 		await act( () => history.push( '/sites/wpcom%3A41/conversations/lunch' ) );
 		const threads = within( await site.findByRole( 'group', { name: 'Kitchen threads' } ) );
-		expect( threads.getByRole( 'button', { name: 'Lunch plans', current: 'page' } ) ).toBeVisible();
+		expect(
+			await threads.findByRole( 'button', { name: 'Lunch plans', current: 'page' } )
+		).toBeVisible();
 	} );
 
 	it( 'marks only what the channel lists, and lists the thread of a mention', async () => {

@@ -9,6 +9,7 @@ import { toSelectedBlueprint } from '@/features/sites/blueprint-selection';
 import { getBlueprintPreviewUrl } from './blueprint-catalog';
 import styles from './blueprint-gallery.module.css';
 import { useAddSite } from './context';
+import dialogStyles from './style.module.css';
 import type { SelectedBlueprint } from '@/features/sites/blueprint-selection';
 import type { LibraryBlueprint } from '@studio/blueprints';
 
@@ -46,6 +47,9 @@ export function BlueprintDetails( {
 			{ actions
 				? createPortal(
 						<>
+							<div className={ dialogStyles.progress } role="status">
+								{ busy ? __( 'Adding site…' ) : null }
+							</div>
 							<Button
 								disabled={ busy }
 								onClick={ () => {
@@ -66,6 +70,7 @@ export function BlueprintDetails( {
 								ref={ createButton }
 								data-tour="create-blueprint"
 								variant="accent"
+								loadingMode="replace"
 								loading={ busy }
 								onClick={ () => {
 									void connector
@@ -78,11 +83,7 @@ export function BlueprintDetails( {
 									onSelect( toSelectedBlueprint( blueprint ) );
 								} }
 							>
-								{ busy
-									? __( 'Adding site…' )
-									: choosingBlueprint
-									? __( 'Use Blueprint' )
-									: __( 'Add site' ) }
+								{ choosingBlueprint ? __( 'Use Blueprint' ) : __( 'Add site' ) }
 							</Button>
 						</>,
 						actions

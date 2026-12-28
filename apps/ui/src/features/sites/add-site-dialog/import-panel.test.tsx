@@ -274,7 +274,7 @@ describe( 'Add site › Import', () => {
 
 		connector.getFilePath.mockReturnValueOnce( new Promise( () => {} ) );
 		await submit( 'Add site' );
-		expect( within( dialog ).getByRole( 'button', { name: 'Adding site…' } ) ).toBeVisible();
+		expect( within( dialog ).getByText( 'Adding site…' ) ).toBeVisible();
 		expect( within( dialog ).getByRole( 'button', { name: /^Back$/ } ) ).toBeVisible();
 	} );
 
@@ -293,7 +293,7 @@ describe( 'Add site › Import', () => {
 
 		connector.getFilePath.mockReturnValueOnce( new Promise( () => {} ) );
 		await submit( 'Add site' );
-		expect( within( dialog ).getByRole( 'button', { name: 'Adding site…' } ) ).toBeVisible();
+		expect( within( dialog ).getByText( 'Adding site…' ) ).toBeVisible();
 		await waitFor( () => expect( connector.getFilePath ).toHaveBeenCalledTimes( 2 ) );
 	} );
 

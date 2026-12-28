@@ -547,7 +547,10 @@ export function CreateSiteForm( {
 	);
 	const actions = (
 		<>
-			{ advancedTrigger }
+			{ ! isBusy && advancedTrigger }
+			<div className={ styles.progress } role="status">
+				{ isBusy ? submittingLabel : null }
+			</div>
 			{ actionsContainer && (
 				<DialogClose render={ <Button /> } disabled={ isBusy }>
 					{ __( 'Cancel' ) }
@@ -558,10 +561,11 @@ export function CreateSiteForm( {
 				type="submit"
 				form={ formId }
 				disabled={ ! canStartSubmit || isQueueActive }
+				loadingMode="replace"
 				loading={ isBusy }
 				data-testid="create-site-submit"
 			>
-				{ isBusy ? submittingLabel : submitLabel }
+				{ submitLabel }
 			</Button>
 		</>
 	);

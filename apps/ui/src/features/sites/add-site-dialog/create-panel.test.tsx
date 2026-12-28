@@ -128,8 +128,8 @@ describe( 'Add site › blank setup', () => {
 			expect( connector.generateProposedSitePath ).toHaveBeenCalledWith( 'My bakery' )
 		);
 		await createSite( dialog );
-		const creating = within( dialog ).getByRole( 'button', { name: 'Creating site…' } );
-		expect( within( creating ).getByText( 'Creating site…' ) ).toBeVisible();
+		const creating = within( dialog ).getByRole( 'button', { name: 'Create site' } );
+		expect( within( dialog ).getByText( 'Creating site…' ) ).toHaveRole( 'status' );
 		expect( creating ).toHaveAttribute( 'aria-busy', 'true' );
 
 		fireEvent.change( screen.getByLabelText( 'Upload attachments' ), {

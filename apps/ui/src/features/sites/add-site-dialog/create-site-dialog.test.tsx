@@ -1075,8 +1075,8 @@ describe( 'Add site flow', () => {
 		);
 		const addingButton = within(
 			screen.getByRole( 'dialog', { name: 'Add a WordPress' } )
-		).getByRole( 'button', { name: 'Adding site…' } );
-		expect( within( addingButton ).getByText( 'Adding site…' ) ).toBeVisible();
+		).getByRole( 'button', { name: 'Add site' } );
+		expect( screen.getByText( 'Adding site…' ) ).toHaveRole( 'status' );
 		expect( addingButton ).toHaveAttribute( 'aria-busy', 'true' );
 		expect( addingButton ).toHaveAttribute( 'aria-disabled', 'true' );
 		fireEvent.click( addingButton );

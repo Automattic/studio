@@ -1,0 +1,50 @@
+import { describe, expect, it, vi } from 'vitest';
+import { settleHeldChange } from 'cli/ai/site-tool-approval';
+import type { AskUserQuestion } from '@studio/agent/core/types';
+
+const HELD = {
+	staged: true,
+	action_id: 'act_1',
+	type: 'approval_required',
+	payload: {
+		action_id: 'act_1',
+		summary: 'Edit “About”',
+		preview: { originalContent: 'Open 9–5', replacementContent: 'Open 9–6' },
+		apply_input: { post_id: 5 },
+	},
+};
+
+describe( 'settleHeldChange', () => {
+	it.each( [
+		[ 'Approve', false, 'accept', /^Approved/ ],
+		[ 'Decline', false, 'reject', /^Not approved/ ],
+		[ 'Make it 7 instead', false, 'reject', /Make it 7 instead/ ],
+		[ 'Approve', true, 'reject', /nobody is watching/ ],
+	] )(
+		'gives the site the answer %s (unattended: %s)',
+		async ( answer, unattended, decision, told ) => {
+			const askUser = vi.fn( async ( [ { question } ]: AskUserQuestion[] ) => ( {
+				[ question ]: answer,
+			} ) );
+			const resolve = vi.fn( async () => undefined );
+			expect( await settleHeldChange( HELD, { askUser, resolve, unattended } ) ).toMatch( told );
+			expect( askUser.mock.calls[ 0 ][ 0 ][ 0 ] ).toMatchObject( {
+				question: 'Approve: Edit “About”?',
+				confirmation: { details: [ 'Before: Open 9–5', 'After: Open 9–6' ] },
+			} );
+			expect( resolve ).toHaveBeenCalledExactlyOnceWith( 'act_1', decision );
+		}
+	);
+
+	it( 'declines when the chat is stopped, and leaves other results alone', async () => {
+		const resolve = vi.fn( async () => undefined );
+		const askUser = vi.fn().mockRejectedValue( new Error( 'Stopped' ) );
+		const options = { askUser, resolve, unattended: false };
+		await expect( settleHeldChange( HELD, options ) ).rejects.toThrow( 'Stopped' );
+		expect( resolve ).toHaveBeenCalledExactlyOnceWith( 'act_1', 'reject' );
+
+		const result = { title: 'Opening night' };
+		expect( await settleHeldChange( result, options ) ).toBe( result );
+		expect( askUser ).toHaveBeenCalledOnce();
+	} );
+} );

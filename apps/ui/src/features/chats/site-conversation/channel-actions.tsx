@@ -217,7 +217,7 @@ function LiveChannelActions( {
 			) }
 			{ editing && (
 				<ChannelDialog
-					sites={ [ site ] }
+					site={ site }
 					channel={ channel }
 					returnFocus={ trigger }
 					onClose={ () => setEditing( false ) }

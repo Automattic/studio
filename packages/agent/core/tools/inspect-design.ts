@@ -79,6 +79,7 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 							viewportWidth: inspection.viewportWidth,
 							...( args.colorScheme ? { colorScheme: args.colorScheme } : {} ),
 							...( browserCheck ? { warning: browserCheckWarning( browserCheck ) } : {} ),
+							...( inspection.sidewaysScroll ? { sidewaysScroll: inspection.sidewaysScroll } : {} ),
 							selectors: report,
 							...( hover ? { hover } : {} ),
 						},

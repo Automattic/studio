@@ -1,4 +1,5 @@
 import { pageBrowser, pageBrowserCheck, type PageSignIn } from '@studio/agent/core/pages';
+import { sidewaysScroll } from '@studio/agent/core/sideways-scroll';
 
 /**
  * Viewports mirror `take_screenshot` so the DOM the agent inspects matches the
@@ -227,6 +228,7 @@ export async function inspectPage(
 		return {
 			viewportWidth: INSPECT_VIEWPORTS[ viewport ].width,
 			browserCheck,
+			sidewaysScroll: await sidewaysScroll( page ),
 			selectors: report,
 			hover,
 		};

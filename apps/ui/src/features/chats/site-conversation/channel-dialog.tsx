@@ -41,22 +41,20 @@ import type { SiteDetails } from '@/data/core';
 import type { SiteChannel, SiteChannelSettings } from '@studio/providers';
 
 export function ChannelDialog( {
-	sites,
+	site,
 	channel,
 	returnFocus,
 	onClose,
 	onCreated,
 	local,
 }: {
-	sites: SiteDetails[];
+	site?: SiteDetails;
 	local?: { name?: string; setup?: boolean; save: ( name: string ) => Promise< void > };
 	channel?: SiteChannel;
 	returnFocus: RefObject< HTMLButtonElement | null >;
 	onClose: () => void;
 	onCreated?: ( site: SiteDetails, id: string ) => void;
 } ) {
-	const [ siteId, setSiteId ] = useState( sites[ 0 ]?.id );
-	const site = sites.find( ( row ) => row.id === siteId ) ?? sites[ 0 ];
 	const { data: liveSites } = useLiveSites();
 	const [ original ] = useState< SiteChannelSettings >( () => ( {
 		name: local?.name ?? channel?.name ?? '',
@@ -216,19 +214,6 @@ export function ChannelDialog( {
 								<FieldError id={ `${ id }-error` }>{ __( 'Enter a channel name' ) }</FieldError>
 							) }
 						</Field>
-						{ sites.length > 1 && (
-							<ChannelSelect
-								id={ `${ id }-site` }
-								label={ __( 'Organization' ) }
-								items={ sites.map( ( row ) => ( {
-									value: row.id,
-									label: getRemoteSiteName( row.liveRemote!.site ),
-								} ) ) }
-								value={ site.id }
-								disabled={ disabled }
-								onChange={ setSiteId }
-							/>
-						) }
 						{ ! local && ! channel && (
 							<Button
 								variant="ghost"

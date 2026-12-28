@@ -38,6 +38,7 @@ export const syncSiteSchema = z.object( {
 	localVersionId: z.string().nullable().optional(),
 	launchStatus: z.string().optional(),
 	visibility: z.enum( [ 'private', 'coming-soon', 'public' ] ).optional(),
+	hasChannels: z.boolean().optional(),
 	agents: z
 		.array(
 			z.object( {

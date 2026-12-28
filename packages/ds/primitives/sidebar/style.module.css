@@ -134,7 +134,9 @@
 		background-color: var( --hover );
 	}
 
-	.label:has( + [data-slot='notification-dot'] ) {
+	.label:has(
+			+ :is( [data-slot='notification-dot'], [data-slot='badge'][data-size='count'][role='img'] )
+		) {
 		font-weight: var( --sidebar-unread-label-weight, inherit );
 	}
 

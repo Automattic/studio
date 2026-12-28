@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getSettingsWpConfigConstants } from '@studio/common/lib/wp-config-constants';
 import { parse as parseShellCommand } from 'shell-quote';
+import { isWriteAccessError } from 'cli/lib/access-denied';
 import {
 	getBlueprintsPharPath,
 	getPhpBinaryPath,
@@ -62,11 +63,6 @@ function writeBlueprintRunnerPrependFile( wpCliCommand: string ): string {
 	const prependPath = path.join( dir, 'prepend.php' );
 	fs.writeFileSync( prependPath, getBlueprintRunnerPrependContent( wpCliCommand ) );
 	return prependPath;
-}
-
-function isWriteAccessError( error: unknown ): boolean {
-	const code = ( error as NodeJS.ErrnoException )?.code;
-	return code === 'EACCES' || code === 'EPERM' || code === 'EROFS';
 }
 
 // blueprints.phar fails the whole Blueprint on an unknown feature rather than ignoring it.

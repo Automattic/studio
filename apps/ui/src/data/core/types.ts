@@ -82,6 +82,7 @@ import type {
 	SiteConversation,
 	SiteConversationMessage,
 	SiteConversationSummary,
+	SiteMention,
 	SiteCreationVisibility,
 	SiteActivationStep,
 	SiteActivationResult,
@@ -148,9 +149,10 @@ export interface SiteDetails {
 	liveCreatedAt?: string;
 	liveVisibility?: 'public' | 'coming-soon' | 'private';
 	agents?: SiteAgent[];
+	hasChannels?: boolean;
 	// What the user does on the provider before the agent can work on this live site.
 	liveIssue?: { message: string; link: SiteLink };
-	// The user can chat with this live site's agents but can't change the site.
+	// The user can access channels or bots, but can't change the site.
 	agentsOnly?: boolean;
 	wpcomDashboardUrl?: string;
 	// The provider's record of this live site, for actions taken on the provider from Studio.
@@ -517,6 +519,14 @@ export interface Connector {
 		input: Record< string, string >
 	): Promise< ProviderSites[ SitesProviderId ] >;
 	// Runs one of the provider's actions on the computer, for its connect form.
+	notifySiteMentions?( batch: {
+		siteId: string;
+		account: number | null;
+		mentions: ( SiteMention & { unseen: boolean } )[];
+	} ): Promise< void >;
+	onOpenSiteConversation?(
+		listener: ( target: { siteId: string; conversationId: string } ) => void
+	): () => void;
 	runSitesAction(
 		provider: SitesProviderId,
 		action: string,

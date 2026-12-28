@@ -1,4 +1,5 @@
 import {
+	Badge,
 	NotificationDot,
 	SidebarMenuButton,
 	SidebarMenuItem,
@@ -17,6 +18,7 @@ export function SiteConversationRow( {
 	siteId,
 	conversation,
 	active,
+	mentioned,
 	onOpen,
 	thread,
 	standalone,
@@ -25,6 +27,7 @@ export function SiteConversationRow( {
 	siteId: string;
 	conversation: SiteConversationSummary;
 	active: boolean;
+	mentioned?: boolean;
 	onOpen?: () => void;
 	thread?: boolean;
 	standalone?: boolean;
@@ -50,7 +53,11 @@ export function SiteConversationRow( {
 				{ conversation.title ||
 					( thread ? __( 'Untitled thread' ) : __( 'Untitled conversation' ) ) }
 			</SidebarMenuLabel>
-			{ ! active && isSiteConversationUnread( siteId, conversation, thread ) ? (
+			{ ! active && mentioned ? (
+				<Badge variant="accent" size="count" role="img" aria-label={ __( 'You were mentioned' ) }>
+					@
+				</Badge>
+			) : ! active && isSiteConversationUnread( siteId, conversation, thread ) ? (
 				<NotificationDot position="end" label={ __( 'Unread' ) } />
 			) : null }
 		</SidebarMenuButton>

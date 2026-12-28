@@ -342,9 +342,12 @@ function studio_delete_bot( $id ) {
 	return studio_list_bots();
 }
 
-// Everything the bot is and knows, without saved credentials.
+// Everything the bot is and knows, without saved credentials. Its picture is a file only this home
+// serves, so it's left out.
 function studio_export_bot( $id ) {
-	return studio_run( 'datamachine/export-agent', array( 'agent' => studio_find_bot( $id )['agent_slug'], 'profile' => 'move', 'format' => 'inline' ) )['bundle'];
+	$bundle = studio_run( 'datamachine/export-agent', array( 'agent' => studio_find_bot( $id )['agent_slug'], 'profile' => 'move', 'format' => 'inline' ) )['bundle'];
+	unset( $bundle['agent']['agent_config']['icon_url'] );
+	return $bundle;
 }
 
 function studio_leave_out_bot( $id ) {

@@ -459,7 +459,8 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 
 **1. Everyday use.**
 
-- [ ] Each bot's owner, runtime and access in the Bots screen, and installing a bot from it
+- [ ] Who can chat with each live site's bot, in the Bots screen ([#7273](https://github.com/Automattic/studio/issues/7273))
+- [ ] Each bot's owner and runtime in the Bots screen, and installing a bot from it
 - [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): what each change did to the site ([#6682](https://github.com/Automattic/studio/pull/6682), draft), and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
 - [ ] Approvals in a local site's chats
 - [ ] The same "are you sure?" check for every bot, using the decision model WordPress.com hosts
@@ -470,7 +471,7 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
-- [ ] Channels without a site on the person's computer
+- [ ] Channels without a site on the person's computer ([#7271](https://github.com/Automattic/studio/issues/7271))
 - [ ] Changing a bot's answering settings by asking it, in local chats
 - [ ] Channels linked to several sites and accounts
 - [ ] **Add bot** on a live site

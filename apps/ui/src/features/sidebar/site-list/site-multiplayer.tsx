@@ -1,4 +1,13 @@
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuLabel } from '@studio/ds';
+import {
+	NotificationDot,
+	SidebarMenu,
+	SidebarMenuButton,
+	SidebarMenuItem,
+	SidebarMenuLabel,
+} from '@studio/ds';
+import { ChevronDownIcon, ChevronRightIcon } from '@studio/ds/icons';
+import { useSiteAgentActivity } from '@/data/agent-runs/use-agent-run';
+import { ChatRow } from './chat-row';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useState } from 'react';
 import {
@@ -156,6 +165,8 @@ export function SiteMultiplayer( {
 	expandedChannels,
 	onChannelExpand,
 	onOpen,
+	chats,
+	activeSessionId,
 }: {
 	site: SiteDetails;
 	name: string;
@@ -164,16 +175,15 @@ export function SiteMultiplayer( {
 	expandedChannels: ReadonlySet< string >;
 	onChannelExpand: ( id: string, open: boolean ) => void;
 	onOpen?: () => void;
+	chats: AiSessionSummary[];
+	activeSessionId?: string;
 } ) {
 	const revealChat = useRevealSiteChat();
 	const openChat = () => {
 		revealChat( site.id );
 		onOpen?.();
 	};
-	const [ count, setCount ] = useState( 5 );
-	const visibleChats = content.botChats.filter(
-		( chat, index ) => index < count || chat.id === activeId
-	);
+
 	return (
 		<SidebarMenu
 			className={ styles.siteConversations }
@@ -219,24 +229,80 @@ export function SiteMultiplayer( {
 					standalone
 				/>
 			) ) }
-			{ visibleChats.map( ( chat ) => (
-				<SiteConversationRow
-					key={ `chat:${ chat.id }` }
-					siteId={ site.id }
-					conversation={ chat }
-					mentioned={ content.mentions?.some( ( mention ) => mention.conversationId === chat.id ) }
-					active={ activeId === chat.id }
-					onOpen={ openChat }
-					standalone
-				/>
-			) ) }
-			{ visibleChats.length < content.botChats.length && (
-				<SidebarMenuItem>
-					<SidebarMenuButton muted inset onClick={ () => setCount( count + 10 ) }>
-						<SidebarMenuLabel>{ __( 'Show more' ) }</SidebarMenuLabel>
-					</SidebarMenuButton>
-				</SidebarMenuItem>
-			) }
+			<EarlierChats
+				chats={ chats }
+				activeSessionId={ activeSessionId }
+				onOpen={ onOpen }
+				active={ content.botChats.some( ( chat ) => chat.id === activeId ) }
+				unread={ content.botChats.some(
+					( chat ) => chat.id !== activeId && isSiteConversationUnread( site.id, chat )
+				) }
+				extra={ content.botChats.map( ( chat ) => (
+					<SiteConversationRow
+						key={ `chat:${ chat.id }` }
+						siteId={ site.id }
+						conversation={ chat }
+						mentioned={ content.mentions?.some(
+							( mention ) => mention.conversationId === chat.id
+						) }
+						active={ activeId === chat.id }
+						onOpen={ openChat }
+						standalone
+					/>
+				) ) }
+			/>
 		</SidebarMenu>
+	);
+}
+
+export function EarlierChats( {
+	chats,
+	activeSessionId,
+	onOpen,
+	extra = [],
+	active,
+	unread,
+}: {
+	chats: AiSessionSummary[];
+	activeSessionId?: string;
+	onOpen?: () => void;
+	extra?: React.ReactNode[];
+	active?: boolean;
+	unread?: boolean;
+} ) {
+	const selected = active || chats.some( ( chat ) => chat.id === activeSessionId );
+	const [ expanded, setExpanded ] = useState( !! selected );
+	useEffect( () => {
+		if ( selected ) setExpanded( true );
+	}, [ selected ] );
+	const working = useSiteAgentActivity( chats.map( ( chat ) => chat.id ) );
+	if ( ! chats.length && ! extra.length ) return null;
+	return (
+		<SidebarMenuItem>
+			<SidebarMenuButton aria-expanded={ expanded } onClick={ () => setExpanded( ! expanded ) }>
+				{ expanded ? <ChevronDownIcon /> : <ChevronRightIcon /> }
+				<SidebarMenuLabel className={ working !== 'idle' ? 'studio-shimmer' : undefined }>
+					{ __( 'Earlier chats' ) }
+				</SidebarMenuLabel>
+				{ ! expanded &&
+					( unread || chats.some( ( chat ) => chat.unread && chat.id !== activeSessionId ) ) && (
+						<NotificationDot position="inline" label={ __( 'Unread' ) } />
+					) }
+			</SidebarMenuButton>
+			{ expanded && (
+				<SidebarMenu className={ styles.channelThreads }>
+					{ chats.map( ( chat ) => (
+						<ChatRow
+							key={ chat.id }
+							session={ chat }
+							active={ chat.id === activeSessionId }
+							nested
+							onOpen={ onOpen }
+						/>
+					) ) }
+					{ extra }
+				</SidebarMenu>
+			) }
+		</SidebarMenuItem>
 	);
 }

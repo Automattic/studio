@@ -6,6 +6,7 @@ import {
 	shell,
 	type WebContents,
 } from 'electron';
+import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { getConfigPath } from '@studio/common/lib/config/store';
 import { getLocalizedLink } from '@studio/common/lib/docs-links';
 import { __ } from '@wordpress/i18n';
@@ -244,7 +245,7 @@ async function getAppMenu( mainWindow: BrowserWindow | null ) {
 			role: 'fileMenu',
 			submenu: [
 				{
-					label: __( 'New chat' ),
+					label: isMultiplayerEnabled() ? __( 'New thread' ) : __( 'New chat' ),
 					accelerator: 'CommandOrControl+Shift+N',
 					click: () => {
 						void sendIpcEventToRenderer( 'new-chat' );

@@ -135,6 +135,7 @@ it.each( [ true, false ] )(
 		mainActivityAt = new Date( Date.now() ).toISOString();
 		await pass( 30_100 );
 		expect( await row( /^Kitchen$/ ) ).toHaveAttribute( 'aria-current', 'page' );
+		await openEarlierChats( user );
 		await user.click( await row( /^Spring menu/ ) );
 		expect( await row( /^Kitchen$/ ) ).toBeVisible();
 		threadActivity = mainActivityAt = new Date( Date.now() ).toISOString();
@@ -220,7 +221,7 @@ it.each( [ 'main', 'thread', 'older', 'added' ] )(
 		await screen.findByText( 'Is the menu live?' );
 		expect( screen.queryByLabelText( 'You were mentioned' ) ).not.toBeInTheDocument();
 		if ( added ) return;
-		await user.click( await row( /^New chat$/ ) );
+		await user.click( await row( /^general$/ ) );
 		await waitFor( () => expect( targetRow ).not.toHaveAttribute( 'aria-current', 'page' ) );
 		expect( screen.queryByLabelText( 'You were mentioned' ) ).not.toBeInTheDocument();
 	}
@@ -245,11 +246,12 @@ it( 'backs off when the site does not support mentions', async () => {
 
 it( 'opens the chat from a desktop mention alert', async () => {
 	const { connector, history } = setup();
-	await row( /^Spring menu/ );
+	expect( await row( /^Earlier chats$/ ) ).toHaveAttribute( 'aria-expanded', 'false' );
 	act( () =>
 		connector.emit( 'onOpenSiteConversation', { siteId: 'wpcom:123', conversationId: 'u1-abc' } )
 	);
 	await waitFor( () => expect( history.location.pathname ).toMatch( /\/conversations\/u1-abc$/ ) );
+	expect( await row( /^Spring menu$/ ) ).toHaveAttribute( 'aria-current', 'page' );
 } );
 
 it( 'marks the first channel someone is added to as unread', async () => {
@@ -258,7 +260,7 @@ it( 'marks the first channel someone is added to as unread', async () => {
 	connector.runSitesAction.mockImplementation( async ( _provider, action ) =>
 		action === 'listChannels' ? channelList( channels ) : null
 	);
-	await row( /^Spring menu/ );
+	await row( /^Earlier chats$/ );
 	channels = [
 		{ id: '42', name: 'Kitchen', mainConversationId: 'main', mainActivityAt: FIRST, threads: [] },
 	];
@@ -618,6 +620,12 @@ it( 'confirms once, keeps a failed deletion, and clears only the deleted channel
 const pass = ( ms: number ) => act( () => vi.advanceTimersByTimeAsync( ms ) );
 const row = ( name: RegExp ) => screen.findByRole( 'button', { name } );
 
+async function openEarlierChats( user: ReturnType< typeof setup >[ 'user' ] ) {
+	await user.click(
+		await screen.findByRole( 'button', { name: /^Earlier chats/, expanded: false } )
+	);
+}
+
 async function openKitchen(
 	conversation: Pick< SiteConversation, 'messages' | 'viewer' >,
 	members: () => SiteMembers | Promise< SiteMembers > = () => ( { members: [], canUpdate: false } )
@@ -732,6 +740,7 @@ it( 'shows the bot’s name, avatar and Bot label above its answer', async () =>
 
 it( 'lists a site’s conversations, marks new messages unread, and follows an open one', async () => {
 	const { connector, receive, user } = setup();
+	await openEarlierChats( user );
 	expect( await row( /^Untitled conversation/ ) ).toBeVisible();
 	const conversation = await row( /^Spring menu/ );
 	expect( within( conversation ).queryByText( 'Unread' ) ).not.toBeInTheDocument();
@@ -756,6 +765,7 @@ it( 'lists a site’s conversations, marks new messages unread, and follows an o
 
 it( 'preloads a listed chat once through the bot that listed it, without marking it read', async () => {
 	const { connector, user } = setup();
+	await openEarlierChats( user );
 	const chat = await row( /^Spring menu/ );
 	await pass( 600 );
 	const reads = () =>
@@ -780,6 +790,7 @@ it( 'shares an in-flight sidebar preload with the chat when opened', async () =>
 		{ id: 'second', updatedAt: LATER },
 		{ id: 'hover', title: 'Hover chat', updatedAt: FIRST },
 	] );
+	await openEarlierChats( user );
 	const chat = await row( /^Hover chat/ );
 	const reads = () =>
 		connector.getSiteConversation.mock.calls.filter( ( call ) => call[ 3 ] === 'hover' );
@@ -797,6 +808,7 @@ it( 'shares an in-flight sidebar preload with the chat when opened', async () =>
 
 it( 'shows the previous messages immediately on reopening while the chat refreshes', async () => {
 	const { connector, history, user } = setup( { gcTime: 5 * 60_000 } );
+	await openEarlierChats( user );
 	await user.click( await row( /^Spring menu/ ) );
 	expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
 	act( () => history.push( '/' ) );
@@ -806,6 +818,7 @@ it( 'shows the previous messages immediately on reopening while the chat refresh
 	const pending = deferred< SiteConversation >();
 	await pass( 6 * 60_000 );
 	connector.getSiteConversation.mockClear().mockReturnValue( pending.promise );
+	await openEarlierChats( user );
 	await user.click( await row( /^Spring menu/ ) );
 	expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
 	await waitFor( () =>
@@ -1019,7 +1032,7 @@ it.each( [ 'unsupported', 'single', 'multiple' ] )(
 			}
 		} );
 		if ( scenario === 'unsupported' ) {
-			await row( /^Spring menu/ );
+			await row( /^Earlier chats$/ );
 			expect( calls( 'listChannels' ) ).toHaveLength( 1 );
 			await user.click( await row( /^Actions for Bakery$/ ) );
 			expect( screen.queryByRole( 'menuitem', { name: 'New channel' } ) ).not.toBeInTheDocument();
@@ -1262,7 +1275,7 @@ it.each( [ 'main', 'thread' ] )( 'opens the linked site from the %s header', asy
 	await user.click( await header.findByRole( 'button', { name: market ? 'Market' : siteUrl } ) );
 	if ( market ) {
 		await waitFor( () =>
-			expect( decodeURIComponent( history.location.pathname ) ).toBe( '/sites/wpcom:456/new' )
+			expect( decodeURIComponent( history.location.pathname ) ).toBe( '/sites/wpcom:456' )
 		);
 		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
 	} else {
@@ -1597,6 +1610,7 @@ it( 'offers to retry a conversation the site can’t return', async () => {
 	const { connector, user } = setup( { path: '/' } );
 	const read = connector.getSiteConversation.getMockImplementation()!;
 	connector.getSiteConversation.mockRejectedValue( new Error( 'Offline' ) );
+	await openEarlierChats( user );
 	await user.click( await row( /^Spring menu/ ) );
 	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( 'could not load' );
 	connector.getSiteConversation.mockImplementation( read );

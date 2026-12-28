@@ -43,6 +43,9 @@ import { isLiveSiteId, useWorkspaceSiteLists } from '@/data/queries/use-live-sit
 import { useSessions } from '@/data/queries/use-sessions';
 import { useOrganizationBots } from '@/data/queries/use-organization-bots';
 import {
+	defaultChannelName,
+	hasDefaultChannel,
+	isDefaultChannelChat,
 	useOrganizationChannels,
 	useOpenOrganizationChat,
 	useChangeOrganizationChannel,
@@ -85,9 +88,10 @@ import {
 import { ChatRow, RetryLoadingChats } from './chat-row';
 import { LiveSiteSection } from './live-site-section';
 import { ChannelRow } from './native-channel-row';
+import { DefaultChannelRow } from './default-channel-row';
 import { useProvideCollapseAll } from './collapse-all';
 import { SiteGroupMenu } from './custom-sections';
-import { SiteMultiplayer, useSidebarMultiplayer } from './site-multiplayer';
+import { EarlierChats, SiteMultiplayer, useSidebarMultiplayer } from './site-multiplayer';
 import { SidebarSelection } from './selection';
 import { OrganizationSwitcher } from './organization-switcher';
 import type { SidebarOrganization } from './sidebar-organization';
@@ -210,11 +214,10 @@ export function SiteList( {
 		saveForForm,
 	} = useSidebarPreferences();
 	const { enabled: multiplayer, siteIds } = organization;
+	const defaultChannels = sections && multiplayer && localMachine;
 	const ownChannels =
-		sections &&
-		multiplayer &&
+		defaultChannels &&
 		! siteIds &&
-		localMachine &&
 		!! connector.getOrganizationChannels &&
 		!! connector.changeOrganizationChannel;
 	const { data: savedChannels } = useOrganizationChannels( ownChannels );
@@ -352,7 +355,8 @@ export function SiteList( {
 	const activeChatNavigation = activeChatIsPinned ? 'pinned' : chatNavigation;
 	const activeChatIsShortcut =
 		activeChatIsPinned ||
-		( activeChatNavigation === 'recent' &&
+		( ! multiplayer &&
+			activeChatNavigation === 'recent' &&
 			showRecentChats &&
 			recentChats.some( ( session ) => session.id === activeSessionId ) );
 	const activeSiteKey = activeChatSiteKey ?? activeContextSiteKey;
@@ -411,16 +415,21 @@ export function SiteList( {
 	useEffect( () => {
 		if ( activeLocalThread ) {
 			openChannels.current?.();
-			setChannelExpanded( 'local', activeLocalThread, true );
+			setChannelExpanded( '', activeLocalThread, true );
 		}
 	}, [ activeLocalThread, activeSessionId ] );
 	const router = useRouter();
-	const openLocalChat = async ( channelId: string, main: boolean ) => {
+	const openLocalChat = async (
+		channelId: string | undefined,
+		main: boolean,
+		site?: SiteDetails
+	) => {
 		const { href } = router.state.location;
-		const sessionId = await openOrganizationChat( channelId, main );
+		const sessionId = await openOrganizationChat( channelId, main, site );
 		// They went elsewhere meanwhile.
 		if ( router.state.location.href !== href ) return;
-		setChannelExpanded( 'local', channelId, true );
+		setChannelExpanded( site?.id ?? '', channelId ?? 'default', true );
+		if ( site ) revealSiteChat( site.id );
 		onSiteOpen?.();
 		await navigate( { to: '/sessions/$sessionId', params: { sessionId } } );
 	};
@@ -534,6 +543,46 @@ export function SiteList( {
 			toggle,
 		]
 	);
+	const activeDefaultThread =
+		! activeChatIsShortcut &&
+		! showingSite &&
+		allSessions?.find(
+			( chat ) => chat.id === activeSessionId && ! chat.channelId && ! chat.archived
+		);
+	const activeDefaultSite = activeDefaultThread ? activeChatSiteKey ?? '' : undefined;
+	useEffect( () => {
+		if ( ! defaultChannels || activeDefaultSite === undefined ) return;
+		if ( activeDefaultSite === '' ) openChannels.current?.();
+		setChannelExpanded( activeDefaultSite, 'default', true );
+	}, [ defaultChannels, activeDefaultSite, activeSessionId ] );
+
+	const renderDefaultChannel = ( site?: SiteDetails ) => {
+		const key = site?.id ?? '';
+		const expanded = expandedChannels.has( `${ key }/channel/default` );
+		const belongs = ( chat: AiSessionSummary ) =>
+			isDefaultChannelChat( chat, orderedSites, site?.id );
+		const threads =
+			( site ? chatsBySite.get( site.id ) : sessions )?.filter(
+				( chat ) =>
+					! chat.archived &&
+					belongs( chat ) &&
+					! pinnedItems.some( ( item ) => item.session?.id === chat.id )
+			) ?? [];
+		return (
+			<DefaultChannelRow
+				name={ defaultChannelName( site ? undefined : savedChannels ) }
+				main={ allSessions?.find( ( chat ) => chat.isChannelMain && belongs( chat ) ) }
+				threads={ threads.sort(
+					( a, b ) => Date.parse( b.updatedAt ) - Date.parse( a.updatedAt )
+				) }
+				activeId={ ! showingSite && ! activeChatIsShortcut ? activeSessionId : undefined }
+				expanded={ expanded }
+				onToggle={ () => setChannelExpanded( key, 'default', ! expanded ) }
+				onSelect={ () => openLocalChat( undefined, true, site ) }
+				onOpen={ onSiteOpen }
+			/>
+		);
+	};
 	const renderSiteRow = ( row: SiteRow, itemProps?: ReorderableItemProps ) => {
 		const ownsActiveChat = row.site.id === activeChatSiteKey;
 		const isChatActive = ownsActiveChat && ! activeChatIsShortcut && ! showingSite;
@@ -562,8 +611,27 @@ export function SiteList( {
 			onReorderChats: reorderChats,
 			onSiteOpen,
 		};
+		const general =
+			defaultChannels &&
+			hasDefaultChannel( row.site ) &&
+			! siteContent.get( row.site.id )?.hasItems &&
+			! itemProps?.[ 'data-reorder-preview' ] &&
+			renderDefaultChannel( row.site );
+		const main =
+			general &&
+			allSessions?.find(
+				( chat ) => chat.isChannelMain && isDefaultChannelChat( chat, orderedSites, row.site.id )
+			);
+		if ( main ) sectionProps.row = { ...row, sessionIds: [ ...row.sessionIds, main.id ] };
 		if ( ! isLiveSiteId( row.site.id ) )
-			return <SiteSection key={ row.site.id } { ...sectionProps } />;
+			return (
+				<SiteSection
+					key={ row.site.id }
+					{ ...sectionProps }
+					channel={ general }
+					channelUnread={ !! main && main.id !== activeSessionId && main.unread }
+				/>
+			);
 		const { site } = row;
 		const content = itemProps?.[ 'data-reorder-preview' ] ? undefined : siteContent.get( site.id );
 		const conversationId =
@@ -574,7 +642,10 @@ export function SiteList( {
 				{ ...sectionProps }
 				rowLabel={ getRowLabel( row ) }
 				conversationActive={ !! conversationId && !! content?.hasActiveConversation }
-				conversationUnread={ content?.unread }
+				conversationUnread={
+					content?.unread || ( !! main && main.id !== activeSessionId && main.unread )
+				}
+				channelLayout={ multiplayer }
 				mentioned={ content?.mentioned }
 				onNewChannel={
 					content?.canCreateChannel
@@ -582,7 +653,8 @@ export function SiteList( {
 						: undefined
 				}
 				multiplayerContent={
-					content?.hasItems && (
+					general ||
+					( content?.hasItems && (
 						<SiteMultiplayer
 							site={ site }
 							name={ getRowLabel( row ) }
@@ -591,8 +663,17 @@ export function SiteList( {
 							expandedChannels={ expandedChannels }
 							onChannelExpand={ ( id, open ) => setChannelExpanded( site.id, id, open ) }
 							onOpen={ onSiteOpen }
+							chats={ sectionProps.chats }
+							activeSessionId={ sectionProps.activeSessionId }
 						/>
-					)
+					) ) ||
+					( multiplayer && ! general && !! sectionProps.chats.length && (
+						<EarlierChats
+							chats={ sectionProps.chats }
+							activeSessionId={ sectionProps.activeSessionId }
+							onOpen={ onSiteOpen }
+						/>
+					) )
 				}
 			/>
 		);
@@ -862,14 +943,10 @@ export function SiteList( {
 			siteRows,
 			chatsBySite,
 			revealed,
-			( siteId ) => !! siteContent.get( siteId )?.hasItems
+			( siteId ) => defaultChannels || !! siteContent.get( siteId )?.hasItems
 		);
 	useProvideCollapseAll( active && canCollapseAll ? collapseAll : undefined );
 
-	const chatSite =
-		currentSite && ( ! siteIds || siteIds.has( currentSite.id ) ) && canStartSiteChat( currentSite )
-			? currentSite
-			: siteRows.find( ( { site } ) => canStartSiteChat( site ) )?.site;
 	const organizationNavigation = sections && organization.enabled && (
 		<>
 			<OrganizationSwitcher
@@ -878,40 +955,27 @@ export function SiteList( {
 					ownChannels && savedChannels?.length === 0 ? setLocalChannelDialog : undefined
 				}
 			/>
-			<SidebarMenu>
-				<SidebarMenuItem>
-					<SidebarMenuButton
-						disabled={ ! chatSite }
-						onClick={ () => {
-							if ( ! chatSite ) return;
-							onSiteOpen?.();
-							openNewChat( chatSite.id );
-						} }
-					>
-						<SquarePenIcon />
-						<SidebarMenuLabel>{ __( 'New chat' ) }</SidebarMenuLabel>
-					</SidebarMenuButton>
-				</SidebarMenuItem>
-			</SidebarMenu>
 		</>
 	);
 
-	const localChannelGroup = ownChannels && (
+	const localChannelGroup = defaultChannels && ! siteIds && (
 		<SiteListGroup
 			id="channels"
 			openRef={ openChannels }
 			title={ __( 'Channels' ) }
-			hidden={ localChannels.length === 0 }
-			itemKeys={ savedChannels?.map( ( channel ) => channel.id ) }
+			itemKeys={ [ 'default', ...localChannels.map( ( channel ) => channel.id ) ] }
 			action={
-				<SidebarIconButton
-					ref={ addChannelButton }
-					icon={ <PlusIcon /> }
-					label={ __( 'Add channel' ) }
-					onClick={ () => setLocalChannelDialog( addChannelButton ) }
-				/>
+				ownChannels && (
+					<SidebarIconButton
+						ref={ addChannelButton }
+						icon={ <PlusIcon /> }
+						label={ __( 'Add channel' ) }
+						onClick={ () => setLocalChannelDialog( addChannelButton ) }
+					/>
+				)
 			}
 		>
+			{ renderDefaultChannel() }
 			<SidebarMenu>
 				{ localChannels.map( ( channel ) => {
 					const chats =
@@ -920,7 +984,7 @@ export function SiteList( {
 						) ?? [];
 					const main = chats.find( ( session ) => session.isChannelMain );
 					const active = !! main && main.id === activeSessionId;
-					const expanded = expandedChannels.has( `local/channel/${ channel.id }` );
+					const expanded = expandedChannels.has( `/channel/${ channel.id }` );
 					return (
 						<ChannelRow
 							key={ channel.id }
@@ -931,7 +995,7 @@ export function SiteList( {
 								( session ) => ! session.isChannelMain && !! session.firstPrompt
 							) }
 							expanded={ expanded }
-							onToggle={ () => setChannelExpanded( 'local', channel.id, ! expanded ) }
+							onToggle={ () => setChannelExpanded( '', channel.id, ! expanded ) }
 							since={ since }
 							unread={ main?.unread && ! active }
 							isThreadUnread={ ( thread ) => !! thread.unread }
@@ -1218,7 +1282,7 @@ export function SiteList( {
 		<SiteListGroup
 			id="recent"
 			title={ __( 'Recent' ) }
-			hidden={ ! showRecentChats || ( recentChats.length === 0 && ! sessionsError ) }
+			hidden={ multiplayer || ! showRecentChats || ( recentChats.length === 0 && ! sessionsError ) }
 			itemKeys={ loaded ? recentChats.map( ( session ) => session.id ) : undefined }
 			action={
 				<>

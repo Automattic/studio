@@ -1,7 +1,13 @@
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import { useMediaQuery } from '@studio/ds/hooks';
 import { useQueryClient } from '@tanstack/react-query';
-import { createRoute, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
+import {
+	createRoute,
+	Outlet,
+	useNavigate,
+	useParams,
+	useRouterState,
+} from '@tanstack/react-router';
 import { __, isRTL } from '@wordpress/i18n';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useConnector } from '@/data/core';
@@ -32,7 +38,12 @@ import {
 } from '@/data/use-workspace-layout-tracks';
 import { AccountPromptDialog } from '@/features/account';
 import { getSiteAnnotations, requestAnnotationSend, setAnnotating } from '@/features/annotations';
-import { pendingPreviewChat, SiteWorkspace, SessionHeader } from '@/features/chats';
+import {
+	ChannelBreadcrumb,
+	pendingPreviewChat,
+	SiteWorkspace,
+	SessionHeader,
+} from '@/features/chats';
 import { CommandPalette } from '@/features/commands';
 import { pendingComposerFilesSlot } from '@/features/composer';
 import { SidebarLayout, HeaderSidebarToggle, rememberVisit } from '@/features/sidebar';
@@ -116,6 +127,12 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 		? workspaceSites?.find( ( site ) => site.id === newSessionSiteId )
 		: undefined;
 	const routeSite = homeSite ?? newSessionSite ?? sessionSite;
+	const conversationSiteId = useParams( {
+		strict: false,
+		select: ( params ) => ( params.conversationId ? params.siteId : undefined ),
+	} );
+	const threadSite =
+		routeSite ?? workspaceSites?.find( ( site ) => site.id === conversationSiteId );
 	// The command palette only registers local site commands for local sites.
 	const routeLocalSite = isLiveSiteId( routeSite?.id ) ? undefined : routeSite;
 	// While session or site data is still loading, preview-capable routes stay
@@ -546,6 +563,11 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 										<SessionHeader
 											start={ <HeaderSidebarToggle /> }
 											site={ routeSite }
+											context={
+												! chatHidden && (
+													<ChannelBreadcrumb session={ sessionSummary } site={ sessionSite } />
+												)
+											}
 											end={ <div ref={ setChatHeaderEnd } style={ { display: 'contents' } } /> }
 											reserveSiteActions={ ! showPanel || chatHidden }
 										/>
@@ -591,6 +613,7 @@ export function DashboardLayout( { children }: { children?: ReactNode } ) {
 			</SiteHeaderActionsProvider>
 			<CommandPalette
 				site={ routeLocalSite }
+				threadSite={ threadSite }
 				session={ sessionSummary }
 				draftSiteId={ newSessionSite?.id }
 				panelShown={ panelVisible }

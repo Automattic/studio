@@ -1,6 +1,5 @@
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import {
-	skipToken,
 	useInfiniteQuery,
 	useIsMutating,
 	useMutation,
@@ -11,7 +10,14 @@ import {
 	type QueryClient,
 	type QueryKey,
 } from '@tanstack/react-query';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import {
+	useCallback,
+	useEffect,
+	useEffectEvent,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from 'react';
 import { useConnector } from '@/data/core';
 import { useLiveSites } from '@/data/queries/use-live-sites';
 import { directViewer, useSiteMemberAction } from '@/data/queries/use-site-members';
@@ -127,11 +133,29 @@ const conversationKey = ( siteId?: string, conversationId?: string ) => [
 ];
 
 export function useCachedSiteConversation( siteId?: string, conversationId?: string ) {
-	return useQuery< SiteConversation >( {
-		queryKey: conversationKey( siteId, conversationId ),
-		queryFn: skipToken,
-		meta: { persist: false },
-	} ).data;
+	const client = useQueryClient();
+	// Read without replacing the active conversation query’s fetch options.
+	const subscribe = useCallback(
+		( notify: () => void ) => {
+			if ( ! siteId || ! conversationId ) return () => {};
+			const cache = client.getQueryCache();
+			const key = conversationKey( siteId, conversationId );
+			return cache.subscribe( ( { query } ) => {
+				if (
+					query.queryKey.length === key.length &&
+					key.every( ( part, i ) => part === query.queryKey[ i ] )
+				) {
+					notify();
+				}
+			} );
+		},
+		[ client, siteId, conversationId ]
+	);
+	return useSyncExternalStore( subscribe, () =>
+		siteId && conversationId
+			? client.getQueryData< SiteConversation >( conversationKey( siteId, conversationId ) )
+			: undefined
+	);
 }
 
 export function useIsSiteConversationCached( siteId: string, conversationId: string ) {

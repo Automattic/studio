@@ -571,6 +571,7 @@ export type SiteChannelAction =
 	| 'updateChannel'
 	| 'canDeleteChannel'
 	| 'deleteChannel'
+	| 'newChannelThread'
 	| 'startChannelThread'
 	| 'postChannelMessage'
 	| 'readChannelConversation'

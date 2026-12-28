@@ -605,6 +605,8 @@ export interface SiteConversationMessage {
 export interface MovingBot {
 	id: string;
 	bundle: Record< string, unknown >;
+	// Its automations are in the bundle, paused. These are the chats of the ones to turn on there.
+	running: string[];
 }
 
 // A temporary site a provider built from a local site.

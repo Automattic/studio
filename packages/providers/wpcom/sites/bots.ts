@@ -84,7 +84,18 @@ async function runAbility< T >(
 	return answer.data.data;
 }
 
+async function startThread( auth: SiteAuth, agent: string, channel: string ) {
+	const { session } = await runAbility(
+		auth,
+		'agents/create-conversation-session',
+		{ agent, session_owner: { type: 'channel', key: channel } },
+		z.object( { session: z.object( { session_id: z.string() } ) } )
+	);
+	return session.session_id;
+}
+
 // The bot introduces itself in the site's first channel, which also shows that it runs there.
+// Resolves with that channel.
 async function sayHello( auth: SiteAuth, agent: string, send: SendMessage ) {
 	const channelSchema = z.object( { id: z.number(), kind: z.string(), connector: z.string() } );
 	const { channels } = await runAbility(
@@ -103,14 +114,7 @@ async function sayHello( auth: SiteAuth, agent: string, send: SendMessage ) {
 				z.object( { channel: channelSchema } )
 			)
 		).channel;
-	const {
-		session: { session_id: conversation },
-	} = await runAbility(
-		auth,
-		'agents/create-conversation-session',
-		{ agent, session_owner: { type: 'channel', key: String( channel.id ) } },
-		z.object( { session: z.object( { session_id: z.string() } ) } )
-	);
+	const conversation = await startThread( auth, agent, String( channel.id ) );
 	await send( MAIN_AGENT, conversation, {
 		text: __(
 			'You live on this site now. Say hello, and what you can help with, in a sentence or two.'
@@ -121,9 +125,101 @@ async function sayHello( auth: SiteAuth, agent: string, send: SendMessage ) {
 	if ( ! messages.some( ( message ) => message.agent === agent ) ) {
 		throw new RemoteSiteError( __( 'The bot didn’t answer on the site. Try again.' ) );
 	}
+	return String( channel.id );
 }
 
-/** Resolves once the bot has said hello on the site. When that fails, the site is left without it. */
+const messageStepSchema = z.object( {
+	step_type: z.literal( 'message' ),
+	flow_step_settings: z.looseObject( { session_id: z.string() } ),
+} );
+
+const listAutomations = async ( auth: SiteAuth, agent_id: number ) =>
+	(
+		await runAbility(
+			auth,
+			'datamachine/get-flows',
+			{ agent_id, per_page: 0 },
+			z.object( {
+				flows: z.array(
+					z.object( {
+						flow_id: z.coerce.number(),
+						pipeline_id: z.coerce.number(),
+						flow_config: z.record( z.string(), z.unknown() ),
+					} )
+				),
+			} )
+		)
+	).flows;
+
+// An older Data Machine takes the automations and then can't run them.
+async function checkAutomationsRun( auth: SiteAuth ) {
+	const { step_types } = await runAbility(
+		auth,
+		'datamachine/get-step-types',
+		{},
+		z.object( { step_types: z.record( z.string(), z.unknown() ) } )
+	);
+	if ( ! step_types.message ) {
+		throw new RemoteSiteError(
+			__( 'This site can’t run the bot’s automations yet. Update its plugins, then try again.' )
+		);
+	}
+}
+
+// Each automation gets a thread of its own beside the hello.
+async function turnOnAutomations(
+	auth: SiteAuth,
+	{ id, running }: MovingBot,
+	agent_id: number,
+	channel: string
+) {
+	for ( const { flow_id, flow_config } of await listAutomations( auth, agent_id ) ) {
+		for ( const [ flow_step_id, step ] of Object.entries( flow_config ) ) {
+			const { data } = messageStepSchema.safeParse( step );
+			if ( ! data ) continue;
+			const settings = data.flow_step_settings;
+			await runAbility(
+				auth,
+				'datamachine/update-flow-step',
+				{
+					flow_step_id,
+					flow_step_settings: {
+						...settings,
+						session_id: await startThread( auth, id, channel ),
+					},
+				},
+				z.object( { success: z.literal( true ) } )
+			);
+			if ( running.includes( settings.session_id ) ) {
+				await runAbility(
+					auth,
+					'datamachine/resume-flow',
+					{ flow_id },
+					z.object( { success: z.literal( true ) } )
+				);
+			}
+		}
+	}
+}
+
+async function removeBot( auth: SiteAuth, agent_id: number ) {
+	for ( const { pipeline_id } of await listAutomations( auth, agent_id ).catch( () => [] ) ) {
+		await runAbility( auth, 'datamachine/delete-pipeline', { pipeline_id }, z.unknown() ).catch(
+			() => undefined
+		);
+	}
+	await runAbility(
+		auth,
+		'datamachine/delete-agent',
+		{ agent_id, delete_files: true },
+		z.unknown()
+	).catch( () => undefined );
+}
+
+/**
+ * Resolves once the bot has said hello on the site and its automations run there. When that fails,
+ * the site is left without it.
+ */
 export async function moveBotToSite(
 	auth: SiteAuth,
 	bot: MovingBot,
@@ -135,6 +231,10 @@ export async function moveBotToSite(
 			__( 'The site already has a bot with this name. Choose another site.' )
 		);
 	}
+	const hasAutomations = Array.isArray( bot.bundle.flows ) && bot.bundle.flows.length > 0;
+	if ( hasAutomations ) {
+		await checkAutomationsRun( auth );
+	}
 	const { agent_id } = await runAbility(
 		auth,
 		'datamachine/import-agent',
@@ -142,14 +242,12 @@ export async function moveBotToSite(
 		z.object( { success: z.literal( true ), agent_id: z.number() } )
 	);
 	try {
-		await sayHello( auth, bot.id, send );
+		const channel = await sayHello( auth, bot.id, send );
+		if ( hasAutomations ) {
+			await turnOnAutomations( auth, bot, agent_id, channel );
+		}
 	} catch ( error ) {
-		await runAbility(
-			auth,
-			'datamachine/delete-agent',
-			{ agent_id, delete_files: true },
-			z.unknown()
-		).catch( () => undefined );
+		await removeBot( auth, agent_id );
 		throw error;
 	}
 }

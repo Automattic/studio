@@ -6,6 +6,13 @@ export const HOME_HEADER = 'X-Studio-Organization';
 export const HOME_MU_PLUGIN = `<?php
 // Written by WordPress Studio.
 add_filter( 'agents_api_enable_default_conversation_store', static fn() => 'table' );
+// Studio's own agent, which answers when no bot is mentioned. The bots are Data Machine's.
+add_action( 'wp_agents_api_init', static function () {
+	wp_register_agent( 'studio', array(
+		'label'          => 'WordPress Studio',
+		'owner_resolver' => static fn() => (int) ( get_users( array( 'role' => 'administrator', 'number' => 1, 'orderby' => 'ID', 'fields' => 'ID' ) )[0] ?? 0 ),
+	) );
+} );
 // The person's sites are elsewhere, so what Data Machine writes about this one would mislead the bots.
 add_action( 'datamachine_memory_file_registered', static function ( $file ) {
 	if ( 'SITE.md' === $file ) {
@@ -75,7 +82,7 @@ function studio_get_agents() {
 	return array_column( studio_run( 'datamachine/list-agents', array() )['agents'] ?? array(), null, 'agent_slug' );
 }
 
-// The home's default agent is Studio's own, named after its administrator. A bot that moved to a
+// Studio's own agent isn't one of the bots. A bot that moved to a
 // live site answers there, so it isn't one of the home's anymore. What it knew here is kept.
 function studio_get_bots() {
 	return array_diff_key( studio_get_agents(), array( 'studio' => 1 ), get_option( 'studio_moved_bots', array() ) );
@@ -354,11 +361,22 @@ function studio_delete_bot( $id ) {
 }
 
 // Everything the bot is and knows, without saved credentials. Its picture is a file only this home
-// serves, so it's left out. So are its automations, which write in chats of this home.
+// serves, so it's left out. Its automations go paused, and "running" has the chats of those to turn
+// on once it lives there.
 function studio_export_bot( $id ) {
 	$bundle = studio_run( 'datamachine/export-agent', array( 'agent' => studio_find_bot( $id )['agent_slug'], 'profile' => 'move', 'format' => 'inline' ) )['bundle'];
 	unset( $bundle['agent']['agent_config']['icon_url'] );
-	return array( 'pipelines' => array(), 'flows' => array() ) + $bundle;
+	$automations = array_filter( studio_get_automations(), static fn( $flow ) => $id === $flow['sends']['agent'] );
+	$kept        = static fn( $items, $key, $ids ) => array_values( array_filter( $items, static fn( $item ) => in_array( (int) $item[ $key ], array_map( 'intval', $ids ), true ) ) );
+	$flows       = array_map( static function ( $flow ) {
+		// Schedules keep following this computer's clock.
+		$flow['scheduling_config'] = array( 'enabled' => false ) + $flow['scheduling_config'] + array( 'timezone' => wp_timezone_string() );
+		return $flow;
+	}, $kept( $bundle['flows'], 'original_id', array_keys( $automations ) ) );
+	return array(
+		'bundle'  => array( 'pipelines' => $kept( $bundle['pipelines'], 'original_id', array_column( $automations, 'pipeline_id' ) ), 'flows' => $flows ) + $bundle,
+		'running' => array_values( array_map( static fn( $flow ) => $flow['sends']['session_id'], array_filter( $automations, static fn( $flow ) => $flow['enabled'] ) ) ),
+	);
 }
 
 function studio_leave_out_bot( $id ) {
@@ -462,7 +480,7 @@ function studio_get_automations() {
 	$moved = get_option( 'studio_moved_bots', array() );
 	$found = array();
 	foreach ( studio_run( 'datamachine/get-flows', array( 'per_page' => 0 ) )['flows'] as $flow ) {
-		$steps = array_filter( $flow['flow_config'], static fn( $step ) => 'agent_message' === $step['step_type'] );
+		$steps = array_filter( $flow['flow_config'], static fn( $step ) => 'message' === $step['step_type'] );
 		if ( isset( $flow['scheduling_config']['studio'] ) && $steps ) {
 			$sends = reset( $steps )['handler_config'];
 			if ( ! isset( $moved[ $sends['agent'] ] ) ) {
@@ -511,7 +529,7 @@ function studio_save_automation( $input ) {
 		// The home has no agent for a site's bot, so the step names it.
 		'agent_id'      => (int) ( studio_get_agents()[ $input['bot'] ]['agent_id'] ?? 0 ),
 		'workflow'      => array( 'steps' => array( array(
-			'step_type'          => 'agent_message',
+			'step_type'          => 'message',
 			'flow_step_settings' => array(
 				'message'    => $input['message'],
 				'agent'      => $input['bot'],

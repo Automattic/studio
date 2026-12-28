@@ -617,7 +617,10 @@ function MoveBotDialog( {
 						{ __(
 							'It keeps running when your computer is off, and the site’s team can chat with it. Its instructions and memory go with it. Your chats stay here, and it can’t reach this computer’s sites and files from there.'
 						) }
-						{ hasAutomations && ` ${ __( 'Its automations stop.' ) }` }
+						{ hasAutomations &&
+							` ${ __(
+								'Its automations go with it, but any that use this computer’s sites or files won’t work there.'
+							) }` }
 					</DialogDescription>
 				</DialogHeader>
 				<form

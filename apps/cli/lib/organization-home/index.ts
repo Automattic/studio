@@ -196,6 +196,16 @@ async function setUpHome( logger: Logger< string > ) {
 	if ( exitCode !== 0 ) {
 		throw new Error( `The organization's plugins didn't start: ${ stderr.trim() }` );
 	}
+	// Automations saved with an earlier Data Machine can't run until their steps have today's name.
+	const migration = await runHomeWp( [
+		'datamachine',
+		'migrate',
+		'run',
+		'--id=flows.message-step',
+	] );
+	if ( migration.exitCode !== 0 ) {
+		throw new Error( `The automations couldn't be updated: ${ migration.stderr.trim() }` );
+	}
 	await replaceFile(
 		getReadyPath(),
 		JSON.stringify( { setup: SETUP, plugins: PLUGINS.map( ( { sha256 } ) => sha256 ) } )
@@ -430,8 +440,12 @@ export async function moveHomeBot( id: string, site: string ): Promise< Organiza
 	if ( ! identifier ) {
 		throw new Error( `Not a live site: ${ site }` );
 	}
-	const bundle = z.record( z.string(), z.unknown() ).parse( await askHome( { id, do: 'export' } ) );
-	await addBotToSite( getProviderServices( provider ), identifier, { id, bundle }, APP_CLIENT );
+	// A home set up before automations could move is updated first.
+	await ensureOrganizationHome( new Logger() );
+	const bot = z
+		.object( { bundle: z.record( z.string(), z.unknown() ), running: z.array( z.string() ) } )
+		.parse( await askHome( { id, do: 'export' } ) );
+	await addBotToSite( getProviderServices( provider ), identifier, { id, ...bot }, APP_CLIENT );
 	return removeFromHome( { id, do: 'moved' } );
 }
 

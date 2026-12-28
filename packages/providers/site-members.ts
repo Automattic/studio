@@ -72,6 +72,26 @@ function scopeOf( input: Record< string, string > ) {
 		: { type: 'session', id: target.conversation };
 }
 
+const grantsSchema = z.object( {
+	users: z.array( z.object( { user_id: z.number(), role: z.string() } ) ),
+} );
+
+// Granting replaces the role a person has, so one who can already chat is left alone.
+async function grantAgentAccess(
+	{ agent, user_id }: z.infer< typeof grantInput >,
+	runAbility: RunAbility
+) {
+	const output = await runAbility( 'agents/list-agent-users', { agent } );
+	const grants = grantsSchema.safeParse( output );
+	if ( ! grants.success ) return output;
+	const canChat = grants.data.users.some(
+		( grant ) => grant.user_id === user_id && [ 'operator', 'admin' ].includes( grant.role )
+	);
+	return canChat
+		? { granted: true }
+		: runAbility( 'agents/grant-agent-access', { agent, user_id, role: 'operator' } );
+}
+
 function runAction(
 	action: Exclude< SiteMemberAction, 'organizationMembers' >,
 	input: Record< string, string >,
@@ -81,10 +101,7 @@ function runAction(
 		return runAbility( 'agents/list-members', { scope: scopeOf( input ) } );
 	}
 	if ( action === 'grantAgentAccess' ) {
-		return runAbility( 'agents/grant-agent-access', {
-			...grantInput.parse( input ),
-			role: 'operator',
-		} );
+		return grantAgentAccess( grantInput.parse( input ), runAbility );
 	}
 	if ( action !== 'updateMember' ) {
 		return runAbility( 'agents/update-member', {

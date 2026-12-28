@@ -85,26 +85,38 @@ it( 'reads the main chat without editing when the channel roster is refused', as
 	] );
 } );
 
-it( 'grants only operator access and requires the site to confirm the grant', async () => {
-	const action = 'grantAgentAccess';
-	const input = { agent: 'helper', user_id: '7', role: 'admin' };
-	const run = vi
-		.fn()
-		.mockResolvedValueOnce( { granted: true } )
-		.mockResolvedValueOnce( { error: 'ability_invalid_permissions' } )
-		.mockResolvedValueOnce( { granted: false } );
-	const grant = () => runSiteConversationAction( action, input, run, async () => true );
-	expect( isSiteConversationAction( action ) ).toBe( true );
-	await expect( grant() ).resolves.toEqual( {
-		success: true,
-	} );
-	expect( run ).toHaveBeenCalledWith( 'agents/grant-agent-access', {
-		agent: 'helper',
-		user_id: 7,
-		role: 'operator',
-	} );
-	await expect( grant() ).rejects.toThrow( 'Your WordPress account can’t do this' );
-	await expect( grant() ).rejects.toThrow( 'The site didn’t complete the request.' );
+it( 'grants operator access without lowering the role someone has', async () => {
+	const users = [
+		{ user_id: 5, role: 'admin' },
+		{ user_id: 7, role: 'viewer' },
+	];
+	const granted: unknown[] = [];
+	let answer: unknown = { granted: true };
+	const run = async ( name: string, input: object ) => {
+		if ( name === 'agents/list-agent-users' ) return { users };
+		granted.push( input );
+		return answer;
+	};
+	const grant = ( user_id: string, runAbility: typeof run = run ) =>
+		runSiteConversationAction(
+			'grantAgentAccess',
+			{ agent: 'helper', user_id, role: 'admin' },
+			runAbility,
+			async () => true
+		);
+	expect( isSiteConversationAction( 'grantAgentAccess' ) ).toBe( true );
+	for ( const id of [ '5', '7', '9' ] ) {
+		await expect( grant( id ) ).resolves.toEqual( { success: true } );
+	}
+	expect( granted ).toEqual( [
+		{ agent: 'helper', user_id: 7, role: 'operator' },
+		{ agent: 'helper', user_id: 9, role: 'operator' },
+	] );
+	answer = { granted: false };
+	await expect( grant( '9' ) ).rejects.toThrow( 'The site didn’t complete the request.' );
+	await expect(
+		grant( '9', async () => ( { error: 'ability_invalid_permissions' } ) )
+	).rejects.toThrow( 'Your WordPress account can’t do this' );
 } );
 
 it( 'clears channel overrides without removing the bot', async () => {

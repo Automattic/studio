@@ -58,7 +58,7 @@ The bots differ in job, tools, model and where they run. To the people using the
 - **Runtime**: what runs a bot's turn: WordPress Studio on a laptop, WordPress.com, a coding agent on a server, a remote service, or the site itself. The bots people use in WordPress Studio run on [Pi](#connecting-bots) by default.
 - **Space**: a top-level group of channels.
 - **Sites and accounts**: what an organization manages, such as a WordPress site, an Instagram account or a GitHub repository. They belong to the organization, not to a channel.
-- **Channel**: a named place in an organization with members, such as `#general`. It has a main conversation _(planned)_ and threads. It can be about any of the organization's sites and accounts, or none.
+- **Channel**: a named place in an organization with members, such as `#general`. It has a main conversation and threads. It can be about any of the organization's sites and accounts, or none.
 - **Thread**: a named conversation about one thing, inside a channel. The site stores its transcript.
 - **Member**: a person or a bot that belongs to an organization, a channel or a thread.
 - **Response policy**: when a bot answers in a given place.
@@ -242,7 +242,7 @@ A private one-to-one chat with a bot is a conversation without a channel.
 
 ### Threads work like Discord's
 
-A site's channels work this way. WordPress Studio's sidebar lists each channel with its active threads. Showing the main conversation and joining a thread are _(planned)_ there:
+A site's channels work this way. WordPress Studio's sidebar lists each channel with its active threads, and selecting a channel opens its main conversation. Joining or leaving a thread, and a list of all of a channel's threads, are _(planned)_ there ([#7239](https://github.com/Automattic/studio/issues/7239)):
 
 - **A channel has a main conversation** where people talk to each other, and threads for work on one thing.
 - **A bot answers in a thread by default.** When someone's message in the main conversation is for a bot, a thread starts from that message and the bot replies there. The channel stays readable, several jobs can run at once, and each bot turn has only its own thread to read.
@@ -464,11 +464,10 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
 - [ ] Channels that aren't tied to a site
 - [ ] Direct messages with a bot or a person in the sidebar
-- [ ] All of a live site's channels in the sidebar, each with its main conversation and the threads its messages start ([#7236](https://github.com/Automattic/studio/issues/7236))
 - [ ] Choosing in the app where bots answer in a channel: a new thread, the main conversation, or only threads people start
 - [ ] Adding people and bots to a single thread
 - [ ] All of a bot's answering settings, with names for the common ones, and changing them by asking the bot
-- [ ] Joining and leaving threads in the app, with only joined ones in the sidebar, and a list of all of a channel's threads
+- [ ] Joining and leaving threads in the app, with only joined ones in the sidebar, and a list of all of a channel's threads ([#7239](https://github.com/Automattic/studio/issues/7239))
 - [ ] Channels linked to several sites and accounts
 - [ ] **Add bot** on a live site
 - [ ] Moving a bot from the computer to a server

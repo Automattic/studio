@@ -45,7 +45,7 @@ import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { isLiveSiteId, useWorkspaceSiteLists } from '@/data/queries/use-live-sites';
 import { useSessions } from '@/data/queries/use-sessions';
-import { useSiteChannels } from '@/data/queries/use-site-conversations';
+import { useCachedSiteConversation, useSiteChannels } from '@/data/queries/use-site-conversations';
 import { useSidebarOpen } from '@/data/use-sidebar-collapsed';
 import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
@@ -508,6 +508,7 @@ export function SiteList( {
 		);
 	};
 
+	const activeConversation = useCachedSiteConversation( activeSiteId, params.conversationId );
 	const activeNativeChannel =
 		params.conversationId &&
 		activeSiteId &&
@@ -515,6 +516,7 @@ export function SiteList( {
 			.get( activeSiteId )
 			?.find(
 				( channel ) =>
+					channel.id === activeConversation?.channelId ||
 					channel.mainConversationId === params.conversationId ||
 					channel.threads.some( ( thread ) => thread.id === params.conversationId )
 			);
@@ -830,6 +832,14 @@ export function SiteList( {
 					site={ site }
 					channel={ channel }
 					activeId={ ! showingSite && activeSiteId === site.id ? params.conversationId : undefined }
+					activeThread={
+						! showingSite &&
+						activeSiteId === site.id &&
+						activeConversation?.channelId === channel.id &&
+						! activeConversation.isMain
+							? activeConversation
+							: undefined
+					}
 					expanded={ revealed.has( key ) }
 					onToggle={ () => ( revealed.has( key ) ? fold( [ key ] ) : reveal( key ) ) }
 					onExpand={ () => reveal( key ) }

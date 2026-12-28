@@ -1,3 +1,31 @@
+.breadcrumb {
+	display: flex;
+	align-items: center;
+	gap: var( --space-1 );
+	min-inline-size: 0;
+	font-weight: var( --font-weight-medium );
+}
+
+.breadcrumb > svg {
+	flex: none;
+	color: var( --muted-foreground );
+}
+
+.breadcrumb > :is( span, a ) {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.breadcrumb a {
+	color: inherit;
+	-webkit-app-region: no-drag;
+}
+
+.breadcrumb a:is( :hover, :focus-visible ) {
+	text-decoration: underline;
+}
+
 .author {
 	align-self: flex-end;
 	color: var( --muted-foreground );

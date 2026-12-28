@@ -1,5 +1,14 @@
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
-import { queryOptions, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+	skipToken,
+	useInfiniteQuery,
+	useIsMutating,
+	useMutation,
+	queryOptions,
+	useQueries,
+	useQuery,
+	useQueryClient,
+} from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { useSessions } from '@/data/queries/use-sessions';
@@ -7,7 +16,11 @@ import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { createStoredMap } from '@/lib/stored-map';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 import type { SiteConversation, SiteConversationSummary, SiteDetails } from '@/data/core';
-import type { SiteChannel, SiteConversationMessage } from '@studio/providers';
+import type {
+	SiteChannel,
+	SiteChannelThreadsPage,
+	SiteConversationMessage,
+} from '@studio/providers';
 
 const LIST_REFRESH_MS = 30_000;
 // A site that can't be read is asked less often: over SSH, each try can sign in again.
@@ -47,41 +60,168 @@ function useAgents( site: SiteDetails | undefined ) {
 
 const channelsKey = ( siteId?: string ) => [ ...SITE_CONVERSATIONS_QUERY_KEY, siteId, 'channels' ];
 
-export function useSiteChannels( sites: SiteDetails[], showing: boolean ) {
+const threadPagesKey = ( siteId: string, channelId: string ) => [
+	...channelsKey( siteId ),
+	'threads',
+	channelId,
+];
+const membershipKey = ( siteId?: string ) => [ ...channelsKey( siteId ), 'membership' ];
+const conversationKey = ( siteId?: string, conversationId?: string ) => [
+	...SITE_CONVERSATIONS_QUERY_KEY,
+	siteId,
+	'conversation',
+	conversationId,
+];
+
+export function useCachedSiteConversation( siteId?: string, conversationId?: string ) {
+	return useQuery< SiteConversation >( {
+		queryKey: conversationKey( siteId, conversationId ),
+		queryFn: skipToken,
+		meta: { persist: false },
+	} ).data;
+}
+
+function useSiteChannelOptions( showing: boolean ) {
 	const connector = useConnector();
+	const client = useQueryClient();
 	const multiplayer = useUserPreferences().data?.multiplayer;
-	const results = useQueries( {
-		queries: sites.map( ( site ) => {
-			const agents = siteAgents( site, multiplayer );
-			return queryOptions( {
-				queryKey: channelsKey( site.id ),
-				queryFn: async () => {
-					const { provider, id } = agents!;
-					const channels = ( await connector.runSitesAction( provider, 'listChannels', {
-						site: String( id ),
-					} ) ) as SiteChannel[] | null;
-					const baselineKey = `${ site.id }/channels`;
-					if ( channels?.length && baseline.get( baselineKey ) === undefined ) {
-						const newest = channels
-							.flatMap( ( channel ) => channel.threads )
-							.sort( ( a, b ) => time( b.updatedAt ) - time( a.updatedAt ) )[ 0 ];
-						baseline.set( baselineKey, newest?.updatedAt ?? '' );
-					}
-					return channels;
-				},
-				enabled: showing && !! agents,
-				refetchInterval: listRefresh( showing && !! agents ),
-				retry: false,
-				meta: { persist: false },
-			} );
-		} ),
-	} );
+	return ( site?: SiteDetails ) => {
+		const agents = siteAgents( site, multiplayer );
+		return queryOptions( {
+			queryKey: channelsKey( site?.id ),
+			queryFn: async () => {
+				const cached = client.getQueryData< SiteChannel[] | null >( channelsKey( site?.id ) );
+				// A poll started during the write must not replace the optimistic membership.
+				if ( cached && client.isMutating( { mutationKey: membershipKey( site?.id ) } ) )
+					return cached;
+				const { provider, id } = agents!;
+				const channels = ( await connector.runSitesAction( provider, 'listChannels', {
+					site: String( id ),
+				} ) ) as SiteChannel[] | null;
+				const baselineKey = `${ site!.id }/channels`;
+				if ( channels?.length && baseline.get( baselineKey ) === undefined ) {
+					const newest = channels
+						.flatMap( ( channel ) => channel.threads )
+						.sort( ( a, b ) => time( b.updatedAt ) - time( a.updatedAt ) )[ 0 ];
+					baseline.set( baselineKey, newest?.updatedAt ?? '' );
+				}
+				return channels;
+			},
+			enabled: showing && !! agents,
+			refetchInterval: listRefresh( showing && !! agents ),
+			staleTime: LIST_REFRESH_MS,
+			retry: false,
+			meta: { persist: false },
+		} );
+	};
+}
+
+export function useSiteChannels( sites: SiteDetails[], showing: boolean ) {
+	const options = useSiteChannelOptions( showing );
+	const multiplayer = useUserPreferences().data?.multiplayer;
+	const results = useQueries( { queries: sites.map( options ) } );
 	return new Map(
 		results.map( ( { data }, index ) => {
 			const site = sites[ index ];
 			return [ site.id, siteAgents( site, multiplayer ) ? data : undefined ];
 		} )
 	);
+}
+
+export function useConversationChannel(
+	site: SiteDetails | undefined,
+	id: string,
+	channelId?: string
+) {
+	const agents = useAgents( site );
+	const options = useSiteChannelOptions( true );
+	const { data } = useQuery( options( site ) );
+	return agents
+		? data?.find(
+				( channel ) =>
+					channel.id === channelId ||
+					channel.mainConversationId === id ||
+					channel.threads.some( ( thread ) => thread.id === id )
+		  )
+		: undefined;
+}
+
+export function useChannelThreads( site: SiteDetails, channelId: string ) {
+	const connector = useConnector();
+	const remote = site.liveRemote!;
+	return useInfiniteQuery( {
+		queryKey: threadPagesKey( site.id, channelId ),
+		queryFn: async ( { pageParam } ) =>
+			( await connector.runSitesAction( remote.provider, 'listChannelThreads', {
+				site: String( remote.site.id ),
+				channel: channelId,
+				offset: String( pageParam ),
+			} ) ) as SiteChannelThreadsPage,
+		initialPageParam: 0,
+		getNextPageParam: ( page ) => page.nextOffset ?? undefined,
+		refetchOnMount: 'always',
+		refetchOnWindowFocus: false,
+		refetchOnReconnect: false,
+		retry: false,
+		meta: { persist: false },
+	} );
+}
+
+export function useSetThreadJoined(
+	site: SiteDetails,
+	channelId: string,
+	thread: SiteConversationSummary
+) {
+	const connector = useConnector();
+	const client = useQueryClient();
+	const queryKey = channelsKey( site.id );
+	const mutationKey = [ ...membershipKey( site.id ), thread.id ];
+	const pending = useIsMutating( { mutationKey } ) > 0;
+	const setJoined = ( entry?: SiteConversationSummary ) =>
+		client.setQueryData< SiteChannel[] | null >(
+			queryKey,
+			( channels ) =>
+				channels?.map( ( channel ) => {
+					if ( channel.id !== channelId ) return channel;
+					const threads = channel.threads.filter( ( row ) => row.id !== thread.id );
+					if ( entry ) threads.push( entry );
+					return {
+						...channel,
+						threads: threads.sort( ( a, b ) => time( b.updatedAt ) - time( a.updatedAt ) ),
+					};
+				} ) ?? channels
+		);
+	const mutation = useMutation( {
+		mutationKey,
+		mutationFn: async ( joined: boolean ) => {
+			const remote = site.liveRemote!;
+			const result = ( await connector.runSitesAction( remote.provider, 'setThreadJoined', {
+				site: String( remote.site.id ),
+				conversation: thread.id,
+				joined: String( joined ),
+			} ) ) as { joined: boolean };
+			return result.joined;
+		},
+		onMutate: async ( joined ) => {
+			await client.cancelQueries( { queryKey, exact: true } );
+			const previous = client
+				.getQueryData< SiteChannel[] | null >( queryKey )
+				?.find( ( channel ) => channel.id === channelId )
+				?.threads.find( ( row ) => row.id === thread.id );
+			setJoined( joined ? thread : undefined );
+			return previous;
+		},
+		onError: ( _error, _joined, previous ) => setJoined( previous ),
+		onSuccess: ( joined, requested ) => {
+			if ( joined !== requested ) setJoined( joined ? thread : undefined );
+		},
+	} );
+	return {
+		pending,
+		change: async ( joined: boolean ) => {
+			if ( ! client.isMutating( { mutationKey } ) ) await mutation.mutateAsync( joined );
+		},
+	};
 }
 
 export function useOpenChannel() {
@@ -99,7 +239,7 @@ export function useOpenChannel() {
 			site: String( remote.site.id ),
 			channel: channel.id,
 		} ) ) as { id: string };
-		await client.cancelQueries( { queryKey: key } );
+		await client.cancelQueries( { queryKey: key, exact: true } );
 		client.setQueryData< SiteChannel[] | null >(
 			key,
 			( data ) =>
@@ -184,13 +324,17 @@ export function useSiteConversation( site: SiteDetails | undefined, conversation
 	const agents = useAgents( site );
 	const client = useQueryClient();
 	const query = useQuery( {
-		queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site?.id, 'conversation', conversationId ],
+		queryKey: conversationKey( site?.id, conversationId ),
 		// Any agent the user may chat with can read it.
 		queryFn: async () => {
 			const { provider, id, agentIds } = agents!;
 			const channels = client.getQueryData< SiteChannel[] | null >( channelsKey( site?.id ) );
+			const current = client.getQueryData< SiteConversation >(
+				conversationKey( site?.id, conversationId )
+			);
 			const native = channels?.find(
 				( channel ) =>
+					channel.id === current?.channelId ||
 					channel.mainConversationId === conversationId ||
 					channel.threads.some( ( thread ) => thread.id === conversationId )
 			);
@@ -213,7 +357,17 @@ export function useSiteConversation( site: SiteDetails | undefined, conversation
 					( [ , conversation ] ) =>
 						conversation?.messages.some( ( message ) => message.thread?.id === conversationId )
 				);
-			if ( native || fromMessage ) return readChannel( agentIds[ 0 ] );
+			const fromList = channels?.some(
+				( channel ) =>
+					client
+						.getQueryData< { pages: SiteChannelThreadsPage[] } >(
+							threadPagesKey( site!.id, channel.id )
+						)
+						?.pages.some( ( page ) =>
+							page.threads.some( ( thread ) => thread.id === conversationId )
+						)
+			);
+			if ( native || fromMessage || fromList ) return readChannel( agentIds[ 0 ] );
 			let lastError: unknown;
 			for ( const agentId of agentIds ) {
 				try {

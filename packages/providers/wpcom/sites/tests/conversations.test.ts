@@ -259,6 +259,63 @@ it.each( [
 	}
 );
 
+it.each( [
+	{
+		action: 'listChannelThreads',
+		ability: 'list-conversation-sessions',
+		input: { channel: '42', offset: '30' } as Record< string, string >,
+		params: { session_owner: { type: 'channel', key: '42' }, limit: 30, offset: 30 },
+		body: {
+			sessions: [
+				{
+					session_id: 'lunch',
+					title: 'Lunch',
+					message_count: 0,
+					last_activity_at: '2026-12-22 21:30:18',
+					is_following: true,
+				},
+				{ session_id: 'dinner', title: 'Dinner', message_count: null, is_following: false },
+			],
+		},
+		expected: {
+			threads: [
+				{
+					id: 'lunch',
+					title: 'Lunch',
+					messageCount: 0,
+					updatedAt: '2026-12-22T21:30:18Z',
+					joined: true,
+				},
+				{ id: 'dinner', title: 'Dinner', joined: false },
+			],
+			nextOffset: null,
+		},
+	},
+	...[ true, false ].map( ( joined ) => ( {
+		action: 'setThreadJoined',
+		ability: 'set-thread-following',
+		input: { conversation: 'lunch', joined: String( joined ) } as Record< string, string >,
+		params: { session_id: 'lunch', following: joined },
+		body: { is_following: joined },
+		expected: { joined },
+	} ) ),
+] )(
+	'posts $action using the thread ability contract',
+	async ( { action, ability, input, params, body, expected } ) => {
+		reply = { body: { body } };
+		await expect(
+			wpcomSites.action!( config, action, { site: '123', ...input } )
+		).resolves.toEqual( expected );
+		expect( requests[ 0 ] ).toMatchObject( {
+			method: 'POST',
+			body: {
+				path: `/wp-abilities/v1/abilities/agents/${ ability }/run/`,
+				body: JSON.stringify( { input: params } ),
+			},
+		} );
+	}
+);
+
 it( 'reads who is in a conversation, and changes when a bot answers there', async () => {
 	const members = [ { member: 'user:5', name: 'Dana' } ];
 	reply = { body: { code: 200, body: { data: { members, can_update: true } } } };

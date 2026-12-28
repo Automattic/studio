@@ -67,7 +67,6 @@ export function BlueprintDetails( {
 								data-tour="create-blueprint"
 								variant="accent"
 								loading={ busy }
-								loadingAnnouncement={ __( 'Adding site' ) }
 								onClick={ () => {
 									void connector
 										.trackEvent( TRACKS_EVENTS.BLUEPRINT_CREATE_SITE_INTENT, {
@@ -79,7 +78,11 @@ export function BlueprintDetails( {
 									onSelect( toSelectedBlueprint( blueprint ) );
 								} }
 							>
-								{ choosingBlueprint ? __( 'Use Blueprint' ) : __( 'Add site' ) }
+								{ busy
+									? __( 'Adding site…' )
+									: choosingBlueprint
+									? __( 'Use Blueprint' )
+									: __( 'Add site' ) }
 							</Button>
 						</>,
 						actions

@@ -738,22 +738,33 @@ describe( 'Add site flow', () => {
 		);
 	} );
 
-	it( 'shows only a spinner while Blueprints load, then focuses Blank', async () => {
+	it( 'focuses Blank site and lets it open while Blueprints are still loading', async () => {
 		setup();
-		let resolve!: () => void;
-		const loading = new Promise< void >( ( done ) => ( resolve = done ) );
+		const loading = deferred< void >();
 		vi.mocked( fetch ).mockImplementation( async ( url ) => {
-			await loading;
+			await loading.promise;
 			return blueprintLibraryResponse( url, [ portfolio ] );
 		} );
-		expect( await screen.findByRole( 'status', { name: 'Loading sites…' } ) ).toBeVisible();
+		expect( await screen.findByRole( 'status', { name: 'Loading Blueprints…' } ) ).toBeVisible();
+		const blank = screen.getByRole( 'button', { name: 'Start with Blank site' } );
+		await waitFor( () => expect( blank ).toHaveFocus() );
+		fireEvent.click( blank );
+		expect( await screen.findByLabelText( 'Site name' ) ).toBeVisible();
+		fireEvent.click( screen.getByRole( 'button', { name: 'Back' } ) );
+		expect( await screen.findByRole( 'status', { name: 'Loading Blueprints…' } ) ).toBeVisible();
+
+		const blankBeforeLoad = screen.getByRole( 'button', { name: 'Start with Blank site' } );
+		const close = screen.getByRole( 'button', { name: 'Close Add a WordPress' } );
+		close.focus();
+		await act( async () => loading.resolve() );
+		expect( await screen.findByRole( 'button', { name: 'View Portfolio' } ) ).toBeVisible();
 		expect(
-			screen.queryByRole( 'button', { name: 'Start with Blank site' } )
+			screen.queryByRole( 'status', { name: 'Loading Blueprints…' } )
 		).not.toBeInTheDocument();
-		await act( async () => resolve() );
-		await waitFor( () =>
-			expect( screen.getByRole( 'button', { name: 'Start with Blank site' } ) ).toHaveFocus()
+		expect( screen.getByRole( 'button', { name: 'Start with Blank site' } ) ).toBe(
+			blankBeforeLoad
 		);
+		expect( close ).toHaveFocus();
 	} );
 
 	it( 'opens a title-only picker with grouped navigation and focuses Blank', async () => {
@@ -965,8 +976,7 @@ describe( 'Add site flow', () => {
 
 	it( 'filters by use case and restores the gallery when filters are cleared', async () => {
 		setup();
-		await screen.findByRole( 'button', { name: 'Start with Blank site' } );
-		fireEvent.click( screen.getByRole( 'tab', { name: 'Portfolio' } ) );
+		fireEvent.click( await screen.findByRole( 'tab', { name: 'Portfolio' } ) );
 		expect( await screen.findByRole( 'button', { name: 'View Portfolio' } ) ).toBeInTheDocument();
 		expect(
 			screen.queryByRole( 'button', { name: 'Start with Blank site' } )
@@ -1065,11 +1075,11 @@ describe( 'Add site flow', () => {
 		);
 		const addingButton = within(
 			screen.getByRole( 'dialog', { name: 'Add a WordPress' } )
-		).getByRole( 'button', { name: 'Adding site Add site' } );
+		).getByRole( 'button', { name: 'Adding site…' } );
+		expect( within( addingButton ).getByText( 'Adding site…' ) ).toBeVisible();
+		expect( addingButton ).toHaveAttribute( 'aria-busy', 'true' );
 		expect( addingButton ).toHaveAttribute( 'aria-disabled', 'true' );
 		fireEvent.click( addingButton );
-		expect( screen.getByRole( 'status', { name: 'Adding site' } ) ).toBeInTheDocument();
-		expect( screen.queryByText( 'Creating site…' ) ).not.toBeInTheDocument();
 		expect( screen.getByRole( 'button', { name: 'Close Add a WordPress' } ) ).not.toHaveAttribute(
 			'aria-disabled',
 			'true'
@@ -1528,8 +1538,7 @@ describe( 'Preview navigation', () => {
 
 it( 'centers category headings and uses New to clear the category', async () => {
 	setup();
-	await screen.findByRole( 'button', { name: 'Start with Blank site' } );
-	fireEvent.click( screen.getByRole( 'tab', { name: 'Portfolio' } ) );
+	fireEvent.click( await screen.findByRole( 'tab', { name: 'Portfolio' } ) );
 	expect( await screen.findByRole( 'heading', { name: 'Portfolio' } ) ).toBeVisible();
 	fireEvent.click( screen.getByRole( 'tab', { name: 'Gallery' } ) );
 	const heading = await screen.findByRole( 'heading', { name: 'Gallery' } );

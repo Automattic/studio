@@ -103,7 +103,7 @@ export function CreateSiteForm( {
 	existingDomainNames,
 	onSubmit,
 	submitLabel = __( 'Add site' ),
-	submittingLabel = __( 'Adding site' ),
+	submittingLabel = __( 'Adding site…' ),
 	isSubmitting,
 	isSubmitDisabled,
 	isPreparingSubmit,
@@ -558,12 +558,11 @@ export function CreateSiteForm( {
 				type="submit"
 				form={ formId }
 				disabled={ ! canStartSubmit || isQueueActive }
-				loadingMode="replace"
 				loading={ isBusy }
-				loadingAnnouncement={ submittingLabel }
+				className={ styles.submit }
 				data-testid="create-site-submit"
 			>
-				{ submitLabel }
+				{ isBusy ? submittingLabel : submitLabel }
 			</Button>
 		</>
 	);

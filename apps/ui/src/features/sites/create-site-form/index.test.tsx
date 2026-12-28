@@ -628,7 +628,7 @@ describe( 'CreateSiteForm path', () => {
 		fireEvent.change( siteName(), { target: { value: 'My site' } } );
 		expect( submitButton() ).toBeEnabled();
 		fireEvent.click( submitButton() );
-		expect( screen.getByRole( 'button', { name: 'Adding site Add site' } ) ).toHaveAttribute(
+		expect( screen.getByRole( 'button', { name: 'Adding site…' } ) ).toHaveAttribute(
 			'aria-disabled',
 			'true'
 		);
@@ -650,7 +650,7 @@ describe( 'CreateSiteForm path', () => {
 		const { onSubmit } = await renderForm( {}, connector );
 		fireEvent.change( siteName(), { target: { value: 'My site' } } );
 		fireEvent.click( submitButton() );
-		expect( submitButton() ).toHaveAccessibleName( 'Adding site Add site' );
+		expect( submitButton() ).toHaveAccessibleName( 'Adding site…' );
 		fireEvent.change( siteName(), { target: { value: 'My other site' } } );
 		expect( submitButton() ).toHaveAccessibleName( 'Add site' );
 		expect( submitButton() ).toBeEnabled();

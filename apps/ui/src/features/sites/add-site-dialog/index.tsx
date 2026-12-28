@@ -46,7 +46,6 @@ import { usePathValidator } from '@/data/queries/use-create-site-helpers';
 import { useSitesProviders } from '@/data/queries/use-remote-sites';
 import { useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { notifySiteCreated, useCreateSite, useSites } from '@/data/queries/use-sites';
-import { useSiteSyncActivity } from '@/data/sync-activity';
 import { useFileDrop } from '@/data/use-composer-attachments';
 import { useOpenSiteChat } from '@/data/use-open-site';
 import { saveComposerDraft } from '@/features/composer';
@@ -189,7 +188,6 @@ export function AddSiteDialog() {
 		[ isDialogOpen ]
 	);
 	const [ createdSite, setCreatedSite ] = useState< CreatedSetupSite >();
-	const [ followedSite, setFollowedSite ] = useState< string >();
 	const [ actions, setActions ] = useState< HTMLElement | null >( null );
 	const [ formActions, setFormActions ] = useState< HTMLElement | null >( null );
 	const [ isBlueprintValid, setIsBlueprintValid ] = useState( true );
@@ -224,7 +222,6 @@ export function AddSiteDialog() {
 			setViewHistory( [] );
 			setVisitProgress( null );
 			setCreatedSite( undefined );
-			setFollowedSite( undefined );
 			setLastViewed( undefined );
 			setSetupDraft( undefined );
 			setConnectQuery( '' );
@@ -550,9 +547,6 @@ export function AddSiteDialog() {
 		isDialogOpen,
 		finishCreation,
 		setProgress,
-		followSite: ( siteId: string | undefined ) => {
-			if ( isDialogOpen() ) setFollowedSite( siteId );
-		},
 		actions,
 		formActions,
 		isBlueprintValid,
@@ -717,11 +711,7 @@ export function AddSiteDialog() {
 						</span>
 					}
 					actions={
-						view.name === 'details' ? (
-							<div ref={ setActions } className={ styles.actions } />
-						) : progress && followedSite ? (
-							<Progress siteId={ followedSite } />
-						) : null
+						view.name === 'details' ? <div ref={ setActions } className={ styles.actions } /> : null
 					}
 					onClose={ close }
 					closeLabel={ __( 'Close Add a WordPress' ) }
@@ -886,18 +876,5 @@ export function AddSiteDialog() {
 				) }
 			</DialogContent>
 		</Dialog>
-	);
-}
-
-// The site's published progress re-renders only this line, not the panels.
-function Progress( { siteId }: { siteId: string } ) {
-	const activity = useSiteSyncActivity( siteId );
-	const message = activity?.kind === 'pending' ? activity.message : undefined;
-	if ( ! message ) return null;
-	return (
-		<p className={ styles.progress } role="status" aria-live="polite">
-			<Spinner aria-hidden="true" />
-			{ message }
-		</p>
 	);
 }

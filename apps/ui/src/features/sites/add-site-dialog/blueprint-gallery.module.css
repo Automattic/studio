@@ -17,6 +17,13 @@
 	}
 }
 
+.loading {
+	display: grid;
+	place-items: center;
+	padding-block: var( --space-4 );
+	color: var( --muted-foreground );
+}
+
 .card {
 	display: flex;
 	flex-direction: column;

@@ -258,7 +258,8 @@ describe( 'Add site › Import', () => {
 				activity: { kind: 'pending', direction: 'import', message: '25% · Extracting…' },
 			} )
 		);
-		expect( await within( dialog ).findByText( '25% · Extracting…' ) ).toBeVisible();
+		const adding = await within( dialog ).findByRole( 'button', { name: '25% · Extracting…' } );
+		expect( within( adding ).getByText( '25% · Extracting…' ) ).toBeVisible();
 	} );
 
 	it( 'keeps its recovery actions when the backup cannot be read, through the retry', async () => {
@@ -274,9 +275,7 @@ describe( 'Add site › Import', () => {
 
 		connector.getFilePath.mockReturnValueOnce( new Promise( () => {} ) );
 		await submit( 'Add site' );
-		expect(
-			within( dialog ).getByRole( 'button', { name: 'Adding site Add site' } )
-		).toBeVisible();
+		expect( within( dialog ).getByRole( 'button', { name: 'Adding site…' } ) ).toBeVisible();
 		expect( within( dialog ).getByRole( 'button', { name: /^Back$/ } ) ).toBeVisible();
 	} );
 
@@ -295,9 +294,7 @@ describe( 'Add site › Import', () => {
 
 		connector.getFilePath.mockReturnValueOnce( new Promise( () => {} ) );
 		await submit( 'Add site' );
-		expect(
-			within( dialog ).getByRole( 'button', { name: 'Adding site Add site' } )
-		).toBeVisible();
+		expect( within( dialog ).getByRole( 'button', { name: 'Adding site…' } ) ).toBeVisible();
 		await waitFor( () => expect( connector.getFilePath ).toHaveBeenCalledTimes( 2 ) );
 	} );
 

@@ -41,6 +41,8 @@ if ( 'cli' !== PHP_SAPI ) {
 				'bots'   => studio_list_bots(),
 				'save'   => studio_save_bot( $input ),
 				'delete' => studio_delete_bot( $input['id'] ),
+				'export' => studio_export_bot( $input['id'] ),
+				'moved'  => studio_leave_out_bot( $input['id'] ),
 				'memory' => studio_save_memory( $input ),
 				'knowledge' => studio_use_knowledge( $input ),
 				'automations' => studio_change_automations( $input ),
@@ -73,9 +75,10 @@ function studio_get_agents() {
 	return array_column( studio_run( 'datamachine/list-agents', array() )['agents'] ?? array(), null, 'agent_slug' );
 }
 
-// The home's default agent is Studio's own, named after its administrator.
+// The home's default agent is Studio's own, named after its administrator. A bot that moved to a
+// live site answers there, so it isn't one of the home's anymore. What it knew here is kept.
 function studio_get_bots() {
-	return array_diff_key( studio_get_agents(), array( 'studio' => 1 ) );
+	return array_diff_key( studio_get_agents(), array( 'studio' => 1 ), get_option( 'studio_moved_bots', array() ) );
 }
 
 // The channel the chats are in, with every bot as a member. Resolves with its id and each member's
@@ -252,8 +255,8 @@ function studio_save_bot( $input ) {
 		studio_save_bot_sites( $input['id'], $input['sites'] ?? array() );
 		return studio_list_bots();
 	}
-	// 'studio' is taken by Studio's own agent. A name without Latin letters has no slug of its own.
-	$taken = array_merge( array( 'studio' ), array_column( studio_get_bots(), 'agent_slug' ) );
+	// Studio's own agent and the bots that moved keep theirs. A name without Latin letters has no slug of its own.
+	$taken = array_column( studio_get_agents(), 'agent_slug' );
 	$base  = trim( substr( preg_replace( '/%[0-9a-f]{2}/', '', sanitize_title( $input['name'] ) ), 0, 40 ), '-' );
 	$base  = '' === $base ? 'bot' : $base;
 	$slug  = $base;
@@ -350,6 +353,25 @@ function studio_delete_bot( $id ) {
 	return studio_list_bots();
 }
 
+// Everything the bot is and knows, without saved credentials. Its picture is a file only this home
+// serves, so it's left out. So are its automations, which write in chats of this home.
+function studio_export_bot( $id ) {
+	$bundle = studio_run( 'datamachine/export-agent', array( 'agent' => studio_find_bot( $id )['agent_slug'], 'profile' => 'move', 'format' => 'inline' ) )['bundle'];
+	unset( $bundle['agent']['agent_config']['icon_url'] );
+	return array( 'pipelines' => array(), 'flows' => array() ) + $bundle;
+}
+
+function studio_leave_out_bot( $id ) {
+	studio_find_bot( $id );
+	foreach ( studio_get_automations() as $flow_id => $flow ) {
+		if ( $id === $flow['sends']['agent'] && $flow['enabled'] ) {
+			studio_run( 'datamachine/pause-flow', array( 'flow_id' => $flow_id ) );
+		}
+	}
+	update_option( 'studio_moved_bots', get_option( 'studio_moved_bots', array() ) + array( $id => time() ) );
+	return studio_list_bots();
+}
+
 function studio_chat_policies( $bots, $site, $site_bots ) {
 	$sites = get_option( 'studio_bot_sites', array() );
 	$policies = array( 'studio' => array() );
@@ -437,11 +459,15 @@ function studio_chat_members( $input ) {
 // A bot's automations: Data Machine flows that message it, each in a pipeline of its own. The flow
 // keeps what Studio adds, which is the chat it writes in and its schedule in words.
 function studio_get_automations() {
+	$moved = get_option( 'studio_moved_bots', array() );
 	$found = array();
 	foreach ( studio_run( 'datamachine/get-flows', array( 'per_page' => 0 ) )['flows'] as $flow ) {
 		$steps = array_filter( $flow['flow_config'], static fn( $step ) => 'agent_message' === $step['step_type'] );
 		if ( isset( $flow['scheduling_config']['studio'] ) && $steps ) {
-			$found[ $flow['flow_id'] ] = array( 'step' => (string) array_key_first( $steps ), 'sends' => reset( $steps )['handler_config'] ) + $flow;
+			$sends = reset( $steps )['handler_config'];
+			if ( ! isset( $moved[ $sends['agent'] ] ) ) {
+				$found[ $flow['flow_id'] ] = array( 'step' => (string) array_key_first( $steps ), 'sends' => $sends ) + $flow;
+			}
 		}
 	}
 	return $found;

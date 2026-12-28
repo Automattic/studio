@@ -131,6 +131,7 @@ import {
 	changeOrganizationAutomation as changeAutomation,
 	deleteOrganizationBot as deleteBot,
 	getOrganizationAutomations as listAutomations,
+	moveOrganizationBot as moveBot,
 	getOrganizationBots as listOrganizationBots,
 	getOrganizationChatMembers as organizationChatMembers,
 	chatMembersInputSchema,
@@ -678,6 +679,14 @@ export async function changeOrganizationAutomation(
 	change: AutomationChange
 ): Promise< Automation[] > {
 	return changeAutomation( executeCliCommand, automationChangeSchema.parse( change ) );
+}
+
+export async function moveOrganizationBot(
+	_event: IpcMainInvokeEvent,
+	id: string,
+	site: string
+): Promise< ListedBot[] > {
+	return moveBot( executeCliCommand, id, site );
 }
 
 export async function getSiteAgentFiles(

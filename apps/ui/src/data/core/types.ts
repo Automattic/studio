@@ -827,6 +827,8 @@ export interface Connector {
 	// What the bots do on a schedule. A change returns the automations there are then.
 	getOrganizationAutomations(): Promise< Automation[] >;
 	changeOrganizationAutomation( change: AutomationChange ): Promise< Automation[] >;
+	// Moves a bot to a live site, and resolves with the bots left once it has said hello there.
+	moveOrganizationBot( id: string, site: string ): Promise< OrganizationBot[] >;
 
 	// One site's skills and instruction files. Switching one off keeps its
 	// edits, out of the folders agents read.

@@ -1270,6 +1270,11 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 		getOrganizationAutomations: () => api( '/organization/automations' ),
 		changeOrganizationAutomation: ( change ) =>
 			api( '/organization/automations', { method: 'PUT', body: JSON.stringify( change ) } ),
+		moveOrganizationBot: ( id, site ) =>
+			api( `/organization/bots/${ encodeURIComponent( id ) }/move`, {
+				method: 'POST',
+				body: JSON.stringify( { site } ),
+			} ),
 		async getSiteAgentFiles( siteId, kind ) {
 			return api< SiteAgentFile[] >(
 				`/sites/${ encodeURIComponent( siteId ) }/agent-files/${ kind }`

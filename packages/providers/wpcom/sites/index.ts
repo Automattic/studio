@@ -43,6 +43,7 @@ import {
 	listSiteConversations,
 	runConversationAction,
 } from './agent';
+import { moveBotToSite } from './bots';
 import { createTusUpload } from './upload';
 import { getWpcomSiteVisibility, setWpcomSiteVisibility } from './visibility';
 import type { PushContent, PushStatus, SitesServices } from '../../types';
@@ -344,6 +345,8 @@ export const wpcomSites: SitesServices< WpcomConfig, SyncSite > = {
 				conversationId
 			),
 	},
+	addBot: ( config, id, bot, send ) =>
+		moveBotToSite( { token: requireToken( config ), blogId: Number( id ) }, bot, send ),
 	list: ( config, options = {} ) =>
 		step( __( 'Failed to fetch WordPress.com sites' ), 'site_fetch', () =>
 			fetchSyncableSites( requireToken( config ), {

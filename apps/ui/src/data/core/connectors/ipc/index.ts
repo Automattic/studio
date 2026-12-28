@@ -1026,6 +1026,7 @@ export function createIpcConnector(): Connector {
 		getOrganizationAutomations: () => ipcApi.getOrganizationAutomations(),
 		changeOrganizationAutomation: ( change ) =>
 			unwrapIpcError( ipcApi.changeOrganizationAutomation( change ) ),
+		moveOrganizationBot: ( id, site ) => unwrapIpcError( ipcApi.moveOrganizationBot( id, site ) ),
 		async getSiteAgentFiles( siteId, kind ) {
 			return ( await ipcApi.getSiteAgentFiles( siteId, kind ) ) as SiteAgentFile[];
 		},

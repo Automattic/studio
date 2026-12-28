@@ -92,6 +92,7 @@ import {
 	changeOrganizationAutomation,
 	deleteOrganizationBot,
 	getOrganizationAutomations,
+	moveOrganizationBot,
 	getOrganizationBots,
 	getOrganizationChatMembers,
 	chatMembersInputSchema,
@@ -2943,6 +2944,18 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				return;
 			}
 			res.json( await changeOrganizationAutomation( execute, change.data ) );
+		} )
+	);
+
+	api.post(
+		'/organization/bots/:id/move',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const move = z.object( { site: z.string().min( 1 ) } ).safeParse( req.body );
+			if ( ! move.success ) {
+				res.status( 400 ).json( { error: 'Invalid site' } );
+				return;
+			}
+			res.json( await moveOrganizationBot( execute, req.params.id, move.data.site ) );
 		} )
 	);
 

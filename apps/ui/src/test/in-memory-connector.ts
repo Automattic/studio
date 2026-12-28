@@ -713,6 +713,7 @@ export function createInMemoryConnector(
 		deleteOrganizationBot: async () => [],
 		getOrganizationAutomations: async () => [],
 		changeOrganizationAutomation: async () => [],
+		moveOrganizationBot: async () => [],
 		getSiteAgentFiles: async () => [],
 		setSiteAgentFileEnabled: async () => {},
 		removeSiteAgentFile: async () => {},

@@ -22,7 +22,13 @@ import {
 	Menu,
 	Textarea,
 } from '@studio/ds';
-import { CameraIcon, EllipsisVerticalIcon, PencilIcon, TrashIcon } from '@studio/ds/icons';
+import {
+	CameraIcon,
+	EllipsisVerticalIcon,
+	GlobeIcon,
+	PencilIcon,
+	TrashIcon,
+} from '@studio/ds/icons';
 import {
 	AI_PROVIDER_IDS,
 	findAiModel,
@@ -34,6 +40,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
 import { errorMessage, knownErrorDescription, toast } from '@/data/app-messages';
 import {
+	useAutomations,
 	useOrganizationBots,
 	useIsUpdatingOrganizationBots,
 	useUpdateOrganizationBots,
@@ -148,8 +155,15 @@ function useDialogUpdate( failure: string ) {
 	} );
 }
 
-function SaveError( { title, error }: { title: string; error: Error | null } ) {
-	const description = knownErrorDescription( error );
+function SaveError( {
+	title,
+	error,
+	description = knownErrorDescription( error ),
+}: {
+	title: string;
+	error: Error | null;
+	description?: string;
+} ) {
 	return error ? (
 		<Alert variant="destructive">
 			<AlertTitle>{ title }</AlertTitle>
@@ -571,6 +585,101 @@ function DeleteBotDialog( { bot, onClose }: { bot: OrganizationBot; onClose: () 
 	);
 }
 
+// The live sites a bot can move to. WordPress.com says whether the one chosen can run bots.
+const canTakeBots = ( { liveRemote, liveIssue }: SiteDetails ) =>
+	liveRemote?.provider === 'wpcom' && ! liveIssue;
+
+function MoveBotDialog( {
+	bot,
+	sites,
+	onClose,
+}: {
+	bot: OrganizationBot;
+	sites: SiteDetails[];
+	onClose: () => void;
+} ) {
+	const failure = __( 'Couldn’t move bot' );
+	const move = useDialogUpdate( failure );
+	const hasAutomations = useAutomations().data?.some( ( automation ) => automation.bot === bot.id );
+	const [ site, setSite ] = useState( sites[ 0 ].id );
+	return (
+		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
+			<DialogContent layout="compact">
+				<DialogHeader>
+					<DialogTitle>
+						{ sprintf(
+							/* translators: %s: a bot's name. */
+							__( 'Move %s to a live site' ),
+							bot.name
+						) }
+					</DialogTitle>
+					<DialogDescription>
+						{ __(
+							'It keeps running when your computer is off, and the site’s team can chat with it. Its instructions and memory go with it. Your chats stay here, and it can’t reach this computer’s sites and files from there.'
+						) }
+						{ hasAutomations && ` ${ __( 'Its automations stop.' ) }` }
+					</DialogDescription>
+				</DialogHeader>
+				<form
+					className={ styles.providerDialogForm }
+					onSubmit={ ( event ) => {
+						event.preventDefault();
+						if ( move.isPending ) return;
+						move.mutate(
+							{ move: bot.id, site },
+							{
+								onSuccess: () => {
+									toast.success(
+										sprintf(
+											/* translators: 1: a bot's name. 2: a site's name. */
+											__( '%1$s now lives on %2$s' ),
+											bot.name,
+											getSiteDisplayName( sites.find( ( { id } ) => id === site )?.name ?? '' )
+										)
+									);
+									onClose();
+								},
+							}
+						);
+					} }
+				>
+					<Field orientation="horizontal">
+						<FieldTitle>{ __( 'Site' ) }</FieldTitle>
+						<SettingsSelect
+							label={ __( 'Site' ) }
+							value={ site }
+							options={ sites.map( ( { id, name } ) => ( {
+								value: id,
+								label: getSiteDisplayName( name ),
+							} ) ) }
+							disabled={ move.isPending }
+							onChange={ setSite }
+						/>
+					</Field>
+					{ move.isPending && (
+						<FieldDescription role="status">
+							{ __( 'Moving. This can take a few minutes. It answers here until it’s done.' ) }
+						</FieldDescription>
+					) }
+					<SaveError
+						title={ failure }
+						error={ move.error }
+						description={ knownErrorDescription( move.error ) ?? move.error?.message }
+					/>
+					<DialogFooter>
+						<DialogClose render={ <Button /> } disabled={ move.isPending }>
+							{ __( 'Cancel' ) }
+						</DialogClose>
+						<Button variant="accent" type="submit" loading={ move.isPending }>
+							{ __( 'Move' ) }
+						</Button>
+					</DialogFooter>
+				</form>
+			</DialogContent>
+		</Dialog>
+	);
+}
+
 // The bots that live on a site, which its WordPress manages.
 function SiteBotRows( { site }: { site: SiteDetails } ) {
 	return useConversationAgents( site )?.map( ( bot ) => (
@@ -590,12 +699,14 @@ export function BotsPanel() {
 	const answers = useUpdateOrganizationBots();
 	const isUpdating = useIsUpdatingOrganizationBots();
 	const sites = useBotSites();
-	const liveSites = useWorkspaceSites()?.filter(
+	const workspaceSites = useWorkspaceSites();
+	const liveSites = workspaceSites?.filter(
 		( { id, agents } ) => isLiveSiteId( id ) && agents?.length
 	);
+	const botHosts = workspaceSites?.filter( canTakeBots ) ?? [];
 	const [ dialog, setDialog ] = useState< {
 		bot?: OrganizationBot;
-		action?: 'delete' | 'rule';
+		action?: 'delete' | 'rule' | 'move';
 	} | null >( null );
 	// A dialog shows its own progress until it's closed.
 	const isSavingClosed = isUpdating && ! answers.isPending && ! dialog;
@@ -676,6 +787,12 @@ export function BotsPanel() {
 				</Menu.Item>
 				{ bot.id !== STUDIO_BOT.id && (
 					<>
+						{ botHosts.length > 0 && (
+							<Menu.Item onClick={ () => setDialog( { bot, action: 'move' } ) }>
+								<GlobeIcon />
+								{ __( 'Move to a live site' ) }
+							</Menu.Item>
+						) }
 						<Menu.Separator />
 						<Menu.Item destructive onClick={ () => setDialog( { bot, action: 'delete' } ) }>
 							<TrashIcon />
@@ -774,6 +891,8 @@ export function BotsPanel() {
 			) }
 			{ dialog?.bot && dialog.action === 'delete' ? (
 				<DeleteBotDialog bot={ dialog.bot } onClose={ close } />
+			) : dialog?.bot && dialog.action === 'move' ? (
+				<MoveBotDialog bot={ dialog.bot } sites={ botHosts } onClose={ close } />
 			) : dialog?.bot?.id === STUDIO_BOT.id && ! dialog.action ? (
 				<StudioBotDialog bot={ dialog.bot } onClose={ close } />
 			) : dialog?.bot && dialog.action === 'rule' ? (

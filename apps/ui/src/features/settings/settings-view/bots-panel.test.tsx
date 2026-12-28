@@ -13,6 +13,14 @@ const type = ( label: string, value: string ) =>
 const click = ( name: string ) =>
 	fireEvent.click( within( screen.getByRole( 'dialog' ) ).getByRole( 'button', { name } ) );
 
+const LIVE_SITE = {
+	id: 123,
+	name: 'Franklin Works',
+	url: 'https://franklin.example.com',
+	syncSupport: 'syncable',
+	hostingFeatures: true,
+};
+
 it( 'adds, changes and deletes a bot', async () => {
 	let bots: OrganizationBot[] = [ { ...STUDIO_BOT, answers: 'always' } ];
 	const picture = 'data:image/png;base64,aWNvbg==';
@@ -218,14 +226,7 @@ it( 'lists the bots that live on each live site', async () => {
 			listAccountSites: async ( provider ) =>
 				provider === 'wpcom'
 					? ( [
-							{
-								id: 123,
-								name: 'Franklin Works',
-								url: 'https://franklin.example.com',
-								syncSupport: 'syncable',
-								hostingFeatures: true,
-								agents: [ { id: 'site-agent', name: 'Franklin Jr.' } ],
-							},
+							{ ...LIVE_SITE, agents: [ { id: 'site-agent', name: 'Franklin Jr.' } ] },
 					  ] as SyncSite[] )
 					: [],
 			listConversationAgents: async () => [
@@ -240,21 +241,21 @@ it( 'lists the bots that live on each live site', async () => {
 	expect( screen.getAllByText( 'Franklin Works' ) ).toHaveLength( 2 );
 } );
 
+const AUTOMATION: Automation = {
+	id: '7',
+	name: 'Overdue invoices',
+	bot: 'ledger',
+	chat: 'chat-1',
+	message: 'List the overdue invoices.',
+	schedule: '0 9 * * 1',
+	when: 'Every Monday at 9:00',
+	paused: false,
+	next: null,
+	last: null,
+};
+
 it( 'lists automations, and pauses and deletes one', async () => {
-	let automations: Automation[] = [
-		{
-			id: '7',
-			name: 'Overdue invoices',
-			bot: 'ledger',
-			chat: 'chat-1',
-			message: 'List the overdue invoices.',
-			schedule: '0 9 * * 1',
-			when: 'Every Monday at 9:00',
-			paused: false,
-			next: null,
-			last: null,
-		},
-	];
+	let automations = [ AUTOMATION ];
 	const change = vi
 		.fn()
 		.mockRejectedValueOnce( new Error( 'fetch failed' ) )
@@ -305,4 +306,36 @@ it( 'lists automations, and pauses and deletes one', async () => {
 		within( screen.getByRole( 'alertdialog' ) ).getByRole( 'button', { name: 'Delete' } )
 	);
 	await waitFor( () => expect( toggle ).not.toBeInTheDocument() );
+} );
+
+it( 'moves a bot to a live site', async () => {
+	let bots: OrganizationBot[] = [
+		{ id: 'studio', name: 'WordPress Studio', answers: 'always' },
+		{ id: 'ledger', name: 'Ledger', answers: 'mention' },
+	];
+	const moveOrganizationBot = vi
+		.fn()
+		.mockRejectedValueOnce( new Error( 'This site can’t run bots yet.' ) )
+		.mockImplementation(
+			async ( id: string ) => ( bots = bots.filter( ( bot ) => bot.id !== id ) )
+		);
+	const connector = createFakeConnector(
+		{ user: TEST_USER, preferences: { multiplayer: true } },
+		{
+			listAccountSites: async ( provider ) =>
+				provider === 'wpcom' ? ( [ LIVE_SITE ] as SyncSite[] ) : [],
+			getOrganizationBots: async () => bots,
+			moveOrganizationBot,
+			getOrganizationAutomations: async () => [ AUTOMATION ],
+		}
+	);
+	renderWithProviders( <BotsPanel />, { connector } );
+	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
+	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Move to a live site' } ) );
+	expect( await screen.findByText( /Its automations stop/ ) ).toBeVisible();
+	click( 'Move' );
+	expect( await screen.findByText( 'This site can’t run bots yet.' ) ).toBeVisible();
+	click( 'Move' );
+	await waitFor( () => expect( screen.queryByText( 'Ledger' ) ).not.toBeInTheDocument() );
+	expect( moveOrganizationBot ).toHaveBeenLastCalledWith( 'ledger', `wpcom:${ LIVE_SITE.id }` );
 } );

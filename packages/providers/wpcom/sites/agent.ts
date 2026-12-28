@@ -20,7 +20,7 @@ const accessibleAgents = z.object( {
 // changes the live site. A live site's chat talks to it over A2A in place of Studio's model, and the
 // site agent keeps the conversation's history under the chat's id.
 
-interface SiteAuth {
+export interface SiteAuth {
 	token: string;
 	blogId: number;
 }

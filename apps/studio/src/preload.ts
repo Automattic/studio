@@ -235,6 +235,9 @@ const api: IpcApi = {
 	getOrganizationChatMembers: ( input ) => ipcRendererInvoke( 'getOrganizationChatMembers', input ),
 	saveOrganizationBot: ( draft ) => ipcRendererInvoke( 'saveOrganizationBot', draft ),
 	deleteOrganizationBot: ( id ) => ipcRendererInvoke( 'deleteOrganizationBot', id ),
+	getOrganizationAutomations: () => ipcRendererInvoke( 'getOrganizationAutomations' ),
+	changeOrganizationAutomation: ( change ) =>
+		ipcRendererInvoke( 'changeOrganizationAutomation', change ),
 	moveOrganizationBot: ( id, site ) => ipcRendererInvoke( 'moveOrganizationBot', id, site ),
 	getSiteAgentFiles: ( siteId, kind ) => ipcRendererInvoke( 'getSiteAgentFiles', siteId, kind ),
 	setSiteAgentFileEnabled: ( siteId, kind, id, enabled ) =>

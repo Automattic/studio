@@ -180,6 +180,13 @@ describe.skipIf( process.platform === 'win32' ).each( HOST_PROFILES )(
 			const args = readFileSync( path.join( server.dir, 'args.log' ), 'utf8' );
 			expect( args ).toContain( '-o IdentityFile="/tmp/studio key" -o IdentitiesOnly=yes' );
 			expect( args ).toContain( '-o UserKnownHostsFile="/tmp/known_hosts"' );
+			expect( args ).toContain( '-o IdentityAgent=none -o PubkeyAcceptedKeyTypes=ssh-ed25519' );
+		} );
+
+		it( 'leaves the user’s keys and agent to ssh when a connection names no files', async () => {
+			await withSsh( site(), ( ssh ) => ssh.run( 'true' ) );
+			const args = readFileSync( path.join( server.dir, 'args.log' ), 'utf8' );
+			expect( args ).not.toMatch( /Identity|PubkeyAccepted|UserKnownHostsFile/ );
 		} );
 
 		it.each( [

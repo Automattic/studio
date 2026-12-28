@@ -5,6 +5,7 @@ import { readSiteBots } from '@studio/common/sites/site-agents';
 import { readSite } from '@studio/common/sites/site-path';
 import { STUDIO_BOT } from '@studio/common/sites/bots';
 import {
+	automationChangeSchema,
 	botChangeSchema,
 	chatMembersInputSchema,
 	isOrganizationListed,
@@ -14,6 +15,7 @@ import { RemoteSiteError } from '@studio/providers/errors';
 import { __ } from '@wordpress/i18n';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import {
+	changeAutomations,
 	deleteHomeBot,
 	ensureOrganizationHome,
 	getHomeChatMembers,
@@ -163,6 +165,38 @@ export const registerMembersCommand = ( yargs: StudioArgv ) =>
 				);
 			} catch ( error ) {
 				logger.reportError( new LoggerError( __( 'Failed to load or save chat members' ), error ) );
+			} finally {
+				await disconnectFromDaemon();
+			}
+		},
+	} );
+
+export const registerAutomationCommand = ( yargs: StudioArgv ) =>
+	yargs.command( {
+		command: 'organization-automation <action>',
+		// What the apps run to pause, resume and delete an automation: not for people.
+		describe: false,
+		builder: ( args ) =>
+			args
+				.positional( 'action', {
+					choices: automationChangeSchema.shape.action.options,
+					demandOption: true,
+				} )
+				.option( 'id', { type: 'string', demandOption: true } )
+				.option( 'path', { hidden: true } ),
+		handler: async ( { action, id } ) => {
+			try {
+				logger.reportResult(
+					await changeAutomations(
+						action === 'delete' ? { delete: id } : { pause: { id, paused: action === 'pause' } }
+					)
+				);
+			} catch ( error ) {
+				logger.reportError(
+					error instanceof LoggerError
+						? error
+						: new LoggerError( __( 'Failed to change the automation' ), error )
+				);
 			} finally {
 				await disconnectFromDaemon();
 			}

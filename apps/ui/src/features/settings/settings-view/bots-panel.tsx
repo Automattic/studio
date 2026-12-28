@@ -40,6 +40,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
 import { errorMessage, knownErrorDescription, toast } from '@/data/app-messages';
 import {
+	useAutomations,
 	useOrganizationBots,
 	useIsUpdatingOrganizationBots,
 	useUpdateOrganizationBots,
@@ -53,16 +54,11 @@ import { useModelAccess } from '@/features/composer';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { AgentAvatar } from '@/lib/agent-avatar';
+import { AutomationsGroup } from './automations-group';
+import { BotAvatar } from './bot-avatar';
 import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
 import styles from './style.module.css';
 import type { OrganizationBot, SiteDetails } from '@/data/core';
-import type { ComponentProps } from 'react';
-
-const BotAvatar = ( props: ComponentProps< typeof AgentAvatar > ) => (
-	<span className={ styles.botAvatar }>
-		<AgentAvatar { ...props } />
-	</span>
-);
 
 // The sites whose chats a bot can be in: the ones on this computer.
 function useBotSites() {
@@ -604,6 +600,7 @@ function MoveBotDialog( {
 } ) {
 	const failure = __( 'Couldn’t move bot' );
 	const move = useDialogUpdate( failure );
+	const hasAutomations = useAutomations().data?.some( ( automation ) => automation.bot === bot.id );
 	const [ site, setSite ] = useState( sites[ 0 ].id );
 	return (
 		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
@@ -620,6 +617,7 @@ function MoveBotDialog( {
 						{ __(
 							'It keeps running when your computer is off, and the site’s team can chat with it. Its instructions and memory go with it. Your chats stay here, and it can’t reach this computer’s sites and files from there.'
 						) }
+						{ hasAutomations && ` ${ __( 'Its automations stop.' ) }` }
 					</DialogDescription>
 				</DialogHeader>
 				<form
@@ -880,6 +878,7 @@ export function BotsPanel() {
 					) }
 				</SettingsRow>
 			</SettingsGroup>
+			<AutomationsGroup bots={ data ?? [] } />
 			{ !! liveSites?.length && (
 				<SettingsGroup
 					title={ __( 'On your live sites' ) }

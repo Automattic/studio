@@ -91,6 +91,13 @@ export async function readAutomations(): Promise< Automation[] > {
 	}
 }
 
+/** Changes an automation from outside its chat. A bot adds them and changes what they do. */
+export const automationChangeSchema = z.object( {
+	id: z.string().min( 1 ),
+	action: z.enum( [ 'pause', 'resume', 'delete' ] ),
+} );
+export type AutomationChange = z.infer< typeof automationChangeSchema >;
+
 export async function saveAutomations( listed: unknown ): Promise< Automation[] > {
 	const automations = automationsSchema.parse( listed );
 	await replaceFile( getAutomationsPath(), JSON.stringify( automations, null, '\t' ) );
@@ -210,6 +217,24 @@ export async function getOrganizationChatMembers(
 		[ 'code', 'organization-members', `--input=${ JSON.stringify( input ) }` ],
 		chatMemberPoliciesSchema
 	);
+}
+
+/** The bots' automations, for the apps. None unless multiplayer is on. */
+export const getOrganizationAutomations = async (): Promise< Automation[] > =>
+	isMultiplayerEnabled() ? readAutomations() : [];
+
+/** Pauses, resumes or deletes an automation, and resolves with those there are now. */
+export async function changeOrganizationAutomation(
+	execute: ExecuteCliCommand,
+	{ id, action }: AutomationChange
+): Promise< Automation[] > {
+	return isMultiplayerEnabled()
+		? runCliCommand(
+				execute,
+				[ 'code', 'organization-automation', action, `--id=${ id }` ],
+				automationsSchema
+		  )
+		: [];
 }
 
 let updatingHome: Promise< unknown > | undefined;

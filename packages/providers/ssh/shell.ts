@@ -81,6 +81,9 @@ function sshArgs(
 					`IdentityFile="${ identity.key }"`,
 					'IdentitiesOnly=yes',
 					`UserKnownHostsFile="${ identity.knownHosts }"`,
+					// `IdentitiesOnly` still offers the keys the user's config names.
+					'IdentityAgent=none',
+					'PubkeyAcceptedKeyTypes=ssh-ed25519',
 			  ]
 			: [] ),
 		...( control

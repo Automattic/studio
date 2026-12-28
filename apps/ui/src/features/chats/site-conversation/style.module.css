@@ -72,8 +72,7 @@
 }
 
 .channelForm {
-	display: grid;
-	gap: var( --space-4 );
+	display: contents;
 }
 
 .channelOptions {

@@ -3,7 +3,11 @@ import { __ } from '@wordpress/i18n';
 import { AgentAvatar } from '@/lib/agent-avatar';
 import type { SiteMember } from '@studio/providers';
 
-export function MemberName( { member }: { member: SiteMember } ) {
+export function MemberName( {
+	member,
+}: {
+	member: Pick< SiteMember, 'type' | 'name' | 'avatar' >;
+} ) {
 	return (
 		<>
 			<AgentAvatar name={ member.name } icon={ member.avatar } />

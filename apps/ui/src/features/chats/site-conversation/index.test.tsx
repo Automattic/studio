@@ -4,6 +4,7 @@ import { clearComposerDrafts, hasComposerDraft, saveComposerDraft } from '@/feat
 import { createFakeConnector, TEST_USER } from '@/test/fake-connector';
 import { createTestQueryClient, renderApp } from '@/test/render';
 import type { SiteConversation, SiteConversationSummary, UserPreferences } from '@/data/core';
+import type { SiteMembers } from '@studio/providers';
 
 const channelList = < T, >( channels: T[] ) => ( { channels, addedThreads: [] } );
 
@@ -285,6 +286,118 @@ it( 'confirms once, keeps a failed deletion, and clears only the deleted channel
 
 const pass = ( ms: number ) => act( () => vi.advanceTimersByTimeAsync( ms ) );
 const row = ( name: RegExp ) => screen.findByRole( 'button', { name } );
+
+async function openKitchen(
+	conversation: Pick< SiteConversation, 'messages' | 'viewer' >,
+	members: () => SiteMembers | Promise< SiteMembers > = () => ( { members: [], canUpdate: false } )
+) {
+	const { connector, user } = setup();
+	connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+		if ( action === 'listChannels' )
+			return channelList( [
+				{ id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] },
+			] );
+		if ( action === 'readChannelConversation' )
+			return { id: 'main', channelId: '42', isMain: true, ...conversation };
+		if ( action === 'members' ) return members();
+		return null;
+	} );
+	await user.click( await row( /^Kitchen(?: Unread)?$/ ) );
+	return { connector, user };
+}
+
+it( 'keeps your message on the right and another person’s on the left while their avatar loads', async () => {
+	const members = deferred< SiteMembers >();
+	const { connector, user } = await openKitchen(
+		{
+			viewer: 'user:17',
+			messages: [
+				{ id: 'own', role: 'user', authorId: '17', author: 'Chris', text: 'Menu is ready.' },
+				{
+					id: 'peer',
+					role: 'user',
+					authorId: '42',
+					author: 'Ana',
+					text: '**Nice work!**',
+					thread: { id: 'lunch', title: 'Lunch thread', messageCount: 1 },
+				},
+			],
+		},
+		() => members.promise
+	);
+	const own = await screen.findByRole( 'group', { name: 'Chris' } );
+	const peer = screen.getByRole( 'group', { name: 'Ana' } );
+	expect( own.querySelector( '[data-side="user"]' ) ).toHaveTextContent( 'Menu is ready.' );
+	expect( peer.querySelector( '[data-side="peer"]' ) ).toHaveTextContent( '**Nice work!**' );
+	expect( screen.queryByText( 'Chris', { exact: true } ) ).not.toBeInTheDocument();
+	const heading = screen.getByText( 'Ana', { exact: true } );
+	expect( heading.querySelector( '[data-initial="A"]' ) ).toBeVisible();
+	expect( screen.getByRole( 'link', { name: /Lunch thread/ } ) ).toHaveAttribute( 'data-leading' );
+	await act( async () =>
+		members.resolve( {
+			canUpdate: false,
+			members: [
+				{ type: 'person', id: '42', name: 'Ana', avatar: 'https://example.test/ana.png' },
+			],
+		} )
+	);
+	await waitFor( () =>
+		expect( heading.querySelector( 'img' ) ).toHaveAttribute(
+			'src',
+			'https://example.test/ana.png'
+		)
+	);
+	expect( peer.querySelector( '[data-side="peer"]' ) ).toBeVisible();
+	await user.click( within( peer ).getByRole( 'button', { name: 'Copy message' } ) );
+	expect( connector.copyText ).toHaveBeenCalledWith( '**Nice work!**' );
+	await user.click( within( own ).getByRole( 'button', { name: 'Message actions' } ) );
+	expect( await screen.findByRole( 'menuitem', { name: 'Start thread' } ) ).toBeVisible();
+} );
+
+it( 'shares a heading for the same author but separates two people with the same name', async () => {
+	await openKitchen( {
+		viewer: null,
+		messages: [ '17', '17', '42' ].map( ( authorId, index ) => ( {
+			id: String( index ),
+			role: 'user',
+			authorId,
+			author: 'Ana',
+			text: `Message ${ index + 1 }`,
+		} ) ),
+	} );
+	expect( await screen.findAllByText( 'Ana', { exact: true } ) ).toHaveLength( 2 );
+	expect( screen.getAllByRole( 'group', { name: 'Ana' } ) ).toHaveLength( 3 );
+} );
+
+it( 'keeps people’s messages as they were on sites that omit the viewer', async () => {
+	await openKitchen( { messages: [ { ...messages[ 0 ], authorId: '17' } ] } );
+	const message = await screen.findByRole( 'group', { name: 'Chris Huber' } );
+	expect( message.querySelector( '[data-side="user"]' ) ).toHaveTextContent( 'Is the menu live?' );
+	expect( screen.getByText( 'Chris Huber' ) ).toBeVisible();
+} );
+
+it( 'shows the bot’s name, avatar and Bot label above its answer', async () => {
+	await openKitchen( { viewer: 'agent:site-agent', messages: [ messages[ 1 ] ] }, () => ( {
+		canUpdate: false,
+		members: [
+			{
+				type: 'bot',
+				id: 'site-agent',
+				name: 'Baker',
+				avatar: 'https://example.test/baker.png',
+				policy: {},
+				overrides: {},
+			},
+		],
+	} ) );
+	const answer = await screen.findByRole( 'group', { name: 'Baker' } );
+	expect( within( answer ).getByText( 'It is live.' ) ).toBeVisible();
+	expect( screen.getByText( 'Bot', { exact: true } ) ).toBeVisible();
+	expect( screen.getByText( 'Baker', { exact: true } ).querySelector( 'img' ) ).toHaveAttribute(
+		'src',
+		'https://example.test/baker.png'
+	);
+} );
 
 it( 'lists a site’s conversations, marks new messages unread, and follows an open one', async () => {
 	const { connector, receive, user } = setup();

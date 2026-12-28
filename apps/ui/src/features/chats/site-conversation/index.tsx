@@ -11,7 +11,11 @@ import { errorMessage, showToast, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useSiteApprovals } from '@/data/queries/use-site-approvals';
-import { useSiteMembers, useSitePeople } from '@/data/queries/use-site-members';
+import {
+	memberKey,
+	useSiteConversationMembers,
+	useSiteMembers,
+} from '@/data/queries/use-site-members';
 import {
 	SendError,
 	useConversationAgents,
@@ -22,6 +26,7 @@ import {
 	useIsSiteConversationCached,
 	useStartChannelThread,
 } from '@/data/queries/use-site-conversations';
+import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { useOpenSite } from '@/data/use-open-site';
@@ -36,6 +41,7 @@ import { Composer, hasComposerDraft, pendingComposerDraftSlot } from '@/features
 import { ApprovalCard } from './approval-card';
 import { ChannelActions } from './channel-actions';
 import { ChannelThreads } from './channel-threads';
+import { MemberName } from './member-name';
 import { ThreadActions } from './thread-actions';
 import { MembersButton, MembersDialog } from './members';
 import styles from './style.module.css';
@@ -102,14 +108,17 @@ type Message = SiteConversation[ 'messages' ][ number ];
 function ThreadLink( {
 	siteId,
 	thread,
+	leading,
 }: {
 	siteId: string;
+	leading: boolean;
 	thread: NonNullable< Message[ 'thread' ] >;
 } ) {
 	const date = new Date( thread.updatedAt ?? '' );
 	return (
 		<Link
 			className={ styles.threadLink }
+			data-leading={ leading || undefined }
 			to="/sites/$siteId/conversations/$conversationId"
 			params={ { siteId, conversationId: thread.id } }
 		>
@@ -138,14 +147,15 @@ function ThreadLink( {
 }
 
 // Consecutive messages from the same person or agent read as one group.
-function groupMessages( messages: Message[] ) {
+function groupMessages( messages: Message[], identifyPeople: boolean ) {
 	const groups: Message[][] = [];
 	for ( const message of messages ) {
 		const first = groups.at( -1 )?.[ 0 ];
 		if (
 			first?.role === message.role &&
-			first.author === message.author &&
-			first.agent === message.agent
+			( identifyPeople && message.role === 'user' && ( first.authorId || message.authorId )
+				? first.authorId === message.authorId
+				: first.author === message.author && first.agent === message.agent )
 		) {
 			groups.at( -1 )!.push( message );
 		} else {
@@ -215,7 +225,12 @@ export function SiteConversationView( {
 	const [ browsing, setBrowsing ] = useState< string >();
 	const { sending, send } = useSendToSiteConversation( site, query );
 	const agents = useConversationAgents( site );
-	const people = useSitePeople( site, conversationId, !! data );
+	const members = useSiteConversationMembers( site, conversationId, !! data );
+	const people = members?.filter( ( member ) => member.type === 'person' );
+	const multiplayer = useUserPreferences().data?.multiplayer;
+	const sharedTranscript = !! multiplayer && !! ( data?.channelId || isChannel || isThread );
+	const identifyPeople = sharedTranscript && data?.viewer !== undefined;
+	const membersByKey = new Map( members?.map( ( member ) => [ memberKey( member ), member ] ) );
 	const approvals = useSiteApprovals( site, data );
 	const [ scrollNode, setScrollNode ] = useState< HTMLDivElement | null >( null );
 	const { prepareSend } = useAnchoredScroll( {
@@ -226,9 +241,9 @@ export function SiteConversationView( {
 			.join() }/${ approvals?.length }`,
 		paused: false,
 	} );
-	const agentName = ( id: string | undefined ) =>
-		[ ...( agents ?? [] ), ...( site?.agents ?? [] ) ].find( ( agent ) => agent.id === id )?.name ||
-		id;
+	const findAgent = ( id: string | undefined ) =>
+		agents?.find( ( agent ) => agent.id === id ) ??
+		site?.agents?.find( ( agent ) => agent.id === id );
 	const draftKey = `site-conversation:${ siteId }/${ conversationId }`;
 	const onSend = async ( prompt: string ) => {
 		const id = crypto.randomUUID();
@@ -448,44 +463,74 @@ export function SiteConversationView( {
 					className={ clsx( sessionStyles.column, sessionStyles.conversationSpacing ) }
 				>
 					<div className={ conversationStyles.root }>
-						{ groupMessages( data.messages ).map( ( [ first, ...rest ] ) => (
-							<div
-								key={ first.id }
-								className={ conversationStyles.speakerGroup }
-								data-speaker={ first.role }
-							>
-								{ first.role === 'user' && first.author ? (
-									<span className={ styles.author }>{ first.author }</span>
-								) : null }
-								{ [ first, ...rest ].map( ( { id, role, text, thread } ) => {
-									const threadAction = isChannel
-										? { open: !! thread, run: () => void openMessageThread( id, thread ) }
-										: undefined;
-									return (
-										<Fragment key={ id }>
-											{ role === 'user' ? (
-												<UserTurn
-													entryId={ id }
-													showActions
-													text={ text }
-													threadAction={ threadAction }
-												/>
-											) : (
-												<AssistantText
-													entryId={ id }
-													text={ text }
-													messageText={ text }
-													copyText={ text }
-													threadAction={ threadAction }
-													agentName={ id === first.id ? agentName( first.agent ) : undefined }
-												/>
-											) }
-											{ thread && <ThreadLink siteId={ siteId } thread={ thread } /> }
-										</Fragment>
-									);
-								} ) }
-							</div>
-						) ) }
+						{ groupMessages( data.messages, identifyPeople ).map( ( [ first, ...rest ] ) => {
+							const person = first.role === 'user';
+							const own = !! first.authorId && data.viewer === `user:${ first.authorId }`;
+							const peer = person && identifyPeople && ! own;
+							const bot = ! person && sharedTranscript;
+							const member = membersByKey.get(
+								person ? `user:${ first.authorId }` : `agent:${ first.agent }`
+							);
+							const agent = person ? undefined : findAgent( first.agent );
+							const name = person
+								? first.author || member?.name || ( own ? __( 'You' ) : __( 'Unknown person' ) )
+								: member?.name || agent?.name || first.agent || __( 'Bot' );
+							return (
+								<div
+									key={ first.id }
+									className={ conversationStyles.speakerGroup }
+									data-speaker={ first.role }
+								>
+									{ peer || bot ? (
+										<span className={ clsx( styles.name, styles.speakerName ) }>
+											<MemberName
+												member={ {
+													type: peer ? 'person' : 'bot',
+													name,
+													avatar: member?.avatar || agent?.icon,
+												} }
+											/>
+										</span>
+									) : person && ! identifyPeople && first.author ? (
+										<span className={ styles.author }>{ first.author }</span>
+									) : null }
+									{ [ first, ...rest ].map( ( { id, role, text, thread } ) => {
+										const threadAction = isChannel
+											? { open: !! thread, run: () => void openMessageThread( id, thread ) }
+											: undefined;
+										return (
+											<Fragment key={ id }>
+												{ role === 'user' ? (
+													<UserTurn
+														entryId={ id }
+														showActions
+														authorName={ sharedTranscript ? name : undefined }
+														peer={ peer }
+														text={ text }
+														threadAction={ threadAction }
+													/>
+												) : (
+													<AssistantText
+														entryId={ id }
+														text={ text }
+														messageText={ text }
+														copyText={ text }
+														threadAction={ threadAction }
+														authorName={ sharedTranscript ? name : undefined }
+														agentName={
+															! bot && id === first.id ? agent?.name || first.agent : undefined
+														}
+													/>
+												) }
+												{ thread && (
+													<ThreadLink siteId={ siteId } thread={ thread } leading={ peer || bot } />
+												) }
+											</Fragment>
+										);
+									} ) }
+								</div>
+							);
+						} ) }
 						{ site &&
 							approvals?.map( ( approval ) => (
 								<ApprovalCard key={ approval.id } site={ site } approval={ approval } />
@@ -494,7 +539,12 @@ export function SiteConversationView( {
 							.filter( ( message ) => ! message.arrived )
 							.map( ( { id, text } ) => (
 								<div key={ id } className={ conversationStyles.speakerGroup } data-speaker="user">
-									<UserTurn entryId={ id } showActions={ false } text={ text } />
+									<UserTurn
+										entryId={ id }
+										showActions={ false }
+										text={ text }
+										authorName={ sharedTranscript ? __( 'You' ) : undefined }
+									/>
 								</div>
 							) ) }
 						{ sending.length ? <StartingActivity label={ __( 'Working' ) } /> : null }

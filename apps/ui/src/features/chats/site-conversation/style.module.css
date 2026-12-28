@@ -45,6 +45,15 @@
 	overflow-wrap: anywhere;
 }
 
+.threadLink[data-leading] {
+	align-self: flex-start;
+}
+
+.speakerName {
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+
 .threadLink:hover,
 .threadLink:focus-visible {
 	background: var( --muted );

@@ -198,6 +198,288 @@ it.each( [
 	}
 );
 
+const mainPath = '/sites/wpcom:123/conversations/main';
+
+function deferred< T >() {
+	let resolve!: ( value: T ) => void;
+	const promise = new Promise< T >( ( done ) => {
+		resolve = done;
+	} );
+	return { promise, resolve };
+}
+
+it.each( [ 'unsupported', 'single', 'multiple' ] )(
+	'offers channel creation for %s supported sites',
+	async ( scenario ) => {
+		const { connector, user } = setup();
+		if ( scenario === 'multiple' ) {
+			const original = connector.listAccountSites.getMockImplementation()!;
+			connector.listAccountSites.mockImplementation( async ( ...args ) => {
+				const sites = await original( ...args );
+				const first = sites[ 0 ];
+				return first && 'syncSupport' in first
+					? [ ...sites, { ...first, id: 456, name: 'Market', url: 'https://market.test' } ]
+					: sites;
+			} );
+		}
+		const created = deferred< object >();
+		const stale = deferred< [] >();
+		let polling = false;
+		const calls = ( actionName: string ) =>
+			connector.runSitesAction.mock.calls.filter( ( [ , action ] ) => action === actionName );
+		connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+			switch ( action ) {
+				case 'listChannels':
+					return scenario === 'unsupported' ? null : polling ? stale.promise : [];
+				case 'createChannel':
+					return created.promise;
+				case 'openChannel':
+					return { id: 'main' };
+				case 'readChannelConversation':
+					return { id: 'main', isMain: true, channelId: '42', messages };
+				default:
+					return null;
+			}
+		} );
+		if ( scenario === 'unsupported' ) {
+			await row( /^Spring menu/ );
+			expect( calls( 'listChannels' ) ).toHaveLength( 1 );
+			expect( screen.queryByRole( 'button', { name: 'New channel' } ) ).not.toBeInTheDocument();
+			return;
+		}
+		const opener = await screen.findByRole( 'button', { name: 'New channel' } );
+		await user.click( opener );
+		const dialog = within( await screen.findByRole( 'dialog', { name: 'New channel' } ) );
+		const name = dialog.getByRole( 'textbox', { name: 'Channel name' } );
+		expect( name ).toHaveFocus();
+		expect(
+			dialog.queryByRole( 'combobox', { name: 'Where bots answer' } )
+		).not.toBeInTheDocument();
+		if ( scenario === 'multiple' ) {
+			await user.click( await dialog.findByRole( 'combobox', { name: 'Site' } ) );
+			await user.click( await screen.findByRole( 'option', { name: 'Market' } ) );
+			await user.click( dialog.getByRole( 'button', { name: 'More options' } ) );
+			await user.click( dialog.getByRole( 'combobox', { name: 'Who can see this channel' } ) );
+			await user.click(
+				await screen.findByRole( 'option', { name: 'Anyone who can read the site' } )
+			);
+		} else {
+			expect( dialog.queryByRole( 'combobox', { name: 'Site' } ) ).not.toBeInTheDocument();
+		}
+		await user.type( name, '  Planning  ' );
+		polling = true;
+		await pass( 30_000 );
+		const submit = dialog.getByRole( 'button', { name: 'Create channel' } );
+		await user.dblClick( submit );
+		expect( calls( 'createChannel' ) ).toEqual( [
+			[
+				'wpcom',
+				'createChannel',
+				scenario === 'multiple'
+					? { site: '456', name: 'Planning', visibility: 'site' }
+					: { site: '123', name: 'Planning' },
+			],
+		] );
+		await act( async () =>
+			created.resolve( { id: '42', name: 'Planning', mainConversationId: null } )
+		);
+		expect( await screen.findByRole( 'combobox', { name: 'Message this channel' } ) ).toBeVisible();
+		await act( async () => stale.resolve( [] ) );
+		expect( await row( /^Planning$/ ) ).toHaveAttribute( 'aria-current', 'page' );
+	}
+);
+
+it.each( [ 'sidebar denied', 'sidebar allowed', 'header allowed' ] )(
+	'checks channel settings access on demand (%s)',
+	async ( scenario ) => {
+		const header = scenario.startsWith( 'header' );
+		const allowed = ! scenario.endsWith( 'denied' );
+		const { connector, user } = setup( { path: header ? mainPath : '/' } );
+		const kitchen = {
+			id: '42',
+			name: 'Kitchen',
+			mainConversationId: 'main',
+			threads: [],
+			visibility: 'members',
+			botReplies: 'none',
+			effectiveBotReplies: 'none',
+		};
+		const stale = deferred< object[] >();
+		let polling = false;
+		let refused = true;
+		connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+			switch ( action ) {
+				case 'listChannels':
+					return polling
+						? stale.promise
+						: [
+								kitchen,
+								{
+									...kitchen,
+									id: '43',
+									name: 'Bakery team',
+									mainConversationId: null,
+									botReplies: null,
+									effectiveBotReplies: 'existing-only',
+								},
+						  ];
+				case 'members':
+					return { members: [], canUpdate: allowed };
+				case 'readChannelConversation':
+					return { id: 'main', isMain: true, channelId: '42', messages };
+				case 'updateChannel':
+					if ( refused ) throw new Error( 'Your WordPress account can’t do this on the site.' );
+					return {
+						...kitchen,
+						name: 'Pantry',
+						botReplies: null,
+						effectiveBotReplies: 'existing-only',
+					};
+				default:
+					return null;
+			}
+		} );
+		const button = await screen.findByRole( 'button', {
+			name: header ? 'Channel actions' : 'Channel actions for Kitchen',
+		} );
+		if ( ! header )
+			expect(
+				connector.runSitesAction.mock.calls.some( ( [ , action ] ) => action === 'members' )
+			).toBe( false );
+		button.focus();
+		await user.keyboard( '{Enter}' );
+		if ( ! allowed ) {
+			expect(
+				await screen.findByRole( 'menuitem', { name: 'No channel actions available' } )
+			).toBeVisible();
+			expect(
+				screen.queryByRole( 'menuitem', { name: 'Channel settings' } )
+			).not.toBeInTheDocument();
+			return;
+		}
+		await user.click( await screen.findByRole( 'menuitem', { name: 'Channel settings' } ) );
+		const dialog = within( await screen.findByRole( 'dialog', { name: 'Channel settings' } ) );
+		if ( header ) {
+			await user.keyboard( '{Escape}' );
+			await waitFor( () => expect( button ).toHaveFocus() );
+			return;
+		}
+		await user.click( dialog.getByRole( 'combobox', { name: 'Where bots answer' } ) );
+		expect( screen.getAllByRole( 'option' ).map( ( option ) => option.textContent ) ).toEqual( [
+			'Site default (Only in threads people start)',
+			'In a new thread',
+			'In the channel',
+			'Only in threads people start',
+		] );
+		await user.click( screen.getByRole( 'option', { name: /^Site default/ } ) );
+		const name = dialog.getByRole( 'textbox', { name: 'Channel name' } );
+		await user.clear( name );
+		await user.type( name, 'Pantry' );
+		const save = dialog.getByRole( 'button', { name: 'Save' } );
+		await user.click( save );
+		expect( await dialog.findByRole( 'alert' ) ).toHaveTextContent(
+			'Your WordPress account can’t do this on the site.'
+		);
+		expect( name ).toHaveValue( 'Pantry' );
+		refused = false;
+		polling = true;
+		await pass( 30_000 );
+		await user.click( save );
+		expect( await row( /^Pantry$/ ) ).toBeVisible();
+		await act( async () => stale.resolve( [ kitchen ] ) );
+		expect( screen.getByRole( 'button', { name: 'Pantry' } ) ).toBeVisible();
+		expect( connector.runSitesAction ).toHaveBeenLastCalledWith( 'wpcom', 'updateChannel', {
+			site: '123',
+			channel: '42',
+			name: 'Pantry',
+			threads: 'null',
+		} );
+	}
+);
+
+it.each( [ false, true ] )(
+	'opens a message thread without duplication (already present: %s)',
+	async ( existing ) => {
+		const { connector, user } = setup( { path: mainPath } );
+		connector.getSiteConversation.mockRejectedValue( new Error( 'Not found' ) );
+		const thread = {
+			id: 'thread',
+			title: 'Planning thread',
+			updatedAt: new Date().toISOString(),
+			messageCount: 1,
+		};
+		const main = {
+			id: 'main',
+			channelId: '42',
+			isMain: true,
+			messages: [ { ...messages[ 0 ], ...( existing && { thread } ) } ],
+		};
+		const channels = [ { id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] } ];
+		const stale = deferred< object[] >();
+		const staleMain = deferred< object >();
+		const created = deferred< object >();
+		let polling = false;
+		let staleParentRead = false;
+		connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
+			switch ( action ) {
+				case 'listChannels':
+					return polling ? stale.promise : channels;
+				case 'readChannelConversation':
+					if ( input?.conversation !== 'main' )
+						return { ...thread, channelId: '42', messages: [ messages[ 0 ] ] };
+					if ( ! polling ) return main;
+					if ( staleParentRead ) return new Promise( () => {} );
+					staleParentRead = true;
+					return staleMain.promise;
+				case 'startChannelThread':
+					return created.promise;
+				default:
+					return null;
+			}
+		} );
+		await screen.findByRole( 'combobox', { name: 'Message this channel' } );
+		if ( ! existing ) {
+			polling = true;
+			await pass( 30_000 );
+		}
+		const action = async () => {
+			await user.click( screen.getByRole( 'button', { name: 'Message actions' } ) );
+			await user.click(
+				await screen.findByRole( 'menuitem', { name: existing ? 'Open thread' : 'Start thread' } )
+			);
+		};
+		await action();
+		if ( ! existing ) {
+			await action();
+			await act( async () => created.resolve( thread ) );
+		}
+		expect( await screen.findByRole( 'combobox', { name: 'Message this thread' } ) ).toBeVisible();
+		expect( screen.getByText( messages[ 0 ].text ) ).toBeVisible();
+		await act( async () => {
+			stale.resolve( channels );
+			staleMain.resolve( main );
+		} );
+
+		expect(
+			connector.runSitesAction.mock.calls.filter(
+				( [ , action ] ) => action === 'startChannelThread'
+			)
+		).toEqual(
+			existing
+				? []
+				: [
+						[ 'wpcom', 'startChannelThread', { site: '123', conversation: 'main', message: 'm1' } ],
+				  ]
+		);
+		expect( screen.queryByRole( 'button', { name: 'Message actions' } ) ).not.toBeInTheDocument();
+		if ( ! existing ) {
+			await user.click( await row( /^Kitchen$/ ) );
+			expect( await row( /^Planning thread/ ) ).toBeVisible();
+			expect( await screen.findByRole( 'link', { name: /^Planning thread/ } ) ).toBeVisible();
+		}
+	}
+);
+
 const threadPath = '/sites/wpcom:123/conversations/lunch';
 const lunch = () => ( { id: 'lunch', title: 'Lunch plans', updatedAt: new Date().toISOString() } );
 

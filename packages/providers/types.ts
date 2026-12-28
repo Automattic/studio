@@ -512,9 +512,21 @@ export interface SiteConversationSummary {
 	channelId?: string;
 }
 
+export type SiteChannelBotReplies = 'per-message' | 'none' | 'existing-only';
+
+export interface SiteChannelSettings {
+	name: string;
+	visibility: 'members' | 'site';
+	botReplies: SiteChannelBotReplies | null;
+}
+
 export interface SiteChannel {
 	id: string;
 	name: string;
+	visibility?: SiteChannelSettings[ 'visibility' ];
+	botReplies?: SiteChannelSettings[ 'botReplies' ];
+	effectiveBotReplies?: SiteChannelBotReplies | null;
+	parentId?: string | null;
 	mainConversationId: string | null;
 	threads: SiteConversationSummary[];
 }
@@ -532,6 +544,9 @@ export interface SiteChannelThreadsPage {
 export type SiteChannelAction =
 	| 'listChannels'
 	| 'openChannel'
+	| 'createChannel'
+	| 'updateChannel'
+	| 'startChannelThread'
 	| 'readChannelConversation'
 	| 'listChannelThreads'
 	| 'setThreadJoined';

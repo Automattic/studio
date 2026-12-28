@@ -316,6 +316,91 @@ it.each( [
 	}
 );
 
+it.each( [
+	{
+		action: 'createChannel',
+		ability: 'create-channel',
+		values: { name: '  Kitchen ', visibility: 'site', threads: 'existing-only' },
+		input: { name: 'Kitchen', visibility: 'site', threads: 'existing-only' },
+		result: {
+			channel: {
+				id: 42,
+				connector: '',
+				name: 'Kitchen',
+				main_session_id: null,
+				visibility: 'site',
+				threads: 'existing-only',
+				effective_threads: 'existing-only',
+			},
+		},
+		output: {
+			id: '42',
+			name: 'Kitchen',
+			mainConversationId: null,
+			visibility: 'site',
+			botReplies: 'existing-only',
+			effectiveBotReplies: 'existing-only',
+		},
+	},
+	{
+		action: 'updateChannel',
+		ability: 'update-channel',
+		values: { channel: '42', threads: 'null' },
+		input: { id: 42, threads: null },
+		result: {
+			channel: {
+				id: 42,
+				connector: '',
+				name: 'Kitchen',
+				main_session_id: 'main',
+				visibility: 'site',
+				threads: null,
+				effective_threads: 'none',
+			},
+		},
+		output: {
+			id: '42',
+			name: 'Kitchen',
+			mainConversationId: 'main',
+			visibility: 'site',
+			botReplies: null,
+			effectiveBotReplies: 'none',
+		},
+	},
+	{
+		action: 'startChannelThread',
+		ability: 'create-conversation-session',
+		values: { conversation: 'main', message: 'm1' },
+		input: { parent_session_id: 'main', origin_item_id: 'm1' },
+		result: {
+			session: {
+				session_id: 'thread',
+				title: '',
+				message_count: 1,
+				last_activity_at: '2026-12-22 21:30:18',
+			},
+		},
+		output: { id: 'thread', messageCount: 1, updatedAt: '2026-12-22T21:30:18Z' },
+	},
+] )(
+	'maps $action to the site’s POST ability',
+	async ( { action, ability, values, input, result, output } ) => {
+		reply = { body: { body: result } };
+		await expect(
+			wpcomSites.action!(
+				config,
+				action,
+				Object.fromEntries( [ [ 'site', '123' ], ...Object.entries( values ) ] )
+			)
+		).resolves.toEqual( output );
+		expect( requests ).toHaveLength( 1 );
+		const request = requests[ 0 ].body as { path: string; body: string };
+		expect( requests[ 0 ].method ).toBe( 'POST' );
+		expect( request.path ).toBe( `/wp-abilities/v1/abilities/agents/${ ability }/run/` );
+		expect( JSON.parse( request.body ) ).toEqual( { input } );
+	}
+);
+
 it( 'reads who is in a conversation, and changes when a bot answers there', async () => {
 	const members = [ { member: 'user:5', name: 'Dana' } ];
 	reply = { body: { code: 200, body: { data: { members, can_update: true } } } };

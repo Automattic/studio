@@ -22,7 +22,7 @@ import {
 	SquarePenIcon,
 } from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useParams, useRouterState } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useRouterState } from '@tanstack/react-router';
 import { getProvider } from '@studio/providers';
 import { getEnvironmentLabel, getSiteType, siteAddress } from '@/data/site-environment';
 import { __, _x, sprintf } from '@wordpress/i18n';
@@ -59,13 +59,13 @@ import {
 	storeLiveSiteCount,
 } from '@/data/resizable-panels';
 import { setCommandPaletteOpen } from '@/data/use-command-palette';
-import { useOpenNewChat, useOpenSite } from '@/data/use-open-site';
+import { useOpenNewChat, useOpenSite, useRevealSiteChat } from '@/data/use-open-site';
 import { PanelCommandContext } from '@/data/use-panel-command';
 import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useSidebarView, type SiteFilter } from '@/data/use-sidebar-view';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { PreviewSiteSummary } from '@/features/site-delivery';
-import { getSessionTitle } from '@/features/chats';
+import { ChannelDialog, getSessionTitle } from '@/features/chats';
 import {
 	getSiteUrl,
 	customGroupId,
@@ -320,6 +320,13 @@ export function SiteList( {
 		entry.places.map( ( { site } ) => site ).filter( ( site ) => site.liveRemote )
 	);
 	const nativeChannels = useSiteChannels( channelSites, sidebarOpen && active );
+	const eligibleSites = channelSites.filter( ( site ) =>
+		Array.isArray( nativeChannels.get( site.id ) )
+	);
+	const newChannelButton = useRef< HTMLButtonElement >( null );
+	const [ creatingChannel, setCreatingChannel ] = useState( false );
+	const navigate = useNavigate();
+	const revealSiteChat = useRevealSiteChat();
 	const pinnedItems = channels
 		? savedPins.filter( ( item ) => ! item.row || channelEntries.has( item.row.site.id ) )
 		: savedPins;
@@ -1061,6 +1068,14 @@ export function SiteList( {
 						}
 					/>
 				) }
+				{ ! section && eligibleSites.length > 0 && (
+					<SidebarIconButton
+						ref={ newChannelButton }
+						icon={ <PlusIcon /> }
+						label={ __( 'New channel' ) }
+						onClick={ () => setCreatingChannel( true ) }
+					/>
+				) }
 				{ ! channels && (
 					<SidebarIconButton
 						ref={ addButton }
@@ -1283,6 +1298,21 @@ export function SiteList( {
 						} }
 					/>
 				</SidebarSelection>
+				{ creatingChannel && eligibleSites.length > 0 && (
+					<ChannelDialog
+						sites={ eligibleSites }
+						returnFocus={ newChannelButton }
+						onClose={ () => setCreatingChannel( false ) }
+						onCreated={ ( site, conversationId ) => {
+							revealSiteChat( site.id );
+							onSiteOpen?.();
+							void navigate( {
+								to: '/sites/$siteId/conversations/$conversationId',
+								params: { siteId: site.id, conversationId },
+							} );
+						} }
+					/>
+				) }
 				{ editor && customSections && (
 					<SectionDialog
 						sections={ customSections }

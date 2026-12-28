@@ -17,15 +17,27 @@ const threadsInput = channelInput.extend( {
 	offset: z.string().regex( /^\d+$/ ).transform( Number ).pipe( cursor ).optional(),
 } );
 const joinedInput = readInput.extend( { joined: z.enum( [ 'true', 'false' ] ) } );
+const visibility = z.enum( [ 'members', 'site' ] );
+const replies = z.enum( [ 'per-message', 'none', 'existing-only' ] );
+const name = z.string().trim().min( 1 ).max( 255 );
+const settings = z.object( {
+	name,
+	visibility: visibility.optional(),
+	threads: z.union( [ replies, z.literal( 'null' ).transform( () => null ) ] ).optional(),
+} );
+const channelRow = z.object( {
+	id: z.number().int().positive(),
+	name: z.string(),
+	connector: z.string(),
+	main_session_id: id.nullable().optional(),
+	parent_id: z.number().int().positive().nullable().optional(),
+	visibility: visibility.optional(),
+	threads: replies.nullable().optional(),
+	effective_threads: replies.nullable().optional(),
+} );
+const channelOutput = z.object( { channel: channelRow } );
 const channelsOutput = z.object( {
-	channels: z.array(
-		z.object( {
-			id: z.number().int().positive(),
-			name: z.string(),
-			connector: z.string(),
-			main_session_id: id.nullable().optional(),
-		} )
-	),
+	channels: z.array( channelRow ),
 	next_cursor: cursor.nullable(),
 } );
 const session = z.object( {
@@ -72,6 +84,9 @@ const message = z.object( {
 const actions: readonly string[] = [
 	'listChannels',
 	'openChannel',
+	'createChannel',
+	'updateChannel',
+	'startChannelThread',
 	'readChannelConversation',
 	'listChannelThreads',
 	'setThreadJoined',
@@ -91,8 +106,24 @@ function fail( output?: unknown ): never {
 		case 'agents_conversation_session_user_owner_forbidden':
 			message = __( 'Your WordPress account can’t do this on the site.' );
 			break;
+		case 'outdated_agents_api':
+		case 'rest_ability_not_found':
+		case 'rest_no_route':
+			message = __( 'Update the site’s Agents API to change channels or start threads.' );
+			break;
+		case 'wordpress_user':
+			message = __( 'Enter an existing WordPress user in the site’s connection settings.' );
+			break;
 		case 'agents_thread_following_user_required':
 			message = __( 'Sign in to the site to join or leave a thread.' );
+			break;
+		case 'agents_channel_invalid_name':
+			message = __( 'A channel needs a name.' );
+			break;
+		case 'agents_channel_thread_requires_main':
+		case 'agents_channel_thread_invalid_input':
+		case 'agents_channel_thread_message_not_found':
+			message = __( 'This message can’t start a thread.' );
 			break;
 		case 'agents_thread_following_requires_thread':
 			message = __( 'This thread is no longer available.' );
@@ -124,6 +155,20 @@ function summary( row: z.infer< typeof session > ) {
 const owner = ( key: string ) => ( { type: 'channel', key } );
 const limit = 100;
 
+function channelSummary( row: z.infer< typeof channelRow > ): Omit< SiteChannel, 'threads' > {
+	return {
+		id: String( row.id ),
+		name: row.name,
+		mainConversationId: row.main_session_id ?? null,
+		...( row.visibility !== undefined && { visibility: row.visibility } ),
+		...( row.threads !== undefined && { botReplies: row.threads } ),
+		...( row.effective_threads !== undefined && { effectiveBotReplies: row.effective_threads } ),
+		...( row.parent_id !== undefined && {
+			parentId: row.parent_id === null ? null : String( row.parent_id ),
+		} ),
+	};
+}
+
 async function listChannels( run: RunAbility ): Promise< SiteChannel[] | null > {
 	const channels = new Map< string, Omit< SiteChannel, 'threads' > >();
 	let offset = 0;
@@ -144,8 +189,7 @@ async function listChannels( run: RunAbility ): Promise< SiteChannel[] | null > 
 			if ( row.connector !== '' ) continue;
 			// Older versions can list channels but do not support opening their main chat.
 			if ( row.main_session_id === undefined ) return null;
-			const id = String( row.id );
-			channels.set( id, { id, name: row.name, mainConversationId: row.main_session_id } );
+			channels.set( String( row.id ), channelSummary( row ) );
 		}
 		if ( page.next_cursor === null ) break;
 		if ( page.next_cursor <= offset ) fail();
@@ -258,6 +302,35 @@ export async function runSiteChannelAction(
 				} )
 			);
 			return { id: session.session_id };
+		}
+		case 'createChannel': {
+			const { channel } = parse(
+				channelOutput,
+				await run( 'agents/create-channel', settings.parse( input ) )
+			);
+			return channelSummary( channel );
+		}
+		case 'updateChannel': {
+			const { channel: id, ...changes } = settings
+				.partial()
+				.extend( channelInput.shape )
+				.parse( input );
+			const { channel } = parse(
+				channelOutput,
+				await run( 'agents/update-channel', { id: Number( id ), ...changes } )
+			);
+			return channelSummary( channel );
+		}
+		case 'startChannelThread': {
+			const { conversation, message } = readInput.extend( { message: id } ).parse( input );
+			const { session: thread } = parse(
+				z.object( { session: session.extend( { message_count: cursor } ) } ),
+				await run( 'agents/create-conversation-session', {
+					parent_session_id: conversation,
+					origin_item_id: message,
+				} )
+			);
+			return { ...summary( thread ), messageCount: thread.message_count };
 		}
 		case 'readChannelConversation':
 			return readConversation( readInput.parse( input ).conversation, run );

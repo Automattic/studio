@@ -15,7 +15,7 @@ import { useEffect, useState } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
 import { isSiteConversationUnread, useOpenChannel } from '@/data/queries/use-site-conversations';
 import { useRevealSiteChat } from '@/data/use-open-site';
-import { ThreadActions } from '@/features/chats';
+import { ChannelActions, ThreadActions } from '@/features/chats';
 import { SiteConversationRow } from './site-conversation-row';
 import styles from './style.module.css';
 import type { SiteConversationSummary, SiteDetails } from '@/data/core';
@@ -106,16 +106,17 @@ export function NativeChannelRow( {
 								thread.id !== activeId && isSiteConversationUnread( site.id, thread, true )
 						) && <NotificationDot position="inline" label={ __( 'Unread' ) } /> }
 				</SidebarMenuButton>
-				{ !! visible.length && (
-					<SidebarMenuActions showOnHover>
+				<SidebarMenuActions showOnHover>
+					{ !! visible.length && (
 						<SidebarIconButton
 							icon={ expanded ? <ChevronDownIcon /> : <ChevronRightIcon /> }
 							label={ sprintf( __( 'Threads for %s' ), name ) }
 							aria-expanded={ expanded }
 							onClick={ onToggle }
 						/>
-					</SidebarMenuActions>
-				) }
+					) }
+					<ChannelActions site={ site } channel={ channel } sidebar />
+				</SidebarMenuActions>
 			</SidebarMenuRow>
 			{ expanded && !! visible.length && (
 				<div

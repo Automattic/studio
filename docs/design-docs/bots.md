@@ -464,9 +464,9 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
 - [ ] Channels that aren't tied to a site
 - [ ] Direct messages with a bot or a person in the sidebar
-- [ ] Deleting a channel
+- [ ] Deleting a channel ([agents-api#755](https://github.com/Automattic/agents-api/issues/755))
 - [ ] Adding people and bots to a single thread
-- [ ] All of a bot's answering settings, with names for the common ones, and changing them by asking the bot
+- [ ] All of a bot's answering settings, with names for the common ones ([#7244](https://github.com/Automattic/studio/issues/7244)), then changing them by asking the bot
 - [ ] Channels linked to several sites and accounts
 - [ ] **Add bot** on a live site
 - [ ] Moving a bot from the computer to a server

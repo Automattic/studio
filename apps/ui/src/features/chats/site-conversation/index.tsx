@@ -3,13 +3,13 @@ import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { Button, ToolbarButton } from '@studio/ds';
 import { ChevronRightIcon, GlobeIcon } from '@studio/ds/icons';
 import { DEFAULT_PROVIDER_ID, getDefaultAiModel, normalizeChannelSiteUrl } from '@studio/providers';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { errorMessage, showToast, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
-import { useWorkspaceSites } from '@/data/queries/use-live-sites';
+import { useSiteExists, useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useSiteApprovals } from '@/data/queries/use-site-approvals';
 import {
 	memberKey,
@@ -53,6 +53,7 @@ function SiteMembersDialog( {
 	channelId,
 	threadOf,
 	agentId,
+	viewer,
 	showBotAccess,
 	onClose,
 }: {
@@ -61,6 +62,7 @@ function SiteMembersDialog( {
 	channelId?: string;
 	threadOf?: string;
 	agentId?: string;
+	viewer?: string | null;
 	showBotAccess: boolean;
 	onClose: () => void;
 } ) {
@@ -69,7 +71,8 @@ function SiteMembersDialog( {
 		site,
 		conversationId,
 		channelId,
-		threadOf
+		threadOf,
+		viewer
 	);
 	return (
 		<MembersDialog
@@ -182,6 +185,7 @@ export function SiteConversationView( {
 	const site = sites?.find( ( candidate ) => candidate.id === siteId );
 	const query = useSiteConversation( site, conversationId );
 	const { data, isError, isFetching, refetch } = query;
+	const siteExists = useSiteExists( siteId );
 	const isCached = useIsSiteConversationCached( siteId, conversationId );
 	const { channel, addedThread } = useConversationChannel( site, conversationId, data?.channelId );
 	const linkedUrl = normalizeChannelSiteUrl( channel?.siteUrl );
@@ -206,6 +210,7 @@ export function SiteConversationView( {
 		data?.title || joinedThread?.title || addedThread?.title || __( 'Untitled thread' );
 	const openChannel = useOpenChannel();
 	const navigate = useNavigate();
+	const router = useRouter();
 	const startThread = useStartChannelThread();
 	const startingThreads = useRef( new Set< string >() );
 	const openMessageThread = async ( messageId: string, thread?: Message[ 'thread' ] ) => {
@@ -213,8 +218,10 @@ export function SiteConversationView( {
 		const key = `${ conversationId }/${ messageId }`;
 		if ( startingThreads.current.has( key ) ) return;
 		startingThreads.current.add( key );
+		const { href } = router.state.location;
 		try {
 			const id = thread?.id ?? ( await startThread( site, channel, conversationId, messageId ) );
+			if ( router.state.location.href !== href ) return;
 			await navigate( {
 				to: '/sites/$siteId/conversations/$conversationId',
 				params: { siteId, conversationId: id },
@@ -306,7 +313,8 @@ export function SiteConversationView( {
 			}
 		);
 	};
-	const unreadable = isError || ( !! site && ! site.agents?.length && ! site.hasChannels );
+	const unreadable =
+		isError || siteExists === false || ( !! site && ! site.agents?.length && ! site.hasChannels );
 	const error = unreadable ? (
 		<div className={ sessionStyles.loadError } role="alert">
 			<span>
@@ -352,8 +360,10 @@ export function SiteConversationView( {
 										loading={ openingChannel }
 										onClick={ async () => {
 											setOpeningChannel( true );
+											const { href } = router.state.location;
 											try {
 												const id = await openChannel( site, channel );
+												if ( router.state.location.href !== href ) return;
 												await navigate( {
 													to: '/sites/$siteId/conversations/$conversationId',
 													params: { siteId, conversationId: id },
@@ -443,6 +453,7 @@ export function SiteConversationView( {
 											conversationId={ conversationId }
 											channelId={ mainChannelId }
 											threadOf={ mainChannelId ? undefined : data.channelId }
+											viewer={ data.viewer }
 											agentId={ data.agentId }
 											showBotAccess={ !! multiplayer }
 											onClose={ close }

@@ -13,6 +13,7 @@ let listeners: Array< ReturnType< typeof process.stdout.listeners > >;
 let crashListeners: NodeJS.UncaughtExceptionListener[];
 
 beforeEach( () => {
+	vi.stubGlobal( '__MINIMUM_NODE_VERSION__', '22.0.0' );
 	// Without the CLI's listener, nothing else may handle the error for it.
 	listeners = streams.map( ( stream ) => stream.listeners( 'error' ) );
 	streams.forEach( ( stream ) => stream.removeAllListeners( 'error' ) );
@@ -20,6 +21,7 @@ beforeEach( () => {
 } );
 
 afterEach( () => {
+	vi.unstubAllGlobals();
 	streams.forEach( ( stream, index ) => {
 		stream.removeAllListeners( 'error' );
 		listeners[ index ].forEach( ( listener ) =>

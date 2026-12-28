@@ -1,5 +1,6 @@
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useConnector, type AutomationChange, type BotChange } from '@/data/core';
+import { ACCOUNT_SITES_QUERY_KEY, SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 
 const ORGANIZATION_BOTS_QUERY_KEY = [ 'organization-bots' ];
 const AUTOMATIONS_QUERY_KEY = [ 'organization-automations' ];
@@ -34,7 +35,11 @@ export function useUpdateOrganizationBots( {
 			return connector.saveOrganizationBot( change );
 		},
 		onError,
-		onSuccess: ( bots ) => {
+		onSuccess: ( bots, change ) => {
+			if ( 'move' in change ) {
+				void queryClient.invalidateQueries( { queryKey: ACCOUNT_SITES_QUERY_KEY } );
+				void queryClient.invalidateQueries( { queryKey: SITE_CONVERSATIONS_QUERY_KEY } );
+			}
 			queryClient.setQueryData( ORGANIZATION_BOTS_QUERY_KEY, bots );
 			// The automations of a bot that's gone stop.
 			void queryClient.invalidateQueries( { queryKey: AUTOMATIONS_QUERY_KEY } );

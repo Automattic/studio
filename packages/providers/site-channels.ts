@@ -16,6 +16,9 @@ const id = z.string().min( 1 );
 const cursor = z.number().int().nonnegative();
 const channelInput = z.object( { channel: id.regex( /^[1-9]\d*$/ ) } );
 const readInput = z.object( { conversation: id } );
+const conversationInput = readInput.extend( {
+	before: z.string().regex( /^\d+$/ ).transform( Number ).pipe( cursor.min( 1 ) ).optional(),
+} );
 const threadsInput = channelInput.extend( {
 	offset: z.string().regex( /^\d+$/ ).transform( Number ).pipe( cursor ).optional(),
 } );
@@ -49,6 +52,7 @@ const channelRow = z.object( {
 	id: z.number().int().positive(),
 	name: z.string(),
 	connector: z.string(),
+	kind: z.string().optional(),
 	site_url: z.string().nullable().optional(),
 	main_session_id: id.nullable().optional(),
 	main_activity_gmt: z.string().nullable().optional(),
@@ -226,6 +230,7 @@ function channelSummary( row: z.infer< typeof channelRow > ): Omit< SiteChannel,
 	return {
 		id: String( row.id ),
 		name: row.name,
+		...( row.kind === 'direct' && { direct: true } ),
 		mainConversationId: row.main_session_id ?? null,
 		...( row.main_activity_gmt !== undefined && {
 			mainActivityAt: activity( row.main_activity_gmt ) ?? null,
@@ -366,28 +371,38 @@ async function listChannelThreads(
 	};
 }
 
+// The latest messages, or the ones just before the first `before`.
 async function readConversation(
 	conversation: string,
+	before: number | undefined,
 	run: RunAbility
 ): Promise< SiteConversation > {
-	const read = async ( cursor?: number ) =>
+	const read = async ( cursor?: number, count = limit ) =>
 		parse(
 			sessionOutput,
 			await run( 'agents/get-conversation-session', {
 				session_id: conversation,
-				limit,
+				limit: count,
 				...( cursor === undefined ? {} : { cursor } ),
 			} )
 		).session;
-	const first = await read();
-	const start = Math.max( 0, first.message_count - limit );
-	const page = start && first.next_cursor !== null ? await read( start ) : first;
+	let start: number;
+	let page: Awaited< ReturnType< typeof read > >;
+	if ( before === undefined ) {
+		page = await read();
+		start = page.next_cursor === null ? 0 : Math.max( 0, page.message_count - limit );
+		if ( start ) page = await read( start );
+	} else {
+		start = Math.max( 0, before - limit );
+		page = await read( start, before - start );
+	}
 	if ( page.session_id !== conversation || page.owner_type !== 'channel' ) fail();
 	return {
 		...summary( page ),
 		channelId: page.owner_key,
 		isMain: page.is_main,
 		viewer: page.viewer,
+		...( start && { earlier: start } ),
 		messages: page.messages.flatMap( ( value ) => {
 			const parsed = message.safeParse( value );
 			if ( ! parsed.success ) return [];
@@ -477,8 +492,10 @@ export async function runSiteChannelAction(
 			);
 			return true;
 		}
-		case 'readChannelConversation':
-			return readConversation( readInput.parse( input ).conversation, run );
+		case 'readChannelConversation': {
+			const { conversation, before } = conversationInput.parse( input );
+			return readConversation( conversation, before, run );
+		}
 		case 'listChannelThreads': {
 			const { channel, offset = 0 } = threadsInput.parse( input );
 			return listChannelThreads( channel, offset, run );

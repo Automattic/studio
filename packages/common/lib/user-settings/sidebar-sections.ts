@@ -36,8 +36,6 @@ const reorderSite = z.object( {
 	sectionId: id.optional(),
 	order: z.array( id ).min( 2 ),
 	workspaceOrder: z.array( id ).optional(),
-	siteIds: z.array( id ).min( 2 ).optional(),
-	grouped: z.literal( true ).optional(),
 	insertion: z.object( { anchorSiteId: id, position: z.enum( [ 'before', 'after' ] ) } ).optional(),
 } );
 
@@ -271,8 +269,7 @@ export function applyWorkspaceSiteOrder(
 	change: z.infer< typeof reorderSite >,
 	manual: boolean
 ) {
-	const { sectionId, siteId, siteIds = [ siteId ], insertion, order, workspaceOrder = [] } = change;
-	const moved = new Set( siteIds );
+	const { sectionId, siteId, insertion, order, workspaceOrder = [] } = change;
 	const sectionOf = ( id: string ) =>
 		sections.find( ( section ) => section.siteIds.includes( id ) )?.id;
 	const isMember = ( id: string ) =>
@@ -282,39 +279,30 @@ export function applyWorkspaceSiteOrder(
 		( sectionId && ! sections.some( ( section ) => section.id === sectionId ) ) ||
 		movedIndex === -1 ||
 		new Set( order ).size !== order.length ||
-		! moved.has( siteId ) ||
-		moved.size !== siteIds.length ||
-		siteIds.some(
-			( id ) =>
-				! order.includes( id ) ||
-				pins.includes( 'site:' + id ) ||
-				( ! insertion && ! isMember( id ) ) ||
-				sectionOf( id ) !== sectionOf( siteId )
-		) ||
-		( insertion && ( moved.has( insertion.anchorSiteId ) || ! isMember( insertion.anchorSiteId ) ) )
+		pins.includes( 'site:' + siteId ) ||
+		( ! insertion && ! isMember( siteId ) ) ||
+		( insertion && ( insertion.anchorSiteId === siteId || ! isMember( insertion.anchorSiteId ) ) )
 	) {
 		throw new Error( 'The sites in this section changed while reordering.' );
 	}
 
 	const ranks = [ ...new Set( [ ...( savedOrder ?? [] ), ...workspaceOrder ] ) ];
-	const placement = insertion ? placeSites( sections, pins, siteIds, sectionId ) : undefined;
+	const placement = insertion ? placeSites( sections, pins, [ siteId ], sectionId ) : undefined;
 	const visibleOrder = order.filter( isMember );
 	const visible = new Set( visibleOrder );
 	if ( order.some( ( id ) => ! ranks.includes( id ) ) ) {
 		throw new Error( 'The sites in this section changed while reordering.' );
 	}
-	// Grouped rows project all visible places into a single order.
-	const base = manual && ! change.grouped ? ranks : mergeVisibleOrder( ranks, visibleOrder );
+	const base = manual ? ranks : mergeVisibleOrder( ranks, visibleOrder );
 	const scope = insertion ? base : base.filter( ( id ) => visible.has( id ) );
-	const remaining = scope.filter( ( id ) => ! moved.has( id ) );
+	const remaining = scope.filter( ( id ) => id !== siteId );
 	const anchor =
-		insertion?.anchorSiteId ??
-		order.slice( movedIndex + 1 ).find( ( id ) => visible.has( id ) && ! moved.has( id ) );
+		insertion?.anchorSiteId ?? order.slice( movedIndex + 1 ).find( ( id ) => visible.has( id ) );
 	const anchorIndex = anchor === undefined ? remaining.length : remaining.indexOf( anchor );
 	if ( anchorIndex < 0 || ! ranks.includes( siteId ) ) {
 		throw new Error( 'The sites in this section changed while reordering.' );
 	}
-	remaining.splice( anchorIndex + ( insertion?.position === 'after' ? 1 : 0 ), 0, ...siteIds );
+	remaining.splice( anchorIndex + ( insertion?.position === 'after' ? 1 : 0 ), 0, siteId );
 	let index = 0;
 	return {
 		...placement,

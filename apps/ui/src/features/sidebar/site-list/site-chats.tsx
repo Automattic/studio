@@ -8,7 +8,7 @@ import {
 	SidebarMenuLabel,
 } from '@studio/ds';
 import { __, sprintf } from '@wordpress/i18n';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { getSessionTitle } from '@/features/chats';
 import { ChatRow, RetryLoadingChats } from './chat-row';
@@ -27,11 +27,13 @@ export function SiteChatsToggle( {
 	needsInput,
 	expanded,
 	onToggle,
+	children,
 }: {
 	name: string;
 	needsInput: boolean;
 	expanded: boolean;
 	onToggle: () => void;
+	children?: ReactNode;
 } ) {
 	return (
 		<SidebarMenuActions data-reorder-exclude>
@@ -45,6 +47,7 @@ export function SiteChatsToggle( {
 				}
 				onClick={ onToggle }
 			/>
+			{ children }
 		</SidebarMenuActions>
 	);
 }

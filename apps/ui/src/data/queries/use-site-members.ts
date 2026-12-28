@@ -78,7 +78,8 @@ export function useSiteMembers(
 	site: SiteDetails,
 	conversation: string,
 	channel?: string,
-	parentChannel?: string
+	parentChannel?: string,
+	viewer?: string | null
 ) {
 	const memberAction = useSiteMemberAction( site );
 	const queryClient = useQueryClient();
@@ -92,7 +93,17 @@ export function useSiteMembers(
 
 	const members = useQuery( {
 		queryKey,
-		queryFn: async () => ( await run( 'members' ) ) as SiteMembers,
+		queryFn: async () => {
+			const data = ( await run( 'members' ) ) as SiteMembers;
+			// The composer reads who can talk to each bot from its own copy.
+			if ( channel ) {
+				void queryClient.invalidateQueries( {
+					queryKey: membersKey( site.id, conversation ),
+					exact: true,
+				} );
+			}
+			return data;
+		},
 		// Someone else can change these, so read them again each time they're shown.
 		staleTime: 0,
 		gcTime: 0,
@@ -101,9 +112,11 @@ export function useSiteMembers(
 		meta: { persist: false },
 	} );
 	// Someone added to a thread who is in its channel too stays in the thread when removed from it.
-	const { data: inChannel } = useQuery( {
+	const { data: inChannel, isError: channelUnreadable } = useQuery( {
 		queryKey: membersKey( site.id, conversation, parentChannel ),
-		queryFn: async () => ( await run( 'members', { channel: parentChannel! } ) ) as SiteMembers,
+		// With the conversation too, a refusal would answer with the thread's members instead.
+		queryFn: async () =>
+			( await memberAction( 'members', { channel: parentChannel! } ) ) as SiteMembers,
 		enabled:
 			!! parentChannel &&
 			!! members.data?.canUpdate &&
@@ -117,7 +130,9 @@ export function useSiteMembers(
 	const channelMembers = inChannel && new Set( inChannel.members.map( memberKey ) );
 	const canRemove = ( member: SiteMember ) =>
 		member.inherited === false &&
-		( ! parentChannel || channelMembers?.has( memberKey( member ) ) === false );
+		( ! parentChannel ||
+			channelUnreadable ||
+			channelMembers?.has( memberKey( member ) ) === false );
 
 	// Changes who can read the conversation, so everything shown from it is read again.
 	const refresh = () =>
@@ -150,7 +165,7 @@ export function useSiteMembers(
 	const remove = async ( member: SiteMember ) => {
 		await run( 'removeMember', { member: memberKey( member ) } );
 		const visible =
-			member.type === 'bot' ||
+			( viewer ? memberKey( member ) !== viewer : member.type === 'bot' ) ||
 			( await run( 'members' ).then(
 				() => true,
 				() => false

@@ -153,8 +153,10 @@ export function useSaveUserPreferences( mutationKey?: MutationKey ) {
 			if ( partial.experimentalFeatureChange?.id === 'reprintPull' ) {
 				void queryClient.invalidateQueries( { queryKey: ACCOUNT_SITES_QUERY_KEY } );
 			}
-			// Studio only tells a chat's runs which bots a local site has when it reads them in multiplayer mode.
+			// Studio only tells a chat's runs which bots a local site has when it reads them in multiplayer
+			// mode, and only then lists the sites the user reaches through channels or bots.
 			if ( partial.experimentalFeatureChange?.id === 'multiplayer' ) {
+				void queryClient.invalidateQueries( { queryKey: ACCOUNT_SITES_QUERY_KEY } );
 				void queryClient.invalidateQueries( { queryKey: SITE_AGENTS_QUERY_KEY } );
 			}
 			if ( 'analyticsEnabled' in partial ) {

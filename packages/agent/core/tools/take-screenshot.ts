@@ -206,6 +206,7 @@ export function createTakeScreenshotTool( {
 							clipped: capture.clipped,
 							status: capture.status,
 							browserCheck: capture.browserCheck,
+							sidewaysScroll: capture.sidewaysScroll,
 							mimeType: screenshotFile.mimeType,
 							mediaWidgetPayload: {
 								type: 'media',
@@ -247,6 +248,7 @@ export function createTakeScreenshotTool( {
 						describeCapture( capture ),
 						capture.status >= 400 && `The page answered HTTP ${ capture.status }.`,
 						capture.browserCheck && browserCheckWarning( capture.browserCheck ),
+						capture.sidewaysScroll,
 						`Saved to ${ capture.path }`,
 					]
 						.filter( Boolean )

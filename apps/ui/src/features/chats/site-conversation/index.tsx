@@ -1,13 +1,14 @@
 import { getMentions, mentionPattern } from '@studio/agent/protocol/bot-mention';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { Button, ToolbarButton } from '@studio/ds';
-import { ChevronRightIcon } from '@studio/ds/icons';
-import { DEFAULT_PROVIDER_ID, getDefaultAiModel } from '@studio/providers';
+import { ChevronRightIcon, GlobeIcon } from '@studio/ds/icons';
+import { DEFAULT_PROVIDER_ID, getDefaultAiModel, normalizeChannelSiteUrl } from '@studio/providers';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { errorMessage, showToast, toast } from '@/data/app-messages';
+import { useConnector } from '@/data/core';
 import { useWorkspaceSites } from '@/data/queries/use-live-sites';
 import { useSiteApprovals } from '@/data/queries/use-site-approvals';
 import { useSiteMembers, useSitePeople } from '@/data/queries/use-site-members';
@@ -21,6 +22,9 @@ import {
 	useIsSiteConversationCached,
 	useStartChannelThread,
 } from '@/data/queries/use-site-conversations';
+import { getRemoteSiteName } from '@/data/remote-site-name';
+import { getSiteDisplayName } from '@/data/site-display-name';
+import { useOpenSite } from '@/data/use-open-site';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
 import conversationStyles from '@/features/chats/session-view/conversation/style.module.css';
 import { StartingActivity } from '@/features/chats/session-view/conversation/trace';
@@ -161,11 +165,19 @@ export function SiteConversationView( {
 	conversationId: string;
 	headerStart?: ReactNode;
 } ) {
-	const site = useWorkspaceSites()?.find( ( candidate ) => candidate.id === siteId );
+	const sites = useWorkspaceSites();
+	const site = sites?.find( ( candidate ) => candidate.id === siteId );
 	const query = useSiteConversation( site, conversationId );
 	const { data, isError, isFetching, refetch } = query;
 	const isCached = useIsSiteConversationCached( siteId, conversationId );
 	const { channel, addedThread } = useConversationChannel( site, conversationId, data?.channelId );
+	const linkedUrl = normalizeChannelSiteUrl( channel?.siteUrl );
+	const showLinkedSite = linkedUrl && linkedUrl !== normalizeChannelSiteUrl( site?.url );
+	const linkedSite = showLinkedSite
+		? sites?.find( ( candidate ) => normalizeChannelSiteUrl( candidate.url ) === linkedUrl )
+		: undefined;
+	const connector = useConnector();
+	const openSite = useOpenSite();
 	const isChannel = !! channel && ( data?.isMain || channel.mainConversationId === conversationId );
 	const mainChannelId = data?.isMain
 		? data.channelId ?? channel?.id
@@ -332,6 +344,22 @@ export function SiteConversationView( {
 					}
 					end={
 						<>
+							{ showLinkedSite && (
+								<ToolbarButton
+									onClick={ () =>
+										linkedSite
+											? openSite( linkedSite )
+											: void connector.openExternalUrl( linkedUrl )
+									}
+								>
+									<GlobeIcon data-icon="inline-start" aria-hidden="true" />
+									{ linkedSite?.liveRemote
+										? getRemoteSiteName( linkedSite.liveRemote.site )
+										: linkedSite
+										? getSiteDisplayName( linkedSite.name )
+										: channel?.siteUrl }
+								</ToolbarButton>
+							) }
 							{ site && channel && isChannel && (
 								<>
 									<ToolbarButton

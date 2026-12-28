@@ -421,11 +421,14 @@ export function useSaveChannel() {
 		changes: Partial< SiteChannelSettings >,
 		channelId?: string
 	) => {
-		const { botReplies, ...fields } = changes;
+		const { botReplies, siteUrl, ...fields } = changes;
 		const saved = ( await run( site, channelId ? 'updateChannel' : 'createChannel', {
 			...( channelId && { channel: channelId } ),
 			...fields,
 			...( botReplies !== undefined && { threads: botReplies ?? 'null' } ),
+			...( ( siteUrl != null || ( channelId && siteUrl === null ) ) && {
+				site_url: siteUrl ?? 'null',
+			} ),
 		} ) ) as Omit< SiteChannel, 'threads' >;
 		const key = channelsKey( site.id );
 		await client.cancelQueries( { queryKey: key, exact: true } );

@@ -1,5 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
+import { normalizeChannelSiteUrl } from './channel-site-url';
 import { RemoteSiteError, siteAbilityError } from './errors';
 import type { RunAbility } from './site-members';
 import type {
@@ -21,8 +22,15 @@ const joinedInput = readInput.extend( { joined: z.enum( [ 'true', 'false' ] ) } 
 const visibility = z.enum( [ 'members', 'site' ] );
 const replies = z.enum( [ 'per-message', 'none', 'existing-only' ] );
 const name = z.string().trim().min( 1 ).max( 255 );
+const siteUrl = z.string().transform( ( value, ctx ) => {
+	const url = normalizeChannelSiteUrl( value );
+	if ( url ) return url;
+	ctx.addIssue( { code: 'custom', message: __( 'Enter a valid site address.' ) } );
+	return z.NEVER;
+} );
 const settings = z.object( {
 	name,
+	site_url: z.union( [ siteUrl, z.literal( 'null' ).transform( () => null ) ] ).optional(),
 	visibility: visibility.optional(),
 	threads: z.union( [ replies, z.literal( 'null' ).transform( () => null ) ] ).optional(),
 } );
@@ -30,6 +38,7 @@ const channelRow = z.object( {
 	id: z.number().int().positive(),
 	name: z.string(),
 	connector: z.string(),
+	site_url: z.string().nullable().optional(),
 	main_session_id: id.nullable().optional(),
 	parent_id: z.number().int().positive().nullable().optional(),
 	visibility: visibility.optional(),
@@ -174,6 +183,7 @@ function channelSummary( row: z.infer< typeof channelRow > ): Omit< SiteChannel,
 		id: String( row.id ),
 		name: row.name,
 		mainConversationId: row.main_session_id ?? null,
+		...( row.site_url !== undefined && { siteUrl: row.site_url } ),
 		...( row.visibility !== undefined && { visibility: row.visibility } ),
 		...( row.threads !== undefined && { botReplies: row.threads } ),
 		...( row.effective_threads !== undefined && { effectiveBotReplies: row.effective_threads } ),

@@ -992,6 +992,24 @@ describe( 'AI runCommand — group chat', () => {
 		expect( repliers() ).toEqual( [] );
 	} );
 
+	it( 'keeps a message in a channel whose bots can’t be reached, without answering as Studio', async () => {
+		entries.push( {
+			type: 'custom',
+			customType: 'studio.channel_selected',
+			data: { channelId: '2' },
+		} );
+		( takeHomeTurn as Mock ).mockRejectedValueOnce( new Error( 'agents/chat: broken' ) );
+		await say( 'Hello' );
+		expect( repliers() ).toEqual( [] );
+		expect( entries.slice( -2 ) ).toMatchObject( [
+			{ customType: 'studio.user_prompt', data: { text: 'Hello' } },
+			{
+				customType: 'studio.turn_closed',
+				data: { status: 'error', errorMessage: expect.not.stringContaining( 'broken' ) },
+			},
+		] );
+	} );
+
 	it( 'answers as Studio when the home can’t run', async () => {
 		( takeHomeTurn as Mock ).mockRejectedValue( new Error( 'broken' ) );
 		await say( 'Hello' );

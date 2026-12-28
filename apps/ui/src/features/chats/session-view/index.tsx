@@ -12,7 +12,15 @@ import {
 } from '@studio/agent/protocol/sessions/model';
 import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-site';
 import { canUsePaidAiModels } from '@studio/common/lib/studio-assistant-quota';
-import { Button, IconButton, Spinner, VisuallyHidden } from '@studio/ds';
+import {
+	Alert,
+	AlertDescription,
+	AlertTitle,
+	Button,
+	IconButton,
+	Spinner,
+	VisuallyHidden,
+} from '@studio/ds';
 import { getRemoteEditNotice, getSiteType, siteIcons } from '@/data/site-environment';
 import { ArrowDownIcon } from '@studio/ds/icons';
 import { useNavigate, useRouter } from '@tanstack/react-router';
@@ -959,7 +967,14 @@ function SessionViewContent( {
 				)
 			}
 			composer={
-				! deletedChannel && (
+				deletedChannel ? (
+					<div className={ clsx( styles.column, styles.composerColumn ) }>
+						<Alert>
+							<AlertTitle>{ __( 'This channel was deleted' ) }</AlertTitle>
+							<AlertDescription>{ __( 'You can still read this chat.' ) }</AlertDescription>
+						</Alert>
+					</div>
+				) : (
 					<div inert={ !! incoming } className={ clsx( styles.column, styles.composerColumn ) }>
 						{ gallery ? createPortal( activity, gallery.node ) : activity }
 						<Composer
@@ -1157,7 +1172,11 @@ function SessionViewContent( {
 						onStartChat={ startOfferedChat }
 						revealMessage={ revealMessage }
 						onBranch={
-							connector.branchSession && ! hasActiveRun && ! queuedPrompts.length && ! branching
+							connector.branchSession &&
+							! deletedChannel &&
+							! hasActiveRun &&
+							! queuedPrompts.length &&
+							! branching
 								? ( entryId ) => {
 										if (
 											! connector.branchSession ||

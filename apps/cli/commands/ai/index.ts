@@ -72,6 +72,7 @@ import {
 	type Automation,
 	type OrganizationBot,
 } from '@studio/common/sites/organization-bots';
+import { readOrganizationChannels } from '@studio/common/sites/organization-channels';
 import { readSiteBots, type LocalSiteBot } from '@studio/common/sites/site-agents';
 import {
 	AI_PROVIDER_IDS,
@@ -822,7 +823,8 @@ export async function runCommand( options: {
 	};
 
 	// Answers a message. In a chat with the organization's bots, its home says who replies, one
-	// after another; without bots, or when the home can't run, Studio's own agent does.
+	// after another; without bots, or when the home can't run, Studio's own agent does. In a channel
+	// it doesn't stand in for a home that can't run.
 	async function runAgentTurn(
 		prompt: string,
 		displayMessage = prompt,
@@ -887,7 +889,10 @@ export async function runCommand( options: {
 		}
 
 		// Nobody replied: the message stays in the chat, as when a reply is stopped.
-		const saveMessage = async ( status: 'interrupted' | 'success' ): Promise< AgentTurnResult > => {
+		const saveMessage = async (
+			status: 'interrupted' | 'success' | 'error',
+			errorMessage?: string
+		): Promise< AgentTurnResult > => {
 			const turnId = z.string().uuid().safeParse( requestedTurnId ).data ?? crypto.randomUUID();
 			await appendPrompt( {
 				text: displayMessage,
@@ -899,8 +904,24 @@ export async function runCommand( options: {
 				visualAnnotations,
 				automation: automation && { id: automation.id, name: automation.name },
 			} );
-			await append( ( s ) => appendStudioEntry( s, 'studio.turn_closed', { status } ) );
+			await append( ( s ) =>
+				appendStudioEntry( s, 'studio.turn_closed', {
+					status,
+					...( errorMessage && { errorMessage } ),
+				} )
+			);
 			return { status, sessionId, turnId };
+		};
+		// In a channel, WordPress Studio doesn't answer for bots that can't be reached.
+		const failInChannel = async () => {
+			ui.onInterrupt = null;
+			const isListed = ( await readOrganizationChannels() ).some( ( { id } ) => id === channelId );
+			const message = isListed
+				? __( 'Your bots can’t be reached, so nobody answered. Send your message again.' )
+				: __( 'This channel was deleted, so nobody answered.' );
+			// The apps show the one in the chat.
+			if ( ! ( ui instanceof JsonAdapter ) ) ui.showError( message );
+			return saveMessage( 'error', message );
 		};
 		const known = lastTurn?.home?.sessionId === sessionId ? lastTurn.home : undefined;
 		const findBot = ( id: string ) => bots.find( ( bot ) => bot.id === id );
@@ -960,6 +981,7 @@ export async function runCommand( options: {
 			next = await taking;
 		} catch ( error ) {
 			if ( automation ) return failAutomation( getErrorMessage( error ) );
+			if ( channelId ) return failInChannel();
 			ui.showInfo(
 				sprintf(
 					/* translators: %s: what went wrong */
@@ -1165,6 +1187,7 @@ export async function runCommand( options: {
 		if ( ! result ) {
 			if ( stop.signal.aborted ) return await saveMessage( 'interrupted' );
 			await setTurn( { home: { ...home, turn: unended } } );
+			if ( channelId && unended ) return await failInChannel();
 			// Everyone, Studio included, is set not to answer this message.
 			if ( ! studioFallback ) return await saveMessage( 'success' );
 			ui.showInfo( __( 'No bot is set to answer this message, so WordPress Studio does.' ) );

@@ -36,7 +36,6 @@ import {
 	type ReactNode,
 	type RefObject,
 } from 'react';
-import { useSessionsBusy } from '@/data/agent-runs/use-agent-run';
 import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { isLiveSiteId, useWorkspaceSiteLists } from '@/data/queries/use-live-sites';
@@ -396,13 +395,6 @@ export function SiteList( {
 		} );
 	};
 
-	const localChatsBusy = useSessionsBusy(
-		ownChannels
-			? ( allSessions ?? [] )
-					.filter( ( session ) => session.channelId && ! session.archived )
-					.map( ( session ) => session.id )
-			: []
-	);
 	const activeLocalThread =
 		ownChannels &&
 		allSessions?.find(
@@ -425,7 +417,18 @@ export function SiteList( {
 		site?: SiteDetails
 	) => {
 		const { href } = router.state.location;
-		const sessionId = await openOrganizationChat( channelId, main, site );
+		// Opening a new one can wait for the bots' WordPress.
+		const existing =
+			main &&
+			allSessions?.find(
+				( session ) =>
+					session.isChannelMain &&
+					! session.archived &&
+					( channelId
+						? session.channelId === channelId
+						: isDefaultChannelChat( session, orderedSites, site?.id ) )
+			);
+		const sessionId = existing ? existing.id : await openOrganizationChat( channelId, main, site );
 		// They went elsewhere meanwhile.
 		if ( router.state.location.href !== href ) return;
 		setChannelExpanded( site?.id ?? '', channelId ?? 'default', true );
@@ -1015,7 +1018,7 @@ export function SiteList( {
 								<ChannelActions
 									local={ {
 										name: channel.name,
-										busy: localChatsBusy,
+										sessionIds: chats.map( ( session ) => session.id ),
 										newThread: () => openLocalChat( channel.id, false ),
 										rename: async ( name ) => {
 											await changeOrganizationChannel( { action: 'rename', id: channel.id, name } );

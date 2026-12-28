@@ -85,7 +85,7 @@ export function AutomationsGroup( { bots }: { bots: OrganizationBot[] } ) {
 			) }
 		>
 			{ automations.map( ( automation ) => {
-				const { id, name, when, last, paused } = automation;
+				const { id, name, when, reads, last, paused } = automation;
 				const bot = bots.find( ( candidate ) => candidate.id === automation.bot );
 				const chat = sessions?.find( ( session ) => session.id === automation.chat );
 				const changed = change.variables?.id === id ? change.variables : undefined;
@@ -117,6 +117,15 @@ export function AutomationsGroup( { bots }: { bots: OrganizationBot[] } ) {
 										  )
 										: when }
 								</span>
+								{ reads && (
+									<span className={ styles.botJob }>
+										{ sprintf(
+											/* translators: %s: a web address. */
+											__( 'Reads what’s new at %s' ),
+											reads
+										) }
+									</span>
+								) }
 								{ chat && (
 									<span className={ styles.botJob }>
 										{ sprintf(

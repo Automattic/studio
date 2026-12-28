@@ -93,14 +93,15 @@ describe( 'save_automation', () => {
 		const tools = createAutomationTools(
 			{
 				list: async () => [],
-				preview: async () => [ automation.next, automation.next + every ],
+				sources: async () => [],
+				preview: async () => ( { next: [ automation.next, automation.next + every ] } ),
 				save,
 				pause: vi.fn(),
 				delete: vi.fn(),
 			},
 			answer ? async ( [ { question } ] ) => ( { [ question ]: answer } ) : undefined
 		);
-		await bindTool( tools[ 1 ], createFakeHost() )
+		await bindTool( tools[ 2 ], createFakeHost() )
 			.rawHandler( change as never )
 			.catch( () => undefined );
 		expect( save ).toHaveBeenCalledTimes( saves );
@@ -113,18 +114,46 @@ describe( 'save_automation', () => {
 		const tools = createAutomationTools(
 			{
 				list: async () => [ { ...automation, paused: true } ],
-				preview: async () => [ automation.next, automation.next + WEEK ],
+				sources: vi.fn(),
+				preview: async () => ( { next: [ automation.next, automation.next + WEEK ], details: [] } ),
 				save: vi.fn(),
 				pause: vi.fn(),
 				delete: vi.fn(),
 			},
 			ask as never
 		);
-		const result = await bindTool( tools[ 1 ], createFakeHost() ).rawHandler( {
+		const result = await bindTool( tools[ 2 ], createFakeHost() ).rawHandler( {
 			...change,
 			automation: automation.id,
 		} as never );
 		expect( JSON.stringify( ask.mock.calls ) ).toContain( 'It stays paused until you resume it.' );
 		expect( JSON.stringify( [ ask.mock.calls, result ] ) ).not.toMatch( /Next run|runs next/ );
+	} );
+
+	it( 'shows what it reads, once that can be read', async () => {
+		const source = { type: 'rss', settings: { feed_url: 'https://example.com/feed/' } };
+		const save = vi.fn();
+		const preview = vi.fn( async () => ( {
+			next: [ automation.next ],
+			reads: source.settings.feed_url,
+			details: [ 'Include Keywords: bread' ],
+		} ) );
+		const ask = vi.fn( async ( [ { question } ]: { question: string }[] ) => ( {
+			[ question ]: 'Approve',
+		} ) );
+		const [ , , tool ] = createAutomationTools(
+			{ list: async () => [], sources: vi.fn(), preview, save, pause: vi.fn(), delete: vi.fn() },
+			ask
+		);
+		const run = () =>
+			bindTool( tool, createFakeHost() ).rawHandler( { ...change, source } as never );
+
+		await run();
+		expect( JSON.stringify( ask.mock.calls ) ).toMatch( /example\.com\/feed\/.*Keywords: bread/ );
+		expect( save ).toHaveBeenCalledWith( undefined, { ...change, source } );
+
+		preview.mockRejectedValue( new Error( 'Not found' ) );
+		await run().catch( () => undefined );
+		expect( ask ).toHaveBeenCalledTimes( 1 );
 	} );
 } );

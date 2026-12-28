@@ -142,6 +142,20 @@ it.each( [ true, false ] )(
 	}
 );
 
+it( 'marks the first channel someone is added to as unread', async () => {
+	const { connector } = setup();
+	let channels: Parameters< typeof channelList >[ 0 ] = [];
+	connector.runSitesAction.mockImplementation( async ( _provider, action ) =>
+		action === 'listChannels' ? channelList( channels ) : null
+	);
+	await row( /^Spring menu/ );
+	channels = [
+		{ id: '42', name: 'Kitchen', mainConversationId: 'main', mainActivityAt: FIRST, threads: [] },
+	];
+	await pass( 30_100 );
+	expect( await row( /^Kitchen Unread$/ ) ).toBeVisible();
+} );
+
 it.each( [ 'channel', 'thread' ] as const )(
 	'confirms leaving a directly joined %s and forgets its saved state',
 	async ( scope ) => {

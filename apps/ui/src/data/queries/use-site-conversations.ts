@@ -150,8 +150,13 @@ function useSiteChannelOptions( showing: boolean ) {
 					const activity = data?.channels.flatMap( ( channel ) =>
 						channel.mainActivityAt === undefined ? [] : [ channel.mainActivityAt ?? '' ]
 					);
-					if ( activity?.length )
-						baseline.set( mainBaseline, activity.sort( ( a, b ) => time( b ) - time( a ) )[ 0 ] );
+					// With no channels yet, the first one the person is added to counts as unread.
+					if ( activity?.length || data?.channels.length === 0 ) {
+						baseline.set(
+							mainBaseline,
+							activity?.sort( ( a, b ) => time( b ) - time( a ) )[ 0 ] ?? ''
+						);
+					}
 				}
 				return data;
 			},

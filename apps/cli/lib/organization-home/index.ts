@@ -69,8 +69,8 @@ import type {
 export const PLUGINS = [
 	{
 		slug: 'data-machine',
-		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.283.0/data-machine.zip',
-		sha256: 'df3f8c75889879d4906aa7353590b9a286337823c4b3b70f60dbc27dced5e2b4',
+		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.284.0/data-machine.zip',
+		sha256: '59546eabce9567400c71ed0d65b462f2b70388dcb3917fc3c566b88d56f32f90',
 	},
 	{
 		slug: 'intelligence',
@@ -221,6 +221,16 @@ async function setUpHome( logger: Logger< string > ) {
 				`The organization's Studio agent wasn't created: ${ created.stderr.trim() }`
 			);
 		}
+	}
+	// Automations saved with an earlier Data Machine can't run until their steps have today's name.
+	const migration = await runHomeWp( [
+		'datamachine',
+		'migrate',
+		'run',
+		'--id=flows.message-step',
+	] );
+	if ( migration.exitCode !== 0 ) {
+		throw new Error( `The automations couldn't be updated: ${ migration.stderr.trim() }` );
 	}
 	await replaceFile(
 		getReadyPath(),
@@ -453,12 +463,20 @@ export function getBotAutomations( bot: string, chat: string ): Automations {
 	};
 }
 
+const exportSchema = z.object( {
+	bundle: z.record( z.string(), z.unknown() ),
+	running: z.array( z.string() ),
+	paused: z.array( z.string() ),
+} );
+
 /** Moves a bot to a live site. It answers here until it has said hello there. */
 export async function moveHomeBot( id: string, site: string ): Promise< OrganizationBot[] > {
 	const { provider, identifier } = parseRemoteSite( site );
 	if ( ! identifier ) {
 		throw new Error( `Not a live site: ${ site }` );
 	}
+	// A home set up before automations could move is updated first.
+	await ensureOrganizationHome( new Logger() );
 	const record = getMovePath( id );
 	await addBotToSite(
 		getProviderServices( provider ),
@@ -468,8 +486,7 @@ export async function moveHomeBot( id: string, site: string ): Promise< Organiza
 			arriving: ( await fs.readFile( record, 'utf8' ).catch( () => '' ) ) === site,
 			setArriving: ( arriving ) =>
 				arriving ? replaceFile( record, site ) : fs.rm( record, { force: true } ),
-			export: async () =>
-				z.record( z.string(), z.unknown() ).parse( await askHome( { id, do: 'export' } ) ),
+			export: async () => exportSchema.parse( await askHome( { id, do: 'export' } ) ),
 		},
 		APP_CLIENT
 	);

@@ -401,11 +401,24 @@ function studio_delete_bot( $id ) {
 }
 
 // Everything the bot is and knows, without saved credentials. Its picture is a file only this home
-// serves, so it's left out. So are its automations, which write in chats of this home.
+// serves, so it's left out. Its automations go paused, with the chats of those to turn on once it
+// lives there and of those to leave paused.
 function studio_export_bot( $id ) {
 	$bundle = studio_run( 'datamachine/export-agent', array( 'agent' => studio_find_bot( $id )['agent_slug'], 'profile' => 'move', 'format' => 'inline' ) )['bundle'];
 	unset( $bundle['agent']['agent_config']['icon_url'] );
-	return array( 'pipelines' => array(), 'flows' => array() ) + $bundle;
+	$automations = array_filter( studio_get_automations(), static fn( $flow ) => $id === $flow['sends']['agent'] );
+	$kept        = static fn( $items, $key, $ids ) => array_values( array_filter( $items, static fn( $item ) => in_array( (int) $item[ $key ], array_map( 'intval', $ids ), true ) ) );
+	$flows       = array_map( static function ( $flow ) {
+		// Schedules keep following this computer's clock.
+		$flow['scheduling_config'] = array( 'enabled' => false ) + $flow['scheduling_config'] + array( 'timezone' => wp_timezone_string() );
+		return $flow;
+	}, $kept( $bundle['flows'], 'original_id', array_keys( $automations ) ) );
+	$chats       = static fn( $enabled ) => array_values( array_map( static fn( $flow ) => $flow['sends']['session_id'], array_filter( $automations, static fn( $flow ) => $enabled === (bool) $flow['enabled'] ) ) );
+	return array(
+		'bundle'  => array( 'pipelines' => $kept( $bundle['pipelines'], 'original_id', array_column( $automations, 'pipeline_id' ) ), 'flows' => $flows ) + $bundle,
+		'running' => $chats( true ),
+		'paused'  => $chats( false ),
+	);
 }
 
 function studio_leave_out_bot( $id ) {
@@ -512,7 +525,7 @@ function studio_get_automations() {
 	$moved = get_option( 'studio_moved_bots', array() );
 	$found = array();
 	foreach ( studio_run( 'datamachine/get-flows', array( 'per_page' => 0 ) )['flows'] as $flow ) {
-		$steps = array_filter( $flow['flow_config'], static fn( $step ) => 'agent_message' === $step['step_type'] );
+		$steps = array_filter( $flow['flow_config'], static fn( $step ) => 'message' === $step['step_type'] );
 		$reads = current( array_filter( $flow['flow_config'], static fn( $step ) => 'fetch' === $step['step_type'] ) );
 		if ( isset( $flow['scheduling_config']['studio'] ) && $steps ) {
 			$sends = reset( $steps )['handler_config'];
@@ -632,7 +645,7 @@ function studio_save_automation( $input ) {
 				'handler_configs' => array( $source['type'] => array( 'max_items' => 20 ) + $source['settings'] ),
 			) ) : array(),
 			array( array(
-				'step_type'          => 'agent_message',
+				'step_type'          => 'message',
 				'flow_step_settings' => array(
 					'message'    => $input['message'],
 					'agent'      => $input['bot'],
@@ -808,7 +821,7 @@ function studio_take_turn( $input ) {
 	return array( 'chat' => $chat, 'turn' => $turns[0] ?? null, 'studioFallback' => $studio_fallback ?? true ) + ( isset( $input['automation'] ) ? array(
 		'due'         => $due,
 		// It failed before its message to the bot.
-		'unread'      => $due && ! $turns && $automation['source'] && empty( datamachine_get_engine_data( (int) studio_get_runs( $automation['flow_id'] )[0]['job_id'] )['agent_message'] ),
+		'unread'      => $due && ! $turns && $automation['source'] && empty( datamachine_get_engine_data( (int) studio_get_runs( $automation['flow_id'] )[0]['job_id'] )['message_run'] ),
 		'paused'      => $automation && ( $due || $ended ) && studio_pause_failing( $automation ),
 		'automations' => studio_list_automations(),
 	) : array() );

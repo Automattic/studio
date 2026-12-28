@@ -99,9 +99,10 @@ export function runConversationAction(
 ) {
 	return runSiteConversationAction( action, values, async ( name, input ) => {
 		const path = `/wp-abilities/v1/abilities/${ name }/run/`;
-		// WordPress runs an ability that only reads on GET, and the others on POST.
+		// GET requires the readonly annotation, not just idempotent. In Agents API 0.73
+		// the channel and session reads are idempotent but are not annotated readonly.
 		const body =
-			action === 'members' || action === 'organizationMembers'
+			name === 'agents/list-members'
 				? await getJetpackBridge( blogId, token, path, { input } )
 				: jetpackBridgeInnerBody( await postJetpackBridge( blogId, token, path, { input } ) );
 		const result = z.object( { data: z.unknown(), error: z.undefined().optional() } );

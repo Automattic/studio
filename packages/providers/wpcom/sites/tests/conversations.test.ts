@@ -7,11 +7,15 @@ import { wpcomSites } from '../index';
 
 const requests: { method?: string; path?: string; headers: IncomingHttpHeaders; body: unknown }[] =
 	[];
-let reply: { status?: number; body: object };
+type Reply = { status?: number; body: object };
+let reply: Reply | ( ( body: unknown ) => Reply );
 const server = createServer( async ( req, res ) => {
 	const body = req.method === 'GET' ? undefined : await json( req );
 	requests.push( { method: req.method, path: req.url, headers: req.headers, body } );
-	res.writeHead( reply.status ?? 200 ).end( JSON.stringify( { jsonrpc: '2.0', ...reply.body } ) );
+	const response = typeof reply === 'function' ? reply( body ) : reply;
+	res
+		.writeHead( response.status ?? 200 )
+		.end( JSON.stringify( { jsonrpc: '2.0', ...response.body } ) );
 } );
 const config = { token: 'secret' } as never;
 
@@ -48,7 +52,7 @@ it( 'reads a WordPress.com site’s conversations', async () => {
 	} );
 	const tasks = [
 		task,
-		named( 'channel', null, { name: 'Kitchen' } ),
+		named( 'channel', null, { id: '42', name: 'Kitchen' } ),
 		named( 'both', 'Spring menu', { name: 'Kitchen' } ),
 		named( 'unnamed', 'Spring menu', { name: null } ),
 		named( 'direct', 'Spring menu', null ),
@@ -60,6 +64,7 @@ it( 'reads a WordPress.com site’s conversations', async () => {
 		title: 'Spring menu',
 		updatedAt: '2026-12-22T21:30:18+00:00',
 	} );
+	expect( list[ 1 ].channelId ).toBe( '42' );
 	expect( list.slice( 1 ).map( ( { title } ) => title ) ).toEqual( [
 		'Kitchen',
 		'Kitchen',
@@ -110,6 +115,149 @@ it( 'lists nothing for a site without the method, and fails when the site can’
 		'could not load'
 	);
 } );
+
+it( 'lists native channels and asks only for followed threads', async () => {
+	const channel = ( id: number, connector: string ) => ( {
+		id,
+		connector,
+		name: `Channel ${ id }`,
+		main_session_id: null,
+	} );
+	reply = ( body ) => {
+		const { path, body: json } = body as { path: string; body: string };
+		const { input } = JSON.parse( json );
+		if ( path.endsWith( '/list-channels/run/' ) ) {
+			return {
+				body: {
+					body:
+						input.cursor === 0
+							? { channels: [ channel( 1, 'slack' ), channel( 2, '' ) ], next_cursor: 100 }
+							: { channels: [ channel( 3, 'discord' ) ], next_cursor: null },
+				},
+			};
+		}
+		return {
+			body: {
+				body: {
+					sessions: [
+						{ session_id: 'thread', title: 'Lunch', last_activity_at: '2026-12-22 21:30:18' },
+					],
+				},
+			},
+		};
+	};
+	await expect( wpcomSites.action!( config, 'listChannels', { site: '123' } ) ).resolves.toEqual( [
+		{
+			id: '2',
+			name: 'Channel 2',
+			mainConversationId: null,
+			threads: [ { id: 'thread', title: 'Lunch', updatedAt: '2026-12-22T21:30:18Z' } ],
+		},
+	] );
+	expect(
+		requests.map( ( { method, body } ) => {
+			const request = body as { path: string; body: string };
+			return [ method, request.path.split( '/' ).at( -3 ), JSON.parse( request.body ).input ];
+		} )
+	).toEqual( [
+		[ 'POST', 'list-channels', { cursor: 0, limit: 100 } ],
+		[ 'POST', 'list-channels', { cursor: 100, limit: 100 } ],
+		[
+			'POST',
+			'list-conversation-sessions',
+			{ session_owner: { type: 'channel', key: '2' }, followed_only: true, limit: 100 },
+		],
+	] );
+} );
+
+it.each( [
+	{ result: 'unsupported', body: { code: 'rest_ability_not_found' } },
+	{ result: 'unsupported', body: { error: 'agents_channel_store_unavailable' } },
+	{
+		result: 'unsupported',
+		body: { channels: [ { id: 1, connector: '', name: 'Old' } ], next_cursor: null },
+	},
+	{ result: 'failed', body: { code: 'ability_invalid_permissions' } },
+	{ result: 'failed', body: {} },
+] )( 'reports a $result channel list', async ( { result, body } ) => {
+	reply = { body: { body } };
+	const listing = wpcomSites.action!( config, 'listChannels', { site: '123' } );
+	if ( result === 'unsupported' ) await expect( listing ).resolves.toBeNull();
+	else await expect( listing ).rejects.toThrow();
+} );
+
+it.each( [
+	{
+		action: 'openChannel',
+		ability: 'create-conversation-session',
+		input: { site: '123', channel: '42' } as Record< string, string >,
+		params: { session_owner: { type: 'channel', key: '42' }, main: true },
+		session: { session_id: 'main' },
+		expected: { id: 'main' },
+	},
+	{
+		action: 'readChannelConversation',
+		ability: 'get-conversation-session',
+		input: { site: '123', conversation: 'main' } as Record< string, string >,
+		params: { session_id: 'main', limit: 100 },
+		session: {
+			session_id: 'main',
+			is_main: true,
+			owner_type: 'channel',
+			owner_key: '42',
+			title: '',
+			agent_slug: '',
+			message_count: 1,
+			next_cursor: null,
+			messages: [
+				{
+					id: 'm1',
+					role: 'user',
+					content: 'Hello',
+					metadata: { author_display_name: 'Ana' },
+					thread: {
+						session_id: 'thread',
+						title: 'Lunch',
+						message_count: 2,
+						last_activity_at: '2026-12-22 21:30:18',
+					},
+				},
+			],
+		},
+		expected: {
+			id: 'main',
+			isMain: true,
+			channelId: '42',
+			messages: [
+				{
+					id: 'm1',
+					role: 'user',
+					text: 'Hello',
+					author: 'Ana',
+					thread: {
+						id: 'thread',
+						title: 'Lunch',
+						messageCount: 2,
+						updatedAt: '2026-12-22T21:30:18Z',
+					},
+				},
+			],
+		},
+	},
+] )(
+	'runs $ability against the site',
+	async ( { action, ability, input, params, session, expected } ) => {
+		reply = { body: { body: { session } } };
+		await expect( wpcomSites.action!( config, action, input ) ).resolves.toMatchObject( expected );
+		expect( requests[ 0 ] ).toMatchObject( {
+			method: 'POST',
+			body: {
+				path: `/wp-abilities/v1/abilities/agents/${ ability }/run/`,
+				body: JSON.stringify( { input: params } ),
+			},
+		} );
+	}
+);
 
 it( 'reads who is in a conversation, and changes when a bot answers there', async () => {
 	const members = [ { member: 'user:5', name: 'Dana' } ];

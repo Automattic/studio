@@ -115,6 +115,89 @@ it( 'shows a message that arrives while the conversation is open', async () => {
 	expect( screen.getByText( 'Ana' ) ).toBeVisible();
 } );
 
+it.each( [
+	[ 'existing', 'main' ],
+	[ 'not created yet', null ],
+] )(
+	'opens a channel chat (%s) and follows the thread the site starts',
+	async ( _case, mainConversationId ) => {
+		const { connector, user, history } = setup();
+		let answered = false;
+		connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
+			switch ( action ) {
+				case 'listChannels':
+					return [ { id: '42', name: 'Kitchen', mainConversationId, threads: [] } ];
+				case 'openChannel':
+					return { id: 'main' };
+				case 'readChannelConversation':
+					return input?.conversation === 'thread'
+						? {
+								id: 'thread',
+								channelId: '42',
+								messages: [
+									{ id: 'reply', role: 'assistant', text: 'Ready to serve.', agent: 'franklin' },
+								],
+						  }
+						: {
+								id: 'main',
+								channelId: '42',
+								isMain: true,
+								messages: [
+									...messages,
+									...( answered
+										? [
+												{
+													id: 'posted',
+													role: 'user',
+													text: 'Is lunch ready?',
+													author: 'Ana',
+													thread: {
+														id: 'thread',
+														title: 'Lunch plans',
+														messageCount: 2,
+														updatedAt: LATER,
+													},
+												},
+										  ]
+										: [] ),
+								],
+						  };
+				default:
+					return null;
+			}
+		} );
+		const channel = await row( /^Kitchen$/ );
+		const opens = () =>
+			connector.runSitesAction.mock.calls.filter( ( [ , action ] ) => action === 'openChannel' );
+		expect( opens() ).toHaveLength( 0 );
+		await user.click( channel );
+		const composer = await screen.findByRole( 'combobox', { name: 'Message this channel' } );
+		expect( screen.getByText( 'Chris Huber' ) ).toBeVisible();
+		expect( opens() ).toEqual(
+			mainConversationId ? [] : [ [ 'wpcom', 'openChannel', { site: '123', channel: '42' } ] ]
+		);
+		connector.sendSiteConversationMessage.mockReturnValue( new Promise( () => {} ) );
+		await user.type( composer, 'Is lunch ready?{Enter}' );
+		expect( connector.sendSiteConversationMessage.mock.lastCall?.slice( 3 ) ).toEqual( [
+			'main',
+			{ text: 'Is lunch ready?', mentions: [] },
+		] );
+		expect( screen.queryByRole( 'link', { name: /Lunch plans/ } ) ).not.toBeInTheDocument();
+		answered = true;
+		await pass( 2_000 );
+		const link = await screen.findByRole( 'link', { name: /Lunch plans.*2 messages/ } );
+		expect( link.querySelector( 'time' ) ).toHaveAttribute(
+			'datetime',
+			new Date( LATER ).toISOString()
+		);
+		await user.click( link );
+		expect( await screen.findByText( 'Ready to serve.' ) ).toBeVisible();
+		expect( decodeURIComponent( history.location.pathname ) ).toBe(
+			'/sites/wpcom:123/conversations/thread'
+		);
+	}
+);
+
 it( 'offers to retry a conversation the site can’t return', async () => {
 	const { connector, user } = setup( { path: '/' } );
 	connector.getSiteConversation
@@ -141,8 +224,13 @@ it( 'asks the site for nothing when multiplayer mode is off', async () => {
 } );
 
 it( 'says so when no bot can read the conversation', async () => {
-	setup( { hasAgents: false, path: '/sites/wpcom:123/conversations/u1-abc' } );
+	const { connector } = setup( {
+		hasAgents: false,
+		path: '/sites/wpcom:123/conversations/u1-abc',
+	} );
 	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( 'could not load' );
+	await pass( 30_000 );
+	expect( connector.runSitesAction ).not.toHaveBeenCalled();
 } );
 
 it( 'sends a message that mentions a bot, and shows who answers', async () => {

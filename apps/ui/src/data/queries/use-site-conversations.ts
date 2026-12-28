@@ -1,5 +1,5 @@
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
-import { queryOptions, useQueries, useQuery } from '@tanstack/react-query';
+import { queryOptions, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { useSessions } from '@/data/queries/use-sessions';
@@ -7,7 +7,7 @@ import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { createStoredMap } from '@/lib/stored-map';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 import type { SiteConversation, SiteConversationSummary, SiteDetails } from '@/data/core';
-import type { SiteConversationMessage } from '@studio/providers';
+import type { SiteChannel, SiteConversationMessage } from '@studio/providers';
 
 const LIST_REFRESH_MS = 30_000;
 // A site that can't be read is asked less often: over SSH, each try can sign in again.
@@ -25,9 +25,11 @@ const time = ( date: string | undefined ) => ( date && Date.parse( date ) ) || 0
 
 export function isSiteConversationUnread(
 	siteId: string,
-	{ id, updatedAt }: SiteConversationSummary
+	{ id, updatedAt }: SiteConversationSummary,
+	thread = false
 ): boolean {
-	const seenAt = seen.get( seenKey( siteId, id ) ) ?? baseline.get( siteId );
+	const seenAt =
+		seen.get( seenKey( siteId, id ) ) ?? baseline.get( thread ? `${ siteId }/channels` : siteId );
 	return seenAt !== undefined && time( updatedAt ) > time( seenAt );
 }
 
@@ -42,6 +44,77 @@ function siteAgents( site: SiteDetails | undefined, multiplayer?: boolean ) {
 function useAgents( site: SiteDetails | undefined ) {
 	return siteAgents( site, useUserPreferences().data?.multiplayer );
 }
+
+const channelsKey = ( siteId?: string ) => [ ...SITE_CONVERSATIONS_QUERY_KEY, siteId, 'channels' ];
+
+export function useSiteChannels( sites: SiteDetails[], showing: boolean ) {
+	const connector = useConnector();
+	const multiplayer = useUserPreferences().data?.multiplayer;
+	const results = useQueries( {
+		queries: sites.map( ( site ) => {
+			const agents = siteAgents( site, multiplayer );
+			return queryOptions( {
+				queryKey: channelsKey( site.id ),
+				queryFn: async () => {
+					const { provider, id } = agents!;
+					const channels = ( await connector.runSitesAction( provider, 'listChannels', {
+						site: String( id ),
+					} ) ) as SiteChannel[] | null;
+					const baselineKey = `${ site.id }/channels`;
+					if ( channels?.length && baseline.get( baselineKey ) === undefined ) {
+						const newest = channels
+							.flatMap( ( channel ) => channel.threads )
+							.sort( ( a, b ) => time( b.updatedAt ) - time( a.updatedAt ) )[ 0 ];
+						baseline.set( baselineKey, newest?.updatedAt ?? '' );
+					}
+					return channels;
+				},
+				enabled: showing && !! agents,
+				refetchInterval: listRefresh( showing && !! agents ),
+				retry: false,
+				meta: { persist: false },
+			} );
+		} ),
+	} );
+	return new Map(
+		results.map( ( { data }, index ) => {
+			const site = sites[ index ];
+			return [ site.id, siteAgents( site, multiplayer ) ? data : undefined ];
+		} )
+	);
+}
+
+export function useOpenChannel() {
+	const connector = useConnector();
+	const client = useQueryClient();
+	return async ( site: SiteDetails, channel: SiteChannel ) => {
+		const key = channelsKey( site.id );
+		const cached = client
+			.getQueryData< SiteChannel[] | null >( key )
+			?.find( ( row ) => row.id === channel.id );
+		const main = ( cached ?? channel ).mainConversationId;
+		if ( main ) return main;
+		const remote = site.liveRemote!;
+		const { id } = ( await connector.runSitesAction( remote.provider, 'openChannel', {
+			site: String( remote.site.id ),
+			channel: channel.id,
+		} ) ) as { id: string };
+		await client.cancelQueries( { queryKey: key } );
+		client.setQueryData< SiteChannel[] | null >(
+			key,
+			( data ) =>
+				data?.map( ( row ) =>
+					row.id === channel.id ? { ...row, mainConversationId: id } : row
+				) ?? data
+		);
+		return id;
+	};
+}
+
+const listRefresh =
+	( enabled: boolean ) =>
+	( { state }: { state: { status: string } } ) =>
+		! enabled ? false : state.status === 'error' ? LIST_REFRESH_AFTER_ERROR_MS : LIST_REFRESH_MS;
 
 export function useChannelConversations( sites: SiteDetails[], showing: boolean ) {
 	const connector = useConnector();
@@ -71,12 +144,7 @@ export function useChannelConversations( sites: SiteDetails[], showing: boolean 
 					return conversations;
 				},
 				enabled: showing && !! agents && !! sessions,
-				refetchInterval: ( { state } ) =>
-					! showing
-						? false
-						: state.status === 'error'
-						? LIST_REFRESH_AFTER_ERROR_MS
-						: LIST_REFRESH_MS,
+				refetchInterval: listRefresh( showing && !! agents ),
 				retry: false,
 				meta: { persist: false },
 			} );
@@ -114,11 +182,38 @@ export function useConversationAgents( site: SiteDetails | undefined ) {
 export function useSiteConversation( site: SiteDetails | undefined, conversationId: string ) {
 	const connector = useConnector();
 	const agents = useAgents( site );
+	const client = useQueryClient();
 	const query = useQuery( {
 		queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site?.id, 'conversation', conversationId ],
 		// Any agent the user may chat with can read it.
 		queryFn: async () => {
 			const { provider, id, agentIds } = agents!;
+			const channels = client.getQueryData< SiteChannel[] | null >( channelsKey( site?.id ) );
+			const native = channels?.find(
+				( channel ) =>
+					channel.mainConversationId === conversationId ||
+					channel.threads.some( ( thread ) => thread.id === conversationId )
+			);
+			const readChannel = async ( agentId: string ) => {
+				const conversation = ( await connector.runSitesAction(
+					provider,
+					'readChannelConversation',
+					{
+						site: String( id ),
+						conversation: conversationId,
+					}
+				) ) as SiteConversation;
+				return { ...conversation, agentId };
+			};
+			const fromMessage = client
+				.getQueriesData< SiteConversation >( {
+					queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site?.id, 'conversation' ],
+				} )
+				.some(
+					( [ , conversation ] ) =>
+						conversation?.messages.some( ( message ) => message.thread?.id === conversationId )
+				);
+			if ( native || fromMessage ) return readChannel( agentIds[ 0 ] );
 			let lastError: unknown;
 			for ( const agentId of agentIds ) {
 				try {
@@ -128,11 +223,22 @@ export function useSiteConversation( site: SiteDetails | undefined, conversation
 						agentId,
 						conversationId
 					);
+					if (
+						channels?.some( ( channel ) => channel.id === conversation.channelId ) ||
+						( channels === undefined && conversation.channelId )
+					) {
+						return readChannel( agentId ).catch( () => ( { ...conversation, agentId } ) );
+					}
 					return { ...conversation, agentId };
 				} catch ( error ) {
 					lastError = error;
 				}
 			}
+			// A direct link can open before channel discovery, or to a thread not followed yet.
+			if ( channels !== null )
+				return readChannel( agentIds[ 0 ] ).catch( () => {
+					throw lastError;
+				} );
 			throw lastError;
 		},
 		enabled: !! agents,

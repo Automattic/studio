@@ -48,18 +48,14 @@ As with any Electron app, the code is split into two processes:
    - The Agentic UI in `apps/ui/`, served by its own Vite dev server
    - Any code that runs in the browser window context
 
-2. **Main Process** (requires restart):
+2. **Main Process** (relaunches the app automatically):
    - IPC handlers in `apps/studio/src/ipc-handlers.ts`
    - Electron main process code in `apps/studio/src/index.ts`
    - Node.js operations like file system access
-   - PHP server management code
 
-When editing main process code, you can either:
+When you save main process code, `npm start` rebuilds it and relaunches the app. After a change to the preload script (`apps/studio/src/preload.ts`), reload the window. The CLI, which runs the sites, is built once when `npm start` begins: run `npm run cli:build` after changing it.
 
-- Restart the app manually, or
-- Type `rs` in the terminal where you ran `npm start` to restart the server
-
-A good rule of thumb: if the code interacts with the operating system, file system, or PHP server, it's likely main process code and will need a restart to see changes.
+A good rule of thumb: if the code interacts with the operating system, file system, or PHP server, it's likely main process or CLI code.
 
 > [!TIP]
 > If you encounter `Error: Cannot find module 'appdmg'` error, ensure that `python-setuptools` are installed in your environment according to the previous steps.

@@ -563,33 +563,40 @@ describe( 'App initialization', () => {
 			expect( open() ).toBeUndefined();
 		} );
 
-		it( 'groups image actions and inspects the clicked position', async () => {
-			const { contents } = await capturePopupHandling( 'webview' );
-			const { Menu } = await import( 'electron' );
-			const browser = await import( 'src/lib/preview-browser' );
-			const enabled = vi.spyOn( browser, 'canAnnotateWebview' ).mockReturnValue( true );
-			const srcURL = 'https://example.org/photo.png';
-			findListener( contents.on, 'context-menu' )?.(
-				{},
-				{ mediaType: 'image', srcURL, x: 12, y: 25, hasImageContents: true }
-			);
-			const items = vi.mocked( Menu.buildFromTemplate ).mock.lastCall![ 0 ];
-			expect( items.map( ( item ) => item.label ?? item.type ) ).toEqual( [
-				'Annotate',
-				'separator',
-				'Attach image to chat',
-				'Save image as…',
-				'Copy image',
-				'separator',
-				'Inspect',
-			] );
-			enabled.mockRestore();
-			for ( const item of items.slice( 3 ) )
-				item.click?.( item as Electron.MenuItem, undefined, {} as Electron.KeyboardEvent );
-			expect( contents.downloadURL ).toHaveBeenCalledWith( srcURL );
-			expect( contents.copyImageAt ).toHaveBeenCalledWith( 12, 25 );
-			expect( contents.inspectElement ).toHaveBeenCalledWith( 12, 25 );
-		} );
+		it.each( [ true, false ] )(
+			'groups image actions (chat accepts images: %s)',
+			async ( acceptsImages ) => {
+				const { contents } = await capturePopupHandling( 'webview' );
+				const { Menu } = await import( 'electron' );
+				const browser = await import( 'src/lib/preview-browser' );
+				const enabled = vi.spyOn( browser, 'canAnnotateWebview' ).mockReturnValue( true );
+				const canAttach = vi
+					.spyOn( browser, 'canAttachWebviewImage' )
+					.mockReturnValue( acceptsImages );
+				const srcURL = 'https://example.org/photo.png';
+				findListener( contents.on, 'context-menu' )?.(
+					{},
+					{ mediaType: 'image', srcURL, x: 12, y: 25, hasImageContents: true }
+				);
+				const items = vi.mocked( Menu.buildFromTemplate ).mock.lastCall![ 0 ];
+				expect( items.map( ( item ) => item.label ?? item.type ) ).toEqual( [
+					'Annotate',
+					'separator',
+					...( acceptsImages ? [ 'Attach image to chat' ] : [] ),
+					'Save image as…',
+					'Copy image',
+					'separator',
+					'Inspect',
+				] );
+				enabled.mockRestore();
+				canAttach.mockRestore();
+				for ( const item of items.slice( acceptsImages ? 3 : 2 ) )
+					item.click?.( item as Electron.MenuItem, undefined, {} as Electron.KeyboardEvent );
+				expect( contents.downloadURL ).toHaveBeenCalledWith( srcURL );
+				expect( contents.copyImageAt ).toHaveBeenCalledWith( 12, 25 );
+				expect( contents.inspectElement ).toHaveBeenCalledWith( 12, 25 );
+			}
+		);
 		it.each( [
 			[ {}, [ 'Back', 'Forward', 'Reload', 'Inspect' ] ],
 			[ { selectionText: 'Selected' }, [ 'Copy', 'Inspect' ] ],

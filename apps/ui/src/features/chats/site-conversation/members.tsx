@@ -82,9 +82,13 @@ export function MembersButton( { children }: { children: ( close: () => void ) =
 	const [ open, setOpen ] = useState( false );
 	return (
 		<>
-			<ToolbarButton onClick={ () => setOpen( true ) }>
-				<UsersIcon data-icon="inline-start" />
-				{ __( 'Members' ) }
+			<ToolbarButton
+				aria-label={ __( 'Members' ) }
+				title={ __( 'Members' ) }
+				onClick={ () => setOpen( true ) }
+			>
+				<UsersIcon data-icon="inline-start" aria-hidden="true" />
+				<span>{ __( 'Members' ) }</span>
 			</ToolbarButton>
 			{ open && children( () => setOpen( false ) ) }
 		</>

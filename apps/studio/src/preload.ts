@@ -170,8 +170,8 @@ const api: IpcApi = {
 	saveUploadedFile: ( name, data ) => ipcRendererInvoke( 'saveUploadedFile', name, data ),
 	downloadChatImage: ( url ) => ipcRendererInvoke( 'downloadChatImage', url ),
 	readLocalMediaFile: ( path ) => ipcRendererInvoke( 'readLocalMediaFile', path ),
-	setWebviewAnnotationEnabled: ( id, enabled ) =>
-		ipcRendererInvoke( 'setWebviewAnnotationEnabled', id, enabled ),
+	setWebviewAnnotationEnabled: ( id, enabled, allowImageAttachment ) =>
+		ipcRendererInvoke( 'setWebviewAnnotationEnabled', id, enabled, allowImageAttachment ),
 	openWebviewDevTools: ( webContentsId ) =>
 		ipcRendererInvoke( 'openWebviewDevTools', webContentsId ),
 	setWebviewColorScheme: ( webContentsId, colorScheme ) =>

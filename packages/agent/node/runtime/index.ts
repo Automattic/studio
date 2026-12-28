@@ -467,20 +467,32 @@ async function createStudioAgentSession(
 ): Promise< AgentSession > {
 	const { model } = config.ai;
 	const visionEnabled = model.input.includes( 'image' );
-	const [ userInstructions, imageGenerationEnabled, designPath, userSkills, autoMode, siteFacts ] =
-		await Promise.all( [
-			readGlobalInstructions(),
-			config.host.imageGenerator?.().then( Boolean ) ?? false,
-			findActiveSiteDesign( config.activeSite ),
-			// A WordPress.com site has no folder of its own skills, only the global ones.
-			readSkillsForAgent(
-				config.activeSite && ! config.activeSite.remoteSite ? config.activeSite.path : undefined
-			),
-			readAgentAutoMode( config.session.getSessionId() ),
-			config.activeSite && ! config.activeSite.remoteSite
-				? readSiteFacts( config.activeSite.path )
-				: [],
-		] );
+	const localSite = config.activeSite?.remoteSite ? undefined : config.activeSite;
+	const [
+		userInstructions,
+		imageGenerationEnabled,
+		designPath,
+		userSkills,
+		autoMode,
+		siteFacts,
+		siteUrl,
+	] = await Promise.all( [
+		readGlobalInstructions(),
+		config.host.imageGenerator?.().then( Boolean ) ?? false,
+		findActiveSiteDesign( config.activeSite ),
+		// A WordPress.com site has no folder of its own skills, only the global ones.
+		readSkillsForAgent(
+			config.activeSite && ! config.activeSite.remoteSite ? config.activeSite.path : undefined
+		),
+		readAgentAutoMode( config.session.getSessionId() ),
+		localSite ? readSiteFacts( localSite.path ) : [],
+		localSite
+			? config.host.sites
+					.findByFolder( localSite.path )
+					.then( ( site ) => site?.url )
+					.catch( () => undefined )
+			: undefined,
+	] );
 
 	const tools = buildAgentTools(
 		config,
@@ -497,7 +509,7 @@ async function createStudioAgentSession(
 		bot: config.bot,
 	} );
 	const turnContext = buildTurnContext( {
-		activeSite: config.activeSite,
+		activeSite: localSite ? { ...localSite, url: siteUrl } : config.activeSite,
 		liveSite: live && { path: live.path, drafts: live.drafts },
 		designPath,
 		emailPath:

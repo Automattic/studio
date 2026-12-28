@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
+import { canonicalizePath } from './open-basedir';
 
 /**
  * Where Studio keeps the PHP files it writes for a running site. Not the temp folder: macOS deletes
@@ -10,5 +11,8 @@ export function getSiteRuntimeDirectory( siteId: string ): string {
 	if ( ! siteId || siteId !== path.basename( siteId ) || siteId === '.' || siteId === '..' ) {
 		throw new Error( `Invalid site ID: ${ siteId }` );
 	}
-	return path.join( getConfigDirectory(), 'site-runtime', siteId );
+	// PHP can't read the `~` of an 8.3 short name in its settings; see getFullyResolvedTmpDirPath.
+	const configDirectory =
+		process.platform === 'win32' ? canonicalizePath( getConfigDirectory() ) : getConfigDirectory();
+	return path.join( configDirectory, 'site-runtime', siteId );
 }

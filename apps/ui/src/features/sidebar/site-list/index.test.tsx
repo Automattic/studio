@@ -613,14 +613,17 @@ describe( 'sidebar site list', () => {
 						if ( action !== 'listChannels' ) return null;
 						if ( outcome === 'unavailable' ) return null;
 						if ( refreshed ) throw new Error( 'Offline' );
-						return [
-							{
-								id: '42',
-								name: 'Kitchen',
-								mainConversationId: 'main',
-								threads: [ ...threads, { id: 'old', title: 'Last week', updatedAt: ago( 8 ) } ],
-							},
-						];
+						return {
+							channels: [
+								{
+									id: '42',
+									name: 'Kitchen',
+									mainConversationId: 'main',
+									threads: [ ...threads, { id: 'old', title: 'Last week', updatedAt: ago( 8 ) } ],
+								},
+							],
+							addedThreads: [],
+						};
 					},
 				},
 			} );

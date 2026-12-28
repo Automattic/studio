@@ -47,7 +47,7 @@ import { LocalRowMenuItems, SiteRowActionsMenu, SiteRowMenu } from './site-row-m
 import styles from './style.module.css';
 import type { SiteEntry } from './sidebar-collections';
 import type { SiteDetails } from '@/data/core';
-import type { SiteChannel } from '@studio/providers';
+import type { SiteChannels } from '@studio/providers';
 import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -166,7 +166,7 @@ export function ChannelRow( {
 	onSiteOpen,
 }: {
 	entry: SiteEntry;
-	nativeChannels: ReadonlyMap< string, SiteChannel[] | null | undefined >;
+	nativeChannels: ReadonlyMap< string, SiteChannels | null | undefined >;
 	placement: SiteDetails;
 	reorderIds: string[];
 	activeSiteId?: string;
@@ -190,7 +190,9 @@ export function ChannelRow( {
 	const sidebarOpen = useSidebarOpen();
 	const isPreview = !! itemProps?.[ 'data-reorder-preview' ];
 	const belongsToChannel = ( siteId: string, id: string, channelId?: string ) => {
-		const channels = nativeChannels.get( siteId );
+		const data = nativeChannels.get( siteId );
+		if ( data?.addedThreads.some( ( thread ) => thread.id === id ) ) return true;
+		const channels = data?.channels;
 		return (
 			!! channels?.length &&
 			( !! channelId ||

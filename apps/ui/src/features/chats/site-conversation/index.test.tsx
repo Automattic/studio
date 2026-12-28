@@ -5,6 +5,8 @@ import { createFakeConnector, TEST_USER } from '@/test/fake-connector';
 import { createTestQueryClient, renderApp } from '@/test/render';
 import type { SiteConversation, SiteConversationSummary, UserPreferences } from '@/data/core';
 
+const channelList = < T, >( channels: T[] ) => ( { channels, addedThreads: [] } );
+
 const FIRST = '2026-12-22T21:30:18+00:00';
 const LATER = '2026-12-22T21:35:00+00:00';
 const messages: SiteConversation[ 'messages' ] = [
@@ -84,6 +86,49 @@ function setup( {
 	};
 }
 
+it( 'opens a directly shared thread without its channel and moves it when the channel becomes readable', async () => {
+	const { connector, user } = setup();
+	const shared = { id: 'shared', title: 'Lunch plans', channelId: '42', updatedAt: FIRST };
+	let thread = shared;
+	let canReadChannel = false;
+	connector.listSiteConversations.mockResolvedValue( [ shared ] );
+	connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+		switch ( action ) {
+			case 'listChannels':
+				return canReadChannel
+					? channelList( [
+							{ id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [ thread ] },
+					  ] )
+					: { channels: [], addedThreads: [ thread ] };
+			case 'readChannelConversation':
+				return { ...thread, messages };
+			default:
+				return null;
+		}
+	} );
+	const sharedRow = await row( /^Lunch plans$/ );
+	expect( sharedRow ).toHaveAccessibleDescription( 'Thread on the site' );
+	expect( screen.queryByRole( 'button', { name: 'Kitchen' } ) ).not.toBeInTheDocument();
+	thread = { ...shared, updatedAt: new Date().toISOString() };
+	await pass( 30_100 );
+	const unread = await row( /^Lunch plans Unread$/ );
+	unread.focus();
+	await user.keyboard( '{Enter}' );
+	expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
+	expect( screen.getByRole( 'combobox', { name: 'Message this thread' } ) ).toBeVisible();
+	expect( screen.getByRole( 'button', { name: 'Lunch plans', current: 'page' } ) ).toBeVisible();
+	const header = within( screen.getByRole( 'banner' ) );
+	expect( header.getByText( 'Lunch plans' ) ).toHaveAttribute( 'aria-current', 'page' );
+	expect( header.queryByRole( 'link', { name: 'Kitchen' } ) ).not.toBeInTheDocument();
+	expect( header.queryByRole( 'button', { name: 'Join' } ) ).not.toBeInTheDocument();
+	canReadChannel = true;
+	await pass( 30_100 );
+	const threads = within( await screen.findByRole( 'group', { name: 'Kitchen threads' } ) );
+	expect( threads.getByRole( 'button', { name: 'Lunch plans', current: 'page' } ) ).toBeVisible();
+	expect( screen.getAllByRole( 'button', { name: 'Lunch plans' } ) ).toHaveLength( 1 );
+	expect( header.getByRole( 'link', { name: 'Kitchen' } ) ).toBeVisible();
+} );
+
 it.each( [
 	{ supported: false, allowed: true, ready: 'Channel settings' },
 	{ supported: true, allowed: false, ready: 'No channel actions available' },
@@ -93,7 +138,9 @@ it.each( [
 		const { connector, user } = setup();
 		connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
 			if ( action === 'listChannels' )
-				return [ { id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] } ];
+				return channelList( [
+					{ id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] },
+				] );
 			if ( action === 'members' ) return { members: [], canUpdate: allowed };
 			return action === 'canDeleteChannel' ? supported : null;
 		} );
@@ -139,7 +186,9 @@ it( 'confirms once, keeps a failed deletion, and clears only the deleted channel
 	connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
 		switch ( action ) {
 			case 'listChannels':
-				return deleted ? [ pantry ] : polling ? stale.promise : [ kitchen, pantry ];
+				return channelList(
+					deleted ? [ pantry ] : polling ? await stale.promise : [ kitchen, pantry ]
+				);
 			case 'canDeleteChannel':
 				return true;
 			case 'members':
@@ -270,7 +319,7 @@ it.each( [
 		connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
 			switch ( action ) {
 				case 'listChannels':
-					return [ { id: '42', name: 'Kitchen', mainConversationId, threads: [] } ];
+					return channelList( [ { id: '42', name: 'Kitchen', mainConversationId, threads: [] } ] );
 				case 'openChannel':
 					return { id: 'main' };
 				case 'readChannelConversation':
@@ -374,7 +423,9 @@ it.each( [ 'unsupported', 'single', 'multiple' ] )(
 		connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
 			switch ( action ) {
 				case 'listChannels':
-					return scenario === 'unsupported' ? null : polling ? stale.promise : [];
+					return scenario === 'unsupported'
+						? null
+						: channelList( polling ? await stale.promise : [] );
 				case 'createChannel':
 					return created.promise;
 				case 'openChannel':
@@ -454,19 +505,21 @@ it.each( [ 'sidebar denied', 'sidebar allowed', 'header allowed' ] )(
 		connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
 			switch ( action ) {
 				case 'listChannels':
-					return polling
-						? stale.promise
-						: [
-								kitchen,
-								{
-									...kitchen,
-									id: '43',
-									name: 'Bakery team',
-									mainConversationId: null,
-									botReplies: null,
-									effectiveBotReplies: 'existing-only',
-								},
-						  ];
+					return channelList(
+						polling
+							? await stale.promise
+							: [
+									kitchen,
+									{
+										...kitchen,
+										id: '43',
+										name: 'Bakery team',
+										mainConversationId: null,
+										botReplies: null,
+										effectiveBotReplies: 'existing-only',
+									},
+							  ]
+					);
 				case 'members':
 					return { members: [], canUpdate: allowed };
 				case 'readChannelConversation':
@@ -567,7 +620,7 @@ it.each( [ false, true ] )(
 		connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
 			switch ( action ) {
 				case 'listChannels':
-					return polling ? stale.promise : channels;
+					return channelList( polling ? await stale.promise : channels );
 				case 'readChannelConversation':
 					if ( input?.conversation !== 'main' )
 						return { ...thread, channelId: '42', messages: [ messages[ 0 ] ] };
@@ -641,7 +694,7 @@ function setupThreads( { path, joined = false }: { path?: string; joined?: boole
 	const run = async ( _provider: string, action: string, input?: Record< string, string > ) => {
 		switch ( action ) {
 			case 'listChannels':
-				return channels( joined );
+				return channelList( channels( joined ) );
 			case 'listChannelThreads':
 				return input?.offset === '0'
 					? {
@@ -725,9 +778,9 @@ it.each( [
 		await row( /^Lunch plans$/ );
 		connector.runSitesAction.mockImplementation( ( provider, name, input ) => {
 			if ( name === 'listChannels' )
-				return new Promise( ( resolve ) => {
+				return new Promise< ReturnType< typeof channels > >( ( resolve ) => {
 					finishPoll = resolve;
-				} );
+				} ).then( channelList );
 			if ( name === 'setThreadJoined' )
 				return new Promise( ( resolve, reject ) => {
 					finishWrite = resolve;

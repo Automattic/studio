@@ -83,6 +83,7 @@ import { useProvideCollapseAll } from './collapse-all';
 import { SiteGroupMenu } from './custom-sections';
 import { ChannelRow } from './channel-row';
 import { NativeChannelRow } from './native-channel-row';
+import { SiteConversationRow } from './site-conversation-row';
 import { SidebarSelection } from './selection';
 import { OrganizationSwitcher } from './organization-switcher';
 import type { SidebarOrganization } from './sidebar-organization';
@@ -320,9 +321,7 @@ export function SiteList( {
 		entry.places.map( ( { site } ) => site ).filter( ( site ) => site.liveRemote )
 	);
 	const nativeChannels = useSiteChannels( channelSites, sidebarOpen && active );
-	const eligibleSites = channelSites.filter( ( site ) =>
-		Array.isArray( nativeChannels.get( site.id ) )
-	);
+	const eligibleSites = channelSites.filter( ( site ) => !! nativeChannels.get( site.id ) );
 	const newChannelButton = useRef< HTMLButtonElement >( null );
 	const [ creatingChannel, setCreatingChannel ] = useState( false );
 	const navigate = useNavigate();
@@ -521,7 +520,7 @@ export function SiteList( {
 		activeSiteId &&
 		nativeChannels
 			.get( activeSiteId )
-			?.find(
+			?.channels.find(
 				( channel ) =>
 					channel.id === activeConversation?.channelId ||
 					channel.mainConversationId === params.conversationId ||
@@ -530,6 +529,11 @@ export function SiteList( {
 	const activeNativeKey = activeNativeChannel
 		? `${ activeSiteId }/channel/${ activeNativeChannel.id }`
 		: undefined;
+	const activeAddedThread =
+		!! activeSiteId &&
+		nativeChannels
+			.get( activeSiteId )
+			?.addedThreads.some( ( thread ) => thread.id === params.conversationId );
 	const revealNativeChannel = useEffectEvent( ( key: string ) => {
 		openSites.current?.();
 		reveal( key );
@@ -538,7 +542,7 @@ export function SiteList( {
 		if ( activeNativeKey ) revealNativeChannel( activeNativeKey );
 	}, [ activeNativeKey ] );
 	const activeChannel =
-		! activeNativeKey && activeChatSiteKey
+		! activeNativeKey && ! activeAddedThread && activeChatSiteKey
 			? channelPlaces.get( activeChatSiteKey )?.site.id
 			: undefined;
 	const historyKey = useRouterState( {
@@ -581,6 +585,7 @@ export function SiteList( {
 				activeConversationId={ ownsActiveChat && ! showingSite ? params.conversationId : undefined }
 				selected={
 					! activeNativeKey &&
+					! activeAddedThread &&
 					!! activeSiteKey &&
 					placeIds.includes( activeSiteKey ) &&
 					! showingSite
@@ -824,16 +829,19 @@ export function SiteList( {
 			site.id === activeSiteKey
 	);
 	const nativeRows = channelSites.flatMap( ( site ) =>
-		( nativeChannels.get( site.id ) ?? [] ).map( ( channel ) => ( {
+		( nativeChannels.get( site.id )?.channels ?? [] ).map( ( channel ) => ( {
 			site,
 			channel,
 			key: `${ site.id }/channel/${ channel.id }`,
 		} ) )
 	);
+	const addedRows = channelSites.flatMap( ( site ) =>
+		( nativeChannels.get( site.id )?.addedThreads ?? [] ).map( ( thread ) => ( { site, thread } ) )
+	);
 	const nativeKeys = nativeRows.map( ( { key } ) => key );
 	const pruneDeletedChannels = useEffectEvent( () => {
 		const missing = channelSites.flatMap( ( site ) => {
-			if ( ! Array.isArray( nativeChannels.get( site.id ) ) ) return [];
+			if ( ! nativeChannels.get( site.id ) ) return [];
 			const prefix = `${ site.id }/channel/`;
 			return [ ...revealed ].filter(
 				( key ) => key.startsWith( prefix ) && ! nativeKeys.includes( key )
@@ -844,7 +852,7 @@ export function SiteList( {
 	useEffect( () => {
 		pruneDeletedChannels();
 	} );
-	const nativeList = nativeRows.length > 0 && (
+	const nativeList = ( nativeRows.length > 0 || addedRows.length > 0 ) && (
 		<SidebarMenu>
 			{ nativeRows.map( ( { key, site, channel } ) => (
 				<NativeChannelRow
@@ -864,6 +872,22 @@ export function SiteList( {
 					onToggle={ () => ( revealed.has( key ) ? fold( [ key ] ) : reveal( key ) ) }
 					onExpand={ () => reveal( key ) }
 					onOpen={ onSiteOpen }
+				/>
+			) ) }
+			{ addedRows.map( ( { site, thread } ) => (
+				<SiteConversationRow
+					key={ `${ site.id }/thread/${ thread.id }` }
+					siteId={ site.id }
+					conversation={ thread }
+					active={
+						! showingSite && activeSiteId === site.id && params.conversationId === thread.id
+					}
+					onOpen={ () => {
+						revealSiteChat( site.id );
+						onSiteOpen?.();
+					} }
+					thread
+					standalone
 				/>
 			) ) }
 		</SidebarMenu>

@@ -116,7 +116,7 @@ it( 'lists nothing for a site without the method, and fails when the site can’
 	);
 } );
 
-it( 'lists native channels and asks only for followed threads', async () => {
+it( 'lists followed threads and all pages of threads shared outside readable channels', async () => {
 	const channel = ( id: number, connector: string ) => ( {
 		id,
 		connector,
@@ -136,6 +136,23 @@ it( 'lists native channels and asks only for followed threads', async () => {
 				},
 			};
 		}
+		if ( input.added_only ) {
+			const row = ( session_id: string, owner_key = '55' ) => ( {
+				session_id,
+				title: `Shared ${ session_id }`,
+				last_activity_at: '2026-12-22 21:30:18',
+				owner_type: 'channel',
+				owner_key,
+			} );
+			const sessions =
+				input.offset === 0
+					? [
+							...Array.from( { length: 99 }, ( _, i ) => row( `readable-${ i }`, '2' ) ),
+							row( 'first' ),
+					  ]
+					: [ row( 'first' ), row( 'second' ) ];
+			return { body: { body: { sessions } } };
+		}
 		return {
 			body: {
 				body: {
@@ -146,14 +163,22 @@ it( 'lists native channels and asks only for followed threads', async () => {
 			},
 		};
 	};
-	await expect( wpcomSites.action!( config, 'listChannels', { site: '123' } ) ).resolves.toEqual( [
-		{
-			id: '2',
-			name: 'Channel 2',
-			mainConversationId: null,
-			threads: [ { id: 'thread', title: 'Lunch', updatedAt: '2026-12-22T21:30:18Z' } ],
-		},
-	] );
+	await expect( wpcomSites.action!( config, 'listChannels', { site: '123' } ) ).resolves.toEqual( {
+		channels: [
+			{
+				id: '2',
+				name: 'Channel 2',
+				mainConversationId: null,
+				threads: [ { id: 'thread', title: 'Lunch', updatedAt: '2026-12-22T21:30:18Z' } ],
+			},
+		],
+		addedThreads: [ 'first', 'second' ].map( ( id ) => ( {
+			id,
+			title: `Shared ${ id }`,
+			updatedAt: '2026-12-22T21:30:18Z',
+			channelId: '55',
+		} ) ),
+	} );
 	expect(
 		requests.map( ( { method, body } ) => {
 			const request = body as { path: string; body: string };
@@ -167,8 +192,50 @@ it( 'lists native channels and asks only for followed threads', async () => {
 			'list-conversation-sessions',
 			{ session_owner: { type: 'channel', key: '2' }, followed_only: true, limit: 100 },
 		],
+		[ 'POST', 'list-conversation-sessions', { added_only: true, limit: 100, offset: 0 } ],
+		[ 'POST', 'list-conversation-sessions', { added_only: true, limit: 100, offset: 100 } ],
 	] );
 } );
+
+it.each( [
+	{
+		scenario: 'returns private chats on an older site',
+		result: {
+			body: {
+				body: {
+					sessions: [
+						{ session_id: 'private', title: 'Private chat', owner_type: 'user', owner_key: '1' },
+					],
+				},
+			},
+		},
+	},
+	{ scenario: 'fails', result: { status: 500, body: {} } },
+] )(
+	'keeps the channels without adding rows when the shared threads request $scenario',
+	async ( { result } ) => {
+		reply = ( body ) => {
+			const { path, body: json } = body as { path: string; body: string };
+			if ( path.endsWith( '/list-channels/run/' ) ) {
+				return {
+					body: {
+						body: {
+							channels: [ { id: 2, connector: '', name: 'Kitchen', main_session_id: 'main' } ],
+							next_cursor: null,
+						},
+					},
+				};
+			}
+			return JSON.parse( json ).input.added_only ? result : { body: { body: { sessions: [] } } };
+		};
+		await expect( wpcomSites.action!( config, 'listChannels', { site: '123' } ) ).resolves.toEqual(
+			{
+				channels: [ { id: '2', name: 'Kitchen', mainConversationId: 'main', threads: [] } ],
+				addedThreads: [],
+			}
+		);
+	}
+);
 
 it.each( [
 	{ result: 'unsupported', body: { code: 'rest_ability_not_found' } },

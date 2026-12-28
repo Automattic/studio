@@ -13,7 +13,7 @@ import { useOpenSettings } from '@/data/use-open-settings';
 import { useSessionUIDispatch, useSessionPreviewUI } from '@/data/use-session-ui';
 import { setAnnotating, useSiteAnnotations } from '@/features/annotations';
 import { useChatActions } from '@/features/chats';
-import { getSiteCommands } from '@/features/commands/site-commands';
+import { getPreviewCommands, getSiteCommands } from '@/features/commands/site-commands';
 import { getChatCommands, getSiteNavigationCommands } from '@/features/commands/studio-commands';
 import { useAppCommands } from '@/features/commands/use-app-commands';
 import { useSettingCommands } from '@/features/commands/use-setting-commands';
@@ -37,14 +37,29 @@ export function CommandPalette( {
 	session,
 	panelShown,
 	draftSiteId,
+	previewSite,
 }: {
 	site?: SiteDetails;
 	session?: AiSessionSummary;
 	panelShown?: boolean;
 	draftSiteId?: string;
+	previewSite?: SiteDetails;
 } ) {
 	const open = useCommandPaletteOpen();
-	const { sites, ...appCommands } = useAppCommands( site?.id );
+	const { sites, ...appCommands } = useAppCommands( site?.id ?? previewSite?.id );
+	const dispatch = useSessionUIDispatch();
+	const annotations = useSiteAnnotations( previewSite?.id );
+	const commands = [
+		...appCommands.commands,
+		...( open && previewSite && panelShown && ! site
+			? getPreviewCommands(
+					previewSite,
+					annotations.active,
+					() => dispatch( { type: 'preview/reload' } ),
+					( active ) => setAnnotating( previewSite.id, active )
+			  )
+			: [] ),
+	];
 	const { command: confirmationCommand } = useChatConfirmationCommand( session, draftSiteId );
 
 	// Takes the place of a replaceable dialog (Settings, Add site); other dialogs keep ⌘K.
@@ -92,7 +107,7 @@ export function CommandPalette( {
 		onOpenChange: setCommandPaletteOpen,
 		commands: confirmationCommand
 			? [
-					...appCommands.commands,
+					...commands,
 					{
 						...confirmationCommand,
 						id: 'chat-confirmations',
@@ -101,7 +116,7 @@ export function CommandPalette( {
 						keywords: [ __( 'Site confirmations' ) ],
 					},
 			  ]
-			: appCommands.commands,
+			: commands,
 	};
 	return site ? (
 		<SiteCommands key={ site.id } site={ site } panelShown={ panelShown } { ...palette } />

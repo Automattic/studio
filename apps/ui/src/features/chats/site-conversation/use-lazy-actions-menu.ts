@@ -1,44 +1,53 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
-// Resolve the actions before showing the popup so it doesn't resize under the pointer.
+// Check what someone may do only when they reach for the menu. It starts when they point at the
+// button, and the menu opens right away and shows that it's checking until the answer arrives.
 export function useLazyActionsMenu< T >( load: () => Promise< T > ) {
 	const request = useRef( 0 );
 	const [ open, setOpen ] = useState( false );
 	const [ checking, setChecking ] = useState( false );
 	const [ access, setAccess ] = useState< T >();
-	const cancel = () => {
-		if ( ! checking ) return;
-		request.current++;
-		setChecking( false );
+	const requested = useRef( false );
+	const byKeyboard = useRef( false );
+	// The keyboard starts on the first action, which wasn't there yet when the menu opened.
+	useLayoutEffect( () => {
+		if ( open && ! checking && byKeyboard.current )
+			document
+				.querySelector< HTMLElement >(
+					'[role="menu"] [role="menuitem"]:not([aria-disabled="true"])'
+				)
+				?.focus();
+	}, [ open, checking ] );
+	const check = () => {
+		const current = ++request.current;
+		requested.current = true;
+		setAccess( undefined );
+		setChecking( true );
+		void load()
+			.catch( () => undefined )
+			.then( ( result ) => {
+				if ( current !== request.current ) return;
+				setAccess( result );
+				setChecking( false );
+			} );
 	};
 	return {
 		access,
+		checking,
 		menu: {
 			open,
-			onOpenChange( next: boolean ) {
-				if ( ! next ) {
-					cancel();
-					setOpen( false );
-					return;
-				}
-				if ( checking ) return;
-				const current = ++request.current;
-				setChecking( true );
-				void load()
-					.catch( () => undefined )
-					.then( ( result ) => {
-						if ( current !== request.current ) return;
-						setAccess( result );
-						setChecking( false );
-						setOpen( true );
-					} );
+			onOpenChange( next: boolean, { event }: { event: Event } ) {
+				// A click made with the keyboard has no click count.
+				byKeyboard.current = ! ( event instanceof MouseEvent && event.detail > 0 );
+				if ( next && ! requested.current ) check();
+				// Check again the next time it opens.
+				if ( ! next ) requested.current = false;
+				setOpen( next );
 			},
 		},
 		trigger: {
-			'aria-busy': checking || undefined,
-			onBlur: cancel,
-			onKeyDown: ( event: { key: string } ) => {
-				if ( event.key === 'Escape' ) cancel();
+			onPointerEnter: () => {
+				if ( ! open && ! checking ) check();
 			},
 		},
 	};

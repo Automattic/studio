@@ -219,7 +219,7 @@ Memory is what one bot has learned. **Knowledge** is what the whole organization
 
 **An organization has channels, and channels have threads. Sites aren't a level in between.** Sites and accounts sit beside the channels, as things the organization manages, and a channel can be linked to one, several or none. `#marketing` might cover the shop and its Instagram account, `#general` nothing in particular, and one site might come up in many channels. What a channel is about can change without moving its history.
 
-A channel can be linked to one WordPress site. Linking it to several, or to other accounts, comes later _(planned)_. A link does two things:
+A channel can be linked to one WordPress site. Setting that from WordPress Studio is _(planned)_. Linking it to several, or to other accounts, comes later _(planned)_. A link does two things:
 
 - Bots in it know which site is meant, so "fix the header" needs no explanation.
 - The site opens beside the conversation, from the channel.
@@ -236,7 +236,7 @@ A channel's purpose comes from its site or topic, not from the bots in it. Bots 
 - Organizations, channels and threads can all have members:
   - An **organization's** members can be added to its channels. They see the channels that are open to everyone, not the members-only ones.
   - A **channel's** members see every thread in it.
-  - A **thread** has its channel's members, and can have its own. Someone added only to a thread, such as a client or a freelancer, sees that thread and nothing else in the channel. WordPress Studio shows both in the thread's member list, and people and bots are added to the thread there. Someone added only to a thread sees it in their sidebar _(planned)_.
+  - A **thread** has its channel's members, and can have its own. Someone added only to a thread, such as a client or a freelancer, sees that thread and nothing else in the channel. WordPress Studio shows both in the thread's member list, and people and bots are added to the thread there. Someone added only to a thread sees it in their sidebar.
 
 A private one-to-one chat with a bot is a conversation without a channel.
 
@@ -399,7 +399,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 
 ## In WordPress Studio
 
-- **Sidebar:** the organization at the top, then its channels with their threads. Someone with several organizations switches between them there. Bots and people aren't listed in the sidebar. Bots are added and changed in the Bots screen. A one-to-one chat with a bot or a person gets its own row once it's started _(planned)_. Each local site has one channel, and a live site shares it with its connected copy on the person's computer, as **Live** and **Local**. A live site's own channels are listed beside it. Channels without a site are _(planned)_. Each site keeps the channel it has, so nothing moves, and that channel can be renamed, linked to something else or joined by others about the same site.
+- **Sidebar:** the organization at the top, then its channels with their threads. Someone with several organizations switches between them there. Bots and people aren't listed in the sidebar. Bots are added and changed in the Bots screen. A one-to-one chat with a bot or a person gets its own row once it's started _(planned)_. Each local site has one channel, and a live site shares it with its connected copy on the person's computer, as **Live** and **Local**. A live site's own channels are listed beside it. Those don't have to be about a site. On the person's computer, channels without a site are _(planned)_. Each site keeps the channel it has, so nothing moves, and that channel can be renamed, linked to something else or joined by others about the same site.
 - **Sites:** a screen with every site the organization manages, where people add a site and open it. It becomes **Sites and accounts** once the first kind of account can be connected, so the name never promises something that isn't there.
 - **Organization switcher:** appears only for someone who belongs to two or more.
 - **Conversation header:** the conversation's members, each bot with its policy. Whether each bot is online is _(planned)_.
@@ -462,9 +462,9 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
-- [ ] Channels that aren't tied to a site
+- [ ] Linking a channel to a site from WordPress Studio ([#7253](https://github.com/Automattic/studio/issues/7253))
+- [ ] Channels without a site on the person's computer
 - [ ] Direct messages with a bot or a person in the sidebar
-- [ ] Threads someone was added to, in their sidebar ([#7250](https://github.com/Automattic/studio/issues/7250))
 - [ ] Changing a bot's answering settings by asking it
 - [ ] Channels linked to several sites and accounts
 - [ ] **Add bot** on a live site

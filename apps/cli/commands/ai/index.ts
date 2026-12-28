@@ -22,6 +22,7 @@ import {
 } from '@studio/agent/node/sessions/manage';
 import { CLI_CLIENT } from '@studio/agent/core/clients';
 import { judgeMessage } from '@studio/agent/core/judge-message';
+import { STUDIO_AGENT_FILE } from '@studio/agent/core/studio-agent-instructions';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import {
@@ -841,7 +842,9 @@ export async function runCommand( options: {
 		const onSite = inOrganization && site?.id ? await readSiteBots( site.id ) : [];
 		if ( onSite.length ) await refreshActiveSite( site );
 		const siteBots = site?.running ? onSite : [];
-		const studio = listed.find( ( { id } ) => id === STUDIO_BOT.id );
+		const studio = withStudio
+			? listed.find( ( { id } ) => id === STUDIO_BOT.id ) ?? { ...STUDIO_BOT, files: [] }
+			: undefined;
 		const runTurn = ( replier?: Replier ) =>
 			runReply(
 				prompt,
@@ -1204,7 +1207,7 @@ export async function runCommand( options: {
 		requestedTurnId: string | undefined,
 		reply: ReplyReference | undefined,
 		replier?: Replier,
-		// The bot whose model and files the reply uses, Studio's own agent's once it has some.
+		// The bot whose model and files the reply uses, including WordPress Studio's in Multiplayer.
 		runs?: RunnableBot
 	): Promise< AgentTurnResult > {
 		const isFirst = replier?.isFirst ?? true;
@@ -1251,6 +1254,9 @@ export async function runCommand( options: {
 			? await resolveSiteAgent( remoteSite, siteAgentOptions )
 			: resolveLocalSiteAgent( siteData, !! site?.running, siteAgentOptions );
 		const bot = runs && ( await readBotFiles( runs ) );
+		if ( bot && runs?.id === STUDIO_BOT.id ) {
+			bot.files.unshift( STUDIO_AGENT_FILE );
+		}
 		if ( bot && runs?.files.some( ( { filename } ) => filename === 'MEMORY.md' ) ) {
 			// A bot that lives on the site keeps its memory there.
 			bot.saveMemory = ( change ) =>

@@ -30,7 +30,12 @@ it( 'lists people and bots with what applies to each bot', async () => {
 } );
 
 it( 'keeps settings Studio doesn’t show, and sends what the user typed as data', async () => {
-	const policy = { who: [ 'owner' ], respond: 'always', criteria: "x' ); system( 'id' ); //" };
+	const policy = {
+		who: [ 'owner' ],
+		respond: 'future',
+		criteria: "x' ); system( 'id' ); //",
+		future: { enabled: true },
+	};
 	const runPhp = vi.fn( async ( _php: string ) => ( { success: true } ) );
 	await runSiteMemberAction(
 		'updateMember',
@@ -48,6 +53,41 @@ it( 'keeps settings Studio doesn’t show, and sends what the user typed as data
 	} );
 } );
 
+it( 'reads the main chat without editing when the channel roster is refused', async () => {
+	const policy = { respond: 'future', continue: 'future' };
+	const list = vi
+		.fn()
+		.mockResolvedValueOnce( { error: 'ability_invalid_permissions' } )
+		.mockResolvedValueOnce( {
+			can_update: true,
+			members: [ { member: 'agent:helper', policy, overrides: policy } ],
+		} );
+	await expect(
+		runSiteMemberAction( 'members', { conversation: 'c1', channel: '42' }, list )
+	).resolves.toMatchObject( {
+		canUpdate: false,
+		members: [ { id: 'helper', policy, overrides: policy } ],
+	} );
+	expect( list.mock.calls ).toEqual( [
+		[ 'agents/list-members', { scope: { type: 'channel', id: '42' } } ],
+		[ 'agents/list-members', { scope: { type: 'session', id: 'c1' } } ],
+	] );
+} );
+
+it( 'clears channel overrides without removing the bot', async () => {
+	const run = vi.fn().mockResolvedValue( { success: true } );
+	await runSiteMemberAction(
+		'updateMember',
+		{ conversation: 'c1', channel: '42', bot: 'helper', policy: 'null' },
+		run
+	);
+	expect( run ).toHaveBeenCalledWith( 'agents/update-member', {
+		scope: { type: 'channel', id: '42' },
+		member: 'agent:helper',
+		operation: 'set',
+	} );
+} );
+
 it.each( [
 	[ { members: [ { member: 'user:5' } ] }, 'Update the site’s Agents API' ],
 	[ { error: 'ability_invalid_permissions' }, 'Your WordPress account can’t do this' ],
@@ -57,3 +97,15 @@ it.each( [
 		runSiteMemberAction( 'members', { conversation: 'c1' }, async () => output )
 	).rejects.toThrow( message );
 } );
+
+it.each( [
+	[ 'addMember', { channel: '42' }, 'user:7', { type: 'channel', id: '42' }, 'set' ],
+	[ 'removeMember', {}, 'agent:helper', { type: 'session', id: 'c1' }, 'remove' ],
+] as const )(
+	'changes who is in the right place (%s)',
+	async ( action, input, member, scope, operation ) => {
+		const run = vi.fn().mockResolvedValue( { success: true } );
+		await runSiteMemberAction( action, { conversation: 'c1', ...input, member }, run );
+		expect( run ).toHaveBeenCalledWith( 'agents/update-member', { scope, member, operation } );
+	}
+);

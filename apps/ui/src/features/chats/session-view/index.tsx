@@ -189,6 +189,7 @@ function LocalMembersDialog( {
 	} );
 	return (
 		<MembersDialog
+			local
 			members={ {
 				error,
 				data: policies && {
@@ -207,7 +208,7 @@ function LocalMembersDialog( {
 					],
 				},
 			} }
-			onSave={ async ( changes: Record< string, SiteBotPolicy > ) => {
+			onSave={ async ( changes: Record< string, SiteBotPolicy | null > ) => {
 				let id = session;
 				if ( ! id ) {
 					id = ( await connector.createSession( site ) ).id;
@@ -1122,6 +1123,7 @@ function SessionViewContent( {
 						data={ data }
 						siteAgents={ repliers }
 						showAvatars={ multiplayer }
+						showStudioAvatar={ inOrganization }
 						isRunning={ isRunning }
 						startedAt={ startedAt }
 						pendingQuestions={ pendingQuestionTexts }

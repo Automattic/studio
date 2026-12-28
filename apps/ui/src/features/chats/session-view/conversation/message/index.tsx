@@ -5,10 +5,10 @@ import { mentionPattern } from '@studio/agent/protocol/bot-mention';
 import { AgentAvatar } from '@/lib/agent-avatar';
 import { chatMentionPattern } from '@/lib/chat-mention';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
-import { AttachmentChip, AttachmentChipTrigger, StudioIcon } from '@studio/ds';
+import { AttachmentChip, AttachmentChipTrigger } from '@studio/ds';
 import { MessageSquareTextIcon, AttachmentIcon, ClockIcon, CodeIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { memo, type ReactNode } from 'react';
+import { memo, type ComponentProps, type ReactNode } from 'react';
 import { MessageActions, type MessageMenuProps } from './message-menu';
 import { Markdown } from '@/features/chats/markdown';
 import { ImageGallery } from '../image-gallery';
@@ -128,6 +128,7 @@ export const UserTurn = memo( function UserTurn( {
 	entryId,
 	showActions,
 	compactActions,
+	threadAction,
 	reply,
 	onReply,
 	onOpenReply,
@@ -143,6 +144,7 @@ export const UserTurn = memo( function UserTurn( {
 	entryId?: string;
 	showActions: boolean;
 	compactActions?: boolean;
+	threadAction?: ComponentProps< typeof MessageActions >[ 'threadAction' ];
 	reply?: ReplyReference;
 	onReply?: ( entryId: string, text: string, imageId?: string ) => void;
 
@@ -252,6 +254,7 @@ export const UserTurn = memo( function UserTurn( {
 				{ showActions && (
 					<MessageActions
 						text={ text }
+						threadAction={ threadAction }
 						compact={ compactActions }
 						onReply={
 							! galleryOnly && entryId && onReply
@@ -281,6 +284,7 @@ export const UserTurn = memo( function UserTurn( {
 export const AssistantText = memo( function AssistantText( {
 	showActions = true,
 	compactActions,
+	threadAction,
 	entryId,
 	onBranch,
 	checkpoint,
@@ -290,13 +294,13 @@ export const AssistantText = memo( function AssistantText( {
 	agentName,
 	agentIcon,
 	showAvatar,
-	byStudio,
 	copyText,
 	streaming,
 	...joined
 }: {
 	showActions?: boolean;
 	compactActions?: boolean;
+	threadAction?: ComponentProps< typeof MessageActions >[ 'threadAction' ];
 	entryId?: string;
 	onReply?: ( entryId: string, text: string ) => void;
 	text: string;
@@ -304,7 +308,6 @@ export const AssistantText = memo( function AssistantText( {
 	agentName?: string;
 	agentIcon?: string;
 	showAvatar?: boolean;
-	byStudio?: boolean;
 	copyText?: string;
 	streaming?: boolean;
 } & MessageMenuProps &
@@ -326,17 +329,12 @@ export const AssistantText = memo( function AssistantText( {
 						{ agentName }
 					</div>
 				) }
-				{ byStudio && (
-					<div className={ styles.agentName }>
-						<StudioIcon className={ styles.studioIcon } />
-						{ __( 'Studio' ) }
-					</div>
-				) }
 				<Markdown streaming={ streaming }>{ text }</Markdown>
 			</div>
 			{ showActions && (
 				<MessageActions
 					text={ copyText }
+					threadAction={ threadAction }
 					compact={ compactActions }
 					onBranch={ onBranch }
 					checkpoint={ checkpoint }

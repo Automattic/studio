@@ -1,6 +1,7 @@
 import { reviewBlockMarkup } from '../block-markup';
 import { toText } from '../bytes';
 import { linkMenuItems } from '../menu-links';
+import { findTitlelessTemplates } from '../page-template';
 import { runSiteWpCli, type SiteAccess } from '../site-access';
 
 const UNSUPPORTED_WP_CLI_POST_CONTENT_MESSAGE =
@@ -109,7 +110,25 @@ export async function runWithPostContentReview< T >(
 		} )
 	);
 	notes.push( ...reviewed.flatMap( ( review ) => review.notes ) );
-	const runReviewed = ( commandArgs: string[], fixed: string ) => {
+	const templates = await findTitlelessTemplates(
+		site,
+		args,
+		content,
+		ids.length ? ids.map( Number ) : [ 0 ]
+	);
+	templates.forEach( ( template, index ) => {
+		if ( template ) {
+			notes.push(
+				`${
+					ids.length ? `Page ${ ids[ index ] }` : 'The new page'
+				} has its own h1, so it was saved with the "${ template }" template, which leaves out the page title.`
+			);
+		}
+	} );
+	const runReviewed = ( reviewedArgs: string[], fixed: string, template?: string ) => {
+		const commandArgs = template
+			? [ ...reviewedArgs, `--page_template=${ template }` ]
+			: reviewedArgs;
 		if ( fixed === content ) {
 			return run( commandArgs );
 		}
@@ -123,10 +142,15 @@ export async function runWithPostContentReview< T >(
 					)
 			  );
 	};
-	if ( reviewed.every( ( review ) => review.content === reviewed[ 0 ].content ) ) {
-		return [ await runReviewed( args, reviewed[ 0 ].content ) ];
+	if (
+		reviewed.every(
+			( review, index ) =>
+				review.content === reviewed[ 0 ].content && templates[ index ] === templates[ 0 ]
+		)
+	) {
+		return [ await runReviewed( args, reviewed[ 0 ].content, templates[ 0 ] ) ];
 	}
-	// A block can be unchanged on one post but new to another.
+	// A block can be unchanged on one post but new to another, and so can the page's template.
 	const results: T[] = [];
 	for ( const [ index, id ] of ids.entries() ) {
 		results.push(
@@ -136,7 +160,8 @@ export async function runWithPostContentReview< T >(
 					id,
 					...args.slice( 2 ).filter( ( arg ) => ! ids.includes( arg ) ),
 				],
-				reviewed[ index ].content
+				reviewed[ index ].content,
+				templates[ index ]
 			)
 		);
 	}

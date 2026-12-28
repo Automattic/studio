@@ -29,6 +29,7 @@ export {
 	type FormField,
 } from './connection';
 export { ConnectError, NotConnectedError, RemoteSiteError } from './errors';
+export { normalizeChannelSiteUrl } from './channel-site-url';
 export { getSecretFields } from './secret';
 export type * from './types';
 export { ALL_SITE_AGENTS } from './types';

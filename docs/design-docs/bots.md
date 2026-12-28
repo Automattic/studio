@@ -219,10 +219,10 @@ Memory is what one bot has learned. **Knowledge** is what the whole organization
 
 **An organization has channels, and channels have threads. Sites aren't a level in between.** Sites and accounts sit beside the channels, as things the organization manages, and a channel can be linked to one, several or none. `#marketing` might cover the shop and its Instagram account, `#general` nothing in particular, and one site might come up in many channels. What a channel is about can change without moving its history.
 
-A channel can be linked to one WordPress site. Setting that from WordPress Studio is _(planned)_. Linking it to several, or to other accounts, comes later _(planned)_. A link does two things:
+A channel can be linked to one WordPress site. It's chosen when the channel is created or in its settings. Linking it to several, or to other accounts, comes later _(planned)_. A link does two things:
 
 - Bots in it know which site is meant, so "fix the header" needs no explanation.
-- The site opens beside the conversation, from the channel.
+- The channel's header shows the site, and opens it.
 
 It gives nobody access to the site. The site still decides what each person and bot may do there.
 
@@ -239,6 +239,12 @@ A channel's purpose comes from its site or topic, not from the bots in it. Bots 
   - A **thread** has its channel's members, and can have its own. Someone added only to a thread, such as a client or a freelancer, sees that thread and nothing else in the channel. WordPress Studio shows both in the thread's member list, and people and bots are added to the thread there. Someone added only to a thread sees it in their sidebar.
 
 A private one-to-one chat with a bot is a conversation without a channel.
+
+**Direct messages** _(planned)_ are private conversations between two members of the organization: two people, or a person and a bot ([agents-api#760](https://github.com/Automattic/agents-api/pull/760), [#7255](https://github.com/Automattic/studio/issues/7255)).
+
+- There is one for each pair, whoever opens it first, and each person sees the other's name on it.
+- Only those two can read it, and nobody can be added. Bringing in someone else takes a channel. The site's admins get no special access to it in the app.
+- A bot answers every message there, in the conversation itself instead of a thread.
 
 ### Threads work like Discord's
 
@@ -462,9 +468,8 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
-- [ ] Linking a channel to a site from WordPress Studio ([#7253](https://github.com/Automattic/studio/issues/7253))
 - [ ] Channels without a site on the person's computer
-- [ ] Direct messages with a bot or a person in the sidebar
+- [ ] Direct messages with a bot or a person in the sidebar ([#7255](https://github.com/Automattic/studio/issues/7255))
 - [ ] Changing a bot's answering settings by asking it
 - [ ] Channels linked to several sites and accounts
 - [ ] **Add bot** on a live site

@@ -549,6 +549,7 @@ export function createInMemoryConnector(
 			if ( experimentalFeatureChange ) {
 				const { id, enabled } = experimentalFeatureChange;
 				preferences.experimentalFeatures = { ...preferences.experimentalFeatures, [ id ]: enabled };
+				if ( id === 'multiplayer' ) preferences.multiplayer = enabled;
 			}
 			if (
 				preferences.sidebarSections &&

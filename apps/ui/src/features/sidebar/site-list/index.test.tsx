@@ -261,6 +261,65 @@ describe( 'sidebar organizations', () => {
 		expect( switcher( TEST_USER.displayName ) ).toBeVisible();
 		expect( await siteButton( 'Running site' ) ).toBeVisible();
 	} );
+
+	it( 'checks for mentions outside the selected organization', async () => {
+		const { listAccountSites } = liveCopy( 'North site', true, [ helper ] );
+		const { user, connector, queryClient } = await setup( {
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			methods: {
+				...liveCopy( 'North site', true, [ helper ] ),
+				listAccountSites: async ( provider ) => {
+					const sites: object[] = await listAccountSites( provider );
+					return sites.flatMap( ( site ) => [
+						site,
+						{ ...site, id: 42, name: 'South site', url: 'https://south.example' },
+					] ) as never;
+				},
+				runSitesAction: async ( _provider, action ) => ( action === 'listMentions' ? [] : null ),
+			},
+		} );
+		await user.click( switcher( TEST_USER.displayName ) );
+		await user.click( await screen.findByRole( 'menuitem', { name: 'North site' } ) );
+		expect( screen.queryByRole( 'button', { name: 'South site' } ) ).not.toBeInTheDocument();
+		connector.runSitesAction.mockClear();
+		await act( () =>
+			queryClient.refetchQueries( {
+				predicate: ( { queryKey } ) => queryKey.includes( 'mentions' ),
+				type: 'active',
+			} )
+		);
+		expect(
+			connector.runSitesAction.mock.calls
+				.filter( ( [ , action ] ) => action === 'listMentions' )
+				.map( ( [ , , input ] ) => input?.site )
+		).toEqual( [ '41', '42' ] );
+	} );
+
+	it( 'drops a site reached only through channels when Multiplayer is turned off', async () => {
+		const { user, history } = await setup( {
+			user: TEST_USER,
+			preferences: { multiplayer: true, experimentalFeatures: { multiplayer: true } },
+			methods: {
+				listAccountSites: async ( provider ) =>
+					( provider === 'wpcom'
+						? [
+								{
+									id: 41,
+									name: 'North site',
+									url: 'https://north.example',
+									syncSupport: 'missing-permissions',
+									hasChannels: true,
+								},
+						  ]
+						: [] ) as never,
+			},
+		} );
+		await siteButton( 'North site' );
+		await act( () => history.push( '?settings=general' ) );
+		await user.click( await screen.findByRole( 'switch', { name: 'Multiplayer mode' } ) );
+		await waitFor( () => expect( screen.queryByText( 'North site' ) ).not.toBeInTheDocument() );
+	} );
 } );
 
 describe( 'Sites workspace', () => {
@@ -691,6 +750,112 @@ describe( 'sidebar site list', () => {
 		await act( () => history.push( '/sites/wpcom%3A41/conversations/lunch' ) );
 		const threads = within( await site.findByRole( 'group', { name: 'Kitchen threads' } ) );
 		expect( threads.getByRole( 'button', { name: 'Lunch plans', current: 'page' } ) ).toBeVisible();
+	} );
+
+	it( 'marks only what the channel lists, and lists the thread of a mention', async () => {
+		let stage = 0;
+		const { user, queryClient } = await setup( {
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			methods: {
+				...liveCopy( 'North Studio', true, [ { id: 'helper', name: 'Site helper' } ] ),
+				runSitesAction: async ( _provider, action ) => {
+					if ( action === 'listChannels' )
+						return {
+							channels: [
+								{
+									id: '42',
+									name: stage ? 'Pastry' : 'Kitchen',
+									mainConversationId: 'main',
+									mainActivityAt: ago( 10 ),
+									threads: [
+										...Array.from( { length: 7 }, ( _, index ) => ( {
+											id: `lunch-${ index }`,
+											title: `Lunch ${ index }`,
+											updatedAt: ago( 20 ),
+										} ) ),
+										{ id: 'old', title: 'Old news', updatedAt: ago( stage ? 8 : 9 ) },
+									],
+								},
+							],
+							addedThreads: [],
+						};
+					if ( action === 'listMentions' )
+						return stage < 2
+							? []
+							: [
+									{
+										conversationId: 'lunch-6',
+										messageId: 'new',
+										createdAt: ago( 0 ),
+										channel: { id: '42', name: 'Pastry' },
+									},
+							  ];
+					return null;
+				},
+			},
+		} );
+		const live = await siteButton( 'North Studio' );
+		const site = within( await siteRow( 'North Studio' ) );
+		await waitFor( () => expect( live ).toHaveAttribute( 'aria-expanded', 'false' ) );
+		const refetch = async ( key: string ) => {
+			stage++;
+			await act( () =>
+				queryClient.refetchQueries( { predicate: ( { queryKey } ) => queryKey.includes( key ) } )
+			);
+		};
+		await refetch( 'channels' );
+		expect( site.queryByLabelText( 'Unread' ) ).not.toBeInTheDocument();
+		await refetch( 'mentions' );
+		expect( await site.findByLabelText( 'You were mentioned' ) ).toBeVisible();
+		await user.click( live );
+		await user.click( await site.findByRole( 'button', { name: 'Threads for Pastry' } ) );
+		const threads = within( site.getByRole( 'group', { name: 'Pastry threads' } ) );
+		expect( threads.getByRole( 'button', { name: /^Lunch 6/ } ) ).toBeVisible();
+		expect( threads.getByLabelText( 'You were mentioned' ) ).toBeVisible();
+		expect( site.getAllByLabelText( 'You were mentioned' ) ).toHaveLength( 1 );
+	} );
+
+	it( 'opens a channel without pulling back someone who went elsewhere meanwhile', async () => {
+		const opened = deferred< { id: string } >();
+		const { user, history } = await setup( {
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			methods: {
+				...liveCopy( 'North Studio', true, [ { id: 'helper', name: 'Site helper' } ] ),
+				runSitesAction: async ( _provider, action ) => {
+					if ( action === 'listChannels' )
+						return { channels: [ { id: '42', name: 'Kitchen', threads: [] } ], addedThreads: [] };
+					return action === 'openChannel' ? opened.promise : null;
+				},
+			},
+		} );
+		await user.click( await siteButton( 'North Studio' ) );
+		const site = within( await siteRow( 'North Studio' ) );
+		await user.click( await site.findByRole( 'button', { name: 'Kitchen' } ) );
+		await act( () => history.push( '/sites/one/new' ) );
+		await act( async () => opened.resolve( { id: 'main' } ) );
+		expect( history.location.pathname ).toBe( '/sites/one/new' );
+	} );
+
+	it( 'keeps the Sites filter when opening a chat of a pinned site', async () => {
+		const { user, history } = await setup( {
+			user: TEST_USER,
+			preferences: { multiplayer: true, sidebarPins: [ 'site:one' ] },
+			sessions: [ chat( 'pinned', ago( 0 ) ) ],
+			methods: liveCopy(),
+		} );
+		await siteButton( 'North Studio' );
+		await user.click( screen.getByRole( 'button', { name: 'Site list options' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Filter by' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'Live' } ) );
+		const sites = within( screen.getByRole( 'group', { name: 'Sites' } ) );
+		await waitFor( () =>
+			expect( sites.queryByRole( 'button', { name: 'Running site' } ) ).not.toBeInTheDocument()
+		);
+		await act( () => history.push( '/sessions/pinned' ) );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/pinned' ) );
+		expect( sites.queryByRole( 'button', { name: 'Running site' } ) ).not.toBeInTheDocument();
 	} );
 
 	it( 'creates a channel from the site context menu without asking for an organization', async () => {

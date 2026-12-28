@@ -26,6 +26,7 @@ import {
 } from '@studio/agent/node/global-instructions';
 import { resolveLocalMediaFile } from '@studio/agent/node/local-media';
 import { APP_CLIENT } from '@studio/agent/core/clients';
+import { runAutomationsWhenDue } from '@studio/agent/node/automations';
 import { createAgentRunManager } from '@studio/agent/node/run-manager';
 import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
@@ -529,6 +530,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		// Agent-run events on `agent`.
 		emit: ( output ) => sseSend( { channel: output.kind, payload: output.event } ),
 	} );
+	const stopAutomations = runAutomationsWhenDue( runManager, runManager.startAgentRun );
 
 	// Changes made anywhere — the agent, a terminal, the Desktop app — reach the
 	// browser through `_events`, listening on the socket kept for `studio ui`.
@@ -3259,6 +3261,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		url,
 		port: listeningPort,
 		async close() {
+			stopAutomations();
 			cliRunner.killAll();
 			for ( const watch of publishWatches.values() ) {
 				watch.cancelled = true;

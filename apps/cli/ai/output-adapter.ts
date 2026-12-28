@@ -62,6 +62,9 @@ export class JsonAdapter implements AiOutputAdapter {
 		null;
 	permissionResponse: Record< string, string > | null = null;
 
+	// Nobody typed this run's message, so nobody waits to answer what the agent asks.
+	isAutomation = false;
+
 	private ipcMessageListener: ( ( message: unknown ) => void ) | null = null;
 	private activeSessionId = '';
 
@@ -226,6 +229,10 @@ export class JsonAdapter implements AiOutputAdapter {
 			return response;
 		}
 
+		if ( this.isAutomation ) {
+			return denyPrompts( questions );
+		}
+
 		this.emitQuestions( questions );
 
 		// When forked from a Studio app, wait for answers to come back over the Node IPC
@@ -268,16 +275,16 @@ export class JsonAdapter implements AiOutputAdapter {
 	// A Studio app is attached: it shows the questions in the chat, and the user's next message
 	// answers them.
 	get showsQuestionsInChat(): boolean {
-		return typeof process.send === 'function';
+		return typeof process.send === 'function' && ! this.isAutomation;
 	}
 
 	showQuestions( questions: AskUserQuestion[] ): void {
 		this.emitQuestions( questions, true );
 	}
 
-	// No app is attached to answer what the agent asks, and no answer was passed in.
+	// Nobody is there to answer what the agent asks, and no answer was passed in.
 	get unattended(): boolean {
-		return ! this.permissionResponse && typeof process.send !== 'function';
+		return ! this.permissionResponse && ! this.showsQuestionsInChat;
 	}
 
 	openActiveSiteInBrowser(): Promise< boolean > {

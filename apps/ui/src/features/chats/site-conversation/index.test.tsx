@@ -1291,6 +1291,58 @@ it( 'sends a message that mentions a bot, and shows who answers', async () => {
 	await waitFor( () => expect( screen.queryByText( 'Working' ) ).not.toBeInTheDocument() );
 } );
 
+it( 'sends mentions normally and shows one temporary notice naming the bots that can’t answer', async () => {
+	saveComposerDraft( 'site-conversation:wpcom:123/u1-abc', {
+		text: 'Hi @[Franklin](bot:franklin) @[Baker Bot](bot:site-agent)',
+		attachments: [],
+	} );
+	const { connector, receive, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+	const bots = [
+		{ id: 'franklin', name: 'Franklin' },
+		{ id: 'site-agent', name: 'Baker Bot' },
+	];
+	connector.listConversationAgents.mockResolvedValue( bots );
+	connector.runSitesAction.mockImplementation( async ( _provider, action ) =>
+		action === 'members'
+			? {
+					canUpdate: false,
+					members: bots.map( ( bot ) => ( {
+						...bot,
+						type: 'bot',
+						canChat: false,
+						policy: {},
+						overrides: {},
+					} ) ),
+			  }
+			: []
+	);
+	connector.sendSiteConversationMessage.mockImplementation( async () =>
+		receive( 'Hi @Franklin @Baker Bot' )
+	);
+	const composer = await screen.findByRole( 'combobox', { name: 'Message this conversation' } );
+	await user.click( composer );
+	await user.keyboard( '{Enter}' );
+
+	expect( connector.sendSiteConversationMessage ).toHaveBeenCalledWith(
+		'wpcom',
+		123,
+		'site-agent',
+		'u1-abc',
+		{
+			text: 'Hi @Franklin @Baker Bot',
+			mentions: [
+				{ type: 'agent', id: 'franklin' },
+				{ type: 'agent', id: 'site-agent' },
+			],
+		}
+	);
+	const notice = 'Franklin, Baker Bot can’t answer you';
+	expect( await screen.findByText( notice ) ).toBeVisible();
+	expect( screen.getAllByText( 'Ask a site admin for access.' ) ).toHaveLength( 1 );
+	await pass( 7_000 );
+	await waitFor( () => expect( screen.queryByText( notice ) ).not.toBeInTheDocument() );
+} );
+
 it( 'mentions a person in the conversation', async () => {
 	const { connector, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
 	connector.runSitesAction.mockImplementation( async ( _provider, action ) =>

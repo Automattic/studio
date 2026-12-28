@@ -13,6 +13,15 @@
 	margin-block-start: var( --chat-section-gap );
 }
 
+/* Nobody typed it, so it isn't on the user's side. */
+.userTurn[data-automation] {
+	align-items: flex-start;
+}
+
+.userTurn[data-automation] .userMessageRow {
+	flex-direction: row;
+}
+
 .userMessageRow {
 	display: flex;
 	flex-direction: row-reverse;

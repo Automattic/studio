@@ -19,7 +19,7 @@ async function openMembers(
 	canUpdate: boolean,
 	settings?: Pick<
 		Extract< SiteMembers[ 'members' ][ number ], { type: 'bot' } >,
-		'policy' | 'overrides'
+		'policy' | 'overrides' | 'canChat'
 	>,
 	context?: { channelId: string; isMain: boolean }
 ) {
@@ -225,6 +225,13 @@ it( 'only shows the settings to someone who can’t change them', async () => {
 	expect( dialog.queryByRole( 'button', { name: 'Save' } ) ).not.toBeInTheDocument();
 } );
 
+it( 'shows a quiet access line only under a bot the reader can’t chat with', async () => {
+	const { dialog } = await openMembers( false, { policy: {}, overrides: {}, canChat: false } );
+	const line = dialog.getByText( "You can't talk to this bot yet. Ask a site admin for access." );
+	expect( line ).toBeVisible();
+	expect( line.closest( 'li' ) ).toHaveTextContent( 'Helper' );
+} );
+
 it( 'shows a person’s initial when their avatar can’t load', async () => {
 	const { dialog } = await openMembers( true );
 	const person = dialog.getByText( 'Dana' );
@@ -386,11 +393,24 @@ it.each( [ true, false ] )(
 	}
 );
 
-async function openManagedMembers( isMain: boolean, refused: string[] = [] ) {
+async function openManagedMembers( isMain: boolean, refused: string[] = [], canChat?: boolean ) {
+	const grants = vi.fn( async ( agent: string, _userId: string ) => {
+		if ( refused.includes( agent ) )
+			throw new Error( 'Your WordPress account can’t do this on the site.' );
+		return { success: true };
+	} );
 	const lists: Record< string, SiteMembers[ 'members' ] > = {
 		channel: [
 			{ type: 'person', id: '5', name: 'Dana', inherited: false },
-			{ type: 'bot', id: 'baker', name: 'Baker', policy: {}, overrides: {}, inherited: false },
+			{
+				type: 'bot',
+				id: 'baker',
+				name: 'Baker',
+				policy: {},
+				overrides: {},
+				inherited: false,
+				canChat,
+			},
 		],
 		thread: [
 			{ type: 'person', id: '6', name: 'Robin', inherited: false },
@@ -434,6 +454,7 @@ async function openManagedMembers( isMain: boolean, refused: string[] = [] ) {
 				],
 			};
 		}
+		if ( action === 'grantAgentAccess' ) return grants( input.agent, input.user_id );
 		if ( refused.includes( input.member ) ) throw new Error( 'The site refused.' );
 		const id = input.member.split( ':' )[ 1 ];
 		lists[ scope ] = lists[ scope ].filter( ( member ) => member.id !== id );
@@ -454,7 +475,7 @@ async function openManagedMembers( isMain: boolean, refused: string[] = [] ) {
 		connector.runSitesAction.mock.calls
 			.filter( ( [ , action ] ) => /^(add|remove|update)Member$/.test( action ) )
 			.map( ( [ , action, input ] ) => [ action, input!.channel, input!.member ] );
-	return { user, dialog, changes, refused };
+	return { user, dialog, changes, refused, grants };
 }
 
 it.each( [ true, false ] )(
@@ -488,6 +509,51 @@ it.each( [ true, false ] )(
 		] );
 	}
 );
+
+it.each( [ false, true ] )(
+	'adds a person and tries each bot grant (refused: %s)',
+	async ( refuseGrant ) => {
+		const { user, dialog, changes, grants } = await openManagedMembers(
+			false,
+			refuseGrant ? [ 'baker' ] : [],
+			true
+		);
+		await user.click( dialog.getByRole( 'button', { name: 'Add members' } ) );
+		const access = { name: 'Let them talk to the bots here' };
+		await user.click( await dialog.findByRole( 'checkbox', { name: /Critic/ } ) );
+		expect( dialog.queryByRole( 'checkbox', access ) ).not.toBeInTheDocument();
+		await user.click( dialog.getByRole( 'checkbox', { name: /Critic/ } ) );
+		await user.click( dialog.getByRole( 'checkbox', { name: 'Sam' } ) );
+		const checkbox = dialog.getByRole( 'checkbox', access );
+		expect( checkbox ).not.toBeChecked();
+		expect( checkbox ).toHaveAccessibleDescription( 'Access on this site: Helper, Baker' );
+		await user.click( checkbox );
+		await user.click( dialog.getByRole( 'button', { name: 'Add' } ) );
+		if ( refuseGrant ) {
+			expect( await dialog.findByText( 'Sam still can’t talk to: Baker.' ) ).toBeVisible();
+			await user.click( dialog.getByRole( 'button', { name: 'Done' } ) );
+		}
+		expect( await dialog.findByText( 'Sam' ) ).toBeVisible();
+		expect( changes() ).toEqual( [ [ 'addMember', undefined, 'user:7' ] ] );
+		expect( grants.mock.calls ).toEqual( [
+			[ 'helper', '7' ],
+			[ 'baker', '7' ],
+		] );
+	}
+);
+
+it( 'does not offer bot access on an older site without can_chat', async () => {
+	const { user, dialog, grants } = await openManagedMembers( true );
+	expect( dialog.queryByText( /You can.t talk to this bot yet/ ) ).not.toBeInTheDocument();
+	await user.click( dialog.getByRole( 'button', { name: 'Add members' } ) );
+	await user.click( await dialog.findByRole( 'checkbox', { name: 'Sam' } ) );
+	expect(
+		dialog.queryByRole( 'checkbox', { name: 'Let them talk to the bots here' } )
+	).not.toBeInTheDocument();
+	await user.click( dialog.getByRole( 'button', { name: 'Add' } ) );
+	expect( await dialog.findByText( 'Sam' ) ).toBeVisible();
+	expect( grants ).not.toHaveBeenCalled();
+} );
 
 it( 'removes someone added to a thread, but not its channel’s members or the bot it started with', async () => {
 	const { user, dialog, changes } = await openManagedMembers( false );

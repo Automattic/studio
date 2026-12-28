@@ -103,6 +103,8 @@ export interface StudioUserPromptData {
 	reply?: ReplyReference;
 	text: string;
 	source: 'prompt' | 'ask_user' | 'steer';
+	// The automation that sent it, when nobody typed it.
+	automation?: { id: string; name: string };
 	sitePath?: string;
 	attachments?: StudioChatAttachmentSummary[];
 	visualAnnotations?: StudioVisualAnnotationSummary[];

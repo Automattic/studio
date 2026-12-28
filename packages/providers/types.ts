@@ -1065,6 +1065,8 @@ export type SiteMember = {
 			id: string;
 			name: string;
 			avatar?: string;
+			/** Whether the reader can chat with this bot. Older sites omit this. */
+			canChat?: boolean;
 			// What applies in the conversation, and the part of it set there. The rest is inherited.
 			policy: SiteBotPolicy;
 			overrides: SiteBotPolicy;
@@ -1082,7 +1084,8 @@ export type SiteMemberAction =
 	| 'organizationMembers'
 	| 'updateMember'
 	| 'addMember'
-	| 'removeMember';
+	| 'removeMember'
+	| 'grantAgentAccess';
 
 export interface SiteApprovalChange {
 	// What the text is, when it isn't a replacement.

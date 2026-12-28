@@ -97,6 +97,7 @@ export function MembersDialog( {
 	members,
 	onSave,
 	manage,
+	showBotAccess = false,
 	onClose,
 	returnFocus,
 	local = false,
@@ -105,6 +106,7 @@ export function MembersDialog( {
 	members: { data?: SiteMembers; error?: Error | null };
 	onSave?: ( policies: Changes ) => Promise< void >;
 	manage?: ManageMembers;
+	showBotAccess?: boolean;
 	onClose: () => void;
 	returnFocus?: RefObject< HTMLButtonElement | null >;
 	local?: boolean;
@@ -150,6 +152,7 @@ export function MembersDialog( {
 				{ members.data && manage && adding ? (
 					<AddMembers
 						manage={ manage }
+						showBotAccess={ showBotAccess }
 						members={ members.data.members }
 						onDone={ () => setAdding( false ) }
 					/>
@@ -157,6 +160,7 @@ export function MembersDialog( {
 					<Members
 						data={ members.data }
 						local={ local }
+						showBotAccess={ showBotAccess }
 						manage={ members.data.canUpdate ? manage : undefined }
 						onAdd={ () => setAdding( true ) }
 						focusAdd={ adding === false }
@@ -214,6 +218,7 @@ export function MembersDialog( {
 function Members( {
 	data: { members, canUpdate },
 	local,
+	showBotAccess,
 	manage,
 	onAdd,
 	focusAdd,
@@ -221,6 +226,7 @@ function Members( {
 }: {
 	data: SiteMembers;
 	local: boolean;
+	showBotAccess: boolean;
 	manage?: ManageMembers;
 	onAdd: () => void;
 	focusAdd: boolean;
@@ -279,6 +285,7 @@ function Members( {
 					const key = memberKey( member );
 					const row = {
 						member,
+						showBotAccess,
 						open: openMember === key,
 						onToggle: () => setOpenMember( openMember === key ? undefined : key ),
 					};
@@ -393,11 +400,13 @@ function Members( {
 
 function MemberRow( {
 	member,
+	showBotAccess,
 	open,
 	onToggle,
 	children,
 }: {
 	member: SiteMember;
+	showBotAccess: boolean;
 	open: boolean;
 	onToggle: () => void;
 	children: ReactNode;
@@ -416,6 +425,11 @@ function MemberRow( {
 				</span>
 				<ChevronDownIcon className={ styles.chevron } />
 			</Button>
+			{ showBotAccess && member.type === 'bot' && member.canChat === false && (
+				<p className={ styles.details }>
+					{ __( "You can't talk to this bot yet. Ask a site admin for access." ) }
+				</p>
+			) }
 			<CollapsiblePanel open={ open }>
 				<div className={ styles.answers }>{ children }</div>
 			</CollapsiblePanel>

@@ -56,6 +56,47 @@ export async function readOrganizationBots(): Promise< OrganizationBot[] > {
 	}
 }
 
+const automationsSchema = z.array(
+	z.object( {
+		id: z.string(),
+		name: z.string(),
+		// The bot that does it, and the chat it writes in.
+		bot: z.string(),
+		chat: z.string(),
+		// Its message to the bot on each run.
+		message: z.string(),
+		// When it runs: a cron expression on the person's clock, and the same in words.
+		schedule: z.string(),
+		when: z.string(),
+		paused: z.boolean(),
+		// In seconds, like the home's.
+		next: z.number().nullable(),
+		last: z.number().nullable(),
+	} )
+);
+
+/** A job a bot does by itself on a schedule. */
+export type Automation = z.infer< typeof automationsSchema >[ number ];
+
+const getAutomationsPath = () => path.join( getOrganizationDirectory(), 'automations.json' );
+
+/** The bots' automations as the home last listed them. */
+export async function readAutomations(): Promise< Automation[] > {
+	try {
+		return automationsSchema.parse(
+			JSON.parse( await fs.readFile( getAutomationsPath(), 'utf8' ) )
+		);
+	} catch {
+		return [];
+	}
+}
+
+export async function saveAutomations( listed: unknown ): Promise< Automation[] > {
+	const automations = automationsSchema.parse( listed );
+	await replaceFile( getAutomationsPath(), JSON.stringify( automations, null, '\t' ) );
+	return automations;
+}
+
 /** Whether the home is set up and has listed its bots, even if it has none yet. */
 export const isOrganizationListed = () =>
 	fs.access( getBotsPath() ).then(

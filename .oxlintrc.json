@@ -256,6 +256,8 @@
 									"@studio/agent/node/**",
 									"!@studio/agent/node/annotation-tracks",
 									"!@studio/agent/node/annotation-tracks/**",
+									"!@studio/agent/node/automations",
+									"!@studio/agent/node/automations/**",
 									"!@studio/agent/node/global-instructions",
 									"!@studio/agent/node/global-instructions/**",
 									"!@studio/agent/node/local-media",

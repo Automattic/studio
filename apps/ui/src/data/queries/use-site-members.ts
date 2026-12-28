@@ -108,17 +108,29 @@ export function useSiteMembers(
 	// Changes who can read the conversation, so everything shown from it is read again.
 	const refresh = () =>
 		queryClient.invalidateQueries( { queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id ] } );
-	const add = async ( added: SiteMember[] ) => {
+	const add = async ( added: SiteMember[], bots: SiteMember[] ) => {
 		const failed: { member: SiteMember; error: unknown }[] = [];
+		const denied: { member: SiteMember; bots: SiteMember[] }[] = [];
 		for ( const member of added ) {
 			try {
 				await run( 'addMember', { member: memberKey( member ) } );
 			} catch ( error ) {
 				failed.push( { member, error } );
+				continue;
 			}
+			if ( member.type !== 'person' ) continue;
+			const deniedBots = [];
+			for ( const bot of bots ) {
+				try {
+					await run( 'grantAgentAccess', { agent: bot.id, user_id: member.id } );
+				} catch {
+					deniedBots.push( bot );
+				}
+			}
+			if ( deniedBots.length ) denied.push( { member, bots: deniedBots } );
 		}
 		await refresh();
-		return failed;
+		return { failed, denied };
 	};
 	/** Whether the user can still see the conversation: they may have removed themselves. */
 	const remove = async ( member: SiteMember ) => {

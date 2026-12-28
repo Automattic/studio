@@ -11,7 +11,7 @@ import {
 } from '@studio/ds';
 import { useMutation } from '@tanstack/react-query';
 import { __, sprintf } from '@wordpress/i18n';
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { errorMessage } from '@/data/app-messages';
 import { memberKey, useSiteOrganizationMembers } from '@/data/queries/use-site-members';
 import { MemberName } from './member-name';
@@ -19,22 +19,31 @@ import styles from './style.module.css';
 import type { SiteDetails } from '@/data/core';
 import type { SiteMember } from '@studio/providers';
 
+type BotAccessFailure = { member: SiteMember; bots: SiteMember[] };
+
 export interface ManageMembers {
 	site: SiteDetails;
 	/** Changes who is in one thread, rather than in its channel. */
 	thread: boolean;
-	/** Adds each one it can, and returns those it couldn't. */
-	onAdd: ( members: SiteMember[] ) => Promise< { member: SiteMember; error: unknown }[] >;
+	onAdd: (
+		members: SiteMember[],
+		bots: SiteMember[]
+	) => Promise< {
+		failed: { member: SiteMember; error: unknown }[];
+		denied: BotAccessFailure[];
+	} >;
 	onRemove: ( member: SiteMember ) => Promise< unknown >;
 	canRemove: ( member: SiteMember ) => boolean;
 }
 
 export function AddMembers( {
 	manage: { site, thread, onAdd },
+	showBotAccess,
 	members,
 	onDone,
 }: {
 	manage: ManageMembers;
+	showBotAccess: boolean;
 	members: SiteMember[];
 	onDone: () => void;
 } ) {
@@ -48,14 +57,33 @@ export function AddMembers( {
 	const query = search.trim().toLocaleLowerCase();
 	const shown = candidates.filter( ( { name } ) => name.toLocaleLowerCase().includes( query ) );
 	const selected = candidates.filter( ( member ) => chosen.includes( memberKey( member ) ) );
+	const bots = members.filter( ( member ) => member.type === 'bot' );
+	// The roster signals support, not who can manage a bot. The site checks that on grant.
+	const offerAccess =
+		showBotAccess &&
+		bots.some( ( bot ) => bot.canChat !== undefined ) &&
+		selected.some( ( member ) => member.type === 'person' );
+	const [ grantAccess, setGrantAccess ] = useState( false );
+	const botNamesId = useId();
+	const [ denied, setDenied ] = useState< BotAccessFailure[] >( [] );
 	const add = useMutation( {
-		mutationFn: onAdd,
-		onSuccess: ( failed ) => ( failed.length ? undefined : onDone() ),
+		mutationFn: ( { added, grant }: { added: SiteMember[]; grant: SiteMember[] } ) =>
+			onAdd( added, grant ),
+		onSuccess: ( result ) => {
+			if ( result.denied.length ) setDenied( ( previous ) => [ ...previous, ...result.denied ] );
+			setChosen( result.failed.map( ( { member } ) => memberKey( member ) ) );
+			if ( ! result.failed.some( ( { member } ) => member.type === 'person' ) ) {
+				setGrantAccess( false );
+			}
+			if ( ! result.failed.length && ! result.denied.length && ! denied.length ) onDone();
+		},
 	} );
-	const failed = add.data ?? [];
+	const failed = add.data?.failed ?? [];
 	const submit = ( event: FormEvent ) => {
 		event.preventDefault();
-		if ( selected.length && ! add.isPending ) add.mutate( selected );
+		if ( selected.length && ! add.isPending ) {
+			add.mutate( { added: selected, grant: offerAccess && grantAccess ? bots : [] } );
+		}
 	};
 	return (
 		<form className={ styles.members } onSubmit={ submit }>
@@ -94,11 +122,19 @@ export function AddMembers( {
 									<Checkbox
 										checked={ chosen.includes( key ) }
 										disabled={ add.isPending }
-										onCheckedChange={ ( checked ) =>
+										onCheckedChange={ ( checked ) => {
 											setChosen(
 												checked ? [ ...chosen, key ] : chosen.filter( ( other ) => other !== key )
+											);
+											if (
+												! checked &&
+												member.type === 'person' &&
+												! selected.some(
+													( other ) => other.type === 'person' && other.id !== member.id
+												)
 											)
-										}
+												setGrantAccess( false );
+										} }
 									/>
 									<span className={ styles.name }>
 										<MemberName member={ member } />
@@ -114,6 +150,43 @@ export function AddMembers( {
 					</div>
 				</>
 			) }
+			{ offerAccess && (
+				<div className={ styles.candidates }>
+					<label>
+						<Checkbox
+							checked={ grantAccess }
+							disabled={ add.isPending }
+							onCheckedChange={ setGrantAccess }
+							aria-describedby={ botNamesId }
+						/>
+						{ __( 'Let them talk to the bots here' ) }
+					</label>
+					<p className={ styles.details } id={ botNamesId }>
+						{ sprintf(
+							/* translators: %s: bot names, separated by commas. */
+							__( 'Access on this site: %s' ),
+							bots.map( ( bot ) => bot.name ).join( ', ' )
+						) }
+					</p>
+				</div>
+			) }
+			{ denied.length > 0 && (
+				<Alert variant="warning">
+					<AlertTitle>{ __( 'Added without full bot access' ) }</AlertTitle>
+					<AlertDescription>
+						{ denied.map( ( { member, bots: deniedBots } ) => (
+							<p key={ member.id }>
+								{ sprintf(
+									/* translators: %1$s: person’s name. %2$s: bot names, separated by commas. */
+									__( '%1$s still can’t talk to: %2$s.' ),
+									member.name,
+									deniedBots.map( ( bot ) => bot.name ).join( ', ' )
+								) }
+							</p>
+						) ) }
+					</AlertDescription>
+				</Alert>
+			) }
 			{ failed.length > 0 && (
 				<Alert variant="destructive">
 					<AlertTitle>
@@ -128,7 +201,7 @@ export function AddMembers( {
 			) }
 			<DialogFooter>
 				<Button variant="outline" disabled={ add.isPending } onClick={ onDone }>
-					{ __( 'Cancel' ) }
+					{ denied.length && ! selected.length ? __( 'Done' ) : __( 'Cancel' ) }
 				</Button>
 				<Button
 					variant="accent"

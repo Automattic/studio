@@ -412,6 +412,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 - **Conversation header:** the conversation's members, each bot with its policy. Whether each bot is online is _(planned)_.
 - **Composer:** `@` mentions a bot for that message. A chat works like a group chat: people and bots are in it, and each bot's policy decides whether it answers. There is no menu for choosing a bot or a model.
 - **Messages:** an author's name and avatar whenever a chat has more than one bot or person.
+- **Mentions:** when someone mentions you on a live site, the channel or thread gets a badge and your computer shows a notification. Opening the conversation clears the badge.
 - **Members:** each channel lists its people and bots together, and bots have a **Bot** label. The organization has the same list, with everyone in it, in the menu under its name. A filter shows only people or only bots. Someone who manages the channel adds and removes people and bots there, and selects a bot to choose which messages it answers. Local chats have the same list.
 - **Bots screen:** the organization's bots, each with its job, its model, which messages it answers and which sites it's on, and the **Add bot** action. A bot can use any model from a provider the person has connected. The bots on each live site are listed too, and that site's admins manage them in WordPress. Each bot has a picture: WordPress Studio's agent has the app's icon, and people pick one for their own bots _(planned)_. Without one, a bot shows its initial. A bot's owner, runtime and access join it later _(planned)_.
 
@@ -469,7 +470,6 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
-- [ ] Channels for several people: showing someone they were mentioned ([#7265](https://github.com/Automattic/studio/issues/7265))
 - [ ] Channels without a site on the person's computer
 - [ ] Changing a bot's answering settings by asking it
 - [ ] Channels linked to several sites and accounts

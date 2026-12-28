@@ -12,7 +12,12 @@ import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { isNetworkError } from '@studio/common/lib/network-utils';
 import { createPassword } from '@studio/common/lib/passwords';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
-import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
+import { listAiSessions } from '@studio/agent/node/sessions/store';
+import { updateConfig } from '@studio/common/lib/config/store';
+import {
+	getOrganizationDirectory,
+	getSessionsDirectory,
+} from '@studio/common/lib/well-known-paths';
 import { STUDIO_BOT, isBotOnSite } from '@studio/common/sites/bots';
 import {
 	chatMemberPoliciesSchema,
@@ -28,6 +33,12 @@ import {
 	type ChatMembersInput,
 	type OrganizationBot,
 } from '@studio/common/sites/organization-bots';
+import {
+	organizationChannelChangeSchema,
+	saveOrganizationChannels,
+	readOrganizationChannels,
+	type OrganizationChannelChange,
+} from '@studio/common/sites/organization-channels';
 import type { LocalSiteBot } from '@studio/common/sites/site-agents';
 import { addBotToSite } from '@studio/common/sites/remote-sites';
 import { APP_CLIENT } from '@studio/agent/core/clients';
@@ -320,7 +331,8 @@ async function askHome(
 			| 'knowledge'
 			| 'automations'
 			| 'turn'
-			| 'members';
+			| 'members'
+			| 'channel';
 	} & Record< string, unknown >
 ) {
 	const { port, secret } = await getServer( new Logger() );
@@ -509,8 +521,38 @@ export async function prepareHome(): Promise< void > {
 	}
 }
 
+export async function changeHomeChannel(
+	change: OrganizationChannelChange,
+	logger: Logger< string >
+) {
+	assertMultiplayerEnabled();
+	const input = organizationChannelChangeSchema.parse( change );
+	await ensureOrganizationHome( logger );
+	return withLock( 'chat.lock', async () => {
+		const threads =
+			input.action === 'delete'
+				? ( await listAiSessions( getSessionsDirectory() ) ).filter(
+						( session ) => session.channelId === input.id
+				  )
+				: [];
+		const saved = await saveOrganizationChannels( await askHome( { ...input, do: 'channel' } ) );
+		if ( threads.length ) {
+			await updateConfig( ( { sessions } ) => {
+				for ( const { id } of threads ) sessions[ id ] = { ...sessions[ id ], archived: true };
+			} );
+		}
+		return saved;
+	} );
+}
+
+async function assertChannelAvailable( id?: string ) {
+	if ( id && ! ( await readOrganizationChannels() ).some( ( channel ) => channel.id === id ) ) {
+		throw new Error( __( 'That channel is no longer available.' ) );
+	}
+}
+
 export async function getHomeChatMembers(
-	input: ChatMembersInput & { chat?: string; siteBots: LocalSiteBot[] }
+	input: ChatMembersInput & { chat?: string; channelId?: string; siteBots: LocalSiteBot[] }
 ): Promise< ChatMemberPolicies > {
 	assertMultiplayerEnabled();
 	const siteBots = input.siteBots.map( ( { id, policy } ) => ( { id, policy } ) );
@@ -543,9 +585,11 @@ export async function getHomeChatMembers(
 			] )
 		);
 	}
-	const run = async () =>
-		chatMemberPoliciesSchema.parse( await askHome( { ...input, siteBots, do: 'members' } ) );
-	return input.changes ? withLock( 'chat.lock', run ) : run();
+	const run = async () => {
+		await assertChannelAvailable( input.channelId );
+		return chatMemberPoliciesSchema.parse( await askHome( { ...input, siteBots, do: 'members' } ) );
+	};
+	return input.changes || input.channelId ? withLock( 'chat.lock', run ) : run();
 }
 
 /**
@@ -555,6 +599,7 @@ export async function getHomeChatMembers(
 export async function takeHomeTurn( input: {
 	chat?: string;
 	session?: string;
+	channelId?: string;
 	ended?: EndedHomeTurn;
 	message?: string;
 	automation?: string;
@@ -565,8 +610,9 @@ export async function takeHomeTurn( input: {
 	siteBots?: { id: string; name: string; policy: Record< string, unknown > }[];
 } ): Promise< z.infer< typeof nextTurnSchema > > {
 	const ask = () =>
-		withLock( 'chat.lock', async () =>
-			nextTurnSchema.parse(
+		withLock( 'chat.lock', async () => {
+			await assertChannelAvailable( input.channelId );
+			return nextTurnSchema.parse(
 				await askHome( {
 					...input,
 					do: 'turn',
@@ -575,8 +621,8 @@ export async function takeHomeTurn( input: {
 						input.siteBots?.map( ( { id, name, policy } ) => ( { id, name, policy } ) ) ?? [],
 					ended: input.ended && { ...input.ended, mentions: input.ended.mentions ?? [] },
 				} )
-			)
-		);
+			);
+		} );
 	if ( ! input.automation ) {
 		return ask();
 	}

@@ -6,6 +6,8 @@ import {
 	SidebarIconButton,
 	SidebarMenu,
 	SidebarMenuButton,
+	SidebarMenuActions,
+	SidebarMenuRow,
 	SidebarMenuLabel,
 	SidebarMenuItem,
 	SidebarMenuSkeleton,
@@ -16,6 +18,9 @@ import {
 import { useMediaQuery } from '@studio/ds/hooks';
 import {
 	CollapseAllIcon,
+	HashIcon,
+	ChevronDownIcon,
+	ChevronRightIcon,
 	PlusIcon,
 	SearchIcon,
 	SiteGlobeIcon,
@@ -45,10 +50,17 @@ import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { isLiveSiteId, useWorkspaceSiteLists } from '@/data/queries/use-live-sites';
 import { useSessions } from '@/data/queries/use-sessions';
+import { useSessionsBusy } from '@/data/agent-runs/use-agent-run';
+import { useOrganizationBots } from '@/data/queries/use-organization-bots';
+import {
+	useChangeOrganizationChannel,
+	useNewOrganizationThread,
+	useOrganizationChannels,
+} from '@/data/queries/use-organization-channels';
 import { useCachedSiteConversation, useSiteChannels } from '@/data/queries/use-site-conversations';
 import { useSiteMentions } from '@/data/queries/use-site-mentions';
 import { useSidebarOpen } from '@/data/use-sidebar-collapsed';
-import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
+import { chatPinKey, sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
 import { useUpdateSitesSortOrder } from '@/data/queries/use-sites';
 import { USER_PREFERENCES_QUERY_KEY } from '@/data/queries/use-user-preferences';
@@ -71,7 +83,7 @@ import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useSidebarView, type SiteFilter } from '@/data/use-sidebar-view';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { PreviewSiteSummary } from '@/features/site-delivery';
-import { ChannelDialog, getSessionTitle } from '@/features/chats';
+import { ChannelActions, ChannelDialog, getSessionTitle } from '@/features/chats';
 import {
 	getSiteUrl,
 	customGroupId,
@@ -217,6 +229,18 @@ export function SiteList( {
 		saveForForm,
 	} = useSidebarPreferences();
 	const { enabled: channels, connections, siteIds } = organization;
+	const connector = useConnector();
+	const ownChannels =
+		sections &&
+		channels &&
+		localMachine &&
+		! siteIds &&
+		!! connector.getOrganizationChannels &&
+		!! connector.changeOrganizationChannel;
+	const { data: localChannels } = useOrganizationChannels( ownChannels );
+	const changeChannel = useChangeOrganizationChannel();
+	const newThread = useNewOrganizationThread();
+	const { data: homeBots } = useOrganizationBots( { enabled: ownChannels } );
 	const customSections = siteIds ? undefined : savedSections;
 	const { filters, setFilters } = useSidebarView();
 	const sectionsById = useMemo(
@@ -244,6 +268,23 @@ export function SiteList( {
 	const pathname = useRouterState( { select: ( state ) => state.location.pathname } );
 	const [ initialPath ] = useState( pathname );
 	const activeSessionId = params.sessionId;
+	const localRows = ( ownChannels ? localChannels ?? [] : [] ).map( ( channel ) => ( {
+		channel,
+		key: `organization/channel/${ channel.id }`,
+		threads: ( allSessions ?? [] ).filter(
+			( session ) =>
+				session.channelId === channel.id && ! session.archived && !! session.firstPrompt
+		),
+	} ) );
+	const threadsBusy = useSessionsBusy(
+		localRows.flatMap( ( { threads } ) => threads.map( ( { id } ) => id ) )
+	);
+	const activeLocalKey = localRows.find(
+		( { channel } ) =>
+			channel.id ===
+			allSessions?.find( ( session ) => session.id === activeSessionId && ! session.archived )
+				?.channelId
+	)?.key;
 	const sessions = useMemo( () => {
 		const liveIds = new Set( live.data?.map( ( site ) => site.id ) );
 		return getListedSessions( allSessions )?.filter(
@@ -351,9 +392,19 @@ export function SiteList( {
 		} )
 	);
 	const newChannelButton = useRef< HTMLButtonElement >( null );
-	const [ creatingChannel, setCreatingChannel ] = useState( false );
+	const localChannelButton = useRef< HTMLButtonElement >( null );
+	const [ creatingChannel, setCreatingChannel ] = useState< 'local' | 'live' >();
 	const navigate = useNavigate();
 	const revealSiteChat = useRevealSiteChat();
+	const [ openingChannel, setOpeningChannel ] = useState< string >();
+	const openThread = async ( id: string ) => {
+		const draft = allSessions?.find(
+			( session ) => session.channelId === id && ! session.archived && ! session.firstPrompt
+		);
+		const sessionId = draft?.id ?? ( await newThread( id ) );
+		onSiteOpen?.();
+		await navigate( { to: '/sessions/$sessionId', params: { sessionId } } );
+	};
 	const pinnedItems = channels
 		? savedPins.filter( ( item ) => ! item.row || visibleEntries.has( item.row.site.id ) )
 		: savedPins;
@@ -567,8 +618,9 @@ export function SiteList( {
 		reveal( key );
 	} );
 	useEffect( () => {
-		if ( activeNativeKey ) revealNativeChannel( activeNativeKey );
-	}, [ activeNativeKey ] );
+		const key = activeNativeKey ?? activeLocalKey;
+		if ( key ) revealNativeChannel( key );
+	}, [ activeNativeKey, activeLocalKey ] );
 	const activeChannel =
 		! activeNativeKey && ! activeAddedThread && activeChatSiteKey
 			? channelPlaces.get( activeChatSiteKey )?.site.id
@@ -866,7 +918,7 @@ export function SiteList( {
 	const addedRows = channelSites.flatMap( ( site ) =>
 		( nativeChannels.get( site.id )?.addedThreads ?? [] ).map( ( thread ) => ( { site, thread } ) )
 	);
-	const nativeKeys = nativeRows.map( ( { key } ) => key );
+	const nativeKeys = [ ...nativeRows, ...localRows ].map( ( { key } ) => key );
 	const pruneDeletedChannels = useEffectEvent( () => {
 		const missing = channelSites.flatMap( ( site ) => {
 			if ( ! nativeChannels.get( site.id ) ) return [];
@@ -939,7 +991,7 @@ export function SiteList( {
 		);
 	} else if ( getFilter() !== 'all' && ! matching.length ) {
 		listContent = clearFilter();
-	} else {
+	} else if ( visibleSites.length || ! localRows.length ) {
 		listContent = renderList(
 			visibleSites,
 			undefined,
@@ -1142,7 +1194,15 @@ export function SiteList( {
 						ref={ newChannelButton }
 						icon={ <PlusIcon /> }
 						label={ __( 'New channel' ) }
-						onClick={ () => setCreatingChannel( true ) }
+						onClick={ () => setCreatingChannel( 'live' ) }
+					/>
+				) }
+				{ ! section && ownChannels && (
+					<SidebarIconButton
+						ref={ localChannelButton }
+						icon={ <PlusIcon /> }
+						label={ __( 'Add channel' ) }
+						onClick={ () => setCreatingChannel( 'local' ) }
 					/>
 				) }
 				{ ! channels && (
@@ -1215,12 +1275,81 @@ export function SiteList( {
 			}
 			onFold={ () => fold( [ ...ungrouped.flatMap( getPlaceIds ), ...nativeKeys ] ) }
 			foldable={
-				sitesLoading || ungrouped.length > 0 || nativeRows.length > 0 || getFilter() !== 'all'
+				sitesLoading || ungrouped.length > 0 || nativeKeys.length > 0 || getFilter() !== 'all'
 			}
 			action={ renderSiteGroupActions( ungrouped.length ) }
 		>
 			{ listContent }
 			{ nativeList }
+			{ !! localRows.length && (
+				<SidebarMenu>
+					{ localRows.map( ( { channel, key, threads } ) => {
+						const expanded = revealed.has( key );
+						return (
+							<SidebarMenuItem key={ key } className={ styles.site }>
+								<SidebarMenuRow className={ styles.channelRow }>
+									<SidebarMenuButton
+										active={ key === activeLocalKey }
+										aria-busy={ openingChannel === key || undefined }
+										onClick={ async () => {
+											if ( openingChannel ) return;
+											setOpeningChannel( key );
+											try {
+												await openThread( channel.id );
+												reveal( key );
+											} catch ( error ) {
+												toast.error( __( 'Couldn’t open the channel' ), {
+													description: errorMessage( error ),
+												} );
+											} finally {
+												setOpeningChannel( undefined );
+											}
+										} }
+									>
+										<HashIcon />
+										<SidebarMenuLabel>{ channel.name }</SidebarMenuLabel>
+									</SidebarMenuButton>
+									<SidebarMenuActions showOnHover>
+										{ !! threads.length && (
+											<SidebarIconButton
+												icon={ expanded ? <ChevronDownIcon /> : <ChevronRightIcon /> }
+												label={ sprintf( __( 'Threads for %s' ), channel.name ) }
+												aria-expanded={ expanded }
+												onClick={ () => ( expanded ? fold( [ key ] ) : reveal( key ) ) }
+											/>
+										) }
+										<ChannelActions
+											local={ {
+												name: channel.name,
+												busy: threadsBusy || !! openingChannel,
+												rename: async ( name ) => {
+													await changeChannel( { action: 'rename', id: channel.id, name } );
+												},
+												remove: async () => {
+													await changeChannel( { action: 'delete', id: channel.id } );
+												},
+											} }
+										/>
+									</SidebarMenuActions>
+								</SidebarMenuRow>
+								{ expanded && !! threads.length && (
+									<div
+										className={ styles.channelThreads }
+										role="group"
+										aria-label={ sprintf( __( '%s threads' ), channel.name ) }
+									>
+										<SidebarMenu>
+											{ threads
+												.filter( ( thread ) => ! pins.includes( chatPinKey( thread.id ) ) )
+												.map( ( thread ) => renderChat( thread ) ) }
+										</SidebarMenu>
+									</div>
+								) }
+							</SidebarMenuItem>
+						);
+					} ) }
+				</SidebarMenu>
+			) }
 		</SiteListGroup>,
 		...( customSections ?? [] ).map( ( section ) => {
 			const members = siteRows.filter( ( row ) => sectionBySite.get( row.site.id ) === section.id );
@@ -1367,11 +1496,32 @@ export function SiteList( {
 						} }
 					/>
 				</SidebarSelection>
-				{ creatingChannel && eligibleSites.length > 0 && (
+				{ creatingChannel === 'local' && ownChannels && (
+					<ChannelDialog
+						sites={ [] }
+						returnFocus={ localChannelButton }
+						onClose={ () => setCreatingChannel( undefined ) }
+						local={ {
+							setup: ! homeBots?.some( ( bot ) => bot.answers ),
+							save: async ( name ) => {
+								const { created } = await changeChannel( { action: 'create', name } );
+								if ( ! created ) return;
+								try {
+									await openThread( created.id );
+								} catch ( error ) {
+									toast.error( __( 'Couldn’t open the channel' ), {
+										description: errorMessage( error ),
+									} );
+								}
+							},
+						} }
+					/>
+				) }
+				{ creatingChannel === 'live' && eligibleSites.length > 0 && (
 					<ChannelDialog
 						sites={ eligibleSites }
 						returnFocus={ newChannelButton }
-						onClose={ () => setCreatingChannel( false ) }
+						onClose={ () => setCreatingChannel( undefined ) }
 						onCreated={ ( site, conversationId ) => {
 							revealSiteChat( site.id );
 							onSiteOpen?.();

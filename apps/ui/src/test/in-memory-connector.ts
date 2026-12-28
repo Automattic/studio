@@ -251,7 +251,12 @@ export function createInMemoryConnector(
 	// Studio Cloud's own: a test that needs them passes them in.
 	const methods: Omit<
 		Methods,
-		'exportAccountData' | 'deleteAccountData' | 'getOrganizationChatMembers' | 'notifySiteMentions'
+		| 'exportAccountData'
+		| 'deleteAccountData'
+		| 'getOrganizationChatMembers'
+		| 'notifySiteMentions'
+		| 'getOrganizationChannels'
+		| 'changeOrganizationChannel'
 	> = {
 		init: async () => {},
 		getAuthUser: async () => state.user,
@@ -444,10 +449,11 @@ export function createInMemoryConnector(
 			session.summary = { ...session.summary, ...patch };
 			return session.summary;
 		},
-		createSession: async ( siteId, remoteSite ) => {
+		createSession: async ( siteId, remoteSite, channelId ) => {
 			const site = state.sites.find( ( entry ) => entry.id === siteId );
 			const summary = makeSession( {
 				id: `session-${ nextId++ }`,
+				...( channelId && { channelId } ),
 				ownerSiteId: remoteSite?.id ?? site?.id,
 				ownerSitePath: site?.path,
 				ownerSiteName: remoteSite?.name ?? site?.name,

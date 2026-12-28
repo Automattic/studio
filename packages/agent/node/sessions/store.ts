@@ -235,6 +235,7 @@ export async function loadAiSession(
 }
 
 export interface CreateAiSessionOptions {
+	channelId?: string;
 	site?: {
 		id?: string;
 		name: string;
@@ -274,7 +275,18 @@ export async function createAiSession(
 		} ),
 	];
 	const entries: SessionEntry[] = [];
-	if ( options.site ) {
+	if ( options.channelId ) {
+		const entry = {
+			type: 'custom' as const,
+			id: shortId(),
+			parentId: null,
+			timestamp: isoTs,
+			customType: 'studio.channel_selected',
+			data: { channelId: options.channelId },
+		};
+		entries.push( entry );
+		lines.push( JSON.stringify( entry ) );
+	} else if ( options.site ) {
 		const entry = {
 			type: 'custom' as const,
 			id: shortId(),

@@ -620,6 +620,34 @@ describe( 'AI runCommand — group chat', () => {
 		);
 	} );
 
+	it( 'leaves site-limited bots out of a channel without a site', async () => {
+		entries.push( {
+			type: 'custom',
+			customType: 'studio.channel_selected',
+			data: { channelId: '2' },
+		} );
+		vi.mocked( readOrganizationBots ).mockResolvedValueOnce( [
+			{ id: 'ledger', name: 'Ledger', files: [] },
+			{ id: 'baker', name: 'Baker', files: [], sites: [ 'shop' ] },
+		] );
+		vi.mocked( takeHomeTurn )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: turn( 'ledger' ), studioFallback: true } )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: null, studioFallback: true } );
+		await say( '@[Ledger](bot:ledger) and @[Baker](bot:baker), hello' );
+
+		expect( takeHomeTurn ).toHaveBeenNthCalledWith(
+			1,
+			expect.objectContaining( {
+				channelId: '2',
+				site: undefined,
+				siteBots: [],
+				mentions: [ 'ledger' ],
+			} )
+		);
+		expect( vi.mocked( runStudioAgentTurn ).mock.calls[ 0 ][ 1 ].activeSite ).toBeNull();
+		expect( repliers() ).toEqual( [ 'Ledger' ] );
+	} );
+
 	it( 'runs each turn the home hands over and tells it what was said', async () => {
 		( takeHomeTurn as Mock )
 			.mockResolvedValueOnce( { chat: 'home-chat', turn: turn( 'ledger' ) } )

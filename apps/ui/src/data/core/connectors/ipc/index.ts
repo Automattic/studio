@@ -701,8 +701,8 @@ export function createIpcConnector(): Connector {
 			return ( await ipcApi.updateAiSessionMetadata( sessionId, patch ) ) as AiSessionSummary;
 		},
 
-		async createSession( siteId, remoteSite ): Promise< AiSessionSummary > {
-			return ( await ipcApi.createAiSession( siteId, remoteSite ) ) as AiSessionSummary;
+		async createSession( siteId, remoteSite, channelId ): Promise< AiSessionSummary > {
+			return ( await ipcApi.createAiSession( siteId, remoteSite, channelId ) ) as AiSessionSummary;
 		},
 
 		getChatQueues: () => ipcApi.listAiSessionQueues(),
@@ -1028,6 +1028,9 @@ export function createIpcConnector(): Connector {
 		async updateSkill( siteId, id, draft ) {
 			return unwrapIpcError( ipcApi.updateSkill( siteId, id, draft ) );
 		},
+		getOrganizationChannels: () => ipcApi.getOrganizationChannels(),
+		changeOrganizationChannel: ( change ) =>
+			unwrapIpcError( ipcApi.changeOrganizationChannel( change ) ),
 		getOrganizationBots: () => ipcApi.getOrganizationBots(),
 		getOrganizationChatMembers: ( input ) =>
 			unwrapIpcError( ipcApi.getOrganizationChatMembers( input ) ),

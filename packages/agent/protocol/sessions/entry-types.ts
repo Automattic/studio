@@ -12,6 +12,7 @@ import type { StudioVisualAnnotationSummary } from '@studio/agent/protocol/visua
 
 export type StudioCustomEntryType =
 	| 'studio.site_selected'
+	| 'studio.channel_selected'
 	| 'studio.tool_progress'
 	| 'studio.checkpoint_saving'
 	| 'studio.chat_artifact'
@@ -132,6 +133,7 @@ export interface StudioBotTurnData {
 
 export interface StudioCustomEntryDataMap {
 	'studio.site_selected': StudioSiteSelectedData;
+	'studio.channel_selected': { channelId: string };
 	'studio.tool_progress': StudioToolProgressData;
 	// While the turn saves a checkpoint of this site, its first when `first`. Only in the UI's
 	// cache, never in a session file.

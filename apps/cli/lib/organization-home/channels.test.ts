@@ -1,0 +1,94 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { createAiSession, appendStudioEntry } from '@studio/agent/node/sessions/store';
+import { loadHydratedAiSession } from '@studio/agent/node/sessions/manage';
+import { downloadFile } from '@studio/common/lib/download-file';
+import {
+	getOrganizationDirectory,
+	getSessionsDirectory,
+} from '@studio/common/lib/well-known-paths';
+import { getOrganizationChannels } from '@studio/common/sites/organization-channels';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { Logger } from 'cli/logger';
+import { changeHomeChannel } from './index';
+
+vi.mock( '@studio/common/lib/download-file', () => ( { downloadFile: vi.fn() } ) );
+vi.mock( 'cli/lib/daemon-client', () => ( {
+	connectToDaemon: vi.fn(),
+	stopProcess: vi.fn(),
+	isProcessRunning: vi.fn().mockResolvedValue( true ),
+} ) );
+vi.mock( 'cli/lib/run-wp-cli-command', () => ( {
+	runWpCliCommand: vi.fn().mockResolvedValue( {
+		[ Symbol.dispose ]() {},
+		response: { exitCode: 0, stderrText: '', stdoutText: '' },
+	} ),
+} ) );
+
+let directory: string;
+beforeEach( async () => {
+	directory = await fs.mkdtemp( path.join( os.tmpdir(), 'studio-home-channels-' ) );
+	vi.stubEnv( 'DEV_CONFIG_DIR', directory );
+	vi.stubEnv( 'STUDIO_MULTIPLAYER', '1' );
+} );
+afterEach( async () => {
+	vi.unstubAllEnvs();
+	vi.unstubAllGlobals();
+	await fs.rm( directory, { recursive: true, force: true } );
+} );
+
+it( 'leaves no listed channel if home setup fails', async () => {
+	vi.mocked( downloadFile ).mockRejectedValue( new Error( 'Download failed' ) );
+	await expect(
+		changeHomeChannel( { action: 'create', name: 'Planning' }, new Logger() )
+	).rejects.toThrow( 'Download failed' );
+	expect( await getOrganizationChannels() ).toEqual( [] );
+} );
+
+it( 'archives only the deleted channel’s threads and keeps their messages', async () => {
+	const home = getOrganizationDirectory();
+	await fs.mkdir( home, { recursive: true } );
+	// Existing home with both pinned plugins installed, before the MU plugin update.
+	await fs.writeFile(
+		path.join( home, 'ready.json' ),
+		JSON.stringify( {
+			plugins: [
+				'daef3c3d58d4c828ef6588ba45c4898e8d1b6a324b043dab6907affcb0e4a9b2',
+				'8976a047f0945bce69a5a8fe979908e5e53957eb6c7b9411db320b8a9d73fc66',
+			],
+		} )
+	);
+	await fs.writeFile(
+		path.join( home, 'server.json' ),
+		JSON.stringify( { port: 12345, secret: 'test' } )
+	);
+	await fs.writeFile(
+		path.join( home, 'channels.json' ),
+		JSON.stringify( [ { id: '2', name: 'Planning' } ] )
+	);
+	const fetch = vi.fn( async ( _url: string, request: RequestInit ) => {
+		const input = JSON.parse( String( request.body ) );
+		if ( input.do !== 'bots' )
+			expect( input ).toMatchObject( { do: 'channel', action: 'delete', id: '2' } );
+		return Response.json(
+			{ result: input.do === 'bots' ? [] : { channels: [] } },
+			{ headers: { 'X-Studio-Organization': '1' } }
+		);
+	} );
+	vi.stubGlobal( 'fetch', fetch );
+	const root = getSessionsDirectory();
+	const thread = await createAiSession( root, { channelId: '2' } );
+	const other = await createAiSession( root, { channelId: '3' } );
+	await appendStudioEntry( root, thread.id, 'studio.user_prompt', {
+		source: 'prompt',
+		text: 'Our plan',
+	} );
+
+	await changeHomeChannel( { action: 'delete', id: '2' }, new Logger() );
+
+	const reloaded = await loadHydratedAiSession( root, thread.id );
+	expect( reloaded.summary ).toMatchObject( { archived: true, firstPrompt: 'Our plan' } );
+	expect( ( await loadHydratedAiSession( root, other.id ) ).summary.archived ).toBeFalsy();
+	expect( await getOrganizationChannels() ).toEqual( [] );
+} );

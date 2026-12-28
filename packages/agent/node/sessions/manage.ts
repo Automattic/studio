@@ -1,4 +1,6 @@
 import { parseRemoteSite } from '@studio/providers';
+import { getOrganizationChannels } from '@studio/common/sites/organization-channels';
+import { __ } from '@wordpress/i18n';
 import { arePathsEqual } from '@studio/common/lib/fs-utils';
 import {
 	deleteSessionMetadata,
@@ -165,9 +167,19 @@ export async function deleteAiSessionsForSite(
  */
 export async function createHydratedAiSession(
 	rootDirectory: string,
-	options: { site?: SessionSite; remoteSite?: RemoteSessionSite } = {}
+	options: { site?: SessionSite; remoteSite?: RemoteSessionSite; channelId?: string } = {}
 ): Promise< AiSessionSummary > {
-	const { site, remoteSite } = options;
+	const { site, remoteSite, channelId } = options;
+	if ( channelId !== undefined ) {
+		if (
+			site ||
+			remoteSite ||
+			! ( await getOrganizationChannels() ).some( ( row ) => row.id === channelId )
+		) {
+			throw new Error( __( 'That channel is no longer available.' ) );
+		}
+		return hydrateAiSessionSummary( await createAiSession( rootDirectory, { channelId } ) );
+	}
 	if ( remoteSite ) {
 		return createRemoteAiSession( rootDirectory, remoteSite );
 	}

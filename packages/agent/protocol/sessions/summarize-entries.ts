@@ -80,6 +80,7 @@ export async function summarizeAiSessionEntries(
 	let lastEntryTimestamp: string | undefined;
 	let firstPrompt: string | undefined;
 	let assistantReplyPreview: string | undefined;
+	let channelId: string | undefined;
 	let selectedSiteName: string | undefined;
 	let selectedRemoteSiteId: string | undefined;
 	let endReason: 'error' | 'stopped' | undefined;
@@ -98,6 +99,11 @@ export async function summarizeAiSessionEntries(
 		const replyPreview = getAssistantReplyPreview( entry );
 		if ( replyPreview ) {
 			assistantReplyPreview = replyPreview;
+		}
+
+		if ( isStudioCustomEntryOfType( entry, 'studio.channel_selected' ) ) {
+			channelId = entry.data?.channelId;
+			continue;
 		}
 
 		if ( isStudioCustomEntryOfType( entry, 'studio.site_selected' ) ) {
@@ -138,6 +144,7 @@ export async function summarizeAiSessionEntries(
 		updatedAt: updatedAt ?? fallbackTimestamp,
 		firstPrompt,
 		assistantReplyPreview,
+		...( channelId && { channelId } ),
 		ownerSiteId: undefined,
 		ownerSitePath: undefined,
 		ownerSiteName: undefined,

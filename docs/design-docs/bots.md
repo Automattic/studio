@@ -57,7 +57,7 @@ The bots differ in job, tools, model and where they run. To the people using the
 - **Studio's own site**: a WordPress that WordPress Studio runs out of sight on a person's computer. It's the home of their own organization, created when they add their first bot that doesn't belong to a site's organization.
 - **Runtime**: what runs a bot's turn: WordPress Studio on a laptop, WordPress.com, a coding agent on a server, a remote service, or the site itself. The bots people use in WordPress Studio run on [Pi](#connecting-bots) by default.
 - **Space**: a top-level group of channels.
-- **Sites and accounts**: what an organization manages, such as a WordPress site, an Instagram account or a GitHub repository. They belong to the organization, not to a channel.
+- **Sites and accounts**: what an organization manages, such as a WordPress site, an Instagram account or a GitHub repository. They belong to the organization, and each can have its own channels.
 - **Channel**: a named place in an organization with members, such as `#general`. It has a main conversation and threads. It can be about any of the organization's sites and accounts, or none.
 - **Thread**: a named conversation about one thing, inside a channel. The site stores its transcript.
 - **Member**: a person or a bot that belongs to an organization, a channel or a thread.
@@ -217,7 +217,7 @@ Memory is what one bot has learned. **Knowledge** is what the whole organization
 
 ## Channels and threads
 
-**A channel is on a site, or belongs to the whole organization. Either way, it has threads.** A site's channels are for work on that site, and are listed inside it. The organization's own channels are for everything else: `#marketing` might cover the shop and its Instagram account, and `#general` nothing in particular. Bots follow the same pattern: the organization's bots can join any of its channels, and a site's own bots join that site's.
+**A channel is on a site or an account, or belongs to the whole organization. Either way, it has threads.** A site's channels are for work on that site, and are listed inside it. An account, such as an Instagram account, has channels the same way _(planned)_. The organization's own channels aren't tied to either: `#marketing` might cover the shop and its Instagram account, and `#general` nothing in particular. Bots follow the same pattern: the organization's bots can join any of its channels, and a site's own bots join that site's.
 
 A channel can be linked to one WordPress site. It's chosen when the channel is created or in its settings. Linking it to several, or to other accounts, comes later _(planned)_. A link does two things:
 
@@ -538,7 +538,7 @@ Someone who already uses Claude Code or Codex can bring it into a conversation a
 Settled in December 2026. Changing one takes a reason, recorded here.
 
 1. **A bot belongs to an organization, and an organization lives in one WordPress.** There is no separate kind of bot for sites and no global level above organizations. With one site, that site is the home. A separate home is added only when it's needed, for example for several sites, or to keep the bots off the public site.
-2. **A channel is inside a site, or directly in the organization.** A flat list of channels beside the sites didn't show which site a channel was on. Work that isn't about one site, such as a social media account, has the organization's own channels. This matches bots: some work across the organization, and some belong to one site.
+2. **A channel is inside a site or an account, or directly in the organization.** A flat list of channels beside the sites didn't show which site a channel was on. Work that isn't about one site or account has the organization's own channels. This matches bots: some work across the organization, and some belong to one site.
 3. **No bot replaces another.** WordPress Studio's agent is there by default and stays when others are added. Each bot does its own job, which can include building and design, and answers according to its response policy. One can become the main bot in practice through its policies, but there is no such setting.
 4. **Local sites don't each get a bot.** WordPress Studio's agent works on all of them, and more bots are added when there is a job for them.
 5. **Only admins create bots.** A bot can hold tools and spend money. Anyone allowed to can bring their own bot, which answers only them.

@@ -173,6 +173,7 @@ export async function runSiteMemberAction(
 	if (
 		action === 'members' &&
 		input.channel &&
+		input.conversation &&
 		[
 			'ability_invalid_permissions',
 			'agents_conversation_session_owner_forbidden',

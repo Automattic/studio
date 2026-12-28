@@ -121,7 +121,8 @@ it( 'lists followed threads and all pages of threads shared outside readable cha
 		id,
 		connector,
 		name: `Channel ${ id }`,
-		main_session_id: null,
+		main_session_id: 'main',
+		main_activity_gmt: '2026-12-22 21:30:18',
 	} );
 	reply = ( body ) => {
 		const { path, body: json } = body as { path: string; body: string };
@@ -168,7 +169,8 @@ it( 'lists followed threads and all pages of threads shared outside readable cha
 			{
 				id: '2',
 				name: 'Channel 2',
-				mainConversationId: null,
+				mainConversationId: 'main',
+				mainActivityAt: '2026-12-22T21:30:18Z',
 				threads: [ { id: 'thread', title: 'Lunch', updatedAt: '2026-12-22T21:30:18Z' } ],
 			},
 		],

@@ -532,6 +532,7 @@ export interface SiteChannel {
 	siteUrl?: SiteChannelSettings[ 'siteUrl' ];
 	parentId?: string | null;
 	mainConversationId: string | null;
+	mainActivityAt?: string | null;
 	threads: SiteConversationSummary[];
 }
 

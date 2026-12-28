@@ -28,7 +28,10 @@ const membersSchema = memberListSchema.extend( { can_update: z.boolean() } );
 const organizationPageSchema = memberListSchema.extend( { has_more: z.boolean() } );
 
 const conversation = z.string().min( 1 );
-const membersInput = z.object( { conversation } );
+const membersInput = z.union( [
+	z.object( { channel: z.string().regex( /^[1-9]\d*$/ ) } ),
+	z.object( { conversation } ),
+] );
 const updateInput = z.object( {
 	conversation,
 	bot: z.string().min( 1 ),
@@ -55,8 +58,12 @@ function runAction(
 	runAbility: RunAbility
 ) {
 	if ( action === 'members' ) {
+		const target = membersInput.parse( input );
 		return runAbility( 'agents/list-members', {
-			scope: { type: 'session', id: membersInput.parse( input ).conversation },
+			scope:
+				'channel' in target
+					? { type: 'channel', id: target.channel }
+					: { type: 'session', id: target.conversation },
 		} );
 	}
 	const { conversation: id, bot, policy } = updateInput.parse( input );

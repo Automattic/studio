@@ -831,6 +831,19 @@ export function SiteList( {
 		} ) )
 	);
 	const nativeKeys = nativeRows.map( ( { key } ) => key );
+	const pruneDeletedChannels = useEffectEvent( () => {
+		const missing = channelSites.flatMap( ( site ) => {
+			if ( ! Array.isArray( nativeChannels.get( site.id ) ) ) return [];
+			const prefix = `${ site.id }/channel/`;
+			return [ ...revealed ].filter(
+				( key ) => key.startsWith( prefix ) && ! nativeKeys.includes( key )
+			);
+		} );
+		if ( missing.length ) fold( missing );
+	} );
+	useEffect( () => {
+		pruneDeletedChannels();
+	} );
 	const nativeList = nativeRows.length > 0 && (
 		<SidebarMenu>
 			{ nativeRows.map( ( { key, site, channel } ) => (

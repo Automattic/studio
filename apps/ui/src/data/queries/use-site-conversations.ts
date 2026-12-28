@@ -33,6 +33,8 @@ const SENDING_REFRESH_MS = 2_000;
 
 // When the latest message seen in each conversation was written.
 const seen = createStoredMap< string >( 'studio-ui-site-conversation-seen:' );
+// A failed batched deletion may already have removed some threads from the site's list.
+const deletionIds = createStoredMap< string[] >( 'studio-ui-channel-deletion-ids:' );
 // Per site, when the newest conversation was updated the first time they were listed. A conversation
 // never opened is unread only if it is newer.
 const baseline = createStoredMap< string >( 'studio-ui-site-conversations-baseline:' );
@@ -82,6 +84,11 @@ export function useCachedSiteConversation( siteId?: string, conversationId?: str
 		queryFn: skipToken,
 		meta: { persist: false },
 	} ).data;
+}
+
+export function useIsSiteConversationCached( siteId: string, conversationId: string ) {
+	const client = useQueryClient();
+	return () => !! client.getQueryData( conversationKey( siteId, conversationId ) );
 }
 
 function useSiteChannelOptions( showing: boolean ) {
@@ -273,9 +280,116 @@ export function useCheckChannelAccess() {
 	const open = useOpenChannel();
 	const run = useChannelAction();
 	return async ( site: SiteDetails, channel: SiteChannel ) => {
-		const conversation = await open( site, channel );
-		const { canUpdate } = ( await run( site, 'members', { conversation } ) ) as SiteMembers;
+		// A partial deletion can remove the main chat before removing the channel.
+		const scope: Record< string, string > = deletionIds.get( `${ site.id }/${ channel.id }` )
+			? { channel: channel.id }
+			: { conversation: await open( site, channel ) };
+		const { canUpdate } = ( await run( site, 'members', scope ) ) as SiteMembers;
 		return canUpdate;
+	};
+}
+
+export function useChannelDeletionSupport( site: SiteDetails, enabled: boolean ) {
+	const run = useChannelAction();
+	return (
+		useQuery( {
+			queryKey: [ ...channelsKey( site.id ), 'delete-support' ],
+			queryFn: async () => ( await run( site, 'canDeleteChannel', {} ) ) === true,
+			enabled,
+			staleTime: LIST_REFRESH_MS,
+			retry: false,
+			meta: { persist: false },
+		} ).data === true
+	);
+}
+
+export function useDeleteChannel( site: SiteDetails, channel: SiteChannel ) {
+	const client = useQueryClient();
+	const run = useChannelAction();
+	const key = channelsKey( site.id );
+	const scope = [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id ];
+	const pages = threadPagesKey( site.id, channel.id );
+	const list = [ ...scope, 'list' ];
+	const mutationKey = [ ...key, 'delete', channel.id ];
+	const pending = useIsMutating( { mutationKey } ) > 0;
+	const inventoryKey = `${ site.id }/${ channel.id }`;
+	const mutation = useMutation( {
+		mutationKey,
+		retry: false,
+		mutationFn: async ( beforeCleanup: ( ids: Set< string > ) => Promise< void > ) => {
+			const ids = new Set( deletionIds.get( inventoryKey ) );
+			const collectCachedIds = () => {
+				const cached = client
+					.getQueryData< SiteChannel[] | null >( key )
+					?.find( ( row ) => row.id === channel.id );
+				for ( const row of [ channel, cached ] ) {
+					if ( row?.mainConversationId ) ids.add( row.mainConversationId );
+					row?.threads.forEach( ( thread ) => ids.add( thread.id ) );
+				}
+				for ( const [ , rows ] of client.getQueriesData< SiteConversationSummary[] >( {
+					queryKey: list,
+				} ) ) {
+					rows?.forEach( ( row ) => {
+						if ( row.channelId === channel.id ) ids.add( row.id );
+					} );
+				}
+				for ( const [ , data ] of client.getQueriesData< SiteConversation >( {
+					queryKey: [ ...scope, 'conversation' ],
+				} ) ) {
+					if ( data?.channelId === channel.id || ( data && ids.has( data.id ) ) ) {
+						ids.add( data.id );
+						data.messages.forEach( ( message ) => {
+							if ( message.thread ) ids.add( message.thread.id );
+						} );
+					}
+				}
+				client
+					.getQueryData< { pages: SiteChannelThreadsPage[] } >( pages )
+					?.pages.forEach( ( page ) => page.threads.forEach( ( thread ) => ids.add( thread.id ) ) );
+			};
+			collectCachedIds();
+			// Include threads no longer followed or cached, which can still have a saved draft or unread mark.
+			for ( let offset: number | null = 0; offset !== null;  ) {
+				const page = ( await run( site, 'listChannelThreads', {
+					channel: channel.id,
+					offset: String( offset ),
+				} ) ) as SiteChannelThreadsPage;
+				page.threads.forEach( ( thread ) => ids.add( thread.id ) );
+				offset = page.nextOffset;
+			}
+			deletionIds.set( inventoryKey, [ ...ids ] );
+			await run( site, 'deleteChannel', { channel: channel.id } );
+			collectCachedIds();
+			await beforeCleanup( ids );
+			await Promise.all( [
+				client.cancelQueries( { queryKey: key, exact: true } ),
+				client.cancelQueries( { queryKey: list } ),
+			] );
+			client.setQueryData< SiteChannel[] | null >(
+				key,
+				( rows ) => rows?.filter( ( row ) => row.id !== channel.id ) ?? rows
+			);
+			client.setQueriesData< SiteConversationSummary[] >(
+				{ queryKey: list },
+				( rows ) => rows?.filter( ( row ) => row.channelId !== channel.id && ! ids.has( row.id ) )
+			);
+			client.removeQueries( { queryKey: pages, exact: true } );
+			client.removeQueries( {
+				queryKey: scope,
+				predicate: ( { queryKey: [ , , kind, id ] } ) =>
+					( kind === 'conversation' || kind === 'members' || kind === 'approvals' ) &&
+					typeof id === 'string' &&
+					ids.has( id ),
+			} );
+			ids.forEach( ( id ) => seen.delete( seenKey( site.id, id ) ) );
+			deletionIds.delete( inventoryKey );
+		},
+	} );
+	return {
+		pending,
+		remove: async ( beforeCleanup: ( ids: Set< string > ) => Promise< void > ) => {
+			if ( ! client.isMutating( { mutationKey } ) ) await mutation.mutateAsync( beforeCleanup );
+		},
 	};
 }
 

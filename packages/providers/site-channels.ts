@@ -86,6 +86,8 @@ const actions: readonly string[] = [
 	'openChannel',
 	'createChannel',
 	'updateChannel',
+	'canDeleteChannel',
+	'deleteChannel',
 	'startChannelThread',
 	'readChannelConversation',
 	'listChannelThreads',
@@ -100,6 +102,8 @@ function fail( output?: unknown ): never {
 	const code = siteAbilityError( output );
 	let message: string;
 	switch ( code ) {
+		case 'permission_denied':
+		case 'rest_ability_cannot_execute':
 		case 'ability_invalid_permissions':
 		case 'agents_conversation_session_forbidden':
 		case 'agents_conversation_session_owner_forbidden':
@@ -116,6 +120,12 @@ function fail( output?: unknown ): never {
 			break;
 		case 'agents_thread_following_user_required':
 			message = __( 'Sign in to the site to join or leave a thread.' );
+			break;
+		case 'agents_channel_has_children':
+			message = __( 'Delete the sub-channels first.' );
+			break;
+		case 'agents_channel_bridged':
+			message = __( 'Delete this channel on the platform it belongs to.' );
 			break;
 		case 'agents_channel_invalid_name':
 			message = __( 'A channel needs a name.' );
@@ -287,7 +297,8 @@ async function readConversation(
 export async function runSiteChannelAction(
 	action: SiteChannelAction,
 	input: Record< string, string >,
-	run: RunAbility
+	run: RunAbility,
+	hasAbility: ( name: string ) => Promise< boolean >
 ) {
 	switch ( action ) {
 		case 'listChannels':
@@ -320,6 +331,14 @@ export async function runSiteChannelAction(
 				await run( 'agents/update-channel', { id: Number( id ), ...changes } )
 			);
 			return channelSummary( channel );
+		}
+		case 'canDeleteChannel':
+			return hasAbility( 'agents/delete-channel' );
+		case 'deleteChannel': {
+			const { channel } = channelInput.parse( input );
+			const id = z.number().int().parse( Number( channel ) );
+			const output = await run( 'agents/delete-channel', { id } ).catch( () => fail() );
+			return parse( z.object( { deleted: z.literal( true ) } ), output );
 		}
 		case 'startChannelThread': {
 			const { conversation, message } = readInput.extend( { message: id } ).parse( input );

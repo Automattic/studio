@@ -18,6 +18,7 @@ import {
 	useOpenChannel,
 	useSendToSiteConversation,
 	useSiteConversation,
+	useIsSiteConversationCached,
 	useStartChannelThread,
 } from '@/data/queries/use-site-conversations';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
@@ -127,6 +128,7 @@ export function SiteConversationView( {
 	const site = useWorkspaceSites()?.find( ( candidate ) => candidate.id === siteId );
 	const query = useSiteConversation( site, conversationId );
 	const { data, isError, isFetching, refetch } = query;
+	const isCached = useIsSiteConversationCached( siteId, conversationId );
 	const channel = useConversationChannel( site, conversationId, data?.channelId );
 	const isChannel = !! channel && ( data?.isMain || channel.mainConversationId === conversationId );
 	const joinedThread = channel?.threads.find( ( thread ) => thread.id === conversationId );
@@ -180,6 +182,7 @@ export function SiteConversationView( {
 		// The composer is free for the next message while the agents answer this one.
 		send( id, { text: prompt.replace( mentionPattern, '@$1' ), mentions } ).catch(
 			( error: unknown ) => {
+				if ( ! isCached() ) return;
 				const arrived = error instanceof SendError && error.arrived;
 				// The text goes back in the composer, unless the next message is already there.
 				// Another failed message, of any chat, can be on its way to a composer.
@@ -196,7 +199,9 @@ export function SiteConversationView( {
 						? {
 								label: __( 'Try again' ),
 								onClick: async () => {
+									if ( ! isCached() ) return;
 									if ( error instanceof SendError && ( await error.checkArrived() ) ) return;
+									if ( ! isCached() ) return;
 									void onSend( prompt );
 								},
 						  }

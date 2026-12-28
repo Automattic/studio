@@ -1,6 +1,6 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { clearComposerDrafts } from '@/features/composer';
+import { clearComposerDrafts, hasComposerDraft, saveComposerDraft } from '@/features/composer';
 import { createFakeConnector, TEST_USER } from '@/test/fake-connector';
 import { createTestQueryClient, renderApp } from '@/test/render';
 import type { SiteConversation, SiteConversationSummary, UserPreferences } from '@/data/core';
@@ -22,7 +22,12 @@ afterEach( () => {
 	vi.useRealTimers();
 } );
 
-function setup( { multiplayer = true, path = '/', hasAgents = true } = {} ) {
+function setup( {
+	multiplayer = true,
+	path = '/',
+	hasAgents = true,
+	preferences = {} as Partial< UserPreferences >,
+} = {} ) {
 	let list: SiteConversationSummary[] = [
 		{ id: 'u1-abc', title: 'Spring menu', updatedAt: FIRST },
 		{ id: 'u1-def', updatedAt: FIRST },
@@ -36,7 +41,7 @@ function setup( { multiplayer = true, path = '/', hasAgents = true } = {} ) {
 	const connector = createFakeConnector(
 		{
 			user: TEST_USER,
-			preferences: { autoCollapseSites: false, multiplayer } as UserPreferences,
+			preferences: { autoCollapseSites: false, multiplayer, ...preferences } as UserPreferences,
 		},
 		{
 			listAccountSites: async ( provider ) =>
@@ -78,6 +83,145 @@ function setup( { multiplayer = true, path = '/', hasAgents = true } = {} ) {
 		},
 	};
 }
+
+it.each( [
+	{ supported: false, allowed: true, ready: 'Channel settings' },
+	{ supported: true, allowed: false, ready: 'No channel actions available' },
+] )(
+	'hides channel deletion when supported=$supported and allowed=$allowed',
+	async ( { supported, allowed, ready } ) => {
+		const { connector, user } = setup();
+		connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+			if ( action === 'listChannels' )
+				return [ { id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] } ];
+			if ( action === 'members' ) return { members: [], canUpdate: allowed };
+			return action === 'canDeleteChannel' ? supported : null;
+		} );
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Channel actions for Kitchen' } )
+		);
+		expect( await screen.findByRole( 'menuitem', { name: ready } ) ).toBeVisible();
+		if ( allowed )
+			await waitFor( () =>
+				expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'canDeleteChannel', {
+					site: '123',
+				} )
+			);
+		expect( screen.queryByRole( 'menuitem', { name: 'Delete channel' } ) ).not.toBeInTheDocument();
+	}
+);
+
+it( 'confirms once, keeps a failed deletion, and clears only the deleted channel and threads on retry', async () => {
+	const site = 'wpcom:123';
+	const thread = { id: 'thread', title: 'Today’s specials', updatedAt: new Date().toISOString() };
+	const kitchen = { id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [ thread ] };
+	const pantry = { id: '43', name: 'Pantry', mainConversationId: 'other', threads: [] };
+	const ids = [ 'main', 'thread', 'unfollowed', 'other' ];
+	const { connector, user, history } = setup( {
+		preferences: {
+			sidebarPins: ids.map( ( id ) => `chat:${ id }` ),
+			sidebarChatOrder: { [ site ]: ids },
+		},
+	} );
+	const first = deferred< Error >();
+	const stale = deferred< ( typeof kitchen )[] >();
+	let polling = false;
+	let attempts = 0;
+	let deleted = false;
+	const draftKey = ( id: string ) => `site-conversation:${ site }/${ id }`;
+	for ( const id of ids ) {
+		saveComposerDraft( draftKey( id ), { text: 'Draft', attachments: [] } );
+		localStorage.setItem(
+			`studio-ui-site-conversation-seen:${ site }/${ id }`,
+			JSON.stringify( FIRST )
+		);
+	}
+	connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
+		switch ( action ) {
+			case 'listChannels':
+				return deleted ? [ pantry ] : polling ? stale.promise : [ kitchen, pantry ];
+			case 'canDeleteChannel':
+				return true;
+			case 'members':
+				return { members: [], canUpdate: attempts === 0 || input?.channel === '42' };
+			case 'readChannelConversation':
+				return {
+					id: input?.conversation,
+					channelId: '42',
+					isMain: input?.conversation === 'main',
+					messages,
+				};
+			case 'listChannelThreads':
+				return input?.offset === '0'
+					? { threads: [ thread ], nextOffset: 30 }
+					: { threads: attempts === 0 ? [ { id: 'unfollowed' } ] : [], nextOffset: null };
+			case 'deleteChannel':
+				if ( ++attempts === 1 ) throw await first.promise;
+				deleted = true;
+				return { deleted: true };
+			default:
+				return null;
+		}
+	} );
+	await user.click( await row( /^Kitchen(?: Unread)?$/ ) );
+	const headerMenu = await screen.findByRole( 'button', { name: 'Channel actions' } );
+	const ask = async ( menu: HTMLElement ) => {
+		await user.click( menu );
+		await user.click( await screen.findByRole( 'menuitem', { name: 'Delete channel' } ) );
+		return screen.findByRole( 'alertdialog', { name: 'Delete Kitchen?' } );
+	};
+	const confirmation = await ask( headerMenu );
+	expect( confirmation ).toHaveAccessibleDescription(
+		/threads.*messages for everyone.*can’t be undone/i
+	);
+	expect( within( confirmation ).getByRole( 'button', { name: 'Cancel' } ) ).toHaveFocus();
+	await user.click( within( confirmation ).getByRole( 'button', { name: 'Cancel' } ) );
+	expect( attempts ).toBe( 0 );
+	await user.click( await row( /^Today’s specials/ ) );
+	const dialog = within(
+		await ask( screen.getByRole( 'button', { name: 'Channel actions for Kitchen' } ) )
+	);
+	const confirm = dialog.getByRole( 'button', { name: 'Delete' } );
+	act( () => {
+		fireEvent.click( confirm );
+		fireEvent.click( confirm );
+	} );
+	await waitFor( () => expect( attempts ).toBe( 1 ) );
+	await act( async () =>
+		first.resolve( new Error( 'The site didn’t complete the channel request.' ) )
+	);
+	expect( await dialog.findByRole( 'alert' ) ).toHaveTextContent(
+		'The site didn’t complete the channel request.'
+	);
+	expect( history.location.pathname ).toMatch( /\/conversations\/thread$/ );
+	expect( hasComposerDraft( draftKey( 'unfollowed' ) ) ).toBe( true );
+	await user.click( dialog.getByRole( 'button', { name: 'Cancel' } ) );
+	const retry = within(
+		await ask( screen.getByRole( 'button', { name: 'Channel actions for Kitchen' } ) )
+	);
+	polling = true;
+	await pass( 30_000 );
+	await user.click( retry.getByRole( 'button', { name: 'Delete' } ) );
+	await waitFor( () =>
+		expect( decodeURIComponent( history.location.pathname ) ).toBe( `/sites/${ site }` )
+	);
+	await waitFor( () =>
+		expect( screen.queryByRole( 'button', { name: 'Kitchen' } ) ).not.toBeInTheDocument()
+	);
+	await act( async () => stale.resolve( [ kitchen, pantry ] ) );
+	expect( screen.queryByRole( 'button', { name: /^Kitchen/ } ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'button', { name: /^Today’s specials/ } ) ).not.toBeInTheDocument();
+	expect( await row( /^Pantry$/ ) ).toBeVisible();
+	expect( attempts ).toBe( 2 );
+	for ( const id of ids ) {
+		expect( hasComposerDraft( draftKey( id ) ) ).toBe( id === 'other' );
+		expect(
+			localStorage.getItem( `studio-ui-site-conversation-seen:${ site }/${ id }` ) !== null
+		).toBe( id === 'other' );
+	}
+	expect( connector.state.preferences.sidebarPins ).toEqual( [ 'chat:other' ] );
+	expect( connector.state.preferences.sidebarChatOrder ).toEqual( { [ site ]: [ 'other' ] } );
+} );
 
 const pass = ( ms: number ) => act( () => vi.advanceTimersByTimeAsync( ms ) );
 const row = ( name: RegExp ) => screen.findByRole( 'button', { name } );

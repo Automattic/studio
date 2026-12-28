@@ -45,6 +45,17 @@
 }
 
 @container site-header ( max-width: 460px ) {
+	/* The name of what's open comes first; its channel is in the sidebar. */
+	.breadcrumb {
+		flex: none;
+		max-inline-size: 65%;
+	}
+
+	.breadcrumb > :is( a, button ),
+	.breadcrumb > :is( a, button ) + svg {
+		display: none;
+	}
+
 	.headerEnd {
 		flex: none;
 		max-inline-size: none;

@@ -17,7 +17,7 @@ import {
 import { getOrganizationChannels } from '@studio/common/sites/organization-channels';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Logger } from 'cli/logger';
-import { changeHomeChannel } from './index';
+import { changeHomeChannel, PLUGINS } from './index';
 
 vi.unmock( 'proper-lockfile' );
 vi.mock( '@studio/common/lib/download-file', () => ( { downloadFile: vi.fn() } ) );
@@ -59,12 +59,7 @@ it( 'reuses the main chat and archives only the deleted channel’s chats with t
 	// Existing home with both pinned plugins installed, before the MU plugin update.
 	await fs.writeFile(
 		path.join( home, 'ready.json' ),
-		JSON.stringify( {
-			plugins: [
-				'daef3c3d58d4c828ef6588ba45c4898e8d1b6a324b043dab6907affcb0e4a9b2',
-				'8976a047f0945bce69a5a8fe979908e5e53957eb6c7b9411db320b8a9d73fc66',
-			],
-		} )
+		JSON.stringify( { plugins: PLUGINS.map( ( { sha256 } ) => sha256 ) } )
 	);
 	await fs.writeFile(
 		path.join( home, 'server.json' ),

@@ -52,12 +52,18 @@ export interface Knowledge {
 }
 
 // What a bot does by itself on a schedule. Times are in seconds.
+interface AutomationSource {
+	type: string;
+	settings: Record< string, string | number | boolean >;
+}
+
 export interface Automations {
 	list(): Promise<
 		{
 			id: string;
 			name: string;
 			message: string;
+			source?: AutomationSource | null;
 			schedule: string;
 			when: string;
 			paused: boolean;
@@ -65,12 +71,24 @@ export interface Automations {
 			last: number | null;
 		}[]
 	>;
-	// The next two times a cron expression stands for. None when it's not one.
-	preview( schedule: string ): Promise< number[] >;
+	// What one can read first, with the settings of each.
+	sources(): Promise< { type: string }[] >;
+	// The next two times a cron expression stands for, none when it's not one, and what the source
+	// reads in words. Fails when that can't be read.
+	preview(
+		schedule: string,
+		source?: AutomationSource
+	): Promise< { next: number[]; reads?: string; details?: string[] } >;
 	// Adds one that writes in this chat, or changes the one with that id.
 	save(
 		id: string | undefined,
-		change: { name: string; message: string; schedule: string; when: string }
+		change: {
+			name: string;
+			message: string;
+			source?: AutomationSource;
+			schedule: string;
+			when: string;
+		}
 	): Promise< void >;
 	pause( id: string, paused: boolean ): Promise< void >;
 	delete( id: string ): Promise< void >;

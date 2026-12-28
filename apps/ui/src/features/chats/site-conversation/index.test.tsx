@@ -359,6 +359,12 @@ it.each( [ 'channel', 'thread' ] as const )(
 				connector.runSitesAction.mock.calls.filter( ( [ , action ] ) => action === 'removeMember' )
 			).toHaveLength( 2 )
 		);
+		// Following is separate from membership, and is put back when the site refuses.
+		expect(
+			connector.runSitesAction.mock.calls
+				.filter( ( [ , action ] ) => action === 'setThreadJoined' )
+				.map( ( [ , , input ] ) => input?.joined )
+		).toEqual( channel ? [] : [ 'false', 'true', 'false' ] );
 		await waitFor( () =>
 			expect( decodeURIComponent( history.location.pathname ) ).toBe( `/sites/${ site }` )
 		);
@@ -502,12 +508,16 @@ it( 'confirms once, keeps a failed deletion, and clears only the deleted channel
 			case 'canDeleteChannel':
 				return true;
 			case 'members':
-				return { members: [], canUpdate: attempts === 0 || input?.channel === '42' };
+				return {
+					members: [ { type: 'person', id: '5', name: 'Dana', inherited: false } ],
+					canUpdate: attempts === 0 || input?.channel === '42',
+				};
 			case 'readChannelConversation':
 				return {
 					id: input?.conversation,
 					channelId: input?.conversation === 'other' ? '43' : '42',
 					isMain: input?.conversation === 'main' || input?.conversation === 'other',
+					viewer: 'user:5',
 					messages,
 				};
 			case 'listChannelThreads':
@@ -526,7 +536,9 @@ it( 'confirms once, keeps a failed deletion, and clears only the deleted channel
 	const headerMenu = await screen.findByRole( 'button', { name: 'Channel actions' } );
 	const ask = async ( menu: HTMLElement ) => {
 		await user.click( menu );
-		await user.click( await screen.findByRole( 'menuitem', { name: 'Delete channel' } ) );
+		// Also after a deletion failed.
+		expect( await screen.findByRole( 'menuitem', { name: 'Leave channel' } ) ).toBeVisible();
+		await user.click( screen.getByRole( 'menuitem', { name: 'Delete channel' } ) );
 		return screen.findByRole( 'alertdialog', { name: 'Delete Kitchen?' } );
 	};
 	const confirmation = await ask( headerMenu );
@@ -1470,6 +1482,46 @@ it.each( [
 		expect( screen.getByText( 'Is the menu live?' ) ).toBeVisible();
 	}
 );
+
+it( 'starts a thread without pulling back someone who went elsewhere meanwhile', async () => {
+	const { connector, run, user, history } = setupThreads( {
+		path: '/sites/wpcom:123/conversations/main',
+	} );
+	const started = deferred< { id: string } >();
+	connector.runSitesAction.mockImplementation( async ( provider, action, input ) => {
+		if ( action === 'startChannelThread' ) return started.promise;
+		if ( action === 'readChannelConversation' && input?.conversation === 'main' )
+			return { id: 'main', channelId: '42', isMain: true, messages: [ messages[ 0 ] ] };
+		return run( provider, action, input );
+	} );
+	await user.click( await screen.findByRole( 'button', { name: 'Message actions' } ) );
+	await user.click( await screen.findByRole( 'menuitem', { name: 'Start thread' } ) );
+	await act( () => history.push( threadPath ) );
+	await screen.findByText( 'Is the menu live?' );
+	const { pathname } = history.location;
+	await act( async () => started.resolve( { id: 'new' } ) );
+	expect( history.location.pathname ).toBe( pathname );
+} );
+
+it( 'gives a failed message back when someone else wrote the same thing', async () => {
+	const { connector, run, user } = setupThreads( { path: threadPath } );
+	const same = { id: 'm9', role: 'user' as const, text: 'Yes', authorId: '7', author: 'Ana' };
+	let failed = false;
+	connector.sendSiteConversationMessage.mockImplementation( async () => {
+		failed = true;
+		throw new Error( 'Offline' );
+	} );
+	connector.runSitesAction.mockImplementation( async ( provider, action, input ) => {
+		const result = await run( provider, action, input );
+		return action === 'readChannelConversation'
+			? { ...result, viewer: 'user:5', messages: failed ? [ ...messages, same ] : messages }
+			: result;
+	} );
+	const composer = await screen.findByRole( 'combobox', { name: 'Message this thread' } );
+	await user.type( composer, 'Yes{Enter}' );
+	expect( await screen.findByText( 'Couldn’t send the message' ) ).toBeVisible();
+	await waitFor( () => expect( composer ).toHaveTextContent( 'Yes' ) );
+} );
 
 it( 'offers to retry a conversation the site can’t return', async () => {
 	const { connector, user } = setup( { path: '/' } );

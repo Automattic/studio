@@ -49,6 +49,7 @@ const channelRow = z.object( {
 	id: z.number().int().positive(),
 	name: z.string(),
 	connector: z.string(),
+	kind: z.string().optional(),
 	site_url: z.string().nullable().optional(),
 	main_session_id: id.nullable().optional(),
 	main_activity_gmt: z.string().nullable().optional(),
@@ -226,6 +227,7 @@ function channelSummary( row: z.infer< typeof channelRow > ): Omit< SiteChannel,
 	return {
 		id: String( row.id ),
 		name: row.name,
+		...( row.kind === 'direct' && { direct: true } ),
 		mainConversationId: row.main_session_id ?? null,
 		...( row.main_activity_gmt !== undefined && {
 			mainActivityAt: activity( row.main_activity_gmt ) ?? null,

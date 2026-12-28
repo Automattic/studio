@@ -91,6 +91,10 @@ export async function getSiteConversation(
 	return getConversation( agentEndpoint( auth, agentId ), conversationId );
 }
 
+// WordPress refuses any other method for an ability annotated readonly, and refuses GET for the rest.
+// The channel and session reads aren't annotated in Agents API 0.82.
+const GET_ABILITIES = [ 'agents/list-members', 'agents/list-agent-users', 'agents/list-mentions' ];
+
 // Who is in one of the site's conversations and when each bot answers, or what a bot asks to do there.
 export function runConversationAction(
 	{ token, blogId }: SiteAuth,
@@ -102,9 +106,7 @@ export function runConversationAction(
 		values,
 		async ( name, input ) => {
 			const path = `/wp-abilities/v1/abilities/${ name }/run/`;
-			// GET requires the readonly annotation, not just idempotent. In Agents API 0.73
-			// the channel and session reads are idempotent but are not annotated readonly.
-			const body = [ 'agents/list-members', 'agents/list-agent-users' ].includes( name )
+			const body = GET_ABILITIES.includes( name )
 				? await getJetpackBridge( blogId, token, path, { input } )
 				: jetpackBridgeInnerBody( await postJetpackBridge( blogId, token, path, { input } ) );
 			const result = z.object( { data: z.unknown(), error: z.undefined().optional() } );

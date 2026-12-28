@@ -66,16 +66,16 @@ import type {
 // The plugins WordPress.com installs for a site's agent too. Data Machine brings the Agents API,
 // which keeps the bots, the chats' members and who answers. Intelligence keeps the knowledge the
 // bots share.
-const PLUGINS = [
+export const PLUGINS = [
 	{
 		slug: 'data-machine',
-		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.280.1/data-machine.zip',
-		sha256: 'daef3c3d58d4c828ef6588ba45c4898e8d1b6a324b043dab6907affcb0e4a9b2',
+		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.283.0/data-machine.zip',
+		sha256: 'df3f8c75889879d4906aa7353590b9a286337823c4b3b70f60dbc27dced5e2b4',
 	},
 	{
 		slug: 'intelligence',
-		url: 'https://github.com/Automattic/intelligence/releases/download/v2.0.1/intelligence.zip',
-		sha256: '8976a047f0945bce69a5a8fe979908e5e53957eb6c7b9411db320b8a9d73fc66',
+		url: 'https://github.com/Automattic/intelligence/releases/download/v2.0.2/intelligence.zip',
+		sha256: '0b07492376d5082e3ee14c9c2a9e83c35fba202f6d0c932bd1fa4d095931c16a',
 	},
 ];
 
@@ -182,7 +182,6 @@ async function setUpHome( logger: Logger< string > ) {
 			);
 			await keepSqliteIntegrationUpdated( site.path );
 			await setUpSite(
-				// Data Machine names the site's default agent after its administrator.
 				{ ...site, adminUsername: 'studio', adminPassword: createPassword() },
 				logger,
 				{ wpVersion: DEFAULT_WORDPRESS_VERSION }
@@ -206,6 +205,22 @@ async function setUpHome( logger: Logger< string > ) {
 	] );
 	if ( exitCode !== 0 ) {
 		throw new Error( `The organization's plugins didn't start: ${ stderr.trim() }` );
+	}
+	// Studio's own agent, which a home that is being updated already has.
+	if ( ( await runHomeWp( [ 'datamachine', 'agents', 'show', 'studio' ] ) ).exitCode !== 0 ) {
+		const created = await runHomeWp( [
+			'datamachine',
+			'agents',
+			'create',
+			'studio',
+			'--name=WordPress Studio',
+			'--owner=1',
+		] );
+		if ( created.exitCode !== 0 ) {
+			throw new Error(
+				`The organization's Studio agent wasn't created: ${ created.stderr.trim() }`
+			);
+		}
 	}
 	await replaceFile(
 		getReadyPath(),
@@ -369,9 +384,13 @@ export async function deleteHomeBot( id: string ): Promise< OrganizationBot[] > 
 	return removeFromHome( { id, do: 'delete' } );
 }
 
+// Says which site a bot may be on already, for when its move is interrupted.
+const getMovePath = ( id: string ) => path.join( getOrganizationDirectory(), `moving-${ id }` );
+
 // Its automations stop with a bot that leaves the home.
 async function removeFromHome( input: { id: string; do: 'delete' | 'moved' } ) {
 	const bots = await askForBots( input );
+	await fs.rm( getMovePath( input.id ), { force: true } );
 	if ( ( await readAutomations() ).some( ( { bot } ) => bot === input.id ) ) {
 		await changeAutomations( {} );
 	}
@@ -401,11 +420,21 @@ export function getBotAutomations( bot: string, chat: string ): Automations {
 	};
 	return {
 		list: async () => ( await readAutomations() ).filter( ( item ) => item.bot === bot ),
-		preview: async ( schedule ) => {
+		sources: async () => {
 			await ensureOrganizationHome( new Logger() );
 			return z
-				.array( z.number() )
-				.parse( await askHome( { preview: schedule, do: 'automations' } ) );
+				.array( z.looseObject( { type: z.string() } ) )
+				.parse( await askHome( { sources: true, do: 'automations' } ) );
+		},
+		preview: async ( schedule, source ) => {
+			await ensureOrganizationHome( new Logger() );
+			return z
+				.object( {
+					next: z.array( z.number() ),
+					reads: z.string().optional(),
+					details: z.array( z.string() ).optional(),
+				} )
+				.parse( await askHome( { preview: schedule, source, do: 'automations' } ) );
 		},
 		save: async ( id, change ) => {
 			if ( id ) await find( id );
@@ -430,8 +459,20 @@ export async function moveHomeBot( id: string, site: string ): Promise< Organiza
 	if ( ! identifier ) {
 		throw new Error( `Not a live site: ${ site }` );
 	}
-	const bundle = z.record( z.string(), z.unknown() ).parse( await askHome( { id, do: 'export' } ) );
-	await addBotToSite( getProviderServices( provider ), identifier, { id, bundle }, APP_CLIENT );
+	const record = getMovePath( id );
+	await addBotToSite(
+		getProviderServices( provider ),
+		identifier,
+		{
+			id,
+			arriving: ( await fs.readFile( record, 'utf8' ).catch( () => '' ) ) === site,
+			setArriving: ( arriving ) =>
+				arriving ? replaceFile( record, site ) : fs.rm( record, { force: true } ),
+			export: async () =>
+				z.record( z.string(), z.unknown() ).parse( await askHome( { id, do: 'export' } ) ),
+		},
+		APP_CLIENT
+	);
 	return removeFromHome( { id, do: 'moved' } );
 }
 
@@ -491,8 +532,10 @@ const nextTurnSchema = z.object( {
 	turn: homeTurnSchema.nullable(),
 	// Whether Studio's agent answers when no bot does.
 	studioFallback: z.boolean(),
-	// For an automation: whether it was due, and whether it's paused now because it keeps failing.
+	// For an automation: whether it was due, whether what it reads couldn't be reached, and whether it's
+	// paused now because it keeps failing.
 	due: z.boolean().optional(),
+	unread: z.boolean().optional(),
 	paused: z.boolean().optional(),
 	automations: z.unknown().optional(),
 } );

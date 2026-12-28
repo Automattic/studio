@@ -16,7 +16,7 @@ import {
 import { useMediaQuery } from '@studio/ds/hooks';
 import { CollapseAllIcon, PlusIcon, SearchIcon, SquarePenIcon } from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams, useRouterState } from '@tanstack/react-router';
+import { useNavigate, useParams, useRouter, useRouterState } from '@tanstack/react-router';
 import { getProvider } from '@studio/providers';
 import { getEnvironmentLabel, getSiteType, siteAddress } from '@/data/site-environment';
 import { __, _x, sprintf } from '@wordpress/i18n';
@@ -312,12 +312,9 @@ export function SiteList( {
 			sectionBySite,
 		]
 	);
-	const { siteContent, activeChannelId } = useSidebarMultiplayer( {
-		sites: multiplayer
-			? orderedSites.filter(
-					( site ) => site.liveRemote && ( ! siteIds || siteIds.has( site.id ) )
-			  )
-			: [],
+	const { siteContent, activeChannelId, since } = useSidebarMultiplayer( {
+		sites: multiplayer ? orderedSites.filter( ( site ) => site.liveRemote ) : [],
+		siteIds,
 		active,
 		sessions: allSessions,
 		siteId: activeSiteId,
@@ -417,8 +414,12 @@ export function SiteList( {
 			setChannelExpanded( 'local', activeLocalThread, true );
 		}
 	}, [ activeLocalThread, activeSessionId ] );
+	const router = useRouter();
 	const openLocalChat = async ( channelId: string, main: boolean ) => {
+		const { href } = router.state.location;
 		const sessionId = await openOrganizationChat( channelId, main );
+		// They went elsewhere meanwhile.
+		if ( router.state.location.href !== href ) return;
 		setChannelExpanded( 'local', channelId, true );
 		onSiteOpen?.();
 		await navigate( { to: '/sessions/$sessionId', params: { sessionId } } );
@@ -599,12 +600,13 @@ export function SiteList( {
 
 	const revealSiteInGroup = ( siteId: string ) => {
 		const sectionId = sectionBySite.get( siteId );
-		const group = pins.includes( sitePinKey( siteId ) )
+		const pinned = pins.includes( sitePinKey( siteId ) );
+		const group = pinned
 			? openPinned.current
 			: sectionId
 			? openCustom.current.get( sectionId )
 			: openSites.current;
-		if ( ! matchesFilter( siteId, sectionId ) ) setFilter( 'all', sectionId );
+		if ( ! pinned && ! matchesFilter( siteId, sectionId ) ) setFilter( 'all', sectionId );
 		group?.();
 		reveal( siteId );
 	};
@@ -930,6 +932,7 @@ export function SiteList( {
 							) }
 							expanded={ expanded }
 							onToggle={ () => setChannelExpanded( 'local', channel.id, ! expanded ) }
+							since={ since }
 							unread={ main?.unread && ! active }
 							isThreadUnread={ ( thread ) => !! thread.unread }
 							onSelect={ () => openLocalChat( channel.id, true ) }

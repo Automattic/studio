@@ -151,6 +151,15 @@ it( 'sets when a running site’s bot answers in a new local chat', async () => 
 	expect( dialog.queryByRole( 'combobox' ) ).not.toBeInTheDocument();
 	expect( connector.createSession ).not.toHaveBeenCalled();
 	await user.click( dialog.getByRole( 'button', { name: 'Ledger Bot' } ) );
+	await user.click( dialog.getByRole( 'button', { name: 'More options' } ) );
+	expect( dialog.queryByText( 'Other messages it doesn’t answer' ) ).not.toBeInTheDocument();
+	await user.click( dialog.getByRole( 'combobox', { name: 'First message in the chat' } ) );
+	expect(
+		screen.queryByRole( 'option', { name: 'Answer commands only' } )
+	).not.toBeInTheDocument();
+	await user.keyboard( '{Escape}' );
+	await user.click( dialog.getByRole( 'combobox', { name: 'Messages from other bots' } ) );
+	await user.click( await screen.findByRole( 'option', { name: 'Never answer them' } ) );
 	await user.click( dialog.getByRole( 'combobox', { name: 'When Ledger answers' } ) );
 	await user.click( await screen.findByRole( 'option', { name: 'Never answers' } ) );
 	await user.click( dialog.getByRole( 'button', { name: 'Save' } ) );
@@ -159,7 +168,7 @@ it( 'sets when a running site’s bot answers in a new local chat', async () => 
 	expect( connector.getOrganizationChatMembers ).toHaveBeenCalledWith( {
 		session: id,
 		site: 'local',
-		changes: { 'local-ledger': { respond: 'never' } },
+		changes: { 'local-ledger': { respond: 'never', agents: 'never' } },
 	} );
 } );
 

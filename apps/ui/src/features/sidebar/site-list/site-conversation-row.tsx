@@ -11,7 +11,10 @@ import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
 import { MessageSquare } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { isSiteConversationUnread } from '@/data/queries/use-site-conversations';
+import {
+	isSiteConversationUnread,
+	useSiteConversationIntent,
+} from '@/data/queries/use-site-conversations';
 import type { SiteConversationSummary } from '@/data/core';
 
 export function SiteConversationRow( {
@@ -34,8 +37,10 @@ export function SiteConversationRow( {
 	actions?: ReactNode;
 } ) {
 	const navigate = useNavigate();
+	const preload = useSiteConversationIntent( siteId, conversation.id, active );
 	const button = (
 		<SidebarMenuButton
+			{ ...preload }
 			inset={ ! standalone }
 			active={ active }
 			aria-current={ active ? 'page' : undefined }

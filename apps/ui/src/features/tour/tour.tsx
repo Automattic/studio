@@ -571,13 +571,16 @@ export function Tour( {
 			return;
 		}
 		if ( step === 'create' ) {
-			if ( startBlank || blueprintDetails ) {
+			if ( startBlank ) {
 				anchor?.click();
 			} else if ( firstStep && target.nextElement ) {
 				track( 'next' );
 				showNextImmediately.current = true;
 				updateProgress( { gallery: 'design' } );
 				target.nextElement.focus();
+			} else if ( blueprintDetails ) {
+				track( 'next' );
+				anchor?.click();
 			} else {
 				dismissCreateTip();
 			}

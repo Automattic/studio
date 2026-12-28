@@ -509,11 +509,63 @@ export interface SiteConversationSummary {
 	title?: string;
 	// When its latest message was written.
 	updatedAt?: string;
+	channelId?: string;
 }
+
+export type SiteChannelBotReplies = 'per-message' | 'none' | 'existing-only';
+
+export interface SiteChannelSettings {
+	name: string;
+	visibility: 'members' | 'site';
+	botReplies: SiteChannelBotReplies | null;
+	siteUrl?: string | null;
+}
+
+export interface SiteChannel {
+	id: string;
+	name: string;
+	visibility?: SiteChannelSettings[ 'visibility' ];
+	botReplies?: SiteChannelSettings[ 'botReplies' ];
+	effectiveBotReplies?: SiteChannelBotReplies | null;
+	siteUrl?: SiteChannelSettings[ 'siteUrl' ];
+	parentId?: string | null;
+	mainConversationId: string | null;
+	threads: SiteConversationSummary[];
+}
+
+export interface SiteChannels {
+	channels: SiteChannel[];
+	addedThreads: SiteConversationSummary[];
+}
+
+export interface SiteChannelThread extends SiteConversationSummary {
+	messageCount?: number;
+	joined: boolean;
+}
+
+export interface SiteChannelThreadsPage {
+	threads: SiteChannelThread[];
+	nextOffset: number | null;
+}
+
+export type SiteChannelAction =
+	| 'listChannels'
+	| 'openChannel'
+	| 'createChannel'
+	| 'updateChannel'
+	| 'canDeleteChannel'
+	| 'deleteChannel'
+	| 'startChannelThread'
+	| 'readChannelConversation'
+	| 'listChannelThreads'
+	| 'setThreadJoined';
 
 export interface SiteConversation {
 	id: string;
+	title?: string;
 	updatedAt?: string;
+	channelId?: string;
+	isMain?: boolean;
 	messages: {
 		id: string;
 		role: 'user' | 'assistant';
@@ -522,6 +574,7 @@ export interface SiteConversation {
 		author?: string;
 		// The id of the agent that wrote it.
 		agent?: string;
+		thread?: SiteConversationSummary & { messageCount: number };
 	}[];
 }
 
@@ -969,14 +1022,8 @@ export interface CreatedSiteInvite {
 
 export type SiteInviteAction = 'invites' | 'createChannel' | 'createInvite' | 'cancelInvite';
 
-// When a bot answers in a conversation, as the site's Agents API stores it. Fields WordPress Studio
-// doesn't show pass through unchanged.
-export interface SiteBotPolicy {
-	respond?: 'always' | 'mention' | 'never';
-	// In plain words, which messages the bot answers when it answers without being mentioned.
-	criteria?: string;
-	[ field: string ]: unknown;
-}
+// Response settings are open-ended: a newer site can send fields or values we don't know yet.
+export type SiteBotPolicy = Record< string, unknown >;
 
 export interface SitePerson {
 	type: 'person';
@@ -985,7 +1032,11 @@ export interface SitePerson {
 	avatar?: string;
 }
 
-export type SiteMember =
+export type SiteMember = {
+	// False when added right there, true when they come from the channel or are there by default.
+	// Older sites don't say.
+	inherited?: boolean;
+} & (
 	| SitePerson
 	| {
 			type: 'bot';
@@ -995,15 +1046,21 @@ export type SiteMember =
 			// What applies in the conversation, and the part of it set there. The rest is inherited.
 			policy: SiteBotPolicy;
 			overrides: SiteBotPolicy;
-	  };
+	  }
+);
 
 export interface SiteMembers {
 	members: SiteMember[];
-	// Whether the user can change when the bots answer.
+	// Whether the user can add and remove members, and change when the bots answer.
 	canUpdate: boolean;
 }
 
-export type SiteMemberAction = 'members' | 'updateMember';
+export type SiteMemberAction =
+	| 'members'
+	| 'organizationMembers'
+	| 'updateMember'
+	| 'addMember'
+	| 'removeMember';
 
 export interface SiteApprovalChange {
 	// What the text is, when it isn't a replacement.

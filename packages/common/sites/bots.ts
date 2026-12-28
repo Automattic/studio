@@ -1,7 +1,9 @@
 // How WordPress Studio and the organization's home name the bots of a chat. The browser uses this too.
 
 // Studio's own agent, as the home and its chats name it.
-export const STUDIO_BOT = { id: 'studio' as const, name: 'WordPress Studio' };
+import studioIcon from './app-icon.png?inline';
+
+export const STUDIO_BOT = { id: 'studio' as const, name: 'WordPress Studio', icon: studioIcon };
 
 /** The model a bot runs on and the provider it was picked from. */
 export interface BotModel {

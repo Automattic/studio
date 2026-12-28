@@ -7,13 +7,9 @@ import type { SiteMemberAction, SiteMembers } from './types';
 // and applies the settings.
 
 // Settings this version doesn't show are kept, so saving one never drops another.
-const policySchema = z.looseObject( {
-	respond: z.enum( [ 'always', 'mention', 'never' ] ).optional(),
-	criteria: z.string().optional(),
-} );
+const policySchema = z.record( z.string(), z.unknown() );
 
-const membersSchema = z.object( {
-	can_update: z.boolean(),
+const memberListSchema = z.object( {
 	members: z.array(
 		z.object( {
 			member: z.string(),
@@ -21,19 +17,34 @@ const membersSchema = z.object( {
 			avatar_url: z.string().optional(),
 			policy: policySchema.optional(),
 			overrides: policySchema.optional(),
+			inherited: z.boolean().optional(),
 		} )
 	),
 } );
 
+const membersSchema = memberListSchema.extend( { can_update: z.boolean() } );
+const organizationPageSchema = memberListSchema.extend( { has_more: z.boolean() } );
+
 const conversation = z.string().min( 1 );
-const membersInput = z.object( { conversation } );
+// A channel's own settings, or those of one conversation.
+const scopeInput = z.union( [
+	z.object( { channel: z.string().regex( /^[1-9]\d*$/ ) } ),
+	z.object( { conversation } ),
+] );
 const updateInput = z.object( {
-	conversation,
 	bot: z.string().min( 1 ),
-	policy: z.string().transform( ( value ) => policySchema.parse( JSON.parse( value ) ) ),
+	policy: z.string().transform( ( value ) => policySchema.nullable().parse( JSON.parse( value ) ) ),
 } );
 
-const ACTIONS: readonly string[] = [ 'members', 'updateMember' ] satisfies SiteMemberAction[];
+const memberInput = z.object( { member: z.string().regex( /^(user|agent):./ ) } );
+
+const ACTIONS: readonly string[] = [
+	'members',
+	'organizationMembers',
+	'updateMember',
+	'addMember',
+	'removeMember',
+] satisfies SiteMemberAction[];
 
 export function isSiteMemberAction( name: string ): name is SiteMemberAction {
 	return ACTIONS.includes( name );
@@ -43,22 +54,34 @@ export function isSiteMemberAction( name: string ): name is SiteMemberAction {
 // the site refused with.
 export type RunAbility = ( name: string, input: object ) => Promise< unknown >;
 
+function scopeOf( input: Record< string, string > ) {
+	const target = scopeInput.parse( input );
+	return 'channel' in target
+		? { type: 'channel', id: target.channel }
+		: { type: 'session', id: target.conversation };
+}
+
 function runAction(
-	action: SiteMemberAction,
+	action: Exclude< SiteMemberAction, 'organizationMembers' >,
 	input: Record< string, string >,
 	runAbility: RunAbility
 ) {
 	if ( action === 'members' ) {
-		return runAbility( 'agents/list-members', {
-			scope: { type: 'session', id: membersInput.parse( input ).conversation },
+		return runAbility( 'agents/list-members', { scope: scopeOf( input ) } );
+	}
+	if ( action !== 'updateMember' ) {
+		return runAbility( 'agents/update-member', {
+			scope: scopeOf( input ),
+			member: memberInput.parse( input ).member,
+			operation: action === 'addMember' ? 'set' : 'remove',
 		} );
 	}
-	const { conversation: id, bot, policy } = updateInput.parse( input );
+	const { bot, policy } = updateInput.parse( input );
 	return runAbility( 'agents/update-member', {
-		scope: { type: 'session', id },
+		scope: scopeOf( input ),
 		member: `agent:${ bot }`,
 		operation: 'set',
-		policy,
+		...( policy !== null && { policy } ),
 	} );
 }
 
@@ -69,9 +92,73 @@ function failureMessage( code: string | undefined ): string {
 		case 'wordpress_user':
 			return __( 'Enter an existing WordPress user in the site’s connection settings.' );
 		case 'ability_invalid_permissions':
+		case 'agents_conversation_session_owner_forbidden':
+		case 'rest_forbidden':
 			return __( 'Your WordPress account can’t do this on the site.' );
 		default:
 			return __( 'The site didn’t complete the request.' );
+	}
+}
+
+function toMember( {
+	member,
+	name,
+	avatar_url: avatar,
+	policy,
+	overrides,
+	inherited,
+}: z.infer< typeof memberListSchema >[ 'members' ][ number ] ): SiteMembers[ 'members' ][ number ] {
+	const [ type, id ] = member.split( /:(.*)/ );
+	return type === 'agent'
+		? {
+				type: 'bot',
+				id,
+				name: name ?? id,
+				avatar,
+				policy: policy ?? {},
+				overrides: overrides ?? {},
+				inherited,
+		  }
+		: { type: 'person', id, name: name ?? __( 'Unknown person' ), avatar, inherited };
+}
+
+function organizationFailureMessage( code: string | undefined ): string {
+	switch ( code ) {
+		case 'ability_invalid_permissions':
+		case 'agents_site_roster_forbidden':
+			return __( 'Only members of the site’s team can see this list.' );
+		case 'outdated_agents_api':
+		case 'ability_invalid_input':
+		case 'agents_member_invalid_scope':
+		case 'rest_invalid_param':
+		case 'rest_no_route':
+			return __( 'Update the site’s Agents API to see the organization’s members.' );
+		default:
+			return failureMessage( code );
+	}
+}
+
+async function listOrganizationMembers( runAbility: RunAbility ): Promise< SiteMembers > {
+	const members: SiteMembers[ 'members' ] = [];
+	const limit = 100;
+	while ( true ) {
+		const output = await runAbility( 'agents/list-members', {
+			scope: { type: 'site' },
+			limit,
+			offset: members.length,
+		} );
+		const page = organizationPageSchema.safeParse( output );
+		if ( ! page.success ) {
+			throw new RemoteSiteError(
+				organizationFailureMessage( siteAbilityError( output ) ),
+				'site_members'
+			);
+		}
+		members.push( ...page.data.members.map( toMember ) );
+		if ( ! page.data.has_more ) return { members, canUpdate: false };
+		if ( ! page.data.members.length ) {
+			throw new RemoteSiteError( failureMessage( undefined ), 'site_members' );
+		}
 	}
 }
 
@@ -80,8 +167,22 @@ export async function runSiteMemberAction(
 	input: Record< string, string >,
 	runAbility: RunAbility
 ): Promise< SiteMembers | { success: true } > {
-	const output = await runAction( action, input, runAbility );
-	if ( action === 'updateMember' ) {
+	if ( action === 'organizationMembers' ) return listOrganizationMembers( runAbility );
+	let output = await runAction( action, input, runAbility );
+	let readOnly = false;
+	if (
+		action === 'members' &&
+		input.channel &&
+		[
+			'ability_invalid_permissions',
+			'agents_conversation_session_owner_forbidden',
+			'rest_forbidden',
+		].includes( siteAbilityError( output ) ?? '' )
+	) {
+		output = await runAction( action, { conversation: input.conversation }, runAbility );
+		readOnly = true;
+	}
+	if ( action !== 'members' ) {
 		const updated = z.object( { success: z.literal( true ) } ).safeParse( output );
 		if ( updated.success ) {
 			return updated.data;
@@ -90,22 +191,8 @@ export async function runSiteMemberAction(
 		const listed = membersSchema.safeParse( output );
 		if ( listed.success ) {
 			return {
-				canUpdate: listed.data.can_update,
-				members: listed.data.members.map(
-					( { member, name, avatar_url: avatar, policy, overrides } ) => {
-						const [ type, id ] = member.split( /:(.*)/ );
-						return type === 'agent'
-							? {
-									type: 'bot',
-									id,
-									name: name ?? id,
-									avatar,
-									policy: policy ?? {},
-									overrides: overrides ?? {},
-							  }
-							: { type: 'person', id, name: name ?? __( 'Unknown person' ), avatar };
-					}
-				),
+				canUpdate: ! readOnly && listed.data.can_update,
+				members: listed.data.members.map( toMember ),
 			};
 		}
 		// Versions before names and `can_update` list members without them.

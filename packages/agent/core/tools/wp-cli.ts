@@ -146,6 +146,18 @@ function getUnsupportedWpCliOptionMessage( args: string[] ): string | null {
 	return `Unsupported WP-CLI option "${ unsupportedOption }": use ASCII hyphens, for example "--porcelain", not a typographic dash.`;
 }
 
+// WordPress saves a post and then reports a failure when the template the post already has isn't one
+// the theme offers, as on every WooCommerce shop page. Its own fallback is the default template.
+function refusedCurrentTemplate( args: string[], stderr: string ): boolean {
+	return (
+		args[ 0 ] === 'post' &&
+		args[ 1 ] === 'update' &&
+		args.slice( 2 ).filter( ( arg ) => /^\d+$/.test( arg ) ).length === 1 &&
+		! args.some( ( arg ) => arg.startsWith( '--page_template=' ) ) &&
+		stderr.includes( 'Invalid page template.' )
+	);
+}
+
 // Runs the command as literal arguments, and reports its output, or throws it when it failed.
 async function runCommand( command: string, site: SiteAccess, signal?: AbortSignal ) {
 	const notes: string[] = [];
@@ -164,7 +176,13 @@ async function runCommand( command: string, site: SiteAccess, signal?: AbortSign
 			wpCliArgs,
 			site,
 			async ( args ) => {
-				const { exitCode, stdout, stderr } = await site.wpCli( args, signal );
+				let { exitCode, stdout, stderr } = await site.wpCli( args, signal );
+				if ( exitCode !== 0 && refusedCurrentTemplate( args, stderr ) ) {
+					( { exitCode, stdout, stderr } = await site.wpCli(
+						[ ...args, '--page_template=default' ],
+						signal
+					) );
+				}
 
 				let output = '';
 				if ( stdout ) {

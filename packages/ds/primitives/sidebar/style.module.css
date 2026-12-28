@@ -134,6 +134,10 @@
 		background-color: var( --hover );
 	}
 
+	.label:has( + [data-slot='notification-dot'] ) {
+		font-weight: var( --sidebar-unread-label-weight, inherit );
+	}
+
 	.label {
 		--shimmer-highlight: var( --muted-foreground );
 

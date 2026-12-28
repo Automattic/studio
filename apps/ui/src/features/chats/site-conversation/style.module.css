@@ -1,5 +1,56 @@
+.breadcrumb {
+	display: flex;
+	align-items: center;
+	gap: var( --space-1 );
+	min-inline-size: 0;
+	font-weight: var( --font-weight-medium );
+}
+
+.breadcrumb > svg {
+	flex: none;
+	color: var( --muted-foreground );
+}
+
+.breadcrumb > :is( span, a ) {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.breadcrumb a {
+	color: inherit;
+	-webkit-app-region: no-drag;
+}
+
+.breadcrumb a:is( :hover, :focus-visible ) {
+	text-decoration: underline;
+}
+
 .author {
 	align-self: flex-end;
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+
+.threadLink {
+	display: grid;
+	gap: var( --space-1 );
+	align-self: flex-end;
+	max-inline-size: 100%;
+	padding: var( --space-2 ) var( --space-3 );
+	border: 1px solid var( --border );
+	border-radius: var( --radius-md );
+	color: var( --foreground );
+	font-size: var( --text-sm );
+	overflow-wrap: anywhere;
+}
+
+.threadLink:hover,
+.threadLink:focus-visible {
+	background: var( --muted );
+}
+
+.threadDetails {
 	color: var( --muted-foreground );
 	font-size: var( --text-xs );
 }
@@ -9,6 +60,15 @@
 	align-items: center;
 	gap: var( --space-2 );
 	color: var( --muted-foreground );
+}
+
+.channelForm {
+	display: grid;
+	gap: var( --space-4 );
+}
+
+.channelOptions {
+	align-self: start;
 }
 
 .members {
@@ -33,7 +93,7 @@
 	overflow-wrap: anywhere;
 }
 
-.botRow {
+.memberRow {
 	inline-size: 100%;
 	justify-content: flex-start;
 	padding-inline: 0;
@@ -47,12 +107,36 @@
 	transition: rotate var( --motion-duration-disclosure ) var( --motion-ease-layout );
 }
 
-.botRow[aria-expanded='true'] .chevron {
+.memberRow[aria-expanded='true'] .chevron,
+.moreOptions[aria-expanded='true'] .chevron {
 	rotate: 180deg;
 }
 
 .answers {
+	display: grid;
+	gap: var( --space-4 );
 	padding-block: var( --space-2 );
+}
+
+.remove,
+.addMembers {
+	justify-self: start;
+	align-self: start;
+}
+
+.candidates {
+	display: grid;
+	gap: var( --space-1 );
+	max-block-size: 320px;
+	overflow-y: auto;
+	font-size: var( --text-sm );
+}
+
+.candidates label {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 );
+	min-block-size: var( --control-size );
 }
 
 .bot {
@@ -62,6 +146,31 @@
 
 .details {
 	color: var( --muted-foreground );
+}
+
+.moreOptions {
+	align-self: start;
+}
+
+.audience {
+	justify-content: space-between;
+}
+
+.audienceSummary {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.audienceChoices {
+	display: grid;
+	gap: var( --space-2 );
+	padding-block: var( --space-2 );
+}
+
+.audienceChoices label {
+	display: flex;
+	align-items: center;
+	gap: var( --space-2 );
 }
 
 .changes {

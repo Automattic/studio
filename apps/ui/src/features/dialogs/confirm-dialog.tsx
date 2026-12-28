@@ -1,5 +1,7 @@
 import {
+	Alert,
 	AlertDialog,
+	AlertTitle,
 	Button,
 	DialogContent,
 	DialogDescription,
@@ -8,20 +10,17 @@ import {
 	DialogTitle,
 } from '@studio/ds';
 import { __ } from '@wordpress/i18n';
-import { useRef, useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import { errorMessage } from '@/data/app-messages';
-import styles from './style.module.css';
 
-/**
- * Asks before an action on checkpoints. A quick action keeps the dialog open until it finishes,
- * showing its error there; a long one (`closeFirst`) closes it and reports its progress elsewhere.
- */
-export function CheckpointConfirmDialog( {
+export function ConfirmDialog( {
 	open,
 	title,
 	description,
 	confirmLabel,
 	closeFirst = false,
+	returnFocus,
+	onBackgroundError,
 	onConfirm,
 	onClose,
 }: {
@@ -30,51 +29,63 @@ export function CheckpointConfirmDialog( {
 	description: string;
 	confirmLabel: string;
 	closeFirst?: boolean;
+	returnFocus?: RefObject< HTMLButtonElement | null >;
+	onBackgroundError?: ( error: unknown ) => void;
 	onConfirm: () => Promise< unknown >;
 	onClose: () => void;
 } ) {
 	const cancel = useRef< HTMLButtonElement >( null );
+	const submitting = useRef( false );
+	const dismissed = useRef( false );
 	const [ pending, setPending ] = useState( false );
 	const [ error, setError ] = useState( '' );
+	const close = () => {
+		dismissed.current = true;
+		setError( '' );
+		onClose();
+	};
 	const confirm = async () => {
+		if ( submitting.current ) return;
+		submitting.current = true;
+		dismissed.current = false;
 		if ( closeFirst ) {
-			onClose();
-			void onConfirm().catch( () => undefined );
+			close();
+			try {
+				await onConfirm();
+			} catch {
+				// Long actions report their own outcome.
+			} finally {
+				submitting.current = false;
+			}
 			return;
 		}
 		setError( '' );
 		setPending( true );
 		try {
 			await onConfirm();
-			onClose();
+			if ( ! dismissed.current ) close();
 		} catch ( cause ) {
-			setError( errorMessage( cause ) );
+			if ( dismissed.current ) onBackgroundError?.( cause );
+			else setError( errorMessage( cause ) );
 		} finally {
+			submitting.current = false;
 			setPending( false );
 		}
 	};
 	return (
-		<AlertDialog
-			open={ open }
-			onOpenChange={ ( next ) => {
-				if ( ! next ) {
-					setError( '' );
-					onClose();
-				}
-			} }
-		>
-			<DialogContent layout="compact" initialFocus={ cancel }>
+		<AlertDialog open={ open } onOpenChange={ ( next ) => ! next && close() }>
+			<DialogContent layout="compact" initialFocus={ cancel } finalFocus={ returnFocus }>
 				<DialogHeader>
-					<DialogTitle className={ styles.title }>{ title }</DialogTitle>
+					<DialogTitle>{ title }</DialogTitle>
 					<DialogDescription>{ description }</DialogDescription>
 				</DialogHeader>
-				{ error ? (
-					<p className={ styles.error } role="alert">
-						{ error }
-					</p>
-				) : null }
+				{ error && (
+					<Alert variant="destructive">
+						<AlertTitle>{ error }</AlertTitle>
+					</Alert>
+				) }
 				<DialogFooter>
-					<Button ref={ cancel } disabled={ pending } onClick={ onClose }>
+					<Button ref={ cancel } disabled={ pending } onClick={ close }>
 						{ __( 'Cancel' ) }
 					</Button>
 					<Button

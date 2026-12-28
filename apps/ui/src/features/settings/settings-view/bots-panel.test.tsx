@@ -1,3 +1,4 @@
+import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
@@ -13,7 +14,8 @@ const click = ( name: string ) =>
 	fireEvent.click( within( screen.getByRole( 'dialog' ) ).getByRole( 'button', { name } ) );
 
 it( 'adds, changes and deletes a bot', async () => {
-	let bots: OrganizationBot[] = [ { id: 'studio', name: 'WordPress Studio', answers: 'always' } ];
+	let bots: OrganizationBot[] = [ { ...STUDIO_BOT, answers: 'always' } ];
+	const picture = 'data:image/png;base64,aWNvbg==';
 	const connector = createFakeConnector(
 		{
 			user: TEST_USER,
@@ -32,12 +34,14 @@ it( 'adds, changes and deletes a bot', async () => {
 						bot.id === change.id ? { ...bot, provider: change.provider, model: change.model } : bot
 					) );
 				}
-				const { id, name, job, sites, provider, model } = change;
+				const { id, name, job, sites, provider, model, icon } = change;
 				bots = id
 					? bots.map( ( bot ) =>
-							bot.id === id ? { ...bot, name, job, sites, provider, model } : bot
+							bot.id === id
+								? { ...bot, name, job, sites, provider, model, icon: icon ?? bot.icon }
+								: bot
 					  )
-					: [ ...bots, { id: 'ledger', name, job, sites, answers: 'mention' } ];
+					: [ ...bots, { id: 'ledger', name, job, sites, icon, answers: 'mention' } ];
 				return bots;
 			},
 			deleteOrganizationBot: async ( id ) => ( bots = bots.filter( ( bot ) => bot.id !== id ) ),
@@ -46,6 +50,9 @@ it( 'adds, changes and deletes a bot', async () => {
 	renderWithProviders( <BotsPanel />, { connector } );
 	const add = await screen.findByRole( 'button', { name: 'Add bot' } );
 	await waitFor( () => expect( add ).toBeEnabled() );
+
+	const studioRow = screen.getByText( STUDIO_BOT.name ).closest( '[data-settings-row]' );
+	expect( studioRow?.querySelector( 'img' ) ).toHaveAttribute( 'src', STUDIO_BOT.icon );
 
 	// Alone, WordPress Studio's own agent has only its model to change.
 	expect( screen.getByRole( 'button', { name: 'Actions for WordPress Studio' } ) ).toBeVisible();
@@ -61,9 +68,31 @@ it( 'adds, changes and deletes a bot', async () => {
 	type( 'Name', 'wordpress studio' );
 	expect( screen.getByText( 'Another bot has this name' ) ).toBeVisible();
 	type( 'Name', 'Ledger' );
+	expect( screen.queryByRole( 'button', { name: 'Remove' } ) ).not.toBeInTheDocument();
+	const decode = vi.fn( async () => ( { width: 200, height: 100, close: vi.fn() } ) );
+	vi.stubGlobal( 'createImageBitmap', decode );
+	const drawImage = vi.fn();
+	using _context = vi
+		.spyOn( HTMLCanvasElement.prototype, 'getContext' )
+		.mockReturnValue( { drawImage } as never );
+	using _encode = vi.spyOn( HTMLCanvasElement.prototype, 'toDataURL' ).mockReturnValue( picture );
+	try {
+		const input = screen.getByLabelText( 'Choose bot picture', { selector: 'input' } );
+		const picker = vi.fn();
+		input.addEventListener( 'click', picker );
+		click( 'Choose bot picture' );
+		expect( picker ).toHaveBeenCalledOnce();
+		await userEvent.upload( input, new File( [ 'photo' ], 'photo.jpg', { type: 'image/jpeg' } ) );
+		const preview = await screen.findByRole( 'button', { name: 'Change bot picture' } );
+		expect( preview.querySelector( 'img' ) ).toHaveAttribute( 'src', picture );
+		expect( drawImage ).toHaveBeenCalledWith( expect.anything(), 50, 0, 100, 100, 0, 0, 64, 64 );
+	} finally {
+		vi.unstubAllGlobals();
+	}
 	click( 'Add bot' );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
-	expect( screen.getByText( 'Track payments.' ) ).toBeVisible();
+	const ledgerRow = screen.getByText( 'Track payments.' ).closest( '[data-settings-row]' );
+	expect( ledgerRow?.querySelector( 'img' ) ).toHaveAttribute( 'src', picture );
 
 	const choose = async ( action: string, bot = 'Ledger' ) => {
 		fireEvent.click( screen.getByRole( 'button', { name: `Actions for ${ bot }` } ) );
@@ -77,6 +106,13 @@ it( 'adds, changes and deletes a bot', async () => {
 	expect( bots[ 0 ] ).toMatchObject( { answers: 'always', provider: 'wpcom', model: 'fast' } );
 
 	await choose( 'Edit' );
+	expect(
+		screen.getByRole( 'button', { name: 'Change bot picture' } ).querySelector( 'img' )
+	).toHaveAttribute( 'src', picture );
+	click( 'Remove' );
+	expect(
+		screen.getByRole( 'button', { name: 'Choose bot picture' } ).querySelector( '[data-initial]' )
+	).toHaveAttribute( 'data-initial', 'L' );
 	type( 'What should it do?', 'Send reminders.' );
 	await userEvent.click( screen.getByRole( 'checkbox', { name: 'All sites' } ) );
 	click( 'Save' );
@@ -88,7 +124,8 @@ it( 'adds, changes and deletes a bot', async () => {
 	await userEvent.click( await screen.findByRole( 'option', { name: 'Fast' } ) );
 	click( 'Save' );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
-	expect( screen.getByText( 'Send reminders.' ) ).toBeVisible();
+	const editedRow = screen.getByText( 'Send reminders.' ).closest( '[data-settings-row]' );
+	expect( editedRow?.querySelector( '[data-initial]' ) ).toHaveAttribute( 'data-initial', 'L' );
 	expect( screen.getByText( 'Only on Shop' ) ).toBeVisible();
 	expect( bots[ 1 ] ).toMatchObject( { provider: 'wpcom', model: 'fast' } );
 

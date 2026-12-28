@@ -20,25 +20,27 @@ export const botFileSchema = z.object( {
 } );
 
 const organizationBotsSchema = z.array(
-	z.object( {
-		id: z.string(),
-		name: z.string(),
-		icon: z.string().optional(),
-		// What it's there to do, in the words of whoever added it.
-		job: z.string().optional(),
-		// Which messages it answers: its response policy in the home.
-		answers: z.enum( [ 'always', 'mention', 'never', 'rule' ] ).optional(),
-		// With `rule`, the messages it answers in plain words.
-		rule: z.string().optional(),
-		// The model the bot runs on, and the provider it was picked from.
-		provider: z.string().optional(),
-		model: z.string().optional(),
-		// The home's default model, for a bot without its own.
-		fallback: z.object( { provider: z.string(), model: z.string() } ).optional(),
-		// The ids of the only sites whose chats it's in. Without them, it's in every chat.
-		sites: z.array( z.string() ).optional(),
-		files: z.array( botFileSchema ),
-	} )
+	z
+		.object( {
+			id: z.string(),
+			name: z.string(),
+			icon: z.string().optional(),
+			// What it's there to do, in the words of whoever added it.
+			job: z.string().optional(),
+			// Which messages it answers: its response policy in the home.
+			answers: z.enum( [ 'always', 'mention', 'never', 'rule' ] ).optional(),
+			// With `rule`, the messages it answers in plain words.
+			rule: z.string().optional(),
+			// The model the bot runs on, and the provider it was picked from.
+			provider: z.string().optional(),
+			model: z.string().optional(),
+			// The home's default model, for a bot without its own.
+			fallback: z.object( { provider: z.string(), model: z.string() } ).optional(),
+			// The ids of the only sites whose chats it's in. Without them, it's in every chat.
+			sites: z.array( z.string() ).optional(),
+			files: z.array( botFileSchema ),
+		} )
+		.transform( ( bot ) => ( bot.id === STUDIO_BOT.id ? { ...bot, ...STUDIO_BOT } : bot ) )
 );
 
 export type OrganizationBot = z.infer< typeof organizationBotsSchema >[ number ];
@@ -136,6 +138,15 @@ const botDraftSchema = botModelSchema.extend( {
 	id: z.string().optional(),
 	name: z.string().trim().min( 1 ),
 	job: z.string().trim(),
+	icon: z
+		.union( [
+			z.literal( '' ),
+			z
+				.string()
+				.max( 24000 )
+				.regex( /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/ ),
+		] )
+		.optional(),
 	// All sites without it.
 	sites: z.array( z.string().min( 1 ) ).min( 1 ).optional(),
 } );
@@ -167,16 +178,18 @@ async function runOrganizationCommand(
 	return bots.map( toListedBot );
 }
 
-const chatPolicySchema = z.looseObject( {
-	respond: z.enum( [ 'always', 'mention', 'never' ] ).optional(),
-	criteria: z.string().max( 1000 ).optional(),
-} );
+const chatPolicySchema = z.record( z.string(), z.unknown() );
 
 export const chatMembersInputSchema = z.object( {
 	session: z.string().uuid().optional(),
 	site: z.string().min( 1 ).optional(),
 	changes: z
-		.record( z.string().regex( /^[a-z0-9_-]{1,185}$/ ), chatPolicySchema )
+		.record( z.string().regex( /^[a-z0-9_-]{1,185}$/ ), chatPolicySchema.nullable() )
+		.refine( ( changes ) =>
+			Object.values( changes ).every(
+				( policy ) => typeof policy?.criteria !== 'string' || policy.criteria.length <= 1000
+			)
+		)
 		.refine( ( changes ) => Object.keys( changes ).length > 0 )
 		.optional(),
 } );

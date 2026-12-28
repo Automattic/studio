@@ -98,4 +98,27 @@ describe( 'save_automation', () => {
 			.catch( () => undefined );
 		expect( save ).toHaveBeenCalledTimes( saves );
 	} );
+
+	it( 'shows the feed it reads, once that can be read', async () => {
+		const feed = 'https://example.com/feed/';
+		const save = vi.fn();
+		const preview = vi.fn( async () => [ automation.next ] );
+		const ask = vi.fn( async ( [ { question } ]: { question: string }[] ) => ( {
+			[ question ]: 'Approve',
+		} ) );
+		const [ , tool ] = createAutomationTools(
+			{ list: async () => [], preview, save, pause: vi.fn(), delete: vi.fn() },
+			ask
+		);
+		const run = () => bindTool( tool, createFakeHost() ).rawHandler( { ...change, feed } as never );
+
+		await run();
+		expect( JSON.stringify( ask.mock.calls ) ).toContain( feed );
+		expect( save ).toHaveBeenCalledWith( undefined, { ...change, feed } );
+
+		preview.mockRejectedValue( new Error( 'Not found' ) );
+		await run().catch( () => undefined );
+		expect( preview ).toHaveBeenLastCalledWith( change.schedule, feed );
+		expect( ask ).toHaveBeenCalledTimes( 1 );
+	} );
 } );

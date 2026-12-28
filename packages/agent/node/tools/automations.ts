@@ -57,10 +57,11 @@ export const createAutomationTools = (
 			async () =>
 				dataResult( {
 					automations: ( await list() ).map(
-						( { id, name, message, schedule, when, ...rest } ) => ( {
+						( { id, name, message, feed, schedule, when, ...rest } ) => ( {
 							id,
 							name,
 							message,
+							feed: feed ?? undefined,
 							schedule,
 							when,
 							paused: rest.paused,
@@ -83,6 +84,12 @@ export const createAutomationTools = (
 					minLength: 1,
 					description: 'What to do on each run, in the user’s language, as they would ask you.',
 				} ),
+				feed: Type.Optional(
+					Type.String( {
+						description:
+							'The address of an RSS or Atom feed, for a job about new posts on a blog or news site. Each run reads it and sends you the posts that are new since the last one below `message`, or does nothing when there are none, which costs no credits. Leave out for a job without one.',
+					} )
+				),
 				schedule: Type.String( {
 					description:
 						'A cron expression with five fields, in the user’s own time, such as `0 9 * * 1`. At most every 15 minutes.',
@@ -94,7 +101,7 @@ export const createAutomationTools = (
 				} ),
 			},
 			async ( { automation, ...change } ) => {
-				const [ first, second ] = await preview( change.schedule );
+				const [ first, second ] = await preview( change.schedule, change.feed );
 				if ( ! first ) {
 					throw new Error( 'That schedule isn’t a cron expression with a time to come.' );
 				}
@@ -117,6 +124,15 @@ export const createAutomationTools = (
 							__( 'Next run: %s' ),
 							formatTime( first )
 						),
+						...( change.feed
+							? [
+									sprintf(
+										/* translators: %s: a web address */
+										__( 'Reads %s first. When there are no new posts, it does nothing.' ),
+										change.feed
+									),
+							  ]
+							: [] ),
 						change.message,
 						__( 'It replies in this chat, and only runs while WordPress Studio is open.' ),
 					]

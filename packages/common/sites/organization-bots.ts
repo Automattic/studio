@@ -65,6 +65,8 @@ const automationsSchema = z.array(
 		chat: z.string(),
 		// Its message to the bot on each run.
 		message: z.string(),
+		// Where it looks first. It sends the bot what's new there, and nothing when nothing is.
+		feed: z.string().nullish(),
 		// When it runs: a cron expression on the person's clock, and the same in words.
 		schedule: z.string(),
 		when: z.string(),

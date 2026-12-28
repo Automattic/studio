@@ -401,11 +401,11 @@ export function getBotAutomations( bot: string, chat: string ): Automations {
 	};
 	return {
 		list: async () => ( await readAutomations() ).filter( ( item ) => item.bot === bot ),
-		preview: async ( schedule ) => {
+		preview: async ( schedule, feed ) => {
 			await ensureOrganizationHome( new Logger() );
 			return z
 				.array( z.number() )
-				.parse( await askHome( { preview: schedule, do: 'automations' } ) );
+				.parse( await askHome( { preview: schedule, feed, do: 'automations' } ) );
 		},
 		save: async ( id, change ) => {
 			if ( id ) await find( id );
@@ -491,8 +491,10 @@ const nextTurnSchema = z.object( {
 	turn: homeTurnSchema.nullable(),
 	// Whether Studio's agent answers when no bot does.
 	studioFallback: z.boolean(),
-	// For an automation: whether it was due, and whether it's paused now because it keeps failing.
+	// For an automation: whether it was due, whether its feed couldn't be read, and whether it's
+	// paused now because it keeps failing.
 	due: z.boolean().optional(),
+	unread: z.boolean().optional(),
 	paused: z.boolean().optional(),
 	automations: z.unknown().optional(),
 } );

@@ -58,6 +58,7 @@ export interface Automations {
 			id: string;
 			name: string;
 			message: string;
+			feed?: string | null;
 			schedule: string;
 			when: string;
 			paused: boolean;
@@ -65,12 +66,13 @@ export interface Automations {
 			last: number | null;
 		}[]
 	>;
-	// The next two times a cron expression stands for. None when it's not one.
-	preview( schedule: string ): Promise< number[] >;
+	// The next two times a cron expression stands for. None when it's not one. Fails when the feed
+	// can't be read.
+	preview( schedule: string, feed?: string ): Promise< number[] >;
 	// Adds one that writes in this chat, or changes the one with that id.
 	save(
 		id: string | undefined,
-		change: { name: string; message: string; schedule: string; when: string }
+		change: { name: string; message: string; feed?: string; schedule: string; when: string }
 	): Promise< void >;
 	pause( id: string, paused: boolean ): Promise< void >;
 	delete( id: string ): Promise< void >;

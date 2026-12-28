@@ -463,10 +463,11 @@ function studio_get_automations() {
 	$found = array();
 	foreach ( studio_run( 'datamachine/get-flows', array( 'per_page' => 0 ) )['flows'] as $flow ) {
 		$steps = array_filter( $flow['flow_config'], static fn( $step ) => 'agent_message' === $step['step_type'] );
+		$reads = current( array_filter( $flow['flow_config'], static fn( $step ) => 'fetch' === $step['step_type'] ) );
 		if ( isset( $flow['scheduling_config']['studio'] ) && $steps ) {
 			$sends = reset( $steps )['handler_config'];
 			if ( ! isset( $moved[ $sends['agent'] ] ) ) {
-				$found[ $flow['flow_id'] ] = array( 'step' => (string) array_key_first( $steps ), 'sends' => $sends ) + $flow;
+				$found[ $flow['flow_id'] ] = array( 'step' => (string) array_key_first( $steps ), 'sends' => $sends, 'feed' => $reads['handler_configs']['rss']['feed_url'] ?? null ) + $flow;
 			}
 		}
 	}
@@ -485,6 +486,7 @@ function studio_list_automations() {
 		'bot'      => $flow['sends']['agent'],
 		'chat'     => $flow['scheduling_config']['studio']['chat'],
 		'message'  => $flow['sends']['message'],
+		'feed'     => $flow['feed'],
 		'schedule' => $flow['scheduling_config']['cron_expression'],
 		'when'     => $flow['scheduling_config']['studio']['when'],
 		'paused'   => ! $flow['enabled'],
@@ -493,10 +495,17 @@ function studio_list_automations() {
 	), studio_get_automations() ) );
 }
 
+// The ids of the posts in a feed now.
+function studio_read_feed( $url ) {
+	$data = studio_run( 'datamachine/fetch-rss', array( 'feed_url' => $url ) )['data'];
+	return array_map( static fn( $item ) => $item['metadata']['guid'], $data['items'] ?? array() );
+}
+
 function studio_save_automation( $input ) {
 	$schedule = array( 'interval' => 'cron', 'cron_expression' => $input['schedule'] );
-	if ( isset( $input['id'] ) ) {
-		$flow = studio_get_automation( $input['id'] );
+	$feed     = $input['feed'] ?? null;
+	$flow     = isset( $input['id'] ) ? studio_get_automation( $input['id'] ) : null;
+	if ( $flow && $feed === $flow['feed'] ) {
 		$old  = $flow['scheduling_config'];
 		studio_run( 'datamachine/update-flow-step', array( 'flow_step_id' => $flow['step'], 'flow_step_settings' => array( 'message' => $input['message'] ) + $flow['sends'] ) );
 		studio_run( 'datamachine/update-flow', array(
@@ -506,33 +515,62 @@ function studio_save_automation( $input ) {
 		) );
 		return;
 	}
-	studio_run( 'datamachine/create-pipeline', array(
+	// One that starts or stops reading a feed has other steps, so it's added again.
+	if ( $flow ) {
+		$input += array( 'bot' => $flow['sends']['agent'], 'chat' => $flow['scheduling_config']['studio']['chat'] );
+	}
+	$known = $feed ? studio_read_feed( $feed ) : array();
+	$added = studio_run( 'datamachine/create-pipeline', array(
 		'pipeline_name' => wp_slash( $input['name'] ),
 		// The home has no agent for a site's bot, so the step names it.
 		'agent_id'      => (int) ( studio_get_agents()[ $input['bot'] ]['agent_id'] ?? 0 ),
-		'workflow'      => array( 'steps' => array( array(
-			'step_type'          => 'agent_message',
-			'flow_step_settings' => array(
-				'message'    => $input['message'],
-				'agent'      => $input['bot'],
-				'session_id' => studio_home_chat( array(), studio_sync_channel( studio_get_bots() )['id'] ),
-			),
-		) ) ),
+		'workflow'      => array( 'steps' => array_merge(
+			$feed ? array( array(
+				'step_type'       => 'fetch',
+				'handler_slugs'   => array( 'rss' ),
+				'handler_configs' => array( 'rss' => array( 'feed_url' => $feed, 'max_items' => 20 ) ),
+			) ) : array(),
+			array( array(
+				'step_type'          => 'agent_message',
+				'flow_step_settings' => array(
+					'message'    => $input['message'],
+					'agent'      => $input['bot'],
+					'session_id' => studio_home_chat( array(), studio_sync_channel( studio_get_bots() )['id'] ),
+				),
+			) )
+		) ),
 		'flow_config'   => array(
 			'flow_name'         => wp_slash( $input['name'] ),
 			'scheduling_config' => $schedule + array( 'studio' => array( 'chat' => $input['chat'], 'when' => $input['when'] ) ),
 		),
 	) );
+	if ( $known ) {
+		// What's in the feed already isn't new.
+		studio_run( 'datamachine/mark-items-processed', array(
+			'flow_step_id'     => (string) array_key_first( studio_get_automation( $added['flow_id'] )['flow_config'] ),
+			'source_type'      => 'rss',
+			'item_identifiers' => $known,
+		) );
+	}
+	if ( $flow ) {
+		if ( ! $flow['enabled'] ) {
+			studio_run( 'datamachine/pause-flow', array( 'flow_id' => $added['flow_id'] ) );
+		}
+		studio_delete_automation( $flow['flow_id'] );
+	}
 }
 
 function studio_delete_automation( $id ) {
 	studio_run( 'datamachine/delete-pipeline', array( 'pipeline_id' => studio_get_automation( $id )['pipeline_id'] ) );
 }
 
-// Lists the automations after a change, or says when a schedule would run.
+// Lists the automations after a change, or says when a schedule would run and checks its feed.
 function studio_change_automations( $input ) {
 	studio_get_agents();
 	if ( isset( $input['preview'] ) ) {
+		if ( isset( $input['feed'] ) ) {
+			studio_read_feed( $input['feed'] );
+		}
 		$next  = static fn( $after ) => DataMachine\\Engine\\Scheduling\\FlowRoutines::next_cron_run( $input['preview'], $after );
 		$first = $next( time() );
 		return $first ? array_filter( array( $first, $next( $first ) ) ) : array();
@@ -659,6 +697,8 @@ function studio_take_turn( $input ) {
 	}
 	return array( 'chat' => $chat, 'turn' => $turns[0] ?? null, 'studioFallback' => $studio_fallback ?? true ) + ( isset( $input['automation'] ) ? array(
 		'due'         => $due,
+		// It failed before its message to the bot.
+		'unread'      => $due && ! $turns && $automation['feed'] && empty( datamachine_get_engine_data( (int) studio_get_runs( $automation['flow_id'] )[0]['job_id'] )['agent_message'] ),
 		'paused'      => $automation && ( $due || $ended ) && studio_pause_failing( $automation ),
 		'automations' => studio_list_automations(),
 	) : array() );

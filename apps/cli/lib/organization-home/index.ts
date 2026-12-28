@@ -58,8 +58,8 @@ import type {
 const PLUGINS = [
 	{
 		slug: 'data-machine',
-		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.280.1/data-machine.zip',
-		sha256: 'daef3c3d58d4c828ef6588ba45c4898e8d1b6a324b043dab6907affcb0e4a9b2',
+		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.283.0/data-machine.zip',
+		sha256: 'df3f8c75889879d4906aa7353590b9a286337823c4b3b70f60dbc27dced5e2b4',
 	},
 	{
 		slug: 'intelligence',

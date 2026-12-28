@@ -17,6 +17,7 @@ const memberListSchema = z.object( {
 			avatar_url: z.string().optional(),
 			policy: policySchema.optional(),
 			overrides: policySchema.optional(),
+			inherited: z.boolean().optional(),
 		} )
 	),
 } );
@@ -35,10 +36,14 @@ const updateInput = z.object( {
 	policy: z.string().transform( ( value ) => policySchema.nullable().parse( JSON.parse( value ) ) ),
 } );
 
+const memberInput = z.object( { member: z.string().regex( /^(user|agent):./ ) } );
+
 const ACTIONS: readonly string[] = [
 	'members',
 	'organizationMembers',
 	'updateMember',
+	'addMember',
+	'removeMember',
 ] satisfies SiteMemberAction[];
 
 export function isSiteMemberAction( name: string ): name is SiteMemberAction {
@@ -63,6 +68,13 @@ function runAction(
 ) {
 	if ( action === 'members' ) {
 		return runAbility( 'agents/list-members', { scope: scopeOf( input ) } );
+	}
+	if ( action !== 'updateMember' ) {
+		return runAbility( 'agents/update-member', {
+			scope: scopeOf( input ),
+			member: memberInput.parse( input ).member,
+			operation: action === 'addMember' ? 'set' : 'remove',
+		} );
 	}
 	const { bot, policy } = updateInput.parse( input );
 	return runAbility( 'agents/update-member', {
@@ -94,6 +106,7 @@ function toMember( {
 	avatar_url: avatar,
 	policy,
 	overrides,
+	inherited,
 }: z.infer< typeof memberListSchema >[ 'members' ][ number ] ): SiteMembers[ 'members' ][ number ] {
 	const [ type, id ] = member.split( /:(.*)/ );
 	return type === 'agent'
@@ -104,8 +117,9 @@ function toMember( {
 				avatar,
 				policy: policy ?? {},
 				overrides: overrides ?? {},
+				inherited,
 		  }
-		: { type: 'person', id, name: name ?? __( 'Unknown person' ), avatar };
+		: { type: 'person', id, name: name ?? __( 'Unknown person' ), avatar, inherited };
 }
 
 function organizationFailureMessage( code: string | undefined ): string {
@@ -168,7 +182,7 @@ export async function runSiteMemberAction(
 		output = await runAction( action, { conversation: input.conversation }, runAbility );
 		readOnly = true;
 	}
-	if ( action === 'updateMember' ) {
+	if ( action !== 'members' ) {
 		const updated = z.object( { success: z.literal( true ) } ).safeParse( output );
 		if ( updated.success ) {
 			return updated.data;

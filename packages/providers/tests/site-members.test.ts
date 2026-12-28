@@ -97,3 +97,15 @@ it.each( [
 		runSiteMemberAction( 'members', { conversation: 'c1' }, async () => output )
 	).rejects.toThrow( message );
 } );
+
+it.each( [
+	[ 'addMember', { channel: '42' }, 'user:7', { type: 'channel', id: '42' }, 'set' ],
+	[ 'removeMember', {}, 'agent:helper', { type: 'session', id: 'c1' }, 'remove' ],
+] as const )(
+	'changes who is in the right place (%s)',
+	async ( action, input, member, scope, operation ) => {
+		const run = vi.fn().mockResolvedValue( { success: true } );
+		await runSiteMemberAction( action, { conversation: 'c1', ...input, member }, run );
+		expect( run ).toHaveBeenCalledWith( 'agents/update-member', { scope, member, operation } );
+	}
+);

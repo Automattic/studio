@@ -81,7 +81,7 @@ People should be able to run their work in WordPress Studio the way that suits t
 
 - **What Agents API can do, WordPress Studio can do.** If a choice exists there, the app has a way to make it _(planned)_. It doesn't decide for people that they won't need it.
 - **Nothing to set up first.** The defaults work untouched, and settings stay out of sight until someone selects the thing they belong to.
-- **Common setups have a name, with the details underneath.** Most people pick "When mentioned". Someone who wants more can set each part, and a mix that matches no name shows as **Custom** _(planned)_.
+- **Common setups have a name, with the details underneath.** Most people pick "When mentioned". Someone who wants more can set each part, and a mix that matches no name shows as **Custom**.
 - **The closest setting wins.** An organization sets how its channels work, a channel can differ, and a thread can differ from its channel.
 - **Asking works too.** "Only answer when we mention you in here" changes the setting for that channel, if the person asking may change it _(planned)_.
 
@@ -242,7 +242,7 @@ A private one-to-one chat with a bot is a conversation without a channel.
 
 ### Threads work like Discord's
 
-A site's channels work this way. WordPress Studio's sidebar lists each channel with its active threads, and selecting a channel opens its main conversation. A channel's **Threads** list has all of them, and people join or leave a thread from its header. **Start thread** on a message opens one, and a message has at most one. **+** next to **Channels** makes a channel, and a channel's menu changes its name, who can see it and where bots answer, for people the site allows:
+A site's channels work this way. WordPress Studio's sidebar lists each channel with its active threads, and selecting a channel opens its main conversation. A channel's **Threads** list has all of them, and people join or leave a thread from its header. **Start thread** on a message opens one, and a message has at most one. **+** next to **Channels** makes a channel, and a channel's menu changes its name, who can see it and where bots answer, for people the site allows. They can also delete it there _(in review)_, with its threads and messages:
 
 - **A channel has a main conversation** where people talk to each other, and threads for work on one thing.
 - **A bot answers in a thread by default.** When someone's message in the main conversation is for a bot, a thread starts from that message and the bot replies there. The channel stays readable, several jobs can run at once, and each bot turn has only its own thread to read.
@@ -399,13 +399,13 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 
 ## In WordPress Studio
 
-- **Sidebar:** the organization at the top, then its channels with their threads. Someone with several organizations switches between them there. Bots and people aren't listed in the sidebar. Bots are added and changed in the Bots screen. A one-to-one chat with a bot or a person gets its own row once it's started _(planned)_. For now each site has one channel, and a live site shares it with its connected copy on the person's computer, as **Live** and **Local**. A site's other channels, and channels without a site, are _(planned)_. Each site keeps the channel it has, so nothing moves, and that channel can be renamed, linked to something else or joined by others about the same site.
+- **Sidebar:** the organization at the top, then its channels with their threads. Someone with several organizations switches between them there. Bots and people aren't listed in the sidebar. Bots are added and changed in the Bots screen. A one-to-one chat with a bot or a person gets its own row once it's started _(planned)_. Each local site has one channel, and a live site shares it with its connected copy on the person's computer, as **Live** and **Local**. A live site's own channels are listed beside it. Channels without a site are _(planned)_. Each site keeps the channel it has, so nothing moves, and that channel can be renamed, linked to something else or joined by others about the same site.
 - **Sites:** a screen with every site the organization manages, where people add a site and open it. It becomes **Sites and accounts** once the first kind of account can be connected, so the name never promises something that isn't there.
 - **Organization switcher:** appears only for someone who belongs to two or more.
 - **Conversation header:** the conversation's members, each bot with its policy. Whether each bot is online is _(planned)_.
 - **Composer:** `@` mentions a bot for that message. A chat works like a group chat: people and bots are in it, and each bot's policy decides whether it answers. There is no menu for choosing a bot or a model.
 - **Messages:** an author's name and avatar whenever a chat has more than one bot or person.
-- **Members:** each channel lists its people and bots together, and bots have a **Bot** label. The organization has the same list, with everyone in it, in the menu under its name. A filter shows only people or only bots. Someone who manages the channel selects a bot there to choose which messages it answers. Local chats have the same list.
+- **Members:** each channel lists its people and bots together, and bots have a **Bot** label. The organization has the same list, with everyone in it, in the menu under its name. A filter shows only people or only bots. Someone who manages the channel adds and removes people and bots there _(planned)_, and selects a bot to choose which messages it answers. Local chats have the same list.
 - **Bots screen:** the organization's bots, each with its job, its model, which messages it answers and which sites it's on, and the **Add bot** action. A bot can use any model from a provider the person has connected. The bots on each live site are listed too, and that site's admins manage them in WordPress. Each bot has a picture: WordPress Studio's agent has the app's icon, and people pick one for their own bots _(planned)_. Without one, a bot shows its initial. A bot's owner, runtime and access join it later _(planned)_.
 
 Local chats use the same model of members, authors and policies, so a local chat and a site chat behave alike. WordPress Studio stays in sync by asking the site what changed since its last check. Live updates come later _(planned)_.
@@ -464,9 +464,9 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
 - [ ] Channels that aren't tied to a site
 - [ ] Direct messages with a bot or a person in the sidebar
-- [ ] Deleting a channel ([agents-api#755](https://github.com/Automattic/agents-api/issues/755))
-- [ ] Adding people and bots to a single thread
-- [ ] All of a bot's answering settings, with names for the common ones ([#7244](https://github.com/Automattic/studio/issues/7244)), then changing them by asking the bot
+- [ ] Deleting a channel ([#7247](https://github.com/Automattic/studio/pull/7247), in review)
+- [ ] Adding and removing people and bots, in a channel or a single thread ([#7248](https://github.com/Automattic/studio/issues/7248))
+- [ ] Changing a bot's answering settings by asking it
 - [ ] Channels linked to several sites and accounts
 - [ ] **Add bot** on a live site
 - [ ] Moving a bot from the computer to a server

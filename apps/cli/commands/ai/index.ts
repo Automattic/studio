@@ -93,11 +93,13 @@ import {
 	readLocalSiteAbilities,
 	resolveLocalSiteAgent,
 	runLocalSiteAbility,
+	resolveSiteBotApproval,
 	runSiteBotTool,
 	saveSiteBotMemory,
 	saveSiteBotReply,
 } from 'cli/ai/local-site-agent';
 import { createAbilityTools, listPolicyAbilities } from 'cli/ai/site-ability-tools';
+import { settleHeldChange } from 'cli/ai/site-tool-approval';
 import { saveTurnCheckpoint } from 'cli/ai/turn-checkpoint';
 import {
 	resolveAiConnection,
@@ -1302,8 +1304,13 @@ export async function runCommand( options: {
 			const agentId = runs?.agentId;
 			if ( agentId && siteData ) {
 				bot.siteTools = runs.tools;
-				bot.runSiteTool = ( name, parameters, signal ) =>
-					runSiteBotTool( siteData, agentId, name, parameters, signal );
+				bot.runSiteTool = async ( name, parameters, signal ) =>
+					settleHeldChange( await runSiteBotTool( siteData, agentId, name, parameters, signal ), {
+						askUser: askUserAndPersistAnswers,
+						resolve: ( approval, decision ) =>
+							resolveSiteBotApproval( siteData, approval, decision ),
+						unattended: ui instanceof JsonAdapter && ui.unattended,
+					} );
 			}
 			// A bot from the home has the site's abilities its policy names.
 			const abilities = agentId ? [] : listPolicyAbilities( runs?.toolPolicy );

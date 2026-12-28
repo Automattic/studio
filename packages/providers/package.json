@@ -11,6 +11,7 @@
 		".": "./index.ts",
 		"./services": "./services.ts",
 		"./site-agent": "./site-agent.ts",
+		"./site-approvals": "./site-approvals.ts",
 		"./ssh-owner": "./ssh-owner.ts",
 		"./mysql-backup": "./mysql-backup.ts",
 		"./wpcom": "./wpcom.ts",

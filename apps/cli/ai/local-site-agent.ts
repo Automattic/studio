@@ -261,6 +261,26 @@ export async function runLocalSiteAbility(
 	return result ?? null;
 }
 
+/** Approves or declines a change the site held, as its administrator. */
+export async function resolveSiteBotApproval(
+	site: ConfigSite,
+	id: string,
+	decision: 'accept' | 'reject'
+): Promise< void > {
+	// Agents API takes a decision only from someone signed in, which PHP run here isn't. This command
+	// is Data Machine's way to decide as a user from the site's own computer.
+	const output = await runWpCli( site, [
+		'datamachine',
+		'pending-actions',
+		decision,
+		id,
+		`--user=${ site.adminUsername ?? DEFAULT_ADMIN_USERNAME }`,
+	] );
+	if ( output === undefined ) {
+		throw new Error( 'The site didn’t complete the request.' );
+	}
+}
+
 function assertSaved( result: unknown ) {
 	const { error } = z
 		.object( { error: z.string().optional() } )

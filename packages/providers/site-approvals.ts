@@ -53,6 +53,20 @@ function readChanges( preview: unknown, input: unknown ): SiteApprovalChange[] {
 	} ) );
 }
 
+/** What a tool answers with when the site holds its change until someone approves it. */
+export function readHeldChange(
+	result: unknown
+): Pick< SiteApproval, 'id' | 'summary' | 'changes' > | undefined {
+	const held = z
+		.object( { staged: z.literal( true ), payload: requestSchema } )
+		.safeParse( result );
+	if ( ! held.success ) {
+		return undefined;
+	}
+	const { action_id, summary, preview, apply_input } = held.data.payload;
+	return { id: action_id, summary, changes: readChanges( preview, apply_input ) };
+}
+
 function failureMessage( code: string | undefined ): string {
 	switch ( code ) {
 		case 'agents_pending_action_already_resolved':

@@ -644,6 +644,18 @@
 	line-clamp: 2;
 }
 
+.botTools {
+	display: grid;
+	gap: var( --space-4 );
+	max-height: 260px;
+	overflow-y: auto;
+}
+
+.botToolGroup {
+	display: grid;
+	gap: var( --space-2 );
+}
+
 .botSites {
 	display: grid;
 	gap: var( --space-2 );

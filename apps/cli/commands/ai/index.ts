@@ -91,6 +91,7 @@ import { z } from 'zod';
 import { refreshActiveSite } from 'cli/ai/active-site';
 import {
 	resolveLocalSiteAgent,
+	runSiteBotTool,
 	saveSiteBotMemory,
 	saveSiteBotReply,
 } from 'cli/ai/local-site-agent';
@@ -132,6 +133,7 @@ import { recordTracksEvent, TRACKS_EVENTS, type TracksEventName } from 'cli/lib/
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
 import type { SessionEntry, SessionManager } from '@earendil-works/pi-coding-agent';
+import type { SiteBotTool } from '@studio/agent/core/system-prompt';
 import type {
 	StudioCustomEntryDataMap,
 	StudioCustomEntryType,
@@ -231,10 +233,11 @@ async function resolveWpcomDefaultModel(): Promise< AiModelId > {
 // A bot WordPress Studio runs itself, wherever it lives.
 type RunnableBot = Pick<
 	OrganizationBot,
-	'id' | 'name' | 'provider' | 'model' | 'fallback' | 'files'
+	'id' | 'name' | 'provider' | 'model' | 'fallback' | 'files' | 'toolPolicy'
 > & {
-	// Its id on the chat's site, when it lives there.
+	// Its id on the chat's site and the tools it has there, when it lives there.
 	agentId?: string;
+	tools?: SiteBotTool[];
 };
 
 // Who writes a reply in a chat with the organization's bots; Studio's own agent without either.
@@ -247,6 +250,8 @@ interface Replier {
 	isFirst: boolean;
 	// What it's asked, when that's more than the chat shows.
 	message?: string;
+	// The tool policies of the bots that called it in.
+	limits?: unknown[];
 }
 
 interface ModelChoice {
@@ -1012,6 +1017,10 @@ export async function runCommand( options: {
 		let replied: StudioBotTurnData[ 'bot' ];
 		// A turn the home couldn't be told about, for the next message to end.
 		let unended: HomeTurn | undefined;
+		// A bot can't get around its limits by asking another: the one it mentions has them too, for the
+		// rest of this message, unless the user mentioned that one. A bot wrote an automation's message.
+		const limits = new Map< string, unknown[] >();
+		const askedByUser = automation ? [] : getMentions( prompt ).map( ( { id } ) => id );
 		while ( next.turn ) {
 			const turn: HomeTurn = next.turn;
 			const local = siteBots.find( ( { id } ) => id === turn.agent );
@@ -1077,6 +1086,7 @@ export async function runCommand( options: {
 					others: [ ...bots, ...siteBots, STUDIO_BOT ].filter( ( { id } ) => id !== turn.agent ),
 					isFirst: ! result,
 					message: automation && ! result ? turn.message : undefined,
+					limits: limits.get( turn.agent ),
 				} );
 				status = taken.status;
 				result = {
@@ -1095,6 +1105,8 @@ export async function runCommand( options: {
 			} finally {
 				listenForStop();
 				const text = getLastReplyText( sm.getEntries().slice( firstEntry ) );
+				const own = bot?.toolPolicy ? [ bot.toolPolicy ] : [];
+				const passedOn = [ ...own, ...( limits.get( turn.agent ) ?? [] ) ];
 				const ended: EndedHomeTurn = {
 					turn,
 					status:
@@ -1105,9 +1117,18 @@ export async function runCommand( options: {
 						.filter(
 							( id ) =>
 								id !== turn.agent &&
-								[ STUDIO_BOT, ...bots, ...siteBots ].some( ( other ) => other.id === id )
+								[ STUDIO_BOT, ...bots, ...siteBots ].some( ( other ) => other.id === id ) &&
+								// A bot with its own runtime can't be held to them.
+								( ! passedOn.length ||
+									askedByUser.includes( id ) ||
+									! siteBots.some( ( other ) => other.id === id && ! other.run ) )
 						),
 				};
+				for ( const id of ended.mentions ?? [] ) {
+					if ( passedOn.length && ! askedByUser.includes( id ) ) {
+						limits.set( id, [ ...new Set( [ ...( limits.get( id ) ?? [] ), ...passedOn ] ) ] );
+					}
+				}
 				if ( local && said && text ) {
 					// The site keeps what its bots took part in, as when it runs them itself. The next
 					// bot doesn't wait for that.
@@ -1273,6 +1294,15 @@ export async function runCommand( options: {
 			? await resolveSiteAgent( remoteSite, siteAgentOptions )
 			: resolveLocalSiteAgent( siteData, !! site?.running, siteAgentOptions );
 		const bot = runs && ( await readBotFiles( runs ) );
+		if ( bot ) {
+			bot.toolPolicies = [ runs?.toolPolicy, ...( replier?.limits ?? [] ) ];
+			const agentId = runs?.agentId;
+			if ( agentId && siteData ) {
+				bot.siteTools = runs.tools;
+				bot.runSiteTool = ( name, parameters, signal ) =>
+					runSiteBotTool( siteData, agentId, name, parameters, signal );
+			}
+		}
 		if ( bot && runs?.id === STUDIO_BOT.id ) {
 			bot.files.unshift( STUDIO_AGENT_FILE );
 		}

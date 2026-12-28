@@ -563,6 +563,8 @@ describe( 'interactive tour', () => {
 		await screen.findByRole( 'dialog', { name: 'Start from scratch' } );
 		screen.getByRole( 'button', { name: 'Skip tour' } ).focus();
 		await user.keyboard( '{Escape}' );
+		expect( readProgress().pause ).toBeFalsy();
+		await user.keyboard( '{Escape}' );
 		await waitFor( () => expect( readProgress().pause ).toBeTruthy() );
 		expect( screen.getByRole( 'dialog', { name: 'Add a WordPress' } ) ).toBeVisible();
 	} );

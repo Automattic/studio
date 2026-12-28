@@ -162,6 +162,22 @@ function renderThemeJson( data: ThemeJson ): string {
 	return JSON.stringify( data, null, '\t' ) + '\n';
 }
 
+// A Chinese, Japanese, or Korean font has over a hundred files per weight.
+const MAX_SHOWN_FONT_FACES = 24;
+
+/** theme.json as the agent sees it, where a long list of font files is only counted. */
+function shownThemeJson( content: string ): { content: string; shortened: boolean } {
+	let shortened = false;
+	const shown = JSON.parse( content, ( key, value ) => {
+		if ( key !== 'fontFace' || ! Array.isArray( value ) || value.length <= MAX_SHOWN_FONT_FACES ) {
+			return value;
+		}
+		shortened = true;
+		return `(${ value.length } font files, left out here)`;
+	} ) as ThemeJson;
+	return { content: shortened ? renderThemeJson( shown ) : content, shortened };
+}
+
 /** A base theme.json filled from the site's DESIGN.md, with its fonts downloaded into the theme. */
 async function themeJsonOf( site: SiteAccess, themeDir: string, baseJson: ThemeJson ) {
 	const tokens =
@@ -615,12 +631,21 @@ export const scaffoldThemeTool = defineTool(
 				);
 			}
 
+			let fontFilesLeftOut = false;
+			const shownFiles = themeFiles.map( ( [ relPath, content ] ) => {
+				if ( relPath !== 'theme.json' ) {
+					return `\n<file path="${ relPath }">\n${ content }</file>`;
+				}
+				const shown = shownThemeJson( content );
+				fontFilesLeftOut = shown.shortened;
+				return `\n<file path="${ relPath }">\n${ shown.content }</file>`;
+			} );
 			summaryLines.push(
 				'',
-				'The files it wrote, in full: Edit or overwrite them without reading them first.',
-				...themeFiles.map(
-					( [ relPath, content ] ) => `\n<file path="${ relPath }">\n${ content }</file>`
-				)
+				fontFilesLeftOut
+					? 'The files it wrote: Edit or overwrite them without reading them first, except theme.json, shown without its long fontFace lists. Change it with Edit, since overwriting it would lose the fonts.'
+					: 'The files it wrote, in full: Edit or overwrite them without reading them first.',
+				...shownFiles
 			);
 
 			return textResult( summaryLines.join( '\n' ) );

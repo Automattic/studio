@@ -716,7 +716,16 @@ it( 'lets a site member without a bot open a channel and post a message mentioni
 				return true;
 			case 'listChannels':
 				return channelList( [
-					{ id: '42', name: 'Kitchen', mainConversationId: null, threads: [] },
+					{
+						id: '42',
+						name: 'Kitchen',
+						mainConversationId: null,
+						// The site adds the threads a message brings its author into.
+						threads:
+							channelMessages.length > 1
+								? [ { id: 'dinner', title: 'Dinner plans', updatedAt: FIRST } ]
+								: [],
+					},
 				] );
 			case 'openChannel':
 				return { id: 'main' };
@@ -742,6 +751,7 @@ it( 'lets a site member without a bot open a channel and post a message mentioni
 
 	await waitFor( () => expect( screen.queryByText( 'Working' ) ).not.toBeInTheDocument() );
 	expect( screen.getByText( 'Thanks @Dana Baker' ) ).toBeVisible();
+	expect( await screen.findByText( 'Dinner plans' ) ).toBeVisible();
 	expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'postChannelMessage', {
 		site: '123',
 		conversation: 'main',

@@ -831,6 +831,7 @@ export function useSendToSiteConversation(
 	{ data, refetch }: ReturnType< typeof useSiteConversation >
 ) {
 	const connector = useConnector();
+	const client = useQueryClient();
 	const remote = site?.liveRemote;
 	const [ sending, setSending ] = useState< { id: string; text: string; known: Set< string > }[] >(
 		[]
@@ -874,6 +875,8 @@ export function useSendToSiteConversation(
 					} );
 				}
 				await refetch();
+				// Posting in a thread joins it.
+				void client.invalidateQueries( { queryKey: channelsKey( site.id ), exact: true } );
 			} catch ( cause ) {
 				const { data: latest } = await refetch();
 				throw new SendError( cause, hasMessage( latest, message.text, known ), async () => {

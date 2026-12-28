@@ -385,3 +385,124 @@ it.each( [ true, false ] )(
 		} );
 	}
 );
+
+async function openManagedMembers( isMain: boolean, refused: string[] = [] ) {
+	const lists: Record< string, SiteMembers[ 'members' ] > = {
+		channel: [
+			{ type: 'person', id: '5', name: 'Dana', inherited: false },
+			{ type: 'bot', id: 'baker', name: 'Baker', policy: {}, overrides: {}, inherited: false },
+		],
+		thread: [
+			{ type: 'person', id: '6', name: 'Robin', inherited: false },
+			{ type: 'bot', id: 'helper', name: 'Helper', policy: {}, overrides: {}, inherited: false },
+		],
+	};
+	const roster: SiteMembers[ 'members' ] = [
+		...lists.channel,
+		...lists.thread,
+		{ type: 'person', id: '7', name: 'Sam' },
+		{ type: 'bot', id: 'critic', name: 'Critic', policy: {}, overrides: {} },
+	];
+	const conversation = { id: 'c1', messages: [], channelId: '42', isMain, agentId: 'helper' };
+	const connector = createFakeConnector(
+		{ preferences: { multiplayer: true } },
+		{
+			listAccountSites: async ( provider ) => ( provider === 'ssh' ? [ server ] : [] ) as never,
+			listSiteConversations: async () => [],
+			getSiteConversation: async () => conversation,
+		}
+	);
+	connector.runSitesAction.mockImplementation( async ( _provider, action, input = {} ) => {
+		if ( action === 'listChannels' ) return null;
+		if ( action === 'readChannelConversation' ) return conversation;
+		if ( action === 'approvals' ) return [];
+		if ( action === 'organizationMembers' ) return { members: roster, canUpdate: false };
+		const scope = input.channel ? 'channel' : 'thread';
+		if ( action === 'members' ) {
+			const inherited = scope === 'thread' ? lists.channel : [];
+			const local = lists[ scope ];
+			return {
+				canUpdate: true,
+				members: [
+					...local,
+					...inherited
+						.filter( ( { id } ) => ! local.some( ( member ) => member.id === id ) )
+						.map( ( member ) => ( { ...member, inherited: true } ) ),
+				],
+			};
+		}
+		if ( refused.includes( input.member ) ) throw new Error( 'The site refused.' );
+		const id = input.member.split( ':' )[ 1 ];
+		lists[ scope ] = lists[ scope ].filter( ( member ) => member.id !== id );
+		if ( action === 'addMember' ) {
+			const added = roster.find( ( member ) => member.id === id )!;
+			lists[ scope ].push( { ...added, inherited: false } );
+		}
+		return { success: true };
+	} );
+	const { user } = renderApp( {
+		connector,
+		path: `/sites/ssh:${ encodeURIComponent( server.id ) }/conversations/c1`,
+	} );
+	await user.click( await screen.findByRole( 'button', { name: 'Members' } ) );
+	const dialog = within( await screen.findByRole( 'dialog', { name: 'Members' } ) );
+	await dialog.findByText( 'Dana' );
+	const changes = () =>
+		connector.runSitesAction.mock.calls
+			.filter( ( [ , action ] ) => /^(add|remove|update)Member$/.test( action ) )
+			.map( ( [ , action, input ] ) => [ action, input!.channel, input!.member ] );
+	return { user, dialog, changes, refused };
+}
+
+it.each( [ true, false ] )(
+	'adds people and bots who aren’t there yet, and retries only those refused (main chat: %s)',
+	async ( isMain ) => {
+		const { user, dialog, changes, refused } = await openManagedMembers( isMain, [
+			'agent:critic',
+		] );
+		const channel = isMain ? '42' : undefined;
+		await user.click( dialog.getByRole( 'button', { name: 'Add members' } ) );
+		await dialog.findByRole( 'checkbox', { name: /Sam/ } );
+		expect( dialog.queryByRole( 'checkbox', { name: /Dana|Baker/ } ) ).not.toBeInTheDocument();
+		expect( dialog.queryAllByRole( 'checkbox', { name: /Robin|Helper/ } ) ).toHaveLength(
+			isMain ? 2 : 0
+		);
+		expect( dialog.getByRole( 'button', { name: 'Add' } ) ).toBeDisabled();
+		await user.click( dialog.getByRole( 'checkbox', { name: /Critic/ } ) );
+		await user.type( dialog.getByRole( 'searchbox' ), 'sam' );
+		expect( dialog.getAllByRole( 'checkbox' ) ).toHaveLength( 1 );
+		await user.click( dialog.getByRole( 'checkbox', { name: /Sam/ } ) );
+		await user.click( dialog.getByRole( 'button', { name: 'Add' } ) );
+		expect( await dialog.findByRole( 'alert' ) ).toHaveTextContent( 'Couldn’t add Critic' );
+		refused.length = 0;
+		await user.click( dialog.getByRole( 'button', { name: 'Add' } ) );
+		expect( await dialog.findByRole( 'button', { name: 'Add members' } ) ).toBeVisible();
+		expect( dialog.getByText( 'Sam' ) ).toBeVisible();
+		expect( changes() ).toEqual( [
+			[ 'addMember', channel, 'agent:critic' ],
+			[ 'addMember', channel, 'user:7' ],
+			[ 'addMember', channel, 'agent:critic' ],
+		] );
+	}
+);
+
+it( 'removes someone added to a thread, but not its channel’s members or the bot it started with', async () => {
+	const { user, dialog, changes } = await openManagedMembers( false );
+	await user.click( await dialog.findByRole( 'button', { name: 'Robin' } ) );
+	expect( dialog.queryByRole( 'button', { name: 'Dana' } ) ).not.toBeInTheDocument();
+	for ( const name of [ /^Baker/, /^Helper/ ] ) {
+		await user.click( dialog.getByRole( 'button', { name } ) );
+		expect( dialog.queryByRole( 'button', { name: 'Remove from thread' } ) ).toBeNull();
+	}
+	await user.click( dialog.getByRole( 'button', { name: 'Robin' } ) );
+	await user.click( dialog.getByRole( 'button', { name: 'Remove from thread' } ) );
+	const confirm = within( await screen.findByRole( 'alertdialog', { name: 'Remove Robin?' } ) );
+	await user.click( confirm.getByRole( 'button', { name: 'Remove' } ) );
+	await waitFor( () => expect( dialog.queryByText( 'Robin' ) ).not.toBeInTheDocument() );
+	expect( changes() ).toEqual( [ [ 'removeMember', undefined, 'user:6' ] ] );
+} );
+
+it( 'doesn’t offer to add anyone to a private chat', async () => {
+	const { dialog } = await openMembers( true );
+	expect( dialog.queryByRole( 'button', { name: 'Add members' } ) ).not.toBeInTheDocument();
+} );

@@ -41,18 +41,42 @@ function SiteMembersDialog( {
 	site,
 	conversationId,
 	channelId,
+	threadOf,
+	agentId,
 	onClose,
 }: {
 	site: SiteDetails;
 	conversationId: string;
 	channelId?: string;
+	threadOf?: string;
+	agentId?: string;
 	onClose: () => void;
 } ) {
-	const { members, save } = useSiteMembers( site, conversationId, channelId );
+	const { members, save, add, remove, canRemove } = useSiteMembers(
+		site,
+		conversationId,
+		channelId,
+		threadOf
+	);
 	return (
 		<MembersDialog
 			members={ members }
 			onSave={ save }
+			// A chat that isn't in a channel is private.
+			manage={
+				channelId || threadOf
+					? {
+							site,
+							thread: ! channelId,
+							onAdd: add,
+							onRemove: remove,
+							// The bot a thread was started with always stays in it.
+							canRemove: ( member ) =>
+								canRemove( member ) &&
+								!! ( channelId || member.type === 'person' || member.id !== agentId ),
+					  }
+					: undefined
+			}
 			onClose={ onClose }
 			loadingLabel={ __( 'Connecting to your site…' ) }
 		/>
@@ -338,6 +362,8 @@ export function SiteConversationView( {
 											site={ site }
 											conversationId={ conversationId }
 											channelId={ mainChannelId }
+											threadOf={ mainChannelId ? undefined : data.channelId }
+											agentId={ data.agentId }
 											onClose={ close }
 										/>
 									) }

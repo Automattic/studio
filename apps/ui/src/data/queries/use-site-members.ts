@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useConnector } from '@/data/core';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 import type { SiteDetails } from '@/data/core';
-import type { SiteBotPolicy, SiteMemberAction, SiteMembers } from '@studio/providers';
+import type { SiteBotPolicy, SiteMember, SiteMemberAction, SiteMembers } from '@studio/providers';
 
 const membersKey = ( siteId: string | undefined, conversation: string, channel?: string ) => [
 	...SITE_CONVERSATIONS_QUERY_KEY,
@@ -11,6 +11,9 @@ const membersKey = ( siteId: string | undefined, conversation: string, channel?:
 	conversation,
 	...( channel ? [ channel ] : [] ),
 ];
+
+export const memberKey = ( { type, id }: Pick< SiteMember, 'type' | 'id' > ) =>
+	`${ type === 'bot' ? 'agent' : 'user' }:${ id }`;
 
 /** The people a message in a live site's conversation can mention, once the site says who they are. */
 export function useSitePeople(
@@ -51,8 +54,16 @@ export function useSiteOrganizationMembers( site: SiteDetails ) {
 	} );
 }
 
-/** The people and bots in a conversation a live site keeps, and when each bot answers. */
-export function useSiteMembers( site: SiteDetails, conversation: string, channel?: string ) {
+/**
+ * The people and bots in a conversation a live site keeps, and when each bot answers. `channel` is
+ * the one whose main conversation this is, and `parentChannel` the one this is a thread of.
+ */
+export function useSiteMembers(
+	site: SiteDetails,
+	conversation: string,
+	channel?: string,
+	parentChannel?: string
+) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
 	const queryKey = membersKey( site.id, conversation, channel );
@@ -75,6 +86,44 @@ export function useSiteMembers( site: SiteDetails, conversation: string, channel
 		retry: false,
 		meta: { persist: false },
 	} );
+	// Someone added to a thread who is in its channel too stays in the thread when removed from it.
+	const { data: inChannel } = useQuery( {
+		queryKey: membersKey( site.id, conversation, parentChannel ),
+		queryFn: async () => ( await run( 'members', { channel: parentChannel! } ) ) as SiteMembers,
+		enabled:
+			!! parentChannel &&
+			!! members.data?.canUpdate &&
+			members.data.members.some( ( { inherited } ) => inherited === false ),
+		staleTime: 0,
+		gcTime: 0,
+		refetchOnWindowFocus: false,
+		retry: false,
+		meta: { persist: false },
+	} );
+	const channelMembers = inChannel && new Set( inChannel.members.map( memberKey ) );
+	const canRemove = ( member: SiteMember ) =>
+		member.inherited === false &&
+		( ! parentChannel || channelMembers?.has( memberKey( member ) ) === false );
+
+	// Changes who can read the conversation, so everything shown from it is read again.
+	const refresh = () =>
+		queryClient.invalidateQueries( { queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id ] } );
+	const add = async ( added: SiteMember[] ) => {
+		const failed: { member: SiteMember; error: unknown }[] = [];
+		for ( const member of added ) {
+			try {
+				await run( 'addMember', { member: memberKey( member ) } );
+			} catch ( error ) {
+				failed.push( { member, error } );
+			}
+		}
+		await refresh();
+		return failed;
+	};
+	const remove = async ( member: SiteMember ) => {
+		await run( 'removeMember', { member: memberKey( member ) } );
+		await refresh();
+	};
 	const save = async ( policies: Record< string, SiteBotPolicy | null > ) => {
 		try {
 			for ( const [ bot, policy ] of Object.entries( policies ) ) {
@@ -86,5 +135,5 @@ export function useSiteMembers( site: SiteDetails, conversation: string, channel
 			} );
 		}
 	};
-	return { members, save };
+	return { members, save, add, remove, canRemove };
 }

@@ -56,6 +56,7 @@ import {
 	type SiteBot,
 	type ToolPromptContribution,
 } from '@studio/agent/core/system-prompt';
+import { applyToolPolicy } from '@studio/agent/core/tool-policy';
 import { assertToolCallAllowed } from '@studio/agent/node/tool-safety';
 import { resolveConversationTools } from '@studio/agent/node/tools';
 import {
@@ -812,7 +813,7 @@ function buildAgentTools(
 		userSkills,
 		liveSite: live,
 	} ) as unknown as AgentToolAny[];
-	return [
+	const tools: AgentToolAny[] = [
 		...conversationTools,
 		...piTools.map( ( tool ) =>
 			tool.name === 'Write' || tool.name === 'Edit'
@@ -823,4 +824,8 @@ function buildAgentTools(
 				: tool
 		),
 	];
+	return ( config.bot?.toolPolicies ?? [] ).reduce< AgentToolAny[] >(
+		( left, policy ) => applyToolPolicy( left, policy ),
+		tools
+	);
 }

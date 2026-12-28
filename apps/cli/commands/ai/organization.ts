@@ -120,6 +120,7 @@ export async function runBotCommand(
 		provider?: string;
 		model?: string;
 		sites?: string[];
+		tools?: string;
 	}
 ): Promise< void > {
 	await ensureOrganizationHome( logger );
@@ -224,6 +225,7 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 				.option( 'model', { type: 'string' } )
 				// Site ids, separated by commas.
 				.option( 'sites', { type: 'string' } )
+				.option( 'tools', { type: 'string' } )
 				// The live site a bot moves to.
 				.option( 'site', { type: 'string' } )
 				.option( 'path', { hidden: true } ),
@@ -238,6 +240,7 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 			provider,
 			model,
 			sites,
+			tools,
 			site,
 		} ) => {
 			try {
@@ -251,6 +254,7 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 					provider,
 					model,
 					sites: sites?.split( ',' ),
+					tools,
 					site,
 				} );
 			} catch ( error ) {

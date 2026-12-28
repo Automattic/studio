@@ -850,6 +850,25 @@ describe( 'AI runCommand — group chat', () => {
 		expect( repliers() ).toEqual( expected );
 	} );
 
+	it.each( [
+		[ 'has its limits', 'Who is due?', true ],
+		[ 'keeps its tools when the user mentioned it', '@[Studio](bot:studio) who is due?', false ],
+	] )( 'a bot that a limited one calls in %s', async ( _, message, isLimited ) => {
+		const toolPolicy = { mode: 'allow', tools: [], categories: [] };
+		( readOrganizationBots as Mock ).mockResolvedValue( [
+			{ id: 'ledger', name: 'Ledger', files: [], toolPolicy },
+		] );
+		( takeHomeTurn as Mock )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: turn( 'ledger' ) } )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: turn( 'studio' ) } )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: null } );
+		await say( message );
+
+		expect(
+			( runStudioAgentTurn as Mock ).mock.calls.map( ( [ , { bot } ] ) => bot.toolPolicies )
+		).toEqual( [ [ toolPolicy ], isLimited ? [ undefined, toolPolicy ] : [ undefined ] ] );
+	} );
+
 	it( 'keeps a message stopped while a bot reads it, and ends its turn', async () => {
 		const judged = { ...turn( 'ledger' ), judge: true, rule: 'Payments' };
 		( takeHomeTurn as Mock )

@@ -1,3 +1,5 @@
+import { READ_TOOLS_CATEGORY } from '@studio/common/sites/bot-tools';
+
 // The header each request to the home carries its secret in, and the one its answers are known by.
 export const HOME_HEADER = 'X-Studio-Organization';
 
@@ -127,6 +129,12 @@ function studio_save_bot_config( $agent_id, $input ) {
 	$config = studio_read_config( $agent_id );
 	$model  = empty( $input['model'] ) ? array() : array( 'default_provider' => $input['provider'] ?? '', 'default_model' => $input['model'] );
 	$wanted = $model + array_diff_key( $config, array( 'default_provider' => 1, 'default_model' => 1 ) );
+	if ( isset( $input['tools'] ) ) {
+		unset( $wanted['tool_policy'] );
+		if ( 'all' !== $input['tools'] ) {
+			$wanted['tool_policy'] = array( 'mode' => 'allow', 'tools' => array(), 'categories' => 'read' === $input['tools'] ? array( '${ READ_TOOLS_CATEGORY }' ) : array() );
+		}
+	}
 	if ( isset( $input['icon'] ) ) {
 		unset( $wanted['icon_url'] );
 		if ( '' !== $input['icon'] ) {
@@ -186,6 +194,7 @@ function studio_list_bots() {
 			'files' => $files['files'] ?? array(),
 		) + studio_read_bot_model( $config )
 			+ studio_read_answers( $policies[ 'agent:' . $bot['agent_slug'] ] )
+			+ ( empty( $config['tool_policy'] ) ? array() : array( 'toolPolicy' => $config['tool_policy'] ) )
 			+ ( isset( $sites[ $bot['agent_slug'] ] ) ? array( 'sites' => $sites[ $bot['agent_slug'] ] ) : array() );
 	}, $bots ) );
 	// Studio's own agent follows its policy like the others.

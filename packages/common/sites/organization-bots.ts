@@ -4,6 +4,7 @@ import { runCliCommand, type ExecuteCliCommand } from '@studio/common/lib/cli-pr
 import { pathExists } from '@studio/common/lib/fs-utils';
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
+import { BOT_TOOL_ACCESS } from '@studio/common/sites/bot-tools';
 import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { z } from 'zod';
 
@@ -38,6 +39,8 @@ const organizationBotsSchema = z.array(
 			fallback: z.object( { provider: z.string(), model: z.string() } ).optional(),
 			// The ids of the only sites whose chats it's in. Without them, it's in every chat.
 			sites: z.array( z.string() ).optional(),
+			// Which tools it may use, as the Agents API writes it (bot-tools.ts). All of them without it.
+			toolPolicy: z.unknown().optional(),
 			files: z.array( botFileSchema ),
 		} )
 		.transform( ( bot ) => ( bot.id === STUDIO_BOT.id ? { ...bot, ...STUDIO_BOT } : bot ) )
@@ -132,7 +135,17 @@ export async function saveOrganizationBots( listed: unknown ): Promise< Organiza
 // What the apps show of a bot.
 export type ListedBot = Pick<
 	OrganizationBot,
-	'id' | 'name' | 'icon' | 'job' | 'answers' | 'rule' | 'provider' | 'model' | 'fallback' | 'sites'
+	| 'id'
+	| 'name'
+	| 'icon'
+	| 'job'
+	| 'answers'
+	| 'rule'
+	| 'provider'
+	| 'model'
+	| 'fallback'
+	| 'sites'
+	| 'toolPolicy'
 >;
 
 // The home's default model without them.
@@ -156,6 +169,8 @@ const botDraftSchema = botModelSchema.extend( {
 		.optional(),
 	// All sites without it.
 	sites: z.array( z.string().min( 1 ) ).min( 1 ).optional(),
+	// What it may use stays as it is without it.
+	tools: z.enum( BOT_TOOL_ACCESS ).optional(),
 } );
 /** Which messages a bot answers, Studio's own agent included. Saved on its own. */
 const botAnswersSchema = z.discriminatedUnion( 'answers', [

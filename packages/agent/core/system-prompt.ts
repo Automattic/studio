@@ -87,6 +87,9 @@ export interface SiteBot {
 	// What it shares with the organization's other bots.
 	knowledge?: Knowledge;
 	automations?: Automations;
+	// What limits its tools (tool-policy.ts): its own policy, and those of the bots that called it in.
+	// It has only what each of them allows.
+	toolPolicies?: unknown[];
 }
 
 /** How a bot decides whether a message that mentions no one is one it answers. */

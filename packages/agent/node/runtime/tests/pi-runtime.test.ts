@@ -547,6 +547,25 @@ describe( 'pi runtime', () => {
 		expect( mocks.customMessages ).toEqual( [] );
 	} );
 
+	it( 'gives a bot only the tools each of its policies allows', async () => {
+		await runRuntime( {
+			prompt: 'hello',
+			model: 'fast',
+			session: newSession(),
+			bot: {
+				name: 'Ledger',
+				files: [],
+				toolPolicies: [
+					{ mode: 'allow', tools: [ 'Read', 'Bash' ] },
+					{ mode: 'deny', tools: [ 'Bash' ] },
+				],
+			},
+		} );
+		const { customTools, tools } = mocks.createdSessions[ 0 ].options;
+		expect( customTools?.map( ( tool ) => tool.name ).sort() ).toEqual( [ 'Read', 'Skill' ] );
+		expect( [ ...( tools ?? [] ) ].sort() ).toEqual( [ 'Read', 'Skill' ] );
+	} );
+
 	it( 'offers generate_images only when the host has an image generator', async () => {
 		const toolNames = ( index: number ) =>
 			( ( mocks.createdSessions[ index ].options.customTools ?? [] ) as { name: string }[] ).map(

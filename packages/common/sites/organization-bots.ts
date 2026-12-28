@@ -170,7 +170,7 @@ const botDraftSchema = botModelSchema.extend( {
 	// All sites without it.
 	sites: z.array( z.string().min( 1 ) ).min( 1 ).optional(),
 	// What it may use stays as it is without it.
-	tools: z.enum( BOT_TOOL_ACCESS ).optional(),
+	tools: z.union( [ z.enum( BOT_TOOL_ACCESS ), z.array( z.string().min( 1 ) ) ] ).optional(),
 } );
 /** Which messages a bot answers, Studio's own agent included. Saved on its own. */
 const botAnswersSchema = z.discriminatedUnion( 'answers', [

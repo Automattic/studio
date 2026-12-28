@@ -3,11 +3,104 @@
 
 /** The category of the tools that look at sites and files without changing them. */
 export const READ_TOOLS_CATEGORY = 'studio-read';
+/** The category of its memory, what the bots share, its automations and its skills. */
+export const OWN_TOOLS_CATEGORY = 'studio-own';
 
-/** The choices the Bots screen offers. Finer ones wouldn't hold: a bot that can write a file or run
- * a command can do everything the others do. */
+/** Added to the name of a tool that can also change things: only its calls that look. */
+export const READS_ONLY = ':read';
+
+/**
+ * Studio's tools as the Bots screen offers them. Tools that are no use apart share a choice.
+ * `anything` marks the ones that can do whatever the others do, however few a bot has.
+ */
+export const BOT_TOOL_CHOICES = {
+	memory: { group: 'own', tools: [ 'save_memory' ] },
+	readKnowledge: { group: 'own', tools: [ 'read_knowledge' ] },
+	saveKnowledge: { group: 'own', tools: [ 'save_knowledge' ] },
+	automations: {
+		group: 'own',
+		tools: [ 'list_automations', 'save_automation', 'change_automation' ],
+	},
+	skills: { group: 'own', tools: [ 'Skill' ] },
+	readFiles: { group: 'read', tools: [ 'Read', 'Grep', 'Glob', 'Ls' ] },
+	readWordPress: { group: 'read', tools: [ `wp_cli${ READS_ONLY }` ] },
+	listSites: {
+		group: 'read',
+		tools: [ 'site_list', 'site_info', 'site_connected_remote_sites', 'preview_list' ],
+	},
+	lookAtPages: {
+		group: 'read',
+		tools: [ `take_screenshot${ READS_ONLY }`, 'inspect_design', 'refresh_browser' ],
+	},
+	checkSpeed: { group: 'read', tools: [ 'need_for_speed' ] },
+	checkSeo: { group: 'read', tools: [ 'rank_me_up' ] },
+	searchChats: { group: 'read', tools: [ 'search_chats' ] },
+	findDomains: { group: 'read', tools: [ 'domain_lookup' ] },
+	changeFiles: { group: 'change', tools: [ 'Write', 'Edit' ], anything: true },
+	runCommands: { group: 'change', tools: [ 'Bash' ], anything: true },
+	changeWordPress: { group: 'change', tools: [ 'wp_cli' ], anything: true },
+	designPages: {
+		group: 'change',
+		tools: [
+			'scaffold_theme',
+			'pick_design',
+			'compose_sections',
+			'present_design_options',
+			'install_taxonomy_scripts',
+			'take_screenshot',
+			'validate_blocks',
+			'design_models',
+			'settle_brand',
+			'paint_heroes',
+			'paint_sections',
+			'answer_design',
+			'cut_pictures',
+			'prepare_page',
+			'check_page',
+			'publish_page',
+		],
+	},
+	generateImages: { group: 'change', tools: [ 'generate_images' ] },
+	createSites: { group: 'change', tools: [ 'site_create' ] },
+	runSites: { group: 'change', tools: [ 'site_set', 'site_start', 'site_stop' ] },
+	deleteSites: { group: 'change', tools: [ 'site_delete' ] },
+	moveSites: { group: 'change', tools: [ 'site_import', 'site_export' ] },
+	sharePreviews: {
+		group: 'change',
+		tools: [ 'preview_create', 'preview_update', 'preview_delete' ],
+	},
+	pushSites: { group: 'change', tools: [ 'site_push' ] },
+	pullSites: { group: 'change', tools: [ 'site_pull' ] },
+	changeLiveSites: { group: 'change', tools: [ 'wpcom_request' ] },
+	changeDomains: { group: 'change', tools: [ 'domain_change' ] },
+	saveSkills: { group: 'change', tools: [ 'save_skill' ] },
+	askForNotes: { group: 'change', tools: [ 'open_annotation_browser' ] },
+	offerChats: { group: 'change', tools: [ 'offer_new_chat' ] },
+	sendFeedback: { group: 'change', tools: [ 'send_feedback' ] },
+} satisfies Record<
+	string,
+	{ group: 'own' | 'read' | 'change'; tools: string[]; anything?: boolean }
+>;
+export type BotToolChoice = keyof typeof BOT_TOOL_CHOICES;
+
+const toolsIn = ( group: 'own' | 'read' ) =>
+	Object.values( BOT_TOOL_CHOICES ).flatMap( ( choice ) =>
+		choice.group === group ? choice.tools : []
+	);
+export const OWN_TOOLS = toolsIn( 'own' );
+export const READ_TOOLS = toolsIn( 'read' );
+
+/** The choices that need no list. */
 export const BOT_TOOL_ACCESS = [ 'all', 'read', 'chat' ] as const;
 export type BotToolAccess = ( typeof BOT_TOOL_ACCESS )[ number ];
+export const isBotToolAccess = ( value: string ): value is BotToolAccess =>
+	( BOT_TOOL_ACCESS as readonly string[] ).includes( value );
+
+/** The categories each choice allows. */
+export const ACCESS_CATEGORIES = {
+	read: [ OWN_TOOLS_CATEGORY, READ_TOOLS_CATEGORY ],
+	chat: [ OWN_TOOLS_CATEGORY ],
+};
 
 export interface ToolPolicy {
 	mode: 'allow' | 'deny';
@@ -40,8 +133,25 @@ export function getBotToolAccess( policy: unknown ): BotToolAccess | undefined {
 	if ( parsed.mode === 'deny' || parsed.tools.length ) {
 		return undefined;
 	}
-	if ( ! parsed.categories.length ) {
-		return 'chat';
-	}
-	return parsed.categories.every( ( name ) => name === READ_TOOLS_CATEGORY ) ? 'read' : undefined;
+	const categories = [ ...parsed.categories ].sort().join();
+	return ( [ 'read', 'chat' ] as const ).find(
+		( access ) => [ ...ACCESS_CATEGORIES[ access ] ].sort().join() === categories
+	);
+}
+
+/** The tools an `allow` policy names, with those of its categories. None for one that isn't a plain list. */
+export function listPolicyTools( policy: unknown ): string[] | undefined {
+	const parsed = parseToolPolicy( policy );
+	const known: Record< string, string[] > = {
+		[ OWN_TOOLS_CATEGORY ]: OWN_TOOLS,
+		[ READ_TOOLS_CATEGORY ]: READ_TOOLS,
+	};
+	return parsed?.mode === 'allow' && parsed.categories.every( ( name ) => name in known )
+		? [
+				...new Set( [
+					...parsed.categories.flatMap( ( name ) => known[ name ] ),
+					...parsed.tools,
+				] ),
+		  ]
+		: undefined;
 }

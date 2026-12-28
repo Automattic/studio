@@ -59,6 +59,7 @@ import {
 import { applyToolPolicy } from '@studio/agent/core/tool-policy';
 import { assertToolCallAllowed } from '@studio/agent/node/tool-safety';
 import { resolveConversationTools } from '@studio/agent/node/tools';
+import { createSiteBotTools } from '@studio/agent/node/tools/site-bot-tools';
 import {
 	findLastAssistant,
 	getAgentEndTurnResult,
@@ -813,7 +814,8 @@ function buildAgentTools(
 		userSkills,
 		liveSite: live,
 	} ) as unknown as AgentToolAny[];
-	const tools: AgentToolAny[] = [
+	const siteTools = config.bot ? createSiteBotTools( config.bot ) : [];
+	const studioTools: AgentToolAny[] = [
 		...conversationTools,
 		...piTools.map( ( tool ) =>
 			tool.name === 'Write' || tool.name === 'Edit'
@@ -823,6 +825,11 @@ function buildAgentTools(
 				  } )
 				: tool
 		),
+	];
+	// A policy the site wrote means the site's tool when both have one of that name.
+	const tools = [
+		...studioTools.filter( ( { name } ) => ! siteTools.some( ( tool ) => tool.name === name ) ),
+		...siteTools,
 	];
 	return ( config.bot?.toolPolicies ?? [] ).reduce< AgentToolAny[] >(
 		( left, policy ) => applyToolPolicy( left, policy ),

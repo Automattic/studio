@@ -90,6 +90,22 @@ export interface SiteBot {
 	// What limits its tools (tool-policy.ts): its own policy, and those of the bots that called it in.
 	// It has only what each of them allows.
 	toolPolicies?: unknown[];
+	// The tools the site it lives on gives it, which the site runs as the bot.
+	siteTools?: SiteBotTool[];
+	runSiteTool?(
+		name: string,
+		parameters: Record< string, unknown >,
+		signal?: AbortSignal
+	): Promise< unknown >;
+}
+
+export interface SiteBotTool {
+	name: string;
+	label: string;
+	description: string;
+	// A JSON Schema.
+	parameters: Record< string, unknown >;
+	readonly: boolean;
 }
 
 /** How a bot decides whether a message that mentions no one is one it answers. */
@@ -174,7 +190,7 @@ export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): str
 
 ${ SHARED_RULES }
 
-${ tools }${ userInstructions }${ buildBotSection( options.bot ) }
+${ tools }${ userInstructions }${ buildBotSection( options.bot, options.tools ) }
 `;
 	}
 
@@ -193,11 +209,12 @@ ${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ tools }${
 `;
 }
 
-function buildBotSection( bot: SiteBot ): string {
-	const memory = bot.saveMemory
+function buildBotSection( bot: SiteBot, tools: ToolPromptContribution[] = [] ): string {
+	const has = ( name: string ) => tools.some( ( tool ) => tool.name === name );
+	const memory = has( 'save_memory' )
 		? ' Your own files outlast this chat: when you learn something worth keeping, or the user asks you to remember it, save it with save_memory before you say you will remember it.'
 		: '';
-	const knowledge = bot.knowledge
+	const knowledge = has( 'read_knowledge' )
 		? ' What all the user’s bots know is in shared documents. When a request depends on the user’s business, clients, style or decisions, look there with read_knowledge first, even if your memory has an answer: your notes may be out of date, and the documents are right when they differ.'
 		: '';
 	return `

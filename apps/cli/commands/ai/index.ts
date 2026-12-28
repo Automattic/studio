@@ -91,6 +91,7 @@ import { z } from 'zod';
 import { refreshActiveSite } from 'cli/ai/active-site';
 import {
 	resolveLocalSiteAgent,
+	runSiteBotTool,
 	saveSiteBotMemory,
 	saveSiteBotReply,
 } from 'cli/ai/local-site-agent';
@@ -132,6 +133,7 @@ import { recordTracksEvent, TRACKS_EVENTS, type TracksEventName } from 'cli/lib/
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
 import type { SessionEntry, SessionManager } from '@earendil-works/pi-coding-agent';
+import type { SiteBotTool } from '@studio/agent/core/system-prompt';
 import type {
 	StudioCustomEntryDataMap,
 	StudioCustomEntryType,
@@ -233,8 +235,9 @@ type RunnableBot = Pick<
 	OrganizationBot,
 	'id' | 'name' | 'provider' | 'model' | 'fallback' | 'files' | 'toolPolicy'
 > & {
-	// Its id on the chat's site, when it lives there.
+	// Its id on the chat's site and the tools it has there, when it lives there.
 	agentId?: string;
+	tools?: SiteBotTool[];
 };
 
 // Who writes a reply in a chat with the organization's bots; Studio's own agent without either.
@@ -1274,6 +1277,12 @@ export async function runCommand( options: {
 		const bot = runs && ( await readBotFiles( runs ) );
 		if ( bot ) {
 			bot.toolPolicies = [ runs?.toolPolicy, ...( replier?.limits ?? [] ) ];
+			const agentId = runs?.agentId;
+			if ( agentId && siteData ) {
+				bot.siteTools = runs.tools;
+				bot.runSiteTool = ( name, parameters, signal ) =>
+					runSiteBotTool( siteData, agentId, name, parameters, signal );
+			}
 		}
 		if ( bot && runs?.id === STUDIO_BOT.id ) {
 			bot.files.unshift( STUDIO_AGENT_FILE );

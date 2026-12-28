@@ -35,7 +35,6 @@ import {
 	getAiModels,
 	getProviderAccountLabel,
 } from '@studio/providers';
-import { getBotToolAccess, type BotToolAccess } from '@studio/common/sites/bot-tools';
 import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -57,6 +56,7 @@ import { getSiteDisplayName } from '@/data/site-display-name';
 import { AgentAvatar } from '@/lib/agent-avatar';
 import { AutomationsGroup } from './automations-group';
 import { BotAvatar } from './bot-avatar';
+import { useBotToolsField } from './bot-tools-field';
 import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
 import styles from './style.module.css';
 import type { OrganizationBot, SiteDetails } from '@/data/core';
@@ -129,24 +129,6 @@ function useBotModelField( bot: OrganizationBot | undefined, disabled: boolean )
 		),
 	};
 }
-
-const getToolOptions = (): { value: BotToolAccess; label: string; description: string }[] => [
-	{
-		value: 'all',
-		label: __( 'Everything' ),
-		description: __( 'It can change sites and files, and run commands.' ),
-	},
-	{
-		value: 'read',
-		label: __( 'Look only' ),
-		description: __( 'It can read sites and files, but not change them.' ),
-	},
-	{
-		value: 'chat',
-		label: __( 'Chat only' ),
-		description: __( 'It has its memory, and what your bots share.' ),
-	},
-];
 
 // The first save sets the bots' WordPress up. Until then nothing says what Studio's own agent answers.
 function SetupProgress( { bots, saving }: { bots: OrganizationBot[]; saving: boolean } ) {
@@ -278,8 +260,7 @@ function BotFormDialog( {
 	const picture = icon ?? bot?.icon;
 	const pictureLabel = picture ? __( 'Change bot picture' ) : __( 'Choose bot picture' );
 	const model = useBotModelField( bot, save.isPending );
-	// Limits written elsewhere are none of the choices, and stay until one is picked.
-	const [ tools, setTools ] = useState( getBotToolAccess( bot?.toolPolicy ) );
+	const tools = useBotToolsField( bot?.toolPolicy, save.isPending );
 	const sites = useBotSites();
 	const [ allSites, setAllSites ] = useState( ! bot?.sites );
 	const [ chosen, setChosen ] = useState( bot?.sites ?? [] );
@@ -331,7 +312,7 @@ function BotFormDialog( {
 									job: job.trim(),
 									icon,
 									...model.choice,
-									tools,
+									tools: tools.tools,
 									sites: allSites ? undefined : chosenSites,
 								},
 								{ onSuccess: onClose }
@@ -433,17 +414,7 @@ function BotFormDialog( {
 						<FieldError id={ `${ id }-job-error` }>{ jobError }</FieldError>
 					</Field>
 					{ model.field }
-					<Field orientation="horizontal">
-						<FieldTitle>{ __( 'Tools' ) }</FieldTitle>
-						<SettingsSelect
-							label={ __( 'Tools' ) }
-							value={ tools ?? null }
-							options={ getToolOptions() }
-							placeholder={ __( 'Custom' ) }
-							disabled={ save.isPending }
-							onChange={ setTools }
-						/>
-					</Field>
+					{ tools.field }
 					<Field
 						role="group"
 						aria-labelledby={ `${ id }-sites` }

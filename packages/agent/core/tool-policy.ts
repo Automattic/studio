@@ -1,23 +1,19 @@
-import { parseToolPolicy, READ_TOOLS_CATEGORY } from '@studio/common/sites/bot-tools';
+import {
+	OWN_TOOLS,
+	OWN_TOOLS_CATEGORY,
+	parseToolPolicy,
+	READ_TOOLS,
+	READ_TOOLS_CATEGORY,
+	READS_ONLY,
+} from '@studio/common/sites/bot-tools';
 import { splitCommandArgs } from '@studio/agent/core/tools/wp-cli';
 import type { AgentTool } from '@earendil-works/pi-agent-core';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyTool = AgentTool< any >;
 
-// A bot has these whatever its policy says: talking to the user, and its own memory, knowledge and
-// automations. An automation's turns have the same limits.
-const OWN_TOOLS = new Set( [
-	'AskUserQuestion',
-	'confirm_action',
-	'Skill',
-	'save_memory',
-	'read_knowledge',
-	'save_knowledge',
-	'list_automations',
-	'save_automation',
-	'change_automation',
-] );
+// Asking the user something is part of the chat, so a bot has these whatever its policy says.
+const CHAT_TOOLS = new Set( [ 'AskUserQuestion', 'confirm_action' ] );
 
 // WP-CLI commands that only read, as the words they start with.
 const READING_COMMANDS = new Set( [
@@ -61,27 +57,12 @@ function readsWithWpCli( command: string ): boolean {
 	);
 }
 
-// The tools that only look, by name, so a new one is left out until it's added here. One whose calls
-// can also change something says which calls don't.
-const READ_TOOLS = new Map< string, true | ( ( params: Record< string, unknown > ) => boolean ) >( [
-	[ 'Read', true ],
-	[ 'Grep', true ],
-	[ 'Glob', true ],
-	[ 'Ls', true ],
-	[ 'site_list', true ],
-	[ 'site_info', true ],
-	[ 'site_connected_remote_sites', true ],
-	[ 'preview_list', true ],
-	[ 'inspect_design', true ],
-	[ 'need_for_speed', true ],
-	[ 'rank_me_up', true ],
-	[ 'refresh_browser', true ],
-	[ 'search_chats', true ],
-	[ 'domain_lookup', true ],
+// The calls that only look, for the tools that can also change something.
+const READING_CALLS: Record< string, ( params: Record< string, unknown > ) => boolean > = {
 	// It can also save the picture in a theme.
-	[ 'take_screenshot', ( { themeScreenshot } ) => ! themeScreenshot ],
-	[ 'wp_cli', ( { command } ) => typeof command === 'string' && readsWithWpCli( command ) ],
-] );
+	take_screenshot: ( { themeScreenshot } ) => ! themeScreenshot,
+	wp_cli: ( { command } ) => typeof command === 'string' && readsWithWpCli( command ),
+};
 
 /**
  * The tools a bot's policy leaves it, following the Agents API: `allow` keeps only what it names and
@@ -92,23 +73,26 @@ export function applyToolPolicy( tools: AnyTool[], toolPolicy: unknown ): AnyToo
 	if ( ! policy ) {
 		return tools;
 	}
-	const namesReadTools = policy.categories.includes( READ_TOOLS_CATEGORY );
+	const named = new Set( [
+		...policy.tools,
+		...( policy.categories.includes( OWN_TOOLS_CATEGORY ) ? OWN_TOOLS : [] ),
+		...( policy.categories.includes( READ_TOOLS_CATEGORY ) ? READ_TOOLS : [] ),
+	] );
 	return tools.flatMap( ( tool ) => {
-		const reads = READ_TOOLS.get( tool.name );
-		const isNamed = policy.tools.includes( tool.name );
-		if ( OWN_TOOLS.has( tool.name ) ) {
+		if ( CHAT_TOOLS.has( tool.name ) ) {
 			return [ tool ];
 		}
+		const isNamed = named.has( tool.name );
+		const reads = named.has( `${ tool.name }${ READS_ONLY }` )
+			? READING_CALLS[ tool.name ]
+			: undefined;
 		if ( policy.mode === 'deny' ) {
-			return isNamed || ( namesReadTools && reads ) ? [] : [ tool ];
+			return isNamed || reads ? [] : [ tool ];
 		}
 		if ( isNamed ) {
 			return [ tool ];
 		}
-		if ( ! namesReadTools || ! reads ) {
-			return [];
-		}
-		return [ reads === true ? tool : withReadsOnly( tool, reads ) ];
+		return reads ? [ withReadsOnly( tool, reads ) ] : [];
 	} );
 }
 

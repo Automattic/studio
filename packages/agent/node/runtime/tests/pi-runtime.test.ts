@@ -548,6 +548,7 @@ describe( 'pi runtime', () => {
 	} );
 
 	it( 'gives a bot only the tools each of its policies allows', async () => {
+		const runSiteTool = vi.fn( async () => ( { title: 'Opening night' } ) );
 		await runRuntime( {
 			prompt: 'hello',
 			model: 'fast',
@@ -556,14 +557,31 @@ describe( 'pi runtime', () => {
 				name: 'Ledger',
 				files: [],
 				toolPolicies: [
-					{ mode: 'allow', tools: [ 'Read', 'Bash' ] },
+					{ mode: 'allow', tools: [ 'Read', 'Bash', 'get_event' ] },
 					{ mode: 'deny', tools: [ 'Bash' ] },
 				],
+				siteTools: [ 'get_event', 'delete_event' ].map( ( name ) => ( {
+					name,
+					label: name,
+					description: '',
+					parameters: { type: 'object' },
+					readonly: false,
+				} ) ),
+				runSiteTool,
 			},
 		} );
 		const { customTools, tools } = mocks.createdSessions[ 0 ].options;
-		expect( customTools?.map( ( tool ) => tool.name ).sort() ).toEqual( [ 'Read', 'Skill' ] );
-		expect( [ ...( tools ?? [] ) ].sort() ).toEqual( [ 'Read', 'Skill' ] );
+		expect( customTools?.map( ( tool ) => tool.name ).sort() ).toEqual( [ 'Read', 'get_event' ] );
+		expect( [ ...( tools ?? [] ) ].sort() ).toEqual( [ 'Read', 'get_event' ] );
+
+		// The site runs its own tools.
+		const getEvent = customTools?.find( ( tool ) => tool.name === 'get_event' ) as unknown as {
+			execute: ( id: string, params: unknown ) => Promise< { content: unknown } >;
+		};
+		expect( await getEvent.execute( '1', { id: 5 } ) ).toMatchObject( {
+			content: [ { type: 'text', text: '{"title":"Opening night"}' } ],
+		} );
+		expect( runSiteTool ).toHaveBeenCalledWith( 'get_event', { id: 5 }, undefined );
 	} );
 
 	it( 'offers generate_images only when the host has an image generator', async () => {

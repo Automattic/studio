@@ -1,0 +1,39 @@
+import type { AgentTool } from '@earendil-works/pi-agent-core';
+import type { SiteBot } from '@studio/agent/core/system-prompt';
+import type { TSchema } from 'typebox';
+
+// As much of a result as the model gets.
+const MAX_RESULT = 50_000;
+
+/** The tools a bot has on the site it lives on. The site runs each as the bot, or refuses it. */
+export function createSiteBotTools( {
+	siteTools = [],
+	runSiteTool,
+}: SiteBot ): AgentTool< TSchema >[] {
+	return ! runSiteTool
+		? []
+		: siteTools.map( ( { name, label, description, parameters, readonly } ) => ( {
+				name,
+				label,
+				description,
+				parameters: parameters as unknown as TSchema,
+				annotations: { readOnlyHint: readonly },
+				execute: async ( _id, params, signal ) => {
+					const text = JSON.stringify(
+						await runSiteTool( name, params as Record< string, unknown >, signal )
+					);
+					return {
+						content: [
+							{
+								type: 'text',
+								text:
+									text.length > MAX_RESULT
+										? `${ text.slice( 0, MAX_RESULT ) }\n[The rest was left out: ask for less.]`
+										: text,
+							},
+						],
+						details: undefined,
+					};
+				},
+		  } ) );
+}

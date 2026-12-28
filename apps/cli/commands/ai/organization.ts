@@ -1,6 +1,7 @@
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { loadAiSession } from '@studio/agent/node/sessions/store';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
+import { isBotToolAccess } from '@studio/common/sites/bot-tools';
 import { readSiteBots } from '@studio/common/sites/site-agents';
 import { readSite } from '@studio/common/sites/site-path';
 import { STUDIO_BOT } from '@studio/common/sites/bots';
@@ -120,7 +121,7 @@ export async function runBotCommand(
 		provider?: string;
 		model?: string;
 		sites?: string[];
-		tools?: string;
+		tools?: string | string[];
 	}
 ): Promise< void > {
 	await ensureOrganizationHome( logger );
@@ -225,6 +226,7 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 				.option( 'model', { type: 'string' } )
 				// Site ids, separated by commas.
 				.option( 'sites', { type: 'string' } )
+				// all, read or chat, or the tools' names, separated by commas.
 				.option( 'tools', { type: 'string' } )
 				// The live site a bot moves to.
 				.option( 'site', { type: 'string' } )
@@ -254,7 +256,10 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 					provider,
 					model,
 					sites: sites?.split( ',' ),
-					tools,
+					tools:
+						tools === undefined || isBotToolAccess( tools )
+							? tools
+							: tools.split( ',' ).filter( Boolean ),
 					site,
 				} );
 			} catch ( error ) {

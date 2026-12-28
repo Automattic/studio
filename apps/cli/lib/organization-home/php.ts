@@ -1,4 +1,4 @@
-import { READ_TOOLS_CATEGORY } from '@studio/common/sites/bot-tools';
+import { ACCESS_CATEGORIES } from '@studio/common/sites/bot-tools';
 
 // The header each request to the home carries its secret in, and the one its answers are known by.
 export const HOME_HEADER = 'X-Studio-Organization';
@@ -132,7 +132,10 @@ function studio_save_bot_config( $agent_id, $input ) {
 	if ( isset( $input['tools'] ) ) {
 		unset( $wanted['tool_policy'] );
 		if ( 'all' !== $input['tools'] ) {
-			$wanted['tool_policy'] = array( 'mode' => 'allow', 'tools' => array(), 'categories' => 'read' === $input['tools'] ? array( '${ READ_TOOLS_CATEGORY }' ) : array() );
+			$names = is_array( $input['tools'] ) ? $input['tools'] : array();
+			$wanted['tool_policy'] = array( 'mode' => 'allow', 'tools' => $names, 'categories' => is_array( $input['tools'] ) ? array() : json_decode( '${ JSON.stringify(
+				ACCESS_CATEGORIES
+			) }', true )[ $input['tools'] ] );
 		}
 	}
 	if ( isset( $input['icon'] ) ) {

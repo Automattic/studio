@@ -1364,6 +1364,39 @@ describe( 'Studio AI MCP tools', () => {
 			expect( wpCli ).toHaveBeenCalledTimes( 1 );
 		} );
 
+		it.each( [
+			[ 'the home page of a theme Studio made', {}, {}, true ],
+			[ 'another page', { path: '/pricing/' }, {}, false ],
+			[ 'a mobile capture', { viewport: 'mobile' }, {}, false ],
+			[ 'a call that keeps the thumbnail', { themeScreenshot: false }, {}, false ],
+			[ 'a theme from elsewhere', {}, { 'style.css': 'Theme Name: Acme' }, false ],
+			[ 'a theme with its own thumbnail', {}, { 'screenshot.png': 'png' }, false ],
+		] )( 'decides on the theme thumbnail for %s', async ( _, args, themeFiles, saves ) => {
+			const theme = '/var/www/html/wp-content/themes/acme/';
+			const { live, files, wpCli } = memoryLive( {
+				[ `${ theme }style.css` ]: 'Description: A custom block theme scaffolded by Studio Code.',
+				...Object.fromEntries(
+					Object.entries( themeFiles ).map( ( [ name, text ] ) => [ theme + name, text ] )
+				),
+			} );
+			wpCli.mockImplementation( async ( command?: string[] ) => ( {
+				exitCode: 0,
+				stdout: command?.[ 0 ] === 'option' ? 'acme\n' : '[]',
+				stderr: '',
+			} ) );
+			mockScreenshotBrowser( {
+				...createMockPage( { buffer: Buffer.from( 'jpeg' ), documentHeight: 900 } ),
+				context: () => ( { addCookies: vi.fn() } ),
+			} as never );
+
+			await getTool( 'take_screenshot', live ).rawHandler( {
+				nameOrPath: 'Acme',
+				...args,
+			} as never );
+
+			expect( files[ `${ theme }screenshot.jpg` ] ).toBe( saves ? 'jpeg' : undefined );
+		} );
+
 		it( 'audits its pages for SEO as its administrator', async () => {
 			const { live } = memoryLive();
 			vi.mocked( auditSeo ).mockResolvedValue( { url: 'https://acme.test/' } as never );

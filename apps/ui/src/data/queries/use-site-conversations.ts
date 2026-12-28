@@ -52,16 +52,16 @@ export function isSiteConversationUnread(
 	return seenAt !== undefined && time( updatedAt ) > time( seenAt );
 }
 
-function siteAgents( site: SiteDetails | undefined, multiplayer?: boolean ) {
+function siteAgents( site: SiteDetails | undefined, multiplayer?: boolean, channels = false ) {
 	const remote = site?.liveRemote;
 	const agentIds = site?.agents?.map( ( agent ) => agent.id ) ?? [];
-	return multiplayer && remote && agentIds.length
+	return multiplayer && remote && ( agentIds.length || ( channels && site.hasChannels ) )
 		? { provider: remote.provider, id: remote.site.id, agentIds }
 		: undefined;
 }
 
-function useAgents( site: SiteDetails | undefined ) {
-	return siteAgents( site, useUserPreferences().data?.multiplayer );
+function useAgents( site: SiteDetails | undefined, channels = false ) {
+	return siteAgents( site, useUserPreferences().data?.multiplayer, channels );
 }
 
 const channelsKey = ( siteId?: string ) => [ ...SITE_CONVERSATIONS_QUERY_KEY, siteId, 'channels' ];
@@ -97,7 +97,7 @@ function useSiteChannelOptions( showing: boolean ) {
 	const client = useQueryClient();
 	const multiplayer = useUserPreferences().data?.multiplayer;
 	return ( site?: SiteDetails ) => {
-		const agents = siteAgents( site, multiplayer );
+		const agents = siteAgents( site, multiplayer, true );
 		return queryOptions( {
 			queryKey: channelsKey( site?.id ),
 			queryFn: async () => {
@@ -138,7 +138,7 @@ export function useSiteChannels( sites: SiteDetails[], showing: boolean ) {
 	return new Map(
 		results.map( ( { data }, index ) => {
 			const site = sites[ index ];
-			return [ site.id, siteAgents( site, multiplayer ) ? data : undefined ];
+			return [ site.id, siteAgents( site, multiplayer, true ) ? data : undefined ];
 		} )
 	);
 }
@@ -148,7 +148,7 @@ export function useConversationChannel(
 	id: string,
 	channelId?: string
 ) {
-	const agents = useAgents( site );
+	const agents = useAgents( site, true );
 	const options = useSiteChannelOptions( true );
 	const { data } = useQuery( options( site ) );
 	return {
@@ -584,17 +584,17 @@ export function useConversationAgents( site: SiteDetails | undefined ) {
 		retry: false,
 		meta: { persist: false },
 	} );
-	return data?.length ? data : site?.agents;
+	return site?.agents?.length && data?.length ? data : site?.agents;
 }
 
 // An open conversation, followed as messages arrive.
 export function useSiteConversation( site: SiteDetails | undefined, conversationId: string ) {
 	const connector = useConnector();
-	const agents = useAgents( site );
+	const agents = useAgents( site, true );
 	const client = useQueryClient();
 	const query = useQuery( {
 		queryKey: conversationKey( site?.id, conversationId ),
-		// Any agent the user may chat with can read it.
+		// Channels can be read directly; other conversations are read through a bot.
 		queryFn: async () => {
 			const { provider, id, agentIds } = agents!;
 			const listing = client.getQueryData< SiteChannels | null >( channelsKey( site?.id ) );
@@ -608,7 +608,7 @@ export function useSiteConversation( site: SiteDetails | undefined, conversation
 					channel.mainConversationId === conversationId ||
 					channel.threads.some( ( thread ) => thread.id === conversationId )
 			);
-			const readChannel = async ( agentId: string ) => {
+			const readChannel = async ( agentId?: string ) => {
 				const conversation = ( await connector.runSitesAction(
 					provider,
 					'readChannelConversation',
@@ -619,6 +619,7 @@ export function useSiteConversation( site: SiteDetails | undefined, conversation
 				) ) as SiteConversation;
 				return { ...conversation, agentId };
 			};
+			if ( ! agentIds.length ) return readChannel();
 			const fromMessage = client
 				.getQueriesData< SiteConversation >( {
 					queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site?.id, 'conversation' ],
@@ -720,13 +721,19 @@ export function useSendToSiteConversation(
 		// Rejects with whether the conversation has the message anyway.
 		async send( id: string, message: SiteConversationMessage ) {
 			if ( ! remote || ! data ) return;
+			// WordPress.com routes channel messages through the site-agent endpoint even without a
+			// selected bot. Channel membership controls posting, and the site decides who answers.
+			const agentId =
+				data.agentId ??
+				( remote.provider === 'wpcom' && data.channelId ? 'site-agent' : undefined );
+			if ( ! agentId ) return;
 			const known = new Set( data.messages.map( ( { id } ) => id ) );
 			setSending( ( current ) => [ ...current, { id, text: message.text, known } ] );
 			try {
 				await connector.sendSiteConversationMessage(
 					remote.provider,
 					remote.site.id,
-					data.agentId,
+					agentId,
 					data.id,
 					message
 				);

@@ -55,6 +55,7 @@ function toLiveSites( provider: SitesProviderId, sites: AccountSite[] | undefine
 					? site.visibility
 					: undefined,
 			agents: site.agents,
+			hasChannels: site.hasChannels,
 			agentsOnly: agentsOnly?.( site ),
 			url: site.url,
 			path: '',

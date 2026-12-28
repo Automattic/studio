@@ -29,6 +29,7 @@ function setup( {
 	multiplayer = true,
 	path = '/',
 	hasAgents = true,
+	hasChannels = false,
 	market = false,
 	preferences = {} as Partial< UserPreferences >,
 } = {} ) {
@@ -56,7 +57,8 @@ function setup( {
 								inSidebar: true,
 								url: 'https://example.test',
 								name: 'Bakery',
-								syncSupport: 'syncable',
+								syncSupport: hasChannels ? 'missing-permissions' : 'syncable',
+								...( hasChannels && { hasChannels } ),
 								agents: hasAgents
 									? [
 											{ id: 'private-agent', name: 'Private Bot' },
@@ -514,6 +516,64 @@ it.each( [
 		);
 	}
 );
+
+it( 'lets a site member without a bot open a channel and post a message mentioning a person', async () => {
+	const { connector, user } = setup( { hasAgents: false, hasChannels: true } );
+	const channelMessages = [ { id: 'm1', role: 'user', text: 'Lunch is ready.' } ];
+	const thread = { id: 'lunch', title: 'Lunch plans', messageCount: 1 };
+	connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
+		switch ( action ) {
+			case 'listChannels':
+				return channelList( [
+					{ id: '42', name: 'Kitchen', mainConversationId: null, threads: [] },
+				] );
+			case 'openChannel':
+				return { id: 'main' };
+			case 'readChannelConversation':
+				return input?.conversation === thread.id
+					? { ...thread, channelId: '42', messages: [ channelMessages[ 0 ] ] }
+					: { id: 'main', channelId: '42', isMain: true, messages: [ ...channelMessages ] };
+			case 'startChannelThread':
+				return thread;
+			case 'members':
+				return { canUpdate: false, members: [ { type: 'person', id: '5', name: 'Dana Baker' } ] };
+			default:
+				return null;
+		}
+	} );
+	connector.sendSiteConversationMessage.mockImplementation(
+		async ( _provider, _site, _agent, _id, { text } ) => {
+			channelMessages.push( { id: 'm2', role: 'user', text } );
+		}
+	);
+
+	await user.click( await row( /^Kitchen$/ ) );
+	const composer = await screen.findByRole( 'combobox', { name: 'Message this channel' } );
+	expect( screen.getByText( 'Lunch is ready.' ) ).toBeVisible();
+	expect( screen.queryByRole( 'button', { name: 'New chat for Bakery' } ) ).not.toBeInTheDocument();
+	await user.type( composer, 'Thanks @Dan' );
+	await user.click( await screen.findByRole( 'option', { name: /Dana Baker/ } ) );
+	await user.keyboard( '{Enter}' );
+
+	await waitFor( () => expect( screen.queryByText( 'Working' ) ).not.toBeInTheDocument() );
+	expect( screen.getByText( 'Thanks @Dana Baker' ) ).toBeVisible();
+	expect( connector.sendSiteConversationMessage ).toHaveBeenCalledWith(
+		'wpcom',
+		123,
+		'site-agent',
+		'main',
+		{ text: 'Thanks @Dana Baker', mentions: [ { type: 'user', id: '5' } ] }
+	);
+	await user.click( screen.getAllByRole( 'button', { name: 'Message actions' } )[ 0 ] );
+	await user.click( await screen.findByRole( 'menuitem', { name: 'Start thread' } ) );
+	expect( await screen.findByRole( 'combobox', { name: 'Message this thread' } ) ).toBeVisible();
+	expect(
+		await screen.findByRole( 'button', { name: 'Lunch plans', current: 'page' } )
+	).toBeVisible();
+	expect( connector.listSiteConversations ).not.toHaveBeenCalled();
+	expect( connector.getSiteConversation ).not.toHaveBeenCalled();
+	expect( connector.listConversationAgents ).not.toHaveBeenCalled();
+} );
 
 const mainPath = '/sites/wpcom:123/conversations/main';
 
@@ -1064,7 +1124,7 @@ it( 'asks the site for nothing when multiplayer mode is off', async () => {
 	expect( decodeURIComponent( history.location.pathname ) ).toBe( '/sites/wpcom:123/new' );
 } );
 
-it( 'says so when no bot can read the conversation', async () => {
+it( 'does not ask for channels or conversations when a site has neither channels nor a bot', async () => {
 	const { connector } = setup( {
 		hasAgents: false,
 		path: '/sites/wpcom:123/conversations/u1-abc',

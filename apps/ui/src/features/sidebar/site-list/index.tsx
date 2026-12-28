@@ -59,7 +59,12 @@ import {
 	storeLiveSiteCount,
 } from '@/data/resizable-panels';
 import { setCommandPaletteOpen } from '@/data/use-command-palette';
-import { useOpenNewChat, useOpenSite, useRevealSiteChat } from '@/data/use-open-site';
+import {
+	canStartSiteChat,
+	useOpenNewChat,
+	useOpenSite,
+	useRevealSiteChat,
+} from '@/data/use-open-site';
 import { PanelCommandContext } from '@/data/use-panel-command';
 import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useSidebarView, type SiteFilter } from '@/data/use-sidebar-view';
@@ -321,16 +326,29 @@ export function SiteList( {
 		entry.places.map( ( { site } ) => site ).filter( ( site ) => site.liveRemote )
 	);
 	const nativeChannels = useSiteChannels( channelSites, sidebarOpen && active );
-	const eligibleSites = channelSites.filter( ( site ) => !! nativeChannels.get( site.id ) );
+	const eligibleSites = channelSites.filter( ( site ) => {
+		const listing = nativeChannels.get( site.id );
+		return listing && ( site.agents?.length || listing.channels.length );
+	} );
+	const visibleEntries = new Set(
+		[ ...channelEntries ].flatMap( ( [ id, { places } ] ) =>
+			places.some( ( { site } ) => {
+				const listing = nativeChannels.get( site.id );
+				return canStartSiteChat( site ) || listing?.channels.length || listing?.addedThreads.length;
+			} )
+				? [ id ]
+				: []
+		)
+	);
 	const newChannelButton = useRef< HTMLButtonElement >( null );
 	const [ creatingChannel, setCreatingChannel ] = useState( false );
 	const navigate = useNavigate();
 	const revealSiteChat = useRevealSiteChat();
 	const pinnedItems = channels
-		? savedPins.filter( ( item ) => ! item.row || channelEntries.has( item.row.site.id ) )
+		? savedPins.filter( ( item ) => ! item.row || visibleEntries.has( item.row.site.id ) )
 		: savedPins;
 	const siteRows = channels
-		? unpinnedRows.filter( ( row ) => channelEntries.has( row.site.id ) )
+		? unpinnedRows.filter( ( row ) => visibleEntries.has( row.site.id ) )
 		: unpinnedRows;
 	const getPlaceIds = ( row: SiteRow ) =>
 		channelEntries.get( row.site.id )?.places.map( ( place ) => place.site.id ) ?? [ row.site.id ];
@@ -940,9 +958,9 @@ export function SiteList( {
 	useProvideCollapseAll( active && canCollapseAll ? collapseAll : undefined );
 
 	const chatSite =
-		currentSite && ( ! siteIds || siteIds.has( currentSite.id ) )
+		currentSite && ( ! siteIds || siteIds.has( currentSite.id ) ) && canStartSiteChat( currentSite )
 			? currentSite
-			: siteRows[ 0 ]?.site;
+			: siteRows.find( ( { site } ) => canStartSiteChat( site ) )?.site;
 	const organizationNavigation = sections && organization.enabled && (
 		<>
 			<OrganizationSwitcher organization={ organization } />

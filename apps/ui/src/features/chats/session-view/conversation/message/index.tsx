@@ -127,6 +127,8 @@ function ReferenceChip( {
 export const UserTurn = memo( function UserTurn( {
 	entryId,
 	showActions,
+	authorName,
+	peer,
 	compactActions,
 	threadAction,
 	reply,
@@ -143,6 +145,8 @@ export const UserTurn = memo( function UserTurn( {
 }: {
 	entryId?: string;
 	showActions: boolean;
+	authorName?: string;
+	peer?: boolean;
 	compactActions?: boolean;
 	threadAction?: ComponentProps< typeof MessageActions >[ 'threadAction' ];
 	reply?: ReplyReference;
@@ -211,6 +215,9 @@ export const UserTurn = memo( function UserTurn( {
 	return (
 		<div
 			className={ styles.userTurn }
+			role={ authorName ? 'group' : undefined }
+			aria-label={ authorName }
+			data-peer={ peer || undefined }
 			data-gallery-only={ galleryOnly || undefined }
 			data-automation={ automation ? '' : undefined }
 			data-message-id={ entryId }
@@ -232,7 +239,7 @@ export const UserTurn = memo( function UserTurn( {
 				{ text ? (
 					<div
 						className={ styles.userText }
-						data-side={ automation ? undefined : 'user' }
+						data-side={ automation ? undefined : peer ? 'peer' : 'user' }
 						{ ...joinedAttributes( {
 							...joined,
 							joinedAbove:
@@ -246,7 +253,9 @@ export const UserTurn = memo( function UserTurn( {
 								{ automation }
 							</div>
 						) }
-						<div className={ styles.userTextBody }>{ renderUserText( text, onOpenChat ) }</div>
+						<div className={ styles.userTextBody }>
+							{ peer ? text.replace( mentionPattern, '@$1' ) : renderUserText( text, onOpenChat ) }
+						</div>
 					</div>
 				) : (
 					attachmentList
@@ -291,6 +300,7 @@ export const AssistantText = memo( function AssistantText( {
 	onReply,
 	text,
 	messageText,
+	authorName,
 	agentName,
 	agentIcon,
 	showAvatar,
@@ -305,6 +315,7 @@ export const AssistantText = memo( function AssistantText( {
 	onReply?: ( entryId: string, text: string ) => void;
 	text: string;
 	messageText: string;
+	authorName?: string;
 	agentName?: string;
 	agentIcon?: string;
 	showAvatar?: boolean;
@@ -315,6 +326,8 @@ export const AssistantText = memo( function AssistantText( {
 	return (
 		<div
 			className={ styles.assistantTurn }
+			role={ authorName ? 'group' : undefined }
+			aria-label={ authorName }
 			data-message-id={ entryId }
 			{ ...joinedAttributes( joined ) }
 			{ ...{

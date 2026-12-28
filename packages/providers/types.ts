@@ -566,12 +566,15 @@ export interface SiteConversation {
 	updatedAt?: string;
 	channelId?: string;
 	isMain?: boolean;
+	// Older sites omit the reader's identity; null means there is no identified reader.
+	viewer?: string | null;
 	messages: {
 		id: string;
 		role: 'user' | 'assistant';
 		text: string;
-		// The name of the person who wrote it.
+		// The name and WordPress user ID of the person who wrote it.
 		author?: string;
+		authorId?: string;
 		// The id of the agent that wrote it.
 		agent?: string;
 		thread?: SiteConversationSummary & { messageCount: number };

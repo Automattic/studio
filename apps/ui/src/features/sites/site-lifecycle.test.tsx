@@ -1025,7 +1025,10 @@ describe( 'site lifecycle and preview', () => {
 		expect( lifecycle( 'Another site' ) ).toHaveAccessibleName( 'Stop Another site' );
 		expect( lifecycle( 'Another site' ) ).toHaveAttribute( 'aria-busy', 'true' );
 		expect( screen.getByRole( 'button', { name: 'Start My site' } ) ).toBeEnabled();
-		expect( await screen.findByRole( 'button', { name: 'Site menu' } ) ).toBeVisible();
+		// Opening the site replaces the menu's button.
+		await waitFor( () =>
+			expect( screen.getByRole( 'button', { name: 'Site menu' } ) ).toBeVisible()
+		);
 		connector.state.sites = [ site(), { ...other, running: true } ];
 		await act( async () => start.resolve() );
 		expect(

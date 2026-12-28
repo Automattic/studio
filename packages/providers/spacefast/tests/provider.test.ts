@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ConnectError, NotConnectedError } from '../../errors';
 import { spacefastServices } from '../services';
@@ -6,19 +7,97 @@ afterEach( () => {
 	vi.unstubAllGlobals();
 } );
 
-it( 'says when the user declined the sign-in', async () => {
-	vi.stubGlobal(
-		'fetch',
-		vi.fn( async () => new Response( JSON.stringify( { data: { status: 'denied' } } ) ) )
+const scope = 'teams:read spaces:read spaces:write publish:write offline_access';
+const account = spacefastServices.account!;
+
+it( 'redeems the approval with the verifier it started with, and revokes it on disconnect', async () => {
+	const fetch = vi.fn( async ( _url: string, _init: { body: URLSearchParams } ) =>
+		Response.json( { access_token: 'access', refresh_token: 'refresh', expires_in: 900, scope } )
+	);
+	vi.stubGlobal( 'fetch', fetch );
+	const redirectUri = 'wp-studio://auth/spacefast';
+	const { url, handoff } = await account.start!( 'sign-in', { redirectUri, hostId: 'host' } );
+	const { searchParams } = new URL( url );
+	expect( searchParams.get( 'state' ) ).toBe( handoff.state );
+	expect( searchParams.get( 'code_challenge' ) ).toBe(
+		createHash( 'sha256' ).update( handoff.verifier ).digest( 'base64url' )
 	);
 
-	await expect(
-		spacefastServices.account!.connect( 'sign-in', {
-			deviceCode: 'dev_1',
-			interval: '1',
-			expiresAt: new Date( Date.now() + 60_000 ).toISOString(),
+	const config = await account.connect( 'sign-in', { ...handoff, code: 'approved' } );
+	expect( config ).toMatchObject( { apiKey: 'access', refreshToken: 'refresh' } );
+	await account.disconnect!( config );
+
+	const [ exchange, revocation ] = fetch.mock.calls.map( ( [ , { body } ] ) =>
+		Object.fromEntries( body )
+	);
+	expect( exchange ).toMatchObject( {
+		code: 'approved',
+		code_verifier: handoff.verifier,
+		redirect_uri: redirectUri,
+	} );
+	expect( revocation ).toMatchObject( { token: 'refresh' } );
+} );
+
+it( 'leaves existing API keys out of OAuth refresh and revocation', async () => {
+	vi.stubGlobal( 'fetch', async () => {
+		throw new Error( 'Unexpected OAuth request' );
+	} );
+	const legacy = { apiKey: 'legacy', expiresAt: null };
+	await expect( account.refresh!( legacy ) ).resolves.toBeUndefined();
+	await expect( account.disconnect!( legacy ) ).resolves.toBeUndefined();
+} );
+
+it( 'asks for the missing permissions on sign-in or a narrowed refresh', async () => {
+	vi.stubGlobal( 'fetch', async () =>
+		Response.json( {
+			access_token: 'limited',
+			refresh_token: 'next',
+			expires_in: 900,
+			scope: 'teams:read spaces:read spaces:write offline_access',
 		} )
-	).rejects.toEqual( new ConnectError( 'Spacefast sign-in was declined.', 'denied' ) );
+	);
+	await expect(
+		account.connect( 'sign-in', {
+			code: 'limited',
+			verifier: 'verifier',
+			redirectUri: 'http://127.0.0.1:41237/auth/spacefast',
+		} )
+	).rejects.toMatchObject( {
+		reason: 'denied',
+		message: expect.stringContaining( 'permissions' ),
+	} );
+	await expect(
+		account.refresh!( { apiKey: 'expired', refreshToken: 'original', accessTokenExpiresAt: 1 } )
+	).rejects.toBeInstanceOf( NotConnectedError );
+} );
+
+it( 'rotates expired credentials and distinguishes revocation from a temporary failure', async () => {
+	const expired = {
+		apiKey: 'expired',
+		refreshToken: 'original',
+		accessTokenExpiresAt: 1,
+	};
+	const refresh = account.refresh!;
+	const fetch = vi
+		.fn()
+		.mockResolvedValueOnce(
+			Response.json( { access_token: 'fresh', refresh_token: 'next', expires_in: 900, scope } )
+		)
+		.mockResolvedValueOnce( new Response( null, { status: 503 } ) )
+		.mockResolvedValueOnce( Response.json( { error: 'invalid_grant' }, { status: 400 } ) );
+	vi.stubGlobal( 'fetch', fetch );
+	await expect( refresh( expired ) ).resolves.toMatchObject( {
+		apiKey: 'fresh',
+		refreshToken: 'next',
+	} );
+	expect( Object.fromEntries( fetch.mock.calls[ 0 ][ 1 ].body ) ).toEqual( {
+		grant_type: 'refresh_token',
+		client_id: 'wordpress-studio',
+		refresh_token: 'original',
+		resource: 'https://api.spacefast.com/v1',
+	} );
+	await expect( refresh( expired ) ).rejects.toBeInstanceOf( ConnectError );
+	await expect( refresh( expired ) ).rejects.toBeInstanceOf( NotConnectedError );
 } );
 
 it( 'asks to connect again when the key no longer works', async () => {

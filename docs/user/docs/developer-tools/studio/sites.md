@@ -124,7 +124,9 @@ The **Browser options** (**⋮**) menu at the end of the preview toolbar has:
 -   **Show device toolbar** or **Hide device toolbar**: see [Device toolbar](https://wordpress.studio/docs/sites/#device-toolbar)
 -   **Take screenshot**: see [Add files and images](https://wordpress.studio/docs/studio-code/#add-files-and-images)
 
-In the desktop app, the menu also has **Developer tools**, **Appearance** (**System**, **Light**, or **Dark**: the color scheme the previewed page is shown in), and **Clear browsing data**.
+In the desktop app, the menu also has **Developer tools**, **Site color scheme**, and **Clear browsing data**.
+
+**Site color scheme** previews the site’s light or dark mode, for sites that have one. **Light** and **Dark** show the site as a visitor with that setting sees it, and **Match WordPress Studio** follows the app’s own theme. It changes only the preview, not the site or the app. Some themes, such as Twenty Twenty-One, check the color scheme only when a page loads: choose **Reload** to see the change.
 
 #### Customize the preview toolbar
 

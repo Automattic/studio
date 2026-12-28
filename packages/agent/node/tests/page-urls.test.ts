@@ -94,6 +94,26 @@ describe( 'browser tool URLs', () => {
 		expect( page.close ).toHaveBeenCalled();
 	} );
 
+	it( 'opens a page with a lazy iframe that has not loaded yet', async () => {
+		const page = {
+			route: vi.fn(),
+			goto: vi.fn( async () => null ),
+			url: () => 'http://localhost:8888/',
+			waitForLoadState: vi.fn( async () => undefined ),
+			// Playwright reports an empty URL for a frame that has not loaded.
+			frames: () => [ { url: () => 'http://localhost:8888/' }, { url: () => '' } ],
+			close: vi.fn( async () => undefined ),
+		};
+		vi.mocked( getSharedBrowser ).mockResolvedValue( {
+			newPage: async () => page,
+		} as never );
+		const allowUrl = await checkPageUrl( 'http://localhost:8888/', host );
+
+		await expect(
+			openPage( { url: 'http://localhost:8888/' }, { allowUrl, siteCertificate: true } )
+		).resolves.toBe( page );
+	} );
+
 	it( 'keeps inspect_design, take_screenshot and the annotation browser off local files', async () => {
 		const inspect = bindTool( createInspectDesignTool( { visionEnabled: true } ), host );
 		const screenshot = bindTool( createTakeScreenshotTool( { visionEnabled: true } ), host );

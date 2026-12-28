@@ -171,7 +171,7 @@ it.skipIf( ! cliE2ePrerequisitesMet() )(
 			await undo( icon.id );
 			expect( await branding() ).toBe( source.id + ':' + source.id );
 		} finally {
-			cleanupCliEnv( env );
+			await cleanupCliEnv( env );
 		}
 	}
 );

@@ -3,7 +3,7 @@ import { getSnapshotExpiry, isWpcomPreview, isSnapshotExpired } from '@studio/co
 import { getProvider } from '@studio/providers';
 import { sendToAgent } from './send-to-agent';
 import { __, sprintf } from '@wordpress/i18n';
-import { forgetRejectedConfig, readProviderConfig } from '@studio/common/lib/provider-config';
+import { forgetRejectedConfig, readFreshProviderConfig } from '@studio/common/lib/provider-config';
 import { normalizeHostname } from '@studio/common/lib/normalize-hostname';
 import {
 	type AccountSite,
@@ -17,6 +17,7 @@ import type {
 	AgentClient,
 	LiveSiteAccess,
 	LiveSiteOpenOptions,
+	MovingBot,
 	NewSite,
 	ProviderConfigs,
 	ProviderServices,
@@ -37,7 +38,7 @@ import type {
 type Site = ProviderSites[ SitesProviderId ];
 type SitesProvider = ProviderServices< ProviderConfigs[ SitesProviderId ], Site >;
 
-const config = ( provider: SitesProvider ) => readProviderConfig( provider.id as SitesProviderId );
+const config = ( provider: SitesProvider ) => readFreshProviderConfig( provider );
 
 function sites( provider: SitesProvider ) {
 	if ( ! provider.sites ) {
@@ -52,7 +53,7 @@ export async function listAccountSites( provider: SitesProvider ): Promise< Acco
 	const id = provider.id as SitesProviderId;
 	const service = sites( provider );
 	const [ listed, previews ] = await forgetRejectedConfig( id, async () => {
-		const credentials = await readProviderConfig( id );
+		const credentials = await config( provider );
 		return Promise.all( [
 			service.list( credentials, { planRequired: ! isReprintPullEnabled() } ),
 			id === 'wpcom' && service.previews
@@ -137,7 +138,7 @@ export async function openLiveSite(
 	const providerId = provider.id as SitesProviderId;
 	const open = ( site: Site ) =>
 		forgetRejectedConfig( providerId, async () =>
-			openLive( await readProviderConfig( providerId ), site, options )
+			openLive( await config( provider ), site, options )
 		);
 	// A site a local site is connected to is on disk, so it opens without fetching the account's
 	// whole site list. A saved record the provider can't open (it may be stale) falls through to
@@ -182,7 +183,7 @@ export async function getSiteCreationVisibility(
 		return null;
 	}
 	return forgetRejectedConfig( id, async () =>
-		creationVisibility( await readProviderConfig( id ), input )
+		creationVisibility( await config( provider ), input )
 	);
 }
 
@@ -202,7 +203,7 @@ export async function createRemoteSite(
 		throw new Error( `Studio can't create ${ getProvider( provider.id ).label } sites.` );
 	}
 	const site = await forgetRejectedConfig( id, async () =>
-		create( await readProviderConfig( id ), { name, visibility, input } )
+		create( await config( provider ), { name, visibility, input } )
 	);
 	if ( connect ) await rememberRemoteSite( id, localSiteId, site );
 	return site;
@@ -311,6 +312,22 @@ export async function sendSiteConversationMessage(
 	}
 	const options = { agentId, sessionId: conversationId, client, mentions };
 	await sendToAgent( agent( await config( provider ), id, options ), text );
+}
+
+// Moves a bot to a live site, and resolves once it has said hello there.
+export async function addBotToSite(
+	provider: SitesProvider,
+	id: Site[ 'id' ],
+	bot: MovingBot,
+	client: AgentClient
+): Promise< void > {
+	const { addBot } = sites( provider );
+	if ( ! addBot ) {
+		throw new Error( `${ getProvider( provider.id ).label } sites can't take a bot.` );
+	}
+	await addBot( await config( provider ), id, bot, ( agentId, conversationId, message ) =>
+		sendSiteConversationMessage( provider, id, agentId, conversationId, message, client )
+	);
 }
 
 export async function listConversationAgents(

@@ -1,5 +1,7 @@
 import { APP_CLIENT } from '@studio/agent/core/clients';
+import { runAutomationsWhenDue } from '@studio/agent/node/automations';
 import { createAgentRunManager } from '@studio/agent/node/run-manager';
+import { getExistingMainWindow } from 'src/main-window';
 import { getTracksOriginEnv } from 'src/modules/cli/lib/execute-command';
 import { getBundledNodeBinaryPath, getCliPath } from 'src/storage/paths';
 import type { ActiveAgentRun } from '@studio/agent/protocol/agent-events';
@@ -30,7 +32,8 @@ const runManager = createAgentRunManager( {
 	// Resolved per run; without it the CLI child attributes desktop chat to `channel: studio-cli`.
 	getTracksOrigin: getTracksOriginEnv,
 	emit: ( output ) => {
-		const webContents = runWebContents.get( output.runId );
+		// Nobody started an automation's run, so it shows in the window there is.
+		const webContents = runWebContents.get( output.runId ) ?? getExistingMainWindow()?.webContents;
 		if ( webContents && ! webContents.isDestroyed() ) {
 			webContents.send( 'ai-agent-event', output.event );
 		}
@@ -86,6 +89,9 @@ export function startAgentRun( options: StartAgentRunOptions ): { runId: string 
 	webContents.once( 'destroyed', () => runManager.interruptAgentRun( result.runId ) );
 	return result;
 }
+
+/** Runs the bots' automations when they're due, until the app quits. */
+export const startAutomations = () => runAutomationsWhenDue( runManager, runManager.startAgentRun );
 
 export function listActiveAgentRuns(): ActiveAgentRun[] {
 	return runManager.listActiveAgentRuns();

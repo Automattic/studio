@@ -73,6 +73,11 @@ export function getCheckpointsDirectory(): string {
 	return path.join( getConfigDirectory(), 'checkpoints' );
 }
 
+// The hidden WordPress of someone who works alone, with their organization's bots and chats.
+export function getOrganizationDirectory(): string {
+	return path.join( getConfigDirectory(), 'organization' );
+}
+
 export function getAiPayloadsPath(): string {
 	return path.join( getConfigDirectory(), 'tmp', 'ai-payloads' );
 }

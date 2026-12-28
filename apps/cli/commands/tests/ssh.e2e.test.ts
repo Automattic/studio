@@ -73,8 +73,7 @@ describe.skipIf( ! KEY || ! cliE2ePrerequisitesMet() )( 'CLI e2e: SSH sites', ()
 	} );
 
 	afterAll( async () => {
-		await runCli( [ 'site', 'stop', '--all' ], env );
-		cleanupCliEnv( env );
+		await cleanupCliEnv( env );
 		vi.unstubAllEnvs();
 	}, 60_000 );
 

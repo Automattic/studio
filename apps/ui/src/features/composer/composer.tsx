@@ -40,6 +40,7 @@ import { modelSupportsImages, useAiSettings } from '@/data/queries/use-ai-settin
 import type { ChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
 import { useUserSkillCommands } from '@/data/queries/use-site-agent-files';
+import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { usePanelCommand } from '@/data/use-panel-command';
 import {
@@ -147,8 +148,8 @@ interface ComposerProps {
 	environment?: 'local' | 'live';
 	// Whether a message can only have text and mentions of people and bots, as in a conversation on a site.
 	textOnly?: boolean;
-	// The bots a message can mention.
-	bots?: SiteAgent[];
+	// The bots a message can mention, with the site's name for those that live on it.
+	bots?: ( SiteAgent & { siteName?: string } )[];
 	// The people a message can mention.
 	people?: SitePerson[];
 	siteAgents?: SiteAgent[];
@@ -280,6 +281,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const slashListId = useId();
 	const draftEffectInitializedRef = useRef( false );
 	const openSettings = useOpenSettings();
+	const { data: preferences } = useUserPreferences();
 
 	const { sessionProvider, providers, isModelLocked } = useModelAccess( {
 		sessionId,
@@ -292,7 +294,10 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		offerStudioAgent || siteAgents?.some( ( agent ) => agent.id !== siteAgent?.agentId );
 	const showAgentPicker = ! isField && ! draftEdit.editing && !! siteAgents?.length;
 	const showModelPicker =
-		! draftEdit.editing && ( siteAgent ? !! siteModels?.length : providers.length > 0 );
+		! draftEdit.editing &&
+		// With multiplayer on, each bot's settings say what it runs on.
+		! preferences?.multiplayer &&
+		( siteAgent ? !! siteModels?.length : providers.length > 0 );
 	const isWpcom = ! siteAgent && sessionProvider === 'wpcom';
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
 	const lowCreditNotice = useLowCreditNotice(
@@ -533,12 +538,17 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		if ( ! pendingDraft || pendingDraft.draftKey !== draftKey ) {
 			return;
 		}
+		// Saved right away, so what comes next finds a draft here before this renders.
+		saveComposerDraft( draftKey, {
+			text: pendingDraft.text,
+			attachments: pendingDraft.attachments ?? draftAttachments,
+		} );
 		pendingComposerDraftSlot.clear( pendingDraft );
 		insertedCursorRef.current = pendingDraft.text.length;
 		setValue( pendingDraft.text );
 		if ( pendingDraft.attachments ) restoreAttachments( pendingDraft.attachments );
 		textareaRef.current?.focus();
-	}, [ draftKey, pendingDraft, restoreAttachments ] );
+	}, [ draftKey, pendingDraft, draftAttachments, restoreAttachments ] );
 
 	const finishDraftEdit = useCallback(
 		( save: boolean ) => {

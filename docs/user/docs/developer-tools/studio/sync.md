@@ -234,11 +234,11 @@ To connect your Spacefast account:
 
 1.  Open **Settings**.
 2.  Select **Hosting**.
-3.  Click **Connect** next to **Spacefast**. The **Connect to Spacefast** dialog shows a sign-in code.
-4.  Click **Open Spacefast**.
-5.  In your browser, check that the code matches the one in WordPress Studio, and approve the connection.
+3.  Click **Connect** next to **Spacefast**.
+4.  Click **Continue on Spacefast**.
+5.  Approve the connection in your browser and return to WordPress Studio.
 
-Spacefast appears under **Connected**. If you need to enter the code yourself, click **Copy code**. To disconnect, click **Disconnect** next to **Spacefast**.
+Spacefast appears under **Connected**. To disconnect, click **Disconnect** next to **Spacefast**.
 
 To publish a site to Spacefast:
 
@@ -246,7 +246,7 @@ To publish a site to Spacefast:
 2.  Click **Publish** at the top right of the site preview.
 3.  If the site already has a website or a preview, click **Publish somewhere else**.
 4.  Under **Destination**, choose **Spacefast**.
-5.  If you haven’t connected Spacefast yet, click **Connect to Spacefast**, and approve the code in the browser window that opens.
+5.  If you haven’t connected Spacefast yet, click **Connect to Spacefast**, and approve the connection in the browser window that opens.
 6.  If your Spacefast account belongs to more than one team, choose a **Team**.
 7.  Under **Who can view**, choose **Restricted** (your team and people you give access to) or **Everyone**. (Some teams allow restricted sites only.)
 8.  Click **Publish**. WordPress Studio creates a Space named after your local site and publishes to it.

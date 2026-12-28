@@ -1,6 +1,6 @@
 ---
 name: edit-manage-site
-description: Edit and manage one of the user's local Studio sites — answer questions about it, add pages or sections, adjust the design, add features and plugins, update content, preview it, or publish it. Load it for any work on an existing local site that is not a full build or redesign.
+description: Edit and manage one of the user's local Studio sites — answer questions about it, add pages or sections, adjust the design, add features and plugins, update content, preview it, or publish it. Load it first for any work on an existing local site that is not a full build or redesign.
 user-invokable: true
 ---
 
@@ -14,12 +14,12 @@ Work on the one site the request is about, and start it with site_start if it is
 
 ## 2. Make the change
 
-For any change to content, templates, or the theme, load the `visual-design` skill first, along with the other skills the change calls for (Skill routing names them). Follow the site's existing look — its active theme, and its DESIGN.md when it has one — rather than redesigning it: the catalogs and design picks in `visual-design` are for builds. Then:
+For any change to content, templates, or the theme, load the skills the change calls for (their descriptions say when). Follow the site's existing look — its active theme, and its DESIGN.md when it has one — rather than redesigning it: for a new section or page, copy how the site's own templates and patterns do it. Then:
 
 - Before editing an existing theme's templates, parts, or `theme.json` styles, check for copies saved in the Site Editor: `post list --post_type=wp_template,wp_template_part` for templates and parts, and `eval 'echo wp_json_encode( WP_Theme_JSON_Resolver::get_user_data_from_wp_global_styles( wp_get_theme() ) );'` for styles. WordPress renders those copies instead of the theme's files, so if one exists, make the change in it too (`post update <id> <file>`), keep the user's other edits, and tell the user. WordPress reads only the copies tied to the active theme, so change the existing one rather than creating another.
 - Change an installed third-party theme only through a child theme, following the `block-content` skill's theme-file rules.
 - When the user asks for options or variations of something visual, show them as previews before changing anything: see "Variations" in the `visual-design` skill.
-- Validate every template, part, and piece of content you write with validate_blocks before it reaches the site.
+- Studio validates the block markup you write before it reaches the site; fix what its notes on tool results name.
 
 ## 3. Check and report
 

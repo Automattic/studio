@@ -21,6 +21,7 @@ For every code review, follow the repository's [Rich Review skill](.agents/skill
 ## CLI Commands
 
 **MUST** build CLI before testing: `npm run cli:build && node apps/cli/dist/cli/main.mjs <command>`
+
 - **Auth**: `auth login|logout|status` - WordPress.com OAuth (tokens valid 2 weeks)
 - **Preview Sites**: See `apps/cli/commands/preview/`
 - **Local Sites**: See `apps/cli/commands/site/`
@@ -60,10 +61,12 @@ Prefer targeted runs: `npm run eval -- --filter-pattern "<case>"`. The full suit
 **`/apps/local`**: HTTP/SSE backend for `apps/ui` in the browser, bundled into the CLI.
 **`/apps/live`**: Studio Cloud's backend in the browser (`@studio/live`), for the `live` target of `apps/ui`: the user's WordPress.com sites, their chats and the agent's browser runtime, in a shared worker. See its README.
 **`/apps/mcp-ui`**: MCP Apps pages that agent apps show for `studio mcp` (`@studio/mcp-ui`), currently the WordPress library. React + TanStack Query and plain CSS, built into one HTML document that `studio mcp` serves; the data layer talks to the host through one bridge, with no connectors. Not a target of `apps/ui`: see `docs/design-docs/studio-apps-and-surfaces.md`.
-**`/packages/agent`**: The Studio Code agent (`@studio/agent`). protocol/ is its contract with the apps (events, session types, chat artifacts, models), browser-safe and the only part the `apps/ui` features import. core/ is the agent, with no Node imports (lint-enforced): tools/, skills/, the system prompt, the host interface (`core/host.ts`) and the platform a runtime provides (`core/platform.ts`). node/ is the runtime on a computer: the tools that need one, runtime/ with pi's file tools, the sessions store and run-manager; apps run it with `createAgent( { host } )` from `@studio/agent/node`: the host (the CLI's is `apps/cli/ai/host.ts`) runs the site operations and reaches the user, so the package never imports `apps/cli`. browser/ is the runtime in a browser (`createBrowserAgent`), which `apps/live` runs over a live site.
+**`/packages/agent`**: The Studio Code agent (`@studio/agent`). protocol/ is its contract with the apps (events, session types, chat artifacts, models), browser-safe and the only part the `apps/ui` features import. core/ is the agent, with no Node imports (lint-enforced): tools/, skills/, the system prompt, the host interface (`core/host.ts`) and the platform a runtime provides (`core/platform.ts`). core/designer/ holds the design steps behind `/work-of-art`: openings and their brands, section paintings, and what the page the agent writes from them is checked against. They reach models, images and a browser through the `Capabilities` they're given (`capabilities.ts`). node/ is the runtime on a computer: the tools that need one, runtime/ with pi's file tools, the sessions store and run-manager; apps run it with `createAgent( { host } )` from `@studio/agent/node`: the host (the CLI's is `apps/cli/ai/host.ts`) runs the site operations and reaches the user, so the package never imports `apps/cli`. browser/ is the runtime in a browser (`createBrowserAgent`), which `apps/live` runs over a live site.
 **`/packages/blueprints`**: WordPress Blueprints in Studio (`@studio/blueprints`), with no dependency on `@studio/common`. The root is browser-safe: `fetchLibraryBlueprints`, `validateBlueprint`, `inspectBlueprint`, `customizeBlueprint`. `@studio/blueprints/node` has `openBlueprint`, which opens a URL, file, folder, zip or Library slug and removes what it unpacks when disposed (`await using`).
 **`/packages/snapshots`**: Incremental snapshots of a folder in one SQLite file (`@studio/snapshots`), with no dependency on another workspace package: `openSnapshotStore( file, { parseMetadata } )`, then `save`, `restore`, `list`, `delete`. It knows only files, folders and symlinks; a source's `stable` hold keeps what's written to meanwhile, such as a running site's database, consistent. Site checkpoints (`apps/cli/lib/checkpoints.ts`) are built on it.
-**`/packages/providers`**: The services Studio holds an account with (`@studio/providers`), one folder per provider (`wpcom/`, `anthropic/`). The `.` entry is what surfaces read (descriptors, models, config schemas); `./services` holds the implementations (`getProvider( id )`), which run in Node; `./ui` holds the forms a provider shows, such as SSH's connect form. Providers own no storage and import no workspace package but `@studio/ds`, for those forms: Studio stores their config through `@studio/common/lib/provider-config.ts` and passes it into every call. See `docs/design-docs/providers.md`.
+**`/packages/providers`**: The services Studio holds an account with (`@studio/providers`), one folder per provider (`wpcom/`, `anthropic/`). The `.` entry is what surfaces read (descriptors, models, config schemas); `./services` holds the implementations (`getProvider( id )`), which run in Node; `./ui` holds the forms a provider shows, such as SSH's connect form. Providers own no storage and import no workspace package but `@studio/ds`, for those forms, and `@studio/images`: Studio stores their config through `@studio/common/lib/provider-config.ts` and passes it into every call. See `docs/design-docs/providers.md`.
+**`/packages/images`**: Reads, writes and edits PNG, JPEG and WebP images (`@studio/images`), the same in Node and the browser: `imageType`, `decode`, `encode`, `crop`, `resize`, `compose`. It imports no other workspace package; what goes in it is in its README.
+**`/packages/blocks-engine`**: Turns a page's HTML into block specs (`@studio/blocks-engine`), which the site's own editor serializes (`serializeBlocks` in `packages/agent/core/block-validator.ts`). Browser-safe.
 **`/packages/ds`**: Studio's design system (`@studio/ds`): the UI primitives (`.`), theme (`./theme`, with `tokens.css`, `base.css` and `recipes.module.css`), icons (`./icons`) and generic React hooks (`./hooks`). `apps/ui` builds on it, and any app or package can import it; it imports no other workspace package.
 **`/packages/common`**: Electron-free code shared by the Desktop app, `studio ui` and the CLI: sites/ (site operations over the CLI), lib/, types/, translations/
 **`/tools/eslint-plugin-studio`**: eslint-plugin-studio
@@ -109,14 +112,17 @@ Prefer targeted runs: `npm run eval -- --filter-pattern "<case>"`. The full suit
 ## WordPress Studio Paths
 
 **App Data:** All platforms use `~/.studio/` (user's home directory), or `DEV_CONFIG_DIR` when set. Resolve paths via the helpers in `packages/common/lib/well-known-paths.ts` (`getConfigDirectory`, …) rather than hardcoding.
+
 - `~/.studio/config.json` — the one config file the Desktop app, `studio ui`, the CLI and `studio mcp` share: sites, previews, preferences, sign-ins, session metadata (see `packages/common/lib/config/README.md`)
 - Deprecated: `shared.json`, `cli.json` and `app.json` (Studio up to 2.3), and `appdata-v1.json` under the Electron platform path before them. The first build with `config.json` imports them (`packages/common/lib/config/legacy-import.ts`), keeps a copy in `~/.studio/legacy-config/`, and leaves stubs that older builds refuse.
 
 **Logs:**
+
 - macOS: `~/Library/Logs/Studio/`
 - Windows: `%APPDATA%\Studio\logs\`
 
 **Sites:**
+
 - All platforms: `~/Studio/` (user's home directory)
 
 ## Git & PR Conventions
@@ -164,7 +170,7 @@ If you've built a substantial new feature — especially one generated with AI a
 
 **IMPORTANT - Agent Tools Reach a Site Through `SiteAccess`**: A Studio Code tool that reads or writes a site's files, runs WP-CLI on it or opens its pages gets the site from `openSite` or `openSiteOf` (`packages/agent/core/site-access.ts`) and works through the `SiteAccess` it returns, never through `node:fs`, `host.sites.resolve` or `host.sites.wpCli` directly. In a live chat that access is the site on its own server (an SSH site), so a tool that goes around it works on local sites and quietly breaks there, with no test failing. See "Working on the server" in `docs/design-docs/live-mode.md`.
 
-**IMPORTANT - Where Agent Guidance Goes**: The system prompt (`packages/agent/core/system-prompt.ts`) holds only what is always true, plus skill routing. Procedures go in skills (`packages/agent/core/skills/`), and facts about a single tool go in that tool's description. Studio Code and `studio mcp` share this split, so guidance reaches every agent.
+**IMPORTANT - Where Agent Guidance Goes**: The system prompt (`packages/agent/core/system-prompt.ts`) holds only what is always true for every bot. What only Studio's own agent needs, such as its working cadence, is in `packages/agent/core/studio-agent-instructions.ts`. Procedures go in skills (`packages/agent/core/skills/`), whose descriptions say when to load them, and facts about a single tool go in that tool's description. Studio Code and `studio mcp` share this split, so guidance reaches every agent.
 
 **CRITICAL - WordPress Core Files**: Do NOT edit WordPress core files within site directories. WordPress core updates replace those files, so modifications are lost.
 
@@ -180,11 +186,14 @@ If you've built a substantial new feature — especially one generated with AI a
 
 **IMPORTANT - Bundled Workspace Packages**: The apps bundle the workspace packages (`@studio/common`, `@studio/agent`, …) together with their dependencies, except for what an app lists in its own `dependencies`: the CLI keeps those external and installs them with `install:bundle` (`apps/cli/vite.config.base.ts`). A package dependency that can't be bundled (native binaries or files read from its own folder, such as `playwright` and `pi-tui`) must also be listed in the app, with the **same range** as in the package; a dependency the app no longer imports or needs external comes out of its list. `scripts/dependency-ranges.test.mjs` fails when a package and an app list the same dependency with different ranges.
 
+**IMPORTANT - pi Upgrades Bring New Models**: The models providers can run come from pi (`@earendil-works/pi-ai`), but the ones Studio recommends are written by hand in each provider's `packages/providers/<provider>/descriptor.ts`: its short list (`models`), `defaultModel` and `designModel`, the one that designs sites for `/work-of-art`. With every pi upgrade, check them for all providers against the models pi added or dropped, and update the ones a newer model replaces.
+
 **CRITICAL - Playground Package Versions**: Always pin `@wp-playground/*` packages (and any `@php-wasm/*` they pull in) to **exact versions** (no `^` or `~` ranges) in all `package.json` files, and bump them in lockstep. A caret range causes `install:bundle` to resolve a newer version when one publishes, creating a version conflict, and npm then installs duplicate nested copies of the shared Playground packages. Studio no longer runs sites on Playground; it only uses `@wp-playground/blueprints` for Blueprint types and schema validation, and `@wp-playground/tools` for the phpMyAdmin files. Keep `@wp-playground/blueprints` a devDependency everywhere: import only types from it (the schema validator is bundled by Vite, and steps are narrowed in `packages/blueprints/details.ts`). A runtime import makes the CLI bundle ship it with ~100 MB of transitive dependencies (Octokit, isomorphic-git).
 
 ## Detailed Documentation
 
 For in-depth information, see these docs:
+
 - **CLI Design**: `docs/design-docs/cli.md` - CLI architecture, installation, IPC communication, data flow
 - **CLI ↔ App Communication**: `docs/design-docs/cli-host-communication.md` - How operations publish their state and activity to every Studio app, and the principles behind it
 - **Custom Domains/SSL**: `docs/design-docs/custom-domains-and-ssl.md` - Proxy server, certificates, hosts file

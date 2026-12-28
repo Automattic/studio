@@ -37,6 +37,8 @@ export interface AiOutputAdapter {
 	setLoaderMessage( message: string, update?: boolean ): void;
 	// The turn connects to the live site it works on, before the agent starts.
 	setConnecting( connecting: boolean ): void;
+	// The bots' WordPress is being set up, before anyone answers.
+	setPreparingBots( preparing: boolean ): void;
 	// The turn saves a checkpoint of this site, its first when `first`, or null once it's done.
 	setSavingCheckpoint( saving: { siteId: string; first: boolean } | null ): void;
 
@@ -59,6 +61,9 @@ export class JsonAdapter implements AiOutputAdapter {
 	onSteer: ( ( id: string, payload: StudioAiSessionInputPayload ) => Promise< boolean > ) | null =
 		null;
 	permissionResponse: Record< string, string > | null = null;
+
+	// Nobody typed this run's message, so nobody waits to answer what the agent asks.
+	isAutomation = false;
 
 	private ipcMessageListener: ( ( message: unknown ) => void ) | null = null;
 	private activeSessionId = '';
@@ -165,6 +170,10 @@ export class JsonAdapter implements AiOutputAdapter {
 		emitEvent( { type: 'site.connecting', timestamp: new Date().toISOString(), connecting } );
 	}
 
+	setPreparingBots( preparing: boolean ): void {
+		emitEvent( { type: 'bots.preparing', timestamp: new Date().toISOString(), preparing } );
+	}
+
 	setSavingCheckpoint( saving: { siteId: string; first: boolean } | null ): void {
 		emitEvent( { type: 'checkpoint.saving', timestamp: new Date().toISOString(), saving } );
 	}
@@ -172,6 +181,10 @@ export class JsonAdapter implements AiOutputAdapter {
 	beginAgentTurn( sessionId?: string ): void {
 		this.activeSessionId = sessionId ?? '';
 		emitEvent( { type: 'turn.started', timestamp: new Date().toISOString() } );
+	}
+
+	setBot( bot?: { id: string; name: string } ): void {
+		emitEvent( { type: 'bot.turn', timestamp: new Date().toISOString(), bot } );
 	}
 
 	endAgentTurn(): void {
@@ -216,6 +229,10 @@ export class JsonAdapter implements AiOutputAdapter {
 			return response;
 		}
 
+		if ( this.isAutomation ) {
+			return denyPrompts( questions );
+		}
+
 		this.emitQuestions( questions );
 
 		// When forked from a Studio app, wait for answers to come back over the Node IPC
@@ -258,16 +275,16 @@ export class JsonAdapter implements AiOutputAdapter {
 	// A Studio app is attached: it shows the questions in the chat, and the user's next message
 	// answers them.
 	get showsQuestionsInChat(): boolean {
-		return typeof process.send === 'function';
+		return typeof process.send === 'function' && ! this.isAutomation;
 	}
 
 	showQuestions( questions: AskUserQuestion[] ): void {
 		this.emitQuestions( questions, true );
 	}
 
-	// No app is attached to answer what the agent asks, and no answer was passed in.
+	// Nobody is there to answer what the agent asks, and no answer was passed in.
 	get unattended(): boolean {
-		return ! this.permissionResponse && typeof process.send !== 'function';
+		return ! this.permissionResponse && ! this.showsQuestionsInChat;
 	}
 
 	openActiveSiteInBrowser(): Promise< boolean > {

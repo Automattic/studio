@@ -21,7 +21,13 @@ import {
 	canUsePaidAiModels,
 	fetchStudioAssistantQuota,
 } from '@studio/common/lib/studio-assistant-quota';
-import { getProvider, parseRemoteSite, type AiModelId, type ProviderId } from '@studio/providers';
+import {
+	getDesignAiModel,
+	getProvider,
+	parseRemoteSite,
+	type AiModelId,
+	type ProviderId,
+} from '@studio/providers';
 import { createSiteAgentConnection, wpcomAi } from '@studio/providers/wpcom/browser';
 import { isUnlaunchedPreview } from '../sites';
 import { expectedError } from '../error-reporting';
@@ -434,6 +440,11 @@ export class LiveAgentRuns {
 							{ agentId: siteAgent.agentId, sessionId, model: siteAgent.model, client: APP_CLIENT }
 					  )
 					: await wpcomAi.model( signIn, model, { sessionId } ),
+				designAi: await wpcomAi.model(
+					signIn,
+					getDesignAiModel( 'wpcom', getProvider( 'wpcom' ).account!.describe( signIn ) ) ?? model,
+					{ sessionId }
+				),
 				thinking,
 				activeSite,
 				userInstructions: settings.instructions,

@@ -1,8 +1,10 @@
 import { NotConnectedError } from '../errors';
+import { toBase64 } from '../base64';
 import {
 	decodeImage,
 	generateImagesOn,
 	ImageFilteredError,
+	nearestCanvas,
 	TransientImageError,
 	type ImageDialect,
 } from '../wpcom/ai/images';
@@ -23,6 +25,8 @@ const ASPECT_RATIOS: Record< string, string > = {
 	'card-portrait': '3:4',
 };
 const DEFAULT_ASPECT_RATIO = '16:9';
+// The ratios it renders that `size` picks from.
+const CANVASES = [ '1:1', '5:4', '4:5', '4:3', '3:4', '3:2', '2:3', '16:9', '9:16', '21:9' ];
 
 // Verdicts the model reports instead of an image; the filter is
 // non-deterministic, and rewriting the subject can get the next attempt through.
@@ -53,11 +57,22 @@ function parseJson( raw: string ): GenerateContentResponse | null {
 
 export const geminiImageDialect: ImageDialect = {
 	body: ( request ) => ( {
-		contents: [ { parts: [ { text: request.prompt } ] } ],
+		contents: [
+			{
+				parts: [
+					{ text: request.prompt },
+					...( request.references ?? [] ).map( ( { bytes, mediaType } ) => ( {
+						inlineData: { mimeType: mediaType, data: toBase64( bytes ) },
+					} ) ),
+				],
+			},
+		],
 		generationConfig: {
 			responseModalities: [ 'IMAGE' ],
 			imageConfig: {
-				aspectRatio: ASPECT_RATIOS[ request.aspectRatio ?? '' ] ?? DEFAULT_ASPECT_RATIO,
+				aspectRatio: request.size
+					? nearestCanvas( request.size, CANVASES )
+					: ASPECT_RATIOS[ request.aspectRatio ?? '' ] ?? DEFAULT_ASPECT_RATIO,
 			},
 		},
 	} ),
@@ -96,8 +111,10 @@ export const generateGeminiImages: NonNullable<
 	if ( ! config ) {
 		throw new NotConnectedError( 'Generating images with Gemini needs an API key.' );
 	}
+	const url = `https://generativelanguage.googleapis.com/v1beta/models/${ IMAGE_MODEL }:generateContent`;
 	const route = {
-		url: `https://generativelanguage.googleapis.com/v1beta/models/${ IMAGE_MODEL }:generateContent`,
+		url,
+		editsUrl: url,
 		headers: { 'x-goog-api-key': config.apiKey },
 		model: IMAGE_MODEL,
 		dialect: geminiImageDialect,

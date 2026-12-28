@@ -33,6 +33,11 @@ export const getAiSkillCommands = (): SkillSlashCommand[] => [
 		description: __( 'Migrate a site to WordPress.' ),
 	},
 	{
+		name: 'work-of-art',
+		displayName: __( 'Ambitious redesign' ),
+		description: __( 'Give your whole site a bolder design.' ),
+	},
+	{
 		name: 'create-skill',
 		displayName: __( 'Create skill' ),
 		description: __( 'Save steps for a recurring task.' ),

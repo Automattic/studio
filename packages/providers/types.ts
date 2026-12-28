@@ -1025,7 +1025,11 @@ export interface SitePerson {
 	avatar?: string;
 }
 
-export type SiteMember =
+export type SiteMember = {
+	// False when added right there, true when they come from the channel or are there by default.
+	// Older sites don't say.
+	inherited?: boolean;
+} & (
 	| SitePerson
 	| {
 			type: 'bot';
@@ -1035,15 +1039,21 @@ export type SiteMember =
 			// What applies in the conversation, and the part of it set there. The rest is inherited.
 			policy: SiteBotPolicy;
 			overrides: SiteBotPolicy;
-	  };
+	  }
+);
 
 export interface SiteMembers {
 	members: SiteMember[];
-	// Whether the user can change when the bots answer.
+	// Whether the user can add and remove members, and change when the bots answer.
 	canUpdate: boolean;
 }
 
-export type SiteMemberAction = 'members' | 'organizationMembers' | 'updateMember';
+export type SiteMemberAction =
+	| 'members'
+	| 'organizationMembers'
+	| 'updateMember'
+	| 'addMember'
+	| 'removeMember';
 
 export interface SiteApprovalChange {
 	// What the text is, when it isn't a replacement.

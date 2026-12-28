@@ -46,6 +46,7 @@ import { ModelProviderIcon } from '@/features/model-presentation';
 import { useModelAccess } from '@/features/composer';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSiteDisplayName } from '@/data/site-display-name';
+import { AgentAvatar } from '@/lib/agent-avatar';
 import { AutomationsGroup } from './automations-group';
 import { BotAvatar } from './bot-avatar';
 import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';

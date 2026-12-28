@@ -350,7 +350,7 @@ Two separate questions apply to every turn:
 1. **Who can see and post in this channel?** Channel membership and visibility answer it.
 2. **Who can talk to this bot?** WordPress answers it, normally with an access grant on the bot. Site admins can talk to every bot.
 
-**Joining a channel doesn't let someone talk to its bot.** They can read the channel and post in it, even when they can't talk to any bot on the site _(in review, [#7260](https://github.com/Automattic/studio/issues/7260))_, and they need access to the bot as well before it answers them. For every bot that would answer a message, including one that is mentioned, the site checks the access of the person who sent it. WordPress Studio says so when someone can't talk to a bot in the channel, and an admin adding a person can give them access in the same step.
+**Joining a channel doesn't let someone talk to its bot.** They can read the channel and post in it, even when they can't talk to any bot on the site, and they need access to the bot as well before it answers them. For every bot that would answer a message, including one that is mentioned, the site checks the access of the person who sent it. WordPress Studio says so when someone can't talk to a bot in the channel, and an admin adding a person can give them access in the same step.
 
 What a turn may do is the narrower of the bot's permissions and the speaker's:
 
@@ -469,7 +469,7 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
-- [ ] Channels for several people: channels for people without bot access ([#7260](https://github.com/Automattic/studio/issues/7260)), and showing someone they were mentioned ([agents-api#767](https://github.com/Automattic/agents-api/issues/767))
+- [ ] Channels for several people: showing someone they were mentioned ([#7265](https://github.com/Automattic/studio/issues/7265))
 - [ ] Channels without a site on the person's computer
 - [ ] Changing a bot's answering settings by asking it
 - [ ] Channels linked to several sites and accounts

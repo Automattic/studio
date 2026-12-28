@@ -4,6 +4,7 @@ import { createServer, type IncomingHttpHeaders } from 'node:http';
 import { json } from 'node:stream/consumers';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { wpcomSites } from '../index';
+import type { SiteConversation } from '../../../types';
 
 const requests: { method?: string; path?: string; headers: IncomingHttpHeaders; body: unknown }[] =
 	[];
@@ -387,6 +388,40 @@ it.each( [
 		} );
 	}
 );
+
+it( 'reads a long channel’s latest messages, then the ones before them', async () => {
+	const all = Array.from( { length: 250 }, ( _, index ) => ( {
+		id: `m${ index }`,
+		role: 'user',
+		content: `Message ${ index }`,
+	} ) );
+	reply = ( body ) => {
+		const { cursor = 0, limit } = JSON.parse( ( body as { body: string } ).body ).input;
+		const end = cursor + limit;
+		const session = {
+			session_id: 'main',
+			owner_type: 'channel',
+			owner_key: '42',
+			title: '',
+			agent_slug: '',
+			message_count: all.length,
+			next_cursor: end < all.length ? end : null,
+			messages: all.slice( cursor, end ),
+		};
+		return { body: { body: { session } } };
+	};
+	const read = async ( before?: number ) => {
+		const { messages, earlier } = ( await wpcomSites.action!( config, 'readChannelConversation', {
+			site: '123',
+			conversation: 'main',
+			...( before && { before: String( before ) } ),
+		} ) ) as SiteConversation;
+		return [ messages[ 0 ].id, messages.at( -1 )!.id, earlier ];
+	};
+	expect( await read() ).toEqual( [ 'm150', 'm249', 150 ] );
+	expect( await read( 150 ) ).toEqual( [ 'm50', 'm149', 50 ] );
+	expect( await read( 50 ) ).toEqual( [ 'm0', 'm49', undefined ] );
+} );
 
 it.each( [
 	'ftp://example.test',

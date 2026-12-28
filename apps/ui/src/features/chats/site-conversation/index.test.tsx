@@ -683,8 +683,7 @@ it( 'keeps your message on the right and another person’s on the left while th
 	expect( peer.querySelector( '[data-side="peer"]' ) ).toBeVisible();
 	await user.click( within( peer ).getByRole( 'button', { name: 'Copy message' } ) );
 	expect( connector.copyText ).toHaveBeenCalledWith( '**Nice work!**' );
-	await user.click( within( own ).getByRole( 'button', { name: 'Message actions' } ) );
-	expect( await screen.findByRole( 'menuitem', { name: 'Reply in thread' } ) ).toBeVisible();
+	expect( within( own ).getByRole( 'button', { name: 'Reply in thread' } ) ).toBeInTheDocument();
 } );
 
 it( 'shares a heading for the same author but separates two people with the same name', async () => {
@@ -991,8 +990,7 @@ it( 'lets a site member without a bot open a channel and post a message mentioni
 		mentions: JSON.stringify( [ { type: 'user', id: '5' } ] ),
 	} );
 	expect( connector.sendSiteConversationMessage ).not.toHaveBeenCalled();
-	await user.click( screen.getAllByRole( 'button', { name: 'Message actions' } )[ 0 ] );
-	await user.click( await screen.findByRole( 'menuitem', { name: 'Reply in thread' } ) );
+	await user.click( screen.getAllByRole( 'button', { name: 'Reply in thread' } )[ 0 ] );
 	await user.type( composer, 'For lunch{Enter}' );
 	await waitFor( () =>
 		expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'postChannelMessage', {
@@ -1353,9 +1351,8 @@ it.each( [ false, true ] )(
 			await pass( 30_000 );
 		}
 		const action = async () => {
-			await user.click( screen.getByRole( 'button', { name: 'Message actions' } ) );
 			await user.click(
-				await screen.findByRole( 'menuitem', {
+				screen.getByRole( 'button', {
 					name: existing ? 'Open thread' : 'Reply in thread',
 				} )
 			);
@@ -1385,7 +1382,7 @@ it.each( [ false, true ] )(
 						[ 'wpcom', 'startChannelThread', { site: '123', conversation: 'main', message: 'm1' } ],
 				  ]
 		);
-		expect( screen.queryByRole( 'button', { name: 'Message actions' } ) ).not.toBeInTheDocument();
+		expect( screen.queryByRole( 'button', { name: 'Reply in thread' } ) ).not.toBeInTheDocument();
 		if ( ! existing ) {
 			await user.click( await row( /^Kitchen$/ ) );
 			expect( await row( /^Planning thread/ ) ).toBeVisible();
@@ -1466,8 +1463,7 @@ function setupReplies( {
 }
 
 async function replyInThread( user: ReturnType< typeof setup >[ 'user' ] ) {
-	await user.click( await screen.findByRole( 'button', { name: 'Message actions' } ) );
-	await user.click( await screen.findByRole( 'menuitem', { name: 'Reply in thread' } ) );
+	await user.click( await screen.findByRole( 'button', { name: 'Reply in thread' } ) );
 	const composer = screen.getByRole( 'combobox', { name: 'Message this channel' } );
 	await waitFor( () => expect( composer ).toHaveFocus() );
 	return composer;
@@ -1876,8 +1872,7 @@ it( 'starts a thread without pulling back someone who went elsewhere meanwhile',
 			return { id: 'main', channelId: '42', isMain: true, messages: [ messages[ 0 ] ] };
 		return run( provider, action, input );
 	} );
-	await user.click( await screen.findByRole( 'button', { name: 'Message actions' } ) );
-	await user.click( await screen.findByRole( 'menuitem', { name: 'Reply in thread' } ) );
+	await user.click( await screen.findByRole( 'button', { name: 'Reply in thread' } ) );
 	await user.type(
 		screen.getByRole( 'combobox', { name: 'Message this channel' } ),
 		'Reply{Enter}'

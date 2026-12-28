@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { runConversationAction } from '../wpcom/sites/agent';
 
-it.each( [ null, { id: 42, name: 'general' } ] )(
+it.each( [ null, { id: '42', name: 'general' }, { id: '42', name: null } ] )(
 	'reads mentions with channel %j',
 	async ( channel ) => {
 		const fetch = vi.spyOn( globalThis, 'fetch' ).mockResolvedValueOnce(
@@ -34,7 +34,7 @@ it.each( [ null, { id: 42, name: 'general' } ] )(
 				{
 					conversationId: 'chat',
 					conversationTitle: 'Lunch',
-					channel: channel && { id: '42', name: 'general' },
+					channel: channel && { id: '42', name: channel.name ?? '' },
 					messageId: 'message',
 					author: { id: '3', displayName: 'Rich', isBot: false },
 					preview: 'Hi!',

@@ -94,7 +94,7 @@ const mentionsOutput = z.object( {
 		z.object( {
 			session_id: id,
 			session_title: z.string(),
-			channel: channelRow.pick( { id: true, name: true } ).nullable(),
+			channel: z.object( { id, name: z.string().nullable() } ).nullable(),
 			message_id: id,
 			author: z.object( {
 				author_id: z.union( [ id, z.number().int() ] ).transform( String ).optional(),
@@ -327,7 +327,7 @@ async function listMentions(
 	return parse( mentionsOutput, output ).mentions.map( ( row ) => ( {
 		conversationId: row.session_id,
 		conversationTitle: row.session_title,
-		channel: row.channel && { id: String( row.channel.id ), name: row.channel.name },
+		channel: row.channel && { id: row.channel.id, name: row.channel.name ?? '' },
 		messageId: row.message_id,
 		author: {
 			id: row.author.author_id,

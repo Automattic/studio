@@ -16,7 +16,7 @@ const baseline = createStoredMap< { at: string; ids: string[] } >(
 	'studio-ui-site-mentions-baseline:'
 );
 
-export function useSiteMentions( sites: SiteDetails[], showing: boolean ) {
+export function useSiteMentions( sites: SiteDetails[] ) {
 	const connector = useConnector();
 	const account = useAuthUser().data?.id ?? null;
 	const [ , refresh ] = useReducer( ( revision: number ) => revision + 1, 0 );
@@ -71,11 +71,8 @@ export function useSiteMentions( sites: SiteDetails[], showing: boolean ) {
 					.catch( () => {} );
 				return mentions;
 			},
-			enabled: showing,
 			refetchInterval: ( { state }: { state: { status: string; data: unknown } } ) =>
-				! showing
-					? false
-					: state.status === 'error' || state.data === null
+				state.status === 'error' || state.data === null
 					? LIST_REFRESH_AFTER_ERROR_MS
 					: LIST_REFRESH_MS,
 			refetchIntervalInBackground: true,

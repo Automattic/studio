@@ -341,13 +341,14 @@ export function SiteList( {
 				: []
 		)
 	);
-	const [ channelGroupVisible, setChannelGroupVisible ] = useState( true );
+	// Checked while the list is hidden too, so desktop alerts still arrive.
 	const mentions = useSiteMentions(
-		channelSites.filter( ( { id } ) => {
+		channelSites.filter( ( { id, agents, hasChannels } ) => {
 			const listing = nativeChannels.get( id );
-			return listing?.channels.length || listing?.addedThreads.length;
-		} ),
-		sidebarOpen && active && ( ! sections || channelGroupVisible )
+			return listing
+				? listing.channels.length || listing.addedThreads.length
+				: agents?.length || hasChannels;
+		} )
 	);
 	const newChannelButton = useRef< HTMLButtonElement >( null );
 	const [ creatingChannel, setCreatingChannel ] = useState( false );
@@ -1208,7 +1209,6 @@ export function SiteList( {
 		<SiteListGroup
 			id={ mainGroupId }
 			openRef={ openSites }
-			onVisibilityChange={ channels ? setChannelGroupVisible : undefined }
 			title={ channels ? __( 'Channels' ) : __( 'Sites' ) }
 			itemKeys={
 				loaded ? [ ...ungrouped.map( ( row ) => row.site.id ), ...nativeKeys ] : undefined

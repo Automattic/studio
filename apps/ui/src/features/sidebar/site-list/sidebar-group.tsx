@@ -35,7 +35,6 @@ export function SiteListGroup( {
 	reorderable,
 	hidden = false,
 	onFold,
-	onVisibilityChange,
 	openRef,
 	children,
 }: {
@@ -49,7 +48,6 @@ export function SiteListGroup( {
 	hidden?: boolean;
 	openRef?: Ref< () => void >;
 	onFold?: () => void;
-	onVisibilityChange?: ( visible: boolean ) => void;
 	children: ReactNode;
 } ) {
 	const [ storedExpanded, setExpanded ] = useStoredFlag( `studio-ui-sidebar-group-${ id }`, true );
@@ -73,9 +71,6 @@ export function SiteListGroup( {
 		return () => observer.disconnect();
 	}, [ hidden ] );
 	const expanded = storedExpanded || ! foldable;
-	useLayoutEffect( () => {
-		onVisibilityChange?.( expanded && ! hidden );
-	}, [ expanded, hidden, onVisibilityChange ] );
 	useLayoutEffect( () => {
 		const header = headerRef.current;
 		const panel = panelRef.current;

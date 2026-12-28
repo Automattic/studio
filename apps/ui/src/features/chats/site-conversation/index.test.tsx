@@ -195,7 +195,13 @@ it.each( [ 'main', 'thread', 'older', 'added' ] )(
 		);
 		expect( screen.queryByLabelText( 'You were mentioned' ) ).not.toBeInTheDocument();
 		mentions = [ { ...mention, messageId: 'new', createdAt: newAt }, mention ];
+		// A hidden sidebar still checks, for the desktop alert.
+		await user.click( screen.getByRole( 'button', { name: 'Hide sidebar' } ) );
 		await pass( 30_100 );
+		expect(
+			connector.runSitesAction.mock.calls.filter( ( [ , action ] ) => action === 'listMentions' )
+		).toHaveLength( 2 );
+		await user.click( screen.getByRole( 'button', { name: 'Show sidebar' } ) );
 		expect(
 			within( await row( added ? /^Lunch plans/ : /^Kitchen/ ) ).getByLabelText(
 				'You were mentioned'

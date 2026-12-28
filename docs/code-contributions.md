@@ -159,3 +159,17 @@ See [Versioning and Updates](./versioning-and-updates.md) documentation.
 
 - [Custom Domains and SSL](./design-docs/custom-domains-and-ssl.md)
 - [Sync](./design-docs/sync.md)
+
+## Dependencies
+
+### Bundled workspace packages
+
+The apps bundle the workspace packages (`@studio/common`, `@studio/agent`, …) together with their dependencies, except for what an app lists in its own `dependencies`. The CLI keeps those external and installs them with `install:bundle` (`apps/cli/vite.config.base.ts`).
+
+A package dependency that can't be bundled, because it has native binaries or reads files from its own folder (such as `playwright` and `pi-tui`), is also listed in the app, with the same range as in the package. When an app no longer imports a dependency or needs it external, take it out of the app's list. `scripts/dependency-ranges.test.mjs` fails when a package and an app list the same dependency with different ranges.
+
+### Playground packages
+
+Pin `@wp-playground/*` packages, and any `@php-wasm/*` they pull in, to exact versions in every `package.json`, and bump them together. With a `^` or `~` range, `install:bundle` resolves a newer version once one is published, and npm installs duplicate nested copies of the shared packages.
+
+Studio uses `@wp-playground/blueprints` only for Blueprint types and schema validation, and `@wp-playground/tools` for the phpMyAdmin files. Keep `@wp-playground/blueprints` a devDependency and import only types from it: Vite bundles the schema validator, and `packages/blueprints/details.ts` narrows the steps. A runtime import makes the CLI ship about 100 MB of its dependencies.

@@ -603,10 +603,14 @@ export interface SiteConversationMessage {
 	mentions: Mention[];
 }
 
-// A bot on its way to a live site: its id and everything it is and knows, as Data Machine exports it.
+// A bot on its way to a live site.
 export interface MovingBot {
 	id: string;
-	bundle: Record< string, unknown >;
+	// Whether an earlier move that was interrupted may have put it on the site already.
+	arriving: boolean;
+	setArriving( arriving: boolean ): Promise< void >;
+	// Everything it is and knows by now, as Data Machine exports it. It keeps learning until it's moved.
+	export(): Promise< Record< string, unknown > >;
 }
 
 // A temporary site a provider built from a local site.

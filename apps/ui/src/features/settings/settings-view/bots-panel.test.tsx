@@ -287,7 +287,7 @@ it( 'lists automations, and pauses and deletes one', async () => {
 	expect( screen.getByText( 'Hasn’t run yet' ) ).toBeVisible();
 
 	await userEvent.click( toggle );
-	expect( await screen.findByText( 'fetch failed' ) ).toBeVisible();
+	expect( await screen.findByText( 'Couldn’t connect' ) ).toBeVisible();
 	expect( toggle ).toBeChecked();
 	await userEvent.click( toggle );
 	await waitFor( () => expect( automations[ 0 ].paused ).toBe( true ) );
@@ -313,6 +313,7 @@ it( 'moves a bot to a live site', async () => {
 		{ id: 'studio', name: 'WordPress Studio', answers: 'always' },
 		{ id: 'ledger', name: 'Ledger', answers: 'mention' },
 	];
+	const moved = () => bots.length === 1;
 	const moveOrganizationBot = vi
 		.fn()
 		.mockRejectedValueOnce( new Error( 'This site can’t run bots yet.' ) )
@@ -323,7 +324,12 @@ it( 'moves a bot to a live site', async () => {
 		{ user: TEST_USER, preferences: { multiplayer: true } },
 		{
 			listAccountSites: async ( provider ) =>
-				provider === 'wpcom' ? ( [ LIVE_SITE ] as SyncSite[] ) : [],
+				provider === 'wpcom'
+					? ( [
+							{ ...LIVE_SITE, agents: moved() ? [ { id: 'ledger', name: 'Ledger' } ] : undefined },
+					  ] as SyncSite[] )
+					: [],
+			listConversationAgents: async () => ( moved() ? [ { id: 'ledger', name: 'Ledger' } ] : [] ),
 			getOrganizationBots: async () => bots,
 			moveOrganizationBot,
 			getOrganizationAutomations: async () => [ AUTOMATION ],
@@ -336,6 +342,8 @@ it( 'moves a bot to a live site', async () => {
 	click( 'Move' );
 	expect( await screen.findByText( 'This site can’t run bots yet.' ) ).toBeVisible();
 	click( 'Move' );
-	await waitFor( () => expect( screen.queryByText( 'Ledger' ) ).not.toBeInTheDocument() );
+	const live = within( await screen.findByRole( 'group', { name: 'On your live sites' } ) );
+	expect( await live.findByText( 'Ledger' ) ).toBeVisible();
+	expect( screen.getAllByText( 'Ledger' ) ).toHaveLength( 1 );
 	expect( moveOrganizationBot ).toHaveBeenLastCalledWith( 'ledger', `wpcom:${ LIVE_SITE.id }` );
 } );

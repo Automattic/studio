@@ -251,7 +251,7 @@ export function createInMemoryConnector(
 	// Studio Cloud's own: a test that needs them passes them in.
 	const methods: Omit<
 		Methods,
-		'exportAccountData' | 'deleteAccountData' | 'getOrganizationChatMembers'
+		'exportAccountData' | 'deleteAccountData' | 'getOrganizationChatMembers' | 'notifySiteMentions'
 	> = {
 		init: async () => {},
 		getAuthUser: async () => state.user,
@@ -734,6 +734,7 @@ export function createInMemoryConnector(
 		onNewChat: subscribe( 'onNewChat' ),
 		onOpenFolder: subscribe( 'onOpenFolder' ),
 		onOpenSite: subscribe( 'onOpenSite' ),
+		onOpenSiteConversation: subscribe( 'onOpenSiteConversation' ),
 		onPullSite: subscribe( 'onPullSite' ),
 		onAddSiteWithBlueprint: subscribe( 'onAddSiteWithBlueprint' ),
 		readyForDeeplinks: () => {},

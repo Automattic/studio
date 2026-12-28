@@ -574,6 +574,16 @@ export function createIpcConnector(): Connector {
 			await ipcApi.connectRemoteSite( provider, localSiteId, site );
 		},
 
+		async notifySiteMentions( batch ) {
+			await unwrapIpcError( ipcApi.notifySiteMentions( batch ) );
+		},
+		onOpenSiteConversation( listener ) {
+			return ipcListener.subscribe(
+				'open-site-conversation',
+				( _event: unknown, payload: { siteId: string; conversationId: string } ) =>
+					listener( payload )
+			);
+		},
 		async runSitesAction( provider, action, input ) {
 			return unwrapIpcError( ipcApi.runSitesAction( provider, action, input ) );
 		},

@@ -145,6 +145,7 @@ const api: IpcApi = {
 		ipcRendererInvoke( 'connectRemoteSite', provider, localSiteId, site ),
 	resolveRemoteSite: ( provider, input ) =>
 		ipcRendererInvoke( 'resolveRemoteSite', provider, input ),
+	notifySiteMentions: ( batch ) => ipcRendererInvoke( 'notifySiteMentions', batch ),
 	runSitesAction: ( provider, action, input ) =>
 		ipcRendererInvoke( 'runSitesAction', provider, action, input ),
 	disconnectRemoteSite: ( provider, localSiteId, remoteSiteId ) =>

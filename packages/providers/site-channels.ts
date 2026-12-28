@@ -9,6 +9,7 @@ import type {
 	SiteChannels,
 	SiteChannelThreadsPage,
 	SiteConversation,
+	SiteMention,
 } from './types';
 
 const id = z.string().min( 1 );
@@ -78,6 +79,34 @@ const threadsOutput = z.object( {
 const addedOutput = z.object( {
 	sessions: z.array( session.extend( { owner_type: z.string(), owner_key: id } ) ),
 } );
+const gmt = z.string().regex( /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/ );
+const mentionsInput = z.object( {
+	after_gmt: gmt.optional(),
+	limit: z
+		.string()
+		.regex( /^\d+$/ )
+		.transform( Number )
+		.pipe( z.number().int().min( 1 ).max( 100 ) )
+		.optional(),
+} );
+const mentionsOutput = z.object( {
+	mentions: z.array(
+		z.object( {
+			session_id: id,
+			session_title: z.string(),
+			channel: channelRow.pick( { id: true, name: true } ).nullable(),
+			message_id: id,
+			author: z.object( {
+				author_id: z.union( [ id, z.number().int() ] ).transform( String ).optional(),
+				author_display_name: z.string().optional(),
+				author_is_bot: z.boolean().optional(),
+				agent_slug: z.string().optional(),
+			} ),
+			preview: z.string(),
+			created_gmt: gmt,
+		} )
+	),
+} );
 const joinedOutput = z.object( { is_following: z.boolean() } );
 const mainOutput = z.object( { session: z.object( { session_id: id } ) } );
 const sessionOutput = z.object( {
@@ -109,6 +138,7 @@ const message = z.object( {
 
 const actions: readonly string[] = [
 	'listChannels',
+	'listMentions',
 	'openChannel',
 	'createChannel',
 	'updateChannel',
@@ -282,6 +312,34 @@ async function listChannels( run: RunAbility ): Promise< SiteChannels | null > {
 	return { channels: listed, addedThreads };
 }
 
+async function listMentions(
+	input: Record< string, string >,
+	run: RunAbility
+): Promise< SiteMention[] | null > {
+	const output = await run( 'agents/list-mentions', mentionsInput.parse( input ) );
+	if (
+		[ 'outdated_agents_api', 'rest_ability_not_found', 'rest_no_route' ].includes(
+			siteAbilityError( output ) ?? ''
+		)
+	) {
+		return null;
+	}
+	return parse( mentionsOutput, output ).mentions.map( ( row ) => ( {
+		conversationId: row.session_id,
+		conversationTitle: row.session_title,
+		channel: row.channel && { id: String( row.channel.id ), name: row.channel.name },
+		messageId: row.message_id,
+		author: {
+			id: row.author.author_id,
+			displayName: row.author.author_display_name,
+			isBot: row.author.author_is_bot,
+			agentSlug: row.author.agent_slug,
+		},
+		preview: row.preview,
+		createdAt: activity( row.created_gmt )!,
+	} ) );
+}
+
 async function listChannelThreads(
 	channel: string,
 	offset: number,
@@ -359,6 +417,8 @@ export async function runSiteChannelAction(
 	switch ( action ) {
 		case 'listChannels':
 			return listChannels( run );
+		case 'listMentions':
+			return listMentions( input, run );
 		case 'openChannel': {
 			const { channel } = channelInput.parse( input );
 			const { session } = parse(

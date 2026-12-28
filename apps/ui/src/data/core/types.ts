@@ -82,6 +82,7 @@ import type {
 	SiteConversation,
 	SiteConversationMessage,
 	SiteConversationSummary,
+	SiteMention,
 	SiteCreationVisibility,
 	SiteActivationStep,
 	SiteActivationResult,
@@ -518,6 +519,14 @@ export interface Connector {
 		input: Record< string, string >
 	): Promise< ProviderSites[ SitesProviderId ] >;
 	// Runs one of the provider's actions on the computer, for its connect form.
+	notifySiteMentions?( batch: {
+		siteId: string;
+		account: number | null;
+		mentions: ( SiteMention & { unseen: boolean } )[];
+	} ): Promise< void >;
+	onOpenSiteConversation?(
+		listener: ( target: { siteId: string; conversationId: string } ) => void
+	): () => void;
 	runSitesAction(
 		provider: SitesProviderId,
 		action: string,

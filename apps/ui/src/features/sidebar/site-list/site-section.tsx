@@ -28,7 +28,7 @@ import { useSiteActions } from '@/features/sites';
 import { useRowPressed, useSelectableRow } from './selection';
 import { memoRow } from './sidebar-reorderable-list';
 import { SiteChats, SiteChatsToggle } from './site-chats';
-import { SiteRowMenu } from './site-row-menu';
+import { LocalRowMenuItems, SiteRowMenu } from './site-row-menu';
 import { getSiteStatus } from './site-status';
 import { SiteStatusButton } from './site-status-button';
 import styles from './style.module.css';
@@ -38,6 +38,7 @@ import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
 export const SiteSection = memoRow( function SiteSection( {
 	row,
+	hasNamesake,
 	thumbnailPreview,
 	chats,
 	narrow,
@@ -53,8 +54,11 @@ export const SiteSection = memoRow( function SiteSection( {
 	onReorderChats,
 	onSiteOpen,
 	itemProps,
+	showUnread,
 }: {
 	row: SiteRow;
+	// A live site has the same name, so this row says where it is.
+	hasNamesake: boolean;
 	thumbnailPreview: ReturnType< typeof createThumbnailPreviewHandle< string > >;
 	// The site's chats listed under its row, in order.
 	chats: AiSessionSummary[];
@@ -73,6 +77,7 @@ export const SiteSection = memoRow( function SiteSection( {
 	onSiteOpen?: () => void;
 	// Drag handling, when the row is in a reorderable list.
 	itemProps?: ReorderableItemProps;
+	showUnread?: boolean;
 } ) {
 	const { site } = row;
 	const siteName = getSiteDisplayName( site.name );
@@ -154,10 +159,21 @@ export const SiteSection = memoRow( function SiteSection( {
 							>
 								{ siteName }
 							</SidebarMenuLabel>
+							{ hasNamesake && <span className={ styles.environment }>{ __( 'Local' ) }</span> }
 						</div>
+						{ showUnread &&
+							! showChats &&
+							chats.some( ( chat ) => chat.unread && chat.id !== activeSessionId ) && (
+								<NotificationDot position="inline" label={ __( 'Unread' ) } />
+							) }
 					</SidebarMenuButton>
 				}
-			/>
+			>
+				<LocalRowMenuItems
+					actions={ actions }
+					closeMenu={ () => handleMenuChange( 'context', false ) }
+				/>
+			</SiteRowMenu>
 			{ ! isPreview &&
 				( narrow ? (
 					onToggle &&

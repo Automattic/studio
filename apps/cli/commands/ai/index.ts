@@ -21,6 +21,8 @@ import {
 	holdAiSession,
 } from '@studio/agent/node/sessions/manage';
 import { CLI_CLIENT } from '@studio/agent/core/clients';
+import { judgeMessage } from '@studio/agent/core/judge-message';
+import { STUDIO_AGENT_FILE } from '@studio/agent/core/studio-agent-instructions';
 import { getCompletedTurnBoundary } from '@studio/agent/protocol/branching';
 import { buildChatAttachmentSummaries } from '@studio/agent/protocol/chat-attachments';
 import {
@@ -59,18 +61,22 @@ import {
 	fetchStudioAssistantQuota,
 } from '@studio/common/lib/studio-assistant-quota';
 import { getAiTracksIdentity } from '@studio/common/lib/tracks-identity';
-import { readAgentAutoMode } from '@studio/common/lib/user-settings/user-preferences';
+import {
+	readAgentAutoMode,
+	readPinnedModelEffort,
+} from '@studio/common/lib/user-settings/user-preferences';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
+import { isBotOnSite, listBotModels, STUDIO_BOT } from '@studio/common/sites/bots';
 import {
 	readOrganizationBots,
-	STUDIO_BOT,
+	type Automation,
 	type OrganizationBot,
 } from '@studio/common/sites/organization-bots';
+import { readSiteBots, type LocalSiteBot } from '@studio/common/sites/site-agents';
 import {
 	AI_PROVIDER_IDS,
 	DEFAULT_PROVIDER_ID,
 	getConnectMethod,
-	getAiModels,
 	getDefaultAiModel,
 	getProvider,
 	servesAiModel,
@@ -83,7 +89,11 @@ import {
 import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { refreshActiveSite } from 'cli/ai/active-site';
-import { resolveLocalSiteAgent } from 'cli/ai/local-site-agent';
+import {
+	resolveLocalSiteAgent,
+	saveSiteBotMemory,
+	saveSiteBotReply,
+} from 'cli/ai/local-site-agent';
 import { saveTurnCheckpoint } from 'cli/ai/turn-checkpoint';
 import {
 	resolveAiConnection,
@@ -105,7 +115,12 @@ import { findSiteByFolder } from 'cli/lib/cli-config/sites';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import { notifyTerminal } from 'cli/lib/notify';
 import {
+	getBotAutomations,
+	getHomeKnowledge,
 	readBotFiles,
+	saveHomeBotMemory,
+	isHomeReady,
+	prepareHome,
 	takeHomeTurn,
 	type EndedHomeTurn,
 	type HomeTurn,
@@ -213,30 +228,95 @@ async function resolveWpcomDefaultModel(): Promise< AiModelId > {
 	} );
 }
 
-// Who writes a reply in a chat with the organization's bots; Studio's own agent without `bot`.
+// A bot WordPress Studio runs itself, wherever it lives.
+type RunnableBot = Pick<
+	OrganizationBot,
+	'id' | 'name' | 'provider' | 'model' | 'fallback' | 'files'
+> & {
+	// Its id on the chat's site, when it lives there.
+	agentId?: string;
+};
+
+// Who writes a reply in a chat with the organization's bots; Studio's own agent without either.
 interface Replier {
-	bot?: OrganizationBot;
+	bot?: RunnableBot;
+	// A bot that lives on the chat's site, with a runtime there that takes its turn.
+	siteBot?: LocalSiteBot;
 	others: { id: string; name: string }[];
 	// Later repliers have the message and the replies before theirs in the chat already.
 	isFirst: boolean;
+	// What it's asked, when that's more than the chat shows.
+	message?: string;
 }
 
-// The bot's own model when the person's provider has it, then Sonnet, then the chat's model.
-function getBotModel(
-	bot: OrganizationBot,
-	provider: AiProviderId,
-	chatModel: AiModelId
-): AiModelId {
-	const ids = getAiModels( provider ).map( ( { id } ) => id );
-	return (
-		ids.find( ( id ) => id === bot.model ) ??
-		ids.find( ( id ) => id.includes( 'sonnet' ) ) ??
-		chatModel
-	);
+interface ModelChoice {
+	provider: AiProviderId;
+	model: AiModelId;
+}
+
+type BotModelSettings = Pick< OrganizationBot, 'provider' | 'model' | 'fallback' >;
+
+// The first of the bot's models that can run here, or else the usual one.
+async function resolveBotModel(
+	bot: BotModelSettings,
+	usual: ModelChoice
+): Promise< ModelChoice > {
+	for ( const { provider, model } of listBotModels( bot, AI_PROVIDER_IDS, usual.provider ) ) {
+		if ( ( await offersModel( provider, model ) ) && ( await isProviderConnected( provider ) ) ) {
+			return { provider, model: model as AiModelId };
+		}
+	}
+	return usual;
 }
 
 function sumEdits( before?: number, after?: number ) {
 	return before === undefined || after === undefined ? undefined : before + after;
+}
+
+// The chat's latest messages as text, each with who wrote it.
+function readMessages( entries: SessionEntry[] ): { name: string; text: string }[] {
+	const messages: { name: string; text: string }[] = [];
+	let replier = STUDIO_BOT.name;
+	for ( const entry of entries ) {
+		if ( isStudioCustomEntryOfType( entry, 'studio.bot_turn' ) ) {
+			replier = entry.data?.bot?.name ?? STUDIO_BOT.name;
+		} else if ( isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) ) {
+			messages.push( { name: 'User', text: entry.data?.text ?? '' } );
+		} else {
+			const text = getLastReplyText( [ entry ] );
+			if ( text ) messages.push( { name: replier, text } );
+		}
+	}
+	return messages
+		.slice( -30 )
+		.map( ( { name, text } ) => ( { name, text: text.slice( 0, 2000 ) } ) );
+}
+
+// The chat up to the person's latest message, for a bot deciding whether to answer that. Replies
+// other bots already gave to it don't count.
+function readRecentMessages( entries: SessionEntry[], unsent?: string ) {
+	const messages = readMessages( entries );
+	if ( unsent ) messages.push( { name: 'User', text: unsent.slice( 0, 2000 ) } );
+	const last = messages.map( ( { name } ) => name ).lastIndexOf( 'User' );
+	return messages.slice( 0, last + 1 ).slice( -10 );
+}
+
+// What was said since a site's bot last replied, before the message it gets now.
+function describeMissedMessages( entries: SessionEntry[], id: string ): string | undefined {
+	const last = entries
+		.map(
+			( entry ) =>
+				isStudioCustomEntryOfType( entry, 'studio.bot_turn' ) &&
+				entry.data?.bot?.id === id &&
+				! entry.data.home?.turn
+		)
+		.lastIndexOf( true );
+	const messages = readMessages( entries.slice( last + 1 ) );
+	return messages.length
+		? `<chat_so_far>\n${ messages
+				.map( ( { name, text } ) => `${ name }: ${ text }` )
+				.join( '\n\n' ) }\n</chat_so_far>\n\n`
+		: undefined;
 }
 
 function getLastReplyText( entries: SessionEntry[] ): string {
@@ -256,6 +336,8 @@ export async function runCommand( options: {
 	initialMessage?: string;
 	initialTurnId?: string;
 	initialReply?: ReplyReference;
+	// Runs this automation, whose message is the initial one.
+	automation?: Automation;
 	initialDisplayMessage?: string;
 	initialImages?: StudioChatImage[];
 	initialFiles?: StudioChatFileAttachment[];
@@ -275,6 +357,8 @@ export async function runCommand( options: {
 } ): Promise< void > {
 	const ui = options.adapter;
 	const isJsonMode = ui instanceof JsonAdapter;
+	const { automation } = options;
+	if ( isJsonMode ) ui.isAutomation = !! automation;
 	const client = options.client ?? CLI_CLIENT;
 	const host: StudioAgentHost = {
 		...cliAgentHost,
@@ -320,7 +404,10 @@ export async function runCommand( options: {
 				: undefined,
 	};
 	const agent = createAgent( { host } );
-	const resumeContext = resolveResumeSessionContext( options.resumeSession );
+	// With multiplayer on, each bot's settings say what it runs on, not the chat.
+	const resumeContext = isMultiplayerEnabled()
+		? {}
+		: resolveResumeSessionContext( options.resumeSession );
 	let currentProvider: AiProviderId =
 		resumeContext.provider ?? ( await resolveInitialAiProvider() );
 	// A pin whose provider can't run (e.g. its key was removed) falls back to
@@ -403,7 +490,9 @@ export async function runCommand( options: {
 						match = file;
 						// Adopt the recorded model only when the provider still
 						// offers it; otherwise keep the (quota-based) default.
-						const sessionModel = readRecordedSessionModel( sm.getEntries() );
+						const sessionModel = isMultiplayerEnabled()
+							? undefined
+							: readRecordedSessionModel( sm.getEntries() );
 						if ( sessionModel && ( await offersModel( currentProvider, sessionModel ) ) ) {
 							quotaDefaultApplicable = false;
 							currentModel = sessionModel;
@@ -440,6 +529,8 @@ export async function runCommand( options: {
 	// (persistProviderPin), and a per-turn write would overwrite it with the
 	// effective provider.
 	async function persistSessionContext(): Promise< void > {
+		// Keeps what was picked in the chat, for when multiplayer is off again.
+		if ( isMultiplayerEnabled() ) return;
 		await append( ( sm ) =>
 			appendStudioEntry( sm, 'studio.session_context', {
 				model: currentModel,
@@ -454,6 +545,7 @@ export async function runCommand( options: {
 	}
 
 	async function persistProviderPin(): Promise< void > {
+		if ( isMultiplayerEnabled() ) return;
 		await append( ( sm ) =>
 			appendStudioEntry( sm, 'studio.session_context', {
 				provider: toStoredProviderId( currentProvider ),
@@ -730,6 +822,29 @@ export async function runCommand( options: {
 		requestedTurnId?: string,
 		reply?: ReplyReference
 	): Promise< AgentTurnResult > {
+		const sm = await ensureSession();
+		const sessionId = sm.getSessionId();
+		const lastTurn = sm
+			.getEntries()
+			.filter( ( entry ) => isStudioCustomEntryOfType( entry, 'studio.bot_turn' ) )
+			.at( -1 )?.data;
+		const site = ui.activeSite;
+		// A chat with a site's own agent stays with that site's agents.
+		const siteId = site?.remoteSite ?? site?.id;
+		const withStudio =
+			isMultiplayerEnabled() && ! ( siteId && getSessionSiteAgent( sm.getEntries(), siteId ) );
+		const inOrganization = withStudio && ! site?.remoteSite;
+		const listed = withStudio ? await readOrganizationBots() : [];
+		const bots = listed.filter(
+			( bot ) => inOrganization && bot.id !== STUDIO_BOT.id && isBotOnSite( bot, site?.id )
+		);
+		// Bots that live on the chat's site, while it runs. The home says when they answer too.
+		const onSite = inOrganization && site?.id ? await readSiteBots( site.id ) : [];
+		if ( onSite.length ) await refreshActiveSite( site );
+		const siteBots = site?.running ? onSite : [];
+		const studio = withStudio
+			? listed.find( ( { id } ) => id === STUDIO_BOT.id ) ?? { ...STUDIO_BOT, files: [] }
+			: undefined;
 		const runTurn = ( replier?: Replier ) =>
 			runReply(
 				prompt,
@@ -739,43 +854,89 @@ export async function runCommand( options: {
 				visualAnnotations,
 				requestedTurnId,
 				reply,
-				replier
+				replier,
+				replier?.bot ?? ( replier?.siteBot ? undefined : studio )
 			);
-		const sm = await ensureSession();
-		const sessionId = sm.getSessionId();
-		const lastTurn = sm
-			.getEntries()
-			.filter( ( entry ) => isStudioCustomEntryOfType( entry, 'studio.bot_turn' ) )
-			.at( -1 )?.data;
-		const site = ui.activeSite;
-		// A chat with a site's own agent stays with that site's agents.
-		const inOrganization =
-			isMultiplayerEnabled() &&
-			! site?.remoteSite &&
-			! ( site?.id && getSessionSiteAgent( sm.getEntries(), site.id ) );
-		const bots = inOrganization ? await readOrganizationBots() : [];
 		const setTurn = async ( data: StudioBotTurnData ) => {
 			await append( ( s ) => appendStudioEntry( s, 'studio.bot_turn', data ) );
 			if ( ui instanceof JsonAdapter ) ui.setBot( data.bot );
 		};
-		if ( ! bots.length ) {
+		if ( automation && ! withStudio ) {
+			throw new Error( __( 'Multiplayer mode is off.' ) );
+		}
+		if ( ! automation && ! bots.length && ! siteBots.length ) {
 			if ( lastTurn?.bot ) await setTurn( {} );
 			return runTurn();
 		}
 
+		// Nobody replied: the message stays in the chat, as when a reply is stopped.
+		const saveMessage = async ( status: 'interrupted' | 'success' ): Promise< AgentTurnResult > => {
+			const turnId = z.string().uuid().safeParse( requestedTurnId ).data ?? crypto.randomUUID();
+			await appendPrompt( {
+				text: displayMessage,
+				source: 'prompt',
+				inputId: turnId,
+				reply,
+				sitePath: site?.path,
+				attachments: buildChatAttachmentSummaries( images, files ),
+				visualAnnotations,
+				automation: automation && { id: automation.id, name: automation.name },
+			} );
+			await append( ( s ) => appendStudioEntry( s, 'studio.turn_closed', { status } ) );
+			return { status, sessionId, turnId };
+		};
 		const known = lastTurn?.home?.sessionId === sessionId ? lastTurn.home : undefined;
 		const findBot = ( id: string ) => bots.find( ( bot ) => bot.id === id );
 		let next: Awaited< ReturnType< typeof takeHomeTurn > >;
+		// Until a bot replies, which handles a stop itself.
+		const stop = new AbortController();
+		const stopped = new Promise< true >( ( resolve ) =>
+			stop.signal.addEventListener( 'abort', () => resolve( true ) )
+		);
+		const listenForStop = () => {
+			ui.onInterrupt = () => stop.abort();
+		};
+		listenForStop();
+		const preparing = ! ( await isHomeReady() );
 		try {
-			next = await takeHomeTurn( {
-				chat: known?.chat,
-				// Studio quit during that turn, and the chat waits for it.
-				ended: known?.turn && { turn: known.turn, status: 'cancelled' },
-				message: displayMessage,
-				mentions: getMentions( prompt ).map( ( { id } ) => id ),
-			} );
-			if ( ! next.turn ) throw new Error( 'No one was asked to reply.' );
+			if ( preparing ) {
+				ui.setPreparingBots( true );
+				if ( await Promise.race( [ stopped, prepareHome() ] ) ) {
+					ui.onInterrupt = null;
+					return await saveMessage( 'interrupted' );
+				}
+			}
+			const taking = automation
+				? takeHomeTurn( { automation: automation.id, site: site?.id, siteBots } )
+				: takeHomeTurn( {
+						chat: known?.chat,
+						session: sessionId,
+						// Studio quit during that turn, and the chat waits for it.
+						ended: known?.turn && { turn: known.turn, status: 'cancelled' },
+						message: displayMessage,
+						mentions: getMentions( prompt ).map( ( { id } ) => id ),
+						site: site?.id,
+						siteBots,
+				  } );
+			// The home can need a while to start, and a stopped run has only seconds left.
+			// No later message ends an automation's turn, so a stopped one ends it below.
+			if ( ! automation && ( await Promise.race( [ stopped, taking ] ) ) === true ) {
+				ui.onInterrupt = null;
+				const result = await saveMessage( 'interrupted' );
+				const taken = await taking.catch( () => undefined );
+				if ( taken ) {
+					// The next message ends the turn.
+					await append( ( s ) =>
+						appendStudioEntry( s, 'studio.bot_turn', {
+							home: { sessionId, chat: taken.chat, turn: taken.turn ?? undefined },
+						} )
+					);
+				}
+				return result;
+			}
+			next = await taking;
 		} catch ( error ) {
+			if ( automation ) return failAutomation( getErrorMessage( error ) );
 			ui.showInfo(
 				sprintf(
 					/* translators: %s: what went wrong */
@@ -785,21 +946,118 @@ export async function runCommand( options: {
 			);
 			await setTurn( {} );
 			return runTurn();
+		} finally {
+			if ( preparing ) {
+				ui.setPreparingBots( false );
+			}
 		}
 
+		if ( automation && ! next.due ) {
+			// Another app ran it, or it changed.
+			return { status: 'success', sessionId, turnId: crypto.randomUUID() };
+		}
 		const home = { sessionId, chat: next.chat };
+		const { studioFallback } = next;
+		if ( automation && ! next.turn ) {
+			const failed = await failAutomation(
+				__( 'The bot of this automation can’t reply in this chat now.' )
+			);
+			if ( next.paused ) await sayAutomationPaused();
+			return failed;
+		}
+		// An automation has a chat of its own in the home, so this one keeps the one it had.
+		const homeWith = ( turn?: HomeTurn ) => ( automation ? known : { ...home, turn } );
+		let saving = Promise.resolve();
+		const saveOnSite = async ( bot: LocalSiteBot, message: string, reply: string ) => {
+			try {
+				const data = await refreshActiveSite( site );
+				if ( data ) {
+					const chat = `${ sessionId }.${ bot.agentId }`;
+					const [ said, answer ] = [ message, reply ].map( ( text ) =>
+						text.replace( mentionPattern, '@$1' ).trim()
+					);
+					await saveSiteBotReply( data, bot.agentId, chat, said, answer );
+				}
+			} catch ( error ) {
+				ui.showInfo(
+					sprintf(
+						/* translators: 1: the bot's name, 2: what went wrong */
+						__( '%1$s’s reply couldn’t be saved on its site: %2$s' ),
+						bot.name,
+						getErrorMessage( error )
+					)
+				);
+			}
+		};
 		let result: AgentTurnResult | undefined;
+		let replied: StudioBotTurnData[ 'bot' ];
+		// A turn the home couldn't be told about, for the next message to end.
+		let unended: HomeTurn | undefined;
 		while ( next.turn ) {
 			const turn: HomeTurn = next.turn;
-			const bot = findBot( turn.agent );
-			await setTurn( { bot: bot && { id: bot.id, name: bot.name }, home: { ...home, turn } } );
+			const local = siteBots.find( ( { id } ) => id === turn.agent );
+			const bot = findBot( turn.agent ) ?? ( local?.run && { ...local, ...local.run } );
+			const siteBot = bot ? undefined : local;
+			const named = bot ?? siteBot;
+			const credit = named && { id: named.id, name: named.name };
+			// An automation names its bot, which then answers whatever its rule says.
+			if ( ( turn.judge && ! ( automation && ! result ) ) || stop.signal.aborted ) {
+				// Saved first, so the next message can end this turn if Studio quits meanwhile.
+				await append( ( s ) =>
+					appendStudioEntry( s, 'studio.bot_turn', { bot: replied, home: homeWith( turn ) } )
+				);
+				const answers =
+					! stop.signal.aborted &&
+					( await shouldAnswer(
+						turn,
+						bot ?? ( siteBot ? undefined : studio ),
+						siteBot,
+						stop.signal,
+						result ? undefined : prompt
+					) );
+				const isStopped = stop.signal.aborted;
+				if ( isStopped || ! answers ) {
+					// First, as a stopped run has only seconds left. The entry above still ends the turn.
+					const stoppedResult =
+						isStopped && ! result ? await saveMessage( 'interrupted' ) : undefined;
+					try {
+						next = await takeHomeTurn( {
+							chat: home.chat,
+							ended: { turn, status: isStopped ? 'cancelled' : 'completed' },
+							siteBots,
+							automation: automation?.id,
+						} );
+						await append( ( s ) =>
+							appendStudioEntry( s, 'studio.bot_turn', { bot: replied, home: homeWith() } )
+						);
+					} catch ( error ) {
+						next = { chat: home.chat, turn: null, studioFallback };
+						unended = turn;
+						ui.showInfo( getErrorMessage( error ) );
+					}
+					if ( isStopped ) {
+						ui.onInterrupt = null;
+						await saving;
+						return stoppedResult ?? { ...result!, status: 'interrupted' };
+					}
+					continue;
+				}
+			}
+			replied = credit;
+			await setTurn( { bot: credit, home: homeWith( turn ) } );
 			const firstEntry = sm.getEntries().length;
+			const said =
+				local?.run &&
+				( describeMissedMessages( sm.getEntries(), local.id ) ?? '' ) +
+					( result ? '' : displayMessage );
 			let status: TurnStatus = 'error';
 			try {
 				const taken: AgentTurnResult = await runTurn( {
 					bot,
-					others: [ ...bots, STUDIO_BOT ].filter( ( { id } ) => id !== turn.agent ),
+					siteBot,
+					others: [ ...bots, ...siteBots, STUDIO_BOT ].filter( ( { id } ) => id !== turn.agent ),
 					isFirst: ! result,
+					message: automation && ! result ? turn.message : undefined,
 				} );
 				status = taken.status;
 				result = {
@@ -807,7 +1065,16 @@ export async function runCommand( options: {
 					turnId: result?.turnId ?? taken.turnId,
 					edits: result ? sumEdits( result.edits, taken.edits ) : taken.edits,
 				};
+			} catch ( error ) {
+				const isInChat = sm
+					.getEntries()
+					.slice( firstEntry )
+					.some( ( entry ) => isStudioCustomEntryOfType( entry, 'studio.user_prompt' ) );
+				// It couldn't start, for example without an AI provider.
+				if ( ! automation || result || isInChat ) throw error;
+				result = await failAutomation( getErrorMessage( error ) );
 			} finally {
+				listenForStop();
 				const text = getLastReplyText( sm.getEntries().slice( firstEntry ) );
 				const ended: EndedHomeTurn = {
 					turn,
@@ -816,24 +1083,119 @@ export async function runCommand( options: {
 					reply: text,
 					mentions: getMentions( text )
 						.map( ( { id } ) => id )
-						.filter( ( id ) => id !== turn.agent && ( id === STUDIO_BOT.id || findBot( id ) ) ),
+						.filter(
+							( id ) =>
+								id !== turn.agent &&
+								[ STUDIO_BOT, ...bots, ...siteBots ].some( ( other ) => other.id === id )
+						),
 				};
+				if ( local && said && text ) {
+					// The site keeps what its bots took part in, as when it runs them itself. The next
+					// bot doesn't wait for that.
+					saving = saving.then( () => saveOnSite( local, said, text ) );
+				}
 				try {
-					next = await takeHomeTurn( { chat: home.chat, ended } );
+					next = await takeHomeTurn( {
+						chat: home.chat,
+						ended,
+						siteBots,
+						automation: automation?.id,
+					} );
+					if ( next.paused ) await sayAutomationPaused();
 					await append( ( s ) =>
 						appendStudioEntry( s, 'studio.bot_turn', {
-							bot: bot && { id: bot.id, name: bot.name },
-							home,
+							bot: credit,
+							home: homeWith(),
 						} )
 					);
 				} catch ( error ) {
 					// This reply is in the chat. The next message ends the turn first.
-					next = { chat: home.chat, turn: null };
+					next = { chat: home.chat, turn: null, studioFallback };
 					ui.showInfo( getErrorMessage( error ) );
 				}
 			}
 		}
-		return result!;
+		await saving;
+		ui.onInterrupt = null;
+		if ( ! result ) {
+			if ( stop.signal.aborted ) return await saveMessage( 'interrupted' );
+			await setTurn( { home: { ...home, turn: unended } } );
+			// Everyone, Studio included, is set not to answer this message.
+			if ( ! studioFallback ) return await saveMessage( 'success' );
+			ui.showInfo( __( 'No bot is set to answer this message, so WordPress Studio does.' ) );
+			return runTurn();
+		}
+		return result;
+	}
+
+	async function appendPrompt( data: StudioUserPromptData ) {
+		await append( ( s ) => appendStudioEntry( s, 'studio.user_prompt', data ) );
+		if ( data.automation && data.inputId ) {
+			// The app shows what's typed there by itself, but not this.
+			emitEvent( {
+				type: 'steer.result',
+				timestamp: new Date().toISOString(),
+				id: data.inputId,
+				delivered: true,
+				prompt: data,
+			} );
+		}
+	}
+
+	const closeWithError = ( errorMessage: string ) =>
+		append( ( s ) =>
+			appendStudioEntry( s, 'studio.turn_closed', { status: 'error', errorMessage } )
+		);
+
+	// Says in the chat that the automation couldn't run, since nobody is watching.
+	async function failAutomation( errorMessage: string ): Promise< AgentTurnResult > {
+		const turnId = crypto.randomUUID();
+		await appendPrompt( {
+			text: automation?.message ?? '',
+			source: 'prompt',
+			inputId: turnId,
+			automation: automation && { id: automation.id, name: automation.name },
+		} );
+		await closeWithError( errorMessage );
+		return { status: 'error', sessionId: ( await ensureSession() ).getSessionId(), turnId };
+	}
+
+	const sayAutomationPaused = () =>
+		closeWithError(
+			sprintf(
+				/* translators: %s: the automation's name */
+				__(
+					'“%s” is paused because it failed three times in a row. Ask its bot to resume it once the problem is solved.'
+				),
+				automation?.name ?? ''
+			)
+		);
+
+	// Asks a bot whether the latest message is one it answers. `message` is that message while it
+	// isn't in the chat yet.
+	async function shouldAnswer(
+		turn: HomeTurn,
+		runs: RunnableBot | undefined,
+		siteBot: LocalSiteBot | undefined,
+		signal: AbortSignal,
+		message?: string
+	): Promise< boolean > {
+		const sm = await ensureSession();
+		const chat = readRecentMessages( sm.getEntries(), message );
+		try {
+			const usualModel = { provider: currentProvider, model: currentModel };
+			const { provider, model } = runs ? await resolveBotModel( runs, usualModel ) : usualModel;
+			return await judgeMessage(
+				await resolveAiConnection( provider, model, { sessionId: sm.getSessionId() } ),
+				runs ? await readBotFiles( runs ) : { name: siteBot?.name ?? STUDIO_BOT.name, files: [] },
+				turn.rule ?? '',
+				chat,
+				signal
+			);
+		} catch {
+			// Its reply runs into the same problem and says what it is.
+			return true;
+		}
 	}
 
 	async function runReply(
@@ -844,7 +1206,9 @@ export async function runCommand( options: {
 		visualAnnotations: StudioVisualAnnotationSummary[] | undefined,
 		requestedTurnId: string | undefined,
 		reply: ReplyReference | undefined,
-		replier?: Replier
+		replier?: Replier,
+		// The bot whose model and files the reply uses, including WordPress Studio's in Multiplayer.
+		runs?: RunnableBot
 	): Promise< AgentTurnResult > {
 		const isFirst = replier?.isFirst ?? true;
 		// The quota-based default must land before the turn captures its model.
@@ -852,10 +1216,12 @@ export async function runCommand( options: {
 		await maybeAutoSwitchProvider();
 		const sm = await ensureSession();
 		const sessionId = sm.getSessionId();
-		const model = replier?.bot
-			? getBotModel( replier.bot, currentProvider, currentModel )
-			: currentModel;
-		const thinking = resolveSessionThinking( sm.getEntries(), model );
+		const usualModel = { provider: currentProvider, model: currentModel };
+		const { provider, model } = runs ? await resolveBotModel( runs, usualModel ) : usualModel;
+		const thinking = isMultiplayerEnabled()
+			? await readPinnedModelEffort( provider, model )
+			: resolveSessionThinking( sm.getEntries(), model );
+		if ( isMultiplayerEnabled() ) ui.currentModel = model;
 		const site = ui.activeSite;
 		const remoteSite = site?.remoteSite;
 		const siteData = await refreshActiveSite( site );
@@ -863,20 +1229,43 @@ export async function runCommand( options: {
 		const siteAgent = siteId ? getSessionSiteAgent( sm.getEntries(), siteId ) : undefined;
 		const mentions = isMultiplayerEnabled() ? getMentions( prompt ) : undefined;
 		// The site decides which of its agents answer, from the mentions and its response policies.
+		const siteBot = replier?.siteBot;
+		const siteBotOptions = siteBot && {
+			agentId: siteBot.agentId,
+			card: siteBot.card,
+			// Its own chat on the site, which has only the messages it was sent.
+			sessionId: `${ sessionId }.${ siteBot.agentId }`,
+			client,
+			missed: describeMissedMessages( sm.getEntries(), siteBot.id ),
+		};
 		const siteAgentOptions = siteAgent && {
 			agentId: siteAgent.agentId,
 			sessionId,
-			// The model was picked for the chat's own agent.
-			model: mentions?.some( ( { id } ) => id !== siteAgent.agentId ) ? undefined : siteAgent.model,
+			// With multiplayer on, each of the site's agents has its own model, set on the site.
+			model: mentions ? undefined : siteAgent.model,
 			client,
 			mentions,
 		};
-		const ai = ! siteAgentOptions
-			? await resolveAiConnection( currentProvider, model, { sessionId, thinking } )
+		const ai = siteBotOptions
+			? resolveLocalSiteAgent( siteData, !! site?.running, siteBotOptions )
+			: ! siteAgentOptions
+			? await resolveAiConnection( provider, model, { sessionId, thinking } )
 			: remoteSite
 			? await resolveSiteAgent( remoteSite, siteAgentOptions )
 			: resolveLocalSiteAgent( siteData, !! site?.running, siteAgentOptions );
-		const bot = replier?.bot && ( await readBotFiles( replier.bot ) );
+		const bot = runs && ( await readBotFiles( runs ) );
+		if ( bot && runs?.id === STUDIO_BOT.id ) {
+			bot.files.unshift( STUDIO_AGENT_FILE );
+		}
+		if ( bot && runs?.files.some( ( { filename } ) => filename === 'MEMORY.md' ) ) {
+			// A bot that lives on the site keeps its memory there.
+			bot.saveMemory = ( change ) =>
+				runs.agentId && siteData
+					? saveSiteBotMemory( siteData, runs.agentId, change )
+					: saveHomeBotMemory( runs.id, change );
+			bot.knowledge = getHomeKnowledge( runs );
+			bot.automations = getBotAutomations( runs.id, sessionId );
+		}
 
 		ui.beginAgentTurn( sessionId );
 
@@ -884,7 +1273,8 @@ export async function runCommand( options: {
 		// prompt. Remote (WordPress.com) sites only have a URL and site ID; local
 		// sites have a filesystem path and running state.
 		let enrichedPrompt = isFirst
-			? formatReplyPrompt( siteAgent ? prompt.replace( mentionPattern, '@$1' ) : prompt, reply )
+			? replier?.message ??
+			  formatReplyPrompt( siteAgent ? prompt.replace( mentionPattern, '@$1' ) : prompt, reply )
 			: 'It’s your turn to reply in this chat.';
 
 		// Non-image files ride as absolute-path references the agent reads with
@@ -893,10 +1283,14 @@ export async function runCommand( options: {
 			enrichedPrompt = `${ enrichedPrompt }${ buildAttachedFilesPromptBlock( files ) }`;
 		}
 
-		if ( replier ) {
+		if ( automation && isFirst ) {
+			enrichedPrompt += `\n\n<automation>\nYour automation “${ automation.name }” (${ automation.when }) sent this. The user isn’t here now and reads your reply later, so finish without asking anything.\n</automation>`;
+		}
+
+		if ( replier?.others.length ) {
 			enrichedPrompt += `\n\n<group_chat>\n${
-				bot?.name ?? STUDIO_BOT.name
-			} writes the reply to this. Also in this chat: ${ replier.others
+				( replier.bot ?? siteBot ?? STUDIO_BOT ).name
+			} writes the reply to this, as itself: earlier replies may be the others’. Also in this chat: ${ replier.others
 				.map( ( { id, name } ) => `@[${ name }](bot:${ id })` )
 				.join(
 					', '
@@ -932,7 +1326,7 @@ export async function runCommand( options: {
 			turn_id:
 				( isFirst && z.string().uuid().safeParse( requestedTurnId ).data ) || crypto.randomUUID(),
 			...getAiTracksIdentity( sessionId ),
-			...( await getAiTurnTracksProps( currentProvider, model ) ),
+			...( await getAiTurnTracksProps( provider, model ) ),
 			thinking: thinking ?? 'default',
 		};
 		const turnStartedAt = Date.now();
@@ -946,19 +1340,18 @@ export async function runCommand( options: {
 			} ) );
 
 			// Studio marker for the typed prompt; pi appends the real UserMessage.
-			await append( ( s ) =>
-				appendStudioEntry( s, 'studio.user_prompt', {
-					text: displayMessage,
-					source: 'prompt',
-					inputId: tracksProps.turn_id,
-					reply,
-					sitePath: site?.path,
-					attachments: buildChatAttachmentSummaries( images, files ),
-					visualAnnotations,
-					...( checkpoint ? { checkpoint } : {} ),
-					...( checkpointError ? { checkpointError } : {} ),
-				} )
-			);
+			await appendPrompt( {
+				text: displayMessage,
+				source: 'prompt',
+				...( automation ? { automation: { id: automation.id, name: automation.name } } : {} ),
+				inputId: tracksProps.turn_id,
+				reply,
+				sitePath: site?.path,
+				attachments: buildChatAttachmentSummaries( images, files ),
+				visualAnnotations,
+				...( checkpoint ? { checkpoint } : {} ),
+				...( checkpointError ? { checkpointError } : {} ),
+			} );
 		}
 
 		const turnState: { status: TurnStatus; errorMessage?: string; failure?: unknown } = {
@@ -974,7 +1367,7 @@ export async function runCommand( options: {
 			{ id: string; payload: StudioAiSessionInputPayload; resolve: ( delivered: boolean ) => void }
 		>();
 		const photo =
-			isFirst && ! remoteSite && ! siteAgent
+			isFirst && ! remoteSite && ! siteAgent && ! siteBot
 				? await prepareGalleryEdit(
 						host,
 						images,
@@ -1314,7 +1707,7 @@ export async function runCommand( options: {
 			const loaded = await loadHydratedAiSession( getSessionsDirectory(), summary.id );
 			session = await agent.sessions.open( summary.filePath );
 			ui.setAutoMode( await readAgentAutoMode( summary.id ) );
-			const context = resolveResumeSessionContext( loaded );
+			const context = isMultiplayerEnabled() ? {} : resolveResumeSessionContext( loaded );
 			if ( context.provider ) {
 				currentProvider = context.provider;
 				ui.currentProvider = currentProvider;

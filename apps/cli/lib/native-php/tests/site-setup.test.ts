@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getSiteRuntimeDirectory } from 'cli/lib/native-php/site-runtime';
 import { ensureWpConfig, writeSiteUrlPrependFile } from 'cli/lib/native-php/site-setup';
 
 const runPhpCommand = vi.hoisted( () => vi.fn() );
@@ -123,6 +124,7 @@ describe( 'writeSiteUrlPrependFile', () => {
 		const second = writeSiteUrlPrependFile( 'site-setup-test', 'http://localhost:8882' );
 		try {
 			expect( second ).toBe( first );
+			expect( path.dirname( second ) ).toBe( getSiteRuntimeDirectory( 'site-setup-test' ) );
 			expect( fs.readFileSync( second, 'utf8' ) ).toContain( 'http://localhost:8882' );
 		} finally {
 			fs.rmSync( path.dirname( second ), { recursive: true, force: true } );

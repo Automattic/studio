@@ -8,10 +8,12 @@ import { ROOT_CA_CERT_PATH } from '@studio/common/lib/root-ca-trust';
 import { parseSiteAgents, siteAgentsCommand } from '@studio/common/sites/site-agents';
 import { getSiteUrl } from '@studio/common/sites/site-url';
 import { RemoteSiteError, type AiConnection, type SiteAgentOptions } from '@studio/providers';
+import { abilityPhp, runSiteAbilities } from '@studio/providers/site-abilities';
 import { createSiteAgentConnection } from '@studio/providers/site-agent';
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
 import { runWpCliCommand } from 'cli/lib/run-wp-cli-command';
+import type { MemoryChange } from '@studio/agent/core/system-prompt';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 
 async function runWpCli(
@@ -83,7 +85,8 @@ async function findAgentCard( site: ConfigSite, agentId: string, signal?: AbortS
 export function resolveLocalSiteAgent(
 	site: ConfigSite | undefined,
 	running: boolean,
-	options: SiteAgentOptions
+	// `card` is the agent's, when the caller has it.
+	options: SiteAgentOptions & { card?: string }
 ): AiConnection {
 	return createSiteAgentConnection( options, getKeychain, async ( signal ) => {
 		if ( site && ! running ) {
@@ -92,7 +95,8 @@ export function resolveLocalSiteAgent(
 				'site_agent_stopped'
 			);
 		}
-		const card = site && ( await findAgentCard( site, options.agentId, signal ) );
+		const card =
+			site && ( options.card ?? ( await findAgentCard( site, options.agentId, signal ) ) );
 		if ( ! card ) {
 			throw new RemoteSiteError( __( 'This site’s agent is unavailable.' ), 'site_agent' );
 		}
@@ -118,4 +122,71 @@ export function resolveLocalSiteAgent(
 				runPhp( site, php, { STUDIO_WP_USER: wpUser }, runSignal ),
 		};
 	} );
+}
+
+/**
+ * Adds a message and the reply WordPress Studio wrote as a site's bot to the bot's own chat on the
+ * site, under the id that chat has when the site runs the bot.
+ */
+export async function saveSiteBotReply(
+	site: ConfigSite,
+	agentId: string,
+	chat: string,
+	message: string,
+	reply: string
+): Promise< void > {
+	const append = abilityPhp( 'agents/append-conversation-session', {
+		session_id: chat,
+		messages: [
+			{ role: 'user', content: message },
+			{ role: 'assistant', content: reply },
+		],
+	} );
+	const chatInput = Buffer.from( JSON.stringify( { agent: agentId, session_id: chat } ) ).toString(
+		'base64'
+	);
+	const result = await runSiteAbilities(
+		'agents/append-conversation-session',
+		// Agents API 0.63 or later can start a chat under an id. With an older one the chat is only in
+		// WordPress Studio. Starting it fails from the second reply on, when it's there.
+		`$create = wp_get_ability( 'agents/create-conversation-session' );
+if ( ! isset( $create->get_input_schema()['properties']['session_id'] ) ) {
+	echo '{}';
+	return;
+}
+$create->execute( json_decode( base64_decode( '${ chatInput }' ), true ) );
+${ append }`,
+		( php ) => runPhp( site, php, { STUDIO_WP_USER: site.adminUsername ?? DEFAULT_ADMIN_USERNAME } )
+	);
+	assertSaved( result );
+}
+
+/** Changes a section of one of the files a site's bot keeps there. */
+export async function saveSiteBotMemory(
+	site: ConfigSite,
+	agentId: string,
+	change: MemoryChange
+): Promise< void > {
+	const input = Buffer.from( JSON.stringify( { agentId, change } ) ).toString( 'base64' );
+	const result = await runSiteAbilities(
+		'datamachine/update-agent-memory',
+		`$input = json_decode( base64_decode( '${ input }' ), true );
+$agent = $run( 'datamachine/list-injectable-memory-files', array( 'agent_slug' => $input['agentId'] ) )['agent'] ?? array();
+// An older Data Machine ignores the slug, and without an id the change goes to another agent.
+if ( empty( $agent['agent_id'] ) || ( $agent['agent_slug'] ?? '' ) !== $input['agentId'] ) {
+	$fail( 'outdated_agents_api' );
+}
+echo json_encode( $run( 'datamachine/update-agent-memory', array( 'agent_id' => $agent['agent_id'] ) + $input['change'] ) );`,
+		( php ) => runPhp( site, php, { STUDIO_WP_USER: site.adminUsername ?? DEFAULT_ADMIN_USERNAME } )
+	);
+	assertSaved( result );
+}
+
+function assertSaved( result: unknown ) {
+	const { error } = z
+		.object( { error: z.string().optional() } )
+		.parse( result ?? { error: 'wp_cli' } );
+	if ( error ) {
+		throw new Error( error );
+	}
 }

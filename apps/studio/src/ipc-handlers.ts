@@ -126,7 +126,22 @@ import { openMacosTerminal } from '@studio/common/lib/user-settings/open-macos-t
 import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser-url';
 import { readPreferredTerminal } from '@studio/common/lib/user-settings/user-preferences';
 import { undoSessionImage } from '@studio/common/sites/gallery-edit';
-import { getOrganizationBots as listOrganizationBots } from '@studio/common/sites/organization-bots';
+import {
+	automationChangeSchema,
+	changeOrganizationAutomation as changeAutomation,
+	deleteOrganizationBot as deleteBot,
+	getOrganizationAutomations as listAutomations,
+	moveOrganizationBot as moveBot,
+	getOrganizationBots as listOrganizationBots,
+	getOrganizationChatMembers as organizationChatMembers,
+	chatMembersInputSchema,
+	type ChatMembersInput,
+	saveOrganizationBot as saveBot,
+	type Automation,
+	type AutomationChange,
+	type BotChange,
+	type ListedBot,
+} from '@studio/common/sites/organization-bots';
 import { getProcessManagerHome, getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { getSiteEditOptions } from '@studio/common/sites/edit';
@@ -313,6 +328,7 @@ export {
 	setUserPreferences,
 } from 'src/modules/user-settings/lib/ipc-handlers';
 
+export { notifySiteMentions } from 'src/lib/site-mention-notifications';
 export { importSite, exportSite } from 'src/modules/import-export/lib/ipc-handlers';
 
 export async function recordAnalyticsEvent(
@@ -628,10 +644,50 @@ export async function updateSkill(
 		: updateGlobalSkill( id, draft, RESERVED_SKILL_NAMES );
 }
 
-export async function getOrganizationBots(
-	_event: IpcMainInvokeEvent
-): Promise< { id: string; name: string; icon?: string }[] > {
+export async function getOrganizationBots( _event: IpcMainInvokeEvent ): Promise< ListedBot[] > {
 	return listOrganizationBots( executeCliCommand );
+}
+
+export async function getOrganizationChatMembers(
+	_event: IpcMainInvokeEvent,
+	input: ChatMembersInput
+) {
+	return organizationChatMembers( executeCliCommand, chatMembersInputSchema.parse( input ) );
+}
+
+export async function saveOrganizationBot(
+	_event: IpcMainInvokeEvent,
+	draft: BotChange
+): Promise< ListedBot[] > {
+	return saveBot( executeCliCommand, draft );
+}
+
+export async function deleteOrganizationBot(
+	_event: IpcMainInvokeEvent,
+	id: string
+): Promise< ListedBot[] > {
+	return deleteBot( executeCliCommand, id );
+}
+
+export async function getOrganizationAutomations(
+	_event: IpcMainInvokeEvent
+): Promise< Automation[] > {
+	return listAutomations();
+}
+
+export async function changeOrganizationAutomation(
+	_event: IpcMainInvokeEvent,
+	change: AutomationChange
+): Promise< Automation[] > {
+	return changeAutomation( executeCliCommand, automationChangeSchema.parse( change ) );
+}
+
+export async function moveOrganizationBot(
+	_event: IpcMainInvokeEvent,
+	id: string,
+	site: string
+): Promise< ListedBot[] > {
+	return moveBot( executeCliCommand, id, site );
 }
 
 export async function getSiteAgentFiles(

@@ -17,6 +17,7 @@ import { connectToDaemon, disconnectFromDaemon, emitCliEvent } from 'cli/lib/dae
 import { removeDomainFromHosts } from 'cli/lib/hosts-file';
 import { deleteSnapshotSite } from 'cli/lib/preview-sites';
 import { stopProxyIfNoSitesNeedIt } from 'cli/lib/site-utils';
+import { getSiteRuntimeDirectory } from 'cli/lib/native-php/site-runtime';
 import { getSnapshotsFromConfig, deleteSnapshotFromConfig } from 'cli/lib/snapshots';
 import { ProcessDescription } from 'cli/lib/types/process-manager-ipc';
 import { isServerRunning, stopWordPressServer } from 'cli/lib/wordpress-server-manager';
@@ -294,6 +295,17 @@ describe( 'CLI: studio site delete', () => {
 			await runCommand( testSiteFolder, false );
 
 			expect( rmSync ).toHaveBeenCalledWith( path.join( getCheckpointsDirectory(), testSite.id ), {
+				recursive: true,
+				force: true,
+			} );
+		} );
+
+		it( 'removes the PHP files its server ran', async () => {
+			const rmSync = vi.spyOn( fs, 'rmSync' );
+
+			await runCommand( testSiteFolder, false );
+
+			expect( rmSync ).toHaveBeenCalledWith( getSiteRuntimeDirectory( testSite.id ), {
 				recursive: true,
 				force: true,
 			} );

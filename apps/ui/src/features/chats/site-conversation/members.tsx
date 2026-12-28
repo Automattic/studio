@@ -4,6 +4,7 @@ import {
 	AlertDialog,
 	AlertTitle,
 	Button,
+	CollapsiblePanel,
 	Dialog,
 	DialogClose,
 	DialogContent,
@@ -11,117 +12,129 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-	Field,
-	FieldDescription,
-	FieldGroup,
-	FieldLabel,
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
 	Spinner,
-	Textarea,
+	Tabs,
+	TabsList,
+	TabsScopeIndicator,
+	TabsTrigger,
 	ToolbarButton,
 } from '@studio/ds';
-import { UsersIcon } from '@studio/ds/icons';
+import { useMutation } from '@tanstack/react-query';
+import { ChevronDownIcon, PlusIcon, UsersIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
-import { useId, useRef, useState, type FormEvent } from 'react';
-import { toast } from '@/data/app-messages';
-import { useSiteMembers } from '@/data/queries/use-site-members';
-import { AgentAvatar } from '@/lib/agent-avatar';
+import { clsx } from 'clsx';
+import { useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import { errorMessage, toast } from '@/data/app-messages';
+import { memberKey } from '@/data/queries/use-site-members';
+import { ConfirmDialog } from '@/features/dialogs';
+import { MemberName } from './member-name';
+import { AddMembers, type ManageMembers } from './add-members';
+import { BotAnswers, effectiveAnswers, isRuleDraft } from './bot-answers';
 import styles from './style.module.css';
-import type { SiteDetails } from '@/data/core';
 import type { SiteBotPolicy, SiteMember, SiteMembers } from '@studio/providers';
 
 type Bot = Extract< SiteMember, { type: 'bot' } >;
-type Respond = NonNullable< SiteBotPolicy[ 'respond' ] >;
-interface Answers {
-	respond: Respond;
-	criteria: string;
-}
+type Changes = Record< string, SiteBotPolicy | null >;
+type Draft = {
+	answers: SiteBotPolicy;
+	baseline: SiteBotPolicy;
+	reset?: boolean;
+	ruleText?: string;
+	editingRule?: boolean;
+};
+type Filter = 'all' | SiteMember[ 'type' ];
 
-// The most Agents API stores.
-const CRITERIA_MAX_LENGTH = 1000;
-
-const respondOptions = (): { value: Respond; label: string }[] => [
-	{ value: 'always', label: __( 'Answers everything' ) },
-	{ value: 'mention', label: __( 'Answers when mentioned' ) },
-	{ value: 'never', label: __( 'Never answers' ) },
+const filterOptions = (): { value: Filter; label: string }[] => [
+	{ value: 'all', label: __( 'All' ) },
+	{ value: 'person', label: __( 'People' ) },
+	{ value: 'bot', label: __( 'Bots' ) },
 ];
 
-const currentAnswers = ( { policy }: Bot ): Answers => ( {
-	respond: policy.respond ?? 'mention',
-	criteria: policy.criteria ?? '',
-} );
+function ruleText( answers: SiteBotPolicy ) {
+	return typeof answers.criteria === 'string' ? answers.criteria.trim() : '';
+}
 
-// What to store for a bot whose answers changed. Whatever isn't changed keeps being inherited.
-function changedPolicy( bot: Bot, answers: Answers ): SiteBotPolicy | undefined {
-	const current = currentAnswers( bot );
-	const criteria = answers.criteria.trim();
-	const changes: SiteBotPolicy = {
-		...( answers.respond !== current.respond && { respond: answers.respond } ),
-		...( criteria !== current.criteria.trim() && { criteria } ),
-	};
+// Copy only the changed fields into the existing overrides, not into the inherited settings.
+function changedPolicy( bot: Bot, draft: Draft ): SiteBotPolicy | null | undefined {
+	if ( draft.reset ) return null;
+	const current = draft.baseline;
+	const changes = Object.fromEntries(
+		Object.entries( draft.answers ).flatMap( ( [ field, value ] ) => {
+			const before = current[ field ];
+			if ( field === 'criteria' && typeof value === 'string' ) {
+				return typeof before === 'string' && value.trim() === before.trim()
+					? []
+					: [ [ field, value.trim() ] ];
+			}
+			if ( Array.isArray( value ) && Array.isArray( before ) ) {
+				return value.length === before.length &&
+					value.every( ( entry ) => before.includes( entry ) )
+					? []
+					: [ [ field, value ] ];
+			}
+			return Object.is( value, before ) ? [] : [ [ field, value ] ];
+		} )
+	);
 	return Object.keys( changes ).length ? { ...bot.overrides, ...changes } : undefined;
 }
 
-export function SiteMembersButton( {
-	site,
-	conversationId,
-}: {
-	site: SiteDetails;
-	conversationId: string;
-} ) {
+export function MembersButton( { children }: { children: ( close: () => void ) => ReactNode } ) {
 	const [ open, setOpen ] = useState( false );
 	return (
 		<>
 			<ToolbarButton onClick={ () => setOpen( true ) }>
 				<UsersIcon data-icon="inline-start" />
-				{ __( 'People and bots' ) }
+				{ __( 'Members' ) }
 			</ToolbarButton>
-			{ open && (
-				<SiteMembersDialog
-					site={ site }
-					conversationId={ conversationId }
-					onClose={ () => setOpen( false ) }
-				/>
-			) }
+			{ open && children( () => setOpen( false ) ) }
 		</>
 	);
 }
 
-function SiteMembersDialog( {
-	site,
-	conversationId,
+type SaveMembers = ReturnType< typeof useMutation< void, Error, Changes > >;
+
+export function MembersDialog( {
+	members,
+	onSave,
+	manage,
+	showBotAccess = false,
 	onClose,
+	returnFocus,
+	local = false,
+	loadingLabel = __( 'Loading members…' ),
 }: {
-	site: SiteDetails;
-	conversationId: string;
+	members: { data?: SiteMembers; error?: Error | null };
+	onSave?: ( policies: Changes ) => Promise< void >;
+	manage?: ManageMembers;
+	showBotAccess?: boolean;
 	onClose: () => void;
+	returnFocus?: RefObject< HTMLButtonElement | null >;
+	local?: boolean;
+	loadingLabel?: string;
 } ) {
-	const [ drafts, setDrafts ] = useState< Record< string, Answers > >( {} );
+	const [ drafts, setDrafts ] = useState< Record< string, Draft > >( {} );
 	const [ confirmingDiscard, setConfirmingDiscard ] = useState( false );
+	const [ adding, setAdding ] = useState< boolean >();
 	const keepEditing = useRef< HTMLButtonElement >( null );
 	const closed = useRef( false );
-	const { members, save } = useSiteMembers( site, conversationId, {
-		onSaveError: ( error ) => {
+	const close = () => {
+		closed.current = true;
+		onClose();
+	};
+	const save = useMutation( {
+		mutationFn: onSave,
+		onError: ( error ) => {
 			if ( closed.current ) {
 				toast.error( __( 'Couldn’t save changes' ), { description: error.message } );
 			}
 		},
 	} );
-	const close = () => {
-		closed.current = true;
-		onClose();
-	};
 	const hasUnsavedText =
+		onSave &&
 		! save.isPending &&
-		!! members.data?.members.some(
-			( member ) =>
-				member.type === 'bot' &&
-				drafts[ member.id ] &&
-				drafts[ member.id ].criteria.trim() !== currentAnswers( member ).criteria.trim()
+		Object.values( drafts ).some(
+			( draft ) =>
+				draft.ruleText !== undefined && draft.ruleText.trim() !== ruleText( draft.baseline )
 		);
 	return (
 		<Dialog
@@ -132,34 +145,51 @@ function SiteMembersDialog( {
 				else close();
 			} }
 		>
-			<DialogContent layout="compact">
+			<DialogContent layout="compact" finalFocus={ returnFocus }>
 				<DialogHeader>
-					<DialogTitle>{ __( 'People and bots' ) }</DialogTitle>
-					<DialogDescription>
-						{ members.data?.canUpdate
-							? __( 'Choose when each bot answers here.' )
-							: __( 'See who’s here and when bots answer.' ) }
-					</DialogDescription>
+					<DialogTitle>{ adding ? __( 'Add members' ) : __( 'Members' ) }</DialogTitle>
 				</DialogHeader>
-				{ members.data ? (
+				{ members.data && manage && adding ? (
+					<AddMembers
+						manage={ manage }
+						showBotAccess={ showBotAccess }
+						members={ members.data.members }
+						onDone={ () => setAdding( false ) }
+					/>
+				) : members.data ? (
 					<Members
 						data={ members.data }
-						drafts={ drafts }
-						onDraft={ ( bot, answers ) =>
-							setDrafts( ( current ) => ( { ...current, [ bot ]: answers } ) )
+						local={ local }
+						showBotAccess={ showBotAccess }
+						manage={ members.data.canUpdate ? manage : undefined }
+						onAdd={ () => setAdding( true ) }
+						focusAdd={ adding === false }
+						settings={
+							onSave && {
+								drafts,
+								onDraft: ( bot, edit ) =>
+									setDrafts( ( current ) => ( {
+										...current,
+										[ bot.id ]: {
+											...current[ bot.id ],
+											baseline: current[ bot.id ]?.baseline ?? effectiveAnswers( bot.policy ),
+											...edit,
+										},
+									} ) ),
+								save,
+								onSaved: close,
+							}
 						}
-						save={ save }
-						onSaved={ close }
 					/>
 				) : members.error ? (
 					<Alert variant="destructive">
-						<AlertTitle>{ __( 'Couldn’t load people and bots' ) }</AlertTitle>
+						<AlertTitle>{ __( 'Couldn’t load members' ) }</AlertTitle>
 						<AlertDescription>{ members.error.message }</AlertDescription>
 					</Alert>
 				) : (
 					<p role="status" className={ styles.loading }>
 						<Spinner />
-						{ __( 'Connecting to your site…' ) }
+						{ loadingLabel }
 					</p>
 				) }
 				<AlertDialog open={ confirmingDiscard } onOpenChange={ setConfirmingDiscard }>
@@ -187,69 +217,170 @@ function SiteMembersDialog( {
 
 function Members( {
 	data: { members, canUpdate },
-	drafts,
-	onDraft,
-	save,
-	onSaved,
+	local,
+	showBotAccess,
+	manage,
+	onAdd,
+	focusAdd,
+	settings,
 }: {
 	data: SiteMembers;
-	drafts: Record< string, Answers >;
-	onDraft: ( bot: string, answers: Answers ) => void;
-	save: ReturnType< typeof useSiteMembers >[ 'save' ];
-	onSaved: () => void;
+	local: boolean;
+	showBotAccess: boolean;
+	manage?: ManageMembers;
+	onAdd: () => void;
+	focusAdd: boolean;
+	settings?: {
+		drafts: Record< string, Draft >;
+		onDraft: ( bot: Bot, edit: Omit< Draft, 'baseline' > ) => void;
+		save: SaveMembers;
+		onSaved: () => void;
+	};
 } ) {
-	const id = useId();
-	const people = members.filter( ( member ) => member.type === 'person' );
+	const { drafts = {}, save, onSaved } = settings ?? {};
+	const [ filter, setFilter ] = useState< Filter >( 'all' );
+	const [ openMember, setOpenMember ] = useState< string >();
+	const [ removing, setRemoving ] = useState< SiteMember >();
+	const addButton = useRef< HTMLButtonElement >( null );
 	const bots = members.filter( ( member ) => member.type === 'bot' );
+	const hasBoth = bots.length > 0 && bots.length < members.length;
+	const shown = members
+		.filter( ( { type } ) => ! hasBoth || filter === 'all' || type === filter )
+		.sort( ( a, b ) => a.name.localeCompare( b.name ) );
 	const changes = Object.fromEntries(
 		bots.flatMap( ( bot ) => {
 			const policy = drafts[ bot.id ] && changedPolicy( bot, drafts[ bot.id ] );
-			return policy ? [ [ bot.id, policy ] ] : [];
+			return policy !== undefined ? [ [ bot.id, policy ] ] : [];
 		} )
 	);
+	const missingRule = bots.some( ( { id } ) => {
+		const draft = drafts[ id ];
+		return draft?.editingRule && ! draft.reset && isRuleDraft( draft.answers );
+	} );
 	const submit = ( event: FormEvent ) => {
 		event.preventDefault();
-		if ( ! save.isPending ) save.mutate( changes, { onSuccess: onSaved } );
+		if ( canUpdate && save && ! save.isPending && ! missingRule && Object.keys( changes ).length )
+			save.mutate( changes, { onSuccess: onSaved } );
 	};
+	const editing = shown.some(
+		( { type, id } ) => type === 'bot' && memberKey( { type, id } ) === openMember
+	);
+	const hasChanges = Object.keys( changes ).length > 0;
 	return (
 		<form className={ styles.members } onSubmit={ submit }>
-			{ people.length > 0 && (
-				<section aria-labelledby={ `${ id }-people` }>
-					<h3 id={ `${ id }-people` }>{ __( 'People' ) }</h3>
-					<ul>
-						{ people.map( ( person ) => (
-							<li key={ person.id }>
-								<AgentAvatar name={ person.name } icon={ person.avatar } />
-								<span>{ person.name }</span>
-							</li>
+			{ hasBoth && (
+				<Tabs value={ filter } onValueChange={ setFilter }>
+					<TabsList variant="scope" aria-label={ __( 'Show' ) }>
+						{ filterOptions().map( ( { value, label } ) => (
+							<TabsTrigger key={ value } value={ value }>
+								{ label }
+							</TabsTrigger>
 						) ) }
-					</ul>
-				</section>
+						<TabsScopeIndicator />
+					</TabsList>
+				</Tabs>
 			) }
-			{ bots.length > 0 && (
-				<section aria-labelledby={ `${ id }-bots` }>
-					<h3 id={ `${ id }-bots` }>{ __( 'Bots' ) }</h3>
-					<FieldGroup>
-						{ bots.map( ( bot ) => (
-							<BotAnswers
-								key={ bot.id }
-								bot={ bot }
-								answers={ drafts[ bot.id ] ?? currentAnswers( bot ) }
-								readOnly={ ! canUpdate }
-								disabled={ save.isPending }
-								onChange={ ( answers ) => onDraft( bot.id, answers ) }
-							/>
-						) ) }
-					</FieldGroup>
-				</section>
+			<ul className={ styles.list }>
+				{ shown.map( ( member ) => {
+					const key = memberKey( member );
+					const row = {
+						member,
+						showBotAccess,
+						open: openMember === key,
+						onToggle: () => setOpenMember( openMember === key ? undefined : key ),
+					};
+					const remove = manage?.canRemove( member ) ? (
+						<Button
+							variant="outline"
+							className={ styles.remove }
+							disabled={ save?.isPending }
+							onClick={ () => setRemoving( member ) }
+						>
+							{ manage.thread ? __( 'Remove from thread' ) : __( 'Remove from channel' ) }
+						</Button>
+					) : null;
+					return (
+						<li key={ key }>
+							{ member.type === 'bot' && settings ? (
+								<MemberRow { ...row }>
+									<BotAnswers
+										bot={ member }
+										members={ members }
+										local={ local }
+										answers={ drafts[ member.id ]?.answers ?? effectiveAnswers( member.policy ) }
+										reset={ !! drafts[ member.id ]?.reset }
+										onReset={ () =>
+											settings.onDraft( member, {
+												answers: drafts[ member.id ]?.answers ?? effectiveAnswers( member.policy ),
+												reset: ! drafts[ member.id ]?.reset,
+											} )
+										}
+										readOnly={ ! canUpdate }
+										disabled={ settings.save.isPending }
+										onChange={ ( answers, edit ) =>
+											settings.onDraft( member, { answers, ...edit } )
+										}
+										draftRule={ drafts[ member.id ]?.ruleText }
+										editingRule={ drafts[ member.id ]?.editingRule }
+									/>
+									{ remove }
+								</MemberRow>
+							) : remove ? (
+								<MemberRow { ...row }>{ remove }</MemberRow>
+							) : (
+								<span className={ clsx( styles.name, styles.person ) }>
+									<MemberName member={ member } />
+								</span>
+							) }
+						</li>
+					);
+				} ) }
+			</ul>
+			{ manage && (
+				<Button
+					ref={ addButton }
+					variant="outline"
+					className={ styles.addMembers }
+					autoFocus={ focusAdd }
+					onClick={ onAdd }
+				>
+					<PlusIcon data-icon="inline-start" />
+					{ __( 'Add members' ) }
+				</Button>
 			) }
-			{ save.error && (
+			{ manage && removing && (
+				<ConfirmDialog
+					open
+					title={ sprintf(
+						/* translators: %s: name of a person or bot. */
+						__( 'Remove %s?' ),
+						removing.name
+					) }
+					description={
+						manage.thread
+							? __( 'They’ll no longer see this thread.' )
+							: __(
+									'They’ll leave this channel, but stay in any thread they were added to directly.'
+							  )
+					}
+					confirmLabel={ __( 'Remove' ) }
+					returnFocus={ addButton }
+					onConfirm={ () => manage.onRemove( removing ) }
+					onClose={ () => setRemoving( undefined ) }
+					onBackgroundError={ ( error ) =>
+						toast.error( __( 'Couldn’t remove the member' ), {
+							description: errorMessage( error ),
+						} )
+					}
+				/>
+			) }
+			{ save?.error && (
 				<Alert variant="destructive">
 					<AlertTitle>{ __( 'Couldn’t save changes' ) }</AlertTitle>
 					<AlertDescription>{ save.error.message }</AlertDescription>
 				</Alert>
 			) }
-			{ canUpdate && bots.length > 0 && (
+			{ save && canUpdate && ( editing || hasChanges ) && (
 				<DialogFooter>
 					<DialogClose render={ <Button variant="outline" /> }>{ __( 'Cancel' ) }</DialogClose>
 					<Button
@@ -257,7 +388,7 @@ function Members( {
 						type="submit"
 						loadingMode="replace"
 						loading={ save.isPending }
-						disabled={ ! Object.keys( changes ).length }
+						disabled={ ! hasChanges || missingRule }
 					>
 						{ __( 'Save' ) }
 					</Button>
@@ -267,93 +398,41 @@ function Members( {
 	);
 }
 
-function BotAnswers( {
-	bot,
-	answers,
-	readOnly,
-	disabled,
-	onChange,
+function MemberRow( {
+	member,
+	showBotAccess,
+	open,
+	onToggle,
+	children,
 }: {
-	bot: Bot;
-	answers: Answers;
-	readOnly: boolean;
-	disabled: boolean;
-	onChange: ( answers: Answers ) => void;
+	member: SiteMember;
+	showBotAccess: boolean;
+	open: boolean;
+	onToggle: () => void;
+	children: ReactNode;
 } ) {
-	const id = useId();
-	const options = respondOptions();
-	const { respond, criteria } = answers;
-	if ( readOnly ) {
-		return (
-			<div className={ styles.bot }>
-				<span className={ styles.name }>
-					<AgentAvatar name={ bot.name } icon={ bot.avatar } />
-					{ bot.name }
-				</span>
-				<span className={ styles.details }>
-					{ options.find( ( { value } ) => value === respond )!.label }
-				</span>
-				{ respond === 'always' && criteria && (
-					<span className={ styles.details }>{ criteria }</span>
-				) }
-			</div>
-		);
-	}
 	return (
 		<>
-			<Field>
-				<FieldLabel htmlFor={ `${ id }-respond` } className={ styles.name }>
-					<AgentAvatar name={ bot.name } icon={ bot.avatar } />
-					{ bot.name }
-				</FieldLabel>
-				<Select
-					items={ options }
-					value={ respond }
-					disabled={ disabled }
-					onValueChange={ ( next ) => next && onChange( { ...answers, respond: next } ) }
-				>
-					<SelectTrigger
-						id={ `${ id }-respond` }
-						fullWidth
-						aria-label={ sprintf(
-							/* translators: %s: bot name. */ __( 'When %s answers' ),
-							bot.name
-						) }
-					>
-						<SelectValue />
-					</SelectTrigger>
-					<SelectContent>
-						{ options.map( ( { value, label } ) => (
-							<SelectItem key={ value } value={ value }>
-								{ label }
-							</SelectItem>
-						) ) }
-					</SelectContent>
-				</Select>
-			</Field>
-			{ respond === 'always' && (
-				<Field>
-					<FieldLabel htmlFor={ `${ id }-criteria` }>
-						{ sprintf(
-							/* translators: %s: bot name. */
-							__( 'What should %s answer? (optional)' ),
-							bot.name
-						) }
-					</FieldLabel>
-					<Textarea
-						id={ `${ id }-criteria` }
-						value={ criteria }
-						maxLength={ CRITERIA_MAX_LENGTH }
-						disabled={ disabled }
-						placeholder={ __( 'Questions about events or venues' ) }
-						aria-describedby={ `${ id }-criteria-help` }
-						onChange={ ( event ) => onChange( { ...answers, criteria: event.target.value } ) }
-					/>
-					<FieldDescription id={ `${ id }-criteria-help` }>
-						{ __( 'Leave empty to answer every message.' ) }
-					</FieldDescription>
-				</Field>
+			<Button
+				variant="ghost"
+				highlightOnToggle={ false }
+				className={ styles.memberRow }
+				aria-expanded={ open }
+				onClick={ onToggle }
+			>
+				<span className={ styles.name }>
+					<MemberName member={ member } />
+				</span>
+				<ChevronDownIcon className={ styles.chevron } />
+			</Button>
+			{ showBotAccess && member.type === 'bot' && member.canChat === false && (
+				<p className={ styles.details }>
+					{ __( "You can't talk to this bot yet. Ask a site admin for access." ) }
+				</p>
 			) }
+			<CollapsiblePanel open={ open }>
+				<div className={ styles.answers }>{ children }</div>
+			</CollapsiblePanel>
 		</>
 	);
 }

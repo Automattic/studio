@@ -9,6 +9,7 @@ export interface SshTarget {
 	// The WordPress root, absolute or relative to the login directory.
 	path: string;
 	// Files that sign in and check the server instead of the user's own keys and known hosts.
+	// The key is always an Ed25519 one Studio made.
 	identity?: { key: string; knownHosts: string };
 }
 

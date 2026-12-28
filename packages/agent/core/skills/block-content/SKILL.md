@@ -1,6 +1,6 @@
 ---
 name: block-content
-description: Write editable WordPress block markup and theme files for local Studio sites, including where theme changes go (block themes only, child themes), core/html limits, block-theme layout rules, full-width sections, validation, and skeleton-first page/CSS recipes.
+description: Write editable WordPress block markup and theme files for local Studio sites. Load it before writing page or post content, template or template-part content, block markup, a full-width section, or `core/html`, and before changing an existing theme's files. Covers where theme changes go (block themes only, child themes), core/html limits, block-theme layout rules, validation, and skeleton-first recipes for page and CSS files longer than ~200 lines.
 ---
 
 # Block Content
@@ -53,37 +53,9 @@ WordPress supplies horizontal padding in exactly one place: the root gutter (`st
 - Whenever a block paints its own box, give it horizontal padding through its spacing setting — `"style":{"spacing":{"padding":{"left":"var:preset|spacing|40","right":"var:preset|spacing|40"}}}` — or, for a registered block style variation, in its rule in `style.css` — `.is-style-card { padding: 1.5rem; }`.
 - Give a non-constrained full-width section the same gutter as the rest of the page: place its text inside a constrained inner group, which keeps the gutter when it sits directly in a full-width `default` group, or set its left and right padding to `var(--wp--style--root--padding-left)` in its spacing setting.
 
-### Shrink-Wrapped Badges and Tags
+### Badges and Tags
 
-Constrained layouts keep children in the content column with `max-width` plus `margin-left/right: auto !important`. Auto margins only work on block-level boxes, so setting `display: inline-block` (or any `inline-*` value) on a block's wrapper class detaches it from the content column — it aligns to the edge of the full-width section instead. `width: fit-content` fails differently: the auto margins always center it, so it cannot sit left or right within the column.
-
-Never change the `display` of a block wrapper inside a constrained layout. To make a badge or tag hug its text — a price, a "Sold out" mark, a category on a card — wrap it in a flex row group and let flex do the shrink-wrapping. Give the label its look through the paragraph's own settings — background and text color, padding, border radius, and border width and color for an outlined pill — so it stays editable in the sidebar, with no class or CSS:
-
-```html
-<!-- wp:group {"layout":{"type":"flex"}} -->
-<div class="wp-block-group">
-	<!-- wp:paragraph {"style":{"spacing":{"padding":{"top":"var:preset|spacing|20","bottom":"var:preset|spacing|20","left":"var:preset|spacing|30","right":"var:preset|spacing|30"}},"border":{"radius":"999px"}},"backgroundColor":"accent-1","textColor":"contrast","fontSize":"small"} -->
-	<p
-		class="has-contrast-color has-accent-1-background-color has-text-color has-background has-small-font-size"
-		style="border-radius:999px;padding-top:var(--wp--preset--spacing--20);padding-right:var(--wp--preset--spacing--30);padding-bottom:var(--wp--preset--spacing--20);padding-left:var(--wp--preset--spacing--30)"
-	>
-		Gluten free
-	</p>
-	<!-- /wp:paragraph -->
-</div>
-<!-- /wp:group -->
-```
-
-A shadow is `"shadow":"var:preset|shadow|natural"` in `style`, serialized as `box-shadow:var(--wp--preset--shadow--natural)`; the paragraph's sidebar shows it from WordPress 7.2. The group's `justifyContent` (`left`/`center`/`right`) controls where the label sits, and stays editable in the editor. Inside the flex row the label already shrink-wraps — flex items size to their content — so it never needs a `display` rule:
-
-```css
-/* Wrong — never an inline-level display on a block wrapper class */
-.card-badge {
-	display: inline-block;
-}
-```
-
-This holds even when it looks harmless: inside a flex row an `inline-block` or `inline-flex` declaration changes nothing (flex items blockify), but it becomes a live alignment bug the moment the user moves the block out of the wrapper in the editor. If a label class already carries a `display` rule from an earlier pass, remove it when adding the wrapper.
+To make a badge or tag hug its text, wrap it in a group with `{"layout":{"type":"flex"}}`, not a `display` rule; the group's `justifyContent` sets where it sits. Give the label its look through the paragraph's own settings (colors, padding, border), so it stays editable in the sidebar with no class or CSS.
 
 ## Root Block Gap
 
@@ -96,37 +68,15 @@ WordPress inserts a `margin-block-start` equal to the block gap between the top-
 
 ## Page Titles
 
-`templates/page.html` renders `core/post-title` as the page's `h1`, above `core/post-content`. Page content must not repeat that title — a designed hero with its own heading stacked under the template's title gives the page a stray "Home" above the hero and **two `h1` elements**, which is an accessibility and SEO problem, not just a visual duplication.
-
-Pick one of the two per page:
-
-- **Ordinary page** (Privacy Policy, Terms, a plain About): let the template's title stand and start the page content at `h2`.
-- **Designed page** whose hero carries its own heading (home, landing, anything built from sections): assign the no-title template. Themes from `scaffold_theme` ship `templates/page-no-title.html`, registered in `theme.json` under `customTemplates`. Assign it to the page after creating it:
-
-```text
-wp_cli post meta update <id> _wp_page_template page-no-title
-```
-
-Do **not** solve this by deleting `core/post-title` from `page.html` — every ordinary page then renders untitled, and a missing `h1` is worse than a duplicated one. In a theme with no no-title template, add one (a copy of `page.html` without the title group) and register it in `customTemplates` rather than stripping the title.
-
-A site's home page is the usual case for this: with a static front page and no `front-page.html`, WordPress falls through to `page.html`, so the page least likely to want a title block gets one by default.
-
-**Do not add a `front-page.html` to solve it.** That template overrides _every_ other template for the front page — the hierarchy is `front-page → home → index` — and it applies whether the front page shows a static page or the latest posts. One containing `core/post-content` therefore breaks a blog-first site, whose front page belongs to `home.html`/`index.html`. Assigning `page-no-title` to the home page achieves the same result with no hierarchy side effects. Add a `front-page.html` only when the front page needs a structure that genuinely differs from a page's, and the site's front page is definitely static.
+A page shows its title as the `h1`, above its content. On an ordinary page, start the content at `h2`. On a designed page, give the hero its own `h1`: when `wp_cli post create/update` saves it, Studio gives the page a template without the title, if the theme has one (themes from `scaffold_theme` do). In a theme with none, add a copy of `page.html` without the title and register it in theme.json `customTemplates` before saving; leave the title in `page.html`, which ordinary pages need, and don't add a `front-page.html` for this, since it also replaces the front page of a blog.
 
 ## Menus
 
-Build a site's menu once its pages exist, as a `wp_navigation` post whose items link to the pages themselves. A typed URL is not connected to its page: WordPress can't mark it as the current item, and it breaks when the page's slug changes.
+Build a site's menu once its pages exist, as a `wp_navigation` post. Give each item its page's address, as in `<!-- wp:navigation-link {"label":"About","url":"/about/"} /-->`; Studio links it to the page when `wp_cli` saves the post.
 
 - Leave the header's `<!-- wp:navigation /-->` without a `ref` and without inner links. A navigation block with neither renders the most recently published `wp_navigation` post, so the theme files hold no database IDs.
-- Link each page by its ID, with the binding that keeps its URL current:
-
-```html
-<!-- wp:navigation-link {"label":"About","type":"page","id":12,"url":"/about/","kind":"post-type","metadata":{"bindings":{"url":{"source":"core/post-data","args":{"key":"link"}}}}} /-->
-```
-
 - Write the links to a scratch file in the site directory and create the post with `wp_cli post create <file> --post_type=wp_navigation --post_status=publish --post_title=Header`. To change the menu later, update that post (`wp_cli post list --post_type=wp_navigation`).
 - Style the current page's item in theme.json `styles.blocks.core/navigation-link.-current`.
-- Keep plain `url` links for section anchors and external sites.
 - A second menu, such as one in the footer, needs its own `wp_navigation` post and `{"ref":<id>}` on its navigation block.
 - A header whose navigation holds typed page URLs: when you change that menu, move its items into a `wp_navigation` post as above and empty the header's navigation block.
 

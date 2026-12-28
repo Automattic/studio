@@ -7,9 +7,9 @@ export {
 	getSiteConversation,
 	listConversationAgents,
 	listSiteConversations,
-	runConversationMemberAction,
+	runConversationAction,
 } from './sites/agent';
-export { isSiteMemberAction } from '../site-members';
+export { isSiteConversationAction } from '../site-conversation-actions';
 export { fetchSyncableSites } from './sites/api';
 export { purgeEdgeCacheOnClose } from './sites/edge-cache';
 export { createBlankPreview, deletePreview, listPreviews } from './sites/previews';

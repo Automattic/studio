@@ -83,11 +83,15 @@ test.describe( 'Navigation Metrics', () => {
 	let sites: SeededSite[];
 
 	test.beforeAll( async () => {
-		( { sites } = seedWorkspace( session, {
+		const workspace = seedWorkspace( session, {
 			siteCount: SITE_COUNT,
 			chatsPerSite: CHATS_PER_SITE,
-		} ) );
-		await session.launch( {}, { appData: { sites } } );
+		} );
+		sites = workspace.sites;
+		await session.launch(
+			{},
+			{ appData: { sites, aiSessionPlacements: workspace.aiSessionPlacements } }
+		);
 	} );
 
 	// eslint-disable-next-line no-empty-pattern

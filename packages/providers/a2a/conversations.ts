@@ -20,7 +20,7 @@ const listResult = z.object( {
 				.object( {
 					title: text,
 					// The shared channel the conversation belongs to.
-					channel: z.object( { name: text } ).nullish().catch( undefined ),
+					channel: z.object( { id: text, name: text } ).nullish().catch( undefined ),
 				} )
 				.nullish(),
 			history: z.array( message ).nullish(),
@@ -64,6 +64,7 @@ export async function listConversations(
 		id: contextId,
 		title: metadata?.channel?.name?.trim() || metadata?.title?.trim() || undefined,
 		updatedAt: status.timestamp ?? undefined,
+		...( metadata?.channel?.id && { channelId: metadata.channel.id } ),
 	} ) );
 }
 
@@ -83,6 +84,7 @@ export async function getConversation(
 	return {
 		id: contextId,
 		updatedAt: task.status.timestamp ?? undefined,
+		...( task.metadata?.channel?.id && { channelId: task.metadata.channel.id } ),
 		messages: ( task.history ?? [] )
 			.map( ( { messageId, role, parts, metadata } ) => ( {
 				id: messageId,

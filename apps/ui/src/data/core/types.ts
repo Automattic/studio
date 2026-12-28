@@ -60,6 +60,14 @@ import type { SupportedTerminal } from '@studio/common/lib/user-settings/termina
 import type { WordPressVersion } from '@studio/common/lib/wordpress-versions';
 import type { WpEnvironmentType } from '@studio/common/lib/wp-environment-type';
 import type { Checkpoint } from '@studio/common/sites/checkpoints';
+import type {
+	Automation,
+	AutomationChange,
+	ChatMemberPolicies,
+	ChatMembersInput,
+	BotChange,
+	ListedBot as OrganizationBot,
+} from '@studio/common/sites/organization-bots';
 import type { SiteDesign } from '@studio/common/sites/site-design';
 import type { SiteEmail, SiteEmailSummary } from '@studio/common/sites/site-email';
 import type { PreviewStatus } from '@studio/common/sites/snapshots';
@@ -74,6 +82,7 @@ import type {
 	SiteConversation,
 	SiteConversationMessage,
 	SiteConversationSummary,
+	SiteMention,
 	SiteCreationVisibility,
 	SiteActivationStep,
 	SiteActivationResult,
@@ -116,6 +125,12 @@ export type { SupportedLocale } from '@studio/common/lib/locale';
 export type { StudioAssistantQuota } from '@studio/common/lib/studio-assistant-quota';
 export type { StudioAssistantTopUpPricing } from '@studio/common/lib/studio-assistant-top-up-pricing';
 export type { StudioReferral } from '@studio/common/lib/studio-referral';
+export type {
+	Automation,
+	AutomationChange,
+	BotChange,
+	ListedBot as OrganizationBot,
+} from '@studio/common/sites/organization-bots';
 export type { SiteDesign } from '@studio/common/sites/site-design';
 export type { SiteConversation, SiteConversationSummary } from '@studio/providers';
 export type {
@@ -134,9 +149,10 @@ export interface SiteDetails {
 	liveCreatedAt?: string;
 	liveVisibility?: 'public' | 'coming-soon' | 'private';
 	agents?: SiteAgent[];
+	hasChannels?: boolean;
 	// What the user does on the provider before the agent can work on this live site.
 	liveIssue?: { message: string; link: SiteLink };
-	// The user can chat with this live site's agents but can't change the site.
+	// The user can access channels or bots, but can't change the site.
 	agentsOnly?: boolean;
 	wpcomDashboardUrl?: string;
 	// The provider's record of this live site, for actions taken on the provider from Studio.
@@ -503,6 +519,14 @@ export interface Connector {
 		input: Record< string, string >
 	): Promise< ProviderSites[ SitesProviderId ] >;
 	// Runs one of the provider's actions on the computer, for its connect form.
+	notifySiteMentions?( batch: {
+		siteId: string;
+		account: number | null;
+		mentions: ( SiteMention & { unseen: boolean } )[];
+	} ): Promise< void >;
+	onOpenSiteConversation?(
+		listener: ( target: { siteId: string; conversationId: string } ) => void
+	): () => void;
 	runSitesAction(
 		provider: SitesProviderId,
 		action: string,
@@ -804,10 +828,20 @@ export interface Connector {
 	getSkill( siteId: string | null, id: string ): Promise< SkillDetails >;
 	updateSkill( siteId: string | null, id: string, draft: SkillDraft ): Promise< string >;
 
+	// The bots of the chats on this computer, Studio's own agent included.
+	getOrganizationBots(): Promise< OrganizationBot[] >;
+	getOrganizationChatMembers?( input: ChatMembersInput ): Promise< ChatMemberPolicies >;
+	// Adds a bot, or changes the one with the draft's id. Both writes return the bots there are then.
+	saveOrganizationBot( draft: BotChange ): Promise< OrganizationBot[] >;
+	deleteOrganizationBot( id: string ): Promise< OrganizationBot[] >;
+	// What the bots do on a schedule. A change returns the automations there are then.
+	getOrganizationAutomations(): Promise< Automation[] >;
+	changeOrganizationAutomation( change: AutomationChange ): Promise< Automation[] >;
+	// Moves a bot to a live site, and resolves with the bots left once it has said hello there.
+	moveOrganizationBot( id: string, site: string ): Promise< OrganizationBot[] >;
+
 	// One site's skills and instruction files. Switching one off keeps its
 	// edits, out of the folders agents read.
-	// The bots a message in a chat on this computer can mention.
-	getOrganizationBots(): Promise< SiteAgent[] >;
 	getSiteAgentFiles( siteId: string, kind: SiteAgentFileKind ): Promise< SiteAgentFile[] >;
 	setSiteAgentFileEnabled(
 		siteId: string,

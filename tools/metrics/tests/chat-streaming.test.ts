@@ -48,14 +48,16 @@ test.describe( 'Chat Streaming Metrics', () => {
 				displayName: 'Sample person',
 			} ) );
 		} );
-		await page.reload();
-		// The app opens a site of its own as it starts, which can replace the chat.
-		await expect( async () => {
-			await page.evaluate( ( id ) => {
+		// Starts the app on the chat. Without one it opens a site of its own once its sites are
+		// listed, which would replace a chat opened in the meantime.
+		await Promise.all( [
+			page.waitForEvent( 'load' ),
+			page.evaluate( ( id ) => {
 				location.hash = `#/sessions/${ id }`;
-			}, sessionId );
-			await expect( page.getByText( 'The page is updated.' ) ).toBeVisible( { timeout: 3000 } );
-		} ).toPass( { timeout: 40_000 } );
+				location.reload();
+			}, sessionId ),
+		] );
+		await expect( page.getByText( 'The page is updated.' ) ).toBeVisible();
 
 		// The events an agent's run sends to the window, without the agent.
 		const runId = randomUUID();

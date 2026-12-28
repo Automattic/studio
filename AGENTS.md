@@ -21,6 +21,7 @@ For every code review, follow the repository's [Rich Review skill](.agents/skill
 ## CLI Commands
 
 **MUST** build CLI before testing: `npm run cli:build && node apps/cli/dist/cli/main.mjs <command>`
+
 - **Auth**: `auth login|logout|status` - WordPress.com OAuth (tokens valid 2 weeks)
 - **Preview Sites**: See `apps/cli/commands/preview/`
 - **Local Sites**: See `apps/cli/commands/site/`
@@ -111,14 +112,17 @@ Prefer targeted runs: `npm run eval -- --filter-pattern "<case>"`. The full suit
 ## WordPress Studio Paths
 
 **App Data:** All platforms use `~/.studio/` (user's home directory), or `DEV_CONFIG_DIR` when set. Resolve paths via the helpers in `packages/common/lib/well-known-paths.ts` (`getConfigDirectory`, …) rather than hardcoding.
+
 - `~/.studio/config.json` — the one config file the Desktop app, `studio ui`, the CLI and `studio mcp` share: sites, previews, preferences, sign-ins, session metadata (see `packages/common/lib/config/README.md`)
 - Deprecated: `shared.json`, `cli.json` and `app.json` (Studio up to 2.3), and `appdata-v1.json` under the Electron platform path before them. The first build with `config.json` imports them (`packages/common/lib/config/legacy-import.ts`), keeps a copy in `~/.studio/legacy-config/`, and leaves stubs that older builds refuse.
 
 **Logs:**
+
 - macOS: `~/Library/Logs/Studio/`
 - Windows: `%APPDATA%\Studio\logs\`
 
 **Sites:**
+
 - All platforms: `~/Studio/` (user's home directory)
 
 ## Git & PR Conventions
@@ -166,7 +170,7 @@ If you've built a substantial new feature — especially one generated with AI a
 
 **IMPORTANT - Agent Tools Reach a Site Through `SiteAccess`**: A Studio Code tool that reads or writes a site's files, runs WP-CLI on it or opens its pages gets the site from `openSite` or `openSiteOf` (`packages/agent/core/site-access.ts`) and works through the `SiteAccess` it returns, never through `node:fs`, `host.sites.resolve` or `host.sites.wpCli` directly. In a live chat that access is the site on its own server (an SSH site), so a tool that goes around it works on local sites and quietly breaks there, with no test failing. See "Working on the server" in `docs/design-docs/live-mode.md`.
 
-**IMPORTANT - Where Agent Guidance Goes**: The system prompt (`packages/agent/core/system-prompt.ts`) holds only what is always true, plus skill routing. Procedures go in skills (`packages/agent/core/skills/`), and facts about a single tool go in that tool's description. Studio Code and `studio mcp` share this split, so guidance reaches every agent.
+**IMPORTANT - Where Agent Guidance Goes**: The system prompt (`packages/agent/core/system-prompt.ts`) holds only what is always true for every bot. What only Studio's own agent needs, such as its working cadence, is in `packages/agent/core/studio-agent-instructions.ts`. Procedures go in skills (`packages/agent/core/skills/`), whose descriptions say when to load them, and facts about a single tool go in that tool's description. Studio Code and `studio mcp` share this split, so guidance reaches every agent.
 
 **CRITICAL - WordPress Core Files**: Do NOT edit WordPress core files within site directories. WordPress core updates replace those files, so modifications are lost.
 
@@ -189,6 +193,7 @@ If you've built a substantial new feature — especially one generated with AI a
 ## Detailed Documentation
 
 For in-depth information, see these docs:
+
 - **CLI Design**: `docs/design-docs/cli.md` - CLI architecture, installation, IPC communication, data flow
 - **CLI ↔ App Communication**: `docs/design-docs/cli-host-communication.md` - How operations publish their state and activity to every Studio app, and the principles behind it
 - **Custom Domains/SSL**: `docs/design-docs/custom-domains-and-ssl.md` - Proxy server, certificates, hosts file

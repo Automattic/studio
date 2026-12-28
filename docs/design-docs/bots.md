@@ -83,7 +83,7 @@ People should be able to run their work in WordPress Studio the way that suits t
 - **Nothing to set up first.** The defaults work untouched, and settings stay out of sight until someone selects the thing they belong to.
 - **Common setups have a name, with the details underneath.** Most people pick "When mentioned". Someone who wants more can set each part, and a mix that matches no name shows as **Custom**.
 - **The closest setting wins.** An organization sets how its channels work, a channel can differ, and a thread can differ from its channel.
-- **Asking works too.** "Only answer when we mention you in here" changes the setting for that channel, if the person asking may change it _(planned)_.
+- **Asking works too.** "Only answer when we mention you in here" changes the setting for that channel, if the person asking may change it. This works on live sites. In local chats it is _(planned)_.
 
 What people may see and do isn't a default. Sites decide that, and no setting in a chat goes around it.
 
@@ -471,7 +471,7 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
 - [ ] Channels without a site on the person's computer
-- [ ] Changing a bot's answering settings by asking it
+- [ ] Changing a bot's answering settings by asking it, in local chats
 - [ ] Channels linked to several sites and accounts
 - [ ] **Add bot** on a live site
 - [ ] Moving a bot from the computer to a server

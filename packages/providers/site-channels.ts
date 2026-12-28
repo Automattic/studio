@@ -72,6 +72,7 @@ const mainOutput = z.object( { session: z.object( { session_id: id } ) } );
 const sessionOutput = z.object( {
 	session: session.extend( {
 		is_main: z.boolean().optional(),
+		viewer: z.string().nullable().optional(),
 		owner_type: z.string(),
 		owner_key: z.string(),
 		agent_slug: z.string(),
@@ -86,6 +87,7 @@ const message = z.object( {
 	content: z.string(),
 	metadata: z
 		.object( {
+			author_id: z.string().optional().catch( undefined ),
 			author_display_name: z.string().optional(),
 			agent_slug: z.string().optional(),
 		} )
@@ -312,6 +314,7 @@ async function readConversation(
 		...summary( page ),
 		channelId: page.owner_key,
 		isMain: page.is_main,
+		viewer: page.viewer,
 		messages: page.messages.flatMap( ( value ) => {
 			const parsed = message.safeParse( value );
 			if ( ! parsed.success ) return [];
@@ -323,6 +326,7 @@ async function readConversation(
 					role,
 					text: content,
 					author: metadata?.author_display_name,
+					authorId: metadata?.author_id,
 					agent: metadata?.agent_slug || page.agent_slug || undefined,
 					thread: thread && { ...summary( thread ), messageCount: thread.message_count },
 				},

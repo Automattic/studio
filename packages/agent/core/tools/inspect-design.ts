@@ -20,8 +20,9 @@ export function createInspectDesignTool( { visionEnabled }: { visionEnabled: boo
 		'inspect_design',
 		'Inspects the RENDERED DOM of a live page to diagnose visual issues at their root cause. ' +
 			"Given CSS selectors, returns each matched element's tag and class list, bounding box (so you can see actual rendered width/height vs intent), " +
-			'curated computed styles (box model, background, typography, flex/grid, borders), leaving out the ones with nothing set, such as a zero margin, no background, or `position: static`, ' +
+			'curated computed styles (box model, background, typography, flex/grid, borders), ' +
 			'and the ancestor chain of layout classes (is-layout-constrained, alignfull, wp-block-group) that controls width and spacing. ' +
+			'Margin, padding, background, border, shadow, flex/grid, position, transform, opacity, text-align and letter-spacing styles that are not listed have their default value, such as `0px`, `none` or `normal`. ' +
 			'Pass `includeHover: true` to also capture computed styles while hovering the first match — use this for button/link hover states. ' +
 			'Pair this with take_screenshot: the screenshot shows the symptom, inspect_design shows the cause. ' +
 			'Pass `colorScheme: "light"` or `colorScheme: "dark"` to inspect styles under the same prefers-color-scheme mode used by take_screenshot. ' +

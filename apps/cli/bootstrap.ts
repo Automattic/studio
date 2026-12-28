@@ -4,8 +4,19 @@ import path from 'node:path';
 import { hideDirectoryOnWindows } from '@studio/common/lib/hide-dir-windows';
 import { getConfigDirectory } from '@studio/common/lib/well-known-paths';
 import { reportCommandFailure, setupErrorReporting } from './lib/error-reporting';
+import { getUnsupportedNodeMessage } from './lib/node-version';
 
 async function bootstrap() {
+	// An older Node.js cannot parse the CLI's code, so check before loading it.
+	const unsupportedNodeMessage = getUnsupportedNodeMessage(
+		process.version,
+		__MINIMUM_NODE_VERSION__
+	);
+	if ( unsupportedNodeMessage ) {
+		console.error( unsupportedNodeMessage );
+		return process.exit( 1 );
+	}
+
 	if ( module.enableCompileCache && ! process.env.NODE_DISABLE_COMPILE_CACHE ) {
 		try {
 			const directory = getConfigDirectory();

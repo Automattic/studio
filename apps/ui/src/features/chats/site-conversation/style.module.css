@@ -68,7 +68,7 @@
 }
 
 .channelOptions {
-	justify-self: start;
+	align-self: start;
 }
 
 .members {

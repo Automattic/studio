@@ -198,22 +198,24 @@ export function ChannelDialog( {
 								onChange={ setSiteId }
 							/>
 						) }
-						<Button
-							variant="ghost"
-							className={ styles.channelOptions }
-							type="button"
-							aria-expanded={ more }
-							aria-controls={ more ? `${ id }-options` : undefined }
-							onClick={ () => setMore( ! more ) }
-						>
-							{ more ? (
-								<ChevronDownIcon data-icon="inline-start" />
-							) : (
-								<ChevronRightIcon data-icon="inline-start" />
-							) }
-							{ __( 'More options' ) }
-						</Button>
-						<CollapsiblePanel open={ more } id={ `${ id }-options` }>
+						{ ! channel && (
+							<Button
+								variant="ghost"
+								className={ styles.channelOptions }
+								type="button"
+								aria-expanded={ more }
+								aria-controls={ more ? `${ id }-options` : undefined }
+								onClick={ () => setMore( ! more ) }
+							>
+								{ more ? (
+									<ChevronDownIcon data-icon="inline-start" />
+								) : (
+									<ChevronRightIcon data-icon="inline-start" />
+								) }
+								{ __( 'More options' ) }
+							</Button>
+						) }
+						<CollapsiblePanel open={ more || !! channel } id={ `${ id }-options` }>
 							<FieldGroup>
 								<ChannelSelect
 									id={ `${ id }-access` }

@@ -364,7 +364,6 @@ it.each( [ 'sidebar denied', 'sidebar allowed', 'header allowed' ] )(
 			await waitFor( () => expect( button ).toHaveFocus() );
 			return;
 		}
-		await user.click( dialog.getByRole( 'button', { name: 'More options' } ) );
 		await user.click( dialog.getByRole( 'combobox', { name: 'Where bots answer' } ) );
 		expect( screen.getAllByRole( 'option' ).map( ( option ) => option.textContent ) ).toEqual( [
 			'Site default (Only in threads people start)',

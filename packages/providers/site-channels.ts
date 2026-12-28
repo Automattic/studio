@@ -5,6 +5,7 @@ import type { RunAbility } from './site-members';
 import type {
 	SiteChannel,
 	SiteChannelAction,
+	SiteChannels,
 	SiteChannelThreadsPage,
 	SiteConversation,
 } from './types';
@@ -53,6 +54,9 @@ const threadsOutput = z.object( {
 			is_main: z.boolean().optional(),
 		} )
 	),
+} );
+const addedOutput = z.object( {
+	sessions: z.array( session.extend( { owner_type: z.string(), owner_key: id } ) ),
 } );
 const joinedOutput = z.object( { is_following: z.boolean() } );
 const mainOutput = z.object( { session: z.object( { session_id: id } ) } );
@@ -179,7 +183,28 @@ function channelSummary( row: z.infer< typeof channelRow > ): Omit< SiteChannel,
 	};
 }
 
-async function listChannels( run: RunAbility ): Promise< SiteChannel[] | null > {
+async function listAddedThreads( run: RunAbility, readable: ReadonlyMap< string, unknown > ) {
+	const threads = new Map< string, SiteChannels[ 'addedThreads' ][ number ] >();
+	const seen = new Set< string >();
+	for ( let offset = 0; ; offset += limit ) {
+		const { sessions } = parse(
+			addedOutput,
+			await run( 'agents/list-conversation-sessions', { added_only: true, limit, offset } )
+		);
+		const previousSize = seen.size;
+		for ( const row of sessions ) {
+			seen.add( row.session_id );
+			// Older sites ignore added_only and return the user's own private chats.
+			if ( row.owner_type === 'channel' && ! readable.has( row.owner_key ) ) {
+				threads.set( row.session_id, { ...summary( row ), channelId: row.owner_key } );
+			}
+		}
+		if ( sessions.length < limit ) return [ ...threads.values() ];
+		if ( seen.size === previousSize ) fail();
+	}
+}
+
+async function listChannels( run: RunAbility ): Promise< SiteChannels | null > {
 	const channels = new Map< string, Omit< SiteChannel, 'threads' > >();
 	let offset = 0;
 	while ( true ) {
@@ -205,7 +230,7 @@ async function listChannels( run: RunAbility ): Promise< SiteChannel[] | null > 
 		if ( page.next_cursor <= offset ) fail();
 		offset = page.next_cursor;
 	}
-	return Promise.all(
+	const listed = await Promise.all(
 		[ ...channels.values() ].map( async ( channel ) => {
 			const threads = new Map< string, ReturnType< typeof summary > >();
 			for ( let offset = 0; ; offset += limit ) {
@@ -226,6 +251,8 @@ async function listChannels( run: RunAbility ): Promise< SiteChannel[] | null > 
 			return { ...channel, threads: [ ...threads.values() ] };
 		} )
 	);
+	const addedThreads = await listAddedThreads( run, channels ).catch( () => [] );
+	return { channels: listed, addedThreads };
 }
 
 async function listChannelThreads(

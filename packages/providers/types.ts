@@ -531,6 +531,11 @@ export interface SiteChannel {
 	threads: SiteConversationSummary[];
 }
 
+export interface SiteChannels {
+	channels: SiteChannel[];
+	addedThreads: SiteConversationSummary[];
+}
+
 export interface SiteChannelThread extends SiteConversationSummary {
 	messageCount?: number;
 	joined: boolean;

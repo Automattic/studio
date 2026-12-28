@@ -165,16 +165,18 @@ export function SiteConversationView( {
 	const query = useSiteConversation( site, conversationId );
 	const { data, isError, isFetching, refetch } = query;
 	const isCached = useIsSiteConversationCached( siteId, conversationId );
-	const channel = useConversationChannel( site, conversationId, data?.channelId );
+	const { channel, addedThread } = useConversationChannel( site, conversationId, data?.channelId );
 	const isChannel = !! channel && ( data?.isMain || channel.mainConversationId === conversationId );
 	const mainChannelId = data?.isMain
 		? data.channelId ?? channel?.id
 		: isChannel
 		? channel.id
 		: undefined;
+	const isThread = ! isChannel && !! ( channel || addedThread );
 	const joinedThread = channel?.threads.find( ( thread ) => thread.id === conversationId );
 	const channelName = channel?.name || __( 'Untitled channel' );
-	const threadName = data?.title || joinedThread?.title || __( 'Untitled thread' );
+	const threadName =
+		data?.title || joinedThread?.title || addedThread?.title || __( 'Untitled thread' );
 	const openChannel = useOpenChannel();
 	const navigate = useNavigate();
 	const startThread = useStartChannelThread();
@@ -263,7 +265,7 @@ export function SiteConversationView( {
 					? __( 'New messages could not load from the site.' )
 					: isChannel
 					? __( 'This channel could not load from the site.' )
-					: channel
+					: isThread
 					? __( 'This thread could not load from the site.' )
 					: __( 'This conversation could not load from the site.' ) }
 			</span>
@@ -284,10 +286,10 @@ export function SiteConversationView( {
 					live
 					context={
 						site &&
-						channel && (
+						( channel || isThread ) && (
 							<div className={ styles.breadcrumb }>
 								<ChevronRightIcon aria-hidden="true" />
-								{ isChannel ? (
+								{ ! channel ? null : isChannel ? (
 									<span aria-current="page">{ channelName }</span>
 								) : channel.mainConversationId ? (
 									<Link
@@ -319,9 +321,9 @@ export function SiteConversationView( {
 										{ channelName }
 									</ToolbarButton>
 								) }
-								{ ! isChannel && (
+								{ isThread && (
 									<>
-										<ChevronRightIcon aria-hidden="true" />
+										{ channel && <ChevronRightIcon aria-hidden="true" /> }
 										<span aria-current="page">{ threadName }</span>
 									</>
 								) }

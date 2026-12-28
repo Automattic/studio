@@ -8,6 +8,7 @@ import {
 } from '@studio/ds';
 import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
+import { MessageSquare } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { isSiteConversationUnread } from '@/data/queries/use-site-conversations';
 import type { SiteConversationSummary } from '@/data/core';
@@ -18,6 +19,7 @@ export function SiteConversationRow( {
 	active,
 	onOpen,
 	thread,
+	standalone,
 	actions,
 }: {
 	siteId: string;
@@ -25,12 +27,13 @@ export function SiteConversationRow( {
 	active: boolean;
 	onOpen?: () => void;
 	thread?: boolean;
+	standalone?: boolean;
 	actions?: ReactNode;
 } ) {
 	const navigate = useNavigate();
 	const button = (
 		<SidebarMenuButton
-			inset
+			inset={ ! standalone }
 			active={ active }
 			aria-current={ active ? 'page' : undefined }
 			aria-description={ thread ? __( 'Thread on the site' ) : __( 'Conversation on the site' ) }
@@ -42,6 +45,7 @@ export function SiteConversationRow( {
 				} );
 			} }
 		>
+			{ standalone && <MessageSquare aria-hidden="true" /> }
 			<SidebarMenuLabel>
 				{ conversation.title ||
 					( thread ? __( 'Untitled thread' ) : __( 'Untitled conversation' ) ) }

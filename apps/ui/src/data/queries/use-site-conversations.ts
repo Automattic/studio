@@ -20,6 +20,7 @@ import type {
 	SiteChannel,
 	SiteChannelAction,
 	SiteChannelSettings,
+	SiteChannels,
 	SiteChannelThreadsPage,
 	SiteMembers,
 	SiteConversationMessage,
@@ -100,22 +101,26 @@ function useSiteChannelOptions( showing: boolean ) {
 		return queryOptions( {
 			queryKey: channelsKey( site?.id ),
 			queryFn: async () => {
-				const cached = client.getQueryData< SiteChannel[] | null >( channelsKey( site?.id ) );
+				const cached = client.getQueryData< SiteChannels | null >( channelsKey( site?.id ) );
 				// A poll started during the write must not replace the optimistic membership.
 				if ( cached && client.isMutating( { mutationKey: membershipKey( site?.id ) } ) )
 					return cached;
 				const { provider, id } = agents!;
-				const channels = ( await connector.runSitesAction( provider, 'listChannels', {
+				const data = ( await connector.runSitesAction( provider, 'listChannels', {
 					site: String( id ),
-				} ) ) as SiteChannel[] | null;
+				} ) ) as SiteChannels | null;
 				const baselineKey = `${ site!.id }/channels`;
-				if ( channels?.length && baseline.get( baselineKey ) === undefined ) {
-					const newest = channels
-						.flatMap( ( channel ) => channel.threads )
-						.sort( ( a, b ) => time( b.updatedAt ) - time( a.updatedAt ) )[ 0 ];
+				if (
+					( data?.channels.length || data?.addedThreads.length ) &&
+					baseline.get( baselineKey ) === undefined
+				) {
+					const newest = [
+						...data.addedThreads,
+						...data.channels.flatMap( ( channel ) => channel.threads ),
+					].sort( ( a, b ) => time( b.updatedAt ) - time( a.updatedAt ) )[ 0 ];
 					baseline.set( baselineKey, newest?.updatedAt ?? '' );
 				}
-				return channels;
+				return data;
 			},
 			enabled: showing && !! agents,
 			refetchInterval: listRefresh( showing && !! agents ),
@@ -146,14 +151,17 @@ export function useConversationChannel(
 	const agents = useAgents( site );
 	const options = useSiteChannelOptions( true );
 	const { data } = useQuery( options( site ) );
-	return agents
-		? data?.find(
-				( channel ) =>
-					channel.id === channelId ||
-					channel.mainConversationId === id ||
-					channel.threads.some( ( thread ) => thread.id === id )
-		  )
-		: undefined;
+	return {
+		channel: agents
+			? data?.channels.find(
+					( channel ) =>
+						channel.id === channelId ||
+						channel.mainConversationId === id ||
+						channel.threads.some( ( thread ) => thread.id === id )
+			  )
+			: undefined,
+		addedThread: agents ? data?.addedThreads.find( ( thread ) => thread.id === id ) : undefined,
+	};
 }
 
 export function useChannelThreads( site: SiteDetails, channelId: string ) {
@@ -188,18 +196,21 @@ export function useSetThreadJoined(
 	const mutationKey = [ ...membershipKey( site.id ), thread.id ];
 	const pending = useIsMutating( { mutationKey } ) > 0;
 	const setJoined = ( entry?: SiteConversationSummary ) =>
-		client.setQueryData< SiteChannel[] | null >(
+		client.setQueryData< SiteChannels | null >(
 			queryKey,
-			( channels ) =>
-				channels?.map( ( channel ) => {
-					if ( channel.id !== channelId ) return channel;
-					const threads = channel.threads.filter( ( row ) => row.id !== thread.id );
-					if ( entry ) threads.push( entry );
-					return {
-						...channel,
-						threads: threads.sort( ( a, b ) => time( b.updatedAt ) - time( a.updatedAt ) ),
-					};
-				} ) ?? channels
+			( data ) =>
+				data && {
+					...data,
+					channels: data.channels.map( ( channel ) => {
+						if ( channel.id !== channelId ) return channel;
+						const threads = channel.threads.filter( ( row ) => row.id !== thread.id );
+						if ( entry ) threads.push( entry );
+						return {
+							...channel,
+							threads: threads.sort( ( a, b ) => time( b.updatedAt ) - time( a.updatedAt ) ),
+						};
+					} ),
+				}
 		);
 	const mutation = useMutation( {
 		mutationKey,
@@ -215,8 +226,8 @@ export function useSetThreadJoined(
 		onMutate: async ( joined ) => {
 			await client.cancelQueries( { queryKey, exact: true } );
 			const previous = client
-				.getQueryData< SiteChannel[] | null >( queryKey )
-				?.find( ( channel ) => channel.id === channelId )
+				.getQueryData< SiteChannels | null >( queryKey )
+				?.channels.find( ( channel ) => channel.id === channelId )
 				?.threads.find( ( row ) => row.id === thread.id );
 			setJoined( joined ? thread : undefined );
 			return previous;
@@ -240,8 +251,8 @@ export function useOpenChannel() {
 	return async ( site: SiteDetails, channel: SiteChannel ) => {
 		const key = channelsKey( site.id );
 		const cached = client
-			.getQueryData< SiteChannel[] | null >( key )
-			?.find( ( row ) => row.id === channel.id );
+			.getQueryData< SiteChannels | null >( key )
+			?.channels.find( ( row ) => row.id === channel.id );
 		const main = ( cached ?? channel ).mainConversationId;
 		if ( main ) return main;
 		const remote = site.liveRemote!;
@@ -250,12 +261,15 @@ export function useOpenChannel() {
 			channel: channel.id,
 		} ) ) as { id: string };
 		await client.cancelQueries( { queryKey: key, exact: true } );
-		client.setQueryData< SiteChannel[] | null >(
+		client.setQueryData< SiteChannels | null >(
 			key,
 			( data ) =>
-				data?.map( ( row ) =>
-					row.id === channel.id ? { ...row, mainConversationId: id } : row
-				) ?? data
+				data && {
+					...data,
+					channels: data.channels.map( ( row ) =>
+						row.id === channel.id ? { ...row, mainConversationId: id } : row
+					),
+				}
 		);
 		return id;
 	};
@@ -320,8 +334,8 @@ export function useDeleteChannel( site: SiteDetails, channel: SiteChannel ) {
 			const ids = new Set( deletionIds.get( inventoryKey ) );
 			const collectCachedIds = () => {
 				const cached = client
-					.getQueryData< SiteChannel[] | null >( key )
-					?.find( ( row ) => row.id === channel.id );
+					.getQueryData< SiteChannels | null >( key )
+					?.channels.find( ( row ) => row.id === channel.id );
 				for ( const row of [ channel, cached ] ) {
 					if ( row?.mainConversationId ) ids.add( row.mainConversationId );
 					row?.threads.forEach( ( thread ) => ids.add( thread.id ) );
@@ -365,9 +379,13 @@ export function useDeleteChannel( site: SiteDetails, channel: SiteChannel ) {
 				client.cancelQueries( { queryKey: key, exact: true } ),
 				client.cancelQueries( { queryKey: list } ),
 			] );
-			client.setQueryData< SiteChannel[] | null >(
+			client.setQueryData< SiteChannels | null >(
 				key,
-				( rows ) => rows?.filter( ( row ) => row.id !== channel.id ) ?? rows
+				( data ) =>
+					data && {
+						...data,
+						channels: data.channels.filter( ( row ) => row.id !== channel.id ),
+					}
 			);
 			client.setQueriesData< SiteConversationSummary[] >(
 				{ queryKey: list },
@@ -411,11 +429,14 @@ export function useSaveChannel() {
 		} ) ) as Omit< SiteChannel, 'threads' >;
 		const key = channelsKey( site.id );
 		await client.cancelQueries( { queryKey: key, exact: true } );
-		client.setQueryData< SiteChannel[] >( key, ( channels = [] ) => {
-			if ( ! channels?.some( ( row ) => row.id === saved.id ) ) {
-				return [ { ...saved, threads: [] }, ...( channels ?? [] ) ];
-			}
-			return channels.map( ( row ) => ( row.id === saved.id ? { ...row, ...saved } : row ) );
+		client.setQueryData< SiteChannels | null >( key, ( data ) => {
+			const { channels, addedThreads } = data ?? { channels: [], addedThreads: [] };
+			return {
+				addedThreads,
+				channels: channels.some( ( row ) => row.id === saved.id )
+					? channels.map( ( row ) => ( row.id === saved.id ? { ...row, ...saved } : row ) )
+					: [ { ...saved, threads: [] }, ...channels ],
+			};
 		} );
 		return { ...saved, threads: [] };
 	};
@@ -424,17 +445,18 @@ export function useSaveChannel() {
 export function useSiteBotReplyDefault( site: SiteDetails, channel?: SiteChannel ) {
 	const options = useSiteChannelOptions( false );
 	const { data } = useQuery( options( site ) );
-	const current = data?.find( ( row ) => row.id === channel?.id ) ?? channel;
+	const channels = data?.channels;
+	const current = channels?.find( ( row ) => row.id === channel?.id ) ?? channel;
 	if ( current?.botReplies === null && current.effectiveBotReplies ) {
 		return current.effectiveBotReplies;
 	}
 	const parent = current?.parentId
-		? data?.find( ( row ) => row.id === current.parentId )
+		? channels?.find( ( row ) => row.id === current.parentId )
 		: undefined;
 	// The API exposes the effective setting on channels, not the site's option on its own.
 	return (
 		parent?.botReplies ??
-		data?.find(
+		channels?.find(
 			( row ) => ! row.parentId && row.botReplies === null && row.effectiveBotReplies != null
 		)?.effectiveBotReplies
 	);
@@ -465,17 +487,20 @@ export function useStartChannelThread() {
 				client.cancelQueries( { queryKey, exact: true } )
 			)
 		);
-		client.setQueryData< SiteChannel[] | null >(
+		client.setQueryData< SiteChannels | null >(
 			key,
-			( channels ) =>
-				channels?.map( ( row ) =>
-					row.id === channel.id
-						? {
-								...row,
-								threads: [ thread, ...row.threads.filter( ( item ) => item.id !== thread.id ) ],
-						  }
-						: row
-				) ?? channels
+			( data ) =>
+				data && {
+					...data,
+					channels: data.channels.map( ( row ) =>
+						row.id === channel.id
+							? {
+									...row,
+									threads: [ thread, ...row.threads.filter( ( item ) => item.id !== thread.id ) ],
+							  }
+							: row
+					),
+				}
 		);
 		client.setQueryData< SiteConversation >(
 			parentKey,
@@ -569,7 +594,8 @@ export function useSiteConversation( site: SiteDetails | undefined, conversation
 		// Any agent the user may chat with can read it.
 		queryFn: async () => {
 			const { provider, id, agentIds } = agents!;
-			const channels = client.getQueryData< SiteChannel[] | null >( channelsKey( site?.id ) );
+			const listing = client.getQueryData< SiteChannels | null >( channelsKey( site?.id ) );
+			const channels = listing?.channels;
 			const current = client.getQueryData< SiteConversation >(
 				conversationKey( site?.id, conversationId )
 			);
@@ -608,7 +634,8 @@ export function useSiteConversation( site: SiteDetails | undefined, conversation
 							page.threads.some( ( thread ) => thread.id === conversationId )
 						)
 			);
-			if ( native || fromMessage || fromList ) return readChannel( agentIds[ 0 ] );
+			const added = listing?.addedThreads.some( ( thread ) => thread.id === conversationId );
+			if ( native || added || fromMessage || fromList ) return readChannel( agentIds[ 0 ] );
 			let lastError: unknown;
 			for ( const agentId of agentIds ) {
 				try {
@@ -620,7 +647,7 @@ export function useSiteConversation( site: SiteDetails | undefined, conversation
 					);
 					if (
 						channels?.some( ( channel ) => channel.id === conversation.channelId ) ||
-						( channels === undefined && conversation.channelId )
+						( listing === undefined && conversation.channelId )
 					) {
 						return readChannel( agentId ).catch( () => ( { ...conversation, agentId } ) );
 					}
@@ -630,7 +657,7 @@ export function useSiteConversation( site: SiteDetails | undefined, conversation
 				}
 			}
 			// A direct link can open before channel discovery, or to a thread not followed yet.
-			if ( channels !== null )
+			if ( listing !== null )
 				return readChannel( agentIds[ 0 ] ).catch( () => {
 					throw lastError;
 				} );

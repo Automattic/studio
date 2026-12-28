@@ -184,7 +184,7 @@ Everybody can have an organization of their own in WordPress Studio. Its home is
 **It's created with the first bot or channel that needs it**: a bot they add themselves that doesn't belong to the organization of a hosted site, or the organization's first channel. WordPress Studio's agent isn't tied to a site either, but it's built into Studio and runs without a WordPress of its own. Someone who only uses that agent has nothing extra set up or running, and their preferences and chats stay in Studio's own files. When Studio's own site is created, the agent joins it as a member, so it can share chats with the other bots.
 
 - **Setup is part of adding the bot or channel.** It takes about a minute and shows its progress. If it fails, WordPress Studio's agent keeps working and the person can try again.
-- **Earlier chats stay where they are** and keep working. New chats use the hidden WordPress once it exists.
+- **Earlier chats keep working.** They're threads in their site's `#general` _(planned)_. New chats use the hidden WordPress once it exists.
 
 Once it exists:
 
@@ -219,7 +219,14 @@ Memory is what one bot has learned. **Knowledge** is what the whole organization
 
 **A channel is on a site or an account, or belongs to the whole organization. Either way, it has threads.** A site's channels are for work on that site, and are listed inside it. An account, such as an Instagram account, has channels the same way _(planned)_. The organization's own channels aren't tied to either: `#marketing` might cover the shop and its Instagram account, and `#general` nothing in particular. Bots follow the same pattern: the organization's bots can join any of its channels, and a site's own bots join that site's.
 
-WordPress Studio lists the organization's own channels above its sites, once there is one. **New channel** in the organization's menu makes the first.
+**Every conversation in WordPress Studio belongs to a channel** _(planned)_. People start in a channel, not with a chat that belongs nowhere:
+
+- **Everyone starts with `#general`.** Each local site has one, and so does the organization on a person's computer. WordPress Studio's agent answers there, so it needs no bot and no hidden WordPress. A live site without channels of its own gets one too, which only that person sees.
+- **Chats from before are threads there.** Each is in its site's `#general`. Those without a site, or whose site is gone, are in the organization's. Nothing is converted, so turning Multiplayer mode off brings the old view back.
+- **There's no New chat button and no Recent list.** The shortcut for a new chat starts a thread in the open channel.
+- **Private chats on a live site stay private.** On a live site with its own channels they're listed inside it as **Earlier chats**. Joining a channel never shares them.
+
+WordPress Studio lists the organization's own channels above its sites. **New channel** in the organization's menu adds one.
 
 A channel can be linked to one WordPress site. It's chosen when the channel is created or in its settings. Linking it to several, or to other accounts, comes later _(planned)_. A link does two things:
 
@@ -240,7 +247,7 @@ A channel's purpose comes from its site or topic, not from the bots in it. Bots 
   - A **channel's** members see every thread in it.
   - A **thread** has its channel's members, and can have its own. Someone added only to a thread, such as a client or a freelancer, sees that thread and nothing else in the channel. WordPress Studio shows both in the thread's member list, and people and bots are added to the thread there. Someone added only to a thread sees it in their sidebar.
 
-A private one-to-one chat with a bot is a conversation without a channel.
+On a live site, a private one-to-one chat with a bot is a conversation without a channel.
 
 **Direct messages** _(planned)_ are private conversations between two members of the organization: two people, or a person and a bot ([agents-api#760](https://github.com/Automattic/agents-api/pull/760), [#7255](https://github.com/Automattic/studio/issues/7255)). Agents API has them; WordPress Studio gets them after channels and teams work well.
 
@@ -408,7 +415,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 
 ## In WordPress Studio
 
-- **Sidebar:** the organization at the top, then its own channels _(planned)_, then its sites. Each site has its chats and its channels inside it, and each channel has its threads. Sites look the same as without bots, with an icon for a live site and another for one on this computer. Someone with several organizations switches between them at the top. Bots and people aren't listed in the sidebar. Bots are added and changed in the Bots screen. A one-to-one chat with a bot or a person gets its own row once it's started _(planned)_.
+- **Sidebar:** the organization at the top, then its own channels, then its sites. Each site has its chats and its channels inside it, and each channel has its threads. Sites look the same as without bots, with an icon for a live site and another for one on this computer. Someone with several organizations switches between them at the top. Bots and people aren't listed in the sidebar. Bots are added and changed in the Bots screen. A one-to-one chat with a bot or a person gets its own row once it's started _(planned)_.
 - **Sites:** a screen with every site the organization manages, where people add a site and open it. It becomes **Sites and accounts** once the first kind of account can be connected, so the name never promises something that isn't there.
 - **Organization switcher:** appears only for someone who belongs to two or more.
 - **Conversation header:** the conversation's members, each bot with its policy. Whether each bot is online is _(planned)_.
@@ -422,14 +429,14 @@ Local chats use the same model of members, authors and policies, so a local chat
 
 ## Who owns what
 
-| Layer                | Owns                                                                                                                                            |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Agents API**       | Bot registration, channels, members, policies, transcripts, access, search, the A2A server                                                      |
-| **Data Machine**     | The bots themselves: creating and installing them, instructions, memory, tools, models, automations, and running turns in PHP                   |
-| **Intelligence**     | Shared knowledge: the organization's documents, and searching them                                                                              |
-| **WP Coding Agents** | Runtimes: queueing turns, runtimes that collect them, calls to remote bots, bridges. Setting up a site for its bot with one command _(planned)_ |
-| **WordPress Studio** | The interface, and the runtime for the bots on a person's computer, including its own                                                           |
-| **WordPress.com**    | Hosting: running a site's bot in the cloud                                                                                                      |
+| Layer                | Owns                                                                                                                                |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| **Agents API**       | Bot registration, channels, members, policies, transcripts, access, search, the A2A server                                          |
+| **Data Machine**     | The bots themselves: creating and installing them, instructions, memory, tools, models, automations, and running turns in PHP       |
+| **Intelligence**     | Shared knowledge: the organization's documents, and searching them                                                                  |
+| **WP Coding Agents** | Runtimes: queueing turns, runtimes that collect them, calls to remote bots, bridges. Setting up a site for its bot with one command |
+| **WordPress Studio** | The interface, and the runtime for the bots on a person's computer, including its own                                               |
+| **WordPress.com**    | Hosting: running a site's bot in the cloud                                                                                          |
 
 **Talking to bots needs only Agents API** and the runtime contract. That covers chats, channels, members and mentions, whatever supplies the bots. It also covers approvals and who may use which bot, which a site's admins can grant and remove.
 
@@ -473,6 +480,7 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
+- [ ] `#general` in every local site and organization, with earlier chats as its threads
 - [ ] The site preview beside a live site's channels and threads ([#7292](https://github.com/Automattic/studio/issues/7292))
 - [ ] Changing a bot's answering settings by asking it, in local chats
 - [ ] Channels linked to several sites and accounts

@@ -518,6 +518,7 @@ export interface SiteChannelSettings {
 	name: string;
 	visibility: 'members' | 'site';
 	botReplies: SiteChannelBotReplies | null;
+	siteUrl?: string | null;
 }
 
 export interface SiteChannel {
@@ -526,6 +527,7 @@ export interface SiteChannel {
 	visibility?: SiteChannelSettings[ 'visibility' ];
 	botReplies?: SiteChannelSettings[ 'botReplies' ];
 	effectiveBotReplies?: SiteChannelBotReplies | null;
+	siteUrl?: SiteChannelSettings[ 'siteUrl' ];
 	parentId?: string | null;
 	mainConversationId: string | null;
 	threads: SiteConversationSummary[];

@@ -24,9 +24,11 @@ import {
 	SelectValue,
 } from '@studio/ds';
 import { ChevronDownIcon, ChevronRightIcon } from '@studio/ds/icons';
+import { normalizeChannelSiteUrl } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
+import { useLiveSites } from '@/data/queries/use-live-sites';
 import {
 	useOpenChannel,
 	useSaveChannel,
@@ -52,10 +54,12 @@ export function ChannelDialog( {
 } ) {
 	const [ siteId, setSiteId ] = useState( sites[ 0 ].id );
 	const site = sites.find( ( row ) => row.id === siteId ) ?? sites[ 0 ];
+	const { data: liveSites } = useLiveSites();
 	const [ original ] = useState< SiteChannelSettings >( () => ( {
 		name: channel?.name ?? '',
 		visibility: channel?.visibility ?? 'members',
 		botReplies: channel?.botReplies ?? null,
+		siteUrl: normalizeChannelSiteUrl( channel?.siteUrl ) ?? channel?.siteUrl ?? null,
 	} ) );
 	const [ values, setValues ] = useState( original );
 	const [ more, setMore ] = useState( false );
@@ -99,6 +103,16 @@ export function ChannelDialog( {
 		},
 		...Object.entries( replyLabels ).map( ( [ value, label ] ) => ( { value, label } ) ),
 	];
+	const linkedSites = new Map< string, string >( [ [ 'none', __( 'No site' ) ] ] );
+	for ( const row of liveSites ) {
+		const url = normalizeChannelSiteUrl( row.url );
+		if ( url && ! linkedSites.has( url ) ) {
+			linkedSites.set( url, getRemoteSiteName( row.liveRemote!.site ) );
+		}
+	}
+	if ( channel?.siteUrl && original.siteUrl && ! linkedSites.has( original.siteUrl ) ) {
+		linkedSites.set( original.siteUrl, channel.siteUrl );
+	}
 	const failureTitle = channel
 		? __( 'Couldn’t save channel settings' )
 		: created
@@ -117,6 +131,7 @@ export function ChannelDialog( {
 			...( ( ! channel || name !== original.name.trim() ) && { name } ),
 			...( values.visibility !== original.visibility && { visibility: values.visibility } ),
 			...( values.botReplies !== original.botReplies && { botReplies: values.botReplies } ),
+			...( values.siteUrl !== original.siteUrl && { siteUrl: values.siteUrl } ),
 		};
 		busy.current = true;
 		setPending( true );
@@ -188,7 +203,7 @@ export function ChannelDialog( {
 						{ sites.length > 1 && (
 							<ChannelSelect
 								id={ `${ id }-site` }
-								label={ __( 'Site' ) }
+								label={ __( 'Organization' ) }
 								items={ sites.map( ( row ) => ( {
 									value: row.id,
 									label: getRemoteSiteName( row.liveRemote!.site ),
@@ -217,6 +232,21 @@ export function ChannelDialog( {
 						) }
 						<CollapsiblePanel open={ more || !! channel } id={ `${ id }-options` }>
 							<FieldGroup>
+								{ ( ! channel || channel.siteUrl !== undefined ) && (
+									<ChannelSelect
+										id={ `${ id }-linked-site` }
+										label={ __( 'Linked site' ) }
+										items={ Array.from( linkedSites, ( [ value, label ] ) => ( {
+											value,
+											label,
+										} ) ) }
+										value={ values.siteUrl ?? 'none' }
+										disabled={ disabled }
+										onChange={ ( value ) =>
+											setValues( { ...values, siteUrl: value === 'none' ? null : value } )
+										}
+									/>
+								) }
 								<ChannelSelect
 									id={ `${ id }-access` }
 									label={ __( 'Who can see this channel' ) }

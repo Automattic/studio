@@ -28,6 +28,7 @@ function setup( {
 	multiplayer = true,
 	path = '/',
 	hasAgents = true,
+	market = false,
 	preferences = {} as Partial< UserPreferences >,
 } = {} ) {
 	let list: SiteConversationSummary[] = [
@@ -69,6 +70,16 @@ function setup( {
 			getSiteConversation: async ( _provider, _id, agentId ) => answer( agentId, conversation ),
 		}
 	);
+	if ( market ) {
+		const original = connector.listAccountSites.getMockImplementation()!;
+		connector.listAccountSites.mockImplementation( async ( ...args ) => {
+			const sites = await original( ...args );
+			const first = sites[ 0 ];
+			return first && 'syncSupport' in first
+				? [ ...sites, { ...first, id: 456, name: 'Market', url: 'https://market.test' } ]
+				: sites;
+		} );
+	}
 	return {
 		...renderApp( { connector, queryClient: createTestQueryClient(), path } ),
 		receive( text: string ) {
@@ -404,17 +415,7 @@ function deferred< T >() {
 it.each( [ 'unsupported', 'single', 'multiple' ] )(
 	'offers channel creation for %s supported sites',
 	async ( scenario ) => {
-		const { connector, user } = setup();
-		if ( scenario === 'multiple' ) {
-			const original = connector.listAccountSites.getMockImplementation()!;
-			connector.listAccountSites.mockImplementation( async ( ...args ) => {
-				const sites = await original( ...args );
-				const first = sites[ 0 ];
-				return first && 'syncSupport' in first
-					? [ ...sites, { ...first, id: 456, name: 'Market', url: 'https://market.test' } ]
-					: sites;
-			} );
-		}
+		const { connector, user } = setup( { market: scenario === 'multiple' } );
 		const created = deferred< object >();
 		const stale = deferred< [] >();
 		let polling = false;
@@ -450,16 +451,21 @@ it.each( [ 'unsupported', 'single', 'multiple' ] )(
 		expect(
 			dialog.queryByRole( 'combobox', { name: 'Where bots answer' } )
 		).not.toBeInTheDocument();
+		expect( dialog.queryByRole( 'combobox', { name: 'Linked site' } ) ).not.toBeInTheDocument();
 		if ( scenario === 'multiple' ) {
-			await user.click( await dialog.findByRole( 'combobox', { name: 'Site' } ) );
+			await user.click( await dialog.findByRole( 'combobox', { name: 'Organization' } ) );
 			await user.click( await screen.findByRole( 'option', { name: 'Market' } ) );
 			await user.click( dialog.getByRole( 'button', { name: 'More options' } ) );
+			const linkedSite = dialog.getByRole( 'combobox', { name: 'Linked site' } );
+			expect( linkedSite ).toHaveTextContent( 'No site' );
+			await user.click( linkedSite );
+			await user.click( await screen.findByRole( 'option', { name: 'Bakery' } ) );
 			await user.click( dialog.getByRole( 'combobox', { name: 'Who can see this channel' } ) );
 			await user.click(
 				await screen.findByRole( 'option', { name: 'Anyone who can read the site' } )
 			);
 		} else {
-			expect( dialog.queryByRole( 'combobox', { name: 'Site' } ) ).not.toBeInTheDocument();
+			expect( dialog.queryByRole( 'combobox', { name: 'Organization' } ) ).not.toBeInTheDocument();
 		}
 		await user.type( name, '  Planning  ' );
 		polling = true;
@@ -471,7 +477,7 @@ it.each( [ 'unsupported', 'single', 'multiple' ] )(
 				'wpcom',
 				'createChannel',
 				scenario === 'multiple'
-					? { site: '456', name: 'Planning', visibility: 'site' }
+					? { site: '456', name: 'Planning', visibility: 'site', site_url: 'https://example.test' }
 					: { site: '123', name: 'Planning' },
 			],
 		] );
@@ -557,6 +563,7 @@ it.each( [ 'sidebar denied', 'sidebar allowed', 'header allowed' ] )(
 		await user.click( await screen.findByRole( 'menuitem', { name: 'Channel settings' } ) );
 		const dialog = within( await screen.findByRole( 'dialog', { name: 'Channel settings' } ) );
 		if ( header ) {
+			expect( dialog.queryByRole( 'combobox', { name: 'Linked site' } ) ).not.toBeInTheDocument();
 			await user.keyboard( '{Escape}' );
 			await waitFor( () => expect( button ).toHaveFocus() );
 			return;
@@ -593,6 +600,94 @@ it.each( [ 'sidebar denied', 'sidebar allowed', 'header allowed' ] )(
 		} );
 	}
 );
+
+it.each( [ 'unlink', 'rename' ] )(
+	'saves only the changed field when asked to %s',
+	async ( action ) => {
+		const { connector, user } = setup( { path: mainPath } );
+		const siteUrl = action === 'unlink' ? 'https://EXAMPLE.test/' : 'https://other.test';
+		const kitchen = { id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [], siteUrl };
+		connector.runSitesAction.mockImplementation( async ( _provider, name ) => {
+			switch ( name ) {
+				case 'listChannels':
+					return channelList( [ kitchen ] );
+				case 'members':
+					return { members: [], canUpdate: true };
+				case 'readChannelConversation':
+					return { id: 'main', channelId: '42', isMain: true, messages };
+				case 'updateChannel':
+					return action === 'unlink'
+						? { ...kitchen, siteUrl: null }
+						: { ...kitchen, name: 'Pantry' };
+				default:
+					return null;
+			}
+		} );
+		const header = within( await screen.findByRole( 'banner' ) );
+		const actions = await header.findByRole( 'button', { name: 'Channel actions' } );
+		if ( action === 'unlink' ) {
+			expect( header.getByRole( 'button', { name: 'Site menu for Bakery' } ) ).toBeVisible();
+			expect( header.queryByRole( 'button', { name: 'Bakery' } ) ).not.toBeInTheDocument();
+		}
+		await user.click( actions );
+		await user.click( await screen.findByRole( 'menuitem', { name: 'Channel settings' } ) );
+		const dialog = await screen.findByRole( 'dialog', { name: 'Channel settings' } );
+		const linked = within( dialog ).getByRole( 'combobox', { name: 'Linked site' } );
+		if ( action === 'unlink' ) {
+			expect( linked ).toHaveTextContent( 'Bakery' );
+			await user.click( linked );
+			await user.click( await screen.findByRole( 'option', { name: 'No site' } ) );
+		} else {
+			expect( linked ).toHaveTextContent( siteUrl );
+			const name = within( dialog ).getByRole( 'textbox', { name: 'Channel name' } );
+			await user.clear( name );
+			await user.type( name, 'Pantry' );
+		}
+		await user.click( within( dialog ).getByRole( 'button', { name: 'Save' } ) );
+		await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
+		expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'updateChannel', {
+			site: '123',
+			channel: '42',
+			...( action === 'unlink' ? { site_url: 'null' } : { name: 'Pantry' } ),
+		} );
+	}
+);
+
+it.each( [ 'main', 'thread' ] )( 'opens the linked site from the %s header', async ( id ) => {
+	const market = id === 'main';
+	const { connector, user, history } = setup( {
+		market,
+		path: `/sites/wpcom:123/conversations/${ id }`,
+	} );
+	const thread = { id: 'thread', title: 'Planning thread' };
+	const siteUrl = market ? 'https://MARKET.test/' : 'https://other.test';
+	connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+		if ( action === 'listChannels' ) {
+			return channelList( [
+				{
+					id: '42',
+					name: 'Kitchen',
+					mainConversationId: 'main',
+					threads: [ thread ],
+					siteUrl,
+				},
+			] );
+		}
+		if ( action === 'readChannelConversation' )
+			return { id, channelId: '42', isMain: market, messages };
+		return null;
+	} );
+	const header = within( await screen.findByRole( 'banner' ) );
+	await user.click( await header.findByRole( 'button', { name: market ? 'Market' : siteUrl } ) );
+	if ( market ) {
+		await waitFor( () =>
+			expect( decodeURIComponent( history.location.pathname ) ).toBe( '/sites/wpcom:456/new' )
+		);
+		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+	} else {
+		expect( connector.openExternalUrl ).toHaveBeenCalledWith( siteUrl );
+	}
+} );
 
 it.each( [ false, true ] )(
 	'opens a message thread without duplication (already present: %s)',

@@ -384,11 +384,33 @@ it.each( [
 );
 
 it.each( [
+	'ftp://example.test',
+	'https://user:pass@example.test',
+	'https://example.test/?',
+	'https://example.test/#',
+] )( 'rejects an invalid channel site address: %s', async ( site_url ) => {
+	await expect(
+		wpcomSites.action!( config, 'updateChannel', { site: '123', channel: '42', site_url } )
+	).rejects.toThrow( 'Enter a valid site address.' );
+	expect( requests ).toHaveLength( 0 );
+} );
+
+it.each( [
 	{
 		action: 'createChannel',
 		ability: 'create-channel',
-		values: { name: '  Kitchen ', visibility: 'site', threads: 'existing-only' },
-		input: { name: 'Kitchen', visibility: 'site', threads: 'existing-only' },
+		values: {
+			name: '  Kitchen ',
+			visibility: 'site',
+			threads: 'existing-only',
+			site_url: 'https://EXAMPLE.test/Shop/',
+		},
+		input: {
+			name: 'Kitchen',
+			visibility: 'site',
+			threads: 'existing-only',
+			site_url: 'https://example.test/Shop',
+		},
 		result: {
 			channel: {
 				id: 42,
@@ -398,6 +420,7 @@ it.each( [
 				visibility: 'site',
 				threads: 'existing-only',
 				effective_threads: 'existing-only',
+				site_url: 'https://example.test/Shop',
 			},
 		},
 		output: {
@@ -407,13 +430,14 @@ it.each( [
 			visibility: 'site',
 			botReplies: 'existing-only',
 			effectiveBotReplies: 'existing-only',
+			siteUrl: 'https://example.test/Shop',
 		},
 	},
 	{
 		action: 'updateChannel',
 		ability: 'update-channel',
-		values: { channel: '42', threads: 'null' },
-		input: { id: 42, threads: null },
+		values: { channel: '42', threads: 'null', site_url: 'null' },
+		input: { id: 42, threads: null, site_url: null },
 		result: {
 			channel: {
 				id: 42,
@@ -423,6 +447,7 @@ it.each( [
 				visibility: 'site',
 				threads: null,
 				effective_threads: 'none',
+				site_url: null,
 			},
 		},
 		output: {
@@ -432,6 +457,7 @@ it.each( [
 			visibility: 'site',
 			botReplies: null,
 			effectiveBotReplies: 'none',
+			siteUrl: null,
 		},
 	},
 	{

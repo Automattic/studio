@@ -369,18 +369,21 @@ export function useCheckChannelAccess() {
 	const run = useChannelAction();
 	const client = useQueryClient();
 	return async ( site: SiteDetails, channel: SiteChannel ) => {
-		// A partial deletion can remove the main chat before removing the channel.
-		const scope: Record< string, string > = deletionIds.get( `${ site.id }/${ channel.id }` )
-			? { channel: channel.id }
-			: { conversation: await open( site, channel ) };
+		// A partial deletion can remove the main chat before removing the channel, so don't make another.
+		const deletionTried = !! deletionIds.get( `${ site.id }/${ channel.id }` );
+		const conversation = deletionTried ? channel.mainConversationId : await open( site, channel );
 		const cached =
-			scope.conversation &&
-			client.getQueryData< SiteConversation >( conversationKey( site.id, scope.conversation ) );
+			conversation &&
+			client.getQueryData< SiteConversation >( conversationKey( site.id, conversation ) );
 		const [ members, chat ] = await Promise.all( [
-			run( site, 'members', scope ).catch( () => null ) as Promise< SiteMembers | null >,
+			run(
+				site,
+				'members',
+				deletionTried || ! conversation ? { channel: channel.id } : { conversation }
+			).catch( () => null ) as Promise< SiteMembers | null >,
 			cached ||
-				( scope.conversation
-					? ( run( site, 'readChannelConversation', scope ).catch(
+				( conversation
+					? ( run( site, 'readChannelConversation', { conversation } ).catch(
 							() => null
 					  ) as Promise< SiteConversation | null > )
 					: null ),
@@ -397,7 +400,11 @@ export function useCheckChannelAccess() {
 		return {
 			canUpdate,
 			canDelete,
-			viewer: channelMembers ? directViewer( chat?.viewer, channelMembers ) : undefined,
+			// Nobody can leave a direct channel: its two members are fixed.
+			viewer:
+				channelMembers && ! channel.direct
+					? directViewer( chat?.viewer, channelMembers )
+					: undefined,
 		};
 	};
 }
@@ -540,6 +547,7 @@ export function useCheckThreadMembership( site: SiteDetails, conversation: strin
 export function useLeaveThread( site: SiteDetails, id: string, channelId: string ) {
 	const client = useQueryClient();
 	const run = useSiteMemberAction( site );
+	const channelAction = useChannelAction();
 	return useMutation( {
 		mutationKey: [ ...membershipKey( site.id ), id ],
 		mutationFn: async ( {
@@ -549,10 +557,22 @@ export function useLeaveThread( site: SiteDetails, id: string, channelId: string
 			viewer: string;
 			beforeCleanup: BeforeCleanup;
 		} ) => {
-			await run( 'removeMember', { conversation: id, member: viewer } );
+			const key = channelsKey( site.id );
+			// The site keeps following separate from membership, and may refuse to change it afterwards.
+			const followed = client
+				.getQueryData< SiteChannels | null >( key )
+				?.channels.some( ( row ) => row.threads.some( ( thread ) => thread.id === id ) );
+			const follow = ( joined: boolean ) =>
+				channelAction( site, 'setThreadJoined', { conversation: id, joined: String( joined ) } );
+			if ( followed ) await follow( false );
+			try {
+				await run( 'removeMember', { conversation: id, member: viewer } );
+			} catch ( error ) {
+				if ( followed ) await follow( true ).catch( () => {} );
+				throw error;
+			}
 			const ids = new Set( [ id ] );
 			await beforeCleanup( ids );
-			const key = channelsKey( site.id );
 			const scope = [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id ];
 			const list = [ ...scope, 'list' ];
 			await Promise.all( [
@@ -1081,6 +1101,10 @@ const hasMessage = (
 	known: Set< string >
 ) =>
 	!! conversation?.messages.some(
-		( message ) =>
-			message.role === 'user' && ! known.has( message.id ) && message.text.trim() === text.trim()
+		( { id, role, text: sent, authorId } ) =>
+			role === 'user' &&
+			! known.has( id ) &&
+			sent.trim() === text.trim() &&
+			// Someone else can write the same thing in a channel.
+			( ! authorId || ! conversation.viewer || conversation.viewer === `user:${ authorId }` )
 	);

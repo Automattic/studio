@@ -531,6 +531,8 @@ export interface SiteChannel {
 	effectiveBotReplies?: SiteChannelBotReplies | null;
 	siteUrl?: SiteChannelSettings[ 'siteUrl' ];
 	parentId?: string | null;
+	// Between two members, which can't change.
+	direct?: boolean;
 	mainConversationId: string | null;
 	mainActivityAt?: string | null;
 	threads: SiteConversationSummary[];

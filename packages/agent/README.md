@@ -89,7 +89,7 @@ A definition runs once bound to a host: `agent.tools()` returns bound tools, and
 
 A tool, or a mention in the prompt, that only makes sense in some apps depends on what the host provides, such as `host.ui`, so it never reaches an app where it would do nothing. The prompt's tool list is generated from the registered tools' snippets, so only behavioral mentions elsewhere in the prompt need that care.
 
-Where guidance goes: the system prompt (`core/system-prompt.ts`) holds only what is always true, plus skill routing; procedures go in skills (`core/skills/`); facts about one tool go in its description.
+Where guidance goes: the system prompt (`core/system-prompt.ts`) holds only what is always true; procedures go in skills (`core/skills/`), whose descriptions say when to load them; facts about one tool go in its description.
 
 ### Models
 

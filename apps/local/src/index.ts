@@ -26,6 +26,7 @@ import {
 } from '@studio/agent/node/global-instructions';
 import { resolveLocalMediaFile } from '@studio/agent/node/local-media';
 import { APP_CLIENT } from '@studio/agent/core/clients';
+import { runAutomationsWhenDue } from '@studio/agent/node/automations';
 import { createAgentRunManager } from '@studio/agent/node/run-manager';
 import { appendModelChangeEntry, appendStudioEntry } from '@studio/agent/node/sessions/store';
 import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
@@ -87,9 +88,16 @@ import {
 import { undoSessionImage } from '@studio/common/sites/gallery-edit';
 import {
 	botChangeSchema,
+	automationChangeSchema,
+	changeOrganizationAutomation,
 	deleteOrganizationBot,
+	getOrganizationAutomations,
+	moveOrganizationBot,
 	getOrganizationBots,
+	getOrganizationChatMembers,
+	chatMembersInputSchema,
 	saveOrganizationBot,
+	stopOrganizationWhenOff,
 } from '@studio/common/sites/organization-bots';
 import { CliCommandError, createCliRunner, runCliCommand } from '@studio/common/lib/cli-process';
 import {
@@ -525,6 +533,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		// Agent-run events on `agent`.
 		emit: ( output ) => sseSend( { channel: output.kind, payload: output.event } ),
 	} );
+	const stopAutomations = runAutomationsWhenDue( runManager, runManager.startAgentRun );
 
 	// Changes made anywhere — the agent, a terminal, the Desktop app — reach the
 	// browser through `_events`, listening on the socket kept for `studio ui`.
@@ -1876,6 +1885,9 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 					await options.recordTracksEvent?.( event, props ).catch( () => undefined );
 				},
 			} );
+			if ( parsed.data.experimentalFeatureChange ) {
+				void stopOrganizationWhenOff( execute ).catch( ( error ) => console.error( error ) );
+			}
 			res.status( 204 ).end();
 		} )
 	);
@@ -2897,10 +2909,53 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		} )
 	);
 
+	api.post(
+		'/organization/chat-members',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const input = chatMembersInputSchema.safeParse( req.body );
+			if ( ! input.success ) {
+				res.status( 400 ).json( { error: 'Invalid chat members request' } );
+				return;
+			}
+			res.json( await getOrganizationChatMembers( execute, input.data ) );
+		} )
+	);
+
 	api.delete(
 		'/organization/bots/:id',
 		asyncHandler( async ( req: Request, res: Response ) => {
 			res.json( await deleteOrganizationBot( execute, req.params.id ) );
+		} )
+	);
+
+	api.get(
+		'/organization/automations',
+		asyncHandler( async ( _req: Request, res: Response ) => {
+			res.json( await getOrganizationAutomations() );
+		} )
+	);
+
+	api.put(
+		'/organization/automations',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const change = automationChangeSchema.safeParse( req.body );
+			if ( ! change.success ) {
+				res.status( 400 ).json( { error: 'Invalid automation change' } );
+				return;
+			}
+			res.json( await changeOrganizationAutomation( execute, change.data ) );
+		} )
+	);
+
+	api.post(
+		'/organization/bots/:id/move',
+		asyncHandler( async ( req: Request, res: Response ) => {
+			const move = z.object( { site: z.string().min( 1 ) } ).safeParse( req.body );
+			if ( ! move.success ) {
+				res.status( 400 ).json( { error: 'Invalid site' } );
+				return;
+			}
+			res.json( await moveOrganizationBot( execute, req.params.id, move.data.site ) );
 		} )
 	);
 
@@ -3228,6 +3283,7 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 		url,
 		port: listeningPort,
 		async close() {
+			stopAutomations();
 			cliRunner.killAll();
 			for ( const watch of publishWatches.values() ) {
 				watch.cancelled = true;

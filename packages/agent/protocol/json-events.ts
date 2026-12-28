@@ -38,6 +38,8 @@ export type JsonEvent =
 	| { type: 'preview.reload'; timestamp: string }
 	// A turn on a live site starts connecting to it, before the agent starts, and is connected.
 	| { type: 'site.connecting'; timestamp: string; connecting: boolean }
+	// The bots' WordPress is being set up, which the first message a site's bots can answer waits for.
+	| { type: 'bots.preparing'; timestamp: string; preparing: boolean }
 	// The turn saves a checkpoint of this site before the agent starts, its first when `first`.
 	// Null once it's done.
 	| {

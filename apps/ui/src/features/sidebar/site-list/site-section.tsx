@@ -28,7 +28,7 @@ import { useSiteActions } from '@/features/sites';
 import { useRowPressed, useSelectableRow } from './selection';
 import { memoRow } from './sidebar-reorderable-list';
 import { SiteChats, SiteChatsToggle } from './site-chats';
-import { SiteRowMenu } from './site-row-menu';
+import { LocalRowMenuItems, SiteRowMenu } from './site-row-menu';
 import { getSiteStatus } from './site-status';
 import { SiteStatusButton } from './site-status-button';
 import styles from './style.module.css';
@@ -39,8 +39,6 @@ import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 export const SiteSection = memoRow( function SiteSection( {
 	row,
 	hasNamesake,
-	placeLabel,
-	placeReorderKeys,
 	thumbnailPreview,
 	chats,
 	narrow,
@@ -60,8 +58,6 @@ export const SiteSection = memoRow( function SiteSection( {
 	row: SiteRow;
 	// A live site has the same name, so this row says where it is.
 	hasNamesake: boolean;
-	placeLabel?: string;
-	placeReorderKeys?: string;
 	thumbnailPreview: ReturnType< typeof createThumbnailPreviewHandle< string > >;
 	// The site's chats listed under its row, in order.
 	chats: AiSessionSummary[];
@@ -152,21 +148,25 @@ export const SiteSection = memoRow( function SiteSection( {
 								aria-description={ __( 'Local site' ) }
 								aria-current={ isChatActive || isContextActive ? 'page' : undefined }
 								aria-pressed={ pressed }
-								aria-keyshortcuts={ placeReorderKeys ?? itemProps?.[ 'data-reorder-keys' ] }
-								data-place-reorder={ placeReorderKeys ? true : undefined }
+								aria-keyshortcuts={ itemProps?.[ 'data-reorder-keys' ] }
 								aria-expanded={
 									! narrow && onToggle && ( chats.length > 0 || pendingChat )
 										? showChats
 										: undefined
 								}
 							>
-								{ placeLabel ?? siteName }
+								{ siteName }
 							</SidebarMenuLabel>
 							{ hasNamesake && <span className={ styles.environment }>{ __( 'Local' ) }</span> }
 						</div>
 					</SidebarMenuButton>
 				}
-			/>
+			>
+				<LocalRowMenuItems
+					actions={ actions }
+					closeMenu={ () => handleMenuChange( 'context', false ) }
+				/>
+			</SiteRowMenu>
 			{ ! isPreview &&
 				( narrow ? (
 					onToggle &&

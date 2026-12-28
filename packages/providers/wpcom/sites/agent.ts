@@ -20,7 +20,7 @@ const accessibleAgents = z.object( {
 // changes the live site. A live site's chat talks to it over A2A in place of Studio's model, and the
 // site agent keeps the conversation's history under the chat's id.
 
-interface SiteAuth {
+export interface SiteAuth {
 	token: string;
 	blogId: number;
 }
@@ -97,14 +97,30 @@ export function runConversationAction(
 	action: SiteConversationAction,
 	values: Record< string, string >
 ) {
-	return runSiteConversationAction( action, values, async ( name, input ) => {
-		const path = `/wp-abilities/v1/abilities/${ name }/run/`;
-		// WordPress runs an ability that only reads on GET, and the others on POST.
-		const body =
-			action === 'members'
+	return runSiteConversationAction(
+		action,
+		values,
+		async ( name, input ) => {
+			const path = `/wp-abilities/v1/abilities/${ name }/run/`;
+			// GET requires the readonly annotation, not just idempotent. In Agents API 0.73
+			// the channel and session reads are idempotent but are not annotated readonly.
+			const body = [ 'agents/list-members', 'agents/list-agent-users' ].includes( name )
 				? await getJetpackBridge( blogId, token, path, { input } )
 				: jetpackBridgeInnerBody( await postJetpackBridge( blogId, token, path, { input } ) );
-		const result = z.object( { data: z.unknown(), error: z.undefined().optional() } );
-		return result.safeParse( body ).data?.data ?? body;
-	} );
+			const result = z.object( { data: z.unknown(), error: z.undefined().optional() } );
+			const error = z.object( { code: z.string() } ).safeParse( body );
+			return error.success
+				? { error: error.data.code }
+				: result.safeParse( body ).data?.data ?? body;
+		},
+		async ( name ) => {
+			const body = await getJetpackBridge(
+				blogId,
+				token,
+				`/wp-abilities/v1/abilities/${ name }`,
+				{}
+			);
+			return z.object( { name: z.literal( name ) } ).safeParse( body ).success;
+		}
+	);
 }

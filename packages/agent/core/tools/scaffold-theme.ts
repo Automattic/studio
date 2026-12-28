@@ -461,7 +461,7 @@ export const scaffoldThemeTool = defineTool(
 		'Drops in style.css (theme header, a reset zeroing the default block gap between top-level template sections, and default vertical padding on main that full-bleed templates opt out of with the is-flush class), ' +
 		'theme.json (appearanceTools, a content/wide layout width, and root-padding-aware horizontal padding so content never touches the viewport edge), ' +
 		'functions.php (frontend + editor style enqueue), default templates (index, single, page, archive, 404), ' +
-		'a registered page-no-title template to assign to designed pages whose content carries its own heading, ' +
+		'a registered page-no-title template that wp_cli saves a page with when its content has its own h1, ' +
 		'header/footer parts, and empty assets/fonts and patterns directories. ' +
 		'The result holds the content of every file it wrote, so edit them without reading them first. ' +
 		'When the site has a DESIGN.md, theme.json is filled from its tokens — palette, font families and sizes, spacing, rounded, and root, heading, link, button and form field styles under the same names — and its Google Fonts are downloaded to assets/fonts and declared in theme.json. ' +

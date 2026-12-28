@@ -40,6 +40,7 @@ import { modelSupportsImages, useAiSettings } from '@/data/queries/use-ai-settin
 import type { ChatConfirmationCommand } from '@/data/queries/use-chat-confirmation-command';
 import { useIsOutOfAiCredits } from '@/data/queries/use-is-out-of-ai-credits';
 import { useUserSkillCommands } from '@/data/queries/use-site-agent-files';
+import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { useOpenSettings } from '@/data/use-open-settings';
 import { usePanelCommand } from '@/data/use-panel-command';
 import {
@@ -280,6 +281,7 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const slashListId = useId();
 	const draftEffectInitializedRef = useRef( false );
 	const openSettings = useOpenSettings();
+	const { data: preferences } = useUserPreferences();
 
 	const { sessionProvider, providers, isModelLocked } = useModelAccess( {
 		sessionId,
@@ -293,9 +295,9 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 	const showAgentPicker = ! isField && ! draftEdit.editing && !! siteAgents?.length;
 	const showModelPicker =
 		! draftEdit.editing &&
-		// Each of the organization's bots has its own model, WordPress Studio's included once it isn't
-		// alone.
-		( siteAgent ? !! siteModels?.length : providers.length > 0 && ( bots?.length ?? 0 ) < 2 );
+		// With multiplayer on, each bot's settings say what it runs on.
+		! preferences?.multiplayer &&
+		( siteAgent ? !! siteModels?.length : providers.length > 0 );
 	const isWpcom = ! siteAgent && sessionProvider === 'wpcom';
 	const isOutOfCredits = useIsOutOfAiCredits() && isWpcom;
 	const lowCreditNotice = useLowCreditNotice(
@@ -536,12 +538,17 @@ const ComposerContent = forwardRef< ComposerHandle, ComposerProps >( function Co
 		if ( ! pendingDraft || pendingDraft.draftKey !== draftKey ) {
 			return;
 		}
+		// Saved right away, so what comes next finds a draft here before this renders.
+		saveComposerDraft( draftKey, {
+			text: pendingDraft.text,
+			attachments: pendingDraft.attachments ?? draftAttachments,
+		} );
 		pendingComposerDraftSlot.clear( pendingDraft );
 		insertedCursorRef.current = pendingDraft.text.length;
 		setValue( pendingDraft.text );
 		if ( pendingDraft.attachments ) restoreAttachments( pendingDraft.attachments );
 		textareaRef.current?.focus();
-	}, [ draftKey, pendingDraft, restoreAttachments ] );
+	}, [ draftKey, pendingDraft, draftAttachments, restoreAttachments ] );
 
 	const finishDraftEdit = useCallback(
 		( save: boolean ) => {

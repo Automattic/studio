@@ -1,9 +1,14 @@
 import { getDefaultSidebarChatSort } from '@studio/common/lib/user-settings/preferences';
+import { useQueryClient } from '@tanstack/react-query';
 import { __ } from '@wordpress/i18n';
 import { useCallback } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
-import { useSaveUserPreferences, useUserPreferences } from '@/data/queries/use-user-preferences';
-import type { WritableUserPreferences } from '@/data/core';
+import {
+	USER_PREFERENCES_QUERY_KEY,
+	useSaveUserPreferences,
+	useUserPreferences,
+} from '@/data/queries/use-user-preferences';
+import type { UserPreferences, WritableUserPreferences } from '@/data/core';
 
 type SidebarPreferences = Partial<
 	Pick<
@@ -80,6 +85,25 @@ export function useSidebarPreferences() {
 		showRecentChats: preferences?.showRecentChats !== false,
 		autoCollapseSites: preferences?.autoCollapseSites !== false,
 		save,
+	};
+}
+
+export function useForgetSidebarChats() {
+	const client = useQueryClient();
+	const { save } = useSidebarPreferences();
+	return ( siteId: string, ids: Set< string > ) => {
+		const current = client.getQueryData< UserPreferences >( USER_PREFERENCES_QUERY_KEY );
+		const pins = current?.sidebarPins ?? [];
+		const order = current?.sidebarChatOrder?.[ siteId ] ?? [];
+		const removedPins = new Set( [ ...ids ].map( chatPinKey ) );
+		const sidebarPins = pins.filter( ( pin ) => ! removedPins.has( pin ) );
+		const remaining = order.filter( ( id ) => ! ids.has( id ) );
+		const patch: SidebarPreferences = {};
+		if ( sidebarPins.length !== pins.length ) patch.sidebarPins = sidebarPins;
+		if ( remaining.length !== order.length ) {
+			patch.sidebarChatOrder = { ...current?.sidebarChatOrder, [ siteId ]: remaining };
+		}
+		if ( Object.keys( patch ).length ) save( patch );
 	};
 }
 

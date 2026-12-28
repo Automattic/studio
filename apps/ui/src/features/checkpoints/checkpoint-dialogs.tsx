@@ -5,7 +5,7 @@ import {
 	useRestoreCheckpoint,
 } from '@/data/queries/use-checkpoints';
 import { getSiteDisplayName } from '@/data/site-display-name';
-import { CheckpointConfirmDialog } from './confirm-dialog';
+import { ConfirmDialog } from '@/features/dialogs';
 import type { Checkpoint, SiteDetails } from '@/data/core';
 
 type DialogProps = { open: boolean; onClose: () => void };
@@ -23,7 +23,7 @@ export function RestoreCheckpointDialog( {
 } ) {
 	const restore = useRestoreCheckpoint( site );
 	return (
-		<CheckpointConfirmDialog
+		<ConfirmDialog
 			{ ...props }
 			closeFirst
 			title={ sprintf(
@@ -53,7 +53,7 @@ export function DeleteCheckpointDialog( {
 }: DialogProps & { siteId: string; checkpoint: Checkpoint } ) {
 	const remove = useDeleteCheckpoint( siteId );
 	return (
-		<CheckpointConfirmDialog
+		<ConfirmDialog
 			{ ...props }
 			title={ __( 'Delete checkpoint?' ) }
 			description={ __( 'You won’t be able to restore the site to it.' ) }
@@ -69,7 +69,7 @@ export function DeleteAllCheckpointsDialog( {
 }: DialogProps & { site: Pick< SiteDetails, 'id' | 'name' > } ) {
 	const removeAll = useDeleteAllCheckpoints( site.id );
 	return (
-		<CheckpointConfirmDialog
+		<ConfirmDialog
 			{ ...props }
 			title={ sprintf(
 				/* translators: %s: site name */

@@ -1,12 +1,12 @@
 ---
 name: build-site
-description: Create, build, design, redesign, or rebuild a whole website as a WordPress site with WordPress Studio, on the user's computer — pick or create the site, settle the design and plugins as a Site Spec, then scaffold the theme, provision the site, publish the content, and polish the result. Load it before picking or creating the site.
+description: Create a new WordPress site with WordPress Studio on the user's computer, or build, design, redesign, or rebuild a whole website as one. Load it first for any request to make a site, also when the request goes on to ask for a page, section, or feature, or already answers its questions — it picks or creates the site, settles the design and plugins as a Site Spec, then scaffolds the theme, provisions the site, publishes the content, and polishes the result.
 user-invokable: true
 ---
 
 # Build a Site
 
-Follow these steps in order. Run every step even when the prompt already answers the discovery questions: skip the questions, but still produce the Site Spec.
+Follow these steps in order, to the end: the build isn't finished until your closing message lists the next steps (step 8). Run every step even when the prompt already answers the discovery questions: skip the questions, but still produce the Site Spec.
 
 ## 1. Pick or create the site
 

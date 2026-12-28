@@ -40,7 +40,7 @@ import { readOrganizationBots } from '@studio/common/sites/organization-bots';
 import { readSiteBots } from '@studio/common/sites/site-agents';
 import { resolveLocalSiteAgent, saveSiteBotReply } from 'cli/ai/local-site-agent';
 import { judgeMessage } from '@studio/agent/core/judge-message';
-import { takeHomeTurn } from 'cli/lib/organization-home';
+import { isHomeReady, prepareHome, takeHomeTurn } from 'cli/lib/organization-home';
 import { runCommand } from '../index';
 
 type AskUserCallback = ( questions: AskUserQuestion[] ) => Promise< Record< string, string > >;
@@ -91,7 +91,6 @@ vi.mock( 'cli/lib/site-utils', () => ( {
 } ) );
 vi.mock( '@studio/common/sites/organization-bots', async ( importOriginal ) => ( {
 	...( await importOriginal< typeof import('@studio/common/sites/organization-bots') >() ),
-	isOrganizationListed: vi.fn( async () => true ),
 	readOrganizationBots: vi.fn( async () => [] ),
 } ) );
 vi.mock( '@studio/common/sites/site-agents', async ( importOriginal ) => ( {
@@ -108,7 +107,9 @@ vi.mock( 'cli/ai/local-site-agent', async ( importOriginal ) => {
 } );
 vi.mock( '@studio/agent/core/judge-message', () => ( { judgeMessage: vi.fn() } ) );
 vi.mock( 'cli/lib/organization-home', () => ( {
-	readBotFiles: vi.fn( async ( { name } ) => ( { name, files: [] } ) ),
+	readBotFiles: vi.fn( async ( { name, files } ) => ( { name, files: [ ...files ] } ) ),
+	isHomeReady: vi.fn( async () => true ),
+	prepareHome: vi.fn( async () => {} ),
 	takeHomeTurn: vi.fn(),
 } ) );
 vi.mock( 'cli/lib/daemon-client', () => ( {
@@ -584,8 +585,12 @@ describe( 'AI runCommand — group chat', () => {
 			{ id: 'ledger', name: 'Ledger', files: [] },
 		] );
 		( runStudioAgentTurn as Mock ).mockImplementation(
-			( _host, { bot, onEvent }: { bot?: unknown; onEvent: ( event: unknown ) => void } ) => {
-				const text = bot ? 'Over to @[WordPress Studio](bot:studio).' : 'Done.';
+			(
+				_host,
+				{ bot, onEvent }: { bot?: { name: string }; onEvent: ( event: unknown ) => void }
+			) => {
+				const text =
+					bot?.name !== 'WordPress Studio' ? 'Over to @[WordPress Studio](bot:studio).' : 'Done.';
 				entries.push( {
 					type: 'message',
 					message: { role: 'assistant', content: [ { type: 'text', text } ] },
@@ -603,7 +608,17 @@ describe( 'AI runCommand — group chat', () => {
 	const say = ( initialMessage: string ) =>
 		runCommand( { adapter: new JsonAdapter(), initialMessage } );
 	const repliers = () =>
-		( runStudioAgentTurn as Mock ).mock.calls.map( ( [ , { bot } ] ) => bot?.name ?? 'Studio' );
+		( runStudioAgentTurn as Mock ).mock.calls.map( ( [ , { bot } ] ) => bot?.name );
+
+	it( 'keeps the provider and model picked in a chat before', async () => {
+		( readSelectedAiProvider as Mock ).mockResolvedValueOnce( undefined );
+		( takeHomeTurn as Mock ).mockResolvedValueOnce( { chat: 'home-chat', turn: null } );
+		await say( 'hello' );
+
+		expect( entries.map( ( { customType } ) => customType ) ).not.toContain(
+			'studio.session_context'
+		);
+	} );
 
 	it( 'runs each turn the home hands over and tells it what was said', async () => {
 		( takeHomeTurn as Mock )
@@ -612,7 +627,8 @@ describe( 'AI runCommand — group chat', () => {
 			.mockResolvedValueOnce( { chat: 'home-chat', turn: null } );
 		await say( 'Who is due?' );
 
-		expect( repliers() ).toEqual( [ 'Ledger', 'Studio' ] );
+		expect( repliers() ).toEqual( [ 'Ledger', 'WordPress Studio' ] );
+		expect( ( runStudioAgentTurn as Mock ).mock.calls[ 0 ][ 1 ].bot.files ).toEqual( [] );
 		expect( takeHomeTurn ).toHaveBeenNthCalledWith(
 			2,
 			expect.objectContaining( {
@@ -707,7 +723,7 @@ describe( 'AI runCommand — group chat', () => {
 
 	it.each( [
 		[ 'its own model', true, 'anthropic', 'claude-sonnet-5-6' ],
-		[ 'the chat’s model when its provider isn’t connected', false, 'wpcom', 'fast' ],
+		[ 'the usual model when its provider isn’t connected', false, 'wpcom', 'fast' ],
 	] )( 'runs a bot on %s', async ( _, connected, provider, model ) => {
 		( readOrganizationBots as Mock ).mockResolvedValue( [
 			{
@@ -729,15 +745,42 @@ describe( 'AI runCommand — group chat', () => {
 		expect( resolveAiConnection ).toHaveBeenLastCalledWith( provider, model, expect.anything() );
 	} );
 
-	it( 'runs Studio’s own agent on its own model once there are other bots', async () => {
-		const studio = { id: 'studio', name: 'WordPress Studio', provider: 'wpcom', model: 'strong' };
+	it( 'runs Studio’s own agent on its settings, whatever the chat recorded', async () => {
+		const fallback = { provider: 'wpcom', model: 'balanced' };
+		const studio = {
+			id: 'studio',
+			name: 'WordPress Studio',
+			provider: 'wpcom',
+			model: 'strong',
+			files: [],
+		};
 		( isProviderConnected as Mock ).mockResolvedValue( true );
-		( readOrganizationBots as Mock ).mockResolvedValue( [ studio ] );
-		await say( 'Hello' );
-		expect( resolveAiConnection ).toHaveBeenLastCalledWith( 'wpcom', 'fast', expect.anything() );
+		( resolveResumeSessionContext as Mock ).mockReturnValue( {
+			provider: 'anthropic',
+			model: 'claude-sonnet-5-6',
+		} );
+		for ( const [ bots, model ] of [
+			[ [], 'fast' ],
+			[ [ { ...studio, model: '', fallback } ], 'balanced' ],
+			[ [ { ...studio, fallback } ], 'strong' ],
+		] as const ) {
+			( readOrganizationBots as Mock ).mockResolvedValue( bots );
+			await say( 'Hello' );
+			expect( resolveAiConnection ).toHaveBeenLastCalledWith( 'wpcom', model, expect.anything() );
+		}
+		// Its bundled instructions come along, even alone or before the home exists.
+		for ( const [ , { bot } ] of ( runStudioAgentTurn as Mock ).mock.calls ) {
+			expect( bot ).toMatchObject( {
+				name: 'WordPress Studio',
+				files: [ { filename: 'AGENT.md' } ],
+			} );
+		}
+		( resolveResumeSessionContext as Mock ).mockReturnValue( {} );
+		expect( takeHomeTurn ).not.toHaveBeenCalled();
 
+		const soul = { filename: 'SOUL.md', layer: 'agent', content: 'Keep answers brief.' };
 		( readOrganizationBots as Mock ).mockResolvedValue( [
-			studio,
+			{ ...studio, files: [ soul ] },
 			{ id: 'ledger', name: 'Ledger', files: [] },
 		] );
 		( takeHomeTurn as Mock )
@@ -745,6 +788,10 @@ describe( 'AI runCommand — group chat', () => {
 			.mockResolvedValueOnce( { chat: 'home-chat', turn: null } );
 		await say( 'Hello' );
 		expect( resolveAiConnection ).toHaveBeenLastCalledWith( 'wpcom', 'strong', expect.anything() );
+		expect( ( runStudioAgentTurn as Mock ).mock.calls.at( -1 )?.[ 1 ].bot.files ).toEqual( [
+			expect.objectContaining( { filename: 'AGENT.md' } ),
+			soul,
+		] );
 	} );
 
 	it( 'ends a turn Studio quit during before sending the next message', async () => {
@@ -782,32 +829,126 @@ describe( 'AI runCommand — group chat', () => {
 
 	it.each( [
 		{ fits: true, expected: [ 'Ledger' ] },
-		{ fits: false, expected: [ 'Studio' ] },
+		{ fits: false, expected: [ 'WordPress Studio' ] },
 	] )( 'asks a bot with a rule before its turn (fits: $fits)', async ( { fits, expected } ) => {
 		( judgeMessage as Mock ).mockResolvedValue( fits );
 		( takeHomeTurn as Mock )
 			.mockResolvedValueOnce( {
 				chat: 'home-chat',
 				turn: { ...turn( 'ledger' ), judge: true, rule: 'Payments' },
+				studioFallback: true,
 			} )
 			.mockResolvedValue( { chat: 'home-chat', turn: null } );
 		await say( 'Who is due?' );
-		expect( judgeMessage ).toHaveBeenCalledWith( undefined, expect.anything(), 'Payments', [
-			{ name: 'User', text: 'Who is due?' },
-		] );
+		expect( judgeMessage ).toHaveBeenCalledWith(
+			undefined,
+			expect.anything(),
+			'Payments',
+			[ { name: 'User', text: 'Who is due?' } ],
+			expect.any( AbortSignal )
+		);
 		expect( repliers() ).toEqual( expected );
 	} );
 
-	it( 'answers as Studio when no bot is set to', async () => {
-		( takeHomeTurn as Mock ).mockResolvedValue( { chat: 'home-chat', turn: null } );
-		await say( 'Hello' );
-		expect( repliers() ).toEqual( [ 'Studio' ] );
+	it( 'keeps a message stopped while a bot reads it, and ends its turn', async () => {
+		const judged = { ...turn( 'ledger' ), judge: true, rule: 'Payments' };
+		( takeHomeTurn as Mock )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: judged } )
+			.mockResolvedValue( { chat: 'home-chat', turn: null } );
+		const adapter = new JsonAdapter();
+		( judgeMessage as Mock ).mockImplementationOnce(
+			( _ai, _bot, _rule, _chat, signal: AbortSignal ) =>
+				new Promise( ( _resolve, reject ) => {
+					signal.addEventListener( 'abort', () => reject( signal.reason ) );
+					adapter.onInterrupt?.();
+				} )
+		);
+		await runCommand( { adapter, initialMessage: 'Who is due?' } );
+
+		expect( takeHomeTurn ).toHaveBeenLastCalledWith(
+			expect.objectContaining( { ended: { turn: judged, status: 'cancelled' } } )
+		);
+		// The message is saved before the home hears of it, which can take longer than a stop allows.
+		expect( entries.slice( -4 ) ).toMatchObject( [
+			{ customType: 'studio.bot_turn', data: { home: { turn: judged } } },
+			{ customType: 'studio.user_prompt', data: { text: 'Who is due?' } },
+			{ customType: 'studio.turn_closed', data: { status: 'interrupted' } },
+			{ customType: 'studio.bot_turn' },
+		] );
+		expect( repliers() ).toEqual( [] );
+	} );
+
+	it( 'keeps a message stopped while the home picks who answers', async () => {
+		const adapter = new JsonAdapter();
+		( takeHomeTurn as Mock ).mockImplementationOnce( async () => {
+			adapter.onInterrupt?.();
+			await new Promise( ( resolve ) => setTimeout( resolve ) );
+			expect( entries.at( -1 ) ).toMatchObject( { customType: 'studio.turn_closed' } );
+			return { chat: 'home-chat', turn: turn( 'ledger' ) };
+		} );
+		await runCommand( { adapter, initialMessage: 'Who is due?' } );
+
+		expect( entries ).toMatchObject( [
+			{ customType: 'studio.user_prompt', data: { text: 'Who is due?' } },
+			{ customType: 'studio.turn_closed', data: { status: 'interrupted' } },
+			// For the next message to end.
+			{ customType: 'studio.bot_turn', data: { home: { turn: turn( 'ledger' ) } } },
+		] );
+		expect( repliers() ).toEqual( [] );
+	} );
+
+	it( 'leaves a turn the home couldn’t end for the next message', async () => {
+		const judged = { ...turn( 'ledger' ), judge: true, rule: 'Payments' };
+		( judgeMessage as Mock ).mockResolvedValue( false );
+		( takeHomeTurn as Mock )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: judged } )
+			.mockRejectedValueOnce( new Error( 'broken' ) )
+			.mockResolvedValue( { chat: 'home-chat', turn: null } );
+		await say( 'Who is due?' );
+		await say( 'Still there?' );
+		expect( takeHomeTurn ).toHaveBeenNthCalledWith(
+			3,
+			expect.objectContaining( { ended: { turn: judged, status: 'cancelled' } } )
+		);
+	} );
+
+	it.each( [ true, false ] )(
+		'honors the home’s fallback decision (%s)',
+		async ( studioFallback ) => {
+			( takeHomeTurn as Mock ).mockResolvedValue( {
+				chat: 'home-chat',
+				turn: null,
+				studioFallback,
+			} );
+			await say( 'Hello' );
+			expect( repliers() ).toEqual( studioFallback ? [ 'WordPress Studio' ] : [] );
+			expect( entries ).toContainEqual(
+				expect.objectContaining( { customType: 'studio.user_prompt' } )
+			);
+		}
+	);
+
+	it( 'keeps a message stopped while the bots get ready', async () => {
+		( isHomeReady as Mock ).mockResolvedValueOnce( false );
+		const adapter = new JsonAdapter();
+		( prepareHome as Mock ).mockImplementationOnce( () => {
+			adapter.onInterrupt?.();
+			return new Promise( () => {} );
+		} );
+		await runCommand( { adapter, initialMessage: 'Who is due?' } );
+
+		expect( entries ).toMatchObject( [
+			{ customType: 'studio.user_prompt', data: { text: 'Who is due?' } },
+			{ customType: 'studio.turn_closed', data: { status: 'interrupted' } },
+		] );
+		expect( takeHomeTurn ).not.toHaveBeenCalled();
+		expect( repliers() ).toEqual( [] );
 	} );
 
 	it( 'answers as Studio when the home can’t run', async () => {
 		( takeHomeTurn as Mock ).mockRejectedValue( new Error( 'broken' ) );
 		await say( 'Hello' );
-		expect( repliers() ).toEqual( [ 'Studio' ] );
+		expect( repliers() ).toEqual( [ 'WordPress Studio' ] );
 	} );
 } );
 

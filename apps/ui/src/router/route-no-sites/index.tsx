@@ -9,37 +9,15 @@ import {
 } from '@studio/ds';
 import { createRoute, useNavigate, useSearch } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
-import { clsx } from 'clsx';
 import { useContext, useEffect, useRef } from 'react';
-import { useTrafficLightSpace } from '@/data/host/use-traffic-light-space';
 import { useWelcomeOpen } from '@/data/queries/use-onboarding-completed';
 import { useWorkspaceSiteLists } from '@/data/queries/use-live-sites';
-import { useSidebarCollapsed, useToggleSidebar } from '@/data/use-sidebar-collapsed';
 import { StartPageContext, StartSiteContext } from '@/features/cloud';
 import { StartComposer } from '@/features/chats';
-import { HeaderSidebarToggle } from '@/features/sidebar';
+import { WorkspaceHeader } from '@/features/sidebar';
 import { PreviewParticles, useOpenAddSite } from '@/features/sites';
 import { dashboardLayoutRoute } from '../layout-dashboard';
 import styles from './style.module.css';
-
-// The band above the empty workspace, keeping the sidebar toggle in reach
-// when the sidebar is hidden or opens over the content on a small window.
-function NoSitesHeader() {
-	const toggleSidebar = useToggleSidebar();
-	const sidebarCollapsed = useSidebarCollapsed();
-	const reserveTrafficLightSpace = useTrafficLightSpace().start;
-	return (
-		<header
-			data-sidebar-flyout-header
-			className={ clsx(
-				styles.header,
-				sidebarCollapsed && reserveTrafficLightSpace && styles.headerSidebarCollapsed
-			) }
-		>
-			{ toggleSidebar && <HeaderSidebarToggle /> }
-		</header>
-	);
-}
 
 // The workspace before the first site, or when the sites couldn't load. It
 // offers Add site once, unless the welcome is showing (it opens Add site
@@ -49,7 +27,7 @@ export function NoSites() {
 	const page = useContext( StartPageContext );
 	return (
 		<>
-			<NoSitesHeader />
+			<WorkspaceHeader />
 			{ page ?? <NoSitesContent /> }
 		</>
 	);

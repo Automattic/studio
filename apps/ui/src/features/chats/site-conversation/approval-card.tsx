@@ -32,7 +32,12 @@ export function ApprovalCard( { site, approval }: { site: SiteDetails; approval:
 						{ approval.summary }
 					</QuestionnaireTitle>
 					{ approval.changes.length ? (
-						<div className={ styles.changes } tabIndex={ 0 }>
+						<div
+							className={ styles.changes }
+							role="group"
+							aria-label={ __( 'Changes' ) }
+							tabIndex={ 0 }
+						>
 							{ approval.changes.map( ( { label, before, after }, index ) => (
 								<div key={ index }>
 									{ label ? <span className={ styles.details }>{ label }</span> : null }

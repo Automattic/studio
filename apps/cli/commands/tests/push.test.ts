@@ -19,7 +19,7 @@ import { Logger } from 'cli/logger';
 import { runCommand } from '../push';
 import type { ConfigSite } from '@studio/common/lib/config/schema';
 import type { Snapshot } from '@studio/common/types/snapshot';
-import type { SyncSite } from '@studio/common/types/sync';
+import type { SyncOption, SyncSite } from '@studio/common/types/sync';
 import type { Readable } from 'stream';
 
 vi.mock( '@studio/common/lib/auth-token', async ( importActual ) => ( {
@@ -243,6 +243,7 @@ describe( 'CLI: studio push', () => {
 	] as const )( 'says users aren’t published: $options', async ( { options, warns } ) => {
 		const logger = new Logger();
 		const notice = vi.spyOn( logger, 'reportWarning' );
+		vi.spyOn( fs, 'readdirSync' ).mockReturnValue( [] );
 
 		await runCommand( site.path, [ ...options ], String( remoteSite.id ), logger );
 
@@ -322,6 +323,31 @@ describe( 'CLI: studio push', () => {
 		);
 		fs.rmSync( sitePath, { recursive: true, force: true } );
 	} );
+
+	it.each( [
+		{ options: [ 'themes' ], paths: [ 'themes' ] },
+		{ options: [ 'plugins' ], paths: [ 'plugins' ] },
+		{ options: [ 'sqls', 'uploads' ], paths: [ 'uploads' ] },
+		{ options: [ 'contents' ], paths: [ 'index.php', 'mu-plugins' ] },
+		{ options: [ 'all' ], paths: undefined },
+	] as { options: SyncOption[]; paths?: string[] }[] )(
+		'archives only the wp-content folders that $options picks',
+		async ( { options, paths } ) => {
+			const sitePath = fs.mkdtempSync( path.join( os.tmpdir(), 'studio-push-test' ) );
+			const wpContent = path.join( sitePath, 'wp-content' );
+			for ( const folder of [ 'mu-plugins', 'plugins', 'themes', 'uploads' ] ) {
+				fs.mkdirSync( path.join( wpContent, folder ), { recursive: true } );
+			}
+			fs.writeFileSync( path.join( wpContent, 'index.php' ), '<?php' );
+			vi.mocked( getSiteByFolder ).mockResolvedValue( { ...site, path: sitePath } );
+
+			await runCommand( sitePath, options, String( remoteSite.id ) );
+
+			const exported = vi.mocked( getExporter ).mock.calls[ 0 ][ 0 ].specificSelectionPaths;
+			expect( exported?.sort() ).toEqual( paths );
+			fs.rmSync( sitePath, { recursive: true, force: true } );
+		}
+	);
 
 	it( 'explains a database the live site failed to import', async () => {
 		pushes(

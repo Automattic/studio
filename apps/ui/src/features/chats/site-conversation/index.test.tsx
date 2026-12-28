@@ -475,6 +475,27 @@ it.each( [
 	}
 );
 
+it( 'opens the channel menu while the site is still checking access', async () => {
+	const { connector, user } = setup();
+	const members = deferred< object >();
+	connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+		if ( action === 'listChannels' )
+			return channelList( [
+				{ id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] },
+			] );
+		return action === 'members' ? members.promise : null;
+	} );
+	const button = await screen.findByRole( 'button', { name: 'Channel actions for Kitchen' } );
+	button.focus();
+	await user.keyboard( '{Enter}' );
+	expect( await screen.findByRole( 'menuitem', { name: /Checking access…/ } ) ).toBeVisible();
+	await act( async () => members.resolve( { members: [], canUpdate: true } ) );
+	expect( await screen.findByRole( 'menuitem', { name: 'Channel settings' } ) ).toBeVisible();
+	expect( screen.queryByRole( 'menuitem', { name: /Checking access…/ } ) ).not.toBeInTheDocument();
+	await user.keyboard( '{Enter}' );
+	expect( await screen.findByRole( 'dialog', { name: 'Channel settings' } ) ).toBeVisible();
+} );
+
 it( 'confirms once, keeps a failed deletion, and clears only the deleted channel and threads on retry', async () => {
 	const site = 'wpcom:123';
 	const thread = { id: 'thread', title: 'Today’s specials', updatedAt: new Date().toISOString() };

@@ -18,6 +18,7 @@ const memberListSchema = z.object( {
 			policy: policySchema.optional(),
 			overrides: policySchema.optional(),
 			inherited: z.boolean().optional(),
+			can_chat: z.boolean().optional(),
 		} )
 	),
 } );
@@ -38,12 +39,22 @@ const updateInput = z.object( {
 
 const memberInput = z.object( { member: z.string().regex( /^(user|agent):./ ) } );
 
+const grantInput = z.object( {
+	agent: z.string().min( 1 ),
+	user_id: z
+		.string()
+		.regex( /^[1-9]\d*$/ )
+		.transform( Number )
+		.pipe( z.int().positive() ),
+} );
+
 const ACTIONS: readonly string[] = [
 	'members',
 	'organizationMembers',
 	'updateMember',
 	'addMember',
 	'removeMember',
+	'grantAgentAccess',
 ] satisfies SiteMemberAction[];
 
 export function isSiteMemberAction( name: string ): name is SiteMemberAction {
@@ -61,6 +72,26 @@ function scopeOf( input: Record< string, string > ) {
 		: { type: 'session', id: target.conversation };
 }
 
+const grantsSchema = z.object( {
+	users: z.array( z.object( { user_id: z.number(), role: z.string() } ) ),
+} );
+
+// Granting replaces the role a person has, so one who can already chat is left alone.
+async function grantAgentAccess(
+	{ agent, user_id }: z.infer< typeof grantInput >,
+	runAbility: RunAbility
+) {
+	const output = await runAbility( 'agents/list-agent-users', { agent } );
+	const grants = grantsSchema.safeParse( output );
+	if ( ! grants.success ) return output;
+	const canChat = grants.data.users.some(
+		( grant ) => grant.user_id === user_id && [ 'operator', 'admin' ].includes( grant.role )
+	);
+	return canChat
+		? { granted: true }
+		: runAbility( 'agents/grant-agent-access', { agent, user_id, role: 'operator' } );
+}
+
 function runAction(
 	action: Exclude< SiteMemberAction, 'organizationMembers' >,
 	input: Record< string, string >,
@@ -68,6 +99,9 @@ function runAction(
 ) {
 	if ( action === 'members' ) {
 		return runAbility( 'agents/list-members', { scope: scopeOf( input ) } );
+	}
+	if ( action === 'grantAgentAccess' ) {
+		return grantAgentAccess( grantInput.parse( input ), runAbility );
 	}
 	if ( action !== 'updateMember' ) {
 		return runAbility( 'agents/update-member', {
@@ -107,6 +141,7 @@ function toMember( {
 	policy,
 	overrides,
 	inherited,
+	can_chat: canChat,
 }: z.infer< typeof memberListSchema >[ 'members' ][ number ] ): SiteMembers[ 'members' ][ number ] {
 	const [ type, id ] = member.split( /:(.*)/ );
 	return type === 'agent'
@@ -118,6 +153,7 @@ function toMember( {
 				policy: policy ?? {},
 				overrides: overrides ?? {},
 				inherited,
+				...( canChat !== undefined && { canChat } ),
 		  }
 		: { type: 'person', id, name: name ?? __( 'Unknown person' ), avatar, inherited };
 }
@@ -182,7 +218,11 @@ export async function runSiteMemberAction(
 		output = await runAction( action, { conversation: input.conversation }, runAbility );
 		readOnly = true;
 	}
-	if ( action !== 'members' ) {
+	if ( action === 'grantAgentAccess' ) {
+		if ( z.object( { granted: z.literal( true ) } ).safeParse( output ).success ) {
+			return { success: true };
+		}
+	} else if ( action !== 'members' ) {
 		const updated = z.object( { success: z.literal( true ) } ).safeParse( output );
 		if ( updated.success ) {
 			return updated.data;

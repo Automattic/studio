@@ -26,7 +26,6 @@ export const BOT_TOOL_CHOICES = {
 			'change_automation',
 		],
 	},
-	skills: { group: 'own', tools: [ 'Skill' ] },
 	readFiles: { group: 'read', tools: [ 'Read', 'Grep', 'Glob', 'Ls' ] },
 	readWordPress: { group: 'read', tools: [ `wp_cli${ READS_ONLY }` ] },
 	listSites: {
@@ -135,7 +134,7 @@ export function getBotToolAccess( policy: unknown ): BotToolAccess | undefined {
 	if ( ! parsed ) {
 		return 'all';
 	}
-	if ( parsed.mode === 'deny' || parsed.tools.length ) {
+	if ( parsed.mode === 'deny' || parsed.tools.some( ( name ) => name !== 'Skill' ) ) {
 		return undefined;
 	}
 	const categories = [ ...parsed.categories ].sort().join();

@@ -72,18 +72,24 @@ const READING_CALLS: Record< string, ( params: Params ) => Params | undefined > 
  * The tools a bot's policy leaves it, following the Agents API: `allow` keeps only what it names and
  * `deny` drops that. The others are never given to the model, so it can't call them.
  */
-export function applyToolPolicy( tools: AnyTool[], toolPolicy: unknown ): AnyTool[] {
+export function applyToolPolicy(
+	tools: AnyTool[],
+	toolPolicy: unknown,
+	// Home bots' Skill tool is governed by their skill selection, not the tool policy.
+	skillCatalogControlsAccess = false
+): AnyTool[] {
 	const policy = parseToolPolicy( toolPolicy );
 	if ( ! policy ) {
 		return tools;
 	}
 	const named = new Set( [
 		...policy.tools,
-		...( policy.categories.includes( OWN_TOOLS_CATEGORY ) ? OWN_TOOLS : [] ),
+		// Older policies included Skill in this category. Home bots use their catalog instead.
+		...( policy.categories.includes( OWN_TOOLS_CATEGORY ) ? [ ...OWN_TOOLS, 'Skill' ] : [] ),
 		...( policy.categories.includes( READ_TOOLS_CATEGORY ) ? READ_TOOLS : [] ),
 	] );
 	return tools.flatMap( ( tool ) => {
-		if ( CHAT_TOOLS.has( tool.name ) ) {
+		if ( CHAT_TOOLS.has( tool.name ) || ( skillCatalogControlsAccess && tool.name === 'Skill' ) ) {
 			return [ tool ];
 		}
 		const isNamed = named.has( tool.name );

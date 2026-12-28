@@ -12,7 +12,10 @@ import { isNetworkError } from '@studio/common/lib/network-utils';
 import { createPassword } from '@studio/common/lib/passwords';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
 import { listAiSessions } from '@studio/agent/node/sessions/store';
-import { updateConfig } from '@studio/common/lib/config/store';
+import { readConfig, updateConfig } from '@studio/common/lib/config/store';
+import { readSkillsForAgent } from '@studio/common/lib/global-skills';
+import { loadSkills } from '@studio/agent/core/skills';
+import type { BotSkill } from '@studio/common/sites/bot-skills';
 import {
 	getOrganizationDirectory,
 	getSessionsDirectory,
@@ -69,8 +72,8 @@ import type {
 export const PLUGINS = [
 	{
 		slug: 'data-machine',
-		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.284.0/data-machine.zip',
-		sha256: '59546eabce9567400c71ed0d65b462f2b70388dcb3917fc3c566b88d56f32f90',
+		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.286.0/data-machine.zip',
+		sha256: '4e57e1c90fdb3211c6ab46aa1ece06ab51ee3b115b8b5f0f25417f9074a01658',
 	},
 	{
 		slug: 'intelligence',
@@ -341,6 +344,7 @@ async function askHome(
 			| 'export'
 			| 'moved'
 			| 'memory'
+			| 'save-skill'
 			| 'knowledge'
 			| 'automations'
 			| 'turn'
@@ -386,7 +390,26 @@ export async function listOrganizationBots(): Promise< OrganizationBot[] > {
 
 /** Adds a bot, or changes the one with that id. Resolves with the bots there are now. */
 export async function saveHomeBot( change: BotChange ): Promise< OrganizationBot[] > {
-	return askForBots( { ...change, do: 'save' } );
+	if ( ! ( 'name' in change ) || change.id === STUDIO_BOT.id ) {
+		return askForBots( { ...change, do: 'save' } );
+	}
+	const picked =
+		change.sharedSkills ??
+		( change.id
+			? ( await readOrganizationBots() ).find( ( bot ) => bot.id === change.id )?.sharedSkills
+			: undefined );
+	if ( ! picked?.length ) return askForBots( { ...change, hasSharedSkills: false, do: 'save' } );
+	const sites = ( await readConfig() ).sites.filter(
+		( site ) => ! change.sites || change.sites.includes( site.id )
+	);
+	const skills = await Promise.all( [
+		readSkillsForAgent(),
+		...sites.map( ( site ) => readSkillsForAgent( site.path ) ),
+	] );
+	const hasSharedSkills =
+		loadSkills().some( ( { name } ) => picked.includes( name ) ) ||
+		skills.flat().some( ( { name, description } ) => description && picked.includes( name ) );
+	return askForBots( { ...change, hasSharedSkills, do: 'save' } );
 }
 
 /** Deletes a bot, its instructions and its memory. Resolves with the bots left. */
@@ -498,6 +521,11 @@ export async function saveHomeBotMemory( id: string, change: MemoryChange ): Pro
 	// A home set up before bots could do this is updated first.
 	await ensureOrganizationHome( new Logger() );
 	await askForBots( { ...change, id, do: 'memory' } );
+}
+
+export async function saveHomeBotSkill( id: string, skill: BotSkill ): Promise< void > {
+	await ensureOrganizationHome( new Logger() );
+	await askForBots( { id, skill, do: 'save-skill' } );
 }
 
 const knowledgeSchema = z.object( {

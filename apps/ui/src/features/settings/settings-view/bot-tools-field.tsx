@@ -66,7 +66,6 @@ const getChoiceLabels = (): Record< BotToolChoice, string > => ( {
 	readKnowledge: __( 'Read what your bots share' ),
 	saveKnowledge: __( 'Add to what your bots share' ),
 	automations: __( 'Set up automations' ),
-	skills: __( 'Use skills' ),
 	readFiles: __( 'Read and search files' ),
 	readWordPress: __( 'Look up content and settings in WordPress' ),
 	listSites: __( 'See your sites and previews' ),
@@ -112,7 +111,9 @@ export function useBotToolsField( policy: unknown, disabled: boolean ) {
 	const [ search, setSearch ] = useState( '' );
 	// Limits this list can't show, such as ones that name what a bot can't use, stay until changed.
 	const [ picked, setPicked ] = useState< Picked | undefined >(
-		() => getBotToolAccess( policy ) ?? listPolicyTools( policy )
+		() =>
+			getBotToolAccess( policy ) ??
+			listPolicyTools( policy )?.filter( ( name ) => name !== 'Skill' )
 	);
 	const [ changed, setChanged ] = useState( false );
 	const pick = ( next: Picked ) => {

@@ -40,7 +40,12 @@ import { readOrganizationBots } from '@studio/common/sites/organization-bots';
 import { readSiteBots } from '@studio/common/sites/site-agents';
 import { resolveLocalSiteAgent, saveSiteBotReply } from 'cli/ai/local-site-agent';
 import { judgeMessage } from '@studio/agent/core/judge-message';
-import { isHomeReady, prepareHome, takeHomeTurn } from 'cli/lib/organization-home';
+import {
+	isHomeReady,
+	prepareHome,
+	saveHomeBotSkill,
+	takeHomeTurn,
+} from 'cli/lib/organization-home';
 import { runCommand } from '../index';
 
 type AskUserCallback = ( questions: AskUserQuestion[] ) => Promise< Record< string, string > >;
@@ -110,6 +115,7 @@ vi.mock( 'cli/lib/organization-home', () => ( {
 	readBotFiles: vi.fn( async ( { name, files } ) => ( { name, files: [ ...files ] } ) ),
 	isHomeReady: vi.fn( async () => true ),
 	prepareHome: vi.fn( async () => {} ),
+	saveHomeBotSkill: vi.fn(),
 	takeHomeTurn: vi.fn(),
 } ) );
 vi.mock( 'cli/lib/daemon-client', () => ( {
@@ -771,6 +777,32 @@ describe( 'AI runCommand — group chat', () => {
 		await say( 'Who is due?' );
 
 		expect( resolveAiConnection ).toHaveBeenLastCalledWith( provider, model, expect.anything() );
+	} );
+
+	it( 'passes cached skills and a bot-scoped writer to the runtime', async () => {
+		const ownSkill = {
+			name: 'ledger-review',
+			description: 'Review the ledger.',
+			instructions: 'Check the totals.',
+		};
+		vi.mocked( readOrganizationBots ).mockResolvedValueOnce( [
+			{
+				id: 'ledger',
+				name: 'Ledger',
+				files: [],
+				sharedSkills: [ 'annotate' ],
+				ownSkills: [ ownSkill ],
+			},
+		] );
+		vi.mocked( takeHomeTurn )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: turn( 'ledger' ), studioFallback: true } )
+			.mockResolvedValueOnce( { chat: 'home-chat', turn: null, studioFallback: true } );
+		await say( 'Who is due?' );
+
+		const bot = vi.mocked( runStudioAgentTurn ).mock.calls.at( -1 )?.[ 1 ].bot;
+		expect( bot?.skills ).toEqual( { shared: [ 'annotate' ], own: [ ownSkill ] } );
+		await bot?.saveSkill?.( ownSkill );
+		expect( saveHomeBotSkill ).toHaveBeenCalledWith( 'ledger', ownSkill );
 	} );
 
 	it( 'runs Studio’s own agent on its settings, whatever the chat recorded', async () => {

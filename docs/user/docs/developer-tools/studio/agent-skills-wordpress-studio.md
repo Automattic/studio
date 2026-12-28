@@ -18,14 +18,14 @@ An Agent Skill is a `SKILL.md` file that tells an agent how to approach one area
 
 <span id="available-skills-in-wordpress-studio"></span>WordPress Studio includes these skills for each site. The folder name each one installs into is in parentheses.
 
-| Skill | Folder | What it covers |
-| --- | --- | --- |
-| **Studio CLI** | `studio-cli` | WordPress development workflows that use the WordPress Studio CLI |
-| **Plugin Development** | `wp-plugin-development` | Hooks, settings API, security, and packaging |
-| **Block Development** | `wp-block-development` | `block.json`, attributes, rendering, and deprecations |
-| **Block Themes** | `wp-block-themes` | `theme.json`, templates, patterns, and style variations |
-| **REST API** | `wp-rest-api` | Routes, endpoints, schema, and authentication |
-| **WP-CLI & Ops** | `wp-wpcli-and-ops` | CLI commands, automation, and search-replace |
+| Skill                  | Folder                  | What it covers                                                    |
+| ---------------------- | ----------------------- | ----------------------------------------------------------------- |
+| **Studio CLI**         | `studio-cli`            | WordPress development workflows that use the WordPress Studio CLI |
+| **Plugin Development** | `wp-plugin-development` | Hooks, settings API, security, and packaging                      |
+| **Block Development**  | `wp-block-development`  | `block.json`, attributes, rendering, and deprecations             |
+| **Block Themes**       | `wp-block-themes`       | `theme.json`, templates, patterns, and style variations           |
+| **REST API**           | `wp-rest-api`           | Routes, endpoints, schema, and authentication                     |
+| **WP-CLI & Ops**       | `wp-wpcli-and-ops`      | CLI commands, automation, and search-replace                      |
 
 ## Manage skills for all sites
 
@@ -57,6 +57,12 @@ You can create a skill from **Settings → Skills** (**Add skill**) or directly 
 4.  Click **Create skill** (or **Save changes** when editing). Existing skills also list `SKILL.md` and up to 49 companion files under **Files**.
 
 In the WordPress Studio Code composer, type `/` or `$` to pick a skill. Accepted skills appear as clickable labels that open the skill’s name and description.
+
+## Choose skills for a bot
+
+In Multiplayer mode, open **Settings → Bots** and add or edit a bot. Open **Skills** below **Tools** to pick which WordPress Studio, site, and global skills it can use. A site skill is available only in chats on that site. If a picked skill is removed, it stays selected but is unavailable until it comes back.
+
+Use **Add skill** under **This bot’s skills** to write instructions only that bot can load. Its own skill takes precedence over a shared one with the same name. If the bot can save skills, you can also ask it to save or update its own skills in chat. The built-in WordPress Studio agent can still use all its usual skills.
 
 ## Where skills are stored
 

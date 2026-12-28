@@ -122,6 +122,7 @@ import {
 	getHomeKnowledge,
 	readBotFiles,
 	saveHomeBotMemory,
+	saveHomeBotSkill,
 	isHomeReady,
 	prepareHome,
 	takeHomeTurn,
@@ -235,7 +236,15 @@ async function resolveWpcomDefaultModel(): Promise< AiModelId > {
 // A bot WordPress Studio runs itself, wherever it lives.
 type RunnableBot = Pick<
 	OrganizationBot,
-	'id' | 'name' | 'provider' | 'model' | 'fallback' | 'files' | 'toolPolicy'
+	| 'id'
+	| 'name'
+	| 'provider'
+	| 'model'
+	| 'fallback'
+	| 'files'
+	| 'toolPolicy'
+	| 'sharedSkills'
+	| 'ownSkills'
 > & {
 	// Its id on the chat's site and the tools it has there, when it lives there.
 	agentId?: string;
@@ -1298,6 +1307,10 @@ export async function runCommand( options: {
 		const bot = runs && ( await readBotFiles( runs ) );
 		if ( bot ) {
 			bot.toolPolicies = [ runs?.toolPolicy, ...( replier?.limits ?? [] ) ];
+			if ( runs && runs.id !== STUDIO_BOT.id && ! runs.agentId ) {
+				bot.skills = { shared: runs.sharedSkills ?? [], own: runs.ownSkills ?? [] };
+				bot.saveSkill = ( skill ) => saveHomeBotSkill( runs.id, skill );
+			}
 			const agentId = runs?.agentId;
 			if ( agentId && siteData ) {
 				bot.siteTools = runs.tools;

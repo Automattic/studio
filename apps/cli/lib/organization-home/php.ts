@@ -46,6 +46,7 @@ if ( 'cli' !== PHP_SAPI ) {
 				'export' => studio_export_bot( $input['id'] ),
 				'moved'  => studio_leave_out_bot( $input['id'] ),
 				'memory' => studio_save_memory( $input ),
+				'save-skill' => studio_save_bot_skill( $input ),
 				'knowledge' => studio_use_knowledge( $input ),
 				'automations' => studio_change_automations( $input ),
 				'turn'   => studio_take_turn( $input ),
@@ -185,6 +186,12 @@ function studio_save_bot_config( $agent_id, $input ) {
 			) }', true )[ $input['tools'] ] );
 		}
 	}
+	$skills = isset( $input['sharedSkills'] )
+		? array( 'skill_policy' => array( 'mode' => 'explicit', 'allowed' => $input['sharedSkills'] ) )
+		: array();
+	if ( $skills || isset( $input['ownSkillChanges'] ) || isset( $input['tools'] ) ) {
+		studio_set_skill_tool( $wanted, ! empty( $input['hasSharedSkills'] ) || studio_own_skills( $agent_id ) );
+	}
 	if ( isset( $input['icon'] ) ) {
 		unset( $wanted['icon_url'] );
 		if ( '' !== $input['icon'] ) {
@@ -200,9 +207,63 @@ function studio_save_bot_config( $agent_id, $input ) {
 			$wanted['icon_url'] = $upload['url'];
 		}
 	}
+	if ( $wanted != $config || $skills ) {
+		studio_run( 'datamachine/update-agent', array( 'agent_id' => $agent_id, 'agent_config' => $wanted ) + $skills );
+	}
+}
+
+function studio_own_skills( $agent_id ) {
+	return studio_run( 'datamachine/list-agent-skills', array( 'agent' => (string) $agent_id ) )['own'];
+}
+
+function studio_read_bot_skills( $agent_id ) {
+	return array_map( static function ( $skill ) use ( $agent_id ) {
+		$read = studio_run( 'datamachine/get-agent-skill', array( 'agent' => (string) $agent_id, 'name' => $skill['name'] ) );
+		return array_intersect_key( $read, array_flip( array( 'name', 'description', 'instructions' ) ) );
+	}, studio_own_skills( $agent_id ) );
+}
+
+function studio_write_bot_skill( $agent_id, $skill ) {
+	studio_run( 'datamachine/save-agent-skill', array( 'agent' => (string) $agent_id ) + $skill );
+}
+
+function studio_change_bot_skills( $agent_id, $input ) {
+	$changes = $input['ownSkillChanges'] ?? array();
+	foreach ( $changes['save'] ?? array() as $skill ) {
+		studio_write_bot_skill( $agent_id, $skill );
+	}
+	if ( empty( $changes['remove'] ) ) {
+		return;
+	}
+	$own = array_column( studio_own_skills( $agent_id ), 'name' );
+	foreach ( array_intersect( $changes['remove'], $own ) as $name ) {
+		studio_run( 'datamachine/delete-agent-skill', array( 'agent' => (string) $agent_id, 'name' => $name ) );
+	}
+}
+
+// The catalog decides whether Studio offers this tool, even for a custom allow or deny list.
+function studio_set_skill_tool( &$config, $has_skills ) {
+	if ( ! isset( $config['tool_policy']['mode'] ) ) {
+		return;
+	}
+	$policy = &$config['tool_policy'];
+	$tools  = array_values( array_diff( $policy['tools'] ?? array(), array( 'Skill' ) ) );
+	if ( ( 'allow' === $policy['mode'] && $has_skills ) || ( 'deny' === $policy['mode'] && ! $has_skills ) ) {
+		$tools[] = 'Skill';
+	}
+	$policy['tools'] = $tools;
+}
+
+function studio_save_bot_skill( $input ) {
+	$agent_id = studio_find_bot( $input['id'] )['agent_id'];
+	studio_write_bot_skill( $agent_id, $input['skill'] );
+	$config = studio_read_config( $agent_id );
+	$wanted = $config;
+	studio_set_skill_tool( $wanted, true );
 	if ( $wanted != $config ) {
 		studio_run( 'datamachine/update-agent', array( 'agent_id' => $agent_id, 'agent_config' => $wanted ) );
 	}
+	return studio_list_bots();
 }
 
 // Which messages a member answers, as the Bots screen offers it.
@@ -242,6 +303,8 @@ function studio_list_bots() {
 			'job'   => studio_read_instructions( $bot['agent_id'], 'Job' ),
 			'icon'  => $icon( $config['icon_url'] ?? '' ),
 			'files' => $files['files'] ?? array(),
+			'sharedSkills' => $config['datamachine_subagent']['skill_policy']['allowed'] ?? array(),
+			'ownSkills' => studio_read_bot_skills( $bot['agent_id'] ),
 		) + studio_read_bot_model( $config )
 			+ studio_read_answers( $policies[ 'agent:' . $bot['agent_slug'] ] )
 			+ ( empty( $config['tool_policy'] ) ? array() : array( 'toolPolicy' => $config['tool_policy'] ) )
@@ -310,6 +373,7 @@ function studio_save_bot( $input ) {
 		if ( studio_read_instructions( $bot['agent_id'], 'Job' ) !== $input['job'] ) {
 			studio_write_instructions( $bot['agent_id'], 'Job', $input['job'] );
 		}
+		studio_change_bot_skills( $bot['agent_id'], $input );
 		studio_save_bot_config( $bot['agent_id'], $input );
 		studio_save_bot_sites( $input['id'], $input['sites'] ?? array() );
 		return studio_list_bots();
@@ -326,6 +390,7 @@ function studio_save_bot( $input ) {
 	try {
 		studio_write_instructions( $agent_id, 'Identity', studio_introduce( $input['name'] ) );
 		studio_write_instructions( $agent_id, 'Job', $input['job'] );
+		studio_change_bot_skills( $agent_id, $input );
 		studio_save_bot_config( $agent_id, $input );
 		studio_save_bot_sites( $slug, $input['sites'] ?? array() );
 	} catch ( Throwable $error ) {

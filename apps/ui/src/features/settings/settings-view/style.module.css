@@ -656,6 +656,16 @@
 	gap: var( --space-2 );
 }
 
+.botSkillDescription {
+	composes: truncate from '@studio/ds/theme/recipes.module.css';
+}
+
+.botSkillActions {
+	display: flex;
+	justify-content: flex-end;
+	gap: var( --space-2 );
+}
+
 .botSites {
 	display: grid;
 	gap: var( --space-2 );

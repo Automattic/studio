@@ -338,6 +338,9 @@ async function runAgentSessionTurn(
 	let live: LiveSiteAccess | undefined;
 	let photo: Awaited< ReturnType< typeof prepareLiveGalleryEdit > >;
 	let succeeded = false;
+	const restorePersistence = config.bot?.skills
+		? keepBotSkillsOutOfHistory( config.session )
+		: undefined;
 	const preview: PreviewState = { stale: false };
 	try {
 		const remoteSite = config.activeSite?.remoteSite;
@@ -454,10 +457,53 @@ async function runAgentSessionTurn(
 		unsubscribeMedia?.();
 		unsubscribe?.();
 		session?.dispose();
+		restorePersistence?.();
 		setActiveSession( undefined );
 		await photo?.cleanup();
 		await live?.close().catch( () => undefined );
 	}
+}
+
+// Tool calls and results are visible to this turn, but not replayed to the other bots
+// (including through a later compaction of the shared transcript).
+function keepBotSkillsOutOfHistory( session: SessionManager ) {
+	const append = session.appendMessage;
+	const isSkill = ( name: string ) => name === 'Skill' || name === 'save_skill';
+	session.appendMessage = ( message ) => {
+		if (
+			message.role === 'system' &&
+			message.toolsAdded?.some( ( tool ) => isSkill( tool.name ) )
+		) {
+			return append.call( session, {
+				...message,
+				toolsAdded: message.toolsAdded.filter( ( tool ) => ! isSkill( tool.name ) ),
+			} );
+		}
+		if (
+			message.role === 'assistant' &&
+			message.content.some( ( part ) => part.type === 'toolCall' && isSkill( part.name ) )
+		) {
+			return append.call( session, {
+				...message,
+				content: message.content.map( ( part ) =>
+					part.type === 'toolCall' && isSkill( part.name )
+						? { ...part, arguments: {}, argumentsError: undefined }
+						: part
+				),
+			} );
+		}
+		if ( message.role === 'toolResult' && isSkill( message.toolName ) ) {
+			return append.call( session, {
+				...message,
+				details: undefined,
+				content: [ { type: 'text', text: 'Skill action completed in an earlier turn.' } ],
+			} );
+		}
+		return append.call( session, message );
+	};
+	return () => {
+		session.appendMessage = append;
+	};
 }
 
 async function createStudioAgentSession(
@@ -481,9 +527,9 @@ async function createStudioAgentSession(
 		config.host.imageGenerator?.().then( Boolean ) ?? false,
 		findActiveSiteDesign( config.activeSite ),
 		// A WordPress.com site has no folder of its own skills, only the global ones.
-		readSkillsForAgent(
-			config.activeSite && ! config.activeSite.remoteSite ? config.activeSite.path : undefined
-		),
+		config.bot?.skills && ! config.bot.skills.shared.length
+			? []
+			: readSkillsForAgent( localSite?.path ),
 		readAgentAutoMode( config.session.getSessionId() ),
 		localSite ? readSiteFacts( localSite.path ) : [],
 		localSite
@@ -509,6 +555,10 @@ async function createStudioAgentSession(
 		bot: config.bot,
 	} );
 	const turnContext = buildTurnContext( {
+		sharedSkills: config.bot?.skills && [
+			...config.bot.skills.shared,
+			...config.bot.skills.own.map( ( { name } ) => name ),
+		],
 		activeSite: localSite ? { ...localSite, url: siteUrl } : config.activeSite,
 		liveSite: live && { path: live.path, drafts: live.drafts },
 		designPath,
@@ -844,7 +894,7 @@ function buildAgentTools(
 		...siteTools,
 	];
 	return ( config.bot?.toolPolicies ?? [] ).reduce< AgentToolAny[] >(
-		( left, policy ) => applyToolPolicy( left, policy ),
+		( left, policy ) => applyToolPolicy( left, policy, !! config.bot?.skills ),
 		tools
 	);
 }

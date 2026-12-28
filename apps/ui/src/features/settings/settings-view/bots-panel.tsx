@@ -55,6 +55,7 @@ import { getSiteDisplayName } from '@/data/site-display-name';
 import { AgentAvatar } from '@/lib/agent-avatar';
 import { AutomationsGroup } from './automations-group';
 import { BotAvatar } from './bot-avatar';
+import { useBotSkillsField } from './bot-skills-field';
 import { useBotToolsField } from './bot-tools-field';
 import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
 import styles from './style.module.css';
@@ -267,6 +268,16 @@ function BotFormDialog( {
 	const chosenSites = sites
 		.map( ( site ) => site.id )
 		.filter( ( site ) => chosen.includes( site ) );
+	const {
+		field: skillsField,
+		editingSkill,
+		...skillChanges
+	} = useBotSkillsField( {
+		shared: bot?.sharedSkills,
+		own: bot?.ownSkills,
+		sites: allSites ? sites.map( ( { id } ) => id ) : chosenSites,
+		disabled: save.isPending,
+	} );
 	const wanted = name.trim();
 	// Two bots with one name can't be told apart when mentioned.
 	const taken = bots.some(
@@ -298,7 +309,7 @@ function BotFormDialog( {
 					className={ styles.providerDialogForm }
 					onSubmit={ ( event ) => {
 						event.preventDefault();
-						if ( save.isPending || readingPicture ) return;
+						if ( save.isPending || readingPicture || editingSkill ) return;
 						const incomplete = noName || taken || noJob || noSites;
 						setSubmitted( incomplete );
 						if ( noName || taken ) nameInput.current?.focus();
@@ -312,6 +323,7 @@ function BotFormDialog( {
 									icon,
 									...model.choice,
 									tools: tools.tools,
+									...skillChanges,
 									sites: allSites ? undefined : chosenSites,
 								},
 								{ onSuccess: onClose }
@@ -414,6 +426,7 @@ function BotFormDialog( {
 					</Field>
 					{ model.field }
 					{ tools.field }
+					{ skillsField }
 					<Field
 						role="group"
 						aria-labelledby={ `${ id }-sites` }
@@ -465,7 +478,7 @@ function BotFormDialog( {
 							variant="accent"
 							type="submit"
 							loading={ save.isPending }
-							disabled={ readingPicture }
+							disabled={ readingPicture || editingSkill }
 						>
 							{ bot ? __( 'Save' ) : __( 'Add bot' ) }
 						</Button>

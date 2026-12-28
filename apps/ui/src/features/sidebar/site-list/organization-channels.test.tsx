@@ -14,10 +14,11 @@ it.each( [ true, false ] )(
 			preferences: { multiplayer },
 			sessions: [
 				[ 'local', 'one' ],
+				[ 'main', 'one' ],
 				[ 'siteless', undefined ],
 				[ 'orphaned', 'gone' ],
 			].map( ( [ id, ownerSiteId ] ) => ( {
-				summary: makeSession( { id, ownerSiteId, title: id } ),
+				summary: makeSession( { id, ownerSiteId, title: id, isChannelMain: id === 'main' } ),
 				entries: [],
 			} ) ),
 		} );
@@ -28,6 +29,8 @@ it.each( [ true, false ] )(
 			expect(
 				sidebar.getByRole( 'button', { name: 'New chat for Local site' } )
 			).toBeInTheDocument();
+			expect( sidebar.getByRole( 'button', { name: 'Main' } ) ).toBeVisible();
+			expect( screen.queryByRole( 'button', { name: 'General' } ) ).not.toBeInTheDocument();
 			return;
 		}
 		const local = within( await sidebar.findByRole( 'group', { name: 'General threads' } ) );

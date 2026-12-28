@@ -260,11 +260,11 @@ export function SiteList( {
 	const activeSessionId = params.sessionId;
 	const sessions = useMemo( () => {
 		const liveIds = new Set( live.data?.map( ( site ) => site.id ) );
-		return getListedSessions( allSessions )?.filter(
+		return getListedSessions( allSessions, multiplayer )?.filter(
 			( session ) =>
 				! isLiveSiteId( session.ownerSiteId ) || liveIds.has( session.ownerSiteId ?? '' )
 		);
-	}, [ allSessions, live.data ] );
+	}, [ allSessions, live.data, multiplayer ] );
 	const activeSiteId = params.siteId;
 	const chatNavigation = useRouterState( {
 		select: ( state ) => state.location.state.chatNavigation,

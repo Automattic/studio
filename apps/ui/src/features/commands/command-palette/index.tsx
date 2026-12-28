@@ -56,7 +56,6 @@ export function CommandPalette( {
 	threadSite?: SiteDetails;
 } ) {
 	const open = useCommandPaletteOpen();
-	const { sites, ...appCommands } = useAppCommands( site?.id ?? threadSite?.id );
 	const dispatch = useSessionUIDispatch();
 	const { command: confirmationCommand } = useChatConfirmationCommand( session, draftSiteId );
 	const multiplayer = useUserPreferences().data?.multiplayer;
@@ -67,6 +66,7 @@ export function CommandPalette( {
 	const openChat = useOpenOrganizationChat();
 	const revealChat = useRevealSiteChat();
 	const previewSite = conversationId ? threadSite : undefined;
+	const { sites, ...appCommands } = useAppCommands( site?.id ?? previewSite?.id );
 	const annotations = useSiteAnnotations( previewSite?.id );
 	const live = threadSite?.liveRemote;
 	const { channel } = useConversationChannel(

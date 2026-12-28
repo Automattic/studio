@@ -320,7 +320,10 @@ function Members( {
 										onChange={ ( answers, edit ) =>
 											settings.onDraft( member, { answers, ...edit } )
 										}
-										draftRule={ drafts[ member.id ]?.ruleText }
+										draftRule={
+											drafts[ member.id ] &&
+											( drafts[ member.id ].ruleText ?? ruleText( drafts[ member.id ].baseline ) )
+										}
 										editingRule={ drafts[ member.id ]?.editingRule }
 									/>
 									{ remove }

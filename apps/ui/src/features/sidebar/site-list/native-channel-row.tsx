@@ -18,6 +18,7 @@ import {
 	isSiteConversationUnread,
 	useChannelUnread,
 	useOpenChannel,
+	useSiteConversationIntent,
 } from '@/data/queries/use-site-conversations';
 import { useRevealSiteChat } from '@/data/use-open-site';
 import { ChannelActions, ThreadActions } from '@/features/chats';
@@ -75,6 +76,7 @@ export function NativeChannelRow( {
 		( thread ) => listed.has( thread.id ) || thread.id === activeId
 	);
 	const active = !! activeId && channel.mainConversationId === activeId;
+	const preload = useSiteConversationIntent( site.id, channel.mainConversationId, active );
 	const mentioned = mentions.some(
 		( mention ) =>
 			mention.conversationId !== activeId &&
@@ -96,6 +98,7 @@ export function NativeChannelRow( {
 		<SidebarMenuItem className={ styles.site }>
 			<SidebarMenuRow className={ styles.channelRow }>
 				<SidebarMenuButton
+					{ ...preload }
 					active={ active }
 					aria-current={ active ? 'page' : undefined }
 					aria-busy={ opening || undefined }

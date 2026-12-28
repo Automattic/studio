@@ -583,6 +583,12 @@ export interface SiteConversationMessage {
 	mentions: Mention[];
 }
 
+// A bot on its way to a live site: its id and everything it is and knows, as Data Machine exports it.
+export interface MovingBot {
+	id: string;
+	bundle: Record< string, unknown >;
+}
+
 // A temporary site a provider built from a local site.
 export interface PreviewSite extends RemoteSite {
 	// The link that opens it for anyone, once the provider made one.
@@ -796,6 +802,18 @@ export interface SitesServices< Config, Site extends RemoteSite > {
 			conversationId: string
 		): Promise< SiteConversation >;
 	};
+	// Adds a bot to the site, where it runs from then on, and resolves once it has said hello there.
+	// `send` puts a message in one of the site's conversations and waits for the replies.
+	addBot?(
+		config: Config | undefined,
+		id: Site[ 'id' ],
+		bot: MovingBot,
+		send: (
+			agentId: SiteAgent[ 'id' ],
+			conversationId: string,
+			message: SiteConversationMessage
+		) => Promise< void >
+	): Promise< void >;
 	// The sites the account can sync with. A deleted site stays in the list
 	// while it is connected (`connectedIds`).
 	list(

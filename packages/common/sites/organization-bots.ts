@@ -214,6 +214,15 @@ export const saveOrganizationBot = ( execute: ExecuteCliCommand, change: BotChan
 		),
 	] );
 
+/** Moves a bot to a live site, and resolves with the bots left once it has said hello there. */
+export const moveOrganizationBot = ( execute: ExecuteCliCommand, id: string, site: string ) =>
+	runOrganizationCommand( execute, [
+		'organization-bot',
+		'move',
+		`--id=${ id }`,
+		`--site=${ site }`,
+	] );
+
 /** Deletes a bot with its files, and resolves with the bots left. */
 export const deleteOrganizationBot = ( execute: ExecuteCliCommand, id: string ) =>
 	runOrganizationCommand( execute, [ 'organization-bot', 'delete', `--id=${ id }` ] );

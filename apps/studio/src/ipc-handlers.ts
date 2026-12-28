@@ -128,6 +128,7 @@ import { readPreferredTerminal } from '@studio/common/lib/user-settings/user-pre
 import { undoSessionImage } from '@studio/common/sites/gallery-edit';
 import {
 	deleteOrganizationBot as deleteBot,
+	moveOrganizationBot as moveBot,
 	getOrganizationBots as listOrganizationBots,
 	getOrganizationChatMembers as organizationChatMembers,
 	chatMembersInputSchema,
@@ -660,6 +661,14 @@ export async function deleteOrganizationBot(
 	id: string
 ): Promise< ListedBot[] > {
 	return deleteBot( executeCliCommand, id );
+}
+
+export async function moveOrganizationBot(
+	_event: IpcMainInvokeEvent,
+	id: string,
+	site: string
+): Promise< ListedBot[] > {
+	return moveBot( executeCliCommand, id, site );
 }
 
 export async function getSiteAgentFiles(

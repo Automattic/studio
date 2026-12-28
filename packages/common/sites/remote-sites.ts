@@ -17,6 +17,7 @@ import type {
 	AgentClient,
 	LiveSiteAccess,
 	LiveSiteOpenOptions,
+	MovingBot,
 	NewSite,
 	ProviderConfigs,
 	ProviderServices,
@@ -311,6 +312,22 @@ export async function sendSiteConversationMessage(
 	}
 	const options = { agentId, sessionId: conversationId, client, mentions };
 	await sendToAgent( agent( await config( provider ), id, options ), text );
+}
+
+// Moves a bot to a live site, and resolves once it has said hello there.
+export async function addBotToSite(
+	provider: SitesProvider,
+	id: Site[ 'id' ],
+	bot: MovingBot,
+	client: AgentClient
+): Promise< void > {
+	const { addBot } = sites( provider );
+	if ( ! addBot ) {
+		throw new Error( `${ getProvider( provider.id ).label } sites can't take a bot.` );
+	}
+	await addBot( await config( provider ), id, bot, ( agentId, conversationId, message ) =>
+		sendSiteConversationMessage( provider, id, agentId, conversationId, message, client )
+	);
 }
 
 export async function listConversationAgents(

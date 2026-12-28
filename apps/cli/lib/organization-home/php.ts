@@ -75,8 +75,17 @@ function studio_get_agents() {
 	return array_column( studio_run( 'datamachine/list-agents', array() )['agents'] ?? array(), null, 'agent_slug' );
 }
 
-// The home's default agent is Studio's own, named after its administrator. A bot that moved to a
-// live site answers there, so it isn't one of the home's anymore. What it knew here is kept.
+// Adds Studio's own agent, unless an earlier setup did or the Data Machine of its time.
+function studio_add_own_agent() {
+	$agent = studio_get_agents()['studio'] ?? studio_run( 'datamachine/create-agent', array( 'agent_slug' => 'studio', 'agent_name' => 'WordPress Studio', 'owner_id' => get_current_user_id() ) );
+	// Data Machine's starter text says it manages this WordPress.
+	if ( str_starts_with( studio_read_instructions( $agent['agent_id'], 'Identity' ), 'You are **' . $agent['agent_name'] . '**, an AI assistant managing' ) ) {
+		studio_write_instructions( $agent['agent_id'], 'Identity', 'WordPress Studio gives you your instructions. What this file says adds to them.' );
+	}
+}
+
+// The bots, without Studio's own agent. A bot that moved to a live site answers there, so it isn't one
+// of the home's anymore. What it knew here is kept.
 function studio_get_bots() {
 	return array_diff_key( studio_get_agents(), array( 'studio' => 1 ), get_option( 'studio_moved_bots', array() ) );
 }
@@ -190,10 +199,6 @@ function studio_list_bots() {
 	}, $bots ) );
 	// Studio's own agent follows its policy like the others.
 	$studio = studio_get_agents()['studio'];
-	// Data Machine's starter text says it manages this WordPress.
-	if ( str_starts_with( studio_read_instructions( $studio['agent_id'], 'Identity' ), 'You are **' . $studio['agent_name'] . '**, an AI assistant managing' ) ) {
-		studio_write_instructions( $studio['agent_id'], 'Identity', 'WordPress Studio gives you your instructions. What this file says adds to them.' );
-	}
 	$listed[] = array( 'id' => 'studio', 'name' => 'WordPress Studio', 'files' => studio_list_files( $studio['agent_id'] )['files'] ?? array() )
 		+ studio_read_bot_model( studio_read_config( $studio['agent_id'] ) )
 		+ studio_read_answers( $policies['agent:studio'] );
@@ -299,7 +304,7 @@ function studio_run_wiki( $ability, $input ) {
 function studio_use_knowledge( $input ) {
 	studio_get_agents();
 	// A document names the bot that changed it. One that lives on a site isn't an agent here, and
-	// Data Machine names Studio's own after this WordPress.
+	// an older Data Machine named Studio's own after this WordPress.
 	$agents = WP_Agents_Registry::get_instance();
 	if ( $agents->is_registered( $input['id'] ) ) {
 		$agents->unregister( $input['id'] );

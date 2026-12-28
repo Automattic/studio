@@ -58,8 +58,8 @@ import type {
 const PLUGINS = [
 	{
 		slug: 'data-machine',
-		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.281.2/data-machine.zip',
-		sha256: 'c628a76e32746f04a6fe0c01235033ab4c1ae545f15325964b1c958f09ca7a85',
+		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.283.0/data-machine.zip',
+		sha256: 'df3f8c75889879d4906aa7353590b9a286337823c4b3b70f60dbc27dced5e2b4',
 	},
 	{
 		slug: 'intelligence',
@@ -171,7 +171,6 @@ async function setUpHome( logger: Logger< string > ) {
 			);
 			await keepSqliteIntegrationUpdated( site.path );
 			await setUpSite(
-				// Data Machine names the site's default agent after its administrator.
 				{ ...site, adminUsername: 'studio', adminPassword: createPassword() },
 				logger,
 				{ wpVersion: DEFAULT_WORDPRESS_VERSION }
@@ -195,6 +194,10 @@ async function setUpHome( logger: Logger< string > ) {
 	] );
 	if ( exitCode !== 0 ) {
 		throw new Error( `The organization's plugins didn't start: ${ stderr.trim() }` );
+	}
+	const agent = await runHomeWp( [ 'eval', 'studio_add_own_agent();' ] );
+	if ( agent.exitCode !== 0 ) {
+		throw new Error( `WordPress Studio's own agent wasn't added: ${ agent.stderr.trim() }` );
 	}
 	await replaceFile(
 		getReadyPath(),

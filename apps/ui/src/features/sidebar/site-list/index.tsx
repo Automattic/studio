@@ -45,6 +45,8 @@ import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { isLiveSiteId, useWorkspaceSiteLists } from '@/data/queries/use-live-sites';
 import { useSessions } from '@/data/queries/use-sessions';
+import { useSiteChannels } from '@/data/queries/use-site-conversations';
+import { useSidebarOpen } from '@/data/use-sidebar-collapsed';
 import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
 import { useUpdateSitesSortOrder } from '@/data/queries/use-sites';
@@ -80,6 +82,7 @@ import { LiveSiteSection } from './live-site-section';
 import { useProvideCollapseAll } from './collapse-all';
 import { SiteGroupMenu } from './custom-sections';
 import { ChannelRow } from './channel-row';
+import { NativeChannelRow } from './native-channel-row';
 import { SidebarSelection } from './selection';
 import { OrganizationSwitcher } from './organization-switcher';
 import type { SidebarOrganization } from './sidebar-organization';
@@ -312,6 +315,11 @@ export function SiteList( {
 			for ( const place of entry.places ) channelPlaces.set( place.site.id, placement );
 		}
 	}
+	const sidebarOpen = useSidebarOpen();
+	const channelSites = [ ...channelEntries.values() ].flatMap( ( entry ) =>
+		entry.places.map( ( { site } ) => site ).filter( ( site ) => site.liveRemote )
+	);
+	const nativeChannels = useSiteChannels( channelSites, sidebarOpen && active );
 	const pinnedItems = channels
 		? savedPins.filter( ( item ) => ! item.row || channelEntries.has( item.row.site.id ) )
 		: savedPins;
@@ -500,7 +508,30 @@ export function SiteList( {
 		);
 	};
 
-	const activeChannel = activeChatSiteKey && channelPlaces.get( activeChatSiteKey )?.site.id;
+	const activeNativeChannel =
+		params.conversationId &&
+		activeSiteId &&
+		nativeChannels
+			.get( activeSiteId )
+			?.find(
+				( channel ) =>
+					channel.mainConversationId === params.conversationId ||
+					channel.threads.some( ( thread ) => thread.id === params.conversationId )
+			);
+	const activeNativeKey = activeNativeChannel
+		? `${ activeSiteId }/channel/${ activeNativeChannel.id }`
+		: undefined;
+	const revealNativeChannel = useEffectEvent( ( key: string ) => {
+		openSites.current?.();
+		reveal( key );
+	} );
+	useEffect( () => {
+		if ( activeNativeKey ) revealNativeChannel( activeNativeKey );
+	}, [ activeNativeKey ] );
+	const activeChannel =
+		! activeNativeKey && activeChatSiteKey
+			? channelPlaces.get( activeChatSiteKey )?.site.id
+			: undefined;
 	const historyKey = useRouterState( {
 		select: ( state ) => ( activeChannel ? state.location.state.__TSR_key : undefined ),
 	} );
@@ -530,6 +561,7 @@ export function SiteList( {
 			<ChannelRow
 				key={ entry.id }
 				entry={ entry }
+				nativeChannels={ nativeChannels }
 				placement={ placement.site }
 				reorderIds={ placeIds.filter(
 					( id ) => sectionBySite.get( id ) === sectionBySite.get( placement.site.id )
@@ -538,7 +570,12 @@ export function SiteList( {
 				activeSiteId={ activeSiteKey }
 				activeSessionId={ ownsActiveChat && ! showingSite ? activeSessionId : undefined }
 				activeConversationId={ ownsActiveChat && ! showingSite ? params.conversationId : undefined }
-				selected={ !! activeSiteKey && placeIds.includes( activeSiteKey ) && ! showingSite }
+				selected={
+					! activeNativeKey &&
+					!! activeSiteKey &&
+					placeIds.includes( activeSiteKey ) &&
+					! showingSite
+				}
 				expanded={ expanded }
 				loadError={ sessionsError }
 				onToggle={ toggleChannel }
@@ -777,6 +814,30 @@ export function SiteList( {
 			visibleLiveIds.has( site.id ) ||
 			site.id === activeSiteKey
 	);
+	const nativeRows = channelSites.flatMap( ( site ) =>
+		( nativeChannels.get( site.id ) ?? [] ).map( ( channel ) => ( {
+			site,
+			channel,
+			key: `${ site.id }/channel/${ channel.id }`,
+		} ) )
+	);
+	const nativeKeys = nativeRows.map( ( { key } ) => key );
+	const nativeList = nativeRows.length > 0 && (
+		<SidebarMenu>
+			{ nativeRows.map( ( { key, site, channel } ) => (
+				<NativeChannelRow
+					key={ key }
+					site={ site }
+					channel={ channel }
+					activeId={ ! showingSite && activeSiteId === site.id ? params.conversationId : undefined }
+					expanded={ revealed.has( key ) }
+					onToggle={ () => ( revealed.has( key ) ? fold( [ key ] ) : reveal( key ) ) }
+					onExpand={ () => reveal( key ) }
+					onOpen={ onSiteOpen }
+				/>
+			) ) }
+		</SidebarMenu>
+	);
 	const moreLiveSites = visibleSites.length < matching.length;
 	let listContent: ReactNode;
 	const showSkeleton = localMachine && sitesLoading && ! orderedSites.length;
@@ -818,7 +879,9 @@ export function SiteList( {
 		( channels
 			? [ ...channelEntries.values() ].filter( ( entry ) =>
 					entry.places.some( ( row ) => revealed.has( row.site.id ) )
-			  ).length > 1
+			  ).length +
+					nativeKeys.filter( ( key ) => revealed.has( key ) ).length >
+			  1
 			: hasSeveralUnfoldedSites( siteRows, chatsBySite, revealed ) );
 	useProvideCollapseAll( active && canCollapseAll ? collapseAll : undefined );
 
@@ -861,6 +924,7 @@ export function SiteList( {
 			<div className={ clsx( styles.root, className ) }>
 				{ organizationNavigation }
 				{ listContent }
+				{ nativeList }
 			</div>
 		);
 	}
@@ -1052,12 +1116,17 @@ export function SiteList( {
 			id={ mainGroupId }
 			openRef={ openSites }
 			title={ channels ? __( 'Channels' ) : __( 'Sites' ) }
-			itemKeys={ loaded ? ungrouped.map( ( row ) => row.site.id ) : undefined }
-			onFold={ () => fold( ungrouped.flatMap( getPlaceIds ) ) }
-			foldable={ sitesLoading || ungrouped.length > 0 || getFilter() !== 'all' }
+			itemKeys={
+				loaded ? [ ...ungrouped.map( ( row ) => row.site.id ), ...nativeKeys ] : undefined
+			}
+			onFold={ () => fold( [ ...ungrouped.flatMap( getPlaceIds ), ...nativeKeys ] ) }
+			foldable={
+				sitesLoading || ungrouped.length > 0 || nativeRows.length > 0 || getFilter() !== 'all'
+			}
 			action={ renderSiteGroupActions( ungrouped.length ) }
 		>
 			{ listContent }
+			{ nativeList }
 		</SiteListGroup>,
 		...( customSections ?? [] ).map( ( section ) => {
 			const members = siteRows.filter( ( row ) => sectionBySite.get( row.site.id ) === section.id );

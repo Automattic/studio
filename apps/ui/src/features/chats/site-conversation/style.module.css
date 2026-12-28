@@ -4,6 +4,29 @@
 	font-size: var( --text-xs );
 }
 
+.threadLink {
+	display: grid;
+	gap: var( --space-1 );
+	align-self: flex-end;
+	max-inline-size: 100%;
+	padding: var( --space-2 ) var( --space-3 );
+	border: 1px solid var( --border );
+	border-radius: var( --radius-md );
+	color: var( --foreground );
+	font-size: var( --text-sm );
+	overflow-wrap: anywhere;
+}
+
+.threadLink:hover,
+.threadLink:focus-visible {
+	background: var( --muted );
+}
+
+.threadDetails {
+	color: var( --muted-foreground );
+	font-size: var( --text-xs );
+}
+
 .loading {
 	display: flex;
 	align-items: center;

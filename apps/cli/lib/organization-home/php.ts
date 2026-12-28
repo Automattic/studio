@@ -109,18 +109,31 @@ function studio_read_config( $agent_id ) {
 	return studio_run( 'datamachine/get-agent', array( 'agent_id' => $agent_id ) )['agent']['agent_config'] ?? array();
 }
 
-function studio_read_bot_model( $agent_id ) {
-	$config = studio_read_config( $agent_id );
+function studio_read_bot_model( $config ) {
 	$model  = array( 'provider' => (string) ( $config['default_provider'] ?? '' ), 'model' => (string) ( $config['default_model'] ?? '' ) );
 	$home   = DataMachine\\Core\\PluginSettings::getModelForMode( 'chat' );
 	return $model + ( $home['provider'] && $home['model'] ? array( 'fallback' => $home ) : array() );
 }
 
-// The model a bot runs on. Without one, it's the home's default.
-function studio_save_bot_model( $agent_id, $input ) {
+function studio_save_bot_config( $agent_id, $input ) {
 	$config = studio_read_config( $agent_id );
 	$model  = empty( $input['model'] ) ? array() : array( 'default_provider' => $input['provider'] ?? '', 'default_model' => $input['model'] );
 	$wanted = $model + array_diff_key( $config, array( 'default_provider' => 1, 'default_model' => 1 ) );
+	if ( isset( $input['icon'] ) ) {
+		unset( $wanted['icon_url'] );
+		if ( '' !== $input['icon'] ) {
+			$bytes = base64_decode( substr( $input['icon'], strlen( 'data:image/png;base64,' ) ), true );
+			$image = $bytes ? getimagesizefromstring( $bytes ) : false;
+			if ( ! $image || IMAGETYPE_PNG !== $image[2] || 64 !== $image[0] || 64 !== $image[1] ) {
+				throw new Exception( __( 'Invalid bot picture.' ) );
+			}
+			$upload = wp_upload_bits( 'bot-' . wp_generate_uuid4() . '.png', null, $bytes );
+			if ( $upload['error'] ) {
+				throw new Exception( $upload['error'] );
+			}
+			$wanted['icon_url'] = $upload['url'];
+		}
+	}
 	if ( $wanted != $config ) {
 		studio_run( 'datamachine/update-agent', array( 'agent_id' => $agent_id, 'agent_config' => $wanted ) );
 	}
@@ -155,14 +168,15 @@ function studio_list_bots() {
 		return str_starts_with( $type, 'image/' ) && $image ? "data:$type;base64," . base64_encode( $image ) : '';
 	};
 	$listed = array_values( array_map( static function ( $bot ) use ( $icon, $policies, $sites ) {
-		$files = studio_list_files( $bot['agent_id'] );
+		$files  = studio_list_files( $bot['agent_id'] );
+		$config = studio_read_config( $bot['agent_id'] );
 		return array(
 			'id'    => $bot['agent_slug'],
 			'name'  => $bot['agent_name'],
 			'job'   => studio_read_instructions( $bot['agent_id'], 'Job' ),
-			'icon'  => $icon( $files['agent']['icon_url'] ?? '' ),
+			'icon'  => $icon( $config['icon_url'] ?? '' ),
 			'files' => $files['files'] ?? array(),
-		) + studio_read_bot_model( $bot['agent_id'] )
+		) + studio_read_bot_model( $config )
 			+ studio_read_answers( $policies[ 'agent:' . $bot['agent_slug'] ] )
 			+ ( isset( $sites[ $bot['agent_slug'] ] ) ? array( 'sites' => $sites[ $bot['agent_slug'] ] ) : array() );
 	}, $bots ) );
@@ -173,7 +187,7 @@ function studio_list_bots() {
 		studio_write_instructions( $studio['agent_id'], 'Identity', 'WordPress Studio gives you your instructions. What this file says adds to them.' );
 	}
 	$listed[] = array( 'id' => 'studio', 'name' => 'WordPress Studio', 'files' => studio_list_files( $studio['agent_id'] )['files'] ?? array() )
-		+ studio_read_bot_model( $studio['agent_id'] )
+		+ studio_read_bot_model( studio_read_config( $studio['agent_id'] ) )
 		+ studio_read_answers( $policies['agent:studio'] );
 	return $listed;
 }
@@ -214,7 +228,7 @@ function studio_save_bot( $input ) {
 		return studio_list_bots();
 	}
 	if ( 'studio' === ( $input['id'] ?? '' ) ) {
-		studio_save_bot_model( studio_get_agents()['studio']['agent_id'], $input );
+		studio_save_bot_config( studio_get_agents()['studio']['agent_id'], array_diff_key( $input, array( 'icon' => 1 ) ) );
 		return studio_list_bots();
 	}
 	if ( ! empty( $input['id'] ) ) {
@@ -229,7 +243,7 @@ function studio_save_bot( $input ) {
 		if ( studio_read_instructions( $bot['agent_id'], 'Job' ) !== $input['job'] ) {
 			studio_write_instructions( $bot['agent_id'], 'Job', $input['job'] );
 		}
-		studio_save_bot_model( $bot['agent_id'], $input );
+		studio_save_bot_config( $bot['agent_id'], $input );
 		studio_save_bot_sites( $input['id'], $input['sites'] ?? array() );
 		return studio_list_bots();
 	}
@@ -245,7 +259,7 @@ function studio_save_bot( $input ) {
 	try {
 		studio_write_instructions( $agent_id, 'Identity', studio_introduce( $input['name'] ) );
 		studio_write_instructions( $agent_id, 'Job', $input['job'] );
-		studio_save_bot_model( $agent_id, $input );
+		studio_save_bot_config( $agent_id, $input );
 		studio_save_bot_sites( $slug, $input['sites'] ?? array() );
 	} catch ( Throwable $error ) {
 		studio_delete_bot( $slug );

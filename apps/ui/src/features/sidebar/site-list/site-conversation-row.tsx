@@ -9,11 +9,13 @@ export function SiteConversationRow( {
 	conversation,
 	active,
 	onOpen,
+	thread,
 }: {
 	siteId: string;
 	conversation: SiteConversationSummary;
 	active: boolean;
 	onOpen?: () => void;
+	thread?: boolean;
 } ) {
 	const navigate = useNavigate();
 	return (
@@ -22,7 +24,7 @@ export function SiteConversationRow( {
 				inset
 				active={ active }
 				aria-current={ active ? 'page' : undefined }
-				aria-description={ __( 'Conversation on the site' ) }
+				aria-description={ thread ? __( 'Thread on the site' ) : __( 'Conversation on the site' ) }
 				onClick={ () => {
 					onOpen?.();
 					void navigate( {
@@ -31,8 +33,11 @@ export function SiteConversationRow( {
 					} );
 				} }
 			>
-				<SidebarMenuLabel>{ conversation.title || __( 'Untitled conversation' ) }</SidebarMenuLabel>
-				{ ! active && isSiteConversationUnread( siteId, conversation ) ? (
+				<SidebarMenuLabel>
+					{ conversation.title ||
+						( thread ? __( 'Untitled thread' ) : __( 'Untitled conversation' ) ) }
+				</SidebarMenuLabel>
+				{ ! active && isSiteConversationUnread( siteId, conversation, thread ) ? (
 					<NotificationDot position="end" label={ __( 'Unread' ) } />
 				) : null }
 			</SidebarMenuButton>

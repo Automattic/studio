@@ -34,6 +34,7 @@ function open( approval: Partial< SiteApproval > = {} ) {
 		}
 	);
 	connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+		if ( action === 'listChannels' ) return null;
 		if ( action === 'approvals' ) return approvals;
 		if ( action !== 'resolveApproval' ) return { members: [], canUpdate: false };
 		approvals = [];

@@ -47,6 +47,7 @@ import { LocalRowMenuItems, SiteRowActionsMenu, SiteRowMenu } from './site-row-m
 import styles from './style.module.css';
 import type { SiteEntry } from './sidebar-collections';
 import type { SiteDetails } from '@/data/core';
+import type { SiteChannel } from '@studio/providers';
 import type { ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
 const WEEK = 7 * 24 * 60 * 60 * 1000;
@@ -150,6 +151,7 @@ function LiveChannelMenu( props: ComponentProps< typeof LocalChannelMenu > ) {
 
 export function ChannelRow( {
 	entry,
+	nativeChannels,
 	placement,
 	reorderIds,
 	activeSiteId,
@@ -164,6 +166,7 @@ export function ChannelRow( {
 	onSiteOpen,
 }: {
 	entry: SiteEntry;
+	nativeChannels: ReadonlyMap< string, SiteChannel[] | null | undefined >;
 	placement: SiteDetails;
 	reorderIds: string[];
 	activeSiteId?: string;
@@ -186,21 +189,48 @@ export function ChannelRow( {
 	const pressed = useRowPressed( key );
 	const sidebarOpen = useSidebarOpen();
 	const isPreview = !! itemProps?.[ 'data-reorder-preview' ];
-	const conversations = useChannelConversations( sites, sidebarOpen && ! isPreview );
+	const belongsToChannel = ( siteId: string, id: string, channelId?: string ) => {
+		const channels = nativeChannels.get( siteId );
+		return (
+			!! channels?.length &&
+			( !! channelId ||
+				channels.some(
+					( channel ) =>
+						channel.mainConversationId === id ||
+						channel.threads.some( ( thread ) => thread.id === id )
+				) )
+		);
+	};
+	const listedConversations = useChannelConversations( sites, sidebarOpen && ! isPreview );
+	const conversations = listedConversations.filter(
+		( { siteId, conversation } ) =>
+			! belongsToChannel( siteId, conversation.id, conversation.channelId )
+	);
 	const unlistedConversationSite =
 		activeConversationId &&
 		! isPreview &&
-		! conversations.some(
+		! listedConversations.some(
 			( { siteId, conversation } ) =>
 				siteId === activeSiteId && conversation.id === activeConversationId
 		)
-			? sites.find( ( place ) => place.id === activeSiteId )
+			? sites.find(
+					( place ) =>
+						place.id === activeSiteId && ! belongsToChannel( place.id, activeConversationId )
+			  )
 			: undefined;
 	const { data: unlistedConversation } = useSiteConversation(
 		unlistedConversationSite,
 		activeConversationId ?? ''
 	);
-	if ( unlistedConversationSite && unlistedConversation ) {
+	if (
+		unlistedConversationSite &&
+		unlistedConversation &&
+		! belongsToChannel(
+			unlistedConversationSite.id,
+			unlistedConversation.id,
+			unlistedConversation.channelId
+		)
+	) {
 		conversations.push( {
 			siteId: unlistedConversationSite.id,
 			conversation: { id: unlistedConversation.id, updatedAt: unlistedConversation.updatedAt },
@@ -232,25 +262,27 @@ export function ChannelRow( {
 	};
 	const threads = [
 		...entry.places.flatMap( ( row ) =>
-			row.chats.map( ( chat ) => ( {
-				key: `chat:${ chat.id }`,
-				title: getSessionTitle( chat ),
-				updatedAt: chat.updatedAt,
-				unread: !! chat.unread && chat.id !== activeSessionId,
-				active: chat.id === activeSessionId,
-				waiting: waitingIds.includes( chat.id ),
-				open: () => void openSiteChat( row.site.id, chat.id ),
-				render: () => (
-					<ChatRow
-						key={ chat.id }
-						session={ chat }
-						nested
-						hideActions
-						active={ chat.id === activeSessionId }
-						onOpen={ onSiteOpen }
-					/>
-				),
-			} ) )
+			row.chats
+				.filter( ( chat ) => ! belongsToChannel( row.site.id, chat.id ) )
+				.map( ( chat ) => ( {
+					key: `chat:${ chat.id }`,
+					title: getSessionTitle( chat ),
+					updatedAt: chat.updatedAt,
+					unread: !! chat.unread && chat.id !== activeSessionId,
+					active: chat.id === activeSessionId,
+					waiting: waitingIds.includes( chat.id ),
+					open: () => void openSiteChat( row.site.id, chat.id ),
+					render: () => (
+						<ChatRow
+							key={ chat.id }
+							session={ chat }
+							nested
+							hideActions
+							active={ chat.id === activeSessionId }
+							onOpen={ onSiteOpen }
+						/>
+					),
+				} ) )
 		),
 		...conversations.map( ( { siteId, conversation } ) => {
 			const active = siteId === activeSiteId && conversation.id === activeConversationId;

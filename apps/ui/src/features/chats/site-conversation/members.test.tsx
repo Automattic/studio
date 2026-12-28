@@ -40,6 +40,7 @@ async function openMembers( canUpdate: boolean ) {
 	};
 	const failures: Error[] = [];
 	connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+		if ( action === 'listChannels' ) return null;
 		if ( action === 'members' ) return structuredClone( site );
 		if ( action === 'approvals' ) return [];
 		const failure = failures.shift();

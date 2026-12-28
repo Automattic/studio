@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { STUDIO_BOT } from '@studio/common/sites/bots';
 import { expect, it, vi } from 'vitest';
 import { composerText, setComposerText } from '@/test/composer-input';
 import {
@@ -52,7 +53,7 @@ it( 'mentions the organization’s bots and credits each reply in a group chat',
 			getOrganizationBots: async () => [
 				{ ...ledger, icon: ICON },
 				{ id: 'baker', name: 'Baker', sites: [ 'elsewhere' ] },
-				{ id: 'studio', name: 'WordPress Studio' },
+				STUDIO_BOT,
 			],
 			getSiteAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
 		}
@@ -60,7 +61,9 @@ it( 'mentions the organization’s bots and credits each reply in a group chat',
 	renderApp( { connector, path: '/sessions/chat' } );
 	expect( await screen.findByText( 'Who pays on the 9th?' ) ).toBeVisible();
 	expect( screen.getAllByText( 'Ledger' ) ).toHaveLength( 1 );
-	expect( screen.getByText( 'Studio' ).nextElementSibling ).toHaveTextContent( 'Any time.' );
+	const studioReply = screen.getByText( STUDIO_BOT.name );
+	expect( studioReply.nextElementSibling ).toHaveTextContent( 'Any time.' );
+	expect( avatar( studioReply ) ).toBe( STUDIO_BOT.icon );
 	expect( screen.getByText( 'Booker' ).nextElementSibling ).toHaveTextContent( 'Booked.' );
 	await waitFor( () => expect( avatar( screen.getByText( 'Ledger' ) ) ).toBe( ICON ) );
 	// Who answers and on which model is each bot's own.
@@ -130,7 +133,7 @@ it( 'sets when a running site’s bot answers in a new local chat', async () => 
 			sites: [ makeSite( { id: 'local', running: true } ) ],
 		},
 		{
-			getOrganizationBots: async () => [ { id: 'studio', name: 'WordPress Studio' } ],
+			getOrganizationBots: async () => [ STUDIO_BOT ],
 			getSiteAgents: async () => [ { id: 'ledger', name: 'Ledger' } ],
 			getOrganizationChatMembers: async () => ( {
 				studio: { policy: { respond: 'always' }, overrides: {} },
@@ -142,7 +145,9 @@ it( 'sets when a running site’s bot answers in a new local chat', async () => 
 	await user.click( await screen.findByRole( 'button', { name: 'Members' } ) );
 	const dialog = within( await screen.findByRole( 'dialog', { name: 'Members' } ) );
 	await dialog.findByText( TEST_USER.displayName );
-	expect( dialog.getByRole( 'button', { name: 'WordPress Studio Bot' } ) ).toBeVisible();
+	expect( avatar( dialog.getByRole( 'button', { name: 'WordPress Studio Bot' } ) ) ).toBe(
+		STUDIO_BOT.icon
+	);
 	expect( dialog.queryByRole( 'combobox' ) ).not.toBeInTheDocument();
 	expect( connector.createSession ).not.toHaveBeenCalled();
 	await user.click( dialog.getByRole( 'button', { name: 'Ledger Bot' } ) );

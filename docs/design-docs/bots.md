@@ -240,7 +240,7 @@ A channel's purpose comes from its site or topic, not from the bots in it. Bots 
 
 A private one-to-one chat with a bot is a conversation without a channel.
 
-**Direct messages** _(planned)_ are private conversations between two members of the organization: two people, or a person and a bot ([agents-api#760](https://github.com/Automattic/agents-api/pull/760), [#7255](https://github.com/Automattic/studio/issues/7255)).
+**Direct messages** _(planned)_ are private conversations between two members of the organization: two people, or a person and a bot ([agents-api#760](https://github.com/Automattic/agents-api/pull/760), [#7255](https://github.com/Automattic/studio/issues/7255)). Agents API has them; WordPress Studio gets them after channels and teams work well.
 
 - There is one for each pair, whoever opens it first, and each person sees the other's name on it.
 - Only those two can read it, and nobody can be added. Bringing in someone else takes a channel. The site's admins get no special access to it in the app.
@@ -469,7 +469,6 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
 - [ ] Channels without a site on the person's computer
-- [ ] Direct messages with a bot or a person in the sidebar ([#7255](https://github.com/Automattic/studio/issues/7255))
 - [ ] Changing a bot's answering settings by asking it
 - [ ] Channels linked to several sites and accounts
 - [ ] **Add bot** on a live site
@@ -481,7 +480,7 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 
 **3. The WordPress Studio bot in a live site's conversations** ([#6984](https://github.com/Automattic/studio/pull/6984), draft). The site keeps the conversation and hands the turn to the app on its owner's computer.
 
-[External bots](#external-bots) come after all of this. Blueprints, live updates and channels in WP Admin have no place in the order yet.
+[External bots](#external-bots) come after all of this. Blueprints, live updates, direct messages and channels in WP Admin have no place in the order yet.
 
 ### Bots on a server
 

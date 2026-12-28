@@ -62,6 +62,15 @@
 	color: var( --muted-foreground );
 }
 
+.channelForm {
+	display: grid;
+	gap: var( --space-4 );
+}
+
+.channelOptions {
+	justify-self: start;
+}
+
 .members {
 	display: contents;
 }

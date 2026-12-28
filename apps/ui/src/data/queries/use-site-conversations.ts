@@ -18,7 +18,10 @@ import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 import type { SiteConversation, SiteConversationSummary, SiteDetails } from '@/data/core';
 import type {
 	SiteChannel,
+	SiteChannelAction,
+	SiteChannelSettings,
 	SiteChannelThreadsPage,
+	SiteMembers,
 	SiteConversationMessage,
 } from '@studio/providers';
 
@@ -248,6 +251,128 @@ export function useOpenChannel() {
 				) ?? data
 		);
 		return id;
+	};
+}
+
+function useChannelAction() {
+	const connector = useConnector();
+	return (
+		site: SiteDetails,
+		action: SiteChannelAction | 'members',
+		input: Record< string, string >
+	) => {
+		const { provider, site: remoteSite } = site.liveRemote!;
+		return connector.runSitesAction( provider, action, {
+			site: String( remoteSite.id ),
+			...input,
+		} );
+	};
+}
+
+export function useCheckChannelAccess() {
+	const open = useOpenChannel();
+	const run = useChannelAction();
+	return async ( site: SiteDetails, channel: SiteChannel ) => {
+		const conversation = await open( site, channel );
+		const { canUpdate } = ( await run( site, 'members', { conversation } ) ) as SiteMembers;
+		return canUpdate;
+	};
+}
+
+export function useSaveChannel() {
+	const client = useQueryClient();
+	const run = useChannelAction();
+	return async (
+		site: SiteDetails,
+		changes: Partial< SiteChannelSettings >,
+		channelId?: string
+	) => {
+		const { botReplies, ...fields } = changes;
+		const saved = ( await run( site, channelId ? 'updateChannel' : 'createChannel', {
+			...( channelId && { channel: channelId } ),
+			...fields,
+			...( botReplies !== undefined && { threads: botReplies ?? 'null' } ),
+		} ) ) as Omit< SiteChannel, 'threads' >;
+		const key = channelsKey( site.id );
+		await client.cancelQueries( { queryKey: key, exact: true } );
+		client.setQueryData< SiteChannel[] >( key, ( channels = [] ) => {
+			if ( ! channels?.some( ( row ) => row.id === saved.id ) ) {
+				return [ { ...saved, threads: [] }, ...( channels ?? [] ) ];
+			}
+			return channels.map( ( row ) => ( row.id === saved.id ? { ...row, ...saved } : row ) );
+		} );
+		return { ...saved, threads: [] };
+	};
+}
+
+export function useSiteBotReplyDefault( site: SiteDetails, channel?: SiteChannel ) {
+	const options = useSiteChannelOptions( false );
+	const { data } = useQuery( options( site ) );
+	const current = data?.find( ( row ) => row.id === channel?.id ) ?? channel;
+	if ( current?.botReplies === null && current.effectiveBotReplies ) {
+		return current.effectiveBotReplies;
+	}
+	const parent = current?.parentId
+		? data?.find( ( row ) => row.id === current.parentId )
+		: undefined;
+	// The API exposes the effective setting on channels, not the site's option on its own.
+	return (
+		parent?.botReplies ??
+		data?.find(
+			( row ) => ! row.parentId && row.botReplies === null && row.effectiveBotReplies != null
+		)?.effectiveBotReplies
+	);
+}
+
+export function useStartChannelThread() {
+	const client = useQueryClient();
+	const run = useChannelAction();
+	return async (
+		site: SiteDetails,
+		channel: SiteChannel,
+		conversation: string,
+		message: string
+	) => {
+		const parentKey = conversationKey( site.id, conversation );
+		const existing = client
+			.getQueryData< SiteConversation >( parentKey )
+			?.messages.find( ( row ) => row.id === message )?.thread;
+		if ( existing ) return existing.id;
+		const thread = ( await run( site, 'startChannelThread', {
+			conversation,
+			message,
+		} ) ) as NonNullable< SiteConversation[ 'messages' ][ number ][ 'thread' ] >;
+		const key = channelsKey( site.id );
+		const pages = threadPagesKey( site.id, channel.id );
+		await Promise.all(
+			[ key, parentKey, pages ].map( ( queryKey ) =>
+				client.cancelQueries( { queryKey, exact: true } )
+			)
+		);
+		client.setQueryData< SiteChannel[] | null >(
+			key,
+			( channels ) =>
+				channels?.map( ( row ) =>
+					row.id === channel.id
+						? {
+								...row,
+								threads: [ thread, ...row.threads.filter( ( item ) => item.id !== thread.id ) ],
+						  }
+						: row
+				) ?? channels
+		);
+		client.setQueryData< SiteConversation >(
+			parentKey,
+			( current ) =>
+				current && {
+					...current,
+					messages: current.messages.map( ( row ) =>
+						row.id === message ? { ...row, thread } : row
+					),
+				}
+		);
+		void client.invalidateQueries( { queryKey: pages, exact: true } );
+		return thread.id;
 	};
 }
 

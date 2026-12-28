@@ -18,6 +18,7 @@ import {
 	useOpenChannel,
 	useSendToSiteConversation,
 	useSiteConversation,
+	useStartChannelThread,
 } from '@/data/queries/use-site-conversations';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
 import conversationStyles from '@/features/chats/session-view/conversation/style.module.css';
@@ -28,6 +29,7 @@ import sessionStyles from '@/features/chats/session-view/style.module.css';
 import { useAnchoredScroll } from '@/features/chats/session-view/use-anchored-scroll';
 import { Composer, hasComposerDraft, pendingComposerDraftSlot } from '@/features/composer';
 import { ApprovalCard } from './approval-card';
+import { ChannelActions } from './channel-actions';
 import { ChannelThreads } from './channel-threads';
 import { ThreadActions } from './thread-actions';
 import { MembersButton, MembersDialog } from './members';
@@ -132,6 +134,25 @@ export function SiteConversationView( {
 	const threadName = data?.title || joinedThread?.title || __( 'Untitled thread' );
 	const openChannel = useOpenChannel();
 	const navigate = useNavigate();
+	const startThread = useStartChannelThread();
+	const startingThreads = useRef( new Set< string >() );
+	const openMessageThread = async ( messageId: string, thread?: Message[ 'thread' ] ) => {
+		if ( ! site || ! channel ) return;
+		const key = `${ conversationId }/${ messageId }`;
+		if ( startingThreads.current.has( key ) ) return;
+		startingThreads.current.add( key );
+		try {
+			const id = thread?.id ?? ( await startThread( site, channel, conversationId, messageId ) );
+			await navigate( {
+				to: '/sites/$siteId/conversations/$conversationId',
+				params: { siteId, conversationId: id },
+			} );
+		} catch ( error ) {
+			toast.error( __( 'Couldn’t start the thread' ), { description: errorMessage( error ) } );
+		} finally {
+			startingThreads.current.delete( key );
+		}
+	};
 	const [ openingChannel, setOpeningChannel ] = useState( false );
 	const threadsButton = useRef< HTMLButtonElement >( null );
 	const [ browsing, setBrowsing ] = useState< string >();
@@ -271,6 +292,11 @@ export function SiteConversationView( {
 									>
 										{ __( 'Threads' ) }
 									</ToolbarButton>
+									<ChannelActions
+										key={ `${ site.id }/${ channel.id }` }
+										site={ site }
+										channel={ channel }
+									/>
 									{ browsing === conversationId && (
 										<ChannelThreads
 											site={ site }
@@ -352,22 +378,33 @@ export function SiteConversationView( {
 								{ first.role === 'user' && first.author ? (
 									<span className={ styles.author }>{ first.author }</span>
 								) : null }
-								{ [ first, ...rest ].map( ( { id, role, text, thread } ) => (
-									<Fragment key={ id }>
-										{ role === 'user' ? (
-											<UserTurn entryId={ id } showActions text={ text } />
-										) : (
-											<AssistantText
-												entryId={ id }
-												text={ text }
-												messageText={ text }
-												copyText={ text }
-												agentName={ id === first.id ? agentName( first.agent ) : undefined }
-											/>
-										) }
-										{ thread && <ThreadLink siteId={ siteId } thread={ thread } /> }
-									</Fragment>
-								) ) }
+								{ [ first, ...rest ].map( ( { id, role, text, thread } ) => {
+									const threadAction = isChannel
+										? { open: !! thread, run: () => void openMessageThread( id, thread ) }
+										: undefined;
+									return (
+										<Fragment key={ id }>
+											{ role === 'user' ? (
+												<UserTurn
+													entryId={ id }
+													showActions
+													text={ text }
+													threadAction={ threadAction }
+												/>
+											) : (
+												<AssistantText
+													entryId={ id }
+													text={ text }
+													messageText={ text }
+													copyText={ text }
+													threadAction={ threadAction }
+													agentName={ id === first.id ? agentName( first.agent ) : undefined }
+												/>
+											) }
+											{ thread && <ThreadLink siteId={ siteId } thread={ thread } /> }
+										</Fragment>
+									);
+								} ) }
 							</div>
 						) ) }
 						{ site &&

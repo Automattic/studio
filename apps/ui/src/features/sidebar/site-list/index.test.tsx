@@ -232,10 +232,7 @@ describe( 'sidebar organizations', () => {
 			expect(
 				group( 'Pinned' ).queryByRole( 'button', { name: 'Outside pin' } )
 			).not.toBeInTheDocument();
-			expect( group( 'Recent' ).getByRole( 'button', { name: 'Local recent' } ) ).toBeVisible();
-			expect(
-				group( 'Recent' ).queryByRole( 'button', { name: 'Outside recent' } )
-			).not.toBeInTheDocument();
+			expect( screen.queryByRole( 'group', { name: 'Recent' } ) ).not.toBeInTheDocument();
 		};
 		await expectLiveScope();
 		view.unmount();
@@ -362,7 +359,7 @@ describe( 'Sites workspace', () => {
 		await view.user.keyboard( '{Escape}' );
 		await view.user.click( pair );
 		await waitFor( () =>
-			expect( decodeURIComponent( view.history.location.pathname ) ).toBe( '/sites/wpcom:41/new' )
+			expect( decodeURIComponent( view.history.location.pathname ) ).toBe( '/sites/wpcom:41' )
 		);
 
 		const navigation = () =>
@@ -371,7 +368,7 @@ describe( 'Sites workspace', () => {
 		expect( await screen.findByRole( 'heading', { name: 'Sites' } ) ).toBeVisible();
 		await view.user.click( within( navigation() ).getByRole( 'button', { name: 'Forward' } ) );
 		await waitFor( () =>
-			expect( decodeURIComponent( view.history.location.pathname ) ).toBe( '/sites/wpcom:41/new' )
+			expect( decodeURIComponent( view.history.location.pathname ) ).toBe( '/sites/wpcom:41' )
 		);
 		await openSites( view.user );
 		await screen.findByRole( 'heading', { name: 'Sites' } );
@@ -537,7 +534,7 @@ describe( 'sidebar site list', () => {
 		} );
 		await act( () => history.push( '/sessions/latest' ) );
 		const local = await siteButton( 'My site' );
-		const chats = within( await screen.findByRole( 'group', { name: 'My site chats' } ) );
+		const chats = within( await screen.findByRole( 'group', { name: 'General threads' } ) );
 		expect( local ).toHaveAttribute( 'aria-expanded', 'true' );
 		expect(
 			chats.getByRole( 'button', { name: 'Prompt of latest', current: 'page' } )
@@ -548,11 +545,9 @@ describe( 'sidebar site list', () => {
 		await act( () => history.push( '/sessions/live-chat' ) );
 		const live = await siteButton( 'North Studio' );
 		await waitFor( () => expect( live ).toHaveAttribute( 'aria-expanded', 'true' ) );
-		live.focus();
-		await user.tab(); // New chat.
-		await user.tab(); // Menu.
-		await user.tab(); // First chat.
-		expect( screen.getByRole( 'button', { name: 'Live chat', current: 'page' } ) ).toHaveFocus();
+		expect(
+			await screen.findByRole( 'button', { name: 'Live chat', current: 'page' } )
+		).toBeVisible();
 	} );
 
 	it( 'opens and reorders the Live copy independently of the Local copy', async () => {
@@ -568,9 +563,10 @@ describe( 'sidebar site list', () => {
 			entry.compareDocumentPosition( running ) & Node.DOCUMENT_POSITION_FOLLOWING
 		).toBeTruthy();
 		await user.click( entry );
-		await waitFor( () =>
-			expect( decodeURIComponent( history.location.pathname ) ).toBe( '/sites/wpcom:41/new' )
-		);
+		await waitFor( () => expect( history.location.pathname ).toMatch( /^\/sessions\// ) );
+		expect( await connector.getSessions() ).toEqual( [
+			expect.objectContaining( { ownerSiteId: 'wpcom:41', isChannelMain: true } ),
+		] );
 		const channel = await siteButton( 'North Studio' );
 		channel.focus();
 		expect( channel ).toHaveFocus();
@@ -584,7 +580,7 @@ describe( 'sidebar site list', () => {
 		).toBeTruthy();
 	} );
 
-	it( 'lists each copy’s chats separately, pages them, and reopens a quiet chat from Recent', async () => {
+	it( 'lists each copy’s chats separately and pages older local threads', async () => {
 		const updatedAt = ago( 1 );
 		const { user, history } = await setup( {
 			path: '/sessions/quiet',
@@ -611,7 +607,7 @@ describe( 'sidebar site list', () => {
 				...[ 3, 4, 5, 6 ].map( ( day ) => chat( String( day ), ago( day ) ) ),
 			],
 		} );
-		const local = within( await screen.findByRole( 'group', { name: 'My site chats' } ) );
+		const local = within( await screen.findByRole( 'group', { name: 'General threads' } ) );
 		expect(
 			local.getByRole( 'button', { name: 'Prompt of quiet', current: 'page' } )
 		).toBeVisible();
@@ -619,6 +615,9 @@ describe( 'sidebar site list', () => {
 		expect( local.getByRole( 'button', { name: 'Prompt of oldest' } ) ).toBeVisible();
 		await user.click( await siteButton( 'North Studio' ) );
 		const live = within( await siteRow( 'North Studio' ) );
+		await user.click(
+			await live.findByRole( 'button', { name: 'Earlier chats', expanded: false } )
+		);
 		expect( await live.findByRole( 'button', { name: 'On the site' } ) ).toBeVisible();
 		expect( live.getByRole( 'button', { name: 'Live chat' } ) ).toBeVisible();
 		expect( live.queryByRole( 'button', { name: 'Prompt of quiet' } ) ).not.toBeInTheDocument();
@@ -626,12 +625,7 @@ describe( 'sidebar site list', () => {
 		expect(
 			await live.findByRole( 'button', { name: 'On the site', current: 'page' } )
 		).toBeVisible();
-		const recent = within( screen.getByRole( 'group', { name: 'Recent' } ) );
-		await user.click( recent.getByRole( 'button', { name: 'Prompt of quiet' } ) );
-		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/quiet' ) );
-		expect(
-			recent.getByRole( 'button', { name: 'Prompt of quiet', current: 'page' } )
-		).toBeVisible();
+		expect( history.location.pathname ).toContain( '/conversations/remote' );
 	} );
 
 	it.each( [ 'unavailable', 'failed' ] )(
@@ -676,6 +670,9 @@ describe( 'sidebar site list', () => {
 			} );
 			await user.click( await siteButton( 'North Studio' ) );
 			const direct = within( await siteRow( 'North Studio' ) );
+			await user.click(
+				await direct.findByRole( 'button', { name: 'Earlier chats', expanded: false } )
+			);
 			expect( await direct.findByRole( 'button', { name: 'Direct chat' } ) ).toBeVisible();
 			expect(
 				connector.runSitesAction.mock.calls.filter( ( [ , action ] ) => action === 'listChannels' )
@@ -749,7 +746,9 @@ describe( 'sidebar site list', () => {
 		expect( added ).not.toBeInTheDocument();
 		await act( () => history.push( '/sites/wpcom%3A41/conversations/lunch' ) );
 		const threads = within( await site.findByRole( 'group', { name: 'Kitchen threads' } ) );
-		expect( threads.getByRole( 'button', { name: 'Lunch plans', current: 'page' } ) ).toBeVisible();
+		expect(
+			await threads.findByRole( 'button', { name: 'Lunch plans', current: 'page' } )
+		).toBeVisible();
 	} );
 
 	it( 'marks only what the channel lists, and lists the thread of a mention', async () => {
@@ -982,17 +981,17 @@ describe( 'sidebar site list', () => {
 		const waiting = { name: 'WordPress Studio needs an answer.' };
 		expect( within( site ).getByLabelText( 'Unread' ) ).toBeVisible();
 		expect( within( site ).getByRole( 'status', waiting ) ).toBeVisible();
-		const newChat = screen.getByRole( 'button', { name: 'New chat for My site' } );
-		expect( newChat ).toBeEnabled();
+		expect(
+			screen.queryByRole( 'button', { name: 'New chat for My site' } )
+		).not.toBeInTheDocument();
 		expect( within( site ).getByRole( 'button', { name: 'Start My site' } ) ).toBeVisible();
 		await user.click( await siteButton( 'My site' ) );
-		const threads = within( await screen.findByRole( 'group', { name: 'My site chats' } ) );
+		const threads = within( await screen.findByRole( 'group', { name: 'General threads' } ) );
 		expect( threads.getByLabelText( 'Unread' ) ).toBeVisible();
 		expect( threads.getByRole( 'status', waiting ) ).toBeVisible();
 		expect( within( site ).getAllByLabelText( 'Unread' ) ).toHaveLength( 1 );
-		await user.click( newChat );
 		expect(
-			await screen.findByRole( 'button', { name: 'My site', current: 'page' } )
+			await within( site ).findByRole( 'button', { name: 'General', current: 'page' } )
 		).toBeVisible();
 	} );
 

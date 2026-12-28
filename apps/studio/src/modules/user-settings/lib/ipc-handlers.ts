@@ -83,6 +83,9 @@ export async function setUserPreferences(
 	const parsed = userPreferencesPatchSchema.parse( patch );
 	await writeUserPreferences( parsed, { sitesRoot: defaultSitePath, recordTracksEvent } );
 	if ( parsed.experimentalFeatureChange ) {
+		if ( parsed.experimentalFeatureChange.id === 'multiplayer' ) {
+			void import( 'src/menu' ).then( ( { setupMenu } ) => setupMenu() );
+		}
 		void stopOrganizationWhenOff( executeCliCommand ).catch( ( error ) => console.error( error ) );
 	}
 	if ( parsed.colorScheme !== undefined ) {

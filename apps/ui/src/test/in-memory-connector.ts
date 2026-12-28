@@ -450,16 +450,20 @@ export function createInMemoryConnector(
 			return session.summary;
 		},
 		createSession: async ( siteId, remoteSite, channelId, isChannelMain ) => {
-			if ( channelId && isChannelMain ) {
+			if ( isChannelMain ) {
 				const existing = state.sessions.find(
-					( { summary } ) => summary.isChannelMain && summary.channelId === channelId
+					( { summary } ) =>
+						summary.isChannelMain &&
+						summary.channelId === channelId &&
+						summary.ownerSiteId === ( remoteSite?.id ?? siteId )
 				);
 				if ( existing ) return existing.summary;
 			}
 			const site = state.sites.find( ( entry ) => entry.id === siteId );
 			const summary = makeSession( {
 				id: `session-${ nextId++ }`,
-				...( channelId && { channelId, ...( isChannelMain && { isChannelMain } ) } ),
+				...( channelId && { channelId } ),
+				...( isChannelMain && { isChannelMain } ),
 				ownerSiteId: remoteSite?.id ?? site?.id,
 				ownerSitePath: site?.path,
 				ownerSiteName: remoteSite?.name ?? site?.name,

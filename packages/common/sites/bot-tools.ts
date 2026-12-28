@@ -19,7 +19,12 @@ export const BOT_TOOL_CHOICES = {
 	saveKnowledge: { group: 'own', tools: [ 'save_knowledge' ] },
 	automations: {
 		group: 'own',
-		tools: [ 'list_automations', 'save_automation', 'change_automation' ],
+		tools: [
+			'list_automations',
+			'list_automation_sources',
+			'save_automation',
+			'change_automation',
+		],
 	},
 	skills: { group: 'own', tools: [ 'Skill' ] },
 	readFiles: { group: 'read', tools: [ 'Read', 'Grep', 'Glob', 'Ls' ] },

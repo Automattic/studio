@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { applyToolPolicy } from '@studio/agent/core/tool-policy';
+import { resolveConversationTools } from '@studio/agent/node/tools';
+import { BOT_TOOL_CHOICES } from '@studio/common/sites/bot-tools';
+import { createFakeHost } from './fake-host';
 
 const execute = vi.fn( async () => ( { content: [], details: undefined } ) );
 const NAMES = [
@@ -20,6 +23,32 @@ const limit = ( policy: unknown ) =>
 const READ = { mode: 'allow', tools: [], categories: [ 'studio-own', 'studio-read' ] };
 
 describe( 'a bot’s tool policy', () => {
+	it( 'can name every tool of a chat on the Bots screen', () => {
+		const offered = Object.values( BOT_TOOL_CHOICES ).flatMap( ( { tools } ): string[] => tools );
+		const host = {
+			...createFakeHost(),
+			ui: {},
+			sendFeedback: vi.fn(),
+			completer: {},
+			imageGenerator: {},
+			agentDesigns: true,
+		};
+		const tools = resolveConversationTools( host as never, {
+			chatScope: { siteId: 'site', sessionId: 'chat' },
+			bot: { name: 'Ledger', saveMemory: vi.fn(), knowledge: {}, automations: {} } as never,
+			imageGeneration: true,
+			onAskUser: vi.fn(),
+			tracks: {} as never,
+		} ).map( ( { name } ) => name );
+		expect( tools ).toEqual( expect.arrayContaining( [ 'search_chats', 'publish_page' ] ) );
+		// A bot has the last two whatever its policy says.
+		expect(
+			tools.filter(
+				( name ) => ! [ ...offered, 'AskUserQuestion', 'confirm_action' ].includes( name )
+			)
+		).toEqual( [] );
+	} );
+
 	it.each( [
 		[ 'none', undefined, NAMES ],
 		[ 'look only', READ, NAMES.slice( 0, 5 ) ],

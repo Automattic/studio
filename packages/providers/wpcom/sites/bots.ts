@@ -131,14 +131,19 @@ export async function moveBotToSite(
 ): Promise< void > {
 	await turnOnBots( auth );
 	if ( ( await listConversationAgents( auth ) ).some( ( { id } ) => id === bot.id ) ) {
+		if ( bot.arriving ) {
+			return sayHello( auth, bot.id, send );
+		}
 		throw new RemoteSiteError(
 			__( 'The site already has a bot with this name. Choose another site.' )
 		);
 	}
+	const bundle = await bot.export();
+	await bot.setArriving( true );
 	const { agent_id } = await runAbility(
 		auth,
 		'datamachine/import-agent',
-		{ bundle: bot.bundle, slug: bot.id, on_conflict: 'error' },
+		{ bundle, slug: bot.id, on_conflict: 'error' },
 		z.object( { success: z.literal( true ), agent_id: z.number() } )
 	);
 	try {
@@ -149,7 +154,10 @@ export async function moveBotToSite(
 			'datamachine/delete-agent',
 			{ agent_id, delete_files: true },
 			z.unknown()
-		).catch( () => undefined );
+		).then(
+			() => bot.setArriving( false ),
+			() => undefined
+		);
 		throw error;
 	}
 }

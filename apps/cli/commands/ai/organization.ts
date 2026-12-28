@@ -27,7 +27,7 @@ import {
 	stopOrganizationHome,
 } from 'cli/lib/organization-home';
 import { isServerRunning } from 'cli/lib/wordpress-server-manager';
-import { ExpectedLoggerError } from 'cli/lib/logger-error';
+import { ExpectedLoggerError, PlainLoggerError } from 'cli/lib/logger-error';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
 
@@ -197,7 +197,7 @@ export const registerAutomationCommand = ( yargs: StudioArgv ) =>
 				logger.reportError(
 					error instanceof LoggerError
 						? error
-						: new LoggerError( __( 'Failed to change the automation' ), error )
+						: new PlainLoggerError( __( 'Failed to change the automation' ), error )
 				);
 			} finally {
 				await disconnectFromDaemon();
@@ -268,11 +268,11 @@ export const registerBotCommand = ( yargs: StudioArgv ) => {
 						? error
 						: error instanceof RemoteSiteError
 						? new ExpectedLoggerError( error.message )
-						: new LoggerError(
+						: new PlainLoggerError(
 								{
 									save: __( 'Failed to save the bot' ),
 									delete: __( 'Failed to delete the bot' ),
-									move: __( 'Failed to move the bot' ),
+									move: __( 'It still answers here. Try again.' ),
 								}[ action ],
 								error
 						  )

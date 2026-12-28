@@ -54,6 +54,7 @@ export const SiteSection = memoRow( function SiteSection( {
 	onReorderChats,
 	onSiteOpen,
 	itemProps,
+	showUnread,
 }: {
 	row: SiteRow;
 	// A live site has the same name, so this row says where it is.
@@ -76,6 +77,7 @@ export const SiteSection = memoRow( function SiteSection( {
 	onSiteOpen?: () => void;
 	// Drag handling, when the row is in a reorderable list.
 	itemProps?: ReorderableItemProps;
+	showUnread?: boolean;
 } ) {
 	const { site } = row;
 	const siteName = getSiteDisplayName( site.name );
@@ -159,6 +161,11 @@ export const SiteSection = memoRow( function SiteSection( {
 							</SidebarMenuLabel>
 							{ hasNamesake && <span className={ styles.environment }>{ __( 'Local' ) }</span> }
 						</div>
+						{ showUnread &&
+							! showChats &&
+							chats.some( ( chat ) => chat.unread && chat.id !== activeSessionId ) && (
+								<NotificationDot position="inline" label={ __( 'Unread' ) } />
+							) }
 					</SidebarMenuButton>
 				}
 			>

@@ -41,9 +41,15 @@ it.each( [ null, { id: '42', name: 'general' }, { id: '42', name: null } ] )(
 					createdAt: '2026-12-22T21:30:18Z',
 				},
 			] );
-			expect( JSON.parse( String( fetch.mock.calls[ 0 ][ 1 ]?.body ) ) ).toMatchObject( {
-				path: '/wp-abilities/v1/abilities/agents/list-mentions/run/',
-				body: JSON.stringify( { input: { after_gmt, limit: 100 } } ),
+			// The site answers 405 to any other method.
+			const [ url, request ] = fetch.mock.calls[ 0 ];
+			const { searchParams } = new URL( String( url ) );
+			expect( request?.method ?? 'GET' ).toBe( 'GET' );
+			expect( searchParams.get( 'path' ) ).toBe(
+				'/wp-abilities/v1/abilities/agents/list-mentions/run/'
+			);
+			expect( JSON.parse( searchParams.get( 'query' )! ) ).toEqual( {
+				input: { after_gmt, limit: 100 },
 			} );
 		} finally {
 			fetch.mockRestore();

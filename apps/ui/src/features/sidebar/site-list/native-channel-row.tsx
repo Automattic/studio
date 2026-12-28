@@ -10,14 +10,15 @@ import {
 	SidebarMenuRow,
 } from '@studio/ds';
 import { ChevronDownIcon, ChevronRightIcon, HashIcon } from '@studio/ds/icons';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
 import {
 	isSiteConversationUnread,
 	useChannelUnread,
 	useOpenChannel,
+	useSiteConversationIntent,
 } from '@/data/queries/use-site-conversations';
 import { useRevealSiteChat } from '@/data/use-open-site';
 import { ChannelActions, ThreadActions } from '@/features/chats';
@@ -26,7 +27,8 @@ import styles from './style.module.css';
 import type { SiteConversationSummary, SiteDetails } from '@/data/core';
 import type { SiteChannel, SiteMention } from '@studio/providers';
 
-const WEEK = 7 * 24 * 60 * 60 * 1000;
+export const isActiveSince = ( thread: SiteConversationSummary, since: number ) =>
+	Date.parse( thread.updatedAt ?? '' ) >= since;
 
 export function NativeChannelRow( {
 	site,
@@ -34,6 +36,7 @@ export function NativeChannelRow( {
 	activeId,
 	activeThread,
 	mentions = [],
+	since,
 	expanded,
 	onToggle,
 	onExpand,
@@ -44,6 +47,7 @@ export function NativeChannelRow( {
 	activeId?: string;
 	activeThread?: SiteConversationSummary;
 	mentions?: SiteMention[];
+	since: number;
 	expanded: boolean;
 	onToggle: () => void;
 	onExpand: () => void;
@@ -51,6 +55,7 @@ export function NativeChannelRow( {
 } ) {
 	const openChannel = useOpenChannel();
 	const navigate = useNavigate();
+	const router = useRouter();
 	const revealChat = useRevealSiteChat();
 	const openChat = () => {
 		revealChat( site.id );
@@ -59,27 +64,21 @@ export function NativeChannelRow( {
 	const name = channel.name || __( 'Untitled channel' );
 	const [ opening, setOpening ] = useState( false );
 	const [ count, setCount ] = useState( 5 );
-	const [ since, setSince ] = useState( () => Date.now() - WEEK );
-	useEffect( () => {
-		if ( ! expanded ) return;
-		const update = () => setSince( Date.now() - WEEK );
-		update();
-		const timer = setInterval( update, 60_000 );
-		return () => clearInterval( timer );
-	}, [ expanded ] );
-	const recent = channel.threads.filter(
-		( thread ) => Date.parse( thread.updatedAt ?? '' ) >= since
-	);
+	const recent = channel.threads.filter( ( thread ) => isActiveSince( thread, since ) );
+	const isMentioned = ( id: string ) =>
+		mentions.some( ( mention ) => mention.conversationId === id );
 	const listed = new Set( recent.slice( 0, count ).map( ( thread ) => thread.id ) );
 	const visible = channel.threads.filter(
-		( thread ) => listed.has( thread.id ) || thread.id === activeId
+		( thread ) => listed.has( thread.id ) || thread.id === activeId || isMentioned( thread.id )
 	);
 	const active = !! activeId && channel.mainConversationId === activeId;
+	const preload = useSiteConversationIntent( site.id, channel.mainConversationId, active );
 	const mentioned = mentions.some(
 		( mention ) =>
 			mention.conversationId !== activeId &&
 			( mention.conversationId === channel.mainConversationId ||
-				( ! expanded &&
+				// Its own row shows it once the channel is expanded.
+				( ! ( expanded && visible.some( ( { id } ) => id === mention.conversationId ) ) &&
 					( mention.channel?.id === channel.id ||
 						channel.threads.some( ( thread ) => thread.id === mention.conversationId ) ) ) )
 	);
@@ -96,14 +95,18 @@ export function NativeChannelRow( {
 		<SidebarMenuItem className={ styles.site }>
 			<SidebarMenuRow className={ styles.channelRow }>
 				<SidebarMenuButton
+					{ ...preload }
 					active={ active }
 					aria-current={ active ? 'page' : undefined }
 					aria-busy={ opening || undefined }
 					onClick={ async () => {
 						if ( opening ) return;
 						setOpening( true );
+						const { href } = router.state.location;
 						try {
 							const conversationId = await openChannel( site, channel );
+							// They went elsewhere meanwhile.
+							if ( router.state.location.href !== href ) return;
 							onExpand();
 							openChat();
 							await navigate( {
@@ -159,7 +162,7 @@ export function NativeChannelRow( {
 								siteId={ site.id }
 								conversation={ thread }
 								active={ activeId === thread.id }
-								mentioned={ mentions.some( ( mention ) => mention.conversationId === thread.id ) }
+								mentioned={ isMentioned( thread.id ) }
 								onOpen={ openChat }
 								actions={
 									channel.threads.some( ( row ) => row.id === thread.id ) ? (

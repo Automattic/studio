@@ -109,10 +109,6 @@ function pointAt( element: HTMLElement ) {
 	};
 }
 
-const channelButton = async ( name: string ) =>
-	within( await screen.findByRole( 'group', { name: 'Channels' } ) ).findByRole( 'button', {
-		name,
-	} );
 const ago = ( days: number ) => new Date( Date.now() - days * 86_400_000 ).toISOString();
 
 beforeEach( () => localStorage.clear() );
@@ -191,10 +187,10 @@ describe( 'sidebar organizations', () => {
 		await waitFor( () => expect( trigger ).toHaveFocus() );
 	} );
 
-	it( 'names the personal organization and lists its channels when signed out', async () => {
+	it( 'names the personal organization and lists its sites when signed out', async () => {
 		await setup( { user: null, preferences: { multiplayer: true } } );
-		expect( await channelButton( 'My site' ) ).toBeVisible();
-		expect( await channelButton( 'Running site' ) ).toBeVisible();
+		expect( await siteButton( 'My site' ) ).toBeVisible();
+		expect( await siteButton( 'Running site' ) ).toBeVisible();
 		expect( switcher( 'My organization' ) ).toBeVisible();
 	} );
 
@@ -216,7 +212,7 @@ describe( 'sidebar organizations', () => {
 			methods: liveCopy( 'North site', true, [ helper ] ),
 		};
 		const view = await setup( options );
-		expect( await channelButton( 'Running site' ) ).toBeVisible();
+		expect( await siteButton( 'Running site' ) ).toBeVisible();
 		expect( group( 'Pinned' ).getByRole( 'button', { name: 'Outside pin' } ) ).toBeVisible();
 		const trigger = switcher( TEST_USER.displayName );
 		trigger.focus();
@@ -227,21 +223,18 @@ describe( 'sidebar organizations', () => {
 		await view.user.keyboard( '{Enter}' );
 		expect( view.history.location.pathname ).toBe( '/sites/one' );
 		const expectLiveScope = async () => {
-			const channel = await channelButton( 'North site' );
-			if ( channel.getAttribute( 'aria-expanded' ) === 'false' )
-				fireEvent.click( screen.getByRole( 'button', { name: 'Chats for North site' } ) );
+			expect( await siteButton( 'North site' ) ).toBeVisible();
+			expect( await siteButton( 'My site' ) ).toBeVisible();
 			expect(
-				group( 'North site chats' ).getByRole( 'button', { name: 'Local recent' } )
-			).toBeVisible();
-			expect(
-				group( 'Channels' ).queryByRole( 'button', { name: 'Running site' } )
+				group( 'Sites' ).queryByRole( 'button', { name: 'Running site' } )
 			).not.toBeInTheDocument();
 			expect( group( 'Pinned' ).getByRole( 'button', { name: 'Live pin' } ) ).toBeVisible();
 			expect(
 				group( 'Pinned' ).queryByRole( 'button', { name: 'Outside pin' } )
 			).not.toBeInTheDocument();
+			expect( group( 'Recent' ).getByRole( 'button', { name: 'Local recent' } ) ).toBeVisible();
 			expect(
-				group( 'Channels' ).queryByRole( 'button', { name: 'Outside recent' } )
+				group( 'Recent' ).queryByRole( 'button', { name: 'Outside recent' } )
 			).not.toBeInTheDocument();
 		};
 		await expectLiveScope();
@@ -251,7 +244,7 @@ describe( 'sidebar organizations', () => {
 		expect( switcher( 'North site' ) ).toBeVisible();
 		await act( () => restarted.history.push( '/sessions/Outside%20recent' ) );
 		await waitFor( () => expect( switcher( TEST_USER.displayName ) ).toBeVisible() );
-		expect( await channelButton( 'Running site' ) ).toBeVisible();
+		expect( await siteButton( 'Running site' ) ).toBeVisible();
 		expect(
 			await screen.findByRole( 'button', { name: 'Outside recent', current: 'page' } )
 		).toBeVisible();
@@ -266,11 +259,75 @@ describe( 'sidebar organizations', () => {
 		view.unmount();
 		await setup( options );
 		expect( switcher( TEST_USER.displayName ) ).toBeVisible();
-		expect( await channelButton( 'Running site' ) ).toBeVisible();
+		expect( await siteButton( 'Running site' ) ).toBeVisible();
+	} );
+
+	it( 'checks for mentions outside the selected organization', async () => {
+		const { listAccountSites } = liveCopy( 'North site', true, [ helper ] );
+		const { user, connector, queryClient } = await setup( {
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			methods: {
+				...liveCopy( 'North site', true, [ helper ] ),
+				listAccountSites: async ( provider ) => {
+					const sites: object[] = await listAccountSites( provider );
+					return sites.flatMap( ( site ) => [
+						site,
+						{ ...site, id: 42, name: 'South site', url: 'https://south.example' },
+					] ) as never;
+				},
+				runSitesAction: async ( _provider, action ) => ( action === 'listMentions' ? [] : null ),
+			},
+		} );
+		await user.click( switcher( TEST_USER.displayName ) );
+		await user.click( await screen.findByRole( 'menuitem', { name: 'North site' } ) );
+		expect( screen.queryByRole( 'button', { name: 'South site' } ) ).not.toBeInTheDocument();
+		connector.runSitesAction.mockClear();
+		await act( () =>
+			queryClient.refetchQueries( {
+				predicate: ( { queryKey } ) => queryKey.includes( 'mentions' ),
+				type: 'active',
+			} )
+		);
+		expect(
+			connector.runSitesAction.mock.calls
+				.filter( ( [ , action ] ) => action === 'listMentions' )
+				.map( ( [ , , input ] ) => input?.site )
+		).toEqual( [ '41', '42' ] );
+	} );
+
+	it( 'drops a site reached only through channels when Multiplayer is turned off', async () => {
+		const { user, history } = await setup( {
+			user: TEST_USER,
+			preferences: { multiplayer: true, experimentalFeatures: { multiplayer: true } },
+			methods: {
+				listAccountSites: async ( provider ) =>
+					( provider === 'wpcom'
+						? [
+								{
+									id: 41,
+									name: 'North site',
+									url: 'https://north.example',
+									syncSupport: 'missing-permissions',
+									hasChannels: true,
+								},
+						  ]
+						: [] ) as never,
+			},
+		} );
+		await siteButton( 'North site' );
+		await act( () => history.push( '?settings=general' ) );
+		await user.click( await screen.findByRole( 'switch', { name: 'Multiplayer mode' } ) );
+		await waitFor( () => expect( screen.queryByText( 'North site' ) ).not.toBeInTheDocument() );
 	} );
 } );
 
 describe( 'Sites workspace', () => {
+	const openSites = async ( user: Awaited< ReturnType< typeof setup > >[ 'user' ] ) => {
+		await user.click( screen.getByRole( 'button', { name: 'Site list options' } ) );
+		await user.click( await screen.findByRole( 'menuitem', { name: 'Manage sites' } ) );
+	};
+
 	it( 'opens from the sidebar, follows the organization, and opens a connected site', async () => {
 		const options = {
 			user: TEST_USER,
@@ -278,7 +335,7 @@ describe( 'Sites workspace', () => {
 			preferences: { multiplayer: true },
 		};
 		const view = await setup( options );
-		await view.user.click( screen.getByRole( 'link', { name: 'Sites' } ) );
+		await openSites( view.user );
 		const sites = within( await screen.findByRole( 'region', { name: 'Sites' } ) );
 		const pair = await sites.findByRole( 'button', {
 			name: 'North site',
@@ -316,7 +373,7 @@ describe( 'Sites workspace', () => {
 		await waitFor( () =>
 			expect( decodeURIComponent( view.history.location.pathname ) ).toBe( '/sites/wpcom:41/new' )
 		);
-		await view.user.click( screen.getByRole( 'link', { name: 'Sites' } ) );
+		await openSites( view.user );
 		await screen.findByRole( 'heading', { name: 'Sites' } );
 		view.unmount();
 		renderApp( { connector: view.connector, path: '/' } );
@@ -334,7 +391,7 @@ describe( 'Sites workspace', () => {
 			],
 			preferences: { multiplayer: true },
 		} );
-		await user.click( screen.getByRole( 'link', { name: 'Sites' } ) );
+		await openSites( user );
 		const sites = within( await screen.findByRole( 'region', { name: 'Sites' } ) );
 		await user.type( await sites.findByRole( 'searchbox', { name: 'Search sites' } ), 'alpha' );
 		expect( sites.getAllByRole( 'listitem' ) ).toHaveLength( 1 );
@@ -395,39 +452,47 @@ describe( 'sidebar site list', () => {
 	);
 
 	it.each( [
-		{ name: 'North Studio', connected: true, groupName: 'Channels', preferences: {} },
-		{ name: 'My site', connected: false, groupName: 'Channels', preferences: {} },
+		{ groupName: 'Sites', connected: true, preferences: {} },
+		{ groupName: 'Sites', connected: false, preferences: {} },
 		{
-			name: 'North Studio',
-			connected: true,
 			groupName: 'Pinned',
+			connected: true,
 			preferences: { sidebarPins: [ 'site:one' ] },
 		},
 		{
-			name: 'North Studio',
-			connected: true,
 			groupName: 'Clients',
+			connected: true,
 			preferences: { sidebarSections: [ { id: 'clients', name: 'Clients', siteIds: [ 'one' ] } ] },
 		},
 	] )(
-		'lists $name in $groupName without duplicating connected copies',
-		async ( { name, connected, groupName, preferences } ) => {
+		'lists Local in $groupName and Live in Sites (connected: $connected)',
+		async ( { groupName, connected, preferences } ) => {
 			const { connector } = await setup( {
 				user: TEST_USER,
-				methods: liveCopy( name, connected ),
+				methods: liveCopy( 'My site', connected ),
 				preferences: { multiplayer: true, ...preferences },
 			} );
 			const group = within( await screen.findByRole( 'group', { name: groupName } ) );
-			await waitFor( () =>
-				expect( group.getAllByRole( 'button', { name } ) ).toHaveLength( connected ? 1 : 2 )
-			);
-			if ( connected )
-				expect( screen.queryByRole( 'button', { name: 'My site' } ) ).not.toBeInTheDocument();
+			const sites = within( await screen.findByRole( 'group', { name: 'Sites' } ) );
+			await waitFor( () => {
+				expect(
+					group
+						.getAllByRole( 'button', { name: 'My site' } )
+						.find( ( button ) => button.getAttribute( 'aria-description' ) === 'Local site' )
+				).toBeVisible();
+				expect(
+					sites
+						.getAllByRole( 'button', { name: 'My site' } )
+						.find( ( button ) => button.getAttribute( 'aria-description' ) === 'Live' )
+				).toBeVisible();
+			} );
+			expect( group.getByText( 'Local' ) ).toBeVisible();
+			expect( sites.getByText( 'Live' ) ).toBeVisible();
 			expect( connector.getRemoteSites ).toHaveBeenCalledWith( 'wpcom' );
 		}
 	);
 
-	it( 'shows separate rows while connections load and keeps the entry if refreshing fails', async () => {
+	it( 'keeps separate rows while connections load and if refreshing fails', async () => {
 		const methods = liveCopy();
 		const connections = await methods.getRemoteSites( 'wpcom' );
 		const pending = deferred< typeof connections >();
@@ -440,22 +505,19 @@ describe( 'sidebar site list', () => {
 					provider === 'wpcom' && ! siteId ? pending.promise : Promise.resolve( [] ),
 			},
 		} );
-		expect( await channelButton( 'North Studio' ) ).toBeVisible();
-		expect( await channelButton( 'My site' ) ).toBeVisible();
+		expect( await siteButton( 'North Studio' ) ).toBeVisible();
+		expect( await siteButton( 'My site' ) ).toBeVisible();
 		pending.resolve( connections );
-		await waitFor( () =>
-			expect( screen.queryByRole( 'button', { name: 'My site' } ) ).not.toBeInTheDocument()
-		);
-		const entry = await channelButton( 'North Studio' );
+		const entry = await siteButton( 'North Studio' );
 		connector.getRemoteSites.mockRejectedValue( new Error( 'Unavailable' ) );
 		await act( () =>
 			queryClient.invalidateQueries( { queryKey: remoteSitesQueryKey( 'wpcom' ), exact: true } )
 		);
-		expect( await channelButton( 'North Studio' ) ).toBe( entry );
-		expect( screen.queryByRole( 'button', { name: 'My site' } ) ).not.toBeInTheDocument();
+		expect( await siteButton( 'North Studio' ) ).toBe( entry );
+		expect( await siteButton( 'My site' ) ).toBeVisible();
 	} );
 
-	it( 'reveals a connected channel on chat navigation and lets keyboard users fold it', async () => {
+	it( 'reveals each copy on chat navigation and lets keyboard users fold it', async () => {
 		const { user, history } = await setup( {
 			user: TEST_USER,
 			methods: liveCopy(),
@@ -474,37 +536,34 @@ describe( 'sidebar site list', () => {
 			],
 		} );
 		await act( () => history.push( '/sessions/latest' ) );
-		const channel = await channelButton( 'North Studio' );
-		const threads = within( await screen.findByRole( 'group', { name: 'North Studio chats' } ) );
-		expect( channel ).toHaveAttribute( 'aria-expanded', 'true' );
+		const local = await siteButton( 'My site' );
+		const chats = within( await screen.findByRole( 'group', { name: 'My site chats' } ) );
+		expect( local ).toHaveAttribute( 'aria-expanded', 'true' );
 		expect(
-			threads.getByRole( 'button', { name: 'Prompt of latest', current: 'page' } )
+			chats.getByRole( 'button', { name: 'Prompt of latest', current: 'page' } )
 		).toBeVisible();
-		channel.focus();
+		local.focus();
 		await user.keyboard( '{Enter}' );
-		expect( channel ).toHaveAttribute( 'aria-expanded', 'false' );
+		expect( local ).toHaveAttribute( 'aria-expanded', 'false' );
 		await act( () => history.push( '/sessions/live-chat' ) );
-		await waitFor( () => expect( channel ).toHaveAttribute( 'aria-expanded', 'true' ) );
-		channel.focus();
-		await user.tab(); // Fold control.
+		const live = await siteButton( 'North Studio' );
+		await waitFor( () => expect( live ).toHaveAttribute( 'aria-expanded', 'true' ) );
+		live.focus();
 		await user.tab(); // New chat.
 		await user.tab(); // Menu.
-		await user.tab(); // First thread.
+		await user.tab(); // First chat.
 		expect( screen.getByRole( 'button', { name: 'Live chat', current: 'page' } ) ).toHaveFocus();
 	} );
 
-	it( 'opens the live site from the entry and moves both places together', async () => {
+	it( 'opens and reorders the Live copy independently of the Local copy', async () => {
 		const { user, history, connector } = await setup( {
 			user: TEST_USER,
 			methods: liveCopy(),
 			preferences: { multiplayer: true },
 		} );
-		await channelButton( 'North Studio' );
-		await waitFor( () =>
-			expect( screen.queryByRole( 'button', { name: 'My site' } ) ).not.toBeInTheDocument()
-		);
-		const entry = await channelButton( 'North Studio' );
-		const running = await channelButton( 'Running site' );
+		await siteButton( 'North Studio' );
+		const entry = await siteButton( 'North Studio' );
+		const running = await siteButton( 'Running site' );
 		expect(
 			entry.compareDocumentPosition( running ) & Node.DOCUMENT_POSITION_FOLLOWING
 		).toBeTruthy();
@@ -512,20 +571,20 @@ describe( 'sidebar site list', () => {
 		await waitFor( () =>
 			expect( decodeURIComponent( history.location.pathname ) ).toBe( '/sites/wpcom:41/new' )
 		);
-		const channel = await channelButton( 'North Studio' );
+		const channel = await siteButton( 'North Studio' );
 		channel.focus();
 		expect( channel ).toHaveFocus();
 		await user.keyboard( '{ArrowDown}' );
 		expect( connector.setUserPreferences.mock.calls ).not.toEqual( [] );
 		await waitFor( () =>
-			expect( connector.state.preferences.sidebarSiteOrder ).toEqual( [ 'two', 'one', 'wpcom:41' ] )
+			expect( connector.state.preferences.sidebarSiteOrder ).toEqual( [ 'one', 'two', 'wpcom:41' ] )
 		);
 		expect(
 			running.compareDocumentPosition( channel ) & Node.DOCUMENT_POSITION_FOLLOWING
 		).toBeTruthy();
 	} );
 
-	it( 'interleaves both copies’ chats with site conversations, pages them, and reopens a quiet chat', async () => {
+	it( 'lists each copy’s chats separately, pages them, and reopens a quiet chat from Recent', async () => {
 		const updatedAt = ago( 1 );
 		const { user, history } = await setup( {
 			path: '/sessions/quiet',
@@ -538,6 +597,7 @@ describe( 'sidebar site list', () => {
 			},
 			sessions: [
 				chat( 'quiet', ago( 9 ) ),
+				chat( 'oldest', ago( 10 ) ),
 				chat( 'newest', ago( 0 ) ),
 				{
 					summary: makeSession( {
@@ -551,39 +611,26 @@ describe( 'sidebar site list', () => {
 				...[ 3, 4, 5, 6 ].map( ( day ) => chat( String( day ), ago( day ) ) ),
 			],
 		} );
-		const threads = within( await screen.findByRole( 'group', { name: 'North Studio chats' } ) );
-		await threads.findByRole( 'button', { name: /^On the site/ } );
+		const local = within( await screen.findByRole( 'group', { name: 'My site chats' } ) );
 		expect(
-			threads
-				.getAllByRole( 'button', { name: /Prompt of|Live chat|On the site/ } )
-				.map( ( button ) => button.textContent )
-		).toEqual( [
-			'Prompt of newest',
-			'On the site',
-			'Live chat',
-			'Prompt of 3',
-			'Prompt of 4',
-			'Prompt of quiet',
-		] );
-		expect( threads.getByRole( 'button', { name: 'Prompt of quiet' } ) ).toHaveAttribute(
-			'aria-current',
-			'page'
-		);
-		await user.click( threads.getByRole( 'button', { name: 'Show more' } ) );
-		expect( threads.getByRole( 'button', { name: 'Prompt of 6' } ) ).toBeVisible();
-		await user.click( threads.getByRole( 'button', { name: 'On the site' } ) );
-		expect(
-			await threads.findByRole( 'button', { name: 'On the site', current: 'page' } )
+			local.getByRole( 'button', { name: 'Prompt of quiet', current: 'page' } )
 		).toBeVisible();
-		await waitFor( () =>
-			expect( threads.queryByRole( 'button', { name: 'Prompt of quiet' } ) ).not.toBeInTheDocument()
-		);
-		fireEvent.contextMenu( await channelButton( 'North Studio' ) );
-		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'All chats' } ) );
-		await user.click( await screen.findByRole( 'menuitem', { name: 'Prompt of quiet' } ) );
+		await user.click( local.getByRole( 'button', { name: 'Show more' } ) );
+		expect( local.getByRole( 'button', { name: 'Prompt of oldest' } ) ).toBeVisible();
+		await user.click( await siteButton( 'North Studio' ) );
+		const live = within( await siteRow( 'North Studio' ) );
+		expect( await live.findByRole( 'button', { name: 'On the site' } ) ).toBeVisible();
+		expect( live.getByRole( 'button', { name: 'Live chat' } ) ).toBeVisible();
+		expect( live.queryByRole( 'button', { name: 'Prompt of quiet' } ) ).not.toBeInTheDocument();
+		await user.click( live.getByRole( 'button', { name: 'On the site' } ) );
+		expect(
+			await live.findByRole( 'button', { name: 'On the site', current: 'page' } )
+		).toBeVisible();
+		const recent = within( screen.getByRole( 'group', { name: 'Recent' } ) );
+		await user.click( recent.getByRole( 'button', { name: 'Prompt of quiet' } ) );
 		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/quiet' ) );
 		expect(
-			threads.getByRole( 'button', { name: 'Prompt of quiet', current: 'page' } )
+			recent.getByRole( 'button', { name: 'Prompt of quiet', current: 'page' } )
 		).toBeVisible();
 	} );
 
@@ -627,8 +674,8 @@ describe( 'sidebar site list', () => {
 					},
 				},
 			} );
-			await user.click( screen.getByRole( 'button', { name: 'Chats for North Studio' } ) );
-			const direct = within( await screen.findByRole( 'group', { name: 'North Studio chats' } ) );
+			await user.click( await siteButton( 'North Studio' ) );
+			const direct = within( await siteRow( 'North Studio' ) );
 			expect( await direct.findByRole( 'button', { name: 'Direct chat' } ) ).toBeVisible();
 			expect(
 				connector.runSitesAction.mock.calls.filter( ( [ , action ] ) => action === 'listChannels' )
@@ -638,7 +685,7 @@ describe( 'sidebar site list', () => {
 				expect( screen.queryByRole( 'button', { name: 'Kitchen' } ) ).not.toBeInTheDocument();
 				return;
 			}
-			await channelButton( 'Kitchen' );
+			await siteButton( 'Kitchen' );
 			const toggle = screen.getByRole( 'button', { name: 'Threads for Kitchen' } );
 			expect( toggle.parentElement ).toHaveAttribute( 'data-show-on-hover', 'true' );
 			await user.click( toggle );
@@ -660,14 +707,267 @@ describe( 'sidebar site list', () => {
 		}
 	);
 
-	it( 'shows unread and waiting marks on threads and their folded channel', async () => {
+	it( 'nests a channel and its threads only inside the site they belong to', async () => {
+		const { user, history } = await setup( {
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			methods: {
+				...liveCopy( 'North Studio', true, [ { id: 'helper', name: 'Site helper' } ] ),
+				runSitesAction: async ( _provider, action ) =>
+					action === 'listChannels'
+						? {
+								channels: [
+									{
+										id: '42',
+										name: 'Kitchen',
+										mainConversationId: 'main',
+										threads: [ { id: 'lunch', title: 'Lunch plans', updatedAt: ago( 0 ) } ],
+									},
+								],
+								addedThreads: [ { id: 'added', title: 'Invited thread', updatedAt: ago( 0 ) } ],
+						  }
+						: action === 'readChannelConversation'
+						? { id: 'lunch', channelId: '42', messages: [] }
+						: null,
+			},
+		} );
+		const live = await siteButton( 'North Studio' );
+		await waitFor( () => expect( live ).toHaveAttribute( 'aria-expanded', 'false' ) );
+		const site = within( await siteRow( 'North Studio' ) );
+		await user.click( live );
+		const channel = await site.findByRole( 'button', { name: 'Kitchen' } );
+		const added = site.getByRole( 'button', { name: 'Invited thread' } );
+		expect(
+			channel.compareDocumentPosition( added ) & Node.DOCUMENT_POSITION_FOLLOWING
+		).toBeTruthy();
+		expect(
+			within( await siteRow( 'My site' ) ).queryByRole( 'button', { name: 'Kitchen' } )
+		).not.toBeInTheDocument();
+		await waitFor( () => expect( live ).toHaveAttribute( 'aria-current', 'page' ) );
+		await user.click( live );
+		expect( channel ).not.toBeInTheDocument();
+		expect( added ).not.toBeInTheDocument();
+		await act( () => history.push( '/sites/wpcom%3A41/conversations/lunch' ) );
+		const threads = within( await site.findByRole( 'group', { name: 'Kitchen threads' } ) );
+		expect( threads.getByRole( 'button', { name: 'Lunch plans', current: 'page' } ) ).toBeVisible();
+	} );
+
+	it( 'marks only what the channel lists, and lists the thread of a mention', async () => {
+		let stage = 0;
+		const { user, queryClient } = await setup( {
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			methods: {
+				...liveCopy( 'North Studio', true, [ { id: 'helper', name: 'Site helper' } ] ),
+				runSitesAction: async ( _provider, action ) => {
+					if ( action === 'listChannels' )
+						return {
+							channels: [
+								{
+									id: '42',
+									name: stage ? 'Pastry' : 'Kitchen',
+									mainConversationId: 'main',
+									mainActivityAt: ago( 10 ),
+									threads: [
+										...Array.from( { length: 7 }, ( _, index ) => ( {
+											id: `lunch-${ index }`,
+											title: `Lunch ${ index }`,
+											updatedAt: ago( 20 ),
+										} ) ),
+										{ id: 'old', title: 'Old news', updatedAt: ago( stage ? 8 : 9 ) },
+									],
+								},
+							],
+							addedThreads: [],
+						};
+					if ( action === 'listMentions' )
+						return stage < 2
+							? []
+							: [
+									{
+										conversationId: 'lunch-6',
+										messageId: 'new',
+										createdAt: ago( 0 ),
+										channel: { id: '42', name: 'Pastry' },
+									},
+							  ];
+					return null;
+				},
+			},
+		} );
+		const live = await siteButton( 'North Studio' );
+		const site = within( await siteRow( 'North Studio' ) );
+		await waitFor( () => expect( live ).toHaveAttribute( 'aria-expanded', 'false' ) );
+		const refetch = async ( key: string ) => {
+			stage++;
+			await act( () =>
+				queryClient.refetchQueries( { predicate: ( { queryKey } ) => queryKey.includes( key ) } )
+			);
+		};
+		await refetch( 'channels' );
+		expect( site.queryByLabelText( 'Unread' ) ).not.toBeInTheDocument();
+		await refetch( 'mentions' );
+		expect( await site.findByLabelText( 'You were mentioned' ) ).toBeVisible();
+		await user.click( live );
+		await user.click( await site.findByRole( 'button', { name: 'Threads for Pastry' } ) );
+		const threads = within( site.getByRole( 'group', { name: 'Pastry threads' } ) );
+		expect( threads.getByRole( 'button', { name: /^Lunch 6/ } ) ).toBeVisible();
+		expect( threads.getByLabelText( 'You were mentioned' ) ).toBeVisible();
+		expect( site.getAllByLabelText( 'You were mentioned' ) ).toHaveLength( 1 );
+	} );
+
+	it( 'opens a channel without pulling back someone who went elsewhere meanwhile', async () => {
+		const opened = deferred< { id: string } >();
+		const { user, history } = await setup( {
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			methods: {
+				...liveCopy( 'North Studio', true, [ { id: 'helper', name: 'Site helper' } ] ),
+				runSitesAction: async ( _provider, action ) => {
+					if ( action === 'listChannels' )
+						return { channels: [ { id: '42', name: 'Kitchen', threads: [] } ], addedThreads: [] };
+					return action === 'openChannel' ? opened.promise : null;
+				},
+			},
+		} );
+		await user.click( await siteButton( 'North Studio' ) );
+		const site = within( await siteRow( 'North Studio' ) );
+		await user.click( await site.findByRole( 'button', { name: 'Kitchen' } ) );
+		await act( () => history.push( '/sites/one/new' ) );
+		await act( async () => opened.resolve( { id: 'main' } ) );
+		expect( history.location.pathname ).toBe( '/sites/one/new' );
+	} );
+
+	it( 'keeps the Sites filter when opening a chat of a pinned site', async () => {
+		const { user, history } = await setup( {
+			user: TEST_USER,
+			preferences: { multiplayer: true, sidebarPins: [ 'site:one' ] },
+			sessions: [ chat( 'pinned', ago( 0 ) ) ],
+			methods: liveCopy(),
+		} );
+		await siteButton( 'North Studio' );
+		await user.click( screen.getByRole( 'button', { name: 'Site list options' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Filter by' } ) );
+		fireEvent.click( await screen.findByRole( 'menuitemradio', { name: 'Live' } ) );
+		const sites = within( screen.getByRole( 'group', { name: 'Sites' } ) );
+		await waitFor( () =>
+			expect( sites.queryByRole( 'button', { name: 'Running site' } ) ).not.toBeInTheDocument()
+		);
+		await act( () => history.push( '/sessions/pinned' ) );
+		await waitFor( () => expect( history.location.pathname ).toBe( '/sessions/pinned' ) );
+		expect( sites.queryByRole( 'button', { name: 'Running site' } ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'creates a channel from the site context menu without asking for an organization', async () => {
+		const { user, connector } = await setup( {
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			methods: {
+				...liveCopy( 'North Studio', true, [ { id: 'helper', name: 'Site helper' } ] ),
+				runSitesAction: async ( _provider, action ) => {
+					if ( action === 'listChannels' ) return { channels: [], addedThreads: [] };
+					if ( action === 'createChannel' )
+						return { id: '42', name: 'Kitchen', mainConversationId: 'main' };
+					if ( action === 'readChannelConversation' )
+						return { id: 'main', channelId: '42', isMain: true, messages: [] };
+					return null;
+				},
+			},
+		} );
+		await waitFor( () =>
+			expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'listChannels', {
+				site: '41',
+			} )
+		);
+		fireEvent.contextMenu( await siteButton( 'North Studio' ) );
+		await user.click( await screen.findByRole( 'menuitem', { name: 'New channel' } ) );
+		const dialog = within( await screen.findByRole( 'dialog', { name: 'New channel' } ) );
+		expect( dialog.queryByRole( 'combobox', { name: 'Organization' } ) ).not.toBeInTheDocument();
+		await user.type( dialog.getByRole( 'textbox', { name: 'Channel name' } ), 'Kitchen' );
+		await user.click( dialog.getByRole( 'button', { name: 'Create channel' } ) );
+		expect(
+			await within( await siteRow( 'North Studio' ) ).findByRole( 'button', {
+				name: 'Kitchen',
+				current: 'page',
+			} )
+		).toBeVisible();
+		expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'createChannel', {
+			site: '41',
+			name: 'Kitchen',
+		} );
+	} );
+
+	it( 'shows a mention instead of an unread dot on a folded site', async () => {
+		let refreshed = false;
+		const { connector, queryClient } = await setup( {
+			user: TEST_USER,
+			preferences: { multiplayer: true },
+			methods: {
+				...liveCopy( 'North Studio', true, [ { id: 'helper', name: 'Site helper' } ] ),
+				runSitesAction: async ( _provider, action ) => {
+					if ( action === 'listChannels' )
+						return {
+							channels: [
+								{
+									id: '42',
+									name: 'Kitchen',
+									mainConversationId: 'main',
+									mainActivityAt: refreshed ? ago( 0 ) : ago( 1 ),
+									threads: [],
+								},
+							],
+							addedThreads: [],
+						};
+					if ( action === 'listMentions' )
+						return refreshed
+							? [
+									{
+										conversationId: 'main',
+										messageId: 'new',
+										createdAt: ago( 0 ),
+										channel: { id: '42', name: 'Kitchen' },
+									},
+							  ]
+							: [];
+					return null;
+				},
+			},
+		} );
+		await waitFor( () =>
+			expect( connector.runSitesAction ).toHaveBeenCalledWith(
+				'wpcom',
+				'listMentions',
+				expect.objectContaining( { site: '41' } )
+			)
+		);
+		const live = await siteButton( 'North Studio' );
+		const site = within( await siteRow( 'North Studio' ) );
+		expect( live ).toHaveAttribute( 'aria-expanded', 'false' );
+		expect( site.queryByLabelText( 'You were mentioned' ) ).not.toBeInTheDocument();
+		refreshed = true;
+		await act( () =>
+			queryClient.refetchQueries( {
+				predicate: ( { queryKey } ) => queryKey.includes( 'channels' ),
+			} )
+		);
+		expect( await site.findByLabelText( 'Unread' ) ).toBeVisible();
+		await act( () =>
+			queryClient.refetchQueries( {
+				predicate: ( { queryKey } ) => queryKey.includes( 'mentions' ),
+			} )
+		);
+		expect( await site.findByLabelText( 'You were mentioned' ) ).toBeVisible();
+		expect( site.queryByLabelText( 'Unread' ) ).not.toBeInTheDocument();
+	} );
+
+	it( 'shows unread and waiting marks on chats and their folded site', async () => {
 		const unread = chat( 'unread', ago( 0 ) );
 		unread.summary.unread = true;
 		const { connector, user } = await setup( {
 			preferences: { multiplayer: true },
 			sessions: [ unread, chat( 'waiting', ago( 8 ) ) ],
 		} );
-		const channel = await channelButton( 'My site Unread' );
+		const site = await siteRow( 'My site' );
 		act( () =>
 			connector.emit( 'onAgentEvent', {
 				sessionId: 'waiting',
@@ -680,16 +980,16 @@ describe( 'sidebar site list', () => {
 			} )
 		);
 		const waiting = { name: 'WordPress Studio needs an answer.' };
-		expect( within( channel ).getByLabelText( 'Unread' ) ).toBeVisible();
-		expect( within( channel ).getByRole( 'status', waiting ) ).toBeVisible();
+		expect( within( site ).getByLabelText( 'Unread' ) ).toBeVisible();
+		expect( within( site ).getByRole( 'status', waiting ) ).toBeVisible();
 		const newChat = screen.getByRole( 'button', { name: 'New chat for My site' } );
-		expect( newChat.parentElement ).toHaveAttribute( 'data-show-on-hover', 'true' );
-		expect( screen.queryByRole( 'button', { name: 'Start My site' } ) ).not.toBeInTheDocument();
-		await user.click( screen.getByRole( 'button', { name: 'Chats for My site' } ) );
+		expect( newChat ).toBeEnabled();
+		expect( within( site ).getByRole( 'button', { name: 'Start My site' } ) ).toBeVisible();
+		await user.click( await siteButton( 'My site' ) );
 		const threads = within( await screen.findByRole( 'group', { name: 'My site chats' } ) );
 		expect( threads.getByLabelText( 'Unread' ) ).toBeVisible();
 		expect( threads.getByRole( 'status', waiting ) ).toBeVisible();
-		expect( within( channel ).queryByLabelText( 'Unread' ) ).not.toBeInTheDocument();
+		expect( within( site ).getAllByLabelText( 'Unread' ) ).toHaveLength( 1 );
 		await user.click( newChat );
 		expect(
 			await screen.findByRole( 'button', { name: 'My site', current: 'page' } )

@@ -9,15 +9,22 @@ import {
 	useQuery,
 	useQueryClient,
 	type QueryClient,
+	type QueryKey,
 } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useConnector } from '@/data/core';
-import { useSessions } from '@/data/queries/use-sessions';
+import { useLiveSites } from '@/data/queries/use-live-sites';
 import { directViewer, useSiteMemberAction } from '@/data/queries/use-site-members';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { createStoredMap } from '@/lib/stored-map';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
-import type { SiteConversation, SiteConversationSummary, SiteDetails } from '@/data/core';
+import type {
+	AiSessionSummary,
+	Connector,
+	SiteConversation,
+	SiteConversationSummary,
+	SiteDetails,
+} from '@/data/core';
 import type {
 	SiteChannel,
 	SiteChannelAction,
@@ -33,6 +40,9 @@ export const LIST_REFRESH_MS = 30_000;
 export const LIST_REFRESH_AFTER_ERROR_MS = 5 * 60_000;
 const CONVERSATION_REFRESH_MS = 5_000;
 const SENDING_REFRESH_MS = 2_000;
+const INTENT_DELAY_MS = 150;
+const LIST_PRELOAD_DELAY_MS = 500;
+const LIST_PRELOAD_LIMIT = 2;
 
 // When the latest message seen in each conversation was written.
 const seen = createStoredMap< string >( 'studio-ui-site-conversation-seen:' );
@@ -74,12 +84,12 @@ export function useChannelUnread( siteId: string, channel: SiteChannel, active: 
 	useEffect( () => {
 		if ( active && id && updatedAt && document.hasFocus() ) markSeen( siteId, id, updatedAt );
 	}, [ active, siteId, id, updatedAt ] );
-	return (
-		! active &&
-		!! id &&
-		!! updatedAt &&
-		isSiteConversationUnread( siteId, { id, updatedAt }, 'main' )
-	);
+	return ! active && isChannelMainUnread( siteId, channel );
+}
+
+export function isChannelMainUnread( siteId: string, channel: SiteChannel ) {
+	const { mainConversationId: id, mainActivityAt: updatedAt } = channel;
+	return !! id && !! updatedAt && isSiteConversationUnread( siteId, { id, updatedAt }, 'main' );
 }
 
 function siteAgents( site: SiteDetails | undefined, multiplayer?: boolean, channels = false ) {
@@ -95,6 +105,13 @@ function useAgents( site: SiteDetails | undefined, channels = false ) {
 }
 
 const channelsKey = ( siteId?: string ) => [ ...SITE_CONVERSATIONS_QUERY_KEY, siteId, 'channels' ];
+const conversationListKey = ( siteId: string | undefined, agentIds?: string[] ) => [
+	...SITE_CONVERSATIONS_QUERY_KEY,
+	siteId,
+	'list',
+	agentIds,
+];
+type ListedConversation = SiteConversationSummary & { agentId: string };
 
 const threadPagesKey = ( siteId: string, channelId: string ) => [
 	...channelsKey( siteId ),
@@ -178,6 +195,20 @@ export function useSiteChannels( sites: SiteDetails[], showing: boolean ) {
 	const options = useSiteChannelOptions( showing );
 	const multiplayer = useUserPreferences().data?.multiplayer;
 	const results = useQueries( { queries: sites.map( options ) } );
+	usePreloadListedConversations(
+		showing && multiplayer
+			? results.flatMap( ( { data }, index ) => {
+					const site = sites[ index ];
+					const source = channelsKey( site.id );
+					return [
+						...( data?.channels ?? [] ).flatMap( ( { mainConversationId } ) =>
+							mainConversationId ? [ { site, id: mainConversationId, source } ] : []
+						),
+						...( data?.addedThreads ?? [] ).map( ( { id } ) => ( { site, id, source } ) ),
+					];
+			  } )
+			: []
+	);
 	return new Map(
 		results.map( ( { data }, index ) => {
 			const site = sites[ index ];
@@ -338,18 +369,21 @@ export function useCheckChannelAccess() {
 	const run = useChannelAction();
 	const client = useQueryClient();
 	return async ( site: SiteDetails, channel: SiteChannel ) => {
-		// A partial deletion can remove the main chat before removing the channel.
-		const scope: Record< string, string > = deletionIds.get( `${ site.id }/${ channel.id }` )
-			? { channel: channel.id }
-			: { conversation: await open( site, channel ) };
+		// A partial deletion can remove the main chat before removing the channel, so don't make another.
+		const deletionTried = !! deletionIds.get( `${ site.id }/${ channel.id }` );
+		const conversation = deletionTried ? channel.mainConversationId : await open( site, channel );
 		const cached =
-			scope.conversation &&
-			client.getQueryData< SiteConversation >( conversationKey( site.id, scope.conversation ) );
+			conversation &&
+			client.getQueryData< SiteConversation >( conversationKey( site.id, conversation ) );
 		const [ members, chat ] = await Promise.all( [
-			run( site, 'members', scope ).catch( () => null ) as Promise< SiteMembers | null >,
+			run(
+				site,
+				'members',
+				deletionTried || ! conversation ? { channel: channel.id } : { conversation }
+			).catch( () => null ) as Promise< SiteMembers | null >,
 			cached ||
-				( scope.conversation
-					? ( run( site, 'readChannelConversation', scope ).catch(
+				( conversation
+					? ( run( site, 'readChannelConversation', { conversation } ).catch(
 							() => null
 					  ) as Promise< SiteConversation | null > )
 					: null ),
@@ -366,7 +400,11 @@ export function useCheckChannelAccess() {
 		return {
 			canUpdate,
 			canDelete,
-			viewer: channelMembers ? directViewer( chat?.viewer, channelMembers ) : undefined,
+			// Nobody can leave a direct channel: its two members are fixed.
+			viewer:
+				channelMembers && ! channel.direct
+					? directViewer( chat?.viewer, channelMembers )
+					: undefined,
 		};
 	};
 }
@@ -509,6 +547,7 @@ export function useCheckThreadMembership( site: SiteDetails, conversation: strin
 export function useLeaveThread( site: SiteDetails, id: string, channelId: string ) {
 	const client = useQueryClient();
 	const run = useSiteMemberAction( site );
+	const channelAction = useChannelAction();
 	return useMutation( {
 		mutationKey: [ ...membershipKey( site.id ), id ],
 		mutationFn: async ( {
@@ -518,10 +557,22 @@ export function useLeaveThread( site: SiteDetails, id: string, channelId: string
 			viewer: string;
 			beforeCleanup: BeforeCleanup;
 		} ) => {
-			await run( 'removeMember', { conversation: id, member: viewer } );
+			const key = channelsKey( site.id );
+			// The site keeps following separate from membership, and may refuse to change it afterwards.
+			const followed = client
+				.getQueryData< SiteChannels | null >( key )
+				?.channels.some( ( row ) => row.threads.some( ( thread ) => thread.id === id ) );
+			const follow = ( joined: boolean ) =>
+				channelAction( site, 'setThreadJoined', { conversation: id, joined: String( joined ) } );
+			if ( followed ) await follow( false );
+			try {
+				await run( 'removeMember', { conversation: id, member: viewer } );
+			} catch ( error ) {
+				if ( followed ) await follow( true ).catch( () => {} );
+				throw error;
+			}
 			const ids = new Set( [ id ] );
 			await beforeCleanup( ids );
-			const key = channelsKey( site.id );
 			const scope = [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id ];
 			const list = [ ...scope, 'list' ];
 			await Promise.all( [
@@ -662,20 +713,27 @@ const listRefresh =
 	( { state }: { state: { status: string } } ) =>
 		! enabled ? false : state.status === 'error' ? LIST_REFRESH_AFTER_ERROR_MS : LIST_REFRESH_MS;
 
-export function useChannelConversations( sites: SiteDetails[], showing: boolean ) {
+export function useSiteBotChats(
+	sites: SiteDetails[],
+	showing: boolean,
+	sessions?: AiSessionSummary[]
+): Map< string, SiteConversationSummary[] > {
 	const connector = useConnector();
-	const { data: sessions } = useSessions();
 	const multiplayer = useUserPreferences().data?.multiplayer;
 	const results = useQueries( {
 		queries: sites.map( ( site ) => {
 			const agents = siteAgents( site, multiplayer );
 			return queryOptions( {
-				queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id, 'list', agents?.agentIds ],
+				queryKey: conversationListKey( site.id, agents?.agentIds ),
 				queryFn: async () => {
 					const { provider, id, agentIds } = agents!;
 					// The user may be allowed to chat with only some of the agents.
 					const results = await Promise.allSettled(
-						agentIds.map( ( agentId ) => connector.listSiteConversations( provider, id, agentId ) )
+						agentIds.map( async ( agentId ) =>
+							( await connector.listSiteConversations( provider, id, agentId ) ).map(
+								( conversation ): ListedConversation => ( { ...conversation, agentId } )
+							)
+						)
 					);
 					const lists = results.filter( ( result ) => result.status === 'fulfilled' );
 					if ( ! lists.length ) {
@@ -697,15 +755,30 @@ export function useChannelConversations( sites: SiteDetails[], showing: boolean 
 		} ),
 	} );
 	const studioIds = new Set( sessions?.map( ( session ) => session.id ) );
-	return results.flatMap( ( { data }, index ) => {
+	const chats = results.map( ( { data }, index ) => {
 		// Several agents can list the same conversation.
 		const listed = new Set( studioIds );
-		return ( data ?? [] ).flatMap( ( conversation ) => {
-			if ( listed.has( conversation.id ) ) return [];
-			listed.add( conversation.id );
-			return [ { siteId: sites[ index ].id, conversation } ];
+		const conversations = ( data ?? [] ).filter( ( { id } ) => {
+			if ( listed.has( id ) ) return false;
+			listed.add( id );
+			return true;
 		} );
+		return { site: sites[ index ], conversations };
 	} );
+	usePreloadListedConversations(
+		showing && multiplayer && sessions
+			? chats.flatMap( ( { site, conversations } ) =>
+					conversations
+						.filter( ( { channelId } ) => ! channelId )
+						.map( ( { id } ) => ( {
+							site,
+							id,
+							source: conversationListKey( site.id, site.agents?.map( ( bot ) => bot.id ) ),
+						} ) )
+			  )
+			: []
+	);
+	return new Map( chats.map( ( { site, conversations } ) => [ site.id, conversations ] ) );
 }
 
 // The agents that can take part in the site's conversations. A site that doesn't list them has the
@@ -724,24 +797,30 @@ export function useConversationAgents( site: SiteDetails | undefined ) {
 	return site?.agents?.length && data?.length ? data : site?.agents;
 }
 
-// An open conversation, followed as messages arrive.
-export function useSiteConversation( site: SiteDetails | undefined, conversationId: string ) {
-	const connector = useConnector();
-	const agents = useAgents( site, true );
-	const client = useQueryClient();
-	const query = useQuery( {
+function siteConversationOptions(
+	connector: Connector,
+	client: QueryClient,
+	site: SiteDetails | undefined,
+	conversationId: string,
+	multiplayer: boolean | undefined
+) {
+	const agents = siteAgents( site, multiplayer, true );
+	return queryOptions( {
 		queryKey: conversationKey( site?.id, conversationId ),
 		// Channels can be read directly; other conversations are read through a bot.
 		queryFn: async () => {
 			const { provider, id, agentIds } = agents!;
 			const listing = client.getQueryData< SiteChannels | null >( channelsKey( site?.id ) );
 			const channels = listing?.channels;
-			const current = client.getQueryData< SiteConversation >(
+			const current = client.getQueryData< SiteConversation & { agentId?: string } >(
 				conversationKey( site?.id, conversationId )
 			);
-			const native = channels?.find(
+			const listed = client
+				.getQueryData< ListedConversation[] >( conversationListKey( site?.id, agentIds ) )
+				?.find( ( row ) => row.id === conversationId );
+			const native = channels?.some(
 				( channel ) =>
-					channel.id === current?.channelId ||
+					channel.id === ( current?.channelId ?? listed?.channelId ) ||
 					channel.mainConversationId === conversationId ||
 					channel.threads.some( ( thread ) => thread.id === conversationId )
 			);
@@ -753,32 +832,56 @@ export function useSiteConversation( site: SiteDetails | undefined, conversation
 						site: String( id ),
 						conversation: conversationId,
 					}
-				) ) as SiteConversation;
-				return { ...conversation, agentId };
+				) ) as SiteConversation | null;
+				if ( ! conversation ) throw new Error( 'Missing channel conversation' );
+				return {
+					...withEarlierMessages(
+						conversation,
+						client.getQueryData( conversationKey( site?.id, conversationId ) )
+					),
+					agentId,
+				};
 			};
 			if ( ! agentIds.length ) return readChannel();
-			const fromMessage = client
-				.getQueriesData< SiteConversation >( {
-					queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site?.id, 'conversation' ],
-				} )
-				.some(
-					( [ , conversation ] ) =>
-						conversation?.messages.some( ( message ) => message.thread?.id === conversationId )
+			const hint = listed?.agentId ?? current?.agentId;
+			const preferredBot = hint && agentIds.includes( hint ) ? hint : undefined;
+			const fromThreadPage = () =>
+				channels?.some(
+					( channel ) =>
+						client
+							.getQueryData< { pages: SiteChannelThreadsPage[] } >(
+								threadPagesKey( site!.id, channel.id )
+							)
+							?.pages.some( ( page ) =>
+								page.threads.some( ( thread ) => thread.id === conversationId )
+							)
 				);
-			const fromList = channels?.some(
-				( channel ) =>
-					client
-						.getQueryData< { pages: SiteChannelThreadsPage[] } >(
-							threadPagesKey( site!.id, channel.id )
-						)
-						?.pages.some( ( page ) =>
-							page.threads.some( ( thread ) => thread.id === conversationId )
-						)
-			);
-			const added = listing?.addedThreads.some( ( thread ) => thread.id === conversationId );
-			if ( native || added || fromMessage || fromList ) return readChannel( agentIds[ 0 ] );
+			const fromMessage = () =>
+				client
+					.getQueriesData< SiteConversation >( {
+						queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site?.id, 'conversation' ],
+					} )
+					.some(
+						( [ , conversation ] ) =>
+							conversation?.messages.some( ( message ) => message.thread?.id === conversationId )
+					);
+			const direct =
+				native ||
+				listing?.addedThreads.some( ( thread ) => thread.id === conversationId ) ||
+				( listing !== null && current?.channelId ) ||
+				( ! preferredBot && ( fromThreadPage() || fromMessage() ) );
 			let lastError: unknown;
-			for ( const agentId of agentIds ) {
+			if ( direct ) {
+				try {
+					return await readChannel( preferredBot ?? agentIds[ 0 ] );
+				} catch ( error ) {
+					lastError = error;
+				}
+			}
+			const bots = preferredBot
+				? [ preferredBot, ...agentIds.filter( ( agentId ) => agentId !== preferredBot ) ]
+				: agentIds;
+			for ( const agentId of bots ) {
 				try {
 					const conversation = await connector.getSiteConversation(
 						provider,
@@ -786,45 +889,176 @@ export function useSiteConversation( site: SiteDetails | undefined, conversation
 						agentId,
 						conversationId
 					);
-					if (
-						channels?.some( ( channel ) => channel.id === conversation.channelId ) ||
-						( listing === undefined && conversation.channelId )
-					) {
-						return readChannel( agentId ).catch( () => ( { ...conversation, agentId } ) );
-					}
 					return { ...conversation, agentId };
 				} catch ( error ) {
 					lastError = error;
 				}
 			}
 			// A direct link can open before channel discovery, or to a thread not followed yet.
-			if ( listing !== null )
+			if ( ! direct && listing !== null )
 				return readChannel( agentIds[ 0 ] ).catch( () => {
 					throw lastError;
 				} );
 			throw lastError;
 		},
-		enabled: !! agents,
+		enabled: !! agents && !! conversationId,
+		gcTime: Infinity,
+		retry: false,
+		meta: { persist: false },
+	} );
+}
+
+type ConversationOptions = ReturnType< typeof siteConversationOptions >;
+
+function preloadConversation( client: QueryClient, options: ConversationOptions ) {
+	// Once a transcript is cached, opening it can refresh it without blocking the view.
+	if ( options.enabled && ! client.getQueryState( options.queryKey )?.data ) {
+		return client.prefetchQuery( options );
+	}
+}
+
+const listPreloads = new WeakMap< QueryClient, Promise< void > >();
+
+function usePreloadListedConversations(
+	candidates: { site: SiteDetails; id: string; source: QueryKey }[]
+) {
+	const connector = useConnector();
+	const client = useQueryClient();
+	const multiplayer = useUserPreferences().data?.multiplayer;
+	const top = candidates.slice( 0, LIST_PRELOAD_LIMIT );
+	const key = JSON.stringify( top.map( ( { site, id } ) => [ site.id, id ] ) );
+	const preload = useEffectEvent( ( cancelled: () => boolean ) => {
+		const batch = top.map( ( { site, id, source } ) => {
+			const options = siteConversationOptions( connector, client, site, id, multiplayer );
+			// Sign-out removes the lists along with the transcripts; don't restart queued reads.
+			const list = client.getQueryCache().find( { queryKey: source } );
+			return { options, list };
+		} );
+		// Several site lists can finish together. Keep their automatic reads serial.
+		const work = ( listPreloads.get( client ) ?? Promise.resolve() ).then( async () => {
+			for ( const { options, list } of batch ) {
+				if ( cancelled() ) break;
+				if ( ! list || client.getQueryCache().get( list.queryHash ) !== list ) continue;
+				await preloadConversation( client, options );
+			}
+		} );
+		listPreloads.set( client, work );
+	} );
+	useEffect( () => {
+		if ( key === '[]' ) return;
+		let cancelled = false;
+		const timer = setTimeout( () => preload( () => cancelled ), LIST_PRELOAD_DELAY_MS );
+		return () => {
+			clearTimeout( timer );
+			cancelled = true;
+		};
+	}, [ key ] );
+}
+
+export function useSiteConversationIntent( siteId: string, id: string | null, active: boolean ) {
+	const connector = useConnector();
+	const client = useQueryClient();
+	const multiplayer = useUserPreferences().data?.multiplayer;
+	const { data: sites } = useLiveSites();
+	const site = sites.find( ( row ) => row.id === siteId );
+	const timer = useRef< ReturnType< typeof setTimeout > >( undefined );
+	const cancel = () => clearTimeout( timer.current );
+	useEffect( () => cancel, [ client, site, id, active, multiplayer ] );
+	const start = () => {
+		cancel();
+		if ( active || ! id || ! multiplayer || ! site ) return;
+		const cache = client.getQueryCache();
+		const lists = [
+			cache.find( { queryKey: channelsKey( siteId ) } ),
+			cache.find( {
+				queryKey: conversationListKey( siteId, site.agents?.map( ( bot ) => bot.id ) ),
+			} ),
+		];
+		timer.current = setTimeout( () => {
+			if ( ! lists.some( ( list ) => list && cache.get( list.queryHash ) === list ) ) return;
+			void preloadConversation(
+				client,
+				siteConversationOptions( connector, client, site, id, multiplayer )
+			);
+		}, INTENT_DELAY_MS );
+	};
+	return { onPointerEnter: start, onPointerLeave: cancel, onFocus: start, onBlur: cancel };
+}
+
+// A newly preloaded transcript doesn't need an immediate second request on first open.
+const openedConversations = new WeakSet< object >();
+
+// An open conversation, followed as messages arrive.
+export function useSiteConversation( site: SiteDetails | undefined, conversationId: string ) {
+	const connector = useConnector();
+	const client = useQueryClient();
+	const multiplayer = useUserPreferences().data?.multiplayer;
+	const options = siteConversationOptions( connector, client, site, conversationId, multiplayer );
+	const query = useQuery( {
+		...options,
+		staleTime: ( query ) => ( openedConversations.has( query ) ? 0 : CONVERSATION_REFRESH_MS ),
 		// After an error, only keep trying behind messages that already show.
 		refetchInterval: ( { state } ) => {
 			if ( state.status !== 'error' ) return CONVERSATION_REFRESH_MS;
 			return state.data ? LIST_REFRESH_MS : false;
 		},
-		retry: false,
-		meta: { persist: false },
 	} );
 	const siteId = site?.id;
 	const { data } = query;
 	useEffect( () => {
-		if ( ! siteId || ! data ) return;
+		if ( ! options.enabled || ! siteId || ! data ) return;
+		const cached = client
+			.getQueryCache()
+			.find( { queryKey: conversationKey( siteId, conversationId ) } );
+		if ( cached ) openedConversations.add( cached );
 		const read = () => markSeen( siteId, conversationId, data.updatedAt ?? '' );
 		if ( ! data.channelId || document.hasFocus() ) read();
 		if ( data.channelId ) {
 			window.addEventListener( 'focus', read );
 			return () => window.removeEventListener( 'focus', read );
 		}
-	}, [ siteId, conversationId, data ] );
+	}, [ client, options.enabled, siteId, conversationId, data ] );
 	return query;
+}
+
+// Keeps the messages that already show when the site's latest ones start further on.
+function withEarlierMessages(
+	latest: SiteConversation,
+	shown: SiteConversation | undefined
+): SiteConversation {
+	const start = shown?.messages.findIndex( ( { id } ) => id === latest.messages[ 0 ]?.id ) ?? -1;
+	if ( ! shown || start < 1 ) return latest;
+	return {
+		...latest,
+		earlier: shown.earlier,
+		messages: [ ...shown.messages.slice( 0, start ), ...latest.messages ],
+	};
+}
+
+// Adds the messages before the ones that show. Calls `beforeAdding` just before they appear.
+export function useLoadEarlierMessages( site: SiteDetails, conversationId: string ) {
+	const run = useChannelAction();
+	const client = useQueryClient();
+	return async ( before: number, beforeAdding: () => void ) => {
+		const page = ( await run( site, 'readChannelConversation', {
+			conversation: conversationId,
+			before: String( before ),
+		} ) ) as SiteConversation;
+		const key = conversationKey( site.id, conversationId );
+		// The latest ones may have been replaced meanwhile.
+		if ( client.getQueryData< SiteConversation >( key )?.earlier !== before ) return;
+		beforeAdding();
+		client.setQueryData< SiteConversation >(
+			key,
+			( data ) =>
+				data && {
+					...data,
+					earlier: page.earlier,
+					messages: [ ...page.messages, ...data.messages ],
+				},
+			{ updatedAt: client.getQueryState( key )?.dataUpdatedAt }
+		);
+	};
 }
 
 export interface SendingMessage {
@@ -915,7 +1149,13 @@ const hasMessage = (
 	text: string,
 	known: Set< string >
 ) =>
-	!! conversation?.messages.some(
-		( message ) =>
-			message.role === 'user' && ! known.has( message.id ) && message.text.trim() === text.trim()
-	);
+	// Only after the messages that were there, as earlier ones can load meanwhile.
+	!! conversation?.messages
+		.slice( conversation.messages.map( ( { id } ) => known.has( id ) ).lastIndexOf( true ) + 1 )
+		.some(
+			( { role, text: sent, authorId } ) =>
+				role === 'user' &&
+				sent.trim() === text.trim() &&
+				// Someone else can write the same thing in a channel.
+				( ! authorId || ! conversation.viewer || conversation.viewer === `user:${ authorId }` )
+		);

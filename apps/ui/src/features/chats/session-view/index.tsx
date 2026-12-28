@@ -14,8 +14,8 @@ import { findAiSessionOwnerSite } from '@studio/agent/protocol/sessions/owner-si
 import { canUsePaidAiModels } from '@studio/common/lib/studio-assistant-quota';
 import { Button, IconButton, Spinner, VisuallyHidden } from '@studio/ds';
 import { getRemoteEditNotice, getSiteType, siteIcons } from '@/data/site-environment';
-import { ArrowDownIcon } from '@studio/ds/icons';
-import { useNavigate, useRouter } from '@tanstack/react-router';
+import { ArrowDownIcon, ChevronRightIcon, HashIcon } from '@studio/ds/icons';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
 import { createPortal } from 'react-dom';
@@ -50,6 +50,7 @@ import {
 	useSessions,
 	useSetSessionThinking,
 } from '@/data/queries/use-sessions';
+import { useOrganizationChannels } from '@/data/queries/use-organization-channels';
 import { useOrganizationBots } from '@/data/queries/use-organization-bots';
 import { getSiteBotId, isBotOnSite, listBotModels, STUDIO_BOT } from '@studio/common/sites/bots';
 import { useSiteAgents } from '@/data/queries/use-site-agents';
@@ -104,6 +105,7 @@ import { SessionFrame } from './session-frame';
 import { SessionHeader } from './session-header';
 import { MembersButton, MembersDialog } from '../site-conversation/members';
 import { SelectionReply } from './selection-reply';
+import breadcrumbStyles from '../site-conversation/style.module.css';
 import styles from './style.module.css';
 import { useAnchoredScroll } from './use-anchored-scroll';
 import { useMarkChatRead } from './use-mark-chat-read';
@@ -265,6 +267,17 @@ function SessionViewContent( {
 			: undefined;
 	const { data: preferences } = useUserPreferences();
 	const multiplayer = !! preferences?.multiplayer;
+	const channelId = multiplayer ? sessionSummary?.channelId : undefined;
+	const { data: channels } = useOrganizationChannels( !! channelId );
+	const channel = channels?.find( ( { id } ) => id === channelId );
+	const channelMain = sessions?.find(
+		( session ) => session.isChannelMain && session.channelId === channelId
+	);
+	const threadTitle =
+		sessionSummary && ! sessionSummary.isChannelMain
+			? sessionSummary.title || sessionSummary.firstPrompt
+			: undefined;
+	const deletedChannel = !! channelId && !! channels && ! channel;
 	// With multiplayer on, a new chat on this computer is with the organization's bots. One started
 	// with a site's own agent stays with that site's agents.
 	const inOrganization = multiplayer && effectiveEnvironment === 'local' && ! recordedSiteAgent;
@@ -278,8 +291,8 @@ function SessionViewContent( {
 	// The bots to mention: WordPress Studio's own agent is one once there's another.
 	const homeBots = useMemo( () => {
 		if ( ! inOrganization ) return undefined;
-		return listedBots?.length === 1 ? [] : listedBots;
-	}, [ inOrganization, listedBots ] );
+		return channelId ? listedBots ?? [ STUDIO_BOT ] : listedBots?.length === 1 ? [] : listedBots;
+	}, [ channelId, inOrganization, listedBots ] );
 	// The bots that live on the site take part in its chats too, once the home can say when.
 	const organizationBots = useMemo( ():
 		| Array< OrganizationBot & { siteName?: string } >
@@ -664,6 +677,7 @@ function SessionViewContent( {
 			: undefined;
 	const isChatReady =
 		( !! data || ( ! sessionId && !! ownerSite ) ) &&
+		! deletedChannel &&
 		! isQuotaLoading &&
 		! notice &&
 		! isOutOfCredits;
@@ -908,11 +922,14 @@ function SessionViewContent( {
 	);
 
 	const membersButton = inOrganization &&
+		! deletedChannel &&
 		connector.getOrganizationChatMembers &&
-		mentionedBots?.some(
-			// The bots of a stopped site can't say when they answer.
-			( bot ) => bot.id !== STUDIO_BOT.id && ( ! bot.siteName || ownerSite?.running )
-		) && (
+		mentionedBots &&
+		( channelId ||
+			mentionedBots.some(
+				// The bots of a stopped site can't say when they answer.
+				( bot ) => bot.id !== STUDIO_BOT.id && ( ! bot.siteName || ownerSite?.running )
+			) ) && (
 			<MembersButton>
 				{ ( close ) => (
 					<LocalMembersDialog
@@ -928,7 +945,7 @@ function SessionViewContent( {
 
 	return (
 		<SessionFrame
-			session={ data?.summary }
+			session={ data?.summary?.isChannelMain ? undefined : data?.summary }
 			galleryDock={ dock }
 			scrollRef={ setScrollNode }
 			rootRef={ setFrameNode }
@@ -940,6 +957,26 @@ function SessionViewContent( {
 				) : (
 					<SessionHeader
 						start={ headerStart }
+						context={
+							channel && (
+								<div className={ breadcrumbStyles.breadcrumb }>
+									<HashIcon aria-hidden="true" />
+									{ sessionSummary?.isChannelMain || ! channelMain ? (
+										<span>{ channel.name }</span>
+									) : (
+										<Link to="/sessions/$sessionId" params={ { sessionId: channelMain.id } }>
+											{ channel.name }
+										</Link>
+									) }
+									{ threadTitle && (
+										<>
+											<ChevronRightIcon aria-hidden="true" />
+											<span aria-current="page">{ threadTitle }</span>
+										</>
+									) }
+								</div>
+							)
+						}
 						siteName={ data?.summary.ownerSiteName }
 						site={ ownerSite }
 						live={ isLiveSiteId( sessionSummary?.ownerSiteId ) }
@@ -948,154 +985,158 @@ function SessionViewContent( {
 				)
 			}
 			composer={
-				<div inert={ !! incoming } className={ clsx( styles.column, styles.composerColumn ) }>
-					{ gallery ? createPortal( activity, gallery.node ) : activity }
-					<Composer
-						ref={ composerRef }
-						contextImage={ gallery?.image }
-						confirmationCommand={ confirmationCommand }
-						savingConfirmations={ savingConfirmations }
-						resumeQueueAction={ resumeQueueAction }
-						queue={
-							visibleQueuedPrompts.length ? (
-								<QueuedPrompts
-									prompts={ visibleQueuedPrompts }
-									onRemove={
-										failed?.length
-											? ( id ) =>
-													updateDraft( { failedPrompts: failed.filter( ( q ) => q.id !== id ) } )
-											: removeQueuedPrompt
-									}
-									pauseReason={ failed?.length ? 'error' : queuePauseReason }
-									hasPendingDelivery={ queuedPrompts.some( ( item ) => item.pendingDelivery ) }
-									busy={ hasActiveRun || !! firstSend }
-									steeringAvailable={ steeringAvailable }
-									editingId={ editingFirstId ?? editingQueuedPromptId }
-									locked={ !! firstSend || !! editingFirstId }
-									onEdit={ ( item ) => {
-										if ( ! composerRef.current ) return;
-										if ( failed?.length ) setEditingFirstId( item.id );
-										else editQueuedPrompt( item.id );
-										composerRef.current.editDraft( {
-											draft: getQueuedPromptDraft( item ),
-											hasAnnotationComments: item.annotationDraft?.notes.some(
-												( note ) => !! note.comment.trim()
-											),
-											onSave: ( draft ) =>
-												failed?.length
-													? updateDraft( ( current ) => ( {
-															failedPrompts: current.failedPrompts?.map( ( q ) =>
-																q.id === item.id ? updateQueuedPromptDraft( item, draft ) : q
-															),
-													  } ) )
-													: updateQueuedPrompt( updateQueuedPromptDraft( item, draft ) ),
-											onClose: () =>
-												failed?.length
-													? setEditingFirstId( undefined )
-													: finishEditingQueuedPrompt( item.id ),
-										} );
-									} }
-									onReorder={ ( ids ) =>
-										failed?.length
-											? updateDraft( {
-													failedPrompts: ids.map( ( id ) => failed.find( ( q ) => q.id === id )! ),
-											  } )
-											: reorderQueuedPrompts( ids )
-									}
-									onSend={ ( item ) =>
-										failed?.length
-											? retryFirst( item )
-											: void sendQueuedPrompt( item ).catch( ( error ) =>
-													toast.error( __( 'Couldn’t send the queued message' ), {
-														description: getErrorMessage( error ),
-													} )
-											  )
-									}
-								/>
-							) : undefined
-						}
-						busy={ composerBusy }
-						startingChat={ !! firstSend || switchingSiteAgent }
-						followUpBehavior={ preferences?.followUpBehavior }
-						steeringAvailable={ steeringAvailable }
-						isInterrupting={ isInterrupting }
-						model={ currentModel }
-						onSend={ sendWithAutoStart }
-						onOpenReply={ openMessage }
-						onInterrupt={ interrupt }
-						sessionId={ sessionId }
-						draftKey={ draftKey }
-						provider={ sessionProvider }
-						onModelChange={
-							sessionId
-								? undefined
-								: ( model, provider ) => updateDraft( { model, provider, thinking: undefined } )
-						}
-						thinking={ thinking }
-						onThinkingChange={ ( picked ) =>
-							sessionId
-								? setThinking( { model: currentModel, thinking: picked } )
-								: updateDraft( { thinking: picked } )
-						}
-						autoFocus={ isEmpty }
-						entries={ data?.entries }
-						ownerSiteId={ ownerSite?.id }
-						onNewChat={
-							ownerSite
-								? () =>
-										void navigate( {
-											to: '/sites/$siteId/new',
-											params: { siteId: ownerSite.id },
-										} )
-								: undefined
-						}
-						onSwitchSession={ switchSession }
-						placeholder={ composerPlaceholder }
-						placeholderBusy={ isSiteStarting || isSiteStopping }
-						onStartSite={
-							canAutoStart && ( ! ownerSite.running || isSiteStarting || isSiteStopping )
-								? () => startSitePreview( ownerSite.id )
-								: undefined
-						}
-						onStopSite={
-							canAutoStart && ownerSite.running ? () => stopSite( ownerSite.id ) : undefined
-						}
-						siteActionDisabled={ isSiteBusy }
-						onAnnotate={ beginAnnotating }
-						annotationDisabled={ ! ownerSite || ! preview }
-						environment={ effectiveEnvironment }
-						bots={ siteAnswers ? siteMembers : mentionedBots }
-						siteAgents={ siteAnswers ? undefined : agents }
-						showInitials={ multiplayer }
-						siteAgent={ siteAgent }
-						offerStudioAgent={ ! ownerSite?.agentsOnly && ( ! sessionId || ! siteAgent ) }
-						onAgentChange={
-							// A chat with a site agent can move to another of the site's agents.
-							sessionId && data && siteAgent
-								? ( selection ) => {
-										if ( selection && selection.agentId !== siteAgent.agentId ) {
-											switchSiteAgent( selection );
+				! deletedChannel && (
+					<div inert={ !! incoming } className={ clsx( styles.column, styles.composerColumn ) }>
+						{ gallery ? createPortal( activity, gallery.node ) : activity }
+						<Composer
+							ref={ composerRef }
+							contextImage={ gallery?.image }
+							confirmationCommand={ confirmationCommand }
+							savingConfirmations={ savingConfirmations }
+							resumeQueueAction={ resumeQueueAction }
+							queue={
+								visibleQueuedPrompts.length ? (
+									<QueuedPrompts
+										prompts={ visibleQueuedPrompts }
+										onRemove={
+											failed?.length
+												? ( id ) =>
+														updateDraft( { failedPrompts: failed.filter( ( q ) => q.id !== id ) } )
+												: removeQueuedPrompt
 										}
-								  }
-								: ! sessionId && ! draft.sessionId
-								? ( selection ) => updateDraft( { siteAgent: selection } )
-								: undefined
-						}
-						onSiteModelChange={ changeSiteModel }
-						dropTarget={ gallery?.node ?? frameNode }
-						annotationSiteId={ gallery ? gallery.scope : annotationSiteId }
-						notice={ notice }
-						fallbackNotice={
-							remoteEditNotice
-								? {
-										icon: SiteIcon,
-										message: remoteEditNotice,
-										onDismiss: () => setDismissedNoticeKey( draftKey ),
-								  }
-								: undefined
-						}
-					/>
-				</div>
+										pauseReason={ failed?.length ? 'error' : queuePauseReason }
+										hasPendingDelivery={ queuedPrompts.some( ( item ) => item.pendingDelivery ) }
+										busy={ hasActiveRun || !! firstSend }
+										steeringAvailable={ steeringAvailable }
+										editingId={ editingFirstId ?? editingQueuedPromptId }
+										locked={ !! firstSend || !! editingFirstId }
+										onEdit={ ( item ) => {
+											if ( ! composerRef.current ) return;
+											if ( failed?.length ) setEditingFirstId( item.id );
+											else editQueuedPrompt( item.id );
+											composerRef.current.editDraft( {
+												draft: getQueuedPromptDraft( item ),
+												hasAnnotationComments: item.annotationDraft?.notes.some(
+													( note ) => !! note.comment.trim()
+												),
+												onSave: ( draft ) =>
+													failed?.length
+														? updateDraft( ( current ) => ( {
+																failedPrompts: current.failedPrompts?.map( ( q ) =>
+																	q.id === item.id ? updateQueuedPromptDraft( item, draft ) : q
+																),
+														  } ) )
+														: updateQueuedPrompt( updateQueuedPromptDraft( item, draft ) ),
+												onClose: () =>
+													failed?.length
+														? setEditingFirstId( undefined )
+														: finishEditingQueuedPrompt( item.id ),
+											} );
+										} }
+										onReorder={ ( ids ) =>
+											failed?.length
+												? updateDraft( {
+														failedPrompts: ids.map(
+															( id ) => failed.find( ( q ) => q.id === id )!
+														),
+												  } )
+												: reorderQueuedPrompts( ids )
+										}
+										onSend={ ( item ) =>
+											failed?.length
+												? retryFirst( item )
+												: void sendQueuedPrompt( item ).catch( ( error ) =>
+														toast.error( __( 'Couldn’t send the queued message' ), {
+															description: getErrorMessage( error ),
+														} )
+												  )
+										}
+									/>
+								) : undefined
+							}
+							busy={ composerBusy }
+							startingChat={ !! firstSend || switchingSiteAgent }
+							followUpBehavior={ preferences?.followUpBehavior }
+							steeringAvailable={ steeringAvailable }
+							isInterrupting={ isInterrupting }
+							model={ currentModel }
+							onSend={ sendWithAutoStart }
+							onOpenReply={ openMessage }
+							onInterrupt={ interrupt }
+							sessionId={ sessionId }
+							draftKey={ draftKey }
+							provider={ sessionProvider }
+							onModelChange={
+								sessionId
+									? undefined
+									: ( model, provider ) => updateDraft( { model, provider, thinking: undefined } )
+							}
+							thinking={ thinking }
+							onThinkingChange={ ( picked ) =>
+								sessionId
+									? setThinking( { model: currentModel, thinking: picked } )
+									: updateDraft( { thinking: picked } )
+							}
+							autoFocus={ isEmpty }
+							entries={ data?.entries }
+							ownerSiteId={ ownerSite?.id }
+							onNewChat={
+								ownerSite
+									? () =>
+											void navigate( {
+												to: '/sites/$siteId/new',
+												params: { siteId: ownerSite.id },
+											} )
+									: undefined
+							}
+							onSwitchSession={ switchSession }
+							placeholder={ composerPlaceholder }
+							placeholderBusy={ isSiteStarting || isSiteStopping }
+							onStartSite={
+								canAutoStart && ( ! ownerSite.running || isSiteStarting || isSiteStopping )
+									? () => startSitePreview( ownerSite.id )
+									: undefined
+							}
+							onStopSite={
+								canAutoStart && ownerSite.running ? () => stopSite( ownerSite.id ) : undefined
+							}
+							siteActionDisabled={ isSiteBusy }
+							onAnnotate={ channelId ? undefined : beginAnnotating }
+							annotationDisabled={ ! ownerSite || ! preview }
+							environment={ effectiveEnvironment }
+							bots={ siteAnswers ? siteMembers : mentionedBots }
+							siteAgents={ siteAnswers ? undefined : agents }
+							showInitials={ multiplayer }
+							siteAgent={ siteAgent }
+							offerStudioAgent={ ! ownerSite?.agentsOnly && ( ! sessionId || ! siteAgent ) }
+							onAgentChange={
+								// A chat with a site agent can move to another of the site's agents.
+								sessionId && data && siteAgent
+									? ( selection ) => {
+											if ( selection && selection.agentId !== siteAgent.agentId ) {
+												switchSiteAgent( selection );
+											}
+									  }
+									: ! sessionId && ! draft.sessionId
+									? ( selection ) => updateDraft( { siteAgent: selection } )
+									: undefined
+							}
+							onSiteModelChange={ changeSiteModel }
+							dropTarget={ gallery?.node ?? frameNode }
+							annotationSiteId={ gallery ? gallery.scope : annotationSiteId }
+							notice={ notice }
+							fallbackNotice={
+								remoteEditNotice
+									? {
+											icon: SiteIcon,
+											message: remoteEditNotice,
+											onDismiss: () => setDismissedNoticeKey( draftKey ),
+									  }
+									: undefined
+							}
+						/>
+					</div>
+				)
 			}
 			background={
 				<EmptyChatBackground

@@ -12,11 +12,13 @@ import {
 	isOrganizationListed,
 	readOrganizationBots,
 } from '@studio/common/sites/organization-bots';
+import { organizationChannelChangeSchema } from '@studio/common/sites/organization-channels';
 import { RemoteSiteError } from '@studio/providers/errors';
 import { __ } from '@wordpress/i18n';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import {
 	changeAutomations,
+	changeHomeChannel,
 	deleteHomeBot,
 	ensureOrganizationHome,
 	getHomeChatMembers,
@@ -134,6 +136,33 @@ export async function runBotCommand(
 	logger.reportResult( await run[ action ]() );
 }
 
+export const registerChannelCommand = ( yargs: StudioArgv ) =>
+	yargs.command( {
+		command: 'organization-channel',
+		describe: false,
+		builder: ( args ) =>
+			args
+				.option( 'input', { type: 'string', demandOption: true } )
+				.option( 'path', { hidden: true } ),
+		handler: async ( { input } ) => {
+			try {
+				await runChannelCommand( organizationChannelChangeSchema.parse( JSON.parse( input ) ) );
+			} catch ( error ) {
+				logger.reportError(
+					error instanceof LoggerError
+						? error
+						: new LoggerError( __( 'Failed to change the channel' ), error )
+				);
+			} finally {
+				await disconnectFromDaemon();
+			}
+		},
+	} );
+
+export async function runChannelCommand( change: Parameters< typeof changeHomeChannel >[ 0 ] ) {
+	logger.reportResult( await changeHomeChannel( change, logger ) );
+}
+
 export const registerMembersCommand = ( yargs: StudioArgv ) =>
 	yargs.command( {
 		command: 'organization-members',
@@ -156,14 +185,14 @@ export const registerMembersCommand = ( yargs: StudioArgv ) =>
 				if ( request.changes && ! session ) {
 					throw new Error( __( 'A chat is required to save changes.' ) );
 				}
+				const channelId = session ? session.summary.channelId : undefined;
+				const site = channelId ? undefined : request.site;
 				const siteBots =
-					request.site &&
-					( await readSite( request.site ) ) &&
-					( await isServerRunning( request.site ) )
-						? await readSiteBots( request.site )
+					site && ( await readSite( site ) ) && ( await isServerRunning( site ) )
+						? await readSiteBots( site )
 						: [];
 				logger.reportResult(
-					await getHomeChatMembers( { ...request, chat: home?.chat, siteBots } )
+					await getHomeChatMembers( { ...request, channelId, site, chat: home?.chat, siteBots } )
 				);
 			} catch ( error ) {
 				logger.reportError( new LoggerError( __( 'Failed to load or save chat members' ), error ) );

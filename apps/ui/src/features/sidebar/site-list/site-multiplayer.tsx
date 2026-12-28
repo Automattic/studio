@@ -145,7 +145,7 @@ export function useSidebarMultiplayer( {
 			since,
 		} );
 	}
-	return { siteContent, activeChannelId };
+	return { siteContent, activeChannelId, since };
 }
 
 export function SiteMultiplayer( {

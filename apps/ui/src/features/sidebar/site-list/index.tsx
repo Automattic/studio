@@ -16,7 +16,7 @@ import {
 import { useMediaQuery } from '@studio/ds/hooks';
 import { CollapseAllIcon, PlusIcon, SearchIcon, SquarePenIcon } from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams, useRouterState } from '@tanstack/react-router';
+import { useNavigate, useParams, useRouter, useRouterState } from '@tanstack/react-router';
 import { getProvider } from '@studio/providers';
 import { getEnvironmentLabel, getSiteType, siteAddress } from '@/data/site-environment';
 import { __, _x, sprintf } from '@wordpress/i18n';
@@ -36,10 +36,17 @@ import {
 	type ReactNode,
 	type RefObject,
 } from 'react';
+import { useSessionsBusy } from '@/data/agent-runs/use-agent-run';
 import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { isLiveSiteId, useWorkspaceSiteLists } from '@/data/queries/use-live-sites';
 import { useSessions } from '@/data/queries/use-sessions';
+import { useOrganizationBots } from '@/data/queries/use-organization-bots';
+import {
+	useOrganizationChannels,
+	useOpenOrganizationChat,
+	useChangeOrganizationChannel,
+} from '@/data/queries/use-organization-channels';
 import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
 import { useUpdateSitesSortOrder } from '@/data/queries/use-sites';
@@ -63,7 +70,7 @@ import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useSidebarView, type SiteFilter } from '@/data/use-sidebar-view';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { PreviewSiteSummary } from '@/features/site-delivery';
-import { ChannelDialog, getSessionTitle } from '@/features/chats';
+import { ChannelActions, ChannelDialog, getSessionTitle } from '@/features/chats';
 import {
 	getSiteUrl,
 	customGroupId,
@@ -77,6 +84,7 @@ import {
 } from '@/features/sites';
 import { ChatRow, RetryLoadingChats } from './chat-row';
 import { LiveSiteSection } from './live-site-section';
+import { ChannelRow } from './native-channel-row';
 import { useProvideCollapseAll } from './collapse-all';
 import { SiteGroupMenu } from './custom-sections';
 import { SiteMultiplayer, useSidebarMultiplayer } from './site-multiplayer';
@@ -178,11 +186,12 @@ export function SiteList( {
 	const narrow = useMediaQuery( NARROW_WORKSPACE_QUERY );
 	const panel = useContext( PanelCommandContext );
 	const showingSite = narrow && !! panel?.chatHidden;
+	const connector = useConnector();
 	const {
 		sidebarSiteReorder: canReorderSectionSites,
 		sidebarSiteInsert,
 		localMachine,
-	} = useConnector().capabilities;
+	} = connector.capabilities;
 	const queryClient = useQueryClient();
 	const {
 		customSections: savedSections,
@@ -201,6 +210,24 @@ export function SiteList( {
 		saveForForm,
 	} = useSidebarPreferences();
 	const { enabled: multiplayer, siteIds } = organization;
+	const ownChannels =
+		sections &&
+		multiplayer &&
+		! siteIds &&
+		localMachine &&
+		!! connector.getOrganizationChannels &&
+		!! connector.changeOrganizationChannel;
+	const { data: savedChannels } = useOrganizationChannels( ownChannels );
+	const localChannels = ownChannels ? savedChannels ?? [] : [];
+	const openOrganizationChat = useOpenOrganizationChat();
+	const changeOrganizationChannel = useChangeOrganizationChannel();
+	const [ localChannelDialog, setLocalChannelDialog ] =
+		useState< RefObject< HTMLButtonElement | null > >();
+	const addChannelButton = useRef< HTMLButtonElement >( null );
+	const openChannels = useRef< () => void >( null );
+	const { data: homeBots } = useOrganizationBots( {
+		enabled: ownChannels && !! localChannelDialog,
+	} );
 	const customSections = siteIds ? undefined : savedSections;
 	const { filters, setFilters } = useSidebarView();
 	const sectionsById = useMemo(
@@ -285,7 +312,7 @@ export function SiteList( {
 			sectionBySite,
 		]
 	);
-	const { siteContent, activeChannelId } = useSidebarMultiplayer( {
+	const { siteContent, activeChannelId, since } = useSidebarMultiplayer( {
 		sites: multiplayer ? orderedSites.filter( ( site ) => site.liveRemote ) : [],
 		siteIds,
 		active,
@@ -363,6 +390,39 @@ export function SiteList( {
 			else next.delete( key );
 			return next;
 		} );
+	};
+
+	const localChatsBusy = useSessionsBusy(
+		ownChannels
+			? ( allSessions ?? [] )
+					.filter( ( session ) => session.channelId && ! session.archived )
+					.map( ( session ) => session.id )
+			: []
+	);
+	const activeLocalThread =
+		ownChannels &&
+		allSessions?.find(
+			( session ) =>
+				session.id === activeSessionId &&
+				session.channelId &&
+				! session.isChannelMain &&
+				! session.archived
+		)?.channelId;
+	useEffect( () => {
+		if ( activeLocalThread ) {
+			openChannels.current?.();
+			setChannelExpanded( 'local', activeLocalThread, true );
+		}
+	}, [ activeLocalThread, activeSessionId ] );
+	const router = useRouter();
+	const openLocalChat = async ( channelId: string, main: boolean ) => {
+		const { href } = router.state.location;
+		const sessionId = await openOrganizationChat( channelId, main );
+		// They went elsewhere meanwhile.
+		if ( router.state.location.href !== href ) return;
+		setChannelExpanded( 'local', channelId, true );
+		onSiteOpen?.();
+		await navigate( { to: '/sessions/$sessionId', params: { sessionId } } );
 	};
 
 	const restoredScroll = useRef( false );
@@ -812,7 +872,12 @@ export function SiteList( {
 			: siteRows.find( ( { site } ) => canStartSiteChat( site ) )?.site;
 	const organizationNavigation = sections && organization.enabled && (
 		<>
-			<OrganizationSwitcher organization={ organization } />
+			<OrganizationSwitcher
+				organization={ organization }
+				onNewChannel={
+					ownChannels && savedChannels?.length === 0 ? setLocalChannelDialog : undefined
+				}
+			/>
 			<SidebarMenu>
 				<SidebarMenuItem>
 					<SidebarMenuButton
@@ -831,11 +896,102 @@ export function SiteList( {
 		</>
 	);
 
+	const localChannelGroup = ownChannels && (
+		<SiteListGroup
+			id="channels"
+			openRef={ openChannels }
+			title={ __( 'Channels' ) }
+			hidden={ localChannels.length === 0 }
+			itemKeys={ savedChannels?.map( ( channel ) => channel.id ) }
+			action={
+				<SidebarIconButton
+					ref={ addChannelButton }
+					icon={ <PlusIcon /> }
+					label={ __( 'Add channel' ) }
+					onClick={ () => setLocalChannelDialog( addChannelButton ) }
+				/>
+			}
+		>
+			<SidebarMenu>
+				{ localChannels.map( ( channel ) => {
+					const chats =
+						allSessions?.filter(
+							( session ) => session.channelId === channel.id && ! session.archived
+						) ?? [];
+					const main = chats.find( ( session ) => session.isChannelMain );
+					const active = !! main && main.id === activeSessionId;
+					const expanded = expandedChannels.has( `local/channel/${ channel.id }` );
+					return (
+						<ChannelRow
+							key={ channel.id }
+							name={ channel.name }
+							active={ active }
+							activeId={ activeSessionId }
+							threads={ chats.filter(
+								( session ) => ! session.isChannelMain && !! session.firstPrompt
+							) }
+							expanded={ expanded }
+							onToggle={ () => setChannelExpanded( 'local', channel.id, ! expanded ) }
+							since={ since }
+							unread={ main?.unread && ! active }
+							isThreadUnread={ ( thread ) => !! thread.unread }
+							onSelect={ () => openLocalChat( channel.id, true ) }
+							actions={
+								<ChannelActions
+									local={ {
+										name: channel.name,
+										busy: localChatsBusy,
+										newThread: () => openLocalChat( channel.id, false ),
+										rename: async ( name ) => {
+											await changeOrganizationChannel( { action: 'rename', id: channel.id, name } );
+										},
+										remove: async () => {
+											await changeOrganizationChannel( { action: 'delete', id: channel.id } );
+										},
+									} }
+								/>
+							}
+							renderThread={ ( thread ) => (
+								<ChatRow
+									key={ thread.id }
+									session={ thread }
+									active={ thread.id === activeSessionId }
+									nested
+									onOpen={ onSiteOpen }
+								/>
+							) }
+						/>
+					);
+				} ) }
+			</SidebarMenu>
+		</SiteListGroup>
+	);
+	const localDialog = ownChannels && localChannelDialog && (
+		<ChannelDialog
+			returnFocus={ localChannelDialog }
+			onClose={ () => setLocalChannelDialog( undefined ) }
+			local={ {
+				setup: ! homeBots?.some( ( bot ) => bot.answers ),
+				save: async ( name ) => {
+					const { created } = await changeOrganizationChannel( { action: 'create', name } );
+					if ( created )
+						await openLocalChat( created.id, true ).catch( ( error ) =>
+							toast.error( __( 'Couldn’t open the channel' ), {
+								description: errorMessage( error ),
+							} )
+						);
+				},
+			} }
+		/>
+	);
+
 	if ( ! sections || showSkeleton ) {
 		return (
 			<div className={ clsx( styles.root, className ) }>
 				{ organizationNavigation }
+				{ localChannelGroup }
 				{ listContent }
+				{ localDialog }
 			</div>
 		);
 	}
@@ -1132,6 +1288,7 @@ export function SiteList( {
 				}
 			>
 				<SidebarSelection filters={ filters }>
+					{ localChannelGroup }
 					<ReorderableList
 						className={ styles.sectionList }
 						previewClassName={ styles.dragPreview }
@@ -1172,6 +1329,7 @@ export function SiteList( {
 						} }
 					/>
 				</SidebarSelection>
+				{ localDialog }
 				{ multiplayer && creatingChannel && (
 					<ChannelDialog
 						site={ creatingChannel.site }

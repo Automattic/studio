@@ -1,0 +1,127 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { createAiSession, appendStudioEntry } from '@studio/agent/node/sessions/store';
+import {
+	createHydratedAiSession,
+	deleteHydratedAiSession,
+	listHydratedAiSessions,
+	loadHydratedAiSession,
+	updateHydratedAiSessionMetadata,
+} from '@studio/agent/node/sessions/manage';
+import { downloadFile } from '@studio/common/lib/download-file';
+import {
+	getOrganizationDirectory,
+	getSessionsDirectory,
+} from '@studio/common/lib/well-known-paths';
+import { getOrganizationChannels } from '@studio/common/sites/organization-channels';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { Logger } from 'cli/logger';
+import { changeHomeChannel, PLUGINS } from './index';
+
+vi.unmock( 'proper-lockfile' );
+vi.mock( '@studio/common/lib/download-file', () => ( { downloadFile: vi.fn() } ) );
+vi.mock( 'cli/lib/daemon-client', () => ( {
+	connectToDaemon: vi.fn(),
+	stopProcess: vi.fn(),
+	isProcessRunning: vi.fn().mockResolvedValue( true ),
+} ) );
+vi.mock( 'cli/lib/run-wp-cli-command', () => ( {
+	runWpCliCommand: vi.fn().mockResolvedValue( {
+		[ Symbol.dispose ]() {},
+		response: { exitCode: 0, stderrText: '', stdoutText: '' },
+	} ),
+} ) );
+
+let directory: string;
+beforeEach( async () => {
+	directory = await fs.mkdtemp( path.join( os.tmpdir(), 'studio-home-channels-' ) );
+	vi.stubEnv( 'DEV_CONFIG_DIR', directory );
+	vi.stubEnv( 'STUDIO_MULTIPLAYER', '1' );
+} );
+afterEach( async () => {
+	vi.unstubAllEnvs();
+	vi.unstubAllGlobals();
+	await fs.rm( directory, { recursive: true, force: true } );
+} );
+
+it( 'leaves no listed channel if home setup fails', async () => {
+	vi.mocked( downloadFile ).mockRejectedValue( new Error( 'Download failed' ) );
+	await expect(
+		changeHomeChannel( { action: 'create', name: 'Planning' }, new Logger() )
+	).rejects.toThrow( 'Download failed' );
+	expect( await getOrganizationChannels() ).toEqual( [] );
+} );
+
+it( 'reuses the main chat and archives only the deleted channel’s chats with their messages', async () => {
+	const home = getOrganizationDirectory();
+	await fs.mkdir( home, { recursive: true } );
+	// Existing home with both pinned plugins installed, before the MU plugin update.
+	await fs.writeFile(
+		path.join( home, 'ready.json' ),
+		JSON.stringify( { plugins: PLUGINS.map( ( { sha256 } ) => sha256 ) } )
+	);
+	await fs.writeFile(
+		path.join( home, 'server.json' ),
+		JSON.stringify( { port: 12345, secret: 'test' } )
+	);
+	await fs.writeFile(
+		path.join( home, 'channels.json' ),
+		JSON.stringify( [ { id: '2', name: 'Planning' } ] )
+	);
+	const fetch = vi.fn( async ( _url: string, request: RequestInit ) => {
+		const input = JSON.parse( String( request.body ) );
+		if ( input.do !== 'bots' ) expect( input ).toMatchObject( { do: 'channel', id: '2' } );
+		const channels = input.action === 'rename' ? [ { id: input.id, name: input.name } ] : [];
+		return Response.json(
+			{ result: input.do === 'bots' ? [] : { channels } },
+			{ headers: { 'X-Studio-Organization': '1' } }
+		);
+	} );
+	vi.stubGlobal( 'fetch', fetch );
+	const root = getSessionsDirectory();
+	const openMain = () => createHydratedAiSession( root, { channelId: '2', isChannelMain: true } );
+	const [ main, concurrent ] = await Promise.all( [ openMain(), openMain() ] );
+	expect( concurrent.id ).toBe( main.id );
+	expect( await listHydratedAiSessions( root ) ).toEqual( [ main ] );
+	expect( main ).toMatchObject( { title: 'Planning', isChannelMain: true } );
+	await expect(
+		updateHydratedAiSessionMetadata( root, main.id, { archived: true } )
+	).rejects.toThrow();
+	await expect(
+		updateHydratedAiSessionMetadata( root, main.id, { title: 'Renamed' } )
+	).rejects.toThrow();
+	await expect( deleteHydratedAiSession( root, main.id ) ).rejects.toThrow();
+	await appendStudioEntry( root, main.id, 'studio.user_prompt', {
+		source: 'prompt',
+		text: 'Keep this plan',
+	} );
+	expect( await openMain() ).toMatchObject( { id: main.id, firstPrompt: 'Keep this plan' } );
+
+	const thread = await createAiSession( root, { channelId: '2' } );
+	const other = await createAiSession( root, { channelId: '3' } );
+	await appendStudioEntry( root, thread.id, 'studio.user_prompt', {
+		source: 'prompt',
+		text: 'Our plan',
+	} );
+
+	await changeHomeChannel( { action: 'rename', id: '2', name: 'Launch' }, new Logger() );
+	expect( ( await loadHydratedAiSession( root, main.id ) ).summary.title ).toBe( 'Launch' );
+	await changeHomeChannel( { action: 'delete', id: '2' }, new Logger() );
+	expect( fetch ).toHaveBeenCalledWith(
+		expect.anything(),
+		expect.objectContaining( {
+			body: expect.stringContaining( '"action":"delete"' ),
+		} )
+	);
+
+	const reloaded = await loadHydratedAiSession( root, thread.id );
+	expect( reloaded.summary ).toMatchObject( { archived: true, firstPrompt: 'Our plan' } );
+	expect( ( await loadHydratedAiSession( root, main.id ) ).summary ).toMatchObject( {
+		archived: true,
+		title: 'Launch',
+		firstPrompt: 'Keep this plan',
+	} );
+	expect( ( await loadHydratedAiSession( root, other.id ) ).summary.archived ).toBeFalsy();
+	expect( await getOrganizationChannels() ).toEqual( [] );
+} );

@@ -69,6 +69,11 @@ import type {
 	ListedBot as OrganizationBot,
 } from '@studio/common/sites/organization-bots';
 import type { ListedSiteAbility } from '@studio/common/sites/site-abilities';
+import type {
+	OrganizationChannel,
+	OrganizationChannelChange,
+	OrganizationChannelResult,
+} from '@studio/common/sites/organization-channels';
 import type { SiteDesign } from '@studio/common/sites/site-design';
 import type { SiteEmail, SiteEmailSummary } from '@studio/common/sites/site-email';
 import type { PreviewStatus } from '@studio/common/sites/snapshots';
@@ -625,7 +630,12 @@ export interface Connector {
 	// Create an empty session file so it appears immediately. When `siteId`
 	// is omitted, the session is a user chat with no owner site, unless it works on
 	// `remoteSite` directly.
-	createSession( siteId?: string, remoteSite?: RemoteSessionSite ): Promise< AiSessionSummary >;
+	createSession(
+		siteId?: string,
+		remoteSite?: RemoteSessionSite,
+		channelId?: string,
+		isChannelMain?: boolean
+	): Promise< AiSessionSummary >;
 	undoGalleryEdit?( sessionId: string, id: string ): Promise< boolean >;
 	branchSession?( sessionId: string, entryId: string ): Promise< AiSessionSummary >;
 	// Absent where the backend can't keep queues: they then live only in memory.
@@ -832,6 +842,10 @@ export interface Connector {
 	updateSkill( siteId: string | null, id: string, draft: SkillDraft ): Promise< string >;
 
 	// The bots of the chats on this computer, Studio's own agent included.
+	getOrganizationChannels?(): Promise< OrganizationChannel[] >;
+	changeOrganizationChannel?(
+		change: OrganizationChannelChange
+	): Promise< OrganizationChannelResult >;
 	getOrganizationBots(): Promise< OrganizationBot[] >;
 	getOrganizationChatMembers?( input: ChatMembersInput ): Promise< ChatMemberPolicies >;
 	// Adds a bot, or changes the one with the draft's id. Both writes return the bots there are then.

@@ -914,10 +914,15 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 				body: JSON.stringify( patch ),
 			} );
 		},
-		async createSession( siteId, remoteSite ): Promise< AiSessionSummary > {
+		async createSession(
+			siteId,
+			remoteSite,
+			channelId,
+			isChannelMain
+		): Promise< AiSessionSummary > {
 			return api< AiSessionSummary >( '/sessions', {
 				method: 'POST',
-				body: JSON.stringify( { siteId, remoteSite } ),
+				body: JSON.stringify( { siteId, remoteSite, channelId, isChannelMain } ),
 			} );
 		},
 		undoGalleryEdit( sessionId, id ) {
@@ -1263,6 +1268,9 @@ export function createLocalConnector( { apiBaseUrl }: LocalConnectorOptions ): C
 			);
 			return saved.id;
 		},
+		getOrganizationChannels: () => api( '/organization/channels' ),
+		changeOrganizationChannel: ( change ) =>
+			api( '/organization/channels', { method: 'PUT', body: JSON.stringify( change ) } ),
 		getOrganizationBots: () => api( '/organization/bots' ),
 		getOrganizationChatMembers: ( input ) =>
 			api( '/organization/chat-members', { method: 'POST', body: JSON.stringify( input ) } ),

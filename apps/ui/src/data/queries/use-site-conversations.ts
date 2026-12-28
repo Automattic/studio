@@ -633,7 +633,7 @@ export function useSaveChannel() {
 	};
 }
 
-export function useSiteBotReplyDefault( site: SiteDetails, channel?: SiteChannel ) {
+export function useSiteBotReplyDefault( site: SiteDetails | undefined, channel?: SiteChannel ) {
 	const options = useSiteChannelOptions( false );
 	const { data } = useQuery( options( site ) );
 	const channels = data?.channels;

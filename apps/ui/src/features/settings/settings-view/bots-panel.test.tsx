@@ -387,13 +387,12 @@ it( 'moves a bot to a live site', async () => {
 			listConversationAgents: async () => ( moved() ? [ { id: 'ledger', name: 'Ledger' } ] : [] ),
 			getOrganizationBots: async () => bots,
 			moveOrganizationBot,
-			getOrganizationAutomations: async () => [ AUTOMATION ],
 		}
 	);
 	renderWithProviders( <BotsPanel />, { connector } );
 	fireEvent.click( await screen.findByRole( 'button', { name: 'Actions for Ledger' } ) );
 	fireEvent.click( await screen.findByRole( 'menuitem', { name: 'Move to a live site' } ) );
-	expect( await screen.findByText( /Its automations stop/ ) ).toBeVisible();
+	await screen.findByRole( 'dialog' );
 	click( 'Move' );
 	expect( await screen.findByText( 'This site can’t run bots yet.' ) ).toBeVisible();
 	click( 'Move' );

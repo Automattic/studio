@@ -612,7 +612,9 @@ export interface MovingBot {
 	arriving: boolean;
 	setArriving( arriving: boolean ): Promise< void >;
 	// Everything it is and knows by now, as Data Machine exports it. It keeps learning until it's moved.
-	export(): Promise< Record< string, unknown > >;
+	// Its automations are in the bundle, paused, and the lists have the chats they write in here: of
+	// those to turn on there, and of those to leave paused.
+	export(): Promise< { bundle: Record< string, unknown >; running: string[]; paused: string[] } >;
 }
 
 // A temporary site a provider built from a local site.

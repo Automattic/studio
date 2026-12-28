@@ -58,8 +58,8 @@ import type {
 const PLUGINS = [
 	{
 		slug: 'data-machine',
-		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.280.1/data-machine.zip',
-		sha256: 'daef3c3d58d4c828ef6588ba45c4898e8d1b6a324b043dab6907affcb0e4a9b2',
+		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.284.0/data-machine.zip',
+		sha256: '59546eabce9567400c71ed0d65b462f2b70388dcb3917fc3c566b88d56f32f90',
 	},
 	{
 		slug: 'intelligence',
@@ -171,7 +171,6 @@ async function setUpHome( logger: Logger< string > ) {
 			);
 			await keepSqliteIntegrationUpdated( site.path );
 			await setUpSite(
-				// Data Machine names the site's default agent after its administrator.
 				{ ...site, adminUsername: 'studio', adminPassword: createPassword() },
 				logger,
 				{ wpVersion: DEFAULT_WORDPRESS_VERSION }
@@ -411,11 +410,21 @@ export function getBotAutomations( bot: string, chat: string ): Automations {
 	};
 	return {
 		list: async () => ( await readAutomations() ).filter( ( item ) => item.bot === bot ),
-		preview: async ( schedule ) => {
+		sources: async () => {
 			await ensureOrganizationHome( new Logger() );
 			return z
-				.array( z.number() )
-				.parse( await askHome( { preview: schedule, do: 'automations' } ) );
+				.array( z.looseObject( { type: z.string() } ) )
+				.parse( await askHome( { sources: true, do: 'automations' } ) );
+		},
+		preview: async ( schedule, source ) => {
+			await ensureOrganizationHome( new Logger() );
+			return z
+				.object( {
+					next: z.array( z.number() ),
+					reads: z.string().optional(),
+					details: z.array( z.string() ).optional(),
+				} )
+				.parse( await askHome( { preview: schedule, source, do: 'automations' } ) );
 		},
 		save: async ( id, change ) => {
 			if ( id ) await find( id );
@@ -505,8 +514,10 @@ const nextTurnSchema = z.object( {
 	turn: homeTurnSchema.nullable(),
 	// Whether Studio's agent answers when no bot does.
 	studioFallback: z.boolean(),
-	// For an automation: whether it was due, and whether it's paused now because it keeps failing.
+	// For an automation: whether it was due, whether what it reads couldn't be reached, and whether it's
+	// paused now because it keeps failing.
 	due: z.boolean().optional(),
+	unread: z.boolean().optional(),
 	paused: z.boolean().optional(),
 	automations: z.unknown().optional(),
 } );

@@ -31,6 +31,7 @@ function setup( {
 	hasAgents = true,
 	hasChannels = false,
 	market = false,
+	gcTime = Infinity,
 	preferences = {} as Partial< UserPreferences >,
 } = {} ) {
 	let list: SiteConversationSummary[] = [
@@ -83,8 +84,11 @@ function setup( {
 				: sites;
 		} );
 	}
+	const queryClient = createTestQueryClient();
+	const defaults = queryClient.getDefaultOptions();
+	queryClient.setDefaultOptions( { ...defaults, queries: { ...defaults.queries, gcTime } } );
 	return {
-		...renderApp( { connector, queryClient: createTestQueryClient(), path } ),
+		...renderApp( { connector, queryClient, path } ),
 		receive( text: string ) {
 			list = [
 				{ ...list[ 0 ], updatedAt: LATER },
@@ -502,8 +506,8 @@ it( 'confirms once, keeps a failed deletion, and clears only the deleted channel
 			case 'readChannelConversation':
 				return {
 					id: input?.conversation,
-					channelId: '42',
-					isMain: input?.conversation === 'main',
+					channelId: input?.conversation === 'other' ? '43' : '42',
+					isMain: input?.conversation === 'main' || input?.conversation === 'other',
 					messages,
 				};
 			case 'listChannelThreads':
@@ -717,6 +721,78 @@ it( 'lists a site’s conversations, marks new messages unread, and follows an o
 	expect( connector.listSiteConversations ).toHaveBeenCalledWith( 'wpcom', 123, 'site-agent' );
 } );
 
+it( 'preloads a listed chat once through the bot that listed it, without marking it read', async () => {
+	const { connector, user } = setup();
+	const chat = await row( /^Spring menu/ );
+	await pass( 600 );
+	const reads = () =>
+		connector.getSiteConversation.mock.calls.filter( ( call ) => call[ 3 ] === 'u1-abc' );
+	expect( reads() ).toEqual( [ [ 'wpcom', 123, 'site-agent', 'u1-abc' ] ] );
+	const seen = 'studio-ui-site-conversation-seen:wpcom:123/u1-abc';
+	expect( localStorage.getItem( seen ) ).toBeNull();
+	await user.click( chat );
+	expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
+	expect( reads() ).toHaveLength( 1 );
+	expect( localStorage.getItem( seen ) ).not.toBeNull();
+} );
+
+it( 'shares an in-flight sidebar preload with the chat when opened', async () => {
+	const { connector, user } = setup();
+	const pending = deferred< SiteConversation >();
+	connector.getSiteConversation.mockImplementation( ( _provider, _site, _agent, id ) =>
+		id === 'hover' ? pending.promise : Promise.resolve( { id, messages: [] } )
+	);
+	connector.listSiteConversations.mockResolvedValue( [
+		{ id: 'first', updatedAt: LATER },
+		{ id: 'second', updatedAt: LATER },
+		{ id: 'hover', title: 'Hover chat', updatedAt: FIRST },
+	] );
+	const chat = await row( /^Hover chat/ );
+	const reads = () =>
+		connector.getSiteConversation.mock.calls.filter( ( call ) => call[ 3 ] === 'hover' );
+	await user.hover( chat );
+	await pass( 100 );
+	expect( reads() ).toHaveLength( 0 );
+	await pass( 100 );
+	expect( reads() ).toHaveLength( 1 );
+	expect( localStorage.getItem( 'studio-ui-site-conversation-seen:wpcom:123/hover' ) ).toBeNull();
+	await user.click( chat );
+	await act( async () => pending.resolve( { id: 'hover', updatedAt: FIRST, messages } ) );
+	expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
+	expect( reads() ).toHaveLength( 1 );
+} );
+
+it( 'shows the previous messages immediately on reopening while the chat refreshes', async () => {
+	const { connector, history, user } = setup( { gcTime: 5 * 60_000 } );
+	await user.click( await row( /^Spring menu/ ) );
+	expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
+	act( () => history.push( '/' ) );
+	await waitFor( () =>
+		expect( screen.queryByText( 'Is the menu live?' ) ).not.toBeInTheDocument()
+	);
+	const pending = deferred< SiteConversation >();
+	await pass( 6 * 60_000 );
+	connector.getSiteConversation.mockClear().mockReturnValue( pending.promise );
+	await user.click( await row( /^Spring menu/ ) );
+	expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
+	await waitFor( () =>
+		expect( connector.getSiteConversation ).toHaveBeenCalledWith(
+			'wpcom',
+			123,
+			'site-agent',
+			'u1-abc'
+		)
+	);
+	await act( async () =>
+		pending.resolve( {
+			id: 'u1-abc',
+			updatedAt: LATER,
+			messages: [ ...messages, { id: 'new', role: 'assistant', text: 'The menu has changed.' } ],
+		} )
+	);
+	expect( await screen.findByText( 'The menu has changed.' ) ).toBeVisible();
+} );
+
 it( 'shows a message that arrives while the conversation is open', async () => {
 	const { receive } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
 	expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
@@ -912,11 +988,14 @@ it.each( [ 'unsupported', 'single', 'multiple' ] )(
 		if ( scenario === 'unsupported' ) {
 			await row( /^Spring menu/ );
 			expect( calls( 'listChannels' ) ).toHaveLength( 1 );
-			expect( screen.queryByRole( 'button', { name: 'New channel' } ) ).not.toBeInTheDocument();
+			await user.click( await row( /^Actions for Bakery$/ ) );
+			expect( screen.queryByRole( 'menuitem', { name: 'New channel' } ) ).not.toBeInTheDocument();
 			return;
 		}
-		const opener = await screen.findByRole( 'button', { name: 'New channel' } );
-		await user.click( opener );
+		await user.click(
+			await row( scenario === 'multiple' ? /^Actions for Market$/ : /^Actions for Bakery$/ )
+		);
+		await user.click( await screen.findByRole( 'menuitem', { name: 'New channel' } ) );
 		const dialog = within( await screen.findByRole( 'dialog', { name: 'New channel' } ) );
 		const name = dialog.getByRole( 'textbox', { name: 'Channel name' } );
 		expect( name ).toHaveFocus();
@@ -925,8 +1004,6 @@ it.each( [ 'unsupported', 'single', 'multiple' ] )(
 		).not.toBeInTheDocument();
 		expect( dialog.queryByRole( 'combobox', { name: 'Linked site' } ) ).not.toBeInTheDocument();
 		if ( scenario === 'multiple' ) {
-			await user.click( await dialog.findByRole( 'combobox', { name: 'Organization' } ) );
-			await user.click( await screen.findByRole( 'option', { name: 'Market' } ) );
 			await user.click( dialog.getByRole( 'button', { name: 'More options' } ) );
 			const linkedSite = dialog.getByRole( 'combobox', { name: 'Linked site' } );
 			expect( linkedSite ).toHaveTextContent( 'No site' );
@@ -936,9 +1013,8 @@ it.each( [ 'unsupported', 'single', 'multiple' ] )(
 			await user.click(
 				await screen.findByRole( 'option', { name: 'Anyone who can read the site' } )
 			);
-		} else {
-			expect( dialog.queryByRole( 'combobox', { name: 'Organization' } ) ).not.toBeInTheDocument();
 		}
+		expect( dialog.queryByRole( 'combobox', { name: 'Organization' } ) ).not.toBeInTheDocument();
 		await user.type( name, '  Planning  ' );
 		polling = true;
 		await pass( 30_000 );
@@ -1397,11 +1473,11 @@ it.each( [
 
 it( 'offers to retry a conversation the site can’t return', async () => {
 	const { connector, user } = setup( { path: '/' } );
-	connector.getSiteConversation
-		.mockRejectedValueOnce( new Error( 'Offline' ) )
-		.mockRejectedValueOnce( new Error( 'Offline' ) );
+	const read = connector.getSiteConversation.getMockImplementation()!;
+	connector.getSiteConversation.mockRejectedValue( new Error( 'Offline' ) );
 	await user.click( await row( /^Spring menu/ ) );
 	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( 'could not load' );
+	connector.getSiteConversation.mockImplementation( read );
 	await user.click( screen.getByRole( 'button', { name: 'Retry' } ) );
 	expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
 	const header = within( screen.getByRole( 'banner' ) );

@@ -133,6 +133,12 @@ const messageStepSchema = z.object( {
 	flow_step_settings: z.looseObject( { session_id: z.string() } ),
 } );
 
+const fetchStepSchema = z.object( {
+	step_type: z.literal( 'fetch' ),
+	handler_slugs: z.tuple( [ z.string() ] ),
+	handler_configs: z.record( z.string(), z.record( z.string(), z.unknown() ) ),
+} );
+
 const listAutomations = async ( auth: SiteAuth, agent_id: number ) =>
 	(
 		await runAbility(
@@ -166,7 +172,43 @@ async function checkAutomationsRun( auth: SiteAuth ) {
 	}
 }
 
-// Each automation gets a thread of its own beside the hello.
+// The bot has seen what a feed or a site has now, so only what comes after it is new there.
+async function skipSeenItems( auth: SiteAuth, flow_step_id: string, step: unknown ) {
+	const { data } = fetchStepSchema.safeParse( step );
+	if ( ! data ) return;
+	const [ handler_slug ] = data.handler_slugs;
+	const { packets } = await runAbility(
+		auth,
+		'datamachine/test-handler',
+		{ handler_slug, config: { ...data.handler_configs[ handler_slug ], max_items: 0 }, limit: 0 },
+		z.object( {
+			packets: z.array(
+				z.object( {
+					metadata: z.object( {
+						handler: z.string().optional(),
+						item_identifier: z.coerce.string().optional(),
+					} ),
+				} )
+			),
+		} )
+	);
+	const seen = packets.flatMap( ( { metadata } ) => metadata.item_identifier ?? [] );
+	if ( seen.length ) {
+		await runAbility(
+			auth,
+			'datamachine/mark-items-processed',
+			{
+				flow_step_id,
+				source_type: packets[ 0 ].metadata.handler ?? handler_slug,
+				item_identifiers: seen,
+			},
+			z.object( { success: z.literal( true ) } )
+		);
+	}
+}
+
+// Each automation gets a thread of its own beside the hello. One that reads what the site can't
+// reach, such as another site on the computer, stays paused.
 async function turnOnAutomations(
 	auth: SiteAuth,
 	{ id, running }: MovingBot,
@@ -174,7 +216,14 @@ async function turnOnAutomations(
 	channel: string
 ) {
 	for ( const { flow_id, flow_config } of await listAutomations( auth, agent_id ) ) {
-		for ( const [ flow_step_id, step ] of Object.entries( flow_config ) ) {
+		const steps = Object.entries( flow_config );
+		const readable = await Promise.all(
+			steps.map( ( [ flow_step_id, step ] ) => skipSeenItems( auth, flow_step_id, step ) )
+		).then(
+			() => true,
+			() => false
+		);
+		for ( const [ flow_step_id, step ] of steps ) {
 			const { data } = messageStepSchema.safeParse( step );
 			if ( ! data ) continue;
 			const settings = data.flow_step_settings;
@@ -190,7 +239,7 @@ async function turnOnAutomations(
 				},
 				z.object( { success: z.literal( true ) } )
 			);
-			if ( running.includes( settings.session_id ) ) {
+			if ( readable && running.includes( settings.session_id ) ) {
 				await runAbility(
 					auth,
 					'datamachine/resume-flow',

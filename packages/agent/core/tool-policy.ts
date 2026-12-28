@@ -57,11 +57,15 @@ function readsWithWpCli( command: string ): boolean {
 	);
 }
 
-// The calls that only look, for the tools that can also change something.
-const READING_CALLS: Record< string, ( params: Record< string, unknown > ) => boolean > = {
+type Params = Record< string, unknown >;
+
+// For the tools that can also change something, the call that only looks, or undefined when it
+// would change something.
+const READING_CALLS: Record< string, ( params: Params ) => Params | undefined > = {
 	// It can also save the picture in a theme.
-	take_screenshot: ( { themeScreenshot } ) => ! themeScreenshot,
-	wp_cli: ( { command } ) => typeof command === 'string' && readsWithWpCli( command ),
+	take_screenshot: ( params ) => ( { ...params, themeScreenshot: false } ),
+	wp_cli: ( params ) =>
+		typeof params.command === 'string' && readsWithWpCli( params.command ) ? params : undefined,
 };
 
 /**
@@ -98,12 +102,13 @@ export function applyToolPolicy( tools: AnyTool[], toolPolicy: unknown ): AnyToo
 
 function withReadsOnly(
 	tool: AnyTool,
-	reads: ( params: Record< string, unknown > ) => boolean
+	reading: ( params: Params ) => Params | undefined
 ): AnyTool {
 	return {
 		...tool,
 		execute: async ( toolCallId, params, signal, onUpdate ) => {
-			if ( ! reads( params ) ) {
+			const call = reading( params );
+			if ( ! call ) {
 				throw new Error(
 					`Not run: you can only look, and this ${ tool.name } call isn't one known to only read.${
 						tool.name === 'wp_cli'
@@ -112,7 +117,7 @@ function withReadsOnly(
 					} The user can change what you may use in Settings → Bots.`
 				);
 			}
-			return tool.execute( toolCallId, params, signal, onUpdate );
+			return tool.execute( toolCallId, call, signal, onUpdate );
 		},
 	};
 }

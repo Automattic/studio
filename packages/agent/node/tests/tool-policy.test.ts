@@ -75,6 +75,18 @@ describe( 'a bot’s tool policy', () => {
 		expect( execute ).toHaveBeenCalledOnce();
 	} );
 
+	it( 'looking only, a screenshot never replaces the theme thumbnail', async () => {
+		execute.mockClear();
+		const tool = limit( READ ).find( ( item ) => item.name === 'take_screenshot' )!;
+		await tool.execute( '1', { path: '/', themeScreenshot: true } );
+		expect( execute ).toHaveBeenCalledWith(
+			'1',
+			{ path: '/', themeScreenshot: false },
+			undefined,
+			undefined
+		);
+	} );
+
 	it.each( [
 		[ 'wp_cli', { command: 'post list --post_type=page' }, true ],
 		[ 'wp_cli', { command: 'post meta get 4 color' }, true ],
@@ -85,7 +97,6 @@ describe( 'a bot’s tool policy', () => {
 		[ 'wp_cli', { command: 'post list "--require=/tmp/a.php"' }, false ],
 		[ 'wp_cli', { command: '--exec=a post list' }, false ],
 		[ 'take_screenshot', { url: 'http://localhost' }, true ],
-		[ 'take_screenshot', { themeScreenshot: 'my-theme' }, false ],
 	] )( 'looking only, %s with %j runs: %s', async ( name, params, runs ) => {
 		execute.mockClear();
 		const tool = limit( READ ).find( ( item ) => item.name === name )!;

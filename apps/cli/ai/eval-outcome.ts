@@ -280,7 +280,8 @@ function readThemeText( dir: string ): Record< string, string > {
 	for ( const relative of Object.keys( hashFiles( dir ) ) ) {
 		if ( TEXT_FILE.test( relative ) && ! relative.includes( 'node_modules' ) ) {
 			const text = readFileSync( path.join( dir, relative ), 'utf8' );
-			if ( text.length < 200_000 ) files[ relative ] = text;
+			// The checks read theme.json, which is long when a font comes in hundreds of files.
+			if ( relative === 'theme.json' || text.length < 200_000 ) files[ relative ] = text;
 		}
 	}
 	return files;

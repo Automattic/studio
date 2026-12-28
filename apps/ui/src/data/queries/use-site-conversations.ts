@@ -388,15 +388,18 @@ export function useCheckChannelAccess() {
 					  ) as Promise< SiteConversation | null > )
 					: null ),
 		] );
-		const channelMembers = chat?.viewer?.startsWith( 'user:' )
-			? ( ( await run( site, 'members', { channel: channel.id } ).catch(
-					() => null
-			  ) ) as SiteMembers | null )
-			: null;
+		const checkDeletion = () => run( site, 'canDeleteChannel', {} ).catch( () => false );
+		const [ channelMembers, deletable ] = await Promise.all( [
+			chat?.viewer?.startsWith( 'user:' )
+				? ( run( site, 'members', { channel: channel.id } ).catch(
+						() => null
+				  ) as Promise< SiteMembers | null > )
+				: null,
+			members?.canUpdate === true && checkDeletion(),
+		] );
 		if ( ! members && ! channelMembers ) throw new Error();
 		const canUpdate = ( members ?? channelMembers )?.canUpdate === true;
-		const canDelete =
-			canUpdate && ( await run( site, 'canDeleteChannel', {} ).catch( () => false ) ) === true;
+		const canDelete = canUpdate && ( members ? deletable : await checkDeletion() ) === true;
 		return {
 			canUpdate,
 			canDelete,

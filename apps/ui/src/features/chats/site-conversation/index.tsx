@@ -1,15 +1,28 @@
 import { getMentions, mentionPattern } from '@studio/agent/protocol/bot-mention';
 import { getErrorMessage } from '@studio/common/lib/error-formatting';
 import { Button, ToolbarButton } from '@studio/ds';
-import { ChevronRightIcon, GlobeIcon } from '@studio/ds/icons';
+import { ChevronRightIcon, GlobeIcon, MessageSquareTextIcon } from '@studio/ds/icons';
 import { DEFAULT_PROVIDER_ID, getDefaultAiModel, normalizeChannelSiteUrl } from '@studio/providers';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+	Fragment,
+	useEffect,
+	useEffectEvent,
+	useLayoutEffect,
+	useRef,
+	useState,
+	type ReactNode,
+} from 'react';
+import { createPortal } from 'react-dom';
 import { errorMessage, showToast, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
-import { useSiteExists, useWorkspaceSites } from '@/data/queries/use-live-sites';
+import {
+	useSiteExists,
+	useWorkspaceSites,
+	useWorkspaceSiteLists,
+} from '@/data/queries/use-live-sites';
 import { useSiteApprovals } from '@/data/queries/use-site-approvals';
 import {
 	memberKey,
@@ -31,6 +44,11 @@ import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { useOpenSite } from '@/data/use-open-site';
+import {
+	getSiteAnnotations,
+	removeAnnotations,
+	subscribeAnnotationSend,
+} from '@/features/annotations';
 import { AssistantText, UserTurn } from '@/features/chats/session-view/conversation/message';
 import conversationStyles from '@/features/chats/session-view/conversation/style.module.css';
 import { StartingActivity } from '@/features/chats/session-view/conversation/trace';
@@ -244,16 +262,25 @@ export function SiteConversationView( {
 	siteId,
 	conversationId,
 	headerStart,
+	hideHeader,
+	headerBreadcrumbTarget,
+	headerEndTarget,
+	paused = false,
 }: {
 	siteId: string;
 	conversationId: string;
 	headerStart?: ReactNode;
+	hideHeader?: boolean;
+	headerBreadcrumbTarget?: HTMLElement | null;
+	headerEndTarget?: HTMLElement | null;
+	paused?: boolean;
 } ) {
 	const sites = useWorkspaceSites();
 	const site = sites?.find( ( candidate ) => candidate.id === siteId );
 	const query = useSiteConversation( site, conversationId );
 	const { data, isError, isFetching, refetch } = query;
 	const siteExists = useSiteExists( siteId );
+	const { live } = useWorkspaceSiteLists();
 	const isCached = useIsSiteConversationCached( siteId, conversationId );
 	const { channel, addedThread } = useConversationChannel( site, conversationId, data?.channelId );
 	const linkedUrl = normalizeChannelSiteUrl( channel?.siteUrl );
@@ -319,7 +346,7 @@ export function SiteConversationView( {
 		content: `${ data?.messages.length }/${ sending
 			.map( ( { id } ) => id )
 			.join() }/${ approvals?.length }`,
-		paused: false,
+		paused,
 	} );
 	const findAgent = ( id: string | undefined ) =>
 		agents?.find( ( agent ) => agent.id === id ) ??
@@ -348,7 +375,7 @@ export function SiteConversationView( {
 			);
 		}
 		// The composer is free for the next message while the agents answer this one.
-		send( id, { text: prompt.replace( mentionPattern, '@$1' ), mentions } ).catch(
+		return send( id, { text: prompt.replace( mentionPattern, '@$1' ), mentions } ).catch(
 			( error: unknown ) => {
 				if ( ! isCached() ) return;
 				const arrived = error instanceof SendError && error.arrived;
@@ -381,8 +408,37 @@ export function SiteConversationView( {
 			}
 		);
 	};
+	const sendNotes = useEffectEvent( ( noteIds?: string[] ) => {
+		const notes = getSiteAnnotations( siteId ).notes.filter(
+			( note ) => ( ! noteIds || noteIds.includes( note.id ) ) && note.comment.trim()
+		);
+		if ( ! notes.length ) return;
+		const text = notes
+			.map( ( note ) =>
+				[ note.comment.trim(), note.url || note.path ].filter( Boolean ).join( '\n' )
+			)
+			.join( '\n\n' );
+		return onSend( text ).then( () =>
+			removeAnnotations(
+				siteId,
+				notes.map( ( note ) => note.id )
+			)
+		);
+	} );
+	const canSendNotes = !! ( hideHeader && site && data );
+	useEffect( () => {
+		if ( ! canSendNotes ) return;
+		return subscribeAnnotationSend(
+			siteId,
+			( { noteIds } ) => sendNotes( noteIds ),
+			conversationId
+		);
+	}, [ canSendNotes, siteId, conversationId ] );
 	const unreadable =
-		isError || siteExists === false || ( !! site && ! site.agents?.length && ! site.hasChannels );
+		isError ||
+		siteExists === false ||
+		( ! site && live.isError ) ||
+		( !! site && ! site.agents?.length && ! site.hasChannels );
 	const error = unreadable ? (
 		<div className={ sessionStyles.loadError } role="alert">
 			<span>
@@ -402,136 +458,142 @@ export function SiteConversationView( {
 		</div>
 	) : null;
 
+	const breadcrumb = site && ( channel || isThread ) && (
+		<div className={ styles.breadcrumb }>
+			<ChevronRightIcon aria-hidden="true" />
+			{ ! channel ? null : isChannel ? (
+				<span aria-current="page">{ channelName }</span>
+			) : channel.mainConversationId ? (
+				<Link
+					to="/sites/$siteId/conversations/$conversationId"
+					params={ { siteId, conversationId: channel.mainConversationId } }
+				>
+					{ channelName }
+				</Link>
+			) : (
+				<ToolbarButton
+					loading={ openingChannel }
+					onClick={ async () => {
+						setOpeningChannel( true );
+						const { href } = router.state.location;
+						try {
+							const id = await openChannel( site, channel );
+							if ( router.state.location.href !== href ) return;
+							await navigate( {
+								to: '/sites/$siteId/conversations/$conversationId',
+								params: { siteId, conversationId: id },
+							} );
+						} catch ( error ) {
+							toast.error( __( 'Couldn’t open the channel' ), {
+								description: errorMessage( error ),
+							} );
+						} finally {
+							setOpeningChannel( false );
+						}
+					} }
+				>
+					<span>{ channelName }</span>
+				</ToolbarButton>
+			) }
+			{ isThread && (
+				<>
+					{ channel && <ChevronRightIcon aria-hidden="true" /> }
+					<span aria-current="page">{ threadName }</span>
+				</>
+			) }
+		</div>
+	);
+	const linkedName = linkedSite?.liveRemote
+		? getRemoteSiteName( linkedSite.liveRemote.site )
+		: linkedSite
+		? getSiteDisplayName( linkedSite.name )
+		: channel?.siteUrl ?? undefined;
+	const headerEnd = (
+		<div className={ styles.headerEnd } data-conversation-actions>
+			{ showLinkedSite && (
+				<ToolbarButton
+					aria-label={ linkedName }
+					title={ linkedName }
+					onClick={ () =>
+						linkedSite ? openSite( linkedSite ) : void connector.openExternalUrl( linkedUrl )
+					}
+				>
+					<GlobeIcon data-icon="inline-start" aria-hidden="true" />
+					<span>{ linkedName }</span>
+				</ToolbarButton>
+			) }
+			{ site && channel && isChannel && (
+				<>
+					<ToolbarButton
+						ref={ threadsButton }
+						aria-label={ __( 'Threads' ) }
+						title={ __( 'Threads' ) }
+						onClick={ () => setBrowsing( conversationId ) }
+					>
+						<MessageSquareTextIcon data-icon="inline-start" aria-hidden="true" />
+						<span>{ __( 'Threads' ) }</span>
+					</ToolbarButton>
+					<ChannelActions
+						key={ `${ site.id }/${ channel.id }` }
+						site={ site }
+						channel={ channel }
+					/>
+					{ browsing === conversationId && (
+						<ChannelThreads
+							site={ site }
+							channelId={ channel.id }
+							returnFocus={ threadsButton }
+							onClose={ () => setBrowsing( undefined ) }
+						/>
+					) }
+				</>
+			) }
+			{ site && ! isChannel && data && threadChannelId && (
+				<ThreadActions
+					key={ conversationId }
+					site={ site }
+					channelId={ threadChannelId }
+					standalone={ ! channel }
+					viewer={ data.viewer }
+					thread={ {
+						id: conversationId,
+						title: threadName,
+						updatedAt: data.updatedAt ?? joinedThread?.updatedAt,
+					} }
+					joined={ !! joinedThread }
+				/>
+			) }
+			{ data && site ? (
+				<MembersButton>
+					{ ( close ) => (
+						<SiteMembersDialog
+							site={ site }
+							conversationId={ conversationId }
+							channelId={ mainChannelId }
+							threadOf={ mainChannelId ? undefined : data.channelId }
+							viewer={ data.viewer }
+							agentId={ data.agentId }
+							showBotAccess={ !! multiplayer }
+							onClose={ close }
+						/>
+					) }
+				</MembersButton>
+			) : null }
+		</div>
+	);
+
 	return (
 		<SessionFrame
 			header={
-				<SessionHeader
-					start={ headerStart }
-					site={ site }
-					live
-					context={
-						site &&
-						( channel || isThread ) && (
-							<div className={ styles.breadcrumb }>
-								<ChevronRightIcon aria-hidden="true" />
-								{ ! channel ? null : isChannel ? (
-									<span aria-current="page">{ channelName }</span>
-								) : channel.mainConversationId ? (
-									<Link
-										to="/sites/$siteId/conversations/$conversationId"
-										params={ { siteId, conversationId: channel.mainConversationId } }
-									>
-										{ channelName }
-									</Link>
-								) : (
-									<ToolbarButton
-										loading={ openingChannel }
-										onClick={ async () => {
-											setOpeningChannel( true );
-											const { href } = router.state.location;
-											try {
-												const id = await openChannel( site, channel );
-												if ( router.state.location.href !== href ) return;
-												await navigate( {
-													to: '/sites/$siteId/conversations/$conversationId',
-													params: { siteId, conversationId: id },
-												} );
-											} catch ( error ) {
-												toast.error( __( 'Couldn’t open the channel' ), {
-													description: errorMessage( error ),
-												} );
-											} finally {
-												setOpeningChannel( false );
-											}
-										} }
-									>
-										{ channelName }
-									</ToolbarButton>
-								) }
-								{ isThread && (
-									<>
-										{ channel && <ChevronRightIcon aria-hidden="true" /> }
-										<span aria-current="page">{ threadName }</span>
-									</>
-								) }
-							</div>
-						)
-					}
-					end={
-						<>
-							{ showLinkedSite && (
-								<ToolbarButton
-									onClick={ () =>
-										linkedSite
-											? openSite( linkedSite )
-											: void connector.openExternalUrl( linkedUrl )
-									}
-								>
-									<GlobeIcon data-icon="inline-start" aria-hidden="true" />
-									{ linkedSite?.liveRemote
-										? getRemoteSiteName( linkedSite.liveRemote.site )
-										: linkedSite
-										? getSiteDisplayName( linkedSite.name )
-										: channel?.siteUrl }
-								</ToolbarButton>
-							) }
-							{ site && channel && isChannel && (
-								<>
-									<ToolbarButton
-										ref={ threadsButton }
-										onClick={ () => setBrowsing( conversationId ) }
-									>
-										{ __( 'Threads' ) }
-									</ToolbarButton>
-									<ChannelActions
-										key={ `${ site.id }/${ channel.id }` }
-										site={ site }
-										channel={ channel }
-									/>
-									{ browsing === conversationId && (
-										<ChannelThreads
-											site={ site }
-											channelId={ channel.id }
-											returnFocus={ threadsButton }
-											onClose={ () => setBrowsing( undefined ) }
-										/>
-									) }
-								</>
-							) }
-							{ site && ! isChannel && data && threadChannelId && (
-								<ThreadActions
-									key={ conversationId }
-									site={ site }
-									channelId={ threadChannelId }
-									standalone={ ! channel }
-									viewer={ data.viewer }
-									thread={ {
-										id: conversationId,
-										title: threadName,
-										updatedAt: data.updatedAt ?? joinedThread?.updatedAt,
-									} }
-									joined={ !! joinedThread }
-								/>
-							) }
-							{ data && site ? (
-								<MembersButton>
-									{ ( close ) => (
-										<SiteMembersDialog
-											site={ site }
-											conversationId={ conversationId }
-											channelId={ mainChannelId }
-											threadOf={ mainChannelId ? undefined : data.channelId }
-											viewer={ data.viewer }
-											agentId={ data.agentId }
-											showBotAccess={ !! multiplayer }
-											onClose={ close }
-										/>
-									) }
-								</MembersButton>
-							) : null }
-						</>
-					}
-				/>
+				hideHeader ? undefined : (
+					<SessionHeader
+						start={ headerStart }
+						site={ site }
+						live
+						context={ breadcrumb }
+						end={ headerEnd }
+					/>
+				)
 			}
 			scrollRef={ setScrollNode }
 			composer={
@@ -555,13 +617,17 @@ export function SiteConversationView( {
 							environment="live"
 							busy={ false }
 							placeholder={ __( 'Message everyone, or @ someone' ) }
-							onSend={ onSend }
+							onSend={ async ( prompt ) => {
+								void onSend( prompt );
+							} }
 							onInterrupt={ async () => undefined }
 						/>
 					</div>
 				) : undefined
 			}
 		>
+			{ hideHeader && headerBreadcrumbTarget && createPortal( breadcrumb, headerBreadcrumbTarget ) }
+			{ hideHeader && headerEndTarget && createPortal( headerEnd, headerEndTarget ) }
 			{ data ? (
 				<div
 					data-chat-transcript

@@ -40,7 +40,6 @@ import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useId, useRef, useState } from 'react';
 import { errorMessage, knownErrorDescription, toast } from '@/data/app-messages';
 import {
-	useAutomations,
 	useOrganizationBots,
 	useIsUpdatingOrganizationBots,
 	useUpdateOrganizationBots,
@@ -600,7 +599,6 @@ function MoveBotDialog( {
 } ) {
 	const failure = __( 'Couldn’t move bot' );
 	const move = useDialogUpdate( failure );
-	const hasAutomations = useAutomations().data?.some( ( automation ) => automation.bot === bot.id );
 	const [ site, setSite ] = useState( sites[ 0 ].id );
 	return (
 		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
@@ -615,12 +613,8 @@ function MoveBotDialog( {
 					</DialogTitle>
 					<DialogDescription>
 						{ __(
-							'It keeps running when your computer is off, and the site’s team can chat with it. Its instructions and memory go with it. Your chats stay here, and it can’t reach this computer’s sites and files from there.'
+							'It keeps running when your computer is off, and the site’s team can chat with it. Its instructions, memory and automations go with it. Your chats stay here, and it can’t reach this computer’s sites and files from there.'
 						) }
-						{ hasAutomations &&
-							` ${ __(
-								'Its automations go with it, but any that use this computer’s sites or files won’t work there.'
-							) }` }
 					</DialogDescription>
 				</DialogHeader>
 				<form

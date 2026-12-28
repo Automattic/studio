@@ -58,8 +58,8 @@ import type {
 const PLUGINS = [
 	{
 		slug: 'data-machine',
-		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.273.0/data-machine.zip',
-		sha256: '0d5751c1e87424eff08c36dae3288170e8ffcff1434b5fa4d8f8ebf4f880e6a5',
+		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.281.0/data-machine.zip',
+		sha256: '985b96826ae4cfef6b21423787b1376de90e96ef95288d4bf349541aa0b1e391',
 	},
 	{
 		slug: 'intelligence',
@@ -401,11 +401,21 @@ export function getBotAutomations( bot: string, chat: string ): Automations {
 	};
 	return {
 		list: async () => ( await readAutomations() ).filter( ( item ) => item.bot === bot ),
-		preview: async ( schedule, feed ) => {
+		sources: async () => {
 			await ensureOrganizationHome( new Logger() );
 			return z
-				.array( z.number() )
-				.parse( await askHome( { preview: schedule, feed, do: 'automations' } ) );
+				.array( z.looseObject( { type: z.string() } ) )
+				.parse( await askHome( { sources: true, do: 'automations' } ) );
+		},
+		preview: async ( schedule, source ) => {
+			await ensureOrganizationHome( new Logger() );
+			return z
+				.object( {
+					next: z.array( z.number() ),
+					reads: z.string().optional(),
+					details: z.array( z.string() ).optional(),
+				} )
+				.parse( await askHome( { preview: schedule, source, do: 'automations' } ) );
 		},
 		save: async ( id, change ) => {
 			if ( id ) await find( id );
@@ -491,7 +501,7 @@ const nextTurnSchema = z.object( {
 	turn: homeTurnSchema.nullable(),
 	// Whether Studio's agent answers when no bot does.
 	studioFallback: z.boolean(),
-	// For an automation: whether it was due, whether its feed couldn't be read, and whether it's
+	// For an automation: whether it was due, whether what it reads couldn't be reached, and whether it's
 	// paused now because it keeps failing.
 	due: z.boolean().optional(),
 	unread: z.boolean().optional(),

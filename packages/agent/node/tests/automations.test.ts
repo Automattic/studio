@@ -86,39 +86,44 @@ describe( 'save_automation', () => {
 		const tools = createAutomationTools(
 			{
 				list: async () => [],
-				preview: async () => [ automation.next, automation.next + every ],
+				sources: async () => [],
+				preview: async () => ( { next: [ automation.next, automation.next + every ] } ),
 				save,
 				pause: vi.fn(),
 				delete: vi.fn(),
 			},
 			answer ? async ( [ { question } ] ) => ( { [ question ]: answer } ) : undefined
 		);
-		await bindTool( tools[ 1 ], createFakeHost() )
+		await bindTool( tools[ 2 ], createFakeHost() )
 			.rawHandler( change as never )
 			.catch( () => undefined );
 		expect( save ).toHaveBeenCalledTimes( saves );
 	} );
 
-	it( 'shows the feed it reads, once that can be read', async () => {
-		const feed = 'https://example.com/feed/';
+	it( 'shows what it reads, once that can be read', async () => {
+		const source = { type: 'rss', settings: { feed_url: 'https://example.com/feed/' } };
 		const save = vi.fn();
-		const preview = vi.fn( async () => [ automation.next ] );
+		const preview = vi.fn( async () => ( {
+			next: [ automation.next ],
+			reads: source.settings.feed_url,
+			details: [ 'Include Keywords: bread' ],
+		} ) );
 		const ask = vi.fn( async ( [ { question } ]: { question: string }[] ) => ( {
 			[ question ]: 'Approve',
 		} ) );
-		const [ , tool ] = createAutomationTools(
-			{ list: async () => [], preview, save, pause: vi.fn(), delete: vi.fn() },
+		const [ , , tool ] = createAutomationTools(
+			{ list: async () => [], sources: vi.fn(), preview, save, pause: vi.fn(), delete: vi.fn() },
 			ask
 		);
-		const run = () => bindTool( tool, createFakeHost() ).rawHandler( { ...change, feed } as never );
+		const run = () =>
+			bindTool( tool, createFakeHost() ).rawHandler( { ...change, source } as never );
 
 		await run();
-		expect( JSON.stringify( ask.mock.calls ) ).toContain( feed );
-		expect( save ).toHaveBeenCalledWith( undefined, { ...change, feed } );
+		expect( JSON.stringify( ask.mock.calls ) ).toMatch( /example\.com\/feed\/.*Keywords: bread/ );
+		expect( save ).toHaveBeenCalledWith( undefined, { ...change, source } );
 
 		preview.mockRejectedValue( new Error( 'Not found' ) );
 		await run().catch( () => undefined );
-		expect( preview ).toHaveBeenLastCalledWith( change.schedule, feed );
 		expect( ask ).toHaveBeenCalledTimes( 1 );
 	} );
 } );

@@ -15,8 +15,8 @@ const membersKey = ( siteId: string | undefined, conversation: string, channel?:
 export const memberKey = ( { type, id }: Pick< SiteMember, 'type' | 'id' > ) =>
 	`${ type === 'bot' ? 'agent' : 'user' }:${ id }`;
 
-/** The people a message in a live site's conversation can mention, once the site says who they are. */
-export function useSitePeople(
+/** Members for mentions and transcript avatars, without opening the member list. */
+export function useSiteConversationMembers(
 	site: SiteDetails | undefined,
 	conversation: string,
 	enabled: boolean
@@ -35,7 +35,7 @@ export function useSitePeople(
 		retry: false,
 		meta: { persist: false },
 	} );
-	return data?.members.filter( ( member ) => member.type === 'person' );
+	return data?.members;
 }
 
 export function useSiteOrganizationMembers( site: SiteDetails ) {

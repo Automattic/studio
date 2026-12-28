@@ -270,6 +270,7 @@ it.each( [
 		session: {
 			session_id: 'main',
 			is_main: true,
+			viewer: 'user:17',
 			owner_type: 'channel',
 			owner_key: '42',
 			title: '',
@@ -281,7 +282,7 @@ it.each( [
 					id: 'm1',
 					role: 'user',
 					content: 'Hello',
-					metadata: { author_display_name: 'Ana' },
+					metadata: { author_id: '17', author_display_name: 'Ana' },
 					thread: {
 						session_id: 'thread',
 						title: 'Lunch',
@@ -294,6 +295,7 @@ it.each( [
 		expected: {
 			id: 'main',
 			isMain: true,
+			viewer: 'user:17',
 			channelId: '42',
 			messages: [
 				{
@@ -301,6 +303,7 @@ it.each( [
 					role: 'user',
 					text: 'Hello',
 					author: 'Ana',
+					authorId: '17',
 					thread: {
 						id: 'thread',
 						title: 'Lunch',

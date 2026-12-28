@@ -384,6 +384,8 @@ export function useDeleteChannel( site: SiteDetails, channel: SiteChannel ) {
 			ids.forEach( ( id ) => seen.delete( seenKey( site.id, id ) ) );
 			deletionIds.delete( inventoryKey );
 		},
+		// The channel may be gone already: deleted by someone else, or by a request that lost its reply.
+		onError: () => client.invalidateQueries( { queryKey: key, exact: true } ),
 	} );
 	return {
 		pending,

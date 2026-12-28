@@ -49,7 +49,12 @@ describe( 'runAutomationsWhenDue', () => {
 			{ ...automation, id: 'later', next: automation.next + 3600 },
 			{ ...automation, id: 'paused', paused: true },
 			{ ...automation, id: 'waits', chat: 'busy' },
+			{ ...automation, id: 'waits for another app', chat: 'elsewhere' },
 		] );
+		const lock = path.join( directory, 'organization', 'chat-elsewhere.lock' );
+		await fs.mkdir( lock );
+		// Still refreshed by the app that holds it.
+		await fs.utimes( lock, automation.next + 3600, automation.next + 3600 );
 		const stop = runAutomationsWhenDue( { listActiveAgentRuns: () => busy }, start );
 		const check = async () => {
 			vi.advanceTimersByTime( 30_000 );
@@ -60,6 +65,8 @@ describe( 'runAutomationsWhenDue', () => {
 		expect( await check() ).toEqual( [ 'invoices' ] );
 		busy.length = 0;
 		expect( await check() ).toEqual( [ 'waits' ] );
+		await fs.rmdir( lock );
+		expect( await check() ).toEqual( [ 'waits for another app' ] );
 		expect( await check() ).toEqual( [] );
 		vi.stubEnv( 'STUDIO_MULTIPLAYER', '' );
 		vi.setSystemTime( NOW + 3600_000 );
@@ -97,5 +104,27 @@ describe( 'save_automation', () => {
 			.rawHandler( change as never )
 			.catch( () => undefined );
 		expect( save ).toHaveBeenCalledTimes( saves );
+	} );
+
+	it( 'says that a changed one stays paused', async () => {
+		const ask = vi.fn( async ( [ { question } ]: { question: string }[] ) => ( {
+			[ question ]: 'Approve',
+		} ) );
+		const tools = createAutomationTools(
+			{
+				list: async () => [ { ...automation, paused: true } ],
+				preview: async () => [ automation.next, automation.next + WEEK ],
+				save: vi.fn(),
+				pause: vi.fn(),
+				delete: vi.fn(),
+			},
+			ask as never
+		);
+		const result = await bindTool( tools[ 1 ], createFakeHost() ).rawHandler( {
+			...change,
+			automation: automation.id,
+		} as never );
+		expect( JSON.stringify( ask.mock.calls ) ).toContain( 'It stays paused until you resume it.' );
+		expect( JSON.stringify( [ ask.mock.calls, result ] ) ).not.toMatch( /Next run|runs next/ );
 	} );
 } );

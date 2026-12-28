@@ -369,9 +369,13 @@ export async function deleteHomeBot( id: string ): Promise< OrganizationBot[] > 
 	return removeFromHome( { id, do: 'delete' } );
 }
 
+// Says which site a bot may be on already, for when its move is interrupted.
+const getMovePath = ( id: string ) => path.join( getOrganizationDirectory(), `moving-${ id }` );
+
 // Its automations stop with a bot that leaves the home.
 async function removeFromHome( input: { id: string; do: 'delete' | 'moved' } ) {
 	const bots = await askForBots( input );
+	await fs.rm( getMovePath( input.id ), { force: true } );
 	if ( ( await readAutomations() ).some( ( { bot } ) => bot === input.id ) ) {
 		await changeAutomations( {} );
 	}
@@ -430,8 +434,20 @@ export async function moveHomeBot( id: string, site: string ): Promise< Organiza
 	if ( ! identifier ) {
 		throw new Error( `Not a live site: ${ site }` );
 	}
-	const bundle = z.record( z.string(), z.unknown() ).parse( await askHome( { id, do: 'export' } ) );
-	await addBotToSite( getProviderServices( provider ), identifier, { id, bundle }, APP_CLIENT );
+	const record = getMovePath( id );
+	await addBotToSite(
+		getProviderServices( provider ),
+		identifier,
+		{
+			id,
+			arriving: ( await fs.readFile( record, 'utf8' ).catch( () => '' ) ) === site,
+			setArriving: ( arriving ) =>
+				arriving ? replaceFile( record, site ) : fs.rm( record, { force: true } ),
+			export: async () =>
+				z.record( z.string(), z.unknown() ).parse( await askHome( { id, do: 'export' } ) ),
+		},
+		APP_CLIENT
+	);
 	return removeFromHome( { id, do: 'moved' } );
 }
 

@@ -101,6 +101,7 @@ export const createAutomationTools = (
 				if ( second && second - first < SHORTEST ) {
 					throw new Error( 'An automation runs at most every 15 minutes.' );
 				}
+				const paused = ( await list() ).some( ( { id, paused } ) => id === automation && paused );
 				const approved = await isApproved(
 					sprintf(
 						automation
@@ -112,11 +113,13 @@ export const createAutomationTools = (
 					),
 					[
 						change.when,
-						sprintf(
-							/* translators: %s: a date and time */
-							__( 'Next run: %s' ),
-							formatTime( first )
-						),
+						paused
+							? __( 'It stays paused until you resume it.' )
+							: sprintf(
+									/* translators: %s: a date and time */
+									__( 'Next run: %s' ),
+									formatTime( first )
+							  ),
 						change.message,
 						__( 'It replies in this chat, and only runs while WordPress Studio is open.' ),
 					]
@@ -125,7 +128,11 @@ export const createAutomationTools = (
 					return declined();
 				}
 				await save( automation, change );
-				return textResult( `Saved. It runs next on ${ formatTime( first ) }.` );
+				return textResult(
+					paused
+						? 'Saved. It’s paused and doesn’t run until it’s resumed.'
+						: `Saved. It runs next on ${ formatTime( first ) }.`
+				);
 			},
 			{ annotations: LOCAL_CHANGE, promptSnippet: 'Do something by yourself on a schedule' }
 		),

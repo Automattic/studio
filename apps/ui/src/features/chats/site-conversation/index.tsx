@@ -199,6 +199,8 @@ export function SiteConversationView( {
 		: undefined;
 	const isThread = ! isChannel && !! ( channel || addedThread );
 	const joinedThread = channel?.threads.find( ( thread ) => thread.id === conversationId );
+	const threadChannelId =
+		channel?.id ?? ( data?.viewer?.startsWith( 'user:' ) ? addedThread?.channelId : undefined );
 	const channelName = channel?.name || __( 'Untitled channel' );
 	const threadName =
 		data?.title || joinedThread?.title || addedThread?.title || __( 'Untitled thread' );
@@ -419,12 +421,15 @@ export function SiteConversationView( {
 									) }
 								</>
 							) }
-							{ site && channel && ! isChannel && data && (
+							{ site && ! isChannel && data && threadChannelId && (
 								<ThreadActions
+									key={ conversationId }
 									site={ site }
-									channelId={ channel.id }
+									channelId={ threadChannelId }
+									standalone={ ! channel }
+									viewer={ data.viewer }
 									thread={ {
-										id: data.id,
+										id: conversationId,
 										title: threadName,
 										updatedAt: data.updatedAt ?? joinedThread?.updatedAt,
 									} }

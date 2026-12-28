@@ -13,7 +13,11 @@ import { useNavigate } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { useEffect, useState } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
-import { isSiteConversationUnread, useOpenChannel } from '@/data/queries/use-site-conversations';
+import {
+	isSiteConversationUnread,
+	useChannelUnread,
+	useOpenChannel,
+} from '@/data/queries/use-site-conversations';
 import { useRevealSiteChat } from '@/data/use-open-site';
 import { ChannelActions, ThreadActions } from '@/features/chats';
 import { SiteConversationRow } from './site-conversation-row';
@@ -68,6 +72,12 @@ export function NativeChannelRow( {
 		( thread ) => listed.has( thread.id ) || thread.id === activeId
 	);
 	const active = !! activeId && channel.mainConversationId === activeId;
+	const unread =
+		useChannelUnread( site.id, channel, active ) ||
+		( ! expanded &&
+			recent.some(
+				( thread ) => thread.id !== activeId && isSiteConversationUnread( site.id, thread, true )
+			) );
 	if ( ! active && activeThread && ! visible.some( ( thread ) => thread.id === activeThread.id ) ) {
 		visible.push( activeThread );
 	}
@@ -100,11 +110,7 @@ export function NativeChannelRow( {
 				>
 					<HashIcon />
 					<SidebarMenuLabel>{ name }</SidebarMenuLabel>
-					{ ! expanded &&
-						recent.some(
-							( thread ) =>
-								thread.id !== activeId && isSiteConversationUnread( site.id, thread, true )
-						) && <NotificationDot position="inline" label={ __( 'Unread' ) } /> }
+					{ unread && <NotificationDot position="inline" label={ __( 'Unread' ) } /> }
 				</SidebarMenuButton>
 				<SidebarMenuActions showOnHover>
 					{ !! visible.length && (

@@ -98,6 +98,194 @@ function setup( {
 	};
 }
 
+it.each( [ true, false ] )(
+	'marks new main messages unread only when activity is available (%s)',
+	async ( supported ) => {
+		const { connector, user } = setup();
+		let mainActivityAt = FIRST;
+		let threadActivity = FIRST;
+		connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+			if ( action === 'listChannels' )
+				return channelList( [
+					{
+						id: '42',
+						name: 'Kitchen',
+						mainConversationId: 'main',
+						...( supported && { mainActivityAt } ),
+						threads: [ { id: 'lunch', title: 'Lunch plans', updatedAt: threadActivity } ],
+					},
+				] );
+			if ( action === 'readChannelConversation' )
+				return { id: 'main', channelId: '42', isMain: true, updatedAt: mainActivityAt, messages };
+			return null;
+		} );
+		expect( await row( /^Kitchen$/ ) ).toBeVisible();
+		mainActivityAt = LATER;
+		await pass( 30_100 );
+		const kitchen = await row( supported ? /^Kitchen Unread$/ : /^Kitchen$/ );
+		if ( supported ) expect( within( kitchen ).getAllByLabelText( 'Unread' ) ).toHaveLength( 1 );
+		await user.click( kitchen );
+		expect( await row( /^Kitchen$/ ) ).toHaveAttribute( 'aria-current', 'page' );
+		mainActivityAt = new Date( Date.now() ).toISOString();
+		await pass( 30_100 );
+		expect( await row( /^Kitchen$/ ) ).toHaveAttribute( 'aria-current', 'page' );
+		await user.click( await row( /^Spring menu/ ) );
+		expect( await row( /^Kitchen$/ ) ).toBeVisible();
+		threadActivity = mainActivityAt = new Date( Date.now() ).toISOString();
+		await pass( 30_100 );
+		await user.click(
+			screen.getByRole( 'button', { name: 'Threads for Kitchen', expanded: true } )
+		);
+		expect( within( await row( /^Kitchen Unread$/ ) ).getAllByLabelText( 'Unread' ) ).toHaveLength(
+			1
+		);
+	}
+);
+
+it( 'marks the first channel someone is added to as unread', async () => {
+	const { connector } = setup();
+	let channels: Parameters< typeof channelList >[ 0 ] = [];
+	connector.runSitesAction.mockImplementation( async ( _provider, action ) =>
+		action === 'listChannels' ? channelList( channels ) : null
+	);
+	await row( /^Spring menu/ );
+	channels = [
+		{ id: '42', name: 'Kitchen', mainConversationId: 'main', mainActivityAt: FIRST, threads: [] },
+	];
+	await pass( 30_100 );
+	expect( await row( /^Kitchen Unread$/ ) ).toBeVisible();
+} );
+
+it.each( [ 'channel', 'thread' ] as const )(
+	'confirms leaving a directly joined %s and forgets its saved state',
+	async ( scope ) => {
+		const channel = scope === 'channel';
+		const id = channel ? 'main' : 'lunch';
+		const site = 'wpcom:123';
+		const { connector, user, history } = setup( {
+			path: `/sites/${ site }/conversations/${ id }`,
+		} );
+		const thread = {
+			id: 'lunch',
+			title: 'Lunch plans',
+			channelId: '42',
+			updatedAt: new Date().toISOString(),
+		};
+		connector.getSiteConversation.mockRejectedValue( new Error( 'Not found' ) );
+		const draftKey = `site-conversation:${ site }/${ id }`;
+		saveComposerDraft( draftKey, { text: 'Draft', attachments: [] } );
+		let left = false;
+		let fail = true;
+		const removeInput = {
+			site: '123',
+			member: 'user:5',
+			...( channel ? { channel: '42' } : { conversation: id } ),
+		};
+		connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
+			switch ( action ) {
+				case 'listChannels':
+					return channelList(
+						left && channel
+							? []
+							: [
+									{
+										id: '42',
+										name: 'Kitchen',
+										mainConversationId: 'main',
+										visibility: 'members',
+										threads: left ? [] : [ thread ],
+									},
+							  ]
+					);
+				case 'readChannelConversation':
+					return {
+						id: input?.conversation,
+						channelId: '42',
+						isMain: input?.conversation === 'main',
+						viewer: 'user:5',
+						messages,
+						updatedAt: FIRST,
+					};
+				case 'members':
+					return {
+						canUpdate: false,
+						members: [ { type: 'person', id: '5', name: 'Dana', inherited: false } ],
+					};
+				case 'listChannelThreads':
+					return { threads: [ thread ], nextOffset: null };
+				case 'removeMember':
+					if ( fail ) throw new Error( 'The site refused this change.' );
+					left = true;
+					return { success: true };
+				default:
+					return null;
+			}
+		} );
+		await screen.findByText( 'Is the menu live?' );
+		expect( connector.runSitesAction ).not.toHaveBeenCalledWith( 'wpcom', 'members', {
+			site: '123',
+			channel: '42',
+		} );
+		const header = within( screen.getByRole( 'banner' ) );
+		await user.click(
+			header.getByRole( 'button', { name: channel ? 'Channel actions' : 'Thread actions' } )
+		);
+		await user.click( await screen.findByRole( 'menuitem', { name: `Leave ${ scope }` } ) );
+		const dialog = within(
+			await screen.findByRole( 'alertdialog', {
+				name: channel ? 'Leave Kitchen?' : 'Leave Lunch plans?',
+			} )
+		);
+		const confirm = dialog.getByRole( 'button', { name: 'Leave' } );
+		await user.click( confirm );
+		expect( await dialog.findByRole( 'alert' ) ).toHaveTextContent(
+			'The site refused this change.'
+		);
+		expect( hasComposerDraft( draftKey ) ).toBe( true );
+		fail = false;
+		await user.click( dialog.getByRole( 'button', { name: 'Leave' } ) );
+		await waitFor( () =>
+			expect(
+				connector.runSitesAction.mock.calls.filter( ( [ , action ] ) => action === 'removeMember' )
+			).toHaveLength( 2 )
+		);
+		await waitFor( () =>
+			expect( decodeURIComponent( history.location.pathname ) ).toBe( `/sites/${ site }` )
+		);
+		await waitFor( () =>
+			expect(
+				screen.queryByRole( 'button', { name: channel ? /^Kitchen/ : /^Lunch plans/ } )
+			).not.toBeInTheDocument()
+		);
+		expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'removeMember', removeInput );
+		expect( hasComposerDraft( draftKey ) ).toBe( false );
+		expect(
+			localStorage.getItem( `studio-ui-site-conversation-seen:${ site }/${ id }` )
+		).toBeNull();
+	}
+);
+
+it( 'does not offer to leave a thread when membership is inherited', async () => {
+	const { connector, run, user } = setupThreads( { path: threadPath, joined: true } );
+	connector.runSitesAction.mockImplementation( async ( provider, action, input ) => {
+		if ( action === 'members' )
+			return {
+				canUpdate: false,
+				members: [ { type: 'person', id: '5', name: 'Dana', inherited: true } ],
+			};
+		if ( action === 'readChannelConversation' )
+			return {
+				...( ( await run( provider, action, input ) ) as SiteConversation ),
+				viewer: 'user:5',
+			};
+		return run( provider, action, input );
+	} );
+	const header = within( await screen.findByRole( 'banner' ) );
+	await user.click( await header.findByRole( 'button', { name: 'Thread actions' } ) );
+	expect( await screen.findByRole( 'menuitem', { name: 'Unfollow thread' } ) ).toBeVisible();
+	expect( screen.queryByRole( 'menuitem', { name: 'Leave thread' } ) ).not.toBeInTheDocument();
+} );
+
 it( 'opens a directly shared thread without its channel and moves it when the channel becomes readable', async () => {
 	const { connector, user } = setup();
 	const shared = { id: 'shared', title: 'Lunch plans', channelId: '42', updatedAt: FIRST };

@@ -18,11 +18,10 @@ import {
 	CollapseAllIcon,
 	PlusIcon,
 	SearchIcon,
-	SiteGlobeIcon,
 	SquarePenIcon,
 } from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams, useRouterState } from '@tanstack/react-router';
+import { useNavigate, useParams, useRouterState } from '@tanstack/react-router';
 import { getProvider } from '@studio/providers';
 import { getEnvironmentLabel, getSiteType, siteAddress } from '@/data/site-environment';
 import { __, _x, sprintf } from '@wordpress/i18n';

@@ -30,12 +30,12 @@ it.each( [ true, false ] )(
 			).toBeInTheDocument();
 			return;
 		}
-		const local = within( await sidebar.findByRole( 'group', { name: 'general threads' } ) );
+		const local = within( await sidebar.findByRole( 'group', { name: 'General threads' } ) );
 		expect( local.getByRole( 'button', { name: 'Local', current: 'page' } ) ).toBeVisible();
 		expect( screen.queryByRole( 'group', { name: 'Recent' } ) ).not.toBeInTheDocument();
 		expect( sidebar.queryByRole( 'button', { name: /New chat/ } ) ).not.toBeInTheDocument();
 		const organization = within( screen.getByRole( 'group', { name: 'Channels' } ) );
-		await view.user.click( organization.getByRole( 'button', { name: 'Threads for general' } ) );
+		await view.user.click( organization.getByRole( 'button', { name: 'Threads for General' } ) );
 		for ( const name of [ 'Siteless', 'Orphaned' ] ) {
 			expect( organization.getByRole( 'button', { name } ) ).toBeVisible();
 		}
@@ -126,7 +126,7 @@ it( 'adds the first channel, reopens its main chat after reload, and lists only 
 	await screen.findByRole( 'group', { name: 'Sites' } );
 	expect(
 		within( await screen.findByRole( 'group', { name: 'Channels' } ) ).getByRole( 'button', {
-			name: 'general',
+			name: 'General',
 		} )
 	).toBeVisible();
 	await view.user.click( await screen.findByRole( 'button', { name: /^Organization:/ } ) );

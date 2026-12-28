@@ -38,7 +38,7 @@ export function hasDefaultChannel( site?: SiteDetails ) {
 export function defaultChannelName( channels?: { name: string }[] ) {
 	return channels?.some( ( { name } ) => name.trim().toLowerCase() === 'general' )
 		? __( 'General (default)' )
-		: __( 'general' );
+		: __( 'General' );
 }
 
 export function isDefaultChannelChat(

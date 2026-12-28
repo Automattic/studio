@@ -534,7 +534,7 @@ describe( 'sidebar site list', () => {
 		} );
 		await act( () => history.push( '/sessions/latest' ) );
 		const local = await siteButton( 'My site' );
-		const chats = within( await screen.findByRole( 'group', { name: 'general threads' } ) );
+		const chats = within( await screen.findByRole( 'group', { name: 'General threads' } ) );
 		expect( local ).toHaveAttribute( 'aria-expanded', 'true' );
 		expect(
 			chats.getByRole( 'button', { name: 'Prompt of latest', current: 'page' } )
@@ -607,7 +607,7 @@ describe( 'sidebar site list', () => {
 				...[ 3, 4, 5, 6 ].map( ( day ) => chat( String( day ), ago( day ) ) ),
 			],
 		} );
-		const local = within( await screen.findByRole( 'group', { name: 'general threads' } ) );
+		const local = within( await screen.findByRole( 'group', { name: 'General threads' } ) );
 		expect(
 			local.getByRole( 'button', { name: 'Prompt of quiet', current: 'page' } )
 		).toBeVisible();
@@ -984,12 +984,12 @@ describe( 'sidebar site list', () => {
 		).not.toBeInTheDocument();
 		expect( within( site ).getByRole( 'button', { name: 'Start My site' } ) ).toBeVisible();
 		await user.click( await siteButton( 'My site' ) );
-		const threads = within( await screen.findByRole( 'group', { name: 'general threads' } ) );
+		const threads = within( await screen.findByRole( 'group', { name: 'General threads' } ) );
 		expect( threads.getByLabelText( 'Unread' ) ).toBeVisible();
 		expect( threads.getByRole( 'status', waiting ) ).toBeVisible();
 		expect( within( site ).getAllByLabelText( 'Unread' ) ).toHaveLength( 1 );
 		expect(
-			await within( site ).findByRole( 'button', { name: 'general', current: 'page' } )
+			await within( site ).findByRole( 'button', { name: 'General', current: 'page' } )
 		).toBeVisible();
 	} );
 

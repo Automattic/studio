@@ -222,7 +222,7 @@ it.each( [ 'main', 'thread', 'older', 'added' ] )(
 		await screen.findByText( 'Is the menu live?' );
 		expect( screen.queryByLabelText( 'You were mentioned' ) ).not.toBeInTheDocument();
 		if ( added ) return;
-		await user.click( await row( /^general$/ ) );
+		await user.click( await row( /^General$/ ) );
 		await waitFor( () => expect( targetRow ).not.toHaveAttribute( 'aria-current', 'page' ) );
 		expect( screen.queryByLabelText( 'You were mentioned' ) ).not.toBeInTheDocument();
 	}

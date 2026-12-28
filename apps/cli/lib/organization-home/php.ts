@@ -6,13 +6,6 @@ export const HOME_HEADER = 'X-Studio-Organization';
 export const HOME_MU_PLUGIN = `<?php
 // Written by WordPress Studio.
 add_filter( 'agents_api_enable_default_conversation_store', static fn() => 'table' );
-// Studio's own agent, which answers when no bot is mentioned. The bots are Data Machine's.
-add_action( 'wp_agents_api_init', static function () {
-	wp_register_agent( 'studio', array(
-		'label'          => 'WordPress Studio',
-		'owner_resolver' => static fn() => (int) ( get_users( array( 'role' => 'administrator', 'number' => 1, 'orderby' => 'ID', 'fields' => 'ID' ) )[0] ?? 0 ),
-	) );
-} );
 // The person's sites are elsewhere, so what Data Machine writes about this one would mislead the bots.
 add_action( 'datamachine_memory_file_registered', static function ( $file ) {
 	if ( 'SITE.md' === $file ) {
@@ -82,8 +75,8 @@ function studio_get_agents() {
 	return array_column( studio_run( 'datamachine/list-agents', array() )['agents'] ?? array(), null, 'agent_slug' );
 }
 
-// Studio's own agent isn't one of the bots. A bot that moved to a live site answers there, so it
-// isn't one of the home's anymore. What it knew here is kept.
+// Setup creates Studio's own agent, which isn't one of the home's bots. A bot that moved to a
+// live site answers there, so it isn't one of the home's anymore. What it knew here is kept.
 function studio_get_bots() {
 	return array_diff_key( studio_get_agents(), array( 'studio' => 1 ), get_option( 'studio_moved_bots', array() ) );
 }
@@ -305,7 +298,8 @@ function studio_run_wiki( $ability, $input ) {
 // Finds, reads, adds or changes a document, as the bot that asks.
 function studio_use_knowledge( $input ) {
 	studio_get_agents();
-	// A document names the bot that changed it. One that lives on a site isn't an agent here.
+	// A document names the bot that changed it. One that lives on a site isn't an agent here, and
+	// Data Machine names Studio's own after this WordPress.
 	$agents = WP_Agents_Registry::get_instance();
 	if ( $agents->is_registered( $input['id'] ) ) {
 		$agents->unregister( $input['id'] );

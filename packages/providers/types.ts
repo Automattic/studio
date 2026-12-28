@@ -554,8 +554,7 @@ export interface SiteThreadSummary extends SiteConversationSummary {
 		preview: string;
 		createdAt?: string;
 	} | null;
-	participants?: { type: 'person' | 'bot'; id: string; name?: string; avatar?: string }[];
-	participantCount?: number;
+	participants?: { type: 'person' | 'bot'; id: string; name?: string }[];
 }
 
 export interface SiteChannelThread extends SiteThreadSummary {

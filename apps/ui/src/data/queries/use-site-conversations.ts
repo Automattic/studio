@@ -1126,34 +1126,60 @@ export function useSendToSiteConversation(
 				arrived: hasMessage( data, text, known ),
 			} )
 		),
-		async sendThreadReply( sourceId: string, threadId: string, message: SiteConversationMessage ) {
+		// Resolves once the thread has the reply, as a bot can take minutes to answer it.
+		// `onUnanswered` is told when the answer fails after that.
+		async sendThreadReply(
+			threadId: string,
+			message: SiteConversationMessage,
+			onUnanswered: ( cause: unknown ) => void
+		) {
 			if ( ! remote || ! data ) throw new Error( 'Missing channel conversation' );
-			const key = conversationKey( site.id, data.id );
-			const before = client
-				.getQueryData< SiteConversation >( key )
-				?.messages.find( ( row ) => row.id === sourceId )?.thread;
-			await postSiteMessage( connector, remote, threadId, message, data.agentId );
-			client.setQueryData< SiteConversation >(
-				key,
-				( current ) =>
-					current && {
-						...current,
-						messages: current.messages.map( ( row ) =>
-							row.id === sourceId && row.thread?.id === threadId && row.thread === before
-								? { ...row, thread: { ...row.thread, messageCount: row.thread.messageCount + 1 } }
-								: row
-						),
-					}
+			const { provider } = remote;
+			const read = () =>
+				connector.runSitesAction( provider, 'readChannelConversation', {
+					site: String( remote.site.id ),
+					conversation: threadId,
+				} ) as Promise< SiteConversation >;
+			const refresh = () => {
+				void refetch();
+				void client.invalidateQueries( { queryKey: channelsKey( site.id ), exact: true } );
+				void client.invalidateQueries( {
+					queryKey: conversationKey( site.id, threadId ),
+					exact: true,
+				} );
+				if ( data.channelId ) {
+					void client.invalidateQueries( { queryKey: threadPagesKey( site.id, data.channelId ) } );
+				}
+			};
+			const known = new Set( ( await read() ).messages.map( ( { id } ) => id ) );
+			let settled = false;
+			const posting = postSiteMessage( connector, remote, threadId, message, data.agentId ).finally(
+				() => ( settled = true )
 			);
-			void refetch();
-			void client.invalidateQueries( { queryKey: channelsKey( site.id ), exact: true } );
-			void client.invalidateQueries( {
-				queryKey: conversationKey( site.id, threadId ),
-				exact: true,
-			} );
-			if ( data.channelId ) {
-				void client.invalidateQueries( { queryKey: threadPagesKey( site.id, data.channelId ) } );
+			posting.catch( () => undefined );
+			const arrived = () =>
+				read().then(
+					( thread ) => hasMessage( thread, message.text, known ),
+					() => false
+				);
+			while ( ! settled ) {
+				await Promise.race( [
+					posting.catch( () => undefined ),
+					new Promise( ( resolve ) => setTimeout( resolve, SENDING_REFRESH_MS ) ),
+				] );
+				if ( ! settled && ( await arrived() ) ) break;
 			}
+			if ( settled ) {
+				try {
+					await posting;
+				} catch ( cause ) {
+					if ( ! ( await arrived() ) ) throw cause;
+					onUnanswered( cause );
+				}
+			} else {
+				void posting.catch( onUnanswered ).finally( refresh );
+			}
+			refresh();
 		},
 		// Rejects with whether the conversation has the message anyway.
 		async send( id: string, message: SiteConversationMessage ) {

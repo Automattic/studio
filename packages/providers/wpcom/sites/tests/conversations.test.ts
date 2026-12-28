@@ -397,22 +397,20 @@ it( 'parses the same optional reply preview and participants on messages and in 
 		message_count: 2,
 		last_message: {
 			role: 'user',
-			metadata: { author_id: 17, author_display_name: 'Dana' },
+			author: { author_id: 17, author_display_name: 'Dana' },
 			preview: 'Yes',
 			created_gmt: '2026-12-22 21:30:18',
 		},
 		participants: [
-			{ author_id: 17, author_display_name: 'Dana', avatar_url: 'https://example.test/dana.png' },
+			{ author_id: 17, author_display_name: 'Dana' },
 			{ agent_slug: 'baker', author_display_name: 'Baker' },
 		],
-		participant_count: 2,
 	};
 	const expected = {
 		id: 'lunch',
 		title: 'Lunch',
 		originMessageId: 'm1',
 		messageCount: 2,
-		participantCount: 2,
 		lastMessage: {
 			role: 'user',
 			author: 'Dana',
@@ -421,7 +419,7 @@ it( 'parses the same optional reply preview and participants on messages and in 
 			createdAt: '2026-12-22T21:30:18Z',
 		},
 		participants: [
-			{ type: 'person', id: '17', name: 'Dana', avatar: 'https://example.test/dana.png' },
+			{ type: 'person', id: '17', name: 'Dana' },
 			{ type: 'bot', id: 'baker', name: 'Baker' },
 		],
 	};

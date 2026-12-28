@@ -422,7 +422,9 @@ export function SiteConversationView( {
 					known?.sourceId === source.id ? known.threadId : undefined
 				);
 				replyingThread.current = { sourceId: source.id, threadId };
-				await sendThreadReply( source.id, threadId, message );
+				await sendThreadReply( threadId, message, ( error ) =>
+					toast.error( __( 'No answer from the site' ), { description: getErrorMessage( error ) } )
+				);
 				setReply( ( current ) => ( current === source ? undefined : current ) );
 			} catch ( error ) {
 				toast.error( __( 'Couldn’t send the message' ), { description: getErrorMessage( error ) } );

@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { clearComposerDrafts, hasComposerDraft, saveComposerDraft } from '@/features/composer';
 import { createFakeConnector, TEST_USER } from '@/test/fake-connector';
+import { deferred } from '@/test/deferred';
 import { createTestQueryClient, renderApp } from '@/test/render';
 import type { SiteConversation, SiteConversationSummary, UserPreferences } from '@/data/core';
 import type { SiteMembers, SiteMention } from '@studio/providers';
@@ -1013,14 +1014,6 @@ it( 'lets a site member without a bot open a channel and post a message mentioni
 
 const mainPath = '/sites/wpcom:123/conversations/main';
 
-function deferred< T >() {
-	let resolve!: ( value: T ) => void;
-	const promise = new Promise< T >( ( done ) => {
-		resolve = done;
-	} );
-	return { promise, resolve };
-}
-
 it.each( [ 'unsupported', 'single', 'multiple' ] )(
 	'offers channel creation for %s supported sites',
 	async ( scenario ) => {
@@ -1401,7 +1394,11 @@ it.each( [ false, true ] )(
 	}
 );
 
-function setupReplies( { race = false, fail = false } = {} ) {
+function setupReplies( {
+	race = false,
+	fail = false,
+	answer,
+}: { race?: boolean; fail?: boolean; answer?: Promise< never > } = {} ) {
 	const app = setup( { path: mainPath, hasAgents: false, hasChannels: true } );
 	const source = { ...messages[ 0 ], author: 'Sam', authorId: '7' };
 	const thread = {
@@ -1429,7 +1426,7 @@ function setupReplies( { race = false, fail = false } = {} ) {
 			case 'listChannelThreads':
 				return { threads: [ { ...summary, joined: false } ], nextOffset: null };
 			case 'readChannelConversation':
-				if ( input?.conversation === summary.id ) openedThread = true;
+				if ( app.history.location.pathname.endsWith( summary.id ) ) openedThread = true;
 				return input?.conversation === summary.id
 					? {
 							id: summary.id,
@@ -1456,7 +1453,7 @@ function setupReplies( { race = false, fail = false } = {} ) {
 			case 'postChannelMessage':
 				if ( ++attempts === 1 && fail ) throw new Error( 'Offline' );
 				posted = { id: 'reply', role: 'user', text: input!.text, author: 'Dana' };
-				return true;
+				return answer ?? true;
 			default:
 				return null;
 		}
@@ -1562,6 +1559,20 @@ it( 'sends the reply to the thread the site returns when someone else started it
 			text: 'Joining in',
 		} )
 	);
+} );
+
+it( 'frees the composer once the thread has the reply, while the bot still answers', async () => {
+	const answer = deferred< never >();
+	const { user, calls } = setupReplies( { answer: answer.promise } );
+	const composer = await replyInThread( user );
+	await user.keyboard( 'Which soup?{Enter}' );
+	await screen.findByRole( 'link', { name: /Lunch plans.*1 reply/ } );
+	expect( screen.queryByText( 'Replying to Sam in a thread' ) ).not.toBeInTheDocument();
+	expect( composer ).toHaveTextContent( /^$/ );
+	await act( async () => answer.reject( new Error( 'Out of credits' ) ) );
+	expect( await screen.findByText( 'No answer from the site' ) ).toBeVisible();
+	expect( composer ).toHaveTextContent( /^$/ );
+	expect( calls( 'postChannelMessage' ) ).toHaveLength( 1 );
 } );
 
 it( 'shows faces and recent replies when available and keeps a row without them', async () => {

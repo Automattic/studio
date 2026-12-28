@@ -60,7 +60,7 @@ export function ThreadDetails( {
 											participant.name ||
 											member?.name ||
 											( participant.type === 'bot' ? participant.id : __( 'Unknown person' ) ),
-										avatar: participant.avatar || member?.avatar,
+										avatar: member?.avatar,
 									} }
 								/>
 							);

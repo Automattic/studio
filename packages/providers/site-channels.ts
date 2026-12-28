@@ -78,29 +78,16 @@ const authorMetadata = z.object( {
 } );
 const threadSummary = session.extend( {
 	origin_item_id: id.nullish().catch( undefined ),
-	last_message: authorMetadata
-		.extend( {
+	last_message: z
+		.object( {
 			role: z.enum( [ 'user', 'assistant' ] ),
-			author: authorMetadata.nullish(),
-			metadata: authorMetadata.nullish(),
+			author: authorMetadata,
 			preview: z.string(),
 			created_gmt: z.string().nullish(),
 		} )
 		.nullish()
 		.catch( undefined ),
-	participants: z
-		.array(
-			authorMetadata.extend( {
-				id: z.union( [ id, z.number().int() ] ).transform( String ).optional(),
-				type: z.enum( [ 'user', 'agent', 'person', 'bot' ] ).optional(),
-				author_is_bot: z.boolean().optional(),
-				name: z.string().optional(),
-				avatar_url: z.string().nullish(),
-			} )
-		)
-		.nullish()
-		.catch( undefined ),
-	participant_count: cursor.nullish().catch( undefined ),
+	participants: z.array( authorMetadata ).nullish().catch( undefined ),
 } );
 const threadsOutput = z.object( {
 	sessions: z.array(
@@ -258,41 +245,33 @@ function summary( row: z.infer< typeof session > ) {
 
 function threadDetails( row: z.infer< typeof threadSummary > ) {
 	const last = row.last_message;
-	const author = last?.author ?? last?.metadata ?? last;
 	return {
 		...summary( row ),
 		...( row.origin_item_id && { originMessageId: row.origin_item_id } ),
 		...( last !== undefined && {
 			lastMessage: last && {
 				role: last.role,
-				author: author?.author_display_name ?? undefined,
-				authorId: author?.author_id ?? undefined,
-				agent: author?.agent_slug ?? undefined,
+				author: last.author.author_display_name ?? undefined,
+				authorId: last.author.author_id ?? undefined,
+				agent: last.author.agent_slug ?? undefined,
 				preview: last.preview,
 				createdAt: activity( last.created_gmt ),
 			},
 		} ),
 		...( row.participants && {
-			participants: row.participants.flatMap( ( participant ) => {
-				const bot =
-					participant.author_is_bot ??
-					( !! participant.agent_slug ||
-						participant.type === 'agent' ||
-						participant.type === 'bot' );
-				const id = ( bot ? participant.agent_slug : participant.author_id ) ?? participant.id;
-				return id
-					? [
-							{
+			participants: row.participants.flatMap(
+				( { author_id, agent_slug, author_display_name } ) => {
+					const id = agent_slug || author_id;
+					return id
+						? {
 								id,
-								type: bot ? ( 'bot' as const ) : ( 'person' as const ),
-								name: participant.author_display_name ?? participant.name,
-								avatar: participant.avatar_url ?? undefined,
-							},
-					  ]
-					: [];
-			} ),
+								type: agent_slug ? ( 'bot' as const ) : ( 'person' as const ),
+								name: author_display_name ?? undefined,
+						  }
+						: [];
+				}
+			),
 		} ),
-		...( row.participant_count != null && { participantCount: row.participant_count } ),
 	};
 }
 

@@ -25,8 +25,12 @@ const membersSchema = memberListSchema.extend( { can_update: z.boolean() } );
 const organizationPageSchema = memberListSchema.extend( { has_more: z.boolean() } );
 
 const conversation = z.string().min( 1 );
-const membersInput = z.object( { conversation, channel: z.string().min( 1 ).optional() } );
-const updateInput = membersInput.extend( {
+// A channel's own settings, or those of one conversation.
+const scopeInput = z.union( [
+	z.object( { channel: z.string().regex( /^[1-9]\d*$/ ) } ),
+	z.object( { conversation } ),
+] );
+const updateInput = z.object( {
 	bot: z.string().min( 1 ),
 	policy: z.string().transform( ( value ) => policySchema.nullable().parse( JSON.parse( value ) ) ),
 } );
@@ -45,20 +49,24 @@ export function isSiteMemberAction( name: string ): name is SiteMemberAction {
 // the site refused with.
 export type RunAbility = ( name: string, input: object ) => Promise< unknown >;
 
+function scopeOf( input: Record< string, string > ) {
+	const target = scopeInput.parse( input );
+	return 'channel' in target
+		? { type: 'channel', id: target.channel }
+		: { type: 'session', id: target.conversation };
+}
+
 function runAction(
 	action: Exclude< SiteMemberAction, 'organizationMembers' >,
 	input: Record< string, string >,
 	runAbility: RunAbility
 ) {
 	if ( action === 'members' ) {
-		const { conversation, channel } = membersInput.parse( input );
-		return runAbility( 'agents/list-members', {
-			scope: channel ? { type: 'channel', id: channel } : { type: 'session', id: conversation },
-		} );
+		return runAbility( 'agents/list-members', { scope: scopeOf( input ) } );
 	}
-	const { conversation, channel, bot, policy } = updateInput.parse( input );
+	const { bot, policy } = updateInput.parse( input );
 	return runAbility( 'agents/update-member', {
-		scope: channel ? { type: 'channel', id: channel } : { type: 'session', id: conversation },
+		scope: scopeOf( input ),
 		member: `agent:${ bot }`,
 		operation: 'set',
 		...( policy !== null && { policy } ),

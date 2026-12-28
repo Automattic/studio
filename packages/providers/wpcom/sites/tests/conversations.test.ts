@@ -368,6 +368,14 @@ it.each( [
 		},
 	},
 	{
+		action: 'deleteChannel',
+		ability: 'delete-channel',
+		values: { channel: '42' },
+		input: { id: 42 },
+		result: { deleted: true },
+		output: { deleted: true },
+	},
+	{
 		action: 'startChannelThread',
 		ability: 'create-conversation-session',
 		values: { conversation: 'main', message: 'm1' },
@@ -400,6 +408,45 @@ it.each( [
 		expect( JSON.parse( request.body ) ).toEqual( { input } );
 	}
 );
+
+it.each( [
+	[ { name: 'agents/delete-channel' }, true ],
+	[ { code: 'rest_ability_not_found' }, false ],
+] )( 'checks for the delete ability without running it (%j)', async ( body, available ) => {
+	reply = { body: { body } };
+	await expect( wpcomSites.action!( config, 'canDeleteChannel', { site: '123' } ) ).resolves.toBe(
+		available
+	);
+	expect( requests ).toHaveLength( 1 );
+	expect( requests[ 0 ].method ).toBe( 'GET' );
+	const url = new URL( requests[ 0 ].path!, 'https://example.test' );
+	expect( url.searchParams.get( 'path' ) ).toBe(
+		'/wp-abilities/v1/abilities/agents/delete-channel'
+	);
+} );
+
+it.each( [
+	[ 'agents_channel_has_children', 409, 'Delete the sub-channels first.' ],
+	[ 'agents_channel_bridged', 400, 'Delete this channel on the platform it belongs to.' ],
+	[ 'ability_invalid_permissions', 403, 'Your WordPress account can’t do this on the site.' ],
+] )( 'explains why the site refused deletion (%s)', async ( code, status, message ) => {
+	reply = { body: { code: status, body: { code } } };
+	await expect(
+		wpcomSites.action!( config, 'deleteChannel', { site: '123', channel: '42' } )
+	).rejects.toThrow( message );
+	expect( requests ).toHaveLength( 1 );
+} );
+
+it( 'checks who can manage a channel without needing its main chat', async () => {
+	reply = { body: { body: { members: [], can_update: true } } };
+	await expect(
+		wpcomSites.action!( config, 'members', { site: '123', channel: '42' } )
+	).resolves.toEqual( { members: [], canUpdate: true } );
+	const url = new URL( requests[ 0 ].path!, 'https://example.test' );
+	expect( JSON.parse( url.searchParams.get( 'query' )! ) ).toEqual( {
+		input: { scope: { type: 'channel', id: '42' } },
+	} );
+} );
 
 it( 'reads who is in a conversation, and changes when a bot answers there', async () => {
 	const members = [ { member: 'user:5', name: 'Dana' } ];

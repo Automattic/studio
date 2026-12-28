@@ -13,9 +13,11 @@ export function isSiteConversationAction( name: string ): name is SiteConversati
 export function runSiteConversationAction(
 	action: SiteConversationAction,
 	input: Record< string, string >,
-	runAbility: RunAbility
+	runAbility: RunAbility,
+	hasAbility: ( name: string ) => Promise< boolean >
 ) {
-	if ( isSiteChannelAction( action ) ) return runSiteChannelAction( action, input, runAbility );
+	if ( isSiteChannelAction( action ) )
+		return runSiteChannelAction( action, input, runAbility, hasAbility );
 	return isSiteApprovalAction( action )
 		? runSiteApprovalAction( action, input, runAbility )
 		: runSiteMemberAction( action, input, runAbility );

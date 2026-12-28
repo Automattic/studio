@@ -97,16 +97,31 @@ export function runConversationAction(
 	action: SiteConversationAction,
 	values: Record< string, string >
 ) {
-	return runSiteConversationAction( action, values, async ( name, input ) => {
-		const path = `/wp-abilities/v1/abilities/${ name }/run/`;
-		// GET requires the readonly annotation, not just idempotent. In Agents API 0.73
-		// the channel and session reads are idempotent but are not annotated readonly.
-		const body =
-			name === 'agents/list-members'
-				? await getJetpackBridge( blogId, token, path, { input } )
-				: jetpackBridgeInnerBody( await postJetpackBridge( blogId, token, path, { input } ) );
-		const result = z.object( { data: z.unknown(), error: z.undefined().optional() } );
-		const error = z.object( { code: z.string() } ).safeParse( body );
-		return error.success ? { error: error.data.code } : result.safeParse( body ).data?.data ?? body;
-	} );
+	return runSiteConversationAction(
+		action,
+		values,
+		async ( name, input ) => {
+			const path = `/wp-abilities/v1/abilities/${ name }/run/`;
+			// GET requires the readonly annotation, not just idempotent. In Agents API 0.73
+			// the channel and session reads are idempotent but are not annotated readonly.
+			const body =
+				name === 'agents/list-members'
+					? await getJetpackBridge( blogId, token, path, { input } )
+					: jetpackBridgeInnerBody( await postJetpackBridge( blogId, token, path, { input } ) );
+			const result = z.object( { data: z.unknown(), error: z.undefined().optional() } );
+			const error = z.object( { code: z.string() } ).safeParse( body );
+			return error.success
+				? { error: error.data.code }
+				: result.safeParse( body ).data?.data ?? body;
+		},
+		async ( name ) => {
+			const body = await getJetpackBridge(
+				blogId,
+				token,
+				`/wp-abilities/v1/abilities/${ name }`,
+				{}
+			);
+			return z.object( { name: z.literal( name ) } ).safeParse( body ).success;
+		}
+	);
 }

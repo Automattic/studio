@@ -17,6 +17,7 @@ export function Popup( {
 	descriptionId: providedDescriptionId,
 	footer,
 	badge,
+	dismissLabel = __( 'Dismiss tip' ),
 	onDismiss,
 	className,
 	...props
@@ -26,6 +27,7 @@ export function Popup( {
 	descriptionId?: string;
 	footer?: ReactNode;
 	badge?: string;
+	dismissLabel?: string;
 	onDismiss?: () => void;
 } ) {
 	const generatedId = useId();
@@ -55,7 +57,7 @@ export function Popup( {
 				<IconButton
 					className={ styles.dismiss }
 					icon={ <XIcon /> }
-					label={ __( 'Dismiss tip' ) }
+					label={ dismissLabel }
 					tooltip={ false }
 					onClick={ onDismiss }
 				/>

@@ -992,8 +992,14 @@ site. Optional steps keep their positions, so gaps in the indices are normal. Bu
 An attempt spans route changes and Settings/authentication in one running UI. Explicit replay
 starts a new attempt. A page reload or app restart starts a new attempt at the saved step.
 `source=automatic` includes resumed attempts, so it is not a first-install marker.
-A primary button that activates the highlighted control can emit both `next` and
-`target_clicked`. Count unique attempts per action and per step to measure reach.
+On the first creation tip for someone with no sites, **Start with a blank site** opens setup
+and records `target_clicked` once, **Browse designs** closes the tip and records `dismiss`,
+and **Skip tour** records `skip` with outcome `skipped`. Browsing this way does not show or
+record a view of `create-design`. **Start with this site** on Blueprint details also records
+`target_clicked` once. The replay with existing sites still records `next` when advancing
+from the first creation tip to `create-design`. Other steps that activate a highlighted
+control can still emit both `next` and `target_clicked`. Count unique attempts per action
+and per step to measure reach.
 
 Measure reach separately for anonymous installations and signed-in accounts. Report attempts
 within each identity type, tour version and source. After the usage notice, WordPress Studio

@@ -4,11 +4,12 @@ import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
 import type { SiteDetails } from '@/data/core';
 import type { SiteBotPolicy, SiteMemberAction, SiteMembers } from '@studio/providers';
 
-const membersKey = ( siteId: string | undefined, conversation: string ) => [
+const membersKey = ( siteId: string | undefined, conversation: string, channel?: string ) => [
 	...SITE_CONVERSATIONS_QUERY_KEY,
 	siteId,
 	'members',
 	conversation,
+	...( channel ? [ channel ] : [] ),
 ];
 
 /** The people a message in a live site's conversation can mention, once the site says who they are. */
@@ -51,15 +52,16 @@ export function useSiteOrganizationMembers( site: SiteDetails ) {
 }
 
 /** The people and bots in a conversation a live site keeps, and when each bot answers. */
-export function useSiteMembers( site: SiteDetails, conversation: string ) {
+export function useSiteMembers( site: SiteDetails, conversation: string, channel?: string ) {
 	const connector = useConnector();
 	const queryClient = useQueryClient();
-	const queryKey = membersKey( site.id, conversation );
+	const queryKey = membersKey( site.id, conversation, channel );
 	const remote = site.liveRemote!;
 	const run = ( action: SiteMemberAction, input: Record< string, string > = {} ) =>
 		connector.runSitesAction( remote.provider, action, {
 			site: String( remote.site.id ),
 			conversation,
+			...( channel && { channel } ),
 			...input,
 		} );
 
@@ -73,13 +75,15 @@ export function useSiteMembers( site: SiteDetails, conversation: string ) {
 		retry: false,
 		meta: { persist: false },
 	} );
-	const save = async ( policies: Record< string, SiteBotPolicy > ) => {
+	const save = async ( policies: Record< string, SiteBotPolicy | null > ) => {
 		try {
 			for ( const [ bot, policy ] of Object.entries( policies ) ) {
 				await run( 'updateMember', { bot, policy: JSON.stringify( policy ) } );
 			}
 		} finally {
-			void queryClient.invalidateQueries( { queryKey } );
+			void queryClient.invalidateQueries( {
+				queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id, 'members' ],
+			} );
 		}
 	};
 	return { members, save };

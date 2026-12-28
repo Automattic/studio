@@ -7,10 +7,7 @@ import type { SiteMemberAction, SiteMembers } from './types';
 // and applies the settings.
 
 // Settings this version doesn't show are kept, so saving one never drops another.
-const policySchema = z.looseObject( {
-	respond: z.enum( [ 'always', 'mention', 'never' ] ).optional(),
-	criteria: z.string().optional(),
-} );
+const policySchema = z.record( z.string(), z.unknown() );
 
 const memberListSchema = z.object( {
 	members: z.array(
@@ -28,14 +25,14 @@ const membersSchema = memberListSchema.extend( { can_update: z.boolean() } );
 const organizationPageSchema = memberListSchema.extend( { has_more: z.boolean() } );
 
 const conversation = z.string().min( 1 );
-const membersInput = z.union( [
+// A channel's own settings, or those of one conversation.
+const scopeInput = z.union( [
 	z.object( { channel: z.string().regex( /^[1-9]\d*$/ ) } ),
 	z.object( { conversation } ),
 ] );
 const updateInput = z.object( {
-	conversation,
 	bot: z.string().min( 1 ),
-	policy: z.string().transform( ( value ) => policySchema.parse( JSON.parse( value ) ) ),
+	policy: z.string().transform( ( value ) => policySchema.nullable().parse( JSON.parse( value ) ) ),
 } );
 
 const ACTIONS: readonly string[] = [
@@ -52,26 +49,27 @@ export function isSiteMemberAction( name: string ): name is SiteMemberAction {
 // the site refused with.
 export type RunAbility = ( name: string, input: object ) => Promise< unknown >;
 
+function scopeOf( input: Record< string, string > ) {
+	const target = scopeInput.parse( input );
+	return 'channel' in target
+		? { type: 'channel', id: target.channel }
+		: { type: 'session', id: target.conversation };
+}
+
 function runAction(
 	action: Exclude< SiteMemberAction, 'organizationMembers' >,
 	input: Record< string, string >,
 	runAbility: RunAbility
 ) {
 	if ( action === 'members' ) {
-		const target = membersInput.parse( input );
-		return runAbility( 'agents/list-members', {
-			scope:
-				'channel' in target
-					? { type: 'channel', id: target.channel }
-					: { type: 'session', id: target.conversation },
-		} );
+		return runAbility( 'agents/list-members', { scope: scopeOf( input ) } );
 	}
-	const { conversation: id, bot, policy } = updateInput.parse( input );
+	const { bot, policy } = updateInput.parse( input );
 	return runAbility( 'agents/update-member', {
-		scope: { type: 'session', id },
+		scope: scopeOf( input ),
 		member: `agent:${ bot }`,
 		operation: 'set',
-		policy,
+		...( policy !== null && { policy } ),
 	} );
 }
 
@@ -82,6 +80,8 @@ function failureMessage( code: string | undefined ): string {
 		case 'wordpress_user':
 			return __( 'Enter an existing WordPress user in the site’s connection settings.' );
 		case 'ability_invalid_permissions':
+		case 'agents_conversation_session_owner_forbidden':
+		case 'rest_forbidden':
 			return __( 'Your WordPress account can’t do this on the site.' );
 		default:
 			return __( 'The site didn’t complete the request.' );
@@ -154,7 +154,20 @@ export async function runSiteMemberAction(
 	runAbility: RunAbility
 ): Promise< SiteMembers | { success: true } > {
 	if ( action === 'organizationMembers' ) return listOrganizationMembers( runAbility );
-	const output = await runAction( action, input, runAbility );
+	let output = await runAction( action, input, runAbility );
+	let readOnly = false;
+	if (
+		action === 'members' &&
+		input.channel &&
+		[
+			'ability_invalid_permissions',
+			'agents_conversation_session_owner_forbidden',
+			'rest_forbidden',
+		].includes( siteAbilityError( output ) ?? '' )
+	) {
+		output = await runAction( action, { conversation: input.conversation }, runAbility );
+		readOnly = true;
+	}
 	if ( action === 'updateMember' ) {
 		const updated = z.object( { success: z.literal( true ) } ).safeParse( output );
 		if ( updated.success ) {
@@ -164,7 +177,7 @@ export async function runSiteMemberAction(
 		const listed = membersSchema.safeParse( output );
 		if ( listed.success ) {
 			return {
-				canUpdate: listed.data.can_update,
+				canUpdate: ! readOnly && listed.data.can_update,
 				members: listed.data.members.map( toMember ),
 			};
 		}

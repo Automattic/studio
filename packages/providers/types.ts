@@ -1015,14 +1015,8 @@ export interface CreatedSiteInvite {
 
 export type SiteInviteAction = 'invites' | 'createChannel' | 'createInvite' | 'cancelInvite';
 
-// When a bot answers in a conversation, as the site's Agents API stores it. Fields WordPress Studio
-// doesn't show pass through unchanged.
-export interface SiteBotPolicy {
-	respond?: 'always' | 'mention' | 'never';
-	// In plain words, which messages the bot answers when it answers without being mentioned.
-	criteria?: string;
-	[ field: string ]: unknown;
-}
+// Response settings are open-ended: a newer site can send fields or values we don't know yet.
+export type SiteBotPolicy = Record< string, unknown >;
 
 export interface SitePerson {
 	type: 'person';

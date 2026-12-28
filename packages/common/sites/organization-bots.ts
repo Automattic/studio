@@ -137,16 +137,18 @@ async function runOrganizationCommand(
 	return bots.map( toListedBot );
 }
 
-const chatPolicySchema = z.looseObject( {
-	respond: z.enum( [ 'always', 'mention', 'never' ] ).optional(),
-	criteria: z.string().max( 1000 ).optional(),
-} );
+const chatPolicySchema = z.record( z.string(), z.unknown() );
 
 export const chatMembersInputSchema = z.object( {
 	session: z.string().uuid().optional(),
 	site: z.string().min( 1 ).optional(),
 	changes: z
-		.record( z.string().regex( /^[a-z0-9_-]{1,185}$/ ), chatPolicySchema )
+		.record( z.string().regex( /^[a-z0-9_-]{1,185}$/ ), chatPolicySchema.nullable() )
+		.refine( ( changes ) =>
+			Object.values( changes ).every(
+				( policy ) => typeof policy?.criteria !== 'string' || policy.criteria.length <= 1000
+			)
+		)
 		.refine( ( changes ) => Object.keys( changes ).length > 0 )
 		.optional(),
 } );

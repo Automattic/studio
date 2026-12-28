@@ -40,13 +40,15 @@ import type { SiteConversation, SiteDetails } from '@/data/core';
 function SiteMembersDialog( {
 	site,
 	conversationId,
+	channelId,
 	onClose,
 }: {
 	site: SiteDetails;
 	conversationId: string;
+	channelId?: string;
 	onClose: () => void;
 } ) {
-	const { members, save } = useSiteMembers( site, conversationId );
+	const { members, save } = useSiteMembers( site, conversationId, channelId );
 	return (
 		<MembersDialog
 			members={ members }
@@ -131,6 +133,11 @@ export function SiteConversationView( {
 	const isCached = useIsSiteConversationCached( siteId, conversationId );
 	const channel = useConversationChannel( site, conversationId, data?.channelId );
 	const isChannel = !! channel && ( data?.isMain || channel.mainConversationId === conversationId );
+	const mainChannelId = data?.isMain
+		? data.channelId ?? channel?.id
+		: isChannel
+		? channel.id
+		: undefined;
 	const joinedThread = channel?.threads.find( ( thread ) => thread.id === conversationId );
 	const channelName = channel?.name || __( 'Untitled channel' );
 	const threadName = data?.title || joinedThread?.title || __( 'Untitled thread' );
@@ -330,6 +337,7 @@ export function SiteConversationView( {
 										<SiteMembersDialog
 											site={ site }
 											conversationId={ conversationId }
+											channelId={ mainChannelId }
 											onClose={ close }
 										/>
 									) }

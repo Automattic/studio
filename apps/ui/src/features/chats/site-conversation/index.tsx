@@ -6,7 +6,7 @@ import { DEFAULT_PROVIDER_ID, getDefaultAiModel, normalizeChannelSiteUrl } from 
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { clsx } from 'clsx';
-import { Fragment, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { errorMessage, showToast, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { useSiteExists, useWorkspaceSites } from '@/data/queries/use-live-sites';
@@ -24,6 +24,7 @@ import {
 	useSendToSiteConversation,
 	useSiteConversation,
 	useIsSiteConversationCached,
+	useLoadEarlierMessages,
 	useStartChannelThread,
 } from '@/data/queries/use-site-conversations';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
@@ -169,6 +170,73 @@ function groupMessages( messages: Message[], identifyPeople: boolean ) {
 		}
 	}
 	return groups;
+}
+
+const getMessageTop = ( scrollNode: HTMLElement | null, id: string ) =>
+	scrollNode?.querySelector( `[data-message-id="${ id }"]` )?.getBoundingClientRect().top;
+
+function EarlierMessages( {
+	site,
+	conversationId,
+	earlier,
+	firstId,
+	scrollNode,
+}: {
+	site: SiteDetails;
+	conversationId: string;
+	earlier?: number;
+	firstId?: string;
+	scrollNode: HTMLElement | null;
+} ) {
+	const load = useLoadEarlierMessages( site, conversationId );
+	const [ loading, setLoading ] = useState( false );
+	const held = useRef< { id: string; top: number } | null >( null );
+	// What someone was reading stays in place when messages appear above it.
+	useLayoutEffect( () => {
+		const transcript = scrollNode?.querySelector( '[data-chat-transcript]' );
+		if ( ! held.current || held.current.id === firstId || ! transcript ) return;
+		const { id, top } = held.current;
+		held.current = null;
+		const hold = () => {
+			const now = getMessageTop( scrollNode, id );
+			if ( now !== undefined ) scrollNode?.scrollBy?.( { top: now - top, behavior: 'instant' } );
+		};
+		hold();
+		// Messages get their real height only once they're drawn, in the next frames.
+		const observer = new ResizeObserver( hold );
+		observer.observe( transcript );
+		let frame = requestAnimationFrame( () => {
+			frame = requestAnimationFrame( () => observer.disconnect() );
+		} );
+		return () => {
+			cancelAnimationFrame( frame );
+			observer.disconnect();
+		};
+	}, [ firstId, scrollNode ] );
+	if ( ! earlier ) return null;
+	return (
+		<Button
+			className={ styles.earlier }
+			loading={ loading }
+			onClick={ async () => {
+				setLoading( true );
+				try {
+					await load( earlier, () => {
+						const top = firstId ? getMessageTop( scrollNode, firstId ) : undefined;
+						if ( firstId && top !== undefined ) held.current = { id: firstId, top };
+					} );
+				} catch ( error ) {
+					toast.error( __( 'Couldn’t load earlier messages' ), {
+						description: errorMessage( error ),
+					} );
+				} finally {
+					setLoading( false );
+				}
+			} }
+		>
+			{ __( 'Load earlier messages' ) }
+		</Button>
+	);
 }
 
 // A conversation a live site's agent keeps on the site, to read, follow and write in.
@@ -500,6 +568,16 @@ export function SiteConversationView( {
 					className={ clsx( sessionStyles.column, sessionStyles.conversationSpacing ) }
 				>
 					<div className={ conversationStyles.root }>
+						{ site && (
+							<EarlierMessages
+								key={ `${ siteId }/${ conversationId }` }
+								site={ site }
+								conversationId={ conversationId }
+								earlier={ data.earlier }
+								firstId={ data.messages[ 0 ]?.id }
+								scrollNode={ scrollNode }
+							/>
+						) }
 						{ groupMessages( data.messages, identifyPeople ).map( ( [ first, ...rest ] ) => {
 							const person = first.role === 'user';
 							const own = !! first.authorId && data.viewer === `user:${ first.authorId }`;

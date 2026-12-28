@@ -394,9 +394,13 @@ export async function deleteHomeBot( id: string ): Promise< OrganizationBot[] > 
 	return removeFromHome( { id, do: 'delete' } );
 }
 
+// Says which site a bot may be on already, for when its move is interrupted.
+const getMovePath = ( id: string ) => path.join( getOrganizationDirectory(), `moving-${ id }` );
+
 // Its automations stop with a bot that leaves the home.
 async function removeFromHome( input: { id: string; do: 'delete' | 'moved' } ) {
 	const bots = await askForBots( input );
+	await fs.rm( getMovePath( input.id ), { force: true } );
 	if ( ( await readAutomations() ).some( ( { bot } ) => bot === input.id ) ) {
 		await changeAutomations( {} );
 	}
@@ -459,6 +463,12 @@ export function getBotAutomations( bot: string, chat: string ): Automations {
 	};
 }
 
+const exportSchema = z.object( {
+	bundle: z.record( z.string(), z.unknown() ),
+	running: z.array( z.string() ),
+	paused: z.array( z.string() ),
+} );
+
 /** Moves a bot to a live site. It answers here until it has said hello there. */
 export async function moveHomeBot( id: string, site: string ): Promise< OrganizationBot[] > {
 	const { provider, identifier } = parseRemoteSite( site );
@@ -467,10 +477,19 @@ export async function moveHomeBot( id: string, site: string ): Promise< Organiza
 	}
 	// A home set up before automations could move is updated first.
 	await ensureOrganizationHome( new Logger() );
-	const bot = z
-		.object( { bundle: z.record( z.string(), z.unknown() ), running: z.array( z.string() ) } )
-		.parse( await askHome( { id, do: 'export' } ) );
-	await addBotToSite( getProviderServices( provider ), identifier, { id, ...bot }, APP_CLIENT );
+	const record = getMovePath( id );
+	await addBotToSite(
+		getProviderServices( provider ),
+		identifier,
+		{
+			id,
+			arriving: ( await fs.readFile( record, 'utf8' ).catch( () => '' ) ) === site,
+			setArriving: ( arriving ) =>
+				arriving ? replaceFile( record, site ) : fs.rm( record, { force: true } ),
+			export: async () => exportSchema.parse( await askHome( { id, do: 'export' } ) ),
+		},
+		APP_CLIENT
+	);
 	return removeFromHome( { id, do: 'moved' } );
 }
 

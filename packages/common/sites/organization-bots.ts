@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { runCliCommand, type ExecuteCliCommand } from '@studio/common/lib/cli-process';
 import { pathExists } from '@studio/common/lib/fs-utils';
+import { isFileLocked, lockFileAsync, unlockFileAsync } from '@studio/common/lib/lockfile';
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
 import { STUDIO_BOT } from '@studio/common/sites/bots';
@@ -111,6 +112,25 @@ export async function saveAutomations( listed: unknown ): Promise< Automation[] 
 	const automations = automationsSchema.parse( listed );
 	await replaceFile( getAutomationsPath(), JSON.stringify( automations, null, '\t' ) );
 	return automations;
+}
+
+const getChatLock = ( chat: string ) =>
+	path.join( getOrganizationDirectory(), `chat-${ chat }.lock` );
+
+/** Whether any app is answering in the chat. */
+export const isChatHeld = ( chat: string ) => isFileLocked( getChatLock( chat ) );
+
+/** Tells the other apps that this process is answering in the chat, until the returned function runs. */
+export async function holdChat( chat: string ): Promise< () => Promise< void > > {
+	const lock = getChatLock( chat );
+	if ( ! isMultiplayerEnabled() ) return async () => {};
+	try {
+		await lockFileAsync( lock, { wait: 0 } );
+	} catch {
+		// There's no organization, or another process holds it.
+		return async () => {};
+	}
+	return () => unlockFileAsync( lock );
 }
 
 /** Whether the home is set up and has listed its bots, even if it has none yet. */

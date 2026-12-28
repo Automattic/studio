@@ -204,3 +204,7 @@
 .changes ins {
 	text-decoration: none;
 }
+
+.earlier {
+	align-self: center;
+}

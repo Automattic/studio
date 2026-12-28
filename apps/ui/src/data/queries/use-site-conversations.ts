@@ -834,7 +834,13 @@ function siteConversationOptions(
 					}
 				) ) as SiteConversation | null;
 				if ( ! conversation ) throw new Error( 'Missing channel conversation' );
-				return { ...conversation, agentId };
+				return {
+					...withEarlierMessages(
+						conversation,
+						client.getQueryData( conversationKey( site?.id, conversationId ) )
+					),
+					agentId,
+				};
 			};
 			if ( ! agentIds.length ) return readChannel();
 			const hint = listed?.agentId ?? current?.agentId;
@@ -1015,6 +1021,46 @@ export function useSiteConversation( site: SiteDetails | undefined, conversation
 	return query;
 }
 
+// Keeps the messages that already show when the site's latest ones start further on.
+function withEarlierMessages(
+	latest: SiteConversation,
+	shown: SiteConversation | undefined
+): SiteConversation {
+	const start = shown?.messages.findIndex( ( { id } ) => id === latest.messages[ 0 ]?.id ) ?? -1;
+	if ( ! shown || start < 1 ) return latest;
+	return {
+		...latest,
+		earlier: shown.earlier,
+		messages: [ ...shown.messages.slice( 0, start ), ...latest.messages ],
+	};
+}
+
+// Adds the messages before the ones that show. Calls `beforeAdding` just before they appear.
+export function useLoadEarlierMessages( site: SiteDetails, conversationId: string ) {
+	const run = useChannelAction();
+	const client = useQueryClient();
+	return async ( before: number, beforeAdding: () => void ) => {
+		const page = ( await run( site, 'readChannelConversation', {
+			conversation: conversationId,
+			before: String( before ),
+		} ) ) as SiteConversation;
+		const key = conversationKey( site.id, conversationId );
+		// The latest ones may have been replaced meanwhile.
+		if ( client.getQueryData< SiteConversation >( key )?.earlier !== before ) return;
+		beforeAdding();
+		client.setQueryData< SiteConversation >(
+			key,
+			( data ) =>
+				data && {
+					...data,
+					earlier: page.earlier,
+					messages: [ ...page.messages, ...data.messages ],
+				},
+			{ updatedAt: client.getQueryState( key )?.dataUpdatedAt }
+		);
+	};
+}
+
 export interface SendingMessage {
 	id: string;
 	text: string;
@@ -1103,11 +1149,13 @@ const hasMessage = (
 	text: string,
 	known: Set< string >
 ) =>
-	!! conversation?.messages.some(
-		( { id, role, text: sent, authorId } ) =>
-			role === 'user' &&
-			! known.has( id ) &&
-			sent.trim() === text.trim() &&
-			// Someone else can write the same thing in a channel.
-			( ! authorId || ! conversation.viewer || conversation.viewer === `user:${ authorId }` )
-	);
+	// Only after the messages that were there, as earlier ones can load meanwhile.
+	!! conversation?.messages
+		.slice( conversation.messages.map( ( { id } ) => known.has( id ) ).lastIndexOf( true ) + 1 )
+		.some(
+			( { role, text: sent, authorId } ) =>
+				role === 'user' &&
+				sent.trim() === text.trim() &&
+				// Someone else can write the same thing in a channel.
+				( ! authorId || ! conversation.viewer || conversation.viewer === `user:${ authorId }` )
+		);

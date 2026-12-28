@@ -585,6 +585,8 @@ export interface SiteConversation {
 	isMain?: boolean;
 	// Older sites omit the reader's identity; null means there is no identified reader.
 	viewer?: string | null;
+	// How many messages came before these, when the site has more.
+	earlier?: number;
 	messages: {
 		id: string;
 		role: 'user' | 'assistant';
@@ -603,12 +605,16 @@ export interface SiteConversationMessage {
 	mentions: Mention[];
 }
 
-// A bot on its way to a live site: its id and everything it is and knows, as Data Machine exports it.
+// A bot on its way to a live site.
 export interface MovingBot {
 	id: string;
-	bundle: Record< string, unknown >;
-	// Its automations are in the bundle, paused. These are the chats of the ones to turn on there.
-	running: string[];
+	// Whether an earlier move that was interrupted may have put it on the site already.
+	arriving: boolean;
+	setArriving( arriving: boolean ): Promise< void >;
+	// Everything it is and knows by now, as Data Machine exports it. It keeps learning until it's moved.
+	// Its automations are in the bundle, paused, and the lists have the chats they write in here: of
+	// those to turn on there, and of those to leave paused.
+	export(): Promise< { bundle: Record< string, unknown >; running: string[]; paused: string[] } >;
 }
 
 // A temporary site a provider built from a local site.

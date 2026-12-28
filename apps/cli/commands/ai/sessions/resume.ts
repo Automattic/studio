@@ -6,7 +6,7 @@ import { validateStudioChatFiles } from '@studio/agent/protocol/chat-files';
 import { validateStudioChatImages } from '@studio/agent/protocol/chat-images';
 import { resolveActiveSiteFromEntries } from '@studio/agent/protocol/sessions/active-site';
 import { validateStudioVisualAnnotations } from '@studio/agent/protocol/visual-annotations';
-import { readAutomations } from '@studio/common/sites/organization-bots';
+import { holdChat, readAutomations } from '@studio/common/sites/organization-bots';
 import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { __ } from '@wordpress/i18n';
 import { JsonAdapter } from 'cli/ai/output-adapter';
@@ -102,20 +102,25 @@ export async function runCommand(
 	const resolvedSite =
 		adapter instanceof JsonAdapter ? resolveActiveSiteFromEntries( session.entries ) : undefined;
 
-	await runAiCommand( {
-		adapter,
-		resumeSession: session,
-		initialMessage: automation?.message ?? inputPayload?.prompt ?? options.message,
-		automation,
-		initialTurnId: inputPayload?.turnId,
-		initialReply: inputPayload?.reply,
-		initialDisplayMessage: inputPayload?.displayMessage ?? options.displayMessage,
-		initialImages: inputPayload?.images,
-		initialFiles: inputPayload?.files,
-		initialVisualAnnotations: inputPayload?.visualAnnotations,
-		activeSite: resolvedSite,
-		client: clientNamed( options.client ),
-	} );
+	const release = options.json ? await holdChat( session.summary.id ) : undefined;
+	try {
+		await runAiCommand( {
+			adapter,
+			resumeSession: session,
+			initialMessage: automation?.message ?? inputPayload?.prompt ?? options.message,
+			automation,
+			initialTurnId: inputPayload?.turnId,
+			initialReply: inputPayload?.reply,
+			initialDisplayMessage: inputPayload?.displayMessage ?? options.displayMessage,
+			initialImages: inputPayload?.images,
+			initialFiles: inputPayload?.files,
+			initialVisualAnnotations: inputPayload?.visualAnnotations,
+			activeSite: resolvedSite,
+			client: clientNamed( options.client ),
+		} );
+	} finally {
+		await release?.();
+	}
 }
 
 const logger = new Logger< string >();

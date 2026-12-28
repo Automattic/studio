@@ -354,8 +354,8 @@ function studio_delete_bot( $id ) {
 }
 
 // Everything the bot is and knows, without saved credentials. Its picture is a file only this home
-// serves, so it's left out. Its automations go paused, and "running" has the chats of those to turn
-// on once it lives there.
+// serves, so it's left out. Its automations go paused, with the chats of those to turn on once it
+// lives there and of those to leave paused.
 function studio_export_bot( $id ) {
 	$bundle = studio_run( 'datamachine/export-agent', array( 'agent' => studio_find_bot( $id )['agent_slug'], 'profile' => 'move', 'format' => 'inline' ) )['bundle'];
 	unset( $bundle['agent']['agent_config']['icon_url'] );
@@ -366,9 +366,11 @@ function studio_export_bot( $id ) {
 		$flow['scheduling_config'] = array( 'enabled' => false ) + $flow['scheduling_config'] + array( 'timezone' => wp_timezone_string() );
 		return $flow;
 	}, $kept( $bundle['flows'], 'original_id', array_keys( $automations ) ) );
+	$chats       = static fn( $enabled ) => array_values( array_map( static fn( $flow ) => $flow['sends']['session_id'], array_filter( $automations, static fn( $flow ) => $enabled === (bool) $flow['enabled'] ) ) );
 	return array(
 		'bundle'  => array( 'pipelines' => $kept( $bundle['pipelines'], 'original_id', array_column( $automations, 'pipeline_id' ) ), 'flows' => $flows ) + $bundle,
-		'running' => array_values( array_map( static fn( $flow ) => $flow['sends']['session_id'], array_filter( $automations, static fn( $flow ) => $flow['enabled'] ) ) ),
+		'running' => $chats( true ),
+		'paused'  => $chats( false ),
 	);
 }
 

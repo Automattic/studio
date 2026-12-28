@@ -13,7 +13,7 @@ import { ChatIcon, EllipsisVerticalIcon, TrashIcon } from '@studio/ds/icons';
 import { useNavigate } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState } from 'react';
-import { errorMessage } from '@/data/app-messages';
+import { errorMessage, knownErrorDescription } from '@/data/app-messages';
 import { useAutomations, useChangeAutomation } from '@/data/queries/use-organization-bots';
 import { useSessions } from '@/data/queries/use-sessions';
 import { RelativeTime } from '@/features/site-card';
@@ -100,7 +100,11 @@ export function AutomationsGroup( { bots }: { bots: OrganizationBot[] } ) {
 						title={ name }
 						showCopyLink={ false }
 						icon={ bot && <BotAvatar name={ bot.name } icon={ bot.icon } /> }
-						error={ changed && change.error ? errorMessage( change.error ) : undefined }
+						error={
+							changed && change.error
+								? knownErrorDescription( change.error ) ?? errorMessage( change.error )
+								: undefined
+						}
 						description={
 							<>
 								<span className={ styles.botJob }>

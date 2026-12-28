@@ -406,6 +406,7 @@ export function getChatCommands(
 	session: AiSessionSummary,
 	actions: ReturnType< typeof useChatActions >
 ): PaletteCommand[] {
+	if ( session.isChannelMain ) return [];
 	const description = getSessionTitle( session );
 	return [
 		{

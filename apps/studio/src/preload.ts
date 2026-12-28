@@ -232,6 +232,8 @@ const api: IpcApi = {
 	createSkill: ( siteId, draft ) => ipcRendererInvoke( 'createSkill', siteId, draft ),
 	getSkill: ( siteId, id ) => ipcRendererInvoke( 'getSkill', siteId, id ),
 	updateSkill: ( siteId, id, draft ) => ipcRendererInvoke( 'updateSkill', siteId, id, draft ),
+	getOrganizationChannels: () => ipcRendererInvoke( 'getOrganizationChannels' ),
+	changeOrganizationChannel: ( change ) => ipcRendererInvoke( 'changeOrganizationChannel', change ),
 	getOrganizationBots: () => ipcRendererInvoke( 'getOrganizationBots' ),
 	getOrganizationChatMembers: ( input ) => ipcRendererInvoke( 'getOrganizationChatMembers', input ),
 	saveOrganizationBot: ( draft ) => ipcRendererInvoke( 'saveOrganizationBot', draft ),
@@ -262,8 +264,8 @@ const api: IpcApi = {
 	undoGalleryEdit: ( sessionId, id ) => ipcRendererInvoke( 'undoGalleryEdit', sessionId, id ),
 	branchAiSession: ( sessionId, entryId ) =>
 		ipcRendererInvoke( 'branchAiSession', sessionId, entryId ),
-	createAiSession: ( siteId, remoteSite ) =>
-		ipcRendererInvoke( 'createAiSession', siteId, remoteSite ),
+	createAiSession: ( siteId, remoteSite, channelId, isChannelMain ) =>
+		ipcRendererInvoke( 'createAiSession', siteId, remoteSite, channelId, isChannelMain ),
 	updateAiSessionMetadata: ( sessionIdOrPrefix, patch ) =>
 		ipcRendererInvoke( 'updateAiSessionMetadata', sessionIdOrPrefix, patch ),
 	continueAiSession: ( sessionId, prompt, options ) =>

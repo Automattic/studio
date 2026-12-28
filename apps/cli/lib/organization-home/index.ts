@@ -7,12 +7,16 @@ import { DEFAULT_PHP_VERSION, DEFAULT_WORDPRESS_VERSION } from '@studio/common/c
 import { type ConfigSite } from '@studio/common/lib/config/schema';
 import { downloadFile } from '@studio/common/lib/download-file';
 import { pathExists, recursiveCopyDirectory } from '@studio/common/lib/fs-utils';
-import { lockFileAsync, unlockFileAsync } from '@studio/common/lib/lockfile';
 import { isMultiplayerEnabled } from '@studio/common/lib/multiplayer';
 import { isNetworkError } from '@studio/common/lib/network-utils';
 import { createPassword } from '@studio/common/lib/passwords';
 import { SITE_FILE_ACCESS_ALL_FILES } from '@studio/common/lib/site-file-access';
-import { getOrganizationDirectory } from '@studio/common/lib/well-known-paths';
+import { listAiSessions } from '@studio/agent/node/sessions/store';
+import { updateConfig } from '@studio/common/lib/config/store';
+import {
+	getOrganizationDirectory,
+	getSessionsDirectory,
+} from '@studio/common/lib/well-known-paths';
 import { STUDIO_BOT, isBotOnSite } from '@studio/common/sites/bots';
 import {
 	chatMemberPoliciesSchema,
@@ -28,6 +32,13 @@ import {
 	type ChatMembersInput,
 	type OrganizationBot,
 } from '@studio/common/sites/organization-bots';
+import {
+	organizationChannelChangeSchema,
+	saveOrganizationChannels,
+	readOrganizationChannels,
+	withOrganizationLock as withLock,
+	type OrganizationChannelChange,
+} from '@studio/common/sites/organization-channels';
 import type { LocalSiteBot } from '@studio/common/sites/site-agents';
 import { addBotToSite } from '@studio/common/sites/remote-sites';
 import { APP_CLIENT } from '@studio/agent/core/clients';
@@ -55,7 +66,7 @@ import type {
 // The plugins WordPress.com installs for a site's agent too. Data Machine brings the Agents API,
 // which keeps the bots, the chats' members and who answers. Intelligence keeps the knowledge the
 // bots share.
-const PLUGINS = [
+export const PLUGINS = [
 	{
 		slug: 'data-machine',
 		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.283.0/data-machine.zip',
@@ -232,18 +243,6 @@ async function readReady(): Promise< z.infer< typeof readySchema > > {
 export const isHomeReady = async () =>
 	( await readReady() ).setup === SETUP && ( await isOrganizationListed() );
 
-async function withLock< T >( name: string, run: () => Promise< T > ): Promise< T > {
-	await fs.mkdir( getOrganizationDirectory(), { recursive: true } );
-	const lock = path.join( getOrganizationDirectory(), name );
-	// Another process may be setting it up, which takes about a minute.
-	await lockFileAsync( lock, { wait: 5 * 60_000 } );
-	try {
-		return await run();
-	} finally {
-		await unlockFileAsync( lock );
-	}
-}
-
 const withHomeLock = < T >( run: () => Promise< T > ) => withLock( 'setup.lock', run );
 
 // A chat can still be running when it's turned off.
@@ -335,7 +334,8 @@ async function askHome(
 			| 'knowledge'
 			| 'automations'
 			| 'turn'
-			| 'members';
+			| 'members'
+			| 'channel';
 	} & Record< string, unknown >
 ) {
 	const { port, secret } = await getServer( new Logger() );
@@ -552,8 +552,48 @@ export async function prepareHome(): Promise< void > {
 	}
 }
 
+export async function changeHomeChannel(
+	change: OrganizationChannelChange,
+	logger: Logger< string >
+) {
+	assertMultiplayerEnabled();
+	const input = organizationChannelChangeSchema.parse( change );
+	await ensureOrganizationHome( logger );
+	return withLock( 'chat.lock', async () => {
+		const channel =
+			input.action === 'delete'
+				? ( await readOrganizationChannels() ).find( ( row ) => row.id === input.id )
+				: undefined;
+		const chats =
+			input.action === 'delete'
+				? ( await listAiSessions( getSessionsDirectory() ) ).filter(
+						( session ) => session.channelId === input.id
+				  )
+				: [];
+		const saved = await saveOrganizationChannels( await askHome( { ...input, do: 'channel' } ) );
+		if ( chats.length ) {
+			await updateConfig( ( { sessions } ) => {
+				for ( const { id, isChannelMain } of chats ) {
+					sessions[ id ] = {
+						...sessions[ id ],
+						archived: true,
+						...( isChannelMain && channel && { title: channel.name } ),
+					};
+				}
+			} );
+		}
+		return saved;
+	} );
+}
+
+async function assertChannelAvailable( id?: string ) {
+	if ( id && ! ( await readOrganizationChannels() ).some( ( channel ) => channel.id === id ) ) {
+		throw new Error( __( 'That channel is no longer available.' ) );
+	}
+}
+
 export async function getHomeChatMembers(
-	input: ChatMembersInput & { chat?: string; siteBots: LocalSiteBot[] }
+	input: ChatMembersInput & { chat?: string; channelId?: string; siteBots: LocalSiteBot[] }
 ): Promise< ChatMemberPolicies > {
 	assertMultiplayerEnabled();
 	const siteBots = input.siteBots.map( ( { id, policy } ) => ( { id, policy } ) );
@@ -586,9 +626,11 @@ export async function getHomeChatMembers(
 			] )
 		);
 	}
-	const run = async () =>
-		chatMemberPoliciesSchema.parse( await askHome( { ...input, siteBots, do: 'members' } ) );
-	return input.changes ? withLock( 'chat.lock', run ) : run();
+	const run = async () => {
+		await assertChannelAvailable( input.channelId );
+		return chatMemberPoliciesSchema.parse( await askHome( { ...input, siteBots, do: 'members' } ) );
+	};
+	return input.changes || input.channelId ? withLock( 'chat.lock', run ) : run();
 }
 
 /**
@@ -598,6 +640,7 @@ export async function getHomeChatMembers(
 export async function takeHomeTurn( input: {
 	chat?: string;
 	session?: string;
+	channelId?: string;
 	ended?: EndedHomeTurn;
 	message?: string;
 	automation?: string;
@@ -608,8 +651,9 @@ export async function takeHomeTurn( input: {
 	siteBots?: { id: string; name: string; policy: Record< string, unknown > }[];
 } ): Promise< z.infer< typeof nextTurnSchema > > {
 	const ask = () =>
-		withLock( 'chat.lock', async () =>
-			nextTurnSchema.parse(
+		withLock( 'chat.lock', async () => {
+			await assertChannelAvailable( input.channelId );
+			return nextTurnSchema.parse(
 				await askHome( {
 					...input,
 					do: 'turn',
@@ -618,8 +662,8 @@ export async function takeHomeTurn( input: {
 						input.siteBots?.map( ( { id, name, policy } ) => ( { id, name, policy } ) ) ?? [],
 					ended: input.ended && { ...input.ended, mentions: input.ended.mentions ?? [] },
 				} )
-			)
-		);
+			);
+		} );
 	if ( ! input.automation ) {
 		return ask();
 	}

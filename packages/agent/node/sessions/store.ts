@@ -9,6 +9,7 @@ import { migrateLegacyFileInPlace } from '@studio/agent/node/sessions/migration'
 import { getAiSessionsDirectoryForDate } from '@studio/agent/node/sessions/paths';
 import { readNonEmptyLines } from '@studio/agent/node/sessions/read-lines';
 import { readAiSessionSummaryFromEntries } from '@studio/agent/node/sessions/summary';
+import { __ } from '@wordpress/i18n';
 import { readCachedSessionSummary } from './summary-cache';
 import type { SessionEntry } from '@earendil-works/pi-coding-agent';
 import type {
@@ -235,6 +236,8 @@ export async function loadAiSession(
 }
 
 export interface CreateAiSessionOptions {
+	channelId?: string;
+	isChannelMain?: boolean;
 	site?: {
 		id?: string;
 		name: string;
@@ -274,7 +277,21 @@ export async function createAiSession(
 		} ),
 	];
 	const entries: SessionEntry[] = [];
-	if ( options.site ) {
+	if ( options.channelId ) {
+		const entry = {
+			type: 'custom' as const,
+			id: shortId(),
+			parentId: null,
+			timestamp: isoTs,
+			customType: 'studio.channel_selected',
+			data: {
+				channelId: options.channelId,
+				...( options.isChannelMain && { isChannelMain: true } ),
+			},
+		};
+		entries.push( entry );
+		lines.push( JSON.stringify( entry ) );
+	} else if ( options.site ) {
 		const entry = {
 			type: 'custom' as const,
 			id: shortId(),
@@ -365,6 +382,9 @@ export async function deleteAiSession(
 	sessionIdOrPrefix: string
 ): Promise< AiSessionSummary > {
 	const sessionToDelete = await resolveSessionByIdOrPrefix( rootDirectory, sessionIdOrPrefix );
+	if ( sessionToDelete.isChannelMain ) {
+		throw new Error( __( 'Change the channel instead of its main chat.' ) );
+	}
 	await fs.rm( sessionToDelete.filePath, { force: false } );
 
 	// Sweep sidecars sharing the JSONL's stem: legacy files like

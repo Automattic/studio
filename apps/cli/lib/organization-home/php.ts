@@ -48,6 +48,7 @@ if ( 'cli' !== PHP_SAPI ) {
 				'automations' => studio_change_automations( $input ),
 				'turn'   => studio_take_turn( $input ),
 				'members' => studio_chat_members( $input ),
+				'channel' => studio_change_channel( $input ),
 			} );
 		} catch ( Throwable $error ) {
 			$answer = array( 'error' => $error->getMessage() );
@@ -81,10 +82,53 @@ function studio_get_bots() {
 	return array_diff_key( studio_get_agents(), array( 'studio' => 1 ), get_option( 'studio_moved_bots', array() ) );
 }
 
-// The channel the chats are in, with every bot as a member. Resolves with its id and each member's
-// response policy.
-function studio_sync_channel( $bots ) {
-	$channel = (string) get_option( 'studio_channel', '' );
+function studio_change_channel( $input ) {
+	studio_get_agents();
+	$general = (string) get_option( 'studio_channel', '' );
+	$channels = array();
+	$cursor = 0;
+	do {
+		$page = studio_run( 'agents/list-channels', array( 'cursor' => $cursor, 'limit' => 100 ) );
+		foreach ( $page['channels'] as $channel ) {
+			$id = (string) $channel['id'];
+			if ( $id !== $general && '' === $channel['connector'] && 'channel' === $channel['kind'] && null === $channel['parent_id'] ) {
+				$channels[ $id ] = array( 'id' => $id, 'name' => $channel['name'] );
+			}
+		}
+		$cursor = $page['next_cursor'];
+	} while ( null !== $cursor );
+	$id = $input['id'] ?? '';
+	if ( 'create' !== $input['action'] && ! isset( $channels[ $id ] ) ) {
+		throw new Exception( __( 'That channel is no longer available.' ) );
+	}
+	$description = array();
+	if ( 'delete' === $input['action'] ) {
+		studio_run( 'agents/delete-channel', array( 'id' => (int) $id ) );
+		unset( $channels[ $id ] );
+	} else {
+		$settings = array( 'name' => $input['name'] );
+		$channel = 'create' === $input['action']
+			? studio_run( 'agents/create-channel', $settings + array( 'agent' => 'studio' ) )['channel']
+			: studio_run( 'agents/update-channel', $settings + array( 'id' => (int) $id ) )['channel'];
+		$id = (string) $channel['id'];
+		$channels[ $id ] = array( 'id' => $id, 'name' => $channel['name'] );
+		if ( 'create' === $input['action'] ) {
+			$description['created'] = $channels[ $id ];
+		}
+	}
+	ksort( $channels, SORT_NUMERIC );
+	return $description + array( 'channels' => array_values( $channels ) );
+}
+
+// Resolves with the channel's id and each member's response policy.
+function studio_sync_channel( $bots, $local_channel = '' ) {
+	$channel = $local_channel ?: (string) get_option( 'studio_channel', '' );
+	$defaults = array();
+	if ( $local_channel ) {
+		$defaults = studio_sync_channel( $bots )['policies'];
+		$sites = get_option( 'studio_bot_sites', array() );
+		$bots = array_filter( $bots, static fn( $bot ) => empty( $sites[ $bot['agent_slug'] ] ) );
+	}
 	if ( '' === $channel ) {
 		// The agent a channel is created with answers every message that mentions no one.
 		$channel = (string) studio_run( 'agents/create-channel', array( 'name' => 'General', 'agent' => 'studio' ) )['channel']['id'];
@@ -98,10 +142,13 @@ function studio_sync_channel( $bots ) {
 			studio_run( 'agents/update-member', array( 'scope' => $scope, 'member' => $gone, 'operation' => 'remove' ) );
 		}
 	}
-	// A bot added later answers when mentioned. Policies already set stay as they are.
-	foreach ( array_diff( $known, array_keys( $policies ) ) as $new ) {
-		$policies[ $new ] = array( 'respond' => 'mention' );
-		studio_run( 'agents/update-member', array( 'scope' => $scope, 'member' => $new, 'operation' => 'set', 'policy' => $policies[ $new ] ) );
+	// Local channels inherit the organization's bot defaults; threads hold their own overrides.
+	foreach ( $known as $member ) {
+		$policy = $defaults[ $member ] ?? array( 'respond' => 'mention' );
+		if ( ! isset( $policies[ $member ] ) || ( $local_channel && $policy != $policies[ $member ] ) ) {
+			$policies[ $member ] = $policy;
+			studio_run( 'agents/update-member', array( 'scope' => $scope, 'member' => $member, 'operation' => 'set', 'policy' => $policy ) );
+		}
 	}
 	return array( 'id' => $channel, 'policies' => $policies );
 }
@@ -417,14 +464,17 @@ function studio_home_chat( $input, $channel = '' ) {
 function studio_chat_members( $input ) {
 	$bots = studio_get_bots();
 	$policies = studio_chat_policies( $bots, $input['site'] ?? '', $input['siteBots'] );
-	$channel = (string) get_option( 'studio_channel', '' );
+	$local_channel = $input['channelId'] ?? '';
+	$channel = $local_channel ?: (string) get_option( 'studio_channel', '' );
 	if ( isset( $input['changes'] ) ) {
 		foreach ( array_keys( $input['changes'] ) as $id ) {
 			if ( ! isset( $policies[ $id ] ) ) {
 				throw new Exception( __( 'That bot is no longer in this chat.' ) );
 			}
 		}
-		$channel = studio_sync_channel( $bots )['id'];
+	}
+	if ( $local_channel || isset( $input['changes'] ) ) {
+		$channel = studio_sync_channel( $bots, $local_channel )['id'];
 	}
 	$chat = studio_home_chat( $input, isset( $input['changes'] ) ? $channel : '' );
 	$key = 'studio_chat_policy_' . $chat;
@@ -737,14 +787,18 @@ function studio_take_turn( $input ) {
 		studio_continue_run( $automation['flow_id'] );
 	}
 	if ( isset( $input['message'] ) || ( $automation && ! $ended ) ) {
-		$channel = studio_sync_channel( $bots )['id'];
+		$channel = studio_sync_channel( $bots, $input['channelId'] ?? '' )['id'];
 		// An automation has a chat of its own here, where bots follow what's set in the one it writes in.
 		$chat = $automation ? $automation['sends']['session_id'] : studio_home_chat( $input, $channel );
 		$set_in = $automation ? studio_home_chat( array( 'session' => $automation['scheduling_config']['studio']['chat'] ) ) : $chat;
 		$policies = studio_chat_policies( $bots, $input['site'] ?? '', $input['siteBots'] ?? array() );
 		$overrides = get_option( 'studio_chat_policy_' . $set_in, array() );
-		studio_sync_chat( $chat, $policies, $overrides );
 		$studio_fallback = empty( $overrides['studio'] );
+		if ( ! empty( $input['channelId'] ) && $studio_fallback ) {
+			// In these channels Studio answers by default only if nobody else does, or when mentioned.
+			$policies['studio'] = array( 'respond' => 'mention' );
+		}
+		studio_sync_chat( $chat, $policies, $overrides );
 		if ( $automation ) {
 			$due = studio_run_automation( $automation );
 		} else {

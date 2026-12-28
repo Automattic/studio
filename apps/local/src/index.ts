@@ -99,6 +99,11 @@ import {
 	saveOrganizationBot,
 	stopOrganizationWhenOff,
 } from '@studio/common/sites/organization-bots';
+import {
+	getOrganizationChannels,
+	changeOrganizationChannel,
+	organizationChannelChangeSchema,
+} from '@studio/common/sites/organization-channels';
 import { CliCommandError, createCliRunner, runCliCommand } from '@studio/common/lib/cli-process';
 import {
 	connectAgentApp,
@@ -2647,8 +2652,10 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 			// Bind the new chat to the requested local site (the same way the
 			// desktop does), so "new chat" on a site is placed under it, or to
 			// the remote site it works on directly.
-			const { siteId, remoteSite } = req.body as {
+			const { siteId, remoteSite, channelId, isChannelMain } = req.body as {
 				siteId?: string;
+				channelId?: string;
+				isChannelMain?: boolean;
 				remoteSite?: RemoteSessionSite;
 			};
 			let site;
@@ -2663,6 +2670,8 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				summary = await createHydratedAiSession( sessionsRoot, {
 					site,
 					remoteSite,
+					channelId,
+					isChannelMain: isChannelMain === true,
 				} );
 			} catch ( error ) {
 				res.status( 400 ).json( { error: ( error as Error ).message } );
@@ -2906,6 +2915,24 @@ export async function startLocalServer( options: LocalServerOptions ): Promise< 
 				return;
 			}
 			res.json( await saveOrganizationBot( execute, draft.data ) );
+		} )
+	);
+
+	api.get(
+		'/organization/channels',
+		asyncHandler( async ( _req, res ) => {
+			res.json( await getOrganizationChannels() );
+		} )
+	);
+	api.put(
+		'/organization/channels',
+		asyncHandler( async ( req, res ) => {
+			res.json(
+				await changeOrganizationChannel(
+					execute,
+					organizationChannelChangeSchema.parse( req.body )
+				)
+			);
 		} )
 	);
 

@@ -142,6 +142,12 @@ import {
 	type BotChange,
 	type ListedBot,
 } from '@studio/common/sites/organization-bots';
+import {
+	getOrganizationChannels as listOrganizationChannels,
+	changeOrganizationChannel as changeChannel,
+	organizationChannelChangeSchema,
+	type OrganizationChannelChange,
+} from '@studio/common/sites/organization-channels';
 import { getProcessManagerHome, getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { getSiteEditOptions } from '@studio/common/sites/edit';
@@ -419,7 +425,9 @@ export async function branchAiSession(
 export async function createAiSession(
 	_event: IpcMainInvokeEvent,
 	siteId?: string,
-	remoteSite?: RemoteSessionSite
+	remoteSite?: RemoteSessionSite,
+	channelId?: string,
+	isChannelMain?: boolean
 ): Promise< AiSessionSummary > {
 	const sessionsRoot = getSessionsDirectory();
 	const site = siteId ? await readSite( siteId ) : undefined;
@@ -430,6 +438,8 @@ export async function createAiSession(
 	const summary = await createHydratedAiSession( sessionsRoot, {
 		site: site ? { id: site.id, name: site.name, path: site.path } : undefined,
 		remoteSite,
+		channelId,
+		isChannelMain,
 	} );
 
 	// Fires from Main, not the CLI: sessions are created in-process.
@@ -646,6 +656,17 @@ export async function updateSkill(
 
 export async function getOrganizationBots( _event: IpcMainInvokeEvent ): Promise< ListedBot[] > {
 	return listOrganizationBots( executeCliCommand );
+}
+
+export async function getOrganizationChannels( _event: IpcMainInvokeEvent ) {
+	return listOrganizationChannels();
+}
+
+export async function changeOrganizationChannel(
+	_event: IpcMainInvokeEvent,
+	change: OrganizationChannelChange
+) {
+	return changeChannel( executeCliCommand, organizationChannelChangeSchema.parse( change ) );
 }
 
 export async function getOrganizationChatMembers(

@@ -11,7 +11,102 @@ import { useLazyActionsMenu } from './use-lazy-actions-menu';
 import type { SiteDetails } from '@/data/core';
 import type { SiteChannel } from '@studio/providers';
 
-export function ChannelActions( {
+export function ChannelActions(
+	props:
+		| Parameters< typeof LiveChannelActions >[ 0 ]
+		| {
+				local: {
+					name: string;
+					rename: ( name: string ) => Promise< void >;
+					remove: () => Promise< void >;
+					newThread: () => Promise< void >;
+					busy: boolean;
+				};
+		  }
+) {
+	return 'local' in props ? (
+		<LocalChannelActions { ...props.local } />
+	) : (
+		<LiveChannelActions { ...props } />
+	);
+}
+
+function LocalChannelActions( {
+	name,
+	rename,
+	remove,
+	newThread,
+	busy,
+}: {
+	name: string;
+	rename: ( name: string ) => Promise< void >;
+	remove: () => Promise< void >;
+	newThread: () => Promise< void >;
+	busy: boolean;
+} ) {
+	const trigger = useRef< HTMLButtonElement >( null );
+	const [ action, setAction ] = useState< 'rename' | 'delete' >();
+	return (
+		<>
+			<Menu.Root modal={ false }>
+				<Menu.Trigger
+					ref={ trigger }
+					render={
+						<SidebarIconButton
+							icon={ <EllipsisVerticalIcon /> }
+							label={ sprintf( __( 'Channel actions for %s' ), name ) }
+						/>
+					}
+				/>
+				<Menu.Popup align="end">
+					<Menu.Item
+						onClick={ () =>
+							void newThread().catch( ( error ) =>
+								toast.error( __( 'Couldn’t open the thread' ), {
+									description: errorMessage( error ),
+								} )
+							)
+						}
+					>
+						{ __( 'New thread' ) }
+					</Menu.Item>
+					<Menu.Item onClick={ () => setAction( 'rename' ) }>{ __( 'Rename channel' ) }</Menu.Item>
+					<Menu.Item destructive disabled={ busy } onClick={ () => setAction( 'delete' ) }>
+						<TrashIcon />
+						{ __( 'Delete channel' ) }
+					</Menu.Item>
+				</Menu.Popup>
+			</Menu.Root>
+			{ action === 'rename' && (
+				<ChannelDialog
+					local={ { name, save: rename } }
+					returnFocus={ trigger }
+					onClose={ () => setAction( undefined ) }
+				/>
+			) }
+			{ action === 'delete' && (
+				<ConfirmDialog
+					open
+					title={ sprintf( __( 'Delete %s?' ), name ) }
+					description={ __(
+						'The channel’s main chat and threads will move to the archive, where you can still read them.'
+					) }
+					confirmLabel={ __( 'Delete' ) }
+					returnFocus={ trigger }
+					onClose={ () => setAction( undefined ) }
+					onBackgroundError={ ( error ) =>
+						toast.error( __( 'Couldn’t delete the channel' ), {
+							description: errorMessage( error ),
+						} )
+					}
+					onConfirm={ remove }
+				/>
+			) }
+		</>
+	);
+}
+
+function LiveChannelActions( {
 	site,
 	channel,
 	sidebar = false,

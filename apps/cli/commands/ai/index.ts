@@ -828,6 +828,13 @@ export async function runCommand( options: {
 			.getEntries()
 			.filter( ( entry ) => isStudioCustomEntryOfType( entry, 'studio.bot_turn' ) )
 			.at( -1 )?.data;
+		const channelId = isMultiplayerEnabled()
+			? sm
+					.getEntries()
+					.find( ( entry ) => isStudioCustomEntryOfType( entry, 'studio.channel_selected' ) )?.data
+					?.channelId
+			: undefined;
+		if ( channelId ) ui.activeSite = null;
 		const site = ui.activeSite;
 		// A chat with a site's own agent stays with that site's agents.
 		const siteId = site?.remoteSite ?? site?.id;
@@ -864,7 +871,7 @@ export async function runCommand( options: {
 		if ( automation && ! withStudio ) {
 			throw new Error( __( 'Multiplayer mode is off.' ) );
 		}
-		if ( ! automation && ! bots.length && ! siteBots.length ) {
+		if ( ! channelId && ! automation && ! bots.length && ! siteBots.length ) {
 			if ( lastTurn?.bot ) await setTurn( {} );
 			return runTurn();
 		}
@@ -907,14 +914,20 @@ export async function runCommand( options: {
 				}
 			}
 			const taking = automation
-				? takeHomeTurn( { automation: automation.id, site: site?.id, siteBots } )
+				? takeHomeTurn( { automation: automation.id, channelId, site: site?.id, siteBots } )
 				: takeHomeTurn( {
 						chat: known?.chat,
 						session: sessionId,
+						channelId,
 						// Studio quit during that turn, and the chat waits for it.
 						ended: known?.turn && { turn: known.turn, status: 'cancelled' },
 						message: displayMessage,
-						mentions: getMentions( prompt ).map( ( { id } ) => id ),
+						mentions: getMentions( prompt )
+							.map( ( { id } ) => id )
+							.filter(
+								( id ) =>
+									! channelId || id === STUDIO_BOT.id || bots.some( ( bot ) => bot.id === id )
+							),
 						site: site?.id,
 						siteBots,
 				  } );

@@ -570,6 +570,7 @@ export function SiteList( {
 			) ?? [];
 		return (
 			<DefaultChannelRow
+				inSite={ !! site }
 				name={ defaultChannelName( site ? undefined : savedChannels ) }
 				main={ allSessions?.find( ( chat ) => chat.isChannelMain && belongs( chat ) ) }
 				threads={ threads.sort(
@@ -579,6 +580,11 @@ export function SiteList( {
 				expanded={ expanded }
 				onToggle={ () => setChannelExpanded( key, 'default', ! expanded ) }
 				onSelect={ () => openLocalChat( undefined, true, site ) }
+				onNewThread={ () =>
+					void openLocalChat( undefined, false, site ).catch( ( error ) =>
+						toast.error( __( 'Couldn’t start a thread' ), { description: errorMessage( error ) } )
+					)
+				}
 				onOpen={ onSiteOpen }
 			/>
 		);
@@ -668,11 +674,13 @@ export function SiteList( {
 						/>
 					) ) ||
 					( multiplayer && ! general && !! sectionProps.chats.length && (
-						<EarlierChats
-							chats={ sectionProps.chats }
-							activeSessionId={ sectionProps.activeSessionId }
-							onOpen={ onSiteOpen }
-						/>
+						<SidebarMenu className={ styles.siteConversations } data-reorder-exclude>
+							<EarlierChats
+								chats={ sectionProps.chats }
+								activeSessionId={ sectionProps.activeSessionId }
+								onOpen={ onSiteOpen }
+							/>
+						</SidebarMenu>
 					) )
 				}
 			/>

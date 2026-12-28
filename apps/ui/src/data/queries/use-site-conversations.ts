@@ -12,12 +12,16 @@ import {
 } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useConnector } from '@/data/core';
-import { useSessions } from '@/data/queries/use-sessions';
 import { directViewer, useSiteMemberAction } from '@/data/queries/use-site-members';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { createStoredMap } from '@/lib/stored-map';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
-import type { SiteConversation, SiteConversationSummary, SiteDetails } from '@/data/core';
+import type {
+	AiSessionSummary,
+	SiteConversation,
+	SiteConversationSummary,
+	SiteDetails,
+} from '@/data/core';
 import type {
 	SiteChannel,
 	SiteChannelAction,
@@ -74,12 +78,12 @@ export function useChannelUnread( siteId: string, channel: SiteChannel, active: 
 	useEffect( () => {
 		if ( active && id && updatedAt && document.hasFocus() ) markSeen( siteId, id, updatedAt );
 	}, [ active, siteId, id, updatedAt ] );
-	return (
-		! active &&
-		!! id &&
-		!! updatedAt &&
-		isSiteConversationUnread( siteId, { id, updatedAt }, 'main' )
-	);
+	return ! active && isChannelMainUnread( siteId, channel );
+}
+
+export function isChannelMainUnread( siteId: string, channel: SiteChannel ) {
+	const { mainConversationId: id, mainActivityAt: updatedAt } = channel;
+	return !! id && !! updatedAt && isSiteConversationUnread( siteId, { id, updatedAt }, 'main' );
 }
 
 function siteAgents( site: SiteDetails | undefined, multiplayer?: boolean, channels = false ) {
@@ -662,9 +666,12 @@ const listRefresh =
 	( { state }: { state: { status: string } } ) =>
 		! enabled ? false : state.status === 'error' ? LIST_REFRESH_AFTER_ERROR_MS : LIST_REFRESH_MS;
 
-export function useChannelConversations( sites: SiteDetails[], showing: boolean ) {
+export function useSiteBotChats(
+	sites: SiteDetails[],
+	showing: boolean,
+	sessions?: AiSessionSummary[]
+) {
 	const connector = useConnector();
-	const { data: sessions } = useSessions();
 	const multiplayer = useUserPreferences().data?.multiplayer;
 	const results = useQueries( {
 		queries: sites.map( ( site ) => {
@@ -697,15 +704,18 @@ export function useChannelConversations( sites: SiteDetails[], showing: boolean 
 		} ),
 	} );
 	const studioIds = new Set( sessions?.map( ( session ) => session.id ) );
-	return results.flatMap( ( { data }, index ) => {
-		// Several agents can list the same conversation.
-		const listed = new Set( studioIds );
-		return ( data ?? [] ).flatMap( ( conversation ) => {
-			if ( listed.has( conversation.id ) ) return [];
-			listed.add( conversation.id );
-			return [ { siteId: sites[ index ].id, conversation } ];
-		} );
-	} );
+	return new Map(
+		results.map( ( { data }, index ) => {
+			// Several agents can list the same conversation.
+			const listed = new Set( studioIds );
+			const conversations = ( data ?? [] ).filter( ( { id } ) => {
+				if ( listed.has( id ) ) return false;
+				listed.add( id );
+				return true;
+			} );
+			return [ sites[ index ].id, conversations ];
+		} )
+	);
 }
 
 // The agents that can take part in the site's conversations. A site that doesn't list them has the

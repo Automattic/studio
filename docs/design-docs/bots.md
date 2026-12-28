@@ -128,7 +128,7 @@ A bot reaches a site in one of three ways:
 | ------------------ | ---------------------------------- | --------------------------------- |
 | **Create one**     | An admin gives it a name and a job | Events Reviewer                   |
 | **Install one**    | A plugin or a portable bot package | Game Master comes with its plugin |
-| **Bring your own** | A person adds the bot they run     | The WordPress Studio bot          |
+| **Bring your own** | A person adds the bot they run     | Their Claude Code _(planned)_     |
 
 In WordPress Studio, **Add bot** asks for a name and what the bot should do. Everything else has a default that can be changed later, including which sites the bot is on: all of them, or only the ones chosen. In the chats of other sites it isn't offered and never answers. Choosing a site installs nothing on it: the bot stays one bot, with one memory, in its home. Installing a bot from the same place is _(planned)_.
 
@@ -166,12 +166,11 @@ The contract is the same for all four:
 
 **WordPress Studio's agent is a bot like any other.** It has the same parts as the rest, its site-building guidance and hosting recommendations are its own instructions, and it appears in the same list of bots. It uses this format even before Studio's own site exists, so nothing is converted when it joins. Two things set it apart: it's there from the start, and its base instructions come with the app, so they improve with each update. Its memory, and what the person changes about it, are kept like any other bot's.
 
-WordPress Studio's built-in agent can join a site as that person's bot, for example `studio-chris` _(in review)_. It brings the tools on their computer: local sites, files and WP-CLI.
+**It doesn't join live sites' conversations.** A live site's own bot already works on the site directly, so people don't have to mention a second one to build. That bot gets WordPress Studio's building skills instead _(planned)_:
 
-This is for reaching a person's own computer from a site's conversation. Nobody needs it to build with a site's own bot, which works on the site directly, so it comes late in the [order of work](#order-of-work).
-
-- **It answers only its owner.** A mention from anyone else gets a short decline, because the bot acts with the owner's local tools. Sharing it can be a deliberate setting later.
-- **It answers while WordPress Studio is running.** Otherwise the turn waits, and is answered when WordPress Studio starts.
+- Screenshots of its own pages, so it can see what it made.
+- Block checks and design guidance.
+- Images and audits.
 
 ### When a bot is offline
 
@@ -192,7 +191,7 @@ Once it exists:
 - **People never have to know it's there.** They see bots and chats, not another site to set up or look after.
 - **Its bots can work on many sites.** Each works on the sites it has been given access to, and keeps one memory of its own.
 - **A local site's own bots join in.** While that site runs, they can be mentioned in its chats alongside the others. Their instructions and memory stay on the site, and so does the chat. WordPress Studio runs their turns on Pi, so the site needs no AI provider of its own. A site bot with its own runtime keeps using it.
-- **WordPress Studio's agent lives here.** In another organization's channels it is that person's bot, so their files and memory stay on their computer. See [The WordPress Studio bot](#the-wordpress-studio-bot).
+- **WordPress Studio's agent lives here.** It doesn't join another organization's channels, so the person's files and its memory stay on their computer. See [The WordPress Studio bot](#the-wordpress-studio-bot).
 - **A shared organization needs a hosted home.** Teammates can't reach a WordPress on someone else's computer, so inviting the first one means moving the bots they'll share to the business's site or a private hosted WordPress. A person's own bots can stay.
 - **WordPress Studio works without it.** If it doesn't start, sites and WordPress Studio's agent still work.
 - **Its bots answer only that person.** They run on the person's computer and can reach their files. A bot answers other people once it runs on a server.
@@ -387,7 +386,7 @@ WordPress Studio shows requests in a live site's chats. Showing them in a local 
 
 ### How the limits are enforced
 
-The runtime enforces this on every turn. A runtime that can't tell speakers apart must answer only its owner, as the WordPress Studio bot does.
+The runtime enforces this on every turn. A runtime that can't tell speakers apart must answer only its owner.
 
 People's own accounts on other services stay personal. A bot may use a person's connected account only on that person's own turn.
 
@@ -491,7 +490,11 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] The mobile app ([#6731](https://github.com/Automattic/studio/pull/6731), draft), with notifications
 - [ ] Sites and accounts that aren't WordPress, starting with GitHub, then the social accounts [Data Machine Socials](https://github.com/Extra-Chill/data-machine-socials) can already post to
 
-**3. The WordPress Studio bot in a live site's conversations** ([#6984](https://github.com/Automattic/studio/pull/6984), draft). The site keeps the conversation and hands the turn to the app on its owner's computer.
+**3. Building skills for a live site's own bot.**
+
+- [ ] Screenshots of its own pages
+- [ ] Block checks and design guidance
+- [ ] Images and audits
 
 [External bots](#external-bots) come after all of this. Blueprints, live updates, direct messages and channels in WP Admin have no place in the order yet.
 
@@ -533,7 +536,7 @@ The plumbing is supported, and WordPress Studio has no interface for adding one 
 
 ### On a person's computer
 
-Someone who already uses Claude Code or Codex can bring it into a conversation and mention it _(planned)_. WordPress Studio connects to it ([#7003](https://github.com/Automattic/studio/issues/7003)). It follows the same rules as [the WordPress Studio bot](#the-wordpress-studio-bot).
+Someone who already uses Claude Code or Codex can bring it into a conversation and mention it _(planned)_. WordPress Studio connects to it ([#7003](https://github.com/Automattic/studio/issues/7003)). It answers only its owner. While their computer is off, the turn [waits](#when-a-bot-is-offline).
 
 ## Out of scope
 
@@ -556,7 +559,7 @@ Settled in December 2026. Changing one takes a reason, recorded here.
 8. **A message to an offline bot waits 24 hours.** Then the conversation says it wasn't answered.
 9. **Studio's own site starts on the computer, with the first bot that needs it.** That is a bot the person adds that doesn't belong to a hosted site's organization. WordPress Studio's agent is built in and doesn't need it. Until then nothing hidden is set up or running. Hosting is offered when someone invites a teammate, or wants the same bots on their phone and in the browser.
 10. **An admin of a site grants a bot access to it,** sees it listed there, and can remove it. The bot's own permissions and those of the person asking both still apply.
-11. **A bot that runs on a person's computer answers only that person,** because it can reach their files. Bots that answer several people run on a server. WordPress Studio's agent can join the same channels as other bots, under this rule.
+11. **A bot that runs on a person's computer answers only that person,** because it can reach their files. Bots that answer several people run on a server. WordPress Studio's agent joins the channels of the person's own organization, not a live site's: a live site's own bot has the skills to build there.
 12. **An organization's sites don't have to be WordPress.** Someone who manages the site or account connects it to the organization, and the home decides which bots and people can use that connection.
 13. **Who answers, and on which model, is set in WordPress.** Response policies decide who answers, and each bot's settings decide its model. The message box has no menu for either. A mention brings a bot in.
 14. **Intelligence provides shared knowledge.** It stays its own plugin, installed when a home is set up.

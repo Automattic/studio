@@ -58,13 +58,13 @@ import type {
 const PLUGINS = [
 	{
 		slug: 'data-machine',
-		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.281.2/data-machine.zip',
-		sha256: 'c628a76e32746f04a6fe0c01235033ab4c1ae545f15325964b1c958f09ca7a85',
+		url: 'https://github.com/Extra-Chill/data-machine/releases/download/data-machine-v0.283.0/data-machine.zip',
+		sha256: 'df3f8c75889879d4906aa7353590b9a286337823c4b3b70f60dbc27dced5e2b4',
 	},
 	{
 		slug: 'intelligence',
-		url: 'https://github.com/Automattic/intelligence/releases/download/v2.0.1/intelligence.zip',
-		sha256: '8976a047f0945bce69a5a8fe979908e5e53957eb6c7b9411db320b8a9d73fc66',
+		url: 'https://github.com/Automattic/intelligence/releases/download/v2.0.2/intelligence.zip',
+		sha256: '0b07492376d5082e3ee14c9c2a9e83c35fba202f6d0c932bd1fa4d095931c16a',
 	},
 ];
 
@@ -171,7 +171,6 @@ async function setUpHome( logger: Logger< string > ) {
 			);
 			await keepSqliteIntegrationUpdated( site.path );
 			await setUpSite(
-				// Data Machine names the site's default agent after its administrator.
 				{ ...site, adminUsername: 'studio', adminPassword: createPassword() },
 				logger,
 				{ wpVersion: DEFAULT_WORDPRESS_VERSION }
@@ -195,6 +194,22 @@ async function setUpHome( logger: Logger< string > ) {
 	] );
 	if ( exitCode !== 0 ) {
 		throw new Error( `The organization's plugins didn't start: ${ stderr.trim() }` );
+	}
+	// Studio's own agent, which a home that is being updated already has.
+	if ( ( await runHomeWp( [ 'datamachine', 'agents', 'show', 'studio' ] ) ).exitCode !== 0 ) {
+		const created = await runHomeWp( [
+			'datamachine',
+			'agents',
+			'create',
+			'studio',
+			'--name=WordPress Studio',
+			'--owner=1',
+		] );
+		if ( created.exitCode !== 0 ) {
+			throw new Error(
+				`The organization's Studio agent wasn't created: ${ created.stderr.trim() }`
+			);
+		}
 	}
 	await replaceFile(
 		getReadyPath(),

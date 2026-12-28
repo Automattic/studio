@@ -75,7 +75,7 @@ function studio_get_agents() {
 	return array_column( studio_run( 'datamachine/list-agents', array() )['agents'] ?? array(), null, 'agent_slug' );
 }
 
-// The home's default agent is Studio's own, named after its administrator. A bot that moved to a
+// Setup creates Studio's own agent, which isn't one of the home's bots. A bot that moved to a
 // live site answers there, so it isn't one of the home's anymore. What it knew here is kept.
 function studio_get_bots() {
 	return array_diff_key( studio_get_agents(), array( 'studio' => 1 ), get_option( 'studio_moved_bots', array() ) );

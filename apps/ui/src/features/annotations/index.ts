@@ -3,6 +3,7 @@ export { AnnotationMarker } from './marker';
 export { type AnnotationAnchor, AnnotationOverlay } from './overlay';
 export {
 	canPickAnnotation,
+	cancelConversationAnnotationSend,
 	closeAnnotationEditor,
 	setAnnotationsPreparing,
 	changeAnnotation,

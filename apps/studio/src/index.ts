@@ -60,7 +60,7 @@ import {
 import { handOffToRunningUpdateInstall } from 'src/lib/macos-update-install';
 import { setSentryWpcomUserIdMain } from 'src/lib/main-sentry-utils';
 import { maybePromptNightlySwitch, startNightlyPromptPoller } from 'src/lib/nightly-prompt';
-import { canAnnotateWebview } from 'src/lib/preview-browser';
+import { canAnnotateWebview, canAttachWebviewImage } from 'src/lib/preview-browser';
 import { forwardPreviewShortcut, isPreviewFindShortcut } from 'src/lib/preview-shortcuts';
 import { parseWebUrl } from 'src/lib/shell-open-external-wrapper';
 import { getSites, stopAllServers } from 'src/lib/sites';
@@ -152,10 +152,14 @@ function handleSitePreviewPopups( contents: WebContents ) {
 				} );
 			if ( image )
 				group(
-					{
-						label: __( 'Attach image to chat' ),
-						click: () => sendPreviewAction( { action: 'attach-image', url: srcURL } ),
-					},
+					...( canAttachWebviewImage( contents )
+						? [
+								{
+									label: __( 'Attach image to chat' ),
+									click: () => sendPreviewAction( { action: 'attach-image', url: srcURL } ),
+								},
+						  ]
+						: [] ),
 					{ label: __( 'Save image as…' ), click: () => contents.downloadURL( srcURL ) },
 					{
 						label: __( 'Copy image' ),

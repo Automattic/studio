@@ -1,3 +1,4 @@
+import { INSPECTOR_BRIDGE_PREFIX } from '@studio/agent/protocol/inspector/page-script';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { clearComposerDrafts, hasComposerDraft, saveComposerDraft } from '@/features/composer';
@@ -1335,8 +1336,12 @@ it.each( [ false, true ] )(
 const threadPath = '/sites/wpcom:123/conversations/lunch';
 const lunch = () => ( { id: 'lunch', title: 'Lunch plans', updatedAt: new Date().toISOString() } );
 
-function setupThreads( { path, joined = false }: { path?: string; joined?: boolean } = {} ) {
-	const app = setup( { path } );
+function setupThreads( {
+	path,
+	joined = false,
+	hasAgents = true,
+}: { path?: string; joined?: boolean; hasAgents?: boolean } = {} ) {
+	const app = setup( { path, hasAgents, hasChannels: ! hasAgents } );
 	const thread = lunch();
 	const channels = ( isJoined: boolean ) => [
 		{
@@ -1372,6 +1377,95 @@ function setupThreads( { path, joined = false }: { path?: string; joined?: boole
 	app.connector.getSiteConversation.mockRejectedValue( new Error( 'Not found' ) );
 	return { ...app, run, channels };
 }
+
+it( 'shares one header and keeps the preview mounted between channels', async () => {
+	const { connector, user, run, channels } = setupThreads( { joined: true } );
+	connector.runSitesAction.mockImplementation( async ( provider, action, input ) => {
+		if ( action === 'listChannels' )
+			return channelList( [
+				...channels( true ),
+				{ id: '43', name: 'Garden', mainConversationId: 'garden', threads: [] },
+			] );
+		if ( action === 'readChannelConversation' && input?.conversation === 'garden' )
+			return { id: 'garden', channelId: '43', isMain: true, messages: [] };
+		return run( provider, action, input );
+	} );
+	await user.click( await row( /^Kitchen$/ ) );
+	const header = within( await screen.findByRole( 'banner' ) );
+	expect( await header.findByRole( 'button', { name: 'Members' } ) ).toBeVisible();
+	expect( header.getByText( 'Kitchen' ) ).toBeVisible();
+	expect( screen.getByRole( 'tablist', { name: 'Preview tabs' } ) ).toBeVisible();
+	const preview = await screen.findByTitle( 'Bakery' );
+	expect( preview.tagName ).toBe( 'IFRAME' );
+	await user.click( await row( /^Garden$/ ) );
+	expect( await header.findByText( 'Garden' ) ).toBeVisible();
+	expect( screen.getByTitle( 'Bakery' ) ).toBe( preview );
+	act( () => connector.emit( 'onSetWorkspaceLayout', 'panel' ) );
+	expect( header.queryByRole( 'button', { name: 'Members' } ) ).not.toBeInTheDocument();
+	await user.click( await screen.findByRole( 'button', { name: 'Show chat' } ) );
+	expect( await header.findByRole( 'button', { name: 'Members' } ) ).toBeVisible();
+	act( () => connector.emit( 'onTogglePanel' ) );
+	await screen.findByRole( 'button', { name: 'Show panel' } );
+	fireEvent.keyDown( document, { code: 'KeyK', key: 'k', ctrlKey: true } );
+	fireEvent.change( await screen.findByLabelText( 'Search commands' ), {
+		target: { value: 'Toggle panel' },
+	} );
+	await user.click( await screen.findByRole( 'option', { name: 'Toggle panel' } ) );
+	await screen.findByRole( 'button', { name: 'Hide panel' } );
+	expect( screen.getByTitle( 'Bakery' ) ).toBe( preview );
+} );
+
+it( 'keeps the shared header and error message when the site is missing', async () => {
+	const { connector } = setup( { path: '/sites/wpcom:404/conversations/main' } );
+	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent(
+		'This conversation could not load from the site.'
+	);
+	expect( screen.getByRole( 'banner' ) ).toBeVisible();
+	expect( screen.queryByRole( 'button', { name: 'Show panel' } ) ).not.toBeInTheDocument();
+	expect( connector.getSiteConversation ).not.toHaveBeenCalled();
+} );
+
+it( 'sends an annotation from the preview to the active channel as text', async () => {
+	vi.spyOn( window.navigator, 'userAgent', 'get' ).mockReturnValue( 'Electron/38.0.0' );
+	const { connector, user, history } = setupThreads( { hasAgents: false } );
+	await user.click( await row( /^Kitchen$/ ) );
+	await screen.findByRole( 'combobox', { name: 'Message this channel' } );
+	await waitFor( () => expect( document.querySelector( 'webview' ) ).toBeInTheDocument() );
+	const preview = document.querySelector( 'webview' )!;
+	Object.assign( preview, {
+		executeJavaScript: vi.fn().mockResolvedValue( undefined ),
+		getWebContentsId: () => 1,
+	} );
+	fireEvent( preview, new Event( 'dom-ready' ) );
+	const annotate = await screen.findByRole( 'button', { name: 'Annotate' } );
+	await user.click( annotate );
+	fireEvent(
+		preview,
+		Object.assign( new Event( 'console-message' ), {
+			message:
+				INSPECTOR_BRIDGE_PREFIX +
+				JSON.stringify( {
+					type: 'pick',
+					target: { selector: 'h1', tag: 'h1', path: '/' },
+					anchor: { left: 50, top: 50 },
+				} ),
+		} )
+	);
+	await user.type(
+		await screen.findByRole( 'textbox', { name: 'Describe the change' } ),
+		'Make the heading smaller'
+	);
+	await user.click( screen.getByRole( 'button', { name: 'Send annotation' } ) );
+	await waitFor( () =>
+		expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'postChannelMessage', {
+			site: '123',
+			conversation: 'main',
+			text: 'Make the heading smaller\n/',
+			mentions: '[]',
+		} )
+	);
+	expect( history.location.pathname ).toMatch( /\/conversations\/main$/ );
+} );
 
 it( 'opens and pages through the channel’s threads on demand, then locates an unjoined thread in the sidebar', async () => {
 	const { connector, user } = setupThreads();

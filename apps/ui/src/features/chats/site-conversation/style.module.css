@@ -11,7 +11,13 @@
 	color: var( --muted-foreground );
 }
 
-.breadcrumb > :is( span, a ) {
+.breadcrumb > button {
+	min-inline-size: 0;
+}
+
+.breadcrumb > :is( span, a ),
+.breadcrumb > button > span,
+.headerEnd > button > span {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -24,6 +30,38 @@
 
 .breadcrumb a:is( :hover, :focus-visible ) {
 	text-decoration: underline;
+}
+
+.headerEnd {
+	display: flex;
+	align-items: center;
+	gap: var( --space-1 );
+	min-inline-size: 0;
+	max-inline-size: 55%;
+}
+
+.headerEnd > button {
+	min-inline-size: var( --control-size );
+}
+
+@container site-header ( max-width: 460px ) {
+	.headerEnd {
+		flex: none;
+		max-inline-size: none;
+	}
+
+	.headerEnd > button > span {
+		display: none;
+	}
+}
+
+@media ( width < 440px ) {
+	.headerEnd {
+		position: absolute;
+		inset-block-start: var( --band-height );
+		inset-inline-end: var( --band-inset );
+		block-size: var( --band-height );
+	}
 }
 
 .author {

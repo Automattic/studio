@@ -25,6 +25,7 @@ import type { SiteAgent } from '@studio/providers';
 
 const siteBotToolSchema = z.object( {
 	name: z.string(),
+	ability: z.string().optional(),
 	label: z.string(),
 	description: z.string(),
 	parameters: z.record( z.string(), z.unknown() ),

@@ -171,6 +171,7 @@ import {
 	type SiteEmail,
 	type SiteEmailSummary,
 } from '@studio/common/sites/site-email';
+import { readSiteAbilities, type ListedSiteAbility } from '@studio/common/sites/site-abilities';
 import { readSiteAgents } from '@studio/common/sites/site-agents';
 import { siteStyles } from '@studio/common/sites/site-identity';
 import { readSite, readSitePath, readSitePaths } from '@studio/common/sites/site-path';
@@ -1291,6 +1292,13 @@ export async function getSiteAgents(
 	id: string
 ): Promise< SiteAgent[] > {
 	return readSiteAgents( executeCliCommand, id );
+}
+
+export async function getSiteAbilities(
+	_event: IpcMainInvokeEvent,
+	id: string
+): Promise< ListedSiteAbility[] > {
+	return readSiteAbilities( executeCliCommand, id );
 }
 
 export async function fixSiteDesignDrift(

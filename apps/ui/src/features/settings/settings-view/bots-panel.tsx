@@ -66,7 +66,7 @@ function useBotSites() {
 	const { data } = useSites();
 	return ( data ?? [] )
 		.filter( ( { id } ) => ! isLiveSiteId( id ) )
-		.map( ( { id, name } ) => ( { id, name: getSiteDisplayName( name ) } ) );
+		.map( ( site ) => ( { ...site, name: getSiteDisplayName( site.name ) } ) );
 }
 
 // The models a bot can run on, by provider and id: the ones of every connected provider, without
@@ -260,7 +260,6 @@ function BotFormDialog( {
 	const picture = icon ?? bot?.icon;
 	const pictureLabel = picture ? __( 'Change bot picture' ) : __( 'Choose bot picture' );
 	const model = useBotModelField( bot, save.isPending );
-	const tools = useBotToolsField( bot?.toolPolicy, save.isPending );
 	const sites = useBotSites();
 	const [ allSites, setAllSites ] = useState( ! bot?.sites );
 	const [ chosen, setChosen ] = useState( bot?.sites ?? [] );
@@ -268,6 +267,11 @@ function BotFormDialog( {
 	const chosenSites = sites
 		.map( ( site ) => site.id )
 		.filter( ( site ) => chosen.includes( site ) );
+	const tools = useBotToolsField(
+		bot?.toolPolicy,
+		allSites ? sites : sites.filter( ( site ) => chosenSites.includes( site.id ) ),
+		save.isPending
+	);
 	const wanted = name.trim();
 	// Two bots with one name can't be told apart when mentioned.
 	const taken = bots.some(

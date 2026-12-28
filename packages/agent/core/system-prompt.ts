@@ -90,7 +90,7 @@ export interface SiteBot {
 	// What limits its tools (tool-policy.ts): its own policy, and those of the bots that called it in.
 	// It has only what each of them allows.
 	toolPolicies?: unknown[];
-	// The tools the site it lives on gives it, which the site runs as the bot.
+	// The tools it has on the chat's site, which runs them: as the bot, when that's where it lives.
 	siteTools?: SiteBotTool[];
 	runSiteTool?(
 		name: string,
@@ -101,6 +101,8 @@ export interface SiteBot {
 
 export interface SiteBotTool {
 	name: string;
+	// The WordPress ability it runs. A policy can name the tool by it.
+	ability?: string;
 	label: string;
 	description: string;
 	// A JSON Schema.

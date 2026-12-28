@@ -5,6 +5,11 @@ import { DEFAULT_ADMIN_USERNAME } from '@studio/common/lib/passwords';
 import { resolveSupportedPhpVersion } from '@studio/common/lib/php-binary-metadata';
 import { parseJsonFromPhpOutput } from '@studio/common/lib/php-output-parser';
 import { ROOT_CA_CERT_PATH } from '@studio/common/lib/root-ca-trust';
+import {
+	parseSiteAbilities,
+	SITE_ABILITIES_PHP,
+	type SiteAbility,
+} from '@studio/common/sites/site-abilities';
 import { parseSiteAgents, siteAgentsCommand } from '@studio/common/sites/site-agents';
 import { getSiteUrl } from '@studio/common/sites/site-url';
 import { RemoteSiteError, type AiConnection, type SiteAgentOptions } from '@studio/providers';
@@ -208,6 +213,52 @@ export async function runSiteBotTool(
 		throw new Error( error ?? 'The tool failed.' );
 	}
 	return rest.result ?? rest;
+}
+
+/** What the site can do. None when it can't say. */
+export async function readLocalSiteAbilities( site: ConfigSite ): Promise< SiteAbility[] > {
+	try {
+		return parseSiteAbilities( await runPhp( site, SITE_ABILITIES_PHP, {} ) );
+	} catch {
+		return [];
+	}
+}
+
+const RUN_ABILITY = `$user = get_user_by( 'login', getenv( 'STUDIO_WP_USER' ) );
+wp_set_current_user( $user ? $user->ID : 0 );
+$call = json_decode( base64_decode( getenv( 'STUDIO_ABILITY_CALL' ) ), true );
+$ability = wp_get_ability( $call['ability'] );
+$input = $call['input'] ?? null;
+// WordPress refuses even an empty input for an ability that takes none.
+if ( array() === $input && $ability && ! $ability->get_input_schema() ) {
+	$input = null;
+}
+$result = $ability ? $ability->execute( $input ) : new WP_Error( 'missing', 'The site no longer has this ability.' );
+echo json_encode( is_wp_error( $result ) ? array( 'error' => $result->get_error_message() ) : array( 'result' => $result ) );`;
+
+/** Runs one of the site's abilities as its administrator. The ability still checks that user. */
+export async function runLocalSiteAbility(
+	site: ConfigSite,
+	call: { ability: string; input: unknown },
+	signal?: AbortSignal
+): Promise< unknown > {
+	const { error, result } = z
+		.object( { error: z.string().optional(), result: z.unknown().optional() } )
+		.parse(
+			( await runPhp(
+				site,
+				RUN_ABILITY,
+				{
+					STUDIO_WP_USER: site.adminUsername ?? DEFAULT_ADMIN_USERNAME,
+					STUDIO_ABILITY_CALL: Buffer.from( JSON.stringify( call ) ).toString( 'base64' ),
+				},
+				signal
+			) ) || { error: 'The site didn’t answer.' }
+		);
+	if ( error !== undefined ) {
+		throw new Error( error || 'The ability failed.' );
+	}
+	return result ?? null;
 }
 
 function assertSaved( result: unknown ) {

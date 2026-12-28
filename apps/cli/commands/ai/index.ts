@@ -90,11 +90,14 @@ import { __, sprintf } from '@wordpress/i18n';
 import { z } from 'zod';
 import { refreshActiveSite } from 'cli/ai/active-site';
 import {
+	readLocalSiteAbilities,
 	resolveLocalSiteAgent,
+	runLocalSiteAbility,
 	runSiteBotTool,
 	saveSiteBotMemory,
 	saveSiteBotReply,
 } from 'cli/ai/local-site-agent';
+import { createAbilityTools, listPolicyAbilities } from 'cli/ai/site-ability-tools';
 import { saveTurnCheckpoint } from 'cli/ai/turn-checkpoint';
 import {
 	resolveAiConnection,
@@ -1282,6 +1285,17 @@ export async function runCommand( options: {
 				bot.siteTools = runs.tools;
 				bot.runSiteTool = ( name, parameters, signal ) =>
 					runSiteBotTool( siteData, agentId, name, parameters, signal );
+			}
+			// A bot from the home has the site's abilities its policy names.
+			const abilities = agentId ? [] : listPolicyAbilities( runs?.toolPolicy );
+			if ( abilities.length && siteData ) {
+				const { tools, resolve } = createAbilityTools(
+					await readLocalSiteAbilities( siteData ),
+					abilities
+				);
+				bot.siteTools = tools;
+				bot.runSiteTool = async ( name, parameters, signal ) =>
+					runLocalSiteAbility( siteData, resolve( name, parameters ), signal );
 			}
 		}
 		if ( bot && runs?.id === STUDIO_BOT.id ) {

@@ -73,6 +73,7 @@ const api: IpcApi = {
 	getWpVersion: ( id ) => ipcRendererInvoke( 'getWpVersion', id ),
 	getSiteDesign: ( id ) => ipcRendererInvoke( 'getSiteDesign', id ),
 	getSiteAgents: ( id ) => ipcRendererInvoke( 'getSiteAgents', id ),
+	getSiteAbilities: ( id ) => ipcRendererInvoke( 'getSiteAbilities', id ),
 	fixSiteDesignDrift: ( id, fixes ) => ipcRendererInvoke( 'fixSiteDesignDrift', id, fixes ),
 	getSiteEmails: ( id ) => ipcRendererInvoke( 'getSiteEmails', id ),
 	openSiteEmailFolder: ( id ) => ipcRendererInvoke( 'openSiteEmailFolder', id ),

@@ -28,10 +28,21 @@ it( 'adds, changes and deletes a bot', async () => {
 	const connector = createFakeConnector(
 		{
 			user: TEST_USER,
-			sites: [ makeSite( { id: 'shop', name: 'Shop' } ), makeSite( { id: 'blog', name: 'Blog' } ) ],
+			sites: [
+				makeSite( { id: 'shop', name: 'Shop', running: true } ),
+				makeSite( { id: 'blog', name: 'Blog' } ),
+			],
 		},
 		{
 			getOrganizationBots: async () => bots,
+			getSiteAbilities: async () => [
+				{
+					name: 'shop/refund-order',
+					label: 'Refund an order',
+					description: 'Gives the money back.',
+					category: 'Orders',
+				},
+			],
 			saveOrganizationBot: async ( change ) => {
 				if ( 'answers' in change ) {
 					return ( bots = bots.map( ( bot ) =>
@@ -161,13 +172,18 @@ it( 'adds, changes and deletes a bot', async () => {
 	await userEvent.click( commands );
 	expect( screen.getByText( /can do anything on this computer/ ) ).toBeVisible();
 	await userEvent.click( commands );
-	await userEvent.type( screen.getByRole( 'searchbox', { name: 'Search tools' } ), 'files' );
+	const search = screen.getByRole( 'searchbox', { name: 'Search tools' } );
+	await userEvent.type( search, 'money' );
+	await userEvent.click( await screen.findByRole( 'checkbox', { name: /Refund an order/ } ) );
+	await userEvent.clear( search );
+	await userEvent.type( search, 'files' );
 	expect( screen.queryByRole( 'checkbox', { name: 'Look at pages' } ) ).not.toBeInTheDocument();
 	await userEvent.click( screen.getByRole( 'checkbox', { name: 'Read and search files' } ) );
 	click( 'Save' );
 	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
 	const { tools: picked } = bots[ 1 ].toolPolicy as { tools: string[] };
 	expect( picked ).toContain( 'need_for_speed' );
+	expect( picked ).toContain( 'shop/refund-order' );
 	expect( picked ).not.toContain( 'Read' );
 	expect( picked ).not.toContain( 'Bash' );
 	await choose( 'Edit' );

@@ -53,6 +53,7 @@ function SiteMembersDialog( {
 	channelId,
 	threadOf,
 	agentId,
+	showBotAccess,
 	onClose,
 }: {
 	site: SiteDetails;
@@ -60,6 +61,7 @@ function SiteMembersDialog( {
 	channelId?: string;
 	threadOf?: string;
 	agentId?: string;
+	showBotAccess: boolean;
 	onClose: () => void;
 } ) {
 	const navigate = useNavigate();
@@ -72,6 +74,7 @@ function SiteMembersDialog( {
 	return (
 		<MembersDialog
 			members={ members }
+			showBotAccess={ showBotAccess }
 			onSave={ save }
 			// A chat that isn't in a channel is private.
 			manage={
@@ -251,6 +254,24 @@ export function SiteConversationView( {
 		const id = crypto.randomUUID();
 		prepareSend( id );
 		const mentions = getMentions( prompt );
+		const blockedBots = multiplayer
+			? members?.filter(
+					( member ) =>
+						member.type === 'bot' &&
+						member.canChat === false &&
+						mentions.some( ( mention ) => mention.type === 'agent' && mention.id === member.id )
+			  ) ?? []
+			: [];
+		if ( blockedBots.length ) {
+			toast.info(
+				sprintf(
+					/* translators: %s: names of mentioned bots, separated by commas. */
+					__( '%s can’t answer you' ),
+					blockedBots.map( ( bot ) => bot.name ).join( ', ' )
+				),
+				{ description: __( 'Ask a site admin for access.' ) }
+			);
+		}
 		// The composer is free for the next message while the agents answer this one.
 		send( id, { text: prompt.replace( mentionPattern, '@$1' ), mentions } ).catch(
 			( error: unknown ) => {
@@ -423,6 +444,7 @@ export function SiteConversationView( {
 											channelId={ mainChannelId }
 											threadOf={ mainChannelId ? undefined : data.channelId }
 											agentId={ data.agentId }
+											showBotAccess={ !! multiplayer }
 											onClose={ close }
 										/>
 									) }

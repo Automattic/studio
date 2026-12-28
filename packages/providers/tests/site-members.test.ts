@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { expect, it, vi } from 'vitest';
 import { runSiteAbility } from '../site-abilities';
+import { isSiteConversationAction, runSiteConversationAction } from '../site-conversation-actions';
 import { runSiteMemberAction } from '../site-members';
 
 it( 'lists people and bots with what applies to each bot', async () => {
@@ -9,7 +10,14 @@ it( 'lists people and bots with what applies to each bot', async () => {
 		pause: null,
 		members: [
 			{ member: 'user:5', name: 'Dana', avatar_url: 'https://acme.test/dana.png' },
-			{ member: 'agent:helper', name: 'Helper', policy: { respond: 'always', other: 'ignore' } },
+			{
+				member: 'agent:helper',
+				name: 'Helper',
+				can_chat: false,
+				policy: { respond: 'always', other: 'ignore' },
+			},
+			{ member: 'agent:baker', can_chat: true },
+			{ member: 'agent:critic' },
 		],
 	};
 	await expect(
@@ -24,7 +32,10 @@ it( 'lists people and bots with what applies to each bot', async () => {
 				name: 'Helper',
 				policy: { respond: 'always', other: 'ignore' },
 				overrides: {},
+				canChat: false,
 			},
+			{ type: 'bot', id: 'baker', name: 'baker', policy: {}, overrides: {}, canChat: true },
+			{ type: 'bot', id: 'critic', name: 'critic', policy: {}, overrides: {} },
 		],
 	} );
 } );
@@ -72,6 +83,40 @@ it( 'reads the main chat without editing when the channel roster is refused', as
 		[ 'agents/list-members', { scope: { type: 'channel', id: '42' } } ],
 		[ 'agents/list-members', { scope: { type: 'session', id: 'c1' } } ],
 	] );
+} );
+
+it( 'grants operator access without lowering the role someone has', async () => {
+	const users = [
+		{ user_id: 5, role: 'admin' },
+		{ user_id: 7, role: 'viewer' },
+	];
+	const granted: unknown[] = [];
+	let answer: unknown = { granted: true };
+	const run = async ( name: string, input: object ) => {
+		if ( name === 'agents/list-agent-users' ) return { users };
+		granted.push( input );
+		return answer;
+	};
+	const grant = ( user_id: string, runAbility: typeof run = run ) =>
+		runSiteConversationAction(
+			'grantAgentAccess',
+			{ agent: 'helper', user_id, role: 'admin' },
+			runAbility,
+			async () => true
+		);
+	expect( isSiteConversationAction( 'grantAgentAccess' ) ).toBe( true );
+	for ( const id of [ '5', '7', '9' ] ) {
+		await expect( grant( id ) ).resolves.toEqual( { success: true } );
+	}
+	expect( granted ).toEqual( [
+		{ agent: 'helper', user_id: 7, role: 'operator' },
+		{ agent: 'helper', user_id: 9, role: 'operator' },
+	] );
+	answer = { granted: false };
+	await expect( grant( '9' ) ).rejects.toThrow( 'The site didn’t complete the request.' );
+	await expect(
+		grant( '9', async () => ( { error: 'ability_invalid_permissions' } ) )
+	).rejects.toThrow( 'Your WordPress account can’t do this' );
 } );
 
 it( 'clears channel overrides without removing the bot', async () => {

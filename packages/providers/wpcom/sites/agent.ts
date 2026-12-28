@@ -104,10 +104,9 @@ export function runConversationAction(
 			const path = `/wp-abilities/v1/abilities/${ name }/run/`;
 			// GET requires the readonly annotation, not just idempotent. In Agents API 0.73
 			// the channel and session reads are idempotent but are not annotated readonly.
-			const body =
-				name === 'agents/list-members'
-					? await getJetpackBridge( blogId, token, path, { input } )
-					: jetpackBridgeInnerBody( await postJetpackBridge( blogId, token, path, { input } ) );
+			const body = [ 'agents/list-members', 'agents/list-agent-users' ].includes( name )
+				? await getJetpackBridge( blogId, token, path, { input } )
+				: jetpackBridgeInnerBody( await postJetpackBridge( blogId, token, path, { input } ) );
 			const result = z.object( { data: z.unknown(), error: z.undefined().optional() } );
 			const error = z.object( { code: z.string() } ).safeParse( body );
 			return error.success

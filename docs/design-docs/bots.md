@@ -251,7 +251,7 @@ A private one-to-one chat with a bot is a conversation without a channel.
 A site's channels work this way. WordPress Studio's sidebar lists each channel with its active threads, and selecting a channel opens its main conversation. A channel's **Threads** list has all of them, and people join or leave a thread from its header. **Start thread** on a message opens one, and a message has at most one. **New channel** in a site's menu makes one, and a channel's menu changes its name, who can see it and where bots answer, for people the site allows. They can also delete it there, with its threads and messages:
 
 - **A channel has a main conversation** where people talk to each other, and threads for work on one thing.
-- **A bot answers right in the conversation by default** _(in review)_. Someone who asks in a channel sees the answer in the same place, without having to know about threads. People start a thread when they want one.
+- **A bot answers right in the conversation by default.** Someone who asks in a channel sees the answer in the same place, without having to know about threads. People start a thread when they want one.
 - **Each channel can choose otherwise:** a new thread for every answer, which keeps a busy channel readable and lets several jobs run at once, or answers only in threads people start.
 - **Anyone who can post can start a thread,** from a message or on its own. The message shows a link to its thread, and the thread shows the message it came from.
 - **A thread is a full conversation** with a name, its own page and its own row under the channel in the sidebar. It isn't a side column of replies to a message.
@@ -420,14 +420,14 @@ Local chats use the same model of members, authors and policies, so a local chat
 
 ## Who owns what
 
-| Layer                | Owns                                                                                                                          |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| **Agents API**       | Bot registration, channels, members, policies, transcripts, access, search, the A2A server                                    |
-| **Data Machine**     | The bots themselves: creating and installing them, instructions, memory, tools, models, automations, and running turns in PHP |
-| **Intelligence**     | Shared knowledge: the organization's documents, and searching them                                                            |
-| **WP Coding Agents** | Runtimes: queueing turns, runtimes that collect them, calls to remote bots, bridges                                           |
-| **WordPress Studio** | The interface, and the runtime for the bots on a person's computer, including its own                                         |
-| **WordPress.com**    | Hosting: running a site's bot in the cloud                                                                                    |
+| Layer                | Owns                                                                                                                                            |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Agents API**       | Bot registration, channels, members, policies, transcripts, access, search, the A2A server                                                      |
+| **Data Machine**     | The bots themselves: creating and installing them, instructions, memory, tools, models, automations, and running turns in PHP                   |
+| **Intelligence**     | Shared knowledge: the organization's documents, and searching them                                                                              |
+| **WP Coding Agents** | Runtimes: queueing turns, runtimes that collect them, calls to remote bots, bridges. Setting up a site for its bot with one command _(planned)_ |
+| **WordPress Studio** | The interface, and the runtime for the bots on a person's computer, including its own                                                           |
+| **WordPress.com**    | Hosting: running a site's bot in the cloud                                                                                                      |
 
 **Talking to bots needs only Agents API** and the runtime contract. That covers chats, channels, members and mentions, whatever supplies the bots. It also covers approvals and who may use which bot, which a site's admins can grant and remove.
 

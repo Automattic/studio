@@ -116,6 +116,11 @@ A bot's prompt has two parts. WordPress Studio builds it this way for the bots p
 
 **No bot inherits another's instructions.** A bookkeeping bot is never told how to design a homepage. Skills carry guidance for a kind of work, such as building a site, and a bot loads one when its job calls for it.
 
+**Skills are chosen for each bot, one by one** _(planned)_ ([data-machine#4672](https://github.com/Extra-Chill/data-machine/issues/4672)):
+
+- **A bot can have skills of its own.** They belong to it like its memory does, and no other bot sees them.
+- **Shared skills are picked per bot.** That covers WordPress Studio's skills and the ones people save for a site or for all sites. A bot has only those picked for it, and a new shared skill reaches no bot until someone picks it. WordPress Studio's agent has all of them.
+
 **WordPress rules are checks, not instructions.** WordPress Studio checks what a bot changed and puts the result in front of the bot. When a bot writes blocks to a file or a post, they are checked as part of the same step. Checking what else a change did to the site, and whether its pages still render, is _(planned)_. Every bot that works on a site gets the same checks, so none of them needs a long prompt about WordPress.
 
 **A bot has tools for its own home.** It can update its own memory, use shared knowledge, and set up its automations _(planned)_. These are tools it calls directly, with the same limits as everything else it does, not commands listed in its instructions. It changes only its own files.
@@ -166,11 +171,7 @@ The contract is the same for all four:
 
 **WordPress Studio's agent is a bot like any other.** It has the same parts as the rest, its site-building guidance and hosting recommendations are its own instructions, and it appears in the same list of bots. It uses this format even before Studio's own site exists, so nothing is converted when it joins. Two things set it apart: it's there from the start, and its base instructions come with the app, so they improve with each update. Its memory, and what the person changes about it, are kept like any other bot's.
 
-**It doesn't join live sites' conversations.** A live site's own bot already works on the site directly, so people don't have to mention a second one to build. That bot gets WordPress Studio's building skills instead _(planned)_:
-
-- Screenshots of its own pages, so it can see what it made.
-- Block checks and design guidance.
-- Images and audits.
+**It doesn't join live sites' conversations.** A live site's own bot already works on the site directly, so people don't have to mention a second one to build. People can give that bot any of WordPress Studio's building skills _(planned)_, such as block checks, design guidance, images and audits. It has none of them until someone picks them.
 
 ### When a bot is offline
 
@@ -490,11 +491,10 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] The mobile app ([#6731](https://github.com/Automattic/studio/pull/6731), draft), with notifications
 - [ ] Sites and accounts that aren't WordPress, starting with GitHub, then the social accounts [Data Machine Socials](https://github.com/Extra-Chill/data-machine-socials) can already post to
 
-**3. Building skills for a live site's own bot.**
+**3. Skills for each bot.**
 
-- [ ] Screenshots of its own pages
-- [ ] Block checks and design guidance
-- [ ] Images and audits
+- [ ] A bot's own skills, and picking shared ones for it ([data-machine#4672](https://github.com/Extra-Chill/data-machine/issues/4672))
+- [ ] WordPress Studio's building skills on live sites, for the bots people pick them for: screenshots of the site's pages, block checks and design guidance, then images and audits
 
 [External bots](#external-bots) come after all of this. Blueprints, live updates, direct messages and channels in WP Admin have no place in the order yet.
 
@@ -559,7 +559,7 @@ Settled in December 2026. Changing one takes a reason, recorded here.
 8. **A message to an offline bot waits 24 hours.** Then the conversation says it wasn't answered.
 9. **Studio's own site starts on the computer, with the first bot that needs it.** That is a bot the person adds that doesn't belong to a hosted site's organization. WordPress Studio's agent is built in and doesn't need it. Until then nothing hidden is set up or running. Hosting is offered when someone invites a teammate, or wants the same bots on their phone and in the browser.
 10. **An admin of a site grants a bot access to it,** sees it listed there, and can remove it. The bot's own permissions and those of the person asking both still apply.
-11. **A bot that runs on a person's computer answers only that person,** because it can reach their files. Bots that answer several people run on a server. WordPress Studio's agent joins the channels of the person's own organization, not a live site's: a live site's own bot has the skills to build there.
+11. **A bot that runs on a person's computer answers only that person,** because it can reach their files. Bots that answer several people run on a server. WordPress Studio's agent joins the channels of the person's own organization, not a live site's. A live site's own bot can be given the skills to build there.
 12. **An organization's sites don't have to be WordPress.** Someone who manages the site or account connects it to the organization, and the home decides which bots and people can use that connection.
 13. **Who answers, and on which model, is set in WordPress.** Response policies decide who answers, and each bot's settings decide its model. The message box has no menu for either. A mention brings a bot in.
 14. **Intelligence provides shared knowledge.** It stays its own plugin, installed when a home is set up.
@@ -569,6 +569,6 @@ Settled in December 2026. Changing one takes a reason, recorded here.
 18. **Threads work like Discord's.** They are named conversations listed under their channel. People start them. By default a bot answers where it was asked, and a channel can choose a thread per answer instead.
 19. **The sidebar lists places:** the organization's channels, then its sites with their channels and threads. Only a channel has a `#`. Bots and people are together in each channel's member list, with a filter for either. In the sidebar, a list of them would grow with the team and only be a shortcut to starting a chat.
 20. **External bots come last.** The plumbing supports them, and WordPress Studio has no screen for adding one. See [External bots](#external-bots).
-21. **WordPress Studio's agent is a bot like any other, and no bot inherits its instructions.** Every bot shares a short prompt about its tools and sites. Everything else belongs to one bot.
+21. **WordPress Studio's agent is a bot like any other, and no bot inherits its instructions.** Every bot shares a short prompt about its tools and sites. Everything else belongs to one bot. Skills are picked for each bot, one by one, and a bot can have its own.
 22. **WordPress Studio's opinions are defaults.** How people use channels, threads, members and bots is theirs to change. Only permissions are fixed, by each site.
 23. **Bots in WordPress Studio run on Pi by default,** on a computer and on WordPress.com. Running turns in PHP on the site stays an option for background tasks, customer-facing bots and similar work. External bots keep their own runtime.

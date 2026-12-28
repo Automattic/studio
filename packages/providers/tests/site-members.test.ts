@@ -101,6 +101,8 @@ it.each( [
 it.each( [
 	[ 'addMember', { channel: '42' }, 'user:7', { type: 'channel', id: '42' }, 'set' ],
 	[ 'removeMember', {}, 'agent:helper', { type: 'session', id: 'c1' }, 'remove' ],
+	[ 'removeMember', { channel: '42' }, 'user:5', { type: 'channel', id: '42' }, 'remove' ],
+	[ 'removeMember', {}, 'user:5', { type: 'session', id: 'c1' }, 'remove' ],
 ] as const )(
 	'changes who is in the right place (%s)',
 	async ( action, input, member, scope, operation ) => {

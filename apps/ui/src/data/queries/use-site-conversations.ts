@@ -8,10 +8,12 @@ import {
 	useQueries,
 	useQuery,
 	useQueryClient,
+	type QueryClient,
 } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useConnector } from '@/data/core';
 import { useSessions } from '@/data/queries/use-sessions';
+import { directViewer, useSiteMemberAction } from '@/data/queries/use-site-members';
 import { useUserPreferences } from '@/data/queries/use-user-preferences';
 import { createStoredMap } from '@/lib/stored-map';
 import { SITE_CONVERSATIONS_QUERY_KEY } from './user-scoped-query-keys';
@@ -45,11 +47,34 @@ const time = ( date: string | undefined ) => ( date && Date.parse( date ) ) || 0
 export function isSiteConversationUnread(
 	siteId: string,
 	{ id, updatedAt }: SiteConversationSummary,
-	thread = false
+	thread: boolean | 'main' = false
 ): boolean {
 	const seenAt =
-		seen.get( seenKey( siteId, id ) ) ?? baseline.get( thread ? `${ siteId }/channels` : siteId );
+		seen.get( seenKey( siteId, id ) ) ??
+		baseline.get(
+			thread === 'main' ? `${ siteId }/channel-mains` : thread ? `${ siteId }/channels` : siteId
+		);
 	return seenAt !== undefined && time( updatedAt ) > time( seenAt );
+}
+
+function markSeen( siteId: string, id: string, updatedAt: string ) {
+	const key = seenKey( siteId, id );
+	if ( seen.get( key ) === undefined || time( updatedAt ) > time( seen.get( key ) ) ) {
+		seen.set( key, updatedAt );
+	}
+}
+
+export function useChannelUnread( siteId: string, channel: SiteChannel, active: boolean ) {
+	const { mainConversationId: id, mainActivityAt: updatedAt } = channel;
+	useEffect( () => {
+		if ( active && id && updatedAt ) markSeen( siteId, id, updatedAt );
+	}, [ active, siteId, id, updatedAt ] );
+	return (
+		! active &&
+		!! id &&
+		!! updatedAt &&
+		isSiteConversationUnread( siteId, { id, updatedAt }, 'main' )
+	);
 }
 
 function siteAgents( site: SiteDetails | undefined, multiplayer?: boolean ) {
@@ -119,6 +144,14 @@ function useSiteChannelOptions( showing: boolean ) {
 						...data.channels.flatMap( ( channel ) => channel.threads ),
 					].sort( ( a, b ) => time( b.updatedAt ) - time( a.updatedAt ) )[ 0 ];
 					baseline.set( baselineKey, newest?.updatedAt ?? '' );
+				}
+				const mainBaseline = `${ site!.id }/channel-mains`;
+				if ( baseline.get( mainBaseline ) === undefined ) {
+					const activity = data?.channels.flatMap( ( channel ) =>
+						channel.mainActivityAt === undefined ? [] : [ channel.mainActivityAt ?? '' ]
+					);
+					if ( activity?.length )
+						baseline.set( mainBaseline, activity.sort( ( a, b ) => time( b ) - time( a ) )[ 0 ] );
 				}
 				return data;
 			},
@@ -293,44 +326,75 @@ function useChannelAction() {
 export function useCheckChannelAccess() {
 	const open = useOpenChannel();
 	const run = useChannelAction();
+	const client = useQueryClient();
 	return async ( site: SiteDetails, channel: SiteChannel ) => {
 		// A partial deletion can remove the main chat before removing the channel.
 		const scope: Record< string, string > = deletionIds.get( `${ site.id }/${ channel.id }` )
 			? { channel: channel.id }
 			: { conversation: await open( site, channel ) };
-		const { canUpdate } = ( await run( site, 'members', scope ) ) as SiteMembers;
-		return canUpdate;
+		const cached =
+			scope.conversation &&
+			client.getQueryData< SiteConversation >( conversationKey( site.id, scope.conversation ) );
+		const [ members, chat ] = await Promise.all( [
+			run( site, 'members', scope ).catch( () => null ) as Promise< SiteMembers | null >,
+			cached ||
+				( scope.conversation
+					? ( run( site, 'readChannelConversation', scope ).catch(
+							() => null
+					  ) as Promise< SiteConversation | null > )
+					: null ),
+		] );
+		const channelMembers = chat?.viewer?.startsWith( 'user:' )
+			? ( ( await run( site, 'members', { channel: channel.id } ).catch(
+					() => null
+			  ) ) as SiteMembers | null )
+			: null;
+		if ( ! members && ! channelMembers ) throw new Error();
+		const canUpdate = ( members ?? channelMembers )?.canUpdate === true;
+		const canDelete =
+			canUpdate && ( await run( site, 'canDeleteChannel', {} ).catch( () => false ) ) === true;
+		return {
+			canUpdate,
+			canDelete,
+			viewer: channelMembers ? directViewer( chat?.viewer, channelMembers ) : undefined,
+		};
 	};
 }
 
-export function useChannelDeletionSupport( site: SiteDetails, enabled: boolean ) {
-	const run = useChannelAction();
-	return (
-		useQuery( {
-			queryKey: [ ...channelsKey( site.id ), 'delete-support' ],
-			queryFn: async () => ( await run( site, 'canDeleteChannel', {} ) ) === true,
-			enabled,
-			staleTime: LIST_REFRESH_MS,
-			retry: false,
-			meta: { persist: false },
-		} ).data === true
-	);
+type BeforeCleanup = ( ids: Set< string > ) => Promise< void >;
+
+function forgetConversations( client: QueryClient, siteId: string, ids: Set< string > ) {
+	client.removeQueries( {
+		queryKey: [ ...SITE_CONVERSATIONS_QUERY_KEY, siteId ],
+		predicate: ( { queryKey: [ , , kind, id ] } ) =>
+			( kind === 'conversation' || kind === 'members' || kind === 'approvals' ) &&
+			typeof id === 'string' &&
+			ids.has( id ),
+	} );
+	ids.forEach( ( id ) => seen.delete( seenKey( siteId, id ) ) );
 }
 
-export function useDeleteChannel( site: SiteDetails, channel: SiteChannel ) {
+export function useRemoveChannel( site: SiteDetails, channel: SiteChannel ) {
 	const client = useQueryClient();
 	const run = useChannelAction();
+	const memberAction = useSiteMemberAction( site );
 	const key = channelsKey( site.id );
 	const scope = [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id ];
 	const pages = threadPagesKey( site.id, channel.id );
 	const list = [ ...scope, 'list' ];
-	const mutationKey = [ ...key, 'delete', channel.id ];
+	const mutationKey = [ ...membershipKey( site.id ), 'remove-channel', channel.id ];
 	const pending = useIsMutating( { mutationKey } ) > 0;
 	const inventoryKey = `${ site.id }/${ channel.id }`;
 	const mutation = useMutation( {
 		mutationKey,
 		retry: false,
-		mutationFn: async ( beforeCleanup: ( ids: Set< string > ) => Promise< void > ) => {
+		mutationFn: async ( {
+			beforeCleanup,
+			viewer,
+		}: {
+			beforeCleanup: BeforeCleanup;
+			viewer?: string;
+		} ) => {
 			const ids = new Set( deletionIds.get( inventoryKey ) );
 			const collectCachedIds = () => {
 				const cached = client
@@ -371,8 +435,12 @@ export function useDeleteChannel( site: SiteDetails, channel: SiteChannel ) {
 				page.threads.forEach( ( thread ) => ids.add( thread.id ) );
 				offset = page.nextOffset;
 			}
-			deletionIds.set( inventoryKey, [ ...ids ] );
-			await run( site, 'deleteChannel', { channel: channel.id } );
+			if ( viewer ) {
+				await memberAction( 'removeMember', { channel: channel.id, member: viewer } );
+			} else {
+				deletionIds.set( inventoryKey, [ ...ids ] );
+				await run( site, 'deleteChannel', { channel: channel.id } );
+			}
 			collectCachedIds();
 			await beforeCleanup( ids );
 			await Promise.all( [
@@ -385,6 +453,7 @@ export function useDeleteChannel( site: SiteDetails, channel: SiteChannel ) {
 					data && {
 						...data,
 						channels: data.channels.filter( ( row ) => row.id !== channel.id ),
+						addedThreads: data.addedThreads.filter( ( row ) => ! ids.has( row.id ) ),
 					}
 			);
 			client.setQueriesData< SiteConversationSummary[] >(
@@ -392,14 +461,7 @@ export function useDeleteChannel( site: SiteDetails, channel: SiteChannel ) {
 				( rows ) => rows?.filter( ( row ) => row.channelId !== channel.id && ! ids.has( row.id ) )
 			);
 			client.removeQueries( { queryKey: pages, exact: true } );
-			client.removeQueries( {
-				queryKey: scope,
-				predicate: ( { queryKey: [ , , kind, id ] } ) =>
-					( kind === 'conversation' || kind === 'members' || kind === 'approvals' ) &&
-					typeof id === 'string' &&
-					ids.has( id ),
-			} );
-			ids.forEach( ( id ) => seen.delete( seenKey( site.id, id ) ) );
+			forgetConversations( client, site.id, ids );
 			deletionIds.delete( inventoryKey );
 		},
 		// The channel may be gone already: deleted by someone else, or by a request that lost its reply.
@@ -407,10 +469,75 @@ export function useDeleteChannel( site: SiteDetails, channel: SiteChannel ) {
 	} );
 	return {
 		pending,
-		remove: async ( beforeCleanup: ( ids: Set< string > ) => Promise< void > ) => {
-			if ( ! client.isMutating( { mutationKey } ) ) await mutation.mutateAsync( beforeCleanup );
+		remove: async ( beforeCleanup: BeforeCleanup, viewer?: string ) => {
+			if ( ! client.isMutating( { mutationKey } ) )
+				await mutation.mutateAsync( { beforeCleanup, viewer } );
 		},
 	};
+}
+
+export function useCheckThreadMembership( site: SiteDetails, conversation: string ) {
+	const client = useQueryClient();
+	const channelAction = useChannelAction();
+	const run = useSiteMemberAction( site );
+	return async () => {
+		const cached = client.getQueryData< SiteConversation >(
+			conversationKey( site.id, conversation )
+		);
+		const chat =
+			cached ??
+			( ( await channelAction( site, 'readChannelConversation', { conversation } ).catch(
+				() => null
+			) ) as SiteConversation | null );
+		const viewer = chat?.viewer;
+		if ( ! viewer?.startsWith( 'user:' ) ) return { legacy: !! chat && viewer === undefined };
+		const members = ( await run( 'members', { conversation } ) ) as SiteMembers;
+		return { legacy: false, viewer: directViewer( viewer, members ) };
+	};
+}
+
+export function useLeaveThread( site: SiteDetails, id: string, channelId: string ) {
+	const client = useQueryClient();
+	const run = useSiteMemberAction( site );
+	return useMutation( {
+		mutationKey: [ ...membershipKey( site.id ), id ],
+		mutationFn: async ( {
+			viewer,
+			beforeCleanup,
+		}: {
+			viewer: string;
+			beforeCleanup: BeforeCleanup;
+		} ) => {
+			await run( 'removeMember', { conversation: id, member: viewer } );
+			const ids = new Set( [ id ] );
+			await beforeCleanup( ids );
+			const key = channelsKey( site.id );
+			const scope = [ ...SITE_CONVERSATIONS_QUERY_KEY, site.id ];
+			const list = [ ...scope, 'list' ];
+			await Promise.all( [
+				client.cancelQueries( { queryKey: key, exact: true } ),
+				client.cancelQueries( { queryKey: list } ),
+			] );
+			client.setQueryData< SiteChannels | null >(
+				key,
+				( data ) =>
+					data && {
+						channels: data.channels.map( ( row ) =>
+							row.id === channelId
+								? { ...row, threads: row.threads.filter( ( thread ) => thread.id !== id ) }
+								: row
+						),
+						addedThreads: data.addedThreads.filter( ( row ) => row.id !== id ),
+					}
+			);
+			client.setQueriesData< SiteConversationSummary[] >(
+				{ queryKey: list },
+				( rows ) => rows?.filter( ( row ) => row.id !== id )
+			);
+			client.removeQueries( { queryKey: threadPagesKey( site.id, channelId ), exact: true } );
+			forgetConversations( client, site.id, ids );
+		},
+	} );
 }
 
 export function useSaveChannel() {
@@ -679,7 +806,7 @@ export function useSiteConversation( site: SiteDetails | undefined, conversation
 	const { data } = query;
 	useEffect( () => {
 		if ( siteId && data ) {
-			seen.set( seenKey( siteId, conversationId ), data.updatedAt ?? '' );
+			markSeen( siteId, conversationId, data.updatedAt ?? '' );
 		}
 	}, [ siteId, conversationId, data ] );
 	return query;

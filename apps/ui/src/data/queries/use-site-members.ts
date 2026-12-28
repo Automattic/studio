@@ -12,6 +12,22 @@ const membersKey = ( siteId: string | undefined, conversation: string, channel?:
 	...( channel ? [ channel ] : [] ),
 ];
 
+export function useSiteMemberAction( site: SiteDetails ) {
+	const connector = useConnector();
+	const remote = site.liveRemote!;
+	return ( action: SiteMemberAction, input: Record< string, string > ) =>
+		connector.runSitesAction( remote.provider, action, {
+			site: String( remote.site.id ),
+			...input,
+		} );
+}
+
+export const directViewer = ( viewer: string | null | undefined, members: SiteMembers ) =>
+	viewer?.startsWith( 'user:' ) &&
+	members.members.some( ( member ) => member.inherited === false && memberKey( member ) === viewer )
+		? viewer
+		: undefined;
+
 export const memberKey = ( { type, id }: Pick< SiteMember, 'type' | 'id' > ) =>
 	`${ type === 'bot' ? 'agent' : 'user' }:${ id }`;
 
@@ -64,13 +80,11 @@ export function useSiteMembers(
 	channel?: string,
 	parentChannel?: string
 ) {
-	const connector = useConnector();
+	const memberAction = useSiteMemberAction( site );
 	const queryClient = useQueryClient();
 	const queryKey = membersKey( site.id, conversation, channel );
-	const remote = site.liveRemote!;
 	const run = ( action: SiteMemberAction, input: Record< string, string > = {} ) =>
-		connector.runSitesAction( remote.provider, action, {
-			site: String( remote.site.id ),
+		memberAction( action, {
 			conversation,
 			...( channel && { channel } ),
 			...input,

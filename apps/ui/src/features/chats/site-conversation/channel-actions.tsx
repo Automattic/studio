@@ -1,18 +1,13 @@
 import { Menu, SidebarIconButton, ToolbarButton } from '@studio/ds';
 import { EllipsisVerticalIcon, TrashIcon } from '@studio/ds/icons';
-import { useRouter } from '@tanstack/react-router';
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState } from 'react';
 import { errorMessage, toast } from '@/data/app-messages';
-import { useForgetSidebarChats } from '@/data/queries/use-sidebar-pins';
-import {
-	useChannelDeletionSupport,
-	useCheckChannelAccess,
-	useDeleteChannel,
-} from '@/data/queries/use-site-conversations';
-import { clearComposerDraft, pendingComposerDraftSlot } from '@/features/composer';
+import { useCheckChannelAccess, useRemoveChannel } from '@/data/queries/use-site-conversations';
 import { ConfirmDialog } from '@/features/dialogs';
 import { ChannelDialog } from './channel-dialog';
+import { useForgetSiteChats } from './use-forget-site-chats';
+import { useLazyActionsMenu } from './use-lazy-actions-menu';
 import type { SiteDetails } from '@/data/core';
 import type { SiteChannel } from '@studio/providers';
 
@@ -27,16 +22,17 @@ export function ChannelActions( {
 } ) {
 	const check = useCheckChannelAccess();
 	const trigger = useRef< HTMLButtonElement >( null );
-	const request = useRef( 0 );
 	const [ editing, setEditing ] = useState( false );
 	const [ deleting, setDeleting ] = useState( false );
-	const remove = useDeleteChannel( site, channel );
-	const router = useRouter();
-	const forgetChats = useForgetSidebarChats();
-	const [ access, setAccess ] = useState< 'checking' | 'allowed' | 'denied' | 'error' >(
-		'checking'
-	);
-	const supportsDeletion = useChannelDeletionSupport( site, access === 'allowed' );
+	const remove = useRemoveChannel( site, channel );
+	const forgetChats = useForgetSiteChats( site.id );
+	const [ leaving, setLeaving ] = useState< string >();
+	const {
+		access,
+		menu,
+		trigger: triggerProps,
+	} = useLazyActionsMenu( () => check( site, channel ) );
+	const viewer = access?.viewer;
 	const label = sidebar
 		? sprintf(
 				/* translators: %s: channel name. */
@@ -46,24 +42,10 @@ export function ChannelActions( {
 		: __( 'Channel actions' );
 	return (
 		<>
-			<Menu.Root
-				modal={ false }
-				onOpenChange={ ( open ) => {
-					const current = ++request.current;
-					if ( ! open ) return;
-					setAccess( 'checking' );
-					void check( site, channel ).then(
-						( allowed ) => {
-							if ( current === request.current ) setAccess( allowed ? 'allowed' : 'denied' );
-						},
-						() => {
-							if ( current === request.current ) setAccess( 'error' );
-						}
-					);
-				} }
-			>
+			<Menu.Root modal={ false } { ...menu }>
 				<Menu.Trigger
 					ref={ trigger }
+					{ ...triggerProps }
 					render={
 						sidebar ? (
 							<SidebarIconButton icon={ <EllipsisVerticalIcon /> } label={ label } />
@@ -75,12 +57,12 @@ export function ChannelActions( {
 					}
 				/>
 				<Menu.Popup align="end">
-					{ access === 'allowed' ? (
+					{ access?.canUpdate ? (
 						<>
 							<Menu.Item onClick={ () => setEditing( true ) }>
 								{ __( 'Channel settings' ) }
 							</Menu.Item>
-							{ supportsDeletion && (
+							{ access.canDelete && (
 								<>
 									<Menu.Separator />
 									<Menu.Item
@@ -94,17 +76,45 @@ export function ChannelActions( {
 								</>
 							) }
 						</>
-					) : (
+					) : ! viewer ? (
 						<Menu.Item disabled>
-							{ access === 'checking'
-								? __( 'Checking access…' )
-								: access === 'error'
-								? __( 'Couldn’t check access' )
-								: __( 'No channel actions available' ) }
+							{ access ? __( 'No channel actions available' ) : __( 'Couldn’t check access' ) }
+						</Menu.Item>
+					) : null }
+					{ viewer && (
+						<Menu.Item disabled={ remove.pending } onClick={ () => setLeaving( viewer ) }>
+							{ __( 'Leave channel' ) }
 						</Menu.Item>
 					) }
 				</Menu.Popup>
 			</Menu.Root>
+			{ leaving && (
+				<ConfirmDialog
+					open
+					title={ sprintf(
+						/* translators: %s: channel name. */ __( 'Leave %s?' ),
+						channel.name || __( 'Untitled channel' )
+					) }
+					description={
+						channel.visibility === 'members'
+							? __(
+									"You won't see this channel or its threads anymore. Someone in it can add you back."
+							  )
+							: __(
+									'You’ll be removed as a member, but you can still read any chats that are open to everyone on the site.'
+							  )
+					}
+					confirmLabel={ __( 'Leave' ) }
+					returnFocus={ trigger }
+					onClose={ () => setLeaving( undefined ) }
+					onBackgroundError={ ( error ) =>
+						toast.error( __( 'Couldn’t leave the channel' ), {
+							description: errorMessage( error ),
+						} )
+					}
+					onConfirm={ () => remove.remove( forgetChats, leaving ) }
+				/>
+			) }
 			{ deleting && (
 				<ConfirmDialog
 					open
@@ -123,28 +133,7 @@ export function ChannelActions( {
 							description: errorMessage( error ),
 						} )
 					}
-					onConfirm={ () =>
-						remove.remove( async ( ids ) => {
-							const match = router.matchRoute(
-								{ to: '/sites/$siteId/conversations/$conversationId' },
-								{ pending: router.state.status === 'pending' }
-							);
-							if ( match && match.siteId === site.id && ids.has( match.conversationId ) ) {
-								await router.navigate( {
-									to: '/sites/$siteId',
-									params: { siteId: site.id },
-									replace: true,
-								} );
-							}
-							for ( const id of ids ) {
-								const key = `site-conversation:${ site.id }/${ id }`;
-								clearComposerDraft( key );
-								const draft = pendingComposerDraftSlot.getSnapshot();
-								if ( draft?.draftKey === key ) pendingComposerDraftSlot.clear( draft );
-							}
-							forgetChats( site.id, ids );
-						} )
-					}
+					onConfirm={ () => remove.remove( forgetChats ) }
 				/>
 			) }
 			{ editing && (

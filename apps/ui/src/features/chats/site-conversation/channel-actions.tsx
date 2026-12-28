@@ -57,33 +57,30 @@ export function ChannelActions( {
 					}
 				/>
 				<Menu.Popup align="end">
-					{ access?.canUpdate ? (
-						<>
-							<Menu.Item onClick={ () => setEditing( true ) }>
-								{ __( 'Channel settings' ) }
-							</Menu.Item>
-							{ access.canDelete && (
-								<>
-									<Menu.Separator />
-									<Menu.Item
-										destructive
-										disabled={ remove.pending }
-										onClick={ () => setDeleting( true ) }
-									>
-										<TrashIcon />
-										{ __( 'Delete channel' ) }
-									</Menu.Item>
-								</>
-							) }
-						</>
-					) : ! viewer ? (
-						<Menu.Item disabled>
-							{ access ? __( 'No channel actions available' ) : __( 'Couldn’t check access' ) }
-						</Menu.Item>
-					) : null }
+					{ access?.canUpdate && (
+						<Menu.Item onClick={ () => setEditing( true ) }>{ __( 'Channel settings' ) }</Menu.Item>
+					) }
 					{ viewer && (
 						<Menu.Item disabled={ remove.pending } onClick={ () => setLeaving( viewer ) }>
 							{ __( 'Leave channel' ) }
+						</Menu.Item>
+					) }
+					{ access?.canUpdate && access.canDelete && (
+						<>
+							<Menu.Separator />
+							<Menu.Item
+								destructive
+								disabled={ remove.pending }
+								onClick={ () => setDeleting( true ) }
+							>
+								<TrashIcon />
+								{ __( 'Delete channel' ) }
+							</Menu.Item>
+						</>
+					) }
+					{ ! access?.canUpdate && ! viewer && (
+						<Menu.Item disabled>
+							{ access ? __( 'No channel actions available' ) : __( 'Couldn’t check access' ) }
 						</Menu.Item>
 					) }
 				</Menu.Popup>

@@ -1,5 +1,7 @@
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { getPhpBinaryPath } from 'cli/lib/dependency-management/paths';
 
 // The folders holding nearly every file WordPress loads to install itself and to render a
 // page, in the order it needs them. A flat folder has subfolders WordPress rarely loads.
@@ -14,8 +16,10 @@ const WORDPRESS_PHP_FOLDERS = [
 	{ folder: 'wp-admin/includes', recursive: false },
 ];
 
-// libuv runs file calls on four threads by default, so more would only queue.
-const CONCURRENT_OPENS = 4;
+const PHP_PROCESSES = 4;
+
+const OPEN_FILES_FROM_STDIN =
+	'while ( ( $file = fgets( STDIN ) ) !== false ) { $handle = @fopen( rtrim( $file ), "rb" ); if ( $handle ) { fclose( $handle ); } }';
 
 async function listPhpFiles( folder: string, recursive: boolean ): Promise< string[] > {
 	try {
@@ -36,9 +40,13 @@ async function listPhpFiles( folder: string, recursive: boolean ): Promise< stri
  * opens the hundreds of files WordPress needs one by one, so on a new site, or after a
  * reboot, it spends most of a site start waiting. Later opens of a scanned file don't wait.
  * Runs alongside the site start: PHP benefits from every file this reaches first.
+ *
+ * PHP opens the files, not Node, because Studio's Defender prompt excludes PHP: people who
+ * accepted it would otherwise get scans that they don't have today.
  */
 export async function scanWordPressFilesAhead(
 	sitePath: string,
+	phpVersion: Parameters< typeof getPhpBinaryPath >[ 0 ],
 	signal: AbortSignal
 ): Promise< void > {
 	if ( process.platform !== 'win32' ) {
@@ -49,19 +57,21 @@ export async function scanWordPressFilesAhead(
 	for ( const { folder, recursive } of WORDPRESS_PHP_FOLDERS ) {
 		files.push( ...( await listPhpFiles( path.join( sitePath, folder ), recursive ) ) );
 	}
+	if ( signal.aborted ) {
+		return;
+	}
 
-	const remaining = files.values();
-	const openRemaining = async () => {
-		for ( const file of remaining ) {
-			if ( signal.aborted ) {
-				return;
-			}
-			try {
-				await ( await fs.promises.open( file ) ).close();
-			} catch {
-				// PHP reports a file it can't open if it needs it.
-			}
-		}
-	};
-	await Promise.all( Array.from( { length: CONCURRENT_OPENS }, openRemaining ) );
+	for ( let index = 0; index < PHP_PROCESSES; index++ ) {
+		const php = spawn( getPhpBinaryPath( phpVersion ), [ '-n', '-r', OPEN_FILES_FROM_STDIN ], {
+			signal,
+			stdio: [ 'pipe', 'ignore', 'ignore' ],
+			windowsHide: true,
+		} );
+		// The site start doesn't depend on this, and reports a PHP that can't run.
+		php.on( 'error', () => {} );
+		php.stdin.on( 'error', () => {} );
+		php.stdin.end(
+			files.filter( ( _file, position ) => position % PHP_PROCESSES === index ).join( '\n' )
+		);
+	}
 }

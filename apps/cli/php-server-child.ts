@@ -551,7 +551,7 @@ export async function startServer(
 	// configured credentials, and no Blueprint ran after it that could change them.
 	let credentialsJustInstalled = false;
 
-	void scanWordPressFilesAhead( config.sitePath, stopSignal );
+	void scanWordPressFilesAhead( config.sitePath, phpVersion, stopSignal );
 
 	try {
 		stopSignal.throwIfAborted();
@@ -882,7 +882,7 @@ async function ipcMessageHandler( packet: unknown ) {
 				const blueprintPhpVersion = resolveSupportedPhpVersion( blueprintConfig.phpVersion ?? '' );
 				const blueprint = blueprintConfig.blueprint;
 				const setUpSignal = abortController.signal;
-				void scanWordPressFilesAhead( blueprintConfig.sitePath, setUpSignal );
+				void scanWordPressFilesAhead( blueprintConfig.sitePath, blueprintPhpVersion, setUpSignal );
 				await preinstallingBlueprintPackages( blueprintConfig, blueprint, setUpSignal, async () => {
 					await ensureWpConfig(
 						blueprintConfig.sitePath,

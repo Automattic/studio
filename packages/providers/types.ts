@@ -42,6 +42,8 @@ export interface SiteAgentOptions {
 	client?: AgentClient;
 	// Who the message mentions.
 	mentions?: Mention[];
+	// What others said in the chat since the agent's last reply, which its site doesn't have.
+	missed?: string;
 }
 
 export interface ProviderConfigs {
@@ -1001,4 +1003,22 @@ export interface SiteMembers {
 	canUpdate: boolean;
 }
 
-export type SiteMemberAction = 'members' | 'updateMember';
+export type SiteMemberAction = 'members' | 'organizationMembers' | 'updateMember';
+
+export interface SiteApprovalChange {
+	// What the text is, when it isn't a replacement.
+	label?: string;
+	before?: string;
+	after: string;
+}
+
+// Something a bot asks to do, waiting for a decision.
+export interface SiteApproval {
+	id: string;
+	summary: string;
+	changes: SiteApprovalChange[];
+	canApprove: boolean;
+	canDecline: boolean;
+}
+
+export type SiteApprovalAction = 'approvals' | 'resolveApproval';

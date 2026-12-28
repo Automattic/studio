@@ -192,7 +192,10 @@ export function useSendToSiteConversation(
 				await refetch();
 			} catch ( cause ) {
 				const { data: latest } = await refetch();
-				throw new SendError( cause, hasMessage( latest, message.text, known ) );
+				throw new SendError( cause, hasMessage( latest, message.text, known ), async () => {
+					const { data: now } = await refetch( { throwOnError: true } );
+					return hasMessage( now, message.text, known );
+				} );
 			} finally {
 				setSending( ( current ) => current.filter( ( item ) => item.id !== id ) );
 			}
@@ -203,7 +206,9 @@ export function useSendToSiteConversation(
 export class SendError extends Error {
 	constructor(
 		cause: unknown,
-		readonly arrived: boolean
+		readonly arrived: boolean,
+		// Asks the site again, before the message is sent a second time.
+		readonly checkArrived: () => Promise< boolean >
 	) {
 		super( getErrorMessage( cause ) );
 	}

@@ -20,14 +20,14 @@ describe.skipIf( ! cliE2ePrerequisitesMet() )( 'CLI e2e: studio auth login', () 
 	let env: CliEnv | undefined;
 	let terminal: CliTerminal | undefined;
 
-	afterEach( () => {
+	afterEach( async () => {
 		terminal?.kill();
 		terminal = undefined;
 		if ( env ) {
-			cleanupCliEnv( env );
+			await cleanupCliEnv( env );
 			env = undefined;
 		}
-	} );
+	}, 60_000 );
 
 	it(
 		'keeps the token prompt on screen and signs in with the pasted token',

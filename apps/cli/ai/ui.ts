@@ -1253,6 +1253,11 @@ export class AiChatUI implements AiOutputAdapter {
 
 	set onInterrupt( fn: ( () => void ) | null ) {
 		this.interruptCallback = fn;
+		if ( fn && ! this._inAgentTurn ) {
+			// Another message, which can be stopped again.
+			this.wasInterrupted = false;
+			this.interruptionNoticeShown = false;
+		}
 		this.updateHints();
 	}
 
@@ -1590,6 +1595,14 @@ export class AiChatUI implements AiOutputAdapter {
 			this.showLoader( __( 'Connecting' ) );
 		} else if ( this.loaderVisible ) {
 			this.showLoader( randomThinkingMessage() );
+		}
+	}
+
+	setPreparingBots( preparing: boolean ): void {
+		if ( preparing ) {
+			this.showLoader( __( 'Getting your bots ready. This can take a minute.' ) );
+		} else {
+			this.setConnecting( false );
 		}
 	}
 

@@ -17,7 +17,6 @@ import { scaffoldThemeTool } from './scaffold-theme';
 import { sendFeedbackTool } from './send-feedback';
 import { createSkillTool } from './skill';
 import { createTakeScreenshotTool, takeScreenshotTool } from './take-screenshot';
-import { validateBlocksTool } from './validate-blocks';
 import { createWpCliTool, runWpCliTool } from './wp-cli';
 import { WPCOM_REQUEST_TOOL_NAME } from './wpcom-request';
 import type {
@@ -38,7 +37,6 @@ export const SITE_TOOL_DEFINITIONS: StudioToolDefinition[] = [
 	scaffoldThemeTool,
 	pickDesignTool,
 	composeSectionsTool,
-	validateBlocksTool,
 	takeScreenshotTool,
 	inspectDesignTool,
 	generateImagesTool,

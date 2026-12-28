@@ -98,5 +98,13 @@ export function seedWorkspace(
 	{ siteCount, chatsPerSite }: { siteCount: number; chatsPerSite: number }
 ) {
 	const sites = seedSites( session, siteCount );
-	return { sites, chatIds: seedChats( session, sites, chatsPerSite ) };
+	const chatIds = seedChats( session, sites, chatsPerSite );
+	// Which site owns each chat, for the launch's app data. Without it, no site lists its chats.
+	const aiSessionPlacements = Object.fromEntries(
+		chatIds.map( ( id, index ) => {
+			const site = sites[ Math.floor( index / chatsPerSite ) ];
+			return [ id, { kind: 'site', siteId: site.id, siteName: site.name, sitePath: site.path } ];
+		} )
+	);
+	return { sites, chatIds, aiSessionPlacements };
 }

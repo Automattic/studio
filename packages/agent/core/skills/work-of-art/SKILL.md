@@ -102,7 +102,7 @@ Load the `block-content` skill before writing any markup.
 - On a new multi-page site, build the other pages from `DESIGN.md` and the finished home page: the same type, colors, buttons, spacing and image treatment, with arrangements of their own. Each is designed like the home page: sections that use its full width, on its grounds, with text and pictures side by side, and its schedules, prices and lists set large. Reuse the classes in the theme's `assets/page.css` and crop nothing from the paintings. Make their images with `generate_images`, or an image tool of your own, following the `imagery` skill.
 - On a site that already had pages, those pages are part of the redesign. Take every published page, a post and the page that lists the posts, and look at each in the new theme. Keep their words and URLs, and give each the new design as above: its layout, type, buttons, form fields and lists. Copy the blocks and templates they need from the old theme into the new one and restyle them, so the new theme works on its own.
 - When the request needs a feature core blocks do not provide, such as a form, a shop or bookings, load the `plugin-recommendations` skill, install the plugin, and put its block in the painted section in place of the drawn control.
-- Validate what you write with `validate_blocks`.
+- Address any block issues reported by the file or post tools.
 
 ## 8. Check and polish
 

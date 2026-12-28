@@ -1,0 +1,204 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expect, it, vi } from 'vitest';
+import { getVisibleToasts } from '@/data/app-messages';
+import { createFakeConnector, makeSite, TEST_USER } from '@/test/fake-connector';
+import { renderWithProviders } from '@/test/render';
+import { BotsPanel } from './bots-panel';
+import type { OrganizationBot, SyncSite } from '@/data/core';
+
+const type = ( label: string, value: string ) =>
+	fireEvent.change( screen.getByLabelText( label ), { target: { value } } );
+const click = ( name: string ) =>
+	fireEvent.click( within( screen.getByRole( 'dialog' ) ).getByRole( 'button', { name } ) );
+
+it( 'adds, changes and deletes a bot', async () => {
+	let bots: OrganizationBot[] = [ { id: 'studio', name: 'WordPress Studio', answers: 'always' } ];
+	const connector = createFakeConnector(
+		{
+			user: TEST_USER,
+			sites: [ makeSite( { id: 'shop', name: 'Shop' } ), makeSite( { id: 'blog', name: 'Blog' } ) ],
+		},
+		{
+			getOrganizationBots: async () => bots,
+			saveOrganizationBot: async ( change ) => {
+				if ( 'answers' in change ) {
+					return ( bots = bots.map( ( bot ) =>
+						bot.id === change.id ? { ...bot, ...change } : bot
+					) );
+				}
+				if ( ! ( 'name' in change ) ) {
+					return ( bots = bots.map( ( bot ) =>
+						bot.id === change.id ? { ...bot, provider: change.provider, model: change.model } : bot
+					) );
+				}
+				const { id, name, job, sites, provider, model } = change;
+				bots = id
+					? bots.map( ( bot ) =>
+							bot.id === id ? { ...bot, name, job, sites, provider, model } : bot
+					  )
+					: [ ...bots, { id: 'ledger', name, job, sites, answers: 'mention' } ];
+				return bots;
+			},
+			deleteOrganizationBot: async ( id ) => ( bots = bots.filter( ( bot ) => bot.id !== id ) ),
+		}
+	);
+	renderWithProviders( <BotsPanel />, { connector } );
+	const add = await screen.findByRole( 'button', { name: 'Add bot' } );
+	await waitFor( () => expect( add ).toBeEnabled() );
+
+	// Alone, WordPress Studio's own agent has only its model to change.
+	expect( screen.getByRole( 'button', { name: 'Actions for WordPress Studio' } ) ).toBeVisible();
+	expect( screen.queryByRole( 'combobox' ) ).not.toBeInTheDocument();
+
+	fireEvent.click( add );
+	click( 'Add bot' );
+	expect( screen.getByLabelText( 'Name' ) ).toHaveAccessibleDescription( 'Enter a name' );
+	expect( screen.getByLabelText( 'What should it do?' ) ).toHaveAccessibleDescription(
+		'Say what it should do'
+	);
+	type( 'What should it do?', 'Track payments.' );
+	type( 'Name', 'wordpress studio' );
+	expect( screen.getByText( 'Another bot has this name' ) ).toBeVisible();
+	type( 'Name', 'Ledger' );
+	click( 'Add bot' );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( screen.getByText( 'Track payments.' ) ).toBeVisible();
+
+	const choose = async ( action: string, bot = 'Ledger' ) => {
+		fireEvent.click( screen.getByRole( 'button', { name: `Actions for ${ bot }` } ) );
+		fireEvent.click( await screen.findByRole( 'menuitem', { name: action } ) );
+	};
+	await choose( 'Edit', 'WordPress Studio' );
+	await userEvent.click( screen.getByRole( 'combobox', { name: 'Model' } ) );
+	await userEvent.click( await screen.findByRole( 'option', { name: 'Fast' } ) );
+	click( 'Save' );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( bots[ 0 ] ).toMatchObject( { answers: 'always', provider: 'wpcom', model: 'fast' } );
+
+	await choose( 'Edit' );
+	type( 'What should it do?', 'Send reminders.' );
+	await userEvent.click( screen.getByRole( 'checkbox', { name: 'All sites' } ) );
+	click( 'Save' );
+	expect( screen.getByRole( 'group', { name: 'Sites' } ) ).toHaveAccessibleDescription(
+		/Choose at least one site/
+	);
+	await userEvent.click( screen.getByRole( 'checkbox', { name: 'Shop' } ) );
+	await userEvent.click( screen.getByRole( 'combobox', { name: 'Model' } ) );
+	await userEvent.click( await screen.findByRole( 'option', { name: 'Fast' } ) );
+	click( 'Save' );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( screen.getByText( 'Send reminders.' ) ).toBeVisible();
+	expect( screen.getByText( 'Only on Shop' ) ).toBeVisible();
+	expect( bots[ 1 ] ).toMatchObject( { provider: 'wpcom', model: 'fast' } );
+
+	await userEvent.click( screen.getByRole( 'combobox', { name: 'When Ledger answers' } ) );
+	await userEvent.click( await screen.findByRole( 'option', { name: 'Every message' } ) );
+	await waitFor( () => expect( bots[ 1 ].answers ).toBe( 'always' ) );
+
+	await userEvent.click( screen.getByRole( 'combobox', { name: 'When Ledger answers' } ) );
+	await userEvent.click( await screen.findByRole( 'option', { name: 'When it fits a rule' } ) );
+	type( 'Which messages should it answer?', 'Questions about payments.' );
+	click( 'Save' );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( bots[ 1 ] ).toMatchObject( { answers: 'rule', rule: 'Questions about payments.' } );
+
+	await choose( 'Delete' );
+	fireEvent.click(
+		within( await screen.findByRole( 'alertdialog' ) ).getByRole( 'button', { name: 'Delete' } )
+	);
+	await waitFor( () => expect( screen.queryByText( 'Send reminders.' ) ).not.toBeInTheDocument() );
+} );
+
+it( 'sets the bots up with the first one, and keeps what was typed when that fails', async () => {
+	let fail = ( _error: Error ) => {};
+	const studio = { id: 'studio', name: 'WordPress Studio' };
+	const connector = createFakeConnector(
+		{ user: TEST_USER },
+		{
+			getOrganizationBots: async () => [ studio ],
+			saveOrganizationBot: vi
+				.fn()
+				.mockReturnValueOnce( new Promise( ( _, reject ) => ( fail = reject ) ) )
+				.mockImplementation( async ( { name, job } ) => [
+					{ ...studio, answers: 'always' },
+					{ id: 'ledger', name, job, answers: 'mention' },
+				] ),
+		}
+	);
+	renderWithProviders( <BotsPanel />, { connector } );
+	const add = await screen.findByRole( 'button', { name: 'Add bot' } );
+	await waitFor( () => expect( add ).toBeEnabled() );
+	fireEvent.click( add );
+	type( 'Name', 'Ledger' );
+	type( 'What should it do?', 'Track payments.' );
+	click( 'Add bot' );
+	expect( await screen.findByText( /can take a minute/ ) ).toBeVisible();
+
+	fail( new Error( 'fetch failed' ) );
+	expect( await screen.findByText( 'Couldn’t save bot' ) ).toBeVisible();
+	expect( screen.getByText( 'Couldn’t connect' ) ).toBeVisible();
+	expect( screen.queryByText( /can take a minute/ ) ).not.toBeInTheDocument();
+	click( 'Add bot' );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( screen.getByText( 'Track payments.' ) ).toBeVisible();
+} );
+
+it( 'reports a save that fails after its dialog was closed', async () => {
+	let fail = ( _error: Error ) => {};
+	const connector = createFakeConnector(
+		{ user: TEST_USER },
+		{
+			getOrganizationBots: async () => [ { id: 'studio', name: 'WordPress Studio' } ],
+			saveOrganizationBot: () => new Promise( ( _, reject ) => ( fail = reject ) ),
+		}
+	);
+	renderWithProviders( <BotsPanel />, { connector } );
+	const add = await screen.findByRole( 'button', { name: 'Add bot' } );
+	await waitFor( () => expect( add ).toBeEnabled() );
+	fireEvent.click( add );
+	type( 'Name', 'Ledger' );
+	type( 'What should it do?', 'Track payments.' );
+	click( 'Add bot' );
+	await screen.findByText( /can take a minute/ );
+	await userEvent.keyboard( '{Escape}' );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	// The panel says it's still saving, and takes no second change meanwhile.
+	expect( screen.getByRole( 'status' ) ).toHaveTextContent( /Saving your changes/ );
+	expect( add ).toHaveAttribute( 'aria-disabled', 'true' );
+	fail( new Error( 'fetch failed' ) );
+	await waitFor( () =>
+		expect( getVisibleToasts() ).toMatchObject( [
+			{ title: 'Couldn’t save bot', description: 'Couldn’t connect' },
+		] )
+	);
+} );
+
+it( 'lists the bots that live on each live site', async () => {
+	const connector = createFakeConnector(
+		{ user: TEST_USER, preferences: { multiplayer: true } },
+		{
+			listAccountSites: async ( provider ) =>
+				provider === 'wpcom'
+					? ( [
+							{
+								id: 123,
+								name: 'Franklin Works',
+								url: 'https://franklin.example.com',
+								syncSupport: 'syncable',
+								hostingFeatures: true,
+								agents: [ { id: 'site-agent', name: 'Franklin Jr.' } ],
+							},
+					  ] as SyncSite[] )
+					: [],
+			listConversationAgents: async () => [
+				{ id: 'franklin', name: 'Franklin Jr.' },
+				{ id: 'ledger', name: 'Ledger' },
+			],
+		}
+	);
+	renderWithProviders( <BotsPanel />, { connector } );
+	expect( await screen.findByText( 'Ledger' ) ).toBeVisible();
+	expect( screen.getByText( 'Franklin Jr.' ) ).toBeVisible();
+	expect( screen.getAllByText( 'Franklin Works' ) ).toHaveLength( 2 );
+} );

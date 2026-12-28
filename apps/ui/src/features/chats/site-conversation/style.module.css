@@ -15,23 +15,16 @@
 	display: contents;
 }
 
-.members section {
+.person {
+	min-block-size: var( --control-size );
+}
+
+.list {
 	display: grid;
-	gap: var( --space-2 );
+	gap: var( --space-1 );
 	font-size: var( --text-sm );
 }
 
-.members h3 {
-	font-weight: var( --font-weight-medium );
-}
-
-.members ul {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var( --space-1 ) var( --space-2 );
-}
-
-.members li,
 .name {
 	display: flex;
 	align-items: center;
@@ -40,8 +33,26 @@
 	overflow-wrap: anywhere;
 }
 
-.members li:not( :last-child ) > span:last-child::after {
-	content: ',';
+.botRow {
+	inline-size: 100%;
+	justify-content: flex-start;
+	padding-inline: 0;
+	border-inline-width: 0;
+	font-size: inherit;
+}
+
+.chevron {
+	margin-inline-start: auto;
+	color: var( --muted-foreground );
+	transition: rotate var( --motion-duration-disclosure ) var( --motion-ease-layout );
+}
+
+.botRow[aria-expanded='true'] .chevron {
+	rotate: 180deg;
+}
+
+.answers {
+	padding-block: var( --space-2 );
 }
 
 .bot {
@@ -51,4 +62,27 @@
 
 .details {
 	color: var( --muted-foreground );
+}
+
+.changes {
+	display: grid;
+	gap: var( --space-2 );
+	max-block-size: 320px;
+	overflow-y: auto;
+	font-size: var( --text-sm );
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.changes > div {
+	display: grid;
+	gap: var( --space-1 );
+}
+
+.changes del {
+	color: var( --muted-foreground );
+}
+
+.changes ins {
+	text-decoration: none;
 }

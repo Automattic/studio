@@ -1,34 +1,57 @@
+import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
+import { loadAiSession } from '@studio/agent/node/sessions/store';
+import { getSessionsDirectory } from '@studio/common/lib/well-known-paths';
+import { readSiteBots } from '@studio/common/sites/site-agents';
+import { readSite } from '@studio/common/sites/site-path';
+import { STUDIO_BOT } from '@studio/common/sites/bots';
+import {
+	botChangeSchema,
+	chatMembersInputSchema,
+	isOrganizationListed,
+	readOrganizationBots,
+} from '@studio/common/sites/organization-bots';
 import { __ } from '@wordpress/i18n';
 import { disconnectFromDaemon } from 'cli/lib/daemon-client';
 import {
+	deleteHomeBot,
 	ensureOrganizationHome,
+	getHomeChatMembers,
 	listOrganizationBots,
 	runOrganizationWpCli,
+	saveHomeBot,
+	stopOrganizationHome,
 } from 'cli/lib/organization-home';
+import { isServerRunning } from 'cli/lib/wordpress-server-manager';
 import { Logger, LoggerError } from 'cli/logger';
 import { StudioArgv } from 'cli/types';
 
 const logger = new Logger< string >();
 
 /**
- * Sets up the organization's hidden WordPress and lists its bots, or runs WP-CLI in it when given
- * arguments, which is how a bot is added for now.
+ * Updates the organization's hidden WordPress and lists its bots, or runs WP-CLI in it when given
+ * arguments.
  */
 export async function runCommand( wpCliArgs: string[] ): Promise< void > {
-	await ensureOrganizationHome( logger );
 	if ( wpCliArgs.length ) {
+		await ensureOrganizationHome( logger );
 		process.exitCode = await runOrganizationWpCli( wpCliArgs );
+		await listOrganizationBots();
+		return;
 	}
-	const bots = await listOrganizationBots();
-	if ( ! wpCliArgs.length ) {
-		logger.reportResult( bots );
+	// The first bot sets it up.
+	if ( ! ( await isOrganizationListed() ) ) {
+		logger.reportResult( [ { ...STUDIO_BOT, files: [] } ] );
+		return;
 	}
+	await ensureOrganizationHome( logger );
+	const saved = await readOrganizationBots();
+	logger.reportResult( saved.length ? saved : await listOrganizationBots() );
 }
 
 export const registerCommand = ( yargs: StudioArgv ) => {
 	return yargs.command( {
 		command: 'organization [wp-cli-args..]',
-		// What the apps run to list the bots: not for people.
+		// What the apps run to update the home after an update of their own: not for people.
 		describe: false,
 		builder: ( organizationYargs ) =>
 			organizationYargs
@@ -48,6 +71,137 @@ export const registerCommand = ( yargs: StudioArgv ) => {
 					error instanceof LoggerError
 						? error
 						: new LoggerError( __( 'Failed to list the organization’s bots' ), error )
+				);
+			} finally {
+				await disconnectFromDaemon();
+			}
+		},
+	} );
+};
+
+export const registerStopCommand = ( yargs: StudioArgv ) => {
+	return yargs.command( {
+		command: 'organization-stop',
+		// What the apps run when multiplayer is turned off: not for people.
+		describe: false,
+		builder: ( stopYargs ) => stopYargs.option( 'path', { hidden: true } ),
+		handler: async () => {
+			try {
+				await stopOrganizationHome();
+				logger.reportResult( [] );
+			} catch ( error ) {
+				logger.reportError(
+					error instanceof LoggerError
+						? error
+						: new LoggerError( __( 'Failed to stop the organization’s WordPress' ), error )
+				);
+			} finally {
+				await disconnectFromDaemon();
+			}
+		},
+	} );
+};
+
+export async function runBotCommand(
+	action: 'save' | 'delete',
+	change: {
+		id?: string;
+		name?: string;
+		job?: string;
+		answers?: string;
+		rule?: string;
+		provider?: string;
+		model?: string;
+		sites?: string[];
+	}
+): Promise< void > {
+	await ensureOrganizationHome( logger );
+	logger.reportResult(
+		action === 'save'
+			? await saveHomeBot( botChangeSchema.parse( change ) )
+			: await deleteHomeBot( change.id ?? '' )
+	);
+}
+
+export const registerMembersCommand = ( yargs: StudioArgv ) =>
+	yargs.command( {
+		command: 'organization-members',
+		describe: false,
+		builder: ( args ) =>
+			args
+				.option( 'input', { type: 'string', demandOption: true } )
+				.option( 'path', { hidden: true } ),
+		handler: async ( { input } ) => {
+			try {
+				const request = chatMembersInputSchema.parse( JSON.parse( input ) );
+				const session =
+					request.session && ( await loadAiSession( getSessionsDirectory(), request.session ) );
+				const home = session
+					? session.entries
+							.filter( ( entry ) => isStudioCustomEntryOfType( entry, 'studio.bot_turn' ) )
+							.reverse()
+							.find( ( entry ) => entry.data?.home?.sessionId === request.session )?.data?.home
+					: undefined;
+				if ( request.changes && ! session ) {
+					throw new Error( __( 'A chat is required to save changes.' ) );
+				}
+				const siteBots =
+					request.site &&
+					( await readSite( request.site ) ) &&
+					( await isServerRunning( request.site ) )
+						? await readSiteBots( request.site )
+						: [];
+				logger.reportResult(
+					await getHomeChatMembers( { ...request, chat: home?.chat, siteBots } )
+				);
+			} catch ( error ) {
+				logger.reportError( new LoggerError( __( 'Failed to load or save chat members' ), error ) );
+			} finally {
+				await disconnectFromDaemon();
+			}
+		},
+	} );
+
+export const registerBotCommand = ( yargs: StudioArgv ) => {
+	return yargs.command( {
+		command: 'organization-bot <action>',
+		// What the apps run to add, change and delete a bot: not for people.
+		describe: false,
+		builder: ( botYargs ) =>
+			botYargs
+				.positional( 'action', { choices: [ 'save', 'delete' ] as const, demandOption: true } )
+				.option( 'id', { type: 'string' } )
+				.option( 'name', { type: 'string' } )
+				.option( 'job', { type: 'string' } )
+				.option( 'answers', { type: 'string' } )
+				.option( 'rule', { type: 'string' } )
+				.option( 'provider', { type: 'string' } )
+				.option( 'model', { type: 'string' } )
+				// Site ids, separated by commas.
+				.option( 'sites', { type: 'string' } )
+				.option( 'path', { hidden: true } ),
+		handler: async ( { action, id, name, job, answers, rule, provider, model, sites } ) => {
+			try {
+				await runBotCommand( action, {
+					id,
+					name,
+					job,
+					answers,
+					rule,
+					provider,
+					model,
+					sites: sites?.split( ',' ),
+				} );
+			} catch ( error ) {
+				logger.reportError(
+					error instanceof LoggerError
+						? error
+						: new LoggerError(
+								action === 'save'
+									? __( 'Failed to save the bot' )
+									: __( 'Failed to delete the bot' ),
+								error
+						  )
 				);
 			} finally {
 				await disconnectFromDaemon();

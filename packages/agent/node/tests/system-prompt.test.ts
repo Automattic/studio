@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CLI_CLIENT } from '@studio/agent/core/clients';
 import { loadSkills } from '@studio/agent/core/skills';
+import { STUDIO_AGENT_FILE } from '@studio/agent/core/studio-agent-instructions';
 import { buildSystemPrompt } from '@studio/agent/core/system-prompt';
 import { resolveStudioTools, type StudioToolsOptions } from '@studio/agent/node/tools';
 import { createFakeHost } from './fake-host';
@@ -65,6 +66,17 @@ describe( 'buildSystemPrompt', () => {
 		const prompt = buildSystemPrompt( { bot: { name: 'Ledger', files: [] } } );
 		expect( prompt.startsWith( 'You are WordPress Studio, built by Automattic. ' ) ).toBe( true );
 		expect( prompt ).toContain( 'In this chat you are Ledger' );
+	} );
+
+	it( 'builds the Studio agent’s prompt like any other bot’s, with the instructions it ships with', () => {
+		const files = [ { filename: 'SOUL.md', layer: 'agent', content: 'Likes tea.' } ];
+		const bot = ( own: typeof files ) =>
+			buildSystemPrompt( { bot: { name: 'WordPress Studio', files: own } } );
+		const [ start, end ] = bot( files ).split( '<file name="SOUL.md"' );
+		const prompt = bot( [ STUDIO_AGENT_FILE, ...files ] );
+		expect( prompt.startsWith( `${ start }<file name="AGENT.md"` ) ).toBe( true );
+		expect( prompt.endsWith( end ) ).toBe( true );
+		expect( prompt ).toContain( '## Skill routing' );
 	} );
 
 	it( 'gives a bot the shared rules without Studio Code’s own instructions', () => {

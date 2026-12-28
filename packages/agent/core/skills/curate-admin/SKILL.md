@@ -158,7 +158,7 @@ Do this only for what the plan moves, because it changes pages the design depend
 
 1. take_screenshot the page and keep it as the reference.
 2. Create each item with `wp post create --post_type=<type> --post_status=publish --menu_order=<position> --post_title=…`, then `wp post meta update` for its fields, `wp post term set` for its terms and `wp media import … --featured_image --post_id=<id>` for its photo, one command per wp_cli call. Keep the page's order. A post type's fields fill its content themselves. With a custom `template`, pass the template's block markup as `--post_content`.
-3. Replace the static markup with a Query Loop that keeps the same wrapper blocks, classes and spacing, showing fields with Block Bindings, and use a Terms Query block for lists of categories. Load the `block-content` skill first and run validate_blocks on the result:
+3. Replace the static markup with a Query Loop that keeps the same wrapper blocks, classes and spacing, showing fields with Block Bindings, and use a Terms Query block for lists of categories. Load the `block-content` skill first:
 
 ```html
 <!-- wp:query {"queryId":1,"query":{"postType":"dish","perPage":100,"order":"asc","orderBy":"menu_order","inherit":false}} -->

@@ -14,6 +14,7 @@ import {
 	Field,
 	FieldContent,
 	FieldDescription,
+	FieldError,
 	FieldGroup,
 	FieldLabel,
 	FieldTitle,
@@ -30,7 +31,9 @@ import {
 } from '@studio/ds';
 import { ALL_SITE_AGENTS } from '@studio/providers';
 import { __, sprintf } from '@wordpress/i18n';
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { knownErrorDescription, showToast, toast } from '@/data/app-messages';
+import { useConnector } from '@/data/core';
 import { getRemoteSiteName } from '@/data/remote-site-name';
 import { useSiteInvites } from '@/data/queries/use-site-invites';
 import { CopyButton } from '@/features/clipboard';
@@ -42,7 +45,51 @@ const NEW_CHANNEL = 'new';
 
 // Invites people to a live site's channel and the bots there, by a link anyone can use or by email.
 export function SiteInvitesDialog( { site, onClose }: { site: SiteDetails; onClose: () => void } ) {
-	const { invites, create, cancel } = useSiteInvites( site );
+	const connector = useConnector();
+	// Closing the dialog doesn't stop what it asked the site for, so a notice says how that went.
+	const closed = useRef( false );
+	useEffect( () => {
+		closed.current = false;
+		return () => {
+			closed.current = true;
+		};
+	}, [] );
+	const { invites, create, cancel } = useSiteInvites( site, {
+		onCreated: ( { invite, url, email_sent: sent } ) => {
+			if ( ! closed.current ) return;
+			const id = `invite-${ invite.id }`;
+			const show = ( label: string ) =>
+				showToast( {
+					id,
+					intent: invite.email && ! sent ? 'warning' : 'success',
+					title: __( 'Invite ready' ),
+					description: describeInvite( invite, sent ),
+					// The site gives the link only once, so it stays after it's copied.
+					durationMs: 0,
+					action: {
+						label,
+						dismissOnSuccess: false,
+						onClick: async () => {
+							await connector.copyText( url );
+							show( __( 'Copied' ) );
+						},
+					},
+				} );
+			show( __( 'Copy link' ) );
+		},
+		onCreateError: ( error ) => {
+			if ( ! closed.current ) return;
+			toast.error( __( 'Couldn’t create invite' ), {
+				description: knownErrorDescription( error ),
+			} );
+		},
+		onCancelError: ( error ) => {
+			if ( ! closed.current ) return;
+			toast.error( __( 'Couldn’t cancel invite' ), {
+				description: knownErrorDescription( error ),
+			} );
+		},
+	} );
 	const created = create.data;
 	return (
 		<Dialog open onOpenChange={ ( open ) => ! open && onClose() }>
@@ -92,9 +139,15 @@ function InviteForm( { data, create }: { data: SiteInvites; create: Invites[ 'cr
 	const [ channelName, setChannelName ] = useState< string >( () => __( 'Team' ) );
 	const [ chosen, setChosen ] = useState( agents.length === 1 ? [ agents[ 0 ].id ] : [] );
 	const [ all, setAll ] = useState( false );
+	const [ submitted, setSubmitted ] = useState( false );
+	const channelInput = useRef< HTMLInputElement >( null );
 	const address = email.trim();
 	const isNew = channel === NEW_CHANNEL;
 	const sending = create.isPending;
+	const unnamed = isNew && ! channelName.trim();
+	const noBots = ! all && ! chosen.length;
+	const nameError = submitted && unnamed;
+	const botsError = submitted && noBots;
 	const accessOptions = [
 		{ value: 'chat', label: __( 'Can chat' ) },
 		{ value: 'edit', label: __( 'Can also edit the site' ) },
@@ -106,6 +159,9 @@ function InviteForm( { data, create }: { data: SiteInvites; create: Invites[ 'cr
 	const submit = ( event: FormEvent ) => {
 		event.preventDefault();
 		if ( sending ) return;
+		setSubmitted( unnamed || noBots );
+		if ( unnamed ) channelInput.current?.focus();
+		if ( unnamed || noBots ) return;
 		create.mutate( {
 			invite: {
 				channel: isNew ? { name: channelName.trim() } : Number( channel ),
@@ -137,14 +193,14 @@ function InviteForm( { data, create }: { data: SiteInvites; create: Invites[ 'cr
 				</Field>
 				{ address && (
 					<Field>
-						<FieldLabel>{ __( 'Access' ) }</FieldLabel>
+						<FieldLabel htmlFor={ `${ id }-access` }>{ __( 'Access' ) }</FieldLabel>
 						<Select
 							items={ accessOptions }
 							value={ access }
 							disabled={ sending }
 							onValueChange={ ( next ) => next && setAccess( next ) }
 						>
-							<SelectTrigger fullWidth aria-label={ __( 'Access' ) }>
+							<SelectTrigger id={ `${ id }-access` } fullWidth>
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
@@ -159,14 +215,14 @@ function InviteForm( { data, create }: { data: SiteInvites; create: Invites[ 'cr
 				) }
 				{ channels.length > 0 && (
 					<Field>
-						<FieldLabel>{ __( 'Channel' ) }</FieldLabel>
+						<FieldLabel htmlFor={ `${ id }-channels` }>{ __( 'Channel' ) }</FieldLabel>
 						<Select
 							items={ channelOptions }
 							value={ channel }
 							disabled={ sending }
 							onValueChange={ ( next ) => next && setChannel( next ) }
 						>
-							<SelectTrigger fullWidth aria-label={ __( 'Channel' ) }>
+							<SelectTrigger id={ `${ id }-channels` } fullWidth>
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
@@ -187,11 +243,23 @@ function InviteForm( { data, create }: { data: SiteInvites; create: Invites[ 'cr
 							value={ channelName }
 							maxLength={ 255 }
 							disabled={ sending }
+							ref={ channelInput }
+							aria-invalid={ nameError || undefined }
+							aria-describedby={ nameError ? `${ id }-channel-error` : undefined }
 							onChange={ ( event ) => setChannelName( event.target.value ) }
 						/>
+						{ nameError && (
+							<FieldError id={ `${ id }-channel-error` }>
+								{ __( 'Enter a channel name' ) }
+							</FieldError>
+						) }
 					</Field>
 				) }
-				<Field role="group" aria-labelledby={ `${ id }-bots` }>
+				<Field
+					role="group"
+					aria-labelledby={ `${ id }-bots` }
+					aria-describedby={ botsError ? `${ id }-bots-error` : undefined }
+				>
 					<FieldTitle id={ `${ id }-bots` }>{ __( 'Bots they can chat with' ) }</FieldTitle>
 					{ data.canInviteToAll && (
 						<Field orientation="horizontal">
@@ -229,6 +297,9 @@ function InviteForm( { data, create }: { data: SiteInvites; create: Invites[ 'cr
 							</FieldContent>
 						</Field>
 					) ) }
+					{ botsError && (
+						<FieldError id={ `${ id }-bots-error` }>{ __( 'Choose at least one bot' ) }</FieldError>
+					) }
 				</Field>
 			</FieldGroup>
 			{ create.error && (
@@ -238,18 +309,28 @@ function InviteForm( { data, create }: { data: SiteInvites; create: Invites[ 'cr
 				</Alert>
 			) }
 			<DialogFooter>
-				<DialogClose render={ <Button variant="outline" /> }>{ __( 'Cancel' ) }</DialogClose>
-				<Button
-					variant="accent"
-					type="submit"
-					loadingMode="replace"
-					loading={ sending }
-					disabled={ ( ! all && ! chosen.length ) || ( isNew && ! channelName.trim() ) }
-				>
+				<DialogClose render={ <Button variant="outline" disabled={ sending } /> }>
+					{ __( 'Cancel' ) }
+				</DialogClose>
+				<Button variant="accent" type="submit" loadingMode="replace" loading={ sending }>
 					{ address ? __( 'Send invite' ) : __( 'Create link' ) }
 				</Button>
 			</DialogFooter>
 		</form>
+	);
+}
+
+function describeInvite( invite: SiteInvite, sent: boolean ) {
+	if ( ! invite.email ) {
+		return __( 'Anyone with this link can join until it expires or you cancel it.' );
+	}
+	return sprintf(
+		sent
+			? /* translators: %s: email address. */
+			  __( 'Invite sent to %s. You can share the link too.' )
+			: /* translators: %s: email address. */
+			  __( 'Your site couldn’t send the email. Share this link with %s.' ),
+		invite.email
 	);
 }
 
@@ -261,25 +342,11 @@ function CreatedInvite( {
 	created: CreatedSiteInvite;
 	onAnother: () => void;
 } ) {
-	let message: string = __( 'Anyone with this link can join until it expires or you cancel it.' );
-	if ( invite.email && sent ) {
-		message = sprintf(
-			/* translators: %s: email address. */
-			__( 'Invite sent to %s. You can share the link too.' ),
-			invite.email
-		);
-	} else if ( invite.email ) {
-		message = sprintf(
-			/* translators: %s: email address. */
-			__( 'Your site couldn’t send the email. Share this link with %s.' ),
-			invite.email
-		);
-	}
 	return (
 		<>
 			<Alert variant={ invite.email && ! sent ? 'warning' : 'success' }>
 				<AlertTitle>{ __( 'Invite ready' ) }</AlertTitle>
-				<AlertDescription>{ message }</AlertDescription>
+				<AlertDescription>{ describeInvite( invite, sent ) }</AlertDescription>
 			</Alert>
 			<InputGroup>
 				<InputGroupInput readOnly value={ url } aria-label={ __( 'Invite link' ) } />

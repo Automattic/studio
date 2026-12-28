@@ -123,7 +123,7 @@ A bot's prompt has two parts. WordPress Studio builds it this way for the bots p
 
 **WordPress rules are checks, not instructions.** WordPress Studio checks what a bot changed and puts the result in front of the bot. When a bot writes blocks to a file or a post, they are checked as part of the same step. Checking what else a change did to the site, and whether its pages still render, is _(planned)_. Every bot that works on a site gets the same checks, so none of them needs a long prompt about WordPress.
 
-**A bot has tools for its own home.** It can update its own memory, use shared knowledge, and set up its automations _(planned)_. These are tools it calls directly, with the same limits as everything else it does, not commands listed in its instructions. It changes only its own files.
+**A bot has tools for its own home.** It can update its own memory, use shared knowledge, and set up its automations. These are tools it calls directly, with the same limits as everything else it does, not commands listed in its instructions. It changes only its own files.
 
 ## Creating bots
 
@@ -316,16 +316,16 @@ A bot also takes turns that nobody typed. An **automation** has three parts:
 
 After the dispatch it's an ordinary conversation. People can read it, reply and redirect the bot, and the bot can schedule its own follow-up in the same thread.
 
-**Rules** _(planned)_
+**Rules**
 
 - **Named author.** The message shows the automation as its author, never a person who didn't write it.
-- **Permissions.** An automation has an owner. Its turns get the narrower of the bot's permissions and the owner's. If the owner leaves the site, the automation pauses until someone takes it over.
+- **Permissions.** An automation has an owner. Its turns get the narrower of the bot's permissions and the owner's. If the owner leaves the site, the automation pauses until someone takes it over _(planned)_.
 - **Addressed.** A dispatch always names its bot, so the bot answers even under `mention`.
 - **Visible.** Every automation is listed on its bot, with its trigger, channel, last run and a way to pause it.
-- **Limited.** Each run counts toward the site's usage. An automation that keeps failing pauses and tells its owner.
+- **Limited.** An automation that keeps failing pauses, and the conversation says why. On a live site, each run counts toward the site's usage _(planned)_.
 - **Never silent.** When a run can't happen, for example because the site is out of AI credits, the conversation says so and how to fix it.
 
-**Creating one** _(planned)_**:** ask a bot in chat. It shows the schedule, the channel and the job, and a person confirms before it's switched on.
+**Creating one:** ask a bot in chat. It shows the schedule, the channel and the job, and a person confirms before it's switched on.
 
 Data Machine runs the triggers and steps, and Agents API dispatches the message. A reply can go to a chat on the site or out through a bridge such as Discord, and into a site's own channels _(planned)_.
 
@@ -379,7 +379,7 @@ The bot can't approve its own request, and a request can be given a time after w
 
 By default the person who asked and the site's admins can decide. Everyone in the conversation sees the request, and only someone who can decide gets the buttons. Agents API stores the requests, carries out approved ones, and adds each decision to the conversation as a message from the person who made it. The bot sees it on its next turn and on later ones, along with the other recent messages the site added.
 
-WordPress Studio shows requests in a live site's chats. Showing them in a local site's chats is _(planned)_.
+WordPress Studio shows requests in a live site's chats. Showing them in a local site's chats is _(in review)_ ([#7308](https://github.com/Automattic/studio/pull/7308)).
 
 **Approvals add permission. They don't take any away.** A bot that already has full access to a site, such as one with a shell, can still change it without asking. What limits a bot is its own access and the access of the person it answers.
 
@@ -471,21 +471,19 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] Who can chat with each live site's bot, in the Bots screen ([#7273](https://github.com/Automattic/studio/issues/7273))
 - [ ] Each bot's owner and runtime in the Bots screen, and installing a bot from it
 - [ ] Checks in place of WordPress rules in the prompt, taken in pieces from [#5146](https://github.com/Automattic/studio/pull/5146): what each change did to the site ([#6682](https://github.com/Automattic/studio/pull/6682), draft), and whether its pages still render ([#6602](https://github.com/Automattic/studio/pull/6602), draft)
-- [ ] Approvals in a local site's chats
+- [ ] Approvals in a local site's chats ([#7308](https://github.com/Automattic/studio/pull/7308)), then for the site's tools that bots made in WordPress Studio use ([#7285](https://github.com/Automattic/studio/pull/7285), draft)
 - [ ] The same "are you sure?" check for every bot, using the decision model WordPress.com hosts
 - [ ] A place for people to read, edit and add shared documents
-- [ ] Automations: the rules, creating one in chat, and the list on each bot
+- [ ] Automations on live sites: what happens when the owner leaves, and counting each run toward the site's usage
 
 **2. Live sites and the team.**
 
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
 - [ ] `#general` in every local site and organization, with earlier chats as its threads
-- [ ] The site preview beside a live site's channels and threads ([#7292](https://github.com/Automattic/studio/issues/7292))
 - [ ] Changing a bot's answering settings by asking it, in local chats
 - [ ] Channels linked to several sites and accounts
 - [ ] **Add bot** on a live site
-- [ ] Moving a bot from the computer to a server
 - [ ] Conversations with several bots and people on WordPress.com sites. The site decides who answers and WordPress.com runs each bot; this is on for a test site only
 - [ ] Automations that post in a site's own channels
 - [ ] The mobile app ([#6731](https://github.com/Automattic/studio/pull/6731), draft), with notifications

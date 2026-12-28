@@ -138,14 +138,17 @@ describe( 'process manager daemon client', () => {
 		'connectToDaemon() explains a daemon folder it is not allowed to write to (%s)',
 		async ( code ) => {
 			vi.stubEnv( 'DEV_CONFIG_DIR', '/studio-config' );
-			const { lock } = await import( 'proper-lockfile' );
-			vi.mocked( lock ).mockRejectedValueOnce(
-				Object.assign( new Error( `${ code }: mkdir 'pm-connection.lock'` ), { code } )
-			);
+			vi.doMock( '@studio/common/lib/lockfile', () => ( {
+				lockFileAsync: async () => {
+					throw Object.assign( new Error( `${ code }: mkdir 'pm-connection.lock'` ), { code } );
+				},
+				unlockFileAsync: async () => {},
+			} ) );
 			const { connectToDaemon } = await import( '../daemon-client' );
 
 			const error = await connectToDaemon().catch( ( reason ) => reason );
 			vi.unstubAllEnvs();
+			vi.doUnmock( '@studio/common/lib/lockfile' );
 
 			expect( error.message ).toContain( 'not allowed to open /studio-config.' );
 			// Without a cause, the CLI doesn't report the failure to Sentry.

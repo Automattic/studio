@@ -242,7 +242,7 @@ A private one-to-one chat with a bot is a conversation without a channel.
 
 ### Threads work like Discord's
 
-A site's channels work this way. WordPress Studio's sidebar lists each channel with its active threads, and selecting a channel opens its main conversation. Joining or leaving a thread, and a list of all of a channel's threads, are _(planned)_ there ([#7239](https://github.com/Automattic/studio/issues/7239)):
+A site's channels work this way. WordPress Studio's sidebar lists each channel with its active threads, and selecting a channel opens its main conversation. A channel's **Threads** list has all of them, and people join or leave a thread from its header. Starting a thread from a message is _(planned)_ ([#7241](https://github.com/Automattic/studio/issues/7241)):
 
 - **A channel has a main conversation** where people talk to each other, and threads for work on one thing.
 - **A bot answers in a thread by default.** When someone's message in the main conversation is for a bot, a thread starts from that message and the bot replies there. The channel stays readable, several jobs can run at once, and each bot turn has only its own thread to read.
@@ -464,10 +464,9 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
 - [ ] Channels that aren't tied to a site
 - [ ] Direct messages with a bot or a person in the sidebar
-- [ ] Choosing in the app where bots answer in a channel: a new thread, the main conversation, or only threads people start
+- [ ] Creating channels, changing their settings, including where bots answer, and starting a thread from a message ([#7241](https://github.com/Automattic/studio/issues/7241))
 - [ ] Adding people and bots to a single thread
 - [ ] All of a bot's answering settings, with names for the common ones, and changing them by asking the bot
-- [ ] Joining and leaving threads in the app, with only joined ones in the sidebar, and a list of all of a channel's threads ([#7239](https://github.com/Automattic/studio/issues/7239))
 - [ ] Channels linked to several sites and accounts
 - [ ] **Add bot** on a live site
 - [ ] Moving a bot from the computer to a server

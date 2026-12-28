@@ -17,9 +17,12 @@ import { STUDIO_BOT, isBotOnSite } from '@studio/common/sites/bots';
 import {
 	chatMemberPoliciesSchema,
 	isOrganizationListed,
+	readAutomations,
 	readOrganizationBots,
 	replaceFile,
+	saveAutomations,
 	saveOrganizationBots,
+	type Automation,
 	type BotChange,
 	type ChatMemberPolicies,
 	type ChatMembersInput,
@@ -42,7 +45,12 @@ import { getProcessName, setUpSite, startHiddenServer } from 'cli/lib/wordpress-
 import { ExpectedLoggerError } from 'cli/lib/logger-error';
 import { Logger } from 'cli/logger';
 import { HOME_HEADER, HOME_MU_PLUGIN } from './php';
-import type { Knowledge, MemoryChange, SiteBot } from '@studio/agent/core/system-prompt';
+import type {
+	Automations,
+	Knowledge,
+	MemoryChange,
+	SiteBot,
+} from '@studio/agent/core/system-prompt';
 
 // The plugins WordPress.com installs for a site's agent too. Data Machine brings the Agents API,
 // which keeps the bots, the chats' members and who answers. Intelligence keeps the knowledge the
@@ -310,6 +318,7 @@ async function askHome(
 			| 'moved'
 			| 'memory'
 			| 'knowledge'
+			| 'automations'
 			| 'turn'
 			| 'members';
 	} & Record< string, unknown >
@@ -318,7 +327,10 @@ async function askHome(
 	const response = await fetch( `http://localhost:${ port }/`, {
 		method: 'POST',
 		headers: { [ HOME_HEADER ]: secret },
-		body: JSON.stringify( input ),
+		body: JSON.stringify( {
+			...input,
+			timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+		} ),
 		signal: AbortSignal.timeout( 60_000 ),
 	} );
 	const body = await response.text();
@@ -354,7 +366,62 @@ export async function saveHomeBot( change: BotChange ): Promise< OrganizationBot
 
 /** Deletes a bot, its instructions and its memory. Resolves with the bots left. */
 export async function deleteHomeBot( id: string ): Promise< OrganizationBot[] > {
-	return askForBots( { id, do: 'delete' } );
+	return removeFromHome( { id, do: 'delete' } );
+}
+
+// Its automations stop with a bot that leaves the home.
+async function removeFromHome( input: { id: string; do: 'delete' | 'moved' } ) {
+	const bots = await askForBots( input );
+	if ( ( await readAutomations() ).some( ( { bot } ) => bot === input.id ) ) {
+		await changeAutomations( {} );
+	}
+	return bots;
+}
+
+/** Saves, pauses, resumes or deletes an automation, and resolves with those there are now. */
+export async function changeAutomations( change: {
+	save?: Partial< Automation >;
+	pause?: { id: string; paused: boolean };
+	delete?: string;
+} ): Promise< Automation[] > {
+	await ensureOrganizationHome( new Logger() );
+	return withLock( 'bots.lock', async () =>
+		saveAutomations( await askHome( { ...change, do: 'automations' } ) )
+	);
+}
+
+/** The automations of one bot, which can change no other's. A new one writes in this chat. */
+export function getBotAutomations( bot: string, chat: string ): Automations {
+	const find = async ( id: string ) => {
+		const found = ( await readAutomations() ).find( ( item ) => item.id === id );
+		if ( found?.bot !== bot ) {
+			throw new Error( `You have no automation ${ id }.` );
+		}
+		return found;
+	};
+	return {
+		list: async () => ( await readAutomations() ).filter( ( item ) => item.bot === bot ),
+		preview: async ( schedule ) => {
+			await ensureOrganizationHome( new Logger() );
+			return z
+				.array( z.number() )
+				.parse( await askHome( { preview: schedule, do: 'automations' } ) );
+		},
+		save: async ( id, change ) => {
+			if ( id ) await find( id );
+			await changeAutomations( {
+				save: { ...change, ...( id ? { id } : { bot, chat } ) },
+			} );
+		},
+		pause: async ( id, paused ) => {
+			await find( id );
+			await changeAutomations( { pause: { id, paused } } );
+		},
+		delete: async ( id ) => {
+			await find( id );
+			await changeAutomations( { delete: id } );
+		},
+	};
 }
 
 /** Moves a bot to a live site. It answers here until it has said hello there. */
@@ -365,7 +432,7 @@ export async function moveHomeBot( id: string, site: string ): Promise< Organiza
 	}
 	const bundle = z.record( z.string(), z.unknown() ).parse( await askHome( { id, do: 'export' } ) );
 	await addBotToSite( getProviderServices( provider ), identifier, { id, bundle }, APP_CLIENT );
-	return askForBots( { id, do: 'moved' } );
+	return removeFromHome( { id, do: 'moved' } );
 }
 
 /** Changes a section of one of a bot's own files. */
@@ -405,6 +472,8 @@ const homeTurnSchema = z.object( {
 	// The bot decides whether to answer, by its rule when it has one.
 	judge: z.boolean().optional(),
 	rule: z.string().optional(),
+	// What the bot is asked, which for an automation includes what its earlier steps found.
+	message: z.string().optional(),
 } );
 
 /** A reply the home asked for. Only the holder of its claim can end it. */
@@ -416,6 +485,17 @@ export interface EndedHomeTurn {
 	reply?: string;
 	mentions?: string[];
 }
+
+const nextTurnSchema = z.object( {
+	chat: z.string(),
+	turn: homeTurnSchema.nullable(),
+	// Whether Studio's agent answers when no bot does.
+	studioFallback: z.boolean(),
+	// For an automation: whether it was due, and whether it's paused now because it keeps failing.
+	due: z.boolean().optional(),
+	paused: z.boolean().optional(),
+	automations: z.unknown().optional(),
+} );
 
 /** Gets the home ready for a chat's turns. */
 export async function prepareHome(): Promise< void > {
@@ -468,22 +548,25 @@ export async function getHomeChatMembers(
 	return input.changes ? withLock( 'chat.lock', run ) : run();
 }
 
-/** Ends a turn, sends a message, or both, and resolves with the chat and whose turn is next. */
+/**
+ * Ends a turn, sends a message, or both, and resolves with the chat and whose turn is next. With an
+ * automation, it runs that if it's due, or counts how its turn ended.
+ */
 export async function takeHomeTurn( input: {
 	chat?: string;
 	session?: string;
 	ended?: EndedHomeTurn;
 	message?: string;
+	automation?: string;
 	mentions?: string[];
 	// The site the chat is on, which decides the bots in it.
 	site?: string;
 	// The bots of that site, which only this chat has.
 	siteBots?: { id: string; name: string; policy: Record< string, unknown > }[];
-} ): Promise< { chat: string; turn: HomeTurn | null; studioFallback: boolean } > {
-	return withLock( 'chat.lock', async () =>
-		z
-			.object( { chat: z.string(), turn: homeTurnSchema.nullable(), studioFallback: z.boolean() } )
-			.parse(
+} ): Promise< z.infer< typeof nextTurnSchema > > {
+	const ask = () =>
+		withLock( 'chat.lock', async () =>
+			nextTurnSchema.parse(
 				await askHome( {
 					...input,
 					do: 'turn',
@@ -493,7 +576,16 @@ export async function takeHomeTurn( input: {
 					ended: input.ended && { ...input.ended, mentions: input.ended.mentions ?? [] },
 				} )
 			)
-	);
+		);
+	if ( ! input.automation ) {
+		return ask();
+	}
+	// One at a time, so two apps never both run what's due.
+	return withLock( 'bots.lock', async () => {
+		const next = await ask();
+		await saveAutomations( next.automations );
+		return next;
+	} );
 }
 
 /** One of the bots, with its files as they are now. */

@@ -13,7 +13,7 @@ It describes how the system works, not the exact APIs. Anything marked _(planned
 Three rules describe the whole model:
 
 1. **An organization lives in one WordPress, its home.** It has people, bots, channels, knowledge and sites.
-2. **Bots and channels belong to the organization.** Either can be tied to a site.
+2. **Bots and channels belong to the organization or to one of its sites.** The organization's bots can work on all its sites. A site's own bots and channels stay with that site.
 3. **Each site decides who can do what on it.** Belonging to the organization doesn't give a person or a bot access to a site. For a site that isn't WordPress, the home decides; see [Sites and accounts that aren't WordPress](#sites-and-accounts-that-arent-wordpress).
 
 **For a business with one site, that site is the home.** There is nothing else to set up, and nobody sees the word organization. Any other arrangement is the same system with a different home:
@@ -32,7 +32,7 @@ Three rules describe the whole model:
 
 People and bots share channels, and a person mentions a bot to bring it in. WordPress Studio is where people create bots, talk to them and manage them.
 
-**This is where the whole app is heading.** WordPress Studio becomes a place like Slack or Discord, where people and bots run a business together: its WordPress sites, and also its social media and other accounts. The conversations are the app, the sidebar holds the organization's channels and their threads, and each channel lists the bots and people in it _(planned)_. Someone working alone gets the same app with just their bots in it.
+**This is where the whole app is heading.** WordPress Studio becomes a place like Slack or Discord, where people and bots run a business together: its WordPress sites, and also its social media and other accounts. The conversations are the app, the sidebar holds the organization's sites and channels with their threads, and each channel lists the bots and people in it _(planned)_. Someone working alone gets the same app with just their bots in it.
 
 A bot is closer to a teammate than to a chat window: it has a role, a place where it works, and a history other people can read.
 
@@ -217,7 +217,7 @@ Memory is what one bot has learned. **Knowledge** is what the whole organization
 
 ## Channels and threads
 
-**An organization has channels, and channels have threads. Sites aren't a level in between.** Sites and accounts sit beside the channels, as things the organization manages, and a channel can be linked to one, several or none. `#marketing` might cover the shop and its Instagram account, `#general` nothing in particular, and one site might come up in many channels. What a channel is about can change without moving its history.
+**A channel is on a site, or belongs to the whole organization. Either way, it has threads.** A site's channels are for work on that site, and are listed inside it. The organization's own channels are for everything else: `#marketing` might cover the shop and its Instagram account, and `#general` nothing in particular. Bots follow the same pattern: the organization's bots can join any of its channels, and a site's own bots join that site's.
 
 A channel can be linked to one WordPress site. It's chosen when the channel is created or in its settings. Linking it to several, or to other accounts, comes later _(planned)_. A link does two things:
 
@@ -248,7 +248,7 @@ A private one-to-one chat with a bot is a conversation without a channel.
 
 ### Threads work like Discord's
 
-A site's channels work this way. WordPress Studio's sidebar lists each channel with its active threads, and selecting a channel opens its main conversation. A channel's **Threads** list has all of them, and people join or leave a thread from its header. **Start thread** on a message opens one, and a message has at most one. **+** next to **Channels** makes a channel, and a channel's menu changes its name, who can see it and where bots answer, for people the site allows. They can also delete it there, with its threads and messages:
+A site's channels work this way. WordPress Studio's sidebar lists each channel with its active threads, and selecting a channel opens its main conversation. A channel's **Threads** list has all of them, and people join or leave a thread from its header. **Start thread** on a message opens one, and a message has at most one. **New channel** in a site's menu makes one, and a channel's menu changes its name, who can see it and where bots answer, for people the site allows. They can also delete it there, with its threads and messages:
 
 - **A channel has a main conversation** where people talk to each other, and threads for work on one thing.
 - **A bot answers in a thread by default.** When someone's message in the main conversation is for a bot, a thread starts from that message and the bot replies there. The channel stays readable, several jobs can run at once, and each bot turn has only its own thread to read.
@@ -406,7 +406,7 @@ A bot is told which surface it is replying in, so it can adapt how it writes.
 
 ## In WordPress Studio
 
-- **Sidebar:** the organization at the top, then its channels with their threads. Someone with several organizations switches between them there. Bots and people aren't listed in the sidebar. Bots are added and changed in the Bots screen. A one-to-one chat with a bot or a person gets its own row once it's started _(planned)_. Each local site has one channel, and a live site shares it with its connected copy on the person's computer, as **Live** and **Local**. A live site's own channels are listed beside it. Those don't have to be about a site. On the person's computer, channels without a site are _(planned)_. Each site keeps the channel it has, so nothing moves, and that channel can be renamed, linked to something else or joined by others about the same site.
+- **Sidebar:** the organization at the top, then its own channels _(planned)_, then its sites. Each site has its chats and its channels inside it, and each channel has its threads _(in review)_. Sites look the same as without bots, with an icon for a live site and another for one on this computer. Someone with several organizations switches between them at the top. Bots and people aren't listed in the sidebar. Bots are added and changed in the Bots screen. A one-to-one chat with a bot or a person gets its own row once it's started _(planned)_.
 - **Sites:** a screen with every site the organization manages, where people add a site and open it. It becomes **Sites and accounts** once the first kind of account can be connected, so the name never promises something that isn't there.
 - **Organization switcher:** appears only for someone who belongs to two or more.
 - **Conversation header:** the conversation's members, each bot with its policy. Whether each bot is online is _(planned)_.
@@ -471,6 +471,7 @@ Bots come first, and channels and teammates follow. The app ends up [like Slack 
 
 - [ ] **Invite people** for WordPress.com sites ([#7098](https://github.com/Automattic/studio/pull/7098), draft)
 - [ ] The team channel, and invites from the conversation, which also let the person read shared documents
+- [ ] Channels inside their site in the sidebar ([#7275](https://github.com/Automattic/studio/issues/7275))
 - [ ] Channels without a site on the person's computer ([#7271](https://github.com/Automattic/studio/issues/7271))
 - [ ] Changing a bot's answering settings by asking it, in local chats
 - [ ] Channels linked to several sites and accounts
@@ -537,7 +538,7 @@ Someone who already uses Claude Code or Codex can bring it into a conversation a
 Settled in December 2026. Changing one takes a reason, recorded here.
 
 1. **A bot belongs to an organization, and an organization lives in one WordPress.** There is no separate kind of bot for sites and no global level above organizations. With one site, that site is the home. A separate home is added only when it's needed, for example for several sites, or to keep the bots off the public site.
-2. **The hierarchy is organization → channel → thread.** Sites and accounts belong to the organization beside its channels, not above them. A channel can be linked to any of them, or none. An organization manages more than sites, and putting channels inside sites would leave its other work without a place.
+2. **A channel is inside a site, or directly in the organization.** A flat list of channels beside the sites didn't show which site a channel was on. Work that isn't about one site, such as a social media account, has the organization's own channels. This matches bots: some work across the organization, and some belong to one site.
 3. **No bot replaces another.** WordPress Studio's agent is there by default and stays when others are added. Each bot does its own job, which can include building and design, and answers according to its response policy. One can become the main bot in practice through its policies, but there is no such setting.
 4. **Local sites don't each get a bot.** WordPress Studio's agent works on all of them, and more bots are added when there is a job for them.
 5. **Only admins create bots.** A bot can hold tools and spend money. Anyone allowed to can bring their own bot, which answers only them.
@@ -554,7 +555,7 @@ Settled in December 2026. Changing one takes a reason, recorded here.
 16. **Start with the basics and iterate.** Extra screens, such as one list of everything waiting for approval, wait until people are using the basics.
 17. **Being in an organization means having been added to it.** An account on the home isn't enough, so a public site's subscribers and customers never see its channels.
 18. **Threads work like Discord's.** They are named conversations listed under their channel. By default a bot's work happens in one, not in the channel's main conversation.
-19. **The sidebar lists places, like Discord:** the organization, then its channels and their threads. Sites, and later accounts, have their own screen. Bots and people are together in each channel's member list, with a filter for either. In the sidebar, a list of them would grow with the team and only be a shortcut to starting a chat.
+19. **The sidebar lists places:** the organization's channels, then its sites with their channels and threads. Only a channel has a `#`. Bots and people are together in each channel's member list, with a filter for either. In the sidebar, a list of them would grow with the team and only be a shortcut to starting a chat.
 20. **External bots come last.** The plumbing supports them, and WordPress Studio has no screen for adding one. See [External bots](#external-bots).
 21. **WordPress Studio's agent is a bot like any other, and no bot inherits its instructions.** Every bot shares a short prompt about its tools and sites. Everything else belongs to one bot.
 22. **WordPress Studio's opinions are defaults.** How people use channels, threads, members and bots is theirs to change. Only permissions are fixed, by each site.

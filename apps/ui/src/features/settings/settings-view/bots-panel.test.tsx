@@ -24,6 +24,7 @@ const LIVE_SITE = {
 it( 'adds, changes and deletes a bot', async () => {
 	let bots: OrganizationBot[] = [ { ...STUDIO_BOT, answers: 'always' } ];
 	const picture = 'data:image/png;base64,aWNvbg==';
+	const readPolicy = { mode: 'allow', tools: [], categories: [ 'studio-own', 'studio-read' ] };
 	const connector = createFakeConnector(
 		{
 			user: TEST_USER,
@@ -42,11 +43,17 @@ it( 'adds, changes and deletes a bot', async () => {
 						bot.id === change.id ? { ...bot, provider: change.provider, model: change.model } : bot
 					) );
 				}
-				const { id, name, job, sites, provider, model, icon } = change;
+				const { id, name, job, sites, provider, model, icon, tools } = change;
+				const saved = bots.find( ( bot ) => bot.id === id )?.toolPolicy;
+				const toolPolicy = Array.isArray( tools )
+					? { mode: 'allow', tools, categories: [] }
+					: tools
+					? { all: undefined, read: readPolicy, chat: undefined }[ tools ]
+					: saved;
 				bots = id
 					? bots.map( ( bot ) =>
 							bot.id === id
-								? { ...bot, name, job, sites, provider, model, icon: icon ?? bot.icon }
+								? { ...bot, name, job, sites, provider, model, toolPolicy, icon: icon ?? bot.icon }
 								: bot
 					  )
 					: [ ...bots, { id: 'ledger', name, job, sites, icon, answers: 'mention' } ];
@@ -128,6 +135,8 @@ it( 'adds, changes and deletes a bot', async () => {
 		/Choose at least one site/
 	);
 	await userEvent.click( screen.getByRole( 'checkbox', { name: 'Shop' } ) );
+	await userEvent.click( screen.getByRole( 'combobox', { name: 'Tools' } ) );
+	await userEvent.click( await screen.findByRole( 'option', { name: 'Look only' } ) );
 	await userEvent.click( screen.getByRole( 'combobox', { name: 'Model' } ) );
 	await userEvent.click( await screen.findByRole( 'option', { name: 'Fast' } ) );
 	click( 'Save' );
@@ -135,7 +144,37 @@ it( 'adds, changes and deletes a bot', async () => {
 	const editedRow = screen.getByText( 'Send reminders.' ).closest( '[data-settings-row]' );
 	expect( editedRow?.querySelector( '[data-initial]' ) ).toHaveAttribute( 'data-initial', 'L' );
 	expect( screen.getByText( 'Only on Shop' ) ).toBeVisible();
-	expect( bots[ 1 ] ).toMatchObject( { provider: 'wpcom', model: 'fast' } );
+	expect( bots[ 1 ] ).toMatchObject( {
+		provider: 'wpcom',
+		model: 'fast',
+		toolPolicy: readPolicy,
+	} );
+	await choose( 'Edit' );
+	expect( screen.getByRole( 'combobox', { name: 'Tools' } ) ).toHaveTextContent( 'Look only' );
+
+	// Picking starts from what the bot has now, and a save changes only what was touched.
+	await userEvent.click( screen.getByRole( 'combobox', { name: 'Tools' } ) );
+	await userEvent.click( await screen.findByRole( 'option', { name: 'Custom' } ) );
+	expect( screen.getByRole( 'checkbox', { name: 'Read and search files' } ) ).toBeChecked();
+	const commands = screen.getByRole( 'checkbox', { name: 'Run commands on this computer' } );
+	expect( commands ).not.toBeChecked();
+	await userEvent.click( commands );
+	expect( screen.getByText( /can do anything on this computer/ ) ).toBeVisible();
+	await userEvent.click( commands );
+	await userEvent.type( screen.getByRole( 'searchbox', { name: 'Search tools' } ), 'files' );
+	expect( screen.queryByRole( 'checkbox', { name: 'Look at pages' } ) ).not.toBeInTheDocument();
+	await userEvent.click( screen.getByRole( 'checkbox', { name: 'Read and search files' } ) );
+	click( 'Save' );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	const { tools: picked } = bots[ 1 ].toolPolicy as { tools: string[] };
+	expect( picked ).toContain( 'need_for_speed' );
+	expect( picked ).not.toContain( 'Read' );
+	expect( picked ).not.toContain( 'Bash' );
+	await choose( 'Edit' );
+	expect( screen.getByRole( 'combobox', { name: 'Tools' } ) ).toHaveTextContent( 'Custom' );
+	click( 'Save' );
+	await waitFor( () => expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument() );
+	expect( bots[ 1 ].toolPolicy ).toMatchObject( { tools: picked } );
 
 	await userEvent.click( screen.getByRole( 'combobox', { name: 'When Ledger answers' } ) );
 	await userEvent.click( await screen.findByRole( 'option', { name: 'Every message' } ) );

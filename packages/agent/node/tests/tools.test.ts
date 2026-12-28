@@ -385,7 +385,14 @@ describe( 'Studio AI MCP tools', () => {
 						tag: 'a',
 						classes: [ 'wp-block-button__link', 'wp-element-button' ],
 						boundingBox: { x: 0, y: 0, width: 120, height: 44 },
-						computedStyle: { 'background-color': 'rgb(0, 0, 0)' },
+						computedStyle: {
+							position: 'static',
+							'margin-top': '0px',
+							'padding-top': '12px',
+							'background-color': 'rgb(0, 0, 0)',
+							'border-style': 'none',
+							'border-color': 'rgb(17, 17, 17)',
+						},
 						ancestors: [ 'div.wp-block-button' ],
 					},
 				],
@@ -415,9 +422,10 @@ describe( 'Studio AI MCP tools', () => {
 		expect( parsed.viewport ).toBe( 'desktop' );
 		expect( parsed.viewportWidth ).toBe( 1040 );
 		expect( parsed.selectors[ 0 ].matchCount ).toBe( 1 );
-		expect( parsed.selectors[ 0 ].matches[ 0 ].computedStyle[ 'background-color' ] ).toBe(
-			'rgb(0, 0, 0)'
-		);
+		expect( parsed.selectors[ 0 ].matches[ 0 ].computedStyle ).toEqual( {
+			'padding-top': '12px',
+			'background-color': 'rgb(0, 0, 0)',
+		} );
 		expect( parsed.hover ).toBeUndefined();
 		expect( page.hover ).not.toHaveBeenCalled();
 		expect( page.close ).toHaveBeenCalled();

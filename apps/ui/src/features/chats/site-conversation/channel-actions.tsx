@@ -1,4 +1,4 @@
-import { Menu, SidebarIconButton, ToolbarButton } from '@studio/ds';
+import { Menu, SidebarIconButton, Spinner, ToolbarButton } from '@studio/ds';
 import { EllipsisVerticalIcon, TrashIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
 import { useRef, useState } from 'react';
@@ -124,6 +124,7 @@ function LiveChannelActions( {
 	const [ leaving, setLeaving ] = useState< string >();
 	const {
 		access,
+		checking,
 		menu,
 		trigger: triggerProps,
 	} = useLazyActionsMenu( () => check( site, channel ) );
@@ -175,7 +176,12 @@ function LiveChannelActions( {
 					) }
 					{ ! access?.canUpdate && ! viewer && (
 						<Menu.Item disabled>
-							{ access ? __( 'No channel actions available' ) : __( 'Couldn’t check access' ) }
+							{ checking && <Spinner /> }
+							{ checking
+								? __( 'Checking access…' )
+								: access
+								? __( 'No channel actions available' )
+								: __( 'Couldn’t check access' ) }
 						</Menu.Item>
 					) }
 				</Menu.Popup>

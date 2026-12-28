@@ -55,6 +55,7 @@ import { getSiteDisplayName } from '@/data/site-display-name';
 import { AgentAvatar } from '@/lib/agent-avatar';
 import { AutomationsGroup } from './automations-group';
 import { BotAvatar } from './bot-avatar';
+import { useBotToolsField } from './bot-tools-field';
 import { SettingsGroup, SettingsRow, SettingsSelect } from './rows';
 import styles from './style.module.css';
 import type { OrganizationBot, SiteDetails } from '@/data/core';
@@ -258,6 +259,7 @@ function BotFormDialog( {
 	const picture = icon ?? bot?.icon;
 	const pictureLabel = picture ? __( 'Change bot picture' ) : __( 'Choose bot picture' );
 	const model = useBotModelField( bot, save.isPending );
+	const tools = useBotToolsField( bot?.toolPolicy, save.isPending );
 	const sites = useBotSites();
 	const [ allSites, setAllSites ] = useState( ! bot?.sites );
 	const [ chosen, setChosen ] = useState( bot?.sites ?? [] );
@@ -309,6 +311,7 @@ function BotFormDialog( {
 									job: job.trim(),
 									icon,
 									...model.choice,
+									tools: tools.tools,
 									sites: allSites ? undefined : chosenSites,
 								},
 								{ onSuccess: onClose }
@@ -410,6 +413,7 @@ function BotFormDialog( {
 						<FieldError id={ `${ id }-job-error` }>{ jobError }</FieldError>
 					</Field>
 					{ model.field }
+					{ tools.field }
 					<Field
 						role="group"
 						aria-labelledby={ `${ id }-sites` }

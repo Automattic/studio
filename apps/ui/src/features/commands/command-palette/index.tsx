@@ -23,7 +23,7 @@ import { useOpenSettings } from '@/data/use-open-settings';
 import { useSessionUIDispatch, useSessionPreviewUI } from '@/data/use-session-ui';
 import { setAnnotating, useSiteAnnotations } from '@/features/annotations';
 import { useChatActions } from '@/features/chats';
-import { getSiteCommands } from '@/features/commands/site-commands';
+import { getPreviewCommands, getSiteCommands } from '@/features/commands/site-commands';
 import { getChatCommands, getSiteNavigationCommands } from '@/features/commands/studio-commands';
 import { useAppCommands } from '@/features/commands/use-app-commands';
 import { useSettingCommands } from '@/features/commands/use-setting-commands';
@@ -56,7 +56,8 @@ export function CommandPalette( {
 	threadSite?: SiteDetails;
 } ) {
 	const open = useCommandPaletteOpen();
-	const { sites, ...appCommands } = useAppCommands( site?.id );
+	const { sites, ...appCommands } = useAppCommands( site?.id ?? threadSite?.id );
+	const dispatch = useSessionUIDispatch();
 	const { command: confirmationCommand } = useChatConfirmationCommand( session, draftSiteId );
 	const multiplayer = useUserPreferences().data?.multiplayer;
 	const connector = useConnector();
@@ -65,9 +66,11 @@ export function CommandPalette( {
 	const conversation = useCachedSiteConversation( siteId, conversationId );
 	const openChat = useOpenOrganizationChat();
 	const revealChat = useRevealSiteChat();
+	const previewSite = conversationId ? threadSite : undefined;
+	const annotations = useSiteAnnotations( previewSite?.id );
 	const live = threadSite?.liveRemote;
 	const { channel } = useConversationChannel(
-		conversationId ? threadSite : undefined,
+		previewSite,
 		conversationId ?? '',
 		conversation?.channelId
 	);
@@ -103,8 +106,8 @@ export function CommandPalette( {
 	useEffect( () => {
 		if ( multiplayer ) return connector.onNewChat( () => onNewThread() );
 	}, [ connector, multiplayer ] );
-	const commands =
-		multiplayer && canStartThread
+	const commands = [
+		...( multiplayer && canStartThread
 			? [
 					{
 						id: 'new-thread',
@@ -113,9 +116,18 @@ export function CommandPalette( {
 						icon: SquarePenIcon,
 						run: newThread,
 					},
-					...appCommands.commands,
 			  ]
-			: appCommands.commands;
+			: [] ),
+		...appCommands.commands,
+		...( open && previewSite && panelShown && ! site
+			? getPreviewCommands(
+					previewSite,
+					annotations.active,
+					() => dispatch( { type: 'preview/reload' } ),
+					( active ) => setAnnotating( previewSite.id, active )
+			  )
+			: [] ),
+	];
 
 	// Takes the place of a replaceable dialog (Settings, Add site); other dialogs keep ⌘K.
 	useEffect( () => {

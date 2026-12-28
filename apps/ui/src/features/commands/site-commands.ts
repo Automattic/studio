@@ -27,6 +27,34 @@ import type {
 	useSiteManagementActions,
 } from '@/features/sites';
 
+export function getPreviewCommands(
+	site: SiteDetails,
+	annotating: boolean,
+	reload: () => void,
+	annotate: ( active: boolean ) => void
+): PaletteCommand[] {
+	return [
+		{
+			id: 'reload',
+			group: 'commands',
+			scope: 'site',
+			label: __( 'Reload' ),
+			icon: RotateCwIcon,
+			keywords: [ __( 'Refresh' ) ],
+			run: reload,
+		},
+		{
+			id: 'annotate',
+			group: 'commands',
+			scope: 'site',
+			label: annotating ? __( 'Exit annotations' ) : __( 'Annotate' ),
+			icon: SelectIcon,
+			description: getSiteDisplayName( site.name ),
+			run: () => annotate( ! annotating ),
+		},
+	];
+}
+
 export function getSiteCommands( {
 	site,
 	panelShown,
@@ -206,28 +234,7 @@ export function getSiteCommands( {
 				} )
 			),
 		...( panelShown && site.running
-			? [
-					{
-						id: 'reload',
-						group: 'commands' as const,
-						label: __( 'Reload' ),
-						icon: RotateCwIcon,
-						keywords: [ __( 'Refresh' ) ],
-						run: reloadPreview,
-					},
-			  ]
-			: [] ),
-		...( panelShown && site.running
-			? [
-					{
-						id: 'annotate',
-						group: 'commands' as const,
-						label: annotating ? __( 'Exit annotations' ) : __( 'Annotate' ),
-						icon: SelectIcon,
-						description,
-						run: () => annotate( ! annotating ),
-					},
-			  ]
+			? getPreviewCommands( site, annotating, reloadPreview, annotate )
 			: [] ),
 		{
 			id: 'publish',

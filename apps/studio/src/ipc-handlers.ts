@@ -127,15 +127,27 @@ import { getSiteBrowserUrl } from '@studio/common/lib/user-settings/site-browser
 import { readPreferredTerminal } from '@studio/common/lib/user-settings/user-preferences';
 import { undoSessionImage } from '@studio/common/sites/gallery-edit';
 import {
+	automationChangeSchema,
+	changeOrganizationAutomation as changeAutomation,
 	deleteOrganizationBot as deleteBot,
+	getOrganizationAutomations as listAutomations,
+	moveOrganizationBot as moveBot,
 	getOrganizationBots as listOrganizationBots,
 	getOrganizationChatMembers as organizationChatMembers,
 	chatMembersInputSchema,
 	type ChatMembersInput,
 	saveOrganizationBot as saveBot,
+	type Automation,
+	type AutomationChange,
 	type BotChange,
 	type ListedBot,
 } from '@studio/common/sites/organization-bots';
+import {
+	getOrganizationChannels as listOrganizationChannels,
+	changeOrganizationChannel as changeChannel,
+	organizationChannelChangeSchema,
+	type OrganizationChannelChange,
+} from '@studio/common/sites/organization-channels';
 import { getProcessManagerHome, getSessionsDirectory } from '@studio/common/lib/well-known-paths';
 import { readBlueprintSource } from '@studio/common/sites/blueprint-source';
 import { getSiteEditOptions } from '@studio/common/sites/edit';
@@ -322,6 +334,7 @@ export {
 	setUserPreferences,
 } from 'src/modules/user-settings/lib/ipc-handlers';
 
+export { notifySiteMentions } from 'src/lib/site-mention-notifications';
 export { importSite, exportSite } from 'src/modules/import-export/lib/ipc-handlers';
 
 export async function recordAnalyticsEvent(
@@ -412,7 +425,9 @@ export async function branchAiSession(
 export async function createAiSession(
 	_event: IpcMainInvokeEvent,
 	siteId?: string,
-	remoteSite?: RemoteSessionSite
+	remoteSite?: RemoteSessionSite,
+	channelId?: string,
+	isChannelMain?: boolean
 ): Promise< AiSessionSummary > {
 	const sessionsRoot = getSessionsDirectory();
 	const site = siteId ? await readSite( siteId ) : undefined;
@@ -423,6 +438,8 @@ export async function createAiSession(
 	const summary = await createHydratedAiSession( sessionsRoot, {
 		site: site ? { id: site.id, name: site.name, path: site.path } : undefined,
 		remoteSite,
+		channelId,
+		isChannelMain,
 	} );
 
 	// Fires from Main, not the CLI: sessions are created in-process.
@@ -641,6 +658,17 @@ export async function getOrganizationBots( _event: IpcMainInvokeEvent ): Promise
 	return listOrganizationBots( executeCliCommand );
 }
 
+export async function getOrganizationChannels( _event: IpcMainInvokeEvent ) {
+	return listOrganizationChannels();
+}
+
+export async function changeOrganizationChannel(
+	_event: IpcMainInvokeEvent,
+	change: OrganizationChannelChange
+) {
+	return changeChannel( executeCliCommand, organizationChannelChangeSchema.parse( change ) );
+}
+
 export async function getOrganizationChatMembers(
 	_event: IpcMainInvokeEvent,
 	input: ChatMembersInput
@@ -660,6 +688,27 @@ export async function deleteOrganizationBot(
 	id: string
 ): Promise< ListedBot[] > {
 	return deleteBot( executeCliCommand, id );
+}
+
+export async function getOrganizationAutomations(
+	_event: IpcMainInvokeEvent
+): Promise< Automation[] > {
+	return listAutomations();
+}
+
+export async function changeOrganizationAutomation(
+	_event: IpcMainInvokeEvent,
+	change: AutomationChange
+): Promise< Automation[] > {
+	return changeAutomation( executeCliCommand, automationChangeSchema.parse( change ) );
+}
+
+export async function moveOrganizationBot(
+	_event: IpcMainInvokeEvent,
+	id: string,
+	site: string
+): Promise< ListedBot[] > {
+	return moveBot( executeCliCommand, id, site );
 }
 
 export async function getSiteAgentFiles(

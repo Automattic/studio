@@ -379,6 +379,10 @@ export function getToolDisplayName( name: string, input?: Record< string, unknow
 		save_memory: __( 'Save memory' ),
 		read_knowledge: __( 'Look up knowledge' ),
 		save_knowledge: __( 'Save knowledge' ),
+		list_automations: __( 'List automations' ),
+		list_automation_sources: __( 'List automation sources' ),
+		save_automation: __( 'Save automation' ),
+		change_automation: __( 'Change automation' ),
 		Task: __( 'Run task' ),
 		TodoWrite: __( 'Update todo list' ),
 	};

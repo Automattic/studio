@@ -80,7 +80,7 @@ function byMostRecent( a: AiSessionSummary, b: AiSessionSummary ): number {
 export function getListedSessions(
 	sessions: AiSessionSummary[] | undefined
 ): AiSessionSummary[] | undefined {
-	return sessions?.filter( ( session ) => session.firstPrompt );
+	return sessions?.filter( ( session ) => session.firstPrompt && ! session.isChannelMain );
 }
 
 export function createSiteRows(
@@ -243,11 +243,14 @@ export function toggleRevealedSite(
 export function hasSeveralUnfoldedSites(
 	siteRows: SiteRow[],
 	chatsBySite: Map< string, AiSessionSummary[] >,
-	revealed: ReadonlySet< string >
+	revealed: ReadonlySet< string >,
+	hasExtraContent?: ( siteId: string ) => boolean
 ): boolean {
 	return (
 		siteRows.filter(
-			( row ) => revealed.has( row.site.id ) && ( chatsBySite.get( row.site.id )?.length ?? 0 ) > 0
+			( row ) =>
+				revealed.has( row.site.id ) &&
+				( !! chatsBySite.get( row.site.id )?.length || hasExtraContent?.( row.site.id ) )
 		).length > 1
 	);
 }

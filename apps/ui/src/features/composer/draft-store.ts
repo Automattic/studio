@@ -73,6 +73,12 @@ export function saveComposerDraft( sessionId: string | undefined, draft: Compose
 	}
 }
 
+export function clearComposerDraft( key: string ): void {
+	interruptedFiles.delete( key );
+	draftsWithPendingAttachments.delete( key );
+	drafts.delete( key );
+}
+
 export function clearComposerDrafts(): void {
 	interruptedFiles.clear();
 	draftsWithPendingAttachments.clear();

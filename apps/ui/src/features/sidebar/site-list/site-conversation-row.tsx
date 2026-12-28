@@ -1,41 +1,82 @@
-import { NotificationDot, SidebarMenuButton, SidebarMenuItem, SidebarMenuLabel } from '@studio/ds';
+import {
+	Badge,
+	NotificationDot,
+	SidebarMenuButton,
+	SidebarMenuItem,
+	SidebarMenuLabel,
+	SidebarMenuActions,
+	SidebarMenuRow,
+} from '@studio/ds';
 import { useNavigate } from '@tanstack/react-router';
 import { __ } from '@wordpress/i18n';
-import { isSiteConversationUnread } from '@/data/queries/use-site-conversations';
+import { MessageSquare } from 'lucide-react';
+import type { ReactNode } from 'react';
+import {
+	isSiteConversationUnread,
+	useSiteConversationIntent,
+} from '@/data/queries/use-site-conversations';
 import type { SiteConversationSummary } from '@/data/core';
 
 export function SiteConversationRow( {
 	siteId,
 	conversation,
 	active,
+	mentioned,
 	onOpen,
+	thread,
+	standalone,
+	actions,
 }: {
 	siteId: string;
 	conversation: SiteConversationSummary;
 	active: boolean;
+	mentioned?: boolean;
 	onOpen?: () => void;
+	thread?: boolean;
+	standalone?: boolean;
+	actions?: ReactNode;
 } ) {
 	const navigate = useNavigate();
+	const preload = useSiteConversationIntent( siteId, conversation.id, active );
+	const button = (
+		<SidebarMenuButton
+			{ ...preload }
+			inset={ ! standalone }
+			active={ active }
+			aria-current={ active ? 'page' : undefined }
+			aria-description={ thread ? __( 'Thread on the site' ) : __( 'Conversation on the site' ) }
+			onClick={ () => {
+				onOpen?.();
+				void navigate( {
+					to: '/sites/$siteId/conversations/$conversationId',
+					params: { siteId, conversationId: conversation.id },
+				} );
+			} }
+		>
+			{ standalone && <MessageSquare aria-hidden="true" /> }
+			<SidebarMenuLabel>
+				{ conversation.title ||
+					( thread ? __( 'Untitled thread' ) : __( 'Untitled conversation' ) ) }
+			</SidebarMenuLabel>
+			{ ! active && mentioned ? (
+				<Badge variant="accent" size="count" role="img" aria-label={ __( 'You were mentioned' ) }>
+					@
+				</Badge>
+			) : ! active && isSiteConversationUnread( siteId, conversation, thread ) ? (
+				<NotificationDot position="end" label={ __( 'Unread' ) } />
+			) : null }
+		</SidebarMenuButton>
+	);
 	return (
 		<SidebarMenuItem>
-			<SidebarMenuButton
-				inset
-				active={ active }
-				aria-current={ active ? 'page' : undefined }
-				aria-description={ __( 'Conversation on the site' ) }
-				onClick={ () => {
-					onOpen?.();
-					void navigate( {
-						to: '/sites/$siteId/conversations/$conversationId',
-						params: { siteId, conversationId: conversation.id },
-					} );
-				} }
-			>
-				<SidebarMenuLabel>{ conversation.title || __( 'Untitled conversation' ) }</SidebarMenuLabel>
-				{ ! active && isSiteConversationUnread( siteId, conversation ) ? (
-					<NotificationDot position="end" label={ __( 'Unread' ) } />
-				) : null }
-			</SidebarMenuButton>
+			{ actions ? (
+				<SidebarMenuRow>
+					{ button }
+					<SidebarMenuActions showOnHover>{ actions }</SidebarMenuActions>
+				</SidebarMenuRow>
+			) : (
+				button
+			) }
 		</SidebarMenuItem>
 	);
 }

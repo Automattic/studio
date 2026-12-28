@@ -17,6 +17,7 @@ type ActionProps = MessageMenuProps & {
 	text?: string;
 	compact?: boolean;
 	onReply?: () => void;
+	threadAction?: { open: boolean; run: () => void };
 };
 
 export function MessageActions( props: ActionProps ) {
@@ -53,6 +54,7 @@ function ActionButtons( {
 	onReply,
 	onBranch,
 	onRestore,
+	threadAction,
 }: ActionProps & { onRestore?: () => void } ) {
 	const actions = [];
 	if ( onReply ) {
@@ -76,6 +78,13 @@ function ActionButtons( {
 			tooltipLabel: __( 'Restore' ),
 			icon: <RotateCcwIcon />,
 			onClick: onRestore,
+		} );
+	}
+	if ( threadAction ) {
+		actions.push( {
+			label: threadAction.open ? __( 'Open thread' ) : __( 'Start thread' ),
+			icon: <BranchIcon />,
+			onClick: threadAction.run,
 		} );
 	}
 	if ( ! text && ! actions.length ) return null;

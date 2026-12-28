@@ -5,10 +5,10 @@ import { mentionPattern } from '@studio/agent/protocol/bot-mention';
 import { AgentAvatar } from '@/lib/agent-avatar';
 import { chatMentionPattern } from '@/lib/chat-mention';
 import { getMessagePreview, type ReplyReference } from '@studio/agent/protocol/reply-reference';
-import { AttachmentChip, AttachmentChipTrigger, StudioIcon } from '@studio/ds';
-import { MessageSquareTextIcon, AttachmentIcon, CodeIcon } from '@studio/ds/icons';
+import { AttachmentChip, AttachmentChipTrigger } from '@studio/ds';
+import { MessageSquareTextIcon, AttachmentIcon, ClockIcon, CodeIcon } from '@studio/ds/icons';
 import { __ } from '@wordpress/i18n';
-import { memo, type ReactNode } from 'react';
+import { memo, type ComponentProps, type ReactNode } from 'react';
 import { MessageActions, type MessageMenuProps } from './message-menu';
 import { Markdown } from '@/features/chats/markdown';
 import { ImageGallery } from '../image-gallery';
@@ -127,12 +127,16 @@ function ReferenceChip( {
 export const UserTurn = memo( function UserTurn( {
 	entryId,
 	showActions,
+	authorName,
+	peer,
 	compactActions,
+	threadAction,
 	reply,
 	onReply,
 	onOpenReply,
 	onOpenChat,
 	text,
+	automation,
 	attachments,
 	replyPreview,
 	annotation,
@@ -141,13 +145,18 @@ export const UserTurn = memo( function UserTurn( {
 }: {
 	entryId?: string;
 	showActions: boolean;
+	authorName?: string;
+	peer?: boolean;
 	compactActions?: boolean;
+	threadAction?: ComponentProps< typeof MessageActions >[ 'threadAction' ];
 	reply?: ReplyReference;
 	onReply?: ( entryId: string, text: string, imageId?: string ) => void;
 
 	onOpenReply?: ( reply: ReplyReference ) => void;
 	onOpenChat?: ( sessionId: string ) => void;
 	text: string;
+	// The name of the automation that sent it.
+	automation?: string;
 	attachments?: StudioChatAttachmentSummary[];
 	replyPreview?: string;
 	annotation?: StudioVisualAnnotationSummary;
@@ -206,7 +215,11 @@ export const UserTurn = memo( function UserTurn( {
 	return (
 		<div
 			className={ styles.userTurn }
+			role={ authorName ? 'group' : undefined }
+			aria-label={ authorName }
+			data-peer={ peer || undefined }
 			data-gallery-only={ galleryOnly || undefined }
+			data-automation={ automation ? '' : undefined }
 			data-message-id={ entryId }
 			{ ...joinedAttributes( joined ) }
 			{ ...{ [ MESSAGE_TEXT_ATTRIBUTE ]: text, [ SCROLL_ANCHOR_ATTRIBUTE ]: '' } }
@@ -226,7 +239,7 @@ export const UserTurn = memo( function UserTurn( {
 				{ text ? (
 					<div
 						className={ styles.userText }
-						data-side="user"
+						data-side={ automation ? undefined : peer ? 'peer' : 'user' }
 						{ ...joinedAttributes( {
 							...joined,
 							joinedAbove:
@@ -234,7 +247,15 @@ export const UserTurn = memo( function UserTurn( {
 								( joined.joinedAbove && ! thumbnailAboveText ),
 						} ) }
 					>
-						<div className={ styles.userTextBody }>{ renderUserText( text, onOpenChat ) }</div>
+						{ automation && (
+							<div className={ styles.agentName }>
+								<ClockIcon aria-hidden="true" width="1em" height="1em" />
+								{ automation }
+							</div>
+						) }
+						<div className={ styles.userTextBody }>
+							{ peer ? text.replace( mentionPattern, '@$1' ) : renderUserText( text, onOpenChat ) }
+						</div>
 					</div>
 				) : (
 					attachmentList
@@ -242,6 +263,7 @@ export const UserTurn = memo( function UserTurn( {
 				{ showActions && (
 					<MessageActions
 						text={ text }
+						threadAction={ threadAction }
 						compact={ compactActions }
 						onReply={
 							! galleryOnly && entryId && onReply
@@ -271,30 +293,32 @@ export const UserTurn = memo( function UserTurn( {
 export const AssistantText = memo( function AssistantText( {
 	showActions = true,
 	compactActions,
+	threadAction,
 	entryId,
 	onBranch,
 	checkpoint,
 	onReply,
 	text,
 	messageText,
+	authorName,
 	agentName,
 	agentIcon,
 	showAvatar,
-	byStudio,
 	copyText,
 	streaming,
 	...joined
 }: {
 	showActions?: boolean;
 	compactActions?: boolean;
+	threadAction?: ComponentProps< typeof MessageActions >[ 'threadAction' ];
 	entryId?: string;
 	onReply?: ( entryId: string, text: string ) => void;
 	text: string;
 	messageText: string;
+	authorName?: string;
 	agentName?: string;
 	agentIcon?: string;
 	showAvatar?: boolean;
-	byStudio?: boolean;
 	copyText?: string;
 	streaming?: boolean;
 } & MessageMenuProps &
@@ -302,6 +326,8 @@ export const AssistantText = memo( function AssistantText( {
 	return (
 		<div
 			className={ styles.assistantTurn }
+			role={ authorName ? 'group' : undefined }
+			aria-label={ authorName }
 			data-message-id={ entryId }
 			{ ...joinedAttributes( joined ) }
 			{ ...{
@@ -316,17 +342,12 @@ export const AssistantText = memo( function AssistantText( {
 						{ agentName }
 					</div>
 				) }
-				{ byStudio && (
-					<div className={ styles.agentName }>
-						<StudioIcon className={ styles.studioIcon } />
-						{ __( 'Studio' ) }
-					</div>
-				) }
 				<Markdown streaming={ streaming }>{ text }</Markdown>
 			</div>
 			{ showActions && (
 				<MessageActions
 					text={ copyText }
+					threadAction={ threadAction }
 					compact={ compactActions }
 					onBranch={ onBranch }
 					checkpoint={ checkpoint }

@@ -1,0 +1,241 @@
+import { Menu, SidebarIconButton, ToolbarButton } from '@studio/ds';
+import { EllipsisVerticalIcon, TrashIcon } from '@studio/ds/icons';
+import { __, sprintf } from '@wordpress/i18n';
+import { useRef, useState } from 'react';
+import { errorMessage, toast } from '@/data/app-messages';
+import { useCheckChannelAccess, useRemoveChannel } from '@/data/queries/use-site-conversations';
+import { ConfirmDialog } from '@/features/dialogs';
+import { ChannelDialog } from './channel-dialog';
+import { useForgetSiteChats } from './use-forget-site-chats';
+import { useLazyActionsMenu } from './use-lazy-actions-menu';
+import type { SiteDetails } from '@/data/core';
+import type { SiteChannel } from '@studio/providers';
+
+export function ChannelActions(
+	props:
+		| Parameters< typeof LiveChannelActions >[ 0 ]
+		| {
+				local: {
+					name: string;
+					rename: ( name: string ) => Promise< void >;
+					remove: () => Promise< void >;
+					newThread: () => Promise< void >;
+					busy: boolean;
+				};
+		  }
+) {
+	return 'local' in props ? (
+		<LocalChannelActions { ...props.local } />
+	) : (
+		<LiveChannelActions { ...props } />
+	);
+}
+
+function LocalChannelActions( {
+	name,
+	rename,
+	remove,
+	newThread,
+	busy,
+}: {
+	name: string;
+	rename: ( name: string ) => Promise< void >;
+	remove: () => Promise< void >;
+	newThread: () => Promise< void >;
+	busy: boolean;
+} ) {
+	const trigger = useRef< HTMLButtonElement >( null );
+	const [ action, setAction ] = useState< 'rename' | 'delete' >();
+	return (
+		<>
+			<Menu.Root modal={ false }>
+				<Menu.Trigger
+					ref={ trigger }
+					render={
+						<SidebarIconButton
+							icon={ <EllipsisVerticalIcon /> }
+							label={ sprintf( __( 'Channel actions for %s' ), name ) }
+						/>
+					}
+				/>
+				<Menu.Popup align="end">
+					<Menu.Item
+						onClick={ () =>
+							void newThread().catch( ( error ) =>
+								toast.error( __( 'Couldn’t open the thread' ), {
+									description: errorMessage( error ),
+								} )
+							)
+						}
+					>
+						{ __( 'New thread' ) }
+					</Menu.Item>
+					<Menu.Item onClick={ () => setAction( 'rename' ) }>{ __( 'Rename channel' ) }</Menu.Item>
+					<Menu.Item destructive disabled={ busy } onClick={ () => setAction( 'delete' ) }>
+						<TrashIcon />
+						{ __( 'Delete channel' ) }
+					</Menu.Item>
+				</Menu.Popup>
+			</Menu.Root>
+			{ action === 'rename' && (
+				<ChannelDialog
+					local={ { name, save: rename } }
+					returnFocus={ trigger }
+					onClose={ () => setAction( undefined ) }
+				/>
+			) }
+			{ action === 'delete' && (
+				<ConfirmDialog
+					open
+					title={ sprintf( __( 'Delete %s?' ), name ) }
+					description={ __(
+						'The channel’s main chat and threads will move to the archive, where you can still read them.'
+					) }
+					confirmLabel={ __( 'Delete' ) }
+					returnFocus={ trigger }
+					onClose={ () => setAction( undefined ) }
+					onBackgroundError={ ( error ) =>
+						toast.error( __( 'Couldn’t delete the channel' ), {
+							description: errorMessage( error ),
+						} )
+					}
+					onConfirm={ remove }
+				/>
+			) }
+		</>
+	);
+}
+
+function LiveChannelActions( {
+	site,
+	channel,
+	sidebar = false,
+}: {
+	site: SiteDetails;
+	channel: SiteChannel;
+	sidebar?: boolean;
+} ) {
+	const check = useCheckChannelAccess();
+	const trigger = useRef< HTMLButtonElement >( null );
+	const [ editing, setEditing ] = useState( false );
+	const [ deleting, setDeleting ] = useState( false );
+	const remove = useRemoveChannel( site, channel );
+	const forgetChats = useForgetSiteChats( site.id );
+	const [ leaving, setLeaving ] = useState< string >();
+	const {
+		access,
+		menu,
+		trigger: triggerProps,
+	} = useLazyActionsMenu( () => check( site, channel ) );
+	const viewer = access?.viewer;
+	const label = sidebar
+		? sprintf(
+				/* translators: %s: channel name. */
+				__( 'Channel actions for %s' ),
+				channel.name || __( 'Untitled channel' )
+		  )
+		: __( 'Channel actions' );
+	return (
+		<>
+			<Menu.Root modal={ false } { ...menu }>
+				<Menu.Trigger
+					ref={ trigger }
+					{ ...triggerProps }
+					render={
+						sidebar ? (
+							<SidebarIconButton icon={ <EllipsisVerticalIcon /> } label={ label } />
+						) : (
+							<ToolbarButton aria-label={ label }>
+								<EllipsisVerticalIcon />
+							</ToolbarButton>
+						)
+					}
+				/>
+				<Menu.Popup align="end">
+					{ access?.canUpdate && (
+						<Menu.Item onClick={ () => setEditing( true ) }>{ __( 'Channel settings' ) }</Menu.Item>
+					) }
+					{ viewer && (
+						<Menu.Item disabled={ remove.pending } onClick={ () => setLeaving( viewer ) }>
+							{ __( 'Leave channel' ) }
+						</Menu.Item>
+					) }
+					{ access?.canUpdate && access.canDelete && (
+						<>
+							<Menu.Separator />
+							<Menu.Item
+								destructive
+								disabled={ remove.pending }
+								onClick={ () => setDeleting( true ) }
+							>
+								<TrashIcon />
+								{ __( 'Delete channel' ) }
+							</Menu.Item>
+						</>
+					) }
+					{ ! access?.canUpdate && ! viewer && (
+						<Menu.Item disabled>
+							{ access ? __( 'No channel actions available' ) : __( 'Couldn’t check access' ) }
+						</Menu.Item>
+					) }
+				</Menu.Popup>
+			</Menu.Root>
+			{ leaving && (
+				<ConfirmDialog
+					open
+					title={ sprintf(
+						/* translators: %s: channel name. */ __( 'Leave %s?' ),
+						channel.name || __( 'Untitled channel' )
+					) }
+					description={
+						channel.visibility === 'members'
+							? __(
+									"You won't see this channel or its threads anymore. Someone in it can add you back."
+							  )
+							: __(
+									'You’ll be removed as a member, but you can still read any chats that are open to everyone on the site.'
+							  )
+					}
+					confirmLabel={ __( 'Leave' ) }
+					returnFocus={ trigger }
+					onClose={ () => setLeaving( undefined ) }
+					onBackgroundError={ ( error ) =>
+						toast.error( __( 'Couldn’t leave the channel' ), {
+							description: errorMessage( error ),
+						} )
+					}
+					onConfirm={ () => remove.remove( forgetChats, leaving ) }
+				/>
+			) }
+			{ deleting && (
+				<ConfirmDialog
+					open
+					title={ sprintf(
+						/* translators: %s: channel name. */ __( 'Delete %s?' ),
+						channel.name || __( 'Untitled channel' )
+					) }
+					description={ __(
+						'This deletes the channel, its threads, and its messages for everyone. This can’t be undone.'
+					) }
+					confirmLabel={ __( 'Delete' ) }
+					returnFocus={ trigger }
+					onClose={ () => setDeleting( false ) }
+					onBackgroundError={ ( error ) =>
+						toast.error( __( 'Couldn’t delete the channel' ), {
+							description: errorMessage( error ),
+						} )
+					}
+					onConfirm={ () => remove.remove( forgetChats ) }
+				/>
+			) }
+			{ editing && (
+				<ChannelDialog
+					site={ site }
+					channel={ channel }
+					returnFocus={ trigger }
+					onClose={ () => setEditing( false ) }
+				/>
+			) }
+		</>
+	);
+}

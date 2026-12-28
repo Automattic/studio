@@ -7,10 +7,7 @@ import type { SiteMemberAction, SiteMembers } from './types';
 // and applies the settings.
 
 // Settings this version doesn't show are kept, so saving one never drops another.
-const policySchema = z.looseObject( {
-	respond: z.enum( [ 'always', 'mention', 'never' ] ).optional(),
-	criteria: z.string().optional(),
-} );
+const policySchema = z.record( z.string(), z.unknown() );
 
 const memberListSchema = z.object( {
 	members: z.array(
@@ -20,6 +17,8 @@ const memberListSchema = z.object( {
 			avatar_url: z.string().optional(),
 			policy: policySchema.optional(),
 			overrides: policySchema.optional(),
+			inherited: z.boolean().optional(),
+			can_chat: z.boolean().optional(),
 		} )
 	),
 } );
@@ -28,17 +27,34 @@ const membersSchema = memberListSchema.extend( { can_update: z.boolean() } );
 const organizationPageSchema = memberListSchema.extend( { has_more: z.boolean() } );
 
 const conversation = z.string().min( 1 );
-const membersInput = z.object( { conversation } );
+// A channel's own settings, or those of one conversation.
+const scopeInput = z.union( [
+	z.object( { channel: z.string().regex( /^[1-9]\d*$/ ) } ),
+	z.object( { conversation } ),
+] );
 const updateInput = z.object( {
-	conversation,
 	bot: z.string().min( 1 ),
-	policy: z.string().transform( ( value ) => policySchema.parse( JSON.parse( value ) ) ),
+	policy: z.string().transform( ( value ) => policySchema.nullable().parse( JSON.parse( value ) ) ),
+} );
+
+const memberInput = z.object( { member: z.string().regex( /^(user|agent):./ ) } );
+
+const grantInput = z.object( {
+	agent: z.string().min( 1 ),
+	user_id: z
+		.string()
+		.regex( /^[1-9]\d*$/ )
+		.transform( Number )
+		.pipe( z.int().positive() ),
 } );
 
 const ACTIONS: readonly string[] = [
 	'members',
 	'organizationMembers',
 	'updateMember',
+	'addMember',
+	'removeMember',
+	'grantAgentAccess',
 ] satisfies SiteMemberAction[];
 
 export function isSiteMemberAction( name: string ): name is SiteMemberAction {
@@ -49,22 +65,57 @@ export function isSiteMemberAction( name: string ): name is SiteMemberAction {
 // the site refused with.
 export type RunAbility = ( name: string, input: object ) => Promise< unknown >;
 
+function scopeOf( input: Record< string, string > ) {
+	const target = scopeInput.parse( input );
+	return 'channel' in target
+		? { type: 'channel', id: target.channel }
+		: { type: 'session', id: target.conversation };
+}
+
+const grantsSchema = z.object( {
+	users: z.array( z.object( { user_id: z.number(), role: z.string() } ) ),
+} );
+
+// Granting replaces the role a person has, so one who can already chat is left alone.
+async function grantAgentAccess(
+	{ agent, user_id }: z.infer< typeof grantInput >,
+	runAbility: RunAbility
+) {
+	const output = await runAbility( 'agents/list-agent-users', { agent } );
+	const grants = grantsSchema.safeParse( output );
+	if ( ! grants.success ) return output;
+	const canChat = grants.data.users.some(
+		( grant ) => grant.user_id === user_id && [ 'operator', 'admin' ].includes( grant.role )
+	);
+	return canChat
+		? { granted: true }
+		: runAbility( 'agents/grant-agent-access', { agent, user_id, role: 'operator' } );
+}
+
 function runAction(
 	action: Exclude< SiteMemberAction, 'organizationMembers' >,
 	input: Record< string, string >,
 	runAbility: RunAbility
 ) {
 	if ( action === 'members' ) {
-		return runAbility( 'agents/list-members', {
-			scope: { type: 'session', id: membersInput.parse( input ).conversation },
+		return runAbility( 'agents/list-members', { scope: scopeOf( input ) } );
+	}
+	if ( action === 'grantAgentAccess' ) {
+		return grantAgentAccess( grantInput.parse( input ), runAbility );
+	}
+	if ( action !== 'updateMember' ) {
+		return runAbility( 'agents/update-member', {
+			scope: scopeOf( input ),
+			member: memberInput.parse( input ).member,
+			operation: action === 'addMember' ? 'set' : 'remove',
 		} );
 	}
-	const { conversation: id, bot, policy } = updateInput.parse( input );
+	const { bot, policy } = updateInput.parse( input );
 	return runAbility( 'agents/update-member', {
-		scope: { type: 'session', id },
+		scope: scopeOf( input ),
 		member: `agent:${ bot }`,
 		operation: 'set',
-		policy,
+		...( policy !== null && { policy } ),
 	} );
 }
 
@@ -75,6 +126,8 @@ function failureMessage( code: string | undefined ): string {
 		case 'wordpress_user':
 			return __( 'Enter an existing WordPress user in the site’s connection settings.' );
 		case 'ability_invalid_permissions':
+		case 'agents_conversation_session_owner_forbidden':
+		case 'rest_forbidden':
 			return __( 'Your WordPress account can’t do this on the site.' );
 		default:
 			return __( 'The site didn’t complete the request.' );
@@ -87,6 +140,8 @@ function toMember( {
 	avatar_url: avatar,
 	policy,
 	overrides,
+	inherited,
+	can_chat: canChat,
 }: z.infer< typeof memberListSchema >[ 'members' ][ number ] ): SiteMembers[ 'members' ][ number ] {
 	const [ type, id ] = member.split( /:(.*)/ );
 	return type === 'agent'
@@ -97,8 +152,10 @@ function toMember( {
 				avatar,
 				policy: policy ?? {},
 				overrides: overrides ?? {},
+				inherited,
+				...( canChat !== undefined && { canChat } ),
 		  }
-		: { type: 'person', id, name: name ?? __( 'Unknown person' ), avatar };
+		: { type: 'person', id, name: name ?? __( 'Unknown person' ), avatar, inherited };
 }
 
 function organizationFailureMessage( code: string | undefined ): string {
@@ -147,8 +204,26 @@ export async function runSiteMemberAction(
 	runAbility: RunAbility
 ): Promise< SiteMembers | { success: true } > {
 	if ( action === 'organizationMembers' ) return listOrganizationMembers( runAbility );
-	const output = await runAction( action, input, runAbility );
-	if ( action === 'updateMember' ) {
+	let output = await runAction( action, input, runAbility );
+	let readOnly = false;
+	if (
+		action === 'members' &&
+		input.channel &&
+		input.conversation &&
+		[
+			'ability_invalid_permissions',
+			'agents_conversation_session_owner_forbidden',
+			'rest_forbidden',
+		].includes( siteAbilityError( output ) ?? '' )
+	) {
+		output = await runAction( action, { conversation: input.conversation }, runAbility );
+		readOnly = true;
+	}
+	if ( action === 'grantAgentAccess' ) {
+		if ( z.object( { granted: z.literal( true ) } ).safeParse( output ).success ) {
+			return { success: true };
+		}
+	} else if ( action !== 'members' ) {
 		const updated = z.object( { success: z.literal( true ) } ).safeParse( output );
 		if ( updated.success ) {
 			return updated.data;
@@ -157,7 +232,7 @@ export async function runSiteMemberAction(
 		const listed = membersSchema.safeParse( output );
 		if ( listed.success ) {
 			return {
-				canUpdate: listed.data.can_update,
+				canUpdate: ! readOnly && listed.data.can_update,
 				members: listed.data.members.map( toMember ),
 			};
 		}

@@ -1,9 +1,12 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { clearComposerDrafts } from '@/features/composer';
+import { clearComposerDrafts, hasComposerDraft, saveComposerDraft } from '@/features/composer';
 import { createFakeConnector, TEST_USER } from '@/test/fake-connector';
 import { createTestQueryClient, renderApp } from '@/test/render';
 import type { SiteConversation, SiteConversationSummary, UserPreferences } from '@/data/core';
+import type { SiteMembers, SiteMention } from '@studio/providers';
+
+const channelList = < T, >( channels: T[] ) => ( { channels, addedThreads: [] } );
 
 const FIRST = '2026-12-22T21:30:18+00:00';
 const LATER = '2026-12-22T21:35:00+00:00';
@@ -22,7 +25,15 @@ afterEach( () => {
 	vi.useRealTimers();
 } );
 
-function setup( { multiplayer = true, path = '/', hasAgents = true } = {} ) {
+function setup( {
+	multiplayer = true,
+	path = '/',
+	hasAgents = true,
+	hasChannels = false,
+	market = false,
+	gcTime = Infinity,
+	preferences = {} as Partial< UserPreferences >,
+} = {} ) {
 	let list: SiteConversationSummary[] = [
 		{ id: 'u1-abc', title: 'Spring menu', updatedAt: FIRST },
 		{ id: 'u1-def', updatedAt: FIRST },
@@ -36,7 +47,7 @@ function setup( { multiplayer = true, path = '/', hasAgents = true } = {} ) {
 	const connector = createFakeConnector(
 		{
 			user: TEST_USER,
-			preferences: { autoCollapseSites: false, multiplayer } as UserPreferences,
+			preferences: { autoCollapseSites: false, multiplayer, ...preferences } as UserPreferences,
 		},
 		{
 			listAccountSites: async ( provider ) =>
@@ -47,7 +58,8 @@ function setup( { multiplayer = true, path = '/', hasAgents = true } = {} ) {
 								inSidebar: true,
 								url: 'https://example.test',
 								name: 'Bakery',
-								syncSupport: 'syncable',
+								syncSupport: hasChannels ? 'missing-permissions' : 'syncable',
+								...( hasChannels && { hasChannels } ),
 								agents: hasAgents
 									? [
 											{ id: 'private-agent', name: 'Private Bot' },
@@ -62,8 +74,21 @@ function setup( { multiplayer = true, path = '/', hasAgents = true } = {} ) {
 			getSiteConversation: async ( _provider, _id, agentId ) => answer( agentId, conversation ),
 		}
 	);
+	if ( market ) {
+		const original = connector.listAccountSites.getMockImplementation()!;
+		connector.listAccountSites.mockImplementation( async ( ...args ) => {
+			const sites = await original( ...args );
+			const first = sites[ 0 ];
+			return first && 'syncSupport' in first
+				? [ ...sites, { ...first, id: 456, name: 'Market', url: 'https://market.test' } ]
+				: sites;
+		} );
+	}
+	const queryClient = createTestQueryClient();
+	const defaults = queryClient.getDefaultOptions();
+	queryClient.setDefaultOptions( { ...defaults, queries: { ...defaults.queries, gcTime } } );
 	return {
-		...renderApp( { connector, queryClient: createTestQueryClient(), path } ),
+		...renderApp( { connector, queryClient, path } ),
 		receive( text: string ) {
 			list = [
 				{ ...list[ 0 ], updatedAt: LATER },
@@ -79,8 +104,610 @@ function setup( { multiplayer = true, path = '/', hasAgents = true } = {} ) {
 	};
 }
 
+it.each( [ true, false ] )(
+	'marks new main messages unread only when activity is available (%s)',
+	async ( supported ) => {
+		const { connector, user } = setup();
+		let mainActivityAt = FIRST;
+		let threadActivity = FIRST;
+		connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+			if ( action === 'listChannels' )
+				return channelList( [
+					{
+						id: '42',
+						name: 'Kitchen',
+						mainConversationId: 'main',
+						...( supported && { mainActivityAt } ),
+						threads: [ { id: 'lunch', title: 'Lunch plans', updatedAt: threadActivity } ],
+					},
+				] );
+			if ( action === 'readChannelConversation' )
+				return { id: 'main', channelId: '42', isMain: true, updatedAt: mainActivityAt, messages };
+			return null;
+		} );
+		expect( await row( /^Kitchen$/ ) ).toBeVisible();
+		mainActivityAt = LATER;
+		await pass( 30_100 );
+		const kitchen = await row( supported ? /^Kitchen Unread$/ : /^Kitchen$/ );
+		if ( supported ) expect( within( kitchen ).getAllByLabelText( 'Unread' ) ).toHaveLength( 1 );
+		await user.click( kitchen );
+		expect( await row( /^Kitchen$/ ) ).toHaveAttribute( 'aria-current', 'page' );
+		mainActivityAt = new Date( Date.now() ).toISOString();
+		await pass( 30_100 );
+		expect( await row( /^Kitchen$/ ) ).toHaveAttribute( 'aria-current', 'page' );
+		await user.click( await row( /^Spring menu/ ) );
+		expect( await row( /^Kitchen$/ ) ).toBeVisible();
+		threadActivity = mainActivityAt = new Date( Date.now() ).toISOString();
+		await pass( 30_100 );
+		await user.click(
+			screen.getByRole( 'button', { name: 'Threads for Kitchen', expanded: true } )
+		);
+		expect( within( await row( /^Kitchen Unread$/ ) ).getAllByLabelText( 'Unread' ) ).toHaveLength(
+			1
+		);
+	}
+);
+
+it.each( [ 'main', 'thread', 'older', 'added' ] )(
+	'shows a new mention for %s and clears it when opened',
+	async ( target ) => {
+		vi.setSystemTime( new Date( '2027-01-05T00:00:00Z' ) );
+		const isMain = target === 'main';
+		const added = target === 'added';
+		const { connector, user } = setup( { hasAgents: ! added, hasChannels: added } );
+		const newAt = new Date().toISOString();
+		const thread = {
+			id: target,
+			title: 'Lunch plans',
+			updatedAt: target === 'older' ? FIRST : newAt,
+		};
+		const mention: SiteMention = {
+			conversationId: target,
+			conversationTitle: 'Lunch plans',
+			channel: { id: added ? '89' : '42', name: 'Kitchen' },
+			messageId: 'old',
+			author: { displayName: 'Rich' },
+			preview: 'Hi!',
+			createdAt: FIRST,
+		};
+		let mentions = [ mention ];
+		connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+			if ( action === 'listMentions' ) return mentions;
+			if ( action === 'listChannels' )
+				return {
+					channels: added
+						? []
+						: [
+								{
+									id: '42',
+									name: 'Kitchen',
+									mainConversationId: 'main',
+									threads: isMain ? [] : [ thread ],
+								},
+						  ],
+					addedThreads: added ? [ { ...thread, channelId: '89' } ] : [],
+				};
+			if ( action === 'readChannelConversation' )
+				return { id: target, channelId: mention.channel?.id, isMain, updatedAt: newAt, messages };
+			return null;
+		} );
+		await row( added ? /^Lunch plans/ : /^Kitchen$/ );
+		await waitFor( () =>
+			expect(
+				connector.runSitesAction.mock.calls.filter( ( [ , action ] ) => action === 'listMentions' )
+			).toHaveLength( 1 )
+		);
+		expect( screen.queryByLabelText( 'You were mentioned' ) ).not.toBeInTheDocument();
+		mentions = [ { ...mention, messageId: 'new', createdAt: newAt }, mention ];
+		// A hidden sidebar still checks, for the desktop alert.
+		await user.click( screen.getByRole( 'button', { name: 'Hide sidebar' } ) );
+		await pass( 30_100 );
+		expect(
+			connector.runSitesAction.mock.calls.filter( ( [ , action ] ) => action === 'listMentions' )
+		).toHaveLength( 2 );
+		await user.click( screen.getByRole( 'button', { name: 'Show sidebar' } ) );
+		expect(
+			within( await row( added ? /^Lunch plans/ : /^Kitchen/ ) ).getByLabelText(
+				'You were mentioned'
+			)
+		).toBeVisible();
+		if ( target === 'older' ) return; // The sidebar does not list the older thread.
+		if ( target === 'thread' )
+			await user.click( screen.getByRole( 'button', { name: 'Threads for Kitchen' } ) );
+		const targetRow = await row( isMain ? /^Kitchen/ : /^Lunch plans/ );
+		expect( within( targetRow ).getByLabelText( 'You were mentioned' ) ).toBeVisible();
+		await user.click( targetRow );
+		await screen.findByText( 'Is the menu live?' );
+		expect( screen.queryByLabelText( 'You were mentioned' ) ).not.toBeInTheDocument();
+		if ( added ) return;
+		await user.click( await row( /^New chat$/ ) );
+		await waitFor( () => expect( targetRow ).not.toHaveAttribute( 'aria-current', 'page' ) );
+		expect( screen.queryByLabelText( 'You were mentioned' ) ).not.toBeInTheDocument();
+	}
+);
+
+it( 'backs off when the site does not support mentions', async () => {
+	const { connector } = setup();
+	connector.runSitesAction.mockImplementation( async ( _provider, action ) =>
+		action === 'listChannels'
+			? channelList( [ { id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] } ] )
+			: null
+	);
+	const mentionReads = () =>
+		connector.runSitesAction.mock.calls.filter( ( [ , action ] ) => action === 'listMentions' );
+	await row( /^Kitchen$/ );
+	await waitFor( () => expect( mentionReads() ).toHaveLength( 1 ) );
+	await pass( 4 * 60_000 );
+	expect( mentionReads() ).toHaveLength( 1 );
+	await pass( 61_000 );
+	expect( mentionReads() ).toHaveLength( 2 );
+} );
+
+it( 'opens the chat from a desktop mention alert', async () => {
+	const { connector, history } = setup();
+	await row( /^Spring menu/ );
+	act( () =>
+		connector.emit( 'onOpenSiteConversation', { siteId: 'wpcom:123', conversationId: 'u1-abc' } )
+	);
+	await waitFor( () => expect( history.location.pathname ).toMatch( /\/conversations\/u1-abc$/ ) );
+} );
+
+it( 'marks the first channel someone is added to as unread', async () => {
+	const { connector } = setup();
+	let channels: Parameters< typeof channelList >[ 0 ] = [];
+	connector.runSitesAction.mockImplementation( async ( _provider, action ) =>
+		action === 'listChannels' ? channelList( channels ) : null
+	);
+	await row( /^Spring menu/ );
+	channels = [
+		{ id: '42', name: 'Kitchen', mainConversationId: 'main', mainActivityAt: FIRST, threads: [] },
+	];
+	await pass( 30_100 );
+	expect( await row( /^Kitchen Unread$/ ) ).toBeVisible();
+} );
+
+it.each( [ 'channel', 'thread' ] as const )(
+	'confirms leaving a directly joined %s and forgets its saved state',
+	async ( scope ) => {
+		const channel = scope === 'channel';
+		const id = channel ? 'main' : 'lunch';
+		const site = 'wpcom:123';
+		const { connector, user, history } = setup( {
+			path: `/sites/${ site }/conversations/${ id }`,
+		} );
+		const thread = {
+			id: 'lunch',
+			title: 'Lunch plans',
+			channelId: '42',
+			updatedAt: new Date().toISOString(),
+		};
+		connector.getSiteConversation.mockRejectedValue( new Error( 'Not found' ) );
+		const draftKey = `site-conversation:${ site }/${ id }`;
+		saveComposerDraft( draftKey, { text: 'Draft', attachments: [] } );
+		let left = false;
+		let fail = true;
+		const removeInput = {
+			site: '123',
+			member: 'user:5',
+			...( channel ? { channel: '42' } : { conversation: id } ),
+		};
+		connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
+			switch ( action ) {
+				case 'listChannels':
+					return channelList(
+						left && channel
+							? []
+							: [
+									{
+										id: '42',
+										name: 'Kitchen',
+										mainConversationId: 'main',
+										visibility: 'members',
+										threads: left ? [] : [ thread ],
+									},
+							  ]
+					);
+				case 'readChannelConversation':
+					return {
+						id: input?.conversation,
+						channelId: '42',
+						isMain: input?.conversation === 'main',
+						viewer: 'user:5',
+						messages,
+						updatedAt: FIRST,
+					};
+				case 'members':
+					return {
+						canUpdate: false,
+						members: [ { type: 'person', id: '5', name: 'Dana', inherited: false } ],
+					};
+				case 'listChannelThreads':
+					return { threads: [ thread ], nextOffset: null };
+				case 'removeMember':
+					if ( fail ) throw new Error( 'The site refused this change.' );
+					left = true;
+					return { success: true };
+				default:
+					return null;
+			}
+		} );
+		await screen.findByText( 'Is the menu live?' );
+		expect( connector.runSitesAction ).not.toHaveBeenCalledWith( 'wpcom', 'members', {
+			site: '123',
+			channel: '42',
+		} );
+		const header = within( screen.getByRole( 'banner' ) );
+		await user.click(
+			header.getByRole( 'button', { name: channel ? 'Channel actions' : 'Thread actions' } )
+		);
+		await user.click( await screen.findByRole( 'menuitem', { name: `Leave ${ scope }` } ) );
+		const dialog = within(
+			await screen.findByRole( 'alertdialog', {
+				name: channel ? 'Leave Kitchen?' : 'Leave Lunch plans?',
+			} )
+		);
+		const confirm = dialog.getByRole( 'button', { name: 'Leave' } );
+		await user.click( confirm );
+		expect( await dialog.findByRole( 'alert' ) ).toHaveTextContent(
+			'The site refused this change.'
+		);
+		expect( hasComposerDraft( draftKey ) ).toBe( true );
+		fail = false;
+		await user.click( dialog.getByRole( 'button', { name: 'Leave' } ) );
+		await waitFor( () =>
+			expect(
+				connector.runSitesAction.mock.calls.filter( ( [ , action ] ) => action === 'removeMember' )
+			).toHaveLength( 2 )
+		);
+		// Following is separate from membership, and is put back when the site refuses.
+		expect(
+			connector.runSitesAction.mock.calls
+				.filter( ( [ , action ] ) => action === 'setThreadJoined' )
+				.map( ( [ , , input ] ) => input?.joined )
+		).toEqual( channel ? [] : [ 'false', 'true', 'false' ] );
+		await waitFor( () =>
+			expect( decodeURIComponent( history.location.pathname ) ).toBe( `/sites/${ site }` )
+		);
+		await waitFor( () =>
+			expect(
+				screen.queryByRole( 'button', { name: channel ? /^Kitchen/ : /^Lunch plans/ } )
+			).not.toBeInTheDocument()
+		);
+		expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'removeMember', removeInput );
+		expect( hasComposerDraft( draftKey ) ).toBe( false );
+		expect(
+			localStorage.getItem( `studio-ui-site-conversation-seen:${ site }/${ id }` )
+		).toBeNull();
+	}
+);
+
+it( 'does not offer to leave a thread when membership is inherited', async () => {
+	const { connector, run, user } = setupThreads( { path: threadPath, joined: true } );
+	connector.runSitesAction.mockImplementation( async ( provider, action, input ) => {
+		if ( action === 'members' )
+			return {
+				canUpdate: false,
+				members: [ { type: 'person', id: '5', name: 'Dana', inherited: true } ],
+			};
+		if ( action === 'readChannelConversation' )
+			return {
+				...( ( await run( provider, action, input ) ) as SiteConversation ),
+				viewer: 'user:5',
+			};
+		return run( provider, action, input );
+	} );
+	const header = within( await screen.findByRole( 'banner' ) );
+	await user.click( await header.findByRole( 'button', { name: 'Thread actions' } ) );
+	expect( await screen.findByRole( 'menuitem', { name: 'Unfollow thread' } ) ).toBeVisible();
+	expect( screen.queryByRole( 'menuitem', { name: 'Leave thread' } ) ).not.toBeInTheDocument();
+} );
+
+it( 'opens a directly shared thread without its channel and moves it when the channel becomes readable', async () => {
+	const { connector, user } = setup();
+	const shared = { id: 'shared', title: 'Lunch plans', channelId: '42', updatedAt: FIRST };
+	let thread = shared;
+	let canReadChannel = false;
+	connector.listSiteConversations.mockResolvedValue( [ shared ] );
+	connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+		switch ( action ) {
+			case 'listChannels':
+				return canReadChannel
+					? channelList( [
+							{ id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [ thread ] },
+					  ] )
+					: { channels: [], addedThreads: [ thread ] };
+			case 'readChannelConversation':
+				return { ...thread, messages };
+			default:
+				return null;
+		}
+	} );
+	const sharedRow = await row( /^Lunch plans$/ );
+	expect( sharedRow ).toHaveAccessibleDescription( 'Thread on the site' );
+	expect( screen.queryByRole( 'button', { name: 'Kitchen' } ) ).not.toBeInTheDocument();
+	thread = { ...shared, updatedAt: new Date().toISOString() };
+	await pass( 30_100 );
+	const unread = await row( /^Lunch plans Unread$/ );
+	unread.focus();
+	await user.keyboard( '{Enter}' );
+	expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
+	expect( screen.getByRole( 'combobox', { name: 'Message this thread' } ) ).toBeVisible();
+	expect( screen.getByRole( 'button', { name: 'Lunch plans', current: 'page' } ) ).toBeVisible();
+	const header = within( screen.getByRole( 'banner' ) );
+	expect( header.getByText( 'Lunch plans' ) ).toHaveAttribute( 'aria-current', 'page' );
+	expect( header.queryByRole( 'link', { name: 'Kitchen' } ) ).not.toBeInTheDocument();
+	expect( header.queryByRole( 'button', { name: 'Join' } ) ).not.toBeInTheDocument();
+	canReadChannel = true;
+	await pass( 30_100 );
+	const threads = within( await screen.findByRole( 'group', { name: 'Kitchen threads' } ) );
+	expect( threads.getByRole( 'button', { name: 'Lunch plans', current: 'page' } ) ).toBeVisible();
+	expect( screen.getAllByRole( 'button', { name: 'Lunch plans' } ) ).toHaveLength( 1 );
+	expect( header.getByRole( 'link', { name: 'Kitchen' } ) ).toBeVisible();
+} );
+
+it.each( [
+	{ supported: false, allowed: true, ready: 'Channel settings' },
+	{ supported: true, allowed: false, ready: 'No channel actions available' },
+] )(
+	'hides channel deletion when supported=$supported and allowed=$allowed',
+	async ( { supported, allowed, ready } ) => {
+		const { connector, user } = setup();
+		connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+			if ( action === 'listChannels' )
+				return channelList( [
+					{ id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] },
+				] );
+			if ( action === 'members' ) return { members: [], canUpdate: allowed };
+			return action === 'canDeleteChannel' ? supported : null;
+		} );
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Channel actions for Kitchen' } )
+		);
+		expect( await screen.findByRole( 'menuitem', { name: ready } ) ).toBeVisible();
+		if ( allowed )
+			await waitFor( () =>
+				expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'canDeleteChannel', {
+					site: '123',
+				} )
+			);
+		expect( screen.queryByRole( 'menuitem', { name: 'Delete channel' } ) ).not.toBeInTheDocument();
+	}
+);
+
+it( 'confirms once, keeps a failed deletion, and clears only the deleted channel and threads on retry', async () => {
+	const site = 'wpcom:123';
+	const thread = { id: 'thread', title: 'Today’s specials', updatedAt: new Date().toISOString() };
+	const kitchen = { id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [ thread ] };
+	const pantry = { id: '43', name: 'Pantry', mainConversationId: 'other', threads: [] };
+	const ids = [ 'main', 'thread', 'unfollowed', 'other' ];
+	const { connector, user, history } = setup( {
+		preferences: {
+			sidebarPins: ids.map( ( id ) => `chat:${ id }` ),
+			sidebarChatOrder: { [ site ]: ids },
+		},
+	} );
+	const first = deferred< Error >();
+	const stale = deferred< ( typeof kitchen )[] >();
+	let polling = false;
+	let attempts = 0;
+	let deleted = false;
+	const draftKey = ( id: string ) => `site-conversation:${ site }/${ id }`;
+	for ( const id of ids ) {
+		saveComposerDraft( draftKey( id ), { text: 'Draft', attachments: [] } );
+		localStorage.setItem(
+			`studio-ui-site-conversation-seen:${ site }/${ id }`,
+			JSON.stringify( FIRST )
+		);
+	}
+	connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
+		switch ( action ) {
+			case 'listChannels':
+				return channelList(
+					deleted ? [ pantry ] : polling ? await stale.promise : [ kitchen, pantry ]
+				);
+			case 'canDeleteChannel':
+				return true;
+			case 'members':
+				return {
+					members: [ { type: 'person', id: '5', name: 'Dana', inherited: false } ],
+					canUpdate: attempts === 0 || input?.channel === '42',
+				};
+			case 'readChannelConversation':
+				return {
+					id: input?.conversation,
+					channelId: input?.conversation === 'other' ? '43' : '42',
+					isMain: input?.conversation === 'main' || input?.conversation === 'other',
+					viewer: 'user:5',
+					messages,
+				};
+			case 'listChannelThreads':
+				return input?.offset === '0'
+					? { threads: [ thread ], nextOffset: 30 }
+					: { threads: attempts === 0 ? [ { id: 'unfollowed' } ] : [], nextOffset: null };
+			case 'deleteChannel':
+				if ( ++attempts === 1 ) throw await first.promise;
+				deleted = true;
+				return { deleted: true };
+			default:
+				return null;
+		}
+	} );
+	await user.click( await row( /^Kitchen(?: Unread)?$/ ) );
+	const headerMenu = await screen.findByRole( 'button', { name: 'Channel actions' } );
+	const ask = async ( menu: HTMLElement ) => {
+		await user.click( menu );
+		// Also after a deletion failed.
+		expect( await screen.findByRole( 'menuitem', { name: 'Leave channel' } ) ).toBeVisible();
+		await user.click( screen.getByRole( 'menuitem', { name: 'Delete channel' } ) );
+		return screen.findByRole( 'alertdialog', { name: 'Delete Kitchen?' } );
+	};
+	const confirmation = await ask( headerMenu );
+	expect( confirmation ).toHaveAccessibleDescription(
+		/threads.*messages for everyone.*can’t be undone/i
+	);
+	expect( within( confirmation ).getByRole( 'button', { name: 'Cancel' } ) ).toHaveFocus();
+	await user.click( within( confirmation ).getByRole( 'button', { name: 'Cancel' } ) );
+	expect( attempts ).toBe( 0 );
+	await user.click( await row( /^Today’s specials/ ) );
+	const dialog = within(
+		await ask( screen.getByRole( 'button', { name: 'Channel actions for Kitchen' } ) )
+	);
+	const confirm = dialog.getByRole( 'button', { name: 'Delete' } );
+	act( () => {
+		fireEvent.click( confirm );
+		fireEvent.click( confirm );
+	} );
+	await waitFor( () => expect( attempts ).toBe( 1 ) );
+	await act( async () =>
+		first.resolve( new Error( 'The site didn’t complete the channel request.' ) )
+	);
+	expect( await dialog.findByRole( 'alert' ) ).toHaveTextContent(
+		'The site didn’t complete the channel request.'
+	);
+	expect( history.location.pathname ).toMatch( /\/conversations\/thread$/ );
+	expect( hasComposerDraft( draftKey( 'unfollowed' ) ) ).toBe( true );
+	await user.click( dialog.getByRole( 'button', { name: 'Cancel' } ) );
+	const retry = within(
+		await ask( screen.getByRole( 'button', { name: 'Channel actions for Kitchen' } ) )
+	);
+	polling = true;
+	await pass( 30_000 );
+	await user.click( retry.getByRole( 'button', { name: 'Delete' } ) );
+	await waitFor( () =>
+		expect( decodeURIComponent( history.location.pathname ) ).toBe( `/sites/${ site }` )
+	);
+	await waitFor( () =>
+		expect( screen.queryByRole( 'button', { name: 'Kitchen' } ) ).not.toBeInTheDocument()
+	);
+	await act( async () => stale.resolve( [ kitchen, pantry ] ) );
+	expect( screen.queryByRole( 'button', { name: /^Kitchen/ } ) ).not.toBeInTheDocument();
+	expect( screen.queryByRole( 'button', { name: /^Today’s specials/ } ) ).not.toBeInTheDocument();
+	expect( await row( /^Pantry$/ ) ).toBeVisible();
+	expect( attempts ).toBe( 2 );
+	for ( const id of ids ) {
+		expect( hasComposerDraft( draftKey( id ) ) ).toBe( id === 'other' );
+		expect(
+			localStorage.getItem( `studio-ui-site-conversation-seen:${ site }/${ id }` ) !== null
+		).toBe( id === 'other' );
+	}
+	expect( connector.state.preferences.sidebarPins ).toEqual( [ 'chat:other' ] );
+	expect( connector.state.preferences.sidebarChatOrder ).toEqual( { [ site ]: [ 'other' ] } );
+} );
+
 const pass = ( ms: number ) => act( () => vi.advanceTimersByTimeAsync( ms ) );
 const row = ( name: RegExp ) => screen.findByRole( 'button', { name } );
+
+async function openKitchen(
+	conversation: Pick< SiteConversation, 'messages' | 'viewer' >,
+	members: () => SiteMembers | Promise< SiteMembers > = () => ( { members: [], canUpdate: false } )
+) {
+	const { connector, user } = setup();
+	connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+		if ( action === 'listChannels' )
+			return channelList( [
+				{ id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] },
+			] );
+		if ( action === 'readChannelConversation' )
+			return { id: 'main', channelId: '42', isMain: true, ...conversation };
+		if ( action === 'members' ) return members();
+		return null;
+	} );
+	await user.click( await row( /^Kitchen(?: Unread)?$/ ) );
+	return { connector, user };
+}
+
+it( 'keeps your message on the right and another person’s on the left while their avatar loads', async () => {
+	const members = deferred< SiteMembers >();
+	const { connector, user } = await openKitchen(
+		{
+			viewer: 'user:17',
+			messages: [
+				{ id: 'own', role: 'user', authorId: '17', author: 'Chris', text: 'Menu is ready.' },
+				{
+					id: 'peer',
+					role: 'user',
+					authorId: '42',
+					author: 'Ana',
+					text: '**Nice work!**',
+					thread: { id: 'lunch', title: 'Lunch thread', messageCount: 1 },
+				},
+			],
+		},
+		() => members.promise
+	);
+	const own = await screen.findByRole( 'group', { name: 'Chris' } );
+	const peer = screen.getByRole( 'group', { name: 'Ana' } );
+	expect( own.querySelector( '[data-side="user"]' ) ).toHaveTextContent( 'Menu is ready.' );
+	expect( peer.querySelector( '[data-side="peer"]' ) ).toHaveTextContent( '**Nice work!**' );
+	expect( screen.queryByText( 'Chris', { exact: true } ) ).not.toBeInTheDocument();
+	const heading = screen.getByText( 'Ana', { exact: true } );
+	expect( heading.querySelector( '[data-initial="A"]' ) ).toBeVisible();
+	expect( screen.getByRole( 'link', { name: /Lunch thread/ } ) ).toHaveAttribute( 'data-leading' );
+	await act( async () =>
+		members.resolve( {
+			canUpdate: false,
+			members: [
+				{ type: 'person', id: '42', name: 'Ana', avatar: 'https://example.test/ana.png' },
+			],
+		} )
+	);
+	await waitFor( () =>
+		expect( heading.querySelector( 'img' ) ).toHaveAttribute(
+			'src',
+			'https://example.test/ana.png'
+		)
+	);
+	expect( peer.querySelector( '[data-side="peer"]' ) ).toBeVisible();
+	await user.click( within( peer ).getByRole( 'button', { name: 'Copy message' } ) );
+	expect( connector.copyText ).toHaveBeenCalledWith( '**Nice work!**' );
+	await user.click( within( own ).getByRole( 'button', { name: 'Message actions' } ) );
+	expect( await screen.findByRole( 'menuitem', { name: 'Start thread' } ) ).toBeVisible();
+} );
+
+it( 'shares a heading for the same author but separates two people with the same name', async () => {
+	await openKitchen( {
+		viewer: null,
+		messages: [ '17', '17', '42' ].map( ( authorId, index ) => ( {
+			id: String( index ),
+			role: 'user',
+			authorId,
+			author: 'Ana',
+			text: `Message ${ index + 1 }`,
+		} ) ),
+	} );
+	expect( await screen.findAllByText( 'Ana', { exact: true } ) ).toHaveLength( 2 );
+	expect( screen.getAllByRole( 'group', { name: 'Ana' } ) ).toHaveLength( 3 );
+} );
+
+it( 'keeps people’s messages as they were on sites that omit the viewer', async () => {
+	await openKitchen( { messages: [ { ...messages[ 0 ], authorId: '17' } ] } );
+	const message = await screen.findByRole( 'group', { name: 'Chris Huber' } );
+	expect( message.querySelector( '[data-side="user"]' ) ).toHaveTextContent( 'Is the menu live?' );
+	expect( screen.getByText( 'Chris Huber' ) ).toBeVisible();
+} );
+
+it( 'shows the bot’s name, avatar and Bot label above its answer', async () => {
+	await openKitchen( { viewer: 'agent:site-agent', messages: [ messages[ 1 ] ] }, () => ( {
+		canUpdate: false,
+		members: [
+			{
+				type: 'bot',
+				id: 'site-agent',
+				name: 'Baker',
+				avatar: 'https://example.test/baker.png',
+				policy: {},
+				overrides: {},
+			},
+		],
+	} ) );
+	const answer = await screen.findByRole( 'group', { name: 'Baker' } );
+	expect( within( answer ).getByText( 'It is live.' ) ).toBeVisible();
+	expect( screen.getByText( 'Bot', { exact: true } ) ).toBeVisible();
+	expect( screen.getByText( 'Baker', { exact: true } ).querySelector( 'img' ) ).toHaveAttribute(
+		'src',
+		'https://example.test/baker.png'
+	);
+} );
 
 it( 'lists a site’s conversations, marks new messages unread, and follows an open one', async () => {
 	const { connector, receive, user } = setup();
@@ -106,6 +733,78 @@ it( 'lists a site’s conversations, marks new messages unread, and follows an o
 	expect( connector.listSiteConversations ).toHaveBeenCalledWith( 'wpcom', 123, 'site-agent' );
 } );
 
+it( 'preloads a listed chat once through the bot that listed it, without marking it read', async () => {
+	const { connector, user } = setup();
+	const chat = await row( /^Spring menu/ );
+	await pass( 600 );
+	const reads = () =>
+		connector.getSiteConversation.mock.calls.filter( ( call ) => call[ 3 ] === 'u1-abc' );
+	expect( reads() ).toEqual( [ [ 'wpcom', 123, 'site-agent', 'u1-abc' ] ] );
+	const seen = 'studio-ui-site-conversation-seen:wpcom:123/u1-abc';
+	expect( localStorage.getItem( seen ) ).toBeNull();
+	await user.click( chat );
+	expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
+	expect( reads() ).toHaveLength( 1 );
+	expect( localStorage.getItem( seen ) ).not.toBeNull();
+} );
+
+it( 'shares an in-flight sidebar preload with the chat when opened', async () => {
+	const { connector, user } = setup();
+	const pending = deferred< SiteConversation >();
+	connector.getSiteConversation.mockImplementation( ( _provider, _site, _agent, id ) =>
+		id === 'hover' ? pending.promise : Promise.resolve( { id, messages: [] } )
+	);
+	connector.listSiteConversations.mockResolvedValue( [
+		{ id: 'first', updatedAt: LATER },
+		{ id: 'second', updatedAt: LATER },
+		{ id: 'hover', title: 'Hover chat', updatedAt: FIRST },
+	] );
+	const chat = await row( /^Hover chat/ );
+	const reads = () =>
+		connector.getSiteConversation.mock.calls.filter( ( call ) => call[ 3 ] === 'hover' );
+	await user.hover( chat );
+	await pass( 100 );
+	expect( reads() ).toHaveLength( 0 );
+	await pass( 100 );
+	expect( reads() ).toHaveLength( 1 );
+	expect( localStorage.getItem( 'studio-ui-site-conversation-seen:wpcom:123/hover' ) ).toBeNull();
+	await user.click( chat );
+	await act( async () => pending.resolve( { id: 'hover', updatedAt: FIRST, messages } ) );
+	expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
+	expect( reads() ).toHaveLength( 1 );
+} );
+
+it( 'shows the previous messages immediately on reopening while the chat refreshes', async () => {
+	const { connector, history, user } = setup( { gcTime: 5 * 60_000 } );
+	await user.click( await row( /^Spring menu/ ) );
+	expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
+	act( () => history.push( '/' ) );
+	await waitFor( () =>
+		expect( screen.queryByText( 'Is the menu live?' ) ).not.toBeInTheDocument()
+	);
+	const pending = deferred< SiteConversation >();
+	await pass( 6 * 60_000 );
+	connector.getSiteConversation.mockClear().mockReturnValue( pending.promise );
+	await user.click( await row( /^Spring menu/ ) );
+	expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
+	await waitFor( () =>
+		expect( connector.getSiteConversation ).toHaveBeenCalledWith(
+			'wpcom',
+			123,
+			'site-agent',
+			'u1-abc'
+		)
+	);
+	await act( async () =>
+		pending.resolve( {
+			id: 'u1-abc',
+			updatedAt: LATER,
+			messages: [ ...messages, { id: 'new', role: 'assistant', text: 'The menu has changed.' } ],
+		} )
+	);
+	expect( await screen.findByText( 'The menu has changed.' ) ).toBeVisible();
+} );
+
 it( 'shows a message that arrives while the conversation is open', async () => {
 	const { receive } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
 	expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
@@ -115,15 +814,776 @@ it( 'shows a message that arrives while the conversation is open', async () => {
 	expect( screen.getByText( 'Ana' ) ).toBeVisible();
 } );
 
+it.each( [
+	[ 'existing', 'main' ],
+	[ 'not created yet', null ],
+] )(
+	'opens a channel chat (%s) and follows the thread the site starts',
+	async ( _case, mainConversationId ) => {
+		const { connector, user, history } = setup();
+		let answered = false;
+		connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
+			switch ( action ) {
+				case 'listChannels':
+					return channelList( [ { id: '42', name: 'Kitchen', mainConversationId, threads: [] } ] );
+				case 'openChannel':
+					return { id: 'main' };
+				case 'readChannelConversation':
+					return input?.conversation === 'thread'
+						? {
+								id: 'thread',
+								channelId: '42',
+								messages: [
+									{ id: 'reply', role: 'assistant', text: 'Ready to serve.', agent: 'franklin' },
+								],
+						  }
+						: {
+								id: 'main',
+								channelId: '42',
+								isMain: true,
+								messages: [
+									...messages,
+									...( answered
+										? [
+												{
+													id: 'posted',
+													role: 'user',
+													text: 'Is lunch ready?',
+													author: 'Ana',
+													thread: {
+														id: 'thread',
+														title: 'Lunch plans',
+														messageCount: 2,
+														updatedAt: LATER,
+													},
+												},
+										  ]
+										: [] ),
+								],
+						  };
+				default:
+					return null;
+			}
+		} );
+		const channel = await row( /^Kitchen$/ );
+		const opens = () =>
+			connector.runSitesAction.mock.calls.filter( ( [ , action ] ) => action === 'openChannel' );
+		expect( opens() ).toHaveLength( 0 );
+		await user.click( channel );
+		const composer = await screen.findByRole( 'combobox', { name: 'Message this channel' } );
+		expect( screen.getByText( 'Chris Huber' ) ).toBeVisible();
+		expect( opens() ).toEqual(
+			mainConversationId ? [] : [ [ 'wpcom', 'openChannel', { site: '123', channel: '42' } ] ]
+		);
+		connector.sendSiteConversationMessage.mockReturnValue( new Promise( () => {} ) );
+		await user.type( composer, 'Is lunch ready?{Enter}' );
+		expect( connector.sendSiteConversationMessage.mock.lastCall?.slice( 3 ) ).toEqual( [
+			'main',
+			{ text: 'Is lunch ready?', mentions: [] },
+		] );
+		expect( screen.queryByRole( 'link', { name: /Lunch plans/ } ) ).not.toBeInTheDocument();
+		answered = true;
+		await pass( 2_000 );
+		const link = await screen.findByRole( 'link', { name: /Lunch plans.*2 messages/ } );
+		expect( link.querySelector( 'time' ) ).toHaveAttribute(
+			'datetime',
+			new Date( LATER ).toISOString()
+		);
+		await user.click( link );
+		expect( await screen.findByText( 'Ready to serve.' ) ).toBeVisible();
+		expect( decodeURIComponent( history.location.pathname ) ).toBe(
+			'/sites/wpcom:123/conversations/thread'
+		);
+	}
+);
+
+it( 'lets a site member without a bot open a channel and post a message mentioning a person', async () => {
+	const { connector, user } = setup( { hasAgents: false, hasChannels: true } );
+	const channelMessages = [ { id: 'm1', role: 'user', text: 'Lunch is ready.' } ];
+	const thread = { id: 'lunch', title: 'Lunch plans', messageCount: 1 };
+	connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
+		switch ( action ) {
+			case 'postChannelMessage':
+				channelMessages.push( { id: 'm2', role: 'user', text: input!.text } );
+				return true;
+			case 'listChannels':
+				return channelList( [
+					{
+						id: '42',
+						name: 'Kitchen',
+						mainConversationId: null,
+						// The site adds the threads a message brings its author into.
+						threads:
+							channelMessages.length > 1
+								? [ { id: 'dinner', title: 'Dinner plans', updatedAt: FIRST } ]
+								: [],
+					},
+				] );
+			case 'openChannel':
+				return { id: 'main' };
+			case 'readChannelConversation':
+				return input?.conversation === thread.id
+					? { ...thread, channelId: '42', messages: [ channelMessages[ 0 ] ] }
+					: { id: 'main', channelId: '42', isMain: true, messages: [ ...channelMessages ] };
+			case 'startChannelThread':
+				return thread;
+			case 'members':
+				return { canUpdate: false, members: [ { type: 'person', id: '5', name: 'Dana Baker' } ] };
+			default:
+				return null;
+		}
+	} );
+	await user.click( await row( /^Kitchen$/ ) );
+	const composer = await screen.findByRole( 'combobox', { name: 'Message this channel' } );
+	expect( screen.getByText( 'Lunch is ready.' ) ).toBeVisible();
+	expect( screen.queryByRole( 'button', { name: 'New chat for Bakery' } ) ).not.toBeInTheDocument();
+	await user.type( composer, 'Thanks @Dan' );
+	await user.click( await screen.findByRole( 'option', { name: /Dana Baker/ } ) );
+	await user.keyboard( '{Enter}' );
+
+	await waitFor( () => expect( screen.queryByText( 'Working' ) ).not.toBeInTheDocument() );
+	expect( screen.getByText( 'Thanks @Dana Baker' ) ).toBeVisible();
+	expect( await screen.findByText( 'Dinner plans' ) ).toBeVisible();
+	expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'postChannelMessage', {
+		site: '123',
+		conversation: 'main',
+		text: 'Thanks @Dana Baker',
+		mentions: JSON.stringify( [ { type: 'user', id: '5' } ] ),
+	} );
+	expect( connector.sendSiteConversationMessage ).not.toHaveBeenCalled();
+	await user.click( screen.getAllByRole( 'button', { name: 'Message actions' } )[ 0 ] );
+	await user.click( await screen.findByRole( 'menuitem', { name: 'Start thread' } ) );
+	expect( await screen.findByRole( 'combobox', { name: 'Message this thread' } ) ).toBeVisible();
+	expect(
+		await screen.findByRole( 'button', { name: 'Lunch plans', current: 'page' } )
+	).toBeVisible();
+	expect( connector.listSiteConversations ).not.toHaveBeenCalled();
+	expect( connector.getSiteConversation ).not.toHaveBeenCalled();
+	expect( connector.listConversationAgents ).not.toHaveBeenCalled();
+} );
+
+const mainPath = '/sites/wpcom:123/conversations/main';
+
+function deferred< T >() {
+	let resolve!: ( value: T ) => void;
+	const promise = new Promise< T >( ( done ) => {
+		resolve = done;
+	} );
+	return { promise, resolve };
+}
+
+it.each( [ 'unsupported', 'single', 'multiple' ] )(
+	'offers channel creation for %s supported sites',
+	async ( scenario ) => {
+		const { connector, user } = setup( { market: scenario === 'multiple' } );
+		const created = deferred< object >();
+		const stale = deferred< [] >();
+		let polling = false;
+		const calls = ( actionName: string ) =>
+			connector.runSitesAction.mock.calls.filter( ( [ , action ] ) => action === actionName );
+		connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+			switch ( action ) {
+				case 'listChannels':
+					return scenario === 'unsupported'
+						? null
+						: channelList( polling ? await stale.promise : [] );
+				case 'createChannel':
+					return created.promise;
+				case 'openChannel':
+					return { id: 'main' };
+				case 'readChannelConversation':
+					return { id: 'main', isMain: true, channelId: '42', messages };
+				default:
+					return null;
+			}
+		} );
+		if ( scenario === 'unsupported' ) {
+			await row( /^Spring menu/ );
+			expect( calls( 'listChannels' ) ).toHaveLength( 1 );
+			await user.click( await row( /^Actions for Bakery$/ ) );
+			expect( screen.queryByRole( 'menuitem', { name: 'New channel' } ) ).not.toBeInTheDocument();
+			return;
+		}
+		await user.click(
+			await row( scenario === 'multiple' ? /^Actions for Market$/ : /^Actions for Bakery$/ )
+		);
+		await user.click( await screen.findByRole( 'menuitem', { name: 'New channel' } ) );
+		const dialog = within( await screen.findByRole( 'dialog', { name: 'New channel' } ) );
+		const name = dialog.getByRole( 'textbox', { name: 'Channel name' } );
+		expect( name ).toHaveFocus();
+		expect(
+			dialog.queryByRole( 'combobox', { name: 'Where bots answer' } )
+		).not.toBeInTheDocument();
+		expect( dialog.queryByRole( 'combobox', { name: 'Linked site' } ) ).not.toBeInTheDocument();
+		if ( scenario === 'multiple' ) {
+			await user.click( dialog.getByRole( 'button', { name: 'More options' } ) );
+			const linkedSite = dialog.getByRole( 'combobox', { name: 'Linked site' } );
+			expect( linkedSite ).toHaveTextContent( 'No site' );
+			await user.click( linkedSite );
+			await user.click( await screen.findByRole( 'option', { name: 'Bakery' } ) );
+			await user.click( dialog.getByRole( 'combobox', { name: 'Who can see this channel' } ) );
+			await user.click(
+				await screen.findByRole( 'option', { name: 'Anyone who can read the site' } )
+			);
+		}
+		expect( dialog.queryByRole( 'combobox', { name: 'Organization' } ) ).not.toBeInTheDocument();
+		await user.type( name, '  Planning  ' );
+		polling = true;
+		await pass( 30_000 );
+		const submit = dialog.getByRole( 'button', { name: 'Create channel' } );
+		await user.dblClick( submit );
+		expect( calls( 'createChannel' ) ).toEqual( [
+			[
+				'wpcom',
+				'createChannel',
+				scenario === 'multiple'
+					? { site: '456', name: 'Planning', visibility: 'site', site_url: 'https://example.test' }
+					: { site: '123', name: 'Planning' },
+			],
+		] );
+		await act( async () =>
+			created.resolve( { id: '42', name: 'Planning', mainConversationId: null } )
+		);
+		expect( await screen.findByRole( 'combobox', { name: 'Message this channel' } ) ).toBeVisible();
+		await act( async () => stale.resolve( [] ) );
+		expect( await row( /^Planning$/ ) ).toHaveAttribute( 'aria-current', 'page' );
+	}
+);
+
+it.each( [ 'sidebar denied', 'sidebar allowed', 'header allowed' ] )(
+	'checks channel settings access on demand (%s)',
+	async ( scenario ) => {
+		const header = scenario.startsWith( 'header' );
+		const allowed = ! scenario.endsWith( 'denied' );
+		const { connector, user } = setup( { path: header ? mainPath : '/' } );
+		const kitchen = {
+			id: '42',
+			name: 'Kitchen',
+			mainConversationId: 'main',
+			threads: [],
+			visibility: 'members',
+			botReplies: 'none',
+			effectiveBotReplies: 'none',
+		};
+		const stale = deferred< object[] >();
+		let polling = false;
+		let refused = true;
+		connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+			switch ( action ) {
+				case 'listChannels':
+					return channelList(
+						polling
+							? await stale.promise
+							: [
+									kitchen,
+									{
+										...kitchen,
+										id: '43',
+										name: 'Bakery team',
+										mainConversationId: null,
+										botReplies: null,
+										effectiveBotReplies: 'existing-only',
+									},
+							  ]
+					);
+				case 'members':
+					return { members: [], canUpdate: allowed };
+				case 'readChannelConversation':
+					return { id: 'main', isMain: true, channelId: '42', messages };
+				case 'updateChannel':
+					if ( refused ) throw new Error( 'Your WordPress account can’t do this on the site.' );
+					return {
+						...kitchen,
+						name: 'Pantry',
+						botReplies: null,
+						effectiveBotReplies: 'existing-only',
+					};
+				default:
+					return null;
+			}
+		} );
+		const button = await screen.findByRole( 'button', {
+			name: header ? 'Channel actions' : 'Channel actions for Kitchen',
+		} );
+		if ( ! header )
+			expect(
+				connector.runSitesAction.mock.calls.some( ( [ , action ] ) => action === 'members' )
+			).toBe( false );
+		button.focus();
+		await user.keyboard( '{Enter}' );
+		if ( ! allowed ) {
+			expect(
+				await screen.findByRole( 'menuitem', { name: 'No channel actions available' } )
+			).toBeVisible();
+			expect(
+				screen.queryByRole( 'menuitem', { name: 'Channel settings' } )
+			).not.toBeInTheDocument();
+			return;
+		}
+		await user.click( await screen.findByRole( 'menuitem', { name: 'Channel settings' } ) );
+		const dialog = within( await screen.findByRole( 'dialog', { name: 'Channel settings' } ) );
+		if ( header ) {
+			expect( dialog.queryByRole( 'combobox', { name: 'Linked site' } ) ).not.toBeInTheDocument();
+			await user.keyboard( '{Escape}' );
+			await waitFor( () => expect( button ).toHaveFocus() );
+			return;
+		}
+		await user.click( dialog.getByRole( 'combobox', { name: 'Where bots answer' } ) );
+		expect( screen.getAllByRole( 'option' ).map( ( option ) => option.textContent ) ).toEqual( [
+			'Site default (Only in threads people start)',
+			'In a new thread',
+			'In the channel',
+			'Only in threads people start',
+		] );
+		await user.click( screen.getByRole( 'option', { name: /^Site default/ } ) );
+		const name = dialog.getByRole( 'textbox', { name: 'Channel name' } );
+		await user.clear( name );
+		await user.type( name, 'Pantry' );
+		const save = dialog.getByRole( 'button', { name: 'Save' } );
+		await user.click( save );
+		expect( await dialog.findByRole( 'alert' ) ).toHaveTextContent(
+			'Your WordPress account can’t do this on the site.'
+		);
+		expect( name ).toHaveValue( 'Pantry' );
+		refused = false;
+		polling = true;
+		await pass( 30_000 );
+		await user.click( save );
+		expect( await row( /^Pantry$/ ) ).toBeVisible();
+		await act( async () => stale.resolve( [ kitchen ] ) );
+		expect( screen.getByRole( 'button', { name: 'Pantry' } ) ).toBeVisible();
+		expect( connector.runSitesAction ).toHaveBeenLastCalledWith( 'wpcom', 'updateChannel', {
+			site: '123',
+			channel: '42',
+			name: 'Pantry',
+			threads: 'null',
+		} );
+	}
+);
+
+it.each( [ 'unlink', 'rename' ] )(
+	'saves only the changed field when asked to %s',
+	async ( action ) => {
+		const { connector, user } = setup( { path: mainPath } );
+		const siteUrl = action === 'unlink' ? 'https://EXAMPLE.test/' : 'https://other.test';
+		const kitchen = { id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [], siteUrl };
+		connector.runSitesAction.mockImplementation( async ( _provider, name ) => {
+			switch ( name ) {
+				case 'listChannels':
+					return channelList( [ kitchen ] );
+				case 'members':
+					return { members: [], canUpdate: true };
+				case 'readChannelConversation':
+					return { id: 'main', channelId: '42', isMain: true, messages };
+				case 'updateChannel':
+					return action === 'unlink'
+						? { ...kitchen, siteUrl: null }
+						: { ...kitchen, name: 'Pantry' };
+				default:
+					return null;
+			}
+		} );
+		const header = within( await screen.findByRole( 'banner' ) );
+		const actions = await header.findByRole( 'button', { name: 'Channel actions' } );
+		if ( action === 'unlink' ) {
+			expect( header.getByRole( 'button', { name: 'Site menu for Bakery' } ) ).toBeVisible();
+			expect( header.queryByRole( 'button', { name: 'Bakery' } ) ).not.toBeInTheDocument();
+		}
+		await user.click( actions );
+		await user.click( await screen.findByRole( 'menuitem', { name: 'Channel settings' } ) );
+		const dialog = await screen.findByRole( 'dialog', { name: 'Channel settings' } );
+		const linked = within( dialog ).getByRole( 'combobox', { name: 'Linked site' } );
+		if ( action === 'unlink' ) {
+			expect( linked ).toHaveTextContent( 'Bakery' );
+			await user.click( linked );
+			await user.click( await screen.findByRole( 'option', { name: 'No site' } ) );
+		} else {
+			expect( linked ).toHaveTextContent( siteUrl );
+			const name = within( dialog ).getByRole( 'textbox', { name: 'Channel name' } );
+			await user.clear( name );
+			await user.type( name, 'Pantry' );
+		}
+		await user.click( within( dialog ).getByRole( 'button', { name: 'Save' } ) );
+		await waitFor( () => expect( dialog ).not.toBeInTheDocument() );
+		expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'updateChannel', {
+			site: '123',
+			channel: '42',
+			...( action === 'unlink' ? { site_url: 'null' } : { name: 'Pantry' } ),
+		} );
+	}
+);
+
+it.each( [ 'main', 'thread' ] )( 'opens the linked site from the %s header', async ( id ) => {
+	const market = id === 'main';
+	const { connector, user, history } = setup( {
+		market,
+		path: `/sites/wpcom:123/conversations/${ id }`,
+	} );
+	const thread = { id: 'thread', title: 'Planning thread' };
+	const siteUrl = market ? 'https://MARKET.test/' : 'https://other.test';
+	connector.runSitesAction.mockImplementation( async ( _provider, action ) => {
+		if ( action === 'listChannels' ) {
+			return channelList( [
+				{
+					id: '42',
+					name: 'Kitchen',
+					mainConversationId: 'main',
+					threads: [ thread ],
+					siteUrl,
+				},
+			] );
+		}
+		if ( action === 'readChannelConversation' )
+			return { id, channelId: '42', isMain: market, messages };
+		return null;
+	} );
+	const header = within( await screen.findByRole( 'banner' ) );
+	await user.click( await header.findByRole( 'button', { name: market ? 'Market' : siteUrl } ) );
+	if ( market ) {
+		await waitFor( () =>
+			expect( decodeURIComponent( history.location.pathname ) ).toBe( '/sites/wpcom:456/new' )
+		);
+		expect( connector.openExternalUrl ).not.toHaveBeenCalled();
+	} else {
+		expect( connector.openExternalUrl ).toHaveBeenCalledWith( siteUrl );
+	}
+} );
+
+it.each( [ false, true ] )(
+	'opens a message thread without duplication (already present: %s)',
+	async ( existing ) => {
+		const { connector, user } = setup( { path: mainPath } );
+		connector.getSiteConversation.mockRejectedValue( new Error( 'Not found' ) );
+		const thread = {
+			id: 'thread',
+			title: 'Planning thread',
+			updatedAt: new Date().toISOString(),
+			messageCount: 1,
+		};
+		const main = {
+			id: 'main',
+			channelId: '42',
+			isMain: true,
+			messages: [ { ...messages[ 0 ], ...( existing && { thread } ) } ],
+		};
+		const channels = [ { id: '42', name: 'Kitchen', mainConversationId: 'main', threads: [] } ];
+		const stale = deferred< object[] >();
+		const staleMain = deferred< object >();
+		const created = deferred< object >();
+		let polling = false;
+		let staleParentRead = false;
+		connector.runSitesAction.mockImplementation( async ( _provider, action, input ) => {
+			switch ( action ) {
+				case 'listChannels':
+					return channelList( polling ? await stale.promise : channels );
+				case 'readChannelConversation':
+					if ( input?.conversation !== 'main' )
+						return { ...thread, channelId: '42', messages: [ messages[ 0 ] ] };
+					if ( ! polling ) return main;
+					if ( staleParentRead ) return new Promise( () => {} );
+					staleParentRead = true;
+					return staleMain.promise;
+				case 'startChannelThread':
+					return created.promise;
+				default:
+					return null;
+			}
+		} );
+		await screen.findByRole( 'combobox', { name: 'Message this channel' } );
+		if ( ! existing ) {
+			polling = true;
+			await pass( 30_000 );
+		}
+		const action = async () => {
+			await user.click( screen.getByRole( 'button', { name: 'Message actions' } ) );
+			await user.click(
+				await screen.findByRole( 'menuitem', { name: existing ? 'Open thread' : 'Start thread' } )
+			);
+		};
+		await action();
+		if ( ! existing ) {
+			await action();
+			await act( async () => created.resolve( thread ) );
+		}
+		expect( await screen.findByRole( 'combobox', { name: 'Message this thread' } ) ).toBeVisible();
+		expect( screen.getByText( messages[ 0 ].text ) ).toBeVisible();
+		await act( async () => {
+			stale.resolve( channels );
+			staleMain.resolve( main );
+		} );
+
+		expect(
+			connector.runSitesAction.mock.calls.filter(
+				( [ , action ] ) => action === 'startChannelThread'
+			)
+		).toEqual(
+			existing
+				? []
+				: [
+						[ 'wpcom', 'startChannelThread', { site: '123', conversation: 'main', message: 'm1' } ],
+				  ]
+		);
+		expect( screen.queryByRole( 'button', { name: 'Message actions' } ) ).not.toBeInTheDocument();
+		if ( ! existing ) {
+			await user.click( await row( /^Kitchen$/ ) );
+			expect( await row( /^Planning thread/ ) ).toBeVisible();
+			expect( await screen.findByRole( 'link', { name: /^Planning thread/ } ) ).toBeVisible();
+		}
+	}
+);
+
+const threadPath = '/sites/wpcom:123/conversations/lunch';
+const lunch = () => ( { id: 'lunch', title: 'Lunch plans', updatedAt: new Date().toISOString() } );
+
+function setupThreads( { path, joined = false }: { path?: string; joined?: boolean } = {} ) {
+	const app = setup( { path } );
+	const thread = lunch();
+	const channels = ( isJoined: boolean ) => [
+		{
+			id: '42',
+			name: 'Kitchen',
+			mainConversationId: 'main',
+			threads: isJoined ? [ thread ] : [],
+		},
+	];
+	const run = async ( _provider: string, action: string, input?: Record< string, string > ) => {
+		switch ( action ) {
+			case 'listChannels':
+				return channelList( channels( joined ) );
+			case 'listChannelThreads':
+				return input?.offset === '0'
+					? {
+							threads: [
+								{ ...thread, messageCount: 2, joined },
+								{ id: 'breakfast', title: 'Breakfast', joined: true, updatedAt: FIRST },
+							],
+							nextOffset: 30,
+					  }
+					: { threads: [ { id: 'dinner', title: 'Dinner', joined: false } ], nextOffset: null };
+			case 'readChannelConversation':
+				return input?.conversation === 'main'
+					? { id: 'main', channelId: '42', isMain: true, messages: [] }
+					: { ...thread, channelId: '42', messages };
+			default:
+				return null;
+		}
+	};
+	app.connector.runSitesAction.mockImplementation( run );
+	app.connector.getSiteConversation.mockRejectedValue( new Error( 'Not found' ) );
+	return { ...app, run, channels };
+}
+
+it( 'opens and pages through the channel’s threads on demand, then locates an unjoined thread in the sidebar', async () => {
+	const { connector, user } = setupThreads();
+	await user.click( await row( /^Kitchen$/ ) );
+	const header = within( screen.getByRole( 'banner' ) );
+	const button = await header.findByRole( 'button', { name: 'Threads' } );
+	expect( header.getByText( 'Kitchen' ) ).toBeVisible();
+	expect( header.getByRole( 'button', { name: /Bakery/ } ) ).toBeVisible();
+	expect( header.getByRole( 'button', { name: 'Members' } ) ).toBeVisible();
+	expect(
+		connector.runSitesAction.mock.calls.some( ( [ , action ] ) => action === 'listChannelThreads' )
+	).toBe( false );
+	button.focus();
+	await user.keyboard( '{Enter}' );
+	const dialog = within( await screen.findByRole( 'dialog', { name: 'Threads' } ) );
+	const list = within( await dialog.findByRole( 'group', { name: 'Channel threads' } ) );
+	const [ first, second ] = list.getAllByRole( 'button' );
+	expect( first ).toHaveAccessibleName( 'Lunch plans' );
+	expect( first ).toHaveAccessibleDescription( /^2 messages · .+/ );
+	expect( second ).toHaveAccessibleName( 'Breakfast' );
+	expect( second ).toHaveAccessibleDescription( /Joined/ );
+	expect( second ).not.toHaveAccessibleDescription( /messages/ );
+	await user.click( dialog.getByRole( 'button', { name: 'Load more' } ) );
+	expect( await list.findByRole( 'button', { name: 'Dinner' } ) ).toBeVisible();
+	expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'listChannelThreads', {
+		site: '123',
+		channel: '42',
+		offset: '30',
+	} );
+	first.focus();
+	await user.keyboard( '{Enter}' );
+	expect( await row( /^Lunch plans$/ ) ).toHaveAttribute( 'aria-current', 'page' );
+	const threadHeader = within( screen.getByRole( 'banner' ) );
+	expect( threadHeader.getByText( 'Lunch plans' ) ).toBeVisible();
+	expect( await threadHeader.findByRole( 'button', { name: 'Join' } ) ).toBeVisible();
+	await user.click( threadHeader.getByRole( 'link', { name: 'Kitchen' } ) );
+	expect( await screen.findByRole( 'button', { name: 'Threads' } ) ).toBeVisible();
+	expect( screen.queryByRole( 'button', { name: 'Lunch plans' } ) ).not.toBeInTheDocument();
+} );
+
+it.each( [
+	{ action: 'Join', joined: false, fails: false },
+	{ action: 'Join', joined: false, fails: true },
+	{ action: 'Leave from header', joined: true, fails: false },
+	{ action: 'Leave from sidebar', joined: true, fails: true },
+] )(
+	'$action updates the sidebar despite an in-flight poll (site refuses: $fails)',
+	async ( { action, joined, fails } ) => {
+		const { user, connector, run, channels, history } = setupThreads( {
+			path: threadPath,
+			joined,
+		} );
+		const header = within( await screen.findByRole( 'banner' ) );
+		const hasSidebarActions = () =>
+			screen.queryByRole( 'button', { name: 'Thread actions for Lunch plans' } );
+		let finishPoll!: ( result: ReturnType< typeof channels > ) => void;
+		let finishWrite!: ( result: { joined: boolean } ) => void;
+		let rejectWrite!: ( error: Error ) => void;
+		await row( /^Lunch plans$/ );
+		connector.runSitesAction.mockImplementation( ( provider, name, input ) => {
+			if ( name === 'listChannels' )
+				return new Promise< ReturnType< typeof channels > >( ( resolve ) => {
+					finishPoll = resolve;
+				} ).then( channelList );
+			if ( name === 'setThreadJoined' )
+				return new Promise( ( resolve, reject ) => {
+					finishWrite = resolve;
+					rejectWrite = reject;
+				} );
+			return run( provider, name, input );
+		} );
+		await pass( 30_100 );
+		expect( finishPoll ).toBeTypeOf( 'function' );
+		if ( joined ) {
+			const trigger =
+				action === 'Leave from sidebar'
+					? hasSidebarActions()!
+					: header.getByRole( 'button', { name: 'Thread actions' } );
+			trigger.focus();
+			await user.keyboard( '{Enter}' );
+			const leave = await screen.findByRole( 'menuitem', { name: 'Leave thread' } );
+			expect( leave ).toHaveFocus();
+			await user.keyboard( '{Enter}' );
+		} else {
+			await user.click( header.getByRole( 'button', { name: 'Join' } ) );
+		}
+		await waitFor( () =>
+			expect( connector.runSitesAction ).toHaveBeenCalledWith( 'wpcom', 'setThreadJoined', {
+				site: '123',
+				conversation: 'lunch',
+				joined: String( ! joined ),
+			} )
+		);
+		const expectMembership = ( isJoined: boolean ) =>
+			waitFor( () => expect( !! hasSidebarActions() ).toBe( isJoined ) );
+		await expectMembership( ! joined );
+		await act( async () => finishPoll( channels( joined ) ) );
+		await expectMembership( ! joined );
+		if ( fails ) {
+			await act( async () => rejectWrite( new Error( 'The site refused this change.' ) ) );
+			expect( await screen.findByText( 'The site refused this change.' ) ).toBeVisible();
+		} else {
+			await act( async () => finishWrite( { joined: ! joined } ) );
+		}
+		await expectMembership( fails ? joined : ! joined );
+		expect( decodeURIComponent( history.location.pathname ) ).toBe( threadPath );
+		expect( await row( /^Lunch plans$/ ) ).toHaveAttribute( 'aria-current', 'page' );
+		expect( screen.getByText( 'Is the menu live?' ) ).toBeVisible();
+	}
+);
+
+it( 'starts a thread without pulling back someone who went elsewhere meanwhile', async () => {
+	const { connector, run, user, history } = setupThreads( {
+		path: '/sites/wpcom:123/conversations/main',
+	} );
+	const started = deferred< { id: string } >();
+	connector.runSitesAction.mockImplementation( async ( provider, action, input ) => {
+		if ( action === 'startChannelThread' ) return started.promise;
+		if ( action === 'readChannelConversation' && input?.conversation === 'main' )
+			return { id: 'main', channelId: '42', isMain: true, messages: [ messages[ 0 ] ] };
+		return run( provider, action, input );
+	} );
+	await user.click( await screen.findByRole( 'button', { name: 'Message actions' } ) );
+	await user.click( await screen.findByRole( 'menuitem', { name: 'Start thread' } ) );
+	await act( () => history.push( threadPath ) );
+	await screen.findByText( 'Is the menu live?' );
+	const { pathname } = history.location;
+	await act( async () => started.resolve( { id: 'new' } ) );
+	expect( history.location.pathname ).toBe( pathname );
+} );
+
+it( 'gives a failed message back when someone else wrote the same thing', async () => {
+	const { connector, run, user } = setupThreads( { path: threadPath } );
+	const same = { id: 'm9', role: 'user' as const, text: 'Yes', authorId: '7', author: 'Ana' };
+	let failed = false;
+	connector.sendSiteConversationMessage.mockImplementation( async () => {
+		failed = true;
+		throw new Error( 'Offline' );
+	} );
+	connector.runSitesAction.mockImplementation( async ( provider, action, input ) => {
+		const result = await run( provider, action, input );
+		return action === 'readChannelConversation'
+			? { ...result, viewer: 'user:5', messages: failed ? [ ...messages, same ] : messages }
+			: result;
+	} );
+	const composer = await screen.findByRole( 'combobox', { name: 'Message this thread' } );
+	await user.type( composer, 'Yes{Enter}' );
+	expect( await screen.findByText( 'Couldn’t send the message' ) ).toBeVisible();
+	await waitFor( () => expect( composer ).toHaveTextContent( 'Yes' ) );
+} );
+
+it( 'loads earlier messages, and keeps them when new ones arrive', async () => {
+	const { connector, run, user } = setupThreads( { path: threadPath } );
+	const all = [ 'One', 'Two', 'Three', 'Four', 'Five' ].map( ( text, index ) => ( {
+		id: `m${ index }`,
+		role: 'user' as const,
+		text,
+		authorId: '5',
+	} ) );
+	let count = 4;
+	let offline = true;
+	let finish: () => void = () => undefined;
+	connector.sendSiteConversationMessage.mockImplementation(
+		() => new Promise( ( resolve ) => ( finish = () => resolve( undefined as never ) ) )
+	);
+	connector.runSitesAction.mockImplementation( async ( provider, action, input ) => {
+		const result = await run( provider, action, input );
+		if ( action !== 'readChannelConversation' ) return result;
+		if ( input?.before && offline ) throw new Error( 'Offline' );
+		const end = Number( input?.before ?? count );
+		const start = Math.max( 0, end - 2 );
+		return {
+			...result,
+			viewer: 'user:5',
+			messages: all.slice( start, end ),
+			earlier: start || undefined,
+		};
+	} );
+	const shown = () =>
+		all.filter( ( { text } ) => screen.queryByText( text ) ).map( ( { text } ) => text );
+	const load = await screen.findByRole( 'button', { name: 'Load earlier messages' } );
+	expect( shown() ).toEqual( [ 'Three', 'Four' ] );
+
+	await user.click( load );
+	expect( await screen.findByText( 'Couldn’t load earlier messages' ) ).toBeVisible();
+	offline = false;
+
+	// An earlier message with the same words isn't the one on its way.
+	await user.type( screen.getByRole( 'combobox', { name: 'Message this thread' } ), 'One{Enter}' );
+	expect( await screen.findByText( 'One' ) ).toBeVisible();
+	await user.click( load );
+	await waitFor( () => expect( load ).not.toBeInTheDocument() );
+	expect( screen.getAllByText( 'One' ) ).toHaveLength( 2 );
+
+	count = 5;
+	finish();
+	await waitFor( () => expect( screen.getAllByText( 'One' ) ).toHaveLength( 1 ) );
+	await waitFor( () => expect( shown() ).toEqual( [ 'One', 'Two', 'Three', 'Four', 'Five' ] ) );
+} );
+
 it( 'offers to retry a conversation the site can’t return', async () => {
 	const { connector, user } = setup( { path: '/' } );
-	connector.getSiteConversation
-		.mockRejectedValueOnce( new Error( 'Offline' ) )
-		.mockRejectedValueOnce( new Error( 'Offline' ) );
+	const read = connector.getSiteConversation.getMockImplementation()!;
+	connector.getSiteConversation.mockRejectedValue( new Error( 'Offline' ) );
 	await user.click( await row( /^Spring menu/ ) );
 	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( 'could not load' );
+	connector.getSiteConversation.mockImplementation( read );
 	await user.click( screen.getByRole( 'button', { name: 'Retry' } ) );
 	expect( await screen.findByText( 'Is the menu live?' ) ).toBeVisible();
+	const header = within( screen.getByRole( 'banner' ) );
+	expect( header.queryByRole( 'button', { name: 'Threads' } ) ).not.toBeInTheDocument();
+	expect( header.queryByRole( 'button', { name: 'Join' } ) ).not.toBeInTheDocument();
 } );
 
 it( 'asks the site for nothing when multiplayer mode is off', async () => {
@@ -140,9 +1600,14 @@ it( 'asks the site for nothing when multiplayer mode is off', async () => {
 	expect( decodeURIComponent( history.location.pathname ) ).toBe( '/sites/wpcom:123/new' );
 } );
 
-it( 'says so when no bot can read the conversation', async () => {
-	setup( { hasAgents: false, path: '/sites/wpcom:123/conversations/u1-abc' } );
+it( 'does not ask for channels or conversations when a site has neither channels nor a bot', async () => {
+	const { connector } = setup( {
+		hasAgents: false,
+		path: '/sites/wpcom:123/conversations/u1-abc',
+	} );
 	expect( await screen.findByRole( 'alert' ) ).toHaveTextContent( 'could not load' );
+	await pass( 30_000 );
+	expect( connector.runSitesAction ).not.toHaveBeenCalled();
 } );
 
 it( 'sends a message that mentions a bot, and shows who answers', async () => {
@@ -172,6 +1637,58 @@ it( 'sends a message that mentions a bot, and shows who answers', async () => {
 	expect( screen.getAllByText( 'Thanks @Franklin' ) ).toHaveLength( 1 );
 	finish();
 	await waitFor( () => expect( screen.queryByText( 'Working' ) ).not.toBeInTheDocument() );
+} );
+
+it( 'sends mentions normally and shows one temporary notice naming the bots that can’t answer', async () => {
+	saveComposerDraft( 'site-conversation:wpcom:123/u1-abc', {
+		text: 'Hi @[Franklin](bot:franklin) @[Baker Bot](bot:site-agent)',
+		attachments: [],
+	} );
+	const { connector, receive, user } = setup( { path: '/sites/wpcom:123/conversations/u1-abc' } );
+	const bots = [
+		{ id: 'franklin', name: 'Franklin' },
+		{ id: 'site-agent', name: 'Baker Bot' },
+	];
+	connector.listConversationAgents.mockResolvedValue( bots );
+	connector.runSitesAction.mockImplementation( async ( _provider, action ) =>
+		action === 'members'
+			? {
+					canUpdate: false,
+					members: bots.map( ( bot ) => ( {
+						...bot,
+						type: 'bot',
+						canChat: false,
+						policy: {},
+						overrides: {},
+					} ) ),
+			  }
+			: []
+	);
+	connector.sendSiteConversationMessage.mockImplementation( async () =>
+		receive( 'Hi @Franklin @Baker Bot' )
+	);
+	const composer = await screen.findByRole( 'combobox', { name: 'Message this conversation' } );
+	await user.click( composer );
+	await user.keyboard( '{Enter}' );
+
+	expect( connector.sendSiteConversationMessage ).toHaveBeenCalledWith(
+		'wpcom',
+		123,
+		'site-agent',
+		'u1-abc',
+		{
+			text: 'Hi @Franklin @Baker Bot',
+			mentions: [
+				{ type: 'agent', id: 'franklin' },
+				{ type: 'agent', id: 'site-agent' },
+			],
+		}
+	);
+	const notice = 'Franklin, Baker Bot can’t answer you';
+	expect( await screen.findByText( notice ) ).toBeVisible();
+	expect( screen.getAllByText( 'Ask a site admin for access.' ) ).toHaveLength( 1 );
+	await pass( 7_000 );
+	await waitFor( () => expect( screen.queryByText( notice ) ).not.toBeInTheDocument() );
 } );
 
 it( 'mentions a person in the conversation', async () => {

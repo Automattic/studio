@@ -14,15 +14,9 @@ import {
 	ThumbnailTooltipImage,
 } from '@studio/ds';
 import { useMediaQuery } from '@studio/ds/hooks';
-import {
-	CollapseAllIcon,
-	PlusIcon,
-	SearchIcon,
-	SiteGlobeIcon,
-	SquarePenIcon,
-} from '@studio/ds/icons';
+import { CollapseAllIcon, PlusIcon, SearchIcon, SquarePenIcon } from '@studio/ds/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useParams, useRouterState } from '@tanstack/react-router';
+import { useNavigate, useParams, useRouter, useRouterState } from '@tanstack/react-router';
 import { getProvider } from '@studio/providers';
 import { getEnvironmentLabel, getSiteType, siteAddress } from '@/data/site-environment';
 import { __, _x, sprintf } from '@wordpress/i18n';
@@ -40,11 +34,19 @@ import {
 	type ComponentProps,
 	type ReactElement,
 	type ReactNode,
+	type RefObject,
 } from 'react';
+import { useSessionsBusy } from '@/data/agent-runs/use-agent-run';
 import { errorMessage, toast } from '@/data/app-messages';
 import { useConnector } from '@/data/core';
 import { isLiveSiteId, useWorkspaceSiteLists } from '@/data/queries/use-live-sites';
 import { useSessions } from '@/data/queries/use-sessions';
+import { useOrganizationBots } from '@/data/queries/use-organization-bots';
+import {
+	useOrganizationChannels,
+	useOpenOrganizationChat,
+	useChangeOrganizationChannel,
+} from '@/data/queries/use-organization-channels';
 import { sitePinKey, useSidebarPreferences } from '@/data/queries/use-sidebar-pins';
 import { useSiteThumbnail } from '@/data/queries/use-site-thumbnail';
 import { useUpdateSitesSortOrder } from '@/data/queries/use-sites';
@@ -57,13 +59,18 @@ import {
 	storeLiveSiteCount,
 } from '@/data/resizable-panels';
 import { setCommandPaletteOpen } from '@/data/use-command-palette';
-import { useOpenNewChat, useOpenSite } from '@/data/use-open-site';
+import {
+	canStartSiteChat,
+	useOpenNewChat,
+	useOpenSite,
+	useRevealSiteChat,
+} from '@/data/use-open-site';
 import { PanelCommandContext } from '@/data/use-panel-command';
 import { useSessionPreviewActions } from '@/data/use-session-ui';
 import { useSidebarView, type SiteFilter } from '@/data/use-sidebar-view';
 import { getSiteDisplayName } from '@/data/site-display-name';
 import { PreviewSiteSummary } from '@/features/site-delivery';
-import { getSessionTitle } from '@/features/chats';
+import { ChannelActions, ChannelDialog, getSessionTitle } from '@/features/chats';
 import {
 	getSiteUrl,
 	customGroupId,
@@ -77,9 +84,10 @@ import {
 } from '@/features/sites';
 import { ChatRow, RetryLoadingChats } from './chat-row';
 import { LiveSiteSection } from './live-site-section';
+import { ChannelRow } from './native-channel-row';
 import { useProvideCollapseAll } from './collapse-all';
 import { SiteGroupMenu } from './custom-sections';
-import { ConnectedSiteEntry } from './connected-site-entry';
+import { SiteMultiplayer, useSidebarMultiplayer } from './site-multiplayer';
 import { SidebarSelection } from './selection';
 import { OrganizationSwitcher } from './organization-switcher';
 import type { SidebarOrganization } from './sidebar-organization';
@@ -88,9 +96,7 @@ import {
 	getActiveSiteKeys,
 	getListedSessions,
 	getSidebarCollections,
-	groupSiteRows,
 	hasSeveralUnfoldedSites,
-	type SiteEntry,
 	mergeVisibleOrder,
 	scopeSidebarCollections,
 	type SiteRow,
@@ -117,10 +123,6 @@ import type { AiSessionSummary, SiteDetails, UserPreferences } from '@/data/core
 import { ReorderableList, type ReorderableItemProps } from '@/features/sidebar/reorderable-list';
 
 const NO_CHATS: AiSessionSummary[] = [];
-
-function getDropSiteIds( row: HTMLElement ): string[] {
-	return row.dataset.placeIds?.split( ',' ) ?? [ row.dataset.reorderId! ];
-}
 
 function SiteRowThumbnail( { site }: { site: SiteDetails } ) {
 	const remote = site.liveRemote;
@@ -184,11 +186,12 @@ export function SiteList( {
 	const narrow = useMediaQuery( NARROW_WORKSPACE_QUERY );
 	const panel = useContext( PanelCommandContext );
 	const showingSite = narrow && !! panel?.chatHidden;
+	const connector = useConnector();
 	const {
 		sidebarSiteReorder: canReorderSectionSites,
 		sidebarSiteInsert,
 		localMachine,
-	} = useConnector().capabilities;
+	} = connector.capabilities;
 	const queryClient = useQueryClient();
 	const {
 		customSections: savedSections,
@@ -206,7 +209,25 @@ export function SiteList( {
 		saveAsync,
 		saveForForm,
 	} = useSidebarPreferences();
-	const { connections, siteIds } = organization;
+	const { enabled: multiplayer, siteIds } = organization;
+	const ownChannels =
+		sections &&
+		multiplayer &&
+		! siteIds &&
+		localMachine &&
+		!! connector.getOrganizationChannels &&
+		!! connector.changeOrganizationChannel;
+	const { data: savedChannels } = useOrganizationChannels( ownChannels );
+	const localChannels = ownChannels ? savedChannels ?? [] : [];
+	const openOrganizationChat = useOpenOrganizationChat();
+	const changeOrganizationChannel = useChangeOrganizationChannel();
+	const [ localChannelDialog, setLocalChannelDialog ] =
+		useState< RefObject< HTMLButtonElement | null > >();
+	const addChannelButton = useRef< HTMLButtonElement >( null );
+	const openChannels = useRef< () => void >( null );
+	const { data: homeBots } = useOrganizationBots( {
+		enabled: ownChannels && !! localChannelDialog,
+	} );
 	const customSections = siteIds ? undefined : savedSections;
 	const { filters, setFilters } = useSidebarView();
 	const sectionsById = useMemo(
@@ -226,7 +247,11 @@ export function SiteList( {
 	const sitesLoading = local.isLoading || live.isPending;
 	const sessionsQuery = useSessions();
 	const { data: allSessions, isLoading: sessionsLoading, isError: sessionsError } = sessionsQuery;
-	const params = useParams( { strict: false } ) as { sessionId?: string; siteId?: string };
+	const params = useParams( { strict: false } ) as {
+		sessionId?: string;
+		siteId?: string;
+		conversationId?: string;
+	};
 	const pathname = useRouterState( { select: ( state ) => state.location.pathname } );
 	const [ initialPath ] = useState( pathname );
 	const activeSessionId = params.sessionId;
@@ -287,6 +312,20 @@ export function SiteList( {
 			sectionBySite,
 		]
 	);
+	const { siteContent, activeChannelId, since } = useSidebarMultiplayer( {
+		sites: multiplayer ? orderedSites.filter( ( site ) => site.liveRemote ) : [],
+		siteIds,
+		active,
+		sessions: allSessions,
+		siteId: activeSiteId,
+		conversationId: params.conversationId,
+	} );
+	const [ creatingChannel, setCreatingChannel ] = useState< {
+		site: SiteDetails;
+		returnFocus: RefObject< HTMLButtonElement | null >;
+	} >();
+	const navigate = useNavigate();
+	const revealSiteChat = useRevealSiteChat();
 	const pinnedIsEmpty =
 		! siteIds &&
 		sections &&
@@ -323,11 +362,68 @@ export function SiteList( {
 	const openSites = useRef< () => void >( null );
 	const openCustom = useRef( new Map< string, () => void >() );
 	const openPinned = useRef< () => void >( null );
-	const { revealed, reveal, collapseAll, fold, toggle } = useRevealedSites(
+	const {
+		revealed,
+		reveal,
+		collapseAll: collapseSites,
+		fold,
+		toggle,
+	} = useRevealedSites(
 		activeSiteKey,
 		autoCollapseSites,
 		pathname === initialPath && ! activeChatIsShortcut
 	);
+
+	const [ expandedChannels, setExpandedChannels ] = useState< ReadonlySet< string > >(
+		() => new Set()
+	);
+	const collapseAll = useCallback( () => {
+		collapseSites();
+		setExpandedChannels( new Set() );
+	}, [ collapseSites ] );
+	const setChannelExpanded = ( siteId: string, channelId: string, expanded: boolean ) => {
+		const key = `${ siteId }/channel/${ channelId }`;
+		setExpandedChannels( ( current ) => {
+			if ( current.has( key ) === expanded ) return current;
+			const next = new Set( current );
+			if ( expanded ) next.add( key );
+			else next.delete( key );
+			return next;
+		} );
+	};
+
+	const localChatsBusy = useSessionsBusy(
+		ownChannels
+			? ( allSessions ?? [] )
+					.filter( ( session ) => session.channelId && ! session.archived )
+					.map( ( session ) => session.id )
+			: []
+	);
+	const activeLocalThread =
+		ownChannels &&
+		allSessions?.find(
+			( session ) =>
+				session.id === activeSessionId &&
+				session.channelId &&
+				! session.isChannelMain &&
+				! session.archived
+		)?.channelId;
+	useEffect( () => {
+		if ( activeLocalThread ) {
+			openChannels.current?.();
+			setChannelExpanded( 'local', activeLocalThread, true );
+		}
+	}, [ activeLocalThread, activeSessionId ] );
+	const router = useRouter();
+	const openLocalChat = async ( channelId: string, main: boolean ) => {
+		const { href } = router.state.location;
+		const sessionId = await openOrganizationChat( channelId, main );
+		// They went elsewhere meanwhile.
+		if ( router.state.location.href !== href ) return;
+		setChannelExpanded( 'local', channelId, true );
+		onSiteOpen?.();
+		await navigate( { to: '/sessions/$sessionId', params: { sessionId } } );
+	};
 
 	const restoredScroll = useRef( false );
 	useEffect( () => {
@@ -355,12 +451,6 @@ export function SiteList( {
 
 	const namesakes = useMemo( () => findNamesakes( orderedSites ), [ orderedSites ] );
 	const getRowLabel = ( { site }: SiteRow ) => getSiteRowName( site );
-	const workspaceIds = new Set( orderedSites.map( ( site ) => site.id ) );
-	const connectedIds = new Set(
-		connections.flatMap( ( { liveId, localSiteId } ) =>
-			workspaceIds.has( liveId ) && workspaceIds.has( localSiteId ) ? [ liveId, localSiteId ] : []
-		)
-	);
 	const getFilter = ( sectionId?: string ) =>
 		localMachine && ! siteIds ? filters[ sectionId ?? mainGroupId ] ?? 'all' : 'all';
 	const setFilter = ( filter: SiteFilter, sectionId?: string ) => {
@@ -418,7 +508,11 @@ export function SiteList( {
 				if ( site.id === activeSiteKey ) return;
 			} else if ( sections ) {
 				toggle( site.id );
-				if ( site.id === activeChatSiteKey ) openingSite.current = undefined;
+				if (
+					site.id === activeChatSiteKey ||
+					( multiplayer && site.id === activeContextSiteKey && ! canStartSiteChat( site ) )
+				)
+					openingSite.current = undefined;
 				else openSiteAfterPaint( site );
 				return;
 			} else {
@@ -428,7 +522,9 @@ export function SiteList( {
 		},
 		[
 			activeChatSiteKey,
+			activeContextSiteKey,
 			activeSiteKey,
+			multiplayer,
 			narrow,
 			onSiteOpen,
 			openSite,
@@ -438,30 +534,22 @@ export function SiteList( {
 			toggle,
 		]
 	);
-	const renderSiteRow = (
-		row: SiteRow,
-		itemProps?: ReorderableItemProps,
-		placeLabel?: string,
-		placeReorderKeys?: string
-	) => {
+	const renderSiteRow = ( row: SiteRow, itemProps?: ReorderableItemProps ) => {
 		const ownsActiveChat = row.site.id === activeChatSiteKey;
 		const isChatActive = ownsActiveChat && ! activeChatIsShortcut && ! showingSite;
 		const expanded = sections && revealed.has( row.site.id );
 		const sectionProps: ComponentProps< typeof SiteSection > = {
 			thumbnailPreview,
+			showUnread: multiplayer,
 			itemProps,
 			row,
-			hasNamesake:
-				! placeLabel && ( namesakes.has( row.site.id ) || connectedIds.has( row.site.id ) ),
-			placeLabel,
-			placeReorderKeys,
+			hasNamesake: namesakes.has( row.site.id ),
 			chats: chatsBySite.get( row.site.id ) ?? NO_CHATS,
 			narrow,
 			isChatActive,
 			isContextActive: row.site.id === activeContextSiteKey || ( showingSite && ownsActiveChat ),
 			activeSessionId: isChatActive ? activeSessionId : undefined,
-			revealChatId:
-				placeLabel && ownsActiveChat ? activeSessionId : isChatActive ? revealChatId : undefined,
+			revealChatId: isChatActive ? revealChatId : undefined,
 			expanded,
 			loadError: sessionsError,
 			reorderable,
@@ -474,86 +562,71 @@ export function SiteList( {
 			onReorderChats: reorderChats,
 			onSiteOpen,
 		};
-		return isLiveSiteId( row.site.id ) ? (
-			<LiveSiteSection key={ row.site.id } { ...sectionProps } rowLabel={ getRowLabel( row ) } />
-		) : (
-			<SiteSection key={ row.site.id } { ...sectionProps } />
+		if ( ! isLiveSiteId( row.site.id ) )
+			return <SiteSection key={ row.site.id } { ...sectionProps } />;
+		const { site } = row;
+		const content = itemProps?.[ 'data-reorder-preview' ] ? undefined : siteContent.get( site.id );
+		const conversationId =
+			! showingSite && activeSiteId === site.id ? params.conversationId : undefined;
+		return (
+			<LiveSiteSection
+				key={ site.id }
+				{ ...sectionProps }
+				rowLabel={ getRowLabel( row ) }
+				conversationActive={ !! conversationId && !! content?.hasActiveConversation }
+				conversationUnread={ content?.unread }
+				mentioned={ content?.mentioned }
+				onNewChannel={
+					content?.canCreateChannel
+						? ( returnFocus ) => setCreatingChannel( { site, returnFocus } )
+						: undefined
+				}
+				multiplayerContent={
+					content?.hasItems && (
+						<SiteMultiplayer
+							site={ site }
+							name={ getRowLabel( row ) }
+							content={ content }
+							activeId={ conversationId }
+							expandedChannels={ expandedChannels }
+							onChannelExpand={ ( id, open ) => setChannelExpanded( site.id, id, open ) }
+							onOpen={ onSiteOpen }
+						/>
+					)
+				}
+			/>
 		);
 	};
 
-	const chatSection = activeChatSiteKey ? sectionBySite.get( activeChatSiteKey ) : undefined;
-	const groupedChatSite =
+	const revealSiteInGroup = ( siteId: string ) => {
+		const sectionId = sectionBySite.get( siteId );
+		const pinned = pins.includes( sitePinKey( siteId ) );
+		const group = pinned
+			? openPinned.current
+			: sectionId
+			? openCustom.current.get( sectionId )
+			: openSites.current;
+		if ( ! pinned && ! matchesFilter( siteId, sectionId ) ) setFilter( 'all', sectionId );
+		group?.();
+		reveal( siteId );
+	};
+	const revealMultiplayerSelection = useEffectEvent( ( siteId: string ) => {
+		revealSiteInGroup( siteId );
+		if ( activeChannelId ) setChannelExpanded( siteId, activeChannelId, true );
+	} );
+	const siteToReveal =
+		multiplayer &&
+		! activeChatIsShortcut &&
 		activeChatSiteKey &&
-		connections.length &&
-		groupSiteRows(
-			siteRows.filter(
-				( { site } ) =>
-					sectionBySite.get( site.id ) === chatSection && matchesFilter( site.id, chatSection )
-			),
-			connections
-		).some(
-			( entry ) =>
-				entry.places.length > 1 &&
-				entry.places.some( ( { site } ) => site.id === activeChatSiteKey )
-		)
+		( ! siteIds || siteIds.has( activeChatSiteKey ) )
 			? activeChatSiteKey
 			: undefined;
-	const revealGroupedChat = useEffectEvent( ( siteId: string ) => {
-		const openGroup = chatSection ? openCustom.current.get( chatSection ) : openSites.current;
-		openGroup?.();
-		reveal( siteId );
-	} );
 	const historyKey = useRouterState( {
-		select: ( state ) => ( groupedChatSite ? state.location.state.__TSR_key : undefined ),
+		select: ( state ) => ( siteToReveal ? state.location.state.__TSR_key : undefined ),
 	} );
-	const navigationKey = historyKey ?? pathname;
 	useEffect( () => {
-		if ( groupedChatSite ) revealGroupedChat( groupedChatSite );
-	}, [ groupedChatSite, navigationKey ] );
-
-	const renderEntry = ( entry: SiteEntry, itemProps?: ReorderableItemProps ) => {
-		if ( entry.places.length === 1 ) return renderSiteRow( entry.primary, itemProps );
-		const lives = entry.places.filter( ( { site } ) => site.liveRemote );
-		const locals = entry.places.filter( ( { site } ) => ! site.liveRemote );
-		const placeIds = entry.places.map( ( { site } ) => site.id );
-		return (
-			<ConnectedSiteEntry
-				key={ entry.id }
-				name={ getRowLabel( entry.primary ) }
-				site={ entry.primary.site }
-				placeIds={ placeIds }
-				sessionIds={ entry.places.flatMap( ( row ) => row.sessionIds ) }
-				itemProps={ itemProps }
-				openPlace={ placeIds.some( ( id ) => revealed.has( id ) ) }
-				chatKey={
-					activeChatSiteKey && placeIds.includes( activeChatSiteKey ) ? navigationKey : undefined
-				}
-				onFold={ () => fold( placeIds ) }
-				onOpen={ () => {
-					if ( narrow ) selectSite( entry.primary.site );
-					else openSiteAfterPaint( entry.primary.site );
-				} }
-			>
-				{ [ entry.primary, ...lives.filter( ( row ) => row !== entry.primary ) ].map( ( row ) =>
-					renderSiteRow(
-						row,
-						undefined,
-						getEnvironmentLabel( row.site.liveRemote?.site ) ??
-							( lives.length > 1 ? __( 'Production' ) : __( 'Live' ) ),
-						itemProps?.[ 'data-reorder-keys' ]
-					)
-				) }
-				{ locals.map( ( row ) =>
-					renderSiteRow(
-						row,
-						undefined,
-						locals.length === 1 ? __( 'Local' ) : getRowLabel( row ),
-						itemProps?.[ 'data-reorder-keys' ]
-					)
-				) }
-			</ConnectedSiteEntry>
-		);
-	};
+		if ( siteToReveal ) revealMultiplayerSelection( siteToReveal );
+	}, [ siteToReveal, historyKey, activeChannelId ] );
 
 	const [ liveSiteCount, setLiveSiteCount ] = useState( readLiveSiteCount );
 	useEffect( () => {
@@ -575,15 +648,10 @@ export function SiteList( {
 				</p>
 			);
 		}
-		const entries = groupSiteRows( groupRows, connections );
-		const idsByEntry = new Map(
-			entries.map( ( entry ) => [ entry.id, entry.places.map( ( { site } ) => site.id ) ] )
-		);
-		const hasGroups = entries.length < groupRows.length;
 		if ( ! reorderable ) {
 			return (
 				<SidebarMenu>
-					{ entries.map( ( entry ) => renderEntry( entry ) ) }
+					{ groupRows.map( ( row ) => renderSiteRow( row ) ) }
 					{ footer }
 				</SidebarMenu>
 			);
@@ -591,8 +659,7 @@ export function SiteList( {
 		return (
 			<SidebarReorderableList
 				className={ styles.siteDropList }
-				items={ entries }
-				additionalKeyboardHandles={ hasGroups ? '[data-place-reorder]' : undefined }
+				items={ groupRows }
 				externalDrop={
 					sections && customSections?.length
 						? {
@@ -631,33 +698,24 @@ export function SiteList( {
 									const destination =
 										element.closest< HTMLElement >( '[data-site-section]' )?.dataset.siteSection ||
 										undefined;
-									const siteIds = idsByEntry.get( siteId ) ?? [ siteId ];
 									let saved: boolean;
 									if ( position ) {
-										const anchors = getDropSiteIds( element );
-										const anchorSiteId = position === 'after' ? anchors.at( -1 ) : anchors[ 0 ];
+										const anchorSiteId = element.dataset.reorderId;
 										const list = element.parentElement;
 										if ( ! anchorSiteId || ! list ) return false;
 										const order = Array.from(
 											list.querySelectorAll< HTMLElement >( ':scope > [data-reorder-id]' ),
-											getDropSiteIds
-										).flat();
+											( row ) => row.dataset.reorderId!
+										);
 										saved = await saveAsync(
 											{
 												sidebarSectionChange: {
 													type: 'reorderSite',
 													insertion: { anchorSiteId, position },
 													sectionId: destination,
-													siteId: siteIds[ 0 ],
-													...( siteIds.length > 1 && { siteIds } ),
-													...( ( siteIds.length > 1 ||
-														list.querySelector( ':scope > [data-place-ids]' ) ) && {
-														grouped: true as const,
-													} ),
-													order: [ ...order, ...siteIds ],
-													...( useWorkspaceOrder && {
-														workspaceOrder: workspaceRanks,
-													} ),
+													siteId,
+													order: [ ...order, siteId ],
+													...( useWorkspaceOrder && { workspaceOrder: workspaceRanks } ),
 												},
 											},
 											__( 'Couldn’t save the site order' )
@@ -666,7 +724,7 @@ export function SiteList( {
 										saved = await saveAsync( {
 											sidebarSectionChange: {
 												type: 'moveSites',
-												siteIds,
+												siteIds: [ siteId ],
 												sectionId: destination,
 											},
 										} );
@@ -675,32 +733,26 @@ export function SiteList( {
 									const stored = queryClient.getQueryData< UserPreferences >(
 										USER_PREFERENCES_QUERY_KEY
 									);
-									const savedSections = stored?.sidebarSections;
-									if ( ! savedSections ) return false;
-									return siteIds.every(
-										( id ) =>
-											savedSections.find( ( section ) => section.siteIds.includes( id ) )?.id ===
-											destination
+									return (
+										!! stored?.sidebarSections &&
+										stored.sidebarSections.find( ( section ) => section.siteIds.includes( siteId ) )
+											?.id === destination
 									);
 								},
 						  }
 						: undefined
 				}
-				getItemId={ ( entry ) => entry.id }
-				getItemLabel={ ( entry ) => getRowLabel( entry.primary ) }
-				renderItem={ renderEntry }
-				onReorder={ ( entryIds, movedId ) => {
-					const ids = entryIds.flatMap( ( id ) => idsByEntry.get( id )! );
-					const movedIds = idsByEntry.get( movedId )!;
+				getItemId={ ( row ) => row.site.id }
+				getItemLabel={ getRowLabel }
+				renderItem={ renderSiteRow }
+				onReorder={ ( ids, movedId ) => {
 					if ( useWorkspaceOrder ) {
 						return saveAsync(
 							{
 								sidebarSectionChange: {
 									type: 'reorderSite',
 									sectionId,
-									siteId: movedIds[ 0 ],
-									...( movedIds.length > 1 && { siteIds: movedIds } ),
-									...( hasGroups && { grouped: true as const } ),
+									siteId: movedId,
 									order: ids,
 									workspaceOrder: workspaceRanks,
 								},
@@ -739,7 +791,7 @@ export function SiteList( {
 						)
 						.catch( () => false );
 				} }
-				onDragStart={ ( entry ) => fold( idsByEntry.get( entry.id )! ) }
+				onDragStart={ ( row ) => fold( [ row.site.id ] ) }
 			>
 				{ footer }
 			</SidebarReorderableList>
@@ -761,11 +813,6 @@ export function SiteList( {
 			.slice( 0, liveSiteCount )
 			.map( ( { site } ) => site.id )
 	);
-	for ( const entry of connections.length ? groupSiteRows( matching, connections ) : [] ) {
-		if ( entry.places.length > 1 ) {
-			for ( const { site } of entry.places ) visibleLiveIds.add( site.id );
-		}
-	}
 	const visibleSites = matching.filter(
 		( { site } ) =>
 			! sections ||
@@ -809,16 +856,28 @@ export function SiteList( {
 			)
 		);
 	}
-	const canCollapseAll = sections && hasSeveralUnfoldedSites( siteRows, chatsBySite, revealed );
+	const canCollapseAll =
+		sections &&
+		hasSeveralUnfoldedSites(
+			siteRows,
+			chatsBySite,
+			revealed,
+			( siteId ) => !! siteContent.get( siteId )?.hasItems
+		);
 	useProvideCollapseAll( active && canCollapseAll ? collapseAll : undefined );
 
 	const chatSite =
-		currentSite && ( ! siteIds || siteIds.has( currentSite.id ) )
+		currentSite && ( ! siteIds || siteIds.has( currentSite.id ) ) && canStartSiteChat( currentSite )
 			? currentSite
-			: siteRows[ 0 ]?.site;
+			: siteRows.find( ( { site } ) => canStartSiteChat( site ) )?.site;
 	const organizationNavigation = sections && organization.enabled && (
 		<>
-			<OrganizationSwitcher organization={ organization } />
+			<OrganizationSwitcher
+				organization={ organization }
+				onNewChannel={
+					ownChannels && savedChannels?.length === 0 ? setLocalChannelDialog : undefined
+				}
+			/>
 			<SidebarMenu>
 				<SidebarMenuItem>
 					<SidebarMenuButton
@@ -833,24 +892,106 @@ export function SiteList( {
 						<SidebarMenuLabel>{ __( 'New chat' ) }</SidebarMenuLabel>
 					</SidebarMenuButton>
 				</SidebarMenuItem>
-				<SidebarMenuItem>
-					<SidebarMenuButton
-						render={ <Link to="/workspace/sites" onClick={ () => onSiteOpen?.() } /> }
-						active={ pathname === '/workspace/sites' }
-					>
-						<SiteGlobeIcon />
-						<SidebarMenuLabel>{ __( 'Sites' ) }</SidebarMenuLabel>
-					</SidebarMenuButton>
-				</SidebarMenuItem>
 			</SidebarMenu>
 		</>
+	);
+
+	const localChannelGroup = ownChannels && (
+		<SiteListGroup
+			id="channels"
+			openRef={ openChannels }
+			title={ __( 'Channels' ) }
+			hidden={ localChannels.length === 0 }
+			itemKeys={ savedChannels?.map( ( channel ) => channel.id ) }
+			action={
+				<SidebarIconButton
+					ref={ addChannelButton }
+					icon={ <PlusIcon /> }
+					label={ __( 'Add channel' ) }
+					onClick={ () => setLocalChannelDialog( addChannelButton ) }
+				/>
+			}
+		>
+			<SidebarMenu>
+				{ localChannels.map( ( channel ) => {
+					const chats =
+						allSessions?.filter(
+							( session ) => session.channelId === channel.id && ! session.archived
+						) ?? [];
+					const main = chats.find( ( session ) => session.isChannelMain );
+					const active = !! main && main.id === activeSessionId;
+					const expanded = expandedChannels.has( `local/channel/${ channel.id }` );
+					return (
+						<ChannelRow
+							key={ channel.id }
+							name={ channel.name }
+							active={ active }
+							activeId={ activeSessionId }
+							threads={ chats.filter(
+								( session ) => ! session.isChannelMain && !! session.firstPrompt
+							) }
+							expanded={ expanded }
+							onToggle={ () => setChannelExpanded( 'local', channel.id, ! expanded ) }
+							since={ since }
+							unread={ main?.unread && ! active }
+							isThreadUnread={ ( thread ) => !! thread.unread }
+							onSelect={ () => openLocalChat( channel.id, true ) }
+							actions={
+								<ChannelActions
+									local={ {
+										name: channel.name,
+										busy: localChatsBusy,
+										newThread: () => openLocalChat( channel.id, false ),
+										rename: async ( name ) => {
+											await changeOrganizationChannel( { action: 'rename', id: channel.id, name } );
+										},
+										remove: async () => {
+											await changeOrganizationChannel( { action: 'delete', id: channel.id } );
+										},
+									} }
+								/>
+							}
+							renderThread={ ( thread ) => (
+								<ChatRow
+									key={ thread.id }
+									session={ thread }
+									active={ thread.id === activeSessionId }
+									nested
+									onOpen={ onSiteOpen }
+								/>
+							) }
+						/>
+					);
+				} ) }
+			</SidebarMenu>
+		</SiteListGroup>
+	);
+	const localDialog = ownChannels && localChannelDialog && (
+		<ChannelDialog
+			returnFocus={ localChannelDialog }
+			onClose={ () => setLocalChannelDialog( undefined ) }
+			local={ {
+				setup: ! homeBots?.some( ( bot ) => bot.answers ),
+				save: async ( name ) => {
+					const { created } = await changeOrganizationChannel( { action: 'create', name } );
+					if ( created )
+						await openLocalChat( created.id, true ).catch( ( error ) =>
+							toast.error( __( 'Couldn’t open the channel' ), {
+								description: errorMessage( error ),
+							} )
+						);
+				},
+			} }
+		/>
 	);
 
 	if ( ! sections || showSkeleton ) {
 		return (
 			<div className={ clsx( styles.root, className ) }>
 				{ organizationNavigation }
+				{ localChannelGroup }
 				{ listContent }
+				{ localDialog }
 			</div>
 		);
 	}
@@ -879,15 +1020,7 @@ export function SiteList( {
 			onShowInSite={
 				navigation === 'recent'
 					? ( siteId ) => {
-							const sectionId = sectionBySite.get( siteId );
-							if ( ! matchesFilter( siteId, sectionId ) ) setFilter( 'all', sectionId );
-							const openGroup = pins.includes( sitePinKey( siteId ) )
-								? openPinned.current
-								: sectionId
-								? openCustom.current.get( sectionId )
-								: openSites.current;
-							openGroup?.();
-							reveal( siteId );
+							revealSiteInGroup( siteId );
 							setRevealChatId( session.id );
 					  }
 					: undefined
@@ -933,6 +1066,14 @@ export function SiteList( {
 						sorts={ sorts }
 						filter={ filter }
 						onFilter={ localMachine && ! siteIds ? updateFilter : undefined }
+						onOpenAll={
+							multiplayer && ! section
+								? () => {
+										onSiteOpen?.();
+										void navigate( { to: '/workspace/sites' } );
+								  }
+								: undefined
+						}
 						onCreate={
 							customSections
 								? () =>
@@ -1147,6 +1288,7 @@ export function SiteList( {
 				}
 			>
 				<SidebarSelection filters={ filters }>
+					{ localChannelGroup }
 					<ReorderableList
 						className={ styles.sectionList }
 						previewClassName={ styles.dragPreview }
@@ -1187,6 +1329,23 @@ export function SiteList( {
 						} }
 					/>
 				</SidebarSelection>
+				{ localDialog }
+				{ multiplayer && creatingChannel && (
+					<ChannelDialog
+						site={ creatingChannel.site }
+						returnFocus={ creatingChannel.returnFocus }
+						onClose={ () => setCreatingChannel( undefined ) }
+						onCreated={ ( site, conversationId ) => {
+							revealSiteInGroup( site.id );
+							revealSiteChat( site.id );
+							onSiteOpen?.();
+							void navigate( {
+								to: '/sites/$siteId/conversations/$conversationId',
+								params: { siteId: site.id, conversationId },
+							} );
+						} }
+					/>
+				) }
 				{ editor && customSections && (
 					<SectionDialog
 						sections={ customSections }

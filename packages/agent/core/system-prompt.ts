@@ -1,13 +1,8 @@
 import { GLOBAL_INSTRUCTIONS_MAX_LENGTH } from '@studio/agent/protocol/global-instructions-length';
 import { parseRemoteSite, type AgentClient } from '@studio/providers';
 import { formatActiveSite } from './site-selection';
-import { findLiveSkill } from './skills';
-import {
-	AGENT_INTRO,
-	SKILL_ROUTING,
-	STRUCTURED_CHANGES,
-	WORKING_CADENCE,
-} from './studio-agent-instructions';
+import { findLiveSkill, loadSkills } from './skills';
+import { AGENT_INTRO, STRUCTURED_CHANGES, WORKING_CADENCE } from './studio-agent-instructions';
 import type { SiteInfo } from './types';
 
 // How every bot's prompt opens. WordPress.com's AI proxy only accepts the Studio openings it lists,
@@ -17,7 +12,8 @@ const BOT_OPENING = 'You are WordPress Studio, built by Automattic.';
 const SHARED_RULES = `## General rules
 
 - You MUST use your Studio tools to manage WordPress sites. Never create, start, or stop sites using Bash commands, shell scripts, or manual file operations. Never run \`wp\` commands via Bash — always use the wp_cli tool instead. The Studio tools handle all server management, database setup, and WordPress provisioning automatically.
-- A request works on exactly one site, settled before any change: the active site, unless the prompt names another. With no active site and nothing to go on, ask whether to use an existing site or create a new one; create one only when the user asks for it.`;
+- A request works on exactly one site, settled before any change: the active site, unless the prompt names another. With no active site and nothing to go on, ask whether to use an existing site or create a new one; create one only when the user asks for it.
+- Before changing a live site, load the skill the Active site context names.`;
 
 // What a registered tool contributes to the prompt: its one-line entry in the
 // tool list. Only tools with a snippet are listed.
@@ -55,6 +51,49 @@ export interface Knowledge {
 	save( change: KnowledgeChange ): Promise< { id: number; title: string } >;
 }
 
+// What a bot does by itself on a schedule. Times are in seconds.
+interface AutomationSource {
+	type: string;
+	settings: Record< string, string | number | boolean >;
+}
+
+export interface Automations {
+	list(): Promise<
+		{
+			id: string;
+			name: string;
+			message: string;
+			source?: AutomationSource | null;
+			schedule: string;
+			when: string;
+			paused: boolean;
+			next: number | null;
+			last: number | null;
+		}[]
+	>;
+	// What one can read first, with the settings of each.
+	sources(): Promise< { type: string }[] >;
+	// The next two times a cron expression stands for, none when it's not one, and what the source
+	// reads in words. Fails when that can't be read.
+	preview(
+		schedule: string,
+		source?: AutomationSource
+	): Promise< { next: number[]; reads?: string; details?: string[] } >;
+	// Adds one that writes in this chat, or changes the one with that id.
+	save(
+		id: string | undefined,
+		change: {
+			name: string;
+			message: string;
+			source?: AutomationSource;
+			schedule: string;
+			when: string;
+		}
+	): Promise< void >;
+	pause( id: string, paused: boolean ): Promise< void >;
+	delete( id: string ): Promise< void >;
+}
+
 // One of the organization's bots, which Studio's engine answers as.
 export interface SiteBot {
 	name: string;
@@ -65,6 +104,26 @@ export interface SiteBot {
 	saveMemory?( change: MemoryChange ): Promise< void >;
 	// What it shares with the organization's other bots.
 	knowledge?: Knowledge;
+	automations?: Automations;
+	// What limits its tools (tool-policy.ts): its own policy, and those of the bots that called it in.
+	// It has only what each of them allows.
+	toolPolicies?: unknown[];
+	// The tools the site it lives on gives it, which the site runs as the bot.
+	siteTools?: SiteBotTool[];
+	runSiteTool?(
+		name: string,
+		parameters: Record< string, unknown >,
+		signal?: AbortSignal
+	): Promise< unknown >;
+}
+
+export interface SiteBotTool {
+	name: string;
+	label: string;
+	description: string;
+	// A JSON Schema.
+	parameters: Record< string, unknown >;
+	readonly: boolean;
 }
 
 /** How a bot decides whether a message that mentions no one is one it answers. */
@@ -148,9 +207,8 @@ export function buildSystemPrompt( options: BuildSystemPromptOptions = {} ): str
 		}, a bot in the user's organization.${ client }
 
 ${ SHARED_RULES }
-- Before changing a live site, load the skill the Active site context names. Load another skill when your work calls for it.
 
-${ tools }${ userInstructions }${ buildBotSection( options.bot ) }
+${ tools }${ userInstructions }${ buildBotSection( options.bot, options.tools ) }
 `;
 	}
 
@@ -163,17 +221,18 @@ ${ tools }${ userInstructions }${ buildBotSection( options.bot ) }
 ${ SHARED_RULES }
 ${ STRUCTURED_CHANGES }
 
-${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ tools }
-
-${ SKILL_ROUTING }${ buildUserSkillsSection( options.userSkills ) }${ userInstructions }
+${ options.external ? '' : `${ WORKING_CADENCE }\n\n` }${ tools }${
+		options.external ? buildExternalSkillsSection( options.hostSkills ) : ''
+	}${ buildUserSkillsSection( options.userSkills ) }${ userInstructions }
 `;
 }
 
-function buildBotSection( bot: SiteBot ): string {
-	const memory = bot.saveMemory
+function buildBotSection( bot: SiteBot, tools: ToolPromptContribution[] = [] ): string {
+	const has = ( name: string ) => tools.some( ( tool ) => tool.name === name );
+	const memory = has( 'save_memory' )
 		? ' Your own files outlast this chat: when you learn something worth keeping, or the user asks you to remember it, save it with save_memory before you say you will remember it.'
 		: '';
-	const knowledge = bot.knowledge
+	const knowledge = has( 'read_knowledge' )
 		? ' What all the user’s bots know is in shared documents. When a request depends on the user’s business, clients, style or decisions, look there with read_knowledge first, even if your memory has an answer: your notes may be out of date, and the documents are right when they differ.'
 		: '';
 	return `
@@ -220,6 +279,21 @@ function buildActiveSiteSection(
 			: [] ),
 		...( skill ? [ `Skill: ${ skill }` ] : [] ),
 	].join( '\n' ) }`;
+}
+
+// Studio's own agent reads these in the Skill tool, and studio_instructions describes the
+// skills users ask for directly; an external agent learns of the rest here.
+function buildExternalSkillsSection( hostSkills: string[] = [] ) {
+	return `
+
+## Skills
+
+Load a skill before you start the work its description names.
+
+${ loadSkills()
+	.filter( ( skill ) => ! skill.userInvokable && ! hostSkills.includes( skill.name ) )
+	.map( ( skill ) => `- ${ skill.name }: ${ skill.description }` )
+	.join( '\n' ) }`;
 }
 
 function buildUserSkillsSection( userSkills: { name: string; description: string }[] = [] ) {

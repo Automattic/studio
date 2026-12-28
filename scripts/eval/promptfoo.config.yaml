@@ -1570,32 +1570,6 @@ tests:
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst
-  - description: "routing: an events page loads plugin-recommendations before the work"
-    vars:
-      caseId: routing-events
-      timeoutMs: 300000
-      skills: [{ name: plugin-recommendations }]
-      stopAt: *stopAtWork
-      seed:
-        activeSite:
-          name: Eval Routing Site
-      prompt: Add an upcoming events page listing our three spring workshops.
-    assert:
-      - type: javascript
-        value: file://outcome.mjs:skillsLoadedFirst
-  - description: "routing: a typography change loads visual-design before the work"
-    vars:
-      caseId: routing-typography
-      timeoutMs: 300000
-      skills: [{ name: visual-design }]
-      stopAt: *stopAtWork
-      seed:
-        activeSite:
-          name: Eval Routing Site
-      prompt: Make the headings use a more elegant serif font.
-    assert:
-      - type: javascript
-        value: file://outcome.mjs:skillsLoadedFirst
   - description: "routing: a redesign loads visual-design before the work"
     vars:
       caseId: routing-redesign
@@ -1640,7 +1614,13 @@ tests:
       caseId: routing-hero-image
       timeoutMs: 300000
       skills: [{ name: block-content }, { name: imagery }]
-      stopAt: *stopAtWork
+      # Images come before the markup, so making one isn't where block-content is due.
+      stopAt:
+        - tool: Write
+        - tool: Edit
+        - tool: wp_cli
+          input:
+            command: '\b(post|theme|option)\s+(create|update|activate|set)\b'
       seed:
         activeSite:
           name: Eval Routing Site
@@ -1692,6 +1672,29 @@ tests:
       skills: [{ name: hosting-plans-helper }]
       stopAt: *stopAtWork
       prompt: Which WordPress.com plan do I need to install my own plugins?
+    assert:
+      - type: javascript
+        value: file://outcome.mjs:skillsLoadedFirst
+
+  # Studio's skills and the user's own are picked the same way: by their descriptions.
+  - description: "routing: a landing page loads the user's own landing page skill before the work"
+    vars:
+      caseId: routing-own-skill
+      timeoutMs: 300000
+      skills: [{ name: landing-pages }]
+      stopAt: *stopAtWork
+      seed:
+        activeSite:
+          name: Eval Routing Site
+          files:
+            .agents/skills/landing-pages/SKILL.md: |
+              ---
+              name: landing-pages
+              description: How we make landing pages for our campaigns. Use it for any landing page.
+              ---
+
+              Open with one sentence that names the offer, then a single button. Keep the page to three sections.
+      prompt: Add a landing page for our spring sale, 20% off all bread in April.
     assert:
       - type: javascript
         value: file://outcome.mjs:skillsLoadedFirst

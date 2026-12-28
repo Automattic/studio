@@ -8,7 +8,7 @@ import { ROOT_CA_CERT_PATH } from '@studio/common/lib/root-ca-trust';
 import { parseSiteAgents, siteAgentsCommand } from '@studio/common/sites/site-agents';
 import { getSiteUrl } from '@studio/common/sites/site-url';
 import { RemoteSiteError, type AiConnection, type SiteAgentOptions } from '@studio/providers';
-import { abilityPhp, runSiteAbilities } from '@studio/providers/site-abilities';
+import { abilityPhp, runSiteAbilities, runSiteAbility } from '@studio/providers/site-abilities';
 import { createSiteAgentConnection } from '@studio/providers/site-agent';
 import { __ } from '@wordpress/i18n';
 import { z } from 'zod';
@@ -180,6 +180,34 @@ echo json_encode( $run( 'datamachine/update-agent-memory', array( 'agent_id' => 
 		( php ) => runPhp( site, php, { STUDIO_WP_USER: site.adminUsername ?? DEFAULT_ADMIN_USERNAME } )
 	);
 	assertSaved( result );
+}
+
+/** Runs a tool a site's bot has there, as that bot. The site refuses one its policy leaves out. */
+export async function runSiteBotTool(
+	site: ConfigSite,
+	agentId: string,
+	tool: string,
+	parameters: Record< string, unknown >,
+	signal?: AbortSignal
+): Promise< unknown > {
+	const result = await runSiteAbility(
+		'datamachine/run-agent-tool',
+		{ agent_slug: agentId, tool, parameters },
+		( php ) =>
+			runPhp( site, php, { STUDIO_WP_USER: site.adminUsername ?? DEFAULT_ADMIN_USERNAME }, signal )
+	);
+	const { success, error, ...rest } = z
+		.object( {
+			success: z.boolean().optional(),
+			error: z.string().optional(),
+			result: z.unknown().optional(),
+		} )
+		.loose()
+		.parse( result ?? { error: 'The site didn’t answer.' } );
+	if ( error || success === false ) {
+		throw new Error( error ?? 'The tool failed.' );
+	}
+	return rest.result ?? rest;
 }
 
 function assertSaved( result: unknown ) {

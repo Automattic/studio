@@ -1,3 +1,5 @@
+import { ACCESS_CATEGORIES } from '@studio/common/sites/bot-tools';
+
 // The header each request to the home carries its secret in, and the one its answers are known by.
 export const HOME_HEADER = 'X-Studio-Organization';
 
@@ -19,7 +21,7 @@ add_filter( 'datamachine_scaffold_content', static function ( $content, $file ) 
 		default     => $content,
 	};
 }, 5, 2 );
-// Nothing here is scheduled yet, and looking for due jobs would slow the requests down.
+// Studio says when a due automation runs, and looking for jobs would slow the requests down.
 defined( 'DISABLE_WP_CRON' ) || define( 'DISABLE_WP_CRON', true );
 
 if ( 'cli' !== PHP_SAPI ) {
@@ -28,19 +30,27 @@ if ( 'cli' !== PHP_SAPI ) {
 		http_response_code( 404 );
 		exit;
 	}
-	add_action( 'wp_loaded', static function () {
+	$input = json_decode( file_get_contents( 'php://input' ), true );
+	// Schedules follow the person's clock. This is before Data Machine reads it.
+	update_option( 'timezone_string', $input['timezone'] );
+	// It leaves out flows on most requests.
+	add_filter( 'datamachine_should_load_full_runtime', '__return_true' );
+	add_action( 'wp_loaded', static function () use ( $input ) {
 		$level = ob_get_level();
 		ob_start();
 		try {
-			$input  = json_decode( file_get_contents( 'php://input' ), true );
 			$answer = array( 'result' => match ( $input['do'] ) {
 				'bots'   => studio_list_bots(),
 				'save'   => studio_save_bot( $input ),
 				'delete' => studio_delete_bot( $input['id'] ),
+				'export' => studio_export_bot( $input['id'] ),
+				'moved'  => studio_leave_out_bot( $input['id'] ),
 				'memory' => studio_save_memory( $input ),
 				'knowledge' => studio_use_knowledge( $input ),
+				'automations' => studio_change_automations( $input ),
 				'turn'   => studio_take_turn( $input ),
 				'members' => studio_chat_members( $input ),
+				'channel' => studio_change_channel( $input ),
 			} );
 		} catch ( Throwable $error ) {
 			$answer = array( 'error' => $error->getMessage() );
@@ -68,15 +78,59 @@ function studio_get_agents() {
 	return array_column( studio_run( 'datamachine/list-agents', array() )['agents'] ?? array(), null, 'agent_slug' );
 }
 
-// The home's default agent is Studio's own, named after its administrator.
+// Setup creates Studio's own agent, which isn't one of the home's bots. A bot that moved to a
+// live site answers there, so it isn't one of the home's anymore. What it knew here is kept.
 function studio_get_bots() {
-	return array_diff_key( studio_get_agents(), array( 'studio' => 1 ) );
+	return array_diff_key( studio_get_agents(), array( 'studio' => 1 ), get_option( 'studio_moved_bots', array() ) );
 }
 
-// The channel the chats are in, with every bot as a member. Resolves with its id and each member's
-// response policy.
-function studio_sync_channel( $bots ) {
-	$channel = (string) get_option( 'studio_channel', '' );
+function studio_change_channel( $input ) {
+	studio_get_agents();
+	$general = (string) get_option( 'studio_channel', '' );
+	$channels = array();
+	$cursor = 0;
+	do {
+		$page = studio_run( 'agents/list-channels', array( 'cursor' => $cursor, 'limit' => 100 ) );
+		foreach ( $page['channels'] as $channel ) {
+			$id = (string) $channel['id'];
+			if ( $id !== $general && '' === $channel['connector'] && 'channel' === $channel['kind'] && null === $channel['parent_id'] ) {
+				$channels[ $id ] = array( 'id' => $id, 'name' => $channel['name'] );
+			}
+		}
+		$cursor = $page['next_cursor'];
+	} while ( null !== $cursor );
+	$id = $input['id'] ?? '';
+	if ( 'create' !== $input['action'] && ! isset( $channels[ $id ] ) ) {
+		throw new Exception( __( 'That channel is no longer available.' ) );
+	}
+	$description = array();
+	if ( 'delete' === $input['action'] ) {
+		studio_run( 'agents/delete-channel', array( 'id' => (int) $id ) );
+		unset( $channels[ $id ] );
+	} else {
+		$settings = array( 'name' => $input['name'] );
+		$channel = 'create' === $input['action']
+			? studio_run( 'agents/create-channel', $settings + array( 'agent' => 'studio' ) )['channel']
+			: studio_run( 'agents/update-channel', $settings + array( 'id' => (int) $id ) )['channel'];
+		$id = (string) $channel['id'];
+		$channels[ $id ] = array( 'id' => $id, 'name' => $channel['name'] );
+		if ( 'create' === $input['action'] ) {
+			$description['created'] = $channels[ $id ];
+		}
+	}
+	ksort( $channels, SORT_NUMERIC );
+	return $description + array( 'channels' => array_values( $channels ) );
+}
+
+// Resolves with the channel's id and each member's response policy.
+function studio_sync_channel( $bots, $local_channel = '' ) {
+	$channel = $local_channel ?: (string) get_option( 'studio_channel', '' );
+	$defaults = array();
+	if ( $local_channel ) {
+		$defaults = studio_sync_channel( $bots )['policies'];
+		$sites = get_option( 'studio_bot_sites', array() );
+		$bots = array_filter( $bots, static fn( $bot ) => empty( $sites[ $bot['agent_slug'] ] ) );
+	}
 	if ( '' === $channel ) {
 		// The agent a channel is created with answers every message that mentions no one.
 		$channel = (string) studio_run( 'agents/create-channel', array( 'name' => 'General', 'agent' => 'studio' ) )['channel']['id'];
@@ -90,10 +144,13 @@ function studio_sync_channel( $bots ) {
 			studio_run( 'agents/update-member', array( 'scope' => $scope, 'member' => $gone, 'operation' => 'remove' ) );
 		}
 	}
-	// A bot added later answers when mentioned. Policies already set stay as they are.
-	foreach ( array_diff( $known, array_keys( $policies ) ) as $new ) {
-		$policies[ $new ] = array( 'respond' => 'mention' );
-		studio_run( 'agents/update-member', array( 'scope' => $scope, 'member' => $new, 'operation' => 'set', 'policy' => $policies[ $new ] ) );
+	// Local channels inherit the organization's bot defaults; threads hold their own overrides.
+	foreach ( $known as $member ) {
+		$policy = $defaults[ $member ] ?? array( 'respond' => 'mention' );
+		if ( ! isset( $policies[ $member ] ) || ( $local_channel && $policy != $policies[ $member ] ) ) {
+			$policies[ $member ] = $policy;
+			studio_run( 'agents/update-member', array( 'scope' => $scope, 'member' => $member, 'operation' => 'set', 'policy' => $policy ) );
+		}
 	}
 	return array( 'id' => $channel, 'policies' => $policies );
 }
@@ -109,18 +166,40 @@ function studio_read_config( $agent_id ) {
 	return studio_run( 'datamachine/get-agent', array( 'agent_id' => $agent_id ) )['agent']['agent_config'] ?? array();
 }
 
-function studio_read_bot_model( $agent_id ) {
-	$config = studio_read_config( $agent_id );
+function studio_read_bot_model( $config ) {
 	$model  = array( 'provider' => (string) ( $config['default_provider'] ?? '' ), 'model' => (string) ( $config['default_model'] ?? '' ) );
 	$home   = DataMachine\\Core\\PluginSettings::getModelForMode( 'chat' );
 	return $model + ( $home['provider'] && $home['model'] ? array( 'fallback' => $home ) : array() );
 }
 
-// The model a bot runs on. Without one, it's the home's default.
-function studio_save_bot_model( $agent_id, $input ) {
+function studio_save_bot_config( $agent_id, $input ) {
 	$config = studio_read_config( $agent_id );
 	$model  = empty( $input['model'] ) ? array() : array( 'default_provider' => $input['provider'] ?? '', 'default_model' => $input['model'] );
 	$wanted = $model + array_diff_key( $config, array( 'default_provider' => 1, 'default_model' => 1 ) );
+	if ( isset( $input['tools'] ) ) {
+		unset( $wanted['tool_policy'] );
+		if ( 'all' !== $input['tools'] ) {
+			$names = is_array( $input['tools'] ) ? $input['tools'] : array();
+			$wanted['tool_policy'] = array( 'mode' => 'allow', 'tools' => $names, 'categories' => is_array( $input['tools'] ) ? array() : json_decode( '${ JSON.stringify(
+				ACCESS_CATEGORIES
+			) }', true )[ $input['tools'] ] );
+		}
+	}
+	if ( isset( $input['icon'] ) ) {
+		unset( $wanted['icon_url'] );
+		if ( '' !== $input['icon'] ) {
+			$bytes = base64_decode( substr( $input['icon'], strlen( 'data:image/png;base64,' ) ), true );
+			$image = $bytes ? getimagesizefromstring( $bytes ) : false;
+			if ( ! $image || IMAGETYPE_PNG !== $image[2] || 64 !== $image[0] || 64 !== $image[1] ) {
+				throw new Exception( __( 'Invalid bot picture.' ) );
+			}
+			$upload = wp_upload_bits( 'bot-' . wp_generate_uuid4() . '.png', null, $bytes );
+			if ( $upload['error'] ) {
+				throw new Exception( $upload['error'] );
+			}
+			$wanted['icon_url'] = $upload['url'];
+		}
+	}
 	if ( $wanted != $config ) {
 		studio_run( 'datamachine/update-agent', array( 'agent_id' => $agent_id, 'agent_config' => $wanted ) );
 	}
@@ -155,15 +234,17 @@ function studio_list_bots() {
 		return str_starts_with( $type, 'image/' ) && $image ? "data:$type;base64," . base64_encode( $image ) : '';
 	};
 	$listed = array_values( array_map( static function ( $bot ) use ( $icon, $policies, $sites ) {
-		$files = studio_list_files( $bot['agent_id'] );
+		$files  = studio_list_files( $bot['agent_id'] );
+		$config = studio_read_config( $bot['agent_id'] );
 		return array(
 			'id'    => $bot['agent_slug'],
 			'name'  => $bot['agent_name'],
 			'job'   => studio_read_instructions( $bot['agent_id'], 'Job' ),
-			'icon'  => $icon( $files['agent']['icon_url'] ?? '' ),
+			'icon'  => $icon( $config['icon_url'] ?? '' ),
 			'files' => $files['files'] ?? array(),
-		) + studio_read_bot_model( $bot['agent_id'] )
+		) + studio_read_bot_model( $config )
 			+ studio_read_answers( $policies[ 'agent:' . $bot['agent_slug'] ] )
+			+ ( empty( $config['tool_policy'] ) ? array() : array( 'toolPolicy' => $config['tool_policy'] ) )
 			+ ( isset( $sites[ $bot['agent_slug'] ] ) ? array( 'sites' => $sites[ $bot['agent_slug'] ] ) : array() );
 	}, $bots ) );
 	// Studio's own agent follows its policy like the others.
@@ -173,7 +254,7 @@ function studio_list_bots() {
 		studio_write_instructions( $studio['agent_id'], 'Identity', 'WordPress Studio gives you your instructions. What this file says adds to them.' );
 	}
 	$listed[] = array( 'id' => 'studio', 'name' => 'WordPress Studio', 'files' => studio_list_files( $studio['agent_id'] )['files'] ?? array() )
-		+ studio_read_bot_model( $studio['agent_id'] )
+		+ studio_read_bot_model( studio_read_config( $studio['agent_id'] ) )
 		+ studio_read_answers( $policies['agent:studio'] );
 	return $listed;
 }
@@ -214,7 +295,7 @@ function studio_save_bot( $input ) {
 		return studio_list_bots();
 	}
 	if ( 'studio' === ( $input['id'] ?? '' ) ) {
-		studio_save_bot_model( studio_get_agents()['studio']['agent_id'], $input );
+		studio_save_bot_config( studio_get_agents()['studio']['agent_id'], array_diff_key( $input, array( 'icon' => 1 ) ) );
 		return studio_list_bots();
 	}
 	if ( ! empty( $input['id'] ) ) {
@@ -229,12 +310,12 @@ function studio_save_bot( $input ) {
 		if ( studio_read_instructions( $bot['agent_id'], 'Job' ) !== $input['job'] ) {
 			studio_write_instructions( $bot['agent_id'], 'Job', $input['job'] );
 		}
-		studio_save_bot_model( $bot['agent_id'], $input );
+		studio_save_bot_config( $bot['agent_id'], $input );
 		studio_save_bot_sites( $input['id'], $input['sites'] ?? array() );
 		return studio_list_bots();
 	}
-	// 'studio' is taken by Studio's own agent. A name without Latin letters has no slug of its own.
-	$taken = array_merge( array( 'studio' ), array_column( studio_get_bots(), 'agent_slug' ) );
+	// Studio's own agent and the bots that moved keep theirs. A name without Latin letters has no slug of its own.
+	$taken = array_column( studio_get_agents(), 'agent_slug' );
 	$base  = trim( substr( preg_replace( '/%[0-9a-f]{2}/', '', sanitize_title( $input['name'] ) ), 0, 40 ), '-' );
 	$base  = '' === $base ? 'bot' : $base;
 	$slug  = $base;
@@ -245,7 +326,7 @@ function studio_save_bot( $input ) {
 	try {
 		studio_write_instructions( $agent_id, 'Identity', studio_introduce( $input['name'] ) );
 		studio_write_instructions( $agent_id, 'Job', $input['job'] );
-		studio_save_bot_model( $agent_id, $input );
+		studio_save_bot_config( $agent_id, $input );
 		studio_save_bot_sites( $slug, $input['sites'] ?? array() );
 	} catch ( Throwable $error ) {
 		studio_delete_bot( $slug );
@@ -319,9 +400,47 @@ function studio_use_knowledge( $input ) {
 }
 
 function studio_delete_bot( $id ) {
-	studio_run( 'datamachine/delete-agent', array( 'agent_id' => studio_find_bot( $id )['agent_id'], 'delete_files' => true ) );
+	$bot = studio_find_bot( $id );
+	foreach ( studio_get_automations() as $flow_id => $flow ) {
+		if ( $id === $flow['sends']['agent'] ) {
+			studio_delete_automation( $flow_id );
+		}
+	}
+	studio_run( 'datamachine/delete-agent', array( 'agent_id' => $bot['agent_id'], 'delete_files' => true ) );
 	// A later bot can get the same slug.
 	studio_save_bot_sites( $id, array() );
+	return studio_list_bots();
+}
+
+// Everything the bot is and knows, without saved credentials. Its picture is a file only this home
+// serves, so it's left out. Its automations go paused, with the chats of those to turn on once it
+// lives there and of those to leave paused.
+function studio_export_bot( $id ) {
+	$bundle = studio_run( 'datamachine/export-agent', array( 'agent' => studio_find_bot( $id )['agent_slug'], 'profile' => 'move', 'format' => 'inline' ) )['bundle'];
+	unset( $bundle['agent']['agent_config']['icon_url'] );
+	$automations = array_filter( studio_get_automations(), static fn( $flow ) => $id === $flow['sends']['agent'] );
+	$kept        = static fn( $items, $key, $ids ) => array_values( array_filter( $items, static fn( $item ) => in_array( (int) $item[ $key ], array_map( 'intval', $ids ), true ) ) );
+	$flows       = array_map( static function ( $flow ) {
+		// Schedules keep following this computer's clock.
+		$flow['scheduling_config'] = array( 'enabled' => false ) + $flow['scheduling_config'] + array( 'timezone' => wp_timezone_string() );
+		return $flow;
+	}, $kept( $bundle['flows'], 'original_id', array_keys( $automations ) ) );
+	$chats       = static fn( $enabled ) => array_values( array_map( static fn( $flow ) => $flow['sends']['session_id'], array_filter( $automations, static fn( $flow ) => $enabled === (bool) $flow['enabled'] ) ) );
+	return array(
+		'bundle'  => array( 'pipelines' => $kept( $bundle['pipelines'], 'original_id', array_column( $automations, 'pipeline_id' ) ), 'flows' => $flows ) + $bundle,
+		'running' => $chats( true ),
+		'paused'  => $chats( false ),
+	);
+}
+
+function studio_leave_out_bot( $id ) {
+	studio_find_bot( $id );
+	foreach ( studio_get_automations() as $flow_id => $flow ) {
+		if ( $id === $flow['sends']['agent'] && $flow['enabled'] ) {
+			studio_run( 'datamachine/pause-flow', array( 'flow_id' => $flow_id ) );
+		}
+	}
+	update_option( 'studio_moved_bots', get_option( 'studio_moved_bots', array() ) + array( $id => time() ) );
 	return studio_list_bots();
 }
 
@@ -370,27 +489,33 @@ function studio_home_chat( $input, $channel = '' ) {
 function studio_chat_members( $input ) {
 	$bots = studio_get_bots();
 	$policies = studio_chat_policies( $bots, $input['site'] ?? '', $input['siteBots'] );
-	$channel = (string) get_option( 'studio_channel', '' );
+	$local_channel = $input['channelId'] ?? '';
+	$channel = $local_channel ?: (string) get_option( 'studio_channel', '' );
 	if ( isset( $input['changes'] ) ) {
 		foreach ( array_keys( $input['changes'] ) as $id ) {
 			if ( ! isset( $policies[ $id ] ) ) {
 				throw new Exception( __( 'That bot is no longer in this chat.' ) );
 			}
 		}
-		$channel = studio_sync_channel( $bots )['id'];
+	}
+	if ( $local_channel || isset( $input['changes'] ) ) {
+		$channel = studio_sync_channel( $bots, $local_channel )['id'];
 	}
 	$chat = studio_home_chat( $input, isset( $input['changes'] ) ? $channel : '' );
 	$key = 'studio_chat_policy_' . $chat;
 	$overrides = $chat ? get_option( $key, array() ) : array();
 	if ( isset( $input['changes'] ) ) {
 		foreach ( $input['changes'] as $id => $policy ) {
-			$overrides[ $id ] = $policy + ( $overrides[ $id ] ?? array() );
+			if ( null === $policy ) {
+				unset( $overrides[ $id ] );
+			} else {
+				$overrides[ $id ] = $policy + ( $overrides[ $id ] ?? array() );
+			}
 		}
 		studio_sync_chat( $chat, $policies, $overrides );
 		update_option( $key, $overrides, false );
 	}
 	$defaults = $channel ? array_column( studio_run( 'agents/list-members', array( 'scope' => array( 'type' => 'channel', 'id' => $channel ) ) )['members'], 'overrides', 'member' ) : array();
-	$session_policies = $chat ? array_column( studio_run( 'agents/list-members', array( 'scope' => array( 'type' => 'session', 'id' => $chat ) ) )['members'], 'policy', 'member' ) : array();
 	$defaults_at_home = AgentsAPI\\Core\\Database\\Chat\\WP_Agent_Conversation_Member_Store::site_policy();
 	$members = array();
 	foreach ( $policies as $id => $base ) {
@@ -399,11 +524,244 @@ function studio_chat_members( $input ) {
 		}
 		$local = $overrides[ $id ] ?? array();
 		$member = 'agent:' . $id;
-		$policy = $local + $base + ( $defaults[ $member ] ?? array() ) + $defaults_at_home + array( 'respond' => 'studio' === $id ? 'always' : 'mention' );
-		$policy += $session_policies[ $member ] ?? array();
+		$starter = 'studio' === $id ? array( 'respond' => 'always' ) : array();
+		$policy = $local + $base + ( $defaults[ $member ] ?? array() ) + $starter + $defaults_at_home;
 		$members[ $id ] = array( 'policy' => (object) $policy, 'overrides' => (object) $local );
 	}
 	return (object) $members;
+}
+
+// A bot's automations: Data Machine flows that message it, each in a pipeline of its own. The flow
+// keeps what Studio adds, which is the chat it writes in and its schedule in words.
+function studio_get_automations() {
+	$moved = get_option( 'studio_moved_bots', array() );
+	$found = array();
+	foreach ( studio_run( 'datamachine/get-flows', array( 'per_page' => 0 ) )['flows'] as $flow ) {
+		$steps = array_filter( $flow['flow_config'], static fn( $step ) => 'message' === $step['step_type'] );
+		$reads = current( array_filter( $flow['flow_config'], static fn( $step ) => 'fetch' === $step['step_type'] ) );
+		if ( isset( $flow['scheduling_config']['studio'] ) && $steps ) {
+			$sends = reset( $steps )['handler_config'];
+			if ( ! isset( $moved[ $sends['agent'] ] ) ) {
+				$found[ $flow['flow_id'] ] = array( 'step' => (string) array_key_first( $steps ), 'sends' => $sends, 'source' => $reads ? array( 'type' => $reads['handler_slugs'][0], 'settings' => array_diff_key( $reads['handler_configs'][ $reads['handler_slugs'][0] ], array( 'max_items' => 0 ) ) ) : null ) + $flow;
+			}
+		}
+	}
+	return $found;
+}
+
+function studio_get_automation( $id ) {
+	return studio_get_automations()[ $id ] ?? throw new Exception( 'There is no automation ' . $id . '.' );
+}
+
+function studio_list_automations() {
+	$time = static fn( $date ) => $date ? strtotime( $date . ' UTC' ) : null;
+	return array_values( array_map( static fn( $flow ) => array(
+		'id'       => (string) $flow['flow_id'],
+		'name'     => $flow['flow_name'],
+		'bot'      => $flow['sends']['agent'],
+		'chat'     => $flow['scheduling_config']['studio']['chat'],
+		'message'  => $flow['sends']['message'],
+		'source'   => $flow['source'] ? array( 'settings' => (object) $flow['source']['settings'] ) + $flow['source'] : null,
+		'reads'    => $flow['scheduling_config']['studio']['reads'] ?? null,
+		'schedule' => $flow['scheduling_config']['cron_expression'],
+		'when'     => $flow['scheduling_config']['studio']['when'],
+		'paused'   => ! $flow['enabled'],
+		'next'     => $time( $flow['next_run'] ),
+		'last'     => $time( $flow['last_run'] ),
+	), studio_get_automations() ) );
+}
+
+// What an automation can read first: all that Data Machine fetches from elsewhere, once it's connected.
+// What needs nothing from the person reads this WordPress itself, or files uploaded to it.
+function studio_list_sources() {
+	$found = array();
+	foreach ( studio_run( 'datamachine/get-handlers', array( 'step_type' => 'fetch' ) )['handlers'] as $type => $handler ) {
+		$fields = (array) studio_run( 'datamachine/get-handler-config-fields', array( 'handler_slug' => $type ) )['fields'];
+		$needs  = array_filter( $fields, static fn( $field ) => ! empty( $field['required'] ) );
+		$stuck  = array_filter( $needs, static fn( $field ) => 'select' === $field['type'] && empty( $field['options'] ) );
+		if ( $stuck || ( $handler['requires_auth'] ? empty( $handler['is_authenticated'] ) : ! $needs ) ) {
+			continue;
+		}
+		unset( $fields['max_items'] );
+		$found[ $type ] = array(
+			'type'        => $type,
+			'name'        => $handler['label'],
+			'description' => $handler['description'],
+			'settings'    => (object) array_map( static fn( $field ) => array(
+				'name'        => $field['label'],
+				'description' => $field['description'] ?? '',
+				'required'    => ! empty( $field['required'] ),
+			) + ( 'select' === $field['type'] ? array( 'options' => (object) $field['options'] ) : array() ), $fields ),
+		);
+	}
+	return $found;
+}
+
+// What a source reads, in the person's words: its address, and what else it's set to.
+function studio_describe_source( $source ) {
+	$known = studio_list_sources()[ $source['type'] ] ?? throw new Exception( 'There is nothing to read called ' . $source['type'] . '.' );
+	$reads = array();
+	$rest  = array();
+	foreach ( (array) $known['settings'] as $id => $field ) {
+		$value = $source['settings'][ $id ] ?? '';
+		if ( $field['required'] ) {
+			$reads[] = '' === $value ? throw new Exception( $known['name'] . ' needs ' . $id . '.' ) : $value;
+		} elseif ( '' !== $value ) {
+			$rest[] = $field['name'] . ': ' . ( ( (array) ( $field['options'] ?? array() ) )[ $value ] ?? ( is_bool( $value ) ? wp_json_encode( $value ) : $value ) );
+		}
+	}
+	$unknown = array_diff_key( $source['settings'], (array) $known['settings'] );
+	if ( $unknown ) {
+		throw new Exception( $known['name'] . ' has no setting ' . implode( ', ', array_keys( $unknown ) ) . '.' );
+	}
+	return array( 'reads' => implode( ', ', $reads ) ?: $known['name'], 'details' => $rest );
+}
+
+// What's there now, which isn't new to an automation added after it.
+function studio_read_source( $source ) {
+	return array_column( studio_run( 'datamachine/test-handler', array(
+		'handler_slug' => $source['type'],
+		'config'       => array( 'max_items' => 0 ) + $source['settings'],
+		'limit'        => 0,
+	) )['packets'], 'metadata' );
+}
+
+function studio_save_automation( $input ) {
+	$schedule = array( 'interval' => 'cron', 'cron_expression' => $input['schedule'] );
+	$source   = $input['source'] ?? null;
+	$reads    = $source ? studio_describe_source( $source )['reads'] : null;
+	$flow     = isset( $input['id'] ) ? studio_get_automation( $input['id'] ) : null;
+	if ( $flow && $source == $flow['source'] ) {
+		$old  = $flow['scheduling_config'];
+		studio_run( 'datamachine/update-flow-step', array( 'flow_step_id' => $flow['step'], 'flow_step_settings' => array( 'message' => $input['message'] ) + $flow['sends'] ) );
+		studio_run( 'datamachine/update-flow', array(
+			'flow_id'           => $flow['flow_id'],
+			'flow_name'         => wp_slash( $input['name'] ),
+			'scheduling_config' => $schedule + array( 'studio' => array( 'when' => $input['when'] ) + $old['studio'] ) + $old,
+		) );
+		return;
+	}
+	// One that reads something else has other steps, so it's added again.
+	if ( $flow ) {
+		$input += array( 'bot' => $flow['sends']['agent'], 'chat' => $flow['scheduling_config']['studio']['chat'] );
+	}
+	$known = $source ? studio_read_source( $source ) : array();
+	$added = studio_run( 'datamachine/create-pipeline', array(
+		'pipeline_name' => wp_slash( $input['name'] ),
+		// The home has no agent for a site's bot, so the step names it.
+		'agent_id'      => (int) ( studio_get_agents()[ $input['bot'] ]['agent_id'] ?? 0 ),
+		'workflow'      => array( 'steps' => array_merge(
+			$source ? array( array(
+				'step_type'       => 'fetch',
+				'handler_slugs'   => array( $source['type'] ),
+				'handler_configs' => array( $source['type'] => array( 'max_items' => 20 ) + $source['settings'] ),
+			) ) : array(),
+			array( array(
+				'step_type'          => 'message',
+				'flow_step_settings' => array(
+					'message'    => $input['message'],
+					'agent'      => $input['bot'],
+					'session_id' => studio_home_chat( array(), studio_sync_channel( studio_get_bots() )['id'] ),
+				),
+			) )
+		) ),
+		'flow_config'   => array(
+			'flow_name'         => wp_slash( $input['name'] ),
+			'scheduling_config' => $schedule + array( 'studio' => array( 'chat' => $input['chat'], 'when' => $input['when'], 'reads' => $reads ) ),
+		),
+	) );
+	$known = array_filter( $known, static fn( $item ) => isset( $item['item_identifier'] ) );
+	if ( $known ) {
+		studio_run( 'datamachine/mark-items-processed', array(
+			'flow_step_id'     => (string) array_key_first( studio_get_automation( $added['flow_id'] )['flow_config'] ),
+			'source_type'      => reset( $known )['handler'],
+			'item_identifiers' => array_map( 'strval', array_column( $known, 'item_identifier' ) ),
+		) );
+	}
+	if ( $flow ) {
+		if ( ! $flow['enabled'] ) {
+			studio_run( 'datamachine/pause-flow', array( 'flow_id' => $added['flow_id'] ) );
+		}
+		studio_delete_automation( $flow['flow_id'] );
+	}
+}
+
+function studio_delete_automation( $id ) {
+	studio_run( 'datamachine/delete-pipeline', array( 'pipeline_id' => studio_get_automation( $id )['pipeline_id'] ) );
+}
+
+// Lists the automations after a change, says what they can read, or tries a new one out.
+function studio_change_automations( $input ) {
+	studio_get_agents();
+	if ( isset( $input['sources'] ) ) {
+		return array_values( studio_list_sources() );
+	}
+	if ( isset( $input['preview'] ) ) {
+		$source = $input['source'] ?? null;
+		$about  = $source ? studio_describe_source( $source ) : array();
+		if ( $source ) {
+			studio_read_source( $source );
+		}
+		$next  = static fn( $after ) => DataMachine\\Engine\\Scheduling\\FlowRoutines::next_cron_run( $input['preview'], $after );
+		$first = $next( time() );
+		return array( 'next' => $first ? array_values( array_filter( array( $first, $next( $first ) ) ) ) : array() ) + $about;
+	}
+	if ( isset( $input['delete'] ) ) {
+		studio_delete_automation( $input['delete'] );
+	}
+	if ( isset( $input['save'] ) ) {
+		studio_save_automation( $input['save'] );
+	}
+	if ( isset( $input['pause'] ) ) {
+		$flow = studio_get_automation( $input['pause']['id'] );
+		if ( $input['pause']['paused'] ) {
+			studio_run( 'datamachine/pause-flow', array( 'flow_id' => $flow['flow_id'] ) );
+		} else {
+			// Failures up to now no longer count.
+			$config = array( 'enabled' => true ) + $flow['scheduling_config'];
+			$config['studio']['resumed'] = (int) ( studio_get_runs( $flow['flow_id'] )[0]['job_id'] ?? 0 );
+			studio_run( 'datamachine/update-flow', array( 'flow_id' => $flow['flow_id'], 'scheduling_config' => $config ) );
+		}
+	}
+	return studio_list_automations();
+}
+
+// The latest runs of an automation, newest first.
+function studio_get_runs( $id ) {
+	return studio_run( 'datamachine/get-jobs', array( 'flow_id' => (int) $id, 'per_page' => 3 ) )['jobs'];
+}
+
+// Runs the steps that are ready, up to the next reply it waits for. Resolves with how that went.
+function studio_continue_run( $id ) {
+	$run = studio_get_runs( $id )[0] ?? null;
+	if ( $run ) {
+		// A run that waits is an error to it.
+		wp_get_ability( 'datamachine/drain-job' )->execute( array( 'job_id' => (int) $run['job_id'] ) );
+	}
+	return studio_get_runs( $id )[0]['status'] ?? '';
+}
+
+// Runs an automation that's due, and Action Scheduler sets the next time. Resolves with whether it
+// ran: it's due only once, and its earlier steps can end it when they find nothing to send.
+function studio_run_automation( $flow ) {
+	if ( ! $flow['next_run'] || strtotime( $flow['next_run'] . ' UTC' ) > time() ) {
+		return false;
+	}
+	$id      = $flow['flow_id'];
+	$pending = AgentsAPI\\AI\\Routines\\WP_Agent_Routine_Registry::backend()->pending_by_routine();
+	ActionScheduler::runner()->process_action( $pending[ 'flow-' . $id ][0], 'WordPress Studio' );
+	return ! str_starts_with( studio_continue_run( $id ), 'completed' );
+}
+
+// Pauses an automation once it has failed three times in a row. Resolves with whether it did.
+function studio_pause_failing( $flow ) {
+	$since  = $flow['scheduling_config']['studio']['resumed'] ?? 0;
+	$failed = array_filter( studio_get_runs( $flow['flow_id'] ), static fn( $run ) => $run['job_id'] > $since && str_starts_with( $run['status'], 'failed' ) );
+	if ( ! $flow['enabled'] || count( $failed ) < 3 ) {
+		return false;
+	}
+	studio_run( 'datamachine/pause-flow', array( 'flow_id' => $flow['flow_id'] ) );
+	return true;
 }
 
 // Ends the turn that ran, sends the message if there is one, and answers with the next turn. The
@@ -419,7 +777,7 @@ function studio_take_turn( $input ) {
 	}
 	add_filter( 'wp_agent_chat_handler', static function () use ( &$turns ) {
 		return static function ( $turn ) use ( &$turns ) {
-			$turns[] = array( 'agent' => $turn['agent'], 'runId' => $turn['run_id'], 'claimToken' => $turn['_agents_run_claim_token'], 'judge' => ! empty( $turn['judge'] ), 'rule' => $turn['judge_criteria'] ?? '' );
+			$turns[] = array( 'agent' => $turn['agent'], 'runId' => $turn['run_id'], 'claimToken' => $turn['_agents_run_claim_token'], 'judge' => ! empty( $turn['judge'] ), 'rule' => $turn['judge_criteria'] ?? '', 'message' => $turn['message'] ?? '' );
 			return array( 'session_id' => $turn['session_id'], 'reply' => '', 'status' => 'pending', 'completed' => false );
 		};
 	}, 1000 );
@@ -447,15 +805,37 @@ function studio_take_turn( $input ) {
 	}
 
 	$chat = $input['chat'] ?? '';
-	if ( isset( $input['message'] ) ) {
-		$channel = studio_sync_channel( $bots )['id'];
-		$chat = studio_home_chat( $input, $channel );
-		$policies = studio_chat_policies( $bots, $input['site'] ?? '', $input['siteBots'] ?? array() );
-		$overrides = get_option( 'studio_chat_policy_' . $chat, array() );
-		studio_sync_chat( $chat, $policies, $overrides );
-		$studio_fallback = empty( $overrides['studio'] );
-		studio_run( 'agents/chat', array( 'agent' => 'studio', 'session_id' => $chat, 'message' => $input['message'], 'mentions' => $mentions( $input['mentions'] ) ) );
+	// Not there once it's deleted.
+	$automation = isset( $input['automation'] ) ? studio_get_automations()[ $input['automation'] ] ?? null : null;
+	$due        = false;
+	if ( $automation && $ended ) {
+		studio_continue_run( $automation['flow_id'] );
 	}
-	return array( 'chat' => $chat, 'turn' => $turns[0] ?? null, 'studioFallback' => $studio_fallback ?? true );
+	if ( isset( $input['message'] ) || ( $automation && ! $ended ) ) {
+		$channel = studio_sync_channel( $bots, $input['channelId'] ?? '' )['id'];
+		// An automation has a chat of its own here, where bots follow what's set in the one it writes in.
+		$chat = $automation ? $automation['sends']['session_id'] : studio_home_chat( $input, $channel );
+		$set_in = $automation ? studio_home_chat( array( 'session' => $automation['scheduling_config']['studio']['chat'] ) ) : $chat;
+		$policies = studio_chat_policies( $bots, $input['site'] ?? '', $input['siteBots'] ?? array() );
+		$overrides = get_option( 'studio_chat_policy_' . $set_in, array() );
+		$studio_fallback = empty( $overrides['studio'] );
+		if ( ! empty( $input['channelId'] ) && $studio_fallback ) {
+			// In these channels Studio answers by default only if nobody else does, or when mentioned.
+			$policies['studio'] = array( 'respond' => 'mention' );
+		}
+		studio_sync_chat( $chat, $policies, $overrides );
+		if ( $automation ) {
+			$due = studio_run_automation( $automation );
+		} else {
+			studio_run( 'agents/chat', array( 'agent' => 'studio', 'session_id' => $chat, 'message' => $input['message'], 'mentions' => $mentions( $input['mentions'] ) ) );
+		}
+	}
+	return array( 'chat' => $chat, 'turn' => $turns[0] ?? null, 'studioFallback' => $studio_fallback ?? true ) + ( isset( $input['automation'] ) ? array(
+		'due'         => $due,
+		// It failed before its message to the bot.
+		'unread'      => $due && ! $turns && $automation['source'] && empty( datamachine_get_engine_data( (int) studio_get_runs( $automation['flow_id'] )[0]['job_id'] )['message_run'] ),
+		'paused'      => $automation && ( $due || $ended ) && studio_pause_failing( $automation ),
+		'automations' => studio_list_automations(),
+	) : array() );
 }
 `;

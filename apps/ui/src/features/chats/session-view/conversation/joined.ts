@@ -35,6 +35,7 @@ export function canJoinBubbles(
 	below: TranscriptItem | undefined
 ) {
 	if ( above?.kind === 'user-text' && below?.kind === 'user-text' ) {
+		if ( above.automation !== below.automation ) return false;
 		if ( ! above.text && isThumbnail( above.attachments?.at( -1 ) ) ) return false;
 		const startsWithAttachments =
 			below.text || ( ! below.reply && ! hasElementReference( below.annotation ) );

@@ -68,8 +68,18 @@ body:has( .root [data-reordering] ) .siteThumbnail {
 	scroll-margin-block: var( --space-16 );
 }
 
-.places {
-	padding-inline-start: var( --space-4 );
+.channelRow,
+.channelThreads {
+	--sidebar-unread-label-weight: var( --font-weight-semibold );
+}
+
+.siteConversations {
+	padding-inline-start: var( --space-3 );
+	padding-block-start: var( --space-row-gap );
+}
+
+.channelThreads {
+	padding-inline-start: var( --space-2 );
 	padding-block-start: var( --space-row-gap );
 }
 

@@ -20,7 +20,7 @@ const accessibleAgents = z.object( {
 // changes the live site. A live site's chat talks to it over A2A in place of Studio's model, and the
 // site agent keeps the conversation's history under the chat's id.
 
-interface SiteAuth {
+export interface SiteAuth {
 	token: string;
 	blogId: number;
 }
@@ -91,21 +91,38 @@ export async function getSiteConversation(
 	return getConversation( agentEndpoint( auth, agentId ), conversationId );
 }
 
+// WordPress refuses any other method for an ability annotated readonly, and refuses GET for the rest.
+// The channel and session reads aren't annotated in Agents API 0.82.
+const GET_ABILITIES = [ 'agents/list-members', 'agents/list-agent-users', 'agents/list-mentions' ];
+
 // Who is in one of the site's conversations and when each bot answers, or what a bot asks to do there.
 export function runConversationAction(
 	{ token, blogId }: SiteAuth,
 	action: SiteConversationAction,
 	values: Record< string, string >
 ) {
-	return runSiteConversationAction( action, values, async ( name, input ) => {
-		const path = `/wp-abilities/v1/abilities/${ name }/run/`;
-		// WordPress runs an ability that only reads on GET, and the others on POST.
-		const body =
-			action === 'members' || action === 'organizationMembers'
+	return runSiteConversationAction(
+		action,
+		values,
+		async ( name, input ) => {
+			const path = `/wp-abilities/v1/abilities/${ name }/run/`;
+			const body = GET_ABILITIES.includes( name )
 				? await getJetpackBridge( blogId, token, path, { input } )
 				: jetpackBridgeInnerBody( await postJetpackBridge( blogId, token, path, { input } ) );
-		const result = z.object( { data: z.unknown(), error: z.undefined().optional() } );
-		const error = z.object( { code: z.string() } ).safeParse( body );
-		return error.success ? { error: error.data.code } : result.safeParse( body ).data?.data ?? body;
-	} );
+			const result = z.object( { data: z.unknown(), error: z.undefined().optional() } );
+			const error = z.object( { code: z.string() } ).safeParse( body );
+			return error.success
+				? { error: error.data.code }
+				: result.safeParse( body ).data?.data ?? body;
+		},
+		async ( name ) => {
+			const body = await getJetpackBridge(
+				blogId,
+				token,
+				`/wp-abilities/v1/abilities/${ name }`,
+				{}
+			);
+			return z.object( { name: z.literal( name ) } ).safeParse( body ).success;
+		}
+	);
 }

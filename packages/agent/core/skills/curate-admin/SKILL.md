@@ -1,6 +1,6 @@
 ---
 name: curate-admin
-description: Curate a site's wp-admin for the people who run it — decide which menu items stay, add post types for repeated content, surface global settings, and choose the dashboard widgets. Use it to simplify or lock down the backend, prepare a site for handoff to a client, white-label it, or limit what a client can change. Asks whether this is for a staff account or everyone, walks through the menu, post types, settings and dashboard, then installs and verifies it.
+description: Curate a site's wp-admin for the people who run it — decide which menu items stay, add post types for repeated content, surface global settings, and choose the dashboard widgets. Load it first to simplify or lock down the backend, prepare a site for handoff to a client, white-label it, or limit what a client can change. Asks whether this is for a staff account or everyone, walks through the menu, post types, settings and dashboard, then installs and verifies it.
 user-invokable: true
 ---
 

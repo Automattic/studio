@@ -55,6 +55,7 @@ export function useLeaveArchivedChat( group?: 'recent' | 'pinned' | 'site' ) {
 			const recent = ( sessions ?? [] )
 				.filter(
 					( session ) =>
+						! session.isChannelMain &&
 						! session.archived &&
 						( session.firstPrompt || session.title || session.id === viewing.id ) &&
 						! pins.includes( chatPinKey( session.id ) ) &&
@@ -112,7 +113,7 @@ export function useLeaveArchivedChat( group?: 'recent' | 'pinned' | 'site' ) {
 export function useChatActions( session: AiSessionSummary, group?: 'recent' | 'pinned' | 'site' ) {
 	const working = useSiteAgentActivity( [ session.id ] ) === 'working';
 	const busy = useSessionsBusy( [ session.id ] );
-	const archiveBlocked = !! session.archived || busy;
+	const archiveBlocked = !! session.isChannelMain || !! session.archived || busy;
 	const requestArchive = useArchiveConfirmation();
 	const { mutateAsync } = useUpdateSessionMetadata();
 	const leaveArchivedChat = useLeaveArchivedChat( group );
@@ -149,7 +150,9 @@ export function useChatActions( session: AiSessionSummary, group?: 'recent' | 'p
 		}
 	};
 	const togglePinned = () => togglePin( chatPinKey( session.id ) );
-	const rename = () => setRenaming( true );
+	const rename = () => {
+		if ( ! session.isChannelMain ) setRenaming( true );
+	};
 	const shortcuts = useItemShortcuts( {
 		rename,
 		pin: togglePinned,

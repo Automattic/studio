@@ -1,0 +1,242 @@
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuLabel } from '@studio/ds';
+import { __, sprintf } from '@wordpress/i18n';
+import { useEffect, useState } from 'react';
+import {
+	isChannelMainUnread,
+	isSiteConversationUnread,
+	useCachedSiteConversation,
+	useSiteBotChats,
+	useSiteChannels,
+} from '@/data/queries/use-site-conversations';
+import { useSiteMentions } from '@/data/queries/use-site-mentions';
+import { useSidebarOpen } from '@/data/use-sidebar-collapsed';
+import { useRevealSiteChat } from '@/data/use-open-site';
+import { isActiveSince, NativeChannelRow } from './native-channel-row';
+import { SiteConversationRow } from './site-conversation-row';
+import styles from './style.module.css';
+import type { AiSessionSummary, SiteConversationSummary, SiteDetails } from '@/data/core';
+import type { SiteChannel, SiteMention } from '@studio/providers';
+
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+
+type SiteContent = {
+	channels: SiteChannel[];
+	addedThreads: SiteConversationSummary[];
+	botChats: SiteConversationSummary[];
+	activeThread?: { channelId: string; conversation: SiteConversationSummary };
+	mentions?: SiteMention[];
+	hasItems: boolean;
+	hasActiveConversation: boolean;
+	unread: boolean;
+	mentioned: boolean;
+	canCreateChannel: boolean;
+	// Channels only list threads active after this.
+	since: number;
+};
+
+export function useSidebarMultiplayer( {
+	sites: allSites,
+	siteIds,
+	active,
+	sessions,
+	siteId,
+	conversationId,
+}: {
+	sites: SiteDetails[];
+	// The sites the sidebar shows, when that's not all of them.
+	siteIds?: ReadonlySet< string >;
+	active: boolean;
+	sessions?: AiSessionSummary[];
+	siteId?: string;
+	conversationId?: string;
+} ) {
+	const showing = useSidebarOpen() && active;
+	const sites = siteIds ? allSites.filter( ( { id } ) => siteIds.has( id ) ) : allSites;
+	const [ since, setSince ] = useState( () => Date.now() - WEEK );
+	useEffect( () => {
+		if ( ! showing ) return;
+		const update = () => setSince( Date.now() - WEEK );
+		update();
+		const timer = setInterval( update, 60_000 );
+		return () => clearInterval( timer );
+	}, [ showing ] );
+	const listings = useSiteChannels( sites, showing );
+	const botChats = useSiteBotChats(
+		sites.filter( ( site ) => site.agents?.length ),
+		showing,
+		sessions
+	);
+	// Mentions keep polling even when the sidebar or the site's organization is hidden.
+	const mentions = useSiteMentions(
+		allSites.filter( ( { id, agents, hasChannels } ) => {
+			const listing = listings.get( id );
+			return listing
+				? listing.channels.length || listing.addedThreads.length
+				: agents?.length || hasChannels;
+		} )
+	);
+	const cached = useCachedSiteConversation( siteId, conversationId );
+	const siteContent = new Map< string, SiteContent >();
+	let activeChannelId: string | undefined;
+	for ( const site of sites ) {
+		const listing = listings.get( site.id );
+		const { channels = [], addedThreads = [] } = listing ?? {};
+		const activeId = site.id === siteId ? conversationId : undefined;
+		const activeConversation = activeId ? cached : undefined;
+		const channelConversations = new Set( [
+			...addedThreads.map( ( { id } ) => id ),
+			...channels.flatMap( ( channel ) => [
+				channel.mainConversationId,
+				...channel.threads.map( ( { id } ) => id ),
+			] ),
+		] );
+		const isBotChat = ( conversation: SiteConversationSummary ) =>
+			! channelConversations.has( conversation.id ) &&
+			( ! channels.length || ! conversation.channelId );
+		const chats = ( botChats.get( site.id ) ?? [] ).filter( isBotChat );
+		let activeThread: SiteContent[ 'activeThread' ];
+		if ( activeId ) {
+			activeChannelId = channels.find(
+				( channel ) =>
+					channel.id === activeConversation?.channelId ||
+					channel.mainConversationId === activeId ||
+					channel.threads.some( ( thread ) => thread.id === activeId )
+			)?.id;
+			if ( activeConversation && ! activeConversation.isMain && activeChannelId ) {
+				activeThread = { channelId: activeChannelId, conversation: activeConversation };
+			} else if (
+				activeConversation &&
+				site.agents?.length &&
+				! activeChannelId &&
+				isBotChat( activeConversation ) &&
+				! chats.some( ( chat ) => chat.id === activeId )
+			) {
+				chats.unshift( activeConversation );
+			}
+		}
+		const siteMentions = mentions.get( site.id );
+		const unreadThread = ( thread: SiteConversationSummary ) =>
+			thread.id !== activeId && isSiteConversationUnread( site.id, thread, true );
+		siteContent.set( site.id, {
+			channels,
+			addedThreads,
+			botChats: chats,
+			activeThread,
+			mentions: siteMentions,
+			hasItems: !! ( channels.length || addedThreads.length || chats.length ),
+			hasActiveConversation:
+				!! activeId &&
+				( !! activeChannelId ||
+					addedThreads.some( ( thread ) => thread.id === activeId ) ||
+					chats.some( ( chat ) => chat.id === activeId ) ),
+			unread:
+				channels.some(
+					( channel ) =>
+						( channel.mainConversationId !== activeId &&
+							isChannelMainUnread( site.id, channel ) ) ||
+						channel.threads.some(
+							( thread ) => isActiveSince( thread, since ) && unreadThread( thread )
+						)
+				) ||
+				addedThreads.some( unreadThread ) ||
+				chats.some( ( chat ) => chat.id !== activeId && isSiteConversationUnread( site.id, chat ) ),
+			mentioned: !! siteMentions?.some( ( mention ) => mention.conversationId !== activeId ),
+			canCreateChannel: !! listing && !! ( site.agents?.length || channels.length ),
+			since,
+		} );
+	}
+	return { siteContent, activeChannelId, since };
+}
+
+export function SiteMultiplayer( {
+	site,
+	name,
+	content,
+	activeId,
+	expandedChannels,
+	onChannelExpand,
+	onOpen,
+}: {
+	site: SiteDetails;
+	name: string;
+	content: SiteContent;
+	activeId?: string;
+	expandedChannels: ReadonlySet< string >;
+	onChannelExpand: ( id: string, open: boolean ) => void;
+	onOpen?: () => void;
+} ) {
+	const revealChat = useRevealSiteChat();
+	const openChat = () => {
+		revealChat( site.id );
+		onOpen?.();
+	};
+	const [ count, setCount ] = useState( 5 );
+	const visibleChats = content.botChats.filter(
+		( chat, index ) => index < count || chat.id === activeId
+	);
+	return (
+		<SidebarMenu
+			className={ styles.siteConversations }
+			data-reorder-exclude
+			aria-label={ sprintf(
+				/* translators: %s: site name. */ __( 'Channels and chats for %s' ),
+				name
+			) }
+		>
+			{ content.channels.map( ( channel ) => {
+				const expanded = expandedChannels.has( `${ site.id }/channel/${ channel.id }` );
+				return (
+					<NativeChannelRow
+						key={ channel.id }
+						site={ site }
+						channel={ channel }
+						activeId={ activeId }
+						activeThread={
+							activeId && content.activeThread?.channelId === channel.id
+								? content.activeThread.conversation
+								: undefined
+						}
+						mentions={ content.mentions }
+						since={ content.since }
+						expanded={ expanded }
+						onToggle={ () => onChannelExpand( channel.id, ! expanded ) }
+						onExpand={ () => onChannelExpand( channel.id, true ) }
+						onOpen={ onOpen }
+					/>
+				);
+			} ) }
+			{ content.addedThreads.map( ( thread ) => (
+				<SiteConversationRow
+					key={ `thread:${ thread.id }` }
+					siteId={ site.id }
+					conversation={ thread }
+					mentioned={ content.mentions?.some(
+						( mention ) => mention.conversationId === thread.id
+					) }
+					active={ activeId === thread.id }
+					onOpen={ openChat }
+					thread
+					standalone
+				/>
+			) ) }
+			{ visibleChats.map( ( chat ) => (
+				<SiteConversationRow
+					key={ `chat:${ chat.id }` }
+					siteId={ site.id }
+					conversation={ chat }
+					mentioned={ content.mentions?.some( ( mention ) => mention.conversationId === chat.id ) }
+					active={ activeId === chat.id }
+					onOpen={ openChat }
+					standalone
+				/>
+			) ) }
+			{ visibleChats.length < content.botChats.length && (
+				<SidebarMenuItem>
+					<SidebarMenuButton muted inset onClick={ () => setCount( count + 10 ) }>
+						<SidebarMenuLabel>{ __( 'Show more' ) }</SidebarMenuLabel>
+					</SidebarMenuButton>
+				</SidebarMenuItem>
+			) }
+		</SidebarMenu>
+	);
+}

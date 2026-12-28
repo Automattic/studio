@@ -1,0 +1,515 @@
+import { __ } from '@wordpress/i18n';
+import { z } from 'zod';
+import { normalizeChannelSiteUrl } from './channel-site-url';
+import { RemoteSiteError, siteAbilityError } from './errors';
+import type { RunAbility } from './site-members';
+import type {
+	SiteChannel,
+	SiteChannelAction,
+	SiteChannels,
+	SiteChannelThreadsPage,
+	SiteConversation,
+	SiteMention,
+} from './types';
+
+const id = z.string().min( 1 );
+const cursor = z.number().int().nonnegative();
+const channelInput = z.object( { channel: id.regex( /^[1-9]\d*$/ ) } );
+const readInput = z.object( { conversation: id } );
+const conversationInput = readInput.extend( {
+	before: z.string().regex( /^\d+$/ ).transform( Number ).pipe( cursor.min( 1 ) ).optional(),
+} );
+const threadsInput = channelInput.extend( {
+	offset: z.string().regex( /^\d+$/ ).transform( Number ).pipe( cursor ).optional(),
+} );
+const postInput = readInput.extend( {
+	text: z.string().trim().min( 1 ),
+	mentions: z
+		.string()
+		.transform( ( value ) =>
+			z
+				.array( z.object( { type: z.enum( [ 'user', 'agent' ] ), id } ) )
+				.parse( JSON.parse( value ) )
+		),
+} );
+const joinedInput = readInput.extend( { joined: z.enum( [ 'true', 'false' ] ) } );
+const visibility = z.enum( [ 'members', 'site' ] );
+const replies = z.enum( [ 'per-message', 'none', 'existing-only' ] );
+const name = z.string().trim().min( 1 ).max( 255 );
+const siteUrl = z.string().transform( ( value, ctx ) => {
+	const url = normalizeChannelSiteUrl( value );
+	if ( url ) return url;
+	ctx.addIssue( { code: 'custom', message: __( 'Enter a valid site address.' ) } );
+	return z.NEVER;
+} );
+const settings = z.object( {
+	name,
+	site_url: z.union( [ siteUrl, z.literal( 'null' ).transform( () => null ) ] ).optional(),
+	visibility: visibility.optional(),
+	threads: z.union( [ replies, z.literal( 'null' ).transform( () => null ) ] ).optional(),
+} );
+const channelRow = z.object( {
+	id: z.number().int().positive(),
+	name: z.string(),
+	connector: z.string(),
+	kind: z.string().optional(),
+	site_url: z.string().nullable().optional(),
+	main_session_id: id.nullable().optional(),
+	main_activity_gmt: z.string().nullable().optional(),
+	parent_id: z.number().int().positive().nullable().optional(),
+	visibility: visibility.optional(),
+	threads: replies.nullable().optional(),
+	effective_threads: replies.nullable().optional(),
+} );
+const channelOutput = z.object( { channel: channelRow } );
+const channelsOutput = z.object( {
+	channels: z.array( channelRow ),
+	next_cursor: cursor.nullable(),
+} );
+const session = z.object( {
+	session_id: id,
+	title: z.string(),
+	last_activity_at: z.string().nullish(),
+} );
+const threadsOutput = z.object( {
+	sessions: z.array(
+		session.extend( {
+			message_count: cursor.nullish(),
+			is_following: z.boolean().optional(),
+			is_main: z.boolean().optional(),
+		} )
+	),
+} );
+const addedOutput = z.object( {
+	sessions: z.array( session.extend( { owner_type: z.string(), owner_key: id } ) ),
+} );
+const gmt = z.string().regex( /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/ );
+const mentionsInput = z.object( {
+	after_gmt: gmt.optional(),
+	limit: z
+		.string()
+		.regex( /^\d+$/ )
+		.transform( Number )
+		.pipe( z.number().int().min( 1 ).max( 100 ) )
+		.optional(),
+} );
+const mentionsOutput = z.object( {
+	mentions: z.array(
+		z.object( {
+			session_id: id,
+			session_title: z.string(),
+			channel: z.object( { id, name: z.string().nullable() } ).nullable(),
+			message_id: id,
+			author: z.object( {
+				author_id: z.union( [ id, z.number().int() ] ).transform( String ).optional(),
+				author_display_name: z.string().optional(),
+				author_is_bot: z.boolean().optional(),
+				agent_slug: z.string().optional(),
+			} ),
+			preview: z.string(),
+			created_gmt: gmt,
+		} )
+	),
+} );
+const joinedOutput = z.object( { is_following: z.boolean() } );
+const mainOutput = z.object( { session: z.object( { session_id: id } ) } );
+const sessionOutput = z.object( {
+	session: session.extend( {
+		is_main: z.boolean().optional(),
+		viewer: z.string().nullable().optional(),
+		owner_type: z.string(),
+		owner_key: z.string(),
+		agent_slug: z.string(),
+		message_count: z.number().int().nonnegative(),
+		next_cursor: cursor.nullable(),
+		messages: z.array( z.unknown() ),
+	} ),
+} );
+const message = z.object( {
+	id,
+	role: z.enum( [ 'user', 'assistant' ] ),
+	content: z.string(),
+	metadata: z
+		.object( {
+			author_id: z.string().optional().catch( undefined ),
+			author_display_name: z.string().optional(),
+			agent_slug: z.string().optional(),
+		} )
+		.optional()
+		.catch( undefined ),
+	thread: session.extend( { message_count: z.number().int().nonnegative() } ).optional(),
+} );
+
+const actions: readonly string[] = [
+	'listChannels',
+	'listMentions',
+	'openChannel',
+	'createChannel',
+	'updateChannel',
+	'canDeleteChannel',
+	'deleteChannel',
+	'startChannelThread',
+	'postChannelMessage',
+	'readChannelConversation',
+	'listChannelThreads',
+	'setThreadJoined',
+] satisfies SiteChannelAction[];
+
+export function isSiteChannelAction( name: string ): name is SiteChannelAction {
+	return actions.includes( name );
+}
+
+function fail( output?: unknown ): never {
+	const code = siteAbilityError( output );
+	let message: string;
+	switch ( code ) {
+		case 'permission_denied':
+		case 'rest_ability_cannot_execute':
+		case 'ability_invalid_permissions':
+		case 'agents_conversation_session_forbidden':
+		case 'agents_conversation_session_owner_forbidden':
+		case 'agents_conversation_session_user_owner_forbidden':
+			message = __( 'Your WordPress account can’t do this on the site.' );
+			break;
+		case 'outdated_agents_api':
+		case 'rest_ability_not_found':
+		case 'rest_no_route':
+			message = __( 'Update the site’s Agents API to change channels or start threads.' );
+			break;
+		case 'wordpress_user':
+			message = __( 'Enter an existing WordPress user in the site’s connection settings.' );
+			break;
+		case 'agents_thread_following_user_required':
+			message = __( 'Sign in to the site to join or leave a thread.' );
+			break;
+		case 'agents_channel_has_children':
+			message = __( 'Delete the sub-channels first.' );
+			break;
+		case 'agents_channel_bridged':
+			message = __( 'Delete this channel on the platform it belongs to.' );
+			break;
+		case 'agents_channel_invalid_name':
+			message = __( 'A channel needs a name.' );
+			break;
+		case 'agents_channel_thread_requires_main':
+		case 'agents_channel_thread_invalid_input':
+		case 'agents_channel_thread_message_not_found':
+			message = __( 'This message can’t start a thread.' );
+			break;
+		case 'agents_thread_following_requires_thread':
+			message = __( 'This thread is no longer available.' );
+			break;
+		default:
+			message = __( 'The site didn’t complete the channel request.' );
+	}
+	throw new RemoteSiteError( message, 'site_channels' );
+}
+
+function parse< T >( schema: z.ZodType< T >, output: unknown ): T {
+	const result = schema.safeParse( output );
+	return result.success ? result.data : fail( output );
+}
+
+function activity( value: string | null | undefined ) {
+	// The table store returns WordPress GMT timestamps without an offset.
+	return value?.replace( /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)$/, '$1T$2Z' ) || undefined;
+}
+
+function summary( row: z.infer< typeof session > ) {
+	return {
+		id: row.session_id,
+		title: row.title.trim() || undefined,
+		updatedAt: activity( row.last_activity_at ),
+	};
+}
+
+const owner = ( key: string ) => ( { type: 'channel', key } );
+const limit = 100;
+
+function channelSummary( row: z.infer< typeof channelRow > ): Omit< SiteChannel, 'threads' > {
+	return {
+		id: String( row.id ),
+		name: row.name,
+		...( row.kind === 'direct' && { direct: true } ),
+		mainConversationId: row.main_session_id ?? null,
+		...( row.main_activity_gmt !== undefined && {
+			mainActivityAt: activity( row.main_activity_gmt ) ?? null,
+		} ),
+		...( row.site_url !== undefined && { siteUrl: row.site_url } ),
+		...( row.visibility !== undefined && { visibility: row.visibility } ),
+		...( row.threads !== undefined && { botReplies: row.threads } ),
+		...( row.effective_threads !== undefined && { effectiveBotReplies: row.effective_threads } ),
+		...( row.parent_id !== undefined && {
+			parentId: row.parent_id === null ? null : String( row.parent_id ),
+		} ),
+	};
+}
+
+async function listAddedThreads( run: RunAbility, readable: ReadonlyMap< string, unknown > ) {
+	const threads = new Map< string, SiteChannels[ 'addedThreads' ][ number ] >();
+	const seen = new Set< string >();
+	for ( let offset = 0; ; offset += limit ) {
+		const { sessions } = parse(
+			addedOutput,
+			await run( 'agents/list-conversation-sessions', { added_only: true, limit, offset } )
+		);
+		const previousSize = seen.size;
+		for ( const row of sessions ) {
+			seen.add( row.session_id );
+			// Older sites ignore added_only and return the user's own private chats.
+			if ( row.owner_type === 'channel' && ! readable.has( row.owner_key ) ) {
+				threads.set( row.session_id, { ...summary( row ), channelId: row.owner_key } );
+			}
+		}
+		if ( sessions.length < limit ) return [ ...threads.values() ];
+		if ( seen.size === previousSize ) fail();
+	}
+}
+
+async function listChannels( run: RunAbility ): Promise< SiteChannels | null > {
+	const channels = new Map< string, Omit< SiteChannel, 'threads' > >();
+	let offset = 0;
+	while ( true ) {
+		const output = await run( 'agents/list-channels', { cursor: offset, limit } );
+		if (
+			offset === 0 &&
+			[
+				'outdated_agents_api',
+				'rest_ability_not_found',
+				'rest_no_route',
+				'agents_channel_store_unavailable',
+			].includes( siteAbilityError( output ) ?? '' )
+		)
+			return null;
+		const page = parse( channelsOutput, output );
+		for ( const row of page.channels ) {
+			if ( row.connector !== '' ) continue;
+			// Older versions can list channels but do not support opening their main chat.
+			if ( row.main_session_id === undefined ) return null;
+			channels.set( String( row.id ), channelSummary( row ) );
+		}
+		if ( page.next_cursor === null ) break;
+		if ( page.next_cursor <= offset ) fail();
+		offset = page.next_cursor;
+	}
+	const listed = await Promise.all(
+		[ ...channels.values() ].map( async ( channel ) => {
+			const threads = new Map< string, ReturnType< typeof summary > >();
+			for ( let offset = 0; ; offset += limit ) {
+				const { sessions } = parse(
+					threadsOutput,
+					await run( 'agents/list-conversation-sessions', {
+						session_owner: owner( channel.id ),
+						followed_only: true,
+						limit,
+						...( offset > 0 && { offset } ),
+					} )
+				);
+				const previousSize = threads.size;
+				for ( const row of sessions ) threads.set( row.session_id, summary( row ) );
+				if ( sessions.length < limit ) break;
+				if ( threads.size === previousSize ) fail();
+			}
+			return { ...channel, threads: [ ...threads.values() ] };
+		} )
+	);
+	const addedThreads = await listAddedThreads( run, channels ).catch( () => [] );
+	return { channels: listed, addedThreads };
+}
+
+async function listMentions(
+	input: Record< string, string >,
+	run: RunAbility
+): Promise< SiteMention[] | null > {
+	const output = await run( 'agents/list-mentions', mentionsInput.parse( input ) );
+	if (
+		[ 'outdated_agents_api', 'rest_ability_not_found', 'rest_no_route' ].includes(
+			siteAbilityError( output ) ?? ''
+		)
+	) {
+		return null;
+	}
+	return parse( mentionsOutput, output ).mentions.map( ( row ) => ( {
+		conversationId: row.session_id,
+		conversationTitle: row.session_title,
+		channel: row.channel && { id: row.channel.id, name: row.channel.name ?? '' },
+		messageId: row.message_id,
+		author: {
+			id: row.author.author_id,
+			displayName: row.author.author_display_name,
+			isBot: row.author.author_is_bot,
+			agentSlug: row.author.agent_slug,
+		},
+		preview: row.preview,
+		createdAt: activity( row.created_gmt )!,
+	} ) );
+}
+
+async function listChannelThreads(
+	channel: string,
+	offset: number,
+	run: RunAbility
+): Promise< SiteChannelThreadsPage > {
+	const pageSize = 30;
+	const { sessions } = parse(
+		threadsOutput,
+		await run( 'agents/list-conversation-sessions', {
+			session_owner: owner( channel ),
+			limit: pageSize,
+			offset,
+		} )
+	);
+	return {
+		threads: sessions
+			.filter( ( row ) => ! row.is_main )
+			.map( ( row ) => ( {
+				...summary( row ),
+				messageCount: row.message_count ?? undefined,
+				joined: row.is_following === true,
+			} ) ),
+		nextOffset: sessions.length === pageSize ? offset + pageSize : null,
+	};
+}
+
+// The latest messages, or the ones just before the first `before`.
+async function readConversation(
+	conversation: string,
+	before: number | undefined,
+	run: RunAbility
+): Promise< SiteConversation > {
+	const read = async ( cursor?: number, count = limit ) =>
+		parse(
+			sessionOutput,
+			await run( 'agents/get-conversation-session', {
+				session_id: conversation,
+				limit: count,
+				...( cursor === undefined ? {} : { cursor } ),
+			} )
+		).session;
+	let start: number;
+	let page: Awaited< ReturnType< typeof read > >;
+	if ( before === undefined ) {
+		page = await read();
+		start = page.next_cursor === null ? 0 : Math.max( 0, page.message_count - limit );
+		if ( start ) page = await read( start );
+	} else {
+		start = Math.max( 0, before - limit );
+		page = await read( start, before - start );
+	}
+	if ( page.session_id !== conversation || page.owner_type !== 'channel' ) fail();
+	return {
+		...summary( page ),
+		channelId: page.owner_key,
+		isMain: page.is_main,
+		viewer: page.viewer,
+		...( start && { earlier: start } ),
+		messages: page.messages.flatMap( ( value ) => {
+			const parsed = message.safeParse( value );
+			if ( ! parsed.success ) return [];
+			const { id, role, content, metadata, thread } = parsed.data;
+			if ( ! content.trim() && ! thread ) return [];
+			return [
+				{
+					id,
+					role,
+					text: content,
+					author: metadata?.author_display_name,
+					authorId: metadata?.author_id,
+					agent: metadata?.agent_slug || page.agent_slug || undefined,
+					thread: thread && { ...summary( thread ), messageCount: thread.message_count },
+				},
+			];
+		} ),
+	};
+}
+
+export async function runSiteChannelAction(
+	action: SiteChannelAction,
+	input: Record< string, string >,
+	run: RunAbility,
+	hasAbility: ( name: string ) => Promise< boolean >
+) {
+	switch ( action ) {
+		case 'listChannels':
+			return listChannels( run );
+		case 'listMentions':
+			return listMentions( input, run );
+		case 'openChannel': {
+			const { channel } = channelInput.parse( input );
+			const { session } = parse(
+				mainOutput,
+				await run( 'agents/create-conversation-session', {
+					session_owner: owner( channel ),
+					main: true,
+				} )
+			);
+			return { id: session.session_id };
+		}
+		case 'createChannel': {
+			const { channel } = parse(
+				channelOutput,
+				await run( 'agents/create-channel', settings.parse( input ) )
+			);
+			return channelSummary( channel );
+		}
+		case 'updateChannel': {
+			const { channel: id, ...changes } = settings
+				.partial()
+				.extend( channelInput.shape )
+				.parse( input );
+			const { channel } = parse(
+				channelOutput,
+				await run( 'agents/update-channel', { id: Number( id ), ...changes } )
+			);
+			return channelSummary( channel );
+		}
+		case 'canDeleteChannel':
+			return hasAbility( 'agents/delete-channel' );
+		case 'deleteChannel': {
+			const { channel } = channelInput.parse( input );
+			const id = z.number().int().parse( Number( channel ) );
+			const output = await run( 'agents/delete-channel', { id } ).catch( () => fail() );
+			return parse( z.object( { deleted: z.literal( true ) } ), output );
+		}
+		case 'startChannelThread': {
+			const { conversation, message } = readInput.extend( { message: id } ).parse( input );
+			const { session: thread } = parse(
+				z.object( { session: session.extend( { message_count: cursor } ) } ),
+				await run( 'agents/create-conversation-session', {
+					parent_session_id: conversation,
+					origin_item_id: message,
+				} )
+			);
+			return { ...summary( thread ), messageCount: thread.message_count };
+		}
+		case 'postChannelMessage': {
+			const { conversation, text, mentions } = postInput.parse( input );
+			// Naming no bot leaves it to the site: membership lets the person post, and bots they can't
+			// talk to stay quiet.
+			parse(
+				z.object( { session_id: id } ),
+				await run( 'agents/chat', { session_id: conversation, message: text, mentions } )
+			);
+			return true;
+		}
+		case 'readChannelConversation': {
+			const { conversation, before } = conversationInput.parse( input );
+			return readConversation( conversation, before, run );
+		}
+		case 'listChannelThreads': {
+			const { channel, offset = 0 } = threadsInput.parse( input );
+			return listChannelThreads( channel, offset, run );
+		}
+		case 'setThreadJoined': {
+			const { conversation, joined } = joinedInput.parse( input );
+			const result = parse(
+				joinedOutput,
+				await run( 'agents/set-thread-following', {
+					session_id: conversation,
+					following: joined === 'true',
+				} )
+			);
+			return { joined: result.is_following };
+		}
+	}
+}
